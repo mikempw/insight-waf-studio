@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Insight · WAF Policy Studio</title><link rel="stylesheet" href="/studio.css">
+<script type="module" src="/app.mjs"></script>
+</head>
+<body>
+<header><div class="wrap bar">
+<svg viewBox="0 0 36 40" width="32" height="37" aria-hidden="true"><path d="M18 1 34 7v12Q32 32 18 39 4 32 2 19V7Z" fill="#e62540"/><path d="M10 12h16v4H10zm0 7h12v4H10zm3 7h6v4h-6z" fill="white"/></svg>
+<strong>Insight</strong><span class="brand">WAF Policy Studio</span>
+<span class="spacer"></span><span id="status" class="chip">Local editor</span><button id="access">Connect</button>
+</div></header>
+<nav><div class="wrap bar" id="tabs">
+<button data-tab="editor">Policy builder</button><button data-tab="imported">BIG-IP import</button><button data-tab="history">Revisions</button><button data-tab="lab">Replay lab</button><button data-tab="fleet">Distribution</button>
+</div></nav>
+<main class="wrap">
+<div id="notice" hidden role="status"></div>
+<section id="editor">
+<div class="heading"><div><small>APPLICATION SECURITY</small><h1>Policy builder</h1></div>
+<div class="actions"><button id="reset">New policy</button><button id="export">Export JSON</button><button class="primary" id="save">Save revision</button></div></div>
+<div class="layout">
+<div class="panel">
+<h2>Policy settings</h2>
+<div class="two"><label>Policy name<input id="name" maxlength="48"></label><label>Base template<select id="template"></select></label></div>
+<fieldset><legend>Enforcement mode</legend>
+<div class="two modes"><label><input type="radio" name="mode" value="transparent">Transparent<span>Monitor requests</span></label>
+<label><input type="radio" name="mode" value="blocking">Blocking<span>Enforce configured blocks</span></label></div></fieldset>
+<hr><h2>Violation settings</h2>
+<table><thead><tr><th>Protection</th><th>Learn</th><th>Alarm</th><th>Block</th></tr></thead><tbody id="rows"></tbody></table>
+<hr><h2>Application scope</h2><div id="methods" class="actions"></div>
+<label>Explicit HTTPS paths<textarea id="paths" rows="3" placeholder="/login&#10;/api/orders"></textarea></label>
+<p>Enter one path per line. These entries extend the base template. Review inherited wildcards and methods on BIG-IP.</p>
+</div>
+<aside><div class="panel preview"><div class="bar"><h2>Declarative policy</h2><span class="spacer"></span><span class="chip">JSON</span></div>
+<div id="summary"></div><pre id="json"></pre></div>
+<div class="panel"><h2>Existing policy?</h2><p>Keep custom signatures and other settings when editing a BIG-IP export.</p><button data-go="imported">Open JSON or XML →</button></div>
+</aside></div></section>
+<section id="imported" hidden>
+<div class="heading"><div><small>BIG-IP ASM / ADVANCED WAF</small><h1>Edit an exported policy</h1></div>
+<div class="actions"><button id="clear">Clear file</button><button class="primary" id="download" disabled>Download edited copy</button></div></div>
+<div class="panel"><h2>Open a BIG-IP export</h2><p>Choose UTF-8 declarative JSON or readable policy XML up to 16 MiB. For a binary .plc backup, re-export from BIG-IP as XML or JSON.</p>
+<input type="file" id="file" aria-label="Open export" accept=".xml,.json"><p>Edits stay in this tab. Download a copy before closing. External references are preserved without fetching them.</p></div>
+<div id="loaded" hidden><div class="layout"><div class="panel"><h2 id="importName"></h2><p id="stats"></p>
+<div id="properties"></div><hr><h2>Security settings</h2>
+<input id="search" type="search" placeholder="Filter by violation, entity or signature ID" aria-label="Filter security settings">
+<div id="switches"></div><div class="bar"><button id="prev">Previous</button><span id="page"></span><button id="next">Next</button></div></div>
+<aside><div class="panel"><h2>Change review</h2><p id="count"></p><div id="changes"></div>
+<div class="actions"><button id="undo">Undo all</button><button id="convert" hidden>Open in builder</button></div></div>
+<div class="panel"><h2>Original format retained</h2><p>Only supported fields present in this export appear here. The download preserves unedited content. Verify references and test on an isolated BIG-IP before replacement.</p>
+<p>Full exports remain local. Only exact builder-compatible JSON can be moved into saved revisions and fleet staging.</p></div></aside></div></div>
+</section>
+<section id="history" hidden>
+<div class="heading"><div><small>POLICY LIBRARY</small><h1>Revisions</h1></div><button data-go="editor">Open builder</button></div>
+<div class="panel" id="versions"></div>
+</section>
+<section id="lab" hidden>
+<div class="heading"><div><small>INSIGHT REPLAY · RUST 0.7.1</small><h1>Replay lab</h1></div></div>
+<div class="layout"><div class="panel"><h2>Synthetic comparison</h2>
+<p>Run three fixtures through the local Rust replay engine. It captures the samples, compares both runs, verifies cleanup and purges retained traffic.</p>
+<label>Candidate behavior<select id="scenario"><option value="baseline">Unchanged behavior</option><option value="block-upload">Block a legitimate upload</option><option value="weaken">Miss an expected block</option><option value="wrong-pool">Route to the wrong backend</option></select></label>
+<button class="primary" id="run">Run comparison</button>
+<p id="verdict" role="status"></p><table><thead><tr><th>Expected</th><th>Baseline</th><th>Candidate</th><th>Valid</th></tr></thead><tbody id="cases"></tbody></table></div>
+<aside><div class="panel"><h2>What this tests</h2><p>Demo decisions are simulated. A pass checks the replay workflow only. Testing your policy requires a separate licensed BIG-IP VE.</p></div>
+<div class="panel"><h2>Sandbox proposal</h2><p>Use the builder’s current mode and one policy hash from the live Replay controller. This patch changes enforcementMode only.</p>
+<label>Revision hashes<textarea rows="3" id="hashes" placeholder="Paste the snapshots JSON"></textarea></label>
+<button id="patch">Export mode patch</button></div></aside></div>
+</section>
+<section id="fleet" hidden>
+<div class="heading"><div><small>REVIEW &amp; STAGE</small><h1>Distribution</h1></div></div>
+<div class="layout"><div><div class="panel"><h2>Target devices</h2><p id="fleetMode"></p>
+<label>Saved revision<select id="revision"></select></label><div id="devices"></div>
+<button id="plan" class="primary">Review plan</button></div>
+<div class="panel"><h2>Activity</h2><div id="activity"></div></div></div>
+<aside><div class="panel"><h2>Staging plan</h2><p id="hint">Select a saved revision and at least one device. No virtual server will be changed.</p>
+<div id="review" hidden><p id="targetSummary"></p><pre id="payload"></pre><label>Type the staged policy name<input id="confirm" autocomplete="off"></label><button id="stage" disabled>Confirm staging</button></div>
+</div></aside></div>
+</section>
+</main>
+<dialog id="login"><h2>Connect to Studio</h2><p>Use the temporary operator token shown in the Studio logs, or the configured token file. The token stays in tab memory.</p><label>Operator token<input type="password" id="token" autocomplete="off"></label><p id="authError"></p>
+<div class="actions"><button id="close">Cancel</button><button id="connect" class="primary">Connect</button></div></dialog>
+</body></html>
