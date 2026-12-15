@@ -23,6 +23,7 @@ const fs=require('node:fs');
     };
     const upload=(sel,name,body)=>page.setInputFiles(sel,{name,mimeType:'application/json',buffer:Buffer.from(body)});
     const text=async(selector,str)=>page.locator(selector).getByText(str,{exact:true}).first().waitFor();
+    await click('Advanced tools');
     await click('Create JSON profile');
     await field('Profile name').fill('checkout');
     await field('Array length').fill('3');
