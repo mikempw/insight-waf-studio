@@ -1,0 +1,140 @@
+mod capture;
+mod demo;
+mod device;
+mod engine;
+mod ingestion;
+mod net;
+mod replay;
+mod secure;
+mod server;
+mod uri_filter;
+mod util;
+use anyhow::{ensure, Result};
+use serde_json::Value;
+use std::sync::{atomic::Ordering, Arc};
+fn run() -> Result<()> {
+    secure::guard()?;
+    rustls::crypto::ring::default_provider()
+        .install_default()
+        .map_err(|_| anyhow::anyhow!("TLS provider initialization failed"))?;
+    let args: Vec<String> = std::env::args().collect();
+    let command = args.get(1).map(String::as_str).unwrap_or("help");
+    if command == "help" || command == "--help" {
+        println!("Insight Replay Rust 0.7\n  insight-replay demo [base-port]\n  insight-replay serve CONFIG.json\nLinux required. Live operator token: INSIGHT_OPERATOR_TOKEN.");
+        return Ok(());
+    }
+    let (cfg, files, path) = if command == "demo" {
+        let port = args
+            .get(2)
+            .map(|s| s.parse::<u16>())
+            .transpose()?
+            .unwrap_or(8443);
+        ensure!((1024..=65000).contains(&port), "Invalid base port");
+        let (c, f) = demo::config(port)?;
+        (c, f, std::path::PathBuf::new())
+    } else {
+        ensure!(command == "serve", "Unknown command");
+        let p = std::path::PathBuf::from(
+            args.get(2)
+                .ok_or_else(|| anyhow::anyhow!("Configuration path required"))?,
+        )
+        .canonicalize()?;
+        let c: Value = serde_json::from_slice(&std::fs::read(&p)?)?;
+        ensure!(c["mode"] == "live", "serve requires mode live");
+        (c, vec![], p)
+    };
+    let _cert_files = files;
+    let token = std::env::var("INSIGHT_OPERATOR_TOKEN")
+        .unwrap_or_else(|_| format!("{}{}", util::id(), util::id()));
+    ensure!(
+        token.len() >= 32,
+        "Operator token must contain at least 32 characters"
+    );
+    if command == "serve" {
+        ensure!(
+            std::env::var_os("INSIGHT_OPERATOR_TOKEN").is_some(),
+            "Set INSIGHT_OPERATOR_TOKEN"
+        );
+        ensure!(
+            cfg["production"]["management"]["target"]["ip"]
+                != cfg["sandbox"]["management"]["target"]["ip"],
+            "Separate sandbox management endpoint required"
+        );
+    }
+    let ui = net::server(&cfg["ui_tls"], false)?;
+    let mtls = net::server(&cfg["receiver_tls"], true)?;
+    let ui_addr = format!("{}:{}", util::s(&cfg, "ui_bind")?, cfg["ui_port"]);
+    let bind = util::s(&cfg, "bind_ip")?.to_string();
+    let app = Arc::new(engine::App::new(cfg.clone(), path, token));
+    let mut threads = vec![
+        server::listen(app.clone(), &ui_addr, ui, server::Role::Ui)?,
+        server::listen(
+            app.clone(),
+            &format!("{bind}:{}", cfg["collector_port"]),
+            mtls.clone(),
+            server::Role::Collector,
+        )?,
+    ];
+    for sim in cfg["simulators"]
+        .as_array()
+        .ok_or_else(|| anyhow::anyhow!("Simulator listeners required"))?
+    {
+        threads.push(server::listen(
+            app.clone(),
+            &format!("{bind}:{}", sim["port"]),
+            mtls.clone(),
+            server::Role::Simulator(util::s(sim, "backend")?.to_string()),
+        )?);
+    }
+    if command == "demo" {
+        threads.push(server::listen(
+            app.clone(),
+            &format!("{bind}:{}", cfg["demo_gateway_port"]),
+            mtls,
+            server::Role::DemoGateway,
+        )?);
+        println!("Synthetic demo only; no BIG-IP is contacted.\nOpen https://{ui_addr}\nTemporary demo certificate is self-signed.\nOperator token: {}",app.token.as_str());
+    } else {
+        println!("Insight Replay listening at https://{ui_addr}; live policy deployment disabled.");
+    }
+    let a = app.clone();
+    threads.push(std::thread::spawn(move || a.watchdog()));
+    let a = app.clone();
+    ctrlc::set_handler(move || {
+        a.cancel();
+        a.shutting.store(true, Ordering::SeqCst);
+    })?;
+    while !app.shutting.load(Ordering::SeqCst) {
+        std::thread::sleep(std::time::Duration::from_millis(100));
+    }
+    app.cancel();
+    while app.busy.load(Ordering::SeqCst) {
+        std::thread::sleep(std::time::Duration::from_millis(100));
+    }
+    let cleanup = app.stop();
+    if let Some(s) = app.session.lock().unwrap().as_mut() {
+        s.purge();
+    }
+    if cleanup.is_err() && app.session.lock().unwrap().is_some() {
+        eprintln!("Capture cleanup not verified; expired owned objects require recovery.");
+    }
+    for t in threads {
+        let _ = t.join();
+    }
+    Ok(())
+}
+fn main() {
+    std::panic::set_hook(Box::new(|_| {
+        eprintln!("Internal failure; inspect recovery status. No request contents logged.")
+    }));
+    if let Err(e) = run() {
+        eprintln!("Startup/shutdown failed: {e}");
+        std::process::exit(1);
+    }
+}
+
+#[cfg(test)]
+mod integration_tests;
+
+#[cfg(test)]
+mod device_tests;

@@ -1,0 +1,537 @@
+use crate::{
+    capture, device, ingestion,
+    net::{self, Management},
+    secure::{Secret, Vault},
+    util::*,
+};
+use anyhow::{ensure, Result};
+use serde_json::{json, Value};
+use std::{
+    path::PathBuf,
+    sync::{
+        atomic::{AtomicBool, Ordering},
+        Arc, Mutex,
+    },
+    time::{Duration, Instant},
+};
+pub struct Session {
+    pub id: String,
+    pub state: String,
+    pub vault: Vault,
+    pub ids: Vec<String>,
+    events: std::collections::HashSet<String>,
+    pub expires: Instant,
+    pub capture_until: Instant,
+    pub plan: Value,
+    pub cleanup: bool,
+    pub cancelled: bool,
+    pub phase: String,
+    pub run: String,
+    pub gaps: u64,
+    pub stop_reason: Option<String>,
+    pub report: Value,
+}
+impl Session {
+    fn status(&self) -> Value {
+        json!({"id":self.id,"state":self.state,"records":self.ids.len(),"encrypted_bytes":self.vault.bytes(),"capture_gaps":self.gaps,"stop_reason":self.stop_reason,"cleanup_verified":self.cleanup,"seconds_left":self.expires.saturating_duration_since(Instant::now()).as_secs(),"report":self.report})
+    }
+    pub fn purge(&mut self) {
+        self.vault.purge();
+        self.ids.clear();
+        self.events.clear();
+        self.phase.clear();
+        self.run.clear();
+        self.state = if self.cleanup {
+            "purged"
+        } else {
+            "cleanup_required"
+        }
+        .into();
+        self.report = json!({"verdict":self.report["verdict"],"production_applied":false});
+    }
+}
+pub struct App {
+    pub cfg: Mutex<Value>,
+    pub session: Mutex<Option<Session>>,
+    pub busy: AtomicBool,
+    pub shutting: AtomicBool,
+    pub status: Mutex<Value>,
+    pub config_path: PathBuf,
+    pub token: zeroize::Zeroizing<String>,
+    pub behavior: Mutex<String>,
+}
+impl App {
+    pub fn new(cfg: Value, path: PathBuf, token: String) -> Self {
+        Self {
+            cfg: Mutex::new(cfg),
+            session: Mutex::new(None),
+            busy: AtomicBool::new(false),
+            shutting: AtomicBool::new(false),
+            status: Mutex::new(json!({"state":"idle"})),
+            config_path: path,
+            token: zeroize::Zeroizing::new(token),
+            behavior: Mutex::new("baseline".into()),
+        }
+    }
+    pub fn demo(&self) -> bool {
+        self.cfg.lock().unwrap()["mode"] == "demo"
+    }
+    pub fn update(&self, state: &str) {
+        *self.status.lock().unwrap() = json!({"state":state});
+    }
+    pub fn summary(&self) -> Value {
+        let c = self.cfg.lock().unwrap();
+        let recovery = c["sandbox"]["recovery_marker"]
+            .as_str()
+            .is_some_and(|p| std::path::Path::new(p).exists());
+        json!({"mode":c["mode"],"busy":self.busy.load(Ordering::SeqCst),"operation":*self.status.lock().unwrap(),"session":self.session.lock().unwrap().as_ref().map(Session::status),"recovery_required":recovery,"baseline":c["ingestion"]["baseline"],"production_applied":false})
+    }
+    fn idle_session(&self) -> Result<()> {
+        ensure!(
+            self.session
+                .lock()
+                .unwrap()
+                .as_ref()
+                .is_none_or(|s| s.vault.closed() && s.cleanup),
+            "Finish active session and cleanup first"
+        );
+        Ok(())
+    }
+    pub fn action(&self, action: &str, b: &Value) -> Result<Value> {
+        match action {
+            "setup" => {
+                self.idle_session()?;
+                let mut cfg = self.cfg.lock().unwrap().clone();
+                let mut next = b.clone();
+                for k in ["management", "owner_id"] {
+                    next[k] = cfg["production"][k].clone();
+                }
+                device::validate(&next)?;
+                ensure!(
+                    next["collector_port"] == cfg["collector_port"],
+                    "Collector listener port mismatch"
+                );
+                ensure!(
+                    next["capture"]["pools"].as_object().is_some_and(|p| p
+                        .values()
+                        .all(|v| cfg["simulators"]
+                            .as_array()
+                            .is_some_and(|a| a.iter().any(|s| s["backend"] == *v)))),
+                    "Unknown simulator backend"
+                );
+                ensure!(next["topology_reviewed"] == true, "Review topology first");
+                if !self.demo() {
+                    let d = device::Device::new(&next)?;
+                    d.recover()?;
+                    d.network()?;
+                }
+                cfg["production"] = next;
+                if !self.demo() {
+                    save_config(&self.config_path, &cfg)?;
+                }
+                *self.cfg.lock().unwrap() = cfg;
+                Ok(json!({"validated":true}))
+            }
+            "ingest" => {
+                self.idle_session()?;
+                let cfg = self.cfg.lock().unwrap().clone();
+                ensure!(
+                    cfg["production"]["topology_reviewed"] == true,
+                    "Validate setup first"
+                );
+                if self.demo() {
+                    self.cfg.lock().unwrap()["ingestion"]["baseline"] =
+                        json!({"policy_path":"demo","policy_name":"Synthetic baseline"});
+                    Ok(json!({"ingested":true}))
+                } else {
+                    let next = ingestion::ingest(&cfg, &self.config_path)?;
+                    *self.cfg.lock().unwrap() = next;
+                    Ok(json!({"ingested":true}))
+                }
+            }
+            "create" => {
+                self.create(b)?;
+                Ok(self.summary())
+            }
+            "start" => {
+                self.start()?;
+                Ok(self.summary())
+            }
+            "stop" => {
+                self.stop()?;
+                Ok(self.summary())
+            }
+            "seed" => {
+                ensure!(self.demo(), "Demo only");
+                self.seed()?;
+                Ok(self.summary())
+            }
+            "test" | "finalize" => {
+                let final_test = action == "finalize";
+                let result = self.test(b);
+                if final_test {
+                    if let Some(s) = self.session.lock().unwrap().as_mut() {
+                        s.purge();
+                    }
+                }
+                result?;
+                Ok(self.summary())
+            }
+            "recover" => {
+                self.idle_session()?;
+                ensure!(!self.demo(), "Live only");
+                device::Device::new(&self.cfg.lock().unwrap()["production"])?.recover()?;
+                Ok(json!({"capture_cleanup_verified":true}))
+            }
+            _ => anyhow::bail!("Unknown action"),
+        }
+    }
+    fn create(&self, b: &Value) -> Result<()> {
+        self.idle_session()?;
+        let cfg = self.cfg.lock().unwrap().clone();
+        ensure!(
+            cfg["production"]["topology_reviewed"] == true,
+            "Validate setup first"
+        );
+        let capture = b["capture_seconds"].as_u64().unwrap_or(300);
+        let ttl = b["ttl_seconds"].as_u64().unwrap_or(900);
+        ensure!(
+            (1..=600).contains(&capture) && ttl >= capture && ttl <= 3600,
+            "Invalid capture/retention interval"
+        );
+        ensure!(
+            self.demo() || cfg["sandbox"]["stateless_reviewed"] == true,
+            "Review request-independent scope"
+        );
+        if !self.demo() {
+            ensure!(
+                !std::path::Path::new(s(&cfg["sandbox"], "recovery_marker")?).exists(),
+                "Sandbox recovery required"
+            );
+            ingestion::verify(&cfg)?;
+            device::Device::new(&cfg["production"])?.recover()?;
+        }
+        let baseline = self.snapshot()?;
+        let limit = cfg["max_bytes"].as_u64().unwrap_or(16 * 1024 * 1024) as usize;
+        ensure!(
+            (65536..=64 * 1024 * 1024).contains(&limit),
+            "Memory limit outside supported range"
+        );
+        let mut vault = Vault::new(limit)?;
+        vault.put("baseline", &baseline)?;
+        vault.put("proposal", &b["proposal"])?;
+        vault.put("receipt_key", &json!(format!("{}{}", id(), id())))?;
+        *self.session.lock().unwrap() = Some(Session {
+            id: id(),
+            state: "proposed".into(),
+            vault,
+            ids: vec![],
+            events: Default::default(),
+            expires: Instant::now() + Duration::from_secs(ttl),
+            capture_until: Instant::now() + Duration::from_secs(capture),
+            plan: json!({"capture_seconds":capture}),
+            cleanup: true,
+            cancelled: false,
+            phase: String::new(),
+            run: String::new(),
+            gaps: 0,
+            stop_reason: None,
+            report: Value::Null,
+        });
+        Ok(())
+    }
+    fn start(&self) -> Result<()> {
+        let cfg = self.cfg.lock().unwrap().clone();
+        let p = {
+            let mut lock = self.session.lock().unwrap();
+            let x = lock.as_mut().ok_or_else(|| anyhow::anyhow!("No session"))?;
+            ensure!(
+                x.state == "proposed" && !x.cancelled && Instant::now() < x.expires,
+                "Invalid start"
+            );
+            let duration = x.plan["capture_seconds"].as_u64().unwrap();
+            x.capture_until = (Instant::now() + Duration::from_secs(duration)).min(x.expires);
+            x.plan = device::plan(
+                &cfg["production"],
+                &x.id,
+                epoch()
+                    + x.capture_until
+                        .saturating_duration_since(Instant::now())
+                        .as_secs(),
+            )?;
+            x.cleanup = false;
+            x.state = "setting_up".into();
+            x.plan.clone()
+        };
+        let result = if self.demo() {
+            Ok(())
+        } else {
+            device::Device::new(&cfg["production"])?.setup(&p)
+        };
+        if result.is_err() {
+            let _ = self.stop();
+            if let Some(x) = self.session.lock().unwrap().as_mut() {
+                x.purge();
+            }
+            return result;
+        }
+        self.session.lock().unwrap().as_mut().unwrap().state = "capturing".into();
+        Ok(())
+    }
+    pub fn stop(&self) -> Result<()> {
+        let cfg = self.cfg.lock().unwrap().clone();
+        let p = {
+            let mut lock = self.session.lock().unwrap();
+            let x = lock.as_mut().ok_or_else(|| anyhow::anyhow!("No session"))?;
+            if x.cleanup {
+                return Ok(());
+            }
+            x.state = "stopping".into();
+            x.plan.clone()
+        };
+        let result = if self.demo() {
+            Ok(())
+        } else {
+            device::Device::new(&cfg["production"])?.cleanup(&p)
+        };
+        let mut lock = self.session.lock().unwrap();
+        let x = lock.as_mut().unwrap();
+        x.cleanup = result.is_ok();
+        x.state = if x.cleanup {
+            "ready"
+        } else {
+            "cleanup_required"
+        }
+        .into();
+        if result.is_err() {
+            x.purge();
+        }
+        result
+    }
+    pub fn cancel(&self) {
+        if let Some(s) = self.session.lock().unwrap().as_mut() {
+            s.cancelled = true;
+        }
+    }
+    pub fn ingest(&self, r: &Value, role: &str) -> Result<()> {
+        let cfg = self.cfg.lock().unwrap();
+        let mut lock = self.session.lock().unwrap();
+        let x = lock.as_mut().ok_or_else(|| anyhow::anyhow!("No session"))?;
+        ensure!(
+            r["v"] == 3 && r["session"] == x.id && !x.cancelled && Instant::now() < x.expires,
+            "Inactive capture"
+        );
+        if role == "capture" {
+            ensure!(
+                x.state == "capturing" && Instant::now() < x.capture_until,
+                "Capture ended"
+            );
+            if r["kind"] == "skip" {
+                x.gaps += 1;
+                return Ok(());
+            }
+            ensure!(r["kind"] == "capture", "Wrong event kind");
+            let event = s(r, "event")?;
+            ensure!(event.len() <= 128 && !event.is_empty(), "Invalid event id");
+            if x.events.contains(event) {
+                return Ok(());
+            }
+            if x.ids.len() >= 2000 {
+                x.capture_until = Instant::now();
+                x.stop_reason = Some("case_limit".into());
+                x.gaps += 1;
+                anyhow::bail!("Case limit; capture stop requested");
+            }
+            let case = capture::parse(r, &cfg["production"]["capture"])?;
+            let cid = id();
+            // Reserve a quarter of the vault for replay evidence, receipts and undo metadata.
+            let serialized = zeroize::Zeroizing::new(serde_json::to_vec(&case.0)?);
+            let capture_budget =
+                cfg["max_bytes"].as_u64().unwrap_or(16 * 1024 * 1024) as usize * 3 / 4;
+            if x.vault.bytes() + serialized.len() + 28 > capture_budget {
+                x.capture_until = Instant::now();
+                x.stop_reason = Some("memory_limit".into());
+                x.gaps += 1;
+                anyhow::bail!("Capture memory budget reached; cleanup requested");
+            }
+            drop(serialized);
+            if let Err(e) = x.vault.put(&format!("case:{cid}"), &case) {
+                x.capture_until = Instant::now();
+                x.stop_reason = Some("memory_limit".into());
+                x.gaps += 1;
+                return Err(e);
+            }
+            x.ids.push(cid);
+            x.events.insert(event.to_string());
+            if x.ids.len() == 2000 {
+                x.capture_until = Instant::now();
+                x.stop_reason = Some("case_limit".into());
+                x.gaps += 1;
+            }
+        } else {
+            ensure!(
+                role == "sandbox"
+                    && r["kind"] == "waf"
+                    && x.state == "testing"
+                    && r["run"] == x.run
+                    && r["lane"] == x.phase
+                    && x.ids.iter().any(|id| r["case_id"] == *id),
+                "Inactive evidence"
+            );
+            ensure!(
+                ["allow", "block"].contains(&s(r, "decision")?),
+                "Invalid WAF decision"
+            );
+            if r["decision"] == "block" {
+                ensure!(
+                    !dec(s(r, "support_b64")?)?.is_empty(),
+                    "Missing block support id"
+                );
+            }
+            x.vault.put(
+                &format!("evidence:{}:{}", x.phase, s(r, "case_id")?),
+                &r["decision"],
+            )?;
+        }
+        Ok(())
+    }
+    pub fn reject(&self) {
+        if let Some(s) = self.session.lock().unwrap().as_mut() {
+            if s.state == "capturing" {
+                s.gaps += 1;
+            }
+        }
+    }
+    pub fn fixture(&self, req: &net::Request, backend: &str) -> Result<Secret> {
+        use subtle::ConstantTimeEq;
+        let mut lock = self.session.lock().unwrap();
+        let x = lock.as_mut().ok_or_else(|| anyhow::anyhow!("No session"))?;
+        ensure!(
+            x.state == "testing"
+                && !x.cancelled
+                && Instant::now() < x.expires
+                && req.header("X-Insight-Session") == Some(&x.id)
+                && req.header("X-Insight-Run") == Some(&x.run)
+                && req.header("X-Insight-Phase") == Some(&x.phase),
+            "Inactive replay"
+        );
+        let cid = req
+            .header("X-Insight-Case")
+            .ok_or_else(|| anyhow::anyhow!("Missing case"))?;
+        ensure!(x.ids.contains(&cid.to_string()), "Unknown case");
+        let key = x.vault.get("receipt_key")?;
+        ensure!(
+            bool::from(
+                req.header("X-Insight-Key")
+                    .unwrap_or("")
+                    .as_bytes()
+                    .ct_eq(key.as_str().unwrap().as_bytes())
+            ),
+            "Invalid receipt key"
+        );
+        let case = x.vault.get(&format!("case:{cid}"))?;
+        let matched = req.method == s(&case, "method")?
+            && req.path == s(&case, "path")?
+            && *req.body == *dec(s(&case, "body")?)?
+            && net::selected(&req.headers) == net::selected(&case["headers"]);
+        let name = format!("receipt:{}:{cid}", x.phase);
+        let count = x
+            .vault
+            .get(&name)
+            .ok()
+            .map_or(0, |v| v["count"].as_u64().unwrap_or(0));
+        x.vault.put(
+            &name,
+            &json!({"count":count+1,"backend":backend,"matched":matched}),
+        )?;
+        ensure!(matched, "Fixture mismatch");
+        Ok(Secret(case["response"].clone()))
+    }
+    pub fn snapshot(&self) -> Result<Value> {
+        if self.demo() {
+            return Ok(
+                json!({"demo":{"hash":digest(&json!("baseline")),"fields":{"behavior":"baseline"}}}),
+            );
+        }
+        let cfg = self.cfg.lock().unwrap().clone();
+        let mg = &cfg["sandbox"]["management"];
+        let api = Management::new(mg)?;
+        let fields = mg["snapshot_fields"]
+            .as_object()
+            .ok_or_else(|| anyhow::anyhow!("Snapshot scope absent"))?;
+        ensure!(!fields.is_empty(), "Empty snapshot scope");
+        let mut out = json!({});
+        for (path, fields) in fields {
+            let got = api.get(path)?;
+            let mut selected = json!({});
+            for k in fields
+                .as_array()
+                .ok_or_else(|| anyhow::anyhow!("Invalid scope"))?
+            {
+                let k = k.as_str().ok_or_else(|| anyhow::anyhow!("Invalid field"))?;
+                ensure!(got.get(k).is_some(), "Snapshot field absent");
+                selected[k] = got[k].clone();
+            }
+            out[path] = json!({"hash":digest(&selected),"fields":selected});
+        }
+        Ok(out)
+    }
+    pub fn seed(&self) -> Result<()> {
+        let sid = self
+            .session
+            .lock()
+            .unwrap()
+            .as_ref()
+            .ok_or_else(|| anyhow::anyhow!("No session"))?
+            .id
+            .clone();
+        for (path, body, decision, status, response) in [
+            ("/catalog", "", "allow", 200, "catalog"),
+            ("/upload", "{}", "allow", 201, "accepted"),
+            ("/attack", "", "block", 403, ""),
+        ] {
+            if !crate::uri_filter::matches(
+                &self.cfg.lock().unwrap()["production"]["capture"],
+                path,
+            )? {
+                continue;
+            }
+            let r = Secret(
+                json!({"v":3,"kind":"capture","session":sid,"event":id(),"request_b64":enc(format!("{} {path} HTTP/1.1\r\nHost: shop.example.test\r\nAuthorization: Bearer SYNTHETIC_ONLY\r\nContent-Length: {}\r\n\r\n",if body.is_empty(){"GET"}else{"POST"},body.len()).as_bytes()),"body_b64":enc(body.as_bytes()),"response_b64":enc(response.as_bytes()),"response_headers_b64":enc(b"Content-Type: text/plain\r\n"),"pool_b64":enc(b"/Common/application_pool"),"decision":decision,"status":status}),
+            );
+            let target = self.cfg.lock().unwrap()["demo_capture_target"].clone();
+            let mut tls = net::connect(&target)?;
+            use std::io::Write;
+            let raw = zeroize::Zeroizing::new(serde_json::to_vec(&r.0)?);
+            tls.write_all(&raw)?;
+            tls.write_all(b"\n")?;
+            tls.conn.send_close_notify();
+            tls.flush()?;
+            // Let the receiver consume the frame before dropping a socket with unread TLS tickets.
+            use std::io::Read;
+            let mut end = [0u8; 1];
+            let _ = tls.read(&mut end);
+        }
+        Ok(())
+    }
+    pub fn watchdog(self: Arc<Self>) {
+        while !self.shutting.load(Ordering::SeqCst) {
+            std::thread::sleep(Duration::from_millis(250));
+            let needs = self.session.lock().unwrap().as_ref().is_some_and(|x| {
+                (x.state == "capturing" && Instant::now() >= x.capture_until)
+                    || (!x.vault.closed() && (x.cancelled || Instant::now() >= x.expires))
+                    || x.state == "cleanup_required"
+            });
+            if needs && !self.busy.swap(true, Ordering::SeqCst) {
+                let _ = self.stop();
+                if let Some(x) = self.session.lock().unwrap().as_mut() {
+                    if x.cancelled || Instant::now() >= x.expires {
+                        x.purge();
+                    }
+                }
+                self.busy.store(false, Ordering::SeqCst);
+                std::thread::sleep(Duration::from_millis(750));
+            }
+        }
+    }
+}

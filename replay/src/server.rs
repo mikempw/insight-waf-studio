@@ -1,0 +1,294 @@
+use crate::{engine::App, net, secure::Secret, util::*};
+use anyhow::{ensure, Result};
+use serde_json::json;
+use std::{
+    io::{Read, Write},
+    net::{TcpListener, TcpStream},
+    sync::{
+        atomic::{AtomicUsize, Ordering},
+        Arc,
+    },
+    time::{Duration, Instant},
+};
+#[derive(Clone)]
+pub enum Role {
+    Ui,
+    Collector,
+    Simulator(String),
+    DemoGateway,
+}
+pub fn listen(
+    app: Arc<App>,
+    addr: &str,
+    tls: Arc<rustls::ServerConfig>,
+    role: Role,
+) -> Result<std::thread::JoinHandle<()>> {
+    let listener = TcpListener::bind(addr)?;
+    listener.set_nonblocking(true)?;
+    let slots = Arc::new(AtomicUsize::new(0));
+    Ok(std::thread::spawn(move || {
+        while !app.shutting.load(Ordering::SeqCst) {
+            match listener.accept() {
+                Ok((sock, _)) => {
+                    if slots.fetch_add(1, Ordering::SeqCst) >= 32 {
+                        slots.fetch_sub(1, Ordering::SeqCst);
+                        continue;
+                    }
+                    let (a, t, r, n) = (app.clone(), tls.clone(), role.clone(), slots.clone());
+                    std::thread::spawn(move || {
+                        struct Slot(Arc<AtomicUsize>);
+                        impl Drop for Slot {
+                            fn drop(&mut self) {
+                                self.0.fetch_sub(1, Ordering::SeqCst);
+                            }
+                        }
+                        let _slot = Slot(n);
+                        let _ = handle(a, sock, t, r);
+                    });
+                }
+                Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => {
+                    std::thread::sleep(Duration::from_millis(20))
+                }
+                Err(_) => break,
+            }
+        }
+    }))
+}
+fn handle(
+    app: Arc<App>,
+    sock: TcpStream,
+    tls: Arc<rustls::ServerConfig>,
+    role: Role,
+) -> Result<()> {
+    let mut stream = net::accept(sock, tls)?;
+    if matches!(role, Role::Collector) {
+        let fingerprint = net::peer(&stream)?;
+        let role = app.cfg.lock().unwrap()["certificate_peers"][&fingerprint]["role"]
+            .as_str()
+            .unwrap_or("")
+            .to_owned();
+        ensure!(
+            ["capture", "sandbox"].contains(&role.as_str()),
+            "Unregistered peer"
+        );
+        let end = Instant::now() + Duration::from_secs(30);
+        for _ in 0..2000 {
+            let mut raw = zeroize::Zeroizing::new(Vec::with_capacity(4096));
+            loop {
+                ensure!(
+                    raw.len() < 240000 && Instant::now() < end,
+                    "Collector frame/connection limit"
+                );
+                let mut b = [0u8];
+                match stream.read(&mut b) {
+                    Ok(0) => return Ok(()),
+                    Ok(_) => {
+                        raw.push(b[0]);
+                        if b[0] == b'\n' {
+                            break;
+                        }
+                    }
+                    Err(_) => return Ok(()),
+                }
+            }
+            let result = (|| {
+                let v = Secret(serde_json::from_slice(&raw)?);
+                app.ingest(&v, &role)
+            })();
+            if result.is_err() {
+                app.reject();
+            }
+        }
+        return Ok(());
+    }
+    let req = net::read_request(&mut stream)?;
+    match role {
+        Role::Ui => {
+            let response = route(&app, &req);
+            match response {
+                Ok((status, kind, body)) => {
+                    net::reply(&mut stream,status,&json!([["Content-Type",kind],["Cache-Control","no-store"],["X-Content-Type-Options","nosniff"],["Referrer-Policy","no-referrer"],["Content-Security-Policy","default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"]]),&body,false)?;
+                }
+                Err(_) => {
+                    net::reply(
+                        &mut stream,
+                        400,
+                        &json!([
+                            ["Content-Type", "application/json"],
+                            ["Cache-Control", "no-store"]
+                        ]),
+                        &serde_json::to_vec(&no_body_error())?,
+                        false,
+                    )?;
+                }
+            }
+        }
+        Role::Simulator(backend) => {
+            let pin = net::peer(&stream)?;
+            ensure!(
+                app.cfg.lock().unwrap()["certificate_peers"][&pin]["role"] == "sandbox",
+                "Unregistered sandbox"
+            );
+            let result = app.fixture(&req, &backend);
+            match result {
+                Ok(r) => net::reply(
+                    &mut stream,
+                    r["status"].as_u64().unwrap() as u16,
+                    &r["headers"],
+                    &dec(s(&r, "body")?)?,
+                    req.method == "HEAD",
+                )?,
+                Err(_) => net::reply(&mut stream, 403, &json!([]), b"replay unavailable", false)?,
+            }
+        }
+        Role::DemoGateway => {
+            let pin = net::peer(&stream)?;
+            ensure!(
+                app.cfg.lock().unwrap()["certificate_peers"][&pin]["role"] == "worker",
+                "Demo worker required"
+            );
+            let behavior = app.behavior.lock().unwrap().clone();
+            let blocked = (req.path == "/attack" && behavior != "weaken")
+                || (req.path == "/upload" && behavior == "block-upload");
+            let evidence = json!({"v":3,"kind":"waf","session":req.header("X-Insight-Session"),"run":req.header("X-Insight-Run"),"case_id":req.header("X-Insight-Case"),"lane":req.header("X-Insight-Phase"),"decision":if blocked{"block"}else{"allow"},"support_b64":enc(b"synthetic-support-id")});
+            let cfg = app.cfg.lock().unwrap().clone();
+            let mut hs = net::connect(&cfg["demo_collector_target"])?;
+            hs.write_all(&serde_json::to_vec(&evidence)?)?;
+            hs.write_all(b"\n")?;
+            hs.conn.send_close_notify();
+            hs.flush()?;
+            let mut end = [0u8; 1];
+            let _ = hs.read(&mut end);
+            if blocked {
+                net::reply(&mut stream, 403, &json!([]), b"blocked", false)?;
+            } else {
+                let target = if behavior == "wrong-pool" {
+                    &cfg["demo_alternate_target"]
+                } else {
+                    &cfg["demo_backend_target"]
+                };
+                let r = net::exchange(target, &req.method, &req.path, &req.headers, &req.body)?;
+                net::reply(
+                    &mut stream,
+                    r["status"].as_u64().unwrap() as u16,
+                    &r["headers"],
+                    &dec(s(&r, "body")?)?,
+                    req.method == "HEAD",
+                )?;
+            }
+        }
+        Role::Collector => unreachable!(),
+    }
+    Ok(())
+}
+fn route(app: &Arc<App>, req: &net::Request) -> Result<(u16, &'static str, Vec<u8>)> {
+    if req.method == "GET" {
+        let asset = match req.path.as_str() {
+            "/" => Some((
+                "text/html; charset=utf-8",
+                include_str!("../web/index.html"),
+            )),
+            "/app.js" => Some((
+                "text/javascript; charset=utf-8",
+                include_str!("../web/app.js"),
+            )),
+            "/style.css" => Some(("text/css; charset=utf-8", include_str!("../web/style.css"))),
+            _ => None,
+        };
+        if let Some((kind, body)) = asset {
+            return Ok((200, kind, body.as_bytes().to_vec()));
+        }
+    }
+    use subtle::ConstantTimeEq;
+    let token = req
+        .header("Authorization")
+        .and_then(|s| s.strip_prefix("Bearer "))
+        .unwrap_or("");
+    ensure!(
+        bool::from(token.as_bytes().ct_eq(app.token.as_bytes())),
+        "Unauthorized"
+    );
+    if let Some(origin) = req.header("Origin") {
+        ensure!(
+            Some(origin.strip_prefix("https://").unwrap_or("")) == req.header("Host"),
+            "Cross-origin request rejected"
+        );
+    }
+    let output = if req.method == "GET" {
+        match req.path.as_str() {
+            "/api/status" => app.summary(),
+            "/api/setup" => app.cfg.lock().unwrap()["production"].clone(),
+            "/api/snapshots" => {
+                ensure!(!app.busy.load(Ordering::SeqCst), "Busy");
+                let snapshot = Secret(app.snapshot()?);
+                let mut hashes = json!({});
+                for (k, v) in snapshot.as_object().unwrap() {
+                    hashes[k] = v["hash"].clone();
+                }
+                hashes
+            }
+            _ => anyhow::bail!("Unknown route"),
+        }
+    } else {
+        ensure!(
+            req.method == "POST"
+                && req
+                    .header("Content-Type")
+                    .is_some_and(|s| s.starts_with("application/json")),
+            "JSON POST required"
+        );
+        let body = Secret(serde_json::from_slice(&req.body)?);
+        let action = req
+            .path
+            .strip_prefix("/api/")
+            .ok_or_else(|| anyhow::anyhow!("Unknown route"))?;
+        if action == "cancel" {
+            app.cancel();
+            json!({"cancellation_requested":true})
+        } else if action == "preview" {
+            let mut c = body.0.clone();
+            let cfg = app.cfg.lock().unwrap();
+            for k in ["management", "owner_id"] {
+                c[k] = cfg["production"][k].clone();
+            }
+            crate::device::plan(&c, &id(), epoch() + 300)?
+        } else {
+            ensure!(
+                [
+                    "setup", "ingest", "create", "start", "stop", "seed", "test", "finalize",
+                    "recover"
+                ]
+                .contains(&action),
+                "Unknown action"
+            );
+            ensure!(
+                !app.busy.swap(true, Ordering::SeqCst),
+                "Operation already running"
+            );
+            let a = app.clone();
+            let action = action.to_string();
+            app.update("running");
+            std::thread::spawn(move || {
+                struct Busy(Arc<App>);
+                impl Drop for Busy {
+                    fn drop(&mut self) {
+                        self.0.busy.store(false, Ordering::SeqCst);
+                    }
+                }
+                let _busy = Busy(a.clone());
+                let result = a.action(&action, &body);
+                a.update(if result.is_ok() {
+                    "complete"
+                } else {
+                    "failed_review_configuration_or_recovery_status"
+                });
+            });
+            return Ok((
+                202,
+                "application/json",
+                serde_json::to_vec(&json!({"queued":true}))?,
+            ));
+        }
+    };
+    Ok((200, "application/json", serde_json::to_vec(&output)?))
+}

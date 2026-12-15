@@ -1,0 +1,266 @@
+use super::*;
+use serde_json::json;
+use std::{
+    sync::{atomic::Ordering, Arc},
+    time::{Duration, Instant},
+};
+struct Harness {
+    app: Arc<engine::App>,
+    _files: Vec<std::fs::File>,
+    threads: Vec<std::thread::JoinHandle<()>>,
+}
+impl Harness {
+    fn new() -> Self {
+        let _ = rustls::crypto::ring::default_provider().install_default();
+        let base = 21000 + (std::process::id() % 2000) as u16 * 5;
+        let (cfg, files) = demo::config(base).unwrap();
+        let app = Arc::new(engine::App::new(
+            cfg.clone(),
+            std::path::PathBuf::new(),
+            "a".repeat(48),
+        ));
+        let tls = net::server(&cfg["receiver_tls"], true).unwrap();
+        let mut threads = vec![];
+        for (port, role) in [
+            (base + 1, server::Role::Collector),
+            (base + 2, server::Role::Simulator("app".into())),
+            (base + 3, server::Role::Simulator("alternate".into())),
+            (base + 4, server::Role::DemoGateway),
+        ] {
+            threads.push(
+                server::listen(app.clone(), &format!("127.0.0.1:{port}"), tls.clone(), role)
+                    .unwrap(),
+            );
+        }
+        threads.push(
+            server::listen(
+                app.clone(),
+                &format!("127.0.0.1:{base}"),
+                net::server(&cfg["ui_tls"], false).unwrap(),
+                server::Role::Ui,
+            )
+            .unwrap(),
+        );
+        Self {
+            app,
+            _files: files,
+            threads,
+        }
+    }
+    fn captured(&self) {
+        self.app.action("create",&json!({"capture_seconds":30,"ttl_seconds":120,"proposal":{"demo_behavior":"baseline","required_tags":["critical","security"],"required_context":["request_http"]}})).unwrap();
+        self.app.action("start", &json!({})).unwrap();
+        self.app.action("seed", &json!({})).unwrap();
+        let end = Instant::now() + Duration::from_secs(3);
+        while self.app.summary()["session"]["records"] != 3 {
+            assert!(Instant::now() < end, "mTLS capture did not arrive");
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        self.app.action("stop", &json!({})).unwrap();
+    }
+    fn reset(&self) {
+        if let Some(s) = self.app.session.lock().unwrap().as_mut() {
+            s.purge();
+        }
+    }
+}
+impl Drop for Harness {
+    fn drop(&mut self) {
+        self.app.shutting.store(true, Ordering::SeqCst);
+        for t in self.threads.drain(..) {
+            t.join().unwrap();
+        }
+    }
+}
+#[test]
+fn full_mtls_lifecycle() {
+    let h = Harness::new();
+    h.captured();
+    assert!(h.app.summary()["session"]["cleanup_verified"] == true);
+    h.app.action("test", &json!({})).unwrap();
+    let report = h.app.summary();
+    assert_eq!(report["session"]["report"]["verdict"], "PASS", "{report}");
+    assert_eq!(
+        report["session"]["report"]["cases"]
+            .as_array()
+            .unwrap()
+            .len(),
+        3
+    );
+    for behavior in ["block-upload", "weaken", "wrong-pool"] {
+        h.app
+            .action("test", &json!({"proposal":{"demo_behavior":behavior}}))
+            .unwrap();
+        let report = h.app.summary();
+        assert_eq!(
+            report["session"]["report"]["verdict"], "FAIL",
+            "{behavior}: {report}"
+        );
+        assert_eq!(*h.app.behavior.lock().unwrap(), "baseline");
+    }
+    h.app
+        .action(
+            "finalize",
+            &json!({"proposal":{"demo_behavior":"baseline"}}),
+        )
+        .unwrap();
+    assert_eq!(h.app.summary()["session"]["state"], "purged");
+    assert_eq!(h.app.summary()["session"]["encrypted_bytes"], 0);
+    assert_eq!(h.app.summary()["session"]["report"]["verdict"], "PASS");
+    assert!(h.app.action("test", &json!({})).is_err());
+    h.captured();
+    h.app.cancel();
+    assert!(h.app.action("test", &json!({})).is_err());
+    h.reset();
+    h.captured();
+    {
+        let mut l = h.app.session.lock().unwrap();
+        l.as_mut().unwrap().expires = Instant::now() - Duration::from_secs(1);
+    }
+    assert!(h.app.action("test", &json!({})).is_err());
+    h.reset();
+    h.captured();
+    h.app.session.lock().unwrap().as_mut().unwrap().gaps = 1;
+    h.app.action("test", &json!({})).unwrap();
+    assert_eq!(
+        h.app.summary()["session"]["report"]["verdict"],
+        "INCONCLUSIVE"
+    );
+    // An authenticated sandbox still cannot fetch an uncorrelated fixture.
+    let cfg = h.app.cfg.lock().unwrap().clone();
+    let denied = net::exchange(
+        &cfg["demo_backend_target"],
+        "GET",
+        "/",
+        &json!([["Host", "shop.example.test"]]),
+        &[],
+    )
+    .unwrap();
+    assert_eq!(denied["status"], 403);
+    // UI API does not accept an unauthenticated call.
+    let mut target = cfg["demo_backend_target"].clone();
+    target["port"] = cfg["ui_port"].clone();
+    let response = net::exchange(
+        &target,
+        "GET",
+        "/api/status",
+        &json!([["Host", "shop.example.test"]]),
+        &[],
+    )
+    .unwrap();
+    assert_eq!(response["status"], 400);
+    // A missing client certificate cannot read a fixture over mTLS.
+    let mut no_cert = cfg["demo_backend_target"].clone();
+    no_cert.as_object_mut().unwrap().remove("cert_file");
+    no_cert.as_object_mut().unwrap().remove("key_file");
+    assert!(net::exchange(
+        &no_cert,
+        "GET",
+        "/",
+        &json!([["Host", "shop.example.test"]]),
+        &[]
+    )
+    .is_err());
+    // An untrusted server CA is rejected even when the IP/hostname match.
+    let (other, _files) = demo::config(31000).unwrap();
+    let mut untrusted = cfg["demo_backend_target"].clone();
+    untrusted["ca_file"] = other["demo_backend_target"]["ca_file"].clone();
+    assert!(net::exchange(
+        &untrusted,
+        "GET",
+        "/",
+        &json!([["Host", "shop.example.test"]]),
+        &[]
+    )
+    .is_err());
+    // Exercise actual candidate PATCH/apply/restore against the HTTPS management fixture.
+    h.reset();
+    h.captured();
+    let fake = crate::device_tests::Fake::new(
+        net::server(&cfg["ui_tls"], false).unwrap(),
+        cfg["demo_backend_target"].clone(),
+        true,
+    );
+    let marker = std::env::temp_dir().join(format!("insight-restore-test-{}", util::id()));
+    let policy = "/mgmt/tm/asm/policies/source";
+    {
+        let mut live = h.app.cfg.lock().unwrap();
+        live["mode"] = json!("live");
+        live["sandbox"]["stateless_reviewed"] = json!(true);
+        live["sandbox"]["recovery_marker"] = json!(marker.to_str().unwrap());
+        live["sandbox"]["management"] = fake.management("INSIGHT_TEST_RESTORE_TOKEN");
+        live["sandbox"]["management"]["snapshot_fields"] = json!({policy:["enforcementMode"]});
+        live["sandbox"]["management"]["editable_fields"] = json!({policy:["enforcementMode"]});
+        live["sandbox"]["management"]["apply_policy_paths"] = json!([policy]);
+    }
+    let baseline = h.app.snapshot().unwrap();
+    h.app
+        .session
+        .lock()
+        .unwrap()
+        .as_mut()
+        .unwrap()
+        .vault
+        .put("baseline", &baseline)
+        .unwrap();
+    let patch = json!({"proposal":{"operations":[{"op":"patch","path":policy,"expected_hash":baseline[policy]["hash"],"body":{"enforcementMode":"transparent"}}]}});
+    h.app.action("test", &patch).unwrap();
+    assert_eq!(h.app.summary()["session"]["report"]["verdict"], "PASS");
+    assert_eq!(
+        fake.objects.lock().unwrap()[policy]["enforcementMode"],
+        "blocking"
+    );
+    assert!(!marker.exists());
+    fake.fail_restore.store(true, Ordering::SeqCst);
+    h.app.action("test", &patch).unwrap();
+    assert!(marker.exists());
+    assert_eq!(
+        h.app.summary()["session"]["report"]["verdict"],
+        "INCONCLUSIVE"
+    );
+    assert_eq!(h.app.summary()["session"]["state"], "purged");
+    assert!(h.app.summary()["recovery_required"] == true);
+    std::fs::remove_file(marker).unwrap();
+
+    // A payload that exceeds the encrypted budget requests early cleanup instead of silently filling memory.
+    {
+        let mut cfg = h.app.cfg.lock().unwrap();
+        cfg["mode"] = json!("demo");
+        cfg["max_bytes"] = json!(65536);
+    }
+    h.app
+        .action(
+            "create",
+            &json!({"capture_seconds":60,"ttl_seconds":120,"proposal":{}}),
+        )
+        .unwrap();
+    h.app.action("start", &json!({})).unwrap();
+    let sid = h.app.summary()["session"]["id"].clone();
+    let large = json!({"v":3,"kind":"capture","session":sid,"event":util::id(),"request_b64":util::enc(b"POST /upload HTTP/1.1\r\nHost: shop.example.test\r\nContent-Length: 64000\r\n\r\n"),"body_b64":util::enc(&vec![b'x';64000]),"response_b64":"","response_headers_b64":"","pool_b64":util::enc(b"/Common/application_pool"),"decision":"allow","status":200});
+    assert!(h.app.ingest(&large, "capture").is_err());
+    assert_eq!(h.app.summary()["session"]["stop_reason"], "memory_limit");
+    let app = h.app.clone();
+    let watchdog = std::thread::spawn(move || app.watchdog());
+    let end = Instant::now() + Duration::from_secs(3);
+    while h.app.summary()["session"]["cleanup_verified"] != true {
+        assert!(Instant::now() < end);
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    h.app.shutting.store(true, Ordering::SeqCst);
+    watchdog.join().unwrap();
+}
+#[test]
+fn request_smuggling_rejected() {
+    let mut raw =
+        &b"POST / HTTP/1.1\r\nHost: a\r\nContent-Length: 1\r\nContent-Length: 1\r\n\r\nx"[..];
+    assert!(net::read_request(&mut raw).is_err());
+    let mut raw = &b"POST / HTTP/1.1\r\nTransfer-Encoding: chunked\r\n\r\n"[..];
+    assert!(net::read_request(&mut raw).is_err());
+}
+#[test]
+fn marker_exclusive() {
+    let path = std::env::temp_dir().join(format!("insight-marker-test-{}", util::id()));
+    util::marker(path.to_str().unwrap(), &json!({"operation":"test"})).unwrap();
+    assert!(util::marker(path.to_str().unwrap(), &json!({"operation":"overwrite"})).is_err());
+    std::fs::remove_file(path).unwrap();
+}
