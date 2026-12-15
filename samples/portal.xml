@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<policy name="portal" xmlns="http://www.f5.com/ASM/CP/policy">
+  <encoding>utf-8</encoding>
+  <description>Editor test fixture</description>
+  <blocking>
+    <enforcement_mode>transparent</enforcement_mode>
+    <violation id="REQUEST_TOO_LONG" name="Request too long">
+      <alarm>true</alarm>
+      <block>false</block>
+      <learn>true</learn>
+    </violation>
+  </blocking>
+  <!-- This comment must survive an edit. -->
+</policy>

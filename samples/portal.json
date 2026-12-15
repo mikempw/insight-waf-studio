@@ -1,0 +1,69 @@
+{
+  "policy": {
+    "name": "customer-portal",
+    "template": {
+      "name": "POLICY_TEMPLATE_RAPID_DEPLOYMENT"
+    },
+    "enforcementMode": "transparent",
+    "methods": [
+      {
+        "name": "GET"
+      },
+      {
+        "name": "POST"
+      }
+    ],
+    "blocking-settings": {
+      "violations": [
+        {
+          "name": "VIOL_ATTACK_SIGNATURE",
+          "learn": true,
+          "alarm": true,
+          "block": true
+        },
+        {
+          "name": "VIOL_HTTP_PROTOCOL",
+          "learn": true,
+          "alarm": true,
+          "block": true
+        },
+        {
+          "name": "VIOL_EVASION",
+          "learn": true,
+          "alarm": true,
+          "block": true
+        },
+        {
+          "name": "VIOL_METHOD",
+          "learn": true,
+          "alarm": true,
+          "block": true
+        },
+        {
+          "name": "VIOL_URL",
+          "learn": true,
+          "alarm": true,
+          "block": true
+        },
+        {
+          "name": "VIOL_JSON_FORMAT",
+          "learn": true,
+          "alarm": true,
+          "block": true
+        }
+      ]
+    },
+    "urls": [
+      {
+        "name": "/catalog",
+        "protocol": "https",
+        "type": "explicit"
+      },
+      {
+        "name": "/login",
+        "protocol": "https",
+        "type": "explicit"
+      }
+    ]
+  }
+}
