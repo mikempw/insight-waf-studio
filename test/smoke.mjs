@@ -12,7 +12,7 @@ async function api(route,body={},status=200,auth=token,origin=url){
   return result;
 }
 assert.equal((await fetch(url+'/healthz')).status,200);
-for(const path of ['/','/studio.css','/app.mjs','/policy.mjs','/import.mjs']){
+for(const path of ['/','/studio.css','/app.mjs','/devices.mjs','/policy.mjs','/import.mjs']){
   assert.equal((await fetch(url+path)).status,200);
 }
 await api('state',{},401,'bad-token');

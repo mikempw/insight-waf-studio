@@ -1,0 +1,102 @@
+// Exercise the actual HTTP application against a loopback HTTPS BIG-IP fixture.
+// Redirect just this test process's appliance connection to the random fixture port.
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import https from 'node:https';
+import http from 'node:http';
+import {once} from 'node:events';
+import {execFileSync} from 'node:child_process';
+import {join} from 'node:path';
+import {tmpdir} from 'node:os';
+import {mkdtempSync,readFileSync,rmSync,writeFileSync} from 'node:fs';
+import {randomBytes} from 'node:crypto';
+
+test('Studio login, trusted HTTPS device login, list, inline export, reconnect and forget',async t=>{
+  const dir=mkdtempSync(join(tmpdir(),'studio-test-'));
+  const key=join(dir,'key.pem'),cert=join(dir,'cert.pem');
+  const operator=randomBytes(24).toString('hex'),password=randomBytes(20).toString('hex');
+  const deviceToken=randomBytes(24).toString('hex');
+  execFileSync('openssl',['req','-x509','-nodes','-newkey','rsa:2048','-days','1','-subj','/CN=lab.example.test',
+    '-addext','subjectAltName=DNS:lab.example.test','-keyout',key,'-out',cert],{stdio:'ignore'});
+  const ca=readFileSync(cert,'utf8');
+  const xml=readFileSync('samples/portal.xml','utf8');
+  let expired=false;
+  const paths=[];
+  const appliance=https.createServer({cert:ca,key:readFileSync(key)},async (req,res)=>{
+    let data='';
+    for await(const c of req)data+=c;
+    const body=data?JSON.parse(data):{};
+    const reply=(status,obj)=>{res.writeHead(status,{'Content-Type':'application/json'});res.end(JSON.stringify(obj))};
+    paths.push([req.method,req.url]);
+    if(req.url==='/mgmt/shared/authn/login' && req.method==='POST'){
+      if(body.username!=='reader'||body.password!==password||body.loginProviderName!=='tmos')return reply(401,{});
+      return reply(200,{token:{token:deviceToken,timeout:1200}});
+    }
+    if(expired||req.headers['x-f5-auth-token']!==deviceToken)return reply(401,{});
+    if(req.url.startsWith('/mgmt/tm/asm/policies?') && req.method==='GET')
+      return reply(200,{items:[{id:'A_b',partition:'Common',name:'portal',enforcementMode:'transparent'}]});
+    if(req.url==='/mgmt/tm/asm/tasks/export-policy' && body.inline && body.format==='xml' &&
+       body.policyReference.link.endsWith('/policies/A_b'))return reply(202,{status:'NEW',id:'task_1'});
+    if(req.url==='/mgmt/tm/asm/tasks/export-policy/task_1' && req.method==='GET')
+      return reply(200,{id:'task_1',status:'COMPLETED',result:{file:Buffer.from(xml).toString('base64'),isBase64:true}});
+    reply(400,{});
+  });
+  appliance.listen(0,'127.0.0.1');await once(appliance,'listening');
+  const original=https.request;
+  const origListen=http.Server.prototype.listen;
+  let server;
+  t.after(()=>{
+    https.request=original;
+    http.Server.prototype.listen=origListen;
+    server?.close();appliance.close();
+    rmSync(dir,{recursive:true,force:true});
+  });
+  https.request=(opts,...rest)=>{
+    assert.equal(opts.hostname,'lab.example.test');
+    assert.equal(opts.port,443);
+    assert.equal(opts.rejectUnauthorized,true);
+    opts.lookup('lab.example.test',{},(_,ip)=>assert.equal(ip,'192.0.2.8'));
+    return original({...opts,port:appliance.address().port,lookup:(_,options,done)=>done(null,'127.0.0.1',4)},...rest);
+  };
+  const probe=http.createServer().listen(0,'127.0.0.1');await once(probe,'listening');
+  const port=probe.address().port;probe.close();await once(probe,'close');
+  http.Server.prototype.listen=function(...args){server=this;return origListen.apply(this,args)};
+  const secret=join(dir,'operator.token');writeFileSync(secret,operator);
+  Object.assign(process.env,{STUDIO_DATA:dir,TOKEN_FILE:secret,INVENTORY:'',BIND:'127.0.0.1',PORT:String(port)});
+  await import('../server.mjs');
+  if(!server.listening)await once(server,'listening');
+  const base='http://127.0.0.1:'+port;
+  let session='';
+  async function api(path,body={},status=200){
+    const res=await fetch(base+'/api/'+path,{method:'POST',headers:{'Content-Type':'application/json',Origin:base,
+      ...(path==='session'?{Authorization:'Bearer '+operator}:{'X-Studio-Session':session})},body:JSON.stringify(body)});
+    const data=await res.json();
+    assert.equal(res.status,status,path+' '+(data.error||''));
+    for(const sensitive of [password,deviceToken,operator])assert(!JSON.stringify(data).includes(sensitive));
+    return data;
+  }
+  await api('bigip/devices',{},401);
+  session=(await api('session')).session;
+  const details={host:'192.0.2.8',tlsName:'lab.example.test',user:'reader',password};
+  assert.match((await api('bigip/connect',details,400)).error,/Certificate/);
+  assert.equal(paths.length,0);
+  assert.match((await api('bigip/connect',{...details,ca,password:'bad'},400)).error,/sign-in failed/);
+  const {id,rows}=await api('bigip/connect',{...details,ca});
+  assert.equal(rows[0].name,'portal');
+  assert.equal((await api('bigip/devices')).sources[0].connected,true);
+  assert.equal((await api('bigip/export',{id,policy:'A_b',format:'xml'})).raw,xml);
+  const disk=readFileSync(join(dir,'studio.json'),'utf8');
+  for(const privateText of [password,deviceToken,operator,session,'<policy','portal'])assert(!disk.includes(privateText));
+  assert(!(await api('state')).devices.some(x=>x.id===id));
+  expired=true;
+  assert.match((await api('bigip/list',{id},400)).error,/expired/);
+  assert.equal((await api('bigip/devices')).sources[0].connected,false);
+  expired=false;
+  await api('bigip/connect',{id,token:deviceToken});
+  await api('logout');await api('bigip/devices',{},401);
+  session=(await api('session')).session;
+  assert.equal((await api('bigip/devices')).sources[0].connected,false);
+  await api('bigip/forget',{id});
+  assert.deepEqual((await api('bigip/devices')).sources,[]);
+  assert(paths.every(([verb,path])=>verb==='GET'||['/mgmt/shared/authn/login','/mgmt/tm/asm/tasks/export-policy'].includes(path)));
+});
