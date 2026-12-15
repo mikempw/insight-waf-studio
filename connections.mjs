@@ -1,0 +1,219 @@
+// Read-only policy discovery and export. No general-purpose proxy, redirects,
+// staging methods, credential files or caller-controlled iControl paths.
+import https from 'node:https';
+import {lookup} from 'node:dns/promises';
+import {isIPv4} from 'node:net';
+import {randomUUID,X509Certificate} from 'node:crypto';
+import {setTimeout as sleep} from 'node:timers/promises';
+import {check} from './public/policy.mjs';
+
+const policies='/mgmt/tm/asm/policies';
+const task='/mgmt/tm/asm/tasks/export-policy';
+const validID=x=>typeof x==='string' && /^[A-Za-z0-9_-]{1,160}$/.test(x);
+const validToken=x=>typeof x==='string' && /^[!-~]{1,4096}$/.test(x);
+const MiB=1024*1024;
+function validHost(host) {
+  return isIPv4(host) || (host.length<=253 && /[a-z]/.test(host) &&
+    host.split('.').every(x=>/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(x)));
+}
+export function profile(b){
+  check(typeof b.host==='string','Enter a BIG-IP management address.');
+  const host=b.host.trim().toLowerCase().replace(/^https:\/\//,'').replace(/(:443)?\/?$/,'');
+  check(validHost(host),'Enter only the management hostname or IPv4 address. Studio uses HTTPS on port 443.');
+  const name=(b.name||host).trim();
+  check(name.length>0 && name.length<=253 && !/[\x00-\x1f]/.test(name),'Check the device name.');
+  const tlsName=(b.tlsName||host).trim().toLowerCase();
+  check(validHost(tlsName) && (tlsName===host || (isIPv4(host)&&!isIPv4(tlsName))),
+    'A certificate DNS name override requires an IPv4 management address.');
+  let ca='';
+  if(b.ca){
+    check(typeof b.ca==='string' && b.ca.length<=49152 && !/PRIVATE KEY/.test(b.ca),
+      'Choose a PEM certificate bundle up to 48 KiB without private keys.');
+    const re=/-----BEGIN CERTIFICATE-----[\s\S]*?-----END CERTIFICATE-----/g;
+    const blocks=b.ca.match(re);
+    check(blocks && !b.ca.replace(re,'').trim(),'Select a PEM certificate or CA chain.');
+    try{ ca=blocks.map(x=>new X509Certificate(x).toString()).join('\n') }
+    catch{throw Error('The selected certificate is not valid PEM.')}
+  }
+  return {name,host,tlsName,ca};
+}
+
+export async function resolveHost(host,resolve=lookup){
+  const {address}=isIPv4(host)?{address:host}:await resolve(host,{family:4});
+  const [a,b]=address.split('.').map(Number);
+  check(isIPv4(address) && a>0 && a!==127 && a<224 && !(a===169 && b===254) &&
+    address!=='168.63.129.16' && address!=='100.100.100.200',
+    'Use a routable BIG-IP management address. Localhost, link-local and metadata addresses are blocked.');
+  return address;
+}
+
+function failure(e){
+  const code=e.code||'';
+  if(/CERT|TLS|SELF_SIGNED|ISSUER|VERIFY|SSL|PEM/.test(code))
+    return 'Certificate verification failed. Check the management certificate DNS name, expiry and trusted PEM chain.';
+  if(['ENOTFOUND','EAI_AGAIN','ENODATA'].includes(code))
+    return 'Docker could not resolve the hostname. Try the management IPv4 address and certificate DNS name.';
+  if(code==='ABORT_ERR'||code==='ETIMEDOUT')return 'BIG-IP timed out. Check the management network and retry.';
+  return 'Connection failed. Check Docker routing and management HTTPS on TCP 443.';
+}
+
+function request(p,address,path,auth,body){
+  const data=body && Buffer.from(JSON.stringify(body));
+  const headers={Accept:'application/json'};
+  if(auth)headers['X-F5-Auth-Token']=auth;
+  if(data){
+    headers['Content-Type']='application/json';
+    headers['Content-Length']=data.length;
+  }
+  // Pin the resolved IPv4 for this session and still verify the TLS identity.
+  return new Promise((resolve,reject)=>{
+    const req=https.request({hostname:p.tlsName,port:443,family:4,
+      lookup:(_host,_options,done)=>done(null,address,4),
+      ca:p.ca||undefined,minVersion:'TLSv1.2',rejectUnauthorized:true,agent:false,
+      method:data?'POST':'GET',headers,path,signal:AbortSignal.timeout(15000)},res=>{
+      const chunks=[];
+      let bytes=0;
+      const limit=path.startsWith(task)?24*MiB:2*MiB;
+      res.on('error',reject);
+      res.on('data',chunk=>{
+        if((bytes+=chunk.length)>limit){reject(Error('BIG-IP response too large. Use BIG-IP import with a file.'));res.destroy()}
+        else chunks.push(chunk);
+      });
+      res.on('end',()=>{
+        const status=res.statusCode;
+        if(status===401)return reject(Object.assign(Error(auth?'BIG-IP token expired or invalid. Reconnect to the device.':'BIG-IP sign-in failed. Check your local account or use an iControl REST token.'),{expired:true}));
+        if(status===403)return reject(Error('BIG-IP denied access. Verify the account can list or export ASM policies.'));
+        if(status<200||status>=300)return reject(Error('BIG-IP returned HTTP '+status+'. Check iControl REST and ASM provisioning.'));
+        try{resolve(JSON.parse(Buffer.concat(chunks).toString()))}
+        catch{reject(Error('Expected a JSON response from the BIG-IP management interface.'))}
+      });
+    });
+    req.on('error',reject);
+    req.end(data);
+  });
+}
+
+async function list(call){
+  const rows=[],seen=new Set();
+  for(let i=0;i<20;i++){
+    const r=await call(policies+'?$select=id,name,fullPath,partition,enforcementMode&$top=250&$skip='+rows.length);
+    check(Array.isArray(r?.items),'BIG-IP returned an unexpected policy list. Check ASM provisioning.');
+    for(const item of r.items){
+      check(validID(item?.id) && !seen.has(item.id) && typeof item.name==='string' && item.name.length<=1024,
+        'Incomplete or duplicate policy inventory. Refresh or check the BIG-IP version.');
+      seen.add(item.id);
+      rows.push({id:item.id,name:item.name,partition:String(item.partition||'Common').slice(0,128),
+        mode:['blocking','transparent'].includes(item.enforcementMode)?item.enforcementMode:'unknown'});
+    }
+    // Never follow nextLink to a supplied origin. Rebuild only our fixed query.
+    if(!r.nextLink && !(Number(r.totalItems)>rows.length))return rows;
+    if(!r.items.length)break;
+  }
+  throw Error('Only partial inventory was available. Check pagination or use a file export.');
+}
+
+async function exportCopy(call,id,format){
+  check(['xml','json'].includes(format),'Select XML or JSON.');
+  let r=await call(task,{policyReference:{link:'https://localhost'+policies+'/'+id},inline:true,format,minimal:false});
+  const job=r?.id;
+  check(validID(job),'Invalid export task ID.');
+  const end=Date.now()+60000;
+  while(r.status!=='COMPLETED'){
+    check(['NEW','RUNNING','STARTED','PENDING','IN_PROGRESS','CREATED','QUEUED'].includes(r.status),
+      'BIG-IP export failed. Try the other format or use BIG-IP import with a file.');
+    check(Date.now()<end,'Export timed out. Check the task on BIG-IP.');
+    await sleep(500);
+    r=await call(task+'/'+job);
+    check(r?.id===job,'Unexpected export task response.');
+  }
+  check(!r.error && !r.result?.error,'BIG-IP reported an export error.');
+  let raw=r.result?.file??r.file;
+  check(typeof raw==='string' && raw.length>0,'No inline export returned. Try XML or export the policy from BIG-IP.');
+  if([r.isBase64,r.result?.isBase64].some(x=>x===true||x==='true')){
+    const buf=Buffer.from(raw,'base64');
+    check(buf.toString('base64').replace(/=+$/,'')===raw.replace(/\s/g,'').replace(/=+$/,''),'Invalid export encoding.');
+    raw=new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(buf);
+  }
+  check(Buffer.byteLength(raw)<=16*MiB && !raw.includes('\0') && /^[<{]/.test(raw.trimStart()),
+    'Unsupported export. Choose readable XML or declarative JSON up to 16 MiB.');
+  return {raw};
+}
+
+export function connector({read,write,resolve=resolveHost,send=request}){
+  const active=new Map();
+  let busy=false;
+  function prune(){
+    for(const [key,s] of active)if(s.until<=Date.now())active.delete(key);
+  }
+  const keyOf=(owner,id)=>owner+':'+id;
+  function summaries(owner){
+    prune();
+    return read().map(({id,name,host,tlsName,ca})=>({id,name,host,tlsName,customCA:!!ca,
+      connected:active.has(keyOf(owner,id))}));
+  }
+  function logout(owner){
+    for(const [k,s] of active)if(s.owner===owner)active.delete(k);
+  }
+  async function action(op,b,owner,valid){
+    prune();
+    check(!busy,'A device operation is in progress. Try again shortly.');
+    busy=true;
+    let key=keyOf(owner,b.id);
+    try{
+      const saved=read().find(x=>x.id===b.id);
+      if(op==='connect'){
+        check(!b.id||saved,'Unknown BIG-IP. Refresh the device list.');
+        const p=saved||profile(b);
+        if(!saved){
+          check(!read().some(x=>x.host===p.host),'This management address is already saved. Select Reconnect.');
+          check(read().length<50,'Remove an unused device before adding another.');
+        }
+        const address=await resolve(p.host);
+        let token=b.token,ttl=1200;
+        if(!token){
+          check(typeof b.user==='string' && b.user.trim() && b.user.length<=256 &&
+            typeof b.password==='string' && b.password.length>0 && b.password.length<=4096,
+            'Enter a BIG-IP username and password or an iControl REST token.');
+          const login=await send(p,address,'/mgmt/shared/authn/login',null,
+            {username:b.user.trim(),password:b.password,loginProviderName:'tmos'});
+          token=login?.token?.token;
+          ttl=Number(login?.token?.timeout)||ttl;
+        }
+        check(validToken(token),'No valid BIG-IP token. Check the login method.');
+        const until=Date.now()+Math.max(1,Math.min(36000,ttl))*1000;
+        const call=(path,body)=>send(p,address,path,token,body);
+        const rows=await list(call);
+        check(valid() && until>Date.now(),'Session expired. Sign in again.');
+        const id=saved?.id||randomUUID();
+        if(!saved)write([...read(),{id,...p}]);
+        key=keyOf(owner,id);
+        active.set(key,{id,owner,until,call,rows});
+        return {id,rows};
+      }
+      check(saved,'Device no longer saved. Refresh the page.');
+      if(op==='forget'){
+        write(read().filter(x=>x.id!==b.id));
+        for(const [k,s] of active)if(s.id===b.id)active.delete(k);
+        return {ok:true};
+      }
+      if(op==='disconnect'){active.delete(key);return {ok:true}}
+      const session=active.get(key);
+      check(session,'Reconnect to the BIG-IP to read policies.');
+      if(op==='list'){
+        const rows=await list(session.call);
+        check(valid(),'Studio session expired.');
+        session.rows=rows;
+        return {rows};
+      }
+      check(op==='export' && session.rows.some(x=>x.id===b.policy),'Select a policy from this device.');
+      const result=await exportCopy(session.call,b.policy,b.format);
+      check(valid(),'Studio session expired.');
+      return result;
+    }catch(e){
+      if(e.expired)active.delete(key);
+      if(e.code)throw Error(failure(e));
+      throw e;
+    }finally{busy=false}
+  }
+  return {action,summaries,logout,prune};
+}

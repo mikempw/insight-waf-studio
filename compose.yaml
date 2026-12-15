@@ -1,6 +1,6 @@
 services:
   studio:
-    image: insight-waf-studio:0.8.0
+    image: insight-waf-studio:0.9.0
     build: .
     ports:
       - "127.0.0.1:8080:8080"

@@ -1,3 +1,4 @@
+import {connector} from './connections.mjs';
 import http from 'node:http';
 import {randomBytes,randomUUID,timingSafeEqual} from 'node:crypto';
 import {readFileSync,existsSync,mkdirSync,renameSync,writeFileSync} from 'node:fs';
@@ -29,6 +30,22 @@ function update(change) {
   renameSync(temp,file);
   db=next;
 }
+const sessions=new Map();
+const sourceDevices=connector({
+  read:()=>db.sources??[],
+  write:sources=>update(next=>{next.sources=sources})
+});
+function revoke(owner){
+  sessions.delete(owner);
+  sourceDevices.logout(owner);
+}
+function validSession(owner){
+  return sessions.has(owner) && sessions.get(owner)>Date.now();
+}
+setInterval(()=>{
+  for(const owner of sessions.keys())if(!validSession(owner))revoke(owner);
+  sourceDevices.prune();
+},30000).unref();
 function log(row){
   update(next=>{
     next.activity.unshift({...row,time:new Date().toISOString()});
@@ -40,7 +57,14 @@ function state(){
   return {demo,enabled,staging,testing,versions:db.versions,activity:db.activity,
     devices:devices.map(({id,host,site,group})=>({id,host,site,group,current:demo?db.simulated[id]:undefined}))};
 }
-async function action(path,b) {
+async function action(path,b,owner) {
+  if(path==='/api/logout'){revoke(owner);return {ok:true}}
+  if(path.startsWith('/api/bigip/')){
+    check(owner && validSession(owner),'Sign in to Studio to manage device connections.');
+    const op=path.slice('/api/bigip/'.length);
+    const result=op==='devices'?{}:await sourceDevices.action(op,b,owner,()=>validSession(owner));
+    return {...result,sources:sourceDevices.summaries(owner)};
+  }
   if(path==='/api/state') return state();
   if(path==='/api/save'){
     const doc=compile(b.draft);
@@ -93,7 +117,7 @@ async function action(path,b) {
     return {results};
   } finally {staging=false}
 }
-const assets=new Map(['index.html','studio.css','app.mjs','policy.mjs','import.mjs'].map(f=>[
+const assets=new Map(['index.html','studio.css','app.mjs','devices.mjs','policy.mjs','import.mjs'].map(f=>[
   f==='index.html'?'/':'/'+f,{data:readFileSync('public/'+f),mime:f.endsWith('html')?'text/html':f.endsWith('css')?'text/css':'text/javascript'}
 ]));
 const server=http.createServer(async(req,res)=>{
@@ -111,7 +135,9 @@ const server=http.createServer(async(req,res)=>{
     return res.end(asset.data);
   }
   const auth=Buffer.from(req.headers.authorization||'');
-  if(auth.length!==secret.length || !timingSafeEqual(auth,secret)) return send(401,{error:'Check the operator token.'});
+  const owner=req.headers['x-studio-session'];
+  const operator=auth.length===secret.length && timingSafeEqual(auth,secret);
+  if(!operator && !validSession(owner))return send(401,{error:'Sign in to Studio with the current operator token.'});
   if(req.method!=='POST'||req.headers['content-type']!=='application/json') return send(405,{error:'Use JSON POST.'});
   try{
     let size=0;
@@ -121,7 +147,14 @@ const server=http.createServer(async(req,res)=>{
       chunks.push(c);
     }
     const body=JSON.parse(Buffer.concat(chunks));
-    const output=await action(req.url,body);
+    if(req.url==='/api/session'){
+      if(!operator)return send(401,{error:'Check the Studio operator token.'});
+      if(sessions.size>=32)revoke(sessions.keys().next().value);
+      const session=randomBytes(32).toString('hex');
+      sessions.set(session,Date.now()+8*3600000);
+      return send(200,{session});
+    }
+    const output=await action(req.url,body,owner);
     send(200,output);
   }catch(e){
     send(400,{error:e.code || e instanceof TypeError || e instanceof SyntaxError ? 'Operation failed. Check input and local configuration.' : e.message});
