@@ -133,7 +133,7 @@ async function action(path,b,owner) {
     return {results};
   } finally {staging=false}
 }
-const assets=new Map(['index.html','studio.css','app.mjs','devices.mjs','policy.mjs','import.mjs','workspace.mjs','catalog.mjs','document.mjs','checkpoint.mjs','traffic.mjs','playback.mjs'].map(f=>[
+const assets=new Map(['index.html','studio.css','app.mjs','devices.mjs','policy.mjs','import.mjs','workspace.mjs','catalog.mjs','document.mjs','checkpoint.mjs','traffic.mjs','playback.mjs','wizard.mjs'].map(f=>[
   f==='index.html'?'/':'/'+f,{data:readFileSync('public/'+f),mime:f.endsWith('html')?'text/html':f.endsWith('css')?'text/css':'text/javascript'}
 ]));
 const server=http.createServer(async(req,res)=>{

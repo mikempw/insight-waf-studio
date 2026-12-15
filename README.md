@@ -1,14 +1,18 @@
-# Insight WAF Policy Studio 1.0.0-rc.1
+# Insight WAF Policy Studio 1.0.0-rc.2
 
 Single-operator release candidate for BIG-IP ASM and Advanced WAF. The Node 24 service and original Rust 0.7.1 controller run without a Python or npm install. This is an independent tool. It does not require an Insight instance. Use an isolated lab for device validation. See [Release checks](RELEASE-CHECKS.md) for evidence and outstanding work.
 
 ## First five minutes
 
-1. Start Studio with Docker Compose as described below. Open [Studio](http://localhost:8080). Local file editing and local replay require no sign-in.
-2. Choose **Policy workspace → Open file** for declarative JSON or plain XML. For a device, use **From BIG-IP** and the instructions below. To generate a policy, choose **Quick builder → Edit full policy**. This starts a new copy. The two editors are independent.
-3. Choose **Create JSON profile**, review limits and parsing, then **Assign profile**. Select an HTTP URL, parameter or WebSocket. Header values are case sensitive. Inspect a URL's urlContentProfiles list to reorder rules. Keep any default last. After editing, confirm the effective order on BIG-IP.
-4. Select **Change review** to inspect the original against the draft. **Compare another file** replaces only the baseline. Undo and redo operate on draft edits. **Save encrypted copy** saves both documents together in an .iwaf file. Restore via **Open file**. Only **Download policy** produces a BIG-IP document.
-5. Try **Replay lab → Try sample traffic** for four built-in cases. For your own traffic, select a sanitized HAR and **Run local replay**. Choose **Distribution** for an explicit review of eligible drafts. A local comparison never runs staging.
+Start Studio with Docker Compose as described below. Open [Studio](http://localhost:8080). For a practice run, choose **Try a guided example**, keep the proposed settings, and select **Run example requests** in Test. One of four requests changes when the Orders array limit drops from six items to three.
+
+1. **Start** with a BIG-IP connection, a local JSON, XML or encrypted .iwaf file, a new policy or the example. Only device access and staging require sign-in in the wizard.
+2. **Basics** lets you review enforcement and name. New policies start in Transparent mode. Choose the template and optionally add methods and paths.
+3. **Protection** lets you add a JSON endpoint, change profile limits, attach a schema and edit violation flags. Check the profile assignment and rule order before using a draft on a device. XML exposes only supported existing fields.
+4. **Test** estimates the impact on sanitized traffic in this tab. Choose a HAR, JSON or NDJSON file and select **Run local replay**, or **Skip test**. XML goes directly to review. Local replay works with host swap enabled.
+5. **Review** shows findings and draft changes. Download JSON or XML for device evaluation. **Save encrypted copy** preserves both versions for a later session. For eligible JSON drafts, **Review staging** opens a separate target selection and confirmation. Nothing activates automatically.
+
+Use **Advanced tools** to inspect all policy fields, edit full source, undo changes or compare a different baseline. Choose **Return to wizard** to continue with the same workspace draft. The separate Quick builder and targeted BIG-IP import editors only transfer a copy when you select **Edit full policy** or open their output in the workspace.
 
 ## Policy workspace
 
@@ -69,8 +73,8 @@ docker compose logs studio
 If you have the preassembled Linux x86-64 archive, skip the build. Run the following from the folder containing the archive. This path also works without the source tree.
 
 ```sh
-docker load -i insight-waf-studio-1.0.0-rc.1-linux-amd64.tar.gz
-docker run -d --name insight-waf -p 127.0.0.1:8080:8080 --cap-drop=ALL --security-opt=no-new-privileges --read-only --tmpfs /tmp:rw,nosuid,nodev,noexec,size=32m --ulimit memlock=8388608:8388608 --mount source=insight-waf-data,target=/data insight-waf-studio:1.0.0-rc.1
+docker load -i insight-waf-studio-1.0.0-rc.2-linux-amd64.tar.gz
+docker run -d --name insight-waf -p 127.0.0.1:8080:8080 --cap-drop=ALL --security-opt=no-new-privileges --read-only --tmpfs /tmp:rw,nosuid,nodev,noexec,size=32m --ulimit memlock=8388608:8388608 --mount source=insight-waf-data,target=/data insight-waf-studio:1.0.0-rc.2
 docker logs insight-waf
 ```
 
@@ -82,11 +86,11 @@ Compose users who already loaded the image can run `docker compose up -d --no-bu
 
 Use the standard Compose service. Device discovery needs no scripts, extra containers or inventory files.
 
-1. Choose **BIG-IP devices** and sign in to Studio. The operator token comes from the current Studio logs, or your existing operator token file for a configured lab.
-2. Select **+ Add BIG-IP**. Enter the management DNS name or IPv4 address. Optionally enter a friendly label. The device must be reachable from Docker on TCP 443.
+1. Choose **Connect to BIG-IP** and sign in to Studio. The operator token comes from the current Studio logs, or your existing operator token file for a configured lab.
+2. Use the **Add BIG-IP** form. Enter the management DNS name or IPv4 address. Optionally enter a friendly label. The device must be reachable from Docker on TCP 443.
 3. For a private CA or self-signed certificate, expand **Private CA or self-signed certificate** and select a trusted PEM file, up to 48 KiB. Verify your trust anchor independently. Never upload a private key. When connecting by IP to a certificate issued to a DNS name, enter the matching name in **Certificate DNS name**.
 4. Use a local BIG-IP account with permission to list and export ASM policies, or select **iControl REST token**. Select **Test & connect**. Studio verifies TLS and reads the policy list before saving the device.
-5. Filter by policy name or partition, select XML or declarative JSON, then choose **Open in editor**. Studio requests an inline export from BIG-IP. A successful copy opens in **Policy workspace**. Review edits and download the copy. If your release does not support the inline format, try the alternate format or a local file.
+5. Filter by policy name or partition, select XML or declarative JSON, then choose **Open in editor**. Studio requests an inline export from BIG-IP. A successful copy opens in **Basics** or, if using Advanced tools, in **Policy workspace**. Review edits and download the copy. If your release does not support the inline format, try the alternate format or a local file.
 6. **Disconnect** drops this session's device token from Studio. **Reconnect** requests fresh credentials. **Forget** removes the saved profile from Studio for all operators. None of these actions deletes a policy on BIG-IP.
 
 The service stores the name, management address, certificate DNS name and optional public CA bundle in the data volume. Studio does not persist device passwords, device tokens, device policy lists or inline exports. Device tokens stay in server memory and are scoped to a Studio session. Reconnect after device token expiry, Studio sign-out or a server restart. Disconnecting does not revoke an externally issued token on the appliance. Sign out before leaving a shared workstation.
