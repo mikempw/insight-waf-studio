@@ -37,3 +37,20 @@ test('collision, partial list, warning, failure, and mismatched readback stop ro
     await assert.rejects(stage(p,async()=>responses.shift()));
   }
 });
+
+import {workspaceRecord} from '../fleet.mjs';
+import {samplePolicy} from '../public/traffic.mjs';
+test('workspace staging preserves content and never reuses the active policy path',()=>{
+  const {policy}=JSON.parse(samplePolicy(6));
+  policy.fullPath='/Common/orders';
+  const record=workspaceRecord(JSON.stringify({policy}));
+  const staged=plan(record,['a'],devices);
+  assert.notEqual(staged.doc.policy.name,policy.name);
+  assert.equal(staged.doc.policy.fullPath,undefined);
+  assert.deepEqual(JSON.parse(render(staged.doc)).policy.urls,policy.urls);
+  for(const bad of [{fullPath:'/Other/production'},{unrecognized:'unknown'},{urls:{$ref:'remote'}},
+      {'open-api-files':[{link:'https://example.invalid/schema'}]},{'json-profiles':[]},
+      {'json-validation-files':[{contents:'{"$ref":"remote"}'}]},{type:'parent'}]){
+    assert.throws(()=>workspaceRecord(JSON.stringify({policy:{...policy,...bad}})));
+  }
+});

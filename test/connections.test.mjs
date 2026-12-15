@@ -53,3 +53,14 @@ test('pagination never follows external links, and export requires a listed poli
   await f.run('forget',{id});
   assert.equal(f.saved().length,0);
 });
+
+import {restrictedResolver} from '../connections.mjs';
+test('restricted sources check both hostname and destination before login',async()=>{
+  const entries=[{host:'lab.example.test',addresses:['192.0.2.88']}];
+  const resolve=restrictedResolver(entries,async()=> '192.0.2.88');
+  assert.equal(await resolve('lab.example.test'),'192.0.2.88');
+  await assert.rejects(resolve('192.0.2.88'));
+  await assert.rejects(restrictedResolver(entries,async()=> '192.0.2.89')('lab.example.test'));
+  assert.throws(()=>restrictedResolver([]));
+  assert.throws(()=>restrictedResolver([...entries,...entries]));
+});

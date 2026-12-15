@@ -20,6 +20,7 @@ test('Studio login, trusted HTTPS device login, list, inline export, reconnect a
     '-addext','subjectAltName=DNS:lab.example.test','-keyout',key,'-out',cert],{stdio:'ignore'});
   const ca=readFileSync(cert,'utf8');
   const xml=readFileSync('samples/portal.xml','utf8');
+  const declarative=readFileSync('samples/portal.json','utf8');
   let expired=false;
   const paths=[];
   const appliance=https.createServer({cert:ca,key:readFileSync(key)},async (req,res)=>{
@@ -35,6 +36,8 @@ test('Studio login, trusted HTTPS device login, list, inline export, reconnect a
     if(expired||req.headers['x-f5-auth-token']!==deviceToken)return reply(401,{});
     if(req.url.startsWith('/mgmt/tm/asm/policies?') && req.method==='GET')
       return reply(200,{items:[{id:'A_b',partition:'Common',name:'portal',enforcementMode:'transparent'}]});
+    if(req.url==='/mgmt/tm/asm/tasks/export-policy' && body.inline && body.format==='json' &&
+       body.policyReference.link.endsWith('/policies/A_b'))return reply(200,{status:'COMPLETED',id:'json-task',file:declarative});
     if(req.url==='/mgmt/tm/asm/tasks/export-policy' && body.inline && body.format==='xml' &&
        body.policyReference.link.endsWith('/policies/A_b'))return reply(202,{status:'NEW',id:'task_1'});
     if(req.url==='/mgmt/tm/asm/tasks/export-policy/task_1' && req.method==='GET')
@@ -85,6 +88,7 @@ test('Studio login, trusted HTTPS device login, list, inline export, reconnect a
   assert.equal(rows[0].name,'portal');
   assert.equal((await api('bigip/devices')).sources[0].connected,true);
   assert.equal((await api('bigip/export',{id,policy:'A_b',format:'xml'})).raw,xml);
+  assert.equal((await api('bigip/export',{id,policy:'A_b',format:'json'})).raw,declarative);
   const disk=readFileSync(join(dir,'studio.json'),'utf8');
   for(const privateText of [password,deviceToken,operator,session,'<policy','portal'])assert(!disk.includes(privateText));
   assert(!(await api('state')).devices.some(x=>x.id===id));
