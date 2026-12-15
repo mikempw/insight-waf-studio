@@ -68,13 +68,13 @@ export function workspace({$,el,msg,tab,download,builder,metrics,changed}){
     diff=doc.policy?changes(original.root,doc.root):[];
     draw();
   }
-  function open(raw,source,base=raw,ask=true){
+  function open(raw,source,base=raw,ask=true,unsaved=false){
     const next=loadDoc(raw),first=base===raw?next:loadDoc(base);
     check(!!next.xml===!!first.xml,'Original and candidate must have the same format.');
     if(ask&&!permit())return;
-    original=first;doc=next;label=source;saved=raw;past=[];future=[];
+    original=first;doc=next;label=source;saved=unsaved?'':raw;past=[];future=[];
     path=[];mode='overview';$('sectionSearch').value='';
-    refresh();tab('work');
+    refresh();tab('work',true);
   }
   function commit(next,where=mode,dest=path){
     if(next.raw!==doc.raw){past.push(doc.raw);trim(past);future=[];doc=next}
@@ -432,5 +432,8 @@ export function workspace({$,el,msg,tab,download,builder,metrics,changed}){
   });
   window.addEventListener('beforeunload',e=>{if(doc&&saved!==doc.raw){e.preventDefault();e.returnValue=true}});
   draw();
-  return {open,clear,permit,pair,label:()=>doc?.policy?original.policy.name+' → '+doc.policy.name:'Open a JSON policy in Policy workspace or select two files.'};
+  return {open,clear,permit,pair,commit,profileForm,binding,schemaForm,rawEdit,
+    replaceRaw(raw){commit(loadDoc(raw),'overview',[])},
+    state:()=>({original,doc,label,alerts,diff,generation}),
+    label:()=>doc?.policy?original.policy.name+' → '+doc.policy.name:'Open a JSON policy in Policy workspace or select two files.'};
 }

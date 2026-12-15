@@ -1,3 +1,4 @@
+import {wizard} from './wizard.mjs';
 import {workspace} from './workspace.mjs';
 import {playback} from './playback.mjs';
 import {devices} from './devices.mjs';
@@ -67,12 +68,12 @@ function signOut(expired=false){
   for(const id of ['versions','devices','revision','activity','cases','verdict','fleetMode'])$(id).replaceChildren();
   browserDevices.clear();clearSandbox();traffic.clear();$('pairNames').textContent='';$('hashes').value='';
   if(!expired){work.clear();load(defaults());resetFile();$('file').value=''}
-  invalidate();tab(expired?'work':'editor');
+  invalidate();guide.signedOut(expired);
   if(expired)msg('Session expired. Save or clear your local drafts. Sign in again to reconnect devices.',true);
 }
 click('access',async()=>{
   if(!session)return secured(()=>{});
-  if(!canReplace()||!work.permit())return;
+  if(!guide.discard()||!canReplace()||!work.permit())return;
   try{await api('logout')}finally{signOut()}
 });
 click('connect',async()=>{
@@ -89,9 +90,13 @@ click('connect',async()=>{
   if(fn)await fn();
 });
 $('token').onkeydown=e=>{if(e.key==='Enter')$('connect').click()};
-function tab(id){
+function tab(id,opened=false){
+  if(opened)return guide.opened();
+  return guide.advanced(id);
+}
+function show(id){
   msg('');
-  if(['sources','history','fleet'].includes(id)&&!session)return secured(()=>tab(id));
+  if(['sources','history','fleet'].includes(id)&&!session)return secured(()=>show(id));
   if(id==='lab')traffic.enter();
   if(id==='sources')browserDevices.enter();else browserDevices.leave();
   document.querySelectorAll('main section').forEach(s=>s.hidden=s.id!==id);
@@ -186,7 +191,7 @@ function metrics(parent,pairs){
     const card=el('div');card.append(el('small',title),el('strong',String(total)));parent.append(card);
   }
 }
-const work=workspace({$,el,msg,tab,download,metrics,builder:()=>pretty(compile(current())),changed:()=>{traffic.changed();invalidate()}});
+const work=workspace({$,el,msg,tab,download,metrics,builder:()=>pretty(compile(current())),changed:()=>{traffic.changed();invalidate();guide.changed()}});
 const traffic=playback({$,el,download,work,metrics});
 const browserDevices=devices({$,el,api,canReplace:work.permit,openCopy(raw,label){
   work.open(raw,label,raw,false);
@@ -316,7 +321,8 @@ click('stage',async()=>{
   const r=full?await api('work-stage',{ticket,ids,confirm,raw:work.pair()[1]}):await api('stage',{ticket,id,ids,confirm});await refresh();
   msg(r.results.map(x=>x.device+' · '+x.status).join(' / '),r.results.some(x=>x.status==='Check device'));
 });
-load(defaults());work.open(pretty(compile(current())),'Quick builder');
+const guide=wizard({$,el,work,traffic,show,secured,msg,invalidate,staging:()=>state?.demo});
+load(defaults());guide.start();
 if(session)refresh().catch(()=>signOut(true));
 
 let sandboxPlan=null, sandboxEpoch=0;

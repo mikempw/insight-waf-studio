@@ -51,9 +51,9 @@ export function playback({$,el,download,work,metrics}){
     report=r;$('trafficResults').hidden=false;$('saveReport').disabled=false;
     metrics($('trafficMetrics'),[['Requests',r.cases.length],['Changed',r.changed],['New block flags',r.newBlocks],['Lost block flags',r.lostBlocks],['Needs review',r.review]]);
     rows();
-    status((r.sample?'Sample run · ':'Local replay · ')+r.cases.length+' of '+r.total+' requests shown. No finding only means the modeled JSON checks found no issue.');
+    status((r.sample?'Sample run · ':r.practice?'Example requests · ':'Local replay · ')+r.cases.length+' of '+r.total+' requests shown. No finding only means the modeled JSON checks found no issue.');
   }
-  async function run(sample){
+  async function run(sample,practice=false){
     invalidate();
     const id=generation;
     $('runTraffic').disabled=$('runExample').disabled=true;
@@ -62,13 +62,15 @@ export function playback({$,el,download,work,metrics}){
       let pairData,traffic;
       if(sample){
         pairData=[samplePolicy(6),samplePolicy(3)];traffic=example;
+      }else if(practice){
+        pairData=work.pair();traffic=example;
       }else{
         check($('trafficFile').files[0],'Choose a sanitized traffic file first.');
         pairData=$('pair').value==='draft'?work.pair():await Promise.all(['baseFile','candidateFile'].map(k=>read($(k).files[0])));
         traffic=await read($('trafficFile').files[0],8388608);
       }
       if(id!==generation)return;
-      const method=sample?'':$('filterVerb').value, prefix=sample?'':$('filterPrefix').value;
+      const method=sample||practice?'':$('filterVerb').value, prefix=sample||practice?'':$('filterPrefix').value;
       check(!prefix||prefix.startsWith('/'),'Start the path filter with /.');
       status('Comparing requests in a temporary local worker…');
       const digest=async text=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(text))),b=>b.toString(16).padStart(2,'0')).join('');
@@ -80,17 +82,23 @@ export function playback({$,el,download,work,metrics}){
         if(id!==generation)return;
         stop();
         if(data.error)status(data.error,true);
-        else show({...data.report,sample,sha256:{baseline,candidate},time:new Date().toISOString()});
+        else show({...data.report,sample,practice,sha256:{baseline,candidate},time:new Date().toISOString()});
       };
       job.onerror=()=>{if(id===generation){stop();status('Worker stopped. Check your files and browser.',true)}};
       job.postMessage([...pairData,traffic,method,prefix]);
     }catch(e){if(id===generation){stop();status(e.message,true)}}
   }
   for(const id of ['pair','baseFile','candidateFile','trafficFile','filterVerb','filterPrefix'])$(id).oninput=()=>{invalidate();pair()};
+  $('practiceTraffic').onclick=()=>run(false,true);
   $('runTraffic').onclick=()=>run(false);$('runExample').onclick=()=>run(true);
   $('clearTraffic').onclick=()=>{clear();status('Capture selection and results cleared.')};
   $('trafficBack').onclick=()=>{page--;rows()};$('trafficNext').onclick=()=>{page++;rows()};
   $('resultScope').onchange=()=>{page=0;rows()};
   $('saveReport').onclick=()=>{if(report)download('local-replay.json',JSON.stringify(report,null,2))};
-  return {enter:pair,clear,changed(){if($('pair').value==='draft')invalidate()}};
+  return {enter:pair,clear,report:()=>report,busy:()=>$('runTraffic').disabled,
+    useDraft(){
+      if($('pair').value!=='draft'||report?.sample){clear();$('pair').value='draft'}
+      pair();
+    },
+    changed(){if($('pair').value==='draft')invalidate()}};
 }

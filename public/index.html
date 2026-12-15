@@ -5,17 +5,49 @@
 <title>Insight · WAF Policy Studio</title><link rel="stylesheet" href="/studio.css">
 <script type="module" src="/app.mjs"></script>
 </head>
-<body>
+<body class="guidedMode">
 <header><div class="wrap bar">
 <svg viewBox="0 0 36 40" width="32" height="37" aria-hidden="true"><path d="M18 1 34 7v12Q32 32 18 39 4 32 2 19V7Z" fill="#e62540"/><path d="M10 12h16v4H10zm0 7h12v4H10zm3 7h6v4h-6z" fill="white"/></svg>
 <strong>Insight</strong><span class="brand">WAF Policy Studio</span>
-<span class="spacer"></span><span id="status" class="chip">Local editor</span><button id="access">Sign in</button>
+<span class="spacer"></span><button id="switchView">Advanced tools</button><span id="status" class="chip">Local editor</span><button id="access">Sign in</button>
 </div></header>
 <nav><div class="wrap bar" id="tabs">
 <button data-tab="work">Policy workspace</button><button data-tab="editor">Quick builder</button><button data-tab="sources">BIG-IP devices</button><button data-tab="imported">BIG-IP import</button><button data-tab="history">Revisions</button><button data-tab="lab">Replay lab</button><button data-tab="fleet">Distribution</button>
 </div></nav>
 <main class="wrap">
 <div id="notice" hidden role="status"></div>
+<div id="guideHeader">
+  <ol id="progress" aria-label="Policy wizard progress"></ol>
+  <div class="guideIntro">
+    <small id="stepLabel"></small>
+    <h1 id="stepTitle" tabindex="-1"></h1>
+    <p id="stepHelp"></p>
+  </div>
+</div>
+<section id="guided">
+  <div id="welcome">
+    <div class="pickGrid">
+      <button id="chooseDevice" class="pick">
+        <span class="pickIcon"><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="7" rx="2"/><rect x="3" y="14" width="18" height="7" rx="2"/><path d="M7 6.5h1m-1 11h1M16 6.5h1m-1 11h1"/></svg></span>
+        <span><b>Connect to BIG-IP</b><span>Choose a policy from a device and edit a local copy.</span></span>
+        <span class="pickArrow" aria-hidden="true">→</span>
+      </button>
+      <button id="chooseFile" class="pick">
+        <span class="pickIcon"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 19V5a2 2 0 0 1 2-2h4l3 3h5a2 2 0 0 1 2 2v2M4 19l3-9h15l-3 9a2 2 0 0 1-2 1H5a1 1 0 0 1-1-1Z"/></svg></span>
+        <span><b>Open a file</b><span>Import JSON, XML or a saved Studio snapshot.</span></span>
+        <span class="pickArrow" aria-hidden="true">→</span>
+      </button>
+      <button id="chooseNew" class="pick">
+        <span class="pickIcon"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3 3.5 6v6c0 4 4.5 8 8.5 10 4-2 8.5-6 8.5-10V6L12 3Z"/><path d="M12 8v7m-3.5-3.5h7"/></svg></span>
+        <span><b>Create a policy</b><span>Start with a template and choose how to protect your app.</span></span>
+        <span class="pickArrow" aria-hidden="true">→</span>
+      </button>
+    </div>
+    <button id="chooseDemo" class="practice"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m10 8 6 4-6 4Z"/></svg><span><b>Try a guided example</b><span>See how changing a JSON limit affects four sample requests. No sign-in required.</span></span><span class="pickArrow" aria-hidden="true">→</span></button>
+    <p class="quiet">Connecting to a device is read-only. Nothing is staged or activated when you open a policy.</p>
+  </div>
+  <div id="guideBody"></div>
+</section>
 <section id="work" hidden>
 <div class="heading"><div><small>DECLARATIVE POLICY · LOCAL COPY</small><h1 id="workTitle">Policy workspace</h1></div>
 <div class="actions"><button id="newDoc">From builder</button><button data-go="sources">From BIG-IP</button><button id="openDoc">Open file</button><input hidden type="file" id="docFile" accept=".json,.xml,.iwaf"><button id="exportDoc" class="primary">Download policy</button></div></div>
@@ -31,7 +63,7 @@
 </div></div>
 <p>Local drafts only. Download or save an encrypted copy before closing. The field index uses BIG-IP 17.1. Verify inherited settings and deployment compatibility on your target release.</p>
 </section>
-<section id="editor">
+<section id="editor" hidden>
 <div class="heading"><div><small>APPLICATION SECURITY</small><h1>Quick builder</h1></div>
 <div class="actions"><button id="reset">New policy</button><button id="toWorkspace">Edit full policy</button><button id="export">Export JSON</button><button class="primary" id="save">Save revision</button></div></div>
 <div class="layout">
@@ -53,12 +85,13 @@
 </aside></div></section>
 <section id="sources" hidden>
 <div class="heading"><div><small>BIG-IP ASM / ADVANCED WAF</small><h1>BIG-IP devices</h1></div>
-<button class="primary" id="addSource">+ Add BIG-IP</button></div>
+</div>
 <div class="source-layout">
 <aside>
 <div class="panel">
 <h2>Saved devices</h2>
 <div id="sourceList"></div>
+<button id="addSource">+ Add BIG-IP</button>
 </div>
 <div class="panel"><h2>Read-only access</h2>
 <p>Connect to discover WAF policies and open a copy in the editor. You can download a copy or review eligible drafts for staging separately.</p>
@@ -122,22 +155,22 @@
 </section>
 <section id="lab" hidden>
 <div class="heading"><div><small>LOCAL ANALYSIS · OFFLINE</small><h1>Replay lab</h1></div></div>
-<div class="panel">
+<div class="panel" id="localReplay">
 <div class="actions"><h2>Compare saved traffic</h2><span class="spacer"></span><button id="runExample">Try sample traffic</button></div>
 <p>Replay sanitized requests locally against two declarative policies. Only JSON routing, structure limits and selected schema checks are modeled. No network playback, signature evaluation or live BIG-IP verdict.</p>
 <div class="two">
-<div><label>1 · Policy pair<select id="pair"><option value="draft">Workspace original → current draft</option><option value="files">Two policy files</option></select></label>
+<div id="policyPair"><label>1 · Policy pair<select id="pair"><option value="draft">Workspace original → current draft</option><option value="files">Two policy files</option></select></label>
 <p id="pairNames"></p>
 <div id="pairFiles" hidden><label>Baseline JSON<input type="file" id="baseFile" accept=".json"></label><label>Candidate JSON<input type="file" id="candidateFile" accept=".json"></label></div>
 </div>
-<div><label>2 · Sanitized traffic<input type="file" id="trafficFile" accept=".json,.ndjson,.jsonl,.har"></label>
+<div><label>Sanitized traffic file<input type="file" id="trafficFile" accept=".json,.ndjson,.jsonl,.har"></label>
 <p>HAR, JSON array or NDJSON · up to 8 MiB and 2,000 requests. Files stay in this tab. Remove secrets before import.</p></div></div>
 <details><summary>Filters and input format</summary>
 <div class="two"><label>HTTP method<select id="filterVerb"><option value="">All methods</option></select></label>
 <label>Path starts with<input id="filterPrefix" placeholder="/api/orders" maxlength="512" autocomplete="off"></label></div>
 <p>Use a HAR with body text, or one request per line as shown here. Unknown or incomplete records remain visible for review.</p>
 <code>{"method":"POST","path":"/api/orders","contentType":"application/json","body":{"items":[1,2]}}</code></details>
-<div class="actions"><button id="runTraffic" class="primary">Run local replay</button><button id="clearTraffic">Clear traffic</button><button id="saveReport" disabled>Download report</button></div>
+<div class="actions"><button id="practiceTraffic" hidden>Run example requests</button><button id="runTraffic" class="primary">Run local replay</button><button id="clearTraffic">Clear traffic</button><button id="saveReport" disabled>Download report</button></div>
 <p role="status" id="trafficStatus"></p>
 <div id="trafficResults" hidden>
 <div id="trafficMetrics" class="metrics"></div>
@@ -145,7 +178,7 @@
 <div class="tableScroll"><table><thead><tr><th>Request</th><th>Baseline</th><th>Candidate</th><th>Change</th></tr></thead><tbody id="trafficRows"></tbody></table></div>
 <div class="actions"><button id="trafficBack">Previous</button><span id="trafficPage"></span><button id="trafficNext">Next</button></div></div>
 </div>
-<div class="panel">
+<div class="panel" id="remoteReplay">
 <div class="actions"><h2>BIG-IP sandbox replay</h2><span class="spacer"></span><button id="sandboxStatus">Check controller</button></div>
 <p>Use a prepared capture on an isolated, licensed VE. The optional Rust controller tests an enforcement mode change and attempts to restore the baseline. It does not receive the workspace policy or local traffic files.</p>
 <p id="sandboxNote" role="status"></p><div id="sandboxSummary"></div>
@@ -173,7 +206,7 @@
 <div id="review" hidden><p id="targetSummary"></p><pre id="payload"></pre><label>Type the staged policy name<input id="confirm" autocomplete="off"></label><button id="stage" disabled>Confirm staging</button></div>
 </div></aside></div>
 </section>
-</main><dialog id="workDialog"><form id="workForm" method="dialog"><h2 id="dialogTitle"></h2><div id="dialogBody"></div><p class="bad" role="alert" id="dialogError"></p><div class="actions"><button id="cancelWork" type="button">Cancel</button><button id="applyWork" class="primary">Save changes</button></div></form></dialog>
-<dialog id="login"><h2>Sign in to Studio</h2><p>Use the temporary operator token shown in the Studio logs, or the configured token file. Your Studio session survives refreshes in this tab for up to eight hours. Enter BIG-IP credentials on the next screen.</p><label>Operator token<input type="password" id="token" autocomplete="off"></label><p id="authError"></p>
+<div id="guideActions" class="actions"></div></main><dialog id="workDialog"><form id="workForm" method="dialog"><h2 id="dialogTitle"></h2><div id="dialogBody"></div><p class="bad" role="alert" id="dialogError"></p><div class="actions"><button id="cancelWork" type="button">Cancel</button><button id="applyWork" class="primary">Save changes</button></div></form></dialog>
+<dialog id="login"><h2>Sign in to Studio</h2><p>Enter the Studio operator token from your configured token file or the Studio logs. BIG-IP credentials belong on the device screen.</p><details><summary>Where do I find my Studio token?</summary><p>For the default Docker setup, run this from your Studio folder and copy the most recent temporary token.</p><code>sudo docker compose logs --tail=20 studio</code><p>Keep this token private. A restart changes the temporary token.</p></details><label>Operator token<input type="password" id="token" autocomplete="off"></label><p id="authError"></p>
 <div class="actions"><button id="close">Cancel</button><button id="connect" class="primary">Sign in</button></div></dialog>
 </body></html>

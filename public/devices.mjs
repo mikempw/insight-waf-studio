@@ -179,7 +179,10 @@ export function devices({$,el,api,openCopy,canReplace}){
         if(!current() || (!current().connected && !$('policyPanel').hidden))form(current());
       });
     },
-    leave(){clearSecrets()},
+    leave(){
+      clearSecrets();
+      if(busy){generation++;lock(false);renderList()}
+    },
     clear(){
       generation++;saved=[];lock(false);form();
     }
