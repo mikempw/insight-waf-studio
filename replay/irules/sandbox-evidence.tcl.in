@@ -1,0 +1,29 @@
+# SANDBOX ONLY. Render __POOL__ as the
+# sandbox's on-device TLS encryptor pool. Register its mTLS identity as sandbox.
+# The authenticated worker supplies the phase header. Worker access must be restricted by firewall + client SSL mTLS.
+# Enable ASM iRule events in both sandbox WAF policies. Do not install in production.
+when RULE_INIT {
+    set static::ir3_evidence_pool "__POOL__"
+}
+when HTTP_REQUEST priority 1 {
+    set ir3_session [HTTP::header value X-Insight-Session]
+    set ir3_case [HTTP::header value X-Insight-Case]
+    set ir3_run [HTTP::header value X-Insight-Run]
+    set ir3_lane [HTTP::header value X-Insight-Phase]
+    set ir3_valid 0
+    if {[regexp {^[a-f0-9]{32}$} $ir3_session] && [regexp {^[a-f0-9]{32}$} $ir3_case] && [regexp {^[a-f0-9]{32}$} $ir3_run]} {
+        if {$ir3_lane eq "baseline" || $ir3_lane eq "candidate"} {set ir3_valid 1}
+    }
+}
+when ASM_REQUEST_DONE priority 1000 {
+    if {!$ir3_valid} {return}
+    set ir3_status [string tolower [ASM::status]]
+    set ir3_decision "allow"
+    if {$ir3_status eq "blocked"} {set ir3_decision "block"}
+    set ir3_data [ASM::violation_data]
+    set ir3_support [b64encode [lindex $ir3_data 1]]
+    if {![catch {set ir3_hsl [HSL::open -proto TCP -pool $static::ir3_evidence_pool]}]} {
+        catch {HSL::send $ir3_hsl [format {{"v":3,"kind":"waf","session":"%s","run":"%s","case_id":"%s","lane":"%s","decision":"%s","support_b64":"%s"}
+} $ir3_session $ir3_run $ir3_case $ir3_lane $ir3_decision $ir3_support]}
+    }
+}
