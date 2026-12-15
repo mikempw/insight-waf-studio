@@ -1,0 +1,10 @@
+[
+  {
+    "id": "lab-01",
+    "site": "Chicago",
+    "group": "cluster-a",
+    "host": "lab-01.example.test",
+    "ca": "/run/studio/lab-ca.pem",
+    "tokenFile": "/run/studio/lab-01.token"
+  }
+]

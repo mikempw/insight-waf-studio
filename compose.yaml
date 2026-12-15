@@ -1,0 +1,24 @@
+services:
+  studio:
+    image: insight-waf-studio:0.8.0
+    build: .
+    ports:
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - studio-data:/data
+    cap_drop: [ALL]
+    read_only: true
+    tmpfs:
+      - /tmp:rw,nosuid,nodev,noexec,size=32m
+    security_opt:
+      - no-new-privileges:true
+    ulimits:
+      memlock:
+        soft: 8388608
+        hard: 8388608
+      core: 0
+    pids_limit: 100
+    mem_limit: 512m
+    stop_grace_period: 35s
+volumes:
+  studio-data: {}

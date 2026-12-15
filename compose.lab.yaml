@@ -1,0 +1,8 @@
+services:
+  studio:
+    volumes:
+      - ./private:/run/studio:ro
+    environment:
+      INVENTORY: /run/studio/devices.json
+      TOKEN_FILE: /run/studio/operator.token
+      ALLOW_STAGE: "${ALLOW_STAGE:-no}"
