@@ -217,3 +217,23 @@ export function connector({read,write,resolve=resolveHost,send=request}){
   }
   return {action,summaries,logout,prune};
 }
+
+// In restricted mode, bind both the management identity and its resolved
+// destination before credentials are sent. TLS verification is still required.
+export function restrictedResolver(entries,resolve=resolveHost){
+  check(Array.isArray(entries)&&entries.length>0&&entries.length<=500,'Configure 1–500 management destinations.');
+  const hosts=new Map();
+  for(const entry of entries){
+    check(typeof entry?.host==='string'&&validHost(entry.host)&&!hosts.has(entry.host)&&
+      Array.isArray(entry.addresses)&&entry.addresses.length>0&&entry.addresses.every(ip=>typeof ip==='string'&&isIPv4(ip)),
+      'Use unique lowercase hostnames and explicit IPv4 addresses.');
+    hosts.set(entry.host,new Set(entry.addresses));
+  }
+  return async host=>{
+    const allowed=hosts.get(host);
+    check(allowed,'This management host is outside the configured inventory.');
+    const ip=await resolve(host);
+    check(allowed.has(ip),'The management address does not match the approved inventory.');
+    return ip;
+  };
+}

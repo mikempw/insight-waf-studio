@@ -1,0 +1,10 @@
+services:
+  studio:
+    volumes:
+      - ./private:/run/studio:ro
+    environment:
+      TOKEN_FILE: /run/studio/operator.token
+      REPLAY_CONTROLLER: "${REPLAY_CONTROLLER:?Set the HTTPS origin of the isolated Rust controller}"
+      REPLAY_CA_FILE: /run/studio/replay-ca.pem
+      REPLAY_TOKEN_FILE: /run/studio/replay.token
+      ALLOW_SANDBOX_TEST: "${ALLOW_SANDBOX_TEST:-no}"

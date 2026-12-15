@@ -11,7 +11,7 @@ FROM node:24-trixie-slim
 WORKDIR /app
 RUN mkdir -p /data && chown 1000:1000 /data
 COPY --from=build /replay/target/release/insight-replay /app/replay/bin/insight-replay-linux-x86_64
-COPY server.mjs fleet.mjs lab.mjs connections.mjs ./
+COPY server.mjs fleet.mjs lab.mjs connections.mjs sandbox.mjs ./
 COPY public/ ./public/
 ENV BIND=0.0.0.0 STUDIO_DATA=/data
 USER 1000:1000

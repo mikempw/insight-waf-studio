@@ -1,6 +1,61 @@
-# Insight WAF Policy Studio 0.9.0
+# Insight WAF Policy Studio 1.0.0-rc.1
 
-Standalone, single-operator lab application for BIG-IP ASM / Advanced WAF. Includes the original Insight Replay Rust 0.7.1 source, a Node.js 24 control service and a browser editor. There is no npm install. This is an independent companion application. No connection to a running F5 Insight instance is required or included.
+Single-operator release candidate for BIG-IP ASM and Advanced WAF. The Node 24 service and original Rust 0.7.1 controller run without a Python or npm install. This is an independent tool. It does not require an Insight instance. Use an isolated lab for device validation. See [Release checks](RELEASE-CHECKS.md) for evidence and outstanding work.
+
+## First five minutes
+
+1. Start Studio with Docker Compose as described below. Open [Studio](http://localhost:8080). Local file editing and local replay require no sign-in.
+2. Choose **Policy workspace → Open file** for declarative JSON or plain XML. For a device, use **From BIG-IP** and the instructions below. To generate a policy, choose **Quick builder → Edit full policy**. This starts a new copy. The two editors are independent.
+3. Choose **Create JSON profile**, review limits and parsing, then **Assign profile**. Select an HTTP URL, parameter or WebSocket. Header values are case sensitive. Inspect a URL's urlContentProfiles list to reorder rules. Keep any default last. After editing, confirm the effective order on BIG-IP.
+4. Select **Change review** to inspect the original against the draft. **Compare another file** replaces only the baseline. Undo and redo operate on draft edits. **Save encrypted copy** saves both documents together in an .iwaf file. Restore via **Open file**. Only **Download policy** produces a BIG-IP document.
+5. Try **Replay lab → Try sample traffic** for four built-in cases. For your own traffic, select a sanitized HAR and **Run local replay**. Choose **Distribution** for an explicit review of eligible drafts. A local comparison never runs staging.
+
+## Policy workspace
+
+- **All policy fields** traverses arbitrary declarative objects and lists, including unknown properties. The field index uses 75 top-level properties and 105 violation names from the [17.1 declarative schema](https://clouddocs.f5.com/products/waf-declarative-policy/schema_v17_1.html) and [violation catalog](https://clouddocs.f5.com/products/waf-declarative-policy/violation_v17_1.html). Field names, types and choices guide editing. Confirm applicability and permitted flags for your version. A field index cannot establish feature parity with TMOS 21.1.
+- Use **Edit full source** for the original wrapped or flat JSON or any readable policy XML. Studio checks structure. Source edits can change formatting. Structured JSON edits preserve unsupported values, envelope data and numeric tokens but can reformat the document. For byte preservation use **BIG-IP import** for targeted edits. Binary or encrypted .plc files require a readable export. Use UTF-8 up to 16 MiB. Large or deeply nested inputs can be refused. Use a current browser with Web Crypto and lossless JSON support.
+- **Blocking settings** toggles explicit true, false and inherited values. The quick builder includes malformed JSON and schema violations and retains compatibility with six-row revisions. **Overview** flags selected configuration conflicts, missing links, unrestricted limits and potential gaps. It cannot infer template defaults or verify what a virtual server enforces. Lists compare by position. Change review shows the first 500 differences and Overview up to 200 findings.
+- **Attach schemas** replaces a profile's schema list and disables parameter parsing. Select one main JSON file plus up to 31 supporting files, 2 MiB combined. Local filenames and JSON pointers are checked without downloading links. This does not certify schemas for the target release. Confirm schema handling, signature overrides, metacharacters and effective masking against [F5's JSON profile guide](https://techdocs.f5.com/en-us/bigip-21-1-0/big-ip-asm-implementations/adding-json-support-to-an-existing-security-policy.html). Incomplete parsing can leave sensitive fields unmasked.
+- Local drafts are transient. A refresh discards unsaved edits. Snapshot encryption uses a fresh salt, PBKDF2-SHA256 (600,000 iterations) and AES-256-GCM. Use a unique, long random passphrase and store it separately. No recovery key exists. Keep exported policies, browser downloads and any local captures on trusted encrypted storage. Sign out and close the tab after use.
+
+## Local replay
+
+Compare the workspace original against its draft or choose two declarative JSON policies. Select one sanitized HAR, JSON array or NDJSON capture, up to 8 MiB and 2,000 requests. A line in an NDJSON file can look like this.
+
+```json
+{"method":"POST","path":"/api/orders","contentType":"application/json","body":{"items":[1,2,3]}}
+```
+
+For exact payload length, use a body string containing the original UTF-8 JSON text. A body object is serialized compactly. Requests without a scheme default to HTTPS. Filter by method and path prefix. Unsupported records remain visible for review. The disposable worker terminates after completion, cancellation or 20 seconds. No traffic is sent to a device or Studio service. The tab retains file selections until cleared. Reports contain policy SHA-256 digests, request indexes, methods, reason codes and counts. They omit hosts, paths, headers, cookies, queries, bodies and responses.
+
+The local model covers straightforward explicit and wildcard URL routing, Content-Type rules, JSON syntax, selected depth and length limits, and a subset of schema validation including basic type, object, array, required, enumeration, bounds and local reference checks. Bodies above 256 KiB, ambiguous matches and unsupported checks require review. Strings use UTF-8 bytes for length estimates. Wildcards and limits may differ from TMOS. Template inheritance, signatures, behavioral rules, parameter semantics, WebSocket frames, masking and backend behavior require appliance testing. **No finding** covers only the modeled checks. **Block flag** is an estimate. Never approve a release solely from these results.
+
+## Optional restricted device connections
+
+Create a private directory outside version control under the Compose folder. Provide a high-entropy operator token in private/operator.token and an approved management inventory in private/management.json. Keep both readable only by the service UID 1000 and trusted administrators. Example inventory follows.
+
+```json
+[{"host":"bigip.lab.example","addresses":["192.0.2.10"]}]
+```
+
+```sh
+docker compose -f compose.yaml -f compose.restricted.yaml up -d --build
+```
+
+The overlay checks exact lowercase names and IPv4 addresses before device login, keeps the operator token out of logs and sets a 30-minute Studio session. Continue to limit network egress and verify management certificates separately. Keep the host listener on loopback. This remains a single-operator application without organizational SSO or independent approver roles.
+
+## Optional sandbox controller
+
+Use the separate [live setup](replay/docs/LIVE_SETUP.md) on a dedicated isolated network and licensed test VE. Configure a trusted controller reachable only from Studio and your lab operators. Never point it at an application backend with real side effects. Capture, ingest, cleanup, recovery and purge remain controller operations. Studio cannot start capture on a production device.
+
+Mount private/operator.token, private/replay.token and private/replay-ca.pem using the sandbox overlay. Use distinct operator and controller tokens. Set REPLAY_CONTROLLER to the fixed HTTPS origin of your trusted Rust controller.
+
+```sh
+docker compose -f compose.yaml -f compose.sandbox.yaml up -d --build
+```
+
+**Replay lab → Check controller** retrieves current status and up to 100 redacted results. The default integration is read-only. For a dedicated and exclusively controlled lab, set ALLOW_SANDBOX_TEST=yes in the Compose environment and recreate the service. The operator can then review a temporary enforcement mode change on one sandbox policy. The review expires after 60 seconds and requires the exact session ID. Studio rechecks the capture, ready state, policy hash and cleanup before submitting the test once. The controller modifies the sandbox, runs the candidate against its existing capture and attempts to restore the original mode. Refresh status and verify restoration. No workspace file is transferred. Full document and signature comparisons require separate appliance validation. The controller has no atomic session reservation, so exclude concurrent users. A timeout or recovery marker requires controller inspection before any retry.
+
 
 ## Start locally
 
@@ -14,12 +69,12 @@ docker compose logs studio
 If you have the preassembled Linux x86-64 archive, skip the build. Run the following from the folder containing the archive. This path also works without the source tree.
 
 ```sh
-docker load -i insight-waf-studio-0.9.0-linux-amd64.tar.gz
-docker run -d --name insight-waf -p 127.0.0.1:8080:8080 --cap-drop=ALL --security-opt=no-new-privileges --read-only --tmpfs /tmp:rw,nosuid,nodev,noexec,size=32m --ulimit memlock=8388608:8388608 --mount source=insight-waf-data,target=/data insight-waf-studio:0.9.0
+docker load -i insight-waf-studio-1.0.0-rc.1-linux-amd64.tar.gz
+docker run -d --name insight-waf -p 127.0.0.1:8080:8080 --cap-drop=ALL --security-opt=no-new-privileges --read-only --tmpfs /tmp:rw,nosuid,nodev,noexec,size=32m --ulimit memlock=8388608:8388608 --mount source=insight-waf-data,target=/data insight-waf-studio:1.0.0-rc.1
 docker logs insight-waf
 ```
 
-Open [localhost on port 8080](http://localhost:8080). The builder and export editor run without a token. Select **Sign in** and paste the Studio operator token shown in the logs. The tab holds a temporary session ID for up to eight hours. Reloading the page retains that session. Sign out to clear it. The demo token changes at restart. Treat access to logs as operator access. A configured operator token file suppresses token logging.
+Open [localhost on port 8080](http://localhost:8080). The workspace, builder, file editor and offline replay run without a token. Select **Sign in** and paste the Studio operator token shown in the logs. The tab holds a temporary session ID for up to eight hours. Reloading the page retains that session. Sign out to clear it. The demo token changes at restart. Treat access to logs as operator access. A configured operator token file suppresses token logging.
 
 Compose users who already loaded the image can run `docker compose up -d --no-build`. Stop with `docker compose down` or, for the standalone command, `docker stop insight-waf`. Keep the data volume. Each approach uses its own volume by default.
 
@@ -31,16 +86,16 @@ Use the standard Compose service. Device discovery needs no scripts, extra conta
 2. Select **+ Add BIG-IP**. Enter the management DNS name or IPv4 address. Optionally enter a friendly label. The device must be reachable from Docker on TCP 443.
 3. For a private CA or self-signed certificate, expand **Private CA or self-signed certificate** and select a trusted PEM file, up to 48 KiB. Verify your trust anchor independently. Never upload a private key. When connecting by IP to a certificate issued to a DNS name, enter the matching name in **Certificate DNS name**.
 4. Use a local BIG-IP account with permission to list and export ASM policies, or select **iControl REST token**. Select **Test & connect**. Studio verifies TLS and reads the policy list before saving the device.
-5. Filter by policy name or partition, select XML or declarative JSON, then choose **Open in editor**. Studio requests an inline export from BIG-IP. A successful copy opens in **BIG-IP import**. Review edits and download the copy. If your release does not support the inline format, try the alternate format or a local file.
+5. Filter by policy name or partition, select XML or declarative JSON, then choose **Open in editor**. Studio requests an inline export from BIG-IP. A successful copy opens in **Policy workspace**. Review edits and download the copy. If your release does not support the inline format, try the alternate format or a local file.
 6. **Disconnect** drops this session's device token from Studio. **Reconnect** requests fresh credentials. **Forget** removes the saved profile from Studio for all operators. None of these actions deletes a policy on BIG-IP.
 
 The service stores the name, management address, certificate DNS name and optional public CA bundle in the data volume. Studio does not persist device passwords, device tokens, device policy lists or inline exports. Device tokens stay in server memory and are scoped to a Studio session. Reconnect after device token expiry, Studio sign-out or a server restart. Disconnecting does not revoke an externally issued token on the appliance. Sign out before leaving a shared workstation.
 
-The **BIG-IP devices** workflow only logs in, lists policies and runs export tasks. It never activates or stages a policy. Existing **Distribution** settings are independent. The synthetic **Replay lab** does not use these connections. The swap requirement for the Rust lab does not affect BIG-IP connections.
+The **BIG-IP devices** workflow only logs in, lists policies and runs export tasks. It never activates or stages a policy. Existing **Distribution** settings are independent. Replay lab uses independent local files or the optional sandbox controller. The swap requirement for the Rust lab does not affect BIG-IP connections.
 
 This single-operator app accepts management destinations from the signed-in operator. Restrict container egress to your management networks, keep the host port on loopback, and never expose the HTTP service to a shared network. DNS connections use a pinned IPv4 address during a device session. Requests verify the certificate and never follow redirects or remote pagination links.
 
-## Open a BIG-IP export
+## Targeted edits to a BIG-IP export
 
 1. In BIG-IP export a readable security policy. Choose declarative JSON or plain XML, UTF-8. For a binary or encrypted backup obtain a readable export from your appliance.
 2. In **BIG-IP import**, open the file. For a first try use one of the synthetic fixtures in `samples/`.
@@ -57,14 +112,20 @@ The file stays in the browser tab. The editor splices only changed values into t
 
 Compact XML works where those elements are present. Missing settings are never invented. Some BIG-IP versions use different export structures. Embedded references to a renamed policy are not automatically rewritten. The samples exercise the editor and have not been certified for appliance import.
 
-Full custom files stay outside the server revision store and staging API. Use the downloaded copy for manual import. A direct BIG-IP export passes through the Studio server in memory. It is not stored with builder revisions.
+Custom files stay outside the server revision store. Reviewing a workspace plan explicitly submits the draft to the Studio server. A direct BIG-IP export passes through the Studio server in memory. It is not stored with builder revisions.
 
 ## Generate and distribute
 
-1. Start in **Policy builder**. The default is Transparent. Select the template and learn, alarm and block settings, methods and optional literal HTTPS paths. Check inherited settings on your target release. Template defaults and wildcard rules may allow additional paths or methods. The six violation controls do not configure all signature sets or enable missing profiles.
+1. Start in **Quick builder**. The default is Transparent. Select the template and learn, alarm and block settings, methods and optional literal HTTPS paths. Check inherited settings on your target release. Template defaults and wildcard rules may allow additional paths or methods. The eight starter violation controls do not configure all signature sets or enable missing profiles.
 2. Save a revision or download native JSON. Each saved document receives a SHA-256 digest. To return to a previous configuration, open it from **Revisions**, edit a copy and save it. This does not roll back a device.
 3. Select a revision and one to ten devices in **Distribution**. The default fleet is simulated. Review the exact staged JSON, target list and digest. Enter the versioned policy name within five minutes and confirm. The approval is single use and bound to the selected revision and inventory. The same operator reviews and stages.
 4. The simulation changes local state only. Real staging, when enabled, imports a new versioned /Common policy sequentially. Studio never calls apply-policy, attaches a virtual server or performs ConfigSync. It stops at the first error. Inspect the device before retrying. A timed-out operation may have completed. Earlier imports and uploaded files may remain.
+
+### Stage a workspace document
+
+Choose **Distribution → Current workspace · JSON draft**. Select targets and review the plan. This transmits the current draft to Studio and shows the complete proposed bytes, staged name and SHA-256. Server-side preflight checks run again on confirmation. The short-lived ticket binds the Studio session, source bytes, rendered policy and target set. Staging history stores metadata and hashes. Keep any backups separately.
+
+Workspace staging accepts selected self-contained, recognized policies with an explicit enforcement mode, a supported base template, a simple name, and either no fullPath or a matching /Common path. The new copy gets a versioned name. The submitted document is limited to 512 KiB and the rendered upload to 900,000 bytes. Review unknown fields, remote and embedded references, encoded files, other partitions, XML and larger documents manually in the lab. Preflight is conservative and cannot certify arbitrary vendor fields. Never import untrusted policy material. For real lab uploads, both ALLOW_STAGE=yes and ALLOW_WORKSPACE_STAGE=yes must be configured with the inventory overlay. Defaults simulate staging or permit review only.
 
 ### Optional staging targets
 
@@ -78,9 +139,9 @@ This starts in review-only mode. For a lab import, set `ALLOW_STAGE=yes` in the 
 
 Staging checks for a collision, uploads the reviewed bytes with Content-Range, requests an ASM import task, polls it, rejects warnings and checks path and enforcement mode on readback. This is not a full semantic comparison. Pagination fails closed. Use exclusive access since the inventory check and import are separate calls. A concurrent writer could cause a collision. Use the device audit trail and the Studio activity log for reconciliation. No automatic cleanup, failover or production rollback is provided.
 
-## Replay
+## Rust transport self-test
 
-**Replay lab** starts the original Rust executable in demo mode on container loopback. Three synthetic requests exercise real mTLS transport and simulated WAF decisions. An unchanged run should pass. The blocked-upload, missed-block and wrong-backend scenarios should fail. Results do not validate a generated policy. The Rust runtime requires Linux, a readable /proc/swaps with no active swap, and memory locking. A host with swap can still use the other Studio functions. No host settings are changed.
+The advanced self-test in **Replay lab** starts the original Rust executable in demo mode on container loopback. Three synthetic requests exercise real mTLS transport and simulated WAF decisions. An unchanged run should pass. The blocked-upload, missed-block and wrong-backend scenarios should fail. Results do not validate a generated policy. The Rust runtime requires Linux, a readable /proc/swaps with no active swap, and memory locking. A host with swap can still use the other Studio functions. No host settings are changed.
 
 For real capture and a separate licensed VE, use the original [Replay instructions](replay/README.md) and [setup guide](replay/docs/LIVE_SETUP.md). That separate workflow can modify capture objects and sandbox configuration. Review its requirements before connecting any device. Studio can generate a hash-bound **enforcementMode only** proposal from a live Replay snapshot for manual review. Full-document sandbox replay is outside that patch scope.
 
@@ -97,11 +158,11 @@ sh test/smoke.sh
 
 The device connection tests use Node and the OpenSSL command line to run a local HTTPS fixture. The XML unit tests use Python 3 minidom as a test adapter for the browser DOM. The application requires no Python. The smoke test uses an empty temporary data directory on port 8080. Stop any existing service on that port first.
 
-Test coverage includes authenticated in-app connections, TLS rejection, isolated device sessions, policy listing and export, UI event handlers using DOM doubles, JSON/XML round trips and rejection cases, revision integrity, HA selection, mock import tasks, origin and token checks, simulated multi-target staging, replay and purge. The offline archive was unpacked and run in a Linux filesystem namespace with a read-only root and writable data mount. The Docker daemon, Dockerfile rebuild, browser rendering and actual TMOS imports have not been exercised in this release environment.
+Test coverage includes authenticated in-app connections, TLS rejection, isolated device sessions, policy listing and export, UI event handlers using DOM doubles, JSON/XML round trips and rejection cases, revision integrity, HA selection, mock import tasks, origin and token checks, simulated multi-target staging, replay and purge. The offline archive was unpacked and run in a Linux filesystem namespace with a read-only root and writable data mount. Chromium exercised the local workflow at desktop and mobile widths. The Docker daemon, Dockerfile rebuild and live TMOS imports remain unverified.
 
 ## Operating limits
 
-Keep the HTTP listener published only on loopback and access it from a trusted workstation. Use an SSH tunnel if necessary. No multi-user identity, roles or external TLS termination are included. The volume stores builder revisions and activity in plaintext. Protect and back it up. Run one instance per volume. History is limited to 500 revisions and the last 500 activity entries. The generator validates its own supported subset, not the full F5 schema.
+Keep the HTTP listener published only on loopback and access it from a trusted workstation. Use an SSH tunnel if necessary. No multi-user identity, roles or external TLS termination are included. The volume stores builder revisions and activity in plaintext. Protect and back it up. Run one instance per volume. History is limited to 500 revisions and the last 500 activity entries. The field index and local checks do not replace appliance validation.
 
 ## Format references
 

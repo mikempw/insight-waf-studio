@@ -16,3 +16,4 @@
 !replay/web/**
 !replay/examples/
 !replay/examples/**
+!sandbox.mjs

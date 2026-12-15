@@ -1,0 +1,36 @@
+# Release checks for Studio 1.0.0-rc.1
+
+Use this build for an isolated evaluation. Production approval remains open.
+
+## Results from the build environment
+
+| Check | Evidence |
+| --- | --- |
+| Node 24 | 27 automated tests passed, including a loopback HTTPS device fixture, both export formats, reference resolution and altered snapshots |
+| Browser | Chromium at 1280 and 390 pixels exercised profile creation, associations, schema loading, undo, encrypted snapshot recovery, traffic comparison and XML changes. The tested local flow made no request outside the local service. |
+| Rust transport | The bundled 0.7.1 Linux binary passed the baseline and detected each of the three intentionally changed synthetic cases. All four completed cleanup and purge checks. |
+| Offline Linux image | Verified archive blob digests and ran the extracted application inside a read-only Linux filesystem namespace. Revisions and simulation activity survived restart. |
+| Deployment boundary | Simulated staging tested with missing or reused approvals, changed content and approval by a different session. Controller behavior tested with fixtures. No live appliance or Docker daemon was available. |
+
+## Reproduce
+
+Use Node 24, OpenSSL, Python 3 for the XML test adapter and the locked Rust release executable. See the README for unit tests and the smoke test. To repeat browser checks, install Playwright and Chromium in a test environment. Start a disposable Studio service on port 8011 with a fresh data directory. Run the browser test in another terminal with Playwright available to Node.
+
+```sh
+STUDIO_DATA="$(mktemp -d)" PORT=8011 node server.mjs
+# Second terminal
+node test/browser.cjs
+```
+
+## Before a production decision
+
+1. Build the Dockerfile and load the offline archive separately on the intended Docker host. Verify health, unprivileged UID, loopback-only access, CA trust, DNS, reboot behavior, persistent data and read-only filesystem. Review the image SBOM, dependencies, provenance, signing and vulnerability scan. Set the restricted inventory and a unique operator secret. Restrict egress.
+2. Record TMOS version, hotfix, application security provisioning, signatures and policy template for each intended appliance. Confirm least-privileged discovery and export with invalid credentials, expired tokens, missing CA trust and non-default partitions. Include the intended 21.1 release before claiming 21.1 compatibility.
+3. Test representative sanitized XML and declarative policies with large IDs, links, template inheritance, custom signatures, JSON schemas, overrides and unknown fields. Reimport only under a new name on a licensed isolated VE. Re-export, normalize and compare the effective policy. Check for warnings or missing rules. Compare header priority, limits, masking and malformed JSON behavior to the source.
+4. Run representative sanitized traffic against isolated, inert backends. Confirm expected handling, coverage, cleanup, readback and restore. Exercise timeouts and crash recovery. Confirm that replay cannot contact live backends. Never promote an offline estimate as an appliance verdict.
+5. Check single-writer operation, HA synchronization ownership, maintenance windows, monitoring, backups and an independently rehearsed restore. Resolve shared access, SSO, approval separation, durable audit, retention and incident response requirements before organizational deployment. This build has a single operator and local activity history.
+6. Production association, policy activation, ConfigSync and rollback are outside Studio. Perform approved production changes through the established device change process. Keep the previous tested policy and its associations available for rollback. Stop on incomplete inventory, warnings, uncertain restore or readback mismatch.
+
+## Upgrade and rollback
+
+Back up the existing data volume and record the deployed image tag and Git commit first. Rebuild with the same Compose project and named volume. Never remove volumes during an upgrade. To roll back, stop Studio and restore the previous image, Compose files and matching pre-upgrade volume backup. Earlier releases do not understand the new eight-row quick builder revisions. Downgrading Studio does not revert any policy staged on a device.

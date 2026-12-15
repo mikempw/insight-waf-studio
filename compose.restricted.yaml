@@ -1,0 +1,9 @@
+services:
+  studio:
+    volumes:
+      - ./private/operator.token:/run/studio/operator.token:ro
+      - ./private/management.json:/run/studio/management.json:ro
+    environment:
+      TOKEN_FILE: /run/studio/operator.token
+      MANAGEMENT_FILE: /run/studio/management.json
+      SESSION_MINUTES: "30"

@@ -2,7 +2,8 @@ import {randomUUID,createHash} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 import https from 'node:https';
 import {setTimeout as sleep} from 'node:timers/promises';
-import {check} from './public/policy.mjs';
+import {check,templates} from './public/policy.mjs';
+import {documentOf,object,parse,inspect} from './public/document.mjs';
 
 export const sha=s=>createHash('sha256').update(s).digest('hex');
 export const render=doc=>JSON.stringify(doc,null,2)+'\n';
@@ -101,4 +102,45 @@ export async function stage(p,call,pause=sleep) {
     check(r.id===id,'Task changed');
   }
   throw new Error('Import timed out');
+}
+
+// Distribution is narrower than local editing. Only self-contained documents
+// with a safe new name are eligible. Never resolve references on the server.
+export function workspaceRecord(raw){
+  check(typeof raw==='string'&&Buffer.byteLength(raw)<=512*1024,'Use a self-contained policy up to 512 KiB for staging.');
+  const {root,policy:p}=documentOf(raw);
+  check(p===root||Object.keys(root).length===1,'Review wrapper metadata before staging.');
+  check(/^[a-zA-Z][a-zA-Z0-9_-]{0,47}$/.test(p.name)&&['blocking','transparent'].includes(p.enforcementMode),
+    'Use a simple policy name up to 48 characters and an explicit enforcement mode.');
+  check(!Object.hasOwn(p,'fullPath')||p.fullPath==='/Common/'+p.name,'Review fullPath before staging.');
+  check(!p.type||p.type==='security','Parent policies require manual review.');
+  check(Object.hasOwn(templates,p.template?.name),'Review the base template before staging.');
+  function local(x,depth=0){
+    check(depth<100,'Excessive nesting for staging.');
+    if(typeof x==='string'){
+      check(!/(?:https?|ftp|file|smb):\/\/|^\/\/|^\\\\/i.test(x),'External locations need manual review.');
+    }
+    if(!object(x)&&!Array.isArray(x))return;
+    for(const [k,v] of Object.entries(x)){
+      check(!['$ref','$action','link','importUrl','fileReference','__proto__','prototype','constructor'].includes(k),
+        'Remove external references and mutation directives before staging.');
+      if(k==='isBase64')check(v===false,'Encoded content requires manual review.');
+      if(k==='contents'){
+        check(typeof v==='string','Invalid inline file.');
+        const embedded=parse(v);
+        check(object(embedded),'Only inline JSON schemas are supported in staging.');
+        local(embedded,depth+1);
+      }else local(v,depth+1);
+    }
+  }
+  local(p);
+  const findings=inspect(p);
+  check(findings.length<=200&&!findings.some(r=>r.level==='Check'||r.text.startsWith('Outside the 17.1')),
+    'Resolve policy errors and unrecognized fields in the workspace before staging.');
+  const doc={policy:{...p}};
+  delete doc.policy.fullPath;
+  const data=render(doc);
+  check(Buffer.byteLength(data)<=900000,'Rendered document exceeds the single upload size.');
+  const hash=sha(data);
+  return {id:'work-'+sha(raw),doc,hash,findings};
 }
