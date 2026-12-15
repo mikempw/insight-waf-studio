@@ -1,0 +1,134 @@
+{
+  "mode": "live",
+  "bind_ip": "192.0.2.10",
+  "ui_bind": "127.0.0.1",
+  "ui_port": 8443,
+  "collector_port": 6514,
+  "max_bytes": 16777216,
+  "evidence_wait_seconds": 2,
+  "receiver_tls": {
+    "cert_file": "/run/certs/receiver.pem",
+    "key_file": "/run/certs/receiver.key",
+    "client_ca": "/run/certs/client-ca.pem"
+  },
+  "ui_tls": {
+    "cert_file": "/run/certs/ui.pem",
+    "key_file": "/run/certs/ui.key"
+  },
+  "certificate_peers": {
+    "1111111111111111111111111111111111111111111111111111111111111111": {
+      "role": "capture"
+    },
+    "2222222222222222222222222222222222222222222222222222222222222222": {
+      "role": "sandbox"
+    }
+  },
+  "simulators": [
+    {
+      "backend": "app",
+      "port": 9444
+    },
+    {
+      "backend": "alternate",
+      "port": 9445
+    }
+  ],
+  "production": {
+    "management": {
+      "target": {
+        "scheme": "https",
+        "ip": "192.0.2.11",
+        "port": 443,
+        "tls_name": "prod-mgmt.example.test",
+        "ca_file": "/run/certs/ca.pem"
+      },
+      "token_env": "INSIGHT_PROD_TOKEN"
+    },
+    "owner_id": "0123456789abcdef0123456789abcdef",
+    "virtual": "/Common/application",
+    "topology_reviewed": false,
+    "internal_vlan": "/Common/insight_internal",
+    "internal_self": "/Common/insight_internal_self",
+    "internal_virtual_address": "/Common/198.18.255.2",
+    "internal_ip": "198.18.255.2",
+    "internal_port": 55140,
+    "collector_ip": "192.0.2.10",
+    "collector_name": "receiver.example.test",
+    "collector_port": 6514,
+    "ca_object": "/Common/insight-ca.crt",
+    "client_cert_object": "/Common/insight-capture.crt",
+    "client_key_object": "/Common/insight-capture.key",
+    "sample_percent": 1,
+    "capture": {
+      "allow": [
+        "shop.example.test|/catalog",
+        "shop.example.test|/upload",
+        "shop.example.test|/attack"
+      ],
+      "pools": {
+        "/Common/application_pool": "app"
+      },
+      "route_tags": {
+        "/catalog": [
+          "critical"
+        ],
+        "/upload": [
+          "critical"
+        ],
+        "/attack": [
+          "security"
+        ]
+      },
+      "uri_filter": {
+        "mode": "off",
+        "value": ""
+      }
+    }
+  },
+  "sandbox": {
+    "mode": "single-ve-sequential",
+    "stateless_reviewed": false,
+    "recovery_marker": "/var/lib/insight/sandbox-restore-required",
+    "management": {
+      "target": {
+        "scheme": "https",
+        "ip": "192.0.2.21",
+        "port": 443,
+        "tls_name": "sandbox-mgmt.example.test",
+        "ca_file": "/run/certs/ca.pem"
+      },
+      "token_env": "INSIGHT_SANDBOX_TOKEN",
+      "apply_policy_full_paths": [
+        "/Common/application_waf"
+      ],
+      "snapshot_fields": {
+        "/mgmt/tm/asm/policies/REPLACE_POLICY_ID": [
+          "enforcementMode"
+        ]
+      },
+      "editable_fields": {
+        "/mgmt/tm/asm/policies/REPLACE_POLICY_ID": [
+          "enforcementMode"
+        ]
+      }
+    },
+    "target": {
+      "scheme": "https",
+      "ip": "192.0.2.21",
+      "port": 443,
+      "tls_name": "shop.example.test",
+      "ca_file": "/run/certs/ca.pem",
+      "cert_file": "/run/certs/worker.pem",
+      "key_file": "/run/certs/worker.key"
+    }
+  },
+  "ingestion": {
+    "sandbox_virtual": "/Common/application",
+    "snapshot_fields": [
+      "enforcementMode"
+    ],
+    "editable_fields": [
+      "enforcementMode"
+    ]
+  }
+}

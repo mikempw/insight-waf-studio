@@ -1,0 +1,19 @@
+{
+  "operations": [
+    {
+      "op": "patch",
+      "path": "/mgmt/tm/asm/policies/REPLACE_POLICY_ID",
+      "expected_hash": "COPY_FROM_UI_REVISION_HASHES",
+      "body": {
+        "enforcementMode": "blocking"
+      }
+    }
+  ],
+  "required_tags": [
+    "critical",
+    "security"
+  ],
+  "required_context": [
+    "request_http"
+  ]
+}
