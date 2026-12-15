@@ -1,3 +1,4 @@
+import {devices} from './devices.mjs';
 import {defaults,compile,fromJSON,methods,templates,protections,flags,proposal,check} from './policy.mjs';
 import {ingest} from './import.mjs';
 const $=id=>document.getElementById(id);
@@ -32,22 +33,23 @@ function box(value,desc,onchange){
   b.onchange=()=>onchange(b.checked);
   return b;
 }
-let token='',state=null,pending=null,plan=null,source=null,page=0;
-async function api(path,obj={}){
-  const r=await fetch('/api/'+path,{method:'POST',headers:{Authorization:'Bearer '+token,
+let session=sessionStorage.getItem('studio.session')||'',state=null,pending=null,plan=null,source=null,page=0;
+async function api(path,obj={},operator=''){
+  const r=await fetch('/api/'+path,{method:'POST',headers:{...(operator?{Authorization:'Bearer '+operator}:{'X-Studio-Session':session}),
     'Content-Type':'application/json'},body:JSON.stringify(obj)});
   const data=await r.json();
+  if(r.status===401 && !operator)signOut(true);
   check(r.ok,data.error||'Request failed');
   return data;
 }
 async function refresh(){
   state=await api('state');
-  $('status').textContent=state.demo?'Simulated fleet':state.enabled?'Device staging':'Review only';
-  $('access').textContent='Disconnect';
+  $('status').textContent=state.demo?'Signed in':state.enabled?'Device staging':'Review only';
+  $('access').textContent='Sign out';
   versions();fleet();
 }
 function secured(fn){
-  if(!token){
+  if(!session){
     pending=fn;
     $('authError').textContent='';
     $('login').showModal();
@@ -57,18 +59,29 @@ function secured(fn){
 }
 click('close',()=>{pending=null;$('token').value='';$('login').close()});
 $('login').oncancel=()=>{pending=null;$('token').value=''};
-click('access',()=>{
-  if(token){
-    token='';state=null;
-    $('status').textContent='Local editor';$('access').textContent='Connect';
-    for(const id of ['versions','devices','revision','activity','cases','verdict','fleetMode'])$(id).replaceChildren();
-    invalidate();tab('editor');
-  }else secured(()=>{});
+function signOut(expired=false){
+  session='';sessionStorage.removeItem('studio.session');state=null;pending=null;
+  $('status').textContent='Local editor';$('access').textContent='Sign in';
+  for(const id of ['versions','devices','revision','activity','cases','verdict','fleetMode'])$(id).replaceChildren();
+  browserDevices.clear();
+  if(!expired){resetFile();$('file').value=''}
+  invalidate();tab('editor');
+  if(expired)msg('Studio session expired. Sign in again to reconnect to devices.',true);
+}
+click('access',async()=>{
+  if(!session)return secured(()=>{});
+  if(!canReplace())return;
+  try{await api('logout')}finally{signOut()}
 });
 click('connect',async()=>{
-  token=$('token').value.trim();$('token').value='';
-  try{await refresh();check(token,'Enter your operator token.')}
-  catch(e){token='';$('authError').textContent=e.message;return}
+  const operator=$('token').value.trim();$('token').value='';
+  $('connect').disabled=true;
+  try{
+    check(operator,'Enter your Studio operator token.');
+    session=(await api('session',{},operator)).session;
+    sessionStorage.setItem('studio.session',session);await refresh();
+  }catch(e){session='';sessionStorage.removeItem('studio.session');$('authError').textContent=e.message;return}
+  finally{$('connect').disabled=false}
   $('login').close();
   const fn=pending;pending=null;
   if(fn)await fn();
@@ -76,7 +89,8 @@ click('connect',async()=>{
 $('token').onkeydown=e=>{if(e.key==='Enter')$('connect').click()};
 function tab(id){
   msg('');
-  if(['history','fleet'].includes(id)&&!token)return secured(()=>tab(id));
+  if(['sources','history','fleet'].includes(id)&&!session)return secured(()=>tab(id));
+  if(id==='sources')browserDevices.enter();else browserDevices.leave();
   document.querySelectorAll('main section').forEach(s=>s.hidden=s.id!==id);
   document.querySelectorAll('[data-tab]').forEach(b=>b.setAttribute('aria-current',String(b.dataset.tab===id)));
   window.scrollTo(0,0);
@@ -146,6 +160,26 @@ function versions(){
     $('versions').append(div);
   }
 }
+function canReplace(){
+  return !source || !source.fields.some(f=>f.value!==f.original) || confirm('Discard unsaved changes in the import editor?');
+}
+function displayExport(raw,label){
+    const parsed=ingest(raw);
+    resetFile();source=parsed;
+    $('loaded').hidden=false;$('download').disabled=false;
+    $('importName').textContent=source.name;
+    $('stats').textContent=source.format.toUpperCase()+' · '+source.fields.length+' editable values · '+label;
+    $('convert').hidden=true;
+    if(source.format==='json'){
+      try{fromJSON(JSON.parse(raw.trimStart()));$('convert').hidden=false}catch{}
+    }
+    properties();switches();changes();
+
+}
+const browserDevices=devices({$,el,api,canReplace,openCopy(raw,label){
+  displayExport(raw,label);$('file').value='';tab('imported');
+  msg('Opened a copy from '+label+'. Edits do not change BIG-IP.');
+}});
 function resetFile(){
   source=null;$('loaded').hidden=true;$('download').disabled=true;
   for(const id of ['properties','switches','changes','importName','stats'])$(id).replaceChildren();
@@ -155,22 +189,15 @@ click('clear',()=>{resetFile();$('file').value=''});
 $('file').onchange=async()=>{
   const file=$('file').files[0];
   if(!file)return;
-  resetFile();msg('');
+  if(!canReplace()){$('file').value='';return}
+  msg('');
   try{
     check(file.size<=16777216,'File exceeds 16 MiB.');
     const raw=new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(await file.arrayBuffer());
     if(file!==$('file').files[0])return;
-    source=ingest(raw);
-    $('loaded').hidden=false;$('download').disabled=false;
-    $('importName').textContent=source.name;
-    $('stats').textContent=source.format.toUpperCase()+' · '+source.fields.length+' editable values · '+file.name;
-    $('convert').hidden=true;
-    if(source.format==='json'){
-      try{fromJSON(JSON.parse(raw.trimStart()));$('convert').hidden=false}catch{}
-    }
-    properties();switches();changes();
+    displayExport(raw,file.name);
   }catch(e){
-    resetFile();$('file').value='';
+    $('file').value='';
     msg(e instanceof TypeError?'Choose UTF-8 JSON or XML instead of a binary or encrypted backup.':e.message,true);
   }
 };
@@ -271,3 +298,4 @@ click('stage',async()=>{
   msg(r.results.map(x=>x.device+' · '+x.status).join(' / '),r.results.some(x=>x.status==='Check device'));
 });
 load(defaults());tab('editor');
+if(session)refresh().catch(()=>signOut(true));

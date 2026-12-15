@@ -9,10 +9,10 @@
 <header><div class="wrap bar">
 <svg viewBox="0 0 36 40" width="32" height="37" aria-hidden="true"><path d="M18 1 34 7v12Q32 32 18 39 4 32 2 19V7Z" fill="#e62540"/><path d="M10 12h16v4H10zm0 7h12v4H10zm3 7h6v4h-6z" fill="white"/></svg>
 <strong>Insight</strong><span class="brand">WAF Policy Studio</span>
-<span class="spacer"></span><span id="status" class="chip">Local editor</span><button id="access">Connect</button>
+<span class="spacer"></span><span id="status" class="chip">Local editor</span><button id="access">Sign in</button>
 </div></header>
 <nav><div class="wrap bar" id="tabs">
-<button data-tab="editor">Policy builder</button><button data-tab="imported">BIG-IP import</button><button data-tab="history">Revisions</button><button data-tab="lab">Replay lab</button><button data-tab="fleet">Distribution</button>
+<button data-tab="editor">Policy builder</button><button data-tab="sources">BIG-IP devices</button><button data-tab="imported">BIG-IP import</button><button data-tab="history">Revisions</button><button data-tab="lab">Replay lab</button><button data-tab="fleet">Distribution</button>
 </div></nav>
 <main class="wrap">
 <div id="notice" hidden role="status"></div>
@@ -34,12 +34,63 @@
 </div>
 <aside><div class="panel preview"><div class="bar"><h2>Declarative policy</h2><span class="spacer"></span><span class="chip">JSON</span></div>
 <div id="summary"></div><pre id="json"></pre></div>
-<div class="panel"><h2>Existing policy?</h2><p>Keep custom signatures and other settings when editing a BIG-IP export.</p><button data-go="imported">Open JSON or XML →</button></div>
+<div class="panel"><h2>Existing policy?</h2><p>Keep custom signatures and other settings when editing a BIG-IP export.</p><div class="actions"><button data-go="sources">Add BIG-IP</button><button data-go="imported">Open file</button></div></div>
 </aside></div></section>
+<section id="sources" hidden>
+<div class="heading"><div><small>BIG-IP ASM / ADVANCED WAF</small><h1>BIG-IP devices</h1></div>
+<button class="primary" id="addSource">+ Add BIG-IP</button></div>
+<div class="source-layout">
+<aside>
+<div class="panel">
+<h2>Saved devices</h2>
+<div id="sourceList"></div>
+</div>
+<div class="panel"><h2>Read-only access</h2>
+<p>Connect to discover WAF policies and open a copy in the editor. Edits stay in Studio until you download them.</p>
+<p>Distribution uses a separate target inventory. Replay lab runs synthetic traffic.</p></div>
+</aside>
+<div>
+<div class="panel" id="sourceForm">
+<h2 id="sourceTitle">Add BIG-IP</h2>
+<p id="sourceIntro">Use the BIG-IP management interface on HTTPS port 443.</p>
+<fieldset id="sourceFields">
+<div id="sourceDetails">
+<div class="two">
+<label>Management address<input id="sourceHost" autocomplete="off" autocapitalize="none" placeholder="bigip.lab.example" maxlength="260"></label>
+<label>Display name (optional)<input id="sourceName" maxlength="80" placeholder="Chicago • Primary"></label>
+</div>
+<details id="sourceTLS"><summary>Private CA or self-signed certificate</summary>
+<p>Select a trusted PEM certificate or CA chain. If you connect by IP and the certificate names a host, enter its DNS name below.</p>
+<label>Trusted certificate (PEM)<input type="file" id="sourceCA" accept=".pem,.crt,.cer"></label>
+<label>Certificate DNS name (optional)<input id="sourceDNS" placeholder="bigip.lab.example" autocapitalize="none"></label>
+</details>
+</div>
+<label>BIG-IP authentication<select id="sourceMethod"><option value="login">Local username and password</option><option value="token">iControl REST token</option></select></label>
+<div class="two" id="sourceSignIn">
+<label>BIG-IP username<input id="sourceUser" autocomplete="off" autocapitalize="none" maxlength="256"></label>
+<label>BIG-IP password<input id="sourcePassword" type="password" autocomplete="off" maxlength="4096"></label>
+</div>
+<label id="sourceTokenLabel" hidden>BIG-IP API token<input id="sourceToken" type="password" autocomplete="off" maxlength="4096"></label>
+<p>Studio saves the device address, name and trust settings after a successful test. The password is used for sign-in only. Device tokens stay in server memory.</p>
+<div class="actions"><button class="primary" id="sourceConnect">Test &amp; connect</button><button id="sourceCancel">Cancel</button></div>
+</fieldset>
+</div>
+<div class="panel" id="policyPanel" hidden>
+<div class="actions"><h2 id="sourceHeading">WAF policies</h2><span class="spacer"></span><button id="sourceRefresh">Refresh policies</button></div>
+<p id="sourceInfo"></p>
+<div class="two">
+<label>Filter by name or partition<input id="sourceFilter" type="search" placeholder="Search policies"></label>
+<label>Export format<select id="sourceFormat"><option value="xml">XML</option><option value="json">Declarative JSON</option></select></label>
+</div>
+<div id="sourceRows"></div>
+<div id="sourcePager" class="bar"><button id="sourcePrev">Previous</button><span id="sourceCount"></span><button id="sourceNext">Next</button></div>
+</div>
+<p id="sourceFeedback" role="status" aria-live="polite"></p>
+</div></div></section>
 <section id="imported" hidden>
 <div class="heading"><div><small>BIG-IP ASM / ADVANCED WAF</small><h1>Edit an exported policy</h1></div>
 <div class="actions"><button id="clear">Clear file</button><button class="primary" id="download" disabled>Download edited copy</button></div></div>
-<div class="panel"><h2>Open a BIG-IP export</h2><p>Choose UTF-8 declarative JSON or readable policy XML up to 16 MiB. For a binary .plc backup, re-export from BIG-IP as XML or JSON.</p>
+<div class="panel"><div class="actions"><h2>Open a BIG-IP export</h2><span class="spacer"></span><button data-go="sources">Import from device</button></div><p>Choose UTF-8 declarative JSON or readable policy XML up to 16 MiB. For a binary .plc backup, re-export from BIG-IP as XML or JSON.</p>
 <input type="file" id="file" aria-label="Open export" accept=".xml,.json"><p>Edits stay in this tab. Download a copy before closing. External references are preserved without fetching them.</p></div>
 <div id="loaded" hidden><div class="layout"><div class="panel"><h2 id="importName"></h2><p id="stats"></p>
 <div id="properties"></div><hr><h2>Security settings</h2>
@@ -61,14 +112,14 @@
 <label>Candidate behavior<select id="scenario"><option value="baseline">Unchanged behavior</option><option value="block-upload">Block a legitimate upload</option><option value="weaken">Miss an expected block</option><option value="wrong-pool">Route to the wrong backend</option></select></label>
 <button class="primary" id="run">Run comparison</button>
 <p id="verdict" role="status"></p><table><thead><tr><th>Expected</th><th>Baseline</th><th>Candidate</th><th>Valid</th></tr></thead><tbody id="cases"></tbody></table></div>
-<aside><div class="panel"><h2>What this tests</h2><p>Demo decisions are simulated. A pass checks the replay workflow only. Testing your policy requires a separate licensed BIG-IP VE.</p></div>
+<aside><div class="panel"><h2>What this tests</h2><button data-go="sources">Connect to BIG-IP</button><p>Demo decisions are simulated. A pass checks the replay workflow only. Testing your policy requires a separate licensed BIG-IP VE.</p></div>
 <div class="panel"><h2>Sandbox proposal</h2><p>Use the builder’s current mode and one policy hash from the live Replay controller. This patch changes enforcementMode only.</p>
 <label>Revision hashes<textarea rows="3" id="hashes" placeholder="Paste the snapshots JSON"></textarea></label>
 <button id="patch">Export mode patch</button></div></aside></div>
 </section>
 <section id="fleet" hidden>
 <div class="heading"><div><small>REVIEW &amp; STAGE</small><h1>Distribution</h1></div></div>
-<div class="layout"><div><div class="panel"><h2>Target devices</h2><p id="fleetMode"></p>
+<div class="layout"><div><div class="panel"><h2>Target devices</h2><button data-go="sources">Manage BIG-IP connections</button><p id="fleetMode"></p>
 <label>Saved revision<select id="revision"></select></label><div id="devices"></div>
 <button id="plan" class="primary">Review plan</button></div>
 <div class="panel"><h2>Activity</h2><div id="activity"></div></div></div>
@@ -77,6 +128,6 @@
 </div></aside></div>
 </section>
 </main>
-<dialog id="login"><h2>Connect to Studio</h2><p>Use the temporary operator token shown in the Studio logs, or the configured token file. The token stays in tab memory.</p><label>Operator token<input type="password" id="token" autocomplete="off"></label><p id="authError"></p>
-<div class="actions"><button id="close">Cancel</button><button id="connect" class="primary">Connect</button></div></dialog>
+<dialog id="login"><h2>Sign in to Studio</h2><p>Use the temporary operator token shown in the Studio logs, or the configured token file. Your Studio session survives refreshes in this tab for up to eight hours. Enter BIG-IP credentials on the next screen.</p><label>Operator token<input type="password" id="token" autocomplete="off"></label><p id="authError"></p>
+<div class="actions"><button id="close">Cancel</button><button id="connect" class="primary">Sign in</button></div></dialog>
 </body></html>

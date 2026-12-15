@@ -76,3 +76,22 @@ h1{font-size:27px}.heading{margin:20px 0}.actions{gap:8px}button,button.primary{
 th,td{font-size:12px;padding:9px 4px}header strong{font-size:19px}
 .chip{font-size:11px;padding:5px 8px}header svg{width:25px}
 }
+.source-layout{display:grid;grid-template-columns:minmax(250px,1fr) minmax(0,2.1fr);gap:22px;align-items:start}
+.source-layout>*{min-width:0}
+#sourceFields{min-width:0}
+#sourceTLS{margin-bottom:18px;padding:12px 14px;border-radius:8px;background:#f3f6fa}
+#sourceTLS summary{font-size:14px;color:#314c6d;font-weight:600;cursor:pointer}
+#sourceList .item{padding:15px 0}
+#sourceList .item:first-child{padding-top:0}
+#sourceList .item.active{border-left:3px solid var(--red);padding-left:12px}
+#sourceList .actions{gap:6px}
+#sourceList button{padding:7px 9px;font-size:13px}
+#sourceList .live{color:#067456}
+#sourceFeedback{font-weight:600;overflow-wrap:anywhere}
+#sourceFeedback:not(:empty){padding:14px;border:1px solid var(--line);border-radius:8px;background:white}
+#sourceRows .item{display:flex;align-items:center;justify-content:space-between;gap:10px}
+#sourceRows .item p{margin:4px 0 0}
+#sourceRows button{flex:none}
+#sourcePager{margin-top:20px;justify-content:space-between;font-size:13px}
+#policyPanel h2{margin:0}
+@media(max-width:840px){.source-layout{grid-template-columns:1fr;gap:0}.source-layout>aside{order:2}#sourceRows .item{flex-wrap:wrap}}
