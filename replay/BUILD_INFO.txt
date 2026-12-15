@@ -1,0 +1,6 @@
+Insight Replay Rust 0.7.1
+Built: Ubuntu 24.04 x86-64, glibc 2.39, rustc 1.99.1
+24 Rust tests passed; Clippy warnings denied; JavaScript syntax checked.
+Release binary URI setup/preview/filtered capture/cleanup/purge smoke passed.
+No real BIG-IP/TMOS or browser visual validation performed.
+Executable SHA-256: dbffb4a40c58068d1ab308a44378c297c551cba5a5fb4792bca134cfe2ea2bd9

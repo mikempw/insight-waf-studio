@@ -1,0 +1,33 @@
+[package]
+name = "insight-replay"
+version = "0.7.1"
+edition = "2021"
+rust-version = "1.85"
+
+[dependencies]
+anyhow = "1"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+zeroize = { version = "1", features = ["derive"] }
+aes-gcm = { version = "0.10", features = ["zeroize"] }
+aes = { version = "0.8", features = ["zeroize"] }
+rand = "0.8"
+sha2 = "0.10"
+hex = "0.4"
+base64 = "0.22"
+libc = "0.2"
+uuid = { version = "1", features = ["v4"] }
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+rustls-pemfile = "2"
+reqwest = { version = "0.12", default-features = false, features = ["blocking", "rustls-tls", "json"] }
+httparse = "1"
+roxmltree = "0.20"
+ctrlc = "3"
+rcgen = "0.13"
+subtle = "2"
+ipnet = "2"
+
+[profile.release]
+strip = true
+lto = false
+codegen-units = 1
