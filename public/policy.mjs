@@ -10,7 +10,9 @@ export const protections = {
   VIOL_EVASION: 'Evasion techniques',
   VIOL_METHOD: 'Illegal method',
   VIOL_URL: 'Illegal URL',
-  VIOL_JSON_FORMAT: 'JSON format'
+  VIOL_JSON_FORMAT: 'JSON format',
+  VIOL_JSON_MALFORMED: 'Malformed JSON',
+  VIOL_JSON_SCHEMA: 'JSON schema validation'
 };
 export const methods = ['GET','POST','HEAD','OPTIONS','PUT','PATCH','DELETE'];
 export const flags = ['learn','alarm','block'];
@@ -41,8 +43,9 @@ export function compile(d) {
     d.paths.every(p=>typeof p==='string' && /^\/[A-Za-z0-9_./~-]{0,159}$/.test(p) &&
       !p.includes('//') && !p.split('/').some(x=>x==='.'||x==='..')),
     'Enter up to 100 unique literal HTTPS paths beginning with /. Omit queries and wildcards.');
-  const names=Object.keys(protections);
-  check(Array.isArray(d.violations) && d.violations.length===names.length,'Expected six violation rows.');
+  // Accept immutable six-row revisions created by Studio 0.9.
+  check(Array.isArray(d.violations) && [6,8].includes(d.violations.length),'Expected six legacy or eight current violation rows.');
+  const names=Object.keys(protections).slice(0,d.violations.length);
   const violations=names.map(name=>{
     const row=d.violations.find(v=>v?.name===name);
     keys(row,['name',...flags]);

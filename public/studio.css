@@ -95,3 +95,57 @@ th,td{font-size:12px;padding:9px 4px}header strong{font-size:19px}
 #sourcePager{margin-top:20px;justify-content:space-between;font-size:13px}
 #policyPanel h2{margin:0}
 @media(max-width:840px){.source-layout{grid-template-columns:1fr;gap:0}.source-layout>aside{order:2}#sourceRows .item{flex-wrap:wrap}}
+/* Policy workspace */
+.workspace{display:grid;grid-template-columns:245px minmax(0,1fr);gap:18px;align-items:start}
+.workspace .rail{padding:14px;position:sticky;top:12px}
+.rail small{margin:6px 10px 9px}
+.rail hr{margin:12px 0}
+.railLink{display:flex;align-items:center;justify-content:space-between;width:100%;gap:10px;text-align:left;border:0;color:#465972;padding:9px 10px;font-weight:500;overflow-wrap:anywhere}
+.railLink span{font-size:12px;color:#64758a;font-variant-numeric:tabular-nums}
+.railLink[aria-current=true]{background:#fff0f3;color:#ad1731;font-weight:650}
+#sectionList{overflow:auto;max-height:42vh;margin-top:10px}
+#sectionSearch{padding:7px 10px;font-size:14px}
+.strip{padding:12px 16px;background:#e8eef5;border-radius:10px;color:#455770;font-size:14px;margin-bottom:16px;overflow-wrap:anywhere}
+.strip button,.entity button,#workPane button:not(.primary){font-size:13px;padding:8px 11px}
+.metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:12px;margin-bottom:18px}
+.metrics>div{border:1px solid var(--line);border-radius:10px;background:white;padding:14px 18px}
+.metrics strong{display:block;font-size:25px;line-height:1.2;font-variant-numeric:tabular-nums}
+.metrics small{letter-spacing:0.4px;text-transform:uppercase}
+.entity{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;padding:14px 0;border-bottom:1px solid #e6edf4;font-size:14px}
+.entity>div:first-child{flex:1;min-width:min(100%,200px)}
+.entity p{margin:4px 0 0;font-size:13px}
+.entity b{min-width:0;overflow-wrap:anywhere}
+.inspector .actions{gap:8px}
+.inspector select{width:auto;max-width:100%;margin:0;font-size:14px;padding:7px 12px}
+.inspector .actions+h2,.inspector .actions+label,.inspector .actions+.item,.inspector .actions+p{margin-top:20px}
+#workTitle{overflow-wrap:anywhere}
+#workDialog{width:720px;max-width:95vw}
+#workDialog .actions{justify-content:flex-end}
+.code,code,.sourceBox{background:#f6f8fb;color:#263b55;font:13px/1.6 ui-monospace,monospace;overflow-wrap:anywhere}
+.sourceBox{padding:14px;border:1px solid #ccd8e4;margin-top:16px}
+input[type=file]{min-width:0;max-width:100%}
+summary{cursor:pointer;color:#314c6d;font-weight:600;font-size:14px}
+summary+*{margin-top:14px}
+#lab details{margin:14px 0 20px}
+#lab .actions h2{margin:0}
+.tableScroll{overflow:auto;margin-bottom:14px}
+#trafficRows td div{font-size:12px;color:#526579}
+.activeFlag,.empty{background:#edf9f5;color:#14654f;border-color:#9cdbca}
+.empty{padding:14px;border-radius:7px}
+.warn{color:#89530b}
+#trafficStatus{margin-top:12px}
+:focus-visible{outline:3px solid #418cd6;outline-offset:2px}
+@media(max-width:840px){
+.workspace{grid-template-columns:minmax(0,1fr);gap:0}
+.workspace .rail{position:static}
+#workNav{display:flex;flex-wrap:wrap}
+#workNav button{width:auto}
+#sectionList{display:flex;max-height:none}
+#sectionList button{white-space:nowrap;width:auto}
+.metrics{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.metrics>div{padding:10px}
+.metrics small{font-size:10px}
+.metrics strong{font-size:21px}
+.rail hr,.rail small{display:none}
+#work .heading{gap:12px}
+}

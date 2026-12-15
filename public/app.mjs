@@ -1,3 +1,5 @@
+import {workspace} from './workspace.mjs';
+import {playback} from './playback.mjs';
 import {devices} from './devices.mjs';
 import {defaults,compile,fromJSON,methods,templates,protections,flags,proposal,check} from './policy.mjs';
 import {ingest} from './import.mjs';
@@ -63,14 +65,14 @@ function signOut(expired=false){
   session='';sessionStorage.removeItem('studio.session');state=null;pending=null;
   $('status').textContent='Local editor';$('access').textContent='Sign in';
   for(const id of ['versions','devices','revision','activity','cases','verdict','fleetMode'])$(id).replaceChildren();
-  browserDevices.clear();
-  if(!expired){resetFile();$('file').value=''}
-  invalidate();tab('editor');
-  if(expired)msg('Studio session expired. Sign in again to reconnect to devices.',true);
+  browserDevices.clear();clearSandbox();traffic.clear();$('pairNames').textContent='';$('hashes').value='';
+  if(!expired){work.clear();load(defaults());resetFile();$('file').value=''}
+  invalidate();tab(expired?'work':'editor');
+  if(expired)msg('Session expired. Save or clear your local drafts. Sign in again to reconnect devices.',true);
 }
 click('access',async()=>{
   if(!session)return secured(()=>{});
-  if(!canReplace())return;
+  if(!canReplace()||!work.permit())return;
   try{await api('logout')}finally{signOut()}
 });
 click('connect',async()=>{
@@ -90,6 +92,7 @@ $('token').onkeydown=e=>{if(e.key==='Enter')$('connect').click()};
 function tab(id){
   msg('');
   if(['sources','history','fleet'].includes(id)&&!session)return secured(()=>tab(id));
+  if(id==='lab')traffic.enter();
   if(id==='sources')browserDevices.enter();else browserDevices.leave();
   document.querySelectorAll('main section').forEach(s=>s.hidden=s.id!==id);
   document.querySelectorAll('[data-tab]').forEach(b=>b.setAttribute('aria-current',String(b.dataset.tab===id)));
@@ -153,6 +156,7 @@ function versions(){
     const actions=el('div');actions.className='actions';
     const link=(label,fn)=>{const b=el('button',label);b.onclick=fn;actions.append(b)};
     link('Edit a copy',()=>{load(fromJSON(r.doc));tab('editor')});
+    link('Open in workspace',()=>work.open(pretty(r.doc),'Revision '+r.n));
     link('Export JSON',()=>jsonDownload(r.doc.policy.name+'-v'+r.n,r.doc));
     link('Distribute',()=>{invalidate();$('revision').value=r.id;tab('fleet')});
     div.append(el('b',r.doc.policy.name+' · v'+r.n+' · '+r.doc.policy.enforcementMode),
@@ -166,7 +170,7 @@ function canReplace(){
 function displayExport(raw,label){
     const parsed=ingest(raw);
     resetFile();source=parsed;
-    $('loaded').hidden=false;$('download').disabled=false;
+    $('loaded').hidden=false;$('expandImport').disabled=false;$('download').disabled=false;
     $('importName').textContent=source.name;
     $('stats').textContent=source.format.toUpperCase()+' · '+source.fields.length+' editable values · '+label;
     $('convert').hidden=true;
@@ -176,12 +180,21 @@ function displayExport(raw,label){
     properties();switches();changes();
 
 }
-const browserDevices=devices({$,el,api,canReplace,openCopy(raw,label){
-  displayExport(raw,label);$('file').value='';tab('imported');
-  msg('Opened a copy from '+label+'. Edits do not change BIG-IP.');
+function metrics(parent,pairs){
+  parent.replaceChildren();
+  for(const [title,total] of pairs){
+    const card=el('div');card.append(el('small',title),el('strong',String(total)));parent.append(card);
+  }
+}
+const work=workspace({$,el,msg,tab,download,metrics,builder:()=>pretty(compile(current())),changed:()=>{traffic.changed();invalidate()}});
+const traffic=playback({$,el,download,work,metrics});
+const browserDevices=devices({$,el,api,canReplace:work.permit,openCopy(raw,label){
+  work.open(raw,label,raw,false);
+  msg('Opened a local copy from '+label+'. Edits do not change BIG-IP.');
 }});
+click('expandImport',()=>work.open(source.output(),$('importName').textContent));
 function resetFile(){
-  source=null;$('loaded').hidden=true;$('download').disabled=true;
+  source=null;$('loaded').hidden=true;$('expandImport').disabled=true;$('download').disabled=true;
   for(const id of ['properties','switches','changes','importName','stats'])$(id).replaceChildren();
   $('search').value='';page=0;
 }
@@ -256,8 +269,9 @@ click('run',()=>secured(async()=>{
   }catch(e){$('verdict').textContent='Comparison unavailable. '+e.message}
   finally{$('run').disabled=false}
 }));
+let planEpoch=0;
 function invalidate(){
-  plan=null;$('review').hidden=true;$('payload').textContent='';$('confirm').value='';$('stage').disabled=true;
+  planEpoch++;plan=null;$('review').hidden=true;$('payload').textContent='';$('confirm').value='';$('stage').disabled=true;
 }
 function fleet(){
   invalidate();
@@ -265,8 +279,8 @@ function fleet(){
     'Live staging enabled. Imports a new policy without attachment or activation.':'Review only. Device writes disabled.';
   $('revision').replaceChildren();$('devices').replaceChildren();$('activity').replaceChildren();
   for(const v of state.versions)$('revision').add(new Option(v.doc.policy.name+' · v'+v.n+' · '+v.doc.policy.enforcementMode,v.id));
-  $('plan').disabled=!state.versions.length;
-  if(!state.versions.length)$('revision').add(new Option('Save a policy first',''));
+  $('revision').add(new Option('Current workspace · JSON draft','workspace'));
+  $('plan').disabled=false;
   for(const t of state.devices){
     const label=el('label'),b=box(false,t.id,invalidate);b.value=t.id;
     label.append(b,[t.site,t.id,t.host,t.group,t.current].filter(Boolean).join(' · '));$('devices').append(label);
@@ -283,19 +297,79 @@ click('plan',async()=>{
   invalidate();
   const ids=[...document.querySelectorAll('#devices input:checked')].map(x=>x.value);
   const id=$('revision').value;
-  const p=await api('plan',{ids,id});
-  plan={...p,id};
+  const epoch=planEpoch;
+  const full=id==='workspace';
+  check(ids.length,'Select a target device.');
+  const p=full?await api('work-plan',{ids,raw:work.pair()[1]}):await api('plan',{ids,id});
+  if(epoch!==planEpoch)return;
+  plan={...p,id,full,enabled:full?state.workEnabled:state.enabled};
   $('targetSummary').textContent=p.name+' → '+p.ids.join(', ')+' · SHA-256 '+p.hash;
-  $('payload').textContent=pretty(p.doc);$('review').hidden=false;
-  $('stage').textContent=p.demo?'Simulate staging':state.enabled?'Stage on devices':'Staging disabled';
+  if(p.findings?.length)$('targetSummary').textContent+=' · Review '+p.findings.length+' workspace findings.';
+  $('payload').textContent=p.preview??pretty(p.doc);$('review').hidden=false;
+  $('stage').textContent=p.demo?'Simulate staging':plan.enabled?'Stage on devices':'Staging disabled';
   $('review').scrollIntoView({block:'nearest'});
 });
-$('confirm').oninput=()=>{$('stage').disabled=!state.enabled||$('confirm').value!==plan?.name};
+$('confirm').oninput=()=>{$('stage').disabled=!plan?.enabled||$('confirm').value!==plan?.name};
 click('stage',async()=>{
-  const {ticket,id,ids}=plan;
+  const {ticket,id,ids,full}=plan;
   const confirm=$('confirm').value;invalidate();
-  const r=await api('stage',{ticket,id,ids,confirm});await refresh();
+  const r=full?await api('work-stage',{ticket,ids,confirm,raw:work.pair()[1]}):await api('stage',{ticket,id,ids,confirm});await refresh();
   msg(r.results.map(x=>x.device+' · '+x.status).join(' / '),r.results.some(x=>x.status==='Check device'));
 });
-load(defaults());tab('editor');
+load(defaults());work.open(pretty(compile(current())),'Quick builder');
 if(session)refresh().catch(()=>signOut(true));
+
+let sandboxPlan=null, sandboxEpoch=0;
+function resetSandbox(){
+  sandboxEpoch++;sandboxPlan=null;
+  $('sandboxTicket').hidden=true;$('sandboxTest').disabled=true;
+  $('sandboxScope').textContent='';$('sandboxConfirm').value='';
+}
+function clearSandbox(){
+  resetSandbox();$('sandboxSummary').replaceChildren();$('sandboxNote').textContent='';$('sandboxTools').hidden=true;
+}
+function sandboxStatus(message,bad=false){
+  $('sandboxNote').textContent=message;$('sandboxNote').className=bad?'bad':'';
+}
+async function readSandbox(){
+  clearSandbox();
+  const stamp=sandboxEpoch;
+  sandboxStatus('Checking the configured controller…');
+  const r=await api('sandbox/status');
+  if(stamp!==sandboxEpoch)return;
+  const box=$('sandboxSummary'),cards=el('div');cards.className='metrics';box.append(cards);
+  metrics(cards,[['Requests',r.records??'—'],['Gaps',r.gaps??'—'],['Cleanup',r.cleanup?'Verified':'Pending'],['Restore',r.restored?'Verified':'Unverified']]);
+  const note=r.recovery?'Recovery required. Check the controller before running another test.':
+    r.busy?'Operation in progress. Check again for the result.':r.failed?'Operation failed. Inspect the controller.':
+    'Current controller report · '+r.verdict+' · '+(r.retention??0)+' seconds remaining';
+  sandboxStatus(r.host+' · '+note+(r.writes?'':' · Read-only'),r.recovery||r.failed||r.verdict==='FAIL');
+  if(r.cases.length){
+    const details=el('details');details.append(el('summary','Results · first '+r.cases.length+' cases'));
+    for(const c of r.cases){
+      const lane=l=>(l.status??'—')+(l.valid?' valid':' unverified');
+      details.append(el('p','#'+c.id+' · Baseline '+lane(c.baseline)+' → Candidate '+lane(c.candidate)));
+    }
+    box.append(details);
+  }
+  $('sandboxTools').hidden=!r.writes||r.busy||r.failed||r.recovery||!r.ready||!r.cleanup||r.gaps!==0||r.retention<60;
+}
+click('sandboxStatus',()=>secured(readSandbox));
+$('sandboxMode').onchange=resetSandbox;
+click('sandboxReview',async()=>{
+  resetSandbox();
+  const stamp=sandboxEpoch;
+  const p=await api('sandbox/review',{mode:$('sandboxMode').value});
+  if(stamp!==sandboxEpoch)return;
+  sandboxPlan=p;
+  $('sandboxScope').textContent=pretty({controller:p.host,session:p.session,requests:p.records,proposal:p.patch});
+  $('sandboxTicket').hidden=false;
+  sandboxStatus('Review the temporary patch. This confirmation expires in 60 seconds.');
+});
+$('sandboxConfirm').oninput=()=>{$('sandboxTest').disabled=$('sandboxConfirm').value!==sandboxPlan?.session};
+click('sandboxTest',async()=>{
+  const request={ticket:sandboxPlan.ticket,confirm:$('sandboxConfirm').value};
+  clearSandbox();const stamp=sandboxEpoch;
+  sandboxStatus('Submitting once. Check the controller before retrying if the response is interrupted.');
+  await api('sandbox/test',request);
+  if(stamp===sandboxEpoch)sandboxStatus('Test queued. Select Check controller to verify results and restoration before leaving the lab.');
+});

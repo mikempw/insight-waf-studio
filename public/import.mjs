@@ -92,6 +92,7 @@ function xmlFields(raw,add){
         }
       }
       if(norm(node)==='violation')violation++;
+      check(stack.length<120 && i<=400000,'XML is too deeply nested or too complex.');
       if(!s.endsWith('/>'))stack.push({node,start:tags.lastIndex});
       continue;
     }
@@ -114,7 +115,7 @@ function xmlFields(raw,add){
   check(i===nodes.length && !stack.length,'Incomplete XML.');
   return name;
 }
-export function ingest(raw){
+export function ingest(raw,allowSourceOnly=false){
   check(raw.length<=16777216 && !raw.includes('\0'),'Use a readable UTF-8 JSON or XML export up to 16 MiB. Binary PLC is unsupported.');
   const format=raw.trimStart().startsWith('<')?'xml':'json';
   const fields=[];
@@ -122,7 +123,7 @@ export function ingest(raw){
     if(type==='mode') check(['transparent','blocking'].includes(value),'Unknown enforcement mode.');
     fields.push({label,type,value,original:value,start,end,encode});
   });
-  check(fields.some(f=>f.type!=='name'),'No supported security or description fields found.');
+  check(allowSourceOnly||fields.some(f=>f.type!=='name'),'No supported security or description fields found.');
   check(fields.filter(f=>f.type==='mode').length<=1,'Ambiguous enforcement mode.');
   fields.sort((a,b)=>a.start-b.start);
   function output(){
