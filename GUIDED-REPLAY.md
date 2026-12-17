@@ -1,6 +1,6 @@
 # Capture and compare in the Studio wizard
 
-Studio 1.0.0-rc.8 and Replay 0.12.0 support one approved source virtual server and one isolated sandbox virtual server per controller. This is a lab release. Validate your exact TMOS build, device roles, API formats, capture rule, load impact, isolation and recovery using a nonproduction source before authorizing any production capture. Automated tests use HTTPS management fixtures and a simulated WAF.
+Studio 1.0.0-rc.9 and Replay 0.13.0 support one approved source virtual server and one isolated sandbox virtual server per controller. This is a lab release. Validate your exact TMOS build, device roles, API formats, capture rule, load impact, isolation and recovery using a nonproduction source before authorizing any production capture. Automated tests use HTTPS management fixtures and a simulated WAF.
 
 ## What changes on each device
 
@@ -13,7 +13,7 @@ Studio 1.0.0-rc.8 and Replay 0.12.0 support one approved source virtual server a
 
 See [RC.7 comparison results](RC7.md#read-the-differences) for outcome filtering, evidence coverage and the optional sandbox rule. Existing RC.6 managed installations retain the original rule.
 
-For shared access use the [RC.8 enterprise overlay](ENTERPRISE.md). The local Studio token steps below apply to lab mode. Keep a separate controller token in both modes.
+For shared access use the [RC.9 enterprise overlay](ENTERPRISE.md). The local Studio token steps below apply to lab mode. Keep a separate controller token in both modes.
 
 ## Provision once
 

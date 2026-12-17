@@ -54,6 +54,58 @@ pub fn listen(
         }
     }))
 }
+// Meter all authenticated bytes, including incomplete frames. Keep plaintext
+// in reusable, bounded buffers and wipe them even on read or budget errors.
+const FRAME_LIMIT: usize = 240_000;
+fn collect_frames(
+    reader: &mut impl Read,
+    end: Instant,
+    mut meter: impl FnMut(usize) -> Result<()>,
+    mut emit: impl FnMut(&[u8]),
+) -> Result<()> {
+    use zeroize::{Zeroize, Zeroizing};
+    let mut chunk = Zeroizing::new([0u8; 8192]);
+    let mut frame = Zeroizing::new(Vec::with_capacity(FRAME_LIMIT));
+    let mut count = 0;
+    loop {
+        ensure!(Instant::now() < end, "Collector deadline");
+        let n = match reader.read(&mut chunk[..]) {
+            Ok(n) => n,
+            // Some HSL clients close without a TLS close_notify after a full line.
+            Err(e) if e.kind() == std::io::ErrorKind::UnexpectedEof && frame.is_empty() => {
+                return Ok(())
+            }
+            Err(e) => return Err(e.into()),
+        };
+        if n == 0 {
+            ensure!(frame.is_empty(), "Incomplete collector frame");
+            return Ok(());
+        }
+        meter(n)?;
+        let mut remaining = n;
+        for part in chunk[..n].split_inclusive(|b| *b == b'\n') {
+            ensure!(Instant::now() < end, "Collector deadline");
+            remaining -= part.len();
+            let size = frame.len() + part.len();
+            let complete = part.ends_with(b"\n");
+            ensure!(
+                size < FRAME_LIMIT || (size == FRAME_LIMIT && complete),
+                "Collector frame limit"
+            );
+            frame.extend_from_slice(part);
+            if complete {
+                emit(&frame);
+                frame.as_mut_slice().zeroize();
+                frame.clear();
+                count += 1;
+                if count == 2000 {
+                    ensure!(remaining == 0, "Collector count limit");
+                    return Ok(());
+                }
+            }
+        }
+    }
+}
 fn handle(
     app: Arc<App>,
     sock: TcpStream,
@@ -71,38 +123,31 @@ fn handle(
             ["capture", "sandbox"].contains(&role.as_str()),
             "Unregistered peer"
         );
-        let end = Instant::now() + Duration::from_secs(30);
-        for _ in 0..2000 {
-            let mut raw = zeroize::Zeroizing::new(Vec::with_capacity(4096));
-            loop {
-                ensure!(
-                    raw.len() < 240000 && Instant::now() < end,
-                    "Collector frame/connection limit"
-                );
-                let mut b = [0u8];
-                match stream.read(&mut b) {
-                    Ok(0) => return Ok(()),
-                    Ok(_) => {
-                        raw.push(b[0]);
-                        if b[0] == b'\n' {
-                            break;
-                        }
-                    }
-                    Err(_) => return Ok(()),
+        let capture = role == "capture";
+        let result = collect_frames(
+            &mut stream,
+            Instant::now() + Duration::from_secs(30),
+            |bytes| {
+                if capture {
+                    app.meter_capture(bytes)
+                } else {
+                    Ok(())
                 }
-            }
-            if role == "capture" {
-                app.meter_capture(raw.len())?;
-            }
-            let result = (|| {
-                let v = Secret(serde_json::from_slice(&raw)?);
-                app.ingest(&v, &role)
-            })();
-            if result.is_err() {
-                app.reject();
-            }
+            },
+            |raw| {
+                let result = (|| {
+                    let v = Secret(serde_json::from_slice(raw)?);
+                    app.ingest(&v, &role)
+                })();
+                if result.is_err() {
+                    app.reject();
+                }
+            },
+        );
+        if capture && result.is_err() {
+            app.reject();
         }
-        return Ok(());
+        return result;
     }
     let req = net::read_request(&mut stream)?;
     match role {
@@ -372,4 +417,78 @@ pub(crate) fn route(app: &Arc<App>, req: &net::Request) -> Result<(u16, &'static
         }
     };
     Ok((200, "application/json", serde_json::to_vec(&output)?))
+}
+
+#[cfg(test)]
+mod collector_tests {
+    use super::*;
+
+    fn deadline() -> Instant {
+        Instant::now() + Duration::from_secs(3)
+    }
+
+    #[test]
+    fn fragmented_and_coalesced_frames_are_metered_once() {
+        let mut bytes = vec![b'x'; FRAME_LIMIT - 1];
+        bytes.extend_from_slice(b"\nsecond\nthird\n");
+        let mut sizes = Vec::new();
+        let mut metered = 0;
+        collect_frames(
+            &mut bytes.as_slice(),
+            deadline(),
+            |n| {
+                metered += n;
+                Ok(())
+            },
+            |frame| {
+                assert!(frame.ends_with(b"\n"));
+                sizes.push(frame.len());
+            },
+        )
+        .unwrap();
+        assert_eq!(sizes, [FRAME_LIMIT, 7, 6]);
+        assert_eq!(metered, bytes.len());
+    }
+
+    #[test]
+    fn incomplete_or_oversize_frames_never_emit() {
+        for bytes in [b"partial".to_vec(), vec![b'x'; FRAME_LIMIT]] {
+            let mut metered = 0;
+            assert!(collect_frames(
+                &mut bytes.as_slice(),
+                deadline(),
+                |n| {
+                    metered += n;
+                    Ok(())
+                },
+                |_| panic!()
+            )
+            .is_err());
+            assert_eq!(metered, bytes.len());
+        }
+    }
+
+    #[test]
+    fn connection_and_budget_limits_stop_delivery() {
+        let mut count = 0;
+        let data = b"a\n".repeat(2001);
+        assert!(
+            collect_frames(&mut data.as_slice(), deadline(), |_| Ok(()), |_| count += 1).is_err()
+        );
+        assert_eq!(count, 2000);
+        assert!(collect_frames(
+            &mut data.as_slice(),
+            Instant::now(),
+            |_| Ok(()),
+            |_| panic!()
+        )
+        .is_err());
+        assert!(collect_frames(
+            &mut data.as_slice(),
+            deadline(),
+            |_| anyhow::bail!("limit"),
+            |_| panic!()
+        )
+        .is_err());
+    }
 }

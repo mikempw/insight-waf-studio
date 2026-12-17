@@ -52,6 +52,8 @@ if(authMode!=='lab'){
 async function api(path,obj={},operator=''){
   const r=await fetch('/api/'+path,{method:'POST',headers:{...(operator?{Authorization:'Bearer '+operator}:{'X-Studio-Session':session}),
     'Content-Type':'application/json'},body:JSON.stringify(obj)});
+  if(r.headers.get('X-Studio-Health')==='degraded')$('storageAlert').hidden=false;
+  else if(path==='session'&&r.ok)$('storageAlert').hidden=true;
   const data=await r.json();
   if(r.status===401 && !operator && path!=='session')signOut(true);
   check(r.ok,data.error||'Request failed');

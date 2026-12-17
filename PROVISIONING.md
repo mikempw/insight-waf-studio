@@ -1,6 +1,6 @@
-# Set up a sandbox VE in Studio RC.8
+# Set up a sandbox VE in Studio RC.9
 
-Use **Start → Set up sandbox VE** before you import a policy, or **Test → Capture from BIG-IP → Sandbox setup** with a connected JSON draft. Both open the same setup window and preserve the draft. Studio 1.0.0-rc.8 requires Replay 0.12.0 for this workflow.
+Use **Start → Set up sandbox VE** before you import a policy, or **Test → Capture from BIG-IP → Sandbox setup** with a connected JSON draft. Both open the same setup window and preserve the draft. Studio 1.0.0-rc.9 requires Replay 0.13.0 for this workflow.
 
 The wizard configures an existing licensed BIG-IP Virtual Edition. The lab administrator supplies the VM, network, certificates and controller registration once. The replay configuration stays on the VE between tests. Setup reads the source, writes only to the registered VE and never starts traffic capture. Use an isolated evaluation lab until you have qualified your TMOS release.
 

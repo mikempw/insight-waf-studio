@@ -1,8 +1,12 @@
-# Insight WAF Policy Studio 1.0.0-rc.8
+# Insight WAF Policy Studio 1.0.0-rc.9
 
-Release candidate for BIG-IP ASM and Advanced WAF. The Node 24 service and Rust 0.12.0 controller run without a Python or npm install. This is an independent tool. It does not require an Insight instance. Use an isolated lab for device validation. See [Release checks](RELEASE-CHECKS.md) for evidence and outstanding work.
+Release candidate for BIG-IP ASM and Advanced WAF. The Node 24 service and Rust 0.13.0 controller run without a Python or npm install. This is an independent tool. It does not require an Insight instance. Use an isolated lab for device validation. See [Release checks](RELEASE-CHECKS.md) for evidence and outstanding work.
 
-## RC.8 enterprise access
+## RC.9 qualification
+
+See the [test results and upgrade guide](RC9.md) before updating the data volume. RC.9 indexes local comparisons, meters partial collector frames, and checks for storage and audit faults. The wizard warns operators when writes are blocked. Run `bash test/qualify.sh` on an isolated test host with the prerequisites in the guide. Real appliance and deployment qualification remains open.
+
+## Enterprise access
 
 Choose [enterprise setup](ENTERPRISE.md) for named tokens or SSO behind an authenticated HTTPS gateway. Studio enforces four server roles and provides a sealed audit history with filtered JSON and CSV exports. The existing loopback operator login remains the default. Rebuild Studio and the separate live controller from this checkout. Keep the audit key and persistent volume together across upgrades.
 
@@ -94,7 +98,7 @@ docker compose up --build -d
 docker compose logs studio
 ```
 
-The earlier preassembled Linux x86-64 archive below runs rc.3. Build rc.8 from source for guided capture and use the matching controller.
+The earlier preassembled Linux x86-64 archive below runs rc.3. Build rc.9 from source for guided capture and use the matching controller.
 
 ```sh
 docker load -i insight-waf-studio-1.0.0-rc.3-linux-amd64.tar.gz

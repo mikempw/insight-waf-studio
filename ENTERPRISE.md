@@ -1,6 +1,6 @@
-# Studio RC.8 access, auditing and reports
+# Studio RC.9 access, auditing and reports
 
-Studio 1.0.0-rc.8 and Replay 0.12.0 support a single Studio instance with multiple named accounts. Start with an isolated lab. The default loopback installation retains the shared operator login. Enterprise access requires explicit configuration. The gateway remains responsible for public TLS and, in SSO mode, identity verification and MFA. Studio has no direct OIDC or SAML client.
+Studio 1.0.0-rc.9 and Replay 0.13.0 support a single Studio instance with multiple named accounts. Start with an isolated lab. The default loopback installation retains the shared operator login. Enterprise access requires explicit configuration. The gateway remains responsible for public TLS and, in SSO mode, identity verification and MFA. Studio has no direct OIDC or SAML client.
 
 ## Choose one sign-in method
 
@@ -47,11 +47,13 @@ These controls apply to server operations. Anyone with the HTML can use offline 
 
 Select **Audit** at the top of Studio. Filter by account, time period and outcome. Expand an action to find the request identifier and available evidence. Event counts cover all matches. JSON and CSV downloads contain the current page of up to 250 rows. JSON includes totals, per-action counts and the verified chain head. Use **Older** for further pages. Keep exports restricted because they contain account names, operational metadata and configured target IDs.
 
+See [RC.9 recovery](RC9.md) for the writer lock, degraded operation and backup requirements. Enterprise accounts have four concurrent sessions each. A fifth login replaces that account’s oldest session. The service has 32 slots overall and refuses new accounts when full.
+
 Each recorded server change has an intent before execution and a separate outcome. A started event with no outcome requires investigation. Queued means the controller accepted work. Check the controller before treating it as complete. Successful routine reads and status polling are omitted except audit access and observed replay reports. The audit trail covers Studio requests, excluding work performed offline, directly on BIG-IP or directly on the Replay controller. Policy bodies, request headers, passwords, traffic and raw device errors are excluded.
 
-The single-writer SQLite audit database uses HMAC-SHA256 chaining and a sealed head. Startup and report generation verify the chain. Failed audit writes or detected integrity faults stop further logged actions. Preserve the database and original key for investigation and check device state before retrying an interrupted operation. Back up `audit.sqlite` while Studio is stopped and escrow the signing key separately. The lab generates `audit.key` in its data directory on first use. When migrating a lab with existing audit history, supply that same key in the enterprise secret mount before restart.
+The single-writer SQLite audit database uses HMAC-SHA256 chaining and a sealed head. Startup and report generation verify the chain. Failed audit writes or detected integrity faults block ordinary changes and new logins. Emergency stop and sign-out for existing sessions remain available with role checks and a metadata-only fallback to standard error. Preserve the database and original key for investigation and check device state before retrying an interrupted operation. Back up `audit.sqlite` while Studio is stopped and escrow the signing key separately. The lab generates `audit.key` in its data directory on first use. When migrating a lab with existing audit history, supply that same key in the enterprise secret mount before restart.
 
-This local chain cannot prove that an administrator has not replaced the entire database with a consistent earlier snapshot. Store copies or chain heads externally under independent access control. Set retention, disk monitoring, backup and restore procedures before shared deployment. RC.8 has no automated rotation, immutable remote log sink or signed report exports.
+This local chain cannot prove that an administrator has not replaced the entire database with a consistent earlier snapshot. Store copies or chain heads externally under independent access control. Set retention, disk monitoring, backup and restore procedures before shared deployment. RC.9 has no automated rotation, immutable remote log sink or signed report exports.
 
 ## Secret rotation
 

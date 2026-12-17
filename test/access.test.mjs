@@ -129,3 +129,19 @@ test('proxy SSO pins each request to the gateway and mapped identity',async t=>{
   assert.equal((await post('state',s.session)).code,401);
   assert.equal((await post('sandbox/ve-apply',headers)).code,403);
 });
+
+test('empty authentication settings fail closed',()=>{
+  for(const name of ['STUDIO_AUTH_FILE','TOKEN_FILE','AUDIT_KEY_FILE']){
+    assert.throws(()=>accessControl({[name]:''}),/Empty/);
+  }
+});
+test('repeated sign-in rotates only the same account and preserves other operators',async t=>{
+  const {post,secrets}=await server(t,'named');
+  const login=role=>post('session',{Authorization:'Bearer '+secrets[role]});
+  const operator=await login('operator');
+  const first=await login('analyst');
+  for(let i=0;i<4;i++)assert.equal((await login('analyst')).code,200);
+  assert.equal((await post('state',first.session)).code,401);
+  assert.equal((await post('state',operator.session)).code,200);
+  assert.equal((await login('admin')).code,200);
+});

@@ -57,8 +57,9 @@ assert.equal((await api('state')).versions.length,2);
 console.log('Full policy preflight, approval isolation, drift and single-use simulation passed');
 console.log('Health, static assets, auth, origin, versioning, approval binding and two-target simulation passed');
 for(const scenario of ['baseline','block-upload','weaken','wrong-pool']){
+  const start=performance.now();
   const r=await api('replay',{scenario});
   assert(r.cleanup && r.purged && r.records===3);
   assert.equal(r.verdict,scenario==='baseline'?'PASS':'FAIL');
-  console.log(scenario,r.verdict,'as expected');
+  console.log(scenario,r.verdict,'as expected, including cleanup and purge in',Math.round(performance.now()-start),'ms');
 }

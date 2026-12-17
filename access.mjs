@@ -30,6 +30,9 @@ const digest=v=>createHash('sha256').update(v).digest();
 const equal=(a,b)=>typeof a==='string'&&timingSafeEqual(digest(a),digest(b));
 const cookieName='__Host-studio';
 export function accessControl(env){
+  for(const name of ['STUDIO_AUTH_FILE','TOKEN_FILE','AUDIT_KEY_FILE']){
+    check(env[name]===undefined||!!env[name].trim(),'Empty authentication or audit secret path.');
+  }
   const cfg=env.STUDIO_AUTH_FILE?JSON.parse(readFileSync(env.STUDIO_AUTH_FILE,'utf8')):null;
   const mode=cfg?cfg.mode:'lab',enterprise=!!cfg;
   check(!env.STUDIO_AUTH_FILE||cfg&&['proxy','named'].includes(mode),'Invalid enterprise authentication mode.');

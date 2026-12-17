@@ -5,7 +5,7 @@ import {controller} from './sandbox.mjs';
 import {connector,restrictedResolver} from './connections.mjs';
 import http from 'node:http';
 import {randomBytes,randomUUID} from 'node:crypto';
-import {readFileSync,existsSync,mkdirSync,renameSync,writeFileSync} from 'node:fs';
+import {readFileSync,existsSync,mkdirSync,renameSync,writeFileSync,rmSync,fsyncSync,openSync,closeSync} from 'node:fs';
 import {check,compile,fromJSON} from './public/policy.mjs';
 import {inventory,plan,stage,transport,sha,render,workspaceRecord} from './fleet.mjs';
 import {runDemo} from './lab.mjs';
@@ -27,15 +27,28 @@ mkdirSync(dir,{recursive:true,mode:0o700});
 const audit=openAudit(dir,env);
 const file=dir+'/studio.json';
 let db=existsSync(file)?JSON.parse(readFileSync(file,'utf8')):{versions:[],activity:[],simulated:{}};
-let staging=false,testing=false;
+check(Array.isArray(db?.versions)&&Array.isArray(db.activity)&&db.simulated&&typeof db.simulated==='object'&&
+  !Array.isArray(db.simulated)&&(!Object.hasOwn(db,'sources')||Array.isArray(db.sources))&&
+  db.versions.every(v=>v?.doc?.policy&&v.hash===sha(render(v.doc))),'Studio data integrity failure. Restore the verified backup.');
+let staging=false,testing=false,storageFailed=false;
 const approvals=new Map();
 function update(change) {
+  check(!storageFailed,'Studio storage requires attention.');
   const next=structuredClone(db);
   change(next);
   const temp=file+'.'+randomUUID();
-  writeFileSync(temp,JSON.stringify(next),{flag:'wx',mode:0o600,flush:true});
-  renameSync(temp,file);
-  db=next;
+  let fd;
+  try{
+    fd=openSync(dir,'r');
+    writeFileSync(temp,JSON.stringify(next),{flag:'wx',mode:0o600,flush:true});
+    renameSync(temp,file);
+    db=next;
+    fsyncSync(fd);
+  }catch(e){
+    storageFailed=true;
+    rmSync(temp,{force:true});
+    throw e;
+  }finally{if(fd!==undefined)closeSync(fd)}
 }
 const sessions=new Map();
 const sandbox=controller(env);
@@ -126,6 +139,7 @@ async function action(path,b,owner,who) {
     const results=[];
     for(const device of p.ids){
       if(access.enterprise)check(validSession(owner),'Session expired. Review target state.');
+      check(audit.healthy()&&!storageFailed,'Storage unavailable. Check target state.');
       const t=devices.find(x=>x.id===device);
       const row={device,name:p.name,hash:p.hash,id:rec.id,demo};
       let status='Simulated';
@@ -146,7 +160,10 @@ const assets=new Map(['index.html','studio.css','app.mjs','devices.mjs','policy.
 ]));
 assets.get('/').data=Buffer.from(assets.get('/').data.toString().replace('<html lang="en">','<html lang="en" data-auth="'+access.mode+'">'));
 const server=http.createServer(async(req,res)=>{
-  function send(code,obj){res.writeHead(code,{'Content-Type':'application/json'});res.end(JSON.stringify(obj))}
+  function send(code,obj){
+    if(req.method==='POST'&&(storageFailed||!audit.healthy()))res.setHeader('X-Studio-Health','degraded');
+    res.writeHead(code,{'Content-Type':'application/json'});res.end(JSON.stringify(obj));
+  }
   res.setHeader('Cache-Control','no-store');
   res.setHeader('X-Content-Type-Options','nosniff');
   res.setHeader('Cross-Origin-Resource-Policy','same-origin');
@@ -155,7 +172,10 @@ const server=http.createServer(async(req,res)=>{
   res.setHeader('Referrer-Policy','no-referrer');
   res.setHeader('Content-Security-Policy',"default-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; object-src 'none'; worker-src 'self'; connect-src 'self'");
   const host=req.headers.host;
-  if(req.method==='GET'&&req.url==='/healthz'&&hosts.has(host))return send(audit.healthy()?200:503,{ok:audit.healthy()});
+  if(req.method==='GET'&&req.url==='/healthz'&&hosts.has(host)){
+    const ok=!storageFailed&&audit.healthy();
+    return send(ok?200:503,{ok});
+  }
   const origin=access.origin?.origin||'http://'+host;
   if((access.enterprise?host!==access.origin.host:!hosts.has(host)) ||
     ((req.headers.origin!==undefined||access.enterprise&&req.method==='POST')&&req.headers.origin!==origin))
@@ -175,7 +195,8 @@ const server=http.createServer(async(req,res)=>{
   try{
     if(req.method!=='POST'||req.headers['content-type']!=='application/json')return deny(405,'Use JSON POST.');
     const owner=req.headers['x-studio-session'];
-    if(op==='session'||!access.enterprise&&req.headers.authorization){
+    const direct=op==='session'||!access.enterprise&&req.headers.authorization;
+    if(direct){
       who=access.identify(req);
     }else if(validSession(owner)&&access.bound(req,sessions.get(owner)))who=sessions.get(owner);
     if(!who)return deny(401,'Sign in to Studio with an authorized account.');
@@ -189,30 +210,52 @@ const server=http.createServer(async(req,res)=>{
     let body;
     try{body=JSON.parse(Buffer.concat(chunks))}catch{return deny(400,'Invalid JSON request.')}
     if(!body||typeof body!=='object'||Array.isArray(body))return deny(400,'Use a JSON object.');
-    if(access.enterprise&&op!=='session'&&!validSession(owner))return deny(401,'Session expired.');
+    // A logout, token rotation or expiry may occur while the body is streaming.
+    if(direct){
+      const current=access.identify(req);
+      if(!current||current.user!==who.user)return deny(401,'Sign in again.');
+      who=current;
+    }else if(!validSession(owner)||!access.bound(req,who))return deny(401,'Session expired.');
     if(!allowed(who.role,op,body))return deny(403,'Your Studio role does not allow this action.');
     if(op==='session'){
-      if(sessions.size>=32)revoke(sessions.keys().next().value);
+      for(const id of sessions.keys())if(!validSession(id))revoke(id);
+      const own=[...sessions].filter(([,s])=>s.user===who.user);
+      const oldest=sessions.size>=32||access.enterprise&&own.length>=4?own[0]:null;
+      if(sessions.size>=32&&!oldest)return deny(429,'Studio session limit reached.');
       const session=randomBytes(32).toString('hex');
       const entry={...who,until:Date.now()+sessionMinutes*60000};
       audit.record(who,op,'success',request);
+      if(oldest)revoke(oldest[0]);
       access.setCookie(res,entry,sessionMinutes);
       sessions.set(session,entry);
       return send(200,{session});
     }
     if(op==='audit/report'&&!audit.healthy())return send(503,{error:'Audit integrity requires attention.'});
-    // A durable intent precedes every state change, including device and controller requests.
+    // Existing authenticated operators must retain emergency stop and logout.
+    // Keep the same role, session and controller ownership checks during faults.
+    const emergency=op==='sandbox/guided-emergency'||op==='logout';
+    function logAction(status,result){
+      try{audit.record(who,op,status,request,result)}
+      catch(e){
+        if(!emergency)throw e;
+        console.error(JSON.stringify({auditUnavailable:true,time:new Date().toISOString(),actor:who.user,op,status,request}));
+        res.setHeader('X-Studio-Audit','unavailable');
+      }
+    }
+    if(storageFailed&&!emergency&&!['state','sandbox/status','sandbox/guided-status'].includes(op))
+      return send(503,{error:'Studio storage requires attention.'});
     if(!['state','audit/report','sandbox/status','sandbox/guided-status','sandbox/ve-status','bigip/devices'].includes(op))
-      audit.record(who,op,'started',request);
+      logAction('started');
     let output;
     try{output=await action(req.url,body,owner,who)}
     catch(e){
-      audit.record(who,op,'failed',request);
+      logAction('failed');
+      if(storageFailed&&!emergency)return send(503,{error:'Storage failure. Verify the last change before retrying.'});
       return send(400,{error:e.code || e instanceof TypeError || e instanceof SyntaxError ? 'Operation failed. Check input and local configuration.' : e.message});
     }
     if(op==='logout')access.setCookie(res,null);
     if(!['state','sandbox/status','sandbox/guided-status','sandbox/ve-status','bigip/devices'].includes(op)||output.reported)
-      audit.record(who,op,outcome(output),request,output);
+      logAction(outcome(output),output);
     send(200,output);
   }catch{
     send(503,{error:'Check authentication secrets and audit integrity. Verify any pending changes before retrying.'});

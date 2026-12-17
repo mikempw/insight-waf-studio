@@ -1,4 +1,4 @@
-# Release checks for Studio 1.0.0-rc.8
+# Release checks for Studio 1.0.0-rc.9
 
 Use this build for an isolated evaluation. Production approval remains open.
 
@@ -6,14 +6,15 @@ Use this build for an isolated evaluation. Production approval remains open.
 
 | Check | Evidence |
 | --- | --- |
-| Node 24 | 50 automated tests passed, including a loopback HTTPS device fixture, both export formats, reference resolution and altered snapshots |
+| Node 24 | 59 automated tests passed, including a loopback HTTPS device fixture, both export formats, reference resolution and altered snapshots |
+| RC.9 | See [qualification results](RC9.md) for repeatable timings, concurrent saves, process termination, failed storage writes, collector bounds, audit disruption and the emergency stop exception. |
 | RC.8 | Named and proxy authentication, role denials, account binding, cookie checks, file token rotation, redaction, audit paging and integrity checks. The loopback HTTPS proxy test exercised Chromium login, report filters, both downloads and logout using a synthetic identity. Real IdP and gateway integration remain open. |
 | Wizard | Chromium at 390 and 1280 pixels exercised new policies, the guided example, local file replay, JSON and XML downloads, return from Advanced tools, and device export, guided capture, stop, sandbox comparison, purge and staging with mocked responses. |
 | RC.7 | Guided request rules, imported field preservation, violation action changes, local and sandbox outcome filtering, simulator differences, redaction of unknown evidence and compatibility with the RC.6 evidence template. The Tcl event formatting test uses local stubs. TMOS behavior remains unverified. |
 | Template changes | Exercised direct example selection, imported JSON preview, cancel, Escape, undo, preservation of custom fields and pending edits, invalidation of replay, the XML explanation and a simulated staging payload. |
 | Advanced tools | Chromium at 1280 and 390 pixels exercised profile creation, associations, schema loading, undo, encrypted snapshot recovery, traffic comparison and XML changes. The tested local flow made no request outside the local service. |
-| Rust transport | The locally built 0.12.0 Linux release binary passed the baseline and detected each of the three intentionally changed synthetic cases. All four completed cleanup and purge checks. |
-| Guided controller | 34 Rust tests passed, including HTTPS management fixtures, mTLS simulation, two-page signature inventory, session and digest checks, sensitive header rejection, source cleanup, JSON candidate readback, restoration, foreign attachment refusal and purge. Clippy passed with warnings denied. |
+| Rust transport | The locally built 0.13.0 Linux release binary passed the baseline and detected each of the three intentionally changed synthetic cases. All four completed cleanup and purge checks. |
+| Guided controller | 37 Rust tests passed, including HTTPS management fixtures, mTLS simulation, two-page signature inventory, session and digest checks, sensitive header rejection, source cleanup, JSON candidate readback, restoration, foreign attachment refusal and purge. Clippy passed with warnings denied. |
 | Readiness | Tested rejection of incomplete checks and stale approvals, overload stop with verified purge, journal recovery, ownership conflicts, fractional sampling, blocked HA, conflicting collection and an unexpected simulator destination. The wizard tests include suggested limits, emergency stop and recovery from Start. |
 | VE setup | Browser checks covered both entry points, confirmation, blockers, success and cleanup. HTTPS fixtures exercised 12-object creation, readback, drift, rollback, interrupted setup, changed ownership, authentication and busy rejection. Validate actual field normalization, TLS, ASM events and cleanup on a licensed VE before deployment. |
 | Packaging | Built the locked Rust release locally. This update publishes source only. Rebuild Studio and the controller. The old offline image predates guided replay. |

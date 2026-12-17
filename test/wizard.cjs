@@ -29,7 +29,7 @@ const fs=require('node:fs');
       const op=url.slice((base+'api/').length);
       calls.push([op,req.postDataJSON()]);
       if(!Object.hasOwn(replies,op)){errors.push(op);return r.abort()}
-      return r.fulfill({json:replies[op]});
+      return r.fulfill({json:replies[op],headers:op==='sandbox/guided-emergency'?{'X-Studio-Health':'degraded'}:{}});
     });
     const click=name=>p.getByRole('button',{name,exact:true}).first().click();
     const next=()=>p.click('#guideActions .primary');
@@ -226,6 +226,7 @@ const fs=require('node:fs');
     replies['sandbox/guided-emergency']={queued:true};
     replies[status]={...cfg,cancelled:true,reason:'emergency'};
     await click('Emergency stop and purge');await p.getByText(/Emergency stop · Traffic purged/).waitFor();
+    await p.locator('#storageAlert').waitFor();
     replies[status]={...cfg,sourceJournal:true};await click('Replay status and recovery');
     await p.getByText(/previous capture was interrupted/).waitFor();
     await p.fill('#liveBody input',cfg.source);

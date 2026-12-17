@@ -25,9 +25,12 @@ export function capture(raw){
     rows=Array.isArray(d)?d:d?.log?.entries??[d];
   }catch{
     try{
-      const lines=raw.split('\n',2002).filter(x=>x.trim());
-      check(lines.length<=2000,'Too many requests');
-      rows=lines.map(parse);
+      rows=[];
+      for(const line of raw.matchAll(/[^\n]+/g)){
+        if(!line[0].trim())continue;
+        check(rows.length<2000,'Too many requests');
+        rows.push(parse(line[0]));
+      }
     }catch{throw Error('Invalid capture. Use HAR, a JSON array or one request per line. Limit 2,000 requests.')}
   }
   check(Array.isArray(rows)&&rows.length>0&&rows.length<=2000,'Choose a capture with 1–2,000 requests.');
@@ -76,16 +79,33 @@ function match(pattern,text){
   while(pattern[j]==='*')j++;
   return j===pattern.length;
 }
-function findProfile(p,r,checks){
-  const exact=[],wild=[];
+// Keep every duplicate. Undefined case behavior still requires appliance review
+// when a different spelling matches after folding. Wildcards always need checking.
+function indexPolicy(p){
+  const urls=new Map(),patterns=[],violations=new Map(),profiles=new Map();
+  const key=name=>p.caseInsensitive===undefined||p.caseInsensitive?name.toLowerCase():name;
+  function add(map,k,value){
+    if(!map.has(k))map.set(k,[]);
+    map.get(k).push(value);
+  }
+  for(const rule of list(p['blocking-settings']?.violations))if(rule?.name)add(violations,rule.name,rule);
+  for(const profile of list(p['json-profiles']))if(profile?.name&&!profile.$action)add(profiles,profile.name,profile);
   for(const u of list(p.urls)){
-    if(!object(u)||u.$ref||typeof u.name!=='string'||(u.type!==undefined&&!['explicit','wildcard'].includes(u.type)))unsupported();
+    if(!object(u)||u.$ref||typeof u.name!=='string'||(u.type!==undefined&&!['explicit','wildcard'].includes(u.type)))return null;
+    if(u.type==='wildcard'||!u.type&&/[*?]/.test(u.name))patterns.push(u);
+    else add(urls,key(u.name),u);
+  }
+  return {urls,patterns,key,profiles,violations,params:list(p.parameters).filter(x=>x?.parameterLocation==='query')};
+}
+function findProfile(p,r,checks,index){
+  const exact=[],wild=[];
+  const path=p.caseInsensitive?r.path.toLowerCase():r.path;
+  for(const group of [index.urls.get(index.key(r.path))||[],index.patterns])for(const u of group){
     if(u.protocol&&u.protocol!==r.protocol)continue;
     if(u.method&&u.method!=='*'&&u.method!==r.method)continue;
     if(p.caseInsensitive===undefined&&u.name!==r.path&&u.name.toLowerCase()===r.path.toLowerCase())unsupported();
     const name=p.caseInsensitive?u.name.toLowerCase():u.name;
-    const path=p.caseInsensitive?r.path.toLowerCase():r.path;
-    if(u.type==='wildcard'||!u.type&&/[*?]/.test(name)){
+    if(group===index.patterns){
       if(match(name,path)){
         if(u.wildcardIncludesSlash!==true&&path.slice(name.search(/[*?]/)).includes('/'))unsupported();
         wild.push(u);
@@ -112,7 +132,7 @@ function findProfile(p,r,checks){
       if(!match(rule.headerValue,r.contentType))continue;
     }
     if(rule.type!=='json'||rule.decodeValueAsBase64==='required')return {reason:'Other body handling'};
-    const profiles=list(p['json-profiles']).filter(x=>x?.name&&x.name===rule.contentProfile?.name&&!x.$action);
+    const profiles=index.profiles.get(rule.contentProfile?.name)||[];
     return profiles.length===1?{profile:profiles[0]}:{reason:'Missing or inherited profile'};
   }
   return {reason:rules.length?'No matching JSON rule':'No body rule'};
@@ -175,7 +195,7 @@ function validate(set,data){
   }
   return visit(set.main.data,set.main.name,data,0);
 }
-function requestChecks(p,r){
+function requestChecks(p,r,params){
   const hits=new Set(),tested=new Set(),triggers=new Set();
   function test(tripped,violation,field=violation){
     tested.add(field);
@@ -195,7 +215,6 @@ function requestChecks(p,r){
     if(h.mandatory===true)test(!count,'VIOL_MANDATORY_HEADER');
     if(h.allowRepeatedOccurrences===false)test(count>1,'VIOL_HEADER_REPEATED');
   }
-  const params=list(p.parameters).filter(x=>x?.parameterLocation==='query');
   if(params.length){
     if(/[^\x21-\x7e]|[%+;]/.test(r.query))unsupported();
     const values=new Map();
@@ -243,13 +262,14 @@ function requestChecks(p,r){
   return {test,hits,tested,triggers};
 }
 function evaluator(p,paired){
-  const cache=new Map();
+  const cache=new Map(),index=indexPolicy(p);
   return r=>{
     const unknown=reason=>({result:'Review',reason});
     if(r.invalid)return unknown('Missing or unsupported request data');
     try{
-      const checks=requestChecks(p,r);
-      const {profile,reason}=findProfile(p,r,checks);
+      if(!index)unsupported();
+      const checks=requestChecks(p,r,index.params);
+      const {profile,reason}=findProfile(p,r,checks,index);
       if(!profile){
         if(reason==='Ambiguous URL'||reason==='Other body handling'||reason==='Missing or inherited profile'||reason==='No matching JSON rule')return unknown(reason);
         if(!checks.tested.size&&!paired)return unknown(reason);
@@ -278,7 +298,7 @@ function evaluator(p,paired){
       }
       const hits=[...checks.hits],info={triggers:[...checks.triggers],tested:[...checks.tested]};
       if(!hits.length)return {result:'No finding',reason:checks.tested.size?'Modeled checks only':'No applicable explicit check',...info};
-      const rows=hits.map(name=>list(p['blocking-settings']?.violations).filter(x=>x?.name===name));
+      const rows=hits.map(name=>index.violations.get(name)||[]);
       info.actions=Object.fromEntries(hits.map((name,i)=>{
         const rule=rows[i].length===1?rows[i][0]:null;
         return [name,Object.fromEntries(['learn','alarm','block'].map(key=>[key,typeof rule?.[key]==='boolean'?rule[key]:null]))];

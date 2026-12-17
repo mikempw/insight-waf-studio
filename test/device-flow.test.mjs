@@ -1,5 +1,6 @@
 // Exercise the actual HTTP application against a loopback HTTPS BIG-IP fixture.
 // Redirect just this test process's appliance connection to the random fixture port.
+import {DatabaseSync} from 'node:sqlite';
 import ready from './readiness.cjs';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
@@ -23,7 +24,7 @@ test('Studio login, trusted HTTPS device login, list, inline export, reconnect a
   const ca=readFileSync(cert,'utf8');
   const xml=readFileSync('samples/portal.xml','utf8');
   const declarative=readFileSync('samples/portal.json','utf8');
-  let expired=false;
+  let expired=false,pending=false,stops=0;
   const paths=[];
   const appliance=https.createServer({cert:ca,key:readFileSync(key)},async (req,res)=>{
     let data='';
@@ -33,8 +34,12 @@ test('Studio login, trusted HTTPS device login, list, inline export, reconnect a
     if(req.url==='/api/guided-preflight'&&req.headers.authorization==='Bearer '+operator+'-controller'){
       assert.equal(body.source_id,'A_b');assert.equal(body.raw,undefined);return reply(200,ready());
     }
+    if(req.url==='/api/guided-emergency'&&req.headers.authorization==='Bearer '+operator+'-controller'){
+      assert.equal(body.job,'e'.repeat(32));stops++;
+      return reply(202,{queued:true});
+    }
     if(req.url==='/api/status'&&req.headers.authorization==='Bearer '+operator+'-controller'){
-      return reply(200,{mode:'live',production_applied:false,busy:false,recovery_required:false,
+      return reply(200,{mode:'live',production_applied:false,busy:pending,pending_job:pending?'e'.repeat(32):null,recovery_required:false,
         guided:{scope:'a'.repeat(64),ip:'192.0.2.8',port:443,source:'/Common/app',sandbox:'/Common/ve',
         ve:'ve.test',routes:['shop.test|/catalog'],sample:1}});
     }
@@ -124,5 +129,18 @@ test('Studio login, trusted HTTPS device login, list, inline export, reconnect a
   assert.equal((await api('bigip/devices')).sources[0].connected,false);
   await api('bigip/forget',{id});
   assert.deepEqual((await api('bigip/devices')).sources,[]);
+  // Simulate an out-of-process audit edit during an active job.
+  pending=true;
+  const db=new DatabaseSync(join(dir,'audit.sqlite'));
+  db.exec("UPDATE events SET event='{}' WHERE seq=1");db.close();
+  assert.equal((await fetch(base+'/healthz')).status,503);
+  await api('sandbox/guided-review',{},503);
+  assert.equal(stops,0);
+  assert.equal((await status()).pending,true);
+  assert.equal((await api('sandbox/guided-emergency')).queued,true);
+  assert.equal(stops,1);
+  await api('logout');
+  await api('sandbox/guided-emergency',{},503);
+  assert.equal(stops,1);
   assert(paths.every(([verb,path])=>verb==='GET'||['/mgmt/shared/authn/login','/mgmt/tm/asm/tasks/export-policy'].includes(path)));
 });
