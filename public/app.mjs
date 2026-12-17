@@ -42,7 +42,15 @@ function box(value,desc,onchange){
   b.onchange=()=>onchange(b.checked);
   return b;
 }
-let session=sessionStorage.getItem('studio.session')||'',state=null,pending=null,plan=null,source=null,page=0;
+let session='';
+try{session=sessionStorage.getItem('studio.session')||''}catch{}
+function rememberSession(){
+  try{
+    if(session)sessionStorage.setItem('studio.session',session);
+    else sessionStorage.removeItem('studio.session');
+  }catch{} // Restricted browsers can still work until this page closes.
+}
+let state=null,pending=null,plan=null,source=null,page=0;
 const authMode=document.documentElement.dataset.auth||'lab';
 const reporting=reports({$,el,api,download});
 if(authMode!=='lab'){
@@ -95,7 +103,7 @@ function signOut(expired=false){
   cves.clear();setup.clear();$('approvedHosts').replaceChildren();$('setupStart').hidden=false;
   reporting.clear();$('openReports').hidden=true;
   $('veStart').hidden=$('veTest').hidden=$('checkRecovery').hidden=false;
-  session='';sessionStorage.removeItem('studio.session');state=null;pending=null;
+  session='';rememberSession();state=null;pending=null;
   $('status').textContent='Local editor';$('access').textContent='Sign in';
   for(const id of ['versions','devices','revision','activity','cases','verdict','fleetMode'])$(id).replaceChildren();
   revisions.close();ve.clear();live.clear();browserDevices.clear();clearSandbox();traffic.clear();$('pairNames').textContent='';$('hashes').value='';
@@ -114,8 +122,8 @@ click('connect',async()=>{
   try{
     check(authMode==='proxy'||operator,'Enter your Studio token.');
     session=(await api('session',{},operator)).session;
-    sessionStorage.setItem('studio.session',session);await refresh();
-  }catch(e){session='';sessionStorage.removeItem('studio.session');$('authError').textContent=e.message;return}
+    rememberSession();await refresh();
+  }catch(e){session='';rememberSession();$('authError').textContent=e.message;return}
   finally{$('connect').disabled=false}
   $('login').close();
   const fn=pending;pending=null;
@@ -365,7 +373,7 @@ click('stage',async()=>{
 const cves=cveReview({$,el,api,secured,download,work,role:()=>state?.identity?.role,canEdit:()=>!live.active(),
   reviewDraft:()=>guide.reviewDraft()});
 const setup=firstRun({$,el,api,secured,download});
-const guide=wizard({$,el,api,revisions,updating:()=>state?.allowUpdate,creation:()=>state?.allowCreate,devices:browserDevices,work,traffic,live,show,secured,msg,invalidate,staging:()=>state?.demo,required:()=>state?.requireTest});
+const guide=wizard({$,el,api,revisions,signedIn:()=>!!session,updating:()=>state?.allowUpdate,creation:()=>state?.allowCreate,devices:browserDevices,work,traffic,live,show,secured,msg,invalidate,staging:()=>state?.demo,required:()=>state?.requireTest});
 load(defaults());guide.start();
 if(session)refresh().catch(()=>signOut(true));
 

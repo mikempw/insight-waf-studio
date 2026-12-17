@@ -284,6 +284,13 @@ export function devices({$,el,api,download,openCopy,canReplace,create,revisions,
   $('sourceNext').onclick=()=>{if(!busy){page++;renderRows()}};
   $('sourcePrev').onclick=()=>{if(!busy){page--;renderRows()}};
   return {
+    async lookupDraftTarget(id){
+      const stamp=generation;
+      const result=await api('bigip/devices',{});
+      if(stamp!==generation)return;
+      saved=result.sources;
+      return saved.find(d=>d.id===id);
+    },
     selectForDraft(callback){pickDraftTarget=callback},
     connected:()=>saved.filter(d=>d.connected),
     inspectAfterWrite(id){inspectAfterWrite=id},

@@ -1,6 +1,14 @@
-# Insight WAF Policy Studio 1.0.0-rc.14
+# Insight WAF Policy Studio 1.0.0-rc.14.1
 
 Release candidate for BIG-IP ASM and Advanced WAF. The Docker build includes the Node 24 service, locked schema validation dependencies and Rust 0.15.0 controller. For source tests run npm ci --ignore-scripts first. This is an independent tool. It does not require an Insight instance. Use an isolated lab for device validation. See [Release checks](RELEASE-CHECKS.md) for evidence and outstanding work.
+
+## RC.14.1 · Resume policy creation
+
+If you went Back or refreshed, choose **Resume policy creation** at the top of Start or the BIG-IP device screen. Check the policy name and step before resuming. A new draft starts saving in Basics, even before you choose Protection. If the device session has expired, reconnect at Review and select **Use this BIG-IP**. Always preview and confirm a deployment again.
+
+- One unfinished new policy is kept in this tab’s session storage. It includes the initial policy, latest configuration, Basics fields, pending endpoint text, violation flags, wizard step and selected device ID. To include edits inside a dialog, finish that dialog first. A pending endpoint still needs **Add endpoint**.
+- Session storage is unencrypted and limited by the browser. Use a private workstation. For long-term recovery choose **Save encrypted copy** or **Save on this browser** at Review. If storage fails, a warning explains that only the current page holds your work. Existing drafts from older releases cannot be recovered after reloading unless saved separately.
+- **Discard draft**, confirmed replacement, **Start over**, signing out or verified inactive creation clears the temporary copy. Sign-in credentials, approval tickets, replay traffic and reports are excluded. A reload never submits a write. Imported policies, examples and XML keep their separate manual save workflow.
 
 ## RC.14 · Update and restore inactive policies
 
@@ -59,7 +67,7 @@ Start Studio with Docker Compose as described below. Open [Studio](http://localh
 1. **Start** with a BIG-IP connection, a local JSON, XML or encrypted .iwaf file, a new policy or the example. Device access, guided capture and staging require sign-in.
 2. **Basics** lets you review enforcement and name. New policies start in Transparent mode. Choose the template and optionally add methods and paths.
 3. **Protection** lets you add a JSON endpoint, change profile limits, attach a schema and edit request rules, signature overrides and violation actions. Check the profile assignment and rule order before using a draft on a device. XML exposes only supported existing fields.
-4. **Test** offers [guided capture and sandbox VE replay](GUIDED-REPLAY.md) for connected JSON policies. Local replay estimates the impact on sanitized traffic in this tab. Choose a HAR, JSON or NDJSON file and select **Run local replay**, or **Skip test**. XML goes directly to review. Local replay works with host swap enabled.
+4. **Test** offers [guided capture and sandbox VE replay](GUIDED-REPLAY.md) for connected JSON policies. Local replay estimates the impact on sanitized traffic in this tab. Choose a HAR, JSON or NDJSON file and select **Run local replay**, or **Skip test**. XML and new policies go directly to Review. For a new policy, choose **Test with saved traffic** at Review for an optional local comparison. Local replay works with host swap enabled.
 5. **Review** shows findings and draft changes. Download JSON or XML for device evaluation. **Save encrypted copy** preserves both versions for a later session. For eligible JSON drafts, **Review staging** opens a separate target selection and confirmation. Nothing activates automatically.
 
 Use **Advanced tools** to inspect all policy fields, edit full source, undo changes or compare a different baseline. Choose **Return to wizard** to continue with the same workspace draft. The separate Quick builder and targeted BIG-IP import editors only transfer a copy when you select **Edit full policy** or open their output in the workspace.
@@ -78,7 +86,7 @@ Studio treats the template as a [policy creation setting](https://clouddocs.f5.c
 - Use **Edit full source** for the original wrapped or flat JSON or any readable policy XML. Studio checks structure. Source edits can change formatting. Structured JSON edits preserve unsupported values, envelope data and numeric tokens but can reformat the document. For byte preservation use **BIG-IP import** for targeted edits. Binary or encrypted .plc files require a readable export. Use UTF-8 up to 16 MiB. Large or deeply nested inputs can be refused. Use a current browser with Web Crypto and lossless JSON support.
 - **Blocking settings** toggles explicit true, false and inherited values. The quick builder includes malformed JSON and schema violations and retains compatibility with six-row revisions. **Overview** flags selected configuration conflicts, missing links, unrestricted limits and potential gaps. It cannot infer template defaults or verify what a virtual server enforces. Lists compare by position. Change review shows the first 500 differences and Overview up to 200 findings.
 - **Attach schemas** replaces a profile's schema list and disables parameter parsing. Select one main JSON file plus up to 31 supporting files, 2 MiB combined. Local filenames and JSON pointers are checked without downloading links. This does not certify schemas for the target release. Confirm schema handling, signature overrides, metacharacters and effective masking against [F5's JSON profile guide](https://techdocs.f5.com/en-us/bigip-21-1-0/big-ip-asm-implementations/adding-json-support-to-an-existing-security-policy.html). Incomplete parsing can leave sensitive fields unmasked.
-- Local drafts are transient. A refresh discards unsaved edits. Snapshot encryption uses a fresh salt, PBKDF2-SHA256 (600,000 iterations) and AES-256-GCM. Use a unique, long random passphrase and store it separately. No recovery key exists. Keep exported policies, browser downloads and any local captures on trusted encrypted storage. Sign out and close the tab after use.
+- Only new wizard policies have automatic tab recovery. Save other drafts explicitly before refreshing. Snapshot encryption uses a fresh salt, PBKDF2-SHA256 (600,000 iterations) and AES-256-GCM. Use a unique, long random passphrase and store it separately. No recovery key exists. Keep exported policies, browser downloads and any local captures on trusted encrypted storage. Sign out and close the tab after use.
 
 ## Local replay
 
@@ -128,7 +136,7 @@ docker compose up --build -d
 docker compose logs studio
 ```
 
-The earlier preassembled Linux x86-64 archive below runs rc.3. Build rc.14 from source for guided capture and use the matching controller.
+The earlier preassembled Linux x86-64 archive below runs rc.3. Build rc.14.1 from source for guided capture and use the matching controller.
 
 ```sh
 docker load -i insight-waf-studio-1.0.0-rc.3-linux-amd64.tar.gz

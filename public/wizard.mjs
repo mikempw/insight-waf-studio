@@ -3,6 +3,7 @@ import {edit,bind,object,list,pretty,read,documentOf} from './document.mjs';
 import {rulesPanel} from './entities.mjs';
 import {samplePolicy} from './traffic.mjs';
 import {ingest} from './import.mjs';
+import {creationDraft,creationSteps} from './creation-draft.mjs';
 
 // The workspace owns both policy versions. Wizard screens never reduce an
 // imported document to the quick builder's schema.
@@ -53,7 +54,7 @@ export function templatePreview(doc,target){
     field:(doc.root===p?'':'policy.')+'template.name',adds:!Object.hasOwn(p.template??{},'name')};
 }
 
-export function wizard({$,el,api,creation,devices,revisions,updating,work,traffic,live,show,secured,msg,invalidate,staging,required}){
+export function wizard({$,el,api,creation,devices,revisions,signedIn,updating,work,traffic,live,show,secured,msg,invalidate,staging,required}){
   let placeholder=-1,destination=null,creationDialog=null;
   let active=true,screen='start',origin='',pending='',apply=null,dirty=false,initializing=false;
   const pane=$('guideBody'),footer=$('guideActions');
@@ -84,6 +85,63 @@ export function wizard({$,el,api,creation,devices,revisions,updating,work,traffi
   function fold(parent,title){
     const f=el('details');f.append(el('summary',title));parent.append(f);return f;
   }
+  const recovery=creationDraft();
+  let recording=false,restoring=null,targetId='',captureProtection=null;
+  const isNew=()=>origin==='create'||origin==='new';
+  function clearDraft(){
+    recording=false;targetId='';recovery.clear();
+    $('draftStatus').hidden=true;$('resumeCreation').hidden=true;
+  }
+  function draftStatus(){
+    const note=$('draftStatus');
+    note.hidden=!recording||!['basics','protect','review'].includes(screen);
+    note.className=recovery.warning?'warn':'';
+    note.textContent=recovery.warning||'Autosaved in this tab. Save an encrypted copy at Review before closing.';
+  }
+  function saveDraft(step,extra={}){
+    if(!recording||!isNew())return;
+    const {doc,original}=work.state();
+    if(!doc&&!extra.form)return;
+    recovery.save({step,target:targetId,name:extra.form?.name??doc?.policy?.name??'',
+      raw:doc?.raw,original:recovery.current?.original||original?.raw,endpoint:recovery.current?.endpoint??'',...extra});
+    draftStatus();
+  }
+  function resumePanel(){
+    const panel=$('resumeCreation'),draft=recovery.current;
+    panel.replaceChildren();panel.hidden=!['start','device'].includes(screen)||!draft&&!recovery.warning;
+    if(panel.hidden)return;
+    if(!draft){panel.append(el('p',recovery.warning));return}
+    const copy=el('div'),actions=ui('div','actions');
+    copy.append(el('small','UNFINISHED POLICY'),el('b',draft.name.trim()||'Untitled policy'),
+      el('p',creationSteps[draft.step]+' · '+(recovery.warning?'In memory only':'Saved in this tab at '+new Date(draft.time).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'}))));
+    const resume=button('Resume policy creation',async()=>{
+      if(!recording&&!work.permit())return;
+      resume.disabled=true;
+      try{
+        let device=null;
+        if(draft.target&&signedIn()){
+          try{device=await devices.lookupDraftTarget(draft.target)}catch{}
+        }
+        if(draft!==recovery.current||!resume.isConnected||!active)return;
+        destination=device||null;targetId=draft.target;recording=true;
+        traffic.clear();invalidate();
+        if(draft.raw){
+          pending='new';restoring=draft;
+          try{work.open(draft.raw,'New policy',draft.original,false,true)}
+          finally{restoring=null;pending=''}
+        }else{
+          origin='create';work.clear();go('basics');
+        }
+        if(targetId&&!destination?.connected)msg('Your draft is ready. Reconnect to the saved BIG-IP at Review before deploying.');
+      }finally{resume.disabled=false}
+    },'primary');
+    actions.append(resume,button('Discard draft',()=>{
+      if(!confirm('Discard this unfinished policy and its recovery copy in this tab?'))return;
+      if(recording){destination=null;origin=pending='';work.clear();traffic.clear();invalidate()}
+      clearDraft();go(screen);
+    }));
+    panel.append(copy,actions);
+  }
   function heading(title,help){
     $('stepTitle').textContent=title;$('stepHelp').textContent=help;
   }
@@ -111,7 +169,7 @@ export function wizard({$,el,api,creation,devices,revisions,updating,work,traffi
   }
   function progress(){
     const {doc}=work.state();
-    const creating=['create','new'].includes(origin);
+    const creating=isNew();
     const first=['start','device','compare'].includes(screen);
     const showTest=first?screen==='compare':!doc?.xml&&!creating;
     const keys=Object.keys(steps).filter(k=>showTest||k!=='test');
@@ -124,8 +182,8 @@ export function wizard({$,el,api,creation,devices,revisions,updating,work,traffi
     for(const [i,key] of keys.entries()){
       const li=ui('li',i<index?'complete':i===index?'current':'');
       const b=button('',()=>{
-        if(key==='start'){if(discard())go(key);return}
-        apply?.();go(key);
+        if(key==='start'){if(recording||discard())go(key);return}
+        apply?.(key==='basics');go(key);
       });
       b.disabled=i>=index;
       if(i===index)b.setAttribute('aria-current','step');
@@ -137,7 +195,7 @@ export function wizard({$,el,api,creation,devices,revisions,updating,work,traffi
     heading('What would you like to do?','Create an inactive policy, manage a BIG-IP or compare policy changes.');
     $('welcome').hidden=false;
     const {doc}=work.state();
-    if(doc)line(card('Continue working'),nameOf(doc),origin==='example'?'Example draft':'Current draft in this tab',button('Resume draft',()=>go('basics')));
+    if(doc&&!isNew())line(card('Continue working'),nameOf(doc),origin==='example'?'Example draft':'Current draft in this tab',button('Resume draft',()=>go('basics')));
   }
   function changeTemplate(doc,onApply){
     const dialog=ui('dialog','templateDialog'),id=work.state().generation;
@@ -192,7 +250,8 @@ export function wizard({$,el,api,creation,devices,revisions,updating,work,traffi
     const p=doc?.policy,xml=doc?.xml;
     const fresh=origin==='create'&&!doc;
     const initial=fresh?defaults():null;
-    const name0=fresh?'':nameOf(doc);
+    const saved=recording?recovery.current?.form:null;
+    const name0=saved?.name??(fresh?'':nameOf(doc));
     heading(fresh?'Set up your policy':'Check the policy settings',fresh?'Start in Transparent mode to monitor requests before blocking them.':'You’re working on a copy. Your original policy stays unchanged.');
     const panel=card('Policy details');
     if(destination)panel.append(ui('p','fileOrigin','Inactive policy for '+destination.name+' · '+destination.host+' · /Common'));
@@ -208,7 +267,7 @@ export function wizard({$,el,api,creation,devices,revisions,updating,work,traffi
     if(editableTemplate){
       templateField=field(grid,'Base template',el('select'));
       for(const [v,t] of Object.entries(templates))templateField.add(new Option(t,v));
-      templateField.value=template;
+      templateField.value=saved?.template??template;
       if(origin==='example')panel.append(el('p','Try another template in this example. Local replay compares explicit rules only.'));
     }else{
       const group=ui('div','templateSummary'),row=ui('div','templateRow');
@@ -231,14 +290,14 @@ export function wizard({$,el,api,creation,devices,revisions,updating,work,traffi
         'This template uses a reference or unsupported format. Open a resolved JSON export to change it.'));
     }
     const old=fresh?'transparent':modeOf(doc);
-    let selected=old;
+    let selected=saved?.mode??old;
     if(!xml||old){
       const modes=el('fieldset');modes.append(el('legend','Enforcement mode'));
       const choices=ui('div','two modes');modes.append(choices);
       const options=[['transparent','Transparent','Monitor requests without blocking.'],['blocking','Blocking','Enforce configured blocking rules.']];
       if(!['transparent','blocking'].includes(old))options.unshift([old,'Keep existing','Leave the original mode unchanged.']);
       for(const [key,title,help] of options){
-        const l=el('label'),radio=el('input');radio.type='radio';radio.name='wizardMode';radio.checked=old===key;radio.value=key||'inherit';
+        const l=el('label'),radio=el('input');radio.type='radio';radio.name='wizardMode';radio.checked=selected===key;radio.value=key||'inherit';
         radio.onchange=()=>{selected=key};
         l.append(radio,title,el('span',help));choices.append(l);
       }
@@ -252,13 +311,21 @@ export function wizard({$,el,api,creation,devices,revisions,updating,work,traffi
       const controls=ui('div','actions');scope.append(controls);
       verbs=methods.map(m=>{
         const input=el('input');input.type='checkbox';input.value=m;
-        input.checked=input.disabled=initial.methods.includes(m);
+        input.disabled=initial.methods.includes(m);input.checked=input.disabled||!!saved?.methods.includes(m);
         const label=el('label');label.append(input,m);controls.append(label);return input;
       });
       paths=field(scope,'Explicit paths, one per line',el('textarea'));paths.rows=3;paths.placeholder='/orders';
+      paths.value=saved?.paths||'';
+      scope.open=!!paths.value||!!verbs.some(v=>v.checked&&!v.disabled);
       scope.append(el('p','These extend the template. Add JSON endpoints in the next step.'));
     }
-    panel.oninput=()=>dirty=true;
+    let captureForm;
+    if(recording){
+      captureForm=()=>saveDraft('basics',{form:{name:name.value,template:templateField?.value||template,
+        mode:selected,methods:verbs?.filter(v=>v.checked).map(v=>v.value)||[],paths:paths?.value||''}});
+      if(fresh)captureForm();
+    }
+    panel.oninput=panel.onchange=()=>{dirty=true;captureForm?.()};
     apply=()=>{
       const n=name.value.trim();
       if(fresh){
@@ -268,21 +335,21 @@ export function wizard({$,el,api,creation,devices,revisions,updating,work,traffi
         const raw=pretty(compile(initial));dirty=false;pending='new';
         work.open(raw,'New policy',raw,false,true);return;
       }
-      if(n!==name0)check(/^[A-Za-z][A-Za-z0-9_-]{0,47}$/.test(n),'Start with a letter and use up to 48 letters, digits, dashes or underscores.');
+      if(n!==nameOf(doc))check(/^[A-Za-z][A-Za-z0-9_-]{0,47}$/.test(n),'Start with a letter and use up to 48 letters, digits, dashes or underscores.');
       const changeTemplate=editableTemplate&&templateField.value!==template;
       if(xml&&selected!==old){
         const x=ingest(doc.raw,true);x.fields.find(f=>f.type==='mode').value=selected;
         replaceXML(x);
-      }else if(p&&(selected!==old||n!==name0||changeTemplate)){
+      }else if(p&&(selected!==old||n!==nameOf(doc)||changeTemplate)){
         use(edit(doc,policy=>{
-          if(n!==name0)policy.name=n;
+          if(n!==nameOf(doc))policy.name=n;
           if(selected!==old)policy.enforcementMode=selected;
           if(changeTemplate)policy.template.name=templateField.value;
         }));
       }
       dirty=false;
     };
-    nav(()=>{if(discard())go(destination?'device':'start')},()=>{apply();if(!fresh)go('protect')},'Choose protection');
+    nav(()=>{if(recording||discard())go(destination&&signedIn()?'device':'start')},()=>{apply();if(!fresh)go('protect')},'Choose protection');
   }
   function replaceXML(x){
     initializing=true;
@@ -327,7 +394,7 @@ export function wizard({$,el,api,creation,devices,revisions,updating,work,traffi
               const v=changes.get(r)||{};
               if(b.checked===old)delete v[key];else v[key]=b.checked;
               if(Object.keys(v).length)changes.set(r,v);else changes.delete(r);
-              dirty=!!changes.size;
+              dirty=!!changes.size;captureProtection?.();
             };
             td.append(b);
           }else td.textContent='—';
@@ -337,16 +404,18 @@ export function wizard({$,el,api,creation,devices,revisions,updating,work,traffi
       }
     }
     filter.oninput=render;render();
+    const withFlags=()=>changes.size?edit(work.state().doc,p=>{
+      for(const [r,edits] of changes)Object.assign(p['blocking-settings'].violations[r.i],edits);
+    }):work.state().doc;
     apply=()=>{
       if(!changes.size)return;
       if(rows){
         for(const [r,edits] of changes)for(const [key,v] of Object.entries(edits))r.values[key].value=v;
         replaceXML(rows);
-      }else use(edit(doc,p=>{
-        for(const [r,edits] of changes)Object.assign(p['blocking-settings'].violations[r.i],edits);
-      }));
+      }else use(withFlags());
       changes.clear();
     };
+    return withFlags;
   }
   let reopenGroup;
   function protection(){
@@ -385,7 +454,8 @@ export function wizard({$,el,api,creation,devices,revisions,updating,work,traffi
           check(Array.isArray(a),'Use Advanced tools to review this referenced collection.');
           a.push({name,handleJsonValuesAsParameters:true,defenseAttributes:{tolerateJSONParsingWarnings:false}});
         });
-        use(bind(base,{profile:name,target:'urls',protocol:'https',name:path}));go('protect');
+        use(bind(base,{profile:name,target:'urls',protocol:'https',name:path}));
+        saveDraft('protect',{endpoint:''});go('protect');
         msg('Added '+path+' to '+name+'. Review inherited limits before staging.');
       };
       add.append(button('Add endpoint',addPath));c.append(add);
@@ -406,13 +476,18 @@ export function wizard({$,el,api,creation,devices,revisions,updating,work,traffi
         entities.scrollIntoView({block:'center'});
       }
       const flags=fold(card('Violation settings'),'Review learn, alarm and block flags');
-      flagTable(flags,doc);
+      const withFlags=flagTable(flags,doc);
       saveFlags=apply;
-      apply=()=>{check(!pathEl.value.trim(),'Select Add endpoint to include the path, or clear it to continue.');saveFlags?.()};
-      pathEl.oninput=()=>{dirty=true};
+      if(recording){
+        pathEl.value=recovery.current?.endpoint||'';
+        captureProtection=()=>saveDraft('protect',{raw:(withFlags?.()||doc).raw,endpoint:pathEl.value});
+        captureProtection();
+      }
+      apply=(back=false)=>{check((recording&&back)||!pathEl.value.trim(),'Select Add endpoint to include the path, or clear it to continue.');saveFlags?.()};
+      pathEl.oninput=()=>{dirty=true;captureProtection?.()};
     }else flagTable(card('XML violation settings','Only values present in the original XML are editable here.'),doc);
     const compare=p&&origin!=='new';
-    nav(()=>{apply?.();go('basics')},()=>{apply?.();go(compare?'test':'review')},compare?'Test policy':'Review policy');
+    nav(()=>{apply?.(true);go('basics')},()=>{apply?.();go(compare?'test':'review')},compare?'Test policy':'Review policy');
   }
   function test(){
     traffic.useDraft();
@@ -520,6 +595,9 @@ export function wizard({$,el,api,creation,devices,revisions,updating,work,traffi
       section.append(ui('p','warn','Direct creation requires a Studio administrator and ALLOW_INACTIVE_CREATE=yes. You can still download this draft.'));
       return;
     }
+    if(targetId&&!devices.connected().some(d=>d.id===targetId)){
+      section.append(el('p',destination?'Reconnect to '+destination.name+' · '+destination.host+' to continue.':'Reconnect to your saved BIG-IP or choose another device.'));
+    }
     if(!devices.connected().length){
       line(section,'Choose a destination','Sign in and select a BIG-IP. Your draft will stay open.',connect);
       return;
@@ -533,7 +611,8 @@ export function wizard({$,el,api,creation,devices,revisions,updating,work,traffi
       destination=devices.connected().find(d=>d.id===select.value)??null;
       review.disabled=!destination||live.active();
     };
-    select.onchange=refresh;refresh();
+    select.onchange=()=>{refresh();targetId=destination?.id||'';saveDraft('review')};
+    refresh();
     section.append(connect);
     line(section,'/Common/'+nameOf(doc),live.active()?'Finish replay and verify cleanup first.':'Inactive · No virtual server · New name only',review);
   }
@@ -594,7 +673,7 @@ export function wizard({$,el,api,creation,devices,revisions,updating,work,traffi
       title.textContent='Inactive policy verified';
       status.className='verified';
       status.textContent=result.fullPath+' · No virtual servers attached. Studio verified the settings you submitted against a fresh export.';
-      devices.created(result);
+      clearDraft();devices.created(result);
       controls.append(button('View policies',()=>{dialog.close();go('device')},'primary'));
     },'primary');
     submit.disabled=true;
@@ -610,11 +689,11 @@ export function wizard({$,el,api,creation,devices,revisions,updating,work,traffi
   }
   function go(to){
     if(screen==='test'&&to!=='test'&&live.active()&&!live.report()&&!confirm('Leave replay? The controller will continue until cleanup or expiry. Return to this step to check status.'))return;
-    apply=null;dirty=false;active=true;screen=to;
+    apply=captureProtection=null;dirty=false;active=true;screen=to;
     document.body.classList.add('guidedMode');
     $('switchView').textContent='Advanced tools';
     $('welcome').hidden=true;pane.replaceChildren();footer.replaceChildren();
-    if(to==='target')devices.selectForDraft(d=>{destination=d;go('review')});
+    if(to==='target')devices.selectForDraft(d=>{destination=d;targetId=d.id;go('review')});
     const section=({test:'lab',stage:'fleet',device:'sources',target:'sources'})[to]||'guided';
     show(section);progress();
     if(to==='compare'){
@@ -642,17 +721,22 @@ export function wizard({$,el,api,creation,devices,revisions,updating,work,traffi
       heading('Choose or create a BIG-IP policy','Connect to read an existing policy or create a new inactive policy on this device.');
       nav(()=>go('start'));
     }else ({start,basics,protect:protection,test,review,stage})[to]();
+    if(to==='review')saveDraft('review');
+    resumePanel();draftStatus();
     $('stepTitle').focus({preventScroll:true});
   }
   function reset(){
-    if(!discard()||!work.permit())return;
+    if(recording){
+      if(!confirm('Start over and discard the unfinished policy in this tab?'))return;
+      clearDraft();
+    }else if(!discard()||!work.permit())return;
     destination=null;origin=pending='';work.clear();traffic.clear();invalidate();go('start');
   }
   function opened(){
     origin=pending||'import';
-    if(origin!=='new')destination=null;
+    if(origin!=='new'){destination=null;recording=false}
     pending='';traffic.clear();$('pair').value='draft';
-    if(active){go(origin==='pair'?'test':origin==='new'?'protect':'basics');return}
+    if(active){go(restoring?.step??(origin==='pair'?'test':origin==='new'?'protect':'basics'));return}
     screen='basics';show('work');
   }
   function advanced(id='work'){
@@ -676,7 +760,9 @@ export function wizard({$,el,api,creation,devices,revisions,updating,work,traffi
     go(screen==='target'?'review':['start','device','stage'].includes(screen)?'basics':screen);
   }
   function create(device=null){
-    if(!work.permit())return;
+    if(!recording&&!work.permit())return;
+    if(recovery.current&&!confirm('Replace the unfinished policy in this tab with a new draft?'))return;
+    clearDraft();recording=true;targetId=device?.id||'';
     destination=device;work.clear();traffic.clear();origin='create';go('basics');
   }
   $('chooseNew').onclick=guard(()=>create());
@@ -685,7 +771,9 @@ export function wizard({$,el,api,creation,devices,revisions,updating,work,traffi
   $('chooseFile').onclick=()=>$('docFile').click();
   $('chooseDemo').onclick=guard(()=>openNew(samplePolicy(3),'example',samplePolicy(6)));
   $('switchView').onclick=guard(()=>active?advanced():resume());
-  window.addEventListener('beforeunload',e=>{if(active&&dirty){e.preventDefault();e.returnValue=true}});
+  window.addEventListener('beforeunload',e=>{
+    if((active&&dirty&&!recording)||(recovery.current&&recovery.warning)){e.preventDefault();e.returnValue=true}
+  });
   $('liveReplay').addEventListener('replaychange',syncReplay);
   new MutationObserver(syncReplay).observe($('trafficStatus'),{childList:true});
   return {discard,create,viewPolicies:()=>go('device'),start:()=>go('start'),opened,advanced,
@@ -696,13 +784,17 @@ export function wizard({$,el,api,creation,devices,revisions,updating,work,traffi
       const id=work.state().generation;
       queueMicrotask(()=>{
         if(id!==work.state().generation)return;
-        if(!work.state().doc){if(!active){origin='';screen='start'}return}
+        if(!work.state().doc){
+          if(!active){if(recording)clearDraft();origin='';screen='start'}
+          return;
+        }
+        if(recording&&!active)saveDraft(recovery.current?.step||'protect');
         if(active&&screen==='protect')go('protect');
       });
     },
     signedOut(expired){
       destination=null;creationDialog?.close();
-      if(!expired){origin=pending='';go('start')}
+      if(!expired){clearDraft();origin=pending='';go('start')}
       else if(active&&['device','stage','target','review'].includes(screen))go(screen==='device'?'start':'review');
       else if(!active)show('work');
     }

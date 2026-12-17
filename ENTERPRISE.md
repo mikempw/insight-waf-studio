@@ -1,6 +1,6 @@
-# Studio RC.14 access, auditing and reports
+# Studio RC.14.1 access, auditing and reports
 
-Studio 1.0.0-rc.14 and Replay 0.15.0 support a single Studio instance with multiple named accounts. Start with an isolated lab. The default loopback installation retains the shared operator login. Enterprise access requires explicit configuration. The gateway remains responsible for public TLS and, in SSO mode, identity verification and MFA. Studio has no direct OIDC or SAML client.
+Studio 1.0.0-rc.14.1 and Replay 0.15.0 support a single Studio instance with multiple named accounts. Start with an isolated lab. The default loopback installation retains the shared operator login. Enterprise access requires explicit configuration. The gateway remains responsible for public TLS and, in SSO mode, identity verification and MFA. Studio has no direct OIDC or SAML client.
 
 ## Choose one sign-in method
 
@@ -11,6 +11,10 @@ Studio 1.0.0-rc.14 and Replay 0.15.0 support a single Studio instance with multi
 | Local lab | Existing operator token | Omit the enterprise overlay. The default operator has administrator access. |
 
 The enterprise modes disable the shared Studio bearer login. Both require the configured HTTPS origin and a Studio session. A session combines a random tab identifier with a Secure, HttpOnly, SameSite=Strict host cookie. Opening another session in the same browser profile replaces that cookie. Use distinct browser profiles for different accounts. Session lifetime is absolute, 30 minutes in the enterprise overlay, configurable from 5 to 480 minutes. Sign out of Studio and the upstream identity provider separately.
+
+## Temporary creation drafts
+
+The new-policy wizard automatically keeps one unencrypted draft in the current tab’s session storage. It can contain policy fields and inline schema contents. Use dedicated browser profiles, avoid secrets in policy text, and sign out or discard the draft before handing over a workstation. Session expiry alone preserves local work. A restored draft must pass the normal authorization, device checks and fresh approval before deployment. Use the passphrase-encrypted save options at Review for longer retention.
 
 ## Configure once
 

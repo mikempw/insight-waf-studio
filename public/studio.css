@@ -393,3 +393,15 @@ body[data-role=analyst] .replayTools,body[data-role=auditor] .replayTools{displa
 .revisionDiff>div:last-child,.versionRow:last-child{border:0}
 .revisionDiff pre{margin:5px 0 0;background:#f3f6fa;color:#142d45;padding:9px;overflow-wrap:anywhere}
 .versionRow p{margin:4px 0}
+
+#resumeCreation{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;margin:0 0 24px;padding:20px 24px;border-radius:14px;border:1px solid #b3d7ce;border-left:4px solid #15745b;background:#fff}
+#resumeCreation>div{min-width:0;overflow-wrap:anywhere}
+#resumeCreation small{display:block;font-size:11px;font-weight:700;letter-spacing:1.3px;color:#12654f}
+#resumeCreation b{display:block;font-size:20px;margin-top:4px}
+#resumeCreation p{margin:4px 0 0;font-size:14px}
+#draftStatus{font-size:13px;color:#12654f}
+#draftStatus.warn{color:#8b461a}
+@media(max-width:540px){
+  #resumeCreation{padding:16px}
+  #resumeCreation .actions,#resumeCreation button{width:100%}
+}
