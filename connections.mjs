@@ -1,5 +1,5 @@
-// Read-only policy discovery and export. No general-purpose proxy, redirects,
-// staging methods, credential files or caller-controlled iControl paths.
+// Discovery, export and a server-controlled new-policy workflow. No caller
+// supplied iControl paths, redirects, credential files or general-purpose proxy.
 import {describe} from './compatibility.mjs';
 import {inventory} from './public/coverage.mjs';
 import tls from 'node:tls';
@@ -105,12 +105,13 @@ function inspectCertificate(p,address){
   });
 }
 
-function request(p,address,path,auth,body){
-  const data=body && Buffer.from(JSON.stringify(body));
+function request(p,address,path,auth,body,range){
+  const data=range?body:body && Buffer.from(JSON.stringify(body));
   const headers={Accept:'application/json'};
   if(auth)headers['X-F5-Auth-Token']=auth;
   if(data){
-    headers['Content-Type']='application/json';
+    headers['Content-Type']=range?'application/octet-stream':'application/json';
+    if(range)headers['Content-Range']=range;
     headers['Content-Length']=data.length;
   }
   // Pin the resolved IPv4 for this session and still verify the TLS identity.
@@ -133,9 +134,11 @@ function request(p,address,path,auth,body){
         const status=res.statusCode;
         if(status===401)return reject(Object.assign(Error(auth?'BIG-IP token expired or invalid. Reconnect to the device.':'BIG-IP sign-in failed. Check your local account or use an iControl REST token.'),{expired:true}));
         if(status===403&&!auth)return reject(Error('BIG-IP denied sign-in. Check iControl REST access for this account.'));
+        if(status===403&&(range||path.includes('/tasks/import-policy')))
+          return reject(Error('BIG-IP denied policy creation. Check ASM import permissions in Common.'));
         if(status===403)return reject(Error('BIG-IP denied access. Verify ASM policy, export and signature read permissions.'));
         if(status<200||status>=300)return reject(Error('BIG-IP returned HTTP '+status+'. Check iControl REST and ASM provisioning.'));
-        try{resolve(JSON.parse(Buffer.concat(chunks).toString()))}
+        try{resolve(JSON.parse(Buffer.concat(chunks).toString()||(range?'{}':'')))}
         catch{reject(Error('Expected a JSON response from the BIG-IP management interface.'))}
       });
     });
@@ -149,20 +152,31 @@ function request(p,address,path,auth,body){
   });
 }
 
-async function list(call){
+async function list(call,strict=false){
   const rows=[],seen=new Set();
+  let total;
   for(let i=0;i<20;i++){
     const r=await call(policies+'?$select=id,name,fullPath,partition,enforcementMode&$top=250&$skip='+rows.length);
     check(Array.isArray(r?.items),'BIG-IP returned an unexpected policy list. Check ASM provisioning.');
+    if(strict&&r.totalItems!=null){
+      total??=Number(r.totalItems);
+      check(Number.isSafeInteger(total)&&total===Number(r.totalItems)&&total>=rows.length+r.items.length,
+        'Policy inventory changed or is incomplete. Refresh before creating a policy.');
+    }
     for(const item of r.items){
       check(validID(item?.id) && !seen.has(item.id) && typeof item.name==='string' && item.name.length<=1024,
         'Incomplete or duplicate policy inventory. Refresh or check the BIG-IP version.');
+      if(strict)check(item.name&&(!item.fullPath||item.fullPath==='/'+(item.partition||'Common')+'/'+item.name),
+        'Policy inventory has an ambiguous path. Check the partition.');
       seen.add(item.id);
       rows.push({id:item.id,name:item.name,partition:String(item.partition||'Common').slice(0,128),
         mode:['blocking','transparent'].includes(item.enforcementMode)?item.enforcementMode:'unknown'});
     }
     // Never follow nextLink to a supplied origin. Rebuild only our fixed query.
-    if(!r.nextLink && !(Number(r.totalItems)>rows.length))return rows;
+    if(!r.nextLink && !(Number(r.totalItems)>rows.length)){
+      check(total===undefined||total===rows.length,'Policy inventory is incomplete.');
+      return rows;
+    }
     if(!r.items.length)break;
   }
   throw Error('Only partial inventory was available. Check pagination or use a file export.');
@@ -316,7 +330,7 @@ export function connector({read,write,resolve=resolveHost,send=request,inspect=i
         }
         check(validToken(token),'No valid BIG-IP token. Check the login method.');
         const until=Date.now()+Math.max(1,Math.min(36000,ttl))*1000;
-        const call=(path,body)=>send(p,address,path,token,body);
+        const call=(path,body,range)=>send(p,address,path,token,body,range);
         step='policies';
         const rows=await list(call);
         check(valid() && until>Date.now(),'Session expired. Sign in again.');
@@ -336,6 +350,18 @@ export function connector({read,write,resolve=resolveHost,send=request,inspect=i
       if(op==='disconnect'){active.delete(key);return {ok:true}}
       const session=active.get(key);
       check(session,'Reconnect to the BIG-IP to read policies.');
+      if(op==='create-preview'||op==='create-inactive'){
+        check(typeof scope==='function','Inactive policy creation is disabled.');
+        const live=()=>valid()&&active.get(key)===session&&session.until>Date.now();
+        const call=async(...args)=>{
+          check(live(),'Device session expired. Reconnect and review again.');
+          const result=await session.call(...args);
+          check(live(),'Device session changed. Check the policy list before retrying.');
+          return result;
+        };
+        const refresh=async()=>session.rows=await list(call,true);
+        return await scope({session,call,refresh,saved});
+      }
       if(op==='list'){
         const rows=await list(session.call);
         check(valid(),'Studio session expired.');

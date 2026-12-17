@@ -1,3 +1,4 @@
+import {createInactive} from './inactive.mjs';
 import {stagingTarget} from './compatibility.mjs';
 import {mappingFile} from './public/coverage.mjs';
 import {scan,feed,dashboard,refreshNvd} from './vulnerabilities.mjs';
@@ -22,6 +23,7 @@ const demo=!env.INVENTORY;
 const enabled=demo || env.ALLOW_STAGE==='yes';
 check(['yes','no','auto'].includes(env.REQUIRE_SANDBOX_PASS??'auto'),'Invalid sandbox test requirement.');
 const requireTest=env.REQUIRE_SANDBOX_PASS==='yes'||(!demo&&env.REQUIRE_SANDBOX_PASS!=='no');
+const allowCreate=env.ALLOW_INACTIVE_CREATE==='yes';
 const workEnabled=demo || (enabled && env.ALLOW_WORKSPACE_STAGE==='yes');
 check(demo || access.enterprise || env.TOKEN_FILE,'Configured devices require authentication');
 const sessionMinutes=Number(env.SESSION_MINUTES??480);
@@ -95,7 +97,7 @@ function state({user,role}){
   const stageAllowed=allowed(role,'stage');
   const identity={user,role,mode:access.mode,audit:allowed(role,'audit/report')};
   if(role==='auditor')return {identity,demo,enabled:false,workEnabled:false,versions:[],activity:[],devices:[]};
-  return {identity,demo,requireTest,approvedHosts:role==='admin'?management?.map(t=>t.host)??[]:[],enabled:enabled&&stageAllowed,workEnabled:workEnabled&&stageAllowed,staging,testing,versions:db.versions,activity:db.activity,
+  return {identity,demo,allowCreate:allowCreate&&allowed(role,'bigip/create-inactive'),requireTest,approvedHosts:role==='admin'?management?.map(t=>t.host)??[]:[],enabled:enabled&&stageAllowed,workEnabled:workEnabled&&stageAllowed,staging,testing,versions:db.versions,activity:db.activity,
     devices:devices.map(({id,host,site,group})=>({id,host,site,group,current:demo?db.simulated[id]:undefined}))};
 }
 function reviewDigest(){
@@ -139,6 +141,22 @@ async function action(path,b,owner,who) {
     check(owner && validSession(owner),'Sign in to Studio to manage device connections.');
     const op=path.slice('/api/bigip/'.length);
     check(!access.enterprise||!['connect','probe'].includes(op)||env.MANAGEMENT_FILE,'Configure the approved management inventory before connecting.');
+    if(op==='create-preview'||op==='create-inactive'){
+      check(allowCreate,'Inactive creation is disabled. Set ALLOW_INACTIVE_CREATE=yes and recreate Studio.');
+      check(sessions.get(owner)===who&&who.role==='admin','Sign in with an administrator session.');
+      check(!staging&&!testing,'Wait for the current operation to finish.');
+      const requirePass=requireTest?async(hash,targets)=>{
+        check(sandbox,'This installation requires a sandbox PASS. Configure guided replay before deployment.');
+        await sandbox.requireTest(owner,hash,targets);
+      }:null;
+      const valid=()=>validSession(owner)&&!storageFailed&&audit.healthy();
+      staging=true;
+      try{
+        const result=await sourceDevices.action(op,b,owner,valid,
+          context=>createInactive(context,b,op==='create-preview',requirePass));
+        return {...result,sources:sourceDevices.summaries(owner)};
+      }finally{staging=false}
+    }
     let scope;
     if(op==='coverage'){
       const cves=new Set((db.findings??[]).filter(r=>r.application===b.application&&r.deployment===b.deployment).map(r=>r.cve));
@@ -270,7 +288,7 @@ const server=http.createServer(async(req,res)=>{
     if(!who)return deny(401,'Sign in to Studio with an authorized account.');
     let size=0;
     const chunks=[];
-    const max=req.url==='/api/cve/feed'?8388608:['/api/cve/mappings','/api/cve/scan'].includes(req.url)?1100000:['/api/sandbox/guided-start','/api/sandbox/guided-review','/api/sandbox/guided-run','/api/work-plan','/api/work-stage'].includes(req.url)?9*1024*1024:65536;
+    const max=req.url==='/api/cve/feed'?8388608:['/api/cve/mappings','/api/cve/scan'].includes(req.url)?1100000:['/api/sandbox/guided-start','/api/sandbox/guided-review','/api/sandbox/guided-run','/api/bigip/create-preview','/api/bigip/create-inactive','/api/work-plan','/api/work-stage'].includes(req.url)?9*1024*1024:65536;
     for await(const c of req){
       if((size+=c.length)>max)return deny(413,'Request exceeds the operation size limit.');
       chunks.push(c);

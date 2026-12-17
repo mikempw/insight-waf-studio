@@ -1,7 +1,8 @@
-// UI for authenticated, read-only BIG-IP sources. Device and policy names are
+// UI for authenticated BIG-IP sources. Device and policy names are
 // untrusted data. Always use text nodes when rendering them.
-export function devices({$,el,api,download,openCopy,canReplace}){
+export function devices({$,el,api,download,openCopy,canReplace,create,creation=()=>false}){
   let saved=[],selected='',rows=[],page=0,busy=false,generation=0;
+  let receipt='',inspectAfterWrite='';
   const current=()=>saved.find(d=>d.id===selected);
   const pageSize=20;
   function feedback(message,bad=false){
@@ -110,12 +111,13 @@ export function devices({$,el,api,download,openCopy,canReplace}){
     resetReport();
     work(async request=>{
       const {summary:s}=await request('compatibility',{id:selected});
-      const schema=s.schema?(s.schema.length===64?'Mounted schema '+s.schema.slice(0,12):s.schema):'No matching schema. Review only.';
+      const schema=s.schema?(s.schema.length===64?'Mounted schema '+s.schema.slice(0,12):s.schema):s.creation?s.creation+' · New policies only.':'No matching schema. Review only.';
       const hint=s.standalone?'Standalone source detected. Run the complete readiness checks before capture.':
         s.role==='STANDBY'?'Standby member. Connect to the active member for capture.':
         s.automatic||s.state!=='In Sync'||s.clustered!==1?'Check role, device groups and sync state before capture.':
         'Register both members in First-run setup. Replay verifies both peers before capture.';
-      $('deviceCheck').textContent='TMOS '+s.version+' build '+s.build+' · '+s.role+' · '+s.state+' · '+schema+'. '+hint;
+      const creationInfo=s.creation&&s.singleCandidate&&!s.standalone?'Creation preview will check device membership. ':'';
+      $('deviceCheck').textContent='TMOS '+s.version+' build '+s.build+' · '+s.role+' · '+s.state+' · '+schema+'. '+creationInfo+hint;
       $('saveCompatibility').hidden=false;
       $('saveCompatibility').onclick=()=>download('bigip-compatibility.json',JSON.stringify(s,null,2));
       feedback('Read-only check complete. The report omits addresses, device and policy names, credentials and traffic.');
@@ -144,14 +146,18 @@ export function devices({$,el,api,download,openCopy,canReplace}){
     clearForm();resetRows();selected=d.id;rows=items;
     $('sourceForm').hidden=true;$('policyPanel').hidden=false;
     $('sourceHeading').textContent=d.name;
-    $('sourceInfo').textContent=d.host+' · '+items.length+' policies · Read-only'+(d.fingerprint?' · Pinned SHA-256 '+d.fingerprint:'');
+    $('sourceNewTitle').textContent=items.length?'Add an inactive policy':'No policies visible to this account';
+    $('sourceNew').textContent=items.length?'Create a policy':'Create your first policy';
+    $('sourceNewHint').textContent=creation()?'Start with a template. Review the new policy before deploying it to '+d.name+'.':
+      'Draft locally. Direct creation requires a Studio administrator and ALLOW_INACTIVE_CREATE=yes.';
+    $('sourceInfo').textContent=d.host+' · '+items.length+' policies'+(d.fingerprint?' · Pinned SHA-256 '+d.fingerprint:'');
     renderRows();feedback('');
   }
   function renderRows(){
     const q=$('sourceFilter').value.trim().toLowerCase();
     const items=rows.filter(r=>(r.partition+'/'+r.name).toLowerCase().includes(q));
     $('sourceRows').replaceChildren();
-    if(!items.length)$('sourceRows').append(el('p',rows.length?'No matching policies.':'Connected. This account can see no policies on the device.'));
+    if(!items.length&&rows.length)$('sourceRows').append(el('p','No matching policies.'));
     for(const policy of items.slice(page*pageSize,(page+1)*pageSize)){
       const row=el('div'),text=el('div');row.className='item';
       text.append(el('b',policy.name),el('p','/'+policy.partition+' · '+policy.mode));
@@ -260,6 +266,7 @@ export function devices({$,el,api,download,openCopy,canReplace}){
     show(saved.find(d=>d.id===result.id),result.rows);
     feedback('Connection verified. Select a policy to edit a copy.');
   });
+  $('sourceNew').onclick=()=>{if(!busy&&current()?.connected)create(current())};
   $('sourceRefresh').onclick=()=>list(current());
   $('addSource').onclick=()=>{form();$('sourceHost').focus()};
   $('sourceCancel').onclick=()=>{form();$('sourceForm').hidden=true};
@@ -267,11 +274,29 @@ export function devices({$,el,api,download,openCopy,canReplace}){
   $('sourceNext').onclick=()=>{if(!busy){page++;renderRows()}};
   $('sourcePrev').onclick=()=>{if(!busy){page--;renderRows()}};
   return {
+    connected:()=>saved.filter(d=>d.connected),
+    inspectAfterWrite(id){inspectAfterWrite=id},
+    created(result){
+      saved=result.sources;
+      const d=saved.find(s=>s.id===result.id);
+      if(!d)return;
+      show(d,result.rows);
+      const row=result.rows.find(r=>r.id===result.policy);
+      if(row){$('sourceFilter').value=row.name;renderRows()}
+      receipt=result.fullPath+' was created and verified inactive. No virtual servers are attached.';
+    },
     enter(){
       if(busy)return;
       work(async request=>{
         await request('devices',{});
-        if(!current() || (!current().connected && !$('policyPanel').hidden))form(current());
+        if(inspectAfterWrite){
+          selected=inspectAfterWrite;inspectAfterWrite='';
+          const d=current();
+          if(d?.connected)show(d,(await request('list',{id:selected})).rows);
+          else form(d);
+        }else if(!current() || (!current().connected && !$('policyPanel').hidden))form(current());
+        else if(receipt)feedback(receipt);
+        receipt='';
       });
     },
     leave(){
@@ -279,7 +304,7 @@ export function devices({$,el,api,download,openCopy,canReplace}){
       if(busy){generation++;lock(false);renderList()}
     },
     clear(){
-      generation++;saved=[];lock(false);form();
+      receipt=inspectAfterWrite='';generation++;saved=[];lock(false);form();
     }
   };
 }

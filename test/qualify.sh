@@ -3,7 +3,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 umask 077
-unset POLICY_SCHEMA_FILE ALLOW_NVD_SYNC REQUIRE_SANDBOX_PASS INVENTORY MANAGEMENT_FILE STUDIO_DATA TOKEN_FILE AUDIT_KEY_FILE STUDIO_AUTH_FILE SESSION_MINUTES \
+unset ALLOW_INACTIVE_CREATE POLICY_SCHEMA_FILE ALLOW_NVD_SYNC REQUIRE_SANDBOX_PASS INVENTORY MANAGEMENT_FILE STUDIO_DATA TOKEN_FILE AUDIT_KEY_FILE STUDIO_AUTH_FILE SESSION_MINUTES \
   REPLAY_CONTROLLER REPLAY_TOKEN_FILE REPLAY_CA_FILE ALLOW_STAGE ALLOW_WORKSPACE_STAGE \
   ALLOW_GUIDED_REPLAY ALLOW_SANDBOX_TEST ALLOW_VE_PROVISIONING BIND PORT
 if [[ $(uname -s) != Linux ]] || [[ ! -r /proc/swaps ]] || [[ $(wc -l </proc/swaps) -gt 1 ]]; then
@@ -44,6 +44,7 @@ node test/rc10.cjs
   grep -q 'simulated fleet' "$dir/server.log"
   node test/wizard.cjs
   node test/rc11.cjs
+  node test/rc13.cjs
   node test/browser.cjs
 )
 node test/performance.mjs

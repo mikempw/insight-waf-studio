@@ -57,6 +57,9 @@ spec:
             - {name: INVENTORY, value: /run/studio/devices.json}
             - {name: ALLOW_STAGE, value: {{ ternary "yes" "no" $s.allowStage | quote }}}
             - {name: ALLOW_WORKSPACE_STAGE, value: {{ ternary "yes" "no" $s.allowStage | quote }}}
+            {{- end }}
+            - {name: ALLOW_INACTIVE_CREATE, value: {{ ternary "yes" "no" $s.allowInactiveCreate | quote }}}
+            {{- if or $s.allowInactiveCreate $s.stagingInventory }}
             - {name: REQUIRE_SANDBOX_PASS, value: {{ ternary "yes" "no" $s.requireSandboxPass | quote }}}
             {{- end }}
             {{- if ne $r.mode "disabled" }}

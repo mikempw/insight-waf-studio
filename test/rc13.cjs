@@ -1,0 +1,124 @@
+// Browser -> actual Studio API and TLS client -> disposable BIG-IP fixture.
+// Only this process redirects the test-net address to loopback.
+const {chromium}=require('playwright');
+const {execFileSync}=require('node:child_process');
+const {once}=require('node:events');
+const fs=require('node:fs'),os=require('node:os'),http=require('node:http');
+const https=require('node:https'),tls=require('node:tls');
+const {randomBytes}=require('node:crypto');
+const assert=require('node:assert/strict');
+
+(async()=>{
+  const dir=fs.mkdtempSync(os.tmpdir()+'/studio-rc13-'),token=randomBytes(32).toString('hex');
+  let browser,server,device,upload,row,imports=0,expectedFilename;
+  const original=https.request,connect=tls.connect,listen=http.Server.prototype.listen;
+  const errors=[];
+  try{
+    fs.writeFileSync(dir+'/token',token);
+    execFileSync('openssl',['req','-x509','-nodes','-newkey','rsa:2048','-days','1','-subj','/CN=localhost.localdomain',
+      '-keyout',dir+'/key','-out',dir+'/cert'],{stdio:'ignore'});
+    const host='192.0.2.52',name='stl-test-policy';
+    device=https.createServer({key:fs.readFileSync(dir+'/key'),cert:fs.readFileSync(dir+'/cert')},async(req,res)=>{
+      const reply=data=>res.end(JSON.stringify(data));
+      const stats=entries=>reply({entries:{local:{nestedStats:{entries}}}});
+      let data='';
+      for await(const chunk of req)data+=chunk;
+      const path=req.url;
+      assert.equal(req.headers['x-f5-auth-token'],'fixture-token');
+      if(req.method==='GET'){
+        if(path.endsWith('/sys/version'))return stats({Version:{description:'17.5.1.6'},Build:{description:'0.0.25'}});
+        if(path.endsWith('/cm/failover-status'))return stats({status:{description:'ACTIVE'},color:{description:'green'}});
+        if(path.endsWith('/cm/sync-status'))return stats({status:{description:'Standalone'},mode:{description:'standalone'}});
+        if(path.endsWith('/cm/device-group'))return reply({items:[{type:'sync-only',autoSync:'enabled'}]});
+        if(path.startsWith('/mgmt/tm/cm/device?'))return reply({items:[{selfDevice:'true'}],totalItems:1});
+        if(path.startsWith('/mgmt/tm/asm/policies?'))return reply({items:row?[row]:[],totalItems:row?1:0});
+        if(path.endsWith('/policies/created'))return reply(row);
+        if(path.endsWith('/import-policy/job')){
+          row={name,fullPath:'/Common/'+name,id:'created',partition:'Common',active:false,virtualServers:[],enforcementMode:'transparent'};
+          return reply({status:'COMPLETED',id:'job',result:{policyReference:{link:'https://localhost/mgmt/tm/asm/policies/created'}}});
+        }
+      }else if(req.method==='POST'){
+        if(path.startsWith('/mgmt/tm/asm/file-transfer/uploads/')){
+          assert.equal(req.headers['content-type'],'application/octet-stream');
+          const n=Buffer.byteLength(data);
+          assert.equal(req.headers['content-range'],'0-'+(n-1)+'/'+n);
+          expectedFilename=path.split('/').at(-1);upload=JSON.parse(data);
+          assert.equal(upload.policy.name,name);assert.equal(upload.policy.urls[0].name,'/api/orders');
+          assert.equal(upload.policy.template.name,'POLICY_TEMPLATE_FUNDAMENTAL');
+          return reply({remainingByteCount:0});
+        }
+        if(path.endsWith('/tasks/import-policy/')){
+          assert.deepEqual(JSON.parse(data),{filename:expectedFilename,name});imports++;
+          return reply({status:'NEW',id:'job'});
+        }
+        if(path.endsWith('/tasks/export-policy')){
+          assert.equal(JSON.parse(data).format,'json');
+          return reply({status:'COMPLETED',id:'export',file:JSON.stringify({policy:{...upload.policy,fullPath:row.fullPath,description:'Expanded defaults'}})});
+        }
+      }
+      errors.push(req.method+' '+path);res.writeHead(400);res.end();
+    });
+    device.listen(0,'127.0.0.1');await once(device,'listening');
+    const endpoint={hostname:'127.0.0.1',port:device.address().port};
+    tls.connect=(options,...args)=>options.host===host&&options.rejectUnauthorized===false?
+      connect({...options,host:endpoint.hostname,port:endpoint.port},...args):connect(options,...args);
+    https.request=(options,...args)=>{
+      assert.equal(options.hostname,host);assert.equal(options.rejectUnauthorized,true);
+      assert.equal(typeof options.checkServerIdentity,'function');
+      return original({...options,...endpoint},...args);
+    };
+    const probe=http.createServer().listen(0,'127.0.0.1');await once(probe,'listening');
+    const port=probe.address().port;await new Promise(done=>probe.close(done));
+    for(const key of ['INVENTORY','MANAGEMENT_FILE','STUDIO_AUTH_FILE','AUDIT_KEY_FILE','REPLAY_CONTROLLER','POLICY_SCHEMA_FILE','ALLOW_NVD_SYNC'])delete process.env[key];
+    Object.assign(process.env,{PORT:String(port),BIND:'127.0.0.1',STUDIO_DATA:dir,TOKEN_FILE:dir+'/token',ALLOW_INACTIVE_CREATE:'yes',REQUIRE_SANDBOX_PASS:'auto'});
+    http.Server.prototype.listen=function(...args){server=this;return listen.apply(this,args)};
+    await import('../server.mjs');if(!server.listening)await once(server,'listening');
+    http.Server.prototype.listen=listen;
+    browser=await chromium.launch(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{});
+    const page=await browser.newPage({viewport:{width:390,height:844}});
+    page.setDefaultTimeout(6500);page.on('pageerror',e=>errors.push(e.message));
+    page.on('response',async r=>{if(r.status()>=400)console.error(r.url(),await r.text())});
+    const click=name=>page.getByRole('button',{name,exact:true}).click();
+    const next=()=>page.click('#guideActions .primary');
+    await page.goto('http://127.0.0.1:'+port);
+    await page.click('#chooseDevice');await page.fill('#token',token);await page.click('#connect');
+    await page.fill('#sourceHost',host);await page.click('#sourceProbe');await page.check('#sourceTrust');
+    await page.selectOption('#sourceMethod','token');await page.fill('#sourceToken','fixture-token');
+    await page.click('#sourceConnect');await page.click('#inspectDevice');
+    await page.getByText(/New policies only/).waitFor();
+    await click('Create your first policy');
+    await page.fill('#guideBody input',name);
+    await page.selectOption('#guideBody select','POLICY_TEMPLATE_FUNDAMENTAL');await next();
+    await page.fill('#guideBody .inlinePath input','/api/orders');await click('Add endpoint');
+    await next();await next();
+    await click('Preview deployment');
+    const confirm=page.locator('.inactiveDialog input');
+    await confirm.waitFor();
+    assert(!upload);assert.equal(imports,0);
+    assert.match(await page.innerText('.inactiveDialog'),/17\.5\.1\.6 build 0\.0\.25/);
+    await click('Cancel');assert(!upload);
+    await click('Preview deployment');await confirm.fill('wrong');
+    assert(await page.isDisabled('.inactiveDialog .primary'));
+    await confirm.fill(name);
+    assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+    await click('Deploy inactive policy');await click('View policies');
+    await page.waitForSelector('#sourceRows button');
+    assert.match(await page.innerText('#sourceRows'),/stl-test-policy/);
+    await page.locator('#sourceFeedback').filter({hasText:'verified inactive'}).waitFor();
+    const report=await page.evaluate(async()=>{
+      const res=await fetch('/api/audit/report',{method:'POST',headers:{'Content-Type':'application/json',
+        'X-Studio-Session':sessionStorage.getItem('studio.session')},body:'{}'});
+      return res.json();
+    });
+    const audit=report.items.find(r=>r.op==='bigip/create-inactive'&&r.status==='success');
+    assert.equal(audit.targets,1);assert.match(audit.policy,/^[a-f0-9]{64}$/);
+    assert(!JSON.stringify(report).includes('fixture-token'));
+    assert.equal(imports,1);assert.deepEqual(errors,[]);
+    assert(!fs.readFileSync(dir+'/studio.json','utf8').includes('fixture-token'));
+    console.log('RC.13 mobile wizard passed with real Studio, pinned HTTPS, 17.5.1.6 fixture, empty inventory, preview, cancellation, inactive import and verified readback.');
+  }finally{
+    https.request=original;tls.connect=connect;http.Server.prototype.listen=listen;
+    if(browser)await browser.close();
+    server?.close();device?.close();fs.rmSync(dir,{recursive:true,force:true});
+  }
+})().catch(e=>{console.error(e);process.exitCode=1});

@@ -87,12 +87,26 @@ export async function stage(p,call,pause=sleep,approved=null,valid=()=>true) {
     return r.items.filter(x=>x.fullPath===fullPath || x.name===p.name);
   };
   check(!(await lookup()).length,'Policy already exists');
+  approved=await verify();
+  const filename=await uploadPolicy(p,call,valid);
+  await verify();
+  check(!(await lookup()).length&&valid(),'Target changed before import.');
+  await importPolicy(call,{filename,policy:{fullPath}},pause);
+  const rows=await lookup();
+  check(rows.length===1 && (rows[0].fullPath??('/'+rows[0].partition+'/'+rows[0].name))===fullPath &&
+    rows[0].enforcementMode===p.doc.policy.enforcementMode&&rows[0].active===false&&
+    ['virtualServers','manualVirtualServers'].every(k=>rows[0][k]===undefined||Array.isArray(rows[0][k])&&!rows[0][k].length),'Readback failed');
+  const {raw}=await exportCopy(call,rows[0].id,'json');
+  compareExport(raw,p.doc,fullPath);
+  await verify();
+}
+
+export async function uploadPolicy(p,call,valid=()=>true){
   const filename='studio-'+randomUUID()+'.json';
   const data=render(p.doc);
   check(sha(data)===p.hash,'Plan changed');
   const bytes=Buffer.from(data);
   check(bytes.length<=4*1024*1024,'Rendered policy exceeds 4 MiB.');
-  approved=await verify();
   const chunk=512*1024;
   for(let start=0;start<bytes.length;start+=chunk){
     check(valid(),'Staging session expired.');
@@ -100,25 +114,17 @@ export async function stage(p,call,pause=sleep,approved=null,valid=()=>true) {
     const ack=await call(base+'file-transfer/uploads/'+filename,part,start+'-'+(start+part.length-1)+'/'+bytes.length);
     check(ack&&!ack.error,'Upload rejected.');
   }
-  await verify();
-  check(!(await lookup()).length&&valid(),'Target changed before import.');
+  return filename;
+}
+export async function importPolicy(call,body,pause=sleep){
   const task=base+'tasks/import-policy/';
-  let r=await call(task,{filename,policy:{fullPath}});
+  let r=await call(task,body);
   const id=r.id;
-  check(typeof id==='string' && /^[\w-]+$/.test(id),'Invalid import task');
+  check(typeof id==='string' && id.length<=160 && /^[\w-]+$/.test(id),'Invalid import task');
   for(let i=0;i<60;i++) {
     check(!r.error && !r.result?.error && ![r.warnings,r.result?.warnings].some(w=>Array.isArray(w)?w.length:!!w),
       'Import needs review');
-    if(r.status==='COMPLETED') {
-      const rows=await lookup();
-      check(rows.length===1 && (rows[0].fullPath??('/'+rows[0].partition+'/'+rows[0].name))===fullPath &&
-        rows[0].enforcementMode===p.doc.policy.enforcementMode&&rows[0].active===false&&
-        ['virtualServers','manualVirtualServers'].every(k=>rows[0][k]===undefined||Array.isArray(rows[0][k])&&!rows[0][k].length),'Readback failed');
-      const {raw}=await exportCopy(call,rows[0].id,'json');
-      compareExport(raw,p.doc,fullPath);
-      await verify();
-      return;
-    }
+    if(r.status==='COMPLETED')return r;
     check(['NEW','STARTED','RUNNING','PENDING','IN_PROGRESS','CREATED','QUEUED'].includes(r.status),'Unexpected task status');
     await pause(1000);
     r=await call(task+id);

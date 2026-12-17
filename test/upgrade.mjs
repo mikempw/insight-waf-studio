@@ -1,4 +1,4 @@
-// Run with an unpacked, trusted RC.10, RC.11 or RC.12 tree. No environment settings or real volumes are inherited.
+// Run with an unpacked, trusted RC.10, RC.11, RC.12 or RC.12.1 tree. No environment settings or real volumes are inherited.
 import assert from 'node:assert/strict';
 import {spawn} from 'node:child_process';
 import {randomBytes} from 'node:crypto';
@@ -10,7 +10,7 @@ import {resolve} from 'node:path';
 import {defaults} from '../public/policy.mjs';
 
 const prior=resolve(process.argv[2]||'.');
-assert.match(readFileSync(prior+'/README.md','utf8').split('\n')[0],/1\.0\.0-rc\.1[012]$/);
+assert.match(readFileSync(prior+'/README.md','utf8').split('\n')[0],/1\.0\.0-rc\.1(?:[01]|2(?:\.1)?)$/);
 const root=mkdtempSync(tmpdir()+'/studio-upgrade-'),token=randomBytes(32).toString('hex');
 const data=root+'/data',backup=root+'/backup';
 async function run(cwd,volume,test){
@@ -61,5 +61,5 @@ try{
   });
   await run('.',data,async api=>assert.equal((await verify(api)).mappings[0].cve,cve));
   await run(prior,backup,async api=>assert.equal((await verify(api)).mappings?.length??0,0));
-  console.log('Studio upgrade to RC.12.1, restart and previous backup restore passed on disposable local volumes.');
+  console.log('Studio upgrade to RC.13, restart and previous backup restore passed on disposable local volumes.');
 }finally{rmSync(root,{recursive:true,force:true})}

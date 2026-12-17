@@ -371,3 +371,12 @@ body:is([data-role=analyst],[data-role=auditor]) #liveReplay{display:none}
 #sourceFingerprint{display:block;user-select:all;margin-top:5px;word-break:break-all}
 #sourceConsent label{margin-bottom:0}
 #sourceFields .actions span{font-size:14px;color:#52627a}
+
+.newPolicyBox{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:14px;padding:18px;background:#f3f7fb;border:1px solid var(--line);border-radius:10px;margin-bottom:20px}
+.newPolicyBox>div{flex:1;min-width:min(240px,100%)}
+.newPolicyBox p{margin:4px 0 0;font-size:14px}
+.inactiveDialog{width:620px;max-width:94vw;max-height:90vh}
+.inactiveDialog pre{max-height:28vh;white-space:pre-wrap;overflow:auto}
+.inactiveDialog .actions{justify-content:flex-end;margin-top:20px}
+.inactiveDialog .verified{color:#067456;font-weight:600}
+.inactiveDialog input{width:100%}

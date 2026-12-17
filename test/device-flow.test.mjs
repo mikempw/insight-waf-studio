@@ -141,6 +141,9 @@ test('Studio login, trusted HTTPS device login, list, inline export, reconnect a
   assert.equal((await api('bigip/connect',{host,tlsName,ca,token:'invalid'},400)).step,'auth');
   const {id,rows}=await api('bigip/connect',{...details,ca});
   assert.equal(rows[0].name,'portal');
+  assert.equal((await api('state')).allowCreate,false);
+  for(const op of ['create-preview','create-inactive'])
+    assert.match((await api('bigip/'+op,{id},400)).error,/disabled/);
   const preview=(await api('bigip/compatibility',{id})).summary;
   assert.equal(preview.state,'In Sync');assert.equal(preview.role,'ACTIVE');assert.equal(preview.standalone,false);
   assert(!/portal|192\.0\.2|lab\.example/.test(JSON.stringify(preview)));

@@ -41,6 +41,54 @@ function newRow(k,name,p){
   if(k==='urls')return {name,type:'explicit',protocol:'https'};
   return {name,type:'explicit'};
 }
+function applyRulePatch(key,row,patch){
+  const allowed=new Set();
+  for(const [field,label,extra] of groups[key][2]){
+    allowed.add(field);
+    if(Object.hasOwn(patch,field)){
+      const value=patch[field];
+      if(value===undefined)delete row[field];
+      else{
+        check(Array.isArray(extra)?extra.includes(value):typeof value==='boolean','Check '+label+'.');
+        row[field]=value;
+      }
+    }
+    if(typeof extra==='string'){
+      allowed.add(extra);
+      if(Object.hasOwn(patch,extra)){
+        if(patch[extra]===undefined)delete row[extra];else row[extra]=patch[extra];
+      }
+      if(row[field]===true||Object.hasOwn(patch,extra)&&row[extra]!==undefined)
+        check(Number.isInteger(row[extra])&&row[extra]>=0&&row[extra]<=2147483647,'Enter a whole number from 0 to 2147483647 for '+label.toLowerCase()+'.');
+    }
+  }
+  check(Object.keys(patch).every(k=>allowed.has(k)),'Unknown rule field.');
+}
+
+// Direct creation accepts only fields that the wizard itself can construct.
+export function validateNewRules(key,rows){
+  check(['headers','parameters','filetypes','cookies','violations'].includes(key)&&
+    Array.isArray(rows)&&rows.length>0&&rows.length<=256,'Check the new '+key+' collection.');
+  const used=new Set();
+  for(const item of rows){
+    check(object(item),'Invalid rule.');
+    const row=newRow(key,item.name,{});
+    const identity=normalize(key,item.name,{});
+    check(!used.has(identity),'Duplicate '+key+' rule.');
+    used.add(identity);
+    const patch={...item};
+    for(const [field,v] of Object.entries(row)){
+      check(item[field]===v,'Use a wizard-defined '+key+' rule.');
+      delete patch[field];
+    }
+    check(Object.keys(patch).length,'Choose an explicit setting for each rule.');
+    applyRulePatch(key,row,patch);
+  }
+}
+export function validateURLFlags(flags){
+  applyRulePatch('urls',{},flags);
+}
+
 // Only change displayed properties. Unset removes an override, never the declaration.
 export function changeRule(doc,key,index,name,patch){
   check(Object.hasOwn(groups,key)&&Number.isInteger(index)&&index>=-1,'Invalid rule selection.');
@@ -55,27 +103,7 @@ export function changeRule(doc,key,index,name,patch){
     check(Array.isArray(rows),'Resolve the referenced list in Advanced tools.');
     const row=index===-1?newRow(key,name,p):rows[index];
     check(validRow(key,row),'Choose an editable declaration.');
-    const allowed=new Set();
-    for(const [field,label,extra] of groups[key][2]){
-      allowed.add(field);
-      if(Object.hasOwn(patch,field)){
-        const value=patch[field];
-        if(value===undefined)delete row[field];
-        else{
-          check(Array.isArray(extra)?extra.includes(value):typeof value==='boolean','Check '+label+'.');
-          row[field]=value;
-        }
-      }
-      if(typeof extra==='string'){
-        allowed.add(extra);
-        if(Object.hasOwn(patch,extra)){
-          if(patch[extra]===undefined)delete row[extra];else row[extra]=patch[extra];
-        }
-        if(row[field]===true||Object.hasOwn(patch,extra)&&row[extra]!==undefined)
-          check(Number.isInteger(row[extra])&&row[extra]>=0&&row[extra]<=2147483647,'Enter a whole number from 0 to 2147483647 for '+label.toLowerCase()+'.');
-      }
-    }
-    check(Object.keys(patch).every(k=>allowed.has(k)),'Unknown rule field.');
+    applyRulePatch(key,row,patch);
     if(index===-1){
       check(groups[key][2].some(([k])=>row[k]!==undefined),'Choose at least one explicit setting.');
       rows.push(row);

@@ -1,6 +1,6 @@
-# Studio RC.12.1 access, auditing and reports
+# Studio RC.13 access, auditing and reports
 
-Studio 1.0.0-rc.12.1 and Replay 0.15.0 support a single Studio instance with multiple named accounts. Start with an isolated lab. The default loopback installation retains the shared operator login. Enterprise access requires explicit configuration. The gateway remains responsible for public TLS and, in SSO mode, identity verification and MFA. Studio has no direct OIDC or SAML client.
+Studio 1.0.0-rc.13 and Replay 0.15.0 support a single Studio instance with multiple named accounts. Start with an isolated lab. The default loopback installation retains the shared operator login. Enterprise access requires explicit configuration. The gateway remains responsible for public TLS and, in SSO mode, identity verification and MFA. Studio has no direct OIDC or SAML client.
 
 ## Choose one sign-in method
 
@@ -40,11 +40,14 @@ For a configured live lab, include `-f compose.sandbox.yaml` before the enterpri
 | Read installed signatures for the selected BIG-IP policy | Yes | Yes | Yes | No |
 | Import scans and NVD records, replace or clear shared signature references | No | No | Yes | No |
 | Register or forget BIG-IP profiles | No | No | Yes | No |
+| Preview or create a new inactive policy on a connected device, when enabled | No | No | Yes | No |
 | Guided capture, recovery, replay and authorized staging | No | Yes | Yes | No |
 | Create or clean up sandbox VE configuration | No | No | Yes | No |
 | Read and export the audit trail | No | No | Yes | Yes |
 
 These controls apply to server operations. Anyone with the HTML can use offline editing with files they already have. Studio does not implement tenant isolation or independent two-person approval. The same signed-in session that reviews a staging plan must confirm it. Direct controller access remains a separate privileged boundary. Restrict its network and token to Studio and administrators.
+
+The [connected creation workflow](RC13.md) requires ALLOW_INACTIVE_CREATE=yes and an authenticated administrator on a registered device. Limit the approved management inventory and device permissions to intended lab targets. Its write permission is separate from fleet staging. Any required sandbox proof still applies.
 
 ## Audit integrity and reports
 
@@ -56,7 +59,7 @@ Each recorded server change has an intent before execution and a separate outcom
 
 The single-writer SQLite audit database uses HMAC-SHA256 chaining and a sealed head. Startup and report generation verify the chain. Failed audit writes or detected integrity faults block ordinary changes and new logins. Emergency stop and sign-out for existing sessions remain available with role checks and a metadata-only fallback to standard error. Preserve the database and original key for investigation and check device state before retrying an interrupted operation. Back up `audit.sqlite` while Studio is stopped and escrow the signing key separately. The lab generates `audit.key` in its data directory on first use. When migrating a lab with existing audit history, supply that same key in the enterprise secret mount before restart.
 
-This local chain cannot prove that an administrator has not replaced the entire database with a consistent earlier snapshot. Store copies or chain heads externally under independent access control. Set retention, disk monitoring, backup and restore procedures before shared deployment. RC.12.1 has no automated rotation, immutable remote log sink or signed report exports.
+This local chain cannot prove that an administrator has not replaced the entire database with a consistent earlier snapshot. Store copies or chain heads externally under independent access control. Set retention, disk monitoring, backup and restore procedures before shared deployment. RC.13 has no automated rotation, immutable remote log sink or signed report exports.
 
 ## Secret rotation
 

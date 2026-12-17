@@ -58,6 +58,11 @@ function field(data,key){
   walk(data);check(values.length===1,'Missing or ambiguous BIG-IP status.');return values[0];
 }
 const permitted=(a,s)=>a.includes(s)?s:'Unknown';
+// A creation-only profile never grants schema coverage to staging or replay.
+export function creationProfile(info,map=installed){
+  if(!map.size&&software(info)==='17.5.1.6+0.0.25')return 'Studio wizard · 17.5.1.6';
+  return profileFor(info,map).schema;
+}
 export async function describe(call){
   const version=await call('/mgmt/tm/sys/version');
   const info={version:field(version,'version'),build:field(version,'build')};
@@ -73,7 +78,11 @@ export async function describe(call){
     !automatic&&groups.items.every(g=>g.type==='sync-only');
   let schema=null;
   try{schema=profileFor(info).schema}catch{}
-  return {...info,role,state,automatic,clustered,standalone,schema};
+  let creation=null;
+  try{creation=creationProfile(info)}catch{}
+  const singleCandidate=role==='ACTIVE'&&field(fail,'color')==='green'&&state==='Standalone'&&
+    groups.items.every(g=>g.type==='sync-only'&&['enabled','disabled','none'].includes(g.autoSync));
+  return {...info,role,state,automatic,clustered,standalone,schema,creation,singleCandidate};
 }
 export async function stagingTarget(call,doc){
   const target=await describe(call);

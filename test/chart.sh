@@ -17,11 +17,11 @@ render external --set replay.mode=external --set replay.externalOrigin=https://r
 render managed --set studio.schemaSecret=policy-schemas --set protectDisruptions=true --set replay.mode=managed --set replay.allowProvisioning=true --set replay.allowGuided=true \
   --set 'network.managementCIDRs[0]=192.0.2.11/32,network.managementCIDRs[1]=192.0.2.21/32' \
   --set 'network.applianceCIDRs[0]=192.0.2.15/32,network.replayVIPCIDRs[0]=192.0.2.22/32' \
-  --set studio.enterprise=true --set studio.stagingInventory=true --set studio.allowStage=true \
+  --set studio.enterprise=true --set studio.stagingInventory=true --set studio.allowStage=true --set studio.allowInactiveCreate=true \
   --set ingress.enabled=true --set ingress.host=studio.example.test --set ingress.className=internal \
   --set ingress.controllerNamespace=ingress --set ingress.tlsSecret=studio-tls
 render nvd --set studio.nvdSync=true --set 'network.nvdCIDRs[0]=192.0.2.55/32'
-for invalid in protectDisruptions=invalid replay.mode=managed replay.mode=external ingress.enabled=true studio.nvdSync=true studio.allowStage=true \
+for invalid in protectDisruptions=invalid studio.allowInactiveCreate=true replay.mode=managed replay.mode=external ingress.enabled=true studio.nvdSync=true studio.allowStage=true \
    replay.allowGuided=true 'network.managementCIDRs[0]=0.0.0.0/0' studio.storage.accessMode=ReadWriteMany; do
   if helm template lab "$chart" --set "$invalid" >/dev/null 2>&1; then
     echo "Unexpectedly accepted $invalid" >&2; exit 1
@@ -34,6 +34,8 @@ if grep -q '^kind: PodDisruptionBudget' "$dir/basic.yaml"; then exit 1; fi
 grep -q 'https://lab-waf-replay.insight.svc:8443' "$dir/managed.yaml"
 grep -q 'POLICY_SCHEMA_FILE' "$dir/managed.yaml"
 grep -q 'INSIGHT_PEER_TOKEN_FILE' "$dir/managed.yaml"
+grep -q 'ALLOW_INACTIVE_CREATE, value: "yes"' "$dir/managed.yaml"
+grep -q 'ALLOW_INACTIVE_CREATE, value: "no"' "$dir/basic.yaml"
 grep -q 'REQUIRE_SANDBOX_PASS, value: "yes"' "$dir/managed.yaml"
 grep -q 'ALLOW_NVD_SYNC, value: "no"' "$dir/basic.yaml"
 grep -q 'ALLOW_NVD_SYNC, value: "yes"' "$dir/nvd.yaml"

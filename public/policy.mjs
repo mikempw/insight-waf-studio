@@ -30,8 +30,7 @@ function keys(o, allowed) {
   check(o && typeof o === 'object' && !Array.isArray(o) &&
         Object.keys(o).every(k=>allowed.includes(k)), 'Unsupported fields. Import only the Studio policy subset.');
 }
-export function compile(d) {
-  keys(d,Object.keys(defaults()));
+export function validateBasics(d){
   check(typeof d.name==='string' && /^[a-zA-Z][a-zA-Z0-9_-]{0,47}$/.test(d.name),
     'Use 1–48 letters, digits, dashes or underscores. Begin with a letter.');
   check(typeof d.template==='string' && Object.hasOwn(templates,d.template),'Select a supported template.');
@@ -39,6 +38,10 @@ export function compile(d) {
   check(Array.isArray(d.methods) && d.methods.every(m=>methods.includes(m)) &&
     ['GET','POST'].every(m=>d.methods.includes(m)) && new Set(d.methods).size===d.methods.length,
     'Select unique supported methods including GET and POST.');
+}
+export function compile(d) {
+  keys(d,Object.keys(defaults()));
+  validateBasics(d);
   check(Array.isArray(d.paths) && d.paths.length<=100 && new Set(d.paths).size===d.paths.length &&
     d.paths.every(p=>typeof p==='string' && /^\/[A-Za-z0-9_./~-]{0,159}$/.test(p) &&
       !p.includes('//') && !p.split('/').some(x=>x==='.'||x==='..')),

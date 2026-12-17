@@ -1,6 +1,10 @@
-# Install RC.12.1 with Helm
+# Install RC.13 with Helm
 
 This chart installs one Studio writer and optionally one Replay controller. Use Kubernetes 1.29+ or compatible K3s, Helm 3, private image storage, a CNI enforcing NetworkPolicy, DNS and persistent storage with SQLite-compatible filesystem locking and directory sync. The default is ReadWriteOncePod on compatible CSI storage. For a lab using a single-node local provisioner select ReadWriteOnce after verifying placement and backups. Keep one replica and the Recreate strategy.
+
+## Inactive creation
+
+Set `studio.allowInactiveCreate` to true to allow the [new policy workflow](../../RC13.md) on approved, connected lab devices. Use `studio.managementInventory` or enterprise mode and restrict `network.managementCIDRs` to the lab. This grants a separate write capability even without a fleet staging inventory. The default sandbox requirement still applies and needs guided replay. For a dedicated first-policy lab without a controller, explicitly choose `studio.requireSandboxPass=false` only when approved for that isolated lab. This setting also affects fleet staging. Keep the default for shared environments.
 
 ## First installation
 
@@ -8,8 +12,8 @@ From the repository root build the image for your Linux nodes. Replace the examp
 
 ```sh
 export IMAGE=registry.example.test/insight-waf-studio
-docker build -t "$IMAGE:1.0.0-rc.12.1" .
-docker push "$IMAGE:1.0.0-rc.12.1"
+docker build -t "$IMAGE:1.0.0-rc.13" .
+docker push "$IMAGE:1.0.0-rc.13"
 kubectl create namespace insight
 umask 077
 mkdir -p private/rc12
@@ -28,9 +32,9 @@ Never regenerate credentials or audit keys on an upgrade. Open [Studio](http://l
 
 Set `studio.enterprise` to true and mount the approved `auth.json`, `management.json`, existing `audit.key` and required user or proxy secrets through `studio.secret` at `/run/studio`. Follow [enterprise setup](../../ENTERPRISE.md). Set `network.managementCIDRs` to explicit IPv4 /32 entries for approved devices. Use an internal HTTPS ingress with the exact configured origin, TLS secret, ingress class and dedicated trusted controller namespace. Require authentication and strip client identity headers at the gateway. Verify network policy enforcement, forwarded Host, origin, uploads and timeouts at the ingress. Proxy mode requires trusted identity injection. Never expose lab mode through an ingress.
 
-Real staging requires `studio.stagingInventory`, a mounted `devices.json` and separate target credentials. Writes require `studio.allowStage`. The chart requires a reviewed sandbox PASS by default for real staging. See [RC.12.1](../../RC12.md). For automatic NVD updates enable `studio.nvdSync` and explicitly allow the approved IPv4 /32 addresses under `network.nvdCIDRs`. If addresses cannot be pinned reliably, keep sync disabled and import NVD files.
+Real staging requires `studio.stagingInventory`, a mounted `devices.json` and separate target credentials. Writes require `studio.allowStage`. The chart requires a reviewed sandbox PASS by default for real staging. See [RC.13](../../RC12.md). For automatic NVD updates enable `studio.nvdSync` and explicitly allow the approved IPv4 /32 addresses under `network.nvdCIDRs`. If addresses cannot be pinned reliably, keep sync disabled and import NVD files.
 
-For the experimental RC.12.1 manual-sync pair, add the standby management /32 to network.managementCIDRs and a separate read-only peer.token to the Replay runtime Secret. Include both device CA chains in the configured trust file. The bootstrap and working volume must agree on the pair registration. The controller never performs ConfigSync.
+For the experimental RC.13 manual-sync pair, add the standby management /32 to network.managementCIDRs and a separate read-only peer.token to the Replay runtime Secret. Include both device CA chains in the configured trust file. The bootstrap and working volume must agree on the pair registration. The controller never performs ConfigSync.
 
 For exact version and build checks, mount the reviewed schema manifest and local schema files using studio.schemaSecret. See the [RC.12 lab guide](../../RC12.md).
 
@@ -86,7 +90,7 @@ helm upgrade --install lab ./charts/insight-waf-studio -n insight \
 
 ## Lifecycle and verification
 
-The init container seeds a fresh Replay volume once. It preserves the writable config, ingestion baseline, journal and owner across restarts. Changing the bootstrap Secret will not replace the working config. Retain the Secret for subsequent starts. RC.12.1 stops initialization if the owner, controller or worker IP, management IPs, VE VIP or virtual server identifiers in that Secret disagree with the volume. Verify that the Secret and PVC belong together. Reconcile any approved routing changes offline on both copies before starting. For changes, quiesce jobs, verify cleanup, stop the controller, back up both volumes and update the working configuration while preserving ownership and recovery state. Never start a second controller on the same source.
+The init container seeds a fresh Replay volume once. It preserves the writable config, ingestion baseline, journal and owner across restarts. Changing the bootstrap Secret will not replace the working config. Retain the Secret for subsequent starts. RC.13 stops initialization if the owner, controller or worker IP, management IPs, VE VIP or virtual server identifiers in that Secret disagree with the volume. Verify that the Secret and PVC belong together. Reconcile any approved routing changes offline on both copies before starting. For changes, quiesce jobs, verify cleanup, stop the controller, back up both volumes and update the working configuration while preserving ownership and recovery state. Never start a second controller on the same source.
 
 Optionally set the top-level value `protectDisruptions: true` to give Studio and each chart-managed Replay controller separate PodDisruptionBudgets. Each requires one available pod and can block a voluntary node drain. Plan a maintenance window, stop jobs, verify restoration and purge, back up the volumes, temporarily disable the budgets for planned eviction, then restore them after checking readiness. These single replicas still have downtime during upgrades and node failures.
 

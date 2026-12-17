@@ -1,7 +1,7 @@
 # Reference pre-created Secrets. Never supply credentials here.
 image:
   repository: insight-waf-studio
-  tag: "1.0.0-rc.12.1"
+  tag: "1.0.0-rc.13"
   pullPolicy: IfNotPresent
 imagePullSecrets: []
 studio:
@@ -12,6 +12,7 @@ studio:
   managementInventory: false
   stagingInventory: false
   allowStage: false
+  allowInactiveCreate: false
   requireSandboxPass: true
   sessionMinutes: 30
   storage: {size: 2Gi, className: "", existingClaim: "", accessMode: ReadWriteOncePod}

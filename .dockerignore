@@ -1,6 +1,7 @@
 **
 !server.mjs
 !compatibility.mjs
+!inactive.mjs
 !package.json
 !package-lock.json
 !access.mjs

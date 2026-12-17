@@ -53,8 +53,8 @@ export function templatePreview(doc,target){
     field:(doc.root===p?'':'policy.')+'template.name',adds:!Object.hasOwn(p.template??{},'name')};
 }
 
-export function wizard({$,el,work,traffic,live,show,secured,msg,invalidate,staging,required}){
-  let placeholder=-1;
+export function wizard({$,el,api,creation,devices,work,traffic,live,show,secured,msg,invalidate,staging,required}){
+  let placeholder=-1,destination=null,creationDialog=null;
   let active=true,screen='start',origin='',pending='',apply=null,dirty=false,initializing=false;
   const pane=$('guideBody'),footer=$('guideActions');
   const ui=(tag,cls,text='')=>{const n=el(tag,text);n.className=cls;return n};
@@ -191,6 +191,9 @@ export function wizard({$,el,work,traffic,live,show,secured,msg,invalidate,stagi
     const name0=fresh?'':nameOf(doc);
     heading(fresh?'Set up your policy':'Check the policy settings',fresh?'Start in Transparent mode to monitor requests before blocking them.':'You’re working on a copy. Your original policy stays unchanged.');
     const panel=card('Policy details');
+    if(destination)panel.append(ui('p','fileOrigin','Inactive policy for '+destination.name+' · '+destination.host+' · /Common'));
+    else if(fresh)line(panel,'Deploy to a BIG-IP','You can choose a connected target at Review. To start with a different target, connect before entering your settings.',
+      button('Connect to BIG-IP',()=>{if(discard())secured(()=>go('device'))}));
     if(!fresh)panel.append(ui('p','fileOrigin',(xml?'XML':'JSON')+'   /   '+label));
     const grid=ui('div','two');panel.append(grid);
     const name=field(grid,'Policy name',el('input'));name.value=name0;name.placeholder='customer-portal';name.autocomplete='off';
@@ -276,7 +279,7 @@ export function wizard({$,el,work,traffic,live,show,secured,msg,invalidate,stagi
       }
       dirty=false;
     };
-    nav(()=>{if(discard())go('start')},()=>{apply();if(!fresh)go('protect')},'Choose protection');
+    nav(()=>{if(discard())go(destination?'device':'start')},()=>{apply();if(!fresh)go('protect')},'Choose protection');
   }
   function replaceXML(x){
     initializing=true;
@@ -437,6 +440,7 @@ export function wizard({$,el,work,traffic,live,show,secured,msg,invalidate,stagi
   function review(){
     const {doc,original,diff,alerts}=work.state();
     heading('Review and save','Download your draft or save an encrypted snapshot to continue later. No production policy has been activated.');
+    if(origin==='new'&&doc.policy&&(destination||devices.connected().length))creationCard(doc);
     const panel=card(nameOf(doc));
     line(panel,'Enforcement mode',describe(modeOf(doc))+(modeOf(original)!==modeOf(doc)?' · Previously '+describe(modeOf(original)):''),button('Edit basics',()=>go('basics')));
     if(doc.policy){
@@ -467,7 +471,7 @@ export function wizard({$,el,work,traffic,live,show,secured,msg,invalidate,stagi
         verified?'Sandbox checks passed. Review the proposed targets and policy name.':
         valid?'Local estimate only. Check possible false positives and lost protection on a sandbox.':
         'Untested draft. Run a comparison before staging.';
-      const readiness=card('Readiness for staging',decision);
+      const readiness=card(destination?'Replay before activation':'Readiness for staging',destination?'An inactive policy does not inspect traffic. Test it before any separate activation.':decision);
       if(required())readiness.append(el('p','Your administrator requires a recent sandbox PASS and verified purge for this draft.'));
       if(valid)line(readiness,'Local impact',report.newBlocks+' potential new blocks · '+report.lostBlocks+' potential protection losses · '+report.review+' unresolved');
       if(remote)line(readiness,'Sandbox impact',remote.cases.filter(x=>x.baseline.decision==='allow'&&x.candidate.decision==='block').length+' newly blocked · '+remote.cases.filter(x=>x.baseline.decision==='block'&&x.candidate.decision==='allow').length+' newly allowed · '+remote.gaps+' capture gaps');
@@ -489,8 +493,91 @@ export function wizard({$,el,work,traffic,live,show,secured,msg,invalidate,stagi
     nav(()=>go(doc.xml?'protect':'test'));
     footer.append(button('Save on this browser',()=>work.saveLocal()),button('Save encrypted copy',()=>$('checkpoint').click()),button('Download '+(doc.xml?'XML':'JSON'),()=>$('exportDoc').click(),'primary'));
     const more=card('Next steps');
-    if(doc.policy&&origin!=='example')line(more,'Optional staging','Select targets and confirm a separate plan. Studio sign-in is required for this step.',button('Review staging',()=>secured(()=>go('stage'))));
+    if(!destination&&doc.policy&&origin!=='example')line(more,'Optional staging','Select targets and confirm a separate plan. Studio sign-in is required for this step.',button('Review staging',()=>secured(()=>go('stage'))));
     line(more,'Work on another policy','Save a copy before you leave this draft.',button('Start over',reset));
+  }
+  function creationCard(doc){
+    const section=card('Deploy an inactive policy','Create a new policy in /Common. Existing policies and virtual servers stay unchanged.');
+    if(!creation()){
+      section.append(ui('p','warn','Direct creation requires a Studio administrator and ALLOW_INACTIVE_CREATE=yes. You can still download this draft.'));
+      return;
+    }
+    if(required())section.append(ui('p','warn','Your administrator requires a matching sandbox PASS before creation.'));
+    const select=field(section,'Connected BIG-IP',el('select'));
+    select.add(new Option('Select a connected device',''));
+    for(const d of devices.connected())select.add(new Option(d.name+' · '+d.host,d.id));
+    select.value=destination?.id||'';
+    const review=button('Preview deployment',()=>previewCreation(doc,destination),'primary');
+    const refresh=()=>{
+      destination=devices.connected().find(d=>d.id===select.value)??null;
+      review.disabled=!destination||live.active();
+    };
+    select.onchange=refresh;refresh();
+    line(section,'/Common/'+nameOf(doc),live.active()?'Finish replay and verify cleanup first.':'Inactive · No virtual server · New name only',review);
+  }
+  async function previewCreation(doc,device){
+    check(device&&doc===work.state().doc&&!live.active(),'Reconnect the target and review the current draft.');
+    const dialog=ui('dialog','inactiveDialog'),title=el('h2','Review inactive deployment');
+    creationDialog=dialog;
+    dialog.setAttribute('aria-label','Review inactive deployment');
+    const status=el('p','Checking device membership, version, policy settings and name availability…');
+    status.setAttribute('role','status');
+    const cancel=button('Cancel',()=>dialog.close()),controls=ui('div','actions');
+    controls.append(cancel);
+    dialog.append(title,el('p',device.name+' · '+device.host),status,controls);
+    dialog.onclose=()=>{dialog.remove();if(creationDialog===dialog)creationDialog=null};
+    document.body.append(dialog);dialog.showModal();
+    const input={id:device.id,raw:doc.raw};
+    let plan;
+    try{
+      plan=await api('bigip/create-preview',input);
+      check(plan.host===device.host&&plan.name===nameOf(doc)&&plan.ticket,'The target or draft changed. Review again.');
+    }catch(e){
+      status.textContent=e.message;status.className='bad';cancel.textContent='Close';return;
+    }
+    if(!dialog.open)return;
+    const details=el('div');
+    line(details,plan.fullPath,'New inactive policy · No virtual server');
+    line(details,'TMOS '+plan.target.version+' build '+plan.target.build,'Validation · '+plan.target.schema);
+    line(details,displayTemplate(doc.policy),describe(modeOf(doc))+' · '+list(doc.policy.urls).length+' paths · '+list(doc.policy.methods).length+' methods');
+    const panel=fold(details,'View exact JSON and SHA-256');
+    panel.append(el('code',plan.hash),ui('pre','sourceBox',plan.preview));
+    const confirm=field(details,'Type '+plan.name+' to confirm',el('input'));
+    confirm.autocomplete='off';confirm.spellcheck=false;
+    status.textContent='This writes to the connected BIG-IP. Review expires in five minutes. No changes have been made.';
+    dialog.insertBefore(details,controls);
+    const submit=button('Deploy inactive policy',async()=>{
+      if(submit.disabled)return;
+      check(confirm.value===plan.name&&work.state().doc===doc&&!live.active(),'Review the current policy again.');
+      submit.disabled=cancel.disabled=confirm.disabled=true;
+      dialog.oncancel=e=>e.preventDefault();
+      status.textContent='Importing and verifying the policy. Keep this window open…';
+      let result;
+      try{
+        result=await api('bigip/create-inactive',{...input,ticket:plan.ticket,confirm:confirm.value});
+      }catch(e){
+        result={message:e.message+' Check BIG-IP before trying again.'};
+      }
+      if(!dialog.open)return;
+      dialog.oncancel=null;
+      details.remove();submit.remove();cancel.disabled=false;cancel.textContent='Close';
+      if(!result.verified){
+        title.textContent='Deployment needs review';
+        status.className='bad';status.textContent=result.message;
+        controls.append(button('Refresh policies',()=>{
+          dialog.close();devices.inspectAfterWrite(device.id);go('device');
+        }));
+        return;
+      }
+      title.textContent='Inactive policy verified';
+      status.className='verified';
+      status.textContent=result.fullPath+' · No virtual servers attached. Studio verified the settings you submitted against a fresh export.';
+      devices.created(result);
+      controls.append(button('View policies',()=>{dialog.close();go('device')},'primary'));
+    },'primary');
+    submit.disabled=true;
+    confirm.oninput=()=>{submit.disabled=confirm.value!==plan.name};
+    controls.append(submit);
   }
   function stage(){
     heading('Review staging targets',staging()?'Choose simulated targets to rehearse distribution. No BIG-IP will be contacted.':'Choose configured lab targets. A staged copy is separate from your active policy.');
@@ -526,17 +613,18 @@ export function wizard({$,el,work,traffic,live,show,secured,msg,invalidate,stagi
       d.append(button('Connect to BIG-IP',()=>secured(()=>go('device'))));
       nav(()=>go('start'),proceed,'Choose traffic');
     }else if(to==='device'){
-      heading('Select a BIG-IP policy','Connect using the management address, then choose a policy. Studio reads a copy over HTTPS.');
+      heading('Choose or create a BIG-IP policy','Connect to read an existing policy or create a new inactive policy on this device.');
       nav(()=>go('start'));
     }else ({start,basics,protect:protection,test,review,stage})[to]();
     $('stepTitle').focus({preventScroll:true});
   }
   function reset(){
     if(!discard()||!work.permit())return;
-    origin=pending='';work.clear();traffic.clear();invalidate();go('start');
+    destination=null;origin=pending='';work.clear();traffic.clear();invalidate();go('start');
   }
   function opened(){
     origin=pending||'import';
+    if(origin!=='new')destination=null;
     pending='';traffic.clear();$('pair').value='draft';
     if(active){go(origin==='pair'?'test':origin==='new'?'protect':'basics');return}
     screen='basics';show('work');
@@ -561,10 +649,11 @@ export function wizard({$,el,work,traffic,live,show,secured,msg,invalidate,stagi
     if(screen==='test'&&work.state().doc.xml)screen='review';
     go(['start','device','stage'].includes(screen)?'basics':screen);
   }
-  $('chooseNew').onclick=guard(()=>{
+  function create(device=null){
     if(!work.permit())return;
-    work.clear();traffic.clear();origin='create';go('basics');
-  });
+    destination=device;work.clear();traffic.clear();origin='create';go('basics');
+  }
+  $('chooseNew').onclick=guard(()=>create());
   $('chooseDevice').onclick=guard(()=>secured(()=>go('device')));
   $('chooseTest').onclick=guard(()=>go('compare'));
   $('chooseFile').onclick=()=>$('docFile').click();
@@ -573,7 +662,7 @@ export function wizard({$,el,work,traffic,live,show,secured,msg,invalidate,stagi
   window.addEventListener('beforeunload',e=>{if(active&&dirty){e.preventDefault();e.returnValue=true}});
   $('liveReplay').addEventListener('replaychange',syncReplay);
   new MutationObserver(syncReplay).observe($('trafficStatus'),{childList:true});
-  return {discard,start:()=>go('start'),opened,advanced,
+  return {discard,create,start:()=>go('start'),opened,advanced,
     reviewDraft(){go('test');msg('Updated the local draft. Compare both policies on the isolated VE before considering any device changes.')},
 
     changed(){
@@ -586,6 +675,7 @@ export function wizard({$,el,work,traffic,live,show,secured,msg,invalidate,stagi
       });
     },
     signedOut(expired){
+      destination=null;creationDialog?.close();
       if(!expired){origin=pending='';go('start')}
       else if(active&&['device','stage'].includes(screen))go(screen==='stage'?'review':'start');
       else if(!active)show('work');

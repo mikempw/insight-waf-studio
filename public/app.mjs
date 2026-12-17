@@ -227,7 +227,8 @@ const work=workspace({$,el,msg,tab,download,metrics,builder:()=>pretty(compile(c
 const traffic=playback({$,el,download,work,metrics});
 const ve=provision({$,el,api,secured});
 const live=liveReplay({$,el,work,api,secured,download});
-const browserDevices=devices({$,el,api,download,canReplace:work.permit,openCopy(raw,label,connection){
+const browserDevices=devices({$,el,api,download,creation:()=>state?.allowCreate,
+  create:d=>guide.create(d),canReplace:work.permit,openCopy(raw,label,connection){
   work.open(raw,label,raw,false,false,connection);
   msg('Opened a local copy from '+label+'. Edits do not change BIG-IP.');
 }});
@@ -359,7 +360,7 @@ click('stage',async()=>{
 const cves=cveReview({$,el,api,secured,download,work,role:()=>state?.identity?.role,canEdit:()=>!live.active(),
   reviewDraft:()=>guide.reviewDraft()});
 const setup=firstRun({$,el,api,secured,download});
-const guide=wizard({$,el,work,traffic,live,show,secured,msg,invalidate,staging:()=>state?.demo,required:()=>state?.requireTest});
+const guide=wizard({$,el,api,creation:()=>state?.allowCreate,devices:browserDevices,work,traffic,live,show,secured,msg,invalidate,staging:()=>state?.demo,required:()=>state?.requireTest});
 load(defaults());guide.start();
 if(session)refresh().catch(()=>signOut(true));
 

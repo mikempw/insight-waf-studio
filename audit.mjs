@@ -19,7 +19,7 @@ function evidence(op,result){
   if((op.startsWith('cve/')||op==='bigip/coverage')&&hex(result?.evidence)){
     data.evidence=result.evidence;data.count=result.count;
   }
-  if(['plan','work-plan','stage','work-stage','save','sandbox/guided-review'].includes(op)&&hex(result?.hash))data.policy=result.hash;
+  if(['bigip/create-preview','bigip/create-inactive','plan','work-plan','stage','work-stage','save','sandbox/guided-review'].includes(op)&&hex(result?.hash))data.policy=result.hash;
   if(Array.isArray(result?.results)){
     data.targets=result.results.length;
     data.devices=result.results.map(r=>r.device).filter(id=>typeof id==='string'&&/^[a-zA-Z0-9_-]{1,40}$/.test(id));
