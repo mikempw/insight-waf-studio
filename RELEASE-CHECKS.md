@@ -1,4 +1,4 @@
-# Release checks for Studio 1.0.0-rc.2
+# Release checks for Studio 1.0.0-rc.3
 
 Use this build for an isolated evaluation. Production approval remains open.
 
@@ -6,8 +6,9 @@ Use this build for an isolated evaluation. Production approval remains open.
 
 | Check | Evidence |
 | --- | --- |
-| Node 24 | 27 automated tests passed, including a loopback HTTPS device fixture, both export formats, reference resolution and altered snapshots |
+| Node 24 | 30 automated tests passed, including a loopback HTTPS device fixture, both export formats, reference resolution and altered snapshots |
 | Wizard | Chromium at 390 and 1280 pixels exercised new policies, the guided example, local file replay, JSON and XML downloads, return from Advanced tools, and device export and staging with mocked responses. |
+| Template changes | Exercised direct example selection, imported JSON preview, cancel, Escape, undo, preservation of custom fields and pending edits, invalidation of replay, the XML explanation and a simulated staging payload. |
 | Advanced tools | Chromium at 1280 and 390 pixels exercised profile creation, associations, schema loading, undo, encrypted snapshot recovery, traffic comparison and XML changes. The tested local flow made no request outside the local service. |
 | Rust transport | The bundled 0.7.1 Linux binary passed the baseline and detected each of the three intentionally changed synthetic cases. All four completed cleanup and purge checks. |
 | Offline Linux image | Verified archive blob digests and ran the extracted application inside a read-only Linux filesystem namespace. Revisions and simulation activity survived restart. |

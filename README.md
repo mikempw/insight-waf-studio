@@ -1,4 +1,4 @@
-# Insight WAF Policy Studio 1.0.0-rc.2
+# Insight WAF Policy Studio 1.0.0-rc.3
 
 Single-operator release candidate for BIG-IP ASM and Advanced WAF. The Node 24 service and original Rust 0.7.1 controller run without a Python or npm install. This is an independent tool. It does not require an Insight instance. Use an isolated lab for device validation. See [Release checks](RELEASE-CHECKS.md) for evidence and outstanding work.
 
@@ -13,6 +13,14 @@ Start Studio with Docker Compose as described below. Open [Studio](http://localh
 5. **Review** shows findings and draft changes. Download JSON or XML for device evaluation. **Save encrypted copy** preserves both versions for a later session. For eligible JSON drafts, **Review staging** opens a separate target selection and confirmation. Nothing activates automatically.
 
 Use **Advanced tools** to inspect all policy fields, edit full source, undo changes or compare a different baseline. Choose **Return to wizard** to continue with the same workspace draft. The separate Quick builder and targeted BIG-IP import editors only transfer a copy when you select **Edit full policy** or open their output in the workspace.
+
+## Change a base template
+
+In **Basics**, new policies and the Orders example let you select Rapid Deployment, Fundamental or Comprehensive directly. Continue to Protection to keep your selection.
+
+For a declarative JSON file, device export or restored JSON snapshot, choose **Change template**. Select a target to preview the exact field change and see which settings are explicit. **Cancel** or Escape leaves the draft unchanged. **Apply to draft** updates only the template name, creating the field if missing. Other declared values stay intact, although JSON formatting may change. Applying invalidates previous draft replay results and staging plans. Use **Advanced tools → Undo** to reverse the edit. Review shows the original and draft templates.
+
+Studio treats the template as a [policy creation setting](https://clouddocs.f5.com/products/waf-declarative-policy/declarative_policy_v17_1.html). Declared counts exclude deletion directives and references. They cannot predict the effective configuration, inherited rules or block decisions. Confirm those on a lab BIG-IP with the target version and signatures. For XML or a referenced template, open a resolved declarative JSON export to change the template. The wizard never rewrites a device in place.
 
 ## Policy workspace
 
@@ -73,8 +81,8 @@ docker compose logs studio
 If you have the preassembled Linux x86-64 archive, skip the build. Run the following from the folder containing the archive. This path also works without the source tree.
 
 ```sh
-docker load -i insight-waf-studio-1.0.0-rc.2-linux-amd64.tar.gz
-docker run -d --name insight-waf -p 127.0.0.1:8080:8080 --cap-drop=ALL --security-opt=no-new-privileges --read-only --tmpfs /tmp:rw,nosuid,nodev,noexec,size=32m --ulimit memlock=8388608:8388608 --mount source=insight-waf-data,target=/data insight-waf-studio:1.0.0-rc.2
+docker load -i insight-waf-studio-1.0.0-rc.3-linux-amd64.tar.gz
+docker run -d --name insight-waf -p 127.0.0.1:8080:8080 --cap-drop=ALL --security-opt=no-new-privileges --read-only --tmpfs /tmp:rw,nosuid,nodev,noexec,size=32m --ulimit memlock=8388608:8388608 --mount source=insight-waf-data,target=/data insight-waf-studio:1.0.0-rc.3
 docker logs insight-waf
 ```
 

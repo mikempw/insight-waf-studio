@@ -255,3 +255,18 @@ header button{padding-inline:6px}
 }
 
 .guidedMode #sources:has(#sourceDetails:not([hidden])):has(#sourceForm:not([hidden])) #addSource{display:none}
+
+.templateSummary{min-width:0;font-size:14px;font-weight:600;margin-bottom:16px}
+.templateRow{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-top:6px;min-height:44px}
+.templateRow b{font-weight:500;font-size:15px}
+.templateRow button{color:#274c82;font-size:13px;padding:8px 12px}
+.templateNote{margin:0 0 16px}
+.templateDialog{width:540px;max-width:94vw;max-height:92dvh;overflow:auto}
+.templateDialog h3{font-size:16px;margin:18px 0 10px}
+.templateDelta{padding:12px;border-radius:7px;background:#ebf3ff;color:#183c73;font-size:16px;font-weight:650}
+.templateCounts{display:grid;grid-template-columns:2fr 3fr;font-size:14px;margin:10px 0}
+.templateCounts :is(dt,dd){margin:0;padding:7px 0;border-bottom:1px solid var(--line)}
+.templateCounts dd{text-align:right;font-weight:600}
+.templateDialog .actions{justify-content:flex-end;position:sticky;bottom:-24px;background:white;border-top:1px solid var(--line);padding:12px 0 16px;margin-bottom:-16px}
+.templateDialog .bad:empty{display:none}
+@media(max-width:620px){.templateDialog{padding:16px}.templateDialog .actions{bottom:-16px}.templateCounts{font-size:13px}}

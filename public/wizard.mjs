@@ -10,6 +10,48 @@ const nameOf=doc=>doc?.policy?.name||doc?.name;
 const modeOf=doc=>doc?.policy?.enforcementMode??doc?.xml?.fields.find(f=>f.type==='mode')?.value;
 const describe=v=>v==='blocking'?'Blocking':v==='transparent'?'Transparent':'Inherited or unspecified';
 
+// The template controls policy creation on BIG-IP. Preview only the exact
+// document edit and which settings require verification on the target.
+const titleOf=t=>Object.hasOwn(templates,t)?templates[t]:t||'Unspecified';
+const canChange=p=>p&&!Object.hasOwn(p,'$ref')&&(!Object.hasOwn(p,'template')||
+  (object(p.template)&&!['$ref','$action','link','fileReference','importUrl'].some(k=>Object.hasOwn(p.template,k))&&
+    (!Object.hasOwn(p.template,'name')||typeof p.template.name==='string')));
+const templateOf=p=>canChange(p)?p.template?.name:undefined;
+const displayTemplate=p=>canChange(p)?titleOf(templateOf(p)):'Review source';
+const targetAdvice={
+  POLICY_TEMPLATE_RAPID_DEPLOYMENT:'Check which violations still block and which only raise alarms.',
+  POLICY_TEMPLATE_FUNDAMENTAL:'Check URL and parameter learning, signature staging and violation flags.',
+  POLICY_TEMPLATE_COMPREHENSIVE:'Check for additional violations and false positives on normal requests.'
+};
+
+export function templatePreview(doc,target){
+  const p=doc.policy;
+  check(canChange(p),'Open a declarative JSON policy with an inline template.');
+  check(typeof target==='string'&&Object.hasOwn(templates,target)&&target!==templateOf(p),'Choose a different template.');
+  const candidate=edit(doc,x=>{(x.template??={}).name=target});
+  const rows=[];
+  const violations=p['blocking-settings']?.violations;
+  const declared=x=>object(x)&&x.$action!=='delete'&&!Object.hasOwn(x,'$ref');
+  for(const [label,items] of [['HTTP URLs',p.urls],['Parameters',p.parameters],['JSON profiles',p['json-profiles']],
+    ['Methods',p.methods],['Signature sets',p['signature-sets']],['Violations',violations]]){
+    let value='Not specified';
+    if(Array.isArray(items)){
+      const entries=items.filter(declared);
+      value=entries.length+' declared';
+      if(items===violations){
+        const on=entries.filter(x=>x.block===true).length;
+        const off=entries.filter(x=>x.block===false).length;
+        rows.push([label,value]);
+        value=on+' on · '+off+' off · '+(entries.length-on-off)+' unspecified';
+        rows.push(['Block flags',value]);continue;
+      }
+    }else if(items!==undefined)value='Unresolved';
+    rows.push([label,value]);
+  }
+  return {candidate,rows,before:displayTemplate(p),after:templates[target],
+    field:(doc.root===p?'':'policy.')+'template.name',adds:!Object.hasOwn(p.template??{},'name')};
+}
+
 export function wizard({$,el,work,traffic,show,secured,msg,invalidate,staging}){
   let placeholder=-1;
   let active=true,screen='start',origin='',pending='',apply=null,dirty=false,initializing=false;
@@ -92,8 +134,57 @@ export function wizard({$,el,work,traffic,show,secured,msg,invalidate,staging}){
     const {doc}=work.state();
     if(doc)line(card('Continue working'),nameOf(doc),origin==='example'?'Example draft':'Current draft in this tab',button('Resume draft',()=>go('basics')));
   }
+  function changeTemplate(doc,onApply){
+    const dialog=ui('dialog','templateDialog'),id=work.state().generation;
+    dialog.setAttribute('aria-labelledby','templateTitle');
+    const title=el('h2','Change template');title.id='templateTitle';
+    dialog.append(title);
+    const current=templateOf(doc.policy);
+    const intro=el('p','Current template · '+displayTemplate(doc.policy));dialog.append(intro);
+    const target=field(dialog,'New base template',el('select'));
+    target.add(new Option('Choose a template…',''));
+    for(const [key,label] of Object.entries(templates))if(key!==current)target.add(new Option(label,key));
+    const preview=ui('div','templateImpact');
+    preview.setAttribute('aria-live','polite');
+    const error=ui('p','bad');error.setAttribute('role','alert');
+    const actions=ui('div','actions');
+    let result;
+    const confirm=button('Apply to draft',()=>{
+      if(!result||work.state().generation!==id||work.state().doc!==doc){
+        error.textContent='The draft changed. Close and reopen this preview.';return;
+      }
+      onApply(result.candidate);
+      dialog.close();
+    },'primary');
+    confirm.disabled=true;
+    actions.append(button('Cancel',()=>dialog.close()),confirm);
+    dialog.append(preview,error,actions);
+    target.onchange=()=>{
+      result=null;confirm.disabled=true;error.textContent='';preview.replaceChildren();
+      intro.hidden=!!target.value;
+      if(!target.value)return;
+      try{
+        result=templatePreview(doc,target.value);
+        const {before,after,rows,field,adds}=result;
+        preview.append(el('h3','Impact preview'),ui('div','templateDelta',before+' → '+after),
+          el('p',(adds?'Adds ':'Changes ')+field+' only. All other declared values stay in the draft.'));
+        const table=ui('dl','templateCounts');
+        for(const [label,summary] of rows)table.append(el('dt',label),el('dd',summary));
+        const missing=rows.filter(([,v])=>v==='Not specified'||v==='Unresolved').map(([k])=>k);
+        const risk=missing.length?'Check inherited defaults for '+missing.join(', ')+'.':'Omitted rules may inherit new defaults.';
+        preview.append(table,el('p','Counts cover inline entries only. Block flags are subject to enforcement mode.'),
+          el('b','Verify on BIG-IP'),el('p',risk+' '+targetAdvice[target.value]+' Local replay excludes inherited defaults.'));
+        confirm.disabled=false;
+      }catch(e){error.textContent=e.message}
+    };
+    dialog.onclose=()=>dialog.remove();
+    document.body.append(dialog);dialog.showModal();
+  }
+
   function basics(){
-    const {doc,label}=work.state(),p=doc?.policy,xml=doc?.xml;
+    const state=work.state(),{label}=state;
+    let doc=state.doc;
+    const p=doc?.policy,xml=doc?.xml;
     const fresh=origin==='create'&&!doc;
     const initial=fresh?defaults():null;
     const name0=fresh?'':nameOf(doc);
@@ -104,15 +195,33 @@ export function wizard({$,el,work,traffic,show,secured,msg,invalidate,staging}){
     const name=field(grid,'Policy name',el('input'));name.value=name0;name.placeholder='customer-portal';name.autocomplete='off';
     name.readOnly=!!p?.fullPath||!!xml;name.maxLength=48;
     if(name.readOnly)name.title='Kept unchanged to preserve policy references';
-    const template=fresh?initial.template:p?.template?.name;
-    const templateField=field(grid,'Base template',el('select'));
-    const editableTemplate=fresh||(origin==='new'&&Object.hasOwn(templates,template));
+    const template=fresh?initial.template:templateOf(p);
+    const editableTemplate=fresh||(['new','example'].includes(origin)&&Object.hasOwn(templates,template));
+    let templateField;
     if(editableTemplate){
+      templateField=field(grid,'Base template',el('select'));
       for(const [v,t] of Object.entries(templates))templateField.add(new Option(t,v));
       templateField.value=template;
+      if(origin==='example')panel.append(el('p','Try another template in this example. Local replay compares explicit rules only.'));
     }else{
-      templateField.add(new Option(Object.hasOwn(templates,template)?templates[template]:String(template||'From original policy')));
-      templateField.disabled=true;
+      const group=ui('div','templateSummary'),row=ui('div','templateRow');
+      const value=el('b',xml?'XML export':displayTemplate(p));
+      value.setAttribute('aria-live','polite');
+      row.append(value);group.append(el('span','Base template'),row);grid.append(group);
+      if(canChange(p)){
+        const note=ui('p','templateNote','Preview the impact before changing the template.');
+        note.setAttribute('role','status');
+        row.append(button('Change template',()=>changeTemplate(doc,next=>{
+          // Commit just the confirmed template. Name and mode stay in the form.
+          const hasEdits=dirty;
+          use(next);doc=work.state().doc;dirty=hasEdits;
+          value.textContent=displayTemplate(doc.policy);
+          note.textContent='Applied to this draft only. Verify inherited settings on BIG-IP.';
+        })));
+        panel.append(note);
+      }else panel.append(el('p',xml?
+        'To change templates, open a declarative JSON export from BIG-IP. Studio preserves your XML as imported.':
+        'This template uses a reference or unsupported format. Open a resolved JSON export to change it.'));
     }
     const old=fresh?'transparent':modeOf(doc);
     let selected=old;
@@ -287,6 +396,10 @@ export function wizard({$,el,work,traffic,show,secured,msg,invalidate,staging}){
     const [a,b]=work.pair();
     heading('Test with saved traffic',demo?'Run the four example requests against the original and your draft. You can also choose a sanitized capture.':
       a===b?'The draft and original are identical. You can check coverage now or go back and change a setting.':'Compare the original with your draft in this tab. You can skip this optional step.');
+    const {doc,original}=work.state();
+    if(templateOf(doc.policy)!==templateOf(original.policy)){
+      $('stepHelp').textContent+=' The base template changed. Local replay excludes inherited defaults.';
+    }
     $('practiceTraffic').hidden=!demo;
     $('runTraffic').classList.toggle('primary',!demo);
     $('practiceTraffic').classList.add('primary');
@@ -309,6 +422,10 @@ export function wizard({$,el,work,traffic,show,secured,msg,invalidate,staging}){
     const panel=card(nameOf(doc));
     line(panel,'Enforcement mode',describe(modeOf(doc))+(modeOf(original)!==modeOf(doc)?' · Previously '+describe(modeOf(original)):''),button('Edit basics',()=>go('basics')));
     if(doc.policy){
+      const was=displayTemplate(original.policy),now=displayTemplate(doc.policy);
+      const changed=templateOf(original.policy)!==templateOf(doc.policy);
+      line(panel,'Base template',changed?was+' → '+now:now);
+      if(changed)panel.append(ui('p','warn','Verify the new template’s defaults on a lab BIG-IP. Replay covers explicit rules only.'));
       line(panel,'Protection',list(doc.policy.urls).length+' HTTP URLs · '+list(doc.policy['json-profiles']).length+' JSON profiles · '+alerts.length+' review findings',button('Edit protection',()=>go('protect')));
       if(alerts.length){
         const details=fold(panel,'Review findings ('+alerts.length+')');
