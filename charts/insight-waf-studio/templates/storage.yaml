@@ -1,0 +1,22 @@
+{{- include "iw.validate" . }}
+{{- range $component := list "studio" "replay" }}
+{{- $vol := (index $.Values $component).storage }}
+{{- if and (not $vol.existingClaim) (or (eq $component "studio") (eq $.Values.replay.mode "managed")) }}
+{{- if not (has $vol.accessMode (list "ReadWriteOncePod" "ReadWriteOnce")) }}{{ fail "Use a single writer storage mode" }}{{ end }}
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ include "iw.name" $ }}-{{ $component }}
+  annotations:
+    helm.sh/resource-policy: keep
+spec:
+  accessModes: [{{ $vol.accessMode }}]
+  {{- if $vol.className }}
+  storageClassName: {{ $vol.className | quote }}
+  {{- end }}
+  resources:
+    requests:
+      storage: {{ $vol.size | quote }}
+{{- end }}
+{{- end }}

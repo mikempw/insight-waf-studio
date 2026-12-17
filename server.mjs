@@ -1,3 +1,4 @@
+import {scan,feed,dashboard,refreshNvd} from './vulnerabilities.mjs';
 import {accessControl,allowed,operation} from './access.mjs';
 import {openAudit,outcome} from './audit.mjs';
 import {resolve} from 'node:path';
@@ -17,6 +18,8 @@ const hosts=new Set(['localhost','127.0.0.1','[::1]'].map(x=>x+':'+port));
 const devices=inventory(env.INVENTORY);
 const demo=!env.INVENTORY;
 const enabled=demo || env.ALLOW_STAGE==='yes';
+check(['yes','no'].includes(env.REQUIRE_SANDBOX_PASS??'no'),'Invalid sandbox test requirement.');
+const requireTest=env.REQUIRE_SANDBOX_PASS==='yes';
 const workEnabled=demo || (enabled && env.ALLOW_WORKSPACE_STAGE==='yes');
 check(demo || access.enterprise || env.TOKEN_FILE,'Configured devices require authentication');
 const sessionMinutes=Number(env.SESSION_MINUTES??480);
@@ -50,10 +53,20 @@ function update(change) {
     throw e;
   }finally{if(fd!==undefined)closeSync(fd)}
 }
+const nvdOnline=env.ALLOW_NVD_SYNC==='yes';
+if(nvdOnline)refreshNvd(()=>db,data=>{
+  const request=randomUUID(),who={user:'system',role:'service'};
+  audit.record(who,'cve/sync','started',request);
+  let result;
+  try{update(next=>{result=feed(next,data,'NVD')})}
+  catch(e){audit.record(who,'cve/sync','failed',request);throw e}
+  audit.record(who,'cve/sync','success',request,result);
+});
 const sessions=new Map();
 const sandbox=controller(env);
+const management=env.MANAGEMENT_FILE?JSON.parse(readFileSync(env.MANAGEMENT_FILE,'utf8')):null;
 const sourceDevices=connector({
-  resolve:env.MANAGEMENT_FILE?restrictedResolver(JSON.parse(readFileSync(env.MANAGEMENT_FILE,'utf8'))):undefined,
+  resolve:env.MANAGEMENT_FILE?restrictedResolver(management):undefined,
   read:()=>db.sources??[],
   write:sources=>update(next=>{next.sources=sources})
 });
@@ -80,10 +93,30 @@ function state({user,role}){
   const stageAllowed=allowed(role,'stage');
   const identity={user,role,mode:access.mode,audit:allowed(role,'audit/report')};
   if(role==='auditor')return {identity,demo,enabled:false,workEnabled:false,versions:[],activity:[],devices:[]};
-  return {identity,demo,enabled:enabled&&stageAllowed,workEnabled:workEnabled&&stageAllowed,staging,testing,versions:db.versions,activity:db.activity,
+  return {identity,demo,requireTest,approvedHosts:role==='admin'?management?.map(t=>t.host)??[]:[],enabled:enabled&&stageAllowed,workEnabled:workEnabled&&stageAllowed,staging,testing,versions:db.versions,activity:db.activity,
     devices:devices.map(({id,host,site,group})=>({id,host,site,group,current:demo?db.simulated[id]:undefined}))};
 }
 async function action(path,b,owner,who) {
+  if(path==='/api/cve/status')return dashboard(db,nvdOnline);
+  if(path==='/api/cve/scan'||path==='/api/cve/feed'){
+    let out;
+    update(next=>{out=path==='/api/cve/scan'?scan(next,b):feed(next,b)});
+    return out;
+  }
+  if(path==='/api/setup/status'){
+    let controllerState='missing';
+    if(sandbox){
+      try{
+        const status=await sandbox.action('status',{},owner,()=>validSession(owner));
+        controllerState=status.recovery?'recovery':status.busy?'busy':'connected';
+      }catch{controllerState='unavailable'}
+    }
+    check(validSession(owner),'Sign in again.');
+    return {controllerState,healthy:!storageFailed&&audit.healthy(),auth:access.mode,
+      restricted:!!management,devices:sourceDevices.summaries(owner).length,
+      provision:!!sandbox&&env.ALLOW_VE_PROVISIONING==='yes',guided:!!sandbox&&env.ALLOW_GUIDED_REPLAY==='yes',
+      template:JSON.parse(readFileSync('replay/examples/live.config.json','utf8'))};
+  }
   if(path==='/api/audit/report')return audit.report(b);
   if(path==='/api/logout'){revoke(owner);return {ok:true}}
   if(path.startsWith('/api/sandbox/')){
@@ -136,6 +169,11 @@ async function action(path,b,owner,who) {
     'Review the plan and confirm its exact policy name.');
   staging=true;
   try {
+    if(requireTest){
+      check(sandbox&&owner&&validSession(owner),'A signed-in sandbox session is required before staging.');
+      await sandbox.requireTest(owner,rec.hash);
+      check(validSession(owner),'Session expired. Review again.');
+    }
     const results=[];
     for(const device of p.ids){
       if(access.enterprise)check(validSession(owner),'Session expired. Review target state.');
@@ -155,7 +193,7 @@ async function action(path,b,owner,who) {
     return {results,hash:p.hash};
   } finally {staging=false}
 }
-const assets=new Map(['index.html','studio.css','app.mjs','devices.mjs','policy.mjs','import.mjs','workspace.mjs','catalog.mjs','document.mjs','checkpoint.mjs','traffic.mjs','playback.mjs','wizard.mjs','entities.mjs','comparison.mjs','live.mjs','provision.mjs','reports.mjs'].map(f=>[
+const assets=new Map(['index.html','cve.mjs','setup.mjs','studio.css','app.mjs','devices.mjs','policy.mjs','import.mjs','workspace.mjs','catalog.mjs','document.mjs','checkpoint.mjs','traffic.mjs','playback.mjs','wizard.mjs','entities.mjs','comparison.mjs','live.mjs','provision.mjs','reports.mjs'].map(f=>[
   f==='index.html'?'/':'/'+f,{data:readFileSync('public/'+f),mime:f.endsWith('html')?'text/html':f.endsWith('css')?'text/css':'text/javascript'}
 ]));
 assets.get('/').data=Buffer.from(assets.get('/').data.toString().replace('<html lang="en">','<html lang="en" data-auth="'+access.mode+'">'));
@@ -172,6 +210,9 @@ const server=http.createServer(async(req,res)=>{
   res.setHeader('Referrer-Policy','no-referrer');
   res.setHeader('Content-Security-Policy',"default-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; object-src 'none'; worker-src 'self'; connect-src 'self'");
   const host=req.headers.host;
+  // Keep the authenticated emergency path reachable during a storage incident.
+  // Readiness indicates that the API is serving. Monitor /healthz separately.
+  if(req.method==='GET'&&req.url==='/readyz'&&hosts.has(host))return send(200,{serving:true});
   if(req.method==='GET'&&req.url==='/healthz'&&hosts.has(host)){
     const ok=!storageFailed&&audit.healthy();
     return send(ok?200:503,{ok});
@@ -202,7 +243,7 @@ const server=http.createServer(async(req,res)=>{
     if(!who)return deny(401,'Sign in to Studio with an authorized account.');
     let size=0;
     const chunks=[];
-    const max=['/api/sandbox/guided-start','/api/sandbox/guided-review','/api/sandbox/guided-run','/api/work-plan','/api/work-stage'].includes(req.url)?1100000:65536;
+    const max=req.url==='/api/cve/feed'?8388608:['/api/cve/scan','/api/sandbox/guided-start','/api/sandbox/guided-review','/api/sandbox/guided-run','/api/work-plan','/api/work-stage'].includes(req.url)?1100000:65536;
     for await(const c of req){
       if((size+=c.length)>max)return deny(413,'Request exceeds the operation size limit.');
       chunks.push(c);

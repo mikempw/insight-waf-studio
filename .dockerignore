@@ -19,3 +19,5 @@
 !replay/examples/
 !replay/examples/**
 !sandbox.mjs
+!initialize.mjs
+!vulnerabilities.mjs

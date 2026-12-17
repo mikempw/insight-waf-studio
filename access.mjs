@@ -6,14 +6,15 @@ const roles=['admin','operator','analyst','auditor'];
 const publicActions=['session','logout','state'];
 const analyze=['save','replay','plan','work-plan','bigip/devices','bigip/connect','bigip/disconnect','bigip/list','bigip/export'];
 const operate=['stage','work-stage',...['status','review','test','guided-status','guided-review','guided-start','guided-stop','guided-run','guided-purge','guided-cancel','guided-emergency','guided-recover'].map(k=>'sandbox/'+k)];
-const admin=['bigip/forget','sandbox/ve-preview','sandbox/ve-apply','sandbox/ve-status'];
-const known=new Set([...publicActions,...analyze,...operate,...admin,'audit/report']);
+const admin=['cve/feed','cve/scan','setup/status','bigip/forget','sandbox/ve-preview','sandbox/ve-apply','sandbox/ve-status'];
+const known=new Set([...publicActions,...analyze,...operate,...admin,'cve/status','audit/report']);
 export function operation(path){
   const key=path.startsWith('/api/')?path.slice(5):'';
   return known.has(key)?key:'unknown';
 }
 export function allowed(role,op,body){
   if(!roles.includes(role)||!known.has(op))return false;
+  if(op==='cve/status')return true;
   if(publicActions.includes(op)||role==='admin')return true;
   if(op==='audit/report')return role==='auditor';
   if(role==='auditor')return false;

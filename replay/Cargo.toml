@@ -1,6 +1,6 @@
 [package]
 name = "insight-replay"
-version = "0.13.0"
+version = "0.14.0"
 edition = "2021"
 rust-version = "1.85"
 
@@ -22,7 +22,7 @@ rustls-pemfile = "2"
 reqwest = { version = "0.12", default-features = false, features = ["blocking", "rustls-tls", "json"] }
 httparse = "1"
 roxmltree = "0.20"
-ctrlc = "3"
+ctrlc = { version = "3", features = ["termination"] }
 rcgen = "0.13"
 subtle = "2"
 ipnet = "2"

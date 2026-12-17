@@ -102,6 +102,19 @@ fn plan(c: &Value) -> Result<Vec<Object>> {
             "Distinct unicast IPs required"
         );
     }
+    // Pin the actual source seen by the replay VIP, even behind a static SNAT.
+    let worker = match c.get("worker_ip") {
+        None => controller,
+        Some(_) => s(c, "worker_ip")?,
+    };
+    let worker_ip: Ipv4Addr = worker.parse()?;
+    ensure!(
+        !worker_ip.is_unspecified()
+            && !worker_ip.is_multicast()
+            && !worker_ip.is_broadcast()
+            && (worker == controller || !ips.contains(&worker_ip)),
+        "Invalid worker source address"
+    );
     ensure!(
         v["replay_vlan"] != v["internal_vlan"]
             && p["collector_ip"] == controller
@@ -197,7 +210,7 @@ fn plan(c: &Value) -> Result<Vec<Object>> {
     add(
         "virtual",
         s(&c["ingestion"], "sandbox_virtual")?,
-        json!({"destination":format!("/Common/{vip}:{vp}"),"source":format!("{controller}/32"),"ipProtocol":"tcp","pool":sim,"profiles":[{"name":"/Common/tcp","context":"all"},{"name":"/Common/http","context":"all"},{"name":client,"context":"clientside"},{"name":server,"context":"serverside"}],"rules":[rule],"vlansEnabled":true,"vlans":[v["replay_vlan"]],"sourceAddressTranslation":{"type":"automap"}}),
+        json!({"destination":format!("/Common/{vip}:{vp}"),"source":format!("{worker}/32"),"ipProtocol":"tcp","pool":sim,"profiles":[{"name":"/Common/tcp","context":"all"},{"name":"/Common/http","context":"all"},{"name":client,"context":"clientside"},{"name":server,"context":"serverside"}],"rules":[rule],"vlansEnabled":true,"vlans":[v["replay_vlan"]],"sourceAddressTranslation":{"type":"automap"}}),
     )?;
     Ok(out)
 }
@@ -584,5 +597,22 @@ mod tests {
         let expected = include_str!("../irules/sandbox-evidence.tcl.in")
             .replace("__POOL__", "/Common/ir6_0123456789ab_local");
         assert_eq!(evidence(&c).unwrap(), expected.trim());
+    }
+}
+
+#[test]
+fn routed_controller_separates_service_and_source() {
+    let mut c: Value = serde_json::from_str(include_str!("../examples/live.config.json")).unwrap();
+    c["sandbox"]["provisioning"]["enabled"] = json!(true);
+    c["listen_ip"] = json!("0.0.0.0");
+    c["worker_ip"] = json!("192.0.2.50");
+    let objects = plan(&c).unwrap();
+    assert!(objects.iter().any(|o| o.body["source"] == "192.0.2.50/32"));
+    assert!(objects
+        .iter()
+        .any(|o| o.body["members"][0]["address"] == "192.0.2.10"));
+    for invalid in ["0.0.0.0", "192.0.2.11", "192.0.2.22", "192.0.2.50/24"] {
+        c["worker_ip"] = json!(invalid);
+        assert!(plan(&c).is_err());
     }
 }

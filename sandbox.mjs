@@ -86,6 +86,10 @@ export function bridge(call,writes=false,host='sandbox',guided=false,provision=f
     return {session:x.id,records:x.records,patch};
   }
   return {
+    async requireTest(owner,hash){
+      check(!inFlight,'Wait for the current controller operation.');
+      return wizard.requireTest(owner,hash);
+    },
     logout(owner){tickets.delete(owner);wizard.logout(owner);setup.logout(owner)},
     async action(op,b,owner,valid,match){
       if(op.startsWith('guided-')||op.startsWith('ve-')){
@@ -122,7 +126,7 @@ const validSample=(n,max)=>Number.isFinite(n)&&n>=0.001&&n<=max&&Math.abs(n*1000
 const gates=['privacy','review','controller','recovery','network','rules','ha','policy','isolation','parity','load','capacity'];
 function readiness(r){
   check(hex(r?.fingerprint)&&gates.every(k=>typeof r.checks?.[k]==='boolean'),
-    'The controller did not supply all readiness checks. Install Replay 0.13 and verify device access.');
+    'The controller did not supply all readiness checks. Install Replay 0.14 and verify device access.');
   const checks=Object.fromEntries(gates.map(k=>[k,r.checks[k]]));
   const number=n=>Number.isSafeInteger(n)&&n>=0?n:null;
   const load=v=>Array.isArray(v)&&v.length===2&&v.every(n=>number(n)!==null&&n<=100)?v:null;
@@ -138,6 +142,17 @@ function guidedBridge(call,enabled){
   const reviews=new Map();
   let lease;
   return {
+    async requireTest(owner,hash){
+      const s=await call('/api/status'),x=s.session;
+      const proof=lease?.pass;
+      check(enabled&&proof&&lease.owner===owner&&proof.hash===hash&&proof.until>Date.now()&&
+        s.mode==='live'&&s.production_applied===false&&s.busy===false&&s.recovery_required===false&&
+        s.operation?.state==='complete'&&s.source_journal===false&&x?.state==='purged'&&
+        x.id===proof.session&&x.guided?.job===lease.job&&x.guided?.candidate_hash===hash&&
+        x.guided?.scope===s.guided?.scope&&x.cleanup_verified===true&&x.records===0&&x.encrypted_bytes===0&&
+        x.report?.verdict==='PASS'&&!x.cancelled,
+        'Run this draft on the sandbox in this session, review a PASS and verify purge within 30 minutes before staging.');
+    },
     logout(owner){reviews.delete(owner);if(lease?.owner===owner)lease=null},
     async action(op,b,owner,valid,match){
       check(enabled,'Guided capture is off. Enable ALLOW_GUIDED_REPLAY in the sandbox overlay after provisioning your lab.');
@@ -158,6 +173,10 @@ function guidedBridge(call,enabled){
           reason:['safety_limit','export_limit','emergency','memory_limit','case_limit'].includes(x?.stop_reason)?x.stop_reason:'',
           connected:!!source,idle,cancelled:x?.cancelled===true&&!pending,busy:v.busy,recovery:v.recovery,failed:v.failed};
         if(!active)return result;
+        if(lease?.owner===owner&&lease.job===m.job&&same&&v.ready&&v.verdict==='PASS'&&!x.cancelled&&
+           m.candidate_hash===lease.hash&&m.original===lease.original&&s.source_journal===false){
+          lease.pass??={session:x.id,hash:lease.hash,until:Date.now()+1800000};
+        }
         const issues=new Set(['capture_gaps','no_expected_block_cases','coverage_missing','configuration_drift','behavior_or_security_regression',
           'missing_evidence_or_transport_failure','baseline_or_replay_operation_failed','sandbox_restore_required']);
         return {...result,...v,session:x.id,route:m.route,owner:owns,matched:!!same,
@@ -204,7 +223,7 @@ function guidedBridge(call,enabled){
         check(t&&t.ticket===b.ticket&&Date.now()<t.until&&b.confirm===g.source&&JSON.stringify(plan)===JSON.stringify(t.plan),
           'The scope, policy or review changed. Review again and type the exact source virtual server.');
         body={...plan,fingerprint:t.fingerprint,job:randomUUID().replaceAll('-','')};
-        lease={owner,job:body.job};
+        lease={owner,job:body.job,hash:plan.candidate_hash,original:plan.original};
       }else{
         check(owns&&b.session===x.id,'The session changed or belongs to another signed-in operator. Refresh its status.');
         body={session:x.id,job:m.job};

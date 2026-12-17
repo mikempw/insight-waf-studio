@@ -23,7 +23,7 @@ fn run() -> Result<()> {
     let args: Vec<String> = std::env::args().collect();
     let command = args.get(1).map(String::as_str).unwrap_or("help");
     if command == "help" || command == "--help" {
-        println!("Insight Replay Rust 0.13\n  insight-replay demo [base-port]\n  insight-replay serve CONFIG.json\nLinux required. Live operator token: INSIGHT_OPERATOR_TOKEN_FILE or INSIGHT_OPERATOR_TOKEN.");
+        println!("Insight Replay Rust 0.14\n  insight-replay demo [base-port]\n  insight-replay serve CONFIG.json\nLinux required. Live operator token: INSIGHT_OPERATOR_TOKEN_FILE or INSIGHT_OPERATOR_TOKEN.");
         return Ok(());
     }
     let (cfg, files, path) = if command == "demo" {
@@ -68,7 +68,18 @@ fn run() -> Result<()> {
     let ui = net::server(&cfg["ui_tls"], false)?;
     let mtls = net::server(&cfg["receiver_tls"], true)?;
     let ui_addr = format!("{}:{}", util::s(&cfg, "ui_bind")?, cfg["ui_port"]);
-    let bind = util::s(&cfg, "bind_ip")?.to_string();
+    // The service address advertised to appliances may be routed to a pod.
+    let bind = match cfg.get("listen_ip") {
+        Some(_) => util::s(&cfg, "listen_ip")?,
+        None => util::s(&cfg, "bind_ip")?,
+    }
+    .parse::<std::net::Ipv4Addr>()?;
+    if command == "serve" && cfg.get("listen_ip").is_some() {
+        ensure!(
+            cfg["sandbox"]["provisioning"]["enabled"] == true && cfg.get("worker_ip").is_some(),
+            "Routed listeners require a managed VE and pinned worker address"
+        );
+    }
     let app = Arc::new(engine::App::new(cfg.clone(), path, token));
     if command == "serve" && readiness::recover(&cfg).is_err() {
         eprintln!("Source journal unresolved. Inspect recovery in Studio.");

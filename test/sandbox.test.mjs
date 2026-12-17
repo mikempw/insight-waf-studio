@@ -214,3 +214,28 @@ test('live replay drops unknown violation lists and raw evidence without erasing
   result=await act('status');
   assert.deepEqual(result.cases[0].candidate.violations,['VIOL_URL']);
 });
+
+test('staging evidence requires a reviewed PASS, matching draft, session, job and purge',async()=>{
+  const {b,act,start,status}=guided();
+  const {session,run}=await start();
+  const hash=session.guided.candidate_hash;
+  status.source_journal=false;
+  await act('run',run);
+  const allow={valid:true,decision:'allow',receipt_count:1,status:200};
+  const block={valid:true,decision:'block',receipt_count:0,status:403};
+  session.records=2;
+  session.report={production_applied:false,verdict:'PASS',sandbox_restored:true,
+    cases:[{expect:'allow',lanes:{baseline:allow,candidate:allow}},{expect:'block',lanes:{baseline:block,candidate:block}}]};
+  assert.equal((await act('status')).verdict,'PASS');
+  await assert.rejects(b.requireTest('one',hash));
+  await act('purge',{session:session.id});
+  Object.assign(session,{state:'purged',records:0,encrypted_bytes:0,report:{verdict:'PASS'}});
+  await b.requireTest('one',hash);
+  await assert.rejects(b.requireTest('one','b'.repeat(64)));
+  await assert.rejects(b.requireTest('two',hash));
+  status.source_journal=true;
+  await assert.rejects(b.requireTest('one',hash));
+  status.source_journal=false;
+  b.logout('one');
+  await assert.rejects(b.requireTest('one',hash));
+});

@@ -2,7 +2,7 @@ import {fields,violationNames} from './catalog.mjs';
 import {check,methods,flags} from './policy.mjs';
 import {ingest} from './import.mjs';
 import {documentOf,parse,read,bytes,limit,pretty,object,list,primary,specAt,kind,accepts,atPath,changes,update,reorder,edit,inspect,bind,addSchemas} from './document.mjs';
-import {seal,unseal} from './checkpoint.mjs';
+import {seal,unseal,localDraft} from './checkpoint.mjs';
 
 const caption=k=>String(k).replace(/-/g,' ').replace(/([a-z])([A-Z])/g,'$1 $2').replace(/^./,c=>c.toUpperCase())
   .replace(/\b(json|url|xml|api|http|csrf|ssrf|ip)\b/gi,s=>s.toUpperCase());
@@ -100,14 +100,42 @@ export function workspace({$,el,msg,tab,download,builder,metrics,changed}){
     path=[];mode='overview';$('sectionSearch').value='';$('docFile').value='';
     if(modal.open)modal.close();draw();
   }
-  function save(){
+  async function localButtons(){
+    const exists=await localDraft('exists');
+    $('resumeLocal').hidden=$('forgetLocal').hidden=!exists;
+  }
+  localButtons().catch(()=>{});
+  $('forgetLocal').onclick=guard(async()=>{
+    if(!confirm('Delete the encrypted browser draft? This cannot be undone.'))return;
+    await localDraft('remove');await localButtons();
+  });
+  $('resumeLocal').onclick=guard(()=>{
     const id=generation;
-    form('Save an encrypted snapshot',async()=>{
+    form('Unlock saved draft',async()=>{
+      const blob=await localDraft('read');
+      check(blob,'No draft is saved on this browser.');
+      const [base,current]=await unseal(blob,pass.value);
+      check(id===generation,'The document changed. Try again.');
+      open(current,'Encrypted browser draft',base);
+    },'Unlock');
+    const pass=input(body,'Passphrase','','password');
+  });
+  function save(local=false){
+    const id=generation;
+    form(local?'Save on this browser':'Save an encrypted snapshot',async()=>{
       check(pass.value===again.value,'Passphrases must match.');
       const data=await seal(original.raw,doc.raw,pass.value);
       check(id===generation,'The document changed.');
-      download('policy-snapshot.iwaf',data,'application/octet-stream');saved=doc.raw;draw();
-    },'Save snapshot');
+      if(local){
+        if(await localDraft('exists'))check(confirm('Replace the encrypted draft saved on this browser?'),'Kept the previous draft.');
+        check(id===generation,'The document changed.');
+        await localDraft('save',data);await localButtons();
+        check(id===generation,'The previous revision was saved.');
+        msg('Encrypted draft saved. Choose Unlock saved draft on Start to resume.');
+      }else download('policy-snapshot.iwaf',data,'application/octet-stream');
+      saved=doc.raw;draw();
+    },local?'Save draft':'Save snapshot');
+    if(local)body.append(el('p','This browser profile shares one encrypted draft across accounts. Clearing site data deletes it. Keep a backup.'));
     body.append(el('p','Protects both policies with AES-GCM. Keep the passphrase in a password manager. Studio cannot recover it. Traffic and device credentials are excluded.'));
     const pass=input(body,'Passphrase · 14+ characters','','password'),again=input(body,'Repeat passphrase','','password');
   }
@@ -432,7 +460,7 @@ export function workspace({$,el,msg,tab,download,builder,metrics,changed}){
   });
   window.addEventListener('beforeunload',e=>{if(doc&&saved!==doc.raw){e.preventDefault();e.returnValue=true}});
   draw();
-  return {open,clear,permit,pair,commit,profileForm,binding,schemaForm,rawEdit,
+  return {open,clear,permit,pair,saveLocal:()=>save(true),commit,profileForm,binding,schemaForm,rawEdit,
     replaceRaw(raw){commit(loadDoc(raw),'overview',[])},
     state:()=>({original,doc,label,alerts,diff,generation}),
     label:()=>doc?.policy?original.policy.name+' → '+doc.policy.name:'Open a JSON policy in Policy workspace or select two files.'};

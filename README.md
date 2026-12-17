@@ -1,6 +1,14 @@
-# Insight WAF Policy Studio 1.0.0-rc.9
+# Insight WAF Policy Studio 1.0.0-rc.10
 
-Release candidate for BIG-IP ASM and Advanced WAF. The Node 24 service and Rust 0.13.0 controller run without a Python or npm install. This is an independent tool. It does not require an Insight instance. Use an isolated lab for device validation. See [Release checks](RELEASE-CHECKS.md) for evidence and outstanding work.
+Release candidate for BIG-IP ASM and Advanced WAF. The Node 24 service and Rust 0.14.0 controller run without a Python or npm install. This is an independent tool. It does not require an Insight instance. Use an isolated lab for device validation. See [Release checks](RELEASE-CHECKS.md) for evidence and outstanding work.
+
+## RC.10 wizard and deployment
+
+Open **First-run setup** to review your installation and generate a new controller registration. Choose **Modify a policy** for BIG-IP, **Open a file** for an export or **Test a policy change** for an original and a draft. Use **CVE review** to track application findings against NVD data and follow-up scan evidence.
+
+- [Wizard, upgrade and lab testing](RC10.md)
+- [Install with Helm on Kubernetes or K3s](charts/insight-waf-studio/README.md)
+- [CVE review, scanner format and optional NVD sync](CVE-REVIEW.md)
 
 ## RC.9 qualification
 
@@ -98,7 +106,7 @@ docker compose up --build -d
 docker compose logs studio
 ```
 
-The earlier preassembled Linux x86-64 archive below runs rc.3. Build rc.9 from source for guided capture and use the matching controller.
+The earlier preassembled Linux x86-64 archive below runs rc.3. Build rc.10 from source for guided capture and use the matching controller.
 
 ```sh
 docker load -i insight-waf-studio-1.0.0-rc.3-linux-amd64.tar.gz

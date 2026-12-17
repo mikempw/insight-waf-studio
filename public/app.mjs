@@ -1,3 +1,5 @@
+import {cveReview} from './cve.mjs';
+import {firstRun} from './setup.mjs';
 import {reports} from './reports.mjs';
 import {provision} from './provision.mjs';
 import {liveReplay} from './live.mjs';
@@ -65,6 +67,8 @@ async function refresh(){
   $('access').textContent='Sign out';
   const identity=state.identity;
   $('openReports').hidden=!identity?.audit;
+  $('setupStart').hidden=!!identity&&identity.role!=='admin';
+  $('approvedHosts').replaceChildren(...(state.approvedHosts||[]).map(host=>new Option(host,host)));
   if(identity&&identity.mode!=='lab'){
     document.body.dataset.role=identity.role;
     $('status').textContent=identity.user+' · '+identity.role;
@@ -87,6 +91,7 @@ click('close',()=>{pending=null;$('token').value='';$('login').close()});
 $('login').oncancel=()=>{pending=null;$('token').value=''};
 function signOut(expired=false){
   delete document.body.dataset.role;$('status').title='';
+  cves.clear();setup.clear();$('approvedHosts').replaceChildren();$('setupStart').hidden=false;
   reporting.clear();$('openReports').hidden=true;
   $('veStart').hidden=$('veTest').hidden=$('checkRecovery').hidden=false;
   session='';sessionStorage.removeItem('studio.session');state=null;pending=null;
@@ -350,7 +355,9 @@ click('stage',async()=>{
   const r=full?await api('work-stage',{ticket,ids,confirm,raw:work.pair()[1]}):await api('stage',{ticket,id,ids,confirm});await refresh();
   msg(r.results.map(x=>x.device+' · '+x.status).join(' / '),r.results.some(x=>x.status==='Check device'));
 });
-const guide=wizard({$,el,work,traffic,live,show,secured,msg,invalidate,staging:()=>state?.demo});
+const cves=cveReview({$,el,api,secured,download,admin:()=>state?.identity?.role==='admin'});
+const setup=firstRun({$,el,api,secured,download});
+const guide=wizard({$,el,work,traffic,live,show,secured,msg,invalidate,staging:()=>state?.demo,required:()=>state?.requireTest});
 load(defaults());guide.start();
 if(session)refresh().catch(()=>signOut(true));
 

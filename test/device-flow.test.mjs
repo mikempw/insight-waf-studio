@@ -134,6 +134,7 @@ test('Studio login, trusted HTTPS device login, list, inline export, reconnect a
   const db=new DatabaseSync(join(dir,'audit.sqlite'));
   db.exec("UPDATE events SET event='{}' WHERE seq=1");db.close();
   assert.equal((await fetch(base+'/healthz')).status,503);
+  assert.equal((await fetch(base+'/readyz')).status,200);
   await api('sandbox/guided-review',{},503);
   assert.equal(stops,0);
   assert.equal((await status()).pending,true);

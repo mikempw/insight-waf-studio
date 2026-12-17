@@ -1,5 +1,5 @@
 import {check,templates,methods,defaults,compile,protections} from './policy.mjs';
-import {edit,bind,object,list,pretty} from './document.mjs';
+import {edit,bind,object,list,pretty,read,documentOf} from './document.mjs';
 import {rulesPanel} from './entities.mjs';
 import {samplePolicy} from './traffic.mjs';
 import {ingest} from './import.mjs';
@@ -53,7 +53,7 @@ export function templatePreview(doc,target){
     field:(doc.root===p?'':'policy.')+'template.name',adds:!Object.hasOwn(p.template??{},'name')};
 }
 
-export function wizard({$,el,work,traffic,live,show,secured,msg,invalidate,staging}){
+export function wizard({$,el,work,traffic,live,show,secured,msg,invalidate,staging,required}){
   let placeholder=-1;
   let active=true,screen='start',origin='',pending='',apply=null,dirty=false,initializing=false;
   const pane=$('guideBody'),footer=$('guideActions');
@@ -111,9 +111,9 @@ export function wizard({$,el,work,traffic,live,show,secured,msg,invalidate,stagi
   }
   function progress(){
     const {doc}=work.state();
-    const xml=doc?.xml&&!['start','device'].includes(screen);
+    const xml=doc?.xml&&!['start','device','compare'].includes(screen);
     const keys=Object.keys(steps).filter(k=>!xml||k!=='test');
-    const current=screen==='device'?'start':screen==='stage'?'review':screen;
+    const current=['device','compare'].includes(screen)?'start':screen==='stage'?'review':screen;
     const index=keys.indexOf(current);
     $('stepLabel').textContent='STEP '+(index+1)+' OF '+keys.length+(screen==='stage'?'  /  OPTIONAL STAGING':origin==='example'&&index?'  /  EXAMPLE POLICY':'');
     const list=$('progress');list.replaceChildren();
@@ -130,7 +130,7 @@ export function wizard({$,el,work,traffic,live,show,secured,msg,invalidate,stagi
     }
   }
   function start(){
-    heading('Where is your policy?','Choose a starting point. We’ll guide you through the rest.');
+    heading('What would you like to do?','Start with a policy, compare changes or set up your first sandbox.');
     $('welcome').hidden=false;
     const {doc}=work.state();
     if(doc)line(card('Continue working'),nameOf(doc),origin==='example'?'Example draft':'Current draft in this tab',button('Resume draft',()=>go('basics')));
@@ -348,6 +348,10 @@ export function wizard({$,el,work,traffic,live,show,secured,msg,invalidate,stagi
     heading('What should the policy check?',nameOf(doc)+' · '+describe(modeOf(doc))+'. Keep the current settings or adjust them here.');
     if(p){
       const profiles=list(p['json-profiles']);
+      const advice=card('Recommended checks',p.enforcementMode==='blocking'?
+        'Review new block flags with representative traffic before staging. Include legitimate uploads and expected violations.':
+        'Review alarms in Transparent mode before enabling blocking. Compare the draft with known good and expected blocked requests.');
+      if(!profiles.length)advice.append(el('p','For JSON APIs, assign a profile to each endpoint before relying on body checks.'));
       const c=card('JSON endpoints',origin==='example'?'The original Orders profile allowed 6 array items. The next step compares your draft against four example requests.':'For an API, enter the path that receives JSON. Skip this if your application doesn’t use JSON.');
       function run(fn){return ()=>{apply?.();fn()}}
       for(const [i,x] of profiles.entries()){
@@ -406,7 +410,7 @@ export function wizard({$,el,work,traffic,live,show,secured,msg,invalidate,stagi
     traffic.useDraft();
     const demo=origin==='example';
     const [a,b]=work.pair();
-    live.enter(!demo&&origin!=='new');
+    live.enter(!demo&&!['new','pair'].includes(origin));
     heading(demo?'Test with saved traffic':'Test your policy',demo?'Run the four example requests against the original and your draft. You can also choose a sanitized capture.':
       a===b?'The draft and original are identical. You can check coverage now or go back and change a setting.':'Compare the original and draft on an isolated BIG-IP VE or use saved traffic for a local estimate.');
     const {doc,original}=work.state();
@@ -454,6 +458,18 @@ export function wizard({$,el,work,traffic,live,show,secured,msg,invalidate,stagi
       const summary=valid?report.cases.length+' requests · '+report.changed+' changed · '+report.review+' need review':'No current test results for this draft.';
       line(panel,'Local replay',summary,button(valid?'View results':'Test now',()=>go('test')));
       if(valid)panel.append(el('p','Estimated changes only. '+report.newBlocks+' new block flags and '+report.lostBlocks+' lost block flags. Confirm enforcement in a BIG-IP lab.'));
+      const verified=remote?.verdict==='PASS'&&remote.cleanup&&remote.restored&&!live.active();
+      const decision=live.active()?'Finish cleanup and purge traffic before staging.':
+        remote?.verdict==='FAIL'?'Replay failed. Review changed decisions and revise the draft.':
+        remote&&!verified?'Sandbox evidence is incomplete. Run the comparison again.':
+        alerts.some(x=>x.level==='Check')?'Resolve validation findings before staging.':
+        verified?'Sandbox checks passed. Review the proposed targets and policy name.':
+        valid?'Local estimate only. Check possible false positives and lost protection on a sandbox.':
+        'Untested draft. Run a comparison before staging.';
+      const readiness=card('Readiness for staging',decision);
+      if(required())readiness.append(el('p','Your administrator requires a recent sandbox PASS and verified purge for this draft.'));
+      if(valid)line(readiness,'Local impact',report.newBlocks+' potential new blocks · '+report.lostBlocks+' potential protection losses · '+report.review+' unresolved');
+      if(remote)line(readiness,'Sandbox impact',remote.cases.filter(x=>x.baseline.decision==='allow'&&x.candidate.decision==='block').length+' newly blocked · '+remote.cases.filter(x=>x.baseline.decision==='block'&&x.candidate.decision==='allow').length+' newly allowed · '+remote.gaps+' capture gaps');
       if(diff.length){
         const d=fold(panel,'View '+(diff.length>500?'500+':diff.length)+' field changes');
         for(const x of diff.slice(0,100)){
@@ -470,7 +486,7 @@ export function wizard({$,el,work,traffic,live,show,secured,msg,invalidate,stagi
       }
     }
     nav(()=>go(doc.xml?'protect':'test'));
-    footer.append(button('Save encrypted copy',()=>$('checkpoint').click()),button('Download '+(doc.xml?'XML':'JSON'),()=>$('exportDoc').click(),'primary'));
+    footer.append(button('Save on this browser',()=>work.saveLocal()),button('Save encrypted copy',()=>$('checkpoint').click()),button('Download '+(doc.xml?'XML':'JSON'),()=>$('exportDoc').click(),'primary'));
     const more=card('Next steps');
     if(doc.policy&&origin!=='example')line(more,'Optional staging','Select targets and confirm a separate plan. Studio sign-in is required for this step.',button('Review staging',()=>secured(()=>go('stage'))));
     line(more,'Work on another policy','Save a copy before you leave this draft.',button('Start over',reset));
@@ -490,7 +506,25 @@ export function wizard({$,el,work,traffic,live,show,secured,msg,invalidate,stagi
     $('welcome').hidden=true;pane.replaceChildren();footer.replaceChildren();
     const section=({test:'lab',stage:'fleet',device:'sources'})[to]||'guided';
     show(section);progress();
-    if(to==='device'){
+    if(to==='compare'){
+      heading('Test a policy change','Use two declarative JSON files for local testing. For live capture, start with the source BIG-IP.');
+      const c=card('Compare saved policies','Your files stay in this tab. The next step accepts HAR, NDJSON or JSON traffic.');
+      const inputs=ui('div','two');c.append(inputs);
+      const files=['Original policy','Modified policy'].map(title=>{
+        const f=el('input');f.type='file';f.accept='.json';field(inputs,title,f);return f;
+      });
+      const proceed=async()=>{
+        check(files.every(f=>f.files[0]),'Choose both JSON policies.');
+        const [base,next]=await Promise.all(files.map(f=>read(f.files[0])));
+        if(screen!=='compare'||!c.isConnected)return;
+        documentOf(base);documentOf(next);
+        if(!work.permit())return;
+        pending='pair';try{work.open(next,'Imported policy pair',base,false)}finally{pending=''}
+      };
+      const d=card('Capture from BIG-IP','Import the attached JSON policy, edit the draft, then select Capture from BIG-IP in Test.');
+      d.append(button('Connect to BIG-IP',()=>secured(()=>go('device'))));
+      nav(()=>go('start'),proceed,'Choose traffic');
+    }else if(to==='device'){
       heading('Select a BIG-IP policy','Connect using the management address, then choose a policy. Studio reads a copy over HTTPS.');
       nav(()=>go('start'));
     }else ({start,basics,protect:protection,test,review,stage})[to]();
@@ -503,7 +537,7 @@ export function wizard({$,el,work,traffic,live,show,secured,msg,invalidate,stagi
   function opened(){
     origin=pending||'import';
     pending='';traffic.clear();$('pair').value='draft';
-    if(active){go(origin==='new'?'protect':'basics');return}
+    if(active){go(origin==='pair'?'test':origin==='new'?'protect':'basics');return}
     screen='basics';show('work');
   }
   function advanced(id='work'){
@@ -531,6 +565,7 @@ export function wizard({$,el,work,traffic,live,show,secured,msg,invalidate,stagi
     work.clear();traffic.clear();origin='create';go('basics');
   });
   $('chooseDevice').onclick=guard(()=>secured(()=>go('device')));
+  $('chooseTest').onclick=guard(()=>go('compare'));
   $('chooseFile').onclick=()=>$('docFile').click();
   $('chooseDemo').onclick=guard(()=>openNew(samplePolicy(3),'example',samplePolicy(6)));
   $('switchView').onclick=guard(()=>active?advanced():resume());

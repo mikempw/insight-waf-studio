@@ -1,0 +1,63 @@
+{{- $n := .Values.network }}
+{{- $r := .Values.replay }}
+{{- $name := include "iw.name" . }}
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ $name }}
+spec:
+  podSelector: {matchLabels: {app: {{ $name }}}}
+  policyTypes: [Ingress, Egress]
+  {{- if .Values.ingress.enabled }}
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: {{ .Values.ingress.controllerNamespace | quote }}
+      ports: [{port: 8080, protocol: TCP}]
+  {{- else }}
+  ingress: []
+  {{- end }}
+  egress:
+    - to:
+        - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: kube-system}}
+      ports: [{port: 53, protocol: UDP}, {port: 53, protocol: TCP}]
+    {{- if .Values.studio.nvdSync }}
+    {{- range $ip := $n.nvdCIDRs }}
+    - to: [{ipBlock: {cidr: {{ $ip | quote }}}}]
+      ports: [{port: 443, protocol: TCP}]
+    {{- end }}
+    {{- end }}
+    {{- range $ip := $n.managementCIDRs }}
+    - to: [{ipBlock: {cidr: {{ $ip | quote }}}}]
+      ports: [{port: 443, protocol: TCP}]
+    {{- end }}
+    {{- if eq $r.mode "external" }}
+    {{- range $ip := $n.externalControllerCIDRs }}
+    - to: [{ipBlock: {cidr: {{ $ip | quote }}}}]
+      ports: [{port: 8443, protocol: TCP}]
+    {{- end }}
+    {{- else if eq $r.mode "managed" }}
+    - to: [{podSelector: {matchLabels: {app: {{ $name }}-replay}}}]
+      ports: [{port: 8443, protocol: TCP}]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ $name }}-replay
+spec:
+  podSelector: {matchLabels: {app: {{ $name }}-replay}}
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from: [{podSelector: {matchLabels: {app: {{ $name }}}}}]
+      ports: [{port: 8443, protocol: TCP}]
+    {{- range $ip := $n.applianceCIDRs }}
+    - from: [{ipBlock: {cidr: {{ $ip | quote }}}}]
+      ports: [{port: 6514, protocol: TCP}, {port: 9444, protocol: TCP}]
+    {{- end }}
+  egress:
+    {{- range $ip := concat $n.managementCIDRs $n.replayVIPCIDRs }}
+    - to: [{ipBlock: {cidr: {{ $ip | quote }}}}]
+      ports: [{port: 443, protocol: TCP}]
+    {{- end }}
+    {{- end }}

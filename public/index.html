@@ -30,12 +30,12 @@
     <div class="pickGrid">
       <button id="chooseDevice" class="pick">
         <span class="pickIcon"><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="7" rx="2"/><rect x="3" y="14" width="18" height="7" rx="2"/><path d="M7 6.5h1m-1 11h1M16 6.5h1m-1 11h1"/></svg></span>
-        <span><b>Connect to BIG-IP</b><span>Choose a policy from a device and edit a local copy.</span></span>
+        <span><b>Modify a policy</b><span>Connect to BIG-IP and edit a copy of an existing policy.</span></span>
         <span class="pickArrow" aria-hidden="true">→</span>
       </button>
-      <button id="chooseFile" class="pick">
+      <button id="chooseTest" class="pick">
         <span class="pickIcon"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 19V5a2 2 0 0 1 2-2h4l3 3h5a2 2 0 0 1 2 2v2M4 19l3-9h15l-3 9a2 2 0 0 1-2 1H5a1 1 0 0 1-1-1Z"/></svg></span>
-        <span><b>Open a file</b><span>Import JSON, XML or a saved Studio snapshot.</span></span>
+        <span><b>Test a policy change</b><span>Compare two JSON policies with saved traffic or replay a connected draft on a sandbox VE.</span></span>
         <span class="pickArrow" aria-hidden="true">→</span>
       </button>
       <button id="chooseNew" class="pick">
@@ -44,9 +44,18 @@
         <span class="pickArrow" aria-hidden="true">→</span>
       </button>
     </div>
+    <div class="actions startTools">
+      <button id="chooseFile">Open a file</button>
+      <button id="resumeLocal" hidden>Unlock saved draft</button>
+      <button id="forgetLocal" hidden>Remove saved draft</button>
+      <span class="quiet">JSON, XML or an encrypted Studio snapshot</span>
+    </div>
     <button id="chooseDemo" class="practice"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m10 8 6 4-6 4Z"/></svg><span><b>Try a guided example</b><span>See how changing a JSON limit affects four sample requests. No sign-in required.</span></span><span class="pickArrow" aria-hidden="true">→</span></button>
+    <div class="actions startTools">
+    <button id="cveOpen">CVE review</button>
+    <button id="setupStart">First-run setup</button>
     <button id="veStart">Set up sandbox VE</button>
-    <button id="checkRecovery">Replay status and recovery</button>
+    <button id="checkRecovery">Replay status and recovery</button></div>
     <p class="quiet">Connecting to a device is read-only. Nothing is staged or activated when you open a policy.</p>
   </div>
   <div id="guideBody"></div>
@@ -105,9 +114,9 @@
 <h2 id="sourceTitle">Add BIG-IP</h2>
 <p id="sourceIntro">Use the BIG-IP management interface on HTTPS port 443.</p>
 <fieldset id="sourceFields">
-<div id="sourceDetails">
+<datalist id="approvedHosts"></datalist><div id="sourceDetails">
 <div class="two">
-<label>Management address<input id="sourceHost" autocomplete="off" autocapitalize="none" placeholder="bigip.lab.example" maxlength="260"></label>
+<label>Management address<input id="sourceHost" list="approvedHosts" autocomplete="off" autocapitalize="none" placeholder="bigip.lab.example" maxlength="260"></label>
 <label>Display name (optional)<input id="sourceName" maxlength="80" placeholder="Chicago • Primary"></label>
 </div>
 <details id="sourceTLS"><summary>Private CA or self-signed certificate</summary>
@@ -214,6 +223,27 @@
 <div id="review" hidden><p id="targetSummary"></p><pre id="payload"></pre><label>Type the staged policy name<input id="confirm" autocomplete="off"></label><button id="stage" disabled>Confirm staging</button></div>
 </div></aside></div>
 </section>
+<dialog id="cveDialog" aria-labelledby="cveTitle">
+  <div class="actions"><h2 id="cveTitle">Application CVE review</h2><span class="spacer"></span><button id="cveClose">Close</button></div>
+  <p id="cveMode"></p>
+  <div id="cveAdmin" hidden><div class="actions">
+    <button id="cveScan">Import scan</button><button id="cveTemplate">Download scan template</button>
+    <button id="cveFeed">Import NVD JSON</button>
+    <input hidden id="cveFile" type="file" accept=".json">
+  </div></div>
+  <p id="cveStatus" role="status"></p>
+  <div class="actions"><label>Application or CVE<input id="cveQuery" type="search"></label>
+  <label>Show<select id="cveFilter"><option value="all">All findings</option><option value="active">Open or reopened</option><option value="kev">Known exploited</option><option value="review">Recheck</option><option value="fixed">Reported fixed</option></select></label>
+  <button id="cveRefresh">Refresh view</button><button id="cveExport">Export results</button></div>
+  <p id="cveSummary"></p><div id="cveRows"></div>
+  <div class="actions"><button id="cvePrev">Previous</button><button id="cveNext">Next</button></div>
+  <p class="quiet">This product uses data from the NVD API but is not endorsed or certified by the NVD. Fix status comes from imported reports. A WAF verdict cannot close a finding.</p>
+</dialog>
+<dialog id="setupDialog" aria-labelledby="setupTitle">
+  <div class="actions"><small id="setupStep"></small><span class="spacer"></span><button id="setupClose">Close</button></div>
+  <h2 id="setupTitle" tabindex="-1"></h2><div id="setupBody"></div>
+  <p class="bad" id="setupError" role="alert"></p><div class="actions" id="setupActions"></div>
+</dialog>
 <div id="guideActions" class="actions"></div></main><dialog id="workDialog"><form id="workForm" method="dialog"><h2 id="dialogTitle"></h2><div id="dialogBody"></div><p class="bad" role="alert" id="dialogError"></p><div class="actions"><button id="cancelWork" type="button">Cancel</button><button id="applyWork" class="primary">Save changes</button></div></form></dialog>
 <dialog id="veSetup" aria-labelledby="veTitle">
   <small>REPLAY LAB · SANDBOX ONLY</small>

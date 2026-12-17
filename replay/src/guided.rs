@@ -36,7 +36,7 @@ pub fn scope(c: &Value) -> Value {
             })
         })
         .collect();
-    json!({"scope":digest(&json!([p,c["safety"],c["simulators"],c["bind_ip"],d["management"]["target"],d["target"],d["provisioning"],c["ingestion"]["sandbox_virtual"]])),
+    json!({"scope":digest(&json!([p,c["safety"],c["simulators"],c["bind_ip"],c["worker_ip"],d["management"]["target"],d["target"],d["provisioning"],c["ingestion"]["sandbox_virtual"]])),
         "source":p["virtual"],"ip":p["management"]["target"]["ip"],"port":p["management"]["target"]["port"],
         "sandbox":c["ingestion"]["sandbox_virtual"],"ve":d["target"]["tls_name"],"routes":routes,"sample":p["sample_percent"]})
 }

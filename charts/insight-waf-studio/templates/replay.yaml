@@ -1,0 +1,76 @@
+{{- $r := .Values.replay }}
+{{- if eq $r.mode "managed" }}
+{{- $name := printf "%s-replay" (include "iw.name" .) }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector:
+    matchLabels: {app: {{ $name }}}
+  template:
+    metadata:
+      labels: {app: {{ $name }}}
+    spec:
+      {{- include "iw.pod" . | nindent 6 }}
+      nodeSelector: {{ toJson (mergeOverwrite (deepCopy $r.nodeSelector) (dict "kubernetes.io/os" "linux")) }}
+      terminationGracePeriodSeconds: 180
+      initContainers:
+        - name: initialize
+          {{- include "iw.container" . | nindent 10 }}
+          resources: {{ toJson $r.resources }}
+          command: ["node", "/app/initialize.mjs"]
+          volumeMounts:
+            - {name: seed, mountPath: /seed, readOnly: true}
+            - {name: data, mountPath: /var/lib/insight}
+      containers:
+        - name: replay
+          {{- include "iw.container" . | nindent 10 }}
+          resources: {{ toJson $r.resources }}
+          command: ["/app/replay/bin/insight-replay-linux-x86_64", "serve", "/var/lib/insight/live.config.json"]
+          env:
+            - {name: INSIGHT_OPERATOR_TOKEN_FILE, value: /run/certs/replay.token}
+            - {name: INSIGHT_PROD_TOKEN_FILE, value: /run/certs/source.token}
+            - {name: INSIGHT_SANDBOX_TOKEN_FILE, value: /run/certs/sandbox.token}
+          ports:
+            - {name: api, containerPort: 8443}
+            - {name: collector, containerPort: 6514}
+            - {name: simulator, containerPort: 9444}
+          readinessProbe:
+            tcpSocket: {port: api}
+            periodSeconds: 10
+          volumeMounts:
+            - {name: secrets, mountPath: /run/certs, readOnly: true}
+            - {name: data, mountPath: /var/lib/insight}
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: {{ default $name $r.storage.existingClaim }}
+        - name: seed
+          secret: {secretName: {{ $r.bootstrapSecret | quote }}, defaultMode: 288}
+        - name: secrets
+          secret: {secretName: {{ $r.runtimeSecret | quote }}, defaultMode: 288}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}
+spec:
+  selector: {app: {{ $name }}}
+  ports:
+    - {name: api, port: 8443, targetPort: api}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}-data
+  annotations: {{ toJson $r.dataServiceAnnotations }}
+spec:
+  type: ClusterIP
+  selector: {app: {{ $name }}}
+  ports:
+    - {name: collector, port: 6514, targetPort: collector}
+    - {name: simulator, port: 9444, targetPort: simulator}
+{{- end }}

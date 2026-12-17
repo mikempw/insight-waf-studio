@@ -33,3 +33,25 @@ export async function unseal(blob,password){
   }catch{throw Error('Check the passphrase and snapshot integrity.')}
   finally{clear?.fill(0)}
 }
+
+// Store one encrypted policy pair per browser origin. Keys never enter IndexedDB.
+export async function localDraft(action,data){
+  check(globalThis.indexedDB,'Browser storage is unavailable. Download an encrypted copy instead.');
+  return new Promise((resolve,reject)=>{
+    const req=indexedDB.open('studio-private',1);
+    req.onupgradeneeded=()=>req.result.createObjectStore('drafts');
+    req.onerror=()=>reject(req.error);
+    req.onsuccess=()=>{
+      const db=req.result;
+      try{
+        const tx=db.transaction('drafts',['save','remove'].includes(action)?'readwrite':'readonly');
+        const table=tx.objectStore('drafts');
+        const op=action==='save'?table.put(data,'pair'):action==='remove'?table.delete('pair'):
+          action==='exists'?table.count('pair'):table.get('pair');
+        tx.oncomplete=()=>resolve(op.result);
+        tx.onabort=()=>reject(tx.error||Error('Draft storage failed.'));
+      }catch(e){reject(e)}
+      finally{db.close()}
+    };
+  });
+}

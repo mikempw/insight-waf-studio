@@ -185,7 +185,7 @@ body:not(.guidedMode) :is(#guideHeader,#guideActions),.guidedMode nav,.guidedMod
 .pick b,.practice b{display:block;font-size:19px;letter-spacing:-.45px;font-weight:660;margin-bottom:7px}
 .pick b+span,.practice b+span{display:block;color:#53647b;font-size:14px;line-height:1.55;font-weight:400}
 .pickIcon{display:grid;place-items:center;width:48px;height:48px;border-radius:13px;background:#eaf0fb;color:#365c99;flex:none}
-#chooseFile .pickIcon{color:#00735e;background:#e1f5f0}
+#chooseTest .pickIcon{color:#00735e;background:#e1f5f0}
 #chooseNew .pickIcon{color:var(--red);background:#fcecef}
 :is(.pick,.practice) svg{width:26px;height:26px;stroke:currentColor;fill:none;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round;flex:none}
 .pickArrow{margin-top:auto;color:var(--red);font-size:22px;line-height:1}
@@ -324,3 +324,24 @@ body[data-role=auditor] :is(#chooseDevice,#run,#save,#plan,#sandboxStatus),
 body:is([data-role=analyst],[data-role=auditor]) #liveReplay{display:none}
 #status{max-width:210px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 @media(max-width:720px){header .bar{flex-wrap:wrap;min-height:60px;height:auto;padding-block:6px}#status{max-width:130px}#reports{padding:14px}}
+
+.startTools{margin:16px 0;gap:10px}
+.startTools .quiet{margin:0}
+#setupDialog{width:720px;max-width:94vw;max-height:92dvh;overflow:auto;overflow-wrap:anywhere}
+#setupTitle{outline:none;margin:14px 0;font-size:24px}
+#setupBody .two{align-items:start}
+#setupBody label{min-width:0}
+#setupBody .attest{grid-column:1/-1;display:flex;gap:12px;align-items:flex-start;font-weight:500}
+#setupBody pre{white-space:pre-wrap;word-break:break-word;font-size:13px}
+#setupBody .setupRow{padding:14px 0;border-top:1px solid var(--line)}
+#setupBody .setupRow p{margin:4px 0 0}
+#setupActions{border-top:1px solid var(--line);padding-top:16px;justify-content:flex-end}
+#setupError:empty{display:none}
+@media(max-width:620px){#setupDialog{padding:16px}#setupBody .two{grid-template-columns:1fr}.startTools .quiet{font-size:13px}}
+
+#cveDialog{width:920px;max-width:95vw;max-height:92dvh;overflow:auto;overflow-wrap:anywhere}
+#cveDialog h2{margin:0}
+#cveRows .setupRow{padding:14px 0;border-top:1px solid var(--line)}
+#cveRows p{margin:4px 0}
+#cveRows summary{cursor:pointer;font-size:14px}
+#cveRows{margin-bottom:16px}
