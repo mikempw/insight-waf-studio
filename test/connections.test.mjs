@@ -89,3 +89,49 @@ test('signature review checks ownership, export digest, stable metadata and boun
   const result=await run();assert.equal(result.count,1);assert.equal(result.total,2);
   for(issue of ['overflow','partial','changed','expired'])await assert.rejects(run(),/20,000|Incomplete|changed|expired/);
 });
+
+test('certificate confirmation is single-use and bound to owner, endpoint, resolved address and lifetime',async t=>{
+  t.mock.timers.enable({apis:['Date'],now:1000});
+  let ip='192.0.2.1',inDate=true,logins=0;
+  const c=connector({read:()=>[],write:()=>assert.fail(),resolve:async()=>ip,
+    inspect:async()=>({info:{fingerprint:'AA',trusted:false},inDate,pem:'public certificate'}),
+    send:async()=>{logins++;throw Error('denied')}});
+  const run=(op,b,owner='one')=>c.action(op,b,owner,()=>true);
+  const host=address.host;
+  const ticket=async()=>({ticket:(await run('probe',{host})).ticket,fingerprint:'AA'});
+  const first=await ticket();
+  await assert.rejects(run('connect',{...address,trust:first},'other'),/confirmation/);
+  await assert.rejects(run('connect',{...address,trust:first,host:'other.test'}),/confirmation/);
+  const moved=await ticket();ip='192.0.2.2';
+  await assert.rejects(run('connect',{...address,trust:moved}),/confirmation/);
+  const expired=await ticket();t.mock.timers.tick(120001);
+  await assert.rejects(run('connect',{...address,trust:expired}),/confirmation/);
+  const old=await ticket();c.logout('one');
+  await assert.rejects(run('connect',{...address,trust:old}),/confirmation/);
+  const stale=await ticket();await ticket();
+  await assert.rejects(run('connect',{...address,trust:stale}),/confirmation/);
+  assert.equal(logins,0);
+  const trust=await ticket();
+  await assert.rejects(run('connect',{...address,trust}),/denied/);
+  await assert.rejects(run('connect',{...address,trust}),/confirmation/);
+  assert.equal(logins,1);
+  inDate=false;
+  assert.equal((await run('probe',{host})).ticket,undefined);
+});
+
+test('diagnostics separate DNS, TCP, TLS, sign-in and WAF failures and omit upstream details',async()=>{
+  const {host}=address;
+  let requests=0;
+  for(const [step,code,hint] of [['host','ENOTFOUND',/DNS/],['tcp','ETIMEDOUT',/compose.wsl-host.yaml/],
+    ['tcp','ECONNREFUSED',/refused/],['tls','ETIMEDOUT',/TLS/],['tls','ERR_SSL_WRONG_VERSION_NUMBER',/TLS/],
+    ['auth','ABORT_ERR',/sign-in/],['policies','ABORT_ERR',/management request/]]){
+    const fail=()=>{throw Object.assign(Error('secret error'),{step,code})};
+    const c=connector({read:()=>[],write:()=>assert.fail(),resolve:step==='host'?fail:async()=>'192.0.2.1',inspect:fail,
+      send:async()=>{requests++;fail()}});
+    const login=step==='auth'||step==='policies';
+    const input=step==='auth'?{host,user:'reader',password:'secret'}:step==='policies'?address:{host};
+    await assert.rejects(c.action(login?'connect':'probe',input,'owner',()=>true),
+      e=>e.step===step&&hint.test(e.message)&&!e.message.includes('secret'));
+  }
+  assert.equal(requests,2);
+});

@@ -58,7 +58,7 @@ async function api(path,obj={},operator=''){
   else if(path==='session'&&r.ok)$('storageAlert').hidden=true;
   const data=await r.json();
   if(r.status===401 && !operator && path!=='session')signOut(true);
-  check(r.ok,data.error||'Request failed');
+  if(!r.ok)throw Object.assign(Error(data.error||'Request failed'),{step:data.step});
   return data;
 }
 async function refresh(){

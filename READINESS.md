@@ -1,6 +1,6 @@
-# RC.12 readiness and emergency recovery
+# RC.12.1 readiness and emergency recovery
 
-Use Studio 1.0.0-rc.12 with Replay 0.15.0. Use one standalone source or explicitly register a manual-sync active/standby lab pair with a separate standalone VE. See [RC.12](RC12.md) for required safeguards and unsupported topologies. Keep production activation separate.
+Use Studio 1.0.0-rc.12.1 with Replay 0.15.0. Use one standalone source or explicitly register a manual-sync active/standby lab pair with a separate standalone VE. See [RC.12.1](RC12.md) for required safeguards and unsupported topologies. Keep production activation separate.
 
 ## Upgrade
 

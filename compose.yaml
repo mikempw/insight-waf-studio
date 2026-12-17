@@ -1,6 +1,6 @@
 services:
   studio:
-    image: insight-waf-studio:1.0.0-rc.12
+    image: insight-waf-studio:1.0.0-rc.12.1
     build: .
     environment:
       ALLOW_NVD_SYNC: "${ALLOW_NVD_SYNC:-no}"

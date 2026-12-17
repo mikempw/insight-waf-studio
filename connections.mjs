@@ -2,6 +2,7 @@
 // staging methods, credential files or caller-controlled iControl paths.
 import {describe} from './compatibility.mjs';
 import {inventory} from './public/coverage.mjs';
+import tls from 'node:tls';
 import https from 'node:https';
 import {lookup} from 'node:dns/promises';
 import {isIPv4} from 'node:net';
@@ -49,14 +50,59 @@ export async function resolveHost(host,resolve=lookup){
   return address;
 }
 
-function failure(e){
+const pinError='Certificate verification failed for the saved or approved fingerprint. Check for a certificate change or expiry. Verify any replacement independently before registering it.';
+function diagnose(e,step,pinned){
   const code=e.code||'';
-  if(/CERT|TLS|SELF_SIGNED|ISSUER|VERIFY|SSL|PEM/.test(code))
-    return 'Certificate verification failed. Check the management certificate DNS name, expiry and trusted PEM chain.';
+  if(/CERT|SELF_SIGNED|ISSUER|VERIFY|PEM/.test(code))
+    return ['tls',pinned?pinError:'Certificate verification failed. Check the management certificate name, expiry and trusted PEM chain.'];
+  if(/TLS|SSL/.test(code))step='tls';
   if(['ENOTFOUND','EAI_AGAIN','ENODATA'].includes(code))
-    return 'Docker could not resolve the hostname. Try the management IPv4 address and certificate DNS name.';
-  if(code==='ABORT_ERR'||code==='ETIMEDOUT')return 'BIG-IP timed out. Check the management network and retry.';
-  return 'Connection failed. Check Docker routing and management HTTPS on TCP 443.';
+    return ['host','Studio could not resolve the hostname. Check DNS from the container or use the management IPv4 address.'];
+  if(code==='ECONNREFUSED')return ['tcp','TCP 443 refused the connection. Check the management address, HTTPS listener and firewall.'];
+  if(['ENETUNREACH','EHOSTUNREACH'].includes(code))step='tcp';
+  if(step==='tcp')return [step,'Studio cannot reach management TCP 443. Check routing and firewall rules. On WSL2, if only Docker bridge traffic fails, try the compose.wsl-host.yaml override.'];
+  if(step==='tls')return [step,'TCP 443 connected but TLS did not complete. Check the management HTTPS service and TLS 1.2 or later.'];
+  if(code==='ABORT_ERR'||code==='ETIMEDOUT')return [step,'BIG-IP timed out during '+(step==='auth'?'sign-in':'the management request')+'. Check iControl REST availability.'];
+  return [step,'Connection failed. Check the management network and iControl REST service.'];
+}
+
+// This socket only reads the peer certificate. Never write application data or
+// pass the socket to the REST client. Authentication always uses a new, verified connection.
+function inspectCertificate(p,address){
+  return new Promise((resolve,reject)=>{
+    let step='tcp',tcpMs;
+    const start=performance.now();
+    const socket=tls.connect({host:address,port:443,servername:isIPv4(p.tlsName)?undefined:p.tlsName,
+      minVersion:'TLSv1.2',ca:p.ca||undefined,rejectUnauthorized:false});
+    const timer=setTimeout(()=>socket.destroy(Object.assign(Error(),{code:'ETIMEDOUT'})),8000);
+    const fail=e=>reject(Object.assign(e,{step}));
+    socket.once('connect',()=>{step='tls';tcpMs=Math.round(performance.now()-start)});
+    socket.once('error',fail);
+    socket.once('close',()=>{
+      clearTimeout(timer);
+      fail(Object.assign(Error(),{code:'ECONNRESET'}));
+    });
+    socket.once('secureConnect',()=>{
+      try{
+        const cert=socket.getPeerX509Certificate();
+        check(cert,'BIG-IP did not present a certificate.');
+        const now=Date.now();
+        const inDate=cert.validFromDate<=now&&now<=cert.validToDate;
+        const fingerprint=cert.fingerprint256;
+        const named=!tls.checkServerIdentity(p.tlsName,socket.getPeerCertificate());
+        const trusted=inDate&&(p.fingerprint?fingerprint===p.fingerprint:socket.authorized&&named);
+        const reason=!inDate?'Certificate expired or not yet valid. Check the appliance certificate and Studio clock.':
+          trusted?'':p.fingerprint?pinError:!named?'Certificate name does not match the management identity.':
+          'The certificate chain is not trusted by Studio.';
+        const commonName=String(cert.toLegacyObject().subject?.CN||'No common name')
+          .replace(/[\x00-\x1f\x7f\u202a-\u202e\u2066-\u2069]/g,'').slice(0,160);
+        resolve({pem:cert.toString(),inDate,info:{address,tcpMs,handshakeMs:Math.round(performance.now()-start)-tcpMs,
+          commonName,fingerprint,expires:cert.validToDate.toISOString(),
+          protocol:socket.getProtocol(),trusted,reason}});
+      }catch(e){fail(e)}
+      finally{socket.destroy()}
+    });
+  });
 }
 
 function request(p,address,path,auth,body){
@@ -72,6 +118,8 @@ function request(p,address,path,auth,body){
     const req=https.request({hostname:p.tlsName,port:443,family:4,
       lookup:(_host,_options,done)=>done(null,address,4),
       ca:p.ca||undefined,minVersion:'TLSv1.2',rejectUnauthorized:true,agent:false,
+      ...(p.fingerprint?{allowPartialTrustChain:true,checkServerIdentity:(_host,cert)=>
+        cert.fingerprint256===p.fingerprint?undefined:Object.assign(Error(pinError),{code:'CERT_PIN_MISMATCH'})}:{}),
       method:data?'POST':'GET',headers,path,signal:AbortSignal.timeout(15000)},res=>{
       const chunks=[];
       let bytes=0;
@@ -84,13 +132,19 @@ function request(p,address,path,auth,body){
       res.on('end',()=>{
         const status=res.statusCode;
         if(status===401)return reject(Object.assign(Error(auth?'BIG-IP token expired or invalid. Reconnect to the device.':'BIG-IP sign-in failed. Check your local account or use an iControl REST token.'),{expired:true}));
+        if(status===403&&!auth)return reject(Error('BIG-IP denied sign-in. Check iControl REST access for this account.'));
         if(status===403)return reject(Error('BIG-IP denied access. Verify ASM policy, export and signature read permissions.'));
         if(status<200||status>=300)return reject(Error('BIG-IP returned HTTP '+status+'. Check iControl REST and ASM provisioning.'));
         try{resolve(JSON.parse(Buffer.concat(chunks).toString()))}
         catch{reject(Error('Expected a JSON response from the BIG-IP management interface.'))}
       });
     });
-    req.on('error',reject);
+    let transport='tcp';
+    req.on('socket',socket=>{
+      socket.once('connect',()=>{transport='tls'});
+      socket.once('secureConnect',()=>{transport=undefined});
+    });
+    req.on('error',e=>reject(Object.assign(e,{step:transport})));
     req.end(data);
   });
 }
@@ -189,36 +243,67 @@ async function signatureReport(session,policy,scope,valid){
   return {...result,evidence:createHash('sha256').update(JSON.stringify(result)).digest('hex'),count:result.matches.length};
 }
 
-export function connector({read,write,resolve=resolveHost,send=request}){
-  const active=new Map();
+export function connector({read,write,resolve=resolveHost,send=request,inspect=inspectCertificate}){
+  const active=new Map(),previews=new Map();
   let busy=false;
   function prune(){
+    for(const [owner,s] of previews)if(s.until<=Date.now())previews.delete(owner);
     for(const [key,s] of active)if(s.until<=Date.now())active.delete(key);
   }
   const keyOf=(owner,id)=>owner+':'+id;
   function summaries(owner){
     prune();
-    return read().map(({id,name,host,tlsName,ca})=>({id,name,host,tlsName,customCA:!!ca,
+    return read().map(({id,name,host,tlsName,ca,fingerprint})=>({id,name,host,tlsName,customCA:!!ca&&!fingerprint,fingerprint,
       connected:active.has(keyOf(owner,id))}));
   }
   function logout(owner){
+    previews.delete(owner);
     for(const [k,s] of active)if(s.owner===owner)active.delete(k);
   }
   async function action(op,b,owner,valid,scope){
     prune();
     check(!busy,'A device operation is in progress. Try again shortly.');
     busy=true;
-    let key=keyOf(owner,b.id);
+    let key=keyOf(owner,b.id),step='host',pinned=false;
     try{
       const saved=read().find(x=>x.id===b.id);
-      if(op==='connect'){
+      if(op==='connect'||op==='probe'){
         check(!b.id||saved,'Unknown BIG-IP. Refresh the device list.');
+        if(op==='probe')previews.delete(owner);
         const p=saved||profile(b);
         if(!saved){
           check(!read().some(x=>x.host===p.host),'This management address is already saved. Select Reconnect.');
           check(read().length<50,'Remove an unused device before adding another.');
         }
+        check(op!=='probe'||!['password','token','user','trust'].some(k=>Object.hasOwn(b,k)),'Check the connection without credentials.');
         const address=await resolve(p.host);
+        check(valid(),'Studio session expired.');
+        step='tls';
+        pinned=!!p.fingerprint;
+        if(pinned)check(p.ca&&new X509Certificate(p.ca).fingerprint256===p.fingerprint,pinError);
+        if(op==='probe'){
+          const {info,inDate,pem}=await inspect(p,address);
+          check(valid(),'Studio session expired.');
+          if(!saved&&!p.ca&&inDate&&!info.trusted){
+            const ticket=randomUUID();
+            previews.set(owner,{ticket,address,host:p.host,tlsName:p.tlsName,pem,
+              fingerprint:info.fingerprint,until:Date.now()+120000});
+            return {certificate:info,ticket};
+          }
+          return {certificate:info};
+        }
+        if(b.trust!==undefined){
+          const preview=previews.get(owner);
+          previews.delete(owner);
+          check(!saved&&!p.ca&&preview&&preview.until>Date.now()&&preview.host===p.host&&
+            preview.tlsName===p.tlsName&&preview.address===address&&preview.ticket===b.trust?.ticket&&
+            preview.fingerprint===b.trust?.fingerprint,'Certificate confirmation expired or changed. Check the connection again.');
+          p.ca=preview.pem;
+          p.fingerprint=preview.fingerprint;
+          pinned=true;
+        }
+        check(valid(),'Studio session expired.');
+        step='auth';
         let token=b.token,ttl=1200;
         if(!token){
           check(typeof b.user==='string' && b.user.trim() && b.user.length<=256 &&
@@ -232,6 +317,7 @@ export function connector({read,write,resolve=resolveHost,send=request}){
         check(validToken(token),'No valid BIG-IP token. Check the login method.');
         const until=Date.now()+Math.max(1,Math.min(36000,ttl))*1000;
         const call=(path,body)=>send(p,address,path,token,body);
+        step='policies';
         const rows=await list(call);
         check(valid() && until>Date.now(),'Session expired. Sign in again.');
         const id=saved?.id||randomUUID();
@@ -240,6 +326,7 @@ export function connector({read,write,resolve=resolveHost,send=request}){
         active.set(key,{id,owner,until,call,rows,address});
         return {id,rows};
       }
+      pinned=!!saved?.fingerprint;
       check(saved,'Device no longer saved. Refresh the page.');
       if(op==='forget'){
         write(read().filter(x=>x.id!==b.id));
@@ -277,8 +364,10 @@ export function connector({read,write,resolve=resolveHost,send=request}){
       return result;
     }catch(e){
       if(e.expired)active.delete(key);
-      if(e.code)throw Error(failure(e));
-      throw e;
+      step=e.step||(e.expired?'auth':step);
+      const [stage,message]=e.code?diagnose(e,step,pinned):[step,e.message];
+      if(stage==='tls'&&pinned&&e.code)active.delete(key);
+      throw Object.assign(e.code?Error(message):e,{step:stage});
     }finally{busy=false}
   }
   function match(owner,original,ip){

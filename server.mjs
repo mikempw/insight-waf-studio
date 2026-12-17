@@ -138,7 +138,7 @@ async function action(path,b,owner,who) {
   if(path.startsWith('/api/bigip/')){
     check(owner && validSession(owner),'Sign in to Studio to manage device connections.');
     const op=path.slice('/api/bigip/'.length);
-    check(!access.enterprise||op!=='connect'||env.MANAGEMENT_FILE,'Configure the approved management inventory before connecting.');
+    check(!access.enterprise||!['connect','probe'].includes(op)||env.MANAGEMENT_FILE,'Configure the approved management inventory before connecting.');
     let scope;
     if(op==='coverage'){
       const cves=new Set((db.findings??[]).filter(r=>r.application===b.application&&r.deployment===b.deployment).map(r=>r.cve));
@@ -319,7 +319,8 @@ const server=http.createServer(async(req,res)=>{
     catch(e){
       logAction('failed');
       if(storageFailed&&!emergency)return send(503,{error:'Storage failure. Verify the last change before retrying.'});
-      return send(400,{error:e.code || e instanceof TypeError || e instanceof SyntaxError ? 'Operation failed. Check input and local configuration.' : e.message});
+      const step=['bigip/probe','bigip/connect'].includes(op)&&['host','tcp','tls','auth','policies'].includes(e.step)?e.step:undefined;
+      return send(400,{step,error:e.code || e instanceof TypeError || e instanceof SyntaxError ? 'Operation failed. Check input and local configuration.' : e.message});
     }
     if(op==='logout')access.setCookie(res,null);
     if(!['state','sandbox/status','sandbox/guided-status','sandbox/ve-status','bigip/devices'].includes(op)||output.reported)

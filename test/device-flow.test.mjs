@@ -4,6 +4,7 @@ import {DatabaseSync} from 'node:sqlite';
 import ready from './readiness.cjs';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
+import tls from 'node:tls';
 import https from 'node:https';
 import http from 'node:http';
 import {once} from 'node:events';
@@ -12,7 +13,7 @@ import {join} from 'node:path';
 import {tmpdir} from 'node:os';
 import {mkdtempSync,readFileSync,rmSync,writeFileSync} from 'node:fs';
 import {sha} from '../fleet.mjs';
-import {randomBytes} from 'node:crypto';
+import {randomBytes,X509Certificate} from 'node:crypto';
 
 test('Studio login, trusted HTTPS device login, list, inline export, reconnect and forget',async t=>{
   const dir=mkdtempSync(join(tmpdir(),'studio-test-'));
@@ -71,11 +72,18 @@ test('Studio login, trusted HTTPS device login, list, inline export, reconnect a
     reply(400,{});
   });
   appliance.listen(0,'127.0.0.1');await once(appliance,'listening');
-  const original=https.request;
+  const original=https.request,connect=tls.connect;
+  tls.connect=(options,...args)=>{
+    if(options.host==='192.0.2.8'&&options.rejectUnauthorized===false){
+      assert.equal(options.port,443);
+      return connect({...options,host:'127.0.0.1',port:appliance.address().port},...args);
+    }
+    return connect(options,...args);
+  };
   const origListen=http.Server.prototype.listen;
   let server;
   t.after(()=>{
-    https.request=original;
+    https.request=original;tls.connect=connect;
     http.Server.prototype.listen=origListen;
     server?.close();appliance.close();
     rmSync(dir,{recursive:true,force:true});
@@ -85,6 +93,12 @@ test('Studio login, trusted HTTPS device login, list, inline export, reconnect a
       assert.equal(opts.hostname,'localhost');
       const [params,cb]=rest;
       return original({...params,hostname:'127.0.0.1',port:appliance.address().port,servername:'lab.example.test'},cb);
+    }
+    if(opts.hostname==='192.0.2.8'){
+      assert.equal(opts.rejectUnauthorized,true);
+      assert.equal(opts.ca.trim(),ca.trim());
+      assert.equal(typeof opts.checkServerIdentity,'function');
+      return original({...opts,hostname:'127.0.0.1',port:appliance.address().port},...rest);
     }
     assert.equal(opts.hostname,'lab.example.test');
     assert.equal(opts.port,443);
@@ -113,9 +127,18 @@ test('Studio login, trusted HTTPS device login, list, inline export, reconnect a
   await api('bigip/devices',{},401);
   session=(await api('session')).session;
   const details={host:'192.0.2.8',tlsName:'lab.example.test',user:'reader',password};
-  assert.match((await api('bigip/connect',details,400)).error,/Certificate/);
+  const host=details.host,tlsName=details.tlsName;
+  await api('bigip/probe',details,400);
+  assert.equal((await api('bigip/probe',{host,tlsName,ca})).certificate.trusted,true);
+  const wrong=await api('bigip/probe',{host,ca});
+  assert.equal(wrong.certificate.trusted,false);
+  assert(!wrong.ticket);
+  const blocked=await api('bigip/connect',details,400);
+  assert.match(blocked.error,/Certificate/);assert.equal(blocked.step,'tls');
   assert.equal(paths.length,0);
-  assert.match((await api('bigip/connect',{...details,ca,password:'bad'},400)).error,/sign-in failed/);
+  const denied=await api('bigip/connect',{...details,ca,password:'bad'},400);
+  assert.match(denied.error,/sign-in failed/);assert.equal(denied.step,'auth');
+  assert.equal((await api('bigip/connect',{host,tlsName,ca,token:'invalid'},400)).step,'auth');
   const {id,rows}=await api('bigip/connect',{...details,ca});
   assert.equal(rows[0].name,'portal');
   const preview=(await api('bigip/compatibility',{id})).summary;
@@ -163,6 +186,45 @@ test('Studio login, trusted HTTPS device login, list, inline export, reconnect a
   assert.equal((await api('bigip/devices')).sources[0].connected,false);
   await api('bigip/forget',{id});
   assert.deepEqual((await api('bigip/devices')).sources,[]);
+  // An IP with an untrusted certificate for a different DNS name.
+  const before=paths.length;
+  const inspect=async()=>{
+    const {ticket,certificate,sources}=await api('bigip/probe',{host});
+    assert.equal(certificate.address,host);
+    assert(certificate.tcpMs>=0&&certificate.handshakeMs>=0);
+    assert(ticket);assert(!certificate.trusted);assert.deepEqual(sources,[]);
+    assert.equal(certificate.fingerprint,new X509Certificate(ca).fingerprint256);
+    assert(!JSON.stringify(certificate).includes('BEGIN CERTIFICATE'));
+    return {ticket,fingerprint:certificate.fingerprint};
+  };
+  const first=await inspect();
+  await api('bigip/connect',{host,token:deviceToken,trust:{...first,fingerprint:'bad'}},400);
+  await api('bigip/connect',{host,token:deviceToken,trust:first},400);
+  const trust=await inspect();
+  assert.equal(paths.length,before);
+  const pinned=await api('bigip/connect',{host,user:'reader',password,trust});
+  assert.equal(pinned.sources[0].fingerprint,trust.fingerprint);
+  assert(!JSON.stringify(pinned).includes('BEGIN CERTIFICATE'));
+  const saved={id:pinned.id};
+  await api('bigip/disconnect',saved);
+  assert.equal((await api('bigip/probe',saved)).certificate.trusted,true);
+  await api('bigip/connect',{...saved,token:deviceToken});
+  // Even a new certificate signed by the old trusted key must fail before any HTTP.
+  const replacement=join(dir,'new.pem'),csr=join(dir,'new.csr');
+  execFileSync('openssl',['req','-new','-key',key,'-subj','/CN=changed.test','-out',csr],{stdio:'ignore'});
+  execFileSync('openssl',['x509','-req','-in',csr,'-CA',cert,'-CAkey',key,'-set_serial','2','-days','1','-out',replacement],{stdio:'ignore'});
+  appliance.setSecureContext({cert:readFileSync(replacement),key:readFileSync(key)});
+  const count=paths.length;
+  const rotated=await api('bigip/probe',saved);
+  assert(!rotated.certificate.trusted&&!rotated.ticket);
+  assert.match(rotated.certificate.reason,/fingerprint/);
+  assert.match((await api('bigip/list',saved,400)).error,/fingerprint/);
+  assert.equal((await api('bigip/devices')).sources[0].connected,false);
+  const changed=await api('bigip/connect',{...saved,user:'reader',password},400);
+  assert.equal(changed.step,'tls');assert.match(changed.error,/fingerprint/);
+  await api('bigip/connect',{...saved,token:deviceToken,trust},400);
+  assert.equal(paths.length,count);
+  appliance.setSecureContext({cert:ca,key:readFileSync(key)});
   // Simulate an out-of-process audit edit during an active job.
   pending=true;
   const db=new DatabaseSync(join(dir,'audit.sqlite'));

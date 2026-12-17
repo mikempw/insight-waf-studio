@@ -1,6 +1,10 @@
-# Insight WAF Policy Studio 1.0.0-rc.12
+# Insight WAF Policy Studio 1.0.0-rc.12.1
 
 Release candidate for BIG-IP ASM and Advanced WAF. The Docker build includes the Node 24 service, locked schema validation dependencies and Rust 0.15.0 controller. For source tests run npm ci --ignore-scripts first. This is an independent tool. It does not require an Insight instance. Use an isolated lab for device validation. See [Release checks](RELEASE-CHECKS.md) for evidence and outstanding work.
+
+## RC.12.1 connection checks
+
+Choose **Modify a policy → Check connection** before entering BIG-IP credentials. Inspect the resolved address, TCP and TLS timings and certificate fingerprint. For a self-signed VE, verify and pin the exact certificate in the wizard. The [connection guide](RC12.1.md) includes the opt-in WSL2 host networking override, upgrade steps and troubleshooting.
 
 ## RC.12 appliance compatibility
 
@@ -116,7 +120,7 @@ docker compose up --build -d
 docker compose logs studio
 ```
 
-The earlier preassembled Linux x86-64 archive below runs rc.3. Build rc.12 from source for guided capture and use the matching controller.
+The earlier preassembled Linux x86-64 archive below runs rc.3. Build rc.12.1 from source for guided capture and use the matching controller.
 
 ```sh
 docker load -i insight-waf-studio-1.0.0-rc.3-linux-amd64.tar.gz
@@ -132,14 +136,14 @@ Compose users who already loaded the image can run `docker compose up -d --no-bu
 
 Use the standard Compose service. Device discovery needs no scripts, extra containers or inventory files.
 
-1. Choose **Connect to BIG-IP** and sign in to Studio. The operator token comes from the current Studio logs, or your existing operator token file for a configured lab.
+1. Choose **Modify a policy** and sign in to Studio. The operator token comes from the current Studio logs, or your existing operator token file for a configured lab.
 2. Use the **Add BIG-IP** form. Enter the management DNS name or IPv4 address. Optionally enter a friendly label. The device must be reachable from Docker on TCP 443.
-3. For a private CA or self-signed certificate, expand **Private CA or self-signed certificate** and select a trusted PEM file, up to 48 KiB. Verify your trust anchor independently. Never upload a private key. When connecting by IP to a certificate issued to a DNS name, enter the matching name in **Certificate DNS name**.
+3. Select **Check connection**. For a self-signed device, compare the full SHA-256 fingerprint with an independently trusted record before confirming it. For a private CA, expand **Advanced trust settings** and select a trusted PEM file, up to 48 KiB. Verify your trust anchor independently. Never upload a private key. When connecting by IP to a certificate issued to a DNS name, enter the matching name in **Certificate DNS name**.
 4. Use a local BIG-IP account with permission to list and export ASM policies, or select **iControl REST token**. Select **Test & connect**. Studio verifies TLS and reads the policy list before saving the device.
 5. Filter by policy name or partition, select XML or declarative JSON, then choose **Open in editor**. Studio requests an inline export from BIG-IP. A successful copy opens in **Basics** or, if using Advanced tools, in **Policy workspace**. Review edits and download the copy. If your release does not support the inline format, try the alternate format or a local file.
 6. **Disconnect** drops this session's device token from Studio. **Reconnect** requests fresh credentials. **Forget** removes the saved profile from Studio for all operators. None of these actions deletes a policy on BIG-IP.
 
-The service stores the name, management address, certificate DNS name and optional public CA bundle in the data volume. Studio does not persist device passwords, device tokens, device policy lists or inline exports. Device tokens stay in server memory and are scoped to a Studio session. Reconnect after device token expiry, Studio sign-out or a server restart. Disconnecting does not revoke an externally issued token on the appliance. Sign out before leaving a shared workstation.
+The service stores the name, management address, certificate DNS name and optional public CA bundle or pinned public certificate and fingerprint in the data volume. Studio does not persist device passwords, device tokens, device policy lists or inline exports. Device tokens stay in server memory and are scoped to a Studio session. Reconnect after device token expiry, Studio sign-out or a server restart. Disconnecting does not revoke an externally issued token on the appliance. Sign out before leaving a shared workstation.
 
 The **BIG-IP devices** workflow supports login, policy discovery, read-only compatibility checks, signature review and export tasks. It never activates or stages a policy. Existing **Distribution** settings are independent. Replay lab uses independent local files or the optional sandbox controller. The swap requirement for the Rust lab does not affect BIG-IP connections.
 

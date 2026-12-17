@@ -4,7 +4,7 @@ import {check} from './public/policy.mjs';
 
 const roles=['admin','operator','analyst','auditor'];
 const publicActions=['session','logout','state'];
-const analyze=['save','replay','plan','work-plan','bigip/devices','bigip/connect','bigip/disconnect','bigip/coverage','bigip/compatibility','bigip/list','bigip/export'];
+const analyze=['save','replay','plan','work-plan','bigip/devices','bigip/probe','bigip/connect','bigip/disconnect','bigip/coverage','bigip/compatibility','bigip/list','bigip/export'];
 const operate=['stage','work-stage',...['status','review','test','guided-status','guided-review','guided-start','guided-stop','guided-run','guided-purge','guided-cancel','guided-emergency','guided-recover'].map(k=>'sandbox/'+k)];
 const admin=['cve/mappings','cve/feed','cve/scan','setup/status','bigip/forget','sandbox/ve-preview','sandbox/ve-apply','sandbox/ve-status'];
 const known=new Set([...publicActions,...analyze,...operate,...admin,'cve/status','audit/report']);
@@ -18,7 +18,7 @@ export function allowed(role,op,body){
   if(publicActions.includes(op)||role==='admin')return true;
   if(op==='audit/report')return role==='auditor';
   if(role==='auditor')return false;
-  if(op==='bigip/connect'&&!body?.id)return false;
+  if(['bigip/connect','bigip/probe'].includes(op)&&!body?.id)return false;
   return analyze.includes(op)||role==='operator'&&operate.includes(op);
 }
 export function readSecret(path){

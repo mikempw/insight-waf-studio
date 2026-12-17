@@ -1,4 +1,4 @@
-# Release checks for Studio 1.0.0-rc.12
+# Release checks for Studio 1.0.0-rc.12.1
 
 Use this build for an isolated evaluation. Production approval remains open.
 
@@ -6,7 +6,8 @@ Use this build for an isolated evaluation. Production approval remains open.
 
 | Check | Evidence |
 | --- | --- |
-| Node 24 | 74 automated tests passed, including a loopback HTTPS device fixture, both export formats, reference resolution and altered snapshots |
+| Node 24 | 76 automated tests passed, including a loopback HTTPS device fixture, both export formats, reference resolution and altered snapshots |
+| RC.12.1 | [Connection guide](RC12.1.md) covers WSL2 and certificate verification. Compose 2.40.3 rendered the base, restricted and sandbox overlays. Local HTTPS tests exercised rejection before HTTP after certificate rotation, pin consent and saved profiles. Rehearsed upgrade and backup recovery from RC.12. Live Docker, WSL and appliance checks remain open. |
 | RC.12 | [Compatibility and HA guide](RC12.md) covers read-only compatibility, manual-sync pair fixtures, interruption and ownership drift, larger uploads, version-pinned schema validation and staged re-export comparison. |
 | RC.11 | [Signature review and upgrade checks](RC11.md) cover authenticated inventory against a mock HTTPS appliance, stale and incomplete evidence, a mobile draft preview, local backup recovery and 24 Helm resources across four rendered profiles. |
 | RC.10 | [Wizard and deployment checks](RC10.md) cover configuration generation, encrypted resume, policy comparison, CVE evidence, a staging requirement, and Helm validation. |

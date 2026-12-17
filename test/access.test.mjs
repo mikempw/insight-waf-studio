@@ -24,6 +24,8 @@ test('role checks default deny and reserve administrative and audit operations',
     assert.equal(allowed(role,'audit/report'),['admin','auditor'].includes(role));
     assert.equal(allowed(role,'sandbox/ve-apply'),role==='admin');
     assert.equal(allowed(role,'bigip/connect',{}),role==='admin');
+    assert.equal(allowed(role,'bigip/probe',{}),role==='admin');
+    assert.equal(allowed(role,'bigip/probe',{id:'saved'}),['admin','operator','analyst'].includes(role));
     assert.equal(allowed(role,'bigip/export'),['admin','analyst','operator'].includes(role));
     assert.equal(allowed(role,'sandbox/guided-emergency'),['admin','operator'].includes(role));
   }
@@ -102,13 +104,15 @@ test('named credentials need cookie and session proof, preserve role boundaries,
   assert.equal((await post('state',token('admin'))).code,401);
   assert.equal((await post('state',{...b.session,Cookie:a.session.Cookie})).code,401);
   assert.equal((await post('state',{...a.session,Origin:'https://wrong.test'})).code,403);
+  assert.equal((await post('bigip/probe',b.session,{host:'never-store'})).code,403);
+  assert.match((await post('bigip/probe',a.session,{host:'never-store'})).data.error,/approved management inventory/);
   assert.equal((await post('work-stage',b.session,{raw:'never-store'})).code,403);
   assert.equal((await post('bigip/connect',b.session,{password:'never-store'})).code,403);
   assert.equal((await post('audit/report',b.session)).code,403);
   assert.deepEqual((await post('state',r.session)).data.devices,[]);
   assert.equal((await post('save',r.session)).code,403);
   const report=await post('audit/report',r.session,{actor:'analyst'});
-  assert.equal(report.code,200);assert.equal(report.data.counts.denied,3);
+  assert.equal(report.code,200);assert.equal(report.data.counts.denied,4);
   assert(!JSON.stringify(report.data).includes('never-store'));
   assert(!JSON.stringify(report.data).includes(secrets.analyst));
   writeFileSync(dir+'/analyst',key());

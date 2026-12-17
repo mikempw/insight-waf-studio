@@ -21,6 +21,8 @@ const fs=require('node:fs');
       session:{session:'temporary-test-session'},
       state:{identity:{role:'admin',mode:'lab'},demo:true,enabled:true,workEnabled:true,devices:[],versions:[],activity:[]},
       'bigip/devices':{sources:[]},
+      'bigip/probe':{sources:[],ticket:'once',certificate:{address:'192.0.2.1',tcpMs:1,handshakeMs:7,trusted:false,commonName:'localhost.localdomain',protocol:'TLSv1.2',
+        reason:'Untrusted issuer',expires:'2030-01-01',fingerprint:'AA:'.repeat(31)+'AA'}},
       'bigip/connect':{sources,id:'x',rows:[{id:'a',name:source.policy.name,partition:'Common',mode:'blocking'}]},
       'bigip/export':{sources,raw},
       'bigip/compatibility':{sources,summary:{version:'17.1.0',build:'1',role:'ACTIVE',standalone:true,state:'Standalone',schema:'17.1 field index'}},
@@ -37,7 +39,7 @@ const fs=require('node:fs');
       const op=url.slice((base+'api/').length);
       calls.push([op,req.postDataJSON()]);
       if(!Object.hasOwn(replies,op)){errors.push(op);return r.abort()}
-      return r.fulfill({json:replies[op]});
+      return r.fulfill({status:replies[op].error?400:200,json:replies[op]});
     });
     const click=name=>p.getByRole('button',{name,exact:true}).first().click();
     const next=()=>p.click('#guideActions .primary');
@@ -48,8 +50,30 @@ const fs=require('node:fs');
     await p.goto(base);
     await p.click('#chooseDevice');await p.fill('#token','fixture');await p.click('#connect');
     await p.fill('#sourceHost','lab.example.test');await p.fill('#sourceUser','operator');
+    const preview=replies['bigip/probe'];
+    replies['bigip/probe']={error:'Studio cannot reach management TCP 443. Try compose.wsl-host.yaml.',step:'tcp'};
+    await p.click('#sourceProbe');await p.waitForSelector('#sourceProgress .failed');
+    assert.match(await p.textContent('#sourceProgress .failed'),/TCP 443/);
+    assert.match(await p.textContent('#sourceFeedback'),/compose.wsl-host/);
+    assert(!await p.isVisible('#sourceCertificate'));
+    replies['bigip/probe']=preview;
     await p.fill('#sourcePassword','fixture');await p.click('#sourceConnect');
+    await p.waitForSelector('#sourceTrust');
+    assert.equal(calls.at(-1)[0],'bigip/probe');
+    assert.deepEqual(calls.at(-1)[1],{host:'lab.example.test',name:'',tlsName:''});
+    assert.equal(await p.inputValue('#sourcePassword'),'');
+    assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+    await p.check('#sourceTrust');
+    await p.fill('#sourceHost','lab2.example.test');
+    assert(!await p.isVisible('#sourceTrust'));
+    await p.fill('#sourceHost','lab.example.test');
+    await p.click('#sourceProbe');await p.waitForSelector('#sourceTrust');
+    assert(!await p.isChecked('#sourceTrust'));
+    await p.fill('#sourcePassword','fixture');await p.click('#sourceConnect');
+    assert(!calls.some(c=>c[0]==='bigip/connect'));
+    await p.check('#sourceTrust');await p.fill('#sourcePassword','fixture');await p.click('#sourceConnect');
     await p.click('#inspectDevice');
+    assert.deepEqual(calls.find(c=>c[0]==='bigip/connect')[1].trust,{ticket:'once',fingerprint:'AA:'.repeat(31)+'AA'});
     const compatibility=await download(()=>p.click('#saveCompatibility'));
     assert.equal(compatibility.role,'ACTIVE');assert(!JSON.stringify(compatibility).includes('lab.example.test'));
     await p.click('#sourceRows button');await p.waitForSelector('#guideBody input');await next();

@@ -119,11 +119,23 @@
 <label>Management address<input id="sourceHost" list="approvedHosts" autocomplete="off" autocapitalize="none" placeholder="bigip.lab.example" maxlength="260"></label>
 <label>Display name (optional)<input id="sourceName" maxlength="80" placeholder="Chicago • Primary"></label>
 </div>
-<details id="sourceTLS"><summary>Private CA or self-signed certificate</summary>
+<details id="sourceTLS"><summary>Advanced trust settings · Private CA or DNS name</summary>
 <p>Select a trusted PEM certificate or CA chain. If you connect by IP and the certificate names a host, enter its DNS name below.</p>
 <label>Trusted certificate (PEM)<input type="file" id="sourceCA" accept=".pem,.crt,.cer"></label>
 <label>Certificate DNS name (optional)<input id="sourceDNS" placeholder="bigip.lab.example" autocapitalize="none"></label>
 </details>
+</div>
+<div class="actions"><button id="sourceProbe">Check connection</button><span>Checks TCP and TLS without signing in.</span></div>
+<div id="sourceProgress" role="status" aria-live="polite" hidden></div>
+<div id="sourceCertificate" hidden>
+<strong id="sourceCertTitle"></strong>
+<p id="sourceCertInfo"></p>
+<b>SHA-256 fingerprint</b>
+<code id="sourceFingerprint"></code>
+<div id="sourceConsent" hidden>
+<p>Compare this fingerprint with the BIG-IP management certificate using a trusted console or administrator record. A match lets Studio trust this exact certificate even if its name or issuer does not match.</p>
+<label><input type="checkbox" id="sourceTrust">I verified the fingerprint. Trust this certificate for this device.</label>
+</div>
 </div>
 <label>BIG-IP authentication<select id="sourceMethod"><option value="login">Local username and password</option><option value="token">iControl REST token</option></select></label>
 <div class="two" id="sourceSignIn">

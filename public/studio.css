@@ -359,3 +359,15 @@ body:is([data-role=analyst],[data-role=auditor]) #liveReplay{display:none}
 .signaturePreview{padding:14px;background:#fff4df;margin-top:12px;border-radius:8px}
 .signaturePreview button{margin:8px 8px 0 0}
 @media(max-width:620px){#coveragePanel{padding:12px}#coveragePanel label{width:100%}}
+
+#sourceProgress{display:grid;grid-template-columns:repeat(auto-fit,minmax(104px,1fr));gap:8px;margin:16px 0;font-size:13px}
+#sourceProgress>div{border-top:3px solid #cbd5e1;padding:7px 0;color:#52627a}
+#sourceProgress strong{display:block;margin-bottom:4px}
+#sourceProgress .passed{border-color:#067456;color:#05674c}
+#sourceProgress .failed{border-color:var(--red);color:var(--red)}
+#sourceProgress .pending{border-color:#b77314;color:#845006}
+#sourceCertificate{background:#f5f8fc;border:1px solid var(--line);border-radius:8px;padding:15px;margin-bottom:18px;font-size:14px}
+#sourceCertInfo,#sourceIntro,#sourceInfo{overflow-wrap:anywhere}
+#sourceFingerprint{display:block;user-select:all;margin-top:5px;word-break:break-all}
+#sourceConsent label{margin-bottom:0}
+#sourceFields .actions span{font-size:14px;color:#52627a}

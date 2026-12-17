@@ -17,6 +17,7 @@ const fs=require('node:fs');
       session:{session:'temporary-test-session'},
       state:{demo:true,enabled:true,workEnabled:true,devices:[{id:'lab-1'}],versions:[],activity:[]},
       'bigip/devices':{sources:[]},
+      'bigip/probe':{sources:[],certificate:{address:'192.0.2.1',tcpMs:1,handshakeMs:7,trusted:true,commonName:'lab.example.test',protocol:'TLSv1.3',expires:'2030-02-01',fingerprint:'AB:CD'}},
       'bigip/connect':{sources,id:'x',rows:[{id:'a',name:'customer-portal',partition:'Common',mode:'transparent'}]},
       'bigip/export':{sources,raw},
       'work-plan':{name:'customer-portal',ids:['lab-1'],demo:true,hash:'test',ticket:'fixture',preview:raw},
@@ -150,7 +151,7 @@ const fs=require('node:fs');
     await next();await next();await next();await click('Review staging');
     await p.check('#devices input');await p.click('#plan');await p.waitForSelector('#confirm');
     assert.ok(await p.isDisabled('#stage'));
-    assert.deepEqual(calls.map(c=>c[0]),['session','state','bigip/devices','bigip/connect','bigip/export','work-plan']);
+    assert.deepEqual(calls.map(c=>c[0]),['session','state','bigip/devices','bigip/probe','bigip/connect','bigip/export','work-plan']);
     const staged=JSON.parse(raw);staged.policy.template.name=fundamental;
     assert.deepEqual(JSON.parse(calls.at(-1)[1].raw),staged);
     await p.fill('#confirm','customer-portal');await p.click('#stage');

@@ -31,6 +31,10 @@ test('in-app form, error recovery, policy filter and opening a device copy',asyn
   const handlers=devices({$,el:(tag,text)=>new Element(tag,text),canReplace:()=>true,
     openCopy:(raw,label)=>{opened={policy:ingest(raw),label}},
     api:async(path,body)=>{
+      if(path==='bigip/probe'){
+        assert.deepEqual(body,{host:d.host,name:'',tlsName:''});
+        return {sources:[],certificate:{trusted:true}};
+      }
       if(path==='bigip/connect'){
         assert.equal(body.host,d.host);
         if(++requests===1)throw Error('Certificate verification failed.');

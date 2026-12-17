@@ -12,7 +12,29 @@ export function devices({$,el,api,download,openCopy,canReplace}){
     $('sourcePassword').value='';
     $('sourceToken').value='';
   }
+  let approval;
+  const stages=[['host','Address'],['tcp','TCP 443'],['tls','TLS trust'],['auth','Sign-in'],['policies','WAF policies']];
+  function progress(step,state){
+    const index=stages.findIndex(([key])=>key===step);
+    $('sourceProgress').hidden=false;
+    $('sourceProgress').replaceChildren(...stages.map(([,name],i)=>{
+      const block=el('div');
+      const label=i<index?'Passed':i===index?state:'Not run';
+      block.className=label==='Passed'?'passed':label==='Failed'?'failed':label==='Not run'?'':'pending';
+      block.append(el('strong',name),el('span',label));
+      return block;
+    }));
+  }
+  function resetCheck(){
+    approval=undefined;
+    $('sourceTrust').checked=false;
+    $('sourceProgress').hidden=true;
+    $('sourceConsent').hidden=true;
+    $('sourceCertificate').hidden=true;
+    for(const id of ['sourceCertTitle','sourceCertInfo','sourceFingerprint'])$(id).textContent='';
+  }
   function clearForm(){
+    resetCheck();
     clearSecrets();
     for(const id of ['sourceName','sourceHost','sourceUser','sourceDNS','sourceCA'])$(id).value='';
     $('sourceTLS').open=false;
@@ -37,6 +59,7 @@ export function devices({$,el,api,download,openCopy,canReplace}){
     const stamp=generation;
     lock(true);feedback(status);
     const request=async(op,body)=>{
+      if(stamp!==generation)throw Error('Operation cancelled.');
       const result=await api('bigip/'+op,body);
       if(stamp!==generation)throw Error('Operation cancelled.');
       saved=result.sources;
@@ -45,8 +68,11 @@ export function devices({$,el,api,download,openCopy,canReplace}){
     try{await fn(request)}
     catch(e){
       if(stamp!==generation)return;
-      feedback(e.message,true);
-      if(selected && /expired|invalid\. Reconnect|Reconnect to/.test(e.message)){
+      if(e.step)progress(e.step,'Failed');
+      else if(!$('sourceProgress').hidden&&!approval)$('sourceProgress').hidden=true;
+      const failed=stages.find(([key])=>key===e.step);
+      feedback((failed?failed[1]+' failed. ':'')+e.message,true);
+      if(selected && !e.step && /expired|invalid\. Reconnect|Reconnect to|approved fingerprint/.test(e.message)){
         const d=current();
         if(d){d.connected=false;form(d);feedback(e.message,true)}
       }
@@ -107,7 +133,7 @@ export function devices({$,el,api,download,openCopy,canReplace}){
     $('sourceForm').hidden=false;
     $('sourceTitle').textContent=d?'Reconnect to '+d.name:'Add BIG-IP';
     $('sourceIntro').textContent=d?
-      d.host+' · '+(d.customCA?'Saved certificate':'Default trust')+
+      d.host+' · '+(d.fingerprint?'Pinned SHA-256 '+d.fingerprint:d.customCA?'Saved certificate':'Default trust')+
       (d.tlsName!==d.host?' · TLS name '+d.tlsName:'')+'. To change the address or trust settings, forget this device and add it again.':
       'Use the BIG-IP management interface on HTTPS port 443.';
     $('sourceDetails').hidden=!!d;
@@ -118,7 +144,7 @@ export function devices({$,el,api,download,openCopy,canReplace}){
     clearForm();resetRows();selected=d.id;rows=items;
     $('sourceForm').hidden=true;$('policyPanel').hidden=false;
     $('sourceHeading').textContent=d.name;
-    $('sourceInfo').textContent=d.host+' · '+items.length+' policies · Read-only';
+    $('sourceInfo').textContent=d.host+' · '+items.length+' policies · Read-only'+(d.fingerprint?' · Pinned SHA-256 '+d.fingerprint:'');
     renderRows();feedback('');
   }
   function renderRows(){
@@ -159,7 +185,8 @@ export function devices({$,el,api,download,openCopy,canReplace}){
     });
   }
   $('sourceMethod').onchange=method;
-  $('sourceConnect').onclick=()=>work(async request=>{
+  for(const id of ['sourceHost','sourceDNS','sourceCA'])$(id).oninput=()=>{resetCheck();feedback('')};
+  async function target(){
     const input={};
     if(selected)input.id=selected;
     else{
@@ -172,18 +199,67 @@ export function devices({$,el,api,download,openCopy,canReplace}){
         input.ca=await file.text();
       }
     }
-    if($('sourceMethod').value==='token'){
-      input.token=$('sourceToken').value.trim();
-      if(!input.token)throw Error('Enter a BIG-IP API token.');
-    }else{
-      input.user=$('sourceUser').value;
-      input.password=$('sourcePassword').value;
+    return input;
+  }
+  async function probe(request,input){
+    resetCheck();
+    progress('host','Checking…');
+    feedback('Checking address, TCP 443 and TLS from Studio…');
+    const {certificate:cert,ticket}=await request('probe',input);
+    $('sourceCertificate').hidden=false;
+    $('sourceCertTitle').textContent=cert.trusted?'Certificate verified':cert.reason;
+    $('sourceCertInfo').textContent=cert.address+':443 · TCP '+cert.tcpMs+' ms · '+cert.protocol+' '+cert.handshakeMs+
+      ' ms · '+cert.commonName+' · Expires '+new Date(cert.expires).toLocaleString();
+    $('sourceFingerprint').textContent=cert.fingerprint;
+    if(ticket){
+      approval={ticket,fingerprint:cert.fingerprint};
+      $('sourceConsent').hidden=false;
     }
+    progress('tls',cert.trusted?'Passed':ticket?'Review':'Failed');
+    feedback(cert.trusted?'TLS verified. Enter your credentials to check WAF policy access.':
+      ticket?'Verify the fingerprint within two minutes or configure a trusted CA. No credentials sent.':
+      cert.reason+' No credentials sent.',!cert.trusted&&!ticket);
+    return cert.trusted;
+  }
+  $('sourceProbe').onclick=()=>work(async request=>{
+    await probe(request,await target());
+    $('sourceCertificate').scrollIntoView({block:'nearest'});
+  });
+  $('sourceConnect').onclick=()=>work(async request=>{
+    const credentials=$('sourceMethod').value==='token'?{token:$('sourceToken').value.trim()}:
+      {user:$('sourceUser').value,password:$('sourcePassword').value};
     clearSecrets();
-    const result=await request('connect',input);
+    const input=await target();
+    if(approval){
+      if(!$('sourceTrust').checked){
+        feedback('Verify the fingerprint or configure a trusted CA before signing in. No credentials sent.',true);
+        $('sourceTrust').scrollIntoView({block:'nearest'});
+        return;
+      }
+      input.trust=approval;
+    }else if(!await probe(request,input)){
+      $('sourceCertificate').scrollIntoView({block:'nearest'});
+      return;
+    }
+    if(!credentials.token&&!(credentials.user?.trim()&&credentials.password)){
+      feedback('Enter a BIG-IP username and password or an iControl REST token.',true);
+      return;
+    }
+    approval=undefined;
+    $('sourceConsent').hidden=true;
+    $('sourceTrust').checked=false;
+    progress('auth','Checking…');
+    feedback('Verifying sign-in and WAF policy access…');
+    let result;
+    try{result=await request('connect',{...input,...credentials})}
+    catch(e){
+      if(input.trust&&e.step!=='tls')e.message+=' Check the connection and verify the fingerprint again before retrying.';
+      if(e.step==='tls')$('sourceCertificate').hidden=true;
+      throw e;
+    }
     show(saved.find(d=>d.id===result.id),result.rows);
     feedback('Connection verified. Select a policy to edit a copy.');
-  },'Checking TLS, authentication and WAF policy access…');
+  });
   $('sourceRefresh').onclick=()=>list(current());
   $('addSource').onclick=()=>{form();$('sourceHost').focus()};
   $('sourceCancel').onclick=()=>{form();$('sourceForm').hidden=true};
@@ -199,7 +275,7 @@ export function devices({$,el,api,download,openCopy,canReplace}){
       });
     },
     leave(){
-      clearSecrets();
+      clearSecrets();resetCheck();
       if(busy){generation++;lock(false);renderList()}
     },
     clear(){
