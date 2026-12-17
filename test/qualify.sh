@@ -43,6 +43,7 @@ node test/rc10.cjs
   done
   grep -q 'simulated fleet' "$dir/server.log"
   node test/wizard.cjs
+  node test/rc11.cjs
   node test/browser.cjs
 )
 node test/performance.mjs

@@ -17,7 +17,7 @@ function loadDoc(raw){
 }
 export function workspace({$,el,msg,tab,download,builder,metrics,changed}){
   const pane=$('workPane'),modal=$('workDialog'),body=$('dialogBody');
-  let original,doc,label='',mode='overview',path=[],past=[],future=[],alerts=[],diff=[],saved='',generation=0;
+  let connection,original,doc,label='',mode='overview',path=[],past=[],future=[],alerts=[],diff=[],saved='',generation=0;
   const ui=(tag,cls,text='')=>{const n=el(tag,text);n.className=cls;return n};
   const guard=fn=>async()=>{try{msg('');await fn()}catch(e){msg(e.message,true)}};
   function button(text,fn,cls=''){
@@ -68,11 +68,11 @@ export function workspace({$,el,msg,tab,download,builder,metrics,changed}){
     diff=doc.policy?changes(original.root,doc.root):[];
     draw();
   }
-  function open(raw,source,base=raw,ask=true,unsaved=false){
+  function open(raw,source,base=raw,ask=true,unsaved=false,origin=null){
     const next=loadDoc(raw),first=base===raw?next:loadDoc(base);
     check(!!next.xml===!!first.xml,'Original and candidate must have the same format.');
     if(ask&&!permit())return;
-    original=first;doc=next;label=source;saved=unsaved?'':raw;past=[];future=[];
+    connection=origin;original=first;doc=next;label=source;saved=unsaved?'':raw;past=[];future=[];
     path=[];mode='overview';$('sectionSearch').value='';
     refresh();tab('work',true);
   }
@@ -96,7 +96,7 @@ export function workspace({$,el,msg,tab,download,builder,metrics,changed}){
     pair();$('pair').value='draft';$('pair').dispatchEvent(new Event('input'));tab('lab');
   }
   function clear(){
-    generation++;changed();doc=original=null;label=saved='';past=[];future=[];diff=[];alerts=[];
+    generation++;changed();connection=null;doc=original=null;label=saved='';past=[];future=[];diff=[];alerts=[];
     path=[];mode='overview';$('sectionSearch').value='';$('docFile').value='';
     if(modal.open)modal.close();draw();
   }
@@ -462,6 +462,6 @@ export function workspace({$,el,msg,tab,download,builder,metrics,changed}){
   draw();
   return {open,clear,permit,pair,saveLocal:()=>save(true),commit,profileForm,binding,schemaForm,rawEdit,
     replaceRaw(raw){commit(loadDoc(raw),'overview',[])},
-    state:()=>({original,doc,label,alerts,diff,generation}),
+    state:()=>({original,doc,connection,label,alerts,diff,generation}),
     label:()=>doc?.policy?original.policy.name+' → '+doc.policy.name:'Open a JSON policy in Policy workspace or select two files.'};
 }

@@ -15,7 +15,14 @@ export function initialize(dir,seed){
     c.sandbox.provisioning.enabled===true&&c.sandbox.recovery_marker==='/var/lib/insight/sandbox-restore-required'&&
     c.production.management.token_env==='INSIGHT_PROD_TOKEN'&&c.sandbox.management.token_env==='INSIGHT_SANDBOX_TOKEN'&&
     c.production.owner_id&&c.worker_ip&&c.bind_ip,'Check private routing, credentials and managed controller settings.');
-  if(!fresh)return;
+  if(!fresh){
+    const bootstrap=JSON.parse(readFileSync(seed));
+    const identity=x=>[x.production.owner_id,x.production.virtual,x.production.management.target.ip,
+      x.sandbox.management.target.ip,x.ingestion.sandbox_virtual,x.sandbox.target.ip,x.bind_ip,x.worker_ip];
+    assert(JSON.stringify(identity(c))===JSON.stringify(identity(bootstrap)),
+      'Replay volume and bootstrap identities differ. Verify ownership and routing before restarting.');
+    return;
+  }
   const temp=dest+'.'+randomUUID();
   writeFileSync(temp,raw,{mode:0o600,flag:'wx',flush:true});
   try{linkSync(temp,dest)}finally{unlinkSync(temp)}

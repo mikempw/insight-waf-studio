@@ -49,6 +49,12 @@ test('Studio login, trusted HTTPS device login, list, inline export, reconnect a
       return reply(200,{token:{token:deviceToken,timeout:1200}});
     }
     if(expired||req.headers['x-f5-auth-token']!==deviceToken)return reply(401,{});
+    if(req.url==='/mgmt/tm/asm/policies/A_b')
+      return reply(200,{id:'A_b',name:'portal',active:true,generation:1,isModified:false,enforcementMode:'transparent'});
+    if(req.url==='/mgmt/tm/asm/signatures?$top=100&$skip=0')
+      return reply(200,{items:[{id:'sig',signatureId:200000001,revision:'3',references:['CVE-2025-12345'],description:password}],totalItems:1});
+    if(req.url==='/mgmt/tm/asm/policies/A_b/signatures?$top=100&$skip=0')
+      return reply(200,{items:[{enabled:false,performStaging:true,signatureReference:{link:'https://localhost/mgmt/tm/asm/signatures/sig?ver=17.1'}}],totalItems:1});
     if(req.url.startsWith('/mgmt/tm/asm/policies?') && req.method==='GET')
       return reply(200,{items:[{id:'A_b',partition:'Common',name:'portal',enforcementMode:'transparent'}]});
     if(req.url==='/mgmt/tm/asm/tasks/export-policy' && body.inline && body.format==='json' &&
@@ -113,6 +119,26 @@ test('Studio login, trusted HTTPS device login, list, inline export, reconnect a
   assert.equal((await status()).connected,false);
   assert.equal((await api('bigip/export',{id,policy:'A_b',format:'json'})).raw,declarative);
   assert.equal((await status()).connected,true);
+  const input={id,policy:'A_b',original:sha(declarative),application:'orders',deployment:'blue'};
+  await api('bigip/coverage',input,400);
+  const cve='CVE-2025-12345';
+  await api('cve/scan',{application:'orders',deployment:'blue',scanId:'first',scannedAt:'2025-02-01T00:00:00Z',
+    findings:[{component:'demo',version:'1',status:'affected',cve}]});
+  const previous=(await api('cve/status')).mappingDigest;
+  const mappings=[{signatureId:200000002,cve,source:'https://my.f5.com/manage/s/article/K123',reviewedAt:'2025-01-01'}];
+  await api('cve/mappings',{version:1,mappings,previous});
+  await api('cve/mappings',{clear:true,previous},400);
+  await api('bigip/coverage',{...input,reviewDigest:'outdated'},400);
+  input.reviewDigest=(await api('cve/status')).reviewDigest;
+  const result=await api('bigip/coverage',input);
+  assert.equal(result.count,2);
+  assert.equal(result.matches.find(x=>x.source==='device').rule.enabled,false);
+  assert.equal(result.matches.find(x=>x.source!=='device').installed,null);
+  const dashboard=await api('cve/status');
+  assert.equal(dashboard.rows[0].status,'open');
+  await api('cve/mappings',{clear:true,previous:dashboard.mappingDigest});
+  assert.equal((await api('cve/status')).mappings.length,0);
+  await api('bigip/coverage',{...input,deployment:'other'},400);
   const review=await api('sandbox/guided-review',{original:sha(declarative),raw:declarative,route:'shop.test|/catalog',capture_seconds:20,max_records:10,sample_percent:1});
   assert.equal(review.source,'/Common/app');
   const disk=readFileSync(join(dir,'studio.json'),'utf8');

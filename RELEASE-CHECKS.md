@@ -1,4 +1,4 @@
-# Release checks for Studio 1.0.0-rc.10
+# Release checks for Studio 1.0.0-rc.11
 
 Use this build for an isolated evaluation. Production approval remains open.
 
@@ -6,7 +6,8 @@ Use this build for an isolated evaluation. Production approval remains open.
 
 | Check | Evidence |
 | --- | --- |
-| Node 24 | 64 automated tests passed, including a loopback HTTPS device fixture, both export formats, reference resolution and altered snapshots |
+| Node 24 | 69 automated tests passed, including a loopback HTTPS device fixture, both export formats, reference resolution and altered snapshots |
+| RC.11 | [Signature review and upgrade checks](RC11.md) cover authenticated inventory against a mock HTTPS appliance, stale and incomplete evidence, a mobile draft preview, local backup recovery and 24 Helm resources across four rendered profiles. |
 | RC.10 | [Wizard and deployment checks](RC10.md) cover configuration generation, encrypted resume, policy comparison, CVE evidence, a staging requirement, and Helm validation. |
 | RC.9 | See [qualification results](RC9.md) for repeatable timings, concurrent saves, process termination, failed storage writes, collector bounds, audit disruption and the emergency stop exception. |
 | RC.8 | Named and proxy authentication, role denials, account binding, cookie checks, file token rotation, redaction, audit paging and integrity checks. The loopback HTTPS proxy test exercised Chromium login, report filters, both downloads and logout using a synthetic identity. Real IdP and gateway integration remain open. |

@@ -1,5 +1,6 @@
 // Read-only policy discovery and export. No general-purpose proxy, redirects,
 // staging methods, credential files or caller-controlled iControl paths.
+import {inventory} from './public/coverage.mjs';
 import https from 'node:https';
 import {lookup} from 'node:dns/promises';
 import {isIPv4} from 'node:net';
@@ -82,7 +83,7 @@ function request(p,address,path,auth,body){
       res.on('end',()=>{
         const status=res.statusCode;
         if(status===401)return reject(Object.assign(Error(auth?'BIG-IP token expired or invalid. Reconnect to the device.':'BIG-IP sign-in failed. Check your local account or use an iControl REST token.'),{expired:true}));
-        if(status===403)return reject(Error('BIG-IP denied access. Verify the account can list or export ASM policies.'));
+        if(status===403)return reject(Error('BIG-IP denied access. Verify ASM policy, export and signature read permissions.'));
         if(status<200||status>=300)return reject(Error('BIG-IP returned HTTP '+status+'. Check iControl REST and ASM provisioning.'));
         try{resolve(JSON.parse(Buffer.concat(chunks).toString()))}
         catch{reject(Error('Expected a JSON response from the BIG-IP management interface.'))}
@@ -139,6 +140,52 @@ async function exportCopy(call,id,format){
   return {raw};
 }
 
+async function signaturePages(call,path,accept){
+  let count=0,total;
+  for(let i=0;i<200;i++){
+    const page=await call(path+'?$top=100&$skip='+count);
+    check(Array.isArray(page?.items)&&page.items.length<=100,'Unexpected signature page.');
+    const size=page.totalItems;
+    check((typeof size==='number'||typeof size==='string')&&/^\d+$/.test(String(size))&&Number(size)<=20000,
+      'Missing inventory total or more than 20,000 records. Check BIG-IP compatibility.');
+    total??=Number(size);
+    check(total===Number(size)&&count+page.items.length<=total,'Signature inventory changed. Retry the review.');
+    for(const item of page.items)accept(item);
+    count+=page.items.length;
+    if(count===total&&!page.nextLink)return;
+    if(!page.items.length||count===total)break;
+  }
+  throw Error('Incomplete signature inventory. Retry before relying on the result.');
+}
+
+async function signatureReport(session,policy,scope,valid){
+  const path=policies+'/'+policy.id,end=Date.now()+120000;
+  function available(){
+    check(valid()&&Date.now()<session.until&&Date.now()<end,'Review timed out or session expired. Reconnect and retry.');
+  }
+  async function call(url){
+    available();const response=await session.call(url);available();return response;
+  }
+  async function metadata(){
+    const p=await call(path);
+    check(p?.id===policy.id&&p.name===policy.name&&(p.partition??policy.partition)===policy.partition,'Selected policy identity changed. Reopen it.');
+    return {mode:['transparent','blocking'].includes(p.enforcementMode)?p.enforcementMode:'unknown',
+      active:typeof p.active==='boolean'?p.active:null,pending:typeof p.isModified==='boolean'?p.isModified:null,
+      revision:p.generation??p.lastUpdateMicros??null};
+  }
+  const before=await metadata();
+  const index=inventory(scope.cves,scope.mappings);
+  await signaturePages(call,'/mgmt/tm/asm/signatures',index.catalog);
+  await signaturePages(call,path+'/signatures',index.policy);
+  const after=await metadata();
+  check(JSON.stringify(before)===JSON.stringify(after),'Policy changed during review. Reopen the policy.');
+  const {mode,active,pending,revision}=after;
+  const result={...index.finish(),mode,active,pending:revision===null?null:pending,checkedAt:Date.now(),
+    application:scope.application,deployment:scope.deployment,reviewDigest:scope.reviewDigest,
+    policy:policy.name,partition:policy.partition,original:session.lastExport.original};
+  return {...result,evidence:createHash('sha256').update(JSON.stringify(result)).digest('hex'),count:result.matches.length};
+}
+
 export function connector({read,write,resolve=resolveHost,send=request}){
   const active=new Map();
   let busy=false;
@@ -154,7 +201,7 @@ export function connector({read,write,resolve=resolveHost,send=request}){
   function logout(owner){
     for(const [k,s] of active)if(s.owner===owner)active.delete(k);
   }
-  async function action(op,b,owner,valid){
+  async function action(op,b,owner,valid,scope){
     prune();
     check(!busy,'A device operation is in progress. Try again shortly.');
     busy=true;
@@ -204,6 +251,12 @@ export function connector({read,write,resolve=resolveHost,send=request}){
         check(valid(),'Studio session expired.');
         session.rows=rows;
         return {rows};
+      }
+      if(op==='coverage'){
+        const policy=session.rows.find(x=>x.id===b.policy);
+        check(scope&&policy&&session.lastExport?.policy===policy.id&&session.lastExport.original===b.original,
+          'Open a current JSON export from this BIG-IP in the same session before reviewing signatures.');
+        return await signatureReport(session,policy,scope,()=>valid()&&active.get(key)===session);
       }
       check(op==='export' && session.rows.some(x=>x.id===b.policy),'Select a policy from this device.');
       const result=await exportCopy(session.call,b.policy,b.format);

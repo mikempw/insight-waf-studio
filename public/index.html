@@ -229,8 +229,22 @@
   <div id="cveAdmin" hidden><div class="actions">
     <button id="cveScan">Import scan</button><button id="cveTemplate">Download scan template</button>
     <button id="cveFeed">Import NVD JSON</button>
+    <details id="referenceOptions"><summary>Signature references</summary>
+      <p>Optional administrator mappings supplement exact BIG-IP references. Use reviewed F5 sources. Replacing the list affects all users.</p>
+      <div class="actions"><button id="mapTemplate">Download template</button><button id="mapImport">Replace references</button><button id="mapClear">Clear references</button></div>
+    </details>
     <input hidden id="cveFile" type="file" accept=".json">
   </div></div>
+  <div id="coveragePanel" hidden>
+    <h3>BIG-IP signature coverage</h3>
+    <p id="coverageHint"></p>
+    <div class="actions">
+      <label>Application and deployment<select id="coverageTarget"></select></label>
+      <button class="primary" id="coverageRun">Check signatures</button>
+      <button id="coverageExport" hidden>Download evidence</button>
+    </div>
+    <p id="coverageSummary" role="status"></p>
+  </div>
   <p id="cveStatus" role="status"></p>
   <div class="actions"><label>Application or CVE<input id="cveQuery" type="search"></label>
   <label>Show<select id="cveFilter"><option value="all">All findings</option><option value="active">Open or reopened</option><option value="kev">Known exploited</option><option value="review">Recheck</option><option value="fixed">Reported fixed</option></select></label>

@@ -122,7 +122,7 @@ export function devices({$,el,api,openCopy,canReplace}){
     const d=current();
     work(async request=>{
       const {raw}=await request('export',{id:d.id,policy:policy.id,format:$('sourceFormat').value});
-      openCopy(raw,d.host+' / '+policy.name);
+      openCopy(raw,d.host+' / '+policy.name,{id:d.id,policy:policy.id});
       feedback('');
     },'Exporting a copy from BIG-IP…');
   }

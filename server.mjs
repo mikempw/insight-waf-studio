@@ -1,3 +1,4 @@
+import {mappingFile} from './public/coverage.mjs';
 import {scan,feed,dashboard,refreshNvd} from './vulnerabilities.mjs';
 import {accessControl,allowed,operation} from './access.mjs';
 import {openAudit,outcome} from './audit.mjs';
@@ -96,8 +97,17 @@ function state({user,role}){
   return {identity,demo,requireTest,approvedHosts:role==='admin'?management?.map(t=>t.host)??[]:[],enabled:enabled&&stageAllowed,workEnabled:workEnabled&&stageAllowed,staging,testing,versions:db.versions,activity:db.activity,
     devices:devices.map(({id,host,site,group})=>({id,host,site,group,current:demo?db.simulated[id]:undefined}))};
 }
+function reviewDigest(){
+  return sha(JSON.stringify([db.findings??[],db.mappings??[]]));
+}
 async function action(path,b,owner,who) {
-  if(path==='/api/cve/status')return dashboard(db,nvdOnline);
+  if(path==='/api/cve/status')return {...dashboard(db,nvdOnline),reviewDigest:reviewDigest(),mappings:db.mappings??[],mappingDigest:sha(JSON.stringify(db.mappings??[]))};
+  if(path==='/api/cve/mappings'){
+    check(b.previous===sha(JSON.stringify(db.mappings??[])),'Reference list changed. Refresh the review first.');
+    const mappings=b.clear===true?[]:mappingFile(b);
+    update(next=>{next.mappings=mappings});
+    return {count:mappings.length,evidence:sha(JSON.stringify(mappings))};
+  }
   if(path==='/api/cve/scan'||path==='/api/cve/feed'){
     let out;
     update(next=>{out=path==='/api/cve/scan'?scan(next,b):feed(next,b)});
@@ -128,7 +138,15 @@ async function action(path,b,owner,who) {
     check(owner && validSession(owner),'Sign in to Studio to manage device connections.');
     const op=path.slice('/api/bigip/'.length);
     check(!access.enterprise||op!=='connect'||env.MANAGEMENT_FILE,'Configure the approved management inventory before connecting.');
-    const result=op==='devices'?{}:await sourceDevices.action(op,b,owner,()=>validSession(owner));
+    let scope;
+    if(op==='coverage'){
+      const cves=new Set((db.findings??[]).filter(r=>r.application===b.application&&r.deployment===b.deployment).map(r=>r.cve));
+      check(cves.size,'Select a deployment with existing scanner findings.');
+      check(b.reviewDigest===reviewDigest(),'Findings or references changed. Refresh CVE review.');
+      scope={cves,mappings:db.mappings??[],reviewDigest:b.reviewDigest,application:b.application,deployment:b.deployment};
+    }
+    const result=op==='devices'?{}:await sourceDevices.action(op,b,owner,()=>validSession(owner),scope);
+    if(scope)check(scope.reviewDigest===reviewDigest(),'Findings or references changed during the check. Refresh CVE review.');
     return {...result,sources:sourceDevices.summaries(owner)};
   }
   if(path==='/api/state') return state(who);
@@ -193,7 +211,7 @@ async function action(path,b,owner,who) {
     return {results,hash:p.hash};
   } finally {staging=false}
 }
-const assets=new Map(['index.html','cve.mjs','setup.mjs','studio.css','app.mjs','devices.mjs','policy.mjs','import.mjs','workspace.mjs','catalog.mjs','document.mjs','checkpoint.mjs','traffic.mjs','playback.mjs','wizard.mjs','entities.mjs','comparison.mjs','live.mjs','provision.mjs','reports.mjs'].map(f=>[
+const assets=new Map(['index.html','coverage.mjs','protection.mjs','cve.mjs','setup.mjs','studio.css','app.mjs','devices.mjs','policy.mjs','import.mjs','workspace.mjs','catalog.mjs','document.mjs','checkpoint.mjs','traffic.mjs','playback.mjs','wizard.mjs','entities.mjs','comparison.mjs','live.mjs','provision.mjs','reports.mjs'].map(f=>[
   f==='index.html'?'/':'/'+f,{data:readFileSync('public/'+f),mime:f.endsWith('html')?'text/html':f.endsWith('css')?'text/css':'text/javascript'}
 ]));
 assets.get('/').data=Buffer.from(assets.get('/').data.toString().replace('<html lang="en">','<html lang="en" data-auth="'+access.mode+'">'));
@@ -243,7 +261,7 @@ const server=http.createServer(async(req,res)=>{
     if(!who)return deny(401,'Sign in to Studio with an authorized account.');
     let size=0;
     const chunks=[];
-    const max=req.url==='/api/cve/feed'?8388608:['/api/cve/scan','/api/sandbox/guided-start','/api/sandbox/guided-review','/api/sandbox/guided-run','/api/work-plan','/api/work-stage'].includes(req.url)?1100000:65536;
+    const max=req.url==='/api/cve/feed'?8388608:['/api/cve/mappings','/api/cve/scan','/api/sandbox/guided-start','/api/sandbox/guided-review','/api/sandbox/guided-run','/api/work-plan','/api/work-stage'].includes(req.url)?1100000:65536;
     for await(const c of req){
       if((size+=c.length)>max)return deny(413,'Request exceeds the operation size limit.');
       chunks.push(c);

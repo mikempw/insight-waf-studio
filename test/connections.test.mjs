@@ -64,3 +64,28 @@ test('restricted sources check both hostname and destination before login',async
   assert.throws(()=>restrictedResolver([]));
   assert.throws(()=>restrictedResolver([...entries,...entries]));
 });
+
+test('signature review checks ownership, export digest, stable metadata and bounded complete pages',async()=>{
+  const cve='CVE-2025-12345',raw='{"policy":{"name":"orders"}}';
+  const original=(await import('../fleet.mjs')).sha(raw);
+  let issue='',read=0;
+  const f=fixture(async(p,ip,path,token,body)=>{
+    if(path.startsWith('/mgmt/tm/asm/policies?'))return {items:[{id:'a',name:'orders'}]};
+    if(path==='/mgmt/tm/asm/tasks/export-policy')return {id:'task-1',status:'COMPLETED',file:raw};
+    assert.equal(body,undefined);
+    if(path==='/mgmt/tm/asm/policies/a')return {id:'a',name:'orders',generation:issue==='changed'?++read:1};
+    if(path==='/mgmt/tm/asm/signatures?$top=100&$skip=0')return {totalItems:issue==='overflow'?20001:2,
+      items:[{signatureId:1,cve}],nextLink:'https://example.test/'};
+    if(path==='/mgmt/tm/asm/signatures?$top=100&$skip=1')return {totalItems:2,items:issue==='partial'?[]:[{signatureId:2}]};
+    assert.equal(path,'/mgmt/tm/asm/policies/a/signatures?$top=100&$skip=0');
+    return {totalItems:1,items:[{signatureId:1,enabled:true}]};
+  });
+  const {id}=await f.run('connect',address);
+  const run=(hash=original,owner='first')=>f.c.action('coverage',{id,policy:'a',original:hash},owner,
+    ()=>issue!=='expired',{cves:[cve]});
+  await assert.rejects(run(),/export/);
+  await f.run('export',{id,policy:'a',format:'json'});
+  await assert.rejects(run('stale'),/export/);await assert.rejects(run(original,'second'),/Reconnect/);
+  const result=await run();assert.equal(result.count,1);assert.equal(result.total,2);
+  for(issue of ['overflow','partial','changed','expired'])await assert.rejects(run(),/20,000|Incomplete|changed|expired/);
+});

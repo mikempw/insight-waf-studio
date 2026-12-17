@@ -4,7 +4,7 @@ Replay 0.14 also supports [mounted token files](../../ENTERPRISE.md#secret-rotat
 
 For Studio, complete the network and certificate setup below, then follow [Guided capture and replay](../../GUIDED-REPLAY.md). The standalone ingestion and PATCH screens are separate.
 
-For RC.10, configure the [readiness controls](../../READINESS.md) before enabling guided capture. Guided mode reserves the controller for Studio. The standalone setup and manual start instructions below apply with guided mode disabled.
+For RC.11, configure the [readiness controls](../../READINESS.md) before enabling guided capture. Guided mode reserves the controller for Studio. The standalone setup and manual start instructions below apply with guided mode disabled.
 
 ## Prepare one sandbox VE
 

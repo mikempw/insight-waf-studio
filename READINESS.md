@@ -1,6 +1,6 @@
-# RC.10 readiness and emergency recovery
+# RC.11 readiness and emergency recovery
 
-Use Studio 1.0.0-rc.10 with Replay 0.14.0. This release targets lab qualification of one active standalone BIG-IP and a separate active standalone sandbox VE. It blocks clustered configurations, even if they report In Sync. The controller cannot yet prove ownership and propagation of temporary objects across an HA pair. Keep production activation separate.
+Use Studio 1.0.0-rc.11 with Replay 0.14.0. This release targets lab qualification of one active standalone BIG-IP and a separate active standalone sandbox VE. It blocks clustered configurations, even if they report In Sync. The controller cannot yet prove ownership and propagation of temporary objects across an HA pair. Keep production activation separate.
 
 ## Upgrade
 

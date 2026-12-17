@@ -227,8 +227,8 @@ const work=workspace({$,el,msg,tab,download,metrics,builder:()=>pretty(compile(c
 const traffic=playback({$,el,download,work,metrics});
 const ve=provision({$,el,api,secured});
 const live=liveReplay({$,el,work,api,secured,download});
-const browserDevices=devices({$,el,api,canReplace:work.permit,openCopy(raw,label){
-  work.open(raw,label,raw,false);
+const browserDevices=devices({$,el,api,canReplace:work.permit,openCopy(raw,label,connection){
+  work.open(raw,label,raw,false,false,connection);
   msg('Opened a local copy from '+label+'. Edits do not change BIG-IP.');
 }});
 click('expandImport',()=>work.open(source.output(),$('importName').textContent));
@@ -355,7 +355,8 @@ click('stage',async()=>{
   const r=full?await api('work-stage',{ticket,ids,confirm,raw:work.pair()[1]}):await api('stage',{ticket,id,ids,confirm});await refresh();
   msg(r.results.map(x=>x.device+' · '+x.status).join(' / '),r.results.some(x=>x.status==='Check device'));
 });
-const cves=cveReview({$,el,api,secured,download,admin:()=>state?.identity?.role==='admin'});
+const cves=cveReview({$,el,api,secured,download,work,role:()=>state?.identity?.role,canEdit:()=>!live.active(),
+  reviewDraft:()=>guide.reviewDraft()});
 const setup=firstRun({$,el,api,secured,download});
 const guide=wizard({$,el,work,traffic,live,show,secured,msg,invalidate,staging:()=>state?.demo,required:()=>state?.requireTest});
 load(defaults());guide.start();

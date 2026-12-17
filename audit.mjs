@@ -16,7 +16,7 @@ export function outcome(result){
 // Construct metadata solely from server results. No user payloads or upstream error strings.
 function evidence(op,result){
   const data={};
-  if(op.startsWith('cve/')&&hex(result?.evidence)){
+  if((op.startsWith('cve/')||op==='bigip/coverage')&&hex(result?.evidence)){
     data.evidence=result.evidence;data.count=result.count;
   }
   if(['plan','work-plan','stage','work-stage','save','sandbox/guided-review'].includes(op)&&hex(result?.hash))data.policy=result.hash;

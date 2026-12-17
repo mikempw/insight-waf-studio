@@ -29,7 +29,7 @@ securityContext:
 {{- $r := .Values.replay -}}
 {{- $s := .Values.studio -}}
 {{- $n := .Values.network -}}
-{{- range $flag := list $s.enterprise $s.managementInventory $s.stagingInventory $s.allowStage $s.requireSandboxPass $s.nvdSync $r.allowGuided $r.allowProvisioning $.Values.ingress.enabled -}}
+{{- range $flag := list $.Values.protectDisruptions $s.enterprise $s.managementInventory $s.stagingInventory $s.allowStage $s.requireSandboxPass $s.nvdSync $r.allowGuided $r.allowProvisioning $.Values.ingress.enabled -}}
 {{- if not (kindIs "bool" $flag) }}{{ fail "Use boolean flags, not quoted strings" }}{{ end -}}
 {{- end -}}
 {{- if and $s.nvdSync (not $n.nvdCIDRs) }}{{ fail "NVD sync requires approved HTTPS egress in nvdCIDRs" }}{{ end -}}

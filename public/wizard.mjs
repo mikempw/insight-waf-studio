@@ -351,6 +351,7 @@ export function wizard({$,el,work,traffic,live,show,secured,msg,invalidate,stagi
       const advice=card('Recommended checks',p.enforcementMode==='blocking'?
         'Review new block flags with representative traffic before staging. Include legitimate uploads and expected violations.':
         'Review alarms in Transparent mode before enabling blocking. Compare the draft with known good and expected blocked requests.');
+      advice.append(button('Review CVE coverage',()=>{apply?.();$('cveOpen').click()}));
       if(!profiles.length)advice.append(el('p','For JSON APIs, assign a profile to each endpoint before relying on body checks.'));
       const c=card('JSON endpoints',origin==='example'?'The original Orders profile allowed 6 array items. The next step compares your draft against four example requests.':'For an API, enter the path that receives JSON. Skip this if your application doesn’t use JSON.');
       function run(fn){return ()=>{apply?.();fn()}}
@@ -573,6 +574,8 @@ export function wizard({$,el,work,traffic,live,show,secured,msg,invalidate,stagi
   $('liveReplay').addEventListener('replaychange',syncReplay);
   new MutationObserver(syncReplay).observe($('trafficStatus'),{childList:true});
   return {discard,start:()=>go('start'),opened,advanced,
+    reviewDraft(){go('test');msg('Updated the local draft. Compare both policies on the isolated VE before considering any device changes.')},
+
     changed(){
       if(initializing)return;
       const id=work.state().generation;

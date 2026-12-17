@@ -345,3 +345,17 @@ body:is([data-role=analyst],[data-role=auditor]) #liveReplay{display:none}
 #cveRows p{margin:4px 0}
 #cveRows summary{cursor:pointer;font-size:14px}
 #cveRows{margin-bottom:16px}
+
+#coveragePanel{padding:16px 20px;margin:16px 0;background:#f2f6fa;border:1px solid #d8e3ef;border-radius:10px}
+#coveragePanel h3{margin:0}
+#coveragePanel label,#coverageTarget{min-width:0;max-width:100%}
+#coveragePanel .actions{align-items:flex-end}
+#coverageSummary:empty{display:none}
+#referenceOptions{max-width:100%}
+#referenceOptions summary{font-size:14px;cursor:pointer}
+.signatureEvidence{margin:10px 0;border-left:3px solid #a2b4c9;padding-left:12px}
+.signatureEvidence details{margin:6px 0}
+.signatureEvidence summary{font-weight:600}
+.signaturePreview{padding:14px;background:#fff4df;margin-top:12px;border-radius:8px}
+.signaturePreview button{margin:8px 8px 0 0}
+@media(max-width:620px){#coveragePanel{padding:12px}#coveragePanel label{width:100%}}

@@ -1,4 +1,4 @@
-# Install RC.10 with Helm
+# Install RC.11 with Helm
 
 This chart installs one Studio writer and optionally one Replay controller. Use Kubernetes 1.29+ or compatible K3s, Helm 3, private image storage, a CNI enforcing NetworkPolicy, DNS and persistent storage with SQLite-compatible filesystem locking and directory sync. The default is ReadWriteOncePod on compatible CSI storage. For a lab using a single-node local provisioner select ReadWriteOnce after verifying placement and backups. Keep one replica and the Recreate strategy.
 
@@ -8,15 +8,15 @@ From the repository root build the image for your Linux nodes. Replace the examp
 
 ```sh
 export IMAGE=registry.example.test/insight-waf-studio
-docker build -t "$IMAGE:1.0.0-rc.10" .
-docker push "$IMAGE:1.0.0-rc.10"
+docker build -t "$IMAGE:1.0.0-rc.11" .
+docker push "$IMAGE:1.0.0-rc.11"
 kubectl create namespace insight
 umask 077
-mkdir -p private/rc10
-openssl rand -hex 32 >private/rc10/operator.token
-openssl rand -hex 32 >private/rc10/audit.key
+mkdir -p private/rc11
+openssl rand -hex 32 >private/rc11/operator.token
+openssl rand -hex 32 >private/rc11/audit.key
 kubectl create secret generic studio-runtime -n insight \
-  --from-file=private/rc10/operator.token --from-file=private/rc10/audit.key
+  --from-file=private/rc11/operator.token --from-file=private/rc11/audit.key
 helm upgrade --install lab ./charts/insight-waf-studio -n insight \
   --set image.repository="$IMAGE" --wait
 kubectl port-forward -n insight service/lab-waf 8080:8080
@@ -28,7 +28,7 @@ Never regenerate credentials or audit keys on an upgrade. Open [Studio](http://l
 
 Set `studio.enterprise` to true and mount the approved `auth.json`, `management.json`, existing `audit.key` and required user or proxy secrets through `studio.secret` at `/run/studio`. Follow [enterprise setup](../../ENTERPRISE.md). Set `network.managementCIDRs` to explicit IPv4 /32 entries for approved devices. Use an internal HTTPS ingress with the exact configured origin, TLS secret, ingress class and dedicated trusted controller namespace. Require authentication and strip client identity headers at the gateway. Verify network policy enforcement, forwarded Host, origin, uploads and timeouts at the ingress. Proxy mode requires trusted identity injection. Never expose lab mode through an ingress.
 
-Real staging requires `studio.stagingInventory`, a mounted `devices.json` and separate target credentials. Writes require `studio.allowStage`. The chart requires a reviewed sandbox PASS by default for real staging. See [RC.10](../../RC10.md). For automatic NVD updates enable `studio.nvdSync` and explicitly allow the approved IPv4 /32 addresses under `network.nvdCIDRs`. If addresses cannot be pinned reliably, keep sync disabled and import NVD files.
+Real staging requires `studio.stagingInventory`, a mounted `devices.json` and separate target credentials. Writes require `studio.allowStage`. The chart requires a reviewed sandbox PASS by default for real staging. See [RC.11](../../RC10.md). For automatic NVD updates enable `studio.nvdSync` and explicitly allow the approved IPv4 /32 addresses under `network.nvdCIDRs`. If addresses cannot be pinned reliably, keep sync disabled and import NVD files.
 
 ## Choose the controller
 
@@ -82,7 +82,9 @@ helm upgrade --install lab ./charts/insight-waf-studio -n insight \
 
 ## Lifecycle and verification
 
-The init container seeds a fresh Replay volume once. It preserves the writable config, ingestion baseline, journal and owner across restarts. Changing the bootstrap Secret will not replace the working config. Retain the Secret for subsequent starts. For changes, quiesce jobs, verify cleanup, stop the controller, back up both volumes and update the working configuration while preserving ownership and recovery state. Never start a second controller on the same source.
+The init container seeds a fresh Replay volume once. It preserves the writable config, ingestion baseline, journal and owner across restarts. Changing the bootstrap Secret will not replace the working config. Retain the Secret for subsequent starts. RC.11 stops initialization if the owner, controller or worker IP, management IPs, VE VIP or virtual server identifiers in that Secret disagree with the volume. Verify that the Secret and PVC belong together. Reconcile any approved routing changes offline on both copies before starting. For changes, quiesce jobs, verify cleanup, stop the controller, back up both volumes and update the working configuration while preserving ownership and recovery state. Never start a second controller on the same source.
+
+Optionally set the top-level value `protectDisruptions: true` to give Studio and each chart-managed Replay controller separate PodDisruptionBudgets. Each requires one available pod and can block a voluntary node drain. Plan a maintenance window, stop jobs, verify restoration and purge, back up the volumes, temporarily disable the budgets for planned eviction, then restore them after checking readiness. These single replicas still have downtime during upgrades and node failures.
 
 PVCs have a retain annotation. To reuse existing volumes, set each `storage.existingClaim` explicitly. Validate actual storage reclaim settings and test restoration. Helm rollback alone cannot restore appliance state or volume contents. Monitor Studio `/healthz` with Host `localhost:8080`. The pod checks `/readyz` separately so a degraded audit store does not remove the emergency path. The controller TCP probe checks startup only. Use Studio for authenticated readiness.
 

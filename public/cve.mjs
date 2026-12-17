@@ -1,17 +1,20 @@
+import {protection} from './protection.mjs';
+import {parse} from './document.mjs';
 import {check} from './policy.mjs';
 
-export function cveReview({$,el,api,secured,download,admin}){
+export function cveReview({$,el,api,secured,download,work,role,canEdit,reviewDraft}){
   const dialog=$('cveDialog'),file=$('cveFile'),status=$('cveStatus');
   let rows=[],page=0,epoch=0,kind;
+  const coverage=protection({$,el,api,work,download,role,canEdit,clear,reviewDraft,changed(){page=0;draw()}});
   const date=n=>new Date(n).toISOString().slice(0,10);
   function reset(){
-    epoch++;rows=[];page=0;file.value='';$('cveQuery').value='';$('cveFilter').value='all';
+    epoch++;coverage.reset();rows=[];page=0;file.value='';$('cveQuery').value='';$('cveFilter').value='all';
     for(const id of ['cveSummary','cveStatus','cveRows','cveMode'])$(id).replaceChildren();
   }
   function clear(){dialog.close();reset()}
   function filtered(){
     const q=$('cveQuery').value.trim().toLowerCase(),mode=$('cveFilter').value;
-    return rows.filter(r=>[r.application,r.deployment,r.component,r.cve].join(' ').toLowerCase().includes(q)&&
+    return rows.filter(r=>coverage.includes(r)&&[r.application,r.deployment,r.component,r.cve].join(' ').toLowerCase().includes(q)&&
       ({all:true,active:r.status!=='fixed',fixed:r.status==='fixed',kev:r.nvd?.kev,review:r.review||r.stale})[mode]);
   }
   function draw(){
@@ -38,18 +41,18 @@ export function cveReview({$,el,api,secured,download,admin}){
       a.rel='noreferrer noopener';a.target='_blank';detail.append(a);
       box.append(title,finding,context);
       if(row.review||row.stale)box.append(el('p',row.review?'Recheck this fix against current advisories and a fresh scan.':'NVD metadata is missing or over 48 hours old.'));
-      box.append(detail);body.append(box);
+      coverage.attach(box,row);box.append(detail);body.append(box);
     }
     $('cvePrev').disabled=page===0;$('cveNext').disabled=(page+1)*15>=data.length;
   }
   async function refresh(){
-    const id=++epoch;
+    const id=++epoch;coverage.reset();rows=[];draw();$('cveAdmin').hidden=true;
     try{
       const result=await api('cve/status');
       if(id!==epoch)return;
-      rows=result.rows;page=0;draw();
+      rows=result.rows;page=0;coverage.load(result);draw();
       $('cveMode').textContent=result.online?'Automatic NVD updates are on. Only watched CVE IDs are sent to NIST.':'Offline mode. Import NVD 2.0 JSON after importing a scan.';
-      $('cveAdmin').hidden=!admin();
+      $('cveAdmin').hidden=role()!=='admin';
     }catch(e){if(id===epoch)status.textContent=e.message}
   }
   $('cveOpen').onclick=()=>secured(()=>{reset();dialog.showModal();return refresh()});
@@ -63,12 +66,27 @@ export function cveReview({$,el,api,secured,download,admin}){
     findings:[{component:'package-name',version:'1.2.3',cve:'CVE-YYYY-NNNN',status:'affected'}]},null,2));
   $('cveScan').onclick=()=>{kind='scan';file.click()};
   $('cveFeed').onclick=()=>{kind='feed';file.click()};
+  $('mapTemplate').onclick=()=>download('references.json',JSON.stringify({version:1,mappings:[{
+    cve:'CVE-YYYY-NNNN',signatureId:'REPLACE',reviewedAt:'YYYY-MM-DD',source:'https://my.f5.com/manage/s/article/REPLACE'
+  }]},null,2));
+  $('mapImport').onclick=()=>{kind='mappings';file.click()};
+  $('mapClear').onclick=async()=>{
+    if(!confirm('Remove all administrator CVE mappings? Device references remain available.'))return;
+    try{await api('cve/mappings',{clear:true,previous:coverage.mappingDigest()});if(dialog.open)await refresh()}
+    catch(e){status.textContent=e.message}
+  };
   file.onchange=async()=>{
     const f=file.files[0],type=kind,id=epoch;file.value='';
     if(!f)return;
     try{
-      check(f.size<=(type==='scan'?1100000:8388608),'Use a scan under 1.1 MB or an NVD subset up to 8 MiB.');
-      const body=JSON.parse(await f.text());
+      check(f.size<=(type==='feed'?8388608:1100000),'Use a scan or reference file under 1.1 MB or an NVD subset up to 8 MiB.');
+      const text=await f.text();
+      let body=type==='mappings'?parse(text):JSON.parse(text);
+      if(type==='mappings'){
+        check(body?.version===1&&Array.isArray(body.mappings),'Use the signature reference template.');
+        if(epoch!==id||!confirm('Replace the shared reference list with '+body.mappings.length+' reviewed mappings?'))return;
+        body={version:1,mappings:body.mappings,previous:coverage.mappingDigest()};
+      }
       if(epoch!==id)return;
       const out=await api('cve/'+type,body);
       if(epoch!==id)return;

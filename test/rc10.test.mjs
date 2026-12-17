@@ -42,6 +42,11 @@ test('controller bootstrap never overwrites the working baseline or reseeds an i
   mkdirSync(dir);initialize(dir,seed);
   c.ingestion.baseline='kept';writeFileSync(dest,JSON.stringify(c));initialize(dir,seed);
   assert.equal(JSON.parse(readFileSync(dest)).ingestion.baseline,'kept');
+  for(const mismatch of [x=>x.production.owner_id='a'.repeat(32),x=>x.sandbox.management.target.ip='192.0.2.22',x=>x.ingestion.sandbox_virtual='/Common/other',x=>x.bind_ip='192.0.2.25']){
+    const other=structuredClone(c);mismatch(other);writeFileSync(seed,JSON.stringify(other));
+    assert.throws(()=>initialize(dir,seed),/identities differ/);
+    assert.equal(JSON.parse(readFileSync(dest)).ingestion.baseline,'kept');
+  }
   rmSync(dest);writeFileSync(dir+'/marker','recovery');assert.throws(()=>initialize(dir,seed));
 });
 const finding={cve:'CVE-2025-12345',component:'orders',version:'1.0',status:'affected'};

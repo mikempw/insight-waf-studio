@@ -88,6 +88,12 @@ const assert=require('node:assert/strict');
     await p.getByText(/demo 1 · Open/).waitFor();
     await upload('Import NVD JSON',{version:'2.0',vulnerabilities:[{cve:{id:'CVE-2025-12345',lastModified:'2025-01-01T00:00:00.000',cisaExploitAdd:'2025-01-01'}}]});
     await p.locator('#cveRows').getByText(/Known exploited/).waitFor();
+    await p.locator('#referenceOptions summary').click();
+    await upload('Replace references',{version:1,mappings:[{cve:'CVE-2025-12345',signatureId:200000001,
+      source:'https://my.f5.com/manage/s/article/K123',reviewedAt:'2025-02-01'}]});
+    await p.getByText(/1 administrator references/).waitFor();
+    await click('Clear references');
+    await p.getByText(/0 administrator references/).waitFor();
     scan.scanId='second';scan.scannedAt='2025-03-01T00:00:00Z';
     scan.findings[0].status='fixed';scan.findings[0].version='2';
     await upload('Import scan',scan);

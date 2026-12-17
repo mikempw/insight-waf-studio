@@ -142,7 +142,7 @@ export function firstRun({$,el,api,secured,download}){
       if(i===4)return show(5);
       page('INSTALLATION','Install Replay configuration',cfg.guided_replay?'Approvals recorded. Device preflight is still required.':'Capture is disabled. Complete all reviews before enabling guided capture.');
       body.append(el('p','For a new controller only. Save live.config.json privately. Keep the same owner and working configuration on upgrade.'),
-        el('p','Mount the certificates and separate tokens listed in the RC.10 guide. Configure Studio to reach https://'+values.ui+':8443, then reopen setup to check connectivity.'),
+        el('p','Mount the certificates and separate tokens listed in the setup guide. Configure Studio to reach https://'+values.ui+':8443, then reopen setup to check connectivity.'),
         el('pre',values.platform==='Kubernetes'?'kubectl create secret generic replay-bootstrap --from-file=live.config.json -n insight':'insight-replay serve /var/lib/insight/live.config.json'));
       const details=el('details');details.append(el('summary','Review generated settings'),el('pre',JSON.stringify(cfg,null,2)));body.append(details);
       button('Back',()=>show(5));button('Download live.config.json',()=>download('live.config.json',JSON.stringify(cfg,null,2)+'\n'),true);
