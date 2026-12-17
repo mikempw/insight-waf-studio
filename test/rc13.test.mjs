@@ -77,11 +77,11 @@ function fixture(){
     if(path.endsWith('/export-policy'))return {id:'export',status:'COMPLETED',file:state.changed?'{"policy":{"name":"other"}}':raw};
     assert.fail(path);
   }});
-  const run=(op,b={},owner='owner',pass=null)=>c.action(op,{id:'one',...b},owner,()=>true,
-    ctx=>createInactive(ctx,{raw,...b},op==='create-preview',pass));
+  const run=(op,b={},owner='owner')=>c.action(op,{id:'one',...b},owner,()=>true,
+    ctx=>createInactive(ctx,{raw,...b},op==='create-preview'));
   return {state,login:(id='one',owner)=>run('connect',{id,token:'device-token'},owner),
-    preview:async pass=>({ticket:(await run('create-preview',{},'owner',pass)).ticket,confirm:name}),
-    create:(b,owner,pass)=>run('create-inactive',b,owner,pass)};
+    preview:async()=>({ticket:(await run('create-preview')).ticket,confirm:name}),
+    create:(b,owner)=>run('create-inactive',b,owner)};
 }
 test('connected approval is bound to session, target, current content, exact name and one use',async()=>{
   const f=fixture();await f.login();await f.login('two');await f.login('one','other');
@@ -99,18 +99,13 @@ test('connected approval is bound to session, target, current content, exact nam
   const ok=await f.preview();assert.equal((await f.create(ok)).verified,true);
   await assert.rejects(f.create(ok));assert.equal(f.state.imports,1);
 });
-test('preview blocks HA, unknown builds, trust peers, partial policy inventory, collisions and missing replay evidence',async()=>{
+test('preview blocks HA, unknown builds, trust peers, partial policy inventory and collisions',async()=>{
   for(const issue of [{role:'STANDBY'},{groups:[{type:'sync-failover',autoSync:'disabled'}]},
     {groups:[{type:'sync-only',autoSync:'enabled'}],devices:[{selfDevice:true},{selfDevice:false}]},
     {partial:true},{collision:true},{build:'other'}]){
     const f=fixture();await f.login();Object.assign(f.state,issue);
     await assert.rejects(f.preview());assert.equal(f.state.uploads,0);
   }
-  const f=fixture();await f.login();
-  const deny=()=>{throw Error('proof expired')};
-  await assert.rejects(f.preview(deny),/proof expired/);
-  await assert.rejects(f.create(await f.preview(),'owner',deny),/proof expired/);
-  assert.equal(f.state.uploads,0);
 });
 test('interrupted approval, changed target or a competing policy cannot reach import',async()=>{
   for(const issue of [{logout:true},{race:true},{build:'0.0.26'},{collision:true}]){

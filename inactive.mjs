@@ -100,7 +100,7 @@ export function verifyFields(expected,actual,key='policy'){
   }else check(actual===expected,message);
 }
 
-export async function createInactive({session,saved,call,refresh},body,preview,requirePass){
+export async function createInactive({session,saved,call,refresh},body,preview){
   const prior=session.creation;
   delete session.creation;
   const record=newRecord(body.raw);
@@ -115,7 +115,6 @@ export async function createInactive({session,saved,call,refresh},body,preview,r
     const rows=await refresh();
     check(!rows.some(x=>x.name.toLowerCase()===name.toLowerCase()),
       'A policy with this name already exists. Choose another name. Studio will not replace it.');
-    if(requirePass)await requirePass(hash,[target]);
     return target;
   };
   const target=await preflight();

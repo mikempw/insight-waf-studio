@@ -38,7 +38,7 @@ securityContext:
 {{- if and (eq $r.mode "external") (or (not $n.externalControllerCIDRs) (not (regexMatch "^https://[a-zA-Z0-9.-]+:8443$" $r.externalOrigin))) }}{{ fail "Provide externalControllerCIDRs and https://controller-name:8443" }}{{ end -}}
 {{- if and (eq $r.mode "managed") (or (not $n.applianceCIDRs) (not $n.managementCIDRs) (not $n.replayVIPCIDRs) (not $r.nodeSelector)) }}{{ fail "Managed Replay needs appliance, management and VIP CIDRs and a node selector" }}{{ end -}}
 {{- if and (or $s.enterprise $s.managementInventory $s.stagingInventory) (not $n.managementCIDRs) }}{{ fail "Supply managementCIDRs for device access" }}{{ end -}}
-{{- if and $s.allowInactiveCreate (or (not (or $s.enterprise $s.managementInventory)) (and $s.requireSandboxPass (not $r.allowGuided))) }}{{ fail "Inactive creation requires approved devices and any required guided replay" }}{{ end -}}
+{{- if and $s.allowInactiveCreate (not (or $s.enterprise $s.managementInventory)) }}{{ fail "Inactive creation requires approved devices" }}{{ end -}}
 {{- if and $s.allowStage (or (not $s.stagingInventory) (and $s.requireSandboxPass (not $r.allowGuided))) }}{{ fail "Staging requires an inventory and any required guided replay" }}{{ end -}}
 {{- $i := .Values.ingress -}}
 {{- if and $i.enabled (or (not $s.enterprise) (not $i.host) (not $i.tlsSecret) (not $i.controllerNamespace) (not $i.className)) }}{{ fail "Ingress requires enterprise auth, TLS, DNS host, class and controller namespace" }}{{ end -}}

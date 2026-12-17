@@ -12,6 +12,15 @@ render(){
   helm template lab "$dir"/*.tgz --namespace insight --kube-version 1.31.0 "$@" >"$dir/$name.yaml"
 }
 render basic
+render inactive --set studio.managementInventory=true --set studio.allowInactiveCreate=true \
+  --set 'network.managementCIDRs[0]=192.0.2.11/32'
+grep -q 'ALLOW_INACTIVE_CREATE, value: "yes"' "$dir/inactive.yaml"
+grep -q 'REQUIRE_SANDBOX_PASS, value: "yes"' "$dir/inactive.yaml"
+if grep -q 'REPLAY_CONTROLLER' "$dir/inactive.yaml"; then exit 1; fi
+if helm template lab "$chart" --set studio.stagingInventory=true --set studio.allowStage=true \
+    --set 'network.managementCIDRs[0]=192.0.2.11/32' >/dev/null 2>&1; then
+  echo 'Unexpectedly allowed fleet staging without required replay' >&2; exit 1
+fi
 render external --set replay.mode=external --set replay.externalOrigin=https://replay.lab.example:8443 \
   --set 'network.externalControllerCIDRs[0]=192.0.2.10/32'
 render managed --set studio.schemaSecret=policy-schemas --set protectDisruptions=true --set replay.mode=managed --set replay.allowProvisioning=true --set replay.allowGuided=true \

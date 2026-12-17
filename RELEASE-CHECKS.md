@@ -1,4 +1,4 @@
-# Release checks for Studio 1.0.0-rc.13
+# Release checks for Studio 1.0.0-rc.13.1
 
 Use this build for an isolated evaluation. Production approval remains open.
 
@@ -7,6 +7,7 @@ Use this build for an isolated evaluation. Production approval remains open.
 | Check | Evidence |
 | --- | --- |
 | Node 24 | 83 automated tests passed, including a loopback HTTPS device fixture, both export formats, reference resolution and altered snapshots |
+| RC.13.1 | New local drafts can connect at Review. Mobile Chromium exercised both entry points with fleet sandbox proof required, no controller and no virtual server. Fleet staging still refused missing proof. RC.13 upgrade and restore passed on disposable storage. Helm validated 28 resources in five profiles. |
 | RC.13 | [New inactive policy](RC13.md) exercised from mobile Chromium through Studio to a pinned loopback HTTPS fixture for 17.5.1.6 build 0.0.25. Tests cover empty lists, typed confirmation, canceled previews, drift, incomplete inventory, inactive readback, audit evidence and uncertain imports. RC.12.1 upgrade and restore exercised on disposable storage. Live 17.5.1.6 validation remains open. |
 | RC.12.1 | [Connection guide](RC12.1.md) covers WSL2 and certificate verification. Compose 2.40.3 rendered the base, restricted and sandbox overlays. Local HTTPS tests exercised rejection before HTTP after certificate rotation, pin consent and saved profiles. Rehearsed upgrade and backup recovery from RC.12. Live Docker, WSL and appliance checks remain open. |
 | RC.12 | [Compatibility and HA guide](RC12.md) covers read-only compatibility, manual-sync pair fixtures, interruption and ownership drift, larger uploads, version-pinned schema validation and staged re-export comparison. |

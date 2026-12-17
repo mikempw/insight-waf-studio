@@ -26,7 +26,7 @@ export function protection({$,el,api,work,download,role,canEdit,clear,reviewDraf
     $('coverageHint').textContent=enabled?
       (connection?'Read installed signatures and policy settings from '+label+'. ':'Offline export. Only administrator mappings and explicit policy overrides are available. ')+
       'Choose the deployment served by this policy. Studio cannot verify the route association.':
-      'Choose Modify a policy on Start, open the JSON policy from BIG-IP, then select Review CVE coverage in Protection.';
+      'Choose Manage BIG-IP policies on Start, open the JSON policy from BIG-IP, then select Review CVE coverage in Protection.';
     if(role()==='admin')$('coverageHint').textContent+=' '+(data.mappings?.length||0)+' administrator references.';
     select.parentElement.hidden=run.hidden=!enabled;
     if(!enabled)return;

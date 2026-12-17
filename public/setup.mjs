@@ -3,9 +3,9 @@ import {check} from './policy.mjs';
 // Build a fresh registration from the shipped, non-secret example. Nothing is
 // sent back to Studio. Deployment credentials and trust roots stay mounted.
 const pages=[
-  ['Source BIG-IP','Use a standalone source or register both members of a manual-sync pair. Start with the active management address and its TLS name.',[
+  ['Capture source','Choose the BIG-IP and virtual server that receive the traffic you want to capture. To create an inactive policy, close this window and choose Create a policy.',[
     ['src','Management IPv4','ip'],['srcDNS','Management TLS name','dns'],
-    ['virtual','Source virtual','path'],['pool','Application pool','path'],
+    ['virtual','Source virtual server','path'],['pool','Application pool','path'],
     ['sourceIP','Private encryptor IPv4','ip'],['sourceVlan','Internal VLAN','path','/Common/insight_internal'],
     ['sourceSelf','Internal self IP object','path','/Common/insight_internal_self'],
     ['pair','Active / standby pair with manual ConfigSync','check'],
@@ -124,7 +124,7 @@ export function firstRun({$,el,api,secured,download}){
   }
   function show(i){
     const [title,help,fields]=pages[i];
-    page('NEW CONTROLLER · '+(i+1)+' / '+pages.length,title,help);
+    page('LIVE TRAFFIC REPLAY · '+(i+1)+' / '+pages.length,title,help);
     if(i===5){
       if(values.pair)body.append(el('p',values.activeName+' → '+values.peerName+' · '+values.group+' · '+values.trafficGroup+' · Manual sync only. Mount the separate peer.token read credential.'));
       for(const row of [values.srcDNS+' → '+values.hostname,values.virtual+' → '+values.veVirtual,
@@ -168,7 +168,7 @@ export function firstRun({$,el,api,secured,download}){
     },true);
   }
   function overview(){
-    page('FIRST-RUN SETUP','Check your environment','Policy editing works offline. For live testing, register the source, connect Replay, then provision an isolated VE.');
+    page('LIVE TRAFFIC REPLAY','Set up live traffic replay','Use this setup to capture traffic from a virtual server and replay it on an isolated VE. You can create and deploy inactive policies without these steps.');
     const s=status;
     const advice={missing:'Configure the Replay endpoint, CA and token mount.',unavailable:'Check the endpoint, TLS identity, CA and mounted operator token.',recovery:'Use Replay status and recovery before continuing.',busy:'Check the current job in Replay status.',connected:'HTTPS and controller authentication succeeded.'};
     for(const [title,detail] of [
@@ -179,8 +179,8 @@ export function firstRun({$,el,api,secured,download}){
       const row=el('div');row.className='setupRow';row.append(el('b',title),el('p',detail));body.append(row);
     }
     const jump=id=>()=>{clear();$(id).click()};
-    button('Connect to BIG-IP',jump('chooseDevice'));
-    button('Generate new configuration',()=>show(0),s.controllerState==='missing');
+    button('Manage BIG-IP policies',jump('chooseDevice'));
+    button('Configure replay controller',()=>show(0),s.controllerState==='missing');
     if(s.controllerState==='connected'&&s.provision)button('Set up sandbox VE',jump('veStart'),true);
     if(['busy','recovery'].includes(s.controllerState))button('Check recovery',jump('checkRecovery'));
     button('Recheck',start);
@@ -189,7 +189,7 @@ export function firstRun({$,el,api,secured,download}){
     reset();const id=generation;
     owner=Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('');
     if(!dialog.open)dialog.showModal();
-    page('FIRST-RUN SETUP','Checking Studio','Reading configuration and controller status…');
+    page('LIVE TRAFFIC REPLAY','Checking Studio','Reading configuration and controller status…');
     try{const result=await api('setup/status');if(id===generation){status=result;overview()}}
     catch(e){if(id===generation)error.textContent=e.message}
   }

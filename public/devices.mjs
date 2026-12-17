@@ -2,7 +2,7 @@
 // untrusted data. Always use text nodes when rendering them.
 export function devices({$,el,api,download,openCopy,canReplace,create,creation=()=>false}){
   let saved=[],selected='',rows=[],page=0,busy=false,generation=0;
-  let receipt='',inspectAfterWrite='';
+  let receipt='',inspectAfterWrite='',pickDraftTarget=null;
   const current=()=>saved.find(d=>d.id===selected);
   const pageSize=20;
   function feedback(message,bad=false){
@@ -115,7 +115,7 @@ export function devices({$,el,api,download,openCopy,canReplace,create,creation=(
       const hint=s.standalone?'Standalone source detected. Run the complete readiness checks before capture.':
         s.role==='STANDBY'?'Standby member. Connect to the active member for capture.':
         s.automatic||s.state!=='In Sync'||s.clustered!==1?'Check role, device groups and sync state before capture.':
-        'Register both members in First-run setup. Replay verifies both peers before capture.';
+        'Register both members in Live traffic replay setup. Replay verifies both peers before capture.';
       const creationInfo=s.creation&&s.singleCandidate&&!s.standalone?'Creation preview will check device membership. ':'';
       $('deviceCheck').textContent='TMOS '+s.version+' build '+s.build+' · '+s.role+' · '+s.state+' · '+schema+'. '+creationInfo+hint;
       $('saveCompatibility').hidden=false;
@@ -142,14 +142,18 @@ export function devices({$,el,api,download,openCopy,canReplace,create,creation=(
     $('sourceCancel').hidden=!saved.length;
     renderList();
   }
+  function creationOptions(d){
+    $('sourceNewTitle').textContent=pickDraftTarget?'Return to your draft':rows.length?'Add an inactive policy':'No policies visible to this account';
+    $('sourceNew').textContent=pickDraftTarget?'Use this BIG-IP':rows.length?'Create a policy':'Create your first policy';
+    $('sourceNewHint').textContent=!creation()?'Draft locally. Direct creation requires a Studio administrator and ALLOW_INACTIVE_CREATE=yes.':
+      pickDraftTarget?'Review your draft for '+d.name+' before confirming any changes.':
+      'Start from a template. No virtual server, pool or replay controller required.';
+  }
   function show(d,items){
     clearForm();resetRows();selected=d.id;rows=items;
     $('sourceForm').hidden=true;$('policyPanel').hidden=false;
     $('sourceHeading').textContent=d.name;
-    $('sourceNewTitle').textContent=items.length?'Add an inactive policy':'No policies visible to this account';
-    $('sourceNew').textContent=items.length?'Create a policy':'Create your first policy';
-    $('sourceNewHint').textContent=creation()?'Start with a template. Review the new policy before deploying it to '+d.name+'.':
-      'Draft locally. Direct creation requires a Studio administrator and ALLOW_INACTIVE_CREATE=yes.';
+    creationOptions(d);
     $('sourceInfo').textContent=d.host+' · '+items.length+' policies'+(d.fingerprint?' · Pinned SHA-256 '+d.fingerprint:'');
     renderRows();feedback('');
   }
@@ -264,9 +268,9 @@ export function devices({$,el,api,download,openCopy,canReplace,create,creation=(
       throw e;
     }
     show(saved.find(d=>d.id===result.id),result.rows);
-    feedback('Connection verified. Select a policy to edit a copy.');
+    feedback('Connection verified.');
   });
-  $('sourceNew').onclick=()=>{if(!busy&&current()?.connected)create(current())};
+  $('sourceNew').onclick=()=>{if(!busy&&current()?.connected)(pickDraftTarget||create)(current())};
   $('sourceRefresh').onclick=()=>list(current());
   $('addSource').onclick=()=>{form();$('sourceHost').focus()};
   $('sourceCancel').onclick=()=>{form();$('sourceForm').hidden=true};
@@ -274,6 +278,7 @@ export function devices({$,el,api,download,openCopy,canReplace,create,creation=(
   $('sourceNext').onclick=()=>{if(!busy){page++;renderRows()}};
   $('sourcePrev').onclick=()=>{if(!busy){page--;renderRows()}};
   return {
+    selectForDraft(callback){pickDraftTarget=callback},
     connected:()=>saved.filter(d=>d.connected),
     inspectAfterWrite(id){inspectAfterWrite=id},
     created(result){
@@ -287,6 +292,7 @@ export function devices({$,el,api,download,openCopy,canReplace,create,creation=(
     },
     enter(){
       if(busy)return;
+      if(current()?.connected)creationOptions(current());
       work(async request=>{
         await request('devices',{});
         if(inspectAfterWrite){
@@ -300,11 +306,12 @@ export function devices({$,el,api,download,openCopy,canReplace,create,creation=(
       });
     },
     leave(){
+      pickDraftTarget=null;
       clearSecrets();resetCheck();
       if(busy){generation++;lock(false);renderList()}
     },
     clear(){
-      receipt=inspectAfterWrite='';generation++;saved=[];lock(false);form();
+      pickDraftTarget=null;receipt=inspectAfterWrite='';generation++;saved=[];lock(false);form();
     }
   };
 }

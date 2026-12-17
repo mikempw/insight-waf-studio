@@ -1,10 +1,10 @@
-# Install RC.13 with Helm
+# Install RC.13.1 with Helm
 
 This chart installs one Studio writer and optionally one Replay controller. Use Kubernetes 1.29+ or compatible K3s, Helm 3, private image storage, a CNI enforcing NetworkPolicy, DNS and persistent storage with SQLite-compatible filesystem locking and directory sync. The default is ReadWriteOncePod on compatible CSI storage. For a lab using a single-node local provisioner select ReadWriteOnce after verifying placement and backups. Keep one replica and the Recreate strategy.
 
 ## Inactive creation
 
-Set `studio.allowInactiveCreate` to true to allow the [new policy workflow](../../RC13.md) on approved, connected lab devices. Use `studio.managementInventory` or enterprise mode and restrict `network.managementCIDRs` to the lab. This grants a separate write capability even without a fleet staging inventory. The default sandbox requirement still applies and needs guided replay. For a dedicated first-policy lab without a controller, explicitly choose `studio.requireSandboxPass=false` only when approved for that isolated lab. This setting also affects fleet staging. Keep the default for shared environments.
+Set `studio.allowInactiveCreate` to true to allow the [new policy workflow](../../RC13.md) on approved, connected lab devices. Use `studio.managementInventory` or enterprise mode and restrict `network.managementCIDRs` to the lab. This grants a separate write capability even without a fleet staging inventory. Keep **studio.requireSandboxPass=true** to enforce sandbox evidence for fleet staging. As of RC.13.1, inactive creation works without a controller or virtual server. Leave direct creation disabled if all writes require replay evidence.
 
 ## First installation
 
@@ -12,8 +12,8 @@ From the repository root build the image for your Linux nodes. Replace the examp
 
 ```sh
 export IMAGE=registry.example.test/insight-waf-studio
-docker build -t "$IMAGE:1.0.0-rc.13" .
-docker push "$IMAGE:1.0.0-rc.13"
+docker build -t "$IMAGE:1.0.0-rc.13.1" .
+docker push "$IMAGE:1.0.0-rc.13.1"
 kubectl create namespace insight
 umask 077
 mkdir -p private/rc12
@@ -26,15 +26,15 @@ helm upgrade --install lab ./charts/insight-waf-studio -n insight \
 kubectl port-forward -n insight service/lab-waf 8080:8080
 ```
 
-Never regenerate credentials or audit keys on an upgrade. Open [Studio](http://localhost:8080). Sign in with the operator token to use **First-run setup**. The default chart exposes Studio via ClusterIP with ingress denied by policy. Replay, staging, NVD sync and device egress start disabled. Synthetic Rust testing still requires swap disabled and available locked memory.
+Never regenerate credentials or audit keys on an upgrade. Open [Studio](http://localhost:8080). Sign in with the operator token to use **Live traffic replay setup**. The default chart exposes Studio via ClusterIP with ingress denied by policy. Replay, staging, NVD sync and device egress start disabled. Synthetic Rust testing still requires swap disabled and available locked memory.
 
 ## Configure shared access
 
 Set `studio.enterprise` to true and mount the approved `auth.json`, `management.json`, existing `audit.key` and required user or proxy secrets through `studio.secret` at `/run/studio`. Follow [enterprise setup](../../ENTERPRISE.md). Set `network.managementCIDRs` to explicit IPv4 /32 entries for approved devices. Use an internal HTTPS ingress with the exact configured origin, TLS secret, ingress class and dedicated trusted controller namespace. Require authentication and strip client identity headers at the gateway. Verify network policy enforcement, forwarded Host, origin, uploads and timeouts at the ingress. Proxy mode requires trusted identity injection. Never expose lab mode through an ingress.
 
-Real staging requires `studio.stagingInventory`, a mounted `devices.json` and separate target credentials. Writes require `studio.allowStage`. The chart requires a reviewed sandbox PASS by default for real staging. See [RC.13](../../RC12.md). For automatic NVD updates enable `studio.nvdSync` and explicitly allow the approved IPv4 /32 addresses under `network.nvdCIDRs`. If addresses cannot be pinned reliably, keep sync disabled and import NVD files.
+Real staging requires `studio.stagingInventory`, a mounted `devices.json` and separate target credentials. Writes require `studio.allowStage`. The chart requires a reviewed sandbox PASS by default for real staging. See [staging checks](../../RC12.md). For automatic NVD updates enable `studio.nvdSync` and explicitly allow the approved IPv4 /32 addresses under `network.nvdCIDRs`. If addresses cannot be pinned reliably, keep sync disabled and import NVD files.
 
-For the experimental RC.13 manual-sync pair, add the standby management /32 to network.managementCIDRs and a separate read-only peer.token to the Replay runtime Secret. Include both device CA chains in the configured trust file. The bootstrap and working volume must agree on the pair registration. The controller never performs ConfigSync.
+For the experimental RC.13.1 manual-sync pair, add the standby management /32 to network.managementCIDRs and a separate read-only peer.token to the Replay runtime Secret. Include both device CA chains in the configured trust file. The bootstrap and working volume must agree on the pair registration. The controller never performs ConfigSync.
 
 For exact version and build checks, mount the reviewed schema manifest and local schema files using studio.schemaSecret. See the [RC.12 lab guide](../../RC12.md).
 
@@ -54,7 +54,7 @@ network:
   externalControllerCIDRs: [192.0.2.10/32]
 ```
 
-**Managed mode** starts a separate controller pod. It supports a fresh registration generated with **First-run setup → Kubernetes**. Prepare the following before installation.
+**Managed mode** starts a separate controller pod. It supports a fresh registration generated with **Live traffic replay setup → Kubernetes**. Prepare the following before installation.
 
 1. Label a dedicated Linux node pool `insight-replay=true`. Confirm swap is disabled, key memory can be locked and the runtime permits process dump protection. Avoid node maintenance during capture. Termination signals request cancellation and cleanup with a 180-second pod grace period. A forced exit can still require recovery.
 2. For release `lab` and namespace `insight`, issue the API certificate for `lab-waf-replay.insight.svc`. Keep port 8443 internal to Studio. The controller listens on the pod interfaces. Set the advertised address (`bind_ip`) to a stable private address routed to the **lab-waf-replay-data** ClusterIP Service, ports 6514 and 9444. Use private L4 routing with TLS passthrough. The chart does not assign an external VIP or configure NAT. Set `worker_ip` to the fixed egress address the VE sees. Both addresses can be equal when routing permits.
@@ -90,7 +90,7 @@ helm upgrade --install lab ./charts/insight-waf-studio -n insight \
 
 ## Lifecycle and verification
 
-The init container seeds a fresh Replay volume once. It preserves the writable config, ingestion baseline, journal and owner across restarts. Changing the bootstrap Secret will not replace the working config. Retain the Secret for subsequent starts. RC.13 stops initialization if the owner, controller or worker IP, management IPs, VE VIP or virtual server identifiers in that Secret disagree with the volume. Verify that the Secret and PVC belong together. Reconcile any approved routing changes offline on both copies before starting. For changes, quiesce jobs, verify cleanup, stop the controller, back up both volumes and update the working configuration while preserving ownership and recovery state. Never start a second controller on the same source.
+The init container seeds a fresh Replay volume once. It preserves the writable config, ingestion baseline, journal and owner across restarts. Changing the bootstrap Secret will not replace the working config. Retain the Secret for subsequent starts. RC.13.1 stops initialization if the owner, controller or worker IP, management IPs, VE VIP or virtual server identifiers in that Secret disagree with the volume. Verify that the Secret and PVC belong together. Reconcile any approved routing changes offline on both copies before starting. For changes, quiesce jobs, verify cleanup, stop the controller, back up both volumes and update the working configuration while preserving ownership and recovery state. Never start a second controller on the same source.
 
 Optionally set the top-level value `protectDisruptions: true` to give Studio and each chart-managed Replay controller separate PodDisruptionBudgets. Each requires one available pod and can block a voluntary node drain. Plan a maintenance window, stop jobs, verify restoration and purge, back up the volumes, temporarily disable the budgets for planned eviction, then restore them after checking readiness. These single replicas still have downtime during upgrades and node failures.
 

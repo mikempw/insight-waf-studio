@@ -145,15 +145,13 @@ async function action(path,b,owner,who) {
       check(allowCreate,'Inactive creation is disabled. Set ALLOW_INACTIVE_CREATE=yes and recreate Studio.');
       check(sessions.get(owner)===who&&who.role==='admin','Sign in with an administrator session.');
       check(!staging&&!testing,'Wait for the current operation to finish.');
-      const requirePass=requireTest?async(hash,targets)=>{
-        check(sandbox,'This installation requires a sandbox PASS. Configure guided replay before deployment.');
-        await sandbox.requireTest(owner,hash,targets);
-      }:null;
+      // Only a new, unattached policy can use this endpoint. Replay proof
+      // remains a fleet staging requirement, independent of this opt-in.
       const valid=()=>validSession(owner)&&!storageFailed&&audit.healthy();
       staging=true;
       try{
         const result=await sourceDevices.action(op,b,owner,valid,
-          context=>createInactive(context,b,op==='create-preview',requirePass));
+          context=>createInactive(context,b,op==='create-preview'));
         return {...result,sources:sourceDevices.summaries(owner)};
       }finally{staging=false}
     }

@@ -326,6 +326,10 @@ body:is([data-role=analyst],[data-role=auditor]) #liveReplay{display:none}
 @media(max-width:720px){header .bar{flex-wrap:wrap;min-height:60px;height:auto;padding-block:6px}#status{max-width:130px}#reports{padding:14px}}
 
 .startTools{margin:16px 0;gap:10px}
+.replayTools{margin-top:24px;border-top:1px solid var(--line);padding-top:18px}
+.replayTools p{margin:4px 0;font-size:14px}
+.replayTools .startTools{margin-top:12px}
+body[data-role=analyst] .replayTools,body[data-role=auditor] .replayTools{display:none}
 .startTools .quiet{margin:0}
 #setupDialog{width:720px;max-width:94vw;max-height:92dvh;overflow:auto;overflow-wrap:anywhere}
 #setupTitle{outline:none;margin:14px 0;font-size:24px}

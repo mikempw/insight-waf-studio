@@ -1,7 +1,7 @@
 # Reference pre-created Secrets. Never supply credentials here.
 image:
   repository: insight-waf-studio
-  tag: "1.0.0-rc.13"
+  tag: "1.0.0-rc.13.1"
   pullPolicy: IfNotPresent
 imagePullSecrets: []
 studio:
@@ -13,6 +13,7 @@ studio:
   stagingInventory: false
   allowStage: false
   allowInactiveCreate: false
+  # Applies to fleet staging. New inactive policies never handle traffic.
   requireSandboxPass: true
   sessionMinutes: 30
   storage: {size: 2Gi, className: "", existingClaim: "", accessMode: ReadWriteOncePod}

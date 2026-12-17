@@ -1,28 +1,28 @@
-# Insight WAF Policy Studio 1.0.0-rc.13
+# Insight WAF Policy Studio 1.0.0-rc.13.1
 
 Release candidate for BIG-IP ASM and Advanced WAF. The Docker build includes the Node 24 service, locked schema validation dependencies and Rust 0.15.0 controller. For source tests run npm ci --ignore-scripts first. This is an independent tool. It does not require an Insight instance. Use an isolated lab for device validation. See [Release checks](RELEASE-CHECKS.md) for evidence and outstanding work.
 
-## RC.13 · Create a policy directly on BIG-IP
+## RC.13.1 · Create a policy directly on BIG-IP
 
-On an isolated standalone VE, enable `ALLOW_INACTIVE_CREATE=yes` when recreating Studio. Choose **Modify a policy → Reconnect → Create your first policy**. Review the exact JSON and device, confirm the name and deploy an inactive policy. The new wizard profile recognizes TMOS 17.5.1.6 build 0.0.25. See the [RC.13 upgrade, permissions and verification guide](RC13.md). This opt-in performs a real device import even when Distribution is simulated.
+On an isolated standalone VE, enable `ALLOW_INACTIVE_CREATE=yes` when recreating Studio. Choose **Manage BIG-IP policies → Reconnect → Create your first policy**. Go directly from **Protection** to **Review**. Check the exact JSON and device, confirm the name and deploy an inactive policy. No virtual server, pool or replay controller is needed. You can also start with **Create a policy** and connect at Review. The new wizard profile recognizes TMOS 17.5.1.6 build 0.0.25. See the [RC.13.1 upgrade, permissions and verification guide](RC13.md). This opt-in performs a real device import even when Distribution is simulated.
 
 ## RC.12.1 connection checks
 
-Choose **Modify a policy → Check connection** before entering BIG-IP credentials. Inspect the resolved address, TCP and TLS timings and certificate fingerprint. For a self-signed VE, verify and pin the exact certificate in the wizard. The [connection guide](RC12.1.md) includes the opt-in WSL2 host networking override, upgrade steps and troubleshooting.
+Choose **Manage BIG-IP policies → Check connection** before entering BIG-IP credentials. Inspect the resolved address, TCP and TLS timings and certificate fingerprint. For a self-signed VE, verify and pin the exact certificate in the wizard. The [connection guide](RC12.1.md) includes the opt-in WSL2 host networking override, upgrade steps and troubleshooting.
 
 ## RC.12 appliance compatibility
 
-Choose **Modify a policy → Test & connect → Check compatibility**. Download a redacted report before attempting any changes. The [RC.12 lab guide](RC12.md) covers version-specific JSON schemas, active/standby registration, larger policies, staging readback and recovery boundaries. Keep live capture disabled while evaluating the read-only checks.
+Choose **Manage BIG-IP policies → Test & connect → Check compatibility**. Download a redacted report before attempting any changes. The [RC.12 lab guide](RC12.md) covers version-specific JSON schemas, active/standby registration, larger policies, staging readback and recovery boundaries. Keep live capture disabled while evaluating the read-only checks.
 
 ## RC.11 signature review
 
-Open **CVE review** to import a scanner report. Choose **Modify a policy**, open the JSON policy from BIG-IP, then select **Review CVE coverage** in Protection. Pick the application and deployment, read the signatures and expand a finding. Preview an eligible change, then test the local draft on an isolated VE. Only a later, explicit scanner result can mark a finding reported fixed.
+Open **CVE review** to import a scanner report. Choose **Manage BIG-IP policies**, open the JSON policy from BIG-IP, then select **Review CVE coverage** in Protection. Pick the application and deployment, read the signatures and expand a finding. Preview an eligible change, then test the local draft on an isolated VE. Only a later, explicit scanner result can mark a finding reported fixed.
 
 See the [RC.11 walkthrough and upgrade checks](RC11.md) for optional administrator mappings, evidence limits and Kubernetes maintenance.
 
 ## Wizard and deployment
 
-Open **First-run setup** to review your installation and generate a new controller registration. Choose **Modify a policy** for BIG-IP, **Open a file** for an export or **Test a policy change** for an original and a draft. Use **CVE review** to track application findings against NVD data and follow-up scan evidence.
+Use **Live traffic replay setup** only to check or configure a replay controller. Choose **Manage BIG-IP policies** for BIG-IP, **Open a file** for an export or **Test a policy change** for an original and a draft. Use **CVE review** to track application findings against NVD data and follow-up scan evidence.
 
 - [Wizard, upgrade and lab testing](RC10.md)
 - [Install with Helm on Kubernetes or K3s](charts/insight-waf-studio/README.md)
@@ -124,7 +124,7 @@ docker compose up --build -d
 docker compose logs studio
 ```
 
-The earlier preassembled Linux x86-64 archive below runs rc.3. Build rc.13 from source for guided capture and use the matching controller.
+The earlier preassembled Linux x86-64 archive below runs rc.3. Build rc.13.1 from source for guided capture and use the matching controller.
 
 ```sh
 docker load -i insight-waf-studio-1.0.0-rc.3-linux-amd64.tar.gz
@@ -140,7 +140,7 @@ Compose users who already loaded the image can run `docker compose up -d --no-bu
 
 Use the standard Compose service. Device discovery needs no scripts, extra containers or inventory files.
 
-1. Choose **Modify a policy** and sign in to Studio. The operator token comes from the current Studio logs, or your existing operator token file for a configured lab.
+1. Choose **Manage BIG-IP policies** and sign in to Studio. The operator token comes from the current Studio logs, or your existing operator token file for a configured lab.
 2. Use the **Add BIG-IP** form. Enter the management DNS name or IPv4 address. Optionally enter a friendly label. The device must be reachable from Docker on TCP 443.
 3. Select **Check connection**. For a self-signed device, compare the full SHA-256 fingerprint with an independently trusted record before confirming it. For a private CA, expand **Advanced trust settings** and select a trusted PEM file, up to 48 KiB. Verify your trust anchor independently. Never upload a private key. When connecting by IP to a certificate issued to a DNS name, enter the matching name in **Certificate DNS name**.
 4. Use a local BIG-IP account with permission to list and export ASM policies, or select **iControl REST token**. Select **Test & connect**. Studio verifies TLS and reads the policy list before saving the device.

@@ -1,6 +1,6 @@
 services:
   studio:
-    image: insight-waf-studio:1.0.0-rc.13
+    image: insight-waf-studio:1.0.0-rc.13.1
     build: .
     environment:
       ALLOW_INACTIVE_CREATE: "${ALLOW_INACTIVE_CREATE:-no}"

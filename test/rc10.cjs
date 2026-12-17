@@ -47,8 +47,8 @@ const assert=require('node:assert/strict');
     await p.click('#progress button');
     await click('Remove saved draft');
     await p.waitForSelector('#resumeLocal',{state:'hidden'});
-    await click('First-run setup');await p.fill('#token',token);await p.click('#connect');
-    await p.getByRole('button',{name:'Generate new configuration'}).waitFor();
+    await click('Live traffic replay setup');await p.fill('#token',token);await p.click('#connect');
+    await p.getByRole('button',{name:'Configure replay controller'}).waitFor();
     const denial=await p.evaluate(async raw=>{
       const send=async(path,data)=>{
         const r=await fetch('/api/'+path,{method:'POST',headers:{'Content-Type':'application/json',
@@ -61,7 +61,12 @@ const assert=require('node:assert/strict');
       return send('work-stage',{...data,ticket:plan.body.ticket,confirm:plan.body.name});
     },fs.readFileSync('samples/portal.json','utf8'));
     assert.equal(denial.status,400);assert.match(denial.body.error,/sandbox session/);
-    await click('Generate new configuration');
+    await click('Configure replay controller');
+    assert.match(await p.innerText('#setupStep'),/LIVE TRAFFIC REPLAY/);
+    assert(await p.isVisible('#setup-virtual'));
+    await click('Continue');
+    assert(await p.isVisible('#setupError'));
+    assert(await p.isVisible('#setup-virtual'));
     const values={src:'192.0.2.11',srcDNS:'source.example.test',virtual:'/Common/app',pool:'/Common/backend',sourceIP:'198.18.255.2',
       ve:'192.0.2.21',veDNS:'ve.example.test',hostname:'ve.example.test',vip:'192.0.2.22',app:'app.example.test',veIP:'198.18.255.3',
       controller:'192.0.2.10',worker:'192.0.2.12',receiver:'receiver.example.test',ui:'lab-waf-replay.insight.svc',
