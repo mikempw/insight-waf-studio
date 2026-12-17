@@ -1,4 +1,4 @@
-# Release checks for Studio 1.0.0-rc.7
+# Release checks for Studio 1.0.0-rc.8
 
 Use this build for an isolated evaluation. Production approval remains open.
 
@@ -6,13 +6,14 @@ Use this build for an isolated evaluation. Production approval remains open.
 
 | Check | Evidence |
 | --- | --- |
-| Node 24 | 45 automated tests passed, including a loopback HTTPS device fixture, both export formats, reference resolution and altered snapshots |
+| Node 24 | 50 automated tests passed, including a loopback HTTPS device fixture, both export formats, reference resolution and altered snapshots |
+| RC.8 | Named and proxy authentication, role denials, account binding, cookie checks, file token rotation, redaction, audit paging and integrity checks. The loopback HTTPS proxy test exercised Chromium login, report filters, both downloads and logout using a synthetic identity. Real IdP and gateway integration remain open. |
 | Wizard | Chromium at 390 and 1280 pixels exercised new policies, the guided example, local file replay, JSON and XML downloads, return from Advanced tools, and device export, guided capture, stop, sandbox comparison, purge and staging with mocked responses. |
 | RC.7 | Guided request rules, imported field preservation, violation action changes, local and sandbox outcome filtering, simulator differences, redaction of unknown evidence and compatibility with the RC.6 evidence template. The Tcl event formatting test uses local stubs. TMOS behavior remains unverified. |
 | Template changes | Exercised direct example selection, imported JSON preview, cancel, Escape, undo, preservation of custom fields and pending edits, invalidation of replay, the XML explanation and a simulated staging payload. |
 | Advanced tools | Chromium at 1280 and 390 pixels exercised profile creation, associations, schema loading, undo, encrypted snapshot recovery, traffic comparison and XML changes. The tested local flow made no request outside the local service. |
-| Rust transport | The locally built 0.11.0 Linux release binary passed the baseline and detected each of the three intentionally changed synthetic cases. All four completed cleanup and purge checks. |
-| Guided controller | 33 Rust tests passed, including HTTPS management fixtures, mTLS simulation, two-page signature inventory, session and digest checks, sensitive header rejection, source cleanup, JSON candidate readback, restoration, foreign attachment refusal and purge. Clippy passed with warnings denied. |
+| Rust transport | The locally built 0.12.0 Linux release binary passed the baseline and detected each of the three intentionally changed synthetic cases. All four completed cleanup and purge checks. |
+| Guided controller | 34 Rust tests passed, including HTTPS management fixtures, mTLS simulation, two-page signature inventory, session and digest checks, sensitive header rejection, source cleanup, JSON candidate readback, restoration, foreign attachment refusal and purge. Clippy passed with warnings denied. |
 | Readiness | Tested rejection of incomplete checks and stale approvals, overload stop with verified purge, journal recovery, ownership conflicts, fractional sampling, blocked HA, conflicting collection and an unexpected simulator destination. The wizard tests include suggested limits, emergency stop and recovery from Start. |
 | VE setup | Browser checks covered both entry points, confirmation, blockers, success and cleanup. HTTPS fixtures exercised 12-object creation, readback, drift, rollback, interrupted setup, changed ownership, authentication and busy rejection. Validate actual field normalization, TLS, ASM events and cleanup on a licensed VE before deployment. |
 | Packaging | Built the locked Rust release locally. This update publishes source only. Rebuild Studio and the controller. The old offline image predates guided replay. |
@@ -27,6 +28,7 @@ STUDIO_DATA="$(mktemp -d)" PORT=8011 node server.mjs
 # Second terminal
 node test/browser.cjs
 node test/wizard.cjs
+node test/enterprise.cjs
 tclsh test/evidence.tcl
 ```
 
@@ -36,7 +38,7 @@ tclsh test/evidence.tcl
 2. Record TMOS version, hotfix, application security provisioning, signatures and policy template for each intended appliance. Confirm least-privileged discovery and export with invalid credentials, expired tokens, missing CA trust and non-default partitions. Include the intended 21.1 release before claiming 21.1 compatibility.
 3. Test representative sanitized XML and declarative policies with large IDs, links, template inheritance, custom signatures, JSON schemas, overrides and unknown fields. Reimport only under a new name on a licensed isolated VE. Re-export, normalize and compare the effective policy. Check for warnings or missing rules. Compare header priority, limits, masking and malformed JSON behavior to the source.
 4. Run representative sanitized traffic against isolated, inert backends. Confirm expected handling, coverage, cleanup, readback and restore. Exercise timeouts and crash recovery. Confirm that replay cannot contact live backends. Never promote an offline estimate as an appliance verdict.
-5. Check single-writer operation, HA synchronization ownership, maintenance windows, monitoring, backups and an independently rehearsed restore. Resolve shared access, SSO, approval separation, durable audit, retention and incident response requirements before organizational deployment. This build has a single operator and local activity history.
+5. Check single-writer operation, HA synchronization ownership, maintenance windows, monitoring, backups and an independently rehearsed restore. Qualify your gateway, MFA, account lifecycle, role assignments, independent approvals, audit storage, retention and incident response before organizational deployment. See [enterprise setup](ENTERPRISE.md) for the single-instance scope.
 6. Production association, policy activation, ConfigSync and rollback are outside Studio. Perform approved production changes through the established device change process. Keep the previous tested policy and its associations available for rollback. Stop on incomplete inventory, warnings, uncertain restore or readback mismatch.
 
 ## Upgrade and rollback

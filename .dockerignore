@@ -1,5 +1,7 @@
 **
 !server.mjs
+!access.mjs
+!audit.mjs
 !connections.mjs
 !lab.mjs
 !fleet.mjs

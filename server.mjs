@@ -1,28 +1,30 @@
+import {accessControl,allowed,operation} from './access.mjs';
+import {openAudit,outcome} from './audit.mjs';
+import {resolve} from 'node:path';
 import {controller} from './sandbox.mjs';
 import {connector,restrictedResolver} from './connections.mjs';
 import http from 'node:http';
-import {randomBytes,randomUUID,timingSafeEqual} from 'node:crypto';
+import {randomBytes,randomUUID} from 'node:crypto';
 import {readFileSync,existsSync,mkdirSync,renameSync,writeFileSync} from 'node:fs';
 import {check,compile,fromJSON} from './public/policy.mjs';
 import {inventory,plan,stage,transport,sha,render,workspaceRecord} from './fleet.mjs';
 import {runDemo} from './lab.mjs';
 
 const env=process.env;
+const access=accessControl(env);
 const port=Number(env.PORT||8080);
 const hosts=new Set(['localhost','127.0.0.1','[::1]'].map(x=>x+':'+port));
 const devices=inventory(env.INVENTORY);
 const demo=!env.INVENTORY;
 const enabled=demo || env.ALLOW_STAGE==='yes';
 const workEnabled=demo || (enabled && env.ALLOW_WORKSPACE_STAGE==='yes');
-check(demo || env.TOKEN_FILE,'Configured devices require TOKEN_FILE');
-const token=env.TOKEN_FILE?readFileSync(env.TOKEN_FILE,'utf8').trim():randomBytes(24).toString('hex');
-check(token.length>=32 && /^\S+$/.test(token),'Invalid operator token');
+check(demo || access.enterprise || env.TOKEN_FILE,'Configured devices require authentication');
 const sessionMinutes=Number(env.SESSION_MINUTES??480);
 check(Number.isInteger(sessionMinutes)&&sessionMinutes>=5&&sessionMinutes<=480,'Choose a session length between 5 and 480 minutes.');
-check(!env.MANAGEMENT_FILE||env.TOKEN_FILE,'Restricted management requires an operator token file.');
-const secret=Buffer.from('Bearer '+token);
-const dir=env.STUDIO_DATA||'./data';
+check(!env.MANAGEMENT_FILE||access.enterprise||env.TOKEN_FILE,'Restricted management requires authentication.');
+const dir=resolve(env.STUDIO_DATA||'./data');
 mkdirSync(dir,{recursive:true,mode:0o700});
+const audit=openAudit(dir,env);
 const file=dir+'/studio.json';
 let db=existsSync(file)?JSON.parse(readFileSync(file,'utf8')):{versions:[],activity:[],simulated:{}};
 let staging=false,testing=false;
@@ -48,7 +50,7 @@ function revoke(owner){
   sourceDevices.logout(owner);sandbox?.logout(owner);
 }
 function validSession(owner){
-  return sessions.has(owner) && sessions.get(owner)>Date.now();
+  return sessions.has(owner) && sessions.get(owner).until>Date.now();
 }
 setInterval(()=>{
   for(const owner of sessions.keys())if(!validSession(owner))revoke(owner);
@@ -61,11 +63,15 @@ function log(row){
     if(row.status==='Simulated') next.simulated[row.device]=row.name;
   });
 }
-function state(){
-  return {demo,enabled,workEnabled,staging,testing,versions:db.versions,activity:db.activity,
+function state({user,role}){
+  const stageAllowed=allowed(role,'stage');
+  const identity={user,role,mode:access.mode,audit:allowed(role,'audit/report')};
+  if(role==='auditor')return {identity,demo,enabled:false,workEnabled:false,versions:[],activity:[],devices:[]};
+  return {identity,demo,enabled:enabled&&stageAllowed,workEnabled:workEnabled&&stageAllowed,staging,testing,versions:db.versions,activity:db.activity,
     devices:devices.map(({id,host,site,group})=>({id,host,site,group,current:demo?db.simulated[id]:undefined}))};
 }
-async function action(path,b,owner) {
+async function action(path,b,owner,who) {
+  if(path==='/api/audit/report')return audit.report(b);
   if(path==='/api/logout'){revoke(owner);return {ok:true}}
   if(path.startsWith('/api/sandbox/')){
     check(owner && validSession(owner),'Sign in to Studio to access the sandbox.');
@@ -75,10 +81,11 @@ async function action(path,b,owner) {
   if(path.startsWith('/api/bigip/')){
     check(owner && validSession(owner),'Sign in to Studio to manage device connections.');
     const op=path.slice('/api/bigip/'.length);
+    check(!access.enterprise||op!=='connect'||env.MANAGEMENT_FILE,'Configure the approved management inventory before connecting.');
     const result=op==='devices'?{}:await sourceDevices.action(op,b,owner,()=>validSession(owner));
     return {...result,sources:sourceDevices.summaries(owner)};
   }
-  if(path==='/api/state') return state();
+  if(path==='/api/state') return state(who);
   if(path==='/api/save'){
     const doc=compile(b.draft);
     const hash=sha(render(doc));
@@ -118,6 +125,7 @@ async function action(path,b,owner) {
   try {
     const results=[];
     for(const device of p.ids){
+      if(access.enterprise)check(validSession(owner),'Session expired. Review target state.');
       const t=devices.find(x=>x.id===device);
       const row={device,name:p.name,hash:p.hash,id:rec.id,demo};
       let status='Simulated';
@@ -130,12 +138,13 @@ async function action(path,b,owner) {
       results.push({device,status});
       if(status==='Check device') break;
     }
-    return {results};
+    return {results,hash:p.hash};
   } finally {staging=false}
 }
-const assets=new Map(['index.html','studio.css','app.mjs','devices.mjs','policy.mjs','import.mjs','workspace.mjs','catalog.mjs','document.mjs','checkpoint.mjs','traffic.mjs','playback.mjs','wizard.mjs','entities.mjs','comparison.mjs','live.mjs','provision.mjs'].map(f=>[
+const assets=new Map(['index.html','studio.css','app.mjs','devices.mjs','policy.mjs','import.mjs','workspace.mjs','catalog.mjs','document.mjs','checkpoint.mjs','traffic.mjs','playback.mjs','wizard.mjs','entities.mjs','comparison.mjs','live.mjs','provision.mjs','reports.mjs'].map(f=>[
   f==='index.html'?'/':'/'+f,{data:readFileSync('public/'+f),mime:f.endsWith('html')?'text/html':f.endsWith('css')?'text/css':'text/javascript'}
 ]));
+assets.get('/').data=Buffer.from(assets.get('/').data.toString().replace('<html lang="en">','<html lang="en" data-auth="'+access.mode+'">'));
 const server=http.createServer(async(req,res)=>{
   function send(code,obj){res.writeHead(code,{'Content-Type':'application/json'});res.end(JSON.stringify(obj))}
   res.setHeader('Cache-Control','no-store');
@@ -146,38 +155,67 @@ const server=http.createServer(async(req,res)=>{
   res.setHeader('Referrer-Policy','no-referrer');
   res.setHeader('Content-Security-Policy',"default-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; object-src 'none'; worker-src 'self'; connect-src 'self'");
   const host=req.headers.host;
-  if(!hosts.has(host) || (req.headers.origin && req.headers.origin!=='http://'+host)) return send(403,{error:'Local access only.'});
-  if(req.method==='GET' && req.url==='/healthz') return send(200,{ok:true});
+  if(req.method==='GET'&&req.url==='/healthz'&&hosts.has(host))return send(audit.healthy()?200:503,{ok:audit.healthy()});
+  const origin=access.origin?.origin||'http://'+host;
+  if((access.enterprise?host!==access.origin.host:!hosts.has(host)) ||
+    ((req.headers.origin!==undefined||access.enterprise&&req.method==='POST')&&req.headers.origin!==origin))
+    return send(403,{error:'Invalid Studio origin.'});
+  if(access.enterprise)res.setHeader('Strict-Transport-Security','max-age=31536000');
   const asset=assets.get(req.url);
   if(req.method==='GET' && asset){
     res.writeHead(200,{'Content-Type':asset.mime+'; charset=utf-8'});
     return res.end(asset.data);
   }
-  const auth=Buffer.from(req.headers.authorization||'');
-  const owner=req.headers['x-studio-session'];
-  const operator=auth.length===secret.length && timingSafeEqual(auth,secret);
-  if(!operator && !validSession(owner))return send(401,{error:'Sign in to Studio with the current operator token.'});
-  if(req.method!=='POST'||req.headers['content-type']!=='application/json') return send(405,{error:'Use JSON POST.'});
+  const op=operation(req.url),request=randomUUID();
+  let who;
+  function deny(code,message){
+    audit.record(who,op,'denied',request);
+    return send(code,{error:message});
+  }
   try{
+    if(req.method!=='POST'||req.headers['content-type']!=='application/json')return deny(405,'Use JSON POST.');
+    const owner=req.headers['x-studio-session'];
+    if(op==='session'||!access.enterprise&&req.headers.authorization){
+      who=access.identify(req);
+    }else if(validSession(owner)&&access.bound(req,sessions.get(owner)))who=sessions.get(owner);
+    if(!who)return deny(401,'Sign in to Studio with an authorized account.');
     let size=0;
     const chunks=[];
     const max=['/api/sandbox/guided-start','/api/sandbox/guided-review','/api/sandbox/guided-run','/api/work-plan','/api/work-stage'].includes(req.url)?1100000:65536;
-    for await(const c of req) {
-      if((size+=c.length)>max) return send(413,{error:'Request exceeds the operation size limit.'});
+    for await(const c of req){
+      if((size+=c.length)>max)return deny(413,'Request exceeds the operation size limit.');
       chunks.push(c);
     }
-    const body=JSON.parse(Buffer.concat(chunks));
-    if(req.url==='/api/session'){
-      if(!operator)return send(401,{error:'Check the Studio operator token.'});
+    let body;
+    try{body=JSON.parse(Buffer.concat(chunks))}catch{return deny(400,'Invalid JSON request.')}
+    if(!body||typeof body!=='object'||Array.isArray(body))return deny(400,'Use a JSON object.');
+    if(access.enterprise&&op!=='session'&&!validSession(owner))return deny(401,'Session expired.');
+    if(!allowed(who.role,op,body))return deny(403,'Your Studio role does not allow this action.');
+    if(op==='session'){
       if(sessions.size>=32)revoke(sessions.keys().next().value);
       const session=randomBytes(32).toString('hex');
-      sessions.set(session,Date.now()+sessionMinutes*60000);
+      const entry={...who,until:Date.now()+sessionMinutes*60000};
+      audit.record(who,op,'success',request);
+      access.setCookie(res,entry,sessionMinutes);
+      sessions.set(session,entry);
       return send(200,{session});
     }
-    const output=await action(req.url,body,owner);
+    if(op==='audit/report'&&!audit.healthy())return send(503,{error:'Audit integrity requires attention.'});
+    // A durable intent precedes every state change, including device and controller requests.
+    if(!['state','audit/report','sandbox/status','sandbox/guided-status','sandbox/ve-status','bigip/devices'].includes(op))
+      audit.record(who,op,'started',request);
+    let output;
+    try{output=await action(req.url,body,owner,who)}
+    catch(e){
+      audit.record(who,op,'failed',request);
+      return send(400,{error:e.code || e instanceof TypeError || e instanceof SyntaxError ? 'Operation failed. Check input and local configuration.' : e.message});
+    }
+    if(op==='logout')access.setCookie(res,null);
+    if(!['state','sandbox/status','sandbox/guided-status','sandbox/ve-status','bigip/devices'].includes(op)||output.reported)
+      audit.record(who,op,outcome(output),request,output);
     send(200,output);
-  }catch(e){
-    send(400,{error:e.code || e instanceof TypeError || e instanceof SyntaxError ? 'Operation failed. Check input and local configuration.' : e.message});
+  }catch{
+    send(503,{error:'Check authentication secrets and audit integrity. Verify any pending changes before retrying.'});
   }
 });
 server.requestTimeout=15000;
@@ -187,5 +225,5 @@ server.maxRequestsPerSocket=250;
 server.keepAliveTimeout=5000;
 server.listen(port,env.BIND||'127.0.0.1',()=>{
   console.log('Insight WAF Studio • http://localhost:'+port+' • '+(demo?'simulated fleet':enabled?'device staging enabled':'review only'));
-  if(!env.TOKEN_FILE) console.log('Temporary operator token: '+token);
+  if(access.temporary) console.log('Temporary operator token: '+access.temporary);
 });

@@ -23,7 +23,7 @@ fn run() -> Result<()> {
     let args: Vec<String> = std::env::args().collect();
     let command = args.get(1).map(String::as_str).unwrap_or("help");
     if command == "help" || command == "--help" {
-        println!("Insight Replay Rust 0.11\n  insight-replay demo [base-port]\n  insight-replay serve CONFIG.json\nLinux required. Live operator token: INSIGHT_OPERATOR_TOKEN.");
+        println!("Insight Replay Rust 0.12\n  insight-replay demo [base-port]\n  insight-replay serve CONFIG.json\nLinux required. Live operator token: INSIGHT_OPERATOR_TOKEN_FILE or INSIGHT_OPERATOR_TOKEN.");
         return Ok(());
     }
     let (cfg, files, path) = if command == "demo" {
@@ -47,17 +47,18 @@ fn run() -> Result<()> {
         (c, vec![], p)
     };
     let _cert_files = files;
-    let token = std::env::var("INSIGHT_OPERATOR_TOKEN")
-        .unwrap_or_else(|_| format!("{}{}", util::id(), util::id()));
+    let temporary = command == "demo" && std::env::var_os("INSIGHT_OPERATOR_TOKEN").is_none();
+    let token = if temporary {
+        format!("{}{}", util::id(), util::id())
+    } else {
+        util::credential("INSIGHT_OPERATOR_TOKEN")?
+    };
     ensure!(
         token.len() >= 32,
         "Operator token must contain at least 32 characters"
     );
     if command == "serve" {
-        ensure!(
-            std::env::var_os("INSIGHT_OPERATOR_TOKEN").is_some(),
-            "Set INSIGHT_OPERATOR_TOKEN"
-        );
+        // A live operator token may come from a mounted file or an environment variable.
         ensure!(
             cfg["production"]["management"]["target"]["ip"]
                 != cfg["sandbox"]["management"]["target"]["ip"],
@@ -99,7 +100,10 @@ fn run() -> Result<()> {
             mtls,
             server::Role::DemoGateway,
         )?);
-        println!("Synthetic demo only; no BIG-IP is contacted.\nOpen https://{ui_addr}\nTemporary demo certificate is self-signed.\nOperator token: {}",app.token.as_str());
+        println!("Synthetic demo only; no BIG-IP is contacted.\nOpen https://{ui_addr}\nTemporary demo certificate is self-signed.");
+        if temporary {
+            println!("Operator token: {}", app.token.as_str());
+        }
     } else {
         println!("Insight Replay listening at https://{ui_addr}; live policy deployment disabled.");
     }

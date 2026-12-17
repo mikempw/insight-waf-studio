@@ -11,7 +11,7 @@ import {check,proposal} from './public/policy.mjs';
 export function controller(env){
   if(!env.REPLAY_CONTROLLER)return null;
   const url=new URL(env.REPLAY_CONTROLLER);
-  check(url.protocol==='https:'&&url.pathname==='/'&&!url.search&&!url.hash&&!url.username&&!url.password&&env.TOKEN_FILE,'Use a fixed HTTPS controller origin and operator token file.');
+  check(url.protocol==='https:'&&url.pathname==='/'&&!url.search&&!url.hash&&!url.username&&!url.password&&(env.TOKEN_FILE||env.STUDIO_AUTH_FILE),'Use a fixed HTTPS controller origin and operator token file.');
   const ca=readFileSync(env.REPLAY_CA_FILE);
   const tokenFile=env.REPLAY_TOKEN_FILE;
   check(tokenFile&&tokenFile!==env.TOKEN_FILE,'Use a separate Replay token file.');
@@ -122,7 +122,7 @@ const validSample=(n,max)=>Number.isFinite(n)&&n>=0.001&&n<=max&&Math.abs(n*1000
 const gates=['privacy','review','controller','recovery','network','rules','ha','policy','isolation','parity','load','capacity'];
 function readiness(r){
   check(hex(r?.fingerprint)&&gates.every(k=>typeof r.checks?.[k]==='boolean'),
-    'The controller did not supply all readiness checks. Install Replay 0.11 and verify device access.');
+    'The controller did not supply all readiness checks. Install Replay 0.12 and verify device access.');
   const checks=Object.fromEntries(gates.map(k=>[k,r.checks[k]]));
   const number=n=>Number.isSafeInteger(n)&&n>=0?n:null;
   const load=v=>Array.isArray(v)&&v.length===2&&v.every(n=>number(n)!==null&&n<=100)?v:null;

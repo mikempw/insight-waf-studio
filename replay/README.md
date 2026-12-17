@@ -1,6 +1,6 @@
-# Insight Replay — Rust 0.11.0
+# Insight Replay — Rust 0.12.0
 
-For a dedicated registered VE, use [sandbox provisioning](../PROVISIONING.md). For the Studio workflow, follow [Guided capture and replay](../GUIDED-REPLAY.md). These instructions also cover the standalone controller.
+For mounted operator and management token files, see [RC.8 secret rotation](../ENTERPRISE.md#secret-rotation). For a dedicated registered VE, use [sandbox provisioning](../PROVISIONING.md). For the Studio workflow, follow [Guided capture and replay](../GUIDED-REPLAY.md). These instructions also cover the standalone controller.
 
 A native Rust controller and browser UI for temporary BIG-IP traffic capture and sequential WAF change testing on **one sandbox VE**. No Python runtime is used. This is a tested lab build, not a production-certified release.
 

@@ -1,3 +1,4 @@
+import {reports} from './reports.mjs';
 import {provision} from './provision.mjs';
 import {liveReplay} from './live.mjs';
 import {wizard} from './wizard.mjs';
@@ -39,11 +40,20 @@ function box(value,desc,onchange){
   return b;
 }
 let session=sessionStorage.getItem('studio.session')||'',state=null,pending=null,plan=null,source=null,page=0;
+const authMode=document.documentElement.dataset.auth||'lab';
+const reporting=reports({$,el,api,download});
+if(authMode!=='lab'){
+  $('labLogin').hidden=true;
+  $('tokenLabel').textContent='Personal Studio token';
+  $('tokenPrompt').hidden=authMode==='proxy';
+  $('loginHint').textContent=authMode==='proxy'?'Continue with your organization’s signed-in account. Signing out of Studio leaves the organization session active.':'Use your individual Studio token. BIG-IP credentials belong on the device screen.';
+  if(authMode==='proxy')$('connect').textContent='Continue with SSO';
+}
 async function api(path,obj={},operator=''){
   const r=await fetch('/api/'+path,{method:'POST',headers:{...(operator?{Authorization:'Bearer '+operator}:{'X-Studio-Session':session}),
     'Content-Type':'application/json'},body:JSON.stringify(obj)});
   const data=await r.json();
-  if(r.status===401 && !operator)signOut(true);
+  if(r.status===401 && !operator && path!=='session')signOut(true);
   check(r.ok,data.error||'Request failed');
   return data;
 }
@@ -51,6 +61,15 @@ async function refresh(){
   state=await api('state');
   $('status').textContent=state.demo?'Signed in':state.enabled?'Device staging':'Review only';
   $('access').textContent='Sign out';
+  const identity=state.identity;
+  $('openReports').hidden=!identity?.audit;
+  if(identity&&identity.mode!=='lab'){
+    document.body.dataset.role=identity.role;
+    $('status').textContent=identity.user+' · '+identity.role;
+    $('status').title=$('status').textContent;
+    $('veStart').hidden=$('veTest').hidden=identity.role!=='admin';
+    $('checkRecovery').hidden=!['admin','operator'].includes(identity.role);
+  }
   versions();fleet();
 }
 function secured(fn){
@@ -65,6 +84,9 @@ function secured(fn){
 click('close',()=>{pending=null;$('token').value='';$('login').close()});
 $('login').oncancel=()=>{pending=null;$('token').value=''};
 function signOut(expired=false){
+  delete document.body.dataset.role;$('status').title='';
+  reporting.clear();$('openReports').hidden=true;
+  $('veStart').hidden=$('veTest').hidden=$('checkRecovery').hidden=false;
   session='';sessionStorage.removeItem('studio.session');state=null;pending=null;
   $('status').textContent='Local editor';$('access').textContent='Sign in';
   for(const id of ['versions','devices','revision','activity','cases','verdict','fleetMode'])$(id).replaceChildren();
@@ -82,7 +104,7 @@ click('connect',async()=>{
   const operator=$('token').value.trim();$('token').value='';
   $('connect').disabled=true;
   try{
-    check(operator,'Enter your Studio operator token.');
+    check(authMode==='proxy'||operator,'Enter your Studio token.');
     session=(await api('session',{},operator)).session;
     sessionStorage.setItem('studio.session',session);await refresh();
   }catch(e){session='';sessionStorage.removeItem('studio.session');$('authError').textContent=e.message;return}

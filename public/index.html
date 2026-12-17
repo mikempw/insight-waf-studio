@@ -9,7 +9,7 @@
 <header><div class="wrap bar">
 <svg viewBox="0 0 36 40" width="32" height="37" aria-hidden="true"><path d="M18 1 34 7v12Q32 32 18 39 4 32 2 19V7Z" fill="#e62540"/><path d="M10 12h16v4H10zm0 7h12v4H10zm3 7h6v4h-6z" fill="white"/></svg>
 <strong>Insight</strong><span class="brand">WAF Policy Studio</span>
-<span class="spacer"></span><button id="switchView">Advanced tools</button><span id="status" class="chip">Local editor</span><button id="access">Sign in</button>
+<span class="spacer"></span><button id="switchView">Advanced tools</button><span id="status" class="chip">Local editor</span><button id="openReports" hidden>Audit</button><button id="access">Sign in</button>
 </div></header>
 <nav><div class="wrap bar" id="tabs">
 <button data-tab="work">Policy workspace</button><button data-tab="editor">Quick builder</button><button data-tab="sources">BIG-IP devices</button><button data-tab="imported">BIG-IP import</button><button data-tab="history">Revisions</button><button data-tab="lab">Replay lab</button><button data-tab="fleet">Distribution</button>
@@ -225,6 +225,18 @@
   </div>
   <div class="actions"><button id="veClose">Return to wizard</button><span class="spacer"></span><button id="veRefresh">Check again</button><button class="primary" id="veApply" hidden disabled>Create sandbox</button></div>
 </dialog>
-<dialog id="login"><h2>Sign in to Studio</h2><p>Enter the Studio operator token from your configured token file or the Studio logs. BIG-IP credentials belong on the device screen.</p><details><summary>Where do I find my Studio token?</summary><p>For the default Docker setup, run this from your Studio folder and copy the most recent temporary token.</p><code>sudo docker compose logs --tail=20 studio</code><p>Keep this token private. A restart changes the temporary token.</p></details><label>Operator token<input type="password" id="token" autocomplete="off"></label><p id="authError"></p>
+<dialog id="reports" aria-labelledby="auditTitle">
+<div class="actions"><h2 id="auditTitle">Audit and reports</h2><span class="spacer"></span><button id="auditClose">Close</button></div>
+<p>Counts include all matching events. Each request can have a start and an outcome. Queued operations still require controller verification.</p>
+<div class="actions">
+<label>Period<select id="auditDays"><option value="1">24 hours</option><option value="7" selected>7 days</option><option value="30">30 days</option><option value="90">90 days</option><option value="0">All time</option></select></label>
+<label>Account<input id="auditActor" maxlength="128" placeholder="All accounts"></label>
+<label>Outcome<select id="auditStatus"><option value="">All outcomes</option><option>started</option><option>success</option><option>queued</option><option>blocked</option><option>denied</option><option>failed</option><option>partial</option></select></label>
+<button class="primary" id="auditFilter">Apply filters</button></div>
+<p id="auditNote" role="status"></p><div id="auditCounts" class="metrics"></div>
+<div class="tableScroll"><table><thead><tr><th>Event</th><th>Time</th><th>Account</th><th>Action</th><th>Outcome</th></tr></thead><tbody id="auditRows"></tbody></table></div>
+<div class="actions"><button id="auditBack">Newer</button><button id="auditNext">Older</button><span class="spacer"></span><button id="auditJson">Save page as JSON</button><button id="auditCsv">Save page as CSV</button></div>
+</dialog>
+<dialog id="login"><h2>Sign in to Studio</h2><p id="loginHint">Enter the Studio operator token from your configured token file or the Studio logs. BIG-IP credentials belong on the device screen.</p><details id="labLogin"><summary>Where do I find my Studio token?</summary><p>For the default Docker setup, run this from your Studio folder and copy the most recent temporary token.</p><code>sudo docker compose logs --tail=20 studio</code><p>Keep this token private. A restart changes the temporary token.</p></details><label id="tokenPrompt"><span id="tokenLabel">Operator token</span><input type="password" id="token" autocomplete="off"></label><p id="authError"></p>
 <div class="actions"><button id="close">Cancel</button><button id="connect" class="primary">Sign in</button></div></dialog>
 </body></html>

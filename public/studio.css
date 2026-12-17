@@ -310,3 +310,17 @@ header button{padding-inline:6px}
 .compareSummary ul{padding-left:18px;margin:6px 0}
 .compareSummary li{margin:5px 0}
 .compareSummary strong{color:var(--ink)}
+
+#reports{width:1080px;max-width:96vw;max-height:92dvh;color:var(--ink)}
+#reports .actions{align-items:end;margin-top:12px}
+#reports .tableScroll{max-height:43vh}
+#reports table{min-width:700px}
+#reports summary{cursor:pointer}
+#reports td{max-width:260px;overflow-wrap:anywhere}
+#reports label{min-width:0;max-width:100%}
+body[data-role] #status{display:inline-block}
+body[data-role]:not([data-role=admin]) #addSource,
+body[data-role=auditor] :is(#chooseDevice,#run,#save,#plan,#sandboxStatus),
+body:is([data-role=analyst],[data-role=auditor]) #liveReplay{display:none}
+#status{max-width:210px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media(max-width:720px){header .bar{flex-wrap:wrap;min-height:60px;height:auto;padding-block:6px}#status{max-width:130px}#reports{padding:14px}}

@@ -1,8 +1,12 @@
-# Insight WAF Policy Studio 1.0.0-rc.7
+# Insight WAF Policy Studio 1.0.0-rc.8
 
-Single-operator release candidate for BIG-IP ASM and Advanced WAF. The Node 24 service and Rust 0.11.0 controller run without a Python or npm install. This is an independent tool. It does not require an Insight instance. Use an isolated lab for device validation. See [Release checks](RELEASE-CHECKS.md) for evidence and outstanding work.
+Release candidate for BIG-IP ASM and Advanced WAF. The Node 24 service and Rust 0.12.0 controller run without a Python or npm install. This is an independent tool. It does not require an Insight instance. Use an isolated lab for device validation. See [Release checks](RELEASE-CHECKS.md) for evidence and outstanding work.
 
-## RC.7 policy rules and replay comparisons
+## RC.8 enterprise access
+
+Choose [enterprise setup](ENTERPRISE.md) for named tokens or SSO behind an authenticated HTTPS gateway. Studio enforces four server roles and provides a sealed audit history with filtered JSON and CSV exports. The existing loopback operator login remains the default. Rebuild Studio and the separate live controller from this checkout. Keep the audit key and persistent volume together across upgrades.
+
+## Policy rules and replay comparisons
 
 In **Protection**, expand **Request and signature rules** to edit declared settings or add explicit rules. In **Test**, filter results by outcome to investigate changes in enforcement, violations, routing or responses. Try the [guided header example](RC7.md) with [two sample requests](samples/rc7-headers.ndjson). The guide also covers the optional sandbox evidence upgrade and the release roadmap.
 
@@ -90,7 +94,7 @@ docker compose up --build -d
 docker compose logs studio
 ```
 
-The earlier preassembled Linux x86-64 archive below runs rc.3. Build rc.7 from source for guided capture and use the matching controller.
+The earlier preassembled Linux x86-64 archive below runs rc.3. Build rc.8 from source for guided capture and use the matching controller.
 
 ```sh
 docker load -i insight-waf-studio-1.0.0-rc.3-linux-amd64.tar.gz
@@ -117,7 +121,7 @@ The service stores the name, management address, certificate DNS name and option
 
 The **BIG-IP devices** workflow only logs in, lists policies and runs export tasks. It never activates or stages a policy. Existing **Distribution** settings are independent. Replay lab uses independent local files or the optional sandbox controller. The swap requirement for the Rust lab does not affect BIG-IP connections.
 
-This single-operator app accepts management destinations from the signed-in operator. Restrict container egress to your management networks, keep the host port on loopback, and never expose the HTTP service to a shared network. DNS connections use a pinned IPv4 address during a device session. Requests verify the certificate and never follow redirects or remote pagination links.
+Local lab mode accepts management destinations from the signed-in operator. Enterprise mode requires an approved inventory and an administrator to register a profile. Restrict container egress to your management networks, keep the host port on loopback, and never expose the HTTP service to a shared network. DNS connections use a pinned IPv4 address during a device session. Requests verify the certificate and never follow redirects or remote pagination links.
 
 ## Targeted edits to a BIG-IP export
 

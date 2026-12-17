@@ -353,7 +353,7 @@ impl Management {
         for cert in reqwest::Certificate::from_pem_bundle(&ca)? {
             builder = builder.add_root_certificate(cert);
         }
-        let token = Zeroizing::new(std::env::var(s(cfg, "token_env")?)?);
+        let token = Zeroizing::new(credential(s(cfg, "token_env")?)?);
         ensure!(!token.is_empty(), "Empty management token");
         Ok(Self {
             client: builder.build()?,
