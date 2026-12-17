@@ -2,6 +2,7 @@
 !server.mjs
 !compatibility.mjs
 !inactive.mjs
+!revisions.mjs
 !package.json
 !package-lock.json
 !access.mjs

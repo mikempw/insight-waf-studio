@@ -13,7 +13,7 @@ RUN mkdir -p /data && chown 1000:1000 /data
 COPY --from=build /replay/target/release/insight-replay /app/replay/bin/insight-replay-linux-x86_64
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev --ignore-scripts --no-audit --no-fund && npm cache clean --force
-COPY inactive.mjs compatibility.mjs vulnerabilities.mjs initialize.mjs access.mjs audit.mjs server.mjs fleet.mjs lab.mjs connections.mjs sandbox.mjs ./
+COPY revisions.mjs inactive.mjs compatibility.mjs vulnerabilities.mjs initialize.mjs access.mjs audit.mjs server.mjs fleet.mjs lab.mjs connections.mjs sandbox.mjs ./
 COPY public/ ./public/
 COPY replay/examples/live.config.json ./replay/examples/live.config.json
 ENV BIND=0.0.0.0 STUDIO_DATA=/data

@@ -1,6 +1,6 @@
 // UI for authenticated BIG-IP sources. Device and policy names are
 // untrusted data. Always use text nodes when rendering them.
-export function devices({$,el,api,download,openCopy,canReplace,create,creation=()=>false}){
+export function devices({$,el,api,download,openCopy,canReplace,create,revisions,updating=()=>false,creation=()=>false}){
   let saved=[],selected='',rows=[],page=0,busy=false,generation=0;
   let receipt='',inspectAfterWrite='',pickDraftTarget=null;
   const current=()=>saved.find(d=>d.id===selected);
@@ -111,7 +111,7 @@ export function devices({$,el,api,download,openCopy,canReplace,create,creation=(
     resetReport();
     work(async request=>{
       const {summary:s}=await request('compatibility',{id:selected});
-      const schema=s.schema?(s.schema.length===64?'Mounted schema '+s.schema.slice(0,12):s.schema):s.creation?s.creation+' · New policies only.':'No matching schema. Review only.';
+      const schema=s.schema?(s.schema.length===64?'Mounted schema '+s.schema.slice(0,12):s.schema):s.creation?s.creation+' · Wizard policies and limited inactive edits.':'No matching schema. Review only.';
       const hint=s.standalone?'Standalone source detected. Run the complete readiness checks before capture.':
         s.role==='STANDBY'?'Standby member. Connect to the active member for capture.':
         s.automatic||s.state!=='In Sync'||s.clustered!==1?'Check role, device groups and sync state before capture.':
@@ -165,7 +165,13 @@ export function devices({$,el,api,download,openCopy,canReplace,create,creation=(
     for(const policy of items.slice(page*pageSize,(page+1)*pageSize)){
       const row=el('div'),text=el('div');row.className='item';
       text.append(el('b',policy.name),el('p','/'+policy.partition+' · '+policy.mode));
-      row.append(text,button('Open in editor',()=>open(policy)));$('sourceRows').append(row);
+      const actions=el('div');actions.className='actions';
+      actions.append(button('Open in editor',()=>open(policy)));
+      if(!pickDraftTarget&&updating()&&policy.partition==='Common'){
+        const id=selected;
+        actions.append(button('Version history',()=>revisions.open({id,policy:policy.id})));
+      }
+      row.append(text,actions);$('sourceRows').append(row);
     }
     $('sourcePager').hidden=items.length<=pageSize;
     $('sourceCount').textContent='Page '+(page+1)+' of '+Math.ceil(items.length/pageSize);
@@ -176,8 +182,8 @@ export function devices({$,el,api,download,openCopy,canReplace,create,creation=(
     if(!canReplace())return;
     const d=current();
     work(async request=>{
-      const {raw}=await request('export',{id:d.id,policy:policy.id,format:$('sourceFormat').value});
-      openCopy(raw,d.host+' / '+policy.name,{id:d.id,policy:policy.id});
+      const {raw,original}=await request('export',{id:d.id,policy:policy.id,format:$('sourceFormat').value});
+      openCopy(raw,d.host+' / '+policy.name,{id:d.id,policy:policy.id,original,host:d.host});
       feedback('');
     },'Exporting a copy from BIG-IP…');
   }
@@ -281,14 +287,14 @@ export function devices({$,el,api,download,openCopy,canReplace,create,creation=(
     selectForDraft(callback){pickDraftTarget=callback},
     connected:()=>saved.filter(d=>d.connected),
     inspectAfterWrite(id){inspectAfterWrite=id},
-    created(result){
+    created(result,updated=false){
       saved=result.sources;
       const d=saved.find(s=>s.id===result.id);
       if(!d)return;
       show(d,result.rows);
       const row=result.rows.find(r=>r.id===result.policy);
       if(row){$('sourceFilter').value=row.name;renderRows()}
-      receipt=result.fullPath+' was created and verified inactive. No virtual servers are attached.';
+      receipt=result.fullPath+(updated?' was updated':' was created')+' and verified inactive. No virtual servers are attached.';
     },
     enter(){
       if(busy)return;

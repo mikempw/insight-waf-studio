@@ -41,6 +41,10 @@ function newRow(k,name,p){
   if(k==='urls')return {name,type:'explicit',protocol:'https'};
   return {name,type:'explicit'};
 }
+export function validateExistingPatch(key,row,patch){
+  check(Object.hasOwn(groups,key)&&validRow(key,row),'Choose a supported existing declaration.');
+  applyRulePatch(key,{...row},patch);
+}
 function applyRulePatch(key,row,patch){
   const allowed=new Set();
   for(const [field,label,extra] of groups[key][2]){

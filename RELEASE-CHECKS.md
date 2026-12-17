@@ -1,4 +1,4 @@
-# Release checks for Studio 1.0.0-rc.13.1
+# Release checks for Studio 1.0.0-rc.14
 
 Use this build for an isolated evaluation. Production approval remains open.
 
@@ -6,7 +6,8 @@ Use this build for an isolated evaluation. Production approval remains open.
 
 | Check | Evidence |
 | --- | --- |
-| Node 24 | 83 automated tests passed, including a loopback HTTPS device fixture, both export formats, reference resolution and altered snapshots |
+| Node 24 | 93 automated tests passed, including a loopback HTTPS device fixture, both export formats, reference resolution and altered snapshots |
+| RC.14 | [Inactive update and restore](RC14.md) exercised in mobile Chromium through Studio and a pinned local 17.5.1.6 HTTPS fixture. Tests cover encrypted snapshots, reopening, altered data, authorization, approval expiry, attached policies, drift during upload, backup failure and inconclusive readback. RC.13.1 upgrade and restore and five Helm profiles exercised locally. Live qualification remains open. |
 | RC.13.1 | New local drafts can connect at Review. Mobile Chromium exercised both entry points with fleet sandbox proof required, no controller and no virtual server. Fleet staging still refused missing proof. RC.13 upgrade and restore passed on disposable storage. Helm validated 28 resources in five profiles. |
 | RC.13 | [New inactive policy](RC13.md) exercised from mobile Chromium through Studio to a pinned loopback HTTPS fixture for 17.5.1.6 build 0.0.25. Tests cover empty lists, typed confirmation, canceled previews, drift, incomplete inventory, inactive readback, audit evidence and uncertain imports. RC.12.1 upgrade and restore exercised on disposable storage. Live 17.5.1.6 validation remains open. |
 | RC.12.1 | [Connection guide](RC12.1.md) covers WSL2 and certificate verification. Compose 2.40.3 rendered the base, restricted and sandbox overlays. Local HTTPS tests exercised rejection before HTTP after certificate rotation, pin consent and saved profiles. Rehearsed upgrade and backup recovery from RC.12. Live Docker, WSL and appliance checks remain open. |

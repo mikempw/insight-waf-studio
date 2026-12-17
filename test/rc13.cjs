@@ -10,7 +10,7 @@ const assert=require('node:assert/strict');
 
 (async()=>{
   const dir=fs.mkdtempSync(os.tmpdir()+'/studio-rc13-'),token=randomBytes(32).toString('hex');
-  let browser,server,device,upload,row,imports=0,expectedFilename;
+  let browser,server,device,upload,deployed,row,imports=0,expectedFilename;
   const original=https.request,connect=tls.connect,listen=http.Server.prototype.listen;
   const errors=[];
   try{
@@ -34,7 +34,8 @@ const assert=require('node:assert/strict');
         if(path.startsWith('/mgmt/tm/asm/policies?'))return reply({items:row?[row]:[],totalItems:row?1:0});
         if(path.endsWith('/policies/created'))return reply(row);
         if(path.endsWith('/import-policy/job')){
-          row={name,fullPath:'/Common/'+name,id:'created',partition:'Common',active:false,virtualServers:[],enforcementMode:'transparent'};
+          deployed=upload;
+          row={name,fullPath:'/Common/'+name,id:'created',partition:'Common',active:false,virtualServers:[],enforcementMode:deployed.policy.enforcementMode};
           return reply({status:'COMPLETED',id:'job',result:{policyReference:{link:'https://localhost/mgmt/tm/asm/policies/created'}}});
         }
       }else if(req.method==='POST'){
@@ -48,12 +49,13 @@ const assert=require('node:assert/strict');
           return reply({remainingByteCount:0});
         }
         if(path.endsWith('/tasks/import-policy/')){
-          assert.deepEqual(JSON.parse(data),{filename:expectedFilename,name});imports++;
+          assert.deepEqual(JSON.parse(data),imports?{filename:expectedFilename,policyReference:{link:'https://localhost/mgmt/tm/asm/policies/created'}}:{filename:expectedFilename,name});
+          imports++;
           return reply({status:'NEW',id:'job'});
         }
         if(path.endsWith('/tasks/export-policy')){
           assert.equal(JSON.parse(data).format,'json');
-          return reply({status:'COMPLETED',id:'export',file:JSON.stringify({policy:{...upload.policy,fullPath:row.fullPath,description:'Expanded defaults'}})});
+          return reply({status:'COMPLETED',id:'export',file:JSON.stringify({policy:{...deployed.policy,fullPath:row.fullPath,description:'Expanded defaults'}})});
         }
       }
       errors.push(req.method+' '+path);res.writeHead(400);res.end();
@@ -70,7 +72,7 @@ const assert=require('node:assert/strict');
     const probe=http.createServer().listen(0,'127.0.0.1');await once(probe,'listening');
     const port=probe.address().port;await new Promise(done=>probe.close(done));
     for(const key of ['INVENTORY','MANAGEMENT_FILE','STUDIO_AUTH_FILE','AUDIT_KEY_FILE','REPLAY_CONTROLLER','POLICY_SCHEMA_FILE','ALLOW_NVD_SYNC'])delete process.env[key];
-    Object.assign(process.env,{PORT:String(port),BIND:'127.0.0.1',STUDIO_DATA:dir,TOKEN_FILE:dir+'/token',ALLOW_INACTIVE_CREATE:'yes',REQUIRE_SANDBOX_PASS:'yes'});
+    Object.assign(process.env,{PORT:String(port),BIND:'127.0.0.1',STUDIO_DATA:dir,TOKEN_FILE:dir+'/token',ALLOW_INACTIVE_CREATE:'yes',ALLOW_INACTIVE_UPDATE:'yes',REQUIRE_SANDBOX_PASS:'yes'});
     http.Server.prototype.listen=function(...args){server=this;return listen.apply(this,args)};
     await import('../server.mjs');if(!server.listening)await once(server,'listening');
     http.Server.prototype.listen=listen;
@@ -96,7 +98,7 @@ const assert=require('node:assert/strict');
     await page.fill('#sourceHost',host);await page.click('#sourceProbe');await page.check('#sourceTrust');
     await page.selectOption('#sourceMethod','token');await page.fill('#sourceToken','fixture-token');
     await page.click('#sourceConnect');await page.click('#inspectDevice');
-    await page.getByText(/New policies only/).waitFor();
+    await page.getByText(/Wizard policies and limited inactive edits/).waitFor();
     await click('Use this BIG-IP');
     assert.match(await page.innerText('#guideBody'),/\/Common\/local-draft/);
     await click('Preview deployment');
@@ -127,6 +129,34 @@ const assert=require('node:assert/strict');
     await page.waitForSelector('#sourceRows button');
     assert.match(await page.innerText('#sourceRows'),/stl-test-policy/);
     await page.locator('#sourceFeedback').filter({hasText:'verified inactive'}).waitFor();
+    await click('Open in editor');
+    await page.check('input[name=wizardMode][value=blocking]');
+    await next();await next();await next();
+    await click('Preview update');
+    const change=page.locator('.revisions');
+    await change.getByText(/Modified · enforcementMode/).waitFor();
+    assert.equal(imports,1);
+    assert.match(await change.innerText(),/transparent.*→.*blocking/);
+    assert(await change.getByRole('button',{name:'Update inactive policy'}).isDisabled());
+    await change.locator('input').fill(name);
+    await click('Update inactive policy');
+    await change.getByText('Update verified').waitFor();
+    assert.equal(row.enforcementMode,'blocking');
+    await change.getByRole('button',{name:'View policies'}).click();
+    await click('Version history');
+    await click('Compare and restore');
+    await change.getByText(/Modified · enforcementMode/).waitFor();
+    assert.match(await change.innerText(),/blocking.*→.*transparent/);
+    assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+    await click('Back to history');
+    assert.equal(imports,2);
+    await click('Compare and restore');await change.locator('input').fill(name);
+    await click('Restore inactive policy');await change.getByText('Restore verified').waitFor();
+    assert.equal(row.enforcementMode,'transparent');
+    await change.getByRole('button',{name:'View policies'}).click();
+    await click('Version history');await change.getByText('Before restore').waitFor();
+    assert.equal(await change.locator('.versionRow').count(),2);
+    await change.getByRole('button',{name:'Close'}).click();
     const report=await page.evaluate(async()=>{
       const res=await fetch('/api/audit/report',{method:'POST',headers:{'Content-Type':'application/json',
         'X-Studio-Session':sessionStorage.getItem('studio.session')},body:'{}'});
@@ -135,9 +165,13 @@ const assert=require('node:assert/strict');
     const audit=report.items.find(r=>r.op==='bigip/create-inactive'&&r.status==='success');
     assert.equal(audit.targets,1);assert.match(audit.policy,/^[a-f0-9]{64}$/);
     assert(!JSON.stringify(report).includes('fixture-token'));
-    assert.equal(imports,1);assert.deepEqual(errors,[]);
+    const updates=report.items.filter(r=>r.op==='bigip/update-inactive'&&r.status==='success');
+    assert.deepEqual(updates.map(r=>r.change).sort(),['restore','update']);
+    assert.equal(updates[0].previous,updates[1].policy);
+    assert(updates.every(r=>r.targets===1&&r.policy.length===64));
+    assert.equal(imports,3);assert.deepEqual(errors,[]);
     assert(!fs.readFileSync(dir+'/studio.json','utf8').includes('fixture-token'));
-    console.log('RC.13.1 mobile wizard passed without a controller or VS while fleet replay proof was mandatory with real Studio, pinned HTTPS, 17.5.1.6 fixture, empty inventory, preview, cancellation, inactive import and verified readback.');
+    console.log('RC.14 mobile wizard passed without a controller or VS while fleet replay proof was mandatory with real Studio, pinned HTTPS, 17.5.1.6 fixture, empty inventory, preview, cancellation, inactive import, update, restore and verified readback.');
   }finally{
     https.request=original;tls.connect=connect;http.Server.prototype.listen=listen;
     if(browser)await browser.close();

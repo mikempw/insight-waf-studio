@@ -1,4 +1,4 @@
-const columns=['seq','time','actor','role','op','status','request','policy','targets','devices','verdict','records','restored'];
+const columns=['seq','time','actor','role','op','status','request','policy','targets','devices','verdict','records','restored','change','previous'];
 export function csv(items){
   const cell=v=>{
     let value=String(v??'');
@@ -31,6 +31,7 @@ export function reports({$,el,api,download}){
       for(const row of r.items){
         const tr=el('tr');
         const detail=el('details');detail.append(el('summary',row.op),el('p','Request '+row.request));
+        if(row.previous)detail.append(el('p',row.change+' · Previous SHA-256 '+row.previous));
         if(row.policy)detail.append(el('p','Policy SHA-256 '+row.policy));
         if(row.targets)detail.append(el('p',row.targets+' targets attempted · '+row.devices.join(', ')));
         if(row.verdict)detail.append(el('p',row.verdict+' · '+row.records+' requests · '+(row.restored?'Restored':'Check restoration')));

@@ -53,7 +53,7 @@ export function templatePreview(doc,target){
     field:(doc.root===p?'':'policy.')+'template.name',adds:!Object.hasOwn(p.template??{},'name')};
 }
 
-export function wizard({$,el,api,creation,devices,work,traffic,live,show,secured,msg,invalidate,staging,required}){
+export function wizard({$,el,api,creation,devices,revisions,updating,work,traffic,live,show,secured,msg,invalidate,staging,required}){
   let placeholder=-1,destination=null,creationDialog=null;
   let active=true,screen='start',origin='',pending='',apply=null,dirty=false,initializing=false;
   const pane=$('guideBody'),footer=$('guideActions');
@@ -443,12 +443,19 @@ export function wizard({$,el,api,creation,devices,work,traffic,live,show,secured
     next.textContent=origin==='new'?'Return to review  →':traffic.report()||live.report()?'Review policy  →':'Skip test  →';
   }
   function review(){
-    const {doc,original,diff,alerts}=work.state();
+    const {doc,original,diff,alerts,connection}=work.state();
     heading('Review and save','Download your draft or save an encrypted snapshot to continue later. No production policy has been activated.');
     const creating=origin==='new'&&!!doc.policy;
     if(creating){
       heading('Review your new policy','Download the draft or deploy it inactive. No virtual server, pool or replay controller is needed.');
       creationCard(doc);
+    }else if(connection&&doc.policy){
+      const section=card('Update the connected policy',connection.host+' · '+nameOf(original));
+      if(!updating())section.append(el('p','Updates require a Studio administrator and ALLOW_INACTIVE_UPDATE=yes. You can still download your draft.'));
+      else if(live.active())section.append(el('p','Finish replay and verify cleanup before updating.'));
+      else if(!diff.length)section.append(el('p','No changes to submit. View saved versions from Manage BIG-IP policies.'));
+      else line(section,'Inactive policies only','Studio checks for attached virtual servers and saves the previous version before replacing it.',
+        button('Preview update',()=>revisions.open(connection,doc),'primary'));
     }
     const panel=card(nameOf(doc));
     line(panel,'Enforcement mode',describe(modeOf(doc))+(modeOf(original)!==modeOf(doc)?' · Previously '+describe(modeOf(original)):''),button('Edit basics',()=>go('basics')));
@@ -681,7 +688,7 @@ export function wizard({$,el,api,creation,devices,work,traffic,live,show,secured
   window.addEventListener('beforeunload',e=>{if(active&&dirty){e.preventDefault();e.returnValue=true}});
   $('liveReplay').addEventListener('replaychange',syncReplay);
   new MutationObserver(syncReplay).observe($('trafficStatus'),{childList:true});
-  return {discard,create,start:()=>go('start'),opened,advanced,
+  return {discard,create,viewPolicies:()=>go('device'),start:()=>go('start'),opened,advanced,
     reviewDraft(){go('test');msg('Updated the local draft. Compare both policies on the isolated VE before considering any device changes.')},
 
     changed(){

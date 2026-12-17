@@ -65,10 +65,10 @@ export function newRecord(raw){
   return record;
 }
 
-async function profile(call,doc){
+export async function inactiveProfile(call,doc){
   const info=await describe(call);
   check(info.creation,'This build needs a reviewed schema. Built-in creation covers 17.5.1.6 build 0.0.25 and 17.1.');
-  check(info.singleCandidate,'Creation requires an active standalone device without failover groups. Check ConfigSync.');
+  check(info.singleCandidate,'This operation requires an active standalone device without failover groups. Check ConfigSync.');
   if(!info.standalone){
     // A standalone VE can have automatic sync-only groups. Prove there is
     // exactly one member in its trust domain before allowing this operation.
@@ -110,7 +110,7 @@ export async function createInactive({session,saved,call,refresh},body,preview){
     prior.until>Date.now()&&body.confirm===name,'Review this exact draft and confirm its name again.');
   if(!preview)ensureFresh();
   const preflight=async()=>{
-    const target=await profile(call,doc);
+    const target=await inactiveProfile(call,doc);
     if(!preview)check(JSON.stringify(target)===JSON.stringify(prior.target),'Device profile changed. Review again.');
     const rows=await refresh();
     check(!rows.some(x=>x.name.toLowerCase()===name.toLowerCase()),
@@ -152,7 +152,7 @@ export async function createInactive({session,saved,call,refresh},body,preview){
       (exported.policy.fullPath??fullPath)===fullPath,'Unexpected policy export identity.');
     verifyFields(p,exported.policy);
     await read();
-    check(JSON.stringify(await profile(call,doc))===JSON.stringify(target),'Device profile changed during import.');
+    check(JSON.stringify(await inactiveProfile(call,doc))===JSON.stringify(target),'Device profile changed during import.');
     return {hash,results,fullPath,rows,id:saved.id,policy:id,verified:true};
   }catch(e){
     // A response can be lost after BIG-IP has created the object. Never retry,

@@ -3,6 +3,7 @@ import {firstRun} from './setup.mjs';
 import {reports} from './reports.mjs';
 import {provision} from './provision.mjs';
 import {liveReplay} from './live.mjs';
+import {revisionDialog} from './revisions.mjs';
 import {wizard} from './wizard.mjs';
 import {workspace} from './workspace.mjs';
 import {playback} from './playback.mjs';
@@ -97,7 +98,7 @@ function signOut(expired=false){
   session='';sessionStorage.removeItem('studio.session');state=null;pending=null;
   $('status').textContent='Local editor';$('access').textContent='Sign in';
   for(const id of ['versions','devices','revision','activity','cases','verdict','fleetMode'])$(id).replaceChildren();
-  ve.clear();live.clear();browserDevices.clear();clearSandbox();traffic.clear();$('pairNames').textContent='';$('hashes').value='';
+  revisions.close();ve.clear();live.clear();browserDevices.clear();clearSandbox();traffic.clear();$('pairNames').textContent='';$('hashes').value='';
   if(!expired){work.clear();load(defaults());resetFile();$('file').value=''}
   invalidate();guide.signedOut(expired);
   if(expired)msg('Session expired. Save or clear your local drafts. Sign in again to reconnect devices.',true);
@@ -227,7 +228,11 @@ const work=workspace({$,el,msg,tab,download,metrics,builder:()=>pretty(compile(c
 const traffic=playback({$,el,download,work,metrics});
 const ve=provision({$,el,api,secured});
 const live=liveReplay({$,el,work,api,secured,download});
-const browserDevices=devices({$,el,api,download,creation:()=>state?.allowCreate,
+const revisions=revisionDialog({api,el,live,work,done:result=>{
+  browserDevices.created(result,true);
+  guide.viewPolicies();
+}});
+const browserDevices=devices({$,el,api,download,revisions,updating:()=>state?.allowUpdate,creation:()=>state?.allowCreate,
   create:d=>guide.create(d),canReplace:work.permit,openCopy(raw,label,connection){
   work.open(raw,label,raw,false,false,connection);
   msg('Opened a local copy from '+label+'. Edits do not change BIG-IP.');
@@ -360,7 +365,7 @@ click('stage',async()=>{
 const cves=cveReview({$,el,api,secured,download,work,role:()=>state?.identity?.role,canEdit:()=>!live.active(),
   reviewDraft:()=>guide.reviewDraft()});
 const setup=firstRun({$,el,api,secured,download});
-const guide=wizard({$,el,api,creation:()=>state?.allowCreate,devices:browserDevices,work,traffic,live,show,secured,msg,invalidate,staging:()=>state?.demo,required:()=>state?.requireTest});
+const guide=wizard({$,el,api,revisions,updating:()=>state?.allowUpdate,creation:()=>state?.allowCreate,devices:browserDevices,work,traffic,live,show,secured,msg,invalidate,staging:()=>state?.demo,required:()=>state?.requireTest});
 load(defaults());guide.start();
 if(session)refresh().catch(()=>signOut(true));
 

@@ -1,4 +1,4 @@
-// Discovery, export and a server-controlled new-policy workflow. No caller
+// Discovery, export and server-controlled inactive policy workflows. No caller
 // supplied iControl paths, redirects, credential files or general-purpose proxy.
 import {describe} from './compatibility.mjs';
 import {inventory} from './public/coverage.mjs';
@@ -350,7 +350,7 @@ export function connector({read,write,resolve=resolveHost,send=request,inspect=i
       if(op==='disconnect'){active.delete(key);return {ok:true}}
       const session=active.get(key);
       check(session,'Reconnect to the BIG-IP to read policies.');
-      if(op==='create-preview'||op==='create-inactive'){
+      if(['create-preview','create-inactive','history','checkpoint','update-preview','update-inactive'].includes(op)){
         check(typeof scope==='function','Inactive policy creation is disabled.');
         const live=()=>valid()&&active.get(key)===session&&session.until>Date.now();
         const call=async(...args)=>{
@@ -387,7 +387,7 @@ export function connector({read,write,resolve=resolveHost,send=request,inspect=i
       check(valid(),'Studio session expired.');
       session.lastExport=b.format==='json'?{ip:session.address,policy:b.policy,
         original:createHash('sha256').update(result.raw).digest('hex')}:null;
-      return result;
+      return {...result,original:session.lastExport?.original};
     }catch(e){
       if(e.expired)active.delete(key);
       step=e.step||(e.expired?'auth':step);

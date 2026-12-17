@@ -58,6 +58,7 @@ spec:
             - {name: ALLOW_STAGE, value: {{ ternary "yes" "no" $s.allowStage | quote }}}
             - {name: ALLOW_WORKSPACE_STAGE, value: {{ ternary "yes" "no" $s.allowStage | quote }}}
             {{- end }}
+            - {name: ALLOW_INACTIVE_UPDATE, value: {{ ternary "yes" "no" $s.allowInactiveUpdate | quote }}}
             - {name: ALLOW_INACTIVE_CREATE, value: {{ ternary "yes" "no" $s.allowInactiveCreate | quote }}}
             {{- if or $s.allowInactiveCreate $s.stagingInventory }}
             - {name: REQUIRE_SANDBOX_PASS, value: {{ ternary "yes" "no" $s.requireSandboxPass | quote }}}

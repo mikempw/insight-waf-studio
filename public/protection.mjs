@@ -55,7 +55,7 @@ export function protection({$,el,api,work,download,role,canEdit,clear,reviewDraf
       const hash=await digest(original.raw),draftHash=original.raw===doc.raw?hash:await digest(doc.raw);
       if(id!==generation)return;
       const cves=new Set(rows.map(r=>r.cve));
-      const result=connection?await api('bigip/coverage',{...connection,original:hash,application,deployment,reviewDigest:data.reviewDigest}):
+      const result=connection?await api('bigip/coverage',{id:connection.id,policy:connection.policy,original:hash,application,deployment,reviewDigest:data.reviewDigest}):
         {...inventory(cves,data.mappings).finishOffline(),offline:true,original:hash,checkedAt:Date.now(),
           policy:original.policy.name,mode:original.policy.enforcementMode};
       if(id!==generation)return;

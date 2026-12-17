@@ -384,3 +384,12 @@ body[data-role=analyst] .replayTools,body[data-role=auditor] .replayTools{displa
 .inactiveDialog .actions{justify-content:flex-end;margin-top:20px}
 .inactiveDialog .verified{color:#067456;font-weight:600}
 .inactiveDialog input{width:100%}
+
+.revisions{width:700px;overflow-wrap:anywhere}
+.revisions code{display:block;font-size:13px;overflow-wrap:anywhere;margin:6px 0 12px}
+.revisions details{margin:10px 0}
+.revisionDiff{max-height:30vh;overflow:auto;border:1px solid #d6dfe9;border-radius:10px;padding:0 14px}
+.revisionDiff>div,.versionRow{padding:12px 0;border-bottom:1px solid #d6dfe9}
+.revisionDiff>div:last-child,.versionRow:last-child{border:0}
+.revisionDiff pre{margin:5px 0 0;background:#f3f6fa;color:#142d45;padding:9px;overflow-wrap:anywhere}
+.versionRow p{margin:4px 0}
