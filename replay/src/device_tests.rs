@@ -58,11 +58,29 @@ impl Fake {
                         let body: Value = serde_json::from_slice(&r.body).unwrap_or(Value::Null);
                         let mut o = data.lock().unwrap();
                         let mut status = 200;
-                        let p = &r.path;
+                        let mut p = &r.path;
+                        let skip;
+                        let clean;
+                        if let Some((path, q)) = r.path.split_once('?') {
+                            clean = path.to_owned();
+                            p = &clean;
+                            skip = q
+                                .strip_prefix("%24top=250&%24skip=")
+                                .unwrap()
+                                .parse::<usize>()
+                                .unwrap();
+                        } else {
+                            skip = 0;
+                        }
                         let v = if r.method == "GET" && p == "/mgmt/tm/sys/version" {
                             json!({"entries":{"Version":{"description":"17.1.0"},"Build":{"description":"1"}}})
                         } else if r.method == "GET" && p == "/mgmt/tm/asm/signatures" {
-                            json!({"items":[{"signatureId":2001,"name":"test","revision":"1"}]})
+                            if skip == 0 {
+                                json!({"totalItems":2,"nextLink":"https://external.invalid/never-follow","items":[{"signatureId":2001,"name":"test","revision":"1"}]})
+                            } else {
+                                assert_eq!(skip, 1);
+                                json!({"totalItems":2,"items":[{"signatureId":2002,"name":"test2","revision":"2"}]})
+                            }
                         } else if r.method == "GET" && p.ends_with("/profiles") {
                             let base = p.strip_suffix("/profiles").unwrap();
                             json!({"items":o[base]["profiles"]})
@@ -87,10 +105,38 @@ impl Fake {
                             let link = body["policyReference"]["link"].as_str().unwrap();
                             let policy = &o[link.strip_prefix("https://localhost").unwrap()];
                             let name = policy["fullPath"].as_str().unwrap();
-                            json!({"id":"export","status":"COMPLETED","result":{"file":format!("<policy name=\"{name}\"><name>{name}</name><enforcement>blocking</enforcement></policy>")}})
+                            if body["format"] == "json" {
+                                json!({"id":"export","status":"COMPLETED","result":{"file":policy["document"].as_str().unwrap_or(r#"{"policy":{"name":"application_waf","enforcementMode":"blocking"}}"#)}})
+                            } else {
+                                json!({"id":"export","status":"COMPLETED","result":{"file":format!("<policy name=\"{name}\"><name>{name}</name><enforcement>blocking</enforcement></policy>")}})
+                            }
+                        } else if r.method == "POST"
+                            && p.starts_with("/mgmt/tm/asm/file-transfer/uploads/")
+                        {
+                            assert_eq!(
+                                r.header("Content-Range").unwrap(),
+                                format!("0-{}/{}", r.body.len() - 1, r.body.len())
+                            );
+                            o.insert(p.clone(), body);
+                            json!({})
                         } else if r.method == "POST" && p.ends_with("/import-policy") {
-                            let name = body["fullPath"].as_str().unwrap();
-                            o.insert("/mgmt/tm/asm/policies/imported".into(),json!({"id":"imported","name":name.rsplit('/').next().unwrap(),"fullPath":name,"partition":"Common","active":false,"isModified":false,"virtualServers":[],"enforcementMode":"blocking"}));
+                            if let Some(filename) = body["filename"].as_str() {
+                                let name = body["policy"]["fullPath"].as_str().unwrap();
+                                let document = o
+                                    .remove(&format!(
+                                        "/mgmt/tm/asm/file-transfer/uploads/{filename}"
+                                    ))
+                                    .unwrap();
+                                assert_eq!(
+                                    document["policy"]["name"],
+                                    name.rsplit('/').next().unwrap()
+                                );
+                                assert_eq!(document["policy"]["urls"][0]["name"], "/catalog");
+                                o.insert("/mgmt/tm/asm/policies/candidate".into(),json!({"id":"candidate","name":name.rsplit('/').next().unwrap(),"fullPath":name,"partition":"Common","active":false,"isModified":false,"virtualServers":[],"document":document.to_string()}));
+                            } else {
+                                let name = body["fullPath"].as_str().unwrap();
+                                o.insert("/mgmt/tm/asm/policies/imported".into(),json!({"id":"imported","name":name.rsplit('/').next().unwrap(),"fullPath":name,"partition":"Common","active":false,"isModified":false,"virtualServers":[],"enforcementMode":"blocking"}));
+                            }
                             json!({"id":"import","status":"COMPLETED"})
                         } else if r.method == "POST" && p.ends_with("/apply-policy") {
                             let link = body["policyReference"]["link"].as_str().unwrap();

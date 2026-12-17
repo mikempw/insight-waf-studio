@@ -47,3 +47,74 @@ test('sandbox status drops untrusted private fields and requires evidence before
   assert.equal(result.verdict,'PASS');assert(!JSON.stringify(result).includes('secret'));
   session.report.cases=[];assert.equal((await action('status')).verdict,'INCONCLUSIVE');
 });
+
+import {readFileSync} from 'node:fs';
+import {sha,workspaceRecord} from '../fleet.mjs';
+
+function guided(enabled=true){
+  const raw=readFileSync('samples/portal.json','utf8'),original=sha(raw);
+  const g={ip:'192.0.2.8',port:443,source:'/Common/source',sandbox:'/Common/isolated',ve:'lab.test',
+    routes:['shop.test|/orders'],sample:5,scope:'1'.repeat(64)};
+  const status={mode:'live',production_applied:false,guided:g,busy:false,recovery_required:false,operation:{state:'complete'}};
+  const sent=[];
+  const b=bridge(async(path,body)=>{
+    if(path==='/api/status')return status;
+    sent.push({path,body});return {queued:true};
+  },false,'controller',enabled);
+  const act=(op,data={},owner='one')=>b.action('guided-'+op,{original,...data},owner,()=>true,
+    (key,ip)=>key===original&&ip==='192.0.2.8'?{original,ip,policy:'source'}:null);
+  const params={route:g.routes[0],sample_percent:1,capture_seconds:30,max_records:20,raw};
+  const start=async()=>{
+    const {ticket}=await act('review',params);
+    await act('start',{...params,ticket,confirm:g.source});
+    const session=status.session={guided:sent[0].body,state:'ready',id:'2'.repeat(32),cleanup_verified:true,
+      records:1,capture_gaps:0,seconds_left:120};
+    return {session,id:session.id,run:{session:session.id,confirm:session.id.slice(-8),raw}};
+  };
+  return {g,b,act,params,status,start,sent};
+}
+test('guided capture requires both opt-ins, device proof, bounded scope and a fresh reviewed ticket',async()=>{
+  await assert.rejects(guided(false).act('status'));
+  const {g,act,params,sent,status}=guided();
+  delete status.guided;await assert.rejects(act('status'));status.guided=g;
+  for(const change of [{original:'0'.repeat(64)},{sample_percent:6},{max_records:0},{capture_seconds:301},
+    {route:'shop.test|/private'},{raw:'{"policy":{"name":"invalid"}}'}]){
+    await assert.rejects(act('review',{...params,...change}));
+  }
+  const {ticket}=await act('review',params);
+  const data={...params,ticket,confirm:g.source};
+  await assert.rejects(act('start',data,'other'));
+  await assert.rejects(act('start',{...data,max_records:2}));
+  await assert.rejects(act('start',data));
+  const r=await act('review',params);
+  g.scope='d'.repeat(64);
+  await assert.rejects(act('start',{...data,ticket:r.ticket}));
+  assert.equal(sent.length,0);
+});
+test('guided replay binds both revisions and session, rejects gaps and exposes redacted results',async()=>{
+  const {act,start,sent,params,status}=guided();
+  const {run,session,id}=await start();
+  assert.equal(sent[0].path,'/api/guided-start');
+  assert.equal(sent[0].body.candidate_hash,workspaceRecord(params.raw).hash);
+  assert(!('raw' in sent[0].body));
+  for(const change of [{session:'a'.repeat(32)},{confirm:'wrong'},{original:'f'.repeat(64)},
+    {raw:params.raw.replace('customer-portal','other')}])await assert.rejects(act('run',{...run,...change}));
+  for(const flags of [{capture_gaps:1},{cleanup_verified:false},{seconds_left:2},{records:0}]){
+    const previous={...session};Object.assign(session,flags);await assert.rejects(act('run',run));Object.assign(session,previous);
+  }
+  await assert.rejects(act('purge',{session:id},'other'));
+  await assert.rejects(act('stop',{session:'other'}));
+  status.recovery_required=true;await assert.rejects(act('run',run));status.recovery_required=false;
+  await act('run',{...run,target:'ignored'});
+  assert.equal(sent.length,2);assert.equal(sent[1].path,'/api/guided-run');
+  assert.equal(sha(sent[1].body.candidate),sent[0].body.candidate_hash);
+  assert(!('target' in sent[1].body));
+  const allowed={valid:true,decision:'allow',receipt_count:1,status:200,body:'SECRET'};
+  session.report={production_applied:false,verdict:'FAIL',sandbox_restored:true,findings:[{code:'SECRET'}],
+    cases:[{expect:'allow',lanes:{baseline:allowed,candidate:{decision:'block',receipt_count:0,valid:false,status:403}}}]};
+  const v=await act('status');
+  assert.deepEqual(v.cases[0].candidate,{decision:'block',status:403,valid:false});
+  assert.equal(v.verdict,'FAIL');assert(!JSON.stringify(v).includes('SECRET'));
+  await assert.rejects(act('run',run));
+  await act('purge',{session:id});assert.equal(sent[2].path,'/api/guided-purge');
+});

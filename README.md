@@ -1,15 +1,15 @@
-# Insight WAF Policy Studio 1.0.0-rc.3
+# Insight WAF Policy Studio 1.0.0-rc.4
 
-Single-operator release candidate for BIG-IP ASM and Advanced WAF. The Node 24 service and original Rust 0.7.1 controller run without a Python or npm install. This is an independent tool. It does not require an Insight instance. Use an isolated lab for device validation. See [Release checks](RELEASE-CHECKS.md) for evidence and outstanding work.
+Single-operator release candidate for BIG-IP ASM and Advanced WAF. The Node 24 service and Rust 0.8.0 controller run without a Python or npm install. This is an independent tool. It does not require an Insight instance. Use an isolated lab for device validation. See [Release checks](RELEASE-CHECKS.md) for evidence and outstanding work.
 
 ## First five minutes
 
 Start Studio with Docker Compose as described below. Open [Studio](http://localhost:8080). For a practice run, choose **Try a guided example**, keep the proposed settings, and select **Run example requests** in Test. One of four requests changes when the Orders array limit drops from six items to three.
 
-1. **Start** with a BIG-IP connection, a local JSON, XML or encrypted .iwaf file, a new policy or the example. Only device access and staging require sign-in in the wizard.
+1. **Start** with a BIG-IP connection, a local JSON, XML or encrypted .iwaf file, a new policy or the example. Device access, guided capture and staging require sign-in.
 2. **Basics** lets you review enforcement and name. New policies start in Transparent mode. Choose the template and optionally add methods and paths.
 3. **Protection** lets you add a JSON endpoint, change profile limits, attach a schema and edit violation flags. Check the profile assignment and rule order before using a draft on a device. XML exposes only supported existing fields.
-4. **Test** estimates the impact on sanitized traffic in this tab. Choose a HAR, JSON or NDJSON file and select **Run local replay**, or **Skip test**. XML goes directly to review. Local replay works with host swap enabled.
+4. **Test** offers [guided capture and sandbox VE replay](GUIDED-REPLAY.md) for connected JSON policies. Local replay estimates the impact on sanitized traffic in this tab. Choose a HAR, JSON or NDJSON file and select **Run local replay**, or **Skip test**. XML goes directly to review. Local replay works with host swap enabled.
 5. **Review** shows findings and draft changes. Download JSON or XML for device evaluation. **Save encrypted copy** preserves both versions for a later session. For eligible JSON drafts, **Review staging** opens a separate target selection and confirmation. Nothing activates automatically.
 
 Use **Advanced tools** to inspect all policy fields, edit full source, undo changes or compare a different baseline. Choose **Return to wizard** to continue with the same workspace draft. The separate Quick builder and targeted BIG-IP import editors only transfer a copy when you select **Edit full policy** or open their output in the workspace.
@@ -58,7 +58,7 @@ The overlay checks exact lowercase names and IPv4 addresses before device login,
 
 ## Optional sandbox controller
 
-Use the separate [live setup](replay/docs/LIVE_SETUP.md) on a dedicated isolated network and licensed test VE. Configure a trusted controller reachable only from Studio and your lab operators. Never point it at an application backend with real side effects. Capture, ingest, cleanup, recovery and purge remain controller operations. Studio cannot start capture on a production device.
+Use the separate [live setup](replay/docs/LIVE_SETUP.md) on a dedicated isolated network and licensed test VE. Configure a trusted controller reachable only from Studio and your lab operators. Never point it at an application backend with real side effects. The [guided replay setup](GUIDED-REPLAY.md) describes the two opt-ins, device permissions and recovery checks. With both opt-ins enabled, **Test → Capture from BIG-IP** can authorize temporary changes to the source virtual server, copy the attached policy to a VE, run both policies, verify restoration and purge traffic. Opening the policy alone remains read-only.
 
 Mount private/operator.token, private/replay.token and private/replay-ca.pem using the sandbox overlay. Use distinct operator and controller tokens. Set REPLAY_CONTROLLER to the fixed HTTPS origin of your trusted Rust controller.
 
@@ -66,7 +66,7 @@ Mount private/operator.token, private/replay.token and private/replay-ca.pem usi
 docker compose -f compose.yaml -f compose.sandbox.yaml up -d --build
 ```
 
-**Replay lab → Check controller** retrieves current status and up to 100 redacted results. The default integration is read-only. For a dedicated and exclusively controlled lab, set ALLOW_SANDBOX_TEST=yes in the Compose environment and recreate the service. The operator can then review a temporary enforcement mode change on one sandbox policy. The review expires after 60 seconds and requires the exact session ID. Studio rechecks the capture, ready state, policy hash and cleanup before submitting the test once. The controller modifies the sandbox, runs the candidate against its existing capture and attempts to restore the original mode. Refresh status and verify restoration. No workspace file is transferred. Full document and signature comparisons require separate appliance validation. The controller has no atomic session reservation, so exclude concurrent users. A timeout or recovery marker requires controller inspection before any retry.
+The separate **Advanced tools → Replay lab → Check controller** path retrieves current status and up to 100 redacted results. The default integration is read-only. For a dedicated and exclusively controlled lab, set ALLOW_SANDBOX_TEST=yes in the Compose environment and recreate the service. The operator can then review a temporary enforcement mode change on one sandbox policy. The review expires after 60 seconds and requires the exact session ID. Studio rechecks the capture, ready state, policy hash and cleanup before submitting the test once. The controller modifies the sandbox, runs the candidate against its existing capture and attempts to restore the original mode. Refresh status and verify restoration. No workspace file is transferred. Full document and signature comparisons require separate appliance validation. The controller has no atomic session reservation, so exclude concurrent users. A timeout or recovery marker requires controller inspection before any retry.
 
 
 ## Start locally
@@ -78,7 +78,7 @@ docker compose up --build -d
 docker compose logs studio
 ```
 
-If you have the preassembled Linux x86-64 archive, skip the build. Run the following from the folder containing the archive. This path also works without the source tree.
+The earlier preassembled Linux x86-64 archive below runs rc.3. Build rc.4 from source for guided capture and use the matching controller.
 
 ```sh
 docker load -i insight-waf-studio-1.0.0-rc.3-linux-amd64.tar.gz
@@ -153,9 +153,9 @@ Staging checks for a collision, uploads the reviewed bytes with Content-Range, r
 
 ## Rust transport self-test
 
-The advanced self-test in **Replay lab** starts the original Rust executable in demo mode on container loopback. Three synthetic requests exercise real mTLS transport and simulated WAF decisions. An unchanged run should pass. The blocked-upload, missed-block and wrong-backend scenarios should fail. Results do not validate a generated policy. The Rust runtime requires Linux, a readable /proc/swaps with no active swap, and memory locking. A host with swap can still use the other Studio functions. No host settings are changed.
+The advanced self-test in **Replay lab** starts the bundled Rust executable in demo mode on container loopback. Three synthetic requests exercise real mTLS transport and simulated WAF decisions. An unchanged run should pass. The blocked-upload, missed-block and wrong-backend scenarios should fail. Results do not validate a generated policy. The Rust runtime requires Linux, a readable /proc/swaps with no active swap, and memory locking. A host with swap can still use the other Studio functions. No host settings are changed.
 
-For real capture and a separate licensed VE, use the original [Replay instructions](replay/README.md) and [setup guide](replay/docs/LIVE_SETUP.md). That separate workflow can modify capture objects and sandbox configuration. Review its requirements before connecting any device. Studio can generate a hash-bound **enforcementMode only** proposal from a live Replay snapshot for manual review. Full-document sandbox replay is outside that patch scope.
+To compare your complete eligible draft with its original on a licensed VE, follow the [wizard guide](GUIDED-REPLAY.md). The standalone snapshot proposal in Advanced tools remains limited to enforcement mode.
 
 ## Build and verification
 

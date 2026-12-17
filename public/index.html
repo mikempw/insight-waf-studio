@@ -155,6 +155,10 @@
 </section>
 <section id="lab" hidden>
 <div class="heading"><div><small>LOCAL ANALYSIS · OFFLINE</small><h1>Replay lab</h1></div></div>
+<div class="panel" id="liveReplay" hidden>
+<h2>Replay on a sandbox VE</h2>
+<p id="liveNote" role="status"></p><div id="liveBody"></div>
+</div>
 <div class="panel" id="localReplay">
 <div class="actions"><h2>Compare saved traffic</h2><span class="spacer"></span><button id="runExample">Try sample traffic</button></div>
 <p>Replay sanitized requests locally against two declarative policies. Only JSON routing, structure limits and selected schema checks are modeled. No network playback, signature evaluation or live BIG-IP verdict.</p>

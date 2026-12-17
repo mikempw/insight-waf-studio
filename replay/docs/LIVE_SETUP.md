@@ -1,5 +1,7 @@
 # Live lab setup
 
+For Studio, complete the network and certificate setup below, then follow [Guided capture and replay](../../GUIDED-REPLAY.md). The standalone ingestion and PATCH screens are separate.
+
 ## Prepare one sandbox VE
 
 Use an isolated, licensed BIG-IP VE with the same software version/build and installed signature definitions as production. Match the application profiles and policy dependencies needed for the test. The topology does not have to duplicate production addresses. The replay destination is pinned to the configured sandbox IP and uses the captured Host for TLS name validation.
@@ -51,7 +53,7 @@ Click **Ingest baseline** before creating a live capture session. The controller
 7. Rechecks dependencies and attachments, attaches/applies the new policy and verifies its state.
 8. Saves baseline metadata and edit scopes in config, then removes the recovery marker.
 
-Inline export format and task response compatibility are version-dependent. This implementation expects task result `file` and optional `isBase64`. XML is limited to 4 MiB; management responses to 8 MiB. Paginated or incomplete policy/signature inventories are rejected rather than silently treated as complete. This may block large real deployments until version-specific pagination support is implemented. It does not install missing signatures or resolve every external policy dependency.
+Inline export format and task response compatibility are version-dependent. This implementation expects task result `file` and optional `isBase64`. XML is limited to 4 MiB; management responses to 8 MiB. Replay 0.8 requests ASM policy and signature pages from the pinned address using offsets. It rejects missing totals on continued pages, duplicate IDs, inconsistent results and inventories exceeding 256 pages, 64,000 items or 64 MiB. Other resource listings must fit one complete response. It does not install missing signatures or resolve every external policy dependency.
 
 ## Capture and test
 

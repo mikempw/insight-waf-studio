@@ -70,7 +70,7 @@ async function action(path,b,owner) {
   if(path.startsWith('/api/sandbox/')){
     check(owner && validSession(owner),'Sign in to Studio to access the sandbox.');
     check(sandbox,'No controller configured. Use the sandbox Compose overlay with a dedicated lab VE.');
-    return sandbox.action(path.slice('/api/sandbox/'.length),b,owner,()=>validSession(owner));
+    return sandbox.action(path.slice('/api/sandbox/'.length),b,owner,()=>validSession(owner),(original,ip)=>sourceDevices.match(owner,original,ip));
   }
   if(path.startsWith('/api/bigip/')){
     check(owner && validSession(owner),'Sign in to Studio to manage device connections.');
@@ -133,7 +133,7 @@ async function action(path,b,owner) {
     return {results};
   } finally {staging=false}
 }
-const assets=new Map(['index.html','studio.css','app.mjs','devices.mjs','policy.mjs','import.mjs','workspace.mjs','catalog.mjs','document.mjs','checkpoint.mjs','traffic.mjs','playback.mjs','wizard.mjs'].map(f=>[
+const assets=new Map(['index.html','studio.css','app.mjs','devices.mjs','policy.mjs','import.mjs','workspace.mjs','catalog.mjs','document.mjs','checkpoint.mjs','traffic.mjs','playback.mjs','wizard.mjs','live.mjs'].map(f=>[
   f==='index.html'?'/':'/'+f,{data:readFileSync('public/'+f),mime:f.endsWith('html')?'text/html':f.endsWith('css')?'text/css':'text/javascript'}
 ]));
 const server=http.createServer(async(req,res)=>{
@@ -161,7 +161,7 @@ const server=http.createServer(async(req,res)=>{
   try{
     let size=0;
     const chunks=[];
-    const max=['/api/work-plan','/api/work-stage'].includes(req.url)?1100000:65536;
+    const max=['/api/sandbox/guided-start','/api/sandbox/guided-review','/api/sandbox/guided-run','/api/work-plan','/api/work-stage'].includes(req.url)?1100000:65536;
     for await(const c of req) {
       if((size+=c.length)>max) return send(413,{error:'Request exceeds the operation size limit.'});
       chunks.push(c);

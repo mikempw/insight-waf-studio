@@ -317,6 +317,7 @@ pub fn plan(c: &Value, sid: &str, deadline: u64) -> Result<Value> {
         .replace("__DEADLINE__", &deadline.to_string())
         .replace("__POOL__", &pool)
         .replace("__ALLOW__", &group)
+        .replace("__GUIDED__", if c["guided"] == true { "1" } else { "0" })
         .replace("__SAMPLE__", &c["sample_percent"].to_string())
         .replace("__URI_MODE__", uri_mode)
         .replace("__URI_B64__", &enc(uri_value.as_bytes()));

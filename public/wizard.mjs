@@ -52,7 +52,7 @@ export function templatePreview(doc,target){
     field:(doc.root===p?'':'policy.')+'template.name',adds:!Object.hasOwn(p.template??{},'name')};
 }
 
-export function wizard({$,el,work,traffic,show,secured,msg,invalidate,staging}){
+export function wizard({$,el,work,traffic,live,show,secured,msg,invalidate,staging}){
   let placeholder=-1;
   let active=true,screen='start',origin='',pending='',apply=null,dirty=false,initializing=false;
   const pane=$('guideBody'),footer=$('guideActions');
@@ -394,8 +394,9 @@ export function wizard({$,el,work,traffic,show,secured,msg,invalidate,staging}){
     traffic.useDraft();
     const demo=origin==='example';
     const [a,b]=work.pair();
-    heading('Test with saved traffic',demo?'Run the four example requests against the original and your draft. You can also choose a sanitized capture.':
-      a===b?'The draft and original are identical. You can check coverage now or go back and change a setting.':'Compare the original with your draft in this tab. You can skip this optional step.');
+    live.enter(!demo&&origin!=='new');
+    heading(demo?'Test with saved traffic':'Test your policy',demo?'Run the four example requests against the original and your draft. You can also choose a sanitized capture.':
+      a===b?'The draft and original are identical. You can check coverage now or go back and change a setting.':'Compare the original and draft on an isolated BIG-IP VE or use saved traffic for a local estimate.');
     const {doc,original}=work.state();
     if(templateOf(doc.policy)!==templateOf(original.policy)){
       $('stepHelp').textContent+=' The base template changed. Local replay excludes inherited defaults.';
@@ -414,11 +415,11 @@ export function wizard({$,el,work,traffic,show,secured,msg,invalidate,staging}){
     const next=footer.lastElementChild;
     if(!next)return;
     next.disabled=traffic.busy();
-    next.textContent=traffic.report()?'Review policy  →':'Skip test  →';
+    next.textContent=traffic.report()||live.report()?'Review policy  →':'Skip test  →';
   }
   function review(){
     const {doc,original,diff,alerts}=work.state();
-    heading('Review and save','Download your draft or save an encrypted snapshot to continue later. No policy has been activated.');
+    heading('Review and save','Download your draft or save an encrypted snapshot to continue later. No production policy has been activated.');
     const panel=card(nameOf(doc));
     line(panel,'Enforcement mode',describe(modeOf(doc))+(modeOf(original)!==modeOf(doc)?' · Previously '+describe(modeOf(original)):''),button('Edit basics',()=>go('basics')));
     if(doc.policy){
@@ -433,6 +434,9 @@ export function wizard({$,el,work,traffic,show,secured,msg,invalidate,staging}){
         for(const f of alerts.slice(0,10))details.append(ui('p',f.level==='Check'?'bad':'warn',f.path.join(' / ')+' · '+f.text));
         if(alerts.length>10)details.append(el('p','See all findings in Advanced tools.'));
       }
+      const remote=live.report();
+      if(remote||live.active())line(panel,'Sandbox VE',remote?remote.verdict+' · '+remote.records+' requests · '+(remote.restored?'Baseline restored':'Verify restoration'):'Check the active controller session',button('Return to replay',()=>go('test')));
+      if(live.active())panel.append(ui('p','warn','An active session may still retain traffic. Return to replay to verify cleanup and purge.'));
       const report=traffic.report();
       const valid=report&&!report.sample&&$('pair').value==='draft';
       const summary=valid?report.cases.length+' requests · '+report.changed+' changed · '+report.review+' need review':'No current test results for this draft.';
@@ -467,6 +471,7 @@ export function wizard({$,el,work,traffic,show,secured,msg,invalidate,staging}){
     footer.firstElementChild.textContent='← Back to review';
   }
   function go(to){
+    if(screen==='test'&&to!=='test'&&live.active()&&!live.report()&&!confirm('Leave replay? The controller will continue until cleanup or expiry. Return to this step to check status.'))return;
     apply=null;dirty=false;active=true;screen=to;
     document.body.classList.add('guidedMode');
     $('switchView').textContent='Advanced tools';
@@ -518,6 +523,7 @@ export function wizard({$,el,work,traffic,show,secured,msg,invalidate,staging}){
   $('chooseDemo').onclick=guard(()=>openNew(samplePolicy(3),'example',samplePolicy(6)));
   $('switchView').onclick=guard(()=>active?advanced():resume());
   window.addEventListener('beforeunload',e=>{if(active&&dirty){e.preventDefault();e.returnValue=true}});
+  $('liveReplay').addEventListener('replaychange',syncReplay);
   new MutationObserver(syncReplay).observe($('trafficStatus'),{childList:true});
   return {discard,start:()=>go('start'),opened,advanced,
     changed(){

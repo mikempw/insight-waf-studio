@@ -1,4 +1,6 @@
-# Insight Replay — Rust 0.7.1
+# Insight Replay — Rust 0.8.0
+
+For the Studio workflow, follow [Guided capture and replay](../GUIDED-REPLAY.md). These instructions also cover the standalone controller.
 
 A native Rust controller and browser UI for temporary BIG-IP traffic capture and sequential WAF change testing on **one sandbox VE**. No Python runtime is used. This is a tested lab build, not a production-certified release.
 

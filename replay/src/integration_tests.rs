@@ -16,7 +16,7 @@ impl Harness {
         let (cfg, files) = demo::config(base).unwrap();
         let app = Arc::new(engine::App::new(
             cfg.clone(),
-            std::path::PathBuf::new(),
+            std::env::temp_dir().join(util::id()),
             "a".repeat(48),
         ));
         let tls = net::server(&cfg["receiver_tls"], true).unwrap();
@@ -66,6 +66,7 @@ impl Harness {
 }
 impl Drop for Harness {
     fn drop(&mut self) {
+        let _ = std::fs::remove_file(&self.app.config_path);
         self.app.shutting.store(true, Ordering::SeqCst);
         for t in self.threads.drain(..) {
             t.join().unwrap();
@@ -221,6 +222,101 @@ fn full_mtls_lifecycle() {
     assert_eq!(h.app.summary()["session"]["state"], "purged");
     assert!(h.app.summary()["recovery_required"] == true);
     std::fs::remove_file(marker).unwrap();
+
+    // Drive the guided API across two distinct HTTPS management fixtures and
+    // the mTLS sandbox gateway, including negative authorization and drift cases.
+    let fake = crate::device_tests::Fake::new(
+        net::server(&cfg["ui_tls"], false).unwrap(),
+        cfg["demo_backend_target"].clone(),
+        true,
+    );
+    let dest = crate::device_tests::Fake::new(
+        net::server(&cfg["ui_tls"], false).unwrap(),
+        cfg["demo_backend_target"].clone(),
+        false,
+    );
+    {
+        let mut live = h.app.cfg.lock().unwrap();
+        *live = cfg.clone();
+        live["mode"] = json!("live");
+        live["guided_replay"] = json!(true);
+        live["production"]["management"] = fake.management("INSIGHT_TEST_GUIDED_PROD");
+        live["production"]["management"]["target"]["ip"] = json!("127.0.0.3");
+        live["sandbox"]["management"] = dest.management("INSIGHT_TEST_GUIDED_VE");
+        live["sandbox"]["stateless_reviewed"] = json!(true);
+    }
+    let job = util::id();
+    let candidate = r#"{"policy":{"name":"working","enforcementMode":"transparent","urls":[{"name":"/catalog"}]}}"#;
+    let mut start = json!({"job":job,"scope":h.app.summary()["guided"]["scope"],"route":"shop.example.test|/other","max_records":1,"capture_seconds":30,"sample_percent":1,"source_id":"source","original":"a".repeat(64),"candidate_hash":util::hash(candidate.as_bytes())});
+    assert!(h.app.action("guided-start", &start).is_err());
+    start["route"] = json!("shop.example.test|/catalog");
+    assert!(h.app.action("guided-start", &start).is_err());
+    assert!(!dest
+        .objects
+        .lock()
+        .unwrap()
+        .contains_key("/mgmt/tm/asm/policies/imported"));
+    start["original"] = json!(util::hash(
+        br#"{"policy":{"name":"application_waf","enforcementMode":"blocking"}}"#
+    ));
+    h.app.action("guided-start", &start).unwrap();
+    let sid = h.app.summary()["session"]["id"].clone();
+    let mut control = json!({"job":job,"session":sid,"candidate":"wrong"});
+    assert!(h.app.action("guided-run", &control).is_err());
+    let mut event = json!({"v":3,"kind":"capture","session":sid,"event":util::id(),"request_b64":util::enc(b"GET /catalog HTTP/1.1\r\nHost: shop.example.test\r\nCookie: private\r\n\r\n"),"body_b64":"","response_b64":util::enc(b"catalog"),"response_headers_b64":util::enc(b"Content-Type: text/plain\r\n"),"pool_b64":util::enc(b"/Common/application_pool"),"decision":"allow","status":200});
+    assert!(h.app.ingest(&event, "capture").is_err());
+    event["request_b64"] = json!(util::enc(
+        b"GET /catalog HTTP/1.1\r\nHost: shop.example.test\r\n\r\n"
+    ));
+    h.app.ingest(&event, "capture").unwrap();
+    assert_eq!(h.app.summary()["session"]["stop_reason"], "case_limit");
+    h.app.action("guided-stop", &control).unwrap();
+    assert_eq!(
+        fake.objects.lock().unwrap()["/mgmt/tm/ltm/virtual/~Common~application"]["rules"],
+        json!(["/Common/existing"])
+    );
+    assert!(h.app.action("guided-run", &control).is_err());
+    control["candidate"] = json!(candidate);
+    h.app.action("guided-run", &control).unwrap();
+    let result = h.app.summary();
+    let report = &result["session"]["report"];
+    assert_eq!(report["sandbox_restored"], true, "{report}");
+    assert_eq!(report["verdict"], "INCONCLUSIVE"); // no block coverage
+    for lane in ["baseline", "candidate"] {
+        assert_eq!(report["cases"][0]["lanes"][lane]["valid"], true, "{report}");
+    }
+    assert_eq!(
+        dest.objects.lock().unwrap()["/mgmt/tm/asm/policies/imported"]["virtualServers"],
+        json!(["/Common/application"])
+    );
+    assert!(!dest
+        .objects
+        .lock()
+        .unwrap()
+        .contains_key("/mgmt/tm/asm/policies/candidate"));
+    assert!(h.app.action("guided-run", &control).is_err());
+    h.app.action("guided-purge", &control).unwrap();
+    assert_eq!(h.app.summary()["session"]["records"], 0);
+
+    // A foreign attachment during a switch must never be overwritten.
+    let cfg = h.app.cfg.lock().unwrap().clone();
+    let mut change = crate::guided::Swap::new(cfg.clone(), candidate, &util::id()).unwrap();
+    change.activate().unwrap();
+    let recovery = std::path::Path::new(cfg["sandbox"]["recovery_marker"].as_str().unwrap());
+    let foreign = "/mgmt/tm/asm/policies/foreign";
+    dest.objects.lock().unwrap().insert(
+        foreign.into(),
+        json!({"id":"foreign","virtualServers":["/Common/application"]}),
+    );
+    assert!(change.restore().is_err());
+    assert!(recovery.exists());
+    assert_eq!(
+        dest.objects.lock().unwrap()[foreign]["virtualServers"],
+        json!(["/Common/application"])
+    );
+    dest.objects.lock().unwrap().remove(foreign);
+    change.restore().unwrap();
+    assert!(!recovery.exists());
 
     // A payload that exceeds the encrypted budget requests early cleanup instead of silently filling memory.
     {

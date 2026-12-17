@@ -270,3 +270,10 @@ header button{padding-inline:6px}
 .templateDialog .actions{justify-content:flex-end;position:sticky;bottom:-24px;background:white;border-top:1px solid var(--line);padding:12px 0 16px;margin-bottom:-16px}
 .templateDialog .bad:empty{display:none}
 @media(max-width:620px){.templateDialog{padding:16px}.templateDialog .actions{bottom:-16px}.templateCounts{font-size:13px}}
+
+#liveReplay{overflow-wrap:anywhere;border-top:3px solid var(--red)}
+#liveReplay .actions+.actions{margin-top:12px}
+.liveTable{max-height:340px;overflow:auto;margin:16px 0}
+.liveTable th{position:sticky;top:0;background:#f4f7fb}
+.liveLimits{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+@media(max-width:550px){.liveLimits{grid-template-columns:1fr;gap:0}}

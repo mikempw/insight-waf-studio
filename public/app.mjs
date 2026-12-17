@@ -1,3 +1,4 @@
+import {liveReplay} from './live.mjs';
 import {wizard} from './wizard.mjs';
 import {workspace} from './workspace.mjs';
 import {playback} from './playback.mjs';
@@ -66,7 +67,7 @@ function signOut(expired=false){
   session='';sessionStorage.removeItem('studio.session');state=null;pending=null;
   $('status').textContent='Local editor';$('access').textContent='Sign in';
   for(const id of ['versions','devices','revision','activity','cases','verdict','fleetMode'])$(id).replaceChildren();
-  browserDevices.clear();clearSandbox();traffic.clear();$('pairNames').textContent='';$('hashes').value='';
+  live.clear();browserDevices.clear();clearSandbox();traffic.clear();$('pairNames').textContent='';$('hashes').value='';
   if(!expired){work.clear();load(defaults());resetFile();$('file').value=''}
   invalidate();guide.signedOut(expired);
   if(expired)msg('Session expired. Save or clear your local drafts. Sign in again to reconnect devices.',true);
@@ -97,6 +98,7 @@ function tab(id,opened=false){
 function show(id){
   msg('');
   if(['sources','history','fleet'].includes(id)&&!session)return secured(()=>show(id));
+  live.leave();
   if(id==='lab')traffic.enter();
   if(id==='sources')browserDevices.enter();else browserDevices.leave();
   document.querySelectorAll('main section').forEach(s=>s.hidden=s.id!==id);
@@ -191,8 +193,9 @@ function metrics(parent,pairs){
     const card=el('div');card.append(el('small',title),el('strong',String(total)));parent.append(card);
   }
 }
-const work=workspace({$,el,msg,tab,download,metrics,builder:()=>pretty(compile(current())),changed:()=>{traffic.changed();invalidate();guide.changed()}});
+const work=workspace({$,el,msg,tab,download,metrics,builder:()=>pretty(compile(current())),changed:()=>{live.clear();traffic.changed();invalidate();guide.changed()}});
 const traffic=playback({$,el,download,work,metrics});
+const live=liveReplay({$,el,work,api,secured,download});
 const browserDevices=devices({$,el,api,canReplace:work.permit,openCopy(raw,label){
   work.open(raw,label,raw,false);
   msg('Opened a local copy from '+label+'. Edits do not change BIG-IP.');
@@ -321,7 +324,7 @@ click('stage',async()=>{
   const r=full?await api('work-stage',{ticket,ids,confirm,raw:work.pair()[1]}):await api('stage',{ticket,id,ids,confirm});await refresh();
   msg(r.results.map(x=>x.device+' · '+x.status).join(' / '),r.results.some(x=>x.status==='Check device'));
 });
-const guide=wizard({$,el,work,traffic,show,secured,msg,invalidate,staging:()=>state?.demo});
+const guide=wizard({$,el,work,traffic,live,show,secured,msg,invalidate,staging:()=>state?.demo});
 load(defaults());guide.start();
 if(session)refresh().catch(()=>signOut(true));
 

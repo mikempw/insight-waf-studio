@@ -3,7 +3,7 @@
 import https from 'node:https';
 import {lookup} from 'node:dns/promises';
 import {isIPv4} from 'node:net';
-import {randomUUID,X509Certificate} from 'node:crypto';
+import {randomUUID,X509Certificate,createHash} from 'node:crypto';
 import {setTimeout as sleep} from 'node:timers/promises';
 import {check} from './public/policy.mjs';
 
@@ -187,7 +187,7 @@ export function connector({read,write,resolve=resolveHost,send=request}){
         const id=saved?.id||randomUUID();
         if(!saved)write([...read(),{id,...p}]);
         key=keyOf(owner,id);
-        active.set(key,{id,owner,until,call,rows});
+        active.set(key,{id,owner,until,call,rows,address});
         return {id,rows};
       }
       check(saved,'Device no longer saved. Refresh the page.');
@@ -208,6 +208,8 @@ export function connector({read,write,resolve=resolveHost,send=request}){
       check(op==='export' && session.rows.some(x=>x.id===b.policy),'Select a policy from this device.');
       const result=await exportCopy(session.call,b.policy,b.format);
       check(valid(),'Studio session expired.');
+      session.lastExport=b.format==='json'?{ip:session.address,policy:b.policy,
+        original:createHash('sha256').update(result.raw).digest('hex')}:null;
       return result;
     }catch(e){
       if(e.expired)active.delete(key);
@@ -215,7 +217,11 @@ export function connector({read,write,resolve=resolveHost,send=request}){
       throw e;
     }finally{busy=false}
   }
-  return {action,summaries,logout,prune};
+  function match(owner,original,ip){
+    prune();
+    for(const s of active.values())if(s.owner===owner&&s.lastExport?.original===original&&s.address===ip)return s.lastExport;
+  }
+  return {action,summaries,logout,prune,match};
 }
 
 // In restricted mode, bind both the management identity and its resolved

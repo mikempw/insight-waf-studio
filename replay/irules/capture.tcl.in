@@ -26,6 +26,7 @@ when HTTP_REQUEST priority 100 {
     if { [clock seconds] >= $static::ic_deadline || [expr {rand()*100}] >= $static::ic_rate } {return}
     if { [lsearch -exact {1.0 1.1} [HTTP::version]] < 0 || [HTTP::has_responded] } {return}
     if { ![class match "[string tolower [HTTP::host]]|[HTTP::path]" equals $static::ic_allow] } {return}
+    if {__GUIDED__ && ([HTTP::uri] ne [HTTP::path] || [HTTP::header exists Authorization] || [HTTP::header exists Proxy-Authorization] || [HTTP::header exists Cookie] || [HTTP::header exists X-API-Key])} {return}
     # Exact, case-sensitive filter. No decoding, rewriting, globbing or regex.
     if {$static::ic_uri_mode eq "path" && [HTTP::path] ne $static::ic_uri_value} {return}
     if {$static::ic_uri_mode eq "uri" && [HTTP::uri] ne $static::ic_uri_value} {return}
@@ -79,6 +80,7 @@ when HTTP_RESPONSE priority 900 {
     if {!$ic_active} {return}
     if {[clock seconds]>=$static::ic_deadline} {set ic_active 0;return}
     if {[HTTP::header exists Transfer-Encoding]} {set ic_active 0;call ic_send $ic_hsl "skip" {"reason":"chunked_response"};return}
+    if {__GUIDED__ && [HTTP::header exists Set-Cookie]} {set ic_active 0;return}
     set ic_status [HTTP::status]
     set ic_rlen [HTTP::header value Content-Length]
     if {$ic_method eq "HEAD" || $ic_status==204 || $ic_status==304} {set ic_rlen 0}

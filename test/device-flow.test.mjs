@@ -9,6 +9,7 @@ import {execFileSync} from 'node:child_process';
 import {join} from 'node:path';
 import {tmpdir} from 'node:os';
 import {mkdtempSync,readFileSync,rmSync,writeFileSync} from 'node:fs';
+import {sha} from '../fleet.mjs';
 import {randomBytes} from 'node:crypto';
 
 test('Studio login, trusted HTTPS device login, list, inline export, reconnect and forget',async t=>{
@@ -28,6 +29,11 @@ test('Studio login, trusted HTTPS device login, list, inline export, reconnect a
     for await(const c of req)data+=c;
     const body=data?JSON.parse(data):{};
     const reply=(status,obj)=>{res.writeHead(status,{'Content-Type':'application/json'});res.end(JSON.stringify(obj))};
+    if(req.url==='/api/status'&&req.headers.authorization==='Bearer '+operator+'-controller'){
+      return reply(200,{mode:'live',production_applied:false,busy:false,recovery_required:false,
+        guided:{scope:'a'.repeat(64),ip:'192.0.2.8',port:443,source:'/Common/app',sandbox:'/Common/ve',
+        ve:'ve.test',routes:['shop.test|/catalog'],sample:1}});
+    }
     paths.push([req.method,req.url]);
     if(req.url==='/mgmt/shared/authn/login' && req.method==='POST'){
       if(body.username!=='reader'||body.password!==password||body.loginProviderName!=='tmos')return reply(401,{});
@@ -55,6 +61,11 @@ test('Studio login, trusted HTTPS device login, list, inline export, reconnect a
     rmSync(dir,{recursive:true,force:true});
   });
   https.request=(opts,...rest)=>{
+    if(opts instanceof URL){
+      assert.equal(opts.hostname,'localhost');
+      const [params,cb]=rest;
+      return original({...params,hostname:'127.0.0.1',port:appliance.address().port,servername:'lab.example.test'},cb);
+    }
     assert.equal(opts.hostname,'lab.example.test');
     assert.equal(opts.port,443);
     assert.equal(opts.rejectUnauthorized,true);
@@ -65,7 +76,8 @@ test('Studio login, trusted HTTPS device login, list, inline export, reconnect a
   const port=probe.address().port;probe.close();await once(probe,'close');
   http.Server.prototype.listen=function(...args){server=this;return origListen.apply(this,args)};
   const secret=join(dir,'operator.token');writeFileSync(secret,operator);
-  Object.assign(process.env,{STUDIO_DATA:dir,TOKEN_FILE:secret,INVENTORY:'',BIND:'127.0.0.1',PORT:String(port)});
+  const replayToken=join(dir,'replay.token');writeFileSync(replayToken,operator+'-controller');
+  Object.assign(process.env,{REPLAY_TOKEN_FILE:replayToken,REPLAY_CA_FILE:cert,REPLAY_CONTROLLER:'https://localhost',ALLOW_GUIDED_REPLAY:'yes',STUDIO_DATA:dir,TOKEN_FILE:secret,INVENTORY:'',BIND:'127.0.0.1',PORT:String(port)});
   await import('../server.mjs');
   if(!server.listening)await once(server,'listening');
   const base='http://127.0.0.1:'+port;
@@ -88,13 +100,19 @@ test('Studio login, trusted HTTPS device login, list, inline export, reconnect a
   assert.equal(rows[0].name,'portal');
   assert.equal((await api('bigip/devices')).sources[0].connected,true);
   assert.equal((await api('bigip/export',{id,policy:'A_b',format:'xml'})).raw,xml);
+  const status=()=>api('sandbox/guided-status',{original:sha(declarative)});
+  assert.equal((await status()).connected,false);
   assert.equal((await api('bigip/export',{id,policy:'A_b',format:'json'})).raw,declarative);
+  assert.equal((await status()).connected,true);
+  const review=await api('sandbox/guided-review',{original:sha(declarative),raw:declarative,route:'shop.test|/catalog',capture_seconds:20,max_records:10,sample_percent:1});
+  assert.equal(review.source,'/Common/app');
   const disk=readFileSync(join(dir,'studio.json'),'utf8');
   for(const privateText of [password,deviceToken,operator,session,'<policy','portal'])assert(!disk.includes(privateText));
   assert(!(await api('state')).devices.some(x=>x.id===id));
   expired=true;
   assert.match((await api('bigip/list',{id},400)).error,/expired/);
   assert.equal((await api('bigip/devices')).sources[0].connected,false);
+  assert.equal((await status()).connected,false);
   expired=false;
   await api('bigip/connect',{id,token:deviceToken});
   await api('logout');await api('bigip/devices',{},401);

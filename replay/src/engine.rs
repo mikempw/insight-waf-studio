@@ -21,6 +21,7 @@ pub struct Session {
     pub ids: Vec<String>,
     events: std::collections::HashSet<String>,
     pub expires: Instant,
+    pub guided: Value,
     pub capture_until: Instant,
     pub plan: Value,
     pub cleanup: bool,
@@ -33,7 +34,7 @@ pub struct Session {
 }
 impl Session {
     fn status(&self) -> Value {
-        json!({"id":self.id,"state":self.state,"records":self.ids.len(),"encrypted_bytes":self.vault.bytes(),"capture_gaps":self.gaps,"stop_reason":self.stop_reason,"cleanup_verified":self.cleanup,"seconds_left":self.expires.saturating_duration_since(Instant::now()).as_secs(),"report":self.report})
+        json!({"guided":self.guided,"cancelled":self.cancelled,"phase":self.phase,"capture_left":self.capture_until.saturating_duration_since(Instant::now()).as_secs(),"id":self.id,"state":self.state,"records":self.ids.len(),"encrypted_bytes":self.vault.bytes(),"capture_gaps":self.gaps,"stop_reason":self.stop_reason,"cleanup_verified":self.cleanup,"seconds_left":self.expires.saturating_duration_since(Instant::now()).as_secs(),"report":self.report})
     }
     pub fn purge(&mut self) {
         self.vault.purge();
@@ -84,9 +85,9 @@ impl App {
         let recovery = c["sandbox"]["recovery_marker"]
             .as_str()
             .is_some_and(|p| std::path::Path::new(p).exists());
-        json!({"mode":c["mode"],"busy":self.busy.load(Ordering::SeqCst),"operation":*self.status.lock().unwrap(),"session":self.session.lock().unwrap().as_ref().map(Session::status),"recovery_required":recovery,"baseline":c["ingestion"]["baseline"],"production_applied":false})
+        json!({"guided":crate::guided::scope(&c),"mode":c["mode"],"busy":self.busy.load(Ordering::SeqCst),"operation":*self.status.lock().unwrap(),"session":self.session.lock().unwrap().as_ref().map(Session::status),"recovery_required":recovery,"baseline":c["ingestion"]["baseline"],"production_applied":false})
     }
-    fn idle_session(&self) -> Result<()> {
+    pub(crate) fn idle_session(&self) -> Result<()> {
         ensure!(
             self.session
                 .lock()
@@ -99,6 +100,9 @@ impl App {
     }
     pub fn action(&self, action: &str, b: &Value) -> Result<Value> {
         match action {
+            "guided-start" | "guided-run" | "guided-stop" | "guided-purge" => {
+                self.guided_action(action, b)
+            }
             "setup" => {
                 self.idle_session()?;
                 let mut cfg = self.cfg.lock().unwrap().clone();
@@ -186,7 +190,7 @@ impl App {
             _ => anyhow::bail!("Unknown action"),
         }
     }
-    fn create(&self, b: &Value) -> Result<()> {
+    pub(crate) fn create(&self, b: &Value) -> Result<()> {
         self.idle_session()?;
         let cfg = self.cfg.lock().unwrap().clone();
         ensure!(
@@ -222,6 +226,7 @@ impl App {
         vault.put("proposal", &b["proposal"])?;
         vault.put("receipt_key", &json!(format!("{}{}", id(), id())))?;
         *self.session.lock().unwrap() = Some(Session {
+            guided: Value::Null,
             id: id(),
             state: "proposed".into(),
             vault,
@@ -240,8 +245,8 @@ impl App {
         });
         Ok(())
     }
-    fn start(&self) -> Result<()> {
-        let cfg = self.cfg.lock().unwrap().clone();
+    pub(crate) fn start(&self) -> Result<()> {
+        let mut cfg = self.cfg.lock().unwrap().clone();
         let p = {
             let mut lock = self.session.lock().unwrap();
             let x = lock.as_mut().ok_or_else(|| anyhow::anyhow!("No session"))?;
@@ -251,6 +256,11 @@ impl App {
             );
             let duration = x.plan["capture_seconds"].as_u64().unwrap();
             x.capture_until = (Instant::now() + Duration::from_secs(duration)).min(x.expires);
+            if !x.guided.is_null() {
+                cfg["production"]["capture"]["allow"] = json!([x.guided["route"]]);
+                cfg["production"]["sample_percent"] = x.guided["sample_percent"].clone();
+                cfg["production"]["guided"] = json!(true);
+            }
             x.plan = device::plan(
                 &cfg["production"],
                 &x.id,
@@ -297,7 +307,9 @@ impl App {
         let mut lock = self.session.lock().unwrap();
         let x = lock.as_mut().unwrap();
         x.cleanup = result.is_ok();
-        x.state = if x.cleanup {
+        x.state = if x.cleanup && x.vault.closed() {
+            "purged"
+        } else if x.cleanup {
             "ready"
         } else {
             "cleanup_required"
@@ -322,6 +334,10 @@ impl App {
             "Inactive capture"
         );
         if role == "capture" {
+            let limit = x.guided["max_records"].as_u64().unwrap_or(2000) as usize;
+            if !x.guided.is_null() && x.ids.len() >= limit {
+                return Ok(());
+            }
             ensure!(
                 x.state == "capturing" && Instant::now() < x.capture_until,
                 "Capture ended"
@@ -343,6 +359,13 @@ impl App {
                 anyhow::bail!("Case limit; capture stop requested");
             }
             let case = capture::parse(r, &cfg["production"]["capture"])?;
+            if !x.guided.is_null() {
+                ensure!(
+                    r["decision"] == "allow" || r["decision"] == "block",
+                    "Missing source WAF evidence"
+                );
+                crate::guided::check_case(&case, s(&x.guided, "route")?)?;
+            }
             let cid = id();
             // Reserve a quarter of the vault for replay evidence, receipts and undo metadata.
             let serialized = zeroize::Zeroizing::new(serde_json::to_vec(&case.0)?);
@@ -363,10 +386,12 @@ impl App {
             }
             x.ids.push(cid);
             x.events.insert(event.to_string());
-            if x.ids.len() == 2000 {
+            if x.ids.len() == limit {
                 x.capture_until = Instant::now();
                 x.stop_reason = Some("case_limit".into());
-                x.gaps += 1;
+                if x.guided.is_null() {
+                    x.gaps += 1;
+                }
             }
         } else {
             ensure!(

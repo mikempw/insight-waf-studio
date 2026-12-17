@@ -9,6 +9,13 @@ use serde_json::{json, Value};
 use std::time::{Duration, Instant};
 impl App {
     pub fn test(&self, body: &Value) -> Result<()> {
+        self.compare(body, None)
+    }
+    pub(crate) fn compare(
+        &self,
+        body: &Value,
+        mut swap: Option<crate::guided::Swap>,
+    ) -> Result<()> {
         let cfg = self.cfg.lock().unwrap().clone();
         let demo = self.demo();
         let before = Secret(self.snapshot()?);
@@ -22,6 +29,10 @@ impl App {
                     && !x.cancelled
                     && Instant::now() < x.expires,
                 "Session not ready for replay"
+            );
+            ensure!(
+                x.guided.is_null() == swap.is_none(),
+                "Use the original session workflow"
             );
             ensure!(x.vault.get("baseline")?.0 == before.0, "Baseline drift");
             if !body["proposal"].is_null() {
@@ -56,38 +67,40 @@ impl App {
                             .is_some_and(|p| p.starts_with("/mgmt/tm/asm/policies/")))),
                 "Ingest baseline before replay"
             );
-            let operations = proposal["operations"]
-                .as_array()
-                .ok_or_else(|| anyhow::anyhow!("Patch operations required"))?;
-            ensure!(
-                !operations.is_empty() && operations.len() <= 20,
-                "Invalid operation count"
-            );
-            for op in operations {
-                let path = s(op, "path")?;
-                ensure!(
-                    op["op"] == "patch"
-                        && before[path]["hash"] == op["expected_hash"]
-                        && !before[path].is_null()
-                        && undo[path].is_null(),
-                    "Invalid/duplicate patch or revision hash"
-                );
-                let allowed = cfg["sandbox"]["management"]["editable_fields"][path]
+            if swap.is_none() {
+                let operations = proposal["operations"]
                     .as_array()
-                    .ok_or_else(|| anyhow::anyhow!("Resource not editable"))?;
-                let changes = op["body"]
-                    .as_object()
-                    .ok_or_else(|| anyhow::anyhow!("Patch body required"))?;
-                ensure!(!changes.is_empty(), "Empty patch");
-                for (k, v) in changes {
+                    .ok_or_else(|| anyhow::anyhow!("Patch operations required"))?;
+                ensure!(
+                    !operations.is_empty() && operations.len() <= 20,
+                    "Invalid operation count"
+                );
+                for op in operations {
+                    let path = s(op, "path")?;
                     ensure!(
-                        allowed.contains(&json!(k)) && before[path]["fields"].get(k).is_some(),
-                        "Field outside review scope"
+                        op["op"] == "patch"
+                            && before[path]["hash"] == op["expected_hash"]
+                            && !before[path].is_null()
+                            && undo[path].is_null(),
+                        "Invalid/duplicate patch or revision hash"
                     );
-                    undo[path][k] = before[path]["fields"][k].clone();
-                    expected[path]["fields"][k] = v.clone();
+                    let allowed = cfg["sandbox"]["management"]["editable_fields"][path]
+                        .as_array()
+                        .ok_or_else(|| anyhow::anyhow!("Resource not editable"))?;
+                    let changes = op["body"]
+                        .as_object()
+                        .ok_or_else(|| anyhow::anyhow!("Patch body required"))?;
+                    ensure!(!changes.is_empty(), "Empty patch");
+                    for (k, v) in changes {
+                        ensure!(
+                            allowed.contains(&json!(k)) && before[path]["fields"].get(k).is_some(),
+                            "Field outside review scope"
+                        );
+                        undo[path][k] = before[path]["fields"][k].clone();
+                        expected[path]["fields"][k] = v.clone();
+                    }
+                    expected[path]["hash"] = json!(digest(&expected[path]["fields"]));
                 }
-                expected[path]["hash"] = json!(digest(&expected[path]["fields"]));
             }
         }
         {
@@ -140,7 +153,11 @@ impl App {
                 "Invalid baseline; candidate not applied"
             );
             ensure!(self.snapshot()? == before.0, "Baseline drift");
-            if demo {
+            if let Some(swap) = swap.as_mut() {
+                self.check_session()?;
+                self.session.lock().unwrap().as_mut().unwrap().phase = "switching".into();
+                swap.activate()?;
+            } else if demo {
                 *self.behavior.lock().unwrap() = proposal["demo_behavior"]
                     .as_str()
                     .unwrap_or("baseline")
@@ -166,14 +183,19 @@ impl App {
                 ensure!(self.snapshot()? == expected, "Candidate readback mismatch");
             }
             self.run_lane("candidate", &mut rows, &proposal)?;
-            if !demo && self.snapshot()? != expected {
+            if let Some(swap) = swap.as_ref() {
+                swap.verify_active()?;
+            } else if !demo && self.snapshot()? != expected {
                 findings.push(json!({"level":"inconclusive","code":"configuration_drift"}));
             }
             for row in &rows {
                 let c = &row["lanes"]["candidate"];
                 if c["valid"] != true {
                     let definite = c["decision"] == "block" && row["expect"] == "allow"
-                        || c["receipt_count"].as_u64().unwrap_or(0) > 0;
+                        || (c["receipt_count"].as_u64().unwrap_or(0) > 0
+                            && (row["expect"] == "block"
+                                || swap.is_none()
+                                || c["decision"] == "allow"));
                     findings.push(json!({"level":if definite{"fail"}else{"inconclusive"},"code":if definite{"behavior_or_security_regression"}else{"missing_evidence_or_transport_failure"},"case_id":row["id"]}));
                 }
             }
@@ -181,12 +203,18 @@ impl App {
         })();
         {
             let mut lock = self.session.lock().unwrap();
-            lock.as_mut().unwrap().phase.clear();
+            lock.as_mut().unwrap().phase = if swap.is_some() {
+                "restoring".into()
+            } else {
+                String::new()
+            };
         }
         *self.behavior.lock().unwrap() = "baseline".into();
         // Always attempt restore, including cancellation/transport errors. Unknown concurrent edits stop restoration.
         let restored = (|| -> Result<()> {
-            if mutated {
+            if let Some(swap) = swap.as_ref() {
+                swap.restore()?;
+            } else if mutated {
                 let api = Management::new(&cfg["sandbox"]["management"])?;
                 let current = Secret(self.snapshot()?);
                 for (path, fields) in undo.as_object().unwrap() {
@@ -232,6 +260,7 @@ impl App {
         };
         let mut lock = self.session.lock().unwrap();
         let x = lock.as_mut().unwrap();
+        x.phase.clear();
         x.state = "ready".into();
         x.report = json!({"verdict":verdict,"cases":rows,"findings":findings,"sandbox_restored":restored.is_ok(),"sandbox_mode":"single-ve-sequential","production_applied":false,"scope":"Observed HTTP cases only. No source-IP, TLS-handshake, session-history or behavioral equivalence."});
         if restored.is_err() || x.cancelled || Instant::now() >= x.expires {
@@ -342,7 +371,11 @@ impl App {
                         && response["body"] == case["response"]["body"]
                         && net::selected(&response["headers"])
                             == net::selected(&case["response"]["headers"])
-                        && evidence.0 != "block"
+                        && if x.guided.is_null() {
+                            evidence.0 != "block"
+                        } else {
+                            evidence.0 == "allow"
+                        }
                 };
                 Ok(
                     json!({"valid":valid,"status":response["status"],"receipt_count":count,"decision":evidence.0,"backend":receipt["backend"]}),

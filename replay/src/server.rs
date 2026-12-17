@@ -242,7 +242,25 @@ fn route(app: &Arc<App>, req: &net::Request) -> Result<(u16, &'static str, Vec<u
             .path
             .strip_prefix("/api/")
             .ok_or_else(|| anyhow::anyhow!("Unknown route"))?;
-        if action == "cancel" {
+        if action == "guided-cancel" {
+            // The worker holds busy while replaying. Cancellation only signals
+            // that exact session, leaving the worker responsible for restoration.
+            let mut lock = app.session.lock().unwrap();
+            let x = lock.as_mut().ok_or_else(|| anyhow::anyhow!("No session"))?;
+            ensure!(
+                x.state == "testing"
+                    && x.guided["job"].is_string()
+                    && body["job"] == x.guided["job"]
+                    && body["session"] == x.id,
+                "Session changed"
+            );
+            x.cancelled = true;
+            return Ok((
+                202,
+                "application/json",
+                serde_json::to_vec(&json!({"queued":true}))?,
+            ));
+        } else if action == "cancel" {
             app.cancel();
             json!({"cancellation_requested":true})
         } else if action == "preview" {
@@ -255,7 +273,18 @@ fn route(app: &Arc<App>, req: &net::Request) -> Result<(u16, &'static str, Vec<u
         } else {
             ensure!(
                 [
-                    "setup", "ingest", "create", "start", "stop", "seed", "test", "finalize",
+                    "guided-start",
+                    "guided-stop",
+                    "guided-run",
+                    "guided-purge",
+                    "setup",
+                    "ingest",
+                    "create",
+                    "start",
+                    "stop",
+                    "seed",
+                    "test",
+                    "finalize",
                     "recover"
                 ]
                 .contains(&action),
