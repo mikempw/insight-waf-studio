@@ -153,7 +153,7 @@ fn handle(
             let behavior = app.behavior.lock().unwrap().clone();
             let blocked = (req.path == "/attack" && behavior != "weaken")
                 || (req.path == "/upload" && behavior == "block-upload");
-            let evidence = json!({"v":3,"kind":"waf","session":req.header("X-Insight-Session"),"run":req.header("X-Insight-Run"),"case_id":req.header("X-Insight-Case"),"lane":req.header("X-Insight-Phase"),"decision":if blocked{"block"}else{"allow"},"support_b64":enc(b"synthetic-support-id")});
+            let evidence = json!({"v":3,"kind":"waf","session":req.header("X-Insight-Session"),"run":req.header("X-Insight-Run"),"case_id":req.header("X-Insight-Case"),"lane":req.header("X-Insight-Phase"),"decision":if blocked{"block"}else{"allow"},"support_b64":enc(b"synthetic-support-id"),"violations":if blocked {"VIOL_ATTACK_SIGNATURE"}else{""}});
             let cfg = app.cfg.lock().unwrap().clone();
             let mut hs = net::connect(&cfg["demo_collector_target"])?;
             hs.write_all(&serde_json::to_vec(&evidence)?)?;

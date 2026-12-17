@@ -1,3 +1,4 @@
+import {categories,showSummary} from './comparison.mjs';
 import {read} from './document.mjs';
 import {methods,check} from './policy.mjs';
 import {samplePolicy,example} from './traffic.mjs';
@@ -18,7 +19,7 @@ export function playback({$,el,download,work,metrics}){
     stop();report=null;page=0;
     $('saveReport').disabled=true;$('trafficResults').hidden=true;
     $('trafficRows').replaceChildren();$('trafficMetrics').replaceChildren();
-    $('resultScope').value='all';status('');
+    $('trafficAnalysis').replaceChildren();$('resultScope').value='all';status('');
   }
   function clear(){
     invalidate();
@@ -31,7 +32,7 @@ export function playback({$,el,download,work,metrics}){
   }
   function rows(){
     const mode=$('resultScope').value;
-    const items=report.cases.filter(r=>mode==='all'||r[mode]);
+    const items=report.cases.filter(r=>mode==='all'||r[mode]||mode==='group-'+r.category);
     const pages=Math.max(1,Math.ceil(items.length/20));
     const body=$('trafficRows');body.replaceChildren();
     for(const r of items.slice(page*20,page*20+20)){
@@ -42,7 +43,12 @@ export function playback({$,el,download,work,metrics}){
         b.className=a.result==='Block flag'?'bad':a.result==='Review'?'warn':'';
         c.append(b,el('div',a.reason));row.append(c);
       }
-      row.append(el('td',r.changed?'Changed':'—'));body.append(row);
+      const detail=el('td');
+      if(r.changed)detail.append(el('b','Changed'));
+      detail.append(el('div',categories[r.category][0]));
+      for(const [items,label] of [[r.added,'Added'],[r.removed,'Removed']])if(items.length)detail.append(el('div',label+' · '+items.join(', ')));
+      for(const change of r.actionChanges)detail.append(el('div',change));
+      row.append(detail);body.append(row);
     }
     $('trafficBack').disabled=!page;$('trafficNext').disabled=page+1>=pages;
     $('trafficPage').textContent=items.length?'Page '+(page+1)+' of '+pages:'No matching results';
@@ -50,8 +56,10 @@ export function playback({$,el,download,work,metrics}){
   function show(r){
     report=r;$('trafficResults').hidden=false;$('saveReport').disabled=false;
     metrics($('trafficMetrics'),[['Requests',r.cases.length],['Changed',r.changed],['New block flags',r.newBlocks],['Lost block flags',r.lostBlocks],['Needs review',r.review]]);
+    showSummary(el,$('trafficAnalysis'),$('resultScope'),r.groups,true);
+    if(r.unmodeled.length)$('trafficAnalysis').append(el('p','Changed settings that need VE validation · '+r.unmodeled.join(', ')));
     rows();
-    status((r.sample?'Sample run · ':r.practice?'Example requests · ':'Local replay · ')+r.cases.length+' of '+r.total+' requests shown. No finding only means the modeled JSON checks found no issue.');
+    status((r.sample?'Sample run · ':r.practice?'Example requests · ':'Local replay · ')+r.cases.length+' of '+r.total+' requests shown. No finding only means the modeled checks found no issue.');
   }
   async function run(sample,practice=false){
     invalidate();

@@ -53,6 +53,27 @@ impl Session {
         self.report = json!({"verdict":self.report["verdict"],"production_applied":false});
     }
 }
+// Unknown or incomplete lists remain unavailable. Never store arbitrary device text.
+fn violation_codes(event: &Value) -> Value {
+    let Some(names) = event["violations"].as_str().filter(|s| s.len() <= 264) else {
+        return Value::Null;
+    };
+    if names.is_empty() {
+        return json!([]);
+    }
+    let mut codes = std::collections::BTreeSet::new();
+    for code in names.split(',') {
+        if !include_str!("violations.txt")
+            .lines()
+            .any(|known| known == code)
+            || !codes.insert(code)
+            || codes.len() > 4
+        {
+            return Value::Null;
+        }
+    }
+    json!(codes)
+}
 pub struct App {
     pub cfg: Mutex<Value>,
     pub session: Mutex<Option<Session>>,
@@ -534,10 +555,14 @@ impl App {
                     "Missing block support id"
                 );
             }
-            x.vault.put(
-                &format!("evidence:{}:{}", x.phase, s(r, "case_id")?),
-                &r["decision"],
-            )?;
+            let key = format!("evidence:{}:{}", x.phase, s(r, "case_id")?);
+            let first = x.vault.get(&key)?.is_null();
+            let decision = if first {
+                json!({"decision":r["decision"],"violations":violation_codes(r)})
+            } else {
+                json!({"decision":"duplicate"})
+            };
+            x.vault.put(&key, &decision)?;
         }
         Ok(())
     }
@@ -678,6 +703,28 @@ impl App {
                 self.busy.store(false, Ordering::SeqCst);
                 std::thread::sleep(Duration::from_millis(750));
             }
+        }
+    }
+}
+
+#[cfg(test)]
+mod evidence_tests {
+    use super::*;
+    #[test]
+    fn only_complete_catalog_names_are_retained() {
+        assert_eq!(
+            violation_codes(&json!({"violations":"VIOL_URL,VIOL_METHOD"})),
+            json!(["VIOL_METHOD", "VIOL_URL"])
+        );
+        assert_eq!(violation_codes(&json!({"violations":""})), json!([]));
+        for v in [
+            Value::Null,
+            json!("VIOL_SECRET"),
+            json!("VIOL_URL,VIOL_URL"),
+            json!("VIOL_URL,VIOL_METHOD,VIOL_COOKIE_LENGTH,VIOL_FILETYPE,VIOL_JSON_FORMAT"),
+            json!("VIOL_METHOD,private"),
+        ] {
+            assert!(violation_codes(&json!({"violations":v})).is_null());
         }
     }
 }

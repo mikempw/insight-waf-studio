@@ -23,4 +23,6 @@ Same HTTPS origin as the UI. Every `/api/` route requires `Authorization: Bearer
 
 Session states: proposed → setting_up → capturing → stopping → ready → testing → ready/purged. Cleanup failure produces cleanup_required. Recovery markers are independent from session state; a purged session can still have a blocked sandbox requiring manual restoration.
 
+Replay 0.11 reports fixed comparison signal names per lane. The optional sandbox event field 'violations' contains a comma-separated list of up to four unique catalog names or an empty string for a confirmed empty list. Unknown, incomplete or absent lists map to null. Status returns recognized names as arrays. See [RC.7](../../RC7.md#optional-violation-names).
+
 Collector uses newline-delimited JSON v3 over mTLS, not HTTP. The supplied capture template emits `event`, `session`, raw request/header/body encodings and observed decision/response metadata. WAF evidence uses `session`, `run`, `case_id`, `lane`, `decision`, `support_b64`. No caller can access a fixture without the active session/run/phase/case and secret receipt key.

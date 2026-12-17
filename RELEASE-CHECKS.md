@@ -1,4 +1,4 @@
-# Release checks for Studio 1.0.0-rc.6
+# Release checks for Studio 1.0.0-rc.7
 
 Use this build for an isolated evaluation. Production approval remains open.
 
@@ -6,12 +6,13 @@ Use this build for an isolated evaluation. Production approval remains open.
 
 | Check | Evidence |
 | --- | --- |
-| Node 24 | 36 automated tests passed, including a loopback HTTPS device fixture, both export formats, reference resolution and altered snapshots |
+| Node 24 | 45 automated tests passed, including a loopback HTTPS device fixture, both export formats, reference resolution and altered snapshots |
 | Wizard | Chromium at 390 and 1280 pixels exercised new policies, the guided example, local file replay, JSON and XML downloads, return from Advanced tools, and device export, guided capture, stop, sandbox comparison, purge and staging with mocked responses. |
+| RC.7 | Guided request rules, imported field preservation, violation action changes, local and sandbox outcome filtering, simulator differences, redaction of unknown evidence and compatibility with the RC.6 evidence template. The Tcl event formatting test uses local stubs. TMOS behavior remains unverified. |
 | Template changes | Exercised direct example selection, imported JSON preview, cancel, Escape, undo, preservation of custom fields and pending edits, invalidation of replay, the XML explanation and a simulated staging payload. |
 | Advanced tools | Chromium at 1280 and 390 pixels exercised profile creation, associations, schema loading, undo, encrypted snapshot recovery, traffic comparison and XML changes. The tested local flow made no request outside the local service. |
-| Rust transport | The locally built 0.10.0 Linux release binary passed the baseline and detected each of the three intentionally changed synthetic cases. All four completed cleanup and purge checks. |
-| Guided controller | 31 Rust tests passed, including HTTPS management fixtures, mTLS simulation, two-page signature inventory, session and digest checks, sensitive header rejection, source cleanup, JSON candidate readback, restoration, foreign attachment refusal and purge. Clippy passed with warnings denied. |
+| Rust transport | The locally built 0.11.0 Linux release binary passed the baseline and detected each of the three intentionally changed synthetic cases. All four completed cleanup and purge checks. |
+| Guided controller | 33 Rust tests passed, including HTTPS management fixtures, mTLS simulation, two-page signature inventory, session and digest checks, sensitive header rejection, source cleanup, JSON candidate readback, restoration, foreign attachment refusal and purge. Clippy passed with warnings denied. |
 | Readiness | Tested rejection of incomplete checks and stale approvals, overload stop with verified purge, journal recovery, ownership conflicts, fractional sampling, blocked HA, conflicting collection and an unexpected simulator destination. The wizard tests include suggested limits, emergency stop and recovery from Start. |
 | VE setup | Browser checks covered both entry points, confirmation, blockers, success and cleanup. HTTPS fixtures exercised 12-object creation, readback, drift, rollback, interrupted setup, changed ownership, authentication and busy rejection. Validate actual field normalization, TLS, ASM events and cleanup on a licensed VE before deployment. |
 | Packaging | Built the locked Rust release locally. This update publishes source only. Rebuild Studio and the controller. The old offline image predates guided replay. |
@@ -26,6 +27,7 @@ STUDIO_DATA="$(mktemp -d)" PORT=8011 node server.mjs
 # Second terminal
 node test/browser.cjs
 node test/wizard.cjs
+tclsh test/evidence.tcl
 ```
 
 ## Before a production decision

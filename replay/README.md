@@ -1,4 +1,4 @@
-# Insight Replay — Rust 0.10.0
+# Insight Replay — Rust 0.11.0
 
 For a dedicated registered VE, use [sandbox provisioning](../PROVISIONING.md). For the Studio workflow, follow [Guided capture and replay](../GUIDED-REPLAY.md). These instructions also cover the standalone controller.
 

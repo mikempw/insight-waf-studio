@@ -361,8 +361,47 @@ impl App {
                 } else {
                     &case["backend"]
                 };
+                // Record only check identifiers. Keep all request and response bytes in the vault.
+                let mut signals = Vec::new();
+                let observed = match evidence["decision"].as_str() {
+                    Some("allow") => Some("allow"),
+                    Some("block") => Some("block"),
+                    _ => None,
+                };
+                if observed.is_none() && (!x.guided.is_null() || !evidence.is_null()) {
+                    signals.push("evidence");
+                }
+                if observed.is_some_and(|d| case["expect"] != d) {
+                    signals.push("decision");
+                }
+                let forwarded =
+                    observed == Some("allow") || (observed.is_none() && case["expect"] == "allow");
+                if count != u64::from(forwarded) {
+                    signals.push("receipts");
+                }
+                if count > 0 {
+                    if receipt["matched"] != true {
+                        signals.push("request");
+                    }
+                    if receipt["backend"] != *backend {
+                        signals.push("backend");
+                    }
+                }
+                if forwarded && case["expect"] == "allow" {
+                    if response["status"] != case["response"]["status"] {
+                        signals.push("status");
+                    }
+                    if response["body"] != case["response"]["body"] {
+                        signals.push("body");
+                    }
+                    if net::selected(&response["headers"])
+                        != net::selected(&case["response"]["headers"])
+                    {
+                        signals.push("headers");
+                    }
+                }
                 let valid = if case["expect"] == "block" {
-                    evidence.0 == "block" && count == 0
+                    observed == Some("block") && count == 0
                 } else {
                     count == 1
                         && receipt["matched"] == true
@@ -372,17 +411,17 @@ impl App {
                         && net::selected(&response["headers"])
                             == net::selected(&case["response"]["headers"])
                         && if x.guided.is_null() {
-                            evidence.0 != "block"
+                            evidence.is_null() || observed == Some("allow")
                         } else {
-                            evidence.0 == "allow"
+                            observed == Some("allow")
                         }
                 };
                 Ok(
-                    json!({"valid":valid,"status":response["status"],"receipt_count":count,"decision":evidence.0,"backend":receipt["backend"]}),
+                    json!({"valid":valid,"status":response["status"],"receipt_count":count,"decision":observed,"violations":evidence["violations"],"backend":receipt["backend"],"signals":signals}),
                 )
             })();
             row["lanes"][lane] = result
-                .unwrap_or_else(|_| json!({"valid":false,"error":"transport_or_session_failure"}));
+                .unwrap_or_else(|_| json!({"valid":false,"error":"transport_or_session_failure","signals":["transport"]}));
         }
         Ok(())
     }

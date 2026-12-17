@@ -39,7 +39,13 @@ fn prefix(c: &Value) -> Result<String> {
     Ok(format!("/Common/ir6_{}", &id[..12]))
 }
 fn evidence(c: &Value) -> Result<String> {
-    Ok(include_str!("../irules/sandbox-evidence.tcl.in")
+    let template = if c["sandbox"]["provisioning"]["violation_names"] == true {
+        include_str!("../irules/sandbox-evidence-violations.tcl.in")
+    } else {
+        // Existing installation digests and rule pins must remain stable.
+        include_str!("../irules/sandbox-evidence.tcl.in")
+    };
+    Ok(template
         .replace("__POOL__", &format!("{}_local", prefix(c)?))
         .trim()
         .to_owned())
@@ -561,4 +567,22 @@ pub fn run(c: &Value, b: &Value, progress: impl Fn(&str)) -> Result<()> {
         rollback(c, &r, &id)?;
     }
     create
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn existing_registration_keeps_original_evidence_rule() {
+        let mut c: Value =
+            serde_json::from_str(include_str!("../examples/live.config.json")).unwrap();
+        assert!(evidence(&c).unwrap().contains("ASM::violation names"));
+        c["sandbox"]["provisioning"]
+            .as_object_mut()
+            .unwrap()
+            .remove("violation_names");
+        let expected = include_str!("../irules/sandbox-evidence.tcl.in")
+            .replace("__POOL__", "/Common/ir6_0123456789ab_local");
+        assert_eq!(evidence(&c).unwrap(), expected.trim());
+    }
 }

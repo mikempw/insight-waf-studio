@@ -2,7 +2,7 @@
 
 For Studio, complete the network and certificate setup below, then follow [Guided capture and replay](../../GUIDED-REPLAY.md). The standalone ingestion and PATCH screens are separate.
 
-For RC.6, configure the [readiness controls](../../READINESS.md) before enabling guided capture. Guided mode reserves the controller for Studio. The standalone setup and manual start instructions below apply with guided mode disabled.
+For RC.7, configure the [readiness controls](../../READINESS.md) before enabling guided capture. Guided mode reserves the controller for Studio. The standalone setup and manual start instructions below apply with guided mode disabled.
 
 ## Prepare one sandbox VE
 
@@ -57,7 +57,7 @@ Click **Ingest baseline** before creating a live capture session. The controller
 7. Rechecks dependencies and attachments, attaches/applies the new policy and verifies its state.
 8. Saves baseline metadata and edit scopes in config, then removes the recovery marker.
 
-Inline export format and task response compatibility are version-dependent. This implementation expects task result `file` and optional `isBase64`. XML is limited to 4 MiB; management responses to 8 MiB. Replay 0.9 requests ASM policy and signature pages from the pinned address using offsets. It rejects missing totals on continued pages, duplicate IDs, inconsistent results and inventories exceeding 256 pages, 64,000 items or 64 MiB. Other resource listings must fit one complete response. It does not install missing signatures or resolve every external policy dependency.
+Inline export format and task response compatibility are version-dependent. This implementation expects task result `file` and optional `isBase64`. XML is limited to 4 MiB; management responses to 8 MiB. Replay 0.11 requests ASM policy and signature pages from the pinned address using offsets. It rejects missing totals on continued pages, duplicate IDs, inconsistent results and inventories exceeding 256 pages, 64,000 items or 64 MiB. Other resource listings must fit one complete response. It does not install missing signatures or resolve every external policy dependency.
 
 ## Capture and test
 

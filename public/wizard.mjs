@@ -1,5 +1,6 @@
 import {check,templates,methods,defaults,compile,protections} from './policy.mjs';
 import {edit,bind,object,list,pretty} from './document.mjs';
+import {rulesPanel} from './entities.mjs';
 import {samplePolicy} from './traffic.mjs';
 import {ingest} from './import.mjs';
 
@@ -341,6 +342,7 @@ export function wizard({$,el,work,traffic,live,show,secured,msg,invalidate,stagi
       changes.clear();
     };
   }
+  let reopenGroup;
   function protection(){
     const {doc}=work.state(),p=doc.policy;
     heading('What should the policy check?',nameOf(doc)+' · '+describe(modeOf(doc))+'. Keep the current settings or adjust them here.');
@@ -382,6 +384,16 @@ export function wizard({$,el,work,traffic,live,show,secured,msg,invalidate,stagi
       const buttons=ui('div','actions');
       buttons.append(button('Create a profile',run(()=>work.profileForm())),button('Assign an existing profile',run(()=>work.binding())));
       extra.append(buttons,el('p','Assign profiles to HTTP URLs, parameters or WebSocket URLs. Use Advanced tools for other content types.'));
+      const entities=fold(card('Request and signature rules'),'Edit headers, parameters, file types, cookies, URLs and signature actions');
+      const selectGroup=rulesPanel({doc,panel:entities,button,field,el,beforeEdit:()=>{
+        apply?.();return work.state().doc;
+      },onSave:(next,key)=>{
+        use(next);reopenGroup=key;go('protect');
+      }});
+      if(reopenGroup){
+        selectGroup(reopenGroup);reopenGroup=null;entities.open=true;
+        entities.scrollIntoView({block:'center'});
+      }
       const flags=fold(card('Violation settings'),'Review learn, alarm and block flags');
       flagTable(flags,doc);
       saveFlags=apply;
@@ -427,7 +439,7 @@ export function wizard({$,el,work,traffic,live,show,secured,msg,invalidate,stagi
       const changed=templateOf(original.policy)!==templateOf(doc.policy);
       line(panel,'Base template',changed?was+' → '+now:now);
       if(changed)panel.append(ui('p','warn','Verify the new template’s defaults on a lab BIG-IP. Replay covers explicit rules only.'));
-      line(panel,'Protection',list(doc.policy.urls).length+' HTTP URLs · '+list(doc.policy['json-profiles']).length+' JSON profiles · '+alerts.length+' review findings',button('Edit protection',()=>go('protect')));
+      line(panel,'Protection',list(doc.policy.urls).length+' HTTP URLs · '+list(doc.policy['json-profiles']).length+' JSON profiles · '+['headers','parameters','filetypes','cookies','signatures','signature-sets'].reduce((n,k)=>n+list(doc.policy[k]).length,0)+' other declarations · '+alerts.length+' review findings',button('Edit protection',()=>go('protect')));
       if(alerts.length){
         const details=fold(panel,'Review findings ('+alerts.length+')');
         details.open=true;

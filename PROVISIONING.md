@@ -1,6 +1,6 @@
-# Set up a sandbox VE in Studio RC.6
+# Set up a sandbox VE in Studio RC.7
 
-Use **Start → Set up sandbox VE** before you import a policy, or **Test → Capture from BIG-IP → Sandbox setup** with a connected JSON draft. Both open the same setup window and preserve the draft. Studio 1.0.0-rc.6 requires Replay 0.10.0 for this workflow.
+Use **Start → Set up sandbox VE** before you import a policy, or **Test → Capture from BIG-IP → Sandbox setup** with a connected JSON draft. Both open the same setup window and preserve the draft. Studio 1.0.0-rc.7 requires Replay 0.11.0 for this workflow.
 
 The wizard configures an existing licensed BIG-IP Virtual Edition. The lab administrator supplies the VM, network, certificates and controller registration once. The replay configuration stays on the VE between tests. Setup reads the source, writes only to the registered VE and never starts traffic capture. Use an isolated evaluation lab until you have qualified your TMOS release.
 
@@ -38,6 +38,8 @@ docker compose -f compose.yaml -f compose.sandbox.yaml up -d --build
 ```
 
 Keep any existing restricted management overlay before the sandbox overlay. To close the Studio setup window to new operations after verification, recreate Studio with `ALLOW_VE_PROVISIONING=no`. Keep controller provisioning enabled so managed checks continue at replay time. Protect direct controller access separately.
+
+For new labs the example enables [violation name comparisons](RC7.md#optional-violation-names). Preserve the existing setting, including its absence, when upgrading a managed lab. A changed evidence rule invalidates the stored installation digest.
 
 ## 3. Review and create
 

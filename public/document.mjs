@@ -58,7 +58,8 @@ export function parse(text){
 export function documentOf(raw){
   const root=parse(raw), policy=object(root)&&Object.hasOwn(root,'policy')?root.policy:root;
   check(object(policy)&&typeof policy.name==='string'&&policy.name.trim() &&
-    ['template','enforcementMode','blocking-settings','urls','fullPath','type','json-profiles'].some(k=>Object.hasOwn(policy,k)),
+    (['template','enforcementMode','blocking-settings','urls','fullPath','type','json-profiles'].some(k=>Object.hasOwn(policy,k))||
+     ['headers','parameters','filetypes','cookies','signatures','signature-sets'].some(k=>Array.isArray(policy[k]))),
     'Select a named declarative BIG-IP policy. Use BIG-IP import for XML.');
   return {root,policy,raw};
 }

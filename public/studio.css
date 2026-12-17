@@ -298,3 +298,15 @@ header button{padding-inline:6px}
 .veSummary strong{display:block}
 #vePlan details>div>div{display:grid;grid-template-columns:1fr 2fr;gap:10px;padding:8px 0;border-bottom:1px solid var(--line);font-size:14px}
 #vePlan code{align-self:center;overflow-wrap:anywhere}
+
+.ruleDialog{width:660px;max-width:95vw;max-height:92dvh;color:var(--ink)}
+.ruleDialog .two{margin:16px 0}
+.ruleDialog select,.ruleDialog input{min-width:0;max-width:100%}
+.ruleDialog .actions{justify-content:flex-end}
+.guideCard details>.actions{margin:14px 0}
+.guideLine>b{overflow-wrap:anywhere;min-width:0}
+.compareSummary{padding:16px;background:#f2f5f9;border-radius:10px;margin:12px 0}
+.compareSummary p{margin:6px 0}
+.compareSummary ul{padding-left:18px;margin:6px 0}
+.compareSummary li{margin:5px 0}
+.compareSummary strong{color:var(--ink)}

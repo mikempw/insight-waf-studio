@@ -163,7 +163,7 @@
 </div>
 <div class="panel" id="localReplay">
 <div class="actions"><h2>Compare saved traffic</h2><span class="spacer"></span><button id="runExample">Try sample traffic</button></div>
-<p>Replay sanitized requests locally against two declarative policies. Only JSON routing, structure limits and selected schema checks are modeled. No network playback, signature evaluation or live BIG-IP verdict.</p>
+<p>Replay sanitized requests locally against two declarative policies. Model selected URL, header, query, file type and JSON checks. No network playback, signature evaluation or live BIG-IP verdict.</p>
 <div class="two">
 <div id="policyPair"><label>1 · Policy pair<select id="pair"><option value="draft">Workspace original → current draft</option><option value="files">Two policy files</option></select></label>
 <p id="pairNames"></p>
@@ -174,12 +174,13 @@
 <details><summary>Filters and input format</summary>
 <div class="two"><label>HTTP method<select id="filterVerb"><option value="">All methods</option></select></label>
 <label>Path starts with<input id="filterPrefix" placeholder="/api/orders" maxlength="512" autocomplete="off"></label></div>
-<p>Use a HAR with body text, or one request per line as shown here. Unknown or incomplete records remain visible for review.</p>
+<p>For header rules, include a headers array of name and value pairs. Use an empty array for a confirmed absence. Include original body text for length checks. Unknown or incomplete records remain visible for review.</p>
 <code>{"method":"POST","path":"/api/orders","contentType":"application/json","body":{"items":[1,2]}}</code></details>
 <div class="actions"><button id="practiceTraffic" hidden>Run example requests</button><button id="runTraffic" class="primary">Run local replay</button><button id="clearTraffic">Clear traffic</button><button id="saveReport" disabled>Download report</button></div>
 <p role="status" id="trafficStatus"></p>
 <div id="trafficResults" hidden>
 <div id="trafficMetrics" class="metrics"></div>
+<div id="trafficAnalysis" aria-live="polite"></div>
 <label>Show requests<select id="resultScope"><option value="all">All results</option><option value="changed">Changed only</option><option value="review">Needs review</option></select></label>
 <div class="tableScroll"><table><thead><tr><th>Request</th><th>Baseline</th><th>Candidate</th><th>Change</th></tr></thead><tbody id="trafficRows"></tbody></table></div>
 <div class="actions"><button id="trafficBack">Previous</button><span id="trafficPage"></span><button id="trafficNext">Next</button></div></div>

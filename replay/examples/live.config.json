@@ -141,6 +141,7 @@
     "provisioning": {
       "enabled": false,
       "hostname": "sandbox.example.test",
+      "violation_names": true,
       "replay_vlan": "/Common/replay",
       "internal_vlan": "/Common/insight_internal",
       "internal_self": "/Common/insight_internal_self",

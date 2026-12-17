@@ -1,4 +1,5 @@
 // This view never receives request data, device credentials or controller tokens.
+import {categories,signals,violationDelta,classifyLive,summarize,showSummary} from './comparison.mjs';
 const digest=async text=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(text))),
   b=>b.toString(16).padStart(2,'0')).join('');
 const issues={
@@ -150,19 +151,44 @@ export function liveReplay({$,el,work,api,secured,download}){
     tell('3 of 3 · '+s.verdict+' · '+s.records+' requests · '+changed.length+' changed decisions',s.verdict==='FAIL');
     body.append(el('p','Source cleanup '+(s.cleanup?'verified':'unverified')+' · Sandbox baseline '+(s.restored?'restored':'unverified')+' · '+s.ve+' · '+s.route));
     for(const code of s.issues)body.append(node('p',issues[code],'warn'));
-    const table=el('table'),head=el('tr'),wrap=node('div','','liveTable');
-    for(const t of ['Case','Source','Original','Draft','Check'])head.append(el('th',t));
-    table.append(head);
+    const cases=s.cases.map(c=>{
+      const category=classifyLive(c);
+      const lane=category==='baseline'?c.baseline:c.candidate;
+      const violations=violationDelta(c.baseline,c.candidate);
+      const reasons=[...(lane.signals||[])];
+      if(violations){
+        for(const code of violations.added)reasons.push('Added '+code);
+        for(const code of violations.removed)reasons.push('Removed '+code);
+      }
+      return {...c,category,violations,signals:reasons};
+    });
+    const groups=summarize(cases);
+    const summary=el('div');body.append(summary);
+    const select=field(body,'Filter by outcome',el('select'));
+    showSummary(el,summary,select,groups);
+    const covered=cases.filter(c=>c.violations).length;
+    summary.append(el('p','Violation names available for both runs in '+covered+' of '+cases.length+' cases.'+
+      (covered<cases.length?' Missing lists are excluded from violation comparisons.':'')+
+      ' A changed violation can occur without a changed decision.'));
+    const table=el('table'),head=el('tr'),wrap=node('div','','liveTable'),rows=el('tbody');
+    for(const t of ['Case','Source','Original','Draft','Outcome'])head.append(el('th',t));
+    table.append(head,rows);
     const format=l=>l.decision+' · '+(l.status??'—');
-    for(const c of s.cases){
-      const tr=el('tr');
-      for(const t of [c.id,c.expected,format(c.baseline),format(c.candidate),c.baseline.valid&&c.candidate.valid?'Match':'Review'])tr.append(el('td',t));
-      table.append(tr);
-    }
+    const render=()=>{
+      rows.replaceChildren();
+      for(const c of cases){
+        if(select.value!=='all'&&select.value!=='group-'+c.category)continue;
+        const tr=el('tr'),detail=el('td',categories[c.category][0]);
+        if(c.signals.length)detail.append(el('div',c.signals.map(k=>signals[k]||k).join(' · ')));
+        for(const t of [c.id,c.expected,format(c.baseline),format(c.candidate)])tr.append(el('td',t));
+        tr.append(detail);rows.append(tr);
+      }
+    };
+    select.onchange=render;render();
     wrap.append(table);body.append(wrap);
     actions(button('Download comparison',()=>download('sandbox-comparison.json',JSON.stringify({
       session:s.session,source:s.source,ve:s.ve,sandbox:s.sandbox,route:s.route,original:s.originalHash,candidate:s.candidateHash,
-      verdict:s.verdict,issues:s.issues,cleanup:s.cleanup,restored:s.restored,gaps:s.gaps,cases:s.cases
+      verdict:s.verdict,issues:s.issues,cleanup:s.cleanup,restored:s.restored,gaps:s.gaps,groups,cases
     },null,2))));
   }
   async function read(id,after=''){

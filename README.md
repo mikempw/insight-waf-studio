@@ -1,8 +1,12 @@
-# Insight WAF Policy Studio 1.0.0-rc.6
+# Insight WAF Policy Studio 1.0.0-rc.7
 
-Single-operator release candidate for BIG-IP ASM and Advanced WAF. The Node 24 service and Rust 0.10.0 controller run without a Python or npm install. This is an independent tool. It does not require an Insight instance. Use an isolated lab for device validation. See [Release checks](RELEASE-CHECKS.md) for evidence and outstanding work.
+Single-operator release candidate for BIG-IP ASM and Advanced WAF. The Node 24 service and Rust 0.11.0 controller run without a Python or npm install. This is an independent tool. It does not require an Insight instance. Use an isolated lab for device validation. See [Release checks](RELEASE-CHECKS.md) for evidence and outstanding work.
 
-## RC.6 sandbox setup
+## RC.7 policy rules and replay comparisons
+
+In **Protection**, expand **Request and signature rules** to edit declared settings or add explicit rules. In **Test**, filter results by outcome to investigate changes in enforcement, violations, routing or responses. Try the [guided header example](RC7.md) with [two sample requests](samples/rc7-headers.ndjson). The guide also covers the optional sandbox evidence upgrade and the release roadmap.
+
+## Sandbox setup
 
 Open **Start → Set up sandbox VE** or **Sandbox setup** in the live Test panel. Review the 12 planned objects, confirm the registered VE hostname and check the result. The wizard configures an existing licensed VE and can clean up an interrupted setup. Follow [one-time registration and setup](PROVISIONING.md) to enable it. Existing manual labs can continue with setup disabled.
 
@@ -16,7 +20,7 @@ Start Studio with Docker Compose as described below. Open [Studio](http://localh
 
 1. **Start** with a BIG-IP connection, a local JSON, XML or encrypted .iwaf file, a new policy or the example. Device access, guided capture and staging require sign-in.
 2. **Basics** lets you review enforcement and name. New policies start in Transparent mode. Choose the template and optionally add methods and paths.
-3. **Protection** lets you add a JSON endpoint, change profile limits, attach a schema and edit violation flags. Check the profile assignment and rule order before using a draft on a device. XML exposes only supported existing fields.
+3. **Protection** lets you add a JSON endpoint, change profile limits, attach a schema and edit request rules, signature overrides and violation actions. Check the profile assignment and rule order before using a draft on a device. XML exposes only supported existing fields.
 4. **Test** offers [guided capture and sandbox VE replay](GUIDED-REPLAY.md) for connected JSON policies. Local replay estimates the impact on sanitized traffic in this tab. Choose a HAR, JSON or NDJSON file and select **Run local replay**, or **Skip test**. XML goes directly to review. Local replay works with host swap enabled.
 5. **Review** shows findings and draft changes. Download JSON or XML for device evaluation. **Save encrypted copy** preserves both versions for a later session. For eligible JSON drafts, **Review staging** opens a separate target selection and confirmation. Nothing activates automatically.
 
@@ -48,7 +52,7 @@ Compare the workspace original against its draft or choose two declarative JSON 
 
 For exact payload length, use a body string containing the original UTF-8 JSON text. A body object is serialized compactly. Requests without a scheme default to HTTPS. Filter by method and path prefix. Unsupported records remain visible for review. The disposable worker terminates after completion, cancellation or 20 seconds. No traffic is sent to a device or Studio service. The tab retains file selections until cleared. Reports contain policy SHA-256 digests, request indexes, methods, reason codes and counts. They omit hosts, paths, headers, cookies, queries, bodies and responses.
 
-The local model covers straightforward explicit and wildcard URL routing, Content-Type rules, JSON syntax, selected depth and length limits, and a subset of schema validation including basic type, object, array, required, enumeration, bounds and local reference checks. Bodies above 256 KiB, ambiguous matches and unsupported checks require review. Strings use UTF-8 bytes for length estimates. Wildcards and limits may differ from TMOS. Template inheritance, signatures, behavioral rules, parameter semantics, WebSocket frames, masking and backend behavior require appliance testing. **No finding** covers only the modeled checks. **Block flag** is an estimate. Never approve a release solely from these results.
+The local model covers selected explicit HTTP header, query parameter and file type rules plus straightforward explicit and wildcard URL routing, Content-Type rules, JSON syntax, selected depth and length limits, and a subset of schema validation including basic type, object, array, required, enumeration, bounds and local reference checks. Bodies above 256 KiB, ambiguous matches and unsupported checks require review. Strings use UTF-8 bytes for length estimates. Wildcards and limits may differ from TMOS. Template inheritance, signatures, behavioral rules, other parameter scopes, WebSocket frames, masking and backend behavior require appliance testing. **No finding** covers only the modeled checks. **Block flag** is an estimate. Never approve a release solely from these results.
 
 ## Optional restricted device connections
 
@@ -86,7 +90,7 @@ docker compose up --build -d
 docker compose logs studio
 ```
 
-The earlier preassembled Linux x86-64 archive below runs rc.3. Build rc.6 from source for guided capture and use the matching controller.
+The earlier preassembled Linux x86-64 archive below runs rc.3. Build rc.7 from source for guided capture and use the matching controller.
 
 ```sh
 docker load -i insight-waf-studio-1.0.0-rc.3-linux-amd64.tar.gz

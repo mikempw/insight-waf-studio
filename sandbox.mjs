@@ -1,5 +1,7 @@
 // Bridge to one operator-provisioned Insight Replay controller. The browser
 // never supplies hosts, credentials, traffic, patch paths or arbitrary bodies.
+import {violationNames} from './public/catalog.mjs';
+import {signals} from './public/comparison.mjs';
 import {workspaceRecord,render} from './fleet.mjs';
 import https from 'node:https';
 import {readFileSync} from 'node:fs';
@@ -27,7 +29,7 @@ export function controller(env){
         res.on('error',reject);
         res.on('data',chunk=>{
           size+=chunk.length;
-          if(size>2*1024*1024)res.destroy(Error('Controller status exceeds 2 MiB.'));
+          if(size>4*1024*1024)res.destroy(Error('Controller status exceeds 4 MiB.'));
           else chunks.push(chunk);
         });
         res.on('end',()=>{
@@ -46,11 +48,20 @@ function summary(s,live=false){
   const x=s.session,r=x?.report;
   const count=n=>Number.isSafeInteger(n)&&n>=0?n:null;
   const restored=r?.sandbox_restored===true;
+  const verified=(lane,expected)=>lane?.valid===true&&(!live||(
+    (expected==='block'&&lane.decision==='block'&&lane.receipt_count===0||
+      expected==='allow'&&lane.decision==='allow'&&lane.receipt_count===1)&&
+    Number.isInteger(lane.status)&&lane.status>=200&&lane.status<=599&&
+    (lane.signals===undefined||Array.isArray(lane.signals)&&!lane.signals.length)));
   const complete=!s.busy&&s.operation?.state==='complete'&&s.recovery_required===false&&restored&&
     r?.production_applied===false&&x?.cleanup_verified===true&&x?.capture_gaps===0&&x.records>0&&
-    Array.isArray(r.cases)&&r.cases.length===x.records&&r.cases.every(c=>c?.lanes?.baseline?.valid===true&&c?.lanes?.candidate?.valid===true);
+    Array.isArray(r.cases)&&r.cases.length===x.records&&r.cases.every(c=>verified(c?.lanes?.baseline,c?.expect)&&verified(c?.lanes?.candidate,c?.expect));
   const verdict=r?.verdict==='FAIL'?'FAIL':complete&&r.verdict==='PASS'?'PASS':'INCONCLUSIVE';
-  const status=lane=>({valid:lane?.valid===true,status:count(lane?.status),
+  const status=lane=>({
+    ...(Array.isArray(lane?.signals)?{signals:Object.keys(signals).filter(k=>lane.signals.includes(k))}:{}),
+    ...(Array.isArray(lane?.violations)&&lane.violations.length<=4&&lane.violations.every(code=>violationNames.includes(code))?
+      {violations:[...new Set(lane.violations)].sort()}:{}),
+    valid:lane?.valid===true,status:count(lane?.status),
     decision:lane?.decision==='block'&&lane.receipt_count===0?'block':
       (live?lane?.decision==='allow':lane?.decision!=='block')&&lane?.receipt_count===1?'allow':'unknown'});
   return {busy:s.busy===true,recovery:s.recovery_required!==false,restored,verdict,
@@ -111,7 +122,7 @@ const validSample=(n,max)=>Number.isFinite(n)&&n>=0.001&&n<=max&&Math.abs(n*1000
 const gates=['privacy','review','controller','recovery','network','rules','ha','policy','isolation','parity','load','capacity'];
 function readiness(r){
   check(hex(r?.fingerprint)&&gates.every(k=>typeof r.checks?.[k]==='boolean'),
-    'The controller did not supply all readiness checks. Install Replay 0.9 and verify device access.');
+    'The controller did not supply all readiness checks. Install Replay 0.11 and verify device access.');
   const checks=Object.fromEntries(gates.map(k=>[k,r.checks[k]]));
   const number=n=>Number.isSafeInteger(n)&&n>=0?n:null;
   const load=v=>Array.isArray(v)&&v.length===2&&v.every(n=>number(n)!==null&&n<=100)?v:null;

@@ -196,3 +196,21 @@ test('VE setup refuses expired tickets, active jobs, malformed readback and disa
   assert.deepEqual(await run('preview'),{state:'blocked',code:'config'});
   assert.equal(sent.length,0);
 });
+
+test('live replay drops unknown violation lists and raw evidence without erasing confirmed empty lists',async()=>{
+  const {act,status,start}=guided();
+  await start();
+  const lane={valid:true,decision:'allow',receipt_count:1,status:200,body:'private',headers:['private']};
+  status.session.report={verdict:'PASS',sandbox_restored:true,production_applied:false,cases:[
+    {expect:'allow',lanes:{baseline:{...lane,violations:[]},candidate:{...lane,violations:['VIOL_URL','VIOL_PRIVATE'],signals:['private','status']}}}
+  ]};
+  let result=await act('status');
+  assert.equal(result.verdict,'INCONCLUSIVE');
+  assert.deepEqual(result.cases[0].baseline.violations,[]);
+  assert.equal(result.cases[0].candidate.violations,undefined);
+  assert.deepEqual(result.cases[0].candidate.signals,['status']);
+  assert(!JSON.stringify(result).toLowerCase().includes('private'));
+  status.session.report.cases[0].lanes.candidate.violations=['VIOL_URL'];
+  result=await act('status');
+  assert.deepEqual(result.cases[0].candidate.violations,['VIOL_URL']);
+});

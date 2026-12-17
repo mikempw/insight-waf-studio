@@ -97,6 +97,21 @@ fn full_mtls_lifecycle() {
             report["session"]["report"]["verdict"], "FAIL",
             "{behavior}: {report}"
         );
+        let expected_signal = if behavior == "wrong-pool" {
+            "backend"
+        } else {
+            "decision"
+        };
+        assert!(
+            report["session"]["report"]["cases"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|c| c["lanes"]["candidate"]["signals"]
+                    .as_array()
+                    .is_some_and(|v| v.contains(&json!(expected_signal)))),
+            "{behavior}: {report}"
+        );
         assert_eq!(*h.app.behavior.lock().unwrap(), "baseline");
     }
     h.app

@@ -1,6 +1,6 @@
 # Capture and compare in the Studio wizard
 
-Studio 1.0.0-rc.6 and Replay 0.10.0 support one approved source virtual server and one isolated sandbox virtual server per controller. This is a lab release. Validate your exact TMOS build, device roles, API formats, capture rule, load impact, isolation and recovery using a nonproduction source before authorizing any production capture. Automated tests use HTTPS management fixtures and a simulated WAF.
+Studio 1.0.0-rc.7 and Replay 0.11.0 support one approved source virtual server and one isolated sandbox virtual server per controller. This is a lab release. Validate your exact TMOS build, device roles, API formats, capture rule, load impact, isolation and recovery using a nonproduction source before authorizing any production capture. Automated tests use HTTPS management fixtures and a simulated WAF.
 
 ## What changes on each device
 
@@ -10,6 +10,8 @@ Studio 1.0.0-rc.6 and Replay 0.10.0 support one approved source virtual server a
 | Sandbox VE | The controller imports an XML baseline, verifies it and attaches it to the dedicated virtual. **Replay both policies** runs the original first. After a valid baseline, it imports a uniquely named JSON candidate, switches the association, runs the same cases, restores the baseline and removes the candidate. |
 | Controller | Holds bounded encrypted traffic in memory and serves captured responses through isolated mTLS simulators. The persistent configuration tracks the last imported baseline. A recovery marker records uncertain device changes. |
 | Studio | Sends the reviewed policy to the controller over HTTPS for replay. Receives case numbers, decisions, status codes and checks. The browser never needs the captured payloads. |
+
+See [RC.7 comparison results](RC7.md#read-the-differences) for outcome filtering, evidence coverage and the optional sandbox rule. Existing RC.6 managed installations retain the original rule.
 
 ## Provision once
 
