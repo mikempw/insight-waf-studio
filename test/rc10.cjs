@@ -66,6 +66,8 @@ const assert=require('node:assert/strict');
       ve:'192.0.2.21',veDNS:'ve.example.test',hostname:'ve.example.test',vip:'192.0.2.22',app:'app.example.test',veIP:'198.18.255.3',
       controller:'192.0.2.10',worker:'192.0.2.12',receiver:'receiver.example.test',ui:'lab-waf-replay.insight.svc',
       capturePin:'a'.repeat(64),vePin:'b'.repeat(64),paths:'/orders',peak:'100'};
+    await p.check('#setup-pair');await p.waitForSelector('#setup-peerIP');
+    await p.uncheck('#setup-pair');assert(await p.isHidden('#setup-peerIP'));
     for(let i=0;i<5;i++){
       for(const [k,v] of Object.entries(values))if(await p.locator('#setup-'+k).count())await p.fill('#setup-'+k,v);
       assert(await p.locator('#setupDialog').evaluate(d=>d.scrollWidth<=d.clientWidth+1));

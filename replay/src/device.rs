@@ -14,6 +14,12 @@ impl Device {
             api: Management::new(&cfg["management"])?,
         })
     }
+    fn guard_pair(&self, p: &Value, clean: bool) -> Result<()> {
+        if !self.cfg["pair"].is_null() {
+            crate::pair::check(self, clean, Some(p))?;
+        }
+        Ok(())
+    }
     pub fn network(&self) -> Result<()> {
         let c = &self.cfg;
         let a = self.api.get(&format!(
@@ -63,6 +69,9 @@ impl Device {
         self.setup_checked(p, || Ok(()))
     }
     pub fn setup_checked(&self, p: &Value, check: impl Fn() -> Result<()>) -> Result<()> {
+        if !self.cfg["pair"].is_null() {
+            ensure!(self.cfg["guided"] == true, "Guided capture required");
+        }
         self.network()?;
         let vp = self.vpath()?;
         let current = self.api.get(&vp)?;
@@ -73,7 +82,16 @@ impl Device {
                 "Capture name collision"
             );
         }
-        for r in p["resources"].as_array().unwrap() {
+        for (index, r) in p["resources"].as_array().unwrap().iter().enumerate() {
+            self.guard_pair(p, index == 0)?;
+            ensure!(
+                self.api.get(s(r, "path")?)?.is_null(),
+                "Capture object appeared during setup"
+            );
+            ensure!(
+                epoch() < p["deadline"].as_u64().unwrap_or(0),
+                "Setup expired"
+            );
             self.api
                 .call("POST", s(r, "collection")?, Some(&r["body"]))?;
             let got = self.api.get(s(r, "path")?)?;
@@ -123,6 +141,7 @@ impl Device {
             "Concurrent rule edit"
         );
         check()?;
+        self.guard_pair(p, false)?;
         ensure!(
             epoch() < p["deadline"].as_u64().unwrap_or(0)
                 && self.api.get(&vp)?["rules"] == current["rules"],
@@ -135,6 +154,7 @@ impl Device {
             self.api.get(&vp)?["rules"] == json!(next),
             "Attachment readback failed"
         );
+        self.guard_pair(p, false)?;
         Ok(())
     }
     pub fn cleanup(&self, p: &Value) -> Result<()> {
@@ -146,6 +166,7 @@ impl Device {
         );
         let rules = current["rules"].as_array().cloned().unwrap_or_default();
         if rules.contains(&p["rule"]) {
+            self.guard_pair(p, false)?;
             let owned = self
                 .api
                 .get(&format!("/mgmt/tm/ltm/rule/{}", object_ref(s(p, "rule")?)?))?;
@@ -180,9 +201,15 @@ impl Device {
                 got["description"] == p["marker"],
                 "Unowned object; deletion refused"
             );
+            self.guard_pair(p, false)?;
+            ensure!(
+                self.api.get(path)?["description"] == p["marker"],
+                "Object ownership drift"
+            );
             self.api.call("DELETE", path, None)?;
             ensure!(self.api.get(path)?.is_null(), "Deletion readback failed");
         }
+        self.guard_pair(p, false)?;
         Ok(())
     }
     pub fn inspect_owned(&self) -> Result<Vec<Value>> {
@@ -224,7 +251,12 @@ impl Device {
         Ok(plans.into_values().collect())
     }
     pub fn recover(&self) -> Result<()> {
-        for p in &self.inspect_owned()? {
+        let found = self.inspect_owned()?;
+        ensure!(
+            self.cfg["pair"].is_null() || found.is_empty(),
+            "Pair cleanup requires its source journal"
+        );
+        for p in &found {
             self.cleanup(p)?;
         }
         Ok(())

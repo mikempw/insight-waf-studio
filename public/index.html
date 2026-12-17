@@ -138,6 +138,8 @@
 <div class="panel" id="policyPanel" hidden>
 <div class="actions"><h2 id="sourceHeading">WAF policies</h2><span class="spacer"></span><button id="sourceRefresh">Refresh policies</button></div>
 <p id="sourceInfo"></p>
+<div class="actions"><button id="inspectDevice">Check compatibility</button><button hidden id="saveCompatibility">Download redacted report</button></div>
+<p id="deviceCheck" role="status" aria-live="polite"></p>
 <div class="two">
 <label>Filter by name or partition<input id="sourceFilter" type="search" placeholder="Search policies"></label>
 <label>Export format<select id="sourceFormat"><option value="json">Declarative JSON</option><option value="xml">XML</option></select></label>

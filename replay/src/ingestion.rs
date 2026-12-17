@@ -39,7 +39,12 @@ pub(crate) fn version(api: &Management) -> Result<Value> {
                     if ["version", "build"].contains(&k.to_lowercase().as_str())
                         && v["description"].is_string()
                     {
-                        o[k.to_lowercase()] = v["description"].clone();
+                        let key = k.to_lowercase();
+                        if o.get(&key).is_some() {
+                            o[key] = Value::Null;
+                        } else {
+                            o[key] = v["description"].clone();
+                        }
                     }
                     walk(v, o)
                 }

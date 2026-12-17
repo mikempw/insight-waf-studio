@@ -1,6 +1,10 @@
-# Insight WAF Policy Studio 1.0.0-rc.11
+# Insight WAF Policy Studio 1.0.0-rc.12
 
-Release candidate for BIG-IP ASM and Advanced WAF. The Node 24 service and Rust 0.14.0 controller run without a Python or npm install. This is an independent tool. It does not require an Insight instance. Use an isolated lab for device validation. See [Release checks](RELEASE-CHECKS.md) for evidence and outstanding work.
+Release candidate for BIG-IP ASM and Advanced WAF. The Docker build includes the Node 24 service, locked schema validation dependencies and Rust 0.15.0 controller. For source tests run npm ci --ignore-scripts first. This is an independent tool. It does not require an Insight instance. Use an isolated lab for device validation. See [Release checks](RELEASE-CHECKS.md) for evidence and outstanding work.
+
+## RC.12 appliance compatibility
+
+Choose **Modify a policy → Test & connect → Check compatibility**. Download a redacted report before attempting any changes. The [RC.12 lab guide](RC12.md) covers version-specific JSON schemas, active/standby registration, larger policies, staging readback and recovery boundaries. Keep live capture disabled while evaluating the read-only checks.
 
 ## RC.11 signature review
 
@@ -34,7 +38,7 @@ Open **Start → Set up sandbox VE** or **Sandbox setup** in the live Test panel
 
 ## Readiness
 
-Read the [readiness and recovery guide](READINESS.md) before upgrading a lab. Rebuild the controller as well as Studio and configure the new safety settings. **Test → Capture from BIG-IP → Check readiness** checks the source, isolated VE and controller before authorizing capture. **Replay status and recovery** is available on the Start screen after a refresh. This release blocks HA clusters and requires evidence of a cleanup rehearsal and egress isolation from the operator.
+Read the [readiness and recovery guide](READINESS.md) before upgrading a lab. Rebuild the controller as well as Studio and configure the new safety settings. **Test → Capture from BIG-IP → Check readiness** checks the source, isolated VE and controller before authorizing capture. **Replay status and recovery** is available on the Start screen after a refresh. Standalone sources are the default. A registered manual-sync pair requires independent peer checks and an exclusive change window. Rehearse cleanup and verify egress isolation before capture.
 
 ## First five minutes
 
@@ -112,7 +116,7 @@ docker compose up --build -d
 docker compose logs studio
 ```
 
-The earlier preassembled Linux x86-64 archive below runs rc.3. Build rc.11 from source for guided capture and use the matching controller.
+The earlier preassembled Linux x86-64 archive below runs rc.3. Build rc.12 from source for guided capture and use the matching controller.
 
 ```sh
 docker load -i insight-waf-studio-1.0.0-rc.3-linux-amd64.tar.gz
@@ -137,7 +141,7 @@ Use the standard Compose service. Device discovery needs no scripts, extra conta
 
 The service stores the name, management address, certificate DNS name and optional public CA bundle in the data volume. Studio does not persist device passwords, device tokens, device policy lists or inline exports. Device tokens stay in server memory and are scoped to a Studio session. Reconnect after device token expiry, Studio sign-out or a server restart. Disconnecting does not revoke an externally issued token on the appliance. Sign out before leaving a shared workstation.
 
-The **BIG-IP devices** workflow only logs in, lists policies and runs export tasks. It never activates or stages a policy. Existing **Distribution** settings are independent. Replay lab uses independent local files or the optional sandbox controller. The swap requirement for the Rust lab does not affect BIG-IP connections.
+The **BIG-IP devices** workflow supports login, policy discovery, read-only compatibility checks, signature review and export tasks. It never activates or stages a policy. Existing **Distribution** settings are independent. Replay lab uses independent local files or the optional sandbox controller. The swap requirement for the Rust lab does not affect BIG-IP connections.
 
 Local lab mode accepts management destinations from the signed-in operator. Enterprise mode requires an approved inventory and an administrator to register a profile. Restrict container egress to your management networks, keep the host port on loopback, and never expose the HTTP service to a shared network. DNS connections use a pinned IPv4 address during a device session. Requests verify the certificate and never follow redirects or remote pagination links.
 
@@ -171,7 +175,7 @@ Custom files stay outside the server revision store. Reviewing a workspace plan 
 
 Choose **Distribution → Current workspace · JSON draft**. Select targets and review the plan. This transmits the current draft to Studio and shows the complete proposed bytes, staged name and SHA-256. Server-side preflight checks run again on confirmation. The short-lived ticket binds the Studio session, source bytes, rendered policy and target set. Staging history stores metadata and hashes. Keep any backups separately.
 
-Workspace staging accepts selected self-contained, recognized policies with an explicit enforcement mode, a supported base template, a simple name, and either no fullPath or a matching /Common path. The new copy gets a versioned name. The submitted document is limited to 512 KiB and the rendered upload to 900,000 bytes. Review unknown fields, remote and embedded references, encoded files, other partitions, XML and larger documents manually in the lab. Preflight is conservative and cannot certify arbitrary vendor fields. Never import untrusted policy material. For real lab uploads, both ALLOW_STAGE=yes and ALLOW_WORKSPACE_STAGE=yes must be configured with the inventory overlay. Defaults simulate staging or permit review only.
+Workspace staging accepts selected self-contained, recognized policies with an explicit enforcement mode, a supported base template, a simple name, and either no fullPath or a matching /Common path. The new copy gets a versioned name. Both the submitted and rendered document must fit 4 MiB. Uploads use 512 KiB chunks. Staging verifies the complete re-export. Review unknown fields, remote and embedded references, encoded files, other partitions, XML and larger documents manually in the lab. Preflight is conservative and cannot certify arbitrary vendor fields. Never import untrusted policy material. For real lab uploads, both ALLOW_STAGE=yes and ALLOW_WORKSPACE_STAGE=yes must be configured with the inventory overlay. Defaults simulate staging or permit review only.
 
 ### Optional staging targets
 

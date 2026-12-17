@@ -1,6 +1,6 @@
-# Studio RC.11 access, auditing and reports
+# Studio RC.12 access, auditing and reports
 
-Studio 1.0.0-rc.11 and Replay 0.14.0 support a single Studio instance with multiple named accounts. Start with an isolated lab. The default loopback installation retains the shared operator login. Enterprise access requires explicit configuration. The gateway remains responsible for public TLS and, in SSO mode, identity verification and MFA. Studio has no direct OIDC or SAML client.
+Studio 1.0.0-rc.12 and Replay 0.15.0 support a single Studio instance with multiple named accounts. Start with an isolated lab. The default loopback installation retains the shared operator login. Enterprise access requires explicit configuration. The gateway remains responsible for public TLS and, in SSO mode, identity verification and MFA. Studio has no direct OIDC or SAML client.
 
 ## Choose one sign-in method
 
@@ -56,7 +56,7 @@ Each recorded server change has an intent before execution and a separate outcom
 
 The single-writer SQLite audit database uses HMAC-SHA256 chaining and a sealed head. Startup and report generation verify the chain. Failed audit writes or detected integrity faults block ordinary changes and new logins. Emergency stop and sign-out for existing sessions remain available with role checks and a metadata-only fallback to standard error. Preserve the database and original key for investigation and check device state before retrying an interrupted operation. Back up `audit.sqlite` while Studio is stopped and escrow the signing key separately. The lab generates `audit.key` in its data directory on first use. When migrating a lab with existing audit history, supply that same key in the enterprise secret mount before restart.
 
-This local chain cannot prove that an administrator has not replaced the entire database with a consistent earlier snapshot. Store copies or chain heads externally under independent access control. Set retention, disk monitoring, backup and restore procedures before shared deployment. RC.11 has no automated rotation, immutable remote log sink or signed report exports.
+This local chain cannot prove that an administrator has not replaced the entire database with a consistent earlier snapshot. Store copies or chain heads externally under independent access control. Set retention, disk monitoring, backup and restore procedures before shared deployment. RC.12 has no automated rotation, immutable remote log sink or signed report exports.
 
 ## Secret rotation
 

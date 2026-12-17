@@ -1,5 +1,8 @@
 **
 !server.mjs
+!compatibility.mjs
+!package.json
+!package-lock.json
 !access.mjs
 !audit.mjs
 !connections.mjs

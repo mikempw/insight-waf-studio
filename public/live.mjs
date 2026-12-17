@@ -14,7 +14,7 @@ const issues={
 };
 const gates={
   rules:['Existing iRules','Review the exact source rule list and remove conflicting collectors before capture.'],
-  ha:['HA and ConfigSync','Use active standalone devices. Clustered or unknown sync states require separate qualification.'],
+  ha:['HA and ConfigSync','Use a standalone VE and an active source. For manual HA verify both peers, group membership, traffic group, peer credentials and In Sync.'],
   load:['BIG-IP CPU and memory','Check device statistics and wait for both devices to fall below their limits.'],
   policy:['Active policy and association','Reopen the active, unmodified policy. Check for shared or unexpected VE attachments.'],
   parity:['Build and signatures','Match TMOS builds and installed signature definitions. Verify inventory permissions.'],
@@ -95,6 +95,12 @@ export function liveReplay({$,el,work,api,secured,download}){
     const metric=(label,value)=>{const card=el('div');card.append(el('small',label),el('strong',value));summary.append(card)};
     const load=v=>v?v[0]+'% / '+v[1]+'%':'Unavailable';
     metric('Source CPU / memory',load(a.source));metric('VE CPU / memory',load(a.sandbox));
+    if(a.software?.schema){
+      metric('TMOS',a.software.version+' · '+a.software.build);
+      metric('Source',a.topology==='manual-pair'?'Active / standby':'Standalone');
+      body.append(el('p',a.software.schema.length===64?'Validated against schema SHA-256 '+a.software.schema:a.software.schema+' checked. Confirm on the appliance.'));
+      if(a.topology==='manual-pair')body.append(el('p','Keep the exclusive window open. Do not sync during capture. Verify both peers after cleanup and reconcile any pending changes separately.'));
+    }
     const e=a.estimate;
     metric(e?.connections?'New connections / s':'Requests / s',e?String(e.rps):'Unavailable');
     metric('Estimated export',e?(e.kbps/1000).toFixed(2)+' Mbps':'Unavailable');

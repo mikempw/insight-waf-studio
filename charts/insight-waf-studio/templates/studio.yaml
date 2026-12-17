@@ -37,6 +37,9 @@ spec:
             periodSeconds: 20
             failureThreshold: 5
           env:
+            {{- if $s.schemaSecret }}
+            - {name: POLICY_SCHEMA_FILE, value: /run/schemas/manifest.json}
+            {{- end }}
             - {name: ALLOW_NVD_SYNC, value: {{ ternary "yes" "no" $s.nvdSync | quote }}}
             - {name: BIND, value: "0.0.0.0"}
             - {name: STUDIO_DATA, value: /data}
@@ -65,10 +68,17 @@ spec:
             - {name: ALLOW_VE_PROVISIONING, value: {{ ternary "yes" "no" $r.allowProvisioning | quote }}}
             {{- end }}
           volumeMounts:
+            {{- if $s.schemaSecret }}
+            - {name: schemas, mountPath: /run/schemas, readOnly: true}
+            {{- end }}
             - {name: secrets, mountPath: /run/studio, readOnly: true}
             - {name: data, mountPath: /data}
             - {name: temp, mountPath: /tmp}
       volumes:
+        {{- if $s.schemaSecret }}
+        - name: schemas
+          secret: {secretName: {{ $s.schemaSecret | quote }}, defaultMode: 288}
+        {{- end }}
         - name: secrets
           secret: {secretName: {{ $s.secret | quote }}, defaultMode: 288}
         - name: data

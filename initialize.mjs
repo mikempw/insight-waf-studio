@@ -18,7 +18,7 @@ export function initialize(dir,seed){
   if(!fresh){
     const bootstrap=JSON.parse(readFileSync(seed));
     const identity=x=>[x.production.owner_id,x.production.virtual,x.production.management.target.ip,
-      x.sandbox.management.target.ip,x.ingestion.sandbox_virtual,x.sandbox.target.ip,x.bind_ip,x.worker_ip];
+      x.sandbox.management.target.ip,x.ingestion.sandbox_virtual,x.sandbox.target.ip,x.bind_ip,x.worker_ip,x.production.pair??null];
     assert(JSON.stringify(identity(c))===JSON.stringify(identity(bootstrap)),
       'Replay volume and bootstrap identities differ. Verify ownership and routing before restarting.');
     return;

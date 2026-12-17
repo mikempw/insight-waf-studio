@@ -194,7 +194,7 @@ impl App {
                     let data = s(b, "candidate")?;
                     ensure!(
                         meta["scope"] == plan["scope"]
-                            && data.len() <= 900000
+                            && data.len() <= 4 * 1024 * 1024
                             && hash(data.as_bytes()) == meta["candidate_hash"],
                         "Draft or scope changed"
                     );

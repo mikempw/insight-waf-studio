@@ -3,11 +3,17 @@ import {check} from './policy.mjs';
 // Build a fresh registration from the shipped, non-secret example. Nothing is
 // sent back to Studio. Deployment credentials and trust roots stay mounted.
 const pages=[
-  ['Source BIG-IP','Choose one standalone source. Use its management address, the TLS name on its certificate and full object paths.',[
+  ['Source BIG-IP','Use a standalone source or register both members of a manual-sync pair. Start with the active management address and its TLS name.',[
     ['src','Management IPv4','ip'],['srcDNS','Management TLS name','dns'],
     ['virtual','Source virtual','path'],['pool','Application pool','path'],
     ['sourceIP','Private encryptor IPv4','ip'],['sourceVlan','Internal VLAN','path','/Common/insight_internal'],
-    ['sourceSelf','Internal self IP object','path','/Common/insight_internal_self']]],
+    ['sourceSelf','Internal self IP object','path','/Common/insight_internal_self'],
+    ['pair','Active / standby pair with manual ConfigSync','check'],
+    ['activeName','Active device object name','dns'],['peerName','Standby device object name','dns'],
+    ['peerIP','Standby management IPv4','ip'],['peerDNS','Standby TLS name','dns'],
+    ['group','Sync-failover group','path'],['trafficGroup','Application traffic group','path','/Common/traffic-group-1'],
+    ['appVIP','Source application VIP address','ip'],
+    ['exclusive','I reserved an exclusive change window. Nobody will sync or modify either member during capture.','check']]],
   ['Sandbox VE','Register a separate licensed, isolated VE. Studio can provision the replay objects after this configuration is installed.',[
     ['ve','VE management IPv4','ip'],['veDNS','VE management TLS name','dns'],['hostname','VE system hostname','dns'],
     ['vip','Replay VIP','ip'],['app','Application TLS host','dns'],['veVirtual','Replay virtual','path','/Common/application'],
@@ -32,8 +38,10 @@ const pages=[
     ['privacy','I reviewed every route for privacy and stateless replay.','check'],
     ['cleanup','I rehearsed removal and recovery with these device accounts.','check']]]
 ];
+const pairFields=new Set(['activeName','peerName','peerIP','peerDNS','group','trafficGroup','appVIP','exclusive']);
 function validate(fields,v){
   for(const [key,label,type] of fields){
+    if(!v.pair&&pairFields.has(key))continue;
     const value=v[key];
     if(type==='check'||key==='rules'&&!value)continue;
     check(typeof value==='string'&&value.length>0&&value===value.trim(),'Check '+label+'.');
@@ -56,7 +64,8 @@ export function registration(template,v,owner,now=Date.now()){
   for(const [,,fields] of pages)validate(fields,v);
   check(/^[0-9a-f]{32}$/.test(owner),'Invalid owner.');
   const ips=[v.src,v.ve,v.vip,v.sourceIP,v.veIP,v.controller];
-  check(new Set(ips).size===ips.length&&!ips.slice(0,-1).includes(v.worker),'Use separate management, internal, replay and controller addresses.');
+  if(v.pair)ips.push(v.peerIP,v.appVIP);
+  check(new Set(ips).size===ips.length&&!ips.filter(x=>x!==v.controller).includes(v.worker),'Use separate management, internal, replay and controller addresses.');
   check(v.replayVlan!==v.veVlan&&v.capturePin!==v.vePin,'Use separate VLANs and separate client certificates.');
   const paths=v.paths.split('\n');
   check(paths.length<=1000&&new Set(paths).size===paths.length&&paths.every(p=>/^\/[a-zA-Z0-9_./~-]*$/.test(p)&&!p.includes('..')&&!p.includes('//')),'Use unique exact paths beginning with / and no query strings.');
@@ -67,7 +76,13 @@ export function registration(template,v,owner,now=Date.now()){
     pins[key]=pin;
   }
   const c=structuredClone(template),p=c.production,d=c.sandbox,a=c.safety;
-  const approved=[v.isolation,v.privacy,v.cleanup].every(x=>x===true);
+  delete p.pair;
+  if(v.pair){
+    check(v.activeName!==v.peerName&&v.srcDNS!==v.peerDNS&&v.trafficGroup!=='/Common/traffic-group-local-only','Use distinct peers and a floating traffic group.');
+    p.pair={active:v.activeName,standby:v.peerName,group:v.group,traffic_group:v.trafficGroup,address:v.appVIP,exclusive_window:v.exclusive===true,
+      peer:{target:{...p.management.target,ip:v.peerIP,tls_name:v.peerDNS},token_env:'INSIGHT_PEER_TOKEN'}};
+  }
+  const approved=[v.isolation,v.privacy,v.cleanup].every(x=>x===true)&&(!v.pair||v.exclusive===true);
   c.guided_replay=approved;
   c.ui_bind=v.platform==='Kubernetes'?'0.0.0.0':v.controller;
   c.bind_ip=v.controller;c.listen_ip=c.ui_bind;c.worker_ip=v.worker;
@@ -111,6 +126,7 @@ export function firstRun({$,el,api,secured,download}){
     const [title,help,fields]=pages[i];
     page('NEW CONTROLLER · '+(i+1)+' / '+pages.length,title,help);
     if(i===5){
+      if(values.pair)body.append(el('p',values.activeName+' → '+values.peerName+' · '+values.group+' · '+values.trafficGroup+' · Manual sync only. Mount the separate peer.token read credential.'));
       for(const row of [values.srcDNS+' → '+values.hostname,values.virtual+' → '+values.veVirtual,
         'Controller https://'+values.ui+':8443 · '+values.controller+' · worker '+values.worker,
         values.paths.split('\n').map(p=>values.app+p).join(', '),values.peak+' peak requests/s · '+values.sample+'% maximum · '+values.budget+' Mbps'])body.append(el('p',row));
@@ -130,8 +146,11 @@ export function firstRun({$,el,api,secured,download}){
       }
       input.oninput=()=>{
         values[key]=type==='check'?input.checked:type==='pin'?input.value.replace(/:/g,'').trim().toLowerCase():input.value.trim();
-        if(type!=='check')values.privacy=values.cleanup=values.isolation=false;
+        if(type!=='check'||key==='pair')values.privacy=values.cleanup=values.isolation=values.exclusive=false;
+        if(key==='pair')show(0);
+        else if(type!=='check'&&$('setup-exclusive'))$('setup-exclusive').checked=false;
       };
+      if(pairFields.has(key))l.hidden=!values.pair;
       grid.append(l);
     }
     button('Back',()=>i?show(i-1):overview());

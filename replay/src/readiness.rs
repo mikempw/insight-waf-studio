@@ -20,7 +20,7 @@ fn number(v: &Value, k: &str, min: u64, max: u64) -> Result<u64> {
 fn stat(v: &Value, k: &str) -> Result<u64> {
     number(&v[k], "value", 0, u64::MAX)
 }
-fn rows<'a>(data: &'a Value, key: &str) -> Result<Vec<&'a Value>> {
+pub(crate) fn rows<'a>(data: &'a Value, key: &str) -> Result<Vec<&'a Value>> {
     fn walk<'a>(v: &'a Value, key: &str, found: &mut Vec<&'a Value>) {
         if let Some(entries) = v["entries"].as_object() {
             if entries.contains_key(key) {
@@ -41,7 +41,7 @@ fn rows<'a>(data: &'a Value, key: &str) -> Result<Vec<&'a Value>> {
     );
     Ok(found)
 }
-fn status(api: &Management, path: &str) -> Result<Value> {
+pub(crate) fn status(api: &Management, path: &str) -> Result<Value> {
     let data = api.get(path)?;
     let entries = rows(&data, "status")?;
     ensure!(entries.len() == 1, "Ambiguous status");
@@ -489,6 +489,14 @@ pub(crate) fn writable(c: &Value) -> Result<()> {
 }
 fn journal_scope(c: &Value) -> String {
     let p = &c["production"];
+    if !p["pair"].is_null() {
+        return digest(&json!([
+            p["owner_id"],
+            p["management"]["target"],
+            p["virtual"],
+            p["pair"]
+        ]));
+    }
     digest(&json!([
         p["owner_id"],
         p["management"]["target"],
@@ -528,7 +536,7 @@ pub fn recover(c: &Value) -> Result<()> {
     let deadline = v["deadline"].as_u64().context("Deadline")?;
     let plan = crate::device::plan(&c["production"], sid, deadline)?;
     let src = Device::new(&c["production"])?;
-    ha(&src.api)?;
+    crate::pair::check(&src, false, Some(&plan))?;
     src.cleanup(&plan)?;
     finish(c, sid)
 }
@@ -554,7 +562,8 @@ pub fn inspect(c: &Value, b: &Value) -> Result<Value> {
     checks["network"] = json!(src.network().is_ok());
     let rules = source_rules(&src, c).ok();
     checks["rules"] = json!(rules.is_some());
-    checks["ha"] = json!(ha(&src.api).is_ok() && ha(&ve).is_ok());
+    let topology = crate::pair::check(&src, true, None).ok();
+    checks["ha"] = json!(topology.is_some() && ha(&ve).is_ok());
     let policy = source_policy(&src.api, c, b).ok();
     let matches_export = (|| -> Result<()> {
         let path = ingestion::policy_path(s(b, "source_id")?)?;
@@ -581,6 +590,7 @@ pub fn inspect(c: &Value, b: &Value) -> Result<Value> {
     let fingerprint = digest(&json!([
         scope["scope"],
         rules,
+        topology,
         policy,
         version,
         signatures,
@@ -592,7 +602,7 @@ pub fn inspect(c: &Value, b: &Value) -> Result<Value> {
         b["sample_percent"]
     ]));
     Ok(
-        json!({"ok":ok,"checks":checks,"fingerprint":fingerprint,"rules":rules,"policy":policy,
+        json!({"ok":ok,"software":version,"topology":topology,"checks":checks,"fingerprint":fingerprint,"rules":rules,"policy":policy,
         "estimate":estimate,"source":source,"sandbox":sandbox,"cpu":c["safety"]["max_cpu_pct"],"memory":c["safety"]["max_memory_pct"]}),
     )
 }
@@ -604,7 +614,9 @@ pub fn before_attach(c: &Value, meta: &Value) -> Result<()> {
             && source_policy(&src.api, c, meta)? == meta["policy"],
         "Source drift"
     );
-    ha(&src.api)?;
+    if src.cfg["pair"].is_null() {
+        ha(&src.api)?;
+    }
     ensure!(below(c, load(&src.api)?), "Source overloaded");
     controller(c)?;
     before_replay(c)
@@ -631,13 +643,15 @@ impl App {
                         && !x.cancelled
                         && matches!(x.state.as_str(), "capturing" | "testing")
                 })
-                .map(|x| (x.id.clone(), x.state.clone()));
-            let Some((sid, state)) = active else { continue };
+                .map(|x| (x.id.clone(), x.state.clone(), x.plan.clone()));
+            let Some((sid, state, plan)) = active else {
+                continue;
+            };
             let cfg = self.cfg.lock().unwrap().clone();
             let ok = if state == "testing" {
                 before_replay(&cfg).is_ok()
             } else {
-                monitor_source(&cfg).is_ok()
+                monitor_source(&cfg, &plan).is_ok()
             };
             if !ok {
                 let mut lock = self.session.lock().unwrap();
@@ -650,14 +664,14 @@ impl App {
         }
     }
 }
-fn monitor_source(c: &Value) -> Result<()> {
+fn monitor_source(c: &Value, plan: &Value) -> Result<()> {
     controller(c)?;
     let src = Device::new(&c["production"])?;
     ensure!(
         below(c, load(&src.api)?) && reviewed(c),
         "Source safety limit"
     );
-    ha(&src.api)
+    crate::pair::check(&src, false, Some(plan)).map(|_| ())
 }
 
 #[cfg(test)]
@@ -930,6 +944,119 @@ mod tests {
             src.objects.lock().unwrap()["/mgmt/tm/ltm/virtual/~Common~application"]["rules"],
             json!(["/Common/existing"])
         );
+    }
+    #[test]
+    fn manual_pair_requires_both_peers_and_never_follows_failover() {
+        let (mut c, src, _ve, _files) = fixture();
+        let peer = Fake::new(
+            net::server(&c["ui_tls"], false).unwrap(),
+            c["demo_backend_target"].clone(),
+            true,
+        );
+        let mut reader = peer.management("INSIGHT_TEST_PEER_TOKEN");
+        reader["target"]["tls_name"] = json!("localhost");
+        let pc = &mut c["production"];
+        pc["pair"] = json!({"active":"east","standby":"west","group":"/Common/lab","traffic_group":"/Common/tg",
+           "address":"192.0.2.80","exclusive_window":true,"peer":reader});
+        pc["guided"] = json!(true);
+        pc["guided_rate"] = json!(1);
+        let group = "/mgmt/tm/cm/device-group";
+        let sync = "/mgmt/tm/cm/sync-status";
+        let fail = "/mgmt/tm/cm/failover-status";
+        let stats = |state: &str, color: &str| json!({"entries":{"status":{"description":state},"color":{"description":color}}});
+        let vs = "/mgmt/tm/ltm/virtual/~Common~application";
+        for (d, primary) in [(&src, true), (&peer, false)] {
+            let mut o = d.objects.lock().unwrap();
+            o.get_mut(vs).unwrap()["destination"] = json!("/Common/192.0.2.80:443");
+            o.insert(group.into(),json!({"items":[{"fullPath":"/Common/lab","type":"sync-failover","autoSync":"disabled","networkFailover":"enabled"}]}));
+            o.insert(
+                format!("{group}/~Common~lab/devices"),
+                json!({"items":[{"name":"east"},{"name":"west"}]}),
+            );
+            o.insert("/mgmt/tm/cm/device".into(),json!({"items":[{"name":"east","selfDevice":primary,"managementIp":"127.0.0.3","failoverState":"active"},
+                {"name":"west","selfDevice":!primary,"managementIp":"127.0.0.1","failoverState":"standby"}]}));
+            o.insert(
+                "/mgmt/tm/ltm/virtual-address/~Common~192.0.2.80".into(),
+                json!({"address":"192.0.2.80","trafficGroup":"/Common/tg"}),
+            );
+            o.insert("/mgmt/tm/cm/traffic-group/stats".into(),json!({"entries":{
+               "left":{"nestedStats":{"entries":{"deviceName":{"description":"/Common/east"},"trafficGroup":{"description":"/Common/tg"},"failoverState":{"description":"active"}}}},
+               "right":{"nestedStats":{"entries":{"deviceName":{"description":"/Common/west"},"trafficGroup":{"description":"/Common/tg"},"failoverState":{"description":"standby"}}}}
+            }}));
+            o.insert(sync.into(), stats("In Sync", "green"));
+            o.insert(
+                fail.into(),
+                stats(if primary { "ACTIVE" } else { "STANDBY" }, "green"),
+            );
+        }
+        let device = Device::new(pc).unwrap();
+        let plan = device::plan(pc, &id(), epoch() + 90).unwrap();
+        let check = |clean| crate::pair::check(&device, clean, Some(&plan));
+        assert!(check(true).is_ok());
+        peer.objects.lock().unwrap().get_mut(group).unwrap()["items"][0]["autoSync"] =
+            json!("enabled");
+        assert!(device.setup(&plan).is_err());
+        assert!(device.inspect_owned().unwrap().is_empty());
+        peer.objects.lock().unwrap().get_mut(group).unwrap()["items"][0]["autoSync"] =
+            json!("disabled");
+        let snapshot = peer.objects.lock().unwrap().clone();
+        let tg = "/mgmt/tm/cm/traffic-group/stats";
+        peer.objects.lock().unwrap().get_mut(tg).unwrap()["entries"]["left"]["nestedStats"]
+            ["entries"]["failoverState"]["description"] = json!("standby");
+        assert!(check(true).is_err());
+        peer.objects
+            .lock()
+            .unwrap()
+            .insert(tg.into(), snapshot[tg].clone());
+        record(&c, &plan).unwrap();
+        device.setup(&plan).unwrap();
+        src.objects
+            .lock()
+            .unwrap()
+            .insert(sync.into(), stats("Changes Pending", "yellow"));
+        assert!(check(true).is_err());
+        check(false).unwrap();
+        let path = plan["resources"][0]["path"].as_str().unwrap().to_string();
+        peer.objects
+            .lock()
+            .unwrap()
+            .insert(path.clone(), json!({"description":"foreign"}));
+        assert!(check(false).is_err());
+        peer.objects.lock().unwrap().remove(&path);
+        peer.objects
+            .lock()
+            .unwrap()
+            .insert(fail.into(), stats("ACTIVE", "green"));
+        let before = src.objects.lock().unwrap().clone();
+        assert!(recover(&c).is_err());
+        assert_eq!(*src.objects.lock().unwrap(), before);
+        assert!(std::path::Path::new(&journal(&c).unwrap()).exists());
+        peer.objects
+            .lock()
+            .unwrap()
+            .insert(fail.into(), stats("STANDBY", "green"));
+        recover(&c).unwrap();
+        assert_eq!(*peer.objects.lock().unwrap(), snapshot);
+        assert!(device.inspect_owned().unwrap().is_empty());
+        assert_eq!(
+            src.objects.lock().unwrap()[vs]["rules"],
+            json!(["/Common/existing"])
+        );
+        assert!(check(true).is_err());
+    }
+    #[test]
+    fn large_policy_upload_reassembles_bounded_ranges() {
+        let (c, _src, ve, _files) = fixture();
+        let api = Management::new(&c["sandbox"]["management"]).unwrap();
+        let doc = json!({"policy":{"name":"test","description":"λ".repeat(630000)}});
+        let file = api.upload_policy(&doc).unwrap();
+        assert_eq!(
+            ve.objects.lock().unwrap()[&format!("/mgmt/tm/asm/file-transfer/uploads/{file}")],
+            doc
+        );
+        assert!(api
+            .upload_policy(&json!({"data":"x".repeat(4*1024*1024)}))
+            .is_err());
     }
     #[test]
     fn overload_aborts_and_purges_with_verified_cleanup() {

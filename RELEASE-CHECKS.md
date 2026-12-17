@@ -1,4 +1,4 @@
-# Release checks for Studio 1.0.0-rc.11
+# Release checks for Studio 1.0.0-rc.12
 
 Use this build for an isolated evaluation. Production approval remains open.
 
@@ -6,7 +6,8 @@ Use this build for an isolated evaluation. Production approval remains open.
 
 | Check | Evidence |
 | --- | --- |
-| Node 24 | 69 automated tests passed, including a loopback HTTPS device fixture, both export formats, reference resolution and altered snapshots |
+| Node 24 | 74 automated tests passed, including a loopback HTTPS device fixture, both export formats, reference resolution and altered snapshots |
+| RC.12 | [Compatibility and HA guide](RC12.md) covers read-only compatibility, manual-sync pair fixtures, interruption and ownership drift, larger uploads, version-pinned schema validation and staged re-export comparison. |
 | RC.11 | [Signature review and upgrade checks](RC11.md) cover authenticated inventory against a mock HTTPS appliance, stale and incomplete evidence, a mobile draft preview, local backup recovery and 24 Helm resources across four rendered profiles. |
 | RC.10 | [Wizard and deployment checks](RC10.md) cover configuration generation, encrypted resume, policy comparison, CVE evidence, a staging requirement, and Helm validation. |
 | RC.9 | See [qualification results](RC9.md) for repeatable timings, concurrent saves, process termination, failed storage writes, collector bounds, audit disruption and the emergency stop exception. |
@@ -15,8 +16,8 @@ Use this build for an isolated evaluation. Production approval remains open.
 | RC.7 | Guided request rules, imported field preservation, violation action changes, local and sandbox outcome filtering, simulator differences, redaction of unknown evidence and compatibility with the RC.6 evidence template. The Tcl event formatting test uses local stubs. TMOS behavior remains unverified. |
 | Template changes | Exercised direct example selection, imported JSON preview, cancel, Escape, undo, preservation of custom fields and pending edits, invalidation of replay, the XML explanation and a simulated staging payload. |
 | Advanced tools | Chromium at 1280 and 390 pixels exercised profile creation, associations, schema loading, undo, encrypted snapshot recovery, traffic comparison and XML changes. The tested local flow made no request outside the local service. |
-| Rust transport | The locally built 0.14.0 Linux release binary passed the baseline and detected each of the three intentionally changed synthetic cases. All four completed cleanup and purge checks. |
-| Guided controller | 38 Rust tests passed, including HTTPS management fixtures, mTLS simulation, two-page signature inventory, session and digest checks, sensitive header rejection, source cleanup, JSON candidate readback, restoration, foreign attachment refusal and purge. Clippy passed with warnings denied. |
+| Rust transport | The locally built 0.15.0 Linux release binary passed the baseline and detected each of the three intentionally changed synthetic cases. All four completed cleanup and purge checks. |
+| Guided controller | 40 Rust tests passed, including HTTPS management fixtures, mTLS simulation, two-page signature inventory, session and digest checks, sensitive header rejection, source cleanup, JSON candidate readback, restoration, foreign attachment refusal and purge. Clippy passed with warnings denied. |
 | Readiness | Tested rejection of incomplete checks and stale approvals, overload stop with verified purge, journal recovery, ownership conflicts, fractional sampling, blocked HA, conflicting collection and an unexpected simulator destination. The wizard tests include suggested limits, emergency stop and recovery from Start. |
 | VE setup | Browser checks covered both entry points, confirmation, blockers, success and cleanup. HTTPS fixtures exercised 12-object creation, readback, drift, rollback, interrupted setup, changed ownership, authentication and busy rejection. Validate actual field normalization, TLS, ASM events and cleanup on a licensed VE before deployment. |
 | Packaging | Built the locked Rust release locally. This update publishes source only. Rebuild Studio and the controller. The old offline image predates guided replay. |
@@ -24,7 +25,7 @@ Use this build for an isolated evaluation. Production approval remains open.
 
 ## Reproduce
 
-Use Node 24, OpenSSL, Python 3 for the XML test adapter and the locked Rust release executable. See the README for unit tests and the smoke test. To repeat browser checks, install Playwright and Chromium in a test environment. Start a disposable Studio service on port 8011 with a fresh data directory. Run the browser test in another terminal with Playwright available to Node.
+Install locked Node dependencies with npm ci --ignore-scripts. Use Node 24, OpenSSL, Python 3 for the XML test adapter and the locked Rust release executable. See the README for unit tests and the smoke test. To repeat browser checks, install Playwright and Chromium in a test environment. Start a disposable Studio service on port 8011 with a fresh data directory. Run the browser test in another terminal with Playwright available to Node.
 
 ```sh
 STUDIO_DATA="$(mktemp -d)" PORT=8011 node server.mjs

@@ -1,3 +1,4 @@
+import {stagingTarget} from './compatibility.mjs';
 import {mappingFile} from './public/coverage.mjs';
 import {scan,feed,dashboard,refreshNvd} from './vulnerabilities.mjs';
 import {accessControl,allowed,operation} from './access.mjs';
@@ -19,8 +20,8 @@ const hosts=new Set(['localhost','127.0.0.1','[::1]'].map(x=>x+':'+port));
 const devices=inventory(env.INVENTORY);
 const demo=!env.INVENTORY;
 const enabled=demo || env.ALLOW_STAGE==='yes';
-check(['yes','no'].includes(env.REQUIRE_SANDBOX_PASS??'no'),'Invalid sandbox test requirement.');
-const requireTest=env.REQUIRE_SANDBOX_PASS==='yes';
+check(['yes','no','auto'].includes(env.REQUIRE_SANDBOX_PASS??'auto'),'Invalid sandbox test requirement.');
+const requireTest=env.REQUIRE_SANDBOX_PASS==='yes'||(!demo&&env.REQUIRE_SANDBOX_PASS!=='no');
 const workEnabled=demo || (enabled && env.ALLOW_WORKSPACE_STAGE==='yes');
 check(demo || access.enterprise || env.TOKEN_FILE,'Configured devices require authentication');
 const sessionMinutes=Number(env.SESSION_MINUTES??480);
@@ -174,11 +175,16 @@ async function action(path,b,owner,who) {
   if(!workspace)fromJSON(rec.doc);
   const p=plan(rec,b.ids,devices);
   if(path==='/api/plan'||path==='/api/work-plan'){
+    const profiles=[];
+    if(!demo)for(const id of p.ids){
+      check(validSession(owner),'Session expired.');
+      profiles.push(await stagingTarget(transport(devices.find(t=>t.id===id)),p.doc));
+    }
     const ticket=randomUUID();
     if(approvals.size>=100) approvals.delete(approvals.keys().next().value);
-    approvals.set(ticket,{owner,approval:p.approval,until:Date.now()+300000});
-    if(workspace)return {name:p.name,ids:p.ids,ticket,demo:p.demo,hash:p.hash,preview:render(p.doc),findings:rec.findings};
-    return {...p,ticket};
+    approvals.set(ticket,{owner,profiles,approval:p.approval,until:Date.now()+300000});
+    if(workspace)return {profiles,name:p.name,ids:p.ids,ticket,demo:p.demo,hash:p.hash,preview:render(p.doc),findings:rec.findings};
+    return {...p,ticket,profiles};
   }
   check((workspace?workEnabled:enabled) && !staging,'Staging is disabled or already running.');
   const approved=approvals.get(b.ticket);
@@ -189,7 +195,7 @@ async function action(path,b,owner,who) {
   try {
     if(requireTest){
       check(sandbox&&owner&&validSession(owner),'A signed-in sandbox session is required before staging.');
-      await sandbox.requireTest(owner,rec.hash);
+      await sandbox.requireTest(owner,rec.hash,approved.profiles);
       check(validSession(owner),'Session expired. Review again.');
     }
     const results=[];
@@ -201,7 +207,10 @@ async function action(path,b,owner,who) {
       let status='Simulated';
       if(!demo){
         log({...row,status:'Import requested'});
-        try {await stage(p,transport(t)); status='Staged'}
+        try {
+          await stage(p,transport(t),undefined,approved.profiles[p.ids.indexOf(device)],()=>validSession(owner)&&audit.healthy()&&!storageFailed);
+          status='Staged';
+        }
         catch {status='Check device'}
       }
       log({...row,status});
@@ -261,7 +270,7 @@ const server=http.createServer(async(req,res)=>{
     if(!who)return deny(401,'Sign in to Studio with an authorized account.');
     let size=0;
     const chunks=[];
-    const max=req.url==='/api/cve/feed'?8388608:['/api/cve/mappings','/api/cve/scan','/api/sandbox/guided-start','/api/sandbox/guided-review','/api/sandbox/guided-run','/api/work-plan','/api/work-stage'].includes(req.url)?1100000:65536;
+    const max=req.url==='/api/cve/feed'?8388608:['/api/cve/mappings','/api/cve/scan'].includes(req.url)?1100000:['/api/sandbox/guided-start','/api/sandbox/guided-review','/api/sandbox/guided-run','/api/work-plan','/api/work-stage'].includes(req.url)?9*1024*1024:65536;
     for await(const c of req){
       if((size+=c.length)>max)return deny(413,'Request exceeds the operation size limit.');
       chunks.push(c);

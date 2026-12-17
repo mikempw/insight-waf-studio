@@ -21,6 +21,16 @@ const settings={
 for(const key of ['worker_ca','vip_cert','vip_key','controller_ca','sandbox_cert','sandbox_key'])
   settings[key]=template.sandbox.provisioning[key];
 
+test('pair registration pins the standby and requires a separate exclusive window',()=>{
+  const v={...settings,pair:true,activeName:'east',peerName:'west',peerIP:'192.0.2.30',peerDNS:'peer.example.test',
+    trafficGroup:'/Common/tg',group:'/Common/group',appVIP:'192.0.2.80',privacy:true,isolation:true,cleanup:true};
+  assert(!registration(template,v,owner).guided_replay);
+  const c=registration(template,{...v,exclusive:true},owner);
+  assert(c.guided_replay);assert.equal(c.production.pair.peer.token_env,'INSIGHT_PEER_TOKEN');
+  assert.equal(c.production.pair.peer.target.ip,v.peerIP);
+  for(const invalid of [{peerIP:v.src},{peerName:v.activeName},{appVIP:v.ve},{trafficGroup:'/Common/traffic-group-local-only'}])
+    assert.throws(()=>registration(template,{...v,...invalid},owner));
+});
 test('registration starts inactive, preserves explicit approvals and checks topology',()=>{
   const inactive=registration(template,settings,owner);
   assert.equal(inactive.guided_replay,false);assert.deepEqual(inactive.safety.public_routes,[]);

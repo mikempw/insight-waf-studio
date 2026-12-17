@@ -32,6 +32,7 @@ spec:
           command: ["/app/replay/bin/insight-replay-linux-x86_64", "serve", "/var/lib/insight/live.config.json"]
           env:
             - {name: INSIGHT_OPERATOR_TOKEN_FILE, value: /run/certs/replay.token}
+            - {name: INSIGHT_PEER_TOKEN_FILE, value: /run/certs/peer.token}
             - {name: INSIGHT_PROD_TOKEN_FILE, value: /run/certs/source.token}
             - {name: INSIGHT_SANDBOX_TOKEN_FILE, value: /run/certs/sandbox.token}
           ports:

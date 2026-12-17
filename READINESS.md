@@ -1,6 +1,6 @@
-# RC.11 readiness and emergency recovery
+# RC.12 readiness and emergency recovery
 
-Use Studio 1.0.0-rc.11 with Replay 0.14.0. This release targets lab qualification of one active standalone BIG-IP and a separate active standalone sandbox VE. It blocks clustered configurations, even if they report In Sync. The controller cannot yet prove ownership and propagation of temporary objects across an HA pair. Keep production activation separate.
+Use Studio 1.0.0-rc.12 with Replay 0.15.0. Use one standalone source or explicitly register a manual-sync active/standby lab pair with a separate standalone VE. See [RC.12](RC12.md) for required safeguards and unsupported topologies. Keep production activation separate.
 
 ## Upgrade
 
@@ -34,7 +34,7 @@ node -e "const r=JSON.parse(require('node:fs').readFileSync('rule.json','utf8'))
 | Area | Gate |
 | --- | --- |
 | Existing iRules | The rule set and hashes must match. Direct HTTP or TCP collect/release and HTTP payload manipulation on the source block capture. Review indirect calls and dynamic Tcl manually. |
-| HA and ConfigSync | Check failover state, sync status and device groups on both appliances. Unknown or clustered state blocks the operation. |
+| HA and ConfigSync | Check failover state, sync status and device groups on both appliances. Unknown states, unregistered pairs and automatic sync block capture. Pair startup requires both members In Sync. |
 | Device load | Use the largest reported per-core system plus user CPU, TMM utilization, host memory percentage and TMM memory percentage. Missing required stats block capture. |
 | Policy | Verify the unique direct source association, unmodified state, selected ID and export digest. The VE must be empty or use the controller's recorded baseline. |
 | Version parity | Compare software version, build and signature inventories. |
@@ -58,6 +58,6 @@ During capture a separate monitor checks source load, HA, review expiry and cont
 
 - **Stop and verify cleanup** ends capture and keeps eligible cases for comparison. **Emergency stop and purge** requests termination, cleanup and destruction of the capture. An in-flight device task can finish before the stop takes effect. Verify cleanup in the wizard.
 - After a refresh, choose **Replay status and recovery** on the first wizard screen. The signed-in operator can monitor or stop an owned job without reimporting the draft.
-- The source journal is the sandbox marker path with a `.source` suffix. It contains the scope digest, session ID and deadline. At startup the controller checks identity, standalone status and ownership, then tries to detach and remove the interrupted capture's objects. A scope or ownership mismatch leaves the journal for investigation. Correct the underlying issue before using **Recover source**. Verify the virtual's rule list, temporary objects and audit logs.
+- The source journal is the sandbox marker path with a `.source` suffix. It contains the scope digest, session ID and deadline. At startup the controller checks identity, device roles and ownership, then tries to detach and remove the interrupted capture's objects. A scope or ownership mismatch leaves the journal for investigation. Correct the underlying issue before using **Recover source**. Verify the virtual's rule list, temporary objects and audit logs.
 - The sandbox marker remains a separate manual recovery boundary. Reconcile the imported policies and restore the verified association before clearing that marker. A restart cannot recover encrypted session data.
 - Changes made outside Studio can race with device operations. Use an exclusive change window. Validate failure behavior, load, application latency, expired credentials and actual isolation on your exact TMOS build before considering production use.

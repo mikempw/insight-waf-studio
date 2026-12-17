@@ -1,5 +1,6 @@
 // Bridge to one operator-provisioned Insight Replay controller. The browser
 // never supplies hosts, credentials, traffic, patch paths or arbitrary bodies.
+import {validateFor} from './compatibility.mjs';
 import {violationNames} from './public/catalog.mjs';
 import {signals} from './public/comparison.mjs';
 import {workspaceRecord,render} from './fleet.mjs';
@@ -86,9 +87,9 @@ export function bridge(call,writes=false,host='sandbox',guided=false,provision=f
     return {session:x.id,records:x.records,patch};
   }
   return {
-    async requireTest(owner,hash){
+    async requireTest(owner,hash,profiles=[]){
       check(!inFlight,'Wait for the current controller operation.');
-      return wizard.requireTest(owner,hash);
+      return wizard.requireTest(owner,hash,profiles);
     },
     logout(owner){tickets.delete(owner);wizard.logout(owner);setup.logout(owner)},
     async action(op,b,owner,valid,match){
@@ -126,7 +127,7 @@ const validSample=(n,max)=>Number.isFinite(n)&&n>=0.001&&n<=max&&Math.abs(n*1000
 const gates=['privacy','review','controller','recovery','network','rules','ha','policy','isolation','parity','load','capacity'];
 function readiness(r){
   check(hex(r?.fingerprint)&&gates.every(k=>typeof r.checks?.[k]==='boolean'),
-    'The controller did not supply all readiness checks. Install Replay 0.14 and verify device access.');
+    'The controller did not supply all readiness checks. Install Replay 0.15 and verify device access.');
   const checks=Object.fromEntries(gates.map(k=>[k,r.checks[k]]));
   const number=n=>Number.isSafeInteger(n)&&n>=0?n:null;
   const load=v=>Array.isArray(v)&&v.length===2&&v.every(n=>number(n)!==null&&n<=100)?v:null;
@@ -142,9 +143,11 @@ function guidedBridge(call,enabled){
   const reviews=new Map();
   let lease;
   return {
-    async requireTest(owner,hash){
+    async requireTest(owner,hash,profiles){
       const s=await call('/api/status'),x=s.session;
       const proof=lease?.pass;
+      check(profiles.every(p=>lease?.software&&p.version===lease.software.version&&p.build===lease.software.build&&p.schema===lease.software.schema),
+        'Staging targets must match the reviewed sandbox version, build and policy schema.');
       check(enabled&&proof&&lease.owner===owner&&proof.hash===hash&&proof.until>Date.now()&&
         s.mode==='live'&&s.production_applied===false&&s.busy===false&&s.recovery_required===false&&
         s.operation?.state==='complete'&&s.source_journal===false&&x?.state==='purged'&&
@@ -213,17 +216,22 @@ function guidedBridge(call,enabled){
         if(op==='guided-review'){
           const report=await call('/api/guided-preflight',plan);
           const assessment=readiness(report);
+          if(assessment.ok){
+            assessment.software=validateFor(candidate.doc,report.software);
+            check(['manual-pair','standalone'].includes(report.topology?.mode),'Install Replay 0.15 for topology checks.');
+            assessment.topology=report.topology.mode;
+          }
           check(valid()&&match(plan.original,g.ip)?.policy===plan.source_id,'Reconnect the source and review again.');
           const result={assessment,source:g.source,ve:g.ve,sandbox:g.sandbox,hash:candidate.hash,name:candidate.doc.policy.name};
           if(!assessment.ok)return result;
           const ticket=randomUUID();
-          reviews.set(owner,{ticket,plan,fingerprint:report.fingerprint,until:Date.now()+120000});
+          reviews.set(owner,{ticket,plan,software:assessment.software,fingerprint:report.fingerprint,until:Date.now()+120000});
           return {...result,ticket};
         }
         check(t&&t.ticket===b.ticket&&Date.now()<t.until&&b.confirm===g.source&&JSON.stringify(plan)===JSON.stringify(t.plan),
           'The scope, policy or review changed. Review again and type the exact source virtual server.');
         body={...plan,fingerprint:t.fingerprint,job:randomUUID().replaceAll('-','')};
-        lease={owner,job:body.job,hash:plan.candidate_hash,original:plan.original};
+        lease={owner,job:body.job,software:t.software,hash:plan.candidate_hash,original:plan.original};
       }else{
         check(owns&&b.session===x.id,'The session changed or belongs to another signed-in operator. Refresh its status.');
         body={session:x.id,job:m.job};

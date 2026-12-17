@@ -230,7 +230,8 @@ test('staging evidence requires a reviewed PASS, matching draft, session, job an
   await assert.rejects(b.requireTest('one',hash));
   await act('purge',{session:session.id});
   Object.assign(session,{state:'purged',records:0,encrypted_bytes:0,report:{verdict:'PASS'}});
-  await b.requireTest('one',hash);
+  await b.requireTest('one',hash,[{version:'17.1.0',build:'1',schema:'17.1 field index'}]);
+  await assert.rejects(b.requireTest('one',hash,[{version:'17.1.0',build:'2',schema:'17.1 field index'}]));
   await assert.rejects(b.requireTest('one','b'.repeat(64)));
   await assert.rejects(b.requireTest('two',hash));
   status.source_journal=true;

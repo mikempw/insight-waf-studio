@@ -14,7 +14,7 @@ render(){
 render basic
 render external --set replay.mode=external --set replay.externalOrigin=https://replay.lab.example:8443 \
   --set 'network.externalControllerCIDRs[0]=192.0.2.10/32'
-render managed --set protectDisruptions=true --set replay.mode=managed --set replay.allowProvisioning=true --set replay.allowGuided=true \
+render managed --set studio.schemaSecret=policy-schemas --set protectDisruptions=true --set replay.mode=managed --set replay.allowProvisioning=true --set replay.allowGuided=true \
   --set 'network.managementCIDRs[0]=192.0.2.11/32,network.managementCIDRs[1]=192.0.2.21/32' \
   --set 'network.applianceCIDRs[0]=192.0.2.15/32,network.replayVIPCIDRs[0]=192.0.2.22/32' \
   --set studio.enterprise=true --set studio.stagingInventory=true --set studio.allowStage=true \
@@ -32,6 +32,8 @@ test "$(grep -c '^kind: Deployment' "$dir/basic.yaml")" = 1
 test "$(grep -c '^kind: PodDisruptionBudget' "$dir/managed.yaml")" = 2
 if grep -q '^kind: PodDisruptionBudget' "$dir/basic.yaml"; then exit 1; fi
 grep -q 'https://lab-waf-replay.insight.svc:8443' "$dir/managed.yaml"
+grep -q 'POLICY_SCHEMA_FILE' "$dir/managed.yaml"
+grep -q 'INSIGHT_PEER_TOKEN_FILE' "$dir/managed.yaml"
 grep -q 'REQUIRE_SANDBOX_PASS, value: "yes"' "$dir/managed.yaml"
 grep -q 'ALLOW_NVD_SYNC, value: "no"' "$dir/basic.yaml"
 grep -q 'ALLOW_NVD_SYNC, value: "yes"' "$dir/nvd.yaml"

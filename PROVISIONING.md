@@ -1,12 +1,12 @@
-# Set up a sandbox VE in Studio RC.11
+# Set up a sandbox VE in Studio RC.12
 
-Use **Start → Set up sandbox VE** before you import a policy, or **Test → Capture from BIG-IP → Sandbox setup** with a connected JSON draft. Both open the same setup window and preserve the draft. Studio 1.0.0-rc.11 requires Replay 0.14.0 for this workflow.
+Use **Start → Set up sandbox VE** before you import a policy, or **Test → Capture from BIG-IP → Sandbox setup** with a connected JSON draft. Both open the same setup window and preserve the draft. Studio 1.0.0-rc.12 requires Replay 0.15.0 for this workflow.
 
 The wizard configures an existing licensed BIG-IP Virtual Edition. The lab administrator supplies the VM, network, certificates and controller registration once. The replay configuration stays on the VE between tests. Setup reads the source, writes only to the registered VE and never starts traffic capture. Use an isolated evaluation lab until you have qualified your TMOS release.
 
 ## 1. Prepare the lab
 
-- Use a dedicated active standalone VE with ASM provisioned and the same software build and signatures as the standalone source. Reserve it for one controller. The initial VE must have no virtual servers. Studio refuses to adopt or replace a manually built lab. Existing RC.5 labs can leave provisioning disabled and keep their manual pins.
+- Use a dedicated active standalone VE with ASM provisioned and the same software build and signatures as the selected active source. Reserve it for one controller. The initial VE must have no virtual servers. Studio refuses to adopt or replace a manually built lab. Existing RC.5 labs can leave provisioning disabled and keep their manual pins.
 - Create the replay VLAN and an isolated internal VLAN without interfaces. Give the latter a local-only self IP, for example `198.18.255.1/29`. Reserve an unused host in that subnet for the evidence encryptor. Keep the replay VIP separate from the management IPs, source VIP, controller address and evidence address. Use IPv4 and the Common partition.
 - Restrict replay ingress to the controller worker. Deny egress to application networks. Allow the VE data plane to reach only the designated simulator and evidence collector. Check routing, self IPs and automap independently. The controller must reach both management endpoints over trusted HTTPS. Use separate accounts. Limit VE write access to the designated lab. For capture permissions on the source, follow [readiness and recovery](READINESS.md).
 - Install the six TLS file objects listed below. Use a dedicated worker CA, a VIP certificate covering the tested host and a dedicated sandbox client identity registered with the controller as a sandbox peer. Validate the chains, key pairs, expiry and identity fingerprints independently. Confirm both controller listeners use the certificate for the configured controller TLS name.

@@ -23,6 +23,7 @@ const fs=require('node:fs');
       'bigip/devices':{sources:[]},
       'bigip/connect':{sources,id:'x',rows:[{id:'a',name:source.policy.name,partition:'Common',mode:'blocking'}]},
       'bigip/export':{sources,raw},
+      'bigip/compatibility':{sources,summary:{version:'17.1.0',build:'1',role:'ACTIVE',standalone:true,state:'Standalone',schema:'17.1 field index'}},
       'cve/status':{reviewDigest:'fixture',rows:[row,{...row,deployment:'green'}],mappings:[]},
       'bigip/coverage':{original:require('node:crypto').createHash('sha256').update(raw).digest('hex'),
         mode:'blocking',active:true,pending:false,checkedAt:time,total:1,policyCount:1,withReferences:1,
@@ -48,6 +49,9 @@ const fs=require('node:fs');
     await p.click('#chooseDevice');await p.fill('#token','fixture');await p.click('#connect');
     await p.fill('#sourceHost','lab.example.test');await p.fill('#sourceUser','operator');
     await p.fill('#sourcePassword','fixture');await p.click('#sourceConnect');
+    await p.click('#inspectDevice');
+    const compatibility=await download(()=>p.click('#saveCompatibility'));
+    assert.equal(compatibility.role,'ACTIVE');assert(!JSON.stringify(compatibility).includes('lab.example.test'));
     await p.click('#sourceRows button');await p.waitForSelector('#guideBody input');await next();
     await click('Review CVE coverage');
     await p.waitForSelector('#coverageTarget');

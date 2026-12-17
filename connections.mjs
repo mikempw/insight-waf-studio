@@ -1,5 +1,6 @@
 // Read-only policy discovery and export. No general-purpose proxy, redirects,
 // staging methods, credential files or caller-controlled iControl paths.
+import {describe} from './compatibility.mjs';
 import {inventory} from './public/coverage.mjs';
 import https from 'node:https';
 import {lookup} from 'node:dns/promises';
@@ -113,7 +114,8 @@ async function list(call){
   throw Error('Only partial inventory was available. Check pagination or use a file export.');
 }
 
-async function exportCopy(call,id,format){
+export async function exportCopy(call,id,format){
+  check(validID(id),'Invalid policy ID.');
   check(['xml','json'].includes(format),'Select XML or JSON.');
   let r=await call(task,{policyReference:{link:'https://localhost'+policies+'/'+id},inline:true,format,minimal:false});
   const job=r?.id;
@@ -127,7 +129,8 @@ async function exportCopy(call,id,format){
     r=await call(task+'/'+job);
     check(r?.id===job,'Unexpected export task response.');
   }
-  check(!r.error && !r.result?.error,'BIG-IP reported an export error.');
+  check(!r.error && !r.result?.error&&![r.warnings,r.result?.warnings].some(w=>Array.isArray(w)?w.length:!!w),
+    'BIG-IP reported an export error or warning.');
   let raw=r.result?.file??r.file;
   check(typeof raw==='string' && raw.length>0,'No inline export returned. Try XML or export the policy from BIG-IP.');
   if([r.isBase64,r.result?.isBase64].some(x=>x===true||x==='true')){
@@ -251,6 +254,14 @@ export function connector({read,write,resolve=resolveHost,send=request}){
         check(valid(),'Studio session expired.');
         session.rows=rows;
         return {rows};
+      }
+      if(op==='compatibility'){
+        const summary=await describe(async path=>{
+          check(valid()&&active.get(key)===session&&Date.now()<session.until,'Session expired. Reconnect.');
+          return session.call(path);
+        });
+        check(valid()&&active.get(key)===session&&Date.now()<session.until,'Session expired. Reconnect.');
+        return {summary:{...summary,policies:session.rows.length,checkedAt:Date.now()}};
       }
       if(op==='coverage'){
         const policy=session.rows.find(x=>x.id===b.policy);

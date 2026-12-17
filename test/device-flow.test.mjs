@@ -49,6 +49,11 @@ test('Studio login, trusted HTTPS device login, list, inline export, reconnect a
       return reply(200,{token:{token:deviceToken,timeout:1200}});
     }
     if(expired||req.headers['x-f5-auth-token']!==deviceToken)return reply(401,{});
+    const stats=entries=>reply(200,{entries:{local:{nestedStats:{entries}}}});
+    if(req.url==='/mgmt/tm/sys/version')return stats({Version:{description:'17.1.0'},Build:{description:'1'}});
+    if(req.url==='/mgmt/tm/cm/failover-status')return stats({status:{description:'ACTIVE'},color:{description:'green'}});
+    if(req.url==='/mgmt/tm/cm/sync-status')return stats({status:{description:'In Sync'},mode:{description:'high-availability'}});
+    if(req.url==='/mgmt/tm/cm/device-group')return reply(200,{items:[{type:'sync-failover',autoSync:'disabled',name:password}]});
     if(req.url==='/mgmt/tm/asm/policies/A_b')
       return reply(200,{id:'A_b',name:'portal',active:true,generation:1,isModified:false,enforcementMode:'transparent'});
     if(req.url==='/mgmt/tm/asm/signatures?$top=100&$skip=0')
@@ -113,6 +118,9 @@ test('Studio login, trusted HTTPS device login, list, inline export, reconnect a
   assert.match((await api('bigip/connect',{...details,ca,password:'bad'},400)).error,/sign-in failed/);
   const {id,rows}=await api('bigip/connect',{...details,ca});
   assert.equal(rows[0].name,'portal');
+  const preview=(await api('bigip/compatibility',{id})).summary;
+  assert.equal(preview.state,'In Sync');assert.equal(preview.role,'ACTIVE');assert.equal(preview.standalone,false);
+  assert(!/portal|192\.0\.2|lab\.example/.test(JSON.stringify(preview)));
   assert.equal((await api('bigip/devices')).sources[0].connected,true);
   assert.equal((await api('bigip/export',{id,policy:'A_b',format:'xml'})).raw,xml);
   const status=()=>api('sandbox/guided-status',{original:sha(declarative)});

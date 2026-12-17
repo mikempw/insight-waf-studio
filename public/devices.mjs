@@ -1,6 +1,6 @@
 // UI for authenticated, read-only BIG-IP sources. Device and policy names are
 // untrusted data. Always use text nodes when rendering them.
-export function devices({$,el,api,openCopy,canReplace}){
+export function devices({$,el,api,download,openCopy,canReplace}){
   let saved=[],selected='',rows=[],page=0,busy=false,generation=0;
   const current=()=>saved.find(d=>d.id===selected);
   const pageSize=20;
@@ -77,7 +77,26 @@ export function devices({$,el,api,openCopy,canReplace}){
       row.append(el('b',d.name),badge,actions);$('sourceList').append(row);
     }
   }
+  function resetReport(){
+    $('deviceCheck').replaceChildren();$('saveCompatibility').hidden=true;$('saveCompatibility').onclick=null;
+  }
+  $('inspectDevice').onclick=()=>{
+    resetReport();
+    work(async request=>{
+      const {summary:s}=await request('compatibility',{id:selected});
+      const schema=s.schema?(s.schema.length===64?'Mounted schema '+s.schema.slice(0,12):s.schema):'No matching schema. Review only.';
+      const hint=s.standalone?'Standalone source detected. Run the complete readiness checks before capture.':
+        s.role==='STANDBY'?'Standby member. Connect to the active member for capture.':
+        s.automatic||s.state!=='In Sync'||s.clustered!==1?'Check role, device groups and sync state before capture.':
+        'Register both members in First-run setup. Replay verifies both peers before capture.';
+      $('deviceCheck').textContent='TMOS '+s.version+' build '+s.build+' · '+s.role+' · '+s.state+' · '+schema+'. '+hint;
+      $('saveCompatibility').hidden=false;
+      $('saveCompatibility').onclick=()=>download('bigip-compatibility.json',JSON.stringify(s,null,2));
+      feedback('Read-only check complete. The report omits addresses, device and policy names, credentials and traffic.');
+    },'Checking software, failover and ConfigSync…');
+  };
   function resetRows(){
+    resetReport();
     page=0;rows=[];$('sourceFilter').value='';
     $('sourceRows').replaceChildren();$('policyPanel').hidden=true;
     $('sourceHeading').textContent='WAF policies';$('sourceInfo').textContent='';

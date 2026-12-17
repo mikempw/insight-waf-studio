@@ -5,6 +5,7 @@ mod engine;
 mod guided;
 mod ingestion;
 mod net;
+mod pair;
 mod provision;
 mod readiness;
 mod replay;
@@ -23,7 +24,7 @@ fn run() -> Result<()> {
     let args: Vec<String> = std::env::args().collect();
     let command = args.get(1).map(String::as_str).unwrap_or("help");
     if command == "help" || command == "--help" {
-        println!("Insight Replay Rust 0.14\n  insight-replay demo [base-port]\n  insight-replay serve CONFIG.json\nLinux required. Live operator token: INSIGHT_OPERATOR_TOKEN_FILE or INSIGHT_OPERATOR_TOKEN.");
+        println!("Insight Replay Rust 0.15\n  insight-replay demo [base-port]\n  insight-replay serve CONFIG.json\nLinux required. Live operator token: INSIGHT_OPERATOR_TOKEN_FILE or INSIGHT_OPERATOR_TOKEN.");
         return Ok(());
     }
     let (cfg, files, path) = if command == "demo" {
@@ -44,6 +45,15 @@ fn run() -> Result<()> {
         .canonicalize()?;
         let c: Value = serde_json::from_slice(&std::fs::read(&p)?)?;
         ensure!(c["mode"] == "live", "serve requires mode live");
+        if !c["production"]["pair"].is_null() {
+            let peer = &c["production"]["pair"]["peer"]["target"];
+            ensure!(
+                c["guided_replay"] == true
+                    && peer["ip"] != c["sandbox"]["management"]["target"]["ip"]
+                    && peer["ip"] != c["sandbox"]["target"]["ip"],
+                "Pair requires guided replay with a separate VE"
+            );
+        }
         (c, vec![], p)
     };
     let _cert_files = files;

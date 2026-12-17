@@ -1,6 +1,6 @@
 # Capture and compare in the Studio wizard
 
-Studio 1.0.0-rc.11 and Replay 0.14.0 support one approved source virtual server and one isolated sandbox virtual server per controller. This is a lab release. Validate your exact TMOS build, device roles, API formats, capture rule, load impact, isolation and recovery using a nonproduction source before authorizing any production capture. Automated tests use HTTPS management fixtures and a simulated WAF.
+Studio 1.0.0-rc.12 and Replay 0.15.0 support one approved source virtual server and one isolated sandbox virtual server per controller. This is a lab release. Validate your exact TMOS build, device roles, API formats, capture rule, load impact, isolation and recovery using a nonproduction source before authorizing any production capture. Automated tests use HTTPS management fixtures and a simulated WAF.
 
 ## What changes on each device
 
@@ -13,7 +13,7 @@ Studio 1.0.0-rc.11 and Replay 0.14.0 support one approved source virtual server 
 
 See [RC.7 comparison results](RC7.md#read-the-differences) for outcome filtering, evidence coverage and the optional sandbox rule. Existing RC.6 managed installations retain the original rule.
 
-For shared access use the [RC.11 enterprise overlay](ENTERPRISE.md). The local Studio token steps below apply to lab mode. Keep a separate controller token in both modes.
+For shared access use the [RC.12 enterprise overlay](ENTERPRISE.md). The local Studio token steps below apply to lab mode. Keep a separate controller token in both modes.
 
 ## Provision once
 
@@ -38,7 +38,7 @@ These settings leave the separate enforcement-only test and distribution write p
 ## Run a comparison
 
 1. Open [Studio](http://localhost:8080) and choose **Connect to BIG-IP**. Sign in and select the same source management address as the controller. Choose **Declarative JSON** and open the policy directly attached to the approved virtual. A file upload alone cannot authorize capture.
-2. Edit **Basics** and **Protection**. Keep the source connection open. Studio requires a self-contained recognized draft up to 512 KiB with an explicit mode and supported template. External references, unsupported fields and XML drafts require separate review. The controller checks the selected policy ID and an exact SHA-256 of a fresh JSON export. If the export changed, reopen it and review the edits again.
+2. Edit **Basics** and **Protection**. Keep the source connection open. Studio requires a self-contained recognized draft up to 4 MiB with an explicit mode and supported template. External references, unsupported fields and XML drafts require separate review. The controller checks the selected policy ID and an exact SHA-256 of a fresh JSON export. If the export changed, reopen it and review the edits again.
 3. In **Test** select **Capture from BIG-IP**. Choose one approved host and path, 5–300 seconds, 1–2,000 requests and a sample rate within the administrator's ceiling. Start small. **Check readiness** runs the safety checks and displays the source, sandbox and draft digest. Type the full source virtual name and select **Start capture** within two minutes. Capture begins after baseline preparation. Send normal approved application traffic through the source during the capture window.
 4. Wait for automatic stop or select **Stop and verify cleanup**. The cap limits retained cases. In-flight traffic may continue briefly. Missing evidence, gaps, failed cleanup, zero requests or less than a minute of retention prevent a new comparison. The 15-minute retention clock starts when the session is created. Cleanup and in-flight device tasks can extend the elapsed time.
 5. Confirm the displayed session code and choose **Replay both policies**. The original must reproduce the observed outcomes. The candidate must round-trip as the same JSON document after substituting its temporary name and accounting for its generated full path. Added defaults, different export structures or unsupported device APIs may stop the test. Studio never falls back to testing only the enforcement mode.

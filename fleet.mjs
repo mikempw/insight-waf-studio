@@ -1,3 +1,5 @@
+import {exportCopy} from './connections.mjs';
+import {stagingTarget,compareExport,installed} from './compatibility.mjs';
 import {randomUUID,createHash} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 import https from 'node:https';
@@ -49,7 +51,7 @@ export function transport(t) {
     if(data) {
       headers['Content-Type']=upload?'application/octet-stream':'application/json';
       headers['Content-Length']=data.length;
-      if(upload) headers['Content-Range']='0-'+(data.length-1)+'/'+data.length;
+      if(upload) headers['Content-Range']=upload;
     }
     const req=https.request({hostname:t.host,port:443,ca,rejectUnauthorized:true,minVersion:'TLSv1.2',
       path,headers,method:data?'POST':'GET',agent:false,signal:AbortSignal.timeout(12000)},res=>{
@@ -57,7 +59,7 @@ export function transport(t) {
       let size=0;
       res.on('error',reject);
       res.on('data',c=>{
-        if((size+=c.length)>2**21) res.destroy(new Error('Large response'));
+        if((size+=c.length)>(path.startsWith('/mgmt/tm/asm/tasks/export-policy')?12:2)*1024*1024) res.destroy(new Error('Large response'));
         else chunks.push(c);
       });
       res.on('end',()=>{
@@ -70,10 +72,16 @@ export function transport(t) {
   });
 }
 const base='/mgmt/tm/asm/';
-export async function stage(p,call,pause=sleep) {
+export async function stage(p,call,pause=sleep,approved=null,valid=()=>true) {
+  const verify=async()=>{
+    const now=await stagingTarget(call,p.doc);
+    check(!approved||JSON.stringify(now)===JSON.stringify(approved),'TMOS profile changed. Review again.');
+    check(valid(),'Session or storage changed.');
+    return now;
+  };
   const fullPath='/Common/'+p.name;
   const lookup=async()=>{
-    const r=await call(base+'policies?$select=id,name,fullPath,partition,enforcementMode');
+    const r=await call(base+'policies?$select=id,name,fullPath,partition,enforcementMode,active,virtualServers,manualVirtualServers');
     check(Array.isArray(r.items) && !r.nextLink && (r.totalItems==null || Number(r.totalItems)===r.items.length),
       'Incomplete inventory');
     return r.items.filter(x=>x.fullPath===fullPath || x.name===p.name);
@@ -82,7 +90,18 @@ export async function stage(p,call,pause=sleep) {
   const filename='studio-'+randomUUID()+'.json';
   const data=render(p.doc);
   check(sha(data)===p.hash,'Plan changed');
-  await call(base+'file-transfer/uploads/'+filename,data,true);
+  const bytes=Buffer.from(data);
+  check(bytes.length<=4*1024*1024,'Rendered policy exceeds 4 MiB.');
+  approved=await verify();
+  const chunk=512*1024;
+  for(let start=0;start<bytes.length;start+=chunk){
+    check(valid(),'Staging session expired.');
+    const part=bytes.subarray(start,start+chunk);
+    const ack=await call(base+'file-transfer/uploads/'+filename,part,start+'-'+(start+part.length-1)+'/'+bytes.length);
+    check(ack&&!ack.error,'Upload rejected.');
+  }
+  await verify();
+  check(!(await lookup()).length&&valid(),'Target changed before import.');
   const task=base+'tasks/import-policy/';
   let r=await call(task,{filename,policy:{fullPath}});
   const id=r.id;
@@ -93,7 +112,11 @@ export async function stage(p,call,pause=sleep) {
     if(r.status==='COMPLETED') {
       const rows=await lookup();
       check(rows.length===1 && (rows[0].fullPath??('/'+rows[0].partition+'/'+rows[0].name))===fullPath &&
-        rows[0].enforcementMode===p.doc.policy.enforcementMode,'Readback failed');
+        rows[0].enforcementMode===p.doc.policy.enforcementMode&&rows[0].active===false&&
+        ['virtualServers','manualVirtualServers'].every(k=>rows[0][k]===undefined||Array.isArray(rows[0][k])&&!rows[0][k].length),'Readback failed');
+      const {raw}=await exportCopy(call,rows[0].id,'json');
+      compareExport(raw,p.doc,fullPath);
+      await verify();
       return;
     }
     check(['NEW','STARTED','RUNNING','PENDING','IN_PROGRESS','CREATED','QUEUED'].includes(r.status),'Unexpected task status');
@@ -107,7 +130,7 @@ export async function stage(p,call,pause=sleep) {
 // Distribution is narrower than local editing. Only self-contained documents
 // with a safe new name are eligible. Never resolve references on the server.
 export function workspaceRecord(raw){
-  check(typeof raw==='string'&&Buffer.byteLength(raw)<=512*1024,'Use a self-contained policy up to 512 KiB for staging.');
+  check(typeof raw==='string'&&Buffer.byteLength(raw)<=4*1024*1024,'Use a self-contained policy up to 4 MiB for staging.');
   const {root,policy:p}=documentOf(raw);
   check(p===root||Object.keys(root).length===1,'Review wrapper metadata before staging.');
   check(/^[a-zA-Z][a-zA-Z0-9_-]{0,47}$/.test(p.name)&&['blocking','transparent'].includes(p.enforcementMode),
@@ -135,12 +158,12 @@ export function workspaceRecord(raw){
   }
   local(p);
   const findings=inspect(p);
-  check(findings.length<=200&&!findings.some(r=>r.level==='Check'||r.text.startsWith('Outside the 17.1')),
+  check(findings.length<=200&&!findings.some(r=>r.level==='Check'||!installed.size&&r.text.startsWith('Outside the 17.1')),
     'Resolve policy errors and unrecognized fields in the workspace before staging.');
   const doc={policy:{...p}};
   delete doc.policy.fullPath;
   const data=render(doc);
-  check(Buffer.byteLength(data)<=900000,'Rendered document exceeds the single upload size.');
+  check(Buffer.byteLength(data)<=4*1024*1024,'Rendered document exceeds 4 MiB.');
   const hash=sha(data);
   return {id:'work-'+sha(raw),doc,hash,findings};
 }

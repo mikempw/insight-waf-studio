@@ -50,6 +50,7 @@ impl Fake {
         let fail_restore = Arc::new(AtomicBool::new(false));
         let fail = fail_restore.clone();
         let thread = std::thread::spawn(move || {
+            let mut uploads = BTreeMap::<String, Vec<u8>>::new();
             while !quit.load(Ordering::SeqCst) {
                 match listener.accept() {
                     Ok((sock, _)) => {
@@ -137,11 +138,20 @@ impl Fake {
                         } else if r.method == "POST"
                             && p.starts_with("/mgmt/tm/asm/file-transfer/uploads/")
                         {
+                            let range = r.header("Content-Range").unwrap();
+                            let total = range.split_once('/').unwrap().1.parse::<usize>().unwrap();
+                            let parts = uploads.entry(p.clone()).or_default();
+                            let start = parts.len();
+                            assert!(r.body.len() <= 512 * 1024);
                             assert_eq!(
-                                r.header("Content-Range").unwrap(),
-                                format!("0-{}/{}", r.body.len() - 1, r.body.len())
+                                range,
+                                format!("{}-{}/{}", start, start + r.body.len() - 1, total)
                             );
-                            o.insert(p.clone(), body);
+                            parts.extend_from_slice(&r.body);
+                            if parts.len() == total {
+                                o.insert(p.clone(), serde_json::from_slice(parts).unwrap());
+                                uploads.remove(p);
+                            }
                             json!({})
                         } else if r.method == "POST" && p.ends_with("/import-policy") {
                             if let Some(filename) = body["filename"].as_str() {

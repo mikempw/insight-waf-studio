@@ -187,8 +187,10 @@ pub fn read_request(r: &mut impl Read) -> Result<Request> {
         0
     };
     ensure!(
-        len <= if path == "/api/guided-run" {
-            2 * 1024 * 1024
+        len <= if path == "/api/guided-run"
+            || (cfg!(test) && path.starts_with("/mgmt/tm/asm/file-transfer/uploads/"))
+        {
+            9 * 1024 * 1024
         } else {
             262144
         },
@@ -361,29 +363,34 @@ impl Management {
             token: Arc::new(token),
         })
     }
-    // Single bounded ASM upload. The caller cannot supply a URL or filename.
+    // Bounded sequential ASM upload. The caller cannot supply a URL or filename.
     pub(crate) fn upload_policy(&self, doc: &Value) -> Result<String> {
         let filename = format!("studio-{}.json", crate::util::id());
         let data = serde_json::to_vec(doc)?;
         ensure!(
-            (1..=900000).contains(&data.len()),
+            (1..=4 * 1024 * 1024).contains(&data.len()),
             "Policy size outside transfer budget"
         );
-        let response = self
-            .client
-            .post(format!(
-                "{}/mgmt/tm/asm/file-transfer/uploads/{filename}",
-                self.origin
-            ))
-            .header("X-F5-Auth-Token", self.token.as_str())
-            .header("Content-Type", "application/octet-stream")
-            .header(
-                "Content-Range",
-                format!("0-{}/{}", data.len() - 1, data.len()),
-            )
-            .body(data)
-            .send()?;
-        ensure!(response.status().is_success(), "Sandbox upload failed");
+        let data = Zeroizing::new(data);
+        let size = 512 * 1024;
+        for (index, chunk) in data.chunks(size).enumerate() {
+            let start = index * size;
+            let response = self
+                .client
+                .post(format!(
+                    "{}/mgmt/tm/asm/file-transfer/uploads/{filename}",
+                    self.origin
+                ))
+                .header("X-F5-Auth-Token", self.token.as_str())
+                .header("Content-Type", "application/octet-stream")
+                .header(
+                    "Content-Range",
+                    format!("{}-{}/{}", start, start + chunk.len() - 1, data.len()),
+                )
+                .body(chunk.to_vec())
+                .send()?;
+            ensure!(response.status().is_success(), "Sandbox upload failed");
+        }
         Ok(filename)
     }
     pub fn call(&self, method: &str, path: &str, body: Option<&Value>) -> Result<Secret> {

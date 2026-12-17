@@ -227,7 +227,7 @@ const work=workspace({$,el,msg,tab,download,metrics,builder:()=>pretty(compile(c
 const traffic=playback({$,el,download,work,metrics});
 const ve=provision({$,el,api,secured});
 const live=liveReplay({$,el,work,api,secured,download});
-const browserDevices=devices({$,el,api,canReplace:work.permit,openCopy(raw,label,connection){
+const browserDevices=devices({$,el,api,download,canReplace:work.permit,openCopy(raw,label,connection){
   work.open(raw,label,raw,false,false,connection);
   msg('Opened a local copy from '+label+'. Edits do not change BIG-IP.');
 }});
@@ -343,6 +343,7 @@ click('plan',async()=>{
   if(epoch!==planEpoch)return;
   plan={...p,id,full,enabled:full?state.workEnabled:state.enabled};
   $('targetSummary').textContent=p.name+' → '+p.ids.join(', ')+' · SHA-256 '+p.hash;
+  if(p.profiles?.length)$('targetSummary').textContent+=' · '+p.profiles.map(x=>'TMOS '+x.version+' build '+x.build+' · '+(x.schema.length===64?'schema '+x.schema.slice(0,12):x.schema)).join(' / ');
   if(p.findings?.length)$('targetSummary').textContent+=' · Review '+p.findings.length+' workspace findings.';
   $('payload').textContent=p.preview??pretty(p.doc);$('review').hidden=false;
   $('stage').textContent=p.demo?'Simulate staging':plan.enabled?'Stage on devices':'Staging disabled';
