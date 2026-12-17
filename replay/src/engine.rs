@@ -58,6 +58,7 @@ pub struct App {
     pub session: Mutex<Option<Session>>,
     pub busy: AtomicBool,
     pub pending_job: Mutex<Option<String>>,
+    ve_review: Mutex<Option<(Instant, String, Value)>>,
     pub emergency: AtomicBool,
     pub shutting: AtomicBool,
     pub status: Mutex<Value>,
@@ -72,6 +73,7 @@ impl App {
             session: Mutex::new(None),
             busy: AtomicBool::new(false),
             pending_job: Mutex::new(None),
+            ve_review: Mutex::new(None),
             emergency: AtomicBool::new(false),
             shutting: AtomicBool::new(false),
             status: Mutex::new(json!({"state":"idle"})),
@@ -106,8 +108,39 @@ impl App {
         );
         Ok(())
     }
+    pub(crate) fn ve_preview(&self, c: &Value) -> Value {
+        let mut view = crate::provision::preview(c);
+        let mut approval = self.ve_review.lock().unwrap();
+        *approval = None;
+        if matches!(view["state"].as_str(), Some("create" | "recover")) {
+            let nonce = format!("{}{}", id(), id());
+            *approval = Some((Instant::now(), nonce.clone(), view["fingerprint"].clone()));
+            view["fingerprint"] = json!(nonce);
+        }
+        view
+    }
     pub fn action(&self, action: &str, b: &Value) -> Result<Value> {
         match action {
+            "ve-apply" => {
+                self.idle_session()?;
+                let c = self.cfg.lock().unwrap().clone();
+                let (at, nonce, digest) = self
+                    .ve_review
+                    .lock()
+                    .unwrap()
+                    .take()
+                    .ok_or_else(|| anyhow::anyhow!("Review required"))?;
+                ensure!(
+                    at.elapsed() < Duration::from_secs(120) && b["fingerprint"] == nonce,
+                    "Expired review"
+                );
+                crate::provision::run(
+                    &c,
+                    &json!({"state":b["state"],"confirm":b["confirm"],"fingerprint":digest}),
+                    |phase| self.update(phase),
+                )?;
+                Ok(json!({}))
+            }
             "guided-start" | "guided-run" | "guided-stop" | "guided-purge" => {
                 self.guided_action(action, b)
             }

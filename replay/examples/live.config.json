@@ -131,12 +131,28 @@
     },
     "target": {
       "scheme": "https",
-      "ip": "192.0.2.21",
+      "ip": "192.0.2.22",
       "port": 443,
       "tls_name": "shop.example.test",
       "ca_file": "/run/certs/ca.pem",
       "cert_file": "/run/certs/worker.pem",
       "key_file": "/run/certs/worker.key"
+    },
+    "provisioning": {
+      "enabled": false,
+      "hostname": "sandbox.example.test",
+      "replay_vlan": "/Common/replay",
+      "internal_vlan": "/Common/insight_internal",
+      "internal_self": "/Common/insight_internal_self",
+      "internal_ip": "198.18.255.3",
+      "internal_port": 55141,
+      "worker_ca": "/Common/worker-ca.crt",
+      "vip_cert": "/Common/replay.crt",
+      "vip_key": "/Common/replay.key",
+      "controller_ca": "/Common/receiver-ca.crt",
+      "sandbox_cert": "/Common/ve.crt",
+      "sandbox_key": "/Common/ve.key",
+      "controller_tls_name": "receiver.example.test"
     }
   },
   "ingestion": {

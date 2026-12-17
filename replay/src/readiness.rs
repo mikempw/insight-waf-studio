@@ -47,7 +47,7 @@ fn status(api: &Management, path: &str) -> Result<Value> {
     ensure!(entries.len() == 1, "Ambiguous status");
     Ok(entries[0].clone())
 }
-fn ha(api: &Management) -> Result<()> {
+pub(crate) fn ha(api: &Management) -> Result<()> {
     let fail = status(api, "/mgmt/tm/cm/failover-status")?;
     let sync = status(api, "/mgmt/tm/cm/sync-status")?;
     // No writes on a clustered device until peer ownership and propagation can be proved.
@@ -68,7 +68,7 @@ fn ha(api: &Management) -> Result<()> {
     }
     Ok(())
 }
-fn load(api: &Management) -> Result<(u64, u64)> {
+pub(crate) fn load(api: &Management) -> Result<(u64, u64)> {
     let mut cpu = 0;
     for r in rows(&*api.get("/mgmt/tm/sys/host-info")?, "oneMinAvgSystem")? {
         cpu = cpu.max(
@@ -97,7 +97,7 @@ fn load(api: &Management) -> Result<(u64, u64)> {
     ensure!(cpu <= 100, "Invalid CPU");
     Ok((cpu, memory))
 }
-fn below(c: &Value, (cpu, mem): (u64, u64)) -> bool {
+pub(crate) fn below(c: &Value, (cpu, mem): (u64, u64)) -> bool {
     let a = &c["safety"];
     number(a, "max_cpu_pct", 1, 95).is_ok_and(|cap| cpu < cap)
         && number(a, "max_memory_pct", 1, 95).is_ok_and(|cap| mem < cap)
@@ -226,7 +226,7 @@ fn privacy(c: &Value, route: &str) -> Result<()> {
     );
     Ok(())
 }
-fn reviewed(c: &Value) -> bool {
+pub(crate) fn reviewed(c: &Value) -> bool {
     let a = &c["safety"];
     a["egress_reviewed"] == true
         && a["cleanup_rehearsed"] == true
@@ -262,7 +262,7 @@ fn source_policy(api: &Management, c: &Value, b: &Value) -> Result<String> {
     );
     Ok(digest(&p))
 }
-fn inventory(api: &Management, c: &Value) -> Result<()> {
+pub(crate) fn inventory(api: &Management, c: &Value) -> Result<()> {
     let name = s(&c["ingestion"], "sandbox_virtual")?;
     let list = api.list(BASE)?;
     let mut found = false;
@@ -291,6 +291,12 @@ fn inventory(api: &Management, c: &Value) -> Result<()> {
     Ok(())
 }
 pub fn isolation(c: &Value, api: &Management) -> Result<()> {
+    if crate::provision::enabled(c) {
+        crate::provision::verify(c, api)?;
+    }
+    isolation_checks(c, api)
+}
+pub(crate) fn isolation_checks(c: &Value, api: &Management) -> Result<()> {
     let a = &c["safety"];
     let name = object_ref(s(&c["ingestion"], "sandbox_virtual")?)?;
     let path = format!("/mgmt/tm/ltm/virtual/{name}");
@@ -324,7 +330,11 @@ pub fn isolation(c: &Value, api: &Management) -> Result<()> {
         s(&source_vs, "destination")?.rsplit('/').next() != Some(addr.as_str()),
         "Source destination"
     );
-    pins(api, &v, &a["sandbox_rules"], false)?;
+    if crate::provision::enabled(c) {
+        pins(api, &v, &crate::provision::rule_pins(c)?, false)?;
+    } else {
+        pins(api, &v, &a["sandbox_rules"], false)?;
+    }
     // Reject alternate LTM forwarding paths. Only ASM-only policies may accompany
     // the explicitly pinned evidence rules and default simulator pool.
     let policies = api.list(&format!("{path}/policies"))?;
@@ -465,7 +475,7 @@ fn measured(src: &Device, c: &Value, b: &Value) -> Result<Value> {
 pub fn journal(c: &Value) -> Result<String> {
     Ok(format!("{}.source", s(&c["sandbox"], "recovery_marker")?))
 }
-fn writable(c: &Value) -> Result<()> {
+pub(crate) fn writable(c: &Value) -> Result<()> {
     let path = journal(c)?;
     ensure!(
         !std::path::Path::new(&path).try_exists()?
@@ -673,6 +683,163 @@ mod tests {
         c["sandbox"]["stateless_reviewed"] = json!(true);
         readiness_fixture(&mut c, &src, &ve);
         (c, src, ve, files)
+    }
+    fn blank_ve() -> (Value, Fake, Fake, Vec<fs::File>) {
+        let (mut c, src, ve, files) = fixture();
+        c["sandbox"]["provisioning"]["enabled"] = json!(true);
+        c["sandbox"]["target"]["ip"] = json!("127.0.0.4");
+        for (fake, ip, name) in [
+            (&src, "127.0.0.3", "prod.example.test"),
+            (&ve, "127.0.0.2", "sandbox.example.test"),
+        ] {
+            fake.objects.lock().unwrap().insert("/mgmt/tm/cm/device".into(),json!({"items":[{"selfDevice":"true","hostname":name,"managementIp":ip,"marketingName":"BIG-IP Virtual Edition"}]}));
+        }
+        {
+            let mut o = ve.objects.lock().unwrap();
+            o.retain(|path, _| !path.starts_with("/mgmt/tm/ltm/") || path.ends_with("/policies"));
+            o.insert(
+                "/mgmt/tm/sys/provision/asm".into(),
+                json!({"level":"nominal"}),
+            );
+            o.insert(
+                "/mgmt/tm/net/vlan/~Common~replay".into(),
+                json!({"fullPath":"/Common/replay"}),
+            );
+            o.insert(
+                "/mgmt/tm/ltm/virtual/~Common~ir6_0123456789ab_encrypt/policies".into(),
+                json!({"items":[]}),
+            );
+            for key in [
+                "worker_ca",
+                "vip_cert",
+                "vip_key",
+                "controller_ca",
+                "sandbox_cert",
+                "sandbox_key",
+            ] {
+                let kind = if key.ends_with("_key") {
+                    "ssl-key"
+                } else {
+                    "ssl-cert"
+                };
+                let name = s(&c["sandbox"]["provisioning"], key).unwrap();
+                o.insert(
+                    format!("/mgmt/tm/sys/file/{kind}/{}", object_ref(name).unwrap()),
+                    json!({"fullPath":name}),
+                );
+            }
+        }
+        (c, src, ve, files)
+    }
+    #[test]
+    fn managed_ve_creation_and_drift() {
+        use crate::provision::*;
+        let (c, src, ve, _files) = blank_ve();
+        let before = src.objects.lock().unwrap().clone();
+        let mut request = preview(&c);
+        assert_eq!(request["state"], "create", "{request}");
+        assert_eq!(request["objects"].as_array().unwrap().len(), 12);
+        request["confirm"] = request["hostname"].clone();
+        apply(&c, &request).unwrap();
+        assert_eq!(preview(&c)["state"], "ready");
+        let snapshot = ve.objects.lock().unwrap().clone();
+        assert!(apply(&c, &request).is_err());
+        assert_eq!(snapshot, *ve.objects.lock().unwrap());
+        let api = Management::new(&c["sandbox"]["management"]).unwrap();
+        isolation(&c, &api).unwrap();
+        ve.objects
+            .lock()
+            .unwrap()
+            .get_mut("/mgmt/tm/ltm/pool/~Common~isolated_simulator")
+            .unwrap()["members"][0]["address"] = json!("192.0.2.90");
+        assert!(isolation(&c, &api).is_err());
+        assert_eq!(preview(&c)["code"], "conflict");
+        assert_eq!(before, *src.objects.lock().unwrap());
+        fs::remove_file(format!(
+            "{}.ve",
+            s(&c["sandbox"], "recovery_marker").unwrap()
+        ))
+        .unwrap();
+    }
+    #[test]
+    fn managed_ve_rollback_and_collision() {
+        use crate::provision::*;
+        let (mut c, _src, ve, _files) = blank_ve();
+        let before = ve.objects.lock().unwrap().clone();
+        let mut request = preview(&c);
+        request["confirm"] = request["hostname"].clone();
+        ve.fail_restore
+            .store(true, std::sync::atomic::Ordering::SeqCst);
+        assert!(apply(&c, &request).is_err());
+        assert_eq!(before, *ve.objects.lock().unwrap());
+        assert_eq!(preview(&c)["state"], "create");
+        c["sandbox"]["provisioning"]["hostname"] = json!("foreign.test");
+        assert_eq!(preview(&c)["code"], "device");
+        c["sandbox"]["provisioning"]["hostname"] = request["hostname"].clone();
+        let path = "/mgmt/tm/ltm/pool/~Common~isolated_simulator";
+        ve.objects
+            .lock()
+            .unwrap()
+            .insert(path.into(), json!({"description":"foreign"}));
+        assert!(apply(&c, &request).is_err());
+        assert_eq!(ve.objects.lock().unwrap()[path]["description"], "foreign");
+        assert_eq!(preview(&c)["code"], "conflict");
+    }
+    #[test]
+    fn managed_ve_interrupted_setup_and_authenticated_routes() {
+        use crate::server::route;
+        use std::sync::{atomic::Ordering, Arc};
+        let (c, _src, ve, _files) = blank_ve();
+        let before = ve.objects.lock().unwrap().clone();
+        let app = Arc::new(App::new(c.clone(), Default::default(), "fixture".into()));
+        let mut req = net::Request {
+            method: "POST".into(),
+            path: "/api/ve-preview".into(),
+            headers: json!([["Content-Type", "application/json"]]),
+            body: zeroize::Zeroizing::new(b"{}".to_vec()),
+        };
+        assert!(route(&app, &req).is_err());
+        req.headers
+            .as_array_mut()
+            .unwrap()
+            .push(json!(["Authorization", "Bearer fixture"]));
+        app.busy.store(true, Ordering::SeqCst);
+        assert!(route(&app, &req).is_err());
+        app.busy.store(false, Ordering::SeqCst);
+        let (code, _, bytes) = route(&app, &req).unwrap();
+        assert_eq!(code, 200);
+        let mut plan: Value = serde_json::from_slice(&bytes).unwrap();
+        plan["confirm"] = plan["hostname"].clone();
+        req.path = "/api/ve-apply".into();
+        req.body = zeroize::Zeroizing::new(serde_json::to_vec(&plan).unwrap());
+        assert_eq!(route(&app, &req).unwrap().0, 202);
+        let start = Instant::now();
+        while app.busy.load(Ordering::SeqCst) {
+            assert!(start.elapsed() < Duration::from_secs(30));
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        assert_eq!(app.summary()["operation"]["state"], "complete");
+        assert!(app.action("ve-apply", &plan).is_err());
+        // Simulate a crash after the final POST, before the atomic ready transition.
+        let path = format!("{}.ve", s(&c["sandbox"], "recovery_marker").unwrap());
+        let mut log: Value = serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
+        log["ready"] = json!(false);
+        save_config(std::path::Path::new(&path), &log).unwrap();
+        let mut recovery = app.ve_preview(&c);
+        assert_eq!(recovery["state"], "recover");
+        recovery["confirm"] = recovery["hostname"].clone();
+        let node = "/mgmt/tm/ltm/node/~Common~ir6_0123456789ab_controller";
+        let owner = ve.objects.lock().unwrap()[node]["description"].clone();
+        ve.objects.lock().unwrap().get_mut(node).unwrap()["description"] = json!("other");
+        let foreign = ve.objects.lock().unwrap().clone();
+        assert!(app.action("ve-apply", &recovery).is_err());
+        assert_eq!(foreign, *ve.objects.lock().unwrap());
+        ve.objects.lock().unwrap().get_mut(node).unwrap()["description"] = owner;
+        let mut recovery = app.ve_preview(&c);
+        recovery["confirm"] = recovery["hostname"].clone();
+        app.action("ve-apply", &recovery).unwrap();
+        assert_eq!(before, *ve.objects.lock().unwrap());
+        assert!(!std::path::Path::new(&path).exists());
     }
     fn request(c: &Value) -> Value {
         json!({"job":id(),"source_id":"source","original":hash(br#"{"policy":{"name":"application_waf","enforcementMode":"blocking"}}"#),"candidate_hash":"a".repeat(64),"route":"shop.example.test|/catalog","max_records":8,"capture_seconds":30,"sample_percent":1,"scope":guided::scope(c)["scope"]})

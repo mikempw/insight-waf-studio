@@ -7,6 +7,8 @@ Same HTTPS origin as the UI. Every `/api/` route requires `Authorization: Bearer
 | GET `/api/status` | Operation metadata, session counts/state, verdict, recovery flag |
 | GET `/api/setup` | Current nonsecret production capture config; management token environment name only |
 | GET `/api/snapshots` | Current hashes of declared scoped sandbox fields; rejected during an operation |
+| POST `/api/ve-preview` | Empty JSON object. Returns 200 with a blocked, create, recover or ready view for the registered VE. Only create and recover are actionable. |
+| POST `/api/ve-apply` | Send the reviewed state, single-use fingerprint and exact hostname as confirm within two minutes. Poll status and repeat preview to verify. See [VE setup](../../PROVISIONING.md). |
 | POST `/api/preview` | Full production capture config; returns rendered temporary plan without device writes |
 | POST `/api/setup` | Reviewed production capture config; preserves pinned management and owner ID; validates and atomically saves |
 | POST `/api/ingest` | `{}`; imports policy into the configured sandbox virtual |

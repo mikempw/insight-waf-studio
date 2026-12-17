@@ -245,7 +245,7 @@ pub(crate) fn route(app: &Arc<App>, req: &net::Request) -> Result<(u16, &'static
             .path
             .strip_prefix("/api/")
             .ok_or_else(|| anyhow::anyhow!("Unknown route"))?;
-        if action == "guided-preflight" {
+        if matches!(action, "guided-preflight" | "ve-preview") {
             ensure!(!app.busy.swap(true, Ordering::SeqCst), "Operation pending");
             struct Guard<'a>(&'a App);
             impl Drop for Guard<'_> {
@@ -256,7 +256,11 @@ pub(crate) fn route(app: &Arc<App>, req: &net::Request) -> Result<(u16, &'static
             let _guard = Guard(app);
             app.idle_session()?;
             let config = app.cfg.lock().unwrap().clone();
-            crate::readiness::inspect(&config, &body)?
+            if action == "ve-preview" {
+                app.ve_preview(&config)
+            } else {
+                crate::readiness::inspect(&config, &body)?
+            }
         } else if action == "guided-emergency" {
             let job = s(&body, "job")?;
             ensure!(uuid_ok(job), "Unknown job");
@@ -311,6 +315,7 @@ pub(crate) fn route(app: &Arc<App>, req: &net::Request) -> Result<(u16, &'static
         } else {
             ensure!(
                 [
+                    "ve-apply",
                     "guided-recover",
                     "guided-start",
                     "guided-stop",

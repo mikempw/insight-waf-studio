@@ -44,6 +44,7 @@
       </button>
     </div>
     <button id="chooseDemo" class="practice"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m10 8 6 4-6 4Z"/></svg><span><b>Try a guided example</b><span>See how changing a JSON limit affects four sample requests. No sign-in required.</span></span><span class="pickArrow" aria-hidden="true">→</span></button>
+    <button id="veStart">Set up sandbox VE</button>
     <button id="checkRecovery">Replay status and recovery</button>
     <p class="quiet">Connecting to a device is read-only. Nothing is staged or activated when you open a policy.</p>
   </div>
@@ -157,7 +158,7 @@
 <section id="lab" hidden>
 <div class="heading"><div><small>LOCAL ANALYSIS · OFFLINE</small><h1>Replay lab</h1></div></div>
 <div class="panel" id="liveReplay" hidden>
-<h2>Replay on a sandbox VE</h2>
+<div class="actions"><h2>Replay on a sandbox VE</h2><span class="spacer"></span><button id="veTest">Sandbox setup</button></div>
 <p id="liveNote" role="status"></p><div id="liveBody"></div>
 </div>
 <div class="panel" id="localReplay">
@@ -212,6 +213,17 @@
 </div></aside></div>
 </section>
 <div id="guideActions" class="actions"></div></main><dialog id="workDialog"><form id="workForm" method="dialog"><h2 id="dialogTitle"></h2><div id="dialogBody"></div><p class="bad" role="alert" id="dialogError"></p><div class="actions"><button id="cancelWork" type="button">Cancel</button><button id="applyWork" class="primary">Save changes</button></div></form></dialog>
+<dialog id="veSetup" aria-labelledby="veTitle">
+  <small>REPLAY LAB · SANDBOX ONLY</small>
+  <h2 id="veTitle">Set up sandbox VE</h2>
+  <p id="veNote" role="status"></p>
+  <div id="vePlan"></div>
+  <div id="veApproval" hidden>
+    <label><span id="vePrompt"></span><input id="veConfirm" autocomplete="off" autocapitalize="none" spellcheck="false"></label>
+    <p class="quiet">Confirmation expires in two minutes. Closing this window leaves any submitted operation running.</p>
+  </div>
+  <div class="actions"><button id="veClose">Return to wizard</button><span class="spacer"></span><button id="veRefresh">Check again</button><button class="primary" id="veApply" hidden disabled>Create sandbox</button></div>
+</dialog>
 <dialog id="login"><h2>Sign in to Studio</h2><p>Enter the Studio operator token from your configured token file or the Studio logs. BIG-IP credentials belong on the device screen.</p><details><summary>Where do I find my Studio token?</summary><p>For the default Docker setup, run this from your Studio folder and copy the most recent temporary token.</p><code>sudo docker compose logs --tail=20 studio</code><p>Keep this token private. A restart changes the temporary token.</p></details><label>Operator token<input type="password" id="token" autocomplete="off"></label><p id="authError"></p>
 <div class="actions"><button id="close">Cancel</button><button id="connect" class="primary">Sign in</button></div></dialog>
 </body></html>

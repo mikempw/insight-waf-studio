@@ -2,13 +2,15 @@
 
 For Studio, complete the network and certificate setup below, then follow [Guided capture and replay](../../GUIDED-REPLAY.md). The standalone ingestion and PATCH screens are separate.
 
-For RC.5, configure the [readiness controls](../../READINESS.md) before enabling guided capture. Guided mode reserves the controller for Studio. The standalone setup and manual start instructions below apply with guided mode disabled.
+For RC.6, configure the [readiness controls](../../READINESS.md) before enabling guided capture. Guided mode reserves the controller for Studio. The standalone setup and manual start instructions below apply with guided mode disabled.
 
 ## Prepare one sandbox VE
 
 Use an isolated, licensed BIG-IP VE with the same software version/build and installed signature definitions as production. Match the application profiles and policy dependencies needed for the test. The topology does not have to duplicate production addresses. The replay destination is pinned to the configured sandbox IP and uses the captured Host for TLS name validation.
 
-Provision the sandbox application virtual, HTTP/client TLS profiles, backend pool(s) pointing to this controller's TLS simulator listeners, and Server SSL with a sandbox client identity. Configure client-side mTLS on the sandbox replay virtual to admit only the worker identity. Restrict access with routing/firewall rules. Provision an evidence HSL path through an on-device TLS encryptor to the collector, and attach the rendered `irules/sandbox-evidence.tcl.in` with its `__POOL__` set to that sandbox's local encryptor pool. This sandbox bootstrap is currently manual. Enable ASM iRule events on the imported policy and verify that evidence is emitted on your TMOS version; otherwise testing cannot validate blocks.
+With guided mode enabled, [wizard setup](../../PROVISIONING.md) can create these objects on an empty VE after you supply the network and certificates. Follow the next paragraph for manual installations.
+
+Provision the sandbox application virtual, HTTP/client TLS profiles, backend pool(s) pointing to this controller's TLS simulator listeners, and Server SSL with a sandbox client identity. Configure client-side mTLS on the sandbox replay virtual to admit only the worker identity. Restrict access with routing/firewall rules. Provision an evidence HSL path through an on-device TLS encryptor to the collector, and attach the rendered `irules/sandbox-evidence.tcl.in` with its `__POOL__` set to that sandbox's local encryptor pool. Enable ASM iRule events on the imported policy and verify that evidence is emitted on your TMOS version; otherwise testing cannot validate blocks.
 
 The sandbox should initially have no policy attached to the target virtual, or the policy recorded by a prior successful ingestion. The controller refuses to overwrite an unmanaged/shared policy. Previously ingested policies are retained on the device, not automatically deleted.
 

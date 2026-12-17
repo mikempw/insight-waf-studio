@@ -154,3 +154,45 @@ test('emergency stop and crash recovery are scoped to the current operation',asy
   await act('recover',{confirm:g.source});
   assert.deepEqual(sent.at(-1),{path:'/api/guided-recover',body:{scope:g.scope}});
 });
+
+function setupFixture(){
+  const sent=[],status={mode:'live',busy:false,production_applied:false,recovery_required:false,source_journal:false};
+  const plan={state:'create',hostname:'lab.example.test',vip:'192.0.2.22:443',simulator:'192.0.2.10:9444',
+    fingerprint:'1'.repeat(64),secret:'hidden',objects:Array.from({length:12},(_,i)=>({type:'pool',name:'/Common/demo'+i,exists:false,body:'hidden'}))};
+  const b=bridge(async(path,body)=>{
+    if(path==='/api/status')return status;
+    if(path==='/api/ve-preview'){assert.deepEqual(body,{});return plan}
+    assert.equal(path,'/api/ve-apply');sent.push(body);return {queued:true};
+  },false,'sandbox',false,true);
+  return {plan,status,sent,b,run:(op,data={},owner='one')=>b.action('ve-'+op,data,owner,()=>true)};
+}
+test('VE approval is single use, bound to the operator, redacted and limited to the reviewed operation',async()=>{
+  const {plan,sent,run,b}=setupFixture();
+  const r=await run('preview',{target:'ignored'});
+  assert.ok(!JSON.stringify(r).includes('hidden')&&!r.fingerprint);
+  const data={ticket:r.ticket,confirm:r.hostname,state:'recover',management:'ignored'};
+  await assert.rejects(run('apply',data,'two'));
+  await run('apply',data);
+  await assert.rejects(run('apply',data));
+  data.ticket=(await run('preview')).ticket;b.logout('one');
+  await assert.rejects(run('apply',data));
+  data.ticket=(await run('preview')).ticket;
+  await assert.rejects(run('apply',{...data,confirm:'wrong.test'}));
+  assert.deepEqual(sent,[{state:'create',fingerprint:plan.fingerprint,confirm:r.hostname}]);
+});
+test('VE setup refuses expired tickets, active jobs, malformed readback and disabled access',async t=>{
+  t.mock.timers.enable({apis:['Date'],now:1});
+  const {plan,status,sent,run}=setupFixture();
+  await assert.rejects(fixture().action('ve-preview'));
+  const {ticket,hostname}=await run('preview');
+  t.mock.timers.tick(120001);
+  await assert.rejects(run('apply',{ticket,confirm:hostname}));
+  for(const key of ['busy','recovery_required','source_journal']){
+    status[key]=true;await assert.rejects(run('preview'));status[key]=false;
+  }
+  status.session={state:'ready'};await assert.rejects(run('preview'));status.session=null;
+  plan.state='ready';await assert.rejects(run('preview'));
+  plan.state='blocked';plan.code='leaked error';
+  assert.deepEqual(await run('preview'),{state:'blocked',code:'config'});
+  assert.equal(sent.length,0);
+});

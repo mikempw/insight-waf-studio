@@ -83,12 +83,36 @@ impl Fake {
                             }
                         } else if r.method == "GET" && p.ends_with("/profiles") {
                             let base = p.strip_suffix("/profiles").unwrap();
-                            json!({"items":o[base]["profiles"]})
+                            let mut profiles = o[base]["profiles"].clone();
+                            for row in profiles.as_array_mut().unwrap() {
+                                if row["fullPath"].is_null() {
+                                    row["fullPath"] = row["name"].clone();
+                                }
+                            }
+                            json!({"items":profiles})
+                        } else if r.method == "GET"
+                            && p.ends_with("/members")
+                            && o.contains_key(p.strip_suffix("/members").unwrap())
+                        {
+                            let mut members =
+                                o[p.strip_suffix("/members").unwrap()]["members"].clone();
+                            for row in members.as_array_mut().unwrap() {
+                                row["fullPath"] = row["name"].clone();
+                                row["name"] = json!(row["name"]
+                                    .as_str()
+                                    .unwrap()
+                                    .rsplit('/')
+                                    .next()
+                                    .unwrap());
+                            }
+                            json!({"items":members})
                         } else if r.method == "GET" && o.contains_key(p) {
                             o[p].clone()
                         } else if r.method == "GET"
                             && [
                                 "/mgmt/tm/asm/policies",
+                                "/mgmt/tm/ltm/node",
+                                "/mgmt/tm/ltm/virtual-address",
                                 "/mgmt/tm/ltm/pool",
                                 "/mgmt/tm/ltm/profile/server-ssl",
                                 "/mgmt/tm/ltm/virtual",
@@ -143,6 +167,12 @@ impl Fake {
                             o.get_mut(link.strip_prefix("https://localhost").unwrap())
                                 .unwrap()["active"] = json!(true);
                             json!({"id":"apply","status":"COMPLETED"})
+                        } else if r.method == "POST"
+                            && p == "/mgmt/tm/ltm/profile/client-ssl"
+                            && fail.load(Ordering::SeqCst)
+                        {
+                            status = 500;
+                            json!({})
                         } else if r.method == "POST" {
                             let name = body["name"].as_str().unwrap();
                             let path = format!("{p}/{}", util::object_ref(name).unwrap());

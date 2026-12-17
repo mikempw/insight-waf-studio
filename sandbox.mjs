@@ -17,8 +17,9 @@ export function controller(env){
     const secret=readFileSync(tokenFile,'utf8').trim();
     check(/^[!-~]{32,512}$/.test(secret),'Check the Replay token file.');
     const data=body?Buffer.from(JSON.stringify(body)):null;
+    const synchronous=['/api/guided-preflight','/api/ve-preview'].includes(path);
     const req=https.request(url,{path,agent:false,ca,rejectUnauthorized:true,minVersion:'TLSv1.2',
-      method:data?'POST':'GET',signal:AbortSignal.timeout(path==='/api/guided-preflight'?90000:8000),
+      method:data?'POST':'GET',signal:AbortSignal.timeout(synchronous?90000:8000),
       headers:{Authorization:'Bearer '+secret,'Content-Type':'application/json','Content-Length':data?.length||0}},
       res=>{
         let size=0;
@@ -31,14 +32,14 @@ export function controller(env){
         });
         res.on('end',()=>{
           try{
-            check(res.statusCode===(data&&path!=='/api/guided-preflight'?202:200),'Check controller access, TLS and session state.');
+            check(res.statusCode===(data&&!synchronous?202:200),'Check controller access, TLS and session state.');
             resolve(JSON.parse(Buffer.concat(chunks)));
           }catch{reject(Error('Controller request failed. Check controller status before retrying.'))}
         });
       });
     req.on('error',()=>reject(Error('Controller unavailable. Verify TLS and check controller state before retrying.')));
     req.end(data);
-  }),env.ALLOW_SANDBOX_TEST==='yes',url.host,env.ALLOW_GUIDED_REPLAY==='yes');
+  }),env.ALLOW_SANDBOX_TEST==='yes',url.host,env.ALLOW_GUIDED_REPLAY==='yes',env.ALLOW_VE_PROVISIONING==='yes');
 }
 function summary(s,live=false){
   check(s?.mode==='live' && s.production_applied===false,'Expected the configured isolated Replay controller in live mode.');
@@ -57,7 +58,8 @@ function summary(s,live=false){
     ready:x?.state==='ready',cleanup:x?.cleanup_verified===true,records:count(x?.records),gaps:count(x?.capture_gaps),
     retention:count(x?.seconds_left),failed:String(s.operation?.state).startsWith('failed')};
 }
-export function bridge(call,writes=false,host='sandbox',guided=false){
+export function bridge(call,writes=false,host='sandbox',guided=false,provision=false){
+  const setup=veBridge(call,provision);
   const wizard=guidedBridge(call,guided);
   const tickets=new Map();
   let inFlight=false;
@@ -73,12 +75,12 @@ export function bridge(call,writes=false,host='sandbox',guided=false){
     return {session:x.id,records:x.records,patch};
   }
   return {
-    logout(owner){tickets.delete(owner);wizard.logout(owner)},
+    logout(owner){tickets.delete(owner);wizard.logout(owner);setup.logout(owner)},
     async action(op,b,owner,valid,match){
-      if(op.startsWith('guided-')){
+      if(op.startsWith('guided-')||op.startsWith('ve-')){
         check(!inFlight,'Another controller request is pending.');
         inFlight=true;
-        try{return await wizard.action(op,b,owner,valid,match)}finally{inFlight=false}
+        try{return await (op.startsWith('ve-')?setup:wizard).action(op,b,owner,valid,match)}finally{inFlight=false}
       }
       if(op==='status')return {...summary(await call('/api/status')),host,writes};
       check(['review','test'].includes(op)&&!inFlight,'A review or test is already pending. Refresh the controller.');
@@ -207,6 +209,54 @@ function guidedBridge(call,enabled){
       const accepted=await call('/api/'+op,body);
       check(accepted.queued===true,'Check controller status before retrying.');
       return {queued:true};
+    }
+  };
+}
+
+// A review authorizes exactly one operation against the controller's local registration.
+function veBridge(call,enabled){
+  const plans=new Map();
+  return {
+    logout(owner){plans.delete(owner)},
+    async action(op,b,owner,valid){
+      check(enabled,'Sandbox setup is off. Ask your administrator to enable ALLOW_VE_PROVISIONING in the sandbox overlay.');
+      check(['ve-preview','ve-status','ve-apply'].includes(op),'Unknown setup action.');
+      const prior=plans.get(owner);
+      if(op!=='ve-status')plans.delete(owner);
+      const status=await call('/api/status'),view=summary(status);
+      check(valid(),'Sign in again.');
+      if(op==='ve-status'){
+        const phase=status.operation?.state;
+        return {busy:view.busy,failed:view.failed,phase:typeof phase==='string'&&/^ve_(recheck|cleanup|verify|create_([1-9]|1[0-2]))$/.test(phase)?phase:''};
+      }
+      check(status.busy===false&&!view.recovery&&status.source_journal===false&&
+        (!status.session||status.session.state==='purged'&&view.cleanup),
+        'Finish any active replay and resolve pending cleanup in Replay status and recovery.');
+      if(op==='ve-apply'){
+        check(prior&&prior.until>Date.now()&&prior.ticket===b.ticket&&prior.confirm===b.confirm,
+          'Preview again and type the exact VE hostname. Confirmation expires after two minutes.');
+        const {state,fingerprint,confirm}=prior;
+        const result=await call('/api/ve-apply',{state,fingerprint,confirm});
+        check(result?.queued===true,'Setup status unknown. Check the sandbox again.');
+        return {queued:true};
+      }
+      const r=await call('/api/ve-preview',{});
+      check(valid(),'Sign in again.');
+      if(r?.state==='blocked')return {state:'blocked',code:['disabled','review','config','device','capacity','parity','network','tls','conflict'].includes(r.code)?r.code:'config'};
+      const endpoint=str=>typeof str==='string'&&/^[0-9.]{7,15}:[0-9]{1,5}$/.test(str);
+      check(['create','recover','ready'].includes(r?.state)&&hex(r.fingerprint)&&
+        typeof r.hostname==='string'&&/^[A-Za-z0-9.-]{1,253}$/.test(r.hostname)&&endpoint(r.vip)&&endpoint(r.simulator)&&
+        Array.isArray(r.objects)&&r.objects.length===12&&r.objects.every(o=>
+          ['virtual','virtual-address','pool','node','profile/client-ssl','profile/server-ssl','rule'].includes(o?.type)&&
+          typeof o.name==='string'&&/^\/Common\/[\w.-]{1,255}$/.test(o.name)&&typeof o.exists==='boolean'&&
+          (r.state==='recover'||o.exists===(r.state==='ready'))),'Unexpected setup plan. Check the Replay controller version.');
+      const {state,hostname,vip,simulator}=r;
+      const out={state,hostname,vip,simulator,objects:r.objects.map(({type,name,exists})=>({type,name,exists}))};
+      if(state!=='ready'){
+        out.ticket=randomUUID();
+        plans.set(owner,{state,fingerprint:r.fingerprint,confirm:hostname,ticket:out.ticket,until:Date.now()+120000});
+      }
+      return out;
     }
   };
 }

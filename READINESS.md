@@ -1,6 +1,6 @@
-# RC.5 readiness and emergency recovery
+# RC.6 readiness and emergency recovery
 
-Use Studio 1.0.0-rc.5 with Replay 0.9.0. This release targets lab qualification of one active standalone BIG-IP and a separate active standalone sandbox VE. It blocks clustered configurations, even if they report In Sync. The controller cannot yet prove ownership and propagation of temporary objects across an HA pair. Keep production activation separate.
+Use Studio 1.0.0-rc.6 with Replay 0.10.0. This release targets lab qualification of one active standalone BIG-IP and a separate active standalone sandbox VE. It blocks clustered configurations, even if they report In Sync. The controller cannot yet prove ownership and propagation of temporary objects across an HA pair. Keep production activation separate.
 
 ## Upgrade
 
@@ -17,7 +17,7 @@ Use Studio 1.0.0-rc.5 with Replay 0.9.0. This release targets lab qualification 
 | `peak_rps` | Approved peak requests per second for the whole source virtual. Zero blocks capture. The planner uses the greater of this value and the observed rate. |
 | `max_export_mbps` | Approved export budget in decimal Mbps. The conservative admission model requires at least one 256 KiB event per second. |
 | `public_routes` | An independent list of privacy-reviewed exact host and path pairs, such as `["shop.example.test\u007c/catalog"]`. These must also be present in the source capture allowlist. Use public, stateless routes with nonsensitive headers, bodies and responses. |
-| `source_rules`, `sandbox_rules` | Maps from full rule names to lowercase SHA-256 digests of their exact UTF-8 iControl REST `apiAnonymous` strings. Review the code and dependencies before pinning. Include every attached rule. An empty source map requires no attached rules. Pin the rendered sandbox evidence rule. |
+| `source_rules`, `sandbox_rules` | Maps from full rule names to lowercase SHA-256 digests of their exact UTF-8 iControl REST `apiAnonymous` strings. Review the code and dependencies before pinning. Include every attached rule. An empty source map requires no attached rules. For a manual VE, pin the rendered sandbox evidence rule. [Wizard provisioning](PROVISIONING.md) derives this pin and verifies the managed installation on each isolation check. |
 | `sandbox_pool`, `sandbox_backend` | Dedicated VE default pool full path and one configured simulator backend. Every member must point at the controller's specific bind IP and that backend's port. Set the production collector IP and port to the controller listener. |
 | `client_ssl`, `server_ssl` | Full paths of the VE client-side and server-side TLS profiles. Both require peer certificates and CA configuration. Review key, identity, SNI, certificate chain and network ACLs independently. |
 | `cleanup_rehearsed`, `egress_reviewed` | Operator attestations. Set true after testing cleanup permissions and confirming the VE cannot reach application networks. A successful read cannot prove write permissions or firewall isolation. Revoke on credential, role, routing or topology changes. |

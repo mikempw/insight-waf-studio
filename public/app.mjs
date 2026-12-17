@@ -1,3 +1,4 @@
+import {provision} from './provision.mjs';
 import {liveReplay} from './live.mjs';
 import {wizard} from './wizard.mjs';
 import {workspace} from './workspace.mjs';
@@ -67,7 +68,7 @@ function signOut(expired=false){
   session='';sessionStorage.removeItem('studio.session');state=null;pending=null;
   $('status').textContent='Local editor';$('access').textContent='Sign in';
   for(const id of ['versions','devices','revision','activity','cases','verdict','fleetMode'])$(id).replaceChildren();
-  live.clear();browserDevices.clear();clearSandbox();traffic.clear();$('pairNames').textContent='';$('hashes').value='';
+  ve.clear();live.clear();browserDevices.clear();clearSandbox();traffic.clear();$('pairNames').textContent='';$('hashes').value='';
   if(!expired){work.clear();load(defaults());resetFile();$('file').value=''}
   invalidate();guide.signedOut(expired);
   if(expired)msg('Session expired. Save or clear your local drafts. Sign in again to reconnect devices.',true);
@@ -195,6 +196,7 @@ function metrics(parent,pairs){
 }
 const work=workspace({$,el,msg,tab,download,metrics,builder:()=>pretty(compile(current())),changed:()=>{live.clear();traffic.changed();invalidate();guide.changed()}});
 const traffic=playback({$,el,download,work,metrics});
+const ve=provision({$,el,api,secured});
 const live=liveReplay({$,el,work,api,secured,download});
 const browserDevices=devices({$,el,api,canReplace:work.permit,openCopy(raw,label){
   work.open(raw,label,raw,false);
