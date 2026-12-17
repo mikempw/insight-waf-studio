@@ -12,6 +12,7 @@ proc ic_send {handle kind payload} {
     catch {HSL::send $handle "\{\"v\":3,\"session\":\"__SESSION__\",\"kind\":\"$kind\",$payload\}\n"}
 }
 proc ic_emit {handle event req body status headers response ip pool member decision violations support} {
+    if {__GUIDED__} {set ip "";set member "";set violations "";set support ""}
     set data [format {"event":"%s","request_b64":"%s","body_b64":"%s","status":%s,"response_headers_b64":"%s","response_b64":"%s","client_ip_b64":"%s","pool_b64":"%s","member_b64":"%s","decision":"%s","violations_b64":"%s","support_b64":"%s"} $event [b64encode $req] [b64encode $body] $status [b64encode $headers] [b64encode $response] [b64encode $ip] [b64encode $pool] [b64encode $member] $decision [b64encode $violations] [b64encode $support]]
     call ic_send $handle "capture" $data
 }
@@ -26,13 +27,19 @@ when HTTP_REQUEST priority 100 {
     if { [clock seconds] >= $static::ic_deadline || [expr {rand()*100}] >= $static::ic_rate } {return}
     if { [lsearch -exact {1.0 1.1} [HTTP::version]] < 0 || [HTTP::has_responded] } {return}
     if { ![class match "[string tolower [HTTP::host]]|[HTTP::path]" equals $static::ic_allow] } {return}
-    if {__GUIDED__ && ([HTTP::uri] ne [HTTP::path] || [HTTP::header exists Authorization] || [HTTP::header exists Proxy-Authorization] || [HTTP::header exists Cookie] || [HTTP::header exists X-API-Key])} {return}
+    if {__GUIDED__} {
+        if {[HTTP::uri] ne [HTTP::path]} {return}
+        foreach ic_field [HTTP::header names] {
+            if {[regexp -nocase {auth|cookie|token|api-key|apikey|secret|password|session|credential} $ic_field]} {return}
+        }
+    }
     # Exact, case-sensitive filter. No decoding, rewriting, globbing or regex.
     if {$static::ic_uri_mode eq "path" && [HTTP::path] ne $static::ic_uri_value} {return}
     if {$static::ic_uri_mode eq "uri" && [HTTP::uri] ne $static::ic_uri_value} {return}
     set ic_budget "ir3:__SESSION__:[TMM::cmp_unit]:[clock seconds]"
+    if {__GUIDED__} {set ic_budget "ir3:__SESSION__:all:[clock seconds]"}
     table add $ic_budget 0 2 2
-    if {[table incr $ic_budget] > 20} {return}
+    if {[table incr $ic_budget] > __CAP__} {return}
     if {[catch {set ic_hsl [HSL::open -proto TCP -pool $static::ic_pool]}]} {return}
     set ic_event "[TMM::cmp_unit]:[clock clicks]:[TCP::client_port]"
     set ic_request [HTTP::request]
@@ -80,7 +87,11 @@ when HTTP_RESPONSE priority 900 {
     if {!$ic_active} {return}
     if {[clock seconds]>=$static::ic_deadline} {set ic_active 0;return}
     if {[HTTP::header exists Transfer-Encoding]} {set ic_active 0;call ic_send $ic_hsl "skip" {"reason":"chunked_response"};return}
-    if {__GUIDED__ && [HTTP::header exists Set-Cookie]} {set ic_active 0;return}
+    if {__GUIDED__} {
+        foreach ic_field [HTTP::header names] {
+            if {[regexp -nocase {auth|cookie|token|api-key|apikey|secret|password|session|credential} $ic_field]} {set ic_active 0;return}
+        }
+    }
     set ic_status [HTTP::status]
     set ic_rlen [HTTP::header value Content-Length]
     if {$ic_method eq "HEAD" || $ic_status==204 || $ic_status==304} {set ic_rlen 0}

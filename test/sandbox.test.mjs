@@ -1,3 +1,4 @@
+import ready from './readiness.cjs';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {bridge,controller} from '../sandbox.mjs';
@@ -55,10 +56,12 @@ function guided(enabled=true){
   const raw=readFileSync('samples/portal.json','utf8'),original=sha(raw);
   const g={ip:'192.0.2.8',port:443,source:'/Common/source',sandbox:'/Common/isolated',ve:'lab.test',
     routes:['shop.test|/orders'],sample:5,scope:'1'.repeat(64)};
+  const report=ready();
   const status={mode:'live',production_applied:false,guided:g,busy:false,recovery_required:false,operation:{state:'complete'}};
   const sent=[];
   const b=bridge(async(path,body)=>{
     if(path==='/api/status')return status;
+    if(path==='/api/guided-preflight')return report;
     sent.push({path,body});return {queued:true};
   },false,'controller',enabled);
   const act=(op,data={},owner='one')=>b.action('guided-'+op,{original,...data},owner,()=>true,
@@ -71,7 +74,7 @@ function guided(enabled=true){
       records:1,capture_gaps:0,seconds_left:120};
     return {session,id:session.id,run:{session:session.id,confirm:session.id.slice(-8),raw}};
   };
-  return {g,b,act,params,status,start,sent};
+  return {g,b,act,params,status,start,sent,report};
 }
 test('guided capture requires both opt-ins, device proof, bounded scope and a fresh reviewed ticket',async()=>{
   await assert.rejects(guided(false).act('status'));
@@ -117,4 +120,37 @@ test('guided replay binds both revisions and session, rejects gaps and exposes r
   assert.equal(v.verdict,'FAIL');assert(!JSON.stringify(v).includes('SECRET'));
   await assert.rejects(act('run',run));
   await act('purge',{session:id});assert.equal(sent[2].path,'/api/guided-purge');
+});
+
+test('failed or partial readiness issues no ticket and prevents start',async()=>{
+  for(const key of Object.keys(ready().checks)){
+    const {act,params,report,g,sent}=guided();
+    report.checks[key]=false;
+    const r=await act('review',params);
+    assert.equal(r.assessment.ok,false);
+    assert.equal(r.ticket,undefined);
+    await assert.rejects(act('start',{...params,confirm:g.source,ticket:'invented'}));
+    assert.equal(sent.length,0);
+  }
+  const {report,act,params}=guided();
+  delete report.checks.load;
+  await assert.rejects(act('review',params));
+});
+test('emergency stop and crash recovery are scoped to the current operation',async()=>{
+  const {start,act,sent,status,g}=guided();
+  const {id}=await start();
+  assert.equal(sent[0].body.fingerprint,ready().fingerprint);
+  status.busy=true;status.session.state='capturing';
+  await assert.rejects(act('emergency',{session:id},'another'));
+  await assert.rejects(act('emergency',{session:'old'}));
+  await act('emergency',{session:id,job:'tamper'});
+  assert.deepEqual(sent.at(-1),{path:'/api/guided-emergency',body:{job:sent[0].body.job}});
+  delete status.session;status.pending_job=sent[0].body.job;
+  await act('emergency');
+  status.busy=false;delete status.pending_job;
+  await assert.rejects(act('recover',{confirm:g.source}));
+  status.source_journal=true;
+  await assert.rejects(act('recover',{confirm:'wrong'}));
+  await act('recover',{confirm:g.source});
+  assert.deepEqual(sent.at(-1),{path:'/api/guided-recover',body:{scope:g.scope}});
 });

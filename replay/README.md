@@ -1,4 +1,4 @@
-# Insight Replay — Rust 0.8.0
+# Insight Replay — Rust 0.9.0
 
 For the Studio workflow, follow [Guided capture and replay](../GUIDED-REPLAY.md). These instructions also cover the standalone controller.
 

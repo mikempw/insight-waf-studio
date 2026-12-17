@@ -5,6 +5,7 @@ mod engine;
 mod guided;
 mod ingestion;
 mod net;
+mod readiness;
 mod replay;
 mod secure;
 mod server;
@@ -21,7 +22,7 @@ fn run() -> Result<()> {
     let args: Vec<String> = std::env::args().collect();
     let command = args.get(1).map(String::as_str).unwrap_or("help");
     if command == "help" || command == "--help" {
-        println!("Insight Replay Rust 0.8\n  insight-replay demo [base-port]\n  insight-replay serve CONFIG.json\nLinux required. Live operator token: INSIGHT_OPERATOR_TOKEN.");
+        println!("Insight Replay Rust 0.9\n  insight-replay demo [base-port]\n  insight-replay serve CONFIG.json\nLinux required. Live operator token: INSIGHT_OPERATOR_TOKEN.");
         return Ok(());
     }
     let (cfg, files, path) = if command == "demo" {
@@ -67,6 +68,9 @@ fn run() -> Result<()> {
     let ui_addr = format!("{}:{}", util::s(&cfg, "ui_bind")?, cfg["ui_port"]);
     let bind = util::s(&cfg, "bind_ip")?.to_string();
     let app = Arc::new(engine::App::new(cfg.clone(), path, token));
+    if command == "serve" && readiness::recover(&cfg).is_err() {
+        eprintln!("Source journal unresolved. Inspect recovery in Studio.");
+    }
     let mut threads = vec![
         server::listen(app.clone(), &ui_addr, ui, server::Role::Ui)?,
         server::listen(
@@ -100,6 +104,10 @@ fn run() -> Result<()> {
     }
     let a = app.clone();
     threads.push(std::thread::spawn(move || a.watchdog()));
+    if command == "serve" {
+        let monitor = app.clone();
+        std::thread::spawn(move || monitor.monitor());
+    }
     let a = app.clone();
     ctrlc::set_handler(move || {
         a.cancel();

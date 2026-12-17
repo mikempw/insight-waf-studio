@@ -23,6 +23,8 @@ pub struct Session {
     pub expires: Instant,
     pub guided: Value,
     pub capture_until: Instant,
+    ingress_window: Instant,
+    ingress_bytes: u64,
     pub plan: Value,
     pub cleanup: bool,
     pub cancelled: bool,
@@ -55,6 +57,8 @@ pub struct App {
     pub cfg: Mutex<Value>,
     pub session: Mutex<Option<Session>>,
     pub busy: AtomicBool,
+    pub pending_job: Mutex<Option<String>>,
+    pub emergency: AtomicBool,
     pub shutting: AtomicBool,
     pub status: Mutex<Value>,
     pub config_path: PathBuf,
@@ -67,6 +71,8 @@ impl App {
             cfg: Mutex::new(cfg),
             session: Mutex::new(None),
             busy: AtomicBool::new(false),
+            pending_job: Mutex::new(None),
+            emergency: AtomicBool::new(false),
             shutting: AtomicBool::new(false),
             status: Mutex::new(json!({"state":"idle"})),
             config_path: path,
@@ -85,7 +91,9 @@ impl App {
         let recovery = c["sandbox"]["recovery_marker"]
             .as_str()
             .is_some_and(|p| std::path::Path::new(p).exists());
-        json!({"guided":crate::guided::scope(&c),"mode":c["mode"],"busy":self.busy.load(Ordering::SeqCst),"operation":*self.status.lock().unwrap(),"session":self.session.lock().unwrap().as_ref().map(Session::status),"recovery_required":recovery,"baseline":c["ingestion"]["baseline"],"production_applied":false})
+        let source_journal = crate::readiness::journal(&c)
+            .is_ok_and(|p| std::path::Path::new(&p).try_exists().unwrap_or(true));
+        json!({"pending_job":*self.pending_job.lock().unwrap(),"source_journal":source_journal,"guided":crate::guided::scope(&c),"mode":c["mode"],"busy":self.busy.load(Ordering::SeqCst),"operation":*self.status.lock().unwrap(),"session":self.session.lock().unwrap().as_ref().map(Session::status),"recovery_required":recovery,"baseline":c["ingestion"]["baseline"],"production_applied":false})
     }
     pub(crate) fn idle_session(&self) -> Result<()> {
         ensure!(
@@ -102,6 +110,22 @@ impl App {
         match action {
             "guided-start" | "guided-run" | "guided-stop" | "guided-purge" => {
                 self.guided_action(action, b)
+            }
+            "guided-recover" => {
+                self.idle_session()?;
+                let cfg = self.cfg.lock().unwrap().clone();
+                ensure!(
+                    cfg["guided_replay"] == true
+                        && b["scope"] == crate::guided::scope(&cfg)["scope"],
+                    "Recovery scope changed"
+                );
+                crate::readiness::recover(&cfg)?;
+                Ok(json!({"recovered":true}))
+            }
+            "setup" | "create" | "ingest" | "recover"
+                if !self.demo() && self.cfg.lock().unwrap()["guided_replay"] == true =>
+            {
+                anyhow::bail!("Controller reserved for guided sessions")
             }
             "setup" => {
                 self.idle_session()?;
@@ -158,6 +182,10 @@ impl App {
                 Ok(self.summary())
             }
             "start" => {
+                ensure!(
+                    self.demo() || self.cfg.lock().unwrap()["guided_replay"] != true,
+                    "Use the readiness wizard"
+                );
                 self.start()?;
                 Ok(self.summary())
             }
@@ -234,6 +262,8 @@ impl App {
             events: Default::default(),
             expires: Instant::now() + Duration::from_secs(ttl),
             capture_until: Instant::now() + Duration::from_secs(capture),
+            ingress_window: Instant::now(),
+            ingress_bytes: 0,
             plan: json!({"capture_seconds":capture}),
             cleanup: true,
             cancelled: false,
@@ -247,6 +277,7 @@ impl App {
     }
     pub(crate) fn start(&self) -> Result<()> {
         let mut cfg = self.cfg.lock().unwrap().clone();
+        let mut meta = Value::Null;
         let p = {
             let mut lock = self.session.lock().unwrap();
             let x = lock.as_mut().ok_or_else(|| anyhow::anyhow!("No session"))?;
@@ -257,6 +288,8 @@ impl App {
             let duration = x.plan["capture_seconds"].as_u64().unwrap();
             x.capture_until = (Instant::now() + Duration::from_secs(duration)).min(x.expires);
             if !x.guided.is_null() {
+                meta = x.guided.clone();
+                cfg["production"]["guided_rate"] = meta["cap"].clone();
                 cfg["production"]["capture"]["allow"] = json!([x.guided["route"]]);
                 cfg["production"]["sample_percent"] = x.guided["sample_percent"].clone();
                 cfg["production"]["guided"] = json!(true);
@@ -269,6 +302,10 @@ impl App {
                         .saturating_duration_since(Instant::now())
                         .as_secs(),
             )?;
+            if !meta.is_null() {
+                ensure!(!self.emergency.load(Ordering::SeqCst), "Emergency stop");
+                crate::readiness::record(&cfg, &x.plan)?;
+            }
             x.cleanup = false;
             x.state = "setting_up".into();
             x.plan.clone()
@@ -276,7 +313,17 @@ impl App {
         let result = if self.demo() {
             Ok(())
         } else {
-            device::Device::new(&cfg["production"])?.setup(&p)
+            device::Device::new(&cfg["production"])?.setup_checked(&p, || {
+                if !meta.is_null() {
+                    crate::readiness::before_attach(&cfg, &meta)?;
+                    ensure!(
+                        !self.emergency.load(Ordering::SeqCst)
+                            && !self.shutting.load(Ordering::SeqCst),
+                        "Emergency stop"
+                    );
+                }
+                Ok(())
+            })
         };
         if result.is_err() {
             let _ = self.stop();
@@ -285,7 +332,14 @@ impl App {
             }
             return result;
         }
-        self.session.lock().unwrap().as_mut().unwrap().state = "capturing".into();
+        let mut lock = self.session.lock().unwrap();
+        let x = lock.as_mut().unwrap();
+        x.state = "capturing".into();
+        if x.cancelled || Instant::now() >= x.capture_until {
+            drop(lock);
+            self.stop()?;
+            anyhow::bail!("Capture stopped");
+        }
         Ok(())
     }
     pub fn stop(&self) -> Result<()> {
@@ -297,12 +351,20 @@ impl App {
                 return Ok(());
             }
             x.state = "stopping".into();
-            x.plan.clone()
+            let mut p = x.plan.clone();
+            p["journal"] = json!(x.guided.is_object());
+            p
         };
         let result = if self.demo() {
             Ok(())
         } else {
-            device::Device::new(&cfg["production"])?.cleanup(&p)
+            (|| -> Result<()> {
+                device::Device::new(&cfg["production"])?.cleanup(&p)?;
+                if p["journal"] == true {
+                    crate::readiness::finish(&cfg, s(&p, "sid")?)?;
+                }
+                Ok(())
+            })()
         };
         let mut lock = self.session.lock().unwrap();
         let x = lock.as_mut().unwrap();
@@ -324,6 +386,32 @@ impl App {
         if let Some(s) = self.session.lock().unwrap().as_mut() {
             s.cancelled = true;
         }
+    }
+    pub fn meter_capture(&self, bytes: usize) -> Result<()> {
+        let cfg = self.cfg.lock().unwrap();
+        let mut lock = self.session.lock().unwrap();
+        if let Some(x) = lock
+            .as_mut()
+            .filter(|x| x.guided.is_object() && x.state == "capturing")
+        {
+            if x.ingress_window.elapsed() >= Duration::from_secs(1) {
+                x.ingress_window = Instant::now();
+                x.ingress_bytes = 0;
+            }
+            x.ingress_bytes = x.ingress_bytes.saturating_add(bytes as u64);
+            if x.ingress_bytes
+                > cfg["safety"]["max_export_mbps"]
+                    .as_u64()
+                    .unwrap_or(0)
+                    .saturating_mul(125000)
+            {
+                x.cancelled = true;
+                x.capture_until = Instant::now();
+                x.stop_reason = Some("export_limit".into());
+                anyhow::bail!("Capture bandwidth limit");
+            }
+        }
+        Ok(())
     }
     pub fn ingest(&self, r: &Value, role: &str) -> Result<()> {
         let cfg = self.cfg.lock().unwrap();

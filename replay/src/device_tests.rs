@@ -288,3 +288,80 @@ fn policy_ingestion_https_roundtrip() {
     std::fs::remove_file(path).unwrap();
     std::fs::remove_dir(dir).unwrap();
 }
+
+pub(crate) fn readiness_fixture(c: &mut Value, src: &Fake, ve: &Fake) {
+    let code = "when HTTP_REQUEST { return }";
+    let evidence = "when ASM_REQUEST_DONE { return }";
+    let a = &mut c["safety"];
+    a["source_rules"] = json!({"/Common/existing":util::hash(code.as_bytes())});
+    a["sandbox_rules"] = json!({"/Common/evidence":util::hash(evidence.as_bytes())});
+    a["cleanup_rehearsed"] = json!(true);
+    a["egress_reviewed"] = json!(true);
+    a["public_routes"] = json!(["shop.example.test|/catalog"]);
+    a["peak_rps"] = json!(100);
+    a["review_until_epoch"] = json!(util::epoch() + 3600);
+    c["production"]["collector_ip"] = c["bind_ip"].clone();
+    for fake in [src, ve] {
+        let mut o = fake.objects.lock().unwrap();
+        for (path, values) in [
+            (
+                "cm/failover-status",
+                json!({"status":{"description":"ACTIVE"},"color":{"description":"green"}}),
+            ),
+            (
+                "cm/sync-status",
+                json!({"status":{"description":"Standalone"},"mode":{"description":"standalone"}}),
+            ),
+            (
+                "sys/host-info",
+                json!({"oneMinAvgSystem":{"value":9},"oneMinAvgUser":{"value":5}}),
+            ),
+            ("sys/tmm-info", json!({"oneMinAvgUsageRatio":{"value":15}})),
+            (
+                "sys/memory",
+                json!({"memoryTotal":{"value":100},"memoryUsed":{"value":42},"tmmMemoryTotal":{"value":100},"tmmMemoryUsed":{"value":30}}),
+            ),
+            (
+                "ltm/virtual/~Common~application/stats",
+                json!({"totRequests":{"value":1250}}),
+            ),
+        ] {
+            o.insert(
+                format!("/mgmt/tm/{path}"),
+                json!({"entries":{"local":{"nestedStats":{"entries":values}}}}),
+            );
+        }
+        o.insert("/mgmt/tm/cm/device-group".into(), json!({"items":[]}));
+    }
+    let vs = "/mgmt/tm/ltm/virtual/~Common~application";
+    let mut o = src.objects.lock().unwrap();
+    o.get_mut(vs).unwrap()["destination"] = json!("/Common/192.0.2.80:443");
+    o.insert(
+        "/mgmt/tm/ltm/rule/~Common~existing".into(),
+        json!({"apiAnonymous":code}),
+    );
+    let mut o = ve.objects.lock().unwrap();
+    o.insert(format!("{vs}/policies"), json!({"items":[]}));
+    let v = o.get_mut(vs).unwrap();
+    v["rules"] = json!(["/Common/evidence"]);
+    v["destination"] = json!(format!(
+        "/Common/127.0.0.1:{}",
+        c["sandbox"]["target"]["port"]
+    ));
+    v["pool"] = c["safety"]["sandbox_pool"].clone();
+    v["profiles"] = json!([{"context":"clientside","fullPath":"/Common/replay_client"},{"context":"serverside","fullPath":"/Common/replay_server"}]);
+    o.insert(
+        "/mgmt/tm/ltm/rule/~Common~evidence".into(),
+        json!({"apiAnonymous":evidence}),
+    );
+    for p in [
+        "client-ssl/~Common~replay_client",
+        "server-ssl/~Common~replay_server",
+    ] {
+        o.insert(
+            format!("/mgmt/tm/ltm/profile/{p}"),
+            json!({"peerCertMode":"require","caFile":"/Common/ca"}),
+        );
+    }
+    o.insert("/mgmt/tm/ltm/pool/~Common~isolated_simulator/members".into(),json!({"items":[{"address":"127.0.0.1","name":format!("127.0.0.1:{}",c["simulators"][0]["port"])}]}));
+}

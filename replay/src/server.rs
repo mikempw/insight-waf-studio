@@ -91,6 +91,9 @@ fn handle(
                     Err(_) => return Ok(()),
                 }
             }
+            if role == "capture" {
+                app.meter_capture(raw.len())?;
+            }
             let result = (|| {
                 let v = Secret(serde_json::from_slice(&raw)?);
                 app.ingest(&v, &role)
@@ -181,7 +184,7 @@ fn handle(
     }
     Ok(())
 }
-fn route(app: &Arc<App>, req: &net::Request) -> Result<(u16, &'static str, Vec<u8>)> {
+pub(crate) fn route(app: &Arc<App>, req: &net::Request) -> Result<(u16, &'static str, Vec<u8>)> {
     if req.method == "GET" {
         let asset = match req.path.as_str() {
             "/" => Some((
@@ -242,7 +245,42 @@ fn route(app: &Arc<App>, req: &net::Request) -> Result<(u16, &'static str, Vec<u
             .path
             .strip_prefix("/api/")
             .ok_or_else(|| anyhow::anyhow!("Unknown route"))?;
-        if action == "guided-cancel" {
+        if action == "guided-preflight" {
+            ensure!(!app.busy.swap(true, Ordering::SeqCst), "Operation pending");
+            struct Guard<'a>(&'a App);
+            impl Drop for Guard<'_> {
+                fn drop(&mut self) {
+                    self.0.busy.store(false, Ordering::SeqCst)
+                }
+            }
+            let _guard = Guard(app);
+            app.idle_session()?;
+            let config = app.cfg.lock().unwrap().clone();
+            crate::readiness::inspect(&config, &body)?
+        } else if action == "guided-emergency" {
+            let job = s(&body, "job")?;
+            ensure!(uuid_ok(job), "Unknown job");
+            let pending = app.pending_job.lock().unwrap();
+            let mut session = app.session.lock().unwrap();
+            let current = session
+                .as_mut()
+                .filter(|x| x.guided["job"] == job && x.state != "purged");
+            ensure!(
+                pending.as_deref() == Some(job) || current.is_some(),
+                "Stale stop"
+            );
+            app.emergency.store(true, Ordering::SeqCst);
+            if let Some(x) = current {
+                x.stop_reason = Some("emergency".into());
+                x.cancelled = true;
+                x.capture_until = Instant::now();
+            }
+            return Ok((
+                202,
+                "application/json",
+                serde_json::to_vec(&json!({"queued":true}))?,
+            ));
+        } else if action == "guided-cancel" {
             // The worker holds busy while replaying. Cancellation only signals
             // that exact session, leaving the worker responsible for restoration.
             let mut lock = app.session.lock().unwrap();
@@ -273,6 +311,7 @@ fn route(app: &Arc<App>, req: &net::Request) -> Result<(u16, &'static str, Vec<u
         } else {
             ensure!(
                 [
+                    "guided-recover",
                     "guided-start",
                     "guided-stop",
                     "guided-run",
@@ -294,6 +333,13 @@ fn route(app: &Arc<App>, req: &net::Request) -> Result<(u16, &'static str, Vec<u
                 !app.busy.swap(true, Ordering::SeqCst),
                 "Operation already running"
             );
+            if action == "guided-start" {
+                app.emergency.store(false, Ordering::SeqCst);
+                *app.pending_job.lock().unwrap() = body["job"]
+                    .as_str()
+                    .filter(|s| uuid_ok(s))
+                    .map(String::from);
+            }
             let a = app.clone();
             let action = action.to_string();
             app.update("running");
@@ -301,6 +347,7 @@ fn route(app: &Arc<App>, req: &net::Request) -> Result<(u16, &'static str, Vec<u
                 struct Busy(Arc<App>);
                 impl Drop for Busy {
                     fn drop(&mut self) {
+                        *self.0.pending_job.lock().unwrap() = None;
                         self.0.busy.store(false, Ordering::SeqCst);
                     }
                 }

@@ -36,7 +36,7 @@ pub fn scope(c: &Value) -> Value {
             })
         })
         .collect();
-    json!({"scope":digest(&json!([p,d["management"]["target"],d["target"],c["ingestion"]["sandbox_virtual"]])),
+    json!({"scope":digest(&json!([p,c["safety"],c["simulators"],c["bind_ip"],d["management"]["target"],d["target"],c["ingestion"]["sandbox_virtual"]])),
         "source":p["virtual"],"ip":p["management"]["target"]["ip"],"port":p["management"]["target"]["port"],
         "sandbox":c["ingestion"]["sandbox_virtual"],"ve":d["target"]["tls_name"],"routes":routes,"sample":p["sample_percent"]})
 }
@@ -63,7 +63,20 @@ pub fn check_case(case: &Value, route: &str) -> Result<()> {
             .ok_or_else(|| anyhow::anyhow!("Headers required"))?
         {
             match h[0].as_str().unwrap_or("").to_ascii_lowercase().as_str() {
-                "authorization" | "cookie" | "proxy-authorization" | "x-api-key" | "set-cookie" => {
+                key if [
+                    "auth",
+                    "cookie",
+                    "token",
+                    "api-key",
+                    "apikey",
+                    "secret",
+                    "password",
+                    "session",
+                    "credential",
+                ]
+                .iter()
+                .any(|word| key.contains(word)) =>
+                {
                     anyhow::bail!("Sensitive header")
                 }
                 "host" if request => {
@@ -97,9 +110,11 @@ impl App {
                     && b["max_records"]
                         .as_u64()
                         .is_some_and(|v| (1..=2000).contains(&v))
-                    && b["sample_percent"]
-                        .as_u64()
-                        .is_some_and(|v| (1..=plan["sample"].as_u64().unwrap_or(0)).contains(&v)),
+                    && crate::readiness::sample_units(
+                        &b["sample_percent"],
+                        plan["sample"].as_u64().unwrap_or(0)
+                    )
+                    .is_ok(),
                 "Invalid limits"
             );
             for k in ["original", "candidate_hash"] {
@@ -109,6 +124,13 @@ impl App {
                     "Invalid digest"
                 );
             }
+            let report = crate::readiness::inspect(&cfg, b)?;
+            ensure!(
+                report["ok"] == true
+                    && report["fingerprint"] == b["fingerprint"]
+                    && !self.emergency.load(std::sync::atomic::Ordering::SeqCst),
+                "Readiness changed"
+            );
             let source = policy_path(s(b, "source_id")?)?;
             let original = s(b, "original")?;
             ensure!(
@@ -127,9 +149,18 @@ impl App {
                 &source,
                 original,
             )?;
+            ensure!(
+                !self.emergency.load(std::sync::atomic::Ordering::SeqCst),
+                "Emergency stop"
+            );
             self.create(&json!({"capture_seconds":b["capture_seconds"],"ttl_seconds":900,"proposal":{"required_context":["request_http"]}}))?;
-            self.session.lock().unwrap().as_mut().unwrap().guided = json!({"job":job,"route":b["route"],"max_records":b["max_records"],"sample_percent":b["sample_percent"],"original":original,"candidate_hash":b["candidate_hash"],"scope":plan["scope"]});
-            self.start()?;
+            self.session.lock().unwrap().as_mut().unwrap().guided = json!({"job":job,"policy":report["policy"],"source_id":b["source_id"],"rules":report["rules"],"cap":report["estimate"]["cap"],"route":b["route"],"max_records":b["max_records"],"sample_percent":b["sample_percent"],"original":original,"candidate_hash":b["candidate_hash"],"scope":plan["scope"]});
+            if let Err(e) = self.start() {
+                if let Some(x) = self.session.lock().unwrap().as_mut() {
+                    x.purge();
+                }
+                return Err(e);
+            }
         } else {
             let meta = {
                 let lock = self.session.lock().unwrap();
@@ -167,6 +198,7 @@ impl App {
                             && hash(data.as_bytes()) == meta["candidate_hash"],
                         "Draft or scope changed"
                     );
+                    crate::readiness::before_replay(&cfg)?;
                     let swap = Swap::new(cfg, data, job)?;
                     self.compare(&Value::Null, Some(swap))?;
                 }
@@ -349,6 +381,7 @@ impl Swap {
         self.verify_active()
     }
     pub(crate) fn verify_active(&self) -> Result<()> {
+        crate::readiness::before_replay(&self.cfg)?;
         let path = self.candidate.as_ref().unwrap();
         ensure!(
             self.association()?.as_ref() == Some(path),

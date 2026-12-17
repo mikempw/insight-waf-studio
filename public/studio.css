@@ -277,3 +277,16 @@ header button{padding-inline:6px}
 .liveTable th{position:sticky;top:0;background:#f4f7fb}
 .liveLimits{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
 @media(max-width:550px){.liveLimits{grid-template-columns:1fr;gap:0}}
+
+.readinessSummary{display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:10px}
+.readinessSummary>div{background:#f2f5f9;padding:12px 14px;border-radius:8px}
+.readinessSummary strong{display:block;font-size:19px}
+.readinessSummary small{font-size:12px;letter-spacing:0;color:#44576d}
+.readinessChecks{margin:16px 0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 24px}
+.readinessChecks li{display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px;padding:11px 0;border-bottom:1px solid var(--line)}
+.readinessChecks b{color:#126849;background:#e5f6ef;border-radius:6px;font-size:12px;padding:3px 8px}
+.readinessChecks .blocked{grid-column:1/-1}
+.readinessChecks .blocked b{color:var(--red);background:#fff0f2}
+.readinessChecks p{margin:0;width:100%}
+#liveReplay .actions + h3,#liveReplay .actions + .actions{margin-top:16px}
+@media(max-width:650px){.readinessChecks{grid-template-columns:1fr}.readinessSummary{grid-template-columns:1fr 1fr}}

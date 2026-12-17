@@ -240,6 +240,7 @@ fn full_mtls_lifecycle() {
         *live = cfg.clone();
         live["mode"] = json!("live");
         live["guided_replay"] = json!(true);
+        crate::device_tests::readiness_fixture(&mut live, &fake, &dest);
         live["production"]["management"] = fake.management("INSIGHT_TEST_GUIDED_PROD");
         live["production"]["management"]["target"]["ip"] = json!("127.0.0.3");
         live["sandbox"]["management"] = dest.management("INSIGHT_TEST_GUIDED_VE");
@@ -259,6 +260,9 @@ fn full_mtls_lifecycle() {
     start["original"] = json!(util::hash(
         br#"{"policy":{"name":"application_waf","enforcementMode":"blocking"}}"#
     ));
+    let ready = crate::readiness::inspect(&h.app.cfg.lock().unwrap(), &start).unwrap();
+    assert_eq!(ready["ok"], true, "{ready}");
+    start["fingerprint"] = ready["fingerprint"].clone();
     h.app.action("guided-start", &start).unwrap();
     let sid = h.app.summary()["session"]["id"].clone();
     let mut control = json!({"job":job,"session":sid,"candidate":"wrong"});

@@ -1,5 +1,6 @@
 // Exercise the actual HTTP application against a loopback HTTPS BIG-IP fixture.
 // Redirect just this test process's appliance connection to the random fixture port.
+import ready from './readiness.cjs';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import https from 'node:https';
@@ -29,6 +30,9 @@ test('Studio login, trusted HTTPS device login, list, inline export, reconnect a
     for await(const c of req)data+=c;
     const body=data?JSON.parse(data):{};
     const reply=(status,obj)=>{res.writeHead(status,{'Content-Type':'application/json'});res.end(JSON.stringify(obj))};
+    if(req.url==='/api/guided-preflight'&&req.headers.authorization==='Bearer '+operator+'-controller'){
+      assert.equal(body.source_id,'A_b');assert.equal(body.raw,undefined);return reply(200,ready());
+    }
     if(req.url==='/api/status'&&req.headers.authorization==='Bearer '+operator+'-controller'){
       return reply(200,{mode:'live',production_applied:false,busy:false,recovery_required:false,
         guided:{scope:'a'.repeat(64),ip:'192.0.2.8',port:443,source:'/Common/app',sandbox:'/Common/ve',

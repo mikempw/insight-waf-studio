@@ -1,6 +1,22 @@
 {
   "mode": "live",
   "guided_replay": false,
+  "safety": {
+    "max_cpu_pct": 65,
+    "max_memory_pct": 75,
+    "max_export_mbps": 10,
+    "peak_rps": 0,
+    "public_routes": [],
+    "source_rules": {},
+    "sandbox_rules": {},
+    "sandbox_pool": "/Common/isolated_simulator",
+    "sandbox_backend": "app",
+    "client_ssl": "/Common/replay_client",
+    "server_ssl": "/Common/replay_server",
+    "cleanup_rehearsed": false,
+    "egress_reviewed": false,
+    "review_until_epoch": 0
+  },
   "bind_ip": "192.0.2.10",
   "ui_bind": "127.0.0.1",
   "ui_port": 8443,

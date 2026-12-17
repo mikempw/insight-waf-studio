@@ -31,7 +31,7 @@ pub(crate) fn attached(p: &Value, target: &str) -> bool {
         .iter()
         .any(|k| p[k].as_array().is_some_and(|a| a.contains(&json!(target))))
 }
-fn version(api: &Management) -> Result<Value> {
+pub(crate) fn version(api: &Management) -> Result<Value> {
     fn walk(v: &Value, o: &mut Value) {
         match v {
             Value::Object(m) => {
