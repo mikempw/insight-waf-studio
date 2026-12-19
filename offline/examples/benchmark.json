@@ -1,0 +1,20 @@
+{
+  "base": "#TMSH-VERSION: 17.5.1.6\nltm node /Common/orders-a { address 192.0.2.10 }\nltm node /Common/orders-b { address 192.0.2.11 }\nltm pool /Common/orders {\n    members {\n        /Common/orders-a:8080 { address 192.0.2.10 }\n        /Common/orders-b:8080 { address 192.0.2.11 }\n    }\n    monitor /Common/http\n}\nltm virtual /Common/orders-api {\n    destination /Common/198.51.100.10:80\n    ip-protocol tcp\n    pool /Common/orders\n    profiles { /Common/tcp { } }\n}\nltm virtual /Common/orders-web {\n    destination /Common/198.51.100.11:80\n    ip-protocol tcp\n    pool /Common/orders\n    profiles { /Common/tcp { } }\n}\n",
+  "target": "17.5.1.6",
+  "cases": [
+    {
+      "id": "monitor",
+      "change": "ltm pool /Common/orders { monitor /Common/tcp }"
+    },
+    {
+      "id": "conflict",
+      "change": "ltm virtual /Common/orders-web { destination /Common/198.51.100.10:80 }",
+      "expect": "FAIL"
+    },
+    {
+      "id": "tx",
+      "mode": "transaction",
+      "change": "modify ltm pool /Common/orders monitor /Common/tcp\nmodify ltm virtual /Common/orders-api pool /Common/orders"
+    }
+  ]
+}

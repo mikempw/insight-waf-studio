@@ -405,3 +405,55 @@ body[data-role=analyst] .replayTools,body[data-role=auditor] .replayTools{displa
   #resumeCreation{padding:16px}
   #resumeCreation .actions,#resumeCreation button{width:100%}
 }
+
+@media(min-width:801px){.pickGrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+#verifyDialog{width:min(1060px,96vw);max-width:96vw;max-height:94dvh;padding:0;border:0;border-radius:14px;color:var(--ink);background:#f3f6fa}
+#verifyDialog>.bar{padding:18px 24px;background:#fff;border-bottom:1px solid var(--line);flex-wrap:wrap}
+#verifyDialog h2,#verifyDialog h3{margin:0;letter-spacing:-.45px}
+#verifyDialog h2{font-size:23px}
+#verifyDialog h3{font-size:19px;margin:12px 0}
+#verifyDialog p,#verifyDialog .actions span{font-size:14px;color:#52637a;overflow-wrap:anywhere;margin:10px 0}
+#verifyDialog label{display:grid;gap:6px;margin:14px 0;font-weight:600}
+#verifyDialog :is(textarea,input){width:100%;min-width:0;font-weight:400}
+#verifyDialog textarea,#verifyDialog pre{font:13px/1.65 ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere;max-height:380px;resize:vertical}
+#verifyDialog pre{background:#edf2f8;color:#213752;padding:12px;border-radius:6px;margin:12px 0;overflow:auto}
+#verifyDialog pre:empty{display:none}
+.vbody{display:grid;grid-template-columns:minmax(0,1fr) 260px;gap:16px;padding:20px;align-items:start}
+.vmain,.vbody aside{padding:20px;background:white;border:1px solid var(--line);border-radius:10px;min-width:0}
+.vbody aside div,#vItems>div{padding:11px 0;font-size:14px;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+.vbody aside div{display:flex;justify-content:space-between;gap:10px}
+#verifyDialog .vnav{border-bottom:1px solid var(--line);gap:16px;margin-bottom:18px}
+.vnav button{padding:8px 0;border:0;border-radius:0;border-bottom:3px solid transparent}
+.vnav button[aria-pressed=true]{border-color:var(--red);color:var(--red)}
+.vbody aside button{width:100%;margin-top:16px}
+#verifyDialog [data-mark=good]{color:#09694d}
+#verifyDialog [data-mark=bad]{color:#ad102f}
+#verifyDialog [data-mark=review]{color:#895000}
+#verifyDialog details{margin:16px 0}
+#verifyDialog summary{cursor:pointer;font-weight:600}
+@media(max-width:800px){.vbody{grid-template-columns:1fr;padding:10px}.vmain,.vbody aside{padding:14px}#verifyDialog .vnav{gap:6px 14px}#verifyDialog>.bar{padding:12px}#verifyDialog h2{font-size:19px}#verifyDialog button{font-size:13px}.pickGrid{grid-template-columns:1fr}}
+#verifyClose{flex:0 0 auto;margin-left:auto}
+#verifyDialog .vbody>aside{position:sticky;top:12px}
+#verifyDialog select{max-width:100%;min-width:0}
+@media(max-width:800px){#verifyDialog .vbody>aside{position:static}}
+#configure{background:var(--ink);color:white;margin-bottom:16px}
+#configure b+span,#configure .pickArrow{color:#d7e3f2}
+#changeFlow{width:min(880px,95vw);max-width:95vw;max-height:92dvh;padding:24px;border:0;border-radius:16px;color:var(--ink)}
+#flowClose{margin-left:auto}
+#flowSteps{display:flex;gap:8px 20px;flex-wrap:wrap;margin:18px 0;color:#56647b;font-size:13px}
+#flowSteps .here{color:var(--red);font-weight:700}
+#flowHeading{font-size:24px;outline:0}
+#flowContent label{display:grid;gap:6px;margin:14px 0;font-weight:600}
+#flowContent :is(input,textarea,select){width:100%;min-width:0;font-weight:400}
+#flowContent p{color:#455970;font-size:14px}
+#flowContent pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#f4f7fb;color:#253656;max-height:330px}
+#flowContent details{margin:14px 0}
+#flowContent summary{cursor:pointer}
+#flowError{color:var(--red)}
+#flowButtons{position:sticky;bottom:-24px;background:white;padding:12px 0;border-top:1px solid var(--line)}
+.moduleGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:10px;margin:12px 0}
+.moduleGrid button{display:grid;text-align:left;gap:6px;padding:16px;background:#f6f9fc;overflow-wrap:anywhere}
+.moduleGrid button:hover{border-color:var(--red);background:white}
+.moduleGrid span{color:#586b80;font-weight:400;font-size:13px}
+.planRow{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
+.planRow strong{margin-right:auto;overflow-wrap:anywhere}

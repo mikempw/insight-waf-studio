@@ -1,0 +1,15 @@
+{
+  "policy": {
+    "name": "shop",
+    "template": {"name": "POLICY_TEMPLATE_FUNDAMENTAL"},
+    "enforcementMode": "transparent",
+    "blocking-settings": {
+      "violations": [
+        {"name":"VIOL_ATTACK_SIGNATURE","alarm":true,"block":false}
+      ]
+    },
+    "urls": [
+      {"name":"/checkout","type":"explicit","protocol":"https","performStaging":true}
+    ]
+  }
+}

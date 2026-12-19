@@ -1,0 +1,71 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync,existsSync} from 'node:fs';
+import {createHash} from 'node:crypto';
+import {trustedLab} from '../trusted.mjs';
+import {allowed} from '../access.mjs';
+const env={STUDIO_VERIFY_VE:'yes',VE_HOST:'192.0.2.52',BIND:'127.0.0.1',VE_USER:'operator',VE_PINS:'/private/pins',VE_KEY:'/private/id'};
+const base='ltm node /Common/test { address 192.0.2.12 connection-limit 10 }\n';
+const profile={ha:'Standalone',permission_probe:'read-and-discard',target:'17.5.1.6',ltm_sha256:createHash('sha256').update(base).digest('hex')};
+const change='modify ltm node /Common/test connection-limit 11',confirm='192.0.2.52';
+function mock({decision='REVIEW',rollback=true,drift=false,match=true,hash=profile.ltm_sha256}={}){
+  let valid=true;
+  const calls=[];
+  const lab=trustedLab(env,()=>valid,async a=>{
+    calls.push(a);
+    if(a[0]==='lab-probe')return {profile:{...profile,ltm_sha256:hash},status:'REVIEW',base,sent:0};
+    assert.equal(readFileSync(a[1],'utf8'),base);
+    assert.equal(readFileSync(a[2],'utf8'),change);
+    if(a[0]==='transaction')return {status:'PASS',changes:[{}],change_report:{decision},rollback_gate:{verified:rollback},generated_rollback:{matches_baseline:rollback}};
+    assert.equal(a[0],'compare-on-trusted-device');
+    assert.equal(a[3],'operator@192.0.2.52');
+    assert.equal(a.at(-1),'--transaction');
+    return {mode:'trusted-comparison',same_baseline_verified:!drift,native_verified:match,agreement:match?'BOTH_PASS':'INCONCLUSIVE',device:{status:match?'NATIVE_PASS':'NATIVE_INCONCLUSIVE',unchanged:!drift},offline:{rollback_gate:{verified:true}}};
+  });
+  return {lab,calls,expire(){valid=false}};
+}
+test('local administrator only, no arbitrary destination or unconfigured lab',async()=>{
+  for(const op of ['verify/inspect','verify/compare']){
+    for(const role of ['operator','analyst','auditor'])assert.equal(allowed(role,op,{}),false);
+    assert.equal(allowed('admin',op,{}),true);
+  }
+  for(const host of [undefined,'','example.invalid','192.0.2.52,192.0.2.53','192.0.2.300'])
+    assert.throws(()=>trustedLab({...env,VE_HOST:host},()=>true));
+  assert.throws(()=>trustedLab({...env,BIND:'0.0.0.0'},()=>true));
+  await assert.rejects(trustedLab({},()=>true).action('inspect',{},'a'));
+  const {lab,calls}=mock();
+  await assert.rejects(lab.action('inspect',{host:'other'},'a'));
+  assert.equal(calls.length,0);
+  await assert.rejects(mock({hash:'wrong'}).lab.action('inspect',{},'a'));
+});
+test('one use, session-bound confirmation and private temporary files',async()=>{
+  const {lab,calls}=mock();const {id}=await lab.action('inspect',{},'a');
+  const send=(arg={},who='a')=>lab.action('compare',{id,change,confirm,...arg},who);
+  await assert.rejects(send({},'b'));await assert.rejects(send({confirm:'other'}));await assert.rejects(send({base:'changed'}));
+  assert.equal(calls.length,1);
+  assert.equal((await send()).state,'verified');
+  await assert.rejects(send());assert.equal(calls.length,3);
+  for(const path of [calls[2][1],calls[2][2],calls[2].at(-2)])assert(!existsSync(path));
+});
+test('risk and failed reverse verification prevent native comparison',async()=>{
+  for(const opts of [{decision:'BLOCK'},{decision:'NO_CHANGE'},{rollback:false}]){
+    const {lab,calls}=mock(opts);const {id}=await lab.action('inspect',{},'a');
+    await assert.rejects(lab.action('compare',{id,change,confirm},'a'));
+    assert.equal(calls.length,2);assert(!existsSync(calls[1][1]));
+  }
+});
+test('drift, inconclusive results and expired sessions cannot pass',async()=>{
+  for(const opts of [{drift:true},{match:false},{expired:true}]){
+    const {lab,expire}=mock(opts);const {id}=await lab.action('inspect',{},'a');
+    if(opts.expired)expire();
+    const r=lab.action('compare',{id,change,confirm},'a');
+    if(opts.match===false)assert.equal((await r).state,'blocked');else await assert.rejects(r);
+  }
+});
+import {restoreDraft} from '../public/verification.mjs';
+test('policy rollback restores exact text including large integers, insertions and deletions',()=>{
+  const base='{"policy":{"name":"legacy","type":"security","opaque":123456789123456789}}\n';
+  for(const candidate of [base,base.replace('legacy','another name'),base.trim(),'{"name":"new","type":"security"}']){
+    assert.equal(restoreDraft(base,candidate).raw,base);
+  }
+});

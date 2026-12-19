@@ -1,0 +1,3 @@
+modify ltm virtual /Common/shop pool /Common/blue
+delete ltm pool /Common/green
+delete ltm node /Common/app02

@@ -1,0 +1,2 @@
+modify ltm virtual /Common/store policies add { /Common/store-routes { } }
+modify ltm virtual /Common/status destination /Common/198.51.100.20:8080

@@ -1,0 +1,10 @@
+<div id="suiteInputs" hidden>
+<div class="row">
+<p>Run up to 5,000 requests against the same configuration. Paste CSV or a JSON array, or load a local file.</p>
+<div class="controls"><button id="csvTemplate" class="link">CSV example</button><button id="jsonTemplate" class="link">JSON example</button></div>
+</div>
+<div class="code"><div class="row"><span id="suiteName">Requests · 8 MiB maximum</span><label>Load CSV or JSON<input type="file" class="file" id="suiteFile" accept=".json,.csv,application/json,text/csv"></label></div>
+<textarea id="suiteText" aria-label="Regression requests" autocomplete="off" spellcheck="false" autocapitalize="off" autocorrect="off" placeholder="id,application,source,destination,port,protocol,hostname,uri,expected_pool&#10;cart,Shop,203.0.113.9,198.51.100.10,80,tcp,shop.example.invalid,/checkout/cart,/Common/payments"></textarea>
+</div>
+<small>Required fields are source, destination, port and protocol. Add expected_pool, expected_virtual or expected_outcome for explicit checks. Exports include labels, host and path. Use synthetic data.</small>
+</div>

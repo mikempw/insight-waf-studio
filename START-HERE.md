@@ -1,0 +1,66 @@
+# Insight BIG-IP Studio RC.27 · WSL lab
+
+This is an evaluation build for Ubuntu 24.04 x86-64 in WSL2. The first goal is to compare one reversible, non-production LTM transaction against your isolated lab appliance. This release has no live appliance qualification. The packaged launcher keeps inactive imports, active deployment, controller management and fleet writes off.
+
+## Start from GitHub source
+
+Use Node 24, npm and a Rust toolchain with Cargo. From the repository root on Linux x86-64, run the following commands. The dependency installation and builds need network access or local caches. The source includes the browser worker. Runtime binaries, local credentials and appliance data are excluded.
+
+~~~bash
+npm ci --ignore-scripts
+cargo build --release --locked --manifest-path offline/Cargo.toml --bin bigip-offline
+install -Dm755 offline/target/release/bigip-offline offline/bin/linux-x86_64/bigip-offline
+cargo build --release --locked --manifest-path replay/Cargo.toml
+install -Dm755 replay/target/release/insight-replay replay/bin/insight-replay-linux-x86_64
+node --test test/*.test.mjs
+bash start-wsl.sh
+~~~
+
+To enable validation later, stop the server and follow the isolated comparison steps below. The launcher reads the single address from the dedicated host file. Check the address and fingerprints before continuing.
+
+## Start from the optional bundled archive
+
+Extract the downloaded archive into a new folder in the WSL Linux filesystem. Run these commands from the directory containing the download.
+
+~~~bash
+umask 077
+mkdir -p "$HOME/insight-tests"
+tar -xzf Insight-BIG-IP-Studio-RC27-WSL.tar.gz -C "$HOME/insight-tests"
+cd "$HOME/insight-tests/Insight-BIG-IP-Studio-RC27"
+bash start-wsl.sh
+~~~
+
+Open http://127.0.0.1:8027 in Windows. Keep this terminal open. The bundled Node 24 runtime, dependencies, replay executable, Rust CLI and embedded WebAssembly worker need no package downloads. The launcher verifies its file manifest. Use a trusted copy of the archive. The manifest is not a publisher signature. This uses separate local storage under ~/.local/share/insight-studio-rc27 and leaves prior Studio volumes alone.
+
+1. Choose **Verify changes → Try example → Verify offline**. Expect a passing TMSH transaction, verified model rollback and a risk review. Read the generated reverse commands under **Rollback**. No live result should appear.
+2. Change the last virtual server pool reference to /Common/missing and rerun. The result must block the change. Clear the example before a lab comparison.
+3. Choose **Configure a BIG-IP** for multi-module planning. Search for a product or task. An optional paste of the output from **list sys provision** adds module names and annotates levels. Missing inventory is unknown, and presence alone proves neither licensing nor authorization.
+4. Add as many changes as needed. LTM pool reassignment, monitor replacement and node connection limit generate bounded modify commands. For ASM, create or open the policy, finish its edits, then return to the plan. WAF checks cover selected JSON settings and exact draft recovery only. Review of an unknown or unsupported task blocks the whole plan. APM, DNS, AFM and other planning entries do not emit deployable configuration.
+5. Choose the intended dry run, list target labels, and optionally include a credential-free HTTPS project URL and base branch. Export the plan for review. This file contains intent, never a deployment authorization. No remote repository is contacted. Never put credentials or configuration secrets in labels, free text or repository URLs. The plan and TMSH text are held in the current tab. Save before reload. The policy wizard has its own draft recovery.
+6. Stop the server with Ctrl+C before enabling the VE option.
+
+## First isolated comparison
+
+Use a disposable, standalone LTM VE with a recovery snapshot, no production traffic or sync peers, an existing test pool with a member and an explicit simple monitor such as /Common/tcp. A blank VE, a missing original field, unsupported dependencies or no usable member can block the test. Do not create production objects for this test.
+
+The lab account must have approved Bash and tmsh access, a dedicated noninteractive SSH identity and visibility of the scoped running configuration. Local SSH agents and password prompts are disabled. Supply a known_hosts file with entries for exactly one literal IPv4 address verified against the appliance through an independent trusted channel. Keep SSH files inside the Linux filesystem, owned by your account, mode 600 or 400, with simple paths. No key or pin is included. A web UI password or TLS fingerprint cannot substitute for an SSH host key.
+
+~~~bash
+bash start-wsl.sh --lab
+~~~
+
+Enter your SSH username and the local paths. The defaults are ~/.ssh/bigip_lab and ~/.ssh/bigip_lab_known_hosts. Use absolute paths if you override them. Check the displayed host key fingerprints. Stop if they differ from the trusted record. Sign in to Studio using the temporary token printed in your WSL terminal.
+
+1. Start with a fresh Studio tab. Choose **Verify changes → Trusted VE → Inspect pinned VE**. Confirm inspection. The MCP tool requests two matching snapshots around an empty create/discard transaction and obtains a digest-matched LTM listing. This reads confidential configuration into local memory. Check the displayed build and device identity independently. The snapshot expires after ten minutes.
+2. Under **Configuration**, choose a disposable test pool and **Draft monitor test**. Check the command. This proposes the standard HTTP monitor, or TCP if HTTP is already set. It never runs automatically. You can instead paste a supported batch without transaction wrappers. The Rust adapter adds the outer controls. Use up to 50 statements and 32 KiB. See offline/LAB-GUIDE.md for the allowed grammar.
+3. **Verify offline**. Review risk, affected objects, and the **Rollback** script. Confirm it restores the exact original monitor. A review flag remains a human decision. Stop if you cannot explain it. A risk block, missing inverse or unsupported input prevents native comparison.
+4. Return to **Trusted VE** and read the exact proposal. Type the lab IP, select **Validate transaction only**, and confirm. The one-use session checks alignment again and requests native forward validation. Device logs may record command text. A private temporary file is removed on normal completion. No apply, save, sync, rollback execution or failover is requested.
+5. Under **Review**, expect BOTH_PASS, NATIVE_PASS and an unchanged observed snapshot. The risk label remains separate. Check the appliance independently for unchanged running configuration, no leftover temporary files and no active test transaction. Native acceptance is limited to this forward proposal and version. It does not establish on-device rollback, traffic behavior or complete MCPD parity.
+6. If SSH fails, output is unexpected, the session expires, a timeout occurs or state changes, stop and inspect the VE before any retry. Do not disable host verification or relax rollback. The comparison conservatively treats unrecognized nonempty success output as inconclusive. A fresh inspection is required for another comparison.
+7. Save the JSON report privately. It can include object names, proposal details and inverse commands. For troubleshooting share only the build, result codes and sanitized error. Never share a key, token, full report or raw device configuration in chat.
+
+## Scope
+
+The WSL verifier uses the Studio session, a local MCP stdio process, and an allowlisted Rust tmsh adapter. The existing offline-only Rust MCP server remains separate and cannot initiate device connections. The original policy management and replay code remains in the source tree. Legacy optional deployment paths in other configurations are outside this evaluation. Do not enable them. The WSL launcher clears inherited deployment flags and does not mount a controller or inventory. This build has no direct deployment, repository authorization or all-module device support.
+
+All checks here were run on Linux using test data. Windows port forwarding, your WSL networking and your VE remain to be checked. No live credentials were used.

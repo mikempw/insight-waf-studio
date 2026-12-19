@@ -1,0 +1,3 @@
+modify ltm pool /Common/blue members add {
+    /Common/app01:9090 { address 192.0.2.11 }
+}

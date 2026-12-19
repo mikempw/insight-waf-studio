@@ -117,6 +117,7 @@ export function wizard({$,el,api,creation,devices,revisions,signedIn,updating,wo
     const resume=button('Resume policy creation',async()=>{
       if(!recording&&!work.permit())return;
       resume.disabled=true;
+      resume.textContent='Restoring draft…';
       try{
         let device=null;
         if(draft.target&&signedIn()){
@@ -133,7 +134,7 @@ export function wizard({$,el,api,creation,devices,revisions,signedIn,updating,wo
           origin='create';work.clear();go('basics');
         }
         if(targetId&&!destination?.connected)msg('Your draft is ready. Reconnect to the saved BIG-IP at Review before deploying.');
-      }finally{resume.disabled=false}
+      }finally{resume.disabled=false;resume.textContent='Resume policy creation'}
     },'primary');
     actions.append(resume,button('Discard draft',()=>{
       if(!confirm('Discard this unfinished policy and its recovery copy in this tab?'))return;
@@ -192,7 +193,7 @@ export function wizard({$,el,api,creation,devices,revisions,signedIn,updating,wo
     }
   }
   function start(){
-    heading('What would you like to do?','Create an inactive policy, manage a BIG-IP or compare policy changes.');
+    heading('What would you like to do?','Verify a BIG-IP transaction offline, edit a WAF policy or compare traffic.');
     $('welcome').hidden=false;
     const {doc}=work.state();
     if(doc&&!isNew())line(card('Continue working'),nameOf(doc),origin==='example'?'Example draft':'Current draft in this tab',button('Resume draft',()=>go('basics')));
@@ -520,6 +521,7 @@ export function wizard({$,el,api,creation,devices,revisions,signedIn,updating,wo
   function review(){
     const {doc,original,diff,alerts,connection}=work.state();
     heading('Review and save','Download your draft or save an encrypted snapshot to continue later. No production policy has been activated.');
+    if(doc.policy)line(card('Change verification'),'Check this draft with BIG-IP configuration','Use the current policy and optional TMSH commands. No device connection required.',button('Verify changes',()=>$('openVerify').click()));
     const creating=origin==='new'&&!!doc.policy;
     if(creating){
       heading('Review your new policy','Download the draft or deploy it inactive. No virtual server, pool or replay controller is needed.');

@@ -1,0 +1,6 @@
+id,application,source,destination,port,protocol,hostname,uri,expected_pool
+health,Status,203.0.113.8,198.51.100.20,80,tcp,status.example.invalid,/health,/Common/web
+cart,Shop,203.0.113.9,198.51.100.10,80,tcp,shop.example.invalid,/checkout/cart,/Common/payments
+receipt,Shop,203.0.113.10,198.51.100.10,80,tcp,shop.example.invalid,/checkout/receipt,
+home,Shop,203.0.113.11,198.51.100.10,80,tcp,shop.example.invalid,/,/Common/web
+browse,Catalog,203.0.113.12,198.51.100.30,80,tcp,catalog.example.invalid,/products,

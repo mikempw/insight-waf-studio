@@ -1,0 +1,2 @@
+modify ltm pool /Common/orders monitor /Common/http
+modify ltm pool /Common/orders members add { /Common/orders-b:8080 { address 192.0.2.11 } }

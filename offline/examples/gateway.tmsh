@@ -1,0 +1,4 @@
+modify ltm virtual /Common/shop profiles add {
+    /Common/http2 { context clientside }
+    /Common/serverssl { context serverside }
+} serverssl-use-sni enabled

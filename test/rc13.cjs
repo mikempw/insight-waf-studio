@@ -117,6 +117,7 @@ const assert=require('node:assert/strict');
     assert(await page.isVisible('#sources'));
     assert.match(await page.innerText('#resumeCreation'),/Protection/);
     await resume();
+    await page.locator('#stepLabel').filter({hasText:'STEP 3 OF 4'}).waitFor();
     assert.equal(await page.innerText('#stepLabel'),'STEP 3 OF 4');
     assert.match(await page.innerText('#guideBody'),/api\/orders/);
     await next();

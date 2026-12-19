@@ -1,3 +1,4 @@
+import {labClient} from './lab-client.mjs';
 import {openRevisions,manageInactive} from './revisions.mjs';
 import {createInactive} from './inactive.mjs';
 import {stagingTarget} from './compatibility.mjs';
@@ -77,7 +78,9 @@ const sourceDevices=connector({
   read:()=>db.sources??[],
   write:sources=>update(next=>{next.sources=sources})
 });
+const trusted=labClient(env,owner=>validSession(owner)&&audit.healthy()&&!storageFailed);
 function revoke(owner){
+  trusted.discard(owner);
   sessions.delete(owner);
   for(const [id,ticket] of approvals)if(ticket.owner===owner)approvals.delete(id);
   sourceDevices.logout(owner);sandbox?.logout(owner);
@@ -100,13 +103,17 @@ function state({user,role}){
   const stageAllowed=allowed(role,'stage');
   const identity={user,role,mode:access.mode,audit:allowed(role,'audit/report')};
   if(role==='auditor')return {identity,demo,enabled:false,workEnabled:false,versions:[],activity:[],devices:[]};
-  return {identity,demo,allowUpdate:allowUpdate&&role==='admin',allowCreate:allowCreate&&allowed(role,'bigip/create-inactive'),requireTest,approvedHosts:role==='admin'?management?.map(t=>t.host)??[]:[],enabled:enabled&&stageAllowed,workEnabled:workEnabled&&stageAllowed,staging,testing,versions:db.versions,activity:db.activity,
+  return {identity,demo,verifyHost:role==='admin'?trusted.host:null,allowUpdate:allowUpdate&&role==='admin',allowCreate:allowCreate&&allowed(role,'bigip/create-inactive'),requireTest,approvedHosts:role==='admin'?management?.map(t=>t.host)??[]:[],enabled:enabled&&stageAllowed,workEnabled:workEnabled&&stageAllowed,staging,testing,versions:db.versions,activity:db.activity,
     devices:devices.map(({id,host,site,group})=>({id,host,site,group,current:demo?db.simulated[id]:undefined}))};
 }
 function reviewDigest(){
   return sha(JSON.stringify([db.findings??[],db.mappings??[]]));
 }
 async function action(path,b,owner,who) {
+  if(path==='/api/verify/inspect'||path==='/api/verify/compare'){
+    check(owner&&sessions.get(owner)===who&&who.role==='admin','Sign in to the local Studio first.');
+    return trusted.action(path.slice('/api/verify/'.length),b,owner);
+  }
   if(path==='/api/cve/status')return {...dashboard(db,nvdOnline),reviewDigest:reviewDigest(),mappings:db.mappings??[],mappingDigest:sha(JSON.stringify(db.mappings??[]))};
   if(path==='/api/cve/mappings'){
     check(b.previous===sha(JSON.stringify(db.mappings??[])),'Reference list changed. Refresh the review first.');
@@ -241,7 +248,7 @@ async function action(path,b,owner,who) {
     return {results,hash:p.hash};
   } finally {staging=false}
 }
-const assets=new Map(['index.html','revisions.mjs','coverage.mjs','protection.mjs','cve.mjs','setup.mjs','studio.css','app.mjs','devices.mjs','policy.mjs','import.mjs','workspace.mjs','catalog.mjs','document.mjs','checkpoint.mjs','creation-draft.mjs','traffic.mjs','playback.mjs','wizard.mjs','entities.mjs','comparison.mjs','live.mjs','provision.mjs','reports.mjs'].map(f=>[
+const assets=new Map(['index.html','verification.mjs','change-wizard.mjs','offline-worker.js','revisions.mjs','coverage.mjs','protection.mjs','cve.mjs','setup.mjs','studio.css','app.mjs','devices.mjs','policy.mjs','import.mjs','workspace.mjs','catalog.mjs','document.mjs','checkpoint.mjs','creation-draft.mjs','traffic.mjs','playback.mjs','wizard.mjs','entities.mjs','comparison.mjs','live.mjs','provision.mjs','reports.mjs'].map(f=>[
   f==='index.html'?'/':'/'+f,{data:readFileSync('public/'+f),mime:f.endsWith('html')?'text/html':f.endsWith('css')?'text/css':'text/javascript'}
 ]));
 assets.get('/').data=Buffer.from(assets.get('/').data.toString().replace('<html lang="en">','<html lang="en" data-auth="'+access.mode+'">'));
@@ -272,6 +279,7 @@ const server=http.createServer(async(req,res)=>{
   if(access.enterprise)res.setHeader('Strict-Transport-Security','max-age=31536000');
   const asset=assets.get(req.url);
   if(req.method==='GET' && asset){
+    if(req.url==='/offline-worker.js')res.setHeader('Content-Security-Policy',"default-src 'none'; script-src 'wasm-unsafe-eval'; connect-src 'none'");
     res.writeHead(200,{'Content-Type':asset.mime+'; charset=utf-8'});
     return res.end(asset.data);
   }
@@ -357,6 +365,6 @@ server.maxConnections=64;
 server.maxRequestsPerSocket=250;
 server.keepAliveTimeout=5000;
 server.listen(port,env.BIND||'127.0.0.1',()=>{
-  console.log('Insight WAF Studio • http://localhost:'+port+' • '+(demo?'simulated fleet':enabled?'device staging enabled':'review only'));
+  console.log('Insight BIG-IP Studio • http://localhost:'+port+' • '+(demo?'simulated fleet':enabled?'device staging enabled':'review only'));
   if(access.temporary) console.log('Temporary operator token: '+access.temporary);
 });

@@ -1,3 +1,5 @@
+import {changeWizard} from './change-wizard.mjs';
+import {verification} from './verification.mjs';
 import {cveReview} from './cve.mjs';
 import {firstRun} from './setup.mjs';
 import {reports} from './reports.mjs';
@@ -99,6 +101,7 @@ function secured(fn){
 click('close',()=>{pending=null;$('token').value='';$('login').close()});
 $('login').oncancel=()=>{pending=null;$('token').value=''};
 function signOut(expired=false){
+  changeFlow.clear();verifier.clear();
   delete document.body.dataset.role;$('status').title='';
   cves.clear();setup.clear();$('approvedHosts').replaceChildren();$('setupStart').hidden=false;
   reporting.clear();$('openReports').hidden=true;
@@ -232,7 +235,7 @@ function metrics(parent,pairs){
     const card=el('div');card.append(el('small',title),el('strong',String(total)));parent.append(card);
   }
 }
-const work=workspace({$,el,msg,tab,download,metrics,builder:()=>pretty(compile(current())),changed:()=>{live.clear();traffic.changed();invalidate();guide.changed()}});
+const work=workspace({$,el,msg,tab,download,metrics,builder:()=>pretty(compile(current())),changed:()=>{verifier.invalidate();live.clear();traffic.changed();invalidate();guide.changed()}});
 const traffic=playback({$,el,download,work,metrics});
 const ve=provision({$,el,api,secured});
 const live=liveReplay({$,el,work,api,secured,download});
@@ -374,6 +377,8 @@ const cves=cveReview({$,el,api,secured,download,work,role:()=>state?.identity?.r
   reviewDraft:()=>guide.reviewDraft()});
 const setup=firstRun({$,el,api,secured,download});
 const guide=wizard({$,el,api,revisions,signedIn:()=>!!session,updating:()=>state?.allowUpdate,creation:()=>state?.allowCreate,devices:browserDevices,work,traffic,live,show,secured,msg,invalidate,staging:()=>state?.demo,required:()=>state?.requireTest});
+const verifier=verification({$,work,download,api,secured,host:()=>state?.verifyHost});
+const changeFlow=changeWizard({$,el,work,verifier,download});
 load(defaults());guide.start();
 if(session)refresh().catch(()=>signOut(true));
 
