@@ -1,4 +1,6 @@
-# Insight WAF Policy Studio 1.0.0-rc.14.1
+# Insight BIG-IP Studio RC.27
+
+Start with [the WSL lab guide](START-HERE.md) and [the multi-module design](WORKFLOW.md). The evaluation launcher is validation-only. The earlier WAF release notes below describe separate optional device-write modes outside this test.
 
 Release candidate for BIG-IP ASM and Advanced WAF. The Docker build includes the Node 24 service, locked schema validation dependencies and Rust 0.15.0 controller. For source tests run npm ci --ignore-scripts first. This is an independent tool. It does not require an Insight instance. Use an isolated lab for device validation. See [Release checks](RELEASE-CHECKS.md) for evidence and outstanding work.
 

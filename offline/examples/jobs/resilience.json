@@ -1,0 +1,7 @@
+{
+  "operation": "resilience",
+  "base": "#TMSH-VERSION: 17.5.1.6\nltm node /Common/orders-a { address 192.0.2.10 }\nltm node /Common/orders-b { address 192.0.2.11 }\nltm pool /Common/orders {\n    members {\n        /Common/orders-a:8080 { address 192.0.2.10 }\n        /Common/orders-b:8080 { address 192.0.2.11 }\n    }\n    monitor /Common/http\n}\nltm virtual /Common/orders-api {\n    destination /Common/198.51.100.10:80\n    ip-protocol tcp\n    pool /Common/orders\n    profiles { /Common/tcp { } }\n}\nltm virtual /Common/orders-web {\n    destination /Common/198.51.100.11:80\n    ip-protocol tcp\n    pool /Common/orders\n    profiles { /Common/tcp { } }\n}\n",
+  "network": "net route /Common/internet {\n    network default\n    gw 203.0.113.254\n}\nnet route /Common/backend {\n    network 192.0.2.0/24\n    gw 203.0.113.1\n}\n",
+  "flow": "{\n  \"source\": \"203.0.113.25\",\n  \"destination\": \"198.51.100.10\",\n  \"port\": 80,\n  \"protocol\": \"tcp\",\n  \"hostname\": \"shop.example.invalid\",\n  \"uri\": \"/checkout/cart\"\n}\n",
+  "down": "/Common/orders-b:8080"
+}

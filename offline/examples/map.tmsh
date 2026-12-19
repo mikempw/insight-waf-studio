@@ -1,0 +1,2 @@
+modify ltm node /Common/core01 connection-limit 800
+modify ltm virtual /Common/accounts pool /Common/accounts-private

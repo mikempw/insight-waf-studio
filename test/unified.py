@@ -1,0 +1,89 @@
+"""Local integration fixture. No live BIG-IP, keys or network outside loopback."""
+from pathlib import Path
+import tempfile,subprocess,os,json,secrets,time
+from playwright.sync_api import sync_playwright
+with tempfile.TemporaryDirectory() as tmp,sync_playwright() as pw:
+ token=secrets.token_hex(24);path=Path(tmp)/'token';path.write_text(token)
+ env=dict(PATH=os.environ['PATH'],HOME=tmp,BIND='127.0.0.1',PORT='8037',STUDIO_DATA=tmp,TOKEN_FILE=str(path),STUDIO_VERIFY_VE='yes',VE_HOST='192.0.2.52',VE_USER='fixture',VE_PINS='/test/no-pins',VE_KEY='/test/no-identity')
+ node='./runtime/node' if Path('runtime/node').exists() else 'node'
+ proc=subprocess.Popen([node,'--require','./test/verify-fixture.cjs','server.mjs'],env=env)
+ try:
+  b=pw.chromium.launch(executable_path=os.environ['BROWSER'])
+  p=b.new_page(viewport={'width':1280,'height':900});p.set_default_timeout(7000)
+  errors=[];calls=[]
+  p.on('pageerror',lambda e:errors.append(str(e)))
+  p.on('console',lambda m:print(m.text[:250]) if m.type=='error' else None)
+  p.on('dialog',lambda d:d.accept())
+  p.on('request',lambda r:calls.append(r.url) if '/api/' in r.url else None)
+  import urllib.request
+  for _ in range(60):
+   try:
+    urllib.request.urlopen('http://127.0.0.1:8037/readyz',timeout=1).close();break
+   except OSError:time.sleep(.1)
+  p.goto('http://127.0.0.1:8037/')
+  def click(id):p.click('#'+id)
+  def tab(id):p.click('[data-v="v'+id+'"]')
+  def run():
+   click('vRun');p.wait_for_selector('#vRun:enabled');print(p.inner_text('#vState'),p.inner_text('#vTx'),p.inner_text('#vBack'),p.inner_text('#vRisk'),p.inner_text('#vWaf'))
+  click('configure')
+  def flow(name):p.locator('#changeFlow').get_by_role('button',name=name,exact=True).click()
+  def field(name,value):p.locator('#flowContent').get_by_role('textbox',name=name).fill(value)
+  p.locator('#flowContent button').filter(has_text='LTM ·').first.click()
+  field('Virtual server','/Common/shop');field('New default pool','/Common/green')
+  flow('Add to change plan');flow('Continue to dry run');flow('Choose targets');flow('Repository');flow('Review plan')
+  flow('Open verifier');assert p.input_value('#vBatch')=='modify ltm virtual /Common/shop pool /Common/green'
+  click('vClear');click('verifyClose')
+  click('configure');flow('Modules')
+  p.locator('#flowContent button').filter(has_text='APM ·').first.click()
+  field('Object or service','/Common/access');field('Desired change','Update profile')
+  flow('Add to change plan');flow('Continue to dry run');flow('Choose targets');flow('Repository')
+  field('Repository URL','https://git.example/team/config')
+  flow('Review plan');assert p.get_by_text('Open verifier',exact=True).count()==0
+  with p.expect_download() as d:flow('Export plan')
+  plan=json.loads(d.value.path().read_text())
+  assert plan['status']=='BLOCKED' and len(plan['changes'])==2 and plan['rollbackRequired'] and plan['repository']['provider']=='GitHub'
+  flow('Clear plan')
+  click('openVerify');click('vSample');run()
+  assert p.inner_text('#vTx')=='PASS' and p.inner_text('#vBack')=='Verified',p.inner_text('#vItems')
+  tab('Undo');assert 'delete ltm pool /Common/green' in p.inner_text('#vScript')
+  with p.expect_download() as d:click('vSaveUndo')
+  assert 'pool /Common/blue' in d.value.path().read_text()
+  tab('Config');sample=p.input_value('#vBatch')
+  click('verifyClose');click('openVerify');assert p.input_value('#vBatch')==sample
+  p.fill('#vBatch',sample.replace('shop pool /Common/green','shop pool /Common/missing'))
+  assert p.is_disabled('#vSave') and p.is_disabled('#vSaveUndo')
+  run();assert p.inner_text('#vState')=='Change blocked'
+  tab('Config');p.fill('#vBatch','create ltm pool /Common/empty monitor /Common/tcp')
+  run();assert p.inner_text('#vRisk')=='BLOCK' and p.inner_text('#vState')=='Change blocked'
+  tab('Config');click('vClear');p.set_input_files('#vFile','offline/examples/bigip.conf')
+  p.wait_for_selector('#vRun:enabled');assert 'objects' in p.inner_text('#vBaseline')
+  click('vClear')
+  for w in [360,390,800,1280]:
+   p.set_viewport_size({'width':w,'height':850})
+   for section in ['Config','Policy','Undo','Review','Lab']:
+    tab(section)
+    assert p.eval_on_selector('#verifyDialog','d=>d.scrollWidth<=d.clientWidth+1'),(w,section)
+  assert not calls,calls
+  click('vInspect');p.fill('#token',token);click('connect')
+  p.wait_for_selector('#vPropose');click('vPropose');p.wait_for_selector('#vRun:enabled')
+  assert p.input_value('#vBatch')=='modify ltm pool /Common/blue monitor /Common/http'
+  run();tab('Lab');assert p.is_visible('#vIP')
+  p.fill('#vIP','192.0.2.51');assert p.is_disabled('#vSend')
+  p.fill('#vIP','192.0.2.52');click('vSend')
+  p.wait_for_selector('#vRun:enabled');assert p.inner_text('#vNative')=='Validated',p.inner_text('#vResult')
+  assert p.is_hidden('#vSend')
+  tab('Review')
+  with p.expect_download() as d:click('vSave')
+  r=json.loads(d.value.path().read_text())
+  assert r['device']['unchanged'] and r['device']['state']=='verified'
+  assert r['device']['proposal']==r['tx']['change_report']['sha256']['proposal']
+  tab('Config');click('vClear');click('verifyClose');click('chooseDemo')
+  p.click('#guideActions .primary');p.click('#guideActions .primary');p.click('#guideActions .primary')
+  p.locator('#guideBody button').filter(has_text='Verify changes').click()
+  click('vSample');run();assert p.inner_text('#vWaf')!='No draft'
+  tab('Policy');assert 'name' in json.loads(p.text_content('#vJSON')).get('policy',json.loads(p.text_content('#vJSON')))
+  assert not errors,errors
+  print('Unified offline batch, risk block, rollback, wizard and authenticated VE fixture passed.')
+  b.close()
+ finally:
+  proc.terminate();proc.wait(timeout=5)

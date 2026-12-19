@@ -1,0 +1,24 @@
+.flowForm{margin-bottom:18px;padding:15px 21px}
+.flowForm .row label{display:flex;align-items:center;gap:8px;cursor:pointer;font-weight:650}
+#flowEnabled{accent-color:#b72036;width:16px;height:16px;margin:0}
+#flowInputs p{font-size:13px;margin-top:7px}
+#flowFields{margin:14px 0 8px;padding:0;border:0;min-inline-size:0;display:grid;gap:10px 14px;grid-template-columns:1.2fr 1.2fr .78fr 1fr}
+#flowFields label{font-size:12px;font-weight:600;min-width:0}
+#flowFields input,#flowFields select{width:100%;color:#233849;background:white;border:1px solid #cfd6df;border-radius:7px;padding:8px 10px;font:13px ui-monospace,monospace;margin-top:4px;height:37px}
+#flowFields input:disabled{background:#eef1f5;color:#86919e}
+.flowURI{grid-column:span 2}
+#flowResult{font-size:13px;padding:14px 0 8px;overflow-wrap:anywhere;border-top:1px solid #dbe2e9}
+#flowResult .row{gap:6px;margin-bottom:6px}
+#flowResult h3{margin:0}
+.flowLabel{color:#225a7e;background:#e7f2fb;font-weight:650;border-radius:5px;padding:4px 8px;font-size:12px}
+.flowLabel[data-review=true],.flowWarn{background:#fff3db;color:#73460b}
+.flowTable{margin:10px 0;width:100%;table-layout:fixed;border-collapse:collapse;line-height:1.45}
+.flowTable th,.flowTable td{padding:8px 6px;border-bottom:1px solid #dce3ec;text-align:left;vertical-align:top;font-size:12px;white-space:pre-line}
+.flowTable th{color:#475b72;font-weight:600}.flowTable tr>*:first-child{width:25%}
+.flowTable thead{background:#f0f4f7}.flowTable tr.changed td:last-child{color:#0d5464;background:#e5f5f4;font-weight:650}
+#flowResult details{margin:10px 0;padding:9px 11px;border:1px solid #dce3ec;border-radius:7px}
+#flowResult summary{font-weight:600;cursor:pointer;color:#28496a}#flowResult details p{margin-top:6px}
+#flowResult .flowWarn{padding:8px;border-radius:7px;margin:6px 0}
+#flowResult>small{display:block;margin-top:9px}
+@media(max-width:760px){#flowFields{grid-template-columns:1fr 1fr}.flowURI{grid-column:span 1}.flowForm{padding:14px}}
+@media(max-width:470px){.flowURI,#flowFields label:last-child{grid-column:span 2}.flowTable th,.flowTable td{padding:7px 4px}}

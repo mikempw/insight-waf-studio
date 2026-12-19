@@ -1,0 +1,683 @@
+use crate::parser::*;
+use serde_json::{json, Value};
+use std::{
+    collections::{BTreeMap as Map, BTreeSet as Set},
+    net::IpAddr,
+};
+pub type Graph = Map<String, Set<String>>;
+pub struct Results {
+    pub issues: Vec<Value>,
+    pub total: usize,
+    pub fail: bool,
+    pub edges: Graph,
+    pub ssl_profiles: Vec<Value>,
+    pub(crate) evidence: Map<String, crate::coverage::Evidence>,
+}
+impl Results {
+    pub(crate) fn issue(
+        &mut self,
+        k: &str,
+        src: &str,
+        line: usize,
+        code: &str,
+        msg: &str,
+        fail: bool,
+    ) {
+        if !k.is_empty() {
+            let ev = self.evidence.entry(k.to_owned()).or_default();
+            if ev.source.is_empty() {
+                ev.source = src.to_string();
+                ev.line = line
+            }
+            ev.causes.insert(code.to_owned());
+        }
+        self.total += 1;
+        self.fail |= fail;
+        if self.issues.len() < 500 {
+            let mut finding = json!({"level":if fail{"FAIL"}else{"REVIEW"},"object":k,"source":src,"line":line,"code":code,"message":msg});
+            match code {
+                "LISTENER_CONFLICT" => {
+                    finding["f5_reference"] =
+                        json!({"message_id":"01070333","document":"K000164107"})
+                }
+                "SNI_MISSING_DEFAULT" => {
+                    finding["f5_reference"] =
+                        json!({"message_id":"0107149c","document":"BIG-IP Log Messages Reference"})
+                }
+                "VERSION_SNI_GATEWAY" => finding["f5_reference"] = json!({"bug_id":"2199469"}),
+                _ => {}
+            }
+            self.issues.push(finding)
+        }
+    }
+}
+pub(crate) fn absolute(s: &str) -> bool {
+    s.starts_with('/')
+        && s[1..].contains('/')
+        && s.len() < 512
+        && s[1..].split('/').all(|p| {
+            !p.is_empty()
+                && p != ".."
+                && p != "."
+                && p.bytes()
+                    .all(|c| c.is_ascii_alphanumeric() || b"_.-:%".contains(&c))
+        })
+}
+fn literal(s: &str) -> bool {
+    let (ip, rd) = s.split_once('%').map_or((s, "0"), |(i, r)| (i, r));
+    ip.parse::<IpAddr>().is_ok() && rd.parse::<u16>().is_ok()
+}
+pub(crate) fn endpoint(s: &str) -> Result<(&str, u16), (&'static str, &'static str, bool)> {
+    let sep = if s.matches(':').count() > 1 { '.' } else { ':' };
+    let Some((host, port)) = s.rsplit_once(sep) else {
+        return Err(("ENDPOINT", "Expected a host and service port.", false));
+    };
+    if host.is_empty() {
+        return Err(("ENDPOINT", "Missing endpoint host.", true));
+    }
+    let p = match port {
+        "any" => 0,
+        "http" => 80,
+        "https" => 443,
+        _ if !port.is_empty() && port.bytes().all(|c| c.is_ascii_digit()) => port
+            .parse::<u16>()
+            .map_err(|_| ("PORT", "Numeric port must be in 0..65535.", true))?,
+        _ => {
+            return Err((
+                "SERVICE",
+                "Unknown or absent service name. Use a numeric port.",
+                false,
+            ))
+        }
+    };
+    Ok((host, p))
+}
+pub(crate) fn pairs<'s, 'a>(
+    items: &'s [Tok<'a>],
+) -> impl Iterator<Item = (&'s Tok<'a>, Option<&'s [Tok<'a>]>)> {
+    let mut it = items.iter().peekable();
+    std::iter::from_fn(move || {
+        let t = it.next()?;
+        let nested = if it.peek().is_some_and(|n| n.group.is_some()) {
+            it.next()?.group.as_deref()
+        } else {
+            None
+        };
+        Some((t, nested))
+    })
+}
+pub(crate) fn stock(kind: &str, name: &str) -> bool {
+    let Some(x) = name.strip_prefix("/Common/") else {
+        return false;
+    };
+    match kind {
+        "ltm persistence" => matches!(x, "cookie" | "source_addr"),
+        "ltm profile" => matches!(
+            x,
+            "tcp"
+                | "udp"
+                | "http"
+                | "http2"
+                | "fastL4"
+                | "clientssl"
+                | "serverssl"
+                | "oneconnect"
+                | "httpcompression"
+                | "websecurity"
+                | "stream"
+                | "tcp-lan-optimized"
+                | "tcp-wan-optimized"
+                | "f5-tcp-progressive"
+                | "f5-tcp-mobile"
+                | "f5-tcp-lan"
+                | "f5-tcp-wan"
+        ),
+        "ltm monitor" => matches!(
+            x,
+            "tcp" | "http" | "https" | "gateway_icmp" | "tcp_half_open" | "udp" | "icmp" | "inband"
+        ),
+        _ => false,
+    }
+}
+fn member_fields(s: &[Tok<'_>], source: &'static str, check: bool) -> (Option<String>, bool) {
+    let (f, repeated) = fields(s, source);
+    let unmodeled = check
+        && (repeated
+            || f.iter().any(|(k, v)| match (*k, v.val()) {
+                ("address" | "description", Some(_)) => false,
+                (
+                    "session",
+                    Some("user-enabled" | "user-disabled" | "monitor-enabled" | "monitor-disabled"),
+                ) => false,
+                ("state", Some("user-up" | "user-down" | "up" | "down")) => false,
+                ("connection-limit" | "priority-group" | "ratio", Some(n)) => {
+                    n.parse::<u32>().is_err()
+                }
+                _ => true,
+            }));
+    (
+        f.get("address").and_then(Field::val).map(String::from),
+        unmodeled,
+    )
+}
+fn val<'a>(o: &Obj<'a>, k: &str) -> Option<&'a str> {
+    o.fields.get(k)?.val()
+}
+pub fn check(state: &Db, changed: &Set<String>, removed: &Set<String>, all: bool) -> Results {
+    let mut r = Results {
+        issues: vec![],
+        total: 0,
+        fail: false,
+        edges: Map::new(),
+        ssl_profiles: vec![],
+        evidence: Default::default(),
+    };
+    let mut lookup = Map::new();
+    let removed_types: Set<String> = removed
+        .iter()
+        .filter_map(|s| {
+            for prefix in ["ltm profile ", "ltm monitor ", "ltm persistence "] {
+                if s.starts_with(prefix) {
+                    return s.rsplit_once(' ').map(|(_, n)| format!("{prefix}{n}"));
+                }
+            }
+            None
+        })
+        .collect();
+    let mut nodes = Map::<String, String>::new();
+    crate::listeners::check(&mut r, state, changed, all);
+    for (k, o) in state {
+        for prefix in ["ltm profile", "ltm monitor", "ltm persistence"] {
+            if o.kind.starts_with(&format!("{prefix} ")) {
+                lookup.insert(format!("{prefix} {}", o.name), k.as_str());
+            }
+        }
+        if o.kind == "ltm node" {
+            if let Some(a) = val(o, "address") {
+                nodes.insert(o.name.clone(), a.into());
+            }
+        }
+    }
+    for o in state.values().filter(|x| x.kind == "ltm pool") {
+        if let Some(list) = o.fields.get("members").and_then(Field::list) {
+            for (t, b) in pairs(list) {
+                if let Ok((n, _)) = endpoint(t.word) {
+                    if let Some(a) = member_fields(b.unwrap_or_default(), o.source, false).0 {
+                        nodes.entry(n.into()).or_insert(a);
+                    }
+                }
+            }
+        }
+    }
+    for (k, o) in state {
+        let active = all || changed.contains(k);
+        let virtual_ = o.kind == "ltm virtual";
+        let pool = o.kind == "ltm pool";
+        let node = o.kind == "ltm node";
+        macro_rules! issue {
+            ($f:expr,$code:expr,$msg:expr,$bad:expr) => {
+                if active {
+                    r.issue(k, $f.source, $f.line, $code, $msg, $bad)
+                }
+            };
+        }
+        if !(virtual_ || pool || node) {
+            if crate::extended::structured(&o.kind) || o.kind == "ltm rule" {
+                continue;
+            }
+            if active {
+                r.issue(
+                    k,
+                    o.source,
+                    o.line,
+                    "OPAQUE",
+                    "Object is indexed only. Its body requires separate validation.",
+                    false,
+                )
+            }
+            continue;
+        }
+        if !absolute(&o.name) {
+            issue!(o, "NAME", "Use a fully qualified /Partition/name.", false)
+        }
+        if o.repeated {
+            issue!(
+                o,
+                "FIELD_REPEAT",
+                "Repeated field or unsupported block syntax.",
+                false
+            )
+        }
+        if node && !o.fields.contains_key("address") {
+            issue!(
+                o,
+                "NODE_ADDRESS",
+                "No literal address available. Check FQDN or inherited settings.",
+                false
+            )
+        }
+        if virtual_ {
+            let modes = ["ip-forward", "l2-forward", "dhcp-relay", "reject"];
+            if modes.iter().filter(|m| o.fields.contains_key(**m)).count() > 1 {
+                issue!(
+                    o,
+                    "VIRTUAL_MODES",
+                    "Conflicting virtual modes. Choose only one forwarding, relay or reject mode.",
+                    true
+                )
+            }
+            if o.fields.contains_key("enabled") && o.fields.contains_key("disabled") {
+                issue!(o, "STATE", "Both enabled and disabled were supplied.", true)
+            }
+            if !o.fields.contains_key("destination") {
+                issue!(
+                    o,
+                    "DESTINATION",
+                    "No destination available. Confirm the virtual and its defaults.",
+                    false
+                )
+            }
+        }
+        for (&key, f) in &o.fields {
+            let edited = all || matches!(f.source, "candidate" | "rollback");
+            let v = f.val().unwrap_or("");
+            let mut refs: Vec<(&str, &str, usize)> = vec![];
+            match key {
+                "description" if f.val().is_some() => {}
+                "address" if node => {
+                    if !literal(v) {
+                        issue!(
+                            f,
+                            "ADDRESS",
+                            "Expected a literal IPv4 or IPv6 node address.",
+                            !v.is_empty() && v.bytes().all(|b| b.is_ascii_digit() || b == b'.')
+                        )
+                    }
+                    let name = o.name.rsplit('/').next().unwrap();
+                    if literal(name) && name != v {
+                        issue!(
+                            f,
+                            "ADDRESS_CONFLICT",
+                            "Node name and address disagree.",
+                            false
+                        )
+                    }
+                }
+                "members" if pool && v == "none" => {}
+                "members" if pool && f.list().is_some() => {
+                    let mut seen = Set::new();
+                    for (t, body) in pairs(f.list().unwrap()) {
+                        match endpoint(t.word) {
+                            Err((c, m, b)) => {
+                                issue!(f, c, m, b)
+                            }
+                            Ok((name, port)) => {
+                                if !seen.insert((name, port)) {
+                                    issue!(
+                                        f,
+                                        "DUPLICATE_MEMBER",
+                                        "Duplicate node and service port in pool.",
+                                        true
+                                    )
+                                }
+                                let (address, extra) =
+                                    member_fields(body.unwrap_or_default(), f.source, edited);
+                                if edited {
+                                    let (options, _) = fields(body.unwrap_or_default(), f.source);
+                                    for key in ["priority-group", "ratio"] {
+                                        if options.get(key).is_some_and(|arg| {
+                                            !arg.val().is_some_and(|x| x.parse::<u32>().is_ok())
+                                        }) {
+                                            issue!(f,"MEMBER_NUMBER","Member priority group and ratio must be nonnegative integers.",true)
+                                        }
+                                    }
+                                }
+                                if extra || body.is_none() {
+                                    issue!(
+                                        f,
+                                        "MEMBER_FIELDS",
+                                        "Review member settings outside the supported fields or values.",
+                                        false
+                                    )
+                                }
+                                if !absolute(name) {
+                                    issue!(f, "MEMBER_PATH", "Use a full member path.", false)
+                                }
+                                let ip = name.rsplit('/').next().unwrap();
+                                if let Some(a) = &address {
+                                    if !literal(a) {
+                                        issue!(
+                                            f,
+                                            "MEMBER_ADDRESS",
+                                            "Member address requires a valid IP literal.",
+                                            true
+                                        )
+                                    }
+                                    if nodes.get(name).is_some_and(|n| n != a)
+                                        || (literal(ip) && ip != a)
+                                    {
+                                        if active || changed.contains(&format!("ltm node {name}")) {
+                                            r.issue(
+                                                k,
+                                                f.source,
+                                                t.line,
+                                                "ADDRESS_CONFLICT",
+                                                "Member and node addresses disagree.",
+                                                false,
+                                            )
+                                        }
+                                    }
+                                }
+                                let dep = format!("ltm node {name}");
+                                if state.contains_key(&dep)
+                                    || removed.contains(&dep)
+                                    || (!nodes.contains_key(name) && !literal(ip))
+                                {
+                                    refs.push(("ltm node", name, t.line))
+                                }
+                            }
+                        }
+                    }
+                }
+                "monitor" if pool || node => {
+                    if f.args.is_empty() {
+                        issue!(f, "MONITOR", "Missing monitor expression.", true)
+                    }
+                    if let [m, count, group] = f.args.as_slice() {
+                        if m.word == "min" {
+                            let list = group.group.as_deref().unwrap_or_default();
+                            let n = count.word.parse::<usize>().unwrap_or(0);
+                            if n == 0 || n > list.len() {
+                                issue!(
+                                    f,
+                                    "MONITOR_QUORUM",
+                                    "Monitor minimum must be between one and the number listed.",
+                                    true
+                                )
+                            }
+                            for t in list {
+                                refs.push(("ltm monitor", t.word, t.line))
+                            }
+                        }
+                    }
+                    if f.args.first().is_some_and(|x| x.word == "min") {
+                        if f.args.len() != 3 {
+                            issue!(
+                                f,
+                                "MONITOR_EXPR",
+                                "Malformed minimum monitor expression.",
+                                true
+                            )
+                        }
+                    } else {
+                        for (index, t) in f.args.iter().enumerate() {
+                            if index % 2 == 1 {
+                                if t.word != "and" {
+                                    issue!(
+                                        f,
+                                        "MONITOR_EXPR",
+                                        "Expected and between monitor names.",
+                                        true
+                                    )
+                                }
+                            } else if !matches!(t.word, "none" | "default") {
+                                refs.push(("ltm monitor", t.word, t.line))
+                            } else if f.args.len() > 1 {
+                                issue!(f, "MONITOR_EXPR", "Review compound defaults.", false)
+                            }
+                        }
+                        if !f.args.is_empty() && f.args.len() % 2 == 0 {
+                            issue!(f, "MONITOR_EXPR", "Missing monitor after and.", true)
+                        }
+                    }
+                }
+                "pool" | "last-hop-pool" if virtual_ && v == "none" => {}
+                "pool" | "last-hop-pool" if virtual_ => refs.push(("ltm pool", v, f.line)),
+                "destination" if virtual_ => match endpoint(v) {
+                    Err((c, m, b)) => {
+                        issue!(f, c, m, b)
+                    }
+                    Ok((host, _)) => {
+                        let ip = host.rsplit('/').next().unwrap();
+                        if !literal(ip) && !matches!(ip, "any" | "any6") {
+                            if ip.bytes().all(|c| c == b'.' || c.is_ascii_digit()) {
+                                issue!(f, "DEST_IP", "Invalid destination IPv4 address.", true)
+                            } else {
+                                refs.push(("ltm virtual-address", host, f.line))
+                            }
+                        }
+                    }
+                },
+                "source" | "mask" if virtual_ && f.val().is_some() => {}
+                "serverssl-use-sni" if virtual_ && matches!(v, "enabled" | "disabled") => {}
+                "ip-protocol" if virtual_ && matches!(v, "tcp" | "udp" | "any" | "sctp") => {}
+                "rules" | "profiles" | "policies" | "vlans" if virtual_ && v == "none" => {}
+                "rules" | "profiles" | "policies" | "vlans" if virtual_ && f.list().is_some() => {
+                    let dep = match key {
+                        "rules" => "ltm rule",
+                        "profiles" => "ltm profile",
+                        "policies" => "ltm policy",
+                        _ => "net vlan",
+                    };
+                    let mut seen = Set::new();
+                    for (t, sub) in pairs(f.list().unwrap()) {
+                        if !seen.insert(t.word) {
+                            issue!(f, "DUPLICATE_REF", "Repeated attachment.", false)
+                        }
+                        refs.push((dep, t.word, t.line));
+                        if key == "profiles" {
+                            if let Some(body) = sub {
+                                let (opts, dup) = fields(body, f.source);
+                                if opts.get("context").is_some_and(|x| {
+                                    !matches!(x.val(), Some("clientside" | "serverside" | "all"))
+                                }) {
+                                    issue!(
+                                        f,
+                                        "PROFILE_CONTEXT",
+                                        "Profile context must be clientside, serverside or all.",
+                                        true
+                                    )
+                                }
+                                if edited && (dup || opts.keys().any(|a| *a != "context")) {
+                                    issue!(
+                                        f,
+                                        "PROFILE_OPTIONS",
+                                        "Unmodeled profile options.",
+                                        false
+                                    )
+                                }
+                            } else if edited {
+                                issue!(
+                                    f,
+                                    "PROFILE_OPTIONS",
+                                    "Expected a profile settings block.",
+                                    false
+                                )
+                            }
+                        } else if edited && sub.is_some_and(|x| !x.is_empty()) {
+                            issue!(
+                                f,
+                                "ATTACHMENT",
+                                "Nested attachment options require review.",
+                                false
+                            )
+                        }
+                    }
+                }
+                "persist" | "fallback-persistence" if virtual_ && v == "none" => {}
+                "fallback-persistence" if virtual_ => refs.push(("ltm persistence", v, f.line)),
+                "persist" if virtual_ && f.list().is_some() => {
+                    let mut defaults = 0;
+                    let mut seen = Set::new();
+                    for (t, b) in pairs(f.list().unwrap()) {
+                        if !seen.insert(t.word) {
+                            issue!(
+                                f,
+                                "PERSIST_DUPLICATE",
+                                "Persistence profile attached more than once.",
+                                true
+                            )
+                        }
+                        let (opts, dup) = fields(b.unwrap_or_default(), f.source);
+                        if dup || opts.keys().any(|k| *k != "default") {
+                            issue!(
+                                f,
+                                "PERSIST_OPTIONS",
+                                "Check additional persistence attachment settings.",
+                                false
+                            )
+                        }
+                        if let Some(opt) = opts.get("default") {
+                            match opt.val() {
+                                Some("yes") => defaults += 1,
+                                Some("no") => {}
+                                _ => issue!(
+                                    f,
+                                    "PERSIST_DEFAULT",
+                                    "Expected default yes or no.",
+                                    true
+                                ),
+                            }
+                        }
+                        refs.push(("ltm persistence", t.word, t.line))
+                    }
+                    if defaults > 1 {
+                        issue!(
+                            f,
+                            "PERSIST_DEFAULT",
+                            "Select only one default persistence profile.",
+                            true
+                        )
+                    }
+                    if defaults == 0 && seen.len() > 1 {
+                        issue!(
+                            f,
+                            "PERSIST_DEFAULT",
+                            "Multiple persistence profiles have no explicit default.",
+                            false
+                        )
+                    }
+                    if val(o, "fallback-persistence").is_some_and(|n| seen.contains(n)) {
+                        issue!(
+                            f,
+                            "PERSIST_FALLBACK",
+                            "The fallback profile is also a primary attachment.",
+                            false
+                        )
+                    }
+                }
+                "source-address-translation" if virtual_ && f.list().is_some() => {
+                    let (opts, dup) = fields(f.list().unwrap(), f.source);
+                    let ty = opts.get("type").and_then(Field::val);
+                    let target = opts.get("pool").and_then(Field::val);
+                    if ty == Some("snat") {
+                        if let Some(name) = target {
+                            refs.push(("ltm snatpool", name, f.line))
+                        } else {
+                            issue!(f, "SNAT_POOL", "SNAT pool is missing.", true)
+                        }
+                    } else if !matches!(ty, Some("automap" | "none")) || target.is_some() {
+                        issue!(
+                            f,
+                            "SNAT",
+                            "Review source translation type and pool.",
+                            matches!(ty, Some("automap" | "none")) && target.is_some()
+                        )
+                    }
+                    if edited && (dup || opts.keys().any(|a| !matches!(*a, "type" | "pool"))) {
+                        issue!(
+                            f,
+                            "SNAT_OPTIONS",
+                            "Unmodeled source translation settings.",
+                            false
+                        )
+                    }
+                }
+                "enabled" | "disabled" if f.args.is_empty() => {}
+                "ip-forward" | "l2-forward" | "reject" | "dhcp-relay" | "vlans-enabled"
+                | "vlans-disabled"
+                    if virtual_ && f.args.is_empty() => {}
+                "connection-limit" if v.parse::<u32>().is_ok() => {}
+                "translate-address" | "translate-port"
+                    if virtual_ && matches!(v, "enabled" | "disabled") => {}
+                "min-active-members" | "slow-ramp-time" | "reselect-tries" if pool => {
+                    if !v.parse::<u32>().is_ok() {
+                        issue!(f, "POOL_NUMBER", "Expected a nonnegative integer.", true)
+                    } else if key == "min-active-members"
+                        && v.parse::<usize>().unwrap_or_default()
+                            > pairs(
+                                o.fields
+                                    .get("members")
+                                    .and_then(Field::list)
+                                    .unwrap_or_default(),
+                            )
+                            .count()
+                    {
+                        issue!(f,"POOL_PRIORITY_CAPACITY","Minimum active members exceeds the total configured membership. Check priority group activation.",false)
+                    }
+                }
+                "service-down-action" if pool => {
+                    if !matches!(v, "drop" | "none" | "reselect" | "reset") {
+                        issue!(
+                            f,
+                            "POOL_DOWN_ACTION",
+                            "Expected drop, none, reselect or reset.",
+                            true
+                        )
+                    }
+                }
+                "load-balancing-mode"
+                    if pool
+                        && matches!(
+                            v,
+                            "round-robin"
+                                | "least-connections-member"
+                                | "least-connections-node"
+                                | "ratio-member"
+                                | "ratio-node"
+                                | "observed-member"
+                                | "predictive-member"
+                        ) => {}
+                _ if edited => {
+                    issue!(
+                        f,
+                        "UNMODELED_FIELD",
+                        "Unknown field, value or structure. Check this line separately.",
+                        false
+                    )
+                }
+                _ => {}
+            }
+            for (kind, name, line) in refs {
+                let mut refkey = format!("{kind} {name}");
+                if let Some(x) = lookup.get(&refkey) {
+                    refkey = x.to_string()
+                }
+                let gone = removed.contains(&refkey) || removed_types.contains(&refkey);
+                if name.len() > 512 || !absolute(name) {
+                    if active {
+                        r.issue(
+                            k,
+                            f.source,
+                            line,
+                            "REFERENCE_PATH",
+                            "Expected a fully qualified object path.",
+                            false,
+                        )
+                    }
+                    continue;
+                }
+                if !state.contains_key(&refkey) && !stock(kind, name) && (active || gone) {
+                    let code = if gone {
+                        "REMOVED_DEPENDENCY"
+                    } else {
+                        "UNRESOLVED"
+                    };
+                    r.issue(k,f.source,line,code,&format!("Cannot resolve {refkey}. Check spelling, partition and companion files."),gone&&kind=="ltm pool");
+                }
+                r.edges.entry(refkey).or_default().insert(k.clone());
+            }
+        }
+    }
+    r
+}

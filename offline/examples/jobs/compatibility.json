@@ -1,0 +1,5 @@
+{
+  "operation": "compatibility",
+  "base": "ltm rule /Common/checkout {\n    when HTTP_REQUEST {\n        if { [HTTP::has_responded] } { return }\n        set clean [HTTP::uri -normalized]\n        HTTP::redirect \"/cart\"\n        HTTP::collect 512\n    }\n}\nltm pool /Common/blue { monitor /Common/http }\nltm policy /Common/router {\n    strategy /Common/first-match\n    controls { forwarding }\n    requires { http }\n    status published\n    rules {\n        all-shop { ordinal 1 conditions { 0 { http-uri path starts-with values { /shop } } } actions { 0 { forward select pool /Common/blue } } }\n        cart { ordinal 2 conditions { 0 { http-uri path equals values { /shop/cart } } } actions { 0 { forward select pool /Common/blue } } }\n    }\n}\n",
+  "targets": "12.0,13.1,14.0,17.5.1.6"
+}

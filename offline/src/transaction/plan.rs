@@ -1,0 +1,301 @@
+// Generate a net inverse, then feed the rendered text back through the normal
+// command parser and validator. Do not serialize opaque fields or free text.
+use super::*;
+const UNSUPPORTED:&str="A required setting is outside the rollback generator's supported fields. Supply your own rollback commands.";
+const DEFAULT:&str="A new field has no explicit baseline value. The generator cannot infer a device default. Supply your own rollback commands.";
+const LIMIT_MSG: &str = "The generated commands would exceed the offline transaction limits.";
+type ResultText<T> = Result<T, &'static str>;
+
+fn literal(s: &str) -> bool {
+    !s.is_empty()
+        && s.len() <= 512
+        && s.bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b"/_.:%-".contains(&b))
+}
+fn token(t: &Tok, buf: &mut String) -> ResultText<()> {
+    if let Some(group) = &t.group {
+        buf.push_str(" {");
+        for item in group {
+            token(item, buf)?;
+        }
+        buf.push_str(" }");
+    } else if literal(t.word) {
+        buf.push(' ');
+        buf.push_str(t.word);
+    } else {
+        return Err(UNSUPPORTED);
+    }
+    if buf.len() > SCRIPT_LIMIT {
+        return Err(LIMIT_MSG);
+    }
+    Ok(())
+}
+fn collection(k: &str, items: &[Tok]) -> ResultText<()> {
+    for (name, body) in checks::pairs(items) {
+        if !checks::absolute(name.word) {
+            return Err(UNSUPPORTED);
+        }
+        let body = body.unwrap_or_default();
+        if body.len() % 2 != 0 {
+            return Err(UNSUPPORTED);
+        }
+        for pair in body.chunks_exact(2) {
+            if !matches!(
+                (k, pair[0].word),
+                (
+                    "members",
+                    "address"
+                        | "session"
+                        | "state"
+                        | "connection-limit"
+                        | "ratio"
+                        | "priority-group"
+                ) | ("profiles", "context")
+                    | ("persist", "default")
+            ) || pair[1].group.is_some()
+            {
+                return Err(UNSUPPORTED);
+            }
+        }
+    }
+    Ok(())
+}
+fn field(buf: &mut String, k: &str, f: &Field, creating: bool, kind: &str) -> ResultText<()> {
+    buf.push(' ');
+    buf.push_str(k);
+    match k {
+        "members" if kind == "ltm snatpool" => {
+            let list = f.list().ok_or(UNSUPPORTED)?;
+            if list.is_empty() || list.iter().any(|t| !literal(t.word)) {
+                return Err(UNSUPPORTED);
+            }
+            buf.push_str(if creating {
+                " add"
+            } else {
+                " replace-all-with"
+            });
+        }
+        "members" | "profiles" | "policies" | "rules" | "vlans" | "persist" => {
+            if f.val() == Some("none") {
+                buf.push_str(" none");
+                return Ok(());
+            }
+            let list = f.list().ok_or(UNSUPPORTED)?;
+            if list.is_empty() {
+                return Err(UNSUPPORTED);
+            }
+            collection(k, list)?;
+            if k != "rules" {
+                buf.push_str(if creating && k != "persist" {
+                    " add"
+                } else {
+                    " replace-all-with"
+                })
+            }
+        }
+        "monitor" => {
+            if let [min, n, group] = f.args.as_slice() {
+                if min.word == "min" {
+                    token(min, buf)?;
+                    token(n, buf)?;
+                    buf.push_str(" of {");
+                    for (idx, name) in group
+                        .group
+                        .as_deref()
+                        .ok_or(UNSUPPORTED)?
+                        .iter()
+                        .enumerate()
+                    {
+                        if !checks::absolute(name.word) {
+                            return Err(UNSUPPORTED);
+                        }
+                        if idx != 0 {
+                            buf.push_str(" and")
+                        }
+                        token(name, buf)?;
+                    }
+                    buf.push_str(" }");
+                    return Ok(());
+                }
+            }
+            if f.args
+                .iter()
+                .any(|t| !matches!(t.word, "and" | "none" | "default") && !checks::absolute(t.word))
+            {
+                return Err(UNSUPPORTED);
+            }
+        }
+        "source-address-translation" => {
+            let list = f.list().ok_or(UNSUPPORTED)?;
+            if list.len() % 2 != 0
+                || list
+                    .chunks_exact(2)
+                    .any(|p| !matches!(p[0].word, "type" | "pool") || p[1].group.is_some())
+            {
+                return Err(UNSUPPORTED);
+            }
+        }
+        "enabled" | "disabled" | "vlans-enabled" | "vlans-disabled" | "ip-forward"
+        | "l2-forward" | "reject" | "dhcp-relay"
+            if f.args.is_empty() => {}
+        "address"
+        | "pool"
+        | "fallback-persistence"
+        | "method"
+        | "secure"
+        | "httponly"
+        | "timeout"
+        | "match-across-pools"
+        | "match-across-services"
+        | "match-across-virtuals"
+        | "mirror"
+        | "override-connection-limit"
+        | "arp"
+        | "tcp-idle-timeout"
+        | "udp-idle-timeout"
+        | "ip-idle-timeout"
+        | "last-hop-pool"
+        | "destination"
+        | "source"
+        | "mask"
+        | "serverssl-use-sni"
+        | "defaults-from"
+        | "idle-timeout"
+        | "reset-on-timeout"
+        | "nagle"
+        | "delayed-acks"
+        | "syn-cookie-enable"
+        | "selective-acks"
+        | "rexmt-thresh"
+        | "insert-xforwarded-for"
+        | "oneconnect-transformations"
+        | "proxy-type"
+        | "redirect-rewrite"
+        | "request-chunking"
+        | "ip-protocol"
+        | "translate-address"
+        | "translate-port"
+        | "connection-limit"
+        | "slow-ramp-time"
+        | "min-active-members"
+        | "reselect-tries"
+        | "service-down-action"
+        | "load-balancing-mode"
+        | "tag"
+        | "customer-tag"
+        | "mtu"
+            if f.val().is_some() => {}
+        _ => return Err(UNSUPPORTED),
+    }
+    for t in &f.args {
+        token(t, buf)?
+    }
+    Ok(())
+}
+fn can_reset(k: &str, before: &Obj) -> bool {
+    let opposite = match k {
+        "enabled" => "disabled",
+        "disabled" => "enabled",
+        "vlans-enabled" => "vlans-disabled",
+        "vlans-disabled" => "vlans-enabled",
+        _ => return false,
+    };
+    before.fields.contains_key(opposite)
+}
+fn render(base: &Db, state: &Db, keys: &[String]) -> ResultText<String> {
+    let mut commands = vec![];
+    let mut length = 0;
+    for key in keys {
+        let old = base.get(key);
+        let new = state.get(key);
+        let obj = old.or(new).ok_or(UNSUPPORTED)?;
+        let rank=match obj.kind.as_str(){
+            "ltm snatpool"=>2,"ltm snat-translation"=>1,
+            "ltm persistence source-addr"|"ltm persistence cookie" if new.is_some()=>1,
+            "ltm snat" if old.is_none()=>3,
+            "net vlan"=>0,"ltm node"=>1,"ltm pool"=>2,"ltm virtual"=>3,
+            "ltm profile http"|"ltm profile tcp" if old.is_some()&&new.is_some()=>1,
+            _=>return Err("Rollback generation is unavailable for one or more changed object types. Supply your own rollback commands.")
+        };
+        if !checks::absolute(&obj.name) || obj.repeated {
+            return Err(UNSUPPORTED);
+        }
+        let (order, action) = match (old, new) {
+            (Some(_), None) => (rank, "create"),
+            (Some(a), Some(b)) => {
+                if b.fields
+                    .keys()
+                    .any(|k| !a.fields.contains_key(k) && !can_reset(k, a))
+                {
+                    return Err(DEFAULT);
+                }
+                (4 + rank, "modify")
+            }
+            (None, Some(_)) => (11 - rank, "delete"),
+            _ => return Err(UNSUPPORTED),
+        };
+        let mut text = format!("{action} {key}");
+        if let Some(a) = old {
+            for (&k, f) in &a.fields {
+                if new.and_then(|b| b.fields.get(k)) != Some(f) {
+                    field(&mut text, k, f, new.is_none(), &obj.kind)?;
+                }
+            }
+        }
+        length += text.len() + 1;
+        if length > SCRIPT_LIMIT || commands.len() >= COMMAND_LIMIT {
+            return Err(LIMIT_MSG);
+        }
+        commands.push((order, text))
+    }
+    // Recreate dependencies, restore references, then delete temporary objects.
+    commands.sort();
+    let mut script = String::with_capacity(length);
+    for (_, line) in commands {
+        script.push_str(&line);
+        script.push('\n')
+    }
+    Ok(script)
+}
+pub(super) fn generate(
+    base: &Db,
+    state: &Db,
+    release: Option<[u32; 4]>,
+    now: u64,
+    strict: bool,
+    verified: impl FnOnce(&Db),
+) -> Value {
+    let keys = differences(base, state);
+    if keys.is_empty() {
+        return json!({"status":"NO_CHANGES","reason":"The batch leaves no modeled differences to reverse."});
+    }
+    let text = match render(base, state, &keys) {
+        Ok(v) => v,
+        Err(reason) => return json!({"status":"UNAVAILABLE","reason":reason}),
+    };
+    let Ok(script) = Script::new(&text) else {
+        return json!({"status":"UNAVAILABLE","reason":LIMIT_MSG});
+    };
+    let mut check = state.clone();
+    let replay = Batch::play(&mut check, &script, "rollback");
+    let mut verdict = replay.validate(state, &check, json!({}), release, now);
+    if strict {
+        let roots = replay.journal.iter().map(|u| u.key.clone()).collect();
+        coverage::attach(
+            &mut verdict,
+            state,
+            &check,
+            &roots,
+            false,
+            release,
+            now,
+            true,
+        );
+    }
+    let residual = differences(base, &check);
+    if verdict["status"] != "PASS" || replay.stopped || replay.cancelled || !residual.is_empty() {
+        return json!({"status":"UNAVAILABLE","reason":"Replaying the generated commands did not produce a clean, exact restoration. Supply your own rollback commands.","replay_status":verdict["status"],"residual_objects":residual});
+    }
+    verified(&check);
+    json!({"status":"PASS","matches_baseline":true,"command_count":replay.journal.len(),"script":text,"native_verified":false})
+}

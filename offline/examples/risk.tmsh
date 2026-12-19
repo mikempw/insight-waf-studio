@@ -1,0 +1,2 @@
+modify ltm pool /Common/orders members delete { /Common/orders-b:8080 }
+modify ltm pool /Common/orders monitor /Common/tcp

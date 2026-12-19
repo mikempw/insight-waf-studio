@@ -1,0 +1,381 @@
+// Offline change-control evidence. Scores are policy weights, not probabilities.
+// Only copy allowlisted evidence. Never include object bodies or rollback text.
+use super::*;
+use ring::digest::{digest, SHA256};
+
+fn sha(text: &str) -> String {
+    digest(&SHA256, text.as_bytes())
+        .as_ref()
+        .iter()
+        .map(|x| format!("{x:02x}"))
+        .collect()
+}
+fn number(v: &Value) -> usize {
+    v.as_u64().unwrap_or_default() as usize
+}
+fn rows(v: &Value) -> impl Iterator<Item = &Value> {
+    v.as_array().into_iter().flatten()
+}
+fn value<'a>(o: &Obj<'a>, k: &str) -> Option<&'a str> {
+    o.fields.get(k)?.val()
+}
+
+#[derive(Default)]
+struct Capacity {
+    addresses: usize,
+    disabled: usize,
+    unknown: usize,
+}
+impl Capacity {
+    fn data(&self) -> Value {
+        json!({"addresses":self.addresses,"disabled":self.disabled,"unresolved":self.unknown})
+    }
+}
+fn capacity(db: &Db, p: &Obj) -> Capacity {
+    let mut cap = Capacity::default();
+    let mut addresses = Set::new();
+    let Some(members) = p.fields.get("members") else {
+        return cap;
+    };
+    if members.val() == Some("none") {
+        return cap;
+    }
+    let Some(list) = members.list() else {
+        cap.unknown = 1;
+        return cap;
+    };
+    if p.repeated {
+        cap.unknown += 1
+    }
+    for (m, tokens) in checks::pairs(list) {
+        let Ok((host, _)) = checks::endpoint(m.word) else {
+            cap.unknown += 1;
+            continue;
+        };
+        let parent = db.get(&format!("ltm node {host}"));
+        let (f, repeated) = fields(tokens.unwrap_or_default(), p.source);
+        let off = |x: &Fields| {
+            x.contains_key("disabled")
+                || ["session", "state"].iter().any(|k| {
+                    matches!(
+                        x.get(k).and_then(Field::val),
+                        Some("user-disabled" | "user-down" | "disabled")
+                    )
+                })
+        };
+        if off(&f) || parent.is_some_and(|o| off(&o.fields)) {
+            cap.disabled += 1;
+            continue;
+        }
+        let ambiguous = |x: &Fields| {
+            x.contains_key("fqdn")
+                || ["session", "state"].iter().any(|k| {
+                    x.get(k).is_some_and(|v| {
+                        !matches!(
+                            v.val(),
+                            Some(
+                                "user-enabled"
+                                    | "enabled"
+                                    | "user-up"
+                                    | "up"
+                                    | "monitor-enabled"
+                                    | "checking"
+                            )
+                        )
+                    })
+                })
+        };
+        let local = f.get("address").and_then(Field::val);
+        let inherited = parent.and_then(|o| value(o, "address"));
+        let resolved = local
+            .or(inherited)
+            .unwrap_or_else(|| host.rsplit('/').next().unwrap_or(host));
+        if repeated
+            || ambiguous(&f)
+            || parent.is_some_and(|o| o.repeated || ambiguous(&o.fields))
+            || (local.is_some()
+                && inherited.is_some()
+                && local.and_then(listeners::ip) != inherited.and_then(listeners::ip))
+        {
+            cap.unknown += 1;
+            continue;
+        }
+        if let Some(addr) = listeners::ip(resolved).filter(|(ip, _)| !ip.is_unspecified()) {
+            addresses.insert(addr);
+        } else {
+            cap.unknown += 1
+        }
+    }
+    cap.addresses = addresses.len();
+    cap
+}
+// Follow dependencies once, from the changed objects and their affected listeners.
+fn scoped_pools(m: &Value) -> Set<&str> {
+    let mut seen = Set::new();
+    let mut pools = Set::new();
+    let mut todo: Vec<_> = rows(&m["affected_virtuals"])
+        .map(number)
+        .chain(rows(&m["changes"]).map(|c| number(&c["id"])))
+        .collect();
+    while let Some(id) = todo.pop() {
+        if !seen.insert(id) {
+            continue;
+        }
+        if let Some(key) = m["objects"][id]
+            .as_str()
+            .filter(|k| k.starts_with("ltm pool "))
+        {
+            pools.insert(key);
+        }
+        todo.extend(rows(&m["after"]["dependencies"][id]).map(number));
+    }
+    pools
+}
+fn factor(items: &mut Vec<Value>, code: &str, points: usize, why: &str) {
+    if points > 0 {
+        items.push(json!({"code":code,"points":points,"reason":why}))
+    }
+}
+pub(super) fn inspect(r: &mut Value, base: &Db, state: &Db) {
+    let m = &r["dependency_map"];
+    let mut factors = vec![];
+    let mut pools = vec![];
+    let mut worst = (0, "", "");
+    let mut count = 0;
+    for key in scoped_pools(m) {
+        let Some(obj) = state.get(key) else { continue };
+        count += 1;
+        let a = base.get(key).map(|p| capacity(base, p));
+        let b = capacity(state, obj);
+        let old = a.as_ref().map_or(0, |p| p.addresses);
+        let hit = match (b.addresses, b.unknown) {
+            (0, 0) => (
+                80,
+                "NO_BACKEND",
+                "A scoped pool has no administratively enabled backend address.",
+            ),
+            (_, n) if n > 0 => (
+                40,
+                "UNRESOLVED",
+                "Some pool members could not be evaluated. Confirm capacity independently.",
+            ),
+            (1, _) if old > 1 => (
+                50,
+                "REDUNDANCY_LOST",
+                "A pool falls from multiple enabled addresses to one.",
+            ),
+            (1, _) => (
+                25,
+                "SINGLE_BACKEND",
+                "A scoped pool has only one enabled backend address.",
+            ),
+            (n, _) if old > n => (
+                15,
+                "CAPACITY_REDUCED",
+                "A pool has fewer configured backend addresses.",
+            ),
+            _ => (0, "MULTIPLE", ""),
+        };
+        if hit.0 > worst.0 {
+            worst = hit
+        }
+        pools.push(json!({"pool":obj.name,"before":a.as_ref().map(Capacity::data),"after":b.data(),"condition":hit.1,"points":hit.0}));
+    }
+    pools.sort_by_key(|p| std::cmp::Reverse(number(&p["points"])));
+    pools.truncate(100);
+    factor(&mut factors, worst.1, worst.0, worst.2);
+    let mut changes = vec![];
+    let mut total = 0;
+    let mut routing = (0, "", "");
+    for c in rows(&r["changes"]).filter(|v| v["action"] != "unchanged") {
+        let Some(k) = c["object"].as_str() else {
+            continue;
+        };
+        total += 1;
+        let mut hit = (0, "", "");
+        if k.starts_with("ltm virtual ") {
+            if let Some(old) = base.get(k) {
+                let active = !old.fields.contains_key("disabled");
+                hit=match state.get(k){
+     None if active=>(80,"LISTENER_REMOVED","An enabled virtual server is removed."),
+     Some(o) if active && o.fields.contains_key("disabled")=>(80,"LISTENER_DISABLED","An enabled virtual server is disabled."),
+     Some(o) if active && ["destination","mask","ip-protocol","source","vlans","vlans-enabled","vlans-disabled"].iter().any(|f|o.fields.get(f)!=old.fields.get(f))=>(45,"LISTENER_SCOPE","A listener address, protocol or matching scope changes. Check existing clients."),
+     Some(o) if value(old,"pool").is_some_and(|s|s!="none") && matches!(value(o,"pool"),None|Some("none"))=>(50,"POOL_DETACHED","A virtual loses its default pool. Confirm alternate forwarding."),
+     Some(o) if value(old,"pool")!=value(o,"pool")=>(15,"POOL_SWITCH","A virtual changes its default pool."),
+     _=>(0,"","")
+    }
+            }
+        }
+        if hit.0 == 0 && c["action"] == "delete" {
+            hit = (
+                20,
+                "DELETION",
+                "Objects are removed. Confirm external references.",
+            )
+        }
+        if hit.0 > routing.0 {
+            routing = hit
+        }
+        if changes.len() < 100 || hit.0 > 0 {
+            changes.push(json!({"object":k,"action":c["action"],"signal":hit.1,"points":hit.0}));
+        }
+    }
+    changes.sort_by_key(|c| std::cmp::Reverse(number(&c["points"])));
+    changes.truncate(100);
+    factor(&mut factors, routing.1, routing.0, routing.2);
+    let mut matched = Set::new();
+    let mut lost = false;
+    for case in rows(&r["suite"]["cases"]).chain(r.get("flow")) {
+        if !case["after"].is_object() {
+            continue;
+        }
+        if case["before"]["outcome"] == "POOL" && case["after"]["outcome"] != "POOL" {
+            lost = true
+        }
+        for side in ["before", "after"] {
+            if let Some(v) = case[side]["virtual"].as_str() {
+                matched.insert(format!("ltm virtual {v}"));
+            }
+        }
+    }
+    let mut untested = 0;
+    let mut names = vec![];
+    for id in rows(&m["affected_virtuals"]) {
+        let v = &m["objects"][number(id)];
+        if !matched.contains(v.as_str().unwrap_or("")) {
+            untested += 1
+        }
+        if names.len() < 100 {
+            names.push(v)
+        }
+    }
+    if lost {
+        factor(&mut factors,"PATH_LOSS",80,"A tested route previously reaching a pool no longer does. Confirm intent even for an expected rejection.")
+    }
+    if m["status"] != "COMPARED" {
+        factor(
+            &mut factors,
+            "IMPACT_UNKNOWN",
+            40,
+            "The dependency map is incomplete. Redundancy and reach could not be established.",
+        )
+    } else {
+        let score = match number(&m["application_count"]) {
+            0 | 1 => 0,
+            2..=4 => 10,
+            _ => 20,
+        };
+        factor(
+            &mut factors,
+            "SHARED_IMPACT",
+            score,
+            "Multiple application groups may be affected.",
+        );
+        if untested > 0 {
+            factor(&mut factors,"UNTESTED",10,"Some affected virtuals have no matching test request. Add representative traffic cases.")
+        }
+    }
+    if number(&r["coverage"]["gap_count"]) > 0 {
+        factor(
+            &mut factors,
+            "COVERAGE_GAPS",
+            15,
+            "Some relevant objects have unmodeled settings. Review the coverage findings.",
+        )
+    }
+    r["change_report"] = json!({"factors":factors,"net_changes":total,"changes":changes,"pools":pools,"pools_checked":if m["status"]=="COMPARED"{Some(count)}else{None},
+ "impact":{"status":m["status"],"virtual_count":m["virtual_count"],"application_count":m["application_count"],"virtuals":names,"untested_virtuals":if m["status"]=="COMPARED"{Some(untested)}else{None}}});
+}
+pub(super) fn finish(r: &mut Value, base: &str, input: &str, network: &str, back: Option<&str>) {
+    if !r["rollback_gate"].is_object() {
+        return;
+    }
+    let complete = r["rollback_gate"]["status"] != "NOT_RUN";
+    if r["rollback"]["status"] == "FAIL" {
+        r["rollback_gate"]["status"] = json!("BLOCKED");
+        r["rollback_gate"]["verified"] = json!(false)
+    }
+    let mut report = r["change_report"].take();
+    if !complete {
+        report = json!({"net_changes":null,"changes":[],"pools":[],"impact":{"status":"NOT_RUN"},"factors":[]});
+    }
+    let gate = &r["rollback_gate"];
+    let mut factors = report["factors"]
+        .take()
+        .as_array()
+        .cloned()
+        .unwrap_or_default();
+    let unsafe_plan = gate["status"] == "BLOCKED" || !complete;
+    if unsafe_plan {
+        factor(
+            &mut factors,
+            "ROLLBACK_BLOCKED",
+            80,
+            "No accepted rollback proof. Resolve forward errors and verify a complete inverse.",
+        )
+    }
+    if r["forward_status"] == "FAIL" || number(&r["suite"]["summary"]["fail"]) > 0 {
+        factor(
+            &mut factors,
+            "CHECK_FAILED",
+            80,
+            "Forward validation or a regression assertion failed.",
+        )
+    } else if r["status"] == "REVIEW" {
+        factor(
+            &mut factors,
+            "CHECK_REVIEW",
+            20,
+            "Verification has unresolved review findings.",
+        )
+    }
+    factors.sort_by_key(|f| std::cmp::Reverse(number(&f["points"])));
+    let score = factors
+        .iter()
+        .map(|f| number(&f["points"]))
+        .sum::<usize>()
+        .min(100);
+    let band = match score {
+        0..=19 => "LOW",
+        20..=39 => "MODERATE",
+        40..=74 => "HIGH",
+        _ => "CRITICAL",
+    };
+    let hard = unsafe_plan
+        || r["status"] == "FAIL"
+        || r["status"] == "ERROR"
+        || factors.iter().any(|f| number(&f["points"]) >= 80);
+    let decision = if hard {
+        "BLOCK"
+    } else if r["status"] != "PASS" {
+        "REVIEW"
+    } else if gate["required"] == false {
+        "NO_CHANGE"
+    } else if score >= 20
+        || number(&r["coverage"]["gap_count"]) > 0
+        || number(&report["impact"]["untested_virtuals"]) > 0
+    {
+        "REVIEW"
+    } else {
+        "READY_FOR_REVIEW"
+    };
+    let selected = back.or_else(|| r["generated_rollback"]["script"].as_str());
+    let mut codes = Map::<&str, usize>::new();
+    for f in rows(&r["findings"]) {
+        if let Some(k) = f["code"].as_str() {
+            *codes.entry(k).or_default() += 1
+        }
+    }
+    let brief = json!({"schema":"bigip-offline/change-review-v1","version":env!("CARGO_PKG_VERSION"),"mode":r["mode"],"strict":r["strict"],"target":r["target_version"],
+ "status":r["status"],"forward_status":r["forward_status"],"decision":decision,"score":if complete{Some(score)}else{None},"band":if complete{band}else{"INCOMPLETE"},"factors":factors,
+ "coverage_gaps":r["coverage"]["gap_count"],"finding_count":r["finding_count"],"finding_codes":codes,
+ "baseline_objects":r["baseline_objects"],"rollback":{"gate":gate,"manual":r["manual_rollback"]["status"],"generated":r["generated_rollback"]["status"],"journal":r["rollback"]["status"],"residual_count":r["manual_rollback"]["residual_objects"].as_array().map(Vec::len)},
+ "traffic":{"suite":r["suite"]["summary"],"flow":r["flow"]["status"],"before":r["flow"]["before"]["outcome"],"after":r["flow"]["after"]["outcome"],"rollback_matches":r["flow"]["rollback"]["matches_modeled_path"]},
+ "sha256":{"baseline":sha(base),"proposal":sha(input),"network":(!network.is_empty()).then(||sha(network)),"rollback":selected.map(sha)},
+ "scope":"Offline review only. Counts describe configured addresses, not live health or HA. Scores are policy points, not outage probabilities. No change applied or approved. Lists show up to 100 entries each."});
+    report
+        .as_object_mut()
+        .unwrap()
+        .extend(brief.as_object().unwrap().clone());
+    r["change_report"] = report;
+}

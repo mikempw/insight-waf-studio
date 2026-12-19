@@ -1,0 +1,1115 @@
+// All commands operate on an isolated database. There is no command interpreter.
+mod plan;
+pub(crate) mod recovery;
+use super::*;
+use std::ops::Range;
+type Names = Map<String, String>;
+const COMMAND_LIMIT: usize = 2000;
+const SCRIPT_LIMIT: usize = 2 * 1024 * 1024;
+struct Script {
+    text: String,
+    parts: Vec<(usize, Range<usize>)>,
+    names: Names,
+}
+impl Script {
+    fn new(input: &str) -> Result<Self, Error> {
+        if input.len() > SCRIPT_LIMIT || input.contains('\0') {
+            return Err((1, "Expected text commands up to 2 MiB per batch."));
+        }
+        let mut s = input.trim_start_matches('\u{feff}').replace("\r\n", "\n");
+        if let Some(inside) = s
+            .trim()
+            .strip_prefix("tmsh -c '")
+            .and_then(|v| v.strip_suffix('\''))
+        {
+            if !inside.contains('\'') {
+                s = inside.to_owned()
+            }
+        }
+        let mut parts = vec![];
+        let mut buf = s.into_bytes();
+        let (mut start, mut line, mut first, mut depth) = (0, 1, 1, 0usize);
+        let (mut quoted, mut comment, mut escape) = (false, false, false);
+        for i in 0..buf.len() {
+            let c = buf[i];
+            let mut split = false;
+            if comment && c != b'\n' {
+                buf[i] = b' ';
+                continue;
+            }
+            comment = false;
+            if escape {
+                escape = false;
+                if c == b'\n' && !quoted {
+                    buf[i - 1] = b' ';
+                }
+            } else if c == b'\\' {
+                escape = true
+            } else if c == b'"' {
+                quoted = !quoted
+            } else if !quoted {
+                match c {
+                    b'#' if i == start || buf[i - 1].is_ascii_whitespace() => {
+                        comment = true;
+                        buf[i] = b' '
+                    }
+                    b'{' => depth += 1,
+                    b'}' => depth = depth.saturating_sub(1),
+                    b'\n' | b';' if depth == 0 => split = true,
+                    _ => {}
+                }
+            }
+            if split {
+                if buf[start..i].iter().any(|c| !c.is_ascii_whitespace()) {
+                    parts.push((first, start..i))
+                }
+                start = i + 1;
+                first = line + usize::from(c == b'\n');
+            }
+            if c == b'\n' {
+                line += 1
+            }
+            if parts.len() > COMMAND_LIMIT {
+                return Err((line, "Maximum 2,000 statements per batch."));
+            }
+        }
+        let text = String::from_utf8(buf).map_err(|_| (line, "Expected UTF-8 commands."))?;
+        if !text[start..].trim().is_empty() {
+            parts.push((first, start..text.len()))
+        }
+        if parts.len() > COMMAND_LIMIT {
+            return Err((line, "Maximum 2,000 statements per batch."));
+        }
+        if parts.is_empty() {
+            return Err((1, "Paste one or more tmsh commands."));
+        }
+        // Intern possible short paths once so borrowed tokens outlive both replays.
+        let mut names = Names::new();
+        for w in text.split(|c: char| c.is_ascii_whitespace() || "{};".contains(c)) {
+            if !w.is_empty() && w.len() < 504 && !w.contains('/') && !names.contains_key(w) {
+                names.insert(w.to_owned(), format!("/Common/{w}"));
+            }
+        }
+        Ok(Self { text, parts, names })
+    }
+}
+fn path<'a>(s: &'a str, names: &'a Names) -> Result<&'a str, &'static str> {
+    let v = names.get(s).map_or(s, String::as_str);
+    if !checks::absolute(v) || matches!(s, "all" | "recursive" | "glob" | "regex" | "none") {
+        Err("Expected one literal object name. Use /Partition/name outside /Common.")
+    } else {
+        Ok(v)
+    }
+}
+fn qualify<'a>(t: &mut Tok<'a>, names: &'a Names) -> Result<(), &'static str> {
+    t.word = path(t.word, names)?;
+    Ok(())
+}
+fn size(items: &[Tok]) -> usize {
+    items
+        .iter()
+        .map(|t| 1 + t.group.as_deref().map_or(0, size))
+        .sum()
+}
+// Patch only scalar member settings whose boundaries are unambiguous.
+// Leave untouched pairs in their original order for restoration comparisons.
+fn modify_member<'a>(before: &[Tok<'a>], patch: &[Tok<'a>]) -> Result<Vec<Tok<'a>>, &'static str> {
+    if patch.is_empty() || patch.len() % 2 != 0 || before.len() % 2 != 0 {
+        return Err("Expected member setting and value pairs.");
+    }
+    let mut positions = Map::new();
+    for (n, pair) in before.chunks_exact(2).enumerate() {
+        if !matches!(
+            pair[0].word,
+            "address"
+                | "session"
+                | "state"
+                | "connection-limit"
+                | "priority-group"
+                | "ratio"
+                | "description"
+                | "dynamic-ratio"
+                | "rate-limit"
+        ) || pair[1].group.is_some()
+            || positions.insert(pair[0].word, 2 * n + 1).is_some()
+        {
+            return Err("Cannot safely patch complex or repeated member settings.");
+        }
+    }
+    let mut out = before.to_vec();
+    let mut edited = Set::new();
+    for pair in patch.chunks_exact(2) {
+        let k = pair[0].word;
+        let v = pair[1].word;
+        if !edited.insert(k)
+            || !match k {
+                "session" => matches!(v, "user-enabled" | "user-disabled"),
+                "state" => matches!(v, "user-up" | "user-down"),
+                "connection-limit" | "priority-group" | "ratio" => v.parse::<u32>().is_ok(),
+                "description" => !v.is_empty(),
+                _ => false,
+            }
+        {
+            return Err("Unsupported or invalid member edit. Check session, state, description, ratio, priority-group or connection-limit.");
+        }
+        if let Some(index) = positions.get(k) {
+            out[*index - 1] = pair[0].clone();
+            out[*index] = pair[1].clone()
+        } else {
+            out.extend_from_slice(pair)
+        }
+    }
+    Ok(out)
+}
+// SNAT members and origins are address lists. Their values are not node:port pairs.
+fn address_list<'a>(
+    old: Option<&Field<'a>>,
+    op: &str,
+    key: &str,
+    group: &mut Tok<'a>,
+) -> Result<(), &'static str> {
+    if op == "modify" {
+        return Err("Use add, delete or replace-all-with for address lists.");
+    }
+    let mut result = vec![];
+    let mut seen = Set::new();
+    let mut edits = Set::new();
+    let mut added = vec![];
+    let items = group.group.as_deref().ok_or("Expected an address list.")?;
+    if items.is_empty() {
+        return Err("Supply at least one address or use none.");
+    }
+    if op != "replace-all-with" {
+        if let Some(f) = old.filter(|f| f.val() != Some("none")) {
+            for (t, sub) in checks::pairs(f.list().ok_or("Cannot edit a malformed address list.")?)
+            {
+                let id = t.word.strip_prefix("/Common/").unwrap_or(t.word);
+                if id.is_empty() || !seen.insert(id) {
+                    return Err("Ambiguous existing address list.");
+                }
+                result.push((id, t, sub))
+            }
+        }
+    }
+    for (t, sub) in checks::pairs(items) {
+        let id = t.word.strip_prefix("/Common/").unwrap_or(t.word);
+        if id.is_empty() || !edits.insert(id) {
+            return Err("Duplicate address in command.");
+        }
+        if op == "delete" {
+            if !seen.contains(id) || sub.is_some_and(|a| !a.is_empty()) {
+                return Err("Delete requires an existing address.");
+            }
+        } else {
+            if seen.contains(id) {
+                return Err("Address already exists.");
+            }
+            if key == "members" && sub.is_some() {
+                return Err("SNAT pool members are a flat address list.");
+            }
+            added.push(t.clone());
+            if let Some(body) = sub {
+                added.push(Tok {
+                    word: "",
+                    line: t.line,
+                    group: Some(body.to_vec()),
+                })
+            }
+        }
+    }
+    let mut out = vec![];
+    for (id, t, sub) in result {
+        if op == "delete" && edits.contains(id) {
+            continue;
+        }
+        out.push(t.clone());
+        if let Some(body) = sub {
+            out.push(Tok {
+                word: "",
+                line: t.line,
+                group: Some(body.to_vec()),
+            })
+        }
+    }
+    out.extend(added);
+    group.group = Some(out);
+    Ok(())
+}
+fn collection<'a>(
+    old: Option<&Field<'a>>,
+    op: &str,
+    key: &str,
+    group: &mut Tok<'a>,
+    names: &'a Names,
+) -> Result<(), &'static str> {
+    let items = group.group.as_deref().ok_or("Expected a braced list.")?;
+    if items.is_empty() && op != "replace-all-with" {
+        return Err("Empty collection operation.");
+    }
+    let mut existing = Vec::new();
+    let mut seen = Set::new();
+    if op != "replace-all-with" {
+        if let Some(f) = old.filter(|f| f.val() != Some("none")) {
+            for (t, sub) in
+                checks::pairs(f.list().ok_or("Cannot edit an unrecognized collection.")?)
+            {
+                if !checks::absolute(t.word) || !seen.insert(t.word) {
+                    return Err("Ambiguous baseline collection.");
+                }
+                existing.push((t, sub));
+            }
+        }
+    }
+    let mut edits = Set::new();
+    let mut additions = vec![];
+    let mut patches = Map::new();
+    for (t, sub) in checks::pairs(items) {
+        let mut t = t.clone();
+        qualify(&mut t, names)?;
+        if !edits.insert(t.word) {
+            return Err("Duplicate entry in collection operation.");
+        }
+        if op == "modify" {
+            if key != "members" || !seen.contains(t.word) {
+                return Err("Member modify requires an existing pool member.");
+            }
+            patches.insert(t.word, sub.ok_or("Missing member settings.")?);
+        } else if op == "delete" {
+            if sub.is_some_and(|g| !g.is_empty()) || !seen.contains(t.word) {
+                return Err("Delete requires an existing collection entry by name.");
+            }
+        } else {
+            if seen.contains(t.word) {
+                return Err("Collection entry already exists.");
+            }
+            let line = t.line;
+            additions.push(t);
+            if sub.is_some() || matches!(key, "profiles" | "members" | "policies") {
+                additions.push(Tok {
+                    word: "",
+                    line,
+                    group: Some(sub.unwrap_or_default().to_vec()),
+                })
+            }
+        }
+    }
+    let mut out = vec![];
+    for (t, sub) in existing {
+        if op == "delete" && edits.contains(t.word) {
+            continue;
+        }
+        out.push(t.clone());
+        if let Some(patch) = patches.get(t.word) {
+            out.push(Tok {
+                word: "",
+                line: t.line,
+                group: Some(modify_member(sub.unwrap_or_default(), patch)?),
+            });
+        } else if let Some(sub) = sub {
+            out.push(Tok {
+                word: "",
+                line: t.line,
+                group: Some(sub.to_vec()),
+            })
+        }
+    }
+    out.extend(additions);
+    group.group = Some(out);
+    Ok(())
+}
+fn edit<'a>(
+    o: &mut Obj<'a>,
+    tokens: &[Tok<'a>],
+    names: &'a Names,
+    create: bool,
+) -> Result<(), &'static str> {
+    if tokens.is_empty() && !create {
+        return Err("Modify requires at least one field.");
+    }
+    let mut written = Set::new();
+    let mut i = 0;
+    while i < tokens.len() {
+        let t = &tokens[i];
+        i += 1;
+        let k = t.word;
+        if k.is_empty()
+            || !k
+                .bytes()
+                .all(|c| c.is_ascii_lowercase() || c == b'-' || c.is_ascii_digit())
+            || !written.insert(k)
+        {
+            return Err("Unexpected or repeated field in command.");
+        }
+        let inverse = match k {
+            "enabled" => "disabled",
+            "disabled" => "enabled",
+            "vlans-enabled" => "vlans-disabled",
+            "vlans-disabled" => "vlans-enabled",
+            "active" => "inactive",
+            "inactive" => "active",
+            _ => "",
+        };
+        if written.contains(inverse) {
+            return Err("Conflicting flags in one command.");
+        }
+        if !inverse.is_empty() {
+            o.fields.remove(inverse);
+        }
+        let mut args = vec![];
+        if !flag(k) {
+            let mut v = tokens.get(i).ok_or("Field requires a value.")?.clone();
+            i += 1;
+            if (k == "members" && matches!(o.kind.as_str(), "ltm pool" | "ltm snatpool"))
+                || (o.kind == "ltm snat" && matches!(k, "origins" | "vlans"))
+                || (matches!(k, "profiles" | "rules" | "policies" | "vlans" | "persist")
+                    && o.kind == "ltm virtual")
+            {
+                if v.word != "none" {
+                    let op =
+                        match v.word {
+                            "add" | "delete" | "modify" | "replace-all-with" => {
+                                let op = v.word;
+                                v = tokens.get(i).ok_or("Missing collection body.")?.clone();
+                                i += 1;
+                                op
+                            }
+                            "" if create || matches!(k, "rules" | "persist") => "replace-all-with",
+                            _ => return Err(
+                                "Use add, delete, replace-all-with, or none for this collection.",
+                            ),
+                        };
+                    if create && matches!(op, "delete" | "modify") {
+                        return Err("Cannot delete or modify entries during creation.");
+                    }
+                    if k == "persist" && op != "replace-all-with" {
+                        return Err("Use persist replace-all-with or persist none.");
+                    }
+                    if k == "origins" || o.kind == "ltm snatpool" {
+                        address_list(o.fields.get(k), op, k, &mut v)?;
+                    } else {
+                        collection(o.fields.get(k), op, k, &mut v, names)?;
+                    }
+                }
+            } else if k == "source-address-translation" && o.kind == "ltm virtual" {
+                if let Some(body) = v.group.as_mut() {
+                    for pair in body.chunks_exact_mut(2) {
+                        if pair[0].word == "pool" && pair[1].word != "none" {
+                            qualify(&mut pair[1], names)?;
+                        }
+                    }
+                }
+            } else if k == "rules" && o.kind == "ltm policy" && v.word == "replace-all-with" {
+                v = tokens.get(i).ok_or("Missing policy rules.")?.clone();
+                i += 1;
+                if v.group.is_none() {
+                    return Err("Expected a policy rule block.");
+                }
+            } else if k == "monitor" && matches!(o.kind.as_str(), "ltm pool" | "ltm node") {
+                if v.word == "min" {
+                    args.push(v);
+                    args.push(tokens.get(i).ok_or("Missing monitor quorum.")?.clone());
+                    if tokens.get(i + 1).is_some_and(|t| t.word == "of") {
+                        i += 1
+                    }
+                    v = tokens.get(i + 1).ok_or("Missing monitor list.")?.clone();
+                    i += 2;
+                    let list = v.group.as_mut().ok_or("Expected monitor list.")?;
+                    if list.iter().any(|a| a.word == "and") {
+                        if list.len() % 2 == 0
+                            || list
+                                .iter()
+                                .enumerate()
+                                .any(|(j, a)| (j % 2 == 1) != (a.word == "and"))
+                        {
+                            return Err("Malformed monitor list.");
+                        }
+                        list.retain(|a| a.word != "and");
+                    }
+                    for a in list {
+                        qualify(a, names)?
+                    }
+                } else {
+                    while tokens.get(i).is_some_and(|t| t.word == "and") {
+                        qualify(&mut v, names)?;
+                        args.push(v);
+                        args.push(tokens[i].clone());
+                        v = tokens
+                            .get(i + 1)
+                            .ok_or("Missing monitor after and.")?
+                            .clone();
+                        i += 2;
+                    }
+                    if !matches!(v.word, "none" | "default") {
+                        qualify(&mut v, names)?
+                    }
+                }
+            } else if matches!(
+                k,
+                "pool"
+                    | "snatpool"
+                    | "translation"
+                    | "fallback-persistence"
+                    | "last-hop-pool"
+                    | "destination"
+                    | "defaults-from"
+                    | "vlan"
+                    | "cipher-group"
+            ) && v.word != "none"
+                && (k != "destination" || o.kind == "ltm virtual")
+            {
+                qualify(&mut v, names)?
+            } else if k == "connection-limit" && v.word.parse::<u32>().is_err() {
+                return Err("Expected an unsigned connection limit.");
+            }
+            args.push(v);
+        }
+        o.fields.insert(
+            k,
+            Field {
+                args,
+                source: o.source,
+                line: t.line,
+            },
+        );
+    }
+    Ok(())
+}
+
+struct Undo<'a> {
+    key: String,
+    old: Option<Obj<'a>>,
+    step: usize,
+}
+struct Batch<'a> {
+    journal: Vec<Undo<'a>>,
+    trace: Vec<Value>,
+    issues: Vec<Value>,
+    cancelled: bool,
+    stopped: bool,
+    cost: usize,
+    source: &'static str,
+}
+fn safe_words(items: &[Tok]) -> bool {
+    items.iter().all(|t| {
+        if let Some(g) = &t.group {
+            safe_words(g)
+        } else {
+            t.word.starts_with('"')
+                || !t
+                    .word
+                    .bytes()
+                    .any(|b| b"|;&<>$[]\\'".contains(&b) || b == 96)
+        }
+    })
+}
+impl<'a> Batch<'a> {
+    fn stage(
+        &mut self,
+        state: &mut Db<'a>,
+        words: &[Tok<'a>],
+        names: &'a Names,
+        step: usize,
+        row: &mut Value,
+    ) -> Result<(), &'static str> {
+        let action = words[0].word;
+        if !matches!(action, "create" | "modify" | "delete") {
+            return Err("Only create, modify and delete are supported in a batch.");
+        }
+        row["action"] = json!(action);
+        let prefix = words.get(1).ok_or("Missing object type.")?.word;
+        let module = prefix.strip_prefix('/').unwrap_or(prefix);
+        let mut kind = String::from(module);
+        let mut i = 2;
+        while i < words.len() && i < 4 && !extended::structured(&kind) {
+            kind.push(' ');
+            kind.push_str(words[i].word);
+            i += 1;
+        }
+        if !extended::structured(&kind) {
+            return Err("Unsupported object type. No command was executed.");
+        }
+        let name = path(words.get(i).ok_or("Missing object name.")?.word, names)?;
+        let key = format!("{kind} {name}");
+        row["object"] = json!(key);
+        let old = state.get(&key);
+        if action == "create" && old.is_some() {
+            return Err("Object already exists at this step.");
+        }
+        if action != "create" && old.is_none() {
+            return Err("Object does not exist at this step.");
+        }
+        if old.is_some_and(|o| o.repeated) {
+            return Err("Ambiguous existing fields prevent reliable rollback.");
+        }
+        let line = words[0].line;
+        self.cost += size(words)
+            + old.map_or(0, |o| {
+                o.fields.values().map(|f| 1 + size(&f.args)).sum::<usize>()
+            });
+        if self.cost > 800_000 {
+            return Err("Transaction history exceeds the local safety limit.");
+        }
+        let before = if action == "delete" {
+            if words.len() != i + 1 {
+                return Err("Delete expects exactly one object name.");
+            }
+            state.remove(&key)
+        } else {
+            let mut o = Obj {
+                kind,
+                name: name.to_owned(),
+                line,
+                source: self.source,
+                fields: old.map(|o| o.fields.clone()).unwrap_or_default(),
+                repeated: false,
+            };
+            edit(&mut o, &words[i + 1..], names, action == "create")?;
+            // Keep local errors even when a subsequent command overwrites the field.
+            // Reference and listener checks require the whole proposed graph.
+            let single = Db::from([(key.clone(), o)]);
+            let mut local = checks::check(&single, &Set::from([key.clone()]), &Set::new(), false);
+            if !matches!(
+                single[&key].kind.as_str(),
+                "ltm node" | "ltm pool" | "ltm virtual"
+            ) {
+                extended::check(
+                    &mut local,
+                    &single,
+                    &single,
+                    &Set::from([key.clone()]),
+                    &Set::new(),
+                    false,
+                    None,
+                    0,
+                );
+            }
+            if local.fail {
+                if let Some(f) = local.issues.iter().find(|f| f["level"] == "FAIL") {
+                    self.issues.push(f.clone());
+                }
+                return Err("Invalid settings at this step.");
+            }
+            for f in local.issues.drain(..).filter(|f| {
+                f["source"] == self.source
+                    && f["code"] != "UNRESOLVED"
+                    && f["code"] != "ADDRESS_CONFLICT"
+                    && f["code"] != "UNKNOWN_RD"
+                    && f["code"] != "VERSION_UNKNOWN"
+                    && f["code"] != "CERT_TIME"
+            }) {
+                if self.issues.len() < 500 {
+                    self.issues.push(f)
+                }
+            }
+            state.insert(key.clone(), single.into_values().next().unwrap())
+        };
+        self.journal.push(Undo {
+            key,
+            old: before,
+            step,
+        });
+        Ok(())
+    }
+    fn stop(&mut self, line: usize, object: &str, msg: &str) {
+        self.stopped = true;
+        self.issues.push(json!({"level":"FAIL","code":"TRANSACTION","object":object,"message":msg,"source":self.source,"line":line}));
+    }
+    fn play(state: &mut Db<'a>, script: &'a Script, source: &'static str) -> Self {
+        let mut b = Self {
+            journal: vec![],
+            trace: vec![],
+            issues: vec![],
+            stopped: false,
+            cancelled: false,
+            cost: 0,
+            source,
+        };
+        let mut open = false;
+        let mut closed = false;
+        for (index, (line, span)) in script.parts.iter().enumerate() {
+            let n = index + 1;
+            let mut row =
+                json!({"step":n,"line":line,"action":"command","object":"","status":"SKIPPED"});
+            if !b.stopped {
+                let result = (|| -> Result<&str, Error> {
+                    if closed {
+                        return Err((
+                            *line,
+                            "Only one transaction may be submitted or cancelled per batch.",
+                        ));
+                    }
+                    let toks = command_tokens(&script.text[span.clone()], *line)?;
+                    let words = if toks.first().is_some_and(|t| t.word == "tmsh") {
+                        &toks[1..]
+                    } else {
+                        &toks[..]
+                    };
+                    if words.is_empty() || !safe_words(words) {
+                        return Err((
+                            *line,
+                            "Expected tmsh syntax. Shell operators and scripts are unsupported.",
+                        ));
+                    }
+                    if words
+                        .get(1)
+                        .is_some_and(|t| matches!(t.word, "cli" | "/cli"))
+                        && words.get(2).is_some_and(|t| t.word == "transaction")
+                    {
+                        row["object"] = json!("cli transaction");
+                        let op = words[0].word;
+                        match op {
+                            "create" if n == 1 && words.len() == 3 => open = true,
+                            "list" if open && words.len() == 3 => {}
+                            "submit"
+                                if source == "rollback"
+                                    && words.len() == 4
+                                    && words[3].word == "validate-only" =>
+                            {
+                                return Err((*line,"A validate-only submission cannot restore configuration. Supply rollback commands without validate-only."));
+                            }
+                            "submit"
+                                if open
+                                    && (words.len() == 3
+                                        || (words.len() == 4
+                                            && words[3].word == "validate-only")) =>
+                            {
+                                closed = true;
+                                open = false
+                            }
+                            "delete" if open && words.len() == 3 => {
+                                closed = true;
+                                open = false;
+                                b.cancelled = true
+                            }
+                            _ => {
+                                return Err((
+                                    *line,
+                                    "Unexpected transaction control or unsupported options.",
+                                ))
+                            }
+                        }
+                        row["action"] = json!(if words.len() == 4 {
+                            "validate-only"
+                        } else {
+                            op
+                        });
+                        return Ok("CONTROL");
+                    }
+                    b.stage(state, words, &script.names, n, &mut row)
+                        .map_err(|m| (*line, m))?;
+                    Ok("STAGED")
+                })();
+                match result {
+                    Ok(status) => row["status"] = json!(status),
+                    Err((l, msg)) => {
+                        row["status"] = json!("FAILED");
+                        b.stop(l, row["object"].as_str().unwrap_or(""), msg)
+                    }
+                }
+            }
+            b.trace.push(row)
+        }
+        if !b.stopped {
+            let line = script.parts.last().unwrap().0;
+            if open {
+                b.stop(
+                    line,
+                    "cli transaction",
+                    "Missing submit cli transaction or delete cli transaction.",
+                )
+            } else if b.journal.is_empty() {
+                b.stop(line, "", "No configuration commands in this batch.")
+            } else if b.cancelled {
+                b.issues.push(json!({"level":"REVIEW","code":"CANCELLED","object":"cli transaction","source":source,"line":line,"message":"Transaction cancelled. The staged prefix was discarded."}))
+            }
+        }
+        b
+    }
+}
+
+fn same(a: &Obj, b: &Obj) -> bool {
+    a.kind == b.kind && a.name == b.name && a.repeated == b.repeated && a.fields == b.fields
+}
+fn differences(base: &Db, state: &Db) -> Vec<String> {
+    base.iter()
+        .filter(|(k, a)| !state.get(*k).is_some_and(|b| same(a, b)))
+        .map(|(k, _)| k.clone())
+        .chain(state.keys().filter(|k| !base.contains_key(*k)).cloned())
+        .collect()
+}
+fn change(key: &str, old: Option<&Obj>, new: Option<&Obj>, line: usize) -> Option<Value> {
+    let action = match (old, new) {
+        (None, None) => return None,
+        (Some(a), Some(b)) if same(a, b) => return None,
+        (None, _) => "create",
+        (_, None) => "delete",
+        _ => "update",
+    };
+    let mut fields = Set::new();
+    let mut routing = Map::new();
+    for o in [old, new].into_iter().flatten() {
+        for k in o.fields.keys() {
+            if k.len() > 64 || !k.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-') {
+                continue;
+            }
+            if old.and_then(|o| o.fields.get(k)) != new.and_then(|o| o.fields.get(k)) {
+                fields.insert(k);
+                if matches!(
+                    *k,
+                    "pool"
+                        | "address"
+                        | "destination"
+                        | "ip-protocol"
+                        | "load-balancing-mode"
+                        | "monitor"
+                        | "connection-limit"
+                ) {
+                    routing.insert(
+                        k,
+                        json!({"before":routing_value(old,k),"after":routing_value(new,k)}),
+                    );
+                }
+            }
+        }
+    }
+    Some(json!({"action":action,"object":key,"fields":fields,"routing":routing,"line":line}))
+}
+impl<'a> Batch<'a> {
+    fn validate(
+        &self,
+        base: &Db,
+        state: &Db,
+        mut report: Value,
+        release: Option<[u32; 4]>,
+        now: u64,
+    ) -> Value {
+        let mut changed = Set::new();
+        let mut removed = Set::new();
+        let mut touched = Map::new();
+        let mut changes = vec![];
+        for undo in &self.journal {
+            touched.insert(
+                &undo.key,
+                self.trace[undo.step - 1]["line"]
+                    .as_u64()
+                    .unwrap_or_default() as usize,
+            );
+        }
+        for (k, line) in touched {
+            if let Some(v) = change(k, base.get(k), state.get(k), line) {
+                changes.push(v)
+            }
+            if state.contains_key(k) {
+                changed.insert(k.clone());
+            } else {
+                removed.insert(k.clone());
+            }
+        }
+        let mut r = checks::check(state, &changed, &removed, false);
+        // An overwritten reference is no longer visible in the final graph.
+        // Keep evidence of targets absent from both the baseline and the batch.
+        let known: Set<_> = base
+            .keys()
+            .map(String::as_str)
+            .chain(self.journal.iter().map(|u| u.key.as_str()))
+            .map(|key| {
+                if key.starts_with("ltm persistence ") {
+                    format!("ltm persistence {}", key.rsplit_once(' ').unwrap().1)
+                } else {
+                    key.to_owned()
+                }
+            })
+            .collect();
+        let mut reported = Set::new();
+        for u in &self.journal {
+            let Some(o) = u.old.as_ref().filter(|o| o.kind == "ltm virtual") else {
+                continue;
+            };
+            for k in [
+                "pool",
+                "last-hop-pool",
+                "fallback-persistence",
+                "persist",
+                "source-address-translation",
+            ] {
+                let Some(f) = o.fields.get(k).filter(|f| f.source == self.source) else {
+                    continue;
+                };
+                if state
+                    .get(&u.key)
+                    .is_some_and(|v| v.fields.get(k) == Some(f))
+                {
+                    continue;
+                }
+                let mut record = |kind: &str, name: &str| {
+                    if name == "none" || checks::stock(kind, name) {
+                        return;
+                    }
+                    let dep = format!("{kind} {name}");
+                    if known.contains(&dep) || !reported.insert((&u.key, f.line, dep.clone())) {
+                        return;
+                    }
+                    let code = if kind == "ltm pool" {
+                        "INTERMEDIATE_POOL"
+                    } else {
+                        "INTERMEDIATE_REFERENCE"
+                    };
+                    r.issue(&u.key,self.source,f.line,code,&format!("An earlier command referenced {dep}, which is absent from this batch and the loaded configuration."),false)
+                };
+                match k {
+                    "source-address-translation" => {
+                        for p in f.list().unwrap_or_default().chunks_exact(2) {
+                            if p[0].word == "pool" {
+                                record("ltm snatpool", p[1].word)
+                            }
+                        }
+                    }
+                    "persist" => {
+                        for (t, _) in checks::pairs(f.list().unwrap_or_default()) {
+                            record("ltm persistence", t.word)
+                        }
+                    }
+                    "fallback-persistence" => {
+                        if let Some(name) = f.val() {
+                            record("ltm persistence", name)
+                        }
+                    }
+                    _ => {
+                        if let Some(name) = f.val() {
+                            record("ltm pool", name)
+                        }
+                    }
+                }
+            }
+        }
+        extended::check(&mut r, base, state, &changed, &removed, false, release, now);
+        for f in &mut r.issues {
+            if f["code"] == "REMOVED_DEPENDENCY"
+                || (f["code"] == "UNRESOLVED"
+                    && f["message"]
+                        .as_str()
+                        .is_some_and(|s| s.starts_with("Cannot resolve ltm pool ")))
+            {
+                f["level"] = json!("FAIL");
+                r.fail = true;
+            }
+        }
+        for f in &self.issues {
+            if !r.issues.contains(f) {
+                r.total += 1;
+                if r.issues.len() < 500 {
+                    r.issues.push(f.clone())
+                } else if f["level"] == "FAIL" {
+                    r.issues[499] = f.clone()
+                }
+            }
+        }
+        r.fail |= self.stopped;
+        if self.source == "candidate" {
+            report["virtual_impact"] = impact::calculate(base, state, &r.edges, &changes);
+        }
+        finish(report, r, &changed, &removed, changes, state.len())
+    }
+    fn unwind(&mut self, state: &mut Db<'a>, base: &Db) -> Value {
+        let mut steps = vec![];
+        for u in self.journal.drain(..).rev() {
+            let op = if u.old.is_none() {
+                "delete"
+            } else if state.contains_key(&u.key) {
+                "restore"
+            } else {
+                "recreate"
+            };
+            steps.push(json!({"undo_step":u.step,"action":op,"object":u.key}));
+            if let Some(before) = u.old {
+                state.insert(u.key, before);
+            } else {
+                state.remove(&u.key);
+            }
+        }
+        let residual = differences(base, state);
+        json!({"status":if !residual.is_empty(){"FAIL"}else if steps.is_empty(){"NOT_RUN"}else{"PASS"},
+            "steps":steps,"matches_baseline":residual.is_empty(),"residual_objects":residual})
+    }
+}
+fn add_finding(report: &mut Value, issue: Value) {
+    report["finding_count"] = json!(report["finding_count"].as_u64().unwrap_or(0) + 1);
+    let findings = report["findings"].as_array_mut().unwrap();
+    if findings.len() < 500 {
+        findings.push(issue)
+    } else if issue["level"] == "FAIL" {
+        findings[499] = issue
+    }
+}
+pub(super) fn run(
+    base: &Db,
+    input: &str,
+    rollback: Option<&str>,
+    report: Value,
+    release: Option<[u32; 4]>,
+    now: u64,
+    strict: bool,
+    flow: Option<&flow::Probe>,
+) -> Value {
+    let script = match Script::new(input) {
+        Ok(v) => v,
+        Err((l, m)) => return error("candidate", l, m),
+    };
+    let mut state = base.clone();
+    let mut forward = Batch::play(&mut state, &script, "candidate");
+    let mut out = forward.validate(base, &state, report, release, now);
+    let roots = forward.journal.iter().map(|u| u.key.clone()).collect();
+    coverage::attach(&mut out, base, &state, &roots, false, release, now, strict);
+    if forward.stopped || forward.cancelled {
+        out["dependency_map"] = json!({"status":"NOT_RUN","reason":"Transaction stopped or cancelled. No partial transaction is presented as a proposed map."});
+    }
+    out["scope"] =
+        json!("Offline tmsh transaction simulation. Changes show staged state before undo.");
+    out["forward_status"] = out["status"].clone();
+    out["staged_count"] = json!(forward.journal.len());
+    out["steps"] = json!(forward.trace);
+    out["cancelled"] = json!(forward.cancelled);
+    out["applied"] = json!(false);
+    review(
+        &mut out,
+        base,
+        &state,
+        rollback,
+        release,
+        now,
+        strict,
+        flow,
+        !forward.cancelled && !forward.stopped,
+    );
+    out["rollback"] = forward.unwind(&mut state, base);
+    if out["rollback"]["status"] == "FAIL" {
+        out["generated_rollback"] = json!({"status":"NOT_RUN","reason":"Automatic undo failed."});
+        out["status"] = json!("FAIL");
+        add_finding(
+            &mut out,
+            json!({"source":"transaction","level":"FAIL","line":0,"code":"UNDO_FAILED","object":"","message":"Automatic undo differs from the original model."}),
+        );
+    }
+    out
+}
+
+// Replay is independent of transaction journal undo. File modes also have
+// a fully staged database, so they use the same inverse and replay rules.
+pub(super) fn review(
+    out: &mut Value,
+    base: &Db,
+    state: &Db,
+    rollback: Option<&str>,
+    release: Option<[u32; 4]>,
+    now: u64,
+    strict: bool,
+    flow: Option<&flow::Probe>,
+    complete: bool,
+) {
+    out["forward_status"] = out["status"].clone();
+    let mut traced = false;
+    out["generated_rollback"] = if out["forward_status"] == "PASS" && complete {
+        plan::generate(base, state, release, now, strict, |restored| {
+            if let Some(q) = flow.filter(|_| rollback.is_none()) {
+                q.attach(out, base, state, true, Some(restored));
+                traced = true;
+            }
+        })
+    } else {
+        json!({"status":"NOT_RUN","reason":"Generation requires a passing forward transaction."})
+    };
+    out["manual_rollback"] =
+        json!({"status":if rollback.is_some(){"NOT_RUN"}else{"NOT_REQUESTED"}});
+
+    let valid = complete && out["forward_status"] != "FAIL";
+    if let Some(text) = rollback.filter(|_| complete && out["status"] != "FAIL") {
+        match Script::new(text) {
+            Err((l, m)) => {
+                out["manual_rollback"]["status"] = json!("ERROR");
+                out["status"] = json!("ERROR");
+                add_finding(out, error("rollback", l, m)["findings"][0].clone());
+            }
+            Ok(undo) => {
+                let mut copy = state.clone();
+                let reverse = Batch::play(&mut copy, &undo, "rollback");
+                let mut result = reverse.validate(state, &copy, json!({}), release, now);
+                let roots = reverse.journal.iter().map(|u| u.key.clone()).collect();
+                coverage::attach(
+                    &mut result,
+                    state,
+                    &copy,
+                    &roots,
+                    false,
+                    release,
+                    now,
+                    strict,
+                );
+                let rollback_valid =
+                    !reverse.cancelled && !reverse.stopped && result["status"] != "FAIL";
+                let left = differences(base, &copy);
+                let matches = left.is_empty() && !reverse.cancelled && !reverse.stopped;
+                if !matches {
+                    result["status"] = json!("FAIL");
+                    add_finding(
+                        out,
+                        json!({"source":"rollback","level":"FAIL","line":0,"code":"ROLLBACK_INCOMPLETE","object":"","message":"Rollback did not complete and restore the modeled baseline."}),
+                    );
+                }
+                for f in result["findings"].as_array().unwrap() {
+                    let mut f = f.clone();
+                    f["phase"] = json!("rollback");
+                    add_finding(out, f)
+                }
+                if result["status"] != "PASS" {
+                    out["status"] = result["status"].clone()
+                }
+                out["manual_rollback"] = json!({"coverage":result["coverage"],"status":result["status"],"steps":reverse.trace,"matches_baseline":matches,"residual_objects":left});
+                if let Some(q) = flow.filter(|_| rollback_valid) {
+                    q.attach(out, base, state, valid, Some(&copy));
+                    traced = true;
+                }
+            }
+        }
+    }
+    if let Some(q) = flow.filter(|_| !traced) {
+        q.attach(out, base, state, valid, None);
+    }
+    if strict && out["status"] != "PASS" {
+        out["generated_rollback"] =
+            json!({"status":"NOT_RUN","reason":"Strict mode requires a passing combined verdict."});
+    }
+
+    let required = !differences(base, state).is_empty();
+    let supplied = rollback.is_some();
+    let plan = if supplied {
+        &out["manual_rollback"]
+    } else {
+        &out["generated_rollback"]
+    };
+    let proven = plan["status"] == "PASS" && plan["matches_baseline"] == true;
+    let gate = if !complete {
+        "NOT_RUN"
+    } else if !required && !supplied {
+        "NO_CHANGE"
+    } else if proven {
+        "VERIFIED"
+    } else {
+        "BLOCKED"
+    };
+    out["rollback_gate"] = json!({"status":gate,"required":required,"source":if supplied{"supplied"}else if required{"generated"}else{"none"},"verified":proven && complete});
+    if gate == "BLOCKED" {
+        if out["status"] == "PASS" {
+            out["status"] = json!("FAIL");
+        }
+        add_finding(
+            out,
+            json!({"code":"ROLLBACK_REQUIRED","level":if out["status"]=="REVIEW"{"REVIEW"}else{"FAIL"},"object":"","source":"rollback","line":0,"message":"Change blocked. A clean rollback replay must restore the modeled baseline. Supply or correct the rollback commands and rerun verification."}),
+        );
+    }
+    if complete && out["_capture"] == true {
+        out["_snapshot"] = lifecycle::snapshot(state);
+    }
+    if complete {
+        risk::inspect(out, base, state);
+    }
+}

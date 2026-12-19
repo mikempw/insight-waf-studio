@@ -1,0 +1,18 @@
+<section class="panel flowForm" aria-label="Traffic flow simulation">
+<div class="row"><div class="controls"><label for="flowEnabled"><input type="checkbox" id="flowEnabled"> Trace a traffic flow</label><label for="suiteEnabled"><input id="suiteEnabled" type="checkbox">Run a regression suite</label></div><small>Optional · No packets sent</small></div>
+<div id="flowInputs" hidden>
+<p>Check the same new connection before and after your change. Use Audit baseline for a single trace.</p>
+<fieldset id="flowFields">
+<label>Source IP<input id="flowSrc" placeholder="203.0.113.25" maxlength="64"></label>
+<label>Destination IP<input id="flowDst" placeholder="198.51.100.10" maxlength="64"></label>
+<label>Destination port<input id="flowPort" placeholder="80" inputmode="numeric" maxlength="5"></label>
+<label>Protocol<select id="flowProtocol"><option value="tcp">TCP</option><option value="udp">UDP</option><option value="sctp">SCTP</option></select></label>
+<label>HTTP hostname<input id="flowHost" placeholder="shop.example.invalid" maxlength="253"></label>
+<label class="flowURI">Request URI<input id="flowUri" placeholder="/checkout/cart" maxlength="4096"></label>
+<label>Ingress VLAN<input id="flowVlan" placeholder="/Common/frontend" maxlength="511"></label>
+</fieldset>
+<small>For route domains, append %N to both IPs. HTTP fields and VLAN are optional. Use synthetic values. Exports include host and path and omit query values.</small>
+</div>
+%%SUITE_HTML%%
+</section>
+<div id="suiteReport"></div>

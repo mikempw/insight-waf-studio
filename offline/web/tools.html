@@ -1,0 +1,17 @@
+<div id="special" hidden>
+<div class="row"><div><h1 id="stitle"></h1><p id="sintro"></p></div><div class="controls"><button id="sample">Try example</button><button id="sreset">Reset</button></div></div>
+<div class="grid toolsgrid">
+<section class="panel">
+<h2 id="shead">Inputs</h2>
+<div id="hostnameRow"><label for="hostname">Server name or IP address</label><input type="text" autocomplete="off" spellcheck="false" id="hostname" placeholder="shop.example.invalid" maxlength="253"></div>
+<div id="extraFiles"></div>
+<div class="code" id="rawbox">
+<div class="row"><span id="rawlabel"></span><label>Load file<input class="file" type="file" id="rawFile"></label></div>
+<textarea id="raw" aria-label="Source text" autocomplete="off" spellcheck="false" autocorrect="off" autocapitalize="off"></textarea></div>
+<p id="swarn" role="alert"></p>
+<div class="row"><small id="smallnote"></small><button class="primary" id="srun">Verify offline &nbsp; →</button></div>
+</section>
+<section class="panel"><div class="row"><h2>Verification results</h2><button id="sjson" disabled>Export JSON</button></div>
+<div role="status" id="sresult"></div><div id="soutput"></div><p id="slimit"></p>
+</section>
+</div></div>

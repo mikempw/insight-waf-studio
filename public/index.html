@@ -2,13 +2,13 @@
 <html lang="en">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Insight · WAF Policy Studio</title><link rel="stylesheet" href="/studio.css">
+<title>Insight · BIG-IP Studio</title><link rel="stylesheet" href="/studio.css">
 <script type="module" src="/app.mjs"></script>
 </head>
 <body class="guidedMode">
 <header><div class="wrap bar">
 <svg viewBox="0 0 36 40" width="32" height="37" aria-hidden="true"><path d="M18 1 34 7v12Q32 32 18 39 4 32 2 19V7Z" fill="#e62540"/><path d="M10 12h16v4H10zm0 7h12v4H10zm3 7h6v4h-6z" fill="white"/></svg>
-<strong>Insight</strong><span class="brand">WAF Policy Studio</span>
+<strong>Insight</strong><span class="brand">BIG-IP Studio</span>
 <span class="spacer"></span><button id="switchView">Advanced tools</button><span id="status" class="chip">Local editor</span><button id="openReports" hidden>Audit</button><button id="access">Sign in</button>
 </div></header>
 <p class="wrap bad" id="storageAlert" role="alert" hidden>Studio storage or audit failed. Changes are paused. If capture is active, use Emergency stop and purge and verify cleanup on the controller. Contact the administrator before retrying.</p>
@@ -29,7 +29,13 @@
 </div>
 <section id="guided">
   <div id="welcome">
+    <button id="configure" class="practice"><span><b>Configure a BIG-IP</b><span>Choose modules, build a change, then plan the dry run, targets and repository.</span></span><span class="pickArrow" aria-hidden="true">→</span></button>
     <div class="pickGrid">
+      <button id="openVerify" class="pick">
+        <span class="pickIcon"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m4 6 5 5-5 5m7 1h9M3 2h18v20H3z"/></svg></span>
+        <span><b>Verify changes</b><span>Check a bigip.conf, TMSH batch and rollback offline. Optionally validate on a trusted VE.</span></span>
+        <span class="pickArrow" aria-hidden="true">→</span>
+      </button>
       <button id="chooseNew" class="pick">
         <span class="pickIcon"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3 3.5 6v6c0 4 4.5 8 8.5 10 4-2 8.5-6 8.5-10V6L12 3Z"/><path d="M12 8v7m-3.5-3.5h7"/></svg></span>
         <span><b>Create a policy</b><span>Start from a template. No virtual server or replay setup required.</span></span>
@@ -309,4 +315,65 @@
 </dialog>
 <dialog id="login"><h2>Sign in to Studio</h2><p id="loginHint">Enter the Studio operator token from your configured token file or the Studio logs. BIG-IP credentials belong on the device screen.</p><details id="labLogin"><summary>Where do I find my Studio token?</summary><p>For the default Docker setup, run this from your Studio folder and copy the most recent temporary token.</p><code>sudo docker compose logs --tail=20 studio</code><p>Keep this token private. A restart changes the temporary token.</p></details><label id="tokenPrompt"><span id="tokenLabel">Operator token</span><input type="password" id="token" autocomplete="off"></label><p id="authError"></p>
 <div class="actions"><button id="close">Cancel</button><button id="connect" class="primary">Sign in</button></div></dialog>
+<dialog id="changeFlow" aria-labelledby="flowHeading">
+  <div class="bar"><small>CONFIGURE A BIG-IP</small><button id="flowClose">Back to Studio</button></div>
+  <div id="flowSteps"></div><h2 id="flowHeading" tabindex="-1"></h2>
+  <div id="flowContent"></div><p id="flowError" role="alert"></p><div class="actions" id="flowButtons"></div>
+</dialog>
+<dialog id="verifyDialog" aria-labelledby="verifyTitle">
+  <div class="bar"><div><small>BIG-IP STUDIO &nbsp; / &nbsp; RC.27</small><h2 id="verifyTitle">Change verification</h2></div>
+    <button class="spacer" id="verifyClose">Back to Studio</button></div>
+  <div class="vbody">
+    <div class="vmain">
+      <div class="actions vnav" aria-label="Review sections">
+        <button data-v="vConfig">Configuration</button><button data-v="vPolicy">WAF policy</button>
+        <button data-v="vUndo">Rollback</button><button data-v="vReview">Review</button><button data-v="vLab">Trusted VE</button>
+      </div>
+      <div id="vConfig">
+        <h3>TMSH transaction</h3><p>Load a local bigip.conf and paste the whole batch. Checks run in this browser.</p>
+        <label>Configuration file<input id="vFile" type="file"></label>
+        <div class="actions"><span id="vBaseline">No baseline selected</span><button id="vSample">Try example</button></div>
+        <div id="vSuggestion" hidden><label>Existing lab pool<select id="vPool"></select></label><button id="vPropose">Draft monitor test</button><p>Drafts a single change to the HTTP monitor. If that is already set, try TCP. Review the generated inverse before validation. Nothing is sent automatically.</p></div>
+        <label>Proposed commands<textarea id="vBatch" rows="9" spellcheck="false" autocapitalize="off" autocomplete="off" placeholder="modify ltm pool /Common/blue monitor /Common/http"></textarea></label>
+        <div class="actions"><button id="vClear">Clear configuration</button><span>Kept in this tab until cleared or reloaded.</span></div>
+      </div>
+      <div id="vPolicy" hidden>
+        <h3>Current policy draft</h3><p id="vPolicyName"></p>
+        <p>Use the Studio editor to change settings. Return through Review to check this exact draft. No virtual server is required.</p>
+        <details><summary>Proposed JSON</summary><pre id="vJSON"></pre></details>
+        <button id="vReturn">Return to editor</button>
+      </div>
+      <div id="vUndo" hidden>
+        <h3>Required rollback</h3><p id="vReverse"></p><pre id="vScript"></pre>
+        <button id="vSaveUndo" disabled>Save verified reverse commands</button>
+        <h3>Policy recovery</h3><p id="vCheckpoint"></p>
+        <button id="vSavePolicy" disabled>Save original policy JSON</button>
+        <p>Protect both downloads as sensitive configuration. A local restoration check cannot prove recovery on a live appliance.</p>
+      </div>
+      <div id="vReview" hidden>
+        <h3>Change review</h3><div id="vItems"></div>
+        <button id="vSave" disabled>Download review JSON</button><p>Contains configuration details. Store securely.</p>
+      </div>
+      <div id="vLab" hidden>
+        <h3>Optional validation on a trusted VE</h3>
+        <p>Use only a disposable standalone LTM lab with a snapshot. The WSL launcher pins one address from your verified host file. Inspection checks the build, opens and discards an empty transaction, and reads nodes, pools and virtual servers. It replaces the local baseline and keeps your proposed batch for a fresh offline check.</p>
+        <button id="vInspect">Inspect pinned VE</button>
+        <p id="vProfile" role="status"></p>
+        <div id="vSendBox" hidden>
+          <p>Only the displayed TMSH batch goes to the VE. WAF, rollback and risk checks stay local. No apply or save. The device may log the commands.</p>
+          <pre id="vPayload"></pre>
+          <label>Confirm the isolated lab by typing its IP<input id="vIP" autocomplete="off" spellcheck="false"></label>
+          <button id="vSend" disabled>Validate transaction only</button>
+        </div>
+        <p id="vResult" role="status"></p>
+      </div>
+    </div>
+    <aside><small>VERIFICATION</small><h3 id="vState" aria-live="polite">Ready for input</h3>
+      <div>TMSH <b id="vTx"></b></div><div>WAF policy <b id="vWaf"></b></div>
+      <div>Rollback <b id="vBack"></b></div><div>Risk <b id="vRisk"></b></div><div>Trusted VE <b id="vNative"></b></div>
+      <button class="primary" id="vRun">Verify offline</button>
+      <p>Strict coverage and rollback are required. A pass covers modeled behavior only.</p>
+    </aside>
+  </div>
+</dialog>
 </body></html>

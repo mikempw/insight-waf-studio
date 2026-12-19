@@ -1,0 +1,25 @@
+<section id="lab" hidden>
+<div class="row"><div><h1>Change lifecycle</h1><p>Check recovery, trace an outage and verify signed decisions against fresh exports.</p></div>
+<div class="controls"><button id="labExample">Try example</button><button id="labClear">Clear lab</button></div></div>
+<div class="labTabs" id="labTabs">
+<button data-op="recovery">Recovery</button><button data-op="resilience">Pool outage</button>
+<button data-op="preflight">Before change</button><button data-op="postchange">After change</button>
+<button data-op="compatibility">TMOS versions</button><button data-op="ha">HA &amp; sync</button><button data-op="parity">Native parity</button><button data-op="playback">Replay recording</button><button data-op="approval">Approvals</button></div>
+<div id="labLayout">
+<section class="panel"><h2 id="labTitle"></h2><p id="labHint"></p>
+<div id="labFields"></div>
+<div id="recoveryFields" class="labExtra" hidden>
+<label>Execution model<select id="execution"><option value="sequential">Individual commands</option><option value="atomic">Atomic transaction</option></select></label>
+<label>TMOS target · optional<input id="recoveryTarget" maxlength="32" placeholder="Use configuration header"></label>
+<label>Coverage<select id="recoveryCoverage"><option value="standard">Standard</option><option value="strict">Strict</option></select></label>
+<label>Stop before statement · optional<input type="number" id="inject" min="1" max="256" placeholder="Run to completion"></label>
+<label>TMSH commands<textarea id="recoveryText" spellcheck="false" placeholder="Paste commands here"></textarea></label></div>
+<div id="outageFields" class="labExtra" hidden><label>Unavailable members or pool<input id="outage" placeholder="/Common/orders-a:8080"></label><label>Request JSON<textarea id="flowText" spellcheck="false"></textarea></label></div>
+<div id="signFields" class="labExtra" hidden><label>Change ticket<input id="ticket" maxlength="96" placeholder="CHG-025"></label><p>Signing happens in the CLI. Only load the public trust list and the detached receipt here.</p></div>
+<div id="labTargets" hidden><label>Target releases<input id="releaseList" autocomplete="off" value="12.0,13.1,14.0,17.5.1.6"></label></div>
+<div id="labPin"><label>Separately retained package pin<input id="pinValue" spellcheck="false" autocomplete="off" placeholder="SHA-256 · 64 hex characters" maxlength="64"></label></div>
+<div class="controls"><button id="labFromConfig">Use configuration</button><button class="primary" id="labRun">Run check →</button></div>
+<p id="labMessage" role="status"></p></section>
+<section class="panel"><div class="row"><h2>Evidence</h2><button id="labExport" disabled>Export JSON</button></div>
+<div id="labStatus" role="status"></div><div id="labResult"></div></section>
+</div></section>
