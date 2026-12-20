@@ -63,8 +63,28 @@ with tempfile.TemporaryDirectory() as tmp,sync_playwright() as pw:
    for section in ['Config','Policy','Undo','Review','Lab']:
     tab(section)
     assert p.eval_on_selector('#verifyDialog','d=>d.scrollWidth<=d.clientWidth+1'),(w,section)
+  click('verifyClose');click('configure')
+  p.locator('#flowContent button').filter(has_text='LTM \u00b7').first.click()
+  p.locator('#flowContent select').first.select_option('Node connection limit')
+  field('Node','/Common/n');field('Connection limit','11')
+  flow('Back');flow('Resume unfinished edit');flow('Add to change plan')
+  flow('Continue to dry run');flow('Choose targets');flow('Repository');flow('Review plan')
+  flow('Open verifier')
+  baseline=b'#TMSH-VERSION: 17.5.1.6\nltm node /Common/n {\n address 192.0.2.11\n connection-limit 10\n}\nltm pool /Common/blue {\n members { /Common/n:8080 { address 192.0.2.11 } }\n monitor /Common/tcp\n}\n'
+  p.set_input_files('#vFile',dict(name='base.conf',mimeType='text/plain',buffer=baseline))
+  p.wait_for_selector('#vRun:enabled');run();click('verifyClose');click('configure')
+  flow('Review rollback')
+  assert 'connection-limit 10' in p.inner_text('#flowContent'),p.inner_text('#flowContent')
+  assert p.inner_text('#vRisk')=='No block'
+  flow('Approval');flow('Approve simulation')
+  assert p.get_by_role('button',name='Execute changes').is_disabled()
+  flow('Modules');flow('Continue to dry run');flow('Choose targets')
+  field('Planned device names','test-scope')
+  flow('Repository');flow('Review plan');flow('Review rollback')
+  assert 'Approval blocked' in p.inner_text('#flowContent')
+  flow('Clear plan');click('openVerify');click('vClear')
   assert not calls,calls
-  click('vInspect');p.fill('#token',token);click('connect')
+  tab('Lab');click('vInspect');p.fill('#token',token);click('connect')
   p.wait_for_selector('#vPropose');click('vPropose');p.wait_for_selector('#vRun:enabled')
   assert p.input_value('#vBatch')=='modify ltm pool /Common/blue monitor /Common/http'
   run();tab('Lab');assert p.is_visible('#vIP')

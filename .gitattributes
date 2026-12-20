@@ -3,3 +3,4 @@
 *.tmsh text eol=lf
 *.rs text eol=lf
 *.tcl text eol=lf
+replay/src/violations.txt text eol=lf

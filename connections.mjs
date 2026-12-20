@@ -89,7 +89,7 @@ function inspectCertificate(p,address){
         const now=Date.now();
         const inDate=cert.validFromDate<=now&&now<=cert.validToDate;
         const fingerprint=cert.fingerprint256;
-        const named=!tls.checkServerIdentity(p.tlsName,socket.getPeerCertificate());
+        const named=!!(isIPv4(p.tlsName)?cert.checkIP(p.tlsName):cert.checkHost(p.tlsName,{subject:'never'}));
         const trusted=inDate&&(p.fingerprint?fingerprint===p.fingerprint:socket.authorized&&named);
         const reason=!inDate?'Certificate expired or not yet valid. Check the appliance certificate and Studio clock.':
           trusted?'':p.fingerprint?pinError:!named?'Certificate name does not match the management identity.':
