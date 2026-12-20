@@ -318,7 +318,8 @@ export function changeWizard({$,el,work,verifier,download}){
        if(ready)next('Approval');
        else next('Return to review',()=>go(5));
      }else if(step===7){
-       note('Local simulation sign-off only. Independent deployment approval is unavailable.');
+       note('Local simulation sign-off only. To request a separate signed review, export this revision and run review-plan.mjs with the original and fresh baselines. A signed receipt cannot enable deployment.');
+       buttons.append(btn('Export for signed review',()=>download('bigip-change-plan.json',JSON.stringify(plan,null,2))));
        note(strategy+' · '+(targets||'Local model')+' · '+(url?approval:'Local review'));
        content.append(el('pre',batch),el('pre',JSON.stringify(tx.change_report.sha256,null,2)));
        next('Approve simulation',()=>{approved=evidence;go(8)});
