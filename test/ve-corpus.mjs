@@ -1,0 +1,65 @@
+// Recheck the fixed baseline corpus on an attended standalone VE. Never apply it.
+import {createHash} from 'node:crypto';
+import {readFileSync} from 'node:fs';
+import {spawnSync} from 'node:child_process';
+
+const digest=s=>createHash('sha256').update(s).digest('hex');
+const source=readFileSync(new URL('./ve-synthetic.json',import.meta.url),'utf8').replaceAll('\r\n','\n');
+if(digest(source)!=='267cf88eac92231bffd63d0a2cd9d6c587139d9051afc4a9c9a2ccc4eefe422e')throw Error('Review fixture changes first');
+export const cases=Object.entries(JSON.parse(source)).flatMap(([module,items])=>items.map((body,index)=>{
+ // Preserve the index of a quarantined iRules LX observation. Never send it.
+ if(body===null)return null;
+ const text=body+'\n';
+ if(text.includes("'"))throw Error('Unexpected fixture delimiter');
+ return {module,index,text,sha256:digest(text)};
+})).filter(Boolean);
+
+export function parseCorpus(transcript){
+ const lines=transcript.trimEnd().split('\n');
+ if(lines.length!==cases.length+1||lines.pop()!=='UNCHANGED')throw Error('Incomplete capture');
+ const rows=cases.map(({sha256,module,index},i)=>{
+   const match=/^([a-f0-9]{64}) (0 ACCEPTED|1 (?:INPUT_REJECTED|SYNTAX_REJECTED|MCPD_REJECTED [a-f0-9]{8})|[0-9]{1,3} INCONCLUSIVE)$/.exec(lines[i]);
+   if(!match||match[1]!==sha256)throw Error('Invalid observation');
+   const [rc,status,id]=match[2].split(' ');
+   return {module,index,sha256,exit:Number(rc),status,codes:id?[id]:[]};
+ });
+ return {result:'OBSERVED',proposalVerified:false,unchanged:true,version:'17.5.1.6',build:'0.0.25',
+   mode:'verify-merge',provisioned:['asm','ltm'],rows};
+}
+
+export function recheck(args){
+ const probe=readFileSync(new URL('../offline/src/probe.sh',import.meta.url),'utf8').replaceAll('\r\n','\n');
+ const input=probe.replace("export LC_ALL=C","")+`
+before=$(snapshot) || exit 71
+[[ "$before" == '17.5.1.6 0.0.25 nominal Standalone '* ]] || exit 72
+levels=$(tmsh -q list sys provision level | awk '$1=="sys" && $2=="provision"{k=$3} $1=="level" && $2!="none"{print k,$2}' | sort) || exit 73
+[[ "$levels" == $'asm nominal\\nltm nominal' ]] || exit 74
+check_case() {
+ local rc msg result ids
+ f=$(mktemp /var/tmp/studio.XXXXXXXX) || exit 75
+ trap 'rm -f -- "$f"' EXIT
+ printf %s "$2" > "$f" || exit 76
+ [[ "$(digest < "$f")" == "$1" ]] || exit 77
+ msg=$(tmsh -q load sys config verify merge file "$f" 2>&1)
+ rc=$?
+ rm -f -- "$f" || exit 78
+ trap - EXIT
+ after=$(snapshot) || exit 79
+ [[ "$before" == "$after" ]] || exit 80
+ result=INCONCLUSIVE
+ if [[ $rc == 0 && "$msg" =~ ^[[:space:]]*Validating[[:space:]]configuration[.][.][.][[:space:]]+"$f"[[:space:]]*$ ]]; then
+   result=ACCEPTED
+ elif [[ $rc == 1 ]]; then
+   ids=$(printf '%s\\n' "$msg" | grep -Eo '^[0-9a-f]{8}:3:' | cut -d: -f1)
+   if [[ "$ids" =~ ^[0-9a-f]{8}$ ]]; then result="MCPD_REJECTED $ids"
+   elif [[ -z "$ids" && "$msg" == *'Syntax Error'* ]]; then result=SYNTAX_REJECTED
+   elif [[ -z "$ids" && "$msg" == *'Data Input Error'* ]]; then result=INPUT_REJECTED
+   fi
+ fi
+ printf '%s %s %s\\n' "$1" "$rc" "$result"
+}
+`+cases.map(c=>"check_case "+c.sha256+" '"+c.text+"'").join('\n')+'\necho UNCHANGED\n';
+ const r=spawnSync('/usr/bin/ssh',[...args,'bash -s'],{input,encoding:'utf8',timeout:360000,maxBuffer:16384,stdio:['pipe','pipe','inherit']});
+ if(r.status!==0)throw Error('Capture failed');
+ return parseCorpus(r.stdout);
+}

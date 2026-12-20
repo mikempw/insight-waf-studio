@@ -24,4 +24,3 @@ The [binary pairwise test](test/tmui-cost.test.mjs) constructs 862 rows covering
 | 30 seconds per case | 4.28 billion years | 7 h 11 min |
 
 These rates are assumptions. Neither estimate includes engineering, provisioning, setup, resets, retries or failure investigation. To size a real suite, enumerate rendered forms by release, module, license, role, create or edit mode and basic or advanced view. Group radio inputs, enumerate choices, partition text and numeric domains at validation boundaries, model prerequisites and remove unreachable combinations. Count valid assignments per workflow. Track negative cases separately. Add explicit cross-module, state transition and rollback scenarios. Measure wall time on the VE per scenario class before projecting a schedule. Only native device outcomes can establish MCPD expectations.
-
