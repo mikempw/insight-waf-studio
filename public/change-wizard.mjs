@@ -111,7 +111,7 @@ export function contract(module,task){
    reviewDependencies:prerequisites.get(module)||[],validation:spec?spec[3]:'intent only',
    modelTargets:modeled?['17.5.1.6']:[],qualifiedVersions:[],
    rollback:modeled?'Replay generated inverse against baseline':'No verified recovery adapter',
-   mcp:modeled&&module==='ltm'&&task!=='Create virtual server'?['bigip_lab_inspect','bigip_lab_validate_transaction']:[],apply:false};
+   mcp:modeled&&['ltm','ssl'].includes(module)?['bigip_lab_inspect','bigip_lab_validate_transaction']:[],apply:false};
 }
 export function prepare(edits,levels=new Map()){
  const rowsCreated=new Set(),holds=[],byKey=new Map(),ordered=[],seen=new Set();
@@ -277,7 +277,7 @@ export function changeWizard({$,el,work,verifier,download}){
      next('Review plan',()=>{gitSettings(provider,url,branch,directory,approval,authentication);go(5)});
    }else{
      const {changes,holds,rollbackOrder}=prepare(edits,levels);
-     if(model!=='Offline only'&&changes.some(x=>!x.adapter.mcp.length))holds.push('Use offline simulation. The trusted VE adapter accepts selected LTM modifications only.');
+     if(model!=='Offline only'&&changes.some(x=>!x.adapter.mcp.length))holds.push('Use offline simulation. The trusted VE adapter accepts selected LTM and TLS listener changes only.');
      const batch=changes.map(x=>x.command).join('\n');
      const plan={schema:'studio/change-plan-v2',status:holds.length?'BLOCKED':'UNVERIFIED',rollbackRequired:true,
        strategy,mode:model,targets:targets.split(',').map(x=>x.trim()).filter(Boolean),

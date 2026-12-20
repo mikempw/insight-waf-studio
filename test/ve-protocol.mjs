@@ -5,7 +5,7 @@ import {isIPv4} from 'node:net';
 import {createInterface} from 'node:readline';
 import {qualify} from './ve-qualification.mjs';
 const fixture=process.argv[5]==='validate-fixture@'+process.argv[3];
-const tool=fixture?{name:'bigip_lab_validate_fixture',description:'Validate a fixed node and pool on an empty scoped lab after strict offline rollback.',
+const tool=fixture?{name:'bigip_lab_validate_fixture',description:'Validate a fixed node, pool and TLS virtual server on an empty scoped lab after strict offline rollback.',
  inputSchema:{type:'object',properties:{},additionalProperties:false}}:{name:'bigip_lab_empty_transaction',description:'Check standalone lab transaction syntax without staging any edits.',
  inputSchema:{type:'object',properties:{},additionalProperties:false}};
 const script=['probe.sh','interactive.sh','transport-probe.sh'].map(file=>readFileSync(new URL('../offline/src/'+file,import.meta.url),'utf8')).join('\n');

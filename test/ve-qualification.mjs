@@ -5,6 +5,8 @@ import {createHash} from 'node:crypto';
 import {mkdtempSync,writeFileSync,rmSync} from 'node:fs';
 import {prepare} from '../public/change-wizard.mjs';
 const {changes,holds}=prepare([
+ {module:'ssl',task:'Create TLS virtual server',object:'/Common/studio_rc28_tls',value:'/Common/studio_rc28_pool',
+   address:'198.51.100.20',port:'443',profile:'/Common/clientssl'},
  {module:'ltm',task:'Create node',object:'/Common/studio_rc28_node',value:'192.0.2.7'},
  {module:'ltm',task:'Create pool',object:'/Common/studio_rc28_pool',value:'/Common/studio_rc28_node',port:'8080'}
 ]);
@@ -18,9 +20,9 @@ function preflight(base){
    const proc=spawnSync('offline/bin/linux-x86_64/bigip-offline',
      ['transaction',dir+'/baseline','-','--strict','--target','17.5.1.6'],{input:batch,encoding:'utf8'});
    const r=JSON.parse(proc.stdout);
-   requireCheck(!holds.length&&r.status==='PASS'&&r.staged_count===2&&r.baseline_objects===1&&
+   requireCheck(!holds.length&&r.status==='PASS'&&r.staged_count===3&&r.baseline_objects===1&&
      r.rollback_gate?.verified===true&&r.generated_rollback?.matches_baseline===true&&
-     r.generated_rollback.script==='delete ltm pool /Common/studio_rc28_pool\ndelete ltm node /Common/studio_rc28_node\n'&&
+     r.generated_rollback.script==='delete ltm virtual /Common/studio_rc28_tls\ndelete ltm pool /Common/studio_rc28_pool\ndelete ltm node /Common/studio_rc28_node\n'&&
      ['REVIEW','READY_FOR_REVIEW'].includes(r.change_report?.decision));
    return r.change_report.decision;
  }finally{rmSync(dir,{recursive:true,force:true})}

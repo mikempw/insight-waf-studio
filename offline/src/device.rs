@@ -396,6 +396,10 @@ pub fn prepare(mode: &str, raw: &str) -> Result<String, Value> {
         }
         match t.as_slice() {
             ["modify", "ltm", kind, n, k, v] if path(n) && allowed(kind, k, v) => {}
+            ["create", "ltm", "virtual", n, "destination", dest, "ip-protocol", "tcp",
+             "pool", pool, "profiles", "add", "{", "/Common/tcp", "{", "}", rest @ ..]
+                if path(n) && path(pool) && allowed("virtual", "destination", dest)
+                    && (rest == ["}"] || matches!(rest, [client, "{", "context", "clientside", "}", "}"] if path(client))) => {}
             ["create", "ltm", "node", n, "address", ip]
                 if path(n) && ip.parse::<std::net::Ipv4Addr>().is_ok() => {}
             ["create", "ltm", "pool", n, "members", "add", "{", member, "{", "}", "}"]
@@ -465,6 +469,14 @@ mod tests {
         assert_eq!(s.matches("submit").count(), 1);
     }
     #[test]
+    fn bounded_listener() {
+        let text = "create ltm virtual /Common/v destination /Common/198.51.100.20:443 ip-protocol tcp pool /Common/p profiles add { /Common/tcp { } /Common/clientssl { context clientside } }";
+        assert!(prepare("transaction", text).is_ok());
+        for (old, new) in [("443","65536"), ("clientside","serverside"), ("tcp pool","udp pool"), ("/Common/clientssl","../secret"), ("add","replace-all-with")] {
+            assert!(prepare("transaction", &text.replace(old,new)).is_err());
+        }
+    }
+    #[test]
     fn denied_syntax() {
         for s in [
             "list ltm pool /Common/a",
@@ -479,7 +491,7 @@ mod tests {
             "modify ltm pool /Common/a monitor /Common/api-token",
             "modify ltm node /Common/n connection-limit 0\rsubmit cli transaction",
             "modify ltm pool /Common/p description test",
-            "modify ltm pool /Common/p monitor /Common/ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â©",
+            "modify ltm pool /Common/p monitor /Common/ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â©",
             "ltm pool /Common/p { description bearer }",
             "ltm rule /Common/x { }",
             "ltm pool /Common/p { monitor /Common/mySecret }",
