@@ -1,5 +1,9 @@
 # One change plan across BIG-IP modules
 
+Read [RC.28 capabilities and test findings](RC28.md) first. **Configure a BIG-IP** now orders prerequisites and supports selected network, TLS listener and LTM changes. On Review choose Open verifier, load your baseline, run the offline checks and return to Configure a BIG-IP to review rollback. Simulation sign-off cannot authorize deployment.
+
+The tested 17.5.1.6 lab required interactive TMSH. Stop on an interactive-only diagnostic. The native walkthrough below requires a compatible noninteractive transport and a nonempty scoped export. Older release descriptions describe their original scope.
+
 ## Product workflow
 
 Use one Configure a BIG-IP entry point. Show common tasks first and keep the full searchable catalog available. Allow a virtual server, WAF policy and access profile in one change. Keep the configuration graph as the source of truth and generate both the wizard and advanced view from it.

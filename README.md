@@ -1,4 +1,8 @@
-# Insight BIG-IP Studio RC.27
+# Insight BIG-IP Studio RC.28
+
+Read [RC.28 capabilities and test findings](RC28.md) first. **Configure a BIG-IP** now orders prerequisites and supports selected network, TLS listener and LTM changes. On Review choose Open verifier, load your baseline, run the offline checks and return to Configure a BIG-IP to review rollback. Simulation sign-off cannot authorize deployment.
+
+The tested 17.5.1.6 lab required interactive TMSH. Stop on an interactive-only diagnostic. The native walkthrough below requires a compatible noninteractive transport and a nonempty scoped export. Older release descriptions describe their original scope.
 
 Start with [the WSL lab guide](START-HERE.md) and [the multi-module design](WORKFLOW.md). The evaluation launcher is validation-only. The earlier WAF release notes below describe separate optional device-write modes outside this test.
 
