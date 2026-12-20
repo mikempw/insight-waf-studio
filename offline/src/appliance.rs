@@ -1,0 +1,135 @@
+//! Diagnostic evidence from merge verification on the recorded standalone lab.
+//! A local prediction is never a current-device validation.
+use super::*;
+
+fn reference(code: &str) -> Value {
+    json!({"message_id":code, "basis":"Observed on a synthetic verify-merge case, not a live verdict",
+           "target":"17.5.1.6", "build":"0.0.25", "mode":"merge"})
+}
+
+pub(crate) fn calibrate(
+    result: &mut checks::Results,
+    base: &Db,
+    state: &Db,
+    changed: &Set<String>,
+) {
+    for finding in &mut result.issues {
+        let Some(obj) = finding["object"].as_str().and_then(|key| state.get(key)) else {
+            continue;
+        };
+        let message = finding["message"].as_str().unwrap_or_default();
+        let id = match (finding["code"].as_str(), obj.kind.as_str()) {
+            (Some("VLAN_TAG"), "net vlan")
+                if obj.fields.get("tag").and_then(Field::val) == Some("4095") =>
+            {
+                "01071bf1"
+            }
+            (Some("UNRESOLVED"), "ltm virtual")
+                if message.starts_with("Cannot resolve ltm pool ") =>
+            {
+                "01020056"
+            }
+            (Some("UNRESOLVED"), "ltm virtual")
+                if message.starts_with("Cannot resolve ltm rule ") =>
+            {
+                "01070341"
+            }
+            (Some("UNRESOLVED"), "ltm profile client-ssl")
+                if message.starts_with("Cannot resolve ltm profile client-ssl ") =>
+            {
+                "01020036"
+            }
+            _ => continue,
+        };
+        finding["f5_reference"] = reference(id);
+    }
+    for key in changed {
+        let Some(obj) = state.get(key) else { continue };
+        if obj.repeated || base.contains_key(key) {
+            continue;
+        }
+        let Some(body) = obj.fields.get("<body>") else {
+            continue;
+        };
+        let (attrs, repeated) = parser::fields(&body.args, obj.source);
+        if repeated {
+            continue;
+        }
+        let mut report = |code: &str, reason: &str, id: &str, fail: bool| {
+            let pos = result.issues.len();
+            result.issue(key, obj.source, obj.line, code, reason, fail);
+            if let Some(f) = result.issues.get_mut(pos) {
+                f["f5_reference"] = reference(id);
+            }
+        };
+        match obj.kind.as_str() {
+            "apm aaa ldap"
+                if attrs.len() == 1
+                    && attrs
+                        .get("address")
+                        .and_then(Field::val)
+                        .is_some_and(|ip| ip.parse::<std::net::Ipv4Addr>().is_ok()) =>
+            {
+                report("LDAP_ADMIN_DN","An address-only LDAP server needs an administrator DN. Review the bind configuration.","01071175",true);
+            }
+            "apm aaa ldap"
+                if attrs.len() == 2
+                    && attrs
+                        .get("address")
+                        .and_then(Field::val)
+                        .is_some_and(|ip| ip.parse::<std::net::Ipv4Addr>().is_ok())
+                    && attrs.get("admin-dn").and_then(Field::val).is_some() =>
+            {
+                report("LDAP_ADMIN_PASSWORD","A bind DN without a password requires credential configuration on the target. Keep credentials out of exports.","01071176",false);
+            }
+            "apm profile access" => {
+                if let Some(policy) = attrs.get("access-policy").and_then(Field::val) {
+                    if checks::absolute(policy)
+                        && !state.contains_key(&format!("apm policy access-policy {policy}"))
+                    {
+                        report("ACCESS_POLICY_REFERENCE","Access policy absent from the supplied configuration. Check the full export.","01020036",false);
+                    }
+                }
+            }
+            "analytics global-settings"
+                if attrs.len() == 1
+                    && attrs.get("offbox-protocol").and_then(Field::val) == Some("tcp") =>
+            {
+                report("AVR_OFFBOX_TARGET","TCP off-box reporting requires a configured destination. Check existing global settings.","01071af9",false);
+            }
+            "cm device-group" => {
+                if let Some(devices) = attrs.get("devices").and_then(Field::list) {
+                    if devices.chunks_exact(2).any(|pair| {
+                        checks::absolute(pair[0].word)
+                            && pair[1].group.is_some()
+                            && !state.contains_key(&format!("cm device {}", pair[0].word))
+                    }) {
+                        report("DEVICE_GROUP_MEMBER","A device group member is absent from the supplied configuration. Check the trust domain.","01020036",false);
+                    }
+                }
+            }
+            "ltm profile dns" => {
+                if let Some(parent) = attrs.get("defaults-from").and_then(Field::val) {
+                    if checks::absolute(parent)
+                        && parent != "/Common/dns"
+                        && !state.contains_key(&format!("ltm profile dns {parent}"))
+                    {
+                        report("DNS_PARENT","DNS profile parent absent from the supplied configuration. Check the inherited profile.","01020036",false);
+                    }
+                }
+            }
+            "gtm wideip a" => {
+                if let Some(entries) = attrs.get("pools").and_then(Field::list) {
+                    if entries.chunks_exact(2).any(|pair| {
+                        checks::absolute(pair[0].word)
+                            && pair[1].group.is_some()
+                            && !state.contains_key(&format!("gtm pool a {}", pair[0].word))
+                    }) {
+                        report("WIDEIP_POOL_REFERENCE","An A pool referenced by the Wide IP is absent from this export. Check the partition and pool type.","01070233",false);
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+}

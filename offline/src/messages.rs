@@ -1,5 +1,11 @@
 // Recognized appliance rejections only. Unclassified output stays inconclusive.
 pub const IDS: &[(&str, &str)] = &[
+    ("01020056", "Error computing object status"),
+    ("01071bf1", "VLAN tag out of range"),
+    ("01071176", "LDAP administrator password required"),
+    ("01071175", "LDAP administrator DN required"),
+    ("01070233", "Wide IP references a missing pool"),
+    ("01071af9", "AVR global setting error"),
     ("01020036", "Missing object"),
     ("01020066", "Duplicate request"),
     ("01070734", "Configuration error"),

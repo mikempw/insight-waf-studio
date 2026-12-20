@@ -1,6 +1,7 @@
 pub mod approval;
 pub mod archive;
 mod catalog;
+mod appliance;
 pub mod certificate;
 mod checks;
 mod coverage;
@@ -370,6 +371,9 @@ fn evaluate(
         release,
         now,
     );
+    if mode == "merge" && target_str == "17.5.1.6" {
+        appliance::calibrate(&mut result, &db, &state, &changed);
+    }
     let mut extra = |key: &str, line: usize, code: &str, msg: &str| {
         result.total += 1;
         if result.issues.len() < 500 {
