@@ -36,3 +36,21 @@ fn wideip_pool_lookup_uses_the_whole_proposal() {
     assert!(!included.to_string().contains("01070233"));
     assert_ne!(included["status"], "PASS");
 }
+
+#[test]
+fn category_display_name_is_a_creation_constraint() {
+    let empty = "sys url-db url-category /Common/category { }\n";
+    let named = "sys url-db url-category /Common/category { display-name demo }\n";
+    for (base, candidate, expected) in [
+        (BASE, empty, true),
+        (BASE, named, false),
+        (named, empty, false),
+    ] {
+        let result = analyze("merge", base, candidate, "", "17.5.1.6", 0);
+        assert_eq!(
+            result.to_string().contains("URL_CATEGORY_DISPLAY_NAME"),
+            expected,
+            "{result}"
+        );
+    }
+}

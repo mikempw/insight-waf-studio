@@ -82,6 +82,76 @@ pub(crate) fn calibrate(
             {
                 report("LDAP_ADMIN_PASSWORD","A bind DN without a password requires credential configuration on the target. Keep credentials out of exports.","01071176",false);
             }
+            "sys url-db url-category" if attrs.is_empty() => {
+                report(
+                    "URL_CATEGORY_DISPLAY_NAME",
+                    "An empty URL category needs a display-name on creation.",
+                    "01070734",
+                    false,
+                );
+            }
+            "gtm link" => {
+                if attrs.len() == 1 && attrs.contains_key("description") {
+                    result.issue(key,obj.source,obj.line,"LINK_DATACENTER",
+                        "Creating a link requires a datacenter. Check the device for the referenced object.", false);
+                } else if attrs.len() == 1 && attrs.get("datacenter").and_then(Field::val).is_some()
+                {
+                    result.issue(
+                        key,
+                        obj.source,
+                        obj.line,
+                        "LINK_ROUTER_ADDRESSES",
+                        "Creating a link requires router-addresses in addition to the datacenter.",
+                        false,
+                    );
+                }
+            }
+            "ltm lsn-pool" => {
+                if let Some([prefix, block]) = attrs.get("members").and_then(Field::list) {
+                    if prefix.word.split_once('/').is_some_and(|(ip, mask)| {
+                        ip.parse::<std::net::Ipv4Addr>().is_ok()
+                            && mask.parse::<u8>().is_ok_and(|n| n <= 32)
+                    }) && block.group.as_ref().is_some_and(Vec::is_empty)
+                    {
+                        result.issue(key,obj.source,obj.line,"LSN_MEMBER_BLOCK",
+                            "The lab parser rejected an empty block after an IPv4 member. Use a plain CIDR inside members.", true);
+                    }
+                }
+            }
+            "security firewall rule-list" => {
+                if let Some(rules) = attrs.get("rules").and_then(Field::list) {
+                    for pair in rules.chunks_exact(2) {
+                        let Some(rule) = &pair[1].group else { continue };
+                        let (fields, duplicate) = parser::fields(rule, obj.source);
+                        if duplicate {
+                            continue;
+                        }
+                        let Some(source) = fields.get("source").and_then(Field::list) else {
+                            continue;
+                        };
+                        let (source, duplicate) = parser::fields(source, obj.source);
+                        if duplicate {
+                            continue;
+                        }
+                        if source
+                            .get("address-lists")
+                            .and_then(Field::list)
+                            .is_some_and(|items| {
+                                items.iter().any(|t| {
+                                    checks::absolute(t.word)
+                                        && !state.contains_key(&format!(
+                                            "security firewall address-list {}",
+                                            t.word
+                                        ))
+                                })
+                            })
+                        {
+                            report("AFM_SOURCE_LIST","Source address list missing from the export. Check the partition and include the list before the rule.","01020036",false);
+                            break;
+                        }
+                    }
+                }
+            }
             "apm profile access" => {
                 if let Some(policy) = attrs.get("access-policy").and_then(Field::val) {
                     if checks::absolute(policy)
