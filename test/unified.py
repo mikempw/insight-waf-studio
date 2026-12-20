@@ -76,7 +76,12 @@ with tempfile.TemporaryDirectory() as tmp,sync_playwright() as pw:
   flow('Review rollback')
   assert 'connection-limit 10' in p.inner_text('#flowContent'),p.inner_text('#flowContent')
   assert p.inner_text('#vRisk')=='No block'
-  flow('Approval');flow('Approve simulation')
+  flow('Approval')
+  with p.expect_download() as d:flow('Export for signed review')
+  signing=json.loads(d.value.path().read_text())
+  assert signing['rollbackRequired'] and not signing['deploymentEnabled']
+  assert signing['changes'][0]['command']=='modify ltm node /Common/n connection-limit 11'
+  flow('Approve simulation')
   assert p.get_by_role('button',name='Execute changes').is_disabled()
   flow('Modules');flow('Continue to dry run');flow('Choose targets')
   field('Planned device names','test-scope')

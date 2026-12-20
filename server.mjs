@@ -277,6 +277,7 @@ const server=http.createServer(async(req,res)=>{
     ((req.headers.origin!==undefined||access.enterprise&&req.method==='POST')&&req.headers.origin!==origin))
     return send(403,{error:'Invalid Studio origin.'});
   if(access.enterprise)res.setHeader('Strict-Transport-Security','max-age=31536000');
+  if(req.method==='GET'&&req.url==='/favicon.ico'){res.writeHead(204);return res.end()}
   const asset=assets.get(req.url);
   if(req.method==='GET' && asset){
     if(req.url==='/offline-worker.js')res.setHeader('Content-Security-Policy',"default-src 'none'; script-src 'wasm-unsafe-eval'; connect-src 'none'");

@@ -150,6 +150,18 @@ export function prepare(edits,levels=new Map()){
  return {changes:ordered,holds,rollbackOrder:ordered.map(r=>r.key).reverse()};
 }
 export const strategies=['Offline simulation','Configuration dry run','Trusted sandbox VE','Single device','HA group','Canary','Rolling fleet'];
+export function rollout(strategy,targets){
+ const mode=strategies.indexOf(strategy);
+ assert(mode>=0&&targets.every(t=>typeof t==='string'&&t===t.trim()&&/^[\w. /:-]+$/.test(t)),'Select a strategy and valid target labels.');
+ assert(new Set(targets.map(t=>t.toLowerCase())).size===targets.length,'Remove duplicate target labels.');
+ if(mode===3||mode===4)assert(targets.length===1,mode===3?'Select exactly one device.':'Enter one HA group label.');
+ if(mode>=5)assert(targets.length>=2,'Enter at least two devices in rollout order.');
+ const checks=['Recheck identity, provisioning, build and baseline','Verify signed approval and inverse','Compare readback and health before continuing'];
+ if(mode===4)checks.push('Resolve peers, active role, sync state and failover readiness. Block on any unknown.');
+ if(mode===5)checks.push('Stop after the first device for a separate health review.');
+ return {waves:mode<3?[]:targets.map((target,i)=>({target,stage:mode===5&&!i?'Canary':strategy})),
+   recovery:mode<3?[]:[...targets].reverse(),checks,execute:false};
+}
 export const providers=['GitHub','GitHub Enterprise','GitLab','Azure DevOps','Bitbucket','Other Git'];
 export function gitSettings(provider,url,branch,directory,approval,authentication){
  if(!url)return null;
@@ -263,9 +275,11 @@ export function changeWizard({$,el,work,verifier,download}){
      note('Every executable change requires a verified rollback. The isolated VE checks supported LTM transactions only. Deployment is disabled in this release.');
      next('Choose targets');
    }else if(step===3){
-     field('Planned device names or groups (optional)',targets,v=>targets=v,null,'lab-west, app-test');
+     if(strategy==='HA group')note('Enter one HA group. Peers and active roles must be independently confirmed.');
+     if(strategy==='Canary'||strategy==='Rolling fleet')note('List devices in order, separated by commas. The first device is checked before proceeding.');
+     field('Planned device names or groups'+(strategies.indexOf(strategy)<3?' (optional)':''),targets,v=>targets=v,null,'lab-west, app-test');
      note('Planning labels never select a live device. '+(model==='Offline only'?'You can work from a local export.':'Only the VE pinned at WSL startup can be validated. You must inspect and confirm it separately.'));
-     next('Repository',()=>{assert(/^[\w., /:-]*$/.test(targets),'Use device labels only.');go(4)});
+     next('Repository',()=>{assert(/^[\w., /:-]*$/.test(targets),'Use device labels only.');rollout(strategy,targets.split(',').map(t=>t.trim()).filter(Boolean));go(4)});
    }else if(step===4){
      field('Provider',provider,v=>provider=v,providers);
      field('Repository URL (optional)',url,v=>url=v,null,'https://git.example.org/team/config');
@@ -282,6 +296,7 @@ export function changeWizard({$,el,work,verifier,download}){
      const plan={schema:'studio/change-plan-v2',status:holds.length?'BLOCKED':'UNVERIFIED',rollbackRequired:true,
        strategy,mode:model,targets:targets.split(',').map(x=>x.trim()).filter(Boolean),
        repository:gitSettings(provider,url,branch,directory,approval,authentication),changes,holds,rollbackOrder,deploymentEnabled:false};
+     plan.rollout=rollout(strategy,plan.targets);
      const revision=JSON.stringify(plan);
      const evidence=!holds.length&&verifier.evidence(batch,revision);
      const tx=evidence?.tx;
@@ -293,6 +308,12 @@ export function changeWizard({$,el,work,verifier,download}){
      if(step===5){
        note(holds.length?'Combined plan blocked. Resolve each item before verification.':'Check the proposed order, then load a baseline in the verifier. Return here after running the entire batch.');
        for(const reason of holds)note(reason);
+       if(plan.rollout.waves.length){
+         note('Proposed sequence only. No target has been contacted.');
+         for(const [i,wave] of plan.rollout.waves.entries())note((i+1)+'. '+wave.stage+' - '+wave.target);
+         for(const check of plan.rollout.checks)note(check);
+         note('Recovery order: '+plan.rollout.recovery.join(' > '));
+       }
        for(const [i,x] of changes.entries()){
          const row=el('div');row.className='planRow';
          row.append(el('strong',(i+1)+'. '+x.key),el('span',(x.dependsOn.length?x.dependsOn.join(', ')+' → ':'')+x.value));

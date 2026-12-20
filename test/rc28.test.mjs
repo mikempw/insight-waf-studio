@@ -4,7 +4,7 @@ import {execFileSync} from 'node:child_process';
 import {mkdtempSync,rmSync,writeFileSync} from 'node:fs';
 import {join} from 'node:path';
 import {tmpdir} from 'node:os';
-import {catalog,contract,gitSettings,prepare,providers,provision} from '../public/change-wizard.mjs';
+import {catalog,contract,gitSettings,prepare,providers,provision,rollout} from '../public/change-wizard.mjs';
 import {receipt,reviewLink} from '../customer-git.mjs';
 
 const edit=(task,object,value,extra={})=>({module:'ltm',task,object:'/Common/'+object,value,...extra});
@@ -113,4 +113,15 @@ test('provider review requests pin credentials, reject redirects and verify prov
    await assert.rejects(openReview(repo,{head,digest},env,async()=>({status:201,json:async()=>({})})));
  }
  assert.throws(()=>requestFor(settings('Other Git'),head,digest));
+});
+
+test('target sequencing never enables execution and rejects ambiguous scopes',()=>{
+ assert.throws(()=>rollout('Canary',['one']));
+ assert.throws(()=>rollout('HA group',['one','two']));
+ assert.throws(()=>rollout('Single device',[]));
+ assert.throws(()=>rollout('Rolling fleet',['one','ONE']));
+ const plan=rollout('Canary',['one','two','three']);
+ assert.equal(plan.waves[0].stage,'Canary');
+ assert.deepEqual(plan.recovery,['three','two','one']);
+ assert.equal(plan.execute,false);
 });
