@@ -86,3 +86,31 @@ test('bundled Rust WASM replays mixed VLAN, node, pool and TLS virtual changes',
  await context.onmessage({data:{...data,change:change+'\nmodify ltm virtual /Common/missing pool /Common/pool'}});
  assert.notEqual(result.status,'PASS');
 });
+
+import {requestFor,openReview} from '../git-review.mjs';
+test('provider review requests pin credentials, reject redirects and verify provider IDs',async()=>{
+ const digest='a'.repeat(64),head='studio/'+digest.slice(0,20);
+ for(const [provider,path,origin,id] of [
+   ['GitHub','github.com/team/repo','https://api.github.com','number'],
+   ['GitHub Enterprise','github.internal/team/repo','https://github.internal','number'],
+   ['GitLab','git.example/team/sub/repo','https://git.example','iid'],
+   ['Azure DevOps','dev.azure.com/org/project/_git/repo','https://dev.azure.com','pullRequestId'],
+   ['Bitbucket','bitbucket.org/team/repo','https://api.bitbucket.org','id']
+ ]){
+   const repo={provider,url:'https://'+path,branch:'main'};
+   const env={STUDIO_REVIEW_API_ORIGIN:origin,STUDIO_REVIEW_TOKEN:'fixture-only'};
+   let calls=0;
+   const send=async(api,options)=>{
+     calls++;assert.equal(new URL(api).origin,origin);
+     assert.equal(options.redirect,'error');assert.equal(options.method,'POST');
+     assert.ok(options.body.includes(head)&&options.body.includes('main')&&!options.body.includes(env.STUDIO_REVIEW_TOKEN));
+     return {status:201,json:async()=>({[id]:7})};
+   };
+   await assert.rejects(openReview(repo,{head,digest},{...env,STUDIO_REVIEW_API_ORIGIN:'https://other.example'},send));
+   assert.equal(calls,0);
+   assert.equal((await openReview(repo,{head,digest},env,send)).reviewId,7);
+   await assert.rejects(openReview(repo,{head,digest},env,async()=>({status:302})));
+   await assert.rejects(openReview(repo,{head,digest},env,async()=>({status:201,json:async()=>({})})));
+ }
+ assert.throws(()=>requestFor(settings('Other Git'),head,digest));
+});

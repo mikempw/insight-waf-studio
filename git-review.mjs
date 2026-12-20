@@ -1,0 +1,41 @@
+// Opt-in API operation. Require a separately pinned API origin for every token.
+export function requestFor({provider,url,branch},head,digest){
+ const u=new URL(url);
+ const parts=u.pathname.replace(/\.git$/,'').slice(1).split('/');
+ if(u.protocol!=='https:'||u.username||u.password||u.search||u.hash||
+   !parts.every(x=>/^[a-zA-Z0-9_][\w.-]*$/.test(x))||!/^studio\/[a-f0-9]{20}$/.test(head)||
+   !/^[a-f0-9]{64}$/.test(digest)||head!=='studio/'+digest.slice(0,20))throw Error('Invalid review coordinates.');
+ const title='Review Studio plan '+digest.slice(0,20);
+ const description='Plan SHA-256 '+digest+'. Review receipt only. Deployment disabled.';
+ const repo=parts.join('/');
+ if(provider==='GitHub'&&u.host==='github.com'&&parts.length===2||
+    provider==='GitHub Enterprise'&&parts.length===2){
+   const prefix=provider==='GitHub'?'https://api.github.com':u.origin+'/api/v3';
+   return {api:prefix+'/repos/'+repo+'/pulls',body:{title,head,base:branch,body:description},id:'number'};
+ }
+ if(provider==='GitLab'&&parts.length>=2){
+   return {api:u.origin+'/api/v4/projects/'+encodeURIComponent(repo)+'/merge_requests',
+     body:{title,description,source_branch:head,target_branch:branch},id:'iid'};
+ }
+ if(provider==='Azure DevOps'&&u.host==='dev.azure.com'&&parts.length===4&&parts[2]==='_git'){
+   const [org,project,,name]=parts;
+   return {api:u.origin+'/'+org+'/'+project+'/_apis/git/repositories/'+name+'/pullrequests?api-version=7.1',
+     body:{title,description,sourceRefName:'refs/heads/'+head,targetRefName:'refs/heads/'+branch},id:'pullRequestId'};
+ }
+ if(provider==='Bitbucket'&&u.host==='bitbucket.org'&&parts.length===2){
+   return {api:'https://api.bitbucket.org/2.0/repositories/'+repo+'/pullrequests',
+     body:{title,description,source:{branch:{name:head}},destination:{branch:{name:branch}}},id:'id'};
+ }
+ throw Error('No supported review API for this URL. Use the published branch.');
+}
+export async function openReview(settings,{head,digest},env=process.env,send=fetch){
+ const {api,body,id}=requestFor(settings,head,digest);
+ if(new URL(api).origin!==env.STUDIO_REVIEW_API_ORIGIN||!env.STUDIO_REVIEW_TOKEN||
+    !/^[!-~]+$/.test(env.STUDIO_REVIEW_TOKEN))throw Error('A pinned API origin and external bearer credential are required.');
+ const response=await send(api,{method:'POST',redirect:'error',signal:AbortSignal.timeout(15000),
+   headers:{Authorization:'Bearer '+env.STUDIO_REVIEW_TOKEN,'Content-Type':'application/json'},body:JSON.stringify(body)});
+ if(response.status!==201)throw Error('Review creation unconfirmed. Inspect the provider before retrying.');
+ const record=await response.json();
+ if(!Number.isSafeInteger(record[id])||record[id]<1)throw Error('Unexpected review response. Inspect the provider before retrying.');
+ return {provider:settings.provider,reviewId:record[id],head,digest,deploymentEnabled:false};
+}
