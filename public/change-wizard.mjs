@@ -178,6 +178,7 @@ export function changeWizard({$,el,work,verifier,download}){
  function go(n){step=n;draw()}
  function next(label,act=()=>go(step+1)){buttons.append(btn(label,act,true))}
  function clear(){
+   verifier.detachPlan();
    strategy=strategies[0];directory='plans';authentication='Credential helper';approval='One reviewer';approved=null;
    edits=[];current=null;levels=new Map();step=0;targets=url='';branch='main';provider='GitHub';model='Offline only';
    dialog.close();content.replaceChildren();buttons.replaceChildren();
@@ -272,11 +273,11 @@ export function changeWizard({$,el,work,verifier,download}){
      field('Plan directory',directory,v=>directory=v);
      field('Authentication outside Studio',authentication,v=>authentication=v,['Credential helper','CI identity']);
      field('Required reviews',approval,v=>approval=v,['One reviewer','Two reviewers']);
-     note('This build exports a local JSON plan. It never signs in, pushes or opens a pull request. Leave the URL blank for local-only work.');
+     note('Leave blank for local work. Keep the exported plan private. Use customer-git.mjs from your checkout to commit a digest receipt and open a review link.');
      next('Review plan',()=>{gitSettings(provider,url,branch,directory,approval,authentication);go(5)});
    }else{
      const {changes,holds,rollbackOrder}=prepare(edits,levels);
-     if(model!=='Offline only'&&changes.some(x=>!x.adapter.mcp.length))holds.push('Use offline simulation. The trusted VE adapter covers LTM only.');
+     if(model!=='Offline only'&&changes.some(x=>!x.adapter.mcp.length))holds.push('Use offline simulation. The trusted VE adapter accepts selected LTM modifications only.');
      const batch=changes.map(x=>x.command).join('\n');
      const plan={schema:'studio/change-plan-v2',status:holds.length?'BLOCKED':'UNVERIFIED',rollbackRequired:true,
        strategy,mode:model,targets:targets.split(',').map(x=>x.trim()).filter(Boolean),
@@ -285,9 +286,10 @@ export function changeWizard({$,el,work,verifier,download}){
      const evidence=!holds.length&&verifier.evidence(batch,revision);
      const tx=evidence?.tx;
      const native=evidence?.device;
-     const ready=tx?.status==='PASS'&&tx.staged_count===changes.length&&tx.rollback_gate?.verified===true&&
+     const policyClean=!evidence?.waf||evidence.waf.status==='PASS'&&evidence.recovery?.status==='PASS';
+     const ready=policyClean&&tx?.status==='PASS'&&tx.staged_count===changes.length&&tx.rollback_gate?.verified===true&&
        tx.generated_rollback?.matches_baseline===true&&!!tx.generated_rollback.script&&tx.change_report?.decision==='READY_FOR_REVIEW'&&
-       (!native&&model==='Offline only'||native?.state==='verified'&&native.unchanged===true&&native.proposal===tx.change_report.sha256?.proposal);
+       (!native&&model==='Offline only'||native?.state==='verified'&&native.unchanged===true&&native.version==='17.5.1.6'&&!!native.proposal&&native.proposal===tx.change_report.sha256?.proposal);
      if(step===5){
        note(holds.length?'Combined plan blocked. Resolve each item before verification.':'Check the proposed order, then load a baseline in the verifier. Return here after running the entire batch.');
        for(const reason of holds)note(reason);
@@ -321,7 +323,7 @@ export function changeWizard({$,el,work,verifier,download}){
        content.append(el('pre',batch),el('pre',JSON.stringify(tx.change_report.sha256,null,2)));
        next('Approve simulation',()=>{approved=evidence;go(8)});
      }else{
-       note(approved===evidence?'Simulation reviewed. No configuration sent.':'Review this revision again.');
+       note(approved===evidence?'Simulation reviewed. No deployment performed.':'Review this revision again.');
        note('Deployment disabled. Independent approval, fresh device drift checks, verified restore and post-change readback are unavailable. No post-change checks ran.');
        const execute=btn('Execute changes',()=>{});execute.disabled=true;buttons.append(execute,btn('Modules',()=>go(0)));
      }

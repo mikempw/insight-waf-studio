@@ -8,8 +8,8 @@ const tool={name:'bigip_lab_empty_transaction',description:'Check standalone lab
 const script=['probe.sh','transport-probe.sh'].map(file=>readFileSync(new URL('../offline/src/'+file,import.meta.url),'utf8')).join('\n');
 function probe(){
  const [account,host,pins,confirm]=process.argv.slice(2);
- if(!isIPv4(host)||confirm!=='validate-empty@'+host||!/^\w[\w.-]{0,62}$/.test(account)||!pins?.startsWith('/'))throw Error();
- const r=spawnSync('/usr/bin/ssh',['-T','-F','/dev/null','-oStrictHostKeyChecking=yes','-oUpdateHostKeys=no',
+ if(!isIPv4(host)||confirm!=='validate-empty@'+host||!/^\w[\w.-]{0,62}$/.test(account)||!/^\/[a-zA-Z0-9_./-]+$/.test(pins||''))throw Error();
+ const r=spawnSync('/usr/bin/ssh',['-T','-F','/dev/null','-oGlobalKnownHostsFile=/dev/null','-oStrictHostKeyChecking=yes','-oUpdateHostKeys=no',
   '-oUserKnownHostsFile='+pins,'-oNumberOfPasswordPrompts=1','-oPreferredAuthentications=keyboard-interactive',
   '--',account+'@'+host,'bash -s'],{input:script,encoding:'utf8',timeout:90000,maxBuffer:4096,stdio:['pipe','pipe','inherit']});
  if(r.status!==0||!['INTERACTIVE_ONLY','UNCONFIRMED'].includes(r.stdout.trim())&&!/^17\.5\.1\.6 [0-9.]+ (nominal|minimum|dedicated) Standalone( [a-f0-9]{64}){3}$/.test(r.stdout.trim()))throw Error();

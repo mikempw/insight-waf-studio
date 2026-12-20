@@ -32,7 +32,7 @@ function connect(env){
   }
   return {close,async call(name,args){
     if(next===0){
-      const init=await request('initialize',{protocolVersion:version,clientInfo:{name:'studio',version:'1.0.0-rc.27'},capabilities:{}});
+      const init=await request('initialize',{protocolVersion:version,clientInfo:{name:'studio',version:'1.0.0-rc.28'},capabilities:{}});
       check(init.protocolVersion===version&&init.capabilities.tools,'Unsupported lab protocol.');
       child.stdin.write('{"jsonrpc":"2.0","method":"notifications/initialized"}\n');
       const {tools}=await request('tools/list');

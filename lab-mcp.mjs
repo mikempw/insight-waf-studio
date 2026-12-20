@@ -24,7 +24,7 @@ for await(const line of createInterface({input:process.stdin,crlfDelay:Infinity}
   if(q.method==='ping'){output(id,{result:{}});continue}
   if(q.method==='initialize'&&!phase&&p.protocolVersion==='2025-11-25'){
     phase=1;
-    output(id,{result:{protocolVersion:p.protocolVersion,capabilities:{tools:{listChanged:false}},serverInfo:{name:'studio-lab',version:'1.0.0-rc.27'}}});continue;
+    output(id,{result:{protocolVersion:p.protocolVersion,capabilities:{tools:{listChanged:false}},serverInfo:{name:'studio-lab',version:'1.0.0-rc.28'}}});continue;
   }
   if(phase!==2){fail(-32002,'Initialize the session first');continue}
   if(q.method==='tools/list'){output(id,{result:{tools}});continue}

@@ -217,7 +217,7 @@ export function verification({$,work,api,secured,host,download}){
   dialog.oncancel=e=>{if(busy)e.preventDefault()};
   for(const b of dialog.querySelectorAll('[data-v]'))b.onclick=()=>pane(b.dataset.v);
   window.addEventListener('beforeunload',e=>{if(busy||reading||commands.value.trim()){e.preventDefault();e.returnValue=true}});
-  reset();return {invalidate,clear,evidence(batch,revision){
+  reset();return {invalidate,clear,detachPlan(){staged=null},evidence(batch,revision){
     return !busy&&!reading&&report&&staged?.result===report&&commands.value===batch&&staged.batch===batch&&staged.revision===revision?report:null;
   },stage(batch,revision){
     staged=null;

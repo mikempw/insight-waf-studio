@@ -457,3 +457,5 @@ body[data-role=analyst] .replayTools,body[data-role=auditor] .replayTools{displa
 .moduleGrid span{color:#586b80;font-weight:400;font-size:13px}
 .planRow{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
 .planRow strong{margin-right:auto;overflow-wrap:anywhere}
+
+#flowContent .planRow span{overflow-wrap:anywhere;min-width:0}

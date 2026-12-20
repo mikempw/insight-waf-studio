@@ -20,7 +20,7 @@ export function reviewLink({url,provider,branch},head){
 }
 export function receipt(action,raw,cwd=process.cwd(),expected){
  const input=JSON.parse(raw);
- if(input.schema!=='studio/change-plan-v2'||!input.repository||!input.rollbackRequired)throw Error('Expected a Studio v2 plan with Git settings.');
+ if(input.schema!=='studio/change-plan-v2'||!input.repository||input.rollbackRequired!==true)throw Error('Expected a Studio v2 plan with Git settings.');
  const {provider,url,branch,directory,approval,authentication}=input.repository;
  const settings=gitSettings(provider,url,branch,directory,approval,authentication);
  if(!settings||!['inspect','commit','publish'].includes(action))throw Error('Use inspect, commit or publish with a configured plan.');
@@ -50,7 +50,7 @@ export function receipt(action,raw,cwd=process.cwd(),expected){
      return {...info,id};
    }
    const id=run(['rev-parse','--verify',ref]);
-   if(run(['show','-s','--format=%T %P',id])!==tree+' '+base)throw Error('Unexpected branch content.');
+   if(run(['show','-s','--format=%T %P%n%B',id])!==tree+' '+base+'\nRecord Studio review digest '+digest)throw Error('Unexpected branch content.');
    const remote=run(['ls-remote','--refs','origin','refs/heads/'+branch]);
    if(remote!==base+'\trefs/heads/'+branch)throw Error('Remote changed. Fetch and review again.');
    run(['push','--no-follow-tags','--force-with-lease='+ref+':','origin',id+':'+ref]);
