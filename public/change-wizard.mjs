@@ -130,6 +130,12 @@ export function prepare(edits,levels=new Map()){
  for(const row of rows){
    const link=({destination:['Create pool',row.value],members:['Create node',row.value],pool:['Create pool',row.value],monitor:['Create pool',row.object],
      'connection-limit':['Create node',row.object]})[row.adapter.validation];
+   if(row.adapter.validation==='pool'){
+     for(const prefix of ['ltm / Create virtual server / ','ssl / Create TLS virtual server / ']){
+       const key=prefix+row.object;
+       if(byKey.has(key)&&!row.dependsOn.includes(key))row.dependsOn.push(key);
+     }
+   }
    if(link){
      const key='ltm / '+link.join(' / ');
      if(byKey.has(key)&&!row.dependsOn.includes(key))row.dependsOn.push(key);

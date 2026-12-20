@@ -4,32 +4,54 @@ import {createInterface} from 'node:readline';
 import {createHash} from 'node:crypto';
 import {mkdtempSync,writeFileSync,rmSync} from 'node:fs';
 import {prepare} from '../public/change-wizard.mjs';
-const {changes,holds}=prepare([
+const initial=[
  {module:'ssl',task:'Create TLS virtual server',object:'/Common/studio_rc28_tls',value:'/Common/studio_rc28_pool',
    address:'198.51.100.20',port:'443',profile:'/Common/clientssl'},
  {module:'ltm',task:'Create node',object:'/Common/studio_rc28_node',value:'192.0.2.7'},
  {module:'ltm',task:'Create pool',object:'/Common/studio_rc28_pool',value:'/Common/studio_rc28_node',port:'8080'}
-]);
-const batch=changes.map(c=>c.command).join('\n');
+];
+const additional=[
+ {module:'net',task:'Create tagged VLAN',object:'/Common/studio_rc28_vlan',value:'301'},
+ {module:'ltm',task:'Node connection limit',object:'/Common/studio_rc28_node',value:'200'},
+ {module:'ltm',task:'Pool monitor',object:'/Common/studio_rc28_pool',value:'/Common/tcp'},
+ {module:'ltm',task:'Create virtual server',object:'/Common/studio_rc28_http',value:'/Common/studio_rc28_pool',
+   address:'198.51.100.20',port:'80'},
+ {module:'ltm',task:'Create pool',object:'/Common/studio_rc28_second',value:'/Common/studio_rc28_node',port:'8081'},
+ {module:'ltm',task:'Virtual server pool',object:'/Common/studio_rc28_http',value:'/Common/studio_rc28_second'}
+];
+export function fixturePlan(extended){
+ return prepare(extended?[...initial,...additional]:initial);
+}
+
 const requireCheck=ok=>{if(!ok)throw Error('Qualification withheld')};
 const quote=s=>"'"+s.replaceAll("'","'\\''")+"'";
-function preflight(base){
+export function preflight(base,extended){
+ const {changes,holds}=fixturePlan(extended);
+ const batch=changes.map(c=>c.command).join('\n');
+ const undo=[
+   ...(extended?['ltm virtual /Common/studio_rc28_http']:[]),
+   'ltm virtual /Common/studio_rc28_tls','ltm pool /Common/studio_rc28_pool',
+   ...(extended?['ltm pool /Common/studio_rc28_second']:[]),
+   'ltm node /Common/studio_rc28_node',...(extended?['net vlan /Common/studio_rc28_vlan']:[])
+ ].map(x=>'delete '+x+'\n').join('');
  const dir=mkdtempSync('/dev/shm/studio-');
  try{
    writeFileSync(dir+'/baseline',base,{mode:0o600,flag:'wx'});
    const proc=spawnSync('offline/bin/linux-x86_64/bigip-offline',
      ['transaction',dir+'/baseline','-','--strict','--target','17.5.1.6'],{input:batch,encoding:'utf8'});
    const r=JSON.parse(proc.stdout);
-   requireCheck(!holds.length&&r.status==='PASS'&&r.staged_count===3&&r.baseline_objects===1&&
+   requireCheck(!holds.length&&r.status==='PASS'&&r.staged_count===changes.length&&r.baseline_objects===1&&
      r.rollback_gate?.verified===true&&r.generated_rollback?.matches_baseline===true&&
-     r.generated_rollback.script==='delete ltm virtual /Common/studio_rc28_tls\ndelete ltm pool /Common/studio_rc28_pool\ndelete ltm node /Common/studio_rc28_node\n'&&
+     r.generated_rollback.script===undo&&
      ['REVIEW','READY_FOR_REVIEW'].includes(r.change_report?.decision));
    return r.change_report.decision;
  }finally{rmSync(dir,{recursive:true,force:true})}
 }
-export async function qualify(args,script){
+export async function qualify(args,script,extended=false){
+ const {changes}=fixturePlan(extended);
  const remote=script+`
 [ "$mode" = PTY ] || exit 75
+${extended?'vlans=$(tmsh -q list net vlan 2>/dev/null) && [ -z "$vlans" ] || exit 76':''}
 scoped_ltm | base64 -w0 || exit 76
 echo
 IFS= read -r -t 30 gate && [ "$gate" = VALIDATE ] || exit 77
@@ -50,7 +72,7 @@ printf 'UNCHANGED %s\\n' "$result"
        requireCheck(line.length<=4096);
        const base=Buffer.from(line,'base64');
        requireCheck(createHash('sha256').update(base).digest('hex')===expected&&/^sys global-settings\s*\{\s*hostname [\w.-]+\s*\}\s*$/.test(base.toString()));
-       risk=preflight(base);
+       risk=preflight(base,extended);
        child.stdin.end('VALIDATE\n');
      }else{
        requireCheck(state===2&&/^UNCHANGED (CLEAN|DISCARD|STAGE|SUBMIT|RESULT|NO_BATCH|INITIAL_PROMPT|QUIT|TRAILING|EXIT)$/.test(line));
