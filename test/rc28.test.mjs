@@ -1,0 +1,64 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {execFileSync} from 'node:child_process';
+import {mkdtempSync,rmSync,writeFileSync} from 'node:fs';
+import {join} from 'node:path';
+import {tmpdir} from 'node:os';
+import {catalog,contract,gitSettings,prepare,providers,provision} from '../public/change-wizard.mjs';
+import {receipt,reviewLink} from '../customer-git.mjs';
+
+const edit=(task,object,value,extra={})=>({module:'ltm',task,object:'/Common/'+object,value,...extra});
+const node=edit('Create node','new','192.0.2.7');
+const pool=edit('Create pool','pool','/Common/new',{port:'8080'});
+const virtual=edit('Virtual server pool','shop','/Common/pool');
+test('order prerequisites before use, roll back consumers first',()=>{
+ const p=prepare([virtual,pool,node]);
+ assert.deepEqual(p.holds,[]);
+ assert.deepEqual(p.changes.map(x=>x.task),[node.task,pool.task,virtual.task]);
+ assert.deepEqual(p.rollbackOrder,p.changes.map(x=>x.key).reverse());
+ assert.match(p.changes[1].command,/new:8080/);
+ assert.ok(prepare([node,node]).holds.length);
+ assert.ok(prepare([pool,{...node,requires:p.changes[1].key}]).holds.length);
+ assert.ok(prepare([{...virtual,requires:'gone'}]).holds.length);
+ for(const port of ['0','65536','22;','/'])assert.throws(()=>prepare([{...pool,port}]));
+ for(const value of ['127.1','1.2.3.256','1.2.3.4;'])assert.throws(()=>prepare([{...node,value}]));
+});
+test('provisioning never promotes an unsupported task',()=>{
+ for(const [module,,...tasks] of [...catalog,['dos','Discovered','Configuration change']]){
+   for(const task of tasks){
+     const adapter=contract(module,task);
+     assert.deepEqual(adapter.qualifiedVersions,[]);
+     assert.equal(adapter.apply,false);
+     if(!adapter.modelTargets.length){
+       for(const level of ['none','nominal']){
+         const inventory=provision('sys provision '+module+' { level '+level+' }');
+         assert.ok(prepare([node,{module,task,object:'draft',value:'intent'}],inventory).holds.length);
+       }
+     }
+   }
+ }
+ assert.ok(prepare([node],provision('sys provision ltm { level none }')).holds.length);
+});
+const settings=(provider='GitHub',directory='plans')=>gitSettings(provider,'https://git.example/team/config','main',directory,'One reviewer','Credential helper');
+test('provider review links and safe paths',()=>{
+ for(const provider of providers)assert.equal(!!reviewLink(settings(provider),'studio/test'),provider!=='Other Git');
+ for(const dir of ['../x','.git','a//b','a.lock','x:branch','/absolute'])assert.throws(()=>settings('GitHub',dir));
+});
+test('Git receipts isolate the index, reject drift and omit all free text',t=>{
+ const cwd=mkdtempSync(join(tmpdir(),'studio-receipt-'));
+ t.after(()=>rmSync(cwd,{recursive:true,force:true}));
+ const git=(...args)=>execFileSync('git',args,{cwd,encoding:'utf8'}).trim();
+ git('init','-q','-b','main');git('config','user.name','Fixture');git('config','user.email','test@example.invalid');
+ git('commit','-qm','start','--allow-empty');git('remote','add','origin',settings().url);
+ git('update-ref','refs/remotes/origin/main','HEAD');
+ writeFileSync(join(cwd,'private'),'private content');git('add','private');
+ const raw=JSON.stringify({schema:'studio/change-plan-v2',rollbackRequired:true,repository:settings(),notes:'sensitive text'});
+ const {base}=receipt('inspect',raw,cwd);
+ assert.throws(()=>receipt('commit',raw,cwd,'old'),/Base changed/);
+ const {id}=receipt('commit',raw,cwd,base);
+ assert.equal(git('ls-tree','-r','--name-only',id),'plans/receipt.json');
+ assert.equal(git('diff','--cached','--name-only'),'private');
+ const data=git('show',id+':plans/receipt.json');
+ assert.ok(!data.includes('sensitive'));assert.equal(JSON.parse(data).rollbackReference,base);
+ assert.throws(()=>receipt('commit',raw,cwd,base));
+});
