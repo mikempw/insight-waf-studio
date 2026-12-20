@@ -100,7 +100,7 @@ impl Device {
         cmd
     }
     pub fn probe(&self) -> Result<Value, Value> {
-        let s = format!("{PROBE}\n{}", include_str!("transport-probe.sh"));
+        let s = format!("{PROBE}\n{}\n{}", include_str!("interactive.sh"), include_str!("transport-probe.sh"));
         let raw = exchange(self.ssh(&s), String::new())?;
         if raw == "INTERACTIVE_ONLY" {
             return Err(trusted_error("This lab requires interactive TMSH. Noninteractive validation is unsupported. No candidate sent."));
@@ -108,12 +108,20 @@ impl Device {
         if raw == "UNCONFIRMED" {
             return Err(trusted_error("Transaction transport unconfirmed. No candidate sent. Inspect the lab."));
         }
+        if let Some(line) = raw.strip_prefix("PTY ") {
+            let mut profile = parse_profile(line, &self.account)?;
+            if profile["target"] != "17.5.1.6" || profile["build"] != "0.0.25" {
+                return Err(trusted_error("Unqualified interactive transport build."));
+            }
+            profile["transport"] = json!("interactive");
+            return Ok(profile);
+        }
         parse_profile(&raw, &self.account)
     }
     // The scoped running listing is confidential. Never trim it or accept
     // any difference from the hash established by the two probe snapshots.
     pub fn export_ltm(&self, profile: &Value) -> Result<String, Value> {
-        let cmd=self.ssh("export LC_ALL=C; tmsh -q -c 'cd /; list ltm node recursive; list ltm pool recursive; list ltm virtual recursive'");
+        let cmd = self.ssh(&format!("{PROBE}\nscoped_ltm"));
         let text = exchange_bounded(cmd, String::new(), 8 * 1024 * 1024)?;
         if text.trim().is_empty() {
             return Err(trusted_error("The lab has no visible LTM objects. Use a lab baseline with an existing test pool and member."));
@@ -191,12 +199,31 @@ fn remote_script(payload: &str, mode: &str, observed: &Value) -> String {
     ]
     .map(|k| observed[k].as_str().unwrap())
     .join(" ");
-    let invocation = if mode == "transaction" {
+    let interactive = mode == "transaction" && observed["transport"] == "interactive";
+    let invocation = if interactive {
+        r#"validate_interactive "$tmp""#
+    } else if mode == "transaction" {
         r#"tmsh -q -c "$(cat "$tmp")""#
     } else {
         r#"tmsh load sys config verify merge file "$tmp""#
     };
     let mut body = String::from(PROBE);
+    if interactive {
+        body.push_str(include_str!("interactive.sh"));
+        body.push_str(r#"
+validate_interactive() {
+    local wrapped inner result
+    local -a commands
+    wrapped=$(cat "$1") || return 1
+    inner=${wrapped#create cli transaction; }
+    inner=${inner%; submit cli transaction validate-only}
+    IFS=';' read -r -a commands <<< "$inner" || return 1
+    for i in "${!commands[@]}"; do commands[$i]=${commands[$i]# }; done
+    (( ${#commands[@]} > 0 )) || return 1
+    result=$(interactive_check "${commands[@]}") && [ "$result" = CLEAN ]
+}
+"#);
+    }
     body.push_str(&r#"
 tmp=$(mktemp /var/tmp/bigip-offline.XXXXXXXX) || exit 72
 trap 'rm -f -- "$tmp"' EXIT
@@ -369,6 +396,11 @@ pub fn prepare(mode: &str, raw: &str) -> Result<String, Value> {
         }
         match t.as_slice() {
             ["modify", "ltm", kind, n, k, v] if path(n) && allowed(kind, k, v) => {}
+            ["create", "ltm", "node", n, "address", ip]
+                if path(n) && ip.parse::<std::net::Ipv4Addr>().is_ok() => {}
+            ["create", "ltm", "pool", n, "members", "add", "{", member, "{", "}", "}"]
+                if path(n) && member.rsplit_once(':').is_some_and(|(node,port)|
+                    path(node) && port.bytes().all(|b| b.is_ascii_digit()) && port.parse::<u16>().is_ok_and(|p| p>0)) => {}
             ["create", "ltm", "pool", n, "monitor", v] if path(n) && path(v) => {}
             ["delete", "ltm", "pool", n] if path(n) => {}
             _ => return Err(denied()),
@@ -447,7 +479,7 @@ mod tests {
             "modify ltm pool /Common/a monitor /Common/api-token",
             "modify ltm node /Common/n connection-limit 0\rsubmit cli transaction",
             "modify ltm pool /Common/p description test",
-            "modify ltm pool /Common/p monitor /Common/ÃƒÆ’Ã‚Â©",
+            "modify ltm pool /Common/p monitor /Common/ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â©",
             "ltm pool /Common/p { description bearer }",
             "ltm rule /Common/x { }",
             "ltm pool /Common/p { monitor /Common/mySecret }",
@@ -548,6 +580,30 @@ esac
         for (result, expected) in [("interactive", "INTERACTIVE_ONLY"), ("warning", "UNCONFIRMED")] {
             assert_eq!(run(&transport, "", "Standalone", result, "").unwrap(), expected);
         }
+        let pty = dir.join("pty");
+        fs::write(&pty, include_str!("interactive-fixture.sh")).unwrap();
+        let input = "create ltm node /Common/n address 192.0.2.7\ncreate ltm pool /Common/p members add { /Common/n:8080 { } }";
+        let payload = prepare("transaction", input).unwrap();
+        let mut interactive = profile();
+        interactive["transport"] = json!("interactive");
+        let script = remote_script(&payload, "transaction", &interactive)
+            .replace("/bin/script", "/bin/bash ./pty");
+        for scenario in ["pass", "no-batch", "partial", "invalid", "wrong-confirmation", "trailing"] {
+            let result = run(&script, &payload, "Standalone", scenario, &payload).unwrap();
+            assert_eq!(result, if scenario == "pass" { "VERIFIED" } else { "UNKNOWN" }, "{scenario}");
+            let commands = fs::read_to_string(dir.join("commands")).unwrap();
+            if scenario == "pass" {
+                assert_eq!(commands, format!("create cli transaction\n{input}\nsubmit cli transaction validate-only\ndelete cli transaction\nquit\n"));
+            }
+            if scenario == "no-batch" {
+                assert_eq!(commands, "create cli transaction\n");
+            }
+            if scenario == "partial" {
+                assert!(!commands.contains("create ltm pool"));
+            }
+            fs::remove_file(dir.join("commands")).unwrap();
+        }
+        fs::remove_file(pty).unwrap();
         let sampled = run(&format!("{PROBE}\nsnapshot"), "", "Standalone", "", "").unwrap();
         assert_eq!(
             parse_profile(&sampled, &sha(b"account")).unwrap(),

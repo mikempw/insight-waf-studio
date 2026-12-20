@@ -3,17 +3,22 @@ import {readFileSync} from 'node:fs';
 import {spawnSync} from 'node:child_process';
 import {isIPv4} from 'node:net';
 import {createInterface} from 'node:readline';
-const tool={name:'bigip_lab_empty_transaction',description:'Check standalone lab transaction syntax without staging any edits.',
+import {qualify} from './ve-qualification.mjs';
+const fixture=process.argv[5]==='validate-fixture@'+process.argv[3];
+const tool=fixture?{name:'bigip_lab_validate_fixture',description:'Validate a fixed node and pool on an empty scoped lab after strict offline rollback.',
+ inputSchema:{type:'object',properties:{},additionalProperties:false}}:{name:'bigip_lab_empty_transaction',description:'Check standalone lab transaction syntax without staging any edits.',
  inputSchema:{type:'object',properties:{},additionalProperties:false}};
-const script=['probe.sh','transport-probe.sh'].map(file=>readFileSync(new URL('../offline/src/'+file,import.meta.url),'utf8')).join('\n');
+const script=['probe.sh','interactive.sh','transport-probe.sh'].map(file=>readFileSync(new URL('../offline/src/'+file,import.meta.url),'utf8')).join('\n');
 function probe(){
  const [account,host,pins,confirm]=process.argv.slice(2);
- if(!isIPv4(host)||confirm!=='validate-empty@'+host||!/^\w[\w.-]{0,62}$/.test(account)||!/^\/[a-zA-Z0-9_./-]+$/.test(pins||''))throw Error();
- const r=spawnSync('/usr/bin/ssh',['-T','-F','/dev/null','-oGlobalKnownHostsFile=/dev/null','-oStrictHostKeyChecking=yes','-oUpdateHostKeys=no',
+ if(!isIPv4(host)||!fixture&&confirm!=='validate-empty@'+host||!/^\w[\w.-]{0,62}$/.test(account)||!/^\/[a-zA-Z0-9_./-]+$/.test(pins||''))throw Error();
+ const args=['-T','-F','/dev/null','-oGlobalKnownHostsFile=/dev/null','-oStrictHostKeyChecking=yes','-oUpdateHostKeys=no',
   '-oUserKnownHostsFile='+pins,'-oNumberOfPasswordPrompts=1','-oPreferredAuthentications=keyboard-interactive',
-  '--',account+'@'+host,'bash -s'],{input:script,encoding:'utf8',timeout:90000,maxBuffer:4096,stdio:['pipe','pipe','inherit']});
- if(r.status!==0||!['INTERACTIVE_ONLY','UNCONFIRMED'].includes(r.stdout.trim())&&!/^17\.5\.1\.6 [0-9.]+ (nominal|minimum|dedicated) Standalone( [a-f0-9]{64}){3}$/.test(r.stdout.trim()))throw Error();
- return {result:r.stdout.trim().includes(' ')?'BATCH':r.stdout.trim(),unchanged:true,proposalVerified:false};
+  '--',account+'@'+host];
+ if(fixture)return qualify(args,script);
+ const r=spawnSync('/usr/bin/ssh',[...args,'bash -s'],{input:script,encoding:'utf8',timeout:90000,maxBuffer:4096,stdio:['pipe','pipe','inherit']});
+ if(r.status!==0||!['INTERACTIVE_ONLY','UNCONFIRMED'].includes(r.stdout.trim())&&!/^(PTY )?17\.5\.1\.6 [0-9.]+ (nominal|minimum|dedicated) Standalone( [a-f0-9]{64}){3}$/.test(r.stdout.trim()))throw Error();
+ return {result:r.stdout.startsWith('PTY ')?'PTY':r.stdout.trim().includes(' ')?'BATCH':r.stdout.trim(),unchanged:true,proposalVerified:false};
 }
 let phase=0;
 for await(const line of createInterface({input:process.stdin})){
@@ -27,9 +32,9 @@ for await(const line of createInterface({input:process.stdin})){
  else if(phase===2&&q.method==='tools/call'&&q.params?.name===tool.name&&JSON.stringify(q.params.arguments)==='{}'){
    console.error(new Date().toISOString(),tool.name,'started');
    try{
-     const data=probe();
+     const data=await probe();
      console.error(new Date().toISOString(),tool.name,data.result);
-     reply({content:[{type:'text',text:JSON.stringify(data)}],isError:data.result!=='BATCH'});
+     reply({content:[{type:'text',text:JSON.stringify(data)}],isError:fixture?!data.proposalVerified:!['BATCH','PTY'].includes(data.result)});
    }catch{
      console.error(new Date().toISOString(),tool.name,'unconfirmed');
      reply({isError:true,content:[{type:'text',text:'Stop and inspect device. State unconfirmed.'}]});
