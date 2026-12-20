@@ -6,7 +6,7 @@ export const catalog=[
  ['apm','Access Policy Manager','Access profile','Access policy','AAA server','Per-request policy'],
  ['gtm','BIG-IP DNS / GTM','Wide IP','DNS pool','Data center','DNS listener'],
  ['afm','Advanced Firewall','Firewall policy','Rule list','Address list','DoS profile'],
- ['net','Network','VLAN','Self IP','Route domain','Static route','Interface'],
+ ['net','Network','VLAN','Create tagged VLAN','Self IP','Route domain','Static route','Interface'],
  ['sys','System & platform','DNS resolvers','NTP','Logging','Provisioning','Management settings'],
  ['cm','High availability & sync','Device group','Traffic group','Config sync','Failover'],
  ['auth','Identity & administration','User role','Authentication provider','Partition'],
@@ -14,7 +14,7 @@ export const catalog=[
  ['pem','Policy Enforcement Manager','Enforcement policy','Subscriber profile'],
  ['cgnat','Carrier-grade NAT','LSN pool','Translation settings'],
  ['avr','Application Visibility & Reporting','Analytics profile','Reporting settings'],
- ['ssl','SSL profiles','Client SSL profile','Server SSL profile'],
+ ['ssl','SSL profiles','Client SSL profile','Server SSL profile','Create TLS virtual server'],
  ['irules','iRules','Rule reference','Rule attachment'],
  ['ilx','iRules LX','Workspace','Plugin'],
  ['lc','Link Controller','Link','Inbound load balancing'],
@@ -38,6 +38,9 @@ export function provision(text){
  return found;
 }
 const schema={
+ 'Create tagged VLAN':['VLAN','802.1Q tag','vlan','tag'],
+ 'Create virtual server':['Virtual server','Pool','virtual','destination'],
+ 'Create TLS virtual server':['Virtual server','Pool','virtual','destination'],
  'Create node':['Node','IPv4 address','node','address'],
  'Create pool':['Pool','First node (/Partition/name)','pool','members'],
  'Virtual server pool':['Virtual server','New default pool','virtual','pool'],
@@ -46,19 +49,44 @@ const schema={
 };
 const path=/^\/[A-Za-z0-9_-][A-Za-z0-9_.-]*(?:\/[A-Za-z0-9_-][A-Za-z0-9_.-]*)+$/;
 const assert=(v,message)=>{if(!v)throw Error(message)};
+function specFor(module,task){
+ if(!Object.hasOwn(schema,task)||!catalog.some(([id,,...tasks])=>id===module&&tasks.includes(task)))return null;
+ return schema[task];
+}
+function ipv4(value){
+ return typeof value==='string'&&value.split('.').length===4&&value.split('.').every(n=>/^(0|[1-9]\d{0,2})$/.test(n)&&+n<256);
+}
+function servicePort(port){
+ assert(typeof port==='string'&&/^[1-9]\d{0,4}$/.test(port)&&+port<=65535,'Use a service port from 1 to 65535.');
+}
 export function compileStep(x){
- const spec=x.module==='ltm'&&Object.hasOwn(schema,x.task)&&schema[x.task];
+ const spec=specFor(x.module,x.task);
  if(!spec)return null;
  assert(typeof x.object==='string'&&typeof x.value==='string','Expected text fields.');
  assert(x.object.length<=180&&path.test(x.object),'Use a full object path such as /Common/shop.');
+ if(spec[3]==='tag'){
+   assert(/^[1-9]\d{0,3}$/.test(x.value)&&+x.value<=4094,'Use a VLAN tag from 1 to 4094.');
+   return 'create net vlan '+x.object+' tag '+x.value;
+ }
  if(spec[3]==='address'){
-   assert(x.value.split('.').length===4&&x.value.split('.').every(n=>/^(0|[1-9]\d{0,2})$/.test(n)&&+n<256),'Use a valid IPv4 address.');
+   assert(ipv4(x.value),'Use a valid IPv4 address.');
    return 'create ltm node '+x.object+' address '+x.value;
  }
  assert(spec[3]==='connection-limit'?/^(0|[1-9]\d{0,9})$/.test(x.value)&&Number(x.value)<=4294967295:
    x.value.length<=180&&path.test(x.value),'Use a valid full path or an unsigned connection limit.');
+ if(spec[3]==='destination'){
+   assert(ipv4(x.address),'Use a valid destination IPv4 address.');
+   servicePort(x.port);
+   let tls='';
+   if(x.module==='ssl'){
+     assert(typeof x.profile==='string'&&path.test(x.profile)&&x.profile.length<=180,'Choose an existing client SSL profile by full path.');
+     tls=' '+x.profile+' { context clientside }';
+   }
+   const partition=x.object.slice(0,x.object.indexOf('/',1));
+   return 'create ltm virtual '+x.object+' destination '+partition+'/'+x.address+':'+x.port+' ip-protocol tcp pool '+x.value+' profiles add { /Common/tcp { }'+tls+' }';
+ }
  if(spec[3]==='members'){
-   assert(/^[1-9]\d{0,4}$/.test(x.port)&&+x.port<=65535,'Use a service port from 1 to 65535.');
+   servicePort(x.port);
    return 'create ltm pool '+x.object+' members add { '+x.value+':'+x.port+' { } }';
  }
  return ['modify','ltm',spec[2],x.object,spec[3],x.value].join(' ');
@@ -77,28 +105,30 @@ const prerequisites=new Map([
  ['pem',['ltm']],['avr',['ltm']],['ilx',['ltm']],['irules',['ltm']],['swg',['apm']]
 ]);
 export function contract(module,task){
- const spec=module==='ltm'&&Object.hasOwn(schema,task)?schema[task]:null;
+ const spec=specFor(module,task);
  const modeled=!!spec;
- return {version:1,module,task,fields:spec?spec.slice(0,2).concat(spec[3]==='members'?['Service port']:[]):['Object or service','Desired change'],
+ return {version:1,module,task,fields:spec?spec.slice(0,2).concat(spec[3]==='members'?['Service port']:spec[3]==='destination'?['Destination IPv4','Service port',...(module==='ssl'?['Client SSL profile']:[])]:[]):['Object or service','Desired change'],
    reviewDependencies:prerequisites.get(module)||[],validation:spec?spec[3]:'intent only',
    modelTargets:modeled?['17.5.1.6']:[],qualifiedVersions:[],
    rollback:modeled?'Replay generated inverse against baseline':'No verified recovery adapter',
-   mcp:modeled?['bigip_lab_inspect','bigip_lab_validate_transaction']:[],apply:false};
+   mcp:modeled&&module==='ltm'&&!task.startsWith('Create ')?['bigip_lab_inspect','bigip_lab_validate_transaction']:[],apply:false};
 }
 export function prepare(edits,levels=new Map()){
- const holds=[],byKey=new Map(),ordered=[],seen=new Set();
- const rows=edits.map(({module,task,object,value,port,requires})=>{
-   const adapter=contract(module,task),command=compileStep({module,task,object,value,port});
-   const inventoryLevel=levels.get(module);
+ const rowsCreated=new Set(),holds=[],byKey=new Map(),ordered=[],seen=new Set();
+ const rows=edits.map(({module,task,object,value,port,address,profile,requires})=>{
+   const adapter=contract(module,task),command=compileStep({module,task,object,value,port,address,profile});
+   const inventoryLevel=levels.get(module==='ssl'?'ltm':module);
    const key=module+' / '+task+' / '+object;
+   if(adapter.validation==='destination'&&rowsCreated.has(object))holds.push('Only one virtual server creation is allowed per path.');
+   if(adapter.validation==='destination')rowsCreated.add(object);
    if(byKey.has(key))holds.push('Consolidate duplicate edit '+key);
    if(!command)holds.push(key+' needs a qualified adapter and recovery check.');
    if(inventoryLevel&&!['nominal','minimum','dedicated'].includes(inventoryLevel))holds.push('Check provisioning for '+module);
-   const row={key,module,task,object,value,port,inventoryLevel,command,adapter,dependsOn:requires?[requires]:[]};
+   const row={key,module,task,object,value,port,address,profile,inventoryLevel,command,adapter,dependsOn:requires?[requires]:[]};
    byKey.set(key,row);return row;
  });
  for(const row of rows){
-   const link=({members:['Create node',row.value],pool:['Create pool',row.value],monitor:['Create pool',row.object],
+   const link=({destination:['Create pool',row.value],members:['Create node',row.value],pool:['Create pool',row.value],monitor:['Create pool',row.object],
      'connection-limit':['Create node',row.object]})[row.adapter.validation];
    if(link){
      const key='ltm / '+link.join(' / ');
@@ -184,7 +214,7 @@ export function changeWizard({$,el,work,verifier,download}){
          if(![k,label,...tasks].join(' ').toLowerCase().includes(search.value.toLowerCase().trim()))continue;
          const select=btn('',()=>{current={module:k,label,tasks,task:tasks[0],object:'',value:''};go(1)});
          select.append(el('b',k.toUpperCase()+' · '+label),el('span',(levels.has(k)?'Level '+levels.get(k)+' · ':'')+
-           (k==='ltm'?'Selected TMSH checks':k==='asm'?'Policy editor':'Plan only')));
+           (tasks.some(task=>specFor(k,task))?'Selected TMSH checks':k==='asm'?'Policy editor':'Plan only')));
          grid.append(select);
        }
        if(!grid.childElementCount)grid.append(el('p','No match. Load a provisioning inventory or use another module below.'));
@@ -194,7 +224,7 @@ export function changeWizard({$,el,work,verifier,download}){
    }else if(step===1){
      const c=current;
      field('Task',c.task,t=>{c.task=t;draw()},c.tasks);
-     const spec=c.module==='ltm'&&Object.hasOwn(schema,c.task)&&schema[c.task];
+     const spec=specFor(c.module,c.task);
      const waf=c.module==='asm'&&c.task==='WAF policy';
      if(waf){
        const name=work.state().doc?.policy?.name;
@@ -211,7 +241,11 @@ export function changeWizard({$,el,work,verifier,download}){
        field(spec?spec[0]:'Object or service',c.object,v=>c.object=v,null,spec?'/Common/shop':'Name');
        field(spec?spec[1]:'Desired change',c.value,v=>c.value=v,null,spec?spec[3]==='connection-limit'?'1000':'/Common/green':'Describe the intended result');
      }
-     if(spec?.[3]==='members')field('Service port',c.port||'',v=>c.port=v);
+     if(spec?.[3]==='destination'){
+       field('Destination IPv4',c.address||'',v=>c.address=v);
+       if(c.module==='ssl')field('Client SSL profile',c.profile||'',v=>c.profile=v,null,'/Common/clientssl');
+     }
+     if(['members','destination'].includes(spec?.[3]))field('Service port',c.port||'',v=>c.port=v);
      const choices=edits.filter((x,i)=>i!==c.index).map(x=>x.module+' / '+x.task+' / '+x.object);
      if(c.requires&&!choices.includes(c.requires))choices.push(c.requires);
      if(choices.length)field('Depends on',c.requires||'None',v=>c.requires=v==='None'?'':v,['None',...choices]);
@@ -242,6 +276,7 @@ export function changeWizard({$,el,work,verifier,download}){
      next('Review plan',()=>{gitSettings(provider,url,branch,directory,approval,authentication);go(5)});
    }else{
      const {changes,holds,rollbackOrder}=prepare(edits,levels);
+     if(model!=='Offline only'&&changes.some(x=>!x.adapter.mcp.length))holds.push('Use offline simulation. The trusted VE adapter covers LTM only.');
      const batch=changes.map(x=>x.command).join('\n');
      const plan={schema:'studio/change-plan-v2',status:holds.length?'BLOCKED':'UNVERIFIED',rollbackRequired:true,
        strategy,mode:model,targets:targets.split(',').map(x=>x.trim()).filter(Boolean),

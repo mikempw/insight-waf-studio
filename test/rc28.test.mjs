@@ -62,3 +62,27 @@ test('Git receipts isolate the index, reject drift and omit all free text',t=>{
  assert.ok(!data.includes('sensitive'));assert.equal(JSON.parse(data).rollbackReference,base);
  assert.throws(()=>receipt('commit',raw,cwd,base));
 });
+
+import {readFileSync} from 'node:fs';
+import {runInNewContext} from 'node:vm';
+test('bundled Rust WASM replays mixed VLAN, node, pool and TLS virtual changes',async()=>{
+ const tls={module:'ssl',task:'Create TLS virtual server',object:'/Common/shop2',value:'/Common/pool',
+   address:'198.51.100.20',port:'443',profile:'/Common/clientssl'};
+ const vlan={module:'net',task:'Create tagged VLAN',object:'/Common/internal',value:'201'};
+ for(const bad of [{...tls,profile:'bad; quit'},{...tls,address:'::1'},{...vlan,value:'4095'}])
+   assert.throws(()=>prepare([bad]));
+ const plan=prepare([tls,vlan,pool,node]);
+ assert.deepEqual(plan.holds,[]);
+ const change=plan.changes.map(x=>x.command).join('\n');
+ let result;
+ const context={TextEncoder,TextDecoder,atob,postMessage:r=>result=r};
+ runInNewContext(readFileSync('public/offline-worker.js','utf8'),context);
+ const data={mode:7,strict:true,base:readFileSync('offline/examples/bigip.conf','utf8'),change,target:'17.5.1.6',network:''};
+ await context.onmessage({data});
+ assert.equal(result.status,'PASS',JSON.stringify(result.findings));
+ assert.equal(result.rollback_gate.verified,true);
+ assert.equal(result.generated_rollback.matches_baseline,true);
+ assert.match(result.generated_rollback.script,/delete ltm virtual[^]*delete ltm pool[^]*delete ltm node/);
+ await context.onmessage({data:{...data,change:change+'\nmodify ltm virtual /Common/missing pool /Common/pool'}});
+ assert.notEqual(result.status,'PASS');
+});
