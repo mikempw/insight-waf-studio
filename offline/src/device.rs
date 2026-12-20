@@ -100,8 +100,14 @@ impl Device {
         cmd
     }
     pub fn probe(&self) -> Result<Value, Value> {
-        let s=format!("{PROBE}\nfirst=$(snapshot) || exit 70\n[ -w /var/tmp ] && [ -x /var/tmp ] || exit 71\ntmsh -q -c 'create cli transaction; delete cli transaction' >/dev/null 2>&1 || exit 72\nsecond=$(snapshot) || exit 73\n[ \"$first\" = \"$second\" ] || exit 74\nprintf '%s\\n' \"$second\"");
+        let s = format!("{PROBE}\n{}", include_str!("transport-probe.sh"));
         let raw = exchange(self.ssh(&s), String::new())?;
+        if raw == "INTERACTIVE_ONLY" {
+            return Err(trusted_error("This lab requires interactive TMSH. Noninteractive validation is unsupported. No candidate sent."));
+        }
+        if raw == "UNCONFIRMED" {
+            return Err(trusted_error("Transaction transport unconfirmed. No candidate sent. Inspect the lab."));
+        }
         parse_profile(&raw, &self.account)
     }
     // The scoped running listing is confidential. Never trim it or accept
@@ -131,6 +137,9 @@ impl Device {
     }
 }
 fn parse_profile(raw: &str, account: &str) -> Result<Value, Value> {
+    if raw.split_whitespace().nth(5) == Some(sha(b"").as_str()) {
+        return Err(trusted_error("Empty scoped LTM export. A nonempty test baseline is required. No candidate sent."));
+    }
     let parts = raw.split_whitespace().collect::<Vec<_>>();
     if let [target, build, level, "Standalone", all, ltm, net] = parts.as_slice() {
         if numeric(target)
@@ -438,7 +447,7 @@ mod tests {
             "modify ltm pool /Common/a monitor /Common/api-token",
             "modify ltm node /Common/n connection-limit 0\rsubmit cli transaction",
             "modify ltm pool /Common/p description test",
-            "modify ltm pool /Common/p monitor /Common/é",
+            "modify ltm pool /Common/p monitor /Common/ÃƒÆ’Ã‚Â©",
             "ltm pool /Common/p { description bearer }",
             "ltm rule /Common/x { }",
             "ltm pool /Common/p { monitor /Common/mySecret }",
@@ -497,7 +506,12 @@ case "$*" in
  "-q -c cd /; list recursive") if [ -f drift ]; then echo changed; else echo all; fi;;
  "-q -c cd /; list ltm node recursive;"*) echo ltm;;
  "-q -c cd /; list net vlan recursive;"*) echo net;;
- "-q -c create cli transaction; delete cli transaction") exit 0;;
+ "-q -c create cli transaction; delete cli transaction")
+  case "$RESULT" in
+    interactive) echo 'Batch mode transactions are only available in interactive mode' >&2; exit 1;;
+    warning) echo WARNING;;
+  esac
+  exit 0;;
  *)
  if [[ "$1" == "load" ]];then
    [ "$#" -eq 7 ] && [ "$1 $2 $3 $4 $5 $6" = "load sys config verify merge file" ] && [ "$(cat "$7")" = "$EXPECTED" ] || exit 8
@@ -530,6 +544,10 @@ esac
                 ));
             exchange(cmd, actual.to_string())
         };
+        let transport = format!("{PROBE}\n{}", include_str!("transport-probe.sh"));
+        for (result, expected) in [("interactive", "INTERACTIVE_ONLY"), ("warning", "UNCONFIRMED")] {
+            assert_eq!(run(&transport, "", "Standalone", result, "").unwrap(), expected);
+        }
         let sampled = run(&format!("{PROBE}\nsnapshot"), "", "Standalone", "", "").unwrap();
         assert_eq!(
             parse_profile(&sampled, &sha(b"account")).unwrap(),
