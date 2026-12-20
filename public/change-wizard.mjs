@@ -1,7 +1,7 @@
 // Only registered, bounded operations can generate executable text.
 // All other modules produce a planning document with an explicit hold.
 export const catalog=[
- ['ltm','Local Traffic','Virtual server pool','Pool monitor','Node connection limit','TLS profile','iRule'],
+ ['ltm','Local Traffic','Virtual server pool','Pool monitor','Node connection limit','TLS profile','iRule','Create virtual server','Create node','Create pool'],
  ['asm','Advanced WAF / ASM','WAF policy','Policy attachment','Signature settings'],
  ['apm','Access Policy Manager','Access profile','Access policy','AAA server','Per-request policy'],
  ['gtm','BIG-IP DNS / GTM','Wide IP','DNS pool','Data center','DNS listener'],
@@ -14,6 +14,8 @@ export const catalog=[
  ['pem','Policy Enforcement Manager','Enforcement policy','Subscriber profile'],
  ['cgnat','Carrier-grade NAT','LSN pool','Translation settings'],
  ['avr','Application Visibility & Reporting','Analytics profile','Reporting settings'],
+ ['ssl','SSL profiles','Client SSL profile','Server SSL profile'],
+ ['irules','iRules','Rule reference','Rule attachment'],
  ['ilx','iRules LX','Workspace','Plugin'],
  ['lc','Link Controller','Link','Inbound load balancing'],
  ['swg','Secure Web Gateway','Access profile','URL filter'],
@@ -36,6 +38,8 @@ export function provision(text){
  return found;
 }
 const schema={
+ 'Create node':['Node','IPv4 address','node','address'],
+ 'Create pool':['Pool','First node (/Partition/name)','pool','members'],
  'Virtual server pool':['Virtual server','New default pool','virtual','pool'],
  'Pool monitor':['Pool','New monitor','pool','monitor'],
  'Node connection limit':['Node','Connection limit','node','connection-limit']
@@ -45,9 +49,18 @@ const assert=(v,message)=>{if(!v)throw Error(message)};
 export function compileStep(x){
  const spec=x.module==='ltm'&&Object.hasOwn(schema,x.task)&&schema[x.task];
  if(!spec)return null;
+ assert(typeof x.object==='string'&&typeof x.value==='string','Expected text fields.');
  assert(x.object.length<=180&&path.test(x.object),'Use a full object path such as /Common/shop.');
+ if(spec[3]==='address'){
+   assert(x.value.split('.').length===4&&x.value.split('.').every(n=>/^(0|[1-9]\d{0,2})$/.test(n)&&+n<256),'Use a valid IPv4 address.');
+   return 'create ltm node '+x.object+' address '+x.value;
+ }
  assert(spec[3]==='connection-limit'?/^(0|[1-9]\d{0,9})$/.test(x.value)&&Number(x.value)<=4294967295:
    x.value.length<=180&&path.test(x.value),'Use a valid full path or an unsigned connection limit.');
+ if(spec[3]==='members'){
+   assert(/^[1-9]\d{0,4}$/.test(x.port)&&+x.port<=65535,'Use a service port from 1 to 65535.');
+   return 'create ltm pool '+x.object+' members add { '+x.value+':'+x.port+' { } }';
+ }
  return ['modify','ltm',spec[2],x.object,spec[3],x.value].join(' ');
 }
 export function repository(raw){
@@ -58,6 +71,65 @@ export function repository(raw){
  assert(!u.username&&!u.password&&u.pathname.split('/').filter(Boolean).length>=2,fail);
  return u.href;
 }
+const prerequisites=new Map([
+ ['ssl',['sys-file']],['sslo',['ssl','net']],['ltm',['net']],['cm',['sys']],
+ ['asm',['ltm']],['apm',['ltm']],['afm',['net']],['gtm',['net']],['cgnat',['net']],
+ ['pem',['ltm']],['avr',['ltm']],['ilx',['ltm']],['irules',['ltm']],['swg',['apm']]
+]);
+export function contract(module,task){
+ const spec=module==='ltm'&&Object.hasOwn(schema,task)?schema[task]:null;
+ const modeled=!!spec;
+ return {version:1,module,task,fields:spec?spec.slice(0,2).concat(spec[3]==='members'?['Service port']:[]):['Object or service','Desired change'],
+   reviewDependencies:prerequisites.get(module)||[],validation:spec?spec[3]:'intent only',
+   modelTargets:modeled?['17.5.1.6']:[],qualifiedVersions:[],
+   rollback:modeled?'Replay generated inverse against baseline':'No verified recovery adapter',
+   mcp:modeled?['bigip_lab_inspect','bigip_lab_validate_transaction']:[],apply:false};
+}
+export function prepare(edits,levels=new Map()){
+ const holds=[],byKey=new Map(),ordered=[],seen=new Set();
+ const rows=edits.map(({module,task,object,value,port,requires})=>{
+   const adapter=contract(module,task),command=compileStep({module,task,object,value,port});
+   const inventoryLevel=levels.get(module);
+   const key=module+' / '+task+' / '+object;
+   if(byKey.has(key))holds.push('Consolidate duplicate edit '+key);
+   if(!command)holds.push(key+' needs a qualified adapter and recovery check.');
+   if(inventoryLevel&&!['nominal','minimum','dedicated'].includes(inventoryLevel))holds.push('Check provisioning for '+module);
+   const row={key,module,task,object,value,port,inventoryLevel,command,adapter,dependsOn:requires?[requires]:[]};
+   byKey.set(key,row);return row;
+ });
+ for(const row of rows){
+   const link=({members:['Create node',row.value],pool:['Create pool',row.value],monitor:['Create pool',row.object],
+     'connection-limit':['Create node',row.object]})[row.adapter.validation];
+   if(link){
+     const key='ltm / '+link.join(' / ');
+     if(byKey.has(key)&&!row.dependsOn.includes(key))row.dependsOn.push(key);
+   }
+ }
+ function visit(row,stack){
+   if(seen.has(row))return;
+   if(stack.has(row)){holds.push('Circular prerequisite at '+row.key);return}
+   stack.add(row);
+   for(const id of row.dependsOn){
+     if(byKey.has(id))visit(byKey.get(id),stack);
+     else holds.push('Replace missing prerequisite '+id);
+   }
+   stack.delete(row);seen.add(row);ordered.push(row);
+ }
+ for(const row of rows)visit(row,new Set());
+ if(!rows.length)holds.push('Add a change first.');
+ return {changes:ordered,holds,rollbackOrder:ordered.map(r=>r.key).reverse()};
+}
+export const strategies=['Offline simulation','Configuration dry run','Trusted sandbox VE','Single device','HA group','Canary','Rolling fleet'];
+export const providers=['GitHub','GitHub Enterprise','GitLab','Azure DevOps','Bitbucket','Other Git'];
+export function gitSettings(provider,url,branch,directory,approval,authentication){
+ if(!url)return null;
+ const safe=s=>typeof s==='string'&&s.length<=160&&s.split('/').every(v=>/^[a-zA-Z0-9_][\w.-]*$/.test(v)&&!v.includes('..')&&!v.endsWith('.')&&!v.endsWith('.lock'));
+ assert(providers.includes(provider)&&safe(branch)&&safe(directory)&&branch!=='HEAD','Check provider, branch and relative directory.');
+ assert(['One reviewer','Two reviewers'].includes(approval)&&['Credential helper','CI identity'].includes(authentication),'Check review and authentication settings.');
+ return {provider,url:repository(url),branch,directory,approval,authentication};
+}
+
+
 export function changeWizard({$,el,work,verifier,download}){
  const dialog=$('changeFlow'),content=$('flowContent'),buttons=$('flowButtons');
  const stages=['Modules','Configure','Dry run','Targets','Repository','Review'];
