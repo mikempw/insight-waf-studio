@@ -386,6 +386,15 @@ pub fn check(
         };
         if matches!(o.kind.as_str(), "ltm virtual" | "ltm node" | "ltm pool") {
             s.address_domains(i);
+            if o.kind == "ltm pool" && s.release == Some([17, 5, 1, 6]) {
+                s.pool_limits(i);
+            }
+            if s.release == Some([17,5,1,6]) {
+                if o.kind=="ltm virtual" { s.service_dependencies(i); }
+                if o.kind=="ltm node" && matches!(val(o,"monitor"),Some("/Common/tcp"|"/Common/http"|"/Common/https")) {
+                    s.note(i,"monitor","NODE_MEMBER_MONITOR","Check monitor compatibility. These service monitors require a pool member with a service port.",false);
+                }
+            }
             if o.kind == "ltm virtual" {
                 s.forwarding(i);
                 s.ssl_context(i);

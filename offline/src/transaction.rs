@@ -883,6 +883,30 @@ impl<'a> Batch<'a> {
             }
         }
         extended::check(&mut r, base, state, &changed, &removed, false, release, now);
+        // TMSH collection defaults can differ from a file merge. The measured
+        // dual TLS transaction required explicit transport contexts.
+        if release == Some([17, 5, 1, 6]) {
+            for key in &changed {
+                let o = &state[key];
+                if o.kind != "ltm virtual" || base.contains_key(key) {
+                    continue;
+                }
+                let Some(field) = o.fields.get("profiles") else {
+                    continue;
+                };
+                let profiles = field.list().unwrap_or_default();
+                let attached = |name: &str| checks::pairs(profiles).any(|(p, _)| p.word == name);
+                if attached("/Common/clientssl")
+                    && attached("/Common/serverssl")
+                    && checks::pairs(profiles).any(|(p, opts)| {
+                        p.word == "/Common/tcp" && opts.is_none_or(|args| args.is_empty())
+                    })
+                {
+                    r.issue(key,field.source,field.line,"TLS_TRANSPORT_CONTEXT",
+                        "Specify TCP context all or provide transport profiles for both sides. Implicit contexts failed dual TLS transaction validation on the lab VE.",false);
+                }
+            }
+        }
         for f in &mut r.issues {
             if f["code"] == "REMOVED_DEPENDENCY"
                 || (f["code"] == "UNRESOLVED"

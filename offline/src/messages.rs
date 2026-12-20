@@ -1,5 +1,11 @@
 // Recognized appliance rejections only. Unclassified output stays inconclusive.
 pub const IDS: &[(&str, &str)] = &[
+    ("010716d9", "Virtual server requires a profile for the attached policy"),
+    ("010716f2", "Policy requires the action target in its controls"),
+    ("0107166e", "Virtual source has host bits set"),
+    ("01070712", "Value outside the accepted range"),
+    ("0107007a", "Weighted member connection limit required"),
+    ("0107007b", "Weighted node connection limit required"),
     ("01020056", "Error computing object status"),
     ("01071bf1", "VLAN tag out of range"),
     ("01071176", "LDAP administrator password required"),

@@ -311,6 +311,101 @@ impl Scan<'_, '_> {
         allowed.extend(flags);
         self.supported(i, &allowed)
     }
+    // Only classify fields measured on this release. Missing inherited values
+    // in a partial export need review, even if a standalone create was rejected.
+    pub(super) fn pool_limits(&mut self, i: &Item) {
+        let mode = val(i.o, "load-balancing-mode");
+        for (member, body) in pairs(list(i.o, "members")) {
+            let (attrs, _) = fields(body.unwrap_or_default(), i.o.source);
+            if i.active
+                && attrs
+                    .get("ratio")
+                    .and_then(Field::val)
+                    .and_then(|v| v.parse::<u32>().ok())
+                    .is_some_and(|n| !(1..=65535).contains(&n))
+            {
+                self.emit(
+                    i,
+                    "members",
+                    "MEMBER_RATIO",
+                    "Set the pool member ratio between 1 and 65535 inclusive.",
+                    true,
+                );
+            }
+            let missing = match mode {
+                Some("weighted-least-connections-member") if i.active => {
+                    attrs
+                        .get("connection-limit")
+                        .and_then(Field::val)
+                        .and_then(|v| v.parse::<u32>().ok())
+                        .unwrap_or(0)
+                        == 0
+                }
+                Some("weighted-least-connections-node") => {
+                    let Ok((name, _)) = crate::checks::endpoint(member.word) else {
+                        continue;
+                    };
+                    let key = format!("ltm node {name}");
+                    (i.active || self.changed.contains(&key))
+                        && self
+                            .state
+                            .get(&key)
+                            .and_then(|node| val(node, "connection-limit"))
+                            .and_then(|v| v.parse::<u32>().ok())
+                            .unwrap_or(0)
+                            == 0
+                }
+                _ => false,
+            };
+            if missing {
+                let (code, message) = if mode == Some("weighted-least-connections-member") {
+                    ("WEIGHTED_MEMBER_LIMIT","Weighted least connections requires a positive connection limit on every pool member.")
+                } else {
+                    ("WEIGHTED_NODE_LIMIT","Weighted least connections requires a positive connection limit on every member node.")
+                };
+                self.emit(i, "members", code, message, false);
+            }
+        }
+    }
+    pub(super) fn service_dependencies(&mut self, i: &Item) {
+        if let Some(source) = val(i.o, "source") {
+            if let Some((ip, prefix)) = source.split_once('/') {
+                if let (Ok(ip), Ok(n)) = (ip.parse::<std::net::Ipv4Addr>(), prefix.parse::<u32>()) {
+                    if n <= 32 && u32::from(ip).checked_shl(n).unwrap_or(0) != 0 {
+                        self.note(i,"source","SOURCE_HOST_BITS","Set host bits to zero in the virtual server source network or use /32 for a single host.",true);
+                    }
+                }
+            } else if source.parse::<std::net::Ipv4Addr>().is_ok() {
+                self.note(
+                    i,
+                    "source",
+                    "SOURCE_LENGTH",
+                    "Include the source prefix length. Use /32 for one IPv4 address.",
+                    true,
+                );
+            }
+        }
+        for (policy, _) in pairs(list(i.o, "policies")) {
+            let key = format!("ltm policy {}", policy.word);
+            if !(i.active || self.changed.contains(&key)) {
+                continue;
+            }
+            let Some(o) = self.state.get(&key) else {
+                continue;
+            };
+            if list(o, "controls").iter().any(|t| t.word == "asm")
+                && !pairs(list(i.o, "profiles")).any(|(t, _)| {
+                    t.word == "/Common/websecurity"
+                        || self
+                            .state
+                            .contains_key(&format!("ltm profile web-security {}", t.word))
+                })
+            {
+                self.emit(i,"profiles","ASM_WEBSECURITY","An ASM control policy needs a websecurity profile on the virtual server. Check the profile and its partition.",false);
+                break;
+            }
+        }
+    }
     pub(super) fn forwarding(&mut self, i: &Item) {
         let o = i.o;
         if o.fields.contains_key("ip-forward")

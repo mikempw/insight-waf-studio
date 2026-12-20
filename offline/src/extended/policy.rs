@@ -102,6 +102,9 @@ impl Scan<'_, '_> {
         let mut names = Set::new();
         let mut ordinals = Set::new();
         for (name, rule) in pairs(list(o, "rules")) {
+            if self.release == Some([17, 5, 1, 6]) && name.word == "all" {
+                self.policy_line(i,name.line,"POLICY_RULE_NAME","The name all is reserved for a set operation. Give the policy rule a specific name.",true);
+            }
             if !names.insert(name.word) || name.word.is_empty() || rule.is_none() {
                 self.policy_line(
                     i,
@@ -184,6 +187,17 @@ impl Scan<'_, '_> {
                 for (_, b) in pairs(actions) {
                     let action = b.unwrap_or_default();
                     if action.iter().any(|a| a.word == "asm") {
+                        if self.release == Some([17, 5, 1, 6])
+                            && !list(o, "controls").iter().any(|v| v.word == "asm")
+                        {
+                            self.note(
+                                i,
+                                "controls",
+                                "ASM_CONTROL_REQUIRED",
+                                "Include asm in the policy controls for a rule with an ASM action.",
+                                false,
+                            );
+                        }
                         let disabled = action.iter().any(|a| a.word == "disable");
                         if disabled {
                             self.note(

@@ -217,6 +217,15 @@ impl Scan<'_, '_> {
                     }
                 }
             }
+            if self.release == Some([17, 5, 1, 6]) {
+                let attached = |name: &str| pairs(list(o, "profiles")).any(|(t, _)| t.word == name);
+                if attached("/Common/fastL4") && (http || tcp_sides.iter().any(|n| *n > 0)) {
+                    self.emit(i,"profiles","FASTL4_CONFLICT","FastL4 conflicts with full proxy processing. Review TCP and HTTP profile selection.",false);
+                }
+                if http2 && attached("/Common/clientssl") {
+                    self.emit(i,"profiles","HTTP2_TLS_COMPATIBILITY","The default client SSL profile failed the lab HTTP/2 TLS requirements. Verify TLS settings on the target.",false);
+                }
+            }
             if tcp_sides.iter().any(|n| *n > 1) {
                 self.emit(i,"profiles","TCP_PROFILE_OVERLAP","More than one TCP profile covers the same side. Check clientside and serverside contexts.",false);
             }
