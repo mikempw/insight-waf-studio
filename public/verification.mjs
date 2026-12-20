@@ -26,6 +26,7 @@ function inspect(mode,base,change,target=''){
 }
 export function verification({$,work,api,secured,host,download}){
   const dialog=$('verifyDialog'),commands=$('vBatch');
+  let staged=null;
   let base='',snapshot=null,report=null,generation=0,busy=false,reading=false,deadline;
   const text=(id,s)=>$(id).textContent=s;
   const mark=(id,s,m='')=>{text(id,s);$(id).dataset.mark=m};
@@ -125,6 +126,7 @@ export function verification({$,work,api,secured,host,download}){
       }
       if(token!==generation)return;
       report={tx,waf,recovery,device:null};
+      if(staged?.batch===commands.value)staged.result=report;
       render(report);pane('vReview');
     }catch(e){if(token===generation){mark('vState','Check inputs','bad');item('Verification stopped',e.message);pane('vReview')}}
     finally{lock(false)}
@@ -215,8 +217,11 @@ export function verification({$,work,api,secured,host,download}){
   dialog.oncancel=e=>{if(busy)e.preventDefault()};
   for(const b of dialog.querySelectorAll('[data-v]'))b.onclick=()=>pane(b.dataset.v);
   window.addEventListener('beforeunload',e=>{if(busy||reading||commands.value.trim()){e.preventDefault();e.returnValue=true}});
-  reset();return {invalidate,clear,stage(batch){
+  reset();return {invalidate,clear,evidence(batch,revision){
+    return !busy&&!reading&&report&&staged?.result===report&&commands.value===batch&&staged.batch===batch&&staged.revision===revision?report:null;
+  },stage(batch,revision){
+    staged=null;
     if(commands.value!==batch&&commands.value&&!confirm('Replace the current verifier batch?'))return false;
-    commands.value=batch;invalidate();return true;
+    staged={batch,revision};commands.value=batch;invalidate();return true;
   }};
 }

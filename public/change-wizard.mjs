@@ -132,7 +132,8 @@ export function gitSettings(provider,url,branch,directory,approval,authenticatio
 
 export function changeWizard({$,el,work,verifier,download}){
  const dialog=$('changeFlow'),content=$('flowContent'),buttons=$('flowButtons');
- const stages=['Modules','Configure','Dry run','Targets','Repository','Review'];
+ const stages=['Modules','Configure','Dry run','Targets','Repository','Review','Rollback','Approval','Execution'];
+ let strategy=strategies[0],directory='plans',authentication='Credential helper',approval='One reviewer',approved=null;
  let step=0,edits=[],levels=new Map(),current=null,targets='',url='',provider='GitHub',branch='main',model='Offline only';
  const btn=(title,fn,primary=false)=>{
    const b=el('button',title);if(primary)b.className='primary';
@@ -147,6 +148,7 @@ export function changeWizard({$,el,work,verifier,download}){
  function go(n){step=n;draw()}
  function next(label,act=()=>go(step+1)){buttons.append(btn(label,act,true))}
  function clear(){
+   strategy=strategies[0];directory='plans';authentication='Credential helper';approval='One reviewer';approved=null;
    edits=[];current=null;levels=new Map();step=0;targets=url='';branch='main';provider='GitHub';model='Offline only';
    dialog.close();content.replaceChildren();buttons.replaceChildren();
  }
@@ -154,14 +156,17 @@ export function changeWizard({$,el,work,verifier,download}){
    content.replaceChildren();buttons.replaceChildren();$('flowError').textContent='';
    $('flowSteps').replaceChildren(...stages.map((name,i)=>{const s=el('span',(i+1)+' '+name);s.className=i===step?'here':'';return s}));
    const heading=$('flowHeading');
-   heading.textContent=['What are you configuring?',current?.label||'Configure','How should we test the change?','Which devices are in scope?','Where should the plan go?','Review your change plan'][step];
+   heading.textContent=['What are you configuring?',current?.label||'Configure','How should we test the change?','Which devices are in scope?','Where should the plan go?','Review your change plan','Check restoration and impact','Review simulation','Execution status'][step];
    const note=t=>content.append(el('p',t));
    if(step>0)buttons.append(btn('Back',()=>go(step===2?0:step-1)));
    if(step===0){
+     if(current)content.append(btn('Resume unfinished edit',()=>go(1)));
      if(edits.length){
        for(const x of edits){
          const row=el('div');row.className='planRow';row.append(el('strong',x.module.toUpperCase()+' · '+x.task+' · '+x.object),
-         btn('Edit',()=>{current={...x,index:edits.indexOf(x)};go(1)}),btn('Remove',()=>{edits.splice(edits.indexOf(x),1);draw()}));content.append(row);
+         btn('Edit',()=>{current={...x,index:edits.indexOf(x)};go(1)}),btn('Remove',()=>{const i=edits.indexOf(x);edits.splice(i,1);
+           if(current?.index===i)current=null;else if(current?.index>i)current.index--;
+           draw()}));content.append(row);
        }
        next('Continue to dry run',()=>go(2));
      }
@@ -188,7 +193,7 @@ export function changeWizard({$,el,work,verifier,download}){
      content.append(btn('Another module',()=>{current={module:'other',label:'Additional module',tasks:['Configuration change'],task:'Configuration change',object:'',value:''};go(1)}));
    }else if(step===1){
      const c=current;
-     field('Task',c.task,t=>{c.task=t;c.object=c.value='';draw()},c.tasks);
+     field('Task',c.task,t=>{c.task=t;draw()},c.tasks);
      const spec=c.module==='ltm'&&Object.hasOwn(schema,c.task)&&schema[c.task];
      const waf=c.module==='asm'&&c.task==='WAF policy';
      if(waf){
@@ -206,6 +211,10 @@ export function changeWizard({$,el,work,verifier,download}){
        field(spec?spec[0]:'Object or service',c.object,v=>c.object=v,null,spec?'/Common/shop':'Name');
        field(spec?spec[1]:'Desired change',c.value,v=>c.value=v,null,spec?spec[3]==='connection-limit'?'1000':'/Common/green':'Describe the intended result');
      }
+     if(spec?.[3]==='members')field('Service port',c.port||'',v=>c.port=v);
+     const choices=edits.filter((x,i)=>i!==c.index).map(x=>x.module+' / '+x.task+' / '+x.object);
+     if(c.requires&&!choices.includes(c.requires))choices.push(c.requires);
+     if(choices.length)field('Depends on',c.requires||'None',v=>c.requires=v==='None'?'':v,['None',...choices]);
      next('Add to change plan',()=>{
        assert(c.object&&c.value,'Complete the object and desired change.');
        if(c.label==='Additional module')assert(/^[a-z][a-z0-9_-]{0,39}$/.test(c.module)&&c.module!=='other','Enter the module identifier.');
@@ -214,7 +223,8 @@ export function changeWizard({$,el,work,verifier,download}){
        current=null;go(0);
      });
    }else if(step===2){
-     field('Verification mode',model,v=>model=v,['Offline only','Offline then isolated VE']);
+     field('Strategy (planning only)',strategy,v=>{strategy=v;model=v===strategies[2]?'Offline then isolated VE':'Offline only';draw()},strategies);
+     if(strategy!==strategies[2])field('Verification mode',model,v=>model=v,['Offline only','Offline then isolated VE']);
      note('Every executable change requires a verified rollback. The isolated VE checks supported LTM transactions only. Deployment is disabled in this release.');
      next('Choose targets');
    }else if(step===3){
@@ -222,31 +232,64 @@ export function changeWizard({$,el,work,verifier,download}){
      note('Planning labels never select a live device. '+(model==='Offline only'?'You can work from a local export.':'Only the VE pinned at WSL startup can be validated. You must inspect and confirm it separately.'));
      next('Repository',()=>{assert(/^[\w., /:-]*$/.test(targets),'Use device labels only.');go(4)});
    }else if(step===4){
-     field('Provider',provider,v=>provider=v,['GitHub','GitLab','Azure DevOps','Bitbucket','Other Git']);
+     field('Provider',provider,v=>provider=v,providers);
      field('Repository URL (optional)',url,v=>url=v,null,'https://git.example.org/team/config');
      field('Base branch',branch,v=>branch=v);
+     field('Plan directory',directory,v=>directory=v);
+     field('Authentication outside Studio',authentication,v=>authentication=v,['Credential helper','CI identity']);
+     field('Required reviews',approval,v=>approval=v,['One reviewer','Two reviewers']);
      note('This build exports a local JSON plan. It never signs in, pushes or opens a pull request. Leave the URL blank for local-only work.');
-     next('Review plan',()=>{repository(url);assert(!url||/^[\w][\w./-]*$/.test(branch)&&!branch.includes('..'),'Use a valid base branch.');go(5)});
+     next('Review plan',()=>{gitSettings(provider,url,branch,directory,approval,authentication);go(5)});
    }else{
-     const commands=[],holds=[];
-     const changes=edits.map(({module,task,object,value})=>{
-       const cmd=compileStep({module,task,object,value});
-       const policy=module==='asm'&&task==='WAF policy'&&work.state().doc?.policy?.name===object;
-       const level=levels.get(module);
-       if(cmd)commands.push(cmd);
-       if((!cmd&&!policy)||level==='none'||(policy&&(model!=='Offline only'||value==='Attach at a later stage')))holds.push(module.toUpperCase()+' · '+task);
-       return {module,task,object,value,inventoryLevel:level,command:cmd};
-     });
-     const plan={schema:'studio/change-plan-v1',status:holds.length?'BLOCKED':'UNVERIFIED',rollbackRequired:true,
-       mode:model,targets:targets.split(',').map(x=>x.trim()).filter(Boolean),repository:url?{provider,url:repository(url),branch}:null,changes,holds};
-     note(holds.length?'Verification blocked for this combined plan. Pending support or provisioning checks for '+holds.join(', '):'Dry run pending. Load a baseline and verify the complete transaction and current Studio draft. No device changes will be applied.');
-     content.append(el('pre',JSON.stringify(plan,null,2)));
-     buttons.append(btn('Export plan',()=>download('bigip-change-plan.json',JSON.stringify(plan,null,2))));
-     if(!holds.length)next('Open verifier',()=>{
-       if(!verifier.stage(commands.join('\n')))return;
-       dialog.close();$('openVerify').click();
-     });
-     buttons.append(btn('Modules',()=>go(0)));
+     const {changes,holds,rollbackOrder}=prepare(edits,levels);
+     const batch=changes.map(x=>x.command).join('\n');
+     const plan={schema:'studio/change-plan-v2',status:holds.length?'BLOCKED':'UNVERIFIED',rollbackRequired:true,
+       strategy,mode:model,targets:targets.split(',').map(x=>x.trim()).filter(Boolean),
+       repository:gitSettings(provider,url,branch,directory,approval,authentication),changes,holds,rollbackOrder,deploymentEnabled:false};
+     const revision=JSON.stringify(plan);
+     const evidence=!holds.length&&verifier.evidence(batch,revision);
+     const tx=evidence?.tx;
+     const native=evidence?.device;
+     const ready=tx?.status==='PASS'&&tx.staged_count===changes.length&&tx.rollback_gate?.verified===true&&
+       tx.generated_rollback?.matches_baseline===true&&!!tx.generated_rollback.script&&tx.change_report?.decision==='READY_FOR_REVIEW'&&
+       (!native&&model==='Offline only'||native?.state==='verified'&&native.unchanged===true&&native.proposal===tx.change_report.sha256?.proposal);
+     if(step===5){
+       note(holds.length?'Combined plan blocked. Resolve each item before verification.':'Check the proposed order, then load a baseline in the verifier. Return here after running the entire batch.');
+       for(const reason of holds)note(reason);
+       for(const [i,x] of changes.entries()){
+         const row=el('div');row.className='planRow';
+         row.append(el('strong',(i+1)+'. '+x.key),el('span',(x.dependsOn.length?x.dependsOn.join(', ')+' → ':'')+x.value));
+         content.append(row);
+         if(x.adapter.reviewDependencies.length)note('Review related modules: '+x.adapter.reviewDependencies.join(', '));
+       }
+       if(!holds.length)content.append(el('pre',batch));
+       const details=el('details');details.append(el('summary','Plan JSON'),el('pre',JSON.stringify(plan,null,2)));content.append(details);
+       buttons.append(btn('Export plan',()=>download('bigip-change-plan.json',JSON.stringify(plan,null,2))));
+       if(!holds.length){
+         buttons.append(btn('Open verifier',()=>{
+           if(!verifier.stage(batch,revision))return;
+           dialog.close();$('openVerify').click();
+         },!tx));
+         next('Review rollback');
+       }
+       buttons.append(btn('Modules',()=>go(0)));
+     }else if(step===6||!ready){
+       note(ready?'Modeled restoration passed. Review the actual inverse below.':'Approval blocked. Run this exact plan from Review, resolve risk findings and complete any requested VE check.');
+       note('Recovery order: '+rollbackOrder.join(' → '));
+       if(tx)content.append(el('pre',JSON.stringify({status:tx.status,impact:tx.changes,risk:tx.change_report?.factors,rollback:tx.rollback_gate},null,2)),
+         el('pre',tx.generated_rollback?.script||'No reverse script'));
+       if(ready)next('Approval');
+       else next('Return to review',()=>go(5));
+     }else if(step===7){
+       note('Local simulation sign-off only. Independent deployment approval is unavailable.');
+       note(strategy+' · '+(targets||'Local model')+' · '+(url?approval:'Local review'));
+       content.append(el('pre',batch),el('pre',JSON.stringify(tx.change_report.sha256,null,2)));
+       next('Approve simulation',()=>{approved=evidence;go(8)});
+     }else{
+       note(approved===evidence?'Simulation reviewed. No configuration sent.':'Review this revision again.');
+       note('Deployment disabled. Independent approval, fresh device drift checks, verified restore and post-change readback are unavailable. No post-change checks ran.');
+       const execute=btn('Execute changes',()=>{});execute.disabled=true;buttons.append(execute,btn('Modules',()=>go(0)));
+     }
    }
    if(edits.length)buttons.append(btn('Clear plan',()=>{if(confirm('Discard the plan in this tab?'))clear()}));
    if(dialog.open)heading.focus();dialog.scrollTop=0;
