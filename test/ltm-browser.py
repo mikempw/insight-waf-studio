@@ -11,6 +11,7 @@ assets = {
     "/worker.js": ("application/javascript", (root / "public/offline-worker.js").read_text()),
     "/repairs.mjs": ("application/javascript", (root / "test/ltm-repair-inputs.mjs").read_text()),
     "/rc29.mjs": ("application/javascript", (root / "test/rc29-inputs.mjs").read_text()),
+    "/pools.mjs": ("application/javascript", (root / "test/rc29-pools.mjs").read_text()),
     "/network.mjs": ("application/javascript", (root / "test/rc29-topology.mjs").read_text()),
     "/cases.mjs": ("application/javascript", (root / "test/ltm-inputs.mjs").read_text()),
 }
@@ -18,7 +19,7 @@ records = [row for name in ["verdicts", "variants", "web", "corrected"]
            for row in json.loads((root / f"test/ltm-{name}.json").read_text())["rows"]]
 
 
-for name in ["results", "network"]:
+for name in ["results", "network", "pools"]:
     records.extend(json.loads((root / f"test/rc29-{name}.json").read_text())["rows"])
 
 
@@ -44,7 +45,9 @@ with sync_playwright() as pw:
       const {buildNetwork}=await import('/network.mjs');
       const {rc29Cases}=buildRC29(serviceCases,s=>s);
       const {networkCases}=buildNetwork(s=>s);
-      const all=[...serviceCases,...variantCases,...webCases,...repairCases,...rc29Cases,...networkCases];
+      const {buildPools}=await import('/pools.mjs');
+      const {poolCases}=buildPools(serviceCases,s=>s);
+      const all=[...serviceCases,...variantCases,...webCases,...repairCases,...rc29Cases,...networkCases,...poolCases];
       if(all.length!==rows.length)throw Error('Incomplete inventory');
       const worker=new Worker('/worker.js');
       const counts={rc29:{PASS:0,REVIEW:0,FAIL:0},original:{PASS:0,REVIEW:0,FAIL:0},corrected:{PASS:0,REVIEW:0,FAIL:0}};
@@ -62,7 +65,7 @@ with sync_playwright() as pw:
               base:'#TMSH-VERSION: 17.5.1.6\\nsys global-settings { hostname lab.example.invalid }\\n'});
           });
           const corrected=module.startsWith('repair/');
-          const group=i>=all.length-rc29Cases.length-networkCases.length?counts.rc29:corrected?counts.corrected:counts.original;
+          const group=i>=all.length-rc29Cases.length-networkCases.length-poolCases.length?counts.rc29:corrected?counts.corrected:counts.original;
           if(corrected&&(row.status!=='ACCEPTED'||r.status==='FAIL'))throw Error('Unresolved correction '+module);
           if(!Object.hasOwn(group,r.status)||r.native_verified!==false||
             (row.status!=='ACCEPTED'&&[r.status,r.forward_status].includes('PASS'))||

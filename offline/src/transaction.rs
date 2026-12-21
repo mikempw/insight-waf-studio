@@ -568,7 +568,7 @@ impl<'a> Batch<'a> {
             // Keep local errors even when a subsequent command overwrites the field.
             // Reference and listener checks require the whole proposed graph.
             let single = Db::from([(key.clone(), o)]);
-            let mut local = checks::check(&single, &Set::from([key.clone()]), &Set::new(), false);
+            let mut local = checks::check(&single, &Set::from([key.clone()]), &Set::new(), false, release);
             if !matches!(
                 single[&key].kind.as_str(),
                 "ltm node" | "ltm pool" | "ltm virtual"
@@ -806,7 +806,7 @@ impl<'a> Batch<'a> {
                 removed.insert(k.clone());
             }
         }
-        let mut r = checks::check(state, &changed, &removed, false);
+        let mut r = checks::check(state, &changed, &removed, false, release);
         // The final graph loses create/delete pairs. On the qualified VE
         // a tagged VLAN pair failed even with no dependent objects.
         if release == Some([17, 5, 1, 6]) && self.source == "candidate" {

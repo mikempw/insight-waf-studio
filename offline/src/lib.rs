@@ -360,7 +360,7 @@ fn evaluate(
             }
         }
     }
-    let mut result = checks::check(&state, &changed, &removed, mode == "audit");
+    let mut result = checks::check(&state, &changed, &removed, mode == "audit", release);
     extended::check(
         &mut result,
         &db,

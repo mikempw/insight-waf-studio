@@ -4,3 +4,5 @@ import {serviceCases} from './ltm-service.mjs';
 const digest=s=>createHash('sha256').update(s).digest('hex');
 import {buildRC29} from './rc29-inputs.mjs';
 export const {rc29Cases,rc29Digest}=buildRC29(serviceCases,digest);
+import {buildPools} from './rc29-pools.mjs';
+export const {poolCases,poolDigest}=buildPools(serviceCases,digest);

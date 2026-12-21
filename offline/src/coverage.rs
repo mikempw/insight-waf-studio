@@ -39,7 +39,7 @@ fn related(graph: &Graph, roots: &Set<String>) -> Set<String> {
 }
 fn inspect(state: &Db, release: Option<[u32; 4]>, now: u64) -> Results {
     let empty = Set::new();
-    let mut result = checks::check(state, &empty, &empty, true);
+    let mut result = checks::check(state, &empty, &empty, true, release);
     extended::check(
         &mut result,
         state,

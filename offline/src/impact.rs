@@ -62,7 +62,7 @@ pub(super) fn calculate(base: &Db, state: &Db, edges: &Graph, changes: &[Value])
     }
     let empty = Set::new();
     let before = {
-        let mut r = checks::check(base, &empty, &empty, false);
+        let mut r = checks::check(base, &empty, &empty, false, None);
         extended::check(&mut r, base, base, &empty, &empty, false, None, 0);
         reach(base, &r.edges, &roots)
     };

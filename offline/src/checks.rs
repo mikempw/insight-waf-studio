@@ -163,7 +163,7 @@ fn member_fields(s: &[Tok<'_>], source: &'static str, check: bool) -> (Option<St
 fn val<'a>(o: &Obj<'a>, k: &str) -> Option<&'a str> {
     o.fields.get(k)?.val()
 }
-pub fn check(state: &Db, changed: &Set<String>, removed: &Set<String>, all: bool) -> Results {
+pub fn check(state: &Db, changed: &Set<String>, removed: &Set<String>, all: bool, release: Option<[u32; 4]>) -> Results {
     let mut r = Results {
         issues: vec![],
         total: 0,
@@ -603,6 +603,13 @@ pub fn check(state: &Db, changed: &Set<String>, removed: &Set<String>, all: bool
                 "min-active-members" | "slow-ramp-time" | "reselect-tries" if pool => {
                     if !v.parse::<u32>().is_ok() {
                         issue!(f, "POOL_NUMBER", "Expected a nonnegative integer.", true)
+                    } else if key == "reselect-tries" && v.parse::<u16>().is_err() {
+                        issue!(
+                            f,
+                            "POOL_RESELECT_LIMIT",
+                            "Use 0 through 65535 for reselect-tries. Larger values were rejected on TMOS 17.5.1.6. Verify other releases separately.",
+                            release == Some([17, 5, 1, 6])
+                        )
                     } else if key == "min-active-members"
                         && v.parse::<usize>().unwrap_or_default()
                             > pairs(

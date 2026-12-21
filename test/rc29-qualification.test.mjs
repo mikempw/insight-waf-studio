@@ -7,7 +7,7 @@ import {commands} from './ltm-transaction.mjs';
 import {prepare} from '../public/change-wizard.mjs';
 import {repairCases} from './ltm-repairs.mjs';
 import {networkCases,isolated,recovery} from './rc29-network.mjs';
-import {rc29Cases} from './rc29-service.mjs';
+import {rc29Cases,poolCases} from './rc29-service.mjs';
 import {parseCorpus} from './ve-corpus.mjs';
 
 const evidence=JSON.parse(readFileSync('test/rc29-results.json','utf8'));
@@ -38,6 +38,40 @@ test('RC.29 evidence binds each independent merge and every rejection has a clea
      assert.equal(evidence.rows.find(x=>x.module===corrected)?.status,'ACCEPTED',c.module);
    }
  }
+});
+
+test('two-tier pool limits agree with native evidence and each rejection has a control',async()=>{
+ const record=JSON.parse(readFileSync('test/rc29-pools.json','utf8'));
+ const lines=record.rows.map(r=>[r.sha256,r.exit,r.status,...r.codes].join(' '));
+ assert.deepEqual(parseCorpus([...lines,'UNCHANGED'].join('\n'),'pools'),record);
+ assert.equal(poolCases.length,44);
+ for(const [i,{module,text}] of poolCases.entries()){
+   const row=record.rows[i];
+   const r=await check(text,record.version);
+   assert.equal(r.native_verified,false);
+   if(row.status==='ACCEPTED'){
+     assert.notEqual(r.status,'FAIL',module);
+     if(r.status==='PASS')assert.equal(r.rollback_gate.verified,true,module);
+   }else{
+     assert.match(row.status,/^(INPUT|SYNTAX|MCPD)_REJECTED$/,module);
+     assert.notEqual(r.forward_status,'PASS',module);
+     const field=module.split('/')[1];
+     const corrected='pool/'+field+'/'+(field==='service-down-action'?'none':'1');
+     assert.equal(record.rows.find(c=>c.module===corrected)?.status,'ACCEPTED',module);
+   }
+ }
+});
+
+test('a later pool edit cannot hide an out-of-range reselection count',async()=>{
+ for(const n of [65535,65536]){
+   const change='create ltm pool /Common/qa_pool reselect-tries '+n+'\nmodify ltm pool /Common/qa_pool reselect-tries 1';
+   await context.onmessage({data:{mode:7,strict:true,base,change,target:evidence.version,network:''}});
+   const r=context.result;
+   assert.equal(r.status==='PASS',n===65535,JSON.stringify(r.findings));
+   if(n===65536)assert.ok(r.findings.some(f=>f.code==='POOL_RESELECT_LIMIT'));
+ }
+ const unknown=await check(poolCases.find(c=>c.module==='pool/reselect-tries/65536').text,'17.1.0');
+ assert.equal(unknown.status,'REVIEW');
 });
 
 const network=JSON.parse(readFileSync('test/rc29-network.json','utf8'));
