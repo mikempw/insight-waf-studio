@@ -20,7 +20,7 @@ export function dashboard(root,data){
   return select;
  }
  const scope=menu('Workflow',['All workflows',...scopes]);
- const state=menu('Outcome',['All cases','Accepted under review','Verified rollback','Rejected','Warning or inconclusive']);
+ const state=menu('Outcome',['All cases','Accepted under review','Verified rollback','Rejected','Warning or inconclusive','Structural match only','No structural replay']);
  const query=control('Search evidence',element('input',''));
  query.type='search';
  query.placeholder='Case, error or finding';
@@ -46,6 +46,9 @@ export function dashboard(root,data){
    detail.append(element('summary',r.sources[0][2]+' · '+r.status+' / '+(r.verdict??'No replay')),
     element('p','TMOS '+r.version+' build '+r.build+' · '+r.modules+' · '+(r.rollback?'Rollback verified':'Rollback unverified')));
    if(r.findings.length)detail.append(element('p',r.findings.join(' · ')));
+   if(r.structural!==null)detail.append(element('p',r.structural?
+    'The inverse restored the empty lab baseline in the offline model. Native lifecycle and rollback still require verification.':
+    'Structural replay unavailable for this object type. Capture the original state and verify a recovery plan on a trusted lab.'));
    for(const reason of r.guidance)detail.append(element('p',reason));
    for(const [group,ref,label,code,kind,reason,control,other] of r.sources)
     detail.append(element('p',[group,ref,label,code,kind,reason,control,other].filter(Boolean).join(' · ')));
@@ -59,7 +62,7 @@ export function dashboard(root,data){
   const term=query.value.trim().toLowerCase();
   results=rows.filter(r=>(!scope.selectedIndex||r.sources.some(s=>s[0]===scope.value))&&
    [true,r.status==='ACCEPTED'&&r.verdict==='REVIEW',r.rollback===1,r.status.endsWith('REJECTED'),
-    r.status.endsWith('WARNING')||r.status==='INCONCLUSIVE'][state.selectedIndex]&&
+    r.status.endsWith('WARNING')||r.status==='INCONCLUSIVE',r.structural===true,r.structural===false][state.selectedIndex]&&
    (!term||JSON.stringify(r).toLowerCase().includes(term)));
   stats.replaceChildren();
   for(const [name,test] of [['Native accepts',r=>r.status==='ACCEPTED'],['Offline rollback',r=>r.rollback],

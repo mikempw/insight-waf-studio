@@ -538,12 +538,26 @@ impl<'a> Batch<'a> {
         let module = prefix.strip_prefix('/').unwrap_or(prefix);
         let mut kind = String::from(module);
         let mut i = 2;
-        while i < words.len() && i < 4 && !extended::structured(&kind) {
+        while i < words.len() && i < 4 && !extended::structured(&kind)
+            && !words[i].word.starts_with('/') {
             kind.push(' ');
             kind.push_str(words[i].word);
             i += 1;
         }
-        if !extended::structured(&kind) {
+        // A diagnostic undo may remove a named candidate declaration. This
+        // models disappearance only. Never extend the forward command grammar.
+        let diagnostic = !extended::structured(&kind);
+        if diagnostic && !(self.source == "rollback"
+            && action == "delete"
+            && release == Some([17, 5, 1, 6])
+            && (crate::dns::supported(&kind, release)
+                || matches!(kind.as_str(), "security firewall policy" | "security firewall rule-list"
+                    | "security firewall address-list" | "apm policy access-policy"
+                    | "apm profile access" | "ltm rule" | "apm resource webtop"
+                    | "apm aaa ldap" | "apm url-filter" | "ltm lsn-pool"
+                    | "ltm profile analytics" | "pem policy" | "security anti-fraud profile"
+                    | "security dos profile" | "sys url-db url-category"
+                    | "security log profile"))) {
             return Err("Unsupported object type. No command was executed.");
         }
         let name = path(words.get(i).ok_or("Missing object name.")?.word, names)?;
@@ -570,6 +584,16 @@ impl<'a> Batch<'a> {
         let before = if action == "delete" {
             if words.len() != i + 1 {
                 return Err("Delete expects exactly one object name.");
+            }
+            if diagnostic {
+                if !old.is_some_and(|o| o.source == "candidate") {
+                    return Err("Diagnostic undo requires a declaration in the candidate.");
+                }
+                self.issues.push(json!({
+                    "level":"REVIEW","code":"UNDO_STRUCTURE_ONLY","object":key,
+                    "source":self.source,"line":line,
+                    "message":"Only the removal of the declaration is modeled. Validate native lifecycle and dependency order separately."
+                }));
             }
             state.remove(&key)
         } else {

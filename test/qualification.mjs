@@ -1,3 +1,6 @@
+import {teardown} from './qualification-recovery.mjs';
+import {readFileSync} from 'node:fs';
+import {runInNewContext} from 'node:vm';
 import {actionFor} from './qualification-actions.mjs';
 import {DatabaseSync} from 'node:sqlite';
 import {writeFileSync} from 'node:fs';
@@ -24,8 +27,9 @@ function workflow(batch,label){
 export async function snapshot(){
  const db=new DatabaseSync(':memory:');
  try{
-  const guidance=new Map();
-  const report=await refresh(db,(id,findings,coverage)=>{
+  const guidance=new Map(),recovery=new Map();
+  const report=await refresh(db,(id,findings,coverage,text)=>{
+   recovery.set(id,text);
    const reasons=findings.filter(f=>f.code!=='ROLLBACK_REQUIRED');
    assert.ok(reasons.length,'Missing review rationale for '+id);
    for(const finding of reasons.filter(f=>f.code==='OPAQUE')){
@@ -43,6 +47,23 @@ export async function snapshot(){
    }
    guidance.set(id,[...new Set(reasons.map(f=>[f.object,f.message,f.remediation].filter(Boolean).join(' · ')))]);
   });
+  const worker={TextEncoder,TextDecoder,atob,postMessage:r=>worker.result=r};
+  runInNewContext(readFileSync(new URL('../public/offline-worker.js',import.meta.url),'utf8'),worker);
+  for(const [id,change] of recovery){
+   const undo=teardown(change);
+   recovery.set(id,false);
+   if(!undo)continue;
+   worker.result=null;
+   await worker.onmessage({data:{mode:9,strict:true,base:'sys global-settings { hostname lab.example.invalid }\n',
+    network:'',change,target:id.split('/')[0]+'\n'+undo}});
+   const r=worker.result;
+   assert.equal(r.status,'REVIEW',id);
+   assert.equal(r.manual_rollback.status,'REVIEW',id);
+   assert.equal(r.manual_rollback.matches_baseline,true,id);
+   assert.equal(r.rollback_gate.verified,false,id);
+   assert.equal(r.native_verified,false,id);
+   recovery.set(id,true);
+  }
   const fields={};
   for(const {path,fields:options} of db.prepare('SELECT * FROM topics ORDER BY path').all()){
    const name=path.split(' ')[0];
@@ -56,7 +77,7 @@ export async function snapshot(){
   for(const row of rows){
    const {batch,ordinal,label,id,status,code,verdict,rollback,findings,kind,reason,evidence,alternative}=row;
    const [version,build,modules]=id.split('/');
-   const item=cases.get(id)??{version,build,modules,status,verdict,rollback,findings:JSON.parse(findings)??[],guidance:guidance.get(id)??[],sources:[]};
+   const item=cases.get(id)??{version,build,modules,status,verdict,rollback,findings:JSON.parse(findings)??[],guidance:guidance.get(id)??[],structural:recovery.get(id)??null,sources:[]};
    assert.equal(item.status,status);
    item.sources.push([workflow(batch,label),batch+' #'+ordinal,label,code,kind,reason,evidence,alternative]);
    cases.set(id,item);
