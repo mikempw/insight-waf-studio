@@ -1,0 +1,31 @@
+// Independent checks for the fixed two-network fixture. No device transport.
+import {createHash} from 'node:crypto';
+import {dual,dualUndo} from './rc29-network.mjs';
+
+export function recoveryTable(commands=dual,inverse=dualUndo){
+ if(createHash('sha256').update(JSON.stringify([commands,inverse])).digest('hex')!==
+   '421161c7b732efc459d71ee0ef3356c44b7049f6455d45a91f98bff7ea0e2b31')throw Error('Fixture changed');
+ const names=new Set();
+ const table=[[]];
+ for(const command of commands){
+   const key=command.split(' ').slice(1,4).join(' ');
+   names.add('delete '+key);
+   const prefix=inverse.filter(line=>names.has(line));
+   if(prefix.length!==table.length)throw Error('Missing inverse');
+   table.push(prefix);
+ }
+ return table;
+}
+
+// Model the actual cleanup order separately from the Rust verifier.
+export function proveSequence(run,commands=dual,inverse=dualUndo){
+ const table=recoveryTable(commands,inverse);
+ for(let n=1;n<table.length;n++){
+   const r=run(commands.slice(0,n).join('\n'));
+   if(r.status!=='PASS'||r.staged_count!==n||r.baseline_objects!==1||
+      r.rollback_gate?.verified!==true||r.generated_rollback?.matches_baseline!==true||
+      r.generated_rollback.script!==table[n].join('\n')+'\n'||
+      !['REVIEW','READY_FOR_REVIEW'].includes(r.change_report?.decision))throw Error('Recovery withheld at '+n);
+ }
+ return table;
+}

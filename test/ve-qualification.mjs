@@ -4,6 +4,7 @@ import {createInterface} from 'node:readline';
 import {createHash} from 'node:crypto';
 import {mkdtempSync,writeFileSync,rmSync} from 'node:fs';
 import {dual,dualUndo,isolated,recovery} from './rc29-network.mjs';
+import {proveSequence} from './rc29-rehearsal.mjs';
 import {commands} from './ltm-transaction.mjs';
 import {prepare} from '../public/change-wizard.mjs';
 const initial=[
@@ -46,9 +47,14 @@ export function preflight(base,extended){
  const dir=mkdtempSync('/dev/shm/studio-');
  try{
    writeFileSync(dir+'/baseline',base,{mode:0o600,flag:'wx'});
-   const proc=spawnSync('offline/bin/linux-x86_64/bigip-offline',
-     ['transaction',dir+'/baseline','-','--strict','--target','17.5.1.6'],{input:batch,encoding:'utf8'});
-   const r=JSON.parse(proc.stdout);
+   function run(input){
+     const proc=spawnSync('offline/bin/linux-x86_64/bigip-offline',
+       ['transaction',dir+'/baseline','-','--strict','--target','17.5.1.6'],{input,encoding:'utf8',timeout:15000});
+     requireCheck(proc.status===0);
+     return JSON.parse(proc.stdout);
+   }
+   if(extended==='dual')proveSequence(run);
+   const r=run(batch);
    requireCheck(!holds.length&&r.status==='PASS'&&r.staged_count===changes.length&&r.baseline_objects===1&&
      r.rollback_gate?.verified===true&&r.generated_rollback?.matches_baseline===true&&
      r.generated_rollback.script===undo&&
