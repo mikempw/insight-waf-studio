@@ -683,6 +683,16 @@ pub fn check(state: &Db, changed: &Set<String>, removed: &Set<String>, all: bool
                         )
                     }
                 }
+                // Configuration acceptance only. Scheduling and statistics are not simulated.
+                "load-balancing-mode"
+                    if pool && release == Some([17, 5, 1, 6])
+                        && matches!(
+                            v,
+                            "observed-node" | "predictive-node"
+                                | "dynamic-ratio-member" | "dynamic-ratio-node"
+                                | "fastest-node" | "fastest-app-response" | "least-sessions"
+                                | "ratio-least-connections-member" | "ratio-least-connections-node"
+                        ) => {}
                 "load-balancing-mode"
                     if pool
                         && matches!(
@@ -737,13 +747,21 @@ pub fn check(state: &Db, changed: &Set<String>, removed: &Set<String>, all: bool
                     }
                     continue;
                 }
-                // Only the primary SSL persistence attachment was observed.
-                let ssl_persistence = release == Some([17, 5, 1, 6])
-                    && key == "persist"
-                    && kind == "ltm persistence"
-                    && name == "/Common/ssl"
-                    && !gone;
-                if !state.contains_key(&refkey) && !stock(kind, name) && !ssl_persistence && (active || gone) {
+                // Only explicit primary attachments were observed. Do not infer
+                // fallback support or resurrect a dependency removed in this plan.
+                let observed = release == Some([17, 5, 1, 6]) && virtual_ && !gone
+                    && match (key, kind, name) {
+                        ("persist", "ltm persistence", "/Common/ssl") => true,
+                        ("persist", "ltm persistence", "/Common/dest_addr" | "/Common/hash" | "/Common/universal")
+                        | ("profiles", "ltm profile", "/Common/analytics") => {
+                            let profiles = o.fields.get("profiles").and_then(Field::list).unwrap_or_default();
+                            o.fields.get("ip-protocol").and_then(Field::val) == Some("tcp")
+                                && ["/Common/tcp", "/Common/http", "/Common/clientssl", "/Common/serverssl"]
+                                    .iter().all(|p| pairs(profiles).any(|(t, _)| t.word == *p))
+                        }
+                        _ => false,
+                    };
+                if !state.contains_key(&refkey) && !stock(kind, name) && !observed && (active || gone) {
                     let code = if gone {
                         "REMOVED_DEPENDENCY"
                     } else {

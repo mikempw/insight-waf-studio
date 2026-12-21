@@ -141,3 +141,20 @@ test('every rejected or warned service has an exact, clean VE-verified correctio
    }
  }
 });
+
+test('TMOS 17.5.1.6 additional balancing modes and primary attachments keep recovery and release boundaries',async()=>{
+ const methods=['observed-node','predictive-node','dynamic-ratio-member','dynamic-ratio-node',
+   'fastest-node','fastest-app-response','least-sessions','ratio-least-connections-member','ratio-least-connections-node'];
+ for(const label of [...methods.map(m=>'balance/'+m),'persist/dest_addr','persist/hash','persist/universal','profile/analytics']){
+   const c=serviceCases.find(x=>x.module===label);
+   assert.ok(c);
+   assert.equal(capture.rows.find(x=>x.sha256===c.sha256).status,'ACCEPTED');
+   const r=await verify(c.text);
+   assert.equal(r.status,'PASS',label);
+   assert.equal(r.generated_rollback.matches_baseline,true);
+   assert.equal(r.native_verified,false);
+   await context.onmessage({data:{mode:1,strict:true,base:'sys global-settings { hostname lab.example.invalid }\n',
+     network:'',change:c.text,target:'17.5.1.5'}});
+   assert.notEqual(context.result.status,'PASS',label);
+ }
+});
