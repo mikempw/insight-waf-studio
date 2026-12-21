@@ -36,6 +36,18 @@ impl Results {
         if self.issues.len() < 500 {
             let mut finding = json!({"level":if fail{"FAIL"}else{"REVIEW"},"object":k,"source":src,"line":line,"code":code,"message":msg});
             match code {
+                "MONITOR_ZERO" => {
+                    finding["remediation"] = json!("Review zero interval and timeout values before relying on monitor health. For the lab HTTPS monitor, interval 5 and timeout 16 passed merge validation. Test the resulting health transitions separately.")
+                }
+                "MONITOR_TIMING" => {
+                    finding["remediation"] = json!("Use a timeout longer than the interval and repeat validation. TMOS 17.5.1.6 warned on the tested HTTPS monitor with interval 5 and timeout 4 or 5.")
+                }
+                "POOL_PRIORITY_CAPACITY" => {
+                    finding["remediation"] = json!("Lower min-active-members to an attainable threshold or add eligible members. Validate priority group activation under partial outage.")
+                }
+                "RATE_MASK_SCOPE" => {
+                    finding["remediation"] = json!("Check one mask at a time with a positive rate and object-source-destination mode. Use a width through 32 on the IPv4 test listener. Confirm source and destination grouping with actual traffic.")
+                }
                 "LISTENER_CONFLICT" => {
                     finding["f5_reference"] =
                         json!({"message_id":"01070333","document":"K000164107"})
@@ -186,6 +198,7 @@ pub fn check(state: &Db, changed: &Set<String>, removed: &Set<String>, all: bool
         .collect();
     let mut nodes = Map::<String, String>::new();
     crate::listeners::check(&mut r, state, changed, all);
+    crate::dns::check(&mut r, state, changed, removed, all, release);
     for (k, o) in state {
         for prefix in ["ltm profile", "ltm monitor", "ltm persistence"] {
             if o.kind.starts_with(&format!("{prefix} ")) {
@@ -222,7 +235,7 @@ pub fn check(state: &Db, changed: &Set<String>, removed: &Set<String>, all: bool
             };
         }
         if !(virtual_ || pool || node) {
-            if crate::extended::structured(&o.kind) || o.kind == "ltm rule" {
+            if crate::extended::structured(&o.kind) || o.kind == "ltm rule" || crate::dns::supported(&o.kind, release) {
                 continue;
             }
             if active {
@@ -639,14 +652,27 @@ pub fn check(state: &Db, changed: &Set<String>, removed: &Set<String>, all: bool
                             issue!(f, "RATE_MODE", "Select a supported rate limit mode such as object.", true)
                         }
                     } else if let Ok(n) = v.parse::<u32>() {
-                        if key.ends_with("-mask") && (n > 32
-                            || o.fields.get("rate-limit-mode").and_then(Field::val) != Some("object-source-destination")
-                            || !o.fields.get("rate-limit").and_then(Field::val)
-                                .and_then(|rate| rate.parse::<u32>().ok()).is_some_and(|n| n > 0)
-                            || ["rate-limit-src-mask", "rate-limit-dst-mask"].iter()
-                                .all(|k| o.fields.contains_key(*k)))
-                        {
-                            issue!(f, "RATE_MASK_SCOPE", "Verify mask behavior on the target. Check one mask at a time with a positive object-source-destination limit and a width through 32.", false)
+                        if key.ends_with("-mask") {
+                            let reason = if o.fields.get("rate-limit-mode").and_then(Field::val)
+                                != Some("object-source-destination")
+                            {
+                                Some("The selected rate mode is outside the tested mask combination.")
+                            } else if !o.fields.get("rate-limit").and_then(Field::val)
+                                .and_then(|rate| rate.parse::<u32>().ok()).is_some_and(|rate| rate > 0)
+                            {
+                                Some("Mask grouping requires a positive rate for offline assessment.")
+                            } else if o.fields.contains_key("rate-limit-src-mask")
+                                && o.fields.contains_key("rate-limit-dst-mask")
+                            {
+                                Some("Simultaneous source and destination masks have no paired test evidence.")
+                            } else if n > 32 {
+                                Some("Wide values passed individual lab merge checks, but grouping beyond 32 bits remains unverified.")
+                            } else {
+                                None
+                            };
+                            if let Some(reason) = reason {
+                                issue!(f, "RATE_MASK_SCOPE", &format!("{key} {n}. {reason}"), false)
+                            }
                         }
                     } else {
                         issue!(f, "RATE_NUMBER", "Use a decimal value from 0 through 4294967295.", v.parse::<i128>().is_ok())
@@ -686,17 +712,15 @@ pub fn check(state: &Db, changed: &Set<String>, removed: &Set<String>, all: bool
                             "Use 0 through 65535 for reselect-tries. Larger values were rejected on TMOS 17.5.1.6. Verify other releases separately.",
                             release == Some([17, 5, 1, 6])
                         )
-                    } else if key == "min-active-members"
-                        && v.parse::<usize>().unwrap_or_default()
-                            > pairs(
-                                o.fields
-                                    .get("members")
-                                    .and_then(Field::list)
-                                    .unwrap_or_default(),
-                            )
-                            .count()
-                    {
-                        issue!(f,"POOL_PRIORITY_CAPACITY","Minimum active members exceeds the total configured membership. Check priority group activation.",false)
+                    } else if key == "min-active-members" {
+                        let configured = pairs(o.fields.get("members").and_then(Field::list)
+                            .unwrap_or_default()).count();
+                        let minimum = v.parse::<u32>().unwrap_or_default();
+                        if minimum as usize > configured {
+                            issue!(f, "POOL_PRIORITY_CAPACITY", &format!(
+                                "min-active-members requests {minimum} but the pool has {configured} configured members. Merge acceptance cannot establish sufficient capacity."
+                            ), false)
+                        }
                     }
                 }
                 "service-down-action" if pool => {
@@ -777,6 +801,11 @@ pub fn check(state: &Db, changed: &Set<String>, removed: &Set<String>, all: bool
                 // fallback support or resurrect a dependency removed in this plan.
                 let observed = release == Some([17, 5, 1, 6]) && virtual_ && !gone
                     && match (key, kind, name) {
+                        ("profiles", "ltm profile", "/Common/dns")
+                            if matches!(val(o,"ip-protocol"), Some("udp" | "tcp")) => {
+                                issue!(f, "DNS_SCOPE", "Confirm DNS provisioning and verify listener behavior and recovery on a trusted appliance.", false);
+                                true
+                            }
                         ("persist", "ltm persistence", "/Common/ssl") => true,
                         ("profiles", "ltm profile", "/Common/fasthttp") => {
                             let persist = o.fields.get("persist").and_then(Field::list).unwrap_or_default();
@@ -809,5 +838,7 @@ pub fn check(state: &Db, changed: &Set<String>, removed: &Set<String>, all: bool
             }
         }
     }
+    crate::firewall::check(&mut r, state, changed, removed, all, release);
+    crate::bindings::check(&mut r, state, changed, removed, all, release);
     r
 }

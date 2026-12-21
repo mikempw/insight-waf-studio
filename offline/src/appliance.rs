@@ -21,7 +21,8 @@ pub(crate) fn calibrate(
         let id = match (finding["code"].as_str(), obj.kind.as_str()) {
             (Some("SOURCE_HOST_BITS"), "ltm virtual") => "0107166e",
             (Some("SOURCE_LENGTH"), "ltm virtual") => "0107028a",
-            (Some("ASM_WEBSECURITY"), "ltm virtual") => "010716d9",
+            (Some("ASM_BINDING_HTTP"), "ltm virtual") if message.contains("01070309") => "01070309",
+            (Some("ASM_WEBSECURITY" | "ASM_BINDING_PROFILE"), "ltm virtual") => "010716d9",
             (Some("ASM_CONTROL_REQUIRED"), "ltm policy") => "010716f2",
             (Some("MEMBER_RATIO"), "ltm pool") => "01070712",
             (Some("WEIGHTED_MEMBER_LIMIT"), "ltm pool") => "0107007a",

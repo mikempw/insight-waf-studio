@@ -20,7 +20,14 @@ test('ASM lab keeps the missing websecurity rejection paired with the native cor
    const base='sys global-settings { hostname lab.example.invalid }\n';
    await c.onmessage({data:{mode:9,strict:true,base,network:'',change,target:observed.version+'\n'+rollback.join('\n')}});
    assert.equal(c.result.findings.some(f=>f.code==='ASM_WEBSECURITY'),missing);
-   assert.equal(c.result.manual_rollback.matches_baseline,true);
+   if(missing){
+     assert.equal(c.result.status,'FAIL');
+     assert.ok(c.result.findings.some(f=>f.code==='ASM_BINDING_PROFILE'));
+     assert.equal(c.result.manual_rollback.status,'NOT_RUN');
+   }else{
+     assert.equal(c.result.status,'REVIEW');
+     assert.equal(c.result.manual_rollback.matches_baseline,true);
+   }
    assert.equal(c.result.rollback_gate.verified,false);
    assert.equal(c.result.native_verified,false);
  }
