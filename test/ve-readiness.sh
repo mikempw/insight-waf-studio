@@ -3,6 +3,10 @@ set -e
 before=$(snapshot)
 [[ "$before" == '17.5.1.6 0.0.25 '* ]] || exit 72
 inspect_path() {
+  # Only compare exhaustion state. Free block counts can vary during a read.
+  df -Pk /config | awk '
+    $6=="/config" && $4~/^[0-9]+$/ {n++; print "config-space",($4>0?1:0)}
+    END{if(n!=1)exit 1}' || return 1
   tmsh -q show net interface 2>/dev/null | awk '
     $1~/^[0-9]+[.][0-9]+$/ {
       if(seen[$1]++ || $2 !~ /^(up|down|uninit|disabled)$/)exit 1

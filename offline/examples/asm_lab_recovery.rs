@@ -68,9 +68,9 @@ fn main() {
     let mut raw = String::new();
     io::stdin().take(65536).read_to_string(&mut raw).unwrap();
     let (plan, table): (String, Vec<Vec<String>>) = serde_json::from_str(&raw).unwrap();
-    assert_eq!(table.len(), 13);
+    if table.len() != 13 { std::process::exit(1); }
     for (n, undo) in table.iter().enumerate() {
-        assert!(verify(&plan, n, undo));
+        if !verify(&plan, n, undo) { std::process::exit(1); }
         for i in 0..undo.len() {
             let mut damaged = undo.clone();
             damaged.remove(i);
