@@ -103,6 +103,13 @@ impl Scan<'_, '_> {
     pub(super) fn ssl(&mut self, i: &Item) {
         let o = i.o;
         let client = o.kind == CLIENT;
+        if o.fields.contains_key("renegotiation") {
+            if client && self.release==Some([17,5,1,6]) && val(o,"defaults-from")==Some("/Common/clientssl") {
+                self.enums(i,&["renegotiation"],&["enabled","disabled"]);
+            } else {
+                self.note(i,"renegotiation","RENEGOTIATION_SCOPE","Review this TLS setting against the parent profile and target version.",false);
+            }
+        }
         self.supported(
             i,
             &[
@@ -125,6 +132,7 @@ impl Scan<'_, '_> {
                 "proxy-ssl-passthrough",
                 "proxy-ca-cert",
                 "proxy-ca-key",
+                "renegotiation",
             ],
         );
         self.reference(i, "defaults-from", &o.kind);

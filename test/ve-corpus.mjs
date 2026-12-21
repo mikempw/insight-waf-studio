@@ -1,4 +1,5 @@
 // Recheck the fixed baseline corpus on an attended standalone VE. Never apply it.
+import {rc29Cases,rc29Digest} from './rc29-service.mjs';
 import {repairCases,repairDigest} from './ltm-repairs.mjs';
 import {serviceCases,serviceDigest,variantCases,variantDigest,webCases,webDigest} from './ltm-service.mjs';
 import {createHash} from 'node:crypto';
@@ -18,6 +19,10 @@ export const cases=Object.entries(JSON.parse(source)).flatMap(([module,items])=>
 
 function selectCases(ltm){
  if(!ltm)return cases;
+ if(ltm==='rc29'){
+   if(rc29Digest!=='ed865e028950d80510e86aaa0fb6ae7bde9a6d1767730d3d667ba160051b5c75')throw Error('Review RC.29 fixture changes first');
+   return rc29Cases;
+ }
  if(ltm==='repairs'){
    if(repairDigest!=='0ede4843a1e69af0d9adc2ce4eed0c9ce4ffbfaf7c06413edcf8ed5f254354e2')throw Error('Review LTM corrections first');
    return repairCases;

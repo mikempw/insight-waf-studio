@@ -1,0 +1,366 @@
+{
+  "result": "OBSERVED",
+  "proposalVerified": false,
+  "unchanged": true,
+  "version": "17.5.1.6",
+  "build": "0.0.25",
+  "mode": "verify-merge",
+  "provisioned": [
+    "asm",
+    "ltm"
+  ],
+  "rows": [
+    {
+      "module": "weighted/member/1-1",
+      "index": 0,
+      "sha256": "fc9820f733c5b5b48ad662207eddcb1cb25392242f8272557b58c581d876f9eb",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "weighted/member/1-0",
+      "index": 0,
+      "sha256": "0953b3f611b644c0c814012d26da63355847d133ce1e1a9eb87b5f10a8bf694e",
+      "exit": 1,
+      "status": "MCPD_REJECTED",
+      "codes": [
+        "0107007a"
+      ]
+    },
+    {
+      "module": "weighted/member/0-1",
+      "index": 0,
+      "sha256": "32394e3db7ef4856ac8ba2e282f998ac3edf290f797d13803b0d94b88a2d6914",
+      "exit": 1,
+      "status": "MCPD_REJECTED",
+      "codes": [
+        "0107007a"
+      ]
+    },
+    {
+      "module": "weighted/member/0-0",
+      "index": 0,
+      "sha256": "ffc7bedb17de35a31b511be82f1e65af0e9c712ccf74764cfb8f7adf07f90ecc",
+      "exit": 1,
+      "status": "MCPD_REJECTED",
+      "codes": [
+        "0107007a"
+      ]
+    },
+    {
+      "module": "weighted/member/10-200",
+      "index": 0,
+      "sha256": "4bd2b9bcac958e4554311b56ddc0b58559774a4660ddc1f7779a6c3cbe86095b",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "weighted/member/4294967295-2",
+      "index": 0,
+      "sha256": "922d6e52dc2f2645542394659d2af8a1c885e5c7e192659df840c84756ccc67a",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "weighted/member/2-4294967296",
+      "index": 0,
+      "sha256": "8d7ede0e31b8795fa091a7e4196449cf6e3e6cde461d5fad41206a69470ac181",
+      "exit": 1,
+      "status": "INPUT_REJECTED",
+      "codes": []
+    },
+    {
+      "module": "weighted/member/-1-1",
+      "index": 0,
+      "sha256": "1a06df6b4c286f850dbbfde5fdb955df6ed7632883e81a17ddfaa06750a41667",
+      "exit": 1,
+      "status": "INPUT_REJECTED",
+      "codes": []
+    },
+    {
+      "module": "weighted/member/other-level",
+      "index": 0,
+      "sha256": "65a8dc5dc5420b6cbfdc6e86f56ee22e1f66486ff84a2af8941fdbc0c466e921",
+      "exit": 1,
+      "status": "MCPD_REJECTED",
+      "codes": [
+        "0107007a"
+      ]
+    },
+    {
+      "module": "weighted/node/1-1",
+      "index": 0,
+      "sha256": "53428672b475bcfd70a6045180bac8b9a544d4aad3805aaf87fb6d8891e358e5",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "weighted/node/1-0",
+      "index": 0,
+      "sha256": "85371de30b5922105c08cc123a5220617bda5e083af64254bd1389f704496569",
+      "exit": 1,
+      "status": "MCPD_REJECTED",
+      "codes": [
+        "0107007b"
+      ]
+    },
+    {
+      "module": "weighted/node/0-1",
+      "index": 0,
+      "sha256": "92e088b753eb32506140cf542bd3f774aada06ad21b798ec8db0ebabbb584494",
+      "exit": 1,
+      "status": "MCPD_REJECTED",
+      "codes": [
+        "0107007b"
+      ]
+    },
+    {
+      "module": "weighted/node/0-0",
+      "index": 0,
+      "sha256": "4b0103e759bae68561d5b5a48155f52452552cefe9a7d0342ca52e3300b95c3c",
+      "exit": 1,
+      "status": "MCPD_REJECTED",
+      "codes": [
+        "0107007b"
+      ]
+    },
+    {
+      "module": "weighted/node/10-200",
+      "index": 0,
+      "sha256": "118b4921d8a01467a70f44aea1a8b9d02042ea5130b33c2e81681c85d3207ab2",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "weighted/node/4294967295-2",
+      "index": 0,
+      "sha256": "7974c740989d93c2e981ffded4be5e5e865e871ba898af4a680c4d58edb7f0f0",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "weighted/node/2-4294967296",
+      "index": 0,
+      "sha256": "84ec921b95e9dc00aed2a1f2068d282808bac84bc43c26e8b096adff5f871404",
+      "exit": 1,
+      "status": "INPUT_REJECTED",
+      "codes": []
+    },
+    {
+      "module": "weighted/node/-1-1",
+      "index": 0,
+      "sha256": "4ed64118a40882f20da121a5af98634535e0bfabbee9459ed8520fcbffb585aa",
+      "exit": 1,
+      "status": "INPUT_REJECTED",
+      "codes": []
+    },
+    {
+      "module": "weighted/node/other-level",
+      "index": 0,
+      "sha256": "07a86478a03eee0dcddfdbe375eece9f6c351139a052461201c699a89be15a33",
+      "exit": 1,
+      "status": "MCPD_REJECTED",
+      "codes": [
+        "0107007b"
+      ]
+    },
+    {
+      "module": "https/clientssl/enabled",
+      "index": 0,
+      "sha256": "8e64c5ba8ead96c342872af9b1317fd61db1d7dcdffe0118d61e6ed82f22f770",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "https/qa_missing/enabled",
+      "index": 0,
+      "sha256": "f643187dc7d93a56575dd565be83e7b032c8fc8642dc96b65c49b104086baf83",
+      "exit": 1,
+      "status": "MCPD_REJECTED",
+      "codes": [
+        "01020036"
+      ]
+    },
+    {
+      "module": "https/clientssl/disabled",
+      "index": 0,
+      "sha256": "ba4b95b62846da2d816c1e9f96a3a32fb3ea08257d8d4dd9dbba78bd54d3a57c",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "https/qa_missing/disabled",
+      "index": 0,
+      "sha256": "f902e043c1191a89be1753c85828b97205d08b860a60e97d5ea99989ac19f691",
+      "exit": 1,
+      "status": "MCPD_REJECTED",
+      "codes": [
+        "01020036"
+      ]
+    },
+    {
+      "module": "https/clientssl/omitted",
+      "index": 0,
+      "sha256": "bbac16827a7f81feb9528a11dc183726d15aef711caa55fdc05cd42cb1a68eaf",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "https/qa_missing/omitted",
+      "index": 0,
+      "sha256": "231bc83289b5531e0c0c7f2beb7051642d2f6a5c2ee3372e9dc479fe7a87a06a",
+      "exit": 1,
+      "status": "MCPD_REJECTED",
+      "codes": [
+        "01020036"
+      ]
+    },
+    {
+      "module": "https/clientssl/invalid",
+      "index": 0,
+      "sha256": "10fd530da1845f54f45567e64c77be3d29d3bd012ec17cf0c15fb638b72b1bbe",
+      "exit": 1,
+      "status": "SYNTAX_REJECTED",
+      "codes": []
+    },
+    {
+      "module": "https/qa_missing/invalid",
+      "index": 0,
+      "sha256": "6ac23003454a22b4a094c17744034e7f4123fb34e33859da3189b20b956992ef",
+      "exit": 1,
+      "status": "SYNTAX_REJECTED",
+      "codes": []
+    },
+    {
+      "module": "http2/clientssl/enabled",
+      "index": 0,
+      "sha256": "f564934714f541739309ce59d253b0836209f8d99ba907bcc8b380b2d567aa17",
+      "exit": 1,
+      "status": "MCPD_REJECTED",
+      "codes": [
+        "01070734"
+      ]
+    },
+    {
+      "module": "http2/qa_missing/enabled",
+      "index": 0,
+      "sha256": "4ea6f10710d545d8d01885aca230bb8b02181806f354ca88b667c60dc04f18f8",
+      "exit": 1,
+      "status": "MCPD_REJECTED",
+      "codes": [
+        "01020036"
+      ]
+    },
+    {
+      "module": "http2/clientssl/disabled",
+      "index": 0,
+      "sha256": "215b92921a972c2d3b7222e081a5f6064fd7fd56c8cdc9eec84b09bde19bfd9c",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "http2/qa_missing/disabled",
+      "index": 0,
+      "sha256": "fdcafa414fdf6fe0ab078561392b2545b11be5f8da910dc3a577b4b6fde7b72e",
+      "exit": 1,
+      "status": "MCPD_REJECTED",
+      "codes": [
+        "01020036"
+      ]
+    },
+    {
+      "module": "http2/clientssl/omitted",
+      "index": 0,
+      "sha256": "505cd37abc17864da9f999754e7b006bd2ac4a5dd8cacd227d83e09062eca440",
+      "exit": 1,
+      "status": "MCPD_REJECTED",
+      "codes": [
+        "01070734"
+      ]
+    },
+    {
+      "module": "http2/qa_missing/omitted",
+      "index": 0,
+      "sha256": "1ecef9c0e436c695d4b54a216e5a66f7c6ad114e089bf0e86570ff4e4724856f",
+      "exit": 1,
+      "status": "MCPD_REJECTED",
+      "codes": [
+        "01020036"
+      ]
+    },
+    {
+      "module": "http2/clientssl/invalid",
+      "index": 0,
+      "sha256": "8e4ab300c7bdd0c631bdeaeab647aafbd7e9deab07b62ef981ba4a156f0a695a",
+      "exit": 1,
+      "status": "SYNTAX_REJECTED",
+      "codes": []
+    },
+    {
+      "module": "http2/qa_missing/invalid",
+      "index": 0,
+      "sha256": "75a69aad66a20b675770ff74a7ad0409ee37b43c5b8cf19b5c648f1bd0fef843",
+      "exit": 1,
+      "status": "SYNTAX_REJECTED",
+      "codes": []
+    },
+    {
+      "module": "disabled/member/0",
+      "index": 0,
+      "sha256": "254a22f5508cf07d4d34d173931ec9dc8668359bb9ac49f6b5d041edad7e6b6c",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "disabled/member/1",
+      "index": 0,
+      "sha256": "d7704cd9aaa31c5f250548e7d8c112b3be2fdaee2bd95a199b72bc5e02d2b7af",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "disabled/member/2",
+      "index": 0,
+      "sha256": "29e9113053c66f08f616e388cb644f861492611f2b88f273bd7292e876f541fe",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "disabled/node/0",
+      "index": 0,
+      "sha256": "02f1860fb0357726441cbbcfad67bab1d4aa72b8de57b13ed8691e401c59e928",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "disabled/node/1",
+      "index": 0,
+      "sha256": "5fec162db2464f80bf7da2168b308572a6a773d1e7f0e2c8aeed750ff3e9804b",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "disabled/node/2",
+      "index": 0,
+      "sha256": "c570a3f385e24cf36b8a4c46a0a38dd172fae0914455c9a91ef6248cc557edc9",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    }
+  ]
+}

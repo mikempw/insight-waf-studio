@@ -222,8 +222,14 @@ impl Scan<'_, '_> {
                 if attached("/Common/fastL4") && (http || tcp_sides.iter().any(|n| *n > 0)) {
                     self.emit(i,"profiles","FASTL4_CONFLICT","FastL4 conflicts with full proxy processing. Review TCP and HTTP profile selection.",false);
                 }
-                if http2 && attached("/Common/clientssl") {
-                    self.emit(i,"profiles","HTTP2_TLS_COMPATIBILITY","The default client SSL profile failed the lab HTTP/2 TLS requirements. Verify TLS settings on the target.",false);
+                let incompatible = names[0].iter().any(|key| {
+                    self.state.get(key).is_some_and(|profile| {
+                        val(profile,"defaults-from")==Some("/Common/clientssl")
+                            && val(profile,"renegotiation")!=Some("disabled")
+                    })
+                });
+                if http2 && (attached("/Common/clientssl") || incompatible) {
+                    self.emit(i,"profiles","HTTP2_TLS_COMPATIBILITY","The built-in or inherited client SSL settings can conflict with HTTP/2. Use a dedicated client SSL profile with renegotiation disabled and verify TLS on the target.",false);
                 }
             }
             if tcp_sides.iter().any(|n| *n > 1) {

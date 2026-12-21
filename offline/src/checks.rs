@@ -637,6 +637,8 @@ pub fn check(state: &Db, changed: &Set<String>, removed: &Set<String>, all: bool
                                 | "ratio-node"
                                 | "observed-member"
                                 | "predictive-member"
+                                | "weighted-least-connections-node"
+                                | "weighted-least-connections-member"
                         ) => {}
                 _ if edited => {
                     issue!(

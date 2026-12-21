@@ -386,8 +386,12 @@ pub fn check(
         };
         if matches!(o.kind.as_str(), "ltm virtual" | "ltm node" | "ltm pool") {
             s.address_domains(i);
-            if o.kind == "ltm pool" && s.release == Some([17, 5, 1, 6]) {
-                s.pool_limits(i);
+            if o.kind == "ltm pool" {
+                if s.release == Some([17, 5, 1, 6]) {
+                    s.pool_limits(i);
+                } else if matches!(val(o, "load-balancing-mode"), Some("weighted-least-connections-node" | "weighted-least-connections-member")) {
+                    s.note(i,"load-balancing-mode","WEIGHTED_VERSION","Weighted connection checks are calibrated only for 17.5.1.6.",false);
+                }
             }
             if s.release == Some([17,5,1,6]) {
                 if o.kind=="ltm virtual" { s.service_dependencies(i); }

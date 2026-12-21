@@ -202,7 +202,7 @@ fn can_reset(k: &str, before: &Obj) -> bool {
     };
     before.fields.contains_key(opposite)
 }
-fn render(base: &Db, state: &Db, keys: &[String]) -> ResultText<String> {
+fn render(base: &Db, state: &Db, keys: &[String], release: Option<[u32;4]>) -> ResultText<String> {
     let mut commands = vec![];
     let mut length = 0;
     for key in keys {
@@ -218,6 +218,11 @@ fn render(base: &Db, state: &Db, keys: &[String]) -> ResultText<String> {
             "ltm monitor https" if old.is_none()
                 && obj.fields.get("defaults-from").and_then(Field::val)==Some("/Common/https")
                 && obj.fields.keys().all(|k| matches!(*k,"defaults-from"|"interval"|"timeout"))=>0,
+            // The listener must be removed before its dedicated TLS profile.
+            "ltm profile client-ssl" if old.is_none() && release==Some([17,5,1,6])
+                && obj.name!="/Common/clientssl"
+                && obj.fields.get("defaults-from").and_then(Field::val)==Some("/Common/clientssl")
+                && obj.fields.keys().all(|k| matches!(*k,"defaults-from"|"renegotiation"))=>1,
             "net vlan"=>0,"ltm node"=>1,"ltm pool"=>2,"ltm virtual"=>3,
             "ltm profile http"|"ltm profile tcp" if old.is_some()&&new.is_some()=>1,
             _=>return Err("Rollback generation is unavailable for one or more changed object types. Supply your own rollback commands.")
@@ -274,7 +279,7 @@ pub(super) fn generate(
     if keys.is_empty() {
         return json!({"status":"NO_CHANGES","reason":"The batch leaves no modeled differences to reverse."});
     }
-    let text = match render(base, state, &keys) {
+    let text = match render(base, state, &keys, release) {
         Ok(v) => v,
         Err(reason) => return json!({"status":"UNAVAILABLE","reason":reason}),
     };

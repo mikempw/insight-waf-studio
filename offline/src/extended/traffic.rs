@@ -315,6 +315,10 @@ impl Scan<'_, '_> {
     // in a partial export need review, even if a standalone create was rejected.
     pub(super) fn pool_limits(&mut self, i: &Item) {
         let mode = val(i.o, "load-balancing-mode");
+        if matches!(mode,Some("weighted-least-connections-member"|"weighted-least-connections-node"))
+            && list(i.o,"members").is_empty() {
+            self.note(i,"members","WEIGHTED_MEMBERS","Include the members and their connection limits to verify this pool.",false);
+        }
         for (member, body) in pairs(list(i.o, "members")) {
             let (attrs, _) = fields(body.unwrap_or_default(), i.o.source);
             if i.active
