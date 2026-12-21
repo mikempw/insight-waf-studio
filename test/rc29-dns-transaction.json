@@ -1,0 +1,10 @@
+{
+  "result": "OBSERVED",
+  "version": "17.5.1.6",
+  "build": "0.0.25",
+  "mode": "transaction-validate-only",
+  "component": "gtm listener",
+  "discarded": true,
+  "unchanged": true,
+  "proposalVerified": false
+}

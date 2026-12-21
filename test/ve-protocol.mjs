@@ -9,10 +9,16 @@ import {qualify} from './ve-qualification.mjs';
 const [account,host,pins,confirm]=process.argv.slice(2);
 const observe='Observe fixed synthetic verify-merge outcomes on a standalone baseline.';
 const scopes=[
+ ['observe-dns-transaction','observe_dns_transaction','Validate and discard a fixed GTM listener on the provisioned standalone DNS lab.','dns-transaction'],
+ ['observe-dns','observe_dns',observe,'capture','dns'],
+ ['observe-dns-ltm','observe_dns_ltm',observe,'capture','dns-ltm'],
+ ['observe-waf','observe_waf',observe,'capture','waf'],
+ ['observe-waf-dns','observe_waf_dns',observe,'capture','waf-dns'],
  ['observe-apm-controls','observe_apm_controls',observe,'capture','apm-controls'],
  ['observe-ltm-access','observe_ltm_access',observe,'capture','access'],
  ['observe-ltm-bound','observe_ltm_bound',observe,'capture','bound'],
  ['observe-asm-lab','observe_asm_lab',observe,'capture','asm-lab'],
+ ['validate-dual-tls','validate_dual_tls','Validate and discard a fixed isolated TLS listener with cookie persistence.','transaction','dual-tls'],
  ['validate-dual','validate_dual','Validate and discard a fixed two-network HTTP service with explicit VLAN membership.','transaction','dual'],
  ['inspect-runtime','inspect_runtime','Count standalone data links, service objects and failover prerequisites.','readiness'],
  ['observe-ltm-plain','observe_ltm_plain',observe,'capture','plain'],
@@ -45,6 +51,21 @@ function probe(){
  const args=['-T','-F','/dev/null','-oGlobalKnownHostsFile=/dev/null','-oStrictHostKeyChecking=yes','-oUpdateHostKeys=no',
   '-oUserKnownHostsFile='+pins,'-oNumberOfPasswordPrompts=1','-oPreferredAuthentications=keyboard-interactive',
   '--',account+'@'+host];
+ if(operation==='dns-transaction'){
+   const input=script+`
+unset LC_ALL
+[[ "$mode" == PTY && "$first" == '17.5.1.6 0.0.25 nominal Standalone '* ]] || exit 81
+tmsh -q list sys provision gtm level | grep -q 'level nominal' || exit 82
+bigstart status gtmd | grep -q '^gtmd .*run (pid ' || exit 83
+[[ "$(snapshot)" == "$first" ]] || exit 84
+interactive_check 'create gtm listener /Common/qa_dns_listener address 198.51.100.25 port 53' || exit 85
+[[ "$(snapshot)" == "$first" ]] || exit 86
+`;
+   const r=spawnSync('/usr/bin/ssh',[...args,'bash -s'],{input,encoding:'utf8',timeout:90000,maxBuffer:4096,stdio:['pipe','pipe','inherit']});
+   if(r.status!==0||!/^PTY 17\.5\.1\.6 0\.0\.25 nominal Standalone( [a-f0-9]{64}){3}\nCLEAN\n$/.test(r.stdout))throw Error();
+   return {result:'OBSERVED',version:'17.5.1.6',build:'0.0.25',mode:'transaction-validate-only',
+     component:'gtm listener',discarded:true,unchanged:true,proposalVerified:false};
+ }
  if(operation==='capture')return import('./ve-corpus.mjs').then(m=>m.recheck(args,selection));
  if(operation==='inventory'||operation==='readiness'){
    const input=['../offline/src/probe.sh',operation==='readiness'?'ve-readiness.sh':'ve-modules.sh'].map(file=>readFileSync(new URL(file,import.meta.url),'utf8')).join('\n').replaceAll('\r\n','\n');

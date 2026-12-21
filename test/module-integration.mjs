@@ -1,3 +1,4 @@
+import {dnsFixtures} from './ve-corpus.mjs';
 // Run on Linux after installing the locked CLI per START-HERE.md.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -15,7 +16,7 @@ import {preflight} from './ve-qualification.mjs';
 
 test('strict Rust baseline and inverse for all attended transaction fixtures',()=>{
  const base='sys global-settings { hostname lab.example.invalid }\n';
- for(const extended of [false,true,'https','isolated','vlan','dual']){
+ for(const extended of [false,true,'https','isolated','vlan','dual','dual-tls']){
    assert.equal(preflight(base,extended),extended==='vlan'?'READY_FOR_REVIEW':'REVIEW');
    assert.throws(()=>preflight(base+'ltm node /Common/collision { address 192.0.2.7 }\n',extended));
  }
@@ -42,7 +43,7 @@ test('locked Rust CLI matches the browser model for all LTM service fixtures',as
  const file=join(folder,'base.conf');
  try{
    writeFileSync(file,base,{mode:0o600});
-   for(const {module,text} of [...serviceCases,...variantCases,...webCases,...repairCases,...rc29Cases,...networkCases,...poolCases,...listenerCases,...plain.cases,...bound.cases,...buildAccess(repairCases,s=>s).cases]){
+   for(const {module,text} of [...serviceCases,...variantCases,...webCases,...repairCases,...rc29Cases,...networkCases,...poolCases,...listenerCases,...plain.cases,...bound.cases,...buildAccess(repairCases,s=>s).cases,...dnsFixtures()]){
      const target='17.5.1.6';
      const candidate=join(folder,'candidate.conf');
      writeFileSync(candidate,text,{mode:0o600});

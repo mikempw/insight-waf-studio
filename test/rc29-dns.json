@@ -1,0 +1,97 @@
+{
+  "result": "OBSERVED",
+  "proposalVerified": false,
+  "unchanged": true,
+  "version": "17.5.1.6",
+  "build": "0.0.25",
+  "mode": "verify-merge",
+  "provisioned": [
+    "asm",
+    "gtm",
+    "ltm"
+  ],
+  "rows": [
+    {
+      "module": "dns",
+      "index": 0,
+      "sha256": "aba8642002cf6849e690ec8622854f6f1425e92a37435d406491ba7e7aae1438",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "dns",
+      "index": 1,
+      "sha256": "63ef8e340dc32800c16560019bf477cb047fa9e0ca1f7ef3e17bf835bb0ed56b",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "dns",
+      "index": 2,
+      "sha256": "b55bf3c2999a993bf78d4d2f56c4e85edb98fc013a3fdca74ada86c2dc472ee7",
+      "exit": 1,
+      "status": "MCPD_REJECTED",
+      "codes": [
+        "01070233"
+      ]
+    },
+    {
+      "module": "dns",
+      "index": 3,
+      "sha256": "09b794fa04f4d5af2363d8210a4221be32856d0bf685e41a748077d8e6684370",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "dns",
+      "index": 4,
+      "sha256": "e680919555736b874c7a2c06a02ad12a17de1a753983492cb0c6b99e04391d21",
+      "exit": 1,
+      "status": "SYNTAX_REJECTED",
+      "codes": []
+    },
+    {
+      "module": "dns",
+      "index": 5,
+      "sha256": "715ef6838286cf6ba1272c2246bf314e53790ddb1608bc16b108e75cae5f4089",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "dns",
+      "index": 6,
+      "sha256": "a6986281402a9d91048bde3ea6f777efc4753da0e1cf87dd752021a9bfe0eccd",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "dns",
+      "index": 7,
+      "sha256": "b2528947a4b07b6944d7914b87ea04c3839b66e6d95442fd6358734b9f78f7eb",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "dns",
+      "index": 8,
+      "sha256": "0b5012ded7088520117b3fddd52fc6fd8799c36e2ddab63536c4be1b8356477c",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "dns",
+      "index": 9,
+      "sha256": "7658e0dcc49fd85d553a0dd82d544e03896f5ebd2598dd6708cdd36cea34a17a",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    }
+  ]
+}

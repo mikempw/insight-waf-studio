@@ -1,6 +1,7 @@
 """Run the bundled WASM worker in Chrome against recorded VE outcomes, without device access."""
 import json
 import os
+import subprocess
 from pathlib import Path
 
 from playwright.sync_api import sync_playwright
@@ -23,7 +24,11 @@ records = [row for name in ["verdicts", "variants", "web", "corrected"]
            for row in json.loads((root / f"test/ltm-{name}.json").read_text())["rows"]]
 
 
-for name in ["results", "network", "pools", "listeners", "plain", "bound", "access"]:
+dns = json.loads(subprocess.check_output([
+    "node", "--input-type=module", "-e",
+    "import {dnsFixtures} from './test/ve-corpus.mjs';console.log(JSON.stringify(dnsFixtures()))"
+], cwd=root))
+for name in ["results", "network", "pools", "listeners", "plain", "bound", "access", "dns", "dns-ltm", "waf", "waf-dns"]:
     records.extend(json.loads((root / f"test/rc29-{name}.json").read_text())["rows"])
 
 
@@ -40,7 +45,7 @@ with sync_playwright() as pw:
     page = browser.new_page()
     page.route("**/*", serve)
     page.goto("http://localhost/")
-    summary = page.evaluate("""async rows => {
+    summary = page.evaluate("""async ([rows,dns]) => {
       const {buildInputs}=await import('/cases.mjs');
       const {serviceCases,variantCases,webCases}=buildInputs(s=>s);
       const {buildRepairs}=await import('/repairs.mjs');
@@ -59,7 +64,7 @@ with sync_playwright() as pw:
       const bound=buildAssociations(plain,s=>s);
       const {buildAccess}=await import('/access.mjs');
       const access=buildAccess(repairCases,s=>s);
-      const all=[...serviceCases,...variantCases,...webCases,...repairCases,...rc29Cases,...networkCases,...poolCases,...listenerCases,...plain.cases,...bound.cases,...access.cases];
+      const all=[...serviceCases,...variantCases,...webCases,...repairCases,...rc29Cases,...networkCases,...poolCases,...listenerCases,...plain.cases,...bound.cases,...access.cases,...dns];
       if(all.length!==rows.length)throw Error('Incomplete inventory');
       const worker=new Worker('/worker.js');
       const counts={rc29:{PASS:0,REVIEW:0,FAIL:0},original:{PASS:0,REVIEW:0,FAIL:0},corrected:{PASS:0,REVIEW:0,FAIL:0}};
@@ -87,6 +92,6 @@ with sync_playwright() as pw:
         }
         return counts;
       }finally{worker.terminate()}
-    }""", records)
+    }""", [records, dns])
     print("Browser offline outcomes", summary)
     browser.close()

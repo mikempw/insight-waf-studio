@@ -1,0 +1,77 @@
+{
+  "result": "OBSERVED",
+  "proposalVerified": false,
+  "unchanged": true,
+  "version": "17.5.1.6",
+  "build": "0.0.25",
+  "mode": "verify-merge",
+  "provisioned": [
+    "asm",
+    "gtm",
+    "ltm"
+  ],
+  "rows": [
+    {
+      "module": "dns-ltm",
+      "index": 0,
+      "sha256": "c1024b61c15f19075c9df653155cc9cfcdc054b928bbb8c044db07ae81f4043d",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "dns-ltm",
+      "index": 1,
+      "sha256": "d0a25744be58464f005ebb2a4715b7fc18bff0e8a602fdd02d0d430d2a9292f4",
+      "exit": 1,
+      "status": "MCPD_REJECTED",
+      "codes": [
+        "01020036"
+      ]
+    },
+    {
+      "module": "dns-ltm",
+      "index": 2,
+      "sha256": "894239517f2c1afe394dc76aad01dc4d0beb1d0dc0533c839626a4bbd2be9eb7",
+      "exit": 1,
+      "status": "MCPD_REJECTED",
+      "codes": [
+        "01020036"
+      ]
+    },
+    {
+      "module": "dns-ltm",
+      "index": 3,
+      "sha256": "44df0875cabeb9ff16fd64569f5f714b104d2ef6fe9c2e95acee1e62d85f20b4",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "dns-ltm",
+      "index": 4,
+      "sha256": "1f6df5db047063af1750d2910007b0d5a5238434fab65ee6529146d709a0dc4a",
+      "exit": 1,
+      "status": "MCPD_REJECTED",
+      "codes": [
+        "01020036"
+      ]
+    },
+    {
+      "module": "dns-ltm",
+      "index": 5,
+      "sha256": "957cf9bfb1b311d548e028dbcbec35c338bb03b45cf1fab7581385ed4fc8e98e",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "dns-ltm",
+      "index": 6,
+      "sha256": "c5895d496bdc1f4eaccbd9634bcd6873ecb0f1180af640a16dc525d5a8c6d39c",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    }
+  ]
+}

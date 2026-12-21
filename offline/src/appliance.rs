@@ -66,6 +66,16 @@ pub(crate) fn calibrate(
         if obj.repeated || base.contains_key(key) {
             continue;
         }
+        if obj.kind == "asm policy"
+            && obj.fields.contains_key("active")
+            && obj.fields.contains_key("false")
+        {
+            result.issue(
+                key, obj.source, obj.line, "ASM_INACTIVE_FLAG",
+                "Use the standalone inactive flag. TMOS rejects active false in a merge file.",
+                true,
+            );
+        }
         let Some(body) = obj.fields.get("<body>") else {
             continue;
         };
@@ -245,6 +255,13 @@ pub(crate) fn calibrate(
                         report("DNS_PARENT","DNS profile parent absent from the supplied configuration. Check the inherited profile.","01020036",false);
                     }
                 }
+            }
+            "gtm listener" => {
+                result.issue(
+                    key, obj.source, obj.line, "GTM_LISTENER_FORMAT",
+                    "TMOS 17.5.1.6 rejects gtm listener in a merge file. Validate the listener using a TMSH transaction on a DNS-provisioned device.",
+                    true,
+                );
             }
             "gtm wideip a" => {
                 if let Some(entries) = attrs.get("pools").and_then(Field::list) {

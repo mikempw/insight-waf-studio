@@ -1,4 +1,5 @@
 // Recheck the fixed baseline corpus on an attended standalone VE. Never apply it.
+import {buildDns} from './rc29-dns.mjs';
 import {apmControls} from './rc29-apm-controls.mjs';
 import {buildAccess} from './rc29-access.mjs';
 import {stages,rollback,declaration} from './rc29-asm-lab.mjs';
@@ -10,6 +11,12 @@ import {createHash} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 import {spawnSync} from 'node:child_process';
 
+const dnsPins={
+  "dns": "5deb45185f3836f48ccb7abbb808e53fd6a6abd9671ccd6f12d8b3294f1f7b0c",
+  "dns-ltm": "2b2744219ae3a89deac7945de1162cec79d5e9141604bb4c27b941e16aa1686c",
+  "waf": "56d2203b1e5a30ce2cccdf658d04034154f47850dbfae3a012f6acd037b7d021",
+  "waf-dns": "c52b4e15b061045c53554a7114effa2d56cc0587f5aff4dbc0f18dddbb2cd54f"
+};
 const usesApm=selection=>selection==='access'||selection==='apm-controls';
 const digest=s=>createHash('sha256').update(s).digest('hex');
 const source=readFileSync(new URL('./ve-synthetic.json',import.meta.url),'utf8').replaceAll('\r\n','\n');
@@ -22,8 +29,17 @@ export const cases=Object.entries(JSON.parse(source)).flatMap(([module,items])=>
  return {module,index,text,sha256:digest(text)};
 })).filter(Boolean);
 
+export function dnsFixtures(){
+ return Object.keys(dnsPins).flatMap(selectCases);
+}
+
 function selectCases(ltm){
  if(!ltm)return cases;
+ if(Object.hasOwn(dnsPins,ltm)){
+   const {rows,pin}=buildDns(cases,digest)[ltm];
+   if(pin!==dnsPins[ltm])throw Error('Review DNS and ASM inputs');
+   return rows;
+ }
  if(ltm==='apm-controls'){
    const controls=apmControls(cases,digest);
    if(digest(JSON.stringify(controls))!=='6e88f624024866ede012436ce69e8c9b84f692ec8431a59fdc1deaef609f63c3')throw Error('Review APM controls');
@@ -97,7 +113,7 @@ export function parseCorpus(transcript,ltm=false){
    return {module,index,...hash,exit:Number(rc),status,codes:id?[id]:[]};
  });
  return {result:'OBSERVED',proposalVerified:false,unchanged:true,version:'17.5.1.6',build:'0.0.25',
-   mode:'verify-merge',provisioned:[usesApm(ltm)?'apm':'asm','ltm'],rows};
+   mode:'verify-merge',provisioned:Object.hasOwn(dnsPins,ltm)?['asm','gtm','ltm']:[usesApm(ltm)?'apm':'asm','ltm'],rows};
 }
 
 export function recheck(args,ltm=false){
@@ -107,7 +123,10 @@ export function recheck(args,ltm=false){
 before=$(snapshot) || exit 71
 [[ "$before" == '17.5.1.6 0.0.25 nominal Standalone '* ]] || exit 72
 levels=$(tmsh -q list sys provision level | awk '$1=="sys" && $2=="provision"{k=$3} $1=="level" && $2!="none"{print k,$2}' | sort) || exit 73
-[[ "$levels" == $'${usesApm(ltm)?'apm':'asm'} nominal\\nltm nominal' ]] || exit 74
+[[ "$levels" == $'${Object.hasOwn(dnsPins,ltm)?'asm nominal\\ngtm':usesApm(ltm)?'apm':'asm'} nominal\\nltm nominal' ]] || exit 74
+${Object.hasOwn(dnsPins,ltm)?`tmsh -q show sys failover | grep -q '^Failover active' || exit 84
+tmsh -q show sys provision | awk '$1=="gtm" && $2+$3+$4+$5>0 {ok=1} END{exit !ok}' || exit 85
+bigstart status gtmd | grep -q '^gtmd .*run (pid ' || exit 86`:''}
 check_case() {
  local rc msg result ids
  f=$(mktemp /var/tmp/studio.XXXXXXXX) || exit 75
