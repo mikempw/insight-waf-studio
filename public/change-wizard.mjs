@@ -38,6 +38,7 @@ export function provision(text){
  return found;
 }
 const schema={
+ 'Self IP':['New self IP','VLAN path','self','self-ip'],
  'Create tagged VLAN':['VLAN','802.1Q tag','vlan','tag'],
  'Create virtual server':['Virtual server','Pool','virtual','destination'],
  'Create TLS virtual server':['Virtual server','Pool','virtual','destination'],
@@ -74,6 +75,16 @@ export function compileStep(x){
  }
  assert(spec[3]==='connection-limit'?/^(0|[1-9]\d{0,9})$/.test(x.value)&&Number(x.value)<=4294967295:
    x.value.length<=180&&path.test(x.value),'Use a valid full path or an unsigned connection limit.');
+ if(spec[3]==='self-ip'){
+   const [ip,prefix,extra]=typeof x.address==='string'?x.address.split('/'):[];
+   assert(extra===undefined&&ipv4(ip)&&/^(?:[1-9]|[12][0-9]|30)$/.test(prefix),
+     'Enter a self IPv4 address and prefix from /1 to /30.');
+   const octets=ip.split('.').map(Number);
+   const span=2**(32-Number(prefix)),host=octets.reduce((a,v)=>a*256+v,0)%span;
+   assert(octets[0]>0&&octets[0]!==127&&octets[0]<224&&host>0&&host<span-1,
+     'Use a unicast host address within the subnet.');
+   return 'create net self '+x.object+' address '+x.address+' vlan '+x.value+' allow-service none';
+ }
  if(spec[3]==='destination'){
    assert(ipv4(x.address),'Use a valid destination IPv4 address.');
    servicePort(x.port);
@@ -107,7 +118,7 @@ const prerequisites=new Map([
 export function contract(module,task){
  const spec=specFor(module,task);
  const modeled=!!spec;
- return {version:1,module,task,fields:spec?spec.slice(0,2).concat(spec[3]==='members'?['Service port']:spec[3]==='destination'?['Destination IPv4','Service port',...(module==='ssl'?['Client SSL profile']:[])]:[]):['Object or service','Desired change'],
+ return {version:1,module,task,fields:spec?spec.slice(0,2).concat(spec[3]==='self-ip'?['Self IPv4 / prefix']:spec[3]==='members'?['Service port']:spec[3]==='destination'?['Destination IPv4','Service port',...(module==='ssl'?['Client SSL profile']:[])]:[]):['Object or service','Desired change'],
    reviewDependencies:prerequisites.get(module)||[],validation:spec?spec[3]:'intent only',
    modelTargets:modeled?['17.5.1.6']:[],qualifiedVersions:[],
    rollback:modeled?'Replay generated inverse against baseline':'No verified recovery adapter',
@@ -128,7 +139,7 @@ export function prepare(edits,levels=new Map()){
    byKey.set(key,row);return row;
  });
  for(const row of rows){
-   const link=({destination:['Create pool',row.value],members:['Create node',row.value],pool:['Create pool',row.value],monitor:['Create pool',row.object],
+   const link=({'self-ip':['Create tagged VLAN',row.value],destination:['Create pool',row.value],members:['Create node',row.value],pool:['Create pool',row.value],monitor:['Create pool',row.object],
      'connection-limit':['Create node',row.object]})[row.adapter.validation];
    if(row.adapter.validation==='pool'){
      for(const prefix of ['ltm / Create virtual server / ','ssl / Create TLS virtual server / ']){
@@ -137,7 +148,7 @@ export function prepare(edits,levels=new Map()){
      }
    }
    if(link){
-     const key='ltm / '+link.join(' / ');
+     const key=(row.adapter.validation==='self-ip'?'net / ':'ltm / ')+link.join(' / ');
      if(byKey.has(key)&&!row.dependsOn.includes(key))row.dependsOn.push(key);
    }
  }
@@ -259,6 +270,10 @@ export function changeWizard({$,el,work,verifier,download}){
        if(!spec)note('Planning only. Record the intended outcome without passwords, tokens, keys or raw configuration. This task cannot be deployed or marked verified.');
        field(spec?spec[0]:'Object or service',c.object,v=>c.object=v,null,spec?'/Common/shop':'Name');
        field(spec?spec[1]:'Desired change',c.value,v=>c.value=v,null,spec?spec[3]==='connection-limit'?'1000':'/Common/green':'Describe the intended result');
+     }
+     if(spec?.[3]==='self-ip'){
+       note('Create a self IP on a VLAN. Port lockdown is set to Allow None. No management services will be opened.');
+       field('Self IPv4 / prefix',c.address||'',v=>c.address=v,null,'192.0.2.1/24');
      }
      if(spec?.[3]==='destination'){
        field('Destination IPv4',c.address||'',v=>c.address=v);

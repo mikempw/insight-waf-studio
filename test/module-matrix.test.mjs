@@ -28,7 +28,8 @@ for(const [module,,...tasks] of [...catalog,['dos','Discovered','Configuration c
    assert.ok(queries.includes("check_read "+module+" '"));
    assert.ok(observed.lines.some(line=>line.startsWith('read '+module+' ')));
    for(const task of tasks){
-     const entry=plan.changes.find(c=>c.module===module&&c.task===task);
+     const entry=task==='Self IP'?{module,task,object:'/Common/qa_local',value:'/Common/qa_isolated',address:'198.18.77.1/29'}:
+       plan.changes.find(c=>c.module===module&&c.task===task);
      const adapter=contract(module,task);
      assert.equal(adapter.apply,false);
      if(entry){
@@ -48,7 +49,7 @@ for(const [module,,...tasks] of [...catalog,['dos','Discovered','Configuration c
    }
  });
 }
-test('all modeled edits reproduce cleanly in the bundled worker and fail on partial transactions',async()=>{
+test('RC.28 fixed transaction edits reproduce cleanly in the bundled worker and fail on partial transactions',async()=>{
  assert.equal(plan.changes.length,9);
  assert.equal(new Set(plan.changes.map(x=>x.task)).size,8);
  const context={TextEncoder,TextDecoder,atob,postMessage:r=>context.result=r};

@@ -27,7 +27,7 @@ with tempfile.TemporaryDirectory() as tmp,sync_playwright() as pw:
    click('vRun');p.wait_for_selector('#vRun:enabled');print(p.inner_text('#vState'),p.inner_text('#vTx'),p.inner_text('#vBack'),p.inner_text('#vRisk'),p.inner_text('#vWaf'))
   coverage=p.evaluate(Path('test/module-browser.js').read_text())
   print('Browser task matrix',coverage)
-  assert coverage==dict(held=71,modeled=8,handoffs=1),coverage
+  assert coverage==dict(held=70,modeled=9,handoffs=1),coverage
   click('configure')
   def flow(name):p.locator('#changeFlow').get_by_role('button',name=name,exact=True).click()
   def field(name,value):p.locator('#flowContent').get_by_role('textbox',name=name).fill(value)

@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
+import {prepare} from '../public/change-wizard.mjs';
+import {repairCases} from './ltm-repairs.mjs';
 import {networkCases,isolated,recovery} from './rc29-network.mjs';
 import {rc29Cases} from './rc29-service.mjs';
 import {parseCorpus} from './ve-corpus.mjs';
@@ -76,5 +78,43 @@ test('sequential recovery restores every interrupted prefix of the isolated lab'
    assert.equal(result.recovery.matches_baseline,true);
    assert.equal(result.recovery.residual_objects.length,0);
    assert.equal(result.recovery.command_count,n-1);
+ }
+});
+
+// These are candidate rollback commands replayed on the offline graph only.
+// They never leave this worker and cannot clear a forward policy review.
+test('new ASM service recovery removes bindings before policies without clearing runtime review',async()=>{
+ const fixtures=repairCases.filter(r=>r.text.includes('asm policy ')&&!r.text.includes('ltm rule '));
+ assert.equal(fixtures.length,17);
+ const undo=['ltm virtual /Common/qa_service','ltm policy /Common/qa_bind','asm policy /Common/qa_waf',
+   'ltm pool /Common/qa_pool','ltm node /Common/qa_a','ltm node /Common/qa_b'].map(k=>'delete '+k);
+ for(const {text,module} of fixtures){
+   for(let n=1;n<=undo.length;n++){
+     const target=evidence.version+'\n'+undo.slice(0,n).join('\n');
+     await context.onmessage({data:{mode:9,base,change:text,network:'',target,strict:true}});
+     const r=context.result;
+     assert.equal(r.forward_status,'REVIEW',module);
+     assert.equal(r.manual_rollback.matches_baseline,n===undo.length,module);
+     assert.equal(r.rollback_gate.verified,false,module);
+     if(n===undo.length){
+       assert.equal(r.manual_rollback.residual_objects.length,0);
+       assert.equal(r.manual_rollback.status,'REVIEW');
+       assert.ok(r.findings.some(f=>f.code==='STRICT_COVERAGE'&&f.phase==='rollback'));
+     }
+     assert.equal(r.status,n===undo.length?'REVIEW':'FAIL',module);
+     assert.equal(r.native_verified,false);
+   }
+ }
+});
+
+test('wizard orders self IP after its VLAN and never opens management services',()=>{
+ const self={module:'net',task:'Self IP',object:'/Common/qa_local',value:'/Common/qa_isolated',address:'198.18.77.1/29'};
+ const vlan={module:'net',task:'Create tagged VLAN',object:self.value,value:'3290'};
+ const plan=prepare([self,vlan]);
+ assert.deepEqual(plan.holds,[]);
+ assert.deepEqual(plan.changes.map(c=>c.command),isolated.slice(0,2));
+ assert.equal(plan.changes[1].adapter.apply,false);
+ for(const address of ['0.0.0.0/0','198.18.77.1','198.18.77.0/29','198.18.77.7/29','198.18.77.1/29/','127.0.0.1/8','224.0.0.1/24','198.18.77.1/29; quit']){
+   assert.throws(()=>prepare([{...self,address}]),address);
  }
 });
