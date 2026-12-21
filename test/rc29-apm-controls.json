@@ -1,0 +1,114 @@
+{
+  "result": "OBSERVED",
+  "proposalVerified": false,
+  "unchanged": true,
+  "version": "17.5.1.6",
+  "build": "0.0.25",
+  "mode": "verify-merge",
+  "provisioned": [
+    "apm",
+    "ltm"
+  ],
+  "rows": [
+    {
+      "module": "apm",
+      "index": 0,
+      "sha256": "e508ab7f708a2f65b0ede91c22e44eb4b4439c5fccb77a1e3e7f9b8edfd87dbc",
+      "exit": 1,
+      "status": "MCPD_REJECTED",
+      "codes": [
+        "01071175"
+      ]
+    },
+    {
+      "module": "apm",
+      "index": 1,
+      "sha256": "7fa1fb14cb9c1d11d5051d02aae026bcf4ddffa147a9cbedc33803fb1d7c79ea",
+      "exit": 1,
+      "status": "MCPD_REJECTED",
+      "codes": [
+        "01020036"
+      ]
+    },
+    {
+      "module": "apm",
+      "index": 2,
+      "sha256": "5943abbbba379b3d8d6b8a2b9326e68d25757e881eed9781e0ab0cbe585a5c3d",
+      "exit": 1,
+      "status": "MCPD_REJECTED",
+      "codes": [
+        "01071c08"
+      ]
+    },
+    {
+      "module": "apm",
+      "index": 3,
+      "sha256": "b5e881a2a21986d16ee9b619669beaea3f7b5deeaf4a9b3e50b14ae8e65046cd",
+      "exit": 1,
+      "status": "SYNTAX_REJECTED",
+      "codes": []
+    },
+    {
+      "module": "apm",
+      "index": 4,
+      "sha256": "bbcf69eb072e420e82c79ace32a80383e03d9a4b2444fe79e5e69efcc22d5676",
+      "exit": 1,
+      "status": "MCPD_REJECTED",
+      "codes": [
+        "01071176"
+      ]
+    },
+    {
+      "module": "apm",
+      "index": 5,
+      "sha256": "5a1a5bbf5fcc787034d8941cff45310e3dfe9c42958fe4c59be0e1d3cdd70558",
+      "exit": 1,
+      "status": "MCPD_REJECTED",
+      "codes": [
+        "01071341"
+      ]
+    },
+    {
+      "module": "apm",
+      "index": 6,
+      "sha256": "24cad6c7a236cf21ce1ed5d7ddb020c098f8840473fe42d45ce3687deb718241",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "apm",
+      "index": 7,
+      "templateSha256": "59ff6c4f3194b59a4b439c1c29173b3072a7fcd9d27b7b6d5c5acaf92ec9eb11",
+      "exit": 1,
+      "status": "MCPD_REJECTED",
+      "codes": [
+        "01071381"
+      ]
+    },
+    {
+      "module": "apm",
+      "index": 8,
+      "sha256": "50b935c266d482df8fa1868121aff27000e5a049d59502adee794f0686283bfc",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "apm",
+      "index": 9,
+      "sha256": "3b899ec6c94c086910a2f05e9e00a30157b5efc02983d053a72a3a6b11e3762c",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "apm",
+      "index": 10,
+      "templateSha256": "b35e398a099b1ddb3bc44e65ccd6a9cbfb82a55bdec3326e238125e0e9307a90",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    }
+  ]
+}

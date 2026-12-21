@@ -1,4 +1,5 @@
 // Recheck the fixed baseline corpus on an attended standalone VE. Never apply it.
+import {apmControls} from './rc29-apm-controls.mjs';
 import {buildAccess} from './rc29-access.mjs';
 import {stages,rollback,declaration} from './rc29-asm-lab.mjs';
 import {networkCases,networkDigest} from './rc29-network.mjs';
@@ -9,6 +10,7 @@ import {createHash} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 import {spawnSync} from 'node:child_process';
 
+const usesApm=selection=>selection==='access'||selection==='apm-controls';
 const digest=s=>createHash('sha256').update(s).digest('hex');
 const source=readFileSync(new URL('./ve-synthetic.json',import.meta.url),'utf8').replaceAll('\r\n','\n');
 if(digest(source)!=='267cf88eac92231bffd63d0a2cd9d6c587139d9051afc4a9c9a2ccc4eefe422e')throw Error('Review fixture changes first');
@@ -22,6 +24,11 @@ export const cases=Object.entries(JSON.parse(source)).flatMap(([module,items])=>
 
 function selectCases(ltm){
  if(!ltm)return cases;
+ if(ltm==='apm-controls'){
+   const controls=apmControls(cases,digest);
+   if(digest(JSON.stringify(controls))!=='6e88f624024866ede012436ce69e8c9b84f692ec8431a59fdc1deaef609f63c3')throw Error('Review APM controls');
+   return controls;
+ }
  if(ltm==='asm-lab'){
    if(digest(JSON.stringify([stages,rollback,declaration]))!=='31d4c8538ac14f7881cb46aec4a39ff37d4fec460e7ce8b70bbc22c9fad63ec7')throw Error('Review fixture');
    return [declaration.replace(' /Common/websecurity { context all }',''),declaration]
@@ -81,15 +88,16 @@ export function parseCorpus(transcript,ltm=false){
  const cases=selectCases(ltm);
  const lines=transcript.trimEnd().split('\n');
  if(lines.length!==cases.length+1||lines.pop()!=='UNCHANGED')throw Error('Incomplete capture');
- const rows=cases.map(({sha256,module,index},i)=>{
+ const rows=cases.map(({sha256,module,index,text},i)=>{
    const match=/^([a-f0-9]{64}) (0 (?:ACCEPTED|MONITOR_WARNING|APM_LOG_WARNING)|1 (?:INPUT_REJECTED|SYNTAX_REJECTED|MCPD_REJECTED [a-f0-9]{8})|[0-9]{1,3} INCONCLUSIVE)$/.exec(lines[i]);
    if(!match||match[1]!==sha256)throw Error('Invalid observation');
    const [rc,status,id]=match[2].split(' ');
    if(status==='APM_LOG_WARNING'&&(ltm!=='access'||!module.startsWith('apm/absent-log/')))throw Error('Unexpected APM warning');
-   return {module,index,sha256,exit:Number(rc),status,codes:id?[id]:[]};
+   const hash=text.includes('@EPHEMERAL@')?{templateSha256:sha256}:{sha256};
+   return {module,index,...hash,exit:Number(rc),status,codes:id?[id]:[]};
  });
  return {result:'OBSERVED',proposalVerified:false,unchanged:true,version:'17.5.1.6',build:'0.0.25',
-   mode:'verify-merge',provisioned:[ltm==='access'?'apm':'asm','ltm'],rows};
+   mode:'verify-merge',provisioned:[usesApm(ltm)?'apm':'asm','ltm'],rows};
 }
 
 export function recheck(args,ltm=false){
@@ -99,13 +107,20 @@ export function recheck(args,ltm=false){
 before=$(snapshot) || exit 71
 [[ "$before" == '17.5.1.6 0.0.25 nominal Standalone '* ]] || exit 72
 levels=$(tmsh -q list sys provision level | awk '$1=="sys" && $2=="provision"{k=$3} $1=="level" && $2!="none"{print k,$2}' | sort) || exit 73
-[[ "$levels" == $'${ltm==='access'?'apm':'asm'} nominal\\nltm nominal' ]] || exit 74
+[[ "$levels" == $'${usesApm(ltm)?'apm':'asm'} nominal\\nltm nominal' ]] || exit 74
 check_case() {
  local rc msg result ids
  f=$(mktemp /var/tmp/studio.XXXXXXXX) || exit 75
  trap 'rm -f -- "$f"' EXIT
  printf %s "$2" > "$f" || exit 76
  [[ "$(digest < "$f")" == "$1" ]] || exit 77
+ if [[ "$2" == *'@EPHEMERAL@'* ]]; then
+   local synthetic
+   synthetic=$(openssl rand -hex 24) || exit 81
+   [[ "$synthetic" =~ ^[a-f0-9]{48}$ ]] || exit 82
+   printf %s "\${2/@EPHEMERAL@/$synthetic}" > "$f" || exit 83
+   unset synthetic
+ fi
  msg=$(tmsh -q load sys config verify merge file "$f" 2>&1)
  rc=$?
  rm -f -- "$f" || exit 78

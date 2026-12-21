@@ -9,6 +9,7 @@ import {qualify} from './ve-qualification.mjs';
 const [account,host,pins,confirm]=process.argv.slice(2);
 const observe='Observe fixed synthetic verify-merge outcomes on a standalone baseline.';
 const scopes=[
+ ['observe-apm-controls','observe_apm_controls',observe,'capture','apm-controls'],
  ['observe-ltm-access','observe_ltm_access',observe,'capture','access'],
  ['observe-ltm-bound','observe_ltm_bound',observe,'capture','bound'],
  ['observe-asm-lab','observe_asm_lab',observe,'capture','asm-lab'],

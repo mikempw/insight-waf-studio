@@ -51,6 +51,16 @@ pub(crate) fn calibrate(
         };
         finding["f5_reference"] = reference(id);
     }
+    let attached_policies = std::cell::LazyCell::new(|| {
+        state.values().filter_map(|profile| {
+            if profile.kind != "apm profile access" {
+                return None;
+            }
+            let body = profile.fields.get("<body>")?;
+            let (fields, _) = parser::fields(&body.args, profile.source);
+            Some(fields.get("access-policy")?.val()?.to_owned())
+        }).collect::<Set<String>>()
+    });
     for key in changed {
         let Some(obj) = state.get(key) else { continue };
         if obj.repeated || base.contains_key(key) {
@@ -89,6 +99,24 @@ pub(crate) fn calibrate(
                     && attrs.get("admin-dn").and_then(Field::val).is_some() =>
             {
                 report("LDAP_ADMIN_PASSWORD","A bind DN without a password requires credential configuration on the target. Keep credentials out of exports.","01071176",false);
+            }
+            "apm aaa ldap"
+                if attrs.len() == 3
+                    && attrs.contains_key("address")
+                    && attrs.contains_key("admin-dn")
+                    && attrs.contains_key("admin-encrypted-password") =>
+            {
+                report("LDAP_POOL_SELECTION","Specify a server pool or set use-pool disabled for a single LDAP server.","01071381",false);
+            }
+            "apm resource webtop" if attrs.is_empty() => {
+                report("WEBTOP_TYPE","Specify a webtop-type such as full.","01071341",false);
+            }
+            "apm resource webtop" if attrs.contains_key("type") && !attrs.contains_key("webtop-type") => {
+                result.issue(
+                    key, obj.source, obj.line, "WEBTOP_PROPERTY",
+                    "Use webtop-type instead of type on an APM webtop.",
+                    false,
+                );
             }
             "sys url-db url-category" if attrs.is_empty() => {
                 report(
@@ -159,6 +187,13 @@ pub(crate) fn calibrate(
                         }
                     }
                 }
+            }
+            "apm policy access-policy"
+                if attrs.len() == 1
+                    && attrs.contains_key("caption")
+                    && !attached_policies.contains(&obj.name) =>
+            {
+                report("ACCESS_PROFILE_BINDING","Attach this access policy to an APM access profile using access-policy. Check the full configuration for existing associations.","01071c08",false);
             }
             "apm profile access" => {
                 if let Some(policy) = attrs.get("access-policy").and_then(Field::val) {
