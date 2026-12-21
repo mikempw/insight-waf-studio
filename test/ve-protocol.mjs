@@ -45,6 +45,7 @@ const scopes=[
  ['inspect-runtime','inspect_runtime','Count standalone data links, service objects and failover prerequisites.','readiness'],
  ['observe-ltm-plain','observe_ltm_plain',observe,'capture','plain'],
  ['observe-ltm-listeners','observe_ltm_listeners',observe,'capture','listeners'],
+ ['observe-operational','observe_operational',observe,'capture','operational'],
  ['observe-ltm-pools','observe_ltm_pools',observe,'capture','pools'],
  ['validate-vlan','validate_vlan','Validate and discard the fixed isolated VLAN creation.','transaction','vlan'],
  ['validate-isolated','validate_isolated','Validate and discard the fixed isolated network and HTTPS transaction.','transaction','isolated'],

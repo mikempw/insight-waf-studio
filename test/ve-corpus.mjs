@@ -55,6 +55,15 @@ export function dnsFixtures(){
 
 export function selectCases(ltm){
  if(!ltm)return cases;
+ if(ltm==='operational'){
+   const matrix=[
+     ...selectCases(true).filter(r=>/^monitor\/https-(0-16|5-0|5-16)$|^pool\/min-active-[23]$/.test(r.module)),
+     ...selectCases('pools').filter(r=>r.module.startsWith('pool/min-active-members/')&&Number(r.module.split('/').pop())>=2&&Number(r.module.split('/').pop())<=4294967295),
+     ...selectCases('listeners').filter(r=>r.module.includes('-mask/')&&Number(r.module.split('/').pop())>=32&&Number(r.module.split('/').pop())<=4294967295)
+   ];
+   if(matrix.length!==34)throw Error('Review operational controls');
+   return matrix;
+ }
  if(Object.hasOwn(retests,ltm)){
    const [scope,indices]=retests[ltm];
    const rows=selectCases(scope);
