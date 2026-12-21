@@ -715,7 +715,13 @@ pub fn check(state: &Db, changed: &Set<String>, removed: &Set<String>, all: bool
                     }
                     continue;
                 }
-                if !state.contains_key(&refkey) && !stock(kind, name) && (active || gone) {
+                // Only the primary SSL persistence attachment was observed.
+                let ssl_persistence = release == Some([17, 5, 1, 6])
+                    && key == "persist"
+                    && kind == "ltm persistence"
+                    && name == "/Common/ssl"
+                    && !gone;
+                if !state.contains_key(&refkey) && !stock(kind, name) && !ssl_persistence && (active || gone) {
                     let code = if gone {
                         "REMOVED_DEPENDENCY"
                     } else {

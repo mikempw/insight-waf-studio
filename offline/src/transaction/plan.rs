@@ -217,10 +217,14 @@ fn render(base: &Db, state: &Db, keys: &[String], release: Option<[u32;4]>) -> R
             "ltm snatpool"=>2,"ltm snat-translation"=>1,
             "ltm persistence source-addr"|"ltm persistence cookie" if new.is_some()=>1,
             "ltm snat" if old.is_none()=>3,
-            // Delete a newly created HTTPS monitor after its referring pools and nodes.
+            // Delete a newly created monitor after its referring pools and nodes.
             // Do not infer how to recreate or edit an existing monitor.
-            "ltm monitor https" if old.is_none()
-                && obj.fields.get("defaults-from").and_then(Field::val)==Some("/Common/https")
+            "ltm monitor https" | "ltm monitor http" | "ltm monitor tcp" if old.is_none()
+                && (obj.kind=="ltm monitor https" || release==Some([17,5,1,6]))
+                && matches!((obj.kind.as_str(),obj.fields.get("defaults-from").and_then(Field::val)),
+                    ("ltm monitor https",Some("/Common/https")) |
+                    ("ltm monitor http",Some("/Common/http")) |
+                    ("ltm monitor tcp",Some("/Common/tcp")))
                 && obj.fields.keys().all(|k| matches!(*k,"defaults-from"|"interval"|"timeout"))=>0,
             // The listener must be removed before its dedicated TLS profile.
             "ltm profile client-ssl" if old.is_none() && release==Some([17,5,1,6])

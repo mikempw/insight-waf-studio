@@ -8,3 +8,5 @@ import {buildPools} from './rc29-pools.mjs';
 export const {poolCases,poolDigest}=buildPools(serviceCases,digest);
 import {buildListeners} from './rc29-listeners.mjs';
 export const {listenerCases,listenerDigest}=buildListeners(serviceCases,digest);
+import {buildCombinations} from './rc29-combinations.mjs';
+export const plain=buildCombinations(serviceCases,digest);

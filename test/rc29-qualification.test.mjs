@@ -7,7 +7,7 @@ import {commands} from './ltm-transaction.mjs';
 import {prepare} from '../public/change-wizard.mjs';
 import {repairCases} from './ltm-repairs.mjs';
 import {networkCases,isolated,recovery} from './rc29-network.mjs';
-import {rc29Cases,poolCases,listenerCases} from './rc29-service.mjs';
+import {plain,rc29Cases,poolCases,listenerCases} from './rc29-service.mjs';
 import {parseCorpus} from './ve-corpus.mjs';
 
 const evidence=JSON.parse(readFileSync('test/rc29-results.json','utf8'));
@@ -114,6 +114,33 @@ test('listener edits restore prior limits and flow warns about live admission',a
  await context.onmessage({data:{...input,base,mode:1,change:service,flow}});
  assert.match(JSON.stringify(context.result.flow.after.warnings),/live connection and rate counters/);
  assert.equal((await check(service,'17.1.0')).status,'REVIEW');
+});
+
+test('persistence, HTTP, TLS and custom monitor matrix restores every accepted setup',async()=>{
+ const record=JSON.parse(readFileSync('test/rc29-plain.json','utf8'));
+ const lines=record.rows.map(r=>[r.sha256,r.exit,r.status,...r.codes].join(' '));
+ assert.deepEqual(parseCorpus([...lines,'UNCHANGED'].join('\n'),'plain'),record);
+ assert.equal(plain.cases.length,48);
+ for(const [i,{module,text}] of plain.cases.entries()){
+   const row=record.rows[i];
+   const r=await check(text,record.version);
+   assert.equal(r.native_verified,false);
+   if(module.startsWith('plain/cookie/nohttp/')){
+     assert.equal(row.status,'MCPD_REJECTED');
+     assert.deepEqual(row.codes,['01070309']);
+     assert.ok(r.findings.some(f=>f.code==='COOKIE_HTTP'));
+     assert.notEqual(r.forward_status,'PASS');
+     assert.equal(record.rows.find(c=>c.module===module.replace('/nohttp/','/http/'))?.status,'ACCEPTED');
+     continue;
+   }
+   assert.equal(row.status,'ACCEPTED',module);
+   assert.equal(r.status,'PASS',module+JSON.stringify(r.findings));
+   assert.equal(r.rollback_gate.verified,true);
+   assert.equal(r.generated_rollback.matches_baseline,true);
+   const undo=r.generated_rollback.script.trim().split('\n');
+   assert.equal(undo.at(-1),'delete ltm monitor '+module.split('/').at(-1)+' /Common/qa_probe');
+   assert.ok(undo.includes('delete ltm pool /Common/qa_pool'));
+ }
 });
 
 const network=JSON.parse(readFileSync('test/rc29-network.json','utf8'));
