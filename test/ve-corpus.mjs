@@ -1,6 +1,6 @@
 // Recheck the fixed baseline corpus on an attended standalone VE. Never apply it.
 import {networkCases,networkDigest} from './rc29-network.mjs';
-import {rc29Cases,rc29Digest,poolCases,poolDigest} from './rc29-service.mjs';
+import {rc29Cases,rc29Digest,poolCases,poolDigest,listenerCases,listenerDigest} from './rc29-service.mjs';
 import {repairCases,repairDigest} from './ltm-repairs.mjs';
 import {serviceCases,serviceDigest,variantCases,variantDigest,webCases,webDigest} from './ltm-service.mjs';
 import {createHash} from 'node:crypto';
@@ -20,6 +20,10 @@ export const cases=Object.entries(JSON.parse(source)).flatMap(([module,items])=>
 
 function selectCases(ltm){
  if(!ltm)return cases;
+ if(ltm==='listeners'){
+   if(listenerDigest!=='024d0df422c7e3cd968966fcff894cc3d35b2c06f7219dc3cb5e1572eb15d3c1')throw Error('Review listener cases first');
+   return listenerCases;
+ }
  if(ltm==='pools'){
    if(poolDigest!=='5b85bbe97764035847cc72ce37e96036c792d15fbce47a0209878e5c45a74577')throw Error('Review pool cases first');
    return poolCases;

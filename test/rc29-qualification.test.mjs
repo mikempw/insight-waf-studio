@@ -7,7 +7,7 @@ import {commands} from './ltm-transaction.mjs';
 import {prepare} from '../public/change-wizard.mjs';
 import {repairCases} from './ltm-repairs.mjs';
 import {networkCases,isolated,recovery} from './rc29-network.mjs';
-import {rc29Cases,poolCases} from './rc29-service.mjs';
+import {rc29Cases,poolCases,listenerCases} from './rc29-service.mjs';
 import {parseCorpus} from './ve-corpus.mjs';
 
 const evidence=JSON.parse(readFileSync('test/rc29-results.json','utf8'));
@@ -72,6 +72,48 @@ test('a later pool edit cannot hide an out-of-range reselection count',async()=>
  }
  const unknown=await check(poolCases.find(c=>c.module==='pool/reselect-tries/65536').text,'17.1.0');
  assert.equal(unknown.status,'REVIEW');
+});
+
+test('listener admission limits and modes are pinned to native merge observations',async()=>{
+ const record=JSON.parse(readFileSync('test/rc29-listeners.json','utf8'));
+ const lines=record.rows.map(r=>[r.sha256,r.exit,r.status,...r.codes].join(' '));
+ assert.deepEqual(parseCorpus([...lines,'UNCHANGED'].join('\n'),'listeners'),record);
+ assert.equal(listenerCases.length,56);
+ for(const [i,{module,text}] of listenerCases.entries()){
+   const row=record.rows[i];
+   const r=await check(text,record.version);
+   assert.equal(r.native_verified,false);
+   const [,field,value]=module.split('/');
+   if(row.status==='ACCEPTED'){
+     const held=field.endsWith('-mask')&&Number(value)>32;
+     assert.equal(r.status,held?'REVIEW':'PASS',module+JSON.stringify(r.findings));
+     if(!held)assert.equal(r.rollback_gate.verified,true,module);
+   }else{
+     assert.match(row.status,/^(INPUT|SYNTAX|MCPD)_REJECTED$/,module);
+     assert.equal(r.forward_status,'FAIL',module);
+     const corrected='listener/'+field+'/'+(field==='rate-limit-mode'?'object':'1');
+     assert.equal(record.rows.find(c=>c.module===corrected)?.status,'ACCEPTED',module);
+   }
+ }
+});
+
+test('listener edits restore prior limits and flow warns about live admission',async()=>{
+ const service=listenerCases.find(c=>c.module==='listener/rate-limit/1').text;
+ const input={base:base+service,mode:7,strict:true,network:'',target:evidence.version};
+ const change='modify ltm virtual /Common/qa_service rate-limit 65535';
+ await context.onmessage({data:{...input,change}});
+ const r=context.result;
+ assert.equal(r.status,'PASS',JSON.stringify(r.findings));
+ assert.equal(r.rollback_gate.verified,true);
+ assert.match(r.generated_rollback.script,/rate-limit 1\b/);
+ assert.equal(r.changes[0].routing['rate-limit'].before,'1');
+ assert.equal(r.changes[0].routing['rate-limit'].after,'65535');
+ await context.onmessage({data:{...input,change:change.replace('65535','4294967296')+'\n'+change}});
+ assert.notEqual(context.result.status,'PASS');
+ const flow=JSON.stringify({source:'192.0.2.8',destination:'198.51.100.91',port:443,protocol:'tcp'});
+ await context.onmessage({data:{...input,base,mode:1,change:service,flow}});
+ assert.match(JSON.stringify(context.result.flow.after.warnings),/live connection and rate counters/);
+ assert.equal((await check(service,'17.1.0')).status,'REVIEW');
 });
 
 const network=JSON.parse(readFileSync('test/rc29-network.json','utf8'));

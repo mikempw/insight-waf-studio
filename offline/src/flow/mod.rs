@@ -319,6 +319,15 @@ fn trace_with<'a, 'b: 'a>(
         );
         return r;
     }
+    if ["rate-limit", "connection-limit"]
+        .iter()
+        .any(|k| val(v, k).is_some_and(|v| v != "0"))
+    {
+        warn(
+            &mut r,
+            "Listener admission depends on live connection and rate counters. The configured path does not predict admission.",
+        );
+    }
     r["profiles"] = names(v, "profiles");
     r["irules"] = names(v, "rules");
     if !list(v, "rules").is_empty() {

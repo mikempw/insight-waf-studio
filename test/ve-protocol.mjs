@@ -8,6 +8,7 @@ import {qualify} from './ve-qualification.mjs';
 const [account,host,pins,confirm]=process.argv.slice(2);
 const observe='Observe fixed synthetic verify-merge outcomes on a standalone baseline.';
 const scopes=[
+ ['observe-ltm-listeners','observe_ltm_listeners',observe,'capture','listeners'],
  ['observe-ltm-pools','observe_ltm_pools',observe,'capture','pools'],
  ['validate-vlan','validate_vlan','Validate and discard the fixed isolated VLAN creation.','transaction','vlan'],
  ['validate-isolated','validate_isolated','Validate and discard the fixed isolated network and HTTPS transaction.','transaction','isolated'],

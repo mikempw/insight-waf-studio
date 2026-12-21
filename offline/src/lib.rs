@@ -339,6 +339,10 @@ fn evaluate(
                         | "load-balancing-mode"
                         | "monitor"
                         | "connection-limit"
+                        | "rate-limit"
+                        | "rate-limit-mode"
+                        | "rate-limit-src-mask"
+                        | "rate-limit-dst-mask"
                 ) {
                     let before = routing_value(old, name);
                     let after = routing_value(Some(&o), name);

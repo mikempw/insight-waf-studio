@@ -598,6 +598,34 @@ pub fn check(state: &Db, changed: &Set<String>, removed: &Set<String>, all: bool
                 | "vlans-disabled"
                     if virtual_ && f.args.is_empty() => {}
                 "connection-limit" if v.parse::<u32>().is_ok() => {}
+                "connection-limit" if virtual_ => {
+                    issue!(f, "LISTENER_CONNECTION_LIMIT", "Use a connection limit from 0 through 4294967295.", release == Some([17, 5, 1, 6]))
+                }
+                "rate-limit" | "rate-limit-mode" | "rate-limit-src-mask" | "rate-limit-dst-mask"
+                    if virtual_ =>
+                {
+                    if release != Some([17, 5, 1, 6]) {
+                        issue!(f, "RATE_VERSION", "Listener rate checks require TMOS 17.5.1.6.", false)
+                    } else if key == "rate-limit-mode" {
+                        if !matches!(v, "object" | "object-source" | "object-destination"
+                            | "object-source-destination" | "source" | "destination" | "source-destination")
+                        {
+                            issue!(f, "RATE_MODE", "Select a supported rate limit mode such as object.", true)
+                        }
+                    } else if let Ok(n) = v.parse::<u32>() {
+                        if key.ends_with("-mask") && (n > 32
+                            || o.fields.get("rate-limit-mode").and_then(Field::val) != Some("object-source-destination")
+                            || !o.fields.get("rate-limit").and_then(Field::val)
+                                .and_then(|rate| rate.parse::<u32>().ok()).is_some_and(|n| n > 0)
+                            || ["rate-limit-src-mask", "rate-limit-dst-mask"].iter()
+                                .all(|k| o.fields.contains_key(*k)))
+                        {
+                            issue!(f, "RATE_MASK_SCOPE", "Verify mask behavior on the target. Check one mask at a time with a positive object-source-destination limit and a width through 32.", false)
+                        }
+                    } else {
+                        issue!(f, "RATE_NUMBER", "Use a decimal value from 0 through 4294967295.", v.parse::<i128>().is_ok())
+                    }
+                }
                 "translate-address" | "translate-port"
                     if virtual_ && matches!(v, "enabled" | "disabled") => {}
                 "min-active-members" | "slow-ramp-time" | "reselect-tries" if pool => {

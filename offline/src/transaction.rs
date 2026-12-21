@@ -764,6 +764,10 @@ fn change(key: &str, old: Option<&Obj>, new: Option<&Obj>, line: usize) -> Optio
                         | "load-balancing-mode"
                         | "monitor"
                         | "connection-limit"
+                        | "rate-limit"
+                        | "rate-limit-mode"
+                        | "rate-limit-src-mask"
+                        | "rate-limit-dst-mask"
                 ) {
                     routing.insert(
                         k,
