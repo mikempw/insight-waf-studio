@@ -451,6 +451,23 @@ pub fn check(state: &Db, changed: &Set<String>, removed: &Set<String>, all: bool
                 "source" | "mask" if virtual_ && f.val().is_some() => {}
                 "serverssl-use-sni" if virtual_ && matches!(v, "enabled" | "disabled") => {}
                 "ip-protocol" if virtual_ && matches!(v, "tcp" | "udp" | "any" | "sctp") => {}
+                "security-log-profiles"
+                    if edited && virtual_ && release == Some([17, 5, 1, 6])
+                        && o.fields.contains_key("policies")
+                        && o.fields.get("profiles").and_then(Field::list).is_some_and(|profiles| {
+                            pairs(profiles).any(|(t, _)| t.word == "/Common/websecurity")
+                        }) =>
+                {
+                    // A missing export entry does not prove absence on the target.
+                    let builtin = f.list().is_some_and(|items| {
+                        items.len() == 1 && items[0].word == r#""/Common/Log illegal requests""#
+                    });
+                    if builtin {
+                        issue!(f, "ASM_LOG_REVIEW", "Check the built-in illegal-request log profile and log delivery on the target.", false)
+                    } else {
+                        issue!(f, "ASM_LOG_REFERENCE", "Verify the security log profile path and partition. A missing profile produced 01020036 on TMOS 17.5.1.6. The lab control used /Common/Log illegal requests.", false)
+                    }
+                }
                 "rules" | "profiles" | "policies" | "vlans" if virtual_ && v == "none" => {}
                 "rules" | "profiles" | "policies" | "vlans" if virtual_ && f.list().is_some() => {
                     let dep = match key {

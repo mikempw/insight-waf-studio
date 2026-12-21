@@ -1,0 +1,77 @@
+{
+  "sourceInitial": {
+    "result": "INSPECTED",
+    "mode": "source",
+    "samples": [
+      {
+        "requests": 24,
+        "success": true,
+        "sources": [
+          [
+            12,
+            0
+          ],
+          [
+            12,
+            0
+          ]
+        ]
+      }
+    ],
+    "restored": true,
+    "proposalVerified": false
+  },
+  "source": {
+    "result": "INSPECTED",
+    "mode": "source",
+    "samples": [
+      {
+        "requests": 48,
+        "success": true,
+        "sources": [
+          [
+            12,
+            0
+          ],
+          [
+            12,
+            0
+          ],
+          [
+            0,
+            12
+          ],
+          [
+            0,
+            12
+          ]
+        ],
+        "records": 4
+      }
+    ],
+    "restored": true,
+    "proposalVerified": false
+  },
+  "fast": {
+    "result": "INSPECTED",
+    "mode": "fast",
+    "samples": [
+      {
+        "requests": 24,
+        "success": true,
+        "sources": [
+          [
+            7,
+            5
+          ],
+          [
+            6,
+            6
+          ]
+        ]
+      }
+    ],
+    "restored": true,
+    "proposalVerified": false
+  }
+}
