@@ -150,6 +150,17 @@ pub(crate) fn calibrate(
                         "Creating a link requires router-addresses in addition to the datacenter.",
                         false,
                     );
+                } else if attrs.get("router-addresses").and_then(Field::list).is_some()
+                    && attrs.get("datacenter").and_then(Field::val).is_some_and(|dc| {
+                        checks::absolute(dc) && !state.contains_key(&format!("gtm datacenter {dc}"))
+                    })
+                {
+                    report(
+                        "LINK_DATACENTER_REFERENCE",
+                        "The referenced GTM datacenter is absent from this export. Include it or check the partition.",
+                        "01070178",
+                        false,
+                    );
                 }
             }
             "ltm lsn-pool" => {
@@ -313,14 +324,16 @@ pub(crate) fn calibrate(
                     true,
                 );
             }
-            "gtm wideip a" => {
+            "gtm wideip a" | "gtm wideip aaaa" | "gtm wideip cname"
+            | "gtm wideip mx" | "gtm wideip naptr" | "gtm wideip srv" => {
+                let rr_type = obj.kind.trim_start_matches("gtm wideip ");
                 if let Some(entries) = attrs.get("pools").and_then(Field::list) {
                     if entries.chunks_exact(2).any(|pair| {
                         checks::absolute(pair[0].word)
                             && pair[1].group.is_some()
-                            && !state.contains_key(&format!("gtm pool a {}", pair[0].word))
+                            && !state.contains_key(&format!("gtm pool {rr_type} {}", pair[0].word))
                     }) {
-                        report("WIDEIP_POOL_REFERENCE","An A pool referenced by the Wide IP is absent from this export. Check the partition and pool type.","01070233",false);
+                        report("WIDEIP_POOL_REFERENCE","The Wide IP references a pool absent from this export. Include a pool of the same record type and partition.","01070233",false);
                     }
                 }
             }

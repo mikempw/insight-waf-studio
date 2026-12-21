@@ -1,3 +1,4 @@
+import {extended,extendedPin} from './rc30-ltm-services.mjs';
 import {services,servicePin} from './rc30-modes.mjs';
 // Recheck the fixed baseline corpus on an attended standalone VE. Never apply it.
 import {matrix,pin,boundaries,boundaryPin} from './rc30-virtual.mjs';
@@ -14,6 +15,15 @@ import {createHash} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 import {spawnSync} from 'node:child_process';
 
+import {dnsMatrix,dnsMatrixPin} from './rc30-dns-services.mjs';
+import {combined,combinedPin} from './rc30-combined-services.mjs';
+import {asmMatrix,asmMatrixPin} from './rc30-asm-services.mjs';
+const retests={
+ 'dns-retests':['dns-services',[0,7,14,21,28,35,51]],
+ 'combined-retests':['combined',[11,28]],
+ 'asm-retests':['asm-services',[7,14]]
+};
+const needsGtm=key=>Object.hasOwn(retests,key)||['dns-services','combined','asm-services'].includes(key)||Object.hasOwn(dnsPins,key);
 const dnsPins={
   "dns": "5deb45185f3836f48ccb7abbb808e53fd6a6abd9671ccd6f12d8b3294f1f7b0c",
   "dns-ltm": "2b2744219ae3a89deac7945de1162cec79d5e9141604bb4c27b941e16aa1686c",
@@ -38,6 +48,27 @@ export function dnsFixtures(){
 
 export function selectCases(ltm){
  if(!ltm)return cases;
+ if(Object.hasOwn(retests,ltm)){
+   const [scope,indices]=retests[ltm];
+   const rows=selectCases(scope);
+   return indices.map(i=>rows[i]);
+ }
+ if(ltm==='asm-services'){
+   if(asmMatrixPin!=='f90a921373f46ff3d64a934a1920ee9f26b6244258c31bbc4cfe132e1a087a62')throw Error('Review ASM services');
+   return asmMatrix;
+ }
+ if(ltm==='dns-services'){
+   if(dnsMatrixPin!=='16c7c1859f06cc205d55ffe4b53eee6c3e76b9f8b404764cf4e0bd8f3c3a9997')throw Error('Review DNS services');
+   return dnsMatrix;
+ }
+ if(ltm==='combined'){
+   if(combinedPin!=='9b22cd8bb98a129e41c80cbb9d0126c7ed8c0ddc24e85e529b1f2c86af8d28b8')throw Error('Review combined services');
+   return combined;
+ }
+ if(ltm==='virtual-ltm'){
+   if(extendedPin!=='5bd42d83eed880fb87cbd1d76d535fb7a1f09c47c2defd921f02f43e1173eebe')throw Error('Review extended LTM fixtures');
+   return extended;
+ }
  if(ltm==='virtual-fixes'){
    const fixes=services.filter(r=>r.module.includes('/http/source_addr/')||r.module.includes('/fasthttp/none/'));
    if(digest(JSON.stringify(fixes))!=='466ed77ef27954a776f3c1ec92a7b1154cfafc48d35c15852b862006b5b3f641')throw Error('Review FastHTTP corrections');
@@ -138,7 +169,7 @@ export function parseCorpus(transcript,ltm=false){
    return {module,index,...hash,exit:Number(rc),status,codes:id?[id]:[]};
  });
  return {result:'OBSERVED',proposalVerified:false,unchanged:true,version:'17.5.1.6',build:'0.0.25',
-   mode:'verify-merge',provisioned:Object.hasOwn(dnsPins,ltm)?['asm','gtm','ltm']:[usesApm(ltm)?'apm':'asm','ltm'],rows};
+   mode:'verify-merge',provisioned:needsGtm(ltm)?['asm','gtm','ltm']:[usesApm(ltm)?'apm':'asm','ltm'],rows};
 }
 
 export function recheck(args,ltm=false){
@@ -148,8 +179,8 @@ export function recheck(args,ltm=false){
 before=$(snapshot) || exit 71
 [[ "$before" == '17.5.1.6 0.0.25 nominal Standalone '* ]] || exit 72
 levels=$(tmsh -q list sys provision level | awk '$1=="sys" && $2=="provision"{k=$3} $1=="level" && $2!="none"{print k,$2}' | sort) || exit 73
-[[ "$levels" == $'${Object.hasOwn(dnsPins,ltm)?'asm nominal\\ngtm':usesApm(ltm)?'apm':'asm'} nominal\\nltm nominal' ]] || exit 74
-${Object.hasOwn(dnsPins,ltm)?`tmsh -q show sys failover | grep -q '^Failover active' || exit 84
+[[ "$levels" == $'${needsGtm(ltm)?'asm nominal\\ngtm':usesApm(ltm)?'apm':'asm'} nominal\\nltm nominal' ]] || exit 74
+${needsGtm(ltm)?`tmsh -q show sys failover | grep -q '^Failover active' || exit 84
 tmsh -q show sys provision | awk '$1=="gtm" && $2+$3+$4+$5>0 {ok=1} END{exit !ok}' || exit 85
 bigstart status gtmd | grep -q '^gtmd .*run (pid ' || exit 86`:''}
 check_case() {
