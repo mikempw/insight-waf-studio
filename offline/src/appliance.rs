@@ -168,6 +168,21 @@ pub(crate) fn calibrate(
                         report("ACCESS_POLICY_REFERENCE","Access policy absent from the supplied configuration. Check the full export.","01020036",false);
                     }
                 }
+                if let Some(logs) = attrs.get("log-settings").and_then(Field::list) {
+                    if logs.iter().any(|t| {
+                        checks::absolute(t.word)
+                            && t.word != "/Common/default-log-setting"
+                            && !state.contains_key(&format!("apm log-setting {}", t.word))
+                    }) {
+                        report("ACCESS_LOG_REFERENCE","Check the referenced APM log setting against the target partition or use the default log setting.","01070734",false);
+                    }
+                } else if attrs.contains_key("access-policy") && !attrs.contains_key("log-settings") {
+                    result.issue(
+                        key, obj.source, obj.line, "ACCESS_LOG_DEFAULT",
+                        "BIG-IP may attach /Common/default-log-setting. Specify the intended APM log setting explicitly.",
+                        false,
+                    );
+                }
             }
             "analytics global-settings"
                 if attrs.len() == 1

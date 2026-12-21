@@ -1,4 +1,5 @@
 // Recheck the fixed baseline corpus on an attended standalone VE. Never apply it.
+import {buildAccess} from './rc29-access.mjs';
 import {stages,rollback,declaration} from './rc29-asm-lab.mjs';
 import {networkCases,networkDigest} from './rc29-network.mjs';
 import {bound,plain,rc29Cases,rc29Digest,poolCases,poolDigest,listenerCases,listenerDigest} from './rc29-service.mjs';
@@ -25,6 +26,11 @@ function selectCases(ltm){
    if(digest(JSON.stringify([stages,rollback,declaration]))!=='31d4c8538ac14f7881cb46aec4a39ff37d4fec460e7ce8b70bbc22c9fad63ec7')throw Error('Review fixture');
    return [declaration.replace(' /Common/websecurity { context all }',''),declaration]
      .map((text,index)=>({text,module:'asm-lab',index,sha256:digest(text)}));
+ }
+ if(ltm==='access'){
+   const access=buildAccess(repairCases,digest);
+   if(access.digest!=='704109c128daa3532da3a5fc651151f9189ebefaa7ccbb0ba3da5505cc401329')throw Error('Review access cases first');
+   return access.cases;
  }
  if(ltm==='bound'){
    if(bound.digest!=='36665e5b1b0df9eb4254d42b5141158e531d26e6dc1a1e56445b8679ac9c5d88')throw Error('Review bound cases first');
@@ -76,13 +82,14 @@ export function parseCorpus(transcript,ltm=false){
  const lines=transcript.trimEnd().split('\n');
  if(lines.length!==cases.length+1||lines.pop()!=='UNCHANGED')throw Error('Incomplete capture');
  const rows=cases.map(({sha256,module,index},i)=>{
-   const match=/^([a-f0-9]{64}) (0 (?:ACCEPTED|MONITOR_WARNING)|1 (?:INPUT_REJECTED|SYNTAX_REJECTED|MCPD_REJECTED [a-f0-9]{8})|[0-9]{1,3} INCONCLUSIVE)$/.exec(lines[i]);
+   const match=/^([a-f0-9]{64}) (0 (?:ACCEPTED|MONITOR_WARNING|APM_LOG_WARNING)|1 (?:INPUT_REJECTED|SYNTAX_REJECTED|MCPD_REJECTED [a-f0-9]{8})|[0-9]{1,3} INCONCLUSIVE)$/.exec(lines[i]);
    if(!match||match[1]!==sha256)throw Error('Invalid observation');
    const [rc,status,id]=match[2].split(' ');
+   if(status==='APM_LOG_WARNING'&&(ltm!=='access'||!module.startsWith('apm/absent-log/')))throw Error('Unexpected APM warning');
    return {module,index,sha256,exit:Number(rc),status,codes:id?[id]:[]};
  });
  return {result:'OBSERVED',proposalVerified:false,unchanged:true,version:'17.5.1.6',build:'0.0.25',
-   mode:'verify-merge',provisioned:['asm','ltm'],rows};
+   mode:'verify-merge',provisioned:[ltm==='access'?'apm':'asm','ltm'],rows};
 }
 
 export function recheck(args,ltm=false){
@@ -92,7 +99,7 @@ export function recheck(args,ltm=false){
 before=$(snapshot) || exit 71
 [[ "$before" == '17.5.1.6 0.0.25 nominal Standalone '* ]] || exit 72
 levels=$(tmsh -q list sys provision level | awk '$1=="sys" && $2=="provision"{k=$3} $1=="level" && $2!="none"{print k,$2}' | sort) || exit 73
-[[ "$levels" == $'asm nominal\\nltm nominal' ]] || exit 74
+[[ "$levels" == $'${ltm==='access'?'apm':'asm'} nominal\\nltm nominal' ]] || exit 74
 check_case() {
  local rc msg result ids
  f=$(mktemp /var/tmp/studio.XXXXXXXX) || exit 75
@@ -110,6 +117,8 @@ check_case() {
    result=ACCEPTED
  elif [[ $rc == 0 && "$msg" == *'There were warnings:'*'interval is larger than timeout. It is adjusted accordingly.'* ]]; then
    result=MONITOR_WARNING
+ elif [[ $rc == 0 && "$msg" == "Validating configuration..."$'\\n  '"$f"$'\\nThere were warnings:\\napm log-setting (/Common/default-log-setting) is attached to apm profile access (/Common/qa_access). You may replace this log setting with your own setting.' ]]; then
+   result=APM_LOG_WARNING
  elif [[ $rc == 1 ]]; then
    ids=$(printf '%s\\n' "$msg" | grep -Eo '^[0-9a-f]{8}:3:' | cut -d: -f1)
    if [[ "$ids" =~ ^[0-9a-f]{8}$ ]]; then result="MCPD_REJECTED $ids"

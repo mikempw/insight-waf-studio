@@ -1,0 +1,238 @@
+{
+  "result": "OBSERVED",
+  "proposalVerified": false,
+  "unchanged": true,
+  "version": "17.5.1.6",
+  "build": "0.0.25",
+  "mode": "verify-merge",
+  "provisioned": [
+    "apm",
+    "ltm"
+  ],
+  "rows": [
+    {
+      "module": "apm/complete/tls/cookie",
+      "index": 0,
+      "sha256": "9d8a954732f54c367256c8653f447b5403020c59d1d81ed0757dc481ab3de823",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "apm/complete/tls/no-cookie",
+      "index": 0,
+      "sha256": "cf9456bb6733789a276d97dd45b88bd80085f2e79f226a0bea8a77ca42f5a1c8",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "apm/complete/no-tls/cookie",
+      "index": 0,
+      "sha256": "3ffe9453ca7252cddd3d93c65d640f9ffb584980ae19c743b6f37f05dee8d4e0",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "apm/complete/no-tls/no-cookie",
+      "index": 0,
+      "sha256": "90d80b96e3c38a10b18bf4acd70b4c060352f607d7682e4944a7a01ebf561cf8",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "apm/absent-policy/tls/cookie",
+      "index": 0,
+      "sha256": "1b7c5e4a55f9f4ac752dcfe02b50c8158eee5c1592b11bc6cc811a863a3324e6",
+      "exit": 1,
+      "status": "MCPD_REJECTED",
+      "codes": [
+        "01020036"
+      ]
+    },
+    {
+      "module": "apm/absent-policy/tls/no-cookie",
+      "index": 0,
+      "sha256": "9fa3805eefb3055a8819e61261a2a7dfd36b5af01ed2c34bbcc18501c6afc24a",
+      "exit": 1,
+      "status": "MCPD_REJECTED",
+      "codes": [
+        "01020036"
+      ]
+    },
+    {
+      "module": "apm/absent-policy/no-tls/cookie",
+      "index": 0,
+      "sha256": "0562bd42f770f4620f3815c3419804eabd20eaab17ce5781bad37001a0b6d138",
+      "exit": 1,
+      "status": "MCPD_REJECTED",
+      "codes": [
+        "01020036"
+      ]
+    },
+    {
+      "module": "apm/absent-policy/no-tls/no-cookie",
+      "index": 0,
+      "sha256": "6a498909e3a0c6a49c23bbef8a09ddb00bc799ffdc97234943262f7997e32f5f",
+      "exit": 1,
+      "status": "MCPD_REJECTED",
+      "codes": [
+        "01020036"
+      ]
+    },
+    {
+      "module": "apm/missing-log/tls/cookie",
+      "index": 0,
+      "sha256": "b651f64c074db8066c58c8121e9016edaf2ce7ab1038c82cef520a4ec879bba3",
+      "exit": 1,
+      "status": "MCPD_REJECTED",
+      "codes": [
+        "01070734"
+      ]
+    },
+    {
+      "module": "apm/missing-log/tls/no-cookie",
+      "index": 0,
+      "sha256": "6acbbebd99b243083dc0c48fc9873f0fe077a44141af84a407f714762c84567f",
+      "exit": 1,
+      "status": "MCPD_REJECTED",
+      "codes": [
+        "01070734"
+      ]
+    },
+    {
+      "module": "apm/missing-log/no-tls/cookie",
+      "index": 0,
+      "sha256": "629dec2e468cf1383840acf5c8feb9516dc47dcda1385f4bf288d0d0e0a0e9f1",
+      "exit": 1,
+      "status": "MCPD_REJECTED",
+      "codes": [
+        "01070734"
+      ]
+    },
+    {
+      "module": "apm/missing-log/no-tls/no-cookie",
+      "index": 0,
+      "sha256": "b3ac1ee6c93b4b4121a903203a9770a7cfb4d77c368daa668db4c35a32a76bd6",
+      "exit": 1,
+      "status": "MCPD_REJECTED",
+      "codes": [
+        "01070734"
+      ]
+    },
+    {
+      "module": "apm/absent-log/tls/cookie",
+      "index": 0,
+      "sha256": "c120e7ad497cb795227bc45a95ac3e6f58461980f3812492f441438237196f45",
+      "exit": 0,
+      "status": "APM_LOG_WARNING",
+      "codes": []
+    },
+    {
+      "module": "apm/absent-log/tls/no-cookie",
+      "index": 0,
+      "sha256": "bf49a3ab8c1c9f17bf6d14291f6d449dda37e5df61e627f3ffc7063c926f706d",
+      "exit": 0,
+      "status": "APM_LOG_WARNING",
+      "codes": []
+    },
+    {
+      "module": "apm/absent-log/no-tls/cookie",
+      "index": 0,
+      "sha256": "143c74376bbc849837ebc91ce1e21c24dd7ceb7dce21c2c1fa55b8f3f997b9ba",
+      "exit": 0,
+      "status": "APM_LOG_WARNING",
+      "codes": []
+    },
+    {
+      "module": "apm/absent-log/no-tls/no-cookie",
+      "index": 0,
+      "sha256": "9553df72149ca0057e42f245916dc5a6bf09ea711395740858513fa4324c78a1",
+      "exit": 0,
+      "status": "APM_LOG_WARNING",
+      "codes": []
+    },
+    {
+      "module": "apm/missing-profile/tls/cookie",
+      "index": 0,
+      "sha256": "ae91f8e6fa4dadb4612f48bdd3efa406d566d88d0a9a86dc38bc035a23c5a9ca",
+      "exit": 1,
+      "status": "MCPD_REJECTED",
+      "codes": [
+        "01020036"
+      ]
+    },
+    {
+      "module": "apm/missing-profile/tls/no-cookie",
+      "index": 0,
+      "sha256": "d5df34cd9dd3238f83664abe9827fae3a02f764f25179df88ecf8b0a23ff5fcf",
+      "exit": 1,
+      "status": "MCPD_REJECTED",
+      "codes": [
+        "01020036"
+      ]
+    },
+    {
+      "module": "apm/missing-profile/no-tls/cookie",
+      "index": 0,
+      "sha256": "74ade09489d28e57908d7e0d628393bfd6f3d0d29895d58b22c0fe9c184ecb57",
+      "exit": 1,
+      "status": "MCPD_REJECTED",
+      "codes": [
+        "01020036"
+      ]
+    },
+    {
+      "module": "apm/missing-profile/no-tls/no-cookie",
+      "index": 0,
+      "sha256": "2918cf1ea81f26a71a1666ade7c5770495959877a0890573a6a9d91750e4261a",
+      "exit": 1,
+      "status": "MCPD_REJECTED",
+      "codes": [
+        "01020036"
+      ]
+    },
+    {
+      "module": "apm/missing-http/tls/cookie",
+      "index": 0,
+      "sha256": "7b99a6bbe987eae84c7e41e874174fc4cdee608a56a33d6d66b9a5aab23ebf8e",
+      "exit": 1,
+      "status": "MCPD_REJECTED",
+      "codes": [
+        "01070309"
+      ]
+    },
+    {
+      "module": "apm/missing-http/tls/no-cookie",
+      "index": 0,
+      "sha256": "b385b3879d74941b5b4a9e55f994d94eb780087f83ab47709ebea8963869dea5",
+      "exit": 1,
+      "status": "MCPD_REJECTED",
+      "codes": [
+        "01070734"
+      ]
+    },
+    {
+      "module": "apm/missing-http/no-tls/cookie",
+      "index": 0,
+      "sha256": "6a3262ec7a64588ed3b9152ac4f0c3333ad093d7abc9a650956f92ca273fcad1",
+      "exit": 1,
+      "status": "MCPD_REJECTED",
+      "codes": [
+        "01070309"
+      ]
+    },
+    {
+      "module": "apm/missing-http/no-tls/no-cookie",
+      "index": 0,
+      "sha256": "3f5fa232c22b44e7bd8ce8b21cbe57e3624e1f9f0468963d47ebde381aa0432e",
+      "exit": 1,
+      "status": "MCPD_REJECTED",
+      "codes": [
+        "01070734"
+      ]
+    }
+  ]
+}

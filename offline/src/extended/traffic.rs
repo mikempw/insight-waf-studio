@@ -422,6 +422,20 @@ impl Scan<'_, '_> {
                 break;
             }
         }
+        if !self.has_http_profile(i.o)
+            && pairs(list(i.o, "profiles")).any(|(t, _)| {
+                let key = format!("apm profile access {}", t.word);
+                (i.active || self.changed.contains(&key)) && self.state.contains_key(&key)
+            })
+        {
+            self.emit(
+                i,
+                "profiles",
+                "ACCESS_HTTP_REQUIRED",
+                "Check the access profile type. Attach HTTP for a web access policy.",
+                false,
+            );
+        }
     }
     pub(super) fn forwarding(&mut self, i: &Item) {
         let o = i.o;
