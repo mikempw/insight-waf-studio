@@ -24,9 +24,9 @@ test('coverage is idempotent and cannot promote native rejections',async()=>{
  try{
    const report=await refresh(db);
    assert.deepEqual(await refresh(db),report);
-   assert.equal(report.observations,1077);
-   assert.equal(report.cases,1002);
-   assert.equal(report.remedies,302);
+   assert.equal(report.observations,1375);
+   assert.equal(report.cases,1275);
+   assert.equal(report.remedies,346);
    assert.equal(matrix.length,216);
    assert.equal(new Set(matrix.map(r=>r.sha256)).size,216);
    const count=sql=>db.prepare('SELECT count(*) AS n FROM '+sql).get().n;
@@ -36,6 +36,10 @@ test('coverage is idempotent and cannot promote native rejections',async()=>{
    assert.equal(count("remedies WHERE kind='LIVE_ONLY'"),4);
    assert.equal(count("observations JOIN replay USING(case_id) WHERE batch='rc30-options' AND status='SYNTAX_REJECTED' AND verdict='FAIL' AND findings LIKE '%VIRTUAL_OPTION_SYNTAX%'"),6);
    assert.equal(count('alternatives'),6);
+   assert.equal(count("remedies WHERE evidence LIKE 'rc30-%-retests #%'" ),44);
+   assert.equal(count("observations WHERE batch LIKE 'rc30-%-retests' AND status='ACCEPTED'"),23);
+   assert.equal(count("observations JOIN replay USING(case_id) WHERE batch='rc30-ltm-services' AND rollback=1"),56);
+   assert.equal(count("observations JOIN replay USING(case_id) WHERE batch IN ('rc30-asm-services','rc30-dns-services','rc30-combined-services','rc30-bound-services','rc30-afm-services','rc30-firewall-services') AND verdict='PASS'"),0);
    assert.equal(count("observations JOIN replay USING(case_id) WHERE batch='rc30-modes' AND status='ACCEPTED' AND verdict='PASS' AND rollback=1"),94);
    assert.equal(count("observations JOIN replay USING(case_id) WHERE batch='rc30-modes' AND status='MCPD_REJECTED' AND verdict='FAIL' AND findings LIKE '%FASTHTTP_SOURCE_PERSISTENCE%'"),6);
    assert.equal(count("observations JOIN replay USING(case_id) WHERE batch='rc30-fixes' AND status='ACCEPTED' AND verdict='PASS' AND rollback=1"),12);

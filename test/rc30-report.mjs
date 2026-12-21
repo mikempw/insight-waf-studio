@@ -6,6 +6,21 @@ export function render(db,report){
    r.findings,m.kind,m.evidence,a.evidence alternative,m.reason,c.sha
    FROM observations o JOIN cases c ON c.id=o.case_id LEFT JOIN remedies m USING(batch,ordinal) LEFT JOIN alternatives a USING(batch,ordinal)
    LEFT JOIN replay r ON r.case_id=c.id AND r.engine=? ORDER BY o.batch DESC,o.ordinal`).all(report.engine);
+ const display={
+   'rc30-ltm-services':'LTM',
+   'rc30-dns-services':'DNS',
+   'rc30-combined-services':'LTM + DNS',
+   'rc30-asm-services':'ASM',
+   'rc30-bound-services':'LTM + ASM',
+   'rc30-afm-services':'AFM',
+   'rc30-firewall-services':'AFM + LTM'
+ };
+ const batches=db.prepare(`SELECT o.batch,count(*) AS total,sum(o.status='ACCEPTED') AS accepted,
+   sum(o.status LIKE '%REJECTED') AS rejected,sum(m.control IS NOT NULL) AS corrected,
+   sum(r.verdict='PASS' AND r.rollback=1) AS restored,sum(r.verdict='REVIEW') AS review
+   FROM observations o LEFT JOIN remedies m USING(batch,ordinal)
+   LEFT JOIN replay r ON r.case_id=o.case_id AND r.engine=?
+   WHERE o.batch LIKE 'rc30-%-services' GROUP BY o.batch ORDER BY o.batch`).all(report.engine);
  const fields=db.prepare('SELECT path,fields FROM topics ORDER BY path').all();
  const dimensions=batch=>db.prepare(`SELECT field,group_concat(DISTINCT value) choices
    FROM dimensions JOIN observations USING(case_id) WHERE batch=? GROUP BY field`).all(batch);
@@ -35,6 +50,9 @@ details{margin:18px 0}input{max-width:90%;width:320px}output{margin-left:8px}
 <p>TMOS 17.5.1.6 · Build 0.0.25 · Configuration verification only · Deployment disabled</p>
 <section><article><strong>${report.observations}</strong>Native observations</article><article><strong>${report.cases}</strong>Distinct inputs by context</article>
 <article><strong>${report.topics}</strong>Help topics</article><article><strong>${rows.filter(r=>r.batch==='rc30-https'&&r.status==='ACCEPTED'&&r.verdict==='PASS'&&r.rollback).length} / ${rows.filter(r=>r.batch==='rc30-https').length}</strong>HTTPS matrix with offline rollback</article></section>
+<details open><summary>Module qualification by capture</summary>
+${table(['Workflow','Proposals','Accepted','Rejected','With accepted retest','Offline pass with rollback','Offline review'],batches.map(b=>[display[b.batch]??b.batch,b.total,b.accepted,b.rejected,b.corrected,b.restored,b.review]))}
+<p>Each negative proposal retains its original outcome. Multiple missing references can share one corrected configuration. The observation table includes those retests separately.</p></details>
 <details><summary>HTTPS fields and values in the current matrix</summary>${table(['Field','Choices'],axes.map(a=>[a.field,a.choices]))}</details>
 <details open><summary>IPv4 and IPv6 service matrix</summary>
 ${table(['Listener','Proposals','Native acceptance','Offline pass with rollback'],byMode.map(r=>[r.mode,r.proposals,r.accepted,r.restored]))}

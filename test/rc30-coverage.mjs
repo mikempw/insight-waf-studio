@@ -1,3 +1,4 @@
+import {campaignRows} from './rc30-campaigns.mjs';
 import {serviceDimensions,serviceDependencies} from './rc30-modes.mjs';
 import {publish} from './rc30-report.mjs';
 import {DatabaseSync} from 'node:sqlite';
@@ -75,7 +76,8 @@ export async function refresh(db){
  const corrections=selectCases('virtual-fixes');
  const fixes=fixed.rows.map((r,i)=>({...r,text:corrections[i].text,suite:'rc30-fixes',
    version:fixed.version,build:fixed.build,provisioned:fixed.provisioned}));
- const captures=[...serviceRows,...fixes,...historicalRows,...controls,...options,...record.rows.map((row,i)=>({...row,suite:'rc30-https',text:matrix[i].text,
+ const campaign=campaignRows(validateRecord);
+ const captures=[...campaign.rows,...serviceRows,...fixes,...historicalRows,...controls,...options,...record.rows.map((row,i)=>({...row,suite:'rc30-https',text:matrix[i].text,
    version:record.version,build:record.build,provisioned:record.provisioned}))];
  for(const [batch,rows] of Object.entries(Object.groupBy(captures,r=>r.suite))){
    checkPin(batch);
@@ -117,6 +119,9 @@ export async function refresh(db){
  }
  db.exec(`CREATE TABLE IF NOT EXISTS alternatives(batch TEXT, ordinal INTEGER, control TEXT REFERENCES cases, evidence TEXT,
    PRIMARY KEY(batch,ordinal), FOREIGN KEY(batch,ordinal) REFERENCES remedies)`);
+ for(const {suite,i,target,reason,evidence} of campaign.links){
+   run('INSERT OR IGNORE INTO remedies VALUES (?,?,?,?,?,?)',suite,i,identity(target),reason,target.status,evidence);
+ }
  for(const [i,bad] of serviceRows.entries()){
    if(bad.status==='ACCEPTED')continue;
    assert.equal(bad.status,'MCPD_REJECTED');

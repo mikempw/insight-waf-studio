@@ -33,6 +33,9 @@ with sync_playwright() as pw:
         assert cell.count("rc30-fixes #") == 2
     query.fill("modes/ipv4/https/cookie/snat")
     assert output.inner_text() == "1 rows"
+    for suite, size in (("ltm", 70), ("dns", 52), ("combined", 34), ("asm", 50), ("bound", 24), ("afm", 21), ("firewall", 24)):
+        query.fill(f"rc30-{suite}-services")
+        assert output.inner_text() == f"{size} rows"
     query.fill("Plugin exception quarantined")
     assert output.inner_text() == "1 rows"
     page.get_by_role("button", name="Help inventory").click()

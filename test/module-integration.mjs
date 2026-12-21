@@ -1,3 +1,4 @@
+import {expandedCases} from './rc30-campaigns.mjs';
 import {services} from './rc30-modes.mjs';
 import {matrix,boundaries} from './rc30-virtual.mjs';
 import {dnsFixtures} from './ve-corpus.mjs';
@@ -45,7 +46,7 @@ test('locked Rust CLI matches the browser model for all LTM service fixtures',as
  const file=join(folder,'base.conf');
  try{
    writeFileSync(file,base,{mode:0o600});
-   for(const {module,text} of [...serviceCases,...variantCases,...webCases,...repairCases,...rc29Cases,...networkCases,...poolCases,...listenerCases,...plain.cases,...bound.cases,...buildAccess(repairCases,s=>s).cases,...dnsFixtures(),...matrix,...boundaries,...services]){
+   for(const {module,text} of [...serviceCases,...variantCases,...webCases,...repairCases,...rc29Cases,...networkCases,...poolCases,...listenerCases,...plain.cases,...bound.cases,...buildAccess(repairCases,s=>s).cases,...dnsFixtures(),...matrix,...boundaries,...services,...expandedCases()]){
      const target='17.5.1.6';
      const candidate=join(folder,'candidate.conf');
      writeFileSync(candidate,text,{mode:0o600});

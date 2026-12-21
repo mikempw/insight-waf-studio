@@ -26,19 +26,23 @@ records = [row for name in ["verdicts", "variants", "web", "corrected"]
 
 dns = json.loads(subprocess.check_output([
     "node", "--input-type=module", "-e",
-    "import {dnsFixtures,selectCases} from './test/ve-corpus.mjs';console.log(JSON.stringify([...dnsFixtures(),...selectCases('virtual-https'),...selectCases('virtual-options'),...selectCases('virtual-modes')]))"
+    "import {expandedCases} from './test/rc30-campaigns.mjs';import {dnsFixtures,selectCases} from './test/ve-corpus.mjs';console.log(JSON.stringify([...dnsFixtures(),...selectCases('virtual-https'),...selectCases('virtual-options'),...selectCases('virtual-modes'),...expandedCases()]))"
 ], cwd=root))
 for name in ["results", "network", "pools", "listeners", "plain", "bound", "access", "dns", "dns-ltm", "waf", "waf-dns"]:
     records.extend(json.loads((root / f"test/rc29-{name}.json").read_text())["rows"])
 
 
-records.extend(json.loads((root / "test/rc30-https.json").read_text())["rows"])
+for name in ["https", "options", "modes"]:
+    records.extend(json.loads((root / f"test/rc30-{name}.json").read_text())["rows"])
 
-
-records.extend(json.loads((root / "test/rc30-options.json").read_text())["rows"])
-
-
-records.extend(json.loads((root / "test/rc30-modes.json").read_text())["rows"])
+start = len(records)
+suites = json.loads(subprocess.check_output([
+    "node", "--input-type=module", "-e",
+    "import {campaigns} from './test/rc30-campaigns.mjs';console.log(JSON.stringify(campaigns.map(([suite])=>suite)))"
+], cwd=root))
+for suite in suites:
+    records.extend(json.loads((root / f"test/{suite}.json").read_text())["rows"])
+campaign_length = len(records) - start
 
 
 def serve(route):
@@ -54,7 +58,7 @@ with sync_playwright() as pw:
     page = browser.new_page()
     page.route("**/*", serve)
     page.goto("http://localhost/")
-    summary = page.evaluate("""async ([rows,dns]) => {
+    summary = page.evaluate("""async ([rows,dns,campaignLength]) => {
       const {buildInputs}=await import('/cases.mjs');
       const {serviceCases,variantCases,webCases}=buildInputs(s=>s);
       const {buildRepairs}=await import('/repairs.mjs');
@@ -76,7 +80,7 @@ with sync_playwright() as pw:
       const all=[...serviceCases,...variantCases,...webCases,...repairCases,...rc29Cases,...networkCases,...poolCases,...listenerCases,...plain.cases,...bound.cases,...access.cases,...dns];
       if(all.length!==rows.length)throw Error('Incomplete inventory');
       const worker=new Worker('/worker.js');
-      const counts={modes:{PASS:0,REVIEW:0,FAIL:0},options:{PASS:0,REVIEW:0,FAIL:0},rc30:{PASS:0,REVIEW:0,FAIL:0},rc29:{PASS:0,REVIEW:0,FAIL:0},original:{PASS:0,REVIEW:0,FAIL:0},corrected:{PASS:0,REVIEW:0,FAIL:0}};
+      const counts={services:{PASS:0,REVIEW:0,FAIL:0},modes:{PASS:0,REVIEW:0,FAIL:0},options:{PASS:0,REVIEW:0,FAIL:0},rc30:{PASS:0,REVIEW:0,FAIL:0},rc29:{PASS:0,REVIEW:0,FAIL:0},original:{PASS:0,REVIEW:0,FAIL:0},corrected:{PASS:0,REVIEW:0,FAIL:0}};
       try{
         for(const [i,{text,module}] of all.entries()){
           const row=rows[i];
@@ -91,7 +95,7 @@ with sync_playwright() as pw:
               base:'#TMSH-VERSION: 17.5.1.6\\nsys global-settings { hostname lab.example.invalid }\\n'});
           });
           const corrected=module.startsWith('repair/');
-          const group=module.startsWith('modes/')?counts.modes:module.startsWith('option/')?counts.options:module.startsWith('virtual/https/')?counts.rc30:i>=serviceCases.length+variantCases.length+webCases.length+repairCases.length?counts.rc29:corrected?counts.corrected:counts.original;
+          const group=i>=all.length-campaignLength?counts.services:module.startsWith('modes/')?counts.modes:module.startsWith('option/')?counts.options:module.startsWith('virtual/https/')?counts.rc30:i>=serviceCases.length+variantCases.length+webCases.length+repairCases.length?counts.rc29:corrected?counts.corrected:counts.original;
           if(row.status==='ACCEPTED'&&r.status==='FAIL')throw Error('Unexpected failure '+module);
           if(corrected&&(row.status!=='ACCEPTED'||r.status==='FAIL'))throw Error('Unresolved correction '+module);
           if(!Object.hasOwn(group,r.status)||r.native_verified!==false||
@@ -101,6 +105,6 @@ with sync_playwright() as pw:
         }
         return counts;
       }finally{worker.terminate()}
-    }""", [records, dns])
+    }""", [records, dns, campaign_length])
     print("Browser offline outcomes", summary)
     browser.close()

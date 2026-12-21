@@ -11,4 +11,3 @@ for (const [scope, mode, probes, stages] of [['afm', 1, 3, 6], ['combined', 2, 2
     });
   });
 }
-
