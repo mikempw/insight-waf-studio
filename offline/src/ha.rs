@@ -350,8 +350,26 @@ pub(super) fn run(q: &Value) -> Value {
         let l = shared(&db);
         let r = shared(&peer);
         let delta = lifecycle::delta(&l, &r);
-        count = delta.len();
-        for k in delta.iter().take(200) {
+        // Device declarations contain local-only fields such as self-device.
+        // Compare only the normalized ConfigSync endpoint of a common identity.
+        for (key, device) in db.iter().filter(|(_, o)| o.kind == "cm device") {
+            let Some(other) = peer.get(key) else { continue };
+            let endpoint = |o: &Obj| listeners::ip(attr(&props(o).0, "configsync-ip"));
+            if endpoint(device) != endpoint(other) {
+                f.flag(
+                    key,
+                    "SYNC_ADDRESS_DRIFT",
+                    "The exports disagree on this device's ConfigSync address or route domain. Confirm both endpoints before syncing.",
+                    false,
+                );
+                count += 1;
+                if differences.len() < 200 {
+                    differences.push(json!({"object":key,"difference":"CHANGED"}));
+                }
+            }
+        }
+        count += delta.len();
+        for k in delta.iter().take(200 - differences.len()) {
             differences.push(json!({"object":k,"difference":if l[k].is_null(){"PEER_ONLY"}else if r[k].is_null(){"LOCAL_ONLY"}else{"CHANGED"}}))
         }
         if count > 0 {
@@ -373,5 +391,5 @@ pub(super) fn run(q: &Value) -> Value {
     json!({"operation":"ha","status":if f.fail{"FAIL"}else if f.count>0{"REVIEW"}else{"PASS"},"local":left,"peer":right,
  "sync_model":if q.get("peer").is_none(){"UNKNOWN"}else if count==0{"MATCHING_SELECTION"}else{"DIFFERENCES"},
  "difference_count":count,"differences":differences,"findings":f.rows,"finding_count":f.count,"native_verified":false,
- "scope":"Selected LTM, ASM, group and floating self declarations only. Failover order describes preference. Runtime ownership, reachability, trust, actual sync state and health remain unknown."})
+ "scope":"Selected LTM, ASM, group, floating self declarations and common device ConfigSync endpoints only. Failover order describes preference. Runtime ownership, reachability, trust, actual sync state and health remain unknown."})
 }
