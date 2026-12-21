@@ -3,11 +3,13 @@ import {readFileSync} from 'node:fs';
 import {spawnSync} from 'node:child_process';
 import {isIPv4} from 'node:net';
 import {createInterface} from 'node:readline';
+import {readinessReport} from './ve-readiness.mjs';
 import {moduleReport} from './module-report.mjs';
 import {qualify} from './ve-qualification.mjs';
 const [account,host,pins,confirm]=process.argv.slice(2);
 const observe='Observe fixed synthetic verify-merge outcomes on a standalone baseline.';
 const scopes=[
+ ['inspect-runtime','inspect_runtime','Count standalone data links, service objects and failover prerequisites.','readiness'],
  ['observe-ltm-plain','observe_ltm_plain',observe,'capture','plain'],
  ['observe-ltm-listeners','observe_ltm_listeners',observe,'capture','listeners'],
  ['observe-ltm-pools','observe_ltm_pools',observe,'capture','pools'],
@@ -39,11 +41,11 @@ function probe(){
   '-oUserKnownHostsFile='+pins,'-oNumberOfPasswordPrompts=1','-oPreferredAuthentications=keyboard-interactive',
   '--',account+'@'+host];
  if(operation==='capture')return import('./ve-corpus.mjs').then(m=>m.recheck(args,selection));
- if(operation==='inventory'){
-   const input=['../offline/src/probe.sh','ve-modules.sh'].map(file=>readFileSync(new URL(file,import.meta.url),'utf8')).join('\n');
+ if(operation==='inventory'||operation==='readiness'){
+   const input=['../offline/src/probe.sh',operation==='readiness'?'ve-readiness.sh':'ve-modules.sh'].map(file=>readFileSync(new URL(file,import.meta.url),'utf8')).join('\n').replaceAll('\r\n','\n');
    const r=spawnSync('/usr/bin/ssh',[...args,'bash -s'],{input,encoding:'utf8',timeout:150000,maxBuffer:8192,stdio:['pipe','pipe','inherit']});
    if(r.status!==0)throw Error();
-   return moduleReport(r.stdout);
+   return operation==='readiness'?readinessReport(r.stdout):moduleReport(r.stdout);
  }
  if(fixture)return qualify(args,script,selection);
  const r=spawnSync('/usr/bin/ssh',[...args,'bash -s'],{input:script,encoding:'utf8',timeout:90000,maxBuffer:4096,stdio:['pipe','pipe','inherit']});
