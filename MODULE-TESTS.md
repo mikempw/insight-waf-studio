@@ -4,6 +4,8 @@ December 20, 2026 · standalone BIG-IP VE · TMOS 17.5.1.6 build 0.0.25
 
 All 26 catalog families and the discovered DoS entry were exercised in Chrome and probed on the appliance. This record distinguishes wizard behavior, object reads and transaction validation. At baseline only LTM and ASM had nominal provisioning. The later maintenance run changed provisioning temporarily and reloaded the saved configuration.
 
+See the [LTM service qualification](LTM-TESTS.md) for the follow-up HTTPS transaction and 267 additional service and ASM merge cases.
+
 ## Native transaction
 
 The attended MCP test completed twice with CLEAN and unchanged pre/post fingerprints. It used one validation-only transaction containing nine commands covering all eight modeled wizard tasks. It created a node, two pools, a plain and a TLS virtual server referencing an existing client SSL profile, and a tagged VLAN in the transaction, then tested the connection limit, monitor and pool reassignment. TMSH confirmed each staged command. After validation, Studio discarded the transaction. The reverse script restored the offline model in six commands. Technical risk remained REVIEW.
