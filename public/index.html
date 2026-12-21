@@ -321,14 +321,15 @@
   <div id="flowContent"></div><p id="flowError" role="alert"></p><div class="actions" id="flowButtons"></div>
 </dialog>
 <dialog id="verifyDialog" aria-labelledby="verifyTitle">
-  <div class="bar"><div><small>BIG-IP STUDIO &nbsp; / &nbsp; RC.29</small><h2 id="verifyTitle">Change verification</h2></div>
+  <div class="bar"><div><small>BIG-IP STUDIO &nbsp; / &nbsp; RC.31</small><h2 id="verifyTitle">Change verification</h2></div>
     <button class="spacer" id="verifyClose">Back to Studio</button></div>
   <div class="vbody">
     <div class="vmain">
       <div class="actions vnav" aria-label="Review sections">
         <button data-v="vConfig">Configuration</button><button data-v="vPolicy">WAF policy</button>
-        <button data-v="vUndo">Rollback</button><button data-v="vReview">Review</button><button data-v="vLab">Trusted VE</button>
+        <button data-v="vUndo">Rollback</button><button data-v="vReview">Review</button><button data-v="vLab">Trusted VE</button><button data-v="vQualification">Qualification</button>
       </div>
+      <div id="vQualification" hidden></div>
       <div id="vConfig">
         <h3>TMSH transaction</h3><p>Load a local bigip.conf and paste the whole batch. Checks run in this browser.</p>
         <label>Configuration file<input id="vFile" type="file"></label>

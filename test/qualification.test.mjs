@@ -1,0 +1,23 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {snapshot} from './qualification.mjs';
+import data from '../public/qualification-data.mjs';
+
+test('published qualification matches current pinned corpus and worker',async()=>{
+ assert.deepEqual(data,await snapshot());
+ assert.equal(data.rows.length,1275);
+ assert.equal(data.rows.flatMap(r=>r.sources).length,1375);
+ const review=data.rows.filter(r=>r.status==='ACCEPTED'&&r.verdict==='REVIEW');
+ assert.equal(review.length,331);
+ for(const row of review){
+  assert.ok(row.guidance.length&&row.guidance.every(Boolean));
+  assert.equal(row.rollback,0);
+ }
+ for(const row of data.rows){
+  if(row.verdict==='PASS'){
+   assert.equal(row.status,'ACCEPTED');
+   assert.equal(row.rollback,1);
+  }
+  if(row.status.endsWith('REJECTED'))assert.ok(row.sources.every(s=>s[4]&&s[5]));
+ }
+});

@@ -1,0 +1,78 @@
+const element=(tag,text)=>{
+ const el=document.createElement(tag);
+ el.textContent=text;
+ return el;
+};
+export function dashboard(root,data){
+ const {rows,fields,topics}=data;
+ const scopes=[...new Set(rows.flatMap(r=>r.sources.map(s=>s[0])))].sort();
+ const filter=element('div','');
+ filter.className='actions';
+ function control(name,input){
+  const label=element('label',name);
+  label.append(input);
+  filter.append(label);
+  return input;
+ }
+ function menu(name,list){
+  const select=control(name,element('select',''));
+  for(const value of list) select.add(new Option(value,value));
+  return select;
+ }
+ const scope=menu('Workflow',['All workflows',...scopes]);
+ const state=menu('Outcome',['All cases','Accepted under review','Verified rollback','Rejected','Warning or inconclusive']);
+ const query=control('Search evidence',element('input',''));
+ query.type='search';
+ query.placeholder='Case, error or finding';
+ const stats=element('div','');
+ stats.className='qStats';
+ const list=element('div','');
+ const info=element('p','');
+ info.setAttribute('role','status');
+ const more=element('button','Show more');
+ const catalog=element('details','');
+ catalog.append(element('summary',topics+' help topics · candidate fields by TMSH namespace'),
+  element('p',Object.entries(fields).map(([k,n])=>k+' '+n).join(' · ')));
+ const runtime=element('details','');
+ runtime.append(element('summary','Isolated traffic samples · IPv4'),
+  element('p','LTM served FastHTTP and source affinity requests. DNS returned A records over UDP and TCP, including a combined HTTPS cookie test. ASM on LTM blocked QATEST between two successful GETs. AFM blocked one source for ICMP and LTM HTTP traffic. Both sources recovered after removal. These samples do not cover every proposal.'));
+ root.replaceChildren(element('h3','Appliance qualification'),
+  element('p','Recorded lab evidence only. Counts use distinct inputs per build and provisioning. A native acceptance can still require offline review. No deployment authorization.'),
+  filter,stats,info,catalog,runtime,list,more);
+ let results=[],shown=0;
+ function append(){
+  for(const r of results.slice(shown,shown+25)){
+   const detail=element('details','');
+   detail.append(element('summary',r.sources[0][2]+' · '+r.status+' / '+(r.verdict??'No replay')),
+    element('p','TMOS '+r.version+' build '+r.build+' · '+r.modules+' · '+(r.rollback?'Rollback verified':'Rollback unverified')));
+   if(r.findings.length)detail.append(element('p',r.findings.join(' · ')));
+   for(const reason of r.guidance)detail.append(element('p',reason));
+   for(const [group,ref,label,code,kind,reason,control,other] of r.sources)
+    detail.append(element('p',[group,ref,label,code,kind,reason,control,other].filter(Boolean).join(' · ')));
+   list.append(detail);
+   shown++;
+  }
+  more.hidden=shown>=results.length;
+  info.textContent=shown+' of '+results.length+' cases shown';
+ }
+ function render(){
+  const term=query.value.trim().toLowerCase();
+  results=rows.filter(r=>(!scope.selectedIndex||r.sources.some(s=>s[0]===scope.value))&&
+   [true,r.status==='ACCEPTED'&&r.verdict==='REVIEW',r.rollback===1,r.status.endsWith('REJECTED'),
+    r.status.endsWith('WARNING')||r.status==='INCONCLUSIVE'][state.selectedIndex]&&
+   (!term||JSON.stringify(r).toLowerCase().includes(term)));
+  stats.replaceChildren();
+  for(const [name,test] of [['Native accepts',r=>r.status==='ACCEPTED'],['Offline rollback',r=>r.rollback],
+   ['Accepted under review',r=>r.status==='ACCEPTED'&&r.verdict==='REVIEW'],['Rejected',r=>r.status.endsWith('REJECTED')]]){
+   const box=element('div',name);
+   box.prepend(element('strong',String(results.filter(test).length)));
+   stats.append(box);
+  }
+  list.replaceChildren();
+  shown=0;
+  append();
+ }
+ filter.oninput=render;
+ more.onclick=append;
+ render();
+}

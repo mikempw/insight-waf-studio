@@ -1,0 +1,78 @@
+import {DatabaseSync} from 'node:sqlite';
+import {writeFileSync} from 'node:fs';
+import assert from 'node:assert/strict';
+import controls from './rc31-operational.json' with {type:'json'};
+import {selectCases} from './ve-corpus.mjs';
+import {refresh,validateRecord} from './rc30-coverage.mjs';
+
+function workflow(batch,label){
+ const key=label.split('/')[0];
+ if(batch.startsWith('ve-')||['rc29-provisioned','rc29-historical'].includes(batch))
+   return ({gtm:'DNS','ltm-dns':'DNS + LTM',net:'Network',cm:'HA',irules:'iRules',ilx:'iRules LX'})[key]??key.toUpperCase();
+ if(batch==='rc29-network')return 'Network';
+ if(batch==='rc29-waf-dns')return 'ASM + DNS + LTM';
+ if(/combined|dns-ltm/.test(batch))return 'DNS + LTM';
+ if(batch.includes('dns'))return 'DNS';
+ if(/access|apm/.test(batch))return 'APM';
+ if(batch.includes('firewall'))return 'AFM + LTM';
+ if(batch.includes('afm'))return 'AFM';
+ if(/bound|web/.test(batch)||key==='waf')return 'ASM + LTM';
+ if(/asm|waf/.test(batch))return 'ASM';
+ return 'LTM';
+}
+export async function snapshot(){
+ const db=new DatabaseSync(':memory:');
+ try{
+  const guidance=new Map();
+  const report=await refresh(db,(id,findings)=>{
+   const reasons=findings.filter(f=>f.code!=='ROLLBACK_REQUIRED');
+   assert.ok(reasons.length,'Missing review rationale for '+id);
+   guidance.set(id,[...new Set(reasons.map(f=>[f.object,f.message,f.remediation].filter(Boolean).join(' · ')))]);
+  });
+  const fields={};
+  for(const {path,fields:options} of db.prepare('SELECT * FROM topics ORDER BY path').all()){
+   const name=path.split(' ')[0];
+   fields[name]=(fields[name]??0)+Object.keys(JSON.parse(options)).length;
+  }
+  const rows=db.prepare(`SELECT o.batch,o.ordinal,o.label,c.id,o.status,o.code,r.verdict,r.rollback,r.findings,
+    m.kind,m.reason,m.evidence,a.evidence alternative FROM observations o JOIN cases c ON c.id=o.case_id
+    LEFT JOIN replay r ON r.case_id=c.id AND r.engine=? LEFT JOIN remedies m USING(batch,ordinal)
+    LEFT JOIN alternatives a USING(batch,ordinal) ORDER BY o.batch,o.ordinal`).all(report.engine);
+  const cases=new Map();
+  for(const row of rows){
+   const {batch,ordinal,label,id,status,code,verdict,rollback,findings,kind,reason,evidence,alternative}=row;
+   const [version,build,modules]=id.split('/');
+   const item=cases.get(id)??{version,build,modules,status,verdict,rollback,findings:JSON.parse(findings)??[],guidance:guidance.get(id)??[],sources:[]};
+   assert.equal(item.status,status);
+   item.sources.push([workflow(batch,label),batch+' #'+ordinal,label,code,kind,reason,evidence,alternative]);
+   cases.set(id,item);
+  }
+  assert.equal(cases.size,report.cases);
+  validateRecord(controls,'operational');
+  const fixtures=selectCases('operational');
+  let linked=0;
+  for(const [index,row] of controls.rows.entries()){
+   assert.equal(row.status,'ACCEPTED');
+   const {version,build,provisioned}=controls;
+   const item=cases.get([version,build,provisioned.join(','),row.sha256].join('/'));
+   assert.equal(item.status,'ACCEPTED');
+   const text=fixtures[index].text;
+   const alternative=text.replace(/interval 0 timeout 16|interval 5 timeout 0/,'interval 5 timeout 16')
+     .replace(/min-active-members [0-9]+/,'min-active-members 2')
+     .replace(/(rate-limit-(?:src|dst)-mask) [0-9]+/,'$1 32');
+   if(alternative===text){
+    assert.equal(item.rollback,1);
+    continue;
+   }
+   const control=fixtures.findIndex(r=>r.text===alternative);
+   assert.ok(control>=0);
+   assert.equal(item.verdict,'REVIEW');
+   item.guidance.push('Recorded alternative · '+fixtures[control].module+' · rc31-operational #'+control+
+    ' · Accepted by verify-merge with offline rollback. Confirm the changed service behavior before use.');
+   linked++;
+  }
+  assert.equal(linked,29);
+  return {engine:report.engine,topics:report.topics,fields,rows:[...cases.values()]};
+ }finally{db.close()}
+}
+if(import.meta.main)writeFileSync('public/qualification-data.mjs','export default '+JSON.stringify(await snapshot())+';\n');

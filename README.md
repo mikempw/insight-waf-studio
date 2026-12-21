@@ -1,4 +1,6 @@
-# Insight BIG-IP Studio RC.30
+# Insight BIG-IP Studio RC.31 development
+
+Open **Verify changes** and select **Qualification** for recorded appliance outcomes, corrective evidence and offline rollback findings. See the [RC.31 review and release gates](RC31.md).
 
 [Open the RC.30 qualification guide](RC30.md). Run `node test/rc30-coverage.mjs` with Node.js 24 to build the local SQLite ledger and searchable offline report.
 

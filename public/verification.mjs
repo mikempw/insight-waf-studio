@@ -31,6 +31,13 @@ export function verification({$,work,api,secured,host,download}){
   const text=(id,s)=>$(id).textContent=s;
   const mark=(id,s,m='')=>{text(id,s);$(id).dataset.mark=m};
   const pane=id=>{
+    if(id==='vQualification'&&!$('vQualification').childElementCount){
+      const root=$('vQualification');
+      root.textContent='Loading offline evidence...';
+      Promise.all([import('./qualification.mjs'),import('./qualification-data.mjs')])
+        .then(([ui,data])=>ui.dashboard(root,data.default))
+        .catch(()=>{root.textContent='Evidence unavailable. Reopen to retry.'});
+    }
     for(const b of dialog.querySelectorAll('[data-v]')){
       $(b.dataset.v).hidden=b.dataset.v!==id;
       b.setAttribute('aria-pressed',String(b.dataset.v===id));

@@ -459,3 +459,11 @@ body[data-role=analyst] .replayTools,body[data-role=auditor] .replayTools{displa
 .planRow strong{margin-right:auto;overflow-wrap:anywhere}
 
 #flowContent .planRow span{overflow-wrap:anywhere;min-width:0}
+
+#vQualification .qStats{display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:12px;margin:18px 0}
+#vQualification .qStats div{border:1px solid var(--line);padding:12px;border-radius:8px;font-size:13px}
+#vQualification strong{display:block;font-size:24px}
+#vQualification details{overflow-wrap:anywhere;padding:10px 0;border-bottom:1px solid var(--line)}
+#vQualification summary{cursor:pointer;font-weight:600}
+#vQualification .actions{flex-wrap:wrap}
+#vQualification label{min-width:0;flex:1 1 150px}
