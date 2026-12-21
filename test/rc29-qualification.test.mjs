@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
+import {createHash} from 'node:crypto';
+import {commands} from './ltm-transaction.mjs';
 import {prepare} from '../public/change-wizard.mjs';
 import {repairCases} from './ltm-repairs.mjs';
 import {networkCases,isolated,recovery} from './rc29-network.mjs';
@@ -67,6 +69,39 @@ test('isolated network merge, dependency order and flow readiness',async()=>{
    }
  }
 });
+// SHA-256 of LF-joined commands without a final newline. Captured on
+// 17.5.1.6 build 0.0.25 with unchanged scoped fingerprints in all five runs.
+test('native validation-only observations stay bound to the exact transaction scripts',async()=>{
+ const tlsUndo=['ltm virtual /Common/qa_service','ltm pool /Common/qa_pool','ltm node /Common/qa_a','ltm node /Common/qa_b'].map(x=>'delete '+x);
+ for(const [batch,native,sha] of [
+   [[isolated[0]],'CLEAN','e62f730652581ef37d13c1e19961958610e98292e1cda88a563bbecb2e7126c9'],
+   [[isolated[0],recovery.at(-1)],'01070061','012faa015e4432c59fc822d634d7c7198feb85d9c966835a2b33db65c48d2446'],
+   [isolated,'CLEAN','bde5d6b51f8885a4b6b36b1ac63ca3d72c6cef71bf92bb9c986cae688eff2a42'],
+   [[...isolated,...recovery],'01070061','85d3350abed5fb6fa8ff1fe9d92630043de8527a72737dd15c89ff25ad5889c5'],
+   [[...commands,...tlsUndo],'CLEAN','df68963cb3e2d06590a282395cfbcd9dbfec57624cd406c9abd55c7618fe51a0']
+ ]){
+   const change=batch.join('\n');
+   assert.equal(createHash('sha256').update(change).digest('hex'),sha);
+   await context.onmessage({data:{mode:7,strict:true,network:'',base,change,target:network.version}});
+   assert.equal(context.result.status==='PASS',native==='CLEAN');
+   if(native!=='CLEAN'){
+     assert.ok(context.result.findings.some(f=>f.code==='VLAN_BATCH_RECOVERY'&&f.message.includes(native)));
+     assert.equal(context.result.rollback_gate.verified,false);
+   }
+ }
+});
+
+test('separate VLAN recovery restores the baseline in strict mode',async()=>{
+ for(const [setup,undo] of [[[isolated[0]],[recovery.at(-1)]],[isolated,recovery]]){
+   const input={strict:true,base,network:'',change:setup.join('\n'),target:network.version,mode:7};
+   await context.onmessage({data:{...input,mode:8,target:network.version+'\n'+undo.join('\n')}});
+   const accepted=context.result;
+   assert.equal(accepted.status,'PASS',JSON.stringify(accepted).slice(0,350));
+   assert.equal(accepted.manual_rollback.matches_baseline,true);
+   assert.equal(accepted.rollback_gate.verified,true);
+ }
+});
+
 test('sequential recovery restores every interrupted prefix of the isolated lab',async()=>{
  for(let n=1;n<=isolated.length+1;n++){
    const input={operation:'recovery',base,change:isolated.join('\n'),execution:'sequential',target:network.version,strict:true};

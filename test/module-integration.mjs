@@ -14,8 +14,8 @@ import {preflight} from './ve-qualification.mjs';
 
 test('strict Rust baseline and inverse for all attended transaction fixtures',()=>{
  const base='sys global-settings { hostname lab.example.invalid }\n';
- for(const extended of [false,true,'https','isolated']){
-   assert.equal(preflight(base,extended),'REVIEW');
+ for(const extended of [false,true,'https','isolated','vlan']){
+   assert.equal(preflight(base,extended),extended==='vlan'?'READY_FOR_REVIEW':'REVIEW');
    assert.throws(()=>preflight(base+'ltm node /Common/collision { address 192.0.2.7 }\n',extended));
  }
 });

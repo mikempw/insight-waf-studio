@@ -807,6 +807,23 @@ impl<'a> Batch<'a> {
             }
         }
         let mut r = checks::check(state, &changed, &removed, false);
+        // The final graph loses create/delete pairs. On the qualified VE
+        // a tagged VLAN pair failed even with no dependent objects.
+        if release == Some([17, 5, 1, 6]) && self.source == "candidate" {
+            for u in &self.journal {
+                if let Some(vlan) = u.old.as_ref().filter(|o| {
+                    o.kind == "net vlan" && o.fields.contains_key("tag")
+                }) {
+                    if !base.contains_key(&u.key) && self.trace[u.step - 1]["action"] == "delete" {
+                        r.issue(
+                            &u.key, self.source, vlan.line, "VLAN_BATCH_RECOVERY",
+                            "Native validation rejected creation and deletion of a tagged VLAN in one transaction (01070061). Validate setup alone and supply deletion as separate rollback.",
+                            false,
+                        );
+                    }
+                }
+            }
+        }
         // An overwritten reference is no longer visible in the final graph.
         // Keep evidence of targets absent from both the baseline and the batch.
         let known: Set<_> = base

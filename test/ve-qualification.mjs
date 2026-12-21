@@ -22,6 +22,7 @@ const additional=[
  {module:'ltm',task:'Virtual server pool',object:'/Common/studio_rc28_http',value:'/Common/studio_rc28_second'}
 ];
 export function fixturePlan(extended){
+ if(extended==='vlan')return {changes:[{command:isolated[0]}],holds:[]};
  if(extended==='isolated')return {changes:isolated.map(command=>({command})),holds:[]};
  if(extended==='https')return {changes:commands.map(command=>({command})),holds:[]};
  return prepare(extended?[...initial,...additional]:initial);
@@ -32,7 +33,7 @@ const quote=s=>"'"+s.replaceAll("'","'\\''")+"'";
 export function preflight(base,extended){
  const {changes,holds}=fixturePlan(extended);
  const batch=changes.map(c=>c.command).join('\n');
- const undo=extended==='isolated'?recovery.join('\n')+'\n':extended==='https'
+ const undo=extended==='vlan'?recovery.at(-1)+'\n':extended==='isolated'?recovery.join('\n')+'\n':extended==='https'
    ?['ltm virtual /Common/qa_service','ltm pool /Common/qa_pool','ltm node /Common/qa_a','ltm node /Common/qa_b']
      .map(x=>'delete '+x+'\n').join('')
    :[
@@ -58,7 +59,7 @@ export async function qualify(args,script,extended=false){
  const {changes}=fixturePlan(extended);
  const remote=script+`
 [ "$mode" = PTY ] || exit 75
-${extended==='isolated'?'networks=$(tmsh -q -c \'cd /; list net vlan recursive; list net self recursive; list net route recursive\' 2>/dev/null) && [ -z "$networks" ] || exit 76':''}
+${['isolated','vlan'].includes(extended)?'networks=$(tmsh -q -c \'cd /; list net vlan recursive; list net self recursive; list net route recursive\' 2>/dev/null) && [ -z "$networks" ] || exit 76':''}
 ${extended===true?'vlans=$(tmsh -q list net vlan 2>/dev/null) && [ -z "$vlans" ] || exit 76':''}
 scoped_ltm | base64 -w0 || exit 76
 echo
