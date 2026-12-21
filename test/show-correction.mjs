@@ -14,6 +14,9 @@ if(!match||extra.length){
  console.log(reason);
  if(!target){
    console.log('BLOCKED — no safe native validation control');
+ }else if(target.status==='LIVE_ONLY'){
+   console.log('LIVE ONLY - see test/'+target.suite+'.json');
+   console.log('The sandbox required explicit cleanup of two archives. Studio blocks validation and deployment.');
  }else if(target.status==='DISCARDED'){
    console.log(target.suite,'— validated and discarded on the provisioned VE');
    console.log(target.module==='afm'?transactions.afm.join('\n'):'create '+source.text.trim().replace(' { ',' ').replace(' }',''));

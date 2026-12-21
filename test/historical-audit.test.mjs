@@ -16,8 +16,9 @@ test('all historical rejections and warnings retain a control or explicit safety
  assert.equal(rejected.filter(x=>x.target?.status==='DISCARDED').length,8);
  assert.equal(warnings.length,6);
  assert.ok(warnings.every(x=>x.target?.status==='ACCEPTED'));
- assert.deepEqual(audit.filter(x=>!x.target).map(x=>x.source.module+'/'+x.source.index).sort(),
-   ['ilx/0','ilx/0','ilx/1','ilx/2','ilx/2']);
+ assert.deepEqual(rejected.filter(x=>x.target?.status==='LIVE_ONLY').map(x=>x.source.module+'/'+x.source.index).sort(),
+   ['ilx/0','ilx/0','ilx/2','ilx/2']);
+ assert.deepEqual(audit.filter(x=>!x.target).map(x=>x.source.module+'/'+x.source.index),['ilx/1']);
  assert.equal(readFileSync('HISTORICAL-CONTROLS.md','utf8').replaceAll('\r\n','\n'),markdown());
 });
 

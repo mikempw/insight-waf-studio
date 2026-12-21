@@ -2,7 +2,7 @@
 
 Each source and control names its JSON capture in test/, module field and zero-based case index. Repeated observations remain separate. A control may use different provisioning on the same release. See [scope and recovery](RC29.md#historical-rejection-audit) before using these examples.
 
-Rejected inputs include 271 rows with accepted merge controls, eight with discarded transaction controls and four blocked workspace observations. Six warnings have clean controls. One plugin exception remains quarantined.
+Rejected inputs include 271 rows with accepted merge controls, eight with discarded transaction controls and four live-only workspace observations with dry runs blocked. Six warnings have clean controls. One plugin exception remains quarantined.
 
 | Source capture / case / index | Verdict | Corrected capture / case / index | Remedy |
 |---|---|---|---|
@@ -273,8 +273,8 @@ Rejected inputs include 271 rows with accepted merge controls, eight with discar
 | ve-verdicts / gtm / 2 | 01070233 | rc29-dns / dns / 3 | Declare the referenced A pool. |
 | ve-verdicts / gtm / 4 | SYNTAX_REJECTED | rc29-dns-transaction / gtm listener / 0 | Use a GTM listener transaction instead of a merge file. |
 | ve-verdicts / cgnat / 0 | SYNTAX_REJECTED | ve-verdicts / cgnat / 1 | Use a plain CIDR member. |
-| ve-verdicts / ilx / 0 | SYNTAX_REJECTED | BLOCKED | Workspace creation persisted despite discard. Block device validation. |
-| ve-verdicts / ilx / 2 | SYNTAX_REJECTED | BLOCKED | Workspace creation persisted despite discard. Block device validation. |
+| ve-verdicts / ilx / 0 | SYNTAX_REJECTED | rc29-ilx-lifecycle / empty workspace / 0 | Omit the unsupported description. Empty workspace verified live only. File merge and dry run remain blocked. |
+| ve-verdicts / ilx / 2 | SYNTAX_REJECTED | rc29-ilx-lifecycle / empty workspace / 0 | Empty workspace verified live only. File merge and dry run remain blocked. |
 | ve-verdicts / lc / 0 | INPUT_REJECTED | ve-verdicts / lc / 2 | Provide a datacenter and router addresses. |
 | ve-verdicts / lc / 1 | INPUT_REJECTED | ve-verdicts / lc / 2 | Provide a datacenter and router addresses. |
 | ve-verdicts / urldb / 0 | SYNTAX_REJECTED | rc29-historical / urldb / 0 | Disable the named download schedule. |
@@ -293,6 +293,6 @@ Rejected inputs include 271 rows with accepted merge controls, eight with discar
 | ve-enabled / lc / 1 | INPUT_REJECTED | ve-verdicts / lc / 2 | Provide a datacenter and router addresses. |
 | ve-enabled / urldb / 0 | SYNTAX_REJECTED | rc29-historical / urldb / 0 | Disable the named download schedule. |
 | ve-enabled / urldb / 2 | 01070734 | ve-verdicts / urldb / 1 | Add the category display name. |
-| ve-enabled / ilx / 0 | SYNTAX_REJECTED | BLOCKED | Workspace creation persisted despite discard. Block device validation. |
+| ve-enabled / ilx / 0 | SYNTAX_REJECTED | rc29-ilx-lifecycle / empty workspace / 0 | Omit the unsupported description. Empty workspace verified live only. File merge and dry run remain blocked. |
 | ve-enabled / ilx / 1 | INCONCLUSIVE | BLOCKED | Plugin exception quarantined. No replay. |
-| ve-enabled / ilx / 2 | SYNTAX_REJECTED | BLOCKED | Workspace creation persisted despite discard. Block device validation. |
+| ve-enabled / ilx / 2 | SYNTAX_REJECTED | rc29-ilx-lifecycle / empty workspace / 0 | Empty workspace verified live only. File merge and dry run remain blocked. |

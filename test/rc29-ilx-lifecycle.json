@@ -1,0 +1,56 @@
+{
+  "version": "17.5.1.6",
+  "build": "0.0.25",
+  "mode": "attended-workspace-lifecycle",
+  "provisioned": [
+    "asm",
+    "ilx",
+    "ltm"
+  ],
+  "partition": "Common",
+  "workspace": "qa_lx",
+  "emptyWorkspace": true,
+  "pluginCount": 0,
+  "proposalVerified": false,
+  "dryRunSafe": false,
+  "observations": [
+    {
+      "action": "create",
+      "nodeVersion": "6.9.1",
+      "archives": 0
+    },
+    {
+      "action": "modify",
+      "nodeVersion": "0.12.15",
+      "archives": 1
+    },
+    {
+      "action": "undo-modify",
+      "nodeVersion": "6.9.1",
+      "archives": 2,
+      "propertiesMatch": true
+    },
+    {
+      "action": "delete",
+      "nodeVersion": null,
+      "archives": 2
+    },
+    {
+      "action": "undo-delete-empty",
+      "nodeVersion": "6.9.1",
+      "propertiesMatch": true
+    },
+    {
+      "action": "delete-and-clean-owned-archives",
+      "nodeVersion": null,
+      "archives": 0,
+      "configurationMatch": true,
+      "emptyCommonCheck": true
+    }
+  ],
+  "firstRun": {
+    "configurationMatchAfterDelete": true,
+    "remainingArchives": 2,
+    "explicitlyRemoved": 2
+  }
+}

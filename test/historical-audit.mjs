@@ -43,6 +43,20 @@ const txn=name=>{
  else assert.equal(r.component,'gtm listener');
  return {suite:'rc29-'+name,module:r.component??r.module,status:'DISCARDED',index:0};
 };
+function workspaceControl(){
+ const suite='rc29-ilx-lifecycle';
+ const r=load(suite);
+ assert.deepEqual([r.version,r.build,r.mode,r.partition,r.workspace,r.emptyWorkspace,r.pluginCount,
+   r.dryRunSafe,r.proposalVerified],['17.5.1.6','0.0.25','attended-workspace-lifecycle','Common','qa_lx',true,0,false,false]);
+ assert.deepEqual(r.observations.map(x=>[x.action,x.nodeVersion]),[
+   ['create','6.9.1'],['modify','0.12.15'],['undo-modify','6.9.1'],
+   ['delete',null],['undo-delete-empty','6.9.1'],['delete-and-clean-owned-archives',null]
+ ]);
+ const [,,undo,deleted,recreated,final]=r.observations;
+ assert.ok(undo.propertiesMatch&&recreated.propertiesMatch&&deleted.archives===2);
+ assert.ok(final.configurationMatch&&final.emptyCommonCheck&&final.archives===0);
+ return {suite,module:'empty workspace',index:0,status:'LIVE_ONLY'};
+}
 const apm=['Supply bind settings and disable pool use for this single server.','Include the referenced access policy.','Associate the access policy with a profile.','Set webtop-type full.','Supply the bind value locally and disable pool use.','Set webtop-type full.',null,'Disable pool use for a single server.'];
 function remedy(row){
  const {module:m,index:i,suite:s}=row;
@@ -91,7 +105,10 @@ function remedy(row){
  case 'cgnat':return original(1,'Use a plain CIDR member.');
  case 'lc':return original(2,'Provide a datacenter and router addresses.');
  case 'urldb':return i===0?fresh('Disable the named download schedule.'):original(1,'Add the category display name.');
- case 'ilx':return [null,i===1?'Plugin exception quarantined. No replay.':'Workspace creation persisted despite discard. Block device validation.'];
+ case 'ilx':
+   if(i===1)return [null,'Plugin exception quarantined. No replay.'];
+   assert.ok(i===0||i===2);
+   return [workspaceControl(),(i===0?'Omit the unsupported description. ':'')+'Empty workspace verified live only. File merge and dry run remain blocked.'];
  default:throw Error('Unmapped '+s+' '+m);
  }
 }
@@ -99,7 +116,7 @@ export const audit=rows.filter(r=>r.status!=='ACCEPTED').map(source=>{
  const [target,reason]=remedy(source);
  assert.ok(reason);
  if(target){
-   assert.ok(['ACCEPTED','DISCARDED'].includes(target.status));
+   assert.ok(['ACCEPTED','DISCARDED','LIVE_ONLY'].includes(target.status));
    if(target.status==='ACCEPTED')assert.notEqual(hash(source),hash(target));
  }else assert.equal(source.module,'ilx');
  return {source,target,reason};
@@ -110,7 +127,7 @@ export const markdown=()=>[
  '',
  'Each source and control names its JSON capture in test/, module field and zero-based case index. Repeated observations remain separate. A control may use different provisioning on the same release. See [scope and recovery](RC29.md#historical-rejection-audit) before using these examples.',
  '',
- 'Rejected inputs include 271 rows with accepted merge controls, eight with discarded transaction controls and four blocked workspace observations. Six warnings have clean controls. One plugin exception remains quarantined.',
+ 'Rejected inputs include 271 rows with accepted merge controls, eight with discarded transaction controls and four live-only workspace observations with dry runs blocked. Six warnings have clean controls. One plugin exception remains quarantined.',
  '',
  '| Source capture / case / index | Verdict | Corrected capture / case / index | Remedy |',
  '|---|---|---|---|',...audit.map(({source,target,reason})=>
