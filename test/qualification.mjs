@@ -1,3 +1,4 @@
+import {actionFor} from './qualification-actions.mjs';
 import {DatabaseSync} from 'node:sqlite';
 import {writeFileSync} from 'node:fs';
 import assert from 'node:assert/strict';
@@ -24,9 +25,22 @@ export async function snapshot(){
  const db=new DatabaseSync(':memory:');
  try{
   const guidance=new Map();
-  const report=await refresh(db,(id,findings)=>{
+  const report=await refresh(db,(id,findings,coverage)=>{
    const reasons=findings.filter(f=>f.code!=='ROLLBACK_REQUIRED');
    assert.ok(reasons.length,'Missing review rationale for '+id);
+   for(const finding of reasons.filter(f=>f.code==='OPAQUE')){
+    finding.remediation=actionFor(finding.object);
+    assert.ok(finding.remediation,'Unclassified opaque review for '+finding.object);
+   }
+   if(reasons.some(f=>f.code==='STRICT_COVERAGE')){
+    assert.ok(coverage?.gaps?.length);
+    for(const gap of coverage.gaps){
+     const message=gap.kind==='asm policy'
+       ?'The ASM declaration has partial coverage. Inspect the exported WAF policy, activation, enforcement mode and recovery copy before attaching it.'
+       :'Review '+gap.kind+' with its referenced objects and recovery data.';
+     reasons.push({object:gap.object,message});
+    }
+   }
    guidance.set(id,[...new Set(reasons.map(f=>[f.object,f.message,f.remediation].filter(Boolean).join(' · ')))]);
   });
   const fields={};

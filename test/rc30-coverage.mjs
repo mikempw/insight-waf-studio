@@ -113,7 +113,7 @@ export async function refresh(db,onReview){
      await ctx.onmessage({data:{mode:1,strict:true,base:'sys global-settings { hostname lab.example.invalid }\n',network:'',change:text,target:version}});
      const r=ctx.result;
      assert.equal(r.native_verified,false);
-     if(row.status==='ACCEPTED'&&r.status==='REVIEW')onReview?.(k,r.findings);
+     if(row.status==='ACCEPTED'&&r.status==='REVIEW')onReview?.(k,r.findings,r.coverage);
      const rollback=r.rollback_gate?.verified===true&&r.generated_rollback?.matches_baseline===true;
      run('INSERT OR REPLACE INTO replay VALUES (?,?,?,?,?)',engine,k,r.status,Number(rollback),JSON.stringify([...new Set(r.findings.map(f=>f.code))]));
    }

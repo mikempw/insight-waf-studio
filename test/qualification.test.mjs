@@ -9,6 +9,9 @@ test('published qualification matches current pinned corpus and worker',async()=
  assert.equal(data.rows.flatMap(r=>r.sources).length,1375);
  const review=data.rows.filter(r=>r.status==='ACCEPTED'&&r.verdict==='REVIEW');
  assert.equal(review.length,331);
+ const partial=review.filter(row=>row.findings.includes('STRICT_COVERAGE'));
+ assert.equal(partial.length,14);
+ assert.ok(partial.every(row=>row.guidance.some(g=>g.includes('asm policy /')&&g.includes('recovery copy'))));
  for(const row of review){
   assert.ok(row.guidance.length&&row.guidance.every(Boolean));
   assert.equal(row.rollback,0);
