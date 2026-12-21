@@ -653,6 +653,17 @@ pub fn check(state: &Db, changed: &Set<String>, removed: &Set<String>, all: bool
                 if let Some(x) = lookup.get(&refkey) {
                     refkey = x.to_string()
                 }
+                if kind == "ltm profile" && !stock(kind, name) && !state.contains_key(&refkey) {
+                    let access = format!("apm profile access {name}");
+                    if state.contains_key(&access) {
+                        if active {
+                            r.issue(k,f.source,line,"ACCESS_PROFILE_REVIEW","Access profile found. Verify its policy, logging and provisioning on the target.",false);
+                        }
+                        refkey = access;
+                    } else if removed.contains(&access) {
+                        refkey = access;
+                    }
+                }
                 let gone = removed.contains(&refkey) || removed_types.contains(&refkey);
                 if name.len() > 512 || !absolute(name) {
                     if active {

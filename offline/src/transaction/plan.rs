@@ -213,6 +213,11 @@ fn render(base: &Db, state: &Db, keys: &[String]) -> ResultText<String> {
             "ltm snatpool"=>2,"ltm snat-translation"=>1,
             "ltm persistence source-addr"|"ltm persistence cookie" if new.is_some()=>1,
             "ltm snat" if old.is_none()=>3,
+            // Delete a newly created HTTPS monitor after its referring pools and nodes.
+            // Do not infer how to recreate or edit an existing monitor.
+            "ltm monitor https" if old.is_none()
+                && obj.fields.get("defaults-from").and_then(Field::val)==Some("/Common/https")
+                && obj.fields.keys().all(|k| matches!(*k,"defaults-from"|"interval"|"timeout"))=>0,
             "net vlan"=>0,"ltm node"=>1,"ltm pool"=>2,"ltm virtual"=>3,
             "ltm profile http"|"ltm profile tcp" if old.is_some()&&new.is_some()=>1,
             _=>return Err("Rollback generation is unavailable for one or more changed object types. Supply your own rollback commands.")

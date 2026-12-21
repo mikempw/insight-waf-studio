@@ -96,3 +96,33 @@ fn reject_reserved_policy_rule_on_the_observed_release() {
             .contains("POLICY_RULE_NAME"));
     }
 }
+
+#[test]
+fn monitor_recovery_deletes_consumers_first() {
+    let monitor = "ltm monitor https /Common/customer_check { defaults-from /Common/https interval 5 timeout 16 }\n";
+    let body = format!("{monitor}ltm pool /Common/backend {{ monitor /Common/customer_check }}\n");
+    let r = analyze("merge", BASE, &body, "", "17.5.1.6", 0);
+    assert_eq!(
+        r["generated_rollback"]["script"],
+        "delete ltm pool /Common/backend\ndelete ltm monitor https /Common/customer_check\n"
+    );
+    assert_eq!(r["rollback_gate"]["verified"], true);
+    let existing = analyze(
+        "merge",
+        monitor,
+        &monitor.replace("16", "31"),
+        "",
+        "17.5.1.6",
+        0,
+    );
+    assert_ne!(existing["rollback_gate"]["verified"], true);
+    let custom = analyze(
+        "merge",
+        BASE,
+        &body.replace("/Common/https", "/Common/parent"),
+        "",
+        "17.5.1.6",
+        0,
+    );
+    assert_ne!(custom["rollback_gate"]["verified"], true);
+}
