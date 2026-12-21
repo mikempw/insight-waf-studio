@@ -11,6 +11,7 @@ const [account,host,pins,confirm]=process.argv.slice(2);
 const observe='Observe fixed synthetic verify-merge outcomes on a standalone baseline.';
 const scopes=[
  ['observe-dns-transaction','observe_dns_transaction','Validate and discard a fixed GTM listener on the provisioned standalone DNS lab.','dns-transaction'],
+ ['inspect-ilx-empty','inspect_ilx_empty','Read-only check for leftover workspaces, archives and plugins in the empty Common lab.','ilx-empty'],
  ['observe-afm','observe_afm','Validate and discard the fixed AFM address list and its consuming rule.','history-transaction','afm'],
  ['observe-historical','observe_historical',observe,'capture','historical'],
  ['observe-dns','observe_dns',observe,'capture','dns'],
@@ -54,6 +55,12 @@ function probe(){
  const args=['-T','-F','/dev/null','-oGlobalKnownHostsFile=/dev/null','-oStrictHostKeyChecking=yes','-oUpdateHostKeys=no',
   '-oUserKnownHostsFile='+pins,'-oNumberOfPasswordPrompts=1','-oPreferredAuthentications=keyboard-interactive',
   '--',account+'@'+host];
+ if(operation==='ilx-empty'){
+   const input=['../offline/src/probe.sh','ve-ilx-empty.sh'].map(file=>readFileSync(new URL(file,import.meta.url),'utf8')).join('\n').replaceAll('\r\n','\n');
+   const r=spawnSync('/usr/bin/ssh',[...args,'bash -s'],{input,encoding:'utf8',timeout:90000,maxBuffer:4096,stdio:['pipe','pipe','inherit']});
+   if(r.status!==0||r.stdout!=='EMPTY_COMMON\n')throw Error();
+   return {result:'INSPECTED',partition:'Common',empty:true,unchanged:true,proposalVerified:false};
+ }
  if(operation==='history-transaction'){
    const commands=transactions[selection];
    if(selection!=='afm'||!commands||commands.some(c=>!/^create security firewall (address-list|rule-list) [a-zA-Z0-9_./ {}-]+$/.test(c)))throw Error();
