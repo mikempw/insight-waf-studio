@@ -1,3 +1,4 @@
+import {matrix} from './rc30-virtual.mjs';
 import {dnsFixtures} from './ve-corpus.mjs';
 // Run on Linux after installing the locked CLI per START-HERE.md.
 import test from 'node:test';
@@ -43,7 +44,7 @@ test('locked Rust CLI matches the browser model for all LTM service fixtures',as
  const file=join(folder,'base.conf');
  try{
    writeFileSync(file,base,{mode:0o600});
-   for(const {module,text} of [...serviceCases,...variantCases,...webCases,...repairCases,...rc29Cases,...networkCases,...poolCases,...listenerCases,...plain.cases,...bound.cases,...buildAccess(repairCases,s=>s).cases,...dnsFixtures()]){
+   for(const {module,text} of [...serviceCases,...variantCases,...webCases,...repairCases,...rc29Cases,...networkCases,...poolCases,...listenerCases,...plain.cases,...bound.cases,...buildAccess(repairCases,s=>s).cases,...dnsFixtures(),...matrix]){
      const target='17.5.1.6';
      const candidate=join(folder,'candidate.conf');
      writeFileSync(candidate,text,{mode:0o600});
