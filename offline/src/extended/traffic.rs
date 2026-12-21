@@ -397,7 +397,20 @@ impl Scan<'_, '_> {
             let Some(o) = self.state.get(&key) else {
                 continue;
             };
-            if list(o, "controls").iter().any(|t| t.word == "asm")
+            let asm = list(o, "controls").iter().any(|t| t.word == "asm");
+            if asm
+                && list(o, "requires").iter().any(|t| t.word == "http")
+                && !self.has_http_profile(i.o)
+            {
+                self.emit(
+                    i,
+                    "profiles",
+                    "ASM_HTTP_REQUIRED",
+                    "The attached ASM policy requires HTTP. Attach an HTTP profile alongside websecurity.",
+                    false,
+                );
+            }
+            if asm
                 && !pairs(list(i.o, "profiles")).any(|(t, _)| {
                     t.word == "/Common/websecurity"
                         || self
@@ -472,14 +485,7 @@ impl Scan<'_, '_> {
             cookie |= (t.word == "/Common/cookie" || self.state.contains_key(&key))
                 && (i.active || self.changed.contains(&key))
         }
-        if cookie
-            && !pairs(list(o, "profiles")).any(|(p, _)| {
-                p.word == "/Common/http"
-                    || self
-                        .state
-                        .contains_key(&format!("ltm profile http {}", p.word))
-            })
-        {
+        if cookie && !self.has_http_profile(o) {
             self.emit(
                 i,
                 "persist",
@@ -488,5 +494,11 @@ impl Scan<'_, '_> {
                 false,
             )
         }
+    }
+    fn has_http_profile(&self, o: &Obj) -> bool {
+        pairs(list(o, "profiles")).any(|(p, _)| {
+            p.word == "/Common/http"
+                || self.state.contains_key(&format!("ltm profile http {}", p.word))
+        })
     }
 }

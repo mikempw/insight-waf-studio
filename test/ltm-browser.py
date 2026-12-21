@@ -14,6 +14,7 @@ assets = {
     "/combinations.mjs": ("application/javascript", (root / "test/rc29-combinations.mjs").read_text()),
     "/listeners.mjs": ("application/javascript", (root / "test/rc29-listeners.mjs").read_text()),
     "/pools.mjs": ("application/javascript", (root / "test/rc29-pools.mjs").read_text()),
+    "/associations.mjs": ("application/javascript", (root / "test/rc29-associations.mjs").read_text()),
     "/network.mjs": ("application/javascript", (root / "test/rc29-topology.mjs").read_text()),
     "/cases.mjs": ("application/javascript", (root / "test/ltm-inputs.mjs").read_text()),
 }
@@ -21,7 +22,7 @@ records = [row for name in ["verdicts", "variants", "web", "corrected"]
            for row in json.loads((root / f"test/ltm-{name}.json").read_text())["rows"]]
 
 
-for name in ["results", "network", "pools", "listeners", "plain"]:
+for name in ["results", "network", "pools", "listeners", "plain", "bound"]:
     records.extend(json.loads((root / f"test/rc29-{name}.json").read_text())["rows"])
 
 
@@ -53,7 +54,9 @@ with sync_playwright() as pw:
       const {listenerCases}=buildListeners(serviceCases,s=>s);
       const {buildCombinations}=await import('/combinations.mjs');
       const plain=buildCombinations(serviceCases,s=>s);
-      const all=[...serviceCases,...variantCases,...webCases,...repairCases,...rc29Cases,...networkCases,...poolCases,...listenerCases,...plain.cases];
+      const {buildAssociations}=await import('/associations.mjs');
+      const bound=buildAssociations(plain,s=>s);
+      const all=[...serviceCases,...variantCases,...webCases,...repairCases,...rc29Cases,...networkCases,...poolCases,...listenerCases,...plain.cases,...bound.cases];
       if(all.length!==rows.length)throw Error('Incomplete inventory');
       const worker=new Worker('/worker.js');
       const counts={rc29:{PASS:0,REVIEW:0,FAIL:0},original:{PASS:0,REVIEW:0,FAIL:0},corrected:{PASS:0,REVIEW:0,FAIL:0}};

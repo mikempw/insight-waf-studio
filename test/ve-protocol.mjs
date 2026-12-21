@@ -9,6 +9,7 @@ import {qualify} from './ve-qualification.mjs';
 const [account,host,pins,confirm]=process.argv.slice(2);
 const observe='Observe fixed synthetic verify-merge outcomes on a standalone baseline.';
 const scopes=[
+ ['observe-ltm-bound','observe_ltm_bound',observe,'capture','bound'],
  ['observe-asm-lab','observe_asm_lab',observe,'capture','asm-lab'],
  ['validate-dual','validate_dual','Validate and discard a fixed two-network HTTP service with explicit VLAN membership.','transaction','dual'],
  ['inspect-runtime','inspect_runtime','Count standalone data links, service objects and failover prerequisites.','readiness'],

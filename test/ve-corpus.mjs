@@ -1,7 +1,7 @@
 // Recheck the fixed baseline corpus on an attended standalone VE. Never apply it.
 import {stages,rollback,declaration} from './rc29-asm-lab.mjs';
 import {networkCases,networkDigest} from './rc29-network.mjs';
-import {plain,rc29Cases,rc29Digest,poolCases,poolDigest,listenerCases,listenerDigest} from './rc29-service.mjs';
+import {bound,plain,rc29Cases,rc29Digest,poolCases,poolDigest,listenerCases,listenerDigest} from './rc29-service.mjs';
 import {repairCases,repairDigest} from './ltm-repairs.mjs';
 import {serviceCases,serviceDigest,variantCases,variantDigest,webCases,webDigest} from './ltm-service.mjs';
 import {createHash} from 'node:crypto';
@@ -25,6 +25,10 @@ function selectCases(ltm){
    if(digest(JSON.stringify([stages,rollback,declaration]))!=='31d4c8538ac14f7881cb46aec4a39ff37d4fec460e7ce8b70bbc22c9fad63ec7')throw Error('Review fixture');
    return [declaration.replace(' /Common/websecurity { context all }',''),declaration]
      .map((text,index)=>({text,module:'asm-lab',index,sha256:digest(text)}));
+ }
+ if(ltm==='bound'){
+   if(bound.digest!=='36665e5b1b0df9eb4254d42b5141158e531d26e6dc1a1e56445b8679ac9c5d88')throw Error('Review bound cases first');
+   return bound.cases;
  }
  if(ltm==='plain'){
    if(plain.digest!=='f8f41363788d6efe910401195c20b4f40c0d529a2b16d4b7a5c2e1f52018c8d5')throw Error('Review plain cases first');

@@ -10,3 +10,5 @@ import {buildListeners} from './rc29-listeners.mjs';
 export const {listenerCases,listenerDigest}=buildListeners(serviceCases,digest);
 import {buildCombinations} from './rc29-combinations.mjs';
 export const plain=buildCombinations(serviceCases,digest);
+import {buildAssociations} from './rc29-associations.mjs';
+export const bound=buildAssociations(plain,digest);
