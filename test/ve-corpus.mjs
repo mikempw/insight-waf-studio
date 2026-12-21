@@ -1,4 +1,5 @@
 // Recheck the fixed baseline corpus on an attended standalone VE. Never apply it.
+import {matrix,pin} from './rc30-virtual.mjs';
 import {historical} from './rc29-historical.mjs';
 import {buildDns} from './rc29-dns.mjs';
 import {apmControls} from './rc29-apm-controls.mjs';
@@ -36,6 +37,10 @@ export function dnsFixtures(){
 
 export function selectCases(ltm){
  if(!ltm)return cases;
+ if(ltm==='virtual-https'){
+   if(pin!=='4b5ddd51c7c77b28b70acd9e7f9b9ac92e37e9509c5b60e4ceb594ee787858aa')throw Error('Review HTTPS matrix');
+   return matrix;
+ }
  if(ltm==='historical'){
    const rows=historical(digest);
    if(digest(JSON.stringify(rows))!=='4f8abf621f98543ac5e61b350c34b05fdfd60af45730fc967a8fca1473e98357')throw Error('Review historical repairs');
@@ -170,7 +175,7 @@ check_case() {
  printf '%s %s %s\\n' "$1" "$rc" "$result"
 }
 `+cases.map(c=>"check_case "+c.sha256+" '"+c.text+"'").join('\n')+'\necho UNCHANGED\n';
- const r=spawnSync('/usr/bin/ssh',[...args,'bash -s'],{input,encoding:'utf8',timeout:360000,maxBuffer:16384,stdio:['pipe','pipe','inherit']});
+ const r=spawnSync('/usr/bin/ssh',[...args,'bash -s'],{input,encoding:'utf8',timeout:ltm==='virtual-https'?900000:360000,maxBuffer:32768,stdio:['pipe','pipe','inherit']});
  if(r.status!==0)throw Error('Capture failed');
  return parseCorpus(r.stdout,ltm);
 }

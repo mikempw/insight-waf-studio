@@ -10,6 +10,8 @@ import {qualify} from './ve-qualification.mjs';
 const [account,host,pins,confirm]=process.argv.slice(2);
 const observe='Observe fixed synthetic verify-merge outcomes on a standalone baseline.';
 const scopes=[
+ ['inspect-help','inspect_help','Inventory TMSH help topics and candidate fields on a standalone lab.','catalog'],
+ ['observe-virtual-https','observe_virtual_https',observe,'capture','virtual-https'],
  ['observe-dns-transaction','observe_dns_transaction','Validate and discard a fixed GTM listener on the provisioned standalone DNS lab.','dns-transaction'],
  ['inspect-ilx-empty','inspect_ilx_empty','Read-only check for leftover workspaces, archives and plugins in the empty Common lab.','ilx-empty'],
  ['observe-afm','observe_afm','Validate and discard the fixed AFM address list and its consuming rule.','history-transaction','afm'],
@@ -93,6 +95,7 @@ interactive_check 'create gtm listener /Common/qa_dns_listener address 198.51.10
    return {result:'OBSERVED',version:'17.5.1.6',build:'0.0.25',mode:'transaction-validate-only',
      component:'gtm listener',discarded:true,unchanged:true,proposalVerified:false};
  }
+ if(operation==='catalog')return import('./rc30-catalog.mjs').then(m=>m.discover(args));
  if(operation==='capture')return import('./ve-corpus.mjs').then(m=>m.recheck(args,selection));
  if(operation==='inventory'||operation==='readiness'){
    const input=['../offline/src/probe.sh',operation==='readiness'?'ve-readiness.sh':'ve-modules.sh'].map(file=>readFileSync(new URL(file,import.meta.url),'utf8')).join('\n').replaceAll('\r\n','\n');

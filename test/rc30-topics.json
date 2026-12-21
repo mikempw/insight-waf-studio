@@ -1,0 +1,8855 @@
+{
+ "result": "INSPECTED",
+ "unchanged": true,
+ "proposalVerified": false,
+ "version": "17.5.1.6",
+ "build": "0.0.25",
+ "topics": {
+  "analytics global-settings": {},
+  "analytics report": {},
+  "analytics gui-widget": {},
+  "analytics uri-type": {
+   "name": []
+  },
+  "analytics predefined-report": {},
+  "analytics application-security report": {},
+  "analytics application-security scheduled-report": {
+   "email-addresses": [],
+   "first-time": [],
+   "frequency": [
+    "every-6-hours",
+    "every-12-hours",
+    "every-24-hours",
+    "every-week",
+    "every-month"
+   ],
+   "include-total": [
+    "enabled",
+    "disabled"
+   ],
+   "multi-leveled-report": [],
+   "predefined-report-name": [],
+   "smtp-config": [],
+   "device-group": []
+  },
+  "analytics application-security-anomalies report": {},
+  "analytics application-security-anomalies scheduled-report": {
+   "email-addresses": [],
+   "first-time": [],
+   "frequency": [
+    "every-6-hours",
+    "every-12-hours",
+    "every-24-hours",
+    "every-week",
+    "every-month"
+   ],
+   "include-total": [
+    "enabled",
+    "disabled"
+   ],
+   "multi-leveled-report": [],
+   "predefined-report-name": [],
+   "smtp-config": [],
+   "device-group": []
+  },
+  "analytics application-security-incidents report": {},
+  "analytics application-security-network report": {},
+  "analytics application-security-network scheduled-report": {
+   "email-addresses": [],
+   "first-time": [],
+   "frequency": [
+    "every-6-hours",
+    "every-12-hours",
+    "every-24-hours",
+    "every-week",
+    "every-month"
+   ],
+   "include-total": [
+    "enabled",
+    "disabled"
+   ],
+   "multi-leveled-report": [],
+   "predefined-report-name": [],
+   "smtp-config": [],
+   "device-group": []
+  },
+  "analytics asm-bypass report": {},
+  "analytics asm-bypass scheduled-report": {
+   "email-addresses": [],
+   "first-time": [],
+   "frequency": [
+    "every-6-hours",
+    "every-12-hours",
+    "every-24-hours",
+    "every-week",
+    "every-month"
+   ],
+   "include-total": [
+    "enabled",
+    "disabled"
+   ],
+   "multi-leveled-report": [],
+   "predefined-report-name": [],
+   "smtp-config": [],
+   "device-group": []
+  },
+  "analytics asm-cpu report": {},
+  "analytics asm-cpu scheduled-report": {
+   "email-addresses": [],
+   "first-time": [],
+   "frequency": [
+    "every-6-hours",
+    "every-12-hours",
+    "every-24-hours",
+    "every-week",
+    "every-month"
+   ],
+   "include-total": [
+    "enabled",
+    "disabled"
+   ],
+   "multi-leveled-report": [],
+   "predefined-report-name": [],
+   "smtp-config": [],
+   "device-group": []
+  },
+  "analytics asm-enforced-entities report": {},
+  "analytics asm-learning-suggestions report": {},
+  "analytics asm-memory report": {},
+  "analytics asm-memory scheduled-report": {
+   "email-addresses": [],
+   "first-time": [],
+   "frequency": [
+    "every-6-hours",
+    "every-12-hours",
+    "every-24-hours",
+    "every-week",
+    "every-month"
+   ],
+   "include-total": [
+    "enabled",
+    "disabled"
+   ],
+   "multi-leveled-report": [],
+   "predefined-report-name": [],
+   "smtp-config": [],
+   "device-group": []
+  },
+  "analytics asm-policy-changes report": {},
+  "analytics asm-violation report": {},
+  "analytics asm-violation scheduled-report": {
+   "email-addresses": [],
+   "first-time": [],
+   "frequency": [
+    "every-6-hours",
+    "every-12-hours",
+    "every-24-hours",
+    "every-week",
+    "every-month"
+   ],
+   "include-total": [
+    "enabled",
+    "disabled"
+   ],
+   "multi-leveled-report": [],
+   "predefined-report-name": [],
+   "smtp-config": [],
+   "device-group": []
+  },
+  "analytics bot-defense-event report": {},
+  "analytics cpu report": {},
+  "analytics cpu scheduled-report": {
+   "email-addresses": [],
+   "first-time": [],
+   "frequency": [
+    "every-6-hours",
+    "every-12-hours",
+    "every-24-hours",
+    "every-week",
+    "every-month"
+   ],
+   "include-total": [
+    "enabled",
+    "disabled"
+   ],
+   "multi-leveled-report": [],
+   "predefined-report-name": [],
+   "smtp-config": [],
+   "device-group": []
+  },
+  "analytics disk-info report": {},
+  "analytics disk-info scheduled-report": {
+   "email-addresses": [],
+   "first-time": [],
+   "frequency": [
+    "every-6-hours",
+    "every-12-hours",
+    "every-24-hours",
+    "every-week",
+    "every-month"
+   ],
+   "include-total": [
+    "enabled",
+    "disabled"
+   ],
+   "multi-leveled-report": [],
+   "predefined-report-name": [],
+   "smtp-config": [],
+   "device-group": []
+  },
+  "analytics dos-l7 report": {},
+  "analytics dos-vis-attacks report": {},
+  "analytics dos-vis-common report": {},
+  "analytics dos-vis-vips report": {},
+  "analytics http report": {},
+  "analytics http scheduled-report": {
+   "email-addresses": [],
+   "first-time": [],
+   "frequency": [
+    "every-6-hours",
+    "every-12-hours",
+    "every-24-hours",
+    "every-week",
+    "every-month"
+   ],
+   "include-total": [
+    "enabled",
+    "disabled"
+   ],
+   "multi-leveled-report": [],
+   "predefined-report-name": [],
+   "smtp-config": [],
+   "device-group": []
+  },
+  "analytics memory report": {},
+  "analytics memory scheduled-report": {
+   "email-addresses": [],
+   "first-time": [],
+   "frequency": [
+    "every-6-hours",
+    "every-12-hours",
+    "every-24-hours",
+    "every-week",
+    "every-month"
+   ],
+   "include-total": [
+    "enabled",
+    "disabled"
+   ],
+   "multi-leveled-report": [],
+   "predefined-report-name": [],
+   "smtp-config": [],
+   "device-group": []
+  },
+  "analytics protocol-security report": {},
+  "analytics protocol-security scheduled-report": {
+   "email-addresses": [],
+   "first-time": [],
+   "frequency": [
+    "every-6-hours",
+    "every-12-hours",
+    "every-24-hours",
+    "every-week",
+    "every-month"
+   ],
+   "include-total": [
+    "enabled",
+    "disabled"
+   ],
+   "multi-leveled-report": [],
+   "predefined-report-name": [],
+   "smtp-config": [],
+   "device-group": []
+  },
+  "analytics system-monitor report": {},
+  "analytics tcp report": {},
+  "analytics tcp scheduled-report": {
+   "email-addresses": [],
+   "first-time": [],
+   "frequency": [
+    "every-6-hours",
+    "every-12-hours",
+    "every-24-hours",
+    "every-week",
+    "every-month"
+   ],
+   "include-total": [
+    "enabled",
+    "disabled"
+   ],
+   "multi-leveled-report": [],
+   "predefined-report-name": [],
+   "smtp-config": [],
+   "device-group": []
+  },
+  "analytics virtual report": {},
+  "analytics virtual scheduled-report": {
+   "email-addresses": [],
+   "first-time": [],
+   "frequency": [
+    "every-6-hours",
+    "every-12-hours",
+    "every-24-hours",
+    "every-week",
+    "every-month"
+   ],
+   "include-total": [
+    "enabled",
+    "disabled"
+   ],
+   "multi-leveled-report": [],
+   "predefined-report-name": [],
+   "smtp-config": [],
+   "device-group": []
+  },
+  "api-protection rate-limiting-config": {},
+  "api-protection response": {
+   "all-properties": [],
+   "non-default-properties": [],
+   "one-line": []
+  },
+  "api-protection rate-limiting-key": {},
+  "api-protection server": {
+   "all-properties": [],
+   "non-default-properties": [],
+   "one-line": []
+  },
+  "api-protection profile apiprotection": {
+   "access-profile": [],
+   "app-service": [],
+   "default-response": [],
+   "default-server": [],
+   "defaults-from": [],
+   "description": [],
+   "dns-mode": [],
+   "dns-resolver": [],
+   "last-generated-path-id": [],
+   "max-concurrent-subsessions": [],
+   "openapi-version": [],
+   "paths": [],
+   "per-request-policy": [],
+   "responses": [],
+   "servers": [],
+   "use-pool": [
+    "false",
+    "true"
+   ]
+  },
+  "asm device-sync": {},
+  "asm predefined-policy": {},
+  "asm health-alerts": {},
+  "asm response-code": {},
+  "asm http-method": {},
+  "asm virtual": {},
+  "asm httpclass-asm": {
+   "active-policy-name": [],
+   "app-service": [],
+   "language": [],
+   "predefined-policy": []
+  },
+  "asm webapp-language": {},
+  "asm policy": {
+   "app-service": [],
+   "blocking-mode": [
+    "enabled",
+    "disabled"
+   ],
+   "description": [],
+   "encoding": [],
+   "policy-builder": [
+    "enabled",
+    "disabled"
+   ],
+   "policy-template": [],
+   "policy-type": [
+    "security",
+    "parent"
+   ],
+   "parent-policy": []
+  },
+  "auth cert-ldap": {
+   "bind-dn": [],
+   "bind-pw": [],
+   "bind-timeout": [],
+   "check-host-attr": [
+    "disabled",
+    "enabled"
+   ],
+   "check-roles-group": [
+    "disabled",
+    "enabled"
+   ],
+   "debug": [
+    "disabled",
+    "enabled"
+   ],
+   "description": [],
+   "filter": [],
+   "idle-timeout": [],
+   "ignore-auth-info-unavail": [
+    "no",
+    "yes"
+   ],
+   "ignore-unknown-user": [
+    "disabled",
+    "enabled"
+   ],
+   "login-attribute": [],
+   "login-filter": [],
+   "login-name": [],
+   "port": [],
+   "referrals": [
+    "no",
+    "yes"
+   ],
+   "scope": [
+    "base",
+    "one",
+    "sub"
+   ],
+   "search-base-dn": [],
+   "search-timeout": [],
+   "servers": [],
+   "ssl": [
+    "disabled",
+    "enabled"
+   ],
+   "ssl-ca-cert-file": [],
+   "ssl-check-peer": [
+    "disabled",
+    "enabled"
+   ],
+   "ssl-ciphers": [],
+   "ssl-client-cert": [],
+   "ssl-client-key": [],
+   "ssl-cname-field": [],
+   "ssl-cname-otheroid": [],
+   "sso": [
+    "on",
+    "off"
+   ],
+   "version": [],
+   "warnings": [
+    "disabled",
+    "enabled"
+   ]
+  },
+  "auth radius-server": {
+   "app-service": [],
+   "description": [],
+   "port": [],
+   "secret": [],
+   "server": [],
+   "timeout": []
+  },
+  "auth ldap": {
+   "bind-dn": [],
+   "bind-pw": [],
+   "bind-timeout": [],
+   "check-host-attr": [
+    "disabled",
+    "enabled"
+   ],
+   "check-roles-group": [
+    "disabled",
+    "enabled"
+   ],
+   "debug": [
+    "disabled",
+    "enabled"
+   ],
+   "description": [],
+   "filter": [],
+   "group-dn": [],
+   "group-member-attr": [],
+   "idle-timeout": [],
+   "ignore-auth-info-unavail": [
+    "no",
+    "yes"
+   ],
+   "ignore-unknown-user": [
+    "disabled",
+    "enabled"
+   ],
+   "include": [],
+   "login-attribute": [],
+   "port": [],
+   "referrals": [
+    "no",
+    "yes"
+   ],
+   "scope": [
+    "base",
+    "one",
+    "sub"
+   ],
+   "search-base-dn": [],
+   "search-timeout": [],
+   "servers": [],
+   "ssl": [
+    "disabled",
+    "enabled"
+   ],
+   "ssl-ca-cert-file": [],
+   "ssl-check-peer": [
+    "disabled",
+    "enabled"
+   ],
+   "ssl-ciphers": [],
+   "ssl-client-cert": [],
+   "ssl-client-key": [],
+   "user-template": [],
+   "version": [],
+   "warnings": [
+    "disabled",
+    "enabled"
+   ]
+  },
+  "auth remote-role": {
+   "description": [],
+   "role-info": []
+  },
+  "auth login-failures": {
+   "username": []
+  },
+  "auth remote-user": {
+   "default-partition": [],
+   "default-role": [],
+   "description": [],
+   "remote-console-access": [
+    "disabled",
+    "tmsh"
+   ]
+  },
+  "auth partition": {
+   "default-route-domain": [],
+   "description": []
+  },
+  "auth source": {
+   "type": [
+    "active-directory",
+    "ldap",
+    "local",
+    "radius",
+    "tacacs",
+    "cert-ldap",
+    "apm-auth"
+   ],
+   "fallback": [
+    "true",
+    "false"
+   ]
+  },
+  "auth password": {},
+  "auth tacacs": {
+   "accounting": [
+    "send-to-first-server",
+    "send-to-all-servers"
+   ],
+   "app-service": [],
+   "authentication": [
+    "use-first-server",
+    "use-all-servers"
+   ],
+   "debug": [
+    "disabled",
+    "enabled"
+   ],
+   "description": [],
+   "encryption": [
+    "disabled",
+    "enabled"
+   ],
+   "protocol": [],
+   "secret": [],
+   "servers": [],
+   "service": [],
+   "timeout": []
+  },
+  "auth password-policy": {
+   "expiration-warning": [],
+   "max-duration": [],
+   "max-login-failures": [],
+   "min-duration": [],
+   "minimum-length": [],
+   "password-memory": [],
+   "policy-enforcement": [
+    "disabled",
+    "enabled"
+   ],
+   "required-lowercase": [],
+   "required-numeric": [],
+   "required-special": [],
+   "required-uppercase": [],
+   "lockout-duration": []
+  },
+  "auth user": {
+   "description": [],
+   "partition-access": [],
+   "password": [],
+   "prompt-for-password": [],
+   "shell": [],
+   "session-limit": []
+  },
+  "auth radius": {
+   "accounting-bug": [
+    "disabled",
+    "enabled"
+   ],
+   "app-service": [],
+   "client-id": [],
+   "debug": [
+    "disabled",
+    "enabled"
+   ],
+   "description": [],
+   "retries": [],
+   "servers": [
+    "default",
+    "none"
+   ],
+   "service-type": []
+  },
+  "cli admin-partitions": {
+   "update-partition": []
+  },
+  "cli script": {},
+  "cli global-settings": {
+   "all-properties": [],
+   "non-default-properties": []
+  },
+  "cli transaction": {
+   "delete": []
+  },
+  "cli history": {},
+  "cli version": {
+   "active": []
+  },
+  "cli preference": {
+   "alias-path": [],
+   "app-service": [],
+   "confirm-edit": [
+    "disabled",
+    "enabled"
+   ],
+   "display-threshold": [],
+   "editor": [
+    "nano",
+    "vi"
+   ],
+   "history-date-time": [
+    "disabled",
+    "enabled"
+   ],
+   "history-file-size": [],
+   "history-size": [],
+   "keymap": [
+    "default",
+    "emacs",
+    "vi"
+   ],
+   "list-all-properties": [
+    "disabled",
+    "enabled"
+   ],
+   "pager": [
+    "disabled",
+    "enabled"
+   ],
+   "prompt": [],
+   "show-aliases": [
+    "disabled",
+    "enabled"
+   ],
+   "stat-units": [],
+   "suppress-warnings": [
+    "all",
+    "config-version",
+    "none"
+   ],
+   "table-indent-width": [],
+   "tcl-syntax-highlighting": [
+    "disabled",
+    "enabled"
+   ],
+   "video": [
+    "disabled",
+    "enabled"
+   ],
+   "warn": [
+    "bell",
+    "disabled",
+    "visual-bell"
+   ]
+  },
+  "cli alias private": {
+   "command": [],
+   "app-service": [],
+   "description": []
+  },
+  "cli alias shared": {
+   "command": [],
+   "app-service": [],
+   "description": []
+  },
+  "cm add-to-trust": {
+   "device": [],
+   "port": [],
+   "device-name": [],
+   "password": [],
+   "username": []
+  },
+  "cm sha1-fingerprint": {},
+  "cm cert": {},
+  "cm sniff-updates": {},
+  "cm config-sync": {
+   "from-group": [],
+   "recover-sync": [],
+   "to-group": [],
+   "force-full-load-push": []
+  },
+  "cm sync-status": {},
+  "cm device": {
+   "comment": [],
+   "configsync-ip": [],
+   "contact": [],
+   "description": [],
+   "ha-capacity": [],
+   "location": [],
+   "mgmt-unicast-mode": [
+    "both",
+    "ipv4",
+    "ipv6"
+   ],
+   "mirror-ip": [],
+   "mirror-secondary-ip": [],
+   "multicast-interface": [],
+   "multicast-ip": [],
+   "multicast-port": [],
+   "unicast-address": []
+  },
+  "cm traffic-group": {
+   "app-service": [],
+   "auto-failback-enabled": [
+    "enabled",
+    "disabled"
+   ],
+   "auto-failback-time": [],
+   "description": [],
+   "failover-method": [
+    "ha-score",
+    "ha-order"
+   ],
+   "ha-group": [],
+   "ha-load-factor": [],
+   "ha-order": [],
+   "mac": [],
+   "monitor": []
+  },
+  "cm device-group": {
+   "app-service": [],
+   "asm-sync": [
+    "enabled",
+    "disabled"
+   ],
+   "auto-sync": [
+    "enabled",
+    "disabled"
+   ],
+   "description": [],
+   "devices": [],
+   "full-load-on-sync": [
+    "true",
+    "false"
+   ],
+   "incremental-config-sync-size-max": [],
+   "network-failover": [
+    "enabled",
+    "disabled"
+   ],
+   "save-on-auto-sync": [
+    "true",
+    "false"
+   ],
+   "type": [
+    "sync-only",
+    "sync-failover"
+   ],
+   "clear-incremental-config-sync-cache": []
+  },
+  "cm trust-domain": {
+   "add-device": [],
+   "devices": [],
+   "remove-device": []
+  },
+  "cm failover-status": {},
+  "cm watch-devicegroup-device": {},
+  "cm key": {},
+  "cm watch-sys-device": {},
+  "cm remove-from-trust": {
+   "device-name": []
+  },
+  "cm watch-trafficgroup-device": {},
+  "ltm default-node-monitor": {
+   "rule": []
+  },
+  "ltm rule-profiler": {},
+  "ltm eviction-policy": {
+   "description": [],
+   "app-service": [],
+   "low-water": [],
+   "high-water": [],
+   "slow-flow": [],
+   "strategies": []
+  },
+  "ltm snat": {
+   "auto-lasthop": [
+    "default",
+    "enabled",
+    "disabled"
+   ],
+   "app-service": [],
+   "description": [],
+   "mirror": [],
+   "origins": [],
+   "snatpool": [],
+   "source-port": [
+    "change",
+    "preserve",
+    "preserve-strict"
+   ],
+   "translation": [],
+   "vlans": [
+    "default",
+    "none"
+   ],
+   "metadata": []
+  },
+  "ltm ifile": {
+   "app-service": [],
+   "description": [],
+   "file-name": []
+  },
+  "ltm snat-translation": {
+   "address": [],
+   "arp": [
+    "disabled",
+    "enabled"
+   ],
+   "app-service": [],
+   "connection-limit": [],
+   "description": [],
+   "ip-idle-timeout": [],
+   "tcp-idle-timeout": [],
+   "udp-idle-timeout": [],
+   "traffic-group": []
+  },
+  "ltm nat": {
+   "app-service": [],
+   "arp": [],
+   "auto-lasthop": [
+    "default",
+    "enabled",
+    "disabled"
+   ],
+   "description": [],
+   "originating-address": [],
+   "translation-address": [],
+   "traffic-group": [],
+   "vlans": [
+    "default",
+    "none"
+   ],
+   "vlans-disabled": [],
+   "vlans-enabled": []
+  },
+  "ltm snatpool": {
+   "app-service": [],
+   "description": [],
+   "members": [
+    "default",
+    "none"
+   ]
+  },
+  "ltm nat-stats": {},
+  "ltm traffic-class": {
+   "app-service": [],
+   "classification": [],
+   "description": [],
+   "destination-address": [],
+   "destination-mask": [],
+   "destination-port": [],
+   "protocol": [],
+   "source-address": [],
+   "source-mask": [],
+   "source-port": []
+  },
+  "ltm node": {
+   "address": [],
+   "app-service": [],
+   "connection-limit": [],
+   "description": [],
+   "dynamic-ratio": [],
+   "fqdn": [],
+   "logging": [
+    "enabled",
+    "disabled"
+   ],
+   "monitor": [],
+   "rate-limit": [],
+   "ratio": [],
+   "session": [
+    "user-enabled",
+    "user-disabled"
+   ],
+   "state": [
+    "user-down",
+    "user-up"
+   ],
+   "metadata": []
+  },
+  "ltm traffic-matching-criteria": {
+   "description": [],
+   "destination-address-list": [],
+   "destination-address-inline": [],
+   "destination-port-list": [],
+   "destination-port-inline": [],
+   "source-address-list": [],
+   "source-address-inline": [],
+   "source-port-inline": []
+  },
+  "ltm policy": {
+   "strategy": [],
+   "copy-from": [],
+   "create-draft": [],
+   "rules": []
+  },
+  "ltm urlcat-cloud-cache": {},
+  "ltm policy-strategy": {
+   "operands": []
+  },
+  "ltm urlcat-query": {},
+  "ltm pool": {
+   "allow-nat": [
+    "yes",
+    "no"
+   ],
+   "allow-snat": [
+    "yes",
+    "no"
+   ],
+   "app-service": [],
+   "autoscale-group-id": [],
+   "description": [],
+   "gateway-failsafe-device": [],
+   "ignore-persisted-weight": [
+    "yes",
+    "no"
+   ],
+   "ip-tos-to-client": [],
+   "ip-tos-to-server": [],
+   "link-qos-to-client": [],
+   "link-qos-to-server": [],
+   "load-balancing-mode": [],
+   "members": [],
+   "metadata": [],
+   "min-active-members": [],
+   "min-up-members": [],
+   "min-up-members-action": [
+    "failover",
+    "reboot",
+    "restart-all"
+   ],
+   "min-up-members-checking": [
+    "enabled",
+    "disabled"
+   ],
+   "monitor": [],
+   "profiles": [],
+   "queue-on-connection-limit": [
+    "enabled",
+    "disabled"
+   ],
+   "queue-depth-limit": [],
+   "queue-time-limit": [],
+   "reselect-tries": [],
+   "service-down-action": [
+    "drop",
+    "none",
+    "reselect",
+    "reset"
+   ],
+   "slow-ramp-time": []
+  },
+  "ltm virtual": {
+   "address-status": [
+    "yes",
+    "no"
+   ],
+   "app-service": [],
+   "auth": [
+    "default",
+    "none"
+   ],
+   "auto-discovery": [
+    "enabled",
+    "disabled"
+   ],
+   "auto-lasthop": [
+    "default",
+    "enabled",
+    "disabled"
+   ],
+   "clone-pools": [],
+   "cmp-enabled": [
+    "yes",
+    "no"
+   ],
+   "connection-limit": [],
+   "dhcp-relay": [],
+   "description": [],
+   "destination": [],
+   "eviction-protected": [
+    "enabled",
+    "disabled"
+   ],
+   "fallback-persistence": [],
+   "flow-eviction-policy": [],
+   "fw-enforced-policy": [],
+   "fw-staged-policy": [],
+   "gtm-score": [],
+   "ip-forward": [],
+   "ip-protocol": [],
+   "internal": [],
+   "l2-forward": [],
+   "last-hop-pool": [],
+   "mask": [],
+   "mirror": [],
+   "nat64": [
+    "enabled",
+    "disabled"
+   ],
+   "per-flow-request-access-policy": [],
+   "persist": [],
+   "policies": [],
+   "pool": [],
+   "profiles": [
+    "default",
+    "none"
+   ],
+   "rate-class": [],
+   "rate-limit": [],
+   "rate-limit-mode": [],
+   "rate-limit-dst": [],
+   "rate-limit-src": [],
+   "related-rules": [],
+   "reject": [],
+   "rules": [],
+   "security-nat-policy": [],
+   "serverssl-use-sni": [
+    "enabled",
+    "disabled"
+   ],
+   "service-down-immediate-action": [
+    "none",
+    "drop",
+    "reset"
+   ],
+   "service-policy": [],
+   "snat": [],
+   "snatpool": [],
+   "source": [],
+   "source-address-translation": [],
+   "source-port": [
+    "change",
+    "preserve",
+    "preserve-strict"
+   ],
+   "traffic-classes": [
+    "default",
+    "none"
+   ],
+   "translate-address": [
+    "enabled",
+    "disabled"
+   ],
+   "translate-port": [
+    "enabled",
+    "disabled"
+   ],
+   "transparent-nexthop": [],
+   "vlans": [
+    "default",
+    "none"
+   ],
+   "vlans-disabled": [],
+   "vlans-enabled": [],
+   "metadata": []
+  },
+  "ltm rule": {
+   "all-properties": [],
+   "non-default-properties": []
+  },
+  "ltm virtual-address": {
+   "address": [],
+   "app-service": [],
+   "arp": [
+    "enabled",
+    "disabled"
+   ],
+   "auto-delete": [
+    "true",
+    "false"
+   ],
+   "connection-limit": [],
+   "description": [],
+   "enabled": [
+    "yes",
+    "no"
+   ],
+   "icmp-echo": [
+    "enabled",
+    "disabled",
+    "selective",
+    "always",
+    "any",
+    "all"
+   ],
+   "mask": [],
+   "route-advertisement": [
+    "enabled",
+    "disabled",
+    "selective",
+    "always",
+    "any",
+    "all"
+   ],
+   "server-scope": [
+    "all",
+    "any",
+    "none"
+   ],
+   "spanning": [
+    "enabled",
+    "disabled"
+   ],
+   "traffic-group": [],
+   "metadata": []
+  },
+  "ltm auth crldp-server": {
+   "app-service": [],
+   "base-dn": [],
+   "description": [],
+   "host": [],
+   "port": [],
+   "reverse-dn": [
+    "disabled",
+    "enabled"
+   ]
+  },
+  "ltm auth radius-server": {
+   "description": [],
+   "port": [],
+   "secret": [],
+   "server": [],
+   "timeout": []
+  },
+  "ltm auth kerberos-delegation": {
+   "app-service": [],
+   "client-principal": [],
+   "debug-logging": [
+    "disabled",
+    "enabled"
+   ],
+   "description": [],
+   "protocol-transition": [
+    "disabled",
+    "enabled"
+   ],
+   "server-principal": []
+  },
+  "ltm auth ssl-cc-ldap": {
+   "admin-dn": [],
+   "admin-password": [],
+   "cache-size": [],
+   "cache-timeout": [],
+   "certmap-base": [],
+   "certmap-key": [],
+   "certmap-user-serial": [
+    "no",
+    "yes"
+   ],
+   "description": [],
+   "group-base": [],
+   "group-key": [],
+   "group-member-key": [],
+   "role-key": [],
+   "search-type": [
+    "cert",
+    "certmap",
+    "user"
+   ],
+   "secure": [
+    "no",
+    "yes"
+   ],
+   "servers": [],
+   "user-base": [],
+   "user-class": [],
+   "user-key": [],
+   "valid-groups": [],
+   "valid-roles": []
+  },
+  "ltm auth ldap": {
+   "bind-dn": [],
+   "bind-pw": [],
+   "bind-timeout": [],
+   "check-host-attr": [
+    "disabled",
+    "enabled"
+   ],
+   "debug": [
+    "disabled",
+    "enabled"
+   ],
+   "description": [],
+   "filter": [],
+   "group-dn": [],
+   "group-member-attr": [],
+   "idle-timeout": [],
+   "ignore-auth-info-unavail": [
+    "no",
+    "yes"
+   ],
+   "ignore-unknown-user": [
+    "disabled",
+    "enabled"
+   ],
+   "login-attribute": [],
+   "port": [],
+   "scope": [
+    "base",
+    "one",
+    "sub"
+   ],
+   "search-base-dn": [],
+   "search-timeout": [],
+   "servers": [],
+   "ssl": [
+    "disabled",
+    "enabled"
+   ],
+   "ssl-ca-cert-file": [],
+   "ssl-check-peer": [
+    "disabled",
+    "enabled"
+   ],
+   "ssl-ciphers": [],
+   "ssl-client-cert": [],
+   "ssl-client-key": [],
+   "user-template": [],
+   "version": [],
+   "warnings": [
+    "disabled",
+    "enabled"
+   ]
+  },
+  "ltm auth ssl-crldp": {
+   "cache-timeout": [],
+   "connection-timeout": [],
+   "description": [],
+   "servers": [
+    "default",
+    "none"
+   ],
+   "update-interval": [],
+   "use-issuer": [
+    "disabled",
+    "enabled"
+   ]
+  },
+  "ltm auth ocsp-responder": {
+   "allow-certs": [
+    "disabled",
+    "enabled"
+   ],
+   "app-service": [],
+   "ca-file": [],
+   "ca-path": [],
+   "cert-id-digest": [
+    "md5",
+    "sha1"
+   ],
+   "chain": [
+    "disabled",
+    "enabled"
+   ],
+   "check-certs": [
+    "disabled",
+    "enabled"
+   ],
+   "description": [],
+   "explicit": [
+    "disabled",
+    "enabled"
+   ],
+   "ignore-aia": [
+    "disabled",
+    "enabled"
+   ],
+   "intern": [
+    "disabled",
+    "enabled"
+   ],
+   "nonce": [
+    "disabled",
+    "enabled"
+   ],
+   "sign-digest": [
+    "md5",
+    "sha1"
+   ],
+   "sign-key": [],
+   "sign-key-pass-phrase": [],
+   "sign-other": [],
+   "signer": [],
+   "status-age": [],
+   "trust-other": [
+    "disabled",
+    "enabled"
+   ],
+   "url": [],
+   "va-file": [],
+   "validity-period": [],
+   "verify": [
+    "disabled",
+    "enabled"
+   ],
+   "verify-cert": [
+    "disabled",
+    "enabled"
+   ],
+   "verify-other": [],
+   "verify-sig": [
+    "disabled",
+    "enabled"
+   ]
+  },
+  "ltm auth ssl-ocsp": {
+   "description": [],
+   "responders": [
+    "default",
+    "none"
+   ]
+  },
+  "ltm auth profile": {
+   "app-service": [],
+   "configuration": [],
+   "cookie-key": [],
+   "cookie-name": [],
+   "credential-source": [],
+   "defaults-from": [],
+   "description": [],
+   "enabled": [
+    "yes",
+    "no"
+   ],
+   "idle-timeout": [],
+   "rule": []
+  },
+  "ltm auth tacacs": {
+   "accounting": [
+    "send-to-all-servers",
+    "send-to-first-server"
+   ],
+   "authentication": [
+    "use-all-servers",
+    "use-first-server"
+   ],
+   "debug": [
+    "disabled",
+    "enabled"
+   ],
+   "description": [],
+   "encryption": [
+    "disabled",
+    "enabled"
+   ],
+   "protocol": [],
+   "secret": [],
+   "servers": [],
+   "service": []
+  },
+  "ltm auth radius": {
+   "accounting-bug": [
+    "disabled",
+    "enabled"
+   ],
+   "client-id": [],
+   "debug": [
+    "disabled",
+    "enabled"
+   ],
+   "description": [],
+   "retries": [],
+   "service-type": [
+    "default",
+    "login",
+    "framed",
+    "callback-login",
+    "callback-framed",
+    "outbound",
+    "administrative",
+    "nas-prompt",
+    "authenticate-only",
+    "callback-nas-prompt",
+    "call-check",
+    "callback-administrative"
+   ],
+   "servers": [
+    "default",
+    "none"
+   ]
+  },
+  "ltm cipher group": {
+   "allow": [],
+   "description": [],
+   "exclude": [],
+   "require": []
+  },
+  "ltm cipher rule": {
+   "cipher": [],
+   "description": [],
+   "dh-groups": [],
+   "signature-algorithms": []
+  },
+  "ltm clientssl ocsp-stapling-responses": {},
+  "ltm clientssl-proxy cached-certs": {},
+  "ltm data-group external": {
+   "app-service": [],
+   "ca-file": [],
+   "certificate-verification": [
+    "true",
+    "false"
+   ],
+   "description": [],
+   "external-file-name": [],
+   "separator": [],
+   "source-path": [],
+   "type": [
+    "integer",
+    "ip",
+    "string"
+   ]
+  },
+  "ltm data-group internal": {
+   "app-service": [],
+   "description": [],
+   "records": [],
+   "type": []
+  },
+  "ltm dns dns-express-db": {},
+  "ltm dns tsig-key": {
+   "algorithm": [
+    "hmacmd5",
+    "hmacsha1",
+    "hmacsha256"
+   ],
+   "app-service": [],
+   "description": [],
+   "secret": []
+  },
+  "ltm dns nameserver": {
+   "address": [],
+   "app-service": [],
+   "description": [],
+   "port": [],
+   "route-domain": [],
+   "tsig-key": []
+  },
+  "ltm dns zone": {
+   "app-service": [],
+   "description": [],
+   "dns-express-allow-notify": [],
+   "dns-express-enabled": [
+    "yes",
+    "no"
+   ],
+   "dns-express-notify-action": [
+    "consume",
+    "bypass",
+    "repeat"
+   ],
+   "dns-express-notify-tsig-verify": [
+    "yes",
+    "no"
+   ],
+   "dns-express-server": [],
+   "response-policy": [
+    "yes",
+    "no"
+   ],
+   "server-tsig-key": [],
+   "transfer-clients": []
+  },
+  "ltm dns analytics global-settings": {
+   "collect-client-ip": [
+    "enabled",
+    "disabled"
+   ],
+   "collect-query-name": [
+    "enabled",
+    "disabled"
+   ]
+  },
+  "ltm dns cache global-settings": {
+   "cache-maximum-ttl": [],
+   "cache-minimum-ttl": [],
+   "resolver-edns-buffer-size": [],
+   "serve-expired": [
+    "yes",
+    "no"
+   ],
+   "serve-expired-ttl": [],
+   "serve-expired-ttl-reset": [
+    "yes",
+    "no"
+   ],
+   "serve-expired-reply-ttl": [],
+   "serve-expired-client-timeout": []
+  },
+  "ltm dns cache transparent": {
+   "answer-default-zones": [
+    "yes",
+    "no"
+   ],
+   "app-service": [],
+   "description": [],
+   "local-zones": [],
+   "msg-cache-size": [],
+   "response-policy-zones": [],
+   "rrset-cache-size": [],
+   "rrset-rotate": [
+    "none",
+    "query-id"
+   ]
+  },
+  "ltm dns cache resolver": {
+   "allowed-query-time": [],
+   "answer-default-zones": [
+    "yes",
+    "no"
+   ],
+   "app-service": [],
+   "description": [],
+   "forward-zones": [],
+   "local-zones": [],
+   "max-concurrent-queries": [],
+   "max-concurrent-tcp": [],
+   "max-concurrent-udp": [],
+   "msg-cache-size": [],
+   "nameserver-cache-count": [],
+   "nameserver-ttl": [],
+   "nameserver-min-rtt": [],
+   "randomize-query-name-case": [
+    "yes",
+    "no"
+   ],
+   "prefetch": [
+    "yes",
+    "no"
+   ],
+   "outbound-msg-retry": [],
+   "response-policy-zones": [],
+   "root-hints": [],
+   "route-domain": [],
+   "rrset-cache-size": [],
+   "rrset-rotate": [
+    "none",
+    "query-id"
+   ],
+   "unwanted-query-reply-threshold": [],
+   "use-ipv4": [
+    "yes",
+    "no"
+   ],
+   "use-ipv6": [
+    "yes",
+    "no"
+   ],
+   "use-tcp": [
+    "yes",
+    "no"
+   ],
+   "use-udp": [
+    "yes",
+    "no"
+   ]
+  },
+  "ltm dns cache validating-resolver": {
+   "allowed-query-time": [],
+   "answer-default-zones": [
+    "yes",
+    "no"
+   ],
+   "app-service": [],
+   "description": [],
+   "dlv-anchors": [],
+   "forward-zones": [],
+   "ignore-cd": [
+    "yes",
+    "no"
+   ],
+   "key-cache-size": [],
+   "local-zones": [],
+   "max-concurrent-queries": [],
+   "max-concurrent-udp": [],
+   "max-concurrent-tcp": [],
+   "msg-cache-size": [],
+   "nameserver-cache-count": [],
+   "nameserver-ttl": [],
+   "prefetch": [
+    "yes",
+    "no"
+   ],
+   "prefetch-key": [
+    "yes",
+    "no"
+   ],
+   "nameserver-min-rtt": [],
+   "outbound-msg-retry": [],
+   "randomize-query-name-case": [
+    "yes",
+    "no"
+   ],
+   "response-policy-zones": [],
+   "root-hints": [],
+   "route-domain": [],
+   "rrset-rotate": [
+    "none",
+    "query-id"
+   ],
+   "trust-anchors": [],
+   "unwanted-query-reply-threshold": [],
+   "use-ipv4": [
+    "yes",
+    "no"
+   ],
+   "use-ipv6": [
+    "yes",
+    "no"
+   ],
+   "use-tcp": [
+    "yes",
+    "no"
+   ],
+   "use-udp": [
+    "yes",
+    "no"
+   ]
+  },
+  "ltm dns cache records all": {},
+  "ltm dns cache records nameserver": {},
+  "ltm dns cache records key": {},
+  "ltm dns cache records rrset": {},
+  "ltm dns cache records msg": {},
+  "ltm dns dnssec key": {
+   "algorithm": [
+    "rsasha1",
+    "rsasha256",
+    "rsasha512",
+    "ecdsap256sha256",
+    "ecdsap384sha384"
+   ],
+   "app-service": [],
+   "bitwidth": [
+    "512",
+    "1024",
+    "2048",
+    "4096"
+   ],
+   "certificate-file": [],
+   "description": [],
+   "expiration-period": [],
+   "generation": [],
+   "key-file": [],
+   "key-type": [
+    "ksk",
+    "zsk"
+   ],
+   "rollover-period": [],
+   "signature-pub-period": [],
+   "signature-valid-period": [],
+   "ttl": [],
+   "use-fips": [
+    "external",
+    "internal",
+    "none"
+   ]
+  },
+  "ltm dns dnssec zone": {
+   "app-service": [],
+   "description": [],
+   "ds-algorithm": [],
+   "ds-algorithms": [],
+   "external-delegations": [],
+   "indicate-authenticated": [
+    "enabled",
+    "disabled"
+   ],
+   "keys": [],
+   "nsec3-algorithm": [],
+   "nsec3-iterations": [],
+   "publish-cds-cdnskey": [
+    "enabled",
+    "disabled"
+   ]
+  },
+  "ltm dns hpke key": {
+   "app-service": [],
+   "description": [],
+   "profile": []
+  },
+  "ltm dns hpke profile": {
+   "aead": [],
+   "app-service": [],
+   "description": [],
+   "expiration-period": [],
+   "kem": [],
+   "kdf": [],
+   "rollover-period": []
+  },
+  "ltm global-settings connection": {
+   "adaptive-reaper-hiwater": [],
+   "adaptive-reaper-lowater": [],
+   "auto-last-hop": [
+    "disabled",
+    "enabled"
+   ],
+   "default-vs-syn-challenge-threshold": [
+    "infinite",
+    "integer"
+   ],
+   "global-flow-eviction-policy": [],
+   "global-syn-challenge-threshold": [
+    "infinite",
+    "integer"
+   ],
+   "syncookies-threshold": [],
+   "vlan-keyed-conn": [
+    "disabled",
+    "enabled"
+   ],
+   "vlan-syn-cookie": [
+    "disabled",
+    "enabled"
+   ]
+  },
+  "ltm global-settings rule": {
+   "rule-aborted-log-ratio": []
+  },
+  "ltm global-settings general": {
+   "gratuitous-arp-rate": [],
+   "l2-cache-timeout": [],
+   "maintenance-mode": [
+    "disabled",
+    "enabled"
+   ],
+   "mgmt-auto-lasthop": [
+    "disabled",
+    "enabled"
+   ],
+   "share-single-mac": [
+    "unique",
+    "global",
+    "vmw-compat"
+   ],
+   "snat-packet-forward": [
+    "disabled",
+    "enabled"
+   ]
+  },
+  "ltm global-settings traffic-control": {
+   "accept-ip-options": [
+    "disabled",
+    "enabled"
+   ],
+   "accept-ip-source-route": [
+    "disabled",
+    "enabled"
+   ],
+   "allow-ip-source-route": [
+    "disabled",
+    "enabled"
+   ],
+   "continue-matching": [
+    "disabled",
+    "enabled"
+   ],
+   "max-icmp-rate": [],
+   "max-reject-rate": [],
+   "max-reject-rate-timeout": [],
+   "min-path-mtu": [],
+   "path-mtu-discovery": [
+    "disabled",
+    "enabled"
+   ],
+   "port-find-linear": [],
+   "port-find-random": [],
+   "port-find-threshold-warning": [
+    "disabled",
+    "enabled"
+   ],
+   "port-find-threshold-trigger": [],
+   "port-find-threshold-timeout": [],
+   "reject-unmatched": [
+    "disabled",
+    "enabled"
+   ]
+  },
+  "ltm html-rule comment-raise-event": {},
+  "ltm html-rule tag-raise-event": {},
+  "ltm html-rule comment-remove": {},
+  "ltm html-rule tag-remove": {},
+  "ltm html-rule tag-append-html": {},
+  "ltm html-rule tag-remove-attribute": {},
+  "ltm html-rule tag-prepend-html": {},
+  "ltm message-routing diameter peer": {
+   "app-service": [],
+   "auto-initialization": [
+    "enabled",
+    "disabled"
+   ],
+   "auto-initialization-interval": [],
+   "connection-mode": [],
+   "description": [],
+   "number-connections": [],
+   "pool": [],
+   "ratio": [],
+   "transport-config": []
+  },
+  "ltm message-routing diameter transport-config": {
+   "app-service": [],
+   "description": [],
+   "profiles": [],
+   "rules": [],
+   "source-address-translation": [],
+   "source-port": [],
+   "source-port-mode": [
+    "change",
+    "preserve",
+    "preserve-strict"
+   ]
+  },
+  "ltm message-routing diameter route": {
+   "app-service": [],
+   "application-id": [],
+   "description": [],
+   "destination-realm": [],
+   "origin-realm": [],
+   "peer-selection-mode": [
+    "ratio",
+    "sequential"
+   ],
+   "peers": [],
+   "virtual-server": []
+  },
+  "ltm message-routing diameter pmbr-stats router": {},
+  "ltm message-routing diameter pmbr-stats session": {},
+  "ltm message-routing diameter profile router": {
+   "app-service": [],
+   "associate-clientside-to-poolmember": [
+    "disabled",
+    "enabled"
+   ],
+   "defaults-from": [],
+   "description": [],
+   "ha-message-sweeper-interval": [],
+   "ignore-peer-port": [
+    "disabled",
+    "enabled"
+   ],
+   "irule-scope-message": [
+    "yes",
+    "no"
+   ],
+   "max-pending-bytes": [],
+   "max-pending-messages": [],
+   "max-retries": [],
+   "mirrored": [
+    "disabled",
+    "enabled"
+   ],
+   "pending-request-sweeper-interval": [],
+   "per-peer-stats": [
+    "enabled",
+    "disabled"
+   ],
+   "routes": [],
+   "supported-applications": [],
+   "traffic-group": [],
+   "transaction-timeout": [],
+   "use-local-connection": [
+    "disabled",
+    "enabled"
+   ]
+  },
+  "ltm message-routing diameter profile session": {
+   "acct-application-id": [],
+   "app-service": [],
+   "array-acct-application-id": [],
+   "array-auth-application-id": [],
+   "array-retransmission-result-codes": [],
+   "auth-application-id": [],
+   "defaults-from": [],
+   "description": [],
+   "dest-host-rewrite": [],
+   "dest-realm-rewrite": [],
+   "disconnect-peer-action": [
+    "disable",
+    "force-offline",
+    "none"
+   ],
+   "dynamic-route-insertion": [
+    "disabled",
+    "enabled"
+   ],
+   "dynamic-route-lookup": [
+    "disabled",
+    "enabled"
+   ],
+   "dynamic-route-timeout": [],
+   "discard-unroutable": [
+    "disabled",
+    "enabled"
+   ],
+   "egress-critical-message-rate-limit": [],
+   "egress-major-message-rate-limit": [],
+   "handshake-timeout": [],
+   "host-ip-address": [
+    "disabled",
+    "enabled"
+   ],
+   "ingress-critical-message-rate-limit": [],
+   "ingress-major-message-rate-limit": [],
+   "loop-detection": [
+    "disabled",
+    "enabled"
+   ],
+   "max-message-size": [],
+   "max-retransmissions": [],
+   "max-watchdog-failures": [],
+   "origin-host": [],
+   "origin-host-rewrite": [],
+   "origin-realm": [],
+   "origin-realm-rewrite": [],
+   "persist-avp": [],
+   "persist-timeout": [],
+   "persist-type": [
+    "avp",
+    "custom",
+    "none"
+   ],
+   "product-name": [],
+   "reset-on-timeout": [
+    "disabled",
+    "enabled"
+   ],
+   "respond-unroutable": [
+    "disabled",
+    "enabled"
+   ],
+   "retransmission-action": [
+    "disabled",
+    "busy",
+    "unable",
+    "retransmit",
+    "retransmit-alternate"
+   ],
+   "retransmission-queue-limit-low": [],
+   "retransmission-queue-limit-high": [],
+   "retransmission-queue-max-bytes": [],
+   "retransmission-queue-max-messages": [],
+   "retransmission-timeout": [],
+   "route-unconfigured-peers": [
+    "disabled",
+    "enabled"
+   ],
+   "vendor-id": [],
+   "vendor-specific-vendor-id": [],
+   "vendor-specific-acct-application-id": [],
+   "vendor-specific-auth-application-id": [],
+   "watchdog-timeout": []
+  },
+  "ltm message-routing generic peer": {
+   "app-service": [],
+   "auto-initialization": [
+    "enabled",
+    "disabled"
+   ],
+   "auto-initialization-interval": [],
+   "connection-mode": [],
+   "description": [],
+   "number-connections": [],
+   "pool": [],
+   "ratio": [],
+   "transport-config": []
+  },
+  "ltm message-routing generic router": {
+   "app-service": [],
+   "defaults-from": [],
+   "description": [],
+   "ha-message-sweeper-interval": [],
+   "ignore-client-port": [
+    "yes",
+    "no"
+   ],
+   "max-pending-bytes": [],
+   "max-pending-messages": [],
+   "max-retries": [],
+   "mirrored": [
+    "enabled",
+    "disabled"
+   ],
+   "per-peer-stats": [
+    "enabled",
+    "disabled"
+   ],
+   "routes": [],
+   "traffic-group": [],
+   "use-local-connection": [
+    "yes",
+    "no"
+   ],
+   "irule-scope-message": [
+    "yes",
+    "no"
+   ]
+  },
+  "ltm message-routing generic protocol": {
+   "defaults-from": [],
+   "description": [],
+   "disable-parser": [
+    "yes",
+    "no"
+   ],
+   "max-egress-buffer": [],
+   "max-message-size": [],
+   "message-terminator": [],
+   "no-response": [
+    "yes",
+    "no"
+   ],
+   "transaction-timeout": [],
+   "cur-pending-req-sweeper-interval": []
+  },
+  "ltm message-routing generic transport-config": {
+   "app-service": [],
+   "description": [],
+   "profiles": [],
+   "rules": [],
+   "source-address-translation": [],
+   "source-port": [],
+   "source-port-mode": [
+    "change",
+    "preserve",
+    "preserve-strict"
+   ]
+  },
+  "ltm message-routing generic route": {
+   "app-service": [],
+   "description": [],
+   "destination-address": [],
+   "peer-selection-mode": [
+    "sequential",
+    "ratio"
+   ],
+   "peers": [],
+   "source-address": []
+  },
+  "ltm message-routing generic pmbr-stats protocol": {},
+  "ltm message-routing generic pmbr-stats router": {},
+  "ltm message-routing mqtt peer": {
+   "app-service": [],
+   "description": [],
+   "pool": [],
+   "transport-config": []
+  },
+  "ltm message-routing mqtt transport-config": {
+   "app-service": [],
+   "description": [],
+   "profiles": [],
+   "rules": [],
+   "source-address-translation": [],
+   "source-port": [],
+   "source-port-mode": [
+    "change",
+    "preserve",
+    "preserve-strict"
+   ]
+  },
+  "ltm message-routing mqtt route": {
+   "app-service": [],
+   "description": [],
+   "peer": [],
+   "virtual-server": []
+  },
+  "ltm message-routing mqtt pmbr-stats router": {},
+  "ltm message-routing mqtt pmbr-stats session": {},
+  "ltm message-routing mqtt profile router": {
+   "app-service": [],
+   "defaults-from": [],
+   "description": [],
+   "max-pending-bytes": [],
+   "max-payload-pending-bytes": [],
+   "max-pending-messages": [],
+   "max-retries": [],
+   "per-peer-stats": [
+    "enabled",
+    "disabled"
+   ],
+   "route": [],
+   "traffic-group": [],
+   "use-local-connection": [
+    "disabled",
+    "enabled"
+   ]
+  },
+  "ltm message-routing mqtt profile session": {
+   "app-service": [],
+   "defaults-from": [],
+   "description": []
+  },
+  "ltm message-routing sip peer": {
+   "app-service": [],
+   "auto-initialization": [
+    "enabled",
+    "disabled"
+   ],
+   "auto-initialization-interval": [],
+   "connection-mode": [],
+   "description": [],
+   "number-connections": [],
+   "pool": [],
+   "ratio": [],
+   "transport-config": []
+  },
+  "ltm message-routing sip transport-config": {
+   "app-service": [],
+   "description": [],
+   "profiles": [],
+   "rules": [],
+   "source-address-translation": [],
+   "source-port": [],
+   "source-port-mode": [
+    "change",
+    "preserve",
+    "preserve-strict"
+   ]
+  },
+  "ltm message-routing sip route": {
+   "app-service": [],
+   "description": [],
+   "from-uri": [],
+   "peer-selection-mode": [
+    "ratio",
+    "sequential"
+   ],
+   "peers": [],
+   "request-uri": [],
+   "to-uri": [],
+   "virtual-server": []
+  },
+  "ltm message-routing sip pmbr-stats router": {},
+  "ltm message-routing sip pmbr-stats session": {},
+  "ltm message-routing sip profile router": {
+   "app-service": [],
+   "concurrent-sessions-per-subscriber": [],
+   "defaults-from": [],
+   "description": [],
+   "dialog-establishment-timeout": [],
+   "inherited-traffic-group": [
+    "true",
+    "false"
+   ],
+   "log-profile": [],
+   "log-publisher": [],
+   "max-global-registrations": [],
+   "max-pending-bytes": [],
+   "max-pending-messages": [],
+   "max-retries": [],
+   "media-proxy": [],
+   "mirror": [
+    "enabled",
+    "disabled"
+   ],
+   "nonregistered-subscriber-callout": [
+    "enabled",
+    "disabled"
+   ],
+   "nonregistered-subscriber-listener": [
+    "enabled",
+    "disabled"
+   ],
+   "per-peer-stats": [
+    "enabled",
+    "disabled"
+   ],
+   "registration-timeout": [],
+   "operation-mode": [
+    "load-balancing",
+    "application-level-gateway"
+   ],
+   "routes": [],
+   "session": [],
+   "traffic-group": [],
+   "use-local-connection": [
+    "disabled",
+    "enabled"
+   ]
+  },
+  "ltm message-routing sip profile session": {
+   "honor-route-mode": [
+    "loose",
+    "strict"
+   ],
+   "record-route-mode": [
+    "single",
+    "double"
+   ],
+   "service-port": [],
+   "allow-unknown-methods": [
+    "disabled",
+    "enabled"
+   ],
+   "app-service": [],
+   "custom-via": [],
+   "defaults-from": [],
+   "description": [],
+   "do-not-connect-back": [
+    "disabled",
+    "enabled"
+   ],
+   "generate-response-on-failure": [
+    "disabled",
+    "enabled"
+   ],
+   "honor-via": [
+    "disabled",
+    "enabled"
+   ],
+   "insert-record-route-header": [
+    "disabled",
+    "enabled"
+   ],
+   "honor-route-header": [
+    "disabled",
+    "enabled"
+   ],
+   "insert-via-header": [
+    "disabled",
+    "enabled"
+   ],
+   "maintenance-mode": [
+    "disabled",
+    "enabled"
+   ],
+   "loop-detection": [
+    "disabled",
+    "enabled"
+   ],
+   "loop-detection-mode": [],
+   "max-forwards-check": [
+    "disabled",
+    "enabled"
+   ],
+   "max-msg-header-count": [],
+   "max-msg-header-size": [],
+   "max-msg-size": [],
+   "passthru-mode": [
+    "disabled",
+    "enabled"
+   ],
+   "persistence": [],
+   "enable-sip-firewall": [
+    "no",
+    "yes"
+   ]
+  },
+  "ltm monitor diameter": {
+   "acct-application-id": [],
+   "app-service": [],
+   "auth-application-id": [],
+   "defaults-from": [],
+   "description": [],
+   "host-ip-address": [],
+   "interval": [],
+   "manual-resume": [
+    "enabled",
+    "disabled"
+   ],
+   "mode": [
+    "tcp",
+    "mr-tcp",
+    "mr-sctp"
+   ],
+   "origin-host": [],
+   "origin-realm": [],
+   "product-name": [],
+   "time-until-up": [],
+   "timeout": [],
+   "up-interval": [],
+   "vendor-id": [],
+   "vendor-specific-acct-application-id": [],
+   "vendor-specific-auth-application-id": [],
+   "vendor-specific-vendor-id": []
+  },
+  "ltm monitor postgresql": {
+   "app-service": [],
+   "count": [],
+   "database": [],
+   "debug": [
+    "no",
+    "yes"
+   ],
+   "defaults-from": [],
+   "description": [],
+   "destination": [],
+   "interval": [],
+   "manual-resume": [
+    "enabled",
+    "disabled"
+   ],
+   "password": [],
+   "recv": [],
+   "recv-column": [],
+   "recv-row": [],
+   "send": [],
+   "time-until-up": [],
+   "timeout": [],
+   "up-interval": [],
+   "username": []
+  },
+  "ltm monitor dns": {
+   "accept-rcode": [
+    "no-error",
+    "anything"
+   ],
+   "adaptive": [
+    "enabled",
+    "disabled"
+   ],
+   "adaptive-divergence-type": [
+    "relative",
+    "absolute"
+   ],
+   "adaptive-divergence-value": [],
+   "adaptive-limit": [],
+   "adaptive-sampling-timespan": [],
+   "answer-contains": [
+    "query-type",
+    "any-type",
+    "anything"
+   ],
+   "app-service": [],
+   "defaults-from": [],
+   "description": [],
+   "destination": [],
+   "interval": [],
+   "manual-resume": [
+    "enabled",
+    "disabled"
+   ],
+   "qname": [],
+   "qtype": [
+    "a",
+    "aaaa"
+   ],
+   "recv": [],
+   "reverse": [
+    "enabled",
+    "disabled"
+   ],
+   "time-until-up": [],
+   "timeout": [],
+   "transparent": [
+    "disabled",
+    "enabled"
+   ],
+   "up-interval": []
+  },
+  "ltm monitor radius": {
+   "app-service": [],
+   "debug": [
+    "no",
+    "yes"
+   ],
+   "defaults-from": [],
+   "description": [],
+   "destination": [],
+   "interval": [],
+   "manual-resume": [
+    "enabled",
+    "disabled"
+   ],
+   "nas-ip-address": [],
+   "password": [],
+   "secret": [],
+   "time-until-up": [],
+   "timeout": [],
+   "up-interval": [],
+   "username": []
+  },
+  "ltm monitor external": {
+   "args": [],
+   "app-service": [],
+   "defaults-from": [],
+   "description": [],
+   "destination": [],
+   "interval": [],
+   "manual-resume": [
+    "enabled",
+    "disabled"
+   ],
+   "run": [],
+   "time-until-up": [],
+   "timeout": [],
+   "user-defined": [],
+   "up-interval": []
+  },
+  "ltm monitor radius-accounting": {
+   "app-service": [],
+   "debug": [
+    "no",
+    "yes"
+   ],
+   "defaults-from": [],
+   "description": [],
+   "destination": [],
+   "interval": [],
+   "manual-resume": [
+    "disabled",
+    "enabled"
+   ],
+   "nas-ip-address": [],
+   "secret": [],
+   "time-until-up": [],
+   "timeout": [],
+   "up-interval": [],
+   "username": []
+  },
+  "ltm monitor firepass": {
+   "app-service": [],
+   "cipherlist": [],
+   "concurrency-limit": [],
+   "defaults-from": [],
+   "description": [],
+   "destination": [],
+   "interval": [],
+   "max-load-average": [],
+   "password": [],
+   "time-until-up": [],
+   "timeout": [],
+   "up-interval": [],
+   "username": []
+  },
+  "ltm monitor real-server": {
+   "app-service": [],
+   "defaults-from": [],
+   "description": [],
+   "interval": [],
+   "metrics": [],
+   "time-until-up": [],
+   "timeout": []
+  },
+  "ltm monitor ftp": {
+   "app-service": [],
+   "debug": [
+    "no",
+    "yes"
+   ],
+   "defaults-from": [],
+   "description": [],
+   "destination": [],
+   "filename": [],
+   "interval": [],
+   "manual-resume": [
+    "enabled",
+    "disabled"
+   ],
+   "mode": [
+    "passive",
+    "port"
+   ],
+   "password": [],
+   "time-until-up": [],
+   "timeout": [],
+   "up-interval": [],
+   "username": []
+  },
+  "ltm monitor rpc": {
+   "app-service": [],
+   "debug": [
+    "no",
+    "yes"
+   ],
+   "defaults-from": [],
+   "description": [],
+   "destination": [],
+   "interval": [],
+   "manual-resume": [
+    "enabled",
+    "disabled"
+   ],
+   "mode": [
+    "tcp",
+    "udp"
+   ],
+   "program-number": [],
+   "time-until-up": [],
+   "timeout": [],
+   "up-interval": [],
+   "version-number": []
+  },
+  "ltm monitor gateway-icmp": {
+   "adaptive": [
+    "enabled",
+    "disabled"
+   ],
+   "adaptive-divergence-type": [
+    "relative",
+    "absolute"
+   ],
+   "adaptive-divergence-value": [],
+   "adaptive-limit": [],
+   "adaptive-sampling-timespan": [],
+   "app-service": [],
+   "defaults-from": [],
+   "description": [],
+   "destination": [],
+   "interval": [],
+   "manual-resume": [
+    "enabled",
+    "disabled"
+   ],
+   "time-until-up": [],
+   "timeout": [],
+   "transparent": [
+    "enabled",
+    "disabled"
+   ],
+   "up-interval": []
+  },
+  "ltm monitor sasp": {
+   "app-service": [],
+   "defaults-from": [],
+   "description": [],
+   "interval": [],
+   "mode": [
+    "pull",
+    "push"
+   ],
+   "primary-address": [],
+   "protocol": [
+    "tcp",
+    "udp"
+   ],
+   "secondary-address": [],
+   "service": [],
+   "time-until-up": [],
+   "timeout": []
+  },
+  "ltm monitor http": {
+   "adaptive": [
+    "enabled",
+    "disabled"
+   ],
+   "adaptive-divergence-type": [
+    "relative",
+    "absolute"
+   ],
+   "adaptive-divergence-value": [],
+   "adaptive-limit": [],
+   "adaptive-sampling-timespan": [],
+   "app-service": [],
+   "defaults-from": [],
+   "description": [],
+   "destination": [],
+   "interval": [],
+   "ip-tos": [],
+   "manual-resume": [
+    "enabled",
+    "disabled"
+   ],
+   "password": [],
+   "recv": [],
+   "recv-disable": [],
+   "reverse": [
+    "enabled",
+    "disabled"
+   ],
+   "ip-dscp": [],
+   "send": [],
+   "time-until-up": [],
+   "timeout": [],
+   "transparent": [
+    "enabled",
+    "disabled"
+   ],
+   "up-interval": [],
+   "username": []
+  },
+  "ltm monitor scripted": {
+   "app-service": [],
+   "debug": [
+    "no",
+    "yes"
+   ],
+   "defaults-from": [],
+   "description": [],
+   "destination": [],
+   "filename": [],
+   "interval": [],
+   "manual-resume": [
+    "enabled",
+    "disabled"
+   ],
+   "time-until-up": [],
+   "timeout": [],
+   "up-interval": []
+  },
+  "ltm monitor http2": {
+   "adaptive": [
+    "enabled",
+    "disabled"
+   ],
+   "adaptive-divergence-type": [
+    "relative",
+    "absolute"
+   ],
+   "adaptive-divergence-value": [],
+   "adaptive-limit": [],
+   "adaptive-sampling-timespan": [],
+   "app-service": [],
+   "defaults-from": [],
+   "description": [],
+   "destination": [],
+   "interval": [],
+   "ip-dscp": [],
+   "manual-resume": [
+    "enabled",
+    "disabled"
+   ],
+   "password": [],
+   "recv": [],
+   "recv-disable": [],
+   "reverse": [
+    "enabled",
+    "disabled"
+   ],
+   "send": [],
+   "ssl-profile": [],
+   "time-until-up": [],
+   "timeout": [],
+   "transparent": [
+    "enabled",
+    "disabled"
+   ],
+   "up-interval": [],
+   "username": []
+  },
+  "ltm monitor sip": {
+   "app-service": [],
+   "cert": [],
+   "cipherlist": [],
+   "compatibility": [
+    "enabled",
+    "disabled"
+   ],
+   "debug": [
+    "no",
+    "yes"
+   ],
+   "defaults-from": [],
+   "description": [],
+   "destination": [],
+   "filter": [
+    "any",
+    "none",
+    "status"
+   ],
+   "filter-neg": [
+    "any",
+    "none",
+    "status"
+   ],
+   "headers": [],
+   "interval": [],
+   "key": [],
+   "manual-resume": [
+    "enabled",
+    "disabled"
+   ],
+   "mode": [
+    "sips",
+    "tcp",
+    "tls",
+    "udp",
+    "mr-tls",
+    "mr-sips",
+    "mr-tcp",
+    "mr-udp",
+    "mr-sctp"
+   ],
+   "request": [],
+   "time-until-up": [],
+   "up-interval": [],
+   "username": []
+  },
+  "ltm monitor https": {
+   "adaptive": [
+    "enabled",
+    "disabled"
+   ],
+   "adaptive-divergence-type": [
+    "relative",
+    "absolute"
+   ],
+   "adaptive-divergence-value": [],
+   "adaptive-limit": [],
+   "adaptive-sampling-timespan": [],
+   "app-service": [],
+   "cert": [],
+   "cipherlist": [],
+   "compatibility": [
+    "enabled",
+    "disabled"
+   ],
+   "defaults-from": [],
+   "description": [],
+   "destination": [],
+   "interval": [],
+   "ip-dscp": [],
+   "key": [],
+   "manual-resume": [
+    "enabled",
+    "disabled"
+   ],
+   "password": [],
+   "recv": [],
+   "recv-disable": [],
+   "reverse": [
+    "enabled",
+    "disabled"
+   ],
+   "send": [],
+   "ssl-profile": [],
+   "time-until-up": [],
+   "timeout": [],
+   "transparent": [
+    "enabled",
+    "disabled"
+   ],
+   "up-interval": [],
+   "username": []
+  },
+  "ltm monitor smb": {
+   "app-service": [],
+   "debug": [
+    "no",
+    "yes"
+   ],
+   "defaults-from": [],
+   "description": [],
+   "destination": [],
+   "get": [],
+   "interval": [],
+   "manual-resume": [
+    "enabled",
+    "disabled"
+   ],
+   "password": [],
+   "server": [],
+   "service": [],
+   "time-until-up": [],
+   "timeout": [],
+   "up-interval": [],
+   "username": []
+  },
+  "ltm monitor icmp": {
+   "adaptive": [
+    "enabled",
+    "disabled"
+   ],
+   "adaptive-divergence-type": [
+    "relative",
+    "absolute"
+   ],
+   "adaptive-divergence-value": [],
+   "adaptive-limit": [],
+   "adaptive-sampling-timespan": [],
+   "app-service": [],
+   "defaults-from": [],
+   "description": [],
+   "destination": [],
+   "interval": [],
+   "manual-resume": [
+    "enabled",
+    "disabled"
+   ],
+   "time-until-up": [],
+   "timeout": [],
+   "transparent": [
+    "enabled",
+    "disabled"
+   ],
+   "up-interval": []
+  },
+  "ltm monitor smtp": {
+   "app-service": [],
+   "debug": [
+    "no",
+    "yes"
+   ],
+   "defaults-from": [],
+   "description": [],
+   "destination": [],
+   "domain": [],
+   "interval": [],
+   "manual-resume": [
+    "enabled",
+    "disabled"
+   ],
+   "time-until-up": [],
+   "timeout": [],
+   "up-interval": []
+  },
+  "ltm monitor imap": {
+   "app-service": [],
+   "debug": [
+    "no",
+    "yes"
+   ],
+   "defaults-from": [],
+   "description": [],
+   "destination": [],
+   "folder": [],
+   "interval": [],
+   "manual-resume": [
+    "enabled",
+    "disabled"
+   ],
+   "password": [],
+   "time-until-up": [],
+   "timeout": [],
+   "up-interval": [],
+   "username": []
+  },
+  "ltm monitor snmp-dca": {
+   "agent-type": [
+    "generic",
+    "other",
+    "win2000",
+    "ucd"
+   ],
+   "app-service": [],
+   "community": [],
+   "cpu-coefficient": [],
+   "cpu-threshold": [],
+   "defaults-from": [],
+   "description": [],
+   "disk-coefficient": [],
+   "disk-threshold": [],
+   "interval": [],
+   "memory-coefficient": [],
+   "memory-threshold": [],
+   "time-until-up": [],
+   "timeout": [],
+   "user-defined": [],
+   "version": []
+  },
+  "ltm monitor inband": {
+   "app-service": [],
+   "defaults-from": [],
+   "description": [],
+   "failure-interval": [],
+   "failures": [],
+   "response-time": [],
+   "retry-time": []
+  },
+  "ltm monitor snmp-dca-base": {
+   "app-service": [],
+   "community": [],
+   "cpu-coefficient": [],
+   "defaults-from": [],
+   "description": [],
+   "interval": [],
+   "time-until-up": [],
+   "timeout": [],
+   "user-defined": [],
+   "version": []
+  },
+  "ltm monitor ldap": {
+   "app-service": [],
+   "base": [],
+   "chase-referrals": [
+    "no",
+    "yes"
+   ],
+   "debug": [
+    "no",
+    "yes"
+   ],
+   "defaults-from": [],
+   "description": [],
+   "destination": [],
+   "filter": [],
+   "interval": [],
+   "mandatory-attributes": [
+    "no",
+    "yes"
+   ],
+   "manual-resume": [
+    "enabled",
+    "disabled"
+   ],
+   "password": [],
+   "security": [
+    "none",
+    "ssl",
+    "tls"
+   ],
+   "time-until-up": [],
+   "timeout": [],
+   "up-interval": [],
+   "username": []
+  },
+  "ltm monitor soap": {
+   "app-service": [],
+   "debug": [
+    "no",
+    "yes"
+   ],
+   "defaults-from": [],
+   "description": [],
+   "destination": [],
+   "expect-fault": [
+    "no",
+    "yes"
+   ],
+   "interval": [],
+   "manual-resume": [
+    "enabled",
+    "disabled"
+   ],
+   "method": [],
+   "namespace": [],
+   "parameter-name": [],
+   "parameter-type": [
+    "bool",
+    "int",
+    "long",
+    "string"
+   ],
+   "parameter-value": [],
+   "password": [],
+   "protocol": [
+    "http",
+    "https"
+   ],
+   "return-type": [
+    "bool",
+    "char",
+    "double",
+    "int",
+    "long",
+    "short",
+    "string"
+   ],
+   "return-value": [],
+   "soap-action": [],
+   "time-until-up": [],
+   "timeout": [],
+   "up-interval": [],
+   "url-path": [],
+   "username": []
+  },
+  "ltm monitor module-score": {
+   "app-service": [],
+   "debug": [
+    "no",
+    "yes"
+   ],
+   "defaults-from": [],
+   "description": [],
+   "interval": [],
+   "pool": [],
+   "snmp-community": [],
+   "snmp-ip-address": [],
+   "snmp-port": [],
+   "snmp-version": [],
+   "time-until-up": [],
+   "timeout": [],
+   "up-interval": []
+  },
+  "ltm monitor tcp": {
+   "adaptive": [
+    "enabled",
+    "disabled"
+   ],
+   "adaptive-divergence-type": [
+    "relative",
+    "absolute"
+   ],
+   "adaptive-divergence-value": [],
+   "adaptive-limit": [],
+   "adaptive-sampling-timespan": [],
+   "app-service": [],
+   "defaults-from": [],
+   "description": [],
+   "destination": [],
+   "interval": [],
+   "ip-dscp": [],
+   "manual-resume": [
+    "enabled",
+    "disabled"
+   ],
+   "recv": [],
+   "recv-disable": [],
+   "reverse": [
+    "enabled",
+    "disabled"
+   ],
+   "send": [],
+   "time-until-up": [],
+   "timeout": [],
+   "transparent": [
+    "disabled",
+    "enabled"
+   ],
+   "up-interval": []
+  },
+  "ltm monitor mqtt": {
+   "app-service": [],
+   "clientid": [],
+   "defaults-from": [],
+   "description": [],
+   "destination": [],
+   "interval": [],
+   "manual-resume": [
+    "enabled",
+    "disabled"
+   ],
+   "mqtt-version": [],
+   "password": [],
+   "time-until-up": [],
+   "timeout": [],
+   "up-interval": [],
+   "username": []
+  },
+  "ltm monitor tcp-echo": {
+   "adaptive": [
+    "enabled",
+    "disabled"
+   ],
+   "adaptive-divergence-type": [
+    "relative",
+    "absolute"
+   ],
+   "adaptive-divergence-value": [],
+   "adaptive-limit": [],
+   "adaptive-sampling-timespan": [],
+   "app-service": [],
+   "defaults-from": [],
+   "description": [],
+   "destination": [],
+   "interval": [],
+   "manual-resume": [
+    "enabled",
+    "disabled"
+   ],
+   "time-until-up": [],
+   "timeout": [],
+   "transparent": [
+    "disabled",
+    "enabled"
+   ],
+   "up-interval": []
+  },
+  "ltm monitor mssql": {
+   "app-service": [],
+   "count": [],
+   "database": [],
+   "debug": [
+    "no",
+    "yes"
+   ],
+   "defaults-from": [],
+   "description": [],
+   "destination": [],
+   "interval": [],
+   "manual-resume": [
+    "enabled",
+    "disabled"
+   ],
+   "password": [],
+   "recv": [],
+   "recv-column": [],
+   "recv-row": [],
+   "send": [],
+   "time-until-up": [],
+   "timeout": [],
+   "up-interval": [],
+   "username": []
+  },
+  "ltm monitor tcp-half-open": {
+   "app-service": [],
+   "defaults-from": [],
+   "description": [],
+   "destination": [],
+   "interval": [],
+   "manual-resume": [
+    "enabled",
+    "disabled"
+   ],
+   "time-until-up": [],
+   "timeout": [],
+   "transparent": [
+    "disabled",
+    "enabled"
+   ],
+   "up-interval": []
+  },
+  "ltm monitor mysql": {
+   "app-service": [],
+   "count": [],
+   "database": [],
+   "debug": [
+    "no",
+    "yes"
+   ],
+   "defaults-from": [],
+   "description": [],
+   "destination": [],
+   "interval": [],
+   "manual-resume": [
+    "enabled",
+    "disabled"
+   ],
+   "password": [],
+   "recv": [],
+   "recv-column": [],
+   "recv-row": [],
+   "send": [],
+   "time-until-up": [],
+   "timeout": [],
+   "up-interval": [],
+   "username": []
+  },
+  "ltm monitor udp": {
+   "adaptive": [
+    "enabled",
+    "disabled"
+   ],
+   "adaptive-divergence-type": [
+    "relative",
+    "absolute"
+   ],
+   "adaptive-divergence-value": [],
+   "adaptive-limit": [],
+   "adaptive-sampling-timespan": [],
+   "app-service": [],
+   "debug": [
+    "no",
+    "yes"
+   ],
+   "defaults-from": [],
+   "description": [],
+   "destination": [],
+   "interval": [],
+   "manual-resume": [
+    "enabled",
+    "disabled"
+   ],
+   "recv": [],
+   "recv-disable": [],
+   "reverse": [
+    "enabled",
+    "disabled"
+   ],
+   "send": [],
+   "time-until-up": [],
+   "timeout": [],
+   "transparent": [
+    "disabled",
+    "enabled"
+   ],
+   "up-interval": []
+  },
+  "ltm monitor nntp": {
+   "app-service": [],
+   "debug": [
+    "no",
+    "yes"
+   ],
+   "defaults-from": [],
+   "description": [],
+   "destination": [],
+   "interval": [],
+   "manual-resume": [
+    "enabled",
+    "disabled"
+   ],
+   "newsgroup": [],
+   "password": [],
+   "time-until-up": [],
+   "timeout": [],
+   "up-interval": [],
+   "username": []
+  },
+  "ltm monitor virtual-location": {
+   "app-service": [],
+   "debug": [
+    "no",
+    "yes"
+   ],
+   "defaults-from": [],
+   "description": [],
+   "interval": [],
+   "pool": [],
+   "time-until-up": [],
+   "timeout": [],
+   "up-interval": []
+  },
+  "ltm monitor none": {},
+  "ltm monitor wap": {
+   "accounting-node": [],
+   "accounting-port": [],
+   "app-service": [],
+   "call-id": [],
+   "debug": [
+    "no",
+    "yes"
+   ],
+   "defaults-from": [],
+   "description": [],
+   "destination": [],
+   "framed-address": [],
+   "interval": [],
+   "manual-resume": [
+    "enabled",
+    "disabled"
+   ],
+   "recv": [],
+   "secret": [],
+   "send": [],
+   "server-id": [],
+   "session-id": [],
+   "time-until-up": [],
+   "timeout": [],
+   "up-interval": []
+  },
+  "ltm monitor oracle": {
+   "app-service": [],
+   "count": [],
+   "database": [],
+   "debug": [
+    "no",
+    "yes"
+   ],
+   "defaults-from": [],
+   "description": [],
+   "destination": [],
+   "interval": [],
+   "manual-resume": [
+    "enabled",
+    "disabled"
+   ],
+   "password": [],
+   "recv": [],
+   "recv-column": [],
+   "recv-row": [],
+   "send": [],
+   "time-until-up": [],
+   "timeout": [],
+   "up-interval": [],
+   "username": []
+  },
+  "ltm monitor wmi": {
+   "agent": [],
+   "app-service": [],
+   "command": [],
+   "defaults-from": [],
+   "description": [],
+   "interval": [],
+   "metrics": [],
+   "password": [],
+   "time-until-up": [],
+   "timeout": [],
+   "url": [],
+   "username": []
+  },
+  "ltm monitor pop3": {
+   "app-service": [],
+   "debug": [
+    "no",
+    "yes"
+   ],
+   "defaults-from": [],
+   "description": [],
+   "destination": [],
+   "interval": [],
+   "manual-resume": [
+    "enabled",
+    "disabled"
+   ],
+   "password": [],
+   "time-until-up": [],
+   "timeout": [],
+   "up-interval": [],
+   "username": []
+  },
+  "ltm persistence cookie": {
+   "always-send": [
+    "enabled",
+    "disabled"
+   ],
+   "app-service": [],
+   "cookie-name": [],
+   "cookie-encryption": [
+    "required",
+    "preferred",
+    "disabled"
+   ],
+   "cookie-encryption-passphrase": [
+    "string",
+    "none"
+   ],
+   "defaults-from": [],
+   "description": [],
+   "expiration": [],
+   "httponly": [
+    "enabled",
+    "disabled"
+   ],
+   "secure": [
+    "enabled",
+    "disabled"
+   ],
+   "hash-length": [],
+   "hash-offset": [],
+   "match-across-pools": [
+    "enabled",
+    "disabled"
+   ],
+   "match-across-services": [
+    "enabled",
+    "disabled"
+   ],
+   "match-across-virtuals": [
+    "enabled",
+    "disabled"
+   ],
+   "method": [
+    "hash",
+    "insert",
+    "passive",
+    "rewrite"
+   ],
+   "mirror": [
+    "enabled",
+    "disabled"
+   ],
+   "override-connection-limit": [
+    "enabled",
+    "disabled"
+   ],
+   "timeout": [],
+   "encrypt-cookie-poolname": [
+    "enabled",
+    "disabled"
+   ]
+  },
+  "ltm persistence persist-records": {},
+  "ltm persistence dest-addr": {
+   "app-service": [],
+   "defaults-from": [],
+   "description": [],
+   "hash-algorithm": [
+    "carp",
+    "default"
+   ],
+   "mask": [],
+   "match-across-pools": [
+    "enabled",
+    "disabled"
+   ],
+   "match-across-services": [
+    "enabled",
+    "disabled"
+   ],
+   "match-across-virtuals": [
+    "enabled",
+    "disabled"
+   ],
+   "mirror": [
+    "enabled",
+    "disabled"
+   ],
+   "override-connection-limit": [
+    "enabled",
+    "disabled"
+   ],
+   "timeout": []
+  },
+  "ltm persistence sip": {
+   "app-service": [],
+   "defaults-from": [],
+   "description": [],
+   "match-across-pools": [
+    "enabled",
+    "disabled"
+   ],
+   "match-across-services": [
+    "enabled",
+    "disabled"
+   ],
+   "match-across-virtuals": [
+    "enabled",
+    "disabled"
+   ],
+   "mirror": [
+    "enabled",
+    "disabled"
+   ],
+   "override-connection-limit": [
+    "enabled",
+    "disabled"
+   ],
+   "sip-info": [],
+   "timeout": []
+  },
+  "ltm persistence global-settings": {
+   "description": [],
+   "dest-addr-limit-mode": [
+    "timeout",
+    "maxcount"
+   ],
+   "dest-addr-max": [],
+   "proxy-group": []
+  },
+  "ltm persistence source-addr": {
+   "app-service": [],
+   "defaults-from": [],
+   "description": [],
+   "map-proxies": [
+    "enabled",
+    "disabled"
+   ],
+   "map-proxy-address": [],
+   "map-proxy-class": [],
+   "hash-algorithm": [
+    "carp",
+    "default"
+   ],
+   "mask": [],
+   "match-across-pools": [
+    "enabled",
+    "disabled"
+   ],
+   "match-across-services": [
+    "enabled",
+    "disabled"
+   ],
+   "match-across-virtuals": [
+    "enabled",
+    "disabled"
+   ],
+   "mirror": [
+    "enabled",
+    "disabled"
+   ],
+   "override-connection-limit": [
+    "enabled",
+    "disabled"
+   ],
+   "timeout": []
+  },
+  "ltm persistence hash": {
+   "app-service": [],
+   "defaults-from": [],
+   "description": [],
+   "hash-algorithm": [
+    "carp",
+    "default"
+   ],
+   "hash-buffer-limit": [],
+   "hash-end-pattern": [],
+   "hash-length": [],
+   "hash-offset": [],
+   "hash-start-pattern": [],
+   "match-across-pools": [
+    "enabled",
+    "disabled"
+   ],
+   "match-across-services": [
+    "enabled",
+    "disabled"
+   ],
+   "match-across-virtuals": [
+    "enabled",
+    "disabled"
+   ],
+   "mirror": [
+    "enabled",
+    "disabled"
+   ],
+   "override-connection-limit": [
+    "enabled",
+    "disabled"
+   ],
+   "rule": [],
+   "timeout": []
+  },
+  "ltm persistence ssl": {
+   "app-service": [],
+   "defaults-from": [],
+   "description": [],
+   "match-across-pools": [
+    "enabled",
+    "disabled"
+   ],
+   "match-across-services": [
+    "enabled",
+    "disabled"
+   ],
+   "match-across-virtuals": [
+    "enabled",
+    "disabled"
+   ],
+   "mirror": [
+    "enabled",
+    "disabled"
+   ],
+   "override-connection-limit": [
+    "enabled",
+    "disabled"
+   ],
+   "timeout": []
+  },
+  "ltm persistence host": {
+   "app-service": [],
+   "defaults-from": [],
+   "description": [],
+   "match-across-pools": [
+    "enabled",
+    "disabled"
+   ],
+   "match-across-services": [
+    "enabled",
+    "disabled"
+   ],
+   "match-across-virtuals": [
+    "enabled",
+    "disabled"
+   ],
+   "mirror": [
+    "enabled",
+    "disabled"
+   ],
+   "override-connection-limit": [
+    "enabled",
+    "disabled"
+   ],
+   "timeout": []
+  },
+  "ltm persistence universal": {
+   "app-service": [],
+   "defaults-from": [],
+   "description": [],
+   "match-across-pools": [
+    "enabled",
+    "disabled"
+   ],
+   "match-across-services": [
+    "enabled",
+    "disabled"
+   ],
+   "match-across-virtuals": [
+    "enabled",
+    "disabled"
+   ],
+   "method": [
+    "hash",
+    "insert",
+    "passive",
+    "rewrite"
+   ],
+   "mirror": [
+    "enabled",
+    "disabled"
+   ],
+   "override-connection-limit": [
+    "enabled",
+    "disabled"
+   ],
+   "rule": [],
+   "timeout": []
+  },
+  "ltm persistence msrdp": {
+   "app-service": [],
+   "defaults-from": [],
+   "description": [],
+   "has-session-dir": [
+    "no",
+    "yes"
+   ],
+   "match-across-pools": [
+    "enabled",
+    "disabled"
+   ],
+   "match-across-services": [
+    "enabled",
+    "disabled"
+   ],
+   "match-across-virtuals": [
+    "enabled",
+    "disabled"
+   ],
+   "mirror": [
+    "enabled",
+    "disabled"
+   ],
+   "override-connection-limit": [
+    "enabled",
+    "disabled"
+   ],
+   "timeout": []
+  },
+  "ltm profile certificate-authority": {
+   "authenticate-depth": [],
+   "ca-file": [],
+   "crl-file": [],
+   "default-name": [],
+   "description": [],
+   "update-crl": []
+  },
+  "ltm profile one-connect": {
+   "app-service": [],
+   "defaults-from": [],
+   "description": [],
+   "idle-timeout-override": [
+    "disabled",
+    "enabled"
+   ],
+   "share-pools": [
+    "disabled",
+    "enabled"
+   ],
+   "max-age": [],
+   "max-reuse": [],
+   "max-size": [],
+   "source-mask": [],
+   "limit-type": [
+    "none",
+    "idle",
+    "strict"
+   ]
+  },
+  "ltm profile client-ldap": {
+   "app-service": [],
+   "defaults-from": [],
+   "description": [],
+   "activation-mode": [
+    "none",
+    "allow",
+    "require"
+   ]
+  },
+  "ltm profile pop3": {
+   "app-service": [],
+   "defaults-from": [],
+   "description": [],
+   "activation-mode": [
+    "none",
+    "allow",
+    "require"
+   ]
+  },
+  "ltm profile client-ssl": {
+   "alert-timeout": [],
+   "allow-non-ssl": [
+    "disabled",
+    "enabled"
+   ],
+   "allow-dynamic-record-sizing": [
+    "disabled",
+    "enabled"
+   ],
+   "app-service": [],
+   "authenticate": [
+    "always",
+    "once"
+   ],
+   "authenticate-depth": [],
+   "bypass-on-client-cert-fail": [
+    "disabled",
+    "enabled"
+   ],
+   "bypass-on-handshake-alert": [
+    "disabled",
+    "enabled"
+   ],
+   "c3d-client-fallback-cert": [
+    "name",
+    "none"
+   ],
+   "c3d-drop-unknown-ocsp-status": [
+    "drop",
+    "ignore"
+   ],
+   "c3d-ocsp": [],
+   "ca-file": [],
+   "cache-size": [],
+   "cache-timeout": [],
+   "cert": [],
+   "cert-extension-includes": [],
+   "cert-key-chain": [],
+   "cert-lifespan": [],
+   "cert-lookup-by-ipaddr-port": [
+    "disabled",
+    "enabled"
+   ],
+   "chain": [
+    "name",
+    "none"
+   ],
+   "cipher-group": [
+    "name",
+    "none"
+   ],
+   "ciphers": [
+    "name",
+    "none"
+   ],
+   "client-cert-ca": [
+    "name",
+    "none"
+   ],
+   "crl-file": [],
+   "allow-expired-crl": [
+    "enabled",
+    "disabled"
+   ],
+   "defaults-from": [],
+   "description": [],
+   "destination-ip-blacklist": [],
+   "destination-ip-whitelist": [],
+   "forward-proxy-bypass-default-action": [
+    "intercept",
+    "bypass"
+   ],
+   "generic-alert": [
+    "disabled",
+    "enabled"
+   ],
+   "handshake-timeout": [],
+   "hostname-blacklist": [],
+   "hostname-whitelist": [],
+   "key": [],
+   "log-publisher": [],
+   "log-ssl-c3d-events": [],
+   "log-ssl-client-authentication-events": [],
+   "log-ssl-forward-proxy-events": [],
+   "log-ssl-handshake-events": [],
+   "maximum-record-size": [],
+   "mod-ssl-methods": [
+    "disabled",
+    "enabled"
+   ],
+   "mode": [
+    "disabled",
+    "enabled"
+   ],
+   "notify-cert-status-to-virtual-server": [
+    "disabled",
+    "enabled"
+   ],
+   "ocsp-stapling": [
+    "disabled",
+    "enabled"
+   ],
+   "options": [],
+   "passphrase": [],
+   "peer-cert-mode": [
+    "auto",
+    "ignore",
+    "request",
+    "require"
+   ],
+   "peer-no-renegotiate-timeout": [],
+   "proxy-ssl": [
+    "disabled",
+    "enabled"
+   ],
+   "proxy-ssl-passthrough": [
+    "disabled",
+    "enabled"
+   ],
+   "proxy-ca-cert": [],
+   "proxy-ca-key": [],
+   "proxy-ca-lifespan": [],
+   "proxy-ca-passphrase": [],
+   "renegotiate-max-record-delay": [],
+   "renegotiate-period": [],
+   "renegotiate-size": [],
+   "renegotiation": [
+    "disabled",
+    "enabled"
+   ],
+   "retain-certificate": [
+    "true",
+    "false"
+   ],
+   "secure-renegotiation": [
+    "request",
+    "require",
+    "require-strict"
+   ],
+   "max-renegotiations-per-minute": [],
+   "max-aggregate-renegotiation-per-minute": [],
+   "server-name": [],
+   "session-mirroring": [
+    "disabled",
+    "enabled"
+   ],
+   "session-ticket": [
+    "disabled",
+    "enabled"
+   ],
+   "session-ticket-timeout": [],
+   "sni-default": [
+    "true",
+    "false"
+   ],
+   "sni-require": [
+    "true",
+    "false"
+   ],
+   "source-ip-blacklist": [],
+   "source-ip-whitelist": [],
+   "ssl-c3d": [
+    "disabled",
+    "enabled"
+   ],
+   "ssl-forward-proxy": [
+    "disabled",
+    "enabled"
+   ],
+   "ssl-forward-proxy-bypass": [
+    "disabled",
+    "enabled"
+   ],
+   "ssl-forward-proxy-verified-handshake": [
+    "disabled",
+    "enabled"
+   ],
+   "hello-extension-includes": [],
+   "strict-resume": [
+    "disabled",
+    "enabled"
+   ],
+   "unclean-shutdown": [
+    "disabled",
+    "enabled"
+   ],
+   "ssl-sign-hash": [
+    "any",
+    "sha1",
+    "sha256",
+    "sha384"
+   ],
+   "max-active-handshakes": [],
+   "data-0rtt": [
+    "disabled",
+    "enabled-with-anti-replay",
+    "enabled-no-anti-replay"
+   ]
+  },
+  "ltm profile pptp": {
+   "app-service": [],
+   "defaults-from": [],
+   "description": [],
+   "publisher-name": [],
+   "include-destination-ip": [
+    "disabled",
+    "enabled"
+   ],
+   "csv-format": [
+    "disabled",
+    "enabled"
+   ]
+  },
+  "ltm profile connector": {
+   "app-service": [],
+   "connection-timeout": [],
+   "connect-on-data": [
+    "enabled",
+    "disabled"
+   ],
+   "entry-virtual-server": [],
+   "service-down-action": [
+    "ignore",
+    "reset",
+    "drop"
+   ]
+  },
+  "ltm profile qoe": {
+   "app-service": [],
+   "defaults-from": [],
+   "description": [],
+   "video": [
+    "true",
+    "false"
+   ]
+  },
+  "ltm profile dhcpv4": {
+   "app-service": [],
+   "defaults-from": [],
+   "mode": [
+    "relay",
+    "forwarding"
+   ],
+   "description": [],
+   "idle-timeout": [],
+   "default-lease-time": [],
+   "lease-query-max-retry": [],
+   "lease-query-only": [
+    "true",
+    "false"
+   ],
+   "transaction-timeout": [],
+   "authentication": [],
+   "subscriber-discovery": [],
+   "relay-agent-id": [],
+   "ttl-value": [],
+   "ttl-dec-value": [
+    "by-0",
+    "by-1",
+    "by-2",
+    "by-4"
+   ],
+   "max-hops": []
+  },
+  "ltm profile quic": {
+   "defaults-from": [],
+   "description": [],
+   "bidi-concurrent-streams-per-connection": [],
+   "spin-bit": [
+    "disabled",
+    "enabled"
+   ],
+   "uni-concurrent-streams-per-connection": []
+  },
+  "ltm profile dhcpv6": {
+   "app-service": [],
+   "defaults-from": [],
+   "mode": [
+    "relay",
+    "forwarding"
+   ],
+   "description": [],
+   "idle-timeout": [],
+   "default-lease-time": [],
+   "lease-query-max-retry": [],
+   "lease-query-only": [
+    "true",
+    "false"
+   ],
+   "transaction-timeout": [],
+   "authentication": [],
+   "subscriber-discovery": [],
+   "remote-id-option": [],
+   "subscriber-id-option": []
+  },
+  "ltm profile radius": {
+   "app-service": [],
+   "clients": [],
+   "defaults-from": [],
+   "description": [],
+   "persist-avp": [],
+   "pem-protocol-profile-radius": [],
+   "subscriber-discovery": [
+    "disabled",
+    "enabled"
+   ]
+  },
+  "ltm profile diameter": {
+   "app-service": [],
+   "connection-prime": [
+    "disabled",
+    "enabled"
+   ],
+   "defaults-from": [],
+   "description": [],
+   "destination-realm": [],
+   "handshake-timeout": [],
+   "host-ip-rewrite": [
+    "disabled",
+    "enabled"
+   ],
+   "max-retransmit-attempts": [],
+   "max-watchdog-failure": [],
+   "origin-host-to-client": [],
+   "origin-host-to-server": [],
+   "origin-realm-to-client": [],
+   "origin-realm-to-server": [],
+   "overwrite-destination-host": [
+    "disabled",
+    "enabled"
+   ],
+   "parent-avp": [],
+   "persist-avp": [],
+   "reset-on-timeout": [
+    "disabled",
+    "enabled"
+   ],
+   "retransmit-timeout": [],
+   "watchdog-timeout": []
+  },
+  "ltm profile ramcache": {},
+  "ltm profile dns": {
+   "app-service": [],
+   "cache": [],
+   "defaults-from": [],
+   "description": [],
+   "dns64": [
+    "disabled",
+    "secondary",
+    "immediate",
+    "v4-only"
+   ],
+   "dns64-additional-section-rewrite": [
+    "disabled",
+    "v6-only",
+    "v4-only",
+    "any"
+   ],
+   "dns64-prefix": [],
+   "dns-security": [],
+   "edns0-client-subnet-insert": [
+    "disabled",
+    "enabled"
+   ],
+   "enable-cache": [
+    "no",
+    "yes"
+   ],
+   "enable-dnssec": [
+    "no",
+    "yes"
+   ],
+   "enable-dns-express": [
+    "no",
+    "yes"
+   ],
+   "enable-dns-firewall": [
+    "no",
+    "yes"
+   ],
+   "enable-gtm": [
+    "no",
+    "yes"
+   ],
+   "enable-hardware-query-validation": [
+    "no",
+    "yes"
+   ],
+   "enable-hardware-response-cache": [
+    "no",
+    "yes"
+   ],
+   "enable-logging": [
+    "no",
+    "yes"
+   ],
+   "enable-odoh": [
+    "no",
+    "yes"
+   ],
+   "enable-rapid-response": [
+    "no",
+    "yes"
+   ],
+   "log-profile": [],
+   "process-rd": [
+    "no",
+    "yes"
+   ],
+   "process-xfr": [
+    "no",
+    "yes"
+   ],
+   "rapid-response-last-action": [
+    "allow",
+    "drop",
+    "noerror",
+    "nxdomain",
+    "refuse",
+    "truncate"
+   ],
+   "unhandled-query-action": [
+    "allow",
+    "drop",
+    "hint",
+    "noerror",
+    "reject"
+   ],
+   "use-local-bind": [
+    "no",
+    "yes"
+   ]
+  },
+  "ltm profile request-adapt": {
+   "defaults-from": [],
+   "enabled": [
+    "yes",
+    "no"
+   ],
+   "internal-virtual": [],
+   "preview-size": [],
+   "service-down-action": [
+    "ignore",
+    "reset",
+    "drop"
+   ],
+   "timeout": [],
+   "allow-http-10": [
+    "yes",
+    "no"
+   ]
+  },
+  "ltm profile dns-logging": {
+   "description": [],
+   "enable-query-logging": [
+    "no",
+    "yes"
+   ],
+   "enable-response-logging": [
+    "no",
+    "yes"
+   ],
+   "include-complete-answer": [
+    "no",
+    "yes"
+   ],
+   "include-query-id": [
+    "no",
+    "yes"
+   ],
+   "include-source": [
+    "no",
+    "yes"
+   ],
+   "include-timestamp": [
+    "no",
+    "yes"
+   ],
+   "include-view": [
+    "no",
+    "yes"
+   ],
+   "log-publisher": []
+  },
+  "ltm profile request-log": {
+   "app-service": [],
+   "defaults-from": [],
+   "description": [],
+   "log-request-logging-errors": [
+    "disabled",
+    "enabled"
+   ],
+   "log-response-by-default": [
+    "disabled",
+    "enabled"
+   ],
+   "log-response-logging-error": [
+    "disabled",
+    "enabled"
+   ],
+   "proxy-close-on-error": [
+    "disabled",
+    "enabled"
+   ],
+   "proxy-respond-on-logging-error": [
+    "disabled",
+    "enabled"
+   ],
+   "proxy-response": [],
+   "request-log-error-pool": [],
+   "request-log-error-protocol": [],
+   "request-log-error-template": [],
+   "request-log-pool": [],
+   "request-log-protocol": [],
+   "request-log-template": [],
+   "request-logging": [
+    "disabled",
+    "enabled"
+   ],
+   "response-log-error-pool": [],
+   "response-log-error-protocol": [],
+   "response-log-error-template": [],
+   "response-log-pool": [],
+   "response-log-protocol": [],
+   "response-log-template": [],
+   "response-logging": [
+    "disabled",
+    "enabled"
+   ]
+  },
+  "ltm profile doh-proxy": {
+   "app-service": [],
+   "defaults-from": [],
+   "description": []
+  },
+  "ltm profile response-adapt": {
+   "defaults-from": [],
+   "enabled": [
+    "yes",
+    "no"
+   ],
+   "internal-virtual": [],
+   "preview-size": [],
+   "service-down-action": [
+    "ignore",
+    "reset",
+    "drop"
+   ],
+   "timeout": [],
+   "allow-http-10": [
+    "yes",
+    "no"
+   ]
+  },
+  "ltm profile doh-server": {
+   "app-service": [],
+   "defaults-from": [],
+   "description": []
+  },
+  "ltm profile rewrite": {
+   "app-service": [],
+   "bypass-list": [],
+   "client-caching-type": [
+    "cache-all",
+    "cache-css-js",
+    "cache-img-css-js",
+    "no-cache"
+   ],
+   "defaults-from": [],
+   "java-ca-file": [],
+   "java-crl": [],
+   "java-sign-key": [],
+   "java-sign-key-passphrase": [],
+   "java-signer": [],
+   "location-specific": [
+    "false",
+    "true"
+   ],
+   "rewrite-list": [],
+   "rewrite-mode": [
+    "portal",
+    "uri-translation"
+   ],
+   "set-cookie-rules": [],
+   "split-tunneling": [
+    "false",
+    "true"
+   ],
+   "uri-rules": []
+  },
+  "ltm profile fasthttp": {
+   "app-service": [],
+   "client-close-timeout": [],
+   "connpool-idle-timeout-override": [],
+   "connpool-max-reuse": [],
+   "connpool-max-size": [],
+   "connpool-min-size": [],
+   "connpool-replenish": [
+    "disabled",
+    "enabled"
+   ],
+   "connpool-step": [],
+   "defaults-from": [],
+   "description": [],
+   "force-http-10-response": [
+    "disabled",
+    "enabled"
+   ],
+   "hardware-syn-cookie": [
+    "disabled",
+    "enabled"
+   ],
+   "header-insert": [],
+   "http-11-close-workarounds": [
+    "disabled",
+    "enabled"
+   ],
+   "idle-timeout": [],
+   "insert-xforwarded-for": [
+    "disabled",
+    "enabled"
+   ],
+   "layer-7": [
+    "disabled",
+    "enabled"
+   ],
+   "max-header-size": [],
+   "max-requests": [],
+   "mss-override": [],
+   "receive-window-size": [],
+   "reset-on-timeout": [
+    "disabled",
+    "enabled"
+   ],
+   "server-close-timeout": [],
+   "server-sack": [
+    "disabled",
+    "enabled"
+   ],
+   "server-timestamp": [
+    "disabled",
+    "enabled"
+   ],
+   "unclean-shutdown": [
+    "disabled",
+    "enabled"
+   ]
+  },
+  "ltm profile rtsp": {
+   "app-service": [],
+   "check-source": [
+    "disabled",
+    "enabled"
+   ],
+   "defaults-from": [],
+   "description": [],
+   "idle-timeout": [],
+   "max-header-size": [],
+   "max-queued-data": [],
+   "multicast-redirect": [
+    "disabled",
+    "enabled"
+   ],
+   "proxy": [
+    "external",
+    "internal",
+    "none"
+   ],
+   "proxy-header": [],
+   "real-http-persistence": [
+    "disabled",
+    "enabled"
+   ],
+   "rtcp-port": [],
+   "rtp-port": [],
+   "session-reconnect": [
+    "disabled",
+    "enabled"
+   ],
+   "unicast-redirect": [
+    "disabled",
+    "enabled"
+   ],
+   "log-publisher": [],
+   "log-profile": []
+  },
+  "ltm profile fastl4": {
+   "app-service": [],
+   "defaults-from": [],
+   "description": [],
+   "hardware-syn-cookie": [
+    "disabled",
+    "enabled"
+   ],
+   "idle-timeout": [],
+   "ip-tos-to-client": [],
+   "ip-tos-to-server": [],
+   "keep-alive-interval": [],
+   "ip-df-mode": [
+    "preserve",
+    "set",
+    "clear"
+   ],
+   "ip-ttl-mode": [
+    "proxy",
+    "preserve",
+    "decrement",
+    "set"
+   ],
+   "ip-ttl-value": [],
+   "link-qos-to-client": [],
+   "link-qos-to-server": [],
+   "priority-to-client": [],
+   "priority-to-server": [],
+   "loose-close": [
+    "disabled",
+    "enabled"
+   ],
+   "loose-initialization": [
+    "disabled",
+    "enabled"
+   ],
+   "mss-override": [],
+   "pva-acceleration": [
+    "full",
+    "none",
+    "partial",
+    "dedicated"
+   ],
+   "pva-dynamic-client-packets": [],
+   "pva-dynamic-server-packets": [],
+   "pva-offload-dynamic": [
+    "enabled",
+    "disabled"
+   ],
+   "pva-offload-state": [
+    "embryonic",
+    "establish"
+   ],
+   "pva-offload-dynamic-priority": [
+    "enable",
+    "disable"
+   ],
+   "pva-offload-initial-priority": [
+    "low",
+    "medium",
+    "high"
+   ],
+   "pva-flow-aging": [
+    "enabled",
+    "disabled"
+   ],
+   "pva-flow-evict": [
+    "enabled",
+    "disabled"
+   ],
+   "tcp-pva-whento-offload": [
+    "embryonic",
+    "establish"
+   ],
+   "tcp-pva-offload-direction": [
+    "bidirectional",
+    "client-to-server-only",
+    "server-to-client-only"
+   ],
+   "other-pva-whento-offload": [
+    "after-packets-per-direction",
+    "after-packets-both-direction"
+   ],
+   "other-pva-offload-direction": [
+    "bidirectional",
+    "client-to-server-only",
+    "server-to-client-only"
+   ],
+   "other-pva-clientpkts-threshold": [],
+   "other-pva-serverpkts-threshold": [],
+   "reassemble-fragments": [
+    "disabled",
+    "enabled"
+   ],
+   "reset-on-timeout": [
+    "disabled",
+    "enabled"
+   ],
+   "rtt-from-client": [
+    "disabled",
+    "enabled"
+   ],
+   "rtt-from-server": [
+    "disabled",
+    "enabled"
+   ],
+   "server-sack": [
+    "disabled",
+    "enabled"
+   ],
+   "server-timestamp": [
+    "disabled",
+    "enabled"
+   ],
+   "receive-window-size": [],
+   "software-syn-cookie": [
+    "disabled",
+    "enabled"
+   ],
+   "syn-cookie-dsr-flow-reset-by": [
+    "bigip",
+    "client",
+    "none"
+   ],
+   "syn-cookie-enable": [
+    "disabled",
+    "enabled"
+   ],
+   "syn-cookie-mss": [],
+   "syn-cookie-whitelist": [
+    "disabled",
+    "enabled"
+   ],
+   "tcp-close-timeout": [],
+   "tcp-generate-is": [
+    "disabled",
+    "enabled"
+   ],
+   "tcp-handshake-timeout": [],
+   "tcp-strip-sack": [
+    "disabled",
+    "enabled"
+   ],
+   "tcp-timestamp-mode": [
+    "preserve",
+    "rewrite",
+    "strip"
+   ],
+   "tcp-time-wait-timeout": [],
+   "tcp-wscale-mode": [
+    "preserve",
+    "rewrite",
+    "strip"
+   ],
+   "late-binding": [
+    "enabled",
+    "disabled"
+   ],
+   "explicit-flow-migration": [
+    "enabled",
+    "disabled"
+   ],
+   "client-timeout": [],
+   "timeout-recovery": [
+    "disconnect",
+    "fallback"
+   ],
+   "reset-on-client-fin": [
+    "disabled",
+    "enabled"
+   ]
+  },
+  "ltm profile sctp": {
+   "app-service": [],
+   "cookie-expiration": [],
+   "defaults-from": [],
+   "description": [],
+   "heartbeat-interval": [],
+   "heartbeat-max-burst": [],
+   "idle-timeout": [],
+   "in-streams": [],
+   "init-max-retries": [],
+   "ip-tos": [],
+   "link-qos": [],
+   "max-burst": [],
+   "out-streams": [],
+   "proxy-buffer-high": [],
+   "proxy-buffer-low": [],
+   "receive-chunks": [],
+   "receive-ordered": [
+    "disabled",
+    "enabled"
+   ],
+   "receive-window-size": [],
+   "reset-on-timeout": [
+    "disabled",
+    "enabled"
+   ],
+   "rto-initial": [],
+   "rto-max": [],
+   "rto-min": [],
+   "sack-timeout": [],
+   "secret": [],
+   "send-buffer-size": [],
+   "send-max-retries": [],
+   "send-partial": [
+    "disabled",
+    "enabled"
+   ],
+   "tcp-shutdown": [
+    "disabled",
+    "enabled"
+   ],
+   "transmit-chunks": []
+  },
+  "ltm profile fix": {
+   "app-service": [],
+   "defaults-from": [],
+   "description": [],
+   "error-action": [],
+   "full-logon-parsing": [
+    "true",
+    "false"
+   ],
+   "message-log-publisher": [],
+   "quick-parsing": [
+    "true",
+    "false"
+   ],
+   "statistics-sample-interval": [],
+   "report-log-publisher": [],
+   "response-parsing": [
+    "true",
+    "false"
+   ],
+   "sender-tag-class": []
+  },
+  "ltm profile server-ldap": {
+   "app-service": [],
+   "defaults-from": [],
+   "description": [],
+   "activation-mode": [
+    "none",
+    "allow",
+    "require"
+   ],
+   "ss-activation-mode": [
+    "none",
+    "allow",
+    "require"
+   ]
+  },
+  "ltm profile ftp": {
+   "app-service": [],
+   "defaults-from": [],
+   "description": [],
+   "port": [],
+   "allow-ftps": [
+    "disabled",
+    "enabled"
+   ],
+   "ftps-mode": [
+    "disallow",
+    "allow",
+    "require"
+   ],
+   "enforce-tls-session-reuse": [
+    "disabled",
+    "enabled"
+   ],
+   "allow-active-mode": [
+    "disabled",
+    "enabled"
+   ],
+   "security": [
+    "disabled",
+    "enabled"
+   ],
+   "translate-extended": [
+    "disabled",
+    "enabled"
+   ],
+   "inherit-parent-profile": [
+    "disabled",
+    "enabled"
+   ],
+   "log-publisher": [],
+   "log-profile": []
+  },
+  "ltm profile server-ssl": {
+   "alert-timeout": [],
+   "allow-expired-crl": [
+    "enabled",
+    "disabled"
+   ],
+   "app-service": [],
+   "authenticate": [
+    "always",
+    "once"
+   ],
+   "authenticate-depth": [],
+   "authenticate-name": [],
+   "bypass-on-client-cert-fail": [
+    "disabled",
+    "enabled"
+   ],
+   "bypass-on-handshake-alert": [
+    "disabled",
+    "enabled"
+   ],
+   "c3d-ca-cert": [],
+   "c3d-ca-key": [],
+   "c3d-ca-passphrase": [],
+   "c3d-cert-extension-custom-oids": [],
+   "c3d-cert-extension-includes": [],
+   "c3d-cert-lifespan": [],
+   "ca-file": [],
+   "cache-size": [],
+   "cache-timeout": [],
+   "cert": [],
+   "chain": [],
+   "cipher-group": [
+    "name",
+    "none"
+   ],
+   "ciphers": [],
+   "crl": [],
+   "crl-file": [],
+   "defaults-from": [],
+   "description": [],
+   "expire-cert-response-control": [
+    "drop",
+    "ignore",
+    "mask"
+   ],
+   "handshake-timeout": [],
+   "key": [],
+   "log-publisher": [],
+   "log-ssl-c3d-events": [],
+   "log-ssl-client-authentication-events": [],
+   "log-ssl-forward-proxy-events": [],
+   "log-ssl-handshake-events": [],
+   "max-active-handshakes": [],
+   "mod-ssl-methods": [
+    "disabled",
+    "enabled"
+   ],
+   "mode": [
+    "disabled",
+    "enabled"
+   ],
+   "ocsp": [],
+   "options": [],
+   "passphrase": [],
+   "peer-cert-mode": [
+    "ignore",
+    "require"
+   ],
+   "proxy-ssl": [
+    "disabled",
+    "enabled"
+   ],
+   "proxy-ssl-passthrough": [
+    "disabled",
+    "enabled"
+   ],
+   "renegotiate-period": [],
+   "renegotiate-size": [],
+   "renegotiation": [
+    "disabled",
+    "enabled"
+   ],
+   "retain-certificate": [
+    "true",
+    "false"
+   ],
+   "revoked-cert-status-response-control": [
+    "drop",
+    "ignore",
+    "mask"
+   ],
+   "secure-renegotiation": [
+    "request",
+    "require",
+    "require-strict"
+   ],
+   "server-name": [],
+   "session-mirroring": [
+    "disabled",
+    "enabled"
+   ],
+   "session-ticket": [
+    "disabled",
+    "enabled"
+   ],
+   "generic-alert": [
+    "disabled",
+    "enabled"
+   ],
+   "sni-default": [
+    "true",
+    "false"
+   ],
+   "sni-require": [
+    "true",
+    "false"
+   ],
+   "ssl-c3d": [
+    "disabled",
+    "enabled"
+   ],
+   "ssl-forward-proxy": [
+    "disabled",
+    "enabled"
+   ],
+   "ssl-forward-proxy-bypass": [
+    "disabled",
+    "enabled"
+   ],
+   "ssl-forward-proxy-verified-handshake": [
+    "disabled",
+    "enabled"
+   ],
+   "ssl-sign-hash": [
+    "any",
+    "sha1",
+    "sha256",
+    "sha384"
+   ],
+   "strict-resume": [
+    "disabled",
+    "enabled"
+   ],
+   "unclean-shutdown": [
+    "disabled",
+    "enabled"
+   ],
+   "data-0rtt": [
+    "disabled",
+    "enabled"
+   ],
+   "unknown-cert-status-response-control": [
+    "ignore",
+    "drop",
+    "mask"
+   ],
+   "untrusted-cert-response-control": [
+    "drop",
+    "ignore",
+    "mask"
+   ]
+  },
+  "ltm profile georedundancy": {
+   "defaults-from": [],
+   "description": [],
+   "group-id": [],
+   "local-site-id": [],
+   "prefix": [],
+   "metadata-refresh-interval-ms": [],
+   "message-send-max-retries": [],
+   "message-timeout-ms": [],
+   "read-broker-list": [],
+   "remote-site-id": [],
+   "transport-name": [],
+   "write-broker-list": []
+  },
+  "ltm profile service": {},
+  "ltm profile gtp": {
+   "app-service": [],
+   "defaults-from": [],
+   "description": [],
+   "ingress-max": []
+  },
+  "ltm profile sip": {
+   "alg-enable": [
+    "disabled",
+    "enabled"
+   ],
+   "app-service": [],
+   "community": [],
+   "defaults-from": [],
+   "description": [],
+   "dialog-aware": [
+    "disabled",
+    "enabled"
+   ],
+   "dialog-establishment-timeout": [],
+   "enable-sip-firewall": [
+    "no",
+    "yes"
+   ],
+   "insert-record-route-header": [
+    "disabled",
+    "enabled"
+   ],
+   "insert-via-header": [
+    "disabled",
+    "enabled"
+   ],
+   "max-media-sessions": [],
+   "max-registrations": [],
+   "max-sessions-per-registration": [],
+   "max-size": [],
+   "registration-timeout": [],
+   "rtp-proxy-style": [
+    "symmetric",
+    "restricted-by-ip-address",
+    "any-location"
+   ],
+   "secure-via-header": [
+    "disabled",
+    "enabled"
+   ],
+   "security": [
+    "disabled",
+    "enabled"
+   ],
+   "sip-session-timeout": [],
+   "terminate-on-bye": [
+    "disabled",
+    "enabled"
+   ],
+   "user-via-header": [],
+   "log-publisher": [],
+   "log-profile": []
+  },
+  "ltm profile html": {
+   "defaults-from": [],
+   "content-detection": [
+    "disabled",
+    "enabled"
+   ],
+   "content-selection": [],
+   "rules": []
+  },
+  "ltm profile smtp": {
+   "app-service": [],
+   "defaults-from": [],
+   "description": [],
+   "security": [
+    "disabled",
+    "enabled"
+   ]
+  },
+  "ltm profile http": {
+   "accept-xff": [
+    "disabled",
+    "enabled"
+   ],
+   "app-service": [],
+   "basic-auth-realm": [],
+   "defaults-from": [],
+   "description": [],
+   "encrypt-cookie-secret": [],
+   "encrypt-cookies": [],
+   "enforcement": [],
+   "fallback-host": [],
+   "fallback-status-codes": [],
+   "header-erase": [],
+   "header-insert": [],
+   "insert-xforwarded-for": [
+    "disabled",
+    "enabled"
+   ],
+   "lws-separator": [
+    "none",
+    "string"
+   ],
+   "lws-width": [],
+   "oneconnect-transformations": [
+    "disabled",
+    "enabled"
+   ],
+   "oneconnect-status-reuse": [],
+   "proxy-type": [
+    "reverse",
+    "explicit",
+    "transparent"
+   ],
+   "redirect-rewrite": [
+    "all",
+    "matching",
+    "nodes",
+    "none"
+   ],
+   "request-chunking": [
+    "rechunk",
+    "sustain"
+   ],
+   "response-chunking": [
+    "rechunk",
+    "sustain",
+    "unchunk"
+   ],
+   "response-headers-permitted": [],
+   "server-agent-name": [],
+   "explicit-proxy": [],
+   "sflow": [],
+   "via-host-name": [],
+   "via-request": [
+    "append",
+    "preserve",
+    "remove"
+   ],
+   "via-response": [
+    "append",
+    "preserve",
+    "remove"
+   ],
+   "xff-alternative-names": [],
+   "hsts": []
+  },
+  "ltm profile smtps": {
+   "app-service": [],
+   "defaults-from": [],
+   "description": [],
+   "activation-mode": [
+    "none",
+    "allow",
+    "require"
+   ]
+  },
+  "ltm profile http-compression": {
+   "allow-http-10": [
+    "disabled",
+    "enabled"
+   ],
+   "app-service": [],
+   "browser-workarounds": [
+    "disabled",
+    "enabled"
+   ],
+   "buffer-size": [],
+   "cpu-saver": [
+    "disabled",
+    "enabled"
+   ],
+   "cpu-saver-high": [],
+   "cpu-saver-low": [],
+   "content-type-exclude": [],
+   "content-type-include": [],
+   "defaults-from": [],
+   "description": [],
+   "gzip-level": [],
+   "gzip-memory-level": [],
+   "gzip-window-size": [],
+   "keep-accept-encoding": [
+    "disabled",
+    "enabled"
+   ],
+   "method-prefer": [
+    "deflate",
+    "gzip"
+   ],
+   "min-size": [],
+   "selective": [
+    "disabled",
+    "enabled"
+   ],
+   "uri-exclude": [],
+   "uri-include": [],
+   "vary-header": [
+    "disabled",
+    "enabled"
+   ]
+  },
+  "ltm profile socks": {
+   "protocol-versions": [],
+   "dns-resolver": [],
+   "ipv6": [
+    "no",
+    "yes"
+   ],
+   "tunnel-name": [],
+   "route-domain": [],
+   "default-connect-handling": [
+    "deny",
+    "allow"
+   ]
+  },
+  "ltm profile http-proxy-connect": {},
+  "ltm profile splitsessionclient": {
+   "peer-ip": [],
+   "peer-port": [],
+   "http-header": [],
+   "local-peer": [],
+   "session-lookup-type": []
+  },
+  "ltm profile http2": {
+   "activation-modes": [],
+   "concurrent-streams-per-connection": [],
+   "connection-idle-timeout": [],
+   "defaults-from": [],
+   "description": [],
+   "frame-size": [],
+   "insert-header": [
+    "disabled",
+    "enabled"
+   ],
+   "insert-header-name": [],
+   "receive-window": [],
+   "write-size": [],
+   "header-table-size": [],
+   "enforce-tls-requirements": [
+    "disabled",
+    "enabled"
+   ]
+  },
+  "ltm profile splitsessionserver": {
+   "listen-ip": [],
+   "listen-port": [],
+   "http-header": [],
+   "local-peer": [],
+   "splitsessionclient": [],
+   "session-lookup-type": []
+  },
+  "ltm profile http3": {
+   "defaults-from": [],
+   "description": [],
+   "header-table-size": []
+  },
+  "ltm profile statistics": {
+   "app-service": [],
+   "defaults-from": [],
+   "description": [],
+   "field1": [],
+   "field2": [],
+   "field3": [],
+   "field4": [],
+   "field5": [],
+   "field6": [],
+   "field7": [],
+   "field8": [],
+   "field9": [],
+   "field10": [],
+   "field11": [],
+   "field12": [],
+   "field13": [],
+   "field14": [],
+   "field15": [],
+   "field16": [],
+   "field17": [],
+   "field18": [],
+   "field19": [],
+   "field20": [],
+   "field21": [],
+   "field22": [],
+   "field23": [],
+   "field24": [],
+   "field25": [],
+   "field26": [],
+   "field27": [],
+   "field28": [],
+   "field29": [],
+   "field30": [],
+   "field31": [],
+   "field32": []
+  },
+  "ltm profile httprouter": {
+   "app-service": [],
+   "defaults-from": [],
+   "description": []
+  },
+  "ltm profile stream": {
+   "app-service": [],
+   "defaults-from": [],
+   "description": [],
+   "source": [],
+   "target": [],
+   "chunking-enabled": [
+    "disabled",
+    "enabled"
+   ],
+   "chunk-size": []
+  },
+  "ltm profile icap": {
+   "defaults-from": [],
+   "description": [],
+   "header-from": [],
+   "host": [],
+   "preview-length": [],
+   "referer": [],
+   "uri": [],
+   "user-agent": []
+  },
+  "ltm profile tcp": {
+   "abc": [
+    "disabled",
+    "enabled"
+   ],
+   "ack-on-push": [
+    "disabled",
+    "enabled"
+   ],
+   "app-service": [],
+   "auto-proxy-buffer-size": [
+    "disabled",
+    "enabled"
+   ],
+   "auto-receive-window-size": [
+    "disabled",
+    "enabled"
+   ],
+   "auto-send-buffer-size": [
+    "disabled",
+    "enabled"
+   ],
+   "close-wait-timeout": [],
+   "cmetrics-cache": [
+    "disabled",
+    "enabled"
+   ],
+   "cmetrics-cache-timeout": [],
+   "congestion-control": [],
+   "defaults-from": [],
+   "deferred-accept": [
+    "disabled",
+    "enabled"
+   ],
+   "delay-window-control": [
+    "disabled",
+    "enabled"
+   ],
+   "delayed-acks": [
+    "disabled",
+    "enabled"
+   ],
+   "description": [],
+   "dsack": [
+    "disabled",
+    "enabled"
+   ],
+   "early-retransmit": [
+    "disabled",
+    "enabled"
+   ],
+   "ecn": [
+    "disabled",
+    "enabled"
+   ],
+   "enhanced-loss-recovery": [
+    "disabled",
+    "enabled"
+   ],
+   "fast-open": [
+    "disabled",
+    "enabled"
+   ],
+   "fast-open-cookie-expiration": [],
+   "fin-wait-timeout": [],
+   "fin-wait-2-timeout": [],
+   "hardware-syn-cookie": [
+    "disabled",
+    "enabled"
+   ],
+   "idle-timeout": [],
+   "init-cwnd": [],
+   "init-rwnd": [],
+   "ip-tos-to-client": [],
+   "keep-alive-interval": [],
+   "limited-transmit": [
+    "disabled",
+    "enabled"
+   ],
+   "link-qos-to-client": [],
+   "max-retrans": [],
+   "max-segment-size": [],
+   "md5-signature": [
+    "disabled",
+    "enabled"
+   ],
+   "md5-signature-passphrase": [],
+   "minimum-rto": [],
+   "mptcp": [
+    "disabled",
+    "enabled",
+    "passthrough"
+   ],
+   "mptcp-csum": [
+    "disabled",
+    "enabled"
+   ],
+   "mptcp-csum-verify": [
+    "disabled",
+    "enabled"
+   ],
+   "mptcp-debug": [
+    "disabled",
+    "enabled"
+   ],
+   "mptcp-fallback": [
+    "reset",
+    "retransmit",
+    "active-accept",
+    "accept"
+   ],
+   "mptcp-join-max": [],
+   "mptcp-nojoindssack": [
+    "disabled",
+    "enabled"
+   ],
+   "mptcp-rtomax": [],
+   "mptcp-rxmitmin": [],
+   "mptcp-subflowmax": [],
+   "mptcp-makeafterbreak": [
+    "disabled",
+    "enabled"
+   ],
+   "mptcp-timeout": [],
+   "mptcp-fastjoin": [
+    "disabled",
+    "enabled"
+   ],
+   "nagle": [
+    "disabled",
+    "enabled",
+    "auto"
+   ],
+   "pkt-loss-ignore-rate": [],
+   "pkt-loss-ignore-burst": [],
+   "proxy-buffer-high": [],
+   "proxy-buffer-low": [],
+   "proxy-mss": [
+    "disabled",
+    "enabled"
+   ],
+   "proxy-options": [
+    "disabled",
+    "enabled"
+   ],
+   "push-flag": [
+    "default",
+    "none",
+    "one",
+    "auto"
+   ],
+   "ip-df-mode": [
+    "preserve",
+    "set",
+    "clear"
+   ],
+   "ip-ttl-mode": [
+    "proxy",
+    "preserve",
+    "decrement",
+    "set"
+   ],
+   "ip-ttl-value": [],
+   "rate-pace": [
+    "disabled",
+    "enabled"
+   ],
+   "rate-pace-max-rate": [],
+   "receive-window-size": [],
+   "reset-on-timeout": [
+    "disabled",
+    "enabled"
+   ],
+   "rexmt-thresh": [],
+   "selective-acks": [
+    "disabled",
+    "enabled"
+   ],
+   "selective-nack": [
+    "disabled",
+    "enabled"
+   ],
+   "send-buffer-size": [],
+   "slow-start": [
+    "disabled",
+    "enabled"
+   ],
+   "syn-cookie-enable": [
+    "disabled",
+    "enabled"
+   ],
+   "syn-cookie-whitelist": [
+    "disabled",
+    "enabled"
+   ],
+   "syn-max-retrans": [],
+   "syn-rto-base": [],
+   "tail-loss-probe": [
+    "disabled",
+    "enabled"
+   ],
+   "time-wait-recycle": [
+    "disabled",
+    "enabled"
+   ],
+   "time-wait-timeout": [],
+   "timestamps": [
+    "disabled",
+    "enabled"
+   ],
+   "verified-accept": [
+    "disabled",
+    "enabled"
+   ],
+   "zero-window-timeout": []
+  },
+  "ltm profile imap": {
+   "app-service": [],
+   "defaults-from": [],
+   "description": [],
+   "activation-mode": [
+    "none",
+    "allow",
+    "require"
+   ]
+  },
+  "ltm profile tcp-analytics": {
+   "collected-by-client-side": [
+    "disabled",
+    "enabled"
+   ],
+   "collected-by-server-side": [
+    "disabled",
+    "enabled"
+   ],
+   "collected-stats-external-logging": [
+    "disabled",
+    "enabled"
+   ],
+   "collected-stats-internal-logging": [
+    "disabled",
+    "enabled"
+   ],
+   "collect-city": [
+    "disabled",
+    "enabled"
+   ],
+   "collect-continent": [
+    "disabled",
+    "enabled"
+   ],
+   "collect-country": [
+    "disabled",
+    "enabled"
+   ],
+   "collect-nexthop": [
+    "disabled",
+    "enabled"
+   ],
+   "collect-post-code": [
+    "disabled",
+    "enabled"
+   ],
+   "collect-region": [
+    "disabled",
+    "enabled"
+   ],
+   "collect-remote-host-ip": [
+    "disabled",
+    "enabled"
+   ],
+   "collect-remote-host-subnet": [
+    "disabled",
+    "enabled"
+   ],
+   "defaults-from": [],
+   "description": [],
+   "external-logging-publisher": []
+  },
+  "ltm profile ipother": {
+   "app-service": [],
+   "defaults-from": [],
+   "description": [],
+   "idle-timeout": [
+    "immediate",
+    "indefinite",
+    "integer"
+   ]
+  },
+  "ltm profile tdr": {
+   "app-service": [],
+   "defaults-from": [],
+   "description": [],
+   "filters": [],
+   "log-publisher": []
+  },
+  "ltm profile ipsecalg": {
+   "app-service": [],
+   "defaults-from": [],
+   "description": [],
+   "idle-timeout": [],
+   "pending-ike-connection-limit": [],
+   "initial-connection-timeout": [],
+   "log-publisher": [],
+   "log-profile": []
+  },
+  "ltm profile tftp": {
+   "app-service": [],
+   "defaults-from": [],
+   "description": [],
+   "idle-timeout": [],
+   "log-publisher": [],
+   "log-profile": []
+  },
+  "ltm profile mblb": {
+   "app-service": [],
+   "defaults-from": [],
+   "description": [],
+   "isolate-abort": [
+    "disabled",
+    "enabled"
+   ],
+   "isolate-expire": [
+    "disabled",
+    "enabled"
+   ],
+   "isolate-server": [
+    "disabled",
+    "enabled"
+   ],
+   "isolate-client": [
+    "disabled",
+    "enabled"
+   ],
+   "egress-high": [],
+   "egress-low": [],
+   "ingress-high": [],
+   "ingress-low": [],
+   "min-conn": [],
+   "tag-ttl": [],
+   "shutdown-timeout": []
+  },
+  "ltm profile udp": {
+   "allow-no-payload": [
+    "disabled",
+    "enabled"
+   ],
+   "app-service": [],
+   "buffer-max-bytes": [],
+   "buffer-max-packets": [],
+   "datagram-load-balancing": [
+    "disabled",
+    "enabled"
+   ],
+   "defaults-from": [],
+   "description": [],
+   "idle-timeout": [
+    "immediate",
+    "indefinite",
+    "integer"
+   ],
+   "ip-tos-to-client": [],
+   "link-qos-to-client": [],
+   "no-checksum": [
+    "disabled",
+    "enabled"
+   ],
+   "proxy-mss": [
+    "disabled",
+    "enabled"
+   ],
+   "ip-ttl-mode": [
+    "proxy",
+    "preserve",
+    "decrement",
+    "set"
+   ],
+   "ip-ttl-v4": [],
+   "ip-ttl-v6": [],
+   "ip-df-mode": [
+    "pmtu",
+    "preserve",
+    "set",
+    "clear"
+   ],
+   "send-buffer-size": []
+  },
+  "ltm profile mqtt": {
+   "app-service": []
+  },
+  "ltm profile wa-cache": {},
+  "ltm profile mr-ratelimit": {
+   "defaults-from": [],
+   "description": [],
+   "ingress-msg-rate-threshold-per-conn": [],
+   "ingress-byte-rate-threshold-per-conn": [],
+   "action-ingress": [],
+   "action-egress": []
+  },
+  "ltm profile web-acceleration": {
+   "app-service": [],
+   "cache-aging-rate": [],
+   "cache-client-cache-control-mode": [
+    "all",
+    "max-age",
+    "none"
+   ],
+   "cache-insert-age-header": [
+    "disabled",
+    "enabled"
+   ],
+   "cache-max-age": [],
+   "cache-max-entries": [],
+   "cache-object-max-size": [],
+   "cache-object-min-size": [],
+   "cache-size": [],
+   "cache-uri-exclude": [],
+   "cache-uri-include": [],
+   "cache-uri-include-override": [],
+   "cache-uri-pinned": [],
+   "defaults-from": [],
+   "description": []
+  },
+  "ltm profile netflow": {
+   "app-service": [],
+   "defaults-from": [],
+   "description": [],
+   "netflow-version": []
+  },
+  "ltm profile web-security": {
+   "defaults-from": []
+  },
+  "ltm profile ntlm": {
+   "app-service": [],
+   "defaults-from": [],
+   "description": [],
+   "insert-cookie-domain": [],
+   "insert-cookie-name": [],
+   "insert-cookie-passphrase": [],
+   "key-by-cookie": [
+    "disabled",
+    "enabled"
+   ],
+   "key-by-cookie-name": [],
+   "key-by-domain": [
+    "disabled",
+    "enabled"
+   ],
+   "key-by-ip-address": [
+    "disabled",
+    "enabled"
+   ],
+   "key-by-target": [
+    "disabled",
+    "enabled"
+   ],
+   "key-by-user": [
+    "disabled",
+    "enabled"
+   ],
+   "key-by-workstation": [
+    "disabled",
+    "enabled"
+   ]
+  },
+  "ltm profile websocket": {
+   "masking": [
+    "preserve",
+    "unmask",
+    "remask",
+    "selective"
+   ],
+   "compress-mode": [
+    "preserved",
+    "typed"
+   ]
+  },
+  "ltm profile ocsp": {
+   "defaults-from": [],
+   "max-age": [],
+   "nonce": [
+    "enabled",
+    "disabled"
+   ]
+  },
+  "ltm profile xml": {
+   "app-service": [],
+   "defaults-from": [],
+   "description": [],
+   "namespace-mappings": [],
+   "xpath-queries": [],
+   "multiple-query-matches": [
+    "enabled",
+    "disabled"
+   ]
+  },
+  "ltm profile ocsp-stapling-params": {},
+  "ltm tacdb customdb": {
+   "url": [],
+   "poll-interval": [],
+   "user": [],
+   "password": [],
+   "priority": [
+    "high",
+    "low"
+   ],
+   "app-service": [],
+   "description": []
+  },
+  "ltm tacdb customdb-file": {
+   "ca-file": [],
+   "certificate-verification": [
+    "true",
+    "false"
+   ],
+   "source-path": [],
+   "app-service": []
+  },
+  "mgmt cm": {},
+  "mgmt tm": {},
+  "mgmt shared": {},
+  "net address-list": {
+   "addresses": [],
+   "app-service": [],
+   "description": []
+  },
+  "net packet-filter": {
+   "action": [
+    "accept",
+    "continue",
+    "discard",
+    "reject"
+   ],
+   "app-service": [],
+   "description": [],
+   "logging": [
+    "enabled",
+    "disabled"
+   ],
+   "order": [],
+   "rate-class": [],
+   "rule": [],
+   "vlan": []
+  },
+  "net arp": {
+   "description": [],
+   "ip-address": [],
+   "mac-address": []
+  },
+  "net packet-filter-trusted": {
+   "description": [],
+   "ip-addresses": [],
+   "mac-addresses": [],
+   "vlans": []
+  },
+  "net clone-stats": {},
+  "net port-list": {
+   "ports": [],
+   "app-service": [],
+   "description": []
+  },
+  "net cmetrics": {},
+  "net port-mirror": {
+   "app-service": [],
+   "interfaces": [
+    "default",
+    "none"
+   ]
+  },
+  "net dag-globals": {
+   "round-robin-mode": [
+    "global",
+    "local"
+   ],
+   "dag-ipv6-prefix-len": [],
+   "icmp-hash": [
+    "icmp",
+    "ipicmp"
+   ],
+   "icmp-monitor-priority": [
+    "high",
+    "normal"
+   ]
+  },
+  "net route": {
+   "blackhole": [],
+   "description": [],
+   "gw": [],
+   "interface": [],
+   "mtu": [],
+   "network": [],
+   "pool": []
+  },
+  "net dns-resolver": {
+   "answer-default-zones": [
+    "yes",
+    "no"
+   ],
+   "app-service": [],
+   "cache-size": [],
+   "description": [],
+   "forward-zones": [],
+   "nameserver-ttl": [],
+   "nameserver-min-rtt": [],
+   "randomize-query-name-case": [
+    "yes",
+    "no"
+   ],
+   "prefetch": [
+    "yes",
+    "no"
+   ],
+   "outbound-msg-retry": [],
+   "route-domain": [],
+   "use-ipv4": [
+    "yes",
+    "no"
+   ],
+   "use-ipv6": [
+    "yes",
+    "no"
+   ],
+   "use-tcp": [
+    "yes",
+    "no"
+   ],
+   "use-udp": [
+    "yes",
+    "no"
+   ]
+  },
+  "net route-domain": {
+   "id": []
+  },
+  "net dns-validating-resolver": {},
+  "net router-advertisement": {
+   "app-service": [],
+   "current-hop-limit": [],
+   "description": [],
+   "disabled": [],
+   "max-interval": [],
+   "min-interval": [],
+   "mtu": [],
+   "no-other-config": [],
+   "prefixes": [],
+   "reachable-time": [],
+   "retransmit-timer": [],
+   "router-lifetime": [],
+   "unmanaged": [],
+   "vlan": []
+  },
+  "net f5optics": {},
+  "net rst-cause": {},
+  "net ike-evt-stat": {},
+  "net self": {
+   "address": [],
+   "address-source": [
+    "from-management",
+    "from-user"
+   ],
+   "allow-service": [
+    "all",
+    "default",
+    "none"
+   ],
+   "app-service": [],
+   "description": [],
+   "fw-enforced-policy": [],
+   "fw-staged-policy": [],
+   "service-policy": [],
+   "traffic-group": [],
+   "vlan": []
+  },
+  "net ike-msg-stat": {},
+  "net self-allow": {
+   "defaults": [
+    "all",
+    "none"
+   ]
+  },
+  "net interface": {
+   "description": [],
+   "flow-control": [],
+   "force-gigabit-fiber": [
+    "enabled",
+    "disabled"
+   ],
+   "forward-error-correction": [
+    "enabled",
+    "disabled"
+   ],
+   "media": [],
+   "media-fixed": [],
+   "media-sfp": [],
+   "no-mgmt": [],
+   "port-fwd-mode": [
+    "l3",
+    "passive",
+    "virtual-wire"
+   ],
+   "prefer-port": [
+    "fixed",
+    "sfp"
+   ],
+   "sflow": [],
+   "lacp-port-priority": [],
+   "link-traps-enabled": [
+    "false",
+    "true"
+   ],
+   "lldp-admin": [
+    "disable",
+    "rxonly",
+    "txonly",
+    "txrx"
+   ],
+   "lldp-tlvmap": [],
+   "stp": [
+    "disabled",
+    "enabled"
+   ],
+   "stp-auto-edge-port": [
+    "enabled",
+    "disabled"
+   ],
+   "stp-edge-port": [
+    "false",
+    "true"
+   ],
+   "stp-link-type": [
+    "auto",
+    "p2p",
+    "shared"
+   ],
+   "stp-reset": [],
+   "span-mode": [
+    "false",
+    "true"
+   ],
+   "qinq-ethertype": [],
+   "bundle": [
+    "disabled",
+    "enabled",
+    "not-supported"
+   ],
+   "bundle-speed": []
+  },
+  "net service-policy": {
+   "description": [],
+   "port-misuse-policy": [],
+   "timer-policy": []
+  },
+  "net interface-cos": {
+   "global": []
+  },
+  "net stp": {
+   "app-service": [],
+   "description": [],
+   "instance-id": [],
+   "interfaces": [],
+   "priority": [],
+   "trunks": [],
+   "vlans": []
+  },
+  "net interface-ddm": {},
+  "net stp-globals": {
+   "config-name": [],
+   "config-revision": [],
+   "description": [],
+   "fwd-delay": [],
+   "hello-time": [],
+   "max-age": [],
+   "max-hops": [],
+   "mode": [
+    "disabled",
+    "mstp",
+    "passthru",
+    "rstp",
+    "stp"
+   ],
+   "transmit-hold": []
+  },
+  "net ipsec-stat": {},
+  "net timer-policy": {
+   "description": [],
+   "rules": []
+  },
+  "net lacp-globals": {},
+  "net trunk": {
+   "app-service": [],
+   "bandwidth": [],
+   "description": [],
+   "distribution-hash": [
+    "dst-mac",
+    "src-dst-ipport",
+    "src-dst-mac"
+   ],
+   "interfaces": [],
+   "lacp": [
+    "disabled",
+    "enabled"
+   ],
+   "lacp-mode": [
+    "active",
+    "passive"
+   ],
+   "lacp-timeout": [
+    "short",
+    "long"
+   ],
+   "link-select-policy": [
+    "auto",
+    "maximum-bandwidth"
+   ],
+   "mac-address": [],
+   "stp": [
+    "disabled",
+    "enabled"
+   ],
+   "stp-reset": [],
+   "qinq-ethertype": []
+  },
+  "net lldp-globals": {},
+  "net vlan": {
+   "app-service": [],
+   "auto-lasthop": [
+    "default",
+    "enabled",
+    "disabled"
+   ],
+   "description": [],
+   "failsafe": [
+    "disabled",
+    "enabled"
+   ],
+   "failsafe-action": [
+    "failover",
+    "failover-restart-tm",
+    "reboot",
+    "restart-all"
+   ],
+   "failsafe-timeout": [],
+   "fwd-mode": [
+    "l3",
+    "passive",
+    "virtual-wire",
+    "none"
+   ],
+   "interfaces": [],
+   "learning": [
+    "disable-drop",
+    "disable-forward",
+    "enable-forward"
+   ],
+   "mtu": [],
+   "nti": [],
+   "sflow": [],
+   "source-checking": [
+    "disabled",
+    "enabled"
+   ],
+   "tag": [
+    "integer",
+    "4096"
+   ],
+   "customer-tag": [],
+   "cmp-hash": [
+    "default",
+    "dst-ip",
+    "src-ip",
+    "ipport"
+   ],
+   "dag-tunnel": [
+    "outer",
+    "inner"
+   ],
+   "ipv6-prefix-len": [],
+   "dag-adjustment": [
+    "none",
+    "bit-roll",
+    "xor-5mid-xor-5low",
+    "nibble-roll"
+   ],
+   "dag-round-robin": [
+    "disabled",
+    "enabled"
+   ],
+   "hardware-syncookie": [
+    "disabled",
+    "enabled"
+   ],
+   "syncache-threshold": [],
+   "syn-flood-rate-limit": []
+  },
+  "net lldp-neighbors": {},
+  "net vlan-allowed": {},
+  "net mroute": {},
+  "net vlan-group": {
+   "app-service": [],
+   "auto-lasthop": [
+    "default",
+    "enabled",
+    "disabled"
+   ],
+   "bridge-in-standby": [
+    "disabled",
+    "enabled"
+   ],
+   "bridge-multicast": [
+    "disabled",
+    "enabled"
+   ],
+   "bridge-traffic": [
+    "disabled",
+    "enabled"
+   ],
+   "description": [],
+   "members": [
+    "default",
+    "none"
+   ],
+   "migration-keepalive": [
+    "disabled",
+    "enabled"
+   ],
+   "mode": [
+    "opaque",
+    "translucent",
+    "transparent",
+    "virtual-wire"
+   ],
+   "proxy-excludes": [
+    "default",
+    "none"
+   ]
+  },
+  "net multicast-globals": {
+   "route-lookup-timeout": [],
+   "max-pending-routes": [],
+   "max-pending-packets": [],
+   "rate-limit": [
+    "disabled",
+    "enabled"
+   ]
+  },
+  "net wccp": {
+   "app-service": [],
+   "cache-timeout": [],
+   "description": [],
+   "services": []
+  },
+  "net ndp": {
+   "description": [],
+   "ip-address": [],
+   "mac-address": []
+  },
+  "net bwc policy": {
+   "app-service": [],
+   "description": [],
+   "dynamic": [],
+   "max-rate": [],
+   "max-user-rate": [],
+   "max-user-rate-pps": [],
+   "ip-tos": [
+    "integer",
+    "pass-through"
+   ],
+   "link-qos": [
+    "integer",
+    "pass-through"
+   ],
+   "measure": [],
+   "log-publisher": [],
+   "log-period": [],
+   "categories": [],
+   "traffic-priority-map": []
+  },
+  "net bwc priority-group": {
+   "app-service": [],
+   "description": [],
+   "priority-classes": []
+  },
+  "net cos global-settings": {
+   "feature-enabled": [],
+   "feature-disabled": [],
+   "precedence": [],
+   "default-map-dscp": [],
+   "default-map-8021p": [],
+   "default-traffic-priority": []
+  },
+  "net cos map-dscp": {
+   "value": [],
+   "traffic-priority": []
+  },
+  "net cos map-8021p": {
+   "value": [],
+   "traffic-priority": []
+  },
+  "net cos traffic-priority": {
+   "weight": [],
+   "buffer": []
+  },
+  "net fdb tunnel": {
+   "app-service": [],
+   "records": []
+  },
+  "net fdb vlan": {
+   "app-service": [],
+   "records": []
+  },
+  "net ipsec ike-daemon": {
+   "description": [],
+   "isakmp-natt-port": [],
+   "isakmp-port": [],
+   "log-level": [
+    "error",
+    "warning",
+    "notify",
+    "info",
+    "debug",
+    "debug2"
+   ],
+   "natt-keep-alive": [],
+   "log-publisher": []
+  },
+  "net ipsec ipsec-sa": {},
+  "net ipsec ike-peer": {
+   "address-list": [],
+   "app-service": [],
+   "ca-cert-file": [],
+   "crl-file": [],
+   "debug-payloads": [],
+   "description": [],
+   "dpd-delay": [],
+   "generate-policy": [
+    "off",
+    "on",
+    "unique"
+   ],
+   "ip4-dhcp": [],
+   "ip6-dhcp": [],
+   "ip4-dns": [],
+   "ip6-dns": [],
+   "ip-macro": [],
+   "lifetime": [],
+   "local-port": [],
+   "mode": [
+    "main",
+    "aggressive"
+   ],
+   "my-cert-file": [],
+   "my-cert-key-file": [],
+   "my-cert-key-passphrase": [],
+   "my-id-type": [
+    "address",
+    "asn1dn",
+    "fqdn",
+    "keyid-tag",
+    "user-fqdn"
+   ],
+   "my-id-value": [],
+   "nat-traversal": [
+    "on",
+    "off",
+    "force"
+   ],
+   "ocsp-cert-validator": [],
+   "ocsp-lifetime": [],
+   "ocsp-jitter-percent": [],
+   "ocsp-ha-reauth": [],
+   "ocsp-reauth-fail-open": [
+    "true",
+    "false"
+   ],
+   "passive": [
+    "true",
+    "false"
+   ],
+   "peer-dynamic-ip": [],
+   "peers-cert-file": [],
+   "peers-cert-type": [
+    "certfile",
+    "none"
+   ],
+   "peers-id-type": [
+    "address",
+    "asn1dn",
+    "fqdn",
+    "keyid-tag",
+    "user-fqdn"
+   ],
+   "peers-id-value": [],
+   "phase1-auth-method": [
+    "pre-shared-key",
+    "rsa-signature",
+    "dss",
+    "ecdsa-256",
+    "ecdsa-384",
+    "ecdsa-521"
+   ],
+   "phase1-encrypt-algorithm": [
+    "aes-gcm128",
+    "aes-gcm192",
+    "aes-gcm256",
+    "3des",
+    "aes",
+    "blowfish",
+    "camellia",
+    "cast128",
+    "des"
+   ],
+   "phase1-hash-algorithm": [
+    "aes-gcm128",
+    "aes-gcm192",
+    "aes-gcm256",
+    "md5",
+    "sha1",
+    "sha256",
+    "sha384",
+    "sha512"
+   ],
+   "phase1-perfect-forward-secrecy": [
+    "modp1024",
+    "modp1536",
+    "modp2048",
+    "modp3072",
+    "modp4096",
+    "modp6144",
+    "modp768",
+    "modp8192",
+    "ecp256",
+    "ecp384",
+    "ecp521"
+   ],
+   "preshared-key": [],
+   "preshared-key-encrypted": [],
+   "prf": [
+    "sha1",
+    "sha256",
+    "sha384",
+    "sha512"
+   ],
+   "proxy-support": [
+    "disabled",
+    "enabled"
+   ],
+   "remote-address": [],
+   "remote-port": [],
+   "replay-window-size": [],
+   "state": [
+    "disabled",
+    "enabled"
+   ],
+   "traffic-selector": [],
+   "verify-cert": [
+    "true",
+    "false"
+   ],
+   "version": []
+  },
+  "net ipsec manual-security-association": {
+   "app-service": [],
+   "description": [],
+   "auth-algorithm": [],
+   "auth-key": [],
+   "destination-address": [],
+   "encrypt-algorithm": [
+    "3des",
+    "aes128",
+    "aes192",
+    "aes256",
+    "null"
+   ],
+   "encrypt-key": [],
+   "ipsec-policy": [],
+   "protocol": [],
+   "source-address": [],
+   "spi": []
+  },
+  "net ipsec ike-sa": {},
+  "net ipsec traffic-selector": {
+   "action": [],
+   "app-service": [],
+   "description": [],
+   "destination-address": [],
+   "destination-port": [],
+   "direction": [
+    "both",
+    "in",
+    "out"
+   ],
+   "ipsec-policy": [],
+   "ip-protocol": [],
+   "order": [],
+   "source-address": [],
+   "source-port": []
+  },
+  "net ipsec ipsec-policy": {
+   "app-service": [],
+   "description": [],
+   "ike-phase2-auth-algorithm": [
+    "aes-gcm128",
+    "aes-gcm192",
+    "aes-gcm256",
+    "aes-gmac128",
+    "aes-gmac192",
+    "aes-gmac256",
+    "sha1",
+    "sha256",
+    "sha384",
+    "sha512"
+   ],
+   "ike-phase2-encrypt-algorithm": [
+    "3des",
+    "aes128",
+    "aes192",
+    "aes256",
+    "aes-gcm128",
+    "aes-gcm192",
+    "aes-gcm256",
+    "aes-gmac128",
+    "aes-gmac192",
+    "aes-gmac256",
+    "null"
+   ],
+   "ike-phase2-lifetime": [],
+   "ike-phase2-lifetime-kilobytes": [],
+   "ike-phase2-perfect-forward-secrecy": [
+    "modp1024",
+    "modp1536",
+    "modp2048",
+    "modp3072",
+    "modp4096",
+    "modp6144",
+    "modp768",
+    "modp8192"
+   ],
+   "ipcomp": [
+    "deflate",
+    "none",
+    "null"
+   ],
+   "mode": [
+    "transport",
+    "tunnel",
+    "interface"
+   ],
+   "protocol": [],
+   "tunnel-local-address": [],
+   "tunnel-remote-address": []
+  },
+  "net packet-tester security": {},
+  "net rate-shaping class": {
+   "app-service": [],
+   "ceiling": [],
+   "ceiling-percentage": [],
+   "description": [],
+   "direction": [
+    "any",
+    "to-client",
+    "to-server"
+   ],
+   "drop-policy": [],
+   "max-burst": [],
+   "parent": [],
+   "queue": [],
+   "rate": [],
+   "rate-percentage": [],
+   "shaping-policy": []
+  },
+  "net rate-shaping queue": {
+   "app-service": [],
+   "description": [],
+   "pfifo-max-size": [],
+   "pfifo-min-size": [],
+   "sfq-bucket-count": [],
+   "sfq-bucket-size": [],
+   "sfq-perturbation": [],
+   "type": [
+    "pfifo",
+    "sfq"
+   ]
+  },
+  "net rate-shaping color-policer": {
+   "action": [],
+   "app-service": [],
+   "committed-burst-size": [],
+   "description": [],
+   "committed-information-rate": [],
+   "excess-burst-size": []
+  },
+  "net rate-shaping shaping-policy": {
+   "app-service": [],
+   "ceiling-percentage": [],
+   "description": [],
+   "drop-policy": [],
+   "max-burst": [],
+   "queue": [],
+   "rate-percentage": []
+  },
+  "net rate-shaping drop-policy": {
+   "app-service": [],
+   "average-packet-size": [],
+   "description": [],
+   "fred-max-active": [],
+   "fred-max-drop": [],
+   "fred-min-drop": [],
+   "inverse-weight": [],
+   "max-probability": [],
+   "max-threshold": [],
+   "min-threshold": [],
+   "red-hard-limit": [],
+   "type": [
+    "fred",
+    "red",
+    "tail"
+   ]
+  },
+  "net routing access-list": {
+   "description": [],
+   "route-domain": [],
+   "entries": []
+  },
+  "net routing community-list": {
+   "description": [],
+   "route-domain": [],
+   "type": [],
+   "entries": []
+  },
+  "net routing all": {},
+  "net routing debug": {
+   "bfd": [
+    "event",
+    "ipc-error",
+    "ipc-event",
+    "nsm",
+    "packet",
+    "session",
+    "all"
+   ],
+   "bgp": [
+    "bfd",
+    "dampening",
+    "events",
+    "filters",
+    "fsm",
+    "keepalives",
+    "nht",
+    "nsm",
+    "updates-in",
+    "updates-out",
+    "updates",
+    "all"
+   ],
+   "nsm": [
+    "events",
+    "packet",
+    "packet-send",
+    "packet-recv",
+    "packet-detail",
+    "kernel",
+    "ha",
+    "ha-all",
+    "bfd",
+    "all"
+   ],
+   "route-domain": []
+  },
+  "net routing as-path": {},
+  "net routing extcommunity-list": {
+   "description": [],
+   "route-domain": [],
+   "type": [],
+   "entries": []
+  },
+  "net routing bfd": {
+   "gtsm": [
+    "disabled",
+    "enabled"
+   ],
+   "gtsm-ttl": [],
+   "notification": [
+    "disabled",
+    "enabled"
+   ],
+   "route-domain": [],
+   "slow-timer": [],
+   "multihop-peer": [],
+   "vlan": []
+  },
+  "net routing prefix-list": {
+   "description": [],
+   "route-domain": [],
+   "entries": []
+  },
+  "net routing bgp": {
+   "allow-infinite-hold-time": [
+    "disabled",
+    "enabled"
+   ],
+   "always-compare-med": [
+    "disabled",
+    "enabled"
+   ],
+   "bestpath": [],
+   "client-to-client-reflection": [
+    "disabled",
+    "enabled"
+   ],
+   "cluster-id": [],
+   "confederation": [],
+   "dampening": [],
+   "default-local-preference": [],
+   "description": [],
+   "deterministic-med": [
+    "disabled",
+    "enabled"
+   ],
+   "enabled": [
+    "true",
+    "false"
+   ],
+   "enforce-first-as": [
+    "disabled",
+    "enabled"
+   ],
+   "fast-external-failover": [
+    "disabled",
+    "enabled"
+   ],
+   "graceful-restart": [],
+   "graceful-shutdown": [],
+   "hold-time": [],
+   "keep-alive": [],
+   "local-as": [],
+   "log-neighbor-changes": [
+    "disabled",
+    "enabled"
+   ],
+   "profile": [],
+   "route-domain": [],
+   "router-id": [],
+   "scan-time": [],
+   "synchronization": [
+    "disabled",
+    "enabled"
+   ],
+   "update-delay": [],
+   "view": [
+    "disabled",
+    "enabled"
+   ],
+   "address-family": [],
+   "distance": [],
+   "neighbor": [],
+   "network": [],
+   "peer-group": []
+  },
+  "net routing route-map": {
+   "description": [],
+   "route-domain": [],
+   "entries": []
+  },
+  "net routing profile bgp": {
+   "adj-out": [
+    "disabled",
+    "enabled"
+   ],
+   "aggregate-nexthop-check": [
+    "disabled",
+    "enabled"
+   ],
+   "as-local-count": [],
+   "bgp-multiple-instance": [
+    "disabled",
+    "enabled"
+   ],
+   "defaults-from": [],
+   "description": [],
+   "extended-asn-cap": [
+    "disabled",
+    "enabled"
+   ],
+   "max-paths": [],
+   "nexthop-trigger": [],
+   "rfc1771": [],
+   "router-id": []
+  },
+  "net sfc chain": {
+   "app-service": [],
+   "description": [],
+   "hops": [],
+   "path-id": []
+  },
+  "net sfc sf": {
+   "app-service": [],
+   "description": [],
+   "egress-interface": [],
+   "ingress-interface": [],
+   "ip-address": [],
+   "nsh-aware": [
+    "disabled",
+    "enabled"
+   ],
+   "pool-name": [],
+   "virtual-name": []
+  },
+  "net sfc hop": {},
+  "net tunnels endpoint": {
+   "remote-address": []
+  },
+  "net tunnels lw4o6": {
+   "app-service": [],
+   "defaults-from": [],
+   "description": [],
+   "lwtbl-file": [],
+   "psid-length": [],
+   "all-protocols-pass": [
+    "enabled",
+    "disabled"
+   ]
+  },
+  "net tunnels etherip": {
+   "app-service": [],
+   "defaults-from": [],
+   "description": []
+  },
+  "net tunnels map": {
+   "app-service": [],
+   "defaults-from": [],
+   "description": [],
+   "ip6-prefix": [],
+   "ip4-prefix": [],
+   "ea-bits-length": [],
+   "port-offset": []
+  },
+  "net tunnels fec": {
+   "app-service": [],
+   "decode-idle-timeout": [],
+   "decode-max-packets": [],
+   "decode-queues": [],
+   "defaults-from": [],
+   "description": [],
+   "encode-max-delay": [],
+   "keepalive-interval": [],
+   "lzo": [
+    "disabled",
+    "enabled"
+   ],
+   "repair-adaptive": [
+    "disabled",
+    "enabled"
+   ],
+   "repair-packets": [],
+   "source-adaptive": [
+    "disabled",
+    "enabled"
+   ],
+   "source-packets": [],
+   "udp-port": []
+  },
+  "net tunnels ppp": {
+   "app-service": [],
+   "defaults-from": [],
+   "description": [],
+   "lcp-echo-failure": [],
+   "lcp-echo-interval": [],
+   "vj": [
+    "disabled",
+    "enabled"
+   ]
+  },
+  "net tunnels fec-stat": {},
+  "net tunnels tcp-forward": {
+   "app-service": [],
+   "defaults-from": [],
+   "description": []
+  },
+  "net tunnels geneve": {
+   "app-service": [],
+   "defaults-from": [],
+   "description": [],
+   "port": [],
+   "flooding-type": [
+    "none",
+    "multicast",
+    "multipoint"
+   ]
+  },
+  "net tunnels tunnel": {
+   "app-service": [],
+   "auto-lasthop": [
+    "default",
+    "enabled",
+    "disabled"
+   ],
+   "description": [],
+   "local-address": [],
+   "secondary-address": [],
+   "mode": [
+    "bidirectional",
+    "inbound",
+    "outbound"
+   ],
+   "mtu": [],
+   "use-pmtu": [
+    "enabled",
+    "disabled"
+   ],
+   "profile": [],
+   "remote-address": [],
+   "traffic-group": [],
+   "tos": [],
+   "transparent": [
+    "enabled",
+    "disabled"
+   ],
+   "idle-timeout": [],
+   "key": []
+  },
+  "net tunnels gre": {
+   "app-service": [],
+   "defaults-from": [],
+   "description": [],
+   "rx-csum": [
+    "disabled",
+    "enabled"
+   ],
+   "tx-csum": [
+    "disabled",
+    "enabled"
+   ],
+   "encapsulation": [
+    "standard",
+    "nvgre"
+   ],
+   "flooding-type": [
+    "none",
+    "multipoint"
+   ]
+  },
+  "net tunnels v6rd": {
+   "app-service": [],
+   "defaults-from": [],
+   "description": [],
+   "v6rdprefix": [],
+   "v6rdprefixlen": [],
+   "ipv4prefix": [],
+   "ipv4prefixlen": []
+  },
+  "net tunnels ipip": {
+   "app-service": [],
+   "defaults-from": [],
+   "description": [],
+   "proto": [],
+   "ds-lite": []
+  },
+  "net tunnels vxlan": {
+   "app-service": [],
+   "defaults-from": [],
+   "description": [],
+   "port": [],
+   "flooding-type": [
+    "none",
+    "multicast",
+    "multipoint",
+    "replicator"
+   ],
+   "encapsulation-type": [
+    "vxlan",
+    "vxlan-gpe"
+   ]
+  },
+  "net tunnels ipsec": {
+   "app-service": [],
+   "defaults-from": [],
+   "description": [],
+   "traffic-selector": []
+  },
+  "net tunnels wccp": {
+   "app-service": [],
+   "defaults-from": [],
+   "description": [],
+   "rx-csum": [
+    "disabled",
+    "enabled"
+   ],
+   "tx-csum": [
+    "disabled",
+    "enabled"
+   ],
+   "wccp-version": [
+    "1",
+    "2"
+   ]
+  },
+  "saas ap-ai profile": {
+   "account-protection": [
+    "disabled",
+    "enabled"
+   ],
+   "add-connecting-ip": [
+    "disabled",
+    "enabled"
+   ],
+   "ai-header-name": [],
+   "ap-header-name": [],
+   "app-service": [],
+   "authentication-intelligence": [
+    "disabled",
+    "enabled"
+   ],
+   "block-response-body": [],
+   "block-response-code": [],
+   "block-response-content-type": [],
+   "connecting-ip-header": [],
+   "customer-id": [],
+   "decrypt-cookie": [
+    "disabled",
+    "enabled"
+   ],
+   "defaults-from": [],
+   "description": [],
+   "domain-pool": [],
+   "encryption-key": [],
+   "hostname": [],
+   "irules": [],
+   "ivs-ssl": [],
+   "js-inject-exclude-paths": [],
+   "js-inject-exclude-paths-enable": [
+    "disabled",
+    "enabled"
+   ],
+   "js-inject-include-paths": [],
+   "js-inject-include-paths-enable": [
+    "disabled",
+    "enabled"
+   ],
+   "js-inject-location": [
+    "body",
+    "head"
+   ],
+   "js-inject-script-attribute": [
+    "async",
+    "async-defer",
+    "defer",
+    "sync"
+   ],
+   "js-path": [],
+   "protected-endpoints": [],
+   "proxy-destination": [],
+   "proxy-password": [],
+   "proxy-pool": [],
+   "proxy-username": [],
+   "recommendation-cookie-name": [],
+   "redirect-path": [],
+   "redirect-response-code": [],
+   "telemetry-path": [],
+   "use-proxy-server": [
+    "disabled",
+    "enabled"
+   ],
+   "use-sni": [
+    "disabled",
+    "enabled"
+   ]
+  },
+  "saas ati profile": {
+   "api-svc-add-connecting-ip": [
+    "disabled",
+    "enabled"
+   ],
+   "api-svc-connecting-ip-header": [],
+   "api-svc-domain-pool": [],
+   "api-svc-hostname": [],
+   "api-svc-ivs-ssl": [],
+   "api-svc-js-path": [],
+   "api-svc-telemetry-path": [],
+   "api-svc-use-sni": [
+    "disabled",
+    "enabled"
+   ],
+   "app-service": [],
+   "bas-domain-pool": [],
+   "bas-enable": [
+    "disabled",
+    "enabled"
+   ],
+   "bas-hostname": [],
+   "bas-ivs-ssl": [],
+   "bas-proxy-destination": [],
+   "bas-telemetry-path": [],
+   "customer-id": [],
+   "defaults-from": [],
+   "description": [],
+   "irules": [],
+   "js-inject-exclude-paths": [],
+   "js-inject-exclude-paths-enable": [
+    "disabled",
+    "enabled"
+   ],
+   "js-inject-include-paths": [],
+   "js-inject-include-paths-enable": [
+    "disabled",
+    "enabled"
+   ],
+   "js-inject-location": [
+    "body",
+    "head"
+   ],
+   "js-inject-script-attribute": [
+    "async",
+    "async-defer",
+    "defer",
+    "sync"
+   ],
+   "partition": [],
+   "proxy-destination": [],
+   "proxy-password": [],
+   "proxy-pool": [],
+   "proxy-username": [],
+   "use-proxy-server": [
+    "disabled",
+    "enabled"
+   ]
+  },
+  "saas bd profile": {
+   "allow-headers": [],
+   "allow-ip-addresses": [],
+   "api-auth-key": [],
+   "api-hostname": [],
+   "api-key": [],
+   "app-service": [],
+   "application-id": [],
+   "bigip-handles-js-injections": [
+    "disabled",
+    "enabled"
+   ],
+   "block-responses": [],
+   "block-response-body": [],
+   "block-response-code": [],
+   "block-response-content-type": [],
+   "cors-support": [
+    "disabled",
+    "enabled"
+   ],
+   "dashboard-link": [],
+   "deployment-environment": [
+    "pre-production",
+    "production"
+   ],
+   "defaults-from": [],
+   "description": [],
+   "exclude-js-injection-from-specific-url": [
+    "disabled",
+    "enabled"
+   ],
+   "include-post-body": [
+    "disabled",
+    "enabled"
+   ],
+   "inject-js-in-specific-url": [
+    "disabled",
+    "enabled"
+   ],
+   "inject-telemetry-js-in-body-tag": [
+    "disabled",
+    "enabled"
+   ],
+   "irules": [],
+   "js-inject-exclude-paths": [],
+   "js-inject-include-paths": [],
+   "js-mode": [],
+   "location-for-shape-js-injection": [
+    "after-head",
+    "after-title",
+    "before-script"
+   ],
+   "log-level": [
+    "alert",
+    "crit",
+    "debug",
+    "default-value",
+    "emerg",
+    "err",
+    "info",
+    "notice",
+    "warn"
+   ],
+   "log-publisher": [],
+   "mitigation-handler": [
+    "bigip",
+    "shape-policy"
+   ],
+   "mobile-api-hostname": [],
+   "mobile-applications-in-scope": [
+    "disabled",
+    "enabled"
+   ],
+   "mobile-block-response-body": [],
+   "mobile-block-response-code": [],
+   "mobile-block-response-content-type": [],
+   "mobile-identifier-body-keywords": [],
+   "mobile-identifier-request-headers": [],
+   "mobile-include-post-body": [
+    "disabled",
+    "enabled"
+   ],
+   "mobile-mitigation-handler": [
+    "bigip",
+    "shape-policy"
+   ],
+   "mobile-protected-endpoints": [],
+   "mobile-proxy-shape-endpoint-url": [],
+   "mobile-sdk-config-fetch-url-android": [],
+   "mobile-sdk-config-fetch-url-ios": [],
+   "mobile-sdk-reload-header-name": [],
+   "mobile-shape-protection-pool": [],
+   "mobile-telemetry-header-prefix": [],
+   "partition": [],
+   "pool-cookie-persistence": [
+    "disabled",
+    "enabled"
+   ],
+   "protected-endpoints": [],
+   "proxy-password": [],
+   "proxy-pool": [],
+   "proxy-shape-endpoint-url": [],
+   "proxy-username": [],
+   "redirect-responses": [],
+   "redirect-path": [],
+   "redirect-response-code": [],
+   "report-transaction-result": [
+    "disabled",
+    "enabled"
+   ],
+   "rewrite-xff-header-with-connecting-ip": [
+    "disabled",
+    "enabled"
+   ],
+   "service-level": [
+    "standard",
+    "enterprise"
+   ],
+   "shape-api-response-timeout": [],
+   "shape-inference-header": [],
+   "shape-js-url-or-path": [],
+   "shape-protection-pool": [],
+   "source-of-client-ip-address": [
+    "connecting-ip",
+    "custom",
+    "x-forwarded-for"
+   ],
+   "ssl-profile": [],
+   "telemetry-header-prefix": [],
+   "telemetry-request-body-size": [],
+   "tenant-id": [],
+   "tls-fingerprint": [
+    "disabled",
+    "enabled"
+   ],
+   "use-proxy": [
+    "disabled",
+    "enabled"
+   ],
+   "use-sni": [
+    "disabled",
+    "enabled"
+   ],
+   "web-applications-in-scope": [
+    "disabled",
+    "enabled"
+   ]
+  },
+  "saas csd profile": {
+   "add-connecting-ip": [
+    "disabled",
+    "enabled"
+   ],
+   "api-domain-pool": [],
+   "api-hostname": [],
+   "api-ivs-ssl": [],
+   "api-js-path": [],
+   "api-proxy-destination": [],
+   "app-service": [],
+   "connecting-ip-header": [],
+   "customer-id": [],
+   "defaults-from": [],
+   "description": [],
+   "irules": [],
+   "js-inject-exclude-paths": [],
+   "js-inject-exclude-paths-enable": [
+    "disabled",
+    "enabled"
+   ],
+   "js-inject-include-paths": [],
+   "js-inject-include-paths-enable": [
+    "disabled",
+    "enabled"
+   ],
+   "js-inject-location": [
+    "body",
+    "head"
+   ],
+   "js-inject-script-attribute": [
+    "async",
+    "async-defer",
+    "defer",
+    "sync"
+   ],
+   "partition": [],
+   "proxy-password": [],
+   "proxy-pool": [],
+   "proxy-username": [],
+   "telemetry-domain-pool": [],
+   "telemetry-hostname": [],
+   "telemetry-ivs-ssl": [],
+   "telemetry-path": [],
+   "telemetry-proxy-destination": [],
+   "use-proxy-server": [
+    "disabled",
+    "enabled"
+   ],
+   "use-sni": [
+    "disabled",
+    "enabled"
+   ]
+  },
+  "security analytics settings": {
+   "acl-rules": [],
+   "collected-stats-internal-logging": [
+    "enabled",
+    "disabled"
+   ],
+   "collected-stats-external-logging": [
+    "enabled",
+    "disabled"
+   ],
+   "dns": [],
+   "dos-l2-l4": [],
+   "l3-l4-errors": [],
+   "publisher": [],
+   "smtp-config": [],
+   "stale-rules": []
+  },
+  "security bot-defense anomaly": {},
+  "security bot-defense profile": {
+   "api-access-strict-mitigation": [
+    "enabled",
+    "disabled"
+   ],
+   "anomaly-category-overrides": [],
+   "anomaly-overrides": [],
+   "app-service": [],
+   "blocking-page": [],
+   "captcha-response": [],
+   "class-overrides": []
+  },
+  "security bot-defense anomaly-category": {},
+  "security bot-defense signature": {
+   "category": [],
+   "domains": [],
+   "risk": [
+    "high",
+    "low",
+    "medium"
+   ],
+   "rule": [],
+   "signature-references": [],
+   "url": [],
+   "user-agent": []
+  },
+  "security bot-defense asm-profile": {},
+  "security bot-defense signature-category": {
+   "class": []
+  },
+  "security bot-defense class": {},
+  "security bot-defense template": {},
+  "security bot-defense micro-service": {},
+  "security cloud-services application": {},
+  "security cloud-services connector": {
+   "activation-time": [],
+   "activation-note": [],
+   "expiration-time": [],
+   "deployment-id": [],
+   "description": [],
+   "params": [],
+   "control-url": [],
+   "control-token": [],
+   "control-key": [],
+   "clientside-url": [],
+   "clientside-token": [],
+   "clientside-key": [],
+   "services": []
+  },
+  "security cloud-services application-stats": {},
+  "security cloud-services endpoint": {},
+  "security cloud-services asm-cloud-services": {},
+  "security cloud-services endpoint-stats": {},
+  "security cloud-services cmd": {},
+  "security datasync background-tasks": {
+   "daily-start-time": []
+  },
+  "security datasync local-profile": {
+   "buf-size": [],
+   "ds-area": [
+    "none",
+    "asm",
+    "fps"
+   ],
+   "rows-bulk": [],
+   "gen-timeout-sec": [],
+   "min-mem-mb": [],
+   "min-cpu-percent": [],
+   "max-gen-rows": [],
+   "keep-conf-files": [],
+   "gen-pause-sec": [],
+   "offline-until-gen": [
+    "enable",
+    "disable"
+   ],
+   "max-iowait-percent": []
+  },
+  "security device-id attribute": {
+   "collect": []
+  },
+  "security dos autodos-file-object": {
+   "app-service": [],
+   "ca-file": [],
+   "certificate-verification": [
+    "true",
+    "false"
+   ],
+   "source-path": []
+  },
+  "security dos ipv6-ext-hdr": {},
+  "security dos behavioral-signature": {
+   "alias": [],
+   "status": []
+  },
+  "security dos l4bdos-context-info": {},
+  "security dos bot-signature": {
+   "category": [],
+   "domains": [],
+   "risk": [
+    "high",
+    "low",
+    "medium"
+   ],
+   "rule": [],
+   "signature-references": [],
+   "url": [],
+   "user-agent": []
+  },
+  "security dos l4bdos-file-object": {
+   "app-service": [],
+   "ca-file": [],
+   "certificate-verification": [
+    "true",
+    "false"
+   ],
+   "context-name": [],
+   "source-path": []
+  },
+  "security dos bot-signature-category": {
+   "type": [
+    "benign",
+    "malicious"
+   ]
+  },
+  "security dos l4bdos-histogram-info": {},
+  "security dos dns-nxdomain-stat": {},
+  "security dos neuron-stats": {},
+  "security dos dos-signature": {
+   "alias": [],
+   "app-service": [
+    "string",
+    "none"
+   ],
+   "approval-state": [
+    "unapproved",
+    "manually-approved"
+   ],
+   "parent-context-type": [
+    "device",
+    "virtual-server",
+    "device-netflow"
+   ],
+   "parent-context": [],
+   "parent-profile": [],
+   "description": [],
+   "family": [
+    "dns",
+    "network",
+    "http",
+    "tls"
+   ],
+   "hardware-offload": [
+    "disabled",
+    "enabled"
+   ],
+   "manual-detection-threshold": [],
+   "manual-mitigation-threshold": [],
+   "multiplier-mitigation-percentage": [],
+   "origin": [
+    "dynamic-bdos",
+    "user-defined"
+   ],
+   "predicates": [],
+   "shareability-state": [
+    "not-shareable",
+    "fully-shareable"
+   ],
+   "state": [
+    "disabled",
+    "learn-only",
+    "detect-only",
+    "mitigate"
+   ],
+   "tags": [],
+   "threshold-mode": [
+    "manual",
+    "manual-multiplier-mitigation",
+    "stress-based-mitigation",
+    "fully-automatic"
+   ],
+   "type": [
+    "dynamic",
+    "persistent"
+   ]
+  },
+  "security dos profile": {
+   "app-service": [],
+   "application": [],
+   "custom-signatures": [],
+   "description": [],
+   "dos-network": [],
+   "protocol-dns": [],
+   "protocol-sip": [],
+   "whitelist": [],
+   "http-whitelist": []
+  },
+  "security dos dynamic-signatures": {
+   "context-name": [],
+   "detection-threshold": [],
+   "dynamic-vectors": [],
+   "enforce": [
+    "disabled",
+    "enabled"
+   ],
+   "mitigation-threshold": [],
+   "partition": [],
+   "status": [
+    "disabled",
+    "enabled"
+   ]
+  },
+  "security dos spva-stats": {},
+  "security dos ip-uncommon-protolist": {
+   "description": [],
+   "entries": [
+    "add",
+    "delete",
+    "none",
+    "replace-all-with"
+   ]
+  },
+  "security dos auto-thresholds heavy-urls": {},
+  "security dos auto-thresholds top-source-ips": {},
+  "security dos auto-thresholds stress-based": {},
+  "security dos auto-thresholds top-urls": {},
+  "security dos auto-thresholds top-device-ids": {},
+  "security dos auto-thresholds tps-based": {},
+  "security dos auto-thresholds top-geolocations": {},
+  "security firewall address-list": {
+   "addresses": [],
+   "fqdns": [],
+   "geo": [],
+   "app-service": [],
+   "description": []
+  },
+  "security firewall port-list": {
+   "app-service": [],
+   "description": [],
+   "ports": []
+  },
+  "security firewall management-ip-rules": {
+   "description": [],
+   "rules": []
+  },
+  "security ip-intelligence blacklist-category": {
+   "app-service": [],
+   "description": [],
+   "bl-match-direction": [
+    "destination",
+    "source",
+    "source-and-destination"
+   ]
+  },
+  "security ip-intelligence global-policy": {
+   "app-service": [],
+   "description": [],
+   "ip-intelligence-policy": []
+  },
+  "security ip-intelligence category": {},
+  "security ip-intelligence info": {},
+  "security ip-intelligence fqdn-entity": {},
+  "security ip-intelligence policy": {
+   "app-service": [],
+   "description": [],
+   "blacklist-categories": [],
+   "feed-lists": [],
+   "default-action": [
+    "accept",
+    "drop"
+   ],
+   "default-log-blacklist-hit-only": [
+    "no",
+    "yes"
+   ],
+   "default-log-blacklist-whitelist-hit": [
+    "no",
+    "yes"
+   ]
+  },
+  "security log profile": {
+   "antifraud": [],
+   "app-service": [],
+   "application": [],
+   "built-in": [
+    "enabled",
+    "disabled"
+   ],
+   "description": [],
+   "dos-application": [],
+   "bot-defense": [],
+   "flowspec": [],
+   "ip-intelligence": [],
+   "port-misuse": [],
+   "traffic-statistics": [],
+   "network": [],
+   "nat": [],
+   "protocol-dns": [],
+   "protocol-dns-dos-publisher": [],
+   "protocol-sip": [],
+   "protocol-sip-dos-publisher": [],
+   "dos-network-publisher": [],
+   "protocol-transfer": []
+  },
+  "security log storage-field": {},
+  "security malicious-sources device-ids": {},
+  "security malicious-sources ip-addresses": {},
+  "security presentation tmui attacks": {},
+  "security presentation tmui profile-list": {},
+  "security presentation tmui auto-discovered-protected-object": {},
+  "security presentation tmui signature-details": {},
+  "security presentation tmui netflow-details": {},
+  "security presentation tmui signature-list": {},
+  "security presentation tmui netflow-list": {},
+  "security presentation tmui virtual-details": {},
+  "security presentation tmui profile-details": {},
+  "security presentation tmui virtual-list": {},
+  "security shared-objects address-list": {},
+  "security shared-objects port-list": {},
+  "sys air-filter-reset": {},
+  "sys ip-stat": {},
+  "sys aom": {},
+  "sys iprep-status": {},
+  "sys autoscale-group": {},
+  "sys license": {},
+  "sys availability": {},
+  "sys log": {},
+  "sys clock": {},
+  "sys log-rotate": {
+   "common-backlogs": [],
+   "common-include": [],
+   "description": [],
+   "ilx-include": [],
+   "ilx-rotations": [],
+   "ilx-schedule": [],
+   "ilx-size": [],
+   "include": [],
+   "max-file-size": [],
+   "mysql-include": [],
+   "syslog-include": [],
+   "tomcat-include": [],
+   "wa-include": []
+  },
+  "sys cluster": {
+   "address": [],
+   "alt-address": [],
+   "members": [],
+   "min-up-members": [],
+   "min-up-members-enabled": [
+    "no",
+    "yes"
+   ]
+  },
+  "sys mac-address": {},
+  "sys config": {
+   "base": [],
+   "binary": [],
+   "current-partition": [],
+   "exclude-gtm": [],
+   "file": [],
+   "gtm-only": [],
+   "no-passphrase": [],
+   "one-line": [],
+   "passphrase": [],
+   "partitions": [],
+   "tar-file": [],
+   "time-stamp": [],
+   "user-only": [],
+   "wait": []
+  },
+  "sys management-dhcp": {
+   "client-id": [],
+   "description": [],
+   "hostname": [],
+   "request-options": [
+    "add",
+    "delete",
+    "modify",
+    "replace-all-with"
+   ],
+   "send-options": [
+    "add",
+    "delete",
+    "modify",
+    "replace-all-with"
+   ],
+   "supersede-options": []
+  },
+  "sys config-diff": {},
+  "sys management-ip": {
+   "description": []
+  },
+  "sys connection": {
+   "idle-timeout": [],
+   "flow-accel-type": []
+  },
+  "sys management-ovsdb": {
+   "bfd-disabled": [],
+   "bfd-enabled": [],
+   "bfd-route-domain": [],
+   "ca-cert-file": [],
+   "cert-file": [],
+   "cert-key-file": [],
+   "controller-addresses": [],
+   "description": [],
+   "disabled": [],
+   "enabled": [],
+   "flooding-type": [
+    "multipoint",
+    "replicator"
+   ],
+   "log-level": [],
+   "logical-routing-type": [
+    "none",
+    "backhaul"
+   ],
+   "port": [],
+   "tunnel-floating-addresses": [],
+   "tunnel-local-address": [],
+   "tunnel-maintenance-mode": [
+    "active",
+    "passive"
+   ]
+  },
+  "sys console": {
+   "baud-rate": []
+  },
+  "sys management-proxy-config": {
+   "description": [],
+   "proxy-ip-addr": [],
+   "proxy-port": [],
+   "username": [],
+   "password": []
+  },
+  "sys core": {
+   "tmm-manage": [
+    "true",
+    "false"
+   ],
+   "tmm-max": [],
+   "tmm-action": [
+    "skip",
+    "rotate"
+   ],
+   "mcpd-manage": [
+    "true",
+    "false"
+   ],
+   "mcpd-max": [],
+   "mcpd-action": [
+    "skip",
+    "rotate"
+   ],
+   "bigd-manage": [
+    "true",
+    "false"
+   ],
+   "bigd-max": [],
+   "bigd-action": [
+    "skip",
+    "rotate"
+   ],
+   "retention": []
+  },
+  "sys management-route": {
+   "description": [],
+   "gateway": [],
+   "mtu": [],
+   "network": [],
+   "type": [
+    "interface",
+    "blackhole"
+   ]
+  },
+  "sys cpu": {},
+  "sys mcp-state": {},
+  "sys daemon-ha": {
+   "heartbeat": [
+    "enabled",
+    "disabled"
+   ],
+   "heartbeat-action": [],
+   "running": [
+    "enabled",
+    "disabled"
+   ]
+  },
+  "sys memory": {},
+  "sys datastor": {
+   "dedup-cache-weight": [],
+   "description": [],
+   "disk": [
+    "disabled",
+    "enabled"
+   ],
+   "high-water-mark": [],
+   "low-water-mark": [],
+   "web-cache-weight": []
+  },
+  "sys ntp": {
+   "description": [],
+   "include": [],
+   "restrict": [],
+   "servers": [],
+   "timezone": []
+  },
+  "sys db": {
+   "all-properties": [],
+   "default-value": [],
+   "non-default-properties": [],
+   "one-line": [],
+   "value": [],
+   "value-range": []
+  },
+  "sys outbound-smtp": {
+   "description": [],
+   "from-line-override": [],
+   "mailhub": [],
+   "rewrite-domain": []
+  },
+  "sys dns": {
+   "description": [],
+   "include": [],
+   "name-servers": [],
+   "number-of-dots": [],
+   "search": []
+  },
+  "sys pptp-call-info": {},
+  "sys failover": {
+   "device": [],
+   "no-persist": [],
+   "offline": [],
+   "online": [],
+   "persist": [],
+   "standby": [],
+   "traffic-group": []
+  },
+  "sys proc-info": {},
+  "sys feature-module": {
+   "enabled": []
+  },
+  "sys provision": {
+   "cpu-ratio": [],
+   "disk-ratio": [],
+   "level": [
+    "custom",
+    "dedicated",
+    "minimum",
+    "nominal",
+    "none"
+   ],
+   "memory-ratio": []
+  },
+  "sys fix-connection": {},
+  "sys pva-traffic": {
+   "global": []
+  },
+  "sys folder": {
+   "app-service": [],
+   "description": [],
+   "device-group": [],
+   "no-ref-check": [
+    "false",
+    "true"
+   ],
+   "traffic-group": []
+  },
+  "sys ready": {},
+  "sys geoip": {},
+  "sys scriptd": {
+   "log-level": [
+    "alert",
+    "crit",
+    "debug",
+    "emerg",
+    "err",
+    "info",
+    "notice",
+    "warn"
+   ],
+   "max-script-run-time": []
+  },
+  "sys global-settings": {
+   "aws-access-key": [],
+   "aws-secret-key": [],
+   "aws-api-max-concurrency": [],
+   "file-blacklist-path-prefix": [],
+   "file-blacklist-read-only-path-prefix": [],
+   "file-whitelist-path-prefix": [],
+   "console-inactivity-timeout": [],
+   "custom-addr": [],
+   "description": [],
+   "failsafe-action": [],
+   "file-local-path-prefix": [],
+   "gui-audit": [
+    "disabled",
+    "enabled"
+   ],
+   "gui-expired-cert-alert": [
+    "disabled",
+    "enabled"
+   ],
+   "gui-security-banner": [
+    "disabled",
+    "enabled"
+   ],
+   "gui-security-banner-text": [],
+   "gui-setup": [
+    "disabled",
+    "enabled"
+   ],
+   "host-addr-mode": [
+    "custom",
+    "management",
+    "state-mirror"
+   ],
+   "hostname": [],
+   "hosts-allow-include": [],
+   "lcd-display": [
+    "disabled",
+    "enabled"
+   ],
+   "net-reboot": [
+    "disabled",
+    "enabled"
+   ],
+   "ssh-session-limit": [
+    "disabled",
+    "enabled"
+   ],
+   "ssh-root-session-limit": [
+    "disabled",
+    "enabled"
+   ],
+   "ssh-max-session-limit": [],
+   "ssh-max-session-limit-per-user": [],
+   "password-prompt": [],
+   "mgmt-dhcp": [
+    "dhcpv4",
+    "dhcpv6",
+    "disabled",
+    "enabled"
+   ],
+   "quiet-boot": [
+    "disabled",
+    "enabled"
+   ],
+   "remote-host": [],
+   "username-prompt": []
+  },
+  "sys service": {},
+  "sys ha-group": {
+   "active-bonus": [],
+   "app-service": [],
+   "clusters": [],
+   "description": [],
+   "pools": [],
+   "trunks": []
+  },
+  "sys smtp-server": {
+   "app-service": [],
+   "encrypted-connection": [
+    "none",
+    "tls",
+    "ssl"
+   ],
+   "local-host-name": [],
+   "smtp-server-host-name": [],
+   "smtp-server-port": [],
+   "from-address": [],
+   "username": [],
+   "password": []
+  },
+  "sys ha-mirror": {},
+  "sys snmp": {
+   "agent-addresses": [],
+   "agent-trap": [
+    "enabled",
+    "disabled"
+   ],
+   "allowed-addresses": [],
+   "auth-trap": [
+    "enabled",
+    "disabled"
+   ],
+   "bigip-traps": [
+    "enabled",
+    "disabled"
+   ],
+   "communities": [],
+   "description": [],
+   "disk-monitors": [],
+   "include": [],
+   "l2forward-vlan": [],
+   "load-max1": [],
+   "load-max5": [],
+   "load-max15": [],
+   "process-monitors": [],
+   "snmpv1": [
+    "enabled",
+    "disabled"
+   ],
+   "snmpv2": [
+    "enabled",
+    "disabled"
+   ],
+   "sys-contact": [],
+   "sys-location": [],
+   "sys-services": [],
+   "trap-community": [],
+   "trap-source": [],
+   "traps": [],
+   "users": [],
+   "v1-traps": [],
+   "v2-traps": []
+  },
+  "sys ha-status": {},
+  "sys sshd": {
+   "allow": [],
+   "banner": [
+    "disabled",
+    "enabled"
+   ],
+   "banner-text": [],
+   "inactivity-timeout": [],
+   "include": [],
+   "login": [
+    "disabled",
+    "enabled"
+   ],
+   "log-level": [],
+   "port": []
+  },
+  "sys hardware": {},
+  "sys state-mirroring": {
+   "addr": [],
+   "peer-addr": [],
+   "secondary-addr": [],
+   "secondary-peer-addr": [],
+   "state": [
+    "enabled",
+    "disabled"
+   ]
+  },
+  "sys host-info": {},
+  "sys sync-sys-files": {},
+  "sys httpd": {
+   "allow": [],
+   "auth-name": [],
+   "auth-pam-dashboard-timeout": [
+    "off",
+    "on"
+   ],
+   "auth-pam-idle-timeout": [],
+   "auth-pam-validate-ip": [
+    "off",
+    "on"
+   ],
+   "description": [],
+   "fastcgi-timeout": [],
+   "hostname-lookup": [
+    "double",
+    "off",
+    "on"
+   ],
+   "include": [],
+   "log-level": [
+    "alert",
+    "crit",
+    "debug",
+    "emerg",
+    "error",
+    "info",
+    "notice",
+    "warn"
+   ],
+   "redirect-http-to-https": [
+    "disabled",
+    "enabled"
+   ],
+   "request-timeout": [],
+   "request-header-max-timeout": [],
+   "request-header-min-rate": [],
+   "request-header-timeout": [],
+   "request-body-max-timeout": [],
+   "request-body-min-rate": [],
+   "request-body-timeout": [],
+   "ssl-ca-cert-file": [],
+   "ssl-certchainfile": [],
+   "ssl-certfile": [],
+   "ssl-certkeyfile": [],
+   "ssl-ciphersuite": [],
+   "ssl-include": [],
+   "ssl-protocol": [],
+   "ssl-port": [],
+   "ssl-verify-client": [
+    "no",
+    "require",
+    "optional",
+    "optional-no-ca"
+   ],
+   "ssl-verify-depth": [],
+   "ssl-ocsp-enable": [
+    "on",
+    "off"
+   ],
+   "ssl-ocsp-default-responder": [],
+   "ssl-ocsp-override-responder": [
+    "on",
+    "off"
+   ],
+   "ssl-ocsp-responder-timeout": [],
+   "ssl-ocsp-use-request-nonce": [
+    "on",
+    "off"
+   ],
+   "ssl-ocsp-response-max-age": [],
+   "ssl-ocsp-response-time-skew": []
+  },
+  "sys syslog": {
+   "auth-priv-from": [],
+   "auth-priv-to": [],
+   "clustered-host-name": [
+    "enabled",
+    "disabled"
+   ],
+   "clustered-message-slot": [
+    "enabled",
+    "disabled"
+   ],
+   "cron-from": [],
+   "cron-to": [],
+   "daemon-from": [],
+   "daemon-to": [],
+   "description": [],
+   "include": [],
+   "iso-date": [
+    "enabled",
+    "disabled"
+   ],
+   "console-log": [
+    "enabled",
+    "disabled"
+   ],
+   "kern-from": [],
+   "kern-to": [],
+   "local6-from": [],
+   "local6-to": [],
+   "mail-from": [],
+   "mail-to": [],
+   "messages-from": [],
+   "messages-to": [],
+   "remote-servers": [],
+   "user-log-from": [],
+   "user-log-to": []
+  },
+  "sys hypervisor-info": {},
+  "sys telemd": {},
+  "sys iapp-restricted-key": {
+   "restricted-key": []
+  },
+  "sys tmm-info": {},
+  "sys icmp-stat": {},
+  "sys tmm-traffic": {
+   "global": []
+  },
+  "sys icontrol-soap": {
+   "allow": []
+  },
+  "sys traffic": {},
+  "sys internal-proxy": {
+   "description": [],
+   "dns-resolver": [],
+   "proxy-server-pool": [],
+   "route-domain": []
+  },
+  "sys ucs": {
+   "no-private-key": [],
+   "passphrase": []
+  },
+  "sys ip-address": {},
+  "sys version": {},
+  "sys alert lcd": {},
+  "sys application apl-script": {},
+  "sys application service": {
+   "description": [],
+   "device-group": [],
+   "execute-action": [],
+   "lists": [],
+   "strict-updates": [
+    "disabled",
+    "enabled"
+   ],
+   "tables": [],
+   "template": [],
+   "traffic-group": [],
+   "variables": [],
+   "metadata": []
+  },
+  "sys application custom-stat": {},
+  "sys application template": {
+   "actions": [],
+   "description": [],
+   "requires-modules": [],
+   "requires-bigip-version-max": [],
+   "requires-bigip-version-min": [],
+   "metadata": []
+  },
+  "sys crypto acceleration-strategy": {},
+  "sys crypto csr": {
+   "admin-email-address": [],
+   "basic-constraints": [],
+   "challenge-password": [],
+   "city": [],
+   "common-name": [],
+   "consumer": [],
+   "country": [],
+   "email-address": [],
+   "key": [],
+   "key-usage": [],
+   "organization": [],
+   "ou": [],
+   "state": [],
+   "subject-alternative-name": []
+  },
+  "sys crypto allow-key-export": {},
+  "sys crypto encrypted-attributes": {},
+  "sys crypto ca-bundle-manager": {
+   "description": [],
+   "proxy-server": [],
+   "proxy-port": [],
+   "trusted-ca-bundle": [],
+   "update-interval": [],
+   "time-out": [],
+   "update-now": [
+    "yes",
+    "no"
+   ]
+  },
+  "sys crypto key": {
+   "challenge-password": [],
+   "admin-email-address": [],
+   "city": [],
+   "common-name": [],
+   "consumer": [],
+   "country": [],
+   "curve-name": [
+    "prime256v1",
+    "secp384r1",
+    "secp521r1"
+   ],
+   "email-address": [],
+   "key-size": [
+    "512",
+    "1024",
+    "2048",
+    "4096"
+   ],
+   "key-type": [
+    "dsa-private",
+    "ec-private",
+    "rsa-private"
+   ],
+   "lifetime": [],
+   "organization": [],
+   "ou": [],
+   "passphrase": [],
+   "prompt-for-password": [],
+   "security-type": [
+    "fips",
+    "normal",
+    "password",
+    "nethsm"
+   ],
+   "state": [],
+   "subject-alternative-name": [],
+   "cert-order-manager": []
+  },
+  "sys crypto cert": {
+   "city": [],
+   "common-name": [],
+   "consumer": [],
+   "country": [],
+   "email-address": [],
+   "key": [],
+   "lifetime": [],
+   "organization": [],
+   "ou": [],
+   "state": [],
+   "subject-alternative-name": []
+  },
+  "sys crypto master-key": {
+   "prompt-for-password": []
+  },
+  "sys crypto cert-order-manager": {
+   "app-service": [],
+   "additional-headers": [],
+   "authority": [
+    "comodo",
+    "digicert",
+    "godaddy",
+    "symantec"
+   ],
+   "auto-renew": [
+    "yes",
+    "no"
+   ],
+   "base-url": [],
+   "ca-cert": [],
+   "client-cert": [],
+   "client-key": [],
+   "client-key-passphrase": [],
+   "edit-order-info": [],
+   "internal-proxy": [],
+   "login-name": [],
+   "login-password": [],
+   "order-info": [],
+   "validity-days": [
+    "days",
+    "none"
+   ]
+  },
+  "sys crypto nethsm-test": {},
+  "sys crypto check-cert": {},
+  "sys crypto pkcs12": {},
+  "sys crypto client": {
+   "addr": [],
+   "connection-reset": [],
+   "heartbeat": [],
+   "max-retries": [
+    "integer",
+    "infinite"
+   ],
+   "port": [],
+   "profiles": [],
+   "req-timeout": [],
+   "retry-interval": []
+  },
+  "sys crypto server": {
+   "addr": [],
+   "clients": [],
+   "port": [],
+   "profiles": []
+  },
+  "sys crypto crl": {},
+  "sys crypto cert-validation-response ocsp": {},
+  "sys crypto cert-validator crl": {
+   "internal-proxy": [],
+   "strict-revocation-check": [
+    "disabled",
+    "enabled"
+   ]
+  },
+  "sys crypto cert-validator ocsp": {
+   "cache-error-timeout": [],
+   "cache-timeout": [],
+   "concurrent-connections-limit": [],
+   "clock-skew": [],
+   "description": [],
+   "dns-resolver": [],
+   "proxy-server-pool": [],
+   "responder-url": [],
+   "route-domain": [],
+   "sign-hash": [
+    "sha1",
+    "sha256"
+   ],
+   "signer-cert": [],
+   "signer-key": [],
+   "signer-key-passphrase": [],
+   "status-age": [],
+   "strict-resp-cert-check": [
+    "disabled",
+    "enabled"
+   ],
+   "timeout": [],
+   "trusted-responders": []
+  },
+  "sys crypto fips external-hsm": {},
+  "sys crypto fips nethsm-partition": {},
+  "sys crypto fips key": {},
+  "sys daemon-log-settings clusterd": {
+   "log-level": []
+  },
+  "sys daemon-log-settings lind": {
+   "log-level": []
+  },
+  "sys daemon-log-settings csyncd": {
+   "log-level": []
+  },
+  "sys daemon-log-settings mcpd": {
+   "audit": [
+    "all",
+    "disabled",
+    "enabled",
+    "verbose"
+   ],
+   "log-level": []
+  },
+  "sys daemon-log-settings icr-eventd": {
+   "log-level": [
+    "critical",
+    "debug",
+    "error",
+    "informational",
+    "notice",
+    "warning"
+   ]
+  },
+  "sys daemon-log-settings tmm": {
+   "arp-log-level": [],
+   "http-compression-log-level": [],
+   "http-log-level": [],
+   "ip-log-level": [
+    "debug",
+    "informational",
+    "notice",
+    "warning"
+   ],
+   "irule-log-level": [],
+   "layer4-log-level": [
+    "debug",
+    "informational",
+    "notice"
+   ],
+   "net-log-level": [],
+   "os-log-level": [],
+   "pva-log-level": [
+    "debug",
+    "informational",
+    "notice"
+   ],
+   "ssl-log-level": []
+  },
+  "sys daemon-log-settings icrd": {
+   "audit": [
+    "none",
+    "modifications",
+    "all"
+   ]
+  },
+  "sys diags ihealth": {
+   "user": [],
+   "password": [],
+   "expiration": [],
+   "options": [],
+   "no-ihealth": []
+  },
+  "sys diags ihealth-result": {},
+  "sys diags ihealth-request": {},
+  "sys disk application-volume": {},
+  "sys disk logical-disk": {
+   "vg-reserved": [],
+   "mode": []
+  },
+  "sys disk directory": {
+   "new-size": []
+  },
+  "sys dynad instrumentation": {
+   "active": []
+  },
+  "sys dynad settings": {
+   "development-mode": []
+  },
+  "sys dynad key": {},
+  "sys dynad status": {},
+  "sys dynad rpm": {},
+  "sys ecm cloud-provider": {},
+  "sys ecm register": {},
+  "sys ecm config": {
+   "seed-ip": [],
+   "dns-resolver": []
+  },
+  "sys file apache-ssl-cert": {
+   "ca-file": [],
+   "certificate-verification": [
+    "true",
+    "false"
+   ],
+   "source-path": []
+  },
+  "sys file lwtunneltbl": {
+   "app-service": [],
+   "ca-file": [],
+   "certificate-verification": [
+    "true",
+    "false"
+   ],
+   "source-path": []
+  },
+  "sys file browser-capabilities-db": {
+   "ca-file": [],
+   "certificate-verification": [
+    "true",
+    "false"
+   ],
+   "source-path": []
+  },
+  "sys file ssl-cert": {
+   "app-service": [],
+   "ca-file": [],
+   "certificate-verification": [
+    "true",
+    "false"
+   ],
+   "source-path": []
+  },
+  "sys file dashboard-viewset": {},
+  "sys file ssl-crl": {
+   "app-service": [],
+   "ca-file": [],
+   "certificate-verification": [
+    "true",
+    "false"
+   ],
+   "source-path": []
+  },
+  "sys file data-group": {
+   "app-service": [],
+   "ca-file": [],
+   "certificate-verification": [
+    "true",
+    "false"
+   ],
+   "data-group-description": [],
+   "data-group-name": [],
+   "separator": [],
+   "source-path": [],
+   "type": [
+    "integer",
+    "ip",
+    "string"
+   ]
+  },
+  "sys file ssl-csr": {},
+  "sys file device-capabilities-db": {
+   "app-service": [],
+   "ca-file": [],
+   "certificate-verification": [
+    "true",
+    "false"
+   ],
+   "source-path": []
+  },
+  "sys file ssl-key": {
+   "app-service": [],
+   "ca-file": [],
+   "certificate-verification": [
+    "true",
+    "false"
+   ],
+   "source-path": [],
+   "passphrase": []
+  },
+  "sys file external-monitor": {
+   "app-service": [],
+   "ca-file": [],
+   "certificate-verification": [
+    "true",
+    "false"
+   ],
+   "source-path": []
+  },
+  "sys file system-ssl-cert": {},
+  "sys file ifile": {
+   "app-service": [],
+   "ca-file": [],
+   "certificate-verification": [
+    "true",
+    "false"
+   ],
+   "source-path": []
+  },
+  "sys file system-ssl-key": {},
+  "sys fpga firmware-config": {
+   "type": [
+    "l4-performance-fpga",
+    "l7-intelligent-fpga",
+    "standard-balanced-fpga",
+    "traffic-acceleration-fpga"
+   ]
+  },
+  "sys fpga turboflex-profile": {},
+  "sys fpga info": {},
+  "sys icall event": {},
+  "sys icall publisher": {},
+  "sys icall istats-trigger": {
+   "description": [],
+   "duration": [],
+   "event-name": [],
+   "istats-key": [],
+   "range-max": [],
+   "range-min": [],
+   "repeat": []
+  },
+  "sys icall script": {
+   "definition": [],
+   "description": [],
+   "events": []
+  },
+  "sys icall handler periodic": {
+   "arguments": [],
+   "description": [],
+   "first-occurrence": [],
+   "interval": [],
+   "last-occurrence": [],
+   "script": [],
+   "status": [
+    "active",
+    "inactive"
+   ]
+  },
+  "sys icall handler triggered": {
+   "description": [],
+   "script": [],
+   "status": [
+    "active",
+    "inactive"
+   ],
+   "subscriptions": []
+  },
+  "sys icall handler perpetual": {
+   "description": [],
+   "script": [],
+   "status": [
+    "active",
+    "inactive",
+    "suspend"
+   ],
+   "subscriptions": []
+  },
+  "sys integrity status-check": {},
+  "sys ipfix destination": {},
+  "sys ipfix irules": {},
+  "sys ipfix element": {
+   "app-service": [],
+   "data-type": [],
+   "description": [],
+   "enterprise-id": [],
+   "id": [],
+   "size": []
+  },
+  "sys log-config filter": {
+   "app-service": [],
+   "description": [],
+   "level": [
+    "alert",
+    "crit",
+    "debug",
+    "emerg",
+    "err",
+    "info",
+    "notice",
+    "warn"
+   ],
+   "message-id": [],
+   "publisher": [],
+   "source": []
+  },
+  "sys log-config publisher": {
+   "app-service": [],
+   "description": [],
+   "destinations": []
+  },
+  "sys log-config destination alertd": {
+   "description": []
+  },
+  "sys log-config destination management-port": {
+   "app-service": [],
+   "description": [],
+   "ip-address": [],
+   "port": [],
+   "protocol": [
+    "tcp",
+    "udp"
+   ]
+  },
+  "sys log-config destination arcsight": {
+   "app-service": [],
+   "description": [],
+   "forward-to": []
+  },
+  "sys log-config destination remote-high-speed-log": {
+   "app-service": [],
+   "description": [],
+   "distribution": [
+    "adaptive",
+    "balanced",
+    "replicated"
+   ],
+   "pool-name": [],
+   "protocol": [
+    "tcp",
+    "udp"
+   ]
+  },
+  "sys log-config destination ipfix": {
+   "app-service": [],
+   "description": [],
+   "pool-name": [],
+   "protocol-version": [
+    "ipfix",
+    "netflow-9"
+   ],
+   "template-delete-delay": [],
+   "template-retransmit-interval": [],
+   "transport-profile": [],
+   "serverssl-profile": []
+  },
+  "sys log-config destination remote-syslog": {
+   "app-service": [],
+   "default-facility": [
+    "local0",
+    "local1",
+    "local2",
+    "local3",
+    "local4",
+    "local5",
+    "local6",
+    "local7"
+   ],
+   "default-severity": [
+    "alert",
+    "crit",
+    "debug",
+    "emerg",
+    "err",
+    "info",
+    "notice",
+    "warn"
+   ],
+   "description": [],
+   "format": [
+    "legacy-bigip",
+    "rfc3164",
+    "rfc5424"
+   ],
+   "remote-high-speed-log": []
+  },
+  "sys log-config destination local-database": {
+   "description": []
+  },
+  "sys log-config destination splunk": {
+   "app-service": [],
+   "description": [],
+   "forward-to": []
+  },
+  "sys log-config destination local-syslog": {
+   "default-facility": [
+    "local0",
+    "local1",
+    "local2",
+    "local3",
+    "local4",
+    "local5",
+    "local6",
+    "local7"
+   ],
+   "default-severity": [
+    "alert",
+    "crit",
+    "debug",
+    "emerg",
+    "err",
+    "info",
+    "notice",
+    "warn"
+   ],
+   "description": []
+  },
+  "sys nethsm async-queue-stat": {},
+  "sys nethsm sync-queue-stat": {},
+  "sys nethsm pkcs11d-stat": {},
+  "sys performance all-stats": {},
+  "sys performance ramcache": {},
+  "sys performance connections": {},
+  "sys performance system": {},
+  "sys performance dnsexpress": {},
+  "sys performance throughput": {},
+  "sys performance dnssec": {},
+  "sys pfman consumer": {},
+  "sys pfman device": {},
+  "sys raid array": {
+   "field-fmt": []
+  },
+  "sys raid disk": {},
+  "sys raid bay": {
+   "flash-led": [],
+   "no-flash-led": []
+  },
+  "sys sflow receiver": {
+   "address": [],
+   "app-service": [],
+   "description": [],
+   "max-datagram-size": [],
+   "port": [],
+   "state": [
+    "disabled",
+    "enabled"
+   ]
+  },
+  "sys sflow data-source http": {},
+  "sys sflow data-source system": {},
+  "sys sflow data-source interface": {},
+  "sys sflow data-source vlan": {},
+  "sys sflow global-settings http": {
+   "description": [],
+   "poll-interval": [],
+   "sampling-rate": []
+  },
+  "sys sflow global-settings system": {
+   "description": [],
+   "poll-interval": []
+  },
+  "sys sflow global-settings interface": {
+   "description": [],
+   "poll-interval": []
+  },
+  "sys sflow global-settings vlan": {
+   "description": [],
+   "poll-interval": [],
+   "sampling-rate": []
+  },
+  "sys software block-device-hotfix": {},
+  "sys software status": {},
+  "sys software block-device-image": {},
+  "sys software update": {
+   "auto-check": [],
+   "auto-phonehome": [],
+   "frequency": []
+  },
+  "sys software hotfix": {},
+  "sys software update-status": {},
+  "sys software image": {},
+  "sys software volume": {},
+  "sys software signature": {},
+  "sys turboflex features": {},
+  "sys turboflex warning": {},
+  "sys turboflex profile-config": {
+   "type": [
+    "turboflex-adc",
+    "turboflex-highspeed-layer4",
+    "turboflex-security",
+    "turboflex-base",
+    "turboflex-low-latency",
+    "turboflex-dns",
+    "turboflex-private-cloud",
+    "turbofelx-asym-security"
+   ]
+  },
+  "sys turboflex profile all": {},
+  "sys turboflex profile feature": {},
+  "sys url-db download-result": {},
+  "sys url-db url-category": {
+   "display-name": [],
+   "description": [],
+   "initial-disposition": [],
+   "is-security-category": [],
+   "parent-cat-number": [],
+   "severity-level": [],
+   "urls": []
+  },
+  "sys url-db download-schedule": {
+   "all-properties": [],
+   "non-default-properties": [],
+   "one-line": []
+  },
+  "util admdb": {},
+  "util platform_diag": {},
+  "util bash": {},
+  "util qkcloud": {},
+  "util ccmode": {},
+  "util qkview": {},
+  "util clientssl-ciphers": {},
+  "util racoonctl": {},
+  "util diadb": {},
+  "util scp": {},
+  "util dig": {},
+  "util serverssl-ciphers": {},
+  "util dnat": {},
+  "util sftp": {},
+  "util domain-tool": {},
+  "util sipdb": {},
+  "util establish-adfs-trust": {},
+  "util ssh-keyswap": {},
+  "util finalize-custom-ami": {},
+  "util ssldump": {},
+  "util fips-card-sync": {},
+  "util sys-icheck": {},
+  "util fips-util": {},
+  "util tcpdump": {},
+  "util gencert": {},
+  "util telnet": {},
+  "util geodb": {},
+  "util test-monitor": {},
+  "util geoutil": {},
+  "util tracepath": {},
+  "util get-ccn-dossier": {},
+  "util tracepath6": {},
+  "util get-dossier": {},
+  "util traceroute": {},
+  "util ihealth": {},
+  "util traceroute6": {},
+  "util imish": {},
+  "util unix-ls": {},
+  "util ipsecalgdb": {},
+  "util unix-mv": {},
+  "util lsndb": {},
+  "util unix-rm": {},
+  "util netstat": {},
+  "util updatecheck": {},
+  "util ping": {},
+  "util vconsole": {},
+  "util ping6": {},
+  "util verify-encryption": {},
+  "util platform_check": {},
+  "util zebos": {},
+  "wom profile isession": {
+   "adaptive-compression": [
+    "disabled",
+    "enabled"
+   ],
+   "app-service": [],
+   "compression": [
+    "disabled",
+    "enabled"
+   ],
+   "compression-codecs": [],
+   "data-encryption": [
+    "disabled",
+    "enabled"
+   ],
+   "deduplication": [
+    "disabled",
+    "enabled"
+   ],
+   "defaults-from": [],
+   "deflate-compression-level": [],
+   "description": [],
+   "mode": [
+    "disabled",
+    "enabled"
+   ],
+   "port-transparency": [
+    "disabled",
+    "enabled"
+   ],
+   "reuse-connection": [
+    "disabled",
+    "enabled"
+   ],
+   "target-virtual": [
+    "none",
+    "host-match-all",
+    "host-match-no-isession",
+    "virtual-match-all"
+   ]
+  }
+ }
+}
