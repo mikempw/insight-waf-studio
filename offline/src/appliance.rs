@@ -153,6 +153,16 @@ pub(crate) fn calibrate(
                 }
             }
             "ltm lsn-pool" => {
+                if attrs.get("translation-port-range").and_then(Field::val)
+                    .and_then(|v| v.split_once(':'))
+                    .is_some_and(|(lo, hi)| lo.parse::<u16>().is_ok() && hi.parse::<u16>().is_ok())
+                {
+                    result.issue(
+                        key, obj.source, obj.line, "LSN_PORT_RANGE",
+                        "In a merge file, separate numeric translation ports with a hyphen, for example 4000-5000.",
+                        true,
+                    );
+                }
                 if let Some([prefix, block]) = attrs.get("members").and_then(Field::list) {
                     if prefix.word.split_once('/').is_some_and(|(ip, mask)| {
                         ip.parse::<std::net::Ipv4Addr>().is_ok()
@@ -204,6 +214,12 @@ pub(crate) fn calibrate(
                     && !attached_policies.contains(&obj.name) =>
             {
                 report("ACCESS_PROFILE_BINDING","Attach this access policy to an APM access profile using access-policy. Check the full configuration for existing associations.","01071c08",false);
+            }
+            "apm policy agent logon-page"
+                if attrs.get("type").and_then(Field::val) == Some("401")
+                    && !attrs.contains_key("customization-group") =>
+            {
+                report("APM_LOGIN_GROUP","Assign a dedicated logon customization group to the 401 agent.","01071199",false);
             }
             "apm profile access" => {
                 if let Some(policy) = attrs.get("access-policy").and_then(Field::val) {

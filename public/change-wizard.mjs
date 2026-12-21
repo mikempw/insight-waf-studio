@@ -126,6 +126,9 @@ export function contract(module,task){
 }
 export function prepare(edits,levels=new Map()){
  const rowsCreated=new Set(),holds=[],byKey=new Map(),ordered=[],seen=new Set();
+ if(['swg','urldb'].every(id=>edits.some(e=>e.module===id))){
+   holds.push('TMOS 17.5.1.6 rejected simultaneous SWG and URL database provisioning (01071ad3). Check which features are available under the current allocation. Verify available disk before changing levels.');
+ }
  const rows=edits.map(({module,task,object,value,port,address,profile,requires})=>{
    const adapter=contract(module,task),command=compileStep({module,task,object,value,port,address,profile});
    const inventoryLevel=levels.get(module==='ssl'?'ltm':module);
