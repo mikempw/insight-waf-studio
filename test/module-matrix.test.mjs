@@ -75,3 +75,25 @@ test('a virtual server change follows creation even when added first',()=>{
  const ordered=prepare([change,create]);
  assert.deepEqual(ordered.changes.map(x=>x.task),[create.task,change.task]);
 });
+
+for(const module of ['asm','apm']){
+ test('native inventory distinguishes hidden paths on LTM + '+module,()=>{
+   const capture=JSON.parse(readFileSync('test/rc29-inventory-'+module+'.json','utf8'));
+   const input=[...capture.lines,'UNCHANGED'].join('\n');
+   assert.deepEqual(moduleReport(input),capture);
+   assert.equal(capture.blocked.length,module==='asm'?11:12);
+   assert.deepEqual(capture.unresolved,[]);
+   assert.equal(capture.proposalVerified,false);
+   for(const change of [
+     ['level gtm none','level gtm nominal','gtm'],
+     ['allocation gtm zero','allocation gtm present','lc'],
+     ['read afm TOKEN_policy','read afm TOKEN_firewall','afm'],
+     ['platform vcmp VE_NO_ALLOCATION\n','','vcmp'],
+     ['read pem TOKEN_pem','read pem SYNTAX','pem'],
+     ['read ltm EMPTY','read ltm WARNING','ltm']
+   ]){
+     const [from,to,key]=change;
+     assert.ok(moduleReport(input.replace(from,to)).unresolved.includes(key));
+   }
+ });
+}

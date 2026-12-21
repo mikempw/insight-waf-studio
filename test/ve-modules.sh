@@ -21,20 +21,27 @@ tmsh -q show sys provision 2>/dev/null | awk '
     if(NF==5 && $2~/^[0-9]+$/)print "allocation",tolower($1),($2+$3+$4+$5>0?"present":"zero")
   }
 ' || exit 73
+if tmsh -q show sys hardware | grep -E '^[[:space:]]*Name[[:space:]]+BIG-IP Virtual Edition[[:space:]]*$' >/dev/null; then
+  missing=$(tmsh -q list sys provision vcmp 2>&1)
+  if [[ $? == 1 && "$missing" == "01020036:3: The requested module allocation (vcmp) was not found." ]]; then
+    echo "platform vcmp VE_NO_ALLOCATION"
+  fi
+fi
 check_read() {
   local key=$1 kind=$2 status option=one-line
-  case "$key" in irules) option=;; esac
+  case "$key" in irules) option=;; security) option=partition;; esac
   status=$(tmsh -q -c "list $kind $option" 2>&1 | awk -v kind="$kind" '
     index($0,kind " ")==1 && /\{/ {rows++; next}
     /^\[api-status-warning\]/ {warning=1; next}
     rows && kind=="ltm rule" {next}
     rows && (/^[[:space:]]/ || /^}/) {next}
+    /^Syntax Error: "[a-z-]+" unexpected argument$/ {token=$3; gsub(/"/,"",token); next}
     /[Ss]yntax [Ee]rror/ {syntax=1; next}
     /[Nn]ot [Pp]rovisioned|[Nn]ot [Ll]icensed/ {availability=1; next}
     NF {unexpected=1}
-    END {print syntax?"SYNTAX":availability?"UNAVAILABLE":unexpected?"UNEXPECTED":warning?"WARNING":rows?"OBJECTS":"EMPTY"}
+    END {if(token && NR==1)print "TOKEN_"token; else print token || syntax?"SYNTAX":availability?"UNAVAILABLE":unexpected?"UNEXPECTED":warning?"WARNING":rows?"OBJECTS":"EMPTY"}
   ')
-  if [ $? != 0 ] && [[ "$status" != SYNTAX && "$status" != UNAVAILABLE ]]; then status=ERROR; fi
+  if [ $? != 0 ] && [[ "$status" != SYNTAX && "$status" != UNAVAILABLE && "$status" != TOKEN_* ]]; then status=ERROR; fi
   printf 'read %s %s\n' "$key" "$status"
 }
 check_read ltm 'ltm pool'
