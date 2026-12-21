@@ -451,6 +451,15 @@ pub fn check(state: &Db, changed: &Set<String>, removed: &Set<String>, all: bool
                 "source" | "mask" if virtual_ && f.val().is_some() => {}
                 "serverssl-use-sni" if virtual_ && matches!(v, "enabled" | "disabled") => {}
                 "ip-protocol" if virtual_ && matches!(v, "tcp" | "udp" | "any" | "sctp") => {}
+                "fw-enforced-policy" | "fw-staged-policy"
+                    if edited && virtual_ && release == Some([17, 5, 1, 6]) && absolute(v) =>
+                {
+                    if state.contains_key(&format!("security firewall policy {v}")) {
+                        issue!(f, "AFM_ATTACHMENT_REVIEW", "The AFM policy is present. Verify listener attachment, rule ordering and enforcement on the target.", false)
+                    } else {
+                        issue!(f, "AFM_POLICY_REFERENCE", "The referenced AFM policy is absent from this export. Include the policy or check the partition. Missing listener references returned 01070712 on TMOS 17.5.1.6.", false)
+                    }
+                }
                 "security-log-profiles"
                     if edited && virtual_ && release == Some([17, 5, 1, 6])
                         && o.fields.contains_key("policies")

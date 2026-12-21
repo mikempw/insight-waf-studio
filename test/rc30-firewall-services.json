@@ -1,0 +1,224 @@
+{
+  "result": "OBSERVED",
+  "proposalVerified": false,
+  "unchanged": true,
+  "version": "17.5.1.6",
+  "build": "0.0.25",
+  "mode": "verify-merge",
+  "provisioned": [
+    "afm",
+    "asm",
+    "gtm",
+    "ltm"
+  ],
+  "rows": [
+    {
+      "module": "firewall/ipv4/tcp/enforced/inline",
+      "index": 0,
+      "sha256": "6de3bb0a0e3a6b38dd82d72b695d59f22e935bcbd7c0605870baac876107f920",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "firewall/ipv4/tcp/enforced/inline/missing-policy",
+      "index": 1,
+      "sha256": "e52a47f0d0d1161c1ea4f0b18c1f0564097cfd4fff4a955167b19089e7542e83",
+      "exit": 1,
+      "status": "MCPD_REJECTED",
+      "codes": [
+        "01070712"
+      ]
+    },
+    {
+      "module": "firewall/ipv4/tcp/enforced/list",
+      "index": 2,
+      "sha256": "9914f4b48170f583c8beea3d69dd159d878f830daf3c021939e8b8f458449066",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "firewall/ipv4/tcp/staged/inline",
+      "index": 3,
+      "sha256": "0f3815b628c04103e0ffd614700e53e2815cfb790369c0a48c3fb2b2f8bec845",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "firewall/ipv4/tcp/staged/inline/missing-policy",
+      "index": 4,
+      "sha256": "f8720f8383dd424f3112668495586695281618ec6f9b906b59a35b7ab0c96460",
+      "exit": 1,
+      "status": "MCPD_REJECTED",
+      "codes": [
+        "01070712"
+      ]
+    },
+    {
+      "module": "firewall/ipv4/tcp/staged/list",
+      "index": 5,
+      "sha256": "0af2dc1ccdb92da936831897c78c1dca51db2f70835ce0281c220abbe609d1b9",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "firewall/ipv4/udp/enforced/inline",
+      "index": 6,
+      "sha256": "b5d7ccf1fa62cc5d32863985ffe41d96f959b460b116dfe34c289cc1eb1a4108",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "firewall/ipv4/udp/enforced/inline/missing-policy",
+      "index": 7,
+      "sha256": "345117ce90fe373258ac7a5dab08c7982eb73dcb92b83d254825cbb9b65bc6c2",
+      "exit": 1,
+      "status": "MCPD_REJECTED",
+      "codes": [
+        "01070712"
+      ]
+    },
+    {
+      "module": "firewall/ipv4/udp/enforced/list",
+      "index": 8,
+      "sha256": "990cfaf8d20cfe02d47f5d3891a9c00f71cc6f007a56035908b68e2555e257d0",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "firewall/ipv4/udp/staged/inline",
+      "index": 9,
+      "sha256": "5aae75b3af20c84975a412573bfc0525ad651bb8a5053419242117c3be6649cd",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "firewall/ipv4/udp/staged/inline/missing-policy",
+      "index": 10,
+      "sha256": "80e67badfa0a379a488b1495885a0b113cb02759782167db1b34f3d71c1c153e",
+      "exit": 1,
+      "status": "MCPD_REJECTED",
+      "codes": [
+        "01070712"
+      ]
+    },
+    {
+      "module": "firewall/ipv4/udp/staged/list",
+      "index": 11,
+      "sha256": "dbd4b4584d226c3454998ef596124e9a12f0236d92db8385129b5cc50abd63e3",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "firewall/ipv6/tcp/enforced/inline",
+      "index": 12,
+      "sha256": "567aa59646ec5096e94d099e71c8cf9ff5e47175adff6f293796e2079e524253",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "firewall/ipv6/tcp/enforced/inline/missing-policy",
+      "index": 13,
+      "sha256": "e6eb9b4f19d39df189eab7457d9bcf53a6d6edbdbea5fa44ab9380127a594032",
+      "exit": 1,
+      "status": "MCPD_REJECTED",
+      "codes": [
+        "01070712"
+      ]
+    },
+    {
+      "module": "firewall/ipv6/tcp/enforced/list",
+      "index": 14,
+      "sha256": "3ff3352dac2b1edd65cd4ee5079e901ebfb65c416737a4733c4e9e1411293094",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "firewall/ipv6/tcp/staged/inline",
+      "index": 15,
+      "sha256": "ead1181b30cf754c6c7e13793d119878a2bb475821cfd5cb88e2177b853417d9",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "firewall/ipv6/tcp/staged/inline/missing-policy",
+      "index": 16,
+      "sha256": "57e5c5414224a1f81d187be76f56c12f863459f9b948f9c34567a360313bc809",
+      "exit": 1,
+      "status": "MCPD_REJECTED",
+      "codes": [
+        "01070712"
+      ]
+    },
+    {
+      "module": "firewall/ipv6/tcp/staged/list",
+      "index": 17,
+      "sha256": "31e428926ff84a1ad7e40815eaf9e5c8e1cbc7bfe70d986cf21de2236cf941fa",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "firewall/ipv6/udp/enforced/inline",
+      "index": 18,
+      "sha256": "37c2c12ac0ab6961c200e25a3a1c2ca019e84aa7450fb99d381b7c1dc8c746f0",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "firewall/ipv6/udp/enforced/inline/missing-policy",
+      "index": 19,
+      "sha256": "ab03f008774510c629092f320c34360790666a26c52b1a76078ae23300dabfa8",
+      "exit": 1,
+      "status": "MCPD_REJECTED",
+      "codes": [
+        "01070712"
+      ]
+    },
+    {
+      "module": "firewall/ipv6/udp/enforced/list",
+      "index": 20,
+      "sha256": "05573bd8449273d178341b332fb425887cb54c94445d80af2570387246b34759",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "firewall/ipv6/udp/staged/inline",
+      "index": 21,
+      "sha256": "c638471718c1ef622cefeb2cfd8502f45efcc4bf6822b99710d496311ade0d79",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "firewall/ipv6/udp/staged/inline/missing-policy",
+      "index": 22,
+      "sha256": "40d82ce38a2547cd9d5780e4c0d8dc9dbd660405d9aaa0fe3152586fb27268ac",
+      "exit": 1,
+      "status": "MCPD_REJECTED",
+      "codes": [
+        "01070712"
+      ]
+    },
+    {
+      "module": "firewall/ipv6/udp/staged/list",
+      "index": 23,
+      "sha256": "8f80bfe6939017bf9e593514bd1f605d6169f0d5289da5403300ee94f43054f9",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    }
+  ]
+}
