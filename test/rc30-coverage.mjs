@@ -1,3 +1,4 @@
+import {serviceDimensions,serviceDependencies} from './rc30-modes.mjs';
 import {publish} from './rc30-report.mjs';
 import {DatabaseSync} from 'node:sqlite';
 import {createHash} from 'node:crypto';
@@ -64,7 +65,17 @@ export async function refresh(db){
  const options=checks.rows.map((r,i)=>({...r,text:bounds[i].text,suite:'rc30-options',
    version:checks.version,build:checks.build,provisioned:checks.provisioned}));
  const replayed=new Set();
- const captures=[...historicalRows,...controls,...options,...record.rows.map((row,i)=>({...row,suite:'rc30-https',text:matrix[i].text,
+ const modes=JSON.parse(read('rc30-modes.json'));
+ validateRecord(modes,'virtual-modes');
+ const inputs=selectCases('virtual-modes');
+ const serviceRows=modes.rows.map((r,i)=>({...r,text:inputs[i].text,suite:'rc30-modes',
+   version:modes.version,build:modes.build,provisioned:modes.provisioned}));
+ const fixed=JSON.parse(read('rc30-fixes.json'));
+ validateRecord(fixed,'virtual-fixes');
+ const corrections=selectCases('virtual-fixes');
+ const fixes=fixed.rows.map((r,i)=>({...r,text:corrections[i].text,suite:'rc30-fixes',
+   version:fixed.version,build:fixed.build,provisioned:fixed.provisioned}));
+ const captures=[...serviceRows,...fixes,...historicalRows,...controls,...options,...record.rows.map((row,i)=>({...row,suite:'rc30-https',text:matrix[i].text,
    version:record.version,build:record.build,provisioned:record.provisioned}))];
  for(const [batch,rows] of Object.entries(Object.groupBy(captures,r=>r.suite))){
    checkPin(batch);
@@ -78,6 +89,12 @@ export async function refresh(db){
      run('INSERT OR IGNORE INTO observations VALUES (?,?,?,?,?,?)',batch,i,...observation);
      const stored=db.prepare('SELECT label,case_id,status,code FROM observations WHERE batch=? AND ordinal=?').get(batch,i);
      assert.deepEqual(Object.values(stored),observation,'Stored observation changed');
+     if(batch==='rc30-modes'){
+       const values=row.module.split('/').slice(1);
+       serviceDimensions.forEach((field,j)=>run('INSERT OR IGNORE INTO dimensions VALUES (?,?,?)',k,field,values[j]));
+       for(const [object,requires] of serviceDependencies(row.module))
+         run('INSERT OR IGNORE INTO dependencies VALUES (?,?,?)',k,object,requires);
+     }
      if(batch==='rc30-https'){
        const values=row.module.split('/').slice(2);
        Object.keys(axes).forEach((field,j)=>run('INSERT OR IGNORE INTO dimensions VALUES (?,?,?)',k,field,values[j]));
@@ -97,6 +114,23 @@ export async function refresh(db){
      const rollback=r.rollback_gate?.verified===true&&r.generated_rollback?.matches_baseline===true;
      run('INSERT OR REPLACE INTO replay VALUES (?,?,?,?,?)',engine,k,r.status,Number(rollback),JSON.stringify([...new Set(r.findings.map(f=>f.code))]));
    }
+ }
+ db.exec(`CREATE TABLE IF NOT EXISTS alternatives(batch TEXT, ordinal INTEGER, control TEXT REFERENCES cases, evidence TEXT,
+   PRIMARY KEY(batch,ordinal), FOREIGN KEY(batch,ordinal) REFERENCES remedies)`);
+ for(const [i,bad] of serviceRows.entries()){
+   if(bad.status==='ACCEPTED')continue;
+   assert.equal(bad.status,'MCPD_REJECTED');
+   assert.deepEqual(bad.codes,['01070650']);
+   const proxy=fixes.find(c=>c.module===bad.module.replace('/fasthttp/','/http/'));
+   const fast=fixes.find(c=>c.module===bad.module.replace('/source_addr/','/none/'));
+   assert.equal(proxy.status,'ACCEPTED');
+   assert.equal(fast.status,'ACCEPTED');
+   assert.equal(proxy.text,bad.text.replace('/Common/fasthttp { }','/Common/tcp { } /Common/http { }'));
+   assert.equal(fast.text,bad.text.replace('persist { /Common/source_addr { default yes } } ',''));
+   const evidence=c=>c.suite+' #'+fixes.indexOf(c);
+   run('INSERT OR IGNORE INTO remedies VALUES (?,?,?,?,?,?)',bad.suite,i,identity(proxy),
+     'Keep persistence with TCP and HTTP, or retain FastHTTP without persistence.',proxy.status,evidence(proxy));
+   run('INSERT OR IGNORE INTO alternatives VALUES (?,?,?,?)',bad.suite,i,identity(fast),evidence(fast));
  }
  for(let i=0;i<options.length;i+=2){
    const bad=options[i],good=options[i+1];

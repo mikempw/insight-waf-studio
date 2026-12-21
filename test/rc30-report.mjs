@@ -3,16 +3,23 @@ import {writeFileSync} from 'node:fs';
 const escape=v=>String(v??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
 export function render(db,report){
  const rows=db.prepare(`SELECT o.batch,o.ordinal,o.label,c.provisioned,o.status,o.code,r.verdict,r.rollback,
-   r.findings,m.kind,m.evidence,m.reason,c.sha
-   FROM observations o JOIN cases c ON c.id=o.case_id LEFT JOIN remedies m USING(batch,ordinal)
+   r.findings,m.kind,m.evidence,a.evidence alternative,m.reason,c.sha
+   FROM observations o JOIN cases c ON c.id=o.case_id LEFT JOIN remedies m USING(batch,ordinal) LEFT JOIN alternatives a USING(batch,ordinal)
    LEFT JOIN replay r ON r.case_id=c.id AND r.engine=? ORDER BY o.batch DESC,o.ordinal`).all(report.engine);
  const fields=db.prepare('SELECT path,fields FROM topics ORDER BY path').all();
- const axes=db.prepare('SELECT field,group_concat(DISTINCT value) choices FROM dimensions GROUP BY field').all();
+ const dimensions=batch=>db.prepare(`SELECT field,group_concat(DISTINCT value) choices
+   FROM dimensions JOIN observations USING(case_id) WHERE batch=? GROUP BY field`).all(batch);
+ const axes=dimensions('rc30-https');
+ const modes=dimensions('rc30-modes');
+ const byMode=db.prepare(`SELECT d.value AS mode,count(*) proposals,
+   sum(o.status='ACCEPTED') accepted,sum(r.verdict='PASS' AND r.rollback=1) restored
+   FROM dimensions d JOIN observations o USING(case_id) LEFT JOIN replay r ON r.case_id=o.case_id AND r.engine=?
+   WHERE d.field='mode' AND o.batch='rc30-modes' GROUP BY d.value ORDER BY d.value`).all(report.engine);
  const table=(headers,values)=>'<table><thead><tr>'+headers.map(h=>'<th>'+escape(h)+'</th>').join('')+
    '</tr></thead><tbody>'+values.map(row=>'<tr>'+row.map(v=>'<td>'+escape(v)+'</td>').join('')+'</tr>').join('')+'</tbody></table>';
  const evidence=rows.map(r=>[r.batch+' #'+r.ordinal+' · '+r.label,r.provisioned,[r.status,r.code].join(' '),
    r.verdict??'Withheld',r.rollback?'Verified':'Withheld',JSON.parse(r.findings??'[]').join(', '),
-   [r.kind,r.reason,r.evidence].filter(Boolean).join(' · '),r.sha.slice(0,12)]);
+   [r.kind,r.reason,r.evidence,r.alternative].filter(Boolean).join(' · '),r.sha.slice(0,12)]);
  const inventory=fields.map(r=>[r.path,Object.entries(JSON.parse(r.fields)).map(([k,v])=>k+(v.length?' ('+v.join(', ')+')':'')).join(' · ')||'No options parsed']);
  return `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'">
@@ -29,6 +36,9 @@ details{margin:18px 0}input{max-width:90%;width:320px}output{margin-left:8px}
 <section><article><strong>${report.observations}</strong>Native observations</article><article><strong>${report.cases}</strong>Distinct inputs by context</article>
 <article><strong>${report.topics}</strong>Help topics</article><article><strong>${rows.filter(r=>r.batch==='rc30-https'&&r.status==='ACCEPTED'&&r.verdict==='PASS'&&r.rollback).length} / ${rows.filter(r=>r.batch==='rc30-https').length}</strong>HTTPS matrix with offline rollback</article></section>
 <details><summary>HTTPS fields and values in the current matrix</summary>${table(['Field','Choices'],axes.map(a=>[a.field,a.choices]))}</details>
+<details open><summary>IPv4 and IPv6 service matrix</summary>
+${table(['Listener','Proposals','Native acceptance','Offline pass with rollback'],byMode.map(r=>[r.mode,r.proposals,r.accepted,r.restored]))}
+${table(['Dimension','Choices'],modes.map(a=>[a.field,a.choices]))}</details>
 <p>Each observation retains the original outcome. A corrected control can use different provisioning. Rollback refers to offline restoration. Help topics are discovery leads only.</p>
 <button aria-pressed="true">Observations</button><button aria-pressed="false">Help inventory</button>
 <input type="search" aria-label="Search" placeholder="Filter cases, findings or fields"><output aria-live="polite"></output>

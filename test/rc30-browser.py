@@ -22,6 +22,17 @@ with sync_playwright() as pw:
     assert output.inner_text() == f"{observations} rows"
     query.fill("rc30-https")
     assert output.inner_text() == "216 rows"
+    query.fill("modes/ipv6/")
+    assert output.inner_text() == "56 rows"
+    captures = page.locator("body>div:visible tbody tr:visible td:first-child").all_inner_texts()
+    assert sum(c.startswith("rc30-modes #") for c in captures) == 50
+    assert sum(c.startswith("rc30-fixes #") for c in captures) == 6
+    query.fill("01070650")
+    assert output.inner_text() == "6 rows"
+    for cell in page.locator("body>div:visible tbody tr:visible td:nth-child(7)").all_inner_texts():
+        assert cell.count("rc30-fixes #") == 2
+    query.fill("modes/ipv4/https/cookie/snat")
+    assert output.inner_text() == "1 rows"
     query.fill("Plugin exception quarantined")
     assert output.inner_text() == "1 rows"
     page.get_by_role("button", name="Help inventory").click()
