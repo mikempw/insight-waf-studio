@@ -626,25 +626,29 @@ pub fn check(state: &Db, changed: &Set<String>, removed: &Set<String>, all: bool
                         issue!(f, "RATE_NUMBER", "Use a decimal value from 0 through 4294967295.", v.parse::<i128>().is_ok())
                     }
                 }
-                "address-status" | "auto-lasthop" | "cmp-enabled"
+                "address-status" | "auto-lasthop" | "cmp-enabled" | "translate-port"
                 | "service-down-immediate-action" | "source-port" if virtual_ => {
-                    let valid = match key {
-                        "address-status" | "cmp-enabled" => matches!(v, "yes" | "no"),
-                        "auto-lasthop" => matches!(v, "default" | "enabled" | "disabled"),
-                        "service-down-immediate-action" => matches!(v, "none" | "drop" | "reset"),
-                        "source-port" => matches!(v, "change" | "preserve" | "preserve-strict"),
-                        _ => false,
+                    let choices: &[&str] = match key {
+                        "address-status" | "cmp-enabled" => &["yes", "no"],
+                        "auto-lasthop" => &["default", "enabled", "disabled"],
+                        "service-down-immediate-action" => &["none", "drop", "reset"],
+                        "source-port" => &["change", "preserve", "preserve-strict"],
+                        "translate-port" => &["enabled", "disabled"],
+                        _ => unreachable!(),
                     };
                     let profiles = o.fields.get("profiles").and_then(Field::list).unwrap_or_default();
                     let https = o.fields.get("ip-protocol").and_then(Field::val) == Some("tcp")
                         && ["tcp", "http", "clientssl", "serverssl"].iter().all(|name| {
                             pairs(profiles).any(|(t, _)| t.word.trim_start_matches("/Common/") == *name)
                         });
-                    if !valid || release != Some([17, 5, 1, 6]) || !https {
+                    if release == Some([17, 5, 1, 6]) && !choices.contains(&v) {
+                        let message = format!("For {key}, select one of {}.", choices.join(", "));
+                        issue!(f, "VIRTUAL_OPTION_SYNTAX", &message, true)
+                    } else if !choices.contains(&v) || (key != "translate-port" && (release != Some([17, 5, 1, 6]) || !https)) {
                         issue!(f, "HTTPS_OPTION_REVIEW", "Check virtual server options against TMOS 17.5.1.6 with TCP, HTTP and both SSL profiles.", false)
                     }
                 }
-                "translate-address" | "translate-port"
+                "translate-address"
                     if virtual_ && matches!(v, "enabled" | "disabled") => {}
                 "min-active-members" | "slow-ramp-time" | "reselect-tries" if pool => {
                     if !v.parse::<u32>().is_ok() {

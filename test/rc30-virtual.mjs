@@ -20,3 +20,15 @@ export const matrix=product.map((fields,index)=>{
  return {module:'virtual/https/'+Object.values(fields).join('/'),index,text,sha256:hash(text)};
 });
 export const pin=hash(JSON.stringify(matrix));
+
+// One invalid choice per axis, immediately followed by the clean original.
+export const boundaries=Object.entries(axes).flatMap(([field,values],i)=>{
+ const clean=matrix[i*31].text;
+ const selected=values.find(v=>clean.includes(field+' '+v+' '));
+ if(!selected)throw Error(field);
+ const invalid=clean.replace(field+' '+selected+' ',field+' invalid ');
+ return [invalid,clean].map((text,index)=>({
+   module:'option/'+field+'/'+(index?selected:'invalid'),index,text,sha256:hash(text)
+ }));
+});
+export const boundaryPin=hash(JSON.stringify(boundaries));

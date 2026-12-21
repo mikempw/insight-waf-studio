@@ -1,5 +1,5 @@
 // Recheck the fixed baseline corpus on an attended standalone VE. Never apply it.
-import {matrix,pin} from './rc30-virtual.mjs';
+import {matrix,pin,boundaries,boundaryPin} from './rc30-virtual.mjs';
 import {historical} from './rc29-historical.mjs';
 import {buildDns} from './rc29-dns.mjs';
 import {apmControls} from './rc29-apm-controls.mjs';
@@ -37,6 +37,10 @@ export function dnsFixtures(){
 
 export function selectCases(ltm){
  if(!ltm)return cases;
+ if(ltm==='virtual-options'){
+   if(boundaryPin!=='9569f355f99f9fc04425e920bb62082256f41a9d1b9e9e93c833a1e3f7fbd66b')throw Error('Review HTTPS controls');
+   return boundaries;
+ }
  if(ltm==='virtual-https'){
    if(pin!=='4b5ddd51c7c77b28b70acd9e7f9b9ac92e37e9509c5b60e4ceb594ee787858aa')throw Error('Review HTTPS matrix');
    return matrix;

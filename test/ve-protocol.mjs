@@ -10,6 +10,7 @@ import {qualify} from './ve-qualification.mjs';
 const [account,host,pins,confirm]=process.argv.slice(2);
 const observe='Observe fixed synthetic verify-merge outcomes on a standalone baseline.';
 const scopes=[
+ ['observe-virtual-options','observe_virtual_options',observe,'capture','virtual-options'],
  ['inspect-help','inspect_help','Inventory TMSH help topics and candidate fields on a standalone lab.','catalog'],
  ['observe-virtual-https','observe_virtual_https',observe,'capture','virtual-https'],
  ['observe-dns-transaction','observe_dns_transaction','Validate and discard a fixed GTM listener on the provisioned standalone DNS lab.','dns-transaction'],
