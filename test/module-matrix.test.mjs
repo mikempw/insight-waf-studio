@@ -97,3 +97,13 @@ for(const module of ['asm','apm']){
    }
  });
 }
+
+test('GTM provisioning exposes Wide IP and link reads without claiming LC qualification',()=>{
+ const capture=JSON.parse(readFileSync('test/rc29-inventory-gtm.json','utf8'));
+ assert.deepEqual(moduleReport([...capture.lines,'UNCHANGED'].join('\n')),capture);
+ for(const line of ['level gtm nominal','allocation gtm present','level lc none','read gtm EMPTY','read lc EMPTY']){
+   assert.ok(capture.lines.includes(line));
+ }
+ assert.equal(capture.proposalVerified,false);
+ assert.ok(capture.unavailable.includes('lc'));
+});

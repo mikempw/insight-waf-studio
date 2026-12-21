@@ -3,7 +3,7 @@ import {spawn,spawnSync} from 'node:child_process';
 import {createInterface} from 'node:readline';
 import {createHash} from 'node:crypto';
 import {mkdtempSync,writeFileSync,rmSync} from 'node:fs';
-import {dual,dualUndo,isolated,recovery} from './rc29-network.mjs';
+import {dual,dualTls,dualUndo,isolated,recovery} from './rc29-network.mjs';
 import {proveSequence} from './rc29-rehearsal.mjs';
 import {commands} from './ltm-transaction.mjs';
 import {prepare} from '../public/change-wizard.mjs';
@@ -23,6 +23,7 @@ const additional=[
  {module:'ltm',task:'Virtual server pool',object:'/Common/studio_rc28_http',value:'/Common/studio_rc28_second'}
 ];
 export function fixturePlan(extended){
+ if(extended==='dual-tls')return {changes:dualTls.map(command=>({command})),holds:[]};
  if(extended==='dual')return {changes:dual.map(command=>({command})),holds:[]};
  if(extended==='vlan')return {changes:[{command:isolated[0]}],holds:[]};
  if(extended==='isolated')return {changes:isolated.map(command=>({command})),holds:[]};
@@ -35,7 +36,7 @@ const quote=s=>"'"+s.replaceAll("'","'\\''")+"'";
 export function preflight(base,extended){
  const {changes,holds}=fixturePlan(extended);
  const batch=changes.map(c=>c.command).join('\n');
- const undo=extended==='dual'?dualUndo.join('\n')+'\n':extended==='vlan'?recovery.at(-1)+'\n':extended==='isolated'?recovery.join('\n')+'\n':extended==='https'
+ const undo=['dual','dual-tls'].includes(extended)?dualUndo.join('\n')+'\n':extended==='vlan'?recovery.at(-1)+'\n':extended==='isolated'?recovery.join('\n')+'\n':extended==='https'
    ?['ltm virtual /Common/qa_service','ltm pool /Common/qa_pool','ltm node /Common/qa_a','ltm node /Common/qa_b']
      .map(x=>'delete '+x+'\n').join('')
    :[
@@ -54,6 +55,7 @@ export function preflight(base,extended){
      return JSON.parse(proc.stdout);
    }
    if(extended==='dual')proveSequence(run);
+   if(extended==='dual-tls')proveSequence(run,dualTls);
    const r=run(batch);
    requireCheck(!holds.length&&r.status==='PASS'&&r.staged_count===changes.length&&r.baseline_objects===1&&
      r.rollback_gate?.verified===true&&r.generated_rollback?.matches_baseline===true&&
@@ -66,7 +68,7 @@ export async function qualify(args,script,extended=false){
  const {changes}=fixturePlan(extended);
  const remote=script+`
 [ "$mode" = PTY ] || exit 75
-${['isolated','vlan','dual'].includes(extended)?'networks=$(tmsh -q -c \'cd /; list net vlan recursive; list net self recursive; list net route recursive\' 2>/dev/null) && [ -z "$networks" ] || exit 76':''}
+${['isolated','vlan','dual','dual-tls'].includes(extended)?'networks=$(tmsh -q -c \'cd /; list net vlan recursive; list net self recursive; list net route recursive\' 2>/dev/null) && [ -z "$networks" ] || exit 76':''}
 ${extended===true?'vlans=$(tmsh -q list net vlan 2>/dev/null) && [ -z "$vlans" ] || exit 76':''}
 scoped_ltm | base64 -w0 || exit 76
 echo

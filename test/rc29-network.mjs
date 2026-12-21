@@ -40,3 +40,8 @@ export const dualUndo=Object.freeze([
  'delete net vlan /Common/qa_client',
  'delete net vlan /Common/qa_server'
 ]);
+
+// Terminate client TLS on the VE and use HTTP on the isolated origin segment.
+export const dualTls=Object.freeze([...dual.slice(0,-1),dual.at(-1)
+ .replace('.3:80 ','.3:443 ')
+ .replace('} source-address-translation','/Common/clientssl { context clientside } } persist replace-all-with { /Common/cookie { default yes } } source-address-translation')]);
