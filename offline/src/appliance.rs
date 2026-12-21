@@ -256,6 +256,40 @@ pub(crate) fn calibrate(
                     }
                 }
             }
+            "ilx workspace" | "ilx plugin" => {
+                result.issue(
+                    key, obj.source, obj.line, "ILX_VALIDATION_UNSAFE",
+                    "Keep iRules LX offline. This build rejected workspace file imports and persisted a workspace despite transaction validation and discard.",
+                    true,
+                );
+            }
+            "security firewall address-list" => {
+                result.issue(
+                    key, obj.source, obj.line, "AFM_LIST_FORMAT",
+                    "Use a provisioned AFM transaction for the address list. Include explicit placement for added rules that reference it.",
+                    false,
+                );
+            }
+            "analytics global-settings"
+                if attrs.get("offbox-protocol").and_then(Field::val) == Some("tcp")
+                    && attrs.contains_key("offbox-tcp-addresses")
+                    && !attrs.contains_key("offbox-tcp-port") =>
+            {
+                result.issue(
+                    key, obj.source, obj.line, "ANALYTICS_TCP_PORT",
+                    "Specify bare IP addresses and provide offbox-tcp-port separately.",
+                    false,
+                );
+            }
+            _ if key == "sys url-db"
+                && attrs.get("download-schedule").and_then(Field::val) == Some("never") =>
+            {
+                result.issue(
+                    key, obj.source, obj.line, "URL_SCHEDULE_OBJECT",
+                    "Use the urldb download-schedule object with status false to disable scheduled downloads.",
+                    false,
+                );
+            }
             "gtm listener" => {
                 result.issue(
                     key, obj.source, obj.line, "GTM_LISTENER_FORMAT",

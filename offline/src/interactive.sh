@@ -1,6 +1,14 @@
 # Run inside the pinned lab shell. The caller supplies only locally allowlisted
 # lines. No proposal bytes enter the PTY before the exact batch prompt.
 interactive_check() (
+  # On 17.5.1.6, staging an ILX workspace can persist it even after discard.
+  local candidate
+  for candidate in "$@"; do
+    if [[ "$candidate" =~ ^[[:space:]]*(tmsh[[:space:]]+)?(create|modify|delete)[[:space:]]+/?ilx([[:space:]/]|$) ]]; then
+      echo STAGE
+      exit 1
+    fi
+  done
   unset LC_ALL
   export TERM=dumb
   coproc LAB { /bin/script -q -c 'stty cols 2048; tmsh -q' /dev/null 2>&1; }

@@ -231,6 +231,12 @@ fn render(base: &Db, state: &Db, keys: &[String], release: Option<[u32;4]>) -> R
                 && obj.name!="/Common/clientssl"
                 && obj.fields.get("defaults-from").and_then(Field::val)==Some("/Common/clientssl")
                 && obj.fields.keys().all(|k| matches!(*k,"defaults-from"|"renegotiation"))=>1,
+            // The profile references existing built-ins. Only the profile is new.
+            "ltm profile client-ssl" if old.is_none() && release==Some([17,5,1,6])
+                && obj.name!="/Common/clientssl"
+                && obj.fields.len()==2
+                && obj.fields.get("cert").and_then(Field::val)==Some("/Common/default.crt")
+                && obj.fields.get("key").and_then(Field::val)==Some("/Common/default.key")=>1,
             "net self" if old.is_none() && release==Some([17,5,1,6])
                 && obj.fields.get("allow-service").and_then(Field::val)==Some("none")
                 && obj.fields.keys().all(|k|matches!(*k,"address"|"vlan"|"allow-service"))=>1,

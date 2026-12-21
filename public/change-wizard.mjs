@@ -133,6 +133,7 @@ export function prepare(edits,levels=new Map()){
    if(adapter.validation==='destination'&&rowsCreated.has(object))holds.push('Only one virtual server creation is allowed per path.');
    if(adapter.validation==='destination')rowsCreated.add(object);
    if(byKey.has(key))holds.push('Consolidate duplicate edit '+key);
+   if(module==='ilx')holds.push('iRules LX is offline only. A workspace persisted after validate-only and discard on TMOS 17.5.1.6.');
    if(!command)holds.push(key+' needs a qualified adapter and recovery check.');
    if(inventoryLevel&&!['nominal','minimum','dedicated'].includes(inventoryLevel))holds.push('Check provisioning for '+module);
    const row={key,module,task,object,value,port,address,profile,inventoryLevel,command,adapter,dependsOn:requires?[requires]:[]};
