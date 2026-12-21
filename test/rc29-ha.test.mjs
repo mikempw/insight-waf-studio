@@ -46,3 +46,26 @@ test('HA diagnostics cannot authorize trust, sync or traffic-group writes',async
    assert.notEqual(r.native_verified,true,change);
  }
 });
+
+import {checkMirror} from './rc29-ha-mirror.mjs';
+
+test('attended mirror readiness requires a matching live flow after rejoin',()=>{
+ const active={
+   failover:'Failover active for 0d 00:00:59',
+   sync:'Status   In Sync',
+   mirror:`traffic-group-1  [0.0]  connected closed 0 0 2 0 0 0 0
+traffic-group-1  [0.1]  connected closed 1 0 2 0 0 2 0`,
+   connections:`Sys::Connections
+198.18.77.4:54706 198.18.77.3:8080 198.18.78.3:54706 198.18.78.5:8443 tcp 0 (tmm: 1) none none
+Total records returned: 1`
+ };
+ const standby={...active,failover:'Failover standby',mirror:active.mirror.replaceAll('0 2 0 0','0 0 0 0')};
+ assert.deepEqual(checkMirror(active,standby),{sample:'MATCHING_MIRROR',deploymentEnabled:false});
+ for(const change of [
+   {failover:'Failover active'}, {failover:'Failover forced_offline'}, {sync:'Status   Changes Pending'},
+   {mirror:''}, {mirror:active.mirror.replace('connected','closed')},
+   {mirror:active.mirror.replace('[0.1]','[0.2]')}, {mirror:active.mirror.replace(/2 0$/,'2 2')},
+   {connections:'Sys::Connections\nTotal records returned: 0'},
+   {connections:active.connections.replace('78.5','78.4')}
+ ])assert.throws(()=>checkMirror(active,{...standby,...change}));
+});
