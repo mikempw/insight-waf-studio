@@ -18,12 +18,19 @@ import {spawnSync} from 'node:child_process';
 import {dnsMatrix,dnsMatrixPin} from './rc30-dns-services.mjs';
 import {combined,combinedPin} from './rc30-combined-services.mjs';
 import {asmMatrix,asmMatrixPin} from './rc30-asm-services.mjs';
+import {boundMatrix,boundMatrixPin} from './rc30-bound-services.mjs';
+import {afmMatrix,afmMatrixPin} from './rc30-afm-services.mjs';
+import {firewallMatrix,firewallMatrixPin} from './rc30-firewall-services.mjs';
 const retests={
+ 'firewall-retests':['firewall-services',[0,3,6,9,12,15,18,21]],
+ 'afm-retests':['afm-services',[5,12,19]],
+ 'bound-retests':['bound-services',[15]],
  'dns-retests':['dns-services',[0,7,14,21,28,35,51]],
  'combined-retests':['combined',[11,28]],
  'asm-retests':['asm-services',[7,14]]
 };
-const needsGtm=key=>Object.hasOwn(retests,key)||['dns-services','combined','asm-services'].includes(key)||Object.hasOwn(dnsPins,key);
+const needsAfm=key=>['afm-services','afm-retests','firewall-services','firewall-retests'].includes(key);
+const needsGtm=key=>needsAfm(key)||Object.hasOwn(retests,key)||['dns-services','combined','bound-services','asm-services'].includes(key)||Object.hasOwn(dnsPins,key);
 const dnsPins={
   "dns": "5deb45185f3836f48ccb7abbb808e53fd6a6abd9671ccd6f12d8b3294f1f7b0c",
   "dns-ltm": "2b2744219ae3a89deac7945de1162cec79d5e9141604bb4c27b941e16aa1686c",
@@ -52,6 +59,18 @@ export function selectCases(ltm){
    const [scope,indices]=retests[ltm];
    const rows=selectCases(scope);
    return indices.map(i=>rows[i]);
+ }
+ if(ltm==='bound-services'){
+   if(boundMatrixPin!=='3e7253c1826fcbdb9289b97a02dff2efbe4bbf8294f0db5c0f92d283d98eb769')throw Error('Review bound services');
+   return boundMatrix;
+ }
+ if(ltm==='afm-services'){
+   if(afmMatrixPin!=='7548f3232f20b82ca67287f3c95ae7ad102d3e10cef529a14e38d3f4a708ddae')throw Error('Review afm services');
+   return afmMatrix;
+ }
+ if(ltm==='firewall-services'){
+   if(firewallMatrixPin!=='5fbb07c3094042a40a0b30951ae90e1695fd024b65006a1e11ec2517382f7ab5')throw Error('Review firewall services');
+   return firewallMatrix;
  }
  if(ltm==='asm-services'){
    if(asmMatrixPin!=='f90a921373f46ff3d64a934a1920ee9f26b6244258c31bbc4cfe132e1a087a62')throw Error('Review ASM services');
@@ -169,7 +188,7 @@ export function parseCorpus(transcript,ltm=false){
    return {module,index,...hash,exit:Number(rc),status,codes:id?[id]:[]};
  });
  return {result:'OBSERVED',proposalVerified:false,unchanged:true,version:'17.5.1.6',build:'0.0.25',
-   mode:'verify-merge',provisioned:needsGtm(ltm)?['asm','gtm','ltm']:[usesApm(ltm)?'apm':'asm','ltm'],rows};
+   mode:'verify-merge',provisioned:needsAfm(ltm)?['afm','asm','gtm','ltm']:needsGtm(ltm)?['asm','gtm','ltm']:[usesApm(ltm)?'apm':'asm','ltm'],rows};
 }
 
 export function recheck(args,ltm=false){
@@ -179,10 +198,11 @@ export function recheck(args,ltm=false){
 before=$(snapshot) || exit 71
 [[ "$before" == '17.5.1.6 0.0.25 nominal Standalone '* ]] || exit 72
 levels=$(tmsh -q list sys provision level | awk '$1=="sys" && $2=="provision"{k=$3} $1=="level" && $2!="none"{print k,$2}' | sort) || exit 73
-[[ "$levels" == $'${needsGtm(ltm)?'asm nominal\\ngtm':usesApm(ltm)?'apm':'asm'} nominal\\nltm nominal' ]] || exit 74
+[[ "$levels" == $'${needsAfm(ltm)?'afm nominal\\n':''}${needsGtm(ltm)?'asm nominal\\ngtm':usesApm(ltm)?'apm':'asm'} nominal\\nltm nominal' ]] || exit 74
 ${needsGtm(ltm)?`tmsh -q show sys failover | grep -q '^Failover active' || exit 84
 tmsh -q show sys provision | awk '$1=="gtm" && $2+$3+$4+$5>0 {ok=1} END{exit !ok}' || exit 85
 bigstart status gtmd | grep -q '^gtmd .*run (pid ' || exit 86`:''}
+${needsAfm(ltm)?`tmsh -q show sys provision | awk '$1=="afm" && $2+$3+$4+$5>0 {ok=1} END{exit !ok}' || exit 87`:''}
 check_case() {
  local rc msg result ids
  f=$(mktemp /var/tmp/studio.XXXXXXXX) || exit 75

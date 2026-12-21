@@ -1,0 +1,23 @@
+{
+  "result": "OBSERVED",
+  "proposalVerified": false,
+  "unchanged": true,
+  "version": "17.5.1.6",
+  "build": "0.0.25",
+  "mode": "verify-merge",
+  "provisioned": [
+    "asm",
+    "gtm",
+    "ltm"
+  ],
+  "rows": [
+    {
+      "module": "protected/https/both/cookie",
+      "index": 15,
+      "sha256": "94cf71cd302012369ef8ca2315c316b043b52b1dd155d6a7d4fe407d0e73caff",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    }
+  ]
+}

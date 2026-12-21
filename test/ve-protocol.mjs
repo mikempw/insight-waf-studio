@@ -10,6 +10,12 @@ import {qualify} from './ve-qualification.mjs';
 const [account,host,pins,confirm]=process.argv.slice(2);
 const observe='Observe fixed synthetic verify-merge outcomes on a standalone baseline.';
 const scopes=[
+ ['observe-firewall-services','observe_firewall_services',observe,'capture','firewall-services'],
+ ['observe-firewall-retests','observe_firewall_retests',observe,'capture','firewall-retests'],
+ ['observe-afm-services','observe_afm_services',observe,'capture','afm-services'],
+ ['observe-afm-retests','observe_afm_retests',observe,'capture','afm-retests'],
+ ['observe-bound-services','observe_bound_services',observe,'capture','bound-services'],
+ ['observe-bound-retests','observe_bound_retests',observe,'capture','bound-retests'],
  ['observe-dns-retests','observe_dns_retests',observe,'capture','dns-retests'],
  ['observe-combined-retests','observe_combined_retests',observe,'capture','combined-retests'],
  ['observe-asm-retests','observe_asm_retests',observe,'capture','asm-retests'],

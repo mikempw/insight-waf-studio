@@ -185,6 +185,29 @@ pub(crate) fn calibrate(
                     }
                 }
             }
+            "security firewall policy" => {
+                if let Some(entries) = attrs.get("rules").and_then(Field::list) {
+                    for pair in entries.chunks_exact(2) {
+                        let Some(rule) = &pair[1].group else { continue };
+                        let (fields, duplicate) = parser::fields(rule, obj.source);
+                        if duplicate {
+                            continue;
+                        }
+                        if fields.get("rule-list").and_then(Field::val).is_some_and(|name| {
+                            checks::absolute(name)
+                                && !state.contains_key(&format!("security firewall rule-list {name}"))
+                        }) {
+                            report(
+                                "AFM_RULE_LIST_REFERENCE",
+                                "The firewall policy references a rule list absent from this export. Include the list or correct the partition.",
+                                "01020036",
+                                false,
+                            );
+                            break;
+                        }
+                    }
+                }
+            }
             "security firewall rule-list" => {
                 if let Some(rules) = attrs.get("rules").and_then(Field::list) {
                     for pair in rules.chunks_exact(2) {
