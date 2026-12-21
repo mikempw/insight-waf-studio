@@ -5,7 +5,9 @@ import {runInNewContext} from 'node:vm';
 import {serviceCases,variantCases,webCases} from './ltm-service.mjs';
 import {parseCorpus} from './ve-corpus.mjs';
 
+import {repairs,repairCases} from './ltm-repairs.mjs';
 import {commands} from './ltm-transaction.mjs';
+const correctedCapture=JSON.parse(readFileSync('test/ltm-corrected.json','utf8'));
 const web=JSON.parse(readFileSync('test/ltm-web.json','utf8'));
 const capture=JSON.parse(readFileSync('test/ltm-verdicts.json','utf8'));
 const variants=JSON.parse(readFileSync('test/ltm-variants.json','utf8'));
@@ -19,7 +21,7 @@ async function verify(change,undo,mode=1){
  return context.result;
 }
 
-for(const [label,items,record,selector] of [['service',serviceCases,capture,true],['variants',variantCases,variants,'variants'],['web',webCases,web,'web']]){
+for(const [label,items,record,selector] of [['service',serviceCases,capture,true],['variants',variantCases,variants,'variants'],['web',webCases,web,'web'],['repairs',repairCases,correctedCapture,'repairs']]){
 test(label+' LTM evidence binds exact service inputs and cannot authorize application',()=>{
  const lines=record.rows.map(r=>[r.sha256,r.exit,r.status,...r.codes].join(' '));
  const transcript=lines.concat('UNCHANGED').join('\n');
@@ -104,6 +106,38 @@ test('six binary switches cover all 64 combinations and 32 WAF profile follow-up
      const corrected=get(web,'web/'+id);
      assert.equal(original.status,'MCPD_REJECTED');
      assert.equal(corrected.status,n&1?'ACCEPTED':'MCPD_REJECTED');
+   }
+ }
+});
+
+test('every rejected or warned service has an exact, clean VE-verified correction',async()=>{
+ const original=[...capture.rows,...variants.rows,...web.rows];
+ const required=original.filter(r=>r.status!=='ACCEPTED'||r.module==='web/binding/inactive');
+ assert.equal(required.length,131);
+ assert.deepEqual(repairs.map(r=>r.id).sort(),required.map(r=>r.module).sort());
+ assert.equal(new Set(repairs.map(r=>r.corrected)).size,repairCases.length);
+ for(const {id,original:before,corrected:after,reason} of repairs){
+   const input=required.find(r=>r.module===id);
+   assert.equal(input.sha256,before,id);
+   assert.notEqual(before,after,id);
+   assert.ok(reason.length>10,id);
+   const native=correctedCapture.rows.find(r=>r.sha256===after);
+   assert.equal(native?.status,'ACCEPTED',id);
+   assert.equal(native.exit,0);
+   assert.deepEqual(native.codes,[]);
+   const fixed=repairCases.find(r=>r.sha256===after);
+   const r=await verify(fixed.text);
+   assert.ok(['PASS','REVIEW'].includes(r.status),id);
+   if(id==='profile/access'){
+     assert.ok(r.findings.some(f=>f.code==='ACCESS_PROFILE_REVIEW'));
+     assert.ok(!r.findings.some(f=>f.code==='UNRESOLVED'));
+   }
+   if(id.startsWith('monitor/https-'))assert.equal(r.rollback_gate.verified,true);
+   if(id.includes('binding/')||id.startsWith('waf/')||id.includes('factor/1')){
+     assert.match(fixed.text,/asm policy \/Common\/qa_waf \{ active \}/);
+     assert.match(fixed.text,/asm enable policy \/Common\/qa_waf/);
+     assert.match(fixed.text,/\/Common\/websecurity \{ \}/);
+     assert.equal(r.status,'REVIEW');
    }
  }
 });

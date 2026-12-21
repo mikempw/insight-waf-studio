@@ -1,4 +1,5 @@
 // Recheck the fixed baseline corpus on an attended standalone VE. Never apply it.
+import {repairCases,repairDigest} from './ltm-repairs.mjs';
 import {serviceCases,serviceDigest,variantCases,variantDigest,webCases,webDigest} from './ltm-service.mjs';
 import {createHash} from 'node:crypto';
 import {readFileSync} from 'node:fs';
@@ -17,6 +18,10 @@ export const cases=Object.entries(JSON.parse(source)).flatMap(([module,items])=>
 
 function selectCases(ltm){
  if(!ltm)return cases;
+ if(ltm==='repairs'){
+   if(repairDigest!=='0ede4843a1e69af0d9adc2ce4eed0c9ce4ffbfaf7c06413edcf8ed5f254354e2')throw Error('Review LTM corrections first');
+   return repairCases;
+ }
  if(ltm==='monitors'){
    const subset=['monitor/https-5-5','monitor/https-5-4','node-monitor/tcp','node-monitor/http','node-monitor/https'];
    return [...selectCases(true),...selectCases('variants')].filter(c=>subset.includes(c.module));

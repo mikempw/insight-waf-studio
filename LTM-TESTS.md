@@ -23,17 +23,27 @@ The five initially unclear monitor rows were refreshed by matching the exact inp
 - The [generator](test/ltm-inputs.mjs) exercised all 64 settings of six binary switches. From the high bit to the low bit these are ASM association, automap, cookie persistence, server TLS, client TLS and HTTP. Without ASM, 24 combinations passed and eight failed. All 32 ASM combinations lacked websecurity and were rejected. Repeating those 32 with websecurity allowed the 16 with HTTP. This covers only those switches and fixed defaults.
 - The [interactive transaction](test/ltm-transaction.mjs) covers the base HTTPS service without ASM. Implicit TCP and HTTP contexts produced 01070734 during validation. With explicit context all, the four staged commands passed validate-only twice. The harness confirmed discard and unchanged fingerprints. The inverse restored the offline baseline in four commands. Risk remained REVIEW. Truncated inverses and failed transaction suffixes were tested offline.
 
+## Corrected service proposals
+
+The [correction rules](test/ltm-repair-inputs.mjs) pair every original rejection and monitor warning with a revised proposal. They also activate the originally accepted inactive WAF example. The original cases remain negative controls. Multiple inputs converge on identical corrections. The VE [accepted all 59 distinct corrected inputs](test/ltm-corrected.json) without warnings, covering 131 pairs. Each proposal was verified on the same standalone build with unchanged fingerprints. These results concern the synthetic LTM matrix only.
+
+The corrected HTTPS monitor uses a 5-second interval and 16-second timeout. The verifier can now replay deletion of a new simple HTTPS monitor after its consumers. The HTTP/2 case inherits the client SSL profile and disables renegotiation on the new profile. The access case declares the access policy and explicitly selects a log setting. WAF cases include an active policy, ASM controls and action, HTTP processing and the websecurity profile. The attempted second default websecurity profile uses the existing one instead.
+
+Some rejected combinations require a design choice. The FastL4 correction uses TCP pass-through, so it no longer terminates TLS or processes cookies. The UDP case uses UDP transport and monitoring. Source prefixes, addresses and administrative defaults are examples. These choices never change a customer configuration automatically.
+
+Run `node test/ltm-report.mjs` in the checkout to create a local, script-free ltm-comparison.html with all pairs. It refuses to overwrite an existing file. The CLI and browser checks cover the corrected proposals separately. The corrected set has 35 offline passes, 24 reviews and zero failures. Reviews retain unsupported behavior and unproven recovery holds.
+
 ## Offline comparison
 
 Chrome ran the bundled WASM worker with a minimal synthetic baseline. The locked Rust CLI and worker agreed on statuses, rollback verification and finding codes for all inputs. Comparing native merge outcomes with final local status gives the following distribution.
 
 | Native outcome | Offline pass | Offline review | Offline fail |
 |---|---:|---:|---:|
-| Accepted | 87 | 48 | 2 |
+| Accepted | 89 | 48 | 0 |
 | Rejected | 0 | 107 | 21 |
 | Warning | 0 | 2 | 0 |
 
-Both accepted cases with a local failure passed forward analysis but lacked verified recovery. Review does not count as predicting a rejection. No native rejection or warning received an offline pass in this set. The baseline differs from the VE and native merge verification does not test rollback. The comparison cannot establish general MCPD equivalence.
+The two accepted HTTPS monitor examples now pass offline recovery. Review does not count as predicting a rejection. No native rejection or warning received an offline pass in this set. The baseline differs from the VE and native merge verification does not test rollback. The comparison cannot establish general MCPD equivalence.
 
 ## Reproduction
 
@@ -52,6 +62,7 @@ Use [the attended harness](test/ve-protocol.mjs) only on an authorized standalon
 | observe-ltm | bigip_lab_observe_ltm |
 | observe-ltm-variants | bigip_lab_observe_ltm_variants |
 | observe-ltm-web | bigip_lab_observe_ltm_web |
+| observe-ltm-repairs | bigip_lab_observe_ltm_repairs |
 | observe-ltm-monitors | bigip_lab_observe_ltm_monitors |
 | validate-https | bigip_lab_validate_https |
 

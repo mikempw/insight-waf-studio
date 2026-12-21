@@ -9,9 +9,10 @@ root = Path(__file__).resolve().parents[1]
 assets = {
     "/": ("text/html", "<title>Offline LTM qualification</title>"),
     "/worker.js": ("application/javascript", (root / "public/offline-worker.js").read_text()),
+    "/repairs.mjs": ("application/javascript", (root / "test/ltm-repair-inputs.mjs").read_text()),
     "/cases.mjs": ("application/javascript", (root / "test/ltm-inputs.mjs").read_text()),
 }
-records = [row for name in ["verdicts", "variants", "web"]
+records = [row for name in ["verdicts", "variants", "web", "corrected"]
            for row in json.loads((root / f"test/ltm-{name}.json").read_text())["rows"]]
 
 
@@ -31,10 +32,12 @@ with sync_playwright() as pw:
     summary = page.evaluate("""async rows => {
       const {buildInputs}=await import('/cases.mjs');
       const {serviceCases,variantCases,webCases}=buildInputs(s=>s);
-      const all=[...serviceCases,...variantCases,...webCases];
+      const {buildRepairs}=await import('/repairs.mjs');
+      const {repairCases}=buildRepairs({serviceCases,variantCases,webCases},s=>s);
+      const all=[...serviceCases,...variantCases,...webCases,...repairCases];
       if(all.length!==rows.length)throw Error('Incomplete inventory');
       const worker=new Worker('/worker.js');
-      const counts={PASS:0,REVIEW:0,FAIL:0};
+      const counts={original:{PASS:0,REVIEW:0,FAIL:0},corrected:{PASS:0,REVIEW:0,FAIL:0}};
       try{
         for(const [i,{text,module}] of all.entries()){
           const row=rows[i];
@@ -48,10 +51,13 @@ with sync_playwright() as pw:
             worker.postMessage({mode:1,strict:true,network:'',target:'17.5.1.6',change:text,
               base:'#TMSH-VERSION: 17.5.1.6\\nsys global-settings { hostname lab.example.invalid }\\n'});
           });
-          if(!Object.hasOwn(counts,r.status)||r.native_verified!==false||
+          const corrected=module.startsWith('repair/');
+          const group=corrected?counts.corrected:counts.original;
+          if(corrected&&(row.status!=='ACCEPTED'||r.status==='FAIL'))throw Error('Unresolved correction '+module);
+          if(!Object.hasOwn(group,r.status)||r.native_verified!==false||
             (row.status!=='ACCEPTED'&&[r.status,r.forward_status].includes('PASS'))||
             (r.status==='PASS'&&r.rollback_gate?.verified!==true))throw Error('Unsafe result '+module);
-          counts[r.status]++;
+          group[r.status]++;
         }
         return counts;
       }finally{worker.terminate()}

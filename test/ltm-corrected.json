@@ -1,0 +1,486 @@
+{
+  "result": "OBSERVED",
+  "proposalVerified": false,
+  "unchanged": true,
+  "version": "17.5.1.6",
+  "build": "0.0.25",
+  "mode": "verify-merge",
+  "provisioned": [
+    "asm",
+    "ltm"
+  ],
+  "rows": [
+    {
+      "module": "repair/service/missing-pool",
+      "index": 0,
+      "sha256": "dc9ca803f1ba1b541b30955d761fd34ab3321746fb0a043dc55f9ff1d0574d4e",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "repair/service/duplicate-vip",
+      "index": 0,
+      "sha256": "66439b81a8aa1562e372e1c73b9c3d28ca4c01dba9f0406532fb3b98c807a962",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "repair/service/missing-rule",
+      "index": 0,
+      "sha256": "eaca316ed0c159b0b397ecd152c76230ace137b0aa4d42ab4c1537b02d124a80",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "repair/balance/weighted-least-connections-node",
+      "index": 0,
+      "sha256": "49f08c67af420273ceba4c49c66c773c5f499014f4505c4c6f2eff8325305efa",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "repair/balance/weighted-least-connections-member",
+      "index": 0,
+      "sha256": "b3c5c162504111ca96f3951cf2422c3646cf51ec029b351b666e72bdfcc776d1",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "repair/monitor/https-5-4",
+      "index": 0,
+      "sha256": "baa1d978785c39efedf95ecea9828760a1de7d5262af2f6471a121e636f7317a",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "repair/monitor/quorum-0",
+      "index": 0,
+      "sha256": "99fd8215db8c14fd7c17dbdbd7137b1bbbcd8862f0a3672bc87eb054b1cfa7c2",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "repair/monitor/quorum-3",
+      "index": 0,
+      "sha256": "e23a3e663d9f4462b475fdaad35d6f0cd87ed4058c50f81fdf8611b129d13f6d",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "repair/node-monitor/tcp",
+      "index": 0,
+      "sha256": "b1e23656be07b36171d2855182f4b374fc22b2f43f666a32d26bd5791227ccd3",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "repair/node-monitor/http",
+      "index": 0,
+      "sha256": "3ca90ee73083fe06f2b1eb0547ac1eabe47ccd3ef01bb94d65c3ea049e01fb85",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "repair/fallback/cookie",
+      "index": 0,
+      "sha256": "86ec7f77c43632643932ea5bc3ec7804a23952635b1fdf8a66fef66852373202",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "repair/profile/tcp",
+      "index": 0,
+      "sha256": "45ceecc9ffa7d94866c7a6a08e0e4674b9f172228338a3c891bd7b4ad1232e79",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "repair/profile/udp",
+      "index": 0,
+      "sha256": "1deabc1c76abedf708959c4218277aadb494267f1c5dfbd0a5921458eddbcf88",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "repair/profile/http2",
+      "index": 0,
+      "sha256": "8dc4b8b9dc79bfc2c077890ad94cb5674feda83d8e6c00232971bbcb64c8b037",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "repair/profile/fast",
+      "index": 0,
+      "sha256": "b0f889085e61e5113e633e87718578ca924f2a8b125fd3a3a372280045928eae",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "repair/profile/access",
+      "index": 0,
+      "sha256": "9d8a954732f54c367256c8653f447b5403020c59d1d81ed0757dc481ab3de823",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "repair/snat/unbound",
+      "index": 0,
+      "sha256": "223e309909e5090d4f9cfd168cd8cd9f0a8e1ed461b5d412f632aece3c6519e0",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "repair/member/connection-limit--1",
+      "index": 0,
+      "sha256": "c0c61deb9ffb69b68559981fc881b1ce8a23e072a52a9faad4eb65794000e488",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "repair/member/connection-limit-4294967296",
+      "index": 0,
+      "sha256": "6cfd009b763a6d83cb549e3163a9cc8388ef01c39e84c7bcce292096a13d45e9",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "repair/member/ratio-0",
+      "index": 0,
+      "sha256": "694fc37897c86a2ffb43892cefc3937b5bbd64cdadf8a689b308d42645ff80d8",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "repair/member/ratio-65536",
+      "index": 0,
+      "sha256": "bb2864c5118036fcba55878692da91b2396d06f9f92a47c3ab97fdea97673e08",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "repair/port/65536",
+      "index": 0,
+      "sha256": "95f0a9d4fad369cd02bad6a3031c6fca4aae6de1534e305f8c93c60d223b6da3",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "repair/source/192.0.2.1/33",
+      "index": 0,
+      "sha256": "667b9e798c9e9a0af2e82e76c3233ac1dbb74ceafafb3f2071ddc8225a21b301",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "repair/source-extra/192.0.2.0/0",
+      "index": 0,
+      "sha256": "d233659de2b4bf9a770d0a197227e55b122d857fb0147edd80a042e60d832d9f",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "repair/source-extra/0.0.0.0/33",
+      "index": 0,
+      "sha256": "413bf2b55926b6b39b1a3393a0303afec03c8ec7cf8c0ef48406b9971d96ba12",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "repair/source-extra/192.0.2.1/24",
+      "index": 0,
+      "sha256": "71525ed5d9aa62a603a5f9ace7d96c417e09eaa33261e0019c5381c8c8f22a6a",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "repair/source/2001:db8::/64",
+      "index": 0,
+      "sha256": "e993a4c2be3f01f551c93bb90046f585fec0dfc45db89d27fead7b93c25f7377",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "repair/source-extra/2001:db8::/128",
+      "index": 0,
+      "sha256": "b5cc1bab349976bc504daac9a832f9ac5368e039c8104e00a01e2edd9efb650e",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "repair/vlan/missing",
+      "index": 0,
+      "sha256": "aaa4ff6473a46e3a51152cfd0d30828b1b7391c785fc2f9b563a9fbcb5f5743f",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "repair/service-down/invalid",
+      "index": 0,
+      "sha256": "bd43e0502b431f14382b5bc7da0ae97ec2a227aba0df58c2a4b909dbfa63d39d",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "repair/session/invalid",
+      "index": 0,
+      "sha256": "2bcdf76239435aad71787ceb73530b41bf018e06bff78fddfe5e51163b6481cc",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "repair/state/invalid",
+      "index": 0,
+      "sha256": "e0b01d86a7fd1f78a8a9ca21601b8191584d67d5d4531e5bd3a3b14a3f07013f",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "repair/waf/attached",
+      "index": 0,
+      "sha256": "ee5f4efdb84aacf9d43fe6e7ed6e8470447ddd8eff5f02efec2690c250634698",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "repair/waf/no-rule",
+      "index": 0,
+      "sha256": "f363ac0e87c67099df1c9b902f19b3b97be6c0733a116f3677af09fa16fc842b",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "repair/waf/logging",
+      "index": 0,
+      "sha256": "492c5518860f3f05bc272856b2f6c34d065e34cb0997d00f4ea087ec8ad61f83",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "repair/factor/001000",
+      "index": 0,
+      "sha256": "96a146f237f3a8106cdc093034393c85af356c19c138ff4e3a7bf1b5af33a30e",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "repair/factor/001010",
+      "index": 0,
+      "sha256": "f0777554e2a14cd0fcf64859661309e37057a8d84a1bfdbf2ddf433977ec5844",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "repair/factor/001100",
+      "index": 0,
+      "sha256": "1d0028b491a70993bc5d298bbfa0ea534c64a68f2fa945de68a0849e2561c803",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "repair/factor/001110",
+      "index": 0,
+      "sha256": "63fcdd44d3538d8a29c1e6153701edf38bda3176b6525a4ef32579afba53da7e",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "repair/factor/011000",
+      "index": 0,
+      "sha256": "cda3a755bb3c9e0f64db02635b58b4188dec621c77276f2ebb4fa1c9efd77297",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "repair/factor/011010",
+      "index": 0,
+      "sha256": "24d0944726ac9382a335e25a2e9d1a5b83d464d7510259e14e88f631835697fe",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "repair/factor/011100",
+      "index": 0,
+      "sha256": "e06613d0047b0b2c2cf3c4cad18a2c174c564afb0be07eb61afe185c77109323",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "repair/factor/011110",
+      "index": 0,
+      "sha256": "bb31a85df331ea9ec7ba6ac3118ad14b6429507560f2496259a7607662c40a6a",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "repair/factor/100000",
+      "index": 0,
+      "sha256": "ee2a69de7f345ab8771bf1764ee3788f33533608593d325bfa0eaed6a5cb7283",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "repair/factor/100010",
+      "index": 0,
+      "sha256": "62e949733cb445eeb7c7bc92530f88a58b7ec45e41e84f12dd5d6ee51f701212",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "repair/factor/100100",
+      "index": 0,
+      "sha256": "73784d15e5a3b00c800f9dbcd79952d0b55afe11d16280666573f51dcd4b084c",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "repair/factor/100110",
+      "index": 0,
+      "sha256": "19bcc2671d483dbd4b0453d62dadfa72af27878fb659704e799a8e59abd790c8",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "repair/factor/101000",
+      "index": 0,
+      "sha256": "b28a92eb7457bc8fdd6bdf6badcd1f1ad6a452a7e415891d90a5d7200ed8b416",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "repair/factor/101010",
+      "index": 0,
+      "sha256": "1a6789700955105a960ec9c74e1ec82847d0730376987a9e75d50dd89082beb7",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "repair/factor/101100",
+      "index": 0,
+      "sha256": "62f9585f9add158a1b1662167f2925b338878879a8478fe096b94eee60ace816",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "repair/factor/101110",
+      "index": 0,
+      "sha256": "8e97dc72f7b1fb9517def7b14fef9e68077a7629658615b07eebc875dabb5968",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "repair/factor/110000",
+      "index": 0,
+      "sha256": "5936c62c5f736b2712cd39c84dd810c88ea8824e2d58bbc941ec370de4099f93",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "repair/factor/110010",
+      "index": 0,
+      "sha256": "11c0c5417a3d47b3d9242b349893c58046dc9f10d7413910589fca7b654dd1a9",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "repair/factor/110100",
+      "index": 0,
+      "sha256": "fae5fe81dbddc91703ed71b8ddc19c150248fa2e790f69cb1c720ab235de29cc",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "repair/factor/110110",
+      "index": 0,
+      "sha256": "fe2c64b7147a06db1fe1a91aebe22271645b068e5b333a729f34b5f104252fb5",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "repair/factor/111000",
+      "index": 0,
+      "sha256": "e15303bd8a7f90c02f6529e1dd3a05efd4f4e0bd5ec44d7b505b8170f1eb37f4",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "repair/factor/111010",
+      "index": 0,
+      "sha256": "b48fd3d017f386070a4c3748e714b1c117a8e580fbf1049f915b8f1fcff299cc",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "repair/factor/111100",
+      "index": 0,
+      "sha256": "d339401220acce9ab4e4477b963d7bb5077b09c03d4d2f20692958831a727657",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "repair/factor/111110",
+      "index": 0,
+      "sha256": "cb84af9bab3dcc31650d016aef049041e0bf1fd05f40b5b80bf26df1a78016a5",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    }
+  ]
+}

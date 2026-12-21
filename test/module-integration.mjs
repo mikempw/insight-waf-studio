@@ -7,6 +7,7 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {runInNewContext} from 'node:vm';
 import {serviceCases,variantCases,webCases} from './ltm-service.mjs';
+import {repairCases} from './ltm-repairs.mjs';
 import {preflight} from './ve-qualification.mjs';
 
 test('strict Rust baseline and inverse for all attended transaction fixtures',()=>{
@@ -38,7 +39,7 @@ test('locked Rust CLI matches the browser model for all LTM service fixtures',as
  const file=join(folder,'base.conf');
  try{
    writeFileSync(file,base,{mode:0o600});
-   for(const {module,text} of [...serviceCases,...variantCases,...webCases]){
+   for(const {module,text} of [...serviceCases,...variantCases,...webCases,...repairCases]){
      const target='17.5.1.6';
      const candidate=join(folder,'candidate.conf');
      writeFileSync(candidate,text,{mode:0o600});
