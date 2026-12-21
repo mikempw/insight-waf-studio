@@ -116,6 +116,7 @@ struct Scan<'a, 'b> {
     ids: Map<u32, String>,
     removed_ids: Set<u32>,
     vlan_owners: Map<String, String>,
+    untagged: Map<String, String>,
     tags: Map<u32, String>,
     self_ips: Map<(std::net::IpAddr, u16),String>,
     parents: Map<String, String>,
@@ -308,6 +309,7 @@ pub fn check(
             .filter_map(|o| val(o, "id")?.parse().ok())
             .collect(),
         vlan_owners: Map::new(),
+        untagged: Map::new(),
         tags: Map::new(),
         self_ips: Map::new(),
         parents: Map::new(),

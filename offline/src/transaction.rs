@@ -322,6 +322,7 @@ fn edit<'a>(
     tokens: &[Tok<'a>],
     names: &'a Names,
     create: bool,
+    release: Option<[u32; 4]>,
 ) -> Result<(), &'static str> {
     if tokens.is_empty() && !create {
         return Err("Modify requires at least one field.");
@@ -359,7 +360,23 @@ fn edit<'a>(
         if !flag(k) {
             let mut v = tokens.get(i).ok_or("Field requires a value.")?.clone();
             i += 1;
-            if (k == "members" && matches!(o.kind.as_str(), "ltm pool" | "ltm snatpool"))
+            if k == "interfaces" && o.kind == "net vlan" && v.word == "add" {
+                if !create || release != Some([17, 5, 1, 6]) {
+                    return Err("Only new VLAN attachments on TMOS 17.5.1.6 are modeled.");
+                }
+                v = tokens.get(i).ok_or("Missing VLAN interface list.")?.clone();
+                i += 1;
+                let items = v.group.as_deref().ok_or("Expected one untagged interface.")?;
+                let valid = items.len() == 2
+                    && items[0].group.is_none()
+                    && matches!(items[0].word, "1.1" | "1.2")
+                    && items[1].group.as_ref().is_some_and(|opts| {
+                        opts.len() == 1 && opts[0].word == "untagged" && opts[0].group.is_none()
+                    });
+                if !valid {
+                    return Err("Only a single untagged lab interface (1.1 or 1.2) is modeled.");
+                }
+            } else if (k == "members" && matches!(o.kind.as_str(), "ltm pool" | "ltm snatpool"))
                 || (o.kind == "ltm snat" && matches!(k, "origins" | "vlans"))
                 || (matches!(k, "profiles" | "rules" | "policies" | "vlans" | "persist")
                     && o.kind == "ltm virtual")
@@ -564,7 +581,7 @@ impl<'a> Batch<'a> {
                 fields: old.map(|o| o.fields.clone()).unwrap_or_default(),
                 repeated: false,
             };
-            edit(&mut o, &words[i + 1..], names, action == "create")?;
+            edit(&mut o, &words[i + 1..], names, action == "create", release)?;
             // Keep local errors even when a subsequent command overwrites the field.
             // Reference and listener checks require the whole proposed graph.
             let single = Db::from([(key.clone(), o)]);

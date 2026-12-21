@@ -96,6 +96,14 @@ impl Scan<'_, '_> {
                             )
                         }
                         let opts = b.unwrap_or_default();
+                        if opts.iter().any(|x| x.word == "untagged") {
+                            if let Some(other) = self.untagged.insert(t.word.to_owned(), i.key.to_owned()) {
+                                if i.active || self.changed.contains(&other) {
+                                    self.emit(i, "interfaces", "UNTAGGED_CONFLICT",
+                                        "Use a different untagged data interface for each VLAN.", true);
+                                }
+                            }
+                        }
                         if opts.iter().any(|x| x.word == "tagged")
                             && opts.iter().any(|x| x.word == "untagged")
                         {

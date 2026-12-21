@@ -6,7 +6,7 @@ import {createHash} from 'node:crypto';
 import {commands} from './ltm-transaction.mjs';
 import {prepare} from '../public/change-wizard.mjs';
 import {repairCases} from './ltm-repairs.mjs';
-import {networkCases,isolated,recovery} from './rc29-network.mjs';
+import {networkCases,isolated,recovery,dual,dualUndo} from './rc29-network.mjs';
 import {plain,rc29Cases,poolCases,listenerCases} from './rc29-service.mjs';
 import {parseCorpus} from './ve-corpus.mjs';
 
@@ -205,14 +205,28 @@ test('separate VLAN recovery restores the baseline in strict mode',async()=>{
  }
 });
 
-test('sequential recovery restores every interrupted prefix of the isolated lab',async()=>{
- for(let n=1;n<=isolated.length+1;n++){
-   const input={operation:'recovery',base,change:isolated.join('\n'),execution:'sequential',target:network.version,strict:true};
-   if(n<=isolated.length)input.fail_before=n;
+test('dual-network transaction checks membership and dependency-ordered rollback',async()=>{
+ const input={mode:7,base,network:'',target:network.version,strict:true,change:dual.join('\n')};
+ await context.onmessage({data:input});
+ assert.equal(context.result.status,'PASS');
+ assert.deepEqual(context.result.generated_rollback.script.trim().split('\n'),dualUndo);
+ for(const replacement of ['1.1','1.9','mgmt','1.2 tagged']){
+   await context.onmessage({data:{...input,change:input.change.replace('1.2 { untagged',replacement+' { untagged')}});
+   assert.notEqual(context.result.status,'PASS',replacement);
+   if(replacement==='1.1')assert.ok(context.result.findings.some(f=>f.code==='UNTAGGED_CONFLICT'));
+ }
+ await context.onmessage({data:{...input,target:'17.1.0'}});
+ assert.notEqual(context.result.status,'PASS');
+});
+
+for(const [name,commands] of [['isolated',isolated],['dual',dual]])test('sequential recovery restores every interrupted prefix of '+name,async()=>{
+ for(let n=1;n<=commands.length+1;n++){
+   const input={operation:'recovery',base,change:commands.join('\n'),execution:'sequential',target:network.version,strict:true};
+   if(n<=commands.length)input.fail_before=n;
    await context.onmessage({data:{mode:11,base:JSON.stringify(input),network:'',change:'',target:''}});
    const result=context.result;
    assert.equal(result.accepted,n-1,JSON.stringify(result).slice(0,500));
-   assert.equal(result.decision,n<=isolated.length?'BLOCK':'REVIEW');
+   assert.equal(result.decision,n<=commands.length?'BLOCK':'REVIEW');
    assert.equal(result.recovery.matches_baseline,true);
    assert.equal(result.recovery.residual_objects.length,0);
    assert.equal(result.recovery.command_count,n-1);
