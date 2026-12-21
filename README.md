@@ -1,4 +1,6 @@
-# Insight BIG-IP Studio RC.29
+# Insight BIG-IP Studio RC.30
+
+[Open the RC.30 qualification guide](RC30.md). Run `node test/rc30-coverage.mjs` with Node.js 24 to build the local SQLite ledger and searchable offline report.
 
 See [RC.29 LTM qualification](RC29.md) and [RC.28 capabilities and test findings](RC28.md). **Configure a BIG-IP** now orders prerequisites and supports selected network, TLS listener and LTM changes. On Review choose Open verifier, load your baseline, run the offline checks and return to Configure a BIG-IP to review rollback. Simulation sign-off cannot authorize deployment.
 

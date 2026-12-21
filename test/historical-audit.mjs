@@ -18,6 +18,7 @@ const suites={
 const hash=r=>r.sha256??r.templateSha256;
 const digest=s=>createHash('sha256').update(s).digest('hex');
 const rows=[];
+export {rows as historicalRows};
 for(const [suite,selection] of Object.entries(suites)){
  const record=load(suite);
  const lines=record.rows.map(r=>[hash(r),r.exit,r.status,...r.codes].join(' '));
@@ -25,7 +26,7 @@ for(const [suite,selection] of Object.entries(suites)){
  const fixtures=selectCases(selection);
  for(const [i,r] of record.rows.entries()){
    assert.equal(digest(fixtures[i].text),hash(r));
-   rows.push({...r,suite,text:fixtures[i].text,provisioned:record.provisioned});
+   rows.push({...r,suite,text:fixtures[i].text,version:record.version,build:record.build,provisioned:record.provisioned});
  }
 }
 const find=(suite,module,index=0)=>rows.find(x=>x.suite===suite&&x.module===module&&x.index===index);

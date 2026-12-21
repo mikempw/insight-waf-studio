@@ -8,18 +8,7 @@ import {prepare} from '../public/change-wizard.mjs';
 
 const sha=s=>createHash('sha256').update(s+'\n').digest('hex');
 // Reported by the provisioned VE for each clean, unchanged merge.
-const accepted={
- cgnat:'7d69fa51b45a864dd33e774b1a6ebf6916cda6d4c5dbe2612e9eddd2c78f862e',
- pem:'b9186beb3436dee371bc2e1a98c3fe4133c55afa665c5cc039e2e951622cbb41',
- avr:'d63e7179e01173a405e439271502f67e17209c318ad86176bcca516a11cf80ab',
- sslo:'069248e5f8664ec684007a78876d974727014ba5ce8e0de517c868bf084b2aab',
- fps:'c28b083a5e01a5dd647d7aeac7277c5db744139211e4187042e705e67556771a',
- dos:'f7b2045e35c0631f82936ce05f0659c440df338c18b536b484cb2f725f788740',
- lc:'8559ad6f363ac5618fff3148945483a8dc7489b99c7795261851217bfe0222ca',
- urldb:'30527630eaeea57771f4467c5884314bfab3a59c3a619aca8824aa30b1aee89a',
- schedule:'20621c3205486d8784a48b605948491483e7badd86c4e90b5f578f48ab4c857a',
- swg:'7b4a62440f0576db4258f4a736458543cf1fa613e287710f1793393476bf5c91'
-};
+const accepted=JSON.parse(readFileSync('test/rc29-provisioned.json','utf8'));
 async function check(change){
  const c={TextEncoder,TextDecoder,atob,postMessage:r=>c.result=r};
  runInNewContext(readFileSync('public/offline-worker.js','utf8'),c);
