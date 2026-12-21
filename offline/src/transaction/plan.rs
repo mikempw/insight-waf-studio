@@ -233,12 +233,18 @@ fn render(base: &Db, state: &Db, keys: &[String], release: Option<[u32;4]>) -> R
                 && obj.fields.keys().all(|k| matches!(*k,"defaults-from"|"interval"|"timeout"))=>0,
             // The listener must be removed before its dedicated TLS profile.
             "ltm profile client-ssl" if old.is_none() && release==Some([17,5,1,6])
-                && obj.name!="/Common/clientssl"
+                && !matches!(obj.name.as_str(),"/Common/clientssl"|"/Common/clientssl-insecure-compatible")
                 && obj.fields.get("defaults-from").and_then(Field::val)==Some("/Common/clientssl")
                 && obj.fields.keys().all(|k| matches!(*k,"defaults-from"|"renegotiation"))=>1,
+            // Newly added server profiles may inherit the built-in only.
+            // Never generate edits, recreations or certificate/key operations.
+            "ltm profile server-ssl" if old.is_none() && release==Some([17,5,1,6])
+                && !matches!(obj.name.as_str(),"/Common/serverssl"|"/Common/serverssl-insecure-compatible")
+                && obj.fields.len()==1
+                && obj.fields.get("defaults-from").and_then(Field::val)==Some("/Common/serverssl")=>1,
             // The profile references existing built-ins. Only the profile is new.
             "ltm profile client-ssl" if old.is_none() && release==Some([17,5,1,6])
-                && obj.name!="/Common/clientssl"
+                && !matches!(obj.name.as_str(),"/Common/clientssl"|"/Common/clientssl-insecure-compatible")
                 && obj.fields.len()==2
                 && obj.fields.get("cert").and_then(Field::val)==Some("/Common/default.crt")
                 && obj.fields.get("key").and_then(Field::val)==Some("/Common/default.key")=>1,
