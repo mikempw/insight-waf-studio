@@ -5,11 +5,14 @@ import {isIPv4} from 'node:net';
 import {createInterface} from 'node:readline';
 import {readinessReport} from './ve-readiness.mjs';
 import {moduleReport} from './module-report.mjs';
+import {transactions} from './rc29-historical.mjs';
 import {qualify} from './ve-qualification.mjs';
 const [account,host,pins,confirm]=process.argv.slice(2);
 const observe='Observe fixed synthetic verify-merge outcomes on a standalone baseline.';
 const scopes=[
  ['observe-dns-transaction','observe_dns_transaction','Validate and discard a fixed GTM listener on the provisioned standalone DNS lab.','dns-transaction'],
+ ['observe-afm','observe_afm','Validate and discard the fixed AFM address list and its consuming rule.','history-transaction','afm'],
+ ['observe-historical','observe_historical',observe,'capture','historical'],
  ['observe-dns','observe_dns',observe,'capture','dns'],
  ['observe-dns-ltm','observe_dns_ltm',observe,'capture','dns-ltm'],
  ['observe-waf','observe_waf',observe,'capture','waf'],
@@ -51,6 +54,23 @@ function probe(){
  const args=['-T','-F','/dev/null','-oGlobalKnownHostsFile=/dev/null','-oStrictHostKeyChecking=yes','-oUpdateHostKeys=no',
   '-oUserKnownHostsFile='+pins,'-oNumberOfPasswordPrompts=1','-oPreferredAuthentications=keyboard-interactive',
   '--',account+'@'+host];
+ if(operation==='history-transaction'){
+   const commands=transactions[selection];
+   if(selection!=='afm'||!commands||commands.some(c=>!/^create security firewall (address-list|rule-list) [a-zA-Z0-9_./ {}-]+$/.test(c)))throw Error();
+   const input=script+`
+unset LC_ALL
+[[ "$mode" == PTY && "$first" == '17.5.1.6 0.0.25 nominal Standalone '* ]] || exit 81
+tmsh -q list sys provision ${selection} level | grep -q 'level nominal' || exit 82
+tmsh -q show sys provision | awk '$1=="${selection}" && $2+$3+$4+$5>0 {ok=1} END{exit !ok}' || exit 83
+[[ "$(snapshot)" == "$first" ]] || exit 84
+interactive_check ${commands.map(c=>"'"+c+"'").join(' ')} || exit 85
+[[ "$(snapshot)" == "$first" ]] || exit 86
+`;
+   const r=spawnSync('/usr/bin/ssh',[...args,'bash -s'],{input,encoding:'utf8',timeout:90000,maxBuffer:4096,stdio:['pipe','pipe','inherit']});
+   if(r.status!==0||!/^PTY 17\.5\.1\.6 0\.0\.25 nominal Standalone( [a-f0-9]{64}){3}\nCLEAN\n$/.test(r.stdout))throw Error();
+   return {result:'OBSERVED',version:'17.5.1.6',build:'0.0.25',mode:'transaction-validate-only',
+     module:selection,commands,discarded:true,unchanged:true,proposalVerified:false};
+ }
  if(operation==='dns-transaction'){
    const input=script+`
 unset LC_ALL

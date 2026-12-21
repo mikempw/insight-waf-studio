@@ -1,4 +1,5 @@
 // Recheck the fixed baseline corpus on an attended standalone VE. Never apply it.
+import {historical} from './rc29-historical.mjs';
 import {buildDns} from './rc29-dns.mjs';
 import {apmControls} from './rc29-apm-controls.mjs';
 import {buildAccess} from './rc29-access.mjs';
@@ -33,8 +34,13 @@ export function dnsFixtures(){
  return Object.keys(dnsPins).flatMap(selectCases);
 }
 
-function selectCases(ltm){
+export function selectCases(ltm){
  if(!ltm)return cases;
+ if(ltm==='historical'){
+   const rows=historical(digest);
+   if(digest(JSON.stringify(rows))!=='4f8abf621f98543ac5e61b350c34b05fdfd60af45730fc967a8fca1473e98357')throw Error('Review historical repairs');
+   return rows;
+ }
  if(Object.hasOwn(dnsPins,ltm)){
    const {rows,pin}=buildDns(cases,digest)[ltm];
    if(pin!==dnsPins[ltm])throw Error('Review DNS and ASM inputs');
