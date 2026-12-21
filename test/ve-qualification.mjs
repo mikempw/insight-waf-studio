@@ -3,6 +3,7 @@ import {spawn,spawnSync} from 'node:child_process';
 import {createInterface} from 'node:readline';
 import {createHash} from 'node:crypto';
 import {mkdtempSync,writeFileSync,rmSync} from 'node:fs';
+import {commands} from './ltm-transaction.mjs';
 import {prepare} from '../public/change-wizard.mjs';
 const initial=[
  {module:'ssl',task:'Create TLS virtual server',object:'/Common/studio_rc28_tls',value:'/Common/studio_rc28_pool',
@@ -20,6 +21,7 @@ const additional=[
  {module:'ltm',task:'Virtual server pool',object:'/Common/studio_rc28_http',value:'/Common/studio_rc28_second'}
 ];
 export function fixturePlan(extended){
+ if(extended==='https')return {changes:commands.map(command=>({command})),holds:[]};
  return prepare(extended?[...initial,...additional]:initial);
 }
 
@@ -28,7 +30,10 @@ const quote=s=>"'"+s.replaceAll("'","'\\''")+"'";
 export function preflight(base,extended){
  const {changes,holds}=fixturePlan(extended);
  const batch=changes.map(c=>c.command).join('\n');
- const undo=[
+ const undo=extended==='https'
+   ?['ltm virtual /Common/qa_service','ltm pool /Common/qa_pool','ltm node /Common/qa_a','ltm node /Common/qa_b']
+     .map(x=>'delete '+x+'\n').join('')
+   :[
    ...(extended?['ltm virtual /Common/studio_rc28_http']:[]),
    'ltm virtual /Common/studio_rc28_tls','ltm pool /Common/studio_rc28_pool',
    ...(extended?['ltm pool /Common/studio_rc28_second']:[]),
@@ -51,7 +56,7 @@ export async function qualify(args,script,extended=false){
  const {changes}=fixturePlan(extended);
  const remote=script+`
 [ "$mode" = PTY ] || exit 75
-${extended?'vlans=$(tmsh -q list net vlan 2>/dev/null) && [ -z "$vlans" ] || exit 76':''}
+${extended===true?'vlans=$(tmsh -q list net vlan 2>/dev/null) && [ -z "$vlans" ] || exit 76':''}
 scoped_ltm | base64 -w0 || exit 76
 echo
 IFS= read -r -t 30 gate && [ "$gate" = VALIDATE ] || exit 77

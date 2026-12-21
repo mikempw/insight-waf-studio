@@ -2,11 +2,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
+import {readFileSync,writeFileSync,mkdtempSync,rmSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {runInNewContext} from 'node:vm';
+import {serviceCases,variantCases,webCases} from './ltm-service.mjs';
 import {preflight} from './ve-qualification.mjs';
 
-test('strict Rust baseline and inverse for both attended fixture sizes',()=>{
+test('strict Rust baseline and inverse for all attended transaction fixtures',()=>{
  const base='sys global-settings { hostname lab.example.invalid }\n';
- for(const extended of [false,true]){
+ for(const extended of [false,true,'https']){
    assert.equal(preflight(base,extended),'REVIEW');
    assert.throws(()=>preflight(base+'ltm node /Common/collision { address 192.0.2.7 }\n',extended));
  }
@@ -24,3 +29,29 @@ for(const [name,command,codes] of [
    for(const code of codes)assert.ok(report.findings.some(f=>f.code===code));
  });
 }
+
+test('locked Rust CLI matches the browser model for all LTM service fixtures',async()=>{
+ const folder=mkdtempSync(join(tmpdir(),'ltm-cli-'));
+ const context={TextEncoder,TextDecoder,atob,postMessage:r=>context.result=r};
+ runInNewContext(readFileSync('public/offline-worker.js','utf8'),context);
+ const base='#TMSH-VERSION: 17.5.1.6\nsys global-settings { hostname lab.example.invalid }\n';
+ const file=join(folder,'base.conf');
+ try{
+   writeFileSync(file,base,{mode:0o600});
+   for(const {module,text} of [...serviceCases,...variantCases,...webCases]){
+     const target='17.5.1.6';
+     const candidate=join(folder,'candidate.conf');
+     writeFileSync(candidate,text,{mode:0o600});
+     const cli=spawnSync('offline/bin/linux-x86_64/bigip-offline',['merge',file,candidate,'--strict','--target',target],
+       {encoding:'utf8',timeout:10000});
+     assert.ifError(cli.error);
+     const result=JSON.parse(cli.stdout);
+     await context.onmessage({data:{mode:1,strict:true,base,change:text,target,network:''}});
+     for(const key of ['status','forward_status','native_verified']){
+       assert.equal(result[key],context.result[key],module+' '+key);
+     }
+     assert.equal(result.rollback_gate.verified,context.result.rollback_gate.verified,module);
+     assert.deepEqual(result.findings.map(f=>f.code),Array.from(context.result.findings,f=>f.code),module);
+   }
+ }finally{rmSync(folder,{recursive:true,force:true})}
+});

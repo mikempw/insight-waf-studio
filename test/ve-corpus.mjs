@@ -1,4 +1,5 @@
 // Recheck the fixed baseline corpus on an attended standalone VE. Never apply it.
+import {serviceCases,serviceDigest,variantCases,variantDigest,webCases,webDigest} from './ltm-service.mjs';
 import {createHash} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 import {spawnSync} from 'node:child_process';
@@ -14,11 +15,31 @@ export const cases=Object.entries(JSON.parse(source)).flatMap(([module,items])=>
  return {module,index,text,sha256:digest(text)};
 })).filter(Boolean);
 
-export function parseCorpus(transcript){
+function selectCases(ltm){
+ if(!ltm)return cases;
+ if(ltm==='monitors'){
+   const subset=['monitor/https-5-5','monitor/https-5-4','node-monitor/tcp','node-monitor/http','node-monitor/https'];
+   return [...selectCases(true),...selectCases('variants')].filter(c=>subset.includes(c.module));
+ }
+ if(ltm==='web'){
+   if(webDigest!=='10a2052926b247951245e108b4c04b6641b2d45b25cf6719fcc6756fd8671c40')throw Error('Review web fixture changes first');
+   return webCases;
+ }
+ if(ltm==='variants'){
+   if(variantDigest!=='fd8cc14185fe4d1f50ed842e034d68058b5caa91c381b529f4b9c4e4d69d1b1a')throw Error('Review variant changes first');
+   return variantCases;
+ }
+ if(ltm!==true)throw Error('Unknown fixture selection');
+ if(serviceDigest!=='1730576181d576ee3d8572d018204dbe155dc2ba00e5e9fc1ad16dd5fb74e846')throw Error('Review LTM fixture changes first');
+ return serviceCases;
+}
+
+export function parseCorpus(transcript,ltm=false){
+ const cases=selectCases(ltm);
  const lines=transcript.trimEnd().split('\n');
  if(lines.length!==cases.length+1||lines.pop()!=='UNCHANGED')throw Error('Incomplete capture');
  const rows=cases.map(({sha256,module,index},i)=>{
-   const match=/^([a-f0-9]{64}) (0 ACCEPTED|1 (?:INPUT_REJECTED|SYNTAX_REJECTED|MCPD_REJECTED [a-f0-9]{8})|[0-9]{1,3} INCONCLUSIVE)$/.exec(lines[i]);
+   const match=/^([a-f0-9]{64}) (0 (?:ACCEPTED|MONITOR_WARNING)|1 (?:INPUT_REJECTED|SYNTAX_REJECTED|MCPD_REJECTED [a-f0-9]{8})|[0-9]{1,3} INCONCLUSIVE)$/.exec(lines[i]);
    if(!match||match[1]!==sha256)throw Error('Invalid observation');
    const [rc,status,id]=match[2].split(' ');
    return {module,index,sha256,exit:Number(rc),status,codes:id?[id]:[]};
@@ -27,7 +48,8 @@ export function parseCorpus(transcript){
    mode:'verify-merge',provisioned:['asm','ltm'],rows};
 }
 
-export function recheck(args){
+export function recheck(args,ltm=false){
+ const cases=selectCases(ltm);
  const probe=readFileSync(new URL('../offline/src/probe.sh',import.meta.url),'utf8').replaceAll('\r\n','\n');
  const input=probe.replace("export LC_ALL=C","")+`
 before=$(snapshot) || exit 71
@@ -49,9 +71,12 @@ check_case() {
  result=INCONCLUSIVE
  if [[ $rc == 0 && "$msg" =~ ^[[:space:]]*Validating[[:space:]]configuration[.][.][.][[:space:]]+"$f"[[:space:]]*$ ]]; then
    result=ACCEPTED
+ elif [[ $rc == 0 && "$msg" == *'There were warnings:'*'interval is larger than timeout. It is adjusted accordingly.'* ]]; then
+   result=MONITOR_WARNING
  elif [[ $rc == 1 ]]; then
    ids=$(printf '%s\\n' "$msg" | grep -Eo '^[0-9a-f]{8}:3:' | cut -d: -f1)
    if [[ "$ids" =~ ^[0-9a-f]{8}$ ]]; then result="MCPD_REJECTED $ids"
+   elif [[ -z "$ids" && "$msg" == *'01070588:7:'*'can only be applied to pool members.'*'Validating configuration process failed.'* ]]; then result='MCPD_REJECTED 01070588'
    elif [[ -z "$ids" && "$msg" == *'Syntax Error'* ]]; then result=SYNTAX_REJECTED
    elif [[ -z "$ids" && "$msg" == *'Data Input Error'* ]]; then result=INPUT_REJECTED
    fi
@@ -61,5 +86,5 @@ check_case() {
 `+cases.map(c=>"check_case "+c.sha256+" '"+c.text+"'").join('\n')+'\necho UNCHANGED\n';
  const r=spawnSync('/usr/bin/ssh',[...args,'bash -s'],{input,encoding:'utf8',timeout:360000,maxBuffer:16384,stdio:['pipe','pipe','inherit']});
  if(r.status!==0)throw Error('Capture failed');
- return parseCorpus(r.stdout);
+ return parseCorpus(r.stdout,ltm);
 }

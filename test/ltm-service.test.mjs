@@ -1,0 +1,109 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {runInNewContext} from 'node:vm';
+import {serviceCases,variantCases,webCases} from './ltm-service.mjs';
+import {parseCorpus} from './ve-corpus.mjs';
+
+import {commands} from './ltm-transaction.mjs';
+const web=JSON.parse(readFileSync('test/ltm-web.json','utf8'));
+const capture=JSON.parse(readFileSync('test/ltm-verdicts.json','utf8'));
+const variants=JSON.parse(readFileSync('test/ltm-variants.json','utf8'));
+const context={TextEncoder,TextDecoder,atob,postMessage:r=>context.result=r};
+runInNewContext(readFileSync('public/offline-worker.js','utf8'),context);
+async function verify(change,undo,mode=1){
+ const base='#TMSH-VERSION: 17.5.1.6\nsys global-settings { hostname lab.example.invalid }\n';
+ const target=capture.version+(undo===undefined?'':'\n'+undo);
+ await context.onmessage({data:{mode:undo===undefined?mode:9,strict:true,base,change,network:'',target}});
+ assert.ok(!context.result.error);
+ return context.result;
+}
+
+for(const [label,items,record,selector] of [['service',serviceCases,capture,true],['variants',variantCases,variants,'variants'],['web',webCases,web,'web']]){
+test(label+' LTM evidence binds exact service inputs and cannot authorize application',()=>{
+ const lines=record.rows.map(r=>[r.sha256,r.exit,r.status,...r.codes].join(' '));
+ const transcript=lines.concat('UNCHANGED').join('\n');
+ assert.deepEqual(parseCorpus(transcript,selector),record);
+ assert.throws(()=>parseCorpus(transcript));
+ assert.throws(()=>parseCorpus(lines.reverse().concat('UNCHANGED').join('\n'),selector));
+ assert.throws(()=>parseCorpus(transcript.replace('UNCHANGED','CHANGED'),selector));
+});
+
+test(label+' LTM service merge never passes a native rejection or unproven recovery',async()=>{
+ const failures=[];
+ for(const [i,{module,text}] of items.entries()){
+   const native=record.rows[i];
+   const r=await verify(text);
+   assert.ok(['PASS','FAIL','REVIEW'].includes(r.forward_status),module);
+   if(native.status==='ACCEPTED')assert.notEqual(r.forward_status,'FAIL',module);
+   if(native.status==='MONITOR_WARNING')assert.equal(r.status,'REVIEW',module);
+   if(native.status!=='ACCEPTED'&&(r.forward_status==='PASS'||r.status==='PASS'))failures.push(module);
+   if(r.status==='PASS'){
+     assert.equal(r.rollback_gate.verified,true,module);
+     assert.equal(r.generated_rollback.matches_baseline,true,module);
+   }
+   if(label==='web'||module.startsWith('waf/')||module.startsWith('binding/')||module.startsWith('factor/1'))assert.notEqual(r.status,'PASS',module);
+ }
+ assert.deepEqual(failures,[]);
+});
+
+}
+
+test('HTTPS recovery restores the baseline and blocks every truncated inverse',async()=>{
+ const {text}=serviceCases.find(c=>c.module==='service/https');
+ const result=await verify(text);
+ assert.equal(result.status,'PASS');
+ const commands=result.generated_rollback.script.trim().split('\n');
+ assert.equal(commands.length,4);
+ assert.match(commands[0],/^delete ltm virtual /);
+ assert.match(commands[1],/^delete ltm pool /);
+ for(let i=0;i<=commands.length;i++){
+   const r=await verify(text,commands.slice(0,i).join('\n'));
+   assert.equal(r.rollback_gate.verified,i===commands.length,'prefix '+i);
+   if(i<commands.length)assert.notEqual(r.status,'PASS');
+ }
+});
+
+test('native HTTPS transaction contexts and offline rollback',async()=>{
+ const transaction=commands.join('\n');
+ const r=await verify(transaction,undefined,7);
+ assert.equal(r.status,'PASS');
+ assert.equal(r.rollback_gate.verified,true);
+ assert.equal(r.generated_rollback.command_count,4);
+ const implicit=await verify(transaction.replaceAll(' { context all }',''),undefined,7);
+ assert.notEqual(implicit.status,'PASS');
+ assert.ok(implicit.findings.some(f=>f.code==='TLS_TRANSPORT_CONTEXT'));
+ for(let i=1;i<=commands.length;i++){
+   const failed=await verify([...commands.slice(0,i),'modify ltm pool /Common/absent monitor /Common/http'].join('\n'),undefined,7);
+   assert.equal(failed.status,'FAIL');
+ }
+});
+
+test('ASM binding needs the websecurity profile and the appropriate policy controls',async()=>{
+ const check=async(items,label,code)=>{
+   const r=await verify(items.find(c=>c.module===label).text);
+   assert.ok(r.findings.some(f=>f.code===code),label);
+ };
+ await check(serviceCases,'waf/attached','POLICY_RULE_NAME');
+ await check(variantCases,'binding/attached','ASM_WEBSECURITY');
+ await check(webCases,'web/binding/no-controls','ASM_CONTROL_REQUIRED');
+ await check(webCases,'web/binding/inactive','ASM_ASSOCIATION');
+ const corrected=await verify(webCases[0].text);
+ assert.ok(!corrected.findings.some(f=>f.code==='ASM_WEBSECURITY'));
+ assert.equal(web.rows[0].status,'ACCEPTED');
+ assert.equal(corrected.native_verified,false);
+});
+
+test('six binary switches cover all 64 combinations and 32 WAF profile follow-ups',()=>{
+ const get=(record,id)=>record.rows.find(r=>r.module===id);
+ for(let n=0;n<64;n++){
+   const id='factor/'+n.toString(2).padStart(6,'0');
+   const original=get(variants,id);
+   assert.ok(original);
+   if(n&32){
+     const corrected=get(web,'web/'+id);
+     assert.equal(original.status,'MCPD_REJECTED');
+     assert.equal(corrected.status,n&1?'ACCEPTED':'MCPD_REJECTED');
+   }
+ }
+});

@@ -1,0 +1,60 @@
+"""Run the bundled WASM worker in Chrome against recorded VE outcomes, without device access."""
+import json
+import os
+from pathlib import Path
+
+from playwright.sync_api import sync_playwright
+
+root = Path(__file__).resolve().parents[1]
+assets = {
+    "/": ("text/html", "<title>Offline LTM qualification</title>"),
+    "/worker.js": ("application/javascript", (root / "public/offline-worker.js").read_text()),
+    "/cases.mjs": ("application/javascript", (root / "test/ltm-inputs.mjs").read_text()),
+}
+records = [row for name in ["verdicts", "variants", "web"]
+           for row in json.loads((root / f"test/ltm-{name}.json").read_text())["rows"]]
+
+
+def serve(route):
+    asset = assets.get(route.request.url.removeprefix("http://localhost"))
+    if asset is None:
+        return route.abort()
+    mime, body = asset
+    route.fulfill(content_type=mime, body=body)
+
+
+with sync_playwright() as pw:
+    browser = pw.chromium.launch(executable_path=os.environ["BROWSER"])
+    page = browser.new_page()
+    page.route("**/*", serve)
+    page.goto("http://localhost/")
+    summary = page.evaluate("""async rows => {
+      const {buildInputs}=await import('/cases.mjs');
+      const {serviceCases,variantCases,webCases}=buildInputs(s=>s);
+      const all=[...serviceCases,...variantCases,...webCases];
+      if(all.length!==rows.length)throw Error('Incomplete inventory');
+      const worker=new Worker('/worker.js');
+      const counts={PASS:0,REVIEW:0,FAIL:0};
+      try{
+        for(const [i,{text,module}] of all.entries()){
+          const row=rows[i];
+          const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(text));
+          const hex=Array.from(new Uint8Array(bytes),x=>x.toString(16).padStart(2,'0')).join('');
+          if(module!==row.module||hex!==row.sha256)throw Error('Input mismatch '+module);
+          const r=await new Promise((resolve,reject)=>{
+            const timer=setTimeout(()=>reject(Error('Timeout '+module)),10000);
+            worker.onmessage=e=>{clearTimeout(timer);resolve(e.data)};
+            worker.onerror=reject;
+            worker.postMessage({mode:1,strict:true,network:'',target:'17.5.1.6',change:text,
+              base:'#TMSH-VERSION: 17.5.1.6\\nsys global-settings { hostname lab.example.invalid }\\n'});
+          });
+          if(!Object.hasOwn(counts,r.status)||r.native_verified!==false||
+            (row.status!=='ACCEPTED'&&[r.status,r.forward_status].includes('PASS'))||
+            (r.status==='PASS'&&r.rollback_gate?.verified!==true))throw Error('Unsafe result '+module);
+          counts[r.status]++;
+        }
+        return counts;
+      }finally{worker.terminate()}
+    }""", records)
+    print("Browser offline outcomes", summary)
+    browser.close()
