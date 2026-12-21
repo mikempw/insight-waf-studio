@@ -26,7 +26,7 @@ records = [row for name in ["verdicts", "variants", "web", "corrected"]
 
 dns = json.loads(subprocess.check_output([
     "node", "--input-type=module", "-e",
-    "import {dnsFixtures,selectCases} from './test/ve-corpus.mjs';console.log(JSON.stringify([...dnsFixtures(),...selectCases('virtual-https'),...selectCases('virtual-options')]))"
+    "import {dnsFixtures,selectCases} from './test/ve-corpus.mjs';console.log(JSON.stringify([...dnsFixtures(),...selectCases('virtual-https'),...selectCases('virtual-options'),...selectCases('virtual-modes')]))"
 ], cwd=root))
 for name in ["results", "network", "pools", "listeners", "plain", "bound", "access", "dns", "dns-ltm", "waf", "waf-dns"]:
     records.extend(json.loads((root / f"test/rc29-{name}.json").read_text())["rows"])
@@ -36,6 +36,9 @@ records.extend(json.loads((root / "test/rc30-https.json").read_text())["rows"])
 
 
 records.extend(json.loads((root / "test/rc30-options.json").read_text())["rows"])
+
+
+records.extend(json.loads((root / "test/rc30-modes.json").read_text())["rows"])
 
 
 def serve(route):
@@ -73,7 +76,7 @@ with sync_playwright() as pw:
       const all=[...serviceCases,...variantCases,...webCases,...repairCases,...rc29Cases,...networkCases,...poolCases,...listenerCases,...plain.cases,...bound.cases,...access.cases,...dns];
       if(all.length!==rows.length)throw Error('Incomplete inventory');
       const worker=new Worker('/worker.js');
-      const counts={options:{PASS:0,REVIEW:0,FAIL:0},rc30:{PASS:0,REVIEW:0,FAIL:0},rc29:{PASS:0,REVIEW:0,FAIL:0},original:{PASS:0,REVIEW:0,FAIL:0},corrected:{PASS:0,REVIEW:0,FAIL:0}};
+      const counts={modes:{PASS:0,REVIEW:0,FAIL:0},options:{PASS:0,REVIEW:0,FAIL:0},rc30:{PASS:0,REVIEW:0,FAIL:0},rc29:{PASS:0,REVIEW:0,FAIL:0},original:{PASS:0,REVIEW:0,FAIL:0},corrected:{PASS:0,REVIEW:0,FAIL:0}};
       try{
         for(const [i,{text,module}] of all.entries()){
           const row=rows[i];
@@ -88,7 +91,7 @@ with sync_playwright() as pw:
               base:'#TMSH-VERSION: 17.5.1.6\\nsys global-settings { hostname lab.example.invalid }\\n'});
           });
           const corrected=module.startsWith('repair/');
-          const group=module.startsWith('option/')?counts.options:module.startsWith('virtual/https/')?counts.rc30:i>=serviceCases.length+variantCases.length+webCases.length+repairCases.length?counts.rc29:corrected?counts.corrected:counts.original;
+          const group=module.startsWith('modes/')?counts.modes:module.startsWith('option/')?counts.options:module.startsWith('virtual/https/')?counts.rc30:i>=serviceCases.length+variantCases.length+webCases.length+repairCases.length?counts.rc29:corrected?counts.corrected:counts.original;
           if(row.status==='ACCEPTED'&&r.status==='FAIL')throw Error('Unexpected failure '+module);
           if(corrected&&(row.status!=='ACCEPTED'||r.status==='FAIL'))throw Error('Unresolved correction '+module);
           if(!Object.hasOwn(group,r.status)||r.native_verified!==false||

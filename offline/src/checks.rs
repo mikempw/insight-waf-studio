@@ -752,6 +752,16 @@ pub fn check(state: &Db, changed: &Set<String>, removed: &Set<String>, all: bool
                 let observed = release == Some([17, 5, 1, 6]) && virtual_ && !gone
                     && match (key, kind, name) {
                         ("persist", "ltm persistence", "/Common/ssl") => true,
+                        ("profiles", "ltm profile", "/Common/fasthttp") => {
+                            let persist = o.fields.get("persist").and_then(Field::list).unwrap_or_default();
+                            let source_addr = pairs(persist).any(|(t, _)| t.word == "/Common/source_addr");
+                            if source_addr {
+                                issue!(f, "FASTHTTP_SOURCE_PERSISTENCE", "TMOS 17.5.1.6 rejected FastHTTP with source-address persistence (01070650). Use TCP and HTTP to keep persistence, or remove persistence if appropriate.", true)
+                            }
+                            o.fields.get("ip-protocol").and_then(Field::val) == Some("tcp")
+                                && pairs(o.fields.get("profiles").and_then(Field::list).unwrap_or_default()).count() == 1
+                                && (persist.is_empty() || source_addr) && !o.fields.contains_key("fallback-persistence")
+                        }
                         ("persist", "ltm persistence", "/Common/dest_addr" | "/Common/hash" | "/Common/universal")
                         | ("profiles", "ltm profile", "/Common/analytics") => {
                             let profiles = o.fields.get("profiles").and_then(Field::list).unwrap_or_default();

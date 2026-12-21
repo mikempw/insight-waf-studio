@@ -1,3 +1,4 @@
+import {services,servicePin} from './rc30-modes.mjs';
 // Recheck the fixed baseline corpus on an attended standalone VE. Never apply it.
 import {matrix,pin,boundaries,boundaryPin} from './rc30-virtual.mjs';
 import {historical} from './rc29-historical.mjs';
@@ -37,6 +38,15 @@ export function dnsFixtures(){
 
 export function selectCases(ltm){
  if(!ltm)return cases;
+ if(ltm==='virtual-fixes'){
+   const fixes=services.filter(r=>r.module.includes('/http/source_addr/')||r.module.includes('/fasthttp/none/'));
+   if(digest(JSON.stringify(fixes))!=='466ed77ef27954a776f3c1ec92a7b1154cfafc48d35c15852b862006b5b3f641')throw Error('Review FastHTTP corrections');
+   return fixes;
+ }
+ if(ltm==='virtual-modes'){
+   if(servicePin!=='b82ead1c67d40fccd031e375a8eff393f498e258cc8ca0501db2a1b3fec8143a')throw Error('Review service modes');
+   return services;
+ }
  if(ltm==='virtual-options'){
    if(boundaryPin!=='9569f355f99f9fc04425e920bb62082256f41a9d1b9e9e93c833a1e3f7fbd66b')throw Error('Review HTTPS controls');
    return boundaries;
