@@ -117,6 +117,7 @@ struct Scan<'a, 'b> {
     removed_ids: Set<u32>,
     vlan_owners: Map<String, String>,
     tags: Map<u32, String>,
+    self_ips: Map<(std::net::IpAddr, u16),String>,
     parents: Map<String, String>,
 }
 struct Item<'a, 'b> {
@@ -308,6 +309,7 @@ pub fn check(
             .collect(),
         vlan_owners: Map::new(),
         tags: Map::new(),
+        self_ips: Map::new(),
         parents: Map::new(),
     };
     // Recheck previously declared TLS profiles when a virtual or HTTPS monitor starts using one.

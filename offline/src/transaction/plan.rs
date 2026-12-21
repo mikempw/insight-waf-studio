@@ -223,6 +223,9 @@ fn render(base: &Db, state: &Db, keys: &[String], release: Option<[u32;4]>) -> R
                 && obj.name!="/Common/clientssl"
                 && obj.fields.get("defaults-from").and_then(Field::val)==Some("/Common/clientssl")
                 && obj.fields.keys().all(|k| matches!(*k,"defaults-from"|"renegotiation"))=>1,
+            "net self" if old.is_none() && release==Some([17,5,1,6])
+                && obj.fields.get("allow-service").and_then(Field::val)==Some("none")
+                && obj.fields.keys().all(|k|matches!(*k,"address"|"vlan"|"allow-service"))=>1,
             "net vlan"=>0,"ltm node"=>1,"ltm pool"=>2,"ltm virtual"=>3,
             "ltm profile http"|"ltm profile tcp" if old.is_some()&&new.is_some()=>1,
             _=>return Err("Rollback generation is unavailable for one or more changed object types. Supply your own rollback commands.")
@@ -287,7 +290,7 @@ pub(super) fn generate(
         return json!({"status":"UNAVAILABLE","reason":LIMIT_MSG});
     };
     let mut check = state.clone();
-    let replay = Batch::play(&mut check, &script, "rollback");
+    let replay = Batch::play(&mut check, &script, "rollback", release);
     let mut verdict = replay.validate(state, &check, json!({}), release, now);
     if strict {
         let roots = replay.journal.iter().map(|u| u.key.clone()).collect();

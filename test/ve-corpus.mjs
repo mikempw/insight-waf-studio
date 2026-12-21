@@ -1,4 +1,5 @@
 // Recheck the fixed baseline corpus on an attended standalone VE. Never apply it.
+import {networkCases,networkDigest} from './rc29-network.mjs';
 import {rc29Cases,rc29Digest} from './rc29-service.mjs';
 import {repairCases,repairDigest} from './ltm-repairs.mjs';
 import {serviceCases,serviceDigest,variantCases,variantDigest,webCases,webDigest} from './ltm-service.mjs';
@@ -19,6 +20,10 @@ export const cases=Object.entries(JSON.parse(source)).flatMap(([module,items])=>
 
 function selectCases(ltm){
  if(!ltm)return cases;
+ if(ltm==='network'){
+   if(networkDigest!=='b2822324195682d0651f04d6925215117555a74295085191fed4b7a5ca762eff')throw Error('Review network cases first');
+   return networkCases;
+ }
  if(ltm==='rc29'){
    if(rc29Digest!=='ed865e028950d80510e86aaa0fb6ae7bde9a6d1767730d3d667ba160051b5c75')throw Error('Review RC.29 fixture changes first');
    return rc29Cases;

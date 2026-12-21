@@ -111,7 +111,7 @@ pub(crate) fn run(q: &Value, now: u64) -> Value {
             break;
         }
         let before = state.clone();
-        let b = Batch::play(&mut state, script, "candidate");
+        let b = Batch::play(&mut state, script, "candidate", release);
         let mut v = b.validate(&before, &state, json!({}), release, now);
         let roots = b.journal.iter().map(|u| u.key.clone()).collect();
         coverage::attach(&mut v, &before, &state, &roots, false, release, now, strict);
@@ -163,7 +163,7 @@ pub(crate) fn run(q: &Value, now: u64) -> Value {
             return error("recovery", 0, "Cannot parse the combined inverse.");
         };
         let mut replay = state.clone();
-        let rev = Batch::play(&mut replay, &s, "rollback");
+        let rev = Batch::play(&mut replay, &s, "rollback", release);
         clean = !rev.stopped
             && !rev.cancelled
             && rev.journal.len() == inverse.len()

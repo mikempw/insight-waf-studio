@@ -178,7 +178,11 @@ impl Scan<'_, '_> {
                 }
             }
             _ => {
-                self.supported(i, &["address", "vlan"]);
+                if self.release==Some([17,5,1,6]) && val(o,"allow-service")==Some("none") {
+                    self.supported(i,&["address","vlan","allow-service"]);
+                }else{
+                    self.supported(i,&["address","vlan"]);
+                }
                 self.reference(i, "vlan", "net vlan");
                 self.address_domains(i);
                 if !o.fields.contains_key("vlan") {
@@ -197,6 +201,16 @@ impl Scan<'_, '_> {
                                     .is_ok_and(|n| n <= if v.is_ipv4() { 32 } else { 128 })
                             })
                     });
+                if let Some((host,_))=val(o,"address").and_then(|s|s.split_once('/')){
+                    let (addr,rd)=host.split_once('%').unwrap_or((host,"0"));
+                    if let (Ok(ip),Ok(domain))=(addr.parse(),rd.parse()) {
+                        if let Some(other)=self.self_ips.insert((ip,domain),i.key.to_owned()){
+                            if i.active||self.changed.contains(&other){
+                                self.emit(i,"address","DUPLICATE_SELF_IP","Another self IP uses this address in the same route domain. Assign a unique address.",true);
+                            }
+                        }
+                    }
+                }
                 if !valid {
                     self.note(
                         i,

@@ -1,0 +1,23 @@
+// Reserved benchmarking addresses on a VLAN with no physical members.
+import {createHash} from 'node:crypto';
+const sha=s=>createHash('sha256').update(s).digest('hex');
+import {buildNetwork} from './rc29-topology.mjs';
+export const {networkCases,networkDigest}=buildNetwork(sha);
+
+// The transaction has no commit operation. It exercises the same isolated topology.
+export const isolated=Object.freeze([
+ 'create net vlan /Common/qa_isolated tag 3290',
+ 'create net self /Common/qa_local address 198.18.77.1/29 vlan /Common/qa_isolated allow-service none',
+ 'create ltm node /Common/qa_backend_a address 198.18.77.2',
+ 'create ltm node /Common/qa_backend_b address 198.18.77.3',
+ 'create ltm pool /Common/qa_origin members add { /Common/qa_backend_a:8443 /Common/qa_backend_b:8443 } monitor /Common/https',
+ 'create ltm virtual /Common/qa_vip destination /Common/198.18.77.4:443 source 198.18.77.0/29 ip-protocol tcp pool /Common/qa_origin profiles add { /Common/tcp { context all } /Common/http { context all } /Common/clientssl { context clientside } /Common/serverssl { context serverside } } source-address-translation { type automap } vlans add { /Common/qa_isolated } vlans-enabled'
+]);
+export const recovery=Object.freeze([
+ 'delete ltm virtual /Common/qa_vip',
+ 'delete ltm pool /Common/qa_origin',
+ 'delete ltm node /Common/qa_backend_a',
+ 'delete ltm node /Common/qa_backend_b',
+ 'delete net self /Common/qa_local',
+ 'delete net vlan /Common/qa_isolated'
+]);

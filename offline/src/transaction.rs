@@ -510,6 +510,7 @@ impl<'a> Batch<'a> {
         names: &'a Names,
         step: usize,
         row: &mut Value,
+        release: Option<[u32;4]>,
     ) -> Result<(), &'static str> {
         let action = words[0].word;
         if !matches!(action, "create" | "modify" | "delete") {
@@ -579,7 +580,7 @@ impl<'a> Batch<'a> {
                     &Set::from([key.clone()]),
                     &Set::new(),
                     false,
-                    None,
+                    release,
                     0,
                 );
             }
@@ -614,7 +615,7 @@ impl<'a> Batch<'a> {
         self.stopped = true;
         self.issues.push(json!({"level":"FAIL","code":"TRANSACTION","object":object,"message":msg,"source":self.source,"line":line}));
     }
-    fn play(state: &mut Db<'a>, script: &'a Script, source: &'static str) -> Self {
+    fn play(state: &mut Db<'a>, script: &'a Script, source: &'static str, release: Option<[u32;4]>) -> Self {
         let mut b = Self {
             journal: vec![],
             trace: vec![],
@@ -695,7 +696,7 @@ impl<'a> Batch<'a> {
                         });
                         return Ok("CONTROL");
                     }
-                    b.stage(state, words, &script.names, n, &mut row)
+                    b.stage(state, words, &script.names, n, &mut row, release)
                         .map_err(|m| (*line, m))?;
                     Ok("STAGED")
                 })();
@@ -980,7 +981,7 @@ pub(super) fn run(
         Err((l, m)) => return error("candidate", l, m),
     };
     let mut state = base.clone();
-    let mut forward = Batch::play(&mut state, &script, "candidate");
+    let mut forward = Batch::play(&mut state, &script, "candidate", release);
     let mut out = forward.validate(base, &state, report, release, now);
     let roots = forward.journal.iter().map(|u| u.key.clone()).collect();
     coverage::attach(&mut out, base, &state, &roots, false, release, now, strict);
@@ -1055,7 +1056,7 @@ pub(super) fn review(
             }
             Ok(undo) => {
                 let mut copy = state.clone();
-                let reverse = Batch::play(&mut copy, &undo, "rollback");
+                let reverse = Batch::play(&mut copy, &undo, "rollback", release);
                 let mut result = reverse.validate(state, &copy, json!({}), release, now);
                 let roots = reverse.journal.iter().map(|u| u.key.clone()).collect();
                 coverage::attach(
