@@ -1,0 +1,74 @@
+{
+  "ipv4": {
+    "result": "INSPECTED",
+    "mode": "priority",
+    "samples": [
+      "AAAAAAAA",
+      "BBBBBBBB",
+      "AAAAAAAA"
+    ],
+    "restored": true,
+    "proposalVerified": false
+  },
+  "ipv6Initial": {
+    "samples": [
+      "AAAAAAAA",
+      "BBBBBBBB",
+      "AABAAAAB"
+    ],
+    "restored": true,
+    "failedAtSeconds": 18
+  },
+  "ipv6Timing": {
+    "result": "INSPECTED",
+    "mode": "priority6",
+    "samples": [
+      "AAAAAAAA",
+      "BBBBBBBB",
+      "BABABABA",
+      "AABBBAAA",
+      "AAAAAAAA",
+      "AAAAAAAA",
+      "AAAAAAAA",
+      "AAAAAAAA"
+    ],
+    "restored": true,
+    "proposalVerified": false
+  },
+  "ipv6": {
+    "result": "INSPECTED",
+    "mode": "priority6",
+    "samples": [
+      "AAAAAAAA",
+      "BBBBBBBB",
+      "ABBBABBA",
+      "ABBAABBA",
+      "AAAAAAAA",
+      "AAAAAAAA"
+    ],
+    "probes": [
+      {
+        "current": 5,
+        "traffic": "ABBBABBA",
+        "seconds": 5
+      },
+      {
+        "current": 5,
+        "traffic": "ABBAABBA",
+        "seconds": 11
+      },
+      {
+        "current": 10,
+        "traffic": "AAAAAAAA",
+        "seconds": 16
+      },
+      {
+        "current": 10,
+        "traffic": "AAAAAAAA",
+        "seconds": 21
+      }
+    ],
+    "restored": true,
+    "proposalVerified": false
+  }
+}
