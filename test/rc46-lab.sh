@@ -7,12 +7,49 @@ empty=$(tmsh -q -c 'cd /;list net vlan recursive;list net self recursive;list lt
 listing=$(tmsh -q -c 'cd /; list recursive') || exit 75
 [[ ! "$listing" =~ /Common/(Drafts/)?(qa_|(qa|site|fixed)\.example\.invalid) ]] || exit 76
 [[ "$listing" != *qa_tenant* && "$listing" != *ASM_qa_* ]] || exit 76
-unset listing
+# Only expose object families on drift. Never transmit configuration bodies.
+summarize(){
+ awk '/^[^ \t}]/ {kind=$1" "$2} {print kind,length($0)}'
+}
+report_delta(){
+ local after
+ after=$(tmsh -q -c 'cd /; list recursive') || return
+ diff <(summarize <<< "$listing") <(summarize <<< "$after") |
+  awk '/^[<>] [a-z-]+ [a-z0-9-]+ [0-9]+$/ {print "DELTA",toupper($2),toupper($3)}' | sort -u | head -8
+}
 tmp=$(mktemp /var/tmp/rc46.XXXXXXXX) || exit 77
 trap 'rm -f -- "$tmp"' EXIT
 baseline(){
  local now
  now=$(tmsh -q -c 'cd /; list recursive' | digest) && [ "$now" = "$(awk '{print $5}' <<< "$first")" ]
+}
+# An asynchronous ASM publish can leave a generated bot profile after
+# deletion. Only repair an exact one-profile delta on this reserved VE.
+reconcile_asm(){
+ local obj name filtered
+ [ -z "$(tmsh -q list asm policy)" ] || return 1
+ for obj in "${objects[@]}"; do
+  [[ "$obj" == 'asm policy /Common/qa_'* ]] || continue
+  name=${obj##*/}
+  [[ "$name" =~ ^qa_[a-zA-Z0-9_]+$ ]] || return 1
+  filtered=$(tmsh -q -c 'cd /; list recursive' | awk -v id="Common/ASM_$name" '
+   $1=="security" && $2=="bot-defense" && $3=="asm-profile" && $4==id { hide=1; n++ }
+   !hide {print}
+   hide && /^}$/ {hide=0}
+   END {if(n!=1 || hide)exit 1}' | digest) || continue
+  [ "$filtered" = "$(awk '{print $5}' <<< "$first")" ] || continue
+  tmsh -q create asm policy "/Common/$name" active blocking-mode enabled policy-builder disabled encoding utf-8 || return 1
+  if ! tmsh -q publish asm policy "/Common/$name"; then
+    tmsh -q delete asm policy "/Common/$name"
+    return 1
+  fi
+  sleep 4
+  tmsh -q delete asm policy "/Common/$name" || return 1
+  sleep 3
+  baseline
+  return
+ done
+ return 1
 }
 cleanup(){
  local obj commands=''
@@ -24,7 +61,7 @@ finish(){
  trap '' HUP INT TERM
  if [ "$loaded" = yes ]; then cleanup || echo "CLEANUP_FAILED $idx"; fi
  rm -f -- "$tmp"
- [ "$(snapshot)" = "$first" ] && echo "RECOVERED $idx" || echo "DRIFT $idx"
+ [ "$(snapshot)" = "$first" ] && echo "RECOVERED $idx" || { report_delta; echo "DRIFT $idx"; }
  exit "$rc"
 }
 exercise(){
@@ -65,7 +102,7 @@ exercise(){
  loaded=no
  if grep -q '^asm policy ' "$tmp"; then
   sleep 2
-  for delay in 1 2 3 5; do baseline && break; sleep "$delay"; done
+  baseline || { sleep 2; baseline || reconcile_asm || exit 89; }
  fi
  baseline || exit 89
  trap 'rm -f -- "$tmp"' EXIT

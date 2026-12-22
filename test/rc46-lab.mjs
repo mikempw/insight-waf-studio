@@ -20,7 +20,7 @@ export async function fixtures(){
  assert.equal(rows.size,442);
  return [...rows.values()];
 }
-export async function exercise(args,modules,indexes){
+export async function exercise(args,modules,indexes,isolated=false){
  assert.match(modules,/^[a-z]+(,[a-z]+)*$/);
  assert.ok(indexes.length&&new Set(indexes).size===indexes.length);
  const rows=await fixtures();
@@ -31,7 +31,11 @@ export async function exercise(args,modules,indexes){
   const {id,text,undo,modules:levels}=rows[i];
   assert.ok(Number.isSafeInteger(i));
   assert.equal(levels,modules);
-  assert.ok(undo?.length&&!/^net /m.test(text));
+  assert.ok(undo?.length);
+  if(/^net /m.test(text)){
+   assert.equal(isolated,true,'Confirm both data adapters are on separate private bridges first');
+   assert.ok([393,394,395].includes(i)&&modules==='asm,gtm,ltm');
+  }
   assert.ok(undo.every(s=>s==='delete auth partition qa_tenant'||/^delete [a-z0-9 -]+ \/Common\/(qa_[a-zA-Z0-9_.-]+|(?:site|qa|fixed)\.example\.invalid)$/.test(s)));
   script+="exercise "+i+" "+id.split('/')[3]+" "+Buffer.from(text).toString('base64')+" "+undo.map(s=>"'"+s.slice(7)+"'").join(' ')+" </dev/null\n";
   expected.push('RESTORED '+i);
@@ -39,10 +43,10 @@ export async function exercise(args,modules,indexes){
  script+='[ "$(snapshot)" = "$first" ] || exit 90\n';
  const r=spawnSync('/usr/bin/ssh',[...args,'bash -s'],{input:script,encoding:'utf8',timeout:3600000,maxBuffer:65536,stdio:['pipe','pipe','inherit']});
  const results=r.stdout.trim().split('\n');
- if(r.status!==0&&results.at(-1)?.startsWith('RECOVERED ')){
+ if(r.status!==0&&/^(RECOVERED|DRIFT) [0-9]+$/.test(results.at(-1))){
   const done=indexes.slice(0,results.filter(s=>s.startsWith('RESTORED ')).length);
   assert.deepEqual(results.slice(0,done.length),expected.slice(0,done.length));
-  console.error('Completed prefix',done.length);
+  console.error('Completed prefix',done.length,results.filter(s=>/^DELTA [A-Z-]+ [A-Z0-9-]+$/.test(s)));
   console.error('exit',r.status,results.at(-1));
   return {result:'INCOMPLETE',rows:done.map(i=>[rows[i].id,rows[i].undo.length])};
  }
