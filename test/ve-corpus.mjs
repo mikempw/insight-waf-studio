@@ -45,6 +45,13 @@ const dnsPins={
   "waf-dns": "c52b4e15b061045c53554a7114effa2d56cc0587f5aff4dbc0f18dddbb2cd54f"
 };
 const usesApm=selection=>selection==='rc38-apm'||selection==='access'||selection==='apm-controls';
+const provisioned=key=>{
+ if(key==='rc41-mixed')return ['apm','asm','ltm'];
+ if(key==='rc41-link')return ['asm','lc','ltm'];
+ if(needsAfm(key))return ['afm','asm','gtm','ltm'];
+ if(needsGtm(key))return ['asm','gtm','ltm'];
+ return [usesApm(key)?'apm':'asm','ltm'];
+};
 const digest=s=>createHash('sha256').update(s).digest('hex');
 const source=readFileSync(new URL('./ve-synthetic.json',import.meta.url),'utf8').replaceAll('\r\n','\n');
 if(digest(source)!=='267cf88eac92231bffd63d0a2cd9d6c587139d9051afc4a9c9a2ccc4eefe422e')throw Error('Review fixture changes first');
@@ -62,6 +69,16 @@ export function dnsFixtures(){
 
 export function selectCases(ltm){
  if(!ltm)return cases;
+ if(ltm==='rc41-primary'||ltm==='rc41-mixed'||ltm==='rc41-link'){
+   const link=ltm==='rc41-link',mixed=ltm==='rc41-mixed';
+   const rows=link?cases.filter(c=>c.module==='lc'&&c.index===2):
+     selectCases('apm-controls').filter(c=>(mixed?[6,8,9,10]:[8,9,10]).includes(c.index));
+   const expected=link?'a70fa31c2dcf192b0299bdaee9a36972f4ff1ce4511efd318134e707bd4165c3':
+     mixed?'2460745efacc3f0dcf9a17190f88751ba7f9db38ad098bad852507becd65fc11':
+     'e55ad8be01af2c4b7fab8f9a99674e9e66f7677a1173079e7161c2dc9da2e10a';
+   if(digest(JSON.stringify(rows))!==expected)throw Error('Review RC41 remedy inputs');
+   return rows;
+ }
  if(ltm==='rc40-platform'){
    if(platformPin!=='59ffa9e811387c98222a8b06ae4d47f2492f3e0a6b687a7e7c4bfab2a00519a6')throw Error('Review rc40-platform fixtures');
    return matrixplatform;
@@ -232,7 +249,7 @@ export function parseCorpus(transcript,ltm=false){
    return {module,index,...hash,exit:Number(rc),status,codes:id?[id]:[]};
  });
  return {result:'OBSERVED',proposalVerified:false,unchanged:true,version:'17.5.1.6',build:'0.0.25',
-   mode:'verify-merge',provisioned:needsAfm(ltm)?['afm','asm','gtm','ltm']:needsGtm(ltm)?['asm','gtm','ltm']:[usesApm(ltm)?'apm':'asm','ltm'],rows};
+   mode:'verify-merge',provisioned:provisioned(ltm),rows};
 }
 
 export function recheck(args,ltm=false){
@@ -242,7 +259,7 @@ export function recheck(args,ltm=false){
 before=$(snapshot) || exit 71
 [[ "$before" == '17.5.1.6 0.0.25 nominal Standalone '* ]] || exit 72
 levels=$(tmsh -q list sys provision level | awk '$1=="sys" && $2=="provision"{k=$3} $1=="level" && $2!="none"{print k,$2}' | sort) || exit 73
-[[ "$levels" == $'${needsAfm(ltm)?'afm nominal\\n':''}${needsGtm(ltm)?'asm nominal\\ngtm':usesApm(ltm)?'apm':'asm'} nominal\\nltm nominal' ]] || exit 74
+[[ "$levels" == $'${provisioned(ltm).map(name=>name+' nominal').join('\\n')}' ]] || exit 74
 ${needsGtm(ltm)?`tmsh -q show sys failover | grep -q '^Failover active' || exit 84
 tmsh -q show sys provision | awk '$1=="gtm" && $2+$3+$4+$5>0 {ok=1} END{exit !ok}' || exit 85
 bigstart status gtmd | grep -q '^gtmd .*run (pid ' || exit 86`:''}

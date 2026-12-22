@@ -20,7 +20,7 @@ export function validateRecord(record,scope){
 }
 
 const identity=r=>[r.version,r.build,[...r.provisioned].sort().join(','),r.sha256??r.templateSha256].join('/');
-export async function refresh(db,onReview){
+export async function refresh(db,onReview,onFixture){
  const worker=read('../public/offline-worker.js');
  const ctx={TextEncoder,TextDecoder,atob,postMessage:r=>ctx.result=r};
  runInNewContext(worker,ctx);
@@ -77,8 +77,24 @@ export async function refresh(db,onReview){
  const fixes=fixed.rows.map((r,i)=>({...r,text:corrections[i].text,suite:'rc30-fixes',
    version:fixed.version,build:fixed.build,provisioned:fixed.provisioned}));
  const campaign=campaignRows(validateRecord);
- const captures=[...campaign.rows,...serviceRows,...fixes,...historicalRows,...controls,...options,...record.rows.map((row,i)=>({...row,suite:'rc30-https',text:matrix[i].text,
+ // RC41 retests add one observation per captured input, even when several
+ // rejections refer to the same corrected payload.
+ const retests=['rc41-primary','rc41-mixed','rc41-link'].flatMap(suite=>{
+   if(!Object.hasOwn(pins,suite)){
+     assert.ok(!db.prepare('SELECT 1 FROM observations WHERE batch=?').get(suite),'Unpinned cached retest '+suite);
+     return [];
+   }
+   const data=JSON.parse(read(suite+'.json'));
+   validateRecord(data,suite);
+   const fixtures=selectCases(suite);
+   return data.rows.map((row,i)=>{
+     assert.equal(row.status,'ACCEPTED',suite+' #'+i+' requires separate remediation');
+     return {...row,text:fixtures[i].text,suite,version:data.version,build:data.build,provisioned:data.provisioned};
+   });
+ });
+ const captures=[...retests,...campaign.rows,...serviceRows,...fixes,...historicalRows,...controls,...options,...record.rows.map((row,i)=>({...row,suite:'rc30-https',text:matrix[i].text,
    version:record.version,build:record.build,provisioned:record.provisioned}))];
+ const verified=new Map();
  for(const [batch,rows] of Object.entries(Object.groupBy(captures,r=>r.suite))){
    checkPin(batch);
    for(const [i,row] of rows.entries()){
@@ -86,11 +102,13 @@ export async function refresh(db,onReview){
      const k=identity(row);
      const sha256=row.sha256??row.templateSha256;
      if(text)assert.equal(hash(text),sha256);
+     if(text)onFixture?.(k,text);
      run('INSERT OR IGNORE INTO cases VALUES (?,?,?,?,?,?)',k,sha256,version,build,row.provisioned.join(','),Number(!!row.templateSha256));
      const observation=[row.module,k,row.status,row.codes.join(',')];
      run('INSERT OR IGNORE INTO observations VALUES (?,?,?,?,?,?)',batch,i,...observation);
      const stored=db.prepare('SELECT label,case_id,status,code FROM observations WHERE batch=? AND ordinal=?').get(batch,i);
      assert.deepEqual(Object.values(stored),observation,'Stored observation changed');
+     if(row.status==='ACCEPTED'&&!verified.has(k))verified.set(k,batch+' #'+i);
      if(batch==='rc30-modes'){
        const values=row.module.split('/').slice(1);
        serviceDimensions.forEach((field,j)=>run('INSERT OR IGNORE INTO dimensions VALUES (?,?,?)',k,field,values[j]));
@@ -120,8 +138,11 @@ export async function refresh(db,onReview){
  }
  db.exec(`CREATE TABLE IF NOT EXISTS alternatives(batch TEXT, ordinal INTEGER, control TEXT REFERENCES cases, evidence TEXT,
    PRIMARY KEY(batch,ordinal), FOREIGN KEY(batch,ordinal) REFERENCES remedies)`);
+ // Refresh derived links on existing databases as well as fresh imports.
+ const link=(...values)=>run(`INSERT INTO remedies VALUES (?,?,?,?,?,?) ON CONFLICT(batch,ordinal)
+   DO UPDATE SET control=excluded.control,reason=excluded.reason,kind=excluded.kind,evidence=excluded.evidence`,...values);
  for(const {suite,i,target,reason,evidence} of campaign.links){
-   run('INSERT OR IGNORE INTO remedies VALUES (?,?,?,?,?,?)',suite,i,identity(target),reason,target.status,evidence);
+   link(suite,i,identity(target),reason,target.status,evidence);
  }
  for(const [i,bad] of serviceRows.entries()){
    if(bad.status==='ACCEPTED')continue;
@@ -134,9 +155,10 @@ export async function refresh(db,onReview){
    assert.equal(proxy.text,bad.text.replace('/Common/fasthttp { }','/Common/tcp { } /Common/http { }'));
    assert.equal(fast.text,bad.text.replace('persist { /Common/source_addr { default yes } } ',''));
    const evidence=c=>c.suite+' #'+fixes.indexOf(c);
-   run('INSERT OR IGNORE INTO remedies VALUES (?,?,?,?,?,?)',bad.suite,i,identity(proxy),
+   link(bad.suite,i,identity(proxy),
      'Keep persistence with TCP and HTTP, or retain FastHTTP without persistence.',proxy.status,evidence(proxy));
-   run('INSERT OR IGNORE INTO alternatives VALUES (?,?,?,?)',bad.suite,i,identity(fast),evidence(fast));
+   run(`INSERT INTO alternatives VALUES (?,?,?,?) ON CONFLICT(batch,ordinal)
+     DO UPDATE SET control=excluded.control,evidence=excluded.evidence`,bad.suite,i,identity(fast),evidence(fast));
  }
  for(let i=0;i<options.length;i+=2){
    const bad=options[i],good=options[i+1];
@@ -144,14 +166,24 @@ export async function refresh(db,onReview){
    assert.equal(good.status,'ACCEPTED');
    const [,key,value]=good.module.split('/');
    assert.equal(bad.text.replace(key+' invalid ',key+' '+value+' '),good.text);
-   run('INSERT OR IGNORE INTO remedies VALUES (?,?,?,?,?,?)',bad.suite,i,identity(good),'Set '+key+' to '+value+'.',good.status,label(good));
+   link(bad.suite,i,identity(good),'Set '+key+' to '+value+'.',good.status,label(good));
  }
  for(const {source,target,reason} of audit){
    const batch=source.suite;
    const i=historicalRows.filter(r=>r.suite===batch).indexOf(source);
-   const k=target?.status==='ACCEPTED'?identity(target):null;
-   if(k)assert.ok(db.prepare("SELECT 1 FROM observations WHERE case_id=? AND status='ACCEPTED'").get(k));
-   run('INSERT OR IGNORE INTO remedies VALUES (?,?,?,?,?,?)',batch,i,k,reason,target?.status??'BLOCKED',target?label(target):null);
+   let k=target?.status==='ACCEPTED'?identity(target):null;
+   let evidence=target?label(target):null;
+   if(k){
+     assert.ok(verified.has(k),'Unverified historical control '+batch+' #'+i);
+     // Keep the audited payload fixed. Prefer an actual acceptance on the
+     // original version, build and provisioning, never a guessed label.
+     const exact=identity({...target,version:source.version,build:source.build,provisioned:source.provisioned});
+     if(exact!==k&&verified.has(exact)){
+       k=exact;
+       evidence=verified.get(k);
+     }
+   }
+   link(batch,i,k,reason,target?.status??'BLOCKED',evidence);
  }
  const all=(sql,...args)=>db.prepare(sql).all(...args);
  const summary=all(`SELECT o.status,r.verdict,r.rollback,count(DISTINCT o.case_id) AS cases FROM observations o LEFT JOIN replay r ON o.case_id=r.case_id AND r.engine=? GROUP BY 1,2,3 ORDER BY 1,2,3`,engine);

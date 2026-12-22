@@ -10,6 +10,9 @@ import {qualify} from './ve-qualification.mjs';
 const [account,host,pins,confirm]=process.argv.slice(2);
 const observe='Observe fixed synthetic verify-merge outcomes on a standalone baseline.';
 const scopes=[
+ ['observe-rc41-primary','observe_rc41_primary',observe,'capture','rc41-primary'],
+ ['observe-rc41-mixed','observe_rc41_mixed',observe,'capture','rc41-mixed'],
+ ['observe-rc41-link','observe_rc41_link',observe,'capture','rc41-link'],
  ['observe-firewall-services','observe_firewall_services',observe,'capture','firewall-services'],
  ['observe-firewall-retests','observe_firewall_retests',observe,'capture','firewall-retests'],
  ['observe-afm-services','observe_afm_services',observe,'capture','afm-services'],

@@ -1,0 +1,47 @@
+{
+  "result": "OBSERVED",
+  "proposalVerified": false,
+  "unchanged": true,
+  "version": "17.5.1.6",
+  "build": "0.0.25",
+  "mode": "verify-merge",
+  "provisioned": [
+    "apm",
+    "asm",
+    "ltm"
+  ],
+  "rows": [
+    {
+      "module": "apm",
+      "index": 6,
+      "sha256": "24cad6c7a236cf21ce1ed5d7ddb020c098f8840473fe42d45ce3687deb718241",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "apm",
+      "index": 8,
+      "sha256": "50b935c266d482df8fa1868121aff27000e5a049d59502adee794f0686283bfc",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "apm",
+      "index": 9,
+      "sha256": "3b899ec6c94c086910a2f05e9e00a30157b5efc02983d053a72a3a6b11e3762c",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "apm",
+      "index": 10,
+      "templateSha256": "b35e398a099b1ddb3bc44e65ccd6a9cbfb82a55bdec3326e238125e0e9307a90",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    }
+  ]
+}
