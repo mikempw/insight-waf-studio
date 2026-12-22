@@ -1,5 +1,7 @@
 # Insight BIG-IP Studio development
 
+**[RC.45 safety restrictions](RC45.md)** supersede earlier write instructions. Production deployment, real fleet staging, direct inactive policy writes and new live source capture are disabled. Preview, simulation, inspection and emergency cleanup remain available.
+
 [RC.44 offline recovery assurance](RC44.md) covers synthetic checkpoint recovery and drift tests across 1,066 recorded VE accepts.
 
 [RC.41 through RC.43](RC43.md) covers two-site DNS failover, combined firewall and WAF enforcement, and how to find the tested remedy for a rejected input.
@@ -26,13 +28,9 @@ If you went Back or refreshed, choose **Resume policy creation** at the top of S
 - Session storage is unencrypted and limited by the browser. Use a private workstation. For long-term recovery choose **Save encrypted copy** or **Save on this browser** at Review. If storage fails, a warning explains that only the current page holds your work. Existing drafts from older releases cannot be recovered after reloading unless saved separately.
 - **Discard draft**, confirmed replacement, **Start over**, signing out or verified inactive creation clears the temporary copy. Sign-in credentials, approval tickets, replay traffic and reports are excluded. A reload never submits a write. Imported policies, examples and XML keep their separate manual save workflow.
 
-## RC.14 · Update and restore inactive policies
+## Inactive policy previews
 
-For an isolated standalone lab, enable ALLOW_INACTIVE_UPDATE=yes and reconnect as a Studio administrator. Choose **Manage BIG-IP policies → Open in editor**, edit the JSON copy, then select **Preview update** at Review. Studio saves the previous version before replacing an inactive, unattached policy. Use **Version history** beside the policy to save a checkpoint, compare or restore a previous version. Read the [WSL upgrade and qualification steps](RC14.md) before enabling writes.
-
-## RC.13.1 · Create a policy directly on BIG-IP
-
-On an isolated standalone VE, enable `ALLOW_INACTIVE_CREATE=yes` when recreating Studio. Choose **Manage BIG-IP policies → Reconnect → Create your first policy**. Go directly from **Protection** to **Review**. Check the exact JSON and device, confirm the name and deploy an inactive policy. No virtual server, pool or replay controller is needed. You can also start with **Create a policy** and connect at Review. The new wizard profile recognizes TMOS 17.5.1.6 build 0.0.25. See the [RC.13.1 upgrade, permissions and verification guide](RC13.md). This opt-in performs a real device import even when Distribution is simulated.
+Administrators can use ALLOW_INACTIVE_UPDATE=yes for update previews, history and private checkpoints, and ALLOW_INACTIVE_CREATE=yes for creation previews. These settings cannot enable device changes. Earlier [update](RC14.md) and [creation](RC13.md) guides describe previous releases.
 
 ## RC.12.1 connection checks
 
@@ -207,11 +205,9 @@ Custom files stay outside the server revision store. Reviewing a workspace plan 
 3. Select a revision and one to ten devices in **Distribution**. The default fleet is simulated. Review the exact staged JSON, target list and digest. Enter the versioned policy name within five minutes and confirm. The approval is single use and bound to the selected revision and inventory. The same operator reviews and stages.
 4. The simulation changes local state only. Real staging, when enabled, imports a new versioned /Common policy sequentially. Studio never calls apply-policy, attaches a virtual server or performs ConfigSync. It stops at the first error. Inspect the device before retrying. A timed-out operation may have completed. Earlier imports and uploaded files may remain.
 
-### Stage a workspace document
+### Preview a workspace document
 
-Choose **Distribution → Current workspace · JSON draft**. Select targets and review the plan. This transmits the current draft to Studio and shows the complete proposed bytes, staged name and SHA-256. Server-side preflight checks run again on confirmation. The short-lived ticket binds the Studio session, source bytes, rendered policy and target set. Staging history stores metadata and hashes. Keep any backups separately.
-
-Workspace staging accepts selected self-contained, recognized policies with an explicit enforcement mode, a supported base template, a simple name, and either no fullPath or a matching /Common path. The new copy gets a versioned name. Both the submitted and rendered document must fit 4 MiB. Uploads use 512 KiB chunks. Staging verifies the complete re-export. Review unknown fields, remote and embedded references, encoded files, other partitions, XML and larger documents manually in the lab. Preflight is conservative and cannot certify arbitrary vendor fields. Never import untrusted policy material. For real lab uploads, both ALLOW_STAGE=yes and ALLOW_WORKSPACE_STAGE=yes must be configured with the inventory overlay. Defaults simulate staging or permit review only.
+Select targets and review the proposed bytes, policy name and digest. Configured inventory is preview-only. Demo inventory supports simulated staging.
 
 ### Optional staging targets
 
@@ -221,9 +217,7 @@ Use isolated lab devices with a compatible TMOS version and WAF license. Review 
 docker compose -f compose.yaml -f compose.lab.yaml up -d
 ```
 
-This starts in review-only mode. For a lab import, set `ALLOW_STAGE=yes` in the Compose environment and recreate the service with the same command. Confirmation is still required. Omit that variable and recreate the service to disable writes. These staging targets and their credentials remain separate from the read-only BIG-IP devices screen.
-
-Staging checks for a collision, uploads the reviewed bytes with Content-Range, requests an ASM import task, polls it, rejects warnings and checks path and enforcement mode on readback. This is not a full semantic comparison. Pagination fails closed. Use exclusive access since the inventory check and import are separate calls. A concurrent writer could cause a collision. Use the device audit trail and the Studio activity log for reconciliation. No automatic cleanup, failover or production rollback is provided.
+The inventory remains review-only even with legacy staging flags enabled.
 
 ## Rust transport self-test
 

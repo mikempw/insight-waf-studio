@@ -1,5 +1,7 @@
 # RC.26 lab readiness
 
+**[RC.45 safety restrictions](../RC45.md)** supersede earlier write instructions. Production deployment, real fleet staging, direct inactive policy writes and new live source capture are disabled. Preview, simulation, inspection and emergency cleanup remain available.
+
 ## Start offline
 
 All examples in this section work without SSH or a BIG-IP. Start in the extracted folder on x86-64 Linux or WSL. Use a new private workspace for real data.
