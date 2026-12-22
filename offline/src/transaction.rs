@@ -519,6 +519,13 @@ fn safe_words(items: &[Tok]) -> bool {
         }
     })
 }
+// RC.52 on 17.5.1.6 build 0.0.25. A missing stanza may also mean
+// an incomplete export. Never infer that restoring defaults deletes it.
+const FIRST_USE: [(&str, &str); 2] = [
+    ("analytics global-settings", "Analytics settings are absent from the baseline. On TMOS 17.5.1.6, restoring off-box defaults after first use left an empty global settings entry."),
+    ("sys provision sslo", "SSLO provisioning is absent from the baseline. On TMOS 17.5.1.6, provisioning interrupted service and returning to none left an empty entry."),
+];
+
 impl<'a> Batch<'a> {
     fn stage(
         &mut self,
@@ -558,6 +565,19 @@ impl<'a> Batch<'a> {
                     | "ltm profile analytics" | "pem policy" | "security anti-fraud profile"
                     | "security dos profile" | "sys url-db url-category"
                     | "security log profile"))) {
+            if release == Some([17, 5, 1, 6]) && action == "modify" {
+                let suffix = |i: usize| words.get(i).map(|token| token.word);
+                let index = match (module, suffix(2), suffix(3)) {
+                    ("analytics", Some("global-settings"), _) => Some(0),
+                    ("sys", Some("provision"), Some("sslo")) => Some(1),
+                    _ => None,
+                };
+                if let Some((key, warning)) = index.map(|i| FIRST_USE[i]) {
+                    if !state.contains_key(key) {
+                        return Err(warning);
+                    }
+                }
+            }
             return Err("Unsupported object type. No command was executed.");
         }
         let name = path(words.get(i).ok_or("Missing object name.")?.word, names)?;
@@ -1179,7 +1199,20 @@ pub(super) fn review(
     } else {
         &out["generated_rollback"]
     };
-    let proven = plan["status"] == "PASS" && plan["matches_baseline"] == true;
+    let mut proven = plan["status"] == "PASS" && plan["matches_baseline"] == true;
+    if complete && release == Some([17, 5, 1, 6]) {
+        for (key, warning) in FIRST_USE {
+            if let Some(obj) = state.get(key).filter(|_| !base.contains_key(key)) {
+                proven = false;
+                if out["status"] == "PASS" {
+                    out["status"] = json!("REVIEW");
+                }
+                out["generated_rollback"] = json!({"status":"NOT_RUN","reason":warning});
+                add_finding(out, json!({"level":"REVIEW","code":"FIRST_USE_RESIDUE",
+                    "source":"candidate","object":key,"line":obj.line,"message":warning}));
+            }
+        }
+    }
     let gate = if !complete {
         "NOT_RUN"
     } else if !required && !supplied {
@@ -1204,5 +1237,34 @@ pub(super) fn review(
     }
     if complete {
         risk::inspect(out, base, state);
+    }
+}
+
+#[test]
+fn first_use_requires_recovery_beyond_default_values() {
+    let base = "sys global-settings { hostname lab.example.invalid }";
+    for (key, body) in [
+        (FIRST_USE[0].0, "offbox-protocol tcp offbox-tcp-addresses { 192.0.2.18 } offbox-tcp-port 514"),
+        (FIRST_USE[1].0, "level nominal"),
+    ] {
+        for strict in [false, true] {
+            let candidate = format!("{key} {{ {body} }}");
+            for mode in ["merge", "compare"] {
+                let r = verify_config(mode, base, &candidate, "", "17.5.1.6", 0, None, strict);
+                assert_eq!(r["rollback_gate"]["status"], "BLOCKED");
+                assert_eq!(r["rollback_gate"]["verified"], false);
+                assert_eq!(r["change_report"]["decision"], "BLOCK");
+                assert!(r["findings"].as_array().unwrap().iter().any(|f| {
+                    f["code"] == "FIRST_USE_RESIDUE" && f["remediation"].is_string()
+                }));
+            }
+            let existing = format!("{base}\n{key} {{ }}");
+            let r = verify_config("merge", &existing, &candidate, "", "17.5.1.6", 0, None, strict);
+            assert!(!r["findings"].as_array().unwrap().iter().any(|f| f["code"] == "FIRST_USE_RESIDUE"));
+            let command = format!("modify /{key} {body}");
+            let r = verify_config("transaction", base, &command, "", "17.5.1.6", 0, None, strict);
+            assert_eq!(r["change_report"]["decision"], "BLOCK");
+            assert!(r["findings"][0]["message"].as_str().unwrap().contains("absent"));
+        }
     }
 }

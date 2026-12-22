@@ -2,6 +2,8 @@
 
 **[RC.45 safety restrictions](RC45.md)** supersede earlier write instructions. Production deployment, real fleet staging, direct inactive policy writes and new live source capture are disabled. Preview, simulation, inspection and emergency cleanup remain available.
 
+RC.53 adds first-use rollback warnings for Analytics and SSLO on TMOS 17.5.1.6. A missing entry may indicate a partial export. Check the full running configuration. Restoring default settings can leave an empty entry, so a matching baseline recovery must be demonstrated separately. Existing entries still require independent verification.
+
 [RC.52 fault qualification](RC52.md) covers interrupted transactions, controller crashes, automatic HA takeover and rolling fleet tests.
 
 [RC.50 and RC.51 recovery qualification](RC50.md) covers authenticated review, journaled failure recovery, a two-device canary and planned HA handoff.

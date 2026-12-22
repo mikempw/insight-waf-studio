@@ -18,6 +18,8 @@ pub(crate) fn explain(f: &mut Value) {
  "ADDRESS_CONFLICT"|"MEMBER_ADDRESS"|"NODE_ADDRESS"|"ADDRESS"=>"Compare the node and member addresses including route domain. Check for duplicate addresses.",
  "ROLLBACK_INCOMPLETE"|"ROLLBACK_REQUIRED"|"UNDO_FAILED"=>"Inspect the residual objects. Restore the original members, settings and references, then replay the full inverse.",
  "UNKNOWN_RD"=>"Load the network companion and verify route-domain IDs and VLAN assignments.",
+ "FIRST_USE_RESIDUE"=>"Check a complete running export. If the entry is absent, rehearse full baseline recovery on a matching isolated VE before considering this change.",
+ "TRANSACTION" if msg.contains("after first use") || msg.contains("SSLO provisioning is absent")=>"This command is unsupported offline. Check the full baseline and rehearse recovery on a matching isolated VE.",
  "TRANSACTION"=>"Inspect this command and earlier edits to the same object. Verify supported syntax and rerun from the original baseline.",
  "DELETIONS"=>"Check the missing declarations against a complete export before accepting removals.",
  "COLLECTION_MERGE"=>"Use explicit TMSH collection actions and verify the resulting member list.",
