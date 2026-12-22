@@ -14,7 +14,7 @@ const {target,version,build,ha,baseline,proposal,inverse,profile,servicePlan,ada
 const applied='1'.repeat(64);
 const records={
   offline:{scope,at:now-4000,status:'PASS',strict:true,rollback:true,unresolved:0},
-  native:{scope,at:now-4000,state:'verified',native:'NATIVE_PASS',agreement:'BOTH_PASS',
+  native:{scope,validationOnly:true,deploymentApproved:false,reviewRequired:false,risk:'READY_FOR_REVIEW',expires:now+60000,at:now-4000,state:'verified',native:'NATIVE_PASS',agreement:'BOTH_PASS',
     unchanged:true,rehearsed:true,profile,proposal,inverse,fullBaseline:baseline},
   recovery:{scope,at:now-4000,method:'live',before:baseline,applied,readback:applied,restored:baseline,
     partialFailureRestored:true,timeoutReconciled:true,serviceAfterApply:'PASS',serviceAfterRestore:'PASS'},

@@ -30,3 +30,6 @@
 !trusted.mjs
 !lab-client.mjs
 !lab-mcp.mjs
+
+!lib/
+!lib/*.mjs
