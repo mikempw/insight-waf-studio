@@ -133,7 +133,7 @@ export function wizard({$,el,api,creation,devices,revisions,signedIn,updating,wo
         }else{
           origin='create';work.clear();go('basics');
         }
-        if(targetId&&!destination?.connected)msg('Your draft is ready. Reconnect to the saved BIG-IP at Review before deploying.');
+        if(targetId&&!destination?.connected)msg('Your draft is ready. Reconnect to the saved BIG-IP at Review for a preview.');
       }finally{resume.disabled=false;resume.textContent='Resume policy creation'}
     },'primary');
     actions.append(resume,button('Discard draft',()=>{
@@ -524,14 +524,14 @@ export function wizard({$,el,api,creation,devices,revisions,signedIn,updating,wo
     if(doc.policy)line(card('Change verification'),'Check this draft with BIG-IP configuration','Use the current policy and optional TMSH commands. No device connection required.',button('Verify changes',()=>$('openVerify').click()));
     const creating=origin==='new'&&!!doc.policy;
     if(creating){
-      heading('Review your new policy','Download the draft or deploy it inactive. No virtual server, pool or replay controller is needed.');
+      heading('Review your new policy','Download your draft or preview it against a connected device. Device writes are disabled.');
       creationCard(doc);
     }else if(connection&&doc.policy){
-      const section=card('Update the connected policy',connection.host+' · '+nameOf(original));
-      if(!updating())section.append(el('p','Updates require a Studio administrator and ALLOW_INACTIVE_UPDATE=yes. You can still download your draft.'));
-      else if(live.active())section.append(el('p','Finish replay and verify cleanup before updating.'));
+      const section=card('Review changes to the connected policy',connection.host+' · '+nameOf(original));
+      if(!updating())section.append(el('p','Update previews require a Studio administrator and ALLOW_INACTIVE_UPDATE=yes. You can still download your draft.'));
+      else if(live.active())section.append(el('p','Finish replay and verify cleanup before previewing.'));
       else if(!diff.length)section.append(el('p','No changes to submit. View saved versions from Manage BIG-IP policies.'));
-      else line(section,'Inactive policies only','Studio checks for attached virtual servers and saves the previous version before replacing it.',
+      else line(section,'Inactive policies only','Studio checks for attached virtual servers. Device writes are disabled.',
         button('Preview update',()=>revisions.open(connection,doc),'primary'));
     }
     const panel=card(nameOf(doc));
@@ -566,7 +566,8 @@ export function wizard({$,el,api,creation,devices,revisions,signedIn,updating,wo
         valid?'Local estimate only. Check possible false positives and lost protection on a sandbox.':
         'Untested draft. Run a comparison before staging.';
       const readiness=creating?panel:card('Readiness for staging',decision);
-      if(!creating&&required())readiness.append(el('p','Fleet staging requires a recent sandbox PASS and verified purge for this draft.'));
+      if(!creating&&!staging())readiness.append(el('p','Fleet preview only. A sandbox pass cannot enable staging.'));
+      else if(!creating&&required())readiness.append(el('p','Fleet staging requires a recent sandbox PASS and verified purge for this draft.'));
       if(valid)line(readiness,'Local impact',report.newBlocks+' potential new blocks · '+report.lostBlocks+' potential protection losses · '+report.review+' unresolved');
       if(remote)line(readiness,'Sandbox impact',remote.cases.filter(x=>x.baseline.decision==='allow'&&x.candidate.decision==='block').length+' newly blocked · '+remote.cases.filter(x=>x.baseline.decision==='block'&&x.candidate.decision==='allow').length+' newly allowed · '+remote.gaps+' capture gaps');
       if(diff.length){
@@ -587,14 +588,14 @@ export function wizard({$,el,api,creation,devices,revisions,signedIn,updating,wo
     nav(()=>go(doc.xml||creating?'protect':'test'));
     footer.append(button('Save on this browser',()=>work.saveLocal()),button('Save encrypted copy',()=>$('checkpoint').click()),button('Download '+(doc.xml?'XML':'JSON'),()=>$('exportDoc').click(),'primary'));
     const more=card('Next steps');
-    if(!destination&&doc.policy&&origin!=='example')line(more,'Optional fleet staging','Select fleet targets and confirm a separate plan. Studio sign-in is required.',button('Review staging',()=>secured(()=>go('stage'))));
+    if(!destination&&doc.policy&&origin!=='example')line(more,'Optional fleet staging','Review a plan or simulate staging on demo targets. Studio sign-in is required.',button('Review staging',()=>secured(()=>go('stage'))));
     line(more,'Work on another policy','Save a copy before you leave this draft.',button('Start over',reset));
   }
   function creationCard(doc){
-    const section=card('Deploy an inactive policy','Create a new policy in /Common. Existing policies and virtual servers stay unchanged.');
+    const section=card('Preview an inactive policy','Review the proposed policy in /Common. Device writes are disabled.');
     const connect=button('Connect to BIG-IP',()=>secured(()=>go('target')));
     if(creation()===false){
-      section.append(ui('p','warn','Direct creation requires a Studio administrator and ALLOW_INACTIVE_CREATE=yes. You can still download this draft.'));
+      section.append(ui('p','warn','Creation preview requires a Studio administrator and ALLOW_INACTIVE_CREATE=yes. You can still download this draft.'));
       return;
     }
     if(targetId&&!devices.connected().some(d=>d.id===targetId)){
@@ -634,7 +635,7 @@ export function wizard({$,el,api,creation,devices,revisions,signedIn,updating,wo
     let plan;
     try{
       plan=await api('bigip/create-preview',input);
-      check(plan.host===device.host&&plan.name===nameOf(doc)&&plan.ticket,'The target or draft changed. Review again.');
+      check(plan.host===device.host&&plan.name===nameOf(doc)&&plan.writeHold,'The target or draft changed. Review again.');
     }catch(e){
       status.textContent=e.message;status.className='bad';cancel.textContent='Close';return;
     }
@@ -645,45 +646,13 @@ export function wizard({$,el,api,creation,devices,revisions,signedIn,updating,wo
     line(details,displayTemplate(doc.policy),describe(modeOf(doc))+' · '+list(doc.policy.urls).length+' paths · '+list(doc.policy.methods).length+' methods');
     const panel=fold(details,'View exact JSON and SHA-256');
     panel.append(el('code',plan.hash),ui('pre','sourceBox',plan.preview));
-    const confirm=field(details,'Type '+plan.name+' to confirm',el('input'));
-    confirm.autocomplete='off';confirm.spellcheck=false;
-    status.textContent='This writes to the connected BIG-IP. Review expires in five minutes. No changes have been made.';
+    status.textContent=plan.writeHold;
+    status.className='warn';
+    cancel.textContent='Close';
     dialog.insertBefore(details,controls);
-    const submit=button('Deploy inactive policy',async()=>{
-      if(submit.disabled)return;
-      check(confirm.value===plan.name&&work.state().doc===doc&&!live.active(),'Review the current policy again.');
-      submit.disabled=cancel.disabled=confirm.disabled=true;
-      dialog.oncancel=e=>e.preventDefault();
-      status.textContent='Importing and verifying the policy. Keep this window open…';
-      let result;
-      try{
-        result=await api('bigip/create-inactive',{...input,ticket:plan.ticket,confirm:confirm.value});
-      }catch(e){
-        result={message:e.message+' Check BIG-IP before trying again.'};
-      }
-      if(!dialog.open)return;
-      dialog.oncancel=null;
-      details.remove();submit.remove();cancel.disabled=false;cancel.textContent='Close';
-      if(!result.verified){
-        title.textContent='Deployment needs review';
-        status.className='bad';status.textContent=result.message;
-        controls.append(button('Refresh policies',()=>{
-          dialog.close();devices.inspectAfterWrite(device.id);go('device');
-        }));
-        return;
-      }
-      title.textContent='Inactive policy verified';
-      status.className='verified';
-      status.textContent=result.fullPath+' · No virtual servers attached. Studio verified the settings you submitted against a fresh export.';
-      clearDraft();devices.created(result);
-      controls.append(button('View policies',()=>{dialog.close();go('device')},'primary'));
-    },'primary');
-    submit.disabled=true;
-    confirm.oninput=()=>{submit.disabled=confirm.value!==plan.name};
-    controls.append(submit);
   }
   function stage(){
-    heading('Review staging targets',staging()?'Choose simulated targets to rehearse distribution. No BIG-IP will be contacted.':'Choose configured lab targets. A staged copy is separate from your active policy.');
+    heading('Review staging targets',staging()?'Choose simulated targets to rehearse distribution. No BIG-IP will be contacted.':'Choose configured targets for preview only. Real staging is disabled.');
     invalidate();$('revision').value='workspace';
     for(const input of $('devices').querySelectorAll('input'))input.checked=false;
     nav(()=>{invalidate();go('review')});
@@ -720,7 +689,7 @@ export function wizard({$,el,api,creation,devices,revisions,signedIn,updating,wo
       heading('Choose a BIG-IP for '+nameOf(work.state().doc),'Connect to the management interface, then choose Use this BIG-IP to return to Review. No policy will be written yet.');
       nav(()=>go('review'));
     }else if(to==='device'){
-      heading('Choose or create a BIG-IP policy','Connect to read an existing policy or create a new inactive policy on this device.');
+      heading('Choose or create a BIG-IP policy','Connect to read an existing policy or draft a new policy locally.');
       nav(()=>go('start'));
     }else ({start,basics,protect:protection,test,review,stage})[to]();
     if(to==='review')saveDraft('review');

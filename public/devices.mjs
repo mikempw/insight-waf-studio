@@ -145,8 +145,8 @@ export function devices({$,el,api,download,openCopy,canReplace,create,revisions,
   function creationOptions(d){
     $('sourceNewTitle').textContent=pickDraftTarget?'Return to your draft':rows.length?'Add an inactive policy':'No policies visible to this account';
     $('sourceNew').textContent=pickDraftTarget?'Use this BIG-IP':rows.length?'Create a policy':'Create your first policy';
-    $('sourceNewHint').textContent=!creation()?'Draft locally. Direct creation requires a Studio administrator and ALLOW_INACTIVE_CREATE=yes.':
-      pickDraftTarget?'Review your draft for '+d.name+' before confirming any changes.':
+    $('sourceNewHint').textContent=!creation()?'Draft locally. Device writes are disabled. Creation preview requires a Studio administrator and ALLOW_INACTIVE_CREATE=yes.':
+      pickDraftTarget?'Review your draft for '+d.name+' without changing the device.':
       'Start from a template. No virtual server, pool or replay controller required.';
   }
   function show(d,items){

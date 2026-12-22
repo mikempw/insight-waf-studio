@@ -290,6 +290,13 @@ pub(crate) fn route(app: &Arc<App>, req: &net::Request) -> Result<(u16, &'static
             .path
             .strip_prefix("/api/")
             .ok_or_else(|| anyhow::anyhow!("Unknown route"))?;
+        // Capture creates resources and attaches a rule to the source virtual.
+        // Block before queuing work or resetting an emergency stop. Existing
+        // capture cleanup and recovery must remain reachable.
+        ensure!(
+            !matches!(action, "start" | "guided-start") || app.demo(),
+            "Live source capture requires verified rollback before attachment"
+        );
         if matches!(action, "guided-preflight" | "ve-preview") {
             ensure!(!app.busy.swap(true, Ordering::SeqCst), "Operation pending");
             struct Guard<'a>(&'a App);
@@ -417,6 +424,50 @@ pub(crate) fn route(app: &Arc<App>, req: &net::Request) -> Result<(u16, &'static
         }
     };
     Ok((200, "application/json", serde_json::to_vec(&output)?))
+}
+
+#[test]
+fn block_live_capture_before_queuing_but_allow_cleanup_and_demo() {
+    for mode in ["live", "demo", "unknown"] {
+        let app = Arc::new(App::new(
+            json!({"mode":mode,"guided_replay":true}),
+            Default::default(),
+            "fixture".into(),
+        ));
+        app.emergency.store(true, Ordering::SeqCst);
+        // A busy sentinel lets us check dispatch eligibility without actually
+        // starting a worker, including for cleanup and recovery.
+        for op in [
+            "start",
+            "guided-start",
+            "stop",
+            "guided-stop",
+            "recover",
+            "guided-recover",
+        ] {
+            let request = net::Request {
+                method: "POST".into(),
+                path: format!("/api/{op}"),
+                headers: json!([
+                    ["Content-Type", "application/json"],
+                    ["Authorization", "Bearer fixture"]
+                ]),
+                body: zeroize::Zeroizing::new(br#"{"mode":"demo","verified":true}"#.to_vec()),
+            };
+            let held = mode != "demo" && matches!(op, "start" | "guided-start");
+            app.busy.store(!held, Ordering::SeqCst);
+            let error = route(&app, &request).unwrap_err();
+            if held {
+                assert!(error.to_string().contains("requires verified rollback"));
+            } else {
+                assert_eq!(error.to_string(), "Operation already running");
+            }
+            assert_eq!(app.busy.load(Ordering::SeqCst), !held);
+            assert!(app.pending_job.lock().unwrap().is_none());
+            assert!(app.emergency.load(Ordering::SeqCst));
+            assert_eq!(app.status.lock().unwrap()["state"], "idle");
+        }
+    }
 }
 
 #[cfg(test)]

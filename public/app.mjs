@@ -74,7 +74,7 @@ async function api(path,obj={},operator=''){
 }
 async function refresh(){
   state=await api('state');
-  $('status').textContent=state.demo?'Signed in':state.enabled?'Device staging':'Review only';
+  $('status').textContent=state.demo?'Signed in':'Review only';
   $('access').textContent='Sign out';
   const identity=state.identity;
   $('openReports').hidden=!identity?.audit;
@@ -239,11 +239,8 @@ const work=workspace({$,el,msg,tab,download,metrics,builder:()=>pretty(compile(c
 const traffic=playback({$,el,download,work,metrics});
 const ve=provision({$,el,api,secured});
 const live=liveReplay({$,el,work,api,secured,download});
-const revisions=revisionDialog({api,el,live,work,done:result=>{
-  browserDevices.created(result,true);
-  guide.viewPolicies();
-}});
-const browserDevices=devices({$,el,api,download,revisions,updating:()=>state?.allowUpdate,creation:()=>state?.allowCreate,
+const revisions=revisionDialog({api,el,live,work});
+const browserDevices=devices({$,el,api,download,revisions,updating:()=>state?.previewUpdate,creation:()=>state?.previewCreate,
   create:d=>guide.create(d),canReplace:work.permit,openCopy(raw,label,connection){
   work.open(raw,label,raw,false,false,connection);
   msg('Opened a local copy from '+label+'. Edits do not change BIG-IP.');
@@ -331,8 +328,7 @@ function invalidate(){
 }
 function fleet(){
   invalidate();
-  $('fleetMode').textContent=state.demo?'Simulated fleet. No network calls to BIG-IP.':state.enabled?
-    'Live staging enabled. Imports a new policy without attachment or activation.':'Review only. Device writes disabled.';
+  $('fleetMode').textContent=state.demo?'Simulated fleet. No network calls to BIG-IP.':state.writeHold||'Review only. Device writes disabled.';
   $('revision').replaceChildren();$('devices').replaceChildren();$('activity').replaceChildren();
   for(const v of state.versions)$('revision').add(new Option(v.doc.policy.name+' · v'+v.n+' · '+v.doc.policy.enforcementMode,v.id));
   $('revision').add(new Option('Current workspace · JSON draft','workspace'));
@@ -358,16 +354,19 @@ click('plan',async()=>{
   check(ids.length,'Select a target device.');
   const p=full?await api('work-plan',{ids,raw:work.pair()[1]}):await api('plan',{ids,id});
   if(epoch!==planEpoch)return;
-  plan={...p,id,full,enabled:full?state.workEnabled:state.enabled};
+  plan={...p,id,full,enabled:p.demo&&state.demo&&(full?state.workEnabled:state.enabled)};
   $('targetSummary').textContent=p.name+' → '+p.ids.join(', ')+' · SHA-256 '+p.hash;
   if(p.profiles?.length)$('targetSummary').textContent+=' · '+p.profiles.map(x=>'TMOS '+x.version+' build '+x.build+' · '+(x.schema.length===64?'schema '+x.schema.slice(0,12):x.schema)).join(' / ');
   if(p.findings?.length)$('targetSummary').textContent+=' · Review '+p.findings.length+' workspace findings.';
+  if(!p.demo)$('targetSummary').textContent+=' '+state.writeHold;
+  $('confirm').disabled=!p.demo;
   $('payload').textContent=p.preview??pretty(p.doc);$('review').hidden=false;
-  $('stage').textContent=p.demo?'Simulate staging':plan.enabled?'Stage on devices':'Staging disabled';
+  $('stage').textContent=p.demo?'Simulate staging':'Staging disabled';
   $('review').scrollIntoView({block:'nearest'});
 });
 $('confirm').oninput=()=>{$('stage').disabled=!plan?.enabled||$('confirm').value!==plan?.name};
 click('stage',async()=>{
+  check(state.demo&&plan?.demo&&plan.enabled,'Device writes disabled.');
   const {ticket,id,ids,full}=plan;
   const confirm=$('confirm').value;invalidate();
   const r=full?await api('work-stage',{ticket,ids,confirm,raw:work.pair()[1]}):await api('stage',{ticket,id,ids,confirm});await refresh();
@@ -376,7 +375,7 @@ click('stage',async()=>{
 const cves=cveReview({$,el,api,secured,download,work,role:()=>state?.identity?.role,canEdit:()=>!live.active(),
   reviewDraft:()=>guide.reviewDraft()});
 const setup=firstRun({$,el,api,secured,download});
-const guide=wizard({$,el,api,revisions,signedIn:()=>!!session,updating:()=>state?.allowUpdate,creation:()=>state?.allowCreate,devices:browserDevices,work,traffic,live,show,secured,msg,invalidate,staging:()=>state?.demo,required:()=>state?.requireTest});
+const guide=wizard({$,el,api,revisions,signedIn:()=>!!session,updating:()=>state?.previewUpdate,creation:()=>state?.previewCreate,devices:browserDevices,work,traffic,live,show,secured,msg,invalidate,staging:()=>state?.demo,required:()=>state?.requireTest});
 const verifier=verification({$,work,download,api,secured,host:()=>state?.verifyHost});
 const changeFlow=changeWizard({$,el,work,verifier,download});
 load(defaults());guide.start();

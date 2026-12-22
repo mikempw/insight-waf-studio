@@ -43,7 +43,7 @@
       </button>
       <button id="chooseDevice" class="pick">
         <span class="pickIcon"><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="7" rx="2"/><rect x="3" y="14" width="18" height="7" rx="2"/><path d="M7 6.5h1m-1 11h1M16 6.5h1m-1 11h1"/></svg></span>
-        <span><b>Manage BIG-IP policies</b><span>Create, edit or restore an inactive policy on a connected device.</span></span>
+        <span><b>Manage BIG-IP policies</b><span>Draft, compare or preview policies without changing the connected device.</span></span>
         <span class="pickArrow" aria-hidden="true">→</span>
       </button>
       <button id="chooseTest" class="pick">
@@ -119,7 +119,7 @@
 <button id="addSource">+ Add BIG-IP</button>
 </div>
 <div class="panel"><h2>Connected policies</h2>
-<p>Reading and editing a copy leaves the original unchanged. Creating, updating or restoring an inactive policy requires a separate preview and confirmation. Studio never attaches it to a virtual server.</p>
+<p>Reading and editing a copy leaves the original unchanged. Inactive policy creation, updates and restores are preview only. Device writes are disabled.</p>
 <p>Distribution uses a separate target inventory. Choose declarative JSON for guided policy editing and local replay.</p></div>
 </aside>
 <div>

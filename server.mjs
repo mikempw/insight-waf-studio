@@ -13,7 +13,7 @@ import http from 'node:http';
 import {randomBytes,randomUUID} from 'node:crypto';
 import {readFileSync,existsSync,mkdirSync,renameSync,writeFileSync,rmSync,fsyncSync,openSync,closeSync} from 'node:fs';
 import {check,compile,fromJSON} from './public/policy.mjs';
-import {inventory,plan,stage,transport,sha,render,workspaceRecord} from './fleet.mjs';
+import {inventory,plan,transport,sha,render,workspaceRecord} from './fleet.mjs';
 import {runDemo} from './lab.mjs';
 
 const env=process.env;
@@ -22,12 +22,11 @@ const port=Number(env.PORT||8080);
 const hosts=new Set(['localhost','127.0.0.1','[::1]'].map(x=>x+':'+port));
 const devices=inventory(env.INVENTORY);
 const demo=!env.INVENTORY;
-const enabled=demo || env.ALLOW_STAGE==='yes';
+const writeHold='Device writes disabled. Preview only until MCPD verification, rollback and post-change checks are independently validated.';
 check(['yes','no','auto'].includes(env.REQUIRE_SANDBOX_PASS??'auto'),'Invalid sandbox test requirement.');
-const requireTest=env.REQUIRE_SANDBOX_PASS==='yes'||(!demo&&env.REQUIRE_SANDBOX_PASS!=='no');
+const requireTest=!demo||env.REQUIRE_SANDBOX_PASS==='yes';
 const allowUpdate=env.ALLOW_INACTIVE_UPDATE==='yes';
 const allowCreate=env.ALLOW_INACTIVE_CREATE==='yes';
-const workEnabled=demo || (enabled && env.ALLOW_WORKSPACE_STAGE==='yes');
 check(demo || access.enterprise || env.TOKEN_FILE,'Configured devices require authentication');
 const sessionMinutes=Number(env.SESSION_MINUTES??480);
 check(Number.isInteger(sessionMinutes)&&sessionMinutes>=5&&sessionMinutes<=480,'Choose a session length between 5 and 480 minutes.');
@@ -103,7 +102,9 @@ function state({user,role}){
   const stageAllowed=allowed(role,'stage');
   const identity={user,role,mode:access.mode,audit:allowed(role,'audit/report')};
   if(role==='auditor')return {identity,demo,enabled:false,workEnabled:false,versions:[],activity:[],devices:[]};
-  return {identity,demo,verifyHost:role==='admin'?trusted.host:null,allowUpdate:allowUpdate&&role==='admin',allowCreate:allowCreate&&allowed(role,'bigip/create-inactive'),requireTest,approvedHosts:role==='admin'?management?.map(t=>t.host)??[]:[],enabled:enabled&&stageAllowed,workEnabled:workEnabled&&stageAllowed,staging,testing,versions:db.versions,activity:db.activity,
+  return {identity,demo,verifyHost:role==='admin'?trusted.host:null,allowUpdate:false,allowCreate:false,writeHold,
+    previewCreate:allowCreate&&allowed(role,'bigip/create-preview'),previewUpdate:allowUpdate&&allowed(role,'bigip/update-preview'),
+    requireTest,approvedHosts:role==='admin'?management?.map(t=>t.host)??[]:[],enabled:demo&&stageAllowed,workEnabled:demo&&stageAllowed,staging,testing,versions:db.versions,activity:db.activity,
     devices:devices.map(({id,host,site,group})=>({id,host,site,group,current:demo?db.simulated[id]:undefined}))};
 }
 function reviewDigest(){
@@ -151,19 +152,27 @@ async function action(path,b,owner,who) {
     check(owner && validSession(owner),'Sign in to Studio to manage device connections.');
     const op=path.slice('/api/bigip/'.length);
     check(!access.enterprise||!['connect','probe'].includes(op)||env.MANAGEMENT_FILE,'Configure the approved management inventory before connecting.');
-    const updating=['history','checkpoint','update-preview','update-inactive'].includes(op);
-    if(updating||op==='create-preview'||op==='create-inactive'){
-      if(updating)check(revisions,'Inactive updates are disabled. Set ALLOW_INACTIVE_UPDATE=yes and recreate Studio.');
-      else check(allowCreate,'Inactive creation is disabled. Set ALLOW_INACTIVE_CREATE=yes and recreate Studio.');
+    const updating=['history','checkpoint','update-preview'].includes(op);
+    if(updating||op==='create-preview'){
+      if(updating)check(revisions,'Update previews are disabled. Set ALLOW_INACTIVE_UPDATE=yes and recreate Studio.');
+      else check(allowCreate,'Creation previews are disabled. Set ALLOW_INACTIVE_CREATE=yes and recreate Studio.');
       check(sessions.get(owner)===who&&who.role==='admin','Sign in with an administrator session.');
       check(!staging&&!testing,'Wait for the current operation to finish.');
-      // Direct writes are limited to inactive policies. Replay proof
-      // remains a fleet staging requirement, independent of this opt-in.
       const valid=()=>validSession(owner)&&!storageFailed&&audit.healthy();
       staging=true;
       try{
         const result=await sourceDevices.action(op,b,owner,valid,
-          context=>updating?manageInactive(context,b,op,revisions,who.user):createInactive(context,b,op==='create-preview'));
+          async context=>{
+            const review=await (updating?manageInactive(context,b,op,revisions,who.user):createInactive(context,b,true));
+            if(op.endsWith('-preview')){
+              delete context.session.creation;
+              delete context.session.replacement;
+              delete review.ticket;
+              delete review.until;
+              review.writeHold=writeHold;
+            }
+            return review;
+          });
         return {...result,sources:sourceDevices.summaries(owner)};
       }finally{staging=false}
     }
@@ -208,13 +217,17 @@ async function action(path,b,owner,who) {
       check(validSession(owner),'Session expired.');
       profiles.push(await stagingTarget(transport(devices.find(t=>t.id===id)),p.doc));
     }
+    if(!demo){
+      const {approval,...preview}=p;
+      return {...preview,profiles,writeHold,preview:render(p.doc),findings:rec.findings};
+    }
     const ticket=randomUUID();
     if(approvals.size>=100) approvals.delete(approvals.keys().next().value);
     approvals.set(ticket,{owner,profiles,approval:p.approval,until:Date.now()+300000});
     if(workspace)return {profiles,name:p.name,ids:p.ids,ticket,demo:p.demo,hash:p.hash,preview:render(p.doc),findings:rec.findings};
     return {...p,ticket,profiles};
   }
-  check((workspace?workEnabled:enabled) && !staging,'Staging is disabled or already running.');
+  check(demo&&p.demo&&!staging,'Staging is disabled or already running.');
   const approved=approvals.get(b.ticket);
   approvals.delete(b.ticket);
   check(approved?.approval===p.approval && approved.owner===owner && approved.until>Date.now() && b.confirm===p.name,
@@ -230,20 +243,9 @@ async function action(path,b,owner,who) {
     for(const device of p.ids){
       if(access.enterprise)check(validSession(owner),'Session expired. Review target state.');
       check(audit.healthy()&&!storageFailed,'Storage unavailable. Check target state.');
-      const t=devices.find(x=>x.id===device);
-      const row={device,name:p.name,hash:p.hash,id:rec.id,demo};
-      let status='Simulated';
-      if(!demo){
-        log({...row,status:'Import requested'});
-        try {
-          await stage(p,transport(t),undefined,approved.profiles[p.ids.indexOf(device)],()=>validSession(owner)&&audit.healthy()&&!storageFailed);
-          status='Staged';
-        }
-        catch {status='Check device'}
-      }
-      log({...row,status});
+      const status='Simulated';
+      log({device,name:p.name,hash:p.hash,id:rec.id,demo,status});
       results.push({device,status});
-      if(status==='Check device') break;
     }
     return {results,hash:p.hash};
   } finally {staging=false}
@@ -315,6 +317,9 @@ const server=http.createServer(async(req,res)=>{
       who=current;
     }else if(!validSession(owner)||!access.bound(req,who))return deny(401,'Session expired.');
     if(!allowed(who.role,op,body))return deny(403,'Your Studio role does not allow this action.');
+    // No legacy flag, approval ticket or client assertion authorizes a device write.
+    if(['bigip/create-inactive','bigip/update-inactive'].includes(op)||
+       (!demo&&['stage','work-stage'].includes(op)))return deny(400,writeHold);
     if(op==='session'){
       for(const id of sessions.keys())if(!validSession(id))revoke(id);
       const own=[...sessions].filter(([,s])=>s.user===who.user);
@@ -366,6 +371,6 @@ server.maxConnections=64;
 server.maxRequestsPerSocket=250;
 server.keepAliveTimeout=5000;
 server.listen(port,env.BIND||'127.0.0.1',()=>{
-  console.log('Insight BIG-IP Studio • http://localhost:'+port+' • '+(demo?'simulated fleet':enabled?'device staging enabled':'review only'));
+  console.log('Insight BIG-IP Studio • http://localhost:'+port+' • '+(demo?'simulated fleet':'review only'));
   if(access.temporary) console.log('Temporary operator token: '+access.temporary);
 });
