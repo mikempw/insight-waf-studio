@@ -94,3 +94,28 @@ test('competing sessions cannot double-apply, and expired approval allows only a
   assert.deepEqual(job.writes,restoring?['apply','inverse']:['apply']);
  }
 });
+
+import {crashTrial} from './rc52-supervisor.mjs';
+test('controller death leaves quarantine while lab supervisor independently restores',async t=>{
+ const dir=mkdtempSync(join(tmpdir(),'dispatch-crash-')),db=join(dir,'journal.sqlite');
+ const journal=openJournal(db),at=Date.now(),expires=at+60000;
+ t.after(()=>{journal.close();rmSync(dir,{recursive:true,force:true})});
+ const receipt={...plan,scope,fullBaseline:plan.baseline,at,expires,strict:true,
+  state:'verified',native:'NATIVE_PASS',risk:'READY_FOR_REVIEW',agreement:'BOTH_PASS',
+  unchanged:true,rollback:true,unresolved:0,rehearsed:true,validationOnly:true,
+  reviewRequired:false,deploymentApproved:false};
+ journal.approve(plan,'reviewer',expires);
+ let edited=false;
+ const writes=[];
+ const trial=await crashTrial({plan,receipt,journal},{
+  inspect:()=>({running:edited?plan.expected:plan.baseline,profile:edited?plan.postProfile:plan.profile,
+   ready:true,active:true,settled:true,version:plan.version,build:plan.build,ha:plan.ha}),
+  probe:()=>({status:'PASS',servicePlan:plan.servicePlan,required:16,passed:16,failedAttempts:0}),
+  apply(){writes.push('apply');edited=true;return {status:'CONFIRMED'}},
+  inverse(){writes.push('inverse');edited=false;return {status:'CONFIRMED'}}
+ },db);
+ assert.equal(trial.status,'QUARANTINED');
+ assert.deepEqual(writes,['apply','inverse']);
+ assert.equal(edited,false);
+ assert.equal(journal.pending()[0].state,'QUARANTINED');
+});

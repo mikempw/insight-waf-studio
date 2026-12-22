@@ -16,7 +16,7 @@ import {rehearse} from '../lib/rehearsal.mjs';
 const sha=s=>createHash('sha256').update(s).digest('hex');
 const quote=s=>"'"+s.replaceAll("'","'\\''")+"'";
 const read=s=>readFileSync(new URL(s,import.meta.url),'utf8').replaceAll('\r\n','\n');
-const scenarios=['normal','failure','disconnect','staged','submit'];
+const scenarios=['crash','normal','failure','disconnect','staged','submit'];
 const modules={s49:'asm,ltm',s50:'apm,ltm'};
 export function script(site){
  assert.ok(Object.hasOwn(modules,site));
@@ -129,7 +129,9 @@ async function exercise(args,clientArgs,site,dir,scenario,group){
  assert.match(dir,/^\/tmp\/[a-zA-Z0-9_.-]+$/);
  const st=statSync(dir);
  assert.ok(st.isDirectory()&&st.uid===process.getuid()&&(st.mode&0o077)===0);
- const journal=openJournal(dir+'/rc50.sqlite');
+ const crash=scenario==='crash';
+ const db=dir+'/rc50.sqlite';
+ const journal=openJournal(db);
  const target=sha(args.at(-1).split('@').at(-1)),program=script(site);
  const reservation='/tmp/studio-rc50-'+target;
  assert.ok(!journal.pending().some(r=>r.target===target));
@@ -160,14 +162,14 @@ async function exercise(args,clientArgs,site,dir,scenario,group){
    proposal:sha(change),inverse:sha(inverse),servicePlan:sha(JSON.stringify([site,exportHash,path,'A','B','A',16])),
    adapter:sha(JSON.stringify([program,...['rc50-journal.mjs','../lib/pool-session.mjs',
     '../lib/approval-inbox.mjs','../lib/execution-journal.mjs','../lib/rehearsal.mjs',
-    '../lib/rc47-readiness.mjs'].map(read)])),probeCount:16};
+    '../lib/rc47-readiness.mjs',...(crash?['rc52-supervisor.mjs','rc52-worker.mjs']:[])].map(read)])),probeCount:16};
   const scope=readinessScope(plan);
   const proof={...plan,scope,at,expires:at+300000,strict:true,rollback:true,unresolved:0,
    fullBaseline:baseline,validationOnly:true,deploymentApproved:false,reviewRequired:false,
    risk:'READY_FOR_REVIEW',state:'verified',native:'NATIVE_PASS',agreement:'BOTH_PASS',rehearsed:true,unchanged:true};
   const samples={};
   let disconnected=false;
-  const session=poolSession(plan,{
+  const transport={
    async inspect(){
     const raw=await ask('INSPECT');
     assert.match(raw,/^STATE 17\.5\.1\.6 0\.0\.25 nominal Standalone( [a-f0-9]{64}){3}$/);
@@ -198,13 +200,14 @@ async function exercise(args,clientArgs,site,dir,scenario,group){
     assert.equal(await ask('INVERSE'),'REVERTED');
     return {status:'CONFIRMED'};
    }
-  },{journal});
+  };
+  const session=poolSession(plan,transport,{journal});
   const inbox=createApprovalInbox({journal});
   const author={user:plan.author,role:'operator'};
   assert.equal(inbox.submit(author,plan,proof),scope);
   inbox.approve({user:'fixture-reviewer',role:'admin'},{scope});
   const job={...inbox.take(author,scope),session};
-  const outcome=group?await group(job,async()=>{
+  const outcome=crash?await (await import('./rc52-supervisor.mjs')).crashTrial(job,transport,db):group?await group(job,async()=>{
    const view=await ask('INSPECT');
    assert.equal(view,['STATE',version,build,level,ha,expected,after,net].join(' '));
    const live=http(clientArgs,site,path);
@@ -213,17 +216,17 @@ async function exercise(args,clientArgs,site,dir,scenario,group){
   }):await rehearse(job);
   const events=journal.history(scope).map(e=>e.event);
   console.error(outcome.status,samples,events);
-  assert.equal(outcome.status,scenario==='normal'&&!group?.expectFailure?'REHEARSED':'RECOVERED_FAILURE');
+  assert.equal(outcome.status,crash?'QUARANTINED':scenario==='normal'&&!group?.expectFailure?'REHEARSED':'RECOVERED_FAILURE');
   assert.equal(samples.baseline,'A'.repeat(16));
   assert.equal(samples.restored,'A'.repeat(16));
   console.error('transport interrupted',disconnected);assert.equal(disconnected,['staged','submit','disconnect'].includes(scenario));
-  assert.equal(samples.changed,disconnected?undefined:(scenario==='normal'?'B':'X').repeat(16));
-  assert.deepEqual(events,['APPROVED','STARTED','APPLYING',...(scenario==='staged'||scenario==='submit'&&!events.includes('APPLIED')?[]:['APPLIED']),...(scenario==='normal'?['PROBED']:[]),'RESTORING','RESTORED',outcome.status==='REHEARSED'?'VERIFIED':'RECOVERED_FAILURE']);
+  assert.equal(samples.changed,disconnected?undefined:(crash||scenario==='normal'?'B':'X').repeat(16));
+  assert.deepEqual(events,crash?['APPROVED','STARTED','APPLYING','QUARANTINED']:['APPROVED','STARTED','APPLYING',...(scenario==='staged'||scenario==='submit'&&!events.includes('APPLIED')?[]:['APPLIED']),...(scenario==='normal'?['PROBED']:[]),'RESTORING','RESTORED',outcome.status==='REHEARSED'?'VERIFIED':'RECOVERED_FAILURE']);
   closing=true;
   assert.equal(await ask('CLOSE'),'RESTORED');
   assert.equal((await closed)[0],0);
   rmdirSync(reservation);
-  return {result:'OBSERVED',rows:[{version,build,modules:modules[site],scenario,samples,events,restored:true,
+  return {result:crash?'HOLD':'OBSERVED',rows:[{version,build,modules:modules[site],scenario,samples,events,restored:true,
    result:outcome.status,approval:'fixture-only',deploymentEnabled:false}]};
  }finally{
   if(!closing)proc.stdin.end();
