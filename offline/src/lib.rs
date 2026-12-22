@@ -21,6 +21,7 @@ pub use lab::{dispatch, job};
 mod listeners;
 mod parser;
 mod provisioning;
+pub mod rehearsal;
 mod risk;
 mod topology;
 mod transaction;
