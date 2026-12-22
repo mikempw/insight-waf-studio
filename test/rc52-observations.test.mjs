@@ -21,3 +21,23 @@ test('retained fault and positive controls on the journal-bound session',()=>{
     'RESTORING','RESTORED',good?'VERIFIED':'RECOVERED_FAILURE']);
  }
 });
+
+test('two-node outage converged before planned recovery on the other device',()=>{
+ const phases=live.ha.phases;
+ assert.deepEqual(phases.map(x=>x.phase),['empty','before','changed','failback','switched','restored','clean']);
+ const [empty,before,changed,failback,switched,restored,clean]=phases;
+ for(const [i,p] of phases.entries()){
+  assert.equal(p.matched,true);
+  assert.equal(p.deploymentEnabled,false);
+  assert.deepEqual(p.roles,i<4?['standby','active']:['active','standby']);
+  assert.equal(p.local.length,2);
+ }
+ assert.deepEqual(empty.local,clean.local);
+ assert.notEqual(before.digest,changed.digest);
+ assert.deepEqual(before.local,restored.local);
+ for(const p of [before,restored])assert.equal(p.samples,'A'.repeat(16));
+ for(const p of [changed,failback,switched]){
+  assert.equal(p.samples,'B'.repeat(16));
+  assert.deepEqual(p.local,changed.local);
+ }
+});

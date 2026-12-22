@@ -129,3 +129,22 @@ test('negative or regressing controller time at approval cannot admit the rollou
  assert.equal(r.status,'BLOCKED');
  assert.deepEqual(r.applied,[]);
 });
+
+import live from './rc52-live.json' with {type:'json'};
+test('observed automatic failover gaps and transient dual-active state must stop expansion',async()=>{
+ const {duringPause,resumeRoles}=live.ha;
+ const missed=[...duringPause].filter(x=>x==='X').length;
+ assert.equal(missed,5);
+ assert.equal(duringPause,'X'.repeat(5)+'B'.repeat(27));
+ assert.deepEqual(resumeRoles,['active','active']);
+ for(const dual of [false,true]){
+  const r=await run(3,(q,d)=>{
+   if(q.phase==='POSTCHANGE'&&q.group==='group-0'){
+    if(dual)d.peers.forEach((peer,i)=>peer.role=resumeRoles[i]);
+    else d.service.failedAttempts=missed;
+   }
+  });
+  assert.equal(r.status,dual?'QUARANTINED':'RECOVERED_FAILURE');
+  assert.ok(!r.applied.includes('group-1'));
+ }
+});

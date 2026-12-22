@@ -70,5 +70,143 @@
       "approval": "fixture-only",
       "deploymentEnabled": false
     }
-  ]
+  ],
+  "ha": {
+    "version": "17.5.1.6",
+    "build": "0.0.25",
+    "modules": "ltm",
+    "duringPause": "XXXXXBBBBBBBBBBBBBBBBBBBBBBBBBBB",
+    "resumeRoles": [
+      "active",
+      "active"
+    ],
+    "heartbeatGapSeconds": 9.5,
+    "timeoutSeconds": 3.1,
+    "phases": [
+      {
+        "phase": "empty",
+        "result": "OBSERVED",
+        "action": "inspect",
+        "which": "1",
+        "deploymentEnabled": false,
+        "roles": [
+          "standby",
+          "active"
+        ],
+        "matched": true,
+        "local": [
+          "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        ],
+        "digest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      {
+        "phase": "before",
+        "result": "OBSERVED",
+        "action": "inspect",
+        "which": "1",
+        "deploymentEnabled": false,
+        "roles": [
+          "standby",
+          "active"
+        ],
+        "matched": true,
+        "local": [
+          "51bbac6465ac247415fb8bbae7b5a21dab539e05f2a779c1e003e0d0ed6f695f",
+          "50ef04d82634ef4a1cae6e247e27ba64d8f323f7734d499cfc4ca2d80a337e91"
+        ],
+        "digest": "c7cdb79af9b513bd1374d46158fffde4a213dda09462875520796f102b750c51",
+        "samples": "AAAAAAAAAAAAAAAA"
+      },
+      {
+        "phase": "changed",
+        "result": "OBSERVED",
+        "action": "inspect",
+        "which": "1",
+        "deploymentEnabled": false,
+        "roles": [
+          "standby",
+          "active"
+        ],
+        "matched": true,
+        "local": [
+          "5335af6fea6e3a5e72f909e29cc6a03197f228e6121b94bab44488b8de4438c9",
+          "2427354f60859373539045a19059b2105e398c8a1ab8d788c1b8b1a7d958b4ac"
+        ],
+        "digest": "344257916db54578cb0a21ce05ec0fb48f1a2941d3da3924ea15f28889aaf975",
+        "samples": "BBBBBBBBBBBBBBBB"
+      },
+      {
+        "phase": "failback",
+        "result": "OBSERVED",
+        "action": "inspect",
+        "which": "1",
+        "deploymentEnabled": false,
+        "roles": [
+          "standby",
+          "active"
+        ],
+        "matched": true,
+        "local": [
+          "5335af6fea6e3a5e72f909e29cc6a03197f228e6121b94bab44488b8de4438c9",
+          "2427354f60859373539045a19059b2105e398c8a1ab8d788c1b8b1a7d958b4ac"
+        ],
+        "digest": "344257916db54578cb0a21ce05ec0fb48f1a2941d3da3924ea15f28889aaf975",
+        "samples": "BBBBBBBBBBBBBBBB"
+      },
+      {
+        "phase": "switched",
+        "result": "OBSERVED",
+        "action": "inspect",
+        "which": "1",
+        "deploymentEnabled": false,
+        "roles": [
+          "active",
+          "standby"
+        ],
+        "matched": true,
+        "local": [
+          "5335af6fea6e3a5e72f909e29cc6a03197f228e6121b94bab44488b8de4438c9",
+          "2427354f60859373539045a19059b2105e398c8a1ab8d788c1b8b1a7d958b4ac"
+        ],
+        "digest": "344257916db54578cb0a21ce05ec0fb48f1a2941d3da3924ea15f28889aaf975",
+        "samples": "BBBBBBBBBBBBBBBB"
+      },
+      {
+        "phase": "restored",
+        "result": "OBSERVED",
+        "action": "inspect",
+        "which": "1",
+        "deploymentEnabled": false,
+        "roles": [
+          "active",
+          "standby"
+        ],
+        "matched": true,
+        "local": [
+          "51bbac6465ac247415fb8bbae7b5a21dab539e05f2a779c1e003e0d0ed6f695f",
+          "50ef04d82634ef4a1cae6e247e27ba64d8f323f7734d499cfc4ca2d80a337e91"
+        ],
+        "digest": "c7cdb79af9b513bd1374d46158fffde4a213dda09462875520796f102b750c51",
+        "samples": "AAAAAAAAAAAAAAAA"
+      },
+      {
+        "phase": "clean",
+        "result": "OBSERVED",
+        "action": "inspect",
+        "which": "1",
+        "deploymentEnabled": false,
+        "roles": [
+          "active",
+          "standby"
+        ],
+        "matched": true,
+        "local": [
+          "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        ],
+        "digest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      }
+    ]
+  }
 }
