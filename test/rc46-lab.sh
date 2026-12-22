@@ -5,7 +5,7 @@ levels=$(tmsh -q list sys provision level | awk '$1=="sys"{m=$3} $1=="level"&&$2
 [ "$levels" = "$expected" ] || exit 73
 empty=$(tmsh -q -c 'cd /;list net vlan recursive;list net self recursive;list ltm node recursive;list ltm pool recursive;list ltm virtual recursive;list ltm virtual-address recursive') && [ -z "$empty" ] || exit 74
 listing=$(tmsh -q -c 'cd /; list recursive') || exit 75
-[[ ! "$listing" =~ /Common/(Drafts/)?(qa_|(qa|site|fixed)\.example\.invalid) ]] || exit 76
+[[ ! "$listing" =~ Common/(Drafts/)?(qa_|(qa|site|fixed)\.example\.invalid) ]] || exit 76
 [[ "$listing" != *qa_tenant* && "$listing" != *ASM_qa_* ]] || exit 76
 # Only expose object families on drift. Never transmit configuration bodies.
 summarize(){
@@ -23,33 +23,40 @@ baseline(){
  local now
  now=$(tmsh -q -c 'cd /; list recursive' | digest) && [ "$now" = "$(awk '{print $5}' <<< "$first")" ]
 }
-# An asynchronous ASM publish can leave a generated bot profile after
-# deletion. Only repair an exact one-profile delta on this reserved VE.
+# Only reconcile generated profiles when the full delta is accounted
+# for by exact names derived from successfully loaded policy declarations.
 reconcile_asm(){
- local obj name filtered
+ local obj name filtered names='' owned='' current
  [ -z "$(tmsh -q list asm policy)" ] || return 1
+ current=$(tmsh -q -c 'cd /; list recursive') || return 1
  for obj in "${objects[@]}"; do
   [[ "$obj" == 'asm policy /Common/qa_'* ]] || continue
   name=${obj##*/}
   [[ "$name" =~ ^qa_[a-zA-Z0-9_]+$ ]] || return 1
-  filtered=$(tmsh -q -c 'cd /; list recursive' | awk -v id="Common/ASM_$name" '
-   $1=="security" && $2=="bot-defense" && $3=="asm-profile" && $4==id { hide=1; n++ }
+  if grep -Fqx "security bot-defense asm-profile Common/ASM_$name {" <<< "$current"; then
+   names+=" Common/ASM_$name"
+   owned+=" $name"
+  fi
+ done
+ [ -n "$owned" ] || return 1
+ filtered=$(awk -v names="$names" '
+   BEGIN { count=split(names,ids," "); for(i=1;i<=count;i++) allowed[ids[i]]=1 }
+   $1=="security" && $2=="bot-defense" && $3=="asm-profile" && allowed[$4] { hide=1; n++ }
    !hide {print}
    hide && /^}$/ {hide=0}
-   END {if(n!=1 || hide)exit 1}' | digest) || continue
-  [ "$filtered" = "$(awk '{print $5}' <<< "$first")" ] || continue
+   END {if(n!=count || hide)exit 1}' <<< "$current" | digest) || return 1
+ [ "$filtered" = "$(awk '{print $5}' <<< "$first")" ] || return 1
+ for name in $owned; do
   tmsh -q create asm policy "/Common/$name" active blocking-mode enabled policy-builder disabled encoding utf-8 || return 1
   if ! tmsh -q publish asm policy "/Common/$name"; then
-    tmsh -q delete asm policy "/Common/$name"
-    return 1
+   tmsh -q delete asm policy "/Common/$name"
+   return 1
   fi
   sleep 4
   tmsh -q delete asm policy "/Common/$name" || return 1
-  sleep 3
-  baseline
-  return
  done
- return 1
+ sleep 3
+ baseline
 }
 cleanup(){
  local obj commands=''
@@ -102,7 +109,14 @@ exercise(){
  loaded=no
  if grep -q '^asm policy ' "$tmp"; then
   sleep 2
-  baseline || { sleep 2; baseline || reconcile_asm || exit 89; }
+  if ! baseline; then
+   sleep 2
+   if ! baseline; then
+    # The ASM worker can finish a publication after the delete. Allow
+    # two reconciliation passes, each with a fresh full delta check.
+    reconcile_asm || { sleep 5; baseline || reconcile_asm || exit 89; }
+   fi
+  fi
  fi
  baseline || exit 89
  trap 'rm -f -- "$tmp"' EXIT

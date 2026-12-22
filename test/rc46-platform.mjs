@@ -34,6 +34,7 @@ export async function platform(args,modules,indexes){
    'levels=$(tmsh -q list sys provision level | awk \'$1=="sys"{m=$3} $1=="level"&&$2!="none"{print m}\' | sort | paste -sd,) || exit 71\n'+
    '[ "$levels" = "'+modules+'" ] || exit 72\n';
  for(const i of indexes){
+  assert.ok(Number.isSafeInteger(i));
   const {text,modules:levels}=rows[i];
   assert.equal(modules,levels);
   const [query,before,change,undo]=singletons.get(text.trim());
