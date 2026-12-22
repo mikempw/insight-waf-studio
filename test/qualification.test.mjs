@@ -7,6 +7,17 @@ test('published qualification matches current pinned corpus and worker',async()=
  assert.deepEqual(data,await snapshot());
  assert.equal(data.rows.length,1411);
  assert.equal(data.rows.flatMap(r=>r.sources).length,1511);
+ const checked=data.rows.filter(r=>r.checkpoint);
+ assert.equal(checked.length,1066);
+ assert.equal(checked.reduce((n,r)=>n+r.checkpoint.prefixes,0),5041);
+ assert.equal(checked.filter(r=>r.checkpoint.updated===1).length,7);
+ for(const r of data.rows){
+  assert.equal(!!r.checkpoint,r.status==='ACCEPTED'&&!r.sources.every(s=>s[0]==='VCMP'));
+ }
+ const held=checked.filter(r=>r.verdict==='REVIEW');
+ assert.equal(held.length,442);
+ assert.equal(held.reduce((n,r)=>n+r.checkpoint.prefixes,0),2337);
+ assert.ok(held.every(r=>r.rollback===0));
  const rejected=data.rows.filter(r=>r.status.endsWith('REJECTED'));
  assert.equal(rejected.length,337);
  for(const row of rejected){

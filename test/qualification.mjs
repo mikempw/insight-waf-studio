@@ -1,3 +1,4 @@
+import {checkpoint} from './qualification-checkpoint.mjs';
 import {teardown} from './qualification-recovery.mjs';
 import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
@@ -39,7 +40,7 @@ function workflow(batch,label){
 export async function snapshot(){
  const db=new DatabaseSync(':memory:');
  try{
-  const guidance=new Map(),recovery=new Map();
+  const guidance=new Map(),recovery=new Map(),inputs=new Map();
   const report=await refresh(db,(id,findings,coverage,text)=>{
    recovery.set(id,text);
    const reasons=findings.filter(f=>f.code!=='ROLLBACK_REQUIRED');
@@ -58,7 +59,7 @@ export async function snapshot(){
     }
    }
    guidance.set(id,[...new Set(reasons.map(f=>[f.object,f.message,f.remediation].filter(Boolean).join(' · ')))]);
-  });
+  },(id,text)=>inputs.set(id,text));
   const worker={TextEncoder,TextDecoder,atob,postMessage:r=>worker.result=r};
   runInNewContext(readFileSync(new URL('../public/offline-worker.js',import.meta.url),'utf8'),worker);
   for(const [id,change] of recovery){
@@ -95,6 +96,11 @@ export async function snapshot(){
    cases.set(id,item);
   }
   assert.equal(cases.size,report.cases);
+  for(const [id,item] of cases){
+   if(item.status==='ACCEPTED'&&!item.sources.every(s=>s[0]==='VCMP')){
+    item.checkpoint=await checkpoint(worker,id,inputs.get(id));
+   }
+  }
   for(const row of rows.filter(r=>r.status.endsWith('_REJECTED'))){
    const item=cases.get(row.id);
    const remedies=item.remedies??=[];

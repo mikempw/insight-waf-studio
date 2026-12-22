@@ -17,7 +17,7 @@ def route(request):
     elif path == "/test.mjs":
         request.fulfill(content_type="text/javascript", body=bootstrap)
     elif path in ["/catalog.mjs", "/policy.mjs", "/document.mjs", "/verification.mjs", "/qualification.mjs",
-                  "/qualification-data.mjs", "/studio.css"]:
+                  "/qualification-data.mjs", "/offline-worker.js", "/studio.css"]:
         request.fulfill(content_type="text/css" if path.endswith("css") else "text/javascript",
                         body=(public / path[1:]).read_bytes())
     else:
@@ -42,6 +42,14 @@ with sync_playwright() as pw:
     expect(count).to_have_text("25 of 1410 cases shown")
     panel.get_by_label("Outcome").select_option("No structural replay")
     expect(count).to_have_text("10 of 10 cases shown")
+    expect(panel.get_by_text("Synthetic checkpoint matched", exact=False)).to_have_count(10)
+    expect(panel.get_by_text("Restored prior settings.", exact=False)).to_have_count(7)
+    panel.get_by_label("Outcome").select_option("Synthetic checkpoint match")
+    expect(count).to_have_text("25 of 1066 cases shown")
+    panel.get_by_label("Outcome").select_option("Checkpoint under review")
+    expect(count).to_have_text("25 of 442 cases shown")
+    panel.get_by_label("Platform").select_option("Hardware only")
+    expect(count).to_have_text("0 of 0 cases shown")
     panel.get_by_label("Platform").select_option("All evidence")
     panel.get_by_label("Outcome").select_option("Accepted under review")
     expect(count).to_have_text("25 of 443 cases shown")
@@ -67,6 +75,24 @@ with sync_playwright() as pw:
     expect(count).to_have_text("2 of 2 cases shown")
     page.locator("[data-v=vConfig]").click()
     expect(page.locator("#vBatch")).to_have_value("sample draft")
+    results = page.evaluate(r"""async () => {
+      const worker=new Worker('/offline-worker.js');
+      const base='sys ntp { servers { old.example.invalid } }\n';
+      const change='sys ntp { servers { time.example.invalid } }\n';
+      const retained='ltm node /Common/retained_rc44 { address 192.0.2.241 }';
+      const run=(before,after)=>new Promise((resolve,reject)=>{
+        worker.onmessage=e=>resolve(e.data);
+        worker.onerror=reject;
+        worker.postMessage({mode:13,strict:true,base:base+retained,change,
+          network:before+retained,target:after+retained});
+      });
+      try {
+        return [await run(base,change),await run(change,change),await run(base,base)];
+      } finally { worker.terminate() }
+    }""")
+    assert [r["reason"] for r in results] == ["MATCH", "BASELINE_DRIFT", "POST_CHANGE_DRIFT"]
+    assert [r["status"] for r in results] == ["REVIEW", "FAIL", "FAIL"]
+    assert all(not r["native_verified"] and not r["rollback_gate"]["verified"] for r in results)
     assert not errors, errors
     browser.close()
     print("Qualification navigation, filtering and draft preservation passed")

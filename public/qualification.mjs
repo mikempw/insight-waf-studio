@@ -21,7 +21,7 @@ export function dashboard(root,data){
  }
  const platform=menu('Platform',['All evidence','VE scope','Hardware only']);
  const scope=menu('Workflow',['All workflows',...scopes]);
- const state=menu('Outcome',['All cases','Accepted under review','Verified rollback','Rejected','Warning or inconclusive','Structural match only','No structural replay']);
+ const state=menu('Outcome',['All cases','Accepted under review','Verified rollback','Rejected','Warning or inconclusive','Structural match only','No structural replay','Synthetic checkpoint match','Checkpoint under review']);
  const query=control('Search evidence',element('input',''));
  query.type='search';
  query.placeholder='Case, error or finding';
@@ -48,9 +48,16 @@ export function dashboard(root,data){
     element('p','TMOS '+r.version+' build '+r.build+' · '+r.modules+' · '+(r.rollback?'Rollback verified':'Rollback unverified')));
    if(r.sources.every(s=>s[0]==='VCMP'))detail.append(element('p','Hardware only. Declaration acceptance does not establish guest support on Virtual Edition.'));
    if(r.findings.length)detail.append(element('p',r.findings.join(' · ')));
+   if(r.checkpoint){
+    const {prefixes,updated}=r.checkpoint;
+    detail.append(element('p','Synthetic checkpoint matched after '+prefixes+
+     (prefixes===1?' merge step. ':' merge steps, including recovery at each intermediate step. ')+
+     (updated?'Restored prior settings. ':'Removed added declarations. ')+
+     'Unrelated settings were retained. Drift and missing changes were detected. This offline check cannot authorize deployment.'));
+   }
    if(r.structural!==null)detail.append(element('p',r.structural?
     'The inverse restored the empty lab baseline in the offline model. Native lifecycle and rollback still require verification.':
-    'Structural replay unavailable for this object type. Capture the original state and verify a recovery plan on a trusted lab.'));
+    'No command inverse was replayed for this object type. Capture the original state and verify a recovery plan on a trusted lab.'));
    for(const reason of r.guidance)detail.append(element('p',reason));
    for(const fix of r.remedies??[]){
     const title=fix.kind==='DISCARDED'?'Validated transaction, then discarded':
@@ -83,7 +90,8 @@ export function dashboard(root,data){
   results=rows.filter(r=>(!platform.selectedIndex||
     r.sources.every(s=>s[0]==='VCMP')===(platform.selectedIndex===2))&&(!scope.selectedIndex||r.sources.some(s=>s[0]===scope.value))&&
    [true,r.status==='ACCEPTED'&&r.verdict==='REVIEW',r.rollback===1,r.status.endsWith('REJECTED'),
-    r.status.endsWith('WARNING')||r.status==='INCONCLUSIVE',r.structural===true,r.structural===false][state.selectedIndex]&&
+    r.status.endsWith('WARNING')||r.status==='INCONCLUSIVE',r.structural===true,r.structural===false,
+    !!r.checkpoint,!!r.checkpoint&&r.verdict==='REVIEW'][state.selectedIndex]&&
    (!term||JSON.stringify(r).toLowerCase().includes(term)));
   stats.replaceChildren();
   for(const [name,test] of [['Native accepts',r=>r.status==='ACCEPTED'],['Offline rollback',r=>r.rollback],
