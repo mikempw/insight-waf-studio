@@ -16,7 +16,7 @@ import {rehearse} from '../lib/rehearsal.mjs';
 const sha=s=>createHash('sha256').update(s).digest('hex');
 const quote=s=>"'"+s.replaceAll("'","'\\''")+"'";
 const read=s=>readFileSync(new URL(s,import.meta.url),'utf8').replaceAll('\r\n','\n');
-const scenarios=['normal','failure','disconnect'];
+const scenarios=['normal','failure','disconnect','staged','submit'];
 const modules={s49:'asm,ltm',s50:'apm,ltm'};
 export function script(site){
  assert.ok(Object.hasOwn(modules,site));
@@ -58,6 +58,52 @@ function strict(dir,base){
 // A separate multiplexed SSH channel runs the fixed edit. Interrupt its
 // local client before the exit status arrives. The original channel retains
 // the cleanup guard and never infers the outcome from the disconnected one.
+// Use the same prompt and staging checks as the pinned verify-only tool.
+// Only the fixed lab edit can be submitted. No arbitrary command parameter.
+export function interruptionScript(scenario,stamp){
+ assert.ok(['staged','submit'].includes(scenario));
+ assert.match(stamp,/^17\.5\.1\.6 0\.0\.25 nominal Standalone( [a-f0-9]{64}){3}$/);
+ // The multiplexed client may die before the shell EXIT trap runs.
+ // Bound the PTY lifetime independently and wait on its inherited lock.
+ const stage=read('../offline/src/interactive.sh').replace('coproc LAB { /bin/script',
+   'coproc LAB { timeout -k 2 12 /bin/script').replace('stty cols 2048; tmsh -q','stty cols 2048; timeout --foreground -k 1 8 tmsh -q');
+ assert.ok(stage.includes('timeout --foreground -k 1 8 tmsh -q'));
+ assert.ok(stage.includes('timeout -k 2 12 /bin/script'));
+ const pos=stage.indexOf("    send_line 'submit cli transaction validate-only'");
+ assert.ok(pos>0&&stage.slice(0,pos).includes('Command added to the current transaction'));
+ return read('../offline/src/probe.sh')+`
+unset LC_ALL
+[ "$(snapshot)" = '${stamp}' ] || exit 71
+exec 8>/var/run/studio-rc52.lock
+flock -n 8 || exit 72
+${stage.slice(0,pos)}
+    echo STAGED
+    read -r -t 10 answer && [ "$answer" = PROCEED ] || exit 73
+    ${scenario==='submit'?`send_line 'submit cli transaction' || exit 74`:':'}
+    echo CUT
+    read -r -t 10 ignored
+    exit 0
+  fi
+)
+interactive_check '${change}'
+`;
+}
+async function cutTransaction(args,stamp,scenario){
+ const channel=spawn('/usr/bin/ssh',[...args,'bash -c '+quote(interruptionScript(scenario,stamp))],{stdio:['pipe','pipe','ignore'],timeout:30000});
+ const closed=once(channel,'close');
+ const lines=createInterface({input:channel.stdout})[Symbol.asyncIterator]();
+ try{
+  const line=(await lines.next()).value;console.error('batch ready',line==='STAGED');assert.equal(line,'STAGED');
+  channel.stdin.write('PROCEED\n');
+  const cut=(await lines.next()).value;console.error('cut point',cut==='CUT');assert.equal(cut,'CUT');
+  assert.ok(channel.kill('SIGKILL'));
+  assert.equal((await closed)[1],'SIGKILL');
+  // Wait for the remote PTY guard to release before inspecting via the
+  // surviving session. Never infer commit from the echoed submit line.
+  const settled=spawnSync('/usr/bin/ssh',[...args,'flock -w 25 /var/run/studio-rc52.lock true'],{timeout:30000});
+  console.error('PTY release',settled.status);assert.equal(settled.status,0);
+ }finally{channel.stdin.end()}
+}
 async function interrupt(args,stamp){
  assert.match(stamp,/^17\.5\.1\.6 0\.0\.25 nominal Standalone( [a-f0-9]{64}){3}$/);
  const cmd=read('../offline/src/probe.sh')+`
@@ -112,7 +158,9 @@ async function exercise(args,clientArgs,site,dir,scenario,group){
   const plan={requestId:randomUUID(),target,author:'fixture-operator',operation:'ltm.pool.modify',version,build,ha,
    baseline,expected,profile:profileOf(baseline,ltm,net),postProfile:profileOf(expected,after,net),
    proposal:sha(change),inverse:sha(inverse),servicePlan:sha(JSON.stringify([site,exportHash,path,'A','B','A',16])),
-   adapter:sha(program+read('rc50-journal.mjs')+read('../lib/pool-session.mjs')),probeCount:16};
+   adapter:sha(JSON.stringify([program,...['rc50-journal.mjs','../lib/pool-session.mjs',
+    '../lib/approval-inbox.mjs','../lib/execution-journal.mjs','../lib/rehearsal.mjs',
+    '../lib/rc47-readiness.mjs'].map(read)])),probeCount:16};
   const scope=readinessScope(plan);
   const proof={...plan,scope,at,expires:at+300000,strict:true,rollback:true,unresolved:0,
    fullBaseline:baseline,validationOnly:true,deploymentApproved:false,reviewRequired:false,
@@ -134,9 +182,11 @@ async function exercise(args,clientArgs,site,dir,scenario,group){
    },
    async apply(before,digest){
     assert.equal(before,baseline);assert.equal(digest,sha(change));
-    if(scenario==='disconnect'){
+    if(['staged','submit','disconnect'].includes(scenario)){
      assert.equal(await ask('ARM'),'ARMED');
-     await interrupt(args,header.split(' ').slice(1,8).join(' '));
+     const stamp=header.split(' ').slice(1,8).join(' ');
+     if(scenario==='disconnect')await interrupt(args,stamp);
+     else await cutTransaction(args,stamp,scenario);
      disconnected=true;
      throw Error('Edit channel disconnected');
     }
@@ -148,7 +198,7 @@ async function exercise(args,clientArgs,site,dir,scenario,group){
     assert.equal(await ask('INVERSE'),'REVERTED');
     return {status:'CONFIRMED'};
    }
-  });
+  },{journal});
   const inbox=createApprovalInbox({journal});
   const author={user:plan.author,role:'operator'};
   assert.equal(inbox.submit(author,plan,proof),scope);
@@ -166,9 +216,9 @@ async function exercise(args,clientArgs,site,dir,scenario,group){
   assert.equal(outcome.status,scenario==='normal'&&!group?.expectFailure?'REHEARSED':'RECOVERED_FAILURE');
   assert.equal(samples.baseline,'A'.repeat(16));
   assert.equal(samples.restored,'A'.repeat(16));
-  assert.equal(disconnected,scenario==='disconnect');
-  assert.equal(samples.changed,scenario==='disconnect'?undefined:(scenario==='normal'?'B':'X').repeat(16));
-  assert.deepEqual(events,['APPROVED','STARTED','APPLYING','APPLIED',...(scenario==='normal'?['PROBED']:[]),'RESTORING','RESTORED',outcome.status==='REHEARSED'?'VERIFIED':'RECOVERED_FAILURE']);
+  console.error('transport interrupted',disconnected);assert.equal(disconnected,['staged','submit','disconnect'].includes(scenario));
+  assert.equal(samples.changed,disconnected?undefined:(scenario==='normal'?'B':'X').repeat(16));
+  assert.deepEqual(events,['APPROVED','STARTED','APPLYING',...(scenario==='staged'||scenario==='submit'&&!events.includes('APPLIED')?[]:['APPLIED']),...(scenario==='normal'?['PROBED']:[]),'RESTORING','RESTORED',outcome.status==='REHEARSED'?'VERIFIED':'RECOVERED_FAILURE']);
   closing=true;
   assert.equal(await ask('CLOSE'),'RESTORED');
   assert.equal((await closed)[0],0);

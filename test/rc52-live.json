@@ -1,0 +1,74 @@
+{
+  "sessions": [
+    {
+      "version": "17.5.1.6",
+      "build": "0.0.25",
+      "modules": "asm,ltm",
+      "scenario": "staged",
+      "samples": {
+        "baseline": "AAAAAAAAAAAAAAAA",
+        "restored": "AAAAAAAAAAAAAAAA"
+      },
+      "events": [
+        "APPROVED",
+        "STARTED",
+        "APPLYING",
+        "RESTORING",
+        "RESTORED",
+        "RECOVERED_FAILURE"
+      ],
+      "restored": true,
+      "result": "RECOVERED_FAILURE",
+      "approval": "fixture-only",
+      "deploymentEnabled": false
+    },
+    {
+      "version": "17.5.1.6",
+      "build": "0.0.25",
+      "modules": "asm,ltm",
+      "scenario": "submit",
+      "samples": {
+        "baseline": "AAAAAAAAAAAAAAAA",
+        "restored": "AAAAAAAAAAAAAAAA"
+      },
+      "events": [
+        "APPROVED",
+        "STARTED",
+        "APPLYING",
+        "APPLIED",
+        "RESTORING",
+        "RESTORED",
+        "RECOVERED_FAILURE"
+      ],
+      "restored": true,
+      "result": "RECOVERED_FAILURE",
+      "approval": "fixture-only",
+      "deploymentEnabled": false
+    },
+    {
+      "version": "17.5.1.6",
+      "build": "0.0.25",
+      "modules": "asm,ltm",
+      "scenario": "normal",
+      "samples": {
+        "baseline": "AAAAAAAAAAAAAAAA",
+        "changed": "BBBBBBBBBBBBBBBB",
+        "restored": "AAAAAAAAAAAAAAAA"
+      },
+      "events": [
+        "APPROVED",
+        "STARTED",
+        "APPLYING",
+        "APPLIED",
+        "PROBED",
+        "RESTORING",
+        "RESTORED",
+        "VERIFIED"
+      ],
+      "restored": true,
+      "result": "REHEARSED",
+      "approval": "fixture-only",
+      "deploymentEnabled": false
+    }
+  ]
+}
