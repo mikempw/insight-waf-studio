@@ -10,6 +10,7 @@ import {qualify} from './ve-qualification.mjs';
 const [account,host,pins,confirm]=process.argv.slice(2);
 const observe='Observe fixed synthetic verify-merge outcomes on a standalone baseline.';
 const scopes=[
+ ['current-rc54','current_rc54','Validate and discard fixed LTM, analytics and SSLO batches on 17.5.1.6 build 0.0.25.','current54'],
  ['platform-rc52','platform_rc52','Fixed first-use exercise on an isolated snapshot-backed standalone VE.','platform52'],
  ['pair-rc51','pair_rc51','One fixed HA exercise on two exclusively reserved snapshot-backed VEs.','pair51'],
  ['journal-rc50','journal_rc50','Exercise the journaled fixed pool priority workflow on a snapshot-backed standalone VE.','journal50'],
@@ -95,6 +96,11 @@ async function probe(){
  const args=['-T','-F','/dev/null','-oGlobalKnownHostsFile=/dev/null','-oStrictHostKeyChecking=yes','-oUpdateHostKeys=no',
   '-oUserKnownHostsFile='+pins,'-oNumberOfPasswordPrompts=1','-oPreferredAuthentications=keyboard-interactive',
   '--',account+'@'+host];
+ if(operation==='current54'){
+   const socket=process.argv[6];
+   if(process.argv.length!==7||!/^\/[a-zA-Z0-9_.\/-]+$/.test(socket||''))throw Error();
+   return (await import('./rc52-platform.mjs')).platform(['-S',socket,'-oBatchMode=yes','-oProxyCommand=false',...args],'verify-current');
+ }
  if(operation==='platform52'){
    const [socket,ack,action]=process.argv.slice(6);
    if(ack!=='isolated-snapshot@'+host||!/^\/[a-zA-Z0-9_.\/-]+$/.test(socket))throw Error();

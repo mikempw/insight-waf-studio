@@ -2,6 +2,8 @@
 
 **[RC.45 safety restrictions](RC45.md)** supersede earlier write instructions. Production deployment, real fleet staging, direct inactive policy writes and new live source capture are disabled. Preview, simulation, inspection and emergency cleanup remain available.
 
+**RC.54 targets TMOS 17.5.1.6 build 0.0.25.** The [two live VE observations](test/rc54-live.json) cover six validate-only batches per device. Each VE accepted the LTM node and pool, Analytics off-box settings and SSLO provisioning, both as a forward batch and with inverse commands appended. The harness discarded each batch and confirmed unchanged state. This does not prove runtime rollback. The [RC.52 first-use holds](RC52.md) remain in effect. The attended harness no longer offers alternate-volume switching.
+
 RC.53 adds first-use rollback warnings for Analytics and SSLO on TMOS 17.5.1.6. A missing entry may indicate a partial export. Check the full running configuration. Restoring default settings can leave an empty entry, so a matching baseline recovery must be demonstrated separately. Existing entries still require independent verification.
 
 [RC.52 fault qualification](RC52.md) covers interrupted transactions, controller crashes, automatic HA takeover and rolling fleet tests.

@@ -9,43 +9,45 @@ const ready=`tmsh -q show sys ready|awk '$1~/^(config|license|provision)$/{if($2
 const file=name=>readFileSync(new URL('../offline/src/'+name+'.sh',import.meta.url),'utf8').replaceAll('\r\n','\n');
 export async function platformScript(action){
  if(['enable-sslo','disable-sslo'].includes(action))return (await render(action)).script;
- if(action==='v21-probe')return file('probe')+'\n'+file('interactive')+`
+ const guard=file('probe')+'\n'+file('interactive')+`
 unset LC_ALL
 set -e
-tmsh -q show sys version|awk '$1=="Version"&&$2=="21.1.0"{v++}$1=="Build"&&$2=="0.0.38"{b++}END{exit !(v==1&&b==1)}'
+tmsh -q show sys version|awk '$1=="Version"&&$2=="17.5.1.6"{v++}$1=="Build"&&$2=="0.0.25"{b++}END{exit !(v==1&&b==1)}'
 if ! ${ready} || ! tmsh -q show sys mcp-state|awk '/Running Phase/&&$NF=="running"{p++}/Last Configuration Load Status/&&$NF=="full-config-load-succeed"{s++}END{exit !(p==1&&s==1)}'; then
  echo NOT_READY
  exit
 fi
 first=$(snapshot)
-[[ "$first" == '21.1.0 0.0.38 nominal Standalone '* ]]
-${ready}
-tmsh -q show sys failover|grep -q '^Failover active'
-[ -z "$(tmsh -q -c 'cd /;list ltm node recursive;list ltm pool recursive;list ltm virtual recursive')" ]
-add='create ltm node /Common/qa_rc52 address 192.0.2.12'
-undo='delete ltm node /Common/qa_rc52'
-[ "$(interactive_check "$add")" = CLEAN ]
-[ "$(snapshot)" = "$first" ]
-[ "$(interactive_check "$add" "$undo")" = CLEAN ]
-[ "$(snapshot)" = "$first" ]
-echo VALIDATED_ONLY
-`;
- const guard=file('probe')+'\n'+file('interactive')+`
-unset LC_ALL
-set -e
-first=$(snapshot)
 [[ "$first" == '17.5.1.6 0.0.25 nominal Standalone '* ]]
-${ready}
 tmsh -q show sys failover|grep -q '^Failover active'
 [ -z "$(tmsh -q -c 'cd /;list net vlan recursive;list net self recursive;list ltm node recursive;list ltm pool recursive;list ltm virtual recursive')" ]
 `;
- if(action==='boot-v21')return guard+`
-tmsh -q show sys software status|awk '$1=="HD1.2"&&$2=="BIG-IP"&&$3=="21.1.0"&&$4=="0.0.38"&&$5=="no"&&$6=="complete"&&$7=="yes"{n++}END{exit n!=1}'
-tmsh -q show sys software status|awk '$1=="HD1.3"&&$3=="17.5.1.6"&&$5=="yes"{n++}END{exit n!=1}'
-[ "$(snapshot)" = "$first" ]
-tmsh -q reboot volume HD1.2 </dev/null >/dev/null
-echo REQUESTED
+ if(action==='verify-current'){
+  const commands=[...singletons.values()].filter(([query])=>query.startsWith('analytics ')||query==='sys provision sslo level');
+  assert.equal(commands.length,2);
+  return guard+`
+levels=$(tmsh -q list sys provision level|awk '$1=="sys"{m=$3}$1=="level"&&$2!="none"{print m}'|sort|paste -sd,)
+[[ "$levels" = asm,ltm || "$levels" = apm,ltm ]]
+[ "$(tmsh -q -c 'cd /;list recursive'|awk '/^(analytics global-settings |sys provision sslo )/{n++}END{print n+0}')" = 0 ]
+check(){
+ local result
+ result=$(interactive_check "$@") && [ "$result" = CLEAN ] || { echo "Not clean: $result" >&2;exit 80; }
+ [ "$(snapshot)" = "$first" ] || exit 81
+}
+add='create ltm node /Common/qa_rc54 address 192.0.2.12'
+pool='create ltm pool /Common/qa_rc54_pool members add { /Common/qa_rc54:8443 }'
+check "$add" "$pool"
+check "$add" "$pool" 'delete ltm pool /Common/qa_rc54_pool' 'delete ltm node /Common/qa_rc54'
+${commands.map(([query,before,change,undo])=>`
+[ "$(tmsh -q -c 'list ${query}' </dev/null | sed '1d;$d' | xargs)" = '${before}' ]
+check '${change}'
+check '${change}' '${undo}'
+`).join('')}
+${ready}
+tmsh -q show sys failover|grep -q '^Failover active'
+echo VALIDATED_ONLY "$levels"
 `;
+ }
  assert.equal(action,'analytics');
  const [query,before,change,undo]=[...singletons.values()].find(row=>row[0].startsWith('analytics '));
  return guard+`
@@ -75,6 +77,11 @@ export async function platform(args,action){
  if(r.status!==0)console.error('platform unconfirmed',r.status,r.stderr?.match(/[0-9a-f]{8}:3:/g));
  assert.equal(r.status,0);
  const outcome=r.stdout.trim();
- assert.ok(action==='v21-probe'?['NOT_READY','VALIDATED_ONLY'].includes(outcome):action==='analytics'?['EXACT','RESIDUAL'].includes(outcome):outcome==='REQUESTED');
+ if(action==='verify-current'&&outcome!=='NOT_READY'){
+  assert.match(outcome,/^VALIDATED_ONLY (asm|apm),ltm$/);
+  return {result:'OBSERVED',version:'17.5.1.6',build:'0.0.25',modules:outcome.split(' ')[1],
+   outcome:'VALIDATED_ONLY',checks:6,unchanged:true,rollbackVerified:false,deploymentEnabled:false};
+ }
+ assert.ok(outcome==='NOT_READY'||(action==='analytics'?['EXACT','RESIDUAL'].includes(outcome):action!=='verify-current'&&outcome==='REQUESTED'));
  return {result:['RESIDUAL','NOT_READY'].includes(outcome)?'HOLD':'OBSERVED',action,outcome,deploymentEnabled:false};
 }

@@ -23,18 +23,22 @@ test('cut harness requires exact PTY stage and bounds both child lifetimes',()=>
 });
 test('platform tests pin the version and distinguish residual state from exact recovery',async()=>{
  await assert.rejects(platformScript('other'));
- for(const action of ['enable-sslo','disable-sslo','analytics','boot-v21','v21-probe']){
+ for(const action of ['enable-sslo','disable-sslo','analytics','verify-current']){
   const s=await platformScript(action);
   shell(s);
-  assert.match(s,action==='v21-probe'?/21\.1\.0 0\.0\.38 nominal Standalone/:/17\.5\.1\.6 0\.0\.25 nominal Standalone/);
+  assert.match(s,/17\.5\.1\.6 0\.0\.25 nominal Standalone/);
   if(action==='analytics')assert.match(s,/echo RESIDUAL/);
-  if(action==='boot-v21')assert.match(s,/\$7=="yes"/);
-  if(action==='v21-probe')assert.match(s,/interactive_check "\$add" "\$undo"/);
+  assert.doesNotMatch(s,/reboot volume/);
+  if(action==='verify-current'){
+   assert.equal(s.match(/^check /gm).length,6);
+   assert.match(s,/submit cli transaction validate-only/);
+   assert.doesNotMatch(s,/submit cli transaction'/);
+  }
  }
 });
 
-test('alternate volume cannot stage with a bad license, partial load or duplicate readiness fields',{skip:process.platform!=='linux'},async()=>{
- const s=await platformScript('v21-probe');
+test('current build cannot stage with a bad license, partial load or duplicate readiness fields',{skip:process.platform!=='linux'},async()=>{
+ const s=await platformScript('verify-current');
  for(const [fields,status] of [
   ['config no\nlicense no\nprovision no','high-config-load-failed'],
   ['config yes\nlicense no\nprovision yes\nextra yes','full-config-load-succeed'],
@@ -43,8 +47,8 @@ test('alternate volume cannot stage with a bad license, partial load or duplicat
  ]){
   const mock=`tmsh(){
    case "$*" in
-    '-q show sys version') echo 'Version 21.1.0
-Build 0.0.38';;
+    '-q show sys version') echo 'Version 17.5.1.6
+Build 0.0.25';;
     '-q show sys ready') echo '${fields}';;
     '-q show sys mcp-state') echo 'Running Phase running
 Last Configuration Load Status ${status}';;
@@ -56,4 +60,30 @@ Last Configuration Load Status ${status}';;
   assert.equal(r.stdout.trim(),'NOT_READY');
   assert.equal(r.stderr,'');
  }
+});
+
+import current from './rc54-live.json' with {type:'json'};
+test('current MCPD acceptance never substitutes for observed rollback',()=>{
+ assert.deepEqual(current.map(r=>r.modules),['asm,ltm','apm,ltm']);
+ for(const row of current){
+  assert.equal(row.version,'17.5.1.6');
+  assert.equal(row.build,'0.0.25');
+  assert.equal(row.checks,6);
+  assert.equal(row.outcome,'VALIDATED_ONLY');
+  assert.equal(row.unchanged,true);
+  assert.equal(row.rollbackVerified,false);
+  assert.equal(row.deploymentEnabled,false);
+ }
+});
+test('a mismatched build stops before inspecting or staging configuration',{skip:process.platform!=='linux'},async()=>{
+ const script=await platformScript('verify-current');
+ const mock=`tmsh(){
+  [ "$*" = '-q show sys version' ] || { echo unexpected >&2; return 90; }
+  echo 'Version 17.5.1.6
+Build 0.0.24'
+ }`;
+ const r=spawnSync('bash',['-s'],{input:mock+'\n'+script,encoding:'utf8'});
+ assert.notEqual(r.status,0);
+ assert.equal(r.stdout,'');
+ assert.equal(r.stderr,'');
 });
