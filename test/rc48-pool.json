@@ -1,0 +1,19 @@
+[
+  {
+    "build": "17.5.1.6/0.0.25",
+    "modules": "asm,ltm",
+    "fixture": "pool-description",
+    "steps": [
+      "CREATED",
+      "VALIDATED",
+      "MODIFIED",
+      "INVERSE",
+      "RECONCILED",
+      "RECOVERED",
+      "PREFIX_REJECTED",
+      "PREFIX_RESTORED",
+      "RESTORED"
+    ],
+    "productionApproved": false
+  }
+]

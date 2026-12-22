@@ -2,6 +2,8 @@
 
 **[RC.45 safety restrictions](RC45.md)** supersede earlier write instructions. Production deployment, real fleet staging, direct inactive policy writes and new live source capture are disabled. Preview, simulation, inspection and emergency cleanup remain available.
 
+[RC.47 platform recovery and initial RC.48 pool rehearsal](RC47.md) documents setting restoration, first-use residue and recovery after a partial change.
+
 [RC.46 VE recovery qualification](RC46.md) links observed recovery, validation-only checks and provisioning remedies to the recorded cases.
 
 [RC.44 offline recovery assurance](RC44.md) covers synthetic checkpoint recovery and drift tests across 1,066 recorded VE accepts.

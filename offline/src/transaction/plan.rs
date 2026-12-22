@@ -276,7 +276,20 @@ fn render(base: &Db, state: &Db, keys: &[String], release: Option<[u32;4]>) -> R
         if let Some(a) = old {
             for (&k, f) in &a.fields {
                 if new.and_then(|b| b.fields.get(k)) != Some(f) {
-                    field(&mut text, k, f, new.is_none(), &obj.kind)?;
+                    // Pool maintenance labels are metadata only. Never render
+                    // user-supplied free text or infer a missing description.
+                    if k == "description" && obj.kind == "ltm pool" && release == Some([17, 5, 1, 6]) {
+                        let after = new.and_then(|b| b.fields.get(k)).and_then(Field::val);
+                        match (f.val(), after) {
+                            (Some("maintenance_off"), Some("maintenance_on")) =>
+                                text.push_str(" description maintenance_off"),
+                            (Some("maintenance_on"), Some("maintenance_off")) =>
+                                text.push_str(" description maintenance_on"),
+                            _ => return Err(UNSUPPORTED),
+                        }
+                    } else {
+                        field(&mut text, k, f, new.is_none(), &obj.kind)?;
+                    }
                 }
             }
         }
@@ -336,4 +349,27 @@ pub(super) fn generate(
     }
     verified(&check);
     json!({"status":"PASS","matches_baseline":true,"command_count":replay.journal.len(),"script":text,"native_verified":false})
+}
+
+#[test]
+fn pool_labels_require_explicit_recognized_markers_and_version() {
+    let check = |before: &str, after: &str, target: &str| {
+        crate::verify_config(
+            "transaction",
+            &format!("ltm pool /Common/p {{ description {before} }}"),
+            &format!("modify ltm pool /Common/p description {after}"),
+            "", target, 0, None, true,
+        )
+    };
+    for (old, new) in [("maintenance_off", "maintenance_on"), ("maintenance_on", "maintenance_off")] {
+        let r = check(old, new, "17.5.1.6");
+        assert_eq!(r["rollback_gate"]["verified"], true);
+        assert_eq!(r["generated_rollback"]["script"],
+            format!("modify ltm pool /Common/p description {old}\n"));
+        for denied in [check(old, new, ""), check("private", new, "17.5.1.6"),
+                       check(old, "other", "17.5.1.6")] {
+            assert_eq!(denied["generated_rollback"]["status"], "UNAVAILABLE");
+            assert_ne!(denied["rollback_gate"]["verified"], true);
+        }
+    }
 }
