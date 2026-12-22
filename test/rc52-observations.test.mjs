@@ -41,3 +41,14 @@ test('two-node outage converged before planned recovery on the other device',()=
   assert.deepEqual(p.local,changed.local);
  }
 });
+
+test('actual killed controller retains a hold after separate lab recovery',()=>{
+ assert.equal(live.crash.result,'HOLD');
+ const [r]=live.crash.rows;
+ assert.equal(r.scenario,'crash');
+ assert.equal(r.result,'QUARANTINED');
+ assert.equal(r.deploymentEnabled,false);
+ assert.equal(r.restored,true);
+ assert.deepEqual(r.events,['APPROVED','STARTED','APPLYING','QUARANTINED']);
+ assert.deepEqual(r.samples,{baseline:'A'.repeat(16),changed:'B'.repeat(16),restored:'A'.repeat(16)});
+});
