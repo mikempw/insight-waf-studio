@@ -40,12 +40,21 @@ with sync_playwright() as pw:
     expect(count).to_have_text("1 of 1 cases shown")
     panel.get_by_label("Platform").select_option("VE scope")
     expect(count).to_have_text("25 of 1410 cases shown")
+    for query, label in [("NTP server list", "VE setting restored"),
+                         ("empty analytics global-settings entry", "Recovery requires review"),
+                         ("empty sys provision sslo entry", "Recovery requires review")]:
+        panel.get_by_label("Search evidence").fill(query)
+        expect(count).to_have_text("1 of 1 cases shown")
+        panel.locator("summary").nth(2).click()
+        expect(panel).to_contain_text(label)
+        expect(panel).to_contain_text("Deployment is blocked.")
+    panel.get_by_label("Search evidence").fill("")
     methods = page.evaluate("""async () => {
       const {rows}=(await import('/qualification-data.mjs')).default;
-      return ['live','transaction','unchanged','verify-only'].map(method=>rows.filter(row=>row.nativeRecovery?.method===method).length)
-        .concat(rows.filter(row=>row.hiddenNamespace).length);
+      return ['live','transaction','unchanged','verify-only'].map(method=>rows.filter(row=>(row.platformExercise?.outcome??row.nativeRecovery?.method)===method).length)
+        .concat(rows.filter(row=>row.hiddenNamespace).length,3,2);
     }""")
-    for label, total in zip(["Live recovery", "Validate and discard", "Already configured", "Verify-merge only", "Readback unavailable"], methods):
+    for label, total in zip(["Live recovery", "Validate and discard", "Already configured", "Verify-merge only", "Readback unavailable", "Restored setting", "Residual configuration"], methods):
         panel.get_by_label("VE recovery").select_option(label)
         expect(count).to_have_text(f"{min(25,total)} of {total} cases shown")
         panel.get_by_label("Outcome").select_option("Verified rollback")

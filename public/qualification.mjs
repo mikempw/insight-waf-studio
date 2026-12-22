@@ -28,7 +28,7 @@ export function dashboard(root,data){
  const platform=menu('Platform',['All evidence','VE scope','Hardware only']);
  const scope=menu('Workflow',['All workflows',...scopes]);
  const state=menu('Outcome',['All cases','Accepted under review','Verified rollback','Rejected','Warning or inconclusive','Structural match only','No structural replay','Synthetic checkpoint match','Checkpoint under review']);
- const recovery=menu('VE recovery',['All methods','Live recovery','Validate and discard','Already configured','Verify-merge only','Readback unavailable']);
+ const recovery=menu('VE recovery',['All methods','Live recovery','Validate and discard','Already configured','Verify-merge only','Readback unavailable','Restored setting','Residual configuration']);
  const query=control('Search evidence',element('input',''));
  query.type='search';
  query.placeholder='Case, error or finding';
@@ -57,7 +57,11 @@ export function dashboard(root,data){
    if(r.findings.length)detail.append(element('p',r.findings.join(' · ')));
    const method=recoveryMethod(r);
    if(r.hiddenNamespace)detail.append(element('strong','Readback unavailable on this VE'));
-   if(method==='verify-only'){
+   if(method&&r.platformExercise){
+    const {outcome,detail:message}=r.platformExercise;
+    detail.append(element('strong',outcome==='matched'?'VE setting restored':outcome==='unchanged'?'Already configured':'Recovery requires review'),
+     element('p',message),element('p','Strict rollback remains under review. Deployment is blocked.'));
+   }else if(method==='verify-only'){
     detail.append(element('strong','Blocked by a module license warning'),
      element('p','The VE reported ModuleNotLicensed. The proposed schedule and the original setting each passed verify-merge separately. No combined transaction or live recovery ran. Confirm licensing and repeat on a qualified target.'));
    }else if(method==='unchanged'){
@@ -126,8 +130,8 @@ export function dashboard(root,data){
  }
  function render(){
   const term=query.value.trim().toLowerCase();
-  const method=[null,'live','transaction','unchanged','verify-only','hidden'][recovery.selectedIndex];
-  results=rows.filter(r=>(!method||(method==='hidden'?!!r.hiddenNamespace:recoveryMethod(r)===method))&&(!platform.selectedIndex||
+  const method=[null,'live','transaction','unchanged','verify-only','hidden','matched','residue'][recovery.selectedIndex];
+  results=rows.filter(r=>(!method||(method==='hidden'?!!r.hiddenNamespace:(r.platformExercise?.outcome??recoveryMethod(r))===method))&&(!platform.selectedIndex||
     r.sources.every(s=>s[0]==='VCMP')===(platform.selectedIndex===2))&&(!scope.selectedIndex||r.sources.some(s=>s[0]===scope.value))&&
    [true,r.status==='ACCEPTED'&&r.verdict==='REVIEW',r.rollback===1,r.status.endsWith('REJECTED'),
     r.status.endsWith('WARNING')||r.status==='INCONCLUSIVE',r.structural===true,r.structural===false,

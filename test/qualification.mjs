@@ -1,3 +1,4 @@
+import {attachPlatform} from './rc47-evidence.mjs';
 import {attachRecovery} from './rc46-evidence.mjs';
 import {checkpoint} from './qualification-checkpoint.mjs';
 import {teardown} from './qualification-recovery.mjs';
@@ -162,6 +163,7 @@ export async function snapshot(){
   }
   assert.equal(matched.size,7);
   attachRecovery(cases,inputs);
+  attachPlatform(cases);
   return {engine:report.engine,topics:report.topics,fields,rows:[...cases.values()]};
  }finally{db.close()}
 }
