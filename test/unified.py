@@ -98,12 +98,15 @@ with tempfile.TemporaryDirectory() as tmp,sync_playwright() as pw:
   run();tab('Lab');assert p.is_visible('#vIP')
   p.fill('#vIP','192.0.2.51');assert p.is_disabled('#vSend')
   p.fill('#vIP','192.0.2.52');click('vSend')
-  p.wait_for_selector('#vRun:enabled');assert p.inner_text('#vNative')=='Validated',p.inner_text('#vResult')
+  p.wait_for_selector('#vRun:enabled');assert p.inner_text('#vNative')=='Review required',p.inner_text('#vResult')
+  assert 'Deployment is blocked.' in p.inner_text('#vResult')
   assert p.is_hidden('#vSend')
   tab('Review')
   with p.expect_download() as d:click('vSave')
   r=json.loads(d.value.path().read_text())
   assert r['device']['unchanged'] and r['device']['state']=='verified'
+  assert r['device']['reviewRequired'] and r['device']['validationOnly'] and not r['device']['deploymentApproved']
+  assert r['device']['fullBaseline']=='3'*64 and r['device']['fullBaseline']!=r['device']['baseline']
   assert r['device']['proposal']==r['tx']['change_report']['sha256']['proposal']
   tab('Config');click('vClear');click('verifyClose');click('chooseDemo')
   p.click('#guideActions .primary');p.click('#guideActions .primary');p.click('#guideActions .primary')

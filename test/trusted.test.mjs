@@ -6,23 +6,27 @@ import {trustedLab} from '../trusted.mjs';
 import {allowed} from '../access.mjs';
 const env={STUDIO_VERIFY_VE:'yes',VE_HOST:'192.0.2.52',BIND:'127.0.0.1',VE_USER:'operator',VE_PINS:'/private/pins',VE_KEY:'/private/id'};
 const base='ltm node /Common/test { address 192.0.2.12 connection-limit 10 }\n';
-const profile={ha:'Standalone',permission_probe:'read-and-discard',target:'17.5.1.6',build:'0.0.25',ltm_sha256:createHash('sha256').update(base).digest('hex')};
+const profile={schema:'bigip-offline/lab-v1',ltm_level:'nominal',transport:'interactive',
+  account_sha256:'a'.repeat(64),network_sha256:'b'.repeat(64),running_sha256:'c'.repeat(64),
+  ha:'Standalone',permission_probe:'read-and-discard',target:'17.5.1.6',build:'0.0.25',ltm_sha256:createHash('sha256').update(base).digest('hex')};
 const change='modify ltm node /Common/test connection-limit 11',confirm='192.0.2.52';
 const inverse='modify ltm node /Common/test connection-limit 10\n';
-const good={status:'NATIVE_PASS',native_verified:true,unchanged:true,profile_sha256:'same'};
-function mock({rehearsal=good,script=inverse,decision='REVIEW',rollback=true,drift=false,match=true,hash=profile.ltm_sha256}={}){
+const scope=createHash('sha256').update(JSON.stringify(profile,Object.keys(profile).sort())).digest('hex');
+const good={status:'NATIVE_PASS',native_verified:true,unchanged:true,profile_sha256:scope};
+function mock({afterCompare,override={},nativeScope=scope,rehearsal=good,script=inverse,decision='REVIEW',rollback=true,drift=false,match=true,hash=profile.ltm_sha256}={}){
   let valid=true;
   const calls=[];
   const lab=trustedLab(env,()=>valid,async a=>{
     calls.push(a);
-    if(a[0]==='lab-probe')return {profile:{...profile,ltm_sha256:hash},status:'REVIEW',base,sent:0};
+    if(a[0]==='lab-probe')return {profile:{...profile,ltm_sha256:hash,...override},status:'REVIEW',base,sent:0};
     assert.equal(readFileSync(a[1],'utf8'),base);
     assert.equal(readFileSync(a[2],'utf8'),change);
     if(a[0]==='transaction')return {status:'PASS',changes:[{}],change_report:{decision},rollback_gate:{verified:rollback},generated_rollback:{matches_baseline:rollback,script:inverse}};
     assert.equal(a[0],'compare-on-trusted-device');
     assert.equal(a[3],'operator@192.0.2.52');
     assert.equal(a.at(-1),'--transaction');
-    return {mode:'trusted-comparison',same_baseline_verified:!drift,native_verified:match,agreement:match?'BOTH_PASS':'INCONCLUSIVE',rehearsal,device:{profile_sha256:'same',status:match?'NATIVE_PASS':'NATIVE_INCONCLUSIVE',unchanged:!drift},offline:{generated_rollback:{matches_baseline:true,script},rollback_gate:{verified:true}}};
+    afterCompare?.();
+    return {mode:'trusted-comparison',same_baseline_verified:!drift,native_verified:match,agreement:match?'BOTH_PASS':'INCONCLUSIVE',rehearsal,device:{profile_sha256:nativeScope,status:match?'NATIVE_PASS':'NATIVE_INCONCLUSIVE',unchanged:!drift},offline:{generated_rollback:{matches_baseline:true,script},rollback_gate:{verified:true}}};
   });
   return {lab,calls,expire(){valid=false}};
 }
@@ -77,5 +81,38 @@ test('policy rollback restores exact text including large integers, insertions a
   const base='{"policy":{"name":"legacy","type":"security","opaque":123456789123456789}}\n';
   for(const candidate of [base,base.replace('legacy','another name'),base.trim(),'{"name":"new","type":"security"}']){
     assert.equal(restoreDraft(base,candidate).raw,base);
+  }
+});
+
+test('both native profile digests must match the original complete profile',async()=>{
+  for(const override of [{running_sha256:null},{network_sha256:'unknown'},{schema:'other'},{transport:'other'}])
+    await assert.rejects(mock({override}).lab.action('inspect',{},'a'),/Invalid lab profile/);
+  const nativeScope='f'.repeat(64);
+  const {lab}=mock({nativeScope,rehearsal:{...good,profile_sha256:nativeScope}});
+  const {id}=await lab.action('inspect',{},'a');
+  const r=await lab.action('compare',{id,change,confirm},'a');
+  assert.equal(r.state,'blocked');
+  assert.equal(r.rehearsed,false);
+});
+test('snapshot expiry during native verification invalidates result',async t=>{
+  const now=Date.now();
+  const clock=t.mock.method(Date,'now',()=>now);
+  const {lab}=mock({afterCompare:()=>clock.mock.mockImplementation(()=>now+600000)});
+  const {id}=await lab.action('inspect',{},'a');
+  await assert.rejects(lab.action('compare',{id,change,confirm},'a'),/post-check/);
+});
+test('native acceptance binds both baseline hashes but never approves deployment',async()=>{
+  for(const decision of ['REVIEW','READY_FOR_REVIEW']){
+    const {lab}=mock({decision});
+    const {id,expires}=await lab.action('inspect',{},'a');
+    const r=await lab.action('compare',{id,change,confirm},'a');
+    assert.equal(r.state,'verified');
+    assert.equal(r.profile,scope);
+    assert.equal(r.baseline,profile.ltm_sha256);
+    assert.equal(r.fullBaseline,profile.running_sha256);
+    assert.equal(r.expires,expires);
+    assert.equal(r.validationOnly,true);
+    assert.equal(r.deploymentApproved,false);
+    assert.equal(r.reviewRequired,decision==='REVIEW');
   }
 });

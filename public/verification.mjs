@@ -108,7 +108,7 @@ export function verification({$,work,api,secured,host,download}){
     if(snapshot&&!r.sendable)text('vResult','The offline review must clear the TMSH, rollback and policy checks before a native comparison. Resolve any blocked risk findings.');
     if(r.sendable){
       text('vPayload',commands.value+'\n\nGenerated inverse for the second check\n'+tx.generated_rollback.script);$('vSendBox').hidden=false;
-      item('Optional trusted VE','Review this transaction under Trusted VE. Only the forward batch can be validated.');
+      item('Optional trusted VE','Review this transaction under Trusted VE. The VE validates the forward batch and a second batch including the generated inverse. Both are discarded.');
     }
     $('vSave').disabled=false;
   }
@@ -188,12 +188,14 @@ export function verification({$,work,api,secured,host,download}){
       const result=await api('verify/compare',{id,confirm:$('vIP').value,change:commands.value});
       if(token!==generation)return;
       report.device=result;
-      const ok=result.state==='verified';
-      mark('vNative',ok?'Validated':'Check result',ok?'good':'bad');
+      const ok=result.state==='verified'&&result.rehearsed===true&&result.unchanged===true&&
+        result.validationOnly===true&&result.deploymentApproved===false&&result.expires>Date.now();
+      mark('vNative',ok?(result.reviewRequired?'Review required':'Validated'):'Check result',ok&&!result.reviewRequired?'good':'bad');
       const detail=result.native+' · '+result.agreement+' · Running snapshot unchanged. '+
         (ok?'Forward and combined inverse checks passed. No live restoration was performed.':
          'Blocked. '+(result.messageId?'MCPD '+result.messageId+'. ':'')+'Check the proposal and generated inverse. Neither a forward pass alone nor a missing result authorizes this change.')+
-        ' Inspect again for a new check.';
+        (result.reviewRequired?' Resolve outstanding review findings.':'')+
+        ' Deployment is blocked. Inspect again for a new check.';
       text('vResult',detail);item('Trusted VE',detail);
       if(!ok)mark('vState','Native check unresolved','bad');
     }catch(e){if(token===generation){

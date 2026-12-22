@@ -6,6 +6,18 @@ import {resolve} from 'node:path';
 import {randomUUID,createHash} from 'node:crypto';
 import {check} from './public/policy.mjs';
 const digest=s=>createHash('sha256').update(s).digest('hex');
+// Mirror Device::verify_payload's serde_json serialization of this flat,
+// ASCII-only profile. The scoped export alone cannot identify the lab.
+function profileHash(p){
+  const keys=['account_sha256','build','ha','ltm_level','ltm_sha256','network_sha256',
+    'permission_probe','running_sha256','schema','target'];
+  if(p.transport==='interactive')keys.push('transport');
+  check(p.schema==='bigip-offline/lab-v1'&&['minimum','nominal','dedicated'].includes(p.ltm_level)&&
+    Object.keys(p).sort().join(',')===keys.join(',')&&
+    keys.filter(k=>k.endsWith('_sha256')).every(k=>typeof p[k]==='string'&&/^[0-9a-f]{64}$/.test(p[k]))&&
+    p.running_sha256!==digest(''),'Invalid lab profile. Repeat inspection.');
+  return digest(JSON.stringify(p,keys));
+}
 const binary=resolve('offline/bin/linux-x86_64/bigip-offline');
 import {isIPv4} from 'node:net';
 function run(args){
@@ -48,9 +60,10 @@ export function trustedLab(env,valid,invoke=run){
         const {profile:p,base}=r;
         check(valid(owner)&&r.status==='REVIEW'&&r.sent===0&&p?.target==='17.5.1.6'&&p.build==='0.0.25'&&p.ha==='Standalone'&&p.permission_probe==='read-and-discard'&&
           typeof base==='string'&&base.trim()&&digest(base)===p.ltm_sha256,'No matched standalone LTM export. Inspect your lab.');
+        const scope=profileHash(p);
         const id=randomUUID(),expires=Date.now()+600000;
         const timer=setTimeout(()=>discard(owner),600000);timer.unref();
-        active={id,owner,profile:p,base,expires,timer};
+        active={id,owner,scope,profile:p,base,expires,timer};
         return {host,id,expires,base,version:p.target,build:p.build,sha256:p.ltm_sha256,level:p.ltm_level};
       }
       const item=active;
@@ -69,17 +82,19 @@ export function trustedLab(env,valid,invoke=run){
           'Verification blocked. Check strict coverage, risk and generated rollback.');
         check(valid(owner)&&item.expires>Date.now(),'Session or snapshot expired. Proposal withheld.');
         const r=await invoke(['compare-on-trusted-device',base,batch,...ssh,'--send-candidate','--profile',profile,'--transaction']);
-        check(valid(owner)&&r.mode==='trusted-comparison'&&r.same_baseline_verified===true&&r.device?.unchanged===true,
+        check(valid(owner)&&item.expires>Date.now()&&r.mode==='trusted-comparison'&&r.same_baseline_verified===true&&r.device?.unchanged===true,
           'No verified post-check. Stop and inspect the lab.');
         const checkResult=r.rehearsal;
         const inverse=local.generated_rollback.script;
         const combined=checkResult?.status==='NATIVE_PASS'&&checkResult.native_verified===true&&
-          checkResult.unchanged===true&&!!r.device.profile_sha256&&checkResult.profile_sha256===r.device.profile_sha256&&
+          checkResult.unchanged===true&&r.device.profile_sha256===item.scope&&checkResult.profile_sha256===item.scope&&
           r.offline?.generated_rollback?.matches_baseline===true&&r.offline.generated_rollback.script===inverse;
         const pass=combined&&r.native_verified===true&&r.agreement==='BOTH_PASS'&&r.device.status==='NATIVE_PASS'&&r.offline?.rollback_gate?.verified===true;
         return {state:pass?'verified':'blocked',native:r.device.status,agreement:r.agreement,unchanged:true,
           rehearsed:!!combined,inverse:digest(inverse),messageId:r.device.observed_message_id??checkResult?.observed_message_id,version:item.profile.target,build:item.profile.build,
-          proposal:digest(b.change),baseline:item.profile.ltm_sha256,risk:local.change_report.decision};
+          proposal:digest(b.change),baseline:item.profile.ltm_sha256,risk:local.change_report.decision,
+          profile:item.scope,fullBaseline:item.profile.running_sha256,expires:item.expires,
+          validationOnly:true,deploymentApproved:false,reviewRequired:local.change_report.decision==='REVIEW'};
       }finally{await rm(dir,{recursive:true,force:true})}
     }finally{busy=false}
   }

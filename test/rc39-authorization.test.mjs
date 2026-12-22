@@ -64,7 +64,9 @@ test('MCP stdio requires initialization and exposes only scoped lab tools',()=>{
 
 const env={STUDIO_VERIFY_VE:'yes',VE_HOST:'192.0.2.11',BIND:'127.0.0.1',VE_USER:'qa',VE_PINS:'/test/pins',VE_KEY:'/test/key'};
 const base='ltm node /Common/n { address 192.0.2.10 }';
-const inspect={status:'REVIEW',sent:0,base,profile:{ha:'Standalone',permission_probe:'read-and-discard',target:'17.5.1.6',build:'0.0.25',ltm_sha256:sha(base)}};
+const inspect={status:'REVIEW',sent:0,base,profile:{schema:'bigip-offline/lab-v1',ltm_level:'nominal',transport:'interactive',
+  account_sha256:'a'.repeat(64),network_sha256:'b'.repeat(64),running_sha256:'c'.repeat(64),
+  ha:'Standalone',permission_probe:'read-and-discard',target:'17.5.1.6',build:'0.0.25',ltm_sha256:sha(base)}};
 const change='modify ltm node /Common/n connection-limit 11';
 
 test('snapshot ownership and exact target and argument scope precede validation',async t=>{
