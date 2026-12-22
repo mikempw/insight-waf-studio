@@ -1,3 +1,9 @@
+import {apm38 as matrixapm38,apm38Pin} from './rc38-apm.mjs';
+import {cross as matrixcross,crossPin} from './rc36-cross.mjs';
+import {afm35 as matrixafm35,afm35Pin} from './rc35-afm.mjs';
+import {asm34 as matrixasm34,asm34Pin} from './rc34-asm.mjs';
+import {dns as matrixdns,dnsPin} from './rc33-dns.mjs';
+import {ltm as matrixltm,ltmPin} from './rc32-ltm.mjs';
 import {extended,extendedPin} from './rc30-ltm-services.mjs';
 import {services,servicePin} from './rc30-modes.mjs';
 // Recheck the fixed baseline corpus on an attended standalone VE. Never apply it.
@@ -29,15 +35,15 @@ const retests={
  'combined-retests':['combined',[11,28]],
  'asm-retests':['asm-services',[7,14]]
 };
-const needsAfm=key=>['afm-services','afm-retests','firewall-services','firewall-retests'].includes(key);
-const needsGtm=key=>needsAfm(key)||Object.hasOwn(retests,key)||['dns-services','combined','bound-services','asm-services'].includes(key)||Object.hasOwn(dnsPins,key);
+const needsAfm=key=>key==='rc36-cross'||key==='rc35-afm'||['afm-services','afm-retests','firewall-services','firewall-retests'].includes(key);
+const needsGtm=key=>key==='rc33-dns'||needsAfm(key)||Object.hasOwn(retests,key)||['dns-services','combined','bound-services','asm-services'].includes(key)||Object.hasOwn(dnsPins,key);
 const dnsPins={
   "dns": "5deb45185f3836f48ccb7abbb808e53fd6a6abd9671ccd6f12d8b3294f1f7b0c",
   "dns-ltm": "2b2744219ae3a89deac7945de1162cec79d5e9141604bb4c27b941e16aa1686c",
   "waf": "56d2203b1e5a30ce2cccdf658d04034154f47850dbfae3a012f6acd037b7d021",
   "waf-dns": "c52b4e15b061045c53554a7114effa2d56cc0587f5aff4dbc0f18dddbb2cd54f"
 };
-const usesApm=selection=>selection==='access'||selection==='apm-controls';
+const usesApm=selection=>selection==='rc38-apm'||selection==='access'||selection==='apm-controls';
 const digest=s=>createHash('sha256').update(s).digest('hex');
 const source=readFileSync(new URL('./ve-synthetic.json',import.meta.url),'utf8').replaceAll('\r\n','\n');
 if(digest(source)!=='267cf88eac92231bffd63d0a2cd9d6c587139d9051afc4a9c9a2ccc4eefe422e')throw Error('Review fixture changes first');
@@ -55,6 +61,30 @@ export function dnsFixtures(){
 
 export function selectCases(ltm){
  if(!ltm)return cases;
+ if(ltm==='rc38-apm'){
+   if(apm38Pin!=='9e9222060f93ced802875d9378d5e5531e23eb838616e1386e0f165fecdc9822')throw Error('Review rc38-apm fixtures');
+   return matrixapm38;
+ }
+ if(ltm==='rc36-cross'){
+   if(crossPin!=='ecdc093a112f018897fb1bba7c2f8f8d4183d181ea8d9991f09b322010a54d51')throw Error('Review rc36-cross fixtures');
+   return matrixcross;
+ }
+ if(ltm==='rc35-afm'){
+   if(afm35Pin!=='8e0e0be1381d4640d4d2669042d251c6955384e26a0c5d6f30c3e49a34416839')throw Error('Review rc35-afm fixtures');
+   return matrixafm35;
+ }
+ if(ltm==='rc34-asm'){
+   if(asm34Pin!=='815f6ade3e9164c03be2e583fb22943b88d549424b34507feda04d9910f651a5')throw Error('Review rc34-asm fixtures');
+   return matrixasm34;
+ }
+ if(ltm==='rc33-dns'){
+   if(dnsPin!=='4f70feb85c1a8cf53c0dde05667080f5ff721e08c49bf3cc8affdce0044d277d')throw Error('Review rc33-dns fixtures');
+   return matrixdns;
+ }
+ if(ltm==='rc32-ltm'){
+   if(ltmPin!=='788836b1c6c2c2d9322eb5f1ebba1bd8088d2b0e2518eb23f5dbf9521a0a6efa')throw Error('Review rc32-ltm fixtures');
+   return matrixltm;
+ }
  if(ltm==='operational'){
    const matrix=[
      ...selectCases(true).filter(r=>/^monitor\/https-(0-16|5-0|5-16)$|^pool\/min-active-[23]$/.test(r.module)),
