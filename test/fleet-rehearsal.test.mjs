@@ -119,3 +119,36 @@ test('lost acknowledgements and failed holdpoints cannot advance a rolling plan'
  assert.equal(unknown.status,'QUARANTINED');
  assert.deepEqual(unknown.restored,[]);
 });
+
+test('unhealthy pre-inverse traffic cannot erase a failure or prevent confirmed rollback',async()=>{
+ const result=await run((q,data)=>{
+  if(q.phase==='PREINVERSE'&&q.group==='b')data.service=sample(traffic[1],q.phase);
+ });
+ assert.equal(result.status,'RECOVERED_FAILURE');
+ assert.deepEqual(result.restored,['c','b','a']);
+ assert.equal(result.deploymentEnabled,false);
+});
+
+test('a stale first holdpoint blocks expansion and unwinds confirmed peers',async()=>{
+ for(const elapsed of [29999,30000]){
+  let time=now;
+  const result=await run((q,data,env)=>{
+   if(q.phase==='HOLDPOINT'&&q.group==='b')time+=elapsed;
+   env.at=time;
+  },{clock:()=>time});
+  const stale=elapsed===30000;
+  assert.equal(result.status,stale?'RECOVERED_FAILURE':'REHEARSED');
+  assert.deepEqual(result.restored,stale?['b','a']:['c','b','a']);
+  assert.equal(result.trace.some(q=>q.phase==='POSTCHANGE'&&q.group==='c'),!stale);
+ }
+});
+
+test('a slow qualification sweep cannot clear the first change',async()=>{
+ let time=now;
+ const result=await run((q,data,env)=>{
+  if(q.phase==='PREFLIGHT'&&q.group==='c')time+=30000;
+  env.at=time;
+ },{clock:()=>time});
+ assert.equal(result.status,'BLOCKED');
+ assert.deepEqual(result.applied,[]);
+});
