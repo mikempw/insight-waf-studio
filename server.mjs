@@ -1,3 +1,5 @@
+import {createApprovalInbox} from './lib/approval-inbox.mjs';
+import {openJournal} from './lib/execution-journal.mjs';
 import {labClient} from './lab-client.mjs';
 import {openRevisions,manageInactive} from './revisions.mjs';
 import {createInactive} from './inactive.mjs';
@@ -34,6 +36,8 @@ check(!env.MANAGEMENT_FILE||access.enterprise||env.TOKEN_FILE,'Restricted manage
 const dir=resolve(env.STUDIO_DATA||'./data');
 mkdirSync(dir,{recursive:true,mode:0o700});
 const audit=openAudit(dir,env);
+const rehearsalInbox=access.enterprise
+  ?createApprovalInbox({journal:openJournal(dir+'/rehearsals.sqlite')}):null;
 const revisions=allowUpdate?openRevisions(dir,env):null;
 const file=dir+'/studio.json';
 let db=existsSync(file)?JSON.parse(readFileSync(file,'utf8')):{versions:[],activity:[],simulated:{}};
@@ -110,7 +114,39 @@ function state({user,role}){
 function reviewDigest(){
   return sha(JSON.stringify([db.findings??[],db.mappings??[]]));
 }
+function rehearsalAccount(owner){
+  check(rehearsalInbox&&validSession(owner)&&audit.healthy()&&!storageFailed,
+    'An active enterprise session and healthy audit store are required.');
+  return sessions.get(owner);
+}
+// Internal adapter hooks. The authenticated session identifies the author.
+// These functions are deliberately absent from the HTTP operation list.
+function internalRehearsal(owner,op,fn){
+  const who=rehearsalAccount(owner),request=randomUUID();
+  audit.record(who,op,'started',request);
+  let result;
+  try{result=fn(who)}
+  catch(e){audit.record(who,op,'failed',request);throw e}
+  audit.record(who,op,'success',request,{scope:typeof result==='string'?result:result.receipt.scope});
+  return result;
+}
+export function submitRehearsal(owner,plan,receipt){
+  return internalRehearsal(owner,'rehearsal/submit',who=>rehearsalInbox.submit(who,plan,receipt));
+}
+export function takeRehearsal(owner,scope){
+  return internalRehearsal(owner,'rehearsal/take',who=>rehearsalInbox.take(who,scope));
+}
 async function action(path,b,owner,who) {
+  if(path.startsWith('/api/rehearsal/')){
+    check(rehearsalAccount(owner)===who,'Sign in again.');
+    if(path==='/api/rehearsal/inbox'){
+      check(Object.keys(b).length===0,'The rehearsal inbox takes no arguments.');
+      return rehearsalInbox.inbox(who);
+    }
+    if(path==='/api/rehearsal/approve')return rehearsalInbox.approve(who,b);
+    if(path==='/api/rehearsal/reject')return rehearsalInbox.reject(who,b);
+    throw Error('Unknown rehearsal operation.');
+  }
   if(path==='/api/verify/inspect'||path==='/api/verify/compare'){
     check(owner&&sessions.get(owner)===who&&who.role==='admin','Sign in to the local Studio first.');
     return trusted.action(path.slice('/api/verify/'.length),b,owner);
