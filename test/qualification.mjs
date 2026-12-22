@@ -158,7 +158,7 @@ export async function snapshot(){
    if(exact)matched.add(index);
    item.guidance.push('RC40 platform #'+index+' accepted by verify-merge on ASM and LTM. '+
      (exact?'Same build and provisioning.':'Different provisioning. Retain the original observation for this context.')+
-     ' No platform change or recovery was performed.');
+     ' That verify-merge run did not apply the change. See separate VE recovery evidence for later exercises.');
   }
   assert.equal(matched.size,7);
   attachRecovery(cases,inputs);

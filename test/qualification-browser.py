@@ -42,14 +42,20 @@ with sync_playwright() as pw:
     expect(count).to_have_text("25 of 1410 cases shown")
     methods = page.evaluate("""async () => {
       const {rows}=(await import('/qualification-data.mjs')).default;
-      return ['live','transaction'].map(method=>rows.filter(row=>row.nativeRecovery?.method===method).length);
+      return ['live','transaction','unchanged','verify-only'].map(method=>rows.filter(row=>row.nativeRecovery?.method===method).length)
+        .concat(rows.filter(row=>row.hiddenNamespace).length);
     }""")
-    for label, total in zip(["Live recovery", "Validate and discard"], methods):
+    for label, total in zip(["Live recovery", "Validate and discard", "Already configured", "Verify-merge only", "Readback unavailable"], methods):
         panel.get_by_label("VE recovery").select_option(label)
         expect(count).to_have_text(f"{min(25,total)} of {total} cases shown")
         panel.get_by_label("Outcome").select_option("Verified rollback")
         expect(count).to_have_text("0 of 0 cases shown")
         panel.get_by_label("Outcome").select_option("All cases")
+    if methods[4]:
+        panel.get_by_label("VE recovery").select_option("Readback unavailable")
+        panel.locator("summary").nth(2).click()
+        panel.get_by_role("button", name="View provisioned recovery").first.click()
+        expect(panel).to_contain_text("This result applies only to that provisioning.")
     panel.get_by_label("VE recovery").select_option("All methods")
     panel.get_by_label("Outcome").select_option("No structural replay")
     expect(count).to_have_text("10 of 10 cases shown")

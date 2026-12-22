@@ -7,7 +7,7 @@ function recoveryMethod(row){
  const proof=row.nativeRecovery;
  if(row.status!=='ACCEPTED'||row.verdict!=='REVIEW'||row.rollback||
     row.sources.every(s=>s[0]==='VCMP')||!Number.isSafeInteger(proof?.objects)||proof.objects<1)return null;
- return ['live','transaction'].includes(proof.method)?proof.method:null;
+ return ['live','transaction','unchanged','verify-only'].includes(proof.method)?proof.method:null;
 }
 export function dashboard(root,data){
  const {rows,fields,topics}=data;
@@ -28,7 +28,7 @@ export function dashboard(root,data){
  const platform=menu('Platform',['All evidence','VE scope','Hardware only']);
  const scope=menu('Workflow',['All workflows',...scopes]);
  const state=menu('Outcome',['All cases','Accepted under review','Verified rollback','Rejected','Warning or inconclusive','Structural match only','No structural replay','Synthetic checkpoint match','Checkpoint under review']);
- const recovery=menu('VE recovery',['All methods','Live recovery','Validate and discard']);
+ const recovery=menu('VE recovery',['All methods','Live recovery','Validate and discard','Already configured','Verify-merge only','Readback unavailable']);
  const query=control('Search evidence',element('input',''));
  query.type='search';
  query.placeholder='Case, error or finding';
@@ -56,7 +56,14 @@ export function dashboard(root,data){
    if(r.sources.every(s=>s[0]==='VCMP'))detail.append(element('p','Hardware only. Declaration acceptance does not establish guest support on Virtual Edition.'));
    if(r.findings.length)detail.append(element('p',r.findings.join(' · ')));
    const method=recoveryMethod(r);
-   if(method){
+   if(r.hiddenNamespace)detail.append(element('strong','Readback unavailable on this VE'));
+   if(method==='verify-only'){
+    detail.append(element('strong','Blocked by a module license warning'),
+     element('p','The VE reported ModuleNotLicensed. The proposed schedule and the original setting each passed verify-merge separately. No combined transaction or live recovery ran. Confirm licensing and repeat on a qualified target.'));
+   }else if(method==='unchanged'){
+    detail.append(element('strong','Already configured'),
+     element('p','SSLO was already nominal. MCPD checked the identical request with verify-merge and the baseline matched afterward. No provisioning transition or live recovery was tested.'));
+   }else if(method){
     const n=r.nativeRecovery.objects;
     const objects=n+(n===1?' object':' objects');
     detail.append(element('strong',method==='live'?'Live recovery on the VE':'Validate and discard on the VE'),
@@ -76,6 +83,21 @@ export function dashboard(root,data){
     'The inverse restored the empty lab baseline in the offline model.':
     'No command inverse was replayed offline for this object type. Capture the original state and verify a recovery plan on a trusted lab.'));
    for(const reason of r.guidance)detail.append(element('p',reason));
+   if(r.hiddenNamespace&&r.recoveryControl){
+    const control=r.recoveryControl;
+    const target=rows.find(row=>row.modules===control.modules&&recoveryMethod(row)==='live'&&
+     row.sources.some(s=>s[1]===control.reference));
+    const objects=target?.nativeRecovery.objects??control.externalObjects;
+    if(objects){
+     const inspect=element('button','View provisioned recovery');
+     inspect.type='button';
+     inspect.onclick=()=>{
+      inspect.replaceWith(element('p',control.reference+' / '+r.version+' build '+r.build+
+       ' / '+control.modules+' / '+objects+(objects===1?' object':' objects')+' checked and restored on the VE. This result applies only to that provisioning.'));
+     };
+     detail.append(inspect);
+    }
+   }
    for(const fix of r.remedies??[]){
     const title=fix.kind==='DISCARDED'?'Validated transaction, then discarded':
      fix.kind==='LIVE_ONLY'?'Live workspace alternative only':
@@ -104,8 +126,8 @@ export function dashboard(root,data){
  }
  function render(){
   const term=query.value.trim().toLowerCase();
-  const method=[null,'live','transaction'][recovery.selectedIndex];
-  results=rows.filter(r=>(!method||recoveryMethod(r)===method)&&(!platform.selectedIndex||
+  const method=[null,'live','transaction','unchanged','verify-only','hidden'][recovery.selectedIndex];
+  results=rows.filter(r=>(!method||(method==='hidden'?!!r.hiddenNamespace:recoveryMethod(r)===method))&&(!platform.selectedIndex||
     r.sources.every(s=>s[0]==='VCMP')===(platform.selectedIndex===2))&&(!scope.selectedIndex||r.sources.some(s=>s[0]===scope.value))&&
    [true,r.status==='ACCEPTED'&&r.verdict==='REVIEW',r.rollback===1,r.status.endsWith('REJECTED'),
     r.status.endsWith('WARNING')||r.status==='INCONCLUSIVE',r.structural===true,r.structural===false,

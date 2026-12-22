@@ -40,3 +40,29 @@ test('dashboard publishes each complete receipt once, independently of strict ro
  assert.ok(rows.every(r=>r.verdict==='REVIEW'&&r.status==='ACCEPTED'&&r.rollback===0));
  assert.equal(data.rows.filter(r=>r.rollback===1).length,624);
 });
+
+test('a namespace hold links only to identical input on an exercised configuration',()=>{
+ const cases=setup();
+ attachRecovery(cases,inputs,[['alternative','live',1]],[['named','ltm node']]);
+ assert.equal(cases.get('named').nativeRecovery,undefined);
+ assert.equal(cases.get('named').recoveryControl.modules,'ltm');
+ assert.throws(()=>attachRecovery(setup(),inputs,[],[['named','ltm pool']]));
+ assert.throws(()=>attachRecovery(setup(),inputs,[['named','live',1]],[['named','ltm node']]));
+});
+
+test('every VE checkpoint hold has a scoped outcome without promotion',()=>{
+ const holds=data.rows.filter(r=>r.status==='ACCEPTED'&&r.verdict==='REVIEW'&&r.checkpoint);
+ assert.equal(holds.length,442);
+ const methods={};
+ for(const r of holds){
+  assert.equal(r.rollback,0);
+  assert.notEqual(Boolean(r.nativeRecovery),Boolean(r.hiddenNamespace));
+  if(r.hiddenNamespace){
+   assert.ok(r.recoveryControl?.reference,r.hiddenNamespace);
+   assert.notEqual(r.recoveryControl.modules,r.modules);
+  }
+  const key=r.nativeRecovery?.method??'hidden';
+  methods[key]=(methods[key]??0)+1;
+ }
+ assert.deepEqual(methods,{live:418,transaction:4,unchanged:2,'verify-only':1,hidden:17});
+});
