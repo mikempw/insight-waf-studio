@@ -13,6 +13,7 @@ import {openJournal} from '../lib/execution-journal.mjs';
 const fixture=String.raw`
  import {submitRehearsal,takeRehearsal} from './server.mjs';
  import {readinessScope} from './lib/rc47-readiness.mjs';
+ import {poolSession} from './lib/pool-session.mjs';
  import {rehearse} from './lib/rehearsal.mjs';
  import assert from 'node:assert/strict';
  process.on('message',async ({owner,scope,requestId})=>{
@@ -32,24 +33,27 @@ const fixture=String.raw`
   const p=job.plan;
   let running=p.baseline;
   const calls=[];
-  const session={labOnly:true,scope,async call(name,params){
-   const op=name.replace(/^bigip_lab_pool_/,'');
+  function edit(op,expected,change){
    calls.push(op);
-   assert.equal(params.seq,calls.length);
-   assert.equal(params.scope,scope);
-   const base={scope,target:p.target,adapter:p.adapter,seq:params.seq};
-   if(op==='inspect')return {...base,running,profile:running===p.baseline?p.profile:p.postProfile,
-    settled:true,active:true,ready:true,ha:p.ha,version:p.version,build:p.build};
-   if(op==='probe'){
-    const bad=p.requestId==='fault'&&params.phase==='changed';
-    return {...base,servicePlan:p.servicePlan,required:16,passed:bad?0:16,failedAttempts:bad?16:0,status:bad?'FAIL':'PASS'};
-   }
-   assert.ok(op==='apply'||op==='inverse');
-   assert.equal(params.expected,running);
-   assert.equal(params.change,op==='apply'?p.proposal:p.inverse);
+   assert.equal(expected,running);
+   assert.equal(change,op==='apply'?p.proposal:p.inverse);
    running=op==='apply'?p.expected:p.baseline;
-   return {...base,status:'CONFIRMED'};
-  }};
+   return {status:'CONFIRMED'};
+  }
+  const session=poolSession(p,{
+   inspect(){
+    calls.push('inspect');
+    return {running,profile:running===p.baseline?p.profile:p.postProfile,
+     settled:true,active:true,ready:true,ha:p.ha,version:p.version,build:p.build};
+   },
+   probe(phase){
+    calls.push('probe');
+    const bad=p.requestId==='fault'&&phase==='changed';
+    return {servicePlan:p.servicePlan,required:16,passed:bad?0:16,failedAttempts:bad?16:0,status:bad?'FAIL':'PASS'};
+   },
+   apply:(...args)=>edit('apply',...args),
+   inverse:(...args)=>edit('inverse',...args)
+  },{journal:job.journal});
   const result=await rehearse({...job,session});
   assert.equal(running,p.baseline);
   assert.throws(()=>takeRehearsal(owner,scope));

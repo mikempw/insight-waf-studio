@@ -44,7 +44,7 @@ function setup(t,mode){
    if(mode==='lostInverse')throw Error('private transport error');
    return {status:'CONFIRMED'};
   }
- });
+ },{journal});
  return {plan,journal,session,receipt,clock,calls};
 }
 test('MCP dispatcher and journal agree on success, recovery, cancellation and quarantine',async t=>{
@@ -66,7 +66,8 @@ test('MCP dispatcher and journal agree on success, recovery, cancellation and qu
  }
 });
 test('only exact scoped tool inputs reach transport, including the approved inverse',async t=>{
- const {session:{call,scope},calls}=setup(t);
+ const {session:{call,scope},calls,journal}=setup(t);
+ journal.begin(plan);
  const send=(op,seq,extra={})=>call('bigip_lab_pool_'+op,{scope,seq,...extra});
  for(const extra of [{phase:'changed'},{phase:'baseline',host:'elsewhere'},{phase:'baseline',scope:'other'},
   {phase:'baseline',seq:'1'},{phase:'baseline',seq:2}]){
@@ -83,6 +84,7 @@ test('only exact scoped tool inputs reach transport, including the approved inve
   await assert.rejects(send('apply',3,{...edit,...patch}));
  }
  assert.deepEqual(calls,['baseline','inspect']);
+ journal.record(scope,'APPLYING');
  await send('apply',3,edit);
  await assert.rejects(send('apply',4,edit));
  await send('inspect',4);
