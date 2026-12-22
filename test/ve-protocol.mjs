@@ -10,6 +10,7 @@ import {qualify} from './ve-qualification.mjs';
 const [account,host,pins,confirm]=process.argv.slice(2);
 const observe='Observe fixed synthetic verify-merge outcomes on a standalone baseline.';
 const scopes=[
+ ['inspect-rc46','inspect_rc46','Inspect the availability of fixed object families on the standalone ASM and LTM lab.','visibility46'],
  ['discard-rc46','discard_rc46','Validate and discard exact platform change and recovery commands.','platform46'],
  ['rehearse-rc46','rehearse_rc46','Apply and remove fixed reviewed objects on an empty snapshot-backed standalone lab.','rc46'],
  ['rehearse-rc45','rehearse_rc45','Validate fixed isolated LTM changes and restore the empty standalone VE.','rc45'],
@@ -87,6 +88,7 @@ async function probe(){
  const args=['-T','-F','/dev/null','-oGlobalKnownHostsFile=/dev/null','-oStrictHostKeyChecking=yes','-oUpdateHostKeys=no',
   '-oUserKnownHostsFile='+pins,'-oNumberOfPasswordPrompts=1','-oPreferredAuthentications=keyboard-interactive',
   '--',account+'@'+host];
+ if(operation==='visibility46')return (await import('./rc46-visibility.mjs')).visibility(args);
  if(operation==='rc46'||operation==='platform46'){
    const exercise=operation==='rc46'?(await import('./rc46-lab.mjs')).exercise:(await import('./rc46-platform.mjs')).platform;
    const group=process.argv[6],indexes=process.argv.slice(7);

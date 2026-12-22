@@ -66,7 +66,13 @@ cleanup(){
 finish(){
  local rc=$?
  trap '' HUP INT TERM
- if [ "$loaded" = yes ]; then cleanup || echo "CLEANUP_FAILED $idx"; fi
+ if [ "$loaded" = yes ]; then
+  if ! cleanup; then
+   rm -f -- "$tmp"
+   echo "CLEANUP_FAILED $idx"
+   exit 91
+  fi
+ fi
  rm -f -- "$tmp"
  [ "$(snapshot)" = "$first" ] && echo "RECOVERED $idx" || { report_delta; echo "DRIFT $idx"; }
  exit "$rc"

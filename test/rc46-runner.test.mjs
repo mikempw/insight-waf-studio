@@ -65,7 +65,7 @@ for(const [fault,status,output,trace] of [
  ['warning',83,'RECOVERED','verify'],
  ['before',84,'DRIFT','verify'],
  ['missing',87,'RECOVERED',normal],
- ['cleanup',88,'CLEANUP_FAILED 1\nDRIFT',normal+' cleanup'],
+ ['cleanup',91,'CLEANUP_FAILED',normal+' cleanup'],
  ['after',89,'DRIFT',normal],
  ['none',0,'RESTORED',normal]
 ]){

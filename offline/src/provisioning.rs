@@ -11,6 +11,7 @@ fn required(kind: &str) -> Option<&'static str> {
         "security anti-fraud profile" => Some("fps"),
         "security firewall policy" | "security firewall rule-list" => Some("afm"),
         "apm policy access-policy"
+        | "apm url-filter"
         | "apm profile access"
         | "apm resource webtop"
         | "apm aaa ldap" => Some("apm"),
@@ -36,6 +37,17 @@ pub(crate) fn check(state: &Db, changed: &BTreeSet<String>, audit: bool, out: &m
         return;
     }
     for (key, obj) in state {
+        if matches!(obj.kind.as_str(), "gtm datacenter" | "gtm link")
+            && disabled.contains("gtm")
+            && disabled.contains("lc")
+            && (audit
+                || changed.contains(key)
+                || changed.contains("sys provision gtm")
+                || changed.contains("sys provision lc"))
+        {
+            out.issue(key, obj.source, obj.line, "MODULE_DISABLED",
+                "Both GTM and Link Controller are disabled. Verify the appropriate module and read back the object on the target before relying on recovery.", false);
+        }
         let Some(module) = required(&obj.kind) else {
             continue;
         };
@@ -73,5 +85,36 @@ fn inactive_namespace_is_a_hold_not_a_native_rejection() {
         );
         assert_ne!(report["status"], "PASS");
         assert_ne!(report["rollback_gate"]["verified"], true);
+    }
+}
+
+#[test]
+fn namespace_holds_match_provisioned_controls() {
+    for (base, edit, held) in [
+        (
+            "sys provision apm { level none }\nsys provision swg { level nominal }",
+            "apm url-filter /Common/qa_filter { description qa }",
+            true,
+        ),
+        (
+            "sys provision gtm { level none }\nsys provision lc { level nominal }",
+            "gtm datacenter /Common/qa_dc { description qa }",
+            false,
+        ),
+        (
+            "sys provision gtm { level none }\nsys provision lc { level none }",
+            "gtm datacenter /Common/qa_dc { description qa }",
+            true,
+        ),
+    ] {
+        let r = crate::run("merge", base, edit);
+        assert_eq!(
+            r["findings"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|f| f["code"] == "MODULE_DISABLED"),
+            held
+        );
     }
 }
