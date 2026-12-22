@@ -1,5 +1,7 @@
 # Insight BIG-IP Studio development
 
+[RC.41 through RC.43](RC43.md) covers two-site DNS failover, combined firewall and WAF enforcement, and how to find the tested remedy for a rejected input.
+
 [VE qualification and RC.40 readiness review](RC40.md) covers the new appliance runs, recovery evidence and remaining production gates.
 
 Open **Verify changes** and select **Qualification** for recorded appliance outcomes, corrective evidence and offline rollback findings. See the [RC.31 review and release gates](RC31.md).

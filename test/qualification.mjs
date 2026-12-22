@@ -20,6 +20,8 @@ const veWorkflows={
 };
 function workflow(batch,label){
  if(Object.hasOwn(veWorkflows,batch))return veWorkflows[batch];
+ if(batch==='rc41-primary'||batch==='rc41-mixed')return 'APM';
+ if(batch==='rc41-link')return 'LC';
  const key=label.split('/')[0];
  if(batch.startsWith('ve-')||['rc29-provisioned','rc29-historical'].includes(batch))
    return ({gtm:'DNS','ltm-dns':'DNS + LTM',net:'Network',cm:'HA',irules:'iRules',ilx:'iRules LX'})[key]??key.toUpperCase();
@@ -80,7 +82,7 @@ export async function snapshot(){
    fields[name]=(fields[name]??0)+Object.keys(JSON.parse(options)).length;
   }
   const rows=db.prepare(`SELECT o.batch,o.ordinal,o.label,c.id,o.status,o.code,r.verdict,r.rollback,r.findings,
-    m.kind,m.reason,m.evidence,a.evidence alternative FROM observations o JOIN cases c ON c.id=o.case_id
+    m.kind,m.reason,m.evidence,m.control,a.control second,a.evidence alternative FROM observations o JOIN cases c ON c.id=o.case_id
     LEFT JOIN replay r ON r.case_id=c.id AND r.engine=? LEFT JOIN remedies m USING(batch,ordinal)
     LEFT JOIN alternatives a USING(batch,ordinal) ORDER BY o.batch,o.ordinal`).all(report.engine);
   const cases=new Map();
@@ -93,6 +95,24 @@ export async function snapshot(){
    cases.set(id,item);
   }
   assert.equal(cases.size,report.cases);
+  for(const row of rows.filter(r=>r.status.endsWith('_REJECTED'))){
+   const item=cases.get(row.id);
+   const remedies=item.remedies??=[];
+   for(const [id,reference] of [[row.control,row.evidence],[row.second,row.alternative]]){
+    if(!reference||remedies.some(r=>r.reference===reference))continue;
+    if(!id){
+     assert.ok(['DISCARDED','LIVE_ONLY'].includes(row.kind));
+     remedies.push({reference,kind:row.kind,reason:row.reason});
+     continue;
+    }
+    const target=cases.get(id);
+    assert.equal(target.status,'ACCEPTED');
+    const sameContext=id.split('/').slice(0,3).join('/')===row.id.split('/').slice(0,3).join('/');
+    remedies.push({reference,kind:'ACCEPTED',reason:row.reason,sameContext,
+     target:target.sources[0][1],rollback:target.rollback===1,modules:target.modules});
+   }
+   assert.ok(remedies.length);
+  }
   validateRecord(controls,'operational');
   const fixtures=selectCases('operational');
   let linked=0;

@@ -5,11 +5,30 @@ import data from '../public/qualification-data.mjs';
 
 test('published qualification matches current pinned corpus and worker',async()=>{
  assert.deepEqual(data,await snapshot());
- assert.equal(data.rows.length,1403);
- assert.equal(data.rows.flatMap(r=>r.sources).length,1503);
+ assert.equal(data.rows.length,1411);
+ assert.equal(data.rows.flatMap(r=>r.sources).length,1511);
+ const rejected=data.rows.filter(r=>r.status.endsWith('REJECTED'));
+ assert.equal(rejected.length,337);
+ for(const row of rejected){
+  assert.ok(row.remedies?.length);
+  for(const fix of row.remedies){
+   if(fix.kind!=='ACCEPTED'){
+    assert.ok(['DISCARDED','LIVE_ONLY'].includes(fix.kind));
+    assert.equal(fix.target,undefined);
+    continue;
+   }
+   assert.equal(fix.sameContext,true);
+   const target=data.rows.find(r=>r.sources.some(s=>s[1]===fix.target));
+   assert.equal(target.status,'ACCEPTED');
+   assert.equal(target.modules,row.modules);
+   assert.equal(target.version,row.version);
+   assert.equal(target.build,row.build);
+   assert.equal(fix.rollback,target.rollback===1);
+  }
+ }
  const review=data.rows.filter(r=>r.status==='ACCEPTED'&&r.verdict==='REVIEW');
- assert.equal(review.length,435);
- assert.equal(review.filter(r=>r.structural===true).length,424);
+ assert.equal(review.length,443);
+ assert.equal(review.filter(r=>r.structural===true).length,432);
  assert.equal(review.filter(r=>r.structural===false).length,11);
  const platform=review.filter(r=>r.structural===false&&!r.sources.every(s=>s[0]==='VCMP'));
  assert.equal(platform.length,10);

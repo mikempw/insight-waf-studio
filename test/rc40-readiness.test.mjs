@@ -4,10 +4,10 @@ import data from '../public/qualification-data.mjs';
 
 const ve=data.rows.filter(r=>!r.sources.every(s=>s[0]==='VCMP'));
 test('VE accounting separates unsupported hardware, warnings and quarantine from successful replay',()=>{
- assert.equal(ve.length,1402);
+ assert.equal(ve.length,1410);
  const counts=Object.entries(Object.groupBy(ve,r=>r.status)).map(([key,rows])=>[key,rows.length]);
  assert.deepEqual(Object.fromEntries(counts),{
-  ACCEPTED:1058,MCPD_REJECTED:259,INPUT_REJECTED:28,SYNTAX_REJECTED:50,
+  ACCEPTED:1066,MCPD_REJECTED:259,INPUT_REJECTED:28,SYNTAX_REJECTED:50,
   MONITOR_WARNING:2,APM_LOG_WARNING:4,INCONCLUSIVE:1
  });
  assert.equal(ve.filter(r=>r.rollback===1).length,624);

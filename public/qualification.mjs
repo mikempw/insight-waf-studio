@@ -36,7 +36,7 @@ export function dashboard(root,data){
   element('p',Object.entries(fields).map(([k,n])=>k+' '+n).join(' · ')));
  const runtime=element('details','');
  runtime.append(element('summary','Isolated traffic samples · IPv4 and IPv6'),
-  element('p','The two-tier HTTP pool moved all eight probes to the second origin during an outage on both address families. IPv6 recovery required stable traffic and the original priority group. Other samples use IPv4. LTM served FastHTTP and source affinity requests. DNS returned A records over UDP and TCP, including a combined HTTPS cookie test. ASM on LTM blocked QATEST between two successful GETs. AFM blocked one source for ICMP and LTM HTTP traffic. Both sources recovered after removal. These samples do not cover every proposal.'));
+  element('p','The two-tier HTTP pool moved all eight probes to the second origin during an outage on both address families. IPv6 recovery required stable traffic and the original priority group. The monitored GTM pool answered east, then west during an outage, then east after recovery. A separate four-module run confirmed staged and enforced filtering, WAF rejection and DNS resolution. Other samples use IPv4. LTM served FastHTTP and source affinity requests. DNS returned A records over UDP and TCP, including a combined HTTPS cookie test. ASM on LTM blocked QATEST between two successful GETs. AFM blocked one source for ICMP and LTM HTTP traffic. Both sources recovered after removal. These samples do not cover every proposal.'));
  root.replaceChildren(element('h3','Appliance qualification'),
   element('p','Recorded lab evidence only. Counts use distinct inputs per build and provisioning. A native acceptance can still require offline review. No deployment authorization.'),
   filter,stats,info,catalog,runtime,list,more);
@@ -52,8 +52,26 @@ export function dashboard(root,data){
     'The inverse restored the empty lab baseline in the offline model. Native lifecycle and rollback still require verification.':
     'Structural replay unavailable for this object type. Capture the original state and verify a recovery plan on a trusted lab.'));
    for(const reason of r.guidance)detail.append(element('p',reason));
+   for(const fix of r.remedies??[]){
+    const title=fix.kind==='DISCARDED'?'Validated transaction, then discarded':
+     fix.kind==='LIVE_ONLY'?'Live workspace alternative only':
+     fix.sameContext?'Correction accepted under matching conditions':'Correction accepted under different conditions';
+    detail.append(element('strong',title),element('p',fix.reason),element('p',fix.reference));
+    if(fix.target){
+     detail.append(element('p',fix.modules+' / '+(fix.rollback?'Offline rollback verified':'Offline rollback requires review')));
+     const action=element('button','View corrected case');
+     action.type='button';
+     action.onclick=()=>{
+      const target=rows.find(row=>row.sources.some(s=>s[1]===fix.target));
+      if(!target)return;
+      const summary=element('p',[target.sources[0][2],target.version,target.build,target.status,target.verdict,...target.guidance].join(' / '));
+      action.replaceWith(summary);
+     };
+     detail.append(action);
+    }
+   }
    for(const [group,ref,label,code,kind,reason,control,other] of r.sources)
-    detail.append(element('p',[group,ref,label,code,kind,reason,control,other].filter(Boolean).join(' · ')));
+    detail.append(element('p',[group,ref,label,code,...(r.remedies?[]:[kind,reason,control,other])].filter(Boolean).join(' / ')));
    list.append(detail);
    shown++;
   }
