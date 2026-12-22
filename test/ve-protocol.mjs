@@ -10,6 +10,8 @@ import {qualify} from './ve-qualification.mjs';
 const [account,host,pins,confirm]=process.argv.slice(2);
 const observe='Observe fixed synthetic verify-merge outcomes on a standalone baseline.';
 const scopes=[
+ ['service-rc49','service_rc49','Rehearse a fixed HTTP service on a snapshot-backed isolated lab.','service49',false],
+ ['fault-rc49','fault_rc49','Require a controlled HTTP 503 and restored service on an isolated lab.','service49',true],
  ['pool-rc48','pool_rc48','Rehearse a fixed metadata edit on a snapshot-backed isolated lab pool.','pool48'],
  ['platform-rc47','platform_rc47','Exercise one fixed platform action on an isolated snapshot-backed VE.','platform47'],
  ['inspect-rc46','inspect_rc46','Inspect the availability of fixed object families on the standalone ASM and LTM lab.','visibility46'],
@@ -90,6 +92,15 @@ async function probe(){
  const args=['-T','-F','/dev/null','-oGlobalKnownHostsFile=/dev/null','-oStrictHostKeyChecking=yes','-oUpdateHostKeys=no',
   '-oUserKnownHostsFile='+pins,'-oNumberOfPasswordPrompts=1','-oPreferredAuthentications=keyboard-interactive',
   '--',account+'@'+host];
+ if(operation==='service49'){
+   const [clientHost,veSocket,clientSocket,ack]=process.argv.slice(6);
+   if(!isIPv4(clientHost)||clientHost===host||ack!=='isolated-snapshot@'+clientHost||
+     ![veSocket,clientSocket].every(s=>/^\/[a-zA-Z0-9_.\/-]+$/.test(s||''))||veSocket===clientSocket)throw Error();
+   const link=(socket,target)=>['-T','-F','/dev/null','-S',socket,'-oBatchMode=yes',
+    '-oStrictHostKeyChecking=yes','-oGlobalKnownHostsFile=/dev/null','-oUserKnownHostsFile='+pins,
+    '-oUpdateHostKeys=no','-oProxyCommand=false','--',account+'@'+target];
+   return (await import('./rc49-service.mjs')).exercise(link(veSocket,host),link(clientSocket,clientHost),selection);
+ }
  if(operation==='pool48')return (await import('./rc48-pool.mjs')).exercise(args);
  if(operation==='platform47')return (await import('./rc47-platform.mjs')).exercise(args,process.argv[6]);
  if(operation==='visibility46')return (await import('./rc46-visibility.mjs')).visibility(args);
