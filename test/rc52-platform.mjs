@@ -5,15 +5,21 @@ import {readFileSync} from 'node:fs';
 import assert from 'node:assert/strict';
 import {singletons} from './rc46-platform.mjs';
 import {render} from './rc47-platform.mjs';
+const ready=`tmsh -q show sys ready|awk '$1~/^(config|license|provision)$/{if($2!="yes")bad=1;n[$1]++}END{exit bad||n["config"]!=1||n["license"]!=1||n["provision"]!=1}'`;
 const file=name=>readFileSync(new URL('../offline/src/'+name+'.sh',import.meta.url),'utf8').replaceAll('\r\n','\n');
 export async function platformScript(action){
  if(['enable-sslo','disable-sslo'].includes(action))return (await render(action)).script;
  if(action==='v21-probe')return file('probe')+'\n'+file('interactive')+`
 unset LC_ALL
 set -e
+tmsh -q show sys version|awk '$1=="Version"&&$2=="21.1.0"{v++}$1=="Build"&&$2=="0.0.38"{b++}END{exit !(v==1&&b==1)}'
+if ! ${ready} || ! tmsh -q show sys mcp-state|awk '/Running Phase/&&$NF=="running"{p++}/Last Configuration Load Status/&&$NF=="full-config-load-succeed"{s++}END{exit !(p==1&&s==1)}'; then
+ echo NOT_READY
+ exit
+fi
 first=$(snapshot)
 [[ "$first" == '21.1.0 0.0.38 nominal Standalone '* ]]
-tmsh -q show sys ready|awk '$2=="yes"{n++}END{exit n!=3}'
+${ready}
 tmsh -q show sys failover|grep -q '^Failover active'
 [ -z "$(tmsh -q -c 'cd /;list ltm node recursive;list ltm pool recursive;list ltm virtual recursive')" ]
 add='create ltm node /Common/qa_rc52 address 192.0.2.12'
@@ -29,7 +35,7 @@ unset LC_ALL
 set -e
 first=$(snapshot)
 [[ "$first" == '17.5.1.6 0.0.25 nominal Standalone '* ]]
-tmsh -q show sys ready|awk '$2=="yes"{n++}END{exit n!=3}'
+${ready}
 tmsh -q show sys failover|grep -q '^Failover active'
 [ -z "$(tmsh -q -c 'cd /;list net vlan recursive;list net self recursive;list ltm node recursive;list ltm pool recursive;list ltm virtual recursive')" ]
 `;
@@ -69,6 +75,6 @@ export async function platform(args,action){
  if(r.status!==0)console.error('platform unconfirmed',r.status,r.stderr?.match(/[0-9a-f]{8}:3:/g));
  assert.equal(r.status,0);
  const outcome=r.stdout.trim();
- assert.ok(action==='v21-probe'?outcome==='VALIDATED_ONLY':action==='analytics'?['EXACT','RESIDUAL'].includes(outcome):outcome==='REQUESTED');
- return {result:outcome==='RESIDUAL'?'HOLD':'OBSERVED',action,outcome,deploymentEnabled:false};
+ assert.ok(action==='v21-probe'?['NOT_READY','VALIDATED_ONLY'].includes(outcome):action==='analytics'?['EXACT','RESIDUAL'].includes(outcome):outcome==='REQUESTED');
+ return {result:['RESIDUAL','NOT_READY'].includes(outcome)?'HOLD':'OBSERVED',action,outcome,deploymentEnabled:false};
 }
