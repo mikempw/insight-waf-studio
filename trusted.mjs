@@ -46,7 +46,7 @@ export function trustedLab(env,valid,invoke=run){
         if(active)discard(active.owner);
         const r=await invoke(['lab-probe',...ssh,'--inspect-standalone','--export-ltm']);
         const {profile:p,base}=r;
-        check(valid(owner)&&r.status==='REVIEW'&&r.sent===0&&p?.ha==='Standalone'&&p.permission_probe==='read-and-discard'&&
+        check(valid(owner)&&r.status==='REVIEW'&&r.sent===0&&p?.target==='17.5.1.6'&&p.build==='0.0.25'&&p.ha==='Standalone'&&p.permission_probe==='read-and-discard'&&
           typeof base==='string'&&base.trim()&&digest(base)===p.ltm_sha256,'No matched standalone LTM export. Inspect your lab.');
         const id=randomUUID(),expires=Date.now()+600000;
         const timer=setTimeout(()=>discard(owner),600000);timer.unref();
@@ -64,16 +64,21 @@ export function trustedLab(env,valid,invoke=run){
         for(const [file,text] of [[base,item.base],[batch,b.change],[profile,JSON.stringify({profile:item.profile})]])
           await writeFile(file,text,{mode:0o600,flag:'wx'});
         const local=await invoke(['transaction',base,batch,'--strict','--target',item.profile.target]);
-        check(local.status==='PASS'&&local.rollback_gate?.verified===true&&local.generated_rollback?.matches_baseline===true&&
+        check(local.status==='PASS'&&local.rollback_gate?.verified===true&&local.generated_rollback?.matches_baseline===true&&local.generated_rollback.script?.trim()&&
           local.changes?.length>0&&['READY_FOR_REVIEW','REVIEW'].includes(local.change_report?.decision),
           'Verification blocked. Check strict coverage, risk and generated rollback.');
         check(valid(owner)&&item.expires>Date.now(),'Session or snapshot expired. Proposal withheld.');
         const r=await invoke(['compare-on-trusted-device',base,batch,...ssh,'--send-candidate','--profile',profile,'--transaction']);
         check(valid(owner)&&r.mode==='trusted-comparison'&&r.same_baseline_verified===true&&r.device?.unchanged===true,
           'No verified post-check. Stop and inspect the lab.');
-        const pass=r.native_verified===true&&r.agreement==='BOTH_PASS'&&r.device.status==='NATIVE_PASS'&&r.offline?.rollback_gate?.verified===true;
+        const checkResult=r.rehearsal;
+        const inverse=local.generated_rollback.script;
+        const combined=checkResult?.status==='NATIVE_PASS'&&checkResult.native_verified===true&&
+          checkResult.unchanged===true&&!!r.device.profile_sha256&&checkResult.profile_sha256===r.device.profile_sha256&&
+          r.offline?.generated_rollback?.matches_baseline===true&&r.offline.generated_rollback.script===inverse;
+        const pass=combined&&r.native_verified===true&&r.agreement==='BOTH_PASS'&&r.device.status==='NATIVE_PASS'&&r.offline?.rollback_gate?.verified===true;
         return {state:pass?'verified':'blocked',native:r.device.status,agreement:r.agreement,unchanged:true,
-          messageId:r.device.observed_message_id,version:item.profile.target,build:item.profile.build,
+          rehearsed:!!combined,inverse:digest(inverse),messageId:r.device.observed_message_id??checkResult?.observed_message_id,version:item.profile.target,build:item.profile.build,
           proposal:digest(b.change),baseline:item.profile.ltm_sha256,risk:local.change_report.decision};
       }finally{await rm(dir,{recursive:true,force:true})}
     }finally{busy=false}

@@ -64,7 +64,7 @@ test('MCP stdio requires initialization and exposes only scoped lab tools',()=>{
 
 const env={STUDIO_VERIFY_VE:'yes',VE_HOST:'192.0.2.11',BIND:'127.0.0.1',VE_USER:'qa',VE_PINS:'/test/pins',VE_KEY:'/test/key'};
 const base='ltm node /Common/n { address 192.0.2.10 }';
-const inspect={status:'REVIEW',sent:0,base,profile:{ha:'Standalone',permission_probe:'read-and-discard',target:'17.5.1.6',ltm_sha256:sha(base)}};
+const inspect={status:'REVIEW',sent:0,base,profile:{ha:'Standalone',permission_probe:'read-and-discard',target:'17.5.1.6',build:'0.0.25',ltm_sha256:sha(base)}};
 const change='modify ltm node /Common/n connection-limit 11';
 
 test('snapshot ownership and exact target and argument scope precede validation',async t=>{
@@ -90,7 +90,7 @@ for(const fault of ['session revoked','baseline drift','changed device','rollbac
      if(op==='lab-probe')return inspect;
      if(op==='transaction'){
        if(fault==='session revoked')valid=false;
-       return {status:'PASS',rollback_gate:{verified:fault!=='rollback unverified'},generated_rollback:{matches_baseline:true},
+       return {status:'PASS',rollback_gate:{verified:fault!=='rollback unverified'},generated_rollback:{matches_baseline:true,script:'modify ltm node /Common/n connection-limit 10'},
          changes:[{}],change_report:{decision:'READY_FOR_REVIEW'}};
      }
      return {mode:'trusted-comparison',same_baseline_verified:fault!=='baseline drift',

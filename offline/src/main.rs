@@ -444,9 +444,25 @@ fn execute(args: &[String]) -> Result<Value, Value> {
                     "Send blocked. Require a passing local proposal and verified rollback.",
                 ));
             }
-            let native = device::Device::new(t, h, i)?.verify(&p, mode, &raw)?;
+            let lab = device::Device::new(t, h, i)?;
+            let native = lab.verify(&p, mode, &raw)?;
+            let rehearsal = if mode == "transaction" && native["native_verified"] == true {
+                let inverse = offline["generated_rollback"]["script"].as_str()
+                    .filter(|_| offline["generated_rollback"]["matches_baseline"] == true)
+                    .ok_or_else(|| trusted_error("No matching generated inverse."))?;
+                Some(lab.rehearse(&p, &raw, inverse)?)
+            } else {
+                None
+            };
             let observation = benchmark::observation(&offline, &native, target, mode);
             let mut result = compare_result(offline, native);
+            if let Some(check) = rehearsal {
+                if check["native_verified"] != true || check["unchanged"] != true {
+                    result["status"] = json!("REVIEW");
+                }
+                result["basis"] = json!("Forward and combined forward/inverse validation only. No changes applied or live restoration proven.");
+                result["rehearsal"] = check;
+            }
             result["observation"] = observation;
             Ok(result)
         }

@@ -41,9 +41,9 @@ with sync_playwright() as pw:
         button(label).click()
     tx = dict(status="PASS", staged_count=1, rollback_gate=dict(verified=True),
               generated_rollback=dict(matches_baseline=True, script="modify ltm node /Common/n connection-limit 10"),
-              change_report=dict(decision="READY_FOR_REVIEW", sha256=dict(proposal="batch", baseline="original")))
+              change_report=dict(decision="READY_FOR_REVIEW", sha256=dict(proposal="batch", baseline="original", rollback="inverse")))
     device = dict(state="verified", native="NATIVE_PASS", agreement="BOTH_PASS", unchanged=True,
-                  version="17.5.1.6", proposal="batch", baseline="original")
+                  version="17.5.1.6", build="0.0.25", rehearsed=True, inverse="inverse", proposal="batch", baseline="original")
     def check(message, report=tx, native=None, ready=False):
         page.evaluate("data=>{window.fixture=data}", dict(tx=report, device=native))
         button("Review rollback").click()
@@ -56,7 +56,7 @@ with sync_playwright() as pw:
     check("Offline simulation only", ready=True)
     check("MCPD 01070333", native=dict(device, native="NATIVE_NONZERO", state="blocked", messageId="01070333"))
     for key, value in [("baseline", "changed"), ("proposal", "different"), ("unchanged", False),
-                       ("agreement", "DISAGREE"), ("native", "NATIVE_INCONCLUSIVE")]:
+                       ("rehearsed", False), ("inverse", "wrong"), ("build", "other"), ("agreement", "DISAGREE"), ("native", "NATIVE_INCONCLUSIVE")]:
         check("Matching MCPD evidence is missing", native=dict(device, **{key:value}))
     check("MCPD validated the forward batch", native=device, ready=True)
     browser.close()

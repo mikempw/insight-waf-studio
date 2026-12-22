@@ -75,6 +75,23 @@ with sync_playwright() as pw:
     expect(count).to_have_text("2 of 2 cases shown")
     page.locator("[data-v=vConfig]").click()
     expect(page.locator("#vBatch")).to_have_value("sample draft")
+    # Reproduce the live VE rejection and its correction with the shipping worker.
+    page.locator("#vFile").set_input_files(dict(name="empty.conf", mimeType="text/plain",
+        buffer=b"sys global-settings { hostname lab.example.invalid }\n"))
+    expect(page.locator("#vBaseline")).to_contain_text("empty.conf")
+    batch = ("create ltm node /Common/rc45_node address 192.0.2.81\n"
+             "create ltm node /Common/rc45_duplicate address 192.0.2.81")
+    page.locator("#vBatch").fill(batch)
+    page.locator("#vRun").click()
+    expect(page.locator("#vState")).to_have_text("Change blocked")
+    expect(page.locator("#vReview")).to_contain_text("Reuse the existing node")
+    expect(page.locator("#vSaveUndo")).to_be_disabled()
+    page.locator("[data-v=vConfig]").click()
+    page.locator("#vBatch").fill(batch[:-1] + "2")
+    page.locator("#vRun").click()
+    expect(page.locator("#vState")).to_have_text("Offline checks passed")
+    expect(page.locator("#vSaveUndo")).to_be_enabled()
+    expect(page.locator("#vScript")).to_contain_text("delete ltm node /Common/rc45_duplicate")
     results = page.evaluate(r"""async () => {
       const worker=new Worker('/offline-worker.js');
       const base='sys ntp { servers { old.example.invalid } }\n';

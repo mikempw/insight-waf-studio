@@ -130,7 +130,13 @@ impl Device {
         Ok(text)
     }
     pub fn verify(&self, profile: &Value, mode: &str, raw: &str) -> Result<Value, Value> {
-        let payload = prepare(mode, raw)?;
+        self.verify_payload(profile, mode, prepare(mode, raw)?)
+    }
+    // Only the strictly verified, generated inverse may use the extra delete forms.
+    pub fn rehearse(&self, profile: &Value, forward: &str, inverse: &str) -> Result<Value, Value> {
+        self.verify_payload(profile, "transaction", recovery_payload(forward, inverse)?)
+    }
+    fn verify_payload(&self, profile: &Value, mode: &str, payload: String) -> Result<Value, Value> {
         let observed = self.probe()?;
         if observed != *profile {
             return Err(trusted_error("Lab identity, build, HA, provisioning or running configuration differs. Candidate withheld."));
@@ -337,6 +343,16 @@ fn allowed(kind: &str, field: &str, value: &str) -> bool {
     }
 }
 pub fn prepare(mode: &str, raw: &str) -> Result<String, Value> {
+    prepare_scoped(mode, raw, false)
+}
+fn recovery_payload(forward: &str, inverse: &str) -> Result<String, Value> {
+    prepare("transaction", forward)?;
+    if inverse.trim().is_empty() {
+        return Err(trusted_error("Missing generated inverse."));
+    }
+    prepare_scoped("transaction", &format!("{forward}\n{inverse}"), true)
+}
+fn prepare_scoped(mode: &str, raw: &str, recovery: bool) -> Result<String, Value> {
     let denied = || {
         trusted_error("Withheld. Use supported non-sensitive LTM fields with fully qualified paths. No scripts, wrappers or shell syntax.")
     };
@@ -407,6 +423,7 @@ pub fn prepare(mode: &str, raw: &str) -> Result<String, Value> {
                     path(node) && port.bytes().all(|b| b.is_ascii_digit()) && port.parse::<u16>().is_ok_and(|p| p>0)) => {}
             ["create", "ltm", "pool", n, "monitor", v] if path(n) && path(v) => {}
             ["delete", "ltm", "pool", n] if path(n) => {}
+            ["delete", "ltm", "node" | "virtual", n] if recovery && path(n) => {}
             _ => return Err(denied()),
         }
         cmds.push(t.join(" "));
@@ -475,6 +492,17 @@ mod tests {
         for (old, new) in [("443","65536"), ("clientside","serverside"), ("tcp pool","udp pool"), ("/Common/clientssl","../secret"), ("add","replace-all-with")] {
             assert!(prepare("transaction", &text.replace(old,new)).is_err());
         }
+    }
+    #[test]
+    fn bounded_recovery() {
+        let create = "create ltm node /Common/n address 192.0.2.81";
+        let undo = "delete ltm node /Common/n";
+        assert!(prepare("transaction", undo).is_err());
+        assert!(recovery_payload(undo, create).is_err());
+        assert!(recovery_payload(create, "").is_err());
+        assert!(recovery_payload(create, "save sys config").is_err());
+        assert!(recovery_payload(create, undo).unwrap().ends_with(
+            "delete ltm node /Common/n; submit cli transaction validate-only"));
     }
     #[test]
     fn denied_syntax() {

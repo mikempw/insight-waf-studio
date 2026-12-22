@@ -5,7 +5,7 @@ import {trustedLab} from './trusted.mjs';
 const lab=trustedLab(process.env,()=>!process.stdin.destroyed);
 const tools=[
   {name:'bigip_lab_inspect',description:'Inspect the pinned standalone VE and return a scoped LTM export to this Studio session.',inputSchema:{type:'object',properties:{},additionalProperties:false}},
-  {name:'bigip_lab_validate_transaction',description:'Compare a bounded forward transaction on the pinned lab with validate-only. Requires a current inspection and operator confirmation.',inputSchema:{type:'object',properties:{id:{type:'string'},confirm:{type:'string'},change:{type:'string',maxLength:32768}},required:['id','confirm','change'],additionalProperties:false}}
+  {name:'bigip_lab_validate_transaction',description:'Check a bounded transaction and its combined generated inverse on the pinned lab with validate-only. Requires a current inspection and operator confirmation.',inputSchema:{type:'object',properties:{id:{type:'string'},confirm:{type:'string'},change:{type:'string',maxLength:32768}},required:['id','confirm','change'],additionalProperties:false}}
 ];
 let phase=0;
 function output(id,body){process.stdout.write(JSON.stringify({jsonrpc:'2.0',id,...body})+'\n')}

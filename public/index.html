@@ -361,7 +361,7 @@
         <button id="vInspect">Inspect pinned VE</button>
         <p id="vProfile" role="status"></p>
         <div id="vSendBox" hidden>
-          <p>Only the displayed TMSH batch goes to the VE. WAF, rollback and risk checks stay local. No apply or save. The device may log the commands.</p>
+          <p>The VE validates the batch, then validates it again with the generated inverse appended. Both transactions are discarded. WAF and risk checks stay local. No apply or save. The device may log the commands.</p>
           <pre id="vPayload"></pre>
           <label>Confirm the isolated lab by typing its IP<input id="vIP" autocomplete="off" spellcheck="false"></label>
           <button id="vSend" disabled>Validate transaction only</button>

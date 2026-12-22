@@ -102,12 +102,12 @@ export function verification({$,work,api,secured,host,download}){
       text('vCheckpoint',restored?'Original JSON passed the reverse policy check. Save it before changing an existing policy. This covers draft recovery only.':'The original policy requires review. Recovery is unverified.');
       $('vSavePolicy').disabled=!restored;
     }else text('vCheckpoint','No policy in this review.');
-    for(const f of [...(tx?.findings||[]),...(waf?.findings||[]),...(recovery?.findings||[])].slice(0,60))item(f.code+(f.line?' · line '+f.line:''),f.message);
+    for(const f of [...(tx?.findings||[]),...(waf?.findings||[]),...(recovery?.findings||[])].slice(0,60))item(f.code+(f.line?' · line '+f.line:''),[f.message,f.remediation].filter(Boolean).join(' '));
     item('Required rollback',[$('vReverse').textContent,$('vCheckpoint').textContent].join(' '));
     r.sendable=!!(snapshot&&tx&&!blocked&&tx.status==='PASS'&&['READY_FOR_REVIEW','REVIEW'].includes(decision)&&(!waf||waf.status==='PASS'));
     if(snapshot&&!r.sendable)text('vResult','The offline review must clear the TMSH, rollback and policy checks before a native comparison. Resolve any blocked risk findings.');
     if(r.sendable){
-      text('vPayload',commands.value);$('vSendBox').hidden=false;
+      text('vPayload',commands.value+'\n\nGenerated inverse for the second check\n'+tx.generated_rollback.script);$('vSendBox').hidden=false;
       item('Optional trusted VE','Review this transaction under Trusted VE. Only the forward batch can be validated.');
     }
     $('vSave').disabled=false;
@@ -190,7 +190,10 @@ export function verification({$,work,api,secured,host,download}){
       report.device=result;
       const ok=result.state==='verified';
       mark('vNative',ok?'Validated':'Check result',ok?'good':'bad');
-      const detail=result.native+' · '+result.agreement+' · Running snapshot unchanged. Forward validation only. Inspect again for a new check.';
+      const detail=result.native+' · '+result.agreement+' · Running snapshot unchanged. '+
+        (ok?'Forward and combined inverse checks passed. No live restoration was performed.':
+         'Blocked. '+(result.messageId?'MCPD '+result.messageId+'. ':'')+'Check the proposal and generated inverse. Neither a forward pass alone nor a missing result authorizes this change.')+
+        ' Inspect again for a new check.';
       text('vResult',detail);item('Trusted VE',detail);
       if(!ok)mark('vState','Native check unresolved','bad');
     }catch(e){if(token===generation){

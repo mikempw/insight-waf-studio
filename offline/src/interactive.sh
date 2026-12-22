@@ -27,6 +27,8 @@ interactive_check() (
     return 1
   }
   send_line() {
+    # Allow interactive line editing to resume after each prompt.
+    sleep 0.1 || return 1
     printf '%s\n' "$1" >&"$writer" &&
       IFS= read -r -u "$reader" -t 8 -n 2048 line &&
       [[ "${line%$'\r'}" = "$1" ]]
@@ -46,8 +48,10 @@ interactive_check() (
   fi
   if (( $# > 0 )); then
     local question='Batch mode transaction is not empty, it will be lost, delete it? (y/n) '
+    # The PTY may still be switching from line editing to single-key
+    # confirmation when the question arrives. Keep the exact echo checks.
     IFS= read -r -u "$reader" -t 5 -N "${#question}" tail &&
-      [[ "$tail" = "$question" ]] && printf y >&"$writer" &&
+      [[ "$tail" = "$question" ]] && sleep 0.1 && printf y >&"$writer" &&
       IFS= read -r -u "$reader" -t 4 -n 3 line && [[ "$line" = $'y\r' ]] || { echo DISCARD; exit 1; }
   fi
   read_prompt && [[ "$prompt" = "$normal" ]] || { echo RESULT; exit 1; }

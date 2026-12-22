@@ -215,10 +215,11 @@ function simulationReview(evidence,model,count){
    return block('The VE rejected this change (MCPD '+device.messageId+'). Review the affected objects and dependencies, correct the batch and inspect the VE again.');
  const hashes=tx.change_report.sha256;
  if(device?.state!=='verified'||device.native!=='NATIVE_PASS'||device.agreement!=='BOTH_PASS'||
+    device.rehearsed!==true||!device.inverse||device.inverse!==hashes?.rollback||device.build!=='0.0.25'||
     device.unchanged!==true||device.version!=='17.5.1.6'||!device.proposal||device.proposal!==hashes?.proposal||
     !device.baseline||device.baseline!==hashes?.baseline)
    return block('Matching MCPD evidence is missing. Inspect the trusted VE, rerun this batch against its current baseline and validate the same commands on that VE.');
- return {ready:true,message:'MCPD validated the forward batch on the trusted VE. Only the offline model verified restoration. Deployment is disabled.'};
+ return {ready:true,message:'MCPD validated the forward batch and a combined rehearsal with the inverse. Live restoration remains unproven. Deployment is disabled.'};
 }
 
 export function changeWizard({$,el,work,verifier,download}){

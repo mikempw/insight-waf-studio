@@ -6,9 +6,11 @@ import {trustedLab} from '../trusted.mjs';
 import {allowed} from '../access.mjs';
 const env={STUDIO_VERIFY_VE:'yes',VE_HOST:'192.0.2.52',BIND:'127.0.0.1',VE_USER:'operator',VE_PINS:'/private/pins',VE_KEY:'/private/id'};
 const base='ltm node /Common/test { address 192.0.2.12 connection-limit 10 }\n';
-const profile={ha:'Standalone',permission_probe:'read-and-discard',target:'17.5.1.6',ltm_sha256:createHash('sha256').update(base).digest('hex')};
+const profile={ha:'Standalone',permission_probe:'read-and-discard',target:'17.5.1.6',build:'0.0.25',ltm_sha256:createHash('sha256').update(base).digest('hex')};
 const change='modify ltm node /Common/test connection-limit 11',confirm='192.0.2.52';
-function mock({decision='REVIEW',rollback=true,drift=false,match=true,hash=profile.ltm_sha256}={}){
+const inverse='modify ltm node /Common/test connection-limit 10\n';
+const good={status:'NATIVE_PASS',native_verified:true,unchanged:true,profile_sha256:'same'};
+function mock({rehearsal=good,script=inverse,decision='REVIEW',rollback=true,drift=false,match=true,hash=profile.ltm_sha256}={}){
   let valid=true;
   const calls=[];
   const lab=trustedLab(env,()=>valid,async a=>{
@@ -16,11 +18,11 @@ function mock({decision='REVIEW',rollback=true,drift=false,match=true,hash=profi
     if(a[0]==='lab-probe')return {profile:{...profile,ltm_sha256:hash},status:'REVIEW',base,sent:0};
     assert.equal(readFileSync(a[1],'utf8'),base);
     assert.equal(readFileSync(a[2],'utf8'),change);
-    if(a[0]==='transaction')return {status:'PASS',changes:[{}],change_report:{decision},rollback_gate:{verified:rollback},generated_rollback:{matches_baseline:rollback}};
+    if(a[0]==='transaction')return {status:'PASS',changes:[{}],change_report:{decision},rollback_gate:{verified:rollback},generated_rollback:{matches_baseline:rollback,script:inverse}};
     assert.equal(a[0],'compare-on-trusted-device');
     assert.equal(a[3],'operator@192.0.2.52');
     assert.equal(a.at(-1),'--transaction');
-    return {mode:'trusted-comparison',same_baseline_verified:!drift,native_verified:match,agreement:match?'BOTH_PASS':'INCONCLUSIVE',device:{status:match?'NATIVE_PASS':'NATIVE_INCONCLUSIVE',unchanged:!drift},offline:{rollback_gate:{verified:true}}};
+    return {mode:'trusted-comparison',same_baseline_verified:!drift,native_verified:match,agreement:match?'BOTH_PASS':'INCONCLUSIVE',rehearsal,device:{profile_sha256:'same',status:match?'NATIVE_PASS':'NATIVE_INCONCLUSIVE',unchanged:!drift},offline:{generated_rollback:{matches_baseline:true,script},rollback_gate:{verified:true}}};
   });
   return {lab,calls,expire(){valid=false}};
 }
@@ -46,6 +48,14 @@ test('one use, session-bound confirmation and private temporary files',async()=>
   assert.equal((await send()).state,'verified');
   await assert.rejects(send());assert.equal(calls.length,3);
   for(const path of [calls[2][1],calls[2][2],calls[2].at(-2)])assert(!existsSync(path));
+});
+test('forward acceptance alone cannot clear inverse or identity failures',async()=>{
+  for(const opts of [{rehearsal:null},{rehearsal:{...good,unchanged:false}},{rehearsal:{...good,native_verified:false}},
+      {rehearsal:{...good,status:'NATIVE_NONZERO'}},{rehearsal:{...good,profile_sha256:'other'}},{script:'different'}]){
+    const {lab}=mock(opts);
+    const {id}=await lab.action('inspect',{},'a');
+    assert.equal((await lab.action('compare',{id,change,confirm},'a')).state,'blocked');
+  }
 });
 test('risk and failed reverse verification prevent native comparison',async()=>{
   for(const opts of [{decision:'BLOCK'},{decision:'NO_CHANGE'},{rollback:false}]){
