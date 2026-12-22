@@ -4,6 +4,7 @@ mod catalog;
 mod appliance;
 pub mod certificate;
 mod checks;
+pub mod checkpoint;
 mod bindings;
 mod dns;
 mod coverage;
@@ -45,6 +46,49 @@ fn routing_value(obj: Option<&Obj>, field: &str) -> Option<String> {
         None
     }
 }
+fn merge_fields<'a>(
+    key: &str,
+    o: &mut Obj<'a>,
+    prior: &Obj<'a>,
+    collections: &mut Vec<(String, usize)>,
+) {
+    for (field, before) in &prior.fields {
+        if (*field == "active" && o.fields.contains_key("inactive"))
+            || (*field == "inactive" && o.fields.contains_key("active"))
+            || (*field == "vlans-enabled" && o.fields.contains_key("vlans-disabled"))
+            || (*field == "vlans-disabled" && o.fields.contains_key("vlans-enabled"))
+            || (*field == "enabled" && o.fields.contains_key("disabled"))
+            || (*field == "disabled" && o.fields.contains_key("enabled"))
+        {
+            continue;
+        }
+        if let Some(next) = o.fields.get(field) {
+            if matches!(
+                *field,
+                "members"
+                    | "profiles"
+                    | "rules"
+                    | "persist"
+                    | "origins"
+                    | "policies"
+                    | "vlans"
+                    | "cert-key-chain"
+                    | "interfaces"
+                    | "options"
+                    | "allow"
+                    | "exclude"
+                    | "require"
+            ) && before != next
+            {
+                collections.push((key.to_owned(), next.line))
+            }
+        } else {
+            o.fields.insert(field, before.clone());
+        }
+    }
+    o.repeated |= prior.repeated;
+}
+
 pub fn run(mode: &str, base: &str, candidate: &str) -> Value {
     #[cfg(not(target_arch = "wasm32"))]
     let now = std::time::SystemTime::now()
@@ -273,41 +317,7 @@ fn evaluate(
         }
         if mode == "merge" {
             if let Some(prior) = old {
-                for (field, before) in &prior.fields {
-                    if (*field == "active" && o.fields.contains_key("inactive"))
-                        || (*field == "inactive" && o.fields.contains_key("active"))
-                        || (*field == "vlans-enabled" && o.fields.contains_key("vlans-disabled"))
-                        || (*field == "vlans-disabled" && o.fields.contains_key("vlans-enabled"))
-                        || (*field == "enabled" && o.fields.contains_key("disabled"))
-                        || (*field == "disabled" && o.fields.contains_key("enabled"))
-                    {
-                        continue;
-                    }
-                    if let Some(next) = o.fields.get(field) {
-                        if matches!(
-                            *field,
-                            "members"
-                                | "profiles"
-                                | "rules"
-                                | "persist"
-                                | "origins"
-                                | "policies"
-                                | "vlans"
-                                | "cert-key-chain"
-                                | "interfaces"
-                                | "options"
-                                | "allow"
-                                | "exclude"
-                                | "require"
-                        ) && before != next
-                        {
-                            collections.push((key.clone(), next.line))
-                        }
-                    } else {
-                        o.fields.insert(field, before.clone());
-                    }
-                }
-                o.repeated |= prior.repeated;
+                merge_fields(&key, &mut o, prior, &mut collections);
             }
         }
         let same = old.is_some_and(|x| x.fields == o.fields && !o.repeated && !x.repeated);
@@ -620,6 +630,9 @@ mod browser {
                                 request,
                                 suite,
                             ),
+                            13 if request.is_none() && suite.is_none() => {
+                                checkpoint::replay(first, second, third, last)
+                            }
                             11 => job(first, now as u64),
                             4 => certificate::check(last, first, second, third, now as u64),
                             5 => waf::check(
