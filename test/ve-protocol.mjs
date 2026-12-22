@@ -10,6 +10,8 @@ import {qualify} from './ve-qualification.mjs';
 const [account,host,pins,confirm]=process.argv.slice(2);
 const observe='Observe fixed synthetic verify-merge outcomes on a standalone baseline.';
 const scopes=[
+ ['discard-rc46','discard_rc46','Validate and discard exact platform change and recovery commands.','platform46'],
+ ['rehearse-rc46','rehearse_rc46','Apply and remove fixed reviewed objects on an empty snapshot-backed standalone lab.','rc46'],
  ['rehearse-rc45','rehearse_rc45','Validate fixed isolated LTM changes and restore the empty standalone VE.','rc45'],
  ['observe-rc41-primary','observe_rc41_primary',observe,'capture','rc41-primary'],
  ['observe-rc41-mixed','observe_rc41_mixed',observe,'capture','rc41-mixed'],
@@ -80,11 +82,17 @@ const [,name,description,operation,selection]=selected;
 const fixture=operation==='transaction';
 const tool={name:'bigip_lab_'+name,description,inputSchema:{type:'object',properties:{},additionalProperties:false}};
 const script=['probe.sh','interactive.sh','transport-probe.sh'].map(file=>readFileSync(new URL('../offline/src/'+file,import.meta.url),'utf8')).join('\n');
-function probe(){
+async function probe(){
  if(!isIPv4(host)||!/^\w[\w.-]{0,62}$/.test(account)||!/^\/[a-zA-Z0-9_./-]+$/.test(pins||''))throw Error();
  const args=['-T','-F','/dev/null','-oGlobalKnownHostsFile=/dev/null','-oStrictHostKeyChecking=yes','-oUpdateHostKeys=no',
   '-oUserKnownHostsFile='+pins,'-oNumberOfPasswordPrompts=1','-oPreferredAuthentications=keyboard-interactive',
   '--',account+'@'+host];
+ if(operation==='rc46'||operation==='platform46'){
+   const exercise=operation==='rc46'?(await import('./rc46-lab.mjs')).exercise:(await import('./rc46-platform.mjs')).platform;
+   const group=process.argv[6],indexes=process.argv.slice(7);
+   if(!/^[a-z]+(,[a-z]+)*$/.test(group)||!indexes.length||indexes.some(i=>!/^\d{1,3}$/.test(i)))throw Error();
+   return exercise(args,group,indexes.map(Number));
+ }
  if(operation==='rc45')return import('./rc45-lab.mjs').then(m=>m.rehearse(args,script));
  if(operation==='ilx-empty'){
    const input=['../offline/src/probe.sh','ve-ilx-empty.sh'].map(file=>readFileSync(new URL(file,import.meta.url),'utf8')).join('\n').replaceAll('\r\n','\n');
