@@ -10,6 +10,8 @@ import {qualify} from './ve-qualification.mjs';
 const [account,host,pins,confirm]=process.argv.slice(2);
 const observe='Observe fixed synthetic verify-merge outcomes on a standalone baseline.';
 const scopes=[
+ ['pair-rc51','pair_rc51','One fixed HA exercise on two exclusively reserved snapshot-backed VEs.','pair51'],
+ ['journal-rc50','journal_rc50','Exercise the journaled fixed pool priority workflow on a snapshot-backed standalone VE.','journal50'],
  ['service-rc49','service_rc49','Rehearse a fixed HTTP service on a snapshot-backed isolated lab.','service49',false],
  ['fault-rc49','fault_rc49','Require a controlled HTTP 503 and restored service on an isolated lab.','service49',true],
  ['pool-rc48','pool_rc48','Rehearse a fixed metadata edit on a snapshot-backed isolated lab pool.','pool48'],
@@ -92,13 +94,29 @@ async function probe(){
  const args=['-T','-F','/dev/null','-oGlobalKnownHostsFile=/dev/null','-oStrictHostKeyChecking=yes','-oUpdateHostKeys=no',
   '-oUserKnownHostsFile='+pins,'-oNumberOfPasswordPrompts=1','-oPreferredAuthentications=keyboard-interactive',
   '--',account+'@'+host];
- if(operation==='service49'){
+ if(operation==='service49'||operation==='journal50'||operation==='pair51'){
    const [clientHost,veSocket,clientSocket,ack]=process.argv.slice(6);
    if(!isIPv4(clientHost)||clientHost===host||ack!=='isolated-snapshot@'+clientHost||
      ![veSocket,clientSocket].every(s=>/^\/[a-zA-Z0-9_.\/-]+$/.test(s||''))||veSocket===clientSocket)throw Error();
    const link=(socket,target)=>['-T','-F','/dev/null','-S',socket,'-oBatchMode=yes',
     '-oStrictHostKeyChecking=yes','-oGlobalKnownHostsFile=/dev/null','-oUserKnownHostsFile='+pins,
     '-oUpdateHostKeys=no','-oProxyCommand=false','--',account+'@'+target];
+   if(operation==='pair51'){
+    const [step,side,ack2,credential]=process.argv.slice(10);
+    if(ack2!=='isolated-snapshot@'+host)throw Error();
+    return (await import('./rc51-pair.mjs')).paired(link(veSocket,host),link(clientSocket,clientHost),step,side,credential);
+   }
+   if(operation==='journal50'){
+    const [site,dir,scenario]=process.argv.slice(10);
+    if(site==='pair'){
+     const [peer,socket,consent]=process.argv.slice(13);
+     if(!isIPv4(peer)||peer===host||peer===clientHost||consent!=='isolated-snapshot@'+peer||
+       !/^\/[a-zA-Z0-9_./-]+$/.test(socket)||[veSocket,clientSocket].includes(socket)||
+       !['normal','failure'].includes(scenario))throw Error();
+     return (await import('./rc50-journal.mjs')).pair(link(veSocket,host),link(socket,peer),link(clientSocket,clientHost),dir,scenario==='failure');
+    }
+    return (await import('./rc50-journal.mjs')).exercise(link(veSocket,host),link(clientSocket,clientHost),site,dir,scenario);
+   }
    return (await import('./rc49-service.mjs')).exercise(link(veSocket,host),link(clientSocket,clientHost),selection);
  }
  if(operation==='pool48')return (await import('./rc48-pool.mjs')).exercise(args);
