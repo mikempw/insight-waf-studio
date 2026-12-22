@@ -2,6 +2,8 @@
 
 **[RC.45 safety restrictions](RC45.md)** supersede earlier write instructions. Production deployment, real fleet staging, direct inactive policy writes and new live source capture are disabled. Preview, simulation, inspection and emergency cleanup remain available.
 
+[RC.52 fault qualification](RC52.md) covers interrupted transactions, controller crashes, automatic HA takeover and rolling fleet tests.
+
 [RC.50 and RC.51 recovery qualification](RC50.md) covers authenticated review, journaled failure recovery, a two-device canary and planned HA handoff.
 
 [RC.48 and RC.49 deployment safety](RC49.md) covers trusted verification, rehearsal approvals and tested HTTP service recovery.
