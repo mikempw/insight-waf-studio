@@ -40,6 +40,17 @@ with sync_playwright() as pw:
     expect(count).to_have_text("1 of 1 cases shown")
     panel.get_by_label("Platform").select_option("VE scope")
     expect(count).to_have_text("25 of 1410 cases shown")
+    methods = page.evaluate("""async () => {
+      const {rows}=(await import('/qualification-data.mjs')).default;
+      return ['live','transaction'].map(method=>rows.filter(row=>row.nativeRecovery?.method===method).length);
+    }""")
+    for label, total in zip(["Live recovery", "Validate and discard"], methods):
+        panel.get_by_label("VE recovery").select_option(label)
+        expect(count).to_have_text(f"{min(25,total)} of {total} cases shown")
+        panel.get_by_label("Outcome").select_option("Verified rollback")
+        expect(count).to_have_text("0 of 0 cases shown")
+        panel.get_by_label("Outcome").select_option("All cases")
+    panel.get_by_label("VE recovery").select_option("All methods")
     panel.get_by_label("Outcome").select_option("No structural replay")
     expect(count).to_have_text("10 of 10 cases shown")
     expect(panel.get_by_text("Synthetic checkpoint matched", exact=False)).to_have_count(10)
@@ -110,6 +121,29 @@ with sync_playwright() as pw:
     assert [r["reason"] for r in results] == ["MATCH", "BASELINE_DRIFT", "POST_CHANGE_DRIFT"]
     assert [r["status"] for r in results] == ["REVIEW", "FAIL", "FAIL"]
     assert all(not r["native_verified"] and not r["rollback_gate"]["verified"] for r in results)
+    # Synthetic records exercise both display branches even in partial evidence builds.
+    page.locator("[data-v=vQualification]").click()
+    page.evaluate("""async () => {
+      const {dashboard}=await import('/qualification.mjs');
+      const data=(await import('/qualification-data.mjs')).default;
+      const held=data.rows.find(r=>r.structural===true);
+      const live={...held,nativeRecovery:{method:'live',objects:2}};
+      dashboard(document.getElementById('vQualification'),{...data,rows:[
+        live,{...held,nativeRecovery:{method:'transaction',objects:1}},
+        {...held,nativeRecovery:{method:'live',objects:0}},
+        {...live,sources:[['VCMP','fixture','hardware']]},
+        {...live,verdict:'PASS',rollback:1},
+        {...live,status:'MCPD_REJECTED'}
+      ]});
+    }""")
+    for label, outcome in [("Live recovery", "read back 2 objects, removed them and confirmed the baseline matched"),
+                           ("Validate and discard", "1 object together in one transaction")]:
+        panel.get_by_label("VE recovery").select_option(label)
+        expect(count).to_have_text("1 of 1 cases shown")
+        panel.locator("summary").nth(2).click()
+        expect(panel).to_contain_text(outcome)
+        expect(panel).to_contain_text("Strict offline rollback still requires review. Deployment remains blocked.")
+    expect(panel).to_contain_text("Live restoration remains untested.")
     assert not errors, errors
     browser.close()
     print("Qualification navigation, filtering and draft preservation passed")

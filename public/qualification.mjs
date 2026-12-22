@@ -3,6 +3,12 @@ const element=(tag,text)=>{
  el.textContent=text;
  return el;
 };
+function recoveryMethod(row){
+ const proof=row.nativeRecovery;
+ if(row.status!=='ACCEPTED'||row.verdict!=='REVIEW'||row.rollback||
+    row.sources.every(s=>s[0]==='VCMP')||!Number.isSafeInteger(proof?.objects)||proof.objects<1)return null;
+ return ['live','transaction'].includes(proof.method)?proof.method:null;
+}
 export function dashboard(root,data){
  const {rows,fields,topics}=data;
  const scopes=[...new Set(rows.flatMap(r=>r.sources.map(s=>s[0])))].sort();
@@ -22,6 +28,7 @@ export function dashboard(root,data){
  const platform=menu('Platform',['All evidence','VE scope','Hardware only']);
  const scope=menu('Workflow',['All workflows',...scopes]);
  const state=menu('Outcome',['All cases','Accepted under review','Verified rollback','Rejected','Warning or inconclusive','Structural match only','No structural replay','Synthetic checkpoint match','Checkpoint under review']);
+ const recovery=menu('VE recovery',['All methods','Live recovery','Validate and discard']);
  const query=control('Search evidence',element('input',''));
  query.type='search';
  query.placeholder='Case, error or finding';
@@ -45,9 +52,19 @@ export function dashboard(root,data){
   for(const r of results.slice(shown,shown+25)){
    const detail=element('details','');
    detail.append(element('summary',r.sources[0][2]+' · '+r.status+' / '+(r.verdict??'No replay')),
-    element('p','TMOS '+r.version+' build '+r.build+' · '+r.modules+' · '+(r.rollback?'Rollback verified':'Rollback unverified')));
+    element('p','TMOS '+r.version+' build '+r.build+' · '+r.modules+' · '+(r.rollback?'Offline rollback verified':'Offline rollback unverified')));
    if(r.sources.every(s=>s[0]==='VCMP'))detail.append(element('p','Hardware only. Declaration acceptance does not establish guest support on Virtual Edition.'));
    if(r.findings.length)detail.append(element('p',r.findings.join(' · ')));
+   const method=recoveryMethod(r);
+   if(method){
+    const n=r.nativeRecovery.objects;
+    const objects=n+(n===1?' object':' objects');
+    detail.append(element('strong',method==='live'?'Live recovery on the VE':'Validate and discard on the VE'),
+     element('p',method==='live'?
+      'The lab applied the change, read back '+objects+', removed '+(n===1?'it':'them')+' and confirmed the baseline matched.':
+      'MCPD validated the forward and inverse commands for '+objects+' together in one transaction. The lab discarded it without applying the changes. Live restoration remains untested.'),
+     element('p','Strict offline rollback still requires review. Deployment remains blocked.'));
+   }
    if(r.checkpoint){
     const {prefixes,updated}=r.checkpoint;
     detail.append(element('p','Synthetic checkpoint matched after '+prefixes+
@@ -56,8 +73,8 @@ export function dashboard(root,data){
      'Unrelated settings were retained. Drift and missing changes were detected. This offline check cannot authorize deployment.'));
    }
    if(r.structural!==null)detail.append(element('p',r.structural?
-    'The inverse restored the empty lab baseline in the offline model. Native lifecycle and rollback still require verification.':
-    'No command inverse was replayed for this object type. Capture the original state and verify a recovery plan on a trusted lab.'));
+    'The inverse restored the empty lab baseline in the offline model.':
+    'No command inverse was replayed offline for this object type. Capture the original state and verify a recovery plan on a trusted lab.'));
    for(const reason of r.guidance)detail.append(element('p',reason));
    for(const fix of r.remedies??[]){
     const title=fix.kind==='DISCARDED'?'Validated transaction, then discarded':
@@ -87,7 +104,8 @@ export function dashboard(root,data){
  }
  function render(){
   const term=query.value.trim().toLowerCase();
-  results=rows.filter(r=>(!platform.selectedIndex||
+  const method=[null,'live','transaction'][recovery.selectedIndex];
+  results=rows.filter(r=>(!method||recoveryMethod(r)===method)&&(!platform.selectedIndex||
     r.sources.every(s=>s[0]==='VCMP')===(platform.selectedIndex===2))&&(!scope.selectedIndex||r.sources.some(s=>s[0]===scope.value))&&
    [true,r.status==='ACCEPTED'&&r.verdict==='REVIEW',r.rollback===1,r.status.endsWith('REJECTED'),
     r.status.endsWith('WARNING')||r.status==='INCONCLUSIVE',r.structural===true,r.structural===false,

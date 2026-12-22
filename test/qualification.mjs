@@ -1,3 +1,4 @@
+import {attachRecovery} from './rc46-evidence.mjs';
 import {checkpoint} from './qualification-checkpoint.mjs';
 import {teardown} from './qualification-recovery.mjs';
 import {readFileSync} from 'node:fs';
@@ -160,6 +161,7 @@ export async function snapshot(){
      ' No platform change or recovery was performed.');
   }
   assert.equal(matched.size,7);
+  attachRecovery(cases,inputs);
   return {engine:report.engine,topics:report.topics,fields,rows:[...cases.values()]};
  }finally{db.close()}
 }
