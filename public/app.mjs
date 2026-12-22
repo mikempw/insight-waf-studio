@@ -2,7 +2,7 @@ import {changeWizard} from './change-wizard.mjs';
 import {verification} from './verification.mjs';
 import {cveReview} from './cve.mjs';
 import {firstRun} from './setup.mjs';
-import {reports} from './reports.mjs';
+import {reports,rehearsalReviews} from './reports.mjs';
 import {provision} from './provision.mjs';
 import {liveReplay} from './live.mjs';
 import {revisionDialog} from './revisions.mjs';
@@ -55,6 +55,7 @@ function rememberSession(){
 let state=null,pending=null,plan=null,source=null,page=0;
 const authMode=document.documentElement.dataset.auth||'lab';
 const reporting=reports({$,el,api,download});
+const inbox=rehearsalReviews({$,el,api,authMode});
 if(authMode!=='lab'){
   $('labLogin').hidden=true;
   $('tokenLabel').textContent='Personal Studio token';
@@ -77,6 +78,7 @@ async function refresh(){
   $('status').textContent=state.demo?'Signed in':'Review only';
   $('access').textContent='Sign out';
   const identity=state.identity;
+  inbox.identify(identity);
   $('openReports').hidden=!identity?.audit;
   $('setupStart').hidden=!!identity&&identity.role!=='admin';
   $('approvedHosts').replaceChildren(...(state.approvedHosts||[]).map(host=>new Option(host,host)));
@@ -104,7 +106,7 @@ function signOut(expired=false){
   changeFlow.clear();verifier.clear();
   delete document.body.dataset.role;$('status').title='';
   cves.clear();setup.clear();$('approvedHosts').replaceChildren();$('setupStart').hidden=false;
-  reporting.clear();$('openReports').hidden=true;
+  inbox.clear();reporting.clear();$('openReports').hidden=true;
   $('veStart').hidden=$('veTest').hidden=$('checkRecovery').hidden=false;
   session='';rememberSession();state=null;pending=null;
   $('status').textContent='Local editor';$('access').textContent='Sign in';

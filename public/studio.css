@@ -467,3 +467,14 @@ body[data-role=analyst] .replayTools,body[data-role=auditor] .replayTools{displa
 #vQualification summary{cursor:pointer;font-weight:600}
 #vQualification .actions{flex-wrap:wrap}
 #vQualification label{min-width:0;flex:1 1 150px}
+
+#rehearsalInbox{width:760px;max-width:95vw;max-height:90dvh;color:var(--ink)}
+#rehearsalInbox details{border:1px solid var(--line);border-radius:10px;padding:14px;margin-top:10px}
+#rehearsalInbox summary{cursor:pointer}
+#rehearsalInbox summary span{float:right;font-size:12px;letter-spacing:.04em}
+#rehearsalInbox dl{display:grid;grid-template-columns:9rem minmax(0,1fr);gap:7px;margin:12px 0 16px}
+#rehearsalInbox dt{font-size:13px}
+#rehearsalInbox dd{margin:0;font:12px/1.5 monospace;overflow-wrap:anywhere}
+#rehearsalInbox label{display:block;margin:14px 0}
+#rehearsalInbox input:not([type=checkbox]){display:block;width:100%;font-family:monospace;margin-top:6px}
+@media(max-width:700px){#rehearsalInbox{padding:14px}#rehearsalInbox dl{display:block}#rehearsalInbox dd{margin-bottom:10px}#rehearsalInbox summary span{display:block;float:none}}

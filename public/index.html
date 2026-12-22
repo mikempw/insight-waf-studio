@@ -9,7 +9,7 @@
 <header><div class="wrap bar">
 <svg viewBox="0 0 36 40" width="32" height="37" aria-hidden="true"><path d="M18 1 34 7v12Q32 32 18 39 4 32 2 19V7Z" fill="#e62540"/><path d="M10 12h16v4H10zm0 7h12v4H10zm3 7h6v4h-6z" fill="white"/></svg>
 <strong>Insight</strong><span class="brand">BIG-IP Studio</span>
-<span class="spacer"></span><button id="switchView">Advanced tools</button><span id="status" class="chip">Local editor</span><button id="openReports" hidden>Audit</button><button id="access">Sign in</button>
+<span class="spacer"></span><button id="switchView">Advanced tools</button><span id="status" class="chip">Local editor</span><button id="openRehearsals" hidden>Rehearsals</button><button id="openReports" hidden>Audit</button><button id="access">Sign in</button>
 </div></header>
 <p class="wrap bad" id="storageAlert" role="alert" hidden>Studio storage or audit failed. Changes are paused. If capture is active, use Emergency stop and purge and verify cleanup on the controller. Contact the administrator before retrying.</p>
 <nav><div class="wrap bar" id="tabs">
@@ -300,6 +300,12 @@
     <p class="quiet">Confirmation expires in two minutes. Closing this window leaves any submitted operation running.</p>
   </div>
   <div class="actions"><button id="veClose">Return to wizard</button><span class="spacer"></span><button id="veRefresh">Check again</button><button class="primary" id="veApply" hidden disabled>Create sandbox</button></div>
+</dialog>
+<dialog id="rehearsalInbox" aria-labelledby="rehearsalTitle">
+<div class="actions"><h2 id="rehearsalTitle">Rehearsal inbox</h2><span class="spacer"></span><button id="refreshRehearsals">Refresh</button><button id="closeRehearsals">Close</button></div>
+<p>Approval covers one isolated lab rehearsal. It cannot authorize production deployment.</p>
+<p id="rehearsalStatus" role="status"></p>
+<div id="rehearsalItems"></div>
 </dialog>
 <dialog id="reports" aria-labelledby="auditTitle">
 <div class="actions"><h2 id="auditTitle">Audit and reports</h2><span class="spacer"></span><button id="auditClose">Close</button></div>
