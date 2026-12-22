@@ -49,6 +49,9 @@ with sync_playwright() as pw:
         expect(panel).to_contain_text(label)
         expect(panel).to_contain_text("Deployment is blocked.")
     panel.get_by_label("Search evidence").fill("")
+    panel.locator("summary").nth(1).click()
+    expect(panel.get_by_text("16 HTTP 503 responses", exact=False)).to_be_visible()
+    panel.locator("summary").nth(1).click()
     methods = page.evaluate("""async () => {
       const {rows}=(await import('/qualification-data.mjs')).default;
       return ['live','transaction','unchanged','verify-only'].map(method=>rows.filter(row=>(row.platformExercise?.outcome??row.nativeRecovery?.method)===method).length)

@@ -21,6 +21,7 @@ pub use lab::{dispatch, job};
 mod listeners;
 mod parser;
 mod provisioning;
+mod readback;
 pub mod rehearsal;
 mod risk;
 mod topology;
@@ -203,7 +204,12 @@ fn evaluate(
     {
         return error("input", 0, "32 MiB limit per file.");
     }
-    let mut db = match parse(base, "baseline") {
+    let listing = if mode == "transaction" && target == "17.5.1.6" && base.starts_with("ltm ") && !base.contains('"') {
+        readback::scoped(base)
+    } else {
+        std::borrow::Cow::Borrowed(base)
+    };
+    let mut db = match parse(&listing, "baseline") {
         Ok(d) => d,
         Err((l, m)) => return error("baseline", l, m),
     };

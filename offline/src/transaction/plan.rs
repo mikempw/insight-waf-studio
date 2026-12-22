@@ -201,6 +201,45 @@ fn field(buf: &mut String, k: &str, f: &Field, creating: bool, kind: &str) -> Re
     }
     Ok(())
 }
+// Reproduce the exact member edit exercised on the VE. Replacing the
+// collection would also replay unrelated members and transient monitor state.
+fn priority_inverse(old: &Field, new: &Field) -> Option<String> {
+    let (before, after) = (old.list()?, new.list()?);
+    if before.len() != after.len() {
+        return None;
+    }
+    let mut inverse = None;
+    for ((name, left), (other, right)) in checks::pairs(before).zip(checks::pairs(after)) {
+        if name != other || !literal(name.word) || !checks::absolute(name.word) {
+            return None;
+        }
+        if left == right {
+            continue;
+        }
+        let (a, b) = (left?, right?);
+        if a.len() != b.len() || a.len() % 2 != 0 {
+            return None;
+        }
+        for (x, y) in a.chunks_exact(2).zip(b.chunks_exact(2)) {
+            if x == y {
+                continue;
+            }
+            if inverse.is_some() || x[0] != y[0] || x[0].word != "priority-group"
+                || x.iter().chain(y).any(|t| t.group.is_some())
+                || ![x[1].word, y[1].word].iter().all(|v| {
+                    v.bytes().all(|c| c.is_ascii_digit()) && v.parse::<u16>().is_ok()
+                })
+            {
+                return None;
+            }
+            inverse = Some(format!(
+                " members modify {{ {} {{ priority-group {} }} }}",
+                name.word, x[1].word
+            ));
+        }
+    }
+    inverse
+}
 fn can_reset(k: &str, before: &Obj) -> bool {
     let opposite = match k {
         "enabled" => "disabled",
@@ -276,6 +315,14 @@ fn render(base: &Db, state: &Db, keys: &[String], release: Option<[u32;4]>) -> R
         if let Some(a) = old {
             for (&k, f) in &a.fields {
                 if new.and_then(|b| b.fields.get(k)) != Some(f) {
+                    if k == "members" && obj.kind == "ltm pool" && release == Some([17, 5, 1, 6]) {
+                        if let Some(patch) = new.and_then(|b| b.fields.get(k))
+                            .and_then(|after| priority_inverse(f, after))
+                        {
+                            text.push_str(&patch);
+                            continue;
+                        }
+                    }
                     // Pool maintenance labels are metadata only. Never render
                     // user-supplied free text or infer a missing description.
                     if k == "description" && obj.kind == "ltm pool" && release == Some([17, 5, 1, 6]) {
@@ -372,4 +419,16 @@ fn pool_labels_require_explicit_recognized_markers_and_version() {
             assert_ne!(denied["rollback_gate"]["verified"], true);
         }
     }
+}
+
+#[test]
+fn inverse_restores_only_the_changed_priority() {
+    let base = "ltm node /Common/qa_backend_a { address 198.18.78.4 }
+ltm node /Common/qa_backend_b { address 198.18.78.5 }
+ltm pool /Common/qa_origin { members { /Common/qa_backend_a:8443 { address 198.18.78.4 priority-group 10 session monitor-enabled state up } /Common/qa_backend_b:8443 { address 198.18.78.5 priority-group 5 session monitor-enabled state up } } min-active-members 1 monitor /Common/http }";
+    let change = "modify ltm pool /Common/qa_origin members modify { /Common/qa_backend_b:8443 { priority-group 15 } }";
+    let result = crate::verify_config("transaction", base, change, "", "17.5.1.6", 0, None, true);
+    assert_eq!(result["rollback_gate"]["verified"], true);
+    assert_eq!(result["generated_rollback"]["script"],
+        "modify ltm pool /Common/qa_origin members modify { /Common/qa_backend_b:8443 { priority-group 5 } }\n");
 }

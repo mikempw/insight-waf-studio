@@ -61,3 +61,40 @@ test('live observations retain convergence samples and distinguish failed applic
   else assert.deepEqual(row.samples.CHANGED,['XXXXXXXX','XXXXXXXX']);
  }
 });
+
+test('the bundled worker derives the inverse used by the live priority rehearsal',async()=>{
+ const {runInNewContext}=await import('node:vm');
+ const worker={TextEncoder,TextDecoder,atob,postMessage:r=>worker.result=r};
+ runInNewContext(readFileSync('public/offline-worker.js','utf8'),worker);
+ const base=`ltm node Common/qa_backend_a {
+    address 198.18.78.4
+}
+ltm node Common/qa_backend_b {
+    address 198.18.78.5
+}
+ltm pool Common/qa_origin {
+    members {
+        Common/qa_backend_a:pcsync-https {
+            address 198.18.78.4
+            priority-group 10
+            session monitor-enabled
+            state up
+        }
+        Common/qa_backend_b:pcsync-https {
+            address 198.18.78.5
+            priority-group 5
+            session monitor-enabled
+            state up
+        }
+    }
+    min-active-members 1
+    monitor Common/http
+}
+`;
+ const script=program();
+ const [,change,undo]=script.match(/change='(modify ltm pool [^']+)'\nundo='(modify ltm pool [^']+)'/);
+ await worker.onmessage({data:{mode:7,strict:true,base,change,target:'17.5.1.6',network:''}});
+ assert.equal(worker.result.rollback_gate.verified,true);
+ assert.equal(worker.result.generated_rollback.script,undo+'\n');
+ assert.equal(worker.result.generated_rollback.native_verified,false);
+});

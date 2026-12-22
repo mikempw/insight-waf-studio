@@ -44,6 +44,8 @@ export function dashboard(root,data){
  const runtime=element('details','');
  runtime.append(element('summary','Isolated traffic samples · IPv4 and IPv6'),
   element('p','The two-tier HTTP pool moved all eight probes to the second origin during an outage on both address families. IPv6 recovery required stable traffic and the original priority group. The monitored GTM pool answered east, then west during an outage, then east after recovery. A separate four-module run confirmed staged and enforced filtering, WAF rejection and DNS resolution. Other samples use IPv4. LTM served FastHTTP and source affinity requests. DNS returned A records over UDP and TCP, including a combined HTTPS cookie test. ASM on LTM blocked QATEST between two successful GETs. AFM blocked one source for ICMP and LTM HTTP traffic. Both sources recovered after removal. These samples do not cover every proposal.'));
+ runtime.append(element('strong','HTTP service recovery on TMOS 17.5.1.6'),
+  element('p','An isolated priority change moved traffic from A to B. In a separate test, 16 HTTP 503 responses triggered rollback. Both runs ended with 16 healthy responses from A and an exact configuration match. Startup traffic was mixed before convergence. These tests cover a standalone lab only.'));
  root.replaceChildren(element('h3','Appliance qualification'),
   element('p','Recorded lab evidence only. Counts use distinct inputs per build and provisioning. A native acceptance can still require offline review. No deployment authorization.'),
   filter,stats,info,catalog,runtime,list,more);
