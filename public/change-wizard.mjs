@@ -193,6 +193,34 @@ export function gitSettings(provider,url,branch,directory,approval,authenticatio
 }
 
 
+// These checks only control local simulation sign-off. Device execution is disabled.
+function simulationReview(evidence,model,count){
+ const {tx,waf,recovery,device}=evidence||{};
+ const block=message=>({ready:false,message:'Approval blocked. '+message});
+ if(!tx)return block('Open the verifier, load a current baseline and run the entire plan for this revision.');
+ const failure=tx.findings?.find(f=>['FAIL','ERROR'].includes(f.level));
+ if(['FAIL','ERROR'].includes(tx.forward_status??tx.status)){
+   const detail=failure?' '+failure.code+(failure.line?' at line '+failure.line:'')+'. '+failure.message:'';
+   return block('Offline validation failed.'+detail+' Correct the change and rerun the full batch.');
+ }
+ if(waf&&(waf.status!=='PASS'||recovery?.status!=='PASS'))
+   return block('Resolve the WAF policy findings and verify that the original policy can be restored.');
+ if(tx.rollback_gate?.verified!==true||tx.generated_rollback?.matches_baseline!==true||!tx.generated_rollback.script?.trim())
+   return block('Rollback is unverified. Load the original configuration with all dependencies. Revise the change until the inverse restores that baseline.');
+ if(tx.status!=='PASS'||tx.staged_count!==count||tx.change_report?.decision!=='READY_FOR_REVIEW')
+   return block('Check coverage, risk findings and the number of staged changes in the verifier. Resolve every hold and rerun the complete plan.');
+ if(!device&&model==='Offline only')
+   return {ready:true,message:'Offline simulation only. The inverse restored the model. No MCPD validation ran and deployment is disabled.'};
+ if(device?.native==='NATIVE_NONZERO'&&/^[a-f0-9]{8}$/i.test(device.messageId))
+   return block('The VE rejected this change (MCPD '+device.messageId+'). Review the affected objects and dependencies, correct the batch and inspect the VE again.');
+ const hashes=tx.change_report.sha256;
+ if(device?.state!=='verified'||device.native!=='NATIVE_PASS'||device.agreement!=='BOTH_PASS'||
+    device.unchanged!==true||device.version!=='17.5.1.6'||!device.proposal||device.proposal!==hashes?.proposal||
+    !device.baseline||device.baseline!==hashes?.baseline)
+   return block('Matching MCPD evidence is missing. Inspect the trusted VE, rerun this batch against its current baseline and validate the same commands on that VE.');
+ return {ready:true,message:'MCPD validated the forward batch on the trusted VE. Only the offline model verified restoration. Deployment is disabled.'};
+}
+
 export function changeWizard({$,el,work,verifier,download}){
  const dialog=$('changeFlow'),content=$('flowContent'),buttons=$('flowButtons');
  const stages=['Modules','Configure','Dry run','Targets','Repository','Review','Rollback','Approval','Execution'];
@@ -325,13 +353,15 @@ export function changeWizard({$,el,work,verifier,download}){
      const revision=JSON.stringify(plan);
      const evidence=!holds.length&&verifier.evidence(batch,revision);
      const tx=evidence?.tx;
-     const native=evidence?.device;
-     const policyClean=!evidence?.waf||evidence.waf.status==='PASS'&&evidence.recovery?.status==='PASS';
-     const ready=policyClean&&tx?.status==='PASS'&&tx.staged_count===changes.length&&tx.rollback_gate?.verified===true&&
-       tx.generated_rollback?.matches_baseline===true&&!!tx.generated_rollback.script&&tx.change_report?.decision==='READY_FOR_REVIEW'&&
-       (!native&&model==='Offline only'||native?.state==='verified'&&native.unchanged===true&&native.version==='17.5.1.6'&&!!native.proposal&&native.proposal===tx.change_report.sha256?.proposal);
+     const {ready,message}=simulationReview(evidence,model,changes.length);
+     if(!holds.length&&(step!==5||tx)&&(step!==8||!ready)){
+       const status=el('p',message);
+       status.setAttribute('role',ready?'status':'alert');
+       if(!ready)status.className='bad';
+       content.append(status);
+     }
      if(step===5){
-       note(holds.length?'Combined plan blocked. Resolve each item before verification.':'Check the proposed order, then load a baseline in the verifier. Return here after running the entire batch.');
+       if(!tx)note(holds.length?'Combined plan blocked. Resolve each item before verification.':'Check the proposed order, then load a baseline in the verifier. Return here after running the entire batch.');
        for(const reason of holds)note(reason);
        if(plan.rollout.waves.length){
          note('Proposed sequence only. No target has been contacted.');
@@ -357,7 +387,7 @@ export function changeWizard({$,el,work,verifier,download}){
        }
        buttons.append(btn('Modules',()=>go(0)));
      }else if(step===6||!ready){
-       note(ready?'Modeled restoration passed. Review the actual inverse below.':'Approval blocked. Run this exact plan from Review, resolve risk findings and complete any requested VE check.');
+       if(ready)note('Review the generated inverse below.');
        note('Recovery order: '+rollbackOrder.join(' → '));
        if(tx)content.append(el('pre',JSON.stringify({status:tx.status,impact:tx.changes,risk:tx.change_report?.factors,rollback:tx.rollback_gate},null,2)),
          el('pre',tx.generated_rollback?.script||'No reverse script'));

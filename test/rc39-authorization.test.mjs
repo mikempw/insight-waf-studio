@@ -111,7 +111,7 @@ test('wizard simulation sign-off does not carry over to fresh or missing evidenc
  const nodes=new Map();
  const el=(tag,textContent='')=>({tag,textContent,children:[],append(...xs){this.children.push(...xs)},
    replaceChildren(...xs){this.children=xs},get childElementCount(){return this.children.length},
-   focus(){},close(){this.open=false},showModal(){this.open=true}});
+   setAttribute(name,value){this[name]=value},focus(){},close(){this.open=false},showModal(){this.open=true}});
  const $=id=>{if(!nodes.has(id))nodes.set(id,el('div'));return nodes.get(id)};
  globalThis.window={addEventListener(){}};
  globalThis.Option=class {};
