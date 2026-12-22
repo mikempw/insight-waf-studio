@@ -1,0 +1,42 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {attachRecovery} from './rc46-evidence.mjs';
+import {singletons} from './rc46-platform.mjs';
+import observations from './rc46-recovery.json' with {type:'json'};
+import data from '../public/qualification-data.mjs';
+
+const inputs=new Map([['named','ltm node /Common/qa_node { address 192.0.2.10 }'],
+ ['platform',singletons.keys().next().value],['alternative','ltm node /Common/qa_node { address 192.0.2.10 }']]);
+function setup(){
+ const make=modules=>({modules,status:'ACCEPTED',verdict:'REVIEW',rollback:0,guidance:[],
+  build:'0.0.25',version:'17.5.1.6',checkpoint:{prefixes:1},sources:[['LTM','Lab example']]});
+ return new Map([['named',make('asm,ltm')],['platform',make('asm,ltm')],['alternative',make('ltm')]]);
+}
+test('native observations do not transfer across provisioning contexts or authorize writes',()=>{
+ const cases=setup();
+ attachRecovery(cases,inputs,[['named','live',1],['platform','transaction',1]]);
+ assert.equal(cases.get('alternative').nativeRecovery,undefined);
+ assert.match(cases.get('alternative').guidance[0],/asm,ltm/);
+ assert.equal(cases.get('platform').nativeRecovery.method,'transaction');
+ for(const item of cases.values()){
+  assert.equal(item.verdict,'REVIEW');
+  assert.equal(item.rollback,0);
+ }
+});
+test('incomplete, unknown, inconsistent and repeated evidence is rejected',()=>{
+ for(const rows of [
+  [['unknown','live',1]], [['platform','live',1]], [['named','transaction',1]],
+  [['named','live',0]], [['named','live',2]], [['named','live',1],['named','live',1]]
+ ])assert.throws(()=>attachRecovery(setup(),inputs,rows));
+ for(const override of [{build:'other'},{status:'INCONCLUSIVE'},{verdict:'FAIL'},{rollback:1},{checkpoint:null}]){
+  const cases=setup();
+  Object.assign(cases.get('named'),override);
+  assert.throws(()=>attachRecovery(cases,inputs,[['named','live',1]]));
+ }
+});
+test('dashboard publishes each complete receipt once, independently of strict rollback',()=>{
+ const rows=data.rows.filter(r=>r.nativeRecovery);
+ assert.equal(rows.length,observations.length);
+ assert.ok(rows.every(r=>r.verdict==='REVIEW'&&r.status==='ACCEPTED'&&r.rollback===0));
+ assert.equal(data.rows.filter(r=>r.rollback===1).length,624);
+});

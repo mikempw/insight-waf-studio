@@ -20,6 +20,7 @@ mod parity;
 pub use lab::{dispatch, job};
 mod listeners;
 mod parser;
+mod provisioning;
 mod risk;
 mod topology;
 mod transaction;

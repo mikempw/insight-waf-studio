@@ -202,6 +202,7 @@ pub fn check(state: &Db, changed: &Set<String>, removed: &Set<String>, all: bool
         .collect();
     let mut nodes = Map::<String, String>::new();
     let mut addresses = Map::new();
+    crate::provisioning::check(state, changed, all, &mut r);
     crate::listeners::check(&mut r, state, changed, all);
     crate::dns::check(&mut r, state, changed, removed, all, release);
     for (k, o) in state {
