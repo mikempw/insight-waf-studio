@@ -41,9 +41,11 @@ with sync_playwright() as pw:
         button(label).click()
     tx = dict(status="PASS", staged_count=1, rollback_gate=dict(verified=True),
               generated_rollback=dict(matches_baseline=True, script="modify ltm node /Common/n connection-limit 10"),
-              change_report=dict(decision="READY_FOR_REVIEW", sha256=dict(proposal="batch", baseline="original", rollback="inverse")))
+              change_report=dict(decision="READY_FOR_REVIEW", sha256=dict(proposal="1"*64, baseline="2"*64, rollback="3"*64)))
     device = dict(state="verified", native="NATIVE_PASS", agreement="BOTH_PASS", unchanged=True,
-                  version="17.5.1.6", build="0.0.25", rehearsed=True, inverse="inverse", proposal="batch", baseline="original")
+                  profile="4"*64, fullBaseline="5"*64, expires=page.evaluate("Date.now()+60000"),
+                  risk="READY_FOR_REVIEW", reviewRequired=False, validationOnly=True, deploymentApproved=False,
+                  version="17.5.1.6", build="0.0.25", rehearsed=True, inverse="3"*64, proposal="1"*64, baseline="2"*64)
     def check(message, report=tx, native=None, ready=False):
         page.evaluate("data=>{window.fixture=data}", dict(tx=report, device=native))
         button("Review rollback").click()
@@ -56,6 +58,8 @@ with sync_playwright() as pw:
     check("Offline simulation only", ready=True)
     check("MCPD 01070333", native=dict(device, native="NATIVE_NONZERO", state="blocked", messageId="01070333"))
     for key, value in [("baseline", "changed"), ("proposal", "different"), ("unchanged", False),
+                       ("expires", 1), ("fullBaseline", None), ("profile", "invalid"), ("reviewRequired", True),
+                       ("deploymentApproved", True), ("validationOnly", False), ("risk", "REVIEW"),
                        ("rehearsed", False), ("inverse", "wrong"), ("build", "other"), ("agreement", "DISAGREE"), ("native", "NATIVE_INCONCLUSIVE")]:
         check("Matching MCPD evidence is missing", native=dict(device, **{key:value}))
     check("MCPD validated the forward batch", native=device, ready=True)

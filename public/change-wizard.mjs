@@ -215,6 +215,9 @@ function simulationReview(evidence,model,count){
    return block('The VE rejected this change (MCPD '+device.messageId+'). Review the affected objects and dependencies, correct the batch and inspect the VE again.');
  const hashes=tx.change_report.sha256;
  if(device?.state!=='verified'||device.native!=='NATIVE_PASS'||device.agreement!=='BOTH_PASS'||
+    device.risk!=='READY_FOR_REVIEW'||device.reviewRequired!==false||device.validationOnly!==true||
+    device.deploymentApproved!==false||!Number.isSafeInteger(device.expires)||device.expires<=Date.now()||
+    ![device.profile,device.fullBaseline,device.baseline,device.proposal,device.inverse].every(h=>typeof h==='string'&&/^[a-f0-9]{64}$/.test(h))||
     device.rehearsed!==true||!device.inverse||device.inverse!==hashes?.rollback||device.build!=='0.0.25'||
     device.unchanged!==true||device.version!=='17.5.1.6'||!device.proposal||device.proposal!==hashes?.proposal||
     !device.baseline||device.baseline!==hashes?.baseline)
@@ -399,7 +402,13 @@ export function changeWizard({$,el,work,verifier,download}){
        buttons.append(btn('Export for signed review',()=>download('bigip-change-plan.json',JSON.stringify(plan,null,2))));
        note(strategy+' · '+(targets||'Local model')+' · '+(url?approval:'Local review'));
        content.append(el('pre',batch),el('pre',JSON.stringify(tx.change_report.sha256,null,2)));
-       next('Approve simulation',()=>{approved=evidence;go(8)});
+       next('Approve simulation',()=>{
+         const current=verifier.evidence(batch,revision);
+         if(current!==evidence||!simulationReview(current,model,changes.length).ready){
+           approved=null;go(6);return;
+         }
+         approved=evidence;go(8);
+       });
      }else{
        note(approved===evidence?'Simulation reviewed. No deployment performed.':'Review this revision again.');
        note('Deployment disabled. Independent approval, fresh device drift checks, verified restore and post-change readback are unavailable. No post-change checks ran.');

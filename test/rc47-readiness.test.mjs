@@ -4,24 +4,24 @@ import {evaluateReadiness,readinessScope} from '../lib/rc47-readiness.mjs';
 
 const now=1700000000000;
 const plan={
-  requestId:'request-1',author:'operator',target:'ve-a',operation:'ltm.pool.modify',
+  requestId:'request-1',author:'operator',target:'ve-a',operation:'ltm.pool.modify',probeCount:2,postProfile:'9'.repeat(64),expected:'7'.repeat(64),
   version:'17.5.1.6',build:'0.0.25',ha:'Standalone',profile:'a'.repeat(64),
   baseline:'b'.repeat(64),proposal:'c'.repeat(64),inverse:'d'.repeat(64),
   servicePlan:'e'.repeat(64),adapter:'f'.repeat(64)
 };
 const scope=readinessScope(plan);
 const {target,version,build,ha,baseline,proposal,inverse,profile,servicePlan,adapter}=plan;
-const applied='1'.repeat(64);
+const applied=plan.expected;
 const records={
   offline:{scope,at:now-4000,status:'PASS',strict:true,rollback:true,unresolved:0},
   native:{scope,validationOnly:true,deploymentApproved:false,reviewRequired:false,risk:'READY_FOR_REVIEW',expires:now+60000,at:now-4000,state:'verified',native:'NATIVE_PASS',agreement:'BOTH_PASS',
     unchanged:true,rehearsed:true,profile,proposal,inverse,fullBaseline:baseline},
-  recovery:{scope,at:now-4000,method:'live',before:baseline,applied,readback:applied,restored:baseline,
-    partialFailureRestored:true,timeoutReconciled:true,serviceAfterApply:'PASS',serviceAfterRestore:'PASS'},
+  recovery:{scope,at:now-4000,method:'live',postProfile:plan.postProfile,before:baseline,applied,readback:applied,restored:baseline,
+    partialFailureRestored:true,timeoutReconciled:true,baselineFailures:0,changeFailures:0,restorationFailures:0,serviceAfterApply:'PASS',serviceAfterRestore:'PASS'},
   qualification:{scope,at:now-4000,transport:'MCP',independentReview:'PASS',adapter,auditReady:true,recoveryReady:true},
   approval:{scope,at:now-3000,reviewer:'reviewer',authorized:true,decision:'APPROVED',purpose:'deployment',
     consumed:false,expires:now+50000},
-  service:{scope,at:now-2000,target,servicePlan,status:'PASS',required:2,passed:2},
+  service:{scope,at:now-2000,target,servicePlan,status:'PASS',failedAttempts:0,required:2,passed:2},
   inspection:{scope,at:now-1000,target,ha,active:true,ready:true,version,build,profile,baseline}
 };
 function blocked(p,e,t=now){
@@ -61,10 +61,10 @@ test('no credit for discarded changes, partial rollback, drift, stale approval o
     native:[{rehearsed:false},{agreement:'UNKNOWN'},{inverse:proposal}],
     offline:[{unresolved:1},{rollback:'true'}],
     qualification:[{transport:'REST'},{adapter:baseline}],
-    recovery:[{method:'transaction'},{readback:baseline},{restored:applied},{timeoutReconciled:false},
+    recovery:[{baselineFailures:1},{changeFailures:1},{restorationFailures:1},{method:'transaction'},{readback:baseline},{restored:applied},{timeoutReconciled:false},
       {partialFailureRestored:false},{serviceAfterRestore:'FAIL'}],
     approval:[{reviewer:'OPERATOR'},{purpose:'simulation'},{consumed:true},{expires:now},{at:now-5000}],
-    service:[{passed:1},{required:0,passed:0},{servicePlan:adapter},{at:now-4000}],
+    service:[{failedAttempts:1},{passed:1},{required:0,passed:0},{servicePlan:adapter},{at:now-4000}],
     inspection:[{baseline:applied},{target:'ve-b'},{profile:baseline},{active:false},{at:now-3000}]
   }))for(const patch of patches)blocked(plan,{...records,[name]:{...records[name],...patch}});
   blocked(plan,records,now+29000);
