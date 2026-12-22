@@ -5,11 +5,21 @@ import {actionFor} from './qualification-actions.mjs';
 import {DatabaseSync} from 'node:sqlite';
 import {writeFileSync} from 'node:fs';
 import assert from 'node:assert/strict';
+import platformChecks from './rc40-platform.json' with {type:'json'};
 import controls from './rc31-operational.json' with {type:'json'};
 import {selectCases} from './ve-corpus.mjs';
 import {refresh,validateRecord} from './rc30-coverage.mjs';
 
+const veWorkflows={
+ "rc32-ltm": "LTM",
+ "rc33-dns": "DNS + LTM",
+ "rc34-asm": "ASM + LTM",
+ "rc35-afm": "AFM + LTM",
+ "rc36-cross": "AFM + ASM + DNS + LTM",
+ "rc38-apm": "APM + LTM"
+};
 function workflow(batch,label){
+ if(Object.hasOwn(veWorkflows,batch))return veWorkflows[batch];
  const key=label.split('/')[0];
  if(batch.startsWith('ve-')||['rc29-provisioned','rc29-historical'].includes(batch))
    return ({gtm:'DNS','ltm-dns':'DNS + LTM',net:'Network',cm:'HA',irules:'iRules',ilx:'iRules LX'})[key]??key.toUpperCase();
@@ -107,6 +117,23 @@ export async function snapshot(){
    linked++;
   }
   assert.equal(linked,29);
+  validateRecord(platformChecks,'rc40-platform');
+  const repeats=new Map(platformChecks.rows.map((r,i)=>{
+   assert.equal(r.status,'ACCEPTED');
+   return [r.sha256,i];
+  }));
+  const matched=new Set();
+  for(const [id,item] of cases){
+   if(item.structural!==false||item.sources.every(s=>s[0]==='VCMP'))continue;
+   const index=repeats.get(id.split('/').at(-1));
+   assert.ok(Number.isInteger(index),'Unclassified platform declaration '+id);
+   const exact=item.modules===platformChecks.provisioned.join(',')&&item.version===platformChecks.version&&item.build===platformChecks.build;
+   if(exact)matched.add(index);
+   item.guidance.push('RC40 platform #'+index+' accepted by verify-merge on ASM and LTM. '+
+     (exact?'Same build and provisioning.':'Different provisioning. Retain the original observation for this context.')+
+     ' No platform change or recovery was performed.');
+  }
+  assert.equal(matched.size,7);
   return {engine:report.engine,topics:report.topics,fields,rows:[...cases.values()]};
  }finally{db.close()}
 }

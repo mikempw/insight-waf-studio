@@ -51,6 +51,7 @@ const scopes=[
  ['observe-rc35-afm','observe_rc35_afm',observe,'capture','rc35-afm'],
  ['observe-rc36-cross','observe_rc36_cross',observe,'capture','rc36-cross'],
  ['observe-rc38-apm','observe_rc38_apm',observe,'capture','rc38-apm'],
+ ['observe-rc40-platform','observe_rc40_platform',observe,'capture','rc40-platform'],
  ['observe-operational','observe_operational',observe,'capture','operational'],
  ['observe-ltm-pools','observe_ltm_pools',observe,'capture','pools'],
  ['validate-vlan','validate_vlan','Validate and discard the fixed isolated VLAN creation.','transaction','vlan'],

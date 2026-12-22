@@ -7,6 +7,13 @@ export function render(db,report){
    FROM observations o JOIN cases c ON c.id=o.case_id LEFT JOIN remedies m USING(batch,ordinal) LEFT JOIN alternatives a USING(batch,ordinal)
    LEFT JOIN replay r ON r.case_id=c.id AND r.engine=? ORDER BY o.batch DESC,o.ordinal`).all(report.engine);
  const display={
+   'rc32-ltm':'RC32 LTM',
+   'rc33-dns':'RC33 DNS + LTM',
+   'rc34-asm':'RC34 ASM + LTM',
+   'rc35-afm':'RC35 AFM + LTM',
+   'rc36-cross':'RC36 AFM + ASM + DNS + LTM',
+   'rc38-apm':'RC38 APM + LTM',
+
    'rc30-ltm-services':'LTM',
    'rc30-dns-services':'DNS',
    'rc30-combined-services':'LTM + DNS',
@@ -20,7 +27,7 @@ export function render(db,report){
    sum(r.verdict='PASS' AND r.rollback=1) AS restored,sum(r.verdict='REVIEW') AS review
    FROM observations o LEFT JOIN remedies m USING(batch,ordinal)
    LEFT JOIN replay r ON r.case_id=o.case_id AND r.engine=?
-   WHERE o.batch LIKE 'rc30-%-services' GROUP BY o.batch ORDER BY o.batch`).all(report.engine);
+   WHERE o.batch LIKE 'rc30-%-services' OR o.batch IN ('rc32-ltm', 'rc33-dns', 'rc34-asm', 'rc35-afm', 'rc36-cross', 'rc38-apm') GROUP BY o.batch ORDER BY o.batch`).all(report.engine);
  const fields=db.prepare('SELECT path,fields FROM topics ORDER BY path').all();
  const dimensions=batch=>db.prepare(`SELECT field,group_concat(DISTINCT value) choices
    FROM dimensions JOIN observations USING(case_id) WHERE batch=? GROUP BY field`).all(batch);

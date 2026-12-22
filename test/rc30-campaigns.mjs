@@ -8,6 +8,13 @@ import {controls as combined} from './rc30-combined-services.mjs';
 import {controls as asm} from './rc30-asm-services.mjs';
 
 export const campaigns=[
+ ['rc32-ltm','rc32-ltm',[]],
+ ['rc33-dns','rc33-dns',[]],
+ ['rc34-asm','rc34-asm',[]],
+ ['rc35-afm','rc35-afm',[]],
+ ['rc36-cross','rc36-cross',[]],
+ ['rc38-apm','rc38-apm',[]],
+
  ['rc30-ltm-services','virtual-ltm',[]],
  ['rc30-dns-services','dns-services',dns],
  ['rc30-combined-services','combined',combined],

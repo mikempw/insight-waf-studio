@@ -24,8 +24,8 @@ test('coverage is idempotent and cannot promote native rejections',async()=>{
  try{
    const report=await refresh(db);
    assert.deepEqual(await refresh(db),report);
-   assert.equal(report.observations,1375);
-   assert.equal(report.cases,1275);
+   assert.equal(report.observations,1503);
+   assert.equal(report.cases,1403);
    assert.equal(report.remedies,346);
    assert.equal(matrix.length,216);
    assert.equal(new Set(matrix.map(r=>r.sha256)).size,216);

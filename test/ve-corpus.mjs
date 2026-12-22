@@ -1,3 +1,4 @@
+import {platform as matrixplatform,platformPin} from './rc40-platform.mjs';
 import {apm38 as matrixapm38,apm38Pin} from './rc38-apm.mjs';
 import {cross as matrixcross,crossPin} from './rc36-cross.mjs';
 import {afm35 as matrixafm35,afm35Pin} from './rc35-afm.mjs';
@@ -61,6 +62,10 @@ export function dnsFixtures(){
 
 export function selectCases(ltm){
  if(!ltm)return cases;
+ if(ltm==='rc40-platform'){
+   if(platformPin!=='59ffa9e811387c98222a8b06ae4d47f2492f3e0a6b687a7e7c4bfab2a00519a6')throw Error('Review rc40-platform fixtures');
+   return matrixplatform;
+ }
  if(ltm==='rc38-apm'){
    if(apm38Pin!=='9e9222060f93ced802875d9378d5e5531e23eb838616e1386e0f165fecdc9822')throw Error('Review rc38-apm fixtures');
    return matrixapm38;

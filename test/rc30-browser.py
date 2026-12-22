@@ -36,6 +36,9 @@ with sync_playwright() as pw:
     for suite, size in (("ltm", 70), ("dns", 52), ("combined", 34), ("asm", 50), ("bound", 24), ("afm", 21), ("firewall", 24)):
         query.fill(f"rc30-{suite}-services")
         assert output.inner_text() == f"{size} rows"
+    for suite, size in (("rc32-ltm",24),("rc33-dns",24),("rc34-asm",24),("rc35-afm",24),("rc36-cross",16),("rc38-apm",16)):
+        query.fill(suite)
+        assert output.inner_text() == f"{size} rows"
     query.fill("Plugin exception quarantined")
     assert output.inner_text() == "1 rows"
     page.get_by_role("button", name="Help inventory").click()

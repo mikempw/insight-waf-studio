@@ -19,6 +19,7 @@ export function dashboard(root,data){
   for(const value of list) select.add(new Option(value,value));
   return select;
  }
+ const platform=menu('Platform',['All evidence','VE scope','Hardware only']);
  const scope=menu('Workflow',['All workflows',...scopes]);
  const state=menu('Outcome',['All cases','Accepted under review','Verified rollback','Rejected','Warning or inconclusive','Structural match only','No structural replay']);
  const query=control('Search evidence',element('input',''));
@@ -34,8 +35,8 @@ export function dashboard(root,data){
  catalog.append(element('summary',topics+' help topics · candidate fields by TMSH namespace'),
   element('p',Object.entries(fields).map(([k,n])=>k+' '+n).join(' · ')));
  const runtime=element('details','');
- runtime.append(element('summary','Isolated traffic samples · IPv4'),
-  element('p','LTM served FastHTTP and source affinity requests. DNS returned A records over UDP and TCP, including a combined HTTPS cookie test. ASM on LTM blocked QATEST between two successful GETs. AFM blocked one source for ICMP and LTM HTTP traffic. Both sources recovered after removal. These samples do not cover every proposal.'));
+ runtime.append(element('summary','Isolated traffic samples · IPv4 and IPv6'),
+  element('p','The two-tier HTTP pool moved all eight probes to the second origin during an outage on both address families. IPv6 recovery required stable traffic and the original priority group. Other samples use IPv4. LTM served FastHTTP and source affinity requests. DNS returned A records over UDP and TCP, including a combined HTTPS cookie test. ASM on LTM blocked QATEST between two successful GETs. AFM blocked one source for ICMP and LTM HTTP traffic. Both sources recovered after removal. These samples do not cover every proposal.'));
  root.replaceChildren(element('h3','Appliance qualification'),
   element('p','Recorded lab evidence only. Counts use distinct inputs per build and provisioning. A native acceptance can still require offline review. No deployment authorization.'),
   filter,stats,info,catalog,runtime,list,more);
@@ -45,6 +46,7 @@ export function dashboard(root,data){
    const detail=element('details','');
    detail.append(element('summary',r.sources[0][2]+' · '+r.status+' / '+(r.verdict??'No replay')),
     element('p','TMOS '+r.version+' build '+r.build+' · '+r.modules+' · '+(r.rollback?'Rollback verified':'Rollback unverified')));
+   if(r.sources.every(s=>s[0]==='VCMP'))detail.append(element('p','Hardware only. Declaration acceptance does not establish guest support on Virtual Edition.'));
    if(r.findings.length)detail.append(element('p',r.findings.join(' · ')));
    if(r.structural!==null)detail.append(element('p',r.structural?
     'The inverse restored the empty lab baseline in the offline model. Native lifecycle and rollback still require verification.':
@@ -60,7 +62,8 @@ export function dashboard(root,data){
  }
  function render(){
   const term=query.value.trim().toLowerCase();
-  results=rows.filter(r=>(!scope.selectedIndex||r.sources.some(s=>s[0]===scope.value))&&
+  results=rows.filter(r=>(!platform.selectedIndex||
+    r.sources.every(s=>s[0]==='VCMP')===(platform.selectedIndex===2))&&(!scope.selectedIndex||r.sources.some(s=>s[0]===scope.value))&&
    [true,r.status==='ACCEPTED'&&r.verdict==='REVIEW',r.rollback===1,r.status.endsWith('REJECTED'),
     r.status.endsWith('WARNING')||r.status==='INCONCLUSIVE',r.structural===true,r.structural===false][state.selectedIndex]&&
    (!term||JSON.stringify(r).toLowerCase().includes(term)));
