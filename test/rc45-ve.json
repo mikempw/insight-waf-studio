@@ -1,0 +1,10 @@
+{
+  "version": "17.5.1.6",
+  "build": "0.0.25",
+  "scope": "Standalone VE, empty LTM node, pool and virtual server inventory",
+  "fixtureSHA256": "838dc44b91ad96fa3d976df7875d99018476f991611f5fa39a7266cf4e9bf4be",
+  "runs": [
+    {"completedUTC":"2026-12-22T03:07:07.980Z","result":"OBSERVED","duplicate":"0107176c","steps":["CORRECTED","FORWARD","COMBINED","APPLIED","INVERSE","RESTORED"],"productionApproved":false},
+    {"completedUTC":"2026-12-22T03:08:12.007Z","result":"OBSERVED","duplicate":"0107176c","steps":["CORRECTED","FORWARD","COMBINED","APPLIED","INVERSE","RESTORED"],"productionApproved":false}
+  ]
+}

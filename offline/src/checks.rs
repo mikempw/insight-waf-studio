@@ -36,6 +36,10 @@ impl Results {
         if self.issues.len() < 500 {
             let mut finding = json!({"level":if fail{"FAIL"}else{"REVIEW"},"object":k,"source":src,"line":line,"code":code,"message":msg});
             match code {
+                "DUPLICATE_NODE_ADDRESS" => {
+                    finding["f5_reference"] = json!({"message_id":"0107176c","source":"17.5.1.6 VE"});
+                    finding["remediation"] = json!("Reuse the existing node for another pool or supply a distinct address in this route domain.");
+                }
                 "MONITOR_ZERO" => {
                     finding["remediation"] = json!("Review zero interval and timeout values before relying on monitor health. For the lab HTTPS monitor, interval 5 and timeout 16 passed merge validation. Test the resulting health transitions separately.")
                 }
@@ -197,6 +201,7 @@ pub fn check(state: &Db, changed: &Set<String>, removed: &Set<String>, all: bool
         })
         .collect();
     let mut nodes = Map::<String, String>::new();
+    let mut addresses = Map::new();
     crate::listeners::check(&mut r, state, changed, all);
     crate::dns::check(&mut r, state, changed, removed, all, release);
     for (k, o) in state {
@@ -208,6 +213,23 @@ pub fn check(state: &Db, changed: &Set<String>, removed: &Set<String>, all: bool
         if o.kind == "ltm node" {
             if let Some(a) = val(o, "address") {
                 nodes.insert(o.name.clone(), a.into());
+                let (ip, rd) = a.split_once('%').unwrap_or((a, "0"));
+                if let (Ok(ip), Ok(rd)) = (ip.parse::<IpAddr>(), rd.parse::<u16>()) {
+                    // Unqualified addresses outside Common can inherit a different
+                    // route domain. Do not infer a shared default across partitions.
+                    let scope = o.name.trim_start_matches('/').split('/').next();
+                    if let Some((prior, previous)) = addresses.insert((scope, ip, rd), (k, o)) {
+                        if all || changed.contains(prior) || changed.contains(k) {
+                            let (key, at) = if changed.contains(prior) && !changed.contains(k) {
+                                (prior, previous)
+                            } else {
+                                (k, o)
+                            };
+                            r.issue(key, at.source, at.line, "DUPLICATE_NODE_ADDRESS",
+                                "Two LTM nodes share an address. Reuse the existing node or assign a distinct address.", true);
+                        }
+                    }
+                }
             }
         }
     }

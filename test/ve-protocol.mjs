@@ -10,6 +10,7 @@ import {qualify} from './ve-qualification.mjs';
 const [account,host,pins,confirm]=process.argv.slice(2);
 const observe='Observe fixed synthetic verify-merge outcomes on a standalone baseline.';
 const scopes=[
+ ['rehearse-rc45','rehearse_rc45','Validate fixed isolated LTM changes and restore the empty standalone VE.','rc45'],
  ['observe-rc41-primary','observe_rc41_primary',observe,'capture','rc41-primary'],
  ['observe-rc41-mixed','observe_rc41_mixed',observe,'capture','rc41-mixed'],
  ['observe-rc41-link','observe_rc41_link',observe,'capture','rc41-link'],
@@ -84,6 +85,7 @@ function probe(){
  const args=['-T','-F','/dev/null','-oGlobalKnownHostsFile=/dev/null','-oStrictHostKeyChecking=yes','-oUpdateHostKeys=no',
   '-oUserKnownHostsFile='+pins,'-oNumberOfPasswordPrompts=1','-oPreferredAuthentications=keyboard-interactive',
   '--',account+'@'+host];
+ if(operation==='rc45')return import('./rc45-lab.mjs').then(m=>m.rehearse(args,script));
  if(operation==='ilx-empty'){
    const input=['../offline/src/probe.sh','ve-ilx-empty.sh'].map(file=>readFileSync(new URL(file,import.meta.url),'utf8')).join('\n').replaceAll('\r\n','\n');
    const r=spawnSync('/usr/bin/ssh',[...args,'bash -s'],{input,encoding:'utf8',timeout:90000,maxBuffer:4096,stdio:['pipe','pipe','inherit']});

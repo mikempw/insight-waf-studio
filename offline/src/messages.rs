@@ -1,5 +1,6 @@
 // Recognized appliance rejections only. Unclassified output stays inconclusive.
 pub const IDS: &[(&str, &str)] = &[
+    ("0107176c", "Duplicate LTM node address"),
     ("010716d9", "Virtual server requires a profile for the attached policy"),
     ("010716f2", "Policy requires the action target in its controls"),
     ("0107166e", "Virtual source has host bits set"),
