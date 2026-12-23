@@ -38,8 +38,8 @@
       <div class="launchCopy">
         <small>CONFIGURATION WIZARD</small>
         <h2>Configure a BIG-IP</h2>
-        <p>Combine modules in one change plan. Review dependencies, simulate changes and verify rollback before approval.</p>
-        <button id="configure" aria-label="Configure a BIG-IP" aria-haspopup="dialog">Start configuration <span aria-hidden="true">&#8594;</span></button>
+        <p>Choose a task and fill in the details. Studio builds the change plan and checks rollback against your configuration.</p>
+        <button id="configure" aria-haspopup="dialog"><span id="setupLabel">Start guided setup</span> <span aria-hidden="true">&#8594;</span></button>
       </div>
       <svg class="networkArt" viewBox="0 0 480 208" aria-hidden="true" fill="none">
         <defs>
@@ -66,13 +66,31 @@
         <path d="m220 50 8 8 14-16" stroke="white" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
       </svg>
     </div>
-    <div class="taskHeading"><h2>Workspace tools</h2><button id="chooseFile">Open a file <span aria-hidden="true">&#8599;</span></button></div>
+    <div class="taskHeading"><h2>Common tasks</h2></div>
     <div class="pickGrid">
+      <button id="newService" class="pick" aria-haspopup="dialog">
+        <span class="pickIcon"><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="8" y="2" width="8" height="6" rx="1"/><path d="M12 8v4M5 16v-4h14v4"/><rect x="2" y="16" width="6" height="6" rx="1"/><rect x="16" y="16" width="6" height="6" rx="1"/></svg></span>
+        <span><b>Publish an application</b><span>Build a virtual server, pool and backend node in one step.</span></span>
+        <span class="pickArrow" aria-hidden="true">&#8594;</span>
+      </button>
+      <button id="newNetwork" class="pick" aria-haspopup="dialog">
+        <span class="pickIcon"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m2 7 10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5"/></svg></span>
+        <span><b>Set up a network</b><span>Plan a tagged VLAN and its self IP together.</span></span>
+        <span class="pickArrow" aria-hidden="true">&#8594;</span>
+      </button>
       <button id="openVerify" class="pick">
         <span class="pickIcon"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m4 6 5 5-5 5m7 1h9M3 2h18v20H3z"/></svg></span>
         <span><b>Verify changes</b><span>Check a TMSH batch and its rollback offline or on a trusted VE.</span></span>
         <span class="pickArrow" aria-hidden="true">→</span>
       </button>
+      <button id="allModules" class="pick" aria-haspopup="dialog">
+        <span class="pickIcon"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 6h8m4 0h6M3 12h2m4 0h12M3 18h11m4 0h3"/><circle cx="13" cy="6" r="2"/><circle cx="7" cy="12" r="2"/><circle cx="16" cy="18" r="2"/></svg></span>
+        <span><b>Advanced configuration</b><span>Browse all modules, combine objects and choose rollout or Git settings.</span></span>
+        <span class="pickArrow" aria-hidden="true">&#8594;</span>
+      </button>
+    </div>
+    <div class="taskHeading"><h2>WAF policies</h2><button id="chooseFile">Open a file <span aria-hidden="true">&#8599;</span></button></div>
+    <div class="pickGrid policyTools">
       <button id="chooseNew" class="pick">
         <span class="pickIcon"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3 3.5 6v6c0 4 4.5 8 8.5 10 4-2 8.5-6 8.5-10V6L12 3Z"/><path d="M12 8v7m-3.5-3.5h7"/></svg></span>
         <span><b>Create a policy</b><span>Build a WAF policy from a template and tailor its protections.</span></span>
@@ -376,7 +394,7 @@
       </div>
       <div id="vQualification" hidden></div>
       <div id="vConfig">
-        <h3>TMSH transaction</h3><p>Load a local bigip.conf and paste the whole batch. Checks run in this browser.</p>
+        <p id="vScope" hidden></p><h3>TMSH transaction</h3><p id="vInstructions">Load a local bigip.conf and paste the whole batch. Checks run in this browser.</p>
         <label>Configuration file<input id="vFile" type="file"></label>
         <div class="actions"><span id="vBaseline">No baseline selected</span><button id="vSample">Try example</button></div>
         <div id="vSuggestion" hidden><label>Existing lab pool<select id="vPool"></select></label><button id="vPropose">Draft monitor test</button><p>Drafts a single change to the HTTP monitor. If that is already set, try TCP. Review the generated inverse before validation. Nothing is sent automatically.</p></div>

@@ -24,7 +24,7 @@ with sync_playwright() as pw:
         page.click("#openReadiness")
         expect(page.locator("#readinessDialog")).to_contain_text("Production deployment blocked")
         page.keyboard.press("Escape")
-        page.click("#configure")
+        page.click("#allModules")
         expect(page.locator("#flowSteps [aria-current=step]")).to_have_text("1 Modules")
         page.get_by_label("Find a module or task").fill("virtual server")
         expect(page.locator(".moduleGrid button")).to_have_count(2)
@@ -34,7 +34,7 @@ with sync_playwright() as pw:
         page.locator("#flowButtons").get_by_text("Back", exact=True).click()
         page.click("#flowClose")
     page.reload()
-    page.wait_for_function("document.querySelector('#configure').onclick!==null")
+    page.wait_for_function("document.querySelector('#allModules').onclick!==null")
     page.on("dialog", lambda d: d.accept() if d.message == "Discard the plan in this tab?" else d.dismiss())
     coverage = page.evaluate(Path(__file__).with_name("module-browser.js").read_text(encoding="utf8"))
     assert coverage["held"] and coverage["modeled"] and coverage["handoffs"]

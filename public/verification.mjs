@@ -27,7 +27,7 @@ function inspect(mode,base,change,target=''){
 }
 export function verification({$,work,api,secured,host,download}){
   const dialog=$('verifyDialog'),commands=$('vBatch');
-  let staged=null;
+  let staged=null,planView=false;
   let base='',snapshot=null,report=null,generation=0,busy=false,reading=false,deadline;
   const text=(id,s)=>$(id).textContent=s;
   const mark=(id,s,m='')=>{text(id,s);$(id).dataset.mark=m};
@@ -64,12 +64,14 @@ export function verification({$,work,api,secured,host,download}){
     $('vSave').disabled=$('vSaveUndo').disabled=$('vSavePolicy').disabled=true;
     $('vItems').replaceChildren();$('vSendBox').hidden=true;$('vIP').value='';
     for(const id of ['vScript','vPayload','vResult'])text(id,'');
-    const {doc}=state();
+    const doc=planView?null:state().doc;
+    $('vScope').hidden=!planView;
+    text('vScope',planView?'Load your original bigip.conf and choose Verify offline. To edit these commands, go back to the plan. WAF drafts stay separate.':'');
     text('vJSON',doc?.policy?doc.raw:'');
     text('vPolicyName',doc?.policy?doc.policy.name:doc?'XML cannot be verified here. Open a declarative JSON policy.':'No policy draft. Configuration checks work independently.');
     text('vReverse','Verify the batch to generate and replay reverse commands.');
     text('vCheckpoint','Verify a policy draft to check its original JSON.');
-    mark('vTx',base?'Pending':'No baseline');mark('vWaf',doc?'Pending':'No draft');mark('vBack','Required');mark('vRisk','Pending');mark('vNative','Not run');
+    mark('vTx',base?'Pending':'No baseline');mark('vWaf',planView?'Outside plan':doc?'Pending':'No draft');mark('vBack','Required');mark('vRisk','Pending');mark('vNative','Not run');
     mark('vState','Checks needed');enableSend();
   }
   function reset(){
@@ -116,7 +118,7 @@ export function verification({$,work,api,secured,host,download}){
   async function run(){
     invalidate();const token=generation;lock(true);
     try{
-      const {doc,original}=state();
+      const {doc,original}=planView?{}:state();
       if(doc&&!doc.policy)throw Error('XML is outside this verifier. Use a JSON policy or clear the XML draft first.');
       if(!!base!==!!commands.value.trim())throw Error('Load a configuration and enter the full TMSH batch, or clear both to check only your policy.');
       if(!base&&!doc)throw Error('Load a configuration and batch, or open a JSON policy in Studio.');
@@ -134,7 +136,7 @@ export function verification({$,work,api,secured,host,download}){
       }
       if(token!==generation)return;
       report={tx,waf,recovery,device:null};
-      if(staged?.batch===commands.value)staged.result=report;
+      if(planView&&staged?.batch===commands.value)staged.result=report;
       render(report);pane('vReview');
     }catch(e){if(token===generation){mark('vState','Check inputs','bad');item('Verification stopped',e.message);pane('vReview')}}
     finally{lock(false)}
@@ -163,7 +165,7 @@ export function verification({$,work,api,secured,host,download}){
       text('vBaseline',label+' · '+inv.baseline_objects+' objects');
       const pools=(inv.dependency_map?.objects||[]).filter(k=>/^ltm pool \/[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(k));
       for(const k of pools.slice(0,500))$('vPool').append(new Option(k.slice(9),k.slice(9)));
-      $('vSuggestion').hidden=!pools.length;
+      $('vSuggestion').hidden=planView||!pools.length;
       pane('vConfig');
     }catch(e){if(token===generation){reset();commands.value=existing;text('vProfile',e.message)}}
     finally{lock(false)}
@@ -225,15 +227,27 @@ export function verification({$,work,api,secured,host,download}){
   $('vSave').onclick=()=>download('change-review.json',JSON.stringify(report,null,2));
   $('vSaveUndo').onclick=()=>download('rollback.tmsh',report.tx.generated_rollback.script,'text/plain');
   $('vSavePolicy').onclick=()=>download('original-policy.json',state().original.raw);
-  $('openVerify').onclick=()=>{if(!report)invalidate();pane('vConfig');dialog.showModal()};
+  function open(plan){
+    const changed=planView!==plan;
+    planView=plan;
+    $('vInstructions').hidden=plan;
+    commands.readOnly=plan;
+    $('vSample').hidden=plan;
+    $('vClear').hidden=plan;
+    $('vSuggestion').hidden=plan||!snapshot||!$('vPool').options.length;
+    dialog.querySelector('[data-v="vPolicy"]').hidden=plan;
+    text('verifyClose',plan?'Back to plan':'Back to Studio');
+    if(changed||!report)invalidate();
+    pane('vConfig');dialog.showModal();
+  }
+  $('openVerify').onclick=()=>open(false);
   $('verifyClose').onclick=$('vReturn').onclick=()=>dialog.close();
   dialog.oncancel=e=>{if(busy)e.preventDefault()};
   for(const b of dialog.querySelectorAll('[data-v]'))b.onclick=()=>pane(b.dataset.v);
   window.addEventListener('beforeunload',e=>{if(busy||reading||commands.value.trim()){e.preventDefault();e.returnValue=true}});
-  reset();return {invalidate,clear,detachPlan(){staged=null},evidence(batch,revision){
+  reset();return {invalidate,clear,openPlan:()=>open(true),detachPlan(){staged=null},evidence(batch,revision){
     return !busy&&!reading&&report&&staged?.result===report&&commands.value===batch&&staged.batch===batch&&staged.revision===revision?report:null;
   },stage(batch,revision){
-    staged=null;
     if(commands.value!==batch&&commands.value&&!confirm('Replace the current verifier batch?'))return false;
     staged={batch,revision};commands.value=batch;invalidate();return true;
   }};
