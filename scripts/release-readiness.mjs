@@ -11,6 +11,7 @@ import {DatabaseSync} from 'node:sqlite';
 // Pin the historical inputs to the reviewed tree. These checks catch changed
 // fixtures, but do not authenticate an observer or replace independent review.
 const snapshots = {
+  'test/rc74-live.json': '11497dd837532c1d4541d0ffddb03fd289b39c16e057c0515059b7aa1d904056',
   'test/rc73-live.json': '0f1aaed9cb68237f3e72cd2c43fed27dc98e2bcb76fddf7f5cac5d8320918280',
   'test/rc72-live.json': '81880b3ea345d0ee10f4ea8f3c75b8c2be3b73e568cc2e4b0f2c7c81f39f4d11',
   'test/rc72-controller.json': 'f1393439ef26d3b655769ffa0b827b7a7ce9d6b17448fe09ad1fe80e434b7539',
@@ -67,7 +68,10 @@ for (const [source,sha256] of Object.entries(snapshots)) {
   try {
     const raw=readFileSync(new URL('../'+source,import.meta.url),'utf8').replaceAll('\r\n','\n');
     if (createHash('sha256').update(raw).digest('hex')!==sha256) throw Error();
-    if(source==='test/rc73-live.json'){
+    if(source==='test/rc74-live.json'){
+      const {profiles,status,unchanged}=JSON.parse(raw);
+      report.historical.rc74={profiles,status,unchanged};
+    }else if(source==='test/rc73-live.json'){
       const {profiles,status,unchanged}=JSON.parse(raw);
       report.historical.rc73={profiles,status,unchanged};
       report.blockers.push({id:'historical_drift',action:'Reconcile the ASM/LTM update check failure with the original inventory. Confirm approved DNS and update connectivity independently. Preserve the raw comparison.'});

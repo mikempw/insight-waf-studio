@@ -1,3 +1,4 @@
+import {diagnoseUpdates} from '../lib/update-signals.mjs';
 import {diagnose,driftReport} from '../lib/drift-diagnosis.mjs';
 // Read-only disposition evidence for the two retired lab fixtures.
 // No credentials, address lists or baseline exports enter the MCP message.
@@ -87,8 +88,9 @@ function inspect(host,socket,script){
 export function review(host,pins,sockets,anchor,trial,previous,requalify=false,serverAuthority){
  return inspectPair(host,pins,sockets,anchor,trial,previous,requalify,serverAuthority,false);
 }
-export function reviewDrift(host,pins,sockets,anchor){
- return inspectPair(host,pins,sockets,anchor,undefined,undefined,false,undefined,true);
+export function reviewDrift(host,pins,sockets,anchor,mode='drift73'){
+ assert.ok(['drift73','updates74'].includes(mode));
+ return inspectPair(host,pins,sockets,anchor,undefined,undefined,false,undefined,mode);
 }
 function inspectPair(host,pins,sockets,anchor,trial,previous,requalify,serverAuthority,diagnostic){
  const base=userInfo().homedir+'/.local/state/insight-studio/rc57-incidents/';
@@ -132,11 +134,12 @@ qm config ${t.id} --current | awk '/^name: /{print $2} /^net0: /{split($2,a,/[=,
   return trial((i,owner,verb)=>inspect(targets[i].host,sockets[i],lockScript(targets[i].mac,owner,verb)),
     ()=>review(host,pins,sockets,anchor));
  }
- const script=['../offline/src/probe.sh','rc58-baseline.sh',...(diagnostic?['rc73-drift.sh']:[])].map(f=>
+ const updates=diagnostic==='updates74';
+ const script=['../offline/src/probe.sh','rc58-baseline.sh',...(diagnostic?['rc73-drift.sh']:[]),...(updates?['rc74-signals.sh']:[])].map(f=>
    readFileSync(new URL(f,import.meta.url),'utf8').replaceAll('\r\n','\n')).join('\n');
  const capture=phase=>targets.map((t,i)=>inspect(t.host,sockets[i],'set -- '+phase+'\n'+script));
  const first=capture('configured'),runtime=capture('runtime'),last=capture('configured');
- const observations=targets.map((t,i)=>(diagnostic?diagnose:compareBaseline)(t,first[i],runtime[i],last[i]));
+ const observations=targets.map((t,i)=>(updates?diagnoseUpdates:diagnostic?diagnose:compareBaseline)(t,first[i],runtime[i],last[i]));
  assert.deepEqual(vmCheck(),mapping);
  assert.equal(check(),incident);
  assert.equal(sha(privateFile(backup)),archive);
@@ -156,7 +159,9 @@ qm config ${t.id} --current | awk '/^name: /{print $2} /^net0: /{split($2,a,/[=,
   compareHistory(JSON.parse(raw),anchor,incident,archived);
   const elapsed=Date.now()-started;
   assert.ok(elapsed>0&&elapsed<60000);
-  return driftReport(observations);
+  const report=driftReport(observations);
+  if(updates)report.purpose='diagnose-update-signals';
+  return report;
  }
  const historical=previous&&compareHistory(previous,anchor,incident,observations);
  const finished=Date.now();
