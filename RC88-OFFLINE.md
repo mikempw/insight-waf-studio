@@ -1,5 +1,7 @@
 # RC.88 offline generation and MCPD comparison
 
+[Latest results from both VEs](RC88-VE-CHECKS.md) cover 2,706 configuration merges and 324 TMSH checks.
+
 ## Paired validation of all 73 review entries
 
 Open **Change verification → Qualification → Show VE reviews**. Expand a case and choose **Open this offline review**. You can also start from **Configuration → Configuration merge (.conf) → Work through a configuration that needs review**. Choose a case and expand **Both VE results**. The [case ledger](RC88-REVIEW-RESULTS.md) also lists every original profile, both outcomes and the proposed offline action.
