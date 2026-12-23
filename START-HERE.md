@@ -1,4 +1,4 @@
-# Insight BIG-IP Studio RC.58 · WSL lab
+# Insight BIG-IP Studio RC.59 · WSL lab
 
 **[RC.45 safety restrictions](RC45.md)** supersede earlier write instructions. Production deployment, real fleet staging, direct inactive policy writes and new live source capture are disabled. Preview, simulation, inspection and emergency cleanup remain available.
 
