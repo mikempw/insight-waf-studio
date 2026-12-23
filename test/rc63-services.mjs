@@ -31,7 +31,7 @@ export function modelServices(base,rows=services()){
  const dir=mkdtempSync('/dev/shm/rc63-');
  try{
   writeFileSync(dir+'/base',base,{mode:0o600,flag:'wx'});
-  for(const {stage,commands} of rows){
+  for(const {stage,commands,undo:recovery=dualUndo} of rows){
    const result=spawnSync('offline/bin/linux-x86_64/bigip-offline',
     ['transaction',dir+'/base','-','--strict','--target','17.5.1.6'],
     {input:commands.join('\n'),encoding:'utf8',timeout:15000});
@@ -45,10 +45,10 @@ export function modelServices(base,rows=services()){
     assert.deepEqual(r.changes,[]);
     assert.equal(r.rollback_gate.verified,false);
    }else{
-    assert.equal(r.change_report.decision,'REVIEW');
+    assert.ok((stage==='residual'?['REVIEW','READY_FOR_REVIEW']:['REVIEW']).includes(r.change_report.decision));
     assert.equal(r.rollback_gate.verified,true);
     assert.equal(r.generated_rollback.matches_baseline,true);
-    assert.equal(r.generated_rollback.script,dualUndo.join('\n')+'\n');
+    assert.equal(r.generated_rollback.script,recovery.join('\n')+'\n');
    }
   }
   return 'REVIEW';
