@@ -52,4 +52,3 @@ export async function guardedOperation(path,operation,work){
  }
 }
 export const runLabOperation=(operation,work)=>guardedOperation(labJournal(),operation,work);
-
