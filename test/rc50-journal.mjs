@@ -16,7 +16,7 @@ import {rehearse} from '../lib/rehearsal.mjs';
 const sha=s=>createHash('sha256').update(s).digest('hex');
 const quote=s=>"'"+s.replaceAll("'","'\\''")+"'";
 const read=s=>readFileSync(new URL(s,import.meta.url),'utf8').replaceAll('\r\n','\n');
-const scenarios=['crash','normal','failure','disconnect','staged','submit'];
+const scenarios=['reconcile','crash','normal','failure','disconnect','staged','submit'];
 const modules={s49:'asm,ltm',s50:'apm,ltm'};
 export function script(site){
  assert.ok(Object.hasOwn(modules,site));
@@ -129,9 +129,12 @@ async function exercise(args,clientArgs,site,dir,scenario,group){
  assert.match(dir,/^\/tmp\/[a-zA-Z0-9_.-]+$/);
  const st=statSync(dir);
  assert.ok(st.isDirectory()&&st.uid===process.getuid()&&(st.mode&0o077)===0);
- const crash=scenario==='crash';
+ const reconcile=scenario==='reconcile';
+ const crash=reconcile||scenario==='crash';
+ const recovery=reconcile?await import('./rc56-recovery.mjs'):null;
+ const authority=recovery?.fixtures();
  const db=dir+'/rc50.sqlite';
- const journal=openJournal(db);
+ const journal=openJournal(db,authority);
  const target=sha(args.at(-1).split('@').at(-1)),program=script(site);
  const reservation='/tmp/studio-rc50-'+target;
  assert.ok(!journal.pending().some(r=>r.target===target));
@@ -161,7 +164,7 @@ async function exercise(args,clientArgs,site,dir,scenario,group){
    baseline,expected,profile:profileOf(baseline,ltm,net),postProfile:profileOf(expected,after,net),
    proposal:sha(change),inverse:sha(inverse),servicePlan:sha(JSON.stringify([site,exportHash,path,'A','B','A',16])),
    adapter:sha(JSON.stringify([program,...['rc50-journal.mjs','../lib/pool-session.mjs',
-    '../lib/approval-inbox.mjs','../lib/execution-journal.mjs','../lib/rehearsal.mjs',
+    '../lib/approval-inbox.mjs','../lib/execution-journal.mjs','../lib/recovery-proof.mjs',...(reconcile?['rc56-recovery.mjs']:[]),'../lib/rehearsal.mjs',
     '../lib/rc47-readiness.mjs',...(crash?['rc52-supervisor.mjs','rc52-worker.mjs']:[])].map(read)])),probeCount:16};
   const scope=readinessScope(plan);
   const proof={...plan,scope,at,expires:at+300000,strict:true,rollback:true,unresolved:0,
@@ -207,21 +210,42 @@ async function exercise(args,clientArgs,site,dir,scenario,group){
   assert.equal(inbox.submit(author,plan,proof),scope);
   inbox.approve({user:'fixture-reviewer',role:'admin'},{scope});
   const job={...inbox.take(author,scope),session};
-  const outcome=crash?await (await import('./rc52-supervisor.mjs')).crashTrial(job,transport,db):group?await group(job,async()=>{
+  let outcome=crash?await (await import('./rc52-supervisor.mjs')).crashTrial(job,transport,db):group?await group(job,async()=>{
    const view=await ask('INSPECT');
    assert.equal(view,['STATE',version,build,level,ha,expected,after,net].join(' '));
    const live=http(clientArgs,site,path);
    assert.equal(live,'B'.repeat(16));
    return live;
   }):await rehearse(job);
+  if(reconcile){
+   assert.equal(outcome.status,'QUARANTINED');
+   // Separate read channels. Never rely on the function that ran the edit
+   // to supply the final recovery evidence.
+   const observe=async()=>{
+    const readback=read('../offline/src/probe.sh')+`
+unset LC_ALL
+set -e
+[ "$(snapshot)" = '${header.split(' ').slice(1,8).join(' ')}' ]
+tmsh -q show sys ready|awk '$2=="yes"{yes[$1]++}END{exit !(yes["config"]==1&&yes["license"]==1&&yes["provision"]==1)}'
+tmsh -q show sys mcp-state|grep -q 'full-config-load-succeed'
+tmsh -q show sys failover|grep -q '^Failover active'
+echo MATCH
+`;
+    const r=spawnSync('/usr/bin/ssh',[...args,'bash -s'],{input:readback,encoding:'utf8',timeout:20000});
+    assert.equal(r.status,0);
+    assert.equal(r.stdout.trim(),'MATCH');
+    return {version,build,ha,active:true,ready:true,settled:true,running:baseline,profile:plan.profile};
+   };
+   outcome=await recovery.confirmRecovery(plan,db,authority,observe,()=>transport.probe('rechecked'));
+  }
   const events=journal.history(scope).map(e=>e.event);
   console.error(outcome.status,samples,events);
-  assert.equal(outcome.status,crash?'QUARANTINED':scenario==='normal'&&!group?.expectFailure?'REHEARSED':'RECOVERED_FAILURE');
+  assert.equal(outcome.status,crash&&!reconcile?'QUARANTINED':scenario==='normal'&&!group?.expectFailure?'REHEARSED':'RECOVERED_FAILURE');
   assert.equal(samples.baseline,'A'.repeat(16));
   assert.equal(samples.restored,'A'.repeat(16));
   console.error('transport interrupted',disconnected);assert.equal(disconnected,['staged','submit','disconnect'].includes(scenario));
   assert.equal(samples.changed,disconnected?undefined:(crash||scenario==='normal'?'B':'X').repeat(16));
-  assert.deepEqual(events,crash?['APPROVED','STARTED','APPLYING','QUARANTINED']:['APPROVED','STARTED','APPLYING',...(scenario==='staged'||scenario==='submit'&&!events.includes('APPLIED')?[]:['APPLIED']),...(scenario==='normal'?['PROBED']:[]),'RESTORING','RESTORED',outcome.status==='REHEARSED'?'VERIFIED':'RECOVERED_FAILURE']);
+  assert.deepEqual(events,crash?['APPROVED','STARTED','APPLYING','QUARANTINED',...(reconcile?['RECOVERY_CONFIRMED','RECOVERED_FAILURE']:[])]:['APPROVED','STARTED','APPLYING',...(scenario==='staged'||scenario==='submit'&&!events.includes('APPLIED')?[]:['APPLIED']),...(scenario==='normal'?['PROBED']:[]),'RESTORING','RESTORED',outcome.status==='REHEARSED'?'VERIFIED':'RECOVERED_FAILURE']);
   closing=true;
   assert.equal(await ask('CLOSE'),'RESTORED');
   assert.equal((await closed)[0],0);
