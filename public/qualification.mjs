@@ -11,6 +11,56 @@ function recoveryMethod(row){
     row.sources.every(s=>s[0]==='VCMP')||!Number.isSafeInteger(proof?.objects)||proof.objects<1)return null;
  return ['live','transaction','unchanged','verify-only'].includes(proof.method)?proof.method:null;
 }
+export async function compareProvisioning(row,inspect){
+ const {modules,undo,example}=row.recoveryControl;
+ const {change,original,provisioned}=example;
+ const require=ok=>{if(!ok)throw Error('Provisioning comparison unverified')};
+ require(row.reviewAction==='visibility'&&row.status==='ACCEPTED'&&row.verdict==='REVIEW'&&row.rollback===0&&
+  row.version==='17.5.1.6'&&row.build==='0.0.25'&&row.validation87?.template===false&&
+  row.recoveryControl.modeledRollback===true&&modules!==row.modules&&
+  !/password|private-key|@EPHEMERAL@/i.test(change));
+ const profile=base=>base.trimEnd().split('\n').slice(1).map(line=>/^sys provision ([a-z]+) \{ level nominal \}$/.exec(line)?.[1]).sort().join(',');
+ require(profile(original)===row.modules&&profile(provisioned)===modules);
+ const {boundMergeRecovery}=await import('./rollback-evidence.mjs');
+ const check=async(base,manual=false)=>{
+  const r=await inspect({mode:manual?9:1,strict:true,base,change,network:'',target:row.version+(manual?'\n'+undo:'')});
+  require(r.strict===true&&r.mode==='merge'&&r.native_verified===false&&r.rollback_gate?.required===true);
+  return r;
+ };
+ const held=await check(original);
+ require(held.status==='REVIEW'&&held.rollback_gate.verified===false&&held.rollback_gate.status==='BLOCKED');
+ const fixed=await check(provisioned);
+ require(await boundMergeRecovery(fixed,provisioned,change)&&fixed.generated_rollback.script===undo&&
+  held.change_report.sha256.proposal===fixed.change_report.sha256.proposal);
+ const replay=await check(provisioned,true);
+ require(replay.status==='PASS'&&replay.rollback_gate.source==='supplied'&&replay.rollback_gate.verified===true&&
+  replay.rollback_gate.status==='VERIFIED'&&replay.manual_rollback?.status==='PASS'&&replay.manual_rollback.matches_baseline===true&&
+  ['baseline','proposal','rollback'].every(k=>replay.change_report.sha256[k]===fixed.change_report.sha256[k]));
+ return {original:'REVIEW',alternative:'PASS',deploymentEnabled:false};
+}
+function comparisonButton(detail,row){
+ const button=element('button','Compare module sets offline');
+ button.type='button';
+ const result=element('p','');
+ button.onclick=async()=>{
+  button.disabled=true;
+  result.textContent='Testing the same declaration with both lab baselines…';
+  let worker;
+  try{
+   worker=new Worker('/offline-worker.js');
+   await compareProvisioning(row,data=>new Promise((resolve,reject)=>{
+    const timer=setTimeout(reject,10000);
+    worker.onmessage=e=>{clearTimeout(timer);resolve(e.data)};
+    worker.onerror=()=>{clearTimeout(timer);reject()};
+    worker.postMessage(data);
+   }));
+   result.textContent='Original '+row.modules+' remains under review. Offline rollback passed with '+row.recoveryControl.modules+' only. Both baselines are synthetic. No device was contacted.';
+  }catch{
+   result.textContent='Comparison unverified. Use localhost or HTTPS and check the offline worker. Keep the original on hold.';
+  }finally{worker?.terminate();button.disabled=false}
+ };
+ detail.append(button,result);
+}
 export function dashboard(root,data){
  const {rows,fields,topics}=data;
  const scopes=[...new Set(rows.flatMap(r=>r.sources.map(s=>s[0])))].sort();
@@ -28,6 +78,7 @@ export function dashboard(root,data){
   return select;
  }
  const platform=menu('Platform',['All evidence','VE scope','Hardware only']);
+ platform.value='VE scope';
  const scope=menu('Workflow',['All workflows',...scopes]);
  const state=menu('Outcome',['All cases','Accepted under review','Verified rollback','Rejected','Warning or inconclusive','Structural match only','No structural replay','Synthetic checkpoint match','Checkpoint under review']);
  const recovery=menu('VE recovery',['All methods','Live recovery','Validate and discard','Already configured','Verify-merge only','Readback unavailable','Restored setting','Residual configuration']);
@@ -53,7 +104,20 @@ export function dashboard(root,data){
   element('p','The two-tier HTTP pool moved all eight probes to the second origin during an outage on both address families. IPv6 recovery required stable traffic and the original priority group. The monitored GTM pool answered east, then west during an outage, then east after recovery. A separate four-module run confirmed staged and enforced filtering, WAF rejection and DNS resolution. Other samples use IPv4. LTM served FastHTTP and source affinity requests. DNS returned A records over UDP and TCP, including a combined HTTPS cookie test. ASM on LTM blocked QATEST between two successful GETs. AFM blocked one source for ICMP and LTM HTTP traffic. Both sources recovered after removal. These samples do not cover every proposal.'));
  runtime.append(element('strong','HTTP service recovery on TMOS 17.5.1.6'),
   element('p','An isolated priority change moved traffic from A to B. In a separate test, 16 HTTP 503 responses triggered rollback. Both runs ended with 16 healthy responses from A and an exact configuration match. Startup traffic was mixed before convergence. These tests cover a standalone lab only.'));
+ const ve=rows.filter(r=>r.status==='ACCEPTED'&&!r.sources.every(s=>s[0]==='VCMP'));
+ const passed=ve.filter(r=>r.verdict==='PASS'&&r.rollback===1).length;
+ const reviews=element('button','Show VE reviews');
+ reviews.type='button';
+ reviews.onclick=()=>{
+  platform.value='VE scope';
+  for(const input of [scope,recovery,actionFilter])input.selectedIndex=0;
+  query.value='';
+  state.value='Accepted under review';
+  render();
+ };
  root.replaceChildren(element('h3','Appliance qualification'),
+  element('p','VE scope · '+passed+' of '+ve.length+' accepted cases passed strict offline rollback. '+ve.filter(r=>r.verdict==='REVIEW').length+' need review. Hardware is excluded.'),
+  reviews,
   element('p','Recorded lab evidence only. Counts use distinct inputs per build and provisioning. A native acceptance can still require offline review. No deployment authorization.'),
   filter,stats,info,catalog,runtime,list,more);
  let results=[],shown=0;
@@ -140,6 +204,7 @@ export function dashboard(root,data){
      };
      detail.append(inspect);
      if(control.modeledRollback===true){
+      if(control.example&&r.reviewAction==='visibility'&&!r.validation87?.template)comparisonButton(detail,r);
       detail.append(element('p','Offline restoration passed for the '+control.modules+' control only. The original configuration still needs review.'),
        element('pre',control.undo));
      }

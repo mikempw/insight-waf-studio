@@ -130,9 +130,9 @@ function render(dialog){
   element('p','The original LTM and network scope matched on both VEs. '+review88.profiles.map(p=>p.modules.toUpperCase().replace(',',' + ')+
    (p.reason==='RAW_MATCH'?' matched the full archived digest.':' differed only in software update status.')).join(' ')),
   element('p','APM + LTM accepted six additional batches. URL filter and webtop checks included deletion. Both access profile creations passed separately. MCPD rejected both combined creation and deletion batches with error 01070295. Keep the inverse separate and verify it against the resulting state.'),
-  element('h4','Why 74 cases still need review'),
+  element('h4','Why 73 VE cases still need review'),
   element('p','49 cases have a recorded live rollback. In 29, monitor timing, pool capacity or network masks could disrupt traffic. Another 18 leave WAF protection inactive or disabled. Two need a real LDAP bind.'),
-  element('p','Of the other 25, 17 lack readable objects with the original modules. Seven need prior platform settings, leave first-use state or repeat a setting already in effect. One requires vCMP hardware.'),
+  element('p','Of the other 24, 17 lack readable objects with the original modules. Seven need prior platform settings, leave first-use state or repeat a setting already in effect. The archive excludes one hardware-only case from VE totals.'),
   element('p','These checks do not prove a committed change can restore service. Both historical incidents remain on hold. See Qualification for the observed object listings.'));
  if(run){
   results.append(element('h3','Earlier MCPD validation on '+run.recordedAt.slice(0,10)+' UTC'));
@@ -158,7 +158,7 @@ function render(dialog){
   results.append(element('h3','RC.87 validation on both sandbox VEs'),
    element('p','Recorded '+new Date(review87.recordedAt).toLocaleString()+'. MCPD accepted '+review87.declarations+
     ' declaration checks and '+review87.batches+' transaction batches. All '+review87.negativeControls+' invalid VLAN controls were rejected. Repeated checks are included.'),
-   element('p','Of 74 review cases, 53 had a matching module mix. The other 21 were checked on different profiles. Three used temporary credentials and one requires hardware. No traffic or live rollback was tested. See Qualification for each case.'));
+   element('p','Of 73 VE review cases, 52 had a matching module mix. The other 21 were checked on different profiles. Three used temporary credentials. No traffic or live rollback was tested. See Qualification for each case.'));
  }
  if(reviewRun){
   const {review}=reviewRun;

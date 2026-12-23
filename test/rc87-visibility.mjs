@@ -72,8 +72,8 @@ export async function visibilityControls(cases,inputs,worker){
   const held=await check(id,undo);
   assert.equal(held.status,'REVIEW',id);
   assert.equal(held.rollback_gate.verified,false);
-  results.push([control,undo]);
+  results.push([control,undo,{change,original:replayBase(id),provisioned:replayBase(key)}]);
  }
  assert.equal(results.length,16);
- for(const [control,undo] of results)Object.assign(control,{modeledRollback:true,undo});
+ for(const [control,undo,example] of results)Object.assign(control,{modeledRollback:true,undo,example});
 }

@@ -58,6 +58,13 @@ def exercise(browser, width):
             reference = case.get_by_text('Historical case ', exact=False).inner_text()
             assert reference not in seen, reference
             seen.add(reference)
+            compare = case.get_by_role('button',name='Compare module sets offline')
+            if 'temporary LDAP value' in case.text_content():
+                expect(compare).to_have_count(0)
+            else:
+                compare.click()
+                expect(case).to_contain_text('Both baselines are synthetic.')
+                expect(heading).to_contain_text('ACCEPTED / REVIEW')
             guide = case.locator('details').filter(has_text='Plan recovery from the original configuration')
             guide.locator('summary').click()
             expect(guide).to_contain_text('Review required')
