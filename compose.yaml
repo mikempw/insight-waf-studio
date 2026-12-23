@@ -1,6 +1,6 @@
 services:
   studio:
-    image: insight-waf-studio:1.0.0-rc.62
+    image: insight-waf-studio:1.0.0-rc.63
     build: .
     environment:
       ALLOW_INACTIVE_UPDATE: "${ALLOW_INACTIVE_UPDATE:-no}"

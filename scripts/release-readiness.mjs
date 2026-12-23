@@ -1,3 +1,4 @@
+import {serviceQualification} from '../lib/service-qualification.mjs';
 import {assessHaContinuity} from '../lib/ha-continuity.mjs';
 import {inspectJournal} from '../lib/journal-integrity.mjs';
 // Read-only diagnostic. A successful lab observation never grants deployment.
@@ -10,6 +11,8 @@ import {DatabaseSync} from 'node:sqlite';
 // Pin the historical inputs to the reviewed tree. These checks catch changed
 // fixtures, but do not authenticate an observer or replace independent review.
 const snapshots = {
+  'test/rc50-live.json': '4decc0a5568a43953a13781463646dc45659ed0e449f8fa2412b9c1ac4c39e43',
+  'test/rc63-live.json': 'bb8e6b931f66892af6daf0a9b304c4cdfa2cc901965b35f6a4be7621114fd4bc',
   'test/rc61-live.json': 'bef8ba717fbb872498f13e8ec572e495e30905c7c84e70574ee6889f07bb8cb0',
   'test/rc60-live.json': '6edfbfcabfe2d32deccf8775ef0c8aec556387451254667fb6e4f7b66f4fb013',
   'test/rc58-live.json': '6c00b625c01b8715370e1d2d8753e4f9917235a5b755365ae8f0bd17efa06739',
@@ -53,11 +56,16 @@ const report = {
   blockers:Object.entries(requirements).map(([id,action])=>({id,action})),errors:[]
 };
 
+let httpHistory;
 for (const [source,sha256] of Object.entries(snapshots)) {
   try {
     const raw=readFileSync(new URL('../'+source,import.meta.url),'utf8').replaceAll('\r\n','\n');
     if (createHash('sha256').update(raw).digest('hex')!==sha256) throw Error();
-    if (source==='test/rc52-live.json') {
+    if(source==='test/rc50-live.json'){
+      httpHistory=JSON.parse(raw);
+    } else if(source==='test/rc63-live.json'){
+      report.historical.rc63=serviceQualification(JSON.parse(raw),httpHistory);
+    } else if (source==='test/rc52-live.json') {
       const {ha,crash,sessions}=JSON.parse(raw);
       report.historical.rc52={continuity:assessHaContinuity(ha),
         attempts:ha.duringPause.length, failedAttempts:[...ha.duringPause].filter(x=>x==='X').length,

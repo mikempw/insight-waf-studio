@@ -1,3 +1,4 @@
+import {services,modelServices} from './rc63-services.mjs';
 // Fixed, attended validate-only transactions. Never transmit inbound commands.
 import {spawn} from 'node:child_process';
 import {once} from 'node:events';
@@ -23,8 +24,11 @@ export function batches(){
  }
  return all;
 }
-export function prefixScript(probe){
- const lines=batches().map((cmds,i)=>'check '+(i+1)+' '+cmds.map(quote).join(' '));
+function fixedBatches(service){
+ return service?services().map(s=>s.commands):batches();
+}
+export function prefixScript(probe,service=false){
+ const lines=fixedBatches(service).map((cmds,i)=>'check '+(i+1)+' '+cmds.map(quote).join(' '));
  return probe.replace('echo SUBMIT;', 'if [[ "$prompt" == *01070061* ]]; then echo TAG_01070061; else echo SUBMIT; fi;')+`
 set -eo pipefail
 unset LC_ALL
@@ -60,10 +64,10 @@ echo UNCHANGED
 `;
 }
 
-export async function prefixes(args,probe){
- const expected=batches();
- const child=spawn('/usr/bin/ssh',[...args,'/bin/bash -c '+quote(prefixScript(probe))],
-  {stdio:['pipe','pipe','ignore'],timeout:240000});
+export async function prefixes(args,probe,service=false){
+ const expected=fixedBatches(service);
+ const child=spawn('/usr/bin/ssh',[...args,'/bin/bash -c '+quote(prefixScript(probe,service))],
+  {stdio:['pipe','pipe','ignore'],timeout:service?360000:240000});
  const done=once(child,'close');
  child.stdin.on('error',()=>{});
  const lines=createInterface({input:child.stdout})[Symbol.asyncIterator]();
@@ -79,7 +83,7 @@ export async function prefixes(args,probe){
   assert.equal(sha(base),match[1]);
   assert.match(base.toString(),/^sys global-settings\s*\{\s*hostname [\w.-]+\s*\}\s*$/);
   preflight(base,'dual');
-  const risk=[preflight(base,autoDual),preflight(base,autoTls)];
+  const risk=service?modelServices(base):[preflight(base,autoDual),preflight(base,autoTls)];
   child.stdin.end('VALIDATE\n');
   const explicitTag=await next();
   assert.equal(explicitTag,'TAG_01070061');
@@ -94,6 +98,9 @@ export async function prefixes(args,probe){
   assert.equal(await next(),'UNCHANGED');
   assert.equal(await next(),undefined);
   assert.equal((await done)[0],0);
+  if(service)return {result:'OBSERVED',version:'17.5.1.6',build:'0.0.25',modules,risk,explicitTag,
+   suite:sha(JSON.stringify(expected)),accepted:services().map(({id,stage})=>id+'/'+stage),
+   unchanged:true,outcome:'VALIDATED_ONLY',rollbackVerified:false,deploymentEnabled:false};
   return {result:'OBSERVED',version:'17.5.1.6',build:'0.0.25',modules,risk,explicitTag,
    suite:sha(JSON.stringify(expected)),forward:expected.length/2,combined:expected.length/2,
    unchanged:true,outcome:'VALIDATED_ONLY',rollbackVerified:false,deploymentEnabled:false};
