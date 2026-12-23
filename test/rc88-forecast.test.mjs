@@ -1,0 +1,112 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {DatabaseSync} from 'node:sqlite';
+import {createHash} from 'node:crypto';
+import {runInNewContext} from 'node:vm';
+import {readFileSync} from 'node:fs';
+import index from '../public/rc88-mcpd-index.mjs';
+import {forecast} from '../public/rc88-forecast.mjs';
+import {generateMerge,replayConfig} from '../public/merge-generator.mjs';
+import {refresh,replayBase} from './rc30-coverage.mjs';
+
+const hash=x=>createHash('sha256').update(x).digest('hex');
+const worker=readFileSync(new URL('../public/offline-worker.js',import.meta.url),'utf8').replaceAll('\r\n','\n');
+const ctx={TextEncoder,TextDecoder,atob,postMessage:r=>ctx.output=r};
+runInNewContext(worker,ctx);
+async function replay(change,base=replayConfig){
+ ctx.output=null;
+ await ctx.onmessage({data:{mode:1,strict:true,base,change,network:'',target:'17.5.1.6'}});
+ return structuredClone(ctx.output);
+}
+const query=([version,build,modules,proposalSha256,baselineSha256])=>({version,build,modules,proposalSha256,baselineSha256});
+function offline(r){
+ assert.equal(r.nativeVerified,false);
+ assert.equal(r.deploymentEnabled,false);
+ assert.equal(r.eligible,false);
+ assert.ok(Object.isFrozen(r)&&Object.isFrozen(r.codes)&&Object.isFrozen(r.findings));
+ if(!r.blocked)assert.ok(r.match&&r.strict==='PASS'&&r.rollbackVerified&&r.decision==='ACCEPTED');
+}
+
+test('every VE record retains its outcome, rollback requirement, findings and separate risk decision',async()=>{
+ assert.equal(hash(worker),index.engine);
+ const db=new DatabaseSync(':memory:'),inputs=new Map(),counts={};
+ try{await refresh(db,undefined,(id,text)=>inputs.set(id,text))}finally{db.close()}
+ let blocked=0,review=0,risk=0;
+ for(const row of index.rows){
+  const q=query(row),id=row.slice(0,4).join('/');
+  const tx=q.baselineSha256?await replay(inputs.get(id),replayBase(id)):null;
+  const r=await forecast(q,tx);
+  offline(r);
+  const [, , , , ,template,native,strict,rollback,findings,codes,n]=row;
+  const decision=template||!tx?'UNKNOWN':native==='ACCEPTED'?'ACCEPTED':native.endsWith('_WARNING')?'WARNING':'REJECTED';
+  assert.equal(r.decision,decision,'row '+n+' '+r.reason);
+  assert.equal(r.match,['ACCEPTED','REJECTED'].includes(decision));
+  assert.equal(r.strict,strict,'row '+n+' '+r.reason);
+  assert.equal(r.rollbackVerified,rollback);
+  assert.deepEqual(r.findings,findings);
+  assert.deepEqual(r.codes,template?[]:codes);
+  if(template)assert.equal(r.source,'TEMPLATE');
+  if(r.blocked)blocked++;
+  if(r.reason==='STRICT_REVIEW')review++;
+  if(r.reason==='RISK_BLOCK'){
+   risk++;
+   assert.equal(r.decision,'ACCEPTED');
+   assert.ok(r.rollbackVerified&&r.blocked&&r.reviewRequired);
+   tx.change_report.decision='READY_FOR_REVIEW';
+   assert.equal((await forecast(q,tx)).reason,'INVALID_INPUT');
+  }
+  counts[r.decision]=(counts[r.decision]??0)+1;
+ }
+ assert.deepEqual(counts,{ACCEPTED:1063,REJECTED:336,UNKNOWN:5,WARNING:6});
+ assert.deepEqual({blocked,review,risk},{blocked:421,review:70,risk:4});
+});
+
+test('changed inputs, unsupported builds and substitute identities cannot inherit recorded acceptance',async()=>{
+ const change=generateMerge({kind:'node',prefix:'qa',first:'192.0.2.37'});
+ const q={version:'17.5.1.6',build:'0.0.25',modules:'asm,ltm',proposalSha256:hash(change),baselineSha256:hash(replayConfig)};
+ const tx=await replay(change);
+ assert.equal((await forecast(q,tx)).decision,'ACCEPTED');
+ const custom=change.replace('qa_node','custom_node');
+ const edited=await forecast({...q,proposalSha256:hash(custom)},await replay(custom));
+ assert.equal(edited.source,'MODEL_ONLY');
+ assert.equal(edited.rollbackVerified,true);
+ assert.equal(edited.blocked,true);
+ for(const patch of [{modules:'ltm,asm'},{modules:'ltm'},{modules:null},{version:'21.1'},{build:'0.0.26'},
+  {proposalSha256:hash(custom)},{baselineSha256:hash('different')},{approved:true}]){
+  const r=await forecast({...q,...patch},tx);
+  offline(r);
+  assert.ok(!r.match&&r.blocked&&r.decision==='UNKNOWN'&&!r.codes.length);
+ }
+ for(const change of [x=>x.mode='tmsh',x=>x.native_verified=true,x=>x.strict=false,
+  x=>x.generated_rollback.script+=' ',x=>x.generated_rollback.matches_baseline=false,
+  x=>x.generated_rollback.command_count++,x=>x.rollback_gate.required=false,x=>x.rollback_gate.verified=false,
+  x=>x.change_report.rollback.gate.status='BLOCKED',x=>x.change_report.decision='ALLOW',
+  x=>x.change_report.sha256.network=hash('extra'),x=>x.change_report.sha256.rollback=hash('other'),
+  x=>x.findings.push({level:'FAIL',code:'INVALID'}),x=>x.forward_status='FAIL',x=>x.target_version='21.1']){
+  const altered=structuredClone(tx);
+  change(altered);
+  const r=await forecast(q,altered);
+  offline(r);
+  assert.equal(r.reason,'INVALID_INPUT');
+  assert.ok(r.blocked&&!r.rollbackVerified&&!r.match);
+ }
+ const pending=forecast(q,tx);
+ tx.rollback_gate.required=false;
+ assert.equal((await pending).reason,'INVALID_INPUT');
+});
+
+test('even a coherent modeled pass cannot replace a recorded rejection',async()=>{
+ const rejected=generateMerge({kind:'missing',prefix:'qa'});
+ const q={version:'17.5.1.6',build:'0.0.25',modules:'asm,ltm',proposalSha256:hash(rejected),baselineSha256:hash(replayConfig)};
+ const refusal=await forecast(q,await replay(rejected));
+ assert.equal(refusal.decision,'REJECTED');
+ assert.ok(refusal.codes.includes('01020036'));
+ const tx=await replay(generateMerge({kind:'dns',prefix:'qa'}));
+ tx.change_report.sha256.proposal=q.proposalSha256;
+ assert.equal((await forecast(q,tx)).reason,'DISAGREEMENT');
+ for(const bad of [null,{},tx,{get status(){throw Error('private')}}]){
+  const r=await forecast(q,bad);
+  offline(r);
+  assert.ok(r.blocked&&!r.rollbackVerified&&r.decision==='UNKNOWN');
+ }
+});

@@ -401,7 +401,38 @@
         <div id="vSuggestion" hidden><label>Existing lab pool<select id="vPool"></select></label><button id="vPropose">Draft monitor test</button><p>Drafts a single change to the HTTP monitor. If that is already set, try TCP. Review the generated inverse before validation. Nothing is sent automatically.</p></div>
         <label id="vFormatLabel">Change format<select id="vFormat"><option value="tmsh">TMSH transaction</option><option value="merge">Configuration merge (.conf)</option></select></label>
         <div id="vMergeBox" hidden>
-          <p>Load the original bigip.conf above. Paste the proposed objects or choose a file below. Objects omitted from a merge remain in place. This checks configuration state offline. It cannot prove traffic or HA continuity.</p>
+          <p>Generate an example or choose a modeled baseline to work without a file. To check your own environment, load the original bigip.conf above and paste or upload proposed objects. Objects omitted from a merge remain in place. This checks configuration state offline. It cannot prove traffic or HA continuity.</p>
+          <details id="vLabBaseline">
+            <summary>Use a modeled lab baseline</summary>
+            <p>Choose a provisioning profile for TMOS 17.5.1.6 build 0.0.25. Studio models provisioned modules and a hostname only. Your proposal stays in the editor.</p>
+            <label>Lab profile<select id="vLabProfile"></select></label>
+            <button type="button" id="vUseLab">Use this baseline</button>
+          </details>
+          <details id="vGenerator">
+            <summary>Build an LTM configuration offline</summary>
+            <p>Start with the ASM + LTM lab baseline for TMOS 17.5.1.6. Generate a proposal, compare it with recorded VE results and check its rollback. This replaces the current inputs after confirmation.</p>
+            <label>Configuration<select id="vKind">
+              <option value="service">TCP virtual server with an HTTPS monitor</option>
+              <option value="node">LTM node</option>
+              <option value="dns">LTM DNS profile</option>
+              <option value="missing">Rejection example — missing DNS parent</option>
+            </select></label>
+            <label>Object name prefix<input id="vPrefix" maxlength="40" value="qa" spellcheck="false"></label>
+            <label id="vFirstLabel">First node IPv4 address<input id="vFirst" value="192.0.2.81"></label>
+            <div id="vServiceInputs">
+              <label>Second node IPv4 address<input id="vSecond" value="192.0.2.82"></label>
+              <label>Virtual server IPv4 address<input id="vVip" value="198.51.100.92"></label>
+              <p>TCP port 443 forwards to port 8443. The pool uses round robin. The virtual server passes TLS through.</p>
+            </div>
+            <button id="vGenerate" type="button">Generate and verify offline</button>
+          </details>
+          <details id="vExamples">
+            <summary>Compare rejected LTM configurations and repairs</summary>
+            <label>Example<select id="vExample"></select></label>
+            <p id="vExplanation"></p>
+            <button type="button" id="vTryExample">Check example offline</button>
+            <button type="button" id="vTryFix">Check correction offline</button>
+          </details>
           <label>Proposed configuration file<input id="vMergeFile" type="file"></label>
           <label>Proposed configuration<textarea id="vMerge" rows="10" spellcheck="false" autocapitalize="off" autocomplete="off" placeholder="ltm node /Common/shop { address 192.0.2.10 connection-limit 200 }"></textarea></label>
         </div>
@@ -423,6 +454,7 @@
       </div>
       <div id="vReview" hidden>
         <h3>Change review</h3><div id="vItems"></div>
+        <button id="vDownloadConf" hidden disabled>Save modeled proposal (.conf)</button>
         <button id="vSave" disabled>Download review JSON</button><p>Contains configuration details. Store securely.</p>
       </div>
       <div id="vLab" hidden>

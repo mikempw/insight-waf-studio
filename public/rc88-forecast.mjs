@@ -1,0 +1,84 @@
+// Offline evidence only. The caller hashes the exact editor inputs and
+// supplies the explicit profile. Nothing here permits native execution.
+import {lookupMcpd} from './rc88-mcpd-index.mjs';
+import {mergeRecovery} from './rollback-evidence.mjs';
+
+const fields=['version','build','modules','proposalSha256','baselineSha256'];
+const digest=s=>typeof s==='string'&&/^[a-f0-9]{64}$/.test(s);
+const check=value=>{if(!value)throw Error('Unconfirmed replay')};
+function result(reason,values={}){
+ return Object.freeze({decision:'UNKNOWN',source:'INVALID',match:false,strict:null,rollbackVerified:false,
+  risk:null,blocked:true,reviewRequired:true,codes:Object.freeze([]),findings:Object.freeze([]),
+  ...values,reason,eligible:false,nativeVerified:false,deploymentEnabled:false});
+}
+function inspect(query,tx){
+ check(Reflect.ownKeys(query).length===fields.length&&fields.every(k=>
+  typeof Object.getOwnPropertyDescriptor(query,k)?.value==='string'));
+ const {version,build,modules,proposalSha256,baselineSha256}=query;
+ check(version==='17.5.1.6'&&build==='0.0.25'&&modules.length<=200&&/^[a-z0-9]+(,[a-z0-9]+)*$/.test(modules)&&
+  digest(proposalSha256)&&digest(baselineSha256));
+ const {status,change_report:r,generated_rollback:inverse}=tx;
+ const pass=status==='PASS';
+ check(['PASS','FAIL','REVIEW'].includes(status)&&tx.mode==='merge'&&tx.target_version===version&&
+  tx.native_verified===false&&tx.strict===true&&tx.forward_status===status&&tx.network_objects===0&&
+  tx.manual_rollback.status==='NOT_REQUESTED'&&tx.finding_count===tx.findings.length&&Array.isArray(tx.findings));
+ check(r.schema==='bigip-offline/change-review-v1'&&r.target===version&&r.mode==='merge'&&r.strict===true&&
+  r.status===status&&r.forward_status===status&&r.finding_count===tx.finding_count&&
+  r.sha256.baseline===baselineSha256&&r.sha256.proposal===proposalSha256&&r.sha256.network===null&&
+  r.rollback.generated===inverse.status&&r.rollback.manual==='NOT_REQUESTED'&&
+  ['REVIEW','READY_FOR_REVIEW','BLOCK'].includes(r.decision));
+ for(const gate of [tx.rollback_gate,r.rollback.gate]){
+  check(gate.required===true&&gate.source==='generated'&&gate.verified===pass&&
+   gate.status===(pass?'VERIFIED':'BLOCKED'));
+ }
+ const counts=new Map();
+ for(const f of tx.findings){
+  check(['FAIL','REVIEW'].includes(f.level)&&typeof f.code==='string'&&/^[A-Z0-9_]+$/.test(f.code));
+  counts.set(f.code,(counts.get(f.code)??0)+1);
+ }
+ check(tx.findings.some(f=>f.level==='FAIL')===(status==='FAIL')&&counts.size===Object.keys(r.finding_codes).length&&
+  [...counts].every(([code,n])=>r.finding_codes[code]===n));
+ // Reject a contradictory display decision. Only the Rust report supplies
+ // the risk factors, and no UI label can downgrade a blocking factor.
+ check(Array.isArray(r.factors)&&r.factors.every(f=>Number.isSafeInteger(f.points)&&f.points>=0));
+ check(r.score===Math.min(100,r.factors.reduce((n,f)=>n+f.points,0)));
+ if(pass){
+  const blocked=r.factors.some(f=>f.points>=80);
+  const review=r.score>=20||tx.coverage.gap_count>0||r.impact.untested_virtuals>0;
+  check(r.decision===(blocked?'BLOCK':review?'REVIEW':'READY_FOR_REVIEW'));
+  check(mergeRecovery(tx)&&!counts.size&&digest(r.sha256.rollback)&&
+   inverse.script.trimEnd().split('\n').length===inverse.command_count);
+ }else{
+  check(r.decision==='BLOCK'&&counts.has('ROLLBACK_REQUIRED')&&r.sha256.rollback===null&&
+   inverse.status==='NOT_RUN'&&inverse.matches_baseline!==true&&!inverse.script);
+ }
+ return {version,build,modules,proposalSha256,baselineSha256,status,risk:r.decision,
+  findings:[...counts.keys()],script:inverse.script,rollback:r.sha256.rollback};
+}
+
+export async function forecast(query,tx){
+ try{
+  const input=inspect(query,tx);
+  const {status:strict,risk,script,rollback}=input;
+  const rollbackVerified=strict==='PASS';
+  if(rollbackVerified){
+   const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(script));
+   check(Array.from(new Uint8Array(bytes),n=>n.toString(16).padStart(2,'0')).join('')===rollback);
+   check(JSON.stringify(input)===JSON.stringify(inspect(query,tx)));
+  }
+  const model={strict,risk,rollbackVerified,findings:Object.freeze(input.findings)};
+  const record=lookupMcpd(input);
+  if(!record)return result('NO_MATCH',{...model,source:'MODEL_ONLY'});
+  if(record.strict!==strict||record.rollback!==rollbackVerified||
+     JSON.stringify(record.warnings)!==JSON.stringify(model.findings))return result('DISAGREEMENT');
+  if(record.template)return result('TEMPLATE_ONLY',{...model,source:'TEMPLATE'});
+  const evidence={...model,source:'RECORDED_VE',decision:record.decision,codes:record.codes,match:record.exact};
+  if(record.decision==='WARNING')return result('RECORDED_WARNING',evidence);
+  check(record.exact);
+  if(record.decision==='REJECTED')return result('RECORDED_REJECTION',evidence);
+  check(record.decision==='ACCEPTED');
+  if(!rollbackVerified)return result('STRICT_REVIEW',evidence);
+  if(risk==='BLOCK')return result('RISK_BLOCK',evidence);
+  return result('RECORDED_ACCEPTANCE',{...evidence,blocked:false,reviewRequired:risk==='REVIEW'});
+ }catch{return result('INVALID_INPUT')}
+}

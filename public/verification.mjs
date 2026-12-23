@@ -29,7 +29,7 @@ function inspect(mode,base,change,target=''){
 }
 export function verification({$,work,api,secured,host,download}){
   const dialog=$('verifyDialog'),commands=$('vBatch');
-  let staged=null,planView=false;
+  let staged=null,planView=false,labProfile=null;
   const merging=()=>!planView&&$('vFormat').value==='merge';
   function format(){
     $('vFormatLabel').hidden=planView;
@@ -63,7 +63,7 @@ export function verification({$,work,api,secured,host,download}){
   const state=()=>work.state();
   function lock(value){
     busy=value;
-    for(const id of ['vInspect','vFile','vBatch','vMergeFile','vMerge','vFormat','vSample','vRecorded','vRun','vClear','verifyClose','vReturn'])$(id).disabled=value;
+    for(const id of ['vInspect','vUseLab','vLabProfile','vExample','vTryExample','vTryFix','vGenerate','vKind','vPrefix','vFirst','vSecond','vVip','vFile','vBatch','vMergeFile','vMerge','vFormat','vSample','vRecorded','vRun','vClear','verifyClose','vReturn'])$(id).disabled=value;
     $('vIP').disabled=value;format();
     enableSend();
   }
@@ -72,6 +72,7 @@ export function verification({$,work,api,secured,host,download}){
   }
   function invalidate(){
     generation++;report=null;text('vInputError','');
+    $('vDownloadConf').hidden=$('vDownloadConf').disabled=true;
     $('vSave').disabled=$('vSaveUndo').disabled=$('vSavePolicy').disabled=true;
     $('vItems').replaceChildren();$('vSendBox').hidden=true;$('vIP').value='';
     for(const id of ['vScript','vPayload','vResult'])text(id,'');
@@ -86,6 +87,7 @@ export function verification({$,work,api,secured,host,download}){
     mark('vState','Checks needed');enableSend();
   }
   function reset(){
+    labProfile=null;
     $('vFormat').value='tmsh';$('vMerge').value='';$('vMergeFile').value='';format();
     clearTimeout(deadline);snapshot=null;$('vSuggestion').hidden=true;$('vPool').replaceChildren();base='';commands.value='';$('vFile').value='';
     text('vBaseline','No baseline selected');text('vProfile','');invalidate();
@@ -110,7 +112,7 @@ export function verification({$,work,api,secured,host,download}){
     const restored=!waf||recovery?.status==='PASS';
     const rollback=(!tx||inverse)&&restored;
     const failed=x=>x&&['ERROR','FAIL'].includes(x.status);
-    const blocked=failed(tx)||failed(waf)||!rollback||decision==='BLOCK';
+    const blocked=r.recordedMerge?.blocked||failed(tx)||failed(waf)||!rollback||decision==='BLOCK';
     const constraint=combinedConstraint(tx);
     if(constraint){r.combinedConstraint=constraint;item("Separate rollback required",constraint.message)}
     const review=constraint||(tx&&(tx.status!=='PASS'||decision!=='READY_FOR_REVIEW'))||(waf&&waf.status!=='PASS');
@@ -119,6 +121,13 @@ export function verification({$,work,api,secured,host,download}){
     status('vTx',tx);status('vWaf',waf);
     mark('vBack',rollback?'Verified':'Blocked',rollback?'good':'bad');
     mark('vRisk',constraint?'Separate rollback':tx?(decision==='READY_FOR_REVIEW'?'No block':decision||'Unknown'):'Policy only',decision==='BLOCK'?'bad':decision==='REVIEW'?'review':'');
+    if(r.recordedMerge){
+      item('Recorded appliance result',r.recordedMerge.message);
+      if(r.recordedMerge.comparison?.reason==='STRICT_REVIEW')
+        item('Rollback still required','The VE accepted the declaration. Studio cannot prove that the inverse restores the original state. Keep this change on hold.');
+      if(r.recordedMerge.record?.codes.includes('01020036'))
+        item('Missing dependency','Verify the parent profile exists in the selected partition. For the lab example, generate the LTM DNS profile with /Common/dns as its parent.');
+    }
     if(tx){
       item('Dry run scope',(merge?'Configuration merge':'TMSH transaction')+' · '+(tx.target_version||tx.version||'Version unknown')+' · '+(snapshot?'Inspected VE baseline':'Local baseline')+'. Device deployment disabled.');
       if(merge&&(tx.changes||[]).some(c=>c.object?.startsWith('apm ')))
@@ -152,6 +161,10 @@ export function verification({$,work,api,secured,host,download}){
       text('vPayload',commands.value+'\n\nGenerated inverse for the second check\n'+tx.generated_rollback.script);$('vSendBox').hidden=false;
       item('Optional trusted VE','Review this transaction under Trusted VE. The VE validates the forward batch and a second batch including the generated inverse. Both are discarded.');
     }
+    if(merge&&labProfile&&!blocked&&tx.status==='PASS'&&restored&&(!waf||waf.status==='PASS')){
+      $('vDownloadConf').hidden=$('vDownloadConf').disabled=false;
+      item('Proposal download','Save the modeled objects for offline editing. Check them against your actual baseline before use.');
+    }
     $('vSave').disabled=false;
   }
   async function checkPolicy({doc,original}){
@@ -180,13 +193,18 @@ export function verification({$,work,api,secured,host,download}){
       try{
         if(draft.doc&&!draft.doc.policy)throw Error('Open a JSON WAF policy or clear the XML draft.');
         if(new Blob([proposal]).size>33554432)throw Error('Keep the proposed configuration under 32 MiB.');
-        const tx=await inspect(1,baseline,proposal);
+        const tx=await inspect(1,baseline,proposal,labProfile?'17.5.1.6':'');
+        let evidence=null;
+        if(labProfile){
+          const {recordedMerge}=await import('./merge-generator.mjs');
+          evidence=await recordedMerge(baseline,proposal,labProfile,'17.5.1.6',tx);
+        }
         if(tx.mode!=='merge'&&tx.status!=='FAIL')throw Error('The merge could not be parsed. Review the configuration format.');
         if(mergeRecovery(tx)&&!await boundMergeRecovery(tx,baseline,proposal))throw Error('The merge rollback is not bound to these inputs. Verify using localhost or HTTPS.');
         const {waf,recovery}=await checkPolicy(draft);
         if(token!==generation)return;
         if(base!==baseline||$('vMerge').value!==proposal||!merging()||state().doc!==draft.doc)throw Error('The inputs changed. Rerun verification.');
-        report={tx,waf,recovery,device:null,sendable:false};
+        report={tx,waf,recovery,device:null,sendable:false,recordedMerge:evidence};
         render(report);pane('vReview');
       }catch(e){if(token===generation){mark('vState','Check inputs','bad');item('Verification stopped',e.message);pane('vReview')}}
       finally{lock(false)}
@@ -364,6 +382,78 @@ export function verification({$,work,api,secured,host,download}){
       base=raw;commands.value=previous;text('vBaseline',f.name+' · '+inv.baseline_objects+' objects');invalidate();
     }catch{if(token===generation){commands.value=previous;text('vBaseline','Choose a readable UTF-8 configuration with objects, up to 32 MiB.')}}
     finally{reading=false;lock(false)}
+  };
+  $('vDownloadConf').onclick=async()=>{
+    const current=report,proposal=$('vMerge').value;
+    if(!current||!labProfile||$('vDownloadConf').disabled)return;
+    if(await boundMergeRecovery(current.tx,base,proposal)&&report===current)
+      download('modeled-proposal.conf',proposal,'text/plain');
+  };
+  function useLab(profile,baseline,proposal){
+    reset();labProfile=profile;base=baseline;
+    $('vFormat').value='merge';$('vMerge').value=proposal;
+    text('vBaseline','Modeled lab baseline · '+profile.toUpperCase().split(',').join(' + ')+' · TMOS 17.5.1.6 build 0.0.25');
+    format();invalidate();
+  }
+  $('vLabBaseline').ontoggle=async()=>{
+    if(!$('vLabBaseline').open||$('vLabProfile').options.length)return;
+    try{
+      const {default:index}=await import('./rc88-mcpd-index.mjs');
+      if(!$('vLabProfile').options.length)for(const profile of new Set(index.rows.map(r=>r[2])))
+        $('vLabProfile').add(new Option(profile.toUpperCase().split(',').join(' + '),profile));
+    }catch{text('vInputError','Unable to load the local lab profiles.')}
+  };
+  $('vUseLab').onclick=async()=>{
+    const token=generation;
+    try{
+      const {modeledBaseline}=await import('./merge-generator.mjs');
+      const profile=$('vLabProfile').value;
+      if(token!==generation||!profile||busy||reading||!merging())return;
+      if((base||commands.value)&&!confirm('Replace the baseline and clear any TMSH commands? The proposed merge stays in the editor.'))return;
+      useLab(profile,modeledBaseline(profile),$('vMerge').value);
+      $('vMerge').focus();
+    }catch{text('vInputError','Unable to load this modeled baseline.')}
+  };
+  $('vExamples').ontoggle=async()=>{
+    if(!$('vExamples').open||$('vExample').options.length)return;
+    try{
+      const {ltmExamples:examples}=await import('./rc88-ltm-examples.mjs');
+      const menu=$('vExample');
+      if(menu.options.length)return;
+      examples.forEach((r,i)=>{if(r.fixIndex!==null)menu.add(new Option(r.name,String(i)))});
+      menu.onchange=()=>text('vExplanation',examples[menu.value].explanation);
+      menu.onchange();
+      const compare=async fix=>{
+        const token=generation;
+        const {replayConfig,replayProfile}=await import('./merge-generator.mjs');
+        const row=examples[menu.value];
+        if(token!==generation||busy||reading||!merging())return;
+        if((base||commands.value||$('vMerge').value)&&!confirm('Replace current inputs with the ASM + LTM lab example?'))return;
+        useLab(replayProfile,replayConfig,(fix?examples[row.fixIndex]:row).text);
+        await run();
+      };
+      $('vTryExample').onclick=()=>compare(false);
+      $('vTryFix').onclick=()=>compare(true);
+    }catch{text('vInputError','Unable to load the LTM examples.')}
+  };
+  $('vKind').onchange=()=>{
+    const kind=$('vKind').value;
+    $('vFirstLabel').hidden=!['service','node'].includes(kind);
+    $('vServiceInputs').hidden=kind!=='service';
+    if(kind==='node'&&$('vFirst').value==='192.0.2.81')$('vFirst').value='192.0.2.37';
+    if(kind==='service'&&$('vFirst').value==='192.0.2.37')$('vFirst').value='192.0.2.81';
+  };
+  $('vGenerate').onclick=async()=>{
+    if(busy||reading||!merging())return;
+    const token=generation;
+    try{
+      const {generateMerge,replayConfig,replayProfile}=await import('./merge-generator.mjs');
+      if(token!==generation||busy||reading||!merging())return;
+      const proposal=generateMerge({kind:$('vKind').value,prefix:$('vPrefix').value,
+        first:$('vFirst').value,second:$('vSecond').value,vip:$('vVip').value});
+      if((base||commands.value||$('vMerge').value)&&!confirm('Replace the current baseline and proposal with the generated lab configuration?'))return;
+      useLab(replayProfile,replayConfig,proposal);await run();
+    }catch(e){text('vInputError',e.message)}
   };
   $('vRecorded').onclick=()=>{
     if((base||commands.value)&&!confirm('Replace the current inputs with the lab example?'))return;
