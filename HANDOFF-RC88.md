@@ -2,6 +2,33 @@
 
 Local branch `rc88-prospective-requalification` builds on [RC.87](HANDOFF-RC87.md) at ccadc1f191a3f3959ad2dcd24a0f0c54ffc9cbaa. The intended scope is a prospective sandbox validation check on the two original Virtual Editions running TMOS 17.5.1.6 build 0.0.25. A successful candidate run permits no change to production or sandbox configuration. All earlier failures remain recorded.
 
+## Independent recovery setup on the original WSL controller
+
+The local administrator ZIP is one directory above this checkout at Insight-RC88-Recovery.zip. Share only the verified ZIP with the designated administrator. It has not been sent anywhere. See [the administrator instructions](RC88-ADMIN.md). The role archives are from 70829ccb006e2c3995d5a69440e450e610cc3dfa. Their contents, relative paths and checksums were checked after extraction. Confirm these fingerprints through a trusted channel.
+
+| Artifact | SHA-256 |
+| --- | --- |
+| ZIP | 5e35af93a4d7e99178ca7813be5c08ed59514e190df9e25d57c34401fdb09aeb |
+| packages/SHA256SUMS | cfc01080e941fb0436bea4e299e70e6e20ed6b754dbd597966c855c5cd71721b |
+| controller.csr | c3431e6840008561249804e02cd54d65b9547e7fb0a352c10bbbe7b6b339d147 |
+
+The controller has a non-login studio-relay account, a root-owned Node 24.24.0 runtime under /opt/insight-authority-proxy and a validated, disabled insight-authority-proxy.service unit. The only unit adjustment points to that dedicated runtime. The default /usr/bin/node remains absent. The relay UID and GID are 988 on this installation. Recheck identities and the proposed caller group before activation. The original root-only TLS key stays under /etc/insight-studio and matches proxy.csr. Do not overwrite it when the public response arrives.
+
+From the project directory in the original WSL user account, set RETURN to the secure location of the public response. Run these checks with Node 24 and OpenSSL 3 before considering installation.
+
+~~~sh
+bash scripts/rc88-client-check.sh "$RETURN/proxy-cert.pem"
+node scripts/disposition-check.mjs --compare-public-policy < "$RETURN/disposition.json"
+~~~
+
+The first command reports the client leaf pin after checking its public key, dates, explicit TLS client usage and non-CA constraint. It does not establish chain trust. The second checks incident bindings and intentionally exits 1 on a matching candidate. Compare both results independently. Do not install returned files or start the relay on the strength of these checks alone. Use the [relay procedure](RC75-PROXY.md). There is no installed broker connection, signed decision or admission yet.
+
+## Reproduce the VE review checklist
+
+Run `node test/rc88-review-report.mjs > ../RC88-VE-REVIEWS.md` with Node 24. The report checks 73 distinct configuration and profile pairs across 67 original digests. Of the 47 service trials, 31 match the recorded merge profile. Of the other 26 reviews, 21 match. The remaining 21 require compatible profiles and three LDAP cases use templates. None of these observations closes a runtime or rollback review.
+
+The local suite passed 844 tests with six privileged skips. The 66 privileged checks passed separately. Upgrade, loopback Git, controller loss, isolated provider and disaster recovery checks passed. Synthetic client certificate tests run with `bash test/rc88-client-check.sh`. The provider test retained both historical locks after retirement and denied access after loss of the exclusive writer lock. No VE was changed during setup.
+
 ## Current RC.88 comparison baseline
 
 Application commit `e9282e3` runs at [localhost port 8080](http://localhost:8080) in `insight-studio-rc88-baseline`. Its image is `sha256:6f505f631bb5c3f7742ea1a5cdbb30fe7ecaabee70dc1511f1855b1cf7b5d2b3`. To restore the previous application and its separate volume, run `sudo /home/mike/insight-rc88-ui/update-baseline.sh rollback` from WSL. Updates since the switch remain in the new volume.
