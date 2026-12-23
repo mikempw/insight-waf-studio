@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {sign,generateKeyPairSync} from 'node:crypto';
-import {fleetScope,rehearseFleet} from '../lib/fleet-rehearsal.mjs';
+import {fleetScope,replayLegacyFleet} from '../lib/fleet-rehearsal.mjs';
 import traffic from './rc49-traffic.json' with {type:'json'};
 
 const now=1700000000000;
@@ -25,7 +25,7 @@ function sample(row,phase){
 async function run(edit=()=>{},custom={}){
  const inputs={plan,runId:'9'.repeat(64),reviewer:'peer',reviewKey:review.publicKey,
   observerKey:observer.publicKey,clock:()=>now,...custom};
- return rehearseFleet({...inputs,readEvidence(q){
+ return replayLegacyFleet({...inputs,readEvidence(q){
   const unit=inputs.plan.units.find(u=>u.group===q.group);
   const changed=['POSTCHANGE','CANARY','PREINVERSE','HOLDPOINT'].includes(q.phase);
   const data=q.phase==='APPROVAL'?{decision:'APPROVED',purpose:'fleet-rehearsal',expires:now+60000}:
