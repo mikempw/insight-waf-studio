@@ -15,6 +15,7 @@ const scopes=[
  ['disposition-rc65','disposition_rc65','Inspect the reserved pair and record an independently signed historical disposition only. No unlock.','disposition65'],
  ['review-rc64','review_rc64','Read-only same-pair qualification review. Grants no device authority.','review64'],
  ['updates-rc74','updates_rc74','Read paired inventory and redacted software update log signals.','updates74'],
+ ['baseline-rc88','baseline_rc88','Observe the pinned original pair twice for prospective drift comparison only.','baseline88'],
  ['reviews-rc88','reviews_rc88','Recheck fixed VE declarations on the original pair without applying them.','reviews88'],
  ['access-rc88','access_rc88','Validate and discard fixed noncredential APM cases on the original secondary VE.','access88'],
  ['settings-rc88','settings_rc88','Check readback on both original VEs. Validate and discard fixed platform batches.','settings88'],
@@ -125,6 +126,17 @@ async function probe(){
  const args=['-T','-F','/dev/null','-oGlobalKnownHostsFile=/dev/null','-oStrictHostKeyChecking=yes','-oUpdateHostKeys=no',
   '-oUserKnownHostsFile='+pins,'-oNumberOfPasswordPrompts=1','-oPreferredAuthentications=keyboard-interactive',
   '--',account+'@'+host];
+ if(operation==='baseline88'){
+   if(process.argv.length!==10||account!=='root')throw Error();
+   const {pairObserver}=await import('./rc88-trial.mjs');
+   const {prospectiveReceipt}=await import('../lib/rc88-prospective.mjs');
+   const {observe,samples}=pairObserver(host,pins,process.argv.slice(6,9),process.argv[9],args);
+   observe();
+   observe();
+   return {result:'OBSERVED',purpose:'paired-baseline',status:'HOLD',validationOnly:true,
+    unchanged:true,quarantines:2,reentryAuthorized:false,deploymentEnabled:false,rollbackVerified:false,
+    started:samples[0].started,finished:samples[1].finished,receipt:prospectiveReceipt(samples)};
+ }
  if(operation==='reviews88'){
    if(process.argv.length!==10||account!=='root')throw Error();
    const {reviewTrial}=await import('./rc88-review-trial.mjs');
