@@ -7,7 +7,7 @@ import {createHash} from 'node:crypto';
 import assert from 'node:assert/strict';
 import {labJournal} from '../test/rc57-authority.mjs';
 import {compareIncidents} from '../test/rc58-review.mjs';
-import {authorityStatus,installedBroker} from '../lib/disposition-broker.mjs';
+import {compareCandidate,authorityStatus,installedBroker} from '../lib/disposition-broker.mjs';
 import {inspectJournal} from '../lib/journal-integrity.mjs';
 
 const bytes=path=>{
@@ -26,7 +26,19 @@ function read(path){
 }
 try{
  assert.equal(process.platform,'linux');
- assert.equal(process.argv.length,2);
+ const candidate=process.argv.length===3&&process.argv[2]==='--compare-public-policy';
+ assert.ok(candidate||process.argv.length===2);
+ let input;
+ if(candidate){
+  const chunks=[];
+  let size=0;
+  for await(const chunk of process.stdin){
+   size+=chunk.length;
+   assert.ok(size<=4096);
+   chunks.push(chunk);
+  }
+  input=Buffer.concat(chunks);
+ }
  const dir=userInfo().homedir+'/.local/state/insight-studio/rc57-incidents/';
  const data=bytes(dir+'expectations.json');
  const {archive,targets}=JSON.parse(data);
@@ -39,6 +51,10 @@ try{
  const availability=authorityStatus();
  Object.assign(report,{archiveMatches:true,quarantined,dispositions,controllerHolds,availability});
  if(controllerHolds)report.reason='CONTROLLER_HELD';
+ else if(candidate){
+  report.comparison=compareCandidate(input,{inventory:sha(data),journalDigest,pair});
+  report.reason='INDEPENDENT_AUTHORITY_REQUIRED';
+ }
  else if(!availability.policyPresent)report.reason='TRUST_POLICY_MISSING';
  else if(!availability.endpointPresent)report.reason='BROKER_ENDPOINT_MISSING';
  else if(!availability.policyValidated)report.reason='INVALID_INSTALLATION';

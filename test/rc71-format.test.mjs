@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import {generateKeyPairSync,createHash} from 'node:crypto';
-import {checkPolicyFile} from '../lib/disposition-broker.mjs';
+import {checkPolicyFile,compareCandidate} from '../lib/disposition-broker.mjs';
 
 const pin=()=>generateKeyPairSync('ed25519').publicKey.export({type:'spki',format:'der'}).toString('base64');
 const policy={inventory:'1'.repeat(64),journalDigest:'2'.repeat(64),
@@ -31,4 +31,17 @@ test('reject reordered or duplicate fields, repeated roles, malformed pins, and 
  for(const input of ['x'.repeat(4097),'{"sensitive":"no echo"}']){
   assert.deepEqual(run(input),[2,{status:'INVALID_FORMAT',authorityVerified:false,deploymentEnabled:false}]);
  }
+});
+
+test('candidate comparison binds both incidents and cannot grant authority',()=>{
+ const {inventory,journalDigest,pair}=policy;
+ const bytes=Buffer.from(raw);
+ assert.deepEqual(compareCandidate(bytes,{inventory,journalDigest,pair}),{
+  status:'BINDINGS_MATCH_ONLY',sha256:createHash('sha256').update(raw).digest('hex'),
+  authorityVerified:false,deploymentEnabled:false});
+ for(const mismatch of [{inventory:journalDigest},{journalDigest:inventory},{pair:pair.toReversed()},
+  {pair:[pair[0],pair[0]]},{pair:[pair[0],[pair[1][0],'5'.repeat(64)]]}]){
+  assert.throws(()=>compareCandidate(bytes,{inventory,journalDigest,pair,...mismatch}));
+ }
+ assert.throws(()=>compareCandidate(Buffer.from(raw.replace(policy.observer,policy.broker)),policy));
 });
