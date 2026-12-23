@@ -9,6 +9,7 @@ import {labJournal} from '../test/rc57-authority.mjs';
 import {compareIncidents} from '../test/rc58-review.mjs';
 import {compareCandidate,authorityStatus,installedBroker} from '../lib/disposition-broker.mjs';
 import {inspectJournal} from '../lib/journal-integrity.mjs';
+import {pairedSummary} from '../lib/controller-summary.mjs';
 
 const bytes=path=>{
  const s=lstatSync(path);
@@ -54,7 +55,7 @@ try{
  if(local){
   // Only counts from the original matched archive. Never contact a broker or device.
   const pending=db.prepare("SELECT count(*) n FROM rehearsals WHERE state NOT IN ('APPROVED','CANCELLED','VERIFIED','RECOVERED_FAILURE')").get().n;
-  console.log(JSON.stringify({at:Date.now(),pending,quarantined,dispositions,busy:controllerHolds>0}));
+  console.log(JSON.stringify(pairedSummary({at:Date.now(),pending,quarantined,dispositions,busy:controllerHolds>0})));
  }else if(controllerHolds)report.reason='CONTROLLER_HELD';
  else if(candidate){
   report.comparison=compareCandidate(input,{inventory:sha(data),journalDigest,pair});

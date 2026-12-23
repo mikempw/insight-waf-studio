@@ -54,7 +54,7 @@ async function trial(t,scenario){
     }});
   }});
  const result=await fresh;
- assert.equal(established.status,'COLLECTED');
+ assert.equal(established.status,'COLLECTED',JSON.stringify({scenario,fault:established.fault,acknowledged:established.acknowledged}));
  const sessions=signed(established.data,observer);
  context.now=now();
  if(scenario==='lost'){
