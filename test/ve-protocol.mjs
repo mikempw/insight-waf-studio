@@ -13,6 +13,7 @@ import {qualify} from './ve-qualification.mjs';
 const [account,host,pins,confirm]=process.argv.slice(2);
 const observe='Observe fixed synthetic verify-merge outcomes on a standalone baseline.';
 const scopes=[
+ ...Array.from({length:7},(_,n)=>['full-rc88-'+n,'full_rc88_'+n,'Validate fixed VE catalog partition '+(n+1)+' of 7 on both profiles.','full88',n]),
  ['review-rc65','review_rc65','Inspect the original pair and verify authority availability. Never authorizes a write.','review65'],
  ['disposition-rc65','disposition_rc65','Inspect the reserved pair and record an independently signed historical disposition only. No unlock.','disposition65'],
  ['review-rc64','review_rc64','Read-only same-pair qualification review. Grants no device authority.','review64'],
@@ -152,6 +153,11 @@ async function probe(){
    return {result:'OBSERVED',purpose:'paired-baseline',status:'HOLD',validationOnly:true,
     unchanged:true,quarantines:2,reentryAuthorized:false,deploymentEnabled:false,rollbackVerified:false,
     started:samples[0].started,finished:samples[1].finished,receipt:prospectiveReceipt(samples)};
+ }
+ if(operation==='full88'){
+   if(process.argv.length!==10||account!=='root')throw Error();
+   const {fullTrial}=await import('./rc88-full-trial.mjs');
+   return fullTrial(host,pins,process.argv.slice(6,9),process.argv[9],args,selection);
  }
  if(operation==='cross88'){
    if(process.argv.length!==10||account!=='root')throw Error();

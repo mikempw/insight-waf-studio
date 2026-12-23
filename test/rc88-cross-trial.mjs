@@ -15,13 +15,13 @@ const modules=['asm,ltm','apm,ltm'];
 export const inputs=()=>selectCases(keys[0]);
 export const inputDigest=()=>hash(JSON.stringify(inputs().map(r=>r.sha256)));
 export const workerBytes=()=>readFileSync('public/offline-worker.js','utf8').replaceAll('\r\n','\n');
-export async function forecasts(){
+export async function forecasts(cases=inputs()){
  const src=workerBytes(),worker={TextDecoder,TextEncoder,atob,postMessage:r=>worker.result=r};
  runInNewContext(src,worker);
  const rows=[];
  for(const profile of modules){
   const base=modeledBaseline(profile),predictions=[];
-  for(const {sha256,text:change} of inputs()){
+  for(const {sha256,text:change} of cases){
    worker.result=null;
    await worker.onmessage({data:{mode:1,base,change,network:'',target:'17.5.1.6',strict:true}});
    const tx=worker.result;

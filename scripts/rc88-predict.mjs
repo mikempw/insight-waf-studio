@@ -23,9 +23,10 @@ function compact(text){
  return data;
 }
 
-export function predictionRequest(cross=false){
+const scopedTool=(cross,part)=>part===undefined?(cross?crossTool:tool):'bigip_lab_full_rc88_'+part;
+export function predictionRequest(cross=false,part){
  return [['initialize',{protocolVersion,capabilities:{},clientInfo:{name:'studio-inspection',version:'88'}}],
-  ['notifications/initialized',{}],['tools/list',{}],['tools/call',{name:cross?crossTool:tool,arguments:{}}]]
+  ['notifications/initialized',{}],['tools/list',{}],['tools/call',{name:scopedTool(cross,part),arguments:{}}]]
   .map(([method,params],i)=>JSON.stringify({jsonrpc:'2.0',...(i===1?{}:{id:i}),method,params})).join('\n')+'\n';
 }
 
@@ -37,13 +38,21 @@ export function predictionReceipt(output,sent,now,engine,offline=null){
  const [ready,list,call]=frames.map(frame=>frame.result);
  check(isDeepStrictEqual(ready,{protocolVersion,capabilities:{tools:{}},serverInfo:{name:'empty-lab-test',version:'1'}}));
  const description=list.tools[0].description;
- check(typeof description==='string'&&description.length>0&&isDeepStrictEqual(list,{tools:[{name:offline?crossTool:tool,
+ check(typeof description==='string'&&description.length>0&&isDeepStrictEqual(list,{tools:[{name:scopedTool(offline,offline?.part),
   description,inputSchema:{type:'object',properties:{},additionalProperties:false}}]}));
  const text=call.content[0].text;
  check(isDeepStrictEqual(call,{isError:false,content:[{type:'text',text}]}));
  const observed=compact(text),{started,finished,evidence}=observed;
  check([sent,started,finished,now].every(Number.isSafeInteger)&&sent>0&&sent<=started&&started<finished&&
   finished<=now&&now-finished<10000&&finished-started<=1800000&&now-sent<=1850000);
+ return checkRecorded(observed,engine,offline);
+}
+
+// Recheck stored structure separately from the live protocol/time checks.
+// Only predictionReceipt checks fresh transport. A file cannot confer access.
+export function checkRecorded(observed,engine,offline){
+ const {started,finished,evidence}=observed;
+ check([started,finished].every(Number.isSafeInteger)&&started>0&&started<finished&&finished-started<=1800000);
  check(digest(engine)&&digest(evidence)&&evidence!==engine);
  const reports=expectedPredictions();
  const profiles=reports.map(({provisioned},i)=>{
@@ -52,20 +61,24 @@ export function predictionReceipt(output,sent,now,engine,offline=null){
   return {modules:provisioned.join(','),reason};
  });
  if(offline){
+  const {part}=offline,full=part!==undefined;
+  if(full)check(Number.isInteger(part)&&part>=0&&part<=6);
   const {reports:actual}=observed;
   check(Array.isArray(actual)&&actual.length===2);
   for(const rows of actual){
-   check(Array.isArray(rows)&&rows.length===100);
-   for(const row of rows){
+   check(Array.isArray(rows)&&rows.length===(full?(part===6?189:194):100));
+   for(const [ordinal,row] of rows.entries()){
     check(Array.isArray(row));
     const [exit,status,code]=row;
-    check(row.length===2&&((exit===0&&['ACCEPTED','MONITOR_WARNING'].includes(status))||
+    if(full&&status==='MONITOR_WARNING')check(part===2&&[162,163].includes(ordinal));
+    if(full&&status==='APM_LOG_WARNING')check(part===5&&ordinal>=70&&ordinal<=73);
+    check(row.length===2&&((exit===0&&(['ACCEPTED','MONITOR_WARNING'].includes(status)||full&&status==='APM_LOG_WARNING'))||
      (exit===1&&['INPUT_REJECTED','SYNTAX_REJECTED'].includes(status))||
      (Number.isInteger(exit)&&exit>=0&&exit<=255&&status==='INCONCLUSIVE'))||
      row.length===3&&exit===1&&status==='MCPD_REJECTED'&&typeof code==='string'&&/^[a-f0-9]{8}$/.test(code));
    }
   }
-  check(isDeepStrictEqual(observed,{result:'OBSERVED',status:'HOLD',purpose:'ve-cross',version:'17.5.1.6',build:'0.0.25',
+  check(isDeepStrictEqual(observed,{result:'OBSERVED',status:'HOLD',purpose:full?'ve-full':'ve-cross',...(full?{part}:{}),version:'17.5.1.6',build:'0.0.25',
    started,finished,engine,evidence,profiles,reports:actual,worker:offline.worker,inputs:offline.inputs,predictions:offline.predictions,
    unchanged:true,validationOnly:true,quarantines:2,exclusiveWriterProven:false,serviceRecoveryVerified:false,
    rollbackVerified:false,historicalRecoveryVerified:false,reentryAuthorized:false,deploymentEnabled:false}));
@@ -95,7 +108,8 @@ export function predictionDiagnostic(value){
  return profile+'_LTM_CASE_'+index+'_EXPECTED_'+expected+'_OBSERVED_'+actual;
 }
 async function run(setPhase){
- const cross=process.argv[2]==='--cross';
+ const part=/^--full-[0-6]$/.test(process.argv[2])?Number(process.argv[2].at(-1)):undefined;
+ const cross=part!==undefined||process.argv[2]==='--cross';
  const [anchor,pins,...sockets]=process.argv.slice(cross?3:2);
  check(process.platform==='linux'&&process.getuid()>0&&process.getuid()===process.geteuid()&&
   process.versions.node.split('.')[0]==='24'&&digest(anchor)&&sockets.length===3&&new Set(sockets).size===3);
@@ -117,13 +131,16 @@ async function run(setPhase){
  const before=snapshot(),{host,engine}=before;
  setPhase('CONTROLLER_PROCESS');
  let offline=null;
- if(cross){
+ if(part!==undefined){
+  const {fullForecast}=await import('../test/rc88-full-trial.mjs');
+  offline=await fullForecast(part);
+ }else if(cross){
   const {forecasts,inputDigest}=await import('../test/rc88-cross-trial.mjs');
   offline={...await forecasts(),inputs:inputDigest()};
  }
  const sent=Date.now();
- const child=spawnSync(process.execPath,['test/ve-protocol.mjs','root',host,pins,(cross?'cross-rc88@':'predictions-rc88@')+host,...sockets,anchor],
-  {cwd:fileURLToPath(new URL('../',import.meta.url)),env:{PATH:'/usr/bin:/bin',STUDIO_PREDICTION_DIAGNOSTIC:'3'},input:predictionRequest(cross),
+ const child=spawnSync(process.execPath,['test/ve-protocol.mjs','root',host,pins,(part!==undefined?'full-rc88-'+part+'@':cross?'cross-rc88@':'predictions-rc88@')+host,...sockets,anchor],
+  {cwd:fileURLToPath(new URL('../',import.meta.url)),env:{PATH:'/usr/bin:/bin',STUDIO_PREDICTION_DIAGNOSTIC:'3'},input:predictionRequest(cross,part),
    encoding:'utf8',timeout:1850000,maxBuffer:65536,stdio:['pipe','pipe','ignore','pipe']});
  check(!child.error&&child.status===0);
  setPhase('CONTROLLER_CHANGED_OR_UNAVAILABLE');

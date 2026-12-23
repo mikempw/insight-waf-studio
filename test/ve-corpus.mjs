@@ -23,7 +23,7 @@ import {repairCases,repairDigest} from './ltm-repairs.mjs';
 import {serviceCases,serviceDigest,variantCases,variantDigest,webCases,webDigest} from './ltm-service.mjs';
 import {createHash} from 'node:crypto';
 import {readFileSync} from 'node:fs';
-import {spawnSync} from 'node:child_process';
+import {execFile,spawnSync} from 'node:child_process';
 
 import {dnsMatrix,dnsMatrixPin} from './rc30-dns-services.mjs';
 import {combined,combinedPin} from './rc30-combined-services.mjs';
@@ -49,7 +49,7 @@ const dnsPins={
 };
 const usesApm=selection=>selection==='rc38-apm'||selection==='access'||selection==='apm-controls';
 const provisioned=key=>{
- if(key==='rc88-cross-apm'||key==='rc82-apm'||key==='rc87-apm'||key==='rc88-predict-apm')return ['apm','ltm'];
+ if(/^rc88-full-apm-[0-6]$/.test(key)||key==='rc88-cross-apm'||key==='rc82-apm'||key==='rc87-apm'||key==='rc88-predict-apm')return ['apm','ltm'];
  if(key==='rc41-mixed')return ['apm','asm','ltm'];
  if(key==='rc41-link')return ['asm','lc','ltm'];
  if(needsAfm(key))return ['afm','asm','gtm','ltm'];
@@ -71,7 +71,32 @@ export function dnsFixtures(){
  return Object.keys(dnsPins).flatMap(selectCases);
 }
 
+const fullKey=key=>typeof key==='string'&&/^rc88-full-(asm|apm)-[0-6]$/.test(key);
+let complete;
+export async function prepareFull(){
+ if(complete)return;
+ const {refresh}=await import('./rc30-coverage.mjs');
+ const {DatabaseSync}=await import('node:sqlite');
+ const db=new DatabaseSync(':memory:'),map=new Map();
+ try{
+  await refresh(db,null,(id,text)=>{
+   if(!/^vcmp /m.test(text))map.set(id.split('/')[3],text);
+  });
+ }finally{db.close()}
+ if(map.size!==1353||digest(JSON.stringify([...map]))!=='9c8763850ca29c51f4d28f6d8aea69d87600b6c52fdb64b708da42cd90745c58')
+  throw Error('Unreviewed full scope');
+ complete=Object.freeze([...map].map(([sha256,text],index)=>{
+  if(digest(text)!==sha256||/['\r\0]|\bvcmp\b/i.test(text))throw Error('Unsupported fixture');
+  return Object.freeze({text,sha256,index,module:'full/'+index});
+ }));
+}
+
 export function selectCases(ltm){
+ if(fullKey(ltm)){
+  if(!complete)throw Error('Missing full scope');
+  const start=Number(ltm.at(-1))*194;
+  return complete.slice(start,start+194);
+ }
  if(ltm==='rc88-cross-asm'||ltm==='rc88-cross-apm'){
   const rows=['rc86-asm','rc88-ve','rc88-predict-asm'].flatMap(k=>selectCases(k));
   if(digest(JSON.stringify(rows))!=='5a936eaba5fa1ff1ecf4be39610f2401f019ccb2f83c7586a10c9c06b2a2ee0e'||
@@ -292,7 +317,10 @@ export function parseCorpus(transcript,ltm=false){
    const match=/^([a-f0-9]{64}) (0 (?:ACCEPTED|MONITOR_WARNING|APM_LOG_WARNING)|1 (?:INPUT_REJECTED|SYNTAX_REJECTED|MCPD_REJECTED [a-f0-9]{8})|[0-9]{1,3} INCONCLUSIVE)$/.exec(lines[i]);
    if(!match||match[1]!==sha256)throw Error('Invalid observation');
    const [rc,status,id]=match[2].split(' ');
-   if(status==='APM_LOG_WARNING'&&(ltm!=='access'||!module.startsWith('apm/absent-log/')))throw Error('Unexpected APM warning');
+   if(status==='MONITOR_WARNING'&&fullKey(ltm)&&![44,45].some(n=>selectCases(true)[n].sha256===sha256))throw Error('Unexpected monitor warning');
+   if(Number(rc)>255)throw Error('Invalid exit');
+   if(status==='APM_LOG_WARNING'&&fullKey(ltm)&&!selectCases('access').some(r=>r.sha256===sha256&&r.module.startsWith('apm/absent-log/')))throw Error('Unexpected access warning');
+   if(status==='APM_LOG_WARNING'&&!fullKey(ltm)&&(ltm!=='access'||!module.startsWith('apm/absent-log/')))throw Error('Unexpected APM warning');
    const hash=text.includes('@EPHEMERAL@')?{templateSha256:sha256}:{sha256};
    return {module,index,...hash,exit:Number(rc),status,codes:id?[id]:[]};
  });
@@ -301,7 +329,7 @@ export function parseCorpus(transcript,ltm=false){
 }
 
 export function recheck(args,ltm=false,binding){
- const predict=ltm==='rc88-cross-asm'||ltm==='rc88-cross-apm'||ltm==='rc88-predict-asm'||ltm==='rc88-predict-apm';
+ const predict=fullKey(ltm)||ltm==='rc88-cross-asm'||ltm==='rc88-cross-apm'||ltm==='rc88-predict-asm'||ltm==='rc88-predict-apm';
  if(predict&&!binding)throw Error('Missing prediction binding');
  if(binding!==undefined&&(!predict&&!['rc86-asm','rc88-ve','rc87-apm'].includes(ltm)||
   binding.modules!==provisioned(ltm).join(',')||args.at(-1)!=='root@'+binding.host||
@@ -355,6 +383,16 @@ check_case() {
  printf '%s %s %s\\n' "$1" "$rc" "$result"
 }
 `+cases.map(c=>"check_case "+c.sha256+" '"+c.text+"'").join('\n')+'\necho UNCHANGED\n';
+ if(fullKey(ltm)){
+  return new Promise((resolve,reject)=>{
+   const child=execFile('/usr/bin/ssh',[...args,'bash -s'],{encoding:'utf8',timeout:900000,maxBuffer:65536},
+    (error,stdout)=>{
+     if(error)return reject(Error('Full capture failed'));
+     try{resolve(parseCorpus(stdout,ltm))}catch{reject(Error('Full transcript mismatch'))}
+    });
+   child.stdin.on('error',()=>{});child.stdin.end(input);
+  });
+ }
  const r=spawnSync('/usr/bin/ssh',[...args,'bash -s'],{input,encoding:'utf8',timeout:binding?900000:ltm==='virtual-https'?900000:360000,maxBuffer:32768,stdio:['pipe','pipe','inherit']});
  if(r.status!==0)throw Error('Capture failed');
  return parseCorpus(r.stdout,ltm);
