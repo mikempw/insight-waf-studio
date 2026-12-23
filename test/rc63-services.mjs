@@ -43,6 +43,7 @@ export function modelServices(base){
    if(stage.endsWith('-cleanup')){
     assert.equal(r.change_report.decision,'NO_CHANGE');
     assert.deepEqual(r.changes,[]);
+    assert.equal(r.rollback_gate.verified,false);
    }else{
     assert.equal(r.change_report.decision,'REVIEW');
     assert.equal(r.rollback_gate.verified,true);

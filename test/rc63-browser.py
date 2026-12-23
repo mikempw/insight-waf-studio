@@ -38,7 +38,7 @@ with sync_playwright() as pw:
               base:'#TMSH-VERSION: 17.5.1.6\nsys global-settings { hostname lab.example.invalid }\n',change:commands.join('\n')});
           });
           if(r.status!=='PASS'||r.native_verified!==false||r.staged_count!==commands.length)
-            throw Error(id+'/'+stage+' '+JSON.stringify([r.status,r.native_verified,r.staged_count,r.findings,Object.keys(r)]));
+            throw Error(id+'/'+stage+' transaction failed or wrong staging count');
           if(stage.endsWith('-cleanup')){
             if(r.changes.length||r.change_report.decision!=='NO_CHANGE'||r.rollback_gate.verified)
               throw Error(id+'/'+stage+' cleanup misclassified');

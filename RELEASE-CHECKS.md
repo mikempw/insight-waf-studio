@@ -1,4 +1,6 @@
-# Release checks for Studio 1.0.0-rc.62
+# Release checks for Studio 1.0.0-rc.63
+
+[RC.63 service qualification](RC63.md) separates MCPD transaction acceptance from applied service recovery for HTTP and TLS over IPv4 and IPv6. Production changes remain blocked.
 
 [RC.62 recovery qualification](RC62.md) adds separate signing roles and verifies that expired authority stays expired across controller restarts.
 
