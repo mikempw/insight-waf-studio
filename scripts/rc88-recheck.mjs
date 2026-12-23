@@ -12,7 +12,7 @@ import {collect88} from './rc88-evidence.mjs';
 
 const check=ok=>{if(!ok)throw Error('Recheck refused. Preserve both incident holds.')};
 const digest=buf=>createHash('sha256').update(buf).digest('hex');
-const operations=new Map([['pair-rc88','result.json'],['settings-rc88','settings.json']]);
+const operations=new Map([['pair-rc88','result.json'],['settings-rc88','settings.json'],['access-rc88','access.json']]);
 export function request88(scope){
  check(operations.has(scope));
  const name='bigip_lab_'+scope.replaceAll('-','_');
@@ -32,12 +32,13 @@ export function response88(scope,output){
  const result=JSON.parse(call.content[0].text);
  check(result.result==='OBSERVED'&&result.validationOnly===true&&result.status==='HOLD'&&result.unchanged===true&&
   result.reentryAuthorized===false&&result.deploymentEnabled===false&&result.rollbackVerified===false&&
-  result.quarantines===2&&result.purpose===(scope==='pair-rc88'?'prospective-validation':'readback-and-discard'));
+  result.quarantines===2&&result.purpose===(scope==='access-rc88'?'access-discard':scope==='pair-rc88'?'prospective-validation':'readback-and-discard'));
  return result;
 }
 function run(){
  const [anchor,pins,first,second,hypervisor,output]=process.argv.slice(2);
- check(process.platform==='linux'&&process.getuid()!==0&&process.argv.length===8&&/^[a-f0-9]{64}$/.test(anchor));
+ const access=process.argv[8]==='--access';
+ check(process.platform==='linux'&&process.getuid()!==0&&process.argv.length===(access?9:8)&&/^[a-f0-9]{64}$/.test(anchor));
  const manifest=join(userInfo().homedir,'.local/state/insight-studio/rc57-incidents/expectations.json');
  const raw=readFileSync(manifest);
  check(digest(raw)===anchor&&digest(readFileSync(pins))===JSON.parse(raw).pins);
@@ -55,6 +56,7 @@ function run(){
  check(output===realpathSync(output));
  const cwd=fileURLToPath(new URL('../',import.meta.url));
  for(const [scope,file] of operations){
+  if((scope==='access-rc88')!==access)continue;
   console.error('Starting '+scope+' under the original journal guard.');
   const started=Date.now();
   const r=spawnSync(process.execPath,['test/ve-protocol.mjs','root',host,pins,scope+'@'+host,...sockets,anchor],
@@ -64,7 +66,7 @@ function run(){
   check(receipt.started>=started&&receipt.finished<=Date.now());
   writeFileSync(join(output,file),JSON.stringify(receipt),{mode:0o600,flag:'wx'});
  }
- const result=collect88(output);
+ const result=collect88(output,Date.now(),access);
  console.log(JSON.stringify({recordedAt:result.recordedAt,batches:result.batches,negativeControls:result.negativeControls,
   status:result.status,validationOnly:true,deploymentEnabled:false}));
 }

@@ -97,3 +97,34 @@ test('a malformed private receipt cannot leak raw fields via collector errors',t
  assert.match(result.stderr,/Preserve both holds/);
  assert.doesNotMatch(result.stderr,/private-marker-88/);
 });
+
+import {compare88,projectAccess88} from '../scripts/rc88-evidence.mjs';
+import {accessReference,accessExtrasReference} from './rc88-access.mjs';
+
+test('repeat evidence requires four distinct observations and the same readback and drift scope',()=>{
+ const a=project88(...sample(),410),[pair,settings]=sample();
+ for(const r of [pair,settings]){r.started+=500;r.finished+=500}
+ pair.evidence='c'.repeat(64);settings.evidence='d'.repeat(64);
+ const next=()=>project88(pair,settings,910);
+ assert.equal(compare88(a,next()).batchesPerRun,88);
+ assert.throws(()=>compare88(a,a));
+ assert.throws(()=>compare88(next(),a));
+ settings.evidence=a.pair.evidence;
+ assert.throws(()=>compare88(a,next()));
+ settings.evidence='d'.repeat(64);
+ settings.listings[0].settings.analyticsStanza='NONEMPTY';
+ assert.throws(()=>compare88(a,next()));
+});
+
+test('access collection requires the exact APM suites and positive listings, without recovery credit',()=>{
+ const {listings,report,...sampleRecord}=sample()[1];
+ const listing=listings[1];
+ for(const name of ['apm profile access','apm resource webtop','apm url-filter'])listing.namespaces[name]='READABLE';
+ const r={...sampleRecord,purpose:'access-discard',listing,reports:[accessReference(),accessExtrasReference()]};
+ assert.equal(projectAccess88(r,405).batches,8);
+ for(const change of [v=>v.reports.reverse(),v=>v.reports[0].accepted.pop(),v=>v.quarantines=0,
+  v=>v.listing.namespaces['apm url-filter']='UNKNOWN',v=>v.rollbackVerified=true,v=>v.extra=true]){
+  const copy=structuredClone(r);change(copy);
+  assert.throws(()=>projectAccess88(copy,405));
+ }
+});

@@ -5,6 +5,8 @@ import {lstatSync,readFileSync,realpathSync,writeFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 import {join} from 'node:path';
 import {validateListing} from '../test/rc88-settings.mjs';
+import {checkPrerequisites} from '../test/rc88-access-trial.mjs';
+import {accessReference,accessExtrasReference} from '../test/rc88-access.mjs';
 import {singletonReference} from '../test/rc88-singletons.mjs';
 import service from '../test/rc63-live.json' with {type:'json'};
 import inverse from '../test/rc70-live.json' with {type:'json'};
@@ -43,7 +45,28 @@ export function project88(pair,settings,now){
   serviceRecoveryVerified:false,exclusiveWriterProven:false,pair,settings};
 }
 
-export function collect88(root,now=Date.now()){
+// Require two distinct, ordered observations. Compare scopes and outcomes,
+// never infer continuous custody or raw configuration equality between runs.
+export function compare88(first,second){
+ for(const r of [first,second])assert.deepEqual(r,project88(r.pair,r.settings,r.settings.finished));
+ assert.ok(first.settings.finished<second.pair.started);
+ assert.equal(new Set([first,second].flatMap(r=>[r.pair.evidence,r.settings.evidence])).size,4);
+ assert.deepEqual(first.pair.profiles,second.pair.profiles);
+ assert.deepEqual(first.settings.listings,second.settings.listings);
+ return {observations:2,batchesPerRun:second.batches,negativeControlsPerRun:second.negativeControls,
+  recordedAt:second.recordedAt,validationOnly:true,rollbackVerified:false,reentryAuthorized:false,deploymentEnabled:false};
+}
+
+export function projectAccess88(record,now){
+ const window=times(record,now);
+ checkPrerequisites(record.listing);
+ assert.deepEqual(record,{...held,...window,purpose:'access-discard',listing:record.listing,
+  reports:[accessReference(),accessExtrasReference()]});
+ return {...record,recordedAt:new Date(record.finished).toISOString(),
+  batches:record.reports.reduce((n,r)=>n+r.accepted.length,0),serviceRecoveryVerified:false,exclusiveWriterProven:false};
+}
+
+export function collect88(root,now=Date.now(),access=false){
  const secure=st=>assert.ok(st.uid===process.getuid()&&!(st.mode&0o077));
  assert.ok(realpathSync(root)===root&&lstatSync(root).isDirectory());
  secure(lstatSync(root));
@@ -56,6 +79,8 @@ export function collect88(root,now=Date.now()){
   assert.ok(Math.abs(record.finished-st.mtimeMs)<5000);
   return record;
  }
+ if(access===true)return projectAccess88(read('access.json'),now);
+ assert.equal(access,false);
  return project88(read('result.json'),read('settings.json'),now);
 }
 

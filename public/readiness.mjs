@@ -127,6 +127,9 @@ function render(dialog){
   element('p',review88.batches+' batches were validated and discarded. All '+review88.negativeControls+' invalid VLAN controls were rejected. The measured configuration matched before and after each trial.'),
   element('p','The original LTM and network scope matched on both VEs. '+review88.profiles.map(p=>p.modules.toUpperCase().replace(',',' + ')+
    (p.reason==='RAW_MATCH'?' matched the full archived digest.':' differed only in software update status.')).join(' ')),
+  element('h4','Why 74 cases still need review'),
+  element('p','49 cases have a recorded live rollback. In 29, monitor timing, pool capacity or network masks could disrupt traffic. Another 18 leave WAF protection inactive or disabled. Two need a real LDAP bind.'),
+  element('p','Of the other 25, 17 lack readable objects with the original modules. Seven need prior platform settings, leave first-use state or repeat a setting already in effect. One requires vCMP hardware.'),
   element('p','These checks do not prove a committed change can restore service. Both historical incidents remain on hold. See Qualification for the observed object listings.'));
  if(run){
   results.append(element('h3','Earlier MCPD validation on '+run.recordedAt.slice(0,10)+' UTC'));

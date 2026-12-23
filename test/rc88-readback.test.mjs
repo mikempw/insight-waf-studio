@@ -49,7 +49,7 @@ tmsh(){
  '-q -c list sys url-db download-schedule urldb status') echo 'sys url-db download-schedule urldb { status true }';;
  '-q -c list sys provision sslo level') echo 'sys provision sslo { level none }';;
  '-q -c list apm profile access') echo 'Syntax Error: unexpected argument "access"' >&2; return 1;;
- '-q -c list apm aaa ldap') echo 'private-example-value';;
+ '-q -c list apm aaa ldap') echo 'apm aaa ldap /Common/private-example { }';;
  '-q -c list pem policy') echo 'private-permission-denied'; return 1;;
  '-q -c list '*) return 0;;
  *) return 1;;
@@ -100,5 +100,27 @@ test('mismatched initial and final snapshots or provisioning never report unchan
   const {status,stdout}=run('asm,ltm',global+empty,change);
   assert.notEqual(status,0);
   assert.doesNotMatch(stdout,/UNCHANGED/);
+ }
+});
+
+test('namespace success requires empty output or complete expected-family listings',{skip:process.platform!=='linux'},()=>{
+ const kind='apm aaa ldap';
+ const object=kind+' /Common/private-example { }';
+ const nested=kind+' private-second {\n    description "private } { value"\n    pool {\n        child { }\n    }\n}';
+ for(const [reply,expected] of [
+  ['','READABLE'],[object,'READABLE'],[object+'\n'+nested,'READABLE'],
+  ['private-permission-denied','UNKNOWN'],['Syntax Error: unexpected argument "ldap"','UNKNOWN'],
+  ['01070734:3: private failure','UNKNOWN'],['Warning: private output\n'+object,'UNKNOWN'],
+  [object+'\nprivate noise','UNKNOWN'],[object+' trailing','UNKNOWN'],
+  [object.replace('ldap','radius'),'UNKNOWN'],[object+'\n'+object.replace('ldap','radius'),'UNKNOWN'],
+  [kind+' { }','UNKNOWN'],[kind+' private-other {','UNKNOWN'],[object+' }','UNKNOWN'],
+  [nested.replace('    pool {','    Permission denied\n    pool {'),'UNKNOWN'],
+  [nested.replace('private } { value"','private } { value'),'UNKNOWN'],
+  [nested.slice(0,-1),'UNKNOWN']
+ ]){
+  const {status,stdout,binding}=run('asm,ltm',global+empty,s=>
+   s.replace("echo '"+object+"'","printf '%s' '"+reply+"'"));
+  assert.equal(status,0);
+  assert.equal(parseReadback88(stdout,binding).namespaces[kind],expected,reply);
  }
 });

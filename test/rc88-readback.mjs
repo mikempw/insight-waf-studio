@@ -38,19 +38,7 @@ bound(){
  current=$(snapshot </dev/null) || exit 74
  [ "$current" = '${binding.snapshot}' ] || exit 75
 }
-namespace(){
- local marker
- # Consume all output locally. Only an explicit RC.46 syntax error denotes
- # a hidden namespace. Timeouts, denials and other failures are unknown.
- if marker=$(tmsh -q -c "list $1" </dev/null 2>&1 | awk '
-    /^Syntax Error:/{error=1}
-    NR==1 && /^Syntax Error:.*unexpected argument/{hidden=1}
-    END{if(hidden && NR==1) print "HIDDEN";else if(error) print "UNKNOWN"}'); then
-   if [ -z "$marker" ]; then echo READABLE; else echo UNKNOWN; fi
- elif [ "$marker" = HIDDEN ]; then echo HIDDEN
- else echo UNKNOWN
- fi
-}
+${namespaceScript88()}
 prior(){
  local observed
  if observed=$(tmsh -q -c "list $1 $2" </dev/null | awk -v head="$1" -v expected="$3" '
@@ -120,4 +108,51 @@ export function readback(args,binding){
   check(r.status===0);
   return parseReadback88(r.stdout,binding);
  }catch{throw Error('Readback unconfirmed. Preserve both holds.')}
+}
+
+export function namespaceScript88(){
+ return `namespace(){
+ local marker
+ # Consume all output locally. Only an explicit RC.46 syntax error denotes
+ # a hidden namespace. Timeouts, denials and other failures are unknown.
+ # Exit zero alone cannot establish visibility. Consume only complete,
+ # consistently framed objects of this family, or an empty success.
+ if marker=$(tmsh -q -c "list $1" </dev/null 2>&1 | awk -v family="$1" '
+    BEGIN{slash=sprintf("%c",92)}
+    NR==1 && /^Syntax Error:.*unexpected argument/{hidden=1; next}
+    /^[[:space:]]*$/{next}
+    {
+      if(bad) next
+      line=$0
+      if(!depth){
+        if(index(line,family " ")!=1){bad=1; next}
+        line=substr(line,length(family)+2)
+        if(line!~/^[-a-zA-Z0-9_.:%~\\/]+[[:space:]]+[{]/){bad=1; next}
+        line=substr(line,index(line,"{"))
+        objects++
+      }else if(line!~/^[[:space:]]/ && line!~/^[}][[:space:]]*$/){bad=1; next}
+      if(tolower(line)~/^[[:space:]]*(syntax error:|error:|warning:|permission denied|access denied|[a-f0-9]+:[0-9]+:)/){bad=1; next}
+      for(i=1;i<=length(line);i++){
+        ch=substr(line,i,1)
+        if(ch==slash && quoted){i++; continue}
+        if(ch=="\\""){quoted=!quoted; continue}
+        if(quoted) continue
+        if(ch=="{") depth++
+        if(ch=="}"){
+          depth--
+          if(depth<0 || (!depth && substr(line,i+1)~/[^[:space:]]/)){bad=1; break}
+        }
+      }
+      if(quoted || depth>64) bad=1
+    }
+    END{
+      if(hidden && NR==1) print "HIDDEN"
+      else if(!hidden && !bad && !depth && (!NR || objects)) print "READABLE"
+      else print "UNKNOWN"
+    }'); then
+   if [ "$marker" = READABLE ]; then echo READABLE; else echo UNKNOWN; fi
+ elif [ "$marker" = HIDDEN ]; then echo HIDDEN
+ else echo UNKNOWN
+ fi
+}`;
 }

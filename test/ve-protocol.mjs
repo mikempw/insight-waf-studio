@@ -15,6 +15,7 @@ const scopes=[
  ['disposition-rc65','disposition_rc65','Inspect the reserved pair and record an independently signed historical disposition only. No unlock.','disposition65'],
  ['review-rc64','review_rc64','Read-only same-pair qualification review. Grants no device authority.','review64'],
  ['updates-rc74','updates_rc74','Read paired inventory and redacted software update log signals.','updates74'],
+ ['access-rc88','access_rc88','Validate and discard fixed noncredential APM cases on the original secondary VE.','access88'],
  ['settings-rc88','settings_rc88','Check readback on both original VEs. Validate and discard fixed platform batches.','settings88'],
  ['pair-rc88','pair_rc88','Validate and discard fixed pool change and recovery batches on the original two VEs. No commit or reentry.','pair88'],
  ['drift-rc73','drift_rc73','Compare both archived running digests and diagnose software update status drift.','drift73'],
@@ -123,6 +124,11 @@ async function probe(){
  const args=['-T','-F','/dev/null','-oGlobalKnownHostsFile=/dev/null','-oStrictHostKeyChecking=yes','-oUpdateHostKeys=no',
   '-oUserKnownHostsFile='+pins,'-oNumberOfPasswordPrompts=1','-oPreferredAuthentications=keyboard-interactive',
   '--',account+'@'+host];
+ if(operation==='access88'){
+   if(process.argv.length!==10||account!=='root')throw Error();
+   const {accessTrial}=await import('./rc88-access-trial.mjs');
+   return accessTrial(host,pins,process.argv.slice(6,9),process.argv[9],args);
+ }
  if(operation==='settings88'){
    if(process.argv.length!==10||account!=='root')throw Error();
    const {settingsTrial}=await import('./rc88-settings.mjs');
@@ -304,6 +310,12 @@ for await(const line of createInterface({input:process.stdin})){
      console.error(new Date().toISOString(),tool.name,data.result);
      reply({content:[{type:'text',text:JSON.stringify(data)}],isError:fixture?!data.proposalVerified:!['BATCH','PTY','INSPECTED','OBSERVED'].includes(data.result)});
    }catch(error){
+     if(operation==='access88'){
+       console.error(new Date().toISOString(),tool.name,'unconfirmed');
+       const {failureLabel}=await import('./rc88-access-trial.mjs');
+       reply({isError:true,content:[{type:'text',text:failureLabel(error)}]});
+       break;
+     }
      if(operation==='disposition65'){
        reply({isError:true,content:[{type:'text',text:'Disposition unconfirmed. Preserve both holds. Inspect the independent archive and journal before retrying.'}]});
        break;
