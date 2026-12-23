@@ -1,5 +1,6 @@
 """Exercise the public readiness dialog offline against the shipped styles."""
 import os
+import time
 from pathlib import Path
 from urllib.parse import urlparse
 from playwright.sync_api import sync_playwright, expect
@@ -13,10 +14,14 @@ with sync_playwright() as pw:
     page = browser.new_page()
     failures = []
     page.on("pageerror", lambda error: failures.append(str(error)))
+    local = None
 
     def route(request):
         u = urlparse(request.request.url)
-        if u.netloc == "offline.invalid" and u.path == "/":
+        if u.netloc == "offline.invalid" and u.path == "/local-recovery" and local is not None:
+            assert request.request.headers["x-studio-summary"] == "1"
+            request.fulfill(json={"summary": dict(local, at=int(time.time()*1000))})
+        elif u.netloc == "offline.invalid" and u.path == "/":
             request.fulfill(content_type="text/html", body=page_html)
         elif u.netloc == "offline.invalid" and u.path == "/app.mjs":
             request.fulfill(content_type="text/javascript", body=bootstrap)
@@ -61,6 +66,17 @@ with sync_playwright() as pw:
         expect(dialog.locator("ol")).to_be_hidden()
         close.click()
         expect(opener).to_be_focused()
+    page.evaluate("document.documentElement.dataset.localSummary='yes'")
+    for count, expected in [
+        (0, "No incident decision is recorded"),
+        (1, "awaits independent audit"),
+        (2, "could not be checked")
+    ]:
+        local = dict(pending=2, quarantined=2, dispositions=count, busy=False)
+        opener.click()
+        expect(dialog.get_by_role("status")).to_contain_text(expected)
+        expect(dialog).to_contain_text("Production deployment blocked")
+        close.click()
     assert not failures, failures
     browser.close()
 print("Readiness passed on desktop, mobile, narrow and landscape viewports")

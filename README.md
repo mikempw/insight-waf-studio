@@ -1,6 +1,8 @@
-# Insight BIG-IP Studio RC.80
+# Insight BIG-IP Studio RC.81
 
-[RC.80 verification guide](RC80.md) covers the two appliance profiles, exact batch comparisons and the limits of offline rollback. [Current handoff](HANDOFF-RC80.md). [Previous session handoff](HANDOFF-RC79.md) records the prior installation and outstanding release work.
+[RC.81 results and handoff](HANDOFF-RC81.md) covers the new TLS and network checks, local upgrade and remaining release gates. [RC.80 verification guide](RC80.md) describes the earlier paired trials.
+
+In **Configure a BIG-IP**, open the module catalog. Choose **SSL profiles** to create a client or server profile using its built-in parent. Choose **Network → Interface** to create an automatically tagged VLAN on one untagged data port. Confirm that the port is free on your target. These forms do not import private keys or change devices.
 
 Use **Try a lab-tested batch** in Change verification to replay a recorded example. A single command may need other objects to exist first. When available, **How the lab tested this command** shows those setup commands. A different command or target still requires its own verification.
 

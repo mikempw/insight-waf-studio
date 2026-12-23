@@ -1,5 +1,6 @@
 // Public release evidence only. Keep device identifiers and private journal data out of this bundle.
 // The operator snapshot is populated from the locally captured fixed suites.
+export const profileRun={"recordedAt":"2026-12-23T15:08:38.101Z","version":"17.5.1.6","build":"0.0.25","profiles":["asm,ltm","apm,ltm"],"suite":"2b098c6c55f08ffb95aff55585ad661cc42f98ef6f729aa0656be6848d5f1540","acceptedPerProfile":["client/checkpoint","client/checkpoint-cleanup","server/checkpoint","server/checkpoint-cleanup","interface/checkpoint","interface/checkpoint-cleanup","listener/checkpoint","listener/checkpoint-cleanup","self/checkpoint","self/checkpoint-cleanup"],"batches":20,"negativeControls":2,"validationOnly":true,"rollbackVerified":false,"runtimeRestorations":0,"deploymentEnabled":false};
 export const run={
   "recordedAt": "2026-12-23T14:57:12.498Z",
   "version": "17.5.1.6",
@@ -46,7 +47,7 @@ export const run={
   }
 };
 export const snapshot={
- release:'RC.80',status:'BLOCKED',deploymentEnabled:false,version:'17.5.1.6',build:'0.0.25',
+ release:'RC.81',status:'BLOCKED',deploymentEnabled:false,version:'17.5.1.6',build:'0.0.25',
  quarantines:2,dispositions:0,acceptedBatches:96,currentRuntimeRestorations:0,
  failedAttempts:5,attempts:32,establishedSessionsVerified:false,
  profiles:[
@@ -82,10 +83,10 @@ async function recoveryStatus(node){
  try{
   const response=await fetch('/local-recovery',{headers:{'X-Studio-Summary':'1'},cache:'no-store',signal:AbortSignal.timeout(6000)});
   const {summary:r}=await response.json();
-  if(!response.ok||!r)throw Error();
+  if(!response.ok||r?.pending!==2||r.quarantined!==2||![0,1].includes(r.dispositions))throw Error();
   node.textContent='Checked '+new Date(r.at).toLocaleString()+'. The archive matches. '+
    r.pending+' changes remain unresolved, including '+r.quarantined+' devices on hold. '+
-   r.dispositions+' incident decisions are recorded. '+
+   (r.dispositions?'One record covers both incidents and awaits independent audit. ':'No incident decision is recorded. ')+
    (r.busy?'The controller has a reservation. ':'')+
    'Studio cannot confirm that the earlier changes were undone. Offline checks remain available. No devices were contacted.';
  }catch{
@@ -131,9 +132,11 @@ function render(dialog){
  }
  if(run?.editor){
   results.append(element('h4','Offline editor checks'),
-   element('p','Both VEs accepted '+run.editor.acceptedPerProfile.length+' fixed batches each, covering all nine editor operations. The fixtures include dependencies for existing objects.'),
+   element('p','Both VEs accepted '+run.editor.acceptedPerProfile.length+' fixed batches each, covering the original nine editor operations. The fixtures include dependencies for existing objects.'),
    element('p','The lab validated '+run.editor.combinedCleanupPerProfile+' combined cleanup batches per VE. Fixed VLAN tags need separate rollback. No live restoration was performed.'));
  }
+ if(profileRun)results.append(element('h3','Additional TLS and interface checks'),
+   element('p','Both VEs accepted '+profileRun.acceptedPerProfile.length+' batches each with built-in SSL parents, a TLS listener, an untagged VLAN or a self IP. Both fixed-tag controls were rejected as expected. Validation only. No handshakes, traffic or live restores were tested.'));
  const profiles=element('div',null,'rr-profiles');
  s.profiles.forEach((profile,i)=>{
   const card=element('div',null,'rr-card');

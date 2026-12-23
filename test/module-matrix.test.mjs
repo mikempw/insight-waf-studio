@@ -28,7 +28,10 @@ for(const [module,,...tasks] of [...catalog,['dos','Discovered','Configuration c
    assert.ok(queries.includes("check_read "+module+" '"));
    assert.ok(observed.lines.some(line=>line.startsWith('read '+module+' ')));
    for(const task of tasks){
-     const entry=task==='Self IP'?{module,task,object:'/Common/qa_local',value:'/Common/qa_isolated',address:'198.18.77.1/29'}:
+     const entry=task==='Interface'?{module,task,object:'/Common/qa_edge',value:'1.1'}:
+       task==='Client SSL profile'?{module,task,object:'/Common/qa_tls',value:'/Common/clientssl'}:
+       task==='Server SSL profile'?{module,task,object:'/Common/qa_tls',value:'/Common/serverssl'}:
+       task==='Self IP'?{module,task,object:'/Common/qa_local',value:'/Common/qa_isolated',address:'198.18.77.1/29'}:
        plan.changes.find(c=>c.module===module&&c.task===task);
      const adapter=contract(module,task);
      assert.equal(adapter.apply,false);
