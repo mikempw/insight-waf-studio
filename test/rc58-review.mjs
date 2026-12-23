@@ -83,7 +83,7 @@ function inspect(host,socket,script){
  return result.stdout.trim();
 }
 
-export function review(host,pins,sockets,anchor,trial,previous,requalify=false){
+export function review(host,pins,sockets,anchor,trial,previous,requalify=false,serverAuthority){
  const base=userInfo().homedir+'/.local/state/insight-studio/rc57-incidents/';
  const manifest=privateFile(base+'expectations.json');
  assert.ok(digest(anchor)&&sha(manifest)===anchor);
@@ -145,8 +145,9 @@ qm config ${t.id} --current | awk '/^name: /{print $2} /^net0: /{split($2,a,/[=,
   reentryAuthorized:false,deploymentEnabled:false};
  if(requalify){
   assert.equal(historical,true);
-  const assessment=assessRequalification(current,{observation,anchor,incident,observations,previous});
-  assert.ok(assessment.quarantines===2&&assessment.status==='HOLD');
+  const assessment=assessRequalification(current,{observation,anchor,incident,observations,previous},serverAuthority);
+  assert.ok(assessment.quarantines===2&&!assessment.reentryAuthorized&&!assessment.deploymentEnabled);
+  if(!serverAuthority)assert.equal(assessment.status,'HOLD');
   return {...observation,historicalBaselineMatched:true,source:'rc58',assessment};
  }
  return {...observation,decision:incidentReview(observation),

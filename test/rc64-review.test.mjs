@@ -32,7 +32,7 @@ function trial(t){
  const proof={grant,witness,reviewedAt,review};
  const assess=(overrides={})=>assessRequalification(path,context,{
   archive,proof,readTrust:()=>trust,clock:()=>1550,...overrides});
- return {db,path,save,assess,trust,proof,context};
+ return {db,path,save,assess,trust,proof,context,msg};
 }
 
 test('historical disposition and fresh approval are independent and retain both locks',async t=>{
@@ -59,7 +59,7 @@ test('approval never survives revocation, expired lease or signer and scope chan
   assert.equal(assess({readTrust:()=>({...trust,[field]:false})}).status,'HOLD');
  for(const field of ['grant','review','witness'])
   assert.equal(assess({proof:{...proof,[field]:'0'.repeat(128)}}).status,'HOLD');
- for(const patch of [{observer:trust.reviewer},{coordinator:trust.observer},{expires:1550},{since:1401}]){
+ for(const patch of [{revoked:true},{observer:trust.reviewer},{coordinator:trust.observer},{expires:1550},{since:1401}]){
   let reads=0;
   assert.equal(assess({readTrust:()=>++reads===1?trust:{...trust,...patch}}).status,'HOLD');
   assert.equal(reads,2);
@@ -82,4 +82,30 @@ test('changed inventory and contradictory observations cannot pass by reusing pr
  }
  context.observations.reverse();
  assert.equal(assess().status,'HOLD');
+});
+
+test('a late revocation or conflicting authority field cannot survive the archive check',t=>{
+ const {assess,save,trust}=trial(t);
+ save();
+ let reads=0;
+ assert.equal(assess({readTrust:()=>++reads===3?{...trust,exclusive:false}:trust}).status,'HOLD');
+ assert.equal(reads,3);
+ for(const candidate of [Object.create(trust),{...trust,revoked:true},{...trust,allowWrites:true}]){
+  assert.equal(assess({readTrust:()=>candidate}).status,'HOLD');
+ }
+});
+
+test('the authority broker only receives the fixed message under an active verified window',t=>{
+ const {assess,save,trust,proof,msg}=trial(t);
+ const messages=[];
+ const broker={proof:undefined,collectProof:message=>{messages.push(message);return proof}};
+ assert.equal(assess(broker).reason,'MISSING_SIGNED_DISPOSITION');
+ save();
+ assert.equal(assess({...broker,archive:null}).reason,'INVALID_ARCHIVE');
+ assert.equal(assess({...broker,readTrust:()=>({...trust,exclusive:false})}).status,'HOLD');
+ assert.equal(messages.length,0);
+ assert.equal(assess(broker).status,'READY_FOR_INDEPENDENT_REVIEW');
+ assert.deepEqual(messages,[msg]);
+ assert.equal(assess({...broker,clock:(()=>{const times=[1550,2000];return ()=>times.shift()})()}).status,'HOLD');
+ assert.equal(assess({...broker,collectProof:()=>{throw Error('disconnected')}}).status,'HOLD');
 });
