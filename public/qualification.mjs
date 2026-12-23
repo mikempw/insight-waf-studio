@@ -4,9 +4,31 @@ const element=(tag,text)=>{
  el.textContent=text;
  return el;
 };
+// Check the same evidence for row labels, counts, filters and linked fixes.
+// A structural replay can match while the strict rollback gate remains closed.
+function verifiedRollback(row){
+ const checkpoint=row?.checkpoint;
+ return row?.status==='ACCEPTED'&&row.verdict==='PASS'&&row.rollback===1&&
+  row.structural===null&&!row.reviewAction&&row.findings?.length===0&&
+  Number.isSafeInteger(checkpoint?.prefixes)&&checkpoint.prefixes>0&&
+  Number.isSafeInteger(checkpoint.updated)&&checkpoint.updated>=0&&checkpoint.updated<=checkpoint.prefixes;
+}
+function mergeEvidence(row,evidence){
+ const profiles=evidence?.profiles;
+ return row.version==='17.5.1.6'&&row.build==='0.0.25'&&Array.isArray(profiles)&&
+  profiles.length>0&&new Set(profiles).size===profiles.length&&
+  profiles.every(p=>p==='asm,ltm'||p==='apm,ltm')&&profiles.includes(row.modules)===evidence.matching&&
+  evidence.template===(row.reviewAction==='credentials'||row.hiddenNamespace==='apm aaa ldap');
+}
+function linkedCase(rows,source,modules,reference){
+ if(!reference)return null;
+ const matches=rows.filter(r=>r.version===source.version&&r.build===source.build&&r.modules===modules&&
+  r.sources.some(s=>s[1]===reference));
+ return matches.length===1&&matches[0].status==='ACCEPTED'?matches[0]:null;
+}
 function recoveryMethod(row){
  const proof=row.nativeRecovery;
- const modeled=row.verdict==='PASS'&&row.rollback===1&&proof?.method==='live'&&row.checkpoint?.prefixes===proof.objects&&row.structural===null;
+ const modeled=verifiedRollback(row)&&proof?.method==='live'&&row.checkpoint.prefixes===proof.objects;
  if(row.status!=='ACCEPTED'||(!modeled&&(row.verdict!=='REVIEW'||row.rollback))||
     row.sources.every(s=>s[0]==='VCMP')||!Number.isSafeInteger(proof?.objects)||proof.objects<1)return null;
  return ['live','transaction','unchanged','verify-only'].includes(proof.method)?proof.method:null;
@@ -229,7 +251,7 @@ export function dashboard(root,data){
  runtime.append(element('strong','HTTP service recovery on TMOS 17.5.1.6'),
   element('p','An isolated priority change moved traffic from A to B. In a separate test, 16 HTTP 503 responses triggered rollback. Both runs ended with 16 healthy responses from A and an exact configuration match. Startup traffic was mixed before convergence. These tests cover a standalone lab only.'));
  const ve=rows.filter(r=>r.status==='ACCEPTED'&&!r.sources.every(s=>s[0]==='VCMP'));
- const passed=ve.filter(r=>r.verdict==='PASS'&&r.rollback===1).length;
+ const passed=ve.filter(verifiedRollback).length;
  const reviews=element('button','Show VE reviews');
  reviews.type='button';
  reviews.onclick=()=>{
@@ -240,7 +262,7 @@ export function dashboard(root,data){
   render();
  };
  root.replaceChildren(element('h3','Appliance qualification'),
-  element('p','VE scope · '+passed+' of '+ve.length+' accepted cases passed strict offline rollback. '+ve.filter(r=>r.verdict==='REVIEW').length+' need review. Hardware is excluded.'),
+  element('p','VE scope · '+passed+' of '+ve.length+' accepted cases passed strict offline rollback. '+(ve.length-passed)+(ve.length-passed===1?' needs':' need')+' review. Hardware is excluded.'),
   ...journalRecovery(reviews),
   element('p','Recorded lab evidence only. Counts use distinct inputs per build and provisioning. A native acceptance can still require offline review. No deployment authorization.'),
   filter,stats,info,catalog,runtime,list,more);
@@ -248,10 +270,15 @@ export function dashboard(root,data){
  function append(){
   for(const r of results.slice(shown,shown+25)){
    const detail=element('details','');
-   detail.append(element('summary',r.sources[0][2]+' · '+r.status+' / '+(r.verdict??'No replay')),
-    element('p','TMOS '+r.version+' build '+r.build+' · '+r.modules+' · '+(r.rollback?'Offline rollback verified':'Offline rollback unverified')));
+   detail.append(element('summary',r.sources[0][2]+' · '+r.status+' / '+(r.verdict==='PASS'&&!verifiedRollback(r)?'REVIEW':r.verdict??'No replay')),
+    element('p','TMOS '+r.version+' build '+r.build+' · '+r.modules+' · '+(verifiedRollback(r)?'Offline rollback verified':'Offline rollback unverified')));
    if(r.sources.every(s=>s[0]==='VCMP'))detail.append(element('p','Hardware only. Declaration acceptance does not establish guest support on Virtual Edition.'));
-   if(r.validation87){
+   const held=r.status==='ACCEPTED'&&r.verdict==='REVIEW'&&r.rollback===0;
+   const fix=r.correction;
+   const target=held&&r.reviewAction==='alternative'?linkedCase(rows,r,r.modules,fix?.reference):null;
+   const alternative=verifiedRollback(target)&&typeof fix.undo==='string'&&
+    fix.undo.trimEnd().split('\n').length===target.checkpoint.prefixes;
+   if(held&&mergeEvidence(r,r.validation87)){
     const evidence=r.validation87;
     detail.append(element('strong','RC.87 recorded merge check'),
      ...(evidence.original?[element('p','Historical case '+evidence.original+' on '+r.modules+'.')]:[]),
@@ -261,38 +288,34 @@ export function dashboard(root,data){
       (evidence.template?' Customer credentials were not tested.':'')+
       ' This check did not apply the change or prove restoration.'));
    }
-   if(r.validation88&&r.verdict==='REVIEW'&&r.rollback===0){
+   if(held&&r.reviewAction!=='hardware'&&mergeEvidence(r,r.validation88)&&Number.isFinite(Date.parse(r.validation88.recordedAt))){
     const v=r.validation88;
     detail.append(element('strong','RC.88 VE validation'),
      element('p',new Date(v.recordedAt).toLocaleString()+' · MCPD accepted '+(v.template?'a temporary credential template':'this declaration')+
       ' in a merge dry run on '+v.profiles.map(m=>m.toUpperCase().replaceAll(',',' + ')).join(' and ')+'. '+
       (v.matching?'Original provisioning included.':'Different provisioning only. Keep this case on hold.')+
       ' No commit or service test was performed.'));
-    if(v.alternative){
+    if(alternative&&v.alternative){
      const a=v.alternative;
-     const routing=a.counters?'The model found a pool. Rate enforcement requires live counters.':
-      a.flow==='UNRESOLVED_POLICY'?'The routing model could not establish a WAF decision.':
+     const routing=a.flow==='UNRESOLVED_POLICY'?'The routing model could not establish a WAF decision.':
+      a.flow!=='POOL'?'The modeled route is unconfirmed.':
+      a.counters?'The model found a pool. Rate enforcement requires live counters.':
       'The model found a pool. Check actual health transitions and traffic.';
      detail.append(element('strong','Alternative service checks'),
-      element('p',routing+' '+(a.recordedRemoval?'Earlier VE testing confirmed object removal.':'No exact object removal receipt is available.')+
+      element('p',routing+' '+(a.recordedRemoval===true&&recoveryMethod(target)==='live'?'Earlier VE testing confirmed object removal on '+target.modules+'.':'No exact object removal receipt is available.')+
        ' No matching live traffic receipt was found.'),element('p',a.test));
     }
    }
    appendReview(detail,r,rows);
    if(r.findings.length)detail.append(element('p',r.findings.join(' · ')));
-   if(r.reviewAction==='alternative'&&r.verdict==='REVIEW'&&!r.rollback){
-    const fix=r.correction;
-    const target=rows.find(row=>row.version===r.version&&row.build===r.build&&row.modules===r.modules&&
-     row.sources.some(s=>s[1]===fix?.reference)&&row.status==='ACCEPTED'&&row.verdict==='PASS'&&row.rollback===1);
-    if(target){
+   if(alternative){
      const rollback=element('details','');
      rollback.append(element('summary','View alternative rollback'),element('pre',fix.undo));
      detail.append(element('strong','Verified alternative'),element('p',fix.reason),
       element('p','Original setting'),element('code',fix.before),
       element('p','Alternative setting'),element('code',fix.after),
-      element('p',fix.reference+' passed recorded MCPD merge validation and offline rollback with the same build and modules. The original remains under review.'),
+      element('p','Earlier case '+fix.reference+' passed MCPD merge validation on '+target.modules+' and strict offline rollback. The original remains under review.'),
       rollback);
-    }
    }else if(r.reviewAction==='credentials'){
     detail.append(element('strong','A temporary LDAP value was used in the lab'),
      element('p','The placeholder cannot verify a bind. Test authentication and recovery with an isolated directory on an authorized sandbox. Keep credentials out of the configuration editor.'));
@@ -328,7 +351,7 @@ export function dashboard(root,data){
      'Unrelated settings were retained. Drift and missing changes were detected. This offline check cannot authorize deployment.'));
    }
    if(r.structural!==null)detail.append(element('p',r.structural?
-    'The inverse restored the empty lab baseline in the offline model.':
+    'The modeled object structure matched the synthetic baseline after replay. Strict rollback remains unverified. Keep this change on hold.':
     'No command inverse was replayed offline for this object type. Capture the original state and verify a recovery plan on a trusted lab.'));
    for(const reason of r.guidance)detail.append(element('p',reason));
    if(r.hiddenNamespace&&comparison(r,rows)){
@@ -372,18 +395,21 @@ export function dashboard(root,data){
      element('pre',r.baselineControl.undo));
    }
    for(const fix of r.remedies??[]){
+    const corrected=linkedCase(rows,r,fix.modules,fix.target);
+    if(fix.target&&(!corrected||fix.sameContext!==(corrected.modules===r.modules))){
+     detail.append(element('p','Correction evidence is missing or inconsistent. Keep this case under review.'));
+     continue;
+    }
     const title=fix.kind==='DISCARDED'?'Validated transaction, then discarded':
      fix.kind==='LIVE_ONLY'?'Live workspace alternative only':
      fix.sameContext?'Correction accepted under matching conditions':'Correction accepted under different conditions';
     detail.append(element('strong',title),element('p',fix.reason),element('p',fix.reference));
     if(fix.target){
-     detail.append(element('p',fix.modules+' / '+(fix.rollback?'Offline rollback verified':'Offline rollback requires review')));
+     detail.append(element('p',fix.modules+' / '+(fix.rollback===true&&verifiedRollback(corrected)?'Offline rollback verified':'Offline rollback requires review')));
      const action=element('button','View corrected case');
      action.type='button';
      action.onclick=()=>{
-      const target=rows.find(row=>row.sources.some(s=>s[1]===fix.target));
-      if(!target)return;
-      const summary=element('p',[target.sources[0][2],target.version,target.build,target.status,target.verdict,...target.guidance].join(' / '));
+      const summary=element('p',[corrected.sources[0][2],corrected.version,corrected.build,corrected.status,corrected.verdict,...corrected.guidance].join(' / '));
       action.replaceWith(summary);
      };
      detail.append(action);
@@ -403,13 +429,13 @@ export function dashboard(root,data){
   const action=actions.get(actionFilter.value);
   results=rows.filter(r=>(!action||r.reviewAction===action)&&(!method||(method==='hidden'?!!r.hiddenNamespace:(r.platformExercise?.outcome??recoveryMethod(r))===method))&&(!platform.selectedIndex||
     r.sources.every(s=>s[0]==='VCMP')===(platform.selectedIndex===2))&&(!scope.selectedIndex||r.sources.some(s=>s[0]===scope.value))&&
-   [true,r.status==='ACCEPTED'&&r.verdict==='REVIEW',r.rollback===1,r.status.endsWith('REJECTED'),
+   [true,r.status==='ACCEPTED'&&!verifiedRollback(r),verifiedRollback(r),r.status.endsWith('REJECTED'),
     r.status.endsWith('WARNING')||r.status==='INCONCLUSIVE',r.structural===true,r.structural===false,
     !!r.checkpoint,!!r.checkpoint&&r.verdict==='REVIEW'][state.selectedIndex]&&
    (!term||JSON.stringify(r).toLowerCase().includes(term)));
   stats.replaceChildren();
-  for(const [name,test] of [['Native accepts',r=>r.status==='ACCEPTED'],['Offline rollback',r=>r.rollback],
-   ['Accepted under review',r=>r.status==='ACCEPTED'&&r.verdict==='REVIEW'],['Rejected',r=>r.status.endsWith('REJECTED')]]){
+  for(const [name,test] of [['Native accepts',r=>r.status==='ACCEPTED'],['Offline rollback',verifiedRollback],
+   ['Accepted under review',r=>r.status==='ACCEPTED'&&!verifiedRollback(r)],['Rejected',r=>r.status.endsWith('REJECTED')]]){
    const box=element('div',name);
    box.prepend(element('strong',String(results.filter(test).length)));
    stats.append(box);
