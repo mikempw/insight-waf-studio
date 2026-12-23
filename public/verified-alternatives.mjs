@@ -95,6 +95,26 @@ function coversCreates(tx,commands){
   changes.every(c=>c?.action==='create'&&commands.has('delete '+c.object));
 }
 
+// All reviewed controls create a single listener backed by the same two
+// configured addresses. These are declaration checks with no request sample.
+// Do not offer the control if the worker's impact or rollback reports disagree.
+function serviceMatches(tx,candidate){
+ const r=tx.change_report,impact=tx.virtual_impact;
+ const listener=impact?.servers?.[0],pool=r.pools?.[0],undo=r.rollback;
+ const destination=candidate.match(/ destination (\/Common\/198\.51\.100\.91:(?:80|443)) /)?.[1];
+ return r.status==='PASS'&&r.forward_status==='PASS'&&r.strict===true&&r.target===version&&
+  r.coverage_gaps===0&&r.finding_count===0&&r.factors?.length===1&&r.factors[0]?.code==='UNTESTED'&&
+  r.impact?.untested_virtuals===1&&r.impact.virtual_count===1&&r.impact.virtuals?.[0]===listener?.object&&
+  r.traffic?.flow===null&&r.traffic.suite===null&&r.traffic.rollback_matches===null&&
+  impact?.count===1&&impact.truncated===false&&impact.servers?.length===1&&
+  listener?.action==='create'&&listener.object==='ltm virtual /Common/qa_service'&&
+  !!destination&&listener.after?.destination===destination&&listener.after.pool==='/Common/qa_pool'&&
+  r.pools?.length===1&&pool?.pool===listener.after.pool&&pool.after?.addresses===2&&
+  pool.after.disabled===0&&pool.after.unresolved===0&&undo?.generated==='PASS'&&
+  undo.manual==='NOT_REQUESTED'&&undo.gate?.source==='generated'&&undo.gate.required===true&&
+  undo.gate.status==='VERIFIED'&&undo.gate.verified===true;
+}
+
 function behaviorCheck(findings,candidate){
  if(findings.includes('MONITOR_ZERO'))
    return 'Take a test member offline and restore it. Measure the time to detect failure and recovery with the new monitor timing.';
@@ -140,10 +160,10 @@ export async function verifiedAlternative(text,result,verify){
  if(check?.target_version!==version||check.change_report?.decision!=='REVIEW'||check.findings?.length!==0||
     check.finding_count!==0||check.change_report.sha256?.network!==null||
     check.manual_rollback?.status!=='NOT_REQUESTED'||check.generated_rollback?.command_count!==commands.size||
-    !coversCreates(check,commands)||!await boundMergeRecovery(check,baseline,candidate)||
+    !coversCreates(check,commands)||!serviceMatches(check,candidate)||!await boundMergeRecovery(check,baseline,candidate)||
     check.generated_rollback.script!==undo)return null;
  return {source,destination,before,after,reason,candidate,undo,objectCount:commands.size,
-   behavior:behaviorCheck(held.findings,candidate)};
+   behavior:'No traffic was tested by this merge. '+behaviorCheck(held.findings,candidate)};
 }
 
 // Shared lines keep the 47 read-only synthetic examples byte-identical
