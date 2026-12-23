@@ -19,7 +19,7 @@ export const run={
   "deploymentEnabled": false
 };
 export const snapshot={
- release:'RC.77',status:'BLOCKED',deploymentEnabled:false,version:'17.5.1.6',build:'0.0.25',
+ release:'RC.78',status:'BLOCKED',deploymentEnabled:false,version:'17.5.1.6',build:'0.0.25',
  quarantines:2,dispositions:0,acceptedBatches:96,currentRuntimeRestorations:0,
  failedAttempts:5,attempts:32,establishedSessionsVerified:false,
  profiles:[

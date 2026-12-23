@@ -28,20 +28,23 @@ with tempfile.TemporaryDirectory() as tmp,sync_playwright() as pw:
   coverage=p.evaluate(Path('test/module-browser.js').read_text())
   print('Browser task matrix',coverage)
   assert coverage==dict(held=70,modeled=9,handoffs=1),coverage
-  click('configure')
+  click('allModules')
   def flow(name):p.locator('#changeFlow').get_by_role('button',name=name,exact=True).click()
   def field(name,value):p.locator('#flowContent').get_by_role('textbox',name=name).fill(value)
   p.locator('#flowContent button').filter(has_text='LTM ·').first.click()
   field('Virtual server','/Common/shop');field('New default pool','/Common/green')
   flow('Add to change plan');flow('Continue to dry run');flow('Choose targets');flow('Repository');flow('Review plan')
-  flow('Open verifier');assert p.input_value('#vBatch')=='modify ltm virtual /Common/shop pool /Common/green'
-  click('vClear');click('verifyClose')
-  click('configure');flow('Modules')
+  assert p.inner_text('#flowContent > pre')=='modify ltm virtual /Common/shop pool /Common/green'
+  assert p.is_visible('#planFile')
+  flow('Verify offline');assert 'Choose bigip.conf' in p.inner_text('#flowError')
+  flow('Edit modules')
   p.locator('#flowContent button').filter(has_text='APM ·').first.click()
   field('Object or service','/Common/access');field('Desired change','Update profile')
   flow('Add to change plan');flow('Continue to dry run');flow('Choose targets');flow('Repository')
   field('Repository URL','https://git.example/team/config')
-  flow('Review plan');assert p.get_by_text('Open verifier',exact=True).count()==0
+  flow('Review plan')
+  assert p.locator('#changeFlow').get_by_role('button',name='Verify offline',exact=True).count()==0 and p.locator('#planFile').count()==0
+  p.locator('#flowContent summary').filter(has_text='Plan JSON').click()
   with p.expect_download() as d:flow('Export plan')
   plan=json.loads(d.value.path().read_text())
   assert plan['status']=='BLOCKED' and len(plan['changes'])==2 and plan['rollbackRequired'] and plan['repository']['provider']=='GitHub'
@@ -66,30 +69,37 @@ with tempfile.TemporaryDirectory() as tmp,sync_playwright() as pw:
    for section in ['Config','Policy','Undo','Review','Lab']:
     tab(section)
     assert p.eval_on_selector('#verifyDialog','d=>d.scrollWidth<=d.clientWidth+1'),(w,section)
-  click('verifyClose');click('configure')
+  click('verifyClose');click('allModules')
   p.locator('#flowContent button').filter(has_text='LTM \u00b7').first.click()
   p.locator('#flowContent select').first.select_option('Node connection limit')
   field('Node','/Common/n');field('Connection limit','11')
   flow('Back');flow('Resume unfinished edit');flow('Add to change plan')
   flow('Continue to dry run');flow('Choose targets');flow('Repository');flow('Review plan')
-  flow('Open verifier')
   baseline=b'#TMSH-VERSION: 17.5.1.6\nltm node /Common/n {\n address 192.0.2.11\n connection-limit 10\n}\nltm pool /Common/blue {\n members { /Common/n:8080 { address 192.0.2.11 } }\n monitor /Common/tcp\n}\n'
-  p.set_input_files('#vFile',dict(name='base.conf',mimeType='text/plain',buffer=baseline))
-  p.wait_for_selector('#vRun:enabled');run();click('verifyClose');click('configure')
-  flow('Review rollback')
+  p.set_input_files('#planFile',dict(name='base.conf',mimeType='text/plain',buffer=baseline))
+  flow('Verify offline')
+  p.locator('#changeFlow').get_by_role('button',name='Approval',exact=True).wait_for()
+  flow('Back');flow('Review rollback')
   assert 'connection-limit 10' in p.inner_text('#flowContent'),p.inner_text('#flowContent')
-  assert p.inner_text('#vRisk')=='No block'
+  assert 'Offline simulation only' in p.inner_text('#flowContent')
+  with p.expect_download() as d:flow('Save verification report')
+  report=json.loads(d.value.path().read_text())
+  assert report['tx']['change_report']['decision']=='READY_FOR_REVIEW'
+  assert report['tx']['generated_rollback']['matches_baseline'] and report['device'] is None
   flow('Approval')
+  p.locator('#flowContent summary').filter(has_text='Commands and verification hashes').click()
   with p.expect_download() as d:flow('Export for signed review')
   signing=json.loads(d.value.path().read_text())
   assert signing['rollbackRequired'] and not signing['deploymentEnabled']
   assert signing['changes'][0]['command']=='modify ltm node /Common/n connection-limit 11'
   flow('Approve simulation')
   assert p.get_by_role('button',name='Execute changes').is_disabled()
-  flow('Modules');flow('Continue to dry run');flow('Choose targets')
+  flow('Back');flow('Back');flow('Back');flow('Edit modules');flow('Continue to dry run');flow('Choose targets')
   field('Planned device names','test-scope')
-  flow('Repository');flow('Review plan');flow('Review rollback')
-  assert 'Approval blocked' in p.inner_text('#flowContent')
+  flow('Repository');flow('Review plan')
+  assert p.get_by_text('Review rollback',exact=True).count()==0
+  assert p.get_by_role('button',name='Approval',exact=True).count()==0
+  assert p.locator('#changeFlow').get_by_role('button',name='Verify offline',exact=True).is_visible()
   flow('Clear plan');click('openVerify');click('vClear')
   assert not calls,calls
   tab('Lab');click('vInspect');p.fill('#token',token);click('connect')

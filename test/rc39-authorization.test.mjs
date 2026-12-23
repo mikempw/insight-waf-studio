@@ -115,7 +115,7 @@ test('wizard simulation sign-off does not carry over to fresh or missing evidenc
  const nodes=new Map();
  const el=(tag,textContent='')=>({tag,textContent,children:[],append(...xs){this.children.push(...xs)},
    replaceChildren(...xs){this.children=xs},get childElementCount(){return this.children.length},
-   setAttribute(name,value){this[name]=value},focus(){},close(){this.open=false},showModal(){this.open=true}});
+   setAttribute(name,value){this[name]=value},removeAttribute(name){delete this[name]},focus(){},close(){this.open=false},showModal(){this.open=true}});
  const $=id=>{if(!nodes.has(id))nodes.set(id,el('div'));return nodes.get(id)};
  globalThis.window={addEventListener(){}};
  globalThis.Option=class {};
@@ -140,16 +140,16 @@ test('wizard simulation sign-off does not carry over to fresh or missing evidenc
    button(name).onclick();
    assert.equal($('flowError').textContent,'');
  }
- assert.match(content()[0].textContent,/Simulation reviewed/);
+ assert.equal($('flowHeading').textContent,'Simulation complete');
  assert.equal(button('Execute changes').disabled,true);
  const reopen=()=>{$('flowClose').onclick();$('configure').onclick()};
  evidence=structuredClone(evidence);
  reopen();
- assert.match(content()[0].textContent,/Review this revision again/);
+ assert.equal($('flowHeading').textContent,'Review this revision again');
  assert.equal(button('Execute changes').disabled,true);
  evidence=null;
  reopen();
  assert.match(content()[0].textContent,/Approval blocked/);
- assert.ok(button('Return to review'));
+ assert.ok(button('Edit modules'));
  assert.equal(button('Execute changes'),undefined);
 });

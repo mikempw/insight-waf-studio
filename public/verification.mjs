@@ -60,7 +60,7 @@ export function verification({$,work,api,secured,host,download}){
     $('vSend').disabled=!!(busy||!snapshot||!report?.sendable||$('vIP').value!==host()||Date.now()>=snapshot.expires);
   }
   function invalidate(){
-    generation++;report=null;
+    generation++;report=null;text('vInputError','');
     $('vSave').disabled=$('vSaveUndo').disabled=$('vSavePolicy').disabled=true;
     $('vItems').replaceChildren();$('vSendBox').hidden=true;$('vIP').value='';
     for(const id of ['vScript','vPayload','vResult'])text(id,'');
@@ -116,6 +116,17 @@ export function verification({$,work,api,secured,host,download}){
     $('vSave').disabled=false;
   }
   async function run(){
+    const missing=!base&&!commands.value.trim()&&!planView&&!state().doc?'Choose a configuration and enter the proposed commands, or select Try example.':
+      (!base&&commands.value.trim())?'Choose the original bigip.conf file. Your proposed commands are already here.':
+      base&&!commands.value.trim()?'Enter the proposed TMSH commands.':'';
+    if(missing){
+      pane('vConfig');
+      mark('vState','Input needed','bad');
+      text('vInputError',missing);
+      const input=base?commands:$('vFile');
+      input.focus();input.scrollIntoView({block:'center'});
+      return;
+    }
     invalidate();const token=generation;lock(true);
     try{
       const {doc,original}=planView?{}:state();
@@ -249,7 +260,20 @@ export function verification({$,work,api,secured,host,download}){
   dialog.oncancel=e=>{if(busy)e.preventDefault()};
   for(const b of dialog.querySelectorAll('[data-v]'))b.onclick=()=>pane(b.dataset.v);
   window.addEventListener('beforeunload',e=>{if(busy||reading||commands.value.trim()){e.preventDefault();e.returnValue=true}});
-  reset();return {invalidate,clear,openPlan:()=>open(true),detachPlan(){staged=null},evidence(batch,revision){
+  async function checkPlan(file,proposal){
+    if(!file?.size||file.size>33554432)throw Error('Choose a nonempty bigip.conf up to 32 MiB.');
+    let original;
+    try{original=new TextDecoder('utf-8',{fatal:true}).decode(await file.arrayBuffer())}
+    catch{throw Error('Choose a readable UTF-8 bigip.conf file.')}
+    const inventory=await inspect(0,original,'');
+    if(inventory.status!=='LOADED'||!inventory.baseline_objects)
+      throw Error('This file has no readable BIG-IP objects. Choose the original bigip.conf, not a policy or plan export.');
+    const tx=await inspect(7,original,proposal);
+    if(generatedRecovery(tx)&&!await boundRecovery(tx,original,proposal))
+      throw Error('Could not confirm the exact rollback for this file. Use localhost or HTTPS and retry.');
+    return {tx,waf:null,recovery:null,device:null};
+  }
+  reset();return {invalidate,clear,checkPlan,openPlan:()=>open(true),detachPlan(){staged=null},evidence(batch,revision){
     return !busy&&!reading&&report&&staged?.result===report&&commands.value===batch&&staged.batch===batch&&staged.revision===revision?report:null;
   },stage(batch,revision){
     if(commands.value!==batch&&commands.value&&!confirm('Replace the current verifier batch?'))return false;

@@ -384,7 +384,7 @@
   <div id="flowContent"></div><p id="flowError" role="alert"></p><div class="actions" id="flowButtons"></div>
 </dialog>
 <dialog id="verifyDialog" aria-labelledby="verifyTitle">
-  <div class="bar"><div><small>BIG-IP STUDIO &nbsp; / &nbsp; RC.77</small><h2 id="verifyTitle">Change verification</h2></div>
+  <div class="bar"><div><small>BIG-IP STUDIO &nbsp; / &nbsp; RC.78</small><h2 id="verifyTitle">Change verification</h2></div>
     <button class="spacer" id="verifyClose">Back to Studio</button></div>
   <div class="vbody">
     <div class="vmain">
@@ -395,6 +395,7 @@
       <div id="vQualification" hidden></div>
       <div id="vConfig">
         <p id="vScope" hidden></p><h3>TMSH transaction</h3><p id="vInstructions">Load a local bigip.conf and paste the whole batch. Checks run in this browser.</p>
+        <p id="vInputError" class="bad" role="alert"></p>
         <label>Configuration file<input id="vFile" type="file"></label>
         <div class="actions"><span id="vBaseline">No baseline selected</span><button id="vSample">Try example</button></div>
         <div id="vSuggestion" hidden><label>Existing lab pool<select id="vPool"></select></label><button id="vPropose">Draft monitor test</button><p>Drafts a single change to the HTTP monitor. If that is already set, try TCP. Review the generated inverse before validation. Nothing is sent automatically.</p></div>

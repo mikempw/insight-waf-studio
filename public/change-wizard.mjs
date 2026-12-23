@@ -241,7 +241,7 @@ export function gitSettings(provider,url,branch,directory,approval,authenticatio
 function simulationReview(evidence,model,count){
  const {tx,waf,recovery,device}=evidence||{};
  const block=message=>({ready:false,message:'Approval blocked. '+message});
- if(!tx)return block('Open the verifier, load a current baseline and run the entire plan for this revision.');
+ if(!tx)return block('Choose bigip.conf on the Verify step and run the current plan.');
  const failure=tx.findings?.find(f=>['FAIL','ERROR'].includes(f.level));
  if(['FAIL','ERROR'].includes(tx.forward_status??tx.status)){
    const detail=failure?' '+failure.code+(failure.line?' at line '+failure.line:'')+'. '+failure.message:'';
@@ -252,9 +252,9 @@ function simulationReview(evidence,model,count){
  if(!generatedRecovery(tx))
    return block('Rollback is unverified. Load the original configuration with all dependencies. Revise the change until the inverse restores that baseline.');
  if(tx.status!=='PASS'||tx.staged_count!==count||tx.change_report?.decision!=='READY_FOR_REVIEW')
-   return block('Check coverage, risk findings and the number of staged changes in the verifier. Resolve every hold and rerun the complete plan.');
+   return block('Rollback passed, but this plan needs review. Check the findings below, revise the affected objects and verify again.');
  if(!device&&model==='Offline only')
-   return {ready:true,message:'Offline simulation only. The inverse restored the model. No MCPD validation ran and deployment is disabled.'};
+   return {ready:true,message:'Offline simulation only. The rollback restored the original objects in the model. No device was changed.'};
  if(device?.native==='NATIVE_NONZERO'&&/^[a-f0-9]{8}$/i.test(device.messageId))
    return block('The VE rejected this change (MCPD '+device.messageId+'). Review the affected objects and dependencies, correct the batch and inspect the VE again.');
  const hashes=tx.change_report.sha256;
@@ -271,10 +271,21 @@ function simulationReview(evidence,model,count){
 
 export function changeWizard({$,el,work,verifier,download}){
  const dialog=$('changeFlow'),content=$('flowContent'),buttons=$('flowButtons');
- const stages=['Modules','Configure','Dry run','Targets','Repository','Review','Rollback','Approval','Execution'];
+ const stages=['Modules','Configure','Dry run','Targets','Repository','Verify','Rollback','Approval','Status'];
  let strategy=strategies[0],directory='plans',authentication='Credential helper',approval='One reviewer',approved=null;
  let step=0,edits=[],levels=new Map(),current=null,targets='',url='',provider='GitHub',branch='main',model='Offline only';
  let simple=true,goal='',quick=[],drafts={};
+ let baseline=null,checked=null,checking=false,practice=false;
+ const planFile=el('input');planFile.type='file';planFile.id='planFile';
+ function discardCheck(){checked=null;approved=null}
+ function offlineEvidence(revision){
+   return checked?.file===baseline&&checked?.revision===revision?checked.result:null;
+ }
+ function selectBaseline(file){
+   practice=false;baseline=file;if(!file)planFile.value='';
+   discardCheck();
+ }
+
  function updateLauncher(){
    const label=$('setupLabel');
    if(!label)return;
@@ -296,10 +307,13 @@ export function changeWizard({$,el,work,verifier,download}){
    input.autocomplete='off';input.maxLength=300;input.value=value;input.placeholder=placeholder;
    input.oninput=()=>update(input.value.trim());l.append(input);content.append(l);return input;
  }
- function go(n){step=n;draw()}
+ function go(n){
+   if(n===0&&practice)selectBaseline(null);
+   step=n;draw();
+ }
  function next(label,act=()=>go(step+1)){buttons.append(btn(label,act,true))}
  function clear(){
-   verifier.detachPlan();
+   verifier.detachPlan();selectBaseline(null);
    strategy=strategies[0];directory='plans';authentication='Credential helper';approval='One reviewer';approved=null;
    edits=[];current=null;levels=new Map();step=0;simple=true;goal='';quick=[];drafts={};targets=url='';branch='main';provider='GitHub';model='Offline only';
    dialog.close();content.replaceChildren();buttons.replaceChildren();updateLauncher();
@@ -318,6 +332,10 @@ export function changeWizard({$,el,work,verifier,download}){
    const heading=$('flowHeading');
    heading.textContent=['What are you configuring?',current?.label||'Configure','How should we test the change?','Which devices are in scope?','Where should the plan go?','Review your change plan','Check restoration and impact','Review simulation','Execution status'][step];
    const note=t=>content.append(el('p',t));
+   if(practice){
+     const notice=el('p','Practice only. This example uses a sample node with a current connection limit of 20. Your BIG-IP configuration is not involved.');
+     notice.className='practiceNotice';content.append(notice);
+   }
    const browse=()=>{simple=false;goal='';quick=[];go(0)};
    const advanced=()=>{
      edits=quick;quick=[];approved=null;delete drafts[goal];browse();
@@ -334,6 +352,16 @@ export function changeWizard({$,el,work,verifier,download}){
      const more=btn('',browse);
      more.append(el('strong','Browse all modules'),el('span','Combine changes, plan DNS, firewall or access policies, and choose targets or Git.'));
      list.append(more);content.append(list);
+     if(!Object.keys(drafts).length&&!baseline){
+       const demo=el('div');demo.className='practiceChoice';
+       demo.append(el('span','No configuration file handy? Walk through a sample node change.'),btn('Try a sample change',()=>{
+         const file=new File(['#TMSH-VERSION: 17.5.1.6\nltm node /Common/example-node { address 192.0.2.20 connection-limit 20 }\n'],'sample-bigip.conf',{type:'text/plain'});
+         const data=new DataTransfer();data.items.add(file);planFile.files=data.files;
+         selectBaseline(file);practice=true;
+         drafts.limit={name:'example-node',limit:'50'};choose('limit');
+       }));
+       content.append(demo);
+     }
 
    }else if(simple&&step===1){
      const data=drafts[goal];
@@ -488,9 +516,13 @@ export function changeWizard({$,el,work,verifier,download}){
      const plan={schema:'studio/change-plan-v2',status:holds.length?'BLOCKED':'UNVERIFIED',rollbackRequired:true,
        strategy,mode:model,targets:targets.split(',').map(x=>x.trim()).filter(Boolean),
        repository:gitSettings(provider,url,branch,directory,approval,authentication),changes,holds,rollbackOrder,deploymentEnabled:false};
+     if(practice)plan.sampleOnly=true;
      plan.rollout=rollout(strategy,plan.targets);
      const revision=JSON.stringify(plan);
-     const evidence=!holds.length&&verifier.evidence(batch,revision);
+     const offline=model==='Offline only';
+   if(checked&&checked.revision!==revision)discardCheck();
+   const getEvidence=()=>offlineEvidence(revision)||verifier.evidence(batch,revision);
+   const evidence=!holds.length&&getEvidence();
      const tx=evidence?.tx;
      const {ready,message}=simulationReview(evidence,model,changes.length);
      if(!holds.length&&(step!==5||tx)&&(step!==8||!ready)){
@@ -500,8 +532,9 @@ export function changeWizard({$,el,work,verifier,download}){
        content.append(status);
      }
      if(step===5){
-       if(simple)note('Offline only. No device will be contacted. Check these objects in creation order.');
-       if(!tx&&!simple)note(holds.length?'Combined plan blocked. Resolve each item before verification.':'Check the proposed order, then load a baseline in the verifier. Return here after running the entire batch.');
+       heading.textContent=holds.length?'Resolve plan issues':offline?'Review and verify your change':'Review before trusted verification';
+       if(!holds.length)note(offline?'Check the proposed changes below. Studio will test them against a local file without contacting a device.':'Confirm the proposed changes, then inspect the configured lab device.');
+       if(holds.length)note('Edit the plan to resolve these issues before verification.');
        for(const reason of holds)note(reason);
        if(plan.rollout.waves.length){
          note('Proposed sequence only. No target has been contacted.');
@@ -529,46 +562,136 @@ export function changeWizard({$,el,work,verifier,download}){
          }else content.append(el('pre',batch));
        }
        const details=el('details');details.append(el('summary','Plan JSON'),el('pre',JSON.stringify(plan,null,2)));content.append(details);
-       buttons.append(btn('Export plan',()=>download('bigip-change-plan.json',JSON.stringify(plan,null,2))));
-       if(!holds.length){
-         buttons.append(btn(simple?'Verify against a configuration':'Open verifier',()=>{
+       details.append(btn('Export plan',()=>download('bigip-change-plan.json',JSON.stringify(plan,null,2))));
+       if(!holds.length&&offline){
+         const area=el('section');area.className='planVerify';
+         const picker=planFile;picker.removeAttribute('aria-invalid');
+         const label=el('label',baseline?'Replace configuration file':'Original BIG-IP configuration');
+         label.htmlFor=picker.id;
+         const hint=el('p',baseline?'Ready to check '+baseline.name+'.':'Choose bigip.conf from the device you plan to change. Studio needs its current objects to test the change and generate the undo commands.');
+         hint.id='planHint';picker.setAttribute('aria-describedby',hint.id);
+         area.append(label,hint,picker,el('small','Processed in this tab only. Maximum file size 32 MiB.'));
+         content.append(area);
+         picker.onchange=()=>{
+           if(!picker.files.length)return;
+           selectBaseline(picker.files[0]);draw();
+           $('flowButtons').querySelector('.primary')?.focus();
+         };
+         if(baseline)area.append(btn('Remove file',()=>{selectBaseline(null);draw()}));
+         const check=async()=>{
+           if(!baseline){
+             $('flowError').textContent='Choose bigip.conf above to verify this plan. The commands are already prepared.';
+             picker.setAttribute('aria-invalid','true');picker.focus();picker.scrollIntoView({block:'center'});
+             return;
+           }
+           if(checking)return;
+           checking=true;discardCheck();
+           const status=el('p','Checking configuration and rollback...');
+           status.setAttribute('role','status');area.append(status);
+           const controls=[...dialog.querySelectorAll('button,input')].filter(b=>!b.disabled);
+           for(const b of controls)b.disabled=true;
+           try{
+             const file=baseline;
+             const result=await verifier.checkPlan(file,batch);
+             if(practice)result.sampleOnly=true;
+             if(file!==baseline||!dialog.open||step!==5)return;
+             checked={file,revision,result};
+             if(generatedRecovery(result.tx))go(6);
+             else draw();
+           }catch(error){
+             $('flowError').textContent=error.message;
+             picker.setAttribute('aria-invalid','true');picker.focus();
+           }finally{
+             checking=false;status.remove();
+             for(const b of controls)b.disabled=false;
+           }
+         };
+         if(generatedRecovery(tx))next('Review rollback',()=>go(6));
+         else next('Verify offline',check);
+         if(tx&&!generatedRecovery(tx)){
+           for(const finding of (tx.findings||[]).slice(0,4))note([finding.code,finding.message,finding.remediation].filter(Boolean).join(' '));
+         }
+       }else if(!holds.length){
+         buttons.append(btn('Check on trusted VE',()=>{
            if(!verifier.stage(batch,revision))return;
            dialog.close();verifier.openPlan();
            const verify=$('verifyDialog');
-           verify.addEventListener('close',()=>{if(step===5&&!dialog.open){draw();dialog.showModal()}},{once:true});
+           verify.addEventListener('close',()=>{
+             if(step===5&&!dialog.open){
+               if(generatedRecovery(verifier.evidence(batch,revision)?.tx))step=6;
+               draw();dialog.showModal();
+             }
+           },{once:true});
          },!tx));
-         if(!simple||tx)next('Review rollback');
+         if(generatedRecovery(tx))next('Review rollback',()=>go(6));
        }
-       buttons.append(simple?btn('Customize in advanced mode',advanced):btn('Modules',()=>go(0)));
+       if(simple&&!practice)buttons.append(btn('Customize in advanced mode',advanced));
+       else if(!simple)buttons.append(btn('Edit modules',()=>go(0)));
      }else if(step===6||!ready){
-       if(ready)note('Review the generated inverse below.');
-       note('Recovery order: '+rollbackOrder.join(' → '));
-       if(tx)content.append(el('pre',JSON.stringify({status:tx.status,impact:tx.changes,risk:tx.change_report?.factors,rollback:tx.rollback_gate},null,2)),
-         el('pre',tx.generated_rollback?.script||'No reverse script'));
+       if(generatedRecovery(tx)){
+         heading.textContent='Review the verified rollback';
+         if(!ready)note('The offline model restored the original objects. The remaining checks below still block approval.');
+         if(offline&&baseline)note('Configuration checked against '+baseline.name+'.');
+       }
+       if(!ready&&tx?.change_report?.factors?.length){
+         const fixes={
+           SINGLE_BACKEND:'Review redundancy and add a healthy alternative pool member before relying on this service.',
+           UNTESTED:'Include representative requests for the affected virtual servers in the traffic tests.',
+           POOL_SWITCH:'Confirm the destination pool has healthy members and the expected monitor.'
+         };
+         const findings=el('section');findings.className='planFindings';
+         findings.append(el('h3','What needs review'));
+         for(const f of tx.change_report.factors){
+           findings.append(el('strong',f.code),el('p',[f.reason,fixes[f.code]].filter(Boolean).join(' ')));
+         }
+         content.append(findings);
+       }
+       if(rollbackOrder.length>1)note('Restore in this order: '+[...changes].reverse().map(x=>x.object).join(' \u2192 '));
+       if(generatedRecovery(tx)){
+         content.append(el('pre',tx.generated_rollback.script),btn('Save rollback commands',()=>download('rollback.tmsh',tx.generated_rollback.script,'text/plain')));
+         const impact=el('details');
+         impact.append(el('summary','Changes and risk details'),el('pre',JSON.stringify({impact:tx.changes,risk:tx.change_report?.factors,rollback:tx.rollback_gate},null,2)));
+         content.append(impact,btn('Save verification report',()=>download('change-review.json',JSON.stringify(evidence,null,2))));
+         for(const finding of (tx.findings||[]).slice(0,4))note([finding.code,finding.message,finding.remediation].filter(Boolean).join(' '));
+       }
        if(ready)next('Approval');
-       else next('Return to review',()=>go(5));
+       else next(simple?'Edit change':'Edit modules',()=>go(simple?1:0));
      }else if(step===7){
        if(plan.repository?.approval==='Two reviewers'){
          note('The exported plan requires two independent signed reviews in order. The first approval leaves the request pending. A rejection ends that receipt chain.');
        }
-       note('Local simulation sign-off only. To request a separate signed review, export this revision and run review-plan.mjs with the original and fresh baselines. A signed receipt cannot enable deployment.');
-       buttons.append(btn('Export for signed review',()=>download('bigip-change-plan.json',JSON.stringify(plan,null,2))));
+       heading.textContent='Approve the simulation?';
+       note('This sign-off stays in this tab. It records your review of the simulated change and rollback. It does not deploy anything.');
+       for(const x of changes){
+         const row=el('div');row.className='planRow dependencyRow';
+         row.append(el('strong',x.task),el('span',x.object));content.append(row);
+       }
+       const technical=el('details');
+       technical.append(el('summary','Commands and verification hashes'),el('pre',batch),el('pre',JSON.stringify(tx.change_report.sha256,null,2)));
+       content.append(technical);
+       if(!practice)technical.append(btn('Export for signed review',()=>download('bigip-change-plan.json',JSON.stringify(plan,null,2))));
        note(strategy+' · '+(targets||'Local model')+' · '+(url?approval:'Local review'));
-       content.append(el('pre',batch),el('pre',JSON.stringify(tx.change_report.sha256,null,2)));
+
        next('Approve simulation',()=>{
-         const current=verifier.evidence(batch,revision);
+         const current=getEvidence();
          if(current!==evidence||!simulationReview(current,model,changes.length).ready){
            approved=null;go(6);return;
          }
          approved=evidence;go(8);
        });
      }else{
-       note(approved===evidence?'Simulation reviewed. No deployment performed.':'Review this revision again.');
+       heading.textContent=approved===evidence?'Simulation complete':'Review this revision again';
+       note('No deployment performed. You can keep the plan and its verified rollback for review.');
+       content.append(btn('Save rollback commands',()=>download('rollback.tmsh',tx.generated_rollback.script,'text/plain')),
+         btn('Save verification report',()=>download('change-review.json',JSON.stringify(evidence,null,2))));
        note('Deployment disabled. Independent approval, fresh device drift checks, verified restore and post-change readback are unavailable. No post-change checks ran.');
-       const execute=btn('Execute changes',()=>{});execute.disabled=true;buttons.append(execute,btn(simple?'Guided tasks':'Modules',()=>go(0)));
+       const execute=btn('Execute changes',()=>{});execute.disabled=true;buttons.append(execute,btn('Finish',()=>dialog.close(),true));
      }
    }
-   if(edits.length||Object.keys(drafts).length)buttons.append(btn('Clear plan',()=>{if(confirm('Discard the plan in this tab?'))clear()}));
+   if(edits.length||Object.keys(drafts).length){
+     const discard=btn('Clear plan',()=>{if(confirm('Discard the plan in this tab?'))clear()});
+     discard.className='discardPlan';buttons.append(discard);
+   }
    updateLauncher();
    if(dialog.open)heading.focus();dialog.scrollTop=0;
  }
@@ -576,6 +699,7 @@ export function changeWizard({$,el,work,verifier,download}){
  // A shortcut must never overwrite an in-progress change or advanced settings.
  function shortcut(kind){
    if(simple&&kind!=='advanced'&&goal!==kind&&step!==0){
+     if(practice)selectBaseline(null);
      quick=[];approved=null;choose(kind);
    }else if(simple&&kind==='advanced'&&step>=5){
      advanced();
@@ -595,6 +719,7 @@ export function changeWizard({$,el,work,verifier,download}){
  $('newService').onclick=()=>shortcut('service');
  $('newNetwork').onclick=()=>shortcut('network');
  $('flowClose').onclick=()=>dialog.close();
+ dialog.oncancel=e=>{if(checking)e.preventDefault()};
  window.addEventListener('beforeunload',e=>{if(edits.length||Object.keys(drafts).length){e.preventDefault();e.returnValue=true}});
  return {clear};
 }

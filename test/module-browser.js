@@ -43,7 +43,10 @@ async () => {
      const fields=values[task]||['/Common/test','Planned change'];
      all('#flowContent input').forEach((input,i)=>fill(input,fields[i]));
      for(const label of ['Add to change plan','Continue to dry run','Choose targets','Repository','Review plan'])press(label);
-     const enabled=all('button').some(b=>b.textContent==='Open verifier');
+     const enabled=all('button').some(b=>b.textContent==='Verify offline'&&!b.disabled);
+     if(all('#planFile[type=file]').length!==Number(enabled)||
+       all('button').some(b=>b.textContent==='Review rollback'||b.textContent==='Open verifier'))
+       throw Error('Incorrect verification controls for '+key+' '+task);
      const plan=JSON.parse(all('details pre')[0].textContent);
      if(enabled!==!!values[task]||enabled!==!!contract(key,task).modelTargets.length||
        plan.changes[0].task!==task||plan.changes[0].module!==key||plan.deploymentEnabled||

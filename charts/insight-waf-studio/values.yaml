@@ -1,7 +1,7 @@
 # Reference pre-created Secrets. Never supply credentials here.
 image:
   repository: insight-waf-studio
-  tag: "1.0.0-rc.77"
+  tag: "1.0.0-rc.78"
   pullPolicy: IfNotPresent
 imagePullSecrets: []
 studio:

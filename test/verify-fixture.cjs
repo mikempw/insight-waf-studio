@@ -19,7 +19,7 @@ cp.execFile=function(file,args,opts,done){
    assert.equal(args.at(-1),'--transaction');
    const local=JSON.parse(cp.execFileSync(file,['transaction',args[1],args[2],'--strict','--target','17.5.1.6'],opts));
    const device={status:'NATIVE_PASS',unchanged:true,native_verified:true,profile_sha256};
-   return send({mode:'trusted-comparison',status:'REVIEW',same_baseline_verified:true,agreement:'BOTH_PASS',native_verified:true,device,rehearsal:device,offline:local});
+   return send({mode:'trusted-comparison',forward_comparison_status:'PASS',status:'REVIEW',same_baseline_verified:true,agreement:'BOTH_PASS',native_verified:true,device,rehearsal:device,offline:local});
  }
  assert.equal(args[0],'transaction');
  return orig.apply(this,arguments);

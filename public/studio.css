@@ -611,3 +611,34 @@ dialog::backdrop{background:#06193299;backdrop-filter:blur(3px)}
 }
 
 #vBatch:read-only{background:#f3f7fb;color:#274460}
+
+/* Keep the original configuration beside the plan being verified. */
+#flowContent .planVerify{margin:18px 0 6px;padding:18px;border:1px solid #b9d7dc;border-radius:12px;background:#f5fafb;overflow-wrap:anywhere}
+#flowContent .planVerify label{font-size:16px;font-weight:700;margin:0}
+#flowContent .planVerify p{margin:7px 0 12px;line-height:1.5}
+#flowContent .planVerify input{display:block;margin-bottom:10px;max-width:100%;width:100%;background:white}
+#planFile::file-selector-button{font:inherit;font-weight:600;color:#006461;background:#e3f5f3;border:1px solid #95cfc9;padding:7px 12px;margin-right:12px;border-radius:6px;cursor:pointer}
+#flowContent .planVerify small{color:#485f73;display:block}
+#flowContent .planVerify button{margin-top:10px}
+#flowContent .planVerify [aria-invalid=true]{border-color:#b00e32}
+#vInputError:empty{display:none}
+#flowContent details pre{overflow-wrap:anywhere;white-space:pre-wrap}
+#flowButtons button.primary{order:4;margin-left:auto}
+#flowButtons .discardPlan{border-color:transparent;background:none;color:#7a3a48}
+@media(max-width:600px){
+ #flowButtons button.primary{width:100%;margin-left:0}
+ #flowContent .planVerify{padding:13px}
+ #flowButtons{gap:5px}
+}
+
+#flowContent .planFindings{padding:14px 18px;border-left:4px solid #b57418;background:#fff8ec;border-radius:6px;overflow-wrap:anywhere}
+#flowContent .planFindings h3{font-size:16px;margin:0 0 14px}
+#flowContent .planFindings strong{font-size:12px;letter-spacing:.04em;color:#80500f}
+#flowContent .planFindings p{margin:3px 0 12px}
+#flowContent .planFindings p:last-child{margin-bottom:0}
+#flowContent pre+button,#flowContent details+button{margin:10px 6px 12px 0}
+#flowContent button+button{margin-left:4px}
+#flowContent .taskChoices button+button,#flowContent .moduleGrid button+button{margin-left:0}
+
+#flowContent .practiceChoice{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;padding:14px;background:#f0f6fa;border-radius:10px;color:#284961;font-size:14px}
+#flowContent .practiceNotice{padding:12px 16px;border-radius:8px;background:#fff6e5;color:#78430c}

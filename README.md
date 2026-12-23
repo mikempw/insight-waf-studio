@@ -1,10 +1,12 @@
-# Insight BIG-IP Studio RC.77
+# Insight BIG-IP Studio RC.78
 
 ## Choose a task
 
 Select **Start guided setup** to plan a TCP service with optional client TLS, create a VLAN and self IP, switch a virtual server's pool, replace a pool monitor or change a node connection limit. Short names use /Common. An application creates one node, a single-member pool and a virtual server. Confirm routing, redundancy and monitoring separately. Network setup leaves the VLAN unassigned to interfaces and sets port lockdown to Allow None.
 
-Review the generated objects and select **Verify against a configuration** to load a local bigip.conf. The wizard keeps its generated batch read-only and excludes unrelated WAF drafts. Return to the plan to review rollback. Simulation approval never deploys changes.
+On **Verify**, choose the original bigip.conf from the device you intend to change. The wizard has already prepared the commands. Select **Verify offline**. Studio reads the configuration in this browser tab, checks the full batch and replays the inverse. When the model restores the original objects, review and save the rollback commands. Risk findings may still block simulation approval. Correct the indicated objects or provide a more complete configuration and verify again.
+
+To learn the flow without a device export, select **Try a sample change** on the first screen. Use **Review change**, **Verify offline**, **Approval** and **Approve simulation** to see the sample node change and its rollback. A simulation does not deploy anything. Use **Clear plan** before entering real data.
 
 Select **Customize in advanced mode** to edit the generated objects, add modules, plan targets or configure Git. Plan-only tasks remain blocked. Closing the wizard retains entries in the current page until cleared or reloaded. Keep WAF policy creation, comparison and testing in the **WAF policies** section.
 
