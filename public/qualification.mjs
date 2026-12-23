@@ -1,3 +1,4 @@
+import {appendReview} from './rc88-review.mjs';
 const element=(tag,text)=>{
  const el=document.createElement(tag);
  el.textContent=text;
@@ -72,6 +73,7 @@ export function dashboard(root,data){
       (evidence.template?' Customer credentials were not tested.':'')+
       ' This check did not apply the change or prove restoration.'));
    }
+   appendReview(detail,r,rows);
    if(r.findings.length)detail.append(element('p',r.findings.join(' · ')));
    if(r.reviewAction==='alternative'&&r.verdict==='REVIEW'&&!r.rollback){
     const fix=r.correction;
@@ -142,6 +144,17 @@ export function dashboard(root,data){
        element('pre',control.undo));
      }
     }
+   }
+   if(r.effectiveControl){
+    detail.append(element('strong','Conditional analytics recovery'),
+     element('p','Only use this inverse if the original stanza exists and all three effective settings match. An empty or missing stanza is insufficient.'),
+     element('pre',r.effectiveControl.original),element('p','Modeled undo for these values only'),
+     element('pre',r.effectiveControl.undo));
+   }
+   if(r.omissionControl){
+    detail.append(element('strong','Already enabled in the recorded lab'),
+     element('pre',r.omissionControl.original),
+     element('p','If the current setting matches, omit the redundant change and verify the remaining plan. Disabling the module would change the original state.'));
    }
    if(r.baselineControl){
     detail.append(element('strong','Offline recovery requires this exact original setting'),

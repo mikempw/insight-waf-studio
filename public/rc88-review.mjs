@@ -1,0 +1,86 @@
+// Local decision aid. The selected scenario never becomes device evidence.
+const ldap='apm aaa ldap';
+const probes=new Map([
+ [ldap,'Keep credentials out of Studio, configuration exports and Git. On an isolated directory, use protected secret references for a disposable account and the original binding. Check an allowed bind and a denied bind. After restoration, verify the original binding and revoke the disposable secret.'],
+ ['apm profile access','Compare policy branches, logging and listener associations. Test an allowed session and a denied session before and after restoration.'],
+ ['apm resource webtop','Check resource assignments and compare what an allowed user and a denied user can see.'],
+ ['apm url-filter','Compare category assignments and test one allowed URL and one blocked URL.'],
+ ['security firewall policy','Check attachments and rule order. Compare allowed and denied flows at each affected listener.'],
+ ['security firewall rule-list','Find every policy using the list. Compare rule order and allowed and denied flows.'],
+ ['gtm datacenter','Check server and link associations and compare availability in DNS responses.'],
+ ['gtm pool a','Check member health and compare A records with a healthy and an unavailable member.'],
+ ['gtm wideip a','Check referenced pools and compare the DNS answer and fallback behavior.'],
+ ['gtm link','Compare datacenter membership, link health and failover behavior.'],
+ ['ltm profile analytics','Check attached listeners and compare metrics from a known test request.'],
+ ['ltm lsn-pool','Check address ranges and listener bindings. Compare translated addresses and ports.'],
+ ['pem policy','Compare subscriber classification and enforcement for matching and unrelated traffic.'],
+ ['security anti-fraud profile','Check listener attachments and compare expected alerts using synthetic requests.']
+]);
+
+const scenarios=[
+ ['Readback missing or incomplete','Stop before applying anything. Confirm licensing, provisioning, partition and read permissions. List the object family and its dependencies on the intended target. A failed lookup cannot prove absence.'],
+ ['Confirmed absent','Verify the complete list shows no object with this name in the intended partition. Record existing dependencies. Plan to remove only new objects, detaching consumers first. Never remove a shared dependency.'],
+ ['Already exists','Capture the current settings, references and consumers. Compare the proposed change with this original. Plan to restore previous values and bindings in dependency order. Do not delete an existing object.'],
+ ['Baseline changed','Stop. Discard the stale plan and its undo. Compare fresh readback with the original to identify drift. Rebuild the change and recovery plan against the new baseline.']
+];
+
+function comparison(row,rows){
+ const control=row.recoveryControl;
+ if(!control||control.modules===row.modules)return null;
+ if(row.hiddenNamespace!==ldap&&
+   (control.modeledRollback!==true||typeof control.undo!=='string'||
+   !control.undo.split('\n').some(line=>line.startsWith('delete '+row.hiddenNamespace+' '))))return null;
+ const targets=rows.filter(t=>t.modules===control.modules&&t.version===row.version&&t.build===row.build&&
+  t.sources?.some(s=>s[1]===control.reference));
+ // The RC.46 URL filter is an external control without a dashboard row.
+ if(!targets.length&&row.hiddenNamespace==='apm url-filter'&&control.reference==='RC.46 URL filter'&&
+   control.modules==='apm,asm,ltm,swg'&&control.externalObjects===1)return control.modules;
+ if(targets.length!==1)return null;
+ const t=targets[0];
+ if(t.status!=='ACCEPTED'||t.hiddenNamespace||t.nativeRecovery?.method!=='live'||
+   t.nativeRecovery.objects!==row.checkpoint?.prefixes||!Number.isSafeInteger(t.nativeRecovery.objects)||
+   t.nativeRecovery.objects<1||!/^([a-z]+,)*[a-z]+$/.test(t.modules))return null;
+ if(row.hiddenNamespace===ldap){
+  if(t.reviewAction!=='credentials'||t.validation87?.template!==true||t.verdict!=='REVIEW'||t.rollback!==0)return null;
+ }else if(t.verdict!=='PASS'||t.rollback!==1)return null;
+ return t.modules;
+}
+
+export function appendReview(detail,row,rows){
+ if(row.status!=='ACCEPTED'||row.verdict!=='REVIEW'||row.rollback!==0||
+    row.version!=='17.5.1.6'||row.build!=='0.0.25')return;
+ const hidden=row.reviewAction==='visibility';
+ if(!hidden&&(row.reviewAction!=='credentials'||row.hiddenNamespace))return;
+ const family=hidden?row.hiddenNamespace:ldap;
+ if(!probes.has(family)||row.validation87?.template!==(family===ldap))return;
+ const make=(tag,text='')=>{
+  const node=detail.ownerDocument.createElement(tag);
+  node.textContent=text;
+  return node;
+ };
+ const guide=make('details');
+ guide.append(make('summary','Plan recovery from the original configuration'),
+  make('p','Review required for '+family+'. This guide does not contact a device, verify rollback or allow deployment.'));
+ const profile=hidden&&comparison(row,rows);
+ if(profile)guide.append(make('p','For comparison only, the lab could read this object family with '+
+   profile.toUpperCase().replaceAll(',',' + ')+'. Do not change provisioning or reuse the lab undo to clear this review.'));
+ const label=make('label','Original object state ');
+ const select=make('select');
+ for(const [name] of scenarios)select.append(make('option',name));
+ label.append(select);
+ const action=make('p');
+ action.setAttribute('role','status');
+ const checks=make('ol');
+ checks.append(make('li','Before a sandbox test, preserve a protected recovery copy. Compare fresh readback with the baseline. Verify the inverse for the full change and each partial result. Stop if recovery is uncertain.'),
+  make('li',probes.get(family)),
+  make('li','On an authorized sandbox with matching build and provisioning, compare the restored objects, dependencies and behavior with the original. If anything differs, isolate the sandbox and investigate before retrying. Repeat strict offline verification on the revised plan.'));
+ select.onchange=()=>{
+  const index=select.selectedIndex;
+  action.textContent=(scenarios[index]??scenarios[0])[1];
+  checks.hidden=index!==1&&index!==2;
+ };
+ select.onchange();
+ guide.append(label,action,checks);
+ if(family===ldap)guide.append(make('p','A temporary LDAP value cannot prove authentication. Never paste secrets here.'));
+ detail.append(guide);
+}

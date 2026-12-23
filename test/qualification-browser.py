@@ -17,7 +17,7 @@ def route(request):
     elif path == "/test.mjs":
         request.fulfill(content_type="text/javascript", body=bootstrap)
     elif path in ["/catalog.mjs", "/policy.mjs", "/document.mjs", "/verification.mjs", "/change-wizard.mjs", "/recorded-batches.mjs", "/declaration-review.mjs", "/task-evidence.mjs", "/merge-examples.mjs", "/rollback-evidence.mjs", "/qualification.mjs",
-                  "/qualification-data.mjs", "/offline-worker.js", "/studio.css"]:
+                  "/rc88-review.mjs", "/qualification-data.mjs", "/offline-worker.js", "/studio.css"]:
         request.fulfill(content_type="text/css" if path.endswith("css") else "text/javascript",
                         body=(public / path[1:]).read_bytes())
     else:
@@ -110,6 +110,9 @@ with sync_playwright() as pw:
     expect(panel.get_by_text("The original module mix was unavailable.", exact=False)).to_have_count(21)
     expect(panel.get_by_text("Customer credentials were not tested.", exact=False)).to_have_count(3)
     expect(panel.get_by_text("Offline recovery requires this exact original setting", exact=True)).to_have_count(3)
+    expect(panel.get_by_text("Already enabled in the recorded lab", exact=True)).to_have_count(2)
+    expect(panel.get_by_text("Conditional analytics recovery", exact=True)).to_have_count(1)
+    expect(panel.get_by_text("Plan recovery from the original configuration", exact=True)).to_have_count(19)
     panel.get_by_label("Outcome").select_option("Structural match only")
     expect(count).to_have_text("25 of 66 cases shown")
     panel.get_by_label("Outcome").select_option("No structural replay")
