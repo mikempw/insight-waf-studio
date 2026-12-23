@@ -1,6 +1,6 @@
 import {DatabaseSync} from 'node:sqlite';
 import {createHmac,randomBytes} from 'node:crypto';
-import {existsSync,writeFileSync,statSync} from 'node:fs';
+import {existsSync,writeFileSync,statSync,lstatSync,readFileSync} from 'node:fs';
 import {readSecret} from './access.mjs';
 import {check} from './public/policy.mjs';
 
@@ -18,7 +18,8 @@ function evidence(op,result){
   const data={};
   if(op.startsWith('rehearsal/')&&hex(result?.scope))data.scope=result.scope;
   if((op.startsWith('cve/')||op==='bigip/coverage')&&hex(result?.evidence)){
-    data.evidence=result.evidence;data.count=result.count;
+    data.evidence=result.evidence;
+    if(Number.isSafeInteger(result.count)&&result.count>=0)data.count=result.count;
   }
   if(['bigip/checkpoint','bigip/update-preview','bigip/update-inactive','bigip/create-preview','bigip/create-inactive','plan','work-plan','stage','work-stage','save','sandbox/guided-review'].includes(op)&&hex(result?.hash))data.policy=result.hash;
   if(['bigip/update-preview','bigip/update-inactive'].includes(op)&&hex(result?.previous)){
@@ -39,20 +40,37 @@ function evidence(op,result){
 export function openAudit(dir,env){
   // A separate, never-written transaction excludes another RC.9 process even
   // between requests. The OS releases it on process exit, including SIGKILL.
-  const guard=new DatabaseSync(dir+'/writer.sqlite');
+  const writer=dir+'/writer.sqlite';
+  const guard=new DatabaseSync(writer);
   let db;
   try{
     try{guard.exec('BEGIN EXCLUSIVE')}catch{throw Error('Studio data directory busy or unavailable.')}
     const file=dir+'/audit.sqlite',marker=dir+'/.audit-initialized';
     const fresh=!existsSync(file);
     check(!fresh||!existsSync(marker),'Audit database missing. Restore the verified backup.');
+    let anchor;
+    if(env.AUDIT_ANCHOR_FILE!==undefined){
+      const path=env.AUDIT_ANCHOR_FILE;
+      check(typeof path==='string'&&path.startsWith('/')&&!fresh,'Audit anchor requires an existing database and an absolute path.');
+      anchor=JSON.parse(readFileSync(path,'utf8'));
+      check(Number.isSafeInteger(anchor?.sequence)&&anchor.sequence>0&&hex(anchor.tag),'Invalid audit anchor.');
+    }
     const keyPath=env.AUDIT_KEY_FILE||dir+'/audit.key';
     if(!env.AUDIT_KEY_FILE&&!existsSync(keyPath)&&fresh){
       writeFileSync(keyPath,randomBytes(32).toString('hex'),{mode:0o600,flag:'wx',flush:true});
     }
     const key=readSecret(keyPath);
     db=new DatabaseSync(file);
-    const audit=initialize(file,fresh,key,db,guard);
+    // A replaced lock file would allow a second process to claim ownership.
+    const lock=lstatSync(writer,{bigint:true});
+    check(lock.isFile()&&lock.nlink===1n,'Invalid audit writer file.');
+    function checkStorage(){
+      const now=lstatSync(writer,{bigint:true});
+      check(now.dev===lock.dev&&now.ino===lock.ino&&now.nlink===1n&&guard.isTransaction,
+        'Audit writer lock unavailable.');
+      check(readSecret(keyPath)===key,'Audit signing key changed. Restore the original key.');
+    }
+    const audit=initialize(file,fresh,key,db,guard,checkStorage,anchor);
     if(!existsSync(marker))writeFileSync(marker,'1\n',{flag:'wx',flush:true,mode:0o600});
     return audit;
   }catch(e){
@@ -60,7 +78,7 @@ export function openAudit(dir,env){
     throw e;
   }
 }
-function initialize(file,fresh,key,db,guard){
+function initialize(file,fresh,key,db,guard,checkStorage,anchor){
   const mac=(...items)=>createHmac('sha256',key).update(JSON.stringify(items)).digest('hex');
   db.exec('PRAGMA trusted_schema=OFF; PRAGMA synchronous=FULL;');
   if(fresh){
@@ -71,6 +89,7 @@ function initialize(file,fresh,key,db,guard){
   const identity=statSync(file,{bigint:true});
   const version=db.prepare('PRAGMA data_version');
   const initialVersion=version.get().data_version;
+  const anchored=db.prepare('SELECT tag FROM events WHERE seq=?');
   const readHead=db.prepare('SELECT * FROM head WHERE id=1');
   const last=db.prepare('SELECT seq,tag FROM events ORDER BY seq DESC LIMIT 1');
   const add=db.prepare('INSERT INTO events VALUES(?,?,?)');
@@ -78,6 +97,8 @@ function initialize(file,fresh,key,db,guard){
   const scan=db.prepare('SELECT * FROM events ORDER BY seq');
   let locked=false;
   function head(){
+    checkStorage();
+    if(anchor)check(anchored.get(anchor.sequence)?.tag===anchor.tag,'Audit history does not contain the trusted anchor.');
     const current=statSync(file,{bigint:true});
     check(current.dev===identity.dev&&current.ino===identity.ino&&version.get().data_version===initialVersion,'Audit database changed outside Studio.');
     const h=readHead.get(),tail=last.get();

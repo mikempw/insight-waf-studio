@@ -38,7 +38,7 @@ export function accessControl(env){
   const mode=cfg?cfg.mode:'lab',enterprise=!!cfg;
   check(!env.STUDIO_AUTH_FILE||cfg&&['proxy','named'].includes(mode),'Invalid enterprise authentication mode.');
   const origin=enterprise?new URL(cfg.origin):null;
-  const accounts=new Map();
+  const accounts=new Map(),canonical=new Set();
   let lab;
   if(enterprise){
     check(origin.protocol==='https:'&&origin.origin===cfg.origin,'Use an exact public HTTPS origin.');
@@ -46,6 +46,8 @@ export function accessControl(env){
     for(const [user,entry] of Object.entries(cfg.accounts)){
       check(/^[a-zA-Z0-9][a-zA-Z0-9@._-]{0,126}$/.test(user)&&roles.includes(entry?.role),'Invalid user or role.');
       check(mode==='named'||!entry.tokenFile,'Proxy authentication excludes individual tokens.');
+      check(!canonical.has(user.toLowerCase()),'Account names must be distinct ignoring case.');
+      canonical.add(user.toLowerCase());
       accounts.set(user,{user,role:entry.role,file:entry.tokenFile});
     }
     check(accounts.size>0&&accounts.size<=256&&[...accounts.values()].some(a=>a.role==='admin'),'Configure up to 256 accounts and at least one admin.');
@@ -53,6 +55,18 @@ export function accessControl(env){
     lab=env.TOKEN_FILE?readFileSync(env.TOKEN_FILE,'utf8').trim():randomBytes(24).toString('hex');
     check(lab.length>=32&&/^\S+$/.test(lab),'Invalid operator token');
   }
+  // Keep the startup authorization policy authoritative until restart.
+  // Removing a user or reducing their role takes effect on the next check.
+  function enrolled(account){
+    const fresh=JSON.parse(readFileSync(env.STUDIO_AUTH_FILE,'utf8'));
+    if(fresh?.mode!==mode||fresh.origin!==cfg.origin||fresh.proxySecretFile!==cfg.proxySecretFile)return false;
+    const users=fresh.accounts;
+    if(!users||!Object.hasOwn(users,account.user))return false;
+    const entry=users[account.user];
+    return entry?.role===account.role&&entry.tokenFile===account.file&&
+      Object.keys(users).filter(u=>u.toLowerCase()===account.user.toLowerCase()).length===1;
+  }
+  const labToken=()=>env.TOKEN_FILE?readFileSync(env.TOKEN_FILE,'utf8').trim():lab;
   function credentials(){
     if(!enterprise)return [];
     const values=mode==='proxy'?[readSecret(cfg.proxySecretFile)]:[...accounts.values()].map(entry=>readSecret(entry.file));
@@ -62,27 +76,46 @@ export function accessControl(env){
     return values;
   }
   credentials();
-  function proxy(req){
+  function proxy(req,token){
     const user=req.headers['x-studio-user'];
-    if(!equal(req.headers['x-studio-proxy-secret'],readSecret(cfg.proxySecretFile)))return;
-    return accounts.get(user);
+    if(!equal(req.headers['x-studio-proxy-secret'],token))return;
+    const a=accounts.get(user);
+    if(a&&enrolled(a))return {...a,binding:digest(token)};
   }
   function identify(req){
-    if(mode==='proxy')return proxy(req);
+    if(mode==='proxy')return proxy(req,credentials()[0]);
     const value=req.headers.authorization;
-    if(!enterprise)return equal(value,'Bearer '+lab)?{user:'local',role:'admin'}:null;
+    if(!enterprise)return equal(labToken(),lab)&&equal(value,'Bearer '+lab)?{user:'local',role:'admin'}:null;
     let found,i=0;
     const tokens=credentials();
     for(const a of accounts.values()){
       const token=tokens[i++];
-      if(equal(value,'Bearer '+token))found={...a,binding:digest(token)};
+      if(equal(value,'Bearer '+token)&&enrolled(a))found={...a,binding:digest(token)};
     }
     return found;
   }
+  // Never revive an observed revoked session if a token or role is restored.
+  const rejected=new WeakSet();
+  function current(session){
+    if(!session||typeof session!=='object'||rejected.has(session))return false;
+    if(matches(session))return true;
+    rejected.add(session);
+    return false;
+  }
+  function matches(session){
+    try{
+      if(!enterprise)return session?.user==='local'&&session.role==='admin'&&equal(labToken(),lab);
+      const a=accounts.get(session?.user);
+      return !!a&&session.role===a.role&&session.file===a.file&&enrolled(a)&&
+        timingSafeEqual(digest(readSecret(mode==='proxy'?cfg.proxySecretFile:a.file)),session.binding);
+    }catch{return false}
+  }
   function bound(req,session){
+    if(!current(session))return false;
     if(!enterprise)return true;
-    if(mode==='proxy'&&proxy(req)?.user!==session.user)return false;
-    if(mode==='named'&&!timingSafeEqual(digest(readSecret(session.file)),session.binding))return false;
+    if(mode==='proxy'&&(req.headers['x-studio-user']!==session.user||
+      typeof req.headers['x-studio-proxy-secret']!=='string'||
+      !timingSafeEqual(digest(req.headers['x-studio-proxy-secret']),session.binding)))return false;
     const cookies=(req.headers.cookie||'').split(';').map(v=>v.trim()).filter(v=>v.startsWith(cookieName+'='));
     return cookies.length===1&&equal(cookies[0],cookieName+'='+session.cookie);
   }
@@ -91,5 +124,5 @@ export function accessControl(env){
     if(session)session.cookie=randomBytes(32).toString('hex');
     res.setHeader('Set-Cookie',cookieName+'='+(session?.cookie||'')+'; Secure; HttpOnly; SameSite=Strict; Path=/; Max-Age='+(session?minutes*60:0));
   }
-  return {mode,enterprise,origin,identify,bound,setCookie,temporary:!enterprise&&!env.TOKEN_FILE?lab:null};
+  return {mode,enterprise,origin,identify,current,bound,setCookie,temporary:!enterprise&&!env.TOKEN_FILE?lab:null};
 }

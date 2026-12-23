@@ -89,7 +89,8 @@ function revoke(owner){
   sourceDevices.logout(owner);sandbox?.logout(owner);
 }
 function validSession(owner){
-  return sessions.has(owner) && sessions.get(owner).until>Date.now();
+  const session=sessions.get(owner);
+  return !!session && session.until>Date.now() && access.current(session);
 }
 setInterval(()=>{
   for(const owner of sessions.keys())if(!validSession(owner))revoke(owner);
