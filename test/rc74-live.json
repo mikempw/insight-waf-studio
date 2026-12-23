@@ -1,0 +1,40 @@
+{
+  "result": "OBSERVED",
+  "purpose": "diagnose-update-signals",
+  "version": "17.5.1.6",
+  "build": "0.0.25",
+  "profiles": [
+    {
+      "modules": "asm,ltm",
+      "historicalBaselineMatched": false,
+      "reason": "SOFTWARE_UPDATE_STATUS_ONLY",
+      "resolvers": "NONE",
+      "updateLog": {
+        "sources": 14,
+        "matchingLines": 1,
+        "resolutionErrors": 0,
+        "transportErrors": 0,
+        "tlsErrors": 0
+      }
+    },
+    {
+      "modules": "apm,ltm",
+      "historicalBaselineMatched": true,
+      "reason": "RAW_MATCH",
+      "resolvers": "PRESENT",
+      "updateLog": {
+        "sources": 14,
+        "matchingLines": 3,
+        "resolutionErrors": 0,
+        "transportErrors": 0,
+        "tlsErrors": 0
+      }
+    }
+  ],
+  "unchanged": true,
+  "quarantines": 2,
+  "status": "HOLD",
+  "historicalRecoveryVerified": false,
+  "reentryAuthorized": false,
+  "deploymentEnabled": false
+}
