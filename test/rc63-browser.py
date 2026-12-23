@@ -9,9 +9,10 @@ root = Path(__file__).resolve().parents[1]
 fixtures = json.loads(subprocess.check_output(["node", "--input-type=module", "-e", """
 import {resumeCases,checkpointCases} from './test/rc72-resume.mjs';
 import {inverses} from './test/rc70-inverse.mjs';
+import {checkedEditorCases} from './test/rc80-editor.mjs';
 import {services} from './test/rc63-services.mjs';
 import {dualUndo} from './test/rc29-network.mjs';
-console.log(JSON.stringify({rows:services().concat(inverses(),resumeCases(),checkpointCases()),cleanup:dualUndo.join('\\n')+'\\n'}))
+console.log(JSON.stringify({rows:services().concat(inverses(),resumeCases(),checkpointCases(),checkedEditorCases()),cleanup:dualUndo.join('\\n')+'\\n'}))
 """], cwd=root))
 
 def route(r):
@@ -57,7 +58,7 @@ with sync_playwright() as pw:
             reviewed++;
           }
         }
-        if(reviewed!==44||empty!==44)throw Error('Incomplete replay');
+        if(reviewed!==54||empty!==53)throw Error('Incomplete replay');
         return {reviewed,empty,nativeVerified:false};
       }finally{worker.terminate()}
     }""", fixtures))

@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {readFileSync,lstatSync,realpathSync,readdirSync} from 'node:fs';
 import {join,isAbsolute} from 'node:path';
+import {checkedEditorCases,suite80} from '../test/rc80-editor.mjs';
 import {services} from '../test/rc63-services.mjs';
 import {inverses} from '../test/rc70-inverse.mjs';
 import {checkpointCases,resumeCases} from '../test/rc72-resume.mjs';
@@ -52,10 +53,38 @@ export function summarize(directory,now=Date.now()){
   uniqueInputs:commands.size,independentInverse:counts[0],cleanup:counts[1]+counts[2],service:counts[3],
   negativeControls:names.length,rollbackVerified:false,deploymentEnabled:false};
 }
+// Read the additional fixed suite separately to keep the RC.77 archive reproducible.
+// Neither timestamps nor an exact match authenticate the observer.
+export function summarize80(directory,editorDirectory,now=Date.now()){
+ const prior=summarize(directory,now);
+ assert.ok(isAbsolute(editorDirectory)&&realpathSync(editorDirectory)===editorDirectory&&
+  lstatSync(editorDirectory).isDirectory());
+ const rows=checkedEditorCases(),accepted=rows.map(r=>r.id+'/'+r.stage);
+ const names=profiles.map(modules=>'editor-'+modules+'.json');
+ assert.deepEqual(readdirSync(editorDirectory).sort(),[...names].sort());
+ const times=[];
+ for(const [i,name] of names.entries()){
+  const path=join(editorDirectory,name),st=lstatSync(path);
+  assert.ok(st.isFile()&&st.nlink===1&&st.size>0&&st.size<16384);
+  times.push(st.mtimeMs);
+  const raw=readFileSync(path,'utf8'),row=JSON.parse(raw);
+  assert.equal(raw,JSON.stringify(row));
+  assert.deepEqual(row,{result:'OBSERVED',version:prior.version,build:prior.build,
+   modules:profiles[i],risk:'REVIEW',explicitTag:'TAG_01070061',suite:suite80,accepted,
+   unchanged:true,outcome:'VALIDATED_ONLY',rollbackVerified:false,deploymentEnabled:false});
+ }
+ assert.ok(times[0]>=Date.parse(prior.recordedAt)&&times[1]>=times[0]&&times[1]<=now);
+ const commands=new Set([...inputs.flatMap(([,generate])=>generate()),...rows].map(row=>digest(row.commands)));
+ return {...prior,recordedAt:new Date(times[1]).toISOString(),batches:prior.batches+rows.length*profiles.length,
+  uniqueInputs:commands.size,negativeControls:prior.negativeControls+names.length,
+  editor:{suite:suite80,acceptedPerProfile:accepted,batches:rows.length*profiles.length,
+   combinedCleanupPerProfile:rows.filter(r=>r.stage.endsWith('-cleanup')).length,
+   runtimeRestorations:0}};
+}
 if(import.meta.main){
  try{
-  assert.equal(process.argv.length,3);
-  const report=summarize(process.argv[2]);
+  assert.ok([3,4].includes(process.argv.length));
+  const report=process.argv.length===4?summarize80(process.argv[2],process.argv[3]):summarize(process.argv[2]);
   console.log(JSON.stringify(report,null,2));
  }catch{
   console.error('Incomplete, stale or contradictory MCP observations. No snapshot generated.');
