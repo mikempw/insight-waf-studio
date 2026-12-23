@@ -97,3 +97,10 @@ test('lease rollover, clock reversal, expiration during commit and competing wri
  second.exec('ROLLBACK');
  assert.equal(save().status,'RETIRED_UNVERIFIED');
 });
+
+test('an interrupted controller blocks a signed historical disposition',t=>{
+ const {db,save}=setup(t);
+ db.exec("CREATE TABLE lab_controller(owner TEXT); INSERT INTO lab_controller VALUES('unknown')");
+ assert.throws(()=>save(),/unavailable/);
+ assert.equal(db.prepare('SELECT count(*) n FROM lab_controller').get().n,1);
+});

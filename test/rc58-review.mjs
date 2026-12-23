@@ -8,6 +8,7 @@ import {createHash,randomUUID} from 'node:crypto';
 import {spawnSync} from 'node:child_process';
 import assert from 'node:assert/strict';
 import {incidentReview} from '../lib/incident-review.mjs';
+import {lockScript} from './rc59-pair.mjs';
 import {labJournal} from './rc57-authority.mjs';
 
 const sha=value=>createHash('sha256').update(value).digest('hex');
@@ -72,7 +73,7 @@ function inspect(host,socket,script){
  return result.stdout.trim();
 }
 
-export function review(host,pins,sockets,anchor){
+export function review(host,pins,sockets,anchor,trial){
  const base=userInfo().homedir+'/.local/state/insight-studio/rc57-incidents/';
  const manifest=privateFile(base+'expectations.json');
  assert.ok(digest(anchor)&&sha(manifest)===anchor);
@@ -107,6 +108,13 @@ qm config ${t.id} --current | awk '/^name: /{print $2} /^net0: /{split($2,a,/[=,
   return value;
  });
  const mapping=vmCheck();
+ if(trial){
+  // Check both devices against the archived inventory before placing
+  // ephemeral reservations, then observe them again during contention.
+  review(host,pins,sockets,anchor);
+  return trial((i,owner,verb)=>inspect(targets[i].host,sockets[i],lockScript(targets[i].mac,owner,verb)),
+    ()=>review(host,pins,sockets,anchor));
+ }
  const script=['../offline/src/probe.sh','rc58-baseline.sh'].map(f=>
    readFileSync(new URL(f,import.meta.url),'utf8').replaceAll('\r\n','\n')).join('\n');
  const capture=phase=>targets.map((t,i)=>inspect(t.host,sockets[i],'set -- '+phase+'\n'+script));

@@ -6,11 +6,12 @@ import {createInterface} from 'node:readline';
 import {readinessReport} from './ve-readiness.mjs';
 import {moduleReport} from './module-report.mjs';
 import {transactions} from './rc29-historical.mjs';
-import {requireLabClear} from './rc57-authority.mjs';
+import {runLabOperation} from './rc59-controller.mjs';
 import {qualify} from './ve-qualification.mjs';
 const [account,host,pins,confirm]=process.argv.slice(2);
 const observe='Observe fixed synthetic verify-merge outcomes on a standalone baseline.';
 const scopes=[
+ ['lock-rc59','lock_rc59','Measure cooperative lock contention on the reserved pair. No configuration changes.','contention59'],
  ['review-rc58','review_rc58','Read-only comparison of two retired lab fixtures and archived incidents.','review58'],
  ['current-rc54','current_rc54','Validate and discard fixed LTM, analytics and SSLO batches on 17.5.1.6 build 0.0.25.','current54'],
  ['platform-rc52','platform_rc52','Fixed first-use exercise on an isolated snapshot-backed standalone VE.','platform52'],
@@ -95,13 +96,14 @@ const tool={name:'bigip_lab_'+name,description,inputSchema:{type:'object',proper
 const script=['probe.sh','interactive.sh','transport-probe.sh'].map(file=>readFileSync(new URL('../offline/src/'+file,import.meta.url),'utf8')).join('\n');
 async function probe(){
  if(!isIPv4(host)||!/^\w[\w.-]{0,62}$/.test(account)||!/^\/[a-zA-Z0-9_./-]+$/.test(pins||''))throw Error();
- requireLabClear(operation);
+
  const args=['-T','-F','/dev/null','-oGlobalKnownHostsFile=/dev/null','-oStrictHostKeyChecking=yes','-oUpdateHostKeys=no',
   '-oUserKnownHostsFile='+pins,'-oNumberOfPasswordPrompts=1','-oPreferredAuthentications=keyboard-interactive',
   '--',account+'@'+host];
- if(operation==='review58'){
+ if(operation==='review58'||operation==='contention59'){
    if(process.argv.length!==10||account!=='root')throw Error();
-   return (await import('./rc58-review.mjs')).review(host,pins,process.argv.slice(6,9),process.argv[9]);
+   return (await import('./rc58-review.mjs')).review(host,pins,process.argv.slice(6,9),process.argv[9],
+     operation==='contention59'?(await import('./rc59-pair.mjs')).pairTrial:undefined);
  }
  if(operation==='current54'){
    const socket=process.argv[6];
@@ -211,11 +213,11 @@ for await(const line of createInterface({input:process.stdin})){
  else if(phase===2&&q.method==='tools/call'&&q.params?.name===tool.name&&JSON.stringify(q.params.arguments)==='{}'){
    console.error(new Date().toISOString(),tool.name,'started');
    try{
-     const data=await probe();
+     const data=await runLabOperation(operation,probe);
      console.error(new Date().toISOString(),tool.name,data.result);
      reply({content:[{type:'text',text:JSON.stringify(data)}],isError:fixture?!data.proposalVerified:!['BATCH','PTY','INSPECTED','OBSERVED'].includes(data.result)});
    }catch(error){
-     if(error.message==='Pending lab incident. No device change attempted.'){
+     if(['Lab controller busy or interrupted. No device change attempted.','Pending lab incident. No device change attempted.'].includes(error.message)){
        console.error(new Date().toISOString(),tool.name,'blocked');
        reply({isError:true,content:[{type:'text',text:error.message}]});
        break;

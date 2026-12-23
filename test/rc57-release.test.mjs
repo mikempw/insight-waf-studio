@@ -84,3 +84,16 @@ test('a changed observation and missing reports cannot masquerade as evidence',t
   assert.deepEqual(report.historical,{});
   assert.equal(report.errors.length,4);
 });
+
+test('controller incidents are visible even without a pending rehearsal',t=>{
+  const path=join(dir(t),'lab.sqlite');
+  openJournal(path).close();
+  const db=new DatabaseSync(path);
+  db.exec("CREATE TABLE lab_controller(owner TEXT); INSERT INTO lab_controller VALUES('private-owner')");
+  db.close();
+  const result=run(['--journal',path]);
+  assert.equal(result.journal.pending,0);
+  assert.equal(result.journal.controllerHeld,true);
+  assert.ok(result.blockers.some(b=>b.id==='controller'));
+  assert.doesNotMatch(JSON.stringify(result),/private-owner/);
+});

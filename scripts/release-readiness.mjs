@@ -26,7 +26,10 @@ function summary(path) {
       count(*) FILTER (WHERE state IS NULL OR state NOT IN
         ('APPROVED','CANCELLED','VERIFIED','RECOVERED_FAILURE')) AS pending
       FROM rehearsals`).get();
-    return {status:'OBSERVED',...counts};
+    const table=db.prepare("SELECT type FROM sqlite_schema WHERE name='lab_controller'").get();
+    if(table&&table.type!=='table')throw Error();
+    const occupied=table&&db.prepare("SELECT 1 FROM lab_controller LIMIT 1").get();
+    return {status:'OBSERVED',...counts,...(occupied?{controllerHeld:true}:{})};
   } finally {db.close()}
 }
 
@@ -77,6 +80,7 @@ const args=process.argv.slice(2);
 if (args.length===2 && args[0]==='--journal') {
   try {
     report.journal=summary(args[1]);
+    if (report.journal.controllerHeld) report.blockers.push({id:'controller',action:'Inspect the active or interrupted lab controller before retrying.'});
     if (report.journal.pending) report.blockers.push({id:'pending',action:'Reconcile pending scopes through the approved recovery process.'});
   } catch {
     report.journal={status:'UNAVAILABLE'};
