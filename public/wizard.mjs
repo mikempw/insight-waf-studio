@@ -193,7 +193,7 @@ export function wizard({$,el,api,creation,devices,revisions,signedIn,updating,wo
     }
   }
   function start(){
-    heading('What would you like to do?','Verify a BIG-IP transaction offline, edit a WAF policy or compare traffic.');
+    heading('BIG-IP workspace','Plan and verify changes offline or compare results with a trusted sandbox.');
     $('welcome').hidden=false;
     const {doc}=work.state();
     if(doc&&!isNew())line(card('Continue working'),nameOf(doc),origin==='example'?'Example draft':'Current draft in this tab',button('Resume draft',()=>go('basics')));

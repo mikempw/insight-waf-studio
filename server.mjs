@@ -287,7 +287,7 @@ async function action(path,b,owner,who) {
     return {results,hash:p.hash};
   } finally {staging=false}
 }
-const assets=new Map(['index.html','qualification.mjs','qualification-data.mjs','verification.mjs','rollback-evidence.mjs','change-wizard.mjs','offline-worker.js','revisions.mjs','coverage.mjs','protection.mjs','cve.mjs','setup.mjs','studio.css','app.mjs','devices.mjs','policy.mjs','import.mjs','workspace.mjs','catalog.mjs','document.mjs','checkpoint.mjs','creation-draft.mjs','traffic.mjs','playback.mjs','wizard.mjs','entities.mjs','comparison.mjs','live.mjs','provision.mjs','reports.mjs'].map(f=>[
+const assets=new Map(['index.html','readiness.mjs','readiness.css','qualification.mjs','qualification-data.mjs','verification.mjs','rollback-evidence.mjs','change-wizard.mjs','offline-worker.js','revisions.mjs','coverage.mjs','protection.mjs','cve.mjs','setup.mjs','studio.css','app.mjs','devices.mjs','policy.mjs','import.mjs','workspace.mjs','catalog.mjs','document.mjs','checkpoint.mjs','creation-draft.mjs','traffic.mjs','playback.mjs','wizard.mjs','entities.mjs','comparison.mjs','live.mjs','provision.mjs','reports.mjs'].map(f=>[
   f==='index.html'?'/':'/'+f,{data:readFileSync('public/'+f),mime:f.endsWith('html')?'text/html':f.endsWith('css')?'text/css':'text/javascript'}
 ]));
 assets.get('/').data=Buffer.from(assets.get('/').data.toString().replace('<html lang="en">','<html lang="en" data-auth="'+access.mode+'">'));

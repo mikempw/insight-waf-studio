@@ -1,0 +1,61 @@
+"""Exercise the public readiness dialog offline against the shipped styles."""
+import os
+from pathlib import Path
+from urllib.parse import urlparse
+from playwright.sync_api import sync_playwright, expect
+
+public = Path(__file__).resolve().parents[1] / "public"
+page_html = (public / "index.html").read_text(encoding="utf8")
+bootstrap = "import {readiness} from '/readiness.mjs';readiness();"
+
+with sync_playwright() as pw:
+    browser = pw.chromium.launch(executable_path=os.environ["BROWSER"])
+    page = browser.new_page()
+    failures = []
+    page.on("pageerror", lambda error: failures.append(str(error)))
+
+    def route(request):
+        u = urlparse(request.request.url)
+        if u.netloc == "offline.invalid" and u.path == "/":
+            request.fulfill(content_type="text/html", body=page_html)
+        elif u.netloc == "offline.invalid" and u.path == "/app.mjs":
+            request.fulfill(content_type="text/javascript", body=bootstrap)
+        elif u.netloc == "offline.invalid" and u.path in ["/studio.css", "/readiness.css", "/readiness.mjs"]:
+            mime = "text/css" if u.path.endswith("css") else "text/javascript"
+            request.fulfill(content_type=mime, body=(public / u.path[1:]).read_bytes())
+        else:
+            failures.append(request.request.url)
+            request.abort()
+
+    page.route("**/*", route)
+    page.goto("https://offline.invalid/")
+    for width, height in [(1280, 900), (390, 844), (320, 568), (640, 320)]:
+        page.set_viewport_size({"width": width, "height": height})
+        opener = page.locator("#openReadiness")
+        opener.focus()
+        page.keyboard.press("Enter")
+        dialog = page.get_by_role("dialog", name="Release readiness")
+        expect(dialog).to_be_visible()
+        expect(dialog).to_contain_text("Production deployment blocked")
+        expect(dialog).to_contain_text("ASM + LTM")
+        expect(dialog).to_contain_text("APM + LTM")
+        expect(dialog).to_contain_text("96 cleanup batches")
+        expect(dialog).to_contain_text("5 of 32")
+        close = dialog.get_by_role("button", name="Close")
+        expect(close).to_be_focused()
+        page.keyboard.press("Tab")
+        expect(dialog.locator("summary")).to_be_focused()
+        page.keyboard.press("Enter")
+        expect(dialog.locator("ol li")).to_have_count(11)
+        expect(dialog.locator("ol li").last).to_be_visible()
+        assert dialog.evaluate("el => el.scrollWidth <= el.clientWidth"), width
+        assert dialog.evaluate("el => el.clientHeight <= window.innerHeight"), height
+        page.keyboard.press("Escape")
+        expect(opener).to_be_focused()
+        opener.click()
+        expect(dialog.locator("ol")).to_be_hidden()
+        close.click()
+        expect(opener).to_be_focused()
+    assert not failures, failures
+    browser.close()
+print("Readiness passed on desktop, mobile, narrow and landscape viewports")
