@@ -42,6 +42,8 @@ with sync_playwright() as pw:
         dialog = page.get_by_role("dialog", name="Release readiness")
         expect(dialog).to_be_visible()
         expect(dialog).to_contain_text("Production deployment blocked")
+        expect(dialog).to_contain_text("Four paired inventory checks agreed")
+        expect(dialog).to_contain_text("It cannot restore device configuration")
         expect(dialog).to_contain_text("95 merge dry runs")
         expect(dialog).to_contain_text("88 batches were validated and discarded")
         expect(dialog).to_contain_text("reproduced all 92 outcomes")

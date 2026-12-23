@@ -43,3 +43,19 @@ test('archive pin requires exact bytes in a private regular file',{skip:process.
  writeFileSync(path,raw);
  linkSync(path,path+'.link');assert.throws(read);
 });
+
+test('baseline display and release snapshot cannot confer recovery or device access',async()=>{
+ const {default:receipt}=await import('./rc88-baseline-live.json',{with:{type:'json'}});
+ const {baselineObservedAt}=await import('../public/readiness.mjs');
+ assert.equal(receipt.finished,baselineObservedAt);
+ assert.equal(receipt.status,'HOLD');
+ assert.equal(receipt.stateMatched,true);
+ assert.equal(receipt.scopedBaselineMatched,true);
+ assert.equal(receipt.historicalBaselineMatched,false);
+ assert.equal(receipt.quarantines,2);
+ assert.deepEqual(receipt.profiles.map(p=>[p.modules,p.reason]),[
+  ['asm,ltm','SOFTWARE_UPDATE_STATUS_ONLY'],['apm,ltm','RAW_MATCH']]);
+ for(const field of ['historicalRecoveryVerified','exclusiveWriterProven','serviceRecoveryVerified',
+  'rollbackVerified','reentryAuthorized','deploymentEnabled'])assert.equal(receipt[field],false);
+ for(const field of ['stateDigest','challenge','samples','targets','host'])assert.ok(!(field in receipt));
+});
