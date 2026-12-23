@@ -157,3 +157,23 @@ test('malformed policy and socket metadata are invalid and unexpected I/O errors
  ])assert.equal(inspect({[path]:change}).report.firstBlocker,'INVALID_INSTALLATION');
  assert.throws(()=>inspect({'/usr/bin/node':{error:'EIO'}}),{code:'EIO'});
 });
+
+test('controller preflight includes repeated and access observations and rejects missing or duplicate records',()=>{
+ const data=sample();
+ const script=fileURLToPath(new URL('../scripts/release-readiness.mjs',import.meta.url));
+ const cli=spawnSync(process.execPath,[script],{encoding:'utf8',timeout:10000});
+ assert.equal(cli.status,1);
+ const {historical,evidence,veEvidence}=JSON.parse(cli.stdout);
+ Object.assign(data.release,{historical,evidence,veEvidence});
+ const result=assessLocal(data,now);
+ const rows=result.recordedValidationOnly.filter(row=>row.id.startsWith('rc88'));
+ assert.deepEqual(rows.map(r=>r.id),['rc88veRepeat','rc88ve','rc88access','rc88repeat','rc88']);
+ assert.equal(rows.reduce((n,r)=>n+r.accepted,0),veEvidence.acceptedExecutions);
+ assert.equal(result.deploymentEnabled,false);
+ const ref=evidence.find(r=>r.source==='test/rc88-ve-repeat.json');
+ evidence.push(ref);
+ assert.throws(()=>assessLocal(data,now));
+ evidence.pop();
+ evidence.splice(evidence.indexOf(ref),1);
+ assert.throws(()=>assessLocal(data,now));
+});

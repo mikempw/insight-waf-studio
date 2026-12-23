@@ -92,14 +92,23 @@ export function assessLocal({release,summary,policy,endpoint,policyDirectory,end
  assert.ok(Number.isSafeInteger(ha.attempts)&&Number.isSafeInteger(ha.failedAttempts)&&
   ha.attempts>=ha.failedAttempts&&ha.failedAttempts>0);
  const validation=[];
+ const receipts=new Map([
+  ['rc88ve','rc88-ve-live'],['rc88veRepeat','rc88-ve-repeat'],
+  ['rc88access','rc88-access-live'],['rc88repeat','rc88-repeat']
+ ]);
+ if(release.veEvidence){
+  for(const key of receipts.keys())assert.equal(historical[key]?.validationOnly,true);
+ }
  for(const [id,row] of Object.entries(historical)){
-  if(!/^rc\d+$/.test(id)||row?.validationOnly!==true||!row.recordedAt)continue;
+  if(row?.validationOnly!==true||!row.recordedAt)continue;
+  assert.ok(receipts.has(id)||/^rc\d+$/.test(id));
   assert.equal(row.rollbackVerified,false);
   assert.equal(row.deploymentEnabled,false);
   assert.ok(Number.isSafeInteger(row.batches)&&row.batches>0);
   assert.equal(new Date(row.recordedAt).toISOString(),row.recordedAt);
   assert.ok(Date.parse(row.recordedAt)<=now);
-  assert.ok(release.evidence.some(r=>r.source==='test/'+id+'-live.json'));
+  const file=receipts.get(id)??id+'-live';
+  assert.equal(release.evidence.filter(r=>r.source==='test/'+file+'.json').length,1);
   validation.push({id,recordedAt:row.recordedAt,accepted:row.batches});
  }
  assert.ok(validation.some(r=>r.id==='rc81'));
@@ -131,7 +140,7 @@ export function assessLocal({release,summary,policy,endpoint,policyDirectory,end
      'Check the installed Node version, service state and approved relay identity separately.':
      'Compare the default Node executable, unit and script paths with RC75-PROXY.md. Confirm any custom installation separately.'}},
   firstBlocker:installationIssue,firstAction,
-  recordedValidationOnly:validation,
+  recordedValidationOnly:validation.sort((a,b)=>b.recordedAt.localeCompare(a.recordedAt)),
   outstanding:[...actions].map(([id,action])=>({id,observation:context[id]||'No qualifying evidence in the release diagnostic.',action}))};
 }
 

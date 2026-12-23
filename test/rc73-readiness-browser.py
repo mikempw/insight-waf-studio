@@ -45,6 +45,8 @@ with sync_playwright() as pw:
         expect(dialog).to_contain_text("Four paired inventory checks agreed")
         expect(dialog).to_contain_text("It cannot restore device configuration")
         expect(dialog).to_contain_text("95 merge dry runs")
+        expect(dialog).to_contain_text("All 95 results matched the first run")
+        expect(dialog).to_contain_text("flagged 73 for review")
         expect(dialog).to_contain_text("88 batches were validated and discarded")
         expect(dialog).to_contain_text("reproduced all 92 outcomes")
         expect(dialog).to_contain_text("APM + LTM accepted six additional batches")

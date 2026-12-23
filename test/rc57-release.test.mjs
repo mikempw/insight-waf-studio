@@ -32,7 +32,7 @@ function run(args=[],status=1,base=root){
 
 test('release report separates historical outages, fixture recovery and validation-only evidence',()=>{
   const {evidence,historical,journal,blockers}=run();
-  assert.equal(evidence.length,26);
+  assert.equal(evidence.length,29);
   assert.equal(historical.rc88baseline.stateMatched,true);
   assert.equal(historical.rc88baseline.historicalBaselineMatched,false);
   assert.equal(historical.rc88baseline.quarantines,2);
@@ -169,7 +169,7 @@ test('a changed observation and missing reports cannot masquerade as evidence',t
   writeFileSync(join(base,file),readFileSync(join(root,file),'utf8').replace('XXXXX','BBBBB'));
   const report=run([],2,base);
   assert.deepEqual(report.historical,{});
-  assert.equal(report.errors.length,26);
+  assert.equal(report.errors.length,29);
 });
 
 test('controller incidents are visible even without a pending rehearsal',t=>{
@@ -209,5 +209,24 @@ test('malformed authority data cannot reach inspection or dispatch',async t=>{
    assert.equal(called,false);
   }
   assert.deepEqual(readFileSync(path),before);
+ }
+});
+
+import {veReleaseEvidence} from '../lib/ve-release-evidence.mjs';
+import {veReviewRepeatAt} from '../public/readiness.mjs';
+test('RC.88 distinguishes repeated validation from restoration and refuses inconsistent evidence',()=>{
+ const {historical,veEvidence,blockers}=run();
+ assert.deepEqual(veEvidence,{lastRecordedAt:veReviewRepeatAt,validationOnly:true,acceptedExecutions:372,
+  expectedRejections:10,mergeChecksPerRun:95,mergeRuns:2,offlineReplayed:993,offlineReview:73,
+  invalidInverseBlocked:1066,committedRestorationsProven:0,deploymentEnabled:false});
+ assert.equal(blockers.filter(b=>b.basis==='qualification_required').length,9);
+ for(const mutate of [
+  x=>x.rc88baselineRepeat.archived=false,x=>x.rc88veRepeat.started=x.rc88ve.started,
+  x=>x.rc88veRepeat.evidence=x.rc88ve.evidence,x=>x.rc88veRepeat.suites.reverse(),
+  x=>x.rc88parity.review--,x=>x.rc88parity.freshDeviceEvidence=true,x=>x.rc88veRepeat.rollbackVerified=true
+ ]){
+  const row=structuredClone(historical);
+  mutate(row);
+  assert.throws(()=>veReleaseEvidence(row));
  }
 });

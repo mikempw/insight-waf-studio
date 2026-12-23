@@ -1,3 +1,4 @@
+import {veReleaseEvidence} from '../lib/ve-release-evidence.mjs';
 import {serviceQualification,inverseQualification,cleanupQualification} from '../lib/service-qualification.mjs';
 import {assessHaContinuity} from '../lib/ha-continuity.mjs';
 import {inspectJournal} from '../lib/journal-integrity.mjs';
@@ -11,6 +12,9 @@ import {DatabaseSync} from 'node:sqlite';
 // Pin the historical inputs to the reviewed tree. These checks catch changed
 // fixtures, but do not authenticate an observer or replace independent review.
 const snapshots = {
+  'test/rc88-ve-parity.json': '301c91d0ebeb1415bbdce681dd6d11bcb876a9cb24d94ae58ea9c1c56ae7214f',
+  'test/rc88-ve-repeat.json': '742c6dc4b08073550e1e883286f8c2f2fe0ece7023e3e29a23ea3e26460e12e0',
+  'test/rc88-baseline-repeat.json': '3ff881ef650a76708660b4b48e462086c5ca4a252e08740579d07bf015e2767e',
   'test/rc88-baseline-live.json': 'ececb6c2c0b6fa08808589cf5e671ebe20cabb891da7c6b76abdc7b09ee21f1e',
   'test/rc88-ve-live.json': '4b902d59ecb69d42e0238e91ff1515e7c0812723edf956d2443373015bd90e70',
   'test/rc88-access-live.json': '4c7097dba2efaf7a335f40afdebadfd412fa18643eb455a6eba6b8c614ee0910',
@@ -79,7 +83,13 @@ for (const [source,sha256] of Object.entries(snapshots)) {
   try {
     const raw=readFileSync(new URL('../'+source,import.meta.url),'utf8').replaceAll('\r\n','\n');
     if (createHash('sha256').update(raw).digest('hex')!==sha256) throw Error();
-    if(source==='test/rc88-baseline-live.json'){
+    if(source==='test/rc88-baseline-repeat.json'){
+      report.historical.rc88baselineRepeat=JSON.parse(raw);
+    }else if(source==='test/rc88-ve-repeat.json'){
+      report.historical.rc88veRepeat=JSON.parse(raw);
+    }else if(source==='test/rc88-ve-parity.json'){
+      report.historical.rc88parity=JSON.parse(raw);
+    }else if(source==='test/rc88-baseline-live.json'){
       report.historical.rc88baseline=JSON.parse(raw);
     }else if(source==='test/rc88-ve-live.json'){
       report.historical.rc88ve=JSON.parse(raw);
@@ -87,8 +97,8 @@ for (const [source,sha256] of Object.entries(snapshots)) {
       const {recordedAt,batches,negativeControls,validationOnly,quarantines,rollbackVerified,reentryAuthorized,deploymentEnabled}=JSON.parse(raw);
       report.historical.rc88access={recordedAt,batches,negativeControls,validationOnly,quarantines,rollbackVerified,reentryAuthorized,deploymentEnabled};
     }else if(source==='test/rc88-repeat.json'){
-      const {recordedAt,batches,validationOnly,quarantines,rollbackVerified,reentryAuthorized,deploymentEnabled}=JSON.parse(raw);
-      report.historical.rc88repeat={recordedAt,batches,validationOnly,quarantines,rollbackVerified,reentryAuthorized,deploymentEnabled};
+      const {recordedAt,batches,negativeControls,validationOnly,quarantines,rollbackVerified,reentryAuthorized,deploymentEnabled}=JSON.parse(raw);
+      report.historical.rc88repeat={recordedAt,batches,negativeControls,validationOnly,quarantines,rollbackVerified,reentryAuthorized,deploymentEnabled};
     }else if(source==='test/rc88-live.json'){
       const {pair,settings,...summary}=JSON.parse(raw);
       report.historical.rc88={...summary,profiles:pair.profiles,serviceBatches:pair.batches,
@@ -162,6 +172,10 @@ for (const [source,sha256] of Object.entries(snapshots)) {
     report.evidence.push({source,sha256});
   } catch {report.errors.push({id:'invalid_snapshot',source})}
 }
+if(!report.errors.length){
+  try{report.veEvidence=veReleaseEvidence(report.historical)}
+  catch{report.errors.push({id:'inconsistent_ve_evidence'})}
+}
 const args=process.argv.slice(2);
 if (args.length===2 && args[0]==='--journal') {
   try {
@@ -179,5 +193,9 @@ if (args.length===2 && args[0]==='--journal') {
   }
 } else if (args.length) report.errors.push({id:'usage',usage:'node scripts/release-readiness.mjs [--journal /absolute/path]'});
 if (report.journal.status!=='OBSERVED') report.blockers.push({id:'inventory',action:'Check the current controller journal.'});
+for(const blocker of report.blockers){
+  blocker.basis=Object.hasOwn(requirements,blocker.id)?'qualification_required':
+    blocker.id==='historical_drift'?'recorded_difference':blocker.id==='inventory'?'unavailable':'journal_observation';
+}
 process.exitCode=report.errors.length ? 2 : 1;
 console.log(JSON.stringify(report,null,2));

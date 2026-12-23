@@ -1,6 +1,7 @@
 // Public release evidence only. Keep device identifiers and private journal data out of this bundle.
 // The operator snapshot is populated from the locally captured fixed suites.
 export const baselineObservedAt=1798050422923;
+export const veReviewRepeatAt='2026-12-23T19:43:56.461Z';
 export const veReviewsAt='2026-12-23T18:15:04.814Z';
 export const repeat88='2026-12-23T17:27:08.021Z';
 export const review88={"recordedAt":"2026-12-23T17:16:42.991Z","batches":88,"negativeControls":4,"profiles":[{"modules":"asm,ltm","reason":"SOFTWARE_UPDATE_STATUS_ONLY"},{"modules":"apm,ltm","reason":"RAW_MATCH"}],"serviceBatches":80,"platformBatches":8};
@@ -130,6 +131,8 @@ function render(dialog){
   element('p','The new baseline contains comparison data only. It cannot restore device configuration, prove recovery of the earlier changes or release either quarantine.'),
   element('h3','RC.88 sandbox checks'),
   element('p','Recorded '+new Date(veReviewsAt).toLocaleString()+'. MCPD accepted 95 merge dry runs across both VEs, covering the 73 reviews and 22 distinct alternatives. Some declarations were repeated on different profiles.'),
+  element('p','Repeated '+new Date(veReviewRepeatAt).toLocaleString()+'. All 95 results matched the first run. Neither run committed changes or tested live rollback.'),
+  element('p','The offline engines agreed on 1,066 VE cases. Both passed 993 and flagged 73 for review. Both blocked all 1,066 invalid rollback attempts.'),
   element('p','52 reviews included the original provisioning. The other 21 used a different module mix. Three LDAP cases used temporary values. See Qualification for the evidence on each case.'),
   element('p','Recorded '+new Date(review88.recordedAt).toLocaleString()+'. Both VEs accepted 40 service batches each for IPv4 and IPv6, including pool changes, inverses and cleanup. ASM + LTM accepted '+review88.platformBatches+' additional platform batches.'),
   element('p',review88.batches+' batches were validated and discarded. All '+review88.negativeControls+' invalid VLAN controls were rejected. The measured configuration matched before and after each trial.'),
