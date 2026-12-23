@@ -44,3 +44,13 @@ test('the paired review run matches all three frozen suites including profile an
  assert.equal(observed.batches,95);
  assert.deepEqual(observed.suites.map(s=>s.count),[69,20,6]);
 });
+
+import second from './rc88-predictions-repeat.json' with {type:'json'};
+
+test('the second observation after input and inverse binding reproduced every paired verdict',()=>{
+ const {started,finished,evidence,recordedAt}=second;
+ assert.equal(evidence,'ea8adaa878068f3734fdaf79d1f2c601090fd85a7c10a505e49b4e34d4d00875');
+ assert.ok(started>observed.finished&&finished>started&&finished-started<1800000);
+ assert.equal(recordedAt,new Date(finished).toISOString());
+ assert.deepEqual(second,{...live,started,finished,evidence,recordedAt});
+});

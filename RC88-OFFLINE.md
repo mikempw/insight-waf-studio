@@ -10,7 +10,7 @@ Try **Compare rejected LTM configurations and repairs**. Run the original, inspe
 
 ## What was measured on TMOS 17.5.1.6 build 0.0.25
 
-The [paired observation](test/rc88-predictions-live.json) contains 22 validation-only checks. Each VE rejected six original LTM declarations and accepted five repairs. The native offline engine forecast each outcome before comparison. Expected error identifiers came from earlier lab observations. The browser and CLI use the same Rust model. Their agreement tests implementation consistency. The CLI trial includes a version header in its synthetic base. The editor supplies the target version explicitly.
+The [paired observation](test/rc88-predictions-live.json) contains 22 validation-only checks. The [repeat observation](test/rc88-predictions-repeat.json) reproduced all 22 outcomes after tightening input and inverse digest checks. Each VE rejected six original LTM declarations and accepted five repairs. The native offline engine forecast each outcome before comparison. Expected error identifiers came from earlier lab observations. The browser and CLI use the same Rust model. Their agreement tests implementation consistency. The CLI trial includes a version header in its synthetic base. The editor supplies the target version explicitly.
 
 The [archive audit](test/rc88-validator-audit.json) covers distinct declarations by build and module profile. Replaying the archive does not contact a device.
 
