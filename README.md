@@ -1,4 +1,6 @@
-# Insight BIG-IP Studio RC.57
+# Insight BIG-IP Studio RC.58
+
+[RC.58](RC58.md) compares the current device pair to the archived incidents and the expected empty service inventory. The live decision is HOLD.
 
 [RC.57](RC57.md) adds durable lab recovery plans and signer storage. Both historic incident holds remain. Run `node scripts/release-readiness.mjs` for release blockers.
 

@@ -30,7 +30,7 @@ function run(args=[],status=1,base=root){
 
 test('release report separates historical outages, fixture recovery and validation-only evidence',()=>{
   const {evidence,historical,journal,blockers}=run();
-  assert.equal(evidence.length,3);
+  assert.equal(evidence.length,4);
   assert.equal(historical.rc52.attempts,32);
   assert.equal(historical.rc52.failedAttempts,5);
   assert.deepEqual(historical.rc52.resumeRoles,['active','active']);
@@ -38,6 +38,9 @@ test('release report separates historical outages, fixture recovery and validati
   assert.equal(historical.rc54.validationOnlyBatches,12);
   assert.equal(historical.rc54.rollbackVerified,false);
   assert.equal(historical.rc56.holdsAtReportTime,2);
+  assert.equal(historical.rc58.matchedDevices,2);
+  assert.equal(historical.rc58.decision.status,'HOLD');
+  assert.equal(historical.rc58.decision.reentryAuthorized,false);
   assert.equal(journal.status,'NOT_INSPECTED');
   for(const id of ['recovery','continuity','adapter','inventory']) assert.ok(blockers.some(b=>b.id===id));
 });
@@ -79,5 +82,5 @@ test('a changed observation and missing reports cannot masquerade as evidence',t
   writeFileSync(join(base,file),readFileSync(join(root,file),'utf8').replace('XXXXX','BBBBB'));
   const report=run([],2,base);
   assert.deepEqual(report.historical,{});
-  assert.equal(report.errors.length,3);
+  assert.equal(report.errors.length,4);
 });

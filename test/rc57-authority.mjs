@@ -27,7 +27,7 @@ export function labJournal(){
 
 // Both VEs belong to one isolated lab. Older HA tools can affect the
 // partner without naming it, so an incident blocks the whole write surface.
-const nonMutating=new Set(['current54','visibility46','platform46','inventory','readiness',
+const nonMutating=new Set(['review58','current54','visibility46','platform46','inventory','readiness',
  'capture','transaction','empty','catalog','dns-transaction','history-transaction','ilx-empty']);
 export function requireLabClear(operation){
  if(nonMutating.has(operation))return;

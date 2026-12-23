@@ -8,6 +8,7 @@ import {DatabaseSync} from 'node:sqlite';
 // Pin the historical inputs to the reviewed tree. These checks catch changed
 // fixtures, but do not authenticate an observer or replace independent review.
 const snapshots = {
+  'test/rc58-live.json': '6c00b625c01b8715370e1d2d8753e4f9917235a5b755365ae8f0bd17efa06739',
   'test/rc52-live.json': '935bd2ba44a5d4d710a421c58e3d8f2592317b8364b26e8d649f06debf20a5c5',
   'test/rc54-live.json': '496fc487f362f4c8c2892ca489454fcdcce518da58d015021fdca594052a115a',
   'RC56.md': '111591a216d62b847c8d4c6d7845d944c4cdd41187575c5dc1cb04627d7d2c89'
@@ -63,6 +64,9 @@ for (const [source,sha256] of Object.entries(snapshots)) {
       const rows=JSON.parse(raw);
       report.historical.rc54={validationOnlyBatches:rows.reduce((n,row)=>n+row.checks,0),
         modules:rows.map(row=>row.modules),rollbackVerified:rows.every(row=>row.rollbackVerified)};
+    } else if(source==='test/rc58-live.json'){
+      const {matchedDevices,unchanged,configuredObjects,runtimeObjects,decision}=JSON.parse(raw);
+      report.historical.rc58={matchedDevices,unchanged,configuredObjects,runtimeObjects,decision};
     } else {
       report.historical.rc56={holdsAtReportTime:2,signedRecovery:false};
     }
