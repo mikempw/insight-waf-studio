@@ -29,7 +29,7 @@ function fixture(t){
  const info=join(cwd,'.git','info');
  mkdirSync(info,{recursive:true});
  const graft=join(info,'grafts');
- return {cwd,git,base,id,head,digest,moved,point,run,verify,graft};
+ return {cwd,git,base,id,head,digest,moved,point,run,verify,graft,plan};
 }
 
 function override(t,key,value){
@@ -77,4 +77,36 @@ test('an inherited shallow-file override cannot suppress the checkout history bo
  assert.throws(()=>run('history',base),/complete history/);
  assert.throws(()=>run('commit',base),/complete history/);
  assert.throws(()=>verify(id),/complete history/);
+});
+test('a transient object store cannot strand the rollback branch outside the checkout',t=>{
+ const {cwd,base,run,git}=fixture(t);
+ const {head}=run('inspect');
+ const store=join(cwd,'temporary-store');
+ mkdirSync(store);
+ override(t,'GIT_OBJECT_DIRECTORY',store);
+ override(t,'GIT_ALTERNATE_OBJECT_DIRECTORIES',join(cwd,'.git','objects'));
+ assert.throws(()=>run('commit',base),/repository overrides/);
+ assert.equal(git('branch','--list',head),'');
+});
+
+test('another checkout of the same origin cannot mask tracking branch drift',t=>{
+ const local=fixture(t),other=fixture(t);
+ local.point(local.moved);
+ override(t,'GIT_DIR',join(other.cwd,'.git'));
+ override(t,'GIT_WORK_TREE',local.cwd);
+ assert.throws(()=>local.run('history',other.base),/repository overrides/);
+});
+
+test('a metadata directory is never accepted as the checkout root',t=>{
+ const {cwd,plan}=fixture(t);
+ const metadata=join(cwd,'.git');
+ assert.throws(()=>receipt('inspect',plan(2),metadata),/checkout root/);
+});
+
+test('linked worktrees still discover their shared refs from the checkout',t=>{
+ const {cwd,git,base,head,verify,id,plan}=fixture(t);
+ const linked=join(cwd,'linked');
+ git('worktree','add','--detach',linked,'HEAD');
+ assert.equal(receipt('inspect',plan(1),linked).head,head);
+ assert.deepEqual(receipt('verify',plan(1),linked,base,id),verify(id));
 });

@@ -34,6 +34,12 @@ export function receipt(action,raw,cwd=process.cwd(),expected,expectedHead){
  const digest=createHash('sha256').update(raw).digest('hex');
  const head='studio/'+digest.slice(0,20),file=directory+'/receipt.json';
  const {STUDIO_REVIEW_TOKEN, ...gitEnv}=process.env;
+ // A hook or CI environment can redirect refs or leave receipt objects in
+ // a temporary store. Discover the repository from the checkout itself.
+ const routing=['GIT_DIR','GIT_WORK_TREE','GIT_COMMON_DIR','GIT_NAMESPACE',
+   'GIT_OBJECT_DIRECTORY','GIT_ALTERNATE_OBJECT_DIRECTORIES','GIT_QUARANTINE_PATH'];
+ if(Object.keys(gitEnv).some(key=>routing.includes(key.toUpperCase())))
+   throw Error('Use the intended checkout without inherited Git repository overrides.');
  gitEnv.GIT_NO_REPLACE_OBJECTS='1';
  // Legacy grafts still rewrite parents with replacement objects disabled.
  // Use stored ancestry and the checkout's own shallow boundary for every read.
@@ -48,7 +54,8 @@ export function receipt(action,raw,cwd=process.cwd(),expected,expectedHead){
     {cwd,env:gitEnv,encoding:'utf8',stdio:['pipe','pipe','pipe'],timeout:90000,...options}).trimEnd()}
    catch{throw Error('Git command failed. Check the checkout and inspect remote state before retrying.')}
  };
- if(run(['rev-parse','--show-prefix'])!=='')throw Error('Run from the checkout root.');
+ if(run(['rev-parse','--show-prefix'])!==''||run(['rev-parse','--is-inside-work-tree'])!=='true')
+   throw Error('Run from the checkout root.');
  if(run(['remote','get-url','--all','origin'])!==settings.url||run(['remote','get-url','--push','--all','origin'])!==settings.url)
    throw Error('Origin must match the configured HTTPS repository for fetch and push.');
  const ref='refs/heads/'+head,tracking='refs/remotes/origin/'+branch;
