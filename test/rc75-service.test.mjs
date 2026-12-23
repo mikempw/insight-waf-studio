@@ -71,7 +71,7 @@ test('controller, proxy, TLS broker, external approvals and archive preserve bot
  assert.deepEqual(receipt,{policy,request,recordedAt:750});
  assert.equal(checks(),6);
  assert.equal(db.prepare("SELECT count(*) AS n FROM rehearsals WHERE state='QUARANTINED'").get().n,2);
- assert.deepEqual(events.map(x=>x[1]),['preflight','attest','check','decide','check','archive','check','retrieve']);
+ assert.deepEqual(events.map(x=>x[1]),['preflight','attest','check','decide','check','archive','retrieve','check','retrieve']);
 });
 test('reject wrong key, scope, nonce replay, premature archive and unapproved decisions',linux,async t=>{
  const {dispatch,policy,request,options}=fixture(t);
