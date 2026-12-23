@@ -1,0 +1,146 @@
+{
+  "result": "OBSERVED",
+  "status": "HOLD",
+  "purpose": "ve-tmsh",
+  "version": "17.5.1.6",
+  "build": "0.0.25",
+  "engine": "873d0801429a2b4c67d701a2c04ffe11d37905d93b11af099f69d6b9842cf4d7",
+  "validationOnly": true,
+  "unchanged": true,
+  "quarantines": 2,
+  "exclusiveWriterProven": false,
+  "serviceRecoveryVerified": false,
+  "rollbackVerified": false,
+  "historicalRecoveryVerified": false,
+  "reentryAuthorized": false,
+  "deploymentEnabled": false,
+  "partition": 0,
+  "inputs": "ef5b02ca5b94cae9bba4f7ca84c65ba56fb6cbdc3ed64e13ddc26479b03c9884",
+  "reports": [
+    [
+      {
+        "result": "OBSERVED",
+        "version": "17.5.1.6",
+        "build": "0.0.25",
+        "modules": "asm,ltm",
+        "risk": [
+          "REVIEW",
+          "REVIEW"
+        ],
+        "explicitTag": "TAG_01070061",
+        "suite": "f5e0cdb894a279c4dbc1ad09e36b975e36c4a6215a4b8db11e019aea07020fb0",
+        "unchanged": true,
+        "outcome": "VALIDATED_ONLY",
+        "rollbackVerified": false,
+        "deploymentEnabled": false,
+        "forward": 9,
+        "combined": 9
+      },
+      {
+        "result": "OBSERVED",
+        "version": "17.5.1.6",
+        "build": "0.0.25",
+        "modules": "apm,ltm",
+        "risk": [
+          "REVIEW",
+          "REVIEW"
+        ],
+        "explicitTag": "TAG_01070061",
+        "suite": "f5e0cdb894a279c4dbc1ad09e36b975e36c4a6215a4b8db11e019aea07020fb0",
+        "unchanged": true,
+        "outcome": "VALIDATED_ONLY",
+        "rollbackVerified": false,
+        "deploymentEnabled": false,
+        "forward": 9,
+        "combined": 9
+      }
+    ],
+    [
+      {
+        "result": "OBSERVED",
+        "version": "17.5.1.6",
+        "build": "0.0.25",
+        "modules": "asm,ltm",
+        "risk": "REVIEW",
+        "explicitTag": "TAG_01070061",
+        "suite": "2184e7f108b75e330824c476cc0562f53c616d264f1dafbfc1273052be0e6901",
+        "unchanged": true,
+        "outcome": "VALIDATED_ONLY",
+        "rollbackVerified": false,
+        "deploymentEnabled": false,
+        "accepted": [
+          "create-node/checkpoint",
+          "create-node/checkpoint-cleanup",
+          "create-pool/checkpoint",
+          "create-pool/checkpoint-cleanup",
+          "create-virtual/checkpoint",
+          "create-virtual/checkpoint-cleanup",
+          "create-tls/checkpoint",
+          "create-tls/checkpoint-cleanup",
+          "limit/checkpoint",
+          "limit/checkpoint-cleanup",
+          "monitor/checkpoint",
+          "monitor/checkpoint-cleanup",
+          "route/checkpoint",
+          "route/checkpoint-cleanup",
+          "vlan-fixed/checkpoint",
+          "vlan-auto/checkpoint",
+          "vlan-auto/checkpoint-cleanup",
+          "self/checkpoint",
+          "self/checkpoint-cleanup"
+        ]
+      },
+      {
+        "result": "OBSERVED",
+        "version": "17.5.1.6",
+        "build": "0.0.25",
+        "modules": "apm,ltm",
+        "risk": "REVIEW",
+        "explicitTag": "TAG_01070061",
+        "suite": "2184e7f108b75e330824c476cc0562f53c616d264f1dafbfc1273052be0e6901",
+        "unchanged": true,
+        "outcome": "VALIDATED_ONLY",
+        "rollbackVerified": false,
+        "deploymentEnabled": false,
+        "accepted": [
+          "create-node/checkpoint",
+          "create-node/checkpoint-cleanup",
+          "create-pool/checkpoint",
+          "create-pool/checkpoint-cleanup",
+          "create-virtual/checkpoint",
+          "create-virtual/checkpoint-cleanup",
+          "create-tls/checkpoint",
+          "create-tls/checkpoint-cleanup",
+          "limit/checkpoint",
+          "limit/checkpoint-cleanup",
+          "monitor/checkpoint",
+          "monitor/checkpoint-cleanup",
+          "route/checkpoint",
+          "route/checkpoint-cleanup",
+          "vlan-fixed/checkpoint",
+          "vlan-auto/checkpoint",
+          "vlan-auto/checkpoint-cleanup",
+          "self/checkpoint",
+          "self/checkpoint-cleanup"
+        ]
+      }
+    ]
+  ],
+  "batches": 74,
+  "negativeControls": 4,
+  "started": 1798068093196,
+  "finished": 1798068421923,
+  "recordedAt": "2026-12-23T23:27:01.923Z",
+  "profiles": [
+    {
+      "modules": "asm,ltm",
+      "reason": "SOFTWARE_UPDATE_STATUS_ONLY"
+    },
+    {
+      "modules": "apm,ltm",
+      "reason": "SOFTWARE_UPDATE_STATUS_ONLY"
+    }
+  ],
+  "pairDigest": "ab6fed9e9409afce73b9bc8ecd28bb05c552face5cf7da0887161cbd795d9590",
+  "evidence": "8873329a178c02d3f80d782acb5e39e412ec3cfe71b740b68e02724b754e51ba"
+}
