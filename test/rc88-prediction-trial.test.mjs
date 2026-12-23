@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import {existsSync,readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
 import {createHash} from 'node:crypto';
-import {expectedPredictions,modelPredictions} from './rc88-prediction-trial.mjs';
+import {checkPrediction,predictionDifference,expectedPredictions,modelPredictions} from './rc88-prediction-trial.mjs';
 import {parseCorpus,selectCases,recheck} from './ve-corpus.mjs';
 import {repairs} from './ltm-repairs.mjs';
 
@@ -54,6 +54,21 @@ test('strict bundled browser verifier blocks the exact bad inputs and restores e
    worker.result=null;
    await worker.onmessage({data:{mode:1,strict:true,base,change,network:'',target:'17.5.1.6'}});
    const result=worker.result,good=rows[j].status==='ACCEPTED';
+   const input=selectCases(keys[i])[j];
+   const report=structuredClone(result);
+   checkPrediction(report,base,input,rows[j]);
+   if(j<=1){
+    assert.throws(()=>checkPrediction(report,base+' ',input,rows[j]));
+    assert.throws(()=>checkPrediction(report,base,{...input,text:change+' '},rows[j]));
+    for(const patch of [r=>r.native_verified=true,r=>r.target_version='21.1',
+     r=>r.change_report.sha256.proposal='0'.repeat(64),r=>r.change_report.sha256.network=sha(''),
+     r=>r.change_report.sha256.rollback=sha('private'),r=>r.change_report.target='21.1',
+     r=>r.generated_rollback.script='private',r=>r.rollback_gate.verified=!good]){
+     const altered=structuredClone(report);
+     patch(altered);
+     assert.throws(()=>checkPrediction(altered,base,input,rows[j]));
+    }
+   }
    assert.equal(result.native_verified,false);
    assert.equal(result.forward_status,good?'PASS':'FAIL');
    assert.equal(result.status,result.forward_status);
@@ -70,4 +85,17 @@ test('native strict predictions run before the live adapter and include engine i
  assert.deepEqual(forecasts,expectedPredictions().map(r=>r.rows.map(({sha256,status})=>({
   sha256,forward:status==='ACCEPTED'?'PASS':'FAIL',offlineInverse:status==='ACCEPTED'
  }))));
+});
+
+test('native disagreements identify the first differing case without returning any raw details',()=>{
+ const expected=expectedPredictions()[0],actual=structuredClone(expected);
+ assert.equal(predictionDifference(actual,expected),null);
+ Object.assign(actual.rows[0],{status:'ACCEPTED',exit:0,codes:[]});
+ assert.equal(predictionDifference(actual,expected),'CASE_0_EXPECTED_MCPD_REJECTED_01070333_OBSERVED_ACCEPTED');
+ Object.assign(actual.rows[0],{status:'MCPD_REJECTED',exit:1,codes:['01020036']});
+ assert.equal(predictionDifference(actual,expected),'CASE_0_EXPECTED_MCPD_REJECTED_01070333_OBSERVED_MCPD_REJECTED_01020036');
+ actual.rows[0].codes=['192.0.2.81'];
+ assert.equal(predictionDifference(actual,expected),'CASE_0_EXPECTED_MCPD_REJECTED_01070333_OBSERVED_UNCONFIRMED');
+ actual.rows.reverse();
+ assert.equal(predictionDifference(actual,expected),'INVALID_REPORT');
 });

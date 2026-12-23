@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
-import {predictionRequest,predictionReceipt} from '../scripts/rc88-predict.mjs';
+import {predictionRequest,predictionReceipt,predictionDiagnostic} from '../scripts/rc88-predict.mjs';
 import {expectedPredictions} from './rc88-prediction-trial.mjs';
 import {isInspection} from './rc57-authority.mjs';
 
@@ -74,4 +74,38 @@ test('invalid command line never prints a receipt or a caller path',()=>{
  assert.equal(r.status,1);
  assert.equal(r.stdout,'');
  assert.doesNotMatch(r.stderr,/private|sqlite|\/tmp\//);
+});
+
+test('diagnostics accept only fixed phases and pinned prediction mismatches',()=>{
+ const mismatch='APM_LTM_CASE_0_EXPECTED_MCPD_REJECTED_01070333_OBSERVED_ACCEPTED';
+ for(const phase of [mismatch,'ASM_LTM_TRANSPORT_OR_CAPTURE','APM_LTM_PAIR_POSTCHECK',
+  'PAIR_BASELINE','OFFLINE_MODEL','ENGINE_CHANGED','ASM_LTM_INVALID_REPORT',
+  'ASM_LTM_CASE_10_EXPECTED_ACCEPTED_OBSERVED_MCPD_REJECTED_01070712']){
+  assert.equal(predictionDiagnostic(phase),phase);
+ }
+ for(const value of [mismatch+'\nprivate',mismatch.replace('_0_','_11_'),mismatch.replace('01070333','01070712'),
+  mismatch.replace('OBSERVED_ACCEPTED','OBSERVED_MCPD_REJECTED_01070333'),
+  'private.sqlite','192.0.2.1','x'.repeat(129),'',null,[],undefined]){
+  assert.equal(predictionDiagnostic(value),'UNCONFIRMED_MCP_RESPONSE');
+ }
+});
+
+test('a failed local model uses the separate diagnostic channel and never opens the pair',
+ {skip:process.platform!=='linux'},()=>{
+ const code=`
+  import {predictionTrial} from './test/rc88-prediction-trial.mjs';
+  import fs from 'node:fs';
+  import {syncBuiltinESMExports} from 'node:module';
+  fs.readFileSync=()=>{throw Error('private snapshot 192.0.2.1')};
+  syncBuiltinESMExports();
+  try{predictionTrial()}catch(error){console.error(error.message);process.exitCode=1}
+ `;
+ const proc=spawnSync(process.execPath,['--input-type=module','-e',code],{
+  stdio:['pipe','pipe','pipe','pipe'],encoding:'utf8',timeout:10000,
+  env:{STUDIO_PREDICTION_DIAGNOSTIC:'3'}});
+ assert.equal(proc.status,1);
+ assert.equal(proc.stdout,'');
+ assert.equal(proc.stderr.trim(),'Unconfirmed prediction trial');
+ assert.equal(proc.output[3],'OFFLINE_MODEL');
+ assert.equal(predictionDiagnostic(proc.output[3]),'OFFLINE_MODEL');
 });

@@ -60,7 +60,20 @@ export function predictionReceipt(output,sent,now,engine){
   accepted:rows.filter(r=>r.status==='ACCEPTED').length,rejected:rows.filter(r=>r.status==='MCPD_REJECTED').length};
 }
 
-function run(){
+// Only accept the controller's separate diagnostic channel. Rebuild the
+// expected half of a mismatch from the pinned fixture and never echo stderr.
+export function predictionDiagnostic(value){
+ const fallback='UNCONFIRMED_MCP_RESPONSE';
+ if(typeof value!=='string'||value.length>128)return fallback;
+ if(/^(?:OFFLINE_MODEL|PAIR_BASELINE|ENGINE_CHANGED|(?:ASM|APM)_LTM_(?:PAIR_POSTCHECK|TRANSPORT_OR_CAPTURE|INVALID_REPORT))$/.test(value))return value;
+ const match=/^(ASM|APM)_LTM_CASE_(10|[0-9])_EXPECTED_(ACCEPTED|MCPD_REJECTED_[a-f0-9]{8})_OBSERVED_(ACCEPTED|MCPD_REJECTED_[a-f0-9]{8}|SYNTAX_REJECTED|INPUT_REJECTED|MONITOR_WARNING|INCONCLUSIVE|UNCONFIRMED)$/.exec(value);
+ if(!match)return fallback;
+ const [,profile,index,expected,actual]=match;
+ const row=expectedPredictions()[profile==='ASM'?0:1].rows[Number(index)];
+ if([row.status,...row.codes].join('_')!==expected||expected===actual)return fallback;
+ return profile+'_LTM_CASE_'+index+'_EXPECTED_'+expected+'_OBSERVED_'+actual;
+}
+function run(setPhase){
  const [anchor,pins,...sockets]=process.argv.slice(2);
  check(process.platform==='linux'&&process.getuid()>0&&process.getuid()===process.geteuid()&&
   process.versions.node.split('.')[0]==='24'&&digest(anchor)&&sockets.length===3&&new Set(sockets).size===3);
@@ -80,17 +93,23 @@ function run(){
   return {controller,host,sessions,engine:engineDigest()};
  };
  const before=snapshot(),{host,engine}=before;
+ setPhase('CONTROLLER_PROCESS');
  const sent=Date.now();
  const child=spawnSync(process.execPath,['test/ve-protocol.mjs','root',host,pins,'predictions-rc88@'+host,...sockets,anchor],
-  {cwd:fileURLToPath(new URL('../',import.meta.url)),env:{PATH:'/usr/bin:/bin'},input:predictionRequest(),
-   encoding:'utf8',timeout:1850000,maxBuffer:65536,stdio:['pipe','pipe','pipe']});
- check(!child.error&&child.status===0&&isDeepStrictEqual(snapshot(),before));
+  {cwd:fileURLToPath(new URL('../',import.meta.url)),env:{PATH:'/usr/bin:/bin',STUDIO_PREDICTION_DIAGNOSTIC:'3'},input:predictionRequest(),
+   encoding:'utf8',timeout:1850000,maxBuffer:65536,stdio:['pipe','pipe','ignore','pipe']});
+ check(!child.error&&child.status===0);
+ setPhase('CONTROLLER_CHANGED_OR_UNAVAILABLE');
+ check(isDeepStrictEqual(snapshot(),before));
+ setPhase(predictionDiagnostic(child.output[3]));
+ check(child.output[3]==='');
  return predictionReceipt(child.stdout,sent,Date.now(),engine);
 }
 
+let phase='CONTROLLER_INPUTS';
 if(import.meta.main)try{
- console.log(JSON.stringify(run()));
+ console.log(JSON.stringify(run(value=>{phase=value})));
 }catch{
- console.error('Prediction comparison incomplete. Keep both holds and inspect the attended session.');
+ console.error('Prediction comparison incomplete ('+phase+'). Keep both holds and inspect the attended session.');
  process.exitCode=1;
 }
