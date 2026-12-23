@@ -1,3 +1,5 @@
+import {DatabaseSync} from 'node:sqlite';
+import {inspectJournal} from '../lib/journal-integrity.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {mkdtempSync,rmSync} from 'node:fs';
@@ -31,7 +33,7 @@ function restart(t,pinned=true){
   service:{servicePlan:plan.servicePlan,at:130,status:'PASS',required:16,passed:16,failedAttempts:0}};
  observation.fence=authority.issueFence(observation,120);
  now=150;
- return {journal:b,authority,scope,observation,set:n=>now=n};
+ return {db,journal:b,authority,scope,observation,set:n=>now=n};
 }
 
 test('only the pre-pinned pair can confirm recovery, invalidating all older approvals for that target',t=>{
@@ -112,4 +114,26 @@ test('lease revocation before commit rolls back every recovery record',t=>{
  assert.equal(calls,2);
  assert.equal(j.history(scope).at(-1).event,'QUARANTINED');
  assert.equal(j.recoveryChallenge(scope).challenge,o.challenge);
+});
+
+test('a saved reconciliation must retain valid signatures, plan and observation times',t=>{
+ const {db,journal:j,authority:a,observation:o}=restart(t);
+ j.reconcile(plan,a.attest(o,'peer',145));
+ const snapshot=new DatabaseSync(db);
+ try{
+  snapshot.exec('BEGIN');
+  inspectJournal(snapshot);
+  for(const sql of [
+   "UPDATE recovery_authorities SET evidence='{}'",
+   "UPDATE recovery_authorities SET evidence=json_set(evidence,'$.reviewedAt',146)",
+   "UPDATE recovery_authorities SET held=119",
+   "UPDATE recovery_plans SET plan='{}'",
+   "DELETE FROM recovery_plans"
+  ]){
+   snapshot.exec('SAVEPOINT fault');
+   snapshot.exec(sql);
+   assert.throws(()=>inspectJournal(snapshot));
+   snapshot.exec('ROLLBACK TO fault; RELEASE fault');
+  }
+ }finally{snapshot.close()}
 });
