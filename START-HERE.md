@@ -1,4 +1,6 @@
-# Insight BIG-IP Studio RC.63 · WSL lab
+# Insight BIG-IP Studio RC.64 · WSL lab
+
+[RC.64 controlled requalification](RC64.md) matched both VEs to the archived baseline. Both historical holds remain in place pending signed disposition and independent review. Production writes remain blocked.
 
 [RC.63 service qualification](RC63.md) separates MCPD transaction acceptance from applied service recovery for HTTP and TLS over IPv4 and IPv6. Production changes remain blocked.
 
