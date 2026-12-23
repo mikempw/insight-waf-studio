@@ -17,6 +17,7 @@ const scopes=[
  ['disposition-rc65','disposition_rc65','Inspect the reserved pair and record an independently signed historical disposition only. No unlock.','disposition65'],
  ['review-rc64','review_rc64','Read-only same-pair qualification review. Grants no device authority.','review64'],
  ['updates-rc74','updates_rc74','Read paired inventory and redacted software update log signals.','updates74'],
+ ['archive-rc88','archive_rc88','Administrator-attended encrypted export of the two reserved VM disks. No guest edits.','archive88'],
  ['preserve-rc88','preserve_rc88','Encrypt two existing saved files per pinned VE locally. No change or reentry.','preserve88'],
  ['baseline-rc88','baseline_rc88','Observe the pinned original pair twice for prospective drift comparison only.','baseline88'],
  ['reviews-rc88','reviews_rc88','Recheck fixed VE declarations on the original pair without applying them.','reviews88'],
@@ -129,6 +130,11 @@ async function probe(){
  const args=['-T','-F','/dev/null','-oGlobalKnownHostsFile=/dev/null','-oStrictHostKeyChecking=yes','-oUpdateHostKeys=no',
   '-oUserKnownHostsFile='+pins,'-oNumberOfPasswordPrompts=1','-oPreferredAuthentications=keyboard-interactive',
   '--',account+'@'+host];
+ if(operation==='archive88'){
+   if(process.argv.length!==10||account!=='root')throw Error();
+   const {archivePair}=await import('./rc88-archive.mjs');
+   return archivePair(host,pins,process.argv.slice(6,9),process.argv[9],args);
+ }
  if(operation==='preserve88'){
    if(process.argv.length!==10||account!=='root')throw Error();
    const {preserve}=await import('./rc88-preserve.mjs');
@@ -332,7 +338,7 @@ for await(const line of createInterface({input:process.stdin})){
    try{
      const data=await withControllerLock(controllerJournal(),async()=>operation==='disposition65'?
        await (await import('./rc65-ceremony.mjs')).collectDisposition(probe,process.argv[9]):
-       operation==='review65'?await probe():runLabOperation(operation,probe));
+       operation==='review65'||operation==='archive88'?await probe():runLabOperation(operation,probe));
      console.error(new Date().toISOString(),tool.name,data.result);
      reply({content:[{type:'text',text:JSON.stringify(data)}],isError:fixture?!data.proposalVerified:!['BATCH','PTY','INSPECTED','OBSERVED'].includes(data.result)});
    }catch(error){
