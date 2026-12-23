@@ -49,7 +49,7 @@ const dnsPins={
 };
 const usesApm=selection=>selection==='rc38-apm'||selection==='access'||selection==='apm-controls';
 const provisioned=key=>{
- if(key==='rc82-apm'||key==='rc87-apm'||key==='rc88-predict-apm')return ['apm','ltm'];
+ if(key==='rc88-cross-apm'||key==='rc82-apm'||key==='rc87-apm'||key==='rc88-predict-apm')return ['apm','ltm'];
  if(key==='rc41-mixed')return ['apm','asm','ltm'];
  if(key==='rc41-link')return ['asm','lc','ltm'];
  if(needsAfm(key))return ['afm','asm','gtm','ltm'];
@@ -72,6 +72,12 @@ export function dnsFixtures(){
 }
 
 export function selectCases(ltm){
+ if(ltm==='rc88-cross-asm'||ltm==='rc88-cross-apm'){
+  const rows=['rc86-asm','rc88-ve','rc88-predict-asm'].flatMap(k=>selectCases(k));
+  if(digest(JSON.stringify(rows))!=='5a936eaba5fa1ff1ecf4be39610f2401f019ccb2f83c7586a10c9c06b2a2ee0e'||
+     rows.some(r=>digest(r.text)!==r.sha256||/['\r\0]|\bvcmp\b/i.test(r.text)))throw Error('Cross-profile fixture mismatch');
+  return rows;
+ }
  if(ltm==='rc88-predict-asm'||ltm==='rc88-predict-apm'){
   const bad=selectCases(true),fixed=selectCases('repairs');
   // Two rejected configurations share the same corrected HTTPS declaration.
@@ -295,7 +301,7 @@ export function parseCorpus(transcript,ltm=false){
 }
 
 export function recheck(args,ltm=false,binding){
- const predict=ltm==='rc88-predict-asm'||ltm==='rc88-predict-apm';
+ const predict=ltm==='rc88-cross-asm'||ltm==='rc88-cross-apm'||ltm==='rc88-predict-asm'||ltm==='rc88-predict-apm';
  if(predict&&!binding)throw Error('Missing prediction binding');
  if(binding!==undefined&&(!predict&&!['rc86-asm','rc88-ve','rc87-apm'].includes(ltm)||
   binding.modules!==provisioned(ltm).join(',')||args.at(-1)!=='root@'+binding.host||
