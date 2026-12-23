@@ -2,7 +2,17 @@
 
 Local branch `rc88-prospective-requalification` builds on [RC.87](HANDOFF-RC87.md) at ccadc1f191a3f3959ad2dcd24a0f0c54ffc9cbaa. The intended scope is a prospective sandbox validation check on the two original Virtual Editions running TMOS 17.5.1.6 build 0.0.25. A successful candidate run permits no change to production or sandbox configuration. All earlier failures remain recorded.
 
-## Current RC.88 installation and inverse dry runs
+## Current RC.88 controller and live comparison
+
+Build bba3197 runs at [localhost port 8080](http://localhost:8080) as insight-studio-rc88-bba3197. The prior e59f007 volume and container remain available with update-bba3197.sh rollback. Docker health, browser checks at 1280 and 360 pixels and file comparisons passed. Use the original WSL checkout for the [incident workflow](RC88-INCIDENTS.md). The web container cannot operate the controller journal.
+
+Two [paired comparisons](test/rc88-controller-comparisons.json) completed on 23 December 2026, the second at 20:52:54 UTC. Eight fresh observations across four receipts had distinct challenges and evidence. Each comparison was checked at collection. The retained summaries are historical only. Scoped state matched across the observations. The ASM/LTM VE differed from historical state in software update status and the APM/LTM VE matched. Neither VE was modified.
+
+During the live run, the new Linux directory lock denied a competing process. The check returned CONTROLLER_BUSY while the attended operation held the lock. After the three SSH masters exited, the original controller check acquired and released the lock. The original archive still matched and both incidents remained quarantined with zero dispositions and two missing plans. The installed policy and endpoint were absent. No retirement was submitted. Historical retirement still requires the original baseline check, independent signed evidence and external exclusion. The local lock cannot establish those conditions or admit a new sandbox write.
+
+The suite passed 910 tests with six skips and the separate privileged run passed 66. Upgrade, controller loss, loopback Git, Docker restore, isolated provider and the additional recorded comparison test passed. A clean GitHub checkout at e59f007 passed ten focused checks. The interrupted recovery tests cover 111 rollback boundaries and 102 changed baselines. Five interrupted states and 86 partial baselines required separate synthetic proposals that preserve surviving objects. All 91 alternatives passed strict generated and supplied inverse checks. These alternatives cannot establish runtime equivalence or close any of the 73 original VE reviews.
+
+## Previous RC.88 installation and inverse dry runs
 
 Application d2e1d17 runs at [localhost port 8080](http://localhost:8080) in insight-studio-rc88-d2e1d17. Docker health, served file comparisons, readiness and the Chrome recovery guide passed at desktop and phone widths. The WSL update-d2e1d17.sh rollback action targets the retained 4fe7047 application and volume. An intermediate copy named insight-studio-rc88-undefined remains stopped with its separate data. No device recovery depends on the application volume.
 

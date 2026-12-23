@@ -1,0 +1,66 @@
+[
+  {
+    "schema": 1,
+    "purpose": "prospective-comparison",
+    "result": "OBSERVED",
+    "status": "HOLD",
+    "version": "17.5.1.6",
+    "build": "0.0.25",
+    "started": 1798058929977,
+    "finished": 1798059052558,
+    "evidence": "ecda8e53c43083abe67c1b5506d95c770a3a18f6be09fce6549d1e1db44f7b56",
+    "profiles": [
+      {
+        "modules": "asm,ltm",
+        "reason": "SOFTWARE_UPDATE_STATUS_ONLY"
+      },
+      {
+        "modules": "apm,ltm",
+        "reason": "RAW_MATCH"
+      }
+    ],
+    "historicalBaselineMatched": false,
+    "scopedBaselineMatched": true,
+    "stateMatched": true,
+    "archived": false,
+    "quarantines": 2,
+    "historicalRecoveryVerified": false,
+    "exclusiveWriterProven": false,
+    "serviceRecoveryVerified": false,
+    "rollbackVerified": false,
+    "reentryAuthorized": false,
+    "deploymentEnabled": false
+  },
+  {
+    "schema": 1,
+    "purpose": "prospective-comparison",
+    "result": "OBSERVED",
+    "status": "HOLD",
+    "version": "17.5.1.6",
+    "build": "0.0.25",
+    "started": 1798059053374,
+    "finished": 1798059174817,
+    "evidence": "67630dd4e4ddc376b0239e3fa343475df7180d9ba37dcb3bf783878b7d999f31",
+    "profiles": [
+      {
+        "modules": "asm,ltm",
+        "reason": "SOFTWARE_UPDATE_STATUS_ONLY"
+      },
+      {
+        "modules": "apm,ltm",
+        "reason": "RAW_MATCH"
+      }
+    ],
+    "historicalBaselineMatched": false,
+    "scopedBaselineMatched": true,
+    "stateMatched": true,
+    "archived": false,
+    "quarantines": 2,
+    "historicalRecoveryVerified": false,
+    "exclusiveWriterProven": false,
+    "serviceRecoveryVerified": false,
+    "rollbackVerified": false,
+    "reentryAuthorized": false,
+    "deploymentEnabled": false
+  }
+]
