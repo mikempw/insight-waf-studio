@@ -1,0 +1,150 @@
+{
+  "result": "OBSERVED",
+  "status": "HOLD",
+  "version": "17.5.1.6",
+  "build": "0.0.25",
+  "validationOnly": true,
+  "unchanged": true,
+  "quarantines": 2,
+  "historicalRecoveryVerified": false,
+  "reentryAuthorized": false,
+  "rollbackVerified": false,
+  "deploymentEnabled": false,
+  "purpose": "paired-sandbox-checks",
+  "recordedAt": "2026-12-23T17:27:08.021Z",
+  "batches": 88,
+  "negativeControls": 4,
+  "serviceRecoveryVerified": false,
+  "exclusiveWriterProven": false,
+  "pair": {
+    "result": "OBSERVED",
+    "purpose": "prospective-validation",
+    "status": "HOLD",
+    "version": "17.5.1.6",
+    "build": "0.0.25",
+    "started": 1798046221619,
+    "finished": 1798046710329,
+    "profiles": [
+      {
+        "modules": "asm,ltm",
+        "reason": "SOFTWARE_UPDATE_STATUS_ONLY"
+      },
+      {
+        "modules": "apm,ltm",
+        "reason": "RAW_MATCH"
+      }
+    ],
+    "evidence": "bcbb683b31c938d37585abf185b22b6a4df6ba77b9ac28b1a45117c099775235",
+    "suites": [
+      "22efb2e7b292f26af6fe67ea3747e62e72fc834595c25fcd2cbbfabec45c380f",
+      "ac8da6aab74630d6ac01d6dd17b1db54add47d03d5ee4122fe6dd93e3702f76f"
+    ],
+    "validationOnly": true,
+    "batches": 80,
+    "negativeControls": 4,
+    "unchanged": true,
+    "scopedBaselineMatched": true,
+    "historicalBaselineMatched": false,
+    "quarantines": 2,
+    "historicalRecoveryVerified": false,
+    "exclusiveWriterProven": false,
+    "rollbackVerified": false,
+    "serviceRecoveryVerified": false,
+    "reentryAuthorized": false,
+    "deploymentEnabled": false
+  },
+  "settings": {
+    "result": "OBSERVED",
+    "purpose": "readback-and-discard",
+    "status": "HOLD",
+    "version": "17.5.1.6",
+    "build": "0.0.25",
+    "started": 1798046711024,
+    "finished": 1798046828021,
+    "evidence": "c71b1db64a8976ad591d52ee45fdeec7005fe01d0ee7ee8251dce1c6ca7d9ade",
+    "listings": [
+      {
+        "modules": "asm,ltm",
+        "unchanged": true,
+        "namespaces": {
+          "apm profile access": "HIDDEN",
+          "apm aaa ldap": "HIDDEN",
+          "security firewall policy": "HIDDEN",
+          "security firewall rule-list": "HIDDEN",
+          "apm resource webtop": "HIDDEN",
+          "gtm datacenter": "HIDDEN",
+          "gtm pool a": "HIDDEN",
+          "gtm wideip a": "HIDDEN",
+          "ltm profile analytics": "HIDDEN",
+          "ltm lsn-pool": "HIDDEN",
+          "pem policy": "HIDDEN",
+          "security anti-fraud profile": "HIDDEN",
+          "gtm link": "HIDDEN",
+          "apm url-filter": "HIDDEN"
+        },
+        "settings": {
+          "ntp": "MATCH",
+          "analytics": "MATCH",
+          "schedule": "MATCH",
+          "sslo": "MATCH",
+          "analyticsStanza": "ABSENT"
+        }
+      },
+      {
+        "modules": "apm,ltm",
+        "unchanged": true,
+        "namespaces": {
+          "apm profile access": "READABLE",
+          "apm aaa ldap": "READABLE",
+          "security firewall policy": "HIDDEN",
+          "security firewall rule-list": "HIDDEN",
+          "apm resource webtop": "READABLE",
+          "gtm datacenter": "HIDDEN",
+          "gtm pool a": "HIDDEN",
+          "gtm wideip a": "HIDDEN",
+          "ltm profile analytics": "HIDDEN",
+          "ltm lsn-pool": "HIDDEN",
+          "pem policy": "HIDDEN",
+          "security anti-fraud profile": "HIDDEN",
+          "gtm link": "HIDDEN",
+          "apm url-filter": "READABLE"
+        },
+        "settings": {
+          "ntp": "MATCH",
+          "analytics": "MATCH",
+          "schedule": "MATCH",
+          "sslo": "MATCH",
+          "analyticsStanza": "ABSENT"
+        }
+      }
+    ],
+    "report": {
+      "result": "OBSERVED",
+      "version": "17.5.1.6",
+      "build": "0.0.25",
+      "modules": "asm,ltm",
+      "suite": "e722963bad2976ab53e8914b0a90d6bd2f46a9047bcf99d1b6f1f8f42625a610",
+      "accepted": [
+        "ntp/forward",
+        "ntp/combined",
+        "analytics/forward",
+        "analytics/combined",
+        "urldb/forward",
+        "urldb/combined",
+        "sslo/forward",
+        "sslo/combined"
+      ],
+      "unchanged": true,
+      "outcome": "VALIDATED_ONLY",
+      "rollbackVerified": false,
+      "deploymentEnabled": false
+    },
+    "validationOnly": true,
+    "unchanged": true,
+    "quarantines": 2,
+    "rollbackVerified": false,
+    "historicalRecoveryVerified": false,
+    "reentryAuthorized": false,
+    "deploymentEnabled": false
+  }
+}

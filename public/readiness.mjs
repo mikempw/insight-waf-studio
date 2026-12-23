@@ -1,5 +1,6 @@
 // Public release evidence only. Keep device identifiers and private journal data out of this bundle.
 // The operator snapshot is populated from the locally captured fixed suites.
+export const repeat88='2026-12-23T17:27:08.021Z';
 export const review88={"recordedAt":"2026-12-23T17:16:42.991Z","batches":88,"negativeControls":4,"profiles":[{"modules":"asm,ltm","reason":"SOFTWARE_UPDATE_STATUS_ONLY"},{"modules":"apm,ltm","reason":"RAW_MATCH"}],"serviceBatches":80,"platformBatches":8};
 export const review87={"recordedAt":"2026-12-23T16:59:13.521Z","declarations":125,"batches":20,"negativeControls":4};
 export const reviewRun={"recordedAt":"2026-12-23T16:26:50.603Z","version":"17.5.1.6","build":"0.0.25","batches":20,"negativeControls":4,"declarations":29,"review":{"accepted":69,"differentProvisioning":32}};
@@ -125,6 +126,7 @@ function render(dialog){
  results.append(element('h3','RC.88 sandbox checks'),
   element('p','Recorded '+new Date(review88.recordedAt).toLocaleString()+'. Both VEs accepted 40 service batches each for IPv4 and IPv6, including pool changes, inverses and cleanup. ASM + LTM accepted '+review88.platformBatches+' additional platform batches.'),
   element('p',review88.batches+' batches were validated and discarded. All '+review88.negativeControls+' invalid VLAN controls were rejected. The measured configuration matched before and after each trial.'),
+  element('p','A second run on '+new Date(repeat88).toLocaleString()+' reproduced all 92 outcomes and the same object visibility. Repeating a case adds no new coverage.'),
   element('p','The original LTM and network scope matched on both VEs. '+review88.profiles.map(p=>p.modules.toUpperCase().replace(',',' + ')+
    (p.reason==='RAW_MATCH'?' matched the full archived digest.':' differed only in software update status.')).join(' ')),
   element('h4','Why 74 cases still need review'),

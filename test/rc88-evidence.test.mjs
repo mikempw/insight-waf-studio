@@ -67,9 +67,11 @@ test('attended client speaks only fixed empty-input tools and checks protocol an
 
 test('published outcomes and all nineteen guides use the same current profile listings',async()=>{
  const {default:live}=await import('./rc88-live.json',{with:{type:'json'}});
- const {review88}=await import('../public/readiness.mjs');
+ const {default:repeat}=await import('./rc88-repeat.json',{with:{type:'json'}});
+ const {repeat88,review88}=await import('../public/readiness.mjs');
  const {default:snapshot}=await import('../public/qualification-data.mjs');
  assert.deepEqual(project88(live.pair,live.settings,Date.parse(live.recordedAt)),live);
+ assert.equal(compare88(live,repeat).recordedAt,repeat88);
  assert.deepEqual(review88,{recordedAt:live.recordedAt,batches:live.batches,negativeControls:live.negativeControls,
   profiles:live.pair.profiles,serviceBatches:live.pair.batches,platformBatches:live.settings.report.accepted.length});
  const rows=snapshot.rows.filter(r=>r.readback88);

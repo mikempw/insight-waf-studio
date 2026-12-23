@@ -2,6 +2,10 @@
 
 Local branch `rc88-prospective-requalification` builds on [RC.87](HANDOFF-RC87.md) at ccadc1f191a3f3959ad2dcd24a0f0c54ffc9cbaa. The intended scope is a prospective sandbox validation check on the two original Virtual Editions running TMOS 17.5.1.6 build 0.0.25. A successful candidate run permits no change to production or sandbox configuration. All earlier failures remain recorded.
 
+## Paired results
+
+Both the [initial run](test/rc88-live.json) and [repeat run](test/rc88-repeat.json) recorded the same 92 outcomes. Each VE accepted 40 service and inverse batches and rejected two invalid VLAN controls. ASM + LTM additionally accepted eight platform batches. The final native build was used in the repeat run. The two runs agreed on profile-specific drift and all 28 object listing results. Each window ended with unchanged measured state. No continuous lock or equality of all raw state between separate windows was inferred.
+
 ## What can be established today
 
 The [pair inspector](test/rc88-pair.mjs) repeats the trusted VM mapping, provisioning, readiness, configured inventory, runtime inventory and historical journal checks. It compares original scoped LTM and network hashes against the archived observations. Where a precise prior software update status difference has been diagnosed, the historical mismatch remains visible. The current raw running hash participates in every new state comparison. No rewritten hash is accepted for recovery.
