@@ -52,17 +52,27 @@ export async function crashTrial({plan,receipt,journal},transport,db){
   if(journal.pending().find(row=>row.scope===scope)?.state==='APPLYING')
    journal.record(scope,'QUARANTINED');
  }
+ const failures=[];
+ if(restartError)failures.push(restartError);
  const matches=async(phase,running,profile)=>{
-  const view=await transport.inspect();
-  assert.equal(view.running,running);
-  assert.equal(view.profile,profile);
-  assert.equal((await transport.probe(phase)).status,'PASS');
-  assert.deepEqual(await transport.inspect(),view);
+  const expected={running,profile,ready:true,active:true,settled:true,
+   version:plan.version,build:plan.build,ha:plan.ha};
+  assert.deepEqual(await transport.inspect(),expected);
+  // A failed probe disqualifies the trial. It must not prevent recovery
+  // when a second independent read confirms the precise edited state.
+  try{
+   assert.deepEqual(await transport.probe(phase),{status:'PASS',servicePlan:plan.servicePlan,
+    required:plan.probeCount,passed:plan.probeCount,failedAttempts:0});
+  }catch{
+   failures.push(Error('Unconfirmed '+phase+' service probe'));
+  }
+  assert.deepEqual(await transport.inspect(),expected);
  };
  await matches('changed',plan.expected,plan.postProfile);
  // Separate attended lab recovery, never an automatic journal unlock.
  assert.equal((await transport.inverse(plan.expected,plan.inverse)).status,'CONFIRMED');
  await matches('restored',plan.baseline,plan.profile);
- if(restartError)throw restartError;
+ if(failures.length===1)throw failures[0];
+ if(failures.length)throw new AggregateError(failures,'Supervisor checks failed');
  return {status:'QUARANTINED'};
 }

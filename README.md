@@ -1,4 +1,6 @@
-# Insight BIG-IP Studio RC.56
+# Insight BIG-IP Studio RC.57
+
+[RC.57](RC57.md) adds durable lab recovery plans and signer storage. Both historic incident holds remain. Run `node scripts/release-readiness.mjs` for release blockers.
 
 [RC.56](RC56.md) tightens approval, HA observation and crash recovery checks for isolated rehearsals. Production deployment remains disabled. Start with the [WSL setup](START-HERE.md) and [qualification limits](RC52.md).
 

@@ -1,0 +1,82 @@
+// Private, attended Linux rehearsal. Never initialize or replace the journal
+// on startup. The temporary fixture directory is not the identity store.
+import {userInfo} from 'node:os';
+import {lstatSync,realpathSync,readSync,closeSync} from 'node:fs';
+import {DatabaseSync} from 'node:sqlite';
+import assert from 'node:assert/strict';
+import {loadSigners} from '../lib/recovery-custody.mjs';
+import {decision} from '../lib/recovery-proof.mjs';
+
+export function labJournal(){
+ const {homedir,uid}=userInfo();
+ const dir=homedir+'/.local/state/insight-studio/rehearsal';
+ const db=dir+'/rc50.sqlite';
+ assert.equal(realpathSync(db),db);
+ const parent=lstatSync(dir),file=lstatSync(db);
+ assert.ok(parent.isDirectory()&&parent.uid===uid&&(parent.mode&0o7777)===0o700);
+ assert.ok(file.isFile()&&file.nlink===1&&file.uid===uid&&(file.mode&0o7777)===0o600);
+ const check=new DatabaseSync(db,{readOnly:true});
+ try{
+  check.exec('PRAGMA trusted_schema=OFF; PRAGMA query_only=ON;');
+  assert.equal(check.prepare('PRAGMA integrity_check(1)').get().integrity_check,'ok');
+  assert.ok(check.prepare('SELECT watermark FROM rehearsal_clock WHERE singleton=1').get());
+  assert.deepEqual(check.prepare('PRAGMA foreign_key_check').all(),[]);
+ }finally{check.close()}
+ return db;
+}
+
+// Both VEs belong to one isolated lab. Older HA tools can affect the
+// partner without naming it, so an incident blocks the whole write surface.
+const nonMutating=new Set(['current54','visibility46','platform46','inventory','readiness',
+ 'capture','transaction','empty','catalog','dns-transaction','history-transaction','ilx-empty']);
+export function requireLabClear(operation){
+ if(nonMutating.has(operation))return;
+ const db=new DatabaseSync(labJournal(),{readOnly:true});
+ try{
+  db.exec('PRAGMA trusted_schema=OFF; PRAGMA query_only=ON;');
+  assertLabClear(db);
+ }finally{db.close()}
+}
+export function assertLabClear(db){
+ const pending=db.prepare(`SELECT 1 FROM rehearsals WHERE state IS NULL OR state NOT IN
+   ('APPROVED','CANCELLED','RECOVERED_FAILURE','VERIFIED') LIMIT 1`).get();
+ if(pending)throw Error('Pending lab incident. No device change attempted.');
+}
+
+export function labAuthority(dir,observerSecret,reviewerSecret){
+ const {observer,reviewer}=loadSigners(dir+'/observer.key',observerSecret,dir+'/reviewer.key',reviewerSecret);
+ return {
+  recoveryKeys:{observer:observer.publicKey,reviewer:reviewer.publicKey},
+  attest(observation,identity,reviewedAt){
+   const payload=JSON.stringify(observation);
+   const observerSignature=observer.sign(payload);
+   const reviewSignature=reviewer.sign(decision(payload,observerSignature,identity,reviewedAt));
+   return {payload,observerSignature,reviewedAt,reviewSignature};
+  }
+ };
+}
+
+// A single supervisor may start a pair. Consume inherited descriptors once.
+// Never accept secrets in argv, environment, MCP messages or journal rows.
+let current;
+export function attendedAuthority(){
+ if(current)return current;
+ assert.equal(process.env.STUDIO_LAB_SIGNER_FDS,'3,4');
+ const buffers=[Buffer.alloc(33),Buffer.alloc(33)];
+ try{
+  for(const [i,b] of buffers.entries()){
+   const fd=i+3;
+   let offset=0;
+   while(offset<b.length){
+    const n=readSync(fd,b,offset,b.length-offset,null);
+    if(!n)break;
+    offset+=n;
+   }
+   closeSync(fd);
+   assert.equal(offset,32);
+  }
+  current=labAuthority(userInfo().homedir+'/.local/state/insight-studio/signers',
+   ...buffers.map(b=>b.subarray(0,32)));
+  return current;
+ }finally{for(const b of buffers)b.fill(0)}
+}

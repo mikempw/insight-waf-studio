@@ -1,0 +1,84 @@
+// Read-only diagnostic. A successful lab observation never grants deployment.
+// Exit 1 for known blockers, 2 for unreadable evidence or invalid arguments.
+import {createHash} from 'node:crypto';
+import {readFileSync, lstatSync} from 'node:fs';
+import {isAbsolute} from 'node:path';
+import {DatabaseSync} from 'node:sqlite';
+
+// Pin the historical inputs to the reviewed tree. These checks catch changed
+// fixtures, but do not authenticate an observer or replace independent review.
+const snapshots = {
+  'test/rc52-live.json': '935bd2ba44a5d4d710a421c58e3d8f2592317b8364b26e8d649f06debf20a5c5',
+  'test/rc54-live.json': '496fc487f362f4c8c2892ca489454fcdcce518da58d015021fdca594052a115a',
+  'RC56.md': '111591a216d62b847c8d4c6d7845d944c4cdd41187575c5dc1cb04627d7d2c89'
+};
+
+function summary(path) {
+  if (!isAbsolute(path) || !lstatSync(path).isFile()) throw Error();
+  const db = new DatabaseSync(path,{readOnly:true});
+  try {
+    db.exec('PRAGMA trusted_schema=OFF; PRAGMA query_only=ON; BEGIN');
+    if (db.prepare('PRAGMA quick_check(1)').get().quick_check!=='ok') throw Error();
+    if (!db.prepare("SELECT 1 FROM sqlite_schema WHERE type='table' AND name='rehearsals'").get()) throw Error();
+    const counts = db.prepare(`SELECT count(*) AS total,
+      count(*) FILTER (WHERE state='QUARANTINED') AS quarantined,
+      count(*) FILTER (WHERE state IS NULL OR state NOT IN
+        ('APPROVED','CANCELLED','VERIFIED','RECOVERED_FAILURE')) AS pending
+      FROM rehearsals`).get();
+    return {status:'OBSERVED',...counts};
+  } finally {db.close()}
+}
+
+// These are outstanding release requirements, separate from device history.
+const requirements = {
+  recovery:'Demonstrate independent signer custody, lost-key handling and live signed recovery after controller loss.',
+  continuity:'Prove uninterrupted HA service and established sessions during loss and rejoin.',
+  rollback:'Test full restoration per operation, including first-use Analytics and SSLO.',
+  adapter:'Obtain independent qualification of the production MCP adapter and exclusive lock ownership.',
+  identities:'Verify customer authentication, authorization, independent approvals and audit controls.',
+  fleet:'Demonstrate recovery across multiple hosts and shared storage failure.',
+  git:'Qualify customer Git approvals, drift detection and recovery references.',
+  operations:'Verify installation, upgrades, backups and disaster recovery.',
+  security:'Obtain independent security review for the candidate release.'
+};
+const report = {
+  schema:1, status:'BLOCKED', deploymentEnabled:false, productionReady:false,
+  scope:{version:'17.5.1.6',build:'0.0.25',exercise:'Fixed lab LTM pool priority edit',qualifiedOperations:[]},
+  evidence:[], historical:{}, journal:{status:'NOT_INSPECTED'},
+  blockers:Object.entries(requirements).map(([id,action])=>({id,action})),errors:[]
+};
+
+for (const [source,sha256] of Object.entries(snapshots)) {
+  try {
+    const raw=readFileSync(new URL('../'+source,import.meta.url),'utf8').replaceAll('\r\n','\n');
+    if (createHash('sha256').update(raw).digest('hex')!==sha256) throw Error();
+    if (source==='test/rc52-live.json') {
+      const {ha,crash,sessions}=JSON.parse(raw);
+      report.historical.rc52={
+        attempts:ha.duringPause.length, failedAttempts:[...ha.duringPause].filter(x=>x==='X').length,
+        heartbeatGapSeconds:ha.heartbeatGapSeconds,resumeRoles:ha.resumeRoles,
+        crash:crash.rows[0].result,sessions:sessions.map(({scenario,result})=>({scenario,result}))
+      };
+    } else if (source==='test/rc54-live.json') {
+      const rows=JSON.parse(raw);
+      report.historical.rc54={validationOnlyBatches:rows.reduce((n,row)=>n+row.checks,0),
+        modules:rows.map(row=>row.modules),rollbackVerified:rows.every(row=>row.rollbackVerified)};
+    } else {
+      report.historical.rc56={holdsAtReportTime:2,signedRecovery:false};
+    }
+    report.evidence.push({source,sha256});
+  } catch {report.errors.push({id:'invalid_snapshot',source})}
+}
+const args=process.argv.slice(2);
+if (args.length===2 && args[0]==='--journal') {
+  try {
+    report.journal=summary(args[1]);
+    if (report.journal.pending) report.blockers.push({id:'pending',action:'Reconcile pending scopes through the approved recovery process.'});
+  } catch {
+    report.journal={status:'UNAVAILABLE'};
+    report.errors.push({id:'invalid_journal'});
+  }
+} else if (args.length) report.errors.push({id:'usage',usage:'node scripts/release-readiness.mjs [--journal /absolute/path]'});
+if (report.journal.status!=='OBSERVED') report.blockers.push({id:'inventory',action:'Check the current controller journal.'});
+process.exitCode=report.errors.length ? 2 : 1;
+console.log(JSON.stringify(report,null,2));
