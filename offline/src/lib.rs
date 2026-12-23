@@ -2,6 +2,8 @@ pub mod approval;
 pub mod archive;
 mod apm_listener;
 mod apm_recovery;
+mod extra_recovery;
+mod isolated_recovery;
 mod asm_recovery;
 mod catalog;
 mod appliance;

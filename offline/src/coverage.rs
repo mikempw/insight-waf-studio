@@ -124,10 +124,13 @@ pub fn attach(
             continue;
         };
         total += 1;
+        let context = if state.contains_key(&key) { state } else { base };
         let opaque = !extended::structured(&o.kind) && o.kind != "ltm rule"
             && crate::dns::recovery_rank(o, release).is_none()
-            && !crate::apm_recovery::supported(o, if state.contains_key(&key) { state } else { base }, release)
-            && !crate::firewall::supported(o, if state.contains_key(&key) { state } else { base }, release);
+            && !crate::extra_recovery::supported(o, context, release)
+            && !crate::isolated_recovery::supported(o, context, release)
+            && !crate::apm_recovery::supported(o, context, release)
+            && !crate::firewall::supported(o, context, release);
         let mut ev = evidence.remove(&key).unwrap_or_default();
         if opaque {
             indexed += 1;

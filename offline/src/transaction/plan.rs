@@ -279,6 +279,8 @@ fn render(base: &Db, state: &Db, keys: &[String], release: Option<[u32;4]>) -> R
         let new = state.get(key);
         let obj = old.or(new).ok_or(UNSUPPORTED)?;
         let rank=match obj.kind.as_str(){
+            _ if old.is_none() && (crate::extra_recovery::supported(obj,state,release)
+                || crate::isolated_recovery::supported(obj,state,release))=>1,
             _ if old.is_none() && crate::apm_recovery::supported(obj, state, release) =>
                 if obj.kind == "apm profile access" { 2 } else { 1 },
             _ if old.is_none() && crate::firewall::supported(obj, state, release) =>
@@ -339,7 +341,8 @@ fn render(base: &Db, state: &Db, keys: &[String], release: Option<[u32;4]>) -> R
             "ltm profile http"|"ltm profile tcp" if old.is_some()&&new.is_some()=>1,
             _=>return Err("Rollback generation is unavailable for one or more changed object types. Supply your own rollback commands.")
         };
-        if !checks::absolute(&obj.name) || obj.repeated {
+        if !(checks::absolute(&obj.name) || obj.kind == "auth partition"
+            && crate::isolated_recovery::supported(obj,state,release)) || obj.repeated {
             return Err(UNSUPPORTED);
         }
         let (order, action) = match (old, new) {

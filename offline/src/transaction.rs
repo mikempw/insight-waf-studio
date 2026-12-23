@@ -546,7 +546,7 @@ impl<'a> Batch<'a> {
         let module = prefix.strip_prefix('/').unwrap_or(prefix);
         let mut kind = String::from(module);
         let mut i = 2;
-        while i < words.len() && i < 4 && !extended::structured(&kind)
+        while i < words.len() && i < 4 && !extended::structured(&kind) && kind != "auth partition"
             && !words[i].word.starts_with('/') {
             kind.push(' ');
             kind.push_str(words[i].word);
@@ -559,6 +559,7 @@ impl<'a> Batch<'a> {
             && action == "delete"
             && release == Some([17, 5, 1, 6])
             && (crate::dns::supported(&kind, release)
+                || crate::isolated_recovery::kind(&kind)
                 || matches!(kind.as_str(), "security firewall policy" | "security firewall rule-list"
                     | "security firewall address-list" | "apm policy access-policy"
                     | "apm profile access" | "ltm rule" | "apm resource webtop"
@@ -581,7 +582,15 @@ impl<'a> Batch<'a> {
             }
             return Err("Unsupported object type. No command was executed.");
         }
-        let name = path(words.get(i).ok_or("Missing object name.")?.word, names)?;
+        let raw_name = words.get(i).ok_or("Missing object name.")?.word;
+        let name = if kind == "auth partition" {
+            if !crate::isolated_recovery::partition(raw_name) {
+                return Err("Expected a new, unqualified partition name.");
+            }
+            raw_name
+        } else {
+            path(raw_name, names)?
+        };
         let key = format!("{kind} {name}");
         row["object"] = json!(key);
         if action == "create" && kind == "net vlan" && name == "/Common/vlan" {
@@ -635,6 +644,8 @@ impl<'a> Batch<'a> {
                 }
                 if !old.is_some_and(|o| return_only_rule(o, release)
                     || crate::firewall::supported(o, state, release)
+                    || crate::extra_recovery::supported(o, state, release)
+                    || crate::isolated_recovery::supported(o, state, release)
                     || crate::apm_recovery::deletable(
                         o, release, state, self.journal.iter().filter_map(|u| u.old.as_ref()),
                     )
