@@ -86,7 +86,40 @@ function recoveryCaution(family){
  }
 }
 
-function comparison(row,rows){
+// RC.46 declaration identities. Counts and profile alone cannot distinguish
+// e.g. an AFM policy from a rule list. Tests resolve each source in the corpus.
+const identities=new Map([
+ ['ltm-corrected #15',['asm,ltm','apm profile access','apm,ltm','rc29-access #0','9d8a954732f54c367256c8653f447b5403020c59d1d81ed0757dc481ab3de823']],
+ ['rc29-provisioned #7',['asm,ltm,swg','apm url-filter','apm,asm,ltm,swg','RC.46 URL filter','7b4a62440f0576db4258f4a736458543cf1fa613e287710f1793393476bf5c91']],
+ ['rc41-primary #0',['asm,ltm','apm profile access','apm,asm,ltm','rc41-mixed #1','50b935c266d482df8fa1868121aff27000e5a049d59502adee794f0686283bfc']],
+ ['rc41-primary #1',['asm,ltm','apm profile access','apm,asm,ltm','rc41-mixed #2','3b899ec6c94c086910a2f05e9e00a30157b5efc02983d053a72a3a6b11e3762c']],
+ ['rc41-primary #2',['asm,ltm','apm aaa ldap','apm,asm,ltm','rc41-mixed #3','b35e398a099b1ddb3bc44e65ccd6a9cbfb82a55bdec3326e238125e0e9307a90']],
+ ['ve-verdicts #27',['asm,ltm','security firewall policy','afm,asm,ltm','ve-enabled #2','ae77b3f82a3b59045070a72b01414dd821374de8581c9aa28364efbf4edec28e']],
+ ['ve-verdicts #28',['asm,ltm','security firewall rule-list','afm,asm,ltm','ve-enabled #3','cd2b39d8bc13a3852f9992483d3a7770ef8ddd722f4f396691d6764f8473f98b']],
+ ['ve-verdicts #36',['asm,ltm','apm resource webtop','apm,asm,ltm','rc41-mixed #0','24cad6c7a236cf21ce1ed5d7ddb020c098f8840473fe42d45ce3687deb718241']],
+ ['ve-verdicts #37',['asm,ltm','gtm datacenter','asm,gtm,ltm','rc29-dns #0','aba8642002cf6849e690ec8622854f6f1425e92a37435d406491ba7e7aae1438']],
+ ['ve-verdicts #38',['asm,ltm','gtm pool a','asm,gtm,ltm','rc29-dns #1','63ef8e340dc32800c16560019bf477cb047fa9e0ca1f7ef3e17bf835bb0ed56b']],
+ ['ve-verdicts #40',['asm,ltm','gtm wideip a','asm,gtm,ltm','rc29-dns #3','09b794fa04f4d5af2363d8210a4221be32856d0bf685e41a748077d8e6684370']],
+ ['ve-verdicts #42',['asm,ltm','ltm profile analytics','asm,avr,ltm','ve-enabled #26','e90cdcd98cf3ead86d6f09c4f94338166a9a2fa8e362393c9ded149dd75fa5f6']],
+ ['ve-verdicts #44',['asm,ltm','ltm lsn-pool','asm,cgnat,ltm','ve-enabled #15','12d26192f62579e0593fd6c3ab78317c539f9c24cc9596b717b9047d4e80c380']],
+ ['ve-verdicts #47',['asm,ltm','pem policy','asm,ltm,pem','ve-enabled #16','9fbf5bae1fa97c7e1f76ebb498d8892a97362337fc912d94606b9c11929b08ec']],
+ ['ve-verdicts #48',['asm,ltm','security anti-fraud profile','asm,fps,ltm','ve-enabled #17','19a8183a65d287440189aeb04bf990ddbccb2d82265dc8e88b27c9382f7a5d53']],
+ ['ve-verdicts #52',['asm,ltm','gtm link','apm,dos,fps,lc,ltm','rc29-provisioned #6','8559ad6f363ac5618fff3148945483a8dc7489b99c7795261851217bfe0222ca']],
+ ['ve-verdicts #56',['asm,ltm','apm url-filter','apm,asm,ltm,swg','RC.46 URL filter','7b4a62440f0576db4258f4a736458543cf1fa613e287710f1793393476bf5c91']]
+]);
+
+export function controlDigest(row){
+ const source=row.validation87?.original,link=identities.get(source),control=row.recoveryControl;
+ if(!link||!control||!row.sources?.some(s=>s[1]===source)||row.nativeRecovery||
+    row.version!=='17.5.1.6'||row.build!=='0.0.25'||row.reviewAction!=='visibility'||
+    row.verdict!=='REVIEW'||row.rollback!==0||row.status!=='ACCEPTED'||
+    row.validation87.template!==(row.hiddenNamespace===ldap)||row.modules!==link[0]||
+    row.hiddenNamespace!==link[1]||control.modules!==link[2]||control.reference!==link[3])return null;
+ return link[4];
+}
+
+export function comparison(row,rows){
+ if(!controlDigest(row))return null;
  const control=row.recoveryControl;
  if(!control||control.modules===row.modules)return null;
  if(row.hiddenNamespace!==ldap&&!completeControl(row,control))return null;

@@ -1,4 +1,4 @@
-import {appendReview} from './rc88-review.mjs';
+import {appendReview,comparison,controlDigest} from './rc88-review.mjs';
 const element=(tag,text)=>{
  const el=document.createElement(tag);
  el.textContent=text;
@@ -15,7 +15,8 @@ export async function compareProvisioning(row,inspect){
  const {modules,undo,example}=row.recoveryControl;
  const {change,original,provisioned}=example;
  const require=ok=>{if(!ok)throw Error('Provisioning comparison unverified')};
- require(row.reviewAction==='visibility'&&row.status==='ACCEPTED'&&row.verdict==='REVIEW'&&row.rollback===0&&
+ const expected=controlDigest(row);
+ require(expected&&row.reviewAction==='visibility'&&row.status==='ACCEPTED'&&row.verdict==='REVIEW'&&row.rollback===0&&
   row.version==='17.5.1.6'&&row.build==='0.0.25'&&row.validation87?.template===false&&
   row.recoveryControl.modeledRollback===true&&modules!==row.modules&&
   !/password|private-key|@EPHEMERAL@/i.test(change));
@@ -28,6 +29,7 @@ export async function compareProvisioning(row,inspect){
   return r;
  };
  const held=await check(original);
+ require(held.change_report?.sha256?.proposal===expected);
  require(held.status==='REVIEW'&&held.rollback_gate.verified===false&&held.rollback_gate.status==='BLOCKED');
  const fixed=await check(provisioned);
  require(await boundMergeRecovery(fixed,provisioned,change)&&fixed.generated_rollback.script===undo&&
@@ -129,6 +131,60 @@ function comparisonButton(detail,row){
  };
  detail.append(button,result);
 }
+// Displays administrator instructions only. The browser never opens the
+// controller journal, handles a passphrase or changes the recovery policy.
+function journalRecovery(reviews){
+ const actions=element('div','');
+ actions.className='actions';
+ const toggle=element('button','Journal recovery');
+ toggle.type='button';
+ const guide=element('section','');
+ guide.id='journalRecoveryGuide';
+ guide.hidden=true;
+ guide.setAttribute('aria-label','Journal recovery guide');
+ toggle.setAttribute('aria-controls',guide.id);
+ toggle.setAttribute('aria-expanded','false');
+ toggle.onclick=()=>{
+  guide.hidden=!guide.hidden;
+  toggle.setAttribute('aria-expanded',String(!guide.hidden));
+ };
+ actions.append(reviews,toggle);
+ const label=element('label','View recovery instructions');
+ const mode=element('select','');
+ mode.add(new Option('Standalone (default)','standalone'));
+ mode.add(new Option('Enterprise (optional)','enterprise'));
+ label.append(mode);
+ const instructions=element('div','');
+ instructions.setAttribute('aria-live','polite');
+ const render=()=>{
+  if(mode.value==='enterprise'){
+   instructions.replaceChildren(
+    element('p','Use enterprise recovery when your organization requires separate approval and control of management access.'),
+    element('p','An independent administrator configures the approval service and management lock. Keep signing keys with that administrator. Confirm the trust policy and review each incident through the approved process.'));
+  }else{
+   instructions.replaceChildren(
+    element('p','Keep an encrypted backup of the local execution journal. No separate approval host is required. Offline configuration checks work without a journal.'),
+    element('p','An administrator runs these templates from the Studio folder on Linux or WSL with Node.js 24. Stop the journal writer first. Use absolute paths, private directories (0700), a source file you own (0600) and new destinations outside the active state directory.'),
+    element('h4','Test recovery on this computer'),
+    element('code','node scripts/rc88-local-recovery.mjs drill /absolute/private/journal.sqlite'),
+    element('p','This temporary exercise checks an encrypted round trip in memory. It leaves no backup. To keep a copy, follow both steps below.'),
+    element('p','Pipe one passphrase line (16–1024 bytes) through standard input only. Keep it out of Studio and command arguments.'),
+    element('h4','1. Back up the journal'),
+    element('code','node scripts/rc88-local-recovery.mjs backup /absolute/private/journal.sqlite /absolute/private/copy.enc'),
+    element('p','Save the encryptedSha256 value returned by the backup separately from the encrypted file. Protect the passphrase.'),
+    element('h4','2. Restore a separate copy for review'),
+    element('code','node scripts/rc88-local-recovery.mjs restore /absolute/private/copy.enc /absolute/private/new-review.sqlite ENCRYPTED_SHA256'),
+    element('p','Replace ENCRYPTED_SHA256 with the saved digest and supply the same passphrase. Protect the restored SQLite file as plaintext. Compare the event and hold counts with the backup. Leave the active journal untouched.'));
+  }
+ };
+ mode.onchange=render;
+ render();
+ guide.append(label,
+  element('p','This guide does not change settings or check live systems. Restoring a journal cannot recover lost keys, clear existing holds or enable device writes.'),
+  instructions);
+ return [actions,guide];
+}
+
 export function dashboard(root,data){
  const {rows,fields,topics}=data;
  const scopes=[...new Set(rows.flatMap(r=>r.sources.map(s=>s[0])))].sort();
@@ -185,7 +241,7 @@ export function dashboard(root,data){
  };
  root.replaceChildren(element('h3','Appliance qualification'),
   element('p','VE scope · '+passed+' of '+ve.length+' accepted cases passed strict offline rollback. '+ve.filter(r=>r.verdict==='REVIEW').length+' need review. Hardware is excluded.'),
-  reviews,
+  ...journalRecovery(reviews),
   element('p','Recorded lab evidence only. Counts use distinct inputs per build and provisioning. A native acceptance can still require offline review. No deployment authorization.'),
   filter,stats,info,catalog,runtime,list,more);
  let results=[],shown=0;
@@ -275,7 +331,7 @@ export function dashboard(root,data){
     'The inverse restored the empty lab baseline in the offline model.':
     'No command inverse was replayed offline for this object type. Capture the original state and verify a recovery plan on a trusted lab.'));
    for(const reason of r.guidance)detail.append(element('p',reason));
-   if(r.hiddenNamespace&&r.recoveryControl){
+   if(r.hiddenNamespace&&comparison(r,rows)){
     const control=r.recoveryControl;
     const target=rows.find(row=>row.modules===control.modules&&recoveryMethod(row)==='live'&&
      row.sources.some(s=>s[1]===control.reference));

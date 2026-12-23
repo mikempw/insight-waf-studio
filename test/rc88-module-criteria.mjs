@@ -6,7 +6,7 @@ import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
 import snapshot from '../public/qualification-data.mjs';
 import {comparePlatform,compareProvisioning} from '../public/qualification.mjs';
-import {rehearsalGroup,rehearseLdap} from '../public/rc88-review.mjs';
+import {rehearsalGroup,rehearseLdap,controlDigest} from '../public/rc88-review.mjs';
 import {compare88,projectAccess88,projectReviews88} from '../scripts/rc88-evidence.mjs';
 import {expectedReviews} from './rc88-review-trial.mjs';
 import {attachPlatform} from './rc47-evidence.mjs';
@@ -86,6 +86,7 @@ async function checklist(row,rows,reports,inspect){
  const exact=receipts.filter(([k])=>k===id);
  if(row.hiddenNamespace){
   assert.equal(row.reviewAction,'visibility');
+  assert.equal(controlDigest(row),sha256);
   assert.ok(hidden.some(([k,name])=>k===id&&name===family));
   assert.equal(exact.length,0);
   assert.equal(row.nativeRecovery,undefined);
