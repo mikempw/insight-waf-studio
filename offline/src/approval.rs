@@ -18,12 +18,17 @@ fn identifier(s: &str) -> bool {
 pub(crate) fn run(q: &Value, now: u64, sign: Option<(&str, &Ed25519KeyPair)>) -> Value {
     let ticket = get(q, "ticket");
     let trust = &q["trust"];
-    if !identifier(ticket) || trust.as_object().is_none_or(|o| o.len() != 2) {
-        return deny("Use a ticket ID and a separately trusted author and reviewer.");
+    let roles: &[&str] = if trust.get("second_reviewer").is_some() {
+        &["author", "reviewer", "second_reviewer"]
+    } else {
+        &["author", "reviewer"]
+    };
+    if !identifier(ticket) || trust.as_object().is_none_or(|o| o.len() != roles.len()) {
+        return deny("Use a ticket ID and a separately trusted author and reviewers.");
     }
     let mut names = Set::new();
     let mut keys = Set::new();
-    for role in ["author", "reviewer"] {
+    for &role in roles {
         let user = &trust[role];
         let name = get(user, "id");
         let key = get(user, "public_key");
@@ -42,7 +47,7 @@ pub(crate) fn run(q: &Value, now: u64, sign: Option<(&str, &Ed25519KeyPair)>) ->
         Vec::new()
     } else if let Some(a) = log["events"]
         .as_array()
-        .filter(|a| (1..=2).contains(&a.len()))
+        .filter(|a| (1..=roles.len()).contains(&a.len()))
     {
         a.clone()
     } else {
@@ -50,15 +55,16 @@ pub(crate) fn run(q: &Value, now: u64, sign: Option<(&str, &Ed25519KeyPair)>) ->
     };
     let count = events.len();
     if let Some((action, _)) = sign {
-        if count >= 2 {
+        if count >= roles.len() || events.iter().any(|e| e["action"] == "reject") {
             return deny("A final decision already exists.");
         }
         events.push(json!({"action":action,"time":now}))
     }
     let mut head = digest(&json!(["bigip-review-v1", ticket, q["pin"], trust]));
     let mut previous = 0;
+    let event_count = events.len();
     for (i, event) in events.iter_mut().enumerate() {
-        let role = if i == 0 { "author" } else { "reviewer" };
+        let role = roles[i];
         let who = &trust[role];
         let key = B64.decode(get(who, "public_key")).unwrap();
         let at = event["time"].as_u64().unwrap_or(0);
@@ -67,7 +73,8 @@ pub(crate) fn run(q: &Value, now: u64, sign: Option<(&str, &Ed25519KeyPair)>) ->
             || at > now
             || at < previous
             || now - at > 7 * 86400
-            || !(i == 0 && action == "submit" || i == 1 && matches!(action, "approve" | "reject"))
+            || !(i == 0 && action == "submit" || i > 0 && matches!(action, "approve" | "reject"))
+            || (action == "reject" && i + 1 != event_count)
         {
             return deny("Expired, out-of-order or invalid decision. Submit first and decide within seven days.");
         }
@@ -126,7 +133,8 @@ pub(crate) fn run(q: &Value, now: u64, sign: Option<(&str, &Ed25519KeyPair)>) ->
         return deny("The original change review cannot be reproduced.");
     }
     let state = match events.last().and_then(|x| x["action"].as_str()) {
-        Some("approve") => "APPROVED",
+        Some("approve") if events.len() == roles.len() => "APPROVED",
+        Some("approve") => "PENDING_SECOND_REVIEW",
         Some("reject") => "REJECTED",
         Some("submit") => "SUBMITTED",
         _ => "DRAFT",

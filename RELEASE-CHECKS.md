@@ -1,4 +1,8 @@
-# Release checks for Studio 1.0.0-rc.14.1
+# Release checks for Studio 1.0.0-rc.60
+
+Follow the [current evidence and reproduction instructions](RC60.md). The release decision remains blocked. Earlier results below belong to their named build.
+
+## Historical checks for Studio 1.0.0-rc.14.1
 
 Use this build for an isolated evaluation. Production approval remains open.
 

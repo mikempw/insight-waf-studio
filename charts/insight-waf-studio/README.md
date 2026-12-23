@@ -1,14 +1,10 @@
-# Install RC.14.1 with Helm
+# Install RC.60 with Helm
 
 This chart installs one Studio writer and optionally one Replay controller. Use Kubernetes 1.29+ or compatible K3s, Helm 3, private image storage, a CNI enforcing NetworkPolicy, DNS and persistent storage with SQLite-compatible filesystem locking and directory sync. The default is ReadWriteOncePod on compatible CSI storage. For a lab using a single-node local provisioner select ReadWriteOnce after verifying placement and backups. Keep one replica and the Recreate strategy.
 
-## Inactive updates and history
+## Deployment restrictions
 
-Set **studio.allowInactiveUpdate=true** only for a dedicated lab with approved management destinations. This permits administrator checkpoints and replacement of existing inactive policies, independently of creation and fleet staging. Keep the audit secret and Studio volume together across upgrades and backups. See the [RC.14 guide](../../RC14.md) for qualification and storage limits.
-
-## Inactive creation
-
-Set `studio.allowInactiveCreate` to true to allow the [new policy workflow](../../RC13.md) on approved, connected lab devices. Use `studio.managementInventory` or enterprise mode and restrict `network.managementCIDRs` to the lab. This grants a separate write capability even without a fleet staging inventory. Keep **studio.requireSandboxPass=true** to enforce sandbox evidence for fleet staging. As of RC.13.1, inactive creation works without a controller or virtual server. Leave direct creation disabled if all writes require replay evidence.
+Production changes and live capture remain disabled. The inactive creation and update flags enable previews only. Fleet staging stays blocked with a real inventory even if the old staging flag is set. Use the controlled recovery workflow for interrupted sessions. See [the release gates](../../RC59.md).
 
 ## First installation
 
@@ -16,8 +12,8 @@ From the repository root build the image for your Linux nodes. Replace the examp
 
 ```sh
 export IMAGE=registry.example.test/insight-waf-studio
-docker build -t "$IMAGE:1.0.0-rc.14.1" .
-docker push "$IMAGE:1.0.0-rc.14.1"
+docker build -t "$IMAGE:1.0.0-rc.60" .
+docker push "$IMAGE:1.0.0-rc.60"
 kubectl create namespace insight
 umask 077
 mkdir -p private/rc12
@@ -36,7 +32,7 @@ Never regenerate credentials or audit keys on an upgrade. Open [Studio](http://l
 
 Set `studio.enterprise` to true and mount the approved `auth.json`, `management.json`, existing `audit.key` and required user or proxy secrets through `studio.secret` at `/run/studio`. Follow [enterprise setup](../../ENTERPRISE.md). Set `network.managementCIDRs` to explicit IPv4 /32 entries for approved devices. Use an internal HTTPS ingress with the exact configured origin, TLS secret, ingress class and dedicated trusted controller namespace. Require authentication and strip client identity headers at the gateway. Verify network policy enforcement, forwarded Host, origin, uploads and timeouts at the ingress. Proxy mode requires trusted identity injection. Never expose lab mode through an ingress.
 
-Real staging requires `studio.stagingInventory`, a mounted `devices.json` and separate target credentials. Writes require `studio.allowStage`. The chart requires a reviewed sandbox PASS by default for real staging. See [staging checks](../../RC12.md). For automatic NVD updates enable `studio.nvdSync` and explicitly allow the approved IPv4 /32 addresses under `network.nvdCIDRs`. If addresses cannot be pinned reliably, keep sync disabled and import NVD files.
+For automatic NVD updates enable `studio.nvdSync` and explicitly allow the approved IPv4 /32 addresses under `network.nvdCIDRs`. If addresses cannot be pinned reliably, keep sync disabled and import NVD files.
 
 For the experimental RC.14 manual-sync pair, add the standby management /32 to network.managementCIDRs and a separate read-only peer.token to the Replay runtime Secret. Include both device CA chains in the configured trust file. The bootstrap and working volume must agree on the pair registration. The controller never performs ConfigSync.
 
@@ -101,3 +97,7 @@ Optionally set the top-level value `protectDisruptions: true` to give Studio and
 PVCs have a retain annotation. To reuse existing volumes, set each `storage.existingClaim` explicitly. Validate actual storage reclaim settings and test restoration. Helm rollback alone cannot restore appliance state or volume contents. Monitor Studio `/healthz` with Host `localhost:8080`. The pod checks `/readyz` separately so a degraded audit store does not remove the emergency path. The controller TCP probe checks startup only. Use Studio for authenticated readiness.
 
 Run `bash test/chart.sh` from the repository with Helm and kubeconform. Four rendered profiles passed strict Kubernetes 1.31 schema checks locally. Live cluster admission, storage, network enforcement, credentials, HA, image distribution and BIG-IP compatibility still require lab validation.
+
+## Existing audit history
+
+For a restore or upgrade, set `studio.auditAnchorSecret` to a separate Secret containing `head.json` from a trusted prior audit report. Keep its management permissions separate from the Studio runtime Secret. The pod fails startup if the event is missing. Leave this unset on first installation. See [audit recovery](../../RC60-IDENTITY.md).

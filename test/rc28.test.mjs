@@ -99,18 +99,24 @@ test('provider review requests pin credentials, reject redirects and verify prov
  ]){
    const repo={provider,url:'https://'+path,branch:'main'};
    const env={STUDIO_REVIEW_API_ORIGIN:origin,STUDIO_REVIEW_TOKEN:'fixture-only'};
+   const base='b'.repeat(40),commit='c'.repeat(40),refs={head,digest,base,id:commit};
    let calls=0;
    const send=async(api,options)=>{
      calls++;assert.equal(new URL(api).origin,origin);
      assert.equal(options.redirect,'error');assert.equal(options.method,'POST');
      assert.ok(options.body.includes(head)&&options.body.includes('main')&&!options.body.includes(env.STUDIO_REVIEW_TOKEN));
-     return {status:201,json:async()=>({[id]:7})};
+     return {status:201,json:async()=>({[id]:7,head:{ref:head,sha:commit},base:{ref:'main',sha:base},
+       source_branch:head,target_branch:'main',sha:commit,
+       sourceRefName:'refs/heads/'+head,targetRefName:'refs/heads/main',
+       lastMergeSourceCommit:{commitId:commit},lastMergeTargetCommit:{commitId:base},
+       source:{branch:{name:head},commit:{hash:commit}},destination:{branch:{name:'main'},commit:{hash:base}}})};
    };
-   await assert.rejects(openReview(repo,{head,digest},{...env,STUDIO_REVIEW_API_ORIGIN:'https://other.example'},send));
+   await assert.rejects(openReview(repo,{head,digest},env,send),/exact base/);
+   await assert.rejects(openReview(repo,refs,{...env,STUDIO_REVIEW_API_ORIGIN:'https://other.example'},send));
    assert.equal(calls,0);
-   assert.equal((await openReview(repo,{head,digest},env,send)).reviewId,7);
-   await assert.rejects(openReview(repo,{head,digest},env,async()=>({status:302})));
-   await assert.rejects(openReview(repo,{head,digest},env,async()=>({status:201,json:async()=>({})})));
+   assert.equal((await openReview(repo,refs,env,send)).reviewId,7);
+   await assert.rejects(openReview(repo,refs,env,async()=>({status:302})));
+   await assert.rejects(openReview(repo,refs,env,async()=>({status:201,json:async()=>({})})));
  }
  assert.throws(()=>requestFor(settings('Other Git'),head,digest));
 });

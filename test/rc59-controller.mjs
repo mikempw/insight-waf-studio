@@ -1,3 +1,4 @@
+import {controllerSchema} from '../lib/journal-extensions.mjs';
 // One private journal per attended Linux controller. No expiry or takeover.
 // Inspection holds SQLite's writer slot. Mutations need nested transactions,
 // so their intent is committed before setup and survives an abrupt exit.
@@ -26,10 +27,7 @@ export async function guardedOperation(path,operation,work){
   if(hasLock)check(!db.prepare('SELECT 1 FROM lab_controller LIMIT 1').get());
   if(!inspect){
    assertLabClear(db);
-   db.exec(`CREATE TABLE IF NOT EXISTS lab_controller(
-    singleton INTEGER PRIMARY KEY CHECK(singleton=1), owner TEXT NOT NULL, operation TEXT NOT NULL,
-    started INTEGER NOT NULL
-   ) STRICT`);
+   db.exec(controllerSchema);
    db.prepare('INSERT INTO lab_controller VALUES(1,?,?,?)').run(owner,operation,Date.now());
    db.exec('COMMIT');
   }

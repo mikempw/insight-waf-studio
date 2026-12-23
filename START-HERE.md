@@ -1,4 +1,6 @@
-# Insight BIG-IP Studio RC.59 · WSL lab
+# Insight BIG-IP Studio RC.60 · WSL lab
+
+[RC.60 release evidence](RC60.md) covers dual review, session revocation, audit recovery, Git receipts and HTTP/TLS validation on TMOS 17.5.1.6. **Production writes remain blocked.** Run `node scripts/release-readiness.mjs` with Node 24 for the outstanding gates.
 
 **[RC.45 safety restrictions](RC45.md)** supersede earlier write instructions. Production deployment, real fleet staging, direct inactive policy writes and new live source capture are disabled. Preview, simulation, inspection and emergency cleanup remain available.
 

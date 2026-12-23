@@ -4,7 +4,7 @@ import {createInterface} from 'node:readline';
 import {createHash} from 'node:crypto';
 import {mkdtempSync,writeFileSync,rmSync} from 'node:fs';
 import {dual,dualTls,dualUndo,isolated,recovery} from './rc29-network.mjs';
-import {proveSequence} from './rc29-rehearsal.mjs';
+import {proveSequence,autoDual,autoTls} from './rc29-rehearsal.mjs';
 import {commands} from './ltm-transaction.mjs';
 import {prepare} from '../public/change-wizard.mjs';
 const initial=[
@@ -23,6 +23,7 @@ const additional=[
  {module:'ltm',task:'Virtual server pool',object:'/Common/studio_rc28_http',value:'/Common/studio_rc28_second'}
 ];
 export function fixturePlan(extended){
+ if(extended===autoDual||extended===autoTls)return {changes:extended.map(command=>({command})),holds:[]};
  if(extended==='dual-tls')return {changes:dualTls.map(command=>({command})),holds:[]};
  if(extended==='dual')return {changes:dual.map(command=>({command})),holds:[]};
  if(extended==='vlan')return {changes:[{command:isolated[0]}],holds:[]};
@@ -36,7 +37,7 @@ const quote=s=>"'"+s.replaceAll("'","'\\''")+"'";
 export function preflight(base,extended){
  const {changes,holds}=fixturePlan(extended);
  const batch=changes.map(c=>c.command).join('\n');
- const undo=['dual','dual-tls'].includes(extended)?dualUndo.join('\n')+'\n':extended==='vlan'?recovery.at(-1)+'\n':extended==='isolated'?recovery.join('\n')+'\n':extended==='https'
+ const undo=[autoDual,autoTls,'dual','dual-tls'].includes(extended)?dualUndo.join('\n')+'\n':extended==='vlan'?recovery.at(-1)+'\n':extended==='isolated'?recovery.join('\n')+'\n':extended==='https'
    ?['ltm virtual /Common/qa_service','ltm pool /Common/qa_pool','ltm node /Common/qa_a','ltm node /Common/qa_b']
      .map(x=>'delete '+x+'\n').join('')
    :[
@@ -54,6 +55,7 @@ export function preflight(base,extended){
      requireCheck(proc.status===0);
      return JSON.parse(proc.stdout);
    }
+   if(extended===autoDual||extended===autoTls)proveSequence(run,extended);
    if(extended==='dual')proveSequence(run);
    if(extended==='dual-tls')proveSequence(run,dualTls);
    const r=run(batch);

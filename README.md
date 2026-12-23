@@ -1,4 +1,6 @@
-# Insight BIG-IP Studio RC.59
+# Insight BIG-IP Studio RC.60
+
+[RC.60 release evidence](RC60.md) covers dual review, session revocation, audit recovery, Git receipts and HTTP/TLS validation on TMOS 17.5.1.6. **Production writes remain blocked.** Run `node scripts/release-readiness.mjs` with Node 24 for the outstanding gates.
 
 [RC.59](RC59.md) serializes controller operations in one journal and blocks live Replay changes outside emergency recovery. Production remains disabled.
 

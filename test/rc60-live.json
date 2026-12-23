@@ -1,0 +1,38 @@
+[
+  {
+    "result": "OBSERVED",
+    "version": "17.5.1.6",
+    "build": "0.0.25",
+    "modules": "asm,ltm",
+    "risk": [
+      "REVIEW",
+      "REVIEW"
+    ],
+    "explicitTag": "TAG_01070061",
+    "suite": "f5e0cdb894a279c4dbc1ad09e36b975e36c4a6215a4b8db11e019aea07020fb0",
+    "forward": 9,
+    "combined": 9,
+    "unchanged": true,
+    "outcome": "VALIDATED_ONLY",
+    "rollbackVerified": false,
+    "deploymentEnabled": false
+  },
+  {
+    "result": "OBSERVED",
+    "version": "17.5.1.6",
+    "build": "0.0.25",
+    "modules": "apm,ltm",
+    "risk": [
+      "REVIEW",
+      "REVIEW"
+    ],
+    "explicitTag": "TAG_01070061",
+    "suite": "f5e0cdb894a279c4dbc1ad09e36b975e36c4a6215a4b8db11e019aea07020fb0",
+    "forward": 9,
+    "combined": 9,
+    "unchanged": true,
+    "outcome": "VALIDATED_ONLY",
+    "rollbackVerified": false,
+    "deploymentEnabled": false
+  }
+]

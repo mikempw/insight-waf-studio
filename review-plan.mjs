@@ -25,8 +25,8 @@ export function reconstruct(raw){
  requireValid(isDeepStrictEqual(rollout(plan.strategy,plan.targets),plan.rollout),'Target sequence mismatch.');
  if(plan.repository){
    const {provider,url,branch,directory,approval,authentication}=plan.repository;
-   requireValid(isDeepStrictEqual(plan.repository,gitSettings(provider,url,branch,directory,approval,authentication))&&approval==='One reviewer',
-     'Only single-reviewer plans are supported by this detached review workflow.');
+   requireValid(isDeepStrictEqual(plan.repository,gitSettings(provider,url,branch,directory,approval,authentication)),
+     'Invalid repository or approval policy.');
  }
  const levels=new Map();
  for(const row of plan.changes)if(row.inventoryLevel)levels.set(row.module==='ssl'?'ltm':row.module,row.inventoryLevel);
@@ -34,7 +34,7 @@ export function reconstruct(raw){
  const checked=prepare(edits,levels);
  requireValid(!checked.holds.length&&isDeepStrictEqual(JSON.parse(JSON.stringify(checked.changes)),plan.changes)&&
     isDeepStrictEqual(checked.rollbackOrder,plan.rollbackOrder),'Task, support, order or command mismatch.');
- return {ticket:createHash('sha256').update(raw).digest('hex'),change:checked.changes.map(r=>r.command).join('\n')};
+ return {twoReviewers:plan.repository?.approval==='Two reviewers',ticket:createHash('sha256').update(raw).digest('hex'),change:checked.changes.map(r=>r.command).join('\n')};
 }
 export function review([action,planFile,baseFile,currentFile,trust,prior,key,out,...extra]){
  const post=action==='postchange';
@@ -42,7 +42,12 @@ export function review([action,planFile,baseFile,currentFile,trust,prior,key,out
  requireValid((signing||post||action==='verify')&&trust&&prior&&
    (action==='submit'?prior==='-':prior!=='-')&&(signing?key&&out:!key&&!out)&&!extra.length,
    'Expected action, plan, baseline, current export, trust, prior receipt or dash, and optional signing key and new receipt path.');
- const {ticket,change}=reconstruct(readFileSync(planFile));
+ const {ticket,change,twoReviewers}=reconstruct(readFileSync(planFile));
+ const trustBytes=readFileSync(trust);
+ const identities=parse(trustBytes);
+ requireValid(identities&&typeof identities==='object'&&
+   Object.hasOwn(identities,'second_reviewer')===twoReviewers,
+   'The trusted reviewer count must match the plan.');
  const readConfig=file=>new TextDecoder('utf8',{fatal:true,ignoreBOM:true}).decode(readFileSync(file));
  const base=readConfig(baseFile),current=readConfig(currentFile);
  requireValid(post||base===current,'Baseline drift detected. Rebuild the plan before signing.');
@@ -52,8 +57,10 @@ export function review([action,planFile,baseFile,currentFile,trust,prior,key,out
  if(prior!=='-')request.receipt=parse(readFileSync(prior));
  const dir=mkdtempSync('/dev/shm/studio-review-');
  try{
+   // Rust parses these exact bytes and rejects duplicate trust fields.
+   writeFileSync(dir+'/trust',trustBytes,{mode:0o600,flag:'wx'});
    writeFileSync(dir+'/request',JSON.stringify(request),{mode:0o600,flag:'wx'});
-   const result=rust(['review-signatures',dir+'/request',trust,...(signing?[action,key,'--out',out]:[])]);
+   const result=rust(['review-signatures',dir+'/request',dir+'/trust',...(signing?[action,key,'--out',out]:[])]);
    requireValid(result.rollback_verified===true&&result.pin===envelope.pin&&result.ticket===ticket,
      'Review rejected. Check receipt, trust, signing role, time and plan revision.');
    const {status,state,decision,pin,risk}=result;

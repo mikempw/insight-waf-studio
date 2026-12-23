@@ -1,10 +1,12 @@
 # Reference pre-created Secrets. Never supply credentials here.
 image:
   repository: insight-waf-studio
-  tag: "1.0.0-rc.28"
+  tag: "1.0.0-rc.60"
   pullPolicy: IfNotPresent
 imagePullSecrets: []
 studio:
+  # Existing installation only. Separate Secret containing head.json.
+  auditAnchorSecret: ""
   schemaSecret: ""
   secret: studio-runtime
   enterprise: false
