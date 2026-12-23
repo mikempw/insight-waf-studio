@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {generateKeyPairSync} from 'node:crypto';
 import {fork} from 'node:child_process';
 import {once} from 'node:events';
 import {dirname,join} from 'node:path';
@@ -21,7 +22,7 @@ for(const scenario of ['valid','archive-loss','revoked','replay']){
   const ready=next();
   child.send({socket,request,scenario});
   const [{key}]=await ready;
-  const policy={inventory,journalDigest:trust.journalDigest,pair:trust.pair,broker:key,
+  const policy={inventory,journalDigest:trust.journalDigest,pair:trust.pair,broker:key,coordinator:encode(generateKeyPairSync("ed25519").publicKey),
    observer:encode(trust.observer),reviewer:encode(trust.reviewer),disposition:encode(trust.disposition)};
   assert.throws(()=>broker({...policy,observer:key},socket));
   const channel=broker(policy,socket);

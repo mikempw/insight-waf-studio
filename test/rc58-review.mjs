@@ -145,7 +145,9 @@ qm config ${t.id} --current | awk '/^name: /{print $2} /^net0: /{split($2,a,/[=,
   reentryAuthorized:false,deploymentEnabled:false};
  if(requalify){
   assert.equal(historical,true);
-  const assessment=assessRequalification(current,{observation,anchor,incident,observations,previous},serverAuthority);
+  const context={observation,anchor,incident,observations,previous};
+  const authority=typeof serverAuthority==='function'?serverAuthority(structuredClone(context)):serverAuthority;
+  const assessment=assessRequalification(current,context,authority);
   assert.ok(assessment.quarantines===2&&!assessment.reentryAuthorized&&!assessment.deploymentEnabled);
   if(!serverAuthority)assert.equal(assessment.status,'HOLD');
   return {...observation,historicalBaselineMatched:true,source:'rc58',assessment};
