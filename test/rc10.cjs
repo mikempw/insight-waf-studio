@@ -11,7 +11,11 @@ const assert=require('node:assert/strict');
   const probe=http.createServer();
   probe.listen(0,'127.0.0.1');await once(probe,'listening');
   const port=probe.address().port;await new Promise(done=>probe.close(done));
-  const child=spawn(process.execPath,['server.mjs'],{env:{PORT:String(port),BIND:'127.0.0.1',STUDIO_DATA:dir,TOKEN_FILE:dir+'/token',REQUIRE_SANDBOX_PASS:'yes'},stdio:['ignore','pipe','inherit']});
+  // A Windows directory handle cannot provide Studio's required fsync.
+  const wsl=process.platform==='win32';
+  const child=wsl?spawn('wsl.exe',['-e','python3','test/wsl-browser-fixture.py','rc10',String(port),
+    process.env.STUDIO_WSL_NODE||'node'],{stdio:['pipe','pipe','inherit']}):spawn(process.execPath,['server.mjs'],{env:{PORT:String(port),BIND:'127.0.0.1',STUDIO_DATA:dir,TOKEN_FILE:dir+'/token',REQUIRE_SANDBOX_PASS:'yes'},stdio:['ignore','pipe','inherit']});
+  if(wsl)child.stdin.write(token+'\n');
   let browser;
   try{
     await Promise.race([once(child.stdout,'data'),once(child,'exit').then(()=>{throw Error('Studio failed to start')})]);
@@ -109,7 +113,7 @@ const assert=require('node:assert/strict');
     console.log('RC.10 browser checks passed · policy pair, encrypted resume, registration and CVE reports');
   }finally{
     await browser?.close();
-    if(child.exitCode===null){child.kill();await once(child,'exit')}
+    if(child.exitCode===null){if(wsl)child.stdin.end();else child.kill();await once(child,'exit')}
     fs.rmSync(dir,{recursive:true,force:true});
   }
 })().catch(e=>{console.error(e);process.exitCode=1});

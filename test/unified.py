@@ -6,7 +6,12 @@ with tempfile.TemporaryDirectory() as tmp,sync_playwright() as pw:
  token=secrets.token_hex(24);path=Path(tmp)/'token';path.write_text(token)
  env=dict(PATH=os.environ['PATH'],HOME=tmp,BIND='127.0.0.1',PORT='8037',STUDIO_DATA=tmp,TOKEN_FILE=str(path),STUDIO_VERIFY_VE='yes',VE_HOST='192.0.2.52',VE_USER='fixture',VE_PINS='/test/no-pins',VE_KEY='/test/no-identity')
  node='./runtime/node' if Path('runtime/node').exists() else 'node'
- proc=subprocess.Popen([node,'--require','./test/verify-fixture.cjs','server.mjs'],env=env)
+ if os.name=='nt':
+  proc=subprocess.Popen(['wsl.exe','-e','python3','test/wsl-browser-fixture.py','unified','8037',os.getenv('STUDIO_WSL_NODE','node')],stdin=subprocess.PIPE)
+  proc.stdin.write((token+'\n').encode())
+  proc.stdin.flush()
+ else:
+  proc=subprocess.Popen([node,'--require','./test/verify-fixture.cjs','server.mjs'],env=env)
  try:
   b=pw.chromium.launch(executable_path=os.environ['BROWSER'])
   p=b.new_page(viewport={'width':1280,'height':900});p.set_default_timeout(7000)
@@ -134,4 +139,6 @@ with tempfile.TemporaryDirectory() as tmp,sync_playwright() as pw:
   print('Unified offline batch, risk block, rollback, wizard and authenticated VE fixture passed.')
   b.close()
  finally:
-  proc.terminate();proc.wait(timeout=5)
+  if os.name=='nt':proc.stdin.close()
+  else:proc.terminate()
+  proc.wait(timeout=10)
