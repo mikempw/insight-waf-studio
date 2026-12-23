@@ -56,7 +56,7 @@ if(import.meta.main)try{
   result=await sandboxDrill();
  }else if(action==='verify-copy'&&args.length===2){
   const key=readBackupKey();
-  try{result={status:'HOLD',...verifyBundle(location(args[0]),key,args[1])}}
+  try{result={status:'HOLD',...verifyBundle(location(args[0]),key,args[1],args[0])}}
   finally{key.fill(0)}
  }else{
   check(action==='preserve'&&args.length===5);

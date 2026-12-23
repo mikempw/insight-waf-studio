@@ -90,7 +90,7 @@ export async function preserve(host,pins,sockets,anchor,args){
    const bytes=Buffer.from(JSON.stringify({...base,files,first,second}));
    writePrivate(dir+'/manifest.json',bytes);
    syncDir(dir);syncDir(parent);
-   const pin=sha(bytes),verified=verifyBundle(dir,key,pin);
+   const pin=sha(bytes),verified=verifyBundle(dir,key,pin,id);
    return {result:'OBSERVED',purpose:'saved-pair',id,pin,finished:second.finished,
     comparison:summary,progress,...verified,status:'HOLD',quarantines:2};
   }catch(e){

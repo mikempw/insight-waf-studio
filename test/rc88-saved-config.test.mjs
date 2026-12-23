@@ -31,11 +31,11 @@ test('four saved files restore to exact bytes with only the original slot, tag, 
  const manifest=Buffer.from(JSON.stringify({...base,files}));
  writePrivate(dir+'/manifest.json',manifest);
  const pin=sha(manifest);
- assert.equal(verifyBundle(dir,key,pin).completeApplianceBackup,false);
- assert.throws(()=>verifyBundle(dir,randomBytes(32),pin));
- assert.throws(()=>verifyBundle(dir,key,sha('wrong')));
+ assert.equal(verifyBundle(dir,key,pin,base.id).completeApplianceBackup,false);
+ assert.throws(()=>verifyBundle(dir,randomBytes(32),pin,base.id));
+ assert.throws(()=>verifyBundle(dir,key,sha('wrong'),base.id));
  writeFileSync(dir+'/1-bigip_base.conf.enc',Buffer.from('tampered'));
- assert.throws(()=>verifyBundle(dir,key,pin));
+ assert.throws(()=>verifyBundle(dir,key,pin,base.id));
 });
 test('only the two fixed saved paths are allowed and the script checks channel identity',linux,()=>{
  const binding={modules:'asm,ltm',snapshot:'17.5.1.6 0.0.25 nominal Standalone'+(' '+'a'.repeat(64)).repeat(3)};
