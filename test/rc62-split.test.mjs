@@ -19,10 +19,15 @@ async function party(t,role){
   const reply=receive();worker.send(request);return reply;
  }};
 }
-for(const disagree of [false,true])test('separate recovery parties with '+(disagree?'conflicting':'consistent')+' retained observations',async t=>{
+for(const scenario of ['consistent','conflicting','revoked','expired','substituted','unavailable']){
+test('separate recovery parties with '+scenario+' evidence',async t=>{
+ const disagree=scenario==='conflicting';
  const [observer,reviewer,coordinator]=await Promise.all(['observer','reviewer','coordinator'].map(role=>party(t,role)));
- let now=100,trust;
- const j=openJournal(':memory:',{clock:()=>now,readFence:()=>({...trust,publicKey:coordinator.publicKey}),
+ let now=100,trust,offline=false;
+ const j=openJournal(':memory:',{clock:()=>now,readFence:()=>{
+  if(offline)throw Error('unavailable');
+  return {...trust,publicKey:coordinator.publicKey};
+ },
   recoveryKeys:{observer:observer.publicKey,reviewer:reviewer.publicKey}});
  t.after(()=>j.close());
  const scope=j.approve(plan,'peer',110);
@@ -54,7 +59,23 @@ for(const disagree of [false,true])test('separate recovery parties with '+(disag
   assert.throws(()=>j.reconcile(plan,proof));
   assert.equal(j.pending()[0].state,'QUARANTINED');
  }else{
-  assert.equal(j.reconcile(plan,proof).status,'RECOVERED_FAILURE');
-  assert.throws(()=>j.reconcile(plan,proof));
+  assert.match(proof.reviewSignature,/^[0-9a-f]{128}$/);
+  assert.throws(()=>j.reconcile(plan,{...proof,deploymentEnabled:true}));
+  assert.throws(()=>j.reconcile(plan,{...proof,coordinator:coordinator.pin}));
+  const original=j.history(scope);
+  if(scenario==='revoked')trust.activeEpoch='b'.repeat(64);
+  if(scenario==='expired')now=fence.expires;
+  if(scenario==='substituted')trust.target='another';
+  if(scenario==='unavailable')offline=true;
+  if(scenario==='consistent'){
+   assert.deepEqual(j.reconcile(plan,proof),{scope,status:'RECOVERED_FAILURE',deploymentEnabled:false});
+   assert.throws(()=>j.reconcile(plan,proof));
+  }else{
+   assert.throws(()=>j.reconcile(plan,proof));
+   assert.deepEqual(j.history(scope),original);
+   assert.equal(j.pending()[0].state,'QUARANTINED');
+   assert.equal(j.recoveryChallenge(scope).challenge,challenge);
+  }
  }
 });
+}
