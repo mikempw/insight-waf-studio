@@ -104,7 +104,11 @@ try{
  assert.equal(report(old).journal.queued,2);
  assert.match(restore(old,1).stderr,/Journal operation failed/);
  assert.equal(existsSync(restored),false);
- assert.deepEqual(JSON.parse(restore(cold,0).stdout),{...latest,mode:'restore'});
+ // The RC.80 backup predates the per-plan inventory. Require RC.88 to
+ // reconstruct it from the restored database, keeping the old receipt intact.
+ assert.deepEqual(JSON.parse(restore(cold,0).stdout),{...latest,mode:'restore',
+  recovery:{openChanges:2,missingPlans:0,missingAuthorityPairs:0,missingChallenges:0,
+   signerAccessTested:false,deviceRecoveryVerified:false}});
  assert.equal(hash(restored),latest.sha256);
  const after=report(restored);
  assert.deepEqual(after.journal,before.journal);
