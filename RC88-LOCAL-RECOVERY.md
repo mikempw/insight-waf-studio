@@ -1,0 +1,49 @@
+# RC.88 encrypted journal recovery
+
+Use this offline Linux or WSL tool to preserve a cold Studio rehearsal journal and restore a separate copy for inspection. The tool calls the [existing journal checker](RC60-DR.md). It does not switch controllers, restore a BIG-IP, complete an interrupted operation or clear a quarantine.
+
+## Prepare
+
+Stop participating controllers and exclude other writers. Reconcile pending work with independently retained records before relying on the backup. Use Node.js 24 and canonical absolute paths on a private Linux filesystem. The source must be a single regular file owned by the calling user with mode 0600. Source and destination directories must be owned by that user with mode 0700. Existing destinations, SQLite sidecars, symlinks and hard-linked sources are refused. Choose new output paths outside the active Studio state tree.
+
+Provide enough space on the private Linux host's `/dev/shm` tmpfs for four journal copies plus SQLite temporary data. Protect swap, memory and temporary files appropriately. The final restored database is **plaintext**. Keep it in protected storage.
+
+## Run a standalone drill
+
+~~~sh
+node scripts/rc88-local-recovery.mjs drill "$JOURNAL"
+~~~
+
+Use a cold journal. No external host, passphrase or network connection is needed. The drill generates a temporary secret and exercises encryption, digest comparison, decryption, SQLite restore and hold verification on tmpfs. It retains no usable backup. The same restore check runs before every encrypted backup is published. A matching journal does not establish that a device or service was restored.
+
+## Prepare a retained copy
+
+Have a trusted local secret manager open a fresh one-use pipe on descriptor 3 for each command below. It must supply one high-entropy passphrase of 16 to 1024 bytes and close the pipe. One trailing LF or CRLF is optional. Do not place a passphrase in arguments, environment variables, Git or logs. Retain it separately from the backup. The tool rejects interactive terminal input.
+
+## Back up
+
+```sh
+node scripts/rc88-local-recovery.mjs backup "$JOURNAL" "$NEW_ENCRYPTED_COPY" <&3
+```
+
+Keep the returned `encryptedSha256`, event counts, watermark and backup generation in independently protected records. Preserve the encrypted snapshot outside the controller failure domain. A valid older file can omit a more recent hold. Independently protect the associated inventory, authority records, signer custody and audit trail.
+
+## Restore for review
+
+Use a fresh pipe with the same passphrase. Supply the independently recorded encrypted digest. Never generate the trusted digest from the file being inspected.
+
+```sh
+node scripts/rc88-local-recovery.mjs restore "$ENCRYPTED_COPY" "$NEW_REVIEW_DB" "$ENCRYPTED_SHA256" <&3
+```
+
+Compare the counts and watermark against the original receipt and check all subsequent activity independently. Keep both quarantines and any interrupted controller reservation intact. A successful command establishes a verified copy only. On failure or interruption, preserve the source, inspect any temporary files or partially published links and reconcile the previous operation before retrying.
+
+## Format and local tests
+
+Version 1 uses Node's built-in scrypt with N = 131072, r = 8 and p = 1, a random 16-byte salt, and AES-256-GCM with a random 12-byte IV and 16-byte authentication tag. The header is authenticated. The tool verifies authentication and the encrypted digest before submitting restored bytes to SQLite.
+
+```sh
+node --test test/rc60-dr.test.mjs test/rc88-local-recovery.test.mjs
+```
+
+The tests use disposable journals and synthetic accounts. They do not qualify an off-host recovery or establish management authority.

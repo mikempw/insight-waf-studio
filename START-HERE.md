@@ -1,5 +1,7 @@
 # Insight BIG-IP Studio RC.88 · WSL lab
 
+[Standalone journal recovery](RC88-LOCAL-RECOVERY.md) runs locally on Linux or WSL. Open **Qualification > Journal recovery** for instructions. [Enterprise approvals](RC88-ADMIN.md) use a separate optional service. Existing incident locks remain in force.
+
 [RC.88 results and handoff](HANDOFF-RC88.md) describes the validation-only checks on both BIG-IP VEs, how to repeat them and the limits on recovery. Deployment remains disabled.
 
 Open **Qualification** and choose **Show VE reviews** for the 73 Virtual Edition cases that still require review. Hardware is outside the release scope. Choose the matching scenario for guidance or load a lab example. Editing a declaration requires fresh checks of its baseline, changes and inverse. The lab result applies only to the recorded inputs.
