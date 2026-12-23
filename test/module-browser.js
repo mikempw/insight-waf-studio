@@ -32,6 +32,8 @@ async () => {
    'Create virtual server':['/Common/v','/Common/p','198.51.100.20','80'],
    'Create TLS virtual server':['/Common/v','/Common/p','198.51.100.20','/Common/clientssl','443']
  };
+ const {taskEvidence}=await import('/task-evidence.mjs');
+ const extraPractice=new Set(['ltm/Pool monitor','ltm/Create pool','ltm/Create virtual server']);
  let held=0,modeled=0,handoffs=0,covered=0,matched=0;
  for(const [key,,...tasks] of [...catalog,['dos','Discovered','Configuration change']]){
    for(const task of tasks){
@@ -49,12 +51,15 @@ async () => {
        handoffs++;press('Back');continue;
      }
      const panel=dialog.querySelector('details.planVerify');
+     const expected=!!taskEvidence(key,task)||extraPractice.has(key+'/'+task);
+     if(!!panel!==expected)throw Error('Declaration panel mismatch for '+key+' '+task);
      if(panel){
        covered++;
        const input=panel.querySelector('textarea'),report=panel.querySelector('[role=status]');
        if(input.value){
          panel.open=true;
-         const check=panel.querySelector('button');
+         const check=[...panel.querySelectorAll('button')].find(b=>b.textContent==='Check declaration offline');
+         if(!check)throw Error('Missing declaration check for '+key+' '+task);
          check.click();
          for(let i=0;i<300&&check.disabled;i++)await new Promise(resolve=>setTimeout(resolve,20));
          if(!report.textContent.includes('MCPD accepted')||report.textContent.includes('Declaration blocked'))throw Error(key+' '+task+' '+report.textContent.slice(0,175));
@@ -83,6 +88,6 @@ async () => {
      press('Clear plan');
    }
  }
- if(covered!==67||matched!==32)throw Error('Evidence panel counts '+covered+' '+matched);
+ if(covered!==67+extraPractice.size||matched!==32)throw Error('Evidence panel counts '+covered+' '+matched);
  return {held,modeled,handoffs};
 }

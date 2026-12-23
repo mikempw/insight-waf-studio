@@ -78,6 +78,8 @@ export function selectCases(ltm){
   return reviews87.filter(r=>ltm==='rc87-asm'||r.text.startsWith('apm ')).map(({text,sha256,sources},index)=>{
    if(digest(text)!==sha256||/['\r\0]/.test(text))throw Error('Unrecognized declaration');
    const match=sources.some(s=>s.modules===provisioned(ltm).join(','));
+   // This stable label is the input family, not the profile-specific
+   // source reference. rc87-reviews resolves those by digest and modules.
    return {module:(match?'matching87/':'context87/')+sources[0].source,index,text,sha256};
   });
  }

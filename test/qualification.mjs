@@ -1,3 +1,5 @@
+import {attach87} from './rc87-reviews.mjs';
+import recorded87 from './rc87-live.json' with {type:'json'};
 import {attachPlatform} from './rc47-evidence.mjs';
 import {visibilityControls} from './rc87-visibility.mjs';
 import {platformRemedies} from './rc87-platform.mjs';
@@ -150,6 +152,7 @@ export async function snapshot(){
   asmCorrections(cases,inputs);
   await reviewActions(cases,inputs,worker);
   await platformRemedies(cases,inputs,worker);
+  assert.deepEqual(attach87(cases,inputs,recorded87),{rows:74,matching:53,templates:3,hardware:1});
   return {engine:report.engine,topics:report.topics,fields,rows:[...cases.values()]};
  }finally{db.close()}
 }

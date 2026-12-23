@@ -62,6 +62,16 @@ export function dashboard(root,data){
    detail.append(element('summary',r.sources[0][2]+' · '+r.status+' / '+(r.verdict??'No replay')),
     element('p','TMOS '+r.version+' build '+r.build+' · '+r.modules+' · '+(r.rollback?'Offline rollback verified':'Offline rollback unverified')));
    if(r.sources.every(s=>s[0]==='VCMP'))detail.append(element('p','Hardware only. Declaration acceptance does not establish guest support on Virtual Edition.'));
+   if(r.validation87){
+    const evidence=r.validation87;
+    detail.append(element('strong','RC.87 recorded merge check'),
+     ...(evidence.original?[element('p','Historical case '+evidence.original+' on '+r.modules+'.')]:[]),
+     element('p','MCPD accepted the '+(evidence.template?'template with a temporary lab value':'lab declaration')+
+      ' on '+evidence.profiles.map(v=>v.toUpperCase().replaceAll(',',' + ')).join(' and ')+'. '+
+      (evidence.matching?'The original module mix was included.':'The original module mix was unavailable.')+
+      (evidence.template?' Customer credentials were not tested.':'')+
+      ' This check did not apply the change or prove restoration.'));
+   }
    if(r.findings.length)detail.append(element('p',r.findings.join(' · ')));
    if(r.reviewAction==='alternative'&&r.verdict==='REVIEW'&&!r.rollback){
     const fix=r.correction;

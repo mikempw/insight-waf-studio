@@ -1,5 +1,6 @@
 // Public release evidence only. Keep device identifiers and private journal data out of this bundle.
 // The operator snapshot is populated from the locally captured fixed suites.
+export const review87={"recordedAt":"2026-12-23T16:59:13.521Z","declarations":125,"batches":20,"negativeControls":4};
 export const reviewRun={"recordedAt":"2026-12-23T16:26:50.603Z","version":"17.5.1.6","build":"0.0.25","batches":20,"negativeControls":4,"declarations":29,"review":{"accepted":69,"differentProvisioning":32}};
 export const profileRun={"recordedAt":"2026-12-23T15:08:38.101Z","version":"17.5.1.6","build":"0.0.25","profiles":["asm,ltm","apm,ltm"],"suite":"2b098c6c55f08ffb95aff55585ad661cc42f98ef6f729aa0656be6848d5f1540","acceptedPerProfile":["client/checkpoint","client/checkpoint-cleanup","server/checkpoint","server/checkpoint-cleanup","interface/checkpoint","interface/checkpoint-cleanup","listener/checkpoint","listener/checkpoint-cleanup","self/checkpoint","self/checkpoint-cleanup"],"batches":20,"negativeControls":2,"validationOnly":true,"rollbackVerified":false,"runtimeRestorations":0,"deploymentEnabled":false};
 export const run={
@@ -140,6 +141,12 @@ function render(dialog){
    element('p','Both VEs accepted '+profileRun.acceptedPerProfile.length+' batches each with built-in SSL parents, a TLS listener, an untagged VLAN or a self IP. Both fixed-tag controls were rejected as expected. Validation only. No handshakes, traffic or live restores were tested.'));
  results.append(element('h3','RC.82 configuration dry runs'),
    element('p','Both VEs accepted 10 additional transaction batches each. In separate verify-merge runs, ASM/LTM accepted 27 declarations and APM/LTM accepted two. These checks did not execute a live rollback or test traffic.'));
+ if(review87){
+  results.append(element('h3','RC.87 validation on both sandbox VEs'),
+   element('p','Recorded '+new Date(review87.recordedAt).toLocaleString()+'. MCPD accepted '+review87.declarations+
+    ' declaration checks and '+review87.batches+' transaction batches. All '+review87.negativeControls+' invalid VLAN controls were rejected. Repeated checks are included.'),
+   element('p','Of 74 review cases, 53 had a matching module mix. The other 21 were checked on different profiles. Three used temporary credentials and one requires hardware. No traffic or live rollback was tested. See Qualification for each case.'));
+ }
  if(reviewRun){
   const {review}=reviewRun;
   results.append(element('h3','RC.86 appliance checks'),
