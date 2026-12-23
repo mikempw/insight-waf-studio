@@ -311,3 +311,58 @@ export function appendReview(detail,row,rows){
  if(example)guide.append(...example.elements,make('p','A temporary LDAP value cannot prove authentication. Never paste secrets here.'));
  detail.append(guide);
 }
+
+// The four known service shapes have different dependencies. A line count
+// alone cannot distinguish a reordered undo or a different deletion target.
+// This only checks display consistency for fixed examples, never user input.
+export function serviceAdvice(row,target){
+ const fix=row.correction;
+ if(!fix||!target||row.version!=='17.5.1.6'||row.build!=='0.0.25'||
+   row.modules!==target.modules||row.version!==target.version||row.build!==target.build||
+   row.status!=='ACCEPTED'||row.verdict!=='REVIEW'||row.rollback!==0||
+   target.status!=='ACCEPTED'||target.verdict!=='PASS'||target.rollback!==1)return null;
+ const original=row.sources[0][2];
+ const corrected=target.sources.find(s=>s[1]===fix.reference)?.[2];
+ const objects=['ltm virtual /Common/qa_service','ltm pool /Common/qa_pool','ltm node /Common/qa_a','ltm node /Common/qa_b'];
+ function check(name,before,after,advice){
+  const undo=objects.map(o=>'delete '+o+'\n').join('');
+  return corrected===name&&fix.before===before&&fix.after===after&&fix.undo===undo&&
+   target.checkpoint?.prefixes===objects.length?advice:null;
+ }
+ if(original.startsWith('monitor/https-')){
+  objects.push('ltm monitor https /Common/qa_health');
+  const advice='The corrected HTTPS monitor uses a 5-second interval and a 16-second timeout. Confirm the effective settings and measure outage and recovery times.';
+  if(original==='monitor/https-0-16')
+   return check('repair/monitor/https-5-4','/Common/https interval 0 timeout','/Common/https interval 5 timeout',advice);
+  if(original==='monitor/https-5-0')
+   return check('repair/monitor/https-5-4','5 timeout 0 }','5 timeout 16 }',advice);
+  return null;
+ }
+ if(original==='pool/min-active-3')
+  return check('pool/min-active-2','{ min-active-members 3 members','{ min-active-members 2 members',
+   'No explicit priority groups are configured. Check both members receive new connections, then test each outage and recovery separately. This test cannot prove priority fallback.');
+ const threshold=/^pool\/min-active-members\/(\d+)$/.exec(original);
+ if(threshold)return check('pool/min-active-members/2','} min-active-members '+threshold[1]+' monitor','} min-active-members 2 monitor',
+  'The two members have priorities 10 and 5. Check that the lower group participates when the higher group alone cannot meet the threshold of 2.');
+ const mask=/^listener\/(rate-limit-(src|dst)-mask)\/(\d+)$/.exec(original);
+ if(mask)return check('listener/'+mask[1]+'/32','object-source-destination '+mask[1]+' '+mask[3]+' pool',
+  'object-source-destination '+mask[1]+' 32 pool',mask[2]==='src'?
+   'Keep the destination fixed and compare two source addresses below and above rate 100. Verify counters and recovery after the test.':
+   'This listener has one IPv4 destination. It cannot prove separate destination limits. Test multiple addresses in a separate sandbox configuration.');
+ if(original==='web/binding/inactive'||original==='web/disabled-action'){
+  objects.splice(1,0,'ltm policy /Common/qa_bind');
+  objects.splice(3,0,'ltm rule /Common/qa_rule','asm policy /Common/qa_waf');
+  const advice='Check the effective blocking mode. The active policy and attached iRule alone cannot demonstrate enforcement.';
+  return original==='web/binding/inactive'?
+   check('repair/waf/attached','/Common/qa_waf { inactive }','/Common/qa_waf { active }',advice):
+   check('repair/waf/attached','{ asm disable }','{ asm enable policy /Common/qa_waf }',advice);
+ }
+ const waf=/^asm\/inactive\/(enabled|disabled)\/(enabled|disabled)\/(https?)\/(log|quiet)$/.exec(original);
+ if(!waf)return null;
+ objects.splice(1,0,'ltm policy /Common/qa_enforce');
+ objects.splice(3,0,'asm policy /Common/qa_guard');
+ return check(original.replace('/inactive/','/active/'),'/Common/qa_guard { inactive policy-type','/Common/qa_guard { active policy-type',
+  (waf[1]==='disabled'?'Detection only. Activating this policy leaves blocking disabled.':'Blocking is enabled. Confirm a valid request succeeds and a blocking violation never reaches either origin.')+
+  ' Policy Builder stays '+waf[2]+'. Test over '+waf[3].toUpperCase()+' and '+
+  (waf[4]==='log'?'check the illegal-request log.':'collect policy event evidence separately. No illegal-request log profile is attached.'));
+}

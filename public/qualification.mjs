@@ -1,4 +1,4 @@
-import {appendReview,comparison,controlDigest} from './rc88-review.mjs';
+import {appendReview,comparison,controlDigest,serviceAdvice} from './rc88-review.mjs';
 const element=(tag,text)=>{
  const el=document.createElement(tag);
  el.textContent=text;
@@ -276,8 +276,9 @@ export function dashboard(root,data){
    const held=r.status==='ACCEPTED'&&r.verdict==='REVIEW'&&r.rollback===0;
    const fix=r.correction;
    const target=held&&r.reviewAction==='alternative'?linkedCase(rows,r,r.modules,fix?.reference):null;
-   const alternative=verifiedRollback(target)&&typeof fix.undo==='string'&&
-    fix.undo.trimEnd().split('\n').length===target.checkpoint.prefixes;
+   const alternative=verifiedRollback(target)&&serviceAdvice(r,target);
+   if(held&&r.reviewAction==='alternative'&&!alternative)
+    detail.append(element('p','Alternative or rollback evidence is incomplete. Verify the original declaration and recovery plan again.'));
    if(held&&mergeEvidence(r,r.validation87)){
     const evidence=r.validation87;
     detail.append(element('strong','RC.87 recorded merge check'),
@@ -303,14 +304,16 @@ export function dashboard(root,data){
       'The model found a pool. Check actual health transitions and traffic.';
      detail.append(element('strong','Alternative service checks'),
       element('p',routing+' '+(a.recordedRemoval===true&&recoveryMethod(target)==='live'?'Earlier VE testing confirmed object removal on '+target.modules+'.':'No exact object removal receipt is available.')+
-       ' No matching live traffic receipt was found.'),element('p',a.test));
+       ' No matching live traffic receipt was found.'),element('p',alternative));
     }
    }
    appendReview(detail,r,rows);
    if(r.findings.length)detail.append(element('p',r.findings.join(' · ')));
    if(alternative){
      const rollback=element('details','');
-     rollback.append(element('summary','View alternative rollback'),element('pre',fix.undo));
+     rollback.append(element('summary','View alternative rollback'),
+      element('p','This inverse deletes objects created by the lab example. Do not use it if any object already existed or the change stopped partway. Recheck the actual baseline and the applied steps.'),
+      element('pre',fix.undo));
      detail.append(element('strong','Verified alternative'),element('p',fix.reason),
       element('p','Original setting'),element('code',fix.before),
       element('p','Alternative setting'),element('code',fix.after),
