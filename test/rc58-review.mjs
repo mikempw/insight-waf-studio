@@ -1,3 +1,4 @@
+import {diagnose,driftReport} from '../lib/drift-diagnosis.mjs';
 // Read-only disposition evidence for the two retired lab fixtures.
 // No credentials, address lists or baseline exports enter the MCP message.
 import {DatabaseSync} from 'node:sqlite';
@@ -84,6 +85,12 @@ function inspect(host,socket,script){
 }
 
 export function review(host,pins,sockets,anchor,trial,previous,requalify=false,serverAuthority){
+ return inspectPair(host,pins,sockets,anchor,trial,previous,requalify,serverAuthority,false);
+}
+export function reviewDrift(host,pins,sockets,anchor){
+ return inspectPair(host,pins,sockets,anchor,undefined,undefined,false,undefined,true);
+}
+function inspectPair(host,pins,sockets,anchor,trial,previous,requalify,serverAuthority,diagnostic){
  const base=userInfo().homedir+'/.local/state/insight-studio/rc57-incidents/';
  const manifest=privateFile(base+'expectations.json');
  assert.ok(digest(anchor)&&sha(manifest)===anchor);
@@ -125,16 +132,32 @@ qm config ${t.id} --current | awk '/^name: /{print $2} /^net0: /{split($2,a,/[=,
   return trial((i,owner,verb)=>inspect(targets[i].host,sockets[i],lockScript(targets[i].mac,owner,verb)),
     ()=>review(host,pins,sockets,anchor));
  }
- const script=['../offline/src/probe.sh','rc58-baseline.sh'].map(f=>
+ const script=['../offline/src/probe.sh','rc58-baseline.sh',...(diagnostic?['rc73-drift.sh']:[])].map(f=>
    readFileSync(new URL(f,import.meta.url),'utf8').replaceAll('\r\n','\n')).join('\n');
  const capture=phase=>targets.map((t,i)=>inspect(t.host,sockets[i],'set -- '+phase+'\n'+script));
  const first=capture('configured'),runtime=capture('runtime'),last=capture('configured');
- const observations=targets.map((t,i)=>compareBaseline(t,first[i],runtime[i],last[i]));
+ const observations=targets.map((t,i)=>(diagnostic?diagnose:compareBaseline)(t,first[i],runtime[i],last[i]));
  assert.deepEqual(vmCheck(),mapping);
  assert.equal(check(),incident);
  assert.equal(sha(privateFile(backup)),archive);
  assert.equal(sha(privateFile(base+'expectations.json')),anchor);
  assert.equal(sha(readFileSync(pins)),trusted);
+ if(diagnostic){
+  // Verify the manifest against the original evidence using only the
+  // archived full digests and the unchanged scoped LTM and network hashes.
+  const raw=readFileSync(new URL('./rc58-live.json',import.meta.url),'utf8').replaceAll('\r\n','\n');
+  assert.equal(sha(raw),'6c00b625c01b8715370e1d2d8753e4f9917235a5b755365ae8f0bd17efa06739');
+  const archived=targets.map((t,i)=>{
+   const fields=first[i].split('\n')[0].split(' ');
+   assert.equal(fields.length,9);
+   fields[6]=t.running;
+   return sha(fields.join(' '));
+  });
+  compareHistory(JSON.parse(raw),anchor,incident,archived);
+  const elapsed=Date.now()-started;
+  assert.ok(elapsed>0&&elapsed<60000);
+  return driftReport(observations);
+ }
  const historical=previous&&compareHistory(previous,anchor,incident,observations);
  const finished=Date.now();
  assert.ok(finished>started&&finished-started<60000);

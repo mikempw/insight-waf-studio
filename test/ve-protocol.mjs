@@ -14,6 +14,7 @@ const scopes=[
  ['review-rc65','review_rc65','Inspect the original pair and verify authority availability. Never authorizes a write.','review65'],
  ['disposition-rc65','disposition_rc65','Inspect the reserved pair and record an independently signed historical disposition only. No unlock.','disposition65'],
  ['review-rc64','review_rc64','Read-only same-pair qualification review. Grants no device authority.','review64'],
+ ['drift-rc73','drift_rc73','Compare both archived running digests and diagnose software update status drift.','drift73'],
  ['checkpoint-rc72','checkpoint_rc72','Validate and discard restored controller checkpoints and remaining teardown.','checkpoint72'],
  ['resume-rc72','resume_rc72','Validate and discard residual services and their remaining cleanup steps.','resume72'],
  ['inverse-rc70','inverse_rc70','Validate and discard pre-edited services and independent inverse commands.','inverse70'],
@@ -109,6 +110,10 @@ async function probe(){
  const args=['-T','-F','/dev/null','-oGlobalKnownHostsFile=/dev/null','-oStrictHostKeyChecking=yes','-oUpdateHostKeys=no',
   '-oUserKnownHostsFile='+pins,'-oNumberOfPasswordPrompts=1','-oPreferredAuthentications=keyboard-interactive',
   '--',account+'@'+host];
+ if(operation==='drift73'){
+   if(process.argv.length!==10||account!=='root')throw Error();
+   return (await import('./rc58-review.mjs')).reviewDrift(host,pins,process.argv.slice(6,9),process.argv[9]);
+ }
  if(['baseline61','review64','disposition65','review65'].includes(operation)){
    if(process.argv.length!==10||account!=='root')throw Error();
    const raw=readFileSync(new URL('./rc58-live.json',import.meta.url),'utf8').replaceAll('\r\n','\n');
