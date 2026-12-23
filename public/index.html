@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Insight · BIG-IP Studio</title><link rel="stylesheet" href="/studio.css">
+<link rel="stylesheet" href="/readiness.css">
 <script type="module" src="/app.mjs"></script>
 </head>
 <body class="guidedMode">
@@ -18,6 +19,10 @@
 <main class="wrap">
 <div id="notice" hidden role="status"></div>
 <div id="guideHeader">
+  <button id="openReadiness" aria-haspopup="dialog">
+    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3"/></svg>
+    Deployment blocked <span aria-hidden="true">&#8250;</span>
+  </button>
   <ol id="progress" aria-label="Policy wizard progress"></ol>
   <div class="guideIntro">
     <small id="stepLabel"></small>
@@ -29,38 +34,71 @@
 </div>
 <section id="guided">
   <div id="welcome">
-    <button id="configure" class="practice"><span><b>Configure a BIG-IP</b><span>Choose modules, build a change, then plan the dry run, targets and repository.</span></span><span class="pickArrow" aria-hidden="true">→</span></button>
+    <div class="launchPanel">
+      <div class="launchCopy">
+        <small>CONFIGURATION WIZARD</small>
+        <h2>Configure a BIG-IP</h2>
+        <p>Combine modules in one change plan. Review dependencies, simulate changes and verify rollback before approval.</p>
+        <button id="configure" aria-label="Configure a BIG-IP" aria-haspopup="dialog">Start configuration <span aria-hidden="true">&#8594;</span></button>
+      </div>
+      <svg class="networkArt" viewBox="0 0 480 208" aria-hidden="true" fill="none">
+        <defs>
+          <pattern id="studioDots" width="16" height="16" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1" fill="#98e0ff" opacity=".28"/></pattern>
+          <linearGradient id="rackFace" x2="0" y2="1"><stop stop-color="#236287"/><stop offset="1" stop-color="#163858"/></linearGradient>
+          <linearGradient id="rackTop" x2="1" y2="1"><stop stop-color="#27779c"/><stop offset="1" stop-color="#132e4b"/></linearGradient>
+          <g id="studioRack" stroke-linejoin="round" stroke="#77c9de" stroke-width="1.2">
+            <path fill="url(#rackFace)" d="M-80 0 0 35 80 0V15L0 50-80 15Z"/>
+            <path fill="url(#rackTop)" d="M-80 0 0-35 80 0 0 35Z"/>
+            <path d="M0 35v15M-68 13l42 18" stroke="#0b243d" stroke-width="4"/>
+            <path d="M14 36l5-2m5-2 5-2m5-2 5-2" stroke="#74ffdc" stroke-width="3"/>
+          </g>
+          <g id="edgeNode" stroke="#7fc4d8"><path fill="#163f5a" d="M-21 0 0 10 21 0V7L0 17-21 7Z"/><path fill="#286686" d="M-21 0 0-10 21 0 0 10Z"/><circle r="3.4" fill="#9ffce5" stroke="none"/></g>
+        </defs>
+        <path fill="url(#studioDots)" d="M0 0h480v208H0z"/>
+        <g stroke="#64d9dc" stroke-width="1.5" stroke-linejoin="round">
+          <path d="m70 49 53 24v24l68 30M70 159l62-28 45 20M384 38l-65 30v25l-45 20M391 162l-63-30-38 18"/>
+          <path d="m13 96 81 36 29-14M347 97l36-16 70 33M144 28l45 20M199 180l32 14 50-22" opacity=".48" stroke-dasharray="4 5"/>
+          <g fill="#b8fff5"><circle cx="123" cy="73" r="3"/><circle cx="319" cy="93" r="3"/><circle cx="328" cy="132" r="3"/><circle cx="132" cy="131" r="3"/></g>
+        </g>
+        <use href="#edgeNode" x="70" y="49"/><use href="#edgeNode" x="70" y="159"/><use href="#edgeNode" x="384" y="38"/><use href="#edgeNode" x="391" y="162"/>
+        <use href="#studioRack" x="231" y="128"/><use href="#studioRack" x="231" y="103"/><use href="#studioRack" x="231" y="78"/>
+        <path d="M231 22l25 9v18q0 23-25 36-25-13-25-36V31z" fill="#0e776f" stroke="#84fce0" stroke-width="2"/>
+        <path d="m220 50 8 8 14-16" stroke="white" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    </div>
+    <div class="taskHeading"><h2>Workspace tools</h2><button id="chooseFile">Open a file <span aria-hidden="true">&#8599;</span></button></div>
     <div class="pickGrid">
       <button id="openVerify" class="pick">
         <span class="pickIcon"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m4 6 5 5-5 5m7 1h9M3 2h18v20H3z"/></svg></span>
-        <span><b>Verify changes</b><span>Check a bigip.conf, TMSH batch and rollback offline. Optionally validate on a trusted VE.</span></span>
+        <span><b>Verify changes</b><span>Check a TMSH batch and its rollback offline or on a trusted VE.</span></span>
         <span class="pickArrow" aria-hidden="true">→</span>
       </button>
       <button id="chooseNew" class="pick">
         <span class="pickIcon"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3 3.5 6v6c0 4 4.5 8 8.5 10 4-2 8.5-6 8.5-10V6L12 3Z"/><path d="M12 8v7m-3.5-3.5h7"/></svg></span>
-        <span><b>Create a policy</b><span>Start from a template. No virtual server or replay setup required.</span></span>
+        <span><b>Create a policy</b><span>Build a WAF policy from a template and tailor its protections.</span></span>
         <span class="pickArrow" aria-hidden="true">→</span>
       </button>
       <button id="chooseDevice" class="pick">
         <span class="pickIcon"><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="7" rx="2"/><rect x="3" y="14" width="18" height="7" rx="2"/><path d="M7 6.5h1m-1 11h1M16 6.5h1m-1 11h1"/></svg></span>
-        <span><b>Manage BIG-IP policies</b><span>Draft, compare or preview policies without changing the connected device.</span></span>
+        <span><b>Manage BIG-IP policies</b><span>Import, edit and compare policies from a connected device.</span></span>
         <span class="pickArrow" aria-hidden="true">→</span>
       </button>
       <button id="chooseTest" class="pick">
         <span class="pickIcon"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 19V5a2 2 0 0 1 2-2h4l3 3h5a2 2 0 0 1 2 2v2M4 19l3-9h15l-3 9a2 2 0 0 1-2 1H5a1 1 0 0 1-1-1Z"/></svg></span>
-        <span><b>Test a policy change</b><span>Compare two JSON policies with saved traffic or replay a connected draft on a sandbox VE.</span></span>
+        <span><b>Test a policy change</b><span>Replay saved traffic against two policies or test a draft on a sandbox VE.</span></span>
         <span class="pickArrow" aria-hidden="true">→</span>
       </button>
     </div>
-    <div class="actions startTools">
-      <button id="chooseFile">Open a file</button>
+    <div class="actions startTools draftTools">
       <button id="resumeLocal" hidden>Unlock saved draft</button>
       <button id="forgetLocal" hidden>Remove saved draft</button>
-      <span class="quiet">JSON, XML or an encrypted Studio snapshot</span>
+
     </div>
+    <div class="supportTools">
     <button id="chooseDemo" class="practice"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m10 8 6 4-6 4Z"/></svg><span><b>Try a guided example</b><span>See how changing a JSON limit affects four sample requests. No sign-in required.</span></span><span class="pickArrow" aria-hidden="true">→</span></button>
     <div class="actions startTools">
     <button id="cveOpen">CVE review</button>
+    </div>
     </div>
     <div class="replayTools">
     <b>Live traffic testing</b>
@@ -321,13 +359,14 @@
 </dialog>
 <dialog id="login"><h2>Sign in to Studio</h2><p id="loginHint">Enter the Studio operator token from your configured token file or the Studio logs. BIG-IP credentials belong on the device screen.</p><details id="labLogin"><summary>Where do I find my Studio token?</summary><p>For the default Docker setup, run this from your Studio folder and copy the most recent temporary token.</p><code>sudo docker compose logs --tail=20 studio</code><p>Keep this token private. A restart changes the temporary token.</p></details><label id="tokenPrompt"><span id="tokenLabel">Operator token</span><input type="password" id="token" autocomplete="off"></label><p id="authError"></p>
 <div class="actions"><button id="close">Cancel</button><button id="connect" class="primary">Sign in</button></div></dialog>
+<dialog id="readinessDialog" aria-label="Release readiness"></dialog>
 <dialog id="changeFlow" aria-labelledby="flowHeading">
   <div class="bar"><small>CONFIGURE A BIG-IP</small><button id="flowClose">Back to Studio</button></div>
   <div id="flowSteps"></div><h2 id="flowHeading" tabindex="-1"></h2>
   <div id="flowContent"></div><p id="flowError" role="alert"></p><div class="actions" id="flowButtons"></div>
 </dialog>
 <dialog id="verifyDialog" aria-labelledby="verifyTitle">
-  <div class="bar"><div><small>BIG-IP STUDIO &nbsp; / &nbsp; RC.31</small><h2 id="verifyTitle">Change verification</h2></div>
+  <div class="bar"><div><small>BIG-IP STUDIO &nbsp; / &nbsp; RC.73</small><h2 id="verifyTitle">Change verification</h2></div>
     <button class="spacer" id="verifyClose">Back to Studio</button></div>
   <div class="vbody">
     <div class="vmain">

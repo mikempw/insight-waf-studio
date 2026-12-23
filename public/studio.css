@@ -478,3 +478,109 @@ body[data-role=analyst] .replayTools,body[data-role=auditor] .replayTools{displa
 #rehearsalInbox label{display:block;margin:14px 0}
 #rehearsalInbox input:not([type=checkbox]){display:block;width:100%;font-family:monospace;margin-top:6px}
 @media(max-width:700px){#rehearsalInbox{padding:14px}#rehearsalInbox dl{display:block}#rehearsalInbox dd{margin-bottom:10px}#rehearsalInbox summary span{display:block;float:none}}
+
+/* Studio workspace and configuration flow */
+:root{--ink:#10243f;--teal:#00766f;--line:#dbe3ed;background:#f4f7fa;color:var(--ink)}
+:focus-visible{outline:3px solid #178cba;outline-offset:3px}
+button:focus-visible{box-shadow:0 0 0 2px white}
+header .bar{min-height:64px;height:auto;flex-wrap:wrap;padding-block:12px}
+header .brand{letter-spacing:.1px}
+header .wrap,.guidedMode header .wrap,.guidedMode main:has(#welcome:not([hidden])){max-width:1210px}
+.guidedMode header button{font-size:13px}
+#openReadiness{display:none}
+main:has(#welcome:not([hidden])) #guideHeader{display:grid;grid-template-columns:1fr auto;gap:0 16px;align-items:center;margin:32px 0 24px}
+main:has(#welcome:not([hidden])) :is(#progress,#stepLabel){display:none}
+main:has(#welcome:not([hidden])) .guideIntro{grid-column:1;grid-row:1;margin:0}
+main:has(#welcome:not([hidden])) #stepTitle{font-size:clamp(26px,2.6vw,34px);font-weight:680}
+main:has(#welcome:not([hidden])) #stepHelp{margin:5px 0 0;font-size:15px;color:#50617a}
+main:has(#welcome:not([hidden])) #openReadiness{display:flex;align-items:center;gap:8px;background:#fff6e2;color:#834608;border:1px solid #eed3a1;border-radius:24px;padding:8px 14px;font-size:13px;grid-column:2;grid-row:1}
+#openReadiness span{font-size:21px;line-height:14px}
+main:has(#welcome:not([hidden])) #openReadiness:hover{background:#ffecc2}
+#resumeCreation{grid-column:1/-1}
+.launchPanel{position:relative;isolation:isolate;overflow:hidden;background:radial-gradient(ellipse at 83% 90%,#154762,transparent 60%),linear-gradient(115deg,#0f243e,#173352);border-radius:18px;color:white}
+.launchCopy{padding:30px 36px;max-width:57%}
+.launchCopy small{color:#8ee5db;font-size:11px;letter-spacing:1.85px;font-weight:700}
+.launchCopy h2{margin:7px 0;font-size:clamp(25px,2.3vw,32px);letter-spacing:-.8px;line-height:1.25;color:white}
+.launchCopy p{margin:0 0 20px;max-width:485px;color:#d0deeb;font-size:15px;line-height:1.55}
+.networkArt{position:absolute;right:1%;top:2%;width:44%;height:96%;z-index:-1}
+#configure{display:inline-flex;align-items:center;gap:22px;background:#8cf1df;color:#092e39;border:0;border-radius:8px;padding:12px 19px;font-weight:700}
+#configure span{font-size:21px;line-height:1}
+#configure:hover{background:#bbfff3}
+.taskHeading,.supportTools{display:flex;align-items:center;justify-content:space-between;gap:16px}
+.taskHeading{margin:24px 0 14px}
+.taskHeading h2{font-size:21px;letter-spacing:-.55px}
+#chooseFile{color:#075f64;background:transparent;border:0;padding:6px}
+#chooseFile:hover{text-decoration:underline}
+#welcome .pickGrid{grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;margin-bottom:18px}
+#welcome .pick{position:relative;display:flex;align-items:flex-start;flex-direction:column;padding:21px;min-height:0;gap:16px;box-shadow:0 2px 4px #13294305}
+#welcome .pick:hover,#chooseDemo:hover{border-color:#4e999c;box-shadow:0 5px 16px #0d425510}
+#welcome .pickArrow{position:absolute;right:20px;top:25px;color:#687d95}
+#welcome .pickIcon{width:42px;height:42px;border-radius:12px}
+#welcome .pickIcon svg{width:23px;height:23px}
+#openVerify .pickIcon{color:#00766f;background:#def4f0}
+#chooseNew .pickIcon{color:#4e5fa4;background:#e9ecfc}
+#chooseTest .pickIcon{color:#91472e;background:#fcebe3}
+#welcome .pick b{font-size:17px;letter-spacing:-.35px;margin-bottom:5px}
+#welcome .draftTools:not(:has(button:not([hidden]))){display:none}
+.supportTools{border:1px solid var(--line);background:white;border-radius:12px;padding:12px 18px}
+.supportTools .startTools{margin:0}
+#chooseDemo{position:relative;border:none;background:none;padding:5px 0;width:auto;box-shadow:none}
+#chooseDemo .pickArrow{display:none}
+#chooseDemo b{font-size:15px}
+#chooseDemo:hover b{color:var(--teal)}
+#chooseDemo svg{color:var(--teal)}
+.replayTools .actions{flex-wrap:wrap}
+.replayTools button{font-size:13px}
+dialog::backdrop{background:#06193299;backdrop-filter:blur(3px)}
+#changeFlow{width:min(1020px,96vw);padding:24px 30px;max-height:94dvh}
+#changeFlow>.bar small,#verifyDialog>.bar small{letter-spacing:1.5px;font-size:11px;color:var(--teal);font-weight:700}
+#flowSteps{display:grid;grid-template-columns:repeat(9,1fr);gap:5px;margin:20px 0 24px}
+#flowSteps span{border-top:4px solid #e5eaf0;padding:7px 0 0;font-size:12px;white-space:nowrap}
+#flowSteps .here{color:var(--teal);border-color:var(--teal)}
+#flowSteps .past{border-color:#81c8bf}
+#flowHeading{letter-spacing:-.6px;font-size:26px}
+#flowContent summary{font-size:14px;font-weight:600;color:#336079}
+#flowContent label{font-size:14px}
+#flowContent input,#flowContent select{padding:11px 13px}
+.moduleCount{font-size:13px;color:#4a6078;font-weight:600}
+.moduleGrid{grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.moduleGrid button{border:1px solid var(--line);border-radius:10px;background:white;gap:8px;justify-items:start}
+.moduleGrid button:hover{border-color:var(--teal);background:#f6fcfb}
+.moduleGrid span{font-size:12px;font-weight:550;background:#edf1f5;border-radius:5px;padding:4px 8px}
+.moduleGrid .canCheck span{background:#dff6f1;color:#076962}
+.moduleGrid .canEdit span{background:#e9ecfc;color:#455193}
+#flowContent .dependencyRow{border-radius:8px;padding:14px;background:#edf7f7;margin:10px 0;border:1px solid #bddedc;border-left:4px solid var(--teal)}
+#flowContent [role=alert]{color:#9c203b;border:1px solid #efcad3;background:#fff4f6;padding:14px;border-radius:8px}
+#flowContent [role=status]{background:#e0f6f2;padding:14px;border-radius:8px;color:#095e5b}
+#flowButtons:empty,#flowError:empty{display:none}
+#flowButtons{margin-top:20px;z-index:1;flex-wrap:wrap}
+#flowButtons .primary,#vRun{background:var(--teal);border-color:var(--teal)}
+#flowButtons .primary:hover,#vRun:hover{background:#035e59}
+.vnav button[aria-pressed=true]{border-color:var(--teal);color:var(--teal)}
+@media(max-width:980px){
+ #welcome .pickGrid,.moduleGrid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #flowSteps{grid-template-columns:repeat(3,1fr);gap:8px 12px}
+ #flowSteps span{padding-top:3px}
+}
+@media(max-width:700px){
+ main:has(#welcome:not([hidden])) #guideHeader{display:flex;flex-wrap:wrap;margin:20px 0 14px;gap:12px}
+ main:has(#welcome:not([hidden])) .guideIntro{order:-1}
+ main:has(#welcome:not([hidden])) #stepHelp{font-size:14px}
+ .launchCopy{padding:22px;max-width:none}
+ .networkArt{display:none}
+ .launchCopy p{font-size:14px;margin-bottom:15px}
+ #welcome .pickGrid,.moduleGrid{grid-template-columns:1fr;gap:10px}
+ #welcome .pick{flex-direction:row;gap:12px;padding:16px 34px 16px 14px}
+ #welcome .pick b{font-size:16px}
+ #welcome .pick b+span{font-size:13px}
+ #welcome .pickArrow{right:12px;top:18px}
+ .taskHeading{margin:18px 0 10px}
+ .taskHeading h2{font-size:18px}
+ .supportTools{flex-wrap:wrap;gap:8px}
+ #changeFlow{padding:16px}
+ #flowButtons{bottom:-16px}
+ #flowHeading{font-size:22px}
+ #flowSteps{margin:12px 0 16px}
+ .guidedMode header button{font-size:12px}
+ #flowButtons button{font-size:13px}
+}

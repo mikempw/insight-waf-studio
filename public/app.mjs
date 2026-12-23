@@ -1,3 +1,4 @@
+import {readiness} from './readiness.mjs';
 import {changeWizard} from './change-wizard.mjs';
 import {verification} from './verification.mjs';
 import {cveReview} from './cve.mjs';
@@ -437,3 +438,5 @@ click('sandboxTest',async()=>{
   await api('sandbox/test',request);
   if(stamp===sandboxEpoch)sandboxStatus('Test queued. Select Check controller to verify results and restoration before leaving the lab.');
 });
+
+readiness();

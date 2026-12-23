@@ -251,7 +251,7 @@ export function changeWizard({$,el,work,verifier,download}){
  }
  function draw(){
    content.replaceChildren();buttons.replaceChildren();$('flowError').textContent='';
-   $('flowSteps').replaceChildren(...stages.map((name,i)=>{const s=el('span',(i+1)+' '+name);s.className=i===step?'here':'';return s}));
+   $('flowSteps').replaceChildren(...stages.map((name,i)=>{const s=el('span',(i+1)+' '+name);s.className=i===step?'here':i<step?'past':'';if(i===step)s.setAttribute('aria-current','step');return s}));
    const heading=$('flowHeading');
    heading.textContent=['What are you configuring?',current?.label||'Configure','How should we test the change?','Which devices are in scope?','Where should the plan go?','Review your change plan','Check restoration and impact','Review simulation','Execution status'][step];
    const note=t=>content.append(el('p',t));
@@ -274,16 +274,21 @@ export function changeWizard({$,el,work,verifier,download}){
        const v=provision(area.value);assert(v.size,'No sys provision blocks found.');levels=v;draw();
      }));content.append(d);
      const search=field('Find a module or task','',()=>{},null,'Virtual server, APM, system…');
-     const grid=el('div');grid.className='moduleGrid';content.append(grid);
+     const grid=el('div');grid.className='moduleGrid';
+     const count=el('div');count.className='moduleCount';count.setAttribute('aria-live','polite');
+     content.append(count,grid);
      const populate=()=>{
        grid.replaceChildren();
        for(const [k,label,...tasks] of list.values()){
          if(![k,label,...tasks].join(' ').toLowerCase().includes(search.value.toLowerCase().trim()))continue;
          const select=btn('',()=>{current={module:k,label,tasks,task:tasks[0],object:'',value:''};go(1)});
+         select.className=tasks.some(task=>specFor(k,task))?'canCheck':k==='asm'?'canEdit':'planOnly';
          select.append(el('b',k.toUpperCase()+' · '+label),el('span',(levels.has(k)?'Level '+levels.get(k)+' · ':'')+
            (tasks.some(task=>specFor(k,task))?'Selected TMSH checks':k==='asm'?'Policy editor':'Plan only')));
          grid.append(select);
        }
+       const total=grid.children.length;
+       count.textContent=total+' of '+list.size+' modules';
        if(!grid.childElementCount)grid.append(el('p','No match. Load a provisioning inventory or use another module below.'));
      };
      search.oninput=populate;populate();
@@ -375,7 +380,7 @@ export function changeWizard({$,el,work,verifier,download}){
          note('Recovery order: '+plan.rollout.recovery.join(' > '));
        }
        for(const [i,x] of changes.entries()){
-         const row=el('div');row.className='planRow';
+         const row=el('div');row.className='planRow dependencyRow';
          row.append(el('strong',(i+1)+'. '+x.key),el('span',(x.dependsOn.length?x.dependsOn.join(', ')+' → ':'')+x.value));
          content.append(row);
          if(x.adapter.reviewDependencies.length)note('Review related modules: '+x.adapter.reviewDependencies.join(', '));
