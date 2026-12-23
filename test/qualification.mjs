@@ -1,4 +1,6 @@
 import {attachPlatform} from './rc47-evidence.mjs';
+import {visibilityControls} from './rc87-visibility.mjs';
+import {platformRemedies} from './rc87-platform.mjs';
 import {attachRecovery} from './rc46-evidence.mjs';
 import {checkpoint} from './qualification-checkpoint.mjs';
 import {teardown} from './qualification-recovery.mjs';
@@ -61,7 +63,7 @@ export async function snapshot(){
      reasons.push({object:gap.object,message});
     }
    }
-   guidance.set(id,[...new Set(reasons.map(f=>[f.object,f.message,f.remediation].filter(Boolean).join(' · ')))]);
+   guidance.set(id,[...new Set(reasons.map(f=>[f.object,f.message,f.remediation].filter(Boolean).join(' \u00b7 ')))]);
   },(id,text)=>inputs.set(id,text));
   const worker={TextEncoder,TextDecoder,atob,postMessage:r=>worker.result=r};
   runInNewContext(readFileSync(new URL('../public/offline-worker.js',import.meta.url),'utf8'),worker);
@@ -142,10 +144,12 @@ export async function snapshot(){
   }
   assert.equal(matched.size,7);
   attachRecovery(cases,inputs);
+  await visibilityControls(cases,inputs,worker);
   attachPlatform(cases);
   operationalCorrections(cases,inputs);
   asmCorrections(cases,inputs);
   await reviewActions(cases,inputs,worker);
+  await platformRemedies(cases,inputs,worker);
   return {engine:report.engine,topics:report.topics,fields,rows:[...cases.values()]};
  }finally{db.close()}
 }

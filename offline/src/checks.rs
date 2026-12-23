@@ -259,7 +259,7 @@ pub fn check(state: &Db, changed: &Set<String>, removed: &Set<String>, all: bool
             };
         }
         if !(virtual_ || pool || node) {
-            if crate::extended::structured(&o.kind) || o.kind == "ltm rule" || crate::dns::supported(&o.kind, release)
+            if o.platform_change.is_some() || crate::extended::structured(&o.kind) || o.kind == "ltm rule" || crate::dns::supported(&o.kind, release)
                 || crate::firewall::supported(o, state, release)
                 || crate::extra_recovery::supported(o, state, release)
                 || crate::isolated_recovery::supported(o, state, release)

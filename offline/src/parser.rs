@@ -46,6 +46,7 @@ pub struct Obj<'a> {
     pub fields: Fields<'a>,
     pub repeated: bool,
     pub return_only_rule: bool,
+    pub(crate) platform_change: Option<crate::platform_recovery::Transition>,
 }
 pub type Db<'a> = BTreeMap<String, Obj<'a>>;
 pub type Error = (usize, &'static str);
@@ -303,6 +304,7 @@ pub fn parse<'a>(s: &'a str, source: &'static str) -> Result<Db<'a>, Error> {
             );
         let obj = Obj {
             return_only_rule,
+            platform_change: None,
             kind,
             name,
             line,

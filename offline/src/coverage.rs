@@ -125,7 +125,7 @@ pub fn attach(
         };
         total += 1;
         let context = if state.contains_key(&key) { state } else { base };
-        let opaque = !extended::structured(&o.kind) && o.kind != "ltm rule"
+        let opaque = o.platform_change.is_none() && !extended::structured(&o.kind) && o.kind != "ltm rule"
             && crate::dns::recovery_rank(o, release).is_none()
             && !crate::extra_recovery::supported(o, context, release)
             && !crate::isolated_recovery::supported(o, context, release)

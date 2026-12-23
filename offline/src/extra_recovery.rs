@@ -12,9 +12,10 @@ const FPS: &str = "security anti-fraud profile";
 const DOS: &str = "security dos profile";
 const LOG: &str = "security log profile";
 const CATEGORY: &str = "sys url-db url-category";
+const FILTER: &str = "apm url-filter";
 
 pub(crate) fn kind(s: &str) -> bool {
-    matches!(s, ANALYTICS | LSN | PEM | AFM | FPS | DOS | LOG | CATEGORY)
+    matches!(s, ANALYTICS | LSN | PEM | AFM | FPS | DOS | LOG | CATEGORY | FILTER)
 }
 
 fn nominal(o: &Obj) -> bool {
@@ -23,6 +24,17 @@ fn nominal(o: &Obj) -> bool {
 }
 
 fn provisioned(state: &Db, kind: &str) -> bool {
+    // A malformed header can otherwise be indexed as a distinct kind,
+    // leaving a conflicting nominal declaration apparently unambiguous.
+    if state.values().any(|s| {
+        s.kind.starts_with("sys provision ")
+            || (s.kind == "sys provision"
+                && (s.source != "baseline"
+                    || !s.name.as_bytes().first().is_some_and(u8::is_ascii_lowercase)
+                    || !s.name.bytes().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == b'-')))
+    }) {
+        return false;
+    }
     let key = match kind {
         ANALYTICS => "sys provision avr",
         LSN => "sys provision cgnat",
@@ -32,20 +44,20 @@ fn provisioned(state: &Db, kind: &str) -> bool {
         DOS => "sys provision dos",
         LOG => "sys provision asm",
         CATEGORY => "sys provision urldb",
+        // RC.46 could not list this family with ASM/LTM or ASM/LTM/SWG.
+        // Only the separate four-module control completed live restoration.
+        FILTER => {
+            let modules = ["apm", "asm", "ltm", "swg"];
+            return modules.iter().all(|m| {
+                state.get(&format!("sys provision {m}")).is_some_and(nominal)
+            }) && state.values().filter(|s| s.kind == "sys provision").all(|s| {
+                modules.contains(&s.name.as_str()) || s.fields.get("<body>").is_some_and(|f| {
+                    matches!(f.args.as_slice(), [k, v] if k.word == "level" && v.word == "none")
+                })
+            });
+        }
         _ => return false,
     };
-    // Reject ambiguous provisioning aliases even when a shared module
-    // would otherwise expose the same namespace.
-    if state.values().any(|s| {
-        s.kind == "sys provision"
-            && (!s
-                .name
-                .bytes()
-                .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == b'-')
-                || s.source != "baseline")
-    }) {
-        return false;
-    }
     // Both the ASM-only and specifically provisioned captures recovered these
     // two shared namespaces. An explicit disabled marker still takes priority.
     if let Some(level) = state.get(key) {
@@ -100,7 +112,7 @@ fn shape(kind: &str, body: &[Tok]) -> bool {
                 && matches!(settings.group.as_deref(),Some([order,n,gate,on])
                     if order.word=="precedence" && n.word=="10" && gate.word=="gate-status" && on.word=="enabled")
         }
-        (PEM | AFM | FPS | DOS | LOG, [k, v]) => k.word == "description" && label(v.word),
+        (PEM | AFM | FPS | DOS | LOG | FILTER, [k, v]) => k.word == "description" && label(v.word),
         (CATEGORY, [k, v]) => k.word == "display-name" && label(v.word),
         _ => false,
     }
@@ -122,6 +134,7 @@ pub(crate) fn supported(o: &Obj, state: &Db, release: Option<[u32; 4]>) -> bool 
     if !kind(&o.kind)
         || !asm_recovery::declaration(o, release)
         || !provisioned(state, &o.kind)
+        || (o.kind == FILTER && !o.name.strip_prefix("/Common/").is_some_and(crate::isolated_recovery::partition))
         || state
             .get("sys provision ltm")
             .is_some_and(|level| !nominal(level))

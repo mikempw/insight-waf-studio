@@ -127,7 +127,16 @@ export function dashboard(root,data){
        ' / '+control.modules+' / '+objects+(objects===1?' object':' objects')+' checked and restored on the VE. This result applies only to that provisioning.'));
      };
      detail.append(inspect);
+     if(control.modeledRollback===true){
+      detail.append(element('p','Offline restoration passed for the '+control.modules+' control only. The original configuration still needs review.'),
+       element('pre',control.undo));
+     }
     }
+   }
+   if(r.baselineControl){
+    detail.append(element('strong','Offline recovery requires this exact original setting'),
+     element('pre',r.baselineControl.original),element('p','Modeled undo for this setting only'),
+     element('pre',r.baselineControl.undo));
    }
    for(const fix of r.remedies??[]){
     const title=fix.kind==='DISCARDED'?'Validated transaction, then discarded':

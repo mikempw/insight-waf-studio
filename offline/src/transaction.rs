@@ -542,6 +542,13 @@ impl<'a> Batch<'a> {
             return Err("Only create, modify and delete are supported in a batch.");
         }
         row["action"] = json!(action);
+        if self.source == "rollback" && step == 1 && release == Some([17,5,1,6]) {
+            if let Some((key, old)) = crate::platform_recovery::restore(state, words) {
+                row["object"] = json!(key);
+                self.journal.push(Undo { key, old: Some(old), step });
+                return Ok(());
+            }
+        }
         let prefix = words.get(1).ok_or("Missing object type.")?.word;
         let module = prefix.strip_prefix('/').unwrap_or(prefix);
         let mut kind = String::from(module);
@@ -669,6 +676,7 @@ impl<'a> Batch<'a> {
                 fields: old.map(|o| o.fields.clone()).unwrap_or_default(),
                 repeated: false,
                 return_only_rule: false,
+                platform_change: None,
             };
             edit(&mut o, &words[i + 1..], names, action == "create", release)?;
             if o.kind == "net route" {
@@ -755,6 +763,10 @@ impl<'a> Batch<'a> {
             cost: 0,
             source,
         };
+        if source == "rollback" && script.parts.len() != 1 && state.values().any(|o| o.platform_change.is_some()) {
+            b.stop(1, "", "A platform setting requires its single exact inverse.");
+            return b;
+        }
         let mut open = false;
         let mut closed = false;
         for (index, (line, span)) in script.parts.iter().enumerate() {

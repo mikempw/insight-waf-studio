@@ -278,6 +278,12 @@ fn render(base: &Db, state: &Db, keys: &[String], release: Option<[u32;4]>) -> R
         let old = base.get(key);
         let new = state.get(key);
         let obj = old.or(new).ok_or(UNSUPPORTED)?;
+        if let Some(change) = new.and_then(|o| o.platform_change) {
+            if keys.len() != 1 || old.is_none() || release != Some([17,5,1,6]) {
+                return Err(UNSUPPORTED);
+            }
+            return Ok(change.inverse().to_owned());
+        }
         let rank=match obj.kind.as_str(){
             _ if old.is_none() && (crate::extra_recovery::supported(obj,state,release)
                 || crate::isolated_recovery::supported(obj,state,release))=>1,

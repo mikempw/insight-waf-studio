@@ -25,6 +25,7 @@ mod parity;
 pub use lab::{dispatch, job};
 mod listeners;
 mod parser;
+mod platform_recovery;
 mod provisioning;
 mod readback;
 pub mod rehearsal;
@@ -175,6 +176,20 @@ pub fn verify_requests(
         mode, base, candidate, network, target, now, rollback, strict, request, suite, false,
     )
 }
+// The inventory version hint scans only the first 20 lines. For the two
+// version-specific platform inverses, every declared version must agree.
+fn conflicting_platform_header(text: &str, target: &str) -> Option<usize> {
+    const MARKER: &str = "TMSH-VERSION";
+    text.trim_start_matches('\u{feff}').lines().enumerate().find_map(|(i, line)| {
+        let line = line.trim_start();
+        let comment = line.strip_prefix('#')?.trim_start();
+        if !comment.get(..MARKER.len())?.eq_ignore_ascii_case(MARKER) {
+            return None;
+        }
+        (line.strip_prefix("#TMSH-VERSION:").map(str::trim) != Some(target)).then_some(i + 1)
+    })
+}
+
 fn evaluate(
     mode: &str,
     base: &str,
@@ -323,7 +338,25 @@ fn evaluate(
     let mut removed = Set::new();
     let mut changes = vec![];
     let mut collections = vec![];
+    let singleton = mode == "merge" && delta.len() == 1 && target_str == "17.5.1.6";
     for (key, mut o) in delta {
+        if singleton {
+            o.platform_change = platform_recovery::identify(&key, &o, &db);
+            if let Some(transition) = o.platform_change {
+                for (source, text) in [
+                    ("baseline", base),
+                    ("candidate", candidate),
+                    ("network", network),
+                    ("rollback", rollback.unwrap_or_default()),
+                ] {
+                    if let Some(line) = conflicting_platform_header(text, target_str) {
+                        return error(source, line,
+                            "Platform rollback requires each version header to match #TMSH-VERSION: 17.5.1.6. Check the source release and selected target.");
+                    }
+                }
+                report["scope"] = json!(transition.scope());
+            }
+        }
         let old = db.get(&key);
         if mode == "compare" && old.is_some_and(|p| p.source == "network") {
             return error("candidate",o.line,"Complete revised file overlaps the retained network companion. Use a combined baseline for edits to both files.");
