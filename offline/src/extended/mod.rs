@@ -1,6 +1,7 @@
 mod logic;
 // Cross-object checks. Keep declaration lookup separate from native acceptance.
 mod network;
+pub(crate) mod routes;
 mod policy;
 mod profiles;
 mod security;
@@ -27,6 +28,7 @@ pub fn structured(kind: &str) -> bool {
             | "ltm policy"
             | "asm policy"
             | "net vlan"
+            | "net route"
             | "net route-domain"
             | "net self"
             | "sys file ssl-cert"
@@ -278,6 +280,7 @@ pub fn check(
     release: Option<Version>,
     now: u64,
 ) {
+    routes::check(out, state, changed, removed, audit, release);
     let mut s = Scan {
         out,
         state,

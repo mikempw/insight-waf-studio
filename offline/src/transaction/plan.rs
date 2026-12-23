@@ -284,9 +284,18 @@ fn render(base: &Db, state: &Db, keys: &[String], release: Option<[u32;4]>) -> R
             // The profile references existing built-ins. Only the profile is new.
             "ltm profile client-ssl" if old.is_none() && release==Some([17,5,1,6])
                 && !matches!(obj.name.as_str(),"/Common/clientssl"|"/Common/clientssl-insecure-compatible")
-                && obj.fields.len()==2
+                && (obj.fields.len()==2 || (obj.fields.len()==3
+                    && obj.fields.get("defaults-from").and_then(Field::val)==Some("/Common/clientssl")))
                 && obj.fields.get("cert").and_then(Field::val)==Some("/Common/default.crt")
                 && obj.fields.get("key").and_then(Field::val)==Some("/Common/default.key")=>1,
+            // Only newly created, ID-only non-default domains and simple IPv4
+            // routes. Remove routes before their self IPs, and domains last.
+            "net route-domain" if old.is_none() && release==Some([17,5,1,6])
+                && obj.name!="/Common/0" && obj.fields.len()==1
+                && obj.fields.get("id").and_then(Field::val)
+                    .and_then(|s|s.parse::<u16>().ok()).is_some_and(|id|id!=0)=>0,
+            "net route" if old.is_none() && release==Some([17,5,1,6])
+                && crate::extended::routes::fields_supported(obj)=>2,
             "net self" if old.is_none() && release==Some([17,5,1,6])
                 && obj.fields.get("allow-service").and_then(Field::val)==Some("none")
                 && obj.fields.keys().all(|k|matches!(*k,"address"|"vlan"|"allow-service"))=>1,

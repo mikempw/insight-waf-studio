@@ -596,6 +596,16 @@ impl<'a> Batch<'a> {
         if old.is_some_and(|o| o.repeated) {
             return Err("Ambiguous existing fields prevent reliable rollback.");
         }
+        if kind == "net route" {
+            if release != Some([17, 5, 1, 6]) || !(action == "create"
+                || (action == "delete" && old.is_some_and(|o| o.source == "candidate")))
+            {
+                return Err("Only new simple IPv4 routes and their cleanup are modeled on TMOS 17.5.1.6.");
+            }
+        }
+        if kind == "net route-domain" && action == "create" && name == "/Common/0" {
+            return Err("The default route domain cannot be created.");
+        }
         let line = words[0].line;
         self.cost += size(words)
             + old.map_or(0, |o| {
@@ -629,6 +639,30 @@ impl<'a> Batch<'a> {
                 repeated: false,
             };
             edit(&mut o, &words[i + 1..], names, action == "create", release)?;
+            if o.kind == "net route" {
+                // A later deletion can hide an invalid intermediate route.
+                // Bound the total cost of looking up its staged next hop.
+                self.cost += state.len();
+                if self.cost > 800_000 {
+                    return Err("Transaction history exceeds the local safety limit.");
+                }
+                extended::routes::validate_create(&o, state)?;
+            }
+            if o.kind == "net route-domain" && action == "create" && release == Some([17, 5, 1, 6]) {
+                let text = o.fields.get("id").and_then(Field::val).unwrap_or_default();
+                let id = text.parse::<u16>().map_err(|_| "Use a route domain ID from 1 through 65535.")?;
+                if id == 0 || text != id.to_string() {
+                    return Err("Use a nonzero route domain ID in canonical decimal form.");
+                }
+                self.cost += state.len();
+                if self.cost > 800_000 {
+                    return Err("Transaction history exceeds the local safety limit.");
+                }
+                if state.values().any(|other| other.kind == "net route-domain" &&
+                    other.fields.get("id").and_then(Field::val).and_then(|n| n.parse::<u16>().ok()) == Some(id)) {
+                    return Err("This route domain ID is already in use.");
+                }
+            }
             // Keep local errors even when a subsequent command overwrites the field.
             // Reference and listener checks require the whole proposed graph.
             let single = Db::from([(key.clone(), o)]);
@@ -885,6 +919,18 @@ impl<'a> Batch<'a> {
         // a tagged VLAN pair failed even with no dependent objects.
         if release == Some([17, 5, 1, 6]) && self.source == "candidate" {
             for u in &self.journal {
+                if let Some(profile) = u.old.as_ref().filter(|o| {
+                    o.kind == "ltm profile client-ssl" && !o.fields.contains_key("defaults-from")
+                        && o.fields.contains_key("cert") && o.fields.contains_key("key")
+                }) {
+                    if !base.contains_key(&u.key) && self.trace[u.step - 1]["action"] == "delete" {
+                        r.issue(
+                            &u.key, self.source, profile.line, "CLIENT_SSL_BATCH_RECOVERY",
+                            "MCPD rejected deletion of a parentless client SSL profile in the same transaction (01070295). Set defaults-from /Common/clientssl and verify the inverse again.",
+                            false,
+                        );
+                    }
+                }
                 if let Some(vlan) = u.old.as_ref().filter(|o| {
                     o.kind == "net vlan" && o.fields.contains_key("tag")
                 }) {

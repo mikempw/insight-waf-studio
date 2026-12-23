@@ -12,8 +12,22 @@ export function generatedRecovery(tx){
 
 // Bind the exact bytes shown in the editor and the downloadable inverse to
 // the same strict Rust transaction. A digest match grants no device rights.
-export async function boundRecovery(tx,baseline,proposal){
- if(!generatedRecovery(tx)||tx.strict!==true||tx.native_verified!==false||
+export function mergeRecovery(tx){
+ const gate=tx?.rollback_gate,undo=tx?.generated_rollback;
+ return tx?.mode==='merge'&&tx.strict===true&&tx.native_verified===false&&
+  tx.status==='PASS'&&tx.forward_status==='PASS'&&gate?.required===true&&gate.verified===true&&
+  gate.source==='generated'&&gate.status==='VERIFIED'&&undo?.status==='PASS'&&undo.matches_baseline===true&&
+  undo.native_verified===false&&Number.isSafeInteger(undo.command_count)&&undo.command_count>0&&
+  typeof undo.script==='string'&&!!undo.script.trim();
+}
+export function boundMergeRecovery(tx,baseline,proposal){
+ return bindInputs(tx,baseline,proposal,mergeRecovery);
+}
+export function boundRecovery(tx,baseline,proposal){
+ return bindInputs(tx,baseline,proposal,generatedRecovery);
+}
+async function bindInputs(tx,baseline,proposal,check){
+ if(!check(tx)||tx.strict!==true||tx.native_verified!==false||
     typeof baseline!=='string'||!baseline.trim()||typeof proposal!=='string'||!proposal.trim())return false;
  const hashes=tx.change_report?.sha256,script=tx.generated_rollback.script;
  const inputs={baseline,proposal,rollback:script};
@@ -24,7 +38,7 @@ export async function boundRecovery(tx,baseline,proposal){
    const result=await globalThis.crypto.subtle.digest('SHA-256',bytes);
    if(Array.from(new Uint8Array(result),b=>b.toString(16).padStart(2,'0')).join('')!==hashes[field])return false;
   }
-  return generatedRecovery(tx)&&tx.generated_rollback.script===script;
+  return check(tx)&&tx.generated_rollback.script===script;
  }catch{return false}
 }
 
@@ -33,6 +47,10 @@ export async function boundRecovery(tx,baseline,proposal){
 // rejection specifically for that combined form on 17.5.1.6 build 0.0.25.
 export function combinedConstraint(tx){
  if(!generatedRecovery(tx)||!Array.isArray(tx.changes))return null;
+ const profiles=tx.changes.filter(c=>c.action==='create'&&c.object?.startsWith('ltm profile client-ssl ')&&
+   Array.isArray(c.fields)&&c.fields.includes('cert')&&c.fields.includes('key')&&!c.fields.includes('defaults-from'));
+ if(profiles.length)return {code:'CLIENT_SSL_BATCH_RECOVERY',nativeCode:'01070295',objects:profiles.map(c=>c.object),
+   combinedAllowed:false,message:'MCPD rejected combined deletion of a parentless certificate profile (01070295). Add defaults-from /Common/clientssl and verify again.'};
  const objects=tx.changes.filter(c=>c.action==='create'&&c.object?.startsWith('net vlan ')&&
    Array.isArray(c.fields)&&c.fields.includes('tag')).map(c=>c.object);
  if(!objects.length)return null;
