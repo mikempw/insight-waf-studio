@@ -1,3 +1,4 @@
+import {transactionEvidence} from './rc72-evidence.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
@@ -92,8 +93,9 @@ for(const fault of ['session revoked','baseline drift','changed device','rollbac
      if(op==='lab-probe')return inspect;
      if(op==='transaction'){
        if(fault==='session revoked')valid=false;
-       return {status:'PASS',rollback_gate:{verified:fault!=='rollback unverified'},generated_rollback:{matches_baseline:true,script:'modify ltm node /Common/n connection-limit 10'},
-         changes:[{}],change_report:{decision:'READY_FOR_REVIEW'}};
+       const tx=transactionEvidence(base,change,'modify ltm node /Common/n connection-limit 10');
+       tx.rollback_gate.verified=fault!=='rollback unverified';
+       return tx;
      }
      return {mode:'trusted-comparison',same_baseline_verified:fault!=='baseline drift',
        device:{unchanged:fault!=='changed device',status:'NATIVE_PASS'},native_verified:true,
@@ -118,8 +120,7 @@ test('wizard simulation sign-off does not carry over to fresh or missing evidenc
  globalThis.window={addEventListener(){}};
  globalThis.Option=class {};
  t.after(()=>{delete globalThis.window;delete globalThis.Option});
- let evidence={tx:{status:'PASS',staged_count:1,rollback_gate:{verified:true},generated_rollback:{matches_baseline:true,script:'inverse'},
-   change_report:{decision:'READY_FOR_REVIEW',sha256:{proposal:sha(change)}}}};
+ let evidence={tx:transactionEvidence(base,change,'inverse')};
  changeWizard({$,el,work:{state:()=>({})},verifier:{evidence:()=>evidence}});
  const content=()=>$('flowContent').children;
  const button=name=>$('flowButtons').children.find(b=>b.textContent===name);

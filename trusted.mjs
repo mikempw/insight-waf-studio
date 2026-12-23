@@ -4,6 +4,7 @@ import {execFile} from 'node:child_process';
 import {mkdtemp,writeFile,rm} from 'node:fs/promises';
 import {resolve} from 'node:path';
 import {randomUUID,createHash} from 'node:crypto';
+import {generatedRecovery} from './public/rollback-evidence.mjs';
 import {check} from './public/policy.mjs';
 const digest=s=>createHash('sha256').update(s).digest('hex');
 // Mirror Device::verify_payload's serde_json serialization of this flat,
@@ -77,7 +78,9 @@ export function trustedLab(env,valid,invoke=run){
         for(const [file,text] of [[base,item.base],[batch,b.change],[profile,JSON.stringify({profile:item.profile})]])
           await writeFile(file,text,{mode:0o600,flag:'wx'});
         const local=await invoke(['transaction',base,batch,'--strict','--target',item.profile.target]);
-        check(local.status==='PASS'&&local.rollback_gate?.verified===true&&local.generated_rollback?.matches_baseline===true&&local.generated_rollback.script?.trim()&&
+        const bound=tx=>generatedRecovery(tx)&&tx.change_report?.sha256?.baseline===item.profile.ltm_sha256&&
+          tx.change_report.sha256.proposal===digest(b.change)&&tx.change_report.sha256.rollback===digest(tx.generated_rollback.script);
+        check(bound(local)&&
           local.changes?.length>0&&['READY_FOR_REVIEW','REVIEW'].includes(local.change_report?.decision),
           'Verification blocked. Check strict coverage, risk and generated rollback.');
         check(valid(owner)&&item.expires>Date.now(),'Session or snapshot expired. Proposal withheld.');
@@ -88,8 +91,10 @@ export function trustedLab(env,valid,invoke=run){
         const inverse=local.generated_rollback.script;
         const combined=checkResult?.status==='NATIVE_PASS'&&checkResult.native_verified===true&&
           checkResult.unchanged===true&&r.device.profile_sha256===item.scope&&checkResult.profile_sha256===item.scope&&
-          r.offline?.generated_rollback?.matches_baseline===true&&r.offline.generated_rollback.script===inverse;
-        const pass=combined&&r.native_verified===true&&r.agreement==='BOTH_PASS'&&r.device.status==='NATIVE_PASS'&&r.offline?.rollback_gate?.verified===true;
+          bound(r.offline)&&r.offline.generated_rollback.script===inverse&&
+          r.offline.change_report.decision===local.change_report.decision;
+        const pass=combined&&r.status===(local.change_report.decision==='REVIEW'?'REVIEW':'PASS')&&
+          r.forward_comparison_status==='PASS'&&r.device.native_verified===true&&r.native_verified===true&&r.agreement==='BOTH_PASS'&&r.device.status==='NATIVE_PASS'&&r.offline?.rollback_gate?.verified===true;
         return {state:pass?'verified':'blocked',native:r.device.status,agreement:r.agreement,unchanged:true,
           rehearsed:!!combined,inverse:digest(inverse),messageId:r.device.observed_message_id??checkResult?.observed_message_id,version:item.profile.target,build:item.profile.build,
           proposal:digest(b.change),baseline:item.profile.ltm_sha256,risk:local.change_report.decision,

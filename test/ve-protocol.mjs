@@ -14,6 +14,8 @@ const scopes=[
  ['review-rc65','review_rc65','Inspect the original pair and verify authority availability. Never authorizes a write.','review65'],
  ['disposition-rc65','disposition_rc65','Inspect the reserved pair and record an independently signed historical disposition only. No unlock.','disposition65'],
  ['review-rc64','review_rc64','Read-only same-pair qualification review. Grants no device authority.','review64'],
+ ['checkpoint-rc72','checkpoint_rc72','Validate and discard restored controller checkpoints and remaining teardown.','checkpoint72'],
+ ['resume-rc72','resume_rc72','Validate and discard residual services and their remaining cleanup steps.','resume72'],
  ['inverse-rc70','inverse_rc70','Validate and discard pre-edited services and independent inverse commands.','inverse70'],
  ['services-rc63','services_rc63','Validate and discard IPv4 and IPv6 HTTP and TLS priority service batches.','services63'],
  ['baseline-rc61','baseline_rc61','Compare both reserved VEs with the historical configuration and journal.','baseline61'],
@@ -138,10 +140,10 @@ async function probe(){
    return (await import('./rc58-review.mjs')).review(host,pins,process.argv.slice(6,9),process.argv[9],
      operation==='contention59'?(await import('./rc59-pair.mjs')).pairTrial:undefined);
  }
- if(operation==='inverse70'||operation==='prefix60'||operation==='services63'){
+ if(operation==='checkpoint72'||operation==='resume72'||operation==='inverse70'||operation==='prefix60'||operation==='services63'){
    const socket=process.argv[6];
    if(process.argv.length!==7||!/^\/[a-zA-Z0-9_.\/-]+$/.test(socket||''))throw Error();
-   return (await import('./rc60-prefix.mjs')).prefixes(['-S',socket,'-oBatchMode=yes','-oProxyCommand=false',...args],script,operation==='inverse70'?operation:operation==='services63');
+   return (await import('./rc60-prefix.mjs')).prefixes(['-S',socket,'-oBatchMode=yes','-oProxyCommand=false',...args],script,['checkpoint72','resume72','inverse70'].includes(operation)?operation:operation==='services63');
  }
  if(operation==='current54'){
    const socket=process.argv[6];

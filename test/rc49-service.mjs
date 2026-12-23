@@ -12,12 +12,13 @@ const quote=s=>"'"+s.replaceAll("'","'\\''")+"'";
 const read=file=>readFileSync(new URL(file,import.meta.url),'utf8').replaceAll('\r\n','\n');
 export const change='modify ltm pool /Common/qa_origin members modify { /Common/qa_backend_b:8443 { priority-group 15 } }';
 export const undo=change.replace('priority-group 15','priority-group 5');
+export const controllerUndo=Object.freeze([0,1,3,2,4,5,7,6].map(i=>dualUndo[i]));
 export function setup(){
  assert.equal(priority.length,8);
  assert.equal(dualUndo.length,8);
  return [...['probe','interactive','transport-probe'].map(f=>read('../offline/src/'+f+'.sh')),
   'create=('+priority.map(line=>quote(line.replace(/ tag 329[01] /,' '))).join(' ')+')',
-  'remove=('+[0,1,3,2,4,5,7,6].map(i=>quote(dualUndo[i])).join(' ')+')',
+  'remove=('+controllerUndo.map(quote).join(' ')+')',
   'change='+quote(change),'undo='+quote(undo),read('./rc50-setup.sh')].join('\n');
 }
 export function program(){return setup()+'\n'+read('./rc49-service.sh')}

@@ -16,6 +16,8 @@ def route(r):
         r.fulfill(content_type="text/html", body=html)
     elif r.request.url == "https://studio.invalid/fixture.mjs":
         r.fulfill(content_type="text/javascript", body=bootstrap)
+    elif r.request.url == "https://studio.invalid/rollback-evidence.mjs":
+        r.fulfill(content_type="text/javascript", body=(public / "rollback-evidence.mjs").read_bytes())
     elif r.request.url == "https://studio.invalid/change-wizard.mjs":
         r.fulfill(content_type="text/javascript", body=(public / "change-wizard.mjs").read_bytes())
     elif r.request.url == "https://studio.invalid/studio.css":
@@ -39,8 +41,10 @@ with sync_playwright() as pw:
     flow.get_by_label("Connection limit", exact=True).fill("11")
     for label in ["Add to change plan", "Continue to dry run", "Choose targets", "Repository", "Review plan"]:
         button(label).click()
-    tx = dict(status="PASS", staged_count=1, rollback_gate=dict(verified=True),
-              generated_rollback=dict(matches_baseline=True, script="modify ltm node /Common/n connection-limit 10"),
+    tx = dict(status="PASS", staged_count=1, forward_status="PASS", cancelled=False,
+              rollback=dict(status="PASS", matches_baseline=True, residual_objects=[]),
+              rollback_gate=dict(required=True, source="generated", status="VERIFIED", verified=True),
+              generated_rollback=dict(status="PASS", command_count=1, matches_baseline=True, script="modify ltm node /Common/n connection-limit 10"),
               change_report=dict(decision="READY_FOR_REVIEW", sha256=dict(proposal="1"*64, baseline="2"*64, rollback="3"*64)))
     device = dict(state="verified", native="NATIVE_PASS", agreement="BOTH_PASS", unchanged=True,
                   profile="4"*64, fullBaseline="5"*64, expires=page.evaluate("Date.now()+60000"),
@@ -55,6 +59,8 @@ with sync_playwright() as pw:
         button("Back").click()
     check("MISSING at line 1", dict(status="FAIL", findings=[dict(level="FAIL", code="MISSING", line=1, message="Unknown node")]))
     check("Rollback is unverified", dict(tx, rollback_gate=dict(verified=False)))
+    check("Rollback is unverified", dict(tx, rollback=dict(tx["rollback"], residual_objects=["unexpected"])))
+    check("Rollback is unverified", dict(tx, generated_rollback=dict(tx["generated_rollback"], status="FAIL")))
     check("Offline simulation only", ready=True)
     check("MCPD 01070333", native=dict(device, native="NATIVE_NONZERO", state="blocked", messageId="01070333"))
     for key, value in [("baseline", "changed"), ("proposal", "different"), ("unchanged", False),
