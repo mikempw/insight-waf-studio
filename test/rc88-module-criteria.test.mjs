@@ -90,3 +90,37 @@ test('missing or contradictory evidence rejects the entire checklist before publ
  await assert.rejects(moduleCriteria(altered(r=>r.effectiveControl,r=>r.platformExercise.outcome='matched')));
  await assert.rejects(moduleCriteria(altered(r=>r.baselineControl,r=>r.baselineControl.undo+=' altered')));
 });
+
+test('all 26 held VE cases reject unsafe inverse reuse or failed directory probes on both starting states',()=>{
+ assert.ok(Date.parse(report.repeatedAt)>Date.parse(report.recordedAt));
+ let profiled=0,platform=0,directory=0,attempts=0;
+ for(const row of report.cases){
+  const {synthetic,blocked,originalDecision,existingDecision}=row.negativeControls;
+  assert.equal(synthetic,true);
+  assert.equal(row.status,'HOLD');
+  assert.equal(new Set(blocked).size,blocked.length);
+  attempts+=blocked.length;
+  if(row.recorded.template){
+   directory++;
+   for(const baseline of ['existing','absent']){
+    const checks=blocked.filter(c=>c.startsWith(baseline+'/')).map(c=>c.split('/')[1]);
+    assert.deepEqual(checks,['allowedDenied','deniedAllowed','timeout','restoreFailed',
+     'revocationFailed','stillValid','directoryDown','incomplete']);
+   }
+   assert.equal(originalDecision,undefined);
+   assert.equal(existingDecision,undefined);
+  }else{
+   assert.equal(existingDecision,'FAIL');
+   if(row.offline==='OTHER_PROFILE_ONLY'){
+    profiled++;
+    assert.deepEqual(blocked,['original-profile','already-present']);
+    assert.equal(originalDecision,'REVIEW');
+   }else{
+    platform++;
+    assert.deepEqual(blocked,['missing-prior','already-present']);
+    assert.equal(originalDecision,'FAIL');
+   }
+  }
+ }
+ assert.deepEqual({profiled,platform,directory,attempts},{profiled:16,platform:7,directory:3,attempts:94});
+});

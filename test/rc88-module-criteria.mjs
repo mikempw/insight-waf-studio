@@ -9,6 +9,7 @@ import {comparePlatform,compareProvisioning} from '../public/qualification.mjs';
 import {rehearsalGroup,rehearseLdap,controlDigest} from '../public/rc88-review.mjs';
 import {compare88,projectAccess88,projectReviews88} from '../scripts/rc88-evidence.mjs';
 import {expectedReviews} from './rc88-review-trial.mjs';
+import {singletons} from './rc46-platform.mjs';
 import {attachPlatform} from './rc47-evidence.mjs';
 import {replayBase} from './rc30-coverage.mjs';
 import originals from './rc87-inputs.json' with {type:'json'};
@@ -16,6 +17,7 @@ import hidden from './rc46-hidden.json' with {type:'json'};
 import receipts from './rc46-recovery.json' with {type:'json'};
 import filter from './rc46-filter.json' with {type:'json'};
 import merge from './rc88-ve-live.json' with {type:'json'};
+import mergeRepeat from './rc88-ve-repeat.json' with {type:'json'};
 import first from './rc88-live.json' with {type:'json'};
 import repeat from './rc88-repeat.json' with {type:'json'};
 import access from './rc88-access-live.json' with {type:'json'};
@@ -46,9 +48,14 @@ const checks=new Map([
 
 function recordings(){
  compare88(first,repeat);
- const {recordedAt,batches,suites,...record}=merge;
  const reports=expectedReviews();
- assert.deepEqual(projectReviews88({...record,reports},record.finished),merge);
+ for(const live of [merge,mergeRepeat]){
+  const {recordedAt,batches,suites,...record}=live;
+  assert.deepEqual(projectReviews88({...record,reports},record.finished),live);
+ }
+ assert.ok(merge.finished<mergeRepeat.started&&merge.evidence!==mergeRepeat.evidence);
+ assert.deepEqual(merge.profiles,mergeRepeat.profiles);
+ assert.deepEqual(merge.suites,mergeRepeat.suites);
  const {recordedAt:at,batches:n,negativeControls,serviceRecoveryVerified,exclusiveWriterProven,...trial}=access;
  assert.deepEqual(projectAccess88(trial,trial.finished),access);
  assert.deepEqual(access.listing,repeat.settings.listings[1]);
@@ -61,6 +68,50 @@ function inspector(){
  const w={TextEncoder,TextDecoder,atob,postMessage:r=>w.result=r};
  runInNewContext(bytes.toString(),w);
  return async data=>{w.result=null;await w.onmessage({data});return w.result};
+}
+
+// Never infer permission to reuse a known inverse against a changed
+// baseline. A structural match alone can coexist with a blocked gate.
+async function wrongBaseline(inspect,base,change,undo){
+ const result=await inspect({mode:9,strict:true,base,change,network:'',target:version+'\n'+undo});
+ assert.deepEqual([result.strict,result.mode,result.target_version,result.native_verified],
+  [true,'merge',version,false]);
+ const digests=result.change_report.sha256;
+ assert.deepEqual([digests.baseline,digests.proposal,digests.rollback],
+  [hash(base),hash(change),hash(undo)]);
+ const gate=result.rollback_gate;
+ assert.ok(['REVIEW','FAIL'].includes(result.status));
+ assert.deepEqual([gate.source,gate.status,gate.verified],['supplied','BLOCKED',false]);
+ return result.status;
+}
+
+async function rejectionChecks(row,text,inspect){
+ if(row.validation87.template){
+  const blocked=[];
+  for(const state of ['existing','absent']){
+   for(const fault of ['allowedDenied','deniedAllowed','timeout','restoreFailed','revocationFailed','stillValid','directoryDown','incomplete']){
+    const result=rehearseLdap(row,state,fault);
+    assert.deepEqual([result.synthetic,result.deviceContacted,result.rollbackVerified,result.deploymentEnabled],
+     [true,false,false,false]);
+    assert.equal(result.outcome,'MISMATCH');
+    assert.ok(result.checks.some(c=>!c.matched));
+    blocked.push(state+'/'+fault);
+   }
+  }
+  return {synthetic:true,blocked};
+ }
+ const visibility=row.reviewAction==='visibility';
+ const control=row.recoveryControl;
+ const original=visibility?control.example.original:row.platformExample.base;
+ const correction=visibility?control.example.provisioned:original;
+ const undo=visibility?control.undo:singletons.get(text.trim())[3]+'\n';
+ // An unknown setting is not a known default. A pre-existing object or
+ // already-applied setting cannot use the creation-time inverse either.
+ const missing=await wrongBaseline(inspect,original,text,undo);
+ const present=await wrongBaseline(inspect,correction+text,text,undo);
+ assert.equal(present,'FAIL');
+ return {synthetic:true,blocked:[visibility?'original-profile':'missing-prior','already-present'],
+  originalDecision:missing,existingDecision:present};
 }
 
 async function checklist(row,rows,reports,inspect){
@@ -174,7 +225,8 @@ async function checklist(row,rows,reports,inspect){
   required.push(checks.get(family));
   required.push('Compare restored object values, references, baseline fingerprint and service behavior with the protected original. Any unexplained difference keeps the hold.');
  }
- return {source,modules,sha256,family,status:'HOLD',recorded,offline,required};
+ const negativeControls=await rejectionChecks(row,text,inspect);
+ return {source,modules,sha256,family,negativeControls,status:'HOLD',recorded,offline,required};
 }
 
 export async function moduleCriteria(rows=snapshot.rows){
@@ -191,7 +243,7 @@ export async function moduleCriteria(rows=snapshot.rows){
   assert.deepEqual(settings.get(key(row.modules,row.platformExample.sha256)).platformExercise,row.platformExercise);
  const totals={cases:cases.length,matchingMergeProfile:cases.filter(r=>r.recorded.matching).length,
   byControl:Object.fromEntries(Object.entries(Object.groupBy(cases,r=>r.offline)).map(([k,v])=>[k,v.length]))};
- return {scope:'VE',status:'HOLD',version,build,recordedAt:merge.recordedAt,worker:snapshot.engine,
+ return {scope:'VE',status:'HOLD',version,build,recordedAt:merge.recordedAt,repeatedAt:mergeRepeat.recordedAt,worker:snapshot.engine,
   freshDeviceEvidence:false,rollbackVerified:false,deploymentEnabled:false,reentryAuthorized:false,
   prerequisites:['Use an authorized, isolated VE with matching build and module profile. Check licensing and readiness.',
    'Protect original state, dependencies and service samples. Verify recovery before any change and stop on drift.',
