@@ -1,0 +1,35 @@
+[Unit]
+Description=Insight independent incident authority
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=insight-authority
+Group=insight-authority
+WorkingDirectory=/opt/insight-authority
+ExecStart=/usr/bin/node /opt/insight-authority/scripts/authority-service.mjs
+LoadCredential=policy:/etc/insight-authority/disposition.json
+LoadCredential=listen:/etc/insight-authority/listen.json
+LoadCredential=broker:/etc/insight-authority/broker.pem
+LoadCredential=ca:/etc/insight-authority/client-ca.pem
+LoadCredential=cert:/etc/insight-authority/server-cert.pem
+LoadCredential=key:/etc/insight-authority/server-key.pem
+StateDirectory=insight-authority
+StateDirectoryMode=0700
+UMask=0077
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectHome=yes
+ProtectSystem=strict
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictSUIDSGID=yes
+Restart=on-failure
+RestartSec=5s
+
+[Install]
+WantedBy=multi-user.target

@@ -14,7 +14,9 @@ Spaces above are for readability. Use JavaScript JSON.stringify serialization th
 
 ## Lease exchanges
 
-For `check` and `window`, nonce is a fresh UUIDv4. Return exactly `{body,at,nonce,signature}`. The coordinator signs the compact array below after validating exclusive ownership and fencing former owners. The provider must use the independently pinned policy and its own current authority state.
+Preflight requires a live response from the independent coordinator. Verify inventory, journalDigest and the ordered pair against independently retained evidence and return the signed body string `BOUND`. This confirms the binding only. It makes no claim of a current lease or write access.
+
+For `preflight`, `check` and `window`, nonce is a fresh UUIDv4. Return exactly `{body,at,nonce,signature}`. The coordinator signs the compact array below after validating exclusive ownership and fencing former owners. The provider must use the independently pinned policy and its own current authority state.
 
 ~~~text
 ["rc75/lease",action,nonce,H(policy),H(data),body,at]
