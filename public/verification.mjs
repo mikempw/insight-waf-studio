@@ -1,3 +1,4 @@
+import {generatedRecovery} from './rollback-evidence.mjs';
 import {documentOf} from './document.mjs';
 const sample="#TMSH-VERSION: 17.5.1.6\nsys global-settings {\n    hostname lab.example.invalid\n}\nnet vlan /Common/frontend {\n    tag 101\n}\nltm profile http /Common/shop-http {\n    defaults-from /Common/http\n}\nltm node /Common/app01 {\n    address 192.0.2.11\n}\nltm pool /Common/blue {\n    members {\n        /Common/app01:8080 { address 192.0.2.11 }\n    }\n    monitor /Common/tcp\n}\nltm virtual /Common/shop {\n    destination /Common/198.51.100.10:443\n    ip-protocol tcp\n    pool /Common/blue\n    profiles {\n        /Common/tcp { }\n        /Common/shop-http { }\n    }\n    persist none\n    source-address-translation { type automap }\n}\n",batch="create /cli transaction\ncreate ltm node /Common/app02 address 192.0.2.12\ncreate ltm pool /Common/green monitor tcp members add {\n    /Common/app02:8080 { address 192.0.2.12 }\n}\nmodify ltm virtual /Common/shop pool /Common/green\nsubmit /cli transaction validate-only\n";
 const policyText=doc=>doc.root===doc.policy?'{"policy":'+doc.raw.replace(/^\uFEFF/,'')+'}':doc.raw.replace(/^\uFEFF/,'');
@@ -77,8 +78,8 @@ export function verification({$,work,api,secured,host,download}){
   }
   function clear(){reset();dialog.close()}
   function render(r){
-    const {tx,waf,recovery}=r,gate=tx?.rollback_gate,decision=tx?.change_report?.decision;
-    const inverse=gate?.verified===true&&tx.generated_rollback?.matches_baseline===true&&!!tx.generated_rollback.script;
+    const {tx,waf,recovery}=r,decision=tx?.change_report?.decision;
+    const inverse=generatedRecovery(tx);
     const restored=!waf||recovery?.status==='PASS';
     const rollback=(!tx||inverse)&&restored;
     const failed=x=>x&&['ERROR','FAIL'].includes(x.status);

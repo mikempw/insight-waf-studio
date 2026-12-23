@@ -1,3 +1,4 @@
+import {generatedRecovery} from './rollback-evidence.mjs';
 // Only registered, bounded operations can generate executable text.
 // All other modules produce a planning document with an explicit hold.
 export const catalog=[
@@ -205,7 +206,7 @@ function simulationReview(evidence,model,count){
  }
  if(waf&&(waf.status!=='PASS'||recovery?.status!=='PASS'))
    return block('Resolve the WAF policy findings and verify that the original policy can be restored.');
- if(tx.rollback_gate?.verified!==true||tx.generated_rollback?.matches_baseline!==true||!tx.generated_rollback.script?.trim())
+ if(!generatedRecovery(tx))
    return block('Rollback is unverified. Load the original configuration with all dependencies. Revise the change until the inverse restores that baseline.');
  if(tx.status!=='PASS'||tx.staged_count!==count||tx.change_report?.decision!=='READY_FOR_REVIEW')
    return block('Check coverage, risk findings and the number of staged changes in the verifier. Resolve every hold and rerun the complete plan.');

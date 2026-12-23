@@ -1,3 +1,4 @@
+import {transactionEvidence} from './rc72-evidence.mjs';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync,existsSync} from 'node:fs';
@@ -13,7 +14,7 @@ const change='modify ltm node /Common/test connection-limit 11',confirm='192.0.2
 const inverse='modify ltm node /Common/test connection-limit 10\n';
 const scope=createHash('sha256').update(JSON.stringify(profile,Object.keys(profile).sort())).digest('hex');
 const good={status:'NATIVE_PASS',native_verified:true,unchanged:true,profile_sha256:scope};
-function mock({afterCompare,override={},nativeScope=scope,rehearsal=good,script=inverse,decision='REVIEW',rollback=true,drift=false,match=true,hash=profile.ltm_sha256}={}){
+function mock({beforeSend,afterSend,afterCompare,override={},nativeScope=scope,rehearsal=good,script=inverse,decision='REVIEW',rollback=true,drift=false,match=true,hash=profile.ltm_sha256}={}){
   let valid=true;
   const calls=[];
   const lab=trustedLab(env,()=>valid,async a=>{
@@ -21,12 +22,19 @@ function mock({afterCompare,override={},nativeScope=scope,rehearsal=good,script=
     if(a[0]==='lab-probe')return {profile:{...profile,ltm_sha256:hash,...override},status:'REVIEW',base,sent:0};
     assert.equal(readFileSync(a[1],'utf8'),base);
     assert.equal(readFileSync(a[2],'utf8'),change);
-    if(a[0]==='transaction')return {status:'PASS',changes:[{}],change_report:{decision},rollback_gate:{verified:rollback},generated_rollback:{matches_baseline:rollback,script:inverse}};
+    if(a[0]==='transaction'){
+      const tx=transactionEvidence(base,change,inverse,decision);
+      tx.rollback_gate.verified=rollback;
+      beforeSend?.(tx);
+      return tx;
+    }
     assert.equal(a[0],'compare-on-trusted-device');
     assert.equal(a[3],'operator@192.0.2.52');
     assert.equal(a.at(-1),'--transaction');
     afterCompare?.();
-    return {mode:'trusted-comparison',same_baseline_verified:!drift,native_verified:match,agreement:match?'BOTH_PASS':'INCONCLUSIVE',rehearsal,device:{profile_sha256:nativeScope,status:match?'NATIVE_PASS':'NATIVE_INCONCLUSIVE',unchanged:!drift},offline:{generated_rollback:{matches_baseline:true,script},rollback_gate:{verified:true}}};
+    const offline=transactionEvidence(base,change,script,decision);
+    afterSend?.(offline);
+    return {mode:'trusted-comparison',status:decision==='REVIEW'?'REVIEW':'PASS',forward_comparison_status:'PASS',same_baseline_verified:!drift,native_verified:match,agreement:match?'BOTH_PASS':'INCONCLUSIVE',rehearsal,device:{native_verified:match,profile_sha256:nativeScope,status:match?'NATIVE_PASS':'NATIVE_INCONCLUSIVE',unchanged:!drift},offline};
   });
   return {lab,calls,expire(){valid=false}};
 }
@@ -115,4 +123,25 @@ test('native acceptance binds both baseline hashes but never approves deployment
     assert.equal(r.deploymentApproved,false);
     assert.equal(r.reviewRequired,decision==='REVIEW');
   }
+});
+
+test('contradictory rollback evidence blocks both local dispatch and the comparison result',async()=>{
+ for(const mutate of [
+   t=>t.cancelled=true,t=>t.forward_status='FAIL',t=>t.rollback_gate.status='BLOCKED',
+   t=>t.rollback_gate.source='supplied',t=>t.rollback_gate.required=false,
+   t=>t.generated_rollback.command_count=0,t=>t.generated_rollback.status='FAIL',
+   t=>t.rollback.residual_objects.push('unexpected'),t=>t.rollback.matches_baseline=false,
+   t=>t.change_report.sha256.rollback='a'.repeat(64),t=>t.change_report.sha256.proposal='b'.repeat(64),
+   t=>t.change_report.sha256.baseline='c'.repeat(64),t=>delete t.rollback
+ ]){
+   for(const phase of ['beforeSend','afterSend']){
+     const {lab,calls}=mock({[phase]:mutate});
+     const {id}=await lab.action('inspect',{},'a');
+     const result=lab.action('compare',{id,change,confirm},'a');
+     if(phase==='beforeSend'){
+       await assert.rejects(result,/Verification blocked/);
+       assert.equal(calls.length,2);
+     }else assert.equal((await result).state,'blocked');
+   }
+ }
 });
