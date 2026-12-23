@@ -88,7 +88,9 @@ export function collect88(root,now=Date.now(),access=false){
  function read(name){
   const path=join(root,name),st=lstatSync(path);
   secure(st);
-  assert.ok(st.isFile()&&st.nlink===1&&st.size>0&&st.size<=16384&&st.mtimeMs<=now);
+  // The 95 fixed VE outcomes exceed the two smaller trial formats.
+  const limit=name==='reviews.json'?24576:16384;
+  assert.ok(st.isFile()&&st.nlink===1&&st.size>0&&st.size<=limit&&st.mtimeMs<=now);
   const raw=readFileSync(path,'utf8'),record=JSON.parse(raw);
   assert.equal(raw,JSON.stringify(record));
   assert.ok(Math.abs(record.finished-st.mtimeMs)<5000);

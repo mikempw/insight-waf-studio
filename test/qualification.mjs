@@ -1,3 +1,5 @@
+import ve88 from './rc88-ve-live.json' with {type:'json'};
+import {attachReviews88} from './rc88-matrix.mjs';
 import recorded88 from './rc88-live.json' with {type:'json'};
 import {attach87} from './rc87-reviews.mjs';
 import recorded87 from './rc87-live.json' with {type:'json'};
@@ -156,6 +158,7 @@ export async function snapshot(){
   await platformRemedies(cases,inputs,worker);
   await platformFollowups(cases,inputs,worker);
   assert.deepEqual(attach87(cases,inputs,recorded87),{rows:74,matching:53,templates:3,hardware:1});
+  await attachReviews88(cases,inputs,ve88);
   const [asm,apm]=recorded88.settings.listings;
   assert.deepEqual([asm.modules,apm.modules],['asm,ltm','apm,ltm']);
   let applied=0;

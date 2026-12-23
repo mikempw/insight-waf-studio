@@ -205,6 +205,23 @@ export function dashboard(root,data){
       (evidence.template?' Customer credentials were not tested.':'')+
       ' This check did not apply the change or prove restoration.'));
    }
+   if(r.validation88&&r.verdict==='REVIEW'&&r.rollback===0){
+    const v=r.validation88;
+    detail.append(element('strong','RC.88 VE validation'),
+     element('p',new Date(v.recordedAt).toLocaleString()+' · MCPD accepted '+(v.template?'a temporary credential template':'this declaration')+
+      ' in a merge dry run on '+v.profiles.map(m=>m.toUpperCase().replaceAll(',',' + ')).join(' and ')+'. '+
+      (v.matching?'Original provisioning included.':'Different provisioning only. Keep this case on hold.')+
+      ' No commit or service test was performed.'));
+    if(v.alternative){
+     const a=v.alternative;
+     const routing=a.counters?'The model found a pool. Rate enforcement requires live counters.':
+      a.flow==='UNRESOLVED_POLICY'?'The routing model could not establish a WAF decision.':
+      'The model found a pool. Check actual health transitions and traffic.';
+     detail.append(element('strong','Alternative service checks'),
+      element('p',routing+' '+(a.recordedRemoval?'Earlier VE testing confirmed object removal.':'No exact object removal receipt is available.')+
+       ' No matching live traffic receipt was found.'),element('p',a.test));
+    }
+   }
    appendReview(detail,r,rows);
    if(r.findings.length)detail.append(element('p',r.findings.join(' · ')));
    if(r.reviewAction==='alternative'&&r.verdict==='REVIEW'&&!r.rollback){

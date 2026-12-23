@@ -29,3 +29,29 @@ test('partial, rejected, substituted, reordered and stale reports preserve the h
   assert.throws(()=>projectReviews88(copy,now));
  }
 });
+
+import {mkdtempSync,rmSync,writeFileSync,utimesSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {collect88} from '../scripts/rc88-evidence.mjs';
+import published from './rc88-ve-live.json' with {type:'json'};
+
+test('a full 95-row receipt fits the VE-only limit and matches the projected publication',{skip:process.platform!=='linux'},t=>{
+ const {recordedAt,batches,suites,...summary}=published;
+ const receipt={...summary,reports:expectedReviews()};
+ const text=JSON.stringify(receipt);
+ assert.ok(text.length>16384&&text.length<24576);
+ const dir=mkdtempSync(join(tmpdir(),'ve-receipt-'));
+ t.after(()=>rmSync(dir,{recursive:true,force:true}));
+ const save=(name,value)=>{
+  const path=join(dir,name);
+  writeFileSync(path,value,{mode:0o600});
+  utimesSync(path,receipt.finished/1000,receipt.finished/1000);
+ };
+ save('reviews.json',text);
+ assert.deepEqual(collect88(dir,receipt.finished+1000,'reviews'),published);
+ save('reviews.json',text.padEnd(24577));
+ assert.throws(()=>collect88(dir,receipt.finished+1000,'reviews'));
+ save('reviews.json',text.replace('ACCEPTED','REJECTED'));
+ assert.throws(()=>collect88(dir,receipt.finished+1000,'reviews'));
+});
