@@ -7,6 +7,7 @@ import {dirname,join} from 'node:path';
 import {setup} from './rc64-disposition-fixture.mjs';
 import {broker,disposition} from '../lib/disposition-broker.mjs';
 import {auditDisposition} from '../lib/incident-audit.mjs';
+import {isInspection} from './rc57-authority.mjs';
 import {guardedOperation} from './rc59-controller.mjs';
 
 const inventory='b'.repeat(64);
@@ -45,3 +46,18 @@ for(const scenario of ['valid','archive-loss','revoked','replay']){
   assert.equal(dispatched,false);
  });
 }
+
+test('only the fixed review path can run as a controller inspection',()=>{
+ assert.equal(isInspection('review65'),true);
+ assert.equal(isInspection('disposition65'),false);
+ assert.equal(isInspection('review65-write'),false);
+});
+
+test('a stale observation or substituted inventory cannot reach an independent signatory',t=>{
+ const {path,archive}=setup(t);
+ let calls=0;
+ const channel={policy:{inventory},exchange:()=>{calls++}};
+ assert.throws(()=>disposition(path,archive.request.observation,'c'.repeat(64),channel,()=>750));
+ assert.throws(()=>disposition(path,archive.request.observation,inventory,channel,()=>60750));
+ assert.equal(calls,0);
+});
