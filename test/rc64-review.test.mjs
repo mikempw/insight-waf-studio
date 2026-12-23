@@ -8,7 +8,7 @@ import {guardedOperation} from './rc59-controller.mjs';
 const hash=x=>createHash('sha256').update(JSON.stringify(x)).digest('hex');
 const signature=(key,text)=>sign(null,Buffer.from(text),key.privateKey).toString('hex');
 
-function trial(t){
+function trial(t,reviewedAt=1540){
  const {db,path,archive,save}=setup(t);
  const anchor=hash('inventory'),incident=archive.trust.journalDigest,observations=[hash('a'),hash('b')];
  const sample=(started,finished)=>{
@@ -27,7 +27,7 @@ function trial(t){
  const msg=reviewMessage(context,archive,trust,1550);
  const grant=signature(coordinator,msg);
  const body=JSON.stringify(['rc64/observe',hash(msg),grant]);
- const witness=signature(observer,body),reviewedAt=1540;
+ const witness=signature(observer,body);
  const review=signature(reviewer,JSON.stringify(['rc64/review',hash(body),witness,reviewedAt,'REVIEW_ONLY']));
  const proof={grant,witness,reviewedAt,review};
  const assess=(overrides={})=>assessRequalification(path,context,{
@@ -108,4 +108,31 @@ test('the authority broker only receives the fixed message under an active verif
  assert.deepEqual(messages,[msg]);
  assert.equal(assess({...broker,clock:(()=>{const times=[1550,2000];return ()=>times.shift()})()}).status,'HOLD');
  assert.equal(assess({...broker,collectProof:()=>{throw Error('disconnected')}}).status,'HOLD');
+});
+
+test('broker review may finish after the request only under unchanged current authority',t=>{
+ const {assess,save,trust,proof,msg}=trial(t,1600);
+ save();
+ function collect(times,patch={}){
+  let message,reads=0;
+  const result=assess({proof:undefined,clock:()=>times.shift(),
+   readTrust:()=>++reads===2?{...trust,...patch}:trust,
+   collectProof:input=>{message=input;return proof}});
+  return {result,message};
+ }
+ const success=collect([1550,1555,1610,1611,1612]);
+ assert.equal(success.message,msg);
+ assert.equal(success.result.status,'READY_FOR_INDEPENDENT_REVIEW');
+ assert.equal(success.result.deploymentEnabled,false);
+ assert.equal(success.result.reentryAuthorized,false);
+ for(const times of [[1550,1555,1599,1611,1612],[1550,1555,1900,1901,1902],
+  [1550,1620,1610,1621,1622],[1550,1555,1610,1609,1612]]){
+  assert.equal(collect(times).result.status,'HOLD');
+ }
+ for(const patch of [{exclusive:false},{epoch:hash('replaced')},{adapter:hash('other')}]){
+  assert.equal(collect([1550,1555,1610,1611,1612],patch).result.status,'HOLD');
+ }
+ const stale=collect([1550,1900]);
+ assert.equal(stale.message,undefined);
+ assert.equal(stale.result.status,'HOLD');
 });
