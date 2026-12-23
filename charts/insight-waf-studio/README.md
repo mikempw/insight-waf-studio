@@ -12,8 +12,8 @@ From the repository root build the image for your Linux nodes. Replace the examp
 
 ```sh
 export IMAGE=registry.example.test/insight-waf-studio
-docker build -t "$IMAGE:1.0.0-rc.61" .
-docker push "$IMAGE:1.0.0-rc.61"
+docker build -t "$IMAGE:1.0.0-rc.62" .
+docker push "$IMAGE:1.0.0-rc.62"
 kubectl create namespace insight
 umask 077
 mkdir -p private/rc12

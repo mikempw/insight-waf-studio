@@ -17,7 +17,7 @@ function restart(t,pinned=true){
  const dir=mkdtempSync(join(tmpdir(),'rc56-'));
  const authority=fixtures(),db=join(dir,'journal.sqlite');
  let now=100;
- const clock=()=>now;
+ const clock=()=>Array.isArray(now)?now.shift():now;
  const a=openJournal(db,{clock,...(pinned?authority:{})});
  const scope=a.approve(plan,'peer',110);
  a.begin(plan);a.record(scope,'APPLYING');a.close();
@@ -125,6 +125,7 @@ test('a saved reconciliation must retain valid signatures, plan and observation 
   inspectJournal(snapshot);
   for(const sql of [
    "UPDATE recovery_authorities SET evidence='{}'",
+   "UPDATE recovery_authorities SET evidence=json_set(evidence,'$.approved',1)",
    "UPDATE recovery_authorities SET evidence=json_set(evidence,'$.reviewedAt',146)",
    "UPDATE recovery_authorities SET held=119",
    "UPDATE recovery_plans SET plan='{}'",
@@ -136,4 +137,21 @@ test('a saved reconciliation must retain valid signatures, plan and observation 
    snapshot.exec('ROLLBACK TO fault; RELEASE fault');
   }
  }finally{snapshot.close()}
+});
+
+for(const expired of [true,false])test('final time is durable after '+(expired?'rejected':'successful')+' recovery',t=>{
+ const {db,journal:j,authority:a,observation:o,set}=restart(t);
+ const end=expired?o.fence.expires:160;
+ const proof=a.attest(o,'peer',145);
+ set([150,end]);
+ if(expired)assert.throws(()=>j.reconcile(plan,proof));
+ else{
+  assert.equal(j.reconcile(plan,proof).status,'RECOVERED_FAILURE');
+  assert.equal(j.recoveryBoundary(plan.target),end);
+ }
+ const other=openJournal(db,{clock:()=>end-1});
+ try{
+  assert.throws(()=>other.approve({...plan,requestId:'new',target:'other'},'peer',end+100),/backward/);
+  assert.equal(other.pending().length,expired?1:0);
+ }finally{other.close()}
 });

@@ -1,4 +1,6 @@
-# Release checks for Studio 1.0.0-rc.61
+# Release checks for Studio 1.0.0-rc.62
+
+[RC.62 recovery qualification](RC62.md) adds separate signing roles and verifies that expired authority stays expired across controller restarts.
 
 [RC.61 qualification](RC61.md) compares both VEs with the archived baseline, checks controller and recovery evidence and reports HA continuity gaps. **Production writes remain blocked.**
 
