@@ -273,7 +273,7 @@ function verdictGuide(panel,results){
  panel.append(element('p','No exact match means the lab record cannot establish a verdict for your change. Compare the TMOS build, provisioned modules, declaration and replay baseline. Keep the change on hold until verified.'));
 }
 
-export function dashboard(root,data){
+export function dashboard(root,data,openReview){
  const {rows,fields,topics}=data;
  const scopes=[...new Set(rows.flatMap(r=>r.sources.map(s=>s[0])))].sort();
  const filter=element('div','');
@@ -326,6 +326,8 @@ export function dashboard(root,data){
   element('p','An isolated priority change moved traffic from A to B. In a separate test, 16 HTTP 503 responses triggered rollback. Both runs ended with 16 healthy responses from A and an exact configuration match. Startup traffic was mixed before convergence. These tests cover a standalone lab only.'));
  const ve=rows.filter(r=>r.status==='ACCEPTED'&&!r.sources.every(s=>s[0]==='VCMP'));
  const passed=ve.filter(verifiedRollback).length;
+ const pairSummary=element('p','');
+ pairSummary.setAttribute('data-pair-summary','true');
  const reviews=element('button','Show VE reviews');
  reviews.type='button';
  reviews.onclick=()=>{
@@ -337,7 +339,7 @@ export function dashboard(root,data){
  };
  root.replaceChildren(element('h3','Appliance qualification'),
   element('p','VE scope · '+passed+' of '+ve.length+' accepted cases passed strict offline rollback. '+(ve.length-passed)+(ve.length-passed===1?' needs':' need')+' review. Hardware is excluded.'),
-  ...journalRecovery(reviews),
+  pairSummary,...journalRecovery(reviews),
   element('p','Recorded lab evidence only. Counts use distinct inputs per build and provisioning. A native acceptance can still require offline review. No deployment authorization.'),
   filter,stats,info,reset,guide,catalog,runtime,list,more);
  let results=[],shown=0;
@@ -350,6 +352,18 @@ export function dashboard(root,data){
    if(reason)detail.append(element('p',reason[2]));
    if(r.sources.every(s=>s[0]==='VCMP'))detail.append(element('p','Hardware only. Declaration acceptance does not establish guest support on Virtual Edition.'));
    const held=r.status==='ACCEPTED'&&r.verdict==='REVIEW'&&r.rollback===0;
+   if(held&&r.reviewAction!=='hardware'&&openReview){
+    const edit=element('button','Open this offline review');
+    edit.type='button';
+    edit.dataset.reviewSource=r.sources[0][1];
+    edit.onclick=async()=>{
+     edit.disabled=true;
+     try{await openReview(edit.dataset.reviewSource)}
+     catch{edit.textContent='Unable to open this case. Retry offline review';}
+     finally{edit.disabled=false}
+    };
+    detail.append(edit);
+   }
    const fix=r.correction;
    const target=held&&r.reviewAction==='alternative'?linkedCase(rows,r,r.modules,fix?.reference):null;
    const alternative=verifiedRollback(target)&&serviceAdvice(r,target);

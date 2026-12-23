@@ -29,3 +29,22 @@ export function pairedHistory(proposalSha256,original){
  });
  return results.every(Boolean)?{recordedAt,results}:null;
 }
+
+export function reviewSummary(data){
+ const reviews=index.rows.filter(row=>row[6]==='ACCEPTED'&&row[7]==='REVIEW');
+ if(!reviews.length||index.engine!==data.engine)throw Error();
+ const distinct=new Set();
+ let matching=0,templates=0;
+ for(const [version,build,modules,hash,,template,,,,,,i] of reviews){
+  const row=data.rows[i];
+  if(row.status!=='ACCEPTED'||row.verdict!=='REVIEW'||row.version!==version||row.build!==build||row.modules!==modules)throw Error();
+  const history=pairedHistory(hash,row);
+  if(!history||!history.results.every(r=>r.native==='ACCEPTED'&&r.template===template))throw Error();
+  if(history.results.some(r=>r.originalProfile))matching++;
+  if(template)templates++;
+  distinct.add(hash);
+ }
+ return 'Both VEs accepted the '+distinct.size+' distinct inputs behind these '+reviews.length+
+  ' reviews on '+recordedAt.slice(0,10)+'. The original module profile matched for '+matching+
+  ' reviews. '+templates+' used temporary LDAP credentials. Validation left the VEs unchanged. Strict recovery remains open for the original changes.';
+}

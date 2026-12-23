@@ -47,7 +47,15 @@ export function verification({$,work,api,secured,host,download}){
       const root=$('vQualification');
       root.textContent='Loading offline evidence...';
       Promise.all([import('./qualification.mjs'),import('./qualification-data.mjs')])
-        .then(([ui,data])=>ui.dashboard(root,data.default))
+        .then(async([ui,data])=>{
+          ui.dashboard(root,data.default,planView?null:openReview);
+          const summary=root.querySelector('[data-pair-summary]');
+          if(!summary)return;
+          try{
+            const {reviewSummary}=await import('./rc88-paired.mjs');
+            summary.textContent=reviewSummary(data.default);
+          }catch{summary.textContent='Paired VE evidence unavailable. Keep the original recovery holds.'}
+        })
         .catch(()=>{root.textContent='Evidence unavailable. Reopen to retry.'});
     }
     for(const b of dialog.querySelectorAll('[data-v]')){
@@ -454,11 +462,33 @@ export function verification({$,work,api,secured,host,download}){
       $('vMerge').focus();
     }catch{text('vInputError','Unable to load this modeled baseline.')}
   };
-  let reviewLoading=false;
-  $('vReviewEditor').ontoggle=async()=>{
+  async function openReview(source){
+    if(planView||busy||reading)return;
+    if(!merging()){
+      $('vFormat').value='merge';
+      invalidate();format();
+    }
+    pane('vConfig');
+    $('vReviewEditor').open=true;
+    const token=generation;
+    await ensureReviews();
+    if(token!==generation||!merging()||!dialog.open||$('vConfig').hidden)return;
+    const menu=$('vReviewChoice');
+    if(!menu||!Array.from(menu.options).some(option=>option.value===source)){
+      text('vInputError','This review could not be loaded. Return to Qualification and retry.');
+      return;
+    }
+    menu.value=source;menu.onchange();
+    menu.focus();menu.scrollIntoView({block:'center'});
+  }
+  let reviewLoading;
+  $('vReviewEditor').ontoggle=ensureReviews;
+  function ensureReviews(){
     const root=$('vReviewDrafts');
-    if(!$('vReviewEditor').open||reviewLoading||root.querySelector('select'))return;
-    reviewLoading=true;
+    if(!$('vReviewEditor').open||root.querySelector('select'))return;
+    return reviewLoading??=loadReviews(root).finally(()=>{reviewLoading=null});
+  }
+  async function loadReviews(root){
     root.textContent='Loading review examples…';
     try{
       const {mountReviews}=await import('./rc88-review-editor.mjs');
@@ -472,8 +502,7 @@ export function verification({$,work,api,secured,host,download}){
         }
       });
     }catch{root.textContent='Unable to load the offline examples. Reopen this section to retry.'}
-    finally{reviewLoading=false}
-  };
+  }
   $('vExamples').ontoggle=async()=>{
     if(!$('vExamples').open||$('vExample').options.length)return;
     try{
@@ -534,6 +563,7 @@ export function verification({$,work,api,secured,host,download}){
   function open(plan){
     const changed=planView!==plan;
     planView=plan;
+    if(changed)$('vQualification').replaceChildren();
     $('vInstructions').hidden=plan;
     commands.readOnly=plan;
     $('vSample').hidden=$('vRecorded').hidden=plan;

@@ -43,8 +43,16 @@ def exercise(browser, origin, width):
     menu = at('#vReviewChoice')
     editor = at('#vMerge')
     items = at('#vItems')
-    at('#vFormat').select_option('merge')
-    panel.locator('summary').first.click()
+    at('[data-v=vQualification]').click()
+    expect(at('[data-pair-summary]')).to_contain_text('67 distinct inputs behind these 73 reviews')
+    page.get_by_role('button', name='Show VE reviews').click()
+    link = at('#vQualification [data-review-source]').first
+    link.wait_for(state='attached')
+    initial_source = link.get_attribute('data-review-source')
+    link.locator('xpath=ancestor::details[1]/summary').first.click()
+    link.click()
+    expect(menu).to_have_value(initial_source)
+    expect(at('#vFormat')).to_have_value('merge')
     expect(menu.locator('option')).to_have_count(73)
     groups = menu.locator('optgroup').evaluate_all('groups => groups.map(g => g.label)')
     assert groups == ['Service changes (47)', 'Module dependencies (16)',

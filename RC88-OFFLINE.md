@@ -2,7 +2,7 @@
 
 ## Paired validation of all 73 review entries
 
-Open **Change verification → Configuration → Configuration merge (.conf) → Work through a configuration that needs review**. Choose a case and expand **Both VE results**. The [case ledger](RC88-REVIEW-RESULTS.md) also lists every original profile, both outcomes and the proposed offline action.
+Open **Change verification → Qualification → Show VE reviews**. Expand a case and choose **Open this offline review**. You can also start from **Configuration → Configuration merge (.conf) → Work through a configuration that needs review**. Choose a case and expand **Both VE results**. The [case ledger](RC88-REVIEW-RESULTS.md) also lists every original profile, both outcomes and the proposed offline action.
 
 Both BIG-IP VEs evaluated the same 100 inputs on 23 December 2026. Each accepted all 67 distinct inputs behind the 73 review entries, 22 distinct service alternatives and five additional corrections. Each rejected the same six negative controls with the expected MCPD codes. The [recorded paired run](test/rc88-cross-live.json) used validation-only merges, fresh temporary values for one LDAP template and unchanged-state checks. No changes were applied.
 
