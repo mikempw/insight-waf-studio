@@ -59,17 +59,6 @@ export function accessControl(env){
     lab=env.TOKEN_FILE?readFileSync(env.TOKEN_FILE,'utf8').trim():randomBytes(24).toString('hex');
     check(lab.length>=32&&/^\S+$/.test(lab),'Invalid operator token');
   }
-  // Keep the startup authorization policy authoritative until restart.
-  // Removing a user or reducing their role takes effect on the next check.
-  function enrolled(account){
-    const fresh=JSON.parse(readFileSync(env.STUDIO_AUTH_FILE,'utf8'));
-    if(fresh?.mode!==mode||fresh.origin!==cfg.origin||fresh.proxySecretFile!==cfg.proxySecretFile)return false;
-    const users=fresh.accounts;
-    if(!users||!Object.hasOwn(users,account.user))return false;
-    const entry=users[account.user];
-    return entry?.role===account.role&&entry.tokenFile===account.file&&
-      Object.keys(users).filter(u=>u.toLowerCase()===account.user.toLowerCase()).length===1;
-  }
   const labToken=()=>env.TOKEN_FILE?readFileSync(env.TOKEN_FILE,'utf8').trim():lab;
   function credentials(){
     if(!enterprise)return [];
@@ -80,21 +69,60 @@ export function accessControl(env){
     return values;
   }
   credentials();
-  function proxy(req,token){
-    const user=req.headers['x-studio-user'];
-    if(!equal(req.headers['x-studio-proxy-secret'],token))return;
-    const a=accounts.get(user);
-    if(a&&enrolled(a))return {...a,binding:digest(token)};
+  // Refresh the entire startup roster together. Invalidate all sessions of a
+  // changed account, even when another account observes the change first.
+  // Keep only credential digests between checks. Never admit new privileges
+  // through a live policy edit.
+  const generations=new Map();
+  function refresh(){
+    try{
+      const fresh=JSON.parse(readFileSync(env.STUDIO_AUTH_FILE,'utf8'));
+      const tokens=credentials();
+      const active=new Map();
+      if(fresh?.mode!==mode||fresh.origin!==cfg.origin||fresh.proxySecretFile!==cfg.proxySecretFile||
+         !fresh.accounts||typeof fresh.accounts!=='object'||Array.isArray(fresh.accounts)){
+        generations.clear();
+        return active;
+      }
+      const counts=new Map();
+      for(const user of Object.keys(fresh.accounts)){
+        const key=user.toLowerCase();
+        counts.set(key,(counts.get(key)||0)+1);
+      }
+      let i=0;
+      for(const account of accounts.values()){
+        const token=mode==='proxy'?tokens[0]:tokens[i++];
+        const {user,role,file}=account;
+        const entry=fresh.accounts[user];
+        if(!Object.hasOwn(fresh.accounts,user)||counts.get(user.toLowerCase())!==1||
+           entry?.role!==role||entry.tokenFile!==file){
+          generations.delete(user);
+          continue;
+        }
+        const binding=digest(token);
+        const previous=generations.get(user);
+        const generation=previous&&timingSafeEqual(previous.binding,binding)?previous.generation:Symbol();
+        generations.set(user,{binding,generation});
+        active.set(user,{identity:{...account,binding,generation},token});
+      }
+      return active;
+    }catch(error){
+      generations.clear();
+      throw error;
+    }
   }
   function identify(req){
-    if(mode==='proxy')return proxy(req,credentials()[0]);
     const value=req.headers.authorization;
     if(!enterprise)return equal(labToken(),lab)&&equal(value,'Bearer '+lab)?{user:'local',role:'admin'}:null;
-    let found,i=0;
-    const tokens=credentials();
-    for(const a of accounts.values()){
-      const token=tokens[i++];
-      if(equal(value,'Bearer '+token)&&enrolled(a))found={...a,binding:digest(token)};
+    const active=refresh();
+    if(mode==='proxy'){
+      const entry=active.get(req.headers['x-studio-user']);
+      if(entry&&equal(req.headers['x-studio-proxy-secret'],entry.token))return entry.identity;
+      return;
+    }
+    let found;
+    for(const {identity,token} of active.values()){
+      if(equal(value,'Bearer '+token))found=identity;
     }
     return found;
   }
@@ -109,9 +137,9 @@ export function accessControl(env){
   function matches(session){
     try{
       if(!enterprise)return session?.user==='local'&&session.role==='admin'&&equal(labToken(),lab);
-      const a=accounts.get(session?.user);
-      return !!a&&session.role===a.role&&session.file===a.file&&enrolled(a)&&
-        timingSafeEqual(digest(readSecret(mode==='proxy'?cfg.proxySecretFile:a.file)),session.binding);
+      const a=refresh().get(session.user)?.identity;
+      return !!a&&session.role===a.role&&session.file===a.file&&session.generation===a.generation&&
+        timingSafeEqual(a.binding,session.binding);
     }catch{return false}
   }
   function bound(req,session){

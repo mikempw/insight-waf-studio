@@ -350,7 +350,7 @@ const server=http.createServer(async(req,res)=>{
     // A logout, token rotation or expiry may occur while the body is streaming.
     if(direct){
       const current=access.identify(req);
-      if(!current||current.user!==who.user)return deny(401,'Sign in again.');
+      if(!current||current.user!==who.user||current.generation!==who.generation)return deny(401,'Sign in again.');
       who=current;
     }else if(!validSession(owner)||!access.bound(req,who))return deny(401,'Session expired.');
     if(!allowed(who.role,op,body))return deny(403,'Your Studio role does not allow this action.');
