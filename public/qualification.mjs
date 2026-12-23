@@ -251,6 +251,28 @@ function journalRecovery(reviews){
  return [actions,guide,incidents];
 }
 
+// Preserve the recorded stage of failure. A parser rejection is not an
+// MCPD decision, and the offline verdict does not override either result.
+const dispositions=[
+ ['MCPD_REJECTED','MCPD rejection','Check the appliance error code, referenced objects and module dependencies. Compare the recorded correction on the same profile.'],
+ ['SYNTAX_REJECTED','Syntax rejection','Correct the declaration syntax before checking object compatibility.'],
+ ['INPUT_REJECTED','Input rejection','Check field types, allowed values and ranges before resubmitting.'],
+ ['MONITOR_WARNING','Monitor warning','Check the monitor interval and timeout. Confirm failure detection and recovery with traffic.'],
+ ['APM_LOG_WARNING','APM logging warning','Specify a log setting and confirm that the access profile sends the expected events.'],
+ ['INCONCLUSIVE','Inconclusive result','Keep this case on hold. Obtain a conclusive result on an isolated VE before relying on it.']
+];
+function verdictGuide(panel,results){
+ const counts=dispositions.map(([status])=>results.filter(r=>r.status===status).length);
+ const [mcpd,syntax,input,monitor,logging,unknown]=counts;
+ panel.replaceChildren(element('summary','Recorded outcomes · '+(mcpd+syntax+input)+' rejected · '+
+  (monitor+logging)+(monitor+logging===1?' warning':' warnings')+' · '+unknown+' inconclusive'),
+  element('p','Counts follow the filters above. Use Outcome to inspect each group. Syntax and input errors can stop a request before MCPD evaluates it.'));
+ for(const [i,[,label,advice]] of dispositions.entries()){
+  if(counts[i])panel.append(element('p',label+' · '+counts[i]+' — '+advice));
+ }
+ panel.append(element('p','No exact match means the lab record cannot establish a verdict for your change. Compare the TMOS build, provisioned modules, declaration and replay baseline. Keep the change on hold until verified.'));
+}
+
 export function dashboard(root,data){
  const {rows,fields,topics}=data;
  const scopes=[...new Set(rows.flatMap(r=>r.sources.map(s=>s[0])))].sort();
@@ -270,7 +292,7 @@ export function dashboard(root,data){
  const platform=menu('Platform',['All evidence','VE scope','Hardware only']);
  platform.value='VE scope';
  const scope=menu('Workflow',['All workflows',...scopes]);
- const state=menu('Outcome',['All cases','Accepted under review','Verified rollback','Rejected','Warning or inconclusive','Structural match only','No structural replay','Synthetic checkpoint match','Checkpoint under review']);
+ const state=menu('Outcome',['All cases','Accepted under review','Verified rollback','Rejected','Warning or inconclusive','Structural match only','No structural replay','Synthetic checkpoint match','Checkpoint under review',...dispositions.map(([,label])=>label)]);
  const recovery=menu('VE recovery',['All methods','Live recovery','Validate and discard','Already configured','Verify-merge only','Readback unavailable','Restored setting','Residual configuration']);
  const actions=new Map([
   ['All actions',null],['Verified alternative','alternative'],['Check object visibility','visibility'],
@@ -285,6 +307,14 @@ export function dashboard(root,data){
  const list=element('div','');
  const info=element('p','');
  info.setAttribute('role','status');
+ const guide=element('details','');
+ const reset=element('button','Clear evidence filters');
+ reset.type='button';
+ reset.onclick=()=>{
+  for(const input of [scope,state,recovery,actionFilter])input.selectedIndex=0;
+  query.value='';
+  render();
+ };
  const more=element('button','Show more');
  const catalog=element('details','');
  catalog.append(element('summary',topics+' help topics · candidate fields by TMSH namespace'),
@@ -309,13 +339,15 @@ export function dashboard(root,data){
   element('p','VE scope · '+passed+' of '+ve.length+' accepted cases passed strict offline rollback. '+(ve.length-passed)+(ve.length-passed===1?' needs':' need')+' review. Hardware is excluded.'),
   ...journalRecovery(reviews),
   element('p','Recorded lab evidence only. Counts use distinct inputs per build and provisioning. A native acceptance can still require offline review. No deployment authorization.'),
-  filter,stats,info,catalog,runtime,list,more);
+  filter,stats,info,reset,guide,catalog,runtime,list,more);
  let results=[],shown=0;
  function append(){
   for(const r of results.slice(shown,shown+25)){
    const detail=element('details','');
    detail.append(element('summary',r.sources[0][2]+' · '+r.status+' / '+(r.verdict==='PASS'&&!verifiedRollback(r)?'REVIEW':r.verdict??'No replay')),
     element('p','TMOS '+r.version+' build '+r.build+' · '+r.modules+' · '+(verifiedRollback(r)?'Offline rollback verified':'Offline rollback unverified')));
+   const reason=dispositions.find(([status])=>status===r.status);
+   if(reason)detail.append(element('p',reason[2]));
    if(r.sources.every(s=>s[0]==='VCMP'))detail.append(element('p','Hardware only. Declaration acceptance does not establish guest support on Virtual Edition.'));
    const held=r.status==='ACCEPTED'&&r.verdict==='REVIEW'&&r.rollback===0;
    const fix=r.correction;
@@ -472,13 +504,14 @@ export function dashboard(root,data){
  }
  function render(){
   const term=query.value.trim().toLowerCase();
+  const disposition=dispositions.find(([,label])=>label===state.value);
   const method=[null,'live','transaction','unchanged','verify-only','hidden','matched','residue'][recovery.selectedIndex];
   const action=actions.get(actionFilter.value);
   results=rows.filter(r=>(!action||r.reviewAction===action)&&(!method||(method==='hidden'?!!r.hiddenNamespace:(r.platformExercise?.outcome??recoveryMethod(r))===method))&&(!platform.selectedIndex||
     r.sources.every(s=>s[0]==='VCMP')===(platform.selectedIndex===2))&&(!scope.selectedIndex||r.sources.some(s=>s[0]===scope.value))&&
-   [true,r.status==='ACCEPTED'&&!verifiedRollback(r),verifiedRollback(r),r.status.endsWith('REJECTED'),
+   (disposition?r.status===disposition[0]:[true,r.status==='ACCEPTED'&&!verifiedRollback(r),verifiedRollback(r),r.status.endsWith('REJECTED'),
     r.status.endsWith('WARNING')||r.status==='INCONCLUSIVE',r.structural===true,r.structural===false,
-    !!r.checkpoint,!!r.checkpoint&&r.verdict==='REVIEW'][state.selectedIndex]&&
+    !!r.checkpoint,!!r.checkpoint&&r.verdict==='REVIEW'][state.selectedIndex])&&
    (!term||JSON.stringify(r).toLowerCase().includes(term)));
   stats.replaceChildren();
   for(const [name,test] of [['Native accepts',r=>r.status==='ACCEPTED'],['Offline rollback',verifiedRollback],
@@ -487,9 +520,13 @@ export function dashboard(root,data){
    box.prepend(element('strong',String(results.filter(test).length)));
    stats.append(box);
   }
+  verdictGuide(guide,results);
+  guide.hidden=!results.length;
+  reset.hidden=!!results.length;
   list.replaceChildren();
   shown=0;
   append();
+  if(!results.length)info.textContent+=' · No matching records in this platform scope. Clear the filters or change the platform. An empty search gives no appliance verdict.';
  }
  filter.oninput=render;
  more.onclick=append;
