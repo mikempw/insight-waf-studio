@@ -826,14 +826,22 @@ mod tests {
         plan["confirm"] = plan["hostname"].clone();
         req.path = "/api/ve-apply".into();
         req.body = zeroize::Zeroizing::new(serde_json::to_vec(&plan).unwrap());
-        assert_eq!(route(&app, &req).unwrap().0, 202);
-        let start = Instant::now();
-        while app.busy.load(Ordering::SeqCst) {
-            assert!(start.elapsed() < Duration::from_secs(30));
-            std::thread::sleep(Duration::from_millis(10));
-        }
-        assert_eq!(app.summary()["operation"]["state"], "complete");
+        assert!(route(&app, &req)
+            .unwrap_err()
+            .to_string()
+            .contains("requires verified rollback"));
+        assert!(!app.busy.load(Ordering::SeqCst));
         assert!(app.action("ve-apply", &plan).is_err());
+        assert_eq!(before, *ve.objects.lock().unwrap());
+        // A forged recovery state cannot use the creation review.
+        let mut forged = plan.clone();
+        forged["state"] = json!("recover");
+        assert!(app.action("ve-apply", &forged).is_err());
+        assert_eq!(before, *ve.objects.lock().unwrap());
+        // Exercise the provisioning primitive directly against the HTTPS fixture.
+        let mut create = crate::provision::preview(&c);
+        create["confirm"] = create["hostname"].clone();
+        crate::provision::apply(&c, &create).unwrap();
         // Simulate a crash after the final POST, before the atomic ready transition.
         let path = format!("{}.ve", s(&c["sandbox"], "recovery_marker").unwrap());
         let mut log: Value = serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
@@ -1079,7 +1087,7 @@ mod tests {
         b["fingerprint"] = report["fingerprint"].clone();
         let vs = "/mgmt/tm/ltm/virtual/~Common~application";
         src.objects.lock().unwrap().get_mut(vs).unwrap()["generation"] = json!(7);
-        assert!(app.action("guided-start", &b).is_err());
+        assert!(app.guided_action("guided-start", &b).is_err());
         assert!(!ve
             .objects
             .lock()
@@ -1093,7 +1101,7 @@ mod tests {
             .as_object_mut()
             .unwrap()
             .remove("generation");
-        app.action("guided-start", &b).unwrap();
+        app.guided_action("guided-start", &b).unwrap();
         assert!(server::route(&app, &req("emergency", &json!({"job":id()}))).is_err());
         src.objects
             .lock()

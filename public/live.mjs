@@ -147,6 +147,10 @@ export function liveReplay({$,el,work,api,secured,download}){
         el('p',data.sample_percent+'% sample · '+data.capture_seconds+' seconds · up to '+data.max_records+' retained requests'),
         el('p','Studio will copy the attached policy to '+r.ve+' '+r.sandbox+' and install an expiring capture iRule and temporary forwarding objects on the source. The source policy stays unchanged.'),
         el('p','Draft SHA-256 · '+r.hash));
+      if(r.previewOnly){
+        tell('Readiness checked. Live capture is disabled pending recovery qualification.');
+        actions(button('Refresh status',read));return;
+      }
       confirmAction('Type '+r.source+' to authorize capture',r.source,'Start capture',
         (id,confirm)=>submit(id,'start',{...data,ticket:r.ticket,confirm}),button('Edit limits',()=>configure(s,data)));
     },true));
@@ -242,6 +246,7 @@ export function liveReplay({$,el,work,api,secured,download}){
     }else if(s.ready){
       if(!s.matched||s.candidateHash!==hash)tell('This session belongs to a different policy or draft. Restore the reviewed draft before replay.',true);
       else if(s.reported){result=s;renderReport(s);sync()}
+      else if(s.previewOnly)tell('Live replay is disabled. Review session status or purge the capture.');
       else if(s.failed||s.gaps||!s.records||s.retention<60){
         tell(s.failed?'Replay failed. Check policy drift, VE access and restoration status.':
           'Cannot replay · '+s.records+' requests · '+s.gaps+' gaps · '+s.retention+' seconds left. Capture again with a narrower scope or a longer window.',true);

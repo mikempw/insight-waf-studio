@@ -220,7 +220,7 @@ fn full_mtls_lifecycle() {
         .put("baseline", &baseline)
         .unwrap();
     let patch = json!({"proposal":{"operations":[{"op":"patch","path":policy,"expected_hash":baseline[policy]["hash"],"body":{"enforcementMode":"transparent"}}]}});
-    h.app.action("test", &patch).unwrap();
+    h.app.test(&patch).unwrap();
     assert_eq!(h.app.summary()["session"]["report"]["verdict"], "PASS");
     assert_eq!(
         fake.objects.lock().unwrap()[policy]["enforcementMode"],
@@ -228,7 +228,7 @@ fn full_mtls_lifecycle() {
     );
     assert!(!marker.exists());
     fake.fail_restore.store(true, Ordering::SeqCst);
-    h.app.action("test", &patch).unwrap();
+    h.app.test(&patch).unwrap();
     assert!(marker.exists());
     assert_eq!(
         h.app.summary()["session"]["report"]["verdict"],
@@ -264,9 +264,9 @@ fn full_mtls_lifecycle() {
     let job = util::id();
     let candidate = r#"{"policy":{"name":"working","enforcementMode":"transparent","urls":[{"name":"/catalog"}]}}"#;
     let mut start = json!({"job":job,"scope":h.app.summary()["guided"]["scope"],"route":"shop.example.test|/other","max_records":1,"capture_seconds":30,"sample_percent":1,"source_id":"source","original":"a".repeat(64),"candidate_hash":util::hash(candidate.as_bytes())});
-    assert!(h.app.action("guided-start", &start).is_err());
+    assert!(h.app.guided_action("guided-start", &start).is_err());
     start["route"] = json!("shop.example.test|/catalog");
-    assert!(h.app.action("guided-start", &start).is_err());
+    assert!(h.app.guided_action("guided-start", &start).is_err());
     assert!(!dest
         .objects
         .lock()
@@ -278,10 +278,10 @@ fn full_mtls_lifecycle() {
     let ready = crate::readiness::inspect(&h.app.cfg.lock().unwrap(), &start).unwrap();
     assert_eq!(ready["ok"], true, "{ready}");
     start["fingerprint"] = ready["fingerprint"].clone();
-    h.app.action("guided-start", &start).unwrap();
+    h.app.guided_action("guided-start", &start).unwrap();
     let sid = h.app.summary()["session"]["id"].clone();
     let mut control = json!({"job":job,"session":sid,"candidate":"wrong"});
-    assert!(h.app.action("guided-run", &control).is_err());
+    assert!(h.app.guided_action("guided-run", &control).is_err());
     let mut event = json!({"v":3,"kind":"capture","session":sid,"event":util::id(),"request_b64":util::enc(b"GET /catalog HTTP/1.1\r\nHost: shop.example.test\r\nCookie: private\r\n\r\n"),"body_b64":"","response_b64":util::enc(b"catalog"),"response_headers_b64":util::enc(b"Content-Type: text/plain\r\n"),"pool_b64":util::enc(b"/Common/application_pool"),"decision":"allow","status":200});
     assert!(h.app.ingest(&event, "capture").is_err());
     event["request_b64"] = json!(util::enc(
@@ -294,9 +294,9 @@ fn full_mtls_lifecycle() {
         fake.objects.lock().unwrap()["/mgmt/tm/ltm/virtual/~Common~application"]["rules"],
         json!(["/Common/existing"])
     );
-    assert!(h.app.action("guided-run", &control).is_err());
+    assert!(h.app.guided_action("guided-run", &control).is_err());
     control["candidate"] = json!(candidate);
-    h.app.action("guided-run", &control).unwrap();
+    h.app.guided_action("guided-run", &control).unwrap();
     let result = h.app.summary();
     let report = &result["session"]["report"];
     assert_eq!(report["sandbox_restored"], true, "{report}");
@@ -313,7 +313,7 @@ fn full_mtls_lifecycle() {
         .lock()
         .unwrap()
         .contains_key("/mgmt/tm/asm/policies/candidate"));
-    assert!(h.app.action("guided-run", &control).is_err());
+    assert!(h.app.guided_action("guided-run", &control).is_err());
     h.app.action("guided-purge", &control).unwrap();
     assert_eq!(h.app.summary()["session"]["records"], 0);
 

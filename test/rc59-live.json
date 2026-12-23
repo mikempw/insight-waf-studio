@@ -1,0 +1,56 @@
+{
+  "review": {
+    "result": "OBSERVED",
+    "purpose": "empty-lab-baseline",
+    "challenge": "51179e12-147f-4231-b397-cda0e53d8762",
+    "evidence": "41652ea41b0f4cf0bb8ba08c826cfc55cdb59f888e38672f7056fce7480e075c",
+    "started": 1797986944410,
+    "finished": 1797986962373,
+    "matchedDevices": 2,
+    "unchanged": true,
+    "configuredObjects": 0,
+    "runtimeObjects": 0,
+    "quarantines": 2,
+    "historicalRecoveryVerified": false,
+    "exclusiveWriterProven": false,
+    "reentryAuthorized": false,
+    "deploymentEnabled": false,
+    "decision": {
+      "status": "HOLD",
+      "reason": "INDEPENDENT_FENCE_AND_REVIEW_REQUIRED",
+      "historicalRecoveryVerified": false,
+      "reentryAuthorized": false,
+      "deploymentEnabled": false
+    }
+  },
+  "competingReview": "Lab controller busy or interrupted. No device change attempted.",
+  "remoteTrial": {
+    "result": "OBSERVED",
+    "purpose": "empty-lab-baseline",
+    "challenge": "d92fd183-33a7-4534-b68d-3019fd759ad7",
+    "evidence": "7039bcf86fdd8b50426898ea71c357971988a601f0958b7ba050c43f2b4e406f",
+    "started": 1797987114585,
+    "finished": 1797987132657,
+    "matchedDevices": 2,
+    "unchanged": true,
+    "configuredObjects": 0,
+    "runtimeObjects": 0,
+    "quarantines": 2,
+    "historicalRecoveryVerified": false,
+    "exclusiveWriterProven": false,
+    "reentryAuthorized": false,
+    "deploymentEnabled": false,
+    "decision": {
+      "status": "HOLD",
+      "reason": "INDEPENDENT_FENCE_AND_REVIEW_REQUIRED",
+      "historicalRecoveryVerified": false,
+      "reentryAuthorized": false,
+      "deploymentEnabled": false
+    },
+    "cooperative": {
+      "devices": 2,
+      "contendersBlocked": 4,
+      "cleanupVerified": true
+    }
+  }
+}

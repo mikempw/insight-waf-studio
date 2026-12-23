@@ -1,4 +1,6 @@
-# Insight BIG-IP Studio RC.58
+# Insight BIG-IP Studio RC.59
+
+[RC.59](RC59.md) serializes controller operations in one journal and blocks live Replay changes outside emergency recovery. Production remains disabled.
 
 [RC.58](RC58.md) compares the current device pair to the archived incidents and the expected empty service inventory. The live decision is HOLD.
 
@@ -101,7 +103,7 @@ Start Studio with Docker Compose as described below. Open [Studio](http://localh
 1. **Start** with a BIG-IP connection, a local JSON, XML or encrypted .iwaf file, a new policy or the example. Device access, guided capture and staging require sign-in.
 2. **Basics** lets you review enforcement and name. New policies start in Transparent mode. Choose the template and optionally add methods and paths.
 3. **Protection** lets you add a JSON endpoint, change profile limits, attach a schema and edit request rules, signature overrides and violation actions. Check the profile assignment and rule order before using a draft on a device. XML exposes only supported existing fields.
-4. **Test** offers [guided capture and sandbox VE replay](GUIDED-REPLAY.md) for connected JSON policies. Local replay estimates the impact on sanitized traffic in this tab. Choose a HAR, JSON or NDJSON file and select **Run local replay**, or **Skip test**. XML and new policies go directly to Review. For a new policy, choose **Test with saved traffic** at Review for an optional local comparison. Local replay works with host swap enabled.
+4. **Test** supports local replay of sanitized HAR, JSON or NDJSON files. The connected controller can report readiness and status. Live changes are disabled.
 5. **Review** shows findings and draft changes. Download JSON or XML for device evaluation. **Save encrypted copy** preserves both versions for a later session. For eligible JSON drafts, **Review staging** opens a separate target selection and confirmation. Nothing activates automatically.
 
 Use **Advanced tools** to inspect all policy fields, edit full source, undo changes or compare a different baseline. Choose **Return to wizard** to continue with the same workspace draft. The separate Quick builder and targeted BIG-IP import editors only transfer a copy when you select **Edit full policy** or open their output in the workspace.
@@ -150,7 +152,7 @@ The overlay checks exact lowercase names and IPv4 addresses before device login,
 
 ## Optional sandbox controller
 
-Use the separate [live setup](replay/docs/LIVE_SETUP.md) on a dedicated isolated network and licensed test VE. Configure a trusted controller reachable only from Studio and your lab operators. Never point it at an application backend with real side effects. The [guided replay setup](GUIDED-REPLAY.md) describes the two opt-ins, device permissions and recovery checks. With both opt-ins enabled, **Test → Capture from BIG-IP** can authorize temporary changes to the source virtual server, copy the attached policy to a VE, run both policies, verify restoration and purge traffic. Opening the policy alone remains read-only.
+The optional controller supports inspection, previews and recovery of interrupted sessions. New live capture, VE provisioning and device replay are disabled in RC.59. Rebuild both Studio and Replay before relying on these controls. Use local replay with sanitized fixtures for offline comparisons.
 
 Mount private/operator.token, private/replay.token and private/replay-ca.pem using the sandbox overlay. Use distinct operator and controller tokens. Set REPLAY_CONTROLLER to the fixed HTTPS origin of your trusted Rust controller.
 
@@ -158,7 +160,7 @@ Mount private/operator.token, private/replay.token and private/replay-ca.pem usi
 docker compose -f compose.yaml -f compose.sandbox.yaml up -d --build
 ```
 
-The separate **Advanced tools → Replay lab → Check controller** path retrieves current status and up to 100 redacted results. The default integration is read-only. For a dedicated and exclusively controlled lab, set ALLOW_SANDBOX_TEST=yes in the Compose environment and recreate the service. The operator can then review a temporary enforcement mode change on one sandbox policy. The review expires after 60 seconds and requires the exact session ID. Studio rechecks the capture, ready state, policy hash and cleanup before submitting the test once. The controller modifies the sandbox, runs the candidate against its existing capture and attempts to restore the original mode. Refresh status and verify restoration. No workspace file is transferred. Full document and signature comparisons require separate appliance validation. The controller has no atomic session reservation, so exclude concurrent users. A timeout or recovery marker requires controller inspection before any retry.
+**Advanced tools ? Replay lab ? Check controller** retrieves current status and up to 100 redacted results. Legacy opt-ins cannot authorize a live change. A recovery marker requires inspection of the interrupted session and verification of object ownership before cleanup.
 
 
 ## Start locally

@@ -40,6 +40,10 @@ export function provision({$,el,api,secured}){
       const row=el('div');row.append(el('span',o.type),el('code',o.name));rows.append(row);
     }
     box.append(summary,list);
+    if(r.previewOnly){
+      note.textContent='Preview only. Live sandbox creation is disabled pending recovery qualification.';
+      return;
+    }
     if(ready)return;
     plan=r;
     $('vePrompt').textContent='Type '+r.hostname+' to '+(recover?'remove the incomplete setup':'create the replay configuration');

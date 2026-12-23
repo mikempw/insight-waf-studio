@@ -1,5 +1,7 @@
 # Capture and compare in the Studio wizard
 
+**RC.59 safety notice.** The live change instructions below describe earlier releases. New live setup, capture and device replay are disabled. Inspection and scoped emergency cleanup remain available.
+
 Studio 1.0.0-rc.14.1 and Replay 0.15.0 support one approved source virtual server and one isolated sandbox virtual server per controller. This is a lab release. Validate your exact TMOS build, device roles, API formats, capture rule, load impact, isolation and recovery using a nonproduction source before authorizing any production capture. Automated tests use HTTPS management fixtures and a simulated WAF.
 
 ## What changes on each device
