@@ -7,6 +7,7 @@ import {join} from 'node:path';
 import {validateListing} from '../test/rc88-settings.mjs';
 import {checkPrerequisites} from '../test/rc88-access-trial.mjs';
 import {accessReference,accessExtrasReference} from '../test/rc88-access.mjs';
+import {expectedReviews} from '../test/rc88-review-trial.mjs';
 import {singletonReference} from '../test/rc88-singletons.mjs';
 import service from '../test/rc63-live.json' with {type:'json'};
 import inverse from '../test/rc70-live.json' with {type:'json'};
@@ -67,6 +68,19 @@ export function projectAccess88(record,now){
   batches:record.reports.reduce((n,r)=>n+r.accepted.length,0),serviceRecoveryVerified:false,exclusiveWriterProven:false};
 }
 
+export function projectReviews88(record,now){
+ const window=times(record,now);
+ const expected=expectedReviews();
+ const reasons=record.profiles.map(p=>p.reason);
+ assert.ok(reasons.every(v=>['RAW_MATCH','SOFTWARE_UPDATE_STATUS_ONLY'].includes(v)));
+ assert.deepEqual(record,{...held,...window,purpose:'ve-merge',profiles:profiles.map((modules,i)=>({modules,reason:reasons[i]})),
+  reports:expected,serviceRecoveryVerified:false,exclusiveWriterProven:false});
+ const {reports,...summary}=record;
+ return {...summary,recordedAt:new Date(record.finished).toISOString(),
+  batches:reports.reduce((sum,r)=>sum+r.rows.length,0),
+  suites:reports.map(r=>({modules:r.provisioned.join(','),count:r.rows.length,
+   digest:createHash('sha256').update(JSON.stringify(r)).digest('hex')}))};
+}
 export function collect88(root,now=Date.now(),access=false){
  const secure=st=>assert.ok(st.uid===process.getuid()&&!(st.mode&0o077));
  assert.ok(realpathSync(root)===root&&lstatSync(root).isDirectory());
@@ -80,6 +94,7 @@ export function collect88(root,now=Date.now(),access=false){
   assert.ok(Math.abs(record.finished-st.mtimeMs)<5000);
   return record;
  }
+ if(access==='reviews')return projectReviews88(read('reviews.json'),now);
  if(access===true)return projectAccess88(read('access.json'),now);
  assert.equal(access,false);
  return project88(read('result.json'),read('settings.json'),now);

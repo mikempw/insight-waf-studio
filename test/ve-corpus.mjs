@@ -72,6 +72,12 @@ export function dnsFixtures(){
 }
 
 export function selectCases(ltm){
+ if(ltm==='rc88-ve'){
+  const rows=selectCases('rc87-asm').filter(r=>!r.text.startsWith('vcmp '));
+  if(digest(JSON.stringify(rows))!=='d31073742c4ae18424b5f99aa7faea9316160449771e04d0ef69b1c4a62b8bb0')
+   throw Error('Review RC88 VE inputs');
+  return rows;
+ }
  if(ltm==='rc87-asm'||ltm==='rc87-apm'){
   if(digest(JSON.stringify(reviews87))!=='71f13526e9f683d494ab0e4a71dc213293b1f99a0d02ffb33cdeaa034b8751cc')
    throw Error('Review RC87 held declarations');
@@ -280,11 +286,15 @@ export function parseCorpus(transcript,ltm=false){
    mode:'verify-merge',provisioned:provisioned(ltm),rows};
 }
 
-export function recheck(args,ltm=false){
+export function recheck(args,ltm=false,binding){
+ if(binding!==undefined&&(!['rc86-asm','rc88-ve','rc87-apm'].includes(ltm)||
+  binding.modules!==provisioned(ltm).join(',')||args.at(-1)!=='root@'+binding.host||
+  !/^17\.5\.1\.6 0\.0\.25 nominal Standalone( [0-9a-f]{64}){3}$/.test(binding.snapshot)))throw Error('Invalid binding');
  const cases=selectCases(ltm);
  const probe=readFileSync(new URL('../offline/src/probe.sh',import.meta.url),'utf8').replaceAll('\r\n','\n');
  const input=probe.replace("export LC_ALL=C","")+`
 before=$(snapshot) || exit 71
+${binding?"[[ $before == '"+binding.snapshot+"' ]] || exit 88":''}
 [[ "$before" == '17.5.1.6 0.0.25 nominal Standalone '* ]] || exit 72
 levels=$(tmsh -q list sys provision level | awk '$1=="sys" && $2=="provision"{k=$3} $1=="level" && $2!="none"{print k,$2}' | sort) || exit 73
 [[ "$levels" == $'${provisioned(ltm).map(name=>name+' nominal').join('\\n')}' ]] || exit 74
@@ -329,7 +339,7 @@ check_case() {
  printf '%s %s %s\\n' "$1" "$rc" "$result"
 }
 `+cases.map(c=>"check_case "+c.sha256+" '"+c.text+"'").join('\n')+'\necho UNCHANGED\n';
- const r=spawnSync('/usr/bin/ssh',[...args,'bash -s'],{input,encoding:'utf8',timeout:ltm==='virtual-https'?900000:360000,maxBuffer:32768,stdio:['pipe','pipe','inherit']});
+ const r=spawnSync('/usr/bin/ssh',[...args,'bash -s'],{input,encoding:'utf8',timeout:binding?900000:ltm==='virtual-https'?900000:360000,maxBuffer:32768,stdio:['pipe','pipe','inherit']});
  if(r.status!==0)throw Error('Capture failed');
  return parseCorpus(r.stdout,ltm);
 }
