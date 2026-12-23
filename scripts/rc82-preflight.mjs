@@ -16,16 +16,37 @@ const remedies={
  pending:'Reconcile both pending scopes through the original journal. Preserve the incident history.'
 };
 
-function installation(path,type){
- let stat;
- try{stat=lstatSync(path)}catch(e){
-  if(e.code==='ENOENT')return 'ABSENT';
-  throw e;
+// Inspect only the documented controller paths. The packaged relay defaults
+// are advisory because a site may use a different root-owned installation.
+// Never execute the runtime, query systemd, read unit contents or dial a socket.
+export function installationMetadata({stat=lstatSync,real=realpathSync}={}){
+ function inspect(path,type){
+  try{
+   const st=stat(path);
+   if(st.uid!==0||st.isSymbolicLink()||real(path)!==path)return 'INVALID_METADATA';
+   let valid;
+   if(type==='socket')valid=st.isSocket()&&!(st.mode&7);
+   else if(type==='directory')valid=st.isDirectory()&&!(st.mode&0o022);
+   else valid=st.isFile()&&st.nlink===1&&st.size>0&&!(st.mode&0o022)&&
+     (type!=='policy'||st.size<=4096)&&(type!=='node'||Boolean(st.mode&0o100));
+   return valid?'PRESENT_UNVERIFIED':'INVALID_METADATA';
+  }catch(e){
+   if(e.code==='ENOENT')return 'ABSENT';
+   if(['ENOTDIR','ELOOP','EACCES','EPERM'].includes(e.code))return 'INVALID_METADATA';
+   throw e;
+  }
  }
- if(realpathSync(path)!==path||stat.uid!==0)return 'INVALID_METADATA';
- const valid=type==='socket'?stat.isSocket()&&!(stat.mode&7):
-   stat.isFile()&&stat.nlink===1&&stat.size>0&&stat.size<=4096&&!(stat.mode&0o022);
- return valid?'PRESENT_UNVERIFIED':'INVALID_METADATA';
+ const policyDirectory=inspect('/etc/insight-studio','directory');
+ const endpointDirectory=inspect('/run/insight-studio','directory');
+ // Do not traverse a missing, writable, redirected or untrusted parent.
+ return {
+  policyDirectory,endpointDirectory,
+  policy:policyDirectory==='PRESENT_UNVERIFIED'?inspect('/etc/insight-studio/disposition.json','policy'):policyDirectory,
+  endpoint:endpointDirectory==='PRESENT_UNVERIFIED'?inspect('/run/insight-studio/disposition.sock','socket'):endpointDirectory,
+  defaultNode:inspect('/usr/bin/node','node'),
+  relayUnit:inspect('/etc/systemd/system/insight-authority-proxy.service','file'),
+  relayScript:inspect('/opt/insight-authority-proxy/authority-proxy.mjs','file')
+ };
 }
 
 function readDiagnostic(name,args,expected){
@@ -37,7 +58,7 @@ function readDiagnostic(name,args,expected){
  return JSON.parse(result.stdout);
 }
 
-export function assessLocal({release,summary,policy,endpoint},now=Date.now()){
+export function assessLocal({release,summary,policy,endpoint,policyDirectory,endpointDirectory,defaultNode,relayUnit,relayScript},now=Date.now()){
  const {at,pending,quarantined,busy,dispositions}=pairedSummary(summary,now);
  assert.equal(release.schema,1);
  assert.equal(release.status,'BLOCKED');
@@ -51,7 +72,12 @@ export function assessLocal({release,summary,policy,endpoint},now=Date.now()){
   [pending,quarantined,dispositions,busy]);
  for(const n of [journal.total,journal.queued])assert.ok(Number.isSafeInteger(n)&&n>=0);
  assert.ok(journal.total>=pending+journal.queued);
- for(const state of [policy,endpoint])assert.ok(['ABSENT','INVALID_METADATA','PRESENT_UNVERIFIED'].includes(state));
+ const authority=[policy,endpoint,policyDirectory,endpointDirectory];
+ const relay=[defaultNode,relayUnit,relayScript];
+ for(const state of [...authority,...relay])assert.ok(['ABSENT','INVALID_METADATA','PRESENT_UNVERIFIED'].includes(state));
+ for(const [directory,entry] of [[policyDirectory,policy],[endpointDirectory,endpoint]]){
+  if(directory!=='PRESENT_UNVERIFIED')assert.equal(entry,directory);
+ }
  const actions=new Map(checks.filter(([id])=>id!=='inventory').map(([id,,action])=>[id,action]));
  if(busy)actions.set('controller',remedies.controller);
  const disposition=dispositions?'archive':'disposition';
@@ -78,13 +104,13 @@ export function assessLocal({release,summary,policy,endpoint},now=Date.now()){
  }
  assert.ok(validation.some(r=>r.id==='rc81'));
  const installationIssue=busy?'CONTROLLER_HELD':
-  policy==='ABSENT'?'TRUST_POLICY_MISSING':endpoint==='ABSENT'?'BROKER_ENDPOINT_MISSING':
-  [policy,endpoint].includes('INVALID_METADATA')?'INVALID_INSTALLATION':'INDEPENDENT_BINDING_UNVERIFIED';
+  authority.includes('INVALID_METADATA')?'INVALID_INSTALLATION':
+  policy==='ABSENT'?'TRUST_POLICY_MISSING':endpoint==='ABSENT'?'BROKER_ENDPOINT_MISSING':'INDEPENDENT_BINDING_UNVERIFIED';
  const firstAction={
   CONTROLLER_HELD:remedies.controller,
   TRUST_POLICY_MISSING:'Locate the independently managed public policy bound to the original archive and incident pair. Do not generate replacement identities.',
   BROKER_ENDPOINT_MISSING:'Restore the independent approval service connection for this controller.',
-  INVALID_INSTALLATION:'Check the original policy file and broker socket types, ownership and permissions.',
+  INVALID_INSTALLATION:'Check ownership, type and permissions on both parent directories, the policy and the broker socket.',
   INDEPENDENT_BINDING_UNVERIFIED:'Run the separate authenticated disposition check with the original broker. This local check cannot authenticate it.'
  }[installationIssue];
  const context={
@@ -99,7 +125,12 @@ export function assessLocal({release,summary,policy,endpoint},now=Date.now()){
  };
  return {schema:1,status:'HOLD',...denied,checkedAt:new Date(at).toISOString(),
   controller:{archiveMatches:true,total:journal.total,queued:journal.queued,pending,quarantined,dispositions,busy},
-  localInstallation:{policy,endpoint,authenticated:false},firstBlocker:installationIssue,firstAction,
+  localInstallation:{policyDirectory,policy,endpointDirectory,endpoint,authenticated:false,
+   relayDefaults:{defaultNode,relayUnit,relayScript,
+    action:relay.every(s=>s==='PRESENT_UNVERIFIED')?
+     'Check the installed Node version, service state and approved relay identity separately.':
+     'Compare the default Node executable, unit and script paths with RC75-PROXY.md. Confirm any custom installation separately.'}},
+  firstBlocker:installationIssue,firstAction,
   recordedValidationOnly:validation,
   outstanding:[...actions].map(([id,action])=>({id,observation:context[id]||'No qualifying evidence in the release diagnostic.',action}))};
 }
@@ -115,10 +146,9 @@ if(import.meta.main){
   stage='RELEASE_EVIDENCE';
   const release=readDiagnostic('release-readiness.mjs',['--journal',path],1);
   stage='INSTALLATION_METADATA';
-  const policy=installation('/etc/insight-studio/disposition.json','file');
-  const endpoint=installation('/run/insight-studio/disposition.sock','socket');
+  const metadata=installationMetadata();
   stage='INCONSISTENT_OR_STALE_EVIDENCE';
-  console.log(JSON.stringify(assessLocal({release,summary,policy,endpoint}),null,2));
+  console.log(JSON.stringify(assessLocal({release,summary,...metadata}),null,2));
   process.exitCode=1;
  }catch{
   console.log(JSON.stringify({schema:1,status:'UNCONFIRMED',...denied,stage}));

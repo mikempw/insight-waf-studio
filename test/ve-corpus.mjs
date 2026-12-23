@@ -1,3 +1,4 @@
+import {cases86} from './rc86-cases.mjs';
 import {mergeExamples} from '../public/merge-examples.mjs';
 import {platform as matrixplatform,platformPin} from './rc40-platform.mjs';
 import {apm38 as matrixapm38,apm38Pin} from './rc38-apm.mjs';
@@ -70,6 +71,12 @@ export function dnsFixtures(){
 }
 
 export function selectCases(ltm){
+ if(ltm==='rc86-asm'){
+  const rows=cases86();
+  if(digest(JSON.stringify(rows))!=='00432cb6da8f1456f3e511e081f7bba3337bea4991509a7ac43e7fee3a462d91')
+    throw Error('Review RC86 ASM/LTM inputs');
+  return rows;
+ }
  if(ltm==='rc82-asm'||ltm==='rc82-apm'){
   if(digest(JSON.stringify(mergeExamples))!=='374d446b815dcd99b3c6a132e394689d5601a10f093e32e66fe230b939a71d38')throw Error('Review RC82 inputs');
   return mergeExamples.filter(r=>r.modules===provisioned(ltm).join(',')).map(({text,sha256,tasks},index)=>{

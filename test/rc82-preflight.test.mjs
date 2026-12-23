@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import {tmpdir} from 'node:os';
-import {assessLocal} from '../scripts/rc82-preflight.mjs';
+import {assessLocal,installationMetadata} from '../scripts/rc82-preflight.mjs';
 import {checks} from '../public/readiness.mjs';
 
 // No original controller, approval service, device, private archive or keys required.
@@ -13,6 +13,8 @@ function sample({busy=false,dispositions=0}={}){
  if(busy)ids.push('controller');
  ids.push(dispositions?'archive':'disposition','pending');
  return {
+  policyDirectory:'PRESENT_UNVERIFIED',endpointDirectory:'PRESENT_UNVERIFIED',
+  defaultNode:'ABSENT',relayUnit:'ABSENT',relayScript:'ABSENT',
   policy:'ABSENT',endpoint:'ABSENT',summary:{at:now,pending:2,quarantined:2,busy,dispositions},
   release:{schema:1,status:'BLOCKED',deploymentEnabled:false,productionReady:false,
    scope:{qualifiedOperations:[]},errors:[],blockers:ids.map(id=>({id,action:'private'})),
@@ -66,7 +68,8 @@ test('stale, contradictory, incomplete or unsupported observations fail closed',
   x=>x.release.scope.qualifiedOperations.push('anything'),x=>x.release.productionReady=true,
   x=>x.release.historical.rc81.rollbackVerified=true,x=>x.release.evidence.pop(),
   x=>x.release.historical.rc81.recordedAt=new Date(now+1).toISOString(),x=>x.release.historical.rc73.profiles=[],
-  x=>x.release.historical.rc81.validationOnly=false,x=>x.policy='APPROVED'
+  x=>x.release.historical.rc81.validationOnly=false,x=>x.policy='APPROVED',x=>x.relayUnit='RUNNING',
+  x=>x.policyDirectory='INVALID_METADATA',x=>x.endpointDirectory=undefined
  ]){
   const data=sample();
   alter(data);
@@ -80,4 +83,77 @@ test('operator CLI refuses arbitrary journal paths without echoing them',()=>{
  assert.equal(p.status,2);
  assert.equal(JSON.parse(p.stdout).stage,'USAGE');
  assert.doesNotMatch(p.stdout+p.stderr,/private/);
+});
+
+// Synthetic stat records only. No installation changes or real system reads.
+function inspect(overrides={}){
+ const paths=[];
+ const data=installationMetadata({
+  stat(path){
+   paths.push(path);
+   const change=overrides[path]??{};
+   if(change.error)throw Object.assign(Error('private'),{code:change.error});
+   const dir=['/etc/insight-studio','/run/insight-studio'].includes(path);
+   const socket=path.endsWith('.sock');
+   return {uid:0,mode:socket?0o660:dir||path==='/usr/bin/node'?0o755:0o644,size:30,nlink:1,
+    isSymbolicLink:()=>false,isDirectory:()=>dir,isSocket:()=>socket,isFile:()=>!dir&&!socket,...change};
+  },
+  real:path=>overrides[path]?.resolved??path
+ });
+ return {paths,data,report:assessLocal({...sample(),...data},now)};
+}
+
+test('unsafe installation parents block inspection of their children',()=>{
+ for(const [parent,child,field] of [
+  ['/etc/insight-studio','/etc/insight-studio/disposition.json','policy'],
+  ['/run/insight-studio','/run/insight-studio/disposition.sock','endpoint']
+ ]){
+  for(const change of [{uid:1000},{mode:0o775},{mode:0o757},{isDirectory:()=>false},
+   {isSymbolicLink:()=>true},{resolved:'/private'},{error:'EACCES'}]){
+   const {paths,data,report}=inspect({[parent]:change});
+   assert.ok(!paths.includes(child));
+   assert.equal(data[field+'Directory'],'INVALID_METADATA');
+   assert.equal(report.firstBlocker,'INVALID_INSTALLATION');
+   assert.equal(report.localInstallation.authenticated,false);
+   assert.doesNotMatch(JSON.stringify(report),/private/);
+  }
+  const missing=inspect({[parent]:{error:'ENOENT'}});
+  assert.ok(!missing.paths.includes(child));
+  assert.equal(missing.data[field],'ABSENT');
+  assert.equal(missing.report.firstBlocker,field==='policy'?'TRUST_POLICY_MISSING':'BROKER_ENDPOINT_MISSING');
+ }
+});
+
+test('relay defaults have separate metadata diagnostics and confer no authority',()=>{
+ const {report}=inspect();
+ const defaults=report.localInstallation.relayDefaults;
+ for(const key of ['defaultNode','relayUnit','relayScript'])assert.equal(defaults[key],'PRESENT_UNVERIFIED');
+ const {report:other}=inspect({
+  '/usr/bin/node':{mode:0o644},
+  '/etc/systemd/system/insight-authority-proxy.service':{error:'ENOENT'},
+  '/opt/insight-authority-proxy/authority-proxy.mjs':{uid:1000}
+ });
+ const relay=other.localInstallation.relayDefaults;
+ assert.equal(relay.defaultNode,'INVALID_METADATA');
+ assert.equal(relay.relayUnit,'ABSENT');
+ assert.equal(relay.relayScript,'INVALID_METADATA');
+ assert.match(relay.action,/RC75-PROXY/);
+ for(const result of [report,other]){
+  assert.equal(result.firstBlocker,'INDEPENDENT_BINDING_UNVERIFIED');
+  assert.equal(result.localInstallation.authenticated,false);
+  assert.equal(result.status,'HOLD');
+  assert.equal(result.deploymentEnabled,false);
+  assert.equal(result.reentryAuthorized,false);
+  assert.equal(result.productionReady,false);
+ }
+});
+
+test('malformed policy and socket metadata are invalid and unexpected I/O errors propagate',()=>{
+ for(const [path,change] of [
+  ['/etc/insight-studio/disposition.json',{nlink:2}],
+  ['/etc/insight-studio/disposition.json',{size:4097}],
+  ['/run/insight-studio/disposition.sock',{mode:0o666}],
+  ['/run/insight-studio/disposition.sock',{isSocket:()=>false}]
+ ])assert.equal(inspect({[path]:change}).report.firstBlocker,'INVALID_INSTALLATION');
+ assert.throws(()=>inspect({'/usr/bin/node':{error:'EIO'}}),{code:'EIO'});
 });

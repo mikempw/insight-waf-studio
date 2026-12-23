@@ -16,6 +16,8 @@ const scopes=[
  ['review-rc64','review_rc64','Read-only same-pair qualification review. Grants no device authority.','review64'],
  ['updates-rc74','updates_rc74','Read paired inventory and redacted software update log signals.','updates74'],
  ['drift-rc73','drift_rc73','Compare both archived running digests and diagnose software update status drift.','drift73'],
+ // Reuse the fixed verify-merge inspection path and its journal lock.
+ ['merge-rc86-asm','merge_rc86_asm',observe,'merge82','rc86-asm'],
  ['merge-rc82-asm','merge_rc82_asm',observe,'merge82','rc82-asm'],
  ['merge-rc82-apm','merge_rc82_apm',observe,'merge82','rc82-apm'],
  ['additions-rc82','additions_rc82','Validate and discard fixed MTU, certificate and TLS fixtures.','additions82'],
