@@ -1,8 +1,14 @@
 import assert from 'node:assert/strict';
+import first from './rc88-ve-live.json' with {type:'json'};
+import repeat from './rc88-ve-repeat.json' with {type:'json'};
 import {moduleCriteria} from './rc88-module-criteria.mjs';
 import {serviceCriteria} from './rc88-service-criteria.mjs';
 
 const [services,modules]=await Promise.all([serviceCriteria(),moduleCriteria()]);
+assert.deepEqual(first.suites,repeat.suites);
+assert.deepEqual(first.profiles,repeat.profiles);
+assert(first.recordedAt===modules.recordedAt&&repeat.started>first.finished&&first.evidence!==repeat.evidence);
+assert(repeat.status==='HOLD'&&repeat.validationOnly&&!repeat.rollbackVerified&&!repeat.deploymentEnabled);
 const trials=services.trials, cases=modules.cases;
 assert.equal(services.merge.recordedAt,modules.recordedAt);
 assert.equal(services.version,modules.version);
@@ -17,8 +23,9 @@ assert(cases.every(c=>c.status==='HOLD'));
 const matching=trials.filter(t=>t.matchingMerge).length+cases.filter(c=>c.recorded.matching).length;
 assert.equal(matching,52);
 const out=['# RC.88 VE review checklist','',
-  'All 73 cases remain open across 67 distinct original digests. No new device evidence or deployment permission.',
+  'All 73 cases remain open across 67 distinct original digests. Live merge checks alone do not establish runtime recovery or deployment permission.',
   '', 'TMOS '+modules.version+' build '+modules.build+' · merge observations recorded '+modules.recordedAt,
+  '', 'The second attended run on '+repeat.recordedAt+' matched all '+repeat.batches+' validation-only checks. No live change was committed.',
   '', matching+' matching module profiles and '+(73-matching)+' other profiles. Three LDAP cases use templates. A merge observation cannot establish runtime behavior or recovery.',
   '', '## Before any trial',''];
 const bullets=rows=>out.push(...rows.map(step=>'- '+step),'');

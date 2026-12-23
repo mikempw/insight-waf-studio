@@ -2,7 +2,23 @@
 
 Local branch `rc88-prospective-requalification` builds on [RC.87](HANDOFF-RC87.md) at ccadc1f191a3f3959ad2dcd24a0f0c54ffc9cbaa. The intended scope is a prospective sandbox validation check on the two original Virtual Editions running TMOS 17.5.1.6 build 0.0.25. A successful candidate run permits no change to production or sandbox configuration. All earlier failures remain recorded.
 
-## Independent recovery setup on the original WSL controller
+## Current installation and standalone recovery
+
+The application at [localhost port 8080](http://localhost:8080) runs code from 68805c4 in insight-studio-rc88-local, image sha256:5e084adb13e16919a9dac2e213bf3e049d53d14a797cb45c010599f07a8cc18e. Both readiness probes passed. The served qualification and review modules matched the committed files. Chrome exercised Qualification > Show VE reviews > Journal recovery, including both options, at 1280 and 360 pixels. To return to the previous container and its original volume, use `sudo /home/mike/insight-rc88-ui/update-local.sh rollback` in WSL. Changes made after switching remain on the new volume.
+
+[Standalone recovery](RC88-LOCAL-RECOVERY.md) is the default guide and uses local administrator commands. The browser never takes custody of a passphrase or a journal. Every encrypted backup must survive a restore and digest comparison before publication. A WSL drill and a network-disabled Docker drill checked the original saved journal snapshot. The five tables and all rows matched the active journal. SQLite snapshot header bytes differed at offsets 27, 43 and 95. The restored snapshot retained 16 rehearsals, 109 events, two quarantines and zero dispositions. The drill intentionally retained no encrypted copy. It neither restores private signing keys nor provides device write authorization.
+
+Enterprise recovery remains available separately. The external authority diagnostic still applies to historical incident disposition. There is no qualified standalone procedure for reauthorizing the two lost-key incidents. Never enroll replacement identities to close them.
+
+## Repeated live checks on both VEs
+
+On 23 December 2026 the original controller rechecked the pinned VE pair. Four baseline observations agreed. At 19:43:56 UTC [the second merge run](test/rc88-ve-repeat.json) matched all 95 check results on TMOS 17.5.1.6 build 0.0.25. F5BIGIP1 covered 69 service and 20 other declarations. F5BIGIP2 covered six APM declarations. The primary still differed only in software update status and the secondary had a raw match. The original SSH sessions closed. Private receipts are under ~/insight-rc88-ui/local.2a9WtU7V on the WSL controller. No changes were committed to either VE. The 73 cases remain under review pending exact service and recovery trials. The report now includes both run times.
+
+Recovery controls now check exact source identities and proposal digests. A matching module profile and object count previously allowed a wrong AFM or DNS control link. The TCP probe also schedules each round after the latest actual send across all sockets to prevent duplicate timestamps during catch-up. Existing bounds remain unchanged.
+
+The full Node run at 68805c4 passed 853 tests with six privileged skips. The privileged suite passed 66 tests separately. The additional repeat-evidence check passed in the four-test review suite. Upgrade, controller loss, isolated provider, Docker recovery and loopback Git tests passed. Release readiness still reports zero qualified production operations.
+
+## Optional enterprise recovery setup on the original WSL controller
 
 The local administrator ZIP is one directory above this checkout at Insight-RC88-Recovery.zip. Share only the verified ZIP with the designated administrator. It has not been sent anywhere. See [the administrator instructions](RC88-ADMIN.md). The role archives are from 70829ccb006e2c3995d5a69440e450e610cc3dfa. Their contents, relative paths and checksums were checked after extraction. Confirm these fingerprints through a trusted channel.
 
@@ -29,9 +45,9 @@ Run `node test/rc88-review-report.mjs > ../RC88-VE-REVIEWS.md` with Node 24. The
 
 The local suite passed 844 tests with six privileged skips. The 66 privileged checks passed separately. Upgrade, loopback Git, controller loss, isolated provider and disaster recovery checks passed. Synthetic client certificate tests run with `bash test/rc88-client-check.sh`. The provider test retained both historical locks after retirement and denied access after loss of the exclusive writer lock. No VE was changed during setup.
 
-## Current RC.88 comparison baseline
+## Previous RC.88 comparison baseline
 
-Application commit `e9282e3` runs at [localhost port 8080](http://localhost:8080) in `insight-studio-rc88-baseline`. Its image is `sha256:6f505f631bb5c3f7742ea1a5cdbb30fe7ecaabee70dc1511f1855b1cf7b5d2b3`. To restore the previous application and its separate volume, run `sudo /home/mike/insight-rc88-ui/update-baseline.sh rollback` from WSL. Updates since the switch remain in the new volume.
+Application commit `e9282e3` previously ran at [localhost port 8080](http://localhost:8080) in `insight-studio-rc88-baseline`. Its image is `sha256:6f505f631bb5c3f7742ea1a5cdbb30fe7ecaabee70dc1511f1855b1cf7b5d2b3`. To restore the previous application and its separate volume, run `sudo /home/mike/insight-rc88-ui/update-baseline.sh rollback` from WSL. Updates since the switch remain in the new volume.
 
 [The new comparison baseline](test/rc88-baseline-live.json) records a stable prospective state for both original VEs. It includes no exported configuration. The comparison covers VM identity, management mapping, nominal provisioning, readiness, successful MCPD load, standalone active state, scoped and raw hashes, DNS resolver presence and the test object inventory. It does not contain restore commands, a VM backup or proof of service recovery. No quarantine, authority key, signed disposition or historical baseline was replaced.
 

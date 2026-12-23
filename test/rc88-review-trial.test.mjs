@@ -55,3 +55,17 @@ test('a full 95-row receipt fits the VE-only limit and matches the projected pub
  save('reviews.json',text.replace('ACCEPTED','REJECTED'));
  assert.throws(()=>collect88(dir,receipt.finished+1000,'reviews'));
 });
+
+import repeated from './rc88-ve-repeat.json' with {type:'json'};
+
+test('the second attended pair matches all 95 declarations without adding service or rollback credit',()=>{
+ assert.ok(repeated.started>published.finished);
+ assert.notEqual(repeated.evidence,published.evidence);
+ const {started,finished,evidence,recordedAt,batches,suites,...fixed}=published;
+ const replay=projectReviews88({...fixed,started:repeated.started,finished:repeated.finished,
+  evidence:repeated.evidence,reports:expectedReviews()},repeated.finished);
+ assert.deepEqual(repeated,replay);
+ assert.equal(repeated.batches,95);
+ assert.deepEqual(repeated.suites,suites);
+ assert.deepEqual(repeated.suites.map(s=>s.count),[69,20,6]);
+});
