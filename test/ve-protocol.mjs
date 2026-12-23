@@ -17,6 +17,8 @@ const scopes=[
  ['updates-rc74','updates_rc74','Read paired inventory and redacted software update log signals.','updates74'],
  ['drift-rc73','drift_rc73','Compare both archived running digests and diagnose software update status drift.','drift73'],
  // Reuse the fixed verify-merge inspection path and its journal lock.
+ ['merge-rc87-asm','merge_rc87_asm',observe,'merge82','rc87-asm'],
+ ['merge-rc87-apm','merge_rc87_apm',observe,'merge82','rc87-apm'],
  ['merge-rc86-asm','merge_rc86_asm',observe,'merge82','rc86-asm'],
  ['merge-rc82-asm','merge_rc82_asm',observe,'merge82','rc82-asm'],
  ['merge-rc82-apm','merge_rc82_apm',observe,'merge82','rc82-apm'],

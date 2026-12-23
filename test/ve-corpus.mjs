@@ -1,3 +1,4 @@
+import reviews87 from './rc87-inputs.json' with {type:'json'};
 import {cases86} from './rc86-cases.mjs';
 import {mergeExamples} from '../public/merge-examples.mjs';
 import {platform as matrixplatform,platformPin} from './rc40-platform.mjs';
@@ -48,7 +49,7 @@ const dnsPins={
 };
 const usesApm=selection=>selection==='rc38-apm'||selection==='access'||selection==='apm-controls';
 const provisioned=key=>{
- if(key==='rc82-apm')return ['apm','ltm'];
+ if(key==='rc82-apm'||key==='rc87-apm')return ['apm','ltm'];
  if(key==='rc41-mixed')return ['apm','asm','ltm'];
  if(key==='rc41-link')return ['asm','lc','ltm'];
  if(needsAfm(key))return ['afm','asm','gtm','ltm'];
@@ -71,6 +72,15 @@ export function dnsFixtures(){
 }
 
 export function selectCases(ltm){
+ if(ltm==='rc87-asm'||ltm==='rc87-apm'){
+  if(digest(JSON.stringify(reviews87))!=='71f13526e9f683d494ab0e4a71dc213293b1f99a0d02ffb33cdeaa034b8751cc')
+   throw Error('Review RC87 held declarations');
+  return reviews87.filter(r=>ltm==='rc87-asm'||r.text.startsWith('apm ')).map(({text,sha256,sources},index)=>{
+   if(digest(text)!==sha256||/['\r\0]/.test(text))throw Error('Unrecognized declaration');
+   const match=sources.some(s=>s.modules===provisioned(ltm).join(','));
+   return {module:(match?'matching87/':'context87/')+sources[0].source,index,text,sha256};
+  });
+ }
  if(ltm==='rc86-asm'){
   const rows=cases86();
   if(digest(JSON.stringify(rows))!=='00432cb6da8f1456f3e511e081f7bba3337bea4991509a7ac43e7fee3a462d91')
