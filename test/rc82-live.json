@@ -1,0 +1,227 @@
+{
+  "recordedAt": "2026-12-23T15:29:11.560Z",
+  "version": "17.5.1.6",
+  "build": "0.0.25",
+  "profiles": [
+    "asm,ltm",
+    "apm,ltm"
+  ],
+  "validationOnly": true,
+  "suites": [
+    "385dbfd1dc6ce3ada2d7200dd8d530a393fe8007eeef17e8bda7b41196dd46bc",
+    "fb3ffaa2204d74b6939d93ed07ce67422b91d8603d251e440c743220db7f7ed5"
+  ],
+  "batches": 20,
+  "negativeControls": 4,
+  "merge": [
+    {
+      "sha256": "4e2bc396dfc90045ed86dffa79e730b07dd5d401e735c05bb47b8d284bcaea24",
+      "modules": "asm,ltm",
+      "tasks": [
+        "ltm/iRule",
+        "irules/Rule reference"
+      ]
+    },
+    {
+      "sha256": "b03d5829c09a8e54e7471a5697d0fa5dc2b60f32b4b19aa3579eac9c9f57065c",
+      "modules": "asm,ltm",
+      "tasks": [
+        "irules/Rule attachment"
+      ]
+    },
+    {
+      "sha256": "2577199a885e6a212acce1b36b64c9a4df90e3497242ad371dd8181e8be39b98",
+      "modules": "asm,ltm",
+      "tasks": [
+        "ltm/TLS profile"
+      ]
+    },
+    {
+      "sha256": "157d056a870f5268d92b0df862d9f2f98083a9ce004c3382a9e13f4c1bb95440",
+      "modules": "asm,ltm",
+      "tasks": [
+        "net/VLAN"
+      ]
+    },
+    {
+      "sha256": "ee2a69de7f345ab8771bf1764ee3788f33533608593d325bfa0eaed6a5cb7283",
+      "modules": "asm,ltm",
+      "tasks": [
+        "asm/Policy attachment"
+      ]
+    },
+    {
+      "sha256": "b5d2b70a8212a373d473a79e779731fe0fa7f9678eeca260ca8d5f5e96d09f01",
+      "modules": "asm,ltm",
+      "tasks": [
+        "sys/NTP"
+      ]
+    },
+    {
+      "sha256": "cc677d2da25ecee6b808e1495f765e26c6682f42cd6b2ab4f1bf6eb391eab9f5",
+      "modules": "asm,ltm",
+      "tasks": [
+        "cm/Device group"
+      ]
+    },
+    {
+      "sha256": "32dd118ad07291cad1ffba8d1992e71a431834782c60aa97b314710eedc43d49",
+      "modules": "asm,ltm",
+      "tasks": [
+        "auth/Partition"
+      ]
+    },
+    {
+      "sha256": "9eb1da1d60166e3494c4f4b1999730775f5895437042708c06f0d823b9e957de",
+      "modules": "asm,ltm",
+      "tasks": [
+        "app/Application service"
+      ]
+    },
+    {
+      "sha256": "56f5158d204e7c74dbbd7816a6cb9b37a9e9b5d583efe80b99aea7c001f31634",
+      "modules": "asm,ltm",
+      "tasks": [
+        "security/Logging profile"
+      ]
+    },
+    {
+      "sha256": "5d75e37bc8b1e2076567d36bd0284351d5b13b44950295500fe4282b65148712",
+      "modules": "asm,ltm",
+      "tasks": [
+        "sys-file/Certificate reference"
+      ]
+    },
+    {
+      "sha256": "ae77b3f82a3b59045070a72b01414dd821374de8581c9aa28364efbf4edec28e",
+      "modules": "asm,ltm",
+      "tasks": [
+        "afm/Firewall policy"
+      ]
+    },
+    {
+      "sha256": "cd2b39d8bc13a3852f9992483d3a7770ef8ddd722f4f396691d6764f8473f98b",
+      "modules": "asm,ltm",
+      "tasks": [
+        "afm/Rule list"
+      ]
+    },
+    {
+      "sha256": "aba8642002cf6849e690ec8622854f6f1425e92a37435d406491ba7e7aae1438",
+      "modules": "asm,ltm",
+      "tasks": [
+        "gtm/Data center"
+      ]
+    },
+    {
+      "sha256": "63ef8e340dc32800c16560019bf477cb047fa9e0ca1f7ef3e17bf835bb0ed56b",
+      "modules": "asm,ltm",
+      "tasks": [
+        "gtm/DNS pool"
+      ]
+    },
+    {
+      "sha256": "09b794fa04f4d5af2363d8210a4221be32856d0bf685e41a748077d8e6684370",
+      "modules": "asm,ltm",
+      "tasks": [
+        "gtm/Wide IP"
+      ]
+    },
+    {
+      "sha256": "c1024b61c15f19075c9df653155cc9cfcdc054b928bbb8c044db07ae81f4043d",
+      "modules": "asm,ltm",
+      "tasks": [
+        "ltm-dns/DNS profile"
+      ]
+    },
+    {
+      "sha256": "e90cdcd98cf3ead86d6f09c4f94338166a9a2fa8e362393c9ded149dd75fa5f6",
+      "modules": "asm,ltm",
+      "tasks": [
+        "avr/Analytics profile"
+      ]
+    },
+    {
+      "sha256": "12d26192f62579e0593fd6c3ab78317c539f9c24cc9596b717b9047d4e80c380",
+      "modules": "asm,ltm",
+      "tasks": [
+        "cgnat/LSN pool"
+      ]
+    },
+    {
+      "sha256": "9fbf5bae1fa97c7e1f76ebb498d8892a97362337fc912d94606b9c11929b08ec",
+      "modules": "asm,ltm",
+      "tasks": [
+        "pem/Enforcement policy"
+      ]
+    },
+    {
+      "sha256": "19a8183a65d287440189aeb04bf990ddbccb2d82265dc8e88b27c9382f7a5d53",
+      "modules": "asm,ltm",
+      "tasks": [
+        "fps/Protection profile"
+      ]
+    },
+    {
+      "sha256": "f7b2045e35c0631f82936ce05f0659c440df338c18b536b484cb2f725f788740",
+      "modules": "asm,ltm",
+      "tasks": [
+        "afm/DoS profile",
+        "security/DoS protection"
+      ]
+    },
+    {
+      "sha256": "8559ad6f363ac5618fff3148945483a8dc7489b99c7795261851217bfe0222ca",
+      "modules": "asm,ltm",
+      "tasks": [
+        "lc/Link"
+      ]
+    },
+    {
+      "sha256": "30527630eaeea57771f4467c5884314bfab3a59c3a619aca8824aa30b1aee89a",
+      "modules": "asm,ltm",
+      "tasks": [
+        "urldb/Category"
+      ]
+    },
+    {
+      "sha256": "7b4a62440f0576db4258f4a736458543cf1fa613e287710f1793393476bf5c91",
+      "modules": "asm,ltm",
+      "tasks": [
+        "swg/URL filter"
+      ]
+    },
+    {
+      "sha256": "e2f91297cb8f4652c371b0096832815d47bb4454c688302e055e4bf465778155",
+      "modules": "asm,ltm",
+      "tasks": [
+        "analytics/Telemetry export"
+      ]
+    },
+    {
+      "sha256": "20621c3205486d8784a48b605948491483e7badd86c4e90b5f578f48ab4c857a",
+      "modules": "asm,ltm",
+      "tasks": [
+        "urldb/Database settings"
+      ]
+    },
+    {
+      "sha256": "3b899ec6c94c086910a2f05e9e00a30157b5efc02983d053a72a3a6b11e3762c",
+      "modules": "apm,ltm",
+      "tasks": [
+        "apm/Access policy",
+        "apm/Access profile"
+      ]
+    },
+    {
+      "sha256": "b35e398a099b1ddb3bc44e65ccd6a9cbfb82a55bdec3326e238125e0e9307a90",
+      "modules": "apm,ltm",
+      "tasks": [
+        "apm/AAA server"
+      ]
+    }
+  ],
+  "rollbackVerified": false,
+  "runtimeRestorations": 0,
+  "deploymentEnabled": false
+}

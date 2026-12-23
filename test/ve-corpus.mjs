@@ -1,3 +1,4 @@
+import {mergeExamples} from '../public/merge-examples.mjs';
 import {platform as matrixplatform,platformPin} from './rc40-platform.mjs';
 import {apm38 as matrixapm38,apm38Pin} from './rc38-apm.mjs';
 import {cross as matrixcross,crossPin} from './rc36-cross.mjs';
@@ -46,6 +47,7 @@ const dnsPins={
 };
 const usesApm=selection=>selection==='rc38-apm'||selection==='access'||selection==='apm-controls';
 const provisioned=key=>{
+ if(key==='rc82-apm')return ['apm','ltm'];
  if(key==='rc41-mixed')return ['apm','asm','ltm'];
  if(key==='rc41-link')return ['asm','lc','ltm'];
  if(needsAfm(key))return ['afm','asm','gtm','ltm'];
@@ -68,6 +70,13 @@ export function dnsFixtures(){
 }
 
 export function selectCases(ltm){
+ if(ltm==='rc82-asm'||ltm==='rc82-apm'){
+  if(digest(JSON.stringify(mergeExamples))!=='374d446b815dcd99b3c6a132e394689d5601a10f093e32e66fe230b939a71d38')throw Error('Review RC82 inputs');
+  return mergeExamples.filter(r=>r.modules===provisioned(ltm).join(',')).map(({text,sha256,tasks},index)=>{
+   if(text.includes("'")||digest(text)!==sha256)throw Error('Invalid fixed declaration');
+   return {module:tasks[0],index,text,sha256};
+  });
+ }
  if(!ltm)return cases;
  if(ltm==='rc41-primary'||ltm==='rc41-mixed'||ltm==='rc41-link'){
    const link=ltm==='rc41-link',mixed=ltm==='rc41-mixed';

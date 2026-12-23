@@ -1,0 +1,127 @@
+// Read-only triage on the original Linux controller. Never open a broker,
+// read a policy or key, accept a journal override, or issue a decision.
+import assert from 'node:assert/strict';
+import {spawnSync} from 'node:child_process';
+import {lstatSync,realpathSync} from 'node:fs';
+import {fileURLToPath} from 'node:url';
+import {labJournal} from '../test/rc57-authority.mjs';
+import {pairedSummary} from '../lib/controller-summary.mjs';
+import {checks} from '../public/readiness.mjs';
+
+const denied={productionReady:false,deploymentEnabled:false,reentryAuthorized:false};
+const remedies={
+ controller:'An active or interrupted writer reservation exists. Reconcile ownership before taking any action.',
+ disposition:'Obtain one independently signed disposition covering both incidents under an exclusive writer reservation.',
+ archive:'Compare the recorded disposition with the independent archive and obtain a fresh review.',
+ pending:'Reconcile both pending scopes through the original journal. Preserve the incident history.'
+};
+
+function installation(path,type){
+ let stat;
+ try{stat=lstatSync(path)}catch(e){
+  if(e.code==='ENOENT')return 'ABSENT';
+  throw e;
+ }
+ if(realpathSync(path)!==path||stat.uid!==0)return 'INVALID_METADATA';
+ const valid=type==='socket'?stat.isSocket()&&!(stat.mode&7):
+   stat.isFile()&&stat.nlink===1&&stat.size>0&&stat.size<=4096&&!(stat.mode&0o022);
+ return valid?'PRESENT_UNVERIFIED':'INVALID_METADATA';
+}
+
+function readDiagnostic(name,args,expected){
+ const script=fileURLToPath(new URL(name,import.meta.url));
+ const result=spawnSync(process.execPath,[script,...args],{
+  env:{},encoding:'utf8',stdio:['ignore','pipe','pipe'],timeout:10000,maxBuffer:1024*1024
+ });
+ assert.equal(result.status,expected);
+ return JSON.parse(result.stdout);
+}
+
+export function assessLocal({release,summary,policy,endpoint},now=Date.now()){
+ const {at,pending,quarantined,busy,dispositions}=pairedSummary(summary,now);
+ assert.equal(release.schema,1);
+ assert.equal(release.status,'BLOCKED');
+ assert.equal(release.deploymentEnabled,false);
+ assert.equal(release.productionReady,false);
+ assert.deepEqual(release.errors,[]);
+ assert.deepEqual(release.scope.qualifiedOperations,[]);
+ const {journal,historical}=release;
+ assert.equal(journal.status,'OBSERVED');
+ assert.deepEqual([journal.pending,journal.quarantined,journal.dispositions,journal.controllerHeld],
+  [pending,quarantined,dispositions,busy]);
+ for(const n of [journal.total,journal.queued])assert.ok(Number.isSafeInteger(n)&&n>=0);
+ assert.ok(journal.total>=pending+journal.queued);
+ for(const state of [policy,endpoint])assert.ok(['ABSENT','INVALID_METADATA','PRESENT_UNVERIFIED'].includes(state));
+ const actions=new Map(checks.filter(([id])=>id!=='inventory').map(([id,,action])=>[id,action]));
+ if(busy)actions.set('controller',remedies.controller);
+ const disposition=dispositions?'archive':'disposition';
+ actions.set(disposition,remedies[disposition]);
+ actions.set('pending',remedies.pending);
+ assert.deepEqual(release.blockers.map(b=>b.id).sort(),[...actions.keys()].sort());
+ assert.ok(historical.rc73.profiles.some(profile=>profile.modules==='asm,ltm'&&
+  profile.historicalBaselineMatched===false&&profile.reason==='SOFTWARE_UPDATE_STATUS_ONLY'));
+ const ha=historical.rc52.continuity;
+ assert.equal(ha.status,'HOLD');
+ assert.equal(ha.establishedSessionsVerified,false);
+ assert.ok(Number.isSafeInteger(ha.attempts)&&Number.isSafeInteger(ha.failedAttempts)&&
+  ha.attempts>=ha.failedAttempts&&ha.failedAttempts>0);
+ const validation=[];
+ for(const [id,row] of Object.entries(historical)){
+  if(!/^rc\d+$/.test(id)||row?.validationOnly!==true||!row.recordedAt)continue;
+  assert.equal(row.rollbackVerified,false);
+  assert.equal(row.deploymentEnabled,false);
+  assert.ok(Number.isSafeInteger(row.batches)&&row.batches>0);
+  assert.equal(new Date(row.recordedAt).toISOString(),row.recordedAt);
+  assert.ok(Date.parse(row.recordedAt)<=now);
+  assert.ok(release.evidence.some(r=>r.source==='test/'+id+'-live.json'));
+  validation.push({id,recordedAt:row.recordedAt,accepted:row.batches});
+ }
+ assert.ok(validation.some(r=>r.id==='rc81'));
+ const installationIssue=busy?'CONTROLLER_HELD':
+  policy==='ABSENT'?'TRUST_POLICY_MISSING':endpoint==='ABSENT'?'BROKER_ENDPOINT_MISSING':
+  [policy,endpoint].includes('INVALID_METADATA')?'INVALID_INSTALLATION':'INDEPENDENT_BINDING_UNVERIFIED';
+ const firstAction={
+  CONTROLLER_HELD:remedies.controller,
+  TRUST_POLICY_MISSING:'Locate the independently managed public policy bound to the original archive and incident pair. Do not generate replacement identities.',
+  BROKER_ENDPOINT_MISSING:'Restore the independent approval service connection for this controller.',
+  INVALID_INSTALLATION:'Check the original policy file and broker socket types, ownership and permissions.',
+  INDEPENDENT_BINDING_UNVERIFIED:'Run the separate authenticated disposition check with the original broker. This local check cannot authenticate it.'
+ }[installationIssue];
+ const context={
+  recovery:'Both original records match the archive. Signer custody and recovery are unverified.',
+  continuity:'Recorded HA run lost '+ha.failedAttempts+' of '+ha.attempts+' attempts. Existing sessions were unverified.',
+  rollback:'Recorded validation-only transactions cannot prove restoration after a commit.',
+  historical_drift:'The recorded ASM/LTM update-status difference remains unresolved.',
+  disposition:'Neither incident has a recorded disposition.',
+  archive:'One record exists for the pair. This is not a signature audit.',
+  pending:'Two pending scopes are quarantined.',
+  controller:'The controller reports an outstanding reservation.'
+ };
+ return {schema:1,status:'HOLD',...denied,checkedAt:new Date(at).toISOString(),
+  controller:{archiveMatches:true,total:journal.total,queued:journal.queued,pending,quarantined,dispositions,busy},
+  localInstallation:{policy,endpoint,authenticated:false},firstBlocker:installationIssue,firstAction,
+  recordedValidationOnly:validation,
+  outstanding:[...actions].map(([id,action])=>({id,observation:context[id]||'No qualifying evidence in the release diagnostic.',action}))};
+}
+
+if(import.meta.main){
+ let stage='USAGE';
+ try{
+  assert.ok(process.platform==='linux'&&process.argv.length===2);
+  stage='ORIGINAL_JOURNAL';
+  const path=labJournal();
+  stage='ARCHIVE_AND_PAIR';
+  const summary=readDiagnostic('disposition-check.mjs',['--local-summary'],0);
+  stage='RELEASE_EVIDENCE';
+  const release=readDiagnostic('release-readiness.mjs',['--journal',path],1);
+  stage='INSTALLATION_METADATA';
+  const policy=installation('/etc/insight-studio/disposition.json','file');
+  const endpoint=installation('/run/insight-studio/disposition.sock','socket');
+  stage='INCONSISTENT_OR_STALE_EVIDENCE';
+  console.log(JSON.stringify(assessLocal({release,summary,policy,endpoint}),null,2));
+  process.exitCode=1;
+ }catch{
+  console.log(JSON.stringify({schema:1,status:'UNCONFIRMED',...denied,stage}));
+  process.exitCode=2;
+ }
+}

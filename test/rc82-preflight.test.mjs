@@ -1,0 +1,83 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {spawnSync} from 'node:child_process';
+import {fileURLToPath} from 'node:url';
+import {tmpdir} from 'node:os';
+import {assessLocal} from '../scripts/rc82-preflight.mjs';
+import {checks} from '../public/readiness.mjs';
+
+// No original controller, approval service, device, private archive or keys required.
+const now=Date.parse('2027-01-01T00:00:00Z');
+function sample({busy=false,dispositions=0}={}){
+ const ids=checks.map(([id])=>id).filter(id=>id!=='inventory');
+ if(busy)ids.push('controller');
+ ids.push(dispositions?'archive':'disposition','pending');
+ return {
+  policy:'ABSENT',endpoint:'ABSENT',summary:{at:now,pending:2,quarantined:2,busy,dispositions},
+  release:{schema:1,status:'BLOCKED',deploymentEnabled:false,productionReady:false,
+   scope:{qualifiedOperations:[]},errors:[],blockers:ids.map(id=>({id,action:'private'})),
+   journal:{status:'OBSERVED',total:16,pending:2,queued:0,quarantined:2,controllerHeld:busy,dispositions},
+   evidence:[{source:'test/rc81-live.json'}],
+   historical:{rc52:{continuity:{status:'HOLD',establishedSessionsVerified:false,attempts:32,failedAttempts:5}},
+    rc73:{profiles:[{modules:'asm,ltm',historicalBaselineMatched:false,reason:'SOFTWARE_UPDATE_STATUS_ONLY'}]},
+    rc81:{validationOnly:true,rollbackVerified:false,deploymentEnabled:false,batches:20,recordedAt:'2026-01-01T00:00:00.000Z'}}}
+ };
+}
+
+test('paired preflight identifies absent authority and missing proofs without exposing raw data',()=>{
+ const data=sample();
+ data.release.journal.extra='private';
+ data.summary.extra='private';
+ const report=assessLocal(data,now);
+ assert.equal(report.firstBlocker,'TRUST_POLICY_MISSING');
+ assert.equal(report.controller.archiveMatches,true);
+ assert.equal(report.controller.dispositions,0);
+ assert.deepEqual(report.recordedValidationOnly,[{id:'rc81',recordedAt:'2026-01-01T00:00:00.000Z',accepted:20}]);
+ assert.ok(report.outstanding.every(g=>g.observation&&g.action));
+ assert.deepEqual(report.outstanding.map(g=>g.id),data.release.blockers.map(g=>g.id));
+ assert.match(report.outstanding.find(g=>g.id==='continuity').observation,/5 of 32/);
+ assert.doesNotMatch(JSON.stringify(report),/private/);
+});
+
+test('installed files and a recorded decision cannot release a reservation or a quarantine',()=>{
+ for(const [policy,endpoint,busy,reason] of [
+  ['PRESENT_UNVERIFIED','ABSENT',false,'BROKER_ENDPOINT_MISSING'],
+  ['INVALID_METADATA','PRESENT_UNVERIFIED',false,'INVALID_INSTALLATION'],
+  ['PRESENT_UNVERIFIED','PRESENT_UNVERIFIED',false,'INDEPENDENT_BINDING_UNVERIFIED'],
+  ['ABSENT','ABSENT',true,'CONTROLLER_HELD']
+ ]){
+  const report=assessLocal({...sample({busy,dispositions:1}),policy,endpoint},now);
+  assert.equal(report.firstBlocker,reason);
+  assert.equal(report.status,'HOLD');
+  assert.equal(report.reentryAuthorized,false);
+  assert.equal(report.deploymentEnabled,false);
+  assert.equal(report.productionReady,false);
+  assert.equal(report.localInstallation.authenticated,false);
+  assert.ok(report.outstanding.some(g=>g.id==='archive'));
+  assert.ok(!report.outstanding.some(g=>g.id==='disposition'));
+ }
+});
+
+test('stale, contradictory, incomplete or unsupported observations fail closed',()=>{
+ for(const alter of [
+  x=>x.summary.at-=10001,x=>x.summary.at++,x=>x.summary.pending++,x=>x.summary.dispositions=2,
+  x=>x.release.journal.controllerHeld=true,x=>x.release.journal.dispositions=1,x=>x.release.journal.total=1,
+  x=>x.release.blockers.pop(),x=>x.release.errors.push({id:'invalid_snapshot'}),
+  x=>x.release.scope.qualifiedOperations.push('anything'),x=>x.release.productionReady=true,
+  x=>x.release.historical.rc81.rollbackVerified=true,x=>x.release.evidence.pop(),
+  x=>x.release.historical.rc81.recordedAt=new Date(now+1).toISOString(),x=>x.release.historical.rc73.profiles=[],
+  x=>x.release.historical.rc81.validationOnly=false,x=>x.policy='APPROVED'
+ ]){
+  const data=sample();
+  alter(data);
+  assert.throws(()=>assessLocal(data,now));
+ }
+});
+
+test('operator CLI refuses arbitrary journal paths without echoing them',()=>{
+ const script=fileURLToPath(new URL('../scripts/rc82-preflight.mjs',import.meta.url));
+ const p=spawnSync(process.execPath,[script,'--journal','private'],{encoding:'utf8',cwd:tmpdir(),timeout:10000});
+ assert.equal(p.status,2);
+ assert.equal(JSON.parse(p.stdout).stage,'USAGE');
+ assert.doesNotMatch(p.stdout+p.stderr,/private/);
+});

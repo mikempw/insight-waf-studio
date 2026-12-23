@@ -16,6 +16,10 @@ const scopes=[
  ['review-rc64','review_rc64','Read-only same-pair qualification review. Grants no device authority.','review64'],
  ['updates-rc74','updates_rc74','Read paired inventory and redacted software update log signals.','updates74'],
  ['drift-rc73','drift_rc73','Compare both archived running digests and diagnose software update status drift.','drift73'],
+ ['merge-rc82-asm','merge_rc82_asm',observe,'merge82','rc82-asm'],
+ ['merge-rc82-apm','merge_rc82_apm',observe,'merge82','rc82-apm'],
+ ['additions-rc82','additions_rc82','Validate and discard fixed MTU, certificate and TLS fixtures.','additions82'],
+ ['network-rc82','network_rc82','Validate and discard fixed route domain and static route fixtures.','network82'],
  ['profiles-rc81','profiles_rc81','Validate and discard fixed TLS and VLAN fixtures.','profiles81'],
  ['editor-rc80','editor_rc80','Validate and discard fixed offline editor batches. No user commands.','editor80'],
  ['checkpoint-rc72','checkpoint_rc72','Validate and discard restored controller checkpoints and remaining teardown.','checkpoint72'],
@@ -148,10 +152,17 @@ async function probe(){
    return (await import('./rc58-review.mjs')).review(host,pins,process.argv.slice(6,9),process.argv[9],
      operation==='contention59'?(await import('./rc59-pair.mjs')).pairTrial:undefined);
  }
- if(operation==='profiles81'||operation==='editor80'||operation==='checkpoint72'||operation==='resume72'||operation==='inverse70'||operation==='prefix60'||operation==='services63'){
+ if(operation==='additions82'||operation==='network82'||operation==='profiles81'||operation==='editor80'||operation==='checkpoint72'||operation==='resume72'||operation==='inverse70'||operation==='prefix60'||operation==='services63'){
    const socket=process.argv[6];
    if(process.argv.length!==7||!/^\/[a-zA-Z0-9_.\/-]+$/.test(socket||''))throw Error();
-   return (await import('./rc60-prefix.mjs')).prefixes(['-S',socket,'-oBatchMode=yes','-oProxyCommand=false',...args],script,['profiles81','editor80','checkpoint72','resume72','inverse70'].includes(operation)?operation:operation==='services63');
+   return (await import('./rc60-prefix.mjs')).prefixes(['-S',socket,'-oBatchMode=yes','-oProxyCommand=false',...args],script,['additions82','network82','profiles81','editor80','checkpoint72','resume72','inverse70'].includes(operation)?operation:operation==='services63');
+ }
+ if(operation==='merge82'){
+   const socket=process.argv[6];
+   if(process.argv.length!==7||!/^\/[a-zA-Z0-9_./-]+$/.test(socket||''))throw Error();
+   const {recheck}=await import('./ve-corpus.mjs');
+   const result=recheck(['-S',socket,'-oBatchMode=yes','-oProxyCommand=false',...args],selection);
+   return {...result,rollbackVerified:false,deploymentEnabled:false};
  }
  if(operation==='current54'){
    const socket=process.argv[6];
