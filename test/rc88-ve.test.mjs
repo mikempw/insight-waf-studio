@@ -36,3 +36,19 @@ test('compare both provisioning contexts and replay each generated inverse witho
   }));
  }
 });
+
+test('published VE parity totals match the accepted cases grouped by primary workflow',async()=>{
+ const {default:report}=await import('./rc88-ve-parity.json',{with:{type:'json'}});
+ assert.equal(report.scope,'VE');
+ assert.equal(report.worker,snapshot.engine);
+ assert.equal(report.freshDeviceEvidence,false);
+ assert.equal(report.deploymentEnabled,false);
+ assert.equal(report.invalidInverseBlocked,accepted.length);
+ const workflows=Object.groupBy(accepted,r=>r.sources[0][0]);
+ assert.deepEqual(Object.keys(report.workflows),Object.keys(workflows));
+ for(const [name,rows] of Object.entries(workflows)){
+  assert.deepEqual(report.workflows[name],{accepted:rows.length,
+   replayed:rows.filter(r=>r.rollback===1).length,review:rows.filter(r=>r.verdict==='REVIEW').length,
+   invalidInverseBlocked:rows.length});
+ }
+});

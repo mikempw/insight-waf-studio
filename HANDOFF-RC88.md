@@ -34,7 +34,9 @@ The first two commands return 1 while the holds are in effect. Exit code 2 requi
 
 ## Remaining review cases
 
-The historical corpus has 993 strict passes out of 1,067 cases. None of the 74 open reviews earned a strict pass. Each has a next action.
+Virtual Edition is the release scope. One vCMP case is retained only for archive integrity. Of 1,066 accepted VE configurations, 993 passed strict modeled rollback and 73 remain under review. Among these 73, RC.87 rechecked 52 with the original provisioning and 21 with a different module mix. A repeat on a different profile cannot establish equivalent behavior.
+
+In **Qualification**, choose **Show VE reviews**. Use **Check object visibility** to run **Compare module sets offline** for 16 cases with a noncredential fixture. The worker compares the original and provisioned baselines, binds the generated rollback to the test input and replays the supplied inverse. The three LDAP templates across visibility and credential reviews offer synthetic allowed, denied, restoration and revocation examples without collecting directory credentials.
 
 | Cases | Evidence still needed |
 | ---: | --- |
@@ -43,11 +45,10 @@ The historical corpus has 993 strict passes out of 1,067 cases. None of the 74 o
 | 2 | Real LDAP binds and restoration using protected secrets |
 | 17 | Usable object listings under the original module combination |
 | 7 | Three missing explicit prior values, two first-use residue checks and two already-enabled settings |
-| 1 | Physical vCMP hardware |
 
 The first 49 have historical live recovery evidence. Service behavior remains a distinct requirement. The dashboard now offers four scenarios for each of 17 unavailable readbacks and two credential cases. Selecting a scenario shows advice only. No directory password, device export or key is collected. An LDAP template still needs a controlled directory, genuine bind checks and verified restoration. Missing provisioning cannot be simulated into existence on the VEs.
 
-Three earlier conditional NTP and URL database controls remain available. Analytics additionally requires an existing stanza, all three original effective settings and the specific observed change shape. Missing or empty input remains blocked. Two SSLO cases now demonstrate how to omit an already-enabled setting. Disabling SSLO in those cases would change the baseline. Neither change addresses first-use residue. vCMP requires physical hardware.
+Three earlier conditional NTP and URL database controls remain available. Analytics additionally requires an existing stanza, all three original effective settings and the specific observed change shape. Missing or empty input remains blocked. Two SSLO cases now demonstrate how to omit an already-enabled setting. Disabling SSLO in those cases would change the baseline. Neither change addresses first-use residue.
 
 The 47 operational and WAF alternatives from RC.87 remain available. Changing a monitor, pool or WAF enforcement decision can alter behavior. Use representative traffic before relying on a correction. A merge check or transaction discard cannot prove live traffic, HA continuity or committed recovery.
 
@@ -63,11 +64,25 @@ The clean-source builds at b069c27 used Node 24.18.0, Rust 1.92.0 and Clang 18 f
 
 The first service trial used the exact profile, journal, runtime and challenge checks in the inspector. Additional defensive checks on the shape of in-memory reports and the shared observer refactor were added during the run and tested separately. Do not treat the collected receipt as an independent signature or as proof that the final executable ran on the appliances.
 
-## Installed candidate and regression record
+## Current VE installation
+
+Application commit `9e5d6e6` runs at [localhost port 8080](http://localhost:8080) in the healthy WSL container `insight-studio-rc88-ve`. The Docker image is `sha256:fdc793f926590c04ad1c7fd23857ca78a9357c8b92abf4b64dc12c0e20f9141e`. Nine served files matched source. The installed wizard completed five workflows at desktop and phone widths. The preceding RC.88 container and volume are preserved. To restore them run `sudo /home/mike/insight-rc88-ui/update-ve.sh rollback`. The VE build's data stays on its separate volume.
+
+The [offline parity report](test/rc88-ve-parity.json) groups each unique accepted case by its first workflow. To reproduce with Node 24 in WSL, use the pinned Linux binary and run the following from the checkout.
+
+```sh
+node scripts/rc88-ve-parity.mjs > /tmp/studio-ve-check.json && cmp /tmp/studio-ve-check.json test/rc88-ve-parity.json
+```
+
+The CLI and WebAssembly worker agreed on all 1,066 original decisions, 993 supplied inverse replays and 1,066 incorrect inverses. The negative control deletes an object absent from each fixture. Each engine ran 3,125 checks. These are two builds of the same Rust model. The run reused recorded appliance inputs and made no device calls.
+
+All 47 operational and WAF alternatives restored their populated synthetic baselines. Tests blocked 228 individual command omissions, 47 reversed scripts and 47 unrelated-object deletions. The four conditional platform examples require known prior settings, two nominal SSLO examples omit redundant changes and first provisioning stays blocked. The analytics stanza was absent in both live samples. The LDAP exercises validate expected outcomes using synthetic observations only. No historical review was promoted.
+
+## Previous installation and regression record
 
 The local WSL container `insight-studio-rc88` runs the application from commit `329afd6` at [localhost port 8080](http://localhost:8080). Image ID `sha256:d2150c6019a344266dbb57d31b37e283237bb4010175f2483bd641c220dcd0b0` passed readiness and Docker health checks. The nine served JavaScript and worker files checked against the repository were byte-identical. Chrome exercised publishing an application, network setup, switching pools, changing a monitor and limiting node connections at 1280 and 375 pixels on this installation. These were local exercises.
 
-The original RC.87 volume remains with its stopped container. To restore that installation run `sudo /home/mike/insight-rc88-ui/update.sh rollback` in WSL. Work made after the switch stays in the separate RC.88 volume. The five private receipts for the original and repeated pair, platform and APM checks are under `~/insight-rc88-ui/receipts` for the controller owner. They are historical after their freshness window. All three temporary multiplex sessions were closed.
+The original RC.87 volume remains with its stopped container. Only after returning to the prior RC.88 container, restore RC.87 with `sudo /home/mike/insight-rc88-ui/update.sh rollback` in WSL. Work made after the switch stays in the separate RC.88 volume. The five private receipts for the original and repeated pair, platform and APM checks are under `~/insight-rc88-ui/receipts` for the controller owner. They are historical after their freshness window. All three temporary multiplex sessions were closed.
 
 Clean builds at `c2a3abc` repeated the earlier binary hashes. They passed 477 offline Rust tests, 41 replay tests and 17 integration tests. Subsequent changes were JavaScript, evidence, browser tests and documentation. At `329afd6`, 782 ordinary Node tests passed with six privileged skips. The separate privileged suite passed 66 tests, including the skipped cases. Upgrade, isolated provider, disaster recovery, controller loss and loopback Git checks passed. Chrome covered the module catalog, merge, rollback, stale edits, approval rehearsal, 47 alternative cases, APM profile warning and 19 recovery guides across four scenarios. A passing regression test can include an expected rejection. It confers no new deployment permission.
 

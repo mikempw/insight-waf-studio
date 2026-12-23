@@ -1,0 +1,203 @@
+{
+  "scope": "VE",
+  "version": "17.5.1.6",
+  "build": "0.0.25",
+  "offline": true,
+  "freshDeviceEvidence": false,
+  "deploymentEnabled": false,
+  "engine": "873d0801429a2b4c67d701a2c04ffe11d37905d93b11af099f69d6b9842cf4d7",
+  "worker": "1fd526dae8522c013b47372b7ab92aef2e0112406d75a3388155cd23aa24b60d",
+  "inputs": "1cc4f1d1c62624121ea6a7ba71bf3ad2ca256d1a546bc5d7592ff98eb223b16e",
+  "accepted": 1066,
+  "replayed": 993,
+  "review": 73,
+  "invalidInverseBlocked": 1066,
+  "workflows": {
+    "LTM": {
+      "accepted": 679,
+      "replayed": 649,
+      "review": 30,
+      "invalidInverseBlocked": 679
+    },
+    "ASM + LTM": {
+      "accepted": 79,
+      "replayed": 77,
+      "review": 2,
+      "invalidInverseBlocked": 79
+    },
+    "APM": {
+      "accepted": 16,
+      "replayed": 10,
+      "review": 6,
+      "invalidInverseBlocked": 16
+    },
+    "DNS": {
+      "accepted": 56,
+      "replayed": 53,
+      "review": 3,
+      "invalidInverseBlocked": 56
+    },
+    "DNS + LTM": {
+      "accepted": 53,
+      "replayed": 53,
+      "review": 0,
+      "invalidInverseBlocked": 53
+    },
+    "iRules": {
+      "accepted": 2,
+      "replayed": 2,
+      "review": 0,
+      "invalidInverseBlocked": 2
+    },
+    "ANALYTICS": {
+      "accepted": 1,
+      "replayed": 0,
+      "review": 1,
+      "invalidInverseBlocked": 1
+    },
+    "URLDB": {
+      "accepted": 3,
+      "replayed": 2,
+      "review": 1,
+      "invalidInverseBlocked": 3
+    },
+    "Network": {
+      "accepted": 7,
+      "replayed": 7,
+      "review": 0,
+      "invalidInverseBlocked": 7
+    },
+    "CGNAT": {
+      "accepted": 3,
+      "replayed": 2,
+      "review": 1,
+      "invalidInverseBlocked": 3
+    },
+    "PEM": {
+      "accepted": 3,
+      "replayed": 2,
+      "review": 1,
+      "invalidInverseBlocked": 3
+    },
+    "AVR": {
+      "accepted": 3,
+      "replayed": 2,
+      "review": 1,
+      "invalidInverseBlocked": 3
+    },
+    "SSLO": {
+      "accepted": 3,
+      "replayed": 0,
+      "review": 3,
+      "invalidInverseBlocked": 3
+    },
+    "FPS": {
+      "accepted": 3,
+      "replayed": 2,
+      "review": 1,
+      "invalidInverseBlocked": 3
+    },
+    "DOS": {
+      "accepted": 3,
+      "replayed": 3,
+      "review": 0,
+      "invalidInverseBlocked": 3
+    },
+    "LC": {
+      "accepted": 3,
+      "replayed": 2,
+      "review": 1,
+      "invalidInverseBlocked": 3
+    },
+    "SWG": {
+      "accepted": 2,
+      "replayed": 0,
+      "review": 2,
+      "invalidInverseBlocked": 2
+    },
+    "SCHEDULE": {
+      "accepted": 1,
+      "replayed": 0,
+      "review": 1,
+      "invalidInverseBlocked": 1
+    },
+    "ASM + DNS + LTM": {
+      "accepted": 2,
+      "replayed": 2,
+      "review": 0,
+      "invalidInverseBlocked": 2
+    },
+    "AFM": {
+      "accepted": 22,
+      "replayed": 20,
+      "review": 2,
+      "invalidInverseBlocked": 22
+    },
+    "ASM": {
+      "accepted": 43,
+      "replayed": 27,
+      "review": 16,
+      "invalidInverseBlocked": 43
+    },
+    "AFM + LTM": {
+      "accepted": 40,
+      "replayed": 40,
+      "review": 0,
+      "invalidInverseBlocked": 40
+    },
+    "AFM + ASM + DNS + LTM": {
+      "accepted": 16,
+      "replayed": 16,
+      "review": 0,
+      "invalidInverseBlocked": 16
+    },
+    "APM + LTM": {
+      "accepted": 16,
+      "replayed": 16,
+      "review": 0,
+      "invalidInverseBlocked": 16
+    },
+    "SSL": {
+      "accepted": 1,
+      "replayed": 1,
+      "review": 0,
+      "invalidInverseBlocked": 1
+    },
+    "SYS": {
+      "accepted": 1,
+      "replayed": 0,
+      "review": 1,
+      "invalidInverseBlocked": 1
+    },
+    "HA": {
+      "accepted": 1,
+      "replayed": 1,
+      "review": 0,
+      "invalidInverseBlocked": 1
+    },
+    "AUTH": {
+      "accepted": 1,
+      "replayed": 1,
+      "review": 0,
+      "invalidInverseBlocked": 1
+    },
+    "APP": {
+      "accepted": 1,
+      "replayed": 1,
+      "review": 0,
+      "invalidInverseBlocked": 1
+    },
+    "SECURITY": {
+      "accepted": 1,
+      "replayed": 1,
+      "review": 0,
+      "invalidInverseBlocked": 1
+    },
+    "SYS-FILE": {
+      "accepted": 1,
+      "replayed": 1,
+      "review": 0,
+      "invalidInverseBlocked": 1
+    }
+  }
+}
