@@ -1,4 +1,6 @@
-# Insight BIG-IP Studio development
+# Insight BIG-IP Studio RC.55
+
+This release consolidates RC.27 through RC.54 for offline review and isolated lab validation. Start with the [WSL setup](START-HERE.md) and [qualification limits](RC52.md).
 
 **[RC.45 safety restrictions](RC45.md)** supersede earlier write instructions. Production deployment, real fleet staging, direct inactive policy writes and new live source capture are disabled. Preview, simulation, inspection and emergency cleanup remain available.
 

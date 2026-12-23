@@ -1,4 +1,4 @@
-# Insight BIG-IP Studio RC.29 · WSL lab
+# Insight BIG-IP Studio RC.55 · WSL lab
 
 **[RC.45 safety restrictions](RC45.md)** supersede earlier write instructions. Production deployment, real fleet staging, direct inactive policy writes and new live source capture are disabled. Preview, simulation, inspection and emergency cleanup remain available.
 
@@ -6,7 +6,7 @@ See [RC.29 LTM qualification](RC29.md) and [RC.28 capabilities and test findings
 
 The attended lab test on 17.5.1.6 build 0.0.25 validated a node, pool and TLS virtual server in one interactive transaction and discarded it. The Studio key-based path requires a dedicated account and verified host pin. Stop if the probe cannot establish batch isolation. The monitor walkthrough requires an existing pool. Older release descriptions describe their original scope.
 
-This is an evaluation build for Ubuntu 24.04 x86-64 in WSL2. The first goal is to compare one reversible, non-production LTM transaction against your isolated lab appliance. This release has no live appliance qualification. The packaged launcher keeps inactive imports, active deployment, controller management and fleet writes off.
+This is an evaluation build for Ubuntu 24.04 x86-64 in WSL2. The first goal is to compare one reversible, non-production LTM transaction against your isolated lab appliance. The [current lab observations](test/rc54-live.json) cover TMOS 17.5.1.6 build 0.0.25. See the [recovery limits](RC52.md) before using a sandbox. The packaged launcher keeps inactive imports, active deployment, controller management and fleet writes off.
 
 ## Start from GitHub source
 
