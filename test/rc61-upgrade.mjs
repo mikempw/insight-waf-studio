@@ -98,7 +98,7 @@ try{
  configure('admin');
  const prior=root+'/prior';
  mkdirSync(prior);
- const revision='fecab84f6b218803c49f0fad524e566230fa2206';
+ const revision=process.argv[2]==='--rc73'?'8c1e74490cefe939b22d4483d9ed06fa10baeb35':'fecab84f6b218803c49f0fad524e566230fa2206';
  execFileSync('git',['archive','-o',root+'/prior.tar',revision]);
  execFileSync('tar',['xf',root+'/prior.tar','-C',prior]);
  execFileSync('npm',['ci','--offline','--ignore-scripts','--no-fund','--no-audit'],{cwd:prior});
