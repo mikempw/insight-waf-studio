@@ -1,0 +1,108 @@
+import data from './qualification-data.mjs';
+import index from './rc88-mcpd-index.mjs';
+import {serviceFixes,generateServiceFix} from './rc88-service-fixes.mjs';
+import {moduleCases,moduleReview} from './rc88-module-draft.mjs';
+import {settingsPanel,settingsRows} from './rc88-settings-draft.mjs';
+import {modeledBaseline} from './merge-generator.mjs';
+
+const digest=async text=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(text))),
+ b=>b.toString(16).padStart(2,'0')).join('');
+const title=modules=>modules.toUpperCase().split(',').join(' + ');
+export async function reviewOptions(){
+ const modules=new Map(moduleCases().map(item=>[item.source,item]));
+ const settings=new Map(settingsRows.map(item=>[item.id,item]));
+ const services=new Map(await Promise.all(serviceFixes.map(async f=>
+  [f.modules+'/'+await digest(generateServiceFix(f.index).original),f])));
+ const entries=[];
+ for(const [,,,hash,,template,native,strict,,,,i] of index.rows){
+  if(native!=='ACCEPTED'||strict!=='REVIEW')continue;
+  const row=data.rows[i],source=row.sources[0][1],profile=row.modules;
+  const service=services.get(profile+'/'+hash),module=modules.get(source),setting=settings.get(source);
+  if([service,module,setting].filter(Boolean).length!==1||!!module?.template!==template||
+   (service||module||setting).modules!==profile)throw Error('Mismatched review source.');
+  const group=service?'Service changes':setting?'Current settings':template?'Directory credentials':'Module dependencies';
+  const label=(service?.label||setting?.name||module?.family)+' · '+title(profile)+' · '+source;
+  entries.push({source,hash,row,profile,service,module,setting,group,label,template});
+ }
+ if(entries.length!==73||new Set(entries.map(r=>r.source)).size!==entries.length)
+  throw Error('Review list incomplete.');
+ return entries;
+}
+
+function element(type,value){
+ const node=document.createElement(type);
+ if(value!==undefined)node.textContent=value;
+ return node;
+}
+function action(label,fn){
+ const button=element('button',label);
+ button.type='button';button.onclick=fn;return button;
+}
+export async function mountReviews(root,{inspect,apply,pending}){
+ const entries=await reviewOptions();
+ const label=element('label','Choose a configuration'),menu=element('select'),body=element('div');
+ menu.id='vReviewChoice';label.append(menu);
+ for(const group of ['Service changes','Module dependencies','Directory credentials','Current settings']){
+  const options=element('optgroup'),items=entries.filter(e=>e.group===group);
+  options.label=group+' ('+items.length+')';
+  for(const entry of items)options.append(new Option(entry.label,entry.source));
+  menu.append(options);
+ }
+ const drafts=new Map();
+ function render(){
+  const entry=entries.find(e=>e.source===menu.value);
+  if(!entry)return;
+  if(drafts.has(entry.source)){body.replaceChildren(drafts.get(entry.source));return}
+  const {source,row,profile,service,setting}=entry;
+  const view=element('div');
+  drafts.set(source,view);body.replaceChildren(view);
+  view.append(element('p','Original profile · '+title(profile)+' · TMOS '+row.version+' build '+row.build),
+   element('p',entry.template?'Only a temporary LDAP template was tested.':'The lab accepted this declaration. The original recovery check is still open.'));
+  if(setting){
+   view.append(element('pre',setting.change),settingsPanel(row));return;
+  }
+  if(service){
+   const fields={},box=element('details'),notice=element('p');
+   notice.setAttribute('role','status');
+   box.append(element('summary','Customize the example'));
+   for(const [key,name,value] of [['prefix','Name prefix','qa'],['first','First node','192.0.2.81'],
+    ['second','Second node','192.0.2.82'],['vip','Virtual server','198.51.100.91']]){
+    if(key!=='prefix'&&!generateServiceFix(service.index).original.includes(value))continue;
+    const input=element('input'),field=element('label',name);
+    fields[key]=input;input.value=value;input.autocomplete='off';input.oninput=()=>{notice.textContent='';pending()};
+    field.append(input);box.append(field);
+   }
+   const load=async corrected=>{
+    try{
+     const draft=generateServiceFix(service.index,Object.fromEntries(Object.entries(fields).map(([k,v])=>[k,v.value])));
+     await apply(profile,modeledBaseline(profile),corrected?draft.corrected:draft.original);
+    }catch(e){notice.textContent=e.message}
+   };
+   view.append(element('p',service.reason),element('pre','Original  '+service.before+'\nProposed  '+service.after),
+    element('p','The alternative changes behavior. Review the difference before using it.'),box,
+    action('Check original',()=>load(false)),action('Check alternative',()=>load(true)),notice);
+   return;
+  }
+  const result=element('div');
+  result.setAttribute('aria-live','polite');
+  const verify=action(entry.template?'Check credential recovery requirements':'Check provisioned alternative',async()=>{
+   verify.disabled=true;result.replaceChildren(element('p','Checking locally…'));
+   try{
+    const draft=await moduleReview(source,inspect);
+    if(!draft)throw Error();
+    const list=element('ul');
+    for(const step of draft.required)list.append(element('li',step));
+    result.replaceChildren(element('p',draft.message),list);
+    if(draft.alternative){
+     const {modules,base,change}=draft.alternative;
+     result.append(action('Open '+title(modules)+' example',()=>apply(modules,base,change)));
+    }
+   }catch{result.replaceChildren(element('p','The local checks could not establish a safe example. Keep this input on hold.'))}
+   finally{verify.disabled=false}
+  });
+  view.append(verify,result);
+ }
+ menu.onchange=render;
+ root.replaceChildren(label,body);
+ render();
+}

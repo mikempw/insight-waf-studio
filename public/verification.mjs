@@ -24,7 +24,7 @@ function inspect(mode,base,change,target=''){
       else resolve(r);
     }
     worker.onmessage=e=>finish(e.data);worker.onerror=()=>finish(null);
-    worker.postMessage({mode,base,change,target,network:'',strict:mode===7||mode===1});
+    worker.postMessage({mode,base,change,target,network:'',strict:mode===7||mode===1||mode===9});
   });
 }
 export function verification({$,work,api,secured,host,download}){
@@ -63,6 +63,7 @@ export function verification({$,work,api,secured,host,download}){
   const state=()=>work.state();
   function lock(value){
     busy=value;
+    $('vReviewDrafts').inert=value;
     for(const id of ['vInspect','vUseLab','vLabProfile','vExample','vTryExample','vTryFix','vGenerate','vKind','vPrefix','vFirst','vSecond','vVip','vFile','vBatch','vMergeFile','vMerge','vFormat','vSample','vRecorded','vRun','vClear','verifyClose','vReturn'])$(id).disabled=value;
     $('vIP').disabled=value;format();
     enableSend();
@@ -90,7 +91,8 @@ export function verification({$,work,api,secured,host,download}){
     $('vPendingMerge').hidden=!kind;
     if(!kind)return;
     invalidate();
-    text('vPendingNote',kind==='profile'?
+    text('vPendingNote',kind==='review'?
+      'Your review edits are pending. Choose Check original or Check alternative to update the editor.':kind==='profile'?
       'The selected profile has not been applied. Choose Use this baseline before verifying.':
       'Your generator edits have not changed the proposal. Choose Generate and verify offline to apply them.');
   }
@@ -451,6 +453,26 @@ export function verification({$,work,api,secured,host,download}){
       useLab(profile,modeledBaseline(profile),$('vMerge').value);
       $('vMerge').focus();
     }catch{text('vInputError','Unable to load this modeled baseline.')}
+  };
+  let reviewLoading=false;
+  $('vReviewEditor').ontoggle=async()=>{
+    const root=$('vReviewDrafts');
+    if(!$('vReviewEditor').open||reviewLoading||root.querySelector('select'))return;
+    reviewLoading=true;
+    root.textContent='Loading review examples…';
+    try{
+      const {mountReviews}=await import('./rc88-review-editor.mjs');
+      await mountReviews(root,{
+        pending:()=>pendingMerge('review'),
+        inspect:data=>inspect(data.mode,data.base,data.change,data.target),
+        apply:async(profile,baseline,proposal)=>{
+          if(busy||reading||!merging())return;
+          if((base||commands.value||$('vMerge').value)&&!confirm('Replace current inputs with this modeled baseline and proposal?'))return;
+          useLab(profile,baseline,proposal);await run();
+        }
+      });
+    }catch{root.textContent='Unable to load the offline examples. Reopen this section to retry.'}
+    finally{reviewLoading=false}
   };
   $('vExamples').ontoggle=async()=>{
     if(!$('vExamples').open||$('vExample').options.length)return;

@@ -1,0 +1,192 @@
+"""Exercise RC.88 review paths in offline Chrome with the bundled WASM worker."""
+import os
+from collections import Counter
+from http.server import ThreadingHTTPServer
+from pathlib import Path
+from runpy import run_path
+from threading import Thread
+
+from playwright.sync_api import expect, sync_playwright
+
+Assets = run_path(str(Path(__file__).with_name('rc88-generator-browser.py')))['Assets']
+
+
+def exercise(browser, origin, width):
+    page = browser.new_page(viewport={'width': width, 'height': 850}, service_workers='block')
+    page.set_default_timeout(8000)
+    errors, workers, prompts = [], [], []
+    page.on('pageerror', lambda error: errors.append(str(error)))
+    page.on('worker', lambda worker: workers.append(worker.url))
+    page.on('response', lambda r: errors.append(r.url) if r.status >= 400 else None)
+    allow = True
+
+    def local_only(route):
+        if route.request.method == 'GET' and route.request.url.startswith(origin):
+            return route.continue_()
+        errors.append(route.request.url)
+        route.abort()
+
+    def confirm(dialog):
+        prompts.append(dialog.type)
+        if allow and dialog.type == 'confirm':
+            dialog.accept()
+        else:
+            dialog.dismiss()
+
+    page.route('**/*', local_only)
+    page.on('dialog', confirm)
+    page.goto(origin)
+    at = page.locator
+    config = at('[data-v=vConfig]')
+    panel = at('#vReviewEditor')
+    root = at('#vReviewDrafts')
+    menu = at('#vReviewChoice')
+    editor = at('#vMerge')
+    items = at('#vItems')
+    at('#vFormat').select_option('merge')
+    panel.locator('summary').first.click()
+    expect(menu.locator('option')).to_have_count(73)
+    groups = menu.locator('optgroup').evaluate_all('groups => groups.map(g => g.label)')
+    assert groups == ['Service changes (47)', 'Module dependencies (16)',
+                      'Directory credentials (3)', 'Current settings (7)'], groups
+    records = page.evaluate("""async()=>{
+      const {reviewOptions}=await import('/rc88-review-editor.mjs');
+      const {generateServiceFix}=await import('/rc88-service-fixes.mjs');
+      const result={};
+      for(const e of await reviewOptions()){
+        const fix=e.service?generateServiceFix(e.service.index):null;
+        result[e.source]={group:e.group,profile:e.profile,template:e.template,
+          fix,setting:e.setting,base:e.row.platformExample?.base,
+          control:e.row.recoveryControl?.example,modules:e.row.recoveryControl?.modules};
+      }
+      return result;
+    }""")
+    sources = menu.locator('option').evaluate_all('options=>options.map(o=>o.value)')
+    assert len(set(sources)) == 73 and set(sources) == set(records)
+    counts = Counter()
+
+    def button(label):
+        return root.get_by_role('button', name=label, exact=True)
+
+    def verify(action, proposal, profile, held=False, archived=True):
+        before = len(workers)
+        action.click()
+        expect(at('#vReview')).to_be_visible()
+        expect(at('#vRun')).to_be_enabled()
+        assert origin + 'offline-worker.js' in workers[before:], source
+        expect(editor).to_have_value(proposal)
+        expect(at('#vBaseline')).to_contain_text(profile.upper().replace(',', ' + '))
+        expect(at('#vSend')).to_be_disabled()
+        expect(at('#vNative')).to_have_text('Not run')
+        expect(at('#vTx')).to_have_text('REVIEW' if held else 'PASS')
+        expect(at('#vBack')).to_have_text('Blocked' if held else 'Verified')
+        if archived:
+            expect(items).to_contain_text('Accepted by the lab VE')
+        else:
+            expect(items).not_to_contain_text('Accepted by the lab VE')
+        if held:
+            expect(at('#vState')).to_have_text('Change blocked')
+            expect(at('#vSaveUndo')).to_be_disabled()
+            expect(at('#vDownloadConf')).to_be_disabled()
+        else:
+            expect(at('#vSaveUndo')).to_be_enabled()
+            expect(at('#vDownloadConf')).to_be_enabled()
+        config.click()
+        expect(menu).to_have_value(source)
+
+    mobile = {sources[0], sources[46], sources[47], sources[62], sources[63],
+              've-verdicts #10', 've-verdicts #57', 've-enabled #25'}
+    for source in sources:
+        if width < 600 and source not in mobile:
+            continue
+        record = records[source]
+        menu.select_option(source)
+        expect(root).to_contain_text('Original profile')
+        assert panel.evaluate('d=>d.scrollWidth<=d.clientWidth+1'), (width, source)
+        counts[record['group']] += 1
+        if record['fix']:
+            fix = record['fix']
+            expect(root).to_contain_text(fix['reason'])
+            verify(button('Check original'), fix['original'], record['profile'], held=True)
+            verify(button('Check alternative'), fix['corrected'], record['profile'])
+        elif record.get('setting'):
+            row = record['setting']
+            root.locator('summary').click()
+            expect(root).to_contain_text(row['scope'])
+            if not row['prior']:
+                expect(root.locator('textarea')).to_have_count(0)
+                expect(root.locator('button')).to_have_count(0)
+                continue
+            entry = root.locator('textarea')
+            output = root.locator('[aria-live]')
+            check = button('Check setting and inverse')
+            entry.fill(record['base'])
+            check.click()
+            expect(output).to_contain_text('Change blocked')
+            before = len(workers)
+            entry.fill(record['base'] + row['prior'])
+            check.click()
+            if row['kind'] == 'sslo':
+                expect(output).to_contain_text('Omit this setting')
+                expect(output.locator('pre')).to_have_count(0)
+            else:
+                expect(output).to_contain_text('Modeled setting restored')
+                expect(output.locator('pre')).to_have_count(2)
+                expect(output.locator('pre').last).to_contain_text('modify ' + row['name'])
+            assert origin + 'offline-worker.js' in workers[before:], source
+            entry.fill('')
+            expect(output).to_be_empty()
+        elif record['template']:
+            button('Check credential recovery requirements').click()
+            expect(root).to_contain_text('cannot recover the original credential')
+            expect(root.locator('input,textarea')).to_have_count(0)
+            expect(root.locator('button')).to_have_count(1)
+            expect(root.locator('li')).to_have_count(4)
+        else:
+            before = len(workers)
+            button('Check provisioned alternative').click()
+            expect(root).to_contain_text('still lacks verified recovery')
+            assert len(workers) >= before + 3, (source, workers[before:])
+            profile = record['modules']
+            verify(root.get_by_role('button', name='Open '), record['control']['change'], profile,
+                   archived=profile != 'apm,asm,ltm,swg')
+        assert not errors, (source, errors)
+
+    # A custom template is a new model run and never inherits the lab verdict.
+    source = sources[0]
+    menu.select_option(source)
+    root.locator('summary').click()
+    name = root.get_by_label('Name prefix')
+    name.fill('no/path')
+    button('Check alternative').click()
+    expect(root.locator('[role=status]')).to_contain_text('prefix')
+    name.fill('shop')
+    menu.select_option(sources[1])
+    menu.select_option(source)
+    expect(name).to_have_value('shop')
+    old = editor.input_value()
+    allow = False
+    before = len(prompts)
+    button('Check alternative').click()
+    assert prompts[before:] == ['confirm']
+    expect(editor).to_have_value(old)
+    allow = True
+    fix = records[source]['fix']
+    verify(button('Check alternative'), fix['corrected'].replace('qa_', 'shop_'),
+           records[source]['profile'], archived=False)
+    assert set(prompts) == {'confirm'} and not errors, errors
+    assert sum(counts.values()) == (73 if width >= 600 else len(mobile)), counts
+    page.close()
+    print(f'{width}px passed {dict(counts)} and changed draft isolation', flush=True)
+
+
+if __name__ == '__main__':
+    with ThreadingHTTPServer(('127.0.0.1', 0), Assets) as server, sync_playwright() as pw:
+        Thread(target=server.serve_forever, daemon=True).start()
+        try:
+            browser = pw.chromium.launch(executable_path=os.environ['BROWSER'])
+            for width in (375, 1280):
+                exercise(browser, f'http://127.0.0.1:{server.server_port}/', width)
+            browser.close()
+        finally:
+            server.shutdown()
