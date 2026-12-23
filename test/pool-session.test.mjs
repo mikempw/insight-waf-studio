@@ -8,7 +8,7 @@ const plan={requestId:'pool-test',author:'maker',target:'ve-test',operation:'ltm
  version:'17.5.1.6',build:'0.0.25',ha:'Standalone',probeCount:2,
  baseline:'1'.repeat(64),expected:'2'.repeat(64),profile:'3'.repeat(64),postProfile:'4'.repeat(64),
  proposal:'5'.repeat(64),inverse:'6'.repeat(64),servicePlan:'7'.repeat(64),adapter:'8'.repeat(64)};
-function setup(t,mode){
+function setup(t,mode,wrap=(_,result)=>result){
  const clock=()=>500;
  const journal=openJournal(':memory:',{clock});
  t.after(()=>journal.close());
@@ -22,27 +22,27 @@ function setup(t,mode){
  const session=poolSession(plan,{
   async inspect(){
    calls.push('inspect');
-   return {running:edited?plan.expected:plan.baseline,
+   return wrap(edited?'editedInspect':'inspect',{running:edited?plan.expected:plan.baseline,
     profile:edited&&mode!=='drift'?plan.postProfile:plan.profile,ha:'Standalone',
-    active:true,ready:true,settled:!(edited&&mode==='unsettled'),version:plan.version,build:plan.build};
+    active:true,ready:true,settled:!(edited&&mode==='unsettled'),version:plan.version,build:plan.build});
   },
   async probe(phase){
    calls.push(phase);
    if(mode==='unavailable'&&phase==='changed')throw Error('private transport error');
    const ok=mode!==phase;
-   return {status:ok?'PASS':'FAIL',servicePlan:plan.servicePlan,required:2,passed:ok?2:1,failedAttempts:ok?0:1};
+   return wrap(phase,{status:ok?'PASS':'FAIL',servicePlan:plan.servicePlan,required:2,passed:ok?2:1,failedAttempts:ok?0:1});
   },
   async apply(expected,change){
    calls.push(['apply',expected,change]);
    edited=mode!=='rejected';
    if(mode==='lost')throw Error('private transport error');
-   return {status:edited?'CONFIRMED':'REJECTED'};
+   return wrap('apply',{status:edited?'CONFIRMED':'REJECTED'});
   },
   async inverse(expected,change){
    calls.push(['inverse',expected,change]);
    edited=false;
    if(mode==='lostInverse')throw Error('private transport error');
-   return {status:'CONFIRMED'};
+   return wrap('inverse',{status:'CONFIRMED'});
   }
  },{journal});
  return {plan,journal,session,receipt,clock,calls};
@@ -93,4 +93,49 @@ test('only exact scoped tool inputs reach transport, including the approved inve
  await send('inspect',6);
  await assert.rejects(send('inverse',7,edit));
  assert.deepEqual(calls.filter(Array.isArray),[['apply',plan.baseline,plan.proposal]]);
+});
+test('only plain, complete transport evidence can start a rehearsal',async t=>{
+ let reads=0;
+ for(const alter of [
+  row=>({...row,error:'conflicting'}),
+  row=>({...row,phase:'restored'}),
+  row=>({...row,[Symbol('error')]:true}),
+  row=>Object.defineProperty(row,'failedAttempts',{enumerable:false}),
+  row=>Object.defineProperty(row,'status',{get(){reads++;return 'PASS'}}),
+  row=>Object.assign(Object.create(null),row),
+  row=>Object.assign(Object.create({status:'FAIL'}),row),
+  row=>new Proxy(row,{}),
+  row=>{delete row.passed;return row}
+ ]){
+  const job=setup(t,null,(phase,row)=>phase==='baseline'?alter(row):row);
+  assert.equal((await rehearse(job)).status,'CANCELLED');
+  assert.deepEqual(job.calls,['baseline']);
+ }
+ assert.equal(reads,0);
+});
+test('conflicting evidence never reports success and ambiguous writes are reconciled once',async t=>{
+ for(const [phase,status,writes] of [
+  ['inspect','CANCELLED',[]],
+  ['apply','RECOVERED_FAILURE',['apply','inverse']],
+  ['editedInspect','QUARANTINED',['apply']],
+  ['changed','RECOVERED_FAILURE',['apply','inverse']],
+  ['inverse','RECOVERED_FAILURE',['apply','inverse']],
+  ['restored','QUARANTINED',['apply','inverse']]
+ ]){
+  const job=setup(t,null,(name,row)=>name===phase?{...row,isError:true}:row);
+  const result=await rehearse(job);
+  assert.equal(result.status,status,phase);
+  assert.equal(result.deploymentEnabled,false);
+  assert.deepEqual(job.calls.filter(Array.isArray).map(e=>e[0]),writes);
+  if(phase==='apply'){
+   assert.deepEqual(job.calls.map(c=>Array.isArray(c)?c[0]:c),
+    ['baseline','inspect','apply','inspect','inspect','inverse','inspect','restored','inspect']);
+  }
+ }
+});
+test('plain frozen responses may include the matching ticket and identity',async t=>{
+ let seq=0;
+ const job=setup(t,null,(_,row)=>Object.freeze({...row,scope:job.session.scope,seq:++seq,
+  target:plan.target,adapter:plan.adapter}));
+ assert.equal((await rehearse(job)).status,'REHEARSED');
 });
