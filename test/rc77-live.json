@@ -1,0 +1,18 @@
+{
+  "recordedAt": "2026-12-23T13:26:04.319Z",
+  "version": "17.5.1.6",
+  "build": "0.0.25",
+  "profiles": [
+    "asm,ltm",
+    "apm,ltm"
+  ],
+  "validationOnly": true,
+  "batches": 176,
+  "uniqueInputs": 81,
+  "independentInverse": 32,
+  "cleanup": 96,
+  "service": 48,
+  "negativeControls": 8,
+  "rollbackVerified": false,
+  "deploymentEnabled": false
+}

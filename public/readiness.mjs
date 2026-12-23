@@ -1,6 +1,25 @@
 // Public release evidence only. Keep device identifiers and private journal data out of this bundle.
+// The operator snapshot is populated from the locally captured fixed suites.
+export const run={
+  "recordedAt": "2026-12-23T13:26:04.319Z",
+  "version": "17.5.1.6",
+  "build": "0.0.25",
+  "profiles": [
+    "asm,ltm",
+    "apm,ltm"
+  ],
+  "validationOnly": true,
+  "batches": 176,
+  "uniqueInputs": 81,
+  "independentInverse": 32,
+  "cleanup": 96,
+  "service": 48,
+  "negativeControls": 8,
+  "rollbackVerified": false,
+  "deploymentEnabled": false
+};
 export const snapshot={
- release:'RC.73',status:'BLOCKED',deploymentEnabled:false,version:'17.5.1.6',build:'0.0.25',
+ release:'RC.77',status:'BLOCKED',deploymentEnabled:false,version:'17.5.1.6',build:'0.0.25',
  quarantines:2,dispositions:0,acceptedBatches:96,currentRuntimeRestorations:0,
  failedAttempts:5,attempts:32,establishedSessionsVerified:false,
  profiles:[
@@ -44,9 +63,22 @@ function render(dialog){
  const body=element('div',null,'rr-body');
  const intro=element('div',null,'rr-hold');
  const label=element('strong','Production deployment blocked');
- const summary=element('p',s.release+' snapshot for TMOS '+s.version+' build '+s.build+'. This offline report shows recorded lab results. It does not check current device or controller state.');
+ const summary=element('p','You can plan and verify changes offline. Device writes remain disabled. '+s.release+
+  ' shows recorded results for TMOS '+s.version+' build '+s.build+'. No live connection is made when you open this report.');
  summary.id='readinessSummary';
  intro.append(label,summary);
+ const results=element('section',null,'rr-results');
+ if(run){
+  results.append(element('h3','MCPD validation ? '+run.recordedAt.slice(0,10)+' UTC'));
+  const totals=element('div',null,'rr-totals');
+  for(const [count,caption] of [[run.uniqueInputs,'Distinct batches'],[run.batches,'Accepted checks'],[run.negativeControls,'Expected rejections']]){
+   const metric=element('div');
+   metric.append(element('strong',String(count)),element('span',caption));
+   totals.append(metric);
+  }
+  results.append(totals,element('p','Both VEs tested the same inputs. Some cleanup sequences repeat. MCPD discarded the transactions before commit.'),
+   element('p','Each run checked the same known VLAN error (01070061). The corrected batches used automatic tag allocation.'));
+ }
  const profiles=element('div',null,'rr-profiles');
  s.profiles.forEach((profile,i)=>{
   const card=element('div',null,'rr-card');
@@ -61,9 +93,12 @@ function render(dialog){
  });
  const evidence=element('ul',null,'rr-evidence');
  for(const [name,detail] of [
-  ['Incident review',s.quarantines+' quarantines and '+s.dispositions+' signed dispositions were recorded in RC.65. Both require independent review.'],
-  ['Rollback',s.acceptedBatches+' cleanup batches passed MCPD validation in RC.72. The tests discarded all changes before commit. Runtime rollback remains unverified.'],
-  ['Failover',s.failedAttempts+' of '+s.attempts+' requests failed in RC.52. Both peers briefly reported active. Established connections were unverified.']
+  ['1. Recovery',s.quarantines+' quarantines and '+s.dispositions+' signed dispositions were recorded. Independent approval and a live recovery drill are outstanding.'],
+  ['2. Rollback',(run?run.cleanup:s.acceptedBatches)+' cleanup batches passed validation. Restoring an applied configuration and its traffic remains unproven.'],
+  ['3. Failover',s.failedAttempts+' of '+s.attempts+' requests failed in RC.52. Both peers briefly reported active. Established connections were unverified.'],
+  ['4. Modules',run?'The tests covered IPv4 and IPv6 HTTP and TLS services. These results do not qualify every object in the catalog.':'No current service run is attached.'],
+  ['5. Access and Git','Session revocation and Git drift checks were exercised locally. Customer identity and hosted branch protections require separate tests.'],
+  ['6. Release','No operation is approved for production. Independent execution and security reviews are still required.']
  ]){
   const item=element('li');
   item.append(element('strong',name),element('span',detail));
@@ -79,7 +114,7 @@ function render(dialog){
   list.append(item);
  }
  details.append(list);
- body.append(intro,element('h3','Recorded lab inventory'),profiles,
+ body.append(intro,results,element('h3','Recorded lab inventory'),profiles,
   element('h3','Evidence behind the hold'),evidence,details);
  dialog.setAttribute('aria-labelledby',title.id);
  dialog.setAttribute('aria-describedby',summary.id);

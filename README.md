@@ -1,4 +1,4 @@
-# Insight BIG-IP Studio RC.73
+# Insight BIG-IP Studio RC.77
 
 ## Choose a task
 
@@ -9,7 +9,11 @@ Review the generated objects and select **Verify against a configuration** to lo
 Select **Customize in advanced mode** to edit the generated objects, add modules, plan targets or configure Git. Plan-only tasks remain blocked. Closing the wizard retains entries in the current page until cleared or reloaded. Keep WAF policy creation, comparison and testing in the **WAF policies** section.
 
 
-[RC.73 drift diagnosis](RC73.md) compares raw appliance state with the incident archive and checks resolver presence. This inspection cannot release a hold.
+[RC.77 local qualification](RC77.md) covers transaction evidence, session revocation, HA traffic and the remaining production holds. The local app stays in preview mode.
+
+[RC.76 approval provider](RC76.md) and [RC.75 broker](RC75.md) have been exercised with disposable identities. No live custodians were enrolled.
+
+[RC.74 log comparison](RC74.md) and [RC.73 drift diagnosis](RC73.md) compares raw appliance state with the incident archive and checks resolver presence. This inspection cannot release a hold.
 
 [RC.72 rollback checks](RC72.md) compare intermediate service states and both cleanup orders. The wizard and trusted comparison reject conflicting recovery evidence. Live recovery remains blocked.
 
