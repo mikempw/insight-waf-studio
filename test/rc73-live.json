@@ -1,0 +1,26 @@
+{
+  "result": "OBSERVED",
+  "purpose": "diagnose-drift",
+  "version": "17.5.1.6",
+  "build": "0.0.25",
+  "profiles": [
+    {
+      "modules": "asm,ltm",
+      "historicalBaselineMatched": false,
+      "reason": "SOFTWARE_UPDATE_STATUS_ONLY",
+      "resolvers": "NONE"
+    },
+    {
+      "modules": "apm,ltm",
+      "historicalBaselineMatched": true,
+      "reason": "RAW_MATCH",
+      "resolvers": "PRESENT"
+    }
+  ],
+  "unchanged": true,
+  "quarantines": 2,
+  "status": "HOLD",
+  "historicalRecoveryVerified": false,
+  "reentryAuthorized": false,
+  "deploymentEnabled": false
+}

@@ -1,4 +1,6 @@
-# Insight BIG-IP Studio RC.72
+# Insight BIG-IP Studio RC.73
+
+[RC.73 drift diagnosis](RC73.md) compares raw appliance state with the incident archive and checks resolver presence. This inspection cannot release a hold.
 
 [RC.72 rollback checks](RC72.md) compare intermediate service states and both cleanup orders. The wizard and trusted comparison reject conflicting recovery evidence. Live recovery remains blocked.
 
