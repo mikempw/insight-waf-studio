@@ -39,6 +39,7 @@ function action(label,fn){
  button.type='button';button.onclick=fn;return button;
 }
 export async function mountReviews(root,{inspect,apply,pending}){
+ const {pairedHistory}=await import('./rc88-paired.mjs');
  const entries=await reviewOptions();
  const label=element('label','Choose a configuration'),menu=element('select'),body=element('div');
  menu.id='vReviewChoice';label.append(menu);
@@ -58,6 +59,19 @@ export async function mountReviews(root,{inspect,apply,pending}){
   drafts.set(source,view);body.replaceChildren(view);
   view.append(element('p','Original profile · '+title(profile)+' · TMOS '+row.version+' build '+row.build),
    element('p',entry.template?'Only a temporary LDAP template was tested.':'The lab accepted this declaration. The original recovery check is still open.'));
+  const history=pairedHistory(entry.hash,row);
+  if(history){
+   const panel=element('details');
+   panel.className='reviewPair';
+   panel.append(element('summary','Both VE results · '+history.recordedAt.slice(0,10)));
+   for(const r of history.results){
+    const native=r.native.replaceAll('_',' ')+(r.codes.length?' ('+r.codes.join(', ')+')':'');
+    panel.append(element('p',title(r.modules)+(r.originalProfile?' · original profile':' · different profile')+
+     ' · '+(r.template?'temporary template':'declaration')+' · '+native+' · offline model '+r.strict));
+   }
+   panel.append(element('p','Validation only. A module may accept a declaration while inactive. These checks do not prove service behavior or live rollback.'));
+   view.append(panel);
+  }
   if(setting){
    view.append(element('pre',setting.change),settingsPanel(row));return;
   }

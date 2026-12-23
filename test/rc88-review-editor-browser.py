@@ -102,6 +102,14 @@ def exercise(browser, origin, width):
         record = records[source]
         menu.select_option(source)
         expect(root).to_contain_text('Original profile')
+        paired = root.locator('.reviewPair')
+        expect(paired).to_have_count(1)
+        paired.locator('summary').click()
+        expect(paired).to_contain_text('ASM + LTM')
+        expect(paired).to_contain_text('APM + LTM')
+        expect(paired).to_contain_text('Validation only')
+        expect(paired.locator('p')).to_have_count(3)
+        paired.locator('summary').click()
         assert panel.evaluate('d=>d.scrollWidth<=d.clientWidth+1'), (width, source)
         counts[record['group']] += 1
         if record['fix']:
@@ -111,7 +119,7 @@ def exercise(browser, origin, width):
             verify(button('Check alternative'), fix['corrected'], record['profile'])
         elif record.get('setting'):
             row = record['setting']
-            root.locator('summary').click()
+            root.get_by_text('Check your current setting offline', exact=True).click()
             expect(root).to_contain_text(row['scope'])
             if not row['prior']:
                 expect(root.locator('textarea')).to_have_count(0)
@@ -155,7 +163,7 @@ def exercise(browser, origin, width):
     # A custom template is a new model run and never inherits the lab verdict.
     source = sources[0]
     menu.select_option(source)
-    root.locator('summary').click()
+    root.get_by_text('Customize the example', exact=True).click()
     name = root.get_by_label('Name prefix')
     name.fill('no/path')
     button('Check alternative').click()

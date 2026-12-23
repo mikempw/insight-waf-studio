@@ -1,5 +1,24 @@
 # RC.88 offline generation and MCPD comparison
 
+## Paired validation of all 73 review entries
+
+Open **Change verification → Configuration → Configuration merge (.conf) → Work through a configuration that needs review**. Choose a case and expand **Both VE results**. The [case ledger](RC88-REVIEW-RESULTS.md) also lists every original profile, both outcomes and the proposed offline action.
+
+Both BIG-IP VEs evaluated the same 100 inputs on 23 December 2026. Each accepted all 67 distinct inputs behind the 73 review entries, 22 distinct service alternatives and five additional corrections. Each rejected the same six negative controls with the expected MCPD codes. The [recorded paired run](test/rc88-cross-live.json) used validation-only merges, fresh temporary values for one LDAP template and unchanged-state checks. No changes were applied.
+
+| Profile | Accepted by VE | Rejected by MCPD | Strict offline pass | Offline failure | Offline review |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| ASM + LTM | 94 | 6 | 27 | 6 | 67 |
+| APM + LTM | 94 | 6 | 31 | 6 | 63 |
+
+Both Rust and WASM reproduced the 200 precomputed decisions. All 70 decisive predictions agreed with the observed result. The remaining 130 cases were held for review. A lookup of an already observed declaration is separate from a prediction on an unseen input. Twenty-one review entries lacked their original module mix on either VE. Neither accepting a declaration while its module is inactive nor testing a template demonstrates a working service.
+
+* For 47 service entries compare the original against an alternative. Both original and changed examples are available. Changing the defaults creates a fresh model run without inherited appliance credit.
+* For 16 module dependencies check the inverse on a different provisioned model. Three credential cases show the required binding and recovery evidence without collecting a password.
+* For four settings provide an exact current excerpt to check the inverse. Two SSLO cases support omission when nominal provisioning is confirmed. The remaining SSLO case blocks first use because removing the setting did not restore the initial state in the recorded exercise.
+
+The original review flags continue to represent strict recovery requirements. None of these comparisons enables deployment.
+
 ## Use the editor
 
 Open **Change verification → Configuration → Configuration merge (.conf)**. Use **Build an LTM configuration offline** for a two-node pool and TCP virtual server, a single node, an LTM DNS profile or a missing-parent example. No export is needed. Generation starts from a synthetic ASM + LTM profile. Confirm replacement if the editor contains work. Edits to the generator take effect when you regenerate.
@@ -42,17 +61,23 @@ Use Node.js 24 on x86-64 Linux or WSL. Run the Chrome test with Playwright and t
 
 ~~~sh
 node scripts/rc88-mcpd-index.mjs --check
+node scripts/rc88-cross-index.mjs
+node scripts/rc88-review-ledger.mjs
+node scripts/rc88-service-fixes.mjs
 node scripts/rc88-ve-parity.mjs --audit
 node scripts/rc88-review-replay.mjs
 node scripts/rc88-review-inverse.mjs
 node scripts/rc88-service-removals.mjs
 node --test test/rc88-*.test.mjs
 python test/rc88-generator-browser.py
+python test/rc88-review-editor-browser.py
+python test/rc88-settings-draft-browser.py
 ~~~
 
 For an attended comparison, the original controller owner can run the following with the existing pinned inventory and private control sockets. Each command is validation-only. The prediction client emits the aggregate receipt only after both VEs match. Preserve failures separately and keep the original journal intact.
 
 ~~~sh
+node scripts/rc88-predict.mjs --cross "$anchor" "$pins" "$first" "$second" "$hypervisor"
 node scripts/rc88-predict.mjs "$anchor" "$pins" "$first" "$second" "$hypervisor"
 node scripts/rc88-recheck.mjs "$anchor" "$pins" "$first" "$second" "$hypervisor" "$newPrivateDirectory" --ve-reviews
 ~~~
