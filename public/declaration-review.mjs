@@ -123,11 +123,15 @@ export function declarationReview({content,module,task,el,verifier,drafts}){
      }
      showFindings(el,report,input,text,result,valid);
      if(alternative){
-       const {before,after,candidate,reason,undo,destination}=alternative;
+       const {before,after,candidate,reason,undo,destination,behavior,objectCount}=alternative;
+       const preview=el('details');
+       preview.append(el('summary','Preview alternative rollback'),
+         el('p','This lab example creates '+objectCount+' objects. Its inverse removes only these new objects. Never use this undo for existing objects.'),
+         el('pre',undo));
        const use=el('button','Try verified alternative');
        use.type='button';
        report.append(el('h4','Verified lab alternative'),el('p',reason),
-         el('pre',before+' → '+after),
+         el('pre',before+' → '+after),preview,el('p','Sandbox test still needed. '+behavior),
          el('p','Only the practice declaration will change. The original stays under review.'),use);
        use.onclick=()=>{
          if(generation!==version||input.value!==text||!use.isConnected)return;
@@ -147,7 +151,7 @@ export function declarationReview({content,module,task,el,verifier,drafts}){
            el('p','The generated rollback restored the lab baseline in the offline model. Operational review is still required.'),
            el('p','RC.86 #'+destination+' passed MCPD merge validation on ASM + LTM (17.5.1.6 build 0.0.25). Runtime behavior and live rollback require separate checks.'),
            el('p','This practice draft stays outside your change plan. No device was changed.'),
-           recovery,restore);
+           recovery,el('p','Sandbox test still needed. '+behavior),restore);
        };
      }
    }catch{

@@ -86,28 +86,64 @@ function lookup(rows,index){
  return matches.length===1?matches[0]:null;
 }
 
+// These fixtures only create objects. Their inverse must remove exactly the
+// same objects once each. Existing-object edits require a different baseline.
+function coversCreates(tx,commands){
+ const changes=tx?.changes;
+ return Array.isArray(changes)&&changes.length===commands.size&&
+  new Set(changes.map(c=>c?.object)).size===commands.size&&
+  changes.every(c=>c?.action==='create'&&commands.has('delete '+c.object));
+}
+
+function behaviorCheck(findings,candidate){
+ if(findings.includes('MONITOR_ZERO'))
+   return 'Take a test member offline and restore it. Measure the time to detect failure and recovery with the new monitor timing.';
+ if(findings.includes('POOL_PRIORITY_CAPACITY'))
+   return 'Test with both members healthy, then one unavailable. Check the active priority group and restore the failed member.';
+ if(findings.includes('RATE_MASK_SCOPE'))
+   return candidate.includes('rate-limit-src-mask')?
+    'Send traffic from two source addresses to the same destination. Compare per-source counters and throttling.':
+    'Measure throttling on this single destination. Verify per-destination grouping separately on a sandbox listener covering multiple addresses.';
+ if(candidate.includes('blocking-mode disabled'))
+   return 'Blocking stays disabled. Compare inspection events for allowed and violating requests. Do not rely on this change to reject traffic.';
+ if(candidate.includes('blocking-mode enabled'))
+   return 'Blocking is enabled. Confirm a valid request still succeeds and a request violating a blocking rule is rejected.';
+ return 'Confirm the effective blocking mode first. Compare an allowed request and a policy violation with the expected enforcement and logging.';
+}
+
 export async function verifiedAlternative(text,result,verify){
  if(!globalThis.crypto?.subtle||result?.mode!=='merge'||result.strict!==true||
     result.native_verified!==false||result.target_version!==version||result.status!=='REVIEW'||
-    result.change_report?.decision!=='BLOCK'||result.rollback_gate?.verified!==false||result.rollback_gate.required!==true)return null;
+    result.forward_status!=='REVIEW'||!Array.isArray(result.findings)||result.finding_count!==result.findings.length||
+    result.change_report?.decision!=='BLOCK'||result.change_report.sha256?.network!==null||
+    result.change_report.sha256.rollback!==null||result.manual_rollback?.status!=='NOT_REQUESTED'||
+    result.generated_rollback?.status!=='NOT_RUN'||result.rollback_gate?.source!=='generated'||
+    result.rollback_gate.status!=='BLOCKED'||result.rollback_gate.verified!==false||result.rollback_gate.required!==true)return null;
  const hashes=result.change_report?.sha256;
  const source=receipts.findIndex(([hash])=>hash===hashes?.proposal);
  if(source<0||await sha(text)!==hashes.proposal||await sha(baseline)!==hashes.baseline)return null;
  const {default:{rows}}=await import('./qualification-data.mjs');
  const held=lookup(rows,source);
  if(held?.reviewAction!=='alternative'||held.verdict!=='REVIEW'||held.rollback!==0||
-    held.findings.length!==result.findings?.length||!held.findings.every(code=>result.findings.some(f=>f.code===code)))return null;
+    held.findings.length!==result.findings?.length||!held.findings.every(code=>result.findings.some(f=>f?.code===code&&f.level==='REVIEW')))return null;
  const {before,after,reference,reason,undo}=held.correction;
  const destination=receipts.findIndex(([,ref])=>ref===reference);
  if(destination<0||destination===source||!before||!after||text.split(before).length!==2)return null;
  const control=lookup(rows,destination);
  if(control?.verdict!=='PASS'||control.rollback!==1||control.modules!==held.modules)return null;
+ if(typeof undo!=='string'||!undo.endsWith('\n'))return null;
+ const commands=new Set(undo.slice(0,-1).split('\n'));
+ if(commands.size!==undo.split('\n').length-1||!coversCreates(result,commands))return null;
  const candidate=text.replace(before,()=>after);
  if(await sha(candidate)!==receipts[destination][0])return null;
  const check=await verify(candidate);
  if(check?.target_version!==version||check.change_report?.decision!=='REVIEW'||check.findings?.length!==0||
-    !await boundMergeRecovery(check,baseline,candidate)||check.generated_rollback.script!==undo)return null;
- return {source,destination,before,after,reason,candidate,undo};
+    check.finding_count!==0||check.change_report.sha256?.network!==null||
+    check.manual_rollback?.status!=='NOT_REQUESTED'||check.generated_rollback?.command_count!==commands.size||
+    !coversCreates(check,commands)||!await boundMergeRecovery(check,baseline,candidate)||
+    check.generated_rollback.script!==undo)return null;
+ return {source,destination,before,after,reason,candidate,undo,objectCount:commands.size,
+   behavior:behaviorCheck(held.findings,candidate)};
 }
 
 // Shared lines keep the 47 read-only synthetic examples byte-identical
