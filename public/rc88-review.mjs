@@ -1,3 +1,4 @@
+import {accessRecoveryAdvice} from './rollback-evidence.mjs';
 // Local decision aid. The selected scenario never becomes device evidence.
 const ldap='apm aaa ldap';
 const probes=new Map([
@@ -39,12 +40,56 @@ const scenarios=[
  ['Baseline changed','Stop. Discard the stale plan and its undo. Compare fresh readback with the original to identify drift. Rebuild the change and recovery plan against the new baseline.']
 ];
 
+// The lab controls use one declaration per line. Never suggest a dependency
+// sequence if the proposed inverse omits, duplicates or reorders a consumer.
+const families=new Map([
+ ['apm profile access',['apm policy access-policy','apm profile access']],
+ ['gtm wideip a',['gtm pool a','gtm wideip a']],
+ ['gtm link',['gtm datacenter','gtm link']]
+]);
+function completeControl(row,control){
+ const change=control.example?.change;
+ if(control.modeledRollback!==true||typeof change!=='string'||typeof control.undo!=='string'||
+    !change.endsWith('\n')||!control.undo.endsWith('\n')||
+    /password|private-key|@EPHEMERAL@/i.test(change))return false;
+ const family=row.hiddenNamespace;
+ const lines=change.slice(0,-1).split('\n');
+ const expected=[...(families.get(family)??[family])];
+ if(family==='apm profile access'&&lines.length===6)
+  expected.push('ltm node','ltm node','ltm pool','ltm virtual');
+ if(lines.length!==expected.length||lines.length!==row.checkpoint?.prefixes)return false;
+ const objects=lines.map((line,i)=>{
+  const header=line.split(' {')[0];
+  if(!header.startsWith(expected[i]+' /Common/')||!/^\/Common\/[a-zA-Z0-9_.-]+$/.test(header.slice(expected[i].length+1))||
+     !line.startsWith(header+' {')||!line.endsWith('}'))return null;
+  return header;
+ });
+ const undo=control.undo.slice(0,-1).split('\n');
+ if(objects.includes(null)||new Set(objects).size!==objects.length||undo.length!==objects.length)return false;
+ const order=objects.map(object=>undo.indexOf('delete '+object));
+ if(order.some(i=>i<0))return false;
+ if(order.length===6)return order[5]<order[1]&&order[1]<order[0]&&order[5]<order[4]&&
+  order[4]<order[2]&&order[4]<order[3];
+ return order.length===1||order[1]<order[0];
+}
+
+function recoveryCaution(family){
+ switch(family){
+  case 'apm profile access':
+   return 'Partial change risk. The access policy alone failed strict rollback checks. Keep the new policy and its profile together. If only the policy exists, stop and inspect the actual state before planning recovery. '+accessRecoveryAdvice;
+  case 'gtm wideip a':
+   return 'Partial change risk. The empty A pool alone failed strict rollback checks. The separate round-robin pool example uses different settings. Keep the pool and wide IP together. If only the pool exists, stop and inspect its users before planning recovery.';
+  case 'gtm link':
+   return 'Check whether the datacenter existed before the change. Recover the link before removing a newly created datacenter. Preserve shared datacenters.';
+  case 'apm url-filter':
+   return 'The APM + LTM trial only validated and discarded the URL filter batches. The recorded live restoration used APM + ASM + LTM + SWG. Do not assume the same recovery on a different module set.';
+ }
+}
+
 function comparison(row,rows){
  const control=row.recoveryControl;
  if(!control||control.modules===row.modules)return null;
- if(row.hiddenNamespace!==ldap&&
-   (control.modeledRollback!==true||typeof control.undo!=='string'||
-   !control.undo.split('\n').some(line=>line.startsWith('delete '+row.hiddenNamespace+' '))))return null;
+ if(row.hiddenNamespace!==ldap&&!completeControl(row,control))return null;
  const targets=rows.filter(t=>t.modules===control.modules&&t.version===row.version&&t.build===row.build&&
   t.sources?.some(s=>s[1]===control.reference));
  // The RC.46 URL filter is an external control without a dashboard row.
@@ -149,6 +194,8 @@ export function appendReview(detail,row,rows){
  const profile=hidden&&comparison(row,rows);
  if(profile)guide.append(make('p','For comparison only, the lab could read this object family with '+
    profile.toUpperCase().replaceAll(',',' + ')+'. Do not change provisioning or reuse the lab undo to clear this review.'));
+ const caution=profile&&recoveryCaution(family);
+ if(caution)guide.append(make('p',caution));
  appendReadback(guide,make,family,row.readback88);
  const label=make('label','Original object state ');
  const select=make('select');
