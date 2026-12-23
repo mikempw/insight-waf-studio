@@ -25,7 +25,7 @@ const identity=r=>[r.version,r.build,[...r.provisioned].sort().join(','),r.sha25
 export function replayBase(id){
  const modules=id.split('/')[2].split(',');
  return 'sys global-settings { hostname lab.example.invalid }\n'+
-  ['afm','gtm','lc'].filter(m=>modules.includes(m)).map(m=>'sys provision '+m+' { level nominal }\n').join('');
+  ['afm','gtm','lc','apm'].filter(m=>modules.includes(m)).map(m=>'sys provision '+m+' { level nominal }\n').join('');
 }
 export async function refresh(db,onReview,onFixture){
  const worker=read('../public/offline-worker.js');

@@ -34,10 +34,9 @@ test('16 APM variants retain the accepted access policy, HTTPS pool and explicit
  }
 });
 
-const provisioned='sys global-settings { hostname lab.example.invalid }\n'+read('rc38-apm').provisioned
- .map(module=>'sys provision '+module+' { level nominal }\n').join('');
+const provisioned='sys global-settings { hostname lab.example.invalid }\nsys provision apm { level nominal }\n';
 
-test('APM remains a hold after modeled restoration even with a supported return-only iRule',async()=>{
+test('only complete APM service rollback verifies restoration with a return-only iRule',async()=>{
  const ctx={TextEncoder,TextDecoder,atob,postMessage:r=>ctx.result=r};
  runInNewContext(readFileSync('public/offline-worker.js','utf8'),ctx);
  for(const {module,text} of apm38){
@@ -50,17 +49,16 @@ test('APM remains a hold after modeled restoration even with a supported return-
        network:'',change:text,base:provisioned}});
      const r=ctx.result;
      assert.equal(r.native_verified,false);
-     assert.equal(r.rollback_gate.verified,false);
-     assert.equal(r.manual_rollback.matches_baseline,n===inverse.length,module+' prefix '+n);
-     if(n===inverse.length){
-       assert.equal(r.status,'REVIEW');
+     const complete=n===inverse.length;
+     assert.equal(r.rollback_gate.verified,complete,module+' prefix '+n);
+     assert.equal(r.manual_rollback.matches_baseline,complete,module+' prefix '+n);
+     if(complete){
+       assert.equal(r.status,'PASS',module);
+       assert.equal(r.manual_rollback.status,'PASS');
        assert.equal(r.manual_rollback.residual_objects.length,0);
-       assert.ok(!r.findings.some(f=>f.code==='IRULE_STATIC'),module);
-       const gaps=r.findings.filter(f=>f.code==='UNDO_STRUCTURE_ONLY').map(f=>f.object);
-       assert.deepEqual(Array.from(gaps).sort(),['apm policy access-policy /Common/qa_ap','apm profile access /Common/qa_access']);
-       for(const code of ['ACCESS_PROFILE_REVIEW','ROLLBACK_REQUIRED']){
-         assert.ok(r.findings.some(f=>f.code===code),module+' '+code);
-       }
+     }else{
+       assert.notEqual(r.status,'PASS',module);
+       assert.ok(r.manual_rollback.residual_objects.length>0);
      }
    }
    // A return value changes the body. This synthetic mutation has no native verdict.

@@ -121,6 +121,8 @@ export function verification({$,work,api,secured,host,download}){
     mark('vRisk',constraint?'Separate rollback':tx?(decision==='READY_FOR_REVIEW'?'No block':decision||'Unknown'):'Policy only',decision==='BLOCK'?'bad':decision==='REVIEW'?'review':'');
     if(tx){
       item('Dry run scope',(merge?'Configuration merge':'TMSH transaction')+' · '+(tx.target_version||tx.version||'Version unknown')+' · '+(snapshot?'Inspected VE baseline':'Local baseline')+'. Device deployment disabled.');
+      if(merge&&(tx.changes||[]).some(c=>c.object?.startsWith('apm ')))
+        item('Access verification scope','Configuration checks do not exercise authentication, session behavior or policy publication. Confirm access and denial paths on a provisioned sandbox.');
       item('Modeled object count',tx.baseline_objects+' before, '+(tx.result_objects??'unknown')+' after.');
       if(!merge)item('Configuration',(tx.staged_count??0)+' staged commands · '+(tx.baseline_objects??0)+' baseline objects');
       for(const c of (tx.changes||[]).slice(0,30))item(c.object,c.action+' · '+(c.fields||[]).join(', '));
@@ -406,7 +408,8 @@ export function verification({$,work,api,secured,host,download}){
       throw Error('Could not confirm the exact rollback for this file. Use localhost or HTTPS and retry.');
     return {tx,waf:null,recovery:null,device:null};
   }
-  reset();return {invalidate,clear,checkPlan,checkDeclaration:text=>inspect(1,'sys global-settings { hostname lab.example.invalid }\n',text,'17.5.1.6'),openPlan:()=>open(true),detachPlan(){staged=null},evidence(batch,revision){
+  reset();return {invalidate,clear,checkPlan,checkDeclaration:(text,access=false)=>inspect(1,
+    'sys global-settings { hostname lab.example.invalid }\n'+(access?'sys provision apm { level nominal }\n':''),text,'17.5.1.6'),openPlan:()=>open(true),detachPlan(){staged=null},evidence(batch,revision){
     return !busy&&!reading&&report&&staged?.result===report&&commands.value===batch&&staged.batch===batch&&staged.revision===revision?report:null;
   },stage(batch,revision){
     if(commands.value!==batch&&commands.value&&!confirm('Replace the current verifier batch?'))return false;

@@ -10,7 +10,7 @@ test('VE accounting separates unsupported hardware, warnings and quarantine from
   ACCEPTED:1066,MCPD_REJECTED:259,INPUT_REJECTED:28,SYNTAX_REJECTED:50,
   MONITOR_WARNING:2,APM_LOG_WARNING:4,INCONCLUSIVE:1
  });
- assert.equal(ve.filter(r=>r.rollback===1).length,949);
+ assert.equal(ve.filter(r=>r.rollback===1).length,975);
  for(const row of ve){
   if(row.status==='INCONCLUSIVE'){
    assert.equal(row.verdict,null);
@@ -31,16 +31,9 @@ test('every new campaign retains native context and separate offline recovery re
    assert.equal(row.build,'0.0.25');
    assert.equal(row.modules,modules);
    assert.equal(row.status,'ACCEPTED');
-   if(batch!=='rc38-apm'){
-    assert.equal(row.verdict,'PASS');
-    assert.equal(row.rollback,1);
-    if(batch!=='rc32-ltm')assert.equal(row.nativeRecovery.method,'live');
-   }
-   else{
-    assert.equal(row.structural,true);
-    assert.equal(row.verdict,'REVIEW');
-    assert.equal(row.rollback,0);
-   }
+   assert.equal(row.verdict,'PASS');
+   assert.equal(row.rollback,1);
+   if(batch!=='rc32-ltm')assert.equal(row.nativeRecovery.method,'live');
   }
  }
 });

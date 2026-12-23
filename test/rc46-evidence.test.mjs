@@ -39,17 +39,20 @@ test('dashboard publishes each complete receipt once, independently of strict ro
  const rows=data.rows.filter(r=>r.nativeRecovery);
  assert.equal(rows.length,observations.length);
  const gained=rows.filter(r=>r.verdict==='PASS');
- assert.equal(gained.length,325);
+ assert.equal(gained.length,351);
  // Pin source membership as well as totals. An unrelated gain must never
  // compensate for losing a previously verified case.
  const digest=rows=>createHash('sha256').update(JSON.stringify(rows.map(r=>
   [r.version,r.build,r.modules,r.sources.map(s=>s[1])]))).digest('hex');
  assert.equal(digest(data.rows.filter(r=>r.rollback&&!r.nativeRecovery)),
   '4de981742dde3b811cb17bfbf0fb9c95a20de8450c91260f346ad6d7a3642881');
- assert.equal(digest(gained),'a75e89f2e4057a028ccc8b8ee7d3a28351637d2b9c9a71b763c689a803ffdff7');
+ const access=r=>['APM','APM + LTM'].includes(r.sources[0][0]);
+ assert.equal(gained.filter(access).length,26);
+ assert.equal(digest(gained.filter(access)),'b1c4509ba80855d05c476907efd24c7136ffffe8040affec554f9efcab8b818e');
+ assert.equal(digest(gained.filter(r=>!access(r))),'a75e89f2e4057a028ccc8b8ee7d3a28351637d2b9c9a71b763c689a803ffdff7');
  assert.ok(gained.every(r=>r.nativeRecovery.method==='live'&&r.status==='ACCEPTED'&&r.rollback===1&&r.checkpoint.prefixes===r.nativeRecovery.objects));
  assert.equal(data.rows.filter(r=>r.rollback===1&&!r.nativeRecovery).length,624);
- assert.equal(data.rows.filter(r=>r.rollback===1).length,949);
+ assert.equal(data.rows.filter(r=>r.rollback===1).length,975);
 });
 
 test('a namespace hold links only to identical input on an exercised configuration',()=>{
@@ -63,7 +66,7 @@ test('a namespace hold links only to identical input on an exercised configurati
 
 test('every VE checkpoint hold has a scoped outcome without promotion',()=>{
  const holds=data.rows.filter(r=>r.status==='ACCEPTED'&&r.verdict==='REVIEW'&&r.checkpoint);
- assert.equal(holds.length,117);
+ assert.equal(holds.length,91);
  const methods={};
  for(const r of holds){
   assert.equal(r.rollback,0);
@@ -75,5 +78,5 @@ test('every VE checkpoint hold has a scoped outcome without promotion',()=>{
   const key=r.nativeRecovery?.method??'hidden';
   methods[key]=(methods[key]??0)+1;
  }
- assert.deepEqual(methods,{live:93,transaction:4,unchanged:2,'verify-only':1,hidden:17});
+ assert.deepEqual(methods,{live:67,transaction:4,unchanged:2,'verify-only':1,hidden:17});
 });

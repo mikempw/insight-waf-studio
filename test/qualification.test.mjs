@@ -15,8 +15,8 @@ test('published qualification matches current pinned corpus and worker',async()=
   assert.equal(!!r.checkpoint,r.status==='ACCEPTED'&&!r.sources.every(s=>s[0]==='VCMP'));
  }
  const held=checked.filter(r=>r.verdict==='REVIEW');
- assert.equal(held.length,117);
- assert.equal(held.reduce((n,r)=>n+r.checkpoint.prefixes,0),435);
+ assert.equal(held.length,91);
+ assert.equal(held.reduce((n,r)=>n+r.checkpoint.prefixes,0),281);
  assert.ok(held.every(r=>r.rollback===0));
  const rejected=data.rows.filter(r=>r.status.endsWith('REJECTED'));
  assert.equal(rejected.length,337);
@@ -38,8 +38,8 @@ test('published qualification matches current pinned corpus and worker',async()=
   }
  }
  const review=data.rows.filter(r=>r.status==='ACCEPTED'&&r.verdict==='REVIEW');
- assert.equal(review.length,118);
- assert.equal(review.filter(r=>r.structural===true).length,107);
+ assert.equal(review.length,92);
+ assert.equal(review.filter(r=>r.structural===true).length,81);
  assert.equal(review.filter(r=>r.structural===false).length,11);
  const platform=review.filter(r=>r.structural===false&&!r.sources.every(s=>s[0]==='VCMP'));
  assert.equal(platform.length,10);
