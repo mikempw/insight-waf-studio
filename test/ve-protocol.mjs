@@ -6,6 +6,7 @@ import {createInterface} from 'node:readline';
 import {readinessReport} from './ve-readiness.mjs';
 import {moduleReport} from './module-report.mjs';
 import {transactions} from './rc29-historical.mjs';
+import {requireLabClear} from './rc57-authority.mjs';
 import {qualify} from './ve-qualification.mjs';
 const [account,host,pins,confirm]=process.argv.slice(2);
 const observe='Observe fixed synthetic verify-merge outcomes on a standalone baseline.';
@@ -93,6 +94,7 @@ const tool={name:'bigip_lab_'+name,description,inputSchema:{type:'object',proper
 const script=['probe.sh','interactive.sh','transport-probe.sh'].map(file=>readFileSync(new URL('../offline/src/'+file,import.meta.url),'utf8')).join('\n');
 async function probe(){
  if(!isIPv4(host)||!/^\w[\w.-]{0,62}$/.test(account)||!/^\/[a-zA-Z0-9_./-]+$/.test(pins||''))throw Error();
+ requireLabClear(operation);
  const args=['-T','-F','/dev/null','-oGlobalKnownHostsFile=/dev/null','-oStrictHostKeyChecking=yes','-oUpdateHostKeys=no',
   '-oUserKnownHostsFile='+pins,'-oNumberOfPasswordPrompts=1','-oPreferredAuthentications=keyboard-interactive',
   '--',account+'@'+host];
@@ -207,7 +209,12 @@ for await(const line of createInterface({input:process.stdin})){
      const data=await probe();
      console.error(new Date().toISOString(),tool.name,data.result);
      reply({content:[{type:'text',text:JSON.stringify(data)}],isError:fixture?!data.proposalVerified:!['BATCH','PTY','INSPECTED','OBSERVED'].includes(data.result)});
-   }catch{
+   }catch(error){
+     if(error.message==='Pending lab incident. No device change attempted.'){
+       console.error(new Date().toISOString(),tool.name,'blocked');
+       reply({isError:true,content:[{type:'text',text:error.message}]});
+       break;
+     }
      console.error(new Date().toISOString(),tool.name,'unconfirmed');
      reply({isError:true,content:[{type:'text',text:'Stop and inspect device. State unconfirmed.'}]});
    }

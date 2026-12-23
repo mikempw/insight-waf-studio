@@ -25,6 +25,7 @@ export async function confirmRecovery(plan,db,authority,inspect,probe){
  const journal=openJournal(db);
  try{
   const scope=readinessScope(plan);
+  assert.deepEqual(journal.recoveryPlan(scope),plan);
   const {challenge}=journal.recoveryChallenge(scope);
   const started=Date.now();
   const first={...await inspect(),at:started};

@@ -11,6 +11,7 @@ import {openJournal} from '../lib/execution-journal.mjs';
 import {createApprovalInbox} from '../lib/approval-inbox.mjs';
 import {poolSession} from '../lib/pool-session.mjs';
 import {readinessScope} from '../lib/rc47-readiness.mjs';
+import {labJournal,attendedAuthority} from './rc57-authority.mjs';
 import {rehearse} from '../lib/rehearsal.mjs';
 
 const sha=s=>createHash('sha256').update(s).digest('hex');
@@ -132,12 +133,15 @@ async function exercise(args,clientArgs,site,dir,scenario,group){
  const reconcile=scenario==='reconcile';
  const crash=reconcile||scenario==='crash';
  const recovery=reconcile?await import('./rc56-recovery.mjs'):null;
- const authority=recovery?.fixtures();
- const db=dir+'/rc50.sqlite';
+ const db=labJournal();
+ const authority=attendedAuthority();
  const journal=openJournal(db,authority);
  const target=sha(args.at(-1).split('@').at(-1)),program=script(site);
  const reservation='/tmp/studio-rc50-'+target;
- assert.ok(!journal.pending().some(r=>r.target===target));
+ if(journal.pending().some(r=>r.target===target)){
+  journal.close();
+  throw Error("Existing incident blocks this target");
+ }
  mkdirSync(reservation,{mode:0o700});
  const proc=spawn('/usr/bin/ssh',[...args,'bash -c '+quote(program)],{stdio:['pipe','pipe','inherit'],timeout:450000});
  const closed=once(proc,'close');
@@ -163,7 +167,7 @@ async function exercise(args,clientArgs,site,dir,scenario,group){
   const plan={requestId:randomUUID(),target,author:'fixture-operator',operation:'ltm.pool.modify',version,build,ha,
    baseline,expected,profile:profileOf(baseline,ltm,net),postProfile:profileOf(expected,after,net),
    proposal:sha(change),inverse:sha(inverse),servicePlan:sha(JSON.stringify([site,exportHash,path,'A','B','A',16])),
-   adapter:sha(JSON.stringify([program,...['rc50-journal.mjs','../lib/pool-session.mjs',
+   adapter:sha(JSON.stringify([program,...['rc50-journal.mjs','rc57-authority.mjs','../lib/recovery-custody.mjs','../lib/pool-session.mjs',
     '../lib/approval-inbox.mjs','../lib/execution-journal.mjs','../lib/recovery-proof.mjs',...(reconcile?['rc56-recovery.mjs']:[]),'../lib/rehearsal.mjs',
     '../lib/rc47-readiness.mjs',...(crash?['rc52-supervisor.mjs','rc52-worker.mjs']:[])].map(read)])),probeCount:16};
   const scope=readinessScope(plan);
