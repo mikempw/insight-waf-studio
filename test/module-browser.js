@@ -20,7 +20,7 @@ async () => {
    'Create node':['/Common/n','192.0.2.7'],
    'Create pool':['/Common/p','/Common/n','8080'],
    'Self IP':['/Common/qa_local','/Common/qa_isolated','198.18.77.1/29'],
-   'Create tagged VLAN':['/Common/vlan','301'],
+   'Create tagged VLAN':['/Common/qa_client','301'],
    'Create virtual server':['/Common/v','/Common/p','198.51.100.20','80'],
    'Create TLS virtual server':['/Common/v','/Common/p','198.51.100.20','/Common/clientssl','443']
  };

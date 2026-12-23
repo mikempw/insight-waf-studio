@@ -33,7 +33,7 @@ function fixedBatches(service){
 }
 export function prefixScript(probe,service=false){
  const lines=fixedBatches(service).map((cmds,i)=>'check '+(i+1)+' '+cmds.map(quote).join(' '));
- return probe.replace('echo SUBMIT;', 'if [[ "$prompt" == *01070061* ]]; then echo TAG_01070061; else echo SUBMIT; fi;')+`
+ return probe.replace('echo SUBMIT;', 'if [[ "$prompt" == *01070061* ]]; then echo TAG_01070061; elif [[ "$prompt" =~ ([0-9a-f]{8}):[0-9]+: ]]; then printf "MCPD_%s" "${BASH_REMATCH[1]}"; if [[ "$prompt" = *01070088* && "$prompt" = *"object name"* ]]; then echo _NAME; elif [[ "$prompt" = *interface* ]]; then echo _INTERFACE; elif [[ "$prompt" = *VLAN* || "$prompt" = *vlan* ]]; then echo _VLAN; fi; else echo SUBMIT; fi;')+`
 set -eo pipefail
 unset LC_ALL
 [[ "$mode" = PTY && "$first" = '17.5.1.6 0.0.25 nominal Standalone '* ]]
@@ -56,6 +56,7 @@ check(){
    echo TAG_01070061
    return 0
   fi
+  [ "$(snapshot)" = "$first" ]
   echo "FAILED $index $result"; exit 82
  }
  [ "$result" = CLEAN ]

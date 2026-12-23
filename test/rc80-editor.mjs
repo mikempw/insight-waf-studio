@@ -9,7 +9,7 @@ const server='create ltm virtual /Common/test destination /Common/198.51.100.10:
 const route='modify ltm virtual /Common/test pool /Common/test';
 const origin=pool.replace('/test ','/pool ')+' monitor /Common/tcp';
 const backend=node.replace('/test ','/node ');
-const self='create net self /Common/test address 198.51.100.9/24 vlan /Common/vlan allow-service none';
+const self='create net self /Common/test address 198.51.100.9/24 vlan /Common/qa_client allow-service none';
 const cases=[
  ['create-node',[],node],
  ['create-pool',[backend],pool],
@@ -20,7 +20,7 @@ const cases=[
  ['route',[backend,pool,origin,server],route,'modify ltm virtual /Common/test pool /Common/pool'],
  ['vlan-fixed',[],'create net vlan /Common/test tag 106'],
  ['vlan-auto',[],'create net vlan /Common/test'],
- ['self',['create net vlan /Common/vlan'],self]
+ ['self',['create net vlan /Common/qa_client'],self]
 ];
 const remove=line=>'delete '+line.split(' ').slice(1,4).join(' ');
 export function editorCases(){
@@ -37,7 +37,7 @@ export function editorCases(){
 }
 export const editorDigest=()=>createHash('sha256').update(JSON.stringify(editorCases().map(r=>r.commands))).digest('hex');
 
-export const suite80='f2bda2629c9e9d70e2f72caa16866055f7600c4a5ea5c65f0d3ea48b159fbb72';
+export const suite80='2184e7f108b75e330824c476cc0562f53c616d264f1dafbfc1273052be0e6901';
 export function checkedEditorCases(){
  assert.equal(editorDigest(),suite80);
  return editorCases();

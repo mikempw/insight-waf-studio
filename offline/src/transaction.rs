@@ -583,6 +583,9 @@ impl<'a> Batch<'a> {
         let name = path(words.get(i).ok_or("Missing object name.")?.word, names)?;
         let key = format!("{kind} {name}");
         row["object"] = json!(key);
+        if action == "create" && kind == "net vlan" && name == "/Common/vlan" {
+            return Err("MCPD 01070088 rejected /Common/vlan. Choose another VLAN name such as /Common/qa_client and update its references.");
+        }
         let old = state.get(&key);
         if action == "create" && old.is_some() {
             return Err("Object already exists at this step.");
