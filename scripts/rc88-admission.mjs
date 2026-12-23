@@ -32,7 +32,7 @@ function read(path,work){
   return work(db);
  }finally{db.close()}
 }
-function original(){
+export function original(){
  const base=userInfo().homedir+'/.local/state/insight-studio/rc57-incidents/';
  const manifest=base+'expectations.json',backup=base+'rc50.sqlite',path=labJournal();
  const files=()=>[path,manifest,backup].map(identity);

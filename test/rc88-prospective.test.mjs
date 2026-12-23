@@ -133,3 +133,39 @@ test('malformed containers and hidden data cannot reach receipt serialization',(
  }
  assert.equal(reads,0);
 });
+
+import {approval,reviewResult} from '../scripts/rc88-sandbox-review.mjs';
+
+test('administrator comparison is short-lived and bound to controller, inventory, prior sample and journal',()=>{
+ const at=200000,owner={uid:0,isFIFO:()=>true,nlink:1};
+ const raw='RC88_PAIR_COMPARE 1000 '+at+' '+anchor+' '+sha('prior')+' '+incident+'\n';
+ const call=(text=raw,stat=owner,now=at)=>approval(text,stat,1000,anchor,sha('prior'),incident,now);
+ assert.equal(call(),at);
+ for(const text of [raw.trim(),raw+raw,raw.replace('COMPARE','APPLY'),raw.replace('1000','1001'),
+  raw.replace(anchor,incident),raw.replace(incident,anchor),raw.replace(sha('prior'),anchor)]){
+  assert.throws(()=>call(text));
+ }
+ for(const field of [{uid:1000},{isFIFO:()=>false},{nlink:2}])assert.throws(()=>call(raw,{...owner,...field}));
+ for(const time of [at-1,at+30000])assert.throws(()=>call(raw,owner,time));
+});
+
+test('approved comparison requires a matching journal restore and stable VE pair and cannot unlock either target',()=>{
+ const prior=receipt(1000),first=receipt(53000),last=receipt(105000);
+ const summary={quarantined:2,dispositions:0,controllerHolds:0,rehearsals:16,watermark:900,events:109};
+ const before={summary,binding:{inventory:anchor,journalDigest:incident}};
+ const drill={mode:'drill',...summary,journalRestoreChecked:true,reviewRequired:true,backupRetained:false,
+  reentryAuthorized:false,deploymentEnabled:false};
+ const input={before,after:structuredClone(before),prior,pin:pin(prior),first,last,approved:51000,now:153000,drill};
+ const report=reviewResult(input);
+ held(report);
+ assert.equal(report.observations,4);
+ assert.equal(report.journalRestoreChecked,true);
+ for(const privateValue of [anchor,incident,input.pin,first.stateDigest])assert.ok(!JSON.stringify(report).includes(privateValue));
+ for(const change of [x=>x.after.summary.events++,x=>x.drill.events++,x=>x.drill.reentryAuthorized=true,
+  x=>x.drill.journalRestoreChecked=false,x=>x.approved=x.first.finished,x=>x.pin=incident,
+  x=>x.last=x.first,x=>x.now+=10001,x=>x.last=receipt(105000,sha('changed'))]){
+  const copy=structuredClone(input);
+  change(copy);
+  assert.throws(()=>reviewResult(copy));
+ }
+});

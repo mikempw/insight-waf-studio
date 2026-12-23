@@ -1,0 +1,28 @@
+{
+  "schema": 1,
+  "purpose": "sandbox-admin-comparison",
+  "approved": 1798056584670,
+  "finished": 1798056700705,
+  "profiles": [
+    {
+      "modules": "asm,ltm",
+      "reason": "SOFTWARE_UPDATE_STATUS_ONLY"
+    },
+    {
+      "modules": "apm,ltm",
+      "reason": "RAW_MATCH"
+    }
+  ],
+  "observations": 4,
+  "comparisonMatched": true,
+  "journalRestoreChecked": true,
+  "evidence": "7d36078ed0ad3353d44cf38a8e495547b4b926dccc4b216f58c8d29e02e714ae",
+  "quarantines": 2,
+  "status": "HOLD",
+  "exclusiveWriterProven": false,
+  "serviceRecoveryVerified": false,
+  "deploymentEnabled": false,
+  "reentryAuthorized": false,
+  "rollbackVerified": false,
+  "historicalRecoveryVerified": false
+}
