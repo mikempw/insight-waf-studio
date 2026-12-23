@@ -8,7 +8,7 @@ temp=$(mktemp -d)
 trap 'rm -rf -- "$temp"' EXIT
 mkdir "$temp/scripts"
 cp -r lib "$temp/"
-cp scripts/authority-{proxy,service,exchange}.mjs "$temp/scripts/"
+cp scripts/rc88-{enrollment,install-policy}.mjs scripts/authority-{proxy,service,exchange}.mjs "$temp/scripts/"
 cp test/rc75-installed.mjs "$temp/"
 for name in localhost controller.test; do
  openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -days 1 \

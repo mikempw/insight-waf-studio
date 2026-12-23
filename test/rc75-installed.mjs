@@ -36,7 +36,19 @@ for(const [file,data] of Object.entries({
  writeFileSync(dir+'/'+file,data,{mode:0o400});
  chownSync(dir+'/'+file,2001,2001);
 }
-writeFileSync(config+'/disposition.json',JSON.stringify(policy),{mode:0o644});
+const {assemble}=await import('./scripts/rc88-enrollment.mjs');
+const {publishFirstPolicy}=await import('./scripts/rc88-install-policy.mjs');
+const {inventory:inv,journalDigest:journal,pair:ordered,...roles}=policy;
+const binding={inventory:inv,journalDigest:journal,pair:ordered};
+const request={schema:1,purpose:'controller-enrollment',csrSha256:'c'.repeat(64),binding};
+const records={csrSha256:request.csrSha256,binding:structuredClone(binding),roles};
+const bytes=assemble({request,records},digest(request),digest(records));
+assert.equal(bytes.toString(),JSON.stringify(policy));
+assert.throws(()=>publishFirstPolicy(bytes,'f'.repeat(64)));
+assert.ok(!existsSync(config+'/disposition.json'));
+publishFirstPolicy(bytes,digest(policy));
+assert.throws(()=>publishFirstPolicy(bytes,digest(policy)));
+assert.deepEqual(readFileSync(config+'/disposition.json'),bytes);
 for(const [file,data] of Object.entries({
  'proxy-ca.pem':readFileSync('localhost.crt'),'proxy-key.pem':readFileSync('controller.test.key'),
  'proxy-cert.pem':readFileSync('controller.test.crt'),
