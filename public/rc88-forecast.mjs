@@ -1,6 +1,7 @@
 // Offline evidence only. The caller hashes the exact editor inputs and
 // supplies the explicit profile. Nothing here permits native execution.
 import index,{lookupMcpd} from './rc88-mcpd-index.mjs';
+import {fullLookup} from './rc88-full-lookup.mjs';
 import {pairedLookup} from './rc88-paired.mjs';
 import {mergeRecovery} from './rollback-evidence.mjs';
 
@@ -91,12 +92,14 @@ export async function forecast(query,tx){
   const archived=lookupMcpd(input),paired=pairedLookup(input);
   if(archived&&paired&&(archived.native!==paired.native||archived.codes.join()!==paired.codes.join()||
     archived.template!==paired.template))return result('CONFLICTING_OBSERVATIONS');
-  const record=paired||archived;
+  const latest=fullLookup(input);
+  if(latest?.conflict)return result('CONFLICTING_OBSERVATIONS');
+  const record=latest||paired||archived;
   if(!record)return result('NO_MATCH',{...model,source:'MODEL_ONLY',otherFindings:otherFindings(input)});
   if(record.strict!==strict||record.rollback!==rollbackVerified||
      JSON.stringify(record.warnings)!==JSON.stringify(model.findings))return result('DISAGREEMENT');
   if(record.template)return result('TEMPLATE_ONLY',{...model,source:'TEMPLATE'});
-  const evidence={...model,source:'RECORDED_VE',decision:record.decision,codes:record.codes,match:record.exact};
+  const evidence={...model,source:'RECORDED_VE',decision:record.decision,codes:record.codes,earlierCodes:record.earlierCodes||[],match:record.exact};
   if(record.decision==='WARNING')return result('RECORDED_WARNING',evidence);
   if(record.decision==='INCONCLUSIVE')return result('INCONCLUSIVE',model);
   check(record.exact);

@@ -39,7 +39,8 @@ export async function recordedMerge(baseline,proposal,profile,version,tx){
  const {forecast}=await import('./rc88-forecast.mjs');
  const bound={...query,modules:profile,baselineSha256:await hash(baseline)};
  const {pairedLookup}=await import('./rc88-paired.mjs');
- const ref=pairedLookup(bound)||lookupMcpd(bound),comparison=await forecast(bound,tx);
+ const {fullLookup}=await import('./rc88-full-lookup.mjs');
+ const ref=fullLookup(bound)||pairedLookup(bound)||lookupMcpd(bound),comparison=await forecast(bound,tx);
  if(comparison.source==='INVALID')return {comparison,match:false,eligible:false,blocked:true,
   message:'The local check could not be reconciled with this input. Check the findings and repeat the verification.'};
  if(comparison.source==='TEMPLATE')return {comparison,match:false,eligible:false,blocked:true,
@@ -56,5 +57,7 @@ export async function recordedMerge(baseline,proposal,profile,version,tx){
  const label={ACCEPTED:'Accepted by the lab VE',MCPD_REJECTED:'Rejected by MCPD',INPUT_REJECTED:'Input rejected',SYNTAX_REJECTED:'Syntax rejected'}[ref.native];
  return {comparison,match:true,eligible:false,blocked,record:ref,
   message:label+(ref.codes.length?' ('+ref.codes.join(', ')+')':'')+' on TMOS '+ref.version+' build '+ref.build+
-   ' with '+ref.modules.toUpperCase()+'. Same declaration and modeled lab baseline.'+(ref.recordedAt?' Recorded '+ref.recordedAt.slice(0,10)+'.':'')+' No live check or deployment approval.'};
+   ' with '+ref.modules.toUpperCase()+'. Same declaration and modeled lab baseline.'+(ref.recordedAt?' Recorded '+ref.recordedAt.slice(0,10)+'.':'')+
+   (ref.earlierCodes?.length?' Earlier lab rejection code '+ref.earlierCodes.join(', ')+'.':'')+
+   ' No live check or deployment approval.'};
 }

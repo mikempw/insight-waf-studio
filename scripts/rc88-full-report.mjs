@@ -28,9 +28,10 @@ export async function inspectPart(part){
    const query={modules,version:r.version,build:r.build,proposalSha256:sha256,baselineSha256};
    const archived=lookupMcpd(query),previous=pairedLookup(query);
    const template=text.includes('@EPHEMERAL@');
-   const conflict=ref=>!!ref&&(ref.template!==template||ref.native!==native||ref.codes.join()!==codes.join());
+   const conflict=ref=>!!ref&&(ref.template!==template||ref.native!==native);
+   const earlierCodes=[...new Set([archived,previous].flatMap(ref=>ref?.codes??[]))].filter(code=>!codes.includes(code));
    observations.push({index,modules,sha256,template,exit,native,codes,strict:r.predictions[i][ordinal],
-    archived:!!archived,previous:!!previous,conflict:conflict(archived)||conflict(previous)});
+    archived:!!archived,previous:!!previous,earlierCodes,conflict:conflict(archived)||conflict(previous)});
   }
  }
  return {part,started:r.started,finished:r.finished,evidence:r.evidence,worker:r.worker,digest:hash(raw),observations};
@@ -38,17 +39,18 @@ export async function inspectPart(part){
 export function summarize(rows){
  const tally={ACCEPTED:[0,0,0],MCPD_REJECTED:[0,0,0],SYNTAX_REJECTED:[0,0,0],INPUT_REJECTED:[0,0,0],
   APM_LOG_WARNING:[0,0,0],MONITOR_WARNING:[0,0,0],INCONCLUSIVE:[0,0,0]};
- const unsafe=[],falseFailures=[],unknown=[],drift=[];
- for(const {index,strict,native,conflict} of rows){
+ const unsafe=[],falseFailures=[],unknown=[],drift=[],codeChanges=[];
+ for(const {index,strict,native,conflict,codes,earlierCodes} of rows){
   tally[native][['PASS','FAIL','REVIEW'].indexOf(strict)]++;
   if(strict==='PASS'&&native!=='ACCEPTED')unsafe.push(index);
   if(strict==='FAIL'&&native==='ACCEPTED')falseFailures.push(index);
   if(native==='INCONCLUSIVE')unknown.push(index);
   if(conflict)drift.push(index);
+  if(earlierCodes.length)codeChanges.push({index,earlierCodes,codes});
  }
  return {cases:rows.length,templates:rows.filter(r=>r.template).length,
   archived:rows.filter(r=>r.archived).length,previous:rows.filter(r=>r.previous).length,
-  strictColumns:['PASS','FAIL','REVIEW'],tally,unsafe,falseFailures,unknown,drift};
+  strictColumns:['PASS','FAIL','REVIEW'],tally,unsafe,falseFailures,unknown,drift,codeChanges};
 }
 export async function report(){
  const receipts=[],rows=[];

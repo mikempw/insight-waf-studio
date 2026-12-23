@@ -174,6 +174,17 @@ def exercise(browser, origin, width):
     expect(items).to_contain_text('model prediction only')
     expect(items).not_to_contain_text('Accepted by the lab VE')
 
+    # Removing just the pool reproduces the archived declaration. The
+    # paired run retained the rejection but supplied a more specific code.
+    config.click()
+    example = page.evaluate("async()=> (await import('/rc88-ltm-examples.mjs')).ltmExamples[0].text")
+    editor.fill(''.join(line for line in example.splitlines(True) if not line.startswith(('ltm pool ', 'ltm virtual /Common/qa_other '))))
+    at('#vRun').click()
+    expect(items).to_contain_text('Rejected by MCPD (01020056)')
+    expect(items).to_contain_text('Earlier lab rejection code 01020036')
+    expect(items).to_contain_text('Include the referenced pool')
+    expect(at('#vSaveUndo')).to_be_disabled()
+
     allow_replace = True
     missing = generate('missing', 'qa')
     assert 'defaults-from /Common/qa_missing' in missing

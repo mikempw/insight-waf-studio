@@ -167,6 +167,8 @@ export function verification({$,work,api,secured,host,download}){
         ' These are examples only. The VE did not check this input.');
       if(r.recordedMerge.comparison?.reason==='STRICT_REVIEW')
         item('Rollback still required','The VE accepted the declaration. Studio cannot prove that the inverse restores the original state. Keep this change on hold.');
+      if(r.recordedMerge.record?.codes.includes('01020056'))
+        item('Missing pool','Include the referenced pool before the virtual server, or select one present in the original configuration.');
       if(r.recordedMerge.record?.codes.includes('01020036'))
         item('Missing dependency','Verify the parent profile exists in the selected partition. For the lab example, generate the LTM DNS profile with /Common/dns as its parent.');
     }

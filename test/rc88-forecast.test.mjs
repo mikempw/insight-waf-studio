@@ -44,7 +44,13 @@ test('every VE record retains its outcome, rollback requirement, findings and se
   assert.equal(r.strict,strict,'row '+n+' '+r.reason);
   assert.equal(r.rollbackVerified,rollback);
   assert.deepEqual(r.findings,findings);
-  assert.deepEqual(r.codes,template?[]:codes);
+  if(r.earlierCodes?.length){
+   assert.deepEqual(r.earlierCodes,codes);
+   assert.deepEqual(codes,['01020036']);
+   assert.deepEqual(r.codes,['01020056']);
+   assert.equal(native,'MCPD_REJECTED');
+   assert.equal(r.blocked,true);
+  }else assert.deepEqual(r.codes,template?[]:codes);
   if(template)assert.equal(r.source,'TEMPLATE');
   if(r.blocked)blocked++;
   if(r.reason==='STRICT_REVIEW')review++;
