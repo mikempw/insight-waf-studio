@@ -38,6 +38,23 @@ node scripts/rc88-local-recovery.mjs restore "$ENCRYPTED_COPY" "$NEW_REVIEW_DB" 
 
 Compare the counts and watermark against the original receipt and check all subsequent activity independently. Keep both quarantines and any interrupted controller reservation intact. A successful command establishes a verified copy only. On failure or interruption, preserve the source, inspect any temporary files or partially published links and reconcile the previous operation before retrying.
 
+## Read the recovery inventory
+
+A successful copy reports `journalRestoreChecked`. For a backup or drill, Studio has decrypted the copy, opened the restored SQLite file and compared it with the snapshot. Check the separate `recovery` object before relying on this evidence.
+
+| Field | Meaning |
+| --- | --- |
+| openChanges | Approved or in-progress operations, including holds |
+| missingPlans | Open operations with no stored recovery plan |
+| missingAuthorityPairs | Open operations without both pinned public keys |
+| missingChallenges | Quarantined operations without a recovery challenge |
+| signerAccessTested | Always false during a journal drill. The journal does not contain the private keys. |
+| deviceRecoveryVerified | Always false during a journal drill. No device or service was tested. |
+
+Treat any missing item as unresolved. The counts can overlap. Preserve older journals with missing records. Never insert replacement plans, keys or challenges to change those counts. Malformed stored plans, scope mismatches, broken public keys and inconsistent challenge timestamps fail integrity checking. Missing records can still be preserved in a backup so the remaining history is not lost.
+
+For the pinned sandbox workflow, Studio checks the approved plan and both pinned public identities when starting, immediately before requesting the change and before recording completion. If these records are damaged after the change, the previously armed one-time inverse remains available. Clean completion stays blocked.
+
 ## Format and local tests
 
 Version 1 uses Node's built-in scrypt with N = 131072, r = 8 and p = 1, a random 16-byte salt, and AES-256-GCM with a random 12-byte IV and 16-byte authentication tag. The header is authenticated. The tool verifies authentication and the encrypted digest before submitting restored bytes to SQLite.

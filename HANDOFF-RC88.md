@@ -2,9 +2,19 @@
 
 Local branch `rc88-prospective-requalification` builds on [RC.87](HANDOFF-RC87.md) at ccadc1f191a3f3959ad2dcd24a0f0c54ffc9cbaa. The intended scope is a prospective sandbox validation check on the two original Virtual Editions running TMOS 17.5.1.6 build 0.0.25. A successful candidate run permits no change to production or sandbox configuration. All earlier failures remain recorded.
 
-## Current RC.88 sandbox comparison and recovery
+## Current installation and second administrator comparison
 
-[Draft PR 36](https://github.com/mikempw/insight-waf-studio/pull/36) tracks rc88-prospective-requalification. A clean clone at 6185171 passed Git integrity checks and 15 focused recovery tests. The application at [localhost port 8080](http://localhost:8080) now runs that commit in insight-studio-rc88-6185171. The served qualification, readiness, VE review and worker files matched the fresh GitHub clone. The prior container and its data volume are retained. Use the controller's update-6185171.sh rollback action to return to the prior installation. Later changes stay in the new volume.
+Application commit 4fe7047 runs at [localhost port 8080](http://localhost:8080) in insight-studio-rc88-4fe7047. Docker health, readiness and Chrome desktop and phone recovery checks passed. A clean GitHub clone at a05a5e8 passed Git integrity and 21 focused tests. The served worker, readiness, review and qualification files matched that clone. The previous application and volume remain available through the controller's update-4fe7047.sh rollback action.
+
+The [second administrator comparison](test/rc88-admin-repeat.json) finished at 20:27:33 UTC on 23 December 2026. Four fresh paired observations agreed with the prospective baseline. Both VEs retained their previous comparison results. The original controller and offline restore independently reported two open changes, two missing plans, one missing authority pair and one missing challenge. The counts overlap. All SSH masters closed after inspection. Neither VE was modified. No private signing key was tested or replaced.
+
+Read [the recovery inventory](RC88-LOCAL-RECOVERY.md#read-the-recovery-inventory) before relying on a restored journal. Pinned executions now check plan and public key continuity before dispatch and completion. The customer Git integration rejects inherited repository routing that could hide drift or strand receipts. The service review panel checks actual rollback command ordering, targets and settings for all 47 cases.
+
+The suite passed 883 ordinary tests and skipped six privileged checks covered by the 66-test privileged run. The RC.80 restore regression now requires the new recovery inventory when opening an older backup. Upgrade, restored incident holds, Docker recovery, isolated approval service, loopback Git and browser checks passed. Both offline engines reproduced the existing VE results with 993 strict passes and 73 cases open. The second comparison was read-only and supplies no new service restoration or deployment evidence.
+
+## Previous RC.88 sandbox comparison and recovery
+
+[Draft PR 36](https://github.com/mikempw/insight-waf-studio/pull/36) tracks rc88-prospective-requalification. A clean clone at 6185171 passed Git integrity checks and 15 focused recovery tests. The previous installation ran that commit in insight-studio-rc88-6185171. The served qualification, readiness, VE review and worker files matched the fresh GitHub clone. The prior container and its data volume are retained. Use the controller's update-6185171.sh rollback action to return to the prior installation. Later changes stay in the new volume.
 
 The [administrator-authorized sandbox comparison](RC88-SANDBOX-REVIEW.md) ran against both original VEs on 23 December 2026. [The redacted result](test/rc88-admin-comparison.json) records four matching paired observations. The two current profiles matched the earlier prospective baseline. The historical ASM/LTM difference is still limited to software update status. The original journal passed its encrypted restore drill and remained unchanged. No appliance write, incident disposition, traffic recovery or write admission occurred. All three SSH sessions closed.
 
