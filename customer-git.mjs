@@ -2,7 +2,7 @@
 import {execFileSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
 import {mkdtempSync,readFileSync,rmSync,realpathSync} from 'node:fs';
-import {tmpdir} from 'node:os';
+import {devNull,tmpdir} from 'node:os';
 import {join,resolve,relative,isAbsolute,sep} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {openReview} from './git-review.mjs';
@@ -35,6 +35,10 @@ export function receipt(action,raw,cwd=process.cwd(),expected,expectedHead){
  const head='studio/'+digest.slice(0,20),file=directory+'/receipt.json';
  const {STUDIO_REVIEW_TOKEN, ...gitEnv}=process.env;
  gitEnv.GIT_NO_REPLACE_OBJECTS='1';
+ // Legacy grafts still rewrite parents with replacement objects disabled.
+ // Use stored ancestry and the checkout's own shallow boundary for every read.
+ gitEnv.GIT_GRAFT_FILE=devNull;
+ delete gitEnv.GIT_SHALLOW_FILE;
  gitEnv.GIT_LITERAL_PATHSPECS='1';
  gitEnv.GIT_NO_LAZY_FETCH='1';
  gitEnv.GIT_TERMINAL_PROMPT='0';
