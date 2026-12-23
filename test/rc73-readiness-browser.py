@@ -44,6 +44,8 @@ with sync_playwright() as pw:
         expect(dialog).to_contain_text("Production deployment blocked")
         expect(dialog).to_contain_text("Four paired inventory checks agreed")
         expect(dialog).to_contain_text("It cannot restore device configuration")
+        expect(dialog).to_contain_text("40 service and inverse dry runs per VE")
+        expect(dialog).to_contain_text("Live rollback remains unverified")
         expect(dialog).to_contain_text("95 merge dry runs")
         expect(dialog).to_contain_text("All 95 results matched the first run")
         expect(dialog).to_contain_text("flagged 73 for review")

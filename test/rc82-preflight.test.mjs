@@ -167,7 +167,7 @@ test('controller preflight includes repeated and access observations and rejects
  Object.assign(data.release,{historical,evidence,veEvidence});
  const result=assessLocal(data,now);
  const rows=result.recordedValidationOnly.filter(row=>row.id.startsWith('rc88'));
- assert.deepEqual(rows.map(r=>r.id),['rc88veRepeat','rc88ve','rc88access','rc88repeat','rc88']);
+ assert.deepEqual(rows.map(r=>r.id),['rc88rollback','rc88veRepeat','rc88ve','rc88access','rc88repeat','rc88']);
  assert.equal(rows.reduce((n,r)=>n+r.accepted,0),veEvidence.acceptedExecutions);
  assert.equal(result.deploymentEnabled,false);
  const ref=evidence.find(r=>r.source==='test/rc88-ve-repeat.json');

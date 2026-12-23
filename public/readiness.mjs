@@ -1,6 +1,7 @@
 // Public release evidence only. Keep device identifiers and private journal data out of this bundle.
 // The operator snapshot is populated from the locally captured fixed suites.
 export const baselineObservedAt=1798050422923;
+export const rollbackRecheckAt='2026-12-23T20:40:12.104Z';
 export const veReviewRepeatAt='2026-12-23T19:43:56.461Z';
 export const veReviewsAt='2026-12-23T18:15:04.814Z';
 export const repeat88='2026-12-23T17:27:08.021Z';
@@ -130,6 +131,7 @@ function render(dialog){
   element('p','Recorded '+new Date(baselineObservedAt).toLocaleString()+'. Four paired inventory checks agreed. Studio can compare future observations with this baseline to detect drift.'),
   element('p','The new baseline contains comparison data only. It cannot restore device configuration, prove recovery of the earlier changes or release either quarantine.'),
   element('h3','RC.88 sandbox checks'),
+  element('p','On '+new Date(rollbackRecheckAt).toLocaleString()+', MCPD accepted 40 service and inverse dry runs per VE plus eight settings checks across the pair. All four invalid controls were rejected. Studio discarded the transactions. Live rollback remains unverified.'),
   element('p','Recorded '+new Date(veReviewsAt).toLocaleString()+'. MCPD accepted 95 merge dry runs across both VEs, covering the 73 reviews and 22 distinct alternatives. Some declarations were repeated on different profiles.'),
   element('p','Repeated '+new Date(veReviewRepeatAt).toLocaleString()+'. All 95 results matched the first run. Neither run committed changes or tested live rollback.'),
   element('p','The offline engines agreed on 1,066 VE cases. Both passed 993 and flagged 73 for review. Both blocked all 1,066 invalid rollback attempts.'),

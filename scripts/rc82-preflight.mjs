@@ -94,7 +94,7 @@ export function assessLocal({release,summary,policy,endpoint,policyDirectory,end
  const validation=[];
  const receipts=new Map([
   ['rc88ve','rc88-ve-live'],['rc88veRepeat','rc88-ve-repeat'],
-  ['rc88access','rc88-access-live'],['rc88repeat','rc88-repeat']
+  ['rc88rollback','rc88-rollback-recheck'],['rc88access','rc88-access-live'],['rc88repeat','rc88-repeat']
  ]);
  if(release.veEvidence){
   for(const key of receipts.keys())assert.equal(historical[key]?.validationOnly,true);
