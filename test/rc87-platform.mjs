@@ -22,7 +22,7 @@ export async function platformRemedies(cases,inputs,worker){
   assert.equal(id,['17.5.1.6','0.0.25',row.modules,digest].join('/'));
   assert.deepEqual([row.version,row.build,row.status,row.verdict,row.rollback],
    ['17.5.1.6','0.0.25','ACCEPTED','REVIEW',0]);
-  let guidance,control;
+  let guidance,control,example;
   if(row.reviewAction==='credentials'){
    assert.equal(digest,ldap);
    assert.ok(['apm,ltm','apm,asm,ltm'].includes(row.modules));
@@ -52,6 +52,9 @@ export async function platformRemedies(cases,inputs,worker){
    const historical=await verify(base);
    assert.equal(historical.status,'REVIEW',id);
    assert.equal(historical.rollback_gate.verified,false);
+   assert.equal(historical.change_report.sha256.proposal,digest);
+   assert.equal(historical.change_report.sha256.baseline,hash(base));
+   example={base,change,modules:row.modules,sha256:digest,baseline:hash(base)};
    if(outcome==='matched'){
     assert.ok(kind==='ntp'||kind==='schedule');
     assert.ok(row.modules==='asm,ltm'||(kind==='schedule'&&row.modules==='asm,ltm,urldb'));
@@ -84,15 +87,17 @@ export async function platformRemedies(cases,inputs,worker){
     assert.equal(kind,'sslo');
     assert.ok(row.modules.split(',').includes('sslo'));
     assert.equal(row.nativeRecovery.method,'unchanged');
+    example.nominal=hash(base+change);
     guidance='If the current SSLO level is nominal, remove this redundant step from the plan and verify the remaining changes. Never use level none as an inverse for a module that was already enabled.';
    }
   }
-  updates.push({row,guidance,control});
+  updates.push({row,guidance,control,example});
  }
  assert.deepEqual(counts,{matched:3,residue:2,unchanged:2,credentials:2,hardware:1});
- for(const {row,guidance,control} of updates){
+ for(const {row,guidance,control,example} of updates){
   row.guidance.unshift(guidance);
   if(control)row.baselineControl=control;
+  if(example)row.platformExample=example;
  }
  return counts;
 }

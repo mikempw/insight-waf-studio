@@ -38,23 +38,91 @@ export async function compareProvisioning(row,inspect){
   ['baseline','proposal','rollback'].every(k=>replay.change_report.sha256[k]===fixed.change_report.sha256[k]));
  return {original:'REVIEW',alternative:'PASS',deploymentEnabled:false};
 }
+// Replay only the synthetic setting example. Historical results remain immutable.
+export async function comparePlatform(row,inspect){
+ const require=ok=>{if(!ok)throw Error('Platform replay unverified')};
+ const {base,change,modules,baseline,sha256}=row.platformExample;
+ const {outcome}=row.platformExercise;
+ const {baselineControl,effectiveControl,omissionControl}=row;
+ require(row.reviewAction==='platform'&&row.status==='ACCEPTED'&&row.verdict==='REVIEW'&&row.rollback===0&&
+  row.version==='17.5.1.6'&&row.build==='0.0.25'&&row.validation87?.template===false&&
+  modules===row.modules&&typeof base==='string'&&typeof change==='string'&&
+  !/password|private-key|@EPHEMERAL@/i.test(base+change));
+ const sslo=change==='sys provision sslo { level nominal }\n';
+ const nominal=modules.split(',').includes('sslo');
+ const analytics=change.startsWith('analytics global-settings { ');
+ if(sslo){
+  require(outcome===(nominal?'unchanged':'residue')&&!!omissionControl===nominal&&!effectiveControl&&!baselineControl);
+ }else if(analytics){
+  require(outcome==='residue'&&effectiveControl&&!baselineControl&&!omissionControl);
+ }else{
+  require(outcome==='matched'&&baselineControl&&!effectiveControl&&!omissionControl&&
+   /^sys (ntp|url-db download-schedule urldb) \{ /.test(change));
+ }
+ const check=async(original,undo)=>{
+  const r=await inspect({mode:undo?9:1,strict:true,base:original,change,network:'',target:row.version+(undo?'\n'+undo:'')});
+  require(r.strict===true&&r.mode==='merge'&&r.target_version===row.version&&r.native_verified===false&&
+   r.change_report?.sha256?.proposal===sha256&&r.rollback_gate?.required===(original===base||!nominal));
+  return r;
+ };
+ const held=await check(base);
+ require(held.status==='REVIEW'&&held.rollback_gate.verified===false&&held.rollback_gate.status==='BLOCKED'&&
+  held.change_report.sha256.baseline===baseline);
+ const result={original:'REVIEW',alternative:'BLOCKED',deploymentEnabled:false};
+ if(sslo||analytics)require(held.findings.some(f=>f.code==='FIRST_USE_RESIDUE'));
+ if(sslo){
+  if(!nominal)return result;
+  require(omissionControl.original+'\n'===change);
+  const r=await check(base+change);
+  require(r.change_report.sha256.baseline===row.platformExample.nominal&&
+   r.status==='REVIEW'&&r.rollback_gate.required===false&&r.rollback_gate.verified===false&&
+   r.rollback_gate.status==='NO_CHANGE'&&r.changes.length===1&&r.changes[0].object==='sys provision sslo'&&
+   r.changes[0].action==='unchanged'&&r.generated_rollback.script===undefined);
+  return {...result,alternative:'OMIT'};
+ }
+ const control=baselineControl??effectiveControl;
+ const explicit=base+control.original+'\n',undo=control.undo+'\n';
+ require(typeof control.original==='string'&&typeof control.undo==='string'&&
+  !/password|private-key|@EPHEMERAL@/i.test(explicit+undo));
+ const {boundMergeRecovery}=await import('./rollback-evidence.mjs');
+ const generated=await check(explicit);
+ require(await boundMergeRecovery(generated,explicit,change)&&generated.generated_rollback.script===undo&&
+  generated.generated_rollback.command_count===1);
+ const supplied=await check(explicit,undo);
+ require(supplied.status==='PASS'&&supplied.forward_status==='PASS'&&supplied.rollback_gate.source==='supplied'&&
+  supplied.rollback_gate.status==='VERIFIED'&&supplied.rollback_gate.verified===true&&
+  supplied.manual_rollback?.status==='PASS'&&supplied.manual_rollback.matches_baseline===true&&
+  supplied.manual_rollback.residual_objects.length===0&&
+  ['baseline','proposal','rollback'].every(k=>supplied.change_report.sha256[k]===generated.change_report.sha256[k]));
+ return {...result,alternative:'PASS'};
+}
 function comparisonButton(detail,row){
- const button=element('button','Compare module sets offline');
+ const platform=row.reviewAction==='platform';
+ const button=element('button',platform?'Replay setting offline':'Compare module sets offline');
  button.type='button';
  const result=element('p','');
+ result.role='status';
  button.onclick=async()=>{
   button.disabled=true;
-  result.textContent='Testing the same declaration with both lab baselines…';
+  result.textContent=platform?'Checking the original setting and recovery options…':'Testing the same declaration with both lab baselines…';
   let worker;
   try{
    worker=new Worker('/offline-worker.js');
-   await compareProvisioning(row,data=>new Promise((resolve,reject)=>{
+   const compare=platform?comparePlatform:compareProvisioning;
+   const {alternative}=await compare(row,data=>new Promise((resolve,reject)=>{
     const timer=setTimeout(reject,10000);
     worker.onmessage=e=>{clearTimeout(timer);resolve(e.data)};
     worker.onerror=()=>{clearTimeout(timer);reject()};
     worker.postMessage(data);
    }));
-   result.textContent='Original '+row.modules+' remains under review. Offline rollback passed with '+row.recoveryControl.modules+' only. Both baselines are synthetic. No device was contacted.';
+   if(platform){
+    const explanation={
+     PASS:'Generated and supplied undo both restored the example with the explicit prior values. Confirm those values on your target.',
+     OMIT:'SSLO is already nominal in the second example. Omit this step and verify the remaining plan.',
+     BLOCKED:'First use of SSLO remains blocked. Setting the level back to none left a configuration entry in the lab.'
+    };
+    result.textContent='Original remains under review. '+explanation[alternative]+' Synthetic replay only. No device was contacted.';
+   }else result.textContent='Original '+row.modules+' remains under review. Offline rollback passed with '+row.recoveryControl.modules+' only. Both baselines are synthetic. No device was contacted.';
   }catch{
    result.textContent='Comparison unverified. Use localhost or HTTPS and check the offline worker. Keep the original on hold.';
   }finally{worker?.terminate();button.disabled=false}
@@ -209,6 +277,10 @@ export function dashboard(root,data){
        element('pre',control.undo));
      }
     }
+   }
+   if(r.reviewAction==='platform'&&r.platformExample){
+    detail.append(element('strong','Proposed setting'),element('pre',r.platformExample.change));
+    comparisonButton(detail,r);
    }
    if(r.effectiveControl){
     detail.append(element('strong','Conditional analytics recovery'),

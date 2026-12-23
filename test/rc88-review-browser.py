@@ -42,7 +42,7 @@ def exercise(browser, width):
     action = panel.get_by_label('Review action')
     count = panel.locator(':scope > [role=status]')
     snapshot = """async () => JSON.stringify((await import('/qualification-data.mjs')).default.rows
-        .filter(r=>['visibility','credentials'].includes(r.reviewAction)))"""
+        .filter(r=>['visibility','credentials','platform'].includes(r.reviewAction)))"""
     before = page.evaluate(snapshot)
     seen = set()
     templates = 0
@@ -90,6 +90,9 @@ def exercise(browser, width):
                 expect(reminder).to_contain_text(message)
                 if visible:
                     expect(checks).to_be_visible()
+                    if 'temporary LDAP value' in guide.text_content():
+                        expect(guide).to_contain_text('Synthetic LDAP rehearsal')
+                        expect(guide).to_contain_text('Review remains open')
                 else:
                     expect(checks).to_be_hidden()
                 assert guide.evaluate('g=>g.scrollWidth<=g.clientWidth+1'), (reference, width, branch)
@@ -99,12 +102,42 @@ def exercise(browser, width):
         expect(count).to_have_text('0 of 0 cases shown')
         panel.get_by_label('Outcome').select_option('All cases')
     assert len(seen) == 19 and templates == 3, (len(seen), templates)
+    action.select_option('Check settings recovery')
+    expect(count).to_have_text('7 of 7 cases shown')
+    settings = panel.locator('details').filter(has=page.get_by_role('button', name='Replay setting offline', include_hidden=True))
+    expect(settings).to_have_count(7)
+    totals = {'conditional': 0, 'unchanged': 0, 'first': 0}
+    for case in settings.all():
+        heading = case.locator(':scope > summary')
+        heading.click()
+        button = case.get_by_role('button', name='Replay setting offline')
+        button.click()
+        result = case.get_by_role('status')
+        expect(result).to_contain_text('Original remains under review.')
+        expect(result).to_contain_text('Synthetic replay only. No device was contacted.')
+        if 'Already enabled in the recorded lab' in case.text_content():
+            expect(result).to_contain_text('Omit this step')
+            totals['unchanged'] += 1
+        elif 'sys provision sslo { level nominal }' in case.text_content():
+            expect(result).to_contain_text('First use of SSLO remains blocked')
+            totals['first'] += 1
+        else:
+            expect(result).to_contain_text('Generated and supplied undo both restored')
+            totals['conditional'] += 1
+        expect(heading).to_contain_text('ACCEPTED / REVIEW')
+        expect(case).to_contain_text('Offline rollback unverified')
+        expect(button).to_be_enabled()
+        assert result.evaluate('e=>e.scrollWidth<=e.clientWidth+1'), width
+        heading.click()
+    assert totals == {'conditional': 4, 'unchanged': 2, 'first': 1}, totals
+    panel.get_by_label('Outcome').select_option('Verified rollback')
+    expect(count).to_have_text('0 of 0 cases shown')
     assert page.evaluate(snapshot) == before
     page.locator('[data-v=vConfig]').click()
     expect(page.locator('#vBatch')).to_have_value('local draft')
     assert not errors, errors
     page.close()
-    print(f'Qualification at {width}px passed 19 cases and 76 recovery choices')
+    print(f'Qualification at {width}px passed 19 guides, 76 recovery choices and 7 platform replays')
 
 
 with sync_playwright() as pw:
