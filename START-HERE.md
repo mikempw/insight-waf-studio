@@ -24,6 +24,21 @@ bash start-wsl.sh
 
 To enable validation later, stop the server and follow the isolated comparison steps below. The launcher reads the single address from the dedicated host file. Check the address and fingerprints before continuing.
 
+## Reproduce the RC.55 release checks
+
+After building both binaries above, stop the local server and run these checks in the source directory. The ASM integration test needs its own release example binary. No appliance access is required.
+
+~~~bash
+cargo test --locked --manifest-path offline/Cargo.toml
+cargo test --locked --manifest-path replay/Cargo.toml
+cargo build --release --locked --manifest-path offline/Cargo.toml --example asm_lab_recovery
+node --test test/*.test.mjs
+node --test test/*integration.mjs
+offline/bin/linux-x86_64/bigip-offline synthetic 10000
+~~~
+
+RC.55 consolidates the development history through RC.54. The release checks passed 416 offline Rust tests, 41 replay Rust tests, 404 Node tests, seven integration tests and six Chrome suites. The synthetic run passed 10,000 cases. The rebuilt browser worker matched the committed bytes. Docker and WSL passed local health and readiness checks. These results do not establish production readiness. The [fault qualification report](RC52.md) describes the remaining recovery limits.
+
 ## Start from the optional bundled archive
 
 Extract the downloaded archive into a new folder in the WSL Linux filesystem. Run these commands from the directory containing the download.
