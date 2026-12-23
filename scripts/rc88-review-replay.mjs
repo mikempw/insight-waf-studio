@@ -13,6 +13,7 @@ import {teardown} from '../test/qualification-recovery.mjs';
 import {expectedReviews} from '../test/rc88-review-trial.mjs';
 import {projectReviews88} from './rc88-evidence.mjs';
 import first from '../test/rc88-ve-live.json' with {type:'json'};
+import paired from '../test/rc88-ve-forecast.json' with {type:'json'};
 import repeat from '../test/rc88-ve-repeat.json' with {type:'json'};
 
 const hash=x=>createHash('sha256').update(x).digest('hex');
@@ -49,12 +50,13 @@ export async function reviewReplay(lookup=lookupMcpd){
  assert.equal(index.engine,worker);
  assert.equal(snapshot.engine,worker);
  const reports=expectedReviews();
- for(const receipt of [first,repeat]){
+ for(const receipt of [first,repeat,paired]){
   const {recordedAt,batches,suites,...record}=receipt;
   assert.deepEqual(projectReviews88({...record,reports},Date.parse(recordedAt)),receipt);
   assert.deepEqual([receipt.version,receipt.build],[version,build]);
  }
- assert.ok(first.finished<repeat.started&&first.evidence!==repeat.evidence);
+ assert.ok(first.finished<repeat.started&&repeat.finished<paired.started);
+ assert.equal(new Set([first.evidence,repeat.evidence,paired.evidence]).size,3);
  const verify=replayWorker(worker),db=new DatabaseSync(':memory:');
  const cases=[],templates=[],seen=new Set();
  try{
@@ -108,7 +110,7 @@ export async function reviewReplay(lookup=lookupMcpd){
   }
  }finally{db.close()}
  assert.equal(seen.size,73);
- return {scope:'VE',version,build,worker,recordedAt:[first.recordedAt,repeat.recordedAt],
+ return {scope:'VE',version,build,worker,recordedAt:[first.recordedAt,repeat.recordedAt,paired.recordedAt],
   freshDeviceEvidence:false,rollbackVerified:false,deploymentEnabled:false,status:'HOLD',
   totals:{historicalAccepted:cases.length,literal:cases.length-templates.length,templates:templates.length,
    sameProfileRepeat:cases.filter(c=>c.sameProfile).length,

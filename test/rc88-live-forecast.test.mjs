@@ -27,3 +27,20 @@ test('the paired MCPD observation covers the exact eleven example byte sequences
   });
  }
 });
+
+import observed from './rc88-ve-forecast.json' with {type:'json'};
+import previous from './rc88-ve-repeat.json' with {type:'json'};
+import {projectReviews88} from '../scripts/rc88-evidence.mjs';
+import {expectedReviews} from './rc88-review-trial.mjs';
+
+test('the paired review run matches all three frozen suites including profile and declaration order',()=>{
+ assert.ok(observed.started>live.finished&&observed.started>previous.finished);
+ assert.equal(observed.evidence,'71275d3967270226c6ce6c3638c28a69bc5b6412b55851b66d2eed2a1a80728a');
+ const {started,finished,evidence,recordedAt,batches,suites,...fixed}=previous;
+ const projection=projectReviews88({...fixed,started:observed.started,finished:observed.finished,
+  evidence:observed.evidence,reports:expectedReviews()},observed.finished);
+ assert.deepEqual(observed,projection);
+ assert.deepEqual(observed.suites,suites);
+ assert.equal(observed.batches,95);
+ assert.deepEqual(observed.suites.map(s=>s.count),[69,20,6]);
+});

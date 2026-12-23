@@ -1,0 +1,48 @@
+{
+  "result": "OBSERVED",
+  "status": "HOLD",
+  "purpose": "ve-merge",
+  "version": "17.5.1.6",
+  "build": "0.0.25",
+  "started": 1798062375979,
+  "finished": 1798062652098,
+  "evidence": "71275d3967270226c6ce6c3638c28a69bc5b6412b55851b66d2eed2a1a80728a",
+  "profiles": [
+    {
+      "modules": "asm,ltm",
+      "reason": "SOFTWARE_UPDATE_STATUS_ONLY"
+    },
+    {
+      "modules": "apm,ltm",
+      "reason": "RAW_MATCH"
+    }
+  ],
+  "unchanged": true,
+  "validationOnly": true,
+  "quarantines": 2,
+  "exclusiveWriterProven": false,
+  "serviceRecoveryVerified": false,
+  "rollbackVerified": false,
+  "historicalRecoveryVerified": false,
+  "reentryAuthorized": false,
+  "deploymentEnabled": false,
+  "recordedAt": "2026-12-23T21:50:52.098Z",
+  "batches": 95,
+  "suites": [
+    {
+      "modules": "asm,ltm",
+      "count": 69,
+      "digest": "6498b23c31800815c5f0f108f2bbff90e16ef2ea2d3cd26a2219337adca6159f"
+    },
+    {
+      "modules": "asm,ltm",
+      "count": 20,
+      "digest": "f61c69f80ad53e3fd45102f8e6aa2fb8ea1dc8e2a57267673753130996b84998"
+    },
+    {
+      "modules": "apm,ltm",
+      "count": 6,
+      "digest": "7d8043fecd9c71277400e1981189ea8af1aa3c94bc189f237deaf46922f5efc3"
+    }
+  ]
+}
