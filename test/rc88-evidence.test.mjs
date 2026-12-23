@@ -1,3 +1,7 @@
+import {spawnSync} from 'node:child_process';
+import {mkdtempSync,rmSync,writeFileSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {request88,response88} from '../scripts/rc88-recheck.mjs';
@@ -59,4 +63,37 @@ test('attended client speaks only fixed empty-input tools and checks protocol an
    assert.throws(()=>response88(op,encode(fixture)));
   }
  }
+});
+
+test('published outcomes and all nineteen guides use the same current profile listings',async()=>{
+ const {default:live}=await import('./rc88-live.json',{with:{type:'json'}});
+ const {review88}=await import('../public/readiness.mjs');
+ const {default:snapshot}=await import('../public/qualification-data.mjs');
+ assert.deepEqual(project88(live.pair,live.settings,Date.parse(live.recordedAt)),live);
+ assert.deepEqual(review88,{recordedAt:live.recordedAt,batches:live.batches,negativeControls:live.negativeControls,
+  profiles:live.pair.profiles,serviceBatches:live.pair.batches,platformBatches:live.settings.report.accepted.length});
+ const rows=snapshot.rows.filter(r=>r.readback88);
+ assert.equal(rows.length,19);
+ const [asm,apm]=live.settings.listings;
+ for(const row of rows){
+  const family=row.hiddenNamespace??'apm aaa ldap';
+  assert.deepEqual(row.readback88,{family,asm:asm.namespaces[family],apm:apm.namespaces[family]});
+  assert.equal(row.verdict,'REVIEW');
+  assert.equal(row.rollback,0);
+ }
+ assert.equal(new Set(rows.map(r=>r.readback88.family)).size,14);
+ assert.equal(snapshot.rows.filter(r=>r.effectiveControl).length,1);
+ assert.equal(snapshot.rows.filter(r=>r.omissionControl).length,2);
+ assert.equal(snapshot.rows.filter(r=>r.reviewAction).length,74);
+});
+
+test('a malformed private receipt cannot leak raw fields via collector errors',t=>{
+ const root=mkdtempSync(join(tmpdir(),'rc88-private-'));
+ t.after(()=>rmSync(root,{recursive:true,force:true}));
+ writeFileSync(join(root,'result.json'),'private-marker-88',{mode:0o600});
+ const result=spawnSync(process.execPath,['scripts/rc88-evidence.mjs',root],{encoding:'utf8'});
+ assert.equal(result.status,1);
+ assert.equal(result.stdout,'');
+ assert.match(result.stderr,/Preserve both holds/);
+ assert.doesNotMatch(result.stderr,/private-marker-88/);
 });

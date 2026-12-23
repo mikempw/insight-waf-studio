@@ -113,6 +113,7 @@ with sync_playwright() as pw:
     expect(panel.get_by_text("Already enabled in the recorded lab", exact=True)).to_have_count(2)
     expect(panel.get_by_text("Conditional analytics recovery", exact=True)).to_have_count(1)
     expect(panel.get_by_text("Plan recovery from the original configuration", exact=True)).to_have_count(19)
+    expect(panel.get_by_text("RC.88 lab readback for ", exact=False)).to_have_count(19)
     panel.get_by_label("Outcome").select_option("Structural match only")
     expect(count).to_have_text("25 of 66 cases shown")
     panel.get_by_label("Outcome").select_option("No structural replay")

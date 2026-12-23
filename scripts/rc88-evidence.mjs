@@ -59,8 +59,11 @@ export function collect88(root,now=Date.now()){
  return project88(read('result.json'),read('settings.json'),now);
 }
 
-if(import.meta.main){
+if(import.meta.main)try{
  const raw=JSON.stringify(collect88(process.argv[2]),null,2)+'\n';
  writeFileSync(new URL('../test/rc88-live.json',import.meta.url),raw,{flag:'wx'});
  console.log(createHash('sha256').update(raw).digest('hex'));
+}catch{
+ console.error('Cannot verify or publish this pair of private receipts. Preserve both holds and the original evidence.');
+ process.exitCode=1;
 }

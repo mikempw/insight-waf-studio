@@ -11,6 +11,7 @@ import {DatabaseSync} from 'node:sqlite';
 // Pin the historical inputs to the reviewed tree. These checks catch changed
 // fixtures, but do not authenticate an observer or replace independent review.
 const snapshots = {
+  'test/rc88-live.json': 'aaf9924fc54e66cb90239d27dfeacec457b2a23d879772f25e2aa29f50984c7b',
   'test/rc87-live.json': '9b90ab899b29c9dbc40f1c4038c8f13e17b53921dc3956fe1c52f7c8d5eaddf6',
   'test/rc86-live.json': 'b9de43b44b057ec111419b5d90a3786bc73f87cf45a93f5ca11cdb40be007846',
   'test/rc82-live.json': '266ba045461579d8112ebedb7e7797e6ed36b0777c3a97f0cc17b2108c826a21',
@@ -74,7 +75,11 @@ for (const [source,sha256] of Object.entries(snapshots)) {
   try {
     const raw=readFileSync(new URL('../'+source,import.meta.url),'utf8').replaceAll('\r\n','\n');
     if (createHash('sha256').update(raw).digest('hex')!==sha256) throw Error();
-    if(source==='test/rc87-live.json'){
+    if(source==='test/rc88-live.json'){
+      const {pair,settings,...summary}=JSON.parse(raw);
+      report.historical.rc88={...summary,profiles:pair.profiles,serviceBatches:pair.batches,
+       platformBatches:settings.report.accepted.length};
+    }else if(source==='test/rc87-live.json'){
       const {checks,firstRun,...summary}=JSON.parse(raw);
       report.historical.rc87=summary;
     }else if(source==='test/rc86-live.json'){

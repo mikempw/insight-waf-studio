@@ -1,3 +1,4 @@
+import recorded88 from './rc88-live.json' with {type:'json'};
 import {attach87} from './rc87-reviews.mjs';
 import recorded87 from './rc87-live.json' with {type:'json'};
 import {attachPlatform} from './rc47-evidence.mjs';
@@ -155,6 +156,17 @@ export async function snapshot(){
   await platformRemedies(cases,inputs,worker);
   await platformFollowups(cases,inputs,worker);
   assert.deepEqual(attach87(cases,inputs,recorded87),{rows:74,matching:53,templates:3,hardware:1});
+  const [asm,apm]=recorded88.settings.listings;
+  assert.deepEqual([asm.modules,apm.modules],['asm,ltm','apm,ltm']);
+  let applied=0;
+  for(const item of cases.values()){
+   if(!['credentials','visibility'].includes(item.reviewAction))continue;
+   const family=item.hiddenNamespace??'apm aaa ldap';
+   assert.ok(asm.namespaces[family]&&apm.namespaces[family]&&item.verdict==='REVIEW'&&item.rollback===0);
+   item.readback88={family,asm:asm.namespaces[family],apm:apm.namespaces[family]};
+   applied++;
+  }
+  assert.equal(applied,19);
   return {engine:report.engine,topics:report.topics,fields,rows:[...cases.values()]};
  }finally{db.close()}
 }

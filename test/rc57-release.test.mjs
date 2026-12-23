@@ -32,7 +32,12 @@ function run(args=[],status=1,base=root){
 
 test('release report separates historical outages, fixture recovery and validation-only evidence',()=>{
   const {evidence,historical,journal,blockers}=run();
-  assert.equal(evidence.length,21);
+  assert.equal(evidence.length,22);
+  assert.equal(historical.rc88.batches,88);
+  assert.equal(historical.rc88.negativeControls,4);
+  assert.equal(historical.rc88.quarantines,2);
+  for(const flag of ['deploymentEnabled','rollbackVerified','historicalRecoveryVerified','reentryAuthorized','serviceRecoveryVerified','exclusiveWriterProven'])
+   assert.equal(historical.rc88[flag],false);
   assert.equal(historical.rc87.declarations,125);
   assert.equal(historical.rc87.batches,20);
   assert.equal(historical.rc87.negativeControls,4);
@@ -155,7 +160,7 @@ test('a changed observation and missing reports cannot masquerade as evidence',t
   writeFileSync(join(base,file),readFileSync(join(root,file),'utf8').replace('XXXXX','BBBBB'));
   const report=run([],2,base);
   assert.deepEqual(report.historical,{});
-  assert.equal(report.errors.length,21);
+  assert.equal(report.errors.length,22);
 });
 
 test('controller incidents are visible even without a pending rehearsal',t=>{
