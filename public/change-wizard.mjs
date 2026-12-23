@@ -398,6 +398,9 @@ export function changeWizard({$,el,work,verifier,download}){
        if(ready)next('Approval');
        else next('Return to review',()=>go(5));
      }else if(step===7){
+       if(plan.repository?.approval==='Two reviewers'){
+         note('The exported plan requires two independent signed reviews in order. The first approval leaves the request pending. A rejection ends that receipt chain.');
+       }
        note('Local simulation sign-off only. To request a separate signed review, export this revision and run review-plan.mjs with the original and fresh baselines. A signed receipt cannot enable deployment.');
        buttons.append(btn('Export for signed review',()=>download('bigip-change-plan.json',JSON.stringify(plan,null,2))));
        note(strategy+' · '+(targets||'Local model')+' · '+(url?approval:'Local review'));

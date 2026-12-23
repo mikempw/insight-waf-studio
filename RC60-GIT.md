@@ -35,3 +35,18 @@ Run `node --test test/rc60-git.test.mjs test/rc28.test.mjs test/rc39-authorizati
 On Linux or WSL with Node 24, Git, git-http-backend and OpenSSL installed, run `node --test test/rc60-git.integration.mjs`. The fixture creates an ephemeral CA and a bare Git repository under a private temporary directory. It binds HTTPS only to IPv4 loopback, excludes inherited proxy and Git configuration, trusts the fixture CA only in its child processes and removes the fixture on completion.
 
 The test checks a real push and exact remote receipt. It confirms an unrelated staged blob never arrived, rejects a second publication, simulates a concurrent publisher creating the same ref and rejects a changed remote base. An up-to-date Git response cannot certify new branch creation. This transport test does not exercise a hosted provider or authenticate a customer identity.
+
+## Detached review for two reviewers
+
+For a plan exported with **Two reviewers**, the trusted JSON file contains three entries named `author`, `reviewer` and `second_reviewer`. Each has an `id` and an Ed25519 `public_key`. Use distinct case-insensitive names and keys. Each signer controls only their own private signing key. The trust file must be independently distributed. Never put private keys or appliance exports in Git.
+
+Run these separate actions from the Studio checkout with the matching locked verifier. Each signer needs a fresh current export. Keep all private files on a protected system outside the repository.
+
+```sh
+node review-plan.mjs submit "$PLAN" "$BASELINE" "$CURRENT" "$TRUST" - "$AUTHOR_KEY" "$SUBMITTED"
+node review-plan.mjs approve "$PLAN" "$BASELINE" "$CURRENT" "$TRUST" "$SUBMITTED" "$FIRST_KEY" "$PENDING"
+node review-plan.mjs approve "$PLAN" "$BASELINE" "$CURRENT" "$TRUST" "$PENDING" "$SECOND_KEY" "$DECIDED"
+node review-plan.mjs verify "$PLAN" "$BASELINE" "$CURRENT" "$TRUST" "$DECIDED"
+```
+
+Submission and first approval return exit code 2 for review. Check the returned state before continuing. The second approval can return PASS only after a clean technical preflight. Either reviewer can use `reject` instead. Rejection ends that chain. Store the most recent signed receipt head independently to identify superseded or conflicting branches of an offline review. This local ceremony cannot enforce hosted reviews, prove independent human custody or authorize deployment.
