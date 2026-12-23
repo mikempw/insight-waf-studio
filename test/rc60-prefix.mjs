@@ -1,3 +1,4 @@
+import {inverses} from './rc70-inverse.mjs';
 import {services,modelServices} from './rc63-services.mjs';
 // Fixed, attended validate-only transactions. Never transmit inbound commands.
 import {spawn} from 'node:child_process';
@@ -24,8 +25,9 @@ export function batches(){
  }
  return all;
 }
+const rows=service=>service==='inverse70'?inverses():services();
 function fixedBatches(service){
- return service?services().map(s=>s.commands):batches();
+ return service?rows(service).map(s=>s.commands):batches();
 }
 export function prefixScript(probe,service=false){
  const lines=fixedBatches(service).map((cmds,i)=>'check '+(i+1)+' '+cmds.map(quote).join(' '));
@@ -83,7 +85,7 @@ export async function prefixes(args,probe,service=false){
   assert.equal(sha(base),match[1]);
   assert.match(base.toString(),/^sys global-settings\s*\{\s*hostname [\w.-]+\s*\}\s*$/);
   preflight(base,'dual');
-  const risk=service?modelServices(base):[preflight(base,autoDual),preflight(base,autoTls)];
+  const risk=service?modelServices(base,rows(service)):[preflight(base,autoDual),preflight(base,autoTls)];
   child.stdin.end('VALIDATE\n');
   const explicitTag=await next();
   assert.equal(explicitTag,'TAG_01070061');
@@ -99,7 +101,7 @@ export async function prefixes(args,probe,service=false){
   assert.equal(await next(),undefined);
   assert.equal((await done)[0],0);
   if(service)return {result:'OBSERVED',version:'17.5.1.6',build:'0.0.25',modules,risk,explicitTag,
-   suite:sha(JSON.stringify(expected)),accepted:services().map(({id,stage})=>id+'/'+stage),
+   suite:sha(JSON.stringify(expected)),accepted:rows(service).map(({id,stage})=>id+'/'+stage),
    unchanged:true,outcome:'VALIDATED_ONLY',rollbackVerified:false,deploymentEnabled:false};
   return {result:'OBSERVED',version:'17.5.1.6',build:'0.0.25',modules,risk,explicitTag,
    suite:sha(JSON.stringify(expected)),forward:expected.length/2,combined:expected.length/2,
