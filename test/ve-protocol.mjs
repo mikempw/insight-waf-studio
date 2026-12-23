@@ -137,15 +137,25 @@ async function probe(){
     const availability=authorityStatus();
     const controller=randomBytes(32).toString('hex');
     const digest=createHash('sha256');
-    for(const file of ['ve-protocol.mjs','rc58-review.mjs','rc59-controller.mjs','rc50-journal.mjs',
+    for(const file of ['ve-protocol.mjs','rc65-ceremony.mjs','rc58-review.mjs','rc59-controller.mjs','rc50-journal.mjs',
      '../lib/disposition-broker.mjs','../lib/requalification.mjs','../lib/incident-retirement.mjs',
      '../lib/incident-review.mjs','../lib/execution-journal.mjs','../lib/recovery-proof.mjs']){
      digest.update(file).update(readFileSync(new URL(file,import.meta.url)));
     }
     const adapter=digest.digest('hex');
-    const result=review(...pair,true,availability.policyValidated?
-     context=>reviewAuthority(installedBroker(),context,controller,adapter):undefined);
-    return {...result,availability};
+    const {guardedReview}=await import('./rc65-ceremony.mjs');
+    const {labJournal}=await import('./rc57-authority.mjs');
+    const {assessRequalification}=await import('../lib/requalification.mjs');
+    const path=labJournal();
+    let context;
+    return guardedReview(path,()=>review(...pair,true,sample=>{context=sample}),result=>{
+     if(labJournal()!==path)throw Error('Reinspection required');
+     if(availability.policyValidated&&result.assessment.dispositions===1){
+      const authority=reviewAuthority(installedBroker(),context,controller,adapter);
+      result.assessment=assessRequalification(path,context,authority);
+     }
+     return {...result,availability};
+    });
    }
    return review(...pair,operation!=='baseline61');
  }
@@ -276,7 +286,7 @@ for await(const line of createInterface({input:process.stdin})){
    try{
      const data=operation==='disposition65'?
        await (await import('./rc65-ceremony.mjs')).collectDisposition(probe,process.argv[9]):
-       await runLabOperation(operation,probe);
+       operation==='review65'?await probe():await runLabOperation(operation,probe);
      console.error(new Date().toISOString(),tool.name,data.result);
      reply({content:[{type:'text',text:JSON.stringify(data)}],isError:fixture?!data.proposalVerified:!['BATCH','PTY','INSPECTED','OBSERVED'].includes(data.result)});
    }catch(error){

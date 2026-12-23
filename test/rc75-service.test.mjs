@@ -90,6 +90,18 @@ test('reject wrong key, scope, nonce replay, premature archive and unapproved de
  assert.equal(options.archive.exists(),false);
 });
 
+async function signedReadiness(socket,message,key,expected){
+ const client=connect(socket);
+ client.setTimeout(3000,()=>client.destroy(Error('Prepare timeout')));
+ client.write(Buffer.concat([message,Buffer.from('\n')]));
+ const parts=[];
+ for await(const part of client)parts.push(part);
+ const {body,signature}=JSON.parse(Buffer.concat(parts));
+ assert.equal(body,expected);
+ const signed=Buffer.from(JSON.stringify(['rc65/reply',digest(JSON.parse(message)),body]));
+ assert.ok(verify(null,signed,createPublicKey(key),Buffer.from(signature,'hex')));
+}
+
 test('prepare relays only signed readiness and does not authorize a disposition',linux,async t=>{
  const {db,dir,policy,request,options}=fixture(t);
  const sample={observation:request.observation,inventory:policy.inventory};
@@ -105,15 +117,7 @@ test('prepare relays only signed readiness and does not authorize a disposition'
  const raw=action=>Buffer.from(JSON.stringify(['rc65/disposition',action,randomUUID(),digest(policy),sample]));
  for(const expected of states){
   const message=raw('prepare');
-  const client=connect(socket);
-  client.setTimeout(3000,()=>client.destroy(Error('Prepare timeout')));
-  client.write(Buffer.concat([message,Buffer.from('\n')]));
-  const parts=[];
-  for await(const part of client)parts.push(part);
-  const {body,signature}=JSON.parse(Buffer.concat(parts));
-  assert.equal(body,expected);
-  const signed=Buffer.from(JSON.stringify(['rc65/reply',digest(JSON.parse(message)),body]));
-  assert.ok(verify(null,signed,createPublicKey(options.key),Buffer.from(signature,'hex')));
+  await signedReadiness(socket,message,options.key,expected);
   await assert.rejects(dispatch(message));
  }
  assert.deepEqual(events.map(x=>x[1]),['prepare','prepare']);
@@ -160,6 +164,85 @@ test('prepare checks scope, freshness, response type and absence of an active de
    return 'READY';
   }});
   await assert.rejects(changing(raw()));
+ }
+ assert.equal(calls,2);
+});
+
+function reviewSample(policy){
+ const {inventory,journalDigest}=policy;
+ const samples=[digest('first'),digest('second')],started=1400,finished=1500;
+ const challenge=randomUUID();
+ const evidence=digest([challenge,inventory,journalDigest,samples,started,finished]);
+ const binding={controller:digest('process'),adapter:digest('build'),inventory,journalDigest,
+  previousEvidence:digest('prior'),challenge,evidence};
+ return {binding,samples,started,finished};
+}
+
+test('prepareReview supplies the pinned receipt only to the provider and grants no authority',linux,async t=>{
+ const {db,dir,policy,request,options}=fixture(t);
+ const receipt={policy,request,recordedAt:750};
+ const data=reviewSample(policy);
+ const raw=(action='prepareReview',payload=data)=>
+  Buffer.from(JSON.stringify(['rc65/disposition',action,randomUUID(),digest(policy),payload]));
+ const states=['WAITING','READY'];
+ let calls=0;
+ const dispatch=createDispatcher({...options,clock:()=>1550,provider:async(action,body,nonce)=>{
+  assert.equal(action,'prepareReview');
+  assert.deepEqual(body,{...data,receipt});
+  assert.equal(nonce,null);
+  return states[calls++];
+ }});
+ await assert.rejects(dispatch(raw()));
+ assert.equal(calls,0);
+ options.archive.store(receipt);
+ const {socket,events}=await listen(t,dir,dispatch);
+ for(const expected of states){
+  const message=raw();
+  await signedReadiness(socket,message,options.key,expected);
+  await assert.rejects(dispatch(message));
+ }
+ assert.equal(calls,2);
+ assert.deepEqual(events.map(event=>event[1]),['prepareReview','prepareReview']);
+ for(const action of ['check','decide','archive','review','attest'])await assert.rejects(dispatch(raw(action)));
+ assert.equal(calls,2);
+ assert.deepEqual(options.archive.retrieve(),receipt);
+ assert.equal(db.prepare("SELECT count(*) AS n FROM rehearsals WHERE state='QUARANTINED'").get().n,2);
+});
+
+test('prepareReview rejects substituted samples, changed receipts and stale replies',linux,async t=>{
+ const {options,request,policy}=fixture(t);
+ const receipt={policy,request,recordedAt:750};
+ options.archive.store(receipt);
+ const data=reviewSample(policy);
+ const raw=(payload=data)=>
+  Buffer.from(JSON.stringify(['rc65/disposition','prepareReview',randomUUID(),digest(policy),payload]));
+ let calls=0;
+ const dispatch=createDispatcher({...options,clock:()=>1550,provider:async()=>{calls++;return 'READY'}});
+ const duplicate=structuredClone(data);
+ duplicate.samples[1]=duplicate.samples[0];
+ duplicate.binding.evidence=digest([duplicate.binding.challenge,policy.inventory,policy.journalDigest,
+  duplicate.samples,duplicate.started,duplicate.finished]);
+ for(const bad of [null,{},duplicate,{...data,receipt},{...data,samples:data.samples.toReversed()},
+   {...data,finished:1600},{...data,started:1401},{...data,samples:['invalid',data.samples[1]]},
+   ...[{inventory:digest('wrong')},{journalDigest:digest('wrong')},{admin:true},{evidence:digest('wrong')}]
+    .map(patch=>({...data,binding:{...data.binding,...patch}}))]){
+  await assert.rejects(dispatch(raw(bad)));
+ }
+ assert.equal(calls,0);
+ for(const invalid of [true,'APPROVED',{body:'READY'},['WAITING'],request.attestation]){
+  const malformed=createDispatcher({...options,clock:()=>1550,provider:async()=>invalid});
+  await assert.rejects(malformed(raw()));
+ }
+ for(const scenario of ['receipt','expiry']){
+  let time=scenario==='expiry'?data.started+59999:1550;
+  const current=structuredClone(receipt);
+  const racing=createDispatcher({...options,clock:()=>time,archive:{retrieve:()=>current},provider:async()=>{
+   calls++;
+   if(scenario==='expiry')time++;
+   else current.recordedAt--;
+   return 'READY';
+  }});
+  await assert.rejects(racing(raw()));
  }
  assert.equal(calls,2);
 });

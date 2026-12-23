@@ -50,7 +50,7 @@ export function setup(t,now=750,defer=false){
  request.signature=signature(disposition,retirementPayload(db,request,trust,defer?at:now));
  return request;
  }
- if(defer)return {db,path,archive:{trust},observation,epoch,since,expires,complete};
+ if(defer)return {db,path,archive:{trust},observation,epoch,since,expires,complete,syntheticSigners:{observer,reviewer}};
  const request=complete(reviewedAt);
  const archive={trust,request,recordedAt:now};
  const save=()=>recordRetirement(db,request,()=>trust,()=>now);

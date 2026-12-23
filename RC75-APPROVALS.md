@@ -33,6 +33,10 @@ All three flags in each body must be true. The broker validates the coordinator 
 
 Before attestation the controller sends `prepare` with a null nonce and exactly `{observation,inventory}`. The observation excludes archived diagnostics. The provider returns only the JSON string `"WAITING"` or `"READY"` under the existing authenticated relay. Neither result is a lease, signature over the observation, or permission to change a device. Poll only after authenticated WAITING, every 500 ms. Stop before 50 seconds from inspection start. The original 60-second limit includes signature collection. A timeout or unexpected response ends this attempt.
 
+## Prospective review handoff in RC.86
+
+Only after retirement has been recorded, the controller can send `prepareReview` with a null provider nonce and exactly `{binding,samples,started,finished}`. The binding matches the window request. The two sample digests must be distinct and reproduce the new evidence digest with the inventory, journal, challenge and timestamps. Only the authority adds the archived receipt to the provider request. It rechecks the receipt after the reply. The same WAITING and READY rules apply. Before proof collection the controller must obtain a fresh signed window for this binding. The final review preserves both holds.
+
 ## Signed decisions
 
 These three actions use a null nonce and return the RC.65 body directly. The embedded challenge and evidence bind each decision. Check these against independent observations and reject any conflicting or replayed intent.

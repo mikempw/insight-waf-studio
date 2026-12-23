@@ -22,3 +22,24 @@ export async function collectDisposition(inspect,inventory){
  const outcome=disposition(path,observation,inventory,channel);
  return {result:'INSPECTED',...outcome};
 }
+
+// Review is diagnostic only. Finish inspection under the controller guard,
+// release SQLite before contacting independent custody, then guard the result.
+export async function guardedReview(path,inspect,evaluate){
+ const identity=()=>{
+  const st=lstatSync(path,{bigint:true});
+  if(!st.isFile()||st.nlink!==1n)throw Error('Reinspection required');
+  return [st.dev,st.ino,st.size,st.ctimeNs,st.mtimeNs].join('/');
+ };
+ const original=identity();
+ const unchanged=()=>{if(identity()!==original)throw Error('Reinspection required')};
+ const sample=await guardedOperation(path,'review65',inspect);
+ unchanged();
+ const report=await evaluate(sample);
+ return guardedOperation(path,'review65',()=>{
+  unchanged();
+  if(report.assessment?.quarantines!==2||report.assessment.reentryAuthorized!==false||
+   report.assessment.deploymentEnabled!==false)throw Error('Unconfirmed review');
+  return report;
+ });
+}

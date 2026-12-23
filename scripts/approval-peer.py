@@ -15,6 +15,7 @@ LIMIT = 32768
 BUDGET = 0.70
 LEASE = ("preflight", "window", "check")
 SIGN = ("attest", "decide", "review")
+PREPARATIONS = ("prepare", "prepareReview")
 
 
 def require(ok):
@@ -54,7 +55,7 @@ def validate(raw):
         require(isinstance(nonce, str) and re.fullmatch(
             "[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}", nonce))
     else:
-        require((action == "prepare" or action in SIGN) and nonce is None)
+        require((action in PREPARATIONS or action in SIGN) and nonce is None)
     return action
 
 
@@ -97,7 +98,7 @@ def relay(client, authority, provider, path):
         timed(link, deadline).sendall(raw + b"\n")
         reply = receive(link, deadline, False)
         result = compact(reply)
-        if action == "prepare":
+        if action in PREPARATIONS:
             require(result in ("WAITING", "READY"))
     timed(client, deadline).sendall(reply)
 

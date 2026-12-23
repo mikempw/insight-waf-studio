@@ -1,4 +1,5 @@
 // Disposable fixture journals only. No device, user journal or broker socket.
+import {guardedReview} from './rc65-ceremony.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {copyFileSync,renameSync} from 'node:fs';
@@ -123,4 +124,23 @@ test('replacement, state changes, or altered bindings invalidate an in-flight RE
   await assert.rejects(f.run());
   assert.deepEqual(f.calls,['prepare']);
  }
+});
+
+test('prospective inspection holds the writer slot only during inspection and refuses subsequent drift',async t=>{
+ const {db,path}=setup(t);
+ db.exec('PRAGMA busy_timeout=0');
+ const report={assessment:{quarantines:2,reentryAuthorized:false,deploymentEnabled:false}};
+ const inspect=()=>{
+  assert.throws(()=>db.exec('BEGIN IMMEDIATE'),/locked/);
+  return report;
+ };
+ assert.equal(await guardedReview(path,inspect,sample=>{
+  db.exec('BEGIN IMMEDIATE; ROLLBACK');
+  return sample;
+ }),report);
+ await assert.rejects(guardedReview(path,inspect,()=>({assessment:{...report.assessment,reentryAuthorized:true}})));
+ await assert.rejects(guardedReview(path,inspect,sample=>{
+  db.exec('UPDATE rehearsal_clock SET watermark=watermark+1');
+  return sample;
+ }),/Reinspection/);
 });

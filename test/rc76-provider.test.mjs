@@ -53,7 +53,9 @@ test('a lease check cannot substitute for readiness',t=>{
  assert.throws(()=>ask('attest',sample,null));
 });
 test('review verifies fresh windows before and after retained proof',async t=>{
- const {run,ask,message,proof}=make(t,true);
+ const {run,ask,message,proof,receipt,binding}=make(t,true);
+ const parts=JSON.parse(message);
+ assert.equal(ask('prepareReview',{binding,samples:parts[9],started:parts[13],finished:parts[14],receipt},null),'READY');
  assert.deepEqual(await run('review',{message},ask,()=>1550),proof);
  await assert.rejects(run('review',{message},ask,()=>1550));
 });
