@@ -1,4 +1,6 @@
-# Release checks for Studio 1.0.0-rc.64
+# Release checks for Studio 1.0.0-rc.65
+
+[RC.65 authority integration](RC65.md) connects paired inspection, signed incident disposition and independent archive checks. Run `node scripts/disposition-check.mjs` on the original controller. Both live holds remain.
 
 [RC.64 controlled requalification](RC64.md) matched both VEs to the archived baseline. Both historical holds remain in place pending signed disposition and independent review. Production writes remain blocked.
 
