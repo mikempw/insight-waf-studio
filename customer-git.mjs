@@ -53,10 +53,14 @@ export function receipt(action,raw,cwd=process.cwd(),expected,expectedHead){
    return parts[2];
  };
  const base=resolveCommit(tracking);
- const history=run(['log','-20','--format=%H',base,'--',file]).split('\n').filter(Boolean);
+ // Follow the protected branch's integration history. A path-limited log
+ // without --first-parent can hide a merge that landed on a different base.
+ const history=run(['log','-20','--first-parent','--format=%H',base,'--',file]).split('\n').filter(Boolean);
  const info={base,history,head,review:reviewLink(settings,head),digest};
  if(action==='inspect')return info;
  if(expected!==base)throw Error('Base changed. Fetch and inspect again.');
+ const onlyReceipt=(before,after)=>run(['diff-tree','--ignore-submodules=none','--no-renames',
+  '--no-commit-id','--name-only','-r','-z',before,after,'--'])===file+'\0';
  const readRecord=(id,strict)=>{
    const entry=run(['ls-tree',id,'--',file]);
    if(!entry.startsWith('100644 blob ')||!entry.endsWith('\t'+file))throw Error('Missing or unsafe receipt path.');
@@ -69,14 +73,26 @@ export function receipt(action,raw,cwd=process.cwd(),expected,expectedHead){
       throw Error('Unexpected receipt content.');
    if(strict){
      const parents=run(['show','-s','--format=%P',id]).split(' ');
-     if(!parents.includes(record.rollbackReference))throw Error('Receipt rollback reference is not a direct parent.');
+     if(parents[0]!==record.rollbackReference||parents.length>2)
+       throw Error('Receipt rollback reference differs from the integration base.');
      run(['cat-file','-e',record.rollbackReference+'^{commit}']);
-     if(run(['diff-tree','--no-renames','--no-commit-id','--name-only','-r',record.rollbackReference,id,'--'])!==file)
-       throw Error('Unexpected branch content.');
+     if(!onlyReceipt(record.rollbackReference,id))throw Error('Unexpected branch content.');
+     if(parents.length===2){
+       const review=parents[1];
+       if(run(['show','-s','--format=%P',review])!==record.rollbackReference||
+          run(['rev-parse',review+'^{tree}'])!==run(['rev-parse',id+'^{tree}']))
+         throw Error('Merge does not preserve the reviewed receipt and base.');
+       return {id:review,integrationCommit:id,...record};
+     }
    }
    return {id,...record};
  };
- if(action==='history')return {...info,receipts:history.map(id=>readRecord(id,true)),deploymentEnabled:false};
+ if(action==='history'){
+   if(run(['rev-parse','--is-shallow-repository'])!=='false')throw Error('Fetch complete history before checking rollback references.');
+   const receipts=history.map(id=>readRecord(id,true));
+   if(resolveCommit(tracking)!==base)throw Error('Base changed. Fetch and inspect again.');
+   return {...info,receipts,deploymentEnabled:false};
+ }
  if(run(['ls-tree',base,'--',file]))readRecord(base,false);
  const data=artifact(digest,approval,base);
  if(action!=='commit'){
@@ -86,11 +102,17 @@ export function receipt(action,raw,cwd=process.cwd(),expected,expectedHead){
    if(record.digest!==digest||record.approval!==approval||record.rollbackReference!==base||
       run(['show','-s','--format=%P%n%B',id])!==base+'\nRecord Studio review digest '+digest)
      throw Error('Unexpected branch content.');
+   const verifyLocal=()=>{
+     if(resolveCommit(tracking)!==base||resolveCommit(ref)!==id)
+       throw Error('Local review refs changed. Inspect the checkout before retrying.');
+   };
+   verifyLocal();
    if(action==='verify')return {...info,id,rollbackReference:base,deploymentEnabled:false};
    const remote=run(['ls-remote','--refs','origin','refs/heads/'+branch]);
    if(remote!==base+'\trefs/heads/'+branch)throw Error('Remote changed. Fetch and review again.');
    const verifyRemote=()=>{
      const refs=run(['ls-remote','--refs','origin','refs/heads/'+branch,ref]).split('\n');
+     verifyLocal();
      if(refs.length!==2||!refs.includes(remote)||!refs.includes(id+'\t'+ref))
        throw Error('Remote review refs changed or unconfirmed. Inspect the provider before retrying.');
    };
@@ -101,6 +123,7 @@ export function receipt(action,raw,cwd=process.cwd(),expected,expectedHead){
    if(run(['ls-remote','--refs','origin',ref]))throw Error('Receipt branch already exists. Inspect the provider before retrying.');
    // A successful Git exit also covers an unchanged branch. Require a new ref,
    // including when another publisher wins the race after the precheck.
+   verifyLocal();
    const pushed=run(['push','--porcelain','--no-follow-tags','--force-with-lease='+ref+':','origin',id+':'+ref]);
    if(!pushed.split('\n').some(line=>line.startsWith('*\t'+id+':'+ref+'\t')))
      throw Error('New branch creation unconfirmed. Inspect the provider before retrying.');
@@ -115,7 +138,7 @@ export function receipt(action,raw,cwd=process.cwd(),expected,expectedHead){
    run(['update-index','--add','--cacheinfo','100644',blob,file],{env});
    const tree=run(['write-tree'],{env});
    if(tree===run(['rev-parse',base+':']))throw Error('No receipt change.');
-   if(run(['diff-tree','--no-renames','--no-commit-id','--name-only','-r',base,tree,'--'])!==file)
+   if(!onlyReceipt(base,tree))
      throw Error('Receipt must be the only changed path.');
    const id=run(['commit-tree',tree,'-p',base,'-m','Record Studio review digest '+digest]);
    // Verify the base and create the new branch in one local ref transaction.

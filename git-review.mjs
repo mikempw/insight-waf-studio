@@ -41,21 +41,32 @@ export async function openReview(settings,{head,digest,base,id:commit},env=proce
  const record=await response.json();
  if(!Number.isSafeInteger(record[id])||record[id]<1)throw Error('Unexpected review response. Inspect the provider before retrying.');
    const mismatch=()=>{throw Error('Provider review refs changed or unconfirmed. Inspect the provider before retrying.')};
+   // Some providers return these details asynchronously. Never ignore a
+   // contradictory lifecycle, repository or diff identity when present.
+   const repo=new URL(settings.url).pathname.slice(1).replace(/\.git$/,'').toLowerCase();
+   const state=(field,expected)=>!Object.hasOwn(record,field)||record[field]===expected;
+   const sameRepo=(side,key='repo')=>!Object.hasOwn(side,key)||
+     typeof side[key]?.full_name==='string'&&side[key].full_name.toLowerCase()===repo;
    switch(settings.provider){
     case 'GitHub':case 'GitHub Enterprise':
      if(record.head?.ref!==head||record.head?.sha!==commit||
-        record.base?.ref!==settings.branch||record.base?.sha!==base)mismatch();
+        record.base?.ref!==settings.branch||record.base?.sha!==base||!state('state','open')||
+        !sameRepo(record.head)||!sameRepo(record.base))mismatch();
      break;
     case 'GitLab':
-     if(record.source_branch!==head||record.target_branch!==settings.branch||record.sha!==commit)mismatch();
+     if(record.source_branch!==head||record.target_branch!==settings.branch||record.sha!==commit||
+        !state('state','opened')||record.source_project_id!==record.target_project_id||
+        (record.diff_refs!=null&&(record.diff_refs.head_sha!==commit||
+         record.diff_refs.base_sha!==base||record.diff_refs.start_sha!==base)))mismatch();
      break;
     case 'Azure DevOps':
      if(record.sourceRefName!=='refs/heads/'+head||record.targetRefName!=='refs/heads/'+settings.branch||
-        record.lastMergeSourceCommit?.commitId!==commit||record.lastMergeTargetCommit?.commitId!==base)mismatch();
+        record.lastMergeSourceCommit?.commitId!==commit||record.lastMergeTargetCommit?.commitId!==base||!state('status','active'))mismatch();
      break;
     case 'Bitbucket':
      if(record.source?.branch?.name!==head||record.destination?.branch?.name!==settings.branch||
-        record.source?.commit?.hash!==commit||record.destination?.commit?.hash!==base)mismatch();
+        record.source?.commit?.hash!==commit||record.destination?.commit?.hash!==base||!state('state','OPEN')||
+        !sameRepo(record.source,'repository')||!sameRepo(record.destination,'repository'))mismatch();
      break;
     default:mismatch();
    }

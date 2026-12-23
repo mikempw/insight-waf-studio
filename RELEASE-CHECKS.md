@@ -1,4 +1,6 @@
-# Release checks for Studio 1.0.0-rc.65
+# Release checks for Studio 1.0.0-rc.70
+
+[RC.70 qualification](RC70.md) covers independent inverse batches, crash recovery, persistent TCP checks, first-use diagnostics and Git rollback references. Both lab write holds remain in effect.
 
 [RC.65 authority integration](RC65.md) connects paired inspection, signed incident disposition and independent archive checks. Run `node scripts/disposition-check.mjs` on the original controller. Both live holds remain.
 

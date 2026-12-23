@@ -7,9 +7,10 @@ from playwright.sync_api import sync_playwright
 
 root = Path(__file__).resolve().parents[1]
 fixtures = json.loads(subprocess.check_output(["node", "--input-type=module", "-e", """
+import {inverses} from './test/rc70-inverse.mjs';
 import {services} from './test/rc63-services.mjs';
 import {dualUndo} from './test/rc29-network.mjs';
-console.log(JSON.stringify({rows:services(),cleanup:dualUndo.join('\\n')+'\\n'}))
+console.log(JSON.stringify({rows:services().concat(inverses()),cleanup:dualUndo.join('\\n')+'\\n'}))
 """], cwd=root))
 
 def route(r):
@@ -50,7 +51,7 @@ with sync_playwright() as pw:
             reviewed++;
           }
         }
-        if(reviewed!==12||empty!==12)throw Error('Incomplete replay');
+        if(reviewed!==20||empty!==20)throw Error('Incomplete replay');
         return {reviewed,empty,nativeVerified:false};
       }finally{worker.terminate()}
     }""", fixtures))

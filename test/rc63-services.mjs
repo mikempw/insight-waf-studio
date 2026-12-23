@@ -27,11 +27,11 @@ export function services(){
  });
 }
 
-export function modelServices(base){
+export function modelServices(base,rows=services()){
  const dir=mkdtempSync('/dev/shm/rc63-');
  try{
   writeFileSync(dir+'/base',base,{mode:0o600,flag:'wx'});
-  for(const {stage,commands} of services()){
+  for(const {stage,commands} of rows){
    const result=spawnSync('offline/bin/linux-x86_64/bigip-offline',
     ['transaction',dir+'/base','-','--strict','--target','17.5.1.6'],
     {input:commands.join('\n'),encoding:'utf8',timeout:15000});

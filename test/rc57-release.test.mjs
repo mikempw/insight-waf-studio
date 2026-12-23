@@ -32,7 +32,7 @@ function run(args=[],status=1,base=root){
 
 test('release report separates historical outages, fixture recovery and validation-only evidence',()=>{
   const {evidence,historical,journal,blockers}=run();
-  assert.equal(evidence.length,10);
+  assert.equal(evidence.length,11);
   assert.equal(historical.rc65.matchedDevices,2);
   assert.equal(historical.rc65.assessment.reason,'MISSING_SIGNED_DISPOSITION');
   assert.deepEqual(historical.rc65.availability,{policyPresent:false,endpointPresent:false,policyValidated:false});
@@ -40,6 +40,9 @@ test('release report separates historical outages, fixture recovery and validati
   assert.equal(historical.rc64.matchedDevices,2);
   assert.equal(historical.rc64.assessment.reentryAuthorized,false);
   assert.equal(historical.rc64.assessment.deploymentEnabled,false);
+  assert.equal(historical.rc70.acceptedBatches,32);
+  assert.equal(historical.rc70.currentRuntimeRestorations,0);
+  assert.equal(historical.rc70.productionQualified,false);
   assert.equal(historical.rc63.acceptedBatches,48);
   assert.equal(historical.rc63.currentRuntimeRequired,8);
   assert.equal(historical.rc63.currentRuntimeRestorations,0);
@@ -113,7 +116,7 @@ test('a changed observation and missing reports cannot masquerade as evidence',t
   writeFileSync(join(base,file),readFileSync(join(root,file),'utf8').replace('XXXXX','BBBBB'));
   const report=run([],2,base);
   assert.deepEqual(report.historical,{});
-  assert.equal(report.errors.length,10);
+  assert.equal(report.errors.length,11);
 });
 
 test('controller incidents are visible even without a pending rehearsal',t=>{
