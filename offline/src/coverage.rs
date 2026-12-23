@@ -124,7 +124,9 @@ pub fn attach(
             continue;
         };
         total += 1;
-        let opaque = !extended::structured(&o.kind) && o.kind != "ltm rule";
+        let opaque = !extended::structured(&o.kind) && o.kind != "ltm rule"
+            && crate::dns::recovery_rank(o, release).is_none()
+            && !crate::firewall::supported(o, if state.contains_key(&key) { state } else { base }, release);
         let mut ev = evidence.remove(&key).unwrap_or_default();
         if opaque {
             indexed += 1;
@@ -132,12 +134,11 @@ pub fn attach(
         }
         if matches!(
             o.kind.as_str(),
-            "asm policy"
-                | "ltm cipher group"
+            "ltm cipher group"
                 | "ltm cipher rule"
                 | "sys file ssl-cert"
                 | "sys file ssl-key"
-        ) {
+        ) || (o.kind == "asm policy" && !crate::asm_recovery::coverage(&key, base, state, release)) {
             ev.causes.insert("PARTIAL_MODEL".into());
         }
         if o.repeated {

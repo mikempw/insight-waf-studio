@@ -250,6 +250,27 @@ fn can_reset(k: &str, before: &Obj) -> bool {
     };
     before.fields.contains_key(opposite)
 }
+pub(crate) fn return_only_rule(obj: &Obj, release: Option<[u32; 4]>) -> bool {
+    crate::asm_recovery::declaration(obj, release)
+        && obj.source == "candidate"
+        && obj.kind == "ltm rule"
+        && obj.return_only_rule
+}
+
+// A single unconditional action has no conditions, evaluation order or
+// alternate destinations to infer. Require an explicit, present pool.
+pub(crate) fn forwarding_policy(obj: &Obj, state: &Db, release: Option<[u32; 4]>) -> bool {
+    let Some([forward, select, pool, target]) =
+        crate::asm_recovery::single_action(obj, "forwarding", release)
+    else {
+        return false;
+    };
+    [forward, select, pool, target].iter().all(|t| t.group.is_none())
+        && (forward.word, select.word, pool.word) == ("forward", "select", "pool")
+        && checks::absolute(target.word)
+        && state.contains_key(&format!("ltm pool {}", target.word))
+}
+
 fn render(base: &Db, state: &Db, keys: &[String], release: Option<[u32;4]>) -> ResultText<String> {
     let mut commands = vec![];
     let mut length = 0;
@@ -258,6 +279,14 @@ fn render(base: &Db, state: &Db, keys: &[String], release: Option<[u32;4]>) -> R
         let new = state.get(key);
         let obj = old.or(new).ok_or(UNSUPPORTED)?;
         let rank=match obj.kind.as_str(){
+            _ if old.is_none() && crate::firewall::supported(obj, state, release) =>
+                if obj.kind == "security firewall policy" { 2 } else { 1 },
+            kind if old.is_none() && crate::dns::supported(kind, release) =>
+                crate::dns::recovery_rank(obj, release).ok_or(UNSUPPORTED)?,
+            "ltm rule" if old.is_none() && return_only_rule(obj,release)=>2,
+            "asm policy" if old.is_none() && crate::asm_recovery::policy(obj,release)=>1,
+            "ltm policy" if old.is_none() && (crate::asm_recovery::binding(obj,state,release)
+                || forwarding_policy(obj,state,release))=>2,
             "ltm snatpool"=>2,"ltm snat-translation"=>1,
             "ltm persistence source-addr"|"ltm persistence cookie" if new.is_some()=>1,
             "ltm snat" if old.is_none()=>3,
@@ -300,6 +329,11 @@ fn render(base: &Db, state: &Db, keys: &[String], release: Option<[u32;4]>) -> R
                 && obj.fields.get("allow-service").and_then(Field::val)==Some("none")
                 && obj.fields.keys().all(|k|matches!(*k,"address"|"vlan"|"allow-service"))=>1,
             "net vlan"=>0,"ltm node"=>1,"ltm pool"=>2,"ltm virtual"=>3,
+            "ltm profile http" if old.is_none() && crate::asm_recovery::declaration(obj,release)
+                && obj.name != "/Common/http"
+                && obj.fields.len()==2
+                && obj.fields.get("defaults-from").and_then(Field::val)==Some("/Common/http")
+                && obj.fields.get("insert-xforwarded-for").and_then(Field::val)==Some("enabled")=>1,
             "ltm profile http"|"ltm profile tcp" if old.is_some()&&new.is_some()=>1,
             _=>return Err("Rollback generation is unavailable for one or more changed object types. Supply your own rollback commands.")
         };
@@ -353,12 +387,13 @@ fn render(base: &Db, state: &Db, keys: &[String], release: Option<[u32;4]>) -> R
         if length > SCRIPT_LIMIT || commands.len() >= COMMAND_LIMIT {
             return Err(LIMIT_MSG);
         }
-        commands.push((order, text))
+        // In the pool tier, remove newly created policies before their pools.
+        commands.push((order, obj.kind != "ltm policy", text))
     }
     // Recreate dependencies, restore references, then delete temporary objects.
     commands.sort();
     let mut script = String::with_capacity(length);
-    for (_, line) in commands {
+    for (_, _, line) in commands {
         script.push_str(&line);
         script.push('\n')
     }

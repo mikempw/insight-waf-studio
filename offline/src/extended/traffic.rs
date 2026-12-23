@@ -398,6 +398,19 @@ impl Scan<'_, '_> {
                 continue;
             };
             let asm = list(o, "controls").iter().any(|t| t.word == "asm");
+            if crate::transaction::forwarding_policy(o, self.state, self.release)
+                && (!self.has_http_profile(i.o)
+                    || val(i.o, "ip-protocol") != Some("tcp")
+                    || pairs(list(i.o, "policies")).count() != 1)
+            {
+                self.emit(
+                    i,
+                    "policies",
+                    "FORWARD_POLICY_SCOPE",
+                    "Use one forwarding policy on a TCP listener with an HTTP profile. Validate other combinations on a sandbox VE.",
+                    false,
+                );
+            }
             if asm
                 && list(o, "requires").iter().any(|t| t.word == "http")
                 && !self.has_http_profile(i.o)

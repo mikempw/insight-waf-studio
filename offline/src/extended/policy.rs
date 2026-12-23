@@ -204,7 +204,7 @@ impl Scan<'_, '_> {
                                 i,
                                 "rules",
                                 "ASM_DISABLED",
-                                "This action disables web security. Confirm the rule scope.",
+                                "This action disables web security. To protect matching traffic, use asm enable policy with an active security policy.",
                                 false,
                             );
                             continue;
@@ -218,7 +218,7 @@ impl Scan<'_, '_> {
                                     && (!policy.fields.contains_key("active")
                                         || val(policy, "policy-type") == Some("parent"))
                                 {
-                                    self.emit(i,"rules","ASM_ASSOCIATION","The action references an inactive, unspecified or parent policy. Confirm activation and association.",false)
+                                    self.emit(i,"rules","ASM_ASSOCIATION","This action cannot establish protection with an inactive, unspecified or parent policy. Reference an explicitly active security policy or remove the attachment.",false)
                                 }
                             }
                         } else {
@@ -237,7 +237,12 @@ impl Scan<'_, '_> {
                 }
             }
         }
-        self.note(i,"rules","LTM_POLICY_SCOPE","Selected action references checked. Conditions, evaluation order and publishing require review.",false)
+        if (self.changed.contains(i.key) && self.base.contains_key(i.key))
+            || !(crate::asm_recovery::binding(o, self.state, self.release)
+                || crate::transaction::forwarding_policy(o, self.state, self.release))
+        {
+            self.note(i,"rules","LTM_POLICY_SCOPE","Selected action references checked. Conditions, evaluation order and publishing require review.",false)
+        }
     }
     fn policy_line(&mut self, i: &Item, line: usize, code: &str, msg: &str, bad: bool) {
         if i.active {
@@ -371,13 +376,17 @@ impl Scan<'_, '_> {
             }
         }
         self.scan_commands(i, body);
-        self.note(
-            i,
-            "",
-            "IRULE_STATIC",
-            "Static event and literal reference checks only. Tcl was not executed or compiled.",
-            false,
-        )
+        if (self.changed.contains(i.key) && self.base.contains_key(i.key))
+            || !crate::transaction::return_only_rule(i.o, self.release)
+        {
+            self.note(
+                i,
+                "",
+                "IRULE_STATIC",
+                "Static event and literal reference checks only. Tcl was not executed or compiled.",
+                false,
+            )
+        }
     }
     // Profile checks are advisory. Other filters and dynamically selected profiles can change the outcome.
     pub(super) fn rule_profiles(&mut self, i: &Item) {

@@ -1,5 +1,6 @@
 // All commands operate on an isolated database. There is no command interpreter.
 mod plan;
+pub(crate) use plan::{forwarding_policy, return_only_rule};
 pub(crate) mod recovery;
 use super::*;
 use std::ops::Range;
@@ -618,15 +619,29 @@ impl<'a> Batch<'a> {
             if words.len() != i + 1 {
                 return Err("Delete expects exactly one object name.");
             }
+            if self.source == "rollback" && (crate::dns::supported(&kind, release) || matches!(kind.as_str(),
+                "asm policy" | "ltm policy" | "ltm rule" | "ltm pool" | "ltm profile http" | "security firewall policy" | "security firewall rule-list")) {
+                self.cost += state.len();
+                if self.cost > 800_000 || crate::asm_recovery::still_referenced(&kind, name, state, release)
+                    || crate::firewall::still_referenced(&kind, name, state) {
+                    return Err("Remove policy attachments before deleting their policy, or split a large recovery batch.");
+                }
+            }
             if diagnostic {
                 if !old.is_some_and(|o| o.source == "candidate") {
                     return Err("Diagnostic undo requires a declaration in the candidate.");
                 }
-                self.issues.push(json!({
-                    "level":"REVIEW","code":"UNDO_STRUCTURE_ONLY","object":key,
-                    "source":self.source,"line":line,
-                    "message":"Only the removal of the declaration is modeled. Validate native lifecycle and dependency order separately."
-                }));
+                if !old.is_some_and(|o| return_only_rule(o, release)
+                    || crate::firewall::supported(o, state, release)
+                    || crate::dns::deletable(
+                    o, release, state, self.journal.iter().filter_map(|u| u.old.as_ref()),
+                )) {
+                    self.issues.push(json!({
+                        "level":"REVIEW","code":"UNDO_STRUCTURE_ONLY","object":key,
+                        "source":self.source,"line":line,
+                        "message":"Only the removal of the declaration is modeled. Validate native lifecycle and dependency order separately."
+                    }));
+                }
             }
             state.remove(&key)
         } else {
@@ -637,6 +652,7 @@ impl<'a> Batch<'a> {
                 source: self.source,
                 fields: old.map(|o| o.fields.clone()).unwrap_or_default(),
                 repeated: false,
+                return_only_rule: false,
             };
             edit(&mut o, &words[i + 1..], names, action == "create", release)?;
             if o.kind == "net route" {
@@ -827,7 +843,7 @@ impl<'a> Batch<'a> {
 }
 
 fn same(a: &Obj, b: &Obj) -> bool {
-    a.kind == b.kind && a.name == b.name && a.repeated == b.repeated && a.fields == b.fields
+    a.kind == b.kind && a.name == b.name && a.repeated == b.repeated && a.return_only_rule == b.return_only_rule && a.fields == b.fields
 }
 fn differences(base: &Db, state: &Db) -> Vec<String> {
     base.iter()

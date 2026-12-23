@@ -1,0 +1,165 @@
+// Only the ASM declaration and the single unconditional action observed in
+// the RC30/RC34 merge cases. Policy content, publication and enforcement are
+// outside this model. Never infer the prior content of an existing policy.
+use crate::{Db, Field, Obj, Tok};
+
+fn name(s: &str) -> bool {
+    s.len() <= 63
+        && s.as_bytes().first().is_some_and(u8::is_ascii_alphabetic)
+        && s.bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b"_-".contains(&b))
+        && !matches!(s, "all" | "none" | "default")
+}
+
+pub(crate) fn declaration(o: &Obj, release: Option<[u32; 4]>) -> bool {
+    release == Some([17, 5, 1, 6])
+        && o.source == "candidate"
+        && !o.repeated
+        && o.name.strip_prefix("/Common/").is_some_and(name)
+}
+
+pub(crate) fn policy(o: &Obj, release: Option<[u32; 4]>) -> bool {
+    if o.kind != "asm policy" || !declaration(o, release) {
+        return false;
+    }
+    // An empty declaration is modeled as new object presence only. A
+    // reference to it still needs an explicit active state below.
+    if o.fields.is_empty() {
+        return true;
+    }
+    let active = o.fields.contains_key("active");
+    if active == o.fields.contains_key("inactive") {
+        return false;
+    }
+    let val = |key: &str| o.fields.get(key).and_then(Field::val);
+    let security = val("policy-type") == Some("security");
+    let blocking = matches!(val("blocking-mode"), Some("enabled" | "disabled"));
+    let utf8 = val("encoding") == Some("utf-8");
+    match o.fields.len() {
+        1 => true,
+        3 => active && security && blocking,
+        4 => active && blocking && utf8 && val("policy-builder") == Some("disabled"),
+        5 => {
+            security
+                && blocking
+                && utf8
+                && matches!(val("policy-builder"), Some("enabled" | "disabled"))
+        }
+        _ => false,
+    }
+}
+
+pub(crate) fn coverage(key: &str, base: &Db, state: &Db, release: Option<[u32; 4]>) -> bool {
+    match (base.get(key), state.get(key)) {
+        (None, Some(o)) | (Some(o), None) => policy(o, release),
+        _ => false,
+    }
+}
+
+fn body<'a>(tokens: &'a [Tok<'a>], key: &str) -> Option<&'a [Tok<'a>]> {
+    let [k, v] = tokens else { return None };
+    if k.group.is_some() || k.word != key {
+        return None;
+    }
+    v.group.as_deref()
+}
+
+pub(crate) fn single_action<'a>(
+    o: &'a Obj<'_>,
+    control: &str,
+    release: Option<[u32; 4]>,
+) -> Option<&'a [Tok<'a>]> {
+    if o.kind != "ltm policy"
+        || !declaration(o, release)
+        || o.fields.len() != 4
+        || o.fields.get("strategy")?.val()? != "/Common/first-match"
+    {
+        return None;
+    }
+    for (key, expected) in [("controls", control), ("requires", "http")] {
+        let [v] = o.fields.get(key)?.list()? else {
+            return None;
+        };
+        if v.group.is_some() || v.word != expected {
+            return None;
+        }
+    }
+    let rules = o.fields.get("rules")?.list()?;
+    let rule = rules.first()?.word;
+    if !name(rule) {
+        return None;
+    }
+    let action = body(body(body(rules, rule)?, "actions")?, "0")?;
+    action.iter().all(|t| t.group.is_none()).then_some(action)
+}
+
+pub(crate) fn binding(o: &Obj, state: &Db, release: Option<[u32; 4]>) -> bool {
+    let Some([asm, enable, key, target]) = single_action(o, "asm", release) else {
+        return false;
+    };
+    [asm.word, enable.word, key.word] == ["asm", "enable", "policy"]
+        && state
+            .get(&format!("asm policy {}", target.word))
+            .is_some_and(|p| policy(p, release) && p.fields.contains_key("active"))
+}
+
+// Check only the stock profile reference observed in the log-enabled cases.
+// Neither availability on an arbitrary target nor log delivery is inferred.
+pub(crate) fn builtin_log(o: &Obj, state: &Db, release: Option<[u32; 4]>) -> bool {
+    if !declaration(o, release)
+        || o.kind != "ltm virtual"
+        || state.contains_key(r#"security log profile "/Common/Log illegal requests""#)
+        || state.contains_key("security log profile /Common/Log illegal requests")
+    {
+        return false;
+    }
+    let list = |key: &str| o.fields.get(key).and_then(Field::list).unwrap_or_default();
+    let [log] = list("security-log-profiles") else {
+        return false;
+    };
+    let [attached, options] = list("policies") else {
+        return false;
+    };
+    log.word == r#""/Common/Log illegal requests""#
+        && options.group.as_deref() == Some(&[])
+        && ["/Common/websecurity", "/Common/http"].iter().all(|stock| {
+            crate::checks::pairs(list("profiles"))
+                .any(|(t, params)| t.word == *stock && params == Some(&[]))
+        })
+        && state
+            .get(&format!("ltm policy {}", attached.word))
+            .is_some_and(|p| binding(p, state, release))
+}
+
+// User-supplied inverses must release the same dependencies as generated
+// scripts. Limit each scan to the kinds and fields used by these bindings.
+pub(crate) fn still_referenced(
+    kind: &str,
+    name: &str,
+    state: &Db,
+    release: Option<[u32; 4]>,
+) -> bool {
+    fn mentions(items: &[Tok], name: &str) -> bool {
+        items.iter().any(|t| match &t.group {
+            Some(children) => mentions(children, name),
+            None => t.word.trim_matches('"') == name,
+        })
+    }
+    state.values().any(|o| {
+        let field = match (kind, o.kind.as_str()) {
+            ("asm policy", "ltm policy") => "rules",
+            ("asm policy", "asm policy") => "parent-policy",
+            ("ltm policy", "ltm virtual") => "policies",
+            ("ltm rule", "ltm virtual") => "rules",
+            ("ltm profile http", "ltm virtual") => "profiles",
+            ("ltm pool", "ltm virtual") => "pool",
+            ("ltm pool", "ltm policy")
+                if crate::transaction::forwarding_policy(o, state, release) =>
+            {
+                "rules"
+            }
+            _ => return false,
+        };
+        o.fields.get(field).is_some_and(|f| mentions(&f.args, name))
+    })
+}

@@ -45,6 +45,7 @@ pub struct Obj<'a> {
     pub source: &'static str,
     pub fields: Fields<'a>,
     pub repeated: bool,
+    pub return_only_rule: bool,
 }
 pub type Db<'a> = BTreeMap<String, Obj<'a>>;
 pub type Error = (usize, &'static str);
@@ -53,6 +54,7 @@ struct Lexer<'a> {
     pos: usize,
     line: usize,
     count: usize,
+    stanzas: bool,
 }
 impl<'a> Lexer<'a> {
     fn step(&mut self) {
@@ -67,6 +69,7 @@ impl<'a> Lexer<'a> {
         }
         let b = self.s.as_bytes();
         let mut out = vec![];
+        let mut header_start = None;
         while self.pos < b.len() {
             let start = self.pos;
             let line = self.line;
@@ -125,10 +128,24 @@ impl<'a> Lexer<'a> {
             if self.count > 1_500_000 {
                 return Err((line, "Token limit exceeded."));
             }
-            let word = if group.is_some() {
-                ""
-            } else {
+            // Preserve only the outer stanza slice until parse() can inspect it.
+            // Nested and TMSH groups retain their usual empty word.
+            let word = if group.is_none() {
+                if depth == 0 && self.stanzas {
+                    header_start.get_or_insert(start);
+                }
                 &self.s[start..self.pos]
+            } else if depth == 0 && self.stanzas {
+                let header = header_start.take().unwrap_or(start);
+                if (header == 0 || b[header - 1] == b'\n')
+                    && (self.pos == b.len() || b[self.pos] == b'\n')
+                {
+                    &self.s[header..self.pos]
+                } else {
+                    ""
+                }
+            } else {
+                ""
             };
             out.push(Tok { word, line, group });
         }
@@ -221,6 +238,7 @@ pub fn parse<'a>(s: &'a str, source: &'static str) -> Result<Db<'a>, Error> {
         pos: 0,
         line: 1,
         count: 0,
+        stanzas: true,
     }
     .read(0)?;
     let mut db = Db::new();
@@ -273,7 +291,18 @@ pub fn parse<'a>(s: &'a str, source: &'static str) -> Result<Db<'a>, Error> {
         } else {
             fields(body, source)
         };
+        // Comparing parsed Tcl tokens loses comments, newlines and command
+        // boundaries. Check the complete stanza, including header separators.
+        let return_only_rule = kind == "ltm rule"
+            && matches!(
+                tokens[i - 1].word.strip_prefix("ltm rule ")
+                    .and_then(|tail| tail.strip_prefix(name.as_str())),
+                Some(" {\n    when HTTP_REQUEST { return }\n}"
+                    | " {\n    when HTTP_RESPONSE { return }\n}"
+                    | " {\n    when CLIENT_ACCEPTED { return }\n}")
+            );
         let obj = Obj {
+            return_only_rule,
             kind,
             name,
             line,
@@ -297,6 +326,7 @@ pub fn command_tokens(s: &str, line: usize) -> Result<Vec<Tok<'_>>, Error> {
         pos: 0,
         line,
         count: 0,
+        stanzas: false,
     }
     .read(0)
 }

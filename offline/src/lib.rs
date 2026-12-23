@@ -1,5 +1,6 @@
 pub mod approval;
 pub mod archive;
+mod asm_recovery;
 mod catalog;
 mod appliance;
 pub mod certificate;
