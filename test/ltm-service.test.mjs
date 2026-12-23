@@ -21,6 +21,19 @@ async function verify(change,undo,mode=1){
  return context.result;
 }
 
+function verifyWebUndo(r,text,id){
+ assert.equal(r.status,'PASS',id);
+ assert.equal(r.native_verified,false,id);
+ assert.equal(r.rollback_gate.verified,true,id);
+ assert.equal(r.generated_rollback.matches_baseline,true,id);
+ const undo=r.generated_rollback.script.trim().split('\n');
+ const expected=[...text.matchAll(/^((?:ltm|asm) [^/{\n]+\/Common\/[\w-]+) \{/gm)].map(m=>'delete '+m[1]);
+ assert.deepEqual([...undo].sort(),expected.sort(),id);
+ assert.equal(undo[0],'delete ltm virtual /Common/qa_service',id);
+ const binding=undo.findIndex(line=>line.startsWith('delete ltm policy '));
+ assert.ok(binding>0 && undo.findIndex(line=>line.startsWith('delete asm policy '))>binding,id);
+}
+
 for(const [label,items,record,selector] of [['service',serviceCases,capture,true],['variants',variantCases,variants,'variants'],['web',webCases,web,'web'],['repairs',repairCases,correctedCapture,'repairs']]){
 test(label+' LTM evidence binds exact service inputs and cannot authorize application',()=>{
  const lines=record.rows.map(r=>[r.sha256,r.exit,r.status,...r.codes].join(' '));
@@ -44,7 +57,13 @@ test(label+' LTM service merge never passes a native rejection or unproven recov
      assert.equal(r.rollback_gate.verified,true,module);
      assert.equal(r.generated_rollback.matches_baseline,true,module);
    }
-   if(label==='web'||module.startsWith('waf/')||module.startsWith('binding/')||module.startsWith('factor/1'))assert.notEqual(r.status,'PASS',module);
+   if(label==='web' && native.status==='ACCEPTED'){
+     if(['web/binding/inactive','web/disabled-action'].includes(module)){
+       assert.equal(r.status,'REVIEW',module);
+       assert.notEqual(r.rollback_gate.verified,true,module);
+       assert.ok(r.findings.some(f=>f.code===(module.endsWith('inactive')?'ASM_ASSOCIATION':'ASM_DISABLED')),module);
+     }else verifyWebUndo(r,text,module);
+   }else if(label==='web'||module.startsWith('waf/')||module.startsWith('binding/')||module.startsWith('factor/1'))assert.notEqual(r.status,'PASS',module);
  }
  assert.deepEqual(failures,[]);
 });
@@ -137,7 +156,7 @@ test('every rejected or warned service has an exact, clean VE-verified correctio
      assert.match(fixed.text,/asm policy \/Common\/qa_waf \{ active \}/);
      assert.match(fixed.text,/asm enable policy \/Common\/qa_waf/);
      assert.match(fixed.text,/\/Common\/websecurity \{ \}/);
-     assert.equal(r.status,'REVIEW');
+     verifyWebUndo(r,fixed.text,id);
    }
  }
 });

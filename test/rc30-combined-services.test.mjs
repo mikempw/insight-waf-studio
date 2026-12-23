@@ -85,19 +85,47 @@ test('standalone DNS and combined DNS plus LTM rollback order reverses every GTM
 test('offline paired fixtures block incomplete dependencies and never claim native verification',async()=>{
  const ctx={TextEncoder,TextDecoder,atob,postMessage:v=>ctx.result=v};
  runInNewContext(readFileSync('public/offline-worker.js','utf8'),ctx);
+ async function check(change,level){
+   ctx.result=null;
+   const base='sys global-settings { hostname lab.example.invalid }\n'+
+     (level?'sys provision gtm { level '+level+' }\n':'');
+   await ctx.onmessage({data:{mode:1,strict:true,network:'',target:'17.5.1.6',change,base}});
+   assert.equal(ctx.result.native_verified,false);
+   return ctx.result;
+ }
  for(const {text,module,index} of combined){
-   await ctx.onmessage({data:{mode:1,strict:true,network:'',target:'17.5.1.6',change:text,
-     base:'sys global-settings { hostname lab.example.invalid }\n'}});
-   const r=ctx.result;
-   assert.equal(r.native_verified,false,module);
+   for(const level of ['','none']){
+     const held=await check(text,level);
+     assert.notEqual(held.status,'PASS',module);
+     assert.equal(held.rollback_gate.verified,false,module);
+     assert.ok(held.findings.some(f=>f.code===(level?'MODULE_DISABLED':'DNS_SCOPE')),module);
+   }
+   const r=await check(text,'nominal');
    if(controls.some(c=>c.bad===index)){
      assert.notEqual(r.status,'PASS',module);
-     assert.notEqual(r.rollback_gate?.verified,true,module);
+     assert.equal(r.rollback_gate.verified,false,module);
      const code=module.endsWith('missing-5')?'DNS_PARENT':module.endsWith('missing-1')?'WIDEIP_POOL_REFERENCE':'UNRESOLVED';
      assert.ok(r.findings.some(f=>f.code===code),module);
    }else{
-     assert.notEqual(r.status,'FAIL',module);
-     if(r.status==='PASS')assert.equal(r.rollback_gate.verified,true);
+     assert.equal(r.status,'PASS',module);
+     assert.equal(r.rollback_gate.verified,true,module);
+     assert.equal(r.generated_rollback.matches_baseline,true,module);
+     const undo=r.generated_rollback.script.trim().split('\n');
+     const expected=text.trim().split('\n').map(line=>'delete '+line.split(' {')[0]);
+     assert.deepEqual(undo.toSorted(),expected.toSorted(),module);
+     const before=(consumer,prerequisite)=>{
+       const i=undo.findIndex(line=>line.startsWith('delete '+consumer));
+       const j=undo.findIndex(line=>line.startsWith('delete '+prerequisite));
+       assert.ok(i>=0 && j>i,module+' remove '+consumer+' before '+prerequisite);
+     };
+     before('gtm wideip ','gtm pool ');
+     before('ltm virtual /Common/qa_service','ltm pool ');
+     before('ltm pool ','ltm node ');
+     if(text.includes('ltm profile dns ')){
+       for(const line of undo.filter(cmd=>cmd.startsWith('delete ltm virtual /Common/qa_listener_'))){
+         before(line.slice(7),'ltm profile dns ');
+       }
+     }
    }
  }
 });

@@ -98,7 +98,7 @@ try{
  configure('admin');
  const prior=root+'/prior';
  mkdirSync(prior);
- const revision=process.argv[2]==='--rc81'?'d0d6d1597c82ae5137386f560769122efb817b40':process.argv[2]==='--rc80'?'233c5400774d8f6a82b7a7eb6992d240fa120635':process.argv[2]==='--rc79'?'777050c9f41741c7b903cfb3330a8aab7b55c4e7':process.argv[2]==='--rc78'?'624d2cc86987e182709af7e8dbaad729da23d5fb':process.argv[2]==='--rc73'?'8c1e74490cefe939b22d4483d9ed06fa10baeb35':'fecab84f6b218803c49f0fad524e566230fa2206';
+ const revision=process.argv[2]==='--rc82'?'e9c612cb6b0e38834d3e2bce95718a77e3dfb795':process.argv[2]==='--rc81'?'d0d6d1597c82ae5137386f560769122efb817b40':process.argv[2]==='--rc80'?'233c5400774d8f6a82b7a7eb6992d240fa120635':process.argv[2]==='--rc79'?'777050c9f41741c7b903cfb3330a8aab7b55c4e7':process.argv[2]==='--rc78'?'624d2cc86987e182709af7e8dbaad729da23d5fb':process.argv[2]==='--rc73'?'8c1e74490cefe939b22d4483d9ed06fa10baeb35':'fecab84f6b218803c49f0fad524e566230fa2206';
  execFileSync('git',['archive','-o',root+'/prior.tar',revision]);
  execFileSync('tar',['xf',root+'/prior.tar','-C',prior]);
  execFileSync('npm',['ci','--offline','--ignore-scripts','--no-fund','--no-audit'],{cwd:prior});

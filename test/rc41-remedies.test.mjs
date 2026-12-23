@@ -112,7 +112,9 @@ test('all rejected proposals retain exact, separately classified corrective evid
      else if(status.endsWith('_WARNING'))assert.equal(verdict,'REVIEW');
      else assert.ok(['FAIL','REVIEW'].includes(verdict));
    }
-   assert.deepEqual(query("SELECT c.sha FROM cases c JOIN observations o ON c.id=o.case_id LEFT JOIN replay r ON r.case_id=c.id AND r.engine=? GROUP BY c.sha,c.version,c.build HAVING count(DISTINCT o.status)>1 OR count(DISTINCT o.code)>1 OR count(DISTINCT r.verdict)>1",engine),[]);
+   assert.deepEqual(query("SELECT c.sha FROM cases c JOIN observations o ON c.id=o.case_id LEFT JOIN replay r ON r.case_id=c.id AND r.engine=? GROUP BY c.sha,c.version,c.build HAVING count(DISTINCT o.status)>1 OR count(DISTINCT o.code)>1",engine),[]);
+   // Identical text can have different modeled outcomes across provisioning contexts.
+   assert.deepEqual(query("SELECT c.sha FROM cases c JOIN replay r ON r.case_id=c.id WHERE r.engine=? GROUP BY c.sha,c.version,c.build,c.provisioned HAVING count(DISTINCT r.verdict)>1",engine),[]);
    // Simulate a prior cache with valid but weaker provisioning and a stale alternate.
    db.exec(`UPDATE remedies SET control=(SELECT case_id FROM observations WHERE batch='rc29-dns' AND ordinal=3),
      evidence='rc29-dns / dns / 3' WHERE batch='ve-verdicts' AND ordinal=39;

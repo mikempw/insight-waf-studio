@@ -34,7 +34,10 @@ test('16 APM variants retain the accepted access policy, HTTPS pool and explicit
  }
 });
 
-test('APM and iRule coverage gaps block deployment even after complete modeled restoration',async()=>{
+const provisioned='sys global-settings { hostname lab.example.invalid }\n'+read('rc38-apm').provisioned
+ .map(module=>'sys provision '+module+' { level nominal }\n').join('');
+
+test('APM remains a hold after modeled restoration even with a supported return-only iRule',async()=>{
  const ctx={TextEncoder,TextDecoder,atob,postMessage:r=>ctx.result=r};
  runInNewContext(readFileSync('public/offline-worker.js','utf8'),ctx);
  for(const {module,text} of apm38){
@@ -44,7 +47,7 @@ test('APM and iRule coverage gaps block deployment even after complete modeled r
    for(let n=1;n<=inverse.length;n++){
      ctx.result=null;
      await ctx.onmessage({data:{mode:9,strict:true,target:'17.5.1.6\n'+inverse.slice(0,n).join('\n'),
-       network:'',change:text,base:'sys global-settings { hostname lab.example.invalid }\n'}});
+       network:'',change:text,base:provisioned}});
      const r=ctx.result;
      assert.equal(r.native_verified,false);
      assert.equal(r.rollback_gate.verified,false);
@@ -52,10 +55,25 @@ test('APM and iRule coverage gaps block deployment even after complete modeled r
      if(n===inverse.length){
        assert.equal(r.status,'REVIEW');
        assert.equal(r.manual_rollback.residual_objects.length,0);
-       for(const code of ['ACCESS_PROFILE_REVIEW','IRULE_STATIC','UNDO_STRUCTURE_ONLY']){
+       assert.ok(!r.findings.some(f=>f.code==='IRULE_STATIC'),module);
+       const gaps=r.findings.filter(f=>f.code==='UNDO_STRUCTURE_ONLY').map(f=>f.object);
+       assert.deepEqual(Array.from(gaps).sort(),['apm policy access-policy /Common/qa_ap','apm profile access /Common/qa_access']);
+       for(const code of ['ACCESS_PROFILE_REVIEW','ROLLBACK_REQUIRED']){
          assert.ok(r.findings.some(f=>f.code===code),module+' '+code);
        }
      }
+   }
+   // A return value changes the body. This synthetic mutation has no native verdict.
+   const change=text.replace('{ return }','{ return 1 }');
+   ctx.result=null;
+   await ctx.onmessage({data:{mode:9,strict:true,target:'17.5.1.6\n'+inverse.join('\n'),
+     network:'',change,base:provisioned}});
+   const r=ctx.result;
+   assert.equal(r.native_verified,false);
+   assert.equal(r.rollback_gate.verified,false);
+   assert.notEqual(r.status,'PASS');
+   for(const code of ['IRULE_STATIC','UNDO_STRUCTURE_ONLY']){
+     assert.ok(r.findings.some(f=>f.code===code && f.object==='ltm rule /Common/qa_hook'),module+' '+code);
    }
  }
 });
@@ -94,7 +112,7 @@ test('offline model distinguishes missing policy, log and virtual references',as
    const change=text.replace(token,token.replace(/^\S+/,'qa_absent'));
    ctx.result=null;
    await ctx.onmessage({data:{mode:9,strict:true,target:'17.5.1.6\n'+inverse,
-     network:'',change,base:'sys global-settings { hostname lab.example.invalid }\n'}});
+     network:'',change,base:provisioned}});
    assert.equal(ctx.result.native_verified,false);
    assert.equal(ctx.result.rollback_gate.verified,false);
    assert.ok(ctx.result.findings.some(f=>f.code===code),token);

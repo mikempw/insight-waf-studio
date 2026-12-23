@@ -15,8 +15,8 @@ test('published qualification matches current pinned corpus and worker',async()=
   assert.equal(!!r.checkpoint,r.status==='ACCEPTED'&&!r.sources.every(s=>s[0]==='VCMP'));
  }
  const held=checked.filter(r=>r.verdict==='REVIEW');
- assert.equal(held.length,442);
- assert.equal(held.reduce((n,r)=>n+r.checkpoint.prefixes,0),2337);
+ assert.equal(held.length,117);
+ assert.equal(held.reduce((n,r)=>n+r.checkpoint.prefixes,0),435);
  assert.ok(held.every(r=>r.rollback===0));
  const rejected=data.rows.filter(r=>r.status.endsWith('REJECTED'));
  assert.equal(rejected.length,337);
@@ -38,16 +38,15 @@ test('published qualification matches current pinned corpus and worker',async()=
   }
  }
  const review=data.rows.filter(r=>r.status==='ACCEPTED'&&r.verdict==='REVIEW');
- assert.equal(review.length,443);
- assert.equal(review.filter(r=>r.structural===true).length,432);
+ assert.equal(review.length,118);
+ assert.equal(review.filter(r=>r.structural===true).length,107);
  assert.equal(review.filter(r=>r.structural===false).length,11);
  const platform=review.filter(r=>r.structural===false&&!r.sources.every(s=>s[0]==='VCMP'));
  assert.equal(platform.length,10);
  assert.equal(platform.filter(r=>r.guidance.some(g=>g.includes('Same build and provisioning.'))).length,7);
  assert.equal(platform.filter(r=>r.guidance.some(g=>g.includes('Different provisioning.'))).length,3);
  const partial=review.filter(row=>row.findings.includes('STRICT_COVERAGE'));
- assert.equal(partial.length,14);
- assert.ok(partial.every(row=>row.guidance.some(g=>g.includes('asm policy /')&&g.includes('recovery copy'))));
+ assert.equal(partial.length,0);
  for(const row of review){
   assert.ok(row.guidance.length&&row.guidance.every(Boolean));
   assert.equal(row.rollback,0);

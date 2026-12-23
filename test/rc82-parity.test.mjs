@@ -33,9 +33,13 @@ test('recorded declarations remain exact and unqualified inputs do not inherit t
  for(const {text} of mergeExamples){
   const r=await inspect(text,1);
   assert.ok(['PASS','REVIEW'].includes(r.status));
-  if(r.status==='PASS')count++;
+  if(r.status==='PASS'){
+   assert.equal(r.rollback_gate.verified,true);
+   assert.equal(r.generated_rollback.matches_baseline,true);
+   count++;
+  }
  }
- assert.equal(count,3);
+ assert.equal(count,7);
 });
 
 test('network and TLS fixtures match the browser transaction model, including teardown',async()=>{

@@ -5,7 +5,8 @@ const element=(tag,text)=>{
 };
 function recoveryMethod(row){
  const proof=row.nativeRecovery;
- if(row.status!=='ACCEPTED'||row.verdict!=='REVIEW'||row.rollback||
+ const modeled=row.verdict==='PASS'&&row.rollback===1&&proof?.method==='live'&&row.checkpoint?.prefixes===proof.objects&&row.structural===null;
+ if(row.status!=='ACCEPTED'||(!modeled&&(row.verdict!=='REVIEW'||row.rollback))||
     row.sources.every(s=>s[0]==='VCMP')||!Number.isSafeInteger(proof?.objects)||proof.objects<1)return null;
  return ['live','transaction','unchanged','verify-only'].includes(proof.method)?proof.method:null;
 }
@@ -76,7 +77,9 @@ export function dashboard(root,data){
      element('p',method==='live'?
       'The lab applied the change, read back '+objects+', removed '+(n===1?'it':'them')+' and confirmed the baseline matched.':
       'MCPD validated the forward and inverse commands for '+objects+' together in one transaction. The lab discarded it without applying the changes. Live restoration remains untested.'),
-     element('p','Strict offline rollback still requires review. Deployment remains blocked.'));
+     element('p',r.rollback===1?
+      'The generated inverse also restored the offline baseline. This lab result applies only to the recorded configuration and provisioning. Deployment remains blocked.':
+      'Strict offline rollback still requires review. Deployment remains blocked.'));
    }
    if(r.checkpoint){
     const {prefixes,updated}=r.checkpoint;

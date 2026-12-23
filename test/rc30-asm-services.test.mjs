@@ -30,19 +30,50 @@ async function check(change,target='17.5.1.6'){
  c.result=null;
  await c.onmessage({data:{mode:1,strict:true,base:'sys global-settings { hostname lab.example.invalid }\n',network:'',target,change}});
  assert.equal(c.result.native_verified,false);
- assert.notEqual(c.result.status,'PASS');
- assert.equal(c.result.rollback_gate.verified,false);
  return c.result;
 }
 
-test('ASM static verification never grants enforcement or deployment assurance',async()=>{
+test('ASM models declarations and active bindings with strict offline rollback',async()=>{
  for(const {module,text} of asmMatrix){
-   const {findings}=await check(text);
-   assert.ok(findings.some(f=>f.code==='ROLLBACK_REQUIRED'),module);
-   if(!module.endsWith('/declaration')){
-     assert.ok(findings.some(f=>f.code==='LTM_POLICY_SCOPE'),module);
-     assert.equal(findings.some(f=>f.code==='ASM_ASSOCIATION'),module.startsWith('asm/inactive/'),module);
+   const r=await check(text);
+   const declaration=module.endsWith('/declaration');
+   const inactive=!declaration&&module.startsWith('asm/inactive/');
+   const supported=!inactive&&!module.includes('/missing-');
+   assert.equal(r.status==='PASS',supported,module);
+   assert.equal(r.rollback_gate.verified,supported,module);
+   assert.equal(r.findings.some(f=>f.code==='ROLLBACK_REQUIRED'),!supported,module);
+   assert.equal(r.findings.some(f=>f.code==='ASM_ASSOCIATION'),inactive,module);
+   if(supported){
+     assert.equal(r.generated_rollback.matches_baseline,true,module);
+     assert.equal(r.generated_rollback.native_verified,false,module);
+     const undo=r.generated_rollback.script.trim().split('\n');
+     const policy=undo.indexOf('delete asm policy /Common/qa_guard');
+     assert.ok(policy>=0,module);
+     if(!declaration){
+       assert.equal(undo[0],'delete ltm virtual /Common/qa_service',module);
+       const binding=undo.indexOf('delete ltm policy /Common/qa_enforce');
+       assert.ok(binding>0&&binding<policy,module);
+     }
    }
+ }
+});
+
+test('every inactive attachment has an accepted active counterpart with a clean inverse',async()=>{
+ const rows=JSON.parse(readFileSync('test/rc30-asm-services.json','utf8')).rows;
+ const inactive=asmMatrix.filter(r=>r.module.startsWith('asm/inactive/')&&!r.module.endsWith('/declaration'));
+ assert.equal(inactive.length,16);
+ for(const {module,text,index} of inactive){
+   assert.equal(rows[index].status,'ACCEPTED',module);
+   const repair=asmMatrix.find(r=>r.module===module.replace('/inactive/','/active/'));
+   assert.equal(repair.text,text.replace('{ inactive ','{ active '),module);
+   assert.equal(rows[repair.index].status,'ACCEPTED',module);
+   const blocked=await check(text);
+   assert.equal(blocked.status,'REVIEW',module);
+   assert.equal(blocked.rollback_gate.verified,false,module);
+   const restored=await check(repair.text);
+   assert.equal(restored.status,'PASS',module);
+   assert.equal(restored.generated_rollback.matches_baseline,true,module);
+   assert.equal(restored.rollback_gate.verified,true,module);
  }
 });
 
@@ -92,7 +123,11 @@ test('ASM native syntax outcomes stay bound to every input and accepted repair',
 test('ASM log profile diagnostics distinguish native controls from custom references without granting approval',async()=>{
  const text=asmMatrix[14].text;
  const codes=async(input,target)=>(await check(input,target)).findings.map(f=>f.code);
- assert.ok((await codes(text)).includes('ASM_LOG_REVIEW'));
+ assert.equal((await check(text)).status,'PASS');
+ assert.ok(!(await codes(text)).includes('ASM_LOG_REVIEW'));
+ const inactive=text.replace('{ active policy-type','{ inactive policy-type');
+ assert.ok((await codes(inactive)).includes('ASM_LOG_REVIEW'));
+ assert.equal((await check(inactive)).rollback_gate.verified,false);
  const custom=text.replace('/Common/Log illegal requests','/Tenant/custom');
  assert.ok((await codes(custom)).includes('ASM_LOG_REFERENCE'));
  assert.equal((await check(custom)).status,'REVIEW');

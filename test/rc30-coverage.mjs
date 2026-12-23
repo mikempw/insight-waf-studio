@@ -20,6 +20,13 @@ export function validateRecord(record,scope){
 }
 
 const identity=r=>[r.version,r.build,[...r.provisioned].sort().join(','),r.sha256??r.templateSha256].join('/');
+// Replay only provisioned contexts recorded by the VE. Nominal is a synthetic
+// enabled level, not a claim about the original resource allocation.
+export function replayBase(id){
+ const modules=id.split('/')[2].split(',');
+ return 'sys global-settings { hostname lab.example.invalid }\n'+
+  ['afm','gtm','lc'].filter(m=>modules.includes(m)).map(m=>'sys provision '+m+' { level nominal }\n').join('');
+}
 export async function refresh(db,onReview,onFixture){
  const worker=read('../public/offline-worker.js');
  const ctx={TextEncoder,TextDecoder,atob,postMessage:r=>ctx.result=r};
@@ -128,7 +135,7 @@ export async function refresh(db,onReview,onFixture){
      if(replayed.has(k))continue;
      replayed.add(k);
      ctx.result=null;
-     await ctx.onmessage({data:{mode:1,strict:true,base:'sys global-settings { hostname lab.example.invalid }\n',network:'',change:text,target:version}});
+     await ctx.onmessage({data:{mode:1,strict:true,base:replayBase(k),network:'',change:text,target:version}});
      const r=ctx.result;
      assert.equal(r.native_verified,false);
      if(row.status==='ACCEPTED'&&r.status==='REVIEW')onReview?.(k,r.findings,r.coverage,text);

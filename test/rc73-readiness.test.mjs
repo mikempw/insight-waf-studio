@@ -27,7 +27,7 @@ test('public readiness snapshot matches pinned appliance evidence and offline re
  assert.equal(rc72.validationOnly,true);
  assert.equal(rc72.rollbackVerified,false);
  assert.deepEqual(snapshot,{
-  release:'RC.82',status:report.status,deploymentEnabled:report.deploymentEnabled,
+  release:'RC.83',status:report.status,deploymentEnabled:report.deploymentEnabled,
   version:report.scope.version,build:report.scope.build,
   quarantines:rc65.assessment.quarantines,dispositions:rc65.assessment.dispositions,
   acceptedBatches:rc72.acceptedBatches,currentRuntimeRestorations:rc72.currentRuntimeRestorations,

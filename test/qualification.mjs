@@ -11,7 +11,7 @@ import assert from 'node:assert/strict';
 import platformChecks from './rc40-platform.json' with {type:'json'};
 import controls from './rc31-operational.json' with {type:'json'};
 import {selectCases} from './ve-corpus.mjs';
-import {refresh,validateRecord} from './rc30-coverage.mjs';
+import {refresh,replayBase,validateRecord} from './rc30-coverage.mjs';
 
 const veWorkflows={
  "rc32-ltm": "LTM",
@@ -69,7 +69,7 @@ export async function snapshot(){
    recovery.set(id,false);
    if(!undo)continue;
    worker.result=null;
-   await worker.onmessage({data:{mode:9,strict:true,base:'sys global-settings { hostname lab.example.invalid }\n',
+   await worker.onmessage({data:{mode:9,strict:true,base:replayBase(id),
     network:'',change,target:id.split('/')[0]+'\n'+undo}});
    const r=worker.result;
    assert.equal(r.status,'REVIEW',id);
