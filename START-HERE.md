@@ -1,4 +1,6 @@
-# Insight BIG-IP Studio RC.61 · WSL lab
+# Insight BIG-IP Studio RC.62 · WSL lab
+
+[RC.62 recovery qualification](RC62.md) adds separate signing roles and verifies that expired authority stays expired across controller restarts.
 
 [RC.61 qualification](RC61.md) compares both VEs with the archived baseline, checks controller and recovery evidence and reports HA continuity gaps. **Production writes remain blocked.**
 
