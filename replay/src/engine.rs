@@ -140,7 +140,33 @@ impl App {
         }
         view
     }
+    // Only allow existing cleanup and inspection on live controllers.
+    // A recovery request still has to match the reviewed nonce, fingerprint,
+    // current recovery manifest and object ownership in provision::run.
+    pub(crate) fn check_operation(&self, action: &str, body: &Value) -> Result<()> {
+        ensure!(
+            self.demo()
+                || matches!(
+                    action,
+                    "preview"
+                        | "ve-preview"
+                        | "guided-preflight"
+                        | "cancel"
+                        | "guided-cancel"
+                        | "guided-emergency"
+                        | "stop"
+                        | "guided-stop"
+                        | "guided-purge"
+                        | "recover"
+                        | "guided-recover"
+                )
+                || (action == "ve-apply" && body["state"] == "recover"),
+            "Live replay requires verified rollback and exclusive controller ownership"
+        );
+        Ok(())
+    }
     pub fn action(&self, action: &str, b: &Value) -> Result<Value> {
+        self.check_operation(action, b)?;
         match action {
             "ve-apply" => {
                 self.idle_session()?;

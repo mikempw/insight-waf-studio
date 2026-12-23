@@ -290,13 +290,8 @@ pub(crate) fn route(app: &Arc<App>, req: &net::Request) -> Result<(u16, &'static
             .path
             .strip_prefix("/api/")
             .ok_or_else(|| anyhow::anyhow!("Unknown route"))?;
-        // Capture creates resources and attaches a rule to the source virtual.
-        // Block before queuing work or resetting an emergency stop. Existing
-        // capture cleanup and recovery must remain reachable.
-        ensure!(
-            !matches!(action, "start" | "guided-start") || app.demo(),
-            "Live source capture requires verified rollback before attachment"
-        );
+        // Reject before claiming busy, queuing work or resetting emergency stop.
+        app.check_operation(action, &body)?;
         if matches!(action, "guided-preflight" | "ve-preview") {
             ensure!(!app.busy.swap(true, Ordering::SeqCst), "Operation pending");
             struct Guard<'a>(&'a App);
@@ -427,7 +422,7 @@ pub(crate) fn route(app: &Arc<App>, req: &net::Request) -> Result<(u16, &'static
 }
 
 #[test]
-fn block_live_capture_before_queuing_but_allow_cleanup_and_demo() {
+fn hold_live_writes_before_queuing_and_at_dispatch() {
     for mode in ["live", "demo", "unknown"] {
         let app = Arc::new(App::new(
             json!({"mode":mode,"guided_replay":true}),
@@ -435,9 +430,23 @@ fn block_live_capture_before_queuing_but_allow_cleanup_and_demo() {
             "fixture".into(),
         ));
         app.emergency.store(true, Ordering::SeqCst);
+        assert!(app
+            .check_operation("ve-apply", &json!({"state":"recover"}))
+            .is_ok());
+        if mode != "demo" {
+            assert!(app.check_operation("future-operation", &json!({})).is_err());
+        }
         // A busy sentinel lets us check dispatch eligibility without actually
         // starting a worker, including for cleanup and recovery.
         for op in [
+            "setup",
+            "ingest",
+            "create",
+            "test",
+            "finalize",
+            "guided-run",
+            "ve-apply",
+            "guided-purge",
             "start",
             "guided-start",
             "stop",
@@ -454,7 +463,16 @@ fn block_live_capture_before_queuing_but_allow_cleanup_and_demo() {
                 ]),
                 body: zeroize::Zeroizing::new(br#"{"mode":"demo","verified":true}"#.to_vec()),
             };
-            let held = mode != "demo" && matches!(op, "start" | "guided-start");
+            let held = mode != "demo"
+                && !matches!(
+                    op,
+                    "stop" | "guided-stop" | "guided-purge" | "recover" | "guided-recover"
+                );
+            if held {
+                let payload = json!({"mode":"demo","verified":true,"state":"create"});
+                let rejected = app.action(op, &payload).unwrap_err();
+                assert!(rejected.to_string().contains("requires verified rollback"));
+            }
             app.busy.store(!held, Ordering::SeqCst);
             let error = route(&app, &request).unwrap_err();
             if held {
