@@ -31,9 +31,10 @@ export function modelServices(base,rows=services()){
  const dir=mkdtempSync('/dev/shm/rc63-');
  try{
   writeFileSync(dir+'/base',base,{mode:0o600,flag:'wx'});
-  for(const {stage,commands,undo:recovery=dualUndo} of rows){
+  for(const {stage,commands,undo:recovery=dualUndo,manual} of rows){
+   if(manual)writeFileSync(dir+'/undo',manual.join('\n')+'\n',{mode:0o600});
    const result=spawnSync('offline/bin/linux-x86_64/bigip-offline',
-    ['transaction',dir+'/base','-','--strict','--target','17.5.1.6'],
+    ['transaction',dir+'/base','-','--strict','--target','17.5.1.6',...(manual?['--rollback',dir+'/undo']:[])],
     {input:commands.join('\n'),encoding:'utf8',timeout:15000});
    assert.equal(result.status,0);
    const r=JSON.parse(result.stdout);
@@ -45,7 +46,8 @@ export function modelServices(base,rows=services()){
     assert.deepEqual(r.changes,[]);
     assert.equal(r.rollback_gate.verified,false);
    }else{
-    assert.ok((stage==='residual'?['REVIEW','READY_FOR_REVIEW']:['REVIEW']).includes(r.change_report.decision));
+    assert.ok((['residual','checkpoint'].includes(stage)?['REVIEW','READY_FOR_REVIEW']:['REVIEW']).includes(r.change_report.decision));
+    if(manual)assert.equal(r.rollback_gate.source,'supplied');
     assert.equal(r.rollback_gate.verified,true);
     assert.equal(r.generated_rollback.matches_baseline,true);
     assert.equal(r.generated_rollback.script,recovery.join('\n')+'\n');
