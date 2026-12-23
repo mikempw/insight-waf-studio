@@ -21,8 +21,12 @@ export function allowed(role,op,body){
   if(['bigip/connect','bigip/probe'].includes(op)&&!body?.id)return false;
   return analyze.includes(op)||role==='operator'&&operate.includes(op);
 }
+// Windows paths must include a drive. Never resolve credential files on
+// a network share or relative to the current drive.
+export const absoluteSecretPath=path=>typeof path==='string'&&
+  (process.platform==='win32'?/^[a-zA-Z]:[\\/]/.test(path):path.startsWith('/'));
 export function readSecret(path){
-  check(typeof path==='string'&&path.startsWith('/'),'Use an absolute secret file path.');
+  check(absoluteSecretPath(path),'Use an absolute secret file path.');
   const v=readFileSync(path,'utf8').trim();
   check(/^[!-~]{32,512}$/.test(v),'Secret files require 32–512 printable non-space characters.');
   return v;

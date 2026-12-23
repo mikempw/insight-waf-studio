@@ -1,7 +1,7 @@
 import {DatabaseSync} from 'node:sqlite';
 import {createHmac,randomBytes} from 'node:crypto';
 import {existsSync,writeFileSync,statSync,lstatSync,readFileSync} from 'node:fs';
-import {readSecret} from './access.mjs';
+import {readSecret,absoluteSecretPath} from './access.mjs';
 import {check} from './public/policy.mjs';
 
 const genesis='0'.repeat(64);
@@ -51,7 +51,7 @@ export function openAudit(dir,env){
     let anchor;
     if(env.AUDIT_ANCHOR_FILE!==undefined){
       const path=env.AUDIT_ANCHOR_FILE;
-      check(typeof path==='string'&&path.startsWith('/')&&!fresh,'Audit anchor requires an existing database and an absolute path.');
+      check(absoluteSecretPath(path)&&!fresh,'Audit anchor requires an existing database and an absolute path.');
       anchor=JSON.parse(readFileSync(path,'utf8'));
       check(Number.isSafeInteger(anchor?.sequence)&&anchor.sequence>0&&hex(anchor.tag),'Invalid audit anchor.');
     }

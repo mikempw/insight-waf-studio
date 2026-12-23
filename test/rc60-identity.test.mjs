@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {copyFileSync,existsSync,mkdtempSync,renameSync,rmSync,writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {randomBytes} from 'node:crypto';
-import {accessControl} from '../access.mjs';
+import {accessControl,absoluteSecretPath} from '../access.mjs';
 import {openAudit} from '../audit.mjs';
 
 const secret=()=>randomBytes(32).toString('hex');
@@ -88,10 +88,25 @@ test('independent audit head rejects rollback to an older valid chain',t=>{
 for(const file of ['writer.sqlite','audit.key']){
   test('loss of '+file+' fails closed while running',t=>{
     const dir=temp(t),a=openAudit(dir,{});
-    t.after(()=>a.close());
-    renameSync(dir+'/'+file,dir+'/old');
-    writeFileSync(dir+'/'+file,secret());
-    assert.equal(a.healthy(),false);
-    assert.throws(()=>a.record(null,'state','denied','1'),/unavailable/);
+    try{
+      try{renameSync(dir+'/'+file,dir+'/old')}
+      catch(e){
+        // Windows SQLite holds the file open without delete sharing.
+        if(process.platform!=='win32'||file!=='writer.sqlite'||e.code!=='EBUSY')throw e;
+        assert.throws(()=>openAudit(dir,{}),/busy/);
+        assert.equal(a.healthy(),true);
+        return;
+      }
+      writeFileSync(dir+'/'+file,secret());
+      assert.equal(a.healthy(),false);
+      assert.throws(()=>a.record(null,'state','denied','1'),/unavailable/);
+    }finally{a.close()}
   });
 }
+
+test('credential paths are absolute and use the host platform',()=>{
+ assert.equal(absoluteSecretPath('keys/operator.token'),false);
+ assert.equal(absoluteSecretPath('C:relative'),false);
+ assert.equal(absoluteSecretPath('C:/keys/token'),process.platform==='win32');
+ assert.equal(absoluteSecretPath('/run/secrets/key'),process.platform!=='win32');
+});
