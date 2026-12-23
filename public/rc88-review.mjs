@@ -61,6 +61,76 @@ function comparison(row,rows){
  return t.modules;
 }
 
+// A disposable directory model. Inputs are fixed scenario names only. No
+// credentials, caller-supplied observations or live authentication are used.
+const ldapTemplates=new Map([
+ ['apm,ltm','rc29-apm-controls #10'],
+ ['apm,asm,ltm','rc41-mixed #3'],
+ ['asm,ltm','rc41-primary #2']
+]);
+const faults=['allowedDenied','deniedAllowed','timeout','incomplete','restoreFailed',
+ 'revocationFailed','stillValid','directoryDown','restoredBindFailed'];
+
+export function rehearseLdap(row,baseline,fault='none'){
+ const result={synthetic:true,verdict:'REVIEW',deviceContacted:false,rollbackVerified:false,
+  deploymentEnabled:false,outcome:'BLOCKED',checks:[]};
+ const original=ldapTemplates.get(row?.modules);
+ const existing=baseline==='existing';
+ if(!original||row.status!=='ACCEPTED'||row.verdict!=='REVIEW'||row.rollback!==0||
+    row.version!=='17.5.1.6'||row.build!=='0.0.25'||row.validation87?.template!==true||
+    row.validation87.original!==original||row.sources?.length!==1||row.sources[0]?.[1]!==original||
+    (row.modules==='asm,ltm'?row.reviewAction!=='visibility'||row.hiddenNamespace!==ldap:
+      row.reviewAction!=='credentials'||row.hiddenNamespace!==undefined)||
+    (!existing&&baseline!=='absent')||(fault!=='none'&&!faults.includes(fault))||
+    (!existing&&fault==='restoredBindFailed'))return result;
+
+ const check=(step,expected,actual)=>result.checks.push({step,expected,actual,matched:expected===actual});
+ const before=existing?'original binding':'absent';
+ let binding='temporary';
+ const directory=new Set(['temporary','control','original']);
+ if(fault==='allowedDenied')directory.delete('temporary');
+ if(fault==='deniedAllowed')directory.add('unauthorized');
+ const bind=identity=>{
+  if(fault==='directoryDown'&&!directory.has('temporary'))return 'unreachable';
+  if(fault==='timeout'&&identity==='unauthorized')return 'timeout';
+  if(fault==='stillValid'&&identity==='temporary')return 'allowed';
+  return directory.has(identity)?'allowed':'denied';
+ };
+ check('Allowed bind','allowed',bind(binding));
+ check('Denied bind','denied',bind('unauthorized'));
+ // Exercise cleanup even if a bind failed. A failed connection cannot be
+ // counted as proof of denial or successful account revocation.
+ if(fault!=='restoreFailed')binding=before;
+ check('Object after undo',before,binding);
+ if(fault!=='revocationFailed')directory.delete('temporary');
+ if(fault==='restoredBindFailed')directory.delete('original');
+ check('Disposable account','revoked',directory.has('temporary')?'active':'revoked');
+ check('Fresh bind after revocation','denied',fault==='incomplete'?'missing':bind('temporary'));
+ check(existing?'Original bind after undo':'Independent directory check','allowed',
+  existing&&binding!==before?'unconfirmed':bind(existing?'original':'control'));
+ result.outcome=result.checks.every(c=>c.matched)?'MATCH':'MISMATCH';
+ return result;
+}
+
+function ldapExample(make,row){
+ const heading=make('p','Synthetic LDAP rehearsal. Review remains open. No directory or BIG-IP was contacted.');
+ const list=make('ul');
+ const failure=make('p');
+ return {elements:[heading,list,failure],show(index){
+  const baseline=index===1?'absent':index===2?'existing':null;
+  const sample=rehearseLdap(row,baseline);
+  const hidden=sample.outcome==='BLOCKED';
+  heading.hidden=list.hidden=failure.hidden=hidden;
+  list.textContent=failure.textContent='';
+  if(hidden)return;
+  for(const c of sample.checks)list.append(make('li',c.step+' · expected '+c.expected+', observed '+c.actual));
+  const failed=rehearseLdap(row,baseline,'stillValid');
+  const retry=failed.checks.find(c=>!c.matched);
+  if(retry)failure.textContent='Failure example. '+retry.step+' expected '+retry.expected+
+   ', observed '+retry.actual+'. Stop and confirm revocation.';
+ }};
+}
+
 export function appendReview(detail,row,rows){
  if(row.status!=='ACCEPTED'||row.verdict!=='REVIEW'||row.rollback!==0||
     row.version!=='17.5.1.6'||row.build!=='0.0.25')return;
@@ -90,13 +160,15 @@ export function appendReview(detail,row,rows){
  checks.append(make('li','Before a sandbox test, preserve a protected recovery copy. Compare fresh readback with the baseline. Verify the inverse for the full change and each partial result. Stop if recovery is uncertain.'),
   make('li',probes.get(family)),
   make('li','On an authorized sandbox with matching build and provisioning, compare the restored objects, dependencies and behavior with the original. If anything differs, isolate the sandbox and investigate before retrying. Repeat strict offline verification on the revised plan.'));
+ const example=family===ldap?ldapExample(make,row):null;
  select.onchange=()=>{
   const index=select.selectedIndex;
   action.textContent=(scenarios[index]??scenarios[0])[1];
   checks.hidden=index!==1&&index!==2;
+  example?.show(index);
  };
  select.onchange();
  guide.append(label,action,checks);
- if(family===ldap)guide.append(make('p','A temporary LDAP value cannot prove authentication. Never paste secrets here.'));
+ if(example)guide.append(...example.elements,make('p','A temporary LDAP value cannot prove authentication. Never paste secrets here.'));
  detail.append(guide);
 }
