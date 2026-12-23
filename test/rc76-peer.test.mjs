@@ -7,3 +7,43 @@ test('isolated provider peer authentication, framing and deadlines',{skip:proces
   timeout:5000,stdio:'pipe'
  });
 });
+
+test('prepare relays only null-nonce readiness messages',{skip:process.platform!=='linux'},()=>{
+ const peer=fileURLToPath(new URL('../scripts/approval-peer.py',import.meta.url));
+ const script=String.raw`
+import json, os, runpy, socket, sys, tempfile, unittest
+from concurrent.futures import ThreadPoolExecutor
+peer = runpy.run_path(sys.argv[1])
+check = unittest.TestCase()
+def frame(nonce):
+    message = ['rc75/provider', 'prepare', nonce, 'a'*64, {'observation': {}, 'inventory': 'b'*64}]
+    return json.dumps(message, separators=(',', ':')).encode()
+with check.assertRaises(ValueError):
+    peer['validate'](frame('00000000-0000-4000-8000-000000000000'))
+uid = os.geteuid()
+with tempfile.TemporaryDirectory() as directory, socket.socket(socket.AF_UNIX) as listener:
+    path = directory + '/internal.sock'
+    listener.bind(path)
+    os.chmod(path, 0o600)
+    listener.listen(1)
+    listener.settimeout(1)
+    for reply in [b'"WAITING"', b'"READY"', b'"BOUND"', b'{"body":"READY"}']:
+        front, client = socket.socketpair()
+        with front, client, ThreadPoolExecutor(max_workers=1) as pool:
+            client.settimeout(1)
+            client.sendall(frame(None) + b'\n')
+            result = pool.submit(peer['relay'], front, uid, uid, path)
+            backend, _ = listener.accept()
+            with backend:
+                backend.settimeout(1)
+                check.assertEqual(peer['receive'](backend, peer['time'].monotonic()+1, True), frame(None))
+                backend.sendall(reply)
+            if reply in (b'"WAITING"', b'"READY"'):
+                result.result(timeout=1)
+                check.assertEqual(client.recv(4096), reply)
+            else:
+                with check.assertRaises(ValueError):
+                    result.result(timeout=1)
+`;
+ execFileSync('/usr/bin/python3',['-I','-S','-B','-c',script,peer],{timeout:5000,stdio:'pipe'});
+});

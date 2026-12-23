@@ -21,7 +21,7 @@ function make(t,review=false){
  const state={time:review?1550:750,identity:'owner',fence,record};
  const settings={policyBytes:raw(policy),bindings,key:coordinator.privateKey,path:join(dir,'actions.sqlite'),
   readFence:()=>({bytes:raw(state.fence),identity:state.identity}),
-  readDecision:()=>raw(state.record),clock:()=>state.time};
+  publish:body=>{state.request=JSON.parse(body)},readDecision:()=>state.record&&raw(state.record),clock:()=>state.time};
  assert.throws(()=>openProvider(settings));
  enrollProvider(settings);
  assert.throws(()=>enrollProvider(settings));
@@ -35,6 +35,7 @@ function make(t,review=false){
 test('provider and broker verify all retirement actions and retain issued IDs across restart',async t=>{
  const {run,ask,bindings,attest,sample,check,decide,signature,restart}=make(t);
  assert.equal(await run('preflight',bindings,ask),'BOUND');
+ assert.equal(ask('prepare',sample,null),'READY');
  assert.deepEqual(await run('attest',sample,ask),attest);
  assert.equal((await run('check',check,ask)).ownersFenced,true);
  assert.equal(await run('decide',decide,ask),signature);
@@ -45,6 +46,11 @@ test('provider and broker verify all retirement actions and retain issued IDs ac
  assert.throws(()=>ask('attest',sample,null));
  assert.throws(()=>ask('decide',decide,null));
  assert.equal((await run('check',check,ask)).exclusive,true);
+});
+test('a lease check cannot substitute for readiness',t=>{
+ const {ask,sample,check}=make(t);
+ ask('check',check,randomUUID());
+ assert.throws(()=>ask('attest',sample,null));
 });
 test('review verifies fresh windows before and after retained proof',async t=>{
  const {run,ask,message,proof}=make(t,true);
@@ -92,3 +98,47 @@ test('fence lost during commit denies the reply and later probes',t=>{
  assert.equal(calls,3);
  assert.throws(probe);
 });
+
+test('handoff binds one request to the same owner through restart and consumes readiness once',t=>{
+ const {state,sample,ask,restart,bindings,attest}=make(t);
+ const record=state.record;
+ assert.throws(()=>ask('attest',sample,null));
+ state.record=undefined;
+ assert.equal(ask('prepare',sample,null),'WAITING');
+ assert.deepEqual(state.request,{schema:1,policy:state.fence.policy,...bindings,epoch:state.fence.epoch,
+  since:state.fence.since,expires:state.fence.expires,observation:sample.observation});
+ restart();
+ assert.equal(ask('prepare',sample,null),'WAITING');
+ state.record=record;
+ assert.equal(ask('prepare',sample,null),'READY');
+ restart();
+ assert.deepEqual(ask('attest',sample,null),attest);
+ assert.throws(()=>ask('prepare',sample,null));
+ assert.throws(()=>ask('attest',sample,null));
+});
+for(const cause of ['owner','signature','challenge','publish','expired','revoked']){
+ test('handoff refuses '+cause+' and persists the observed loss',t=>{
+  const {state,sample,ask,restart,settings}=make(t);
+  const saved=structuredClone(state);
+  state.record=undefined;
+  const poll=()=>ask('prepare',sample,null);
+  assert.equal(poll(),'WAITING');
+  const publish=settings.publish;
+  if(cause==='owner')state.identity='other';
+  if(cause==='signature'){
+   state.record=structuredClone(saved.record);
+   state.record.request.signature='0'.repeat(128);
+  }
+  if(cause==='challenge')sample.observation.challenge=randomUUID();
+  if(cause==='publish')settings.publish=()=>{state.identity='lost'};
+  if(cause==='expired')state.time=state.fence.expires;
+  if(cause==='revoked')state.fence.exclusive=false;
+  assert.throws(poll);
+  Object.assign(state,saved);
+  sample.observation=saved.record.request.observation;
+  settings.publish=publish;
+  restart();
+  assert.throws(poll);
+  assert.throws(()=>ask('attest',sample,null));
+ });
+}

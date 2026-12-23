@@ -1,6 +1,7 @@
 // Docker fixture only. Temporary credentials, journal, and lock.
 import assert from 'node:assert/strict';
-import {writeFileSync,existsSync,mkdirSync,chmodSync,chownSync} from 'node:fs';
+import {prepareDisposition} from "./lib/retirement-handoff.mjs";
+import {readFileSync,statSync,writeFileSync,existsSync,mkdirSync,chmodSync,chownSync} from 'node:fs';
 import {spawn} from 'node:child_process';
 import {once} from 'node:events';
 import {setTimeout as wait} from 'node:timers/promises';
@@ -9,7 +10,7 @@ import {digest} from './lib/authority-service.mjs';
 import {disposition,installedBroker} from './lib/disposition-broker.mjs';
 
 assert.ok(existsSync('/.dockerenv')&&process.cwd()==='/tmp/lab'&&process.getuid()===0);
-const {db,path,archive:{trust,request}}=setup({after(){}},Date.now());
+const {db,path,archive:{trust},observation,epoch,since,expires,complete}=setup({after(){}},Date.now(),true);
 const encode=key=>key.export({format:'der',type:'spki'}).toString('base64');
 export const pins={journalDigest:trust.journalDigest,pair:trust.pair,observer:encode(trust.observer),
  reviewer:encode(trust.reviewer),disposition:encode(trust.disposition)};
@@ -42,8 +43,7 @@ export async function start(policy,coordinator){
  write(creds+'/bindings',{inventory,journalDigest,pair});
  write(creds+'/coordinator',coordinator.privateKey.export({format:'pem',type:'pkcs8'}).toString());
  mkdirSync(custody);
- const {epoch,since,expires}=request.attestation;
- write(custody+'/decision.json',{kind:'retirement',request});
+
  write(custody+'/fence.json',{policy:digest(policy),epoch,since,expires,exclusive:true,ownersFenced:true,independentCustody:true});
  holder=run('/usr/bin/flock',['-x','-F',custody+'/fence.json','/usr/bin/sleep','55']);
  const enroll=run(process.execPath,['scripts/approval-provider.mjs','--enroll'],{uid:2005,gid:2005,env:{CREDENTIALS_DIRECTORY:creds}});
@@ -56,6 +56,23 @@ export async function start(policy,coordinator){
 }
 export async function exercise(){
  const channel=installedBroker();
+ const file='/run/insight-provider/request.json';
+ const {inventory,journalDigest,pair}=channel.policy;
+ const replies=[];
+ const relay={policy:channel.policy,exchange(action,data){
+  const reply=channel.exchange(action,data);
+  replies.push(reply);
+  if(reply==='WAITING'){
+   assert.equal(statSync(file).mode&0o7777,0o600);
+   assert.deepEqual(JSON.parse(readFileSync(file)),{schema:1,policy:digest(channel.policy),inventory,journalDigest,pair,
+    epoch,since,expires,observation});
+   write(custody+'/decision.json',{kind:'retirement',request:complete(Date.now())});
+  }
+  return reply;
+ }};
+ assert.equal(await prepareDisposition(path,observation,inventory,relay),'READY');
+ assert.deepEqual(replies,['WAITING','READY']);
+ const {request}=JSON.parse(readFileSync(custody+'/decision.json'));
  const result=disposition(path,request.observation,channel.policy.inventory,channel);
  assert.equal(result.status,'RETIRED_UNVERIFIED');
  assert.equal(result.deploymentEnabled,false);

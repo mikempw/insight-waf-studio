@@ -9,7 +9,7 @@ import {recordRetirement,retirementPayload} from '../lib/incident-retirement.mjs
 
 const sha=x=>createHash('sha256').update(x).digest('hex');
 const signature=(key,text)=>sign(null,Buffer.from(text),key.privateKey).toString('hex');
-export function setup(t,now=750){
+export function setup(t,now=750,defer=false){
  const dir=mkdtempSync(join(tmpdir(),'retire-')),path=join(realpathSync(dir),'lab.sqlite');
  const j=openJournal(path,{clock:()=>100});
  const observer=generateKeyPairSync('ed25519'),reviewer=generateKeyPairSync('ed25519');
@@ -40,12 +40,18 @@ export function setup(t,now=750){
   configuredObjects:0,runtimeObjects:0,unchanged:true,historicalRecoveryVerified:false,deploymentEnabled:false,
   reentryAuthorized:false,exclusiveWriterProven:false,challenge,evidence,started,finished};
  const fence=['rc58/exclusive-pair',challenge,evidence,started,finished,epoch,since,expires];
+ function complete(at){
+ const reviewedAt=at;
  const fenceSignature=signature(observer,JSON.stringify(fence));
  const reviewSignature=signature(reviewer,JSON.stringify(['rc58/review-empty-pair',fence,fenceSignature,
   reviewedAt,'PRESERVE_BOTH_FAILURES']));
  const attestation={epoch,since,expires,reviewedAt,fenceSignature,reviewSignature};
- const request={observation,attestation,decidedAt:now-50};
- request.signature=signature(disposition,retirementPayload(db,request,trust,now));
+ const request={observation,attestation,decidedAt:defer?at:now-50};
+ request.signature=signature(disposition,retirementPayload(db,request,trust,defer?at:now));
+ return request;
+ }
+ if(defer)return {db,path,archive:{trust},observation,epoch,since,expires,complete};
+ const request=complete(reviewedAt);
  const archive={trust,request,recordedAt:now};
  const save=()=>recordRetirement(db,request,()=>trust,()=>now);
  return {db,path,archive,save,syntheticSigners:{observer,reviewer}};

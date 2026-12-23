@@ -1,7 +1,7 @@
 // Non-root backend behind the systemd socket credential gate.
 import {createServer} from 'node:net';
 import {createHash,createPrivateKey} from 'node:crypto';
-import {constants as C,closeSync,chmodSync,fstatSync,lstatSync,openSync,readFileSync,realpathSync} from 'node:fs';
+import {linkSync,unlinkSync,writeFileSync,constants as C,closeSync,chmodSync,fstatSync,lstatSync,openSync,readFileSync,realpathSync} from 'node:fs';
 import {openProvider,enrollProvider} from '../lib/approval-provider.mjs';
 import {sampleFence} from '../lib/provider-fence.mjs';
 import {compact} from '../lib/authority-service.mjs';
@@ -17,10 +17,30 @@ function directory(path,uid){
  check(realpathSync(path)===path&&st.isDirectory()&&st.uid===uid&&
   (uid===0?!(st.mode&0o022):(st.mode&0o7777)===0o700));
 }
+function publish(body){
+ directory(runtime,process.getuid());
+ const path=runtime+'/request.json',temp=path+'.new';
+ check(body.length<=32768);
+ const fd=openSync(temp,'wx',0o600);
+ try{
+  writeFileSync(fd,body);
+  try{linkSync(temp,path)}catch(error){
+   if(error.code!=='EEXIST')throw error;
+   const existing=openSync(path,C.O_RDONLY|C.O_NOFOLLOW|C.O_NONBLOCK);
+   try{
+    const st=fstatSync(existing);
+    check(st.uid===process.getuid()&&st.nlink===1&&st.isFile()&&(st.mode&0o7777)===0o600&&
+     st.size===body.length&&readFileSync(existing).equals(body));
+   }finally{closeSync(existing)}
+  }
+ }finally{closeSync(fd);unlinkSync(temp)}
+}
 function decision(){
  directory(custody,0);
  const path=custody+'/decision.json';
- const fd=openSync(path,C.O_RDONLY|C.O_NOFOLLOW|C.O_NONBLOCK);
+ let fd;
+ try{fd=openSync(path,C.O_RDONLY|C.O_NOFOLLOW|C.O_NONBLOCK)}
+ catch(error){if(error.code==='ENOENT')return undefined;throw error}
  try{
   const stat=fstatSync(fd);
   check(stat.isFile()&&stat.uid===0&&stat.nlink===1&&(stat.mode&0o7777)===0o640&&stat.size<=32768);
@@ -41,7 +61,7 @@ try{
  const read=name=>readFileSync(creds+'/'+name);
  const options={policyBytes:read('policy'),bindings:compact(read('bindings')),
   key:createPrivateKey(read('coordinator')),path:state+'/issued.sqlite',
-  readFence:()=>sampleFence(custody+'/fence.json'),readDecision:decision};
+  readFence:()=>sampleFence(custody+'/fence.json'),readDecision:decision,publish};
  if(enrollment){
   enrollProvider(options);
   audit('enrolled');

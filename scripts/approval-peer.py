@@ -54,7 +54,8 @@ def validate(raw):
         require(isinstance(nonce, str) and re.fullmatch(
             "[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}", nonce))
     else:
-        require(action in SIGN and nonce is None)
+        require((action == "prepare" or action in SIGN) and nonce is None)
+    return action
 
 
 def timed(link, deadline):
@@ -82,7 +83,7 @@ def relay(client, authority, provider, path):
     deadline = time.monotonic() + BUDGET
     authenticate(client, authority)
     raw = receive(client, deadline, True)
-    validate(raw)
+    action = validate(raw)
     parent = os.path.dirname(path)
     directory = os.lstat(parent)
     require(os.path.realpath(parent) == parent and stat.S_ISDIR(directory.st_mode))
@@ -95,7 +96,9 @@ def relay(client, authority, provider, path):
         authenticate(link, provider)
         timed(link, deadline).sendall(raw + b"\n")
         reply = receive(link, deadline, False)
-        compact(reply)
+        result = compact(reply)
+        if action == "prepare":
+            require(result in ("WAITING", "READY"))
     timed(client, deadline).sendall(reply)
 
 

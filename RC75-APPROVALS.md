@@ -29,9 +29,13 @@ The timestamp must fall between dispatch and receipt and be at most five seconds
 
 All three flags in each body must be true. The broker validates the coordinator signature before forwarding the body. It requires fresh signed checks around a decision and fresh signed windows before and after a prospective review.
 
+## Retirement handoff in RC.86
+
+Before attestation the controller sends `prepare` with a null nonce and exactly `{observation,inventory}`. The observation excludes archived diagnostics. The provider returns only the JSON string `"WAITING"` or `"READY"` under the existing authenticated relay. Neither result is a lease, signature over the observation, or permission to change a device. Poll only after authenticated WAITING, every 500 ms. Stop before 50 seconds from inspection start. The original 60-second limit includes signature collection. A timeout or unexpected response ends this attempt.
+
 ## Signed decisions
 
-The other three actions use a null nonce and return the RC.65 body directly. The embedded challenge and evidence bind each decision. Check these against independent observations and reject any conflicting or replayed intent.
+These three actions use a null nonce and return the RC.65 body directly. The embedded challenge and evidence bind each decision. Check these against independent observations and reject any conflicting or replayed intent.
 
 | Action | Required decision |
 | --- | --- |

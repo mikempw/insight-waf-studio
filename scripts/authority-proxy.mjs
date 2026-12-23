@@ -6,7 +6,7 @@ import {chmodSync,chownSync,lstatSync,realpathSync,readFileSync} from 'node:fs';
 
 const requireSafe=value=>{if(!value)throw Error('Authority proxy refused input')};
 const hash=bytes=>createHash('sha256').update(bytes).digest('hex');
-const actions=new Set(['preflight','attest','check','decide','archive','retrieve','window','review']);
+const actions=new Set(['preflight','prepare','attest','check','decide','archive','retrieve','window','review']);
 function parse(bytes){
  const data=JSON.parse(bytes.toString('utf8'));
  requireSafe(Buffer.from(JSON.stringify(data)).equals(bytes));
@@ -42,7 +42,8 @@ export function proxyServer({host,port,serverSha256,ca,cert,key}){
     const lf=request.indexOf(10);
     if(lf===-1)return;
     requireSafe(lf===request.length-1);
-    validate(parse(request.subarray(0,lf)));
+    const message=parse(request.subarray(0,lf));
+    validate(message);
     remote=connect({host,port,servername:host,secureContext,rejectUnauthorized:true},()=>{
      const peer=remote.getPeerX509Certificate();
      if(local.destroyed||!remote.authorized||remote.getProtocol()!=='TLSv1.3'||
@@ -60,6 +61,7 @@ export function proxyServer({host,port,serverSha256,ca,cert,key}){
       const envelope=parse(reply);
       requireSafe(Object.keys(envelope).length===2&&Object.hasOwn(envelope,'body')&&
        typeof envelope.signature==='string'&&/^[a-f0-9]{128}$/.test(envelope.signature));
+      if(message[1]==='prepare')requireSafe(envelope.body==='WAITING'||envelope.body==='READY');
       local.end(reply);
      }catch{abort()}
     });
