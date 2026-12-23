@@ -11,7 +11,7 @@ const plan={author:'operator',target:'sandbox',requestId:'recovery',ha:'Standalo
  ...Object.fromEntries(['baseline','expected','profile','postProfile','proposal','inverse','servicePlan','adapter']
   .map((key,i)=>[key,String(i+1).repeat(64)]))};
 
-for(const fault of ['lost-before','lost-after','lost-inverse','lost-both','drift','unsettled','false-success','conflicting','inverse-not-applied']){
+for(const fault of ['journal-down','lost-before','lost-after','lost-inverse','lost-both','drift','unsettled','false-success','conflicting','inverse-not-applied']){
  test('crash supervisor never retries an ambiguous command - '+fault,async t=>{
   const dir=mkdtempSync(join(tmpdir(),'supervisor-')),db=join(dir,'journal.sqlite');
   const journal=openJournal(db),at=Date.now(),expires=at+60000;
@@ -39,7 +39,7 @@ for(const fault of ['lost-before','lost-after','lost-inverse','lost-both','drift
     events.push('apply');
     edited=!['lost-before','false-success'].includes(fault);
     if(fault==='conflicting')return {status:'CONFIRMED',error:true};
-    if(['lost-inverse','inverse-not-applied','false-success'].includes(fault))return {status:'CONFIRMED'};
+    if(['journal-down','lost-inverse','inverse-not-applied','false-success'].includes(fault))return {status:'CONFIRMED'};
     throw Error('lost reply');
    },
    inverse(before,undo){
@@ -51,7 +51,11 @@ for(const fault of ['lost-before','lost-after','lost-inverse','lost-both','drift
     return {status:'CONFIRMED'};
    }
   };
-  await assert.rejects(crashTrial({plan,receipt,journal},transport,db));
+  const observer=fault==='journal-down'?{pending(){
+   if(edited)throw Error('Journal unavailable');
+   return journal.pending();
+  }}:journal;
+  await assert.rejects(crashTrial({plan,receipt,journal:observer},transport,db));
   const blocked=['drift','unsettled'].includes(fault);
   const unchanged=['lost-before','false-success'].includes(fault);
   assert.deepEqual(events,['baseline','apply',...(blocked||unchanged?[]:['changed','inverse']),

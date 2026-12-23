@@ -37,8 +37,10 @@ export async function crashTrial({plan,receipt,journal},transport,db){
     if(op==='apply'){
      assert.equal(journal.pending().find(row=>row.scope===scope)?.state,'APPLYING');
      confirmed=await onceOnly('apply',...args);
-     assert.ok(child.kill('SIGKILL'));
-     assert.equal((await exited)[1],'SIGKILL');
+     // A worker timeout during the transport call can win this race.
+     const killed=child.kill('SIGKILL');
+     const [,signal]=await exited;
+     if(!killed||signal!=='SIGKILL')failures.push(Error('Unexpected worker exit'));
     }else{
      const value=await transport[op](...args);
      const pending=next();
@@ -60,8 +62,12 @@ export async function crashTrial({plan,receipt,journal},transport,db){
   assert.equal(journal.pending().find(row=>row.scope===scope)?.state,'QUARANTINED');
  }catch(error){
   restartError=error;
-  if(journal.pending().find(row=>row.scope===scope)?.state==='APPLYING')
-   journal.record(scope,'QUARANTINED');
+  try{
+   if(journal.pending().find(row=>row.scope===scope)?.state==='APPLYING')
+    journal.record(scope,'QUARANTINED');
+  }catch{
+   failures.push(Error('Supervisor journal unavailable after worker exit'));
+  }
  }
  if(restartError)failures.push(restartError);
  const state=(running,profile)=>({running,profile,ready:true,active:true,settled:true,
