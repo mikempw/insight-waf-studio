@@ -31,6 +31,7 @@ test('only the APM + LTM transport and exact fixture bytes are eligible',()=>{
 
 const probe=['probe.sh','interactive.sh','transport-probe.sh'].map(name=>
  readFileSync(new URL('../offline/src/'+name,import.meta.url),'utf8').replaceAll('\r\n','\n')).join('\n');
+import {diagnosticProbe} from './rc88-access.mjs';
 const stub=String.raw`
 mode=PTY
 first="$stamp"
@@ -58,17 +59,22 @@ tmsh(){
 }
 interactive_check(){
  count=$((count+1))
+ if [[ "$*" == *qa_policy* ]]; then
+  count=5
+  if [[ "$*" == *'delete apm profile'* ]]; then count=6; fi
+ fi
  printf '%s\n' "$*" >&2
  if [[ $fault = "$count" ]]; then echo SUBMIT; return 1; fi
+ if [[ "$*" == *'delete apm profile'* && $fault != accept ]]; then echo DEFAULT_PROFILE; return 1; fi
  echo CLEAN
 }
 `;
 function simulate(extras,fault){
  const script=accessScript(extras);
- assert.ok(script.includes(probe));
+ assert.ok(script.includes(diagnosticProbe(probe)));
  assert.doesNotMatch(script,/load sys config|save sys config|password|@EPHEMERAL@/i);
  assert.match(script,/submit cli transaction validate-only/);
- const run=spawnSync('/bin/bash',['--noprofile','--norc','-c',script.replace(probe,()=>stub)],
+ const run=spawnSync('/bin/bash',['--noprofile','--norc','-c',script.replace(diagnosticProbe(probe),()=>stub)],
   {encoding:'utf8',input:stamp+'\n',timeout:10000,env:{stamp,PATH:'/usr/bin:/bin',fault}});
  assert.ifError(run.error);
  return run;
@@ -107,7 +113,8 @@ test('drift, namespace errors, missing dependencies and rejected batches never r
     ['drift','modules'].includes(fault)?'target changed':extras?'WEBTOP':'FILTER';
    assert.throws(()=>accessResult(r,stamp,extras),e=>e.message.includes(reason));
   }
-  const labels=(extras?accessExtrasReference():accessReference()).accepted;
+  if(extras)assert.notEqual(simulate(true,'accept').status,0);
+  const labels=extras?['webtop/forward','webtop/combined','typed/forward','typed/combined','caption/forward','caption/combined']:accessReference().accepted;
   for(const [i,label] of labels.entries()){
    const r=simulate(extras,String(i+1));
    assert.equal(r.status,81+i);
@@ -137,4 +144,29 @@ test('declaration model preserves the original four-module scope and dependency 
    }
   }
  }
+});
+
+test('appliance diagnostics discard arbitrary prompt bytes and preserve a fixed error code and class',linux,()=>{
+ const code=diagnosticProbe('echo SUBMIT; exit 1;');
+ for(const [prompt,out] of [
+  ['private 01020036:3: object qa_missing was not found SECRET','SUBMIT 01020036:3 POLICY MISSING'],
+  ['01020036:3: qa_ap still referenced by private','SUBMIT 01020036:3 PROFILE REFERENCE'],
+  ['unexpected private','SUBMIT']]){
+  const r=spawnSync('/bin/bash',['--noprofile','--norc','-c',code],{encoding:'utf8',env:{prompt}});
+  assert.equal(r.status,1);
+  assert.equal(r.stdout,out+'\n');
+  assert.equal(r.stderr,'');
+  assert.throws(()=>accessResult({status:84,stdout:r.stdout},stamp,true),e=>e.message.includes(out));
+ }
+});
+
+import {combinedAccessWarning} from '../public/rollback-evidence.mjs';
+test('access advice only flags creation followed by deletion of the same profile within a batch',()=>{
+ const create='create apm profile access /Common/qa_ap access-policy /Common/qa_policy';
+ const undo='delete /apm profile access qa_ap';
+ for(const delim of ['\n','; ','\r\n'])assert.ok(combinedAccessWarning(create+delim+undo));
+ for(const batch of [create,undo,undo+'\n'+create,create+'\n'+undo+'2',
+  create+'\nsubmit /cli transaction validate-only\n'+undo,
+  create+'\ncreate cli transaction\n'+undo,create+'\ndelete apm profile access /Other/qa_ap'])
+  assert.equal(combinedAccessWarning(batch),false);
 });

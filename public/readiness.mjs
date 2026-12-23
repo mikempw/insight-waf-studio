@@ -129,6 +129,7 @@ function render(dialog){
   element('p','A second run on '+new Date(repeat88).toLocaleString()+' reproduced all 92 outcomes and the same object visibility. Repeating a case adds no new coverage.'),
   element('p','The original LTM and network scope matched on both VEs. '+review88.profiles.map(p=>p.modules.toUpperCase().replace(',',' + ')+
    (p.reason==='RAW_MATCH'?' matched the full archived digest.':' differed only in software update status.')).join(' ')),
+  element('p','APM + LTM accepted six additional batches. URL filter and webtop checks included deletion. Both access profile creations passed separately. MCPD rejected both combined creation and deletion batches with error 01070295. Keep the inverse separate and verify it against the resulting state.'),
   element('h4','Why 74 cases still need review'),
   element('p','49 cases have a recorded live rollback. In 29, monitor timing, pool capacity or network masks could disrupt traffic. Another 18 leave WAF protection inactive or disabled. Two need a real LDAP bind.'),
   element('p','Of the other 25, 17 lack readable objects with the original modules. Seven need prior platform settings, leave first-use state or repeat a setting already in effect. One requires vCMP hardware.'),

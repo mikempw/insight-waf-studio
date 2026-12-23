@@ -44,6 +44,7 @@ with sync_playwright() as pw:
         expect(dialog).to_contain_text("Production deployment blocked")
         expect(dialog).to_contain_text("88 batches were validated and discarded")
         expect(dialog).to_contain_text("reproduced all 92 outcomes")
+        expect(dialog).to_contain_text("APM + LTM accepted six additional batches")
         expect(dialog).to_contain_text("49 cases have a recorded live rollback")
         expect(dialog).to_contain_text("Both historical incidents remain on hold")
         expect(dialog).to_contain_text("ASM + LTM")

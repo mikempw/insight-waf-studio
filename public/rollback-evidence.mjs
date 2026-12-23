@@ -45,6 +45,22 @@ async function bindInputs(tx,baseline,proposal,check){
 // The Rust engine evaluates the forward and inverse as separate transactions.
 // The trusted comparison also combines them. RC.29 and RC.77 observed a
 // rejection specifically for that combined form on 17.5.1.6 build 0.0.25.
+// Advice only. The raw APM transaction grammar remains unsupported by the simulator.
+export const accessRecoveryAdvice='Keep access profile creation and deletion in separate transactions. On TMOS 17.5.1.6 the lab accepted creation but rejected a combined create and delete (MCPD 01070295). Verify the inverse against the resulting state before deployment.';
+export function combinedAccessWarning(batch){
+ if(typeof batch!=='string'||batch.length>1048576)return false;
+ const created=new Set();
+ for(const line of batch.split(/[;\n]/)){
+  const words=line.trim().split(/\s+/,5);
+  const [action,module,kind,type,name]=words;
+  if(['/cli','cli'].includes(module)&&kind==='transaction'){created.clear();continue}
+  if(!['apm','/apm'].includes(module)||kind!=='profile'||type!=='access'||!name)continue;
+  const key=name.startsWith('/')?name:'/Common/'+name;
+  if(action==='create')created.add(key);
+  if(action==='delete'&&created.has(key))return true;
+ }
+ return false;
+}
 export function combinedConstraint(tx){
  if(!generatedRecovery(tx)||!Array.isArray(tx.changes))return null;
  const profiles=tx.changes.filter(c=>c.action==='create'&&c.object?.startsWith('ltm profile client-ssl ')&&

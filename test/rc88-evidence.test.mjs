@@ -123,10 +123,22 @@ test('access collection requires the exact APM suites and positive listings, wit
  const listing=listings[1];
  for(const name of ['apm profile access','apm resource webtop','apm url-filter'])listing.namespaces[name]='READABLE';
  const r={...sampleRecord,purpose:'access-discard',listing,reports:[accessReference(),accessExtrasReference()]};
- assert.equal(projectAccess88(r,405).batches,8);
+ assert.equal(projectAccess88(r,405).batches,6);
+ assert.equal(projectAccess88(r,405).negativeControls,2);
  for(const change of [v=>v.reports.reverse(),v=>v.reports[0].accepted.pop(),v=>v.quarantines=0,
   v=>v.listing.namespaces['apm url-filter']='UNKNOWN',v=>v.rollbackVerified=true,v=>v.extra=true]){
   const copy=structuredClone(r);change(copy);
   assert.throws(()=>projectAccess88(copy,405));
  }
+});
+
+test('the APM receipt distinguishes accepted setup from two default profile errors',async()=>{
+ const {default:access}=await import('./rc88-access-live.json',{with:{type:'json'}});
+ const {default:repeat}=await import('./rc88-repeat.json',{with:{type:'json'}});
+ const {recordedAt,batches,negativeControls,serviceRecoveryVerified,exclusiveWriterProven,...receipt}=access;
+ assert.deepEqual(access,projectAccess88(receipt,Date.parse(recordedAt)));
+ assert.ok(receipt.started>repeat.settings.finished);
+ assert.deepEqual(receipt.listing,repeat.settings.listings[1]);
+ assert.deepEqual([batches,negativeControls],[6,2]);
+ assert.deepEqual(receipt.reports[1].rejected.map(v=>v.code),['01070295:3','01070295:3']);
 });

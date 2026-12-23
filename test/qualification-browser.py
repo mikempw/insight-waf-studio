@@ -134,6 +134,11 @@ with sync_playwright() as pw:
     expect(count).to_have_text("2 of 2 cases shown")
     page.locator("[data-v=vConfig]").click()
     expect(page.locator("#vBatch")).to_have_value("sample draft")
+    page.locator("#vBatch").fill("create apm profile access /Common/qa_ap access-policy /Common/qa_policy\ndelete apm profile access /Common/qa_ap")
+    page.locator("#vRun").click()
+    expect(page.locator("#vState")).to_have_text("Separate rollback required")
+    expect(page.locator("#vInputError")).to_contain_text("01070295")
+    expect(page.locator("#vSaveUndo")).to_be_disabled()
     # Reproduce the live VE rejection and its correction with the shipping worker.
     page.locator("#vFile").set_input_files(dict(name="empty.conf", mimeType="text/plain",
         buffer=b"sys global-settings { hostname lab.example.invalid }\n"))

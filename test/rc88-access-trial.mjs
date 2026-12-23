@@ -8,7 +8,7 @@ import {accessChecks,accessExtras,accessReference,accessExtrasReference} from '.
 
 export function failureLabel(error){
  const text=error?.message;
- if(typeof text==='string'&&/^Access (?:url-filter|webtop|typed|caption)\/(?:forward|combined)(?: (?:INITIAL_PROMPT|NO_BATCH|STAGE|SUBMIT|DISCARD|RESULT|QUIT|TRAILING|EXIT))? unconfirmed\. Preserve both holds\.$/.test(text))return text;
+ if(typeof text==='string'&&/^Access (?:url-filter|webtop|typed|caption)\/(?:forward|combined)(?: (?:INITIAL_PROMPT|NO_BATCH|STAGE|SUBMIT(?: [a-fA-F0-9]{8}:[0-9]{1,2} (?:PROFILE|POLICY|OTHER) (?:MISSING|REFERENCE|EXISTS|OTHER))?|DISCARD|RESULT|QUIT|TRAILING|EXIT))? unconfirmed\. Preserve both holds\.$/.test(text))return text;
  if(typeof text==='string'&&/^Access (FILTER|WEBTOP|POLICY|PROFILE|LOG) unavailable\. Preserve both holds\.$/.test(text))return text;
  if(['Access target changed. Preserve both holds.','Access namespace or dependency unavailable. Preserve both holds.',
      'Access readback unavailable. Preserve both holds.'].includes(text))return text;

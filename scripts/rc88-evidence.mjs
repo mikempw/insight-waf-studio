@@ -63,6 +63,7 @@ export function projectAccess88(record,now){
  assert.deepEqual(record,{...held,...window,purpose:'access-discard',listing:record.listing,
   reports:[accessReference(),accessExtrasReference()]});
  return {...record,recordedAt:new Date(record.finished).toISOString(),
+  negativeControls:record.reports.reduce((n,r)=>n+r.rejected.length,0),
   batches:record.reports.reduce((n,r)=>n+r.accepted.length,0),serviceRecoveryVerified:false,exclusiveWriterProven:false};
 }
 

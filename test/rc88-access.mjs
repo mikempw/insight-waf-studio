@@ -39,21 +39,45 @@ function fixtures(extras){
  check(hash(JSON.stringify(batches.map(b=>b.commands)))===suite);
  return {batches,suite};
 }
+const controls=['typed/combined','caption/combined'];
 function reference(extras){
  const {batches,suite}=fixtures(extras);
  return {result:'OBSERVED',version:'17.5.1.6',build:'0.0.25',modules:'apm,ltm',suite,
-  accepted:batches.map(b=>b.label),unchanged:true,outcome:'VALIDATED_ONLY',
+  accepted:batches.map(b=>b.label).filter(x=>!controls.includes(x)),
+  rejected:extras?controls.map(label=>({label,code:'01070295:3'})):[],unchanged:true,outcome:'VALIDATED_ONLY',
   rollbackVerified:false,deploymentEnabled:false};
 }
 export const accessReference=()=>reference(false);
 export const accessExtrasReference=()=>reference(true);
+
+export function diagnosticProbe(probe){
+ // Only release an MCPD error number and fixed categories, never a prompt.
+ return probe.replace('echo SUBMIT; exit 1;',`if [[ "$prompt" =~ ([0-9a-fA-F]{8}:[0-9]{1,2}): ]]; then
+        code=\${BASH_REMATCH[1]}
+        if [[ "$code" == 01070295:3 && "$prompt" == *"Default system profile"*qa_ap* && "$prompt" == *"[batch mode]$normal" ]]; then
+          echo DEFAULT_PROFILE
+          exit 1
+        fi
+        object=OTHER
+        [[ "$prompt" != *qa_missing* && "$prompt" != *qa_policy* ]] || object=POLICY
+        [[ "$prompt" != *qa_ap* ]] || object=PROFILE
+        case "$prompt" in
+          *not*found*|*not*exist*|*was*deleted*) reason=MISSING;;
+          *referenc*|*in*use*|*associated*) reason=REFERENCE;;
+          *already*exist*) reason=EXISTS;;
+          *) reason=OTHER;;
+        esac
+        echo "SUBMIT $code $object $reason"
+      else echo SUBMIT; fi; exit 1;`);
+}
 
 export function accessScript(extras=false){
  const {batches}=fixtures(extras);
  const probe=['probe.sh','interactive.sh','transport-probe.sh'].map(name=>
   readFileSync(new URL('../offline/src/'+name,import.meta.url),'utf8').replaceAll('\r\n','\n')).join('\n');
  check(hash(probe)==='8d97f2a49e12f928eaae5c5379817d9db7cbc958bd9ea8688e8de19dce3e63cc');
- const lines=['IFS= read -r -t 10 expected || exit 69',probe,`
+ const diagnostic=diagnosticProbe(probe);
+ const lines=['IFS= read -r -t 10 expected || exit 69',diagnostic,`
 set -eo pipefail
 unset LC_ALL
 [[ "$mode" = PTY && "$first" = "$expected" ]] || exit 75
@@ -82,8 +106,13 @@ stable`];
    check(families.has(family));
    return 'available '+quote(family)+' '+(91+[...families.keys()].indexOf(family));
   });
-  lines.push(...guards,'stable','interactive_check '+commands.map(quote).join(' ')+' || exit '+(81+i),
-   ...guards,'stable','echo DISCARDED '+i);
+  const negative=controls.includes(batches[i].label);
+  const invoke='interactive_check '+commands.map(quote).join(' ');
+  lines.push(...guards,'stable',...(negative?[
+   'result=$('+invoke+') && exit '+(81+i),
+   '[[ "$result" == DEFAULT_PROFILE ]] || { echo "$result"; exit '+(81+i)+'; }',
+   'echo DEFAULT_PROFILE']:[invoke+' || exit '+(81+i)]),
+   ...guards,'stable','echo '+(negative?'REJECTED ':'DISCARDED ')+i);
  }
  return lines.join('\n')+'\necho UNCHANGED\n';
 }
@@ -91,16 +120,17 @@ stable`];
 export function accessResult(run,expected,extras=false){
  check(snapshot(expected));
  const report=reference(extras);
+ const labels=fixtures(extras).batches.map(b=>b.label);
  const failure=run.status-81;
- if(Number.isInteger(failure)&&failure>=0&&failure<report.accepted.length){
+ if(Number.isInteger(failure)&&failure>=0&&failure<labels.length){
   const stage=run.stdout?.trimEnd().split('\n').at(-1);
-  const detail=['INITIAL_PROMPT','NO_BATCH','STAGE','SUBMIT','DISCARD','RESULT','QUIT','TRAILING','EXIT'].includes(stage)?' '+stage:'';
-  throw Error('Access '+report.accepted[failure]+detail+' unconfirmed. Preserve both holds.');
+  const detail=['INITIAL_PROMPT','NO_BATCH','STAGE','SUBMIT','DISCARD','RESULT','QUIT','TRAILING','EXIT'].includes(stage)||/^SUBMIT [a-fA-F0-9]{8}:[0-9]{1,2} (PROFILE|POLICY|OTHER) (MISSING|REFERENCE|EXISTS|OTHER)$/.test(stage)?' '+stage:'';
+  throw Error('Access '+labels[failure]+detail+' unconfirmed. Preserve both holds.');
  }
  if(run.status===75)throw Error('Access target changed. Preserve both holds.');
  const family=[...families.values()][run.status-91];
  if(family)throw Error('Access '+family+' unavailable. Preserve both holds.');
- const lines=['PTY '+expected,...report.accepted.flatMap((_,i)=>['CLEAN','DISCARDED '+i]),'UNCHANGED',''];
+ const lines=['PTY '+expected,...labels.flatMap((label,i)=>controls.includes(label)?['DEFAULT_PROFILE','REJECTED '+i]:['CLEAN','DISCARDED '+i]),'UNCHANGED',''];
  check(run.status===0&&!run.signal&&!run.error&&run.stdout===lines.join('\n'));
  return report;
 }

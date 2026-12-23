@@ -1,4 +1,4 @@
-import {boundMergeRecovery} from './rollback-evidence.mjs';
+import {boundMergeRecovery,accessRecoveryAdvice} from './rollback-evidence.mjs';
 import {mergeExamples} from './merge-examples.mjs';
 import {taskEvidence} from './task-evidence.mjs';
 
@@ -66,6 +66,7 @@ export function declarationReview({content,module,task,el,verifier,drafts}){
    'This exercise assumes APM is provisioned at the nominal level in a synthetic lab configuration. It checks the policy and profile link only. ':
    'Separate offline exercise using an empty lab baseline. ')+
    'Keep secrets out. Drafts stay in this tab and are excluded from the change plan.');
+ if(access)help.append(' '+accessRecoveryAdvice);
  if(example?.text.includes('@EPHEMERAL@'))help.append(' The lab generated a temporary value on the VE. Leave the placeholder intact.');
  const report=el('div');
  report.setAttribute('role','status');
