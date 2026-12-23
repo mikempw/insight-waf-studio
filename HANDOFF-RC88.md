@@ -2,7 +2,17 @@
 
 Local branch `rc88-prospective-requalification` builds on [RC.87](HANDOFF-RC87.md) at ccadc1f191a3f3959ad2dcd24a0f0c54ffc9cbaa. The intended scope is a prospective sandbox validation check on the two original Virtual Editions running TMOS 17.5.1.6 build 0.0.25. A successful candidate run permits no change to production or sandbox configuration. All earlier failures remain recorded.
 
-## Current RC.88 controller and live comparison
+## Current RC.88 enrollment status
+
+[Studio enrollment](RC88-ENROLLMENT.md) is installed on the original WSL controller under /opt/insight-enrollment-rc88-6452a07. The existing root-managed runtime is /opt/insight-authority-proxy/node. The root-owned release manifest verified and its enrollment request matched the original owner's private copy byte for byte. The web application remains on bba3197. This change adds controller tooling and tests, with no web application changes.
+
+No independent issuer, signed role records, issued client certificate, CA or authority endpoint were available. Only the original CSR and private key are staged in the controller configuration directory. No policy was published on the real controller. The original journal still reports two missing plans, two quarantines and zero dispositions. The local archive matches. The management lock remains local to Studio. No VE writes, live rollback or admission were performed during this enrollment work.
+
+An isolated container installation using separate controller and administrator accounts rejected a different inventory, wrong digest and overwrite. The isolated broker test rejected lost exclusion. The main suite passed 925 tests with six skips. The overlapping privileged RC.75–77 and RC.88 suite passed 238 with three skips. The initial privileged run could not traverse the private build directory as the test reader. Granting traversal of the temporary public source directory resolved it without changing provider permissions.
+
+The 73 reviews remain open. A synthetic multi-address listener exercised destination lookup and kept its mask review. Separate host listeners had strict inverses but could not prove shared runtime counters. Forty mixed checks exercised seven platform cases and three LDAP cases with a reversible node in both orders. The reversible component never promoted the held plan.
+
+## Earlier RC.88 controller and live comparison
 
 Build bba3197 runs at [localhost port 8080](http://localhost:8080) as insight-studio-rc88-bba3197. The prior e59f007 volume and container remain available with update-bba3197.sh rollback. Docker health, browser checks at 1280 and 360 pixels and file comparisons passed. Use the original WSL checkout for the [incident workflow](RC88-INCIDENTS.md). The web container cannot operate the controller journal.
 
