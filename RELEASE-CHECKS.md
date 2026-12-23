@@ -1,4 +1,6 @@
-# Release checks for Studio 1.0.0-rc.71
+# Release checks for Studio 1.0.0-rc.72
+
+[RC.72 rollback checks](RC72.md) compare intermediate service states and both cleanup orders. The wizard and trusted comparison reject conflicting recovery evidence. Live recovery remains blocked.
 
 [RC.71 TLS measurements](RC71.md) and [paired HA checks](RC71-PAIRED.md) correlate persistent sessions, fresh requests and device roles. Live failover remains unverified.
 
