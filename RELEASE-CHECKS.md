@@ -1,6 +1,8 @@
-# Release checks for Studio 1.0.0-rc.60
+# Release checks for Studio 1.0.0-rc.61
 
-Follow the [current evidence and reproduction instructions](RC60.md). The release decision remains blocked. Earlier results below belong to their named build.
+[RC.61 qualification](RC61.md) compares both VEs with the archived baseline, checks controller and recovery evidence and reports HA continuity gaps. **Production writes remain blocked.**
+
+Follow the [prior evidence and reproduction instructions](RC60.md). The release decision remains blocked. Earlier results below belong to their named build.
 
 ## Historical checks for Studio 1.0.0-rc.14.1
 

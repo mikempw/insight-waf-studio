@@ -1,7 +1,9 @@
+import {controllerSchema,retirementSchema} from '../lib/journal-extensions.mjs';
+import {guardedOperation} from './rc59-controller.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
-import {copyFileSync,existsSync,mkdirSync,mkdtempSync,readFileSync,rmSync,writeFileSync} from 'node:fs';
+import {cpSync,copyFileSync,existsSync,mkdirSync,mkdtempSync,readFileSync,rmSync,writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {fileURLToPath} from 'node:url';
 import {join} from 'node:path';
@@ -30,9 +32,16 @@ function run(args=[],status=1,base=root){
 
 test('release report separates historical outages, fixture recovery and validation-only evidence',()=>{
   const {evidence,historical,journal,blockers}=run();
-  assert.equal(evidence.length,5);
+  assert.equal(evidence.length,6);
+  assert.equal(historical.rc61.historicalBaselineMatched,true);
+  assert.equal(historical.rc61.matchedDevices,2);
+  assert.equal(historical.rc61.quarantines,2);
+  assert.equal(historical.rc61.exclusiveWriterProven,false);
+  assert.equal(historical.rc61.decision.reentryAuthorized,false);
   assert.deepEqual(historical.rc60,{forward:18,combined:18,explicitTagControls:2,
     modules:['asm,ltm','apm,ltm'],unchanged:true,validationOnly:true,rollbackVerified:false});
+  assert.equal(historical.rc52.continuity.status,'HOLD');
+  assert.equal(historical.rc52.continuity.failedAttempts,5);
   assert.equal(historical.rc52.attempts,32);
   assert.equal(historical.rc52.failedAttempts,5);
   assert.deepEqual(historical.rc52.resumeRoles,['active','active']);
@@ -53,12 +62,18 @@ test('journal counts are read-only and include interrupted work without exposing
   assert.equal(run(['--journal',path]).journal.pending,0);
   const db=new DatabaseSync(path);
   try{
-    for(const state of ['QUARANTINED','APPLYING','VERIFIED','APPROVED','CANCELLED','RECOVERED_FAILURE'])
+    db.exec('UPDATE rehearsal_clock SET watermark=1');
+    for(const state of ['QUARANTINED','APPLYING','VERIFIED','APPROVED','CANCELLED','RECOVERED_FAILURE']){
+      const events=['APPROVED','STARTED','APPLYING','APPLIED','PROBED','RESTORING','RESTORED'];
+      const chain=state==='CANCELLED'?['APPROVED',state]:state==='QUARANTINED'?events.slice(0,3).concat(state):
+        events.includes(state)?events.slice(0,events.indexOf(state)+1):events.concat(state);
       db.prepare('INSERT INTO rehearsals VALUES(?,?,?,?,?,?,?)').run(state,'private-device-'+state,'secret-author','peer',1,2,state);
+      for(const event of chain)db.prepare('INSERT INTO rehearsal_events(scope,event,at) VALUES(?,?,1)').run(state,event);
+    }
   }finally{db.close()}
   const before=readFileSync(path);
   const report=run(['--journal',path]);
-  assert.deepEqual(report.journal,{status:'OBSERVED',total:6,pending:2,quarantined:1});
+  assert.deepEqual(report.journal,{status:'OBSERVED',total:6,pending:2,quarantined:1,queued:1,controllerHeld:false,dispositions:0});
   assert.ok(report.blockers.some(b=>b.id==='pending'));
   assert.doesNotMatch(JSON.stringify(report),/private-device|secret-author|private.sqlite/);
   assert.deepEqual(readFileSync(path),before);
@@ -76,6 +91,7 @@ test('missing and invalid journals fail closed without initialization',t=>{
 
 test('a changed observation and missing reports cannot masquerade as evidence',t=>{
   const base=dir(t);
+  cpSync(join(root,'lib'),join(base,'lib'),{recursive:true});
   mkdirSync(join(base,'scripts'));
   mkdirSync(join(base,'test'));
   const script='scripts/release-readiness.mjs';
@@ -84,18 +100,45 @@ test('a changed observation and missing reports cannot masquerade as evidence',t
   writeFileSync(join(base,file),readFileSync(join(root,file),'utf8').replace('XXXXX','BBBBB'));
   const report=run([],2,base);
   assert.deepEqual(report.historical,{});
-  assert.equal(report.errors.length,5);
+  assert.equal(report.errors.length,6);
 });
 
 test('controller incidents are visible even without a pending rehearsal',t=>{
   const path=join(dir(t),'lab.sqlite');
   openJournal(path).close();
   const db=new DatabaseSync(path);
-  db.exec("CREATE TABLE lab_controller(owner TEXT); INSERT INTO lab_controller VALUES('private-owner')");
+  db.exec(controllerSchema);
+  db.exec("INSERT INTO lab_controller VALUES(1,'private-owner','sample',1)");
   db.close();
   const result=run(['--journal',path]);
   assert.equal(result.journal.pending,0);
   assert.equal(result.journal.controllerHeld,true);
   assert.ok(result.blockers.some(b=>b.id==='controller'));
   assert.doesNotMatch(JSON.stringify(result),/private-owner/);
+});
+
+test('malformed authority data cannot reach inspection or dispatch',async t=>{
+ for(const sql of [
+  'DROP INDEX rehearsal_lock',
+  'CREATE TABLE sqliteXunexpected(value TEXT)',
+  'CREATE TABLE lab_controller(owner TEXT)',
+  retirementSchema+' DROP TRIGGER retirement_no_delete',
+  `UPDATE rehearsal_clock SET watermark=1;
+   INSERT INTO rehearsals VALUES('scope','target','author','peer',1,10,'VERIFIED');
+   INSERT INTO rehearsal_events VALUES(1,'scope','APPROVED',1),(2,'scope','VERIFIED',1)`
+ ]){
+  const path=join(dir(t),'broken.sqlite');
+  openJournal(path).close();
+  const db=new DatabaseSync(path);
+  db.exec(sql);
+  db.close();
+  const before=readFileSync(path);
+  assert.equal(run(['--journal',path],2).journal.status,'UNAVAILABLE');
+  for(const op of ['review58','journal50']){
+   let called=false;
+   await assert.rejects(guardedOperation(path,op,()=>{called=true}));
+   assert.equal(called,false);
+  }
+  assert.deepEqual(readFileSync(path),before);
+ }
 });

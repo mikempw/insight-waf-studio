@@ -5,6 +5,7 @@ import {lstatSync,realpathSync,readSync,closeSync} from 'node:fs';
 import {DatabaseSync} from 'node:sqlite';
 import assert from 'node:assert/strict';
 import {loadSigners} from '../lib/recovery-custody.mjs';
+import {inspectJournal} from '../lib/journal-integrity.mjs';
 import {decision} from '../lib/recovery-proof.mjs';
 
 export function labJournal(){
@@ -17,17 +18,15 @@ export function labJournal(){
  assert.ok(file.isFile()&&file.nlink===1&&file.uid===uid&&(file.mode&0o7777)===0o600);
  const check=new DatabaseSync(db,{readOnly:true});
  try{
-  check.exec('PRAGMA trusted_schema=OFF; PRAGMA query_only=ON;');
-  assert.equal(check.prepare('PRAGMA integrity_check(1)').get().integrity_check,'ok');
-  assert.ok(check.prepare('SELECT watermark FROM rehearsal_clock WHERE singleton=1').get());
-  assert.deepEqual(check.prepare('PRAGMA foreign_key_check').all(),[]);
+  check.exec('PRAGMA trusted_schema=OFF; PRAGMA query_only=ON; BEGIN');
+  inspectJournal(check);
  }finally{check.close()}
  return db;
 }
 
 // Both VEs belong to one isolated lab. Older HA tools can affect the
 // partner without naming it, so an incident blocks the whole write surface.
-const nonMutating=new Set(['prefix60','contention59','review58','current54','visibility46','platform46','inventory','readiness',
+const nonMutating=new Set(['baseline61','prefix60','contention59','review58','current54','visibility46','platform46','inventory','readiness',
  'capture','transaction','empty','catalog','dns-transaction','history-transaction','ilx-empty']);
 export const isInspection=operation=>nonMutating.has(operation);
 export function requireLabClear(operation){

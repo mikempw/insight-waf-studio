@@ -58,6 +58,15 @@ export function compareBaseline(target,first,runtime,last){
  return sha(first);
 }
 
+// The historical digest binds both device observations to this manifest
+// (including VM mapping and pinned SSH keys) and the original journal.
+export function compareHistory(previous,anchor,incident,observations){
+ const {challenge,started,finished,evidence}=previous;
+ assert.ok(digest(anchor)&&digest(incident)&&observations.length===2&&observations.every(digest));
+ assert.ok(evidence===sha(JSON.stringify([challenge,anchor,incident,observations,started,finished])));
+ return true;
+}
+
 function privateFile(path){
  const s=lstatSync(path);
  assert.ok(realpathSync(path)===path&&s.isFile()&&s.uid===process.getuid()&&s.nlink===1&&(s.mode&0o7777)===0o600);
@@ -73,7 +82,7 @@ function inspect(host,socket,script){
  return result.stdout.trim();
 }
 
-export function review(host,pins,sockets,anchor,trial){
+export function review(host,pins,sockets,anchor,trial,previous){
  const base=userInfo().homedir+'/.local/state/insight-studio/rc57-incidents/';
  const manifest=privateFile(base+'expectations.json');
  assert.ok(digest(anchor)&&sha(manifest)===anchor);
@@ -125,6 +134,7 @@ qm config ${t.id} --current | awk '/^name: /{print $2} /^net0: /{split($2,a,/[=,
  assert.equal(sha(privateFile(backup)),archive);
  assert.equal(sha(privateFile(base+'expectations.json')),anchor);
  assert.equal(sha(readFileSync(pins)),trusted);
+ const historical=previous&&compareHistory(previous,anchor,incident,observations);
  const finished=Date.now();
  assert.ok(finished>started&&finished-started<60000);
  const observation={result:'OBSERVED',purpose:'empty-lab-baseline',challenge,
@@ -132,5 +142,6 @@ qm config ${t.id} --current | awk '/^name: /{print $2} /^net0: /{split($2,a,/[=,
   started,finished,matchedDevices:2,unchanged:true,configuredObjects:0,runtimeObjects:0,
   quarantines:2,historicalRecoveryVerified:false,exclusiveWriterProven:false,
   reentryAuthorized:false,deploymentEnabled:false};
- return {...observation,decision:incidentReview(observation)};
+ return {...observation,decision:incidentReview(observation),
+  ...(historical?{historicalBaselineMatched:true,source:'rc58'}:{})};
 }

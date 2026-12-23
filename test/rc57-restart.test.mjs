@@ -9,7 +9,7 @@ import {spawn} from 'node:child_process';
 import {openJournal} from '../lib/execution-journal.mjs';
 import {DatabaseSync} from 'node:sqlite';
 import {labAuthority,assertLabClear,requireLabClear} from './rc57-authority.mjs';
-import {confirmRecovery} from './rc56-recovery.mjs';
+import {confirmRecovery,syntheticFence} from './rc56-recovery.mjs';
 
 const plan={author:'operator',target:'sandbox',requestId:'restart',ha:'Standalone',
  version:'17.5.1.6',build:'0.0.25',operation:'ltm.pool.modify',probeCount:16,
@@ -51,7 +51,9 @@ test('recover from the persisted plan and encrypted signers after abrupt control
  assert.throws(()=>labAuthority(dir,b,a));
  const view={version:restored.version,build:restored.build,ha:restored.ha,active:true,ready:true,
   settled:true,running:restored.baseline,profile:restored.profile};
- const outcome=await confirmRecovery(restored,db,labAuthority(dir,a,b),()=>view,async()=>{
+ await assert.rejects(confirmRecovery(restored,db,labAuthority(dir,a,b),()=>view,()=>{}),/coordinator/);
+ assert.equal(j.pending().length,1);
+ const outcome=await confirmRecovery(restored,db,{...labAuthority(dir,a,b),...syntheticFence()},()=>view,async()=>{
   await new Promise(r=>setTimeout(r,5));
   return {status:'PASS',servicePlan:restored.servicePlan,required:16,passed:16,failedAttempts:0};
  });

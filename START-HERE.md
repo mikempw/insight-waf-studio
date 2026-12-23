@@ -1,4 +1,6 @@
-# Insight BIG-IP Studio RC.60 · WSL lab
+# Insight BIG-IP Studio RC.61 · WSL lab
+
+[RC.61 qualification](RC61.md) compares both VEs with the archived baseline, checks controller and recovery evidence and reports HA continuity gaps. **Production writes remain blocked.**
 
 [RC.60 release evidence](RC60.md) covers dual review, session revocation, audit recovery, Git receipts and HTTP/TLS validation on TMOS 17.5.1.6. **Production writes remain blocked.** Run `node scripts/release-readiness.mjs` with Node 24 for the outstanding gates.
 

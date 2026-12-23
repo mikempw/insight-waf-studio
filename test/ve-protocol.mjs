@@ -11,6 +11,7 @@ import {qualify} from './ve-qualification.mjs';
 const [account,host,pins,confirm]=process.argv.slice(2);
 const observe='Observe fixed synthetic verify-merge outcomes on a standalone baseline.';
 const scopes=[
+ ['baseline-rc61','baseline_rc61','Compare both reserved VEs with the historical configuration and journal.','baseline61'],
  ['prefix-rc60','prefix_rc60','Validate and discard fixed network, HTTP and TLS prefixes with their inverses.','prefix60'],
  ['lock-rc59','lock_rc59','Measure cooperative lock contention on the reserved pair. No configuration changes.','contention59'],
  ['review-rc58','review_rc58','Read-only comparison of two retired lab fixtures and archived incidents.','review58'],
@@ -101,6 +102,11 @@ async function probe(){
  const args=['-T','-F','/dev/null','-oGlobalKnownHostsFile=/dev/null','-oStrictHostKeyChecking=yes','-oUpdateHostKeys=no',
   '-oUserKnownHostsFile='+pins,'-oNumberOfPasswordPrompts=1','-oPreferredAuthentications=keyboard-interactive',
   '--',account+'@'+host];
+ if(operation==='baseline61'){
+   if(process.argv.length!==10||account!=='root')throw Error();
+   const previous=JSON.parse(readFileSync(new URL('./rc58-live.json',import.meta.url),'utf8'));
+   return (await import('./rc58-review.mjs')).review(host,pins,process.argv.slice(6,9),process.argv[9],undefined,previous);
+ }
  if(operation==='review58'||operation==='contention59'){
    if(process.argv.length!==10||account!=='root')throw Error();
    return (await import('./rc58-review.mjs')).review(host,pins,process.argv.slice(6,9),process.argv[9],

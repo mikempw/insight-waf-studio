@@ -5,8 +5,8 @@ import {createHash} from 'node:crypto';
 import {dirname,join,resolve} from 'node:path';
 import {closeSync,constants,copyFileSync,createReadStream,fsyncSync,linkSync,
  lstatSync,mkdtempSync,openSync,realpathSync,rmSync,unlinkSync} from 'node:fs';
-import {controllerSchema,retirementSchema} from '../lib/journal-extensions.mjs';
-import {openJournal} from '../lib/execution-journal.mjs';
+
+import {inspectJournal} from '../lib/journal-integrity.mjs';
 
 function check(ok){if(!ok)throw Error('Journal recovery check failed')}
 function privatePath(path,folder=false){
@@ -31,39 +31,9 @@ async function sha(path){
  for await(const chunk of createReadStream(path,{flags:constants.O_RDONLY|constants.O_NOFOLLOW}))hash.update(chunk);
  return hash.digest('hex');
 }
-function schema(db){
- return db.prepare("SELECT type,name,sql FROM sqlite_schema WHERE name NOT LIKE 'sqlite_%' ORDER BY name").all();
-}
-function inspect(db,required){
+function inspect(db){
  db.exec('PRAGMA trusted_schema=OFF; PRAGMA query_only=ON; BEGIN');
- check(db.prepare('PRAGMA journal_mode').get().journal_mode==='delete');
- const actual=schema(db);
- const expected=[...required.core];
- // Extensions are optional, but each present group must be complete.
- for(const group of required.extensions){
-  if(group.some(item=>actual.some(x=>x.name===item.name)))expected.push(...group);
- }
- check(actual.length===expected.length);
- for(const item of expected)check(actual.some(x=>x.type===item.type&&x.name===item.name&&
-  x.sql?.replaceAll('\r\n','\n')===item.sql?.replaceAll('\r\n','\n')));
- const integrity=db.prepare('PRAGMA integrity_check').all();
- check(integrity.length===1&&integrity[0].integrity_check==='ok');
- check(!db.prepare('PRAGMA foreign_key_check').get());
- const watermark=db.prepare('SELECT watermark FROM rehearsal_clock WHERE singleton=1').get().watermark;
- check(Number.isSafeInteger(watermark)&&watermark>=0);
- check(!db.prepare(`SELECT 1 FROM rehearsals r WHERE r.state IS NOT
-  (SELECT event FROM rehearsal_events WHERE scope=r.scope ORDER BY seq DESC LIMIT 1)`).get());
- check(!db.prepare(`SELECT 1 FROM (
-  SELECT seq,at,event,row_number() OVER (ORDER BY seq) AS expected,
-    lag(at,1,0) OVER (ORDER BY seq) AS prior,
-    row_number() OVER (PARTITION BY scope ORDER BY seq) AS position
-  FROM rehearsal_events)
-  WHERE seq<>expected OR at<=0 OR at<prior OR at>? OR (position=1)<>(event='APPROVED')`).get(watermark));
- const count=table=>db.prepare('SELECT COUNT(*) n FROM '+table).get().n;
- const optional=table=>actual.some(x=>x.name===table)?count(table):0;
- return {watermark,rehearsals:count('rehearsals'),events:count('rehearsal_events'),
-  quarantined:db.prepare("SELECT count(*) n FROM rehearsals WHERE state='QUARANTINED'").get().n,
-  controllerHolds:optional('lab_controller'),dispositions:optional('incident_retirements')};
+ return inspectJournal(db);
 }
 async function recover([mode,source,destination,expected,...extra]){
  check(process.platform==='linux'&&!extra.length&&
@@ -74,23 +44,13 @@ async function recover([mode,source,destination,expected,...extra]){
  check(resolve(destination)===destination);
  absent(destination);clean(destination);clean(source);
  const stage=mkdtempSync(join(parent,'.journal-recovery-'));
- const temp=join(stage,'checked.sqlite'),reference=join(stage,'reference.sqlite');
+ const temp=join(stage,'checked.sqlite');
  try{
-  openJournal(reference).close();
-  const model=new DatabaseSync(reference);
-  let required,summary;
-  try{
-   required={core:schema(model),extensions:[]};
-   for(const ddl of [controllerSchema,retirementSchema]){
-    const before=new Set(schema(model).map(x=>x.name));
-    model.exec(ddl);
-    required.extensions.push(schema(model).filter(x=>!before.has(x.name)));
-   }
-  }finally{model.close()}
+  let summary;
   if(mode==='backup'){
    const db=new DatabaseSync(source,{readOnly:true});
    try{
-    summary=inspect(db,required);
+    summary=inspect(db);
     await backup(db,temp);
    }finally{db.close()}
   }else{
@@ -101,7 +61,7 @@ async function recover([mode,source,destination,expected,...extra]){
   if(mode==='restore')check(digest===expected);
   const staged=new DatabaseSync(temp,{readOnly:true});
   try{
-   const checked=inspect(staged,required);
+   const checked=inspect(staged);
    if(summary)check(JSON.stringify(summary)===JSON.stringify(checked));
    summary=checked;
   }finally{staged.close()}
