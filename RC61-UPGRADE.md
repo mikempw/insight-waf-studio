@@ -1,6 +1,6 @@
 # RC.61 identity, audit and Git upgrade drill
 
-**Passed on WSL, Node 24.18.0.** The test upgraded the RC.59 service at `fecab84f6b218803c49f0fad524e566230fa2206` to the RC.61 development branch. The checkout still identified its package as `1.0.0-rc.60` at test time.
+**Passed on WSL, Node 24.18.0.** The test upgraded the RC.59 service at `fecab84f6b218803c49f0fad524e566230fa2206` to the RC.61 development branch. The drill passed again with the candidate packaged as `1.0.0-rc.61`.
 
 From the repository root run `node test/rc61-upgrade.mjs`. This standalone test requires Linux, Node 24, Git history containing the pinned commit, tar, installed candidate dependencies and an offline npm cache for the older release. It starts temporary loopback servers and creates a disposable local Git checkout. It requires no customer accounts or external services.
 
