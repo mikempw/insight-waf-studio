@@ -2,7 +2,19 @@
 
 Local branch `rc88-prospective-requalification` builds on [RC.87](HANDOFF-RC87.md) at ccadc1f191a3f3959ad2dcd24a0f0c54ffc9cbaa. The intended scope is a prospective sandbox validation check on the two original Virtual Editions running TMOS 17.5.1.6 build 0.0.25. A successful candidate run permits no change to production or sandbox configuration. All earlier failures remain recorded.
 
-## Current installation and second administrator comparison
+## Current RC.88 installation and inverse dry runs
+
+Application d2e1d17 runs at [localhost port 8080](http://localhost:8080) in insight-studio-rc88-d2e1d17. Docker health, served file comparisons, readiness and the Chrome recovery guide passed at desktop and phone widths. The WSL update-d2e1d17.sh rollback action targets the retained 4fe7047 application and volume. An intermediate copy named insight-studio-rc88-undefined remains stopped with its separate data. No device recovery depends on the application volume.
+
+The [paired recheck](test/rc88-rollback-recheck.json) finished at 20:40:12 UTC on 23 December 2026. MCPD accepted 40 service and inverse dry runs on each VE and eight settings batches across both. All four invalid controls were rejected as expected. The two profiles and listings agreed with the earlier observation. Transactions were discarded and running state matched. Across the recorded RC.88 runs, 460 accepted executions include repetitions. These checks prove zero committed restorations.
+
+The release preflight still reports two quarantines and zero dispositions. All 16 retained journal copies lack the original plans. RC.52 also lacks a pinned signer pair and challenge. RC.56 lacks signed recovery evidence after key loss. The [signer drill](RC88-LOCAL-RECOVERY.md) tests retained key custody for future protected backups. The original journal restore drill reproduced both holds without any signer test. The installed trust policy and endpoint are absent. Require authenticated disposition of the unrecovered incidents, proof of exclusive management access and prospective admission before any write trial. A new baseline cannot reproduce lost history.
+
+Run `node test/rc88-review-report.mjs` to regenerate the 73-case checklist. Both offline engines reproduced 993 of 1,066 cases with strict checks and blocked 1,066 incorrect inverses. The 47 service cases map to 22 corrected trials and a separate multi-destination rate check. The 26 module cases map to 20 distinct inputs across two profiles. Existing alternate-profile results do not close the original cases. Preserve the exact profile and capture the effective change, service behavior, partial failure recovery and restoration before promoting a case.
+
+The main suite passed 894 tests with six skips. The privileged suite passed 66. Upgrade, controller loss, Docker restore, isolated provider, loopback Git and four readiness viewport checks passed. A clean GitHub clone of d2e1d17 passed Git integrity and nine focused tests. [Draft PR 36](https://github.com/mikempw/insight-waf-studio/pull/36) remains open. Release and device writes remain disabled.
+
+## Previous installation and second administrator comparison
 
 Application commit 4fe7047 runs at [localhost port 8080](http://localhost:8080) in insight-studio-rc88-4fe7047. Docker health, readiness and Chrome desktop and phone recovery checks passed. A clean GitHub clone at a05a5e8 passed Git integrity and 21 focused tests. The served worker, readiness, review and qualification files matched that clone. The previous application and volume remain available through the controller's update-4fe7047.sh rollback action.
 
