@@ -620,9 +620,11 @@ impl<'a> Batch<'a> {
                 return Err("Delete expects exactly one object name.");
             }
             if self.source == "rollback" && (crate::dns::supported(&kind, release) || matches!(kind.as_str(),
-                "asm policy" | "ltm policy" | "ltm rule" | "ltm pool" | "ltm profile http" | "security firewall policy" | "security firewall rule-list")) {
+                "apm profile access" | "apm policy access-policy" | "apm resource webtop"
+                | "asm policy" | "ltm policy" | "ltm rule" | "ltm pool" | "ltm profile http" | "security firewall policy" | "security firewall rule-list")) {
                 self.cost += state.len();
                 if self.cost > 800_000 || crate::asm_recovery::still_referenced(&kind, name, state, release)
+                    || crate::apm_recovery::still_referenced(&kind, name, state)
                     || crate::firewall::still_referenced(&kind, name, state) {
                     return Err("Remove policy attachments before deleting their policy, or split a large recovery batch.");
                 }
@@ -633,6 +635,9 @@ impl<'a> Batch<'a> {
                 }
                 if !old.is_some_and(|o| return_only_rule(o, release)
                     || crate::firewall::supported(o, state, release)
+                    || crate::apm_recovery::deletable(
+                        o, release, state, self.journal.iter().filter_map(|u| u.old.as_ref()),
+                    )
                     || crate::dns::deletable(
                     o, release, state, self.journal.iter().filter_map(|u| u.old.as_ref()),
                 )) {

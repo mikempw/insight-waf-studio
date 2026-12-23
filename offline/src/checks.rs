@@ -204,6 +204,7 @@ pub fn check(state: &Db, changed: &Set<String>, removed: &Set<String>, all: bool
     let mut addresses = Map::new();
     crate::provisioning::check(state, changed, all, &mut r);
     crate::listeners::check(&mut r, state, changed, all);
+    crate::apm_recovery::check(&mut r, state, changed, removed, all, release);
     crate::dns::check(&mut r, state, changed, removed, all, release);
     for (k, o) in state {
         for prefix in ["ltm profile", "ltm monitor", "ltm persistence"] {
@@ -259,7 +260,8 @@ pub fn check(state: &Db, changed: &Set<String>, removed: &Set<String>, all: bool
         }
         if !(virtual_ || pool || node) {
             if crate::extended::structured(&o.kind) || o.kind == "ltm rule" || crate::dns::supported(&o.kind, release)
-                || crate::firewall::supported(o, state, release) {
+                || crate::firewall::supported(o, state, release)
+                || crate::apm_recovery::supported(o, state, release) {
                 continue;
             }
             if active {
@@ -801,14 +803,14 @@ pub fn check(state: &Db, changed: &Set<String>, removed: &Set<String>, all: bool
                 if let Some(x) = lookup.get(&refkey) {
                     refkey = x.to_string()
                 }
-                if kind == "ltm profile" && !stock(kind, name) && !state.contains_key(&refkey) {
+                if kind == "ltm profile" {
                     let access = format!("apm profile access {name}");
-                    if state.contains_key(&access) {
-                        if active {
-                            r.issue(k,f.source,line,"ACCESS_PROFILE_REVIEW","Access profile found. Verify its policy, logging and provisioning on the target.",false);
-                        }
-                        refkey = access;
-                    } else if removed.contains(&access) {
+                    let ambiguous = stock(kind, name) || state.contains_key(&refkey);
+                    if state.contains_key(&access) && (active || changed.contains(&access))
+                        && (ambiguous || !crate::apm_listener::supported(o, name, state, release)) {
+                        r.issue(k,f.source,line,"ACCESS_PROFILE_REVIEW","Access profile found. Verify its policy, logging, name conflicts and provisioning on the target.",false);
+                    }
+                    if !ambiguous && (state.contains_key(&access) || removed.contains(&access)) {
                         refkey = access;
                     }
                 }

@@ -64,6 +64,10 @@ pub(crate) fn calibrate(
     });
     for key in changed {
         let Some(obj) = state.get(key) else { continue };
+        if base.contains_key(key) && crate::apm_recovery::modeled_kind(&obj.kind) {
+            result.issue(key, obj.source, obj.line, "APM_EXISTING",
+                "Existing access objects need separate recovery checks. Omit unchanged objects from the proposal and retain them in the original configuration.", false);
+        }
         if obj.repeated || base.contains_key(key) {
             continue;
         }

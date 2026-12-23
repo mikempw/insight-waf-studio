@@ -279,6 +279,8 @@ fn render(base: &Db, state: &Db, keys: &[String], release: Option<[u32;4]>) -> R
         let new = state.get(key);
         let obj = old.or(new).ok_or(UNSUPPORTED)?;
         let rank=match obj.kind.as_str(){
+            _ if old.is_none() && crate::apm_recovery::supported(obj, state, release) =>
+                if obj.kind == "apm profile access" { 2 } else { 1 },
             _ if old.is_none() && crate::firewall::supported(obj, state, release) =>
                 if obj.kind == "security firewall policy" { 2 } else { 1 },
             kind if old.is_none() && crate::dns::supported(kind, release) =>

@@ -126,6 +126,7 @@ pub fn attach(
         total += 1;
         let opaque = !extended::structured(&o.kind) && o.kind != "ltm rule"
             && crate::dns::recovery_rank(o, release).is_none()
+            && !crate::apm_recovery::supported(o, if state.contains_key(&key) { state } else { base }, release)
             && !crate::firewall::supported(o, if state.contains_key(&key) { state } else { base }, release);
         let mut ev = evidence.remove(&key).unwrap_or_default();
         if opaque {
