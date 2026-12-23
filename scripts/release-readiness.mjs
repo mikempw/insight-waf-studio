@@ -1,4 +1,4 @@
-import {serviceQualification} from '../lib/service-qualification.mjs';
+import {serviceQualification,inverseQualification} from '../lib/service-qualification.mjs';
 import {assessHaContinuity} from '../lib/ha-continuity.mjs';
 import {inspectJournal} from '../lib/journal-integrity.mjs';
 // Read-only diagnostic. A successful lab observation never grants deployment.
@@ -11,6 +11,7 @@ import {DatabaseSync} from 'node:sqlite';
 // Pin the historical inputs to the reviewed tree. These checks catch changed
 // fixtures, but do not authenticate an observer or replace independent review.
 const snapshots = {
+  'test/rc70-live.json': '4e89077c2b4118627481c52cdd69b8b60d83e4849f0ff15911582b75b94b78bc',
   'test/rc65-live.json': 'ae8df91dd67df5b63f50288dc9eaf9f9675ccce046507da802a8939bf7990c6a',
   'test/rc64-live.json': '42f06c4043fff8adf46b4fa9ba579fde0989169915c56b1a8ab0c9025fe6ecdb',
   'test/rc50-live.json': '4decc0a5568a43953a13781463646dc45659ed0e449f8fa2412b9c1ac4c39e43',
@@ -71,6 +72,8 @@ for (const [source,sha256] of Object.entries(snapshots)) {
       report.historical.rc64={assessment,matchedDevices,historicalBaselineMatched,unchanged};
     }else if(source==='test/rc50-live.json'){
       httpHistory=JSON.parse(raw);
+    } else if(source==='test/rc70-live.json'){
+      report.historical.rc70=inverseQualification(JSON.parse(raw));
     } else if(source==='test/rc63-live.json'){
       report.historical.rc63=serviceQualification(JSON.parse(raw),httpHistory);
     } else if (source==='test/rc52-live.json') {
