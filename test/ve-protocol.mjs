@@ -16,6 +16,7 @@ const scopes=[
  ['review-rc64','review_rc64','Read-only same-pair qualification review. Grants no device authority.','review64'],
  ['updates-rc74','updates_rc74','Read paired inventory and redacted software update log signals.','updates74'],
  ['drift-rc73','drift_rc73','Compare both archived running digests and diagnose software update status drift.','drift73'],
+ ['editor-rc80','editor_rc80','Validate and discard fixed offline editor batches. No user commands.','editor80'],
  ['checkpoint-rc72','checkpoint_rc72','Validate and discard restored controller checkpoints and remaining teardown.','checkpoint72'],
  ['resume-rc72','resume_rc72','Validate and discard residual services and their remaining cleanup steps.','resume72'],
  ['inverse-rc70','inverse_rc70','Validate and discard pre-edited services and independent inverse commands.','inverse70'],
@@ -146,10 +147,10 @@ async function probe(){
    return (await import('./rc58-review.mjs')).review(host,pins,process.argv.slice(6,9),process.argv[9],
      operation==='contention59'?(await import('./rc59-pair.mjs')).pairTrial:undefined);
  }
- if(operation==='checkpoint72'||operation==='resume72'||operation==='inverse70'||operation==='prefix60'||operation==='services63'){
+ if(operation==='editor80'||operation==='checkpoint72'||operation==='resume72'||operation==='inverse70'||operation==='prefix60'||operation==='services63'){
    const socket=process.argv[6];
    if(process.argv.length!==7||!/^\/[a-zA-Z0-9_.\/-]+$/.test(socket||''))throw Error();
-   return (await import('./rc60-prefix.mjs')).prefixes(['-S',socket,'-oBatchMode=yes','-oProxyCommand=false',...args],script,['checkpoint72','resume72','inverse70'].includes(operation)?operation:operation==='services63');
+   return (await import('./rc60-prefix.mjs')).prefixes(['-S',socket,'-oBatchMode=yes','-oProxyCommand=false',...args],script,['editor80','checkpoint72','resume72','inverse70'].includes(operation)?operation:operation==='services63');
  }
  if(operation==='current54'){
    const socket=process.argv[6];

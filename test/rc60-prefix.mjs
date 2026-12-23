@@ -1,3 +1,4 @@
+import {checkedEditorCases} from './rc80-editor.mjs';
 import {resumeCases,checkpointCases} from './rc72-resume.mjs';
 import {inverses} from './rc70-inverse.mjs';
 import {services,modelServices} from './rc63-services.mjs';
@@ -26,7 +27,7 @@ export function batches(){
  }
  return all;
 }
-const rows=service=>service==='checkpoint72'?checkpointCases():service==='resume72'?resumeCases():service==='inverse70'?inverses():services();
+const rows=service=>service==='editor80'?checkedEditorCases():service==='checkpoint72'?checkpointCases():service==='resume72'?resumeCases():service==='inverse70'?inverses():services();
 function fixedBatches(service){
  return service?rows(service).map(s=>s.commands):batches();
 }
