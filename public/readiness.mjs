@@ -1,7 +1,7 @@
 // Public release evidence only. Keep device identifiers and private journal data out of this bundle.
 // The operator snapshot is populated from the locally captured fixed suites.
 export const run={
-  "recordedAt": "2026-12-23T13:26:04.319Z",
+  "recordedAt": "2026-12-23T14:57:12.498Z",
   "version": "17.5.1.6",
   "build": "0.0.25",
   "profiles": [
@@ -9,17 +9,44 @@ export const run={
     "apm,ltm"
   ],
   "validationOnly": true,
-  "batches": 176,
-  "uniqueInputs": 81,
+  "batches": 214,
+  "uniqueInputs": 100,
   "independentInverse": 32,
   "cleanup": 96,
   "service": 48,
-  "negativeControls": 8,
+  "negativeControls": 10,
   "rollbackVerified": false,
-  "deploymentEnabled": false
+  "deploymentEnabled": false,
+  "editor": {
+    "suite": "2184e7f108b75e330824c476cc0562f53c616d264f1dafbfc1273052be0e6901",
+    "acceptedPerProfile": [
+      "create-node/checkpoint",
+      "create-node/checkpoint-cleanup",
+      "create-pool/checkpoint",
+      "create-pool/checkpoint-cleanup",
+      "create-virtual/checkpoint",
+      "create-virtual/checkpoint-cleanup",
+      "create-tls/checkpoint",
+      "create-tls/checkpoint-cleanup",
+      "limit/checkpoint",
+      "limit/checkpoint-cleanup",
+      "monitor/checkpoint",
+      "monitor/checkpoint-cleanup",
+      "route/checkpoint",
+      "route/checkpoint-cleanup",
+      "vlan-fixed/checkpoint",
+      "vlan-auto/checkpoint",
+      "vlan-auto/checkpoint-cleanup",
+      "self/checkpoint",
+      "self/checkpoint-cleanup"
+    ],
+    "batches": 38,
+    "combinedCleanupPerProfile": 9,
+    "runtimeRestorations": 0
+  }
 };
 export const snapshot={
- release:'RC.79',status:'BLOCKED',deploymentEnabled:false,version:'17.5.1.6',build:'0.0.25',
+ release:'RC.80',status:'BLOCKED',deploymentEnabled:false,version:'17.5.1.6',build:'0.0.25',
  quarantines:2,dispositions:0,acceptedBatches:96,currentRuntimeRestorations:0,
  failedAttempts:5,attempts:32,establishedSessionsVerified:false,
  profiles:[
@@ -92,7 +119,7 @@ function render(dialog){
  }
  const results=element('section',null,'rr-results');
  if(run){
-  results.append(element('h3','MCPD validation ? '+run.recordedAt.slice(0,10)+' UTC'));
+  results.append(element('h3','MCPD validation on '+run.recordedAt.slice(0,10)+' UTC'));
   const totals=element('div',null,'rr-totals');
   for(const [count,caption] of [[run.uniqueInputs,'Distinct batches'],[run.batches,'Accepted checks'],[run.negativeControls,'Expected rejections']]){
    const metric=element('div');
@@ -101,6 +128,11 @@ function render(dialog){
   }
   results.append(totals,element('p','Both VEs tested the same inputs. Some cleanup sequences repeat. MCPD discarded the transactions before commit.'),
    element('p','Each run checked the same known VLAN error (01070061). The corrected batches used automatic tag allocation.'));
+ }
+ if(run?.editor){
+  results.append(element('h4','Offline editor checks'),
+   element('p','Both VEs accepted '+run.editor.acceptedPerProfile.length+' fixed batches each, covering all nine editor operations. The fixtures include dependencies for existing objects.'),
+   element('p','The lab validated '+run.editor.combinedCleanupPerProfile+' combined cleanup batches per VE. Fixed VLAN tags need separate rollback. No live restoration was performed.'));
  }
  const profiles=element('div',null,'rr-profiles');
  s.profiles.forEach((profile,i)=>{

@@ -153,7 +153,7 @@ export function verification({$,work,api,secured,host,download}){
         const rejected=recorded?.kind==='rejected';
         if(recorded){
           const result=rejected?'rejected the combined fixed-tag transaction with 01070061':'accepted the batch for validation only';
-          item('Recorded MCPD result','These commands match the RC.77 lab test on TMOS 17.5.1.6 build 0.0.25. Both VEs '+result+'. No changes were committed.');
+          item('Recorded MCPD result','These commands match the recorded lab test on TMOS 17.5.1.6 build 0.0.25. Both VEs '+result+'. No changes were committed.');
           if(clean)item('No net change','This batch includes cleanup. It did not exercise a separate rollback.');
           if(!rejected&&!passed&&!clean)item('Results differ','The current model could not reproduce the recorded acceptance. Do not rely on this batch.');
         }

@@ -18,6 +18,8 @@ def route(r):
         r.fulfill(content_type="text/javascript", body=bootstrap)
     elif r.request.url == "https://studio.invalid/rollback-evidence.mjs":
         r.fulfill(content_type="text/javascript", body=(public / "rollback-evidence.mjs").read_bytes())
+    elif r.request.url == "https://studio.invalid/recorded-batches.mjs":
+        r.fulfill(content_type="text/javascript", body=(public / "recorded-batches.mjs").read_bytes())
     elif r.request.url == "https://studio.invalid/change-wizard.mjs":
         r.fulfill(content_type="text/javascript", body=(public / "change-wizard.mjs").read_bytes())
     elif r.request.url == "https://studio.invalid/studio.css":

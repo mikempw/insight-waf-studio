@@ -1,4 +1,8 @@
-# Insight BIG-IP Studio RC.79
+# Insight BIG-IP Studio RC.80
+
+[RC.80 verification guide](RC80.md) covers the two appliance profiles, exact batch comparisons and the limits of offline rollback. [Current handoff](HANDOFF-RC80.md). [Previous session handoff](HANDOFF-RC79.md) records the prior installation and outstanding release work.
+
+Use **Try a lab-tested batch** in Change verification to replay a recorded example. A single command may need other objects to exist first. When available, **How the lab tested this command** shows those setup commands. A different command or target still requires its own verification.
 
 ## Choose a task
 

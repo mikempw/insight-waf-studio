@@ -1,0 +1,45 @@
+{
+  "recordedAt": "2026-12-23T14:57:12.498Z",
+  "version": "17.5.1.6",
+  "build": "0.0.25",
+  "profiles": [
+    "asm,ltm",
+    "apm,ltm"
+  ],
+  "validationOnly": true,
+  "batches": 214,
+  "uniqueInputs": 100,
+  "independentInverse": 32,
+  "cleanup": 96,
+  "service": 48,
+  "negativeControls": 10,
+  "rollbackVerified": false,
+  "deploymentEnabled": false,
+  "editor": {
+    "suite": "2184e7f108b75e330824c476cc0562f53c616d264f1dafbfc1273052be0e6901",
+    "acceptedPerProfile": [
+      "create-node/checkpoint",
+      "create-node/checkpoint-cleanup",
+      "create-pool/checkpoint",
+      "create-pool/checkpoint-cleanup",
+      "create-virtual/checkpoint",
+      "create-virtual/checkpoint-cleanup",
+      "create-tls/checkpoint",
+      "create-tls/checkpoint-cleanup",
+      "limit/checkpoint",
+      "limit/checkpoint-cleanup",
+      "monitor/checkpoint",
+      "monitor/checkpoint-cleanup",
+      "route/checkpoint",
+      "route/checkpoint-cleanup",
+      "vlan-fixed/checkpoint",
+      "vlan-auto/checkpoint",
+      "vlan-auto/checkpoint-cleanup",
+      "self/checkpoint",
+      "self/checkpoint-cleanup"
+    ],
+    "batches": 38,
+    "combinedCleanupPerProfile": 9,
+    "runtimeRestorations": 0
+  }
+}

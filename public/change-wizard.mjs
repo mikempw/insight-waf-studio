@@ -1,3 +1,4 @@
+import {recordedBatch,editorRows} from './recorded-batches.mjs';
 import {generatedRecovery,combinedConstraint} from './rollback-evidence.mjs';
 // Only registered, bounded operations can generate executable text.
 // All other modules produce a planning document with an explicit hold.
@@ -66,6 +67,8 @@ export function compileStep(x){
  if(!spec)return null;
  assert(typeof x.object==='string'&&typeof x.value==='string','Expected text fields.');
  assert(x.object.length<=180&&path.test(x.object),'Use a full object path such as /Common/shop.');
+ if((spec[3]==='tag'&&x.object==='/Common/vlan')||(spec[3]==='self-ip'&&x.value==='/Common/vlan'))
+   throw new Error('MCPD 01070088 rejected /Common/vlan. Choose another VLAN name such as /Common/qa_client and update its references.');
  if(spec[3]==='tag'){
    if(x.value==='auto')return 'create net vlan '+x.object;
    assert(/^[1-9]\d{0,3}$/.test(x.value)&&+x.value<=4094,'Use a VLAN tag from 1 to 4094 or choose automatic allocation.');
@@ -689,6 +692,19 @@ export function changeWizard({$,el,work,verifier,download}){
             'Studio could not verify the entire change and its reversal. Review the findings or supply a configuration with the required objects.'));
            for(const f of rules.findings)report.append(el('p',f));
            report.append(el('p','Existing objects and their starting values are assumed. Device conflicts, live traffic and the actual rollback are unverified.'));
+           const match=recordedBatch(batch);
+           if(match?.kind==='change'){
+             report.append(el('p','These exact commands matched a validation-only batch accepted by both lab VEs on TMOS 17.5.1.6 build 0.0.25. Your device was not contacted.'));
+           }else if(changes.length===1){
+             const fixture=editorRows.find(r=>r.kind==='change'&&r.commands.length>1&&r.commands.at(-1)===batch);
+             if(fixture){
+               const lab=el('details');
+               lab.append(el('summary','How the lab tested this command'),
+                el('p','The VEs validated this command after the setup below in one discarded transaction. The standalone command has no separate appliance result.'),
+                el('pre',fixture.commands.join('\n')));
+               report.append(lab);
+             }
+           }
            const assumptions=el('details');
            assumptions.append(el('summary','View assumed starting configuration'),el('pre',rules.original));
            report.append(assumptions);content.append(report);

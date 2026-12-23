@@ -33,6 +33,12 @@ test('editor, full fixture and teardown are distinct checks with consistent inve
   assert.equal(tx.staged_count,lines.length);
   assert.equal(tx.native_verified,false);
  }
+ const rejected=checkedEditorCases().find(r=>r.id==='self').commands.map(s=>s.replace('qa_client','vlan'));
+ for(const command of rejected)assert.throws(()=>ruleBatch(command),/01070088/);
+ await context.onmessage({data:{mode:7,base,change:rejected.join('\n'),target:'17.5.1.6',strict:true,network:''}});
+ assert.equal(tx.status,'FAIL');
+ assert.match(JSON.stringify(tx.findings),/01070088/);
+ assert.ok(!generatedRecovery(tx));
  const tasks=new Set();
  for(const {id,stage,commands,undo} of checkedEditorCases()){
   await verify(base,commands);
@@ -54,4 +60,21 @@ test('editor, full fixture and teardown are distinct checks with consistent inve
   assert.equal(!!combinedConstraint(tx),id==='vlan-fixed');
  }
  assert.equal(tasks.size,9);
+});
+
+import {editorIndex} from '../scripts/rc80-evidence.mjs';
+import {editorRows,recordedBatch} from '../public/recorded-batches.mjs';
+import {run} from '../public/readiness.mjs';
+
+test('each published editor match includes the original setup, exact arguments and stage',()=>{
+ assert.deepEqual(editorRows,editorIndex(run));
+ for(const {commands,kind} of editorRows){
+  const text=commands.join('\n');
+  assert.deepEqual(recordedBatch(text),{kind,count:commands.length});
+  assert.equal(recordedBatch(text.replaceAll('/Common/','/Other/')),null);
+  if(kind==='change'&&commands.length>1)assert.equal(recordedBatch(commands.at(-1)),null);
+ }
+ for(const change of [{rollbackVerified:true},{deploymentEnabled:true},{validationOnly:false},
+   {editor:{...run.editor,acceptedPerProfile:run.editor.acceptedPerProfile.toReversed()}}])
+  assert.throws(()=>editorIndex({...run,...change}));
 });

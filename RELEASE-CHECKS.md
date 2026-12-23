@@ -1,4 +1,6 @@
-# Release checks for Studio 1.0.0-rc.79
+# Release checks for Studio 1.0.0-rc.80
+
+[RC.80 verification guide](RC80.md) covers the two appliance profiles, exact batch comparisons and the limits of offline rollback. [Previous session handoff](HANDOFF-RC79.md) records the prior installation and outstanding release work.
 
 [RC.79](RC79.md) adds file-free checks for nine typed operations, transport deadlines and an optional local incident count. [Browser cases](test/rc79-rules.py) use the installed application. [Worker tests](test/rc79-rules.test.mjs) exercise dependency ordering and rollback with synthetic objects.
 
