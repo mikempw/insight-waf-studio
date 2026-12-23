@@ -1,4 +1,6 @@
-# Release checks for Studio 1.0.0-rc.70
+# Release checks for Studio 1.0.0-rc.71
+
+[RC.71 TLS measurements](RC71.md) and [paired HA checks](RC71-PAIRED.md) correlate persistent sessions, fresh requests and device roles. Live failover remains unverified.
 
 [RC.70 qualification](RC70.md) covers independent inverse batches, crash recovery, persistent TCP checks, first-use diagnostics and Git rollback references. Both lab write holds remain in effect.
 
