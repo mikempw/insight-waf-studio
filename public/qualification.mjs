@@ -218,14 +218,36 @@ function journalRecovery(reviews){
  };
  actions.append(inspect);
  incidents.append(
-  element('h4','1. Check the original controller'),
-  element('p','Run this read-only check from the Studio folder in Linux or WSL. The browser has no access to the controller journal.'),
-  element('code','node scripts/rc88-incidents.mjs check'),
-  element('h4','2. Confirm who can change the pair'),
-  element('p','SAMPLED_AND_RELEASED means Studio obtained its local lock during the check. Other tools and administrators can still reach the VEs. If management access is unconfirmed, stop and check the installed approval service and external controls.'),
-  element('h4','3. Reconcile both incident records'),
-  element('p','NOT_CHECKED means Studio could not compare the signed archive. Check both stores before retrying any interrupted decision. RETIRED_UNVERIFIED preserves the history and both holds.'),
-  element('p','A fresh review and a supervised change and restore test are still required. This screen cannot authorize a deployment.'));
+  element('h3','Requalify the sandbox pair'),
+  element('p','Recorded in RC.88 on 23 December 2026 at 21:08 UTC. Both VE baselines stayed stable. Studio verified four encrypted file copies. Both incidents remain open.'),
+  element('p','Current status unknown — This browser cannot inspect the controller or the VEs. On the original Linux or WSL controller, run the status check from the Studio folder as the journal owner.'),
+  element('code','node scripts/rc88-requalify.mjs check'),
+  element('p','Check the evidence for each step in order. Stop at the first missing or conflicting result. Opening a step does not complete it.'));
+ const steps=[
+  ['Preserve both unresolved records',
+   'Keep the original journal, archive and both quarantines. Run the incident check and compare the local records with the signed archive. NOT_CHECKED means the comparison is incomplete. RETIRED_UNVERIFIED preserves the history and both holds.',
+   'node scripts/rc88-incidents.mjs check'],
+  ['Capture a fresh baseline for both VEs',
+   'Confirm both device identities, TMOS build and provisioned modules. Repeat the paired configuration and service checks under independent management control. Retain matching observations and investigate any drift. A new baseline cannot fill gaps in either incident.'],
+  ['Protect and test both device backups',
+   'Studio reopened bigip.conf and bigip_base.conf for both VEs and checked the bytes. The copies omit keys, external files and unsaved changes. Obtain full protected backups and prove restoration in isolation. A journal backup alone cannot restore a device.'],
+  ['Run a controlled sandbox change',
+   'Require independent approval, exclusive management access and a validated recovery plan for the exact trial. SAMPLED_AND_RELEASED describes a local lock that has ended. A broker preflight cannot prove exclusion. Use only an authorized MCP trial and capture the actual change and service response. The drill below uses simulated responses in memory and contacts no device.',
+   'node scripts/rc88-requalify.mjs drill'],
+  ['Verify rollback with real MCPD',
+   'During the approved trial, verify that MCPD applies the inverse on each affected VE. Record the result for every operation. A dry run or verify-merge cannot prove rollback. Stop and preserve evidence on partial failure.'],
+  ['Match configuration and service to the baseline',
+   'Read back both configurations, compare all affected objects and check for residual changes. Repeat the original traffic and service tests on both VEs. Require matching results and resolve every discrepancy.'],
+  ['Confirm sandbox eligibility',
+   'Require an independent assessment of the complete trial and a current eligibility decision for this exact pair and profile. Until confirmed, keep the sandbox on hold. Sandbox eligibility cannot authorize production deployment.']
+ ];
+ for(const [index,[title,description,command]] of steps.entries()){
+  const detail=element('details','');
+  detail.open=index===0;
+  detail.append(element('summary',(index+1)+'. '+title),element('p',description));
+  if(command)detail.append(element('code',command));
+  incidents.append(detail);
+ }
  return [actions,guide,incidents];
 }
 

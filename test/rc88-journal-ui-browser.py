@@ -43,9 +43,40 @@ def exercise(browser, width):
     holds = panel.get_by_role('button', name='Review sandbox holds')
     holds.click()
     incident = panel.get_by_role('region', name='Sandbox incident review')
-    expect(incident.locator('code')).to_have_text('node scripts/rc88-incidents.mjs check')
-    expect(incident).to_contain_text('preserves the history and both holds')
-    assert incident.evaluate('g=>g.scrollWidth<=g.clientWidth+1')
+    expect(holds).to_have_attribute('aria-expanded', 'true')
+    expect(incident).to_contain_text('Recorded in RC.88')
+    expect(incident).to_contain_text('Current status unknown')
+    expect(incident).to_contain_text('Studio verified four encrypted file copies')
+    expect(incident.locator('code')).to_have_text([
+        'node scripts/rc88-requalify.mjs check', 'node scripts/rc88-incidents.mjs check',
+        'node scripts/rc88-requalify.mjs drill'
+    ])
+    expect(incident.locator('input,button,a,textarea,form,select')).to_have_count(0)
+    steps = incident.locator('details')
+    expect(steps).to_have_count(7)
+    expect(incident.locator('details[open]')).to_have_count(1)
+    checks = [
+        ('Preserve both unresolved records', 'preserves the history and both holds'),
+        ('Capture a fresh baseline for both VEs', 'investigate any drift'),
+        ('Protect and test both device backups', 'journal backup alone cannot restore a device'),
+        ('Run a controlled sandbox change', 'broker preflight cannot prove exclusion'),
+        ('Verify rollback with real MCPD', 'verify-merge cannot prove rollback'),
+        ('Match configuration and service to the baseline', 'Repeat the original traffic and service tests'),
+        ('Confirm sandbox eligibility', 'cannot authorize production deployment')
+    ]
+    for i, (title, requirement) in enumerate(checks):
+        step = steps.nth(i)
+        summary = step.locator('summary')
+        expect(summary).to_have_text(f'{i+1}. {title}')
+        if i:
+            expect(step.locator('p')).to_be_hidden()
+            summary.press('Enter')
+        expect(step.locator('p')).to_be_visible()
+        expect(step.locator('p')).to_contain_text(requirement)
+        expect(count).to_have_text(initial)
+        assert incident.evaluate('g=>g.scrollWidth<=g.clientWidth+1')
+    expect(incident.locator('details[open]')).to_have_count(7)
+    expect(incident).to_contain_text('Current status unknown')
     holds.click()
     expect(incident).to_be_hidden()
     toggle = panel.get_by_role('button', name='Journal recovery')
