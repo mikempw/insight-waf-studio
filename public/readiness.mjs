@@ -19,7 +19,7 @@ export const run={
   "deploymentEnabled": false
 };
 export const snapshot={
- release:'RC.78',status:'BLOCKED',deploymentEnabled:false,version:'17.5.1.6',build:'0.0.25',
+ release:'RC.79',status:'BLOCKED',deploymentEnabled:false,version:'17.5.1.6',build:'0.0.25',
  quarantines:2,dispositions:0,acceptedBatches:96,currentRuntimeRestorations:0,
  failedAttempts:5,attempts:32,establishedSessionsVerified:false,
  profiles:[
@@ -50,6 +50,22 @@ function element(tag,text,style){
  return node;
 }
 
+async function recoveryStatus(node){
+ node.textContent='Checking the original controller records?';
+ try{
+  const response=await fetch('/local-recovery',{headers:{'X-Studio-Summary':'1'},cache:'no-store',signal:AbortSignal.timeout(6000)});
+  const {summary:r}=await response.json();
+  if(!response.ok||!r)throw Error();
+  node.textContent='Checked '+new Date(r.at).toLocaleString()+'. The archive matches. '+
+   r.pending+' changes remain unresolved, including '+r.quarantined+' devices on hold. '+
+   r.dispositions+' incident decisions are recorded. '+
+   (r.busy?'The controller has a reservation. ':'')+
+   'Studio cannot confirm that the earlier changes were undone. Offline checks remain available. No devices were contacted.';
+ }catch{
+  node.textContent='The controller records could not be checked. Reopen this report to retry. The recorded results below cannot confirm recovery.';
+ }
+}
+
 function render(dialog){
  const s=snapshot;
  const top=element('div',null,'rr-top');
@@ -64,9 +80,16 @@ function render(dialog){
  const intro=element('div',null,'rr-hold');
  const label=element('strong','Production deployment blocked');
  const summary=element('p','You can plan and verify changes offline. Device writes remain disabled. '+s.release+
-  ' shows recorded results for TMOS '+s.version+' build '+s.build+'. No live connection is made when you open this report.');
+  ' shows recorded results for TMOS '+s.version+' build '+s.build+'. This report does not contact either VE.');
  summary.id='readinessSummary';
  intro.append(label,summary);
+ const local=document.documentElement.dataset.localSummary==='yes';
+ if(local){
+  const state=element('p','');
+  state.setAttribute('role','status');
+  intro.append(element('h3','Local recovery check'),state);
+  recoveryStatus(state);
+ }
  const results=element('section',null,'rr-results');
  if(run){
   results.append(element('h3','MCPD validation ? '+run.recordedAt.slice(0,10)+' UTC'));
@@ -109,8 +132,9 @@ function render(dialog){
  const list=element('ol');
  for(const [id,name,action] of checks){
   const item=element('li');
-  item.append(element('strong',name),element('p',action));
-  if(id==='inventory')item.append(element('code','node scripts/release-readiness.mjs --journal "$JOURNAL"'));
+  item.append(element('strong',name),element('p',local&&id==='inventory'?
+   'Studio checks the original controller records each time you open this report. See Local recovery check above.':action));
+  if(!local&&id==='inventory')item.append(element('code','node scripts/release-readiness.mjs --journal "$JOURNAL"'));
   list.append(item);
  }
  details.append(list);
