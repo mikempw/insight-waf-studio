@@ -1,0 +1,110 @@
+{
+  "result": "OBSERVED",
+  "proposalVerified": false,
+  "unchanged": true,
+  "version": "17.5.1.6",
+  "build": "0.0.25",
+  "mode": "verify-merge",
+  "provisioned": [
+    "asm",
+    "ltm"
+  ],
+  "rows": [
+    {
+      "module": "modes/ipv4/http/source_addr/none",
+      "index": 27,
+      "sha256": "c05871772a275e19f40df78e4a5a1402a96b1732a6defbdf84b73b6ae8ac8b8c",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "modes/ipv4/http/source_addr/automap",
+      "index": 28,
+      "sha256": "483907f7cb8e7c7bfe41d1425ed7ec708eedd25e1f01ffe873744d10014df516",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "modes/ipv4/http/source_addr/snat",
+      "index": 29,
+      "sha256": "9d83e28269a93d7ccc8b41c7ee3267c08424eae32765fb09ccaff852785015e9",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "modes/ipv4/fasthttp/none/none",
+      "index": 42,
+      "sha256": "9adf45ad4c8f27b3e08744ca1b59e68e9a9a101e9dafb61767d27f0f2c501dd7",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "modes/ipv4/fasthttp/none/automap",
+      "index": 43,
+      "sha256": "9ee22e7955193087f0c3e1ab15509924c0cb321f2314b4d14ee1417dd25e83d0",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "modes/ipv4/fasthttp/none/snat",
+      "index": 44,
+      "sha256": "6040b221be3660adb5894ace6651965b9fd22b7e5da5abc89f8258a51058df57",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "modes/ipv6/http/source_addr/none",
+      "index": 77,
+      "sha256": "ddefac464401048086f107abc456371e85cd672b04ed357a9a9ea26c6cc44654",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "modes/ipv6/http/source_addr/automap",
+      "index": 78,
+      "sha256": "9163e1f60afa18919a6bc93f3f00ec6032f17024a8bd9445db60fd5c4bfd8573",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "modes/ipv6/http/source_addr/snat",
+      "index": 79,
+      "sha256": "d90454e40286f6a38a1b550b8343653ab62f53de8eb351cd2d8b86eb77922761",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "modes/ipv6/fasthttp/none/none",
+      "index": 92,
+      "sha256": "116d73c8d44292965caf829140d7707ebe2a4143c49fc3ae7a49a8daff0f7b1c",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "modes/ipv6/fasthttp/none/automap",
+      "index": 93,
+      "sha256": "acd8267bcac79c6c1ab6281dd816006d4a27e95193b8870f9a0a2b9404d0371d",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "modes/ipv6/fasthttp/none/snat",
+      "index": 94,
+      "sha256": "8c124d32d21e1ecb1366f9fa280726f702332d7578405a93844bd660305ecfd5",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    }
+  ]
+}

@@ -1,0 +1,7 @@
+create ltm profile client-ssl /Common/shop-base defaults-from clientssl sni-default true
+create ltm profile client-ssl /Common/shop-one defaults-from shop-base server-name one.example.invalid
+create ltm profile client-ssl /Common/shop-two defaults-from shop-base server-name two.example.invalid
+modify ltm virtual /Common/shop profiles add {
+    /Common/shop-one { context clientside }
+    /Common/shop-two { context clientside }
+}

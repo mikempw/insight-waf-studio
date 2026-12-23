@@ -1,0 +1,250 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline' 'wasm-unsafe-eval'; worker-src blob:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>BIG-IP Offline · Configuration review</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f5f6f8;color:#192433;font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif}header{background:#141f2e;color:#fff}nav,main{max-width:1250px;margin:auto;padding:0 34px}nav,.row,.brand,.controls,.tabs{display:flex;align-items:center;gap:12px;flex-wrap:wrap}nav,.row{justify-content:space-between}nav{height:68px}.brand{font-size:18px;font-weight:650;letter-spacing:-.4px}.brand svg{width:31px;height:31px}.brand span{font-weight:400;font-size:12px;color:#acb8ca;letter-spacing:0}.offline{font-size:12px;color:#a5e9d4;display:flex;align-items:center;gap:8px}.offline:before{content:"";background:#76d6b6;border-radius:50%;width:7px;height:7px}
+main{padding-top:30px;padding-bottom:30px}h1,h2,h3,p{margin:0}h1{font-size:30px;letter-spacing:-1px}h2{font-size:17px;letter-spacing:-.3px}h3{font-size:14px;margin:18px 0 8px}p,small,.sub{color:#586979}small{font-size:12px}button,select,.btn{background:white;color:#233849;border:1px solid #cfd6df;border-radius:7px;line-height:1.3;font-family:inherit;font-size:13px;font-weight:600;padding:10px 14px;cursor:pointer;display:inline-flex;align-items:center;gap:7px;justify-content:center}button:hover,.btn:hover{background:#eff3f7}button:focus-visible,.btn:focus-within,select:focus-visible,textarea:focus-visible{outline:3px solid #609be6;outline-offset:2px}button:disabled{opacity:.45;cursor:default}.primary{background:#b72036;color:white;border-color:#b72036;padding:12px 20px}.primary:hover{background:#9a182c}.base,.panel,dialog{background:#fff;border:1px solid #dce2e9;border-radius:12px;box-shadow:0 2px 3px #15253604}.base{margin:24px 0 18px;padding:17px 21px}.icon{width:41px;height:41px;border-radius:9px;background:#f0f3f7;color:#3e526a;display:grid;place-items:center}.icon svg{width:22px}.file{position:absolute;width:1px;height:1px;opacity:0}.controls{gap:9px}#filename{font-weight:650;overflow-wrap:anywhere;max-width:440px}#inventory{display:flex;gap:9px;flex-wrap:wrap;margin-top:13px}#inventory:empty{display:none}.pill{padding:4px 9px;background:#f0f3f7;border-radius:5px;font-size:12px;color:#44556b;overflow-wrap:anywhere}.grid{display:grid;grid-template-columns:1.12fr 1fr;gap:18px;align-items:start}.panel{min-width:0;padding:21px}.tabs{margin:17px 0 10px;background:#eef1f5;border-radius:8px;padding:4px;gap:3px}.tabs button{flex:1;background:transparent;border-color:transparent;color:#566778;padding:8px}.tabs button[aria-pressed=true]{background:#fff;color:#16263a;box-shadow:0 1px 4px #1429441a}.code{margin:14px 0 13px;background:#172333;border-radius:9px;overflow:hidden;color:#e7edf6}.code .row{padding:9px 14px;background:#223144;color:#cfdae6;font-size:12px}.code label{cursor:pointer;text-decoration:underline;text-underline-offset:3px}.code textarea{display:block;resize:vertical;width:100%;height:270px;padding:16px;border:0;background:transparent;color:#e2edf8;font:13px/1.7 ui-monospace,Consolas,monospace;white-space:pre;tab-size:4;outline-offset:-3px}.code textarea::placeholder{color:#a2b2c5}
+#summary{margin:18px 0 14px;background:#f2f5f9;border-radius:9px;padding:15px}#summary strong{font-size:16px;display:block;margin-bottom:4px}#summary[data-state=PASS]{background:#e6f6ed;color:#12583e}#summary[data-state=REVIEW]{background:#fff4db;color:#865010}#summary[data-state=FAIL],#summary[data-state=ERROR]{background:#ffedf0;color:#9f2138}.finding,.item{padding:11px 0;border-top:1px solid #e4e8ed;overflow-wrap:anywhere}.finding b{font-size:11px;letter-spacing:.4px;color:#904e0c}.finding p{color:#2c3e54;margin:5px 0}.item{display:flex;align-items:baseline;gap:10px}.item span{color:#475d78;min-width:63px;font-size:11px;font-weight:700;text-transform:uppercase}.item small{display:block}.item code{word-break:break-word}.item.delete span{color:#aa233a}footer{padding-top:17px;font-size:12px;color:#586979}.link{background:transparent;border:none;color:#314b67;padding:5px 0;text-decoration:underline;text-underline-offset:3px}details{margin:14px 0}summary{cursor:pointer;font-weight:600}dialog{max-width:min(95vw,560px);padding:24px;color:inherit}dialog::backdrop{background:#1021386b}dialog p{margin-top:15px}pre{white-space:pre-wrap;background:#172333;padding:12px;color:#fff;overflow-wrap:anywhere;border-radius:7px;font-size:12px}#notice{color:#ad1430}button[hidden],[hidden]{display:none!important}#output{max-height:570px;overflow:auto}
+@media(max-width:840px){main,nav{padding-left:16px;padding-right:16px}.grid{grid-template-columns:1fr}.panel,.base{padding:16px}.brand span{display:none}.tabs button{font-size:12px;padding:7px 3px}h1{font-size:26px}#filename{max-width:230px}.code textarea{height:210px}main{padding-top:20px}.offline{font-size:11px}.brand{font-size:16px}}
+
+.options{border-top:1px solid #e9edf4;padding-top:14px;margin-top:14px;gap:10px;font-size:13px}
+#target{width:148px;border:1px solid #cfd6df;border-radius:6px;color:#18283b;padding:9px;font:13px monospace}
+.options label{font-weight:600}
+#networkName{max-width:250px;overflow-wrap:anywhere}
+#demoType{max-width:160px;font-weight:500}
+#output .finding strong{color:#aa2035;font-size:12px}
+#output .finding button{font-size:12px;margin-left:8px}
+@media(max-width:500px){.options .controls{width:100%}#demoType{max-width:135px}.base .btn{padding:9px}.panel{padding:14px}.base .controls{gap:7px}#target{width:136px}}
+#modes{display:flex;gap:26px;border-bottom:1px solid #d9dee5;margin:0 0 25px}
+#modes button{background:none;padding:10px 2px 12px;border:none;border-radius:0;border-bottom:3px solid transparent;font-size:14px;color:#56677a}
+#modes button[aria-pressed=true]{color:#a21a30;border-color:#bd2039}
+main{padding-top:14px}.toolsgrid{margin-top:24px}.chooseRow,.metric{display:flex;justify-content:space-between;align-items:center;gap:8px;border-bottom:1px solid #e2e7ee;padding:14px 0}
+.chooseRow>div:first-child{min-width:0;overflow-wrap:anywhere}.chooseRow small{display:block;margin-top:3px}.chooseRow .controls{flex-wrap:nowrap}
+#extraFiles{margin-bottom:19px}#hostnameRow{margin-top:19px}#hostnameRow label{display:block;font-weight:600;margin-bottom:6px}
+#hostname{width:100%;padding:10px 13px;border:1px solid #cbd5e1;border-radius:7px;font:14px ui-monospace,monospace}
+#smallnote{max-width:60%}#slimit{font-size:13px;color:#586979;margin-top:18px}#swarn{color:#ab1b31;margin:10px 0}#soutput{max-height:570px;overflow:auto;overflow-wrap:anywhere}
+#soutput code{display:block;padding:6px 0}#soutput .link{margin-left:10px}.metric{padding:10px 0}#sresult{margin:18px 0 12px;padding:15px;background:#eef3f7;border-radius:9px}#sresult strong{font-size:16px}#sresult[data-state=PASS]{background:#e6f6ed;color:#12583e}#sresult[data-state=REVIEW]{background:#fff4db;color:#865010}
+#sresult[data-state=FAIL],#sresult[data-state=ERROR]{background:#ffedf0;color:#9f2138}
+@media(max-width:600px){#modes{justify-content:space-between;gap:3px}#modes button{font-size:12px}#smallnote{max-width:100%}.chooseRow .controls{flex-wrap:wrap;justify-content:end}}
+#undoOptions{margin:14px 0 17px}#undoOptions label.toggle{display:flex;gap:7px;align-items:center;font-size:13px;font-weight:600;margin:10px 0 3px}#manual{accent-color:#b72036;width:16px;height:16px;margin:0}#rollback{height:130px}
+.txResults{margin-bottom:10px}.txResults .metric{padding:7px 0;font-size:13px}.txResults b{color:#785219}.txResults [data-state=PASS]{color:#116344}.txResults [data-state=FAIL],.txResults [data-state=ERROR],.txStep[data-state=FAILED]{color:#aa2035}.txStep{display:grid;grid-template-columns:56px 1fr 58px;gap:7px;align-items:baseline;padding:6px 0;border-bottom:1px solid #e4e8ed;font-size:12px}.txStep code{overflow-wrap:anywhere}.txStep b{font-size:10px;text-align:right}.txStep button{font-size:12px;justify-content:start}.txStep[data-state=SKIPPED],.txStep[data-state=CONTROL]{color:#616d7e}#output{overflow-wrap:anywhere}#transaction[aria-pressed=true]{color:#a51d32}.tabs button{align-self:stretch}
+#output{max-height:820px;scrollbar-gutter:stable}
+.rollbackPlan,#virtualImpact{border:1px solid #dbe2e9;border-radius:9px;padding:14px 15px;margin:14px 0;background:#f8fafc}
+.rollbackPlan p,#virtualImpact p{margin:6px 0 0;font-size:13px}.rollbackPlan details{font-size:13px;margin:11px 0}.rollbackPlan pre{max-height:230px;overflow:auto;line-height:1.6}
+.rollbackPlan .controls button,.impactPager button{font-size:12px;padding:8px 10px}.replayBadge{background:#d9f2e6;color:#12583e;font-size:11px;font-weight:650;border-radius:5px;padding:4px 7px}
+#downloadPlan{background:#213751;color:#fff;border-color:#213751}#downloadPlan:hover{background:#344e6c}.rollbackPlan[data-state=UNAVAILABLE]{background:#fffaef;border-color:#e9d7ac}
+#virtualImpact{background:white}.impactItem{padding:11px 0;border-top:1px solid #e3e8ee;margin-top:10px}.impactItem .row{font-weight:650;margin-bottom:8px}.impactItem .row code{font-size:14px}.impactItem code{font-size:12px;overflow-wrap:anywhere}.impactRoute{display:grid;grid-template-columns:88px auto;gap:4px;margin:3px 0}
+.impactPath{display:flex;gap:6px;align-items:center;flex-wrap:wrap;padding:7px 0 0}.impactPath code{padding:4px 7px;background:#eef3f8;color:#2c4662;border-radius:4px;font-size:11px}.impactPath span{color:#789}
+#impactSearch{border:1px solid #dbe2e9;width:100%;font:inherit;border-radius:7px;padding:8px 10px;margin-top:12px;font-size:13px}
+.impactPager:not(:empty){margin:6px 0 12px}#virtualImpact .row small{font-weight:500}
+@media(max-width:560px){#output{max-height:none;overflow:visible}.rollbackPlan,#virtualImpact{padding:11px}.impactRoute{grid-template-columns:78px auto}}
+.refNote{display:block;background:#f0f4f8;color:#42566c;border-radius:5px;padding:7px 10px;font-size:12px;margin:7px 0}#sslSummary{border:1px solid #dce2eb;border-radius:9px;padding:14px}#sslSummary summary{margin-bottom:6px}.sslItem{margin-top:12px;border-top:1px solid #dce2eb;padding-top:9px}.sslItem .row{margin-bottom:6px}.sslItem code{font-size:13px;font-weight:600}.sslItem>b{font-size:12px;color:#95500c}.sslFlag{display:grid;grid-template-columns:minmax(76px,1.1fr) minmax(55px,.8fr) minmax(82px,1.7fr);gap:7px;font-size:12px;align-items:baseline;margin-top:3px}.sslFlag b[data-on=true]{color:#1b5e5b}.sslFlag small{text-align:right}#demoType{max-width:195px}
+@media(max-width:500px){#demoType{max-width:144px}.controls{gap:6px}.controls button{padding:9px}}
+
+.coverage{padding:13px 15px;background:#f2f5f9;border-radius:8px;margin-top:15px;font-size:13px;overflow-wrap:anywhere}
+.coverage progress{width:100%;display:block;height:10px;accent-color:#17736e;margin:7px 0}
+.coverage summary{color:#2b5279;margin-top:7px;cursor:pointer;font-weight:600}
+.coverage details p{margin:6px 0}.coverage article{padding:8px 0;border-top:1px solid #d9e0e9;margin-top:8px}
+.coverage article>*{display:block}.coverage code{color:#885210;font-size:12px;margin-top:3px}
+.coverage details[open]{max-height:320px;overflow:auto}
+.strictOption{display:flex;align-items:center;gap:6px;cursor:pointer;font-weight:600}.strictOption input{accent-color:#b72036}
+%%FLOW_CSS%%
+%%SUITE_CSS%%
+%%MAP_CSS%%
+%%REVIEW_CSS%%
+%%LAB_CSS%%
+</style></head>
+<body><header><nav><div class="brand"><svg viewBox="0 0 32 32" fill="none" aria-hidden="true"><path d="M16 2 30 10 16 18 2 10Z" fill="#f24b5d"/><path d="m3 16 13 7 13-7M3 22l13 7 13-7" stroke="#fff" stroke-width="2.2" stroke-linejoin="round"/></svg>BIG-IP Offline <span>Rust &nbsp; / &nbsp; RC.26</span></div><div class="offline">Offline mode</div></nav></header>
+<main><div id="modes" role="group" aria-label="Verification tools"><button id="configTab" data-mode="0" aria-pressed="true">Configuration</button><button id="certTab" data-mode="4" aria-pressed="false">Certificates</button><button id="wafTab" data-mode="5" aria-pressed="false">WAF policy</button><button id="ruleTab" data-mode="6" aria-pressed="false">iRules</button><button id="labTab" data-mode="11" aria-pressed="false">Change lifecycle</button></div>
+<div id="configuration"><div class="row"><div><h1>Configuration review</h1><p>Check proposed changes against your local BIG-IP configuration.</p></div><div class="controls"><select id="demoType" aria-label="Example scenario"><option value="shop">Pool switch</option><option value="collision">Listener conflict</option><option value="sni">Inherited SNI defaults</option><option value="gateway">HTTP/2 gateway</option><option value="batch">TMSH + rollback</option><option value="risk">Redundancy &amp; rollback</option><option value="map">Shared node impact</option><option value="suite">Traffic regression</option><option value="flow">Checkout traffic flow</option><option value="traffic">SNAT &amp; persistence</option><option value="impact">Pool member impact</option><option value="failure">Failed transaction</option><option value="extended">Network &amp; WAF</option><option value="errors">Broken settings</option></select><button id="demo">Try example</button><button id="clear">Reset</button></div></div>
+<section class="base"><div class="row"><div class="controls"><div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 4 16 4 16 0V5M4 12c0 4 16 4 16 0"/></svg></div><div><div id="filename">Baseline configuration</div><small id="meta">Select a bigip.conf text file up to 32 MiB.</small></div></div><div class="controls"><label class="btn">Import UCS<input type="file" id="archive" class="file" accept=".ucs,.tar,.gz,.tgz"></label><button id="audit" disabled>Audit baseline</button><label class="btn">Load bigip.conf<input type="file" id="base" class="file"></label></div></div><details id="archiveInfo" hidden><summary id="archiveSummary"></summary><div id="archiveFiles"></div></details><div id="inventory"></div><div id="coverageHost"></div>
+<div class="row options">
+<div class="controls"><label for="target">Target TMOS</label><input id="target" spellcheck="false" autocomplete="off" maxlength="32" placeholder="Auto" list="releases"><datalist id="releases"><option value="16.1.5"><option value="17.1.3"><option value="17.5.0"><option value="17.5.1.6"><option value="21.1.0"></datalist></div>
+<label class="strictOption"><input type="checkbox" id="strict">Strict mode <small>Review any coverage gap</small></label>
+<div class="controls"><small id="networkName">Optional network file</small><button id="removeNet" class="link" hidden>Remove</button><label class="btn">Add bigip_base.conf<input type="file" id="network" class="file" disabled></label></div>
+</div><p id="notice" role="alert"></p></section>
+%%FLOW_HTML%%
+<div id="reviewHost"></div>
+<div id="mapHost"></div>
+<div class="grid"><section class="panel"><h2>Proposed changes</h2>
+<div class="tabs"><button id="merge" aria-pressed="true">Merge fragment</button><button id="compare" aria-pressed="false">Complete revised file</button><button id="transaction" aria-pressed="false">TMSH transaction</button></div>
+<p id="hint">Only the supplied fields will change in the local model.</p>
+<div class="code"><div class="row"><span id="lines">0 lines</span><label>Load change file<input class="file" type="file" id="candidate"></label></div>
+<textarea id="editor" aria-label="Proposed configuration" autocomplete="off" spellcheck="false" autocorrect="off" autocapitalize="off" placeholder="ltm virtual /Common/shop {&#10;    pool /Common/green&#10;}"></textarea></div>
+<div id="undoOptions">
+<strong>Rollback required</strong><p>A generated or supplied rollback must replay cleanly and restore the baseline. In-memory undo alone cannot pass.</p>
+<label class="toggle"><input type="checkbox" id="manual">Use my rollback commands instead of the generated plan</label>
+<div id="undoBox" hidden><small>Your commands must restore every modeled change.</small>
+<div class="code"><div class="row"><span>Rollback commands</span><label>Load rollback file<input class="file" type="file" id="undoFile"></label></div>
+<textarea id="rollback" aria-label="Rollback tmsh commands" autocomplete="off" spellcheck="false" autocorrect="off" autocapitalize="off" placeholder="modify ltm virtual /Common/shop pool /Common/blue&#10;delete ltm pool /Common/green"></textarea></div></div></div>
+<div class="row"><small id="inputNote">Use configuration stanzas.</small><button class="primary" id="verify" disabled>Verify offline &nbsp; →</button></div>
+</section>
+<section class="panel"><div class="row"><h2>Verification results</h2><button id="export" disabled>Export JSON</button></div>
+<div id="summary" role="status" aria-live="polite"><strong>Ready for input</strong><p>Load your baseline and provide a change, or try the bundled example.</p></div>
+<div id="output"></div>
+<details><summary>What does an offline pass cover?</summary><p>Strict mode requires all objects in scope to clear the modeled checks. Coverage includes known dependencies and affected consumers. For transactions, the simulation checks command order, final references and model restoration. Native command acceptance and live rollback remain unverified. The listener check compares exact addresses, ports, source prefixes, protocol and VLAN scopes. F5 message references are offline predictions. RC.26 checks selected LTM, SSL, certificate metadata, monitor, VLAN, route-domain and ASM settings. It inspects literal iRule references without running Tcl. Target version checks cover selected settings only. A pass does not establish native acceptance, certificate trust, policy compilation or traffic behavior.</p></details>
+<button id="trusted" class="link">Verify on trusted device</button>
+</section></div>
+</div>%%TOOLS%%%%LAB_HTML%%<footer class="row"><span>Files stay in this tab. No cloud services, telemetry or automatic connections.</span><span>Independent prototype · No live device verification in this page</span></footer></main>
+<dialog id="help"><div class="row"><h2>Verify on trusted device</h2><button id="close">Close</button></div>
+<p>This page stays offline. The CLI accepts selected LTM changes on an isolated standalone lab VE. A pinned lab profile and a matching running export are required. See the RC.26 lab guide before connecting.</p>
+<p id="deviceHint"></p><button id="save">Save candidate.conf</button>
+<pre>./bigip-offline compare-on-trusted-device running.conf candidate.conf USER@IP KNOWN_HOSTS IDENTITY --send-candidate --profile profile.json</pre>
+<p>For allowed TMSH batches, use the CLI with the additional <code>--transaction</code> flag. The CLI supplies the transaction controls and requests validation only. The browser never opens a device connection.</p></dialog>
+<script id="worker" type="text/plain">
+const engine=WebAssembly.instantiate(Uint8Array.from(atob("%%WASM%%"),c=>c.charCodeAt(0)),{}).then(m=>m.instance.exports);
+onmessage=async({data:{base,change,mode,network,target,strict,flow,suite}})=>{
+ try{
+ const e=await engine,enc=new TextEncoder(),a=mode===12?base:enc.encode(base),b=enc.encode(change),c=enc.encode(network),d=enc.encode((suite!=null?suite+'\0':flow?flow+'\n':'')+target);
+ if(Math.max(a.length,b.length,c.length)>(mode===12?134217728:33554432)||d.length>(mode>=8?33554944:512)+(suite!=null?8388609:flow?16384:0))throw Error();
+ const total=a.length+b.length+c.length+d.length,ptr=e.reserve(total);if(!ptr)throw Error();const v=new Uint8Array(e.memory.buffer,ptr,total);
+ v.set(a);v.set(b,a.length);
+ v.set(c,a.length+b.length);v.set(d,total-d.length);const n=e.verify(mode+(strict?16:0)+(flow?32:0)+(suite!=null?64:0),a.length,a.length+b.length,total-d.length,Math.floor(Date.now()/1000));
+ postMessage(JSON.parse(new TextDecoder().decode(new Uint8Array(e.memory.buffer,e.result(),n))));
+ }catch{postMessage({error:"Unable to process the file. Check size and browser WebAssembly support, or use the CLI."})}
+};
+</script>
+<script>
+const $=s=>document.getElementById(s),editor=$('editor'),limit=33554432;
+const workerURL=URL.createObjectURL(new Blob([$('worker').textContent],{type:'text/javascript'}));
+let network='',reading=false;let base='',mode=1,report=null,worker=null,loaded=false,revision=0;
+function el(tag,s){const e=document.createElement(tag);e.textContent=s;return e}
+function summary(title,text,state=''){$('summary').dataset.state=state;$('summary').replaceChildren(el('strong',title),el('p',text))}
+function toggles(){const busy=reading||(!loaded&&!!worker);for(const id of ['suiteEnabled','suiteFile','suiteText','flowEnabled','flowFields','strict','candidate','transaction','rollback','undoFile','manual','merge','compare','editor','demo','target','network','removeNet','demoType'])$(id).disabled=busy;$('network').disabled=!base||busy;$('verify').disabled=reading||!loaded||!editor.value.trim()||(manual.checked&&!undo.value.trim())||!!worker;$('audit').disabled=reading||!loaded||!!worker;$('export').disabled=!report}
+function resetResult(){
+ $('reviewHost').replaceChildren();
+ if(!loaded)baseMap=null;
+ displayMap(baseMap);
+ worker?.terminate();worker=null;report=null;$('suiteReport').replaceChildren();$('output').replaceChildren();$('notice').textContent='';
+ $('lines').textContent=(editor.value?editor.value.split('\n').length:0)+' lines';
+ summary(loaded?'Ready to verify':'Ready for input',loaded?'Run a new check to see the impact of the proposed configuration.':'Load a baseline and supply a change, or try a bundled example.');toggles()
+}
+function choose(m){mode=m;$('merge').setAttribute('aria-pressed',m===1);$('compare').setAttribute('aria-pressed',m===2);
+ $('hint').textContent=m===1?'Only the supplied fields will change in the local model.':'Omissions count as deletions. The network companion stays in place.';setupTransaction(m===7);resetResult()}
+function draw(r){
+ showReview(r);
+ if(r.dependency_map)displayMap(r.dependency_map,$('demoType').value==='map',r.status,r.suite);
+ report=r;const out=$('output');out.replaceChildren();
+ const status={REVIEW:'Review needed',FAIL:'Checks failed',PASS:'Offline checks passed',ERROR:'Unable to verify'};
+ const n=r.changes.filter(x=>x.action!=='unchanged').length;
+ summary(r.change_report?.decision==='BLOCK'?'Change blocked':status[r.status],r.status==='ERROR'?'Resolve the input issue and run again.':(r.mode==='audit'?'Baseline audit':n+(n===1?' change · ':' changes · ')+(r.virtual_impact?r.virtual_impact.count+(r.virtual_impact.count===1?' virtual server':' virtual servers'):r.affected.length+' dependent objects'))+' · '+r.finding_count+(r.finding_count===1?' finding':' findings')+(r.target_version?' · TMOS '+r.target_version:' · No target version'),r.status);
+ if(r.rollback)showBatch(out,r);if(r.flow)showFlow(out,r.flow);if(r.suite)showSuite(r);out.scrollTop=0;
+ for(const f of r.findings.slice(0,100)){
+ const d=el('div','');d.className='finding';d.append(el(f.level==='FAIL'?'strong':'b',f.level+'   /   '+f.code),el('p',f.message),el('small',[f.object,f.phase==='rollback'?'Rollback check':'',f.source+(f.line?(f.source==='suite'&&!f.message.startsWith('Invalid suite JSON')?' record ':' line ')+f.line:'')].filter(Boolean).join(' · ')));
+ if(f.remediation)d.append(el('p',f.remediation));
+ if(f.f5_reference){
+  const ref=f.f5_reference;
+  const note=el('span',ref.message_id?'F5 message reference '+ref.message_id+' · Offline prediction':'F5 issue '+ref.bug_id+' · Check target release');
+  note.className='refNote';d.append(note)
+ }
+ if(['candidate','rollback'].includes(f.source)&&f.line>0){const jump=el('button',f.source==='rollback'?'Go to rollback':'Go to line');jump.className='link';jump.onclick=()=>selectLine(f.source==='rollback'?undo:editor,f.line);d.append(jump)}
+ out.append(d)}
+ if(r.finding_count>100)out.append(el('p','Showing 100 findings. JSON includes up to 500.'));
+ showCoverage(out,r);
+ if(r.manual_rollback?.coverage)showCoverage(out,{coverage:r.manual_rollback.coverage,strict:r.strict},false,true);
+ if(r.generated_rollback)showPlan(out,r);
+ if(!r.rollback&&r.manual_rollback?.steps)showSteps(out,'Your rollback commands',r.manual_rollback.steps,undo,r.manual_rollback.status==='FAIL');
+ showSSL(out,r);showImpact(out,r);
+ if(r.rollback){
+ showSteps(out,'Forward commands',r.steps,editor,true);
+ showSteps(out,'Your rollback commands',r.manual_rollback.steps,undo,r.manual_rollback.status==='FAIL');
+ showSteps(out,'Automatic undo',r.rollback.steps,null)
+ }
+ if(r.changes.length)out.append(el('h3',r.rollback?'Staged object changes':'Object changes'));
+ for(const c of r.changes.slice(0,150)){const d=el('div','');d.className='item '+c.action;const v=el('div','');v.append(el('code',c.object),el('small',c.fields.map(f=>{const x=c.routing?.[f];return x?f+'   '+(x.before||'unset')+' → '+(x.after||'unset'):f}).join(', ')));d.append(el('span',c.action),v);out.append(d)}
+ if(r.affected.length)out.append(el('h3','Dependent objects'));
+ for(const a of r.affected.slice(0,150)){
+ const d=el('div','');d.className='finding';d.append(el('code',a),el('p','References '+r.affected_via[a]));out.append(d)
+ }
+ if(r.changes.length>150||r.affected.length>150)out.append(el('p','Showing the first 150 entries per section. Export JSON for the full list.'));
+ toggles()
+}
+function run(m,after){
+ resetResult();summary('Checking locally…','Running the Rust validation engine.');
+ const w=worker=new Worker(workerURL);toggles();
+ const stop=()=>{w.terminate();worker=null;toggles()};
+ w.onerror=()=>{if(worker!==w)return;stop();summary('Engine unavailable','Use a modern browser with WebAssembly or the included CLI.','ERROR')};
+ w.onmessage=({data:r})=>{if(worker!==w)return;stop();if(r.error){summary('Could not verify',r.error,'ERROR');return}
+ if(m===0&&r.status==='LOADED'){
+ baseMap=r.dependency_map;loaded=r.baseline_objects>0;$('target').placeholder=r.version||'Auto';
+ $('meta').textContent=r.baseline_objects+' objects'+(r.version?' · TMOS '+r.version+' header':'');
+ const inv=$('inventory');inv.replaceChildren();
+ showCoverage($('coverageHost'),r,true);
+ const entries=Object.entries(r.inventory);
+ for(const [k,v] of entries.slice(0,10)){const tag=el('span',k+'  ·  '+v);tag.className='pill';inv.append(tag)}
+ if(entries.length>10)inv.append(el('small','+ '+(entries.length-10)+' other types'));
+ resetResult();if(!loaded)$('notice').textContent='No configuration objects found.';else if(after)after()
+ }else draw(r)};
+ const custom=[1,2,7].includes(m)&&manual.checked;
+ const suite=m!==0&&suiteEnabled.checked?suiteText.value:null;
+ if(suite!=null&&(suite.includes('\0')||new TextEncoder().encode(suite).length>8388608)){
+  stop();summary('Invalid suite','Use at most 8 MiB of text without NUL characters.','ERROR');return
+ }
+ w.postMessage({mode:custom?({7:8,1:9,2:10})[m]:m,suite,flow:m===0?null:requestFlow(),strict:m!==0&&$('strict').checked,base,network,target:m===0?'':$('target').value.trim()+(custom?'\n'+undo.value:''),change:m===0||m===3?'':editor.value})
+}
+function attach(text,name){network=text;$('networkName').textContent=name||'Optional network file';$('removeNet').hidden=!text}
+function setBase(data,name,after){if(data!==base)$('archiveInfo').hidden=true;base=data;loaded=false;$('filename').textContent=name;$('meta').textContent='Local text file';$('inventory').replaceChildren();$('coverageHost').replaceChildren();run(0,after)}
+async function loadFile(input,isBase,area=editor){
+ const file=input.files[0];if(!file)return;input.value='';const rev=++revision;reading=true;
+ if(isBase==='network'){if(!base){reading=false;$('notice').textContent='Load bigip.conf first.';return}loaded=false;attach('','');$('inventory').replaceChildren();$('coverageHost').replaceChildren();$('meta').textContent='Reading network configuration…'}else if(isBase){$('archiveInfo').hidden=true;attach('','');$('target').value='';$('target').placeholder='Auto';base='';loaded=false;$('filename').textContent='Baseline configuration';$('meta').textContent='Choose a readable configuration.';$('inventory').replaceChildren();$('coverageHost').replaceChildren()}else area.value='';
+ resetResult();
+ try{if(file.size>limit)throw Error();const text=new TextDecoder('utf-8',{fatal:true}).decode(await file.arrayBuffer());if(rev!==revision)return;
+ reading=false;if(isBase==='network'){
+ if(!text.trim())throw Error();attach(text,file.name);setBase(base,$('filename').textContent)
+ }else if(isBase)setBase(text,file.name);else{area.value=text;area.oninput()}}
+ catch{if(rev!==revision)return;reading=false;if(isBase==='network'){setBase(base,$('filename').textContent,()=>{$('notice').textContent='Network file rejected. Choose nonempty UTF-8 text up to 32 MiB.'});return}toggles();$('notice').textContent='Choose a UTF-8 text file up to 32 MiB.'}
+}
+function save(name,text){const a=el('a','');a.href=URL.createObjectURL(new Blob([text],{type:'application/octet-stream'}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
+$('network').onchange=e=>loadFile(e.target,'network');
+$('removeNet').onclick=()=>{attach('','');if(base)setBase(base,$('filename').textContent)};
+$('strict').onchange=resetResult;
+$('target').oninput=()=>resetResult();
+$('base').onchange=e=>loadFile(e.target,true);$('candidate').onchange=e=>loadFile(e.target,false);
+$('merge').onclick=()=>choose(1);$('compare').onclick=()=>choose(2);editor.oninput=()=>{revision++;if(mode===1&&/^\s*(?:tmsh\s+)?(?:create|modify|delete)\s+\/?(?:ltm|net|sys|cli|asm)\s/.test(editor.value)){choose(7);return}resetResult()};
+$('demo').onclick=()=>{if((loaded||editor.value||undo.value||suiteText.value)&&!confirm('Replace current inputs with the example?'))return;revision++;const sample=$('demoType').value;clearUndo();clearSuite();fillFlow(null);$('target').value='';
+ if(sample==='risk'){
+   choose(7);attach('','');editor.value=%%RISK_TX%%;
+   manual.checked=true;undo.value=%%RISK_BACK%%;$('undoBox').hidden=false;
+   suiteEnabled.checked=true;showSuiteInput();suiteText.value=%%RISK_CSV%%;$('suiteName').textContent='risk.csv · example';
+   setBase(%%RISK_BASE%%,'risk.conf · example',()=>run(7));return
+ }
+ if(sample==='map'){
+   choose(7);attach('','');editor.value=%%MAP_TX%%;
+   manual.checked=true;undo.value=%%MAP_UNDO%%;$('undoBox').hidden=false;
+   setBase(%%MAP_BASE%%,'map.conf · example',()=>run(7));return
+ }
+ if(sample==='suite'){
+   choose(7);attach('','');suiteEnabled.checked=true;showSuiteInput();suiteText.value=%%CASES_CSV%%;$('suiteName').textContent='requests.csv · example';
+   editor.value=%%REG_TX%%;manual.checked=true;undo.value=%%REG_UNDO%%;$('undoBox').hidden=false;
+   setBase(%%REG_BASE%%,'regression.conf · example',()=>run(7));return
+ }
+ if(sample==='flow'){
+   choose(7);attach('','');fillFlow(JSON.parse(%%FLOW_REQ%%));editor.value=%%FLOW_TX%%;
+   manual.checked=true;undo.value=%%FLOW_BACK%%;$('undoBox').hidden=false;
+   setBase(%%FLOW_BASE%%,'flow.conf · example',()=>run(7));return
+ }
+ if(['batch','failure','impact','collision','sni','gateway','traffic'].includes(sample)){
+   choose(7);attach('','');editor.value=({traffic:%%TRAFFIC%%,batch:%%BATCH%%,impact:%%IMPACT%%,failure:%%FAILURE%%,collision:%%COLLISION%%,sni:%%SNI%%,gateway:%%GATEWAY%%})[sample];
+   if(sample==='batch'){manual.checked=true;undo.value=%%BACK%%;$('undoBox').hidden=false}
+   setBase(%%BASE%%,'bigip.conf · example',()=>run(7));return
+ }
+ choose(1);
+ attach(sample==='shop'?'':%%NETWORK%%,sample==='shop'?'':'bigip_base.conf · example');
+ editor.value=sample==='shop'?%%CHANGE%%:sample==='errors'?%%BAD%%:%%EXT%%;setBase(%%BASE%%,'bigip.conf · example',()=>run(1))};
+$('clear').onclick=()=>{$('archiveInfo').hidden=true;revision++;clearSuite();fillFlow(null);$('strict').checked=false;reading=false;clearUndo();attach('','');$('target').value='';$('target').placeholder='Auto';base='';editor.value='';loaded=false;$('inventory').replaceChildren();$('coverageHost').replaceChildren();$('filename').textContent='Baseline configuration';$('meta').textContent='Select a bigip.conf text file up to 32 MiB.';choose(1)};
+$('verify').onclick=()=>run(mode);$('audit').onclick=()=>run(3);
+$('export').onclick=()=>save('offline-report.json',JSON.stringify(report,null,2));
+$('trusted').onclick=()=>{const valid=mode===1&&report?.mode==='merge'&&report.status==='PASS'&&report.rollback_gate?.verified&&report.change_report?.decision!=='BLOCK'&&editor.value.trim();$('save').hidden=!valid;$('deviceHint').textContent=valid?'Save the reviewed fragment, then use the CLI in the same folder.':'Verify a merge fragment with a passing rollback before saving it here. Complete-file comparisons cannot be sent as merge requests.';$('help').showModal()};
+$('save').onclick=()=>save('candidate.conf',editor.value);$('close').onclick=()=>$('help').close();
+%%FLOW_JS%%
+%%SUITE_JS%%
+%%MAP_JS%%
+%%REVIEW_JS%%
+%%COVERAGE%%
+%%TRANSACTIONS%%
+%%SCRIPT%%
+%%LAB_JS%%
+%%ARCHIVE_JS%%
+</script></body></html>

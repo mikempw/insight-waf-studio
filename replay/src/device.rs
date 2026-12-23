@@ -14,6 +14,12 @@ impl Device {
             api: Management::new(&cfg["management"])?,
         })
     }
+    fn guard_pair(&self, p: &Value, clean: bool) -> Result<()> {
+        if !self.cfg["pair"].is_null() {
+            crate::pair::check(self, clean, Some(p))?;
+        }
+        Ok(())
+    }
     pub fn network(&self) -> Result<()> {
         let c = &self.cfg;
         let a = self.api.get(&format!(
@@ -21,7 +27,9 @@ impl Device {
             object_ref(s(c, "internal_vlan")?)?
         ))?;
         ensure!(
-            a["items"].as_array().is_none_or(|a| a.is_empty()) && a["nextLink"].is_null(),
+            a["items"].as_array().is_some_and(|a| a.is_empty())
+                && a["totalItems"].as_u64().unwrap_or(0) == 0
+                && a["nextLink"].is_null(),
             "Encryptor VLAN has interfaces or incomplete inventory"
         );
         let own = self.api.get(&format!(
@@ -50,13 +58,20 @@ impl Device {
         );
         Ok(())
     }
-    fn vpath(&self) -> Result<String> {
+    pub(crate) fn vpath(&self) -> Result<String> {
         Ok(format!(
             "/mgmt/tm/ltm/virtual/{}",
             object_ref(s(&self.cfg, "virtual")?)?
         ))
     }
+    #[cfg(test)]
     pub fn setup(&self, p: &Value) -> Result<()> {
+        self.setup_checked(p, || Ok(()))
+    }
+    pub fn setup_checked(&self, p: &Value, check: impl Fn() -> Result<()>) -> Result<()> {
+        if !self.cfg["pair"].is_null() {
+            ensure!(self.cfg["guided"] == true, "Guided capture required");
+        }
         self.network()?;
         let vp = self.vpath()?;
         let current = self.api.get(&vp)?;
@@ -67,7 +82,16 @@ impl Device {
                 "Capture name collision"
             );
         }
-        for r in p["resources"].as_array().unwrap() {
+        for (index, r) in p["resources"].as_array().unwrap().iter().enumerate() {
+            self.guard_pair(p, index == 0)?;
+            ensure!(
+                self.api.get(s(r, "path")?)?.is_null(),
+                "Capture object appeared during setup"
+            );
+            ensure!(
+                epoch() < p["deadline"].as_u64().unwrap_or(0),
+                "Setup expired"
+            );
             self.api
                 .call("POST", s(r, "collection")?, Some(&r["body"]))?;
             let got = self.api.get(s(r, "path")?)?;
@@ -116,6 +140,13 @@ impl Device {
                 == original,
             "Concurrent rule edit"
         );
+        check()?;
+        self.guard_pair(p, false)?;
+        ensure!(
+            epoch() < p["deadline"].as_u64().unwrap_or(0)
+                && self.api.get(&vp)?["rules"] == current["rules"],
+            "Attachment scope expired or changed"
+        );
         let mut next = original;
         next.push(p["rule"].clone());
         self.api.call("PATCH", &vp, Some(&json!({"rules":next})))?;
@@ -123,15 +154,36 @@ impl Device {
             self.api.get(&vp)?["rules"] == json!(next),
             "Attachment readback failed"
         );
+        self.guard_pair(p, false)?;
         Ok(())
     }
     pub fn cleanup(&self, p: &Value) -> Result<()> {
         let vp = self.vpath()?;
         let current = self.api.get(&vp)?;
+        ensure!(
+            current.is_object() && (current.get("rules").is_none() || current["rules"].is_array()),
+            "Unknown virtual state"
+        );
         let rules = current["rules"].as_array().cloned().unwrap_or_default();
         if rules.contains(&p["rule"]) {
+            self.guard_pair(p, false)?;
+            let owned = self
+                .api
+                .get(&format!("/mgmt/tm/ltm/rule/{}", object_ref(s(p, "rule")?)?))?;
+            ensure!(
+                owned["description"] == p["marker"]
+                    && self.api.get(&vp)?["rules"] == current["rules"],
+                "Rule ownership or list changed"
+            );
             let next: Vec<_> = rules.iter().filter(|v| **v != p["rule"]).collect();
             self.api.call("PATCH", &vp, Some(&json!({"rules":next})))?;
+            let after = self.api.get(&vp)?;
+            ensure!(
+                after.is_object()
+                    && (after["rules"] == json!(next)
+                        || (next.is_empty() && after.get("rules").is_none())),
+                "Rule list mismatch"
+            );
         }
         ensure!(
             !self.api.get(&vp)?["rules"]
@@ -149,12 +201,18 @@ impl Device {
                 got["description"] == p["marker"],
                 "Unowned object; deletion refused"
             );
+            self.guard_pair(p, false)?;
+            ensure!(
+                self.api.get(path)?["description"] == p["marker"],
+                "Object ownership drift"
+            );
             self.api.call("DELETE", path, None)?;
             ensure!(self.api.get(path)?.is_null(), "Deletion readback failed");
         }
+        self.guard_pair(p, false)?;
         Ok(())
     }
-    pub fn recover(&self) -> Result<()> {
+    pub fn inspect_owned(&self) -> Result<Vec<Value>> {
         let prefix = format!("insight-replay-v3:{}:", s(&self.cfg, "owner_id")?);
         let mut plans = std::collections::BTreeMap::new();
         for c in collections() {
@@ -190,7 +248,15 @@ impl Device {
                 }
             }
         }
-        for p in plans.values() {
+        Ok(plans.into_values().collect())
+    }
+    pub fn recover(&self) -> Result<()> {
+        let found = self.inspect_owned()?;
+        ensure!(
+            self.cfg["pair"].is_null() || found.is_empty(),
+            "Pair cleanup requires its source journal"
+        );
+        for p in &found {
             self.cleanup(p)?;
         }
         Ok(())
@@ -237,7 +303,9 @@ pub fn validate(c: &Value) -> Result<()> {
     ensure!(
         c["sample_percent"]
             .as_u64()
-            .is_some_and(|n| (1..=100).contains(&n)),
+            .is_some_and(|n| (1..=100).contains(&n))
+            || (c["guided"] == true
+                && crate::readiness::sample_units(&c["sample_percent"], 100).is_ok()),
         "Invalid sampling rate"
     );
     let routes = c["capture"]["allow"]
@@ -317,6 +385,11 @@ pub fn plan(c: &Value, sid: &str, deadline: u64) -> Result<Value> {
         .replace("__DEADLINE__", &deadline.to_string())
         .replace("__POOL__", &pool)
         .replace("__ALLOW__", &group)
+        .replace("__GUIDED__", if c["guided"] == true { "1" } else { "0" })
+        .replace(
+            "__CAP__",
+            &c["guided_rate"].as_u64().unwrap_or(20).to_string(),
+        )
         .replace("__SAMPLE__", &c["sample_percent"].to_string())
         .replace("__URI_MODE__", uri_mode)
         .replace("__URI_B64__", &enc(uri_value.as_bytes()));

@@ -1,0 +1,65 @@
+{
+  "result": "OBSERVED",
+  "proposalVerified": false,
+  "unchanged": true,
+  "version": "17.5.1.6",
+  "build": "0.0.25",
+  "mode": "verify-merge",
+  "provisioned": [
+    "asm",
+    "gtm",
+    "ltm"
+  ],
+  "rows": [
+    {
+      "module": "waf",
+      "index": 0,
+      "sha256": "df395522f1049b896c68f85f5a86f9ba3b5fa9ac5f9500a0869b8d9e559e5b2a",
+      "exit": 1,
+      "status": "SYNTAX_REJECTED",
+      "codes": []
+    },
+    {
+      "module": "waf",
+      "index": 1,
+      "sha256": "d91d2a046a18a50a78d6854c3cd117f9979335126eeee17227fa7d5823ccba94",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "waf",
+      "index": 2,
+      "sha256": "c682248d503361433fc3d02005695e5b219783e7b19979fc3df5df207d961707",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "waf",
+      "index": 3,
+      "sha256": "3f2fcd405681b9f5eaeab77461bef4eabd4a4b47322a1b0c4ecacc04c7f30e9d",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "waf",
+      "index": 4,
+      "sha256": "2cdcd346f49522fde243981462928360313d1b3eae32d81fc7d6b7e128e2a783",
+      "exit": 1,
+      "status": "MCPD_REJECTED",
+      "codes": [
+        "010716d9"
+      ]
+    },
+    {
+      "module": "waf",
+      "index": 5,
+      "sha256": "3c4cd6c374e4767c9239be136cbe2bb33de4ea91c155ad0b404bb672924b5b47",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    }
+  ]
+}

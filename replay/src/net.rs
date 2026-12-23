@@ -186,7 +186,16 @@ pub fn read_request(r: &mut impl Read) -> Result<Request> {
     } else {
         0
     };
-    ensure!(len <= 262144, "Request too large");
+    ensure!(
+        len <= if path == "/api/guided-run"
+            || (cfg!(test) && path.starts_with("/mgmt/tm/asm/file-transfer/uploads/"))
+        {
+            9 * 1024 * 1024
+        } else {
+            262144
+        },
+        "Request too large"
+    );
     let mut body = Zeroizing::new(vec![0u8; len]);
     r.read_exact(&mut body)?;
     Ok(Request {
@@ -346,7 +355,7 @@ impl Management {
         for cert in reqwest::Certificate::from_pem_bundle(&ca)? {
             builder = builder.add_root_certificate(cert);
         }
-        let token = Zeroizing::new(std::env::var(s(cfg, "token_env")?)?);
+        let token = Zeroizing::new(credential(s(cfg, "token_env")?)?);
         ensure!(!token.is_empty(), "Empty management token");
         Ok(Self {
             client: builder.build()?,
@@ -354,7 +363,46 @@ impl Management {
             token: Arc::new(token),
         })
     }
+    // Bounded sequential ASM upload. The caller cannot supply a URL or filename.
+    pub(crate) fn upload_policy(&self, doc: &Value) -> Result<String> {
+        let filename = format!("studio-{}.json", crate::util::id());
+        let data = serde_json::to_vec(doc)?;
+        ensure!(
+            (1..=4 * 1024 * 1024).contains(&data.len()),
+            "Policy size outside transfer budget"
+        );
+        let data = Zeroizing::new(data);
+        let size = 512 * 1024;
+        for (index, chunk) in data.chunks(size).enumerate() {
+            let start = index * size;
+            let response = self
+                .client
+                .post(format!(
+                    "{}/mgmt/tm/asm/file-transfer/uploads/{filename}",
+                    self.origin
+                ))
+                .header("X-F5-Auth-Token", self.token.as_str())
+                .header("Content-Type", "application/octet-stream")
+                .header(
+                    "Content-Range",
+                    format!("{}-{}/{}", start, start + chunk.len() - 1, data.len()),
+                )
+                .body(chunk.to_vec())
+                .send()?;
+            ensure!(response.status().is_success(), "Sandbox upload failed");
+        }
+        Ok(filename)
+    }
     pub fn call(&self, method: &str, path: &str, body: Option<&Value>) -> Result<Secret> {
+        self.request(method, path, body, None)
+    }
+    fn request(
+        &self,
+        method: &str,
+        path: &str,
+        body: Option<&Value>,
+        offset: Option<usize>,
+    ) -> Result<Secret> {
         ensure!(
             path.starts_with("/mgmt/tm/")
                 && !path.contains(['?', '#', '\r', '\n'])
@@ -365,6 +413,9 @@ impl Management {
             .client
             .request(method.parse()?, format!("{}{path}", self.origin))
             .header("X-F5-Auth-Token", self.token.as_str());
+        if let Some(offset) = offset {
+            req = req.query(&[("$top", 250), ("$skip", offset)]);
+        }
         let encoded = if let Some(b) = body {
             Some(Zeroizing::new(serde_json::to_vec(b)?))
         } else {
@@ -395,6 +446,9 @@ impl Management {
         self.call("GET", path, None)
     }
     pub fn list(&self, path: &str) -> Result<Secret> {
+        if matches!(path, "/mgmt/tm/asm/policies" | "/mgmt/tm/asm/signatures") {
+            return self.asm_inventory(path);
+        }
         let v = self.get(path)?;
         let a = v["items"]
             .as_array()
@@ -405,6 +459,61 @@ impl Management {
             "Paginated inventory unsupported"
         );
         Ok(v)
+    }
+    // Reconstruct offsets against the pinned origin. Never follow a device link.
+    fn asm_inventory(&self, path: &str) -> Result<Secret> {
+        let mut all = Secret(json!({"items":[]}));
+        let items = all.0["items"].as_array_mut().unwrap();
+        let mut seen = std::collections::HashSet::new();
+        let mut total = None;
+        let mut bytes = 0;
+        let key = if path.ends_with("signatures") {
+            "signatureId"
+        } else {
+            "id"
+        };
+        for _ in 0..256 {
+            let mut page = self.request("GET", path, None, Some(items.len()))?;
+            bytes += serde_json::to_vec(&page.0)?.len();
+            ensure!(bytes <= 64 * 1024 * 1024, "Inventory byte limit");
+            let count = page["totalItems"].as_u64();
+            ensure!(
+                page["totalItems"].is_null() || count.is_some(),
+                "Invalid inventory total"
+            );
+            if items.is_empty() {
+                total = count;
+            }
+            ensure!(
+                count == total && count.unwrap_or_default() <= 64000,
+                "Inventory changed or too large"
+            );
+            let more = !page["nextLink"].is_null();
+            let rows = page.0["items"]
+                .as_array_mut()
+                .ok_or_else(|| anyhow::anyhow!("Inventory missing"))?;
+            let len = rows.len();
+            for row in rows.drain(..) {
+                let id = &row[key];
+                ensure!(
+                    (id.is_string() || id.is_u64()) && seen.insert(id.to_string()),
+                    "Missing or repeated inventory id"
+                );
+                items.push(row);
+            }
+            if !more && total.is_none_or(|n| items.len() as u64 == n) {
+                ensure!(
+                    total.is_some() || len < 250,
+                    "Unverifiable final inventory page"
+                );
+                return Ok(all);
+            }
+            ensure!(
+                len > 0 && total.is_some_and(|n| (items.len() as u64) < n),
+                "Incomplete inventory"
+            );
+        }
+        anyhow::bail!("Too many inventory pages")
     }
     pub fn task(&self, kind: &str, body: &Value) -> Result<Secret> {
         let path = format!("/mgmt/tm/asm/tasks/{kind}");
@@ -426,7 +535,11 @@ impl Management {
             t = self.get(&format!("{path}/{id}"))?;
         }
         ensure!(
-            t["warnings"].is_null() && t["error"].is_null() && t["result"]["warnings"].is_null(),
+            [&t["warnings"], &t["result"]["warnings"]]
+                .iter()
+                .all(|v| v.is_null() || v.as_array().is_some_and(Vec::is_empty))
+                && t["error"].is_null()
+                && t["result"]["error"].is_null(),
             "Policy task warnings require review"
         );
         Ok(t)

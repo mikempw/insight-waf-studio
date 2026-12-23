@@ -1,0 +1,7 @@
+apiVersion: v2
+name: insight-waf-studio
+description: Single-writer WAF Studio with optional isolated Replay controller
+type: application
+version: 1.0.0-rc.28
+appVersion: "1.0.0-rc.28"
+kubeVersion: ">=1.29.0-0"

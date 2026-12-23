@@ -1,0 +1,23 @@
+[
+  {
+    "id":"pass-example",
+    "base":"ltm pool /Common/orders { monitor /Common/tcp }",
+    "change":"ltm pool /Common/orders { monitor /Common/http }",
+    "target":"17.5.1.6",
+    "observation":{"source":"fixture","status":"NATIVE_PASS"}
+  },
+  {
+    "id":"conflict-example",
+    "base":"ltm virtual /Common/one { destination /Common/192.0.2.1:443 ip-protocol tcp }",
+    "change":"ltm virtual /Common/two { destination /Common/192.0.2.1:443 ip-protocol tcp }",
+    "target":"17.5.1.6",
+    "observation":{"source":"fixture","status":"NATIVE_NONZERO","observed_message_id":"01070333"}
+  },
+  {
+    "id":"unknown-result",
+    "base":"ltm pool /Common/orders { monitor /Common/tcp }",
+    "change":"ltm pool /Common/orders { monitor /Common/https }",
+    "target":"17.5.1.6",
+    "observation":{"source":"fixture","status":"NATIVE_NONZERO"}
+  }
+]

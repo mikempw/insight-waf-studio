@@ -1,0 +1,110 @@
+{
+  "result": "OBSERVED",
+  "proposalVerified": false,
+  "unchanged": true,
+  "version": "17.5.1.6",
+  "build": "0.0.25",
+  "mode": "verify-merge",
+  "provisioned": [
+    "asm",
+    "ltm"
+  ],
+  "rows": [
+    {
+      "module": "option/address-status/invalid",
+      "index": 0,
+      "sha256": "b3f5bfa0cab10720368ef6287c6f5850b219c0664b00b578e7449e6c19e3a058",
+      "exit": 1,
+      "status": "SYNTAX_REJECTED",
+      "codes": []
+    },
+    {
+      "module": "option/address-status/yes",
+      "index": 1,
+      "sha256": "1f35f4737fa324408a3a1fcca53d472cc625a34b5ccf08d3b29a49116f75b746",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "option/auto-lasthop/invalid",
+      "index": 0,
+      "sha256": "ba023b3a3b52a44fcb5175f13f2798cf7c0402f5b2bde87ca5c4a005bb67b773",
+      "exit": 1,
+      "status": "SYNTAX_REJECTED",
+      "codes": []
+    },
+    {
+      "module": "option/auto-lasthop/default",
+      "index": 1,
+      "sha256": "54d170df4109f2992516dbeefbf2ec1ab0c11b500aee5506cc1363cd6e62796e",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "option/cmp-enabled/invalid",
+      "index": 0,
+      "sha256": "ec0e3787eee9a358ecdc42e8288ea7098d3ece5a0bb0aea68c04e464b2c5f44b",
+      "exit": 1,
+      "status": "SYNTAX_REJECTED",
+      "codes": []
+    },
+    {
+      "module": "option/cmp-enabled/no",
+      "index": 1,
+      "sha256": "c8b04ab0410f1e5be1cd74c09f87015d2d5ed34a80ecce9ca2521c56be066abe",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "option/service-down-immediate-action/invalid",
+      "index": 0,
+      "sha256": "854bd182c77a7bcc2f49ce2b0e81c792d55e5b9b15ca4a4ba41a1a0edd9efcf6",
+      "exit": 1,
+      "status": "SYNTAX_REJECTED",
+      "codes": []
+    },
+    {
+      "module": "option/service-down-immediate-action/none",
+      "index": 1,
+      "sha256": "a71444d421c8060043251283146a3d51c68fb1ba6b597a972636e07b1f07868f",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "option/source-port/invalid",
+      "index": 0,
+      "sha256": "8bfac451303e86c91fd56f8a9e165dc83ac9a8229015e2e421661e49cb838a88",
+      "exit": 1,
+      "status": "SYNTAX_REJECTED",
+      "codes": []
+    },
+    {
+      "module": "option/source-port/preserve-strict",
+      "index": 1,
+      "sha256": "ce543b2bfb8b041196b270a86c5fe47405ae302b85ff62409c13b47387ffc1ef",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "option/translate-port/invalid",
+      "index": 0,
+      "sha256": "f9dd664188e05e5d223623c92bb9a50bb881bec0a39e82baa04af0fa5b6077ff",
+      "exit": 1,
+      "status": "SYNTAX_REJECTED",
+      "codes": []
+    },
+    {
+      "module": "option/translate-port/disabled",
+      "index": 1,
+      "sha256": "eec70052ff84bcba26720c3eae5ef8fa35dced1ac63d633905faa8f1bffab20f",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    }
+  ]
+}

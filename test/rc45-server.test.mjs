@@ -1,0 +1,73 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {randomBytes} from 'node:crypto';
+import {once} from 'node:events';
+import {spawn} from 'node:child_process';
+import {createServer} from 'node:http';
+import {tmpdir} from 'node:os';
+import {mkdtempSync,writeFileSync,rmSync} from 'node:fs';
+import {defaults,compile} from '../public/policy.mjs';
+
+async function launch(t,demo){
+ const dir=mkdtempSync(tmpdir()+'/rc45-');
+ t.after(()=>rmSync(dir,{recursive:true,force:true}));
+ const probe=createServer().listen(0,'127.0.0.1');
+ await once(probe,'listening');
+ const port=probe.address().port;
+ await new Promise(ok=>probe.close(ok));
+ const operator=randomBytes(32).toString('hex');
+ writeFileSync(dir+'/operator',operator);
+ writeFileSync(dir+'/targets',JSON.stringify([{id:'one',host:'device.invalid',site:'qa',ca:'missing',tokenFile:'missing'}]));
+ const child=spawn(process.execPath,['server.mjs'],{stdio:['ignore','pipe','inherit'],env:{
+   PORT:String(port),BIND:'127.0.0.1',TOKEN_FILE:dir+'/operator',STUDIO_DATA:dir,
+   INVENTORY:demo?'':dir+'/targets',ALLOW_STAGE:'yes',ALLOW_WORKSPACE_STAGE:'yes',
+   ALLOW_INACTIVE_CREATE:'yes',ALLOW_INACTIVE_UPDATE:'yes',REQUIRE_SANDBOX_PASS:'no'
+ }});
+ t.after(async()=>{if(child.exitCode===null){child.kill();await once(child,'exit')}});
+ await Promise.race([once(child.stdout,'data'),once(child,'exit').then(()=>{throw Error('Server exited')})]);
+ let session;
+ async function post(path,payload={},status=200){
+   const response=await fetch('http://127.0.0.1:'+port+'/api/'+path,{
+     method:'POST',headers:{'Content-Type':'application/json',...(session?
+       {'X-Studio-Session':session}:{Authorization:'Bearer '+operator})},body:JSON.stringify(payload)});
+   const result=await response.json();
+   assert.equal(response.status,status,path+' '+result.error);
+   return result;
+ }
+ session=(await post('session')).session;
+ return post;
+}
+
+for(const demo of [false,true])test('legacy writes stay blocked with admin flags and '+(demo?'simulated':'configured')+' inventory',async t=>{
+ const post=await launch(t,demo);
+ const state=await post('state');
+ assert.equal(state.identity.role,'admin');
+ assert.equal(state.allowCreate,false);
+ assert.equal(state.allowUpdate,false);
+ assert.equal(state.previewCreate,true);
+ assert.equal(state.previewUpdate,true);
+ assert.equal(state.enabled,demo);
+ assert.equal(state.workEnabled,demo);
+ assert.equal(state.requireTest,!demo);
+ assert.match(state.writeHold,/disabled.*MCPD.*rollback/);
+ const payload={id:'one',ids:['one'],ticket:'forged',confirm:'example',demo:true,
+   native_verified:true,rollback_gate:{verified:true},approved:true};
+ const blocked=['bigip/create-inactive','bigip/update-inactive'];
+ if(!demo)blocked.push('stage','work-stage');
+ for(const op of blocked)assert.equal((await post(op,payload,400)).error,state.writeHold);
+ const log=await post('audit/report',{status:'denied'});
+ assert.deepEqual(log.items.map(e=>e.op).sort(),blocked.sort());
+ for(const op of ['create-preview','update-preview','history','checkpoint']){
+   const result=await post('bigip/'+op,{id:'one'},400);
+   assert.match(result.error,/Device no longer saved/);
+ }
+ if(demo){
+   const raw=JSON.stringify(compile(defaults())),ids=['lab-1'];
+   const plan=await post('work-plan',{raw,ids});
+   assert.equal(plan.demo,true);
+   const body={raw,ids,ticket:plan.ticket,confirm:plan.name};
+   const result=await post('work-stage',body);
+   assert.deepEqual(result.results,[{device:'lab-1',status:'Simulated'}]);
+   assert.match((await post('work-stage',body,400)).error,/Review the plan/);
+ }
+});

@@ -1,0 +1,3 @@
+create ltm snatpool /Common/egress members add { 192.0.2.60 192.0.2.61 }
+create ltm persistence source-addr /Common/sticky defaults-from source_addr timeout 300
+modify ltm virtual /Common/shop source-address-translation { type snat pool /Common/egress } persist replace-all-with { /Common/sticky { default yes } }

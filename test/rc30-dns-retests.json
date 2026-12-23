@@ -1,0 +1,71 @@
+{
+  "result": "OBSERVED",
+  "proposalVerified": false,
+  "unchanged": true,
+  "version": "17.5.1.6",
+  "build": "0.0.25",
+  "mode": "verify-merge",
+  "provisioned": [
+    "asm",
+    "gtm",
+    "ltm"
+  ],
+  "rows": [
+    {
+      "module": "gtm/a/round-robin/30",
+      "index": 0,
+      "sha256": "99cc784a3d5de12c85be84f231729d762e5bb26ec83a3377057b1d0188dd7d55",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "gtm/aaaa/round-robin/30",
+      "index": 7,
+      "sha256": "1d4d900a34cf817ff162cb021bc4c4cb772d6f0b80fcf41a2203435d9aef3a48",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "gtm/cname/round-robin/30",
+      "index": 14,
+      "sha256": "765ddc00ceea4ba219ca3b64d77f7228e10a097d94f53aedfe04e3773af50649",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "gtm/mx/round-robin/30",
+      "index": 21,
+      "sha256": "b0a85ab048d0dc03ed7ad14964cb0e1e2c63de459f07b96e8f02a4ebae82f865",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "gtm/naptr/round-robin/30",
+      "index": 28,
+      "sha256": "990cce5d9250b8599e45d07004b76476ca4c4aa1fe3ef4ab2632d124c8f66b46",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "gtm/srv/round-robin/30",
+      "index": 35,
+      "sha256": "435ce10046ed792da95ce3e7d1d4558db0a21221e56162a00d319d25d1c68a1e",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "gtm/link/complete",
+      "index": 51,
+      "sha256": "8559ad6f363ac5618fff3148945483a8dc7489b99c7795261851217bfe0222ca",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    }
+  ]
+}

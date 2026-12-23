@@ -1,0 +1,126 @@
+{{- $s := .Values.studio }}
+{{- $r := .Values.replay }}
+{{- $name := include "iw.name" . }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector:
+    matchLabels: {app: {{ $name }}}
+  template:
+    metadata:
+      labels: {app: {{ $name }}}
+    spec:
+      {{- include "iw.pod" . | nindent 6 }}
+      nodeSelector:
+        kubernetes.io/os: linux
+      terminationGracePeriodSeconds: 40
+      containers:
+        - name: studio
+          {{- include "iw.container" . | nindent 10 }}
+          resources: {{ toJson $s.resources }}
+          ports:
+            - {name: http, containerPort: 8080}
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: http
+              httpHeaders:
+                - {name: Host, value: "localhost:8080"}
+            periodSeconds: 10
+            timeoutSeconds: 4
+          livenessProbe:
+            tcpSocket: {port: http}
+            periodSeconds: 20
+            failureThreshold: 5
+          env:
+            {{- if $s.schemaSecret }}
+            - {name: POLICY_SCHEMA_FILE, value: /run/schemas/manifest.json}
+            {{- end }}
+            - {name: ALLOW_NVD_SYNC, value: {{ ternary "yes" "no" $s.nvdSync | quote }}}
+            - {name: BIND, value: "0.0.0.0"}
+            - {name: STUDIO_DATA, value: /data}
+            - {name: AUDIT_KEY_FILE, value: /run/studio/audit.key}
+            - {name: SESSION_MINUTES, value: {{ $s.sessionMinutes | quote }}}
+            {{- if $s.enterprise }}
+            - {name: STUDIO_AUTH_FILE, value: /run/studio/auth.json}
+            {{- else }}
+            - {name: TOKEN_FILE, value: /run/studio/operator.token}
+            {{- end }}
+            {{- if or $s.managementInventory $s.enterprise }}
+            - {name: MANAGEMENT_FILE, value: /run/studio/management.json}
+            {{- end }}
+            {{- if $s.stagingInventory }}
+            - {name: INVENTORY, value: /run/studio/devices.json}
+            - {name: ALLOW_STAGE, value: {{ ternary "yes" "no" $s.allowStage | quote }}}
+            - {name: ALLOW_WORKSPACE_STAGE, value: {{ ternary "yes" "no" $s.allowStage | quote }}}
+            {{- end }}
+            - {name: ALLOW_INACTIVE_UPDATE, value: {{ ternary "yes" "no" $s.allowInactiveUpdate | quote }}}
+            - {name: ALLOW_INACTIVE_CREATE, value: {{ ternary "yes" "no" $s.allowInactiveCreate | quote }}}
+            {{- if or $s.allowInactiveCreate $s.stagingInventory }}
+            - {name: REQUIRE_SANDBOX_PASS, value: {{ ternary "yes" "no" $s.requireSandboxPass | quote }}}
+            {{- end }}
+            {{- if ne $r.mode "disabled" }}
+            - name: REPLAY_CONTROLLER
+              value: {{ ternary (printf "https://%s-replay.%s.svc:8443" $name .Release.Namespace) $r.externalOrigin (eq $r.mode "managed") | quote }}
+            - {name: REPLAY_CA_FILE, value: /run/studio/replay-ca.pem}
+            - {name: REPLAY_TOKEN_FILE, value: /run/studio/replay.token}
+            - {name: ALLOW_GUIDED_REPLAY, value: {{ ternary "yes" "no" $r.allowGuided | quote }}}
+            - {name: ALLOW_VE_PROVISIONING, value: {{ ternary "yes" "no" $r.allowProvisioning | quote }}}
+            {{- end }}
+          volumeMounts:
+            {{- if $s.schemaSecret }}
+            - {name: schemas, mountPath: /run/schemas, readOnly: true}
+            {{- end }}
+            - {name: secrets, mountPath: /run/studio, readOnly: true}
+            - {name: data, mountPath: /data}
+            - {name: temp, mountPath: /tmp}
+      volumes:
+        {{- if $s.schemaSecret }}
+        - name: schemas
+          secret: {secretName: {{ $s.schemaSecret | quote }}, defaultMode: 288}
+        {{- end }}
+        - name: secrets
+          secret: {secretName: {{ $s.secret | quote }}, defaultMode: 288}
+        - name: data
+          persistentVolumeClaim:
+            claimName: {{ default (printf "%s-studio" $name) $s.storage.existingClaim }}
+        - name: temp
+          emptyDir: {medium: Memory, sizeLimit: 32Mi}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}
+spec:
+  selector: {app: {{ $name }}}
+  ports:
+    - {name: http, port: 8080, targetPort: http}
+{{- with .Values.ingress }}
+{{- if .enabled }}
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: {{ $name }}
+  annotations: {{ toJson .annotations }}
+spec:
+  ingressClassName: {{ .className | quote }}
+  tls:
+    - hosts: [{{ .host | quote }}]
+      secretName: {{ .tlsSecret | quote }}
+  rules:
+    - host: {{ .host | quote }}
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: {{ $name }}
+                port: {name: http}
+{{- end }}
+{{- end }}

@@ -1,3 +1,14 @@
+import {changeWizard} from './change-wizard.mjs';
+import {verification} from './verification.mjs';
+import {cveReview} from './cve.mjs';
+import {firstRun} from './setup.mjs';
+import {reports,rehearsalReviews} from './reports.mjs';
+import {provision} from './provision.mjs';
+import {liveReplay} from './live.mjs';
+import {revisionDialog} from './revisions.mjs';
+import {wizard} from './wizard.mjs';
+import {workspace} from './workspace.mjs';
+import {playback} from './playback.mjs';
 import {devices} from './devices.mjs';
 import {defaults,compile,fromJSON,methods,templates,protections,flags,proposal,check} from './policy.mjs';
 import {ingest} from './import.mjs';
@@ -33,19 +44,51 @@ function box(value,desc,onchange){
   b.onchange=()=>onchange(b.checked);
   return b;
 }
-let session=sessionStorage.getItem('studio.session')||'',state=null,pending=null,plan=null,source=null,page=0;
+let session='';
+try{session=sessionStorage.getItem('studio.session')||''}catch{}
+function rememberSession(){
+  try{
+    if(session)sessionStorage.setItem('studio.session',session);
+    else sessionStorage.removeItem('studio.session');
+  }catch{} // Restricted browsers can still work until this page closes.
+}
+let state=null,pending=null,plan=null,source=null,page=0;
+const authMode=document.documentElement.dataset.auth||'lab';
+const reporting=reports({$,el,api,download});
+const inbox=rehearsalReviews({$,el,api,authMode});
+if(authMode!=='lab'){
+  $('labLogin').hidden=true;
+  $('tokenLabel').textContent='Personal Studio token';
+  $('tokenPrompt').hidden=authMode==='proxy';
+  $('loginHint').textContent=authMode==='proxy'?'Continue with your organization’s signed-in account. Signing out of Studio leaves the organization session active.':'Use your individual Studio token. BIG-IP credentials belong on the device screen.';
+  if(authMode==='proxy')$('connect').textContent='Continue with SSO';
+}
 async function api(path,obj={},operator=''){
   const r=await fetch('/api/'+path,{method:'POST',headers:{...(operator?{Authorization:'Bearer '+operator}:{'X-Studio-Session':session}),
     'Content-Type':'application/json'},body:JSON.stringify(obj)});
+  if(r.headers.get('X-Studio-Health')==='degraded')$('storageAlert').hidden=false;
+  else if(path==='session'&&r.ok)$('storageAlert').hidden=true;
   const data=await r.json();
-  if(r.status===401 && !operator)signOut(true);
-  check(r.ok,data.error||'Request failed');
+  if(r.status===401 && !operator && path!=='session')signOut(true);
+  if(!r.ok)throw Object.assign(Error(data.error||'Request failed'),{step:data.step});
   return data;
 }
 async function refresh(){
   state=await api('state');
-  $('status').textContent=state.demo?'Signed in':state.enabled?'Device staging':'Review only';
+  $('status').textContent=state.demo?'Signed in':'Review only';
   $('access').textContent='Sign out';
+  const identity=state.identity;
+  inbox.identify(identity);
+  $('openReports').hidden=!identity?.audit;
+  $('setupStart').hidden=!!identity&&identity.role!=='admin';
+  $('approvedHosts').replaceChildren(...(state.approvedHosts||[]).map(host=>new Option(host,host)));
+  if(identity&&identity.mode!=='lab'){
+    document.body.dataset.role=identity.role;
+    $('status').textContent=identity.user+' · '+identity.role;
+    $('status').title=$('status').textContent;
+    $('veStart').hidden=$('veTest').hidden=identity.role!=='admin';
+    $('checkRecovery').hidden=!['admin','operator'].includes(identity.role);
+  }
   versions();fleet();
 }
 function secured(fn){
@@ -60,36 +103,47 @@ function secured(fn){
 click('close',()=>{pending=null;$('token').value='';$('login').close()});
 $('login').oncancel=()=>{pending=null;$('token').value=''};
 function signOut(expired=false){
-  session='';sessionStorage.removeItem('studio.session');state=null;pending=null;
+  changeFlow.clear();verifier.clear();
+  delete document.body.dataset.role;$('status').title='';
+  cves.clear();setup.clear();$('approvedHosts').replaceChildren();$('setupStart').hidden=false;
+  inbox.clear();reporting.clear();$('openReports').hidden=true;
+  $('veStart').hidden=$('veTest').hidden=$('checkRecovery').hidden=false;
+  session='';rememberSession();state=null;pending=null;
   $('status').textContent='Local editor';$('access').textContent='Sign in';
   for(const id of ['versions','devices','revision','activity','cases','verdict','fleetMode'])$(id).replaceChildren();
-  browserDevices.clear();
-  if(!expired){resetFile();$('file').value=''}
-  invalidate();tab('editor');
-  if(expired)msg('Studio session expired. Sign in again to reconnect to devices.',true);
+  revisions.close();ve.clear();live.clear();browserDevices.clear();clearSandbox();traffic.clear();$('pairNames').textContent='';$('hashes').value='';
+  if(!expired){work.clear();load(defaults());resetFile();$('file').value=''}
+  invalidate();guide.signedOut(expired);
+  if(expired)msg('Session expired. Save or clear your local drafts. Sign in again to reconnect devices.',true);
 }
 click('access',async()=>{
   if(!session)return secured(()=>{});
-  if(!canReplace())return;
+  if(!guide.discard()||!canReplace()||!work.permit())return;
   try{await api('logout')}finally{signOut()}
 });
 click('connect',async()=>{
   const operator=$('token').value.trim();$('token').value='';
   $('connect').disabled=true;
   try{
-    check(operator,'Enter your Studio operator token.');
+    check(authMode==='proxy'||operator,'Enter your Studio token.');
     session=(await api('session',{},operator)).session;
-    sessionStorage.setItem('studio.session',session);await refresh();
-  }catch(e){session='';sessionStorage.removeItem('studio.session');$('authError').textContent=e.message;return}
+    rememberSession();await refresh();
+  }catch(e){session='';rememberSession();$('authError').textContent=e.message;return}
   finally{$('connect').disabled=false}
   $('login').close();
   const fn=pending;pending=null;
   if(fn)await fn();
 });
 $('token').onkeydown=e=>{if(e.key==='Enter')$('connect').click()};
-function tab(id){
+function tab(id,opened=false){
+  if(opened)return guide.opened();
+  return guide.advanced(id);
+}
+function show(id){
   msg('');
-  if(['sources','history','fleet'].includes(id)&&!session)return secured(()=>tab(id));
+  if(['sources','history','fleet'].includes(id)&&!session)return secured(()=>show(id));
+  live.leave();
+  if(id==='lab')traffic.enter();
   if(id==='sources')browserDevices.enter();else browserDevices.leave();
   document.querySelectorAll('main section').forEach(s=>s.hidden=s.id!==id);
   document.querySelectorAll('[data-tab]').forEach(b=>b.setAttribute('aria-current',String(b.dataset.tab===id)));
@@ -153,6 +207,7 @@ function versions(){
     const actions=el('div');actions.className='actions';
     const link=(label,fn)=>{const b=el('button',label);b.onclick=fn;actions.append(b)};
     link('Edit a copy',()=>{load(fromJSON(r.doc));tab('editor')});
+    link('Open in workspace',()=>work.open(pretty(r.doc),'Revision '+r.n));
     link('Export JSON',()=>jsonDownload(r.doc.policy.name+'-v'+r.n,r.doc));
     link('Distribute',()=>{invalidate();$('revision').value=r.id;tab('fleet')});
     div.append(el('b',r.doc.policy.name+' · v'+r.n+' · '+r.doc.policy.enforcementMode),
@@ -166,7 +221,7 @@ function canReplace(){
 function displayExport(raw,label){
     const parsed=ingest(raw);
     resetFile();source=parsed;
-    $('loaded').hidden=false;$('download').disabled=false;
+    $('loaded').hidden=false;$('expandImport').disabled=false;$('download').disabled=false;
     $('importName').textContent=source.name;
     $('stats').textContent=source.format.toUpperCase()+' · '+source.fields.length+' editable values · '+label;
     $('convert').hidden=true;
@@ -176,12 +231,25 @@ function displayExport(raw,label){
     properties();switches();changes();
 
 }
-const browserDevices=devices({$,el,api,canReplace,openCopy(raw,label){
-  displayExport(raw,label);$('file').value='';tab('imported');
-  msg('Opened a copy from '+label+'. Edits do not change BIG-IP.');
+function metrics(parent,pairs){
+  parent.replaceChildren();
+  for(const [title,total] of pairs){
+    const card=el('div');card.append(el('small',title),el('strong',String(total)));parent.append(card);
+  }
+}
+const work=workspace({$,el,msg,tab,download,metrics,builder:()=>pretty(compile(current())),changed:()=>{verifier.invalidate();live.clear();traffic.changed();invalidate();guide.changed()}});
+const traffic=playback({$,el,download,work,metrics});
+const ve=provision({$,el,api,secured});
+const live=liveReplay({$,el,work,api,secured,download});
+const revisions=revisionDialog({api,el,live,work});
+const browserDevices=devices({$,el,api,download,revisions,updating:()=>state?.previewUpdate,creation:()=>state?.previewCreate,
+  create:d=>guide.create(d),canReplace:work.permit,openCopy(raw,label,connection){
+  work.open(raw,label,raw,false,false,connection);
+  msg('Opened a local copy from '+label+'. Edits do not change BIG-IP.');
 }});
+click('expandImport',()=>work.open(source.output(),$('importName').textContent));
 function resetFile(){
-  source=null;$('loaded').hidden=true;$('download').disabled=true;
+  source=null;$('loaded').hidden=true;$('expandImport').disabled=true;$('download').disabled=true;
   for(const id of ['properties','switches','changes','importName','stats'])$(id).replaceChildren();
   $('search').value='';page=0;
 }
@@ -256,17 +324,17 @@ click('run',()=>secured(async()=>{
   }catch(e){$('verdict').textContent='Comparison unavailable. '+e.message}
   finally{$('run').disabled=false}
 }));
+let planEpoch=0;
 function invalidate(){
-  plan=null;$('review').hidden=true;$('payload').textContent='';$('confirm').value='';$('stage').disabled=true;
+  planEpoch++;plan=null;$('review').hidden=true;$('payload').textContent='';$('confirm').value='';$('stage').disabled=true;
 }
 function fleet(){
   invalidate();
-  $('fleetMode').textContent=state.demo?'Simulated fleet. No network calls to BIG-IP.':state.enabled?
-    'Live staging enabled. Imports a new policy without attachment or activation.':'Review only. Device writes disabled.';
+  $('fleetMode').textContent=state.demo?'Simulated fleet. No network calls to BIG-IP.':state.writeHold||'Review only. Device writes disabled.';
   $('revision').replaceChildren();$('devices').replaceChildren();$('activity').replaceChildren();
   for(const v of state.versions)$('revision').add(new Option(v.doc.policy.name+' · v'+v.n+' · '+v.doc.policy.enforcementMode,v.id));
-  $('plan').disabled=!state.versions.length;
-  if(!state.versions.length)$('revision').add(new Option('Save a policy first',''));
+  $('revision').add(new Option('Current workspace · JSON draft','workspace'));
+  $('plan').disabled=false;
   for(const t of state.devices){
     const label=el('label'),b=box(false,t.id,invalidate);b.value=t.id;
     label.append(b,[t.site,t.id,t.host,t.group,t.current].filter(Boolean).join(' · '));$('devices').append(label);
@@ -283,19 +351,89 @@ click('plan',async()=>{
   invalidate();
   const ids=[...document.querySelectorAll('#devices input:checked')].map(x=>x.value);
   const id=$('revision').value;
-  const p=await api('plan',{ids,id});
-  plan={...p,id};
+  const epoch=planEpoch;
+  const full=id==='workspace';
+  check(ids.length,'Select a target device.');
+  const p=full?await api('work-plan',{ids,raw:work.pair()[1]}):await api('plan',{ids,id});
+  if(epoch!==planEpoch)return;
+  plan={...p,id,full,enabled:p.demo&&state.demo&&(full?state.workEnabled:state.enabled)};
   $('targetSummary').textContent=p.name+' → '+p.ids.join(', ')+' · SHA-256 '+p.hash;
-  $('payload').textContent=pretty(p.doc);$('review').hidden=false;
-  $('stage').textContent=p.demo?'Simulate staging':state.enabled?'Stage on devices':'Staging disabled';
+  if(p.profiles?.length)$('targetSummary').textContent+=' · '+p.profiles.map(x=>'TMOS '+x.version+' build '+x.build+' · '+(x.schema.length===64?'schema '+x.schema.slice(0,12):x.schema)).join(' / ');
+  if(p.findings?.length)$('targetSummary').textContent+=' · Review '+p.findings.length+' workspace findings.';
+  if(!p.demo)$('targetSummary').textContent+=' '+state.writeHold;
+  $('confirm').disabled=!p.demo;
+  $('payload').textContent=p.preview??pretty(p.doc);$('review').hidden=false;
+  $('stage').textContent=p.demo?'Simulate staging':'Staging disabled';
   $('review').scrollIntoView({block:'nearest'});
 });
-$('confirm').oninput=()=>{$('stage').disabled=!state.enabled||$('confirm').value!==plan?.name};
+$('confirm').oninput=()=>{$('stage').disabled=!plan?.enabled||$('confirm').value!==plan?.name};
 click('stage',async()=>{
-  const {ticket,id,ids}=plan;
+  check(state.demo&&plan?.demo&&plan.enabled,'Device writes disabled.');
+  const {ticket,id,ids,full}=plan;
   const confirm=$('confirm').value;invalidate();
-  const r=await api('stage',{ticket,id,ids,confirm});await refresh();
+  const r=full?await api('work-stage',{ticket,ids,confirm,raw:work.pair()[1]}):await api('stage',{ticket,id,ids,confirm});await refresh();
   msg(r.results.map(x=>x.device+' · '+x.status).join(' / '),r.results.some(x=>x.status==='Check device'));
 });
-load(defaults());tab('editor');
+const cves=cveReview({$,el,api,secured,download,work,role:()=>state?.identity?.role,canEdit:()=>!live.active(),
+  reviewDraft:()=>guide.reviewDraft()});
+const setup=firstRun({$,el,api,secured,download});
+const guide=wizard({$,el,api,revisions,signedIn:()=>!!session,updating:()=>state?.previewUpdate,creation:()=>state?.previewCreate,devices:browserDevices,work,traffic,live,show,secured,msg,invalidate,staging:()=>state?.demo,required:()=>state?.requireTest});
+const verifier=verification({$,work,download,api,secured,host:()=>state?.verifyHost});
+const changeFlow=changeWizard({$,el,work,verifier,download});
+load(defaults());guide.start();
 if(session)refresh().catch(()=>signOut(true));
+
+let sandboxPlan=null, sandboxEpoch=0;
+function resetSandbox(){
+  sandboxEpoch++;sandboxPlan=null;
+  $('sandboxTicket').hidden=true;$('sandboxTest').disabled=true;
+  $('sandboxScope').textContent='';$('sandboxConfirm').value='';
+}
+function clearSandbox(){
+  resetSandbox();$('sandboxSummary').replaceChildren();$('sandboxNote').textContent='';$('sandboxTools').hidden=true;
+}
+function sandboxStatus(message,bad=false){
+  $('sandboxNote').textContent=message;$('sandboxNote').className=bad?'bad':'';
+}
+async function readSandbox(){
+  clearSandbox();
+  const stamp=sandboxEpoch;
+  sandboxStatus('Checking the configured controller…');
+  const r=await api('sandbox/status');
+  if(stamp!==sandboxEpoch)return;
+  const box=$('sandboxSummary'),cards=el('div');cards.className='metrics';box.append(cards);
+  metrics(cards,[['Requests',r.records??'—'],['Gaps',r.gaps??'—'],['Cleanup',r.cleanup?'Verified':'Pending'],['Restore',r.restored?'Verified':'Unverified']]);
+  const note=r.recovery?'Recovery required. Check the controller before running another test.':
+    r.busy?'Operation in progress. Check again for the result.':r.failed?'Operation failed. Inspect the controller.':
+    'Current controller report · '+r.verdict+' · '+(r.retention??0)+' seconds remaining';
+  sandboxStatus(r.host+' · '+note+(r.writes?'':' · Read-only'),r.recovery||r.failed||r.verdict==='FAIL');
+  if(r.cases.length){
+    const details=el('details');details.append(el('summary','Results · first '+r.cases.length+' cases'));
+    for(const c of r.cases){
+      const lane=l=>(l.status??'—')+(l.valid?' valid':' unverified');
+      details.append(el('p','#'+c.id+' · Baseline '+lane(c.baseline)+' → Candidate '+lane(c.candidate)));
+    }
+    box.append(details);
+  }
+  $('sandboxTools').hidden=!r.writes||r.busy||r.failed||r.recovery||!r.ready||!r.cleanup||r.gaps!==0||r.retention<60;
+}
+click('sandboxStatus',()=>secured(readSandbox));
+$('sandboxMode').onchange=resetSandbox;
+click('sandboxReview',async()=>{
+  resetSandbox();
+  const stamp=sandboxEpoch;
+  const p=await api('sandbox/review',{mode:$('sandboxMode').value});
+  if(stamp!==sandboxEpoch)return;
+  sandboxPlan=p;
+  $('sandboxScope').textContent=pretty({controller:p.host,session:p.session,requests:p.records,proposal:p.patch});
+  $('sandboxTicket').hidden=false;
+  sandboxStatus('Review the temporary patch. This confirmation expires in 60 seconds.');
+});
+$('sandboxConfirm').oninput=()=>{$('sandboxTest').disabled=$('sandboxConfirm').value!==sandboxPlan?.session};
+click('sandboxTest',async()=>{
+  const request={ticket:sandboxPlan.ticket,confirm:$('sandboxConfirm').value};
+  clearSandbox();const stamp=sandboxEpoch;
+  sandboxStatus('Submitting once. Check the controller before retrying if the response is interrupted.');
+  await api('sandbox/test',request);
+  if(stamp===sandboxEpoch)sandboxStatus('Test queued. Select Check controller to verify results and restoration before leaving the lab.');
+});

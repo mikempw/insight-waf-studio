@@ -1,0 +1,42 @@
+#suiteEnabled{accent-color:#b72036;width:16px;height:16px;margin:0}
+#suiteInputs{margin-top:10px}
+#suiteInputs p{font-size:13px}
+#suiteText{height:130px;white-space:pre;overflow:auto;padding:11px 14px;font-size:13px}
+#suiteReport:not(:empty){margin-bottom:18px}
+#suiteReport .panel{padding:18px 20px}
+#suiteReport .row{gap:10px}
+.suiteCards{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:9px;margin:14px 0}
+.suiteCards div{border-radius:8px;background:#f1f5f9;padding:11px 14px;display:grid;gap:3px}
+.suiteCards b{font-size:21px;line-height:1.2;font-variant-numeric:tabular-nums}
+.suiteCards span{font-size:12px;font-weight:600}
+#suiteReport [data-verdict=FAIL]{background:#fff0f0;color:#9e2033}
+#suiteReport [data-verdict=PASS]{background:#e6f6ed;color:#135b40}
+#suiteReport [data-verdict=REVIEW]{background:#fff3d8;color:#79500e}
+#suiteReport .chip{display:inline-block;width:fit-content;padding:4px 8px;font-size:11px;letter-spacing:.3px;font-weight:700;border-radius:5px;background:#eef2f7}
+.suiteFilters{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0 9px}
+.suiteFilters select,.suiteFilters input{padding:8px 10px;border-radius:7px;background:white;color:#233849;border:1px solid #cfd6df;font-family:inherit;font-size:13px;min-width:0;max-width:100%}
+.suiteFilters input{flex:1;min-width:150px}
+#appFilter{max-width:min(100%,310px)}
+.suiteList summary,.suiteList .cols{display:grid;grid-template-columns:minmax(0,1.22fr) minmax(0,1fr) minmax(0,1fr) minmax(0,1fr) minmax(0,.87fr);align-items:center;gap:12px;padding:10px 9px;overflow-wrap:anywhere}
+.suiteList summary{font-size:13px;color:#24354a;font-weight:500}
+.suiteList summary:hover{background:#f5f8fc}
+.suiteList summary::-webkit-details-marker{display:none}
+.suiteList summary strong:before{content:'▸ ';color:#54687c}
+.suiteList details[open] summary strong:before{content:'▾ '}
+.suiteList summary small{display:block;margin-left:12px}
+.suiteList .cols{background:#f1f5f9;color:#43566c;font-size:12px;font-weight:600;border-radius:6px}
+.suiteList details{border-bottom:1px solid #dee5ed;margin:0}
+.caseInfo{padding:12px 15px;background:#f6f9fc;overflow-wrap:anywhere;font-size:13px}
+.caseInfo p{margin-top:5px}
+#suiteReport .suitePager{margin-top:12px}
+.suitePager button{padding:7px 12px}
+@media(max-width:740px){
+.suiteCards{grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+.suiteCards div{padding:8px}
+#suiteReport .panel{padding:13px}
+.suiteList .cols{display:none}
+.suiteList summary{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px;padding:10px 2px}
+.suiteList summary>span:last-child{grid-column:span 2}
+.suiteList summary>span[data-label]:before{display:block;content:attr(data-label);font-size:11px;color:#586979}
+.suiteFilters input{flex-basis:100%}
+}

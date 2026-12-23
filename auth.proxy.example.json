@@ -1,0 +1,11 @@
+{
+  "mode": "proxy",
+  "origin": "https://studio.example.test",
+  "proxySecretFile": "/run/studio/gateway.token",
+  "accounts": {
+    "alice@example.test": {"role": "admin"},
+    "blair@example.test": {"role": "operator"},
+    "casey@example.test": {"role": "analyst"},
+    "devon@example.test": {"role": "auditor"}
+  }
+}

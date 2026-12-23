@@ -21,7 +21,10 @@ pub struct Session {
     pub ids: Vec<String>,
     events: std::collections::HashSet<String>,
     pub expires: Instant,
+    pub guided: Value,
     pub capture_until: Instant,
+    ingress_window: Instant,
+    ingress_bytes: u64,
     pub plan: Value,
     pub cleanup: bool,
     pub cancelled: bool,
@@ -33,7 +36,7 @@ pub struct Session {
 }
 impl Session {
     fn status(&self) -> Value {
-        json!({"id":self.id,"state":self.state,"records":self.ids.len(),"encrypted_bytes":self.vault.bytes(),"capture_gaps":self.gaps,"stop_reason":self.stop_reason,"cleanup_verified":self.cleanup,"seconds_left":self.expires.saturating_duration_since(Instant::now()).as_secs(),"report":self.report})
+        json!({"guided":self.guided,"cancelled":self.cancelled,"phase":self.phase,"capture_left":self.capture_until.saturating_duration_since(Instant::now()).as_secs(),"id":self.id,"state":self.state,"records":self.ids.len(),"encrypted_bytes":self.vault.bytes(),"capture_gaps":self.gaps,"stop_reason":self.stop_reason,"cleanup_verified":self.cleanup,"seconds_left":self.expires.saturating_duration_since(Instant::now()).as_secs(),"report":self.report})
     }
     pub fn purge(&mut self) {
         self.vault.purge();
@@ -50,10 +53,34 @@ impl Session {
         self.report = json!({"verdict":self.report["verdict"],"production_applied":false});
     }
 }
+// Unknown or incomplete lists remain unavailable. Never store arbitrary device text.
+fn violation_codes(event: &Value) -> Value {
+    let Some(names) = event["violations"].as_str().filter(|s| s.len() <= 264) else {
+        return Value::Null;
+    };
+    if names.is_empty() {
+        return json!([]);
+    }
+    let mut codes = std::collections::BTreeSet::new();
+    for code in names.split(',') {
+        if !include_str!("violations.txt")
+            .lines()
+            .any(|known| known == code)
+            || !codes.insert(code)
+            || codes.len() > 4
+        {
+            return Value::Null;
+        }
+    }
+    json!(codes)
+}
 pub struct App {
     pub cfg: Mutex<Value>,
     pub session: Mutex<Option<Session>>,
     pub busy: AtomicBool,
+    pub pending_job: Mutex<Option<String>>,
+    ve_review: Mutex<Option<(Instant, String, Value)>>,
+    pub emergency: AtomicBool,
     pub shutting: AtomicBool,
     pub status: Mutex<Value>,
     pub config_path: PathBuf,
@@ -66,6 +93,9 @@ impl App {
             cfg: Mutex::new(cfg),
             session: Mutex::new(None),
             busy: AtomicBool::new(false),
+            pending_job: Mutex::new(None),
+            ve_review: Mutex::new(None),
+            emergency: AtomicBool::new(false),
             shutting: AtomicBool::new(false),
             status: Mutex::new(json!({"state":"idle"})),
             config_path: path,
@@ -84,9 +114,11 @@ impl App {
         let recovery = c["sandbox"]["recovery_marker"]
             .as_str()
             .is_some_and(|p| std::path::Path::new(p).exists());
-        json!({"mode":c["mode"],"busy":self.busy.load(Ordering::SeqCst),"operation":*self.status.lock().unwrap(),"session":self.session.lock().unwrap().as_ref().map(Session::status),"recovery_required":recovery,"baseline":c["ingestion"]["baseline"],"production_applied":false})
+        let source_journal = crate::readiness::journal(&c)
+            .is_ok_and(|p| std::path::Path::new(&p).try_exists().unwrap_or(true));
+        json!({"pending_job":*self.pending_job.lock().unwrap(),"source_journal":source_journal,"guided":crate::guided::scope(&c),"mode":c["mode"],"busy":self.busy.load(Ordering::SeqCst),"operation":*self.status.lock().unwrap(),"session":self.session.lock().unwrap().as_ref().map(Session::status),"recovery_required":recovery,"baseline":c["ingestion"]["baseline"],"production_applied":false})
     }
-    fn idle_session(&self) -> Result<()> {
+    pub(crate) fn idle_session(&self) -> Result<()> {
         ensure!(
             self.session
                 .lock()
@@ -97,8 +129,58 @@ impl App {
         );
         Ok(())
     }
+    pub(crate) fn ve_preview(&self, c: &Value) -> Value {
+        let mut view = crate::provision::preview(c);
+        let mut approval = self.ve_review.lock().unwrap();
+        *approval = None;
+        if matches!(view["state"].as_str(), Some("create" | "recover")) {
+            let nonce = format!("{}{}", id(), id());
+            *approval = Some((Instant::now(), nonce.clone(), view["fingerprint"].clone()));
+            view["fingerprint"] = json!(nonce);
+        }
+        view
+    }
     pub fn action(&self, action: &str, b: &Value) -> Result<Value> {
         match action {
+            "ve-apply" => {
+                self.idle_session()?;
+                let c = self.cfg.lock().unwrap().clone();
+                let (at, nonce, digest) = self
+                    .ve_review
+                    .lock()
+                    .unwrap()
+                    .take()
+                    .ok_or_else(|| anyhow::anyhow!("Review required"))?;
+                ensure!(
+                    at.elapsed() < Duration::from_secs(120) && b["fingerprint"] == nonce,
+                    "Expired review"
+                );
+                crate::provision::run(
+                    &c,
+                    &json!({"state":b["state"],"confirm":b["confirm"],"fingerprint":digest}),
+                    |phase| self.update(phase),
+                )?;
+                Ok(json!({}))
+            }
+            "guided-start" | "guided-run" | "guided-stop" | "guided-purge" => {
+                self.guided_action(action, b)
+            }
+            "guided-recover" => {
+                self.idle_session()?;
+                let cfg = self.cfg.lock().unwrap().clone();
+                ensure!(
+                    cfg["guided_replay"] == true
+                        && b["scope"] == crate::guided::scope(&cfg)["scope"],
+                    "Recovery scope changed"
+                );
+                crate::readiness::recover(&cfg)?;
+                Ok(json!({"recovered":true}))
+            }
+            "setup" | "create" | "ingest" | "recover"
+                if !self.demo() && self.cfg.lock().unwrap()["guided_replay"] == true =>
+            {
+                anyhow::bail!("Controller reserved for guided sessions")
+            }
             "setup" => {
                 self.idle_session()?;
                 let mut cfg = self.cfg.lock().unwrap().clone();
@@ -154,6 +236,10 @@ impl App {
                 Ok(self.summary())
             }
             "start" => {
+                ensure!(
+                    self.demo() || self.cfg.lock().unwrap()["guided_replay"] != true,
+                    "Use the readiness wizard"
+                );
                 self.start()?;
                 Ok(self.summary())
             }
@@ -186,7 +272,7 @@ impl App {
             _ => anyhow::bail!("Unknown action"),
         }
     }
-    fn create(&self, b: &Value) -> Result<()> {
+    pub(crate) fn create(&self, b: &Value) -> Result<()> {
         self.idle_session()?;
         let cfg = self.cfg.lock().unwrap().clone();
         ensure!(
@@ -222,6 +308,7 @@ impl App {
         vault.put("proposal", &b["proposal"])?;
         vault.put("receipt_key", &json!(format!("{}{}", id(), id())))?;
         *self.session.lock().unwrap() = Some(Session {
+            guided: Value::Null,
             id: id(),
             state: "proposed".into(),
             vault,
@@ -229,6 +316,8 @@ impl App {
             events: Default::default(),
             expires: Instant::now() + Duration::from_secs(ttl),
             capture_until: Instant::now() + Duration::from_secs(capture),
+            ingress_window: Instant::now(),
+            ingress_bytes: 0,
             plan: json!({"capture_seconds":capture}),
             cleanup: true,
             cancelled: false,
@@ -240,8 +329,9 @@ impl App {
         });
         Ok(())
     }
-    fn start(&self) -> Result<()> {
-        let cfg = self.cfg.lock().unwrap().clone();
+    pub(crate) fn start(&self) -> Result<()> {
+        let mut cfg = self.cfg.lock().unwrap().clone();
+        let mut meta = Value::Null;
         let p = {
             let mut lock = self.session.lock().unwrap();
             let x = lock.as_mut().ok_or_else(|| anyhow::anyhow!("No session"))?;
@@ -251,6 +341,13 @@ impl App {
             );
             let duration = x.plan["capture_seconds"].as_u64().unwrap();
             x.capture_until = (Instant::now() + Duration::from_secs(duration)).min(x.expires);
+            if !x.guided.is_null() {
+                meta = x.guided.clone();
+                cfg["production"]["guided_rate"] = meta["cap"].clone();
+                cfg["production"]["capture"]["allow"] = json!([x.guided["route"]]);
+                cfg["production"]["sample_percent"] = x.guided["sample_percent"].clone();
+                cfg["production"]["guided"] = json!(true);
+            }
             x.plan = device::plan(
                 &cfg["production"],
                 &x.id,
@@ -259,6 +356,10 @@ impl App {
                         .saturating_duration_since(Instant::now())
                         .as_secs(),
             )?;
+            if !meta.is_null() {
+                ensure!(!self.emergency.load(Ordering::SeqCst), "Emergency stop");
+                crate::readiness::record(&cfg, &x.plan)?;
+            }
             x.cleanup = false;
             x.state = "setting_up".into();
             x.plan.clone()
@@ -266,7 +367,17 @@ impl App {
         let result = if self.demo() {
             Ok(())
         } else {
-            device::Device::new(&cfg["production"])?.setup(&p)
+            device::Device::new(&cfg["production"])?.setup_checked(&p, || {
+                if !meta.is_null() {
+                    crate::readiness::before_attach(&cfg, &meta)?;
+                    ensure!(
+                        !self.emergency.load(Ordering::SeqCst)
+                            && !self.shutting.load(Ordering::SeqCst),
+                        "Emergency stop"
+                    );
+                }
+                Ok(())
+            })
         };
         if result.is_err() {
             let _ = self.stop();
@@ -275,7 +386,14 @@ impl App {
             }
             return result;
         }
-        self.session.lock().unwrap().as_mut().unwrap().state = "capturing".into();
+        let mut lock = self.session.lock().unwrap();
+        let x = lock.as_mut().unwrap();
+        x.state = "capturing".into();
+        if x.cancelled || Instant::now() >= x.capture_until {
+            drop(lock);
+            self.stop()?;
+            anyhow::bail!("Capture stopped");
+        }
         Ok(())
     }
     pub fn stop(&self) -> Result<()> {
@@ -287,17 +405,27 @@ impl App {
                 return Ok(());
             }
             x.state = "stopping".into();
-            x.plan.clone()
+            let mut p = x.plan.clone();
+            p["journal"] = json!(x.guided.is_object());
+            p
         };
         let result = if self.demo() {
             Ok(())
         } else {
-            device::Device::new(&cfg["production"])?.cleanup(&p)
+            (|| -> Result<()> {
+                device::Device::new(&cfg["production"])?.cleanup(&p)?;
+                if p["journal"] == true {
+                    crate::readiness::finish(&cfg, s(&p, "sid")?)?;
+                }
+                Ok(())
+            })()
         };
         let mut lock = self.session.lock().unwrap();
         let x = lock.as_mut().unwrap();
         x.cleanup = result.is_ok();
-        x.state = if x.cleanup {
+        x.state = if x.cleanup && x.vault.closed() {
+            "purged"
+        } else if x.cleanup {
             "ready"
         } else {
             "cleanup_required"
@@ -313,6 +441,32 @@ impl App {
             s.cancelled = true;
         }
     }
+    pub fn meter_capture(&self, bytes: usize) -> Result<()> {
+        let cfg = self.cfg.lock().unwrap();
+        let mut lock = self.session.lock().unwrap();
+        if let Some(x) = lock
+            .as_mut()
+            .filter(|x| x.guided.is_object() && x.state == "capturing")
+        {
+            if x.ingress_window.elapsed() >= Duration::from_secs(1) {
+                x.ingress_window = Instant::now();
+                x.ingress_bytes = 0;
+            }
+            x.ingress_bytes = x.ingress_bytes.saturating_add(bytes as u64);
+            if x.ingress_bytes
+                > cfg["safety"]["max_export_mbps"]
+                    .as_u64()
+                    .unwrap_or(0)
+                    .saturating_mul(125000)
+            {
+                x.cancelled = true;
+                x.capture_until = Instant::now();
+                x.stop_reason = Some("export_limit".into());
+                anyhow::bail!("Capture bandwidth limit");
+            }
+        }
+        Ok(())
+    }
     pub fn ingest(&self, r: &Value, role: &str) -> Result<()> {
         let cfg = self.cfg.lock().unwrap();
         let mut lock = self.session.lock().unwrap();
@@ -322,6 +476,10 @@ impl App {
             "Inactive capture"
         );
         if role == "capture" {
+            let limit = x.guided["max_records"].as_u64().unwrap_or(2000) as usize;
+            if !x.guided.is_null() && x.ids.len() >= limit {
+                return Ok(());
+            }
             ensure!(
                 x.state == "capturing" && Instant::now() < x.capture_until,
                 "Capture ended"
@@ -343,6 +501,13 @@ impl App {
                 anyhow::bail!("Case limit; capture stop requested");
             }
             let case = capture::parse(r, &cfg["production"]["capture"])?;
+            if !x.guided.is_null() {
+                ensure!(
+                    r["decision"] == "allow" || r["decision"] == "block",
+                    "Missing source WAF evidence"
+                );
+                crate::guided::check_case(&case, s(&x.guided, "route")?)?;
+            }
             let cid = id();
             // Reserve a quarter of the vault for replay evidence, receipts and undo metadata.
             let serialized = zeroize::Zeroizing::new(serde_json::to_vec(&case.0)?);
@@ -363,10 +528,12 @@ impl App {
             }
             x.ids.push(cid);
             x.events.insert(event.to_string());
-            if x.ids.len() == 2000 {
+            if x.ids.len() == limit {
                 x.capture_until = Instant::now();
                 x.stop_reason = Some("case_limit".into());
-                x.gaps += 1;
+                if x.guided.is_null() {
+                    x.gaps += 1;
+                }
             }
         } else {
             ensure!(
@@ -388,10 +555,14 @@ impl App {
                     "Missing block support id"
                 );
             }
-            x.vault.put(
-                &format!("evidence:{}:{}", x.phase, s(r, "case_id")?),
-                &r["decision"],
-            )?;
+            let key = format!("evidence:{}:{}", x.phase, s(r, "case_id")?);
+            let first = x.vault.get(&key)?.is_null();
+            let decision = if first {
+                json!({"decision":r["decision"],"violations":violation_codes(r)})
+            } else {
+                json!({"decision":"duplicate"})
+            };
+            x.vault.put(&key, &decision)?;
         }
         Ok(())
     }
@@ -532,6 +703,28 @@ impl App {
                 self.busy.store(false, Ordering::SeqCst);
                 std::thread::sleep(Duration::from_millis(750));
             }
+        }
+    }
+}
+
+#[cfg(test)]
+mod evidence_tests {
+    use super::*;
+    #[test]
+    fn only_complete_catalog_names_are_retained() {
+        assert_eq!(
+            violation_codes(&json!({"violations":"VIOL_URL,VIOL_METHOD"})),
+            json!(["VIOL_METHOD", "VIOL_URL"])
+        );
+        assert_eq!(violation_codes(&json!({"violations":""})), json!([]));
+        for v in [
+            Value::Null,
+            json!("VIOL_SECRET"),
+            json!("VIOL_URL,VIOL_URL"),
+            json!("VIOL_URL,VIOL_METHOD,VIOL_COOKIE_LENGTH,VIOL_FILETYPE,VIOL_JSON_FORMAT"),
+            json!("VIOL_METHOD,private"),
+        ] {
+            assert!(violation_codes(&json!({"violations":v})).is_null());
         }
     }
 }

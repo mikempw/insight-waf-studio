@@ -1,0 +1,46 @@
+{
+  "result": "OBSERVED",
+  "proposalVerified": false,
+  "unchanged": true,
+  "version": "17.5.1.6",
+  "build": "0.0.25",
+  "mode": "verify-merge",
+  "provisioned": [
+    "asm",
+    "ltm"
+  ],
+  "rows": [
+    {
+      "module": "ltm",
+      "index": 0,
+      "sha256": "474bea0a29f9b3848b21c63ebf46b84597ba1a743156a36d7d1ef36438ff5cda",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "irules",
+      "index": 0,
+      "sha256": "b03d5829c09a8e54e7471a5697d0fa5dc2b60f32b4b19aa3579eac9c9f57065c",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "analytics",
+      "index": 0,
+      "sha256": "e2f91297cb8f4652c371b0096832815d47bb4454c688302e055e4bf465778155",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "urldb",
+      "index": 0,
+      "sha256": "20621c3205486d8784a48b605948491483e7badd86c4e90b5f578f48ab4c857a",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    }
+  ]
+}

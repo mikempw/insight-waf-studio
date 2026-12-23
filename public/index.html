@@ -2,23 +2,95 @@
 <html lang="en">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Insight · WAF Policy Studio</title><link rel="stylesheet" href="/studio.css">
+<title>Insight · BIG-IP Studio</title><link rel="stylesheet" href="/studio.css">
 <script type="module" src="/app.mjs"></script>
 </head>
-<body>
+<body class="guidedMode">
 <header><div class="wrap bar">
 <svg viewBox="0 0 36 40" width="32" height="37" aria-hidden="true"><path d="M18 1 34 7v12Q32 32 18 39 4 32 2 19V7Z" fill="#e62540"/><path d="M10 12h16v4H10zm0 7h12v4H10zm3 7h6v4h-6z" fill="white"/></svg>
-<strong>Insight</strong><span class="brand">WAF Policy Studio</span>
-<span class="spacer"></span><span id="status" class="chip">Local editor</span><button id="access">Sign in</button>
+<strong>Insight</strong><span class="brand">BIG-IP Studio</span>
+<span class="spacer"></span><button id="switchView">Advanced tools</button><span id="status" class="chip">Local editor</span><button id="openRehearsals" hidden>Rehearsals</button><button id="openReports" hidden>Audit</button><button id="access">Sign in</button>
 </div></header>
+<p class="wrap bad" id="storageAlert" role="alert" hidden>Studio storage or audit failed. Changes are paused. If capture is active, use Emergency stop and purge and verify cleanup on the controller. Contact the administrator before retrying.</p>
 <nav><div class="wrap bar" id="tabs">
-<button data-tab="editor">Policy builder</button><button data-tab="sources">BIG-IP devices</button><button data-tab="imported">BIG-IP import</button><button data-tab="history">Revisions</button><button data-tab="lab">Replay lab</button><button data-tab="fleet">Distribution</button>
+<button data-tab="work">Policy workspace</button><button data-tab="editor">Quick builder</button><button data-tab="sources">BIG-IP devices</button><button data-tab="imported">BIG-IP import</button><button data-tab="history">Revisions</button><button data-tab="lab">Replay lab</button><button data-tab="fleet">Distribution</button>
 </div></nav>
 <main class="wrap">
 <div id="notice" hidden role="status"></div>
-<section id="editor">
-<div class="heading"><div><small>APPLICATION SECURITY</small><h1>Policy builder</h1></div>
-<div class="actions"><button id="reset">New policy</button><button id="export">Export JSON</button><button class="primary" id="save">Save revision</button></div></div>
+<div id="guideHeader">
+  <ol id="progress" aria-label="Policy wizard progress"></ol>
+  <div class="guideIntro">
+    <small id="stepLabel"></small>
+    <h1 id="stepTitle" tabindex="-1"></h1>
+    <p id="stepHelp"></p>
+    <p id="draftStatus" hidden></p>
+  </div>
+  <div id="resumeCreation" hidden></div>
+</div>
+<section id="guided">
+  <div id="welcome">
+    <button id="configure" class="practice"><span><b>Configure a BIG-IP</b><span>Choose modules, build a change, then plan the dry run, targets and repository.</span></span><span class="pickArrow" aria-hidden="true">→</span></button>
+    <div class="pickGrid">
+      <button id="openVerify" class="pick">
+        <span class="pickIcon"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m4 6 5 5-5 5m7 1h9M3 2h18v20H3z"/></svg></span>
+        <span><b>Verify changes</b><span>Check a bigip.conf, TMSH batch and rollback offline. Optionally validate on a trusted VE.</span></span>
+        <span class="pickArrow" aria-hidden="true">→</span>
+      </button>
+      <button id="chooseNew" class="pick">
+        <span class="pickIcon"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3 3.5 6v6c0 4 4.5 8 8.5 10 4-2 8.5-6 8.5-10V6L12 3Z"/><path d="M12 8v7m-3.5-3.5h7"/></svg></span>
+        <span><b>Create a policy</b><span>Start from a template. No virtual server or replay setup required.</span></span>
+        <span class="pickArrow" aria-hidden="true">→</span>
+      </button>
+      <button id="chooseDevice" class="pick">
+        <span class="pickIcon"><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="7" rx="2"/><rect x="3" y="14" width="18" height="7" rx="2"/><path d="M7 6.5h1m-1 11h1M16 6.5h1m-1 11h1"/></svg></span>
+        <span><b>Manage BIG-IP policies</b><span>Draft, compare or preview policies without changing the connected device.</span></span>
+        <span class="pickArrow" aria-hidden="true">→</span>
+      </button>
+      <button id="chooseTest" class="pick">
+        <span class="pickIcon"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 19V5a2 2 0 0 1 2-2h4l3 3h5a2 2 0 0 1 2 2v2M4 19l3-9h15l-3 9a2 2 0 0 1-2 1H5a1 1 0 0 1-1-1Z"/></svg></span>
+        <span><b>Test a policy change</b><span>Compare two JSON policies with saved traffic or replay a connected draft on a sandbox VE.</span></span>
+        <span class="pickArrow" aria-hidden="true">→</span>
+      </button>
+    </div>
+    <div class="actions startTools">
+      <button id="chooseFile">Open a file</button>
+      <button id="resumeLocal" hidden>Unlock saved draft</button>
+      <button id="forgetLocal" hidden>Remove saved draft</button>
+      <span class="quiet">JSON, XML or an encrypted Studio snapshot</span>
+    </div>
+    <button id="chooseDemo" class="practice"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m10 8 6 4-6 4Z"/></svg><span><b>Try a guided example</b><span>See how changing a JSON limit affects four sample requests. No sign-in required.</span></span><span class="pickArrow" aria-hidden="true">→</span></button>
+    <div class="actions startTools">
+    <button id="cveOpen">CVE review</button>
+    </div>
+    <div class="replayTools">
+    <b>Live traffic testing</b>
+    <p>Optional. Configure these tools only to capture and replay traffic.</p>
+    <div class="actions startTools">
+    <button id="setupStart">Live traffic replay setup</button>
+    <button id="veStart">Set up sandbox VE</button>
+    <button id="checkRecovery">Replay status and recovery</button></div>
+    </div>
+  </div>
+  <div id="guideBody"></div>
+</section>
+<section id="work" hidden>
+<div class="heading"><div><small>DECLARATIVE POLICY · LOCAL COPY</small><h1 id="workTitle">Policy workspace</h1></div>
+<div class="actions"><button id="newDoc">From builder</button><button data-go="sources">From BIG-IP</button><button id="openDoc">Open file</button><input hidden type="file" id="docFile" accept=".json,.xml,.iwaf"><button id="exportDoc" class="primary">Download policy</button></div></div>
+<div class="actions strip"><span id="workSource"></span><span class="spacer"></span><button id="workUndo">Undo</button><button id="workRedo">Redo</button><button id="checkpoint">Save encrypted copy</button><button id="closeDoc">Clear</button></div>
+<div id="workMetrics" class="metrics"></div>
+<div class="workspace">
+<aside class="panel rail"><small>WORKSPACE</small>
+<div id="workNav"></div><hr><small>POLICY FIELDS</small>
+<input id="sectionSearch" type="search" aria-label="Find a section" placeholder="Find a section">
+<div id="sectionList"></div></aside>
+<div class="panel inspector">
+<div id="workPane"></div>
+</div></div>
+<p>Local drafts only. Download or save an encrypted copy before closing. The field index uses BIG-IP 17.1. Verify inherited settings and deployment compatibility on your target release.</p>
+</section>
+<section id="editor" hidden>
+<div class="heading"><div><small>APPLICATION SECURITY</small><h1>Quick builder</h1></div>
+<div class="actions"><button id="reset">New policy</button><button id="toWorkspace">Edit full policy</button><button id="export">Export JSON</button><button class="primary" id="save">Save revision</button></div></div>
 <div class="layout">
 <div class="panel">
 <h2>Policy settings</h2>
@@ -38,32 +110,45 @@
 </aside></div></section>
 <section id="sources" hidden>
 <div class="heading"><div><small>BIG-IP ASM / ADVANCED WAF</small><h1>BIG-IP devices</h1></div>
-<button class="primary" id="addSource">+ Add BIG-IP</button></div>
+</div>
 <div class="source-layout">
 <aside>
 <div class="panel">
 <h2>Saved devices</h2>
 <div id="sourceList"></div>
+<button id="addSource">+ Add BIG-IP</button>
 </div>
-<div class="panel"><h2>Read-only access</h2>
-<p>Connect to discover WAF policies and open a copy in the editor. Edits stay in Studio until you download them.</p>
-<p>Distribution uses a separate target inventory. Replay lab runs synthetic traffic.</p></div>
+<div class="panel"><h2>Connected policies</h2>
+<p>Reading and editing a copy leaves the original unchanged. Inactive policy creation, updates and restores are preview only. Device writes are disabled.</p>
+<p>Distribution uses a separate target inventory. Choose declarative JSON for guided policy editing and local replay.</p></div>
 </aside>
 <div>
 <div class="panel" id="sourceForm">
 <h2 id="sourceTitle">Add BIG-IP</h2>
 <p id="sourceIntro">Use the BIG-IP management interface on HTTPS port 443.</p>
 <fieldset id="sourceFields">
-<div id="sourceDetails">
+<datalist id="approvedHosts"></datalist><div id="sourceDetails">
 <div class="two">
-<label>Management address<input id="sourceHost" autocomplete="off" autocapitalize="none" placeholder="bigip.lab.example" maxlength="260"></label>
+<label>Management address<input id="sourceHost" list="approvedHosts" autocomplete="off" autocapitalize="none" placeholder="bigip.lab.example" maxlength="260"></label>
 <label>Display name (optional)<input id="sourceName" maxlength="80" placeholder="Chicago • Primary"></label>
 </div>
-<details id="sourceTLS"><summary>Private CA or self-signed certificate</summary>
+<details id="sourceTLS"><summary>Advanced trust settings · Private CA or DNS name</summary>
 <p>Select a trusted PEM certificate or CA chain. If you connect by IP and the certificate names a host, enter its DNS name below.</p>
 <label>Trusted certificate (PEM)<input type="file" id="sourceCA" accept=".pem,.crt,.cer"></label>
 <label>Certificate DNS name (optional)<input id="sourceDNS" placeholder="bigip.lab.example" autocapitalize="none"></label>
 </details>
+</div>
+<div class="actions"><button id="sourceProbe">Check connection</button><span>Checks TCP and TLS without signing in.</span></div>
+<div id="sourceProgress" role="status" aria-live="polite" hidden></div>
+<div id="sourceCertificate" hidden>
+<strong id="sourceCertTitle"></strong>
+<p id="sourceCertInfo"></p>
+<b>SHA-256 fingerprint</b>
+<code id="sourceFingerprint"></code>
+<div id="sourceConsent" hidden>
+<p>Compare this fingerprint with the BIG-IP management certificate using a trusted console or administrator record. A match lets Studio trust this exact certificate even if its name or issuer does not match.</p>
+<label><input type="checkbox" id="sourceTrust">I verified the fingerprint. Trust this certificate for this device.</label>
+</div>
 </div>
 <label>BIG-IP authentication<select id="sourceMethod"><option value="login">Local username and password</option><option value="token">iControl REST token</option></select></label>
 <div class="two" id="sourceSignIn">
@@ -78,9 +163,15 @@
 <div class="panel" id="policyPanel" hidden>
 <div class="actions"><h2 id="sourceHeading">WAF policies</h2><span class="spacer"></span><button id="sourceRefresh">Refresh policies</button></div>
 <p id="sourceInfo"></p>
+<div class="actions"><button id="inspectDevice">Check compatibility</button><button hidden id="saveCompatibility">Download redacted report</button></div>
+<p id="deviceCheck" role="status" aria-live="polite"></p>
+<div class="newPolicyBox">
+<div><b id="sourceNewTitle">New policy</b><p id="sourceNewHint"></p></div>
+<button class="primary" id="sourceNew">Create a policy</button>
+</div>
 <div class="two">
 <label>Filter by name or partition<input id="sourceFilter" type="search" placeholder="Search policies"></label>
-<label>Export format<select id="sourceFormat"><option value="xml">XML</option><option value="json">Declarative JSON</option></select></label>
+<label>Export format<select id="sourceFormat"><option value="json">Declarative JSON</option><option value="xml">XML</option></select></label>
 </div>
 <div id="sourceRows"></div>
 <div id="sourcePager" class="bar"><button id="sourcePrev">Previous</button><span id="sourceCount"></span><button id="sourceNext">Next</button></div>
@@ -89,7 +180,7 @@
 </div></div></section>
 <section id="imported" hidden>
 <div class="heading"><div><small>BIG-IP ASM / ADVANCED WAF</small><h1>Edit an exported policy</h1></div>
-<div class="actions"><button id="clear">Clear file</button><button class="primary" id="download" disabled>Download edited copy</button></div></div>
+<div class="actions"><button id="expandImport" disabled>Open in workspace</button><button id="clear">Clear file</button><button class="primary" id="download" disabled>Download edited copy</button></div></div>
 <div class="panel"><div class="actions"><h2>Open a BIG-IP export</h2><span class="spacer"></span><button data-go="sources">Import from device</button></div><p>Choose UTF-8 declarative JSON or readable policy XML up to 16 MiB. For a binary .plc backup, re-export from BIG-IP as XML or JSON.</p>
 <input type="file" id="file" aria-label="Open export" accept=".xml,.json"><p>Edits stay in this tab. Download a copy before closing. External references are preserved without fetching them.</p></div>
 <div id="loaded" hidden><div class="layout"><div class="panel"><h2 id="importName"></h2><p id="stats"></p>
@@ -99,15 +190,51 @@
 <aside><div class="panel"><h2>Change review</h2><p id="count"></p><div id="changes"></div>
 <div class="actions"><button id="undo">Undo all</button><button id="convert" hidden>Open in builder</button></div></div>
 <div class="panel"><h2>Original format retained</h2><p>Only supported fields present in this export appear here. The download preserves unedited content. Verify references and test on an isolated BIG-IP before replacement.</p>
-<p>Full exports remain local. Only exact builder-compatible JSON can be moved into saved revisions and fleet staging.</p></div></aside></div></div>
+<p>Full exports remain local. Open a self-contained declarative JSON file in Policy workspace to review it for staging.</p></div></aside></div></div>
 </section>
 <section id="history" hidden>
 <div class="heading"><div><small>POLICY LIBRARY</small><h1>Revisions</h1></div><button data-go="editor">Open builder</button></div>
 <div class="panel" id="versions"></div>
 </section>
 <section id="lab" hidden>
-<div class="heading"><div><small>INSIGHT REPLAY · RUST 0.7.1</small><h1>Replay lab</h1></div></div>
-<div class="layout"><div class="panel"><h2>Synthetic comparison</h2>
+<div class="heading"><div><small>LOCAL ANALYSIS · OFFLINE</small><h1>Replay lab</h1></div></div>
+<div class="panel" id="liveReplay" hidden>
+<div class="actions"><h2>Replay on a sandbox VE</h2><span class="spacer"></span><button id="veTest">Sandbox setup</button></div>
+<p id="liveNote" role="status"></p><div id="liveBody"></div>
+</div>
+<div class="panel" id="localReplay">
+<div class="actions"><h2>Compare saved traffic</h2><span class="spacer"></span><button id="runExample">Try sample traffic</button></div>
+<p>Replay sanitized requests locally against two declarative policies. Model selected URL, header, query, file type and JSON checks. No network playback, signature evaluation or live BIG-IP verdict.</p>
+<div class="two">
+<div id="policyPair"><label>1 · Policy pair<select id="pair"><option value="draft">Workspace original → current draft</option><option value="files">Two policy files</option></select></label>
+<p id="pairNames"></p>
+<div id="pairFiles" hidden><label>Baseline JSON<input type="file" id="baseFile" accept=".json"></label><label>Candidate JSON<input type="file" id="candidateFile" accept=".json"></label></div>
+</div>
+<div><label>Sanitized traffic file<input type="file" id="trafficFile" accept=".json,.ndjson,.jsonl,.har"></label>
+<p>HAR, JSON array or NDJSON · up to 8 MiB and 2,000 requests. Files stay in this tab. Remove secrets before import.</p></div></div>
+<details><summary>Filters and input format</summary>
+<div class="two"><label>HTTP method<select id="filterVerb"><option value="">All methods</option></select></label>
+<label>Path starts with<input id="filterPrefix" placeholder="/api/orders" maxlength="512" autocomplete="off"></label></div>
+<p>For header rules, include a headers array of name and value pairs. Use an empty array for a confirmed absence. Include original body text for length checks. Unknown or incomplete records remain visible for review.</p>
+<code>{"method":"POST","path":"/api/orders","contentType":"application/json","body":{"items":[1,2]}}</code></details>
+<div class="actions"><button id="practiceTraffic" hidden>Run example requests</button><button id="runTraffic" class="primary">Run local replay</button><button id="clearTraffic">Clear traffic</button><button id="saveReport" disabled>Download report</button></div>
+<p role="status" id="trafficStatus"></p>
+<div id="trafficResults" hidden>
+<div id="trafficMetrics" class="metrics"></div>
+<div id="trafficAnalysis" aria-live="polite"></div>
+<label>Show requests<select id="resultScope"><option value="all">All results</option><option value="changed">Changed only</option><option value="review">Needs review</option></select></label>
+<div class="tableScroll"><table><thead><tr><th>Request</th><th>Baseline</th><th>Candidate</th><th>Change</th></tr></thead><tbody id="trafficRows"></tbody></table></div>
+<div class="actions"><button id="trafficBack">Previous</button><span id="trafficPage"></span><button id="trafficNext">Next</button></div></div>
+</div>
+<div class="panel" id="remoteReplay">
+<div class="actions"><h2>BIG-IP sandbox replay</h2><span class="spacer"></span><button id="sandboxStatus">Check controller</button></div>
+<p>Use a prepared capture on an isolated, licensed VE. The optional Rust controller tests an enforcement mode change and attempts to restore the baseline. It does not receive the workspace policy or local traffic files.</p>
+<p id="sandboxNote" role="status"></p><div id="sandboxSummary"></div>
+<div id="sandboxTools" hidden><div class="two"><label>Candidate enforcement mode<select id="sandboxMode"><option value="blocking">Blocking</option><option value="transparent">Transparent</option></select></label></div>
+<button id="sandboxReview">Review sandbox test</button>
+<div id="sandboxTicket" hidden><pre id="sandboxScope" class="sourceBox"></pre><label>Type the exact session ID to authorize temporary sandbox changes<input id="sandboxConfirm" autocomplete="off"></label>
+<button id="sandboxTest" class="primary" disabled>Run sandbox replay</button></div></div></div>
+<details class="rustDemo"><summary>Advanced · Rust transport self-test and sandbox proposal</summary><div class="layout"><div class="panel"><h2>Synthetic comparison</h2>
 <p>Run three fixtures through the local Rust replay engine. It captures the samples, compares both runs, verifies cleanup and purges retained traffic.</p>
 <label>Candidate behavior<select id="scenario"><option value="baseline">Unchanged behavior</option><option value="block-upload">Block a legitimate upload</option><option value="weaken">Miss an expected block</option><option value="wrong-pool">Route to the wrong backend</option></select></label>
 <button class="primary" id="run">Run comparison</button>
@@ -115,19 +242,145 @@
 <aside><div class="panel"><h2>What this tests</h2><button data-go="sources">Connect to BIG-IP</button><p>Demo decisions are simulated. A pass checks the replay workflow only. Testing your policy requires a separate licensed BIG-IP VE.</p></div>
 <div class="panel"><h2>Sandbox proposal</h2><p>Use the builder’s current mode and one policy hash from the live Replay controller. This patch changes enforcementMode only.</p>
 <label>Revision hashes<textarea rows="3" id="hashes" placeholder="Paste the snapshots JSON"></textarea></label>
-<button id="patch">Export mode patch</button></div></aside></div>
+<button id="patch">Export mode patch</button></div></aside></div></details>
 </section>
 <section id="fleet" hidden>
 <div class="heading"><div><small>REVIEW &amp; STAGE</small><h1>Distribution</h1></div></div>
 <div class="layout"><div><div class="panel"><h2>Target devices</h2><button data-go="sources">Manage BIG-IP connections</button><p id="fleetMode"></p>
-<label>Saved revision<select id="revision"></select></label><div id="devices"></div>
-<button id="plan" class="primary">Review plan</button></div>
+<label>Policy to stage<select id="revision"></select></label><div id="devices"></div>
+<p>Reviewing a workspace draft sends its JSON to your Studio service for preflight checks. Only the name, hashes and staging activity are retained for that draft.</p><button id="plan" class="primary">Review plan</button></div>
 <div class="panel"><h2>Activity</h2><div id="activity"></div></div></div>
-<aside><div class="panel"><h2>Staging plan</h2><p id="hint">Select a saved revision and at least one device. No virtual server will be changed.</p>
+<aside><div class="panel"><h2>Staging plan</h2><p id="hint">Select a policy and at least one device. No virtual server will be changed.</p>
 <div id="review" hidden><p id="targetSummary"></p><pre id="payload"></pre><label>Type the staged policy name<input id="confirm" autocomplete="off"></label><button id="stage" disabled>Confirm staging</button></div>
 </div></aside></div>
 </section>
-</main>
-<dialog id="login"><h2>Sign in to Studio</h2><p>Use the temporary operator token shown in the Studio logs, or the configured token file. Your Studio session survives refreshes in this tab for up to eight hours. Enter BIG-IP credentials on the next screen.</p><label>Operator token<input type="password" id="token" autocomplete="off"></label><p id="authError"></p>
+<dialog id="cveDialog" aria-labelledby="cveTitle">
+  <div class="actions"><h2 id="cveTitle">Application CVE review</h2><span class="spacer"></span><button id="cveClose">Close</button></div>
+  <p id="cveMode"></p>
+  <div id="cveAdmin" hidden><div class="actions">
+    <button id="cveScan">Import scan</button><button id="cveTemplate">Download scan template</button>
+    <button id="cveFeed">Import NVD JSON</button>
+    <details id="referenceOptions"><summary>Signature references</summary>
+      <p>Optional administrator mappings supplement exact BIG-IP references. Use reviewed F5 sources. Replacing the list affects all users.</p>
+      <div class="actions"><button id="mapTemplate">Download template</button><button id="mapImport">Replace references</button><button id="mapClear">Clear references</button></div>
+    </details>
+    <input hidden id="cveFile" type="file" accept=".json">
+  </div></div>
+  <div id="coveragePanel" hidden>
+    <h3>BIG-IP signature coverage</h3>
+    <p id="coverageHint"></p>
+    <div class="actions">
+      <label>Application and deployment<select id="coverageTarget"></select></label>
+      <button class="primary" id="coverageRun">Check signatures</button>
+      <button id="coverageExport" hidden>Download evidence</button>
+    </div>
+    <p id="coverageSummary" role="status"></p>
+  </div>
+  <p id="cveStatus" role="status"></p>
+  <div class="actions"><label>Application or CVE<input id="cveQuery" type="search"></label>
+  <label>Show<select id="cveFilter"><option value="all">All findings</option><option value="active">Open or reopened</option><option value="kev">Known exploited</option><option value="review">Recheck</option><option value="fixed">Reported fixed</option></select></label>
+  <button id="cveRefresh">Refresh view</button><button id="cveExport">Export results</button></div>
+  <p id="cveSummary"></p><div id="cveRows"></div>
+  <div class="actions"><button id="cvePrev">Previous</button><button id="cveNext">Next</button></div>
+  <p class="quiet">This product uses data from the NVD API but is not endorsed or certified by the NVD. Fix status comes from imported reports. A WAF verdict cannot close a finding.</p>
+</dialog>
+<dialog id="setupDialog" aria-labelledby="setupTitle">
+  <div class="actions"><small id="setupStep"></small><span class="spacer"></span><button id="setupClose">Close</button></div>
+  <h2 id="setupTitle" tabindex="-1"></h2><div id="setupBody"></div>
+  <p class="bad" id="setupError" role="alert"></p><div class="actions" id="setupActions"></div>
+</dialog>
+<div id="guideActions" class="actions"></div></main><dialog id="workDialog"><form id="workForm" method="dialog"><h2 id="dialogTitle"></h2><div id="dialogBody"></div><p class="bad" role="alert" id="dialogError"></p><div class="actions"><button id="cancelWork" type="button">Cancel</button><button id="applyWork" class="primary">Save changes</button></div></form></dialog>
+<dialog id="veSetup" aria-labelledby="veTitle">
+  <small>REPLAY LAB · SANDBOX ONLY</small>
+  <h2 id="veTitle">Set up sandbox VE</h2>
+  <p id="veNote" role="status"></p>
+  <div id="vePlan"></div>
+  <div id="veApproval" hidden>
+    <label><span id="vePrompt"></span><input id="veConfirm" autocomplete="off" autocapitalize="none" spellcheck="false"></label>
+    <p class="quiet">Confirmation expires in two minutes. Closing this window leaves any submitted operation running.</p>
+  </div>
+  <div class="actions"><button id="veClose">Return to wizard</button><span class="spacer"></span><button id="veRefresh">Check again</button><button class="primary" id="veApply" hidden disabled>Create sandbox</button></div>
+</dialog>
+<dialog id="rehearsalInbox" aria-labelledby="rehearsalTitle">
+<div class="actions"><h2 id="rehearsalTitle">Rehearsal inbox</h2><span class="spacer"></span><button id="refreshRehearsals">Refresh</button><button id="closeRehearsals">Close</button></div>
+<p>Approval covers one isolated lab rehearsal. It cannot authorize production deployment.</p>
+<p id="rehearsalStatus" role="status"></p>
+<div id="rehearsalItems"></div>
+</dialog>
+<dialog id="reports" aria-labelledby="auditTitle">
+<div class="actions"><h2 id="auditTitle">Audit and reports</h2><span class="spacer"></span><button id="auditClose">Close</button></div>
+<p>Counts include all matching events. Each request can have a start and an outcome. Queued operations still require controller verification.</p>
+<div class="actions">
+<label>Period<select id="auditDays"><option value="1">24 hours</option><option value="7" selected>7 days</option><option value="30">30 days</option><option value="90">90 days</option><option value="0">All time</option></select></label>
+<label>Account<input id="auditActor" maxlength="128" placeholder="All accounts"></label>
+<label>Outcome<select id="auditStatus"><option value="">All outcomes</option><option>started</option><option>success</option><option>queued</option><option>blocked</option><option>denied</option><option>failed</option><option>partial</option></select></label>
+<button class="primary" id="auditFilter">Apply filters</button></div>
+<p id="auditNote" role="status"></p><div id="auditCounts" class="metrics"></div>
+<div class="tableScroll"><table><thead><tr><th>Event</th><th>Time</th><th>Account</th><th>Action</th><th>Outcome</th></tr></thead><tbody id="auditRows"></tbody></table></div>
+<div class="actions"><button id="auditBack">Newer</button><button id="auditNext">Older</button><span class="spacer"></span><button id="auditJson">Save page as JSON</button><button id="auditCsv">Save page as CSV</button></div>
+</dialog>
+<dialog id="login"><h2>Sign in to Studio</h2><p id="loginHint">Enter the Studio operator token from your configured token file or the Studio logs. BIG-IP credentials belong on the device screen.</p><details id="labLogin"><summary>Where do I find my Studio token?</summary><p>For the default Docker setup, run this from your Studio folder and copy the most recent temporary token.</p><code>sudo docker compose logs --tail=20 studio</code><p>Keep this token private. A restart changes the temporary token.</p></details><label id="tokenPrompt"><span id="tokenLabel">Operator token</span><input type="password" id="token" autocomplete="off"></label><p id="authError"></p>
 <div class="actions"><button id="close">Cancel</button><button id="connect" class="primary">Sign in</button></div></dialog>
+<dialog id="changeFlow" aria-labelledby="flowHeading">
+  <div class="bar"><small>CONFIGURE A BIG-IP</small><button id="flowClose">Back to Studio</button></div>
+  <div id="flowSteps"></div><h2 id="flowHeading" tabindex="-1"></h2>
+  <div id="flowContent"></div><p id="flowError" role="alert"></p><div class="actions" id="flowButtons"></div>
+</dialog>
+<dialog id="verifyDialog" aria-labelledby="verifyTitle">
+  <div class="bar"><div><small>BIG-IP STUDIO &nbsp; / &nbsp; RC.31</small><h2 id="verifyTitle">Change verification</h2></div>
+    <button class="spacer" id="verifyClose">Back to Studio</button></div>
+  <div class="vbody">
+    <div class="vmain">
+      <div class="actions vnav" aria-label="Review sections">
+        <button data-v="vConfig">Configuration</button><button data-v="vPolicy">WAF policy</button>
+        <button data-v="vUndo">Rollback</button><button data-v="vReview">Review</button><button data-v="vLab">Trusted VE</button><button data-v="vQualification">Qualification</button>
+      </div>
+      <div id="vQualification" hidden></div>
+      <div id="vConfig">
+        <h3>TMSH transaction</h3><p>Load a local bigip.conf and paste the whole batch. Checks run in this browser.</p>
+        <label>Configuration file<input id="vFile" type="file"></label>
+        <div class="actions"><span id="vBaseline">No baseline selected</span><button id="vSample">Try example</button></div>
+        <div id="vSuggestion" hidden><label>Existing lab pool<select id="vPool"></select></label><button id="vPropose">Draft monitor test</button><p>Drafts a single change to the HTTP monitor. If that is already set, try TCP. Review the generated inverse before validation. Nothing is sent automatically.</p></div>
+        <label>Proposed commands<textarea id="vBatch" rows="9" spellcheck="false" autocapitalize="off" autocomplete="off" placeholder="modify ltm pool /Common/blue monitor /Common/http"></textarea></label>
+        <div class="actions"><button id="vClear">Clear configuration</button><span>Kept in this tab until cleared or reloaded.</span></div>
+      </div>
+      <div id="vPolicy" hidden>
+        <h3>Current policy draft</h3><p id="vPolicyName"></p>
+        <p>Use the Studio editor to change settings. Return through Review to check this exact draft. No virtual server is required.</p>
+        <details><summary>Proposed JSON</summary><pre id="vJSON"></pre></details>
+        <button id="vReturn">Return to editor</button>
+      </div>
+      <div id="vUndo" hidden>
+        <h3>Required rollback</h3><p id="vReverse"></p><pre id="vScript"></pre>
+        <button id="vSaveUndo" disabled>Save verified reverse commands</button>
+        <h3>Policy recovery</h3><p id="vCheckpoint"></p>
+        <button id="vSavePolicy" disabled>Save original policy JSON</button>
+        <p>Protect both downloads as sensitive configuration. A local restoration check cannot prove recovery on a live appliance.</p>
+      </div>
+      <div id="vReview" hidden>
+        <h3>Change review</h3><div id="vItems"></div>
+        <button id="vSave" disabled>Download review JSON</button><p>Contains configuration details. Store securely.</p>
+      </div>
+      <div id="vLab" hidden>
+        <h3>Optional validation on a trusted VE</h3>
+        <p>Use only a disposable standalone LTM lab with a snapshot. The WSL launcher pins one address from your verified host file. Inspection checks the build, opens and discards an empty transaction, and reads nodes, pools and virtual servers. It replaces the local baseline and keeps your proposed batch for a fresh offline check.</p>
+        <button id="vInspect">Inspect pinned VE</button>
+        <p id="vProfile" role="status"></p>
+        <div id="vSendBox" hidden>
+          <p>The VE validates the batch, then validates it again with the generated inverse appended. Both transactions are discarded. WAF and risk checks stay local. No apply or save. The device may log the commands.</p>
+          <pre id="vPayload"></pre>
+          <label>Confirm the isolated lab by typing its IP<input id="vIP" autocomplete="off" spellcheck="false"></label>
+          <button id="vSend" disabled>Validate transaction only</button>
+        </div>
+        <p id="vResult" role="status"></p>
+      </div>
+    </div>
+    <aside><small>VERIFICATION</small><h3 id="vState" aria-live="polite">Ready for input</h3>
+      <div>TMSH <b id="vTx"></b></div><div>WAF policy <b id="vWaf"></b></div>
+      <div>Rollback <b id="vBack"></b></div><div>Risk <b id="vRisk"></b></div><div>Trusted VE <b id="vNative"></b></div>
+      <button class="primary" id="vRun">Verify offline</button>
+      <p>Strict coverage and rollback are required. A pass covers modeled behavior only.</p>
+    </aside>
+  </div>
+</dialog>
 </body></html>

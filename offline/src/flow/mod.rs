@@ -1,0 +1,464 @@
+// Pure, read-only simulation on the exact graph used by the verifier.
+// No sockets, DNS, Tcl, packet replay or modeled health checks.
+mod listener;
+mod policy;
+pub(crate) mod resilience;
+mod suite;
+pub(super) const SUITE_LIMIT: usize = 8 * 1024 * 1024;
+pub(super) enum Probe {
+    One(Request),
+    Many(suite::Suite),
+}
+impl Probe {
+    pub fn parse(one: Option<&str>, many: Option<&str>) -> Result<Option<Self>, Value> {
+        match (one, many) {
+            (None, None) => Ok(None),
+            (Some(s), None) => Request::parse(s)
+                .map(|q| Some(Self::One(q)))
+                .map_err(|e| error("flow", 0, e)),
+            (None, Some(s)) => suite::parse(s).map(|cases| Some(Self::Many(cases))),
+            _ => Err(error(
+                "suite",
+                0,
+                "Choose one request or a regression suite.",
+            )),
+        }
+    }
+    pub fn attach(
+        &self,
+        report: &mut Value,
+        base: &Db,
+        state: &Db,
+        valid: bool,
+        restored: Option<&Db>,
+    ) {
+        match self {
+            Self::One(q) => attach(
+                report,
+                base,
+                state,
+                q,
+                valid,
+                restored.map(|db| trace(db, q)),
+            ),
+            Self::Many(cases) => suite::evaluate(report, base, state, cases, valid, restored),
+        }
+    }
+}
+
+use super::*;
+use std::net::IpAddr;
+
+pub(super) struct Request {
+    src: IpAddr,
+    dst: IpAddr,
+    rd: u16,
+    port: u16,
+    protocol: String,
+    hostname: String,
+    uri: String,
+    vlan: String,
+}
+impl Request {
+    pub fn parse(raw: &str) -> Result<Self, &'static str> {
+        if raw.len() > 16384 {
+            return Err("Flow input exceeds 16 KiB.");
+        }
+        let doc = serde_json::from_str::<unique::Unique>(raw.trim_start_matches('\u{feff}'))
+            .map_err(|_| "Supply a valid JSON flow with unique keys.")?
+            .0;
+        let map = doc.as_object().ok_or("Expected a JSON request object.")?;
+        if map.keys().any(|k| {
+            !matches!(
+                k.as_str(),
+                "source" | "destination" | "port" | "protocol" | "hostname" | "uri" | "vlan"
+            )
+        }) {
+            return Err("Unknown flow field. Use source, destination, port, protocol, hostname, uri and vlan.");
+        }
+        let string = |k: &str| {
+            map.get(k).map_or(Ok(""), |s| {
+                s.as_str()
+                    .ok_or("Flow values other than port must be strings.")
+            })
+        };
+        let address = |s: &str| {
+            let (a, d) = s.split_once('%').unwrap_or((s, "0"));
+            if !d.bytes().all(|c| c.is_ascii_digit()) {
+                return None;
+            }
+            Some((a.parse::<IpAddr>().ok()?, d.parse::<u16>().ok()?))
+        };
+        let (src, srd) = address(string("source")?)
+            .ok_or("Enter a literal source IP, optionally followed by % and a route domain.")?;
+        let (dst, rd) = address(string("destination")?).ok_or(
+            "Enter a literal destination IP, optionally followed by % and a route domain.",
+        )?;
+        if src.is_ipv4() != dst.is_ipv4()
+            || srd != rd
+            || src.is_unspecified()
+            || dst.is_unspecified()
+        {
+            return Err("Use two specific IPs of the same family and route domain. Include %N on both for a nonzero domain.");
+        }
+        let port = doc["port"]
+            .as_u64()
+            .filter(|p| (1..=65535).contains(p))
+            .ok_or("Enter an integer destination port from 1 to 65535.")? as u16;
+        let protocol = string("protocol")?.to_ascii_lowercase();
+        if !matches!(protocol.as_str(), "tcp" | "udp" | "sctp") {
+            return Err("Choose TCP, UDP or SCTP.");
+        }
+        let vlan = string("vlan")?.to_owned();
+        if !vlan.is_empty() && !checks::absolute(&vlan) {
+            return Err("Supply a full VLAN path such as /Common/frontend.");
+        }
+        let hostname = string("hostname")?.to_owned();
+        if hostname.len() > 253
+            || hostname.ends_with("..")
+            || (!hostname.is_empty()
+                && hostname.trim_end_matches('.').split('.').any(|s| {
+                    s.is_empty()
+                        || s.len() > 63
+                        || s.starts_with('-')
+                        || s.ends_with('-')
+                        || !s.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-')
+                }))
+        {
+            return Err("Enter the hostname without a scheme, port or path.");
+        }
+        let uri = string("uri")?.to_owned();
+        if uri.len() > 4096
+            || (!uri.is_empty()
+                && (!uri.starts_with('/')
+                    || uri.contains('#')
+                    || uri.bytes().any(|b| b <= 32 || b == 127)))
+        {
+            return Err(
+                "Enter a URI beginning with / up to 4096 bytes, without spaces or a fragment.",
+            );
+        }
+        if protocol != "tcp" && (!uri.is_empty() || !hostname.is_empty()) {
+            return Err("Clear HTTP fields for UDP or SCTP.");
+        }
+        Ok(Self {
+            src,
+            dst,
+            rd,
+            port,
+            protocol,
+            hostname,
+            uri,
+            vlan,
+        })
+    }
+}
+fn val<'a>(o: &Obj<'a>, k: &str) -> Option<&'a str> {
+    o.fields.get(k)?.val()
+}
+fn list<'a, 'b>(o: &'b Obj<'a>, k: &str) -> &'b [Tok<'a>] {
+    o.fields.get(k).and_then(Field::list).unwrap_or_default()
+}
+fn names(o: &Obj, k: &str) -> Value {
+    json!(checks::pairs(list(o, k))
+        .map(|(n, _)| n.word)
+        .take(64)
+        .collect::<Vec<_>>())
+}
+fn warn(r: &mut Value, msg: &str) {
+    let a = r["warnings"].as_array_mut().unwrap();
+    if a.len() < 24 && !a.iter().any(|x| x == msg) {
+        a.push(json!(msg))
+    }
+}
+fn translation(db: &Db, v: &Obj, r: &mut Value, standalone: bool) {
+    let args = list(v, "source-address-translation");
+    let (f, dup) = fields(args, v.source);
+    let mut mode = f.get("type").and_then(Field::val).unwrap_or("none");
+    if v.fields.contains_key("source-address-translation")
+        && (dup || !f.contains_key("type") || !matches!(mode, "snat" | "automap" | "none"))
+    {
+        warn(r, "Source translation is unclear.");
+        mode = "unknown";
+    }
+    let mut snat = json!({"type":mode});
+    if mode == "snat" {
+        let name = f.get("pool").and_then(Field::val).unwrap_or("");
+        snat["pool"] = json!(name);
+        if let Some(p) = db.get(&format!("ltm snatpool {name}")) {
+            snat["addresses"] = names(p, "members");
+            if list(p, "members").is_empty() {
+                warn(r, "No SNAT pool addresses were found.")
+            }
+            if list(p, "members").len() > 64 {
+                warn(r, "Only the first 64 SNAT addresses are shown.")
+            }
+        } else {
+            warn(r, "Cannot resolve the SNAT pool.")
+        }
+    }
+    if mode == "none" && standalone {
+        warn(
+            r,
+            "Standalone SNAT selection is outside this listener trace.",
+        )
+    }
+    r["snat"] = snat;
+    r["persistence"] = names(v, "persist");
+    r["default_persistence"] = json!(checks::pairs(list(v, "persist"))
+        .find(|(_, opts)| opts
+            .unwrap_or_default()
+            .windows(2)
+            .any(|w| w[0].word == "default" && w[1].word == "yes"))
+        .map(|(name, _)| name.word));
+    r["fallback_persistence"] = json!(val(v, "fallback-persistence").filter(|s| *s != "none"));
+    r["translate_address"] = json!(val(v, "translate-address") != Some("disabled"));
+    r["translate_port"] = json!(val(v, "translate-port") != Some("disabled"));
+}
+fn backends(db: &Db, p: &Obj, q: &Request, r: &mut Value) {
+    let mut choices = vec![];
+    let mut count = 0;
+    let mut possible = 0;
+    for (member, b) in checks::pairs(list(p, "members")) {
+        count += 1;
+        if count > 128 {
+            warn(
+                r,
+                "Pool has more than 128 members. Further candidates omitted.",
+            );
+            continue;
+        }
+        let Ok((node, port)) = checks::endpoint(member.word) else {
+            warn(r, "A pool member endpoint could not be parsed.");
+            continue;
+        };
+        let (opts, dup) = fields(b.unwrap_or_default(), p.source);
+        let parent = db.get(&format!("ltm node {node}"));
+        let get = |k: &str| opts.get(k).and_then(Field::val);
+        let addr = get("address")
+            .or_else(|| parent.and_then(|o| val(o, "address")))
+            .unwrap_or_else(|| node.rsplit('/').next().unwrap());
+        let valid = listeners::ip(addr).is_some_and(|(a, _)| !a.is_unspecified());
+        if !valid || dup {
+            warn(r, "A member address or its settings could not be resolved.")
+        }
+        let disabled =
+            |s: Option<&str>| matches!(s, Some("user-disabled" | "user-down" | "disabled"));
+        let off = disabled(get("session"))
+            || disabled(get("state"))
+            || parent.is_some_and(|o| {
+                o.fields.contains_key("disabled")
+                    || disabled(val(o, "session"))
+                    || disabled(val(o, "state"))
+            });
+        if !off {
+            possible += 1
+        }
+        let target = if r["translate_address"] == false {
+            json!(q.dst)
+        } else if valid {
+            json!(addr)
+        } else {
+            Value::Null
+        };
+        let service = if port == 0 || r["translate_port"] == false {
+            q.port
+        } else {
+            port
+        };
+        choices.push(
+            json!({"member":member.word,"address":target,"port":service,"admin_disabled":off}),
+        );
+    }
+    r["member_count"] = json!(count);
+    r["members"] = json!(choices);
+    r["load_balancing"] = json!(val(p, "load-balancing-mode").unwrap_or("round-robin"));
+    if count == 0 {
+        r["outcome"] = json!("EMPTY_POOL");
+        warn(r, "The configured pool has no listed members.")
+    } else if possible == 0 && count <= 128 {
+        r["outcome"] = json!("NO_CANDIDATES");
+        warn(
+            r,
+            "No administratively enabled member was resolved for a new connection.",
+        )
+    }
+}
+fn trace(db: &Db, q: &Request) -> Value {
+    trace_with(
+        db,
+        q,
+        db.values().filter(|o| o.kind == "ltm virtual"),
+        db.values().any(|o| o.kind == "ltm snat"),
+    )
+}
+fn trace_with<'a, 'b: 'a>(
+    db: &Db,
+    q: &Request,
+    listeners: impl Iterator<Item = &'a Obj<'b>>,
+    standalone: bool,
+) -> Value {
+    let mut r = json!({"outcome":"NO_MATCH","virtual":null,"pool":null,"members":[],"warnings":[],"rules_checked":[]});
+    let Some(v) = listener::select(db, q, &mut r, listeners) else {
+        return r;
+    };
+    let address_disabled = val(v, "destination")
+        .and_then(|d| checks::endpoint(d).ok())
+        .and_then(|(host, _)| db.get(&format!("ltm virtual-address {host}")))
+        .and_then(|a| a.fields.get("<body>"))
+        .is_some_and(|b| {
+            b.args
+                .windows(2)
+                .any(|w| w[0].word == "enabled" && matches!(w[1].word, "no" | "false" | "disabled"))
+        });
+    if v.fields.contains_key("disabled") || address_disabled {
+        r["outcome"] = json!("DISABLED");
+        warn(
+            &mut r,
+            "The best matching listener or virtual address is disabled. Runtime fallback was not assumed.",
+        );
+        return r;
+    }
+    if ["rate-limit", "connection-limit"]
+        .iter()
+        .any(|k| val(v, k).is_some_and(|v| v != "0"))
+    {
+        warn(
+            &mut r,
+            "Listener admission depends on live connection and rate counters. The configured path does not predict admission.",
+        );
+    }
+    r["profiles"] = names(v, "profiles");
+    r["irules"] = names(v, "rules");
+    if !list(v, "rules").is_empty() {
+        warn(
+            &mut r,
+            "Attached iRules can override this configured path. Tcl was not executed.",
+        )
+    }
+    if ["profiles", "rules", "persist"]
+        .iter()
+        .any(|k| list(v, k).len() > 64)
+    {
+        warn(&mut r, "Some attachment details may be omitted.")
+    }
+    if v.fields.contains_key("reject") {
+        r["outcome"] = json!("REJECT");
+        return r;
+    }
+    translation(db, v, &mut r, standalone);
+    if let Some(kind) = ["ip-forward", "l2-forward", "dhcp-relay"]
+        .iter()
+        .find(|k| v.fields.contains_key(**k))
+    {
+        r["outcome"] = json!("FORWARD");
+        r["mode"] = json!(kind);
+        warn(
+            &mut r,
+            "Forwarding requires the runtime routing or switching table.",
+        );
+        return r;
+    }
+    r["default_pool"] = json!(val(v, "pool").filter(|s| *s != "none"));
+    match policy::route(db, v, q, &mut r) {
+        Ok(Some(name)) => {
+            r["pool"] = json!(name);
+            if let Some(p) = db.get(&format!("ltm pool {name}")) {
+                r["outcome"] = json!("POOL");
+                backends(db, p, q, &mut r);
+            } else {
+                r["outcome"] = json!("UNRESOLVED_POOL");
+                warn(
+                    &mut r,
+                    "The selected pool was not found in the supplied files.",
+                )
+            }
+        }
+        Ok(None) => {
+            r["outcome"] = json!("NO_POOL");
+            warn(
+                &mut r,
+                "No static pool was selected. Check dynamic routing and local responses.",
+            )
+        }
+        Err(msg) => {
+            r["outcome"] = json!("UNRESOLVED_POLICY");
+            warn(&mut r, msg)
+        }
+    }
+    r
+}
+
+const STEPS: &[&str] = &[
+    "outcome",
+    "virtual",
+    "match",
+    "mode",
+    "profiles",
+    "irules",
+    "policy",
+    "rule",
+    "pool",
+    "load_balancing",
+    "members",
+    "member_count",
+    "snat",
+    "translate_address",
+    "translate_port",
+    "persistence",
+    "fallback_persistence",
+    "default_persistence",
+];
+fn diff(a: &Value, b: &Value) -> Vec<&'static str> {
+    STEPS.iter().copied().filter(|k| a[*k] != b[*k]).collect()
+}
+pub(super) fn attach(
+    report: &mut Value,
+    base: &Db,
+    state: &Db,
+    q: &Request,
+    valid: bool,
+    restored: Option<Value>,
+) {
+    let before = trace(base, q);
+    let audit = report["mode"] == "audit";
+    let after = (valid && !audit).then(|| trace(state, q));
+    let changes = after
+        .as_ref()
+        .map(|after| diff(&before, after))
+        .unwrap_or_default();
+    let unclear = |v: &Value| v["warnings"].as_array().is_some_and(|a| !a.is_empty());
+    let uncertain = unclear(&before) || after.as_ref().is_some_and(unclear);
+    let pool_changed = after.as_ref().map(|a| a["pool"] != before["pool"]);
+    let status = if audit {
+        "BASELINE"
+    } else if !valid {
+        "NOT_RUN"
+    } else if uncertain {
+        "INDETERMINATE"
+    } else if changes.is_empty() {
+        "UNCHANGED"
+    } else {
+        "CHANGED"
+    };
+    let risk = after.as_ref().unwrap_or(&before);
+    let review = uncertain || matches!(risk["outcome"].as_str(), Some("REJECT" | "NO_MATCH"));
+    // Preserve the independent configuration verdict. A request is a diagnostic,
+    // and a deliberate reject or change can be exactly what the user intended.
+    let mut result = json!({"status":status,"review":review,"changed_fields":changes,"pool_changed":pool_changed,"before":before,"after":after,
+        "request":{"source":q.src,"destination":q.dst,"route_domain":q.rd,"port":q.port,"protocol":q.protocol,"vlan":q.vlan,"hostname":q.hostname,"path":q.uri.split('?').next(),"query_supplied":q.uri.contains('?')},
+        "scope":"Configured new-connection path only. No packets sent. Live health, persistence records, TLS, iRules, and individual member selection are not simulated."});
+    if let Some(back) = restored {
+        let matches = diff(&result["before"], &back).is_empty()
+            && result["before"]["warnings"] == back["warnings"]
+            && result["before"]["top_candidates"] == back["top_candidates"];
+        result["rollback"] = json!({"matches_modeled_path":matches,"trace":back});
+    }
+    report["flow"] = result;
+    if valid && review && report["status"] == "PASS" {
+        report["configuration_status"] = json!("PASS");
+        report["status"] = json!("REVIEW");
+        report["finding_count"] = json!(report["finding_count"].as_u64().unwrap_or(0) + 1);
+        report["findings"].as_array_mut().unwrap().push(json!({"code":"FLOW_REVIEW","level":"REVIEW","line":0,"object":"","source":"flow","message":"Review the request trace for missing routes, rejection or unresolved decisions. The separate configuration checks passed."}));
+    }
+}

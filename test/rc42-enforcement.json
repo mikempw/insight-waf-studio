@@ -1,0 +1,54 @@
+{
+  "result": "INSPECTED",
+  "mode": 4,
+  "samples": [
+    {
+      "phase": "before",
+      "dns": 8,
+      "allowed": 3,
+      "restricted": 3,
+      "blocked": 1,
+      "originGet": 6,
+      "originBad": 0
+    },
+    {
+      "phase": "staged",
+      "dns": 8,
+      "allowed": 3,
+      "restricted": 3,
+      "blocked": 1,
+      "originGet": 6,
+      "originBad": 0
+    },
+    {
+      "phase": "enforced",
+      "dns": 8,
+      "allowed": 3,
+      "restricted": 0,
+      "blocked": 1,
+      "originGet": 3,
+      "originBad": 0
+    },
+    {
+      "phase": "after",
+      "dns": 8,
+      "allowed": 3,
+      "restricted": 3,
+      "blocked": 1,
+      "originGet": 6,
+      "originBad": 0
+    }
+  ],
+  "restored": true,
+  "stages": 20,
+  "validated": true,
+  "proposalVerified": false,
+  "version": "17.5.1.6",
+  "build": "0.0.25",
+  "provisioned": [
+    "afm",
+    "asm",
+    "gtm",
+    "ltm"
+  ]
+}

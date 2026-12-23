@@ -1,0 +1,24 @@
+[
+  {
+    "result": "OBSERVED",
+    "version": "17.5.1.6",
+    "build": "0.0.25",
+    "modules": "asm,ltm",
+    "outcome": "VALIDATED_ONLY",
+    "checks": 6,
+    "unchanged": true,
+    "rollbackVerified": false,
+    "deploymentEnabled": false
+  },
+  {
+    "result": "OBSERVED",
+    "version": "17.5.1.6",
+    "build": "0.0.25",
+    "modules": "apm,ltm",
+    "outcome": "VALIDATED_ONLY",
+    "checks": 6,
+    "unchanged": true,
+    "rollbackVerified": false,
+    "deploymentEnabled": false
+  }
+]

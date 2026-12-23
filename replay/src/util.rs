@@ -85,3 +85,62 @@ pub fn marker(path: &str, metadata: &Value) -> Result<()> {
 pub fn no_body_error() -> Value {
     json!({"error":"Operation failed; inspect metadata status. Upstream content is never returned."})
 }
+
+// Read manager-mounted credentials without persisting them in configuration or logs.
+pub fn credential(name: &str) -> Result<String> {
+    ensure!(
+        !name.is_empty()
+            && name.len() <= 128
+            && name.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_'),
+        "Invalid credential variable"
+    );
+    let file = std::env::var_os(format!("{name}_FILE"));
+    let plain = std::env::var_os(name);
+    let mut value = match (file, plain) {
+        (Some(path), None) => {
+            use std::io::Read;
+            let path = std::path::PathBuf::from(path);
+            ensure!(path.is_absolute(), "Use an absolute credential file path");
+            let mut value = String::new();
+            std::fs::File::open(path)?
+                .take(4098)
+                .read_to_string(&mut value)?;
+            value
+        }
+        (None, Some(secret)) => secret
+            .into_string()
+            .map_err(|_| anyhow::anyhow!("Invalid credential encoding"))?,
+        _ => anyhow::bail!("Configure exactly one credential source"),
+    };
+    let len = value.trim_end_matches(['\n', '\r']).len();
+    value.truncate(len);
+    ensure!(
+        !value.is_empty() && value.len() <= 4096 && value.bytes().all(|b| b.is_ascii_graphic()),
+        "Invalid token file or value"
+    );
+    Ok(value)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn credential_rotation_and_conflict() {
+        let path = std::env::temp_dir().join(id());
+        let key = "INSIGHT_TEST_FILE_CREDENTIAL";
+        let file = format!("{key}_FILE");
+        std::env::set_var(&file, &path);
+        assert!(credential(key).is_err());
+        std::fs::write(&path, "first\n").unwrap();
+        assert_eq!(credential(key).unwrap(), "first");
+        std::fs::write(&path, "next\r\n").unwrap();
+        assert_eq!(credential(key).unwrap(), "next");
+        std::env::set_var(key, "ambiguous");
+        assert!(credential(key).is_err());
+        std::env::remove_var(key);
+        std::fs::write(&path, "bad\nvalue").unwrap();
+        assert!(credential(key).is_err());
+        std::env::remove_var(&file);
+        std::fs::remove_file(path).unwrap();
+    }
+}

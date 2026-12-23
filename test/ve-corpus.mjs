@@ -1,0 +1,307 @@
+import {platform as matrixplatform,platformPin} from './rc40-platform.mjs';
+import {apm38 as matrixapm38,apm38Pin} from './rc38-apm.mjs';
+import {cross as matrixcross,crossPin} from './rc36-cross.mjs';
+import {afm35 as matrixafm35,afm35Pin} from './rc35-afm.mjs';
+import {asm34 as matrixasm34,asm34Pin} from './rc34-asm.mjs';
+import {dns as matrixdns,dnsPin} from './rc33-dns.mjs';
+import {ltm as matrixltm,ltmPin} from './rc32-ltm.mjs';
+import {extended,extendedPin} from './rc30-ltm-services.mjs';
+import {services,servicePin} from './rc30-modes.mjs';
+// Recheck the fixed baseline corpus on an attended standalone VE. Never apply it.
+import {matrix,pin,boundaries,boundaryPin} from './rc30-virtual.mjs';
+import {historical} from './rc29-historical.mjs';
+import {buildDns} from './rc29-dns.mjs';
+import {apmControls} from './rc29-apm-controls.mjs';
+import {buildAccess} from './rc29-access.mjs';
+import {stages,rollback,declaration} from './rc29-asm-lab.mjs';
+import {networkCases,networkDigest} from './rc29-network.mjs';
+import {bound,plain,rc29Cases,rc29Digest,poolCases,poolDigest,listenerCases,listenerDigest} from './rc29-service.mjs';
+import {repairCases,repairDigest} from './ltm-repairs.mjs';
+import {serviceCases,serviceDigest,variantCases,variantDigest,webCases,webDigest} from './ltm-service.mjs';
+import {createHash} from 'node:crypto';
+import {readFileSync} from 'node:fs';
+import {spawnSync} from 'node:child_process';
+
+import {dnsMatrix,dnsMatrixPin} from './rc30-dns-services.mjs';
+import {combined,combinedPin} from './rc30-combined-services.mjs';
+import {asmMatrix,asmMatrixPin} from './rc30-asm-services.mjs';
+import {boundMatrix,boundMatrixPin} from './rc30-bound-services.mjs';
+import {afmMatrix,afmMatrixPin} from './rc30-afm-services.mjs';
+import {firewallMatrix,firewallMatrixPin} from './rc30-firewall-services.mjs';
+const retests={
+ 'firewall-retests':['firewall-services',[0,3,6,9,12,15,18,21]],
+ 'afm-retests':['afm-services',[5,12,19]],
+ 'bound-retests':['bound-services',[15]],
+ 'dns-retests':['dns-services',[0,7,14,21,28,35,51]],
+ 'combined-retests':['combined',[11,28]],
+ 'asm-retests':['asm-services',[7,14]]
+};
+const needsAfm=key=>key==='rc36-cross'||key==='rc35-afm'||['afm-services','afm-retests','firewall-services','firewall-retests'].includes(key);
+const needsGtm=key=>key==='rc33-dns'||needsAfm(key)||Object.hasOwn(retests,key)||['dns-services','combined','bound-services','asm-services'].includes(key)||Object.hasOwn(dnsPins,key);
+const dnsPins={
+  "dns": "5deb45185f3836f48ccb7abbb808e53fd6a6abd9671ccd6f12d8b3294f1f7b0c",
+  "dns-ltm": "2b2744219ae3a89deac7945de1162cec79d5e9141604bb4c27b941e16aa1686c",
+  "waf": "56d2203b1e5a30ce2cccdf658d04034154f47850dbfae3a012f6acd037b7d021",
+  "waf-dns": "c52b4e15b061045c53554a7114effa2d56cc0587f5aff4dbc0f18dddbb2cd54f"
+};
+const usesApm=selection=>selection==='rc38-apm'||selection==='access'||selection==='apm-controls';
+const provisioned=key=>{
+ if(key==='rc41-mixed')return ['apm','asm','ltm'];
+ if(key==='rc41-link')return ['asm','lc','ltm'];
+ if(needsAfm(key))return ['afm','asm','gtm','ltm'];
+ if(needsGtm(key))return ['asm','gtm','ltm'];
+ return [usesApm(key)?'apm':'asm','ltm'];
+};
+const digest=s=>createHash('sha256').update(s).digest('hex');
+const source=readFileSync(new URL('./ve-synthetic.json',import.meta.url),'utf8').replaceAll('\r\n','\n');
+if(digest(source)!=='267cf88eac92231bffd63d0a2cd9d6c587139d9051afc4a9c9a2ccc4eefe422e')throw Error('Review fixture changes first');
+export const cases=Object.entries(JSON.parse(source)).flatMap(([module,items])=>items.map((body,index)=>{
+ // Preserve the index of a quarantined iRules LX observation. Never send it.
+ if(body===null)return null;
+ const text=body+'\n';
+ if(text.includes("'"))throw Error('Unexpected fixture delimiter');
+ return {module,index,text,sha256:digest(text)};
+})).filter(Boolean);
+
+export function dnsFixtures(){
+ return Object.keys(dnsPins).flatMap(selectCases);
+}
+
+export function selectCases(ltm){
+ if(!ltm)return cases;
+ if(ltm==='rc41-primary'||ltm==='rc41-mixed'||ltm==='rc41-link'){
+   const link=ltm==='rc41-link',mixed=ltm==='rc41-mixed';
+   const rows=link?cases.filter(c=>c.module==='lc'&&c.index===2):
+     selectCases('apm-controls').filter(c=>(mixed?[6,8,9,10]:[8,9,10]).includes(c.index));
+   const expected=link?'a70fa31c2dcf192b0299bdaee9a36972f4ff1ce4511efd318134e707bd4165c3':
+     mixed?'2460745efacc3f0dcf9a17190f88751ba7f9db38ad098bad852507becd65fc11':
+     'e55ad8be01af2c4b7fab8f9a99674e9e66f7677a1173079e7161c2dc9da2e10a';
+   if(digest(JSON.stringify(rows))!==expected)throw Error('Review RC41 remedy inputs');
+   return rows;
+ }
+ if(ltm==='rc40-platform'){
+   if(platformPin!=='59ffa9e811387c98222a8b06ae4d47f2492f3e0a6b687a7e7c4bfab2a00519a6')throw Error('Review rc40-platform fixtures');
+   return matrixplatform;
+ }
+ if(ltm==='rc38-apm'){
+   if(apm38Pin!=='9e9222060f93ced802875d9378d5e5531e23eb838616e1386e0f165fecdc9822')throw Error('Review rc38-apm fixtures');
+   return matrixapm38;
+ }
+ if(ltm==='rc36-cross'){
+   if(crossPin!=='ecdc093a112f018897fb1bba7c2f8f8d4183d181ea8d9991f09b322010a54d51')throw Error('Review rc36-cross fixtures');
+   return matrixcross;
+ }
+ if(ltm==='rc35-afm'){
+   if(afm35Pin!=='8e0e0be1381d4640d4d2669042d251c6955384e26a0c5d6f30c3e49a34416839')throw Error('Review rc35-afm fixtures');
+   return matrixafm35;
+ }
+ if(ltm==='rc34-asm'){
+   if(asm34Pin!=='815f6ade3e9164c03be2e583fb22943b88d549424b34507feda04d9910f651a5')throw Error('Review rc34-asm fixtures');
+   return matrixasm34;
+ }
+ if(ltm==='rc33-dns'){
+   if(dnsPin!=='4f70feb85c1a8cf53c0dde05667080f5ff721e08c49bf3cc8affdce0044d277d')throw Error('Review rc33-dns fixtures');
+   return matrixdns;
+ }
+ if(ltm==='rc32-ltm'){
+   if(ltmPin!=='788836b1c6c2c2d9322eb5f1ebba1bd8088d2b0e2518eb23f5dbf9521a0a6efa')throw Error('Review rc32-ltm fixtures');
+   return matrixltm;
+ }
+ if(ltm==='operational'){
+   const matrix=[
+     ...selectCases(true).filter(r=>/^monitor\/https-(0-16|5-0|5-16)$|^pool\/min-active-[23]$/.test(r.module)),
+     ...selectCases('pools').filter(r=>r.module.startsWith('pool/min-active-members/')&&Number(r.module.split('/').pop())>=2&&Number(r.module.split('/').pop())<=4294967295),
+     ...selectCases('listeners').filter(r=>r.module.includes('-mask/')&&Number(r.module.split('/').pop())>=32&&Number(r.module.split('/').pop())<=4294967295)
+   ];
+   if(matrix.length!==34)throw Error('Review operational controls');
+   return matrix;
+ }
+ if(Object.hasOwn(retests,ltm)){
+   const [scope,indices]=retests[ltm];
+   const rows=selectCases(scope);
+   return indices.map(i=>rows[i]);
+ }
+ if(ltm==='bound-services'){
+   if(boundMatrixPin!=='3e7253c1826fcbdb9289b97a02dff2efbe4bbf8294f0db5c0f92d283d98eb769')throw Error('Review bound services');
+   return boundMatrix;
+ }
+ if(ltm==='afm-services'){
+   if(afmMatrixPin!=='7548f3232f20b82ca67287f3c95ae7ad102d3e10cef529a14e38d3f4a708ddae')throw Error('Review afm services');
+   return afmMatrix;
+ }
+ if(ltm==='firewall-services'){
+   if(firewallMatrixPin!=='5fbb07c3094042a40a0b30951ae90e1695fd024b65006a1e11ec2517382f7ab5')throw Error('Review firewall services');
+   return firewallMatrix;
+ }
+ if(ltm==='asm-services'){
+   if(asmMatrixPin!=='f90a921373f46ff3d64a934a1920ee9f26b6244258c31bbc4cfe132e1a087a62')throw Error('Review ASM services');
+   return asmMatrix;
+ }
+ if(ltm==='dns-services'){
+   if(dnsMatrixPin!=='16c7c1859f06cc205d55ffe4b53eee6c3e76b9f8b404764cf4e0bd8f3c3a9997')throw Error('Review DNS services');
+   return dnsMatrix;
+ }
+ if(ltm==='combined'){
+   if(combinedPin!=='9b22cd8bb98a129e41c80cbb9d0126c7ed8c0ddc24e85e529b1f2c86af8d28b8')throw Error('Review combined services');
+   return combined;
+ }
+ if(ltm==='virtual-ltm'){
+   if(extendedPin!=='5bd42d83eed880fb87cbd1d76d535fb7a1f09c47c2defd921f02f43e1173eebe')throw Error('Review extended LTM fixtures');
+   return extended;
+ }
+ if(ltm==='virtual-fixes'){
+   const fixes=services.filter(r=>r.module.includes('/http/source_addr/')||r.module.includes('/fasthttp/none/'));
+   if(digest(JSON.stringify(fixes))!=='466ed77ef27954a776f3c1ec92a7b1154cfafc48d35c15852b862006b5b3f641')throw Error('Review FastHTTP corrections');
+   return fixes;
+ }
+ if(ltm==='virtual-modes'){
+   if(servicePin!=='b82ead1c67d40fccd031e375a8eff393f498e258cc8ca0501db2a1b3fec8143a')throw Error('Review service modes');
+   return services;
+ }
+ if(ltm==='virtual-options'){
+   if(boundaryPin!=='9569f355f99f9fc04425e920bb62082256f41a9d1b9e9e93c833a1e3f7fbd66b')throw Error('Review HTTPS controls');
+   return boundaries;
+ }
+ if(ltm==='virtual-https'){
+   if(pin!=='4b5ddd51c7c77b28b70acd9e7f9b9ac92e37e9509c5b60e4ceb594ee787858aa')throw Error('Review HTTPS matrix');
+   return matrix;
+ }
+ if(ltm==='historical'){
+   const rows=historical(digest);
+   if(digest(JSON.stringify(rows))!=='4f8abf621f98543ac5e61b350c34b05fdfd60af45730fc967a8fca1473e98357')throw Error('Review historical repairs');
+   return rows;
+ }
+ if(Object.hasOwn(dnsPins,ltm)){
+   const {rows,pin}=buildDns(cases,digest)[ltm];
+   if(pin!==dnsPins[ltm])throw Error('Review DNS and ASM inputs');
+   return rows;
+ }
+ if(ltm==='apm-controls'){
+   const controls=apmControls(cases,digest);
+   if(digest(JSON.stringify(controls))!=='6e88f624024866ede012436ce69e8c9b84f692ec8431a59fdc1deaef609f63c3')throw Error('Review APM controls');
+   return controls;
+ }
+ if(ltm==='asm-lab'){
+   if(digest(JSON.stringify([stages,rollback,declaration]))!=='31d4c8538ac14f7881cb46aec4a39ff37d4fec460e7ce8b70bbc22c9fad63ec7')throw Error('Review fixture');
+   return [declaration.replace(' /Common/websecurity { context all }',''),declaration]
+     .map((text,index)=>({text,module:'asm-lab',index,sha256:digest(text)}));
+ }
+ if(ltm==='access'){
+   const access=buildAccess(repairCases,digest);
+   if(access.digest!=='704109c128daa3532da3a5fc651151f9189ebefaa7ccbb0ba3da5505cc401329')throw Error('Review access cases first');
+   return access.cases;
+ }
+ if(ltm==='bound'){
+   if(bound.digest!=='36665e5b1b0df9eb4254d42b5141158e531d26e6dc1a1e56445b8679ac9c5d88')throw Error('Review bound cases first');
+   return bound.cases;
+ }
+ if(ltm==='plain'){
+   if(plain.digest!=='f8f41363788d6efe910401195c20b4f40c0d529a2b16d4b7a5c2e1f52018c8d5')throw Error('Review plain cases first');
+   return plain.cases;
+ }
+ if(ltm==='listeners'){
+   if(listenerDigest!=='024d0df422c7e3cd968966fcff894cc3d35b2c06f7219dc3cb5e1572eb15d3c1')throw Error('Review listener cases first');
+   return listenerCases;
+ }
+ if(ltm==='pools'){
+   if(poolDigest!=='5b85bbe97764035847cc72ce37e96036c792d15fbce47a0209878e5c45a74577')throw Error('Review pool cases first');
+   return poolCases;
+ }
+ if(ltm==='network'){
+   if(networkDigest!=='b2822324195682d0651f04d6925215117555a74295085191fed4b7a5ca762eff')throw Error('Review network cases first');
+   return networkCases;
+ }
+ if(ltm==='rc29'){
+   if(rc29Digest!=='ed865e028950d80510e86aaa0fb6ae7bde9a6d1767730d3d667ba160051b5c75')throw Error('Review RC.29 fixture changes first');
+   return rc29Cases;
+ }
+ if(ltm==='repairs'){
+   if(repairDigest!=='0ede4843a1e69af0d9adc2ce4eed0c9ce4ffbfaf7c06413edcf8ed5f254354e2')throw Error('Review LTM corrections first');
+   return repairCases;
+ }
+ if(ltm==='monitors'){
+   const subset=['monitor/https-5-5','monitor/https-5-4','node-monitor/tcp','node-monitor/http','node-monitor/https'];
+   return [...selectCases(true),...selectCases('variants')].filter(c=>subset.includes(c.module));
+ }
+ if(ltm==='web'){
+   if(webDigest!=='10a2052926b247951245e108b4c04b6641b2d45b25cf6719fcc6756fd8671c40')throw Error('Review web fixture changes first');
+   return webCases;
+ }
+ if(ltm==='variants'){
+   if(variantDigest!=='fd8cc14185fe4d1f50ed842e034d68058b5caa91c381b529f4b9c4e4d69d1b1a')throw Error('Review variant changes first');
+   return variantCases;
+ }
+ if(ltm!==true)throw Error('Unknown fixture selection');
+ if(serviceDigest!=='1730576181d576ee3d8572d018204dbe155dc2ba00e5e9fc1ad16dd5fb74e846')throw Error('Review LTM fixture changes first');
+ return serviceCases;
+}
+
+export function parseCorpus(transcript,ltm=false){
+ const cases=selectCases(ltm);
+ const lines=transcript.trimEnd().split('\n');
+ if(lines.length!==cases.length+1||lines.pop()!=='UNCHANGED')throw Error('Incomplete capture');
+ const rows=cases.map(({sha256,module,index,text},i)=>{
+   const match=/^([a-f0-9]{64}) (0 (?:ACCEPTED|MONITOR_WARNING|APM_LOG_WARNING)|1 (?:INPUT_REJECTED|SYNTAX_REJECTED|MCPD_REJECTED [a-f0-9]{8})|[0-9]{1,3} INCONCLUSIVE)$/.exec(lines[i]);
+   if(!match||match[1]!==sha256)throw Error('Invalid observation');
+   const [rc,status,id]=match[2].split(' ');
+   if(status==='APM_LOG_WARNING'&&(ltm!=='access'||!module.startsWith('apm/absent-log/')))throw Error('Unexpected APM warning');
+   const hash=text.includes('@EPHEMERAL@')?{templateSha256:sha256}:{sha256};
+   return {module,index,...hash,exit:Number(rc),status,codes:id?[id]:[]};
+ });
+ return {result:'OBSERVED',proposalVerified:false,unchanged:true,version:'17.5.1.6',build:'0.0.25',
+   mode:'verify-merge',provisioned:provisioned(ltm),rows};
+}
+
+export function recheck(args,ltm=false){
+ const cases=selectCases(ltm);
+ const probe=readFileSync(new URL('../offline/src/probe.sh',import.meta.url),'utf8').replaceAll('\r\n','\n');
+ const input=probe.replace("export LC_ALL=C","")+`
+before=$(snapshot) || exit 71
+[[ "$before" == '17.5.1.6 0.0.25 nominal Standalone '* ]] || exit 72
+levels=$(tmsh -q list sys provision level | awk '$1=="sys" && $2=="provision"{k=$3} $1=="level" && $2!="none"{print k,$2}' | sort) || exit 73
+[[ "$levels" == $'${provisioned(ltm).map(name=>name+' nominal').join('\\n')}' ]] || exit 74
+${needsGtm(ltm)?`tmsh -q show sys failover | grep -q '^Failover active' || exit 84
+tmsh -q show sys provision | awk '$1=="gtm" && $2+$3+$4+$5>0 {ok=1} END{exit !ok}' || exit 85
+bigstart status gtmd | grep -q '^gtmd .*run (pid ' || exit 86`:''}
+${needsAfm(ltm)?`tmsh -q show sys provision | awk '$1=="afm" && $2+$3+$4+$5>0 {ok=1} END{exit !ok}' || exit 87`:''}
+check_case() {
+ local rc msg result ids
+ f=$(mktemp /var/tmp/studio.XXXXXXXX) || exit 75
+ trap 'rm -f -- "$f"' EXIT
+ printf %s "$2" > "$f" || exit 76
+ [[ "$(digest < "$f")" == "$1" ]] || exit 77
+ if [[ "$2" == *'@EPHEMERAL@'* ]]; then
+   local synthetic
+   synthetic=$(openssl rand -hex 24) || exit 81
+   [[ "$synthetic" =~ ^[a-f0-9]{48}$ ]] || exit 82
+   printf %s "\${2/@EPHEMERAL@/$synthetic}" > "$f" || exit 83
+   unset synthetic
+ fi
+ msg=$(tmsh -q load sys config verify merge file "$f" 2>&1)
+ rc=$?
+ rm -f -- "$f" || exit 78
+ trap - EXIT
+ after=$(snapshot) || exit 79
+ [[ "$before" == "$after" ]] || exit 80
+ result=INCONCLUSIVE
+ if [[ $rc == 0 && "$msg" =~ ^[[:space:]]*Validating[[:space:]]configuration[.][.][.][[:space:]]+"$f"[[:space:]]*$ ]]; then
+   result=ACCEPTED
+ elif [[ $rc == 0 && "$msg" == *'There were warnings:'*'interval is larger than timeout. It is adjusted accordingly.'* ]]; then
+   result=MONITOR_WARNING
+ elif [[ $rc == 0 && "$msg" == "Validating configuration..."$'\\n  '"$f"$'\\nThere were warnings:\\napm log-setting (/Common/default-log-setting) is attached to apm profile access (/Common/qa_access). You may replace this log setting with your own setting.' ]]; then
+   result=APM_LOG_WARNING
+ elif [[ $rc == 1 ]]; then
+   ids=$(printf '%s\\n' "$msg" | grep -Eo '^[0-9a-f]{8}:3:' | cut -d: -f1)
+   if [[ "$ids" =~ ^[0-9a-f]{8}$ ]]; then result="MCPD_REJECTED $ids"
+   elif [[ -z "$ids" && "$msg" == *'01070588:7:'*'can only be applied to pool members.'*'Validating configuration process failed.'* ]]; then result='MCPD_REJECTED 01070588'
+   elif [[ -z "$ids" && "$msg" == *'Syntax Error'* ]]; then result=SYNTAX_REJECTED
+   elif [[ -z "$ids" && "$msg" == *'Data Input Error'* ]]; then result=INPUT_REJECTED
+   fi
+ fi
+ printf '%s %s %s\\n' "$1" "$rc" "$result"
+}
+`+cases.map(c=>"check_case "+c.sha256+" '"+c.text+"'").join('\n')+'\necho UNCHANGED\n';
+ const r=spawnSync('/usr/bin/ssh',[...args,'bash -s'],{input,encoding:'utf8',timeout:ltm==='virtual-https'?900000:360000,maxBuffer:32768,stdio:['pipe','pipe','inherit']});
+ if(r.status!==0)throw Error('Capture failed');
+ return parseCorpus(r.stdout,ltm);
+}

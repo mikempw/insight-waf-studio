@@ -1,7 +1,12 @@
 services:
   studio:
-    image: insight-waf-studio:0.9.0
+    image: insight-waf-studio:1.0.0-rc.28
     build: .
+    environment:
+      ALLOW_INACTIVE_UPDATE: "${ALLOW_INACTIVE_UPDATE:-no}"
+      ALLOW_INACTIVE_CREATE: "${ALLOW_INACTIVE_CREATE:-no}"
+      ALLOW_NVD_SYNC: "${ALLOW_NVD_SYNC:-no}"
+      REQUIRE_SANDBOX_PASS: "${REQUIRE_SANDBOX_PASS:-auto}"
     ports:
       - "127.0.0.1:8080:8080"
     volumes:

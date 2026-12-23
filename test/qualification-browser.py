@@ -1,0 +1,167 @@
+"""Exercise the actual verification dialog and bundled dashboard with networking disabled."""
+import os
+from pathlib import Path
+from urllib.parse import urlparse
+from playwright.sync_api import sync_playwright, expect
+
+public = Path(__file__).resolve().parents[1] / "public"
+html = (public / "index.html").read_text(encoding="utf8").replace('/app.mjs', '/test.mjs')
+bootstrap = """import {verification} from './verification.mjs';
+verification({$:id=>document.getElementById(id),work:{state:()=>({})}});
+document.getElementById('openVerify').click();"""
+
+def route(request):
+    path = urlparse(request.request.url).path
+    if path == "/":
+        request.fulfill(content_type="text/html", body=html)
+    elif path == "/test.mjs":
+        request.fulfill(content_type="text/javascript", body=bootstrap)
+    elif path in ["/catalog.mjs", "/policy.mjs", "/document.mjs", "/verification.mjs", "/qualification.mjs",
+                  "/qualification-data.mjs", "/offline-worker.js", "/studio.css"]:
+        request.fulfill(content_type="text/css" if path.endswith("css") else "text/javascript",
+                        body=(public / path[1:]).read_bytes())
+    else:
+        request.abort()
+
+with sync_playwright() as pw:
+    browser = pw.chromium.launch(executable_path=os.environ["BROWSER"])
+    page = browser.new_page()
+    page.set_default_timeout(4000)
+    errors = []
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    page.route("**/*", route)
+    page.goto("https://studio.invalid/")
+    page.locator("#vBatch").fill("sample draft")
+    page.locator("[data-v=vQualification]").click()
+    panel = page.locator("#vQualification")
+    count = panel.get_by_role("status")
+    expect(count).to_have_text("25 of 1411 cases shown")
+    panel.get_by_label("Platform").select_option("Hardware only")
+    expect(count).to_have_text("1 of 1 cases shown")
+    panel.get_by_label("Platform").select_option("VE scope")
+    expect(count).to_have_text("25 of 1410 cases shown")
+    for query, label in [("NTP server list", "VE setting restored"),
+                         ("empty analytics global-settings entry", "Recovery requires review"),
+                         ("empty sys provision sslo entry", "Recovery requires review")]:
+        panel.get_by_label("Search evidence").fill(query)
+        expect(count).to_have_text("1 of 1 cases shown")
+        panel.locator("summary").nth(2).click()
+        expect(panel).to_contain_text(label)
+        expect(panel).to_contain_text("Deployment is blocked.")
+    panel.get_by_label("Search evidence").fill("")
+    panel.locator("summary").nth(1).click()
+    expect(panel.get_by_text("16 HTTP 503 responses", exact=False)).to_be_visible()
+    panel.locator("summary").nth(1).click()
+    methods = page.evaluate("""async () => {
+      const {rows}=(await import('/qualification-data.mjs')).default;
+      return ['live','transaction','unchanged','verify-only'].map(method=>rows.filter(row=>(row.platformExercise?.outcome??row.nativeRecovery?.method)===method).length)
+        .concat(rows.filter(row=>row.hiddenNamespace).length,3,2);
+    }""")
+    for label, total in zip(["Live recovery", "Validate and discard", "Already configured", "Verify-merge only", "Readback unavailable", "Restored setting", "Residual configuration"], methods):
+        panel.get_by_label("VE recovery").select_option(label)
+        expect(count).to_have_text(f"{min(25,total)} of {total} cases shown")
+        panel.get_by_label("Outcome").select_option("Verified rollback")
+        expect(count).to_have_text("0 of 0 cases shown")
+        panel.get_by_label("Outcome").select_option("All cases")
+    if methods[4]:
+        panel.get_by_label("VE recovery").select_option("Readback unavailable")
+        panel.locator("summary").nth(2).click()
+        panel.get_by_role("button", name="View provisioned recovery").first.click()
+        expect(panel).to_contain_text("This result applies only to that provisioning.")
+    panel.get_by_label("VE recovery").select_option("All methods")
+    panel.get_by_label("Outcome").select_option("No structural replay")
+    expect(count).to_have_text("10 of 10 cases shown")
+    expect(panel.get_by_text("Synthetic checkpoint matched", exact=False)).to_have_count(10)
+    expect(panel.get_by_text("Restored prior settings.", exact=False)).to_have_count(7)
+    panel.get_by_label("Outcome").select_option("Synthetic checkpoint match")
+    expect(count).to_have_text("25 of 1066 cases shown")
+    panel.get_by_label("Outcome").select_option("Checkpoint under review")
+    expect(count).to_have_text("25 of 442 cases shown")
+    panel.get_by_label("Platform").select_option("Hardware only")
+    expect(count).to_have_text("0 of 0 cases shown")
+    panel.get_by_label("Platform").select_option("All evidence")
+    panel.get_by_label("Outcome").select_option("Accepted under review")
+    expect(count).to_have_text("25 of 443 cases shown")
+    panel.get_by_role("button", name="Show more").click()
+    expect(count).to_have_text("50 of 443 cases shown")
+    panel.get_by_label("Outcome").select_option("Structural match only")
+    expect(count).to_have_text("25 of 432 cases shown")
+    panel.get_by_label("Outcome").select_option("No structural replay")
+    expect(count).to_have_text("11 of 11 cases shown")
+    panel.get_by_label("Outcome").select_option("Accepted under review")
+    panel.get_by_label("Workflow").select_option("AFM + LTM")
+    expect(count).to_have_text("25 of 40 cases shown")
+    panel.get_by_label("Outcome").select_option("Rejected")
+    panel.get_by_role("searchbox").fill("01070712")
+    expect(count).to_have_text("8 of 8 cases shown")
+    panel.locator("summary").nth(2).click()
+    assert "rc30-firewall-retests" in panel.inner_text()
+    assert "Correction accepted under matching conditions" in panel.inner_text()
+    panel.get_by_role("button",name="View corrected case").first.click()
+    assert "ACCEPTED / REVIEW" in panel.inner_text()
+    panel.get_by_label("Workflow").select_option("All workflows")
+    panel.get_by_role("searchbox").fill("rc41-link")
+    expect(count).to_have_text("2 of 2 cases shown")
+    page.locator("[data-v=vConfig]").click()
+    expect(page.locator("#vBatch")).to_have_value("sample draft")
+    # Reproduce the live VE rejection and its correction with the shipping worker.
+    page.locator("#vFile").set_input_files(dict(name="empty.conf", mimeType="text/plain",
+        buffer=b"sys global-settings { hostname lab.example.invalid }\n"))
+    expect(page.locator("#vBaseline")).to_contain_text("empty.conf")
+    batch = ("create ltm node /Common/rc45_node address 192.0.2.81\n"
+             "create ltm node /Common/rc45_duplicate address 192.0.2.81")
+    page.locator("#vBatch").fill(batch)
+    page.locator("#vRun").click()
+    expect(page.locator("#vState")).to_have_text("Change blocked")
+    expect(page.locator("#vReview")).to_contain_text("Reuse the existing node")
+    expect(page.locator("#vSaveUndo")).to_be_disabled()
+    page.locator("[data-v=vConfig]").click()
+    page.locator("#vBatch").fill(batch[:-1] + "2")
+    page.locator("#vRun").click()
+    expect(page.locator("#vState")).to_have_text("Offline checks passed")
+    expect(page.locator("#vSaveUndo")).to_be_enabled()
+    expect(page.locator("#vScript")).to_contain_text("delete ltm node /Common/rc45_duplicate")
+    results = page.evaluate(r"""async () => {
+      const worker=new Worker('/offline-worker.js');
+      const base='sys ntp { servers { old.example.invalid } }\n';
+      const change='sys ntp { servers { time.example.invalid } }\n';
+      const retained='ltm node /Common/retained_rc44 { address 192.0.2.241 }';
+      const run=(before,after)=>new Promise((resolve,reject)=>{
+        worker.onmessage=e=>resolve(e.data);
+        worker.onerror=reject;
+        worker.postMessage({mode:13,strict:true,base:base+retained,change,
+          network:before+retained,target:after+retained});
+      });
+      try {
+        return [await run(base,change),await run(change,change),await run(base,base)];
+      } finally { worker.terminate() }
+    }""")
+    assert [r["reason"] for r in results] == ["MATCH", "BASELINE_DRIFT", "POST_CHANGE_DRIFT"]
+    assert [r["status"] for r in results] == ["REVIEW", "FAIL", "FAIL"]
+    assert all(not r["native_verified"] and not r["rollback_gate"]["verified"] for r in results)
+    # Synthetic records exercise both display branches even in partial evidence builds.
+    page.locator("[data-v=vQualification]").click()
+    page.evaluate("""async () => {
+      const {dashboard}=await import('/qualification.mjs');
+      const data=(await import('/qualification-data.mjs')).default;
+      const held=data.rows.find(r=>r.structural===true);
+      const live={...held,nativeRecovery:{method:'live',objects:2}};
+      dashboard(document.getElementById('vQualification'),{...data,rows:[
+        live,{...held,nativeRecovery:{method:'transaction',objects:1}},
+        {...held,nativeRecovery:{method:'live',objects:0}},
+        {...live,sources:[['VCMP','fixture','hardware']]},
+        {...live,verdict:'PASS',rollback:1},
+        {...live,status:'MCPD_REJECTED'}
+      ]});
+    }""")
+    for label, outcome in [("Live recovery", "read back 2 objects, removed them and confirmed the baseline matched"),
+                           ("Validate and discard", "1 object together in one transaction")]:
+        panel.get_by_label("VE recovery").select_option(label)
+        expect(count).to_have_text("1 of 1 cases shown")
+        panel.locator("summary").nth(2).click()
+        expect(panel).to_contain_text(outcome)
+        expect(panel).to_contain_text("Strict offline rollback still requires review. Deployment remains blocked.")
+    expect(panel).to_contain_text("Live restoration remains untested.")
+    assert not errors, errors
+    browser.close()
+    print("Qualification navigation, filtering and draft preservation passed")

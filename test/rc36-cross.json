@@ -1,0 +1,144 @@
+{
+  "result": "OBSERVED",
+  "proposalVerified": false,
+  "unchanged": true,
+  "version": "17.5.1.6",
+  "build": "0.0.25",
+  "mode": "verify-merge",
+  "provisioned": [
+    "afm",
+    "asm",
+    "gtm",
+    "ltm"
+  ],
+  "rows": [
+    {
+      "module": "cross/enabled/quiet/enforced/inline",
+      "index": 0,
+      "sha256": "40ebaecc9367b9e07be08754de9903486d7deddf8ed81a1dd83c240d0c834da8",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "cross/enabled/quiet/enforced/list",
+      "index": 1,
+      "sha256": "a37ba95246e0121bd2a473494f39b5e73c0f1bd9c0f86184e2dff99393c614c0",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "cross/enabled/quiet/staged/inline",
+      "index": 2,
+      "sha256": "feb7635d13c17f66694bc2b1483f12af7bba23715546df6ad8173a21dfc79c19",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "cross/enabled/quiet/staged/list",
+      "index": 3,
+      "sha256": "82613692a0912f78ba2998bfa360a64d02cbc1911bf31f194f88282b1659226e",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "cross/enabled/log/enforced/inline",
+      "index": 4,
+      "sha256": "5cfc5bceccc3f0b148fd512aa9f539b71db3fdb3955d529bf232d8683d51f856",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "cross/enabled/log/enforced/list",
+      "index": 5,
+      "sha256": "c7da057a7ab8cc17c0b79eb8a972263724523d63da780e8fbf794f8ca2442986",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "cross/enabled/log/staged/inline",
+      "index": 6,
+      "sha256": "9caaa62d42f0c973c6d6a51adb6a96b6f846837bb7c36441e1780d5fb8bcdaaa",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "cross/enabled/log/staged/list",
+      "index": 7,
+      "sha256": "4d260ecbee502a607d80c4e1cbff3b7761bfff04dec29cb1d496a8d237239480",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "cross/disabled/quiet/enforced/inline",
+      "index": 8,
+      "sha256": "ec396b84f3852df7e23d58a4efd95984e6af971629aa99c173a6f87d774de5c3",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "cross/disabled/quiet/enforced/list",
+      "index": 9,
+      "sha256": "bdf8863be6ebe43e3438d1aa1d40585e87260f41cf7172d41914ff1232a8b6c4",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "cross/disabled/quiet/staged/inline",
+      "index": 10,
+      "sha256": "c7d1a4e064647bb9b3f9608e7dbc301e1c25d443fd040789565f89c76774e435",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "cross/disabled/quiet/staged/list",
+      "index": 11,
+      "sha256": "220235a1ac0c7b13619acb993a30084791ac104dc20c18c445b3e0dfafa6d7fa",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "cross/disabled/log/enforced/inline",
+      "index": 12,
+      "sha256": "6aeac1e7f5a23708ed2ce980f9e49ecb86ba61ca61a380946d4fee6b2c904d81",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "cross/disabled/log/enforced/list",
+      "index": 13,
+      "sha256": "679c50e8a942f8b508505b0ddfb0eb424a5c3d5c44b019b1b3ec5dbeead2d195",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "cross/disabled/log/staged/inline",
+      "index": 14,
+      "sha256": "fa77733a4b6f1e8d0dad9842df6665c735592f8829d315678ac979037ac0796a",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "cross/disabled/log/staged/list",
+      "index": 15,
+      "sha256": "7ae624d70506141a4117a698873eb15b3699c9fb96ec2cabf0e9e738323dbe98",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    }
+  ]
+}

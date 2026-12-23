@@ -1,0 +1,8 @@
+{
+  "mode": "named",
+  "origin": "https://studio.example.test",
+  "accounts": {
+    "lab-admin": {"role": "admin", "tokenFile": "/run/studio/admin.token"},
+    "lab-auditor": {"role": "auditor", "tokenFile": "/run/studio/auditor.token"}
+  }
+}

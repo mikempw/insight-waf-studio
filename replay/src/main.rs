@@ -2,8 +2,12 @@ mod capture;
 mod demo;
 mod device;
 mod engine;
+mod guided;
 mod ingestion;
 mod net;
+mod pair;
+mod provision;
+mod readiness;
 mod replay;
 mod secure;
 mod server;
@@ -20,7 +24,7 @@ fn run() -> Result<()> {
     let args: Vec<String> = std::env::args().collect();
     let command = args.get(1).map(String::as_str).unwrap_or("help");
     if command == "help" || command == "--help" {
-        println!("Insight Replay Rust 0.7\n  insight-replay demo [base-port]\n  insight-replay serve CONFIG.json\nLinux required. Live operator token: INSIGHT_OPERATOR_TOKEN.");
+        println!("Insight Replay Rust 0.15\n  insight-replay demo [base-port]\n  insight-replay serve CONFIG.json\nLinux required. Live operator token: INSIGHT_OPERATOR_TOKEN_FILE or INSIGHT_OPERATOR_TOKEN.");
         return Ok(());
     }
     let (cfg, files, path) = if command == "demo" {
@@ -41,20 +45,30 @@ fn run() -> Result<()> {
         .canonicalize()?;
         let c: Value = serde_json::from_slice(&std::fs::read(&p)?)?;
         ensure!(c["mode"] == "live", "serve requires mode live");
+        if !c["production"]["pair"].is_null() {
+            let peer = &c["production"]["pair"]["peer"]["target"];
+            ensure!(
+                c["guided_replay"] == true
+                    && peer["ip"] != c["sandbox"]["management"]["target"]["ip"]
+                    && peer["ip"] != c["sandbox"]["target"]["ip"],
+                "Pair requires guided replay with a separate VE"
+            );
+        }
         (c, vec![], p)
     };
     let _cert_files = files;
-    let token = std::env::var("INSIGHT_OPERATOR_TOKEN")
-        .unwrap_or_else(|_| format!("{}{}", util::id(), util::id()));
+    let temporary = command == "demo" && std::env::var_os("INSIGHT_OPERATOR_TOKEN").is_none();
+    let token = if temporary {
+        format!("{}{}", util::id(), util::id())
+    } else {
+        util::credential("INSIGHT_OPERATOR_TOKEN")?
+    };
     ensure!(
         token.len() >= 32,
         "Operator token must contain at least 32 characters"
     );
     if command == "serve" {
-        ensure!(
-            std::env::var_os("INSIGHT_OPERATOR_TOKEN").is_some(),
-            "Set INSIGHT_OPERATOR_TOKEN"
-        );
+        // A live operator token may come from a mounted file or an environment variable.
         ensure!(
             cfg["production"]["management"]["target"]["ip"]
                 != cfg["sandbox"]["management"]["target"]["ip"],
@@ -64,8 +78,22 @@ fn run() -> Result<()> {
     let ui = net::server(&cfg["ui_tls"], false)?;
     let mtls = net::server(&cfg["receiver_tls"], true)?;
     let ui_addr = format!("{}:{}", util::s(&cfg, "ui_bind")?, cfg["ui_port"]);
-    let bind = util::s(&cfg, "bind_ip")?.to_string();
+    // The service address advertised to appliances may be routed to a pod.
+    let bind = match cfg.get("listen_ip") {
+        Some(_) => util::s(&cfg, "listen_ip")?,
+        None => util::s(&cfg, "bind_ip")?,
+    }
+    .parse::<std::net::Ipv4Addr>()?;
+    if command == "serve" && cfg.get("listen_ip").is_some() {
+        ensure!(
+            cfg["sandbox"]["provisioning"]["enabled"] == true && cfg.get("worker_ip").is_some(),
+            "Routed listeners require a managed VE and pinned worker address"
+        );
+    }
     let app = Arc::new(engine::App::new(cfg.clone(), path, token));
+    if command == "serve" && readiness::recover(&cfg).is_err() {
+        eprintln!("Source journal unresolved. Inspect recovery in Studio.");
+    }
     let mut threads = vec![
         server::listen(app.clone(), &ui_addr, ui, server::Role::Ui)?,
         server::listen(
@@ -93,12 +121,19 @@ fn run() -> Result<()> {
             mtls,
             server::Role::DemoGateway,
         )?);
-        println!("Synthetic demo only; no BIG-IP is contacted.\nOpen https://{ui_addr}\nTemporary demo certificate is self-signed.\nOperator token: {}",app.token.as_str());
+        println!("Synthetic demo only; no BIG-IP is contacted.\nOpen https://{ui_addr}\nTemporary demo certificate is self-signed.");
+        if temporary {
+            println!("Operator token: {}", app.token.as_str());
+        }
     } else {
         println!("Insight Replay listening at https://{ui_addr}; live policy deployment disabled.");
     }
     let a = app.clone();
     threads.push(std::thread::spawn(move || a.watchdog()));
+    if command == "serve" {
+        let monitor = app.clone();
+        std::thread::spawn(move || monitor.monitor());
+    }
     let a = app.clone();
     ctrlc::set_handler(move || {
         a.cancel();

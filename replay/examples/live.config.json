@@ -1,5 +1,22 @@
 {
   "mode": "live",
+  "guided_replay": false,
+  "safety": {
+    "max_cpu_pct": 65,
+    "max_memory_pct": 75,
+    "max_export_mbps": 10,
+    "peak_rps": 0,
+    "public_routes": [],
+    "source_rules": {},
+    "sandbox_rules": {},
+    "sandbox_pool": "/Common/isolated_simulator",
+    "sandbox_backend": "app",
+    "client_ssl": "/Common/replay_client",
+    "server_ssl": "/Common/replay_server",
+    "cleanup_rehearsed": false,
+    "egress_reviewed": false,
+    "review_until_epoch": 0
+  },
   "bind_ip": "192.0.2.10",
   "ui_bind": "127.0.0.1",
   "ui_port": 8443,
@@ -114,12 +131,29 @@
     },
     "target": {
       "scheme": "https",
-      "ip": "192.0.2.21",
+      "ip": "192.0.2.22",
       "port": 443,
       "tls_name": "shop.example.test",
       "ca_file": "/run/certs/ca.pem",
       "cert_file": "/run/certs/worker.pem",
       "key_file": "/run/certs/worker.key"
+    },
+    "provisioning": {
+      "enabled": false,
+      "hostname": "sandbox.example.test",
+      "violation_names": true,
+      "replay_vlan": "/Common/replay",
+      "internal_vlan": "/Common/insight_internal",
+      "internal_self": "/Common/insight_internal_self",
+      "internal_ip": "198.18.255.3",
+      "internal_port": 55141,
+      "worker_ca": "/Common/worker-ca.crt",
+      "vip_cert": "/Common/replay.crt",
+      "vip_key": "/Common/replay.key",
+      "controller_ca": "/Common/receiver-ca.crt",
+      "sandbox_cert": "/Common/ve.crt",
+      "sandbox_key": "/Common/ve.key",
+      "controller_tls_name": "receiver.example.test"
     }
   },
   "ingestion": {

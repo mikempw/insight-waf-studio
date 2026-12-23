@@ -10,7 +10,9 @@ export const protections = {
   VIOL_EVASION: 'Evasion techniques',
   VIOL_METHOD: 'Illegal method',
   VIOL_URL: 'Illegal URL',
-  VIOL_JSON_FORMAT: 'JSON format'
+  VIOL_JSON_FORMAT: 'JSON format',
+  VIOL_JSON_MALFORMED: 'Malformed JSON',
+  VIOL_JSON_SCHEMA: 'JSON schema validation'
 };
 export const methods = ['GET','POST','HEAD','OPTIONS','PUT','PATCH','DELETE'];
 export const flags = ['learn','alarm','block'];
@@ -28,8 +30,7 @@ function keys(o, allowed) {
   check(o && typeof o === 'object' && !Array.isArray(o) &&
         Object.keys(o).every(k=>allowed.includes(k)), 'Unsupported fields. Import only the Studio policy subset.');
 }
-export function compile(d) {
-  keys(d,Object.keys(defaults()));
+export function validateBasics(d){
   check(typeof d.name==='string' && /^[a-zA-Z][a-zA-Z0-9_-]{0,47}$/.test(d.name),
     'Use 1–48 letters, digits, dashes or underscores. Begin with a letter.');
   check(typeof d.template==='string' && Object.hasOwn(templates,d.template),'Select a supported template.');
@@ -37,12 +38,17 @@ export function compile(d) {
   check(Array.isArray(d.methods) && d.methods.every(m=>methods.includes(m)) &&
     ['GET','POST'].every(m=>d.methods.includes(m)) && new Set(d.methods).size===d.methods.length,
     'Select unique supported methods including GET and POST.');
+}
+export function compile(d) {
+  keys(d,Object.keys(defaults()));
+  validateBasics(d);
   check(Array.isArray(d.paths) && d.paths.length<=100 && new Set(d.paths).size===d.paths.length &&
     d.paths.every(p=>typeof p==='string' && /^\/[A-Za-z0-9_./~-]{0,159}$/.test(p) &&
       !p.includes('//') && !p.split('/').some(x=>x==='.'||x==='..')),
     'Enter up to 100 unique literal HTTPS paths beginning with /. Omit queries and wildcards.');
-  const names=Object.keys(protections);
-  check(Array.isArray(d.violations) && d.violations.length===names.length,'Expected six violation rows.');
+  // Accept immutable six-row revisions created by Studio 0.9.
+  check(Array.isArray(d.violations) && [6,8].includes(d.violations.length),'Expected six legacy or eight current violation rows.');
+  const names=Object.keys(protections).slice(0,d.violations.length);
   const violations=names.map(name=>{
     const row=d.violations.find(v=>v?.name===name);
     keys(row,['name',...flags]);

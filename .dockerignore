@@ -1,5 +1,12 @@
 **
 !server.mjs
+!compatibility.mjs
+!inactive.mjs
+!revisions.mjs
+!package.json
+!package-lock.json
+!access.mjs
+!audit.mjs
 !connections.mjs
 !lab.mjs
 !fleet.mjs
@@ -16,3 +23,13 @@
 !replay/web/**
 !replay/examples/
 !replay/examples/**
+!sandbox.mjs
+!initialize.mjs
+!vulnerabilities.mjs
+
+!trusted.mjs
+!lab-client.mjs
+!lab-mcp.mjs
+
+!lib/
+!lib/*.mjs

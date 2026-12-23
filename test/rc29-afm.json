@@ -1,0 +1,14 @@
+{
+  "result": "OBSERVED",
+  "version": "17.5.1.6",
+  "build": "0.0.25",
+  "mode": "transaction-validate-only",
+  "module": "afm",
+  "commands": [
+    "create security firewall address-list /Common/qa_addr addresses add { 192.0.2.17 }",
+    "create security firewall rule-list /Common/qa_rules rules add { qa_allow { place-after last action accept ip-protocol tcp source { address-lists add { /Common/qa_addr } } } }"
+  ],
+  "discarded": true,
+  "unchanged": true,
+  "proposalVerified": false
+}

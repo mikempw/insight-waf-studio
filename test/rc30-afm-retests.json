@@ -1,0 +1,40 @@
+{
+  "result": "OBSERVED",
+  "proposalVerified": false,
+  "unchanged": true,
+  "version": "17.5.1.6",
+  "build": "0.0.25",
+  "mode": "verify-merge",
+  "provisioned": [
+    "afm",
+    "asm",
+    "gtm",
+    "ltm"
+  ],
+  "rows": [
+    {
+      "module": "afm/tcp/drop/linked",
+      "index": 5,
+      "sha256": "45306b1c46ec8f4a41d5f21fe1d2c4c8d875ab0cef5779206f706e87932a5dd8",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "afm/udp/drop/linked",
+      "index": 12,
+      "sha256": "daf23247793354c0a569d9b99a9fbeaca8d9a44367e9e87d153cceef1d10a84c",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "afm/icmp/drop/linked",
+      "index": 19,
+      "sha256": "6ca465670a88cdc2770d73715deeca98d8b235e35c6c5f23357e14c6fd8c5448",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    }
+  ]
+}

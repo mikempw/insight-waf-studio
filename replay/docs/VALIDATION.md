@@ -1,4 +1,8 @@
-# Validation for Rust 0.7.1
+# Validation for Rust 0.15.0
+
+See the [Studio release checks](../../RELEASE-CHECKS.md) for the current build. The integration test now also exercises the guided controller against distinct HTTPS source and sandbox fixtures. An allow-only sample exercises both passes and produces INCONCLUSIVE. A separate test switch checks recovery when a foreign policy appears. The [readiness tests](../../READINESS.md) also exercise failed preflight, operator thresholds, recovery, foreign ownership and overload cleanup. Real TMOS and VE validation remain open.
+
+## Historical checks for Rust 0.7.1
 
 Test environment: Ubuntu 24.04 x86-64, Rust 1.99.1. No real BIG-IP was available.
 

@@ -1,0 +1,190 @@
+{
+  "result": "OBSERVED",
+  "proposalVerified": false,
+  "unchanged": true,
+  "version": "17.5.1.6",
+  "build": "0.0.25",
+  "mode": "verify-merge",
+  "provisioned": [
+    "afm",
+    "asm",
+    "gtm",
+    "ltm"
+  ],
+  "rows": [
+    {
+      "module": "afm/tcp/accept/list",
+      "index": 0,
+      "sha256": "193594425555c13bdbd13330ac1a8a3bbbb868c3edef86429a7004a82e27c22f",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "afm/tcp/accept/inline",
+      "index": 1,
+      "sha256": "61e9426a0ed1732d203ac37e56309189767c47e2f0f602cce66c717cdb3e2966",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "afm/tcp/accept/linked",
+      "index": 2,
+      "sha256": "0d9682a265ca3da34707dd0bb1d9d18ea4b457ca840abf6238b0da51cb6875f7",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "afm/tcp/drop/list",
+      "index": 3,
+      "sha256": "eedd3420aca8c74c51b12f7aa64337b3b841ad1a3ad47f3e41c852a8ba1fecda",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "afm/tcp/drop/inline",
+      "index": 4,
+      "sha256": "b55d5e80a164fd7a714b261d06cdfabfe0bb6aef091a96c5f3482ee127993401",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "afm/tcp/drop/linked",
+      "index": 5,
+      "sha256": "45306b1c46ec8f4a41d5f21fe1d2c4c8d875ab0cef5779206f706e87932a5dd8",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "afm/tcp/drop/missing",
+      "index": 6,
+      "sha256": "2f062383b84421c360405fbf04e39458295d982404568f0244f621670a50c65d",
+      "exit": 1,
+      "status": "MCPD_REJECTED",
+      "codes": [
+        "01020036"
+      ]
+    },
+    {
+      "module": "afm/udp/accept/list",
+      "index": 7,
+      "sha256": "cf59f465c0ebdef0a674a2308ea554311a720db237c060aea5cfdb39da2b71de",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "afm/udp/accept/inline",
+      "index": 8,
+      "sha256": "6331909873f184d45b90c5246d9659f32582f923f9452a5c54f2c40155d532fb",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "afm/udp/accept/linked",
+      "index": 9,
+      "sha256": "c304030a2c073df17fc93ebde9b6c9c86ea316d57965771d61290f71c9610339",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "afm/udp/drop/list",
+      "index": 10,
+      "sha256": "901578b172476ff4115889447912b2d51d057d57f565ec18b030e0e2b74a5290",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "afm/udp/drop/inline",
+      "index": 11,
+      "sha256": "04e603c2a143d432c75a331c99b91d6eba3a1239f49cdf8018692a359c46ae15",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "afm/udp/drop/linked",
+      "index": 12,
+      "sha256": "daf23247793354c0a569d9b99a9fbeaca8d9a44367e9e87d153cceef1d10a84c",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "afm/udp/drop/missing",
+      "index": 13,
+      "sha256": "34e19e15abbc0fd5515f8bfbf89d9f13dda12b935d2d1a3d76e3e564f63ed9ed",
+      "exit": 1,
+      "status": "MCPD_REJECTED",
+      "codes": [
+        "01020036"
+      ]
+    },
+    {
+      "module": "afm/icmp/accept/list",
+      "index": 14,
+      "sha256": "dfcedee137ac8c525ebe442aa8e1b6f947c145920bde2a16b367baef3a42f299",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "afm/icmp/accept/inline",
+      "index": 15,
+      "sha256": "a8366d11c78eb4c46aea5c5c0b5934b68bd98edf6f47ae4be6d33738b00eef75",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "afm/icmp/accept/linked",
+      "index": 16,
+      "sha256": "868e6d68100a266afeb69470d9d2871c4773f1a52d29fdf4000ced1de62298f6",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "afm/icmp/drop/list",
+      "index": 17,
+      "sha256": "198f5ef3019c64f85f63454062966fdc062c249c8b289dde7db73cf8e0aba3fc",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "afm/icmp/drop/inline",
+      "index": 18,
+      "sha256": "d7057a7b0171b66b404969777c3ee13d548f4dc797b82f202c1c9a625b2aaeb1",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "afm/icmp/drop/linked",
+      "index": 19,
+      "sha256": "6ca465670a88cdc2770d73715deeca98d8b235e35c6c5f23357e14c6fd8c5448",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "afm/icmp/drop/missing",
+      "index": 20,
+      "sha256": "107af6e6531f40a0c4f54ce43b5ffe45ac45bea82c99ab69ef8648ac438bc0bc",
+      "exit": 1,
+      "status": "MCPD_REJECTED",
+      "codes": [
+        "01020036"
+      ]
+    }
+  ]
+}

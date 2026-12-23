@@ -1,0 +1,116 @@
+{
+  "ltm": [
+    "ltm node /Common/qa_node { address 192.0.2.37 }",
+    "ltm virtual /Common/qa_web { destination /Common/198.51.100.31:443 pool /Common/qa_missing }"
+  ],
+  "net": [
+    "net vlan /Common/qa_vlan { tag 301 }",
+    "net vlan /Common/qa_vlan { tag 4095 }"
+  ],
+  "ssl": [
+    "ltm profile client-ssl /Common/qa_ssl { defaults-from /Common/clientssl }",
+    "ltm profile client-ssl /Common/qa_ssl { defaults-from /Common/qa_missing }"
+  ],
+  "irules": [
+    "ltm rule /Common/qa_rule {\n    when HTTP_REQUEST { return }\n}",
+    "ltm virtual /Common/qa_web { destination /Common/198.51.100.31:443 rules { /Common/qa_missing } }"
+  ],
+  "ltm-dns": [
+    "ltm profile dns /Common/qa_dns { defaults-from /Common/dns }",
+    "ltm profile dns /Common/qa_dns { defaults-from /Common/qa_missing }"
+  ],
+  "sys": [
+    "sys ntp { servers { time.example.invalid } }"
+  ],
+  "cm": [
+    "cm device-group /Common/qa_group { type sync-only }",
+    "cm device-group /Common/qa_group { type sync-only devices { /Common/qa_missing { } } }"
+  ],
+  "auth": [
+    "auth partition qa_tenant { description qa }"
+  ],
+  "asm": [
+    "asm policy /Common/qa_waf { active false }",
+    "asm policy /Common/qa_waf { inactive }",
+    "asm policy /Common/qa_waf { }",
+    "asm policy /Common/qa_waf { active }"
+  ],
+  "app": [
+    "sys application service /Common/qa_app { template none }"
+  ],
+  "security": [
+    "security log profile /Common/qa_log { description qa }"
+  ],
+  "sys-file": [
+    "ltm profile client-ssl /Common/qa_ssl { cert /Common/qa_missing.crt key /Common/qa_missing.key }",
+    "ltm profile client-ssl /Common/qa_ssl_file { cert /Common/default.crt key /Common/default.key }"
+  ],
+  "analytics": [
+    "analytics global-settings { offbox-protocol tcp }",
+    "analytics global-settings { offbox-protocol tcp offbox-tcp-addresses { 192.0.2.18 } }",
+    "analytics global-settings { offbox-protocol tcp offbox-tcp-addresses { 192.0.2.18:514 } }"
+  ],
+  "afm": [
+    "security firewall address-list /Common/qa_addr { addresses { 192.0.2.17 { } } }",
+    "security firewall rule-list /Common/qa_rules { rules { qa_allow { action accept ip-protocol tcp source { address-lists { /Common/qa_missing } } } } }",
+    "security firewall policy /Common/qa_fw { description qa }",
+    "security firewall rule-list /Common/qa_rules { rules { qa_allow { action accept ip-protocol tcp } } }",
+    "security firewall address-list /Common/qa_addr { addresses { 192.0.2.17 } }"
+  ],
+  "apm": [
+    "apm aaa ldap /Common/qa_ldap { address 192.0.2.22 }",
+    "apm profile access /Common/qa_ap { access-policy /Common/qa_missing }",
+    "apm policy access-policy /Common/qa_policy { caption qa }",
+    "apm resource webtop /Common/qa_webtop { type full }",
+    "apm aaa ldap /Common/qa_ldap { address 192.0.2.22 admin-dn cn=reader,dc=example,dc=invalid }",
+    "apm resource webtop /Common/qa_webtop { }",
+    "apm resource webtop /Common/qa_webtop { webtop-type full }"
+  ],
+  "gtm": [
+    "gtm datacenter /Common/qa_dc { description qa }",
+    "gtm pool a /Common/qa_dnspool { load-balancing-mode round-robin }",
+    "gtm wideip a /Common/qa.example.invalid { pools { /Common/qa_missing { } } }",
+    "gtm pool a /Common/qa_dnspool { }\ngtm wideip a /Common/qa.example.invalid { pools { /Common/qa_dnspool { } } }",
+    "gtm listener /Common/qa_dns_listener { address 198.51.100.25 port 53 }"
+  ],
+  "avr": [
+    "ltm profile analytics /Common/qa_avr { defaults-from /Common/analytics }"
+  ],
+  "cgnat": [
+    "ltm lsn-pool /Common/qa_lsn { members { 192.0.2.0/28 { } } }",
+    "ltm lsn-pool /Common/qa_lsn { members { 192.0.2.0/28 } }"
+  ],
+  "ilx": [
+    "ilx workspace /Common/qa_lx { description qa }",
+    null,
+    "ilx workspace /Common/qa_lx { }"
+  ],
+  "pem": [
+    "pem policy /Common/qa_pem { description qa }"
+  ],
+  "fps": [
+    "security anti-fraud profile /Common/qa_fps { description qa }"
+  ],
+  "dos": [
+    "security dos profile /Common/qa_dos { description qa }"
+  ],
+  "lc": [
+    "gtm link /Common/qa_link { description qa }",
+    "gtm datacenter /Common/qa_dc { description qa }\ngtm link /Common/qa_link { datacenter /Common/qa_dc }",
+    "gtm datacenter /Common/qa_dc { description qa }\ngtm link /Common/qa_link { datacenter /Common/qa_dc router-addresses { 192.0.2.36 } }"
+  ],
+  "urldb": [
+    "sys url-db { download-schedule never }",
+    "sys url-db url-category /Common/qa_category { display-name qa }",
+    "sys url-db url-category /Common/qa_category { }"
+  ],
+  "swg": [
+    "apm url-filter /Common/qa_filter { description qa }"
+  ],
+  "sslo": [
+    "sys provision sslo { level nominal }"
+  ],
+  "vcmp": [
+    "vcmp guest qa_guest { cores-per-slot 2 }"
+  ]
+}

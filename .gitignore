@@ -9,3 +9,13 @@
 *.tar*
 *.zip
 *.log
+
+/node_modules/
+
+/offline/target/
+/offline/bin/
+/runtime/
+/offline/vendor/
+/offline/.cargo/config.toml
+/offline/BIG-IP-Offline-RC26.html
+!/offline/examples/tls/*.pem

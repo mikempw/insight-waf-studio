@@ -1,0 +1,56 @@
+[
+  {
+    "build": "17.5.1.6/0.0.25",
+    "modules": "asm,ltm",
+    "origins": [
+      "AB"
+    ],
+    "samples": {
+      "BEFORE": [
+        "AABABBAA",
+        "ABAAABBB",
+        "BBAAABAB",
+        "AAAAAAAA",
+        "AAAAAAAA"
+      ],
+      "CHANGED": [
+        "BBBBBBBB",
+        "BBBBBBBB"
+      ],
+      "REVERTED": [
+        "AAAAAAAA",
+        "AAAAAAAA"
+      ]
+    },
+    "restored": true,
+    "outcome": "REHEARSED",
+    "productionApproved": false
+  },
+  {
+    "build": "17.5.1.6/0.0.25",
+    "modules": "asm,ltm",
+    "origins": [
+      "AB"
+    ],
+    "samples": {
+      "BEFORE": [
+        "AAXAXXAA",
+        "AAXAAAXX",
+        "XAAXAXXX",
+        "AAAAAAAA",
+        "AAAAAAAA"
+      ],
+      "CHANGED": [
+        "XXXXXXXX",
+        "XXXXXXXX"
+      ],
+      "REVERTED": [
+        "AAAAAAAA",
+        "AAAAAAAA"
+      ]
+    },
+    "restored": true,
+    "outcome": "RECOVERED_HTTP_503",
+    "productionApproved": false
+  }
+]

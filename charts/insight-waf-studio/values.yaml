@@ -1,0 +1,57 @@
+# Reference pre-created Secrets. Never supply credentials here.
+image:
+  repository: insight-waf-studio
+  tag: "1.0.0-rc.28"
+  pullPolicy: IfNotPresent
+imagePullSecrets: []
+studio:
+  schemaSecret: ""
+  secret: studio-runtime
+  enterprise: false
+  nvdSync: false
+  managementInventory: false
+  stagingInventory: false
+  allowStage: false
+  allowInactiveCreate: false
+  allowInactiveUpdate: false
+  # Applies to fleet staging. New inactive policies never handle traffic.
+  requireSandboxPass: true
+  sessionMinutes: 30
+  storage: {size: 2Gi, className: "", existingClaim: "", accessMode: ReadWriteOncePod}
+  resources:
+    requests: {cpu: 100m, memory: 192Mi}
+    limits: {cpu: "1", memory: 512Mi}
+ingress:
+  enabled: false
+  host: ""
+  tlsSecret: ""
+  className: ""
+  annotations: {}
+  controllerNamespace: ""
+replay:
+  # disabled | external | managed
+  mode: disabled
+  externalOrigin: ""
+  allowGuided: false
+  allowProvisioning: false
+  bootstrapSecret: replay-bootstrap
+  runtimeSecret: replay-runtime
+  storage: {size: 1Gi, className: "", existingClaim: "", accessMode: ReadWriteOncePod}
+  # Managed mode requires a dedicated Linux node pool with swap disabled.
+  nodeSelector:
+    insight-replay: "true"
+  # Data service is internal. Route the private advertised IP to this Service.
+  dataServiceAnnotations: {}
+  resources:
+    requests: {cpu: 250m, memory: 256Mi}
+    limits: {cpu: "2", memory: 768Mi}
+network:
+  # Narrow to specific /32s. NetworkPolicy enforcement is required.
+  nvdCIDRs: []
+  managementCIDRs: []
+  externalControllerCIDRs: []
+  replayVIPCIDRs: []
+  applianceCIDRs: []
+
+# Prevent voluntary eviction of the single writer until a planned maintenance window.
+protectDisruptions: false

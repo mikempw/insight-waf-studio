@@ -1,0 +1,80 @@
+{
+  "result": "OBSERVED",
+  "proposalVerified": false,
+  "unchanged": true,
+  "version": "17.5.1.6",
+  "build": "0.0.25",
+  "mode": "verify-merge",
+  "provisioned": [
+    "afm",
+    "asm",
+    "gtm",
+    "ltm"
+  ],
+  "rows": [
+    {
+      "module": "firewall/ipv4/tcp/enforced/inline",
+      "index": 0,
+      "sha256": "6de3bb0a0e3a6b38dd82d72b695d59f22e935bcbd7c0605870baac876107f920",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "firewall/ipv4/tcp/staged/inline",
+      "index": 3,
+      "sha256": "0f3815b628c04103e0ffd614700e53e2815cfb790369c0a48c3fb2b2f8bec845",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "firewall/ipv4/udp/enforced/inline",
+      "index": 6,
+      "sha256": "b5d7ccf1fa62cc5d32863985ffe41d96f959b460b116dfe34c289cc1eb1a4108",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "firewall/ipv4/udp/staged/inline",
+      "index": 9,
+      "sha256": "5aae75b3af20c84975a412573bfc0525ad651bb8a5053419242117c3be6649cd",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "firewall/ipv6/tcp/enforced/inline",
+      "index": 12,
+      "sha256": "567aa59646ec5096e94d099e71c8cf9ff5e47175adff6f293796e2079e524253",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "firewall/ipv6/tcp/staged/inline",
+      "index": 15,
+      "sha256": "ead1181b30cf754c6c7e13793d119878a2bb475821cfd5cb88e2177b853417d9",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "firewall/ipv6/udp/enforced/inline",
+      "index": 18,
+      "sha256": "37c2c12ac0ab6961c200e25a3a1c2ca019e84aa7450fb99d381b7c1dc8c746f0",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "firewall/ipv6/udp/staged/inline",
+      "index": 21,
+      "sha256": "c638471718c1ef622cefeb2cfd8502f45efcc4bf6822b99710d496311ade0d79",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    }
+  ]
+}

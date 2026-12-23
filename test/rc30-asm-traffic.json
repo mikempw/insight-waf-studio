@@ -1,0 +1,13 @@
+{
+  "result": "INSPECTED",
+  "samples": [
+    "GET 200 QATEST 200 BLOCKED GET 200 WAF_PASS"
+  ],
+  "restored": true,
+  "stages": 12,
+  "originMethods": [
+    "GET",
+    "GET"
+  ],
+  "proposalVerified": false
+}

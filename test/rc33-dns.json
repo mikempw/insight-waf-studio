@@ -1,0 +1,207 @@
+{
+  "result": "OBSERVED",
+  "proposalVerified": false,
+  "unchanged": true,
+  "version": "17.5.1.6",
+  "build": "0.0.25",
+  "mode": "verify-merge",
+  "provisioned": [
+    "asm",
+    "gtm",
+    "ltm"
+  ],
+  "rows": [
+    {
+      "module": "dns-failover/a/tcp/global-availability/east",
+      "index": 0,
+      "sha256": "383da0f75ec08980a86c3a08299d1225a7b7ed1dff5c45e5be41ddcfec5d32be",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "dns-failover/a/tcp/global-availability/west",
+      "index": 1,
+      "sha256": "146a777534ed4a369955bd335dcc73c0161bc9e68abb06fc83bd1d75fc4cf2e8",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "dns-failover/a/tcp/round-robin/east",
+      "index": 2,
+      "sha256": "3221d68d610b833ee087113eb02ecba63a04123fb9bd2c199390cda5231a74e8",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "dns-failover/a/tcp/round-robin/west",
+      "index": 3,
+      "sha256": "019369903a14ffcb17f2809bfd1f312b09105ee4bf12f2489b9470afef83e37c",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "dns-failover/a/tcp/ratio/east",
+      "index": 4,
+      "sha256": "57866b6524b8a32be1faefca1955f3a7a5247225aaa4a47917e5db623b9fe668",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "dns-failover/a/tcp/ratio/west",
+      "index": 5,
+      "sha256": "ff24670bf1ec2c74ae43317a8d2e788bc4a5e7014f52b9b16088036e6f4cc283",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "dns-failover/a/https/global-availability/east",
+      "index": 6,
+      "sha256": "c5397cb18ab8dbd7ce36201fd84a567fcf3962b00667bfc825a612efbc02286e",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "dns-failover/a/https/global-availability/west",
+      "index": 7,
+      "sha256": "c17105533a5729419b9bb621c22937200088a06628d6cf3913f0727642a011f8",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "dns-failover/a/https/round-robin/east",
+      "index": 8,
+      "sha256": "9071882847d98305a126bb379b0390598aefa8dd0dec4c213c6298f70d9693be",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "dns-failover/a/https/round-robin/west",
+      "index": 9,
+      "sha256": "a755e18a19291f48116e1e247b6c9cba98b271fe10e729fc846e4eaa1495e363",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "dns-failover/a/https/ratio/east",
+      "index": 10,
+      "sha256": "5533205b458008bcae90558d5eb7053df6401c693a83efcdd1989233155dcf80",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "dns-failover/a/https/ratio/west",
+      "index": 11,
+      "sha256": "a4f297d9e1848bec476b1172424a7b119b91793688ef48bbcc747f7ac2f7f784",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "dns-failover/aaaa/tcp/global-availability/east",
+      "index": 12,
+      "sha256": "c2611264eab9fe71971e88f5fbabe31a0956d7914aff35f9528213f88377c34f",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "dns-failover/aaaa/tcp/global-availability/west",
+      "index": 13,
+      "sha256": "6423ab706e8f01eb39a1f6ef669236929173c0aea5b6626d4c0c8668097ec42e",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "dns-failover/aaaa/tcp/round-robin/east",
+      "index": 14,
+      "sha256": "5e7c4aa08a5a590f35fe17018d5177e6bb2f3a5a133479a03dd3ad0d38451f2b",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "dns-failover/aaaa/tcp/round-robin/west",
+      "index": 15,
+      "sha256": "7e3653b7031f286729cb2412ca4fe9c0a1e2fdfb653b29c789098efc0fac86a8",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "dns-failover/aaaa/tcp/ratio/east",
+      "index": 16,
+      "sha256": "d967cbb2e899416e9215567b66d6df751a7828bfe61cf4ae262922cd9c7db154",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "dns-failover/aaaa/tcp/ratio/west",
+      "index": 17,
+      "sha256": "b3b5fc9ab049ab26c93fe38fe82523b1c3befeac49ebf5d2733b7ac0ca5a1488",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "dns-failover/aaaa/https/global-availability/east",
+      "index": 18,
+      "sha256": "f321ea1b3bada755121b27f7a03ac03367bfa4f2d33f1abf625393ff6ba12b41",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "dns-failover/aaaa/https/global-availability/west",
+      "index": 19,
+      "sha256": "447a10e2a9bec83cbaa7e6b661e15ed5f93dea0ebfa443a373a28004afef8c23",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "dns-failover/aaaa/https/round-robin/east",
+      "index": 20,
+      "sha256": "0464ed6fcd3d9666fc27e63d6e8ccad55b75ddcdf62da8f44384005bb82fb9cd",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "dns-failover/aaaa/https/round-robin/west",
+      "index": 21,
+      "sha256": "58f0cf3193ef31a59d3560a68446cbfda1c481ca56ffa4d34f58540032545bc9",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "dns-failover/aaaa/https/ratio/east",
+      "index": 22,
+      "sha256": "d3709d7079df150b293ef30560f00a2d0ae1dc9ac0c9b6d46fe0c8fba0bebc2c",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "dns-failover/aaaa/https/ratio/west",
+      "index": 23,
+      "sha256": "2ccbfe9fd120da1e5e1b8c318f16578c1437ab39a21e2e10be073945dd37f086",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    }
+  ]
+}

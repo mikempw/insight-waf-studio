@@ -1,0 +1,216 @@
+// Opt-in, operator-attended transport test. No proposal, configuration or key input over MCP.
+import {readFileSync} from 'node:fs';
+import {spawnSync} from 'node:child_process';
+import {isIPv4} from 'node:net';
+import {createInterface} from 'node:readline';
+import {readinessReport} from './ve-readiness.mjs';
+import {moduleReport} from './module-report.mjs';
+import {transactions} from './rc29-historical.mjs';
+import {qualify} from './ve-qualification.mjs';
+const [account,host,pins,confirm]=process.argv.slice(2);
+const observe='Observe fixed synthetic verify-merge outcomes on a standalone baseline.';
+const scopes=[
+ ['current-rc54','current_rc54','Validate and discard fixed LTM, analytics and SSLO batches on 17.5.1.6 build 0.0.25.','current54'],
+ ['platform-rc52','platform_rc52','Fixed first-use exercise on an isolated snapshot-backed standalone VE.','platform52'],
+ ['pair-rc51','pair_rc51','One fixed HA exercise on two exclusively reserved snapshot-backed VEs.','pair51'],
+ ['journal-rc50','journal_rc50','Exercise the journaled fixed pool priority workflow on a snapshot-backed standalone VE.','journal50'],
+ ['service-rc49','service_rc49','Rehearse a fixed HTTP service on a snapshot-backed isolated lab.','service49',false],
+ ['fault-rc49','fault_rc49','Require a controlled HTTP 503 and restored service on an isolated lab.','service49',true],
+ ['pool-rc48','pool_rc48','Rehearse a fixed metadata edit on a snapshot-backed isolated lab pool.','pool48'],
+ ['platform-rc47','platform_rc47','Exercise one fixed platform action on an isolated snapshot-backed VE.','platform47'],
+ ['inspect-rc46','inspect_rc46','Inspect the availability of fixed object families on the standalone ASM and LTM lab.','visibility46'],
+ ['discard-rc46','discard_rc46','Validate and discard exact platform change and recovery commands.','platform46'],
+ ['rehearse-rc46','rehearse_rc46','Apply and remove fixed reviewed objects on an empty snapshot-backed standalone lab.','rc46'],
+ ['rehearse-rc45','rehearse_rc45','Validate fixed isolated LTM changes and restore the empty standalone VE.','rc45'],
+ ['observe-rc41-primary','observe_rc41_primary',observe,'capture','rc41-primary'],
+ ['observe-rc41-mixed','observe_rc41_mixed',observe,'capture','rc41-mixed'],
+ ['observe-rc41-link','observe_rc41_link',observe,'capture','rc41-link'],
+ ['observe-firewall-services','observe_firewall_services',observe,'capture','firewall-services'],
+ ['observe-firewall-retests','observe_firewall_retests',observe,'capture','firewall-retests'],
+ ['observe-afm-services','observe_afm_services',observe,'capture','afm-services'],
+ ['observe-afm-retests','observe_afm_retests',observe,'capture','afm-retests'],
+ ['observe-bound-services','observe_bound_services',observe,'capture','bound-services'],
+ ['observe-bound-retests','observe_bound_retests',observe,'capture','bound-retests'],
+ ['observe-dns-retests','observe_dns_retests',observe,'capture','dns-retests'],
+ ['observe-combined-retests','observe_combined_retests',observe,'capture','combined-retests'],
+ ['observe-asm-retests','observe_asm_retests',observe,'capture','asm-retests'],
+ ['observe-asm-services','observe_asm_services',observe,'capture','asm-services'],
+ ['observe-dns-services','observe_dns_services',observe,'capture','dns-services'],
+ ['observe-combined','observe_combined',observe,'capture','combined'],
+ ['observe-virtual-ltm','observe_virtual_ltm',observe,'capture','virtual-ltm'],
+ ['observe-virtual-fixes','observe_virtual_fixes',observe,'capture','virtual-fixes'],
+ ['observe-virtual-modes','observe_virtual_modes',observe,'capture','virtual-modes'],
+ ['observe-virtual-options','observe_virtual_options',observe,'capture','virtual-options'],
+ ['inspect-help','inspect_help','Inventory TMSH help topics and candidate fields on a standalone lab.','catalog'],
+ ['observe-virtual-https','observe_virtual_https',observe,'capture','virtual-https'],
+ ['observe-dns-transaction','observe_dns_transaction','Validate and discard a fixed GTM listener on the provisioned standalone DNS lab.','dns-transaction'],
+ ['inspect-ilx-empty','inspect_ilx_empty','Read-only check for leftover workspaces, archives and plugins in the empty Common lab.','ilx-empty'],
+ ['observe-afm','observe_afm','Validate and discard the fixed AFM address list and its consuming rule.','history-transaction','afm'],
+ ['observe-historical','observe_historical',observe,'capture','historical'],
+ ['observe-dns','observe_dns',observe,'capture','dns'],
+ ['observe-dns-ltm','observe_dns_ltm',observe,'capture','dns-ltm'],
+ ['observe-waf','observe_waf',observe,'capture','waf'],
+ ['observe-waf-dns','observe_waf_dns',observe,'capture','waf-dns'],
+ ['observe-apm-controls','observe_apm_controls',observe,'capture','apm-controls'],
+ ['observe-ltm-access','observe_ltm_access',observe,'capture','access'],
+ ['observe-ltm-bound','observe_ltm_bound',observe,'capture','bound'],
+ ['observe-asm-lab','observe_asm_lab',observe,'capture','asm-lab'],
+ ['validate-dual-tls','validate_dual_tls','Validate and discard a fixed isolated TLS listener with cookie persistence.','transaction','dual-tls'],
+ ['validate-dual','validate_dual','Validate and discard a fixed two-network HTTP service with explicit VLAN membership.','transaction','dual'],
+ ['inspect-runtime','inspect_runtime','Count standalone data links, service objects and failover prerequisites.','readiness'],
+ ['observe-ltm-plain','observe_ltm_plain',observe,'capture','plain'],
+ ['observe-ltm-listeners','observe_ltm_listeners',observe,'capture','listeners'],
+ ['observe-rc32-ltm','observe_rc32_ltm',observe,'capture','rc32-ltm'],
+ ['observe-rc33-dns','observe_rc33_dns',observe,'capture','rc33-dns'],
+ ['observe-rc34-asm','observe_rc34_asm',observe,'capture','rc34-asm'],
+ ['observe-rc35-afm','observe_rc35_afm',observe,'capture','rc35-afm'],
+ ['observe-rc36-cross','observe_rc36_cross',observe,'capture','rc36-cross'],
+ ['observe-rc38-apm','observe_rc38_apm',observe,'capture','rc38-apm'],
+ ['observe-rc40-platform','observe_rc40_platform',observe,'capture','rc40-platform'],
+ ['observe-operational','observe_operational',observe,'capture','operational'],
+ ['observe-ltm-pools','observe_ltm_pools',observe,'capture','pools'],
+ ['validate-vlan','validate_vlan','Validate and discard the fixed isolated VLAN creation.','transaction','vlan'],
+ ['validate-isolated','validate_isolated','Validate and discard the fixed isolated network and HTTPS transaction.','transaction','isolated'],
+ ['observe-ltm-network','observe_ltm_network',observe,'capture','network'],
+ ['observe-ltm-rc29','observe_ltm_rc29',observe,'capture','rc29'],
+ ['observe-ltm-repairs','observe_ltm_repairs',observe,'capture','repairs'],
+ ['observe-ltm-monitors','observe_ltm_monitors',observe,'capture','monitors'],
+ ['observe-ltm-web','observe_ltm_web',observe,'capture','web'],
+ ['observe-ltm-variants','observe_ltm_variants',observe,'capture','variants'],
+ ['observe-ltm','observe_ltm',observe,'capture',true],
+ ['observe-corpus','observe_corpus',observe,'capture',false],
+ ['inspect-modules','module_reads','Read module capabilities without exporting object data.','inventory'],
+ ['validate-https','validate_https','Validate and discard the fixed two-node HTTPS transaction after strict offline recovery.','transaction','https'],
+ ['validate-all-modeled','validate_all_modeled','Validate fixed VLAN and LTM fixtures on an empty scoped lab after strict offline rollback.','transaction',true],
+ ['validate-fixture','validate_fixture','Validate a fixed node, pool and TLS virtual server on an empty scoped lab after strict offline rollback.','transaction',false],
+ ['validate-empty','empty_transaction','Check standalone lab transaction syntax without staging any edits.','empty']
+];
+const selected=scopes.find(([scope])=>confirm===scope+'@'+host);
+if(!selected)throw Error('Expected an explicit attended lab scope for this host');
+const [,name,description,operation,selection]=selected;
+const fixture=operation==='transaction';
+const tool={name:'bigip_lab_'+name,description,inputSchema:{type:'object',properties:{},additionalProperties:false}};
+const script=['probe.sh','interactive.sh','transport-probe.sh'].map(file=>readFileSync(new URL('../offline/src/'+file,import.meta.url),'utf8')).join('\n');
+async function probe(){
+ if(!isIPv4(host)||!/^\w[\w.-]{0,62}$/.test(account)||!/^\/[a-zA-Z0-9_./-]+$/.test(pins||''))throw Error();
+ const args=['-T','-F','/dev/null','-oGlobalKnownHostsFile=/dev/null','-oStrictHostKeyChecking=yes','-oUpdateHostKeys=no',
+  '-oUserKnownHostsFile='+pins,'-oNumberOfPasswordPrompts=1','-oPreferredAuthentications=keyboard-interactive',
+  '--',account+'@'+host];
+ if(operation==='current54'){
+   const socket=process.argv[6];
+   if(process.argv.length!==7||!/^\/[a-zA-Z0-9_.\/-]+$/.test(socket||''))throw Error();
+   return (await import('./rc52-platform.mjs')).platform(['-S',socket,'-oBatchMode=yes','-oProxyCommand=false',...args],'verify-current');
+ }
+ if(operation==='platform52'){
+   const [socket,ack,action]=process.argv.slice(6);
+   if(ack!=='isolated-snapshot@'+host||!/^\/[a-zA-Z0-9_.\/-]+$/.test(socket))throw Error();
+   return (await import('./rc52-platform.mjs')).platform(['-S',socket,'-oBatchMode=yes','-oProxyCommand=false',...args],action);
+ }
+ if(operation==='service49'||operation==='journal50'||operation==='pair51'){
+   const [clientHost,veSocket,clientSocket,ack]=process.argv.slice(6);
+   if(!isIPv4(clientHost)||clientHost===host||ack!=='isolated-snapshot@'+clientHost||
+     ![veSocket,clientSocket].every(s=>/^\/[a-zA-Z0-9_.\/-]+$/.test(s||''))||veSocket===clientSocket)throw Error();
+   const link=(socket,target)=>['-T','-F','/dev/null','-S',socket,'-oBatchMode=yes',
+    '-oStrictHostKeyChecking=yes','-oGlobalKnownHostsFile=/dev/null','-oUserKnownHostsFile='+pins,
+    '-oUpdateHostKeys=no','-oProxyCommand=false','--',account+'@'+target];
+   if(operation==='pair51'){
+    const [step,side,ack2,credential]=process.argv.slice(10);
+    if(ack2!=='isolated-snapshot@'+host)throw Error();
+    return (await import('./rc51-pair.mjs')).paired(link(veSocket,host),link(clientSocket,clientHost),step,side,credential);
+   }
+   if(operation==='journal50'){
+    const [site,dir,scenario]=process.argv.slice(10);
+    if(site==='pair'){
+     const [peer,socket,consent]=process.argv.slice(13);
+     if(!isIPv4(peer)||peer===host||peer===clientHost||consent!=='isolated-snapshot@'+peer||
+       !/^\/[a-zA-Z0-9_./-]+$/.test(socket)||[veSocket,clientSocket].includes(socket)||
+       !['normal','failure'].includes(scenario))throw Error();
+     return (await import('./rc50-journal.mjs')).pair(link(veSocket,host),link(socket,peer),link(clientSocket,clientHost),dir,scenario==='failure');
+    }
+    return (await import('./rc50-journal.mjs')).exercise(link(veSocket,host),link(clientSocket,clientHost),site,dir,scenario);
+   }
+   return (await import('./rc49-service.mjs')).exercise(link(veSocket,host),link(clientSocket,clientHost),selection);
+ }
+ if(operation==='pool48')return (await import('./rc48-pool.mjs')).exercise(args);
+ if(operation==='platform47')return (await import('./rc47-platform.mjs')).exercise(args,process.argv[6]);
+ if(operation==='visibility46')return (await import('./rc46-visibility.mjs')).visibility(args);
+ if(operation==='rc46'||operation==='platform46'){
+   const exercise=operation==='rc46'?(await import('./rc46-lab.mjs')).exercise:(await import('./rc46-platform.mjs')).platform;
+   const group=process.argv[6],indexes=process.argv.slice(7);
+   if(!/^[a-z]+(,[a-z]+)*$/.test(group)||!indexes.length||indexes.some(i=>!/^\d{1,3}$/.test(i)))throw Error();
+   return exercise(args,group,indexes.map(Number));
+ }
+ if(operation==='rc45')return import('./rc45-lab.mjs').then(m=>m.rehearse(args,script));
+ if(operation==='ilx-empty'){
+   const input=['../offline/src/probe.sh','ve-ilx-empty.sh'].map(file=>readFileSync(new URL(file,import.meta.url),'utf8')).join('\n').replaceAll('\r\n','\n');
+   const r=spawnSync('/usr/bin/ssh',[...args,'bash -s'],{input,encoding:'utf8',timeout:90000,maxBuffer:4096,stdio:['pipe','pipe','inherit']});
+   if(r.status!==0||r.stdout!=='EMPTY_COMMON\n')throw Error();
+   return {result:'INSPECTED',partition:'Common',empty:true,unchanged:true,proposalVerified:false};
+ }
+ if(operation==='history-transaction'){
+   const commands=transactions[selection];
+   if(selection!=='afm'||!commands||commands.some(c=>!/^create security firewall (address-list|rule-list) [a-zA-Z0-9_./ {}-]+$/.test(c)))throw Error();
+   const input=script+`
+unset LC_ALL
+[[ "$mode" == PTY && "$first" == '17.5.1.6 0.0.25 nominal Standalone '* ]] || exit 81
+tmsh -q list sys provision ${selection} level | grep -q 'level nominal' || exit 82
+tmsh -q show sys provision | awk '$1=="${selection}" && $2+$3+$4+$5>0 {ok=1} END{exit !ok}' || exit 83
+[[ "$(snapshot)" == "$first" ]] || exit 84
+interactive_check ${commands.map(c=>"'"+c+"'").join(' ')} || exit 85
+[[ "$(snapshot)" == "$first" ]] || exit 86
+`;
+   const r=spawnSync('/usr/bin/ssh',[...args,'bash -s'],{input,encoding:'utf8',timeout:90000,maxBuffer:4096,stdio:['pipe','pipe','inherit']});
+   if(r.status!==0||!/^PTY 17\.5\.1\.6 0\.0\.25 nominal Standalone( [a-f0-9]{64}){3}\nCLEAN\n$/.test(r.stdout))throw Error();
+   return {result:'OBSERVED',version:'17.5.1.6',build:'0.0.25',mode:'transaction-validate-only',
+     module:selection,commands,discarded:true,unchanged:true,proposalVerified:false};
+ }
+ if(operation==='dns-transaction'){
+   const input=script+`
+unset LC_ALL
+[[ "$mode" == PTY && "$first" == '17.5.1.6 0.0.25 nominal Standalone '* ]] || exit 81
+tmsh -q list sys provision gtm level | grep -q 'level nominal' || exit 82
+bigstart status gtmd | grep -q '^gtmd .*run (pid ' || exit 83
+[[ "$(snapshot)" == "$first" ]] || exit 84
+interactive_check 'create gtm listener /Common/qa_dns_listener address 198.51.100.25 port 53' || exit 85
+[[ "$(snapshot)" == "$first" ]] || exit 86
+`;
+   const r=spawnSync('/usr/bin/ssh',[...args,'bash -s'],{input,encoding:'utf8',timeout:90000,maxBuffer:4096,stdio:['pipe','pipe','inherit']});
+   if(r.status!==0||!/^PTY 17\.5\.1\.6 0\.0\.25 nominal Standalone( [a-f0-9]{64}){3}\nCLEAN\n$/.test(r.stdout))throw Error();
+   return {result:'OBSERVED',version:'17.5.1.6',build:'0.0.25',mode:'transaction-validate-only',
+     component:'gtm listener',discarded:true,unchanged:true,proposalVerified:false};
+ }
+ if(operation==='catalog')return import('./rc30-catalog.mjs').then(m=>m.discover(args));
+ if(operation==='capture')return import('./ve-corpus.mjs').then(m=>m.recheck(args,selection));
+ if(operation==='inventory'||operation==='readiness'){
+   const input=['../offline/src/probe.sh',operation==='readiness'?'ve-readiness.sh':'ve-modules.sh'].map(file=>readFileSync(new URL(file,import.meta.url),'utf8')).join('\n').replaceAll('\r\n','\n');
+   const r=spawnSync('/usr/bin/ssh',[...args,'bash -s'],{input,encoding:'utf8',timeout:150000,maxBuffer:8192,stdio:['pipe','pipe','inherit']});
+   if(r.status!==0)throw Error();
+   return operation==='readiness'?readinessReport(r.stdout):moduleReport(r.stdout);
+ }
+ if(fixture)return qualify(args,script,selection);
+ const r=spawnSync('/usr/bin/ssh',[...args,'bash -s'],{input:script,encoding:'utf8',timeout:90000,maxBuffer:4096,stdio:['pipe','pipe','inherit']});
+ if(r.status!==0||!['INTERACTIVE_ONLY','UNCONFIRMED'].includes(r.stdout.trim())&&!/^(PTY )?17\.5\.1\.6 [0-9.]+ (nominal|minimum|dedicated) Standalone( [a-f0-9]{64}){3}$/.test(r.stdout.trim()))throw Error();
+ return {result:r.stdout.startsWith('PTY ')?'PTY':r.stdout.trim().includes(' ')?'BATCH':r.stdout.trim(),unchanged:true,proposalVerified:false};
+}
+let phase=0;
+for await(const line of createInterface({input:process.stdin})){
+ const q=JSON.parse(line);
+ const reply=result=>console.log(JSON.stringify({jsonrpc:'2.0',id:q.id,result}));
+ if(q.jsonrpc!=='2.0')break;
+ if(!phase&&q.method==='initialize'&&q.params?.protocolVersion==='2025-11-25'){
+   reply({protocolVersion:'2025-11-25',capabilities:{tools:{}},serverInfo:{name:'empty-lab-test',version:'1'}});phase=1;
+ }else if(phase===1&&q.method==='notifications/initialized')phase=2;
+ else if(phase===2&&q.method==='tools/list')reply({tools:[tool]});
+ else if(phase===2&&q.method==='tools/call'&&q.params?.name===tool.name&&JSON.stringify(q.params.arguments)==='{}'){
+   console.error(new Date().toISOString(),tool.name,'started');
+   try{
+     const data=await probe();
+     console.error(new Date().toISOString(),tool.name,data.result);
+     reply({content:[{type:'text',text:JSON.stringify(data)}],isError:fixture?!data.proposalVerified:!['BATCH','PTY','INSPECTED','OBSERVED'].includes(data.result)});
+   }catch{
+     console.error(new Date().toISOString(),tool.name,'unconfirmed');
+     reply({isError:true,content:[{type:'text',text:'Stop and inspect device. State unconfirmed.'}]});
+   }
+   break;
+ }else break;
+}

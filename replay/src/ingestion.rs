@@ -17,7 +17,7 @@ pub fn policy_path(id: &str) -> Result<String> {
     );
     Ok(format!("{BASE}/{id}"))
 }
-fn full(p: &Value) -> String {
+pub(crate) fn full(p: &Value) -> String {
     p["fullPath"].as_str().map(String::from).unwrap_or_else(|| {
         format!(
             "/{}/{}",
@@ -26,12 +26,12 @@ fn full(p: &Value) -> String {
         )
     })
 }
-fn attached(p: &Value, target: &str) -> bool {
+pub(crate) fn attached(p: &Value, target: &str) -> bool {
     ["virtualServers", "manualVirtualServers"]
         .iter()
         .any(|k| p[k].as_array().is_some_and(|a| a.contains(&json!(target))))
 }
-fn version(api: &Management) -> Result<Value> {
+pub(crate) fn version(api: &Management) -> Result<Value> {
     fn walk(v: &Value, o: &mut Value) {
         match v {
             Value::Object(m) => {
@@ -39,7 +39,12 @@ fn version(api: &Management) -> Result<Value> {
                     if ["version", "build"].contains(&k.to_lowercase().as_str())
                         && v["description"].is_string()
                     {
-                        o[k.to_lowercase()] = v["description"].clone();
+                        let key = k.to_lowercase();
+                        if o.get(&key).is_some() {
+                            o[key] = Value::Null;
+                        } else {
+                            o[key] = v["description"].clone();
+                        }
                     }
                     walk(v, o)
                 }
@@ -60,7 +65,7 @@ fn version(api: &Management) -> Result<Value> {
     );
     Ok(o)
 }
-fn signatures(api: &Management) -> Result<String> {
+pub(crate) fn signatures(api: &Management) -> Result<String> {
     let data = api.list("/mgmt/tm/asm/signatures")?;
     let mut out = json!({});
     for item in data["items"].as_array().unwrap() {
@@ -153,19 +158,29 @@ pub fn xml_digest(xml: &str, name: &str) -> Result<String> {
     let canonical = Secret(walk(doc.root_element(), name, true));
     Ok(digest(&canonical))
 }
-fn export(api: &Management, path: &str) -> Result<Secret> {
-    let t=api.task("export-policy",&json!({"policyReference":{"link":format!("https://localhost{path}")},"inline":true,"format":"xml","minimal":false}))?;
+pub(crate) fn export(api: &Management, path: &str) -> Result<Secret> {
+    export_format(api, path, "xml")
+}
+pub(crate) fn export_format(api: &Management, path: &str, format: &str) -> Result<Secret> {
+    let t=api.task("export-policy",&json!({"policyReference":{"link":format!("https://localhost{path}")},"inline":true,"format":format,"minimal":false}))?;
     let raw = s(&t["result"], "file")?;
-    let xml = if t["isBase64"] == true || t["result"]["isBase64"] == true {
+    let content = if t["isBase64"] == true || t["result"]["isBase64"] == true {
         String::from_utf8(dec(raw)?.to_vec())?
     } else {
         raw.to_string()
     };
-    ensure!(xml.len() <= 4 * 1024 * 1024, "Inline policy limit");
-    Ok(Secret(json!(xml)))
+    ensure!(content.len() <= 4 * 1024 * 1024, "Inline policy limit");
+    Ok(Secret(json!(content)))
 }
 // Marker remains on any failure after import starts. No blind rollback of ambiguous API results.
 pub fn ingest(cfg: &Value, path: &std::path::Path) -> Result<Value> {
+    ingest_checked(cfg, path, None)
+}
+pub(crate) fn ingest_checked(
+    cfg: &Value,
+    path: &std::path::Path,
+    expected: Option<(&str, &str)>,
+) -> Result<Value> {
     let prod = Management::new(&cfg["production"]["management"])?;
     let dest = Management::new(&cfg["sandbox"]["management"])?;
     ensure!(
@@ -185,6 +200,13 @@ pub fn ingest(cfg: &Value, path: &std::path::Path) -> Result<Value> {
         .collect();
     ensure!(matched.len() == 1, "Exactly one direct policy required");
     let source = policy_path(s(matched[0], "id")?)?;
+    if let Some((expected_path, expected_hash)) = expected {
+        ensure!(
+            source == expected_path,
+            "Selected policy is not attached to capture virtual"
+        );
+        crate::guided::check_export(&prod, &source, expected_hash)?;
+    }
     let policy = prod.get(&source)?;
     ensure!(
         policy["virtualServers"]

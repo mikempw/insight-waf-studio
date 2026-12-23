@@ -1,0 +1,4 @@
+tmsh create ltm pool /Common/green monitor tcp
+tmsh modify ltm virtual /Common/shop pool /Common/green
+tmsh create ltm pool /Common/blue monitor http
+tmsh delete ltm pool /Common/green

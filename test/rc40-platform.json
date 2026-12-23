@@ -1,0 +1,70 @@
+{
+  "result": "OBSERVED",
+  "proposalVerified": false,
+  "unchanged": true,
+  "version": "17.5.1.6",
+  "build": "0.0.25",
+  "mode": "verify-merge",
+  "provisioned": [
+    "asm",
+    "ltm"
+  ],
+  "rows": [
+    {
+      "module": "ntp",
+      "index": 0,
+      "sha256": "b5d2b70a8212a373d473a79e779731fe0fa7f9678eeca260ca8d5f5e96d09f01",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "group",
+      "index": 1,
+      "sha256": "cc677d2da25ecee6b808e1495f765e26c6682f42cd6b2ab4f1bf6eb391eab9f5",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "tenant",
+      "index": 2,
+      "sha256": "32dd118ad07291cad1ffba8d1992e71a431834782c60aa97b314710eedc43d49",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "app",
+      "index": 3,
+      "sha256": "9eb1da1d60166e3494c4f4b1999730775f5895437042708c06f0d823b9e957de",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "sslo",
+      "index": 4,
+      "sha256": "069248e5f8664ec684007a78876d974727014ba5ce8e0de517c868bf084b2aab",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "analytics",
+      "index": 5,
+      "sha256": "e2f91297cb8f4652c371b0096832815d47bb4454c688302e055e4bf465778155",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "schedule",
+      "index": 6,
+      "sha256": "20621c3205486d8784a48b605948491483e7badd86c4e90b5f578f48ab4c857a",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    }
+  ]
+}

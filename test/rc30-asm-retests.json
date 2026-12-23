@@ -1,0 +1,31 @@
+{
+  "result": "OBSERVED",
+  "proposalVerified": false,
+  "unchanged": true,
+  "version": "17.5.1.6",
+  "build": "0.0.25",
+  "mode": "verify-merge",
+  "provisioned": [
+    "asm",
+    "gtm",
+    "ltm"
+  ],
+  "rows": [
+    {
+      "module": "asm/active/enabled/disabled/http/log",
+      "index": 7,
+      "sha256": "686cf468f7dce5d21ec6e675e2f47ef43be555929844d076bfec93a1319a72f1",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "asm/active/enabled/disabled/https/log",
+      "index": 14,
+      "sha256": "4b085f3e72fa93718d2500c2679d5e77032e0c8839ffcbbeaaefaf777384f4ed",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    }
+  ]
+}

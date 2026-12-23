@@ -1,0 +1,120 @@
+{
+  "result": "OBSERVED",
+  "proposalVerified": false,
+  "unchanged": true,
+  "version": "17.5.1.6",
+  "build": "0.0.25",
+  "mode": "verify-merge",
+  "provisioned": [
+    "asm",
+    "ltm"
+  ],
+  "rows": [
+    {
+      "module": "vlan",
+      "index": 0,
+      "sha256": "7a32b2a123030b6bf37923f1616a756eac3ce54af4cde9f50a513a4e9a3ebdb2",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "self",
+      "index": 0,
+      "sha256": "60c39bbeccbbbcf8b6a0bb8f6dedf530189008000fcedfc04c3fd5e775f57dbf",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "missingVlan",
+      "index": 0,
+      "sha256": "6a716f5f597f001c9c758e1a54d333425f1dce29d1f4961732fb2063da9221e1",
+      "exit": 1,
+      "status": "MCPD_REJECTED",
+      "codes": [
+        "01070277"
+      ]
+    },
+    {
+      "module": "invalidMask",
+      "index": 0,
+      "sha256": "518731271faba1d861217a6c3ab1dd86ac56612efe43acdaa88ec631d7c74e2e",
+      "exit": 1,
+      "status": "SYNTAX_REJECTED",
+      "codes": []
+    },
+    {
+      "module": "overlappingSelf",
+      "index": 0,
+      "sha256": "ac1cec43cfddcca39d26d344c5c3ce600f421888cd002e7f39ba301289126861",
+      "exit": 1,
+      "status": "MCPD_REJECTED",
+      "codes": [
+        "0107176c"
+      ]
+    },
+    {
+      "module": "complete",
+      "index": 0,
+      "sha256": "1625366ee8c642b8aa1f8519085221f414cf8403fd6b17ced7c4e8b3e3f65176",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "missingListenerVlan",
+      "index": 0,
+      "sha256": "cda25dbc37b4deea57099d7eb6627e4f61bfee6a6847722e699ccad001c94091",
+      "exit": 1,
+      "status": "MCPD_REJECTED",
+      "codes": [
+        "01070335"
+      ]
+    },
+    {
+      "module": "missingPool",
+      "index": 0,
+      "sha256": "820016d35961d5176bab7c71eb902d72942ee8fb3cb2ec26b4accee6ac963710",
+      "exit": 1,
+      "status": "MCPD_REJECTED",
+      "codes": [
+        "01020036"
+      ]
+    },
+    {
+      "module": "disabledListener",
+      "index": 0,
+      "sha256": "42efedadf8f3af2a5c660247b70d2874d2026e9b783589876d6121bdce1efe92",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "missingMonitor",
+      "index": 0,
+      "sha256": "322edbd444192fdb782d67df00b842123c3d38c7be20a3e5de81d004b54f9ef9",
+      "exit": 1,
+      "status": "MCPD_REJECTED",
+      "codes": [
+        "01070022"
+      ]
+    },
+    {
+      "module": "oneDisabled",
+      "index": 0,
+      "sha256": "1f2f8a25744a9ec3f7e38b3e703492fea2d593bc399705059a802597f7bde185",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "allDisabled",
+      "index": 0,
+      "sha256": "1f7210c85eaa90828bd318b53f3c744fa183ed763207dadb1e7c16d8290f835a",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    }
+  ]
+}

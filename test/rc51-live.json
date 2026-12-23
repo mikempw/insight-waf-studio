@@ -1,0 +1,181 @@
+{
+  "version": "17.5.1.6",
+  "build": "0.0.25",
+  "modules": "ltm",
+  "steps": [
+    {
+      "phase": "empty",
+      "result": "OBSERVED",
+      "action": "inspect",
+      "which": "1",
+      "deploymentEnabled": false,
+      "roles": [
+        "standby",
+        "active"
+      ],
+      "matched": true,
+      "digest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "phase": "service",
+      "result": "OBSERVED",
+      "action": "service",
+      "which": "2",
+      "deploymentEnabled": false,
+      "requested": true
+    },
+    {
+      "phase": "seedSync",
+      "result": "OBSERVED",
+      "action": "sync",
+      "which": "2",
+      "deploymentEnabled": false,
+      "requested": true
+    },
+    {
+      "phase": "before",
+      "result": "OBSERVED",
+      "action": "inspect",
+      "which": "1",
+      "deploymentEnabled": false,
+      "roles": [
+        "standby",
+        "active"
+      ],
+      "matched": true,
+      "local": [
+        "b8ebe459b83af3d655ba55224c5b33a921256416cf10894a77eaf1b3a72b4e27",
+        "287f07602862e319b3132dd26165324d56a24c285da2dd36e23269e39d53e72f"
+      ],
+      "digest": "0dd95abbd794bcb06e5a9b6ec8f0eb5ac02e632f42879c116426cf5a738e635f",
+      "samples": "AAAAAAAAAAAAAAAA"
+    },
+    {
+      "phase": "priority",
+      "result": "OBSERVED",
+      "action": "priority",
+      "which": "2",
+      "deploymentEnabled": false,
+      "exactDelta": true
+    },
+    {
+      "phase": "forwardSync",
+      "result": "OBSERVED",
+      "action": "sync",
+      "which": "2",
+      "deploymentEnabled": false,
+      "requested": true
+    },
+    {
+      "phase": "changed",
+      "result": "OBSERVED",
+      "action": "inspect",
+      "which": "1",
+      "deploymentEnabled": false,
+      "roles": [
+        "standby",
+        "active"
+      ],
+      "matched": true,
+      "local": [
+        "d0ae962cf1a5b16c2b8b021528487c770737901463337673007064de75f2cef4",
+        "22c61b79021f27d7e767dac36dfdfc37d9c11c965e68f69345388bb00fab3f67"
+      ],
+      "digest": "754cce095e4d6668303784bb2ae5500b8f7830ae85e1d8614f0ac6d08419f736",
+      "samples": "BBBBBBBBBBBBBBBB"
+    },
+    {
+      "phase": "handoff",
+      "result": "OBSERVED",
+      "action": "handoff",
+      "which": "2",
+      "deploymentEnabled": false,
+      "requested": true
+    },
+    {
+      "phase": "switched",
+      "result": "OBSERVED",
+      "action": "inspect",
+      "which": "1",
+      "deploymentEnabled": false,
+      "roles": [
+        "active",
+        "standby"
+      ],
+      "matched": true,
+      "local": [
+        "d0ae962cf1a5b16c2b8b021528487c770737901463337673007064de75f2cef4",
+        "22c61b79021f27d7e767dac36dfdfc37d9c11c965e68f69345388bb00fab3f67"
+      ],
+      "digest": "754cce095e4d6668303784bb2ae5500b8f7830ae85e1d8614f0ac6d08419f736",
+      "samples": "BBBBBBBBBBBBBBBB"
+    },
+    {
+      "phase": "inverse",
+      "result": "OBSERVED",
+      "action": "inverse",
+      "which": "1",
+      "deploymentEnabled": false,
+      "exactDelta": true
+    },
+    {
+      "phase": "reverseSync",
+      "result": "OBSERVED",
+      "action": "sync",
+      "which": "1",
+      "deploymentEnabled": false,
+      "requested": true
+    },
+    {
+      "phase": "restored",
+      "result": "OBSERVED",
+      "action": "inspect",
+      "which": "1",
+      "deploymentEnabled": false,
+      "roles": [
+        "active",
+        "standby"
+      ],
+      "matched": true,
+      "local": [
+        "b8ebe459b83af3d655ba55224c5b33a921256416cf10894a77eaf1b3a72b4e27",
+        "287f07602862e319b3132dd26165324d56a24c285da2dd36e23269e39d53e72f"
+      ],
+      "digest": "0dd95abbd794bcb06e5a9b6ec8f0eb5ac02e632f42879c116426cf5a738e635f",
+      "samples": "AAAAAAAAAAAAAAAA"
+    },
+    {
+      "phase": "remove",
+      "result": "OBSERVED",
+      "action": "remove",
+      "which": "1",
+      "deploymentEnabled": false,
+      "requested": true
+    },
+    {
+      "phase": "cleanupSync",
+      "result": "OBSERVED",
+      "action": "sync",
+      "which": "1",
+      "deploymentEnabled": false,
+      "requested": true
+    },
+    {
+      "phase": "clean",
+      "result": "OBSERVED",
+      "action": "inspect",
+      "which": "1",
+      "deploymentEnabled": false,
+      "roles": [
+        "active",
+        "standby"
+      ],
+      "matched": true,
+      "local": [
+        "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      ],
+      "digest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  ]
+}

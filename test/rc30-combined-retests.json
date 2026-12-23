@@ -1,0 +1,31 @@
+{
+  "result": "OBSERVED",
+  "proposalVerified": false,
+  "unchanged": true,
+  "version": "17.5.1.6",
+  "build": "0.0.25",
+  "mode": "verify-merge",
+  "provisioned": [
+    "asm",
+    "gtm",
+    "ltm"
+  ],
+  "rows": [
+    {
+      "module": "combined/a/custom/both/https",
+      "index": 11,
+      "sha256": "1328667a6d9b6c264c8b6f2c355ae60688a3e0adb80056d1dbee1990f89cdd8a",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "combined/aaaa/custom/both/https",
+      "index": 28,
+      "sha256": "840f6725d9d60c8bec9c8b960cf2e96e490195164d4fbc2919fbb745a78adedc",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    }
+  ]
+}

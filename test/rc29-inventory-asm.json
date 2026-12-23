@@ -1,0 +1,163 @@
+{
+  "result": "INSPECTED",
+  "unchanged": true,
+  "proposalVerified": false,
+  "unavailable": [
+    "afm",
+    "apm",
+    "avr",
+    "cgnat",
+    "dos",
+    "fps",
+    "gtm",
+    "ilx",
+    "lc",
+    "pem",
+    "sslo",
+    "swg",
+    "urldb"
+  ],
+  "blocked": [
+    {
+      "key": "apm",
+      "reason": "INACTIVE_NAMESPACE",
+      "dependencies": [
+        "apm"
+      ]
+    },
+    {
+      "key": "gtm",
+      "reason": "INACTIVE_NAMESPACE",
+      "dependencies": [
+        "gtm"
+      ]
+    },
+    {
+      "key": "afm",
+      "reason": "INACTIVE_NAMESPACE",
+      "dependencies": [
+        "afm"
+      ]
+    },
+    {
+      "key": "pem",
+      "reason": "INACTIVE_NAMESPACE",
+      "dependencies": [
+        "pem"
+      ]
+    },
+    {
+      "key": "cgnat",
+      "reason": "INACTIVE_NAMESPACE",
+      "dependencies": [
+        "cgnat"
+      ]
+    },
+    {
+      "key": "avr",
+      "reason": "INACTIVE_NAMESPACE",
+      "dependencies": [
+        "avr"
+      ]
+    },
+    {
+      "key": "ilx",
+      "reason": "INACTIVE_NAMESPACE",
+      "dependencies": [
+        "ilx"
+      ]
+    },
+    {
+      "key": "lc",
+      "reason": "INACTIVE_NAMESPACE",
+      "dependencies": [
+        "lc",
+        "gtm"
+      ]
+    },
+    {
+      "key": "swg",
+      "reason": "INACTIVE_NAMESPACE",
+      "dependencies": [
+        "swg",
+        "apm"
+      ]
+    },
+    {
+      "key": "fps",
+      "reason": "INACTIVE_NAMESPACE",
+      "dependencies": [
+        "fps"
+      ]
+    },
+    {
+      "key": "vcmp",
+      "reason": "VE_NO_ALLOCATION"
+    }
+  ],
+  "unresolved": [],
+  "lines": [
+    "level afm none",
+    "level apm none",
+    "level asm nominal",
+    "level avr none",
+    "level cgnat none",
+    "level dos none",
+    "level fps none",
+    "level gtm none",
+    "level ilx none",
+    "level lc none",
+    "level ltm nominal",
+    "level pem none",
+    "level sslo none",
+    "level swg none",
+    "level urldb none",
+    "hint apm",
+    "hint afm",
+    "hint dns",
+    "hint gtm",
+    "allocation afm zero",
+    "allocation apm zero",
+    "allocation asm present",
+    "allocation avr zero",
+    "allocation cgnat zero",
+    "allocation dos zero",
+    "allocation fps zero",
+    "allocation gtm zero",
+    "allocation ilx zero",
+    "allocation lc zero",
+    "allocation ltm present",
+    "allocation pem zero",
+    "allocation sslo zero",
+    "allocation swg zero",
+    "allocation urldb zero",
+    "platform vcmp VE_NO_ALLOCATION",
+    "read ltm EMPTY",
+    "read asm EMPTY",
+    "read apm TOKEN_apm",
+    "read gtm TOKEN_gtm",
+    "read afm TOKEN_policy",
+    "read net EMPTY",
+    "read sys OBJECTS",
+    "read cm OBJECTS",
+    "read auth OBJECTS",
+    "read sslo OBJECTS",
+    "read pem TOKEN_pem",
+    "read cgnat TOKEN_lsn-pool",
+    "read avr TOKEN_analytics",
+    "read ssl OBJECTS",
+    "read irules OBJECTS",
+    "read ilx TOKEN_ilx",
+    "read lc TOKEN_gtm",
+    "read swg TOKEN_apm",
+    "read urldb OBJECTS",
+    "read fps TOKEN_anti-fraud",
+    "read vcmp TOKEN_vcmp",
+    "read security OBJECTS",
+    "read analytics OBJECTS",
+    "read ltm-dns OBJECTS",
+    "read sys-file OBJECTS",
+    "read app EMPTY",
+    "read dos OBJECTS"
+  ]
+}

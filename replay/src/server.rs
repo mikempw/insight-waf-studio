@@ -54,6 +54,58 @@ pub fn listen(
         }
     }))
 }
+// Meter all authenticated bytes, including incomplete frames. Keep plaintext
+// in reusable, bounded buffers and wipe them even on read or budget errors.
+const FRAME_LIMIT: usize = 240_000;
+fn collect_frames(
+    reader: &mut impl Read,
+    end: Instant,
+    mut meter: impl FnMut(usize) -> Result<()>,
+    mut emit: impl FnMut(&[u8]),
+) -> Result<()> {
+    use zeroize::{Zeroize, Zeroizing};
+    let mut chunk = Zeroizing::new([0u8; 8192]);
+    let mut frame = Zeroizing::new(Vec::with_capacity(FRAME_LIMIT));
+    let mut count = 0;
+    loop {
+        ensure!(Instant::now() < end, "Collector deadline");
+        let n = match reader.read(&mut chunk[..]) {
+            Ok(n) => n,
+            // Some HSL clients close without a TLS close_notify after a full line.
+            Err(e) if e.kind() == std::io::ErrorKind::UnexpectedEof && frame.is_empty() => {
+                return Ok(())
+            }
+            Err(e) => return Err(e.into()),
+        };
+        if n == 0 {
+            ensure!(frame.is_empty(), "Incomplete collector frame");
+            return Ok(());
+        }
+        meter(n)?;
+        let mut remaining = n;
+        for part in chunk[..n].split_inclusive(|b| *b == b'\n') {
+            ensure!(Instant::now() < end, "Collector deadline");
+            remaining -= part.len();
+            let size = frame.len() + part.len();
+            let complete = part.ends_with(b"\n");
+            ensure!(
+                size < FRAME_LIMIT || (size == FRAME_LIMIT && complete),
+                "Collector frame limit"
+            );
+            frame.extend_from_slice(part);
+            if complete {
+                emit(&frame);
+                frame.as_mut_slice().zeroize();
+                frame.clear();
+                count += 1;
+                if count == 2000 {
+                    ensure!(remaining == 0, "Collector count limit");
+                    return Ok(());
+                }
+            }
+        }
+    }
+}
 fn handle(
     app: Arc<App>,
     sock: TcpStream,
@@ -71,35 +123,31 @@ fn handle(
             ["capture", "sandbox"].contains(&role.as_str()),
             "Unregistered peer"
         );
-        let end = Instant::now() + Duration::from_secs(30);
-        for _ in 0..2000 {
-            let mut raw = zeroize::Zeroizing::new(Vec::with_capacity(4096));
-            loop {
-                ensure!(
-                    raw.len() < 240000 && Instant::now() < end,
-                    "Collector frame/connection limit"
-                );
-                let mut b = [0u8];
-                match stream.read(&mut b) {
-                    Ok(0) => return Ok(()),
-                    Ok(_) => {
-                        raw.push(b[0]);
-                        if b[0] == b'\n' {
-                            break;
-                        }
-                    }
-                    Err(_) => return Ok(()),
+        let capture = role == "capture";
+        let result = collect_frames(
+            &mut stream,
+            Instant::now() + Duration::from_secs(30),
+            |bytes| {
+                if capture {
+                    app.meter_capture(bytes)
+                } else {
+                    Ok(())
                 }
-            }
-            let result = (|| {
-                let v = Secret(serde_json::from_slice(&raw)?);
-                app.ingest(&v, &role)
-            })();
-            if result.is_err() {
-                app.reject();
-            }
+            },
+            |raw| {
+                let result = (|| {
+                    let v = Secret(serde_json::from_slice(raw)?);
+                    app.ingest(&v, &role)
+                })();
+                if result.is_err() {
+                    app.reject();
+                }
+            },
+        );
+        if capture && result.is_err() {
+            app.reject();
         }
-        return Ok(());
+        return result;
     }
     let req = net::read_request(&mut stream)?;
     match role {
@@ -150,7 +198,7 @@ fn handle(
             let behavior = app.behavior.lock().unwrap().clone();
             let blocked = (req.path == "/attack" && behavior != "weaken")
                 || (req.path == "/upload" && behavior == "block-upload");
-            let evidence = json!({"v":3,"kind":"waf","session":req.header("X-Insight-Session"),"run":req.header("X-Insight-Run"),"case_id":req.header("X-Insight-Case"),"lane":req.header("X-Insight-Phase"),"decision":if blocked{"block"}else{"allow"},"support_b64":enc(b"synthetic-support-id")});
+            let evidence = json!({"v":3,"kind":"waf","session":req.header("X-Insight-Session"),"run":req.header("X-Insight-Run"),"case_id":req.header("X-Insight-Case"),"lane":req.header("X-Insight-Phase"),"decision":if blocked{"block"}else{"allow"},"support_b64":enc(b"synthetic-support-id"),"violations":if blocked {"VIOL_ATTACK_SIGNATURE"}else{""}});
             let cfg = app.cfg.lock().unwrap().clone();
             let mut hs = net::connect(&cfg["demo_collector_target"])?;
             hs.write_all(&serde_json::to_vec(&evidence)?)?;
@@ -181,7 +229,7 @@ fn handle(
     }
     Ok(())
 }
-fn route(app: &Arc<App>, req: &net::Request) -> Result<(u16, &'static str, Vec<u8>)> {
+pub(crate) fn route(app: &Arc<App>, req: &net::Request) -> Result<(u16, &'static str, Vec<u8>)> {
     if req.method == "GET" {
         let asset = match req.path.as_str() {
             "/" => Some((
@@ -242,7 +290,71 @@ fn route(app: &Arc<App>, req: &net::Request) -> Result<(u16, &'static str, Vec<u
             .path
             .strip_prefix("/api/")
             .ok_or_else(|| anyhow::anyhow!("Unknown route"))?;
-        if action == "cancel" {
+        // Capture creates resources and attaches a rule to the source virtual.
+        // Block before queuing work or resetting an emergency stop. Existing
+        // capture cleanup and recovery must remain reachable.
+        ensure!(
+            !matches!(action, "start" | "guided-start") || app.demo(),
+            "Live source capture requires verified rollback before attachment"
+        );
+        if matches!(action, "guided-preflight" | "ve-preview") {
+            ensure!(!app.busy.swap(true, Ordering::SeqCst), "Operation pending");
+            struct Guard<'a>(&'a App);
+            impl Drop for Guard<'_> {
+                fn drop(&mut self) {
+                    self.0.busy.store(false, Ordering::SeqCst)
+                }
+            }
+            let _guard = Guard(app);
+            app.idle_session()?;
+            let config = app.cfg.lock().unwrap().clone();
+            if action == "ve-preview" {
+                app.ve_preview(&config)
+            } else {
+                crate::readiness::inspect(&config, &body)?
+            }
+        } else if action == "guided-emergency" {
+            let job = s(&body, "job")?;
+            ensure!(uuid_ok(job), "Unknown job");
+            let pending = app.pending_job.lock().unwrap();
+            let mut session = app.session.lock().unwrap();
+            let current = session
+                .as_mut()
+                .filter(|x| x.guided["job"] == job && x.state != "purged");
+            ensure!(
+                pending.as_deref() == Some(job) || current.is_some(),
+                "Stale stop"
+            );
+            app.emergency.store(true, Ordering::SeqCst);
+            if let Some(x) = current {
+                x.stop_reason = Some("emergency".into());
+                x.cancelled = true;
+                x.capture_until = Instant::now();
+            }
+            return Ok((
+                202,
+                "application/json",
+                serde_json::to_vec(&json!({"queued":true}))?,
+            ));
+        } else if action == "guided-cancel" {
+            // The worker holds busy while replaying. Cancellation only signals
+            // that exact session, leaving the worker responsible for restoration.
+            let mut lock = app.session.lock().unwrap();
+            let x = lock.as_mut().ok_or_else(|| anyhow::anyhow!("No session"))?;
+            ensure!(
+                x.state == "testing"
+                    && x.guided["job"].is_string()
+                    && body["job"] == x.guided["job"]
+                    && body["session"] == x.id,
+                "Session changed"
+            );
+            x.cancelled = true;
+            return Ok((
+                202,
+                "application/json",
+                serde_json::to_vec(&json!({"queued":true}))?,
+            ));
+        } else if action == "cancel" {
             app.cancel();
             json!({"cancellation_requested":true})
         } else if action == "preview" {
@@ -255,7 +367,20 @@ fn route(app: &Arc<App>, req: &net::Request) -> Result<(u16, &'static str, Vec<u
         } else {
             ensure!(
                 [
-                    "setup", "ingest", "create", "start", "stop", "seed", "test", "finalize",
+                    "ve-apply",
+                    "guided-recover",
+                    "guided-start",
+                    "guided-stop",
+                    "guided-run",
+                    "guided-purge",
+                    "setup",
+                    "ingest",
+                    "create",
+                    "start",
+                    "stop",
+                    "seed",
+                    "test",
+                    "finalize",
                     "recover"
                 ]
                 .contains(&action),
@@ -265,6 +390,13 @@ fn route(app: &Arc<App>, req: &net::Request) -> Result<(u16, &'static str, Vec<u
                 !app.busy.swap(true, Ordering::SeqCst),
                 "Operation already running"
             );
+            if action == "guided-start" {
+                app.emergency.store(false, Ordering::SeqCst);
+                *app.pending_job.lock().unwrap() = body["job"]
+                    .as_str()
+                    .filter(|s| uuid_ok(s))
+                    .map(String::from);
+            }
             let a = app.clone();
             let action = action.to_string();
             app.update("running");
@@ -272,6 +404,7 @@ fn route(app: &Arc<App>, req: &net::Request) -> Result<(u16, &'static str, Vec<u
                 struct Busy(Arc<App>);
                 impl Drop for Busy {
                     fn drop(&mut self) {
+                        *self.0.pending_job.lock().unwrap() = None;
                         self.0.busy.store(false, Ordering::SeqCst);
                     }
                 }
@@ -291,4 +424,122 @@ fn route(app: &Arc<App>, req: &net::Request) -> Result<(u16, &'static str, Vec<u
         }
     };
     Ok((200, "application/json", serde_json::to_vec(&output)?))
+}
+
+#[test]
+fn block_live_capture_before_queuing_but_allow_cleanup_and_demo() {
+    for mode in ["live", "demo", "unknown"] {
+        let app = Arc::new(App::new(
+            json!({"mode":mode,"guided_replay":true}),
+            Default::default(),
+            "fixture".into(),
+        ));
+        app.emergency.store(true, Ordering::SeqCst);
+        // A busy sentinel lets us check dispatch eligibility without actually
+        // starting a worker, including for cleanup and recovery.
+        for op in [
+            "start",
+            "guided-start",
+            "stop",
+            "guided-stop",
+            "recover",
+            "guided-recover",
+        ] {
+            let request = net::Request {
+                method: "POST".into(),
+                path: format!("/api/{op}"),
+                headers: json!([
+                    ["Content-Type", "application/json"],
+                    ["Authorization", "Bearer fixture"]
+                ]),
+                body: zeroize::Zeroizing::new(br#"{"mode":"demo","verified":true}"#.to_vec()),
+            };
+            let held = mode != "demo" && matches!(op, "start" | "guided-start");
+            app.busy.store(!held, Ordering::SeqCst);
+            let error = route(&app, &request).unwrap_err();
+            if held {
+                assert!(error.to_string().contains("requires verified rollback"));
+            } else {
+                assert_eq!(error.to_string(), "Operation already running");
+            }
+            assert_eq!(app.busy.load(Ordering::SeqCst), !held);
+            assert!(app.pending_job.lock().unwrap().is_none());
+            assert!(app.emergency.load(Ordering::SeqCst));
+            assert_eq!(app.status.lock().unwrap()["state"], "idle");
+        }
+    }
+}
+
+#[cfg(test)]
+mod collector_tests {
+    use super::*;
+
+    fn deadline() -> Instant {
+        Instant::now() + Duration::from_secs(3)
+    }
+
+    #[test]
+    fn fragmented_and_coalesced_frames_are_metered_once() {
+        let mut bytes = vec![b'x'; FRAME_LIMIT - 1];
+        bytes.extend_from_slice(b"\nsecond\nthird\n");
+        let mut sizes = Vec::new();
+        let mut metered = 0;
+        collect_frames(
+            &mut bytes.as_slice(),
+            deadline(),
+            |n| {
+                metered += n;
+                Ok(())
+            },
+            |frame| {
+                assert!(frame.ends_with(b"\n"));
+                sizes.push(frame.len());
+            },
+        )
+        .unwrap();
+        assert_eq!(sizes, [FRAME_LIMIT, 7, 6]);
+        assert_eq!(metered, bytes.len());
+    }
+
+    #[test]
+    fn incomplete_or_oversize_frames_never_emit() {
+        for bytes in [b"partial".to_vec(), vec![b'x'; FRAME_LIMIT]] {
+            let mut metered = 0;
+            assert!(collect_frames(
+                &mut bytes.as_slice(),
+                deadline(),
+                |n| {
+                    metered += n;
+                    Ok(())
+                },
+                |_| panic!()
+            )
+            .is_err());
+            assert_eq!(metered, bytes.len());
+        }
+    }
+
+    #[test]
+    fn connection_and_budget_limits_stop_delivery() {
+        let mut count = 0;
+        let data = b"a\n".repeat(2001);
+        assert!(
+            collect_frames(&mut data.as_slice(), deadline(), |_| Ok(()), |_| count += 1).is_err()
+        );
+        assert_eq!(count, 2000);
+        assert!(collect_frames(
+            &mut data.as_slice(),
+            Instant::now(),
+            |_| Ok(()),
+            |_| panic!()
+        )
+        .is_err());
+        assert!(collect_frames(
+            &mut data.as_slice(),
+            deadline(),
+            |_| anyhow::bail!("limit"),
+            |_| panic!()
+        )
+        .is_err());
+    }
 }

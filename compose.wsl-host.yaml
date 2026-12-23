@@ -1,0 +1,7 @@
+# Opt in only for local Docker Engine on WSL2. Apply last after other overlays.
+services:
+  studio:
+    network_mode: host
+    ports: !reset []
+    environment:
+      BIND: "127.0.0.1"

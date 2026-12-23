@@ -1,0 +1,34 @@
+{
+  "result": "INSPECTED",
+  "mode": "sites",
+  "samples": [
+    "44444444",
+    "55555555",
+    "44444444"
+  ],
+  "restored": true,
+  "stages": 14,
+  "validated": true,
+  "proposalVerified": false,
+  "version": "17.5.1.6",
+  "build": "0.0.25",
+  "beforeCorrection": [
+    "pool member order: unknown property",
+    "server addresses: deprecated",
+    "no local prober: no reply from big3d, both members offline"
+  ],
+  "monitor": [
+    [
+      "available",
+      "available"
+    ],
+    [
+      "offline",
+      "available"
+    ],
+    [
+      "available",
+      "available"
+    ]
+  ]
+}

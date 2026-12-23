@@ -1,0 +1,239 @@
+import {documentOf} from './document.mjs';
+const sample="#TMSH-VERSION: 17.5.1.6\nsys global-settings {\n    hostname lab.example.invalid\n}\nnet vlan /Common/frontend {\n    tag 101\n}\nltm profile http /Common/shop-http {\n    defaults-from /Common/http\n}\nltm node /Common/app01 {\n    address 192.0.2.11\n}\nltm pool /Common/blue {\n    members {\n        /Common/app01:8080 { address 192.0.2.11 }\n    }\n    monitor /Common/tcp\n}\nltm virtual /Common/shop {\n    destination /Common/198.51.100.10:443\n    ip-protocol tcp\n    pool /Common/blue\n    profiles {\n        /Common/tcp { }\n        /Common/shop-http { }\n    }\n    persist none\n    source-address-translation { type automap }\n}\n",batch="create /cli transaction\ncreate ltm node /Common/app02 address 192.0.2.12\ncreate ltm pool /Common/green monitor tcp members add {\n    /Common/app02:8080 { address 192.0.2.12 }\n}\nmodify ltm virtual /Common/shop pool /Common/green\nsubmit /cli transaction validate-only\n";
+const policyText=doc=>doc.root===doc.policy?'{"policy":'+doc.raw.replace(/^\uFEFF/,'')+'}':doc.raw.replace(/^\uFEFF/,'');
+// Single contiguous, lossless undo for the full draft. No JSON normalization.
+export function restoreDraft(before,after){
+  let start=0,end=0;
+  const n=Math.min(before.length,after.length);
+  while(start<n&&before[start]===after[start])start++;
+  while(end<n-start&&before[before.length-end-1]===after[after.length-end-1])end++;
+  const restored=after.slice(0,start)+before.slice(start,before.length-end)+after.slice(after.length-end);
+  if(restored!==before)throw Error('Policy restore mismatch.');
+  return documentOf(restored);
+}
+function inspect(mode,base,change,target=''){
+  return new Promise((resolve,reject)=>{
+    const worker=new Worker('/offline-worker.js');
+    const timer=setTimeout(()=>finish(null),90000);
+    function finish(r){
+      clearTimeout(timer);worker.terminate();
+      if(!r?.status||r.error)reject(Error('Offline check unavailable. Check file size and browser WebAssembly support.'));
+      else resolve(r);
+    }
+    worker.onmessage=e=>finish(e.data);worker.onerror=()=>finish(null);
+    worker.postMessage({mode,base,change,target,network:'',strict:mode===7});
+  });
+}
+export function verification({$,work,api,secured,host,download}){
+  const dialog=$('verifyDialog'),commands=$('vBatch');
+  let staged=null;
+  let base='',snapshot=null,report=null,generation=0,busy=false,reading=false,deadline;
+  const text=(id,s)=>$(id).textContent=s;
+  const mark=(id,s,m='')=>{text(id,s);$(id).dataset.mark=m};
+  const pane=id=>{
+    if(id==='vQualification'&&!$('vQualification').childElementCount){
+      const root=$('vQualification');
+      root.textContent='Loading offline evidence...';
+      Promise.all([import('./qualification.mjs'),import('./qualification-data.mjs')])
+        .then(([ui,data])=>ui.dashboard(root,data.default))
+        .catch(()=>{root.textContent='Evidence unavailable. Reopen to retry.'});
+    }
+    for(const b of dialog.querySelectorAll('[data-v]')){
+      $(b.dataset.v).hidden=b.dataset.v!==id;
+      b.setAttribute('aria-pressed',String(b.dataset.v===id));
+    }
+    dialog.scrollTop=0;
+  };
+  function item(title,value){
+    const row=document.createElement('div'),h=document.createElement('strong'),p=document.createElement('p');
+    h.textContent=title;p.textContent=value;row.append(h,p);$('vItems').append(row);
+  }
+  const state=()=>work.state();
+  function lock(value){
+    busy=value;
+    for(const id of ['vInspect','vFile','vBatch','vSample','vRun','vClear','verifyClose','vReturn'])$(id).disabled=value;
+    $('vIP').disabled=value;
+    enableSend();
+  }
+  function enableSend(){
+    $('vSend').disabled=!!(busy||!snapshot||!report?.sendable||$('vIP').value!==host()||Date.now()>=snapshot.expires);
+  }
+  function invalidate(){
+    generation++;report=null;
+    $('vSave').disabled=$('vSaveUndo').disabled=$('vSavePolicy').disabled=true;
+    $('vItems').replaceChildren();$('vSendBox').hidden=true;$('vIP').value='';
+    for(const id of ['vScript','vPayload','vResult'])text(id,'');
+    const {doc}=state();
+    text('vJSON',doc?.policy?doc.raw:'');
+    text('vPolicyName',doc?.policy?doc.policy.name:doc?'XML cannot be verified here. Open a declarative JSON policy.':'No policy draft. Configuration checks work independently.');
+    text('vReverse','Verify the batch to generate and replay reverse commands.');
+    text('vCheckpoint','Verify a policy draft to check its original JSON.');
+    mark('vTx',base?'Pending':'No baseline');mark('vWaf',doc?'Pending':'No draft');mark('vBack','Required');mark('vRisk','Pending');mark('vNative','Not run');
+    mark('vState','Checks needed');enableSend();
+  }
+  function reset(){
+    clearTimeout(deadline);snapshot=null;$('vSuggestion').hidden=true;$('vPool').replaceChildren();base='';commands.value='';$('vFile').value='';
+    text('vBaseline','No baseline selected');text('vProfile','');invalidate();
+  }
+  function clear(){reset();dialog.close()}
+  function render(r){
+    const {tx,waf,recovery}=r,gate=tx?.rollback_gate,decision=tx?.change_report?.decision;
+    const inverse=gate?.verified===true&&tx.generated_rollback?.matches_baseline===true&&!!tx.generated_rollback.script;
+    const restored=!waf||recovery?.status==='PASS';
+    const rollback=(!tx||inverse)&&restored;
+    const failed=x=>x&&['ERROR','FAIL'].includes(x.status);
+    const blocked=failed(tx)||failed(waf)||!rollback||decision==='BLOCK';
+    const review=(tx&&(tx.status!=='PASS'||decision!=='READY_FOR_REVIEW'))||(waf&&waf.status!=='PASS');
+    mark('vState',blocked?'Change blocked':review?'Review needed':'Offline checks passed',blocked?'bad':review?'review':'good');
+    const status=(id,x)=>{if(x)mark(id,x.status,x.status==='PASS'?'good':failed(x)?'bad':'review')};
+    status('vTx',tx);status('vWaf',waf);
+    mark('vBack',rollback?'Verified':'Blocked',rollback?'good':'bad');
+    mark('vRisk',tx?(decision==='READY_FOR_REVIEW'?'No block':decision||'Unknown'):'Policy only',decision==='BLOCK'?'bad':decision==='REVIEW'?'review':'');
+    if(tx){
+      item('Configuration',(tx.staged_count??0)+' staged commands · '+(tx.baseline_objects??0)+' baseline objects');
+      for(const c of (tx.changes||[]).slice(0,30))item(c.object,c.action+' · '+(c.fields||[]).join(', '));
+      for(const f of tx.change_report?.factors||[])item(f.code,f.reason);
+      text('vReverse',inverse?'The generated reverse batch restored the modeled configuration.':'No verified reverse batch. Check the baseline and explicit original values.');
+      if(inverse)text('vScript',tx.generated_rollback.script);
+      $('vSaveUndo').disabled=!inverse;
+    }else text('vReverse','No TMSH batch in this review.');
+    if(waf){
+      item('WAF policy',state().doc.policy.name+' · '+(waf.enforcement||'unspecified enforcement'));
+      text('vCheckpoint',restored?'Original JSON passed the reverse policy check. Save it before changing an existing policy. This covers draft recovery only.':'The original policy requires review. Recovery is unverified.');
+      $('vSavePolicy').disabled=!restored;
+    }else text('vCheckpoint','No policy in this review.');
+    for(const f of [...(tx?.findings||[]),...(waf?.findings||[]),...(recovery?.findings||[])].slice(0,60))item(f.code+(f.line?' · line '+f.line:''),[f.message,f.remediation].filter(Boolean).join(' '));
+    item('Required rollback',[$('vReverse').textContent,$('vCheckpoint').textContent].join(' '));
+    r.sendable=!!(snapshot&&tx&&!blocked&&tx.status==='PASS'&&['READY_FOR_REVIEW','REVIEW'].includes(decision)&&(!waf||waf.status==='PASS'));
+    if(snapshot&&!r.sendable)text('vResult','The offline review must clear the TMSH, rollback and policy checks before a native comparison. Resolve any blocked risk findings.');
+    if(r.sendable){
+      text('vPayload',commands.value+'\n\nGenerated inverse for the second check\n'+tx.generated_rollback.script);$('vSendBox').hidden=false;
+      item('Optional trusted VE','Review this transaction under Trusted VE. The VE validates the forward batch and a second batch including the generated inverse. Both are discarded.');
+    }
+    $('vSave').disabled=false;
+  }
+  async function run(){
+    invalidate();const token=generation;lock(true);
+    try{
+      const {doc,original}=state();
+      if(doc&&!doc.policy)throw Error('XML is outside this verifier. Use a JSON policy or clear the XML draft first.');
+      if(!!base!==!!commands.value.trim())throw Error('Load a configuration and enter the full TMSH batch, or clear both to check only your policy.');
+      if(!base&&!doc)throw Error('Load a configuration and batch, or open a JSON policy in Studio.');
+      mark('vState','Checking locally…');
+      const tx=base?await inspect(7,base,commands.value,snapshot?.version):null;
+      let waf=null,recovery=null;
+      if(doc){
+        const a=policyText(original),b=policyText(doc);
+        waf=await inspect(5,a,b);
+        // Replace the full edited document in a detached workspace, preserving
+        // original numeric lexemes and fields outside the builder schema.
+        const copy=restoreDraft(original.raw,doc.raw);
+        if(copy.raw!==original.raw)throw Error('Policy restore mismatch.');
+        recovery=await inspect(5,b,policyText(copy));
+      }
+      if(token!==generation)return;
+      report={tx,waf,recovery,device:null};
+      if(staged?.batch===commands.value)staged.result=report;
+      render(report);pane('vReview');
+    }catch(e){if(token===generation){mark('vState','Check inputs','bad');item('Verification stopped',e.message);pane('vReview')}}
+    finally{lock(false)}
+  }
+  $('vInspect').onclick=()=>secured(async()=>{
+    if(!host()){text('vProfile','Restart in WSL with bash start-wsl.sh --lab to enable the pinned VE.');return}
+    if(!confirm('Inspect the standalone lab at '+host()+'? Replace the loaded baseline with the running LTM export? Your batch will be kept for a fresh offline check.'))return;
+    const existing=commands.value;reset();commands.value=existing;lock(true);const token=generation;text('vProfile','Checking the pinned VE and matching the running export…');
+    try{
+      const p=await api('verify/inspect');
+      if(token!==generation)return;
+      const {base:exported,...profile}=p;
+      base=exported;snapshot=profile;mark("vTx","Pending");
+      deadline=setTimeout(()=>{
+        if(snapshot?.id!==profile.id)return;
+        snapshot=null;$('vSendBox').hidden=true;$('vSuggestion').hidden=true;
+        text('vProfile','Snapshot expired. The export remains available offline. Inspect the VE again to validate.');
+        enableSend();
+      },Math.max(0,profile.expires-Date.now()));
+      const label=p.host+' · TMOS '+p.version+' build '+p.build+' · LTM '+p.level;
+      text('vBaseline',label);
+      text('vProfile',label+'. Check this identity independently. The snapshot expires in ten minutes. Paste an unwrapped batch in Configuration and verify offline first.');
+      const inv=await inspect(0,base,'');
+      if(token!==generation)return;
+      if(inv.status!=='LOADED')throw Error('The running export could not be parsed. No transaction sent.');
+      text('vBaseline',label+' · '+inv.baseline_objects+' objects');
+      const pools=(inv.dependency_map?.objects||[]).filter(k=>/^ltm pool \/[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(k));
+      for(const k of pools.slice(0,500))$('vPool').append(new Option(k.slice(9),k.slice(9)));
+      $('vSuggestion').hidden=!pools.length;
+      pane('vConfig');
+    }catch(e){if(token===generation){reset();commands.value=existing;text('vProfile',e.message)}}
+    finally{lock(false)}
+  });
+  $('vPropose').onclick=async()=>{
+    if(busy||!snapshot||!$('vPool').value)return;
+    if(commands.value.trim()&&!confirm('Replace the current batch with a monitor test?'))return;
+    lock(true);invalidate();const token=generation;
+    try{
+      const prefix='modify ltm pool '+$('vPool').value+' monitor /Common/';
+      const check=await inspect(7,base,prefix+'http',snapshot.version);
+      if(token===generation&&snapshot)commands.value=prefix+(check.rollback_gate?.required===false?'tcp':'http');
+    }catch(e){mark('vState',e.message,'bad')}finally{lock(false)}
+  };
+  $('vIP').oninput=enableSend;
+  $('vSend').onclick=async()=>{
+    enableSend();if($('vSend').disabled)return;
+    if(!confirm('Validate only on '+host()+'? Review the exact commands and all risk findings before continuing.'))return;
+    const token=generation,id=snapshot.id;
+    lock(true);snapshot=null;$('vSuggestion').hidden=true;$('vSendBox').hidden=true;
+    mark('vNative','Checking');text('vResult','Waiting for the VE and the post-check. Do not retry.');
+    try{
+      const result=await api('verify/compare',{id,confirm:$('vIP').value,change:commands.value});
+      if(token!==generation)return;
+      report.device=result;
+      const ok=result.state==='verified'&&result.rehearsed===true&&result.unchanged===true&&
+        result.validationOnly===true&&result.deploymentApproved===false&&result.expires>Date.now();
+      mark('vNative',ok?(result.reviewRequired?'Review required':'Validated'):'Check result',ok&&!result.reviewRequired?'good':'bad');
+      const detail=result.native+' · '+result.agreement+' · Running snapshot unchanged. '+
+        (ok?'Forward and combined inverse checks passed. No live restoration was performed.':
+         'Blocked. '+(result.messageId?'MCPD '+result.messageId+'. ':'')+'Check the proposal and generated inverse. Neither a forward pass alone nor a missing result authorizes this change.')+
+        (result.reviewRequired?' Resolve outstanding review findings.':'')+
+        ' Deployment is blocked. Inspect again for a new check.';
+      text('vResult',detail);item('Trusted VE',detail);
+      if(!ok)mark('vState','Native check unresolved','bad');
+    }catch(e){if(token===generation){
+      mark('vNative','Unverified','bad');mark('vState','Native check unresolved','bad');
+      text('vResult',e.message+' Inspect the VE before retrying.');report.device={state:'unverified'};
+    }}finally{lock(false);$('vIP').value='';if(token===generation)text('vProfile','Snapshot consumed. Inspect again before another comparison.')}
+  };
+  $('vFile').onchange=async()=>{
+    const f=$('vFile').files[0];if(!f)return;
+    const previous=commands.value;reset();reading=true;lock(true);const token=generation;
+    try{
+      if(!f.size||f.size>33554432)throw Error();
+      const raw=new TextDecoder('utf-8',{fatal:true}).decode(await f.arrayBuffer());
+      const inv=await inspect(0,raw,'');
+      if(inv.status!=='LOADED'||!inv.baseline_objects)throw Error();
+      if(token!==generation)return;
+      base=raw;commands.value=previous;text('vBaseline',f.name+' · '+inv.baseline_objects+' objects');invalidate();
+    }catch{if(token===generation){commands.value=previous;text('vBaseline','Choose a readable UTF-8 configuration with objects, up to 32 MiB.')}}
+    finally{reading=false;lock(false)}
+  };
+  $('vSample').onclick=()=>{
+    if((base||commands.value)&&!confirm('Replace the current baseline and commands with the example?'))return;
+    reset();base=sample;commands.value=batch;text('vBaseline','Example · Shop · TMOS 17.5.1.6');invalidate();
+  };
+  $('vRun').onclick=run;$('vClear').onclick=reset;commands.oninput=invalidate;
+  $('vSave').onclick=()=>download('change-review.json',JSON.stringify(report,null,2));
+  $('vSaveUndo').onclick=()=>download('rollback.tmsh',report.tx.generated_rollback.script,'text/plain');
+  $('vSavePolicy').onclick=()=>download('original-policy.json',state().original.raw);
+  $('openVerify').onclick=()=>{if(!report)invalidate();pane('vConfig');dialog.showModal()};
+  $('verifyClose').onclick=$('vReturn').onclick=()=>dialog.close();
+  dialog.oncancel=e=>{if(busy)e.preventDefault()};
+  for(const b of dialog.querySelectorAll('[data-v]'))b.onclick=()=>pane(b.dataset.v);
+  window.addEventListener('beforeunload',e=>{if(busy||reading||commands.value.trim()){e.preventDefault();e.returnValue=true}});
+  reset();return {invalidate,clear,detachPlan(){staged=null},evidence(batch,revision){
+    return !busy&&!reading&&report&&staged?.result===report&&commands.value===batch&&staged.batch===batch&&staged.revision===revision?report:null;
+  },stage(batch,revision){
+    staged=null;
+    if(commands.value!==batch&&commands.value&&!confirm('Replace the current verifier batch?'))return false;
+    staged={batch,revision};commands.value=batch;invalidate();return true;
+  }};
+}

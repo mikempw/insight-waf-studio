@@ -1,0 +1,7 @@
+create /cli transaction
+create ltm node /Common/app02 address 192.0.2.12
+create ltm pool /Common/green monitor tcp members add {
+    /Common/app02:8080 { address 192.0.2.12 }
+}
+modify ltm virtual /Common/shop pool /Common/green
+submit /cli transaction validate-only

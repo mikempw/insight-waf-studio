@@ -1,0 +1,6 @@
+services:
+  studio:
+    environment:
+      POLICY_SCHEMA_FILE: /run/schemas/manifest.json
+    volumes:
+      - ./private/schemas:/run/schemas:ro

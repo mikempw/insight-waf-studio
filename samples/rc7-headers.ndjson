@@ -1,0 +1,2 @@
+{"method":"POST","path":"/api/orders","headers":[{"name":"Content-Type","value":"application/json"}],"body":{"items":[1,2]}}
+{"method":"POST","path":"/api/orders","headers":[{"name":"Content-Type","value":"application/json"},{"name":"X-Order","value":"synthetic"}],"body":{"items":[1,2]}}

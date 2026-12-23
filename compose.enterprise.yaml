@@ -1,0 +1,9 @@
+services:
+  studio:
+    volumes:
+      - ./private:/run/studio:ro
+    environment:
+      STUDIO_AUTH_FILE: /run/studio/auth.json
+      AUDIT_KEY_FILE: /run/studio/audit.key
+      MANAGEMENT_FILE: /run/studio/management.json
+      SESSION_MINUTES: "${SESSION_MINUTES:-30}"

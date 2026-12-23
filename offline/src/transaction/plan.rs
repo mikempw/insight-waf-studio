@@ -1,0 +1,434 @@
+// Generate a net inverse, then feed the rendered text back through the normal
+// command parser and validator. Do not serialize opaque fields or free text.
+use super::*;
+const UNSUPPORTED:&str="A required setting is outside the rollback generator's supported fields. Supply your own rollback commands.";
+const DEFAULT:&str="A new field has no explicit baseline value. The generator cannot infer a device default. Supply your own rollback commands.";
+const LIMIT_MSG: &str = "The generated commands would exceed the offline transaction limits.";
+type ResultText<T> = Result<T, &'static str>;
+
+fn literal(s: &str) -> bool {
+    !s.is_empty()
+        && s.len() <= 512
+        && s.bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b"/_.:%-".contains(&b))
+}
+fn token(t: &Tok, buf: &mut String) -> ResultText<()> {
+    if let Some(group) = &t.group {
+        buf.push_str(" {");
+        for item in group {
+            token(item, buf)?;
+        }
+        buf.push_str(" }");
+    } else if literal(t.word) {
+        buf.push(' ');
+        buf.push_str(t.word);
+    } else {
+        return Err(UNSUPPORTED);
+    }
+    if buf.len() > SCRIPT_LIMIT {
+        return Err(LIMIT_MSG);
+    }
+    Ok(())
+}
+fn collection(k: &str, items: &[Tok]) -> ResultText<()> {
+    for (name, body) in checks::pairs(items) {
+        if !checks::absolute(name.word) {
+            return Err(UNSUPPORTED);
+        }
+        let body = body.unwrap_or_default();
+        if body.len() % 2 != 0 {
+            return Err(UNSUPPORTED);
+        }
+        for pair in body.chunks_exact(2) {
+            if !matches!(
+                (k, pair[0].word),
+                (
+                    "members",
+                    "address"
+                        | "session"
+                        | "state"
+                        | "connection-limit"
+                        | "ratio"
+                        | "priority-group"
+                ) | ("profiles", "context")
+                    | ("persist", "default")
+            ) || pair[1].group.is_some()
+            {
+                return Err(UNSUPPORTED);
+            }
+        }
+    }
+    Ok(())
+}
+fn field(buf: &mut String, k: &str, f: &Field, creating: bool, kind: &str) -> ResultText<()> {
+    buf.push(' ');
+    buf.push_str(k);
+    match k {
+        "members" if kind == "ltm snatpool" => {
+            let list = f.list().ok_or(UNSUPPORTED)?;
+            if list.is_empty() || list.iter().any(|t| !literal(t.word)) {
+                return Err(UNSUPPORTED);
+            }
+            buf.push_str(if creating {
+                " add"
+            } else {
+                " replace-all-with"
+            });
+        }
+        "members" | "profiles" | "policies" | "rules" | "vlans" | "persist" => {
+            if f.val() == Some("none") {
+                buf.push_str(" none");
+                return Ok(());
+            }
+            let list = f.list().ok_or(UNSUPPORTED)?;
+            if list.is_empty() {
+                return Err(UNSUPPORTED);
+            }
+            collection(k, list)?;
+            if k != "rules" {
+                buf.push_str(if creating && k != "persist" {
+                    " add"
+                } else {
+                    " replace-all-with"
+                })
+            }
+        }
+        "monitor" => {
+            if let [min, n, group] = f.args.as_slice() {
+                if min.word == "min" {
+                    token(min, buf)?;
+                    token(n, buf)?;
+                    buf.push_str(" of {");
+                    for (idx, name) in group
+                        .group
+                        .as_deref()
+                        .ok_or(UNSUPPORTED)?
+                        .iter()
+                        .enumerate()
+                    {
+                        if !checks::absolute(name.word) {
+                            return Err(UNSUPPORTED);
+                        }
+                        if idx != 0 {
+                            buf.push_str(" and")
+                        }
+                        token(name, buf)?;
+                    }
+                    buf.push_str(" }");
+                    return Ok(());
+                }
+            }
+            if f.args
+                .iter()
+                .any(|t| !matches!(t.word, "and" | "none" | "default") && !checks::absolute(t.word))
+            {
+                return Err(UNSUPPORTED);
+            }
+        }
+        "source-address-translation" => {
+            let list = f.list().ok_or(UNSUPPORTED)?;
+            if list.len() % 2 != 0
+                || list
+                    .chunks_exact(2)
+                    .any(|p| !matches!(p[0].word, "type" | "pool") || p[1].group.is_some())
+            {
+                return Err(UNSUPPORTED);
+            }
+        }
+        "enabled" | "disabled" | "vlans-enabled" | "vlans-disabled" | "ip-forward"
+        | "l2-forward" | "reject" | "dhcp-relay"
+            if f.args.is_empty() => {}
+        "address"
+        | "pool"
+        | "fallback-persistence"
+        | "method"
+        | "secure"
+        | "httponly"
+        | "timeout"
+        | "match-across-pools"
+        | "match-across-services"
+        | "match-across-virtuals"
+        | "mirror"
+        | "override-connection-limit"
+        | "arp"
+        | "tcp-idle-timeout"
+        | "udp-idle-timeout"
+        | "ip-idle-timeout"
+        | "last-hop-pool"
+        | "destination"
+        | "source"
+        | "mask"
+        | "serverssl-use-sni"
+        | "defaults-from"
+        | "idle-timeout"
+        | "reset-on-timeout"
+        | "nagle"
+        | "delayed-acks"
+        | "syn-cookie-enable"
+        | "selective-acks"
+        | "rexmt-thresh"
+        | "insert-xforwarded-for"
+        | "oneconnect-transformations"
+        | "proxy-type"
+        | "redirect-rewrite"
+        | "request-chunking"
+        | "ip-protocol"
+        | "translate-address"
+        | "translate-port"
+        | "connection-limit"
+        | "rate-limit"
+        | "address-status"
+        | "auto-lasthop"
+        | "cmp-enabled"
+        | "service-down-immediate-action"
+        | "source-port"
+        | "rate-limit-mode"
+        | "rate-limit-src-mask"
+        | "rate-limit-dst-mask"
+        | "slow-ramp-time"
+        | "min-active-members"
+        | "reselect-tries"
+        | "service-down-action"
+        | "load-balancing-mode"
+        | "tag"
+        | "customer-tag"
+        | "mtu"
+            if f.val().is_some() => {}
+        _ => return Err(UNSUPPORTED),
+    }
+    for t in &f.args {
+        token(t, buf)?
+    }
+    Ok(())
+}
+// Reproduce the exact member edit exercised on the VE. Replacing the
+// collection would also replay unrelated members and transient monitor state.
+fn priority_inverse(old: &Field, new: &Field) -> Option<String> {
+    let (before, after) = (old.list()?, new.list()?);
+    if before.len() != after.len() {
+        return None;
+    }
+    let mut inverse = None;
+    for ((name, left), (other, right)) in checks::pairs(before).zip(checks::pairs(after)) {
+        if name != other || !literal(name.word) || !checks::absolute(name.word) {
+            return None;
+        }
+        if left == right {
+            continue;
+        }
+        let (a, b) = (left?, right?);
+        if a.len() != b.len() || a.len() % 2 != 0 {
+            return None;
+        }
+        for (x, y) in a.chunks_exact(2).zip(b.chunks_exact(2)) {
+            if x == y {
+                continue;
+            }
+            if inverse.is_some() || x[0] != y[0] || x[0].word != "priority-group"
+                || x.iter().chain(y).any(|t| t.group.is_some())
+                || ![x[1].word, y[1].word].iter().all(|v| {
+                    v.bytes().all(|c| c.is_ascii_digit()) && v.parse::<u16>().is_ok()
+                })
+            {
+                return None;
+            }
+            inverse = Some(format!(
+                " members modify {{ {} {{ priority-group {} }} }}",
+                name.word, x[1].word
+            ));
+        }
+    }
+    inverse
+}
+fn can_reset(k: &str, before: &Obj) -> bool {
+    let opposite = match k {
+        "enabled" => "disabled",
+        "disabled" => "enabled",
+        "vlans-enabled" => "vlans-disabled",
+        "vlans-disabled" => "vlans-enabled",
+        _ => return false,
+    };
+    before.fields.contains_key(opposite)
+}
+fn render(base: &Db, state: &Db, keys: &[String], release: Option<[u32;4]>) -> ResultText<String> {
+    let mut commands = vec![];
+    let mut length = 0;
+    for key in keys {
+        let old = base.get(key);
+        let new = state.get(key);
+        let obj = old.or(new).ok_or(UNSUPPORTED)?;
+        let rank=match obj.kind.as_str(){
+            "ltm snatpool"=>2,"ltm snat-translation"=>1,
+            "ltm persistence source-addr"|"ltm persistence cookie" if new.is_some()=>1,
+            "ltm snat" if old.is_none()=>3,
+            // Delete a newly created monitor after its referring pools and nodes.
+            // Do not infer how to recreate or edit an existing monitor.
+            "ltm monitor https" | "ltm monitor http" | "ltm monitor tcp" if old.is_none()
+                && (obj.kind=="ltm monitor https" || release==Some([17,5,1,6]))
+                && matches!((obj.kind.as_str(),obj.fields.get("defaults-from").and_then(Field::val)),
+                    ("ltm monitor https",Some("/Common/https")) |
+                    ("ltm monitor http",Some("/Common/http")) |
+                    ("ltm monitor tcp",Some("/Common/tcp")))
+                && obj.fields.keys().all(|k| matches!(*k,"defaults-from"|"interval"|"timeout"))=>0,
+            // The listener must be removed before its dedicated TLS profile.
+            "ltm profile client-ssl" if old.is_none() && release==Some([17,5,1,6])
+                && !matches!(obj.name.as_str(),"/Common/clientssl"|"/Common/clientssl-insecure-compatible")
+                && obj.fields.get("defaults-from").and_then(Field::val)==Some("/Common/clientssl")
+                && obj.fields.keys().all(|k| matches!(*k,"defaults-from"|"renegotiation"))=>1,
+            // Newly added server profiles may inherit the built-in only.
+            // Never generate edits, recreations or certificate/key operations.
+            "ltm profile server-ssl" if old.is_none() && release==Some([17,5,1,6])
+                && !matches!(obj.name.as_str(),"/Common/serverssl"|"/Common/serverssl-insecure-compatible")
+                && obj.fields.len()==1
+                && obj.fields.get("defaults-from").and_then(Field::val)==Some("/Common/serverssl")=>1,
+            // The profile references existing built-ins. Only the profile is new.
+            "ltm profile client-ssl" if old.is_none() && release==Some([17,5,1,6])
+                && !matches!(obj.name.as_str(),"/Common/clientssl"|"/Common/clientssl-insecure-compatible")
+                && obj.fields.len()==2
+                && obj.fields.get("cert").and_then(Field::val)==Some("/Common/default.crt")
+                && obj.fields.get("key").and_then(Field::val)==Some("/Common/default.key")=>1,
+            "net self" if old.is_none() && release==Some([17,5,1,6])
+                && obj.fields.get("allow-service").and_then(Field::val)==Some("none")
+                && obj.fields.keys().all(|k|matches!(*k,"address"|"vlan"|"allow-service"))=>1,
+            "net vlan"=>0,"ltm node"=>1,"ltm pool"=>2,"ltm virtual"=>3,
+            "ltm profile http"|"ltm profile tcp" if old.is_some()&&new.is_some()=>1,
+            _=>return Err("Rollback generation is unavailable for one or more changed object types. Supply your own rollback commands.")
+        };
+        if !checks::absolute(&obj.name) || obj.repeated {
+            return Err(UNSUPPORTED);
+        }
+        let (order, action) = match (old, new) {
+            (Some(_), None) => (rank, "create"),
+            (Some(a), Some(b)) => {
+                if b.fields
+                    .keys()
+                    .any(|k| !a.fields.contains_key(k) && !can_reset(k, a))
+                {
+                    return Err(DEFAULT);
+                }
+                (4 + rank, "modify")
+            }
+            (None, Some(_)) => (11 - rank, "delete"),
+            _ => return Err(UNSUPPORTED),
+        };
+        let mut text = format!("{action} {key}");
+        if let Some(a) = old {
+            for (&k, f) in &a.fields {
+                if new.and_then(|b| b.fields.get(k)) != Some(f) {
+                    if k == "members" && obj.kind == "ltm pool" && release == Some([17, 5, 1, 6]) {
+                        if let Some(patch) = new.and_then(|b| b.fields.get(k))
+                            .and_then(|after| priority_inverse(f, after))
+                        {
+                            text.push_str(&patch);
+                            continue;
+                        }
+                    }
+                    // Pool maintenance labels are metadata only. Never render
+                    // user-supplied free text or infer a missing description.
+                    if k == "description" && obj.kind == "ltm pool" && release == Some([17, 5, 1, 6]) {
+                        let after = new.and_then(|b| b.fields.get(k)).and_then(Field::val);
+                        match (f.val(), after) {
+                            (Some("maintenance_off"), Some("maintenance_on")) =>
+                                text.push_str(" description maintenance_off"),
+                            (Some("maintenance_on"), Some("maintenance_off")) =>
+                                text.push_str(" description maintenance_on"),
+                            _ => return Err(UNSUPPORTED),
+                        }
+                    } else {
+                        field(&mut text, k, f, new.is_none(), &obj.kind)?;
+                    }
+                }
+            }
+        }
+        length += text.len() + 1;
+        if length > SCRIPT_LIMIT || commands.len() >= COMMAND_LIMIT {
+            return Err(LIMIT_MSG);
+        }
+        commands.push((order, text))
+    }
+    // Recreate dependencies, restore references, then delete temporary objects.
+    commands.sort();
+    let mut script = String::with_capacity(length);
+    for (_, line) in commands {
+        script.push_str(&line);
+        script.push('\n')
+    }
+    Ok(script)
+}
+pub(super) fn generate(
+    base: &Db,
+    state: &Db,
+    release: Option<[u32; 4]>,
+    now: u64,
+    strict: bool,
+    verified: impl FnOnce(&Db),
+) -> Value {
+    let keys = differences(base, state);
+    if keys.is_empty() {
+        return json!({"status":"NO_CHANGES","reason":"The batch leaves no modeled differences to reverse."});
+    }
+    let text = match render(base, state, &keys, release) {
+        Ok(v) => v,
+        Err(reason) => return json!({"status":"UNAVAILABLE","reason":reason}),
+    };
+    let Ok(script) = Script::new(&text) else {
+        return json!({"status":"UNAVAILABLE","reason":LIMIT_MSG});
+    };
+    let mut check = state.clone();
+    let replay = Batch::play(&mut check, &script, "rollback", release);
+    let mut verdict = replay.validate(state, &check, json!({}), release, now);
+    if strict {
+        let roots = replay.journal.iter().map(|u| u.key.clone()).collect();
+        coverage::attach(
+            &mut verdict,
+            state,
+            &check,
+            &roots,
+            false,
+            release,
+            now,
+            true,
+        );
+    }
+    let residual = differences(base, &check);
+    if verdict["status"] != "PASS" || replay.stopped || replay.cancelled || !residual.is_empty() {
+        return json!({"status":"UNAVAILABLE","reason":"Replaying the generated commands did not produce a clean, exact restoration. Supply your own rollback commands.","replay_status":verdict["status"],"residual_objects":residual});
+    }
+    verified(&check);
+    json!({"status":"PASS","matches_baseline":true,"command_count":replay.journal.len(),"script":text,"native_verified":false})
+}
+
+#[test]
+fn pool_labels_require_explicit_recognized_markers_and_version() {
+    let check = |before: &str, after: &str, target: &str| {
+        crate::verify_config(
+            "transaction",
+            &format!("ltm pool /Common/p {{ description {before} }}"),
+            &format!("modify ltm pool /Common/p description {after}"),
+            "", target, 0, None, true,
+        )
+    };
+    for (old, new) in [("maintenance_off", "maintenance_on"), ("maintenance_on", "maintenance_off")] {
+        let r = check(old, new, "17.5.1.6");
+        assert_eq!(r["rollback_gate"]["verified"], true);
+        assert_eq!(r["generated_rollback"]["script"],
+            format!("modify ltm pool /Common/p description {old}\n"));
+        for denied in [check(old, new, ""), check("private", new, "17.5.1.6"),
+                       check(old, "other", "17.5.1.6")] {
+            assert_eq!(denied["generated_rollback"]["status"], "UNAVAILABLE");
+            assert_ne!(denied["rollback_gate"]["verified"], true);
+        }
+    }
+}
+
+#[test]
+fn inverse_restores_only_the_changed_priority() {
+    let base = "ltm node /Common/qa_backend_a { address 198.18.78.4 }
+ltm node /Common/qa_backend_b { address 198.18.78.5 }
+ltm pool /Common/qa_origin { members { /Common/qa_backend_a:8443 { address 198.18.78.4 priority-group 10 session monitor-enabled state up } /Common/qa_backend_b:8443 { address 198.18.78.5 priority-group 5 session monitor-enabled state up } } min-active-members 1 monitor /Common/http }";
+    let change = "modify ltm pool /Common/qa_origin members modify { /Common/qa_backend_b:8443 { priority-group 15 } }";
+    let result = crate::verify_config("transaction", base, change, "", "17.5.1.6", 0, None, true);
+    assert_eq!(result["rollback_gate"]["verified"], true);
+    assert_eq!(result["generated_rollback"]["script"],
+        "modify ltm pool /Common/qa_origin members modify { /Common/qa_backend_b:8443 { priority-group 5 } }\n");
+}

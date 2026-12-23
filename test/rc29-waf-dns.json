@@ -1,0 +1,31 @@
+{
+  "result": "OBSERVED",
+  "proposalVerified": false,
+  "unchanged": true,
+  "version": "17.5.1.6",
+  "build": "0.0.25",
+  "mode": "verify-merge",
+  "provisioned": [
+    "asm",
+    "gtm",
+    "ltm"
+  ],
+  "rows": [
+    {
+      "module": "waf-dns",
+      "index": 0,
+      "sha256": "ef2c82a1a3ce21abe57d65edf029f6a64129784fc9d50cdc389f11b73a6dc92e",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    },
+    {
+      "module": "waf-dns",
+      "index": 1,
+      "sha256": "930b34f0c26c79a91b506b2149c6eade563cda34605102e87ce12b65509df424",
+      "exit": 0,
+      "status": "ACCEPTED",
+      "codes": []
+    }
+  ]
+}

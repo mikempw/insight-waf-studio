@@ -1,0 +1,24 @@
+{
+  "dns": {
+    "result": "INSPECTED",
+    "mode": "dns",
+    "samples": [
+      "DNS_PASS 8"
+    ],
+    "restored": true,
+    "stages": 8,
+    "validated": true,
+    "proposalVerified": false
+  },
+  "combined": {
+    "result": "INSPECTED",
+    "mode": "combined",
+    "samples": [
+      "DNS_PASS 8\nAFFINITY 2 24"
+    ],
+    "restored": true,
+    "stages": 12,
+    "validated": true,
+    "proposalVerified": false
+  }
+}
