@@ -1,4 +1,4 @@
-"""Check twelve typed operations in the shipped Rust WASM runtime."""
+"""Check seventeen typed operations in the shipped Rust WASM runtime."""
 import os
 from playwright.sync_api import sync_playwright,expect
 commands=[
@@ -30,8 +30,8 @@ with sync_playwright() as pw:
  p.click("#vRun")
  expect(p.locator("#vInputError")).not_to_be_empty()
  expect(p.locator("#vItems")).not_to_contain_text("Recorded MCPD result")
- examples=p.evaluate('''async()=> {const m=await import('/recorded-batches.mjs');return [...m.editorRows,...m.profileRows]}''')
- assert len(examples)==29
+ examples=p.evaluate('''async()=> {const m=await import('/recorded-batches.mjs');return [...m.editorRows,...m.profileRows,...m.routeRows]}''')
+ assert len(examples)==39
  for case in examples:
   p.fill('#vBatch','\n'.join(case['commands']))
   p.click('#vRun')
@@ -45,7 +45,12 @@ with sync_playwright() as pw:
  extra=[
   "create ltm profile client-ssl /Common/shop_client defaults-from /Common/clientssl",
   "create ltm profile server-ssl /Common/shop_server defaults-from /Common/serverssl",
-  "create net vlan /Common/shop_vlan interfaces add { 1.2 { untagged } }"
+  "create net vlan /Common/shop_vlan interfaces add { 1.2 { untagged } }",
+  "create net vlan /Common/shop_mtu mtu 1500",
+  "create net route-domain /Common/shop_domain id 83",
+  "create net vlan /Common/shop_vlan interfaces add { 1.2 { untagged } }\ncreate net self /Common/shop_ip address 198.51.100.9/24 vlan /Common/shop_vlan allow-service none\ncreate net route /Common/shop_route network 203.0.113.0/24 gw 198.51.100.1",
+  "create ltm profile client-ssl /Common/shop_ssl defaults-from /Common/clientssl cert /Common/default.crt key /Common/default.key",
+  "modify ltm virtual /Common/shop profiles add { /Common/clientssl { context clientside } }"
  ]
  for cmd in commands+extra+[commands[6].replace('myssl','clientssl'),'create net vlan /Common/test','create /cli transaction\n'+commands[7]+'\nsubmit /cli transaction validate-only']:
   p.fill("#vBatch",cmd)
@@ -53,7 +58,8 @@ with sync_playwright() as pw:
   expect(p.locator("#vRun")).to_be_enabled()
   fixed=commands[7] in cmd
   if fixed:expect(p.locator("#vItems")).to_contain_text("01070061")
-  if p.inner_text("#vState")!=("Separate rollback required" if fixed else "Offline rules passed"):
+  blocked=cmd in (commands[0],commands[1],commands[5],commands[6],commands[6].replace('myssl','clientssl'))
+  if p.inner_text("#vState")!=("Separate rollback required" if fixed else "Modeled risk blocks this change" if blocked else "Offline rules passed"):
    failures.append((cmd,p.inner_text("#vItems")[:400],p.inner_text("#vInputError")))
   if cmd in extra:expect(p.locator("#vItems")).not_to_contain_text("Recorded MCPD result")
   if cmd==commands[0]:
@@ -90,4 +96,4 @@ with sync_playwright() as pw:
   press("Clear plan")
  b.close()
  assert not failures,failures
- print("29 exact batch matches, twelve offline models and six invalid or unsupported inputs passed")
+ print("39 exact batch matches, seventeen offline models and six invalid or unsupported inputs passed")

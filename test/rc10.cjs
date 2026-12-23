@@ -28,6 +28,14 @@ const assert=require('node:assert/strict');
     p.on('request',r=>{if(!r.url().startsWith(base+'/'))errors.push('External request')});
     const click=name=>p.getByRole('button',{name,exact:true}).click();
     const blob=(name,data)=>({name,mimeType:'application/json',buffer:Buffer.from(JSON.stringify(data))});
+    // Windows may not forward the WSL loopback port until after listen().
+    const deadline=Date.now()+12000;
+    while(true){
+      const ready=await fetch(base+'/readyz',{signal:AbortSignal.timeout(500)}).catch(()=>null);
+      if(ready?.ok&&(await ready.json()).serving===true)break;
+      if(child.exitCode!==null||Date.now()>=deadline)throw Error('Fixture readiness failed before browser navigation');
+      await new Promise(done=>setTimeout(done,100));
+    }
     await p.goto(base);
     await p.click('#chooseTest');
     const doc=JSON.parse(fs.readFileSync('samples/portal.json'));

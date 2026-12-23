@@ -47,7 +47,7 @@ export const run={
   }
 };
 export const snapshot={
- release:'RC.81',status:'BLOCKED',deploymentEnabled:false,version:'17.5.1.6',build:'0.0.25',
+ release:'RC.82',status:'BLOCKED',deploymentEnabled:false,version:'17.5.1.6',build:'0.0.25',
  quarantines:2,dispositions:0,acceptedBatches:96,currentRuntimeRestorations:0,
  failedAttempts:5,attempts:32,establishedSessionsVerified:false,
  profiles:[
@@ -137,6 +137,8 @@ function render(dialog){
  }
  if(profileRun)results.append(element('h3','Additional TLS and interface checks'),
    element('p','Both VEs accepted '+profileRun.acceptedPerProfile.length+' batches each with built-in SSL parents, a TLS listener, an untagged VLAN or a self IP. Both fixed-tag controls were rejected as expected. Validation only. No handshakes, traffic or live restores were tested.'));
+ results.append(element('h3','RC.82 configuration dry runs'),
+   element('p','Both VEs accepted 10 additional transaction batches each. In separate verify-merge runs, ASM/LTM accepted 27 declarations and APM/LTM accepted two. These checks did not execute a live rollback or test traffic.'));
  const profiles=element('div',null,'rr-profiles');
  s.profiles.forEach((profile,i)=>{
   const card=element('div',null,'rr-card');

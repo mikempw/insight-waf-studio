@@ -1,6 +1,6 @@
-# Release checks for Studio 1.0.0-rc.81
+# Release checks for Studio 1.0.0-rc.82
 
-[RC.81 results and handoff](HANDOFF-RC81.md) covers the new TLS and network checks, local upgrade and remaining release gates. [RC.80 verification guide](RC80.md) describes the earlier paired trials.
+[RC.82 results and handoff](HANDOFF-RC82.md) covers configuration merge dry runs, VE evidence, WAF comparisons and current limitations. [RC.81 handoff](HANDOFF-RC81.md) describes the preceding installation.
 
 [RC.79](RC79.md) adds file-free checks for nine typed operations, transport deadlines and an optional local incident count. [Browser cases](test/rc79-rules.py) use the installed application. [Worker tests](test/rc79-rules.test.mjs) exercise dependency ordering and rollback with synthetic objects.
 

@@ -1,6 +1,8 @@
-# Insight BIG-IP Studio RC.81
+# Insight BIG-IP Studio RC.82
 
-[RC.81 results and handoff](HANDOFF-RC81.md) covers the new TLS and network checks, local upgrade and remaining release gates. [RC.80 verification guide](RC80.md) describes the earlier paired trials.
+[RC.82 results and handoff](HANDOFF-RC82.md) covers configuration merge dry runs, VE evidence, WAF comparisons and current limitations. [RC.81 handoff](HANDOFF-RC81.md) describes the preceding installation.
+
+To compare configuration state, open **Change verification** and select **Configuration merge (.conf)**. Choose the original configuration and paste or upload proposed objects. A merge preserves omitted objects. Review the state differences, findings and rollback. Use **TMSH transaction** for explicit deletions. A local check can flag incompatibilities but cannot prove a safe cutover.
 
 In **Configure a BIG-IP**, open the module catalog. Choose **SSL profiles** to create a client or server profile using its built-in parent. Choose **Network → Interface** to create an automatically tagged VLAN on one untagged data port. Confirm that the port is free on your target. These forms do not import private keys or change devices.
 

@@ -32,7 +32,7 @@ with tempfile.TemporaryDirectory() as tmp,sync_playwright() as pw:
    click('vRun');p.wait_for_selector('#vRun:enabled');print(p.inner_text('#vState'),p.inner_text('#vTx'),p.inner_text('#vBack'),p.inner_text('#vRisk'),p.inner_text('#vWaf'))
   coverage=p.evaluate(Path('test/module-browser.js').read_text())
   print('Browser task matrix',coverage)
-  assert coverage==dict(held=67,modeled=12,handoffs=1),coverage
+  assert coverage==dict(held=62,modeled=17,handoffs=1),coverage
   click('allModules')
   def flow(name):p.locator('#changeFlow').get_by_role('button',name=name,exact=True).click()
   def field(name,value):p.locator('#flowContent').get_by_role('textbox',name=name).fill(value)
@@ -41,7 +41,7 @@ with tempfile.TemporaryDirectory() as tmp,sync_playwright() as pw:
   flow('Add to change plan');flow('Continue to dry run');flow('Choose targets');flow('Repository');flow('Review plan')
   assert p.inner_text('#flowContent > pre')=='modify ltm virtual /Common/shop pool /Common/green'
   assert not p.is_visible('#planFile')
-  flow('Verify offline');p.wait_for_selector('#ruleReport');assert 'Offline rules passed' in p.inner_text('#ruleReport')
+  flow('Verify offline');p.wait_for_selector('#ruleReport');assert 'Modeled risk blocks this change' in p.inner_text('#ruleReport')
   flow('Edit modules')
   p.locator('#flowContent button').filter(has_text='APM ·').first.click()
   field('Object or service','/Common/access');field('Desired change','Update profile')
@@ -134,6 +134,8 @@ with tempfile.TemporaryDirectory() as tmp,sync_playwright() as pw:
   if p.inner_text('#vWaf')!='PASS':assert p.inner_text('#vState')=='Policy needs review'
   tab('Config')
   click('vSample');run();assert p.inner_text('#vWaf')!='No draft'
+  assert 'Blocking overrides' in p.inner_text('#vItems') and 'Policy verification scope' in p.inner_text('#vItems')
+  assert 'Signature overrides' in p.inner_text('#vItems') and 'URL restrictions' in p.inner_text('#vItems')
   tab('Policy');assert 'name' in json.loads(p.text_content('#vJSON')).get('policy',json.loads(p.text_content('#vJSON')))
   assert not errors,errors
   print('Unified offline batch, risk block, rollback, wizard and authenticated VE fixture passed.')

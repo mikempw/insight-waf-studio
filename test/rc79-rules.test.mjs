@@ -15,7 +15,7 @@ async function simulate(change){
 test('same pool and virtual names have separate types, and no device undo leaks into the result',async()=>{
  const {result}=await simulate('modify ltm virtual /Common/test pool /Common/test');
  assert.equal(result.passed,true);
- assert.deepEqual(Object.keys(result),['passed','findings']);
+ assert.deepEqual(Object.keys(result),['passed','blocked','review','findings']);
  assert.ok(result.findings.some(line=>line.startsWith('The model has no backend')));
 });
 test('only missing dependencies are assumed, preserving creation order and strict rejection',async()=>{

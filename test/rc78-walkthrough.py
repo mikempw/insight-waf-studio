@@ -95,7 +95,7 @@ def walkthrough(p, width):
             expect(flow.get_by_label(label,exact=True)).to_have_value(value)
         click("Review change")
         click("Verify offline")
-        expect(flow.locator("#ruleReport")).to_contain_text("Separate rollback required" if i==1 else "Offline rules passed")
+        expect(flow.locator("#ruleReport")).to_contain_text("Separate rollback required" if i==1 else "Modeled risk blocks this change" if i in (2,3) else "Offline rules passed")
         if i==1:
             expect(flow.locator("#ruleReport")).to_contain_text("01070061")
             click("Back")

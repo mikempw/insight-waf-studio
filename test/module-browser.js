@@ -19,6 +19,11 @@ async () => {
    'Node connection limit':['/Common/n','10'],
    'Client SSL profile':['/Common/qa_tls','/Common/clientssl'],
    'Server SSL profile':['/Common/qa_tls','/Common/serverssl'],
+   'VLAN':['/Common/qa_vlan','1500'],
+   'Certificate reference':['/Common/qa_ssl_file','/Common/default.crt'],
+   'TLS profile':['/Common/test','/Common/clientssl'],
+   'Route domain':['/Common/qa_rd','82'],
+   'Static route':['/Common/qa_route','203.0.113.0/24','198.51.100.1'],
    'Interface':['/Common/qa_edge','1.1'],
    'Create node':['/Common/n','192.0.2.7'],
    'Create pool':['/Common/p','/Common/n','8080'],
@@ -27,7 +32,7 @@ async () => {
    'Create virtual server':['/Common/v','/Common/p','198.51.100.20','80'],
    'Create TLS virtual server':['/Common/v','/Common/p','198.51.100.20','/Common/clientssl','443']
  };
- let held=0,modeled=0,handoffs=0;
+ let held=0,modeled=0,handoffs=0,covered=0,matched=0;
  for(const [key,,...tasks] of [...catalog,['dos','Discovered','Configuration change']]){
    for(const task of tasks){
      document.getElementById('allModules').click();
@@ -42,6 +47,26 @@ async () => {
      if(key==='asm'&&task==='WAF policy'&&!all('button').some(b=>b.textContent==='Add to change plan')){
        if(!all('button').some(b=>b.textContent==='Create a policy'))throw Error('Missing WAF handoff');
        handoffs++;press('Back');continue;
+     }
+     const panel=dialog.querySelector('details.planVerify');
+     if(panel){
+       covered++;
+       const input=panel.querySelector('textarea'),report=panel.querySelector('[role=status]');
+       if(input.value){
+         panel.open=true;
+         const check=panel.querySelector('button');
+         check.click();
+         for(let i=0;i<300&&check.disabled;i++)await new Promise(resolve=>setTimeout(resolve,20));
+         if(!report.textContent.includes('MCPD accepted')||report.textContent.includes('Declaration blocked'))throw Error(key+' '+task+' '+report.textContent.slice(0,175));
+         matched++;
+         if(matched===1){
+           fill(input,input.value.replace('qa_','changed_'));
+           if(report.textContent)throw Error('Stale evidence');
+           check.click();
+           for(let i=0;i<300&&check.disabled;i++)await new Promise(resolve=>setTimeout(resolve,20));
+           if(!report.textContent.includes('No appliance result'))throw Error('Edited draft inherited lab evidence');
+         }
+       }
      }
      const fields=values[task]||['/Common/test','Planned change'];
      all('#flowContent input').forEach((input,i)=>fill(input,fields[i]));
@@ -58,5 +83,6 @@ async () => {
      press('Clear plan');
    }
  }
+ if(covered!==67||matched!==32)throw Error('Evidence panel counts '+covered+' '+matched);
  return {held,modeled,handoffs};
 }

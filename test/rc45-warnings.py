@@ -20,6 +20,8 @@ def route(r):
         r.fulfill(content_type="text/javascript", body=(public / "rollback-evidence.mjs").read_bytes())
     elif r.request.url == "https://studio.invalid/recorded-batches.mjs":
         r.fulfill(content_type="text/javascript", body=(public / "recorded-batches.mjs").read_bytes())
+    elif r.request.url in ["https://studio.invalid/"+name for name in ("declaration-review.mjs","merge-examples.mjs","task-evidence.mjs")]:
+        r.fulfill(content_type="text/javascript", body=(public / r.request.url.split("/")[-1]).read_bytes())
     elif r.request.url == "https://studio.invalid/change-wizard.mjs":
         r.fulfill(content_type="text/javascript", body=(public / "change-wizard.mjs").read_bytes())
     elif r.request.url == "https://studio.invalid/studio.css":

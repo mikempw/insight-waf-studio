@@ -1,6 +1,6 @@
-# Insight BIG-IP Studio RC.81 · WSL lab
+# Insight BIG-IP Studio RC.82 · WSL lab
 
-[RC.81 results and handoff](HANDOFF-RC81.md) covers the new TLS and network checks, local upgrade and remaining release gates. [RC.80 verification guide](RC80.md) describes the earlier paired trials.
+[RC.82 results and handoff](HANDOFF-RC82.md) covers configuration merge dry runs, VE evidence, WAF comparisons and current limitations. [RC.81 handoff](HANDOFF-RC81.md) describes the preceding installation.
 
 Use **Try a lab-tested batch** in Change verification to replay a recorded example. A single command may need other objects to exist first. When available, **How the lab tested this command** shows those setup commands. A different command or target still requires its own verification.
 

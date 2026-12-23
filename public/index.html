@@ -384,7 +384,7 @@
   <div id="flowContent"></div><p id="flowError" role="alert"></p><div class="actions" id="flowButtons"></div>
 </dialog>
 <dialog id="verifyDialog" aria-labelledby="verifyTitle">
-  <div class="bar"><div><small>BIG-IP STUDIO &nbsp; / &nbsp; RC.81</small><h2 id="verifyTitle">Change verification</h2></div>
+  <div class="bar"><div><small>BIG-IP STUDIO &nbsp; / &nbsp; RC.82</small><h2 id="verifyTitle">Change verification</h2></div>
     <button class="spacer" id="verifyClose">Back to Studio</button></div>
   <div class="vbody">
     <div class="vmain">
@@ -394,12 +394,18 @@
       </div>
       <div id="vQualification" hidden></div>
       <div id="vConfig">
-        <p id="vScope" hidden></p><h3>TMSH transaction</h3><p id="vInstructions">Paste a supported TMSH batch to check it in this browser. Add bigip.conf for device-specific rollback.</p>
+        <p id="vScope" hidden></p><h3>Configuration dry run</h3><p id="vInstructions">Paste a supported TMSH batch to check it in this browser. Add bigip.conf for device-specific rollback.</p>
         <p id="vInputError" class="bad" role="alert"></p>
         <label>Configuration file (optional for modeled commands)<input id="vFile" type="file"></label>
         <div class="actions"><span id="vBaseline">No baseline selected</span><button id="vSample">Try example</button><button id="vRecorded">Try a lab-tested batch</button></div>
         <div id="vSuggestion" hidden><label>Existing lab pool<select id="vPool"></select></label><button id="vPropose">Draft monitor test</button><p>Drafts a single change to the HTTP monitor. If that is already set, try TCP. Review the generated inverse before validation. Nothing is sent automatically.</p></div>
-        <label>Proposed commands<textarea id="vBatch" rows="9" spellcheck="false" autocapitalize="off" autocomplete="off" placeholder="modify ltm pool /Common/blue monitor /Common/http"></textarea></label>
+        <label id="vFormatLabel">Change format<select id="vFormat"><option value="tmsh">TMSH transaction</option><option value="merge">Configuration merge (.conf)</option></select></label>
+        <div id="vMergeBox" hidden>
+          <p>Load the original bigip.conf above. Paste the proposed objects or choose a file below. Objects omitted from a merge remain in place. This checks configuration state offline. It cannot prove traffic or HA continuity.</p>
+          <label>Proposed configuration file<input id="vMergeFile" type="file"></label>
+          <label>Proposed configuration<textarea id="vMerge" rows="10" spellcheck="false" autocapitalize="off" autocomplete="off" placeholder="ltm node /Common/shop { address 192.0.2.10 connection-limit 200 }"></textarea></label>
+        </div>
+        <label id="vCommandsLabel">Proposed commands<textarea id="vBatch" rows="9" spellcheck="false" autocapitalize="off" autocomplete="off" placeholder="modify ltm pool /Common/blue monitor /Common/http"></textarea></label>
         <div class="actions"><button id="vClear">Clear configuration</button><span>Kept in this tab until cleared or reloaded.</span></div>
       </div>
       <div id="vPolicy" hidden>
