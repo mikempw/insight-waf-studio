@@ -1,5 +1,7 @@
 # Live lab setup
 
+**RC.59 safety notice.** The live change instructions below describe earlier releases. New live setup, capture and device replay are disabled. Inspection and scoped emergency cleanup remain available.
+
 Replay 0.15 also supports [mounted token files](../../ENTERPRISE.md#secret-rotation).
 
 For Studio, complete the network and certificate setup below, then follow [Guided capture and replay](../../GUIDED-REPLAY.md). The standalone ingestion and PATCH screens are separate.

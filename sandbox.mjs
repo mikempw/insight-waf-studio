@@ -83,7 +83,7 @@ function summary(s,live=false){
 }
 export function bridge(call,writes=false,host='sandbox',guided=false,provision=false,restricted=false){
   const setup=veBridge(call,provision,restricted);
-  const wizard=guidedBridge(call,guided);
+  const wizard=guidedBridge(call,guided,restricted);
   const tickets=new Map();
   let inFlight=false;
   async function plan(mode){
@@ -151,7 +151,7 @@ function readiness(r){
     inRange(r.cpu,95)&&inRange(r.memory,95)&&Object.values(estimate).every(n=>n!==null);
   return {checks,ok,estimate,source,sandbox,cpu:number(r.cpu),memory:number(r.memory)};
 }
-function guidedBridge(call,enabled){
+function guidedBridge(call,enabled,restricted){
   const reviews=new Map();
   let lease;
   return {
@@ -183,7 +183,7 @@ function guidedBridge(call,enabled){
       const pending=hex(s.pending_job,32)&&s.busy===true&&(!lease||lease.owner===owner&&lease.job===s.pending_job);
       const same=owns&&m.original===b.original&&m.scope===g.scope;
       if(op==='guided-status'){
-        const result={source:g.source,sandbox:g.sandbox,ve:g.ve,routes:g.routes,sample:g.sample,
+        const result={...(restricted?{previewOnly:true}:{}),source:g.source,sandbox:g.sandbox,ve:g.ve,routes:g.routes,sample:g.sample,
           pending:!!pending,sourceJournal:s.source_journal===true,
           reason:['safety_limit','export_limit','emergency','memory_limit','case_limit'].includes(x?.stop_reason)?x.stop_reason:'',
           connected:!!source,idle,cancelled:x?.cancelled===true&&!pending,busy:v.busy,recovery:v.recovery,failed:v.failed};
@@ -235,6 +235,7 @@ function guidedBridge(call,enabled){
           }
           check(valid()&&match(plan.original,g.ip)?.policy===plan.source_id,'Reconnect the source and review again.');
           const result={assessment,source:g.source,ve:g.ve,sandbox:g.sandbox,hash:candidate.hash,name:candidate.doc.policy.name};
+          if(restricted)return {...result,previewOnly:true};
           if(!assessment.ok)return result;
           const ticket=randomUUID();
           reviews.set(owner,{ticket,plan,software:assessment.software,fingerprint:report.fingerprint,until:Date.now()+120000});
