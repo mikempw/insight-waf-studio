@@ -1,0 +1,71 @@
+// Docker fixture only. Temporary credentials, journal, and lock.
+import assert from 'node:assert/strict';
+import {writeFileSync,existsSync,mkdirSync,chmodSync,chownSync} from 'node:fs';
+import {spawn} from 'node:child_process';
+import {once} from 'node:events';
+import {setTimeout as wait} from 'node:timers/promises';
+import {setup} from './test/rc64-disposition-fixture.mjs';
+import {digest} from './lib/authority-service.mjs';
+import {disposition,installedBroker} from './lib/disposition-broker.mjs';
+
+assert.ok(existsSync('/.dockerenv')&&process.cwd()==='/tmp/lab'&&process.getuid()===0);
+const {db,path,archive:{trust,request}}=setup({after(){}},Date.now());
+const encode=key=>key.export({format:'der',type:'spki'}).toString('base64');
+export const pins={journalDigest:trust.journalDigest,pair:trust.pair,observer:encode(trust.observer),
+ reviewer:encode(trust.reviewer),disposition:encode(trust.disposition)};
+const children=[];
+const creds='/run/provider-credentials';
+const custody='/run/insight-custody';
+function write(file,value){
+ writeFileSync(file,typeof value==='string'?value:JSON.stringify(value));
+ chownSync(file,0,2005);
+ chmodSync(file,0o640);
+}
+function run(cmd,args,options={}){
+ const child=spawn(cmd,args,{stdio:'inherit',env:{},...options});
+ children.push(child);
+ return child;
+}
+async function ready(file){
+ for(let i=0;i<100&&!existsSync(file);i++)await wait(20);
+ assert.ok(existsSync(file),file);
+}
+let holder;
+export async function start(policy,coordinator){
+ for(const dir of [creds,'/run/insight-provider','/var/lib/insight-provider']){
+  if(!existsSync(dir))mkdirSync(dir);
+  chmodSync(dir,0o700);
+  chownSync(dir,2005,2005);
+ }
+ const {inventory,journalDigest,pair}=policy;
+ write(creds+'/policy',policy);
+ write(creds+'/bindings',{inventory,journalDigest,pair});
+ write(creds+'/coordinator',coordinator.privateKey.export({format:'pem',type:'pkcs8'}).toString());
+ mkdirSync(custody);
+ const {epoch,since,expires}=request.attestation;
+ write(custody+'/decision.json',{kind:'retirement',request});
+ write(custody+'/fence.json',{policy:digest(policy),epoch,since,expires,exclusive:true,ownersFenced:true,independentCustody:true});
+ holder=run('/usr/bin/flock',['-x','-F',custody+'/fence.json','/usr/bin/sleep','55']);
+ const enroll=run(process.execPath,['scripts/approval-provider.mjs','--enroll'],{uid:2005,gid:2005,env:{CREDENTIALS_DIRECTORY:creds}});
+ assert.equal((await once(enroll,'exit'))[0],0);
+ run(process.execPath,['scripts/approval-provider.mjs'],{uid:2005,gid:2005,env:{CREDENTIALS_DIRECTORY:creds}});
+ await ready('/run/insight-provider/internal.sock');
+ run('/usr/bin/python3',['-I','-S','-B','rc76-listener.py']);
+ await ready('/run/insight-approvals/provider.sock');
+ return {listening:true,close(){for(const child of children)child.kill();this.listening=false}};
+}
+export async function exercise(){
+ const channel=installedBroker();
+ const result=disposition(path,request.observation,channel.policy.inventory,channel);
+ assert.equal(result.status,'RETIRED_UNVERIFIED');
+ assert.equal(result.deploymentEnabled,false);
+ assert.equal(db.prepare("SELECT COUNT(*) AS n FROM rehearsals WHERE state='QUARANTINED'").get().n,2);
+ const {challenge,evidence}=request.observation;
+ const probe=()=>channel.exchange('check',{epoch:request.attestation.epoch,challenge,evidence});
+ assert.equal(probe().exclusive,true);
+ const stopped=once(holder,'exit');
+ holder.kill();
+ await stopped;
+ assert.throws(probe);
+ console.log('Full provider retirement retained both locks. Lost writer lock denied.');
+}

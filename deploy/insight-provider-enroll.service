@@ -1,0 +1,28 @@
+[Unit]
+Description=First enrollment of independent approvals database
+ConditionPathExists=!/var/lib/insight-provider/issued.sqlite
+
+[Service]
+Type=oneshot
+User=insight-provider
+Group=insight-provider
+WorkingDirectory=/opt/insight-provider
+ExecStart=/usr/bin/node /opt/insight-provider/scripts/approval-provider.mjs --enroll
+LoadCredential=policy:/etc/insight-provider/disposition.json
+LoadCredential=bindings:/etc/insight-provider/bindings.json
+LoadCredential=coordinator:/etc/insight-provider/coordinator.pem
+StateDirectory=insight-provider
+StateDirectoryMode=0700
+UMask=0077
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectHome=yes
+ProtectSystem=strict
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_UNIX
+RestrictSUIDSGID=yes
+LimitCORE=0

@@ -1,0 +1,35 @@
+[Unit]
+Description=Insight independent approvals and writer lease checks
+Before=insight-approval-peer.service
+
+[Service]
+Type=exec
+User=insight-provider
+Group=insight-provider
+WorkingDirectory=/opt/insight-provider
+ExecStart=/usr/bin/node /opt/insight-provider/scripts/approval-provider.mjs
+LoadCredential=policy:/etc/insight-provider/disposition.json
+LoadCredential=bindings:/etc/insight-provider/bindings.json
+LoadCredential=coordinator:/etc/insight-provider/coordinator.pem
+StateDirectory=insight-provider
+StateDirectoryMode=0700
+RuntimeDirectory=insight-provider
+RuntimeDirectoryMode=0700
+UMask=0077
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectHome=yes
+ProtectSystem=strict
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_UNIX
+RestrictSUIDSGID=yes
+LimitCORE=0
+Restart=on-failure
+RestartSec=5s
+
+[Install]
+WantedBy=multi-user.target
