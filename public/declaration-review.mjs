@@ -5,14 +5,17 @@ import {taskEvidence} from './task-evidence.mjs';
 export function declarationReview({content,module,task,el,verifier,drafts}){
  const key=module+'/'+task;
  const history=taskEvidence(module,task);
- if(!history)return;
+ const practice=['ltm/Pool monitor','ltm/Create pool','ltm/Create virtual server','asm/Policy attachment'].includes(key);
+ if(!history&&!practice)return;
  const example=mergeExamples.find(x=>x.tasks.includes(key));
  const panel=el('details');
  panel.className='planVerify';
- panel.append(el('summary',example?'Check a lab example or edit a declaration':'Review coverage and check a declaration'));
- const historical=el('details');
- historical.append(el('summary','Previous lab coverage'),el('p',history.summary));
- panel.append(historical,el('p',history.next));
+ panel.append(el('summary',example||practice?'Check a lab example or edit a declaration':'Review coverage and check a declaration'));
+ if(history){
+   const historical=el('details');
+   historical.append(el('summary','Previous lab coverage'),el('p',history.summary));
+   panel.append(historical,el('p',history.next));
+ }
  const label=el('label','BIG-IP configuration declaration');
  const input=el('textarea');
  input.rows=8;input.spellcheck=false;input.maxLength=65536;
@@ -45,10 +48,21 @@ export function declarationReview({content,module,task,el,verifier,drafts}){
    try{
      const result=await verifier.checkDeclaration(text,access);
      if(generation!==version||!panel.isConnected)return;
+     let alternative=null;
+     if(!access&&result.status==='REVIEW'&&result.findings?.some(f=>
+       ['MONITOR_ZERO','POOL_PRIORITY_CAPACITY','RATE_MASK_SCOPE','ASM_ASSOCIATION','ASM_DISABLED'].includes(f.code))){
+       try{
+         const {verifiedAlternative}=await import('./verified-alternatives.mjs');
+         alternative=await verifiedAlternative(text,result,candidate=>verifier.checkDeclaration(candidate));
+       }catch{} // An unavailable control must never hide the original findings.
+       if(generation!==version||!panel.isConnected||input.value!==text)return;
+     }
      const matched=example&&example.text===text;
      const blocked=!mergeRecovery(result)||result.change_report?.decision==='BLOCK';
      report.replaceChildren(el('h3',result.status==='FAIL'?'Declaration blocked':blocked?'Review required':'Offline model passed'));
-     if(matched){
+     if(alternative){
+       report.append(el('p','MCPD accepted this exact lab input for merge validation on ASM + LTM (17.5.1.6 build 0.0.25). The warning still applies.'));
+     }else if(matched){
        const kind=text.includes('@EPHEMERAL@')?'template with a temporary value':'declaration';
        report.append(el('p','MCPD accepted this '+kind+' for verify-merge on '+example.modules+' (17.5.1.6 build 0.0.25).'));
      }else report.append(el('p','No appliance result is attached to this input.'));
@@ -62,11 +76,80 @@ export function declarationReview({content,module,task,el,verifier,drafts}){
      if(!mergeRecovery(result))report.append(el('p','Rollback is unverified. Keep this operation out of deployment.'));
      for(const f of (result.findings||[]).slice(0,6))
        report.append(el('p',[f.code,f.message,f.remediation].filter(Boolean).join(' ')));
+     if(alternative){
+       const {before,after,candidate,reason,undo,destination}=alternative;
+       const use=el('button','Try verified alternative');
+       use.type='button';
+       report.append(el('h4','Verified lab alternative'),el('p',reason),
+         el('pre',before+' → '+after),
+         el('p','Only the practice declaration will change. The original stays under review.'),use);
+       use.onclick=()=>{
+         if(generation!==version||input.value!==text||!use.isConnected)return;
+         input.value=candidate;
+         reset();
+         const recovery=el('details');
+         recovery.append(el('summary','View modeled rollback'),el('pre',undo));
+         const restore=el('button','Restore original declaration');
+         restore.type='button';
+         restore.onclick=()=>{
+           if(!restore.isConnected||input.value!==candidate)return;
+           input.value=text;
+           reset();
+           report.append(el('p','Original restored. Check it again to review its warning.'));
+         };
+         report.append(el('h3','Alternative passed offline verification'),
+           el('p','The generated rollback restored the lab baseline in the offline model. Operational review is still required.'),
+           el('p','RC.86 #'+destination+' passed MCPD merge validation on ASM + LTM (17.5.1.6 build 0.0.25). Runtime behavior and live rollback require separate checks.'),
+           el('p','This practice draft stays outside your change plan. No device was changed.'),
+           recovery,restore);
+       };
+     }
    }catch{
      if(generation===version)report.textContent='Unable to check this declaration. No verification was recorded.';
    }finally{button.disabled=false}
  };
- panel.append(help,label,button);
+ panel.append(help);
+ if(practice){
+   const saved=key+'/before-example';
+   const choose=el('button','Explore lab warnings');
+   const revert=el('button','Restore my draft');
+   choose.type=revert.type='button';
+   revert.hidden=!drafts.has(saved);
+   revert.onclick=()=>{
+     if(!drafts.has(saved))return;
+     input.value=drafts.get(saved);
+     drafts.delete(saved);
+     revert.hidden=true;
+     reset();
+   };
+   choose.onclick=async()=>{
+     choose.disabled=true;
+     try{
+       const {warningExamples}=await import('./verified-alternatives.mjs');
+       if(!panel.isConnected)return;
+       const samples=warningExamples(key);
+       const title=el('label','Lab warning');
+       const select=el('select');
+       for(const {label} of samples)select.append(el('option',label));
+       title.append(select);
+       const load=el('button','Load warning example');
+       load.type='button';
+       load.onclick=()=>{
+         if(!drafts.has(saved))drafts.set(saved,input.value);
+         revert.hidden=false;
+         input.value=samples[select.selectedIndex].text;
+         reset();
+         report.textContent='Example loaded. Check the declaration to see the warning and a tested alternative.';
+       };
+       choose.replaceWith(title,load);
+     }catch{
+       choose.disabled=false;
+       choose.textContent='Lab examples unavailable. Try again';
+     }
+   };
+   panel.append(choose,revert);
+ }
+ panel.append(label,button);
  if(example){
    const restore=el('button','Restore lab example');
    restore.type='button';
