@@ -1,0 +1,26 @@
+{
+  "result": "OBSERVED",
+  "purpose": "empty-lab-baseline",
+  "challenge": "902db214-3b5c-42f4-bec9-4fc1b0385e17",
+  "evidence": "3ca6629b4d363532e55401e78ae4f9e3cf29448423c8b0dc64d93a531543d24e",
+  "started": 1797989320154,
+  "finished": 1797989342890,
+  "matchedDevices": 2,
+  "unchanged": true,
+  "configuredObjects": 0,
+  "runtimeObjects": 0,
+  "quarantines": 2,
+  "historicalRecoveryVerified": false,
+  "exclusiveWriterProven": false,
+  "reentryAuthorized": false,
+  "deploymentEnabled": false,
+  "decision": {
+    "status": "HOLD",
+    "reason": "INDEPENDENT_FENCE_AND_REVIEW_REQUIRED",
+    "historicalRecoveryVerified": false,
+    "reentryAuthorized": false,
+    "deploymentEnabled": false
+  },
+  "historicalBaselineMatched": true,
+  "source": "rc58"
+}

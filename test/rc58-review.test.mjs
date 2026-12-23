@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
 import {generateKeyPairSync,sign,createHash} from 'node:crypto';
 import {readFileSync} from 'node:fs';
-import {compareIncidents,compareBaseline} from './rc58-review.mjs';
+import {compareHistory,compareIncidents,compareBaseline} from './rc58-review.mjs';
 import {incidentReview} from '../lib/incident-review.mjs';
 
 const live=JSON.parse(readFileSync(new URL('rc58-live.json',import.meta.url)));
@@ -86,4 +86,15 @@ test('synthetic independent signatures must cover the exact observations and a c
   assert.equal(incidentReview({...live,...patch},trust,proof,reviewedAt).status,'HOLD');
  }
  assert.equal(incidentReview(live,{...trust,reviewer:a.publicKey},proof,reviewedAt).status,'HOLD');
+});
+
+test('historical comparison rejects a different inventory, journal, VE or sample order',()=>{
+ const anchor=sha('inventory'),incident=sha('journal'),observations=[sha('one'),sha('two')];
+ const {challenge,started,finished}=live;
+ const previous={challenge,started,finished,evidence:sha(JSON.stringify([challenge,anchor,incident,observations,started,finished]))};
+ assert.equal(compareHistory(previous,anchor,incident,observations),true);
+ for(const args of [[sha('other'),incident,observations],[anchor,sha('other'),observations],
+  [anchor,incident,observations.slice().reverse()],[anchor,incident,[sha('other'),observations[1]]]]){
+  assert.throws(()=>compareHistory(previous,...args));
+ }
 });
