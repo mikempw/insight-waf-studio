@@ -1,10 +1,13 @@
 // The fixed lab supervisor retains the isolated channel and armed inverse.
 // Neither a crashed worker nor its replacement can request a retry.
+import {pins} from '../lib/recovery-proof.mjs';
 import {fork} from 'node:child_process';
 import {once} from 'node:events';
 import assert from 'node:assert/strict';
 import {readinessScope} from '../lib/rc47-readiness.mjs';
-export async function crashTrial({plan,receipt,journal},transport,db){
+export async function crashTrial({plan,receipt,journal,recoveryKeys},transport,db){
+ // Forward only the supervisor's public pins. Never obtain trust from the database.
+ const publicPins=recoveryKeys===undefined?null:pins(recoveryKeys);
  const scope=readinessScope(plan);
  const failures=[];
  async function onceOnly(action,...args){
@@ -25,7 +28,7 @@ export async function crashTrial({plan,receipt,journal},transport,db){
    exited.then(()=>{throw Error('Controller terminated early')})]);
   try{
    const ready=next();
-   child.send({mode,db,plan,receipt});
+   child.send({mode,db,plan,receipt,publicPins});
    if(mode==='restart'){
     assert.deepEqual(await ready,{op:'quarantined'});
     assert.equal((await exited)[0],0);

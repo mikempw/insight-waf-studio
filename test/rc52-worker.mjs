@@ -1,4 +1,5 @@
 // Child process used exclusively for the attended crash trial.
+import {createPublicKey} from 'node:crypto';
 import {once} from 'node:events';
 import assert from 'node:assert/strict';
 import {openJournal} from '../lib/execution-journal.mjs';
@@ -6,8 +7,10 @@ import {poolSession} from '../lib/pool-session.mjs';
 import {rehearse} from '../lib/rehearsal.mjs';
 import {readinessScope} from '../lib/rc47-readiness.mjs';
 assert.ok(process.send);
-const [{plan,receipt,db,mode}]=await once(process,'message');
-const journal=openJournal(db),scope=readinessScope(plan);
+const [{plan,receipt,db,mode,publicPins}]=await once(process,'message');
+const decode=s=>createPublicKey({key:Buffer.from(s,'base64'),format:'der',type:'spki'});
+const recoveryKeys=publicPins===null?undefined:{observer:decode(publicPins[0]),reviewer:decode(publicPins[1])};
+const journal=openJournal(db,{recoveryKeys}),scope=readinessScope(plan);
 if(mode==='restart'){
  assert.equal(journal.approval(scope).consumed,true);
  assert.throws(()=>journal.begin(plan));
