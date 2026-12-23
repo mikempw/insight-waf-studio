@@ -2,9 +2,19 @@
 
 Local branch `rc88-prospective-requalification` builds on [RC.87](HANDOFF-RC87.md) at ccadc1f191a3f3959ad2dcd24a0f0c54ffc9cbaa. The intended scope is a prospective sandbox validation check on the two original Virtual Editions running TMOS 17.5.1.6 build 0.0.25. A successful candidate run permits no change to production or sandbox configuration. All earlier failures remain recorded.
 
-## Installed application and release evidence
+## Current RC.88 sandbox comparison and recovery
 
-The local installation at [localhost port 8080](http://localhost:8080) now runs a4a1783 from image `sha256:ea5e192ccbe64f26857b0b98ea7dfc13e534280b5dd0395656292bf18abe2ff3` in insight-studio-rc88-a4a1783. The container is healthy. The qualification, readiness, review and offline worker files matched the clean Git build. Chrome opened the installed release results, VE reviews and both recovery modes at 1280 and 360 pixels. Use `sudo /home/mike/insight-rc88-ui/update-a4a1783.sh rollback` on the WSL controller to return to the previous container. Changes since the update remain in the separate new volume.
+[Draft PR 36](https://github.com/mikempw/insight-waf-studio/pull/36) tracks rc88-prospective-requalification. A clean clone at 6185171 passed Git integrity checks and 15 focused recovery tests. The application at [localhost port 8080](http://localhost:8080) now runs that commit in insight-studio-rc88-6185171. The served qualification, readiness, VE review and worker files matched the fresh GitHub clone. The prior container and its data volume are retained. Use the controller's update-6185171.sh rollback action to return to the prior installation. Later changes stay in the new volume.
+
+The [administrator-authorized sandbox comparison](RC88-SANDBOX-REVIEW.md) ran against both original VEs on 23 December 2026. [The redacted result](test/rc88-admin-comparison.json) records four matching paired observations. The two current profiles matched the earlier prospective baseline. The historical ASM/LTM difference is still limited to software update status. The original journal passed its encrypted restore drill and remained unchanged. No appliance write, incident disposition, traffic recovery or write admission occurred. All three SSH sessions closed.
+
+The source recovery test retrieved code and public receipts only. Git cannot supply absent recovery plans, recreate deleted signing keys or prove service restoration. Both original records remain quarantined. There is no qualified write path under the current controls. Do not use the restored journal as a new controller.
+
+The ordinary Node run passed 871 tests with six privileged skips. The separate privileged suite passed 66. Both desktop and phone Chrome recovery checks passed on the installation. Upgrade, isolated provider, loopback Git, controller loss and Docker recovery checks passed. The 47 service cases now include 350 negative rollback checks and 226 successful modeled recoveries across their corrected alternatives. The 26 other cases include 94 negative checks covering module profiles, conditional settings and LDAP templates. All 73 still need their specified appliance evidence.
+
+## Prior application and release evidence
+
+The previous installation ran a4a1783 from image `sha256:ea5e192ccbe64f26857b0b98ea7dfc13e534280b5dd0395656292bf18abe2ff3` in insight-studio-rc88-a4a1783. The container is healthy. The qualification, readiness, review and offline worker files matched the clean Git build. Chrome opened the installed release results, VE reviews and both recovery modes at 1280 and 360 pixels. Use `sudo /home/mike/insight-rc88-ui/update-a4a1783.sh rollback` on the WSL controller to return to the previous container. Changes since the update remain in the separate new volume.
 
 The pool rehearsal now snapshots synchronous transport responses before yielding. Reused response buffers and custom then accessors previously could obscure drift. The qualification panel now requires matching evidence in its counts, filters and rollback labels. A structural replay alone cannot establish restoration under strict checks.
 
