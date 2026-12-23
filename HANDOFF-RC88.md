@@ -2,7 +2,19 @@
 
 Local branch `rc88-prospective-requalification` builds on [RC.87](HANDOFF-RC87.md) at ccadc1f191a3f3959ad2dcd24a0f0c54ffc9cbaa. The intended scope is a prospective sandbox validation check on the two original Virtual Editions running TMOS 17.5.1.6 build 0.0.25. A successful candidate run permits no change to production or sandbox configuration. All earlier failures remain recorded.
 
-## Current RC.88 enrollment status
+## Current seven-step sandbox assessment
+
+Build 97652a9 runs at [localhost port 8080](http://localhost:8080) as insight-studio-rc88-97652a9. The prior bba3197 container and data volume remain available through update-97652a9.sh rollback. Open Change verification, Qualification, Show VE reviews, Review sandbox holds. Follow [the attended controller procedure](RC88-REQUALIFY.md). The guide shows recorded results. A new trial must obtain fresh observations.
+
+The [paired preservation receipt](test/rc88-preservation.json) finished on 23 December 2026 at 21:08:34 UTC. Four observations bracketed a read-only MCP capture of bigip.conf and bigip_base.conf from both original VEs. Their scoped running state matched. The ASM/LTM historical software update status difference persists. Studio reopened all four encrypted files in a separate process and verified exact bytes. An encrypted copy of the original incident journal restored separately in tmpfs with 109 events, 16 rehearsals, two open incidents and zero dispositions. The active database was unchanged. Only redacted counts and comparison results are in Git. The protected materials and key references are private to the original controller and Windows user. Do not recreate keys or replace receipts.
+
+Steps 1 and 2 have historical observations. Step 3 has partial saved-file coverage. No full appliance backup or isolated appliance restore is proven. Live steps 4–7 remain blocked. There is no qualified re-entry adapter, independent signed disposition, or proven exclusive writer. Both quarantines remain. Ten simulated recovery exercises tested faults in the controller without contacting either device. No new changes or actual rollback were committed to either VE.
+
+All 73 original reviews remain on hold. The new per-case report binds 67 synthetic controls to 41 distinct baseline, profile and proposal combinations with 22 distinct inverses. Six cases lack a verified control inverse. Those are three LDAP templates, two already nominal settings and one first-use SSLO case. Historical removal or identical cleanup text cannot replace proof for the original plan.
+
+The main suite passed 936 tests with six skips. The privileged suite passed 66. A clean GitHub clone passed Git integrity and 11 focused tests. Upgrade, controller loss, Docker restore, isolated service and policy installation, loopback Git and Chrome desktop and phone tests passed. All seven sections opened in the installed application and the served assets matched the build.
+
+## Earlier RC.88 enrollment status
 
 [Studio enrollment](RC88-ENROLLMENT.md) is installed on the original WSL controller under /opt/insight-enrollment-rc88-6452a07. The existing root-managed runtime is /opt/insight-authority-proxy/node. The root-owned release manifest verified and its enrollment request matched the original owner's private copy byte for byte. The web application remains on bba3197. This change adds controller tooling and tests, with no web application changes.
 
