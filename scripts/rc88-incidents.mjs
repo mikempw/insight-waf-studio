@@ -76,8 +76,10 @@ if(import.meta.main){
   check(action==='check'&&!params.length||action==='retire-unverified'&&params.length===5);
   console.log(JSON.stringify(action==='check'?await inspectIncidents():await retire(params)));
   process.exitCode=1; // Both outcomes retain the write hold.
- }catch{
-  console.log(JSON.stringify({...hold,reason:'UNCONFIRMED_CHECK_BOTH_STORES_BEFORE_RETRY'}));
+ }catch(error){
+  const reason=action==='check'?(error.code==='STUDIO_CONTROLLER_BUSY'?'CONTROLLER_BUSY':'ORIGINAL_CONTROLLER_UNCONFIRMED'):
+   'UNCONFIRMED_CHECK_BOTH_STORES_BEFORE_RETRY';
+  console.log(JSON.stringify({...hold,reason}));
   process.exitCode=2;
  }
 }

@@ -14,7 +14,7 @@ test('attended Studio holds the Linux directory across waits, errors and competi
  assert.equal(attempt(),0);
  await assert.rejects(withControllerLock(path,async()=>{
   assert.equal(attempt(),1);
-  await assert.rejects(withControllerLock(path,()=>assert.fail()),/busy/);
+  await assert.rejects(withControllerLock(path,()=>assert.fail()),{code:'STUDIO_CONTROLLER_BUSY'});
   assert.equal(attempt(),1);
   throw Error('interrupted');
  }),/interrupted/);
