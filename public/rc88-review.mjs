@@ -106,6 +106,61 @@ function comparison(row,rows){
  return t.modules;
 }
 
+// Pin the exact two synthetic baselines, declarations, inverse and both
+// references together. These fingerprints identify examples only. They do
+// not attest to atomic execution or authorize recovery of a partial state.
+const groupPins=new Map([
+ ['ltm-corrected #15','bc2e0e9b3be4dcf9fcdf625cb2649a0be1a331bb65a535a116a7a9193768f73d'],
+ ['rc41-primary #0','63c873a1a98b404989491a039fe19404e556f04800a55b18fc8f6ce73326fed2'],
+ ['rc41-primary #1','d78faaf804050f6fc9f3cb955c67680e6f105f0d3691a6778f09aed723eaa91c'],
+ ['ve-verdicts #40','717673c26957372562ac4f624364d4dd6cf08146c4dbe217ec829ec7dac34a9e']
+]);
+const needsGroup=family=>family==='apm profile access'||family==='gtm wideip a';
+
+export async function rehearsalGroup(row,rows){
+ try{
+  const source=row.validation87?.original;
+  if(!groupPins.has(source)||!needsGroup(row.hiddenNamespace)||row.sources?.length!==1||
+    row.sources[0][1]!==source||row.reviewAction!=='visibility'||row.validation87.template!==false||
+    row.version!=='17.5.1.6'||row.build!=='0.0.25'||row.status!=='ACCEPTED'||
+    row.verdict!=='REVIEW'||row.rollback!==0||row.nativeRecovery||!comparison(row,rows))return null;
+  const {modules,reference,example:{original,provisioned,change},undo}=row.recoveryControl;
+  const bytes=new TextEncoder().encode(JSON.stringify([source,row.modules,modules,reference,original,provisioned,change,undo]));
+  const digest=await globalThis.crypto.subtle.digest('SHA-256',bytes);
+  if(Array.from(new Uint8Array(digest),n=>n.toString(16).padStart(2,'0')).join('')!==groupPins.get(source))return null;
+  const objects=change.trimEnd().split('\n').length;
+  const group=source==='ve-verdicts #40'?'A pool and wide IP':
+   objects===6?'access policy, profile, both nodes, pool and virtual server':'access policy and profile';
+  return {group,objects,modules,reference,atomicityVerified:false,partialRecoveryVerified:false,
+   deploymentEnabled:false};
+ }catch{return null}
+}
+
+function groupAdvice(make,row,rows){
+ const note=make('p');
+ note.setAttribute('aria-live','polite');
+ let selection=0;
+ return {note,async show(index){
+  const current=++selection;
+  note.hidden=index!==1&&index!==2;
+  note.textContent='';
+  if(note.hidden)return;
+  if(index===2){
+   note.textContent='Stop if any part of the group already exists. The full lab inverse cannot restore a partially populated baseline. Rebuild recovery from current settings and dependencies.';
+   return;
+  }
+  note.textContent='Keep the change blocked while the rehearsal example is checked.';
+  const plan=await rehearsalGroup(row,rows);
+  if(selection!==current)return;
+  note.textContent=plan?
+   'Rehearse all '+plan.objects+' objects together in one atomic change ('+plan.group+'). '+
+   'Only the complete example has a recorded restoration on '+plan.modules.toUpperCase().replaceAll(',',' + ')+
+   ' ('+plan.reference+'). Atomicity remains unverified. Before use, prove that any interruption leaves either the complete group or none of it. '+
+   'If a partial state appears, stop, preserve readback and prepare a separate recovery. Do not retry the group or run its full inverse.':
+   'The complete example could not be confirmed. Keep the change blocked and rebuild recovery from verified readback.';
+ }};
+}
+
 // A disposable directory model. Inputs are fixed scenario names only. No
 // credentials, caller-supplied observations or live authentication are used.
 const ldapTemplates=new Map([
@@ -208,14 +263,18 @@ export function appendReview(detail,row,rows){
   make('li',probes.get(family)),
   make('li','On an authorized sandbox with matching build and provisioning, compare the restored objects, dependencies and behavior with the original. If anything differs, isolate the sandbox and investigate before retrying. Repeat strict offline verification on the revised plan.'));
  const example=family===ldap?ldapExample(make,row):null;
+ const group=needsGroup(family)?groupAdvice(make,row,rows):null;
  select.onchange=()=>{
   const index=select.selectedIndex;
   action.textContent=(scenarios[index]??scenarios[0])[1];
   checks.hidden=index!==1&&index!==2;
   example?.show(index);
+  if(group)return group.show(index);
  };
  select.onchange();
- guide.append(label,action,checks);
+ guide.append(label,action);
+ if(group)guide.append(group.note);
+ guide.append(checks);
  if(example)guide.append(...example.elements,make('p','A temporary LDAP value cannot prove authentication. Never paste secrets here.'));
  detail.append(guide);
 }
