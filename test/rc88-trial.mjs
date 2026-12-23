@@ -75,8 +75,8 @@ export function trialSummary(samples,batches,engineDigest){
   serviceRecoveryVerified:false,reentryAuthorized:false,deploymentEnabled:false};
 }
 
-export async function pairTrial88(host,pins,sockets,anchor,args,script){
- const samples=[],batches=[],engineDigest=engine();
+export function pairObserver(host,pins,sockets,anchor,args){
+ const samples=[];
  let bindings;
  const observe=()=>{
   const sample=reviewPair(host,pins,sockets,anchor,input=>{
@@ -88,12 +88,29 @@ export async function pairTrial88(host,pins,sockets,anchor,args,script){
   validateSample(sample);
   check(sample.profiles.map(p=>p.modules).join('/')==='asm,ltm/apm,ltm'&&
    (!samples.length||samples[0].stateDigest===sample.stateDigest));
+  if(samples.length){
+   const previous=samples.at(-1);
+   assert.deepEqual(identities(sample),identities(previous));
+   check(sample.started>previous.finished&&sample.finished-samples[0].started<=1800000&&
+    samples.every(r=>r.challenge!==sample.challenge&&r.evidence!==sample.evidence));
+  }
   samples.push(sample);
  };
- observe();
- for(let i=0;i<2;i++){
+ function bind(i){
+  check(i===0||i===1);
   const binding=bindings[i];
   const transport=['-S',sockets[i],'-oBatchMode=yes','-oProxyCommand=false',...args.slice(0,-1),'root@'+binding.host];
+  return [transport,binding];
+ }
+ return {samples,observe,bind};
+}
+
+export async function pairTrial88(host,pins,sockets,anchor,args,script){
+ const {samples,observe,bind}=pairObserver(host,pins,sockets,anchor,args);
+ const batches=[],engineDigest=engine();
+ observe();
+ for(let i=0;i<2;i++){
+  const [transport,binding]=bind(i);
   for(const [j,suite] of [true,'inverse70'].entries()){
    const reference=expected(i,j);
    check(engine()===engineDigest);

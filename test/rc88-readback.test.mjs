@@ -1,0 +1,104 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {spawnSync} from 'node:child_process';
+import {createHash} from 'node:crypto';
+import hidden from './rc46-hidden.json' with {type:'json'};
+import {singletons} from './rc46-platform.mjs';
+import {namespaces88,readback,readbackScript88,parseReadback88} from './rc88-readback.mjs';
+
+const hash=s=>createHash('sha256').update(s).digest('hex');
+const host='192.0.2.22';
+const global='sys global-settings { hostname private.example.invalid }\n';
+const empty='analytics global-settings { }\n';
+function bind(modules='asm,ltm',listing=global+empty){
+ return {host,modules,snapshot:'17.5.1.6 0.0.25 nominal Standalone '+[listing,global,''].map(hash).join(' ')};
+}
+
+test('only the historical namespaces and singleton queries are present',()=>{
+ assert.deepEqual(namespaces88,[...new Set(hidden.map(([,kind])=>kind).concat('apm aaa ldap'))]);
+ assert.equal(namespaces88.length,14);
+ const script=readbackScript88(bind());
+ assert.doesNotMatch(script,/\b(modify|create|delete|save|load|merge|validate|submit|transaction|mktemp|tee|scp)\b/);
+ for(const kind of namespaces88)assert.ok(script.includes("namespace '"+kind+"'"));
+ for(const [query,before] of singletons.values()){
+  assert.ok(script.replaceAll("' '",' ').includes("prior '"+query+' '+before+"'"));
+ }
+ for(const bad of [{...bind(),modules:'asm,apm,ltm'},{...bind(),host:'root@localhost'},
+    {...bind(),snapshot:bind().snapshot+' x'},{...bind(),snapshot:bind().snapshot.replace('17.5.1.6','17.5.1.5')},
+    {...bind(),input:'unexpected'}])assert.throws(()=>readbackScript88(bad));
+ // No socket, no credential and no valid transport are supplied in this test.
+ assert.throws(()=>readback([],bind()));
+});
+
+function run(modules='asm,ltm',listing=global+empty,edit=script=>script){
+ const binding=bind(modules,listing);
+ // bash functions intercept every tmsh invocation, including snapshot().
+ // No SSH transport, appliance, credential or configuration file is used.
+ const fake=`
+tmsh(){
+ case "$*" in
+ '-q show sys version') printf 'Version 17.5.1.6\\nBuild 0.0.25\\n';;
+ '-q show cm sync-status') echo 'Status Standalone';;
+ '-q list sys provision ltm level') echo 'level nominal';;
+ '-q list sys provision level') printf '%s' '${modules.split(',').map(m=>'sys provision '+m+' {\n level nominal\n}\n').join('')}';;
+ '-q -c cd /; list recursive') printf '%s' '${listing}';;
+ '-q list sys global-settings hostname') printf '%s' '${global}';;
+ '-q -c cd /; list ltm node recursive;'*|'-q -c cd /; list net vlan recursive;'*) return 0;;
+ '-q -c list sys ntp servers') printf 'sys ntp {\\n servers none\\n}\\n';;
+ '-q -c list analytics global-settings offbox-protocol offbox-tcp-addresses offbox-tcp-port') echo 'analytics global-settings { offbox-protocol none offbox-tcp-addresses none offbox-tcp-port 0 }';;
+ '-q -c list sys url-db download-schedule urldb status') echo 'sys url-db download-schedule urldb { status true }';;
+ '-q -c list sys provision sslo level') echo 'sys provision sslo { level none }';;
+ '-q -c list apm profile access') echo 'Syntax Error: unexpected argument "access"' >&2; return 1;;
+ '-q -c list apm aaa ldap') echo 'private-example-value';;
+ '-q -c list pem policy') echo 'private-permission-denied'; return 1;;
+ '-q -c list '*) return 0;;
+ *) return 1;;
+ esac
+}
+`;
+ const result=spawnSync('bash',['-s'],{input:edit(fake+readbackScript88(binding)),encoding:'utf8',timeout:10000});
+ assert.doesNotMatch(result.stdout+result.stderr,/private|[a-f0-9]{64}/);
+ return {...result,binding};
+}
+
+test('both permitted profiles report only bounded redacted statuses',{skip:process.platform!=='linux'},()=>{
+ for(const modules of ['asm,ltm','apm,ltm']){
+  const {binding,status,stdout}=run(modules);
+  assert.equal(status,0);
+  const report=parseReadback88(stdout,binding);
+  assert.equal(report.modules,modules);
+  assert.equal(report.unchanged,true);
+  assert.equal(report.namespaces['apm profile access'],'HIDDEN');
+  assert.equal(report.namespaces['apm aaa ldap'],'READABLE');
+  assert.equal(report.namespaces['pem policy'],'UNKNOWN');
+  assert.deepEqual(report.settings,{ntp:'MATCH',analytics:'MATCH',schedule:'MATCH',sslo:'MATCH',analyticsStanza:'EMPTY'});
+  for(const malformed of [stdout.replace('UNCHANGED','CHANGED'),stdout.replace('READABLE','PASS'),
+   stdout.replace('namespace-1 ','namespace-0 '),stdout.replace('MATCH','true'),stdout+'extra\n']){
+   assert.throws(()=>parseReadback88(malformed,binding));
+  }
+ }
+});
+
+test('absence, nonempty analytics, changed settings and unknown responses are distinct',{skip:process.platform!=='linux'},()=>{
+ for(const [contents,expected] of [['','ABSENT'],['analytics global-settings { offbox-tcp-port 514 }\n','NONEMPTY'],[empty+empty,'UNKNOWN']]){
+  const {binding,status,stdout}=run('asm,ltm',global+contents,s=>s.replace('status true','status false').replace("echo 'sys provision sslo { level none }'","return 1"));
+  assert.equal(status,0);
+  const {settings}=parseReadback88(stdout,binding);
+  assert.equal(settings.analyticsStanza,expected);
+  assert.equal(settings.schedule,'DIFFERENT');
+  assert.equal(settings.sslo,'UNKNOWN');
+ }
+});
+
+test('mismatched initial and final snapshots or provisioning never report unchanged',{skip:process.platform!=='linux'},()=>{
+ for(const change of [
+  s=>s.replace('Version 17.5.1.6','Version 17.5.1.5'),
+  s=>s.replace('sys provision asm {','sys provision afm {'),
+  s=>s.replace('level nominal\n}', 'level minimum\n}'),
+  s=>s.replace('\nbound\necho UNCHANGED','\nsnapshot(){ echo changed; }\nbound\necho UNCHANGED')
+ ]){
+  const {status,stdout}=run('asm,ltm',global+empty,change);
+  assert.notEqual(status,0);
+  assert.doesNotMatch(stdout,/UNCHANGED/);
+ }
+});

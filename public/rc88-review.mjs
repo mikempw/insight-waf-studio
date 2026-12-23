@@ -17,6 +17,21 @@ const probes=new Map([
  ['security anti-fraud profile','Check listener attachments and compare expected alerts using synthetic requests.']
 ]);
 
+const readbackLabels=new Map([
+ ['READABLE','Listing succeeded'],
+ ['HIDDEN','Object family unavailable for listing'],
+ ['UNKNOWN','No conclusive listing result']
+]);
+
+function appendReadback(guide,make,family,record){
+ if(record?.family!==family||!readbackLabels.has(record.asm)||!readbackLabels.has(record.apm))return;
+ const results=make('ul');
+ results.append(make('li','ASM + LTM · '+readbackLabels.get(record.asm)),
+  make('li','APM + LTM · '+readbackLabels.get(record.apm)));
+ guide.append(make('p','RC.88 lab readback for '+family+' on two sandbox profiles'),results,
+  make('p','These separate checks only tested whether the family could be listed. They do not establish object presence or absence, validate credentials, verify rollback or approve deployment. The original review stays open.'));
+}
+
 const scenarios=[
  ['Readback missing or incomplete','Stop before applying anything. Confirm licensing, provisioning, partition and read permissions. List the object family and its dependencies on the intended target. A failed lookup cannot prove absence.'],
  ['Confirmed absent','Verify the complete list shows no object with this name in the intended partition. Record existing dependencies. Plan to remove only new objects, detaching consumers first. Never remove a shared dependency.'],
@@ -64,6 +79,7 @@ export function appendReview(detail,row,rows){
  const profile=hidden&&comparison(row,rows);
  if(profile)guide.append(make('p','For comparison only, the lab could read this object family with '+
    profile.toUpperCase().replaceAll(',',' + ')+'. Do not change provisioning or reuse the lab undo to clear this review.'));
+ appendReadback(guide,make,family,row.readback88);
  const label=make('label','Original object state ');
  const select=make('select');
  for(const [name] of scenarios)select.append(make('option',name));

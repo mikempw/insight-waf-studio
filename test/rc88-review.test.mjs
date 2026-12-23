@@ -71,7 +71,7 @@ test('all three LDAP templates require both bind outcomes and credential cleanup
   assert.match(view.text(),/revoke the disposable secret/);
   assert.match(view.text(),/cannot prove authentication/);
   assert.doesNotMatch(view.text(),/sensitive marker|@EPHEMERAL@|delete apm/i);
-  assert.ok(view.all().every(el=>['details','summary','p','label','select','option','ol','li'].includes(el.tag)));
+  assert.ok(view.all().every(el=>['details','summary','p','label','select','option','ul','ol','li'].includes(el.tag)));
  }
 });
 
@@ -103,6 +103,46 @@ test('missing, ambiguous or incompatible control evidence suppresses the compari
    {nativeRecovery:null},{nativeRecovery:{method:'transaction',objects:t.nativeRecovery.objects}},
    {nativeRecovery:{method:'live',objects:0}},{status:'INCONCLUSIVE'},{rollback:1-t.rollback}]){
    omit([{...t,...patch}]);
+  }
+ }
+});
+
+test('each sandbox listing has its own outcome and leaves every original review open',()=>{
+ const messages={
+  READABLE:'Listing succeeded',
+  HIDDEN:'Object family unavailable for listing',
+  UNKNOWN:'No conclusive listing result'
+ };
+ for(const r of holds){
+  const family=r.hiddenNamespace??'apm aaa ldap';
+  for(const asm of Object.keys(messages))for(const apm of Object.keys(messages)){
+   const row={...r,readback88:{family,asm,apm}};
+   const before=structuredClone(row);
+   const guide=render(row);
+   const list=guide.all().find(el=>el.tag==='ul');
+   assert.deepEqual(list.children.map(el=>el.textContent),[
+    'ASM + LTM · '+messages[asm],
+    'APM + LTM · '+messages[apm]
+   ]);
+   assert.ok(guide.text().includes('RC.88 lab readback for '+family));
+   assert.match(guide.text(),/do not establish object presence or absence, validate credentials, verify rollback or approve deployment/);
+   assert.match(guide.text(),/original review stays open/);
+   assert.equal(guide.all().find(el=>el.tag==='select').selectedIndex,0);
+   assert.equal(guide.all().find(el=>el.tag==='ol').hidden,true);
+   assert.deepEqual(row,before);
+  }
+ }
+});
+
+test('missing, cross-family or invalid readback never implies a successful listing',()=>{
+ for(const r of holds){
+  const family=r.hiddenNamespace??'apm aaa ldap';
+  for(const readback88 of [null,undefined,{family,asm:'READABLE'},
+   {family:family==='gtm link'?'apm aaa ldap':'gtm link',asm:'READABLE',apm:'READABLE'},
+   {family,asm:'READABLE',apm:'sensitive marker'},{family,asm:'toString',apm:'HIDDEN'}]){
+   const text=render({...r,readback88}).text();
+   assert.doesNotMatch(text,/RC\.88 lab readback|Listing succeeded|sensitive marker/);
+   assert.match(text,/Review required/);
   }
  }
 });

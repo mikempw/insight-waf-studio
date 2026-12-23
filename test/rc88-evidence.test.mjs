@@ -1,0 +1,62 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {request88,response88} from '../scripts/rc88-recheck.mjs';
+import {project88} from '../scripts/rc88-evidence.mjs';
+import {namespaces88} from './rc88-readback.mjs';
+import {singletonReference} from './rc88-singletons.mjs';
+import services from './rc63-live.json' with {type:'json'};
+import inverses from './rc70-live.json' with {type:'json'};
+
+function sample(){
+ const common={result:'OBSERVED',version:'17.5.1.6',build:'0.0.25',status:'HOLD',quarantines:2,unchanged:true,
+  historicalRecoveryVerified:false,reentryAuthorized:false,deploymentEnabled:false,rollbackVerified:false,validationOnly:true};
+ const profiles=[{modules:'asm,ltm',reason:'SOFTWARE_UPDATE_STATUS_ONLY'},{modules:'apm,ltm',reason:'RAW_MATCH'}];
+ return [{...common,purpose:'prospective-validation',profiles,evidence:'a'.repeat(64),started:100,finished:200,
+  suites:[services[0].suite,inverses[0].suite],batches:80,negativeControls:4,exclusiveWriterProven:false,
+  serviceRecoveryVerified:false,historicalBaselineMatched:false,scopedBaselineMatched:true},
+  {...common,purpose:'readback-and-discard',started:300,finished:400,evidence:'b'.repeat(64),
+   listings:profiles.map(({modules})=>({modules,unchanged:true,namespaces:Object.fromEntries(namespaces88.map(k=>[k,'HIDDEN'])),
+    settings:{ntp:'MATCH',schedule:'MATCH',sslo:'MATCH',analytics:'MATCH',analyticsStanza:'ABSENT'}})),report:singletonReference()}];
+}
+
+test('validate-only projection cannot count a discarded transaction as restoration',()=>{
+ const data=project88(...sample(),410);
+ assert.equal(data.batches,88);
+ assert.equal(data.negativeControls,4);
+ for(const key of ['reentryAuthorized','deploymentEnabled','historicalRecoveryVerified','serviceRecoveryVerified','rollbackVerified','exclusiveWriterProven'])
+  assert.equal(data[key],false);
+ for(const mutate of [
+  (a,b)=>b.started=a.finished,(a,b)=>b.evidence=a.evidence,(a,b)=>b.finished=420,
+  a=>a.batches--,a=>a.suites.reverse(),a=>a.profiles[0].reason='UNEXPLAINED_DRIFT',
+  a=>a.historicalBaselineMatched=true,a=>a.scopedBaselineMatched=false,a=>a.reentryAuthorized=true,
+  a=>a.quarantines=0,a=>a.deploymentEnabled=true,a=>a.serviceRecoveryVerified=true,
+  (a,b)=>b.listings.reverse(),(a,b)=>b.listings[0].settings.analytics='DIFFERENT',
+  (a,b)=>b.listings[0].settings.schedule='UNKNOWN',(a,b)=>b.listings[0].namespaces.extra='READABLE',
+  (a,b)=>b.listings[1].namespaces[namespaces88[0]]='OTHER',(a,b)=>b.report=null,
+  (a,b)=>b.report.accepted.pop(),(a,b)=>b.report.rollbackVerified=true,(a,b)=>b.report.outcome='APPLIED'
+ ]){
+  const s=sample();
+  mutate(...s);
+  assert.throws(()=>project88(...s,410));
+ }
+ assert.throws(()=>project88(...sample(),3600101));
+});
+
+test('attended client speaks only fixed empty-input tools and checks protocol and authority flags',()=>{
+ assert.throws(()=>request88('modify'));
+ for(const [i,op] of ['pair-rc88','settings-rc88'].entries()){
+  const frames=request88(op).trimEnd().split('\n').map(r=>JSON.parse(r));
+  assert.deepEqual(frames[3].params.arguments,{});
+  const name=frames[3].params.name;
+  const result=sample()[i];
+  const make=()=>[{protocolVersion:'2025-11-25'},{tools:[{name,inputSchema:{type:'object',properties:{},additionalProperties:false}}]},
+   {isError:false,content:[{type:'text',text:JSON.stringify(result)}]}];
+  const encode=a=>a.map((r,n)=>JSON.stringify({jsonrpc:'2.0',id:[0,2,3][n],result:r})).join('\n')+'\n';
+  assert.deepEqual(response88(op,encode(make())),result);
+  for(const alter of [r=>r[2].isError=true,r=>r[1].tools[0].name='other',r=>r[1].tools[0].inputSchema.additionalProperties=true,
+   r=>r[2].content[0].text=JSON.stringify({...result,deploymentEnabled:true}),r=>r.reverse()]){
+   const fixture=make();alter(fixture);
+   assert.throws(()=>response88(op,encode(fixture)));
+  }
+ }
+});

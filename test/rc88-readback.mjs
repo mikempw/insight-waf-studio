@@ -1,0 +1,123 @@
+// Fixed, read-only diagnostics. No configuration text, object names from
+// device output, or private digests are returned over the control channel.
+import {spawnSync} from 'node:child_process';
+import {lstatSync,readFileSync} from 'node:fs';
+import {isIPv4} from 'node:net';
+import {exactFields} from '../lib/incident-review.mjs';
+
+export const namespaces88=Object.freeze([
+ 'apm profile access','apm aaa ldap','security firewall policy','security firewall rule-list',
+ 'apm resource webtop','gtm datacenter','gtm pool a','gtm wideip a','ltm profile analytics',
+ 'ltm lsn-pool','pem policy','security anti-fraud profile','gtm link','apm url-filter'
+]);
+const settings=[
+ ['ntp','sys ntp','servers','servers none'],
+ ['analytics','analytics global-settings','offbox-protocol offbox-tcp-addresses offbox-tcp-port',
+  'offbox-protocol none offbox-tcp-addresses none offbox-tcp-port 0'],
+ ['schedule','sys url-db download-schedule urldb','status','status true'],
+ ['sslo','sys provision sslo','level','level none']
+];
+const check=ok=>{if(!ok)throw Error('Readback unconfirmed. Preserve both holds.')};
+function validate(binding){
+ check(exactFields(binding,['host','modules','snapshot'])&&isIPv4(binding.host)&&
+  ['asm,ltm','apm,ltm'].includes(binding.modules)&&typeof binding.snapshot==='string'&&
+  /^17\.5\.1\.6 0\.0\.25 nominal Standalone(?: [0-9a-f]{64}){3}$/.test(binding.snapshot));
+}
+
+export function readbackScript88(binding){
+ validate(binding);
+ const probe=readFileSync(new URL('../offline/src/probe.sh',import.meta.url),'utf8').replaceAll('\r\n','\n');
+ return probe+`
+unset LC_ALL
+set -eo pipefail
+exec 2>/dev/null
+bound(){
+ local levels current
+ levels=$(tmsh -q list sys provision level </dev/null | awk '$1=="sys"{m=$3} $1=="level" && $2!="none"{print m, $2}' | sort | paste -sd, -)
+ [ "$levels" = '${binding.modules.split(',').map(m=>m+' nominal').join(',')}' ] || exit 73
+ current=$(snapshot </dev/null) || exit 74
+ [ "$current" = '${binding.snapshot}' ] || exit 75
+}
+namespace(){
+ local marker
+ # Consume all output locally. Only an explicit RC.46 syntax error denotes
+ # a hidden namespace. Timeouts, denials and other failures are unknown.
+ if marker=$(tmsh -q -c "list $1" </dev/null 2>&1 | awk '
+    /^Syntax Error:/{error=1}
+    NR==1 && /^Syntax Error:.*unexpected argument/{hidden=1}
+    END{if(hidden && NR==1) print "HIDDEN";else if(error) print "UNKNOWN"}'); then
+   if [ -z "$marker" ]; then echo READABLE; else echo UNKNOWN; fi
+ elif [ "$marker" = HIDDEN ]; then echo HIDDEN
+ else echo UNKNOWN
+ fi
+}
+prior(){
+ local observed
+ if observed=$(tmsh -q -c "list $1 $2" </dev/null | awk -v head="$1" -v expected="$3" '
+   {for(i=1;i<=NF;i++) line=line (line?" ":"") $i}
+   END{
+    if(line==head " { " expected " }") print "MATCH"
+    else if(index(line,head " { ")==1 && line~/ }$/) print "DIFFERENT"
+    else print "UNKNOWN"
+   }'); then echo "$observed"; else echo UNKNOWN; fi
+}
+analytics_stanza(){
+ local result
+ if result=$(tmsh -q -c 'cd /; list recursive' </dev/null | awk '
+    NF{seen=1}
+    /^analytics global-settings([[:space:]]|$)/{
+      n++
+      if($0=="analytics global-settings { }") empty++
+      else if($0~/^analytics global-settings [{]$/ || $0~/^analytics global-settings [{] [^ }].* [}]$/) populated++
+    }
+    END{
+     if(!seen || n>1) print "UNKNOWN"
+     else if(!n) print "ABSENT"
+     else if(empty) print "EMPTY"
+     else if(populated) print "NONEMPTY"
+     else print "UNKNOWN"
+    }'); then echo "$result"; else echo UNKNOWN; fi
+}
+bound
+${namespaces88.map((kind,i)=>"printf 'namespace-"+i+" '; namespace '"+kind+"'").join('\n')}
+${settings.map(([name,head,fields,before])=>"printf '"+name+" '; prior '"+head+"' '"+fields+"' '"+before+"'").join('\n')}
+printf 'analyticsStanza '; analytics_stanza
+bound
+echo UNCHANGED
+`;
+}
+
+export function parseReadback88(output,binding){
+ validate(binding);
+ check(typeof output==='string');
+ const lines=output.split('\n');
+ check(lines.length===namespaces88.length+settings.length+3&&lines.pop()===''&&lines.pop()==='UNCHANGED');
+ const take=(expected,allowed)=>{
+  const [key,status,...extra]=lines.shift().split(' ');
+  check(!extra.length&&key===expected&&allowed.includes(status));
+  return status;
+ };
+ const result={modules:binding.modules,unchanged:true,namespaces:{},settings:{}};
+ for(const [i,kind] of namespaces88.entries())result.namespaces[kind]=take('namespace-'+i,['READABLE','HIDDEN','UNKNOWN']);
+ for(const [name] of settings)result.settings[name]=take(name,['MATCH','DIFFERENT','UNKNOWN']);
+ result.settings.analyticsStanza=take('analyticsStanza',['EMPTY','NONEMPTY','ABSENT','UNKNOWN']);
+ return result;
+}
+
+export function readback(args,binding){
+ const input=readbackScript88(binding);
+ check(Array.isArray(args)&&args.length===15&&args.every(v=>typeof v==='string'));
+ const expected=['-S',args[1],'-oBatchMode=yes','-oProxyCommand=false','-T','-F','/dev/null',
+  '-oGlobalKnownHostsFile=/dev/null','-oStrictHostKeyChecking=yes','-oUpdateHostKeys=no',args[10],
+  '-oNumberOfPasswordPrompts=1','-oPreferredAuthentications=keyboard-interactive','--','root@'+binding.host];
+ check(expected.every((s,i)=>args[i]===s)&&/^\/[a-zA-Z0-9_.\/-]+$/.test(args[1])&&
+  /^-oUserKnownHostsFile=\/[a-zA-Z0-9_.\/-]+$/.test(args[10]));
+ try{
+  const socket=lstatSync(args[1]);
+  check(socket.isSocket()&&socket.uid===process.getuid()&&!(socket.mode&0o077));
+  const r=spawnSync('/usr/bin/ssh',[...args,'bash -s'],{input,encoding:'utf8',timeout:90000,
+   maxBuffer:4096,stdio:['pipe','pipe','ignore']});
+  check(r.status===0);
+  return parseReadback88(r.stdout,binding);
+ }catch{throw Error('Readback unconfirmed. Preserve both holds.')}
+}
