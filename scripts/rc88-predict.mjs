@@ -145,8 +145,10 @@ async function run(setPhase){
  check(!child.error&&child.status===0);
  setPhase('CONTROLLER_CHANGED_OR_UNAVAILABLE');
  check(isDeepStrictEqual(snapshot(),before));
- setPhase(predictionDiagnostic(child.output[3]));
+ const diagnostic=child.output[3];
+ setPhase(part!==undefined&&/^FULL_[A-Z0-9_]{1,80}$/.test(diagnostic)?diagnostic:predictionDiagnostic(diagnostic));
  check(child.output[3]==='');
+ if(part!==undefined)setPhase(child.stdout.includes('"isError":true')?'PROTOCOL_FAILURE':'RECEIPT_SCHEMA');
  return predictionReceipt(child.stdout,sent,Date.now(),engine,offline);
 }
 

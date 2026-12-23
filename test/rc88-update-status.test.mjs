@@ -1,0 +1,52 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {spawnSync} from 'node:child_process';
+import {readFileSync} from 'node:fs';
+import {createHash} from 'node:crypto';
+import {isInspection} from './rc57-authority.mjs';
+import {request88} from '../scripts/rc88-recheck.mjs';
+
+const sha=x=>createHash('sha256').update(x).digest('hex');
+const program=readFileSync('test/rc88-update-status.sh','utf8').replaceAll('\r\n','\n');
+const status=Array.from({length:5},(_,i)=>'sys software update-status Common/status'+i+' {\n    available none\n}\n').join('');
+const settings='sys software update {\n    frequency weekly\n}\n';
+const listing=settings+status;
+const currentPin=sha(sha(listing)+'\n');
+const substitute=program.replace('14197ccbc8c7694053ef96916f21655d9446fe9234e1ddc3198de2fdd5a99ec0',currentPin)
+ .replace('2a3940ddb38cf5df54f6d8dbc80833857ab8b9cf033b56486017f8e0bb4a52df',sha(status));
+test('only exact APM status telemetry may explain drift and the live fingerprint stays unfiltered',
+ {skip:process.platform!=='linux'},()=>{
+ const run=(text=listing,modules='apm,ltm',filter=substitute,after=text)=>{
+  const raw='17.5.1.6 0.0.25 nominal Standalone '+sha(text)+' LTM NET';
+  return spawnSync('bash',['-c',`set -euo pipefail
+digest(){ sha256sum | awk '{print $1}'; }
+tmsh(){ printf %s "$listing"; }
+snapshot(){ printf %s "$after"; }
+candidate=UNCLASSIFIED
+${filter}
+printf '%s' "$candidate"`],{encoding:'utf8',env:{PATH:'/usr/bin:/bin',current:raw,levels:modules,listing:text,after:raw.replace(sha(text),sha(after))}});
+ };
+ assert.equal(run().stdout,sha(settings));
+ assert.equal(run(listing,'apm,ltm',program).stdout,'UNCLASSIFIED');
+ assert.equal(run(listing,'asm,ltm').stdout,'UNCLASSIFIED');
+ for(const changed of [listing+'sys ntp { }\n',listing.replace('weekly','daily'),listing.replace('none','other'),listing+status])
+  assert.equal(run(changed).stdout,'UNCLASSIFIED');
+ assert.equal(run(listing,'apm,ltm',substitute,listing+'changed').status,94);
+ assert.equal(run(listing,'apm,ltm',substitute.replace(sha(status),'0'.repeat(64))).status,92);
+});
+
+test('the three transaction groups only advertise the selected inspection tool',()=>{
+ assert.equal(isInspection('tmsh88'),true);
+ assert.throws(()=>request88('tmsh-rc88-3'));
+ for(const i of [0,1,2]){
+  const scope='tmsh-rc88-'+i;
+  const lines=request88(scope).trim().split('\n');
+  const list=spawnSync(process.execPath,['test/ve-protocol.mjs','root','192.0.2.1','/private/mock',scope+'@192.0.2.1'],
+   {input:lines.slice(0,3).join('\n')+'\n',encoding:'utf8'});
+  assert.equal(list.status,0);
+  const [{name,inputSchema}]=JSON.parse(list.stdout.trim().split('\n').at(-1)).result.tools;
+  assert.equal(name,'bigip_lab_tmsh_rc88_'+i);
+  assert.equal(JSON.parse(lines[3]).params.name,name);
+  assert.deepEqual(inputSchema,{type:'object',properties:{},additionalProperties:false});
+ }
+});

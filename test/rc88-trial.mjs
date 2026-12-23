@@ -75,7 +75,7 @@ export function trialSummary(samples,batches,engineDigest){
   serviceRecoveryVerified:false,reentryAuthorized:false,deploymentEnabled:false};
 }
 
-export function pairObserver(host,pins,sockets,anchor,args){
+export function pairObserver(host,pins,sockets,anchor,args,validationOnly=false){
  const samples=[];
  let bindings;
  const observe=()=>{
@@ -84,7 +84,7 @@ export function pairObserver(host,pins,sockets,anchor,args){
    bindings=input.targets.map((t,i)=>({host:t.host,modules:t.modules,
     snapshot:input.first[i].split('\n')[0].split(' ').slice(2).join(' ')}));
    return report;
-  });
+  },validationOnly);
   validateSample(sample);
   check(sample.profiles.map(p=>p.modules).join('/')==='asm,ltm/apm,ltm'&&
    (!samples.length||samples[0].stateDigest===sample.stateDigest));
@@ -106,7 +106,7 @@ export function pairObserver(host,pins,sockets,anchor,args){
 }
 
 export async function pairTrial88(host,pins,sockets,anchor,args,script){
- const {samples,observe,bind}=pairObserver(host,pins,sockets,anchor,args);
+ const {samples,observe,bind}=pairObserver(host,pins,sockets,anchor,args,true);
  const batches=[],engineDigest=engine();
  observe();
  for(let i=0;i<2;i++){

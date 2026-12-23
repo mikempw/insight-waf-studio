@@ -20,7 +20,7 @@ export function validateListing(listing,modules){
 }
 
 export async function settingsTrial(host,pins,sockets,anchor,args){
- const {samples,observe,bind}=pairObserver(host,pins,sockets,anchor,args);
+ const {samples,observe,bind}=pairObserver(host,pins,sockets,anchor,args,true);
  observe();
  const listings=[readback(...bind(0)),readback(...bind(1))];
  const modules=['asm,ltm','apm,ltm'];

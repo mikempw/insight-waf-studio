@@ -13,6 +13,7 @@ import {qualify} from './ve-qualification.mjs';
 const [account,host,pins,confirm]=process.argv.slice(2);
 const observe='Observe fixed synthetic verify-merge outcomes on a standalone baseline.';
 const scopes=[
+ ...Array.from({length:3},(_,n)=>['tmsh-rc88-'+n,'tmsh_rc88_'+n,'Validate and discard fixed transaction group '+(n+1)+' on both profiles.','tmsh88',n]),
  ...Array.from({length:7},(_,n)=>['full-rc88-'+n,'full_rc88_'+n,'Validate fixed VE catalog partition '+(n+1)+' of 7 on both profiles.','full88',n]),
  ['review-rc65','review_rc65','Inspect the original pair and verify authority availability. Never authorizes a write.','review65'],
  ['disposition-rc65','disposition_rc65','Inspect the reserved pair and record an independently signed historical disposition only. No unlock.','disposition65'],
@@ -153,6 +154,11 @@ async function probe(){
    return {result:'OBSERVED',purpose:'paired-baseline',status:'HOLD',validationOnly:true,
     unchanged:true,quarantines:2,reentryAuthorized:false,deploymentEnabled:false,rollbackVerified:false,
     started:samples[0].started,finished:samples[1].finished,receipt:prospectiveReceipt(samples)};
+ }
+ if(operation==='tmsh88'){
+   if(process.argv.length!==10||account!=='root')throw Error();
+   const {allTmshTrial}=await import('./rc88-all-tmsh.mjs');
+   return allTmshTrial(host,pins,process.argv.slice(6,9),process.argv[9],args,script,selection);
  }
  if(operation==='full88'){
    if(process.argv.length!==10||account!=='root')throw Error();

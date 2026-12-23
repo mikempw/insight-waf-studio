@@ -387,8 +387,14 @@ check_case() {
   return new Promise((resolve,reject)=>{
    const child=execFile('/usr/bin/ssh',[...args,'bash -s'],{encoding:'utf8',timeout:900000,maxBuffer:65536},
     (error,stdout)=>{
-     if(error)return reject(Error('Full capture failed'));
-     try{resolve(parseCorpus(stdout,ltm))}catch{reject(Error('Full transcript mismatch'))}
+     const rows=stdout.trimEnd().split('\n').filter(line=>/^[a-f0-9]{64} /.test(line));
+     const count=Math.min(rows.length,cases.length);
+     if(error)return reject(Error('SSH_'+(Number.isInteger(error.code)?error.code:'OTHER')+'_'+count));
+     try{resolve(parseCorpus(stdout,ltm))}catch{
+      const bad=rows.findIndex((line,i)=>!line.startsWith(cases[i]?.sha256+' ')||
+       !/^[a-f0-9]{64} (0 (ACCEPTED|MONITOR_WARNING|APM_LOG_WARNING)|1 (INPUT_REJECTED|SYNTAX_REJECTED|MCPD_REJECTED [a-f0-9]{8})|[0-9]{1,3} INCONCLUSIVE)$/.test(line));
+      reject(Error('PARSE_'+count+'_'+(bad<0?'ORDER':bad)));
+     }
     });
    child.stdin.on('error',()=>{});child.stdin.end(input);
   });

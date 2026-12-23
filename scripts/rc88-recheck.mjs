@@ -13,15 +13,17 @@ import {collect88} from './rc88-evidence.mjs';
 const check=ok=>{if(!ok)throw Error('Recheck refused. Preserve both incident holds.')};
 const digest=buf=>createHash('sha256').update(buf).digest('hex');
 const operations=new Map([['pair-rc88','result.json'],['settings-rc88','settings.json'],['access-rc88','access.json'],['reviews-rc88','reviews.json'],['baseline-rc88','candidate.json']]);
+const transactions=new Map([0,1,2].map(n=>['tmsh-rc88-'+n,'transactions.json']));
+const known=scope=>operations.has(scope)||transactions.has(scope);
 export function request88(scope){
- check(operations.has(scope));
+ check(known(scope));
  const name='bigip_lab_'+scope.replaceAll('-','_');
  return [['initialize',{protocolVersion:'2025-11-25',capabilities:{},clientInfo:{name:'studio-inspection',version:'88'}}],
   ['notifications/initialized',{}],['tools/list',{}],['tools/call',{name,arguments:{}}]]
   .map(([method,params],i)=>JSON.stringify({jsonrpc:'2.0',...(i===1?{}:{id:i}),method,params})).join('\n')+'\n';
 }
 export function response88(scope,output){
- check(operations.has(scope)&&typeof output==='string'&&output.length<=32768);
+ check(known(scope)&&typeof output==='string'&&output.length<=32768);
  const replies=output.trimEnd().split('\n').map(line=>JSON.parse(line));
  check(isDeepStrictEqual(replies.map(r=>r.id),[0,2,3])&&replies.every(r=>r.jsonrpc==='2.0'&&!r.error));
  const [setup,list,call]=replies.map(r=>r.result);
@@ -32,7 +34,7 @@ export function response88(scope,output){
  const result=JSON.parse(call.content[0].text);
  check(result.result==='OBSERVED'&&result.validationOnly===true&&result.status==='HOLD'&&result.unchanged===true&&
   result.reentryAuthorized===false&&result.deploymentEnabled===false&&result.rollbackVerified===false&&
-  result.quarantines===2&&result.purpose===(scope==='baseline-rc88'?'paired-baseline':scope==='reviews-rc88'?'ve-merge':scope==='access-rc88'?'access-discard':scope==='pair-rc88'?'prospective-validation':'readback-and-discard'));
+  result.quarantines===2&&result.purpose===(transactions.has(scope)?'ve-tmsh':scope==='baseline-rc88'?'paired-baseline':scope==='reviews-rc88'?'ve-merge':scope==='access-rc88'?'access-discard':scope==='pair-rc88'?'prospective-validation':'readback-and-discard'));
  return result;
 }
 function publish(file,value){
@@ -49,10 +51,11 @@ export function readCandidate(path,pin){
  return record;
 }
 async function run(){
+ const transaction=/^--tmsh-[0-2]$/.test(process.argv[8])?'tmsh-rc88-'+process.argv[8].at(-1):null;
  const [anchor,pins,first,second,hypervisor,output]=process.argv.slice(2);
  const capture=process.argv[8]==='--baseline',compare=process.argv[8]==='--compare-baseline';
  const access=process.argv[8]==='--access',reviews=process.argv[8]==='--ve-reviews';
- check(process.platform==='linux'&&process.getuid()!==0&&process.argv.length===(compare?11:capture||access||reviews?9:8)&&/^[a-f0-9]{64}$/.test(anchor));
+ check(process.platform==='linux'&&process.getuid()!==0&&process.argv.length===(compare?11:capture||access||reviews||transaction?9:8)&&/^[a-f0-9]{64}$/.test(anchor));
  const prior=compare?readCandidate(process.argv[9],process.argv[10]):null;
  const manifest=join(userInfo().homedir,'.local/state/insight-studio/rc57-incidents/expectations.json');
  const raw=readFileSync(manifest);
@@ -72,7 +75,7 @@ async function run(){
  const cwd=fileURLToPath(new URL('../',import.meta.url));
  const baseline=capture||compare;
  const candidates=[];
- const plan=baseline?[['baseline-rc88','candidate.json'],['baseline-rc88','repeat.json']]:operations;
+ const plan=transaction?[[transaction,transactions.get(transaction)]]:baseline?[['baseline-rc88','candidate.json'],['baseline-rc88','repeat.json']]:operations;
  for(const [scope,file] of plan){
   if((scope==='baseline-rc88')!==baseline)continue;
   if((scope==='access-rc88')!==access||(scope==='reviews-rc88')!==reviews)continue;
@@ -83,6 +86,15 @@ async function run(){
   check(!r.error&&r.status===0);
   const receipt=response88(scope,r.stdout);
   check(receipt.started>=started&&receipt.finished<=Date.now());
+  if(transaction){
+   const {projectTmsh}=await import('../test/rc88-all-tmsh.mjs');
+   check(receipt.partition===Number(transaction.at(-1)));
+   const verified=projectTmsh(receipt);
+   publish(join(output,file),verified);
+   console.log(JSON.stringify({recordedAt:verified.recordedAt,partition:verified.partition,
+    batches:verified.batches,negativeControls:verified.negativeControls,status:verified.status}));
+   return;
+  }
   if(baseline){
    const {prospectiveReceipt}=await import('../lib/rc88-prospective.mjs');
    const record=prospectiveReceipt(receipt.receipt.samples);

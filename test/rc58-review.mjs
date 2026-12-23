@@ -90,15 +90,15 @@ export function review(host,pins,sockets,anchor,trial,previous,requalify=false,s
 }
 // The caller supplies the fixed comparison implementation from the RC.88
 // test controller. Private samples never go to the MCP result.
-export function reviewPair(host,pins,sockets,anchor,compare){
+export function reviewPair(host,pins,sockets,anchor,compare,validationOnly=false){
  assert.equal(typeof compare,'function');
- return inspectPair(host,pins,sockets,anchor,undefined,undefined,false,undefined,compare);
+ return inspectPair(host,pins,sockets,anchor,undefined,undefined,false,undefined,compare,validationOnly);
 }
 export function reviewDrift(host,pins,sockets,anchor,mode='drift73'){
  assert.ok(['drift73','updates74'].includes(mode));
  return inspectPair(host,pins,sockets,anchor,undefined,undefined,false,undefined,mode);
 }
-function inspectPair(host,pins,sockets,anchor,trial,previous,requalify,serverAuthority,diagnostic){
+function inspectPair(host,pins,sockets,anchor,trial,previous,requalify,serverAuthority,diagnostic,validationOnly=false){
  const base=userInfo().homedir+'/.local/state/insight-studio/rc57-incidents/';
  const manifest=privateFile(base+'expectations.json');
  assert.ok(digest(anchor)&&sha(manifest)===anchor);
@@ -143,7 +143,14 @@ qm config ${t.id} --current | awk '/^name: /{print $2} /^net0: /{split($2,a,/[=,
  const updates=diagnostic==='updates74'||typeof diagnostic==='function';
  const script=['../offline/src/probe.sh','rc58-baseline.sh',...(diagnostic?['rc73-drift.sh']:[]),...(updates?['rc74-signals.sh']:[])].map(f=>
    readFileSync(new URL(f,import.meta.url),'utf8').replaceAll('\r\n','\n')).join('\n');
- const capture=phase=>targets.map((t,i)=>inspect(t.host,sockets[i],'set -- '+phase+'\n'+script));
+ let reader=script;
+ if(validationOnly&&typeof diagnostic==='function'){
+  const filter=readFileSync(new URL('rc88-update-status.sh',import.meta.url),'utf8').replaceAll('\r\n','\n');
+  const marker='echo "$candidate $configured"';
+  assert.equal(script.split(marker).length,2);
+  reader=script.replace(marker,()=>filter+'\n'+marker);
+ }
+ const capture=phase=>targets.map((t,i)=>inspect(t.host,sockets[i],'set -- '+phase+'\n'+reader));
  const first=capture('configured'),runtime=capture('runtime'),last=capture('configured');
  const observations=targets.map((t,i)=>(updates?diagnoseUpdates:diagnostic?diagnose:compareBaseline)(t,first[i],runtime[i],last[i]));
  assert.deepEqual(vmCheck(),mapping);

@@ -2,7 +2,7 @@
 // settle before post-check, including when either SSH transport fails.
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
-import {readFileSync} from 'node:fs';
+import {fstatSync,writeSync,readFileSync} from 'node:fs';
 import {pairObserver} from './rc88-trial.mjs';
 import {prepareFull,selectCases,recheck} from './ve-corpus.mjs';
 import {forecasts,workerBytes} from './rc88-cross-trial.mjs';
@@ -18,8 +18,11 @@ export async function fullForecast(part){
  return {part,inputs:hash(JSON.stringify(rows.map(r=>r.sha256))),...await forecasts(rows)};
 }
 export async function fullTrial(host,pins,sockets,anchor,args,part){
+ let phase='OFFLINE';
+ try{
  const before=engine(),offline=await fullForecast(part);
- const {samples,observe,bind}=pairObserver(host,pins,sockets,anchor,args);
+ phase='BASELINE';
+ const {samples,observe,bind}=pairObserver(host,pins,sockets,anchor,args,true);
  observe();
  const settled=await Promise.allSettled([0,1].map(async i=>{
   const [transport,binding]=bind(i);
@@ -28,7 +31,11 @@ export async function fullTrial(host,pins,sockets,anchor,args,part){
   assert.equal(result.unchanged,true);
   return result.rows.map(r=>[r.exit,r.status,...r.codes]);
  }));
+ const labels=settled.map(s=>s.status==='fulfilled'?'DONE':
+  /^(SSH_(?:[0-9]{1,3}|OTHER)_[0-9]{1,3}|PARSE_[0-9]{1,3}_(?:ORDER|[0-9]{1,3}))$/.test(s.reason?.message)?s.reason.message:'ERROR').join('_');
+ phase='POST_'+labels;
  observe();
+ phase='STREAM_'+labels;
  assert.equal(engine(),before);
  assert.equal(hash(workerBytes()),offline.worker);
  assert.ok(settled.every(s=>s.status==='fulfilled'));
@@ -39,4 +46,10 @@ export async function fullTrial(host,pins,sockets,anchor,args,part){
   profiles:samples[0].profiles.map(({modules,reason})=>({modules,reason})),reports,
   unchanged:true,validationOnly:true,quarantines:2,exclusiveWriterProven:false,serviceRecoveryVerified:false,
   rollbackVerified:false,historicalRecoveryVerified:false,reentryAuthorized:false,deploymentEnabled:false};
+ }catch{
+  try{
+   if(process.env.STUDIO_PREDICTION_DIAGNOSTIC==='3'&&fstatSync(3).isSocket())writeSync(3,'FULL_'+phase);
+  }catch{}
+  throw Error('Catalog observation unconfirmed');
+ }
 }

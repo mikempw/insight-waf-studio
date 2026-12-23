@@ -22,7 +22,7 @@ export function checkPrerequisites(listing){
  }
 }
 export async function accessTrial(host,pins,sockets,anchor,args){
- const {samples,observe,bind}=pairObserver(host,pins,sockets,anchor,args);
+ const {samples,observe,bind}=pairObserver(host,pins,sockets,anchor,args,true);
  observe();
  const listing=readback(...bind(1));
  checkPrerequisites(listing);
