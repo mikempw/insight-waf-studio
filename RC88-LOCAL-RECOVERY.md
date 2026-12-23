@@ -48,19 +48,33 @@ A successful copy reports `journalRestoreChecked`. For a backup or drill, Studio
 | missingPlans | Open operations with no stored recovery plan |
 | missingAuthorityPairs | Open operations without both pinned public keys |
 | missingChallenges | Quarantined operations without a recovery challenge |
-| signerAccessTested | Always false during a journal drill. The journal does not contain the private keys. |
+| signerAccessTested | Only the separate verify-signers test can set this to true. No private keys belong in the journal. |
 | deviceRecoveryVerified | Always false during a journal drill. No device or service was tested. |
 
 Treat any missing item as unresolved. The counts can overlap. Preserve older journals with missing records. Never insert replacement plans, keys or challenges to change those counts. Malformed stored plans, scope mismatches, broken public keys and inconsistent challenge timestamps fail integrity checking. Missing records can still be preserved in a backup so the remaining history is not lost.
 
 For the pinned sandbox workflow, Studio checks the approved plan and both pinned public identities when starting, immediately before requesting the change and before recording completion. If these records are damaged after the change, the previously armed one-time inverse remains available. Clean completion stays blocked.
 
+## Test separately restored signer backups
+
+For a future lab backup that includes open changes, restore the original encrypted observer and reviewer key files into protected directories on an isolated Linux controller. Keep each file at mode 0600 and its containing directory at 0700. Use the two original independent wrapping secrets. Never upload these files or secrets to Git. Keep the journal passphrase separate.
+
+Run this command from a trusted local supervisor that supplies three one-use pipes. Standard input carries the journal passphrase. Descriptors 3 and 4 carry exactly 32 raw bytes each for the observer and reviewer wrapping keys respectively. Close each pipe after writing. Do not pass private material on the command line.
+
+~~~sh
+node scripts/rc88-local-recovery.mjs verify-signers "$ENCRYPTED_COPY" "$ENCRYPTED_SHA256" "$OBSERVER_ENVELOPE" "$REVIEWER_ENVELOPE"
+~~~
+
+The command verifies the encrypted digest, restores a temporary copy in memory and requires complete plans, pins and applicable challenges for every open change. It requires a single matching pair across all those changes. It verifies possession of each key using a fresh local test message. It emits no signatures and retains no plaintext database on normal exit. An empty set, mixed signer generations, missing plans, new keys, swapped roles and damaged envelopes cannot pass. Check for temporary files after a system interruption.
+
+This exercise tests key access only. It cannot grant an approval, reconstruct lost material, establish independent custody or demonstrate that service was restored. The two historical incidents lack the required records and cannot pass this test retroactively.
+
 ## Format and local tests
 
 Version 1 uses Node's built-in scrypt with N = 131072, r = 8 and p = 1, a random 16-byte salt, and AES-256-GCM with a random 12-byte IV and 16-byte authentication tag. The header is authenticated. The tool verifies authentication and the encrypted digest before submitting restored bytes to SQLite.
 
 ```sh
-node --test test/rc60-dr.test.mjs test/rc88-local-recovery.test.mjs
+node --test test/rc60-dr.test.mjs test/rc88-local-recovery.test.mjs test/rc88-signer-drill.test.mjs
 ```
 
 The tests use disposable journals and synthetic accounts. They do not qualify an off-host recovery or establish management authority.

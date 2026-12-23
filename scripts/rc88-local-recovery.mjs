@@ -122,8 +122,49 @@ function transform(source,destination,encrypt,expected,pass){
  }
 }
 
-async function run([mode,source,destination,expected,...extra],temporaryPass){
- check(process.platform==='linux'&&Number(process.versions.node.split('.')[0])===24&&!extra.length);
+// Inherit the two wrapping secrets on separate one-use pipes. Read at most
+// one extra byte so a concatenated or ambiguous secret fails closed.
+function readWrappingSecrets(){
+ const buffers=[Buffer.alloc(33),Buffer.alloc(33)];
+ try{
+  for(const [i,b] of buffers.entries()){
+   const fd=i+3,stat=fstatSync(fd);
+   check(stat.isFIFO()||stat.isSocket());
+   let offset=0;
+   while(offset<b.length){
+    const n=readSync(fd,b,offset,b.length-offset);
+    if(!n)break;
+    offset+=n;
+   }
+   closeSync(fd);
+   check(offset===32);
+  }
+  return buffers.map(b=>b.subarray(0,32));
+ }catch(error){
+  for(const b of buffers)b.fill(0);
+  throw error;
+ }
+}
+async function run(args,temporaryPass,verifyCopy){
+ check(process.platform==='linux'&&Number(process.versions.node.split('.')[0])===24);
+ const [mode,source,destination,expected,...extra]=args;
+ if(mode==='verify-signers'){
+  const [,backup,pin,observer,reviewer]=args;
+  // Arguments: encrypted snapshot, trusted ciphertext digest, observer and
+  // reviewer envelopes. Restore to private tmpfs only, even on failure.
+  check(args.length===5&&digest(pin));
+  check(realpathSync('/dev/shm')==='/dev/shm'&&statfsSync('/dev/shm').type===0x01021994);
+  const dir=mkdtempSync('/dev/shm/studio-signer-check-');
+  try{
+   const file=join(dir,'review.sqlite');
+   const report=await run(['restore',backup,file,pin],undefined,async (restored,sha)=>{
+    const {checkRestoredSigners}=await import('../lib/recovery-key-drill.mjs');
+    return checkRestoredSigners(restored,sha,observer,reviewer,readWrappingSecrets);
+   });
+   return {...report,mode,reviewCopyRetained:false};
+  }finally{rmSync(dir,{recursive:true,force:true})}
+ }
+ check(!extra.length);
  // A drill is ephemeral. It cannot select an output or accept a restore digest.
  if(mode==='drill'){
   check(destination===undefined&&expected===undefined&&typeof source==='string');
@@ -184,6 +225,7 @@ async function run([mode,source,destination,expected,...extra],temporaryPass){
    unchanged();
    record=journal('restore',plain,destination,hashes.sha256);
    check(record.sha256===hashes.sha256);
+   if(verifyCopy)record.recovery=await verifyCopy(destination,record.sha256);
   }
   const {watermark,rehearsals,events,quarantined,controllerHolds,dispositions}=record;
   return {mode,journalRestoreChecked:true,recovery:record.recovery,encryptedSha256:hashes.encryptedSha256,watermark,rehearsals,events,quarantined,
