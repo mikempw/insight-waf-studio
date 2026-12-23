@@ -1,0 +1,43 @@
+#readinessDialog{
+ width:720px;max-width:calc(100vw - 24px);max-height:90vh;max-height:90dvh;
+ padding:0;margin:auto;overflow:auto;overscroll-behavior:contain;
+ border:1px solid #d5e0e8;border-radius:16px;background:#fff;color:#10243f;
+ font:14px/1.5 system-ui,sans-serif;box-shadow:0 20px 80px #10243f33;overflow-wrap:anywhere
+}
+#readinessDialog::backdrop{background:#10243f88}
+#readinessDialog .rr-top{
+ display:flex;align-items:center;justify-content:space-between;gap:16px;position:sticky;
+ top:0;z-index:1;padding:14px 24px;background:white;border-bottom:1px solid #dce4ea
+}
+#readinessDialog h2{margin:0;font-size:21px;letter-spacing:-.025em;line-height:1.25}
+#readinessDialog button{
+ background:#fff;color:#10243f;border:1px solid #b8c9d4;
+ border-radius:8px;padding:8px 15px;min-height:40px;font:600 14px system-ui;cursor:pointer
+}
+#readinessDialog button:hover{background:#edf6f6}
+#readinessDialog :focus-visible{outline:3px solid #00766f;outline-offset:2px}
+#readinessDialog .rr-body{padding:20px 24px 24px}
+#readinessDialog .rr-hold{padding:14px 16px;border-radius:10px;background:#fff6df;border:1px solid #f3d697;color:#744300}
+#readinessDialog .rr-hold strong{font-size:16px}
+#readinessDialog p{font:inherit;margin:4px 0 0;color:inherit}
+#readinessDialog h3{font-size:16px;margin:20px 0 10px;color:#10243f}
+#readinessDialog .rr-profiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+#readinessDialog .rr-card{padding:14px 16px;border:1px solid #dce4ea;border-radius:10px}
+#readinessDialog h4{font-size:14px;margin:0 0 4px}
+#readinessDialog .rr-match{color:#00766f}
+#readinessDialog .rr-drift{color:#8d5000}
+#readinessDialog .rr-card p,#readinessDialog .rr-evidence span,#readinessDialog li p{color:#41566d}
+#readinessDialog .rr-evidence{padding:0;list-style:none;margin:0 0 18px}
+#readinessDialog .rr-evidence li{display:grid;grid-template-columns:130px 1fr;padding:9px 0;gap:12px;border-top:1px solid #e4ebf0}
+#readinessDialog details{padding:0;margin:0;border:1px solid #c2e2df;background:#fff;border-radius:10px}
+#readinessDialog summary{padding:13px 16px;color:#006a64;background:#eff9f8;border-radius:10px;font-size:14px;font-weight:650;cursor:pointer}
+#readinessDialog ol{padding:0 20px 0 40px;margin:16px 0}
+#readinessDialog ol li+li{margin-top:14px}
+#readinessDialog ol li::marker{color:#00766f;font-weight:650}
+#readinessDialog code{display:block;padding:8px;margin-top:8px;white-space:pre-wrap;background:#eef2f6;color:#10243f;font-size:13px}
+@media(max-width:560px){
+ #readinessDialog .rr-top{padding:12px 16px}
+ #readinessDialog .rr-body{padding:14px 16px 16px}
+ #readinessDialog .rr-profiles,#readinessDialog .rr-evidence li{grid-template-columns:1fr;gap:6px}
+}
+@media(max-height:360px){#readinessDialog .rr-top{position:static}}
