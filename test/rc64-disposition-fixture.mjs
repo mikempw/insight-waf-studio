@@ -8,6 +8,7 @@ import {compareIncidents} from './rc58-review.mjs';
 import {recordRetirement,retirementPayload} from '../lib/incident-retirement.mjs';
 
 const sha=x=>createHash('sha256').update(x).digest('hex');
+const oldPin=()=>generateKeyPairSync('ed25519').publicKey.export({type:'spki',format:'der'}).toString('base64');
 const signature=(key,text)=>sign(null,Buffer.from(text),key.privateKey).toString('hex');
 export function setup(t,now=750,defer=false){
  const dir=mkdtempSync(join(tmpdir(),'retire-')),path=join(realpathSync(dir),'lab.sqlite');
@@ -29,7 +30,7 @@ export function setup(t,now=750,defer=false){
   at+=4;
  }
  db.prepare('INSERT INTO recovery_authorities VALUES(?,?,?,?,?,NULL)')
-  .run(sha('scope'+targets[1].host),'old-a','old-b',sha('old'),17);
+  .run(sha('scope'+targets[1].host),oldPin(),oldPin(),sha('old'),17);
  db.exec('UPDATE rehearsal_clock SET watermark=17');
  const pair=db.prepare('SELECT target,scope FROM rehearsals ORDER BY scope').all().map(r=>[r.target,r.scope]);
  const journalDigest=compareIncidents(db,db,targets);

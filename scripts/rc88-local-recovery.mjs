@@ -176,6 +176,7 @@ async function run([mode,source,destination,expected,...extra],temporaryPass){
    const restored=journal('restore',decoded,join(ram,'checked.sqlite'),record.sha256);
    for(const field of ['sha256','watermark','events','rehearsals','quarantined','controllerHolds','dispositions'])
     check(restored[field]===record[field]);
+   check(JSON.stringify(restored.recovery)===JSON.stringify(record.recovery));
    privatePath(file);privatePath(parent,true);unchanged();clean(destination);
    linkSync(file,destination);unlinkSync(file);syncDirectory(stage);syncDirectory(parent);
   }else{
@@ -185,7 +186,7 @@ async function run([mode,source,destination,expected,...extra],temporaryPass){
    check(record.sha256===hashes.sha256);
   }
   const {watermark,rehearsals,events,quarantined,controllerHolds,dispositions}=record;
-  return {mode,journalRestoreChecked:true,encryptedSha256:hashes.encryptedSha256,watermark,rehearsals,events,quarantined,
+  return {mode,journalRestoreChecked:true,recovery:record.recovery,encryptedSha256:hashes.encryptedSha256,watermark,rehearsals,events,quarantined,
    controllerHolds,dispositions,reviewRequired:true,reentryAuthorized:false,deploymentEnabled:false};
  }finally{
   pass?.fill(0);

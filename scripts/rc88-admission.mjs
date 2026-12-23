@@ -39,7 +39,7 @@ export function original(){
  const ids=files(),bytes=readFileSync(manifest),{targets,archive}=JSON.parse(bytes);
  check(hash(readFileSync(backup))===archive);
  const result=read(path,db=>read(backup,prior=>{
-  const summary=inspectJournal(db);
+  const summary=inspectJournal(db,{includeRecovery:true});
   check(prior.prepare('PRAGMA integrity_check').get().integrity_check==='ok');
   const journalDigest=compareIncidents(prior,db,targets);
   const pair=db.prepare("SELECT target,scope FROM rehearsals WHERE state='QUARANTINED' ORDER BY scope")

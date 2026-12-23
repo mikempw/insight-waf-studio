@@ -169,3 +169,42 @@ test('standalone drill validates restoration without publishing a reusable backu
  assert.deepEqual(readdirSync(root),['private.sqlite']);
  assert.deepEqual(readFileSync(src),before);
 });
+
+test('a verified journal copy distinguishes missing recovery inputs from a complete plan inventory',linux,t=>{
+ const {src}=setup(t);
+ const check=(missingPlans,missingAuthorityPairs,missingChallenges)=>{
+  const report=invoke(true,['drill',src],'');
+  assert.deepEqual(report.recovery,{openChanges:2,missingPlans,missingAuthorityPairs,missingChallenges,
+   signerAccessTested:false,deviceRecoveryVerified:false});
+  assert.equal(report.reentryAuthorized,false);
+ };
+ check(0,0,0);
+ const update=sql=>{
+  const db=new DatabaseSync(src);
+  try{db.exec(sql)}finally{db.close()}
+ };
+ update('DELETE FROM recovery_plans');
+ check(2,0,0);
+ update('DELETE FROM recovery_authorities WHERE scope=(SELECT min(scope) FROM recovery_authorities)');
+ check(2,1,1);
+});
+
+test('a changed plan, broken signer pin or mismatched quarantine time cannot be backed up as intact',linux,t=>{
+ for(const change of [
+  "UPDATE recovery_plans SET plan=json_set(plan,'$.target','another')",
+  "UPDATE recovery_plans SET plan=json_set(plan,'$.inverse',json_extract(plan,'$.proposal'))",
+  "UPDATE recovery_plans SET plan=replace(plan,'{','{\"author\":\"alternate\",')",
+  "UPDATE recovery_authorities SET reviewerKey=observer",
+  "UPDATE recovery_authorities SET observer=observer||'!'",
+  "UPDATE recovery_authorities SET held=held+1",
+  "UPDATE recovery_authorities SET challenge='broken' WHERE scope=(SELECT min(scope) FROM recovery_authorities)"
+ ]){
+  const {src,dst}=setup(t);
+  const db=new DatabaseSync(src);
+  try{db.exec(change)}finally{db.close()}
+  const before=readFileSync(src);
+  invoke(false,['backup',src,dst]);
+  assert.equal(existsSync(dst),false);
+  assert.deepEqual(readFileSync(src),before);
+ }
+});
