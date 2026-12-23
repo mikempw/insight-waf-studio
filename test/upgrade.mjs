@@ -13,7 +13,12 @@ const prior=resolve(process.argv[2]||'.');
 const metadata=dir=>JSON.parse(readFileSync(resolve(dir,'package.json'),'utf8'));
 const from=metadata(prior),to=metadata('.');
 assert.equal(from.name,to.name);
-assert.match(from.version,/^1\.0\.0-rc\.(?:1[0-4](?:\.1)?|5[5-9])$/);
+// Historical fixtures predate the current line of release candidates.
+const priorRc=/^1\.0\.0-rc\.([1-9]\d*)$/.exec(from.version);
+const candidate=/^1\.0\.0-rc\.([1-9]\d*)$/.exec(to.version);
+assert.ok(/^1\.0\.0-rc\.1[0-4](?:\.1)?$/.test(from.version)||
+  (priorRc&&candidate&&Number(priorRc[1])>=55&&Number(priorRc[1])<Number(candidate[1])),
+  'Choose a supported earlier Studio release');
 assert.notEqual(prior,resolve('.'));
 const root=mkdtempSync(tmpdir()+'/studio-upgrade-'),token=randomBytes(32).toString('hex');
 const data=root+'/data',backup=root+'/backup';
