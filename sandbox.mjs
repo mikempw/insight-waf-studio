@@ -9,6 +9,16 @@ import {readFileSync} from 'node:fs';
 import {randomUUID} from 'node:crypto';
 import {check,proposal} from './public/policy.mjs';
 
+// A legacy feature flag cannot authorize a live device change, even
+// when Studio is connected to a controller from an earlier release.
+export function requireReplayScope(path,body){
+  const reads=['/api/status','/api/snapshots'];
+  const controls=['/api/ve-preview','/api/guided-preflight','/api/guided-stop',
+    '/api/guided-recover','/api/guided-emergency','/api/guided-purge','/api/guided-cancel'];
+  check((!body&&reads.includes(path))||(body&&controls.includes(path))||
+    (path==='/api/ve-apply'&&body?.state==='recover'),
+    'Live Replay changes are disabled. Use preview or recover the interrupted session.');
+}
 export function controller(env){
   if(!env.REPLAY_CONTROLLER)return null;
   const url=new URL(env.REPLAY_CONTROLLER);
@@ -17,6 +27,7 @@ export function controller(env){
   const tokenFile=env.REPLAY_TOKEN_FILE;
   check(tokenFile&&tokenFile!==env.TOKEN_FILE,'Use a separate Replay token file.');
   return bridge((path,body)=>new Promise((resolve,reject)=>{
+    requireReplayScope(path,body);
     const secret=readFileSync(tokenFile,'utf8').trim();
     check(/^[!-~]{32,512}$/.test(secret),'Check the Replay token file.');
     const data=body?Buffer.from(JSON.stringify(body)):null;
@@ -42,7 +53,7 @@ export function controller(env){
       });
     req.on('error',()=>reject(Error('Controller unavailable. Verify TLS and check controller state before retrying.')));
     req.end(data);
-  }),env.ALLOW_SANDBOX_TEST==='yes',url.host,env.ALLOW_GUIDED_REPLAY==='yes',env.ALLOW_VE_PROVISIONING==='yes');
+  }),false,url.host,env.ALLOW_GUIDED_REPLAY==='yes',env.ALLOW_VE_PROVISIONING==='yes',true);
 }
 function summary(s,live=false){
   check(s?.mode==='live' && s.production_applied===false,'Expected the configured isolated Replay controller in live mode.');
@@ -70,8 +81,8 @@ function summary(s,live=false){
     ready:x?.state==='ready',cleanup:x?.cleanup_verified===true,records:count(x?.records),gaps:count(x?.capture_gaps),
     retention:count(x?.seconds_left),failed:String(s.operation?.state).startsWith('failed')};
 }
-export function bridge(call,writes=false,host='sandbox',guided=false,provision=false){
-  const setup=veBridge(call,provision);
+export function bridge(call,writes=false,host='sandbox',guided=false,provision=false,restricted=false){
+  const setup=veBridge(call,provision,restricted);
   const wizard=guidedBridge(call,guided);
   const tickets=new Map();
   let inFlight=false;
@@ -93,6 +104,7 @@ export function bridge(call,writes=false,host='sandbox',guided=false,provision=f
     },
     logout(owner){tickets.delete(owner);wizard.logout(owner);setup.logout(owner)},
     async action(op,b,owner,valid,match){
+      if(restricted&&['guided-start','guided-run','test'].includes(op))requireReplayScope('/api/'+op,{});
       if(op.startsWith('guided-')||op.startsWith('ve-')){
         check(!inFlight,'Another controller request is pending.');
         inFlight=true;
@@ -252,7 +264,7 @@ function guidedBridge(call,enabled){
 }
 
 // A review authorizes exactly one operation against the controller's local registration.
-function veBridge(call,enabled){
+function veBridge(call,enabled,restricted){
   const plans=new Map();
   return {
     logout(owner){plans.delete(owner)},
@@ -290,6 +302,7 @@ function veBridge(call,enabled){
           (r.state==='recover'||o.exists===(r.state==='ready'))),'Unexpected setup plan. Check the Replay controller version.');
       const {state,hostname,vip,simulator}=r;
       const out={state,hostname,vip,simulator,objects:r.objects.map(({type,name,exists})=>({type,name,exists}))};
+      if(restricted&&state==='create')return {...out,previewOnly:true};
       if(state!=='ready'){
         out.ticket=randomUUID();
         plans.set(owner,{state,fingerprint:r.fingerprint,confirm:hostname,ticket:out.ticket,until:Date.now()+120000});
