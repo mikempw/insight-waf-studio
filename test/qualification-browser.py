@@ -16,7 +16,7 @@ def route(request):
         request.fulfill(content_type="text/html", body=html)
     elif path == "/test.mjs":
         request.fulfill(content_type="text/javascript", body=bootstrap)
-    elif path in ["/catalog.mjs", "/policy.mjs", "/document.mjs", "/verification.mjs", "/rollback-evidence.mjs", "/qualification.mjs",
+    elif path in ["/catalog.mjs", "/policy.mjs", "/document.mjs", "/verification.mjs", "/change-wizard.mjs", "/recorded-batches.mjs", "/rollback-evidence.mjs", "/qualification.mjs",
                   "/qualification-data.mjs", "/offline-worker.js", "/studio.css"]:
         request.fulfill(content_type="text/css" if path.endswith("css") else "text/javascript",
                         body=(public / path[1:]).read_bytes())

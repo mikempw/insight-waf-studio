@@ -20,12 +20,24 @@ with sync_playwright() as pw:
  p.route("**/*",lambda r:r.continue_() if r.request.method=="GET" and r.request.url.startswith(url) else r.abort())
  p.goto(url)
  p.click("#openVerify")
+ p.click("#vRecorded")
+ p.click("#vRun")
+ expect(p.locator("#vItems")).to_contain_text("Both VEs accepted the batch for validation only")
+ expect(p.locator("#vTx")).to_have_text("Model passed")
+ expect(p.locator("#vSaveUndo")).to_be_disabled()
+ p.click('[data-v="vConfig"]')
+ p.fill("#vBatch",p.input_value("#vBatch").replace("qa_client","changed"))
+ p.click("#vRun")
+ expect(p.locator("#vInputError")).not_to_be_empty()
+ expect(p.locator("#vItems")).not_to_contain_text("Recorded MCPD result")
  failures=[]
- for cmd in commands+[commands[6].replace('myssl','clientssl')]:
+ for cmd in commands+[commands[6].replace('myssl','clientssl'),'create net vlan /Common/test','create /cli transaction\n'+commands[7]+'\nsubmit /cli transaction validate-only']:
   p.fill("#vBatch",cmd)
   p.click("#vRun")
   expect(p.locator("#vRun")).to_be_enabled()
-  if p.inner_text("#vState")!="Offline rules passed":
+  fixed=commands[7] in cmd
+  if fixed:expect(p.locator("#vItems")).to_contain_text("01070061")
+  if p.inner_text("#vState")!=("Separate rollback required" if fixed else "Offline rules passed"):
    failures.append((cmd,p.inner_text("#vItems")[:400],p.inner_text("#vInputError")))
   if cmd==commands[0]:
    expect(p.locator("#vItems")).to_contain_text("The model has no backend members")

@@ -397,7 +397,7 @@
         <p id="vScope" hidden></p><h3>TMSH transaction</h3><p id="vInstructions">Paste a supported TMSH batch to check it in this browser. Add bigip.conf for device-specific rollback.</p>
         <p id="vInputError" class="bad" role="alert"></p>
         <label>Configuration file (optional for modeled commands)<input id="vFile" type="file"></label>
-        <div class="actions"><span id="vBaseline">No baseline selected</span><button id="vSample">Try example</button></div>
+        <div class="actions"><span id="vBaseline">No baseline selected</span><button id="vSample">Try example</button><button id="vRecorded">Try a lab-tested batch</button></div>
         <div id="vSuggestion" hidden><label>Existing lab pool<select id="vPool"></select></label><button id="vPropose">Draft monitor test</button><p>Drafts a single change to the HTTP monitor. If that is already set, try TCP. Review the generated inverse before validation. Nothing is sent automatically.</p></div>
         <label>Proposed commands<textarea id="vBatch" rows="9" spellcheck="false" autocapitalize="off" autocomplete="off" placeholder="modify ltm pool /Common/blue monitor /Common/http"></textarea></label>
         <div class="actions"><button id="vClear">Clear configuration</button><span>Kept in this tab until cleared or reloaded.</span></div>

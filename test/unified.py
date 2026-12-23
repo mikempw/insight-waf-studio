@@ -121,6 +121,13 @@ with tempfile.TemporaryDirectory() as tmp,sync_playwright() as pw:
   tab('Config');click('vClear');click('verifyClose');click('chooseDemo')
   p.click('#guideActions .primary');p.click('#guideActions .primary');p.click('#guideActions .primary')
   p.locator('#guideBody button').filter(has_text='Verify changes').click()
+  p.fill('#vBatch','modify ltm virtual /Common/test pool /Common/test')
+  run()
+  assert p.inner_text('#vTx')=='Model passed' and p.inner_text('#vWaf') in ('PASS','REVIEW','FAIL')
+  assert p.is_disabled('#vSend') and p.is_disabled('#vSaveUndo') and p.is_disabled('#vSave')
+  assert 'No policy attachment was tested' in p.inner_text('#vItems')
+  if p.inner_text('#vWaf')!='PASS':assert p.inner_text('#vState')=='Policy needs review'
+  tab('Config')
   click('vSample');run();assert p.inner_text('#vWaf')!='No draft'
   tab('Policy');assert 'name' in json.loads(p.text_content('#vJSON')).get('policy',json.loads(p.text_content('#vJSON')))
   assert not errors,errors

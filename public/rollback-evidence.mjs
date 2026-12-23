@@ -27,3 +27,16 @@ export async function boundRecovery(tx,baseline,proposal){
   return generatedRecovery(tx)&&tx.generated_rollback.script===script;
  }catch{return false}
 }
+
+// The Rust engine evaluates the forward and inverse as separate transactions.
+// The trusted comparison also combines them. RC.29 and RC.77 observed a
+// rejection specifically for that combined form on 17.5.1.6 build 0.0.25.
+export function combinedConstraint(tx){
+ if(!generatedRecovery(tx)||!Array.isArray(tx.changes))return null;
+ const objects=tx.changes.filter(c=>c.action==='create'&&c.object?.startsWith('net vlan ')&&
+   Array.isArray(c.fields)&&c.fields.includes('tag')).map(c=>c.object);
+ if(!objects.length)return null;
+ return {code:'VLAN_BATCH_RECOVERY',nativeCode:'01070061',objects,
+  combinedAllowed:false,
+  message:'Use separate transactions for setup and rollback. On TMOS 17.5.1.6 the lab rejected creating and deleting a VLAN with a fixed tag in one transaction (MCPD 01070061). Keep the tag if required. Choose automatic allocation only if the tag can change.'};
+}

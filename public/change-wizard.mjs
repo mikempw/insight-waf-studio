@@ -1,4 +1,4 @@
-import {generatedRecovery} from './rollback-evidence.mjs';
+import {generatedRecovery,combinedConstraint} from './rollback-evidence.mjs';
 // Only registered, bounded operations can generate executable text.
 // All other modules produce a planning document with an explicit hold.
 export const catalog=[
@@ -67,7 +67,8 @@ export function compileStep(x){
  assert(typeof x.object==='string'&&typeof x.value==='string','Expected text fields.');
  assert(x.object.length<=180&&path.test(x.object),'Use a full object path such as /Common/shop.');
  if(spec[3]==='tag'){
-   assert(/^[1-9]\d{0,3}$/.test(x.value)&&+x.value<=4094,'Use a VLAN tag from 1 to 4094.');
+   if(x.value==='auto')return 'create net vlan '+x.object;
+   assert(/^[1-9]\d{0,3}$/.test(x.value)&&+x.value<=4094,'Use a VLAN tag from 1 to 4094 or choose automatic allocation.');
    return 'create net vlan '+x.object+' tag '+x.value;
  }
  if(spec[3]==='address'){
@@ -198,9 +199,15 @@ export function ruleModel(changes){
 // Accept only exact round-trips of supported editor operations. Never infer
 // dependencies by dropping arguments from arbitrary TMSH.
 export function ruleBatch(text){
- const edits=text.trim().split(/\r?\n/).map(s=>s.trim()).filter(Boolean).map(command=>{
+ const lines=text.trim().split(/\r?\n/).map(s=>s.trim()).filter(Boolean);
+ if(lines[0]==='create /cli transaction'){
+  assert(lines.at(-1)==='submit /cli transaction validate-only','End the transaction with submit /cli transaction validate-only.');
+  lines.shift();lines.pop();
+ }
+ const edits=lines.map(command=>{
   const [action,module,kind,object,field,value,...tail]=command.split(' ');
-  const key=[action,module,kind,field].join(' ');
+  const automatic=action==='create'&&module==='net'&&kind==='vlan'&&field===undefined;
+  const key=[action,module,kind,automatic?'tag':field].join(' ');
   const task={
    'modify ltm virtual pool':'Virtual server pool',
    'modify ltm pool monitor':'Pool monitor',
@@ -211,7 +218,7 @@ export function ruleBatch(text){
    'create net self address':'Self IP',
    'create ltm virtual destination':tail.length===11?'Create virtual server':'Create TLS virtual server'
   }[key];
-  const x={module,task,object,value};
+  const x={module,task,object,value:automatic?'auto':value};
   if(task==='Create pool')[x.value,x.port]=(tail[1]||'').split(':');
   if(task==='Self IP'){x.address=value;x.value=tail[1]}
   if(field==='destination'){
@@ -229,6 +236,7 @@ export function ruleBatch(text){
 }
 
 export function ruleResult(t,count){
+ const constraint=combinedConstraint(t);
  const guidance=new Map([
   ['NO_BACKEND','The model has no backend members for this pool. Check the actual pool members before deployment.'],
   ['POOL_SWITCH','A pool switch redirects traffic. Confirm the destination pool is healthy.'],
@@ -236,7 +244,7 @@ export function ruleResult(t,count){
   ['SINGLE_BACKEND','Only one backend is modeled. Check redundancy on the target.']
  ]);
  return {passed:generatedRecovery(t)&&t.staged_count===count,
-   findings:[...(t.findings||[]).map(f=>[f.code,f.message,f.remediation].filter(Boolean).join(' ')),
+   findings:[...(constraint?[constraint.message]:[]),...(t.findings||[]).map(f=>[f.code,f.message,f.remediation].filter(Boolean).join(' ')),
     ...(t.change_report?.factors||[]).map(f=>guidance.get(f.code||f)||'Review the modeled risk of '+String(f.code||f).toLowerCase().replaceAll('_',' '))]};
 }
 
@@ -426,6 +434,13 @@ export function changeWizard({$,el,work,verifier,download}){
    const heading=$('flowHeading');
    heading.textContent=['What are you configuring?',current?.label||'Configure','How should we test the change?','Which devices are in scope?','Where should the plan go?','Review your change plan','Check restoration and impact','Review simulation','Execution status'][step];
    const note=t=>content.append(el('p',t));
+   function tagChoice(input){
+     const auto=btn('Use automatic tag',()=>{
+       input.value='auto';input.dispatchEvent(new Event('input'));input.focus();
+     });
+     content.append(auto);
+     note('Enter a fixed tag from 1 to 4094 or let BIG-IP allocate one. A fixed tag requires separate setup and rollback transactions.');
+   }
    if(practice){
      const notice=el('p','Practice only. This example uses a sample node with a current connection limit of 20. Your BIG-IP configuration is not involved.');
      notice.className='practiceNotice';content.append(notice);
@@ -475,7 +490,7 @@ export function changeWizard({$,el,work,verifier,download}){
          }
          if(key==='port')data.portEdited=true;
        };
-       l.append(input);form.append(l);
+       l.append(input);form.append(l);return input;
      };
      if(goal==='service'){
        ask('name','Application name','shop');
@@ -490,7 +505,7 @@ export function changeWizard({$,el,work,verifier,download}){
        }
        note('This creates one pool member. Confirm routing, monitoring and redundancy before use.');
      }else if(goal==='network'){
-       ask('name','VLAN name','frontend');ask('tag','VLAN tag','100');
+       ask('name','VLAN name','frontend');tagChoice(ask('tag','VLAN tag','100'));
        ask('address','Self IPv4 and prefix','192.0.2.1/24');
        note('No physical interface is assigned. The self IP allows no management services.');
      }else if(goal==='route'){
@@ -562,7 +577,8 @@ export function changeWizard({$,el,work,verifier,download}){
        if(c.label==='Additional module')field('Module identifier',c.module==='other'?'':c.module,v=>c.module=v.toLowerCase(),null,'Module name');
        if(!spec)note('Planning only. Record the intended outcome without passwords, tokens, keys or raw configuration. This task cannot be deployed or marked verified.');
        field(spec?spec[0]:'Object or service',c.object,v=>c.object=v,null,spec?'/Common/shop':'Name');
-       field(spec?spec[1]:'Desired change',c.value,v=>c.value=v,null,spec?spec[3]==='connection-limit'?'1000':'/Common/green':'Describe the intended result');
+       const valueInput=field(spec?spec[1]:'Desired change',c.value,v=>c.value=v,null,spec?spec[3]==='connection-limit'?'1000':spec[3]==='tag'?'100':'/Common/green':'Describe the intended result');
+       if(spec?.[3]==='tag')tagChoice(valueInput);
      }
      if(spec?.[3]==='self-ip'){
        note('Create a self IP on a VLAN. Port lockdown is set to Allow None. No management services will be opened.');
@@ -618,7 +634,9 @@ export function changeWizard({$,el,work,verifier,download}){
    const getEvidence=()=>offlineEvidence(revision)||verifier.evidence(batch,revision);
    const evidence=!holds.length&&getEvidence();
      const tx=evidence?.tx;
+     const constraint=combinedConstraint(tx);
      const {ready,message}=simulationReview(evidence,model,changes.length);
+     if(constraint)note(constraint.message);
      if(!holds.length&&(step!==5||tx)&&(step!==8||!ready)){
        const status=el('p',message);
        status.setAttribute('role',ready?'status':'alert');
@@ -644,7 +662,7 @@ export function changeWizard({$,el,work,verifier,download}){
            const summary={
              address:x.value,members:x.value+' on port '+x.port,
              destination:x.address+':'+x.port+' to '+x.value+(x.profile?' with '+x.profile:''),
-             tag:'Tag '+x.value,'self-ip':x.address+' on '+x.value+' (allow none)',
+             tag:x.value==='auto'?'Automatic tag':'Tag '+x.value,'self-ip':x.address+' on '+x.value+' (allow none)',
              monitor:x.value,pool:x.value,'connection-limit':x.value==='0'?'Unlimited':x.value
            };
            row.append(el('strong',(i+1)+'. '+x.task+' '+x.object),el('span',summary[x.adapter.validation]));
@@ -664,7 +682,7 @@ export function changeWizard({$,el,work,verifier,download}){
          if(rules){
            const report=el('section');report.className='planFindings';report.id='ruleReport';
            report.tabIndex=-1;report.setAttribute('role','status');
-           const title=el('h3',rules.passed?'Offline rules passed':'Offline check needs attention');
+           const title=el('h3',rules.passed?(rules.separate?'Separate rollback required':'Offline rules passed'):'Offline check needs attention');
            if(!rules.passed)title.className='bad';
            report.append(title,el('p',rules.passed?
             'Studio checked '+changes.length+' command'+(changes.length===1?'':'s')+' and reversed the change in a temporary model.':
@@ -704,11 +722,12 @@ export function changeWizard({$,el,work,verifier,download}){
              if(!file){
                if(baseline||!dialog.open||step!==5)return;
                const t=result.tx;
-               rules={revision,original,...ruleResult(t,changes.length)};
+               rules={revision,original,separate:!!combinedConstraint(t),...ruleResult(t,changes.length)};
                draw();$('ruleReport')?.focus();return;
              }
              if(practice)result.sampleOnly=true;
              if(file!==baseline||!dialog.open||step!==5)return;
+             if(combinedConstraint(result.tx))result.combinedConstraint=combinedConstraint(result.tx);
              checked={file,revision,result};
              if(generatedRecovery(result.tx))go(6);
              else draw();
@@ -786,7 +805,7 @@ export function changeWizard({$,el,work,verifier,download}){
        const technical=el('details');
        technical.append(el('summary','Commands and verification hashes'),el('pre',batch),el('pre',JSON.stringify(tx.change_report.sha256,null,2)));
        content.append(technical);
-       if(!practice)technical.append(btn('Export for signed review',()=>download('bigip-change-plan.json',JSON.stringify(plan,null,2))));
+       if(!practice&&!constraint)technical.append(btn('Export for signed review',()=>download('bigip-change-plan.json',JSON.stringify(plan,null,2))));
        note(strategy+' · '+(targets||'Local model')+' · '+(url?approval:'Local review'));
 
        next('Approve simulation',()=>{
