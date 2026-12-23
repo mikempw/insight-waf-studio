@@ -9,8 +9,9 @@ import {DatabaseSync} from 'node:sqlite';
 import {writeFileSync} from 'node:fs';
 import assert from 'node:assert/strict';
 import platformChecks from './rc40-platform.json' with {type:'json'};
-import controls from './rc31-operational.json' with {type:'json'};
-import {selectCases} from './ve-corpus.mjs';
+import {operationalCorrections} from './rc85-operational.mjs';
+import {reviewActions} from './rc85-review.mjs';
+import {asmCorrections} from './rc85-asm.mjs';
 import {refresh,replayBase,validateRecord} from './rc30-coverage.mjs';
 
 const veWorkflows={
@@ -121,30 +122,6 @@ export async function snapshot(){
    }
    assert.ok(remedies.length);
   }
-  validateRecord(controls,'operational');
-  const fixtures=selectCases('operational');
-  let linked=0;
-  for(const [index,row] of controls.rows.entries()){
-   assert.equal(row.status,'ACCEPTED');
-   const {version,build,provisioned}=controls;
-   const item=cases.get([version,build,provisioned.join(','),row.sha256].join('/'));
-   assert.equal(item.status,'ACCEPTED');
-   const text=fixtures[index].text;
-   const alternative=text.replace(/interval 0 timeout 16|interval 5 timeout 0/,'interval 5 timeout 16')
-     .replace(/min-active-members [0-9]+/,'min-active-members 2')
-     .replace(/(rate-limit-(?:src|dst)-mask) [0-9]+/,'$1 32');
-   if(alternative===text){
-    assert.equal(item.rollback,1);
-    continue;
-   }
-   const control=fixtures.findIndex(r=>r.text===alternative);
-   assert.ok(control>=0);
-   assert.equal(item.verdict,'REVIEW');
-   item.guidance.push('Recorded alternative · '+fixtures[control].module+' · rc31-operational #'+control+
-    ' · Accepted by verify-merge with offline rollback. Confirm the changed service behavior before use.');
-   linked++;
-  }
-  assert.equal(linked,29);
   validateRecord(platformChecks,'rc40-platform');
   const repeats=new Map(platformChecks.rows.map((r,i)=>{
    assert.equal(r.status,'ACCEPTED');
@@ -152,7 +129,9 @@ export async function snapshot(){
   }));
   const matched=new Set();
   for(const [id,item] of cases){
-   if(item.structural!==false||item.sources.every(s=>s[0]==='VCMP'))continue;
+   if(item.sources.every(s=>s[0]==='VCMP'))continue;
+   const standalone=item.verdict==='PASS' && /^(auth partition |cm device-group |sys application service )/.test(inputs.get(id));
+   if(item.structural!==false&&!standalone)continue;
    const index=repeats.get(id.split('/').at(-1));
    assert.ok(Number.isInteger(index),'Unclassified platform declaration '+id);
    const exact=item.modules===platformChecks.provisioned.join(',')&&item.version===platformChecks.version&&item.build===platformChecks.build;
@@ -164,6 +143,9 @@ export async function snapshot(){
   assert.equal(matched.size,7);
   attachRecovery(cases,inputs);
   attachPlatform(cases);
+  operationalCorrections(cases,inputs);
+  asmCorrections(cases,inputs);
+  await reviewActions(cases,inputs,worker);
   return {engine:report.engine,topics:report.topics,fields,rows:[...cases.values()]};
  }finally{db.close()}
 }

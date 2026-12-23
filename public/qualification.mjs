@@ -30,6 +30,11 @@ export function dashboard(root,data){
  const scope=menu('Workflow',['All workflows',...scopes]);
  const state=menu('Outcome',['All cases','Accepted under review','Verified rollback','Rejected','Warning or inconclusive','Structural match only','No structural replay','Synthetic checkpoint match','Checkpoint under review']);
  const recovery=menu('VE recovery',['All methods','Live recovery','Validate and discard','Already configured','Verify-merge only','Readback unavailable','Restored setting','Residual configuration']);
+ const actions=new Map([
+  ['All actions',null],['Verified alternative','alternative'],['Check object visibility','visibility'],
+  ['Check settings recovery','platform'],['Test credentials separately','credentials'],['Requires hardware','hardware']
+ ]);
+ const actionFilter=menu('Review action',[...actions.keys()]);
  const query=control('Search evidence',element('input',''));
  query.type='search';
  query.placeholder='Case, error or finding';
@@ -58,6 +63,23 @@ export function dashboard(root,data){
     element('p','TMOS '+r.version+' build '+r.build+' · '+r.modules+' · '+(r.rollback?'Offline rollback verified':'Offline rollback unverified')));
    if(r.sources.every(s=>s[0]==='VCMP'))detail.append(element('p','Hardware only. Declaration acceptance does not establish guest support on Virtual Edition.'));
    if(r.findings.length)detail.append(element('p',r.findings.join(' · ')));
+   if(r.reviewAction==='alternative'&&r.verdict==='REVIEW'&&!r.rollback){
+    const fix=r.correction;
+    const target=rows.find(row=>row.version===r.version&&row.build===r.build&&row.modules===r.modules&&
+     row.sources.some(s=>s[1]===fix?.reference)&&row.status==='ACCEPTED'&&row.verdict==='PASS'&&row.rollback===1);
+    if(target){
+     const rollback=element('details','');
+     rollback.append(element('summary','View alternative rollback'),element('pre',fix.undo));
+     detail.append(element('strong','Verified alternative'),element('p',fix.reason),
+      element('p','Original setting'),element('code',fix.before),
+      element('p','Alternative setting'),element('code',fix.after),
+      element('p',fix.reference+' passed recorded MCPD merge validation and offline rollback with the same build and modules. The original remains under review.'),
+      rollback);
+    }
+   }else if(r.reviewAction==='credentials'){
+    detail.append(element('strong','A temporary LDAP value was used in the lab'),
+     element('p','The placeholder cannot verify a bind. Test authentication and recovery with an isolated directory on an authorized sandbox. Keep credentials out of the configuration editor.'));
+   }
    const method=recoveryMethod(r);
    if(r.hiddenNamespace)detail.append(element('strong','Readback unavailable on this VE'));
    if(method&&r.platformExercise){
@@ -136,7 +158,8 @@ export function dashboard(root,data){
  function render(){
   const term=query.value.trim().toLowerCase();
   const method=[null,'live','transaction','unchanged','verify-only','hidden','matched','residue'][recovery.selectedIndex];
-  results=rows.filter(r=>(!method||(method==='hidden'?!!r.hiddenNamespace:(r.platformExercise?.outcome??recoveryMethod(r))===method))&&(!platform.selectedIndex||
+  const action=actions.get(actionFilter.value);
+  results=rows.filter(r=>(!action||r.reviewAction===action)&&(!method||(method==='hidden'?!!r.hiddenNamespace:(r.platformExercise?.outcome??recoveryMethod(r))===method))&&(!platform.selectedIndex||
     r.sources.every(s=>s[0]==='VCMP')===(platform.selectedIndex===2))&&(!scope.selectedIndex||r.sources.some(s=>s[0]===scope.value))&&
    [true,r.status==='ACCEPTED'&&r.verdict==='REVIEW',r.rollback===1,r.status.endsWith('REJECTED'),
     r.status.endsWith('WARNING')||r.status==='INCONCLUSIVE',r.structural===true,r.structural===false,

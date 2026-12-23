@@ -10,7 +10,7 @@ test('VE accounting separates unsupported hardware, warnings and quarantine from
   ACCEPTED:1066,MCPD_REJECTED:259,INPUT_REJECTED:28,SYNTAX_REJECTED:50,
   MONITOR_WARNING:2,APM_LOG_WARNING:4,INCONCLUSIVE:1
  });
- assert.equal(ve.filter(r=>r.rollback===1).length,975);
+ assert.equal(ve.filter(r=>r.rollback===1).length,993);
  for(const row of ve){
   if(row.status==='INCONCLUSIVE'){
    assert.equal(row.verdict,null);

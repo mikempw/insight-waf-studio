@@ -8,11 +8,13 @@ import {teardown} from './qualification-recovery.mjs';
 
 test('every omitted inverse step blocks recovery for native-accepted review fixtures',async t=>{
  const cases=new Map();
- for(const {id,text:change} of await fixtures()){
-   const undo=teardown(change);
+ for(const {id,text:change,undo:recorded} of await fixtures()){
+   // The pinned live exercise also covers isolated application services,
+   // empty sync-only groups and partitions outside the structural parser.
+   const undo=teardown(change)??recorded?.join('\n');
    if(undo)cases.set(id,{change,steps:undo.split('\n')});
  }
- assert.equal(cases.size,432);
+ assert.equal(cases.size,435);
  const worker={TextEncoder,TextDecoder,atob,postMessage:r=>worker.result=r};
  runInNewContext(readFileSync(new URL('../public/offline-worker.js',import.meta.url),'utf8'),worker);
  let empty=0,partial=0;
@@ -45,7 +47,7 @@ test('every omitted inverse step blocks recovery for native-accepted review fixt
    }
   }
  }
- assert.equal(empty,69);
+ assert.equal(empty,72);
  assert.equal(partial,2258);
  t.diagnostic(empty+' empty inverses, '+partial+' incomplete inverses');
 });
