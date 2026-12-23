@@ -19,3 +19,7 @@ During operation the audit writer checks the signing key, writer lock file ident
 ## Evidence and limits
 
 Run `node --test test/rc60-identity.test.mjs test/access.test.mjs test/approval-inbox.test.mjs test/rc50-approval-flow.test.mjs` on Node 24. Tests use isolated accounts, local HTTP and SQLite. They cover session rotation, role revocation, duplicate identity rejection, audit rollback, writer replacement and reviewed rehearsal authorization. They do not qualify an external identity provider, independently managed audit archive or customer network.
+
+## Docker Compose
+
+Set `STUDIO_AUDIT_HEAD` to the host path of the independently archived JSON head. Confirm that the container user can read the file. Append `-f compose.audit-anchor.yaml` after `-f compose.yaml -f compose.enterprise.yaml` for an existing installation. The overlay refuses an unset variable and disables automatic creation of a missing host path. Preserve the original head outside Studio when restoring the data volume.

@@ -1,0 +1,12 @@
+# Apply after the authenticated profile on a restored or existing installation.
+services:
+  studio:
+    environment:
+      AUDIT_ANCHOR_FILE: /run/independent/audit-head.json
+    volumes:
+      - type: bind
+        source: "${STUDIO_AUDIT_HEAD:?Set STUDIO_AUDIT_HEAD to an independently archived audit head file}"
+        target: /run/independent/audit-head.json
+        read_only: true
+        bind:
+          create_host_path: false
