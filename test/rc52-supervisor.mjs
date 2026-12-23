@@ -6,6 +6,17 @@ import assert from 'node:assert/strict';
 import {readinessScope} from '../lib/rc47-readiness.mjs';
 export async function crashTrial({plan,receipt,journal},transport,db){
  const scope=readinessScope(plan);
+ const failures=[];
+ async function onceOnly(action,...args){
+  try{
+   assert.deepEqual(await transport[action](...args),{status:'CONFIRMED'});
+   return true;
+  }catch{
+   failures.push(Error('Unconfirmed '+action+' acknowledgment'));
+   return false;
+  }
+ }
+ let confirmed=false;
  async function worker(mode){
   const child=fork(new URL('./rc52-worker.mjs',import.meta.url),[],{
    stdio:['ignore','ignore','inherit','ipc'],timeout:120000,killSignal:'SIGKILL'});
@@ -25,7 +36,7 @@ export async function crashTrial({plan,receipt,journal},transport,db){
     assert.deepEqual(msg,{op,args});
     if(op==='apply'){
      assert.equal(journal.pending().find(row=>row.scope===scope)?.state,'APPLYING');
-     assert.equal((await transport.apply(...args)).status,'CONFIRMED');
+     confirmed=await onceOnly('apply',...args);
      assert.ok(child.kill('SIGKILL'));
      assert.equal((await exited)[1],'SIGKILL');
     }else{
@@ -41,7 +52,7 @@ export async function crashTrial({plan,receipt,journal},transport,db){
   }
  }
  await worker('run');
- // The child is dead and the forward edit was confirmed. Even a broken
+ // The child is dead and the forward edit was attempted. Even a broken
  // replacement must not prevent the supervisor checking and restoring it.
  let restartError;
  try{
@@ -52,12 +63,11 @@ export async function crashTrial({plan,receipt,journal},transport,db){
   if(journal.pending().find(row=>row.scope===scope)?.state==='APPLYING')
    journal.record(scope,'QUARANTINED');
  }
- const failures=[];
  if(restartError)failures.push(restartError);
- const matches=async(phase,running,profile)=>{
-  const expected={running,profile,ready:true,active:true,settled:true,
-   version:plan.version,build:plan.build,ha:plan.ha};
-  assert.deepEqual(await transport.inspect(),expected);
+ const state=(running,profile)=>({running,profile,ready:true,active:true,settled:true,
+  version:plan.version,build:plan.build,ha:plan.ha});
+ const matches=async(phase,expected,first)=>{
+  assert.deepEqual(first,expected);
   // A failed probe disqualifies the trial. It must not prevent recovery
   // when a second independent read confirms the precise edited state.
   try{
@@ -68,10 +78,18 @@ export async function crashTrial({plan,receipt,journal},transport,db){
   }
   assert.deepEqual(await transport.inspect(),expected);
  };
- await matches('changed',plan.expected,plan.postProfile);
- // Separate attended lab recovery, never an automatic journal unlock.
- assert.equal((await transport.inverse(plan.expected,plan.inverse)).status,'CONFIRMED');
- await matches('restored',plan.baseline,plan.profile);
+ // A lost reply says nothing about whether the command took effect. Never
+ // retry it. Require the exact edited state around the probe before undo.
+ const first=await transport.inspect();
+ const baseline=state(plan.baseline,plan.profile);
+ if(first?.running===plan.baseline){
+  if(confirmed)failures.push(Error('Confirmed edit missing from readback'));
+  await matches('restored',baseline,first);
+ }else{
+  await matches('changed',state(plan.expected,plan.postProfile),first);
+  await onceOnly('inverse',plan.expected,plan.inverse);
+  await matches('restored',baseline,await transport.inspect());
+ }
  if(failures.length===1)throw failures[0];
  if(failures.length)throw new AggregateError(failures,'Supervisor checks failed');
  return {status:'QUARANTINED'};
