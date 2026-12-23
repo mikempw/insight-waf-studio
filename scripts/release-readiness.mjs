@@ -1,3 +1,5 @@
+import {assessHaContinuity} from '../lib/ha-continuity.mjs';
+import {inspectJournal} from '../lib/journal-integrity.mjs';
 // Read-only diagnostic. A successful lab observation never grants deployment.
 // Exit 1 for known blockers, 2 for unreadable evidence or invalid arguments.
 import {createHash} from 'node:crypto';
@@ -20,17 +22,14 @@ function summary(path) {
   const db = new DatabaseSync(path,{readOnly:true});
   try {
     db.exec('PRAGMA trusted_schema=OFF; PRAGMA query_only=ON; BEGIN');
-    if (db.prepare('PRAGMA quick_check(1)').get().quick_check!=='ok') throw Error();
-    if (!db.prepare("SELECT 1 FROM sqlite_schema WHERE type='table' AND name='rehearsals'").get()) throw Error();
-    const counts = db.prepare(`SELECT count(*) AS total,
+    const {controllerHolds,dispositions}=inspectJournal(db);
+    const counts=db.prepare(`SELECT count(*) AS total,
       count(*) FILTER (WHERE state='QUARANTINED') AS quarantined,
-      count(*) FILTER (WHERE state IS NULL OR state NOT IN
+      count(*) FILTER (WHERE state='APPROVED') AS queued,
+      count(*) FILTER (WHERE state NOT IN
         ('APPROVED','CANCELLED','VERIFIED','RECOVERED_FAILURE')) AS pending
       FROM rehearsals`).get();
-    const table=db.prepare("SELECT type FROM sqlite_schema WHERE name='lab_controller'").get();
-    if(table&&table.type!=='table')throw Error();
-    const occupied=table&&db.prepare("SELECT 1 FROM lab_controller LIMIT 1").get();
-    return {status:'OBSERVED',...counts,...(occupied?{controllerHeld:true}:{})};
+    return {status:'OBSERVED',...counts,dispositions,controllerHeld:controllerHolds>0};
   } finally {db.close()}
 }
 
@@ -59,7 +58,7 @@ for (const [source,sha256] of Object.entries(snapshots)) {
     if (createHash('sha256').update(raw).digest('hex')!==sha256) throw Error();
     if (source==='test/rc52-live.json') {
       const {ha,crash,sessions}=JSON.parse(raw);
-      report.historical.rc52={
+      report.historical.rc52={continuity:assessHaContinuity(ha),
         attempts:ha.duringPause.length, failedAttempts:[...ha.duringPause].filter(x=>x==='X').length,
         heartbeatGapSeconds:ha.heartbeatGapSeconds,resumeRoles:ha.resumeRoles,
         crash:crash.rows[0].result,sessions:sessions.map(({scenario,result})=>({scenario,result}))

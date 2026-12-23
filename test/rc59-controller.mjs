@@ -1,3 +1,4 @@
+import {inspectJournal} from '../lib/journal-integrity.mjs';
 import {controllerSchema} from '../lib/journal-extensions.mjs';
 // One private journal per attended Linux controller. No expiry or takeover.
 // Inspection holds SQLite's writer slot. Mutations need nested transactions,
@@ -23,6 +24,7 @@ export async function guardedOperation(path,operation,work){
   db.exec('PRAGMA trusted_schema=OFF; PRAGMA synchronous=FULL; PRAGMA busy_timeout=0;');
   try{db.exec('BEGIN IMMEDIATE')}catch{throw Error(occupied)}
   same();
+  inspectJournal(db);
   const hasLock=db.prepare("SELECT 1 FROM sqlite_schema WHERE name='lab_controller'").get();
   if(hasLock)check(!db.prepare('SELECT 1 FROM lab_controller LIMIT 1').get());
   if(!inspect){
@@ -39,6 +41,7 @@ export async function guardedOperation(path,operation,work){
    if(!['OBSERVED','INSPECTED'].includes(result?.result))return result;
    db.exec('BEGIN IMMEDIATE');
    same();
+   inspectJournal(db);
    check(db.prepare('DELETE FROM lab_controller WHERE singleton=1 AND owner=? AND operation=?')
     .run(owner,operation).changes===1);
   }
