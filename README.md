@@ -1,4 +1,8 @@
-# Insight BIG-IP Studio RC.82
+# Insight BIG-IP Studio RC.88
+
+[RC.88 results and handoff](HANDOFF-RC88.md) describes the validation-only checks on both BIG-IP VEs, how to repeat them and the limits on recovery. Deployment remains disabled.
+
+Open **Qualification** for the 74 cases that still require review. Choose the matching scenario for guidance or load a lab example. Editing a declaration requires fresh checks of its baseline, changes and inverse. The lab result applies only to the recorded inputs.
 
 [RC.82 results and handoff](HANDOFF-RC82.md) covers configuration merge dry runs, VE evidence, WAF comparisons and current limitations. [RC.81 handoff](HANDOFF-RC81.md) describes the preceding installation.
 
