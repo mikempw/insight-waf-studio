@@ -4,6 +4,8 @@ import {mkdtempSync,rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {openJournal} from '../lib/execution-journal.mjs';
+import {createApprovalInbox} from '../lib/approval-inbox.mjs';
+import {readinessScope} from '../lib/rc47-readiness.mjs';
 import {fixtures} from './rc56-recovery.mjs';
 
 const plan={requestId:'first',target:'ve',author:'creator',operation:'ltm.pool.modify',
@@ -32,7 +34,7 @@ function restart(t,pinned=true){
 }
 
 test('only the pre-pinned pair can confirm recovery, invalidating all older approvals for that target',t=>{
- const {journal:j,authority:a,observation:o,scope}=restart(t);
+ const {journal:j,authority:a,observation:o,scope,set}=restart(t);
  const older={...plan,requestId:'queued',target:'VE'};
  const queued=j.approve(older,'peer',600);
  const other=j.approve({...older,target:'other'},'peer',600);
@@ -50,7 +52,9 @@ test('only the pre-pinned pair can confirm recovery, invalidating all older appr
  assert.throws(()=>j.reconcile(plan,proof));
  assert.deepEqual(j.history(scope).slice(-3).map(x=>x.event),['QUARANTINED','RECOVERY_CONFIRMED','RECOVERED_FAILURE']);
  const fresh={...plan,requestId:'fresh'};
- assert.equal(j.approve(fresh,'peer',900),j.begin(fresh));
+ assert.throws(()=>j.approve(fresh,'peer',900));
+ set(160);
+ assert.equal(j.approve(fresh,'peer',900,155),j.begin(fresh,155));
 });
 test('even signed observations cannot override drift, health, stale time or missing fences',t=>{
  const {journal:j,authority:a,observation:o,set}=restart(t);
@@ -73,4 +77,25 @@ test('legacy quarantine cannot be unlocked retroactively',t=>{
  assert.equal(j.recoveryChallenge(scope),null);
  assert.throws(()=>j.reconcile(plan,a.attest(o,'peer',145)));
  assert.equal(j.pending()[0].state,'QUARANTINED');
+});
+
+test('a pending request cannot outlive a recovery boundary across case aliases',t=>{
+ const {journal:j,authority:a,observation:o,scope,set}=restart(t);
+ assert.deepEqual(j.recoveryPlan(scope),plan);
+ const p={...plan,target:'VE',requestId:'pending'},id=readinessScope(p);
+ const r={...p,scope:id,fullBaseline:p.baseline,at:125,expires:600,strict:true,
+  state:'verified',native:'NATIVE_PASS',risk:'READY_FOR_REVIEW',agreement:'BOTH_PASS',
+  unchanged:true,rollback:true,unresolved:0,rehearsed:true,validationOnly:true,
+  reviewRequired:false,deploymentApproved:false};
+ let now=145;
+ const inbox=()=>createApprovalInbox({journal:j,clock:()=>now});
+ const old=inbox(),author={user:p.author,role:'operator'};
+ old.submit(author,p,r);
+ j.reconcile(plan,a.attest(o,'peer',145));
+ set(160);now=160;
+ assert.throws(()=>old.approve({user:'peer',role:'admin'},{scope:id}),/New assessment/);
+ for(const at of [125,150])assert.throws(()=>inbox().submit(author,p,{...r,at}));
+ j.approve(p,'peer',600,155);
+ assert.throws(()=>j.begin(p,125),/New assessment/);
+ assert.equal(j.begin(p,155),id);
 });
