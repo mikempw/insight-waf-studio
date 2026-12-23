@@ -11,6 +11,7 @@ import {DatabaseSync} from 'node:sqlite';
 // Pin the historical inputs to the reviewed tree. These checks catch changed
 // fixtures, but do not authenticate an observer or replace independent review.
 const snapshots = {
+  'test/rc64-live.json': '42f06c4043fff8adf46b4fa9ba579fde0989169915c56b1a8ab0c9025fe6ecdb',
   'test/rc50-live.json': '4decc0a5568a43953a13781463646dc45659ed0e449f8fa2412b9c1ac4c39e43',
   'test/rc63-live.json': 'bb8e6b931f66892af6daf0a9b304c4cdfa2cc901965b35f6a4be7621114fd4bc',
   'test/rc61-live.json': 'bef8ba717fbb872498f13e8ec572e495e30905c7c84e70574ee6889f07bb8cb0',
@@ -61,7 +62,10 @@ for (const [source,sha256] of Object.entries(snapshots)) {
   try {
     const raw=readFileSync(new URL('../'+source,import.meta.url),'utf8').replaceAll('\r\n','\n');
     if (createHash('sha256').update(raw).digest('hex')!==sha256) throw Error();
-    if(source==='test/rc50-live.json'){
+    if(source==='test/rc64-live.json'){
+      const {assessment,matchedDevices,historicalBaselineMatched,unchanged}=JSON.parse(raw);
+      report.historical.rc64={assessment,matchedDevices,historicalBaselineMatched,unchanged};
+    }else if(source==='test/rc50-live.json'){
       httpHistory=JSON.parse(raw);
     } else if(source==='test/rc63-live.json'){
       report.historical.rc63=serviceQualification(JSON.parse(raw),httpHistory);
@@ -101,6 +105,11 @@ if (args.length===2 && args[0]==='--journal') {
   try {
     report.journal=summary(args[1]);
     if (report.journal.controllerHeld) report.blockers.push({id:'controller',action:'Inspect the active or interrupted lab controller before retrying.'});
+    if(report.journal.quarantined&&report.journal.dispositions===0){
+      report.blockers.push({id:'disposition',action:'Obtain a signed incident disposition under an independent writer reservation. Keep historical failures and both locks.'});
+    }else if(report.journal.dispositions){
+      report.blockers.push({id:'archive',action:'Verify the signed disposition against independently retained evidence and obtain a fresh maintenance window. No write authority follows from a stored record.'});
+    }
     if (report.journal.pending) report.blockers.push({id:'pending',action:'Reconcile pending scopes through the approved recovery process.'});
   } catch {
     report.journal={status:'UNAVAILABLE'};

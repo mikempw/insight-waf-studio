@@ -32,7 +32,11 @@ function run(args=[],status=1,base=root){
 
 test('release report separates historical outages, fixture recovery and validation-only evidence',()=>{
   const {evidence,historical,journal,blockers}=run();
-  assert.equal(evidence.length,8);
+  assert.equal(evidence.length,9);
+  assert.equal(historical.rc64.assessment.reason,'MISSING_SIGNED_DISPOSITION');
+  assert.equal(historical.rc64.matchedDevices,2);
+  assert.equal(historical.rc64.assessment.reentryAuthorized,false);
+  assert.equal(historical.rc64.assessment.deploymentEnabled,false);
   assert.equal(historical.rc63.acceptedBatches,48);
   assert.equal(historical.rc63.currentRuntimeRequired,8);
   assert.equal(historical.rc63.currentRuntimeRestorations,0);
@@ -80,6 +84,7 @@ test('journal counts are read-only and include interrupted work without exposing
   const report=run(['--journal',path]);
   assert.deepEqual(report.journal,{status:'OBSERVED',total:6,pending:2,quarantined:1,queued:1,controllerHeld:false,dispositions:0});
   assert.ok(report.blockers.some(b=>b.id==='pending'));
+  assert.ok(report.blockers.some(b=>b.id==='disposition'));
   assert.doesNotMatch(JSON.stringify(report),/private-device|secret-author|private.sqlite/);
   assert.deepEqual(readFileSync(path),before);
 });
@@ -105,7 +110,7 @@ test('a changed observation and missing reports cannot masquerade as evidence',t
   writeFileSync(join(base,file),readFileSync(join(root,file),'utf8').replace('XXXXX','BBBBB'));
   const report=run([],2,base);
   assert.deepEqual(report.historical,{});
-  assert.equal(report.errors.length,8);
+  assert.equal(report.errors.length,9);
 });
 
 test('controller incidents are visible even without a pending rehearsal',t=>{
