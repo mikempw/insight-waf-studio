@@ -2,6 +2,22 @@
 
 Local branch `rc88-prospective-requalification` builds on [RC.87](HANDOFF-RC87.md) at ccadc1f191a3f3959ad2dcd24a0f0c54ffc9cbaa. The intended scope is a prospective sandbox validation check on the two original Virtual Editions running TMOS 17.5.1.6 build 0.0.25. A successful candidate run permits no change to production or sandbox configuration. All earlier failures remain recorded.
 
+## Current RC.88 comparison baseline
+
+Application commit `e9282e3` runs at [localhost port 8080](http://localhost:8080) in `insight-studio-rc88-baseline`. Its image is `sha256:6f505f631bb5c3f7742ea1a5cdbb30fe7ecaabee70dc1511f1855b1cf7b5d2b3`. To restore the previous application and its separate volume, run `sudo /home/mike/insight-rc88-ui/update-baseline.sh rollback` from WSL. Updates since the switch remain in the new volume.
+
+[The new comparison baseline](test/rc88-baseline-live.json) records a stable prospective state for both original VEs. It includes no exported configuration. The comparison covers VM identity, management mapping, nominal provisioning, readiness, successful MCPD load, standalone active state, scoped and raw hashes, DNS resolver presence and the test object inventory. It does not contain restore commands, a VM backup or proof of service recovery. No quarantine, authority key, signed disposition or historical baseline was replaced.
+
+The WSL controller owner retained the private captures at `~/insight-rc88-ui/baseline-20261223`. The journal backup and an isolated offline restore compared byte for byte. Both quarantine records survived and the restored database was never used as a controller. Keep that database offline.
+
+Use the attended controller prerequisites below with a fresh output directory. Append `--baseline` to the recheck command to create two candidate receipts and compare four distinct observations. For a future comparison use `--compare-baseline "$PRIOR_CANDIDATE_FILE" "$PIN_RETAINED_AT_CAPTURE"` instead. The input is the private `initial/candidate.json`. Verify the separately retained pin before relying on a historical comparison. Never compute a replacement trusted pin from the file being examined. The CLI always reports HOLD. An unchanged comparison exits zero, drift exits one and malformed or incomplete checks fail closed. Even matching state does not grant write access.
+
+[The archived comparison](test/rc88-baseline-repeat.json) matched the pin retained at initial capture. Eight paired observations across the two runs used eight different challenges and eight evidence digests with one shared state digest. The local checksum file is a convenience copy only. It does not prove independent custody. All three SSH sessions closed after inspection. At 18:30 UTC, the original journal still matched the archive, with two quarantines and no signed dispositions. No VE configuration was applied.
+
+The clean builds at `473d53f` passed 518 Rust and 17 integration tests. The final application passed 835 ordinary Node tests plus 66 privileged tests covering the six standard skips. The qualification snapshot initially failed after the service guidance changed. Regenerating that data brought the published report back into agreement with its source. All nine checked assets matched the installed image, Docker health passed, and the installed wizard completed five workflows at both 1280 and 375 pixels.
+
+The application now rejects inconsistent service, dependency and rollback reports before offering corrected declarations. Four APM and DNS scenarios require whole-group rehearsal. No exact live recovery receipt exists for any of their eight incomplete groups. The offline simulator blocked full undo against partial state as well as retries with an unsafe inverse.
+
 ## VE recovery and release gates
 
 Start on the original Linux controller. Run `node scripts/rc82-preflight.mjs`, `node scripts/disposition-check.mjs` and `node scripts/rc88-admission.mjs`. The last diagnostic uses read-only retrieval through the installed authority if available. Missing local dispositions do not prove an external retirement receipt is absent. If independent storage acknowledged a retirement before the journal committed, compare that signed receipt with the original records before considering any retry. No diagnostic creates trust or clears an incident.
@@ -78,9 +94,9 @@ The clean-source builds at b069c27 used Node 24.18.0, Rust 1.92.0 and Clang 18 f
 
 The first service trial used the exact profile, journal, runtime and challenge checks in the inspector. Additional defensive checks on the shape of in-memory reports and the shared observer refactor were added during the run and tested separately. Do not treat the collected receipt as an independent signature or as proof that the final executable ran on the appliances.
 
-## Current VE installation and attended run
+## Previous VE installation and attended run
 
-Application commit `c30924d` runs at [localhost port 8080](http://localhost:8080) in `insight-studio-rc88-verified-merge`. The local Docker image is `sha256:1efe948b69fe205c502d12197938b9902e5c71c326e07580dd9e1098d6954123`. Nine served files matched source. Docker reported healthy and the local summary confirmed both holds. The installed wizard passed five workflows at 1280 and 375 pixels. To restore the previous installation run `sudo /home/mike/insight-rc88-ui/update-merge.sh rollback`. The current installation's data remains on a separate volume. Use rollback commands only for the currently running installation.
+Application commit `c30924d` previously ran at [localhost port 8080](http://localhost:8080) in `insight-studio-rc88-verified-merge`. The local Docker image is `sha256:1efe948b69fe205c502d12197938b9902e5c71c326e07580dd9e1098d6954123`. Nine served files matched source. Docker reported healthy and the local summary confirmed both holds. The installed wizard passed five workflows at 1280 and 375 pixels. To restore the previous installation run `sudo /home/mike/insight-rc88-ui/update-merge.sh rollback`. The current installation's data remains on a separate volume. Use rollback commands only for the currently running installation.
 
 The [attended VE run](test/rc88-ve-live.json) completed at 18:15:04 UTC on 23 December 2026. F5BIGIP1 accepted 69 service declarations and 20 other checks. F5BIGIP2 accepted six APM checks. The 95 checks include repeated declarations and credential templates. The pinned data maps to 73 open VE cases and 22 distinct alternatives. All four pair observations agreed on the measured prospective state. An additional platform trial repeated the eight previously validated and discarded batches. Independent opening and closing inventory diagnostics agreed. No device configuration was committed. All SSH masters were closed.
 
