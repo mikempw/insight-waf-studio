@@ -1,0 +1,26 @@
+[
+  {
+    "observedAt": "2026-12-23T00:29:09.802Z",
+    "result": "OBSERVED",
+    "version": "17.5.1.6",
+    "build": "0.0.25",
+    "modules": "asm,ltm",
+    "outcome": "VALIDATED_ONLY",
+    "checks": 6,
+    "unchanged": true,
+    "rollbackVerified": false,
+    "deploymentEnabled": false
+  },
+  {
+    "observedAt": "2026-12-23T00:29:10.220Z",
+    "result": "OBSERVED",
+    "version": "17.5.1.6",
+    "build": "0.0.25",
+    "modules": "apm,ltm",
+    "outcome": "VALIDATED_ONLY",
+    "checks": 6,
+    "unchanged": true,
+    "rollbackVerified": false,
+    "deploymentEnabled": false
+  }
+]
