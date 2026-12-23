@@ -2,6 +2,18 @@
 
 Local branch `rc88-prospective-requalification` builds on [RC.87](HANDOFF-RC87.md) at ccadc1f191a3f3959ad2dcd24a0f0c54ffc9cbaa. The intended scope is a prospective sandbox validation check on the two original Virtual Editions running TMOS 17.5.1.6 build 0.0.25. A successful candidate run permits no change to production or sandbox configuration. All earlier failures remain recorded.
 
+## VE recovery and release gates
+
+Start on the original Linux controller. Run `node scripts/rc82-preflight.mjs`, `node scripts/disposition-check.mjs` and `node scripts/rc88-admission.mjs`. The last diagnostic uses read-only retrieval through the installed authority if available. Missing local dispositions do not prove an external retirement receipt is absent. If independent storage acknowledged a retirement before the journal committed, compare that signed receipt with the original records before considering any retry. No diagnostic creates trust or clears an incident.
+
+The controller still has two quarantines, matching incident history and no local disposition. The installed authority could not be confirmed. Device writes need independent custody and a management lock enforced outside Studio. Even a signed retirement preserves the historical holds and requires a separately validated path for prospective admission. The original historical status remains unverified. Do not change resolvers, provisioning or device identity to force an inventory match.
+
+The pool rehearsal adapter now checks that its baseline probe begins with an active journal operation, caps baseline age before and after claiming dispatch, and rejects ambiguous request fields. The recovery path remains available after approval expiry. This is lab-adapter evidence. It does not certify a production writer. Local Git receipt verification ignores history grafts and inherited shallow-boundary overrides. Hosted approval and identity-provider tests still require customer environments.
+
+The RC.52 failover record lost requests 1–5 of 32. The heartbeat gap was 9.5 seconds against a 3.1 second timeout. Both peers reported active on rejoin. There was no established-session observation. Test both new requests and existing TCP and TLS sessions throughout peer loss and rejoin when an authorized write-capable sandbox is available. A later successful request cannot establish session continuity.
+
+Run `node test/rc88-behavior.mjs` for the 47 behavior reviews and 22 distinct alternatives. The ten archived traffic captures had no exact declaration match. Historical object removal was recorded for all 47 originals and 17 alternatives. The five missing alternative receipts cover 29 monitor, pool and rate cases. Eleven alternative flows selected the expected pool in the offline model. Eighteen need live rate counters and eighteen need proof of WAF behavior. Of 25 modeled partial states across 16 provisioning alternatives, three policy-only states and one empty DNS pool were blocked. Do not assume an entire plan can safely be split at any command.
+
 ## Paired results
 
 Both the [initial run](test/rc88-live.json) and [repeat run](test/rc88-repeat.json) recorded the same 92 outcomes. Each VE accepted 40 service and inverse batches and rejected two invalid VLAN controls. ASM + LTM additionally accepted eight platform batches. The final native build was used in the repeat run. The two runs agreed on profile-specific drift and all 28 object listing results. Each window ended with unchanged measured state. No continuous lock or equality of all raw state between separate windows was inferred.
@@ -27,6 +39,8 @@ node scripts/rc82-preflight.mjs
 node scripts/disposition-check.mjs
 node scripts/rc88-recheck.mjs "$MANIFEST_DIGEST" "$PINS" "$FIRST_SOCKET" "$SECOND_SOCKET" "$HOST_SOCKET" "$NEW_RECEIPT_DIRECTORY"
 ```
+
+For the 95 VE declaration checks use the same recheck command with a new receipt directory and append `--ve-reviews`. This invokes only `bigip_lab_reviews_rc88` with empty arguments. It checks the current pair before the first suite and after each suite, checks each running snapshot against its observed target and submits only pinned verify-merge declarations. Each credential template receives a fresh temporary value. First run the independent diagnostics above. Never present a dry run as proof of committed recovery.
 
 To run just the separate APM checks, repeat the last command with a different new directory and append `--access`. This selects the fixed noncredential APM tool. It checks the original VM pair on entry and exit, and permits the secondary only. It needs readable APM families, the default logging dependency and no conflicting QA objects. The URL filter was originally recovered in a four-module profile. An APM + LTM discard cannot substitute for that profile.
 
@@ -64,9 +78,19 @@ The clean-source builds at b069c27 used Node 24.18.0, Rust 1.92.0 and Clang 18 f
 
 The first service trial used the exact profile, journal, runtime and challenge checks in the inspector. Additional defensive checks on the shape of in-memory reports and the shared observer refactor were added during the run and tested separately. Do not treat the collected receipt as an independent signature or as proof that the final executable ran on the appliances.
 
-## Current VE installation
+## Current VE installation and attended run
 
-Application commit `9e5d6e6` runs at [localhost port 8080](http://localhost:8080) in the healthy WSL container `insight-studio-rc88-ve`. The Docker image is `sha256:fdc793f926590c04ad1c7fd23857ca78a9357c8b92abf4b64dc12c0e20f9141e`. Nine served files matched source. The installed wizard completed five workflows at desktop and phone widths. The preceding RC.88 container and volume are preserved. To restore them run `sudo /home/mike/insight-rc88-ui/update-ve.sh rollback`. The VE build's data stays on its separate volume.
+Application commit `c30924d` runs at [localhost port 8080](http://localhost:8080) in `insight-studio-rc88-verified-merge`. The local Docker image is `sha256:1efe948b69fe205c502d12197938b9902e5c71c326e07580dd9e1098d6954123`. Nine served files matched source. Docker reported healthy and the local summary confirmed both holds. The installed wizard passed five workflows at 1280 and 375 pixels. To restore the previous installation run `sudo /home/mike/insight-rc88-ui/update-merge.sh rollback`. The current installation's data remains on a separate volume. Use rollback commands only for the currently running installation.
+
+The [attended VE run](test/rc88-ve-live.json) completed at 18:15:04 UTC on 23 December 2026. F5BIGIP1 accepted 69 service declarations and 20 other checks. F5BIGIP2 accepted six APM checks. The 95 checks include repeated declarations and credential templates. The pinned data maps to 73 open VE cases and 22 distinct alternatives. All four pair observations agreed on the measured prospective state. An additional platform trial repeated the eight previously validated and discarded batches. Independent opening and closing inventory diagnostics agreed. No device configuration was committed. All SSH masters were closed.
+
+The original 16 KiB collector limit refused the 17,677-byte completed review receipt. The 95-row format now has a 24 KiB limit. Other receipt limits are unchanged. The collector reprocessed the same owner-only original successfully after checking all expected rows and safety flags. New tests reject altered or oversized receipts. The private observations are retained under `~/insight-rc88-ui/ve-inspection` on the controller. No live authority can be inferred from them.
+
+Clean-source checks at `7f7d91a` reproduced the same binaries and passed the Rust suites, 820 ordinary Node tests and 17 integration tests. The final Node run passed 822 tests with six privileged skips. The privileged run passed 66 tests. Upgrade, isolated recovery and Git tests passed. At 18:17 UTC the controller still reported two quarantine records, zero signed decisions and no installed policy or broker endpoint. Further signed recovery requires independent infrastructure. The exact production adapter, external writer exclusion, hosted identity and repository controls, separate-host disaster recovery, HA and release security review remain unqualified.
+
+## Prior VE installation
+
+Application commit `9e5d6e6` previously ran at [localhost port 8080](http://localhost:8080) in the WSL container `insight-studio-rc88-ve`. The Docker image is `sha256:fdc793f926590c04ad1c7fd23857ca78a9357c8b92abf4b64dc12c0e20f9141e`. Nine served files matched source. The installed wizard completed five workflows at desktop and phone widths. The preceding RC.88 container and volume are preserved. To restore them run `sudo /home/mike/insight-rc88-ui/update-ve.sh rollback`. The VE build's data stays on its separate volume.
 
 The [offline parity report](test/rc88-ve-parity.json) groups each unique accepted case by its first workflow. To reproduce with Node 24 in WSL, use the pinned Linux binary and run the following from the checkout.
 
