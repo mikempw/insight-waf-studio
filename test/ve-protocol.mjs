@@ -11,6 +11,7 @@ import {qualify} from './ve-qualification.mjs';
 const [account,host,pins,confirm]=process.argv.slice(2);
 const observe='Observe fixed synthetic verify-merge outcomes on a standalone baseline.';
 const scopes=[
+ ['services-rc63','services_rc63','Validate and discard IPv4 and IPv6 HTTP and TLS priority service batches.','services63'],
  ['baseline-rc61','baseline_rc61','Compare both reserved VEs with the historical configuration and journal.','baseline61'],
  ['prefix-rc60','prefix_rc60','Validate and discard fixed network, HTTP and TLS prefixes with their inverses.','prefix60'],
  ['lock-rc59','lock_rc59','Measure cooperative lock contention on the reserved pair. No configuration changes.','contention59'],
@@ -112,10 +113,10 @@ async function probe(){
    return (await import('./rc58-review.mjs')).review(host,pins,process.argv.slice(6,9),process.argv[9],
      operation==='contention59'?(await import('./rc59-pair.mjs')).pairTrial:undefined);
  }
- if(operation==='prefix60'){
+ if(operation==='prefix60'||operation==='services63'){
    const socket=process.argv[6];
    if(process.argv.length!==7||!/^\/[a-zA-Z0-9_.\/-]+$/.test(socket||''))throw Error();
-   return (await import('./rc60-prefix.mjs')).prefixes(['-S',socket,'-oBatchMode=yes','-oProxyCommand=false',...args],script);
+   return (await import('./rc60-prefix.mjs')).prefixes(['-S',socket,'-oBatchMode=yes','-oProxyCommand=false',...args],script,operation==='services63');
  }
  if(operation==='current54'){
    const socket=process.argv[6];

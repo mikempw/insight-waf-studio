@@ -427,8 +427,20 @@ fn inverse_restores_only_the_changed_priority() {
 ltm node /Common/qa_backend_b { address 198.18.78.5 }
 ltm pool /Common/qa_origin { members { /Common/qa_backend_a:8443 { address 198.18.78.4 priority-group 10 session monitor-enabled state up } /Common/qa_backend_b:8443 { address 198.18.78.5 priority-group 5 session monitor-enabled state up } } min-active-members 1 monitor /Common/http }";
     let change = "modify ltm pool /Common/qa_origin members modify { /Common/qa_backend_b:8443 { priority-group 15 } }";
-    let result = crate::verify_config("transaction", base, change, "", "17.5.1.6", 0, None, true);
-    assert_eq!(result["rollback_gate"]["verified"], true);
-    assert_eq!(result["generated_rollback"]["script"],
-        "modify ltm pool /Common/qa_origin members modify { /Common/qa_backend_b:8443 { priority-group 5 } }\n");
+    for network in ["198.18.78.", "2001:db8:78::"] {
+        for original in [1, 5, 7, 20] {
+            let baseline = base.replace("198.18.78.", network)
+                .replace("priority-group 5 ", &format!("priority-group {original} "));
+            let result = crate::verify_config("transaction", &baseline, change, "", "17.5.1.6", 0, None, true);
+            assert_eq!(result["rollback_gate"]["verified"], true);
+            assert_eq!(result["generated_rollback"]["matches_baseline"], true);
+            let inverse = change.replace("priority-group 15", &format!("priority-group {original}"));
+            assert_eq!(result["generated_rollback"]["script"], format!("{inverse}\n"));
+            // Independently replay the inverse against a populated post-change export.
+            let changed = baseline.replace(&format!("priority-group {original} "), "priority-group 15 ");
+            let restored = crate::verify_config("transaction", &changed, &inverse, "", "17.5.1.6", 0, None, true);
+            assert_eq!(restored["rollback_gate"]["verified"], true);
+            assert_eq!(restored["generated_rollback"]["script"], format!("{change}\n"));
+        }
+    }
 }
