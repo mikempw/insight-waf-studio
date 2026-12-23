@@ -32,7 +32,13 @@ function run(args=[],status=1,base=root){
 
 test('release report separates historical outages, fixture recovery and validation-only evidence',()=>{
   const {evidence,historical,journal,blockers}=run();
-  assert.equal(evidence.length,13);
+  assert.equal(evidence.length,14);
+  assert.equal(historical.rc73.status,'HOLD');
+  assert.ok(blockers.some(b=>b.id==='historical_drift'));
+  assert.deepEqual(historical.rc73.profiles,[
+   {modules:'asm,ltm',historicalBaselineMatched:false,reason:'SOFTWARE_UPDATE_STATUS_ONLY',resolvers:'NONE'},
+   {modules:'apm,ltm',historicalBaselineMatched:true,reason:'RAW_MATCH',resolvers:'PRESENT'}
+  ]);
   assert.equal(historical.rc65.matchedDevices,2);
   assert.equal(historical.rc65.assessment.reason,'MISSING_SIGNED_DISPOSITION');
   assert.deepEqual(historical.rc65.availability,{policyPresent:false,endpointPresent:false,policyValidated:false});
@@ -121,7 +127,7 @@ test('a changed observation and missing reports cannot masquerade as evidence',t
   writeFileSync(join(base,file),readFileSync(join(root,file),'utf8').replace('XXXXX','BBBBB'));
   const report=run([],2,base);
   assert.deepEqual(report.historical,{});
-  assert.equal(report.errors.length,13);
+  assert.equal(report.errors.length,14);
 });
 
 test('controller incidents are visible even without a pending rehearsal',t=>{
