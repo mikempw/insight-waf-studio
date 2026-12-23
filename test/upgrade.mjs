@@ -1,4 +1,4 @@
-// Run with an unpacked, trusted RC.10, RC.11, RC.12, RC.12.1, RC.13, RC.13.1 or RC.14 tree. No environment settings or real volumes are inherited.
+// Run against an unpacked trusted Studio release on disposable private data.
 import assert from 'node:assert/strict';
 import {spawn} from 'node:child_process';
 import {randomBytes} from 'node:crypto';
@@ -10,7 +10,11 @@ import {resolve} from 'node:path';
 import {defaults} from '../public/policy.mjs';
 
 const prior=resolve(process.argv[2]||'.');
-assert.match(readFileSync(prior+'/README.md','utf8').split('\n')[0],/1\.0\.0-rc\.1(?:[014]|[23](?:\.1)?)$/);
+const metadata=dir=>JSON.parse(readFileSync(resolve(dir,'package.json'),'utf8'));
+const from=metadata(prior),to=metadata('.');
+assert.equal(from.name,to.name);
+assert.match(from.version,/^1\.0\.0-rc\.(?:1[0-4](?:\.1)?|5[5-9])$/);
+assert.notEqual(prior,resolve('.'));
 const root=mkdtempSync(tmpdir()+'/studio-upgrade-'),token=randomBytes(32).toString('hex');
 const data=root+'/data',backup=root+'/backup';
 async function run(cwd,volume,test){
@@ -19,7 +23,7 @@ async function run(cwd,volume,test){
   const port=String(probe.address().port);await new Promise(done=>probe.close(done));
   const base='http://127.0.0.1:'+port;
   const child=spawn(process.execPath,['server.mjs'],{cwd,env:{STUDIO_DATA:volume,BIND:'127.0.0.1',PORT:port,
-    TOKEN_FILE:root+'/operator'},stdio:['ignore','pipe','inherit']});
+    TOKEN_FILE:root+'/operator',...(cwd==='.'?{AUDIT_ANCHOR_FILE:root+'/anchor.json'}:{})},stdio:['ignore','pipe','inherit']});
   const exited=once(child,'exit');
   try{
     await Promise.race([once(child.stdout,'data'),exited.then(()=>{throw Error('Studio failed to start')})]);
@@ -45,8 +49,15 @@ try{
     head=(await api('audit/report')).head;
   });
   cpSync(data,backup,{recursive:true});
+  writeFileSync(root+'/anchor.json',JSON.stringify(head),{mode:0o600});
   async function verify(api){
-    assert.equal((await api('state')).versions[0].hash,hash);
+    const state=await api('state');
+    assert.equal(state.versions[0].hash,hash);
+    if(from.version.startsWith('1.0.0-rc.5')){
+      assert.match(state.writeHold,/Device writes disabled/);
+      assert.equal(state.allowCreate,false);
+      assert.equal(state.allowUpdate,false);
+    }
     const dashboard=await api('cve/status');
     assert.equal(dashboard.rows[0].evidence,scan);assert.equal(dashboard.rows[0].status,'open');
     const audit=await api('audit/report');
@@ -61,5 +72,5 @@ try{
   });
   await run('.',data,async api=>assert.equal((await verify(api)).mappings[0].cve,cve));
   await run(prior,backup,async api=>assert.equal((await verify(api)).mappings?.length??0,0));
-  console.log('Studio upgrade to RC.14.1, restart and previous backup restore passed on disposable local volumes.');
+  console.log('Upgrade from',from.version,'to',to.version,'with restart and backup restore passed.');
 }finally{rmSync(root,{recursive:true,force:true})}

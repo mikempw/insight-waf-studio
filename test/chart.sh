@@ -25,7 +25,7 @@ if helm template lab "$chart" --set studio.stagingInventory=true --set studio.al
 fi
 render external --set replay.mode=external --set replay.externalOrigin=https://replay.lab.example:8443 \
   --set 'network.externalControllerCIDRs[0]=192.0.2.10/32'
-render managed --set studio.schemaSecret=policy-schemas --set protectDisruptions=true --set replay.mode=managed --set replay.allowProvisioning=true --set replay.allowGuided=true \
+render managed --set studio.auditAnchorSecret=escrow-audit-head --set studio.schemaSecret=policy-schemas --set protectDisruptions=true --set replay.mode=managed --set replay.allowProvisioning=true --set replay.allowGuided=true \
   --set 'network.managementCIDRs[0]=192.0.2.11/32,network.managementCIDRs[1]=192.0.2.21/32' \
   --set 'network.applianceCIDRs[0]=192.0.2.15/32,network.replayVIPCIDRs[0]=192.0.2.22/32' \
   --set studio.enterprise=true --set studio.stagingInventory=true --set studio.allowStage=true --set studio.allowInactiveCreate=true \
@@ -50,4 +50,9 @@ grep -q 'ALLOW_INACTIVE_CREATE, value: "no"' "$dir/basic.yaml"
 grep -q 'REQUIRE_SANDBOX_PASS, value: "yes"' "$dir/managed.yaml"
 grep -q 'ALLOW_NVD_SYNC, value: "no"' "$dir/basic.yaml"
 grep -q 'ALLOW_NVD_SYNC, value: "yes"' "$dir/nvd.yaml"
+grep -q 'AUDIT_ANCHOR_FILE' "$dir/managed.yaml"
+if grep -q 'AUDIT_ANCHOR_FILE' "$dir/basic.yaml"; then exit 1; fi
+if helm template lab "$chart" --set studio.auditAnchorSecret=studio-runtime >/dev/null 2>&1; then
+  echo 'Audit anchor cannot share the operator secret' >&2; exit 1
+fi
 kubeconform -strict -summary -kubernetes-version 1.31.0 "$dir"/*.yaml
