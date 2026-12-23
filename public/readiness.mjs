@@ -1,5 +1,6 @@
 // Public release evidence only. Keep device identifiers and private journal data out of this bundle.
 // The operator snapshot is populated from the locally captured fixed suites.
+export const reviewRun={"recordedAt":"2026-12-23T16:26:50.603Z","version":"17.5.1.6","build":"0.0.25","batches":20,"negativeControls":4,"declarations":29,"review":{"accepted":69,"differentProvisioning":32}};
 export const profileRun={"recordedAt":"2026-12-23T15:08:38.101Z","version":"17.5.1.6","build":"0.0.25","profiles":["asm,ltm","apm,ltm"],"suite":"2b098c6c55f08ffb95aff55585ad661cc42f98ef6f729aa0656be6848d5f1540","acceptedPerProfile":["client/checkpoint","client/checkpoint-cleanup","server/checkpoint","server/checkpoint-cleanup","interface/checkpoint","interface/checkpoint-cleanup","listener/checkpoint","listener/checkpoint-cleanup","self/checkpoint","self/checkpoint-cleanup"],"batches":20,"negativeControls":2,"validationOnly":true,"rollbackVerified":false,"runtimeRestorations":0,"deploymentEnabled":false};
 export const run={
   "recordedAt": "2026-12-23T14:57:12.498Z",
@@ -47,7 +48,7 @@ export const run={
   }
 };
 export const snapshot={
- release:'RC.85',status:'BLOCKED',deploymentEnabled:false,version:'17.5.1.6',build:'0.0.25',
+ release:'RC.86',status:'BLOCKED',deploymentEnabled:false,version:'17.5.1.6',build:'0.0.25',
  quarantines:2,dispositions:0,acceptedBatches:96,currentRuntimeRestorations:0,
  failedAttempts:5,attempts:32,establishedSessionsVerified:false,
  profiles:[
@@ -139,6 +140,23 @@ function render(dialog){
    element('p','Both VEs accepted '+profileRun.acceptedPerProfile.length+' batches each with built-in SSL parents, a TLS listener, an untagged VLAN or a self IP. Both fixed-tag controls were rejected as expected. Validation only. No handshakes, traffic or live restores were tested.'));
  results.append(element('h3','RC.82 configuration dry runs'),
    element('p','Both VEs accepted 10 additional transaction batches each. In separate verify-merge runs, ASM/LTM accepted 27 declarations and APM/LTM accepted two. These checks did not execute a live rollback or test traffic.'));
+ if(reviewRun){
+  const {review}=reviewRun;
+  results.append(element('h3','RC.86 appliance checks'),
+   element('p','Recorded '+new Date(reviewRun.recordedAt).toLocaleString()+' on TMOS '+reviewRun.version+' build '+reviewRun.build+'.'),
+   element('p','The two VEs accepted '+reviewRun.declarations+' declarations and '+reviewRun.batches+' transaction batches. The '+reviewRun.negativeControls+' invalid VLAN controls were rejected as expected.'),
+   element('p','In a separate run, ASM + LTM accepted '+review.accepted+' declarations covering 47 warnings and 22 distinct alternatives. '+review.differentProvisioning+' inputs previously included GTM in their lab environment. The new run covers ASM + LTM only.'),
+   element('p','MCPD can accept an inactive WAF policy or risky monitor setting. Studio keeps those warnings. No change was committed or rolled back.'));
+ }
+ const incidents=element('details');
+ incidents.append(element('summary','Why are both VEs quarantined?'),
+  element('h4','VE 1 · ASM + LTM'),
+  element('p','The controller stopped after commit. The supervisor observed service return to the original pool member. The journal had no pinned recovery signer or challenge, so it could not authenticate that recovery.'),
+  element('h4','VE 2 · APM + LTM'),
+  element('p','The restart check counted both pending incidents instead of checking the interrupted change. Cleanup restored the configuration before the service check ran. The temporary signing identities were lost. The restart check now uses the specific target and change.'),
+  element('p','The quarantine blocks writes on both devices because a change can affect a peer. Inspection and fixed validation-only checks remain available. A matching configuration today cannot establish past service continuity.'),
+  element('p','Recovery requires independent review of the original records and a separately controlled management lock. Recording an unverified retirement preserves the holds.'));
+ results.append(incidents);
  const profiles=element('div',null,'rr-profiles');
  s.profiles.forEach((profile,i)=>{
   const card=element('div',null,'rr-card');
