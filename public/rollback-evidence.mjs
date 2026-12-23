@@ -9,3 +9,21 @@ export function generatedRecovery(tx){
   undo?.status==='PASS'&&undo.matches_baseline===true&&
   Array.isArray(undo.residual_objects)&&undo.residual_objects.length===0;
 }
+
+// Bind the exact bytes shown in the editor and the downloadable inverse to
+// the same strict Rust transaction. A digest match grants no device rights.
+export async function boundRecovery(tx,baseline,proposal){
+ if(!generatedRecovery(tx)||tx.strict!==true||tx.native_verified!==false||
+    typeof baseline!=='string'||!baseline.trim()||typeof proposal!=='string'||!proposal.trim())return false;
+ const hashes=tx.change_report?.sha256,script=tx.generated_rollback.script;
+ const inputs={baseline,proposal,rollback:script};
+ try{
+  for(const [field,value] of Object.entries(inputs)){
+   if(typeof hashes?.[field]!=='string'||!/^[a-f0-9]{64}$/.test(hashes[field]))return false;
+   const bytes=new TextEncoder().encode(value);
+   const result=await globalThis.crypto.subtle.digest('SHA-256',bytes);
+   if(Array.from(new Uint8Array(result),b=>b.toString(16).padStart(2,'0')).join('')!==hashes[field])return false;
+  }
+  return generatedRecovery(tx)&&tx.generated_rollback.script===script;
+ }catch{return false}
+}

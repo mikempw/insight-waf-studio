@@ -1,4 +1,4 @@
-import {generatedRecovery} from './rollback-evidence.mjs';
+import {generatedRecovery,boundRecovery} from './rollback-evidence.mjs';
 import {documentOf} from './document.mjs';
 const sample="#TMSH-VERSION: 17.5.1.6\nsys global-settings {\n    hostname lab.example.invalid\n}\nnet vlan /Common/frontend {\n    tag 101\n}\nltm profile http /Common/shop-http {\n    defaults-from /Common/http\n}\nltm node /Common/app01 {\n    address 192.0.2.11\n}\nltm pool /Common/blue {\n    members {\n        /Common/app01:8080 { address 192.0.2.11 }\n    }\n    monitor /Common/tcp\n}\nltm virtual /Common/shop {\n    destination /Common/198.51.100.10:443\n    ip-protocol tcp\n    pool /Common/blue\n    profiles {\n        /Common/tcp { }\n        /Common/shop-http { }\n    }\n    persist none\n    source-address-translation { type automap }\n}\n",batch="create /cli transaction\ncreate ltm node /Common/app02 address 192.0.2.12\ncreate ltm pool /Common/green monitor tcp members add {\n    /Common/app02:8080 { address 192.0.2.12 }\n}\nmodify ltm virtual /Common/shop pool /Common/green\nsubmit /cli transaction validate-only\n";
 const policyText=doc=>doc.root===doc.policy?'{"policy":'+doc.raw.replace(/^\uFEFF/,'')+'}':doc.raw.replace(/^\uFEFF/,'');
@@ -123,7 +123,10 @@ export function verification({$,work,api,secured,host,download}){
       if(!!base!==!!commands.value.trim())throw Error('Load a configuration and enter the full TMSH batch, or clear both to check only your policy.');
       if(!base&&!doc)throw Error('Load a configuration and batch, or open a JSON policy in Studio.');
       mark('vState','Checking locally…');
-      const tx=base?await inspect(7,base,commands.value,snapshot?.version):null;
+      const originalBase=base,proposal=commands.value;
+      const tx=base?await inspect(7,originalBase,proposal,snapshot?.version):null;
+      if(generatedRecovery(tx)&&!await boundRecovery(tx,originalBase,proposal))
+        throw Error('Rollback evidence does not match this configuration, change and inverse. Use localhost or HTTPS and rerun verification.');
       let waf=null,recovery=null;
       if(doc){
         const a=policyText(original),b=policyText(doc);
@@ -135,6 +138,7 @@ export function verification({$,work,api,secured,host,download}){
         recovery=await inspect(5,b,policyText(copy));
       }
       if(token!==generation)return;
+      if(base!==originalBase||commands.value!==proposal)throw Error('The inputs changed. Rerun verification.');
       report={tx,waf,recovery,device:null};
       if(planView&&staged?.batch===commands.value)staged.result=report;
       render(report);pane('vReview');

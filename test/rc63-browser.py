@@ -30,7 +30,7 @@ with sync_playwright() as pw:
     page.route("**/*", route)
     page.goto("http://localhost/")
     print(page.evaluate(r"""async ({rows,cleanup})=>{
-      const {generatedRecovery}=await import('/rollback-evidence.mjs');
+      const {generatedRecovery,boundRecovery}=await import('/rollback-evidence.mjs');
       const worker=new Worker('/worker.js');
       let reviewed=0,empty=0;
       try{
@@ -49,6 +49,8 @@ with sync_playwright() as pw:
               throw Error(id+'/'+stage+' cleanup misclassified');
             empty++;
           }else{
+            const base='#TMSH-VERSION: 17.5.1.6\nsys global-settings { hostname lab.example.invalid }\n';
+            if(!await boundRecovery(r,base,commands.join('\n'))||await boundRecovery(r,base,commands.join('\n')+' '))throw Error(id+'/'+stage+' byte binding failed');
             if(!generatedRecovery(r)||r.generated_rollback.script!==(undo?undo.join('\n')+'\n':cleanup)||
              !r.generated_rollback.matches_baseline||(undo?!['REVIEW','READY_FOR_REVIEW'].includes(r.change_report.decision):r.change_report.decision!=='REVIEW'))
               throw Error(id+'/'+stage+' recovery mismatch');
