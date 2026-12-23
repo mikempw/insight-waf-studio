@@ -7,6 +7,7 @@ import {lstatSync,readFileSync,realpathSync} from 'node:fs';
 import {createHash,randomUUID} from 'node:crypto';
 import {spawnSync} from 'node:child_process';
 import assert from 'node:assert/strict';
+import {assessRequalification} from '../lib/requalification.mjs';
 import {incidentReview} from '../lib/incident-review.mjs';
 import {lockScript} from './rc59-pair.mjs';
 import {labJournal} from './rc57-authority.mjs';
@@ -82,7 +83,7 @@ function inspect(host,socket,script){
  return result.stdout.trim();
 }
 
-export function review(host,pins,sockets,anchor,trial,previous){
+export function review(host,pins,sockets,anchor,trial,previous,requalify=false,serverAuthority){
  const base=userInfo().homedir+'/.local/state/insight-studio/rc57-incidents/';
  const manifest=privateFile(base+'expectations.json');
  assert.ok(digest(anchor)&&sha(manifest)===anchor);
@@ -142,6 +143,13 @@ qm config ${t.id} --current | awk '/^name: /{print $2} /^net0: /{split($2,a,/[=,
   started,finished,matchedDevices:2,unchanged:true,configuredObjects:0,runtimeObjects:0,
   quarantines:2,historicalRecoveryVerified:false,exclusiveWriterProven:false,
   reentryAuthorized:false,deploymentEnabled:false};
+ if(requalify){
+  assert.equal(historical,true);
+  const assessment=assessRequalification(current,{observation,anchor,incident,observations,previous},serverAuthority);
+  assert.ok(assessment.quarantines===2&&!assessment.reentryAuthorized&&!assessment.deploymentEnabled);
+  if(!serverAuthority)assert.equal(assessment.status,'HOLD');
+  return {...observation,historicalBaselineMatched:true,source:'rc58',assessment};
+ }
  return {...observation,decision:incidentReview(observation),
   ...(historical?{historicalBaselineMatched:true,source:'rc58'}:{})};
 }

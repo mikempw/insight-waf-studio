@@ -11,6 +11,7 @@ import {qualify} from './ve-qualification.mjs';
 const [account,host,pins,confirm]=process.argv.slice(2);
 const observe='Observe fixed synthetic verify-merge outcomes on a standalone baseline.';
 const scopes=[
+ ['review-rc64','review_rc64','Read-only same-pair qualification review. Grants no device authority.','review64'],
  ['services-rc63','services_rc63','Validate and discard IPv4 and IPv6 HTTP and TLS priority service batches.','services63'],
  ['baseline-rc61','baseline_rc61','Compare both reserved VEs with the historical configuration and journal.','baseline61'],
  ['prefix-rc60','prefix_rc60','Validate and discard fixed network, HTTP and TLS prefixes with their inverses.','prefix60'],
@@ -103,10 +104,13 @@ async function probe(){
  const args=['-T','-F','/dev/null','-oGlobalKnownHostsFile=/dev/null','-oStrictHostKeyChecking=yes','-oUpdateHostKeys=no',
   '-oUserKnownHostsFile='+pins,'-oNumberOfPasswordPrompts=1','-oPreferredAuthentications=keyboard-interactive',
   '--',account+'@'+host];
- if(operation==='baseline61'){
+ if(operation==='baseline61'||operation==='review64'){
    if(process.argv.length!==10||account!=='root')throw Error();
-   const previous=JSON.parse(readFileSync(new URL('./rc58-live.json',import.meta.url),'utf8'));
-   return (await import('./rc58-review.mjs')).review(host,pins,process.argv.slice(6,9),process.argv[9],undefined,previous);
+   const raw=readFileSync(new URL('./rc58-live.json',import.meta.url),'utf8').replaceAll('\r\n','\n');
+   if((await import('node:crypto')).createHash('sha256').update(raw).digest('hex')!==
+    '6c00b625c01b8715370e1d2d8753e4f9917235a5b755365ae8f0bd17efa06739')throw Error();
+   const previous=JSON.parse(raw);
+   return (await import('./rc58-review.mjs')).review(host,pins,process.argv.slice(6,9),process.argv[9],undefined,previous,operation==='review64');
  }
  if(operation==='review58'||operation==='contention59'){
    if(process.argv.length!==10||account!=='root')throw Error();
