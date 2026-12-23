@@ -1,6 +1,8 @@
-# Release checks for Studio 1.0.0-rc.78
+# Release checks for Studio 1.0.0-rc.79
 
-[RC.78 wizard walkthrough](test/rc78-walkthrough.py) checks the shipped WebAssembly engine with synthetic configurations on desktop and mobile. Use STUDIO_WIZARD_LOCAL=1 for a GET-only walkthrough of the installed localhost app. The standalone test uses local assets by default. The trusted VE mock is separate from appliance results.
+[RC.79](RC79.md) adds file-free checks for nine typed operations, transport deadlines and an optional local incident count. [Browser cases](test/rc79-rules.py) use the installed application. [Worker tests](test/rc79-rules.test.mjs) exercise dependency ordering and rollback with synthetic objects.
+
+[Wizard walkthrough](test/rc78-walkthrough.py) checks the shipped WebAssembly engine with synthetic configurations on desktop and mobile. Use STUDIO_WIZARD_LOCAL=1 for a GET-only walkthrough of the installed localhost app. The standalone test uses local assets by default. The trusted VE mock is separate from appliance results.
 
 [RC.77 local qualification](RC77.md) covers transaction evidence, session revocation, HA traffic and the remaining production holds. The local app stays in preview mode.
 

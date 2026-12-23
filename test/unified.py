@@ -35,8 +35,8 @@ with tempfile.TemporaryDirectory() as tmp,sync_playwright() as pw:
   field('Virtual server','/Common/shop');field('New default pool','/Common/green')
   flow('Add to change plan');flow('Continue to dry run');flow('Choose targets');flow('Repository');flow('Review plan')
   assert p.inner_text('#flowContent > pre')=='modify ltm virtual /Common/shop pool /Common/green'
-  assert p.is_visible('#planFile')
-  flow('Verify offline');assert 'Choose bigip.conf' in p.inner_text('#flowError')
+  assert not p.is_visible('#planFile')
+  flow('Verify offline');p.wait_for_selector('#ruleReport');assert 'Offline rules passed' in p.inner_text('#ruleReport')
   flow('Edit modules')
   p.locator('#flowContent button').filter(has_text='APM ·').first.click()
   field('Object or service','/Common/access');field('Desired change','Update profile')

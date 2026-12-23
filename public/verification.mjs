@@ -1,3 +1,4 @@
+import {ruleBatch,ruleModel,ruleResult} from './change-wizard.mjs';
 import {generatedRecovery,boundRecovery} from './rollback-evidence.mjs';
 import {documentOf} from './document.mjs';
 const sample="#TMSH-VERSION: 17.5.1.6\nsys global-settings {\n    hostname lab.example.invalid\n}\nnet vlan /Common/frontend {\n    tag 101\n}\nltm profile http /Common/shop-http {\n    defaults-from /Common/http\n}\nltm node /Common/app01 {\n    address 192.0.2.11\n}\nltm pool /Common/blue {\n    members {\n        /Common/app01:8080 { address 192.0.2.11 }\n    }\n    monitor /Common/tcp\n}\nltm virtual /Common/shop {\n    destination /Common/198.51.100.10:443\n    ip-protocol tcp\n    pool /Common/blue\n    profiles {\n        /Common/tcp { }\n        /Common/shop-http { }\n    }\n    persist none\n    source-address-translation { type automap }\n}\n",batch="create /cli transaction\ncreate ltm node /Common/app02 address 192.0.2.12\ncreate ltm pool /Common/green monitor tcp members add {\n    /Common/app02:8080 { address 192.0.2.12 }\n}\nmodify ltm virtual /Common/shop pool /Common/green\nsubmit /cli transaction validate-only\n";
@@ -116,6 +117,26 @@ export function verification({$,work,api,secured,host,download}){
     $('vSave').disabled=false;
   }
   async function run(){
+    if(!base&&commands.value.trim()&&!planView&&!state().doc){
+      invalidate();const token=generation;lock(true);
+      try{
+        const changes=ruleBatch(commands.value);
+        const original=ruleModel(changes);
+        mark('vState','Checking offline');
+        const {tx}=await checkPlan(new File([original],'temporary-model.conf'),commands.value);
+        if(token!==generation)return;
+        const {passed,findings}=ruleResult(tx,changes.length);
+        mark('vState',passed?'Offline rules passed':'Check findings',passed?'good':'review');
+        mark('vTx',passed?'Model passed':'Unverified');
+        mark('vBack','Device unknown');mark('vRisk','Model only');
+        item('Temporary model','Studio assumed existing dependencies and starting values. Add a configuration for device-specific rollback. No device was contacted.');
+        for(const message of findings)item('Review',message);
+        item('Assumed configuration',original);pane('vReview');
+      }catch(e){
+        if(token===generation){pane('vConfig');mark('vState','Check inputs','bad');text('vInputError',e.message)}
+      }finally{lock(false)}
+      return;
+    }
     const missing=!base&&!commands.value.trim()&&!planView&&!state().doc?'Choose a configuration and enter the proposed commands, or select Try example.':
       (!base&&commands.value.trim())?'Choose the original bigip.conf file. Your proposed commands are already here.':
       base&&!commands.value.trim()?'Enter the proposed TMSH commands.':'';

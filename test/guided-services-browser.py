@@ -70,8 +70,9 @@ with sync_playwright() as pw:
         click("Review change")
         expect(flow.get_by_role("button",name="Review rollback")).to_have_count(0)
         click("Verify offline")
-        expect(p.locator("#planFile")).to_be_focused()
-        expect(p.locator("#flowError")).to_contain_text("Choose bigip.conf")
+        expect(flow.locator("#ruleReport")).to_contain_text("Offline rules passed")
+        expect(flow.get_by_role("button",name="Save rollback commands")).to_have_count(0)
+        expect(flow.locator("#planFile")).to_be_hidden()
         expect(p.locator("#verifyDialog")).not_to_be_visible()
         expect(flow.locator("details pre").first).to_have_text("modify ltm node /Common/app connection-limit 50")
         p.set_input_files("#planFile",{"name":"bigip.conf","mimeType":"text/plain",

@@ -1,10 +1,12 @@
-# Insight BIG-IP Studio RC.78
+# Insight BIG-IP Studio RC.79
 
 ## Choose a task
 
 Select **Start guided setup** to plan a TCP service with optional client TLS, create a VLAN and self IP, switch a virtual server's pool, replace a pool monitor or change a node connection limit. Short names use /Common. An application creates one node, a single-member pool and a virtual server. Confirm routing, redundancy and monitoring separately. Network setup leaves the VLAN unassigned to interfaces and sets port lockdown to Allow None.
 
-On **Verify**, choose the original bigip.conf from the device you intend to change. The wizard has already prepared the commands. Select **Verify offline**. Studio reads the configuration in this browser tab, checks the full batch and replays the inverse. When the model restores the original objects, review and save the rollback commands. Risk findings may still block simulation approval. Correct the indicated objects or provide a more complete configuration and verify again.
+Select **Verify offline** to check supported commands immediately. Studio builds temporary objects for dependencies, runs the exact batch in the bundled Rust model and checks the reverse change. Review the assumed starting configuration and any warnings. **Finish offline check** closes the wizard without deploying anything.
+
+For a rollback tied to a real configuration, expand **Optional configuration file for rollback**, choose the original bigip.conf and verify again. Studio checks this file in the browser. Only a successful replay against that file can produce its downloadable rollback. The rule check alone cannot confirm the device's current objects or authorize deployment.
 
 To learn the flow without a device export, select **Try a sample change** on the first screen. Use **Review change**, **Verify offline**, **Approval** and **Approve simulation** to see the sample node change and its rollback. A simulation does not deploy anything. Use **Clear plan** before entering real data.
 

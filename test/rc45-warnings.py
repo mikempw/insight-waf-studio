@@ -54,7 +54,7 @@ with sync_playwright() as pw:
         page.evaluate("data=>{window.fixture=data}", dict(tx=report, device=native))
         button("Back").click()
         button("Review plan").click()
-        expect(flow.locator("#planFile")).to_be_visible()
+        expect(flow.locator("#planFile")).to_be_hidden()
         recovered = report is tx
         expect(button("Review rollback")).to_have_count(int(recovered))
         expect(button("Verify offline")).to_have_count(int(not recovered))
