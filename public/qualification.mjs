@@ -204,7 +204,29 @@ function journalRecovery(reviews){
  guide.append(label,
   element('p','This guide does not change settings or check live systems. Restoring a journal cannot recover lost keys, clear existing holds or enable device writes.'),
   instructions);
- return [actions,guide];
+ const incidents=element('section','');
+ incidents.id='incidentReviewGuide';
+ incidents.hidden=true;
+ incidents.setAttribute('aria-label','Sandbox incident review');
+ const inspect=element('button','Review sandbox holds');
+ inspect.type='button';
+ inspect.setAttribute('aria-controls',incidents.id);
+ inspect.setAttribute('aria-expanded','false');
+ inspect.onclick=()=>{
+  incidents.hidden=!incidents.hidden;
+  inspect.setAttribute('aria-expanded',String(!incidents.hidden));
+ };
+ actions.append(inspect);
+ incidents.append(
+  element('h4','1. Check the original controller'),
+  element('p','Run this read-only check from the Studio folder in Linux or WSL. The browser has no access to the controller journal.'),
+  element('code','node scripts/rc88-incidents.mjs check'),
+  element('h4','2. Confirm who can change the pair'),
+  element('p','SAMPLED_AND_RELEASED means Studio obtained its local lock during the check. Other tools and administrators can still reach the VEs. If management access is unconfirmed, stop and check the installed approval service and external controls.'),
+  element('h4','3. Reconcile both incident records'),
+  element('p','NOT_CHECKED means Studio could not compare the signed archive. Check both stores before retrying any interrupted decision. RETIRED_UNVERIFIED preserves the history and both holds.'),
+  element('p','A fresh review and a supervised change and restore test are still required. This screen cannot authorize a deployment.'));
+ return [actions,guide,incidents];
 }
 
 export function dashboard(root,data){
