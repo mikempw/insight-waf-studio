@@ -19,7 +19,7 @@ function restart(t,pinned=true){
  const a=openJournal(db,{clock,...(pinned?authority:{})});
  const scope=a.approve(plan,'peer',110);
  a.begin(plan);a.record(scope,'APPLYING');a.close();
- const b=openJournal(db,{clock,...fixtures()});
+ const b=openJournal(db,{clock,...fixtures(),readFence:()=>authority.readFence()});
  t.after(()=>{b.close();rmSync(dir,{recursive:true,force:true})});
  now=120;
  b.record(scope,'QUARANTINED');
@@ -29,6 +29,7 @@ function restart(t,pinned=true){
   challenge:b.recoveryChallenge(scope)?.challenge,started:125,finished:140,
   ownerFenced:true,exclusive:true,first:{...view,at:125},last:{...view,at:140},
   service:{servicePlan:plan.servicePlan,at:130,status:'PASS',required:16,passed:16,failedAttempts:0}};
+ observation.fence=authority.issueFence(observation,120);
  now=150;
  return {journal:b,authority,scope,observation,set:n=>now=n};
 }
@@ -62,6 +63,8 @@ test('even signed observations cannot override drift, health, stale time or miss
   x=>x.first.running=plan.expected,x=>x.last.profile=plan.postProfile,x=>x.last.active=false,
   x=>x.last.ha='In Sync',x=>x.first.ready=false,x=>x.first.settled=false,x=>x.first.build='different',
   x=>x.challenge='other',x=>x.target='other',x=>x.scope='other',x=>x.adapter='other',
+  x=>delete x.fence,x=>x.fence.expires++,x=>x.fence.signature='a'.repeat(128),
+  x=>x.fence.epoch='c'.repeat(64),x=>x.first.standby=true,x=>x.service.failures=1,
   x=>x.ownerFenced=false,x=>x.exclusive=false,x=>x.service.failedAttempts++,
   x=>x.service.passed--,x=>x.service.servicePlan='other',x=>x.service.at=122,
   x=>x.first.at=x.started=119,x=>x.last.at=x.finished=146]){
@@ -98,4 +101,15 @@ test('a pending request cannot outlive a recovery boundary across case aliases',
  j.approve(p,'peer',600,155);
  assert.throws(()=>j.begin(p,125),/New assessment/);
  assert.equal(j.begin(p,155),id);
+});
+
+test('lease revocation before commit rolls back every recovery record',t=>{
+ const {journal:j,authority:a,observation:o,scope}=restart(t);
+ const active=a.readFence();
+ let calls=0;
+ a.readFence=()=>++calls===1?active:{...active,activeEpoch:'e'.repeat(64)};
+ assert.throws(()=>j.reconcile(plan,a.attest(o,'peer',145)));
+ assert.equal(calls,2);
+ assert.equal(j.history(scope).at(-1).event,'QUARANTINED');
+ assert.equal(j.recoveryChallenge(scope).challenge,o.challenge);
 });

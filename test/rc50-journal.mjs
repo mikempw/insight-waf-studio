@@ -135,6 +135,7 @@ async function exercise(args,clientArgs,site,dir,scenario,group){
  const recovery=reconcile?await import('./rc56-recovery.mjs'):null;
  const db=labJournal();
  const authority=attendedAuthority();
+ if(reconcile)assert.ok(authority.readFence&&authority.issueFence,'Independent recovery coordinator required');
  const journal=openJournal(db,authority);
  const target=sha(args.at(-1).split('@').at(-1)),program=script(site);
  const reservation='/tmp/studio-rc50-'+target;
