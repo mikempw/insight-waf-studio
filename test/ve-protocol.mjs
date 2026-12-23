@@ -15,6 +15,7 @@ const scopes=[
  ['disposition-rc65','disposition_rc65','Inspect the reserved pair and record an independently signed historical disposition only. No unlock.','disposition65'],
  ['review-rc64','review_rc64','Read-only same-pair qualification review. Grants no device authority.','review64'],
  ['updates-rc74','updates_rc74','Read paired inventory and redacted software update log signals.','updates74'],
+ ['pair-rc88','pair_rc88','Validate and discard fixed pool change and recovery batches on the original two VEs. No commit or reentry.','pair88'],
  ['drift-rc73','drift_rc73','Compare both archived running digests and diagnose software update status drift.','drift73'],
  // Reuse the fixed verify-merge inspection path and its journal lock.
  ['merge-rc87-asm','merge_rc87_asm',observe,'merge82','rc87-asm'],
@@ -121,6 +122,11 @@ async function probe(){
  const args=['-T','-F','/dev/null','-oGlobalKnownHostsFile=/dev/null','-oStrictHostKeyChecking=yes','-oUpdateHostKeys=no',
   '-oUserKnownHostsFile='+pins,'-oNumberOfPasswordPrompts=1','-oPreferredAuthentications=keyboard-interactive',
   '--',account+'@'+host];
+ if(operation==='pair88'){
+   if(process.argv.length!==10||account!=='root')throw Error();
+   const {pairTrial88}=await import('./rc88-trial.mjs');
+   return pairTrial88(host,pins,process.argv.slice(6,9),process.argv[9],args,script);
+ }
  if(operation==='drift73'||operation==='updates74'){
    if(process.argv.length!==10||account!=='root')throw Error();
    return (await import('./rc58-review.mjs')).reviewDrift(host,pins,process.argv.slice(6,9),process.argv[9],operation);

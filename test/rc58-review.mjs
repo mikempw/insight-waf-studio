@@ -88,6 +88,12 @@ function inspect(host,socket,script){
 export function review(host,pins,sockets,anchor,trial,previous,requalify=false,serverAuthority){
  return inspectPair(host,pins,sockets,anchor,trial,previous,requalify,serverAuthority,false);
 }
+// The caller supplies the fixed comparison implementation from the RC.88
+// test controller. Private samples never go to the MCP result.
+export function reviewPair(host,pins,sockets,anchor,compare){
+ assert.equal(typeof compare,'function');
+ return inspectPair(host,pins,sockets,anchor,undefined,undefined,false,undefined,compare);
+}
 export function reviewDrift(host,pins,sockets,anchor,mode='drift73'){
  assert.ok(['drift73','updates74'].includes(mode));
  return inspectPair(host,pins,sockets,anchor,undefined,undefined,false,undefined,mode);
@@ -134,7 +140,7 @@ qm config ${t.id} --current | awk '/^name: /{print $2} /^net0: /{split($2,a,/[=,
   return trial((i,owner,verb)=>inspect(targets[i].host,sockets[i],lockScript(targets[i].mac,owner,verb)),
     ()=>review(host,pins,sockets,anchor));
  }
- const updates=diagnostic==='updates74';
+ const updates=diagnostic==='updates74'||typeof diagnostic==='function';
  const script=['../offline/src/probe.sh','rc58-baseline.sh',...(diagnostic?['rc73-drift.sh']:[]),...(updates?['rc74-signals.sh']:[])].map(f=>
    readFileSync(new URL(f,import.meta.url),'utf8').replaceAll('\r\n','\n')).join('\n');
  const capture=phase=>targets.map((t,i)=>inspect(t.host,sockets[i],'set -- '+phase+'\n'+script));
@@ -157,6 +163,8 @@ qm config ${t.id} --current | awk '/^name: /{print $2} /^net0: /{split($2,a,/[=,
    return sha(fields.join(' '));
   });
   compareHistory(JSON.parse(raw),anchor,incident,archived);
+  if(typeof diagnostic==='function')return diagnostic({challenge,started,finished:Date.now(),anchor,
+   incident,targets,mapping,first,runtime,last,previous:JSON.parse(raw)});
   const elapsed=Date.now()-started;
   assert.ok(elapsed>0&&elapsed<60000);
   const report=driftReport(observations);

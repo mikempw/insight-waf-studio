@@ -72,7 +72,7 @@ echo UNCHANGED
 `;
 }
 
-export async function prefixes(args,probe,service=false){
+export async function prefixes(args,probe,service=false,binding){
  const expected=fixedBatches(service);
  const child=spawn('/usr/bin/ssh',[...args,'/bin/bash -c '+quote(prefixScript(probe,service))],
   {stdio:['pipe','pipe','ignore'],timeout:service?360000:240000});
@@ -81,10 +81,13 @@ export async function prefixes(args,probe,service=false){
  const lines=createInterface({input:child.stdout})[Symbol.asyncIterator]();
  const next=async()=>(await lines.next()).value;
  try{
-  const match=/^PTY 17\.5\.1\.6 0\.0\.25 nominal Standalone [a-f0-9]{64} ([a-f0-9]{64}) [a-f0-9]{64}$/.exec(await next());
+  const initial=await next();
+  const match=/^PTY 17\.5\.1\.6 0\.0\.25 nominal Standalone [a-f0-9]{64} ([a-f0-9]{64}) [a-f0-9]{64}$/.exec(initial);
   assert.ok(match);
   const modules=await next();
   assert.match(modules,/^(asm|apm),ltm$/);
+  if(binding&&!(modules===binding.modules&&initial==='PTY '+binding.snapshot))
+   throw Error('Device state changed before validation');
   const input=await next();
   assert.ok(input?.length<=4096);
   const base=Buffer.from(input,'base64');
