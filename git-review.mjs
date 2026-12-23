@@ -28,7 +28,10 @@ export function requestFor({provider,url,branch},head,digest){
  }
  throw Error('No supported review API for this URL. Use the published branch.');
 }
-export async function openReview(settings,{head,digest},env=process.env,send=fetch){
+export async function openReview(settings,{head,digest,base,id:commit},env=process.env,send=fetch){
+ const full=x=>typeof x==='string'&&/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/.test(x);
+ if(!full(base)||!full(commit)||base.length!==commit.length||base===commit)
+   throw Error('Expected exact base and receipt commit IDs.');
  const {api,body,id}=requestFor(settings,head,digest);
  if(new URL(api).origin!==env.STUDIO_REVIEW_API_ORIGIN||!env.STUDIO_REVIEW_TOKEN||
     !/^[!-~]+$/.test(env.STUDIO_REVIEW_TOKEN))throw Error('A pinned API origin and external bearer credential are required.');
@@ -37,5 +40,24 @@ export async function openReview(settings,{head,digest},env=process.env,send=fet
  if(response.status!==201)throw Error('Review creation unconfirmed. Inspect the provider before retrying.');
  const record=await response.json();
  if(!Number.isSafeInteger(record[id])||record[id]<1)throw Error('Unexpected review response. Inspect the provider before retrying.');
- return {provider:settings.provider,reviewId:record[id],head,digest,deploymentEnabled:false};
+   const mismatch=()=>{throw Error('Provider review refs changed or unconfirmed. Inspect the provider before retrying.')};
+   switch(settings.provider){
+    case 'GitHub':case 'GitHub Enterprise':
+     if(record.head?.ref!==head||record.head?.sha!==commit||
+        record.base?.ref!==settings.branch||record.base?.sha!==base)mismatch();
+     break;
+    case 'GitLab':
+     if(record.source_branch!==head||record.target_branch!==settings.branch||record.sha!==commit)mismatch();
+     break;
+    case 'Azure DevOps':
+     if(record.sourceRefName!=='refs/heads/'+head||record.targetRefName!=='refs/heads/'+settings.branch||
+        record.lastMergeSourceCommit?.commitId!==commit||record.lastMergeTargetCommit?.commitId!==base)mismatch();
+     break;
+    case 'Bitbucket':
+     if(record.source?.branch?.name!==head||record.destination?.branch?.name!==settings.branch||
+        record.source?.commit?.hash!==commit||record.destination?.commit?.hash!==base)mismatch();
+     break;
+    default:mismatch();
+   }
+ return {provider:settings.provider,reviewId:record[id],head,digest,base,id:commit,deploymentEnabled:false};
 }
