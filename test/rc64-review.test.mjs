@@ -1,3 +1,4 @@
+import {reviewAuthority} from '../lib/disposition-broker.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {generateKeyPairSync,createHash,sign,randomUUID} from 'node:crypto';
@@ -8,8 +9,8 @@ import {guardedOperation} from './rc59-controller.mjs';
 const hash=x=>createHash('sha256').update(JSON.stringify(x)).digest('hex');
 const signature=(key,text)=>sign(null,Buffer.from(text),key.privateKey).toString('hex');
 
-function trial(t){
- const {db,path,archive,save}=setup(t);
+function trial(t,reviewedAt=1540,reusePins=false){
+ const {db,path,archive,save,syntheticSigners}=setup(t);
  const anchor=hash('inventory'),incident=archive.trust.journalDigest,observations=[hash('a'),hash('b')];
  const sample=(started,finished)=>{
   const challenge=randomUUID();
@@ -18,7 +19,9 @@ function trial(t){
  };
  const previous=sample(300,400),observation=sample(1400,1500);
  const context={anchor,incident,previous,observation,observations};
- const [observer,reviewer,coordinator]=Array.from({length:3},()=>generateKeyPairSync('ed25519'));
+ const coordinator=generateKeyPairSync('ed25519');
+ const {observer,reviewer}=reusePins?syntheticSigners:{
+  observer:generateKeyPairSync('ed25519'),reviewer:generateKeyPairSync('ed25519')};
  const trust={epoch:hash('new epoch'),controller:hash('process'),adapter:hash('build'),
   since:1300,expires:1900,challenge:observation.challenge,evidence:observation.evidence,
   inventory:anchor,journalDigest:incident,previousEvidence:previous.evidence,
@@ -27,12 +30,12 @@ function trial(t){
  const msg=reviewMessage(context,archive,trust,1550);
  const grant=signature(coordinator,msg);
  const body=JSON.stringify(['rc64/observe',hash(msg),grant]);
- const witness=signature(observer,body),reviewedAt=1540;
+ const witness=signature(observer,body);
  const review=signature(reviewer,JSON.stringify(['rc64/review',hash(body),witness,reviewedAt,'REVIEW_ONLY']));
  const proof={grant,witness,reviewedAt,review};
  const assess=(overrides={})=>assessRequalification(path,context,{
   archive,proof,readTrust:()=>trust,clock:()=>1550,...overrides});
- return {db,path,save,assess,trust,proof,context,msg};
+ return {db,path,save,assess,trust,proof,context,msg,archive};
 }
 
 test('historical disposition and fresh approval are independent and retain both locks',async t=>{
@@ -108,4 +111,56 @@ test('the authority broker only receives the fixed message under an active verif
  assert.deepEqual(messages,[msg]);
  assert.equal(assess({...broker,clock:(()=>{const times=[1550,2000];return ()=>times.shift()})()}).status,'HOLD');
  assert.equal(assess({...broker,collectProof:()=>{throw Error('disconnected')}}).status,'HOLD');
+});
+
+test('broker review may finish after the request only under unchanged current authority',t=>{
+ const {assess,save,trust,proof,msg}=trial(t,1600);
+ save();
+ function collect(times,patch={}){
+  let message,reads=0;
+  const result=assess({proof:undefined,clock:()=>times.shift(),
+   readTrust:()=>++reads===2?{...trust,...patch}:trust,
+   collectProof:input=>{message=input;return proof}});
+  return {result,message};
+ }
+ const success=collect([1550,1555,1610,1611,1612]);
+ assert.equal(success.message,msg);
+ assert.equal(success.result.status,'READY_FOR_INDEPENDENT_REVIEW');
+ assert.equal(success.result.deploymentEnabled,false);
+ assert.equal(success.result.reentryAuthorized,false);
+ for(const times of [[1550,1555,1599,1611,1612],[1550,1555,1900,1901,1902],
+  [1550,1620,1610,1621,1622],[1550,1555,1610,1609,1612]]){
+  assert.equal(collect(times).result.status,'HOLD');
+ }
+ for(const patch of [{exclusive:false},{epoch:hash('replaced')},{adapter:hash('other')}]){
+  assert.equal(collect([1550,1555,1610,1611,1612],patch).result.status,'HOLD');
+ }
+ const stale=collect([1550,1900]);
+ assert.equal(stale.message,undefined);
+ assert.equal(stale.result.status,'HOLD');
+});
+
+test('review broker binds a retrieved receipt to the current process and adapter',t=>{
+ const {path,save,context,proof,trust,msg,archive}=trial(t,1540,true);
+ save();
+ const {controller,adapter,epoch,since,expires,exclusive,formerOwnersFenced,independentCustody}=trust;
+ const policy={pair:archive.trust.pair,inventory:context.anchor,journalDigest:context.incident};
+ const keys={...archive.trust,coordinator:trust.coordinator};
+ const {request,recordedAt}=archive;
+ // The archived keys and prospective keys must be consistent with the trusted inventory.
+ const exchange=(action,data)=>{
+  if(action==='retrieve')return {policy,request,recordedAt};
+  if(action==='window')return {epoch,since,expires,exclusive,formerOwnersFenced,independentCustody};
+  if(action==='review'&&data.message===msg)return proof;
+  throw Error('unexpected authority call');
+ };
+ const authority=reviewAuthority({policy,keys,exchange},context,controller,adapter);
+ assert.deepEqual(authority.archive.request,request);
+ assert.equal(authority.readTrust().controller,controller);
+ assert.equal(authority.readTrust().adapter,adapter);
+ assert.throws(()=>reviewAuthority({policy,keys,exchange:()=>({request,recordedAt,policy:{...policy,inventory:'new'}})},context,controller,adapter));
+ assert.throws(()=>reviewAuthority({policy,keys,exchange},context,controller,'unknown'));
+ assert.equal(assessRequalification(path,context,{...authority,clock:()=>1550}).status,'READY_FOR_INDEPENDENT_REVIEW');
+ const changed=reviewAuthority({policy,keys,exchange},context,controller,hash('changed'));
+ assert.equal(assessRequalification(path,context,{...changed,clock:()=>1550}).status,'HOLD');
 });

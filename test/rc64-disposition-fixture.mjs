@@ -48,5 +48,5 @@ export function setup(t){
  request.signature=signature(disposition,retirementPayload(db,request,trust,750));
  const archive={trust,request,recordedAt:750};
  const save=()=>recordRetirement(db,request,()=>trust,()=>750);
- return {db,path,archive,save};
+ return {db,path,archive,save,syntheticSigners:{observer,reviewer}};
 }

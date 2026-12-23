@@ -11,6 +11,8 @@ import {qualify} from './ve-qualification.mjs';
 const [account,host,pins,confirm]=process.argv.slice(2);
 const observe='Observe fixed synthetic verify-merge outcomes on a standalone baseline.';
 const scopes=[
+ ['review-rc65','review_rc65','Inspect the original pair and verify authority availability. Never authorizes a write.','review65'],
+ ['disposition-rc65','disposition_rc65','Inspect the reserved pair and record an independently signed historical disposition only. No unlock.','disposition65'],
  ['review-rc64','review_rc64','Read-only same-pair qualification review. Grants no device authority.','review64'],
  ['services-rc63','services_rc63','Validate and discard IPv4 and IPv6 HTTP and TLS priority service batches.','services63'],
  ['baseline-rc61','baseline_rc61','Compare both reserved VEs with the historical configuration and journal.','baseline61'],
@@ -104,13 +106,31 @@ async function probe(){
  const args=['-T','-F','/dev/null','-oGlobalKnownHostsFile=/dev/null','-oStrictHostKeyChecking=yes','-oUpdateHostKeys=no',
   '-oUserKnownHostsFile='+pins,'-oNumberOfPasswordPrompts=1','-oPreferredAuthentications=keyboard-interactive',
   '--',account+'@'+host];
- if(operation==='baseline61'||operation==='review64'){
+ if(['baseline61','review64','disposition65','review65'].includes(operation)){
    if(process.argv.length!==10||account!=='root')throw Error();
    const raw=readFileSync(new URL('./rc58-live.json',import.meta.url),'utf8').replaceAll('\r\n','\n');
    if((await import('node:crypto')).createHash('sha256').update(raw).digest('hex')!==
     '6c00b625c01b8715370e1d2d8753e4f9917235a5b755365ae8f0bd17efa06739')throw Error();
    const previous=JSON.parse(raw);
-   return (await import('./rc58-review.mjs')).review(host,pins,process.argv.slice(6,9),process.argv[9],undefined,previous,operation==='review64');
+   const {review}=await import('./rc58-review.mjs');
+   const pair=[host,pins,process.argv.slice(6,9),process.argv[9],undefined,previous];
+   if(operation==='review65'){
+    const {authorityStatus,installedBroker,reviewAuthority}=await import('../lib/disposition-broker.mjs');
+    const {createHash,randomBytes}=await import('node:crypto');
+    const availability=authorityStatus();
+    const controller=randomBytes(32).toString('hex');
+    const digest=createHash('sha256');
+    for(const file of ['ve-protocol.mjs','rc58-review.mjs','rc59-controller.mjs','rc50-journal.mjs',
+     '../lib/disposition-broker.mjs','../lib/requalification.mjs','../lib/incident-retirement.mjs',
+     '../lib/incident-review.mjs','../lib/execution-journal.mjs','../lib/recovery-proof.mjs']){
+     digest.update(file).update(readFileSync(new URL(file,import.meta.url)));
+    }
+    const adapter=digest.digest('hex');
+    const result=review(...pair,true,availability.policyValidated?
+     context=>reviewAuthority(installedBroker(),context,controller,adapter):undefined);
+    return {...result,availability};
+   }
+   return review(...pair,operation!=='baseline61');
  }
  if(operation==='review58'||operation==='contention59'){
    if(process.argv.length!==10||account!=='root')throw Error();
@@ -230,10 +250,16 @@ for await(const line of createInterface({input:process.stdin})){
  else if(phase===2&&q.method==='tools/call'&&q.params?.name===tool.name&&JSON.stringify(q.params.arguments)==='{}'){
    console.error(new Date().toISOString(),tool.name,'started');
    try{
-     const data=await runLabOperation(operation,probe);
+     const data=operation==='disposition65'?
+       await (await import('./rc65-ceremony.mjs')).collectDisposition(probe,process.argv[9]):
+       await runLabOperation(operation,probe);
      console.error(new Date().toISOString(),tool.name,data.result);
      reply({content:[{type:'text',text:JSON.stringify(data)}],isError:fixture?!data.proposalVerified:!['BATCH','PTY','INSPECTED','OBSERVED'].includes(data.result)});
    }catch(error){
+     if(operation==='disposition65'){
+       reply({isError:true,content:[{type:'text',text:'Disposition unconfirmed. Preserve both holds. Inspect the independent archive and journal before retrying.'}]});
+       break;
+     }
      if(['Lab controller busy or interrupted. No device change attempted.','Pending lab incident. No device change attempted.'].includes(error.message)){
        console.error(new Date().toISOString(),tool.name,'blocked');
        reply({isError:true,content:[{type:'text',text:error.message}]});
