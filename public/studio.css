@@ -504,7 +504,7 @@ main:has(#welcome:not([hidden])) #openReadiness:hover{background:#ffecc2}
 .launchCopy p{margin:0 0 20px;max-width:485px;color:#d0deeb;font-size:15px;line-height:1.55}
 .networkArt{position:absolute;right:1%;top:2%;width:44%;height:96%;z-index:-1}
 #configure{display:inline-flex;align-items:center;gap:22px;background:#8cf1df;color:#092e39;border:0;border-radius:8px;padding:12px 19px;font-weight:700}
-#configure span{font-size:21px;line-height:1}
+#configure span[aria-hidden]{font-size:21px;line-height:1}
 #configure:hover{background:#bbfff3}
 .taskHeading,.supportTools{display:flex;align-items:center;justify-content:space-between;gap:16px}
 .taskHeading{margin:24px 0 14px}
@@ -584,3 +584,30 @@ dialog::backdrop{background:#06193299;backdrop-filter:blur(3px)}
  .guidedMode header button{font-size:12px}
  #flowButtons button{font-size:13px}
 }
+
+/* Task-first change planning */
+#welcome .policyTools{grid-template-columns:repeat(3,minmax(0,1fr))}
+#welcome .policyTools .pick{flex-direction:row;align-items:flex-start;padding:18px}
+#welcome .policyTools .pickArrow{display:none}
+#newNetwork .pickIcon{background:#edefef;color:#42656a}
+#allModules .pickIcon{background:#edeafa;color:#6352a1}
+#flowSteps.guidedSteps{grid-template-columns:repeat(6,1fr)}
+.taskChoices,.simpleFields{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:18px 0}
+.taskChoices button{display:grid;align-content:start;gap:8px;text-align:left;border-radius:12px;padding:21px;background:#f8fbfd;border-color:var(--line)}
+.taskChoices button:hover{background:#ecfaf8;border-color:var(--teal)}
+.taskChoices strong{font-size:17px;letter-spacing:-.3px}
+.taskChoices span{color:#4a6078;font-weight:400;line-height:1.5}
+.taskChoices button:last-child{background:white;border-style:dashed}
+#flowContent .simpleFields label{margin:0;min-width:0}
+#verifyDialog #vScope{background:#e3f5f2;color:#12534d;padding:12px;border-radius:8px}
+@media(max-width:900px){
+ #welcome .policyTools .pick{flex-direction:column}
+ #flowSteps.guidedSteps{grid-template-columns:repeat(3,1fr)}
+}
+@media(max-width:700px){
+ #welcome .policyTools,.taskChoices,.simpleFields{grid-template-columns:1fr}
+ #welcome .policyTools .pick{flex-direction:row;padding:14px}
+ .taskChoices button{padding:14px;gap:4px}
+}
+
+#vBatch:read-only{background:#f3f7fb;color:#274460}

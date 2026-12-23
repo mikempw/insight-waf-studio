@@ -27,7 +27,7 @@ async () => {
  let held=0,modeled=0,handoffs=0;
  for(const [key,,...tasks] of [...catalog,['dos','Discovered','Configuration change']]){
    for(const task of tasks){
-     document.getElementById('configure').click();
+     document.getElementById('allModules').click();
      if(key==='dos'){
        fill(all('textarea')[0],'sys provision dos { level none }');
        press('Read inventory');

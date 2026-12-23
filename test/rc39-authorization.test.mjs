@@ -129,7 +129,7 @@ test('wizard simulation sign-off does not carry over to fresh or missing evidenc
    input.value=value;
    input.oninput();
  };
- $('configure').onclick();
+ $('allModules').onclick();
  content().find(x=>x.className==='moduleGrid').children.find(x=>x.children[0].textContent.startsWith('LTM')).onclick();
  edit('Task','Node connection limit');
  const labels=content().filter(x=>x.tag==='label');

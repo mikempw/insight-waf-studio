@@ -34,7 +34,7 @@ with sync_playwright() as pw:
     flow = page.locator("#changeFlow")
     def button(label):
         return flow.get_by_role("button", name=label, exact=True)
-    page.locator("#configure").click()
+    page.locator("#allModules").click()
     flow.locator(".moduleGrid button").first.click()
     flow.get_by_label("Task").select_option("Node connection limit")
     flow.get_by_label("Node", exact=True).fill("/Common/n")

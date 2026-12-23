@@ -103,6 +103,49 @@ export function compileStep(x){
  }
  return ['modify','ltm',spec[2],x.object,spec[3],x.value].join(' ');
 }
+// Guided forms produce the same typed edits as the module editor. A draft
+// remains local until its owner explicitly hands it to the advanced plan.
+const guides={
+ service:['Publish an application','Create a node, pool and virtual server, with optional client TLS.'],
+ network:['Set up a network','Create a tagged VLAN and a self IP with port lockdown.'],
+ route:['Switch a virtual server pool','Point an existing virtual server at an existing pool.'],
+ monitor:['Change a health monitor','Choose a monitor for an existing pool.'],
+ limit:['Limit node connections','Set the maximum connections for a backend node.']
+};
+function guidedPath(value){
+ assert(typeof value==='string'&&value.trim(),'Enter an object name.');
+ const name=value.trim();
+ return name.startsWith('/')?name:'/Common/'+name;
+}
+export function guidedEdits(kind,data){
+ const rows=[];
+ const add=(module,task,object,value,extra={})=>{
+  const [,label,...tasks]=catalog.find(r=>r[0]===module);
+  const entry={module,label,tasks,task,object,value,...extra};
+  const parent=rows.at(-1);
+  if(parent)entry.requires=parent.module+' / '+parent.task+' / '+parent.object;
+  assert(compileStep(entry),'Unsupported task.');
+  rows.push(entry);
+ };
+ const name=guidedPath(data.name);
+ if(kind==='service'){
+  assert(data.front!==data.backend,'Use different addresses for the virtual server and backend.');
+  assert(['TCP','Client TLS'].includes(data.protocol),'Choose TCP or client TLS.');
+  const secure=data.protocol==='Client TLS';
+  add('ltm','Create node',name+'-node',data.backend);
+  add('ltm','Create pool',name+'-pool',name+'-node',{port:data.backendPort});
+  add(secure?'ssl':'ltm',secure?'Create TLS virtual server':'Create virtual server',
+   name+'-vs',name+'-pool',{address:data.front,port:data.port,...(secure?{profile:guidedPath(data.profile)}:{})});
+ }else if(kind==='network'){
+  add('net','Create tagged VLAN',name,data.tag);
+  add('net','Self IP',name+'-self',name,{address:data.address});
+ }else if(kind==='route')add('ltm','Virtual server pool',name,guidedPath(data.pool));
+ else if(kind==='monitor')add('ltm','Pool monitor',name,guidedPath(data.monitor));
+ else if(kind==='limit')add('ltm','Node connection limit',name,data.limit);
+ else throw Error('Choose a supported task.');
+ return rows;
+}
+
 export function repository(raw){
  if(!raw)return null;
  const fail='Use a credential-free HTTPS repository URL without a query or fragment.';
@@ -231,6 +274,18 @@ export function changeWizard({$,el,work,verifier,download}){
  const stages=['Modules','Configure','Dry run','Targets','Repository','Review','Rollback','Approval','Execution'];
  let strategy=strategies[0],directory='plans',authentication='Credential helper',approval='One reviewer',approved=null;
  let step=0,edits=[],levels=new Map(),current=null,targets='',url='',provider='GitHub',branch='main',model='Offline only';
+ let simple=true,goal='',quick=[],drafts={};
+ function updateLauncher(){
+   const label=$('setupLabel');
+   if(!label)return;
+   const pending=step>0||current||edits.length||Object.keys(drafts).length;
+   label.textContent=pending?'Resume configuration':'Start guided setup';
+ }
+ const choose=kind=>{
+   goal=kind;
+   drafts[kind]??={protocol:'TCP',port:'80',backendPort:'80',profile:'',monitor:'http'};
+   go(1);
+ };
  const btn=(title,fn,primary=false)=>{
    const b=el('button',title);if(primary)b.className='primary';
    b.onclick=()=>{try{$('flowError').textContent='';fn()}catch(e){$('flowError').textContent=e.message}};return b;
@@ -246,17 +301,91 @@ export function changeWizard({$,el,work,verifier,download}){
  function clear(){
    verifier.detachPlan();
    strategy=strategies[0];directory='plans';authentication='Credential helper';approval='One reviewer';approved=null;
-   edits=[];current=null;levels=new Map();step=0;targets=url='';branch='main';provider='GitHub';model='Offline only';
-   dialog.close();content.replaceChildren();buttons.replaceChildren();
+   edits=[];current=null;levels=new Map();step=0;simple=true;goal='';quick=[];drafts={};targets=url='';branch='main';provider='GitHub';model='Offline only';
+   dialog.close();content.replaceChildren();buttons.replaceChildren();updateLauncher();
  }
  function draw(){
    content.replaceChildren();buttons.replaceChildren();$('flowError').textContent='';
-   $('flowSteps').replaceChildren(...stages.map((name,i)=>{const s=el('span',(i+1)+' '+name);s.className=i===step?'here':i<step?'past':'';if(i===step)s.setAttribute('aria-current','step');return s}));
+   const visible=simple?[0,1,5,6,7,8]:stages.map((_,i)=>i);
+   $('flowSteps').className=simple?'guidedSteps':'';
+   $('flowSteps').replaceChildren(...visible.map((i,n)=>{
+     const name=simple?({0:'Task',1:'Details',8:'Status'}[i]||stages[i]):stages[i];
+     const s=el('span',(n+1)+' '+name);
+     s.className=i===step?'here':i<step?'past':'';
+     if(i===step)s.setAttribute('aria-current','step');
+     return s;
+   }));
    const heading=$('flowHeading');
    heading.textContent=['What are you configuring?',current?.label||'Configure','How should we test the change?','Which devices are in scope?','Where should the plan go?','Review your change plan','Check restoration and impact','Review simulation','Execution status'][step];
    const note=t=>content.append(el('p',t));
-   if(step>0)buttons.append(btn('Back',()=>go(step===2?0:step-1)));
-   if(step===0){
+   const browse=()=>{simple=false;goal='';quick=[];go(0)};
+   const advanced=()=>{
+     edits=quick;quick=[];approved=null;delete drafts[goal];browse();
+   };
+   if(step>0)buttons.append(btn('Back',()=>go(simple&&step===5?1:step===2?0:step-1)));
+   if(simple&&step===0){
+     heading.textContent='What would you like to do?';
+     note('Start with a task. Studio builds an offline plan and checks recovery before simulation sign-off.');
+     const list=el('div');list.className='taskChoices';
+     for(const [key,[name,description]] of Object.entries(guides)){
+       const action=btn('',()=>choose(key));
+       action.append(el('strong',name),el('span',description));list.append(action);
+     }
+     const more=btn('',browse);
+     more.append(el('strong','Browse all modules'),el('span','Combine changes, plan DNS, firewall or access policies, and choose targets or Git.'));
+     list.append(more);content.append(list);
+
+   }else if(simple&&step===1){
+     const data=drafts[goal];
+     heading.textContent=guides[goal][0];
+     note('Short names use /Common. You can also enter a full partition path.');
+     const form=el('div');form.className='simpleFields';
+     content.append(form);
+     const ask=(key,label,hint,options)=>{
+       const l=el('label',label),input=el(options?'select':'input');
+       if(options)for(const value of options)input.append(new Option(value,value));
+       input.value=data[key]||'';input.placeholder=hint||'';input.autocomplete='off';input.maxLength=180;
+       input.oninput=()=>{
+         data[key]=input.value.trim();
+         if(key==='protocol'){
+           if(!data.portEdited)data.port=data.protocol==='TCP'?'80':'443';
+           draw();content.querySelector('select').focus();
+         }
+         if(key==='port')data.portEdited=true;
+       };
+       l.append(input);form.append(l);
+     };
+     if(goal==='service'){
+       ask('name','Application name','shop');
+       ask('protocol','Client connection','',['TCP','Client TLS']);
+       ask('front','Virtual server IPv4','192.0.2.10');
+       ask('port','Listening port','80');
+       ask('backend','Backend IPv4','192.0.2.20');
+       ask('backendPort','Backend port','80');
+       if(data.protocol==='Client TLS'){
+         ask('profile','Existing client SSL profile','/Common/clientssl');
+         note('TLS ends at the virtual server. Backend traffic uses plain TCP.');
+       }
+       note('This creates one pool member. Confirm routing, monitoring and redundancy before use.');
+     }else if(goal==='network'){
+       ask('name','VLAN name','frontend');ask('tag','VLAN tag','100');
+       ask('address','Self IPv4 and prefix','192.0.2.1/24');
+       note('No physical interface is assigned. The self IP allows no management services.');
+     }else if(goal==='route'){
+       ask('name','Existing virtual server','shop-vs');ask('pool','New default pool','green');
+     }else if(goal==='monitor'){
+       ask('name','Existing pool','shop-pool');ask('monitor','Monitor name','http');
+       note('This replaces the current monitor selection. Check the original configuration first.');
+     }else{
+       ask('name','Existing node','shop-node');ask('limit','Connection limit','1000');
+       note('A limit of 0 allows unlimited connections.');
+     }
+     next('Review change',()=>{quick=guidedEdits(goal,data);go(5)});
+   }else if(step===0){
+     if(!current&&!edits.length)content.append(btn('Guided tasks',()=>{
+       if((targets||url||strategy!==strategies[0]||model!=='Offline only')&&!confirm('Reset deployment and repository options for offline setup?'))return;
+       strategy=strategies[0];model='Offline only';targets=url='';simple=true;go(0);
+     }));
      if(current)content.append(btn('Resume unfinished edit',()=>go(1)));
      if(edits.length){
        for(const x of edits){
@@ -353,7 +482,7 @@ export function changeWizard({$,el,work,verifier,download}){
      note('Leave blank for local work. Keep the exported plan private. Use customer-git.mjs from your checkout to commit a digest receipt and open a review link.');
      next('Review plan',()=>{gitSettings(provider,url,branch,directory,approval,authentication);go(5)});
    }else{
-     const {changes,holds,rollbackOrder}=prepare(edits,levels);
+     const {changes,holds,rollbackOrder}=prepare(simple?quick:edits,levels);
      if(model!=='Offline only'&&changes.some(x=>!x.adapter.mcp.length))holds.push('Use offline simulation. The trusted VE adapter accepts selected LTM and TLS listener changes only.');
      const batch=changes.map(x=>x.command).join('\n');
      const plan={schema:'studio/change-plan-v2',status:holds.length?'BLOCKED':'UNVERIFIED',rollbackRequired:true,
@@ -371,7 +500,8 @@ export function changeWizard({$,el,work,verifier,download}){
        content.append(status);
      }
      if(step===5){
-       if(!tx)note(holds.length?'Combined plan blocked. Resolve each item before verification.':'Check the proposed order, then load a baseline in the verifier. Return here after running the entire batch.');
+       if(simple)note('Offline only. No device will be contacted. Check these objects in creation order.');
+       if(!tx&&!simple)note(holds.length?'Combined plan blocked. Resolve each item before verification.':'Check the proposed order, then load a baseline in the verifier. Return here after running the entire batch.');
        for(const reason of holds)note(reason);
        if(plan.rollout.waves.length){
          note('Proposed sequence only. No target has been contacted.');
@@ -381,21 +511,35 @@ export function changeWizard({$,el,work,verifier,download}){
        }
        for(const [i,x] of changes.entries()){
          const row=el('div');row.className='planRow dependencyRow';
-         row.append(el('strong',(i+1)+'. '+x.key),el('span',(x.dependsOn.length?x.dependsOn.join(', ')+' → ':'')+x.value));
+         if(simple){
+           const summary={
+             address:x.value,members:x.value+' on port '+x.port,
+             destination:x.address+':'+x.port+' to '+x.value+(x.profile?' with '+x.profile:''),
+             tag:'Tag '+x.value,'self-ip':x.address+' on '+x.value+' (allow none)',
+             monitor:x.value,pool:x.value,'connection-limit':x.value==='0'?'Unlimited':x.value
+           };
+           row.append(el('strong',(i+1)+'. '+x.task+' '+x.object),el('span',summary[x.adapter.validation]));
+         }else row.append(el('strong',(i+1)+'. '+x.key),el('span',(x.dependsOn.length?x.dependsOn.join(', ')+' → ':'')+x.value));
          content.append(row);
-         if(x.adapter.reviewDependencies.length)note('Review related modules: '+x.adapter.reviewDependencies.join(', '));
+         if(!simple&&x.adapter.reviewDependencies.length)note('Review related modules: '+x.adapter.reviewDependencies.join(', '));
        }
-       if(!holds.length)content.append(el('pre',batch));
+       if(!holds.length){
+         if(simple){
+           const raw=el('details');raw.append(el('summary','View TMSH'),el('pre',batch));content.append(raw);
+         }else content.append(el('pre',batch));
+       }
        const details=el('details');details.append(el('summary','Plan JSON'),el('pre',JSON.stringify(plan,null,2)));content.append(details);
        buttons.append(btn('Export plan',()=>download('bigip-change-plan.json',JSON.stringify(plan,null,2))));
        if(!holds.length){
-         buttons.append(btn('Open verifier',()=>{
+         buttons.append(btn(simple?'Verify against a configuration':'Open verifier',()=>{
            if(!verifier.stage(batch,revision))return;
-           dialog.close();$('openVerify').click();
+           dialog.close();verifier.openPlan();
+           const verify=$('verifyDialog');
+           verify.addEventListener('close',()=>{if(step===5&&!dialog.open){draw();dialog.showModal()}},{once:true});
          },!tx));
-         next('Review rollback');
+         if(!simple||tx)next('Review rollback');
        }
-       buttons.append(btn('Modules',()=>go(0)));
+       buttons.append(simple?btn('Customize in advanced mode',advanced):btn('Modules',()=>go(0)));
      }else if(step===6||!ready){
        if(ready)note('Review the generated inverse below.');
        note('Recovery order: '+rollbackOrder.join(' → '));
@@ -421,14 +565,36 @@ export function changeWizard({$,el,work,verifier,download}){
      }else{
        note(approved===evidence?'Simulation reviewed. No deployment performed.':'Review this revision again.');
        note('Deployment disabled. Independent approval, fresh device drift checks, verified restore and post-change readback are unavailable. No post-change checks ran.');
-       const execute=btn('Execute changes',()=>{});execute.disabled=true;buttons.append(execute,btn('Modules',()=>go(0)));
+       const execute=btn('Execute changes',()=>{});execute.disabled=true;buttons.append(execute,btn(simple?'Guided tasks':'Modules',()=>go(0)));
      }
    }
-   if(edits.length)buttons.append(btn('Clear plan',()=>{if(confirm('Discard the plan in this tab?'))clear()}));
+   if(edits.length||Object.keys(drafts).length)buttons.append(btn('Clear plan',()=>{if(confirm('Discard the plan in this tab?'))clear()}));
+   updateLauncher();
    if(dialog.open)heading.focus();dialog.scrollTop=0;
  }
  $('configure').onclick=()=>{draw();dialog.showModal()};
+ // A shortcut must never overwrite an in-progress change or advanced settings.
+ function shortcut(kind){
+   if(simple&&kind!=='advanced'&&goal!==kind&&step!==0){
+     quick=[];approved=null;choose(kind);
+   }else if(simple&&kind==='advanced'&&step>=5){
+     advanced();
+   }else if(step===0&&!edits.length&&!current){
+     if(kind==='advanced'){simple=false;draw()}
+     else if(!targets&&!url&&model==='Offline only'&&strategy===strategies[0]){simple=true;choose(kind)}
+     else draw();
+   }else{
+     draw();
+     if((kind==='advanced'&&simple)||(!simple&&kind!=='advanced')){
+       $('flowError').textContent='Your current configuration is open. Finish this plan or clear it before starting another.';
+     }
+   }
+   dialog.showModal();
+ }
+ $('allModules').onclick=()=>shortcut('advanced');
+ $('newService').onclick=()=>shortcut('service');
+ $('newNetwork').onclick=()=>shortcut('network');
  $('flowClose').onclick=()=>dialog.close();
- window.addEventListener('beforeunload',e=>{if(edits.length){e.preventDefault();e.returnValue=true}});
+ window.addEventListener('beforeunload',e=>{if(edits.length||Object.keys(drafts).length){e.preventDefault();e.returnValue=true}});
  return {clear};
 }
