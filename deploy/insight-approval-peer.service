@@ -1,0 +1,34 @@
+[Unit]
+Description=Insight local approval peer credentials
+Requires=insight-approval-peer.socket insight-provider.service
+After=insight-approval-peer.socket insight-provider.service
+PartOf=insight-provider.service
+
+[Service]
+User=insight-provider
+Group=insight-provider
+ExecStart=/usr/bin/python3 -I -S -B /opt/insight-provider/scripts/approval-peer.py
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+PrivateTmp=yes
+PrivateDevices=yes
+PrivateNetwork=yes
+ProtectHome=yes
+ProtectSystem=strict
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+TemporaryFileSystem=/run:ro /etc:ro /opt:ro
+BindReadOnlyPaths=/etc/passwd /run/insight-provider /opt/insight-provider/scripts/approval-peer.py
+InaccessiblePaths=/var /proc
+RestrictAddressFamilies=AF_UNIX
+SystemCallFilter=~@mount @debug @privileged kill tkill tgkill pidfd_send_signal pidfd_getfd process_vm_readv process_vm_writev
+RestrictNamespaces=yes
+LockPersonality=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+MemoryDenyWriteExecute=yes
+LimitCORE=0
+MemoryMax=64M
+TasksMax=4
+UMask=0077

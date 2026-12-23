@@ -1,0 +1,15 @@
+[Unit]
+Description=Insight authority approval channel
+
+[Socket]
+ListenStream=/run/insight-approvals/provider.sock
+Accept=no
+Backlog=4
+SocketUser=root
+SocketGroup=insight-authority
+DirectoryMode=0755
+SocketMode=0660
+RemoveOnStop=yes
+
+[Install]
+WantedBy=sockets.target
