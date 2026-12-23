@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import {readinessScope} from '../lib/rc47-readiness.mjs';
 export async function crashTrial({plan,receipt,journal},transport,db){
  const scope=readinessScope(plan);
- for(const mode of ['run','restart']){
+ async function worker(mode){
   const child=fork(new URL('./rc52-worker.mjs',import.meta.url),[],{
    stdio:['ignore','ignore','inherit','ipc'],timeout:120000,killSignal:'SIGKILL'});
   const exited=once(child,'exit');
@@ -18,7 +18,7 @@ export async function crashTrial({plan,receipt,journal},transport,db){
    if(mode==='restart'){
     assert.deepEqual(await ready,{op:'quarantined'});
     assert.equal((await exited)[0],0);
-    continue;
+    return;
    }
    let msg=await ready;
    for(const [op,args] of [['probe',['baseline']],['inspect',[]],['apply',[plan.baseline,plan.proposal]]]){
@@ -40,7 +40,18 @@ export async function crashTrial({plan,receipt,journal},transport,db){
    await exited;
   }
  }
- assert.equal(journal.pending().find(row=>row.scope===scope)?.state,'QUARANTINED');
+ await worker('run');
+ // The child is dead and the forward edit was confirmed. Even a broken
+ // replacement must not prevent the supervisor checking and restoring it.
+ let restartError;
+ try{
+  await worker('restart');
+  assert.equal(journal.pending().find(row=>row.scope===scope)?.state,'QUARANTINED');
+ }catch(error){
+  restartError=error;
+  if(journal.pending().find(row=>row.scope===scope)?.state==='APPLYING')
+   journal.record(scope,'QUARANTINED');
+ }
  const matches=async(phase,running,profile)=>{
   const view=await transport.inspect();
   assert.equal(view.running,running);
@@ -52,5 +63,6 @@ export async function crashTrial({plan,receipt,journal},transport,db){
  // Separate attended lab recovery, never an automatic journal unlock.
  assert.equal((await transport.inverse(plan.expected,plan.inverse)).status,'CONFIRMED');
  await matches('restored',plan.baseline,plan.profile);
+ if(restartError)throw restartError;
  return {status:'QUARANTINED'};
 }

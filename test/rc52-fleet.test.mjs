@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash,generateKeyPairSync,sign} from 'node:crypto';
-import {fleetScope,rehearseFleet} from '../lib/fleet-rehearsal.mjs';
+import {fleetScope,replayLegacyFleet} from '../lib/fleet-rehearsal.mjs';
 
 const hash=value=>createHash('sha256').update(value).digest('hex');
 const operator=generateKeyPairSync('ed25519'), observer=generateKeyPairSync('ed25519');
@@ -24,7 +24,7 @@ async function run(size,mutate=()=>{}){
  const plan=fleet(size);
  const clock={now:epoch};
  let n=0;
- const result=await rehearseFleet({
+ const result=await replayLegacyFleet({
   plan,runId:hash('test-'+size),reviewer:'test-reviewer',reviewKey:operator.publicKey,
   observerKey:observer.publicKey,clock:()=>clock.now,
   readEvidence(q){

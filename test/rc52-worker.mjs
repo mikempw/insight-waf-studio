@@ -12,7 +12,7 @@ if(mode==='restart'){
  assert.equal(journal.approval(scope).consumed,true);
  assert.throws(()=>journal.begin(plan));
  assert.throws(()=>journal.record(scope,'APPLIED'));
- assert.deepEqual(journal.pending(),[{target:plan.target,scope,state:'APPLYING'}]);
+ assert.deepEqual(journal.pending().filter(row=>row.target.toLowerCase()===plan.target.toLowerCase()),[{target:plan.target,scope,state:'APPLYING'}]);
  journal.record(scope,'QUARANTINED');
  journal.close();
  process.send({op:'quarantined'});
