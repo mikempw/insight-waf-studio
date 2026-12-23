@@ -5,6 +5,7 @@ import {createHash} from 'node:crypto';
 import {dirname,join,resolve} from 'node:path';
 import {closeSync,constants,copyFileSync,createReadStream,fsyncSync,linkSync,
  lstatSync,mkdtempSync,openSync,realpathSync,rmSync,unlinkSync} from 'node:fs';
+import {controllerSchema,retirementSchema} from '../lib/journal-extensions.mjs';
 import {openJournal} from '../lib/execution-journal.mjs';
 
 function check(ok){if(!ok)throw Error('Journal recovery check failed')}
@@ -37,10 +38,14 @@ function inspect(db,required){
  db.exec('PRAGMA trusted_schema=OFF; PRAGMA query_only=ON; BEGIN');
  check(db.prepare('PRAGMA journal_mode').get().journal_mode==='delete');
  const actual=schema(db);
- for(const item of required)check(actual.some(x=>x.type===item.type&&x.name===item.name&&x.sql===item.sql));
- check(actual.every(x=>required.some(y=>x.name===y.name)||
-  (x.type==='table'&&['lab_controller','incident_retirements'].includes(x.name))||
-  (x.type==='trigger'&&['retirement_no_replace','retirement_no_update','retirement_no_delete'].includes(x.name))));
+ const expected=[...required.core];
+ // Extensions are optional, but each present group must be complete.
+ for(const group of required.extensions){
+  if(group.some(item=>actual.some(x=>x.name===item.name)))expected.push(...group);
+ }
+ check(actual.length===expected.length);
+ for(const item of expected)check(actual.some(x=>x.type===item.type&&x.name===item.name&&
+  x.sql?.replaceAll('\r\n','\n')===item.sql?.replaceAll('\r\n','\n')));
  const integrity=db.prepare('PRAGMA integrity_check').all();
  check(integrity.length===1&&integrity[0].integrity_check==='ok');
  check(!db.prepare('PRAGMA foreign_key_check').get());
@@ -72,9 +77,16 @@ async function recover([mode,source,destination,expected,...extra]){
  const temp=join(stage,'checked.sqlite'),reference=join(stage,'reference.sqlite');
  try{
   openJournal(reference).close();
-  const model=new DatabaseSync(reference,{readOnly:true});
+  const model=new DatabaseSync(reference);
   let required,summary;
-  try{required=schema(model)}finally{model.close()}
+  try{
+   required={core:schema(model),extensions:[]};
+   for(const ddl of [controllerSchema,retirementSchema]){
+    const before=new Set(schema(model).map(x=>x.name));
+    model.exec(ddl);
+    required.extensions.push(schema(model).filter(x=>!before.has(x.name)));
+   }
+  }finally{model.close()}
   if(mode==='backup'){
    const db=new DatabaseSync(source,{readOnly:true});
    try{

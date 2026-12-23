@@ -1,3 +1,4 @@
+import {controllerSchema,retirementSchema} from '../lib/journal-extensions.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
@@ -38,7 +39,7 @@ function run(success,...args){
 test('cold backup survives source loss with journal and controller holds intact',linux,async t=>{
  const {src,dst,out,scope,history,challenge}=setup(t);
  const db=new DatabaseSync(src);
- db.exec(`CREATE TABLE lab_controller(singleton INTEGER PRIMARY KEY,owner TEXT,operation TEXT,started INTEGER);
+ db.exec(`${controllerSchema};
   INSERT INTO lab_controller VALUES(1,'controller','journal50',100)`);
  db.close();
  const before=readFileSync(src);
@@ -99,4 +100,21 @@ test('unsafe paths, missing journal, missing lock or broken event sequence fail 
  db.close();
  run(false,'backup',src,dst);
  assert.equal(existsSync(dst),false);
+});
+
+test('journal extensions require their exact schema and all immutability triggers',linux,t=>{
+ const {src,dst,out}=setup(t);
+ const db=new DatabaseSync(src);
+ try{
+  db.exec('CREATE TABLE lab_controller(owner TEXT)');
+  run(false,'backup',src,dst);
+  db.exec('DROP TABLE lab_controller');
+  db.exec(retirementSchema);
+  run(true,'backup',src,dst);
+  db.exec('DROP TRIGGER retirement_no_delete');
+  run(false,'backup',src,out);
+  db.exec('CREATE TRIGGER retirement_no_delete BEFORE DELETE ON incident_retirements BEGIN SELECT 1; END');
+  run(false,'backup',src,out);
+  assert.equal(existsSync(out),false);
+ }finally{db.close()}
 });
