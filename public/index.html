@@ -404,7 +404,7 @@
           <p>Generate an example or choose a modeled baseline to work without a file. To check your own environment, load the original bigip.conf above and paste or upload proposed objects. Objects omitted from a merge remain in place. This checks configuration state offline. It cannot prove traffic or HA continuity.</p>
           <details id="vLabBaseline">
             <summary>Use a modeled lab baseline</summary>
-            <p>Choose a provisioning profile for TMOS 17.5.1.6 build 0.0.25. Studio models provisioned modules and a hostname only. Your proposal stays in the editor.</p>
+            <p>Choose a provisioning profile for TMOS 17.5.1.6 build 0.0.25. Studio models a hostname and supported provisioning markers. SSLO and iRules LX (ILX) identify lab profiles only. Their provisioning is not modeled. Your proposal stays in the editor.</p>
             <label>Lab profile<select id="vLabProfile"></select></label>
             <button type="button" id="vUseLab">Use this baseline</button>
           </details>
@@ -433,6 +433,10 @@
             <button type="button" id="vTryExample">Check example offline</button>
             <button type="button" id="vTryFix">Check correction offline</button>
           </details>
+          <div id="vPendingMerge" hidden>
+            <p id="vPendingNote" role="status"></p>
+            <button type="button" id="vKeepMerge">Keep current proposal and baseline</button>
+          </div>
           <label>Proposed configuration file<input id="vMergeFile" type="file"></label>
           <label>Proposed configuration<textarea id="vMerge" rows="10" spellcheck="false" autocapitalize="off" autocomplete="off" placeholder="ltm node /Common/shop { address 192.0.2.10 connection-limit 200 }"></textarea></label>
         </div>

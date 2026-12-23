@@ -86,7 +86,30 @@ export function verification({$,work,api,secured,host,download}){
     mark('vTx',base?'Pending':'No baseline');mark('vWaf',planView?'Outside plan':doc?'Pending':'No draft');mark('vBack','Required');mark('vRisk','Pending');mark('vNative','Not run');
     mark('vState','Checks needed');enableSend();
   }
+  function pendingMerge(kind){
+    $('vPendingMerge').hidden=!kind;
+    if(!kind)return;
+    invalidate();
+    text('vPendingNote',kind==='profile'?
+      'The selected profile has not been applied. Choose Use this baseline before verifying.':
+      'Your generator edits have not changed the proposal. Choose Generate and verify offline to apply them.');
+  }
+  function keepMerge(){
+    pendingMerge(null);
+    if(labProfile)$('vLabProfile').value=labProfile;
+    $('vMerge').focus();
+  }
+  $('vKeepMerge').onclick=keepMerge;
+  $('vLabProfile').onchange=()=>pendingMerge('profile');
+  // Keep address drafts independent even when someone types the other
+  // template's default address or visits a DNS example in between.
+  const firstAddress={service:$('vFirst').defaultValue,node:'192.0.2.37'};
+  for(const id of ['vPrefix','vFirst','vSecond','vVip'])$(id).oninput=()=>{
+    if(id==='vFirst')firstAddress[$('vKind').value]=$('vFirst').value;
+    pendingMerge('generator');
+  };
   function reset(){
+    pendingMerge(null);
     labProfile=null;
     $('vFormat').value='tmsh';$('vMerge').value='';$('vMergeFile').value='';format();
     clearTimeout(deadline);snapshot=null;$('vSuggestion').hidden=true;$('vPool').replaceChildren();base='';commands.value='';$('vFile').value='';
@@ -112,10 +135,13 @@ export function verification({$,work,api,secured,host,download}){
     const restored=!waf||recovery?.status==='PASS';
     const rollback=(!tx||inverse)&&restored;
     const failed=x=>x&&['ERROR','FAIL'].includes(x.status);
-    const blocked=r.recordedMerge?.blocked||failed(tx)||failed(waf)||!rollback||decision==='BLOCK';
+    // A missing archive match holds the appliance forecast. A verified
+    // local inverse can still support offline editing of the modeled draft.
+    const modelOnly=merge&&r.recordedMerge?.comparison?.source==='MODEL_ONLY';
+    const blocked=(!modelOnly&&r.recordedMerge?.blocked)||failed(tx)||failed(waf)||!rollback||decision==='BLOCK';
     const constraint=combinedConstraint(tx);
     if(constraint){r.combinedConstraint=constraint;item("Separate rollback required",constraint.message)}
-    const review=constraint||(tx&&(tx.status!=='PASS'||decision!=='READY_FOR_REVIEW'))||(waf&&waf.status!=='PASS');
+    const review=modelOnly||constraint||(tx&&(tx.status!=='PASS'||decision!=='READY_FOR_REVIEW'))||(waf&&waf.status!=='PASS');
     mark('vState',blocked?'Change blocked':review?'Review needed':'Offline checks passed',blocked?'bad':review?'review':'good');
     const status=(id,x)=>{if(x)mark(id,x.status,x.status==='PASS'?'good':failed(x)?'bad':'review')};
     status('vTx',tx);status('vWaf',waf);
@@ -123,6 +149,12 @@ export function verification({$,work,api,secured,host,download}){
     mark('vRisk',constraint?'Separate rollback':tx?(decision==='READY_FOR_REVIEW'?'No block':decision||'Unknown'):'Policy only',decision==='BLOCK'?'bad':decision==='REVIEW'?'review':'');
     if(r.recordedMerge){
       item('Recorded appliance result',r.recordedMerge.message);
+      if(modelOnly)item('Appliance outcome unknown','Recorded acceptance is unavailable. The rollback check covers only the model. Verify the exact proposal and baseline on a trusted sandbox.');
+      const peers=r.recordedMerge.comparison?.otherFindings;
+      if(peers)item('Similar lab findings',
+        'The VE rejected '+peers.rejected+' of '+peers.total+' other declarations with the same offline findings and lab profile.'+
+        (peers.observedCodes.length?' Recorded codes include '+peers.observedCodes.slice(0,4).join(', ')+'.':'')+
+        ' These are examples only. The VE did not check this input.');
       if(r.recordedMerge.comparison?.reason==='STRICT_REVIEW')
         item('Rollback still required','The VE accepted the declaration. Studio cannot prove that the inverse restores the original state. Keep this change on hold.');
       if(r.recordedMerge.record?.codes.includes('01020036'))
@@ -182,6 +214,10 @@ export function verification({$,work,api,secured,host,download}){
   }
   async function run(){
     if(merging()){
+      if(!$('vPendingMerge').hidden){
+        pane('vConfig');mark('vState','Input needed','bad');
+        $('vKeepMerge').focus();return;
+      }
       invalidate();
       const token=generation,baseline=base,proposal=$('vMerge').value,draft=state();
       if(!baseline||!proposal.trim()||snapshot){
@@ -391,6 +427,7 @@ export function verification({$,work,api,secured,host,download}){
   };
   function useLab(profile,baseline,proposal){
     reset();labProfile=profile;base=baseline;
+    if($('vLabProfile').options.length)$('vLabProfile').value=profile;
     $('vFormat').value='merge';$('vMerge').value=proposal;
     text('vBaseline','Modeled lab baseline · '+profile.toUpperCase().split(',').join(' + ')+' · TMOS 17.5.1.6 build 0.0.25');
     format();invalidate();
@@ -401,6 +438,7 @@ export function verification({$,work,api,secured,host,download}){
       const {default:index}=await import('./rc88-mcpd-index.mjs');
       if(!$('vLabProfile').options.length)for(const profile of new Set(index.rows.map(r=>r[2])))
         $('vLabProfile').add(new Option(profile.toUpperCase().split(',').join(' + '),profile));
+      if(labProfile)$('vLabProfile').value=labProfile;
     }catch{text('vInputError','Unable to load the local lab profiles.')}
   };
   $('vUseLab').onclick=async()=>{
@@ -437,11 +475,11 @@ export function verification({$,work,api,secured,host,download}){
     }catch{text('vInputError','Unable to load the LTM examples.')}
   };
   $('vKind').onchange=()=>{
+    pendingMerge('generator');
     const kind=$('vKind').value;
     $('vFirstLabel').hidden=!['service','node'].includes(kind);
     $('vServiceInputs').hidden=kind!=='service';
-    if(kind==='node'&&$('vFirst').value==='192.0.2.81')$('vFirst').value='192.0.2.37';
-    if(kind==='service'&&$('vFirst').value==='192.0.2.37')$('vFirst').value='192.0.2.81';
+    if(Object.hasOwn(firstAddress,kind))$('vFirst').value=firstAddress[kind];
   };
   $('vGenerate').onclick=async()=>{
     if(busy||reading||!merging())return;
@@ -456,12 +494,12 @@ export function verification({$,work,api,secured,host,download}){
     }catch(e){text('vInputError',e.message)}
   };
   $('vRecorded').onclick=()=>{
-    if((base||commands.value)&&!confirm('Replace the current inputs with the lab example?'))return;
+    if((base||commands.value||$('vMerge').value)&&!confirm('Replace the current inputs with the lab example?'))return;
     reset();commands.value=example;
     text('vBaseline','Lab example. Select Verify offline to compare the commands with recorded MCPD results.');invalidate();
   };
   $('vSample').onclick=()=>{
-    if((base||commands.value)&&!confirm('Replace the current baseline and commands with the example?'))return;
+    if((base||commands.value||$('vMerge').value)&&!confirm('Replace the current baseline and proposal with the example?'))return;
     reset();base=sample;commands.value=batch;text('vBaseline','Example · Shop · TMOS 17.5.1.6');invalidate();
   };
   $('vRun').onclick=run;$('vClear').onclick=reset;commands.oninput=()=>{

@@ -110,6 +110,15 @@ def exercise(browser, origin, width):
     expect(prefix).to_have_value('qa')
     expect(kind).to_have_value('service')
     expect(kind.locator('option')).to_have_count(4)
+    editor.fill('draft without a baseline')
+    for selector in ('#vSample', '#vRecorded'):
+        with page.expect_event('dialog'):
+            at(selector).click()
+        expect(editor).to_have_value('draft without a baseline')
+        expect(at('#vFormat')).to_have_value('merge')
+    assert prompts == ['confirm', 'confirm']
+    prompts.clear()
+    editor.fill('')
     for selector, bad, message in [
             ('#vPrefix', 'bad/name', 'beginning with a letter'),
             ('#vFirst', '999.0.0.1', 'valid IPv4'),
@@ -122,6 +131,20 @@ def exercise(browser, origin, width):
         expect(editor).to_have_value('')
         expect(at('#vSaveUndo')).to_be_disabled()
         field.fill(original_value)
+    # Values equal to the other template's default are still user edits.
+    first = at('#vFirst')
+    first.fill('192.0.2.37')
+    kind.select_option('node')
+    expect(first).to_have_value('192.0.2.37')
+    first.fill('192.0.2.81')
+    kind.select_option('dns')
+    kind.select_option('service')
+    expect(first).to_have_value('192.0.2.37')
+    first.fill('192.0.2.81')
+    kind.select_option('missing')
+    kind.select_option('node')
+    expect(first).to_have_value('192.0.2.81')
+    first.fill('192.0.2.37')
     service = generate('service', 'qa')
     assert 'ltm virtual /Common/qa_service' in service and 'ltm pool /Common/qa_pool' in service
     expect(items).to_contain_text('Accepted by the lab VE')
@@ -132,6 +155,18 @@ def exercise(browser, origin, width):
     assert not prompts
 
     config.click()
+    prefix.fill('pending')
+    expect(at('#vPendingNote')).to_contain_text('Generate and verify offline')
+    expect(items).to_be_empty()
+    expect(at('#vSaveUndo')).to_be_disabled()
+    expect(at('#vDownloadConf')).to_be_disabled()
+    before = len(workers)
+    at('#vRun').click()
+    expect(at('#vState')).to_have_text('Input needed')
+    expect(editor).to_have_value(service)
+    assert len(workers) == before
+    at('#vKeepMerge').click()
+    expect(at('#vPendingMerge')).to_be_hidden()
     editor.fill(service.replace('192.0.2.81', '192.0.2.89'))
     expect(items).to_be_empty()
     expect(at('#vSaveUndo')).to_be_disabled()
@@ -158,6 +193,18 @@ def exercise(browser, origin, width):
     expect(items).not_to_contain_text('Rejected by MCPD')
     expect(at('#vScript')).to_contain_text('delete ltm virtual /Common/custom_service')
 
+    custom_node = generate('node', 'custom')
+    expect(at('#vState')).to_have_text('Review needed')
+    expect(items).to_contain_text('Appliance outcome unknown')
+    at('#vSave').click()
+    report = page.evaluate('JSON.parse(window.downloads.at(-1).body).recordedMerge')
+    assert report['blocked'] is report['comparison']['blocked'] is True
+    assert report['comparison']['decision'] == 'UNKNOWN'
+    assert report['comparison']['reviewRequired'] is True
+    assert report['eligible'] is False
+    # The downloadable draft is for local editing, independent of appliance acceptance.
+    at('#vDownloadConf').click()
+    page.wait_for_function("body=>downloads.at(-1).body===body", arg=custom_node)
     node = generate('node', 'qa')
     expect(items).to_contain_text('Accepted by the lab VE')
     assert node.startswith('ltm node /Common/qa_node ') and 'ltm pool' not in node
@@ -267,11 +314,19 @@ def exercise(browser, origin, width):
     # Keep the declaration identical. Only change the modeled profile.
     proposal = editor.input_value()
     profile.select_option('afm,asm,gtm,ltm')
+    expect(items).to_be_empty()
+    expect(at('#vPendingNote')).to_contain_text('Use this baseline')
+    blocked_download()
+    before = len(workers)
+    at('#vRun').click()
+    expect(at('#vState')).to_have_text('Input needed')
+    assert len(workers) == before
     allow_replace = False
     at('#vUseLab').click()
     expect(at('#vBaseline')).to_contain_text('ASM + LTM')
     expect(editor).to_have_value(proposal)
-    expect(items).to_contain_text('Accepted by the lab VE')
+    expect(items).to_be_empty()
+    expect(at('#vSave')).to_be_disabled()
     allow_replace = True
     at('#vUseLab').click()
     expect(at('#vBaseline')).to_contain_text('AFM + ASM + GTM + LTM')
@@ -281,6 +336,11 @@ def exercise(browser, origin, width):
     blocked_download()
     at('#vRun').click()
     expect(items).to_contain_text('exact profile and replay baseline are unconfirmed')
+    expect(at('#vState')).to_have_text('Review needed')
+    at('#vSave').click()
+    evidence = page.evaluate('JSON.parse(window.downloads.at(-1).body).recordedMerge')
+    assert evidence['blocked'] is evidence['comparison']['blocked'] is True
+    assert not evidence['match'] and 'record' not in evidence
     expect(items).not_to_contain_text('Accepted by the lab VE')
     expect(items).not_to_contain_text('Rejected by MCPD')
     expect(at('#vNative')).to_have_text('Not run')

@@ -1,6 +1,6 @@
 // Offline evidence only. The caller hashes the exact editor inputs and
 // supplies the explicit profile. Nothing here permits native execution.
-import {lookupMcpd} from './rc88-mcpd-index.mjs';
+import index,{lookupMcpd} from './rc88-mcpd-index.mjs';
 import {mergeRecovery} from './rollback-evidence.mjs';
 
 const fields=['version','build','modules','proposalSha256','baselineSha256'];
@@ -56,6 +56,26 @@ function inspect(query,tx){
   findings:[...counts.keys()],script:inverse.script,rollback:r.sha256.rollback};
 }
 
+// Historical context for a previously unseen failing declaration. Always
+// exclude its digest, even in audit runs where the answer is already known.
+export function otherFindings(input){
+ const {version,build,modules,baselineSha256,proposalSha256,status,findings}=input;
+ if(!digest(proposalSha256)||!digest(baselineSha256)||!['FAIL','REVIEW'].includes(status)||
+    !Array.isArray(findings)||!findings.some(c=>c!=='ROLLBACK_REQUIRED'))return null;
+ const key=JSON.stringify(findings.toSorted());
+ const peers=index.rows.filter(([v,b,m,p,base,template,,strict,,codes])=>
+  v===version&&b===build&&m===modules&&p!==proposalSha256&&base===baselineSha256&&
+  !template&&strict===status&&JSON.stringify(codes.toSorted())===key);
+ if(!peers.length)return null;
+ const count=f=>peers.filter(row=>f(row[6])).length;
+ // An opaque rejection shares codes with several accepted objects.
+ // Never offer positive assurance or suggest an outcome from peer counts.
+ if(!peers.some(row=>row[6].endsWith('_REJECTED')))return null;
+ const codes=[...new Set(peers.filter(row=>row[6].endsWith('_REJECTED')).flatMap(row=>row[10]))].sort();
+ return Object.freeze({accepted:count(s=>s==='ACCEPTED'),rejected:count(s=>s.endsWith('_REJECTED')),
+  warnings:count(s=>s.endsWith('_WARNING')),observedCodes:Object.freeze(codes),total:peers.length});
+}
+
 export async function forecast(query,tx){
  try{
   const input=inspect(query,tx);
@@ -68,7 +88,7 @@ export async function forecast(query,tx){
   }
   const model={strict,risk,rollbackVerified,findings:Object.freeze(input.findings)};
   const record=lookupMcpd(input);
-  if(!record)return result('NO_MATCH',{...model,source:'MODEL_ONLY'});
+  if(!record)return result('NO_MATCH',{...model,source:'MODEL_ONLY',otherFindings:otherFindings(input)});
   if(record.strict!==strict||record.rollback!==rollbackVerified||
      JSON.stringify(record.warnings)!==JSON.stringify(model.findings))return result('DISAGREEMENT');
   if(record.template)return result('TEMPLATE_ONLY',{...model,source:'TEMPLATE'});

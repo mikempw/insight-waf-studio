@@ -47,7 +47,7 @@ export async function recordedMerge(baseline,proposal,profile,version,tx){
   message:'The lab recorded a warning. Review the original conditions in Qualification.'};
  if(!ref?.exact){
   const related=candidatesMcpd(query).length;
-  return {comparison,match:false,eligible:false,blocked:false,message:related?
+  return {comparison,match:false,eligible:false,blocked:comparison.blocked,message:related?
    'The declaration appears in the lab archive, but the exact profile and replay baseline are unconfirmed. Use the offline findings for this input.':
    'No matching declaration in the recorded VE tests. This result is a model prediction only.'};
  }
