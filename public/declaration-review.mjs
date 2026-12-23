@@ -1,6 +1,45 @@
-import {mergeRecovery} from './rollback-evidence.mjs';
+import {boundMergeRecovery} from './rollback-evidence.mjs';
 import {mergeExamples} from './merge-examples.mjs';
 import {taskEvidence} from './task-evidence.mjs';
+
+// Edits receive advice from the current worker findings only. Never rewrite a
+// customer's policy, capacity threshold or rate limit to match a lab control.
+const guidance=new Map([
+ ['MONITOR_ZERO','Check the inherited monitor settings. For periodic checks, choose a positive interval and a longer timeout. Test both service failure and recovery.'],
+ ['MONITOR_TIMING','Set the timeout longer than the interval and test how quickly an unavailable member leaves the pool.'],
+ ['POOL_PRIORITY_CAPACITY','Count the eligible members in each priority group. Add capacity or choose an attainable min-active-members value. Test the loss of a primary member.'],
+ ['RATE_MASK_SCOPE','Check the listener address family and the intended rate-limit grouping. Start with a positive rate and one mask. For IPv4, keep the prefix within 32 bits. Test traffic from distinct addresses.'],
+ ['ASM_ASSOCIATION','Check the referenced ASM policy and the listener association. Confirm the intended policy is active and test both allowed and disallowed requests before relying on enforcement.'],
+ ['ASM_DISABLED','Check which requests match this rule. If inspection is required, enable the intended active ASM policy and test its blocking mode. Review any intentional bypass separately.']
+]);
+
+function showFindings(el,report,input,text,result,valid){
+ const findings=result.findings??[];
+ const starts=[0];
+ for(let i=0;i<text.length;i++)if(text[i]==='\n')starts.push(i+1);
+ let more;
+ for(const [i,f] of findings.entries()){
+   if(i===6){
+     more=el('details');
+     more.append(el('summary','Show '+(findings.length-i)+' more findings'));
+     report.append(more);
+   }
+   const target=more??report;
+   const location=[f.level,f.code,f.object].filter(Boolean).join(' · ');
+   target.append(el('p',[location,f.message,guidance.get(f.code)??f.remediation].filter(Boolean).join(' ')));
+   if(f.source!=='candidate'||!Number.isSafeInteger(f.line)||f.line<1||f.line>starts.length)continue;
+   const jump=el('button','Select line '+f.line+' · '+f.code);
+   jump.type='button';
+   jump.onclick=()=>{
+     if(!valid()||!jump.isConnected)return;
+     input.focus();
+     input.setSelectionRange(starts[f.line-1],starts[f.line]===undefined?text.length:starts[f.line]-1);
+   };
+   target.append(jump);
+ }
+ if(result.finding_count>findings.length)
+   report.append(el('p','The verifier returned '+findings.length+' of '+result.finding_count+' findings. Correct the listed issues and check again.'));
+}
 
 export function declarationReview({content,module,task,el,verifier,drafts}){
  const key=module+'/'+task;
@@ -42,12 +81,13 @@ export function declarationReview({content,module,task,el,verifier,drafts}){
  button.onclick=async()=>{
    reset();
    const generation=version,text=input.value;
+   const valid=()=>generation===version&&panel.isConnected&&input.value===text;
    if(!text.trim()||text.length>65536){report.textContent='Enter a declaration up to 65,536 characters.';return}
    button.disabled=true;
    report.textContent='Checking the declaration…';
    try{
      const result=await verifier.checkDeclaration(text,access);
-     if(generation!==version||!panel.isConnected)return;
+     if(!valid())return;
      let alternative=null;
      if(!access&&result.status==='REVIEW'&&result.findings?.some(f=>
        ['MONITOR_ZERO','POOL_PRIORITY_CAPACITY','RATE_MASK_SCOPE','ASM_ASSOCIATION','ASM_DISABLED'].includes(f.code))){
@@ -55,11 +95,14 @@ export function declarationReview({content,module,task,el,verifier,drafts}){
          const {verifiedAlternative}=await import('./verified-alternatives.mjs');
          alternative=await verifiedAlternative(text,result,candidate=>verifier.checkDeclaration(candidate));
        }catch{} // An unavailable control must never hide the original findings.
-       if(generation!==version||!panel.isConnected||input.value!==text)return;
+       if(!valid())return;
      }
      const matched=example&&example.text===text;
-     const blocked=!mergeRecovery(result)||result.change_report?.decision==='BLOCK';
-     report.replaceChildren(el('h3',result.status==='FAIL'?'Declaration blocked':blocked?'Review required':'Offline model passed'));
+     const baseline='sys global-settings { hostname lab.example.invalid }\n'+(access?'sys provision apm { level nominal }\n':'');
+     const recovered=result.target_version==='17.5.1.6'&&result.finding_count===0&&result.findings?.length===0&&
+       ['READY_FOR_REVIEW','REVIEW'].includes(result.change_report?.decision)&&await boundMergeRecovery(result,baseline,text);
+     if(!valid())return;
+     report.replaceChildren(el('h3',result.status==='FAIL'?'Declaration blocked':recovered?'Offline model passed':'Review required'));
      if(alternative){
        report.append(el('p','MCPD accepted this exact lab input for merge validation on ASM + LTM (17.5.1.6 build 0.0.25). The warning still applies.'));
      }else if(matched){
@@ -68,14 +111,16 @@ export function declarationReview({content,module,task,el,verifier,drafts}){
      }else report.append(el('p','No appliance result is attached to this input.'));
      report.append(el('p','No device was changed. This does not demonstrate runtime behavior or live rollback. The plan remains separate.'));
      if(access)report.append(el('p','Authentication, session behavior and policy publication require separate testing.'));
-     if(!blocked){
+     if(recovered){
        const undo=el('details');
        undo.append(el('summary','View modeled rollback'),el('pre',result.generated_rollback.script));
        report.append(undo);
      }
-     if(!mergeRecovery(result))report.append(el('p','Rollback is unverified. Keep this operation out of deployment.'));
-     for(const f of (result.findings||[]).slice(0,6))
-       report.append(el('p',[f.code,f.message,f.remediation].filter(Boolean).join(' ')));
+     if(!recovered){
+       report.append(el('p','Rollback is unverified. Keep this operation out of deployment.'));
+       if(result.status==='PASS')report.append(el('p','Studio could not confirm this declaration and its rollback together. Use a secure browser context and check the current draft again.'));
+     }
+     showFindings(el,report,input,text,result,valid);
      if(alternative){
        const {before,after,candidate,reason,undo,destination}=alternative;
        const use=el('button','Try verified alternative');
@@ -105,7 +150,7 @@ export function declarationReview({content,module,task,el,verifier,drafts}){
        };
      }
    }catch{
-     if(generation===version)report.textContent='Unable to check this declaration. No verification was recorded.';
+     if(valid())report.textContent='Unable to check this declaration. No verification was recorded.';
    }finally{button.disabled=false}
  };
  panel.append(help);
