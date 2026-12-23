@@ -1,0 +1,96 @@
+// Attended controller only. The CLI has no mode, fixture, journal or command
+// overrides. Only publish the exact expected synthetic rows after comparison.
+import {spawnSync} from 'node:child_process';
+import {createHash} from 'node:crypto';
+import {lstatSync,readFileSync,realpathSync} from 'node:fs';
+import {isIPv4} from 'node:net';
+import {userInfo} from 'node:os';
+import {fileURLToPath} from 'node:url';
+import {isDeepStrictEqual} from 'node:util';
+import {expectedPredictions} from '../test/rc88-prediction-trial.mjs';
+import {original} from './rc88-admission.mjs';
+
+const tool='bigip_lab_predictions_rc88',protocolVersion='2025-11-25';
+const check=ok=>{if(!ok)throw Error('Prediction comparison unconfirmed')};
+const sha=value=>createHash('sha256').update(value).digest('hex');
+const digest=value=>typeof value==='string'&&/^[0-9a-f]{64}$/.test(value);
+const engineDigest=()=>sha(readFileSync(new URL('../offline/bin/linux-x86_64/bigip-offline',import.meta.url)));
+function compact(text){
+ check(typeof text==='string'&&text.length<=32768);
+ const data=JSON.parse(text);
+ check(JSON.stringify(data)===text);
+ return data;
+}
+
+export function predictionRequest(){
+ return [['initialize',{protocolVersion,capabilities:{},clientInfo:{name:'studio-inspection',version:'88'}}],
+  ['notifications/initialized',{}],['tools/list',{}],['tools/call',{name:tool,arguments:{}}]]
+  .map(([method,params],i)=>JSON.stringify({jsonrpc:'2.0',...(i===1?{}:{id:i}),method,params})).join('\n')+'\n';
+}
+
+export function predictionReceipt(output,sent,now,engine){
+ check(typeof output==='string'&&Buffer.byteLength(output)<=32768&&output.endsWith('\n'));
+ const frames=output.slice(0,-1).split('\n').map(compact);
+ check(frames.length===3&&frames.every((frame,i)=>isDeepStrictEqual(frame,
+  {jsonrpc:'2.0',id:[0,2,3][i],result:frame.result})));
+ const [ready,list,call]=frames.map(frame=>frame.result);
+ check(isDeepStrictEqual(ready,{protocolVersion,capabilities:{tools:{}},serverInfo:{name:'empty-lab-test',version:'1'}}));
+ const description=list.tools[0].description;
+ check(typeof description==='string'&&description.length>0&&isDeepStrictEqual(list,{tools:[{name:tool,
+  description,inputSchema:{type:'object',properties:{},additionalProperties:false}}]}));
+ const text=call.content[0].text;
+ check(isDeepStrictEqual(call,{isError:false,content:[{type:'text',text}]}));
+ const observed=compact(text),{started,finished,evidence}=observed;
+ check([sent,started,finished,now].every(Number.isSafeInteger)&&sent>0&&sent<=started&&started<finished&&
+  finished<=now&&now-finished<10000&&finished-started<=1800000&&now-sent<=1850000);
+ check(digest(engine)&&digest(evidence)&&evidence!==engine);
+ const reports=expectedPredictions();
+ const profiles=reports.map(({provisioned},i)=>{
+  const reason=observed.profiles[i].reason;
+  check(['RAW_MATCH','SOFTWARE_UPDATE_STATUS_ONLY'].includes(reason));
+  return {modules:provisioned.join(','),reason};
+ });
+ const expected={result:'OBSERVED',status:'HOLD',purpose:'ve-predictions',version:'17.5.1.6',build:'0.0.25',
+  started,finished,engine,evidence,profiles,reports,unchanged:true,validationOnly:true,quarantines:2,
+  exclusiveWriterProven:false,serviceRecoveryVerified:false,rollbackVerified:false,
+  historicalRecoveryVerified:false,reentryAuthorized:false,deploymentEnabled:false};
+ check(isDeepStrictEqual(observed,expected));
+ const rows=reports.flatMap(r=>r.rows);
+ return {...expected,recordedAt:new Date(finished).toISOString(),batches:rows.length,
+  accepted:rows.filter(r=>r.status==='ACCEPTED').length,rejected:rows.filter(r=>r.status==='MCPD_REJECTED').length};
+}
+
+function run(){
+ const [anchor,pins,...sockets]=process.argv.slice(2);
+ check(process.platform==='linux'&&process.getuid()>0&&process.getuid()===process.geteuid()&&
+  process.versions.node.split('.')[0]==='24'&&digest(anchor)&&sockets.length===3&&new Set(sockets).size===3);
+ const snapshot=()=>{
+  const controller=original();
+  check(controller.binding.inventory===anchor&&controller.summary.controllerHolds===0&&controller.summary.quarantined===2);
+  const raw=readFileSync(userInfo().homedir+'/.local/state/insight-studio/rc57-incidents/expectations.json');
+  check(sha(raw)===anchor);
+  const manifest=JSON.parse(raw),host=manifest.targets[0].host;
+  check(isIPv4(host)&&/^\/[a-zA-Z0-9_./-]+$/.test(pins)&&sha(readFileSync(pins))===manifest.pins);
+  const sessions=sockets.map(path=>{
+   const st=lstatSync(path,{bigint:true});
+   check(realpathSync(path)===path&&st.isSocket()&&st.uid===BigInt(process.getuid())&&(st.mode&0o077n)===0n);
+   return [st.dev,st.ino];
+  });
+  check(new Set(sessions.map(id=>id.join('/'))).size===3);
+  return {controller,host,sessions,engine:engineDigest()};
+ };
+ const before=snapshot(),{host,engine}=before;
+ const sent=Date.now();
+ const child=spawnSync(process.execPath,['test/ve-protocol.mjs','root',host,pins,'predictions-rc88@'+host,...sockets,anchor],
+  {cwd:fileURLToPath(new URL('../',import.meta.url)),env:{PATH:'/usr/bin:/bin'},input:predictionRequest(),
+   encoding:'utf8',timeout:1850000,maxBuffer:65536,stdio:['pipe','pipe','pipe']});
+ check(!child.error&&child.status===0&&isDeepStrictEqual(snapshot(),before));
+ return predictionReceipt(child.stdout,sent,Date.now(),engine);
+}
+
+if(import.meta.main)try{
+ console.log(JSON.stringify(run()));
+}catch{
+ console.error('Prediction comparison incomplete. Keep both holds and inspect the attended session.');
+ process.exitCode=1;
+}

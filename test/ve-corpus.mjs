@@ -49,7 +49,7 @@ const dnsPins={
 };
 const usesApm=selection=>selection==='rc38-apm'||selection==='access'||selection==='apm-controls';
 const provisioned=key=>{
- if(key==='rc82-apm'||key==='rc87-apm')return ['apm','ltm'];
+ if(key==='rc82-apm'||key==='rc87-apm'||key==='rc88-predict-apm')return ['apm','ltm'];
  if(key==='rc41-mixed')return ['apm','asm','ltm'];
  if(key==='rc41-link')return ['asm','lc','ltm'];
  if(needsAfm(key))return ['afm','asm','gtm','ltm'];
@@ -72,6 +72,14 @@ export function dnsFixtures(){
 }
 
 export function selectCases(ltm){
+ if(ltm==='rc88-predict-asm'||ltm==='rc88-predict-apm'){
+  const bad=selectCases(true),fixed=selectCases('repairs');
+  // Two rejected configurations share the same corrected HTTPS declaration.
+  const rows=[bad[15],fixed[1],bad[16],fixed[0],bad[64],bad[74],fixed[16],bad[84],fixed[19],bad[87],fixed[20]];
+  if(digest(JSON.stringify(rows))!=='0d23ed001353bc04d4e8dab3c1b9f52ea1cc5662ee5c10ecb640e45f80d00f0e')
+   throw Error('Review RC88 LTM predictions');
+  return rows;
+ }
  if(ltm==='rc88-ve'){
   const rows=selectCases('rc87-asm').filter(r=>!r.text.startsWith('vcmp '));
   if(digest(JSON.stringify(rows))!=='d31073742c4ae18424b5f99aa7faea9316160449771e04d0ef69b1c4a62b8bb0')
@@ -287,7 +295,9 @@ export function parseCorpus(transcript,ltm=false){
 }
 
 export function recheck(args,ltm=false,binding){
- if(binding!==undefined&&(!['rc86-asm','rc88-ve','rc87-apm'].includes(ltm)||
+ const predict=ltm==='rc88-predict-asm'||ltm==='rc88-predict-apm';
+ if(predict&&!binding)throw Error('Missing prediction binding');
+ if(binding!==undefined&&(!predict&&!['rc86-asm','rc88-ve','rc87-apm'].includes(ltm)||
   binding.modules!==provisioned(ltm).join(',')||args.at(-1)!=='root@'+binding.host||
   !/^17\.5\.1\.6 0\.0\.25 nominal Standalone( [0-9a-f]{64}){3}$/.test(binding.snapshot)))throw Error('Invalid binding');
  const cases=selectCases(ltm);

@@ -20,6 +20,7 @@ const scopes=[
  ['archive-rc88','archive_rc88','Administrator-attended encrypted export of the two reserved VM disks. No guest edits.','archive88'],
  ['preserve-rc88','preserve_rc88','Encrypt two existing saved files per pinned VE locally. No change or reentry.','preserve88'],
  ['baseline-rc88','baseline_rc88','Observe the pinned original pair twice for prospective drift comparison only.','baseline88'],
+ ['predictions-rc88','predictions_rc88','Compare fixed offline forecasts with both VEs using validation only.','predictions88'],
  ['reviews-rc88','reviews_rc88','Recheck fixed VE declarations on the original pair without applying them.','reviews88'],
  ['access-rc88','access_rc88','Validate and discard fixed noncredential APM cases on the original secondary VE.','access88'],
  ['settings-rc88','settings_rc88','Check readback on both original VEs. Validate and discard fixed platform batches.','settings88'],
@@ -150,6 +151,11 @@ async function probe(){
    return {result:'OBSERVED',purpose:'paired-baseline',status:'HOLD',validationOnly:true,
     unchanged:true,quarantines:2,reentryAuthorized:false,deploymentEnabled:false,rollbackVerified:false,
     started:samples[0].started,finished:samples[1].finished,receipt:prospectiveReceipt(samples)};
+ }
+ if(operation==='predictions88'){
+   if(process.argv.length!==10||account!=='root')throw Error();
+   const {predictionTrial}=await import('./rc88-prediction-trial.mjs');
+   return predictionTrial(host,pins,process.argv.slice(6,9),process.argv[9],args);
  }
  if(operation==='reviews88'){
    if(process.argv.length!==10||account!=='root')throw Error();
