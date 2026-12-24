@@ -1,4 +1,5 @@
 // All commands operate on an isolated database. There is no command interpreter.
+mod afm;
 mod plan;
 pub(crate) use plan::{forwarding_policy, return_only_rule};
 pub(crate) mod recovery;
@@ -614,10 +615,13 @@ impl<'a> Batch<'a> {
             kind.push_str(words[i].word);
             i += 1;
         }
-        // A diagnostic undo may remove a named candidate declaration. This
-        // models disappearance only. Never extend the forward command grammar.
+        // The AFM create grammar is separate from diagnostic removal of
+        // opaque declarations. Only objects created by this grammar may be
+        // removed in a forward batch, never a pre-existing policy.
+        let afm = self.source == "candidate" && release == Some([17,5,1,6])
+            && crate::firewall::command_kind(&kind) && matches!(action, "create" | "delete");
         let diagnostic = !extended::structured(&kind);
-        if diagnostic && !(self.source == "rollback"
+        if diagnostic && !afm && !(self.source == "rollback"
             && action == "delete"
             && release == Some([17, 5, 1, 6])
             && (crate::dns::supported(&kind, release)
@@ -659,6 +663,9 @@ impl<'a> Batch<'a> {
             return Err("MCPD 01070088 rejected /Common/vlan. Choose another VLAN name such as /Common/qa_client and update its references.");
         }
         let old = state.get(&key);
+        if afm && action == "delete" && (name != raw_name || !old.is_some_and(|o| o.afm_created)) {
+            return Err("AFM cleanup may remove only a new firewall object from this batch.");
+        }
         if action == "create" && old.is_some() {
             return Err("Object already exists at this step.");
         }
@@ -693,13 +700,23 @@ impl<'a> Batch<'a> {
             if self.source == "rollback" && !self.open {
                 check_linked_delete(state, &kind, name, &mut self.cost)?;
             }
-            if self.source == "rollback" && (crate::dns::supported(&kind, release) || matches!(kind.as_str(),
+            if afm || self.source == "rollback" && (crate::dns::supported(&kind, release) || matches!(kind.as_str(),
                 "apm profile access" | "apm policy access-policy" | "apm resource webtop"
                 | "asm policy" | "ltm policy" | "ltm rule" | "ltm pool" | "ltm profile http" | "security firewall policy" | "security firewall rule-list" | "security firewall address-list")) {
                 self.cost += state.len();
-                if self.cost > 800_000 || crate::asm_recovery::still_referenced(&kind, name, state, release)
+                if self.cost > 800_000 {
+                    return Err("Transaction history exceeds the local safety limit.");
+                }
+                let firewall_reference = crate::firewall::still_referenced(&kind, name, state);
+                if old.is_some_and(|o| o.afm_created) && firewall_reference {
+                    let message = "Remove the virtual attachment, policy and rule list before their AFM dependencies.";
+                    self.issues.push(json!({"level":"FAIL","code":"AFM_DELETE_ORDER",
+                        "source":self.source,"object":key,"line":line,"message":message}));
+                    return Err(message);
+                }
+                if crate::asm_recovery::still_referenced(&kind, name, state, release)
                     || crate::apm_recovery::still_referenced(&kind, name, state)
-                    || crate::firewall::still_referenced(&kind, name, state) {
+                    || firewall_reference {
                     return Err("Remove policy attachments before deleting their policy, or split a large recovery batch.");
                 }
             }
@@ -734,8 +751,24 @@ impl<'a> Batch<'a> {
                 fields: old.map(|o| o.fields.clone()).unwrap_or_default(),
                 repeated: false,
                 return_only_rule: false,
+                afm_created: false,
                 platform_change: None,
             };
+            if afm {
+                if let Err((code,message)) = crate::firewall::create(&mut o,state,raw_name,&words[i+1..]) {
+                    self.issues.push(json!({"level":"FAIL","code":code,"source":self.source,
+                        "object":key,"line":line,"message":message}));
+                    return Err(message);
+                }
+                if !crate::firewall::provisioned(state) && self.issues.len() < 500 {
+                    self.issues.push(json!({"level":"REVIEW","code":"AFM_PROVISIONING",
+                        "source":self.source,"object":key,"line":line,
+                        "message":"The baseline does not establish nominal AFM provisioning. Confirm the namespace and read back the new objects before relying on recovery."}));
+                }
+                let old = state.insert(key.clone(), o);
+                self.journal.push(Undo { key, old, step });
+                return Ok(());
+            }
             edit(&mut o, &words[i + 1..], names, action == "create", release)?;
             if o.kind == "net route" {
                 // A later deletion can hide an invalid intermediate route.
@@ -1291,6 +1324,7 @@ fn add_finding(report: &mut Value, issue: Value) {
 }
 pub(super) fn run(
     base: &Db,
+    inputs: (&str, &str),
     input: &str,
     rollback: Option<&str>,
     report: Value,
@@ -1303,6 +1337,12 @@ pub(super) fn run(
         Ok(v) => v,
         Err((l, m)) => return error("candidate", l, m),
     };
+    if let Some(issue) = script.afm_inventory(
+        base, inputs.0, inputs.1, input, rollback.unwrap_or_default(),
+        report["target_version"].as_str().unwrap_or_default(),
+    ) {
+        return issue;
+    }
     let mut state = base.clone();
     let mut forward = Batch::play(&mut state, &script, "candidate", release);
     let mut out = forward.validate(base, &state, report, release, now);

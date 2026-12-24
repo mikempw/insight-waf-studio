@@ -2,6 +2,10 @@
 
 ## Current paired validation
 
+Use the six `-acl` assets and [firewall transaction report](RC91-ACL.md). Both VEs accepted 12 of 17 merge examples. Of 80 TMSH observations, 79 stopped before submission and one passed validation only. No TMSH batch passed on both profiles. Keep these paths separate. The production gate, two incident holds and 73 committed recovery reviews remain open.
+
+## Earlier firewall validation
+
 Start with [enforced and staged firewall policies](RC91-FIREWALL.md) and the six `-firewall` assets. Each VE accepted 67 configurations and rejected 101. The tuned forward advisory agrees with all 336 recorded outcomes. Neither profile had AFM provisioned. The request traces are simulations. Both incident holds remain active.
 
 The first attempt stopped on a changed ASM update counter. The pinned status check now accounts for the observed third failure only on that exact raw state during validation. The release diagnostic still reports historical drift.

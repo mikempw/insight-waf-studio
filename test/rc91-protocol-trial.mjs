@@ -6,6 +6,7 @@ import {execFile} from 'node:child_process';
 import {isDeepStrictEqual} from 'node:util';
 import {pairedTransport} from './rc88-singletons.mjs';
 import {pairObserver} from './rc88-trial.mjs';
+import {aclVectors,aclControlVectors} from '../public/rc91-acl-vectors.mjs';
 import {orderVectors} from './rc91-order-vectors.mjs';
 import {transientScript} from './rc91-transient-trial.mjs';
 
@@ -118,14 +119,15 @@ export function protocolScript(){
 // Same pinned transport and empty-inventory guard. Only these reviewed
 // in-batch creates and deletes are eligible. No supplied command text.
 const orderPin='82bf31dd0c35f09be0682f1d6fcd28725bedfeac12c61c3c864da4d19a259d5e';
-function reviewedOrders(){
- const vectors=orderVectors();
- check(digest(vectors)===orderPin&&vectors.length===20);
+const aclPin='7b7762ac222c97b88c0b137571bc641da8b0b4afa9f6fbb772fdb77c00dd2193';
+function reviewedOrders(acl=false){
+ const vectors=acl?[...aclVectors(),...aclControlVectors()]:orderVectors();
+ check(digest(vectors)===(acl?aclPin:orderPin)&&vectors.length===(acl?40:20));
  for(const {id,commands} of vectors){
   check(/^[a-z-]+$/.test(id)&&commands.length<=16);
   const created=new Set();
   for(const cmd of commands){
-   const m=/^(create|delete) ((?:ltm (?:virtual|node|pool|profile server-ssl)|net vlan) \/Common\/qa_[a-z_]+)(?: [a-zA-Z0-9._:/{} -]{1,700})?$/.exec(cmd);
+   const m=/^(create|delete) ((?:ltm (?:virtual|node|pool|profile server-ssl)|net vlan|security firewall (?:address-list|rule-list|policy)) \/Common\/qa_[a-z_]+)(?: [a-zA-Z0-9._:/{} -]{1,700})?$/.exec(cmd);
    check(m);
    if(m[1]==='create'){
     check(!created.has(m[2]));
@@ -137,30 +139,86 @@ function reviewedOrders(){
 }
 export function orderScript(){
  check(arguments.length===0);
+ return scopedScript(false);
+}
+export function aclScript(){
+ check(arguments.length===0);
+ return aclDiagnostics(scopedScript(true));
+}
+// The initial trial stopped on an unfamiliar PTY response. Preserve the
+// exact clean echo requirements. Never submit after a failed staging step.
+// Only the phase, position and a fixed diagnostic category can leave the VE.
+function aclDiagnostics(script){
+ function once(needle,after){
+  check(script.split(needle).length===2);
+  script=script.replace(needle,()=>after);
+ }
+ once('    local staged=0',`    local staged=0 position=0 reason=''
+    describe(){
+      local reply=\${prompt%"[batch mode]$normal"}
+      case "$reply" in
+        *[Ww]arning*) reason=WARNING ;;
+        *[Nn]ot\\ provisioned*|*[Mm]ust\\ be\\ provisioned*|*[Nn]ot\\ licensed*) reason=UNAVAILABLE ;;
+        *[Ss]yntax\\ [Ee]rror*)
+          case "$reply" in
+            *address-list*) reason=SYNTAX_ADDRESS ;;
+            *rule-list*) reason=SYNTAX_RULE ;;
+            *policy*) reason=SYNTAX_POLICY ;;
+            *firewall*) reason=SYNTAX_FIREWALL ;;
+            *) reason=SYNTAX ;;
+          esac ;;
+        *[Aa]mbiguous*) reason=AMBIGUOUS ;;
+        *[Ee]rror*) reason=ERROR ;;
+        *) reason=UNKNOWN ;;
+      esac
+    }`);
+ once('      send_line "$cmd"', '      position=$((position+1))\n      send_line "$cmd"');
+ once('        decision=INCONCLUSIVE\n        break','        describe\n        decision=INCONCLUSIVE\n        break');
+ once('      decision=INCONCLUSIVE\n      # TMOS', '      describe\n      position=0\n      decision=INCONCLUSIVE\n      # TMOS');
+ once('  echo "$decision"',`  if [[ "$decision" = INCONCLUSIVE ]]; then
+    echo "DETAIL $position $reason"
+  else
+    echo "$decision"
+  fi`);
+ once(' elif [[ "$outcome" = INCONCLUSIVE ]]; then\n  echo "INCONCLUSIVE $id"',` elif [[ "$outcome" = "DETAIL "* ]]; then
+  echo "DETAIL $id \${outcome#DETAIL }"`);
+ once('   END { if(!NR || used) exit 1 }',`   /qa_/ { used=1 }
+   END { if(!NR || used) exit 1 }`);
+ return script;
+}
+function scopedScript(acl){
  const script=protocolScript();
  check(hash(script)==='4ad6776fe18e66193ebf66ab3bf477d1c5c47f1ca9e3ee9fd0a7a4a313842392');
  const start=script.indexOf('\ntrial '),end=script.lastIndexOf('\nempty\n');
  check(start>0&&end>start);
- return script.slice(0,start)+'\n'+reviewedOrders().map(({id,commands})=>
+ return script.slice(0,start)+'\n'+reviewedOrders(acl).map(({id,commands})=>
   'trial '+id+' '+commands.map(quote).join(' ')).join('\n')+script.slice(end);
 }
 
-function checkedRow(id,row){
+const detailPattern=/^(?:0|[1-9]|1[0-2]):(?:SYNTAX(?:_ADDRESS|_RULE|_POLICY|_FIREWALL)?|WARNING|UNAVAILABLE|AMBIGUOUS|ERROR|UNKNOWN)$/;
+function checkedRow(id,row,limit=0){
  check(Array.isArray(row)&&row.length===3&&row[0]===id);
  const [,outcome,code]=row;
- check((['ACCEPTED','INCONCLUSIVE'].includes(outcome)&&code===null)||
+ check((limit>0&&outcome==='UNCLASSIFIED'&&typeof code==='string'&&detailPattern.test(code)&&Number(code.split(':')[0])<=limit)||
+  (['ACCEPTED','INCONCLUSIVE'].includes(outcome)&&code===null)||
   (outcome==='MCPD_REJECTED'&&typeof code==='string'&&/^01[0-9a-f]{6}:3$/.test(code)));
  return row;
 }
 export function confirmProtocol(stdout,snapshot){return parseRows(stdout,snapshot,protocolVectors())}
 export function confirmOrder(stdout,snapshot){return parseRows(stdout,snapshot,reviewedOrders())}
-function parseRows(stdout,snapshot,vectors){
+export function confirmAcl(stdout,snapshot){return parseRows(stdout,snapshot,reviewedOrders(true),true)}
+function parseRows(stdout,snapshot,vectors,acl=false){
  check(typeof snapshot==='string'&&/^17\.5\.1\.6 0\.0\.25 nominal Standalone( [a-f0-9]{64}){3}$/.test(snapshot));
  check(typeof stdout==='string'&&stdout.length<=8192);
  const lines=stdout.split('\n');
  check(lines.shift()==='PTY '+snapshot);
- const rows=vectors.map(({id})=>{
+ const rows=vectors.map(({id,commands})=>{
   const line=lines.shift();
+  if(acl&&line?.startsWith('DETAIL '+id+' ')){
+   const detail=/^DETAIL [a-z-]+ ([0-9]{1,2}) ([A-Z_]+)$/.exec(line);
+   check(detail);
+   return checkedRow(id,[id,'UNCLASSIFIED',detail[1]+':'+detail[2]],commands.length);
+  }
   if(line==='DISCARDED '+id)return [id,'ACCEPTED',null];
   if(line==='INCONCLUSIVE '+id)return [id,'INCONCLUSIVE',null];
   const match=/^REJECTED ([a-z-]+) (01[0-9a-fA-F]{6}:3)$/.exec(line);
@@ -178,6 +236,8 @@ const fixed=Object.freeze({result:'OBSERVED',purpose:'protocol-discard',status:'
 const profiles=['asm,ltm','apm,ltm'];
 const orderFixed=Object.freeze({...fixed,purpose:'order-discard',vectorDigest:orderPin,perProfile:20});
 export function checkProtocolReceipt(receipt){return validateReceipt(receipt,fixed,protocolVectors())}
+const aclFixed=Object.freeze({...fixed,purpose:'acl-discard',vectorDigest:aclPin,perProfile:40});
+export function checkAclReceipt(receipt){return validateReceipt(receipt,aclFixed,reviewedOrders(true))}
 export function checkOrderReceipt(receipt){return validateReceipt(receipt,orderFixed,reviewedOrders())}
 function validateReceipt(receipt,scope,vectors){
  const {started,finished,evidence,reports}=receipt;
@@ -187,7 +247,7 @@ function validateReceipt(receipt,scope,vectors){
  check(Array.isArray(reports)&&reports.length===2);
  for(const rows of reports){
   check(Array.isArray(rows)&&rows.length===vectors.length);
-  vectors.forEach(({id},i)=>checkedRow(id,rows[i]));
+  vectors.forEach(({id,commands},i)=>checkedRow(id,rows[i],scope===aclFixed?commands.length:0));
  }
  check(isDeepStrictEqual(receipt,{...scope,profiles,started,finished,evidence,reports}));
  return receipt;
@@ -215,18 +275,135 @@ export async function orderTrial(host,pins,sockets,anchor,args){
  check(arguments.length===5);
  return pairedTrial(host,pins,sockets,anchor,args,true);
 }
-async function pairedTrial(host,pins,sockets,anchor,args,orders){
- const script=orders?orderScript():protocolScript();
- const scope=orders?orderFixed:fixed;
- const validate=orders?checkOrderReceipt:checkProtocolReceipt;
+export async function aclTrial(host,pins,sockets,anchor,args){
+ check(arguments.length===5);
+ return pairedTrial(host,pins,sockets,anchor,args,false,true);
+}
+async function pairedTrial(host,pins,sockets,anchor,args,orders,acl=false){
+ const script=acl?aclScript():orders?orderScript():protocolScript();
+ const scope=acl?aclFixed:orders?orderFixed:fixed;
+ const validate=acl?checkAclReceipt:orders?checkOrderReceipt:checkProtocolReceipt;
  const {observe,bind,samples}=pairObserver(host,pins,sockets,anchor,args,true);
  observe();
  const inputs=[bind(0),bind(1)];
  check(isDeepStrictEqual(inputs.map(([,b])=>b.modules),profiles));
- const results=await Promise.allSettled(inputs.map(async pair=>runOne(...pair,script,orders?confirmOrder:confirmProtocol)));
+ const results=await Promise.allSettled(inputs.map(async pair=>runOne(...pair,script,acl?confirmAcl:orders?confirmOrder:confirmProtocol)));
  observe();
  check(results.every(r=>r.status==='fulfilled'));
  const reports=results.map(r=>r.value);
  return validate({...scope,profiles:profiles.slice(),started:samples[0].started,finished:samples[1].finished,
-  reports,evidence:digest([orders?'rc91/order':'rc91/protocol',samples,scope.vectorDigest,hash(script),reports])});
+  reports,evidence:digest([acl?'rc91/acl':orders?'rc91/order':'rc91/protocol',samples,scope.vectorDigest,hash(script),reports])});
+}
+
+// Diagnostic replay of pinned controls. Accept no output text from the VM
+// except fixed classes and exact validation-only transcript outcomes.
+const scopeIds=['isolated-address','isolated-rule','literal-policy','absent-enforced','absent-staged','list-forward'];
+function scopeVectors(){
+ const all=reviewedOrders(true);
+ return scopeIds.map(id=>all.find(v=>v.id===id));
+}
+const components=['address-list','rule-list','policy'];
+const statuses=['OK','WARNING','UNAVAILABLE','UNEXPECTED','INVALID','AMBIGUOUS','PROVISION','LICENSE','MODULE','SYNTAX','NOT_FOUND','ERROR','UNKNOWN'];
+export function namespaceScript(){
+ check(arguments.length===0);
+ const full=aclScript();
+ check(hash(full)==='dffae29e09796be2bf85a8559541fdb9a0abf0abd22c32e760cb0d39b5f33980');
+ const first=full.indexOf('\ntrial '),last=full.lastIndexOf('\nempty\n');
+ check(first>0&&last>first);
+ // Distinguish namespaces invisible in the appliance shell from an
+ // invalid option on an otherwise recognised create. Do not emit listings.
+ const diagnose=`describe_namespace(){
+   local reply=\${1,,}
+   case "$reply" in
+     *warning*) reason=WARNING ;;
+     *provision*) reason=PROVISION ;;
+     *licens*) reason=LICENSE ;;
+     *not\\ available*|*not\\ enabled*|*disabled*) reason=UNAVAILABLE ;;
+     *unexpected\\ argument*|*unexpected\\ token*) reason=UNEXPECTED ;;
+     *not\\ found*|*unknown\\ command*) reason=NOT_FOUND ;;
+     *invalid*) reason=INVALID ;;
+     *ambiguous*) reason=AMBIGUOUS ;;
+     *module*) reason=MODULE ;;
+     *syntax*) reason=SYNTAX ;;
+     *error*) reason=ERROR ;;
+     *) reason=UNKNOWN ;;
+   esac
+ }`;
+ const read=`
+for component in address-list rule-list policy; do
+  if response=$(tmsh -q list security firewall "$component" 2>&1); then
+    if [[ -z "$response" || "$response" = "security firewall $component "* ]]; then reason=OK
+    else describe_namespace "$response"; fi
+  else describe_namespace "$response"; fi
+  echo "NAMESPACE $component $reason"
+done
+unset response reason
+[[ "$(snapshot)" = "$expected" ]] || exit 75
+`;
+ const head=full.slice(0,first).replace('interactive_check() ',()=>diagnose+'\ninteractive_check() ')
+  .replace(/case "\$reply" in\n        \*\[Ww\]arning\*[\s\S]*?\n      esac/,'describe_namespace "$reply"');
+ check(head.includes('describe_namespace "$reply"'));
+ return head+read+scopeVectors().map(({id,commands})=>'trial '+id+' '+commands.map(quote).join(' ')).join('\n')+full.slice(last);
+}
+function scopeCheck(r){
+ check(r&&r.namespaces?.length===components.length&&r.rows?.length===scopeIds.length);
+ const namespaces=components.map((name,i)=>{
+   const item=r.namespaces[i];
+   check(statuses.includes(item[1]));
+   return [name,item[1]];
+ });
+ const rows=scopeVectors().map(({id,commands},i)=>{
+  const row=r.rows[i];
+  if(row[1]!=='UNCLASSIFIED')return checkedRow(id,row);
+  const [position,kind]=row[2].split(':');
+  check(statuses.includes(kind)&&kind!=='OK'&&/^[0-3]$/.test(position)&&Number(position)<=commands.length);
+  return [id,'UNCLASSIFIED',position+':'+kind];
+ });
+ check(isDeepStrictEqual(r,{namespaces,rows}));
+ return r;
+}
+export function parseNamespace(stdout,snapshot){
+ check(typeof snapshot==='string'&&/^17\.5\.1\.6 0\.0\.25 nominal Standalone( [a-f0-9]{64}){3}$/.test(snapshot));
+ const lines=stdout.split('\n');
+ check(lines.shift()==='PTY '+snapshot);
+ const namespaces=components.map(name=>{
+  const [key,component,reason,...extra]=lines.shift().split(' ');
+  check(key==='NAMESPACE'&&name===component&&extra.length===0);
+  return [name,reason];
+ });
+ const rows=scopeIds.map(id=>{
+  const line=lines.shift();
+  if(line==='DISCARDED '+id)return [id,'ACCEPTED',null];
+  const match=/^DETAIL ([a-z-]+) ([0-3]) ([A-Z_]+)$/.exec(line);
+  if(match&&match[1]===id)return [id,'UNCLASSIFIED',match[2]+':'+match[3]];
+  const rejected=/^REJECTED ([a-z-]+) (01[0-9a-fA-F]{6}:3)$/.exec(line);
+  check(rejected&&rejected[1]===id);
+  return [id,'MCPD_REJECTED',rejected[2].toLowerCase()];
+ });
+ check(lines.join('\n')==='UNCHANGED\n');
+ return scopeCheck({namespaces,rows});
+}
+export function checkNamespaceReceipt(receipt){
+ const {started,finished,evidence,reports}=receipt;
+ check(Number.isSafeInteger(started)&&Number.isSafeInteger(finished)&&started>0&&started<finished&&finished<=Date.now()&&finished-started<=1800000);
+ check(typeof evidence==='string'&&/^[a-f0-9]{64}$/.test(evidence)&&Array.isArray(reports)&&reports.length===2);
+ reports.forEach(scopeCheck);
+ check(isDeepStrictEqual(receipt,{...fixed,purpose:'namespace-discard',perProfile:scopeIds.length,vectorDigest:digest(scopeVectors()),
+  profiles,started,finished,evidence,reports}));
+ return receipt;
+}
+export async function namespaceTrial(host,pins,sockets,anchor,args){
+ check(arguments.length===5);
+ const script=namespaceScript();
+ const {observe,bind,samples}=pairObserver(host,pins,sockets,anchor,args,true);
+ observe();
+ const inputs=[bind(0),bind(1)];
+ check(isDeepStrictEqual(inputs.map(([,b])=>b.modules),profiles));
+ const results=await Promise.allSettled(inputs.map(async pair=>runOne(...pair,script,parseNamespace)));
+ observe();
+ check(results.every(r=>r.status==='fulfilled'));
+ const reports=results.map(r=>r.value);
+ return checkNamespaceReceipt({...fixed,purpose:'namespace-discard',perProfile:scopeIds.length,vectorDigest:digest(scopeVectors()),
+  profiles:profiles.slice(),started:samples[0].started,finished:samples[1].finished,
+  reports,evidence:digest(['rc91/namespace',samples,hash(script),reports])});
 }

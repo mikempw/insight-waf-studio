@@ -2,6 +2,8 @@
 //! Keep the opaque-object and attachment reviews. Missing export entries
 //! alone are not evidence of a deletion or a failed native validation.
 mod bounded;
+mod commands;
+pub(crate) use commands::{command_kind, create, provisioned};
 pub(crate) use bounded::{attachment, still_referenced, supported};
 use crate::{
     checks::{absolute, Results},

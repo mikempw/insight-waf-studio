@@ -305,6 +305,7 @@ fn evaluate(
     if mode == "transaction" {
         let mut result = transaction::run(
             &db,
+            (base, network),
             candidate,
             rollback,
             report,

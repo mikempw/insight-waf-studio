@@ -290,7 +290,11 @@ fn render(base: &Db, state: &Db, keys: &[String], release: Option<[u32;4]>) -> R
             _ if old.is_none() && crate::apm_recovery::supported(obj, state, release) =>
                 if obj.kind == "apm profile access" { 2 } else { 1 },
             _ if old.is_none() && crate::firewall::supported(obj, state, release) =>
-                if obj.kind == "security firewall policy" { 2 } else { 1 },
+                match obj.kind.as_str() {
+                    "security firewall policy" => 2,
+                    "security firewall address-list" => 0,
+                    _ => 1,
+                },
             kind if old.is_none() && crate::dns::supported(kind, release) =>
                 crate::dns::recovery_rank(obj, release).ok_or(UNSUPPORTED)?,
             "ltm rule" if old.is_none() && return_only_rule(obj,release)=>2,
@@ -362,6 +366,9 @@ fn render(base: &Db, state: &Db, keys: &[String], release: Option<[u32;4]>) -> R
                 }
                 (4 + rank, "modify")
             }
+            // Match the ACL recovery sequence. Remove new virtuals, pools
+            // and nodes before their firewall policy, rules and addresses.
+            (None, Some(_)) if obj.afm_created => (13 - rank, "delete"),
             (None, Some(_)) => (11 - rank, "delete"),
             _ => return Err(UNSUPPORTED),
         };

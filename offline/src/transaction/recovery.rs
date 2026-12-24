@@ -30,6 +30,11 @@ pub(crate) fn run(q: &Value, now: u64) -> Value {
     let release = extended::version(get(&initial, "target_version"));
     let mut db = parse(base, "baseline").unwrap();
     db.extend(parse(net, "network").unwrap());
+    if let Some(issue) = parsed.afm_inventory(
+        &db, base, net, input, "", get(&initial, "target_version"),
+    ) {
+        return issue;
+    }
     let atomic = match get(q, "execution") {
         "atomic" => true,
         "sequential" => false,

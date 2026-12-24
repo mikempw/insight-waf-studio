@@ -32,7 +32,7 @@ const protocolFailures=new Map([
   'TCP_CONTEXT_INCOMPLETE','HTTP_CONTEXT_INCOMPLETE','SSL_CONTEXT'])],
  ['ltm pool',new Set(['POOL_MEMBER_DUPLICATE','ADDRESS_CONFLICT'])]
 ]);
-const command=/^(create|modify|delete) ((ltm (?:monitor https|pool|node|virtual|profile (?:client|server)-ssl)|net (?:vlan|self|route-domain|route)) \/Common\/[\w.-]+)(?: ([a-zA-Z0-9._:/{} -]{1,1024}))?$/;
+const command=/^(create|modify|delete) ((ltm (?:monitor https|pool|node|virtual|profile (?:client|server)-ssl)|net (?:vlan|self|route-domain|route)|security firewall (?:address-list|rule-list|policy)) \/Common\/[\w.-]+)(?: ([a-zA-Z0-9._:/{} -]{1,1024}))?$/;
 function commands(text){
  if(typeof text!=='string'||!text||text.length>32768)return null;
  const lines=text.replaceAll('\r\n','\n').replace(/\n$/,'').split('\n');
@@ -54,7 +54,10 @@ export function tmshDraft(text){
  const batch=commands(text);
  if(!batch)return false;
  // Preserve the existing single-object wizard path for simple LTM edits.
- if(batch.length===1&&!/^(net |ltm profile )/.test(batch[0].kind))return false;
+ if(batch.length===1&&!/^(net |ltm profile |security firewall )/.test(batch[0].kind))return false;
+ const acl=batch.some(c=>c.kind.startsWith('security firewall '));
+ if(acl&&(batch.length>12||batch.some(c=>c.action==='modify'||!['security firewall address-list',
+  'security firewall rule-list','security firewall policy','ltm node','ltm pool','ltm virtual'].includes(c.kind))))return false;
  const created=new Set();
  for(const {action,object} of batch){
   if(action==='create'){
@@ -309,11 +312,16 @@ export async function tmshForecast(tx,base,text,inspectPrefix){
     r.schema!=='bigip-offline/change-review-v1'||r.target!==tx.target_version||
     r.mode!==tx.mode||r.strict!==true||r.forward_status!==tx.forward_status||r.status!==tx.status||
     tx.finding_count!==tx.findings.length||r.finding_count!==tx.finding_count||
-    c.scope!=='change_and_dependencies'||c.truncated!==false||c.indexed_only!==0||
+    c.scope!=='change_and_dependencies'||c.truncated!==false||
     c.gap_count!==c.gaps.length||c.gap_count!==r.coverage_gaps||
     r.sha256.network!==null||(r.sha256.rollback!==null&&!await boundRecovery(tx,base,text))||
     r.sha256.proposal!==await sha(text)||r.sha256.baseline!==await sha(base))return 'UNKNOWN';
   const matches=(s,i)=>s.step===i+1&&s.line===i+1&&s.object===batch[i].object&&s.action===batch[i].action;
+  if(batch.some(c=>c.kind.startsWith('security firewall ')||c.kind==='ltm virtual'&&/(?:^| )fw-(?:enforced|staged)-policy /.test(c.fields))){
+   if(base!==labBase||!tmshDraft(text))return 'UNKNOWN';
+   return forecastAcl(tx,batch,matches);
+  }
+  if(c.indexed_only!==0)return 'UNKNOWN';
   // A reserved VLAN name fails while staging. Subsequent steps are skipped.
   if(tx.status==='FAIL'&&tx.forward_status==='FAIL'&&tx.findings.some(f=>{
    const i=f.line-1,s=tx.steps[i];
@@ -350,3 +358,40 @@ export async function tmshForecast(tx,base,text,inspectPrefix){
  }catch{return 'UNKNOWN'}
 }
 export {tmshForecast as ltmForecast};
+
+// The lab inventories do not establish AFM provisioning. The two shells
+// disagreed on address-list creation, and neither staged rule-lists or
+// policy attachments. Report risk without inferring an MCPD verdict.
+function forecastAcl(tx,batch,matches){
+ const unknown='UNKNOWN',risk='REJECTION_RISK';
+ if(tx.status!==tx.forward_status||!['REVIEW','FAIL'].includes(tx.status)||
+   tx.rollback_gate?.verified!==false)return unknown;
+ const candidate=(c,code)=>tx.findings.some(f=>f.source==='candidate'&&
+   f.code===code&&f.object===c.object);
+ const staged=(s,i)=>s.status==='STAGED'&&matches(s,i);
+ const failed=tx.steps.findIndex(s=>s.status==='FAILED');
+ if(failed!==-1){
+  const c=batch[failed];
+  if(tx.status!=='FAIL'||tx.staged_count!==failed||
+    !tx.steps.every((s,i)=>i<failed?staged(s,i):i===failed?matches(s,i):s.status==='SKIPPED')||
+    !candidate(c,'TRANSACTION'))return unknown;
+  if(c.kind==='security firewall rule-list'&&candidate(c,'AFM_ADDRESS_REFERENCE')||
+     c.kind==='security firewall policy'&&candidate(c,'AFM_RULE_REFERENCE')||
+     c.action==='delete'&&candidate(c,'AFM_DELETE_ORDER'))return risk;
+  return unknown;
+ }
+ if(tx.status!=='REVIEW'||tx.staged_count!==batch.length||!tx.steps.every(staged))return unknown;
+ const allowed=['AFM_PROVISIONING','OPAQUE','UNDO_STRUCTURE_ONLY',
+  'AFM_ATTACHMENT_REVIEW','AFM_POLICY_REFERENCE'];
+ if(!tx.findings.every(f=>f.level==='REVIEW'&&(f.source==='rollback'?
+   f.code==='ROLLBACK_REQUIRED':f.source==='candidate'&&allowed.includes(f.code)&&
+   batch.some(c=>c.object===f.object&&c.action==='create'))))return unknown;
+ for(const c of batch){
+  if(c.action!=='create')continue;
+  if(c.kind==='ltm virtual'&&candidate(c,'AFM_POLICY_REFERENCE')&&
+     /(?:^| )fw-(?:enforced|staged)-policy \/Common\/[\w-]+$/.test(c.fields))return risk;
+  if(['security firewall policy','security firewall rule-list'].includes(c.kind)&&
+     candidate(c,'AFM_PROVISIONING'))return risk;
+ }
+ return unknown;
+}
