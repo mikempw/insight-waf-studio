@@ -275,6 +275,53 @@ function verdictGuide(panel,results){
  panel.append(element('p','No exact match means the lab record cannot establish a verdict for your change. Compare the TMOS build, provisioned modules, declaration and replay baseline. Keep the change on hold until verified.'));
 }
 
+// Reviewed against scripts/rc91-traffic-coverage.mjs. Keep this archive
+// independent of MCPD filters, proposal matching and all recovery decisions.
+export function trafficEvidence(){
+ const panel=element('details','');
+ panel.id='vTraffic';
+ panel.setAttribute('data-traffic-sha256','664e866a62efa24dc43d6a188488ae64415f67bf2ee874fd5242cdd77ddb4011');
+ panel.append(element('summary','Recorded TMM traffic · 31 lab records'),
+  element('p','MCPD checks configuration. These separate lab probes measured traffic through TMM. No record links a complete starting configuration and change to a paired RC.91 check. These samples cannot verify your draft, rollback or deployment.'),
+  element('p','12 files · 20 expected outcomes, 7 recoveries after faults, 1 failure, 1 diagnostic run, 1 interruption and 1 quarantine. Expected outcomes include intentional blocks. Repeat runs and individual fleet members count separately.'),
+  element('p','The filters below apply to configuration checks only. Select a service to inspect its measurements and source.'));
+ const build='TMOS 17.5.1.6 build 0.0.25';
+ function service(file,count,version,title,...observations){
+  const detail=element('details','');
+  const source='test/'+file+'.json';
+  detail.setAttribute('data-traffic-source',source);
+  detail.append(element('summary',title),...observations.map(t=>element('p',t)),
+   element('small',source+' · '+count+(count===1?' record':' records')+' · '+(version??'Build absent from this file')));
+  panel.append(detail);
+ }
+ service('rc29-traffic',2,build,'LTM · HTTP monitor outage',
+  'In each standalone run, all 8 requests reached origin B while A was down. Both origins served traffic again after recovery. Provisioning ASM or APM alongside LTM did not exercise their policies.');
+ service('rc30-ltm-traffic',3,null,'LTM · FastHTTP and source persistence',
+  'FastHTTP served 24 requests without persistence. In a separate persistence test both sources initially used one origin for 24 requests. The four-source repeat kept each source on one origin across 48 requests and used both origins.');
+ service('rc32-traffic',4,null,'LTM · IPv4 and IPv6 priority, including a failed recovery',
+  'IPv4 and IPv6 each sent 8 requests to B during an outage. The first IPv6 recovery failed at 18 seconds with 6 replies from A and 2 from B. A timing probe showed mixed traffic during recovery. The repeat ended with two rounds of 8 replies from A.');
+ service('rc30-combined-traffic',2,null,'DNS and DNS + LTM · Resolution and cookie affinity',
+  'DNS alone and DNS with LTM each returned 8 A answers over UDP and TCP. The combined run served 24 HTTPS requests including cookie replays. The client did not check certificate trust.');
+ service('rc41-sites',1,build,'DNS · Monitored site failover',
+  'After correcting the pool and probe setup, DNS returned 8 answers for the primary site, 8 for the alternate during the outage and 8 for the primary after recovery.');
+ service('rc30-asm-traffic',1,null,'ASM + LTM · WAF block with HTTP 200',
+  'The origin saw both GET controls. ASM blocked QATEST between them. The block page returned HTTP 200, so the status code alone could not distinguish the block.');
+ service('rc30-firewall-traffic',2,null,'AFM and AFM + LTM · Source filtering',
+  'AFM allowed 3 probes from one source and blocked all 3 from the other. The LTM listener showed the same split for 2 HTTP requests per source. Both sources received replies before and after filtering.');
+ service('rc42-enforcement',1,build,'AFM + ASM + DNS + LTM · Staged and enforced policies',
+  'The restricted source received 3 replies before enforcement, 3 while staged, none while enforced and 3 after removal. Each phase recorded 3 allowed replies, 8 DNS answers and 1 WAF block.');
+ service('rc49-traffic',2,build,'LTM · Priority change and HTTP 503 recovery',
+  'Startup traffic was mixed. After convergence, a priority change sent 16 requests to B. A separate fault trial returned 16 HTTP 503 responses. Both trials ended with 16 healthy responses from A.');
+ service('rc50-live',7,build,'LTM · Standalone and canary recovery',
+  'The normal standalone, canary and follower runs each returned 16 replies from A, then B, then A. The standalone fault and follower fault each returned 16 HTTP 503 responses. The healthy canary also reverted during the follower fault. The disconnect trial retained only baseline and restored probes.');
+ service('rc51-live',1,build,'LTM + HA · Planned handoff',
+  '16 requests reached A before the change. B served 16 after the change and another 16 after handoff. A served 16 after restoration. Fresh requests cannot demonstrate established session continuity.');
+ service('rc52-live',5,build,'LTM + HA · Interrupted failover and controller quarantine',
+  'During the active guest pause, 5 of 32 requests failed and 27 reached B. Both peers briefly reported active on resume. The test did not establish seamless failover.',
+  'In separate standalone trials, two interrupted sessions each returned 16 replies from A after recovery. The control and controller crash runs each returned 16 replies per phase from A, then B, then A. The crash run ended in quarantine despite the healthy replies.');
+ return panel;
+}
+
 export function dashboard(root,data,openReview){
  const {rows,fields,topics}=data;
  const scopes=[...new Set(rows.flatMap(r=>r.sources.map(s=>s[0])))].sort();
@@ -321,11 +368,6 @@ export function dashboard(root,data,openReview){
  const catalog=element('details','');
  catalog.append(element('summary',topics+' help topics · candidate fields by TMSH namespace'),
   element('p',Object.entries(fields).map(([k,n])=>k+' '+n).join(' · ')));
- const runtime=element('details','');
- runtime.append(element('summary','Isolated traffic samples · IPv4 and IPv6'),
-  element('p','The two-tier HTTP pool moved all eight probes to the second origin during an outage on both address families. IPv6 recovery required stable traffic and the original priority group. The monitored GTM pool answered east, then west during an outage, then east after recovery. A separate four-module run confirmed staged and enforced filtering, WAF rejection and DNS resolution. Other samples use IPv4. LTM served FastHTTP and source affinity requests. DNS returned A records over UDP and TCP, including a combined HTTPS cookie test. ASM on LTM blocked QATEST between two successful GETs. AFM blocked one source for ICMP and LTM HTTP traffic. Both sources recovered after removal. These samples do not cover every proposal.'));
- runtime.append(element('strong','HTTP service recovery on TMOS 17.5.1.6'),
-  element('p','An isolated priority change moved traffic from A to B. In a separate test, 16 HTTP 503 responses triggered rollback. Both runs ended with 16 healthy responses from A and an exact configuration match. Startup traffic was mixed before convergence. These tests cover a standalone lab only.'));
  const ve=rows.filter(r=>r.status==='ACCEPTED'&&!r.sources.every(s=>s[0]==='VCMP'));
  const passed=ve.filter(verifiedRollback).length;
  const pairSummary=element('p','');
@@ -341,9 +383,9 @@ export function dashboard(root,data,openReview){
  };
  root.replaceChildren(element('h3','Appliance qualification'),
   element('p','VE scope · '+passed+' of '+ve.length+' accepted cases passed strict offline rollback. '+(ve.length-passed)+(ve.length-passed===1?' needs':' need')+' review. Hardware is excluded.'),
-  pairSummary,...journalRecovery(reviews),
+  pairSummary,...journalRecovery(reviews),trafficEvidence(),
   element('p','Recorded lab evidence only. Counts use distinct inputs per build and provisioning. A native acceptance can still require offline review. No deployment authorization.'),
-  filter,stats,info,reset,guide,catalog,runtime,list,more);
+  filter,stats,info,reset,guide,catalog,list,more);
  let results=[],shown=0;
  function append(){
   for(const r of results.slice(shown,shown+25)){
