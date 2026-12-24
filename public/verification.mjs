@@ -687,6 +687,7 @@ export function verification({$,work,api,secured,host,download}){
           if((base||commands.value||$('vMerge').value)&&!confirm('Replace the current inputs with this '+subject+' example?'))return;
           useLab(profile,baseline,proposal);
           await run();
+          return true;
         }});
       }catch{root.textContent='Unable to load '+subject+' examples. Reopen to retry.'}
       finally{loading=false}

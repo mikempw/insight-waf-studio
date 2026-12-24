@@ -90,3 +90,33 @@ test('all 612 profile and proposal inputs reach the packaged strict worker byte-
  }
  assert.equal(count,612);
 });
+
+test('each correction changes the targeted block only and restores the standard pair with its original prefix and profile',()=>{
+ for(const profile of ['asm,ltm','apm,ltm'])for(const prefix of ['rc91','west-Site_1','a'.repeat(40)]){
+  const kinds={repair:0,remove:0,example:0};
+  for(const [key] of pairs){
+   const [first,second]=key.split('+');
+   const options={first,second,prefix,profile};
+   const draft=buildPair({...options,variant:'controls'});
+   const corrected=buildPair(options);
+   const change=draft.correction;
+   assert.ok(Object.isFrozen(change));
+   assert.ok(change.guidance.length>20);
+   assert.equal(corrected.correction,null);
+   assert.equal(draft.proposal.split(change.before).length,2);
+   assert.equal(draft.proposal.replace(change.before,change.after),change.proposal);
+   assert.equal(change.proposal,corrected.proposal);
+   assert.equal(draft.baseline,corrected.baseline);
+   assert.equal(draft.profile,profile);
+   assert.equal(draft.nativeVerified,false);
+   assert.equal(corrected.deploymentEnabled,false);
+   assert.equal(change.after==='',change.kind==='remove');
+   assert.ok(!change.proposal.includes('/Common/'+prefix+'_missing'));
+   if(change.before.includes('address-lists'))assert.match(change.guidance,/more sources/);
+   if(change.before.includes('aaa ldap'))assert.match(change.guidance,/omits LDAP/);
+   if(change.before.includes('gtm wideip'))assert.match(change.guidance,/without a Wide IP/);
+   kinds[change.kind]++;
+  }
+  assert.deepEqual(kinds,{repair:61,remove:21,example:71});
+ }
+});
