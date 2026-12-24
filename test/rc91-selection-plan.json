@@ -1,0 +1,26 @@
+{
+  "strict": "b9b41bb882e5ed81adc207f3ca884080e19a97e0d9db420928a4c93ed1c901b7",
+  "worker": "36cc5972e54b13df2261fe0dac12ae78e3f4e764f13ab2a58c0edfdb7286f338",
+  "profiles": [
+    "asm,ltm",
+    "apm,ltm"
+  ],
+  "results": [
+    {
+      "part": "selection",
+      "inputs": "91275a5d97e7f262b9a67d95c648ee9f41b566caa1b391720d2ae3dd167a43e8",
+      "rows": [
+        {
+          "strict": "FPPPFFRRRPFFRPFPRRRRRRRFRRFFFPPFPPPFFRPPPPPPFRPPFRPPPPPPFRPPFRPPRRPPRRPPPPPPPPPPFRPPRRPPPPPPFRPPRRPP",
+          "forecast": "RAAARR???ARRRARA???????R??RRRAARAAARR?AAAAAAR?AAR?AAAAAAR?AAR?AA??AA??AAAAAAAAAAR?AA??AAAAAAR?AA??AA",
+          "digest": "2dd9fdc27cf9b7a779984e94221d0021293cd4cfe33cd69d09cc82252d8e4ad6"
+        },
+        {
+          "strict": "FPPPFFRRRPFFRPFPRRRRRRRFRRFFFPPFPPPFFRPPPPPPFRPPFRPPPPPPFRPPFRPPRRPPRRPPPPPPPPPPFRPPRRPPPPPPFRPPRRPP",
+          "forecast": "RAAARR???ARRRARA???????R??RRRAARAAARR?AAAAAAR?AAR?AAAAAAR?AAR?AA??AA??AAAAAAAAAAR?AA??AAAAAAR?AA??AA",
+          "digest": "2dd9fdc27cf9b7a779984e94221d0021293cd4cfe33cd69d09cc82252d8e4ad6"
+        }
+      ]
+    }
+  ]
+}

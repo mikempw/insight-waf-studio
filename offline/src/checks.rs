@@ -60,6 +60,10 @@ impl Results {
                     finding["f5_reference"] =
                         json!({"message_id":"01070333","document":"K000164107"})
                 }
+                "DESTINATION_HOST_BITS" => {
+                    finding["f5_reference"] = json!({"message_id":"01070348","source":"17.5.1.6 VE"});
+                    finding["remediation"] = json!("Use the network address for the selected mask or select a full host mask for this destination.");
+                }
                 "SNI_MISSING_DEFAULT" => {
                     finding["f5_reference"] =
                         json!({"message_id":"0107149c","document":"BIG-IP Log Messages Reference"})
@@ -211,7 +215,7 @@ pub fn check(state: &Db, changed: &Set<String>, removed: &Set<String>, all: bool
     let mut nodes = Map::<String, String>::new();
     let mut addresses = Map::new();
     crate::provisioning::check(state, changed, all, &mut r);
-    crate::listeners::check(&mut r, state, changed, all);
+    crate::listeners::check(&mut r, state, changed, all, release);
     crate::apm_recovery::check(&mut r, state, changed, removed, all, release);
     crate::dns::check(&mut r, state, changed, removed, all, release);
     for (k, o) in state {

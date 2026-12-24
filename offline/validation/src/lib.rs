@@ -5,6 +5,7 @@ mod deferred;
 mod negative;
 mod paired;
 mod positive;
+mod selection;
 pub const MAX: usize = 32 * 1024 * 1024;
 pub const VERSION: &str = "17.5.1.6";
 
@@ -46,6 +47,7 @@ pub fn predict(base: &str, change: &str) -> Option<Value> {
           .or_else(||compatibility::property(base,change))
           .or_else(||deferred::classify(base,change))
           .or_else(||negative::classify(&tx,change))
+          .or_else(||selection::classify(&tx,base,change,&codes))
           .or_else(||positive::classify(&tx,change))
           .or_else(||paired::classify(&tx,base,change)).unwrap_or_else(||json!({"prediction":"UNKNOWN","code":"INCOMPLETE_COVERAGE","action":"Check unsupported properties and the complete baseline in a sandbox."})),
         _=>return None

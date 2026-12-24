@@ -1,3 +1,4 @@
+import {selectionAlternative} from './rc91-selection-builder.mjs';
 // Compare only fixed lab examples. Do not patch or infer names from a customer draft.
 import {buildService,serviceLinks} from './rc91-service-builder.mjs';
 import {modeledBaseline} from './merge-generator.mjs';
@@ -46,7 +47,7 @@ export async function serviceComparison(base,proposal,profile){
   if(typeof proposal!=='string'||proposal.length>4096||!profiles.includes(profile)||
      base!==modeledBaseline(profile))return null;
   examples??=corrections();
-  const pair=examples.get(proposal)??minimalComparison(proposal);
+  const pair=examples.get(proposal)??minimalComparison(proposal)??selectionAlternative(proposal);
   if(!pair)return null;
   const [advice,text]=pair;
   const [original,sha256]=await Promise.all([digest(proposal),digest(text)]);
@@ -55,7 +56,7 @@ export async function serviceComparison(base,proposal,profile){
    const scope={modules,version:'17.5.1.6',build:'0.0.25',baselineSha256:await digest(modeledBaseline(modules))};
    const rejected=matrixLookup({...scope,proposalSha256:original});
    const accepted=matrixLookup({...scope,proposalSha256:sha256});
-   if(!rejected?.exact||!accepted?.exact||rejected.native!=='MCPD_REJECTED'||
+   if(!rejected?.exact||!accepted?.exact||!['MCPD_REJECTED','SYNTAX_REJECTED'].includes(rejected.native)||
       accepted.native!=='ACCEPTED'||!['PASS','REVIEW'].includes(accepted.strict)||
       rejected.eligible||accepted.eligible||rejected.template||accepted.template)return null;
    if(modules===profile)strict=accepted.strict;

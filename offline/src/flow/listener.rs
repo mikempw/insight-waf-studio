@@ -107,6 +107,7 @@ pub(super) fn select<'d, 's: 'd>(
     listeners: impl Iterator<Item = &'d Obj<'s>>,
 ) -> Option<&'d Obj<'s>> {
     let mut best = None;
+    let mut best_exact_port = None;
     let mut hits = vec![];
     let mut possible = 0usize;
     let mut unresolved = vec![];
@@ -123,6 +124,9 @@ pub(super) fn select<'d, 's: 'd>(
             }
             Ok(Some(rank)) => {
                 count += 1;
+                if rank.2 && best_exact_port.is_none_or(|exact| rank > exact) {
+                    best_exact_port = Some(rank);
+                }
                 if best.is_none_or(|b| rank > b) {
                     best = Some(rank);
                     hits.clear()
@@ -149,6 +153,14 @@ pub(super) fn select<'d, 's: 'd>(
     }
     let (d, s, p) = best?;
     let selected = hits[0];
+    // Only matched candidates at the winning destination prefix compete.
+    // Keep the modeled path while flagging a source-versus-port tie-break.
+    if !p && best_exact_port.is_some_and(|(dest, src, _)| dest == d && src < s) {
+        warn(
+            r,
+            "The model chose a more specific source range over an exact service port. Verify this request on a sandbox before relying on the selected pool.",
+        );
+    }
     r["match"] = json!({"destination_prefix":d,"source_prefix":s,"exact_port":p,"destination":val(selected,"destination")});
     r["virtual"] = json!(selected.name);
     Some(selected)

@@ -1,3 +1,4 @@
+import {serviceComparison} from '../public/rc91-service-comparison.mjs';
 // Run offline. Predictions see the declaration and synthetic inventory only.
 // Compare with the original forecasts and both guarded observations afterwards.
 import assert from 'node:assert/strict';
@@ -13,12 +14,13 @@ import extended from '../public/rc91-extended-data.mjs';
 const sha=s=>createHash('sha256').update(s).digest('hex');
 const read=path=>readFileSync(path,'utf8').replaceAll('\r\n','\n');
 const plans={
+ selection:'f5c1258a20e83826fcfd91beb918c0ef69e385225216212557ca4e2a3fa690a0',
  explicit:'9390bf7809aa8facefbc48ef35445006ab9e8fa5196d43434b0971840484edae',
  listeners:'ef38cc99ad29ab48f3f2698cdab0a9ae10cf3109d2a53d4978e342e58bd75289',
  links:'216ea9e1dcbf337c15e047fbbb315979930920f41ebc2c8cebe3e2b24d97263d',
  contexts:'ac396f4b4bccd74a5c844040d1cfc96c0068e6fb5153f0a21e951e7d74f5b8fb'
 };
-export async function serviceAudit(native=false,selected=Object.keys(plans)){
+export async function serviceAudit(native=false,selected=['explicit','listeners','links','contexts']){
  assert.ok(selected.length&&selected.every(k=>Object.hasOwn(plans,k))&&new Set(selected).size===selected.length);
  const prediction=await predict(selected,native);
  const supplemental=selected.includes('contexts')?await readObservation('listeners'):null;
@@ -30,7 +32,7 @@ export async function serviceAudit(native=false,selected=Object.keys(plans)){
  const version='17.5.1.6',comparisons={},corrections={},receipts=new Set();
  let accepted=0,rejected=0,verified=0,negativeControls=0,strictComparisons=0,observations=0;
  const binary='offline/bin/linux-x86_64/bigip-offline';
- if(native)assert.equal(sha(readFileSync(binary)),'2b58b02b09b07400b75d649d2d10b5afde0cd874115c6e4c3aa2fe3e11937858');
+ if(native)assert.equal(sha(readFileSync(binary)),'1e24f350a2d54638443df53a14a90e7d28ceb901621b38a39e4d32d658f78f38');
  for(const part of selected){
   const plan=read('test/rc91-'+part+'-plan.json');
   assert.equal(sha(plan),plans[part]);
@@ -77,11 +79,16 @@ export async function serviceAudit(native=false,selected=Object.keys(plans)){
     assert.deepEqual(evidence.record.codes,codes);
     assert.equal(evidence.record.strict,tx.status);
     if(status!=='ACCEPTED'){
-     assert.equal(status,'MCPD_REJECTED');
+     assert.equal(status,part==='selection'&&module==='selection/prefix-overflow'?'SYNTAX_REJECTED':'MCPD_REJECTED');
      assert.ok(evidence.blocked&&tx.status!=='PASS'&&!tx.rollback_gate.verified);
      rejected++;
      const [family,variant]=module.split('/');
-     if(part==='contexts'&&index>=233&&index<=237){
+     if(part==='selection'){
+      const correction=await serviceComparison(base,change,modules);
+      const alternative=cases.find(r=>r.text===correction?.text);
+      assert.ok(alternative&&alternative.sha256===correction.sha256,module);
+      for(const rows of record.reports)assert.deepEqual(rows[alternative.index],[0,'ACCEPTED'],module);
+     }else if(part==='contexts'&&index>=233&&index<=237){
       const rows=selectCases('rc88-full-asm-listeners'),original=2*(index-233);
       assert.equal(rows[original].text,change);
       assert.equal(rows[original+1].text.replace(' /Common/http { }',''),change);
@@ -126,4 +133,4 @@ function listenerCorrection(index){
  if(i===1||i===2)return 224;
  if(i>=5&&i<=8)return 228;
 }
-if(import.meta.main)console.log(JSON.stringify(await serviceAudit(process.argv.includes('--native')),null,2));
+if(import.meta.main)console.log(JSON.stringify(await serviceAudit(process.argv.includes('--native'),process.argv.includes('--selection')?['selection']:undefined),null,2));

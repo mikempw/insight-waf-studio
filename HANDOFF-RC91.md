@@ -2,7 +2,11 @@
 
 ## Current paired validation
 
-Start with the [HTTPS dependency and profile checks](RC91-SERVICE-CHECKS.md). Both VEs completed 522 observations apiece. The corrected forecasts match all 1,044 outcomes, including repeat controls. Review the 200 accepted outcomes with structural-only restoration separately from the 44 strict passes. No committed recovery or new traffic exercise was performed. The latest six assets use the `-services` suffix.
+See [listener selection and request traces](RC91-SELECTION.md). The two VEs returned matching results for 100 new inputs each. One strict false pass per VE was corrected. The recorded controls and their alternatives stay separate from traffic and committed recovery. Use the six `-selection` assets.
+
+## Earlier service validation
+
+Start with the [HTTPS dependency and profile checks](RC91-SERVICE-CHECKS.md). Both VEs completed 522 observations apiece. The corrected forecasts match all 1,044 outcomes, including repeat controls. Review the 200 accepted outcomes with structural-only restoration separately from the 44 strict passes. No committed recovery or new traffic exercise was performed. The previous six assets use the `-services` suffix.
 
 ## Earlier linked rollback and three-family checks
 
