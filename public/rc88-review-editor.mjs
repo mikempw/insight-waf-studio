@@ -1,6 +1,7 @@
 import data from './qualification-data.mjs';
 import index from './rc88-mcpd-index.mjs';
-import {serviceFixes,generateServiceFix} from './rc88-service-fixes.mjs';
+import {boundRecovery,combinedConstraint} from './rollback-evidence.mjs';
+import {serviceFixes,generateServiceFix,ltmAlternative} from './rc88-service-fixes.mjs';
 import {moduleCases,moduleReview} from './rc88-module-draft.mjs';
 import {settingsPanel,settingsRows} from './rc88-settings-draft.mjs';
 import {modeledBaseline} from './merge-generator.mjs';
@@ -43,6 +44,34 @@ function action(label,fn){
  const button=element('button',label);
  button.type='button';button.onclick=fn;return button;
 }
+function tmshExample(sample,inspect){
+ const panel=element('details');
+ panel.className='ltmRecoveryExample';
+ const output=element('div');
+ output.setAttribute('aria-live','polite');
+ const run=action('Test TMSH alternative',async()=>{
+  run.disabled=true;
+  output.textContent='Checking the change and generating its inverse…';
+  try{
+   const {base,change,target}=sample;
+   const tx=await inspect({mode:7,base,change,target,strict:true,network:''});
+   if(tx.target_version!==target||tx.staged_count!==4||tx.baseline_objects!==1||
+    !await boundRecovery(tx,base,change)||combinedConstraint(tx))throw Error();
+   output.replaceChildren(element('p','Offline rollback restored the sample configuration. No device was changed.'),
+    element('strong','Undo for this sample only'),element('pre',tx.generated_rollback.script));
+  }catch{
+   output.textContent='The undo could not be verified for this example. Keep the change blocked.';
+  }finally{run.disabled=false}
+ });
+ panel.append(element('summary','Check an alternative TMSH batch'),
+  element('p',sample.builtin?
+   'This option uses /Common/https instead of creating a custom monitor. Check its timing and health criteria before using it. Creating and deleting the custom monitor in one transaction failed on both VEs (01020036).':
+   'This example uses the proposed value above. Review the effect on traffic before adopting it.'),
+  element('p','Tests the fixed sample against an empty LTM inventory. Your draft stays unchanged.'),
+  element('pre',sample.change),run,output);
+ return panel;
+}
+
 export async function mountReviews(root,{inspect,apply,pending}){
  const {pairedHistory}=await import('./rc88-paired.mjs');
  const entries=await reviewOptions();
@@ -106,6 +135,8 @@ export async function mountReviews(root,{inspect,apply,pending}){
    view.append(rehearsal);
   }
   if(service){
+   const sample=ltmAlternative(service.index);
+   const example=sample?tmshExample(sample,inspect):null;
    const fields={},box=element('details'),notice=element('p');
    notice.setAttribute('role','status');
    box.append(element('summary','Customize the example'));
@@ -115,6 +146,7 @@ export async function mountReviews(root,{inspect,apply,pending}){
     const input=element('input'),field=element('label',name);
     fields[key]=input;input.defaultValue=value;input.autocomplete='off';input.oninput=()=>{
      rehearsal.hidden=Object.values(fields).some(field=>field.value!==field.defaultValue);
+     if(example)example.hidden=rehearsal.hidden;
      notice.textContent='';pending();
     };
     field.append(input);box.append(field);
@@ -128,6 +160,7 @@ export async function mountReviews(root,{inspect,apply,pending}){
    view.append(element('p',service.reason),element('pre','Original  '+service.before+'\nProposed  '+service.after),
     element('p','The alternative changes behavior. Review the difference before using it.'),box,
     action('Check original',()=>load(false)),action('Check alternative',()=>load(true)),notice);
+   if(example)view.append(example);
    return;
   }
   const result=element('div');
