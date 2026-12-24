@@ -658,6 +658,7 @@ dialog::backdrop{background:#06193299;backdrop-filter:blur(3px)}
 #vReviewCatalog pre,#vItems details pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:18rem;overflow:auto;padding:12px;background:#f2f6fa}
 #vItems details{margin:12px 0}
 #vItems summary{cursor:pointer;font-weight:600}
+#vAclMergeProfile{max-width:100%;min-width:0}
 #vItems #vFlow{background:#f6fafb;border:1px solid var(--line);border-radius:10px;padding:14px;overflow-wrap:anywhere}
 #vFlow .flowFields,#vFlow .flowPaths{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr));gap:10px}
 #vFlow .flowOptional{grid-template-columns:repeat(auto-fit,minmax(min(100%,10rem),1fr))}
@@ -677,9 +678,9 @@ dialog::backdrop{background:#06193299;backdrop-filter:blur(3px)}
 #verifyDialog .stackChoices,#verifyDialog .stackSettings{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,165px),1fr));gap:6px 16px}
 #verifyDialog label.stackToggle{display:flex;align-items:center;gap:8px;margin:6px 0;cursor:pointer}
 #verifyDialog label.stackToggle input[type=checkbox]{width:auto;min-width:1em;margin:0;accent-color:var(--teal)}
-#verifyDialog :is(#vRemedyDrafts,#vStackDrafts,#vSelectionDrafts,#vTierDrafts,#vRoutingDrafts,#vWafDrafts,#vFirewallDrafts,#vTripleDrafts,#vPairDrafts){padding:0 16px 16px;border-left:3px solid var(--teal)}
-:is(#vSelectionDrafts,#vTierDrafts,#vRoutingDrafts,#vWafDrafts,#vFirewallDrafts) :is(label,select){min-width:0;width:100%}
-:is(#vSelectionDrafts,#vTierDrafts,#vRoutingDrafts,#vWafDrafts,#vFirewallDrafts) button{max-width:100%;white-space:normal;height:auto}
+#verifyDialog :is(#vRemedyDrafts,#vStackDrafts,#vSelectionDrafts,#vTierDrafts,#vRoutingDrafts,#vWafDrafts,#vFirewallDrafts,#vAclDrafts,#vTripleDrafts,#vPairDrafts){padding:0 16px 16px;border-left:3px solid var(--teal)}
+:is(#vSelectionDrafts,#vTierDrafts,#vRoutingDrafts,#vWafDrafts,#vFirewallDrafts,#vAclDrafts) :is(label,select){min-width:0;width:100%}
+:is(#vSelectionDrafts,#vTierDrafts,#vRoutingDrafts,#vWafDrafts,#vFirewallDrafts,#vAclDrafts) button{max-width:100%;white-space:normal;height:auto}
 
 #verifyDialog #vRemedyDrafts label{min-width:0}
 #verifyDialog #vRemedyDrafts select{min-width:0;width:100%;max-width:100%}

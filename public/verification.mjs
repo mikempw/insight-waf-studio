@@ -36,12 +36,14 @@ export function verification({$,work,api,secured,host,download}){
   function format(){
     $('vFormatLabel').hidden=planView;
     $('vCommandsLabel').hidden=merging();
+    $('vAclBuilder').hidden=planView||merging();
     $('vMergeBox').hidden=!merging();
     $('vSuggestion').hidden=planView||merging()||!snapshot||!$('vPool').options.length;
     $('vInspect').disabled=busy||merging();
     if(merging())text('vResult','The trusted comparison accepts scoped TMSH only. Configuration merges stay local.');
   }
-  let base='',snapshot=null,report=null,generation=0,busy=false,reading=false,deadline;
+  // Expiring or consuming a comparison token does not make its LTM export complete.
+  let base='',partialLtm=false,snapshot=null,report=null,generation=0,busy=false,reading=false,deadline;
   const text=(id,s)=>$(id).textContent=s;
   const mark=(id,s,m='')=>{text(id,s);$(id).dataset.mark=m};
   const pane=id=>{
@@ -108,6 +110,7 @@ export function verification({$,work,api,secured,host,download}){
     $('vRoutingDrafts').inert=value;
     $('vWafDrafts').inert=value;
     $('vFirewallDrafts').inert=value;
+    $('vAclDrafts').inert=value;
     $('vTierDrafts').inert=value;
     $('vRemedyDrafts').inert=value;
     for(const id of ['vInspect','vUseLab','vLabProfile','vExample','vTryExample','vTryFix','vGenerate','vKind','vPrefix','vFirst','vSecond','vVip','vFile','vBatch','vMergeFile','vMerge','vFormat','vSample','vRecorded','vLtmTrial','vRun','vClear','verifyClose','vReturn'])$(id).disabled=value;
@@ -159,6 +162,7 @@ export function verification({$,work,api,secured,host,download}){
   };
   function reset(){
     pendingMerge(null);
+    partialLtm=false;
     labProfile=null;
     $('vFormat').value='tmsh';$('vMerge').value='';$('vMergeFile').value='';format();
     clearTimeout(deadline);snapshot=null;$('vSuggestion').hidden=true;$('vPool').replaceChildren();base='';commands.value='';$('vFile').value='';
@@ -244,12 +248,13 @@ export function verification({$,work,api,secured,host,download}){
         const {mountFlow}=await import('./rc91-flow.mjs');
         if(!current()){mounted=false;return}
         panel.replaceChildren(title);
-        // Only recordedMerge's exact baseline, proposal and profile match
-        // can withhold a proposal here. Comparisons never replace that record.
+        // Never describe a model prediction as an exact lab result. The
+        // correction preview does not replace the reviewed merge or its risk.
         const record=review.recordedMerge?.match===true?review.recordedMerge.record:null;
         const recordedRejection=record?.exact===true&&record.modules===draft.profile&&
           ['MCPD_REJECTED','INPUT_REJECTED','SYNTAX_REJECTED'].includes(record.native);
-        await mountFlow(panel,{draft,original:review.tx,current,recordedRejection,
+        const rejectionRisk=review.preflight?.prediction==='REJECTION_RISK';
+        await mountFlow(panel,{draft,original:review.tx,current,recordedRejection,rejectionRisk,
           inspectFlow:flow=>inspect(1,draft.baseline,draft.proposal,draft.profile?'17.5.1.6':'',flow)});
       }catch{
         mounted=false;
@@ -300,7 +305,15 @@ export function verification({$,work,api,secured,host,download}){
       }
     };
   }
+  function firewallCommands(batch){
+    return /(?:^|\n)[ \t]*(?:create|modify|delete)\s+\/?security\s+firewall\b|(?:^|\s)fw-(?:enforced|staged)-policy(?:\s|$)/i.test(batch);
+  }
   async function labCommands(text){
+    if(firewallCommands(text)){
+      const {pairedAcl}=await import('./rc91-acl.mjs');
+      const acl=await pairedAcl(text);
+      if(acl?.acl)return acl;
+    }
     const known=pairedLtm(text);
     if(known)return known;
     const protocol=await pairedProtocol(text);
@@ -317,9 +330,42 @@ export function verification({$,work,api,secured,host,download}){
     return {...evidence,cleanup:evidence.id.endsWith('-cleanup-missing'),
       alternative:corrected?.bucket==='A'&&corrected.id===name+'-change-original'?alternative:null};
   }
+  function showFirewallTrials(record,reference){
+    const reasons={
+      SYNTAX_ADDRESS:'an address-list syntax error',SYNTAX_RULE:'a rule-list syntax error',
+      SYNTAX_POLICY:'a policy syntax error',SYNTAX_FIREWALL:'a firewall syntax error',SYNTAX:'a syntax error',
+      WARNING:'a warning',UNAVAILABLE:'a licensing or provisioning requirement',
+      AMBIGUOUS:'an ambiguous command',ERROR:'an error',UNKNOWN:'an inconclusive response'
+    };
+    item('Recorded TMSH transactions','Validation only on TMOS '+record.version+' build '+record.build+
+      '. No change was committed.'+(reference?' The lab result does not validate this baseline.':''));
+    for(const {profile,bucket,position,reason,syntaxRefused,code} of record.observations){
+      const name=profile.toUpperCase().split(',').join(' + ');
+      const where=position===0?'during submission':position?'while staging command '+position:'during validation';
+      const detail=reasons[reason]??'an inconclusive response';
+      const message=bucket==='A'?'Accepted this batch for validation only.':
+        bucket==='R'?'MCPD rejected this batch with '+code+'.':
+        syntaxRefused?'TMSH refused command '+position+' before MCPD validation. The response indicated '+detail+'.':
+        'TMSH reported '+detail+' '+where+'. No confirmed MCPD decision.';
+      item(name,message);
+    }
+    if(record.bucket==='?')item('No paired MCPD verdict',
+      'Check each affected command and target provisioning before retrying the complete batch. Later commands may never have been staged.');
+    item('AFM transaction scope','This comparison covers TMSH only. A configuration merge uses different syntax and requires its own check. Neither lab profile lists AFM. Verify provisioning and traffic separately.');
+    const guidance={
+      CANONICAL:'Creation and cleanup were staged together. A combined transaction cannot establish a separate rollback.',
+      PREMATURE:'The batch attempts to remove an object before its users. For recovery, remove dependents first and test the inverse separately.',
+      RESIDUAL:'The cleanup leaves the address list behind. Include its deletion after the rule list to restore the original object inventory.',
+      FORWARD:'This batch tests the forward commands. Check the inverse against the original configuration before deployment.'
+    };
+    item('Recovery scope',((record.bucket==='A'&&guidance[record.sequence])||
+      'The proposed batch must pass validation before it can establish a recovery plan.')+' No live rollback was verified.');
+  }
   function showTransactionForecast(record,forecast,reference=false){
-    if(record){
-      item('Recorded MCPD result', 'Both lab VEs '+(record.code?'rejected these commands with '+record.code:'accepted these commands')+
+    if(record?.acl)showFirewallTrials(record,reference);
+    else if(record){
+      const rejected=record.bucket==='R'||record.code;
+      item('Recorded MCPD result', 'Both lab VEs '+(rejected?'rejected these commands'+(record.code?' with '+record.code:''):'accepted these commands')+
         ' in validation-only transactions on TMOS 17.5.1.6 build 0.0.25 (ASM + LTM and APM + LTM). '+
         (reference?'The lab result does not validate this baseline. ':'')+'No change was committed.');
     }else item('MCPD result unknown','No exact paired result for these commands. Check the complete batch against a trusted VE.');
@@ -343,14 +389,19 @@ export function verification({$,work,api,secured,host,download}){
     if(record?.alternative&&!reference){
       if(record.id==='udp-http')item('Transport change','The tested HTTP alternative switches the service from UDP to TCP. Confirm this matches the intended traffic.');
       const button=document.createElement('button');
-      button.type='button';button.textContent=record.order?'Review combined cleanup example':'Review tested alternative';
+      button.type='button';button.textContent=record.order||(record.acl&&record.transient)?'Review combined cleanup example':'Review tested alternative';
       const proposal=commands.value,token=generation;
       button.onclick=async()=>{
         if(token!==generation||base||busy||commands.value!==proposal)return;
         if(!confirm('Replace this draft with the tested alternative and verify it offline?'))return;
         commands.value=record.alternative;invalidate();await run();
       };
-      item('Alternative accepted by both VEs',record.alternative);
+      if(record.acl){
+        const details=document.createElement('details'),summary=document.createElement('summary'),preview=document.createElement('pre');
+        summary.textContent='Alternative accepted by both VEs';
+        preview.textContent=record.alternative;
+        details.append(summary,preview);$('vItems').append(details);
+      }else item('Alternative accepted by both VEs',record.alternative);
       $('vItems').append(button);
     }
   }
@@ -365,11 +416,12 @@ export function verification({$,work,api,secured,host,download}){
     // local inverse can still support offline editing of the modeled draft.
     const modelOnly=merge&&r.recordedMerge?.comparison?.source==='MODEL_ONLY';
     const rejectedMerge=merge&&r.preflight?.prediction==='REJECTION_RISK';
-    const dependencyHold=r.ltm?.forecast==='CLEANUP_ONLY'||r.ltm?.forecast==='REJECTION_RISK';
+    const aclHold=r.ltm?.record?.acl&&r.ltm.record.bucket!=='A';
+    const dependencyHold=aclHold||r.ltm?.forecast==='CLEANUP_ONLY'||r.ltm?.forecast==='REJECTION_RISK';
     const blocked=dependencyHold||rejectedMerge||(!modelOnly&&r.recordedMerge?.blocked)||failed(tx)||failed(waf)||!rollback||decision==='BLOCK';
     const constraint=combinedConstraint(tx);
     if(constraint){r.combinedConstraint=constraint;item("Separate rollback required",constraint.message)}
-    const uncertain=r.ltm&&r.ltm.forecast!=='ACCEPTANCE_POSSIBLE';
+    const uncertain=r.ltm&&(r.ltm.forecast!=='ACCEPTANCE_POSSIBLE'||r.ltm.record?.bucket==='?');
     const review=uncertain||modelOnly||constraint||(tx&&(tx.status!=='PASS'||decision!=='READY_FOR_REVIEW'))||(waf&&waf.status!=='PASS');
     mark('vState',blocked?'Change blocked':review?'Review needed':'Offline checks passed',blocked?'bad':review?'review':'good');
     const status=(id,x)=>{if(x)mark(id,x.status,x.status==='PASS'?'good':failed(x)?'bad':'review')};
@@ -380,6 +432,10 @@ export function verification({$,work,api,secured,host,download}){
     if(uncertain){
       mark('vTx','Unverified','review');
       mark('vRisk','Review required','review');
+    }
+    if(aclHold){
+      mark('vTx',r.ltm.record.syntaxRefused?'TMSH syntax rejected':'Check lab result','bad');
+      mark('vRisk','Blocked','bad');
     }
     if(rejectedMerge){
       mark('vTx','Rejection risk','bad');
@@ -485,6 +541,10 @@ export function verification({$,work,api,secured,host,download}){
       }
       return {waf,recovery};
   }
+  function emptyMergeEditor(){
+    return !base&&!snapshot&&!labProfile&&!$('vFile').files.length&&!$('vMerge').value&&
+      !$('vMergeFile').files.length&&$('vPendingMerge').hidden;
+  }
   async function run(componentOnly=false){
     if(merging()){
       if(!$('vPendingMerge').hidden){
@@ -493,10 +553,10 @@ export function verification({$,work,api,secured,host,download}){
       }
       invalidate();
       const token=generation,baseline=base,proposal=$('vMerge').value,draft=captureInputs();
-      if(!baseline||!proposal.trim()||snapshot){
+      if(!baseline||!proposal.trim()||partialLtm){
         pane('vConfig');mark('vState','Input needed','bad');
-        text('vInputError',snapshot?'Choose the original bigip.conf for a merge. The inspected LTM export is partial.':!baseline?'Choose the original bigip.conf above.':'Enter the proposed configuration.');
-        (!baseline||snapshot?$('vFile'):$('vMerge')).focus();return;
+        text('vInputError',partialLtm?'Choose the original bigip.conf for a merge. The inspected LTM export is partial.':!baseline?'Choose the original bigip.conf above.':'Enter the proposed configuration.');
+        (!baseline||partialLtm?$('vFile'):$('vMerge')).focus();return;
       }
       lock(true);mark('vState','Checking locally…');
       try{
@@ -543,10 +603,16 @@ export function verification({$,work,api,secured,host,download}){
         if(!sameInputs(draft))throw Error('The inputs changed. Rerun verification.');
         report={tx,waf,recovery,device:null,sendable:false,preflight:prediction?.prediction==='MODELED_PASS'?null:prediction,recordedMerge:evidence,mergeForecast:context};
         if(componentOnly===true)item('Component only','These results cover the smaller draft on the same modeled baseline. SSLO provisioning was omitted. The original pair remains blocked.');
+        if(componentOnly==='acl')item('Separate merge only','These results cover the new configuration declaration. The TMSH batch remains blocked and its text is unchanged.');
         render(report,draft,component);pane('vReview');
       }catch(e){if(token===generation){mark('vState','Check inputs','bad');item('Verification stopped',e.message);pane('vReview')}}
       finally{lock(false)}
       return;
+    }
+    if(partialLtm&&firewallCommands(commands.value)){
+      invalidate();pane('vConfig');mark('vState','Full baseline needed','bad');
+      text('vInputError','The inspected LTM export omits firewall objects. Load the original bigip.conf with its firewall policies and lists to verify this batch and its rollback.');
+      $('vFile').focus();return;
     }
     const monitorConflict=pairedLtm(commands.value)?.code==='01020036'||combinedMonitorWarning(commands.value);
     if(monitorConflict||combinedAccessWarning(commands.value)){
@@ -569,6 +635,13 @@ export function verification({$,work,api,secured,host,download}){
         const {tx}=await checkPlan(new File([original],'temporary-model.conf'),proposal);
         const forecast=service||recorded?await tmshForecast(tx,original,proposal,inspectPrefix):null;
         const {waf,recovery}=await checkPolicy(draft);
+        let compare=null;
+        if(ltm?.acl&&ltm.bucket!=='A'&&!ltm.transient&&emptyMergeEditor()){
+          try{
+            const {aclMergePanel}=await import('./rc91-acl-builder.mjs');
+            compare=await aclMergePanel(proposal);
+          }catch{/* An unavailable comparison never affects the transaction verdict. */}
+        }
         if(token!==generation)return;
         if(!sameInputs(draft))throw Error('The inputs changed. Rerun verification.');
         const {passed,findings,blocked,review}=ruleResult(tx,recorded?.count??ltm?.count??changes?.length??proposal.trimEnd().split('\n').length);
@@ -577,6 +650,14 @@ export function verification({$,work,api,secured,host,download}){
           tx.change_report?.decision==='NO_CHANGE'&&tx.rollback_gate?.verified===false;
         const rejected=recorded?.kind==='rejected'||ltm?.bucket==='R';
         if(service)showTransactionForecast(ltm,forecast);
+        if(compare&&emptyMergeEditor())compare($('vItems'),{
+          current:()=>!busy&&!reading&&dialog.open&&token===generation&&emptyMergeEditor()&&sameInputs(draft),
+          apply:async(profile,baseline,declaration)=>{
+            useLab(profile,baseline,declaration);
+            commands.value=proposal;
+            await run('acl');
+          }
+        });
         if(recorded){
           const result=rejected?'rejected the combined fixed-tag transaction with 01070061':'accepted the batch for validation only';
           item('Recorded MCPD result','These commands match the recorded lab test on TMOS 17.5.1.6 build 0.0.25. Both VEs '+result+'. No changes were committed.');
@@ -601,7 +682,7 @@ export function verification({$,work,api,secured,host,download}){
         mark('vState',!policyReady?'Policy needs review':rejected?'Known rejection':clean?'No net change':separate?'Separate rollback required':blocked?'Modeled risk blocks this change':passed?'Offline rules passed':'Check findings',blocked?'bad':passed&&!review&&!separate&&!rejected&&policyReady?'good':'review');
         mark('vTx',rejected?'Rejected by MCPD':clean?'Cleanup checked':passed?'Model passed':'Unverified');
         mark('vBack','Device unknown');mark('vRisk',blocked?'Blocked by model':review?'Review required':'Model only',blocked?'bad':review?'review':'');
-        if(ltm&&!rejected)mark('vTx',ltm.cleanup?'Cleanup only':'Lab accepted','review');
+        if(ltm&&!rejected&&ltm.bucket!=='?')mark('vTx',ltm.cleanup?'Cleanup only':'Lab accepted','review');
         if(ltm?.bucket==='R'){
           mark('vState','Change blocked','bad');mark('vRisk','Rejected by MCPD','bad');
         }
@@ -610,6 +691,11 @@ export function verification({$,work,api,secured,host,download}){
           mark('vState',forecast==='REJECTION_RISK'?'Possible rejection':'Check dependencies','review');
           mark('vRisk','Review required','review');
           if(!ltm)mark('vTx','Unverified','review');
+        }
+        if(ltm?.acl&&!['A','R'].includes(ltm.bucket)){
+          mark('vState','Change blocked','bad');
+          mark('vTx',ltm.syntaxRefused?'TMSH syntax rejected':'Unverified','bad');
+          mark('vRisk',ltm.syntaxRefused?'Cannot stage':'Review required','bad');
         }
         item('Temporary model',recorded||service?'The local replay starts with an empty lab inventory. No device was contacted.':'Studio assumed existing dependencies and starting values. Add a configuration for device-specific rollback. No device was contacted.');
         for(const message of findings)item('Review',message);
@@ -660,7 +746,7 @@ export function verification({$,work,api,secured,host,download}){
       const p=await api('verify/inspect');
       if(token!==generation)return;
       const {base:exported,...profile}=p;
-      base=exported;snapshot=profile;mark("vTx","Pending");
+      base=exported;partialLtm=true;snapshot=profile;mark("vTx","Pending");
       deadline=setTimeout(()=>{
         if(snapshot?.id!==profile.id)return;
         snapshot=null;$('vSendBox').hidden=true;$('vSuggestion').hidden=true;
@@ -933,6 +1019,23 @@ export function verification({$,work,api,secured,host,download}){
       if((base||commands.value||$('vMerge').value)&&!confirm('Replace the current baseline and proposal with the generated lab configuration?'))return;
       useLab(replayProfile,replayConfig,proposal);await run();
     }catch(e){text('vInputError',e.message)}
+  };
+  let loadingAcl=false;
+  $('vAclBuilder').ontoggle=async()=>{
+    const root=$('vAclDrafts');
+    if(!$('vAclBuilder').open||loadingAcl||root.querySelector('select'))return;
+    loadingAcl=true;
+    try{
+      const {mountAclBuilder}=await import('./rc91-acl-builder.mjs');
+      mountAclBuilder(root,{pending:invalidate,apply:async proposal=>{
+        if(busy||reading||planView||merging()||!dialog.open)return;
+        if((base||commands.value||$('vMerge').value)&&!confirm('Replace the current baseline and proposal with this AFM transaction and verify offline?'))return;
+        reset();commands.value=proposal;
+        text('vBaseline','AFM transaction example · TMOS 17.5.1.6');
+        await run();
+      }});
+    }catch{root.textContent='Unable to load AFM transactions. Reopen to retry.'}
+    finally{loadingAcl=false}
   };
   $('vLtmTrial').onclick=async()=>{
     if((base||commands.value||$('vMerge').value)&&!confirm('Replace current inputs with the LTM pool threshold example?'))return;

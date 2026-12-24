@@ -246,7 +246,7 @@ function path(id,title,trace){
  return box;
 }
 
-export async function mountFlow(panel,{draft,original,current,inspectFlow,recordedRejection=false}){
+export async function mountFlow(panel,{draft,original,current,inspectFlow,recordedRejection=false,rejectionRisk=false}){
  // Only a byte-identical, single-listener example can change the sample
  // endpoint. Never infer defaults from a customer's object naming scheme.
  let sample=null;
@@ -343,10 +343,11 @@ export async function mountFlow(panel,{draft,original,current,inspectFlow,record
    const cards=el('div');
    cards.className='flowPaths';
    cards.append(path('vFlowBefore','Before',f.before));
-   if(recordedRejection){
+   if(recordedRejection||rejectionRisk){
     const blocked=el('section');
     blocked.id='vFlowAfter';
-    blocked.append(el('strong','Proposed'),el('p','The lab VE rejected this exact proposal. Correct it and verify again before tracing a proposed path.'));
+    const reason=recordedRejection?'The lab VE rejected this exact proposal.':'The offline model predicts a rejection.';
+    blocked.append(el('strong','Proposed'),el('p',reason+' Correct it and verify again before tracing a proposed path.'));
     cards.append(blocked);
     output.append(cards);
     status.textContent=states.NOT_RUN;

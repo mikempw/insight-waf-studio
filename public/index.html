@@ -481,6 +481,10 @@
           <label>Proposed configuration file<input id="vMergeFile" type="file"></label>
           <label>Proposed configuration<textarea id="vMerge" rows="10" spellcheck="false" autocapitalize="off" autocomplete="off" placeholder="ltm node /Common/shop { address 192.0.2.10 connection-limit 200 }"></textarea></label>
         </div>
+        <details id="vAclBuilder">
+          <summary>Compare AFM firewall transactions</summary>
+          <div id="vAclDrafts"></div>
+        </details>
         <label id="vCommandsLabel">Proposed commands<textarea id="vBatch" rows="9" spellcheck="false" autocapitalize="off" autocomplete="off" placeholder="modify ltm pool /Common/blue monitor /Common/http"></textarea></label>
         <div class="actions"><button id="vClear">Clear configuration</button><span>Kept in this tab until cleared or reloaded.</span></div>
       </div>
