@@ -2,6 +2,10 @@
 
 ## Current paired validation
 
+See [WAF selection and LTM routing](RC91-WAF-ROUTING.md) and use the six `-waf` files. Both VEs accepted the same 62 inputs and rejected the same 118. Studio now checks the unconditional ASM fallback and shows a candidate pool separately from WAF enforcement. The 106 accepted observations under review include ambiguous, inactive and intentionally disabled examples. Neither incident hold was released.
+
+## Earlier HTTP routing validation
+
 Start with [HTTP policy routing](RC91-ROUTING.md) and the six `-routing` downloads. Each VE accepted 72 declarations and rejected 51. The corrected forecast matches all 246 observations. The 40 accepted observations still under review include drafts and ambiguous rule order. Requests use modeled traffic. The original incident holds and production code gate remain in force.
 
 ## Earlier pool validation

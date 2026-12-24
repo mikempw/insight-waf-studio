@@ -145,6 +145,35 @@ function policyRules(box,trace){
  if(!trace.rule&&trace.pool&&trace.pool===trace.default_pool&&trace.outcome!=='UNRESOLVED_POOL')
   box.append(el('p','No rule matched. The listener uses its default pool.'));
 }
+// The WAF diagnostic describes configuration references only. A candidate
+// pool must stay separate from the actual flow outcome and member list.
+function wafSelection(waf){
+ const detail=el('div');
+ detail.className='flowWaf';
+ const labels={SELECTED:'WAF policy selected',DISABLED:'Rule disables WAF',NO_ACTION:'No matching WAF action'};
+ const selected=waf.status==='SELECTED';
+ const path=value=>typeof value==='string'&&value.startsWith('/');
+ const known=waf.native_verified===false&&waf.enforcement_verified===false&&
+  typeof waf.client_ssl==='boolean'&&(waf.candidate_pool===null||path(waf.candidate_pool))&&
+  (waf.ltm_policy===null||path(waf.ltm_policy))&&(waf.rule===null||typeof waf.rule==='string')&&
+  (waf.status==='NO_ACTION'||(waf.ltm_policy&&waf.rule))&&
+  Object.hasOwn(labels,waf.status)&&(selected?path(waf.policy)&&(waf.blocking===null||typeof waf.blocking==='boolean'):
+   waf.policy===null&&waf.blocking===null);
+ detail.append(el('strong',known?labels[waf.status]:'WAF selection unresolved'));
+ if(known){
+  if(waf.ltm_policy)detail.append(el('p','LTM policy · '+waf.ltm_policy+(waf.rule?' · rule '+waf.rule:'')));
+  if(selected){
+   detail.append(el('p','ASM policy · '+waf.policy));
+   if(typeof waf.blocking==='boolean')detail.append(el('p','Configured blocking mode · '+(waf.blocking?'enabled':'disabled')));
+  }
+  if(waf.candidate_pool)detail.append(el('p','Candidate pool · '+waf.candidate_pool));
+  if(waf.client_ssl)detail.append(el('p','This selection assumes successful TLS termination. No TLS handshake was tested.'));
+ }else if(waf.status==='UNRESOLVED'&&waf.reason){
+  detail.append(el('p',waf.reason));
+ }
+ detail.append(el('p','Check ASM provisioning. No WAF enforcement, HTTP allow or block decision, or traffic delivery was verified.'));
+ return detail;
+}
 function path(id,title,trace){
  const box=el('section');
  box.id=id;
@@ -164,10 +193,12 @@ function path(id,title,trace){
   if(candidates.length)box.append(el('p','Possible listeners · '+candidates.join(', ')));
  }
  if(trace.policy)policyRules(box,trace);
+ if(trace.waf)box.append(wafSelection(trace.waf));
  if(pool)box.append(el('p',(outcome==='UNRESOLVED_POOL'?'Missing pool':'Pool')+' · '+pool));
  if(Number.isSafeInteger(trace.member_count))poolMembers(box,trace);
  for(const warning of trace.warnings){
   if(trace.priority?.status==='UNKNOWN'&&trace.priority.reason===warning)continue;
+  if(trace.waf?.status==='UNRESOLVED'&&trace.waf.reason===warning)continue;
   box.append(el('p',warning));
  }
  return box;
@@ -185,6 +216,9 @@ export async function mountFlow(panel,{draft,original,current,inspectFlow}){
    }else if(draft.proposal.includes('/Common/route91_vip ')){
     const {routeForText}=await import('./rc91-routing-builder.mjs');
     sample=routeForText(draft.proposal)?.request;
+   }else if(draft.proposal.includes('/Common/waf91_vip ')){
+    const {wafForText}=await import('./rc91-waf-builder.mjs');
+    sample=wafForText(draft.proposal)?.request;
    }
   }catch{/* A missing example catalog leaves the ordinary sample endpoint. */}
   if(!current())return;
@@ -264,6 +298,11 @@ export async function mountFlow(panel,{draft,original,current,inspectFlow}){
     output.append(el('p',f.rollback.matches_modeled_path?
      'The modeled rollback path matches the original for this request only. This cannot establish full restoration.':
      'The modeled rollback path differs from the original for this request. Review the inverse.'));
+    if(f.rollback.trace?.waf){
+     const detail=el('details');
+     detail.append(el('summary','Modeled WAF selection after rollback'),wafSelection(f.rollback.trace.waf));
+     output.append(detail);
+    }
    }
    status.textContent=states[f.status]+(f.after&&f.review?' · review the trace':'');
   }catch{
