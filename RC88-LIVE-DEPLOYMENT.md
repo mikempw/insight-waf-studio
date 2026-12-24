@@ -14,6 +14,14 @@ The [orchestrator](lib/rc88-deployment.mjs) checks the release decision before t
 * A successful sequence checks the baseline, probes service, confirms the unchanged baseline, consumes the deployment approval once and records dispatch intent. It requires confirmation of the change, an exact readback, healthy probes and another exact read. VERIFIED in the internal sequence describes the running state only.
 * An ambiguous reply never triggers a second forward write. A settled expected state permits one conditional inverse under the same fence. Recovery requires exact baseline readback, successful service checks and a final baseline comparison. Unexpected drift, an unconfirmed write timeout, lost management control or incomplete restoration stop the sequence. A failed journal update leaves the persisted reservation intact.
 
+## RC.91 rollback rehearsal
+
+The [trial session](lib/pool-trial-session.mjs) connects the rehearsal journal to the private MCP client and priority adapter. The server and client use separate rehearsal identities during initialization. A deployment claim cannot authorize the rehearsal. The service checks the same fixed proposal, inverse and 16 probes. A healthy rehearsal requires both command acknowledgements, six settled reads and successful A, B and A probe groups before the controller and service can both return REHEARSED.
+
+Run `node scripts/rc88-requalify.mjs drill` as an unprivileged Linux or WSL user. It exercises fourteen simulated cases and returns exit 1 because live qualification remains on hold. The only connected implementation uses in-memory streams and simulated devices. This does not register a network listener or connect to a VE. Lost acknowledgements can produce RECOVERED_FAILURE after confirmed restoration. A refused change must read back the original state twice before the restored probe and final inspection. A stuck inverse or a failed restoration probe keeps the simulated target quarantined.
+
+The original journal still requires authenticated disposition, a licensed restoration demonstration and independent management fencing for live re-entry. The drill cannot satisfy those requirements or change either reservation.
+
 ## What was tested
 
 Run the following from the repository on Node.js 24.
