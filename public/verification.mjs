@@ -1,3 +1,4 @@
+import {pairedLtm,ltmForecast,serviceDraft,labBase,ltmExample} from './rc91-tmsh.mjs';
 import {example,recordedBatch} from './recorded-batches.mjs';
 import {ruleBatch,ruleModel,ruleResult} from './change-wizard.mjs';
 import {generatedRecovery,boundRecovery,mergeRecovery,boundMergeRecovery,combinedConstraint,combinedAccessWarning,accessRecoveryAdvice,combinedMonitorWarning,monitorRecoveryAdvice} from './rollback-evidence.mjs';
@@ -99,7 +100,7 @@ export function verification({$,work,api,secured,host,download}){
   function lock(value){
     busy=value;
     $('vReviewDrafts').inert=value;
-    for(const id of ['vInspect','vUseLab','vLabProfile','vExample','vTryExample','vTryFix','vGenerate','vKind','vPrefix','vFirst','vSecond','vVip','vFile','vBatch','vMergeFile','vMerge','vFormat','vSample','vRecorded','vRun','vClear','verifyClose','vReturn'])$(id).disabled=value;
+    for(const id of ['vInspect','vUseLab','vLabProfile','vExample','vTryExample','vTryFix','vGenerate','vKind','vPrefix','vFirst','vSecond','vVip','vFile','vBatch','vMergeFile','vMerge','vFormat','vSample','vRecorded','vLtmTrial','vRun','vClear','verifyClose','vReturn'])$(id).disabled=value;
     $('vIP').disabled=value;format();
     enableSend();
   }
@@ -238,6 +239,28 @@ export function verification({$,work,api,secured,host,download}){
       }
     };
   }
+  function showLtm(record,forecast,reference=false){
+    if(record){
+      item('Recorded MCPD result', 'Both lab VEs '+(record.code?'rejected these commands with '+record.code:'accepted these commands')+
+        ' in validation-only transactions on TMOS 17.5.1.6 build 0.0.25 (ASM + LTM and APM + LTM). '+
+        (reference?'The lab result does not validate this baseline. ':'')+'No change was committed.');
+    }else item('MCPD result unknown','No exact paired result for these commands. Check the complete batch against a trusted VE.');
+    item('Offline prediction',forecast==='ACCEPTANCE_POSSIBLE'?
+      'The model predicts possible acceptance. Review traffic and recovery findings separately.':
+      forecast==='REJECTION_RISK'?'The model predicts a rejection.':'The model cannot predict MCPD acceptance for this input.');
+    if(record?.alternative&&!reference){
+      const button=document.createElement('button');
+      button.type='button';button.textContent='Review tested alternative';
+      const proposal=commands.value,token=generation;
+      button.onclick=async()=>{
+        if(token!==generation||base||busy||commands.value!==proposal)return;
+        if(!confirm('Replace this draft with the tested alternative and verify it offline?'))return;
+        commands.value=record.alternative;invalidate();await run();
+      };
+      item('Alternative accepted by both VEs',record.alternative);
+      $('vItems').append(button);
+    }
+  }
   function render(r,draft){
     const {tx,waf,recovery}=r,decision=tx?.change_report?.decision;
     const merge=tx?.mode==='merge';
@@ -257,6 +280,7 @@ export function verification({$,work,api,secured,host,download}){
     status('vTx',tx);status('vWaf',waf);
     mark('vBack',rollback?'Verified':'Blocked',rollback?'good':'bad');
     mark('vRisk',constraint?'Separate rollback':tx?(decision==='READY_FOR_REVIEW'?'No block':decision||'Unknown'):'Policy only',decision==='BLOCK'?'bad':decision==='REVIEW'?'review':'');
+    if(r.ltm)showLtm(r.ltm.record,r.ltm.forecast,true);
     if(r.preflight){
       const {prediction,action}=r.preflight;
       const titles={REJECTION_RISK:'Possible rejection',WARNING_RISK:'Possible appliance warning',
@@ -390,10 +414,13 @@ export function verification({$,work,api,secured,host,download}){
       finally{lock(false)}
       return;
     }
-    const monitorConflict=combinedMonitorWarning(commands.value);
+    const monitorConflict=pairedLtm(commands.value)?.code==='01020036'||combinedMonitorWarning(commands.value);
     if(monitorConflict||combinedAccessWarning(commands.value)){
       invalidate();pane('vConfig');mark('vState','Separate rollback required','bad');
-      text('vInputError',monitorConflict?monitorRecoveryAdvice:accessRecoveryAdvice);commands.focus();return;
+      const known=monitorConflict&&pairedLtm(commands.value);
+      if(known?.code)mark('vTx','Rejected by MCPD','bad');
+      text('vInputError',(known?.code?'Both lab VEs rejected these exact commands on TMOS 17.5.1.6 build 0.0.25. ':'')+
+        (monitorConflict?monitorRecoveryAdvice:accessRecoveryAdvice));commands.focus();return;
     }
     if(!base&&commands.value.trim()&&!planView){
       invalidate();const token=generation;lock(true);
@@ -401,18 +428,21 @@ export function verification({$,work,api,secured,host,download}){
         const draft=captureInputs(),proposal=commands.value;
         if(draft.doc&&!draft.doc.policy)throw Error('XML is outside this verifier. Use a JSON policy or clear the XML draft first.');
         const recorded=recordedBatch(proposal);
-        const changes=recorded?null:ruleBatch(proposal);
-        const original=recorded?'#TMSH-VERSION: 17.5.1.6\nsys global-settings { hostname lab.example.invalid }\n':ruleModel(changes);
+        const ltm=pairedLtm(proposal),service=!!ltm||(!recorded&&serviceDraft(proposal));
+        const changes=recorded||service?null:ruleBatch(proposal);
+        const original=recorded||service?labBase:ruleModel(changes);
         mark('vState','Checking offline');
         const {tx}=await checkPlan(new File([original],'temporary-model.conf'),proposal);
+        const forecast=service?await ltmForecast(tx,original,proposal):null;
         const {waf,recovery}=await checkPolicy(draft);
         if(token!==generation)return;
         if(!sameInputs(draft))throw Error('The inputs changed. Rerun verification.');
-        const {passed,findings,blocked,review}=ruleResult(tx,recorded?.count??changes.length);
+        const {passed,findings,blocked,review}=ruleResult(tx,recorded?.count??ltm?.count??changes?.length??proposal.trimEnd().split('\n').length);
         const clean=recorded?.kind==='cleanup'&&tx.status==='PASS'&&tx.forward_status==='PASS'&&
           tx.staged_count===recorded.count&&tx.cancelled===false&&tx.changes?.length===0&&
           tx.change_report?.decision==='NO_CHANGE'&&tx.rollback_gate?.verified===false;
         const rejected=recorded?.kind==='rejected';
+        if(service)showLtm(ltm,forecast);
         if(recorded){
           const result=rejected?'rejected the combined fixed-tag transaction with 01070061':'accepted the batch for validation only';
           item('Recorded MCPD result','These commands match the recorded lab test on TMOS 17.5.1.6 build 0.0.25. Both VEs '+result+'. No changes were committed.');
@@ -435,7 +465,9 @@ export function verification({$,work,api,secured,host,download}){
         mark('vState',!policyReady?'Policy needs review':rejected?'Known rejection':clean?'No net change':separate?'Separate rollback required':blocked?'Modeled risk blocks this change':passed?'Offline rules passed':'Check findings',blocked?'bad':passed&&!review&&!separate&&!rejected&&policyReady?'good':'review');
         mark('vTx',rejected?'Rejected by MCPD':clean?'Cleanup checked':passed?'Model passed':'Unverified');
         mark('vBack','Device unknown');mark('vRisk',blocked?'Blocked by model':review?'Review required':'Model only',blocked?'bad':review?'review':'');
-        item('Temporary model',recorded?'The local replay starts with an empty lab inventory. No device was contacted.':'Studio assumed existing dependencies and starting values. Add a configuration for device-specific rollback. No device was contacted.');
+        if(ltm)mark('vTx','Lab accepted','review');
+        if(service&&!ltm)mark('vTx','Model only','review');
+        item('Temporary model',recorded||service?'The local replay starts with an empty lab inventory. No device was contacted.':'Studio assumed existing dependencies and starting values. Add a configuration for device-specific rollback. No device was contacted.');
         for(const message of findings)item('Review',message);
         item('Assumed configuration',original);pane('vReview');
       }catch(e){
@@ -463,12 +495,14 @@ export function verification({$,work,api,secured,host,download}){
       mark('vState','Checking locally…');
       const originalBase=base,proposal=commands.value;
       const tx=base?await inspect(7,originalBase,proposal,snapshot?.version):null;
+      const ltm=tx&&(pairedLtm(proposal)||serviceDraft(proposal))?
+        {record:pairedLtm(proposal),forecast:await ltmForecast(tx,originalBase,proposal)}:null;
       if(generatedRecovery(tx)&&!await boundRecovery(tx,originalBase,proposal))
         throw Error('Rollback evidence does not match this configuration, change and inverse. Use localhost or HTTPS and rerun verification.');
       const {waf,recovery}=await checkPolicy(draft);
       if(token!==generation)return;
       if(!sameInputs(draft))throw Error('The inputs changed. Rerun verification.');
-      report={tx,waf,recovery,device:null};
+      report={tx,waf,recovery,device:null,...(ltm?{ltm}: {})};
       if(planView&&staged?.batch===commands.value)staged.result=report;
       render(report,draft);pane('vReview');
     }catch(e){if(token===generation){mark('vState','Check inputs','bad');item('Verification stopped',e.message);pane('vReview')}}
@@ -725,6 +759,12 @@ export function verification({$,work,api,secured,host,download}){
       useLab(replayProfile,replayConfig,proposal);await run();
     }catch(e){text('vInputError',e.message)}
   };
+  $('vLtmTrial').onclick=async()=>{
+    if((base||commands.value||$('vMerge').value)&&!confirm('Replace current inputs with the LTM pool threshold example?'))return;
+    reset();commands.value=ltmExample;
+    text('vBaseline','LTM pool threshold example · TMOS 17.5.1.6');
+    await run();
+  };
   $('vRecorded').onclick=()=>{
     if((base||commands.value||$('vMerge').value)&&!confirm('Replace the current inputs with the lab example?'))return;
     reset();commands.value=example;
@@ -760,7 +800,7 @@ export function verification({$,work,api,secured,host,download}){
     if(changed)$('vQualification').replaceChildren();
     $('vInstructions').hidden=plan;
     commands.readOnly=plan;
-    $('vSample').hidden=$('vRecorded').hidden=plan;
+    $('vSample').hidden=$('vRecorded').hidden=$('vLtmTrial').hidden=plan;
     $('vClear').hidden=plan;
     $('vSuggestion').hidden=plan||!snapshot||!$('vPool').options.length;
     dialog.querySelector('[data-v="vPolicy"]').hidden=plan;

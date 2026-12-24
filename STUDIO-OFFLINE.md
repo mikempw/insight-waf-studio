@@ -2,6 +2,12 @@
 
 This build is for local configuration preparation and review on a trusted workstation. It has no HTTP API, device connector service, Git service, credential store or deployment endpoint. It serves only the bundled editor and verification assets over IPv4 loopback. It does not contact a BIG-IP, including during a dry run.
 
+## RC.91 MCPD comparison build
+
+Use `Studio-Offline-RC91-mcpd.mjs` in the startup command below. Windows and WSL reproduced SHA-256 `98525ef18265fa84f37a27faeff24a9694c4d60abce0dc5e7258bc99253d421e`.
+
+Open change verification and select **Try LTM validation**. The example shows an accepted pool configuration with a traffic warning. Choose **Review tested alternative** to run the corrected draft. Both results refer to the paired lab VEs. Editing names or values removes the recorded result. For a self-contained batch that creates nodes, a pool and a virtual server, Studio can still run the offline model without a configuration file. Load the original configuration for dependency conflicts and rollback. The offline prediction never grants live verification.
+
 ## Run the packaged application
 
 Use Node.js 24. The standalone file needs no npm installation, registry access, Docker, WSL, administrative privileges or appliance credentials. Check its SHA-256 against the digest from a trusted build. Start it from a terminal.
