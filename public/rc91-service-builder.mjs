@@ -28,6 +28,9 @@ const links=[
  ['dns-pool','DNS pool on Wide IP','dns','pools { /Common/st91_dnspool'],
  ['vlan','VLAN on virtual server','net','vlans { /Common/st91_vlan']
 ];
+export function serviceLinks(options){
+ return availableLinks(options).map(([id])=>id);
+}
 function availableLinks(options){
  return links.filter(([,,key])=>!key||options[key]);
 }

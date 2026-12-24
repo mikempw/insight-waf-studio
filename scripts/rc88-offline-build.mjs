@@ -54,6 +54,7 @@ const files=[
 'rc91-merge-forecast.mjs',
 'rc91-pair-builder.mjs',
 'rc91-pair-templates.mjs',
+'rc91-service-comparison.mjs',
 'rc91-service-builder.mjs',
 'rc91-service-templates.mjs',
 'declaration-review.mjs',

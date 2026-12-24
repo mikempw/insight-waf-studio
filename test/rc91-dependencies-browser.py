@@ -126,6 +126,14 @@ def exercise(browser, origin, width, profile):
         expect(results).not_to_contain_text('Accepted by the lab VE')
         if recorded:
             expect(results).to_contain_text('Rejected by MCPD')
+            expect(results).to_contain_text('Replace '+GAP+' with '+path)
+            results.get_by_text('Compare a lab alternative', exact=True).click()
+            results.get_by_role('button', name='Check alternative offline').click()
+            expect(results).to_contain_text('Alternative only')
+            expect(results).to_contain_text('The original proposal is unchanged.')
+            expect(editor).to_have_value(broken)
+            expect(at('#vSend')).to_be_disabled()
+            expect(at('#vSaveUndo')).to_be_disabled()
         else:
             no_record()
         config.click()

@@ -23,7 +23,8 @@ const pins={
  cover3:'51f63525a9d9db0944a8a1d9ef8bc326dc582108a7511a80200868dfd71d0ec0',
  cover4:'619c4effa4ea5b3a19b3905a9d4db9bcff75a4a46c8f36da5f66f598197e6c9d',
  cover5:'04bf3107901ec2d2bc0df237dc4cc0aed23fc430e1621b99de846a099ac75bc9',
- cover6:'291fee3131c9c942b77f713dbfe6211e374a8f40a90dde689842f7401a15c3ec'
+ cover6:'291fee3131c9c942b77f713dbfe6211e374a8f40a90dde689842f7401a15c3ec',
+ links:'9aadd2075d28184f93bb4a5407b3e0cb8ab3b4745a2c249df481a1ac56adfb59'
 };
 export async function extendedIndex(native=false){
  const worker=read('public/offline-worker.js');
