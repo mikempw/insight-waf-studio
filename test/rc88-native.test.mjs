@@ -41,3 +41,12 @@ test('bind to the exact target and strict report without granting recovery',asyn
   assert.equal(native.output,null);
  }
 });
+
+test('all nine fresh paired groups match the forward assessments, preserving diagnostic changes',async()=>{
+ const {validate}=await import('../scripts/rc88-native-live.mjs');
+ const r=await validate();
+ assert.equal(r.checks,3162);
+ assert.deepEqual(r.diagnostics.map(({part,i,j})=>[part,i,j]),
+  [[1,1,90],[2,0,132],[2,1,132],[4,0,152],[4,1,152],['variants',1,25]]);
+ for(const row of r.diagnostics)assert.deepEqual([row.before,row.now].sort(),['01020036','01020056']);
+});

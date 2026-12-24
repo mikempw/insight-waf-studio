@@ -1,5 +1,7 @@
 # Insight BIG-IP Studio RC.88
 
+[Native Rust validation and paired VE results](RC88-NATIVE.md) cover 3,162 fresh forward checks and 633 offline recovery checks.
+
 [RC.88 offline review results](RC88-REVIEW-RECHECK.md) cover 887 paired observations, 73 recovery entries and 3,262 fresh validation-only checks.
 
 [First run on both VEs](RC88-VE-CHECKS.md) cover 2,706 configuration merges and 324 TMSH checks.

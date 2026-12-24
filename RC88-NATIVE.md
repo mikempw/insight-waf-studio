@@ -1,0 +1,24 @@
+# RC.88 native validation and recovery
+
+Studio compared 3,162 raw-input forward assessments with fresh validation-only observations from two BIG-IP VEs on 24 December 2026. Each VE checked 1,581 inputs on TMOS 17.5.1.6 build 0.0.25. One had ASM + LTM, the other APM + LTM. Each paired session enforced the existing inventory, journal and raw-state checks.
+
+| Set | Accepted | Rejected | Warnings | Forward category disagreements |
+| --- | ---: | ---: | ---: | ---: |
+| Existing catalog | 2,068 | 626 | 12 | 0 |
+| First rename | 52 | 146 | 2 | 0 |
+| Follow-up including controls | 108 | 146 | 2 | 0 |
+| Total | 2,228 | 918 | 16 | 0 |
+
+All nine sessions confirmed unchanged configuration. The [comparison](scripts/rc88-native-live.mjs) records six diagnostic differences between 01020036 and 01020056 on missing-pool cases. The rejections remained consistent. No claim is made about exact MCPD message selection.
+
+The classifications were [frozen before this run](https://github.com/mikempw/insight-waf-studio/commit/3f4ceae46afb5da19c4a1941a95af0e393be59a7). The final reproducible build changed only the worker digest in that file. The original catalog and renamed examples had been used in earlier development. This run measures regression agreement on those inputs. It cannot establish general accuracy for previously unseen customer configurations.
+
+## Strict safety decisions
+
+Of the 2,228 accepted observations, 1,660 passed strict modeling and 568 were classified as possible acceptances under review. The 887 original reviews yielded 511 possible acceptances, 364 rejection risks and 12 warning risks. The model may use a separate profile or corrected service to explain plausibility. None of the possible acceptances is a strict rollback pass. The Rust worker does not read the lab verdict table.
+
+In **Change verification → Qualification → Browse 887 offline reviews**, load a safe example to see the Rust assessment alongside the recorded lab outcome. **Show VE reviews** opens the 73 historical recovery entries. These are overlapping populations.
+
+The [native rollback regression](test/rc88-native-recovery.test.mjs) compares full CLI and WebAssembly reports for all 73 recovery entries. The 633 checks include 548 manual inverse checks. All 402 deliberately broken inverses were rejected. The original 73 changes remain blocked for deployment. A successful inverse on an alternative does not clear the original. No running configuration was committed or restored on the VEs.
+
+See [build and reproduction instructions](offline/validation/README.md), the [earlier review analysis](RC88-REVIEW-RECHECK.md) and the [paired incident procedure](RC88-INCIDENTS.md).
