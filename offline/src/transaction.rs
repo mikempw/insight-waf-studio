@@ -1100,6 +1100,27 @@ impl<'a> Batch<'a> {
                 };
                 let profiles = field.list().unwrap_or_default();
                 let attached = |name: &str| checks::pairs(profiles).any(|(p, _)| p.word == name);
+                let count = checks::pairs(profiles).count();
+                let profile_context = |name: &str, context: &str| {
+                    checks::pairs(profiles).any(|(p, opts)| {
+                        p.word == name && opts.is_some_and(|args| args.windows(2)
+                            .any(|pair| pair[0].word == "context" && pair[1].word == context))
+                    })
+                };
+                if o.fields.get("ip-protocol").and_then(Field::val) == Some("tcp") {
+                    if count == 1 && (profile_context("/Common/tcp", "clientside")
+                        || profile_context("/Common/tcp", "serverside"))
+                    {
+                        r.issue(key, field.source, field.line, "TCP_CONTEXT_INCOMPLETE",
+                            "TCP is attached on one side only. Use context all or configure both sides.", true);
+                    }
+                    if count == 2 && profile_context("/Common/tcp", "all")
+                        && profile_context("/Common/http", "clientside")
+                    {
+                        r.issue(key, field.source, field.line, "HTTP_CONTEXT_INCOMPLETE",
+                            "Use context all for HTTP on this TCP listener.", true);
+                    }
+                }
                 if attached("/Common/clientssl")
                     && attached("/Common/serverssl")
                     && checks::pairs(profiles).any(|(p, opts)| {

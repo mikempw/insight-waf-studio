@@ -2,11 +2,11 @@
 
 ## Current paired validation
 
-Use the [RC.91 module matrix](RC91-MCPD-MATRIX.md) for the latest comparison and limitations. Both VEs tested 1,989 merges each. The corrected Rust and browser forecasts matched 3,978 outcome classes. The `-matrix` assets include the forward validator and the browser safeguards. Live deployment remains disabled.
+Start with [RC.91 transport validation](RC91-TRANSPORT.md). Both VEs tested 2,101 merges each, including all 1,989 from the earlier [module matrix](RC91-MCPD-MATRIX.md). Corrected forecasts matched all 4,202 merge outcomes and 48 additional TMSH outcomes. Use the `-transport` assets together. Check runtime and rollback separately. Live deployment remains disabled.
 
 ## Earlier checks
 
-The earlier connected and offline RC.91 MCPD comparison builds used `32e31bc`. See the [paired MCPD results](RC91-QUALIFICATION.md#mcpd-comparison-on-the-two-original-ves). The underlying Rust and WASM engines remain at `8e2cff8`. The [engine recheck](RC91-QUALIFICATION.md#engine-and-recovery-recheck) and [73 review outcomes](RC91-RECOVERY-REVIEWS.md) supersede earlier runtime counts. Live deployment remains disabled.
+The earlier connected and offline RC.91 MCPD comparison builds used `32e31bc`. See the [paired MCPD results](RC91-QUALIFICATION.md#mcpd-comparison-on-the-two-original-ves). That earlier build used engines at `8e2cff8`. The [engine recheck](RC91-QUALIFICATION.md#engine-and-recovery-recheck) and [73 review outcomes](RC91-RECOVERY-REVIEWS.md) supersede earlier runtime counts. Live deployment remains disabled.
 
 [The service host](lib/pool-service-host.mjs) checks the same release decision as the controller before it opens any storage, stream or device capability. It requires a provisioned Linux service journal under a private directory. The trusted host supplies the expected filesystem device and inode independently. Missing, empty, replaced, hard-linked or accessible journals are refused. Identity checks cannot detect an in-place restore by a privileged party. Production still requires independent authority and a qualified device adapter enforcing exclusive writes.
 

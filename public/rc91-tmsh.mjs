@@ -25,7 +25,13 @@ export function serviceDraft(text){
   /^create ltm (?:monitor https|pool|node|virtual) \/Common\/[\w.-]+ [a-zA-Z0-9._:/{} -]{1,1024}$/.test(line))&&
   batch.some(line=>line.startsWith('create ltm pool '))&&batch.some(line=>line.startsWith('create ltm virtual '));
 }
-const risks=new Set(['POOL_PRIORITY_CAPACITY','MONITOR_ZERO','MONITOR_TIMING','RATE_MASK_SCOPE']);
+const risks=new Set(['POOL_PRIORITY_CAPACITY','MONITOR_ZERO','MONITOR_TIMING','RATE_MASK_SCOPE',
+ 'UDP_CLIENTSSL_REVIEW','UDP_SERVERSSL_REVIEW']);
+const protocolFailures=new Map([
+ ['ltm virtual',new Set(['UDP_TCP_PROFILE','TCP_UDP_PROFILE','UDP_HTTP_PROFILE',
+  'TCP_CONTEXT_INCOMPLETE','HTTP_CONTEXT_INCOMPLETE','SSL_CONTEXT'])],
+ ['ltm pool',new Set(['POOL_MEMBER_DUPLICATE','ADDRESS_CONFLICT'])]
+]);
 const command=/^(create|modify|delete) ((ltm (?:monitor https|pool|node|virtual|profile (?:client|server)-ssl)|net (?:vlan|self|route-domain|route)) \/Common\/[\w.-]+)(?: ([a-zA-Z0-9._:/{} -]{1,1024}))?$/;
 function commands(text){
  if(typeof text!=='string'||!text||text.length>32768)return null;
@@ -125,28 +131,33 @@ async function sha(text){
 }
 
 const transientBinding='9e982b563e6dd2d7aa8294db26b2dc2cf636af5d5306da1b5f89950bd2fd17af';
+const protocolBinding='9b3220ab698d3cdcce94ec39b830bbe4b2ce5dadd29dd090ed5981c66b70f771';
 const outcomes=new Map([['A','ACCEPTED'],['R','MCPD_REJECTED'],['?','INCONCLUSIVE']]);
 // Separate evidence from prediction. A discarded cleanup says nothing about
 // the forward-only transaction, a different baseline, or committed recovery.
-export async function pairedTransient(text){
+export const pairedTransient=text=>pairedEvidence(text,false);
+export const pairedProtocol=text=>pairedEvidence(text,true);
+async function pairedEvidence(text,protocol){
  try{
   const batch=commands(text);
-  if(!batch||!/^[a-f0-9]{64}$/.test(transientBinding))return null;
-  const {default:data}=await import('./rc91-transient-data.mjs');
+  const binding=protocol?protocolBinding:transientBinding;
+  if(!batch||!/^[a-f0-9]{64}$/.test(binding))return null;
+  const {default:data}=protocol?await import('./rc91-protocol-data.mjs'):await import('./rc91-transient-data.mjs');
   // Snapshot before digesting. Do not return references to the shared module.
   const encoded=JSON.stringify(data);
-  if(encoded.length>16384||await sha(encoded)!==transientBinding)return null;
+  if(encoded.length>16384||await sha(encoded)!==binding)return null;
   const index=JSON.parse(encoded);
   const {version,build,started,finished,recordedAt,profiles,rows}=index;
-  if(index.schema!==1||index.purpose!=='paired-transient-reference'||index.status!=='HOLD'||
+  const purpose=protocol?'paired-protocol-reference':'paired-transient-reference';
+  if(index.schema!==1||index.purpose!==purpose||index.status!=='HOLD'||
     version!=='17.5.1.6'||build!=='0.0.25'||!Number.isSafeInteger(started)||!Number.isSafeInteger(finished)||
     started<=0||started>=finished||finished-started>1800000||new Date(finished).toISOString()!==recordedAt||
-    JSON.stringify(profiles)!=='["asm,ltm","apm,ltm"]'||Object.keys(rows).length!==20||
+    JSON.stringify(profiles)!=='["asm,ltm","apm,ltm"]'||Object.keys(rows).length!==(protocol?24:20)||
     index.unchanged!==true||index.validationOnly!==true||
     ['nativeVerified','eligible','deploymentEnabled','rollbackVerified','reentryAuthorized'].some(k=>index[k]!==false))return null;
   const digest=await sha(text.replaceAll('\r\n','\n').replace(/\n$/,''));
   if(!Object.hasOwn(rows,digest))return null;
-  const [id,count,bucket,code,pair]=rows[digest];
+  const [id,count,bucket,code,pair,target]=rows[digest];
   if(count!==batch.length||pair.length!==2)return null;
   const observations=pair.map(([bucket,code],i)=>Object.freeze({
    profile:profiles[i],bucket,code,outcome:outcomes.get(bucket)
@@ -156,7 +167,16 @@ export async function pairedTransient(text){
   const agree=a.bucket===b.bucket&&a.code===b.code;
   if(bucket!==(agree?a.bucket:'?')||code!==(agree?a.code:null))return null;
   const outcome=agree?a.outcome:a.bucket==='?'||b.bucket==='?'?'INCONCLUSIVE':'PROFILE_DISAGREEMENT';
+  let alternative=null;
+  if(protocol&&bucket==='R'){
+   if(!Object.hasOwn(index.examples,target))return null;
+   alternative=index.examples[target];
+   const corrected=rows[await sha(alternative)];
+   if(!corrected||corrected[0]!==target||corrected[1]!==commands(alternative)?.length||
+      corrected[2]!=='A'||corrected[3]!==null||JSON.stringify(corrected[4])!=='[["A",null],["A",null]]')return null;
+  }
   return Object.freeze({id,count,bucket,code,outcome,observations:Object.freeze(observations),
+   ...(protocol?{alternative}:{}),
    started,finished,recordedAt,version,build,validationOnly:true,unchanged:true,status:'HOLD',
    nativeVerified:false,eligible:false,rollbackVerified:false,reentryAuthorized:false,deploymentEnabled:false});
  }catch{return null}
@@ -256,6 +276,12 @@ export async function tmshForecast(tx,base,text,inspectPrefix){
     tx.staged_count===i&&tx.steps.every((step,j)=>j<i?step.status==='STAGED'&&matches(step,j):j===i||step.status==='SKIPPED');
   }))return 'REJECTION_RISK';
   if(tx.staged_count!==batch.length||!tx.steps.every((s,i)=>s.status==='STAGED'&&matches(s,i)))return 'UNKNOWN';
+  // Final candidate failures only. A rejected intermediate state does not
+  // predict the outcome of a batch that later modifies or removes it.
+  if(tx.forward_status==='FAIL'&&tx.status==='FAIL'&&r.decision==='BLOCK'&&
+    tx.rollback_gate?.verified===false&&batch.every(b=>b.action==='create')&&tx.findings.some(f=>
+     f.level==='FAIL'&&f.source==='candidate'&&batch.some(b=>
+      b.object===f.object&&protocolFailures.get(b.kind)?.has(f.code))))return 'REJECTION_RISK';
   if(['FAIL','REVIEW'].includes(tx.forward_status)&&tx.findings.some(f=>rejectedPair(batch,f)))return 'REJECTION_RISK';
   if(base===labBase&&tmshDraft(text)&&unresolvedDraft(tx,batch))return 'REJECTION_RISK';
   if(!['PASS','REVIEW'].includes(tx.forward_status)||tx.status!==tx.forward_status)return 'UNKNOWN';

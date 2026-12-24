@@ -57,6 +57,25 @@ export async function forecasts(native=false,current=false){
  }
  return {worker:hash(worker),results};
 }
+// Two rejected declarations per profile, plus their two renamed controls,
+// now fail strict verification. Their original forward risk must be preserved.
+function promotion(part, index){
+ const positions=part===2?[136,178]:['variants','followup'].includes(part)?[36,45]:[];
+ return ['ADDRESS_CONFLICT','COOKIE_HTTP'][positions.indexOf(index)];
+}
+export function checkActiveForecast(active,frozen){
+ const expected=structuredClone(frozen.results);
+ let count=0;
+ for(const {part,rows} of expected)for(const row of rows)for(const [i,value] of row.entries()){
+  const code=promotion(part,i);
+  if(!code)continue;
+  assert.deepEqual(value,['REVIEW','REJECTION_RISK',code]);
+  row[i]=['FAIL','REJECTION_RISK','STRICT_FAILURE'];
+  count++;
+ }
+ assert.equal(count,12);
+ assert.deepEqual(active.results,expected);
+}
 export function compare(predictions,live=false){
  const tally={},differences=[],unknown=[];
  for(const {part,inputs,rows} of predictions.results){
@@ -72,7 +91,11 @@ export function compare(predictions,live=false){
   for(const [i,group] of rows.entries()){
    assert.equal(group.length,r.reports[i].length);
    for(const [j,[strict,prediction,code]] of group.entries()){
-    assert.equal(strict,r.predictions[i][j]);
+    if(strict==='FAIL'&&r.predictions[i][j]==='REVIEW'){
+     const code=promotion(part,j);
+     assert.ok(code);
+     assert.deepEqual(r.reports[i][j],[1,'MCPD_REJECTED',code==='ADDRESS_CONFLICT'?'0107003b':'01070096']);
+    }else assert.equal(strict,r.predictions[i][j]);
     const status=r.reports[i][j][1];
     const expected=status==='ACCEPTED'?['MODELED_PASS','ACCEPTANCE_POSSIBLE']:status.endsWith('_WARNING')?['WARNING_RISK']:
      status.endsWith('_REJECTED')?['REJECTION_RISK']:[];
@@ -94,7 +117,7 @@ if(import.meta.main){
  else if(current){
   const frozen=JSON.parse(readFileSync(file));
   assert.notEqual(forecast.worker,frozen.worker);
-  assert.deepEqual(forecast.results,frozen.results);
+  checkActiveForecast(forecast,frozen);
  }else if(!process.argv.includes('--inspect'))assert.ok(readFileSync(file,'utf8').trimEnd()===text.trimEnd());
  const r=compare(forecast,process.argv.includes('--live'));
  console.log(r.tally,r.differences.length,r.unknown.length,r.differences.slice(0,6),r.unknown.slice(0,15));

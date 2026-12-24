@@ -27,11 +27,21 @@ function offline(r){
  if(!r.blocked)assert.ok(r.match&&r.strict==='PASS'&&r.rollbackVerified&&r.decision==='ACCEPTED');
 }
 
+// RC.91 strengthened two archived rejections and adds an HTTP dependency
+// finding on four already-failing declarations. The appliance facts stay fixed.
+const changed=new Map([
+ [168,['0107003b','REVIEW',['ADDRESS_CONFLICT'],null]],
+ [206,['01070096','REVIEW',['COOKIE_HTTP'],'TCP_UDP_PROFILE']],
+ ...[250,258].map(n=>[n,['01070734','FAIL',['ASM_BINDING_HTTP','ASM_HTTP_REQUIRED'],'WEBSECURITY_HTTP_PROFILE']]),
+ ...[254,262].map(n=>[n,['01070309','FAIL',['ASM_BINDING_HTTP','ASM_HTTP_REQUIRED','COOKIE_HTTP'],'WEBSECURITY_HTTP_PROFILE']])
+]);
+
 test('every VE record retains its outcome, rollback requirement, findings and separate risk decision',async()=>{
- assert.equal(hash(worker),'53cbb996abd7ece301ea146e92e27a7aabe4353fff734bdbf231a5945d99b398');
+ assert.equal(hash(worker),'cea270f66610392fb6f3cbad05d1cfaf64cb3981e902c5766504b0568a866593');
  const db=new DatabaseSync(':memory:'),inputs=new Map(),counts={};
  try{await refresh(db,undefined,(id,text)=>inputs.set(id,text))}finally{db.close()}
  let blocked=0,review=0,risk=0;
+ const seen=new Set();
  for(const row of index.rows){
   const q=query(row),id=row.slice(0,4).join('/');
   const tx=q.baselineSha256?await replay(inputs.get(id),replayBase(id)):null;
@@ -41,9 +51,21 @@ test('every VE record retains its outcome, rollback requirement, findings and se
   const decision=template||!tx?'UNKNOWN':native==='ACCEPTED'?'ACCEPTED':native.endsWith('_WARNING')?'WARNING':'REJECTED';
   assert.equal(r.decision,decision,'row '+n+' '+r.reason);
   assert.equal(r.match,['ACCEPTED','REJECTED'].includes(decision));
-  assert.equal(r.strict,strict,'row '+n+' '+r.reason);
   assert.equal(r.rollbackVerified,rollback);
-  assert.deepEqual(r.findings,findings);
+  if(changed.has(n)){
+   const [diagnostic,previous,prior,added]=changed.get(n);
+   assert.deepEqual([q.modules,template,native,strict,rollback,codes,findings],
+    ['asm,ltm',false,'MCPD_REJECTED',previous,false,[diagnostic],[...prior,'ROLLBACK_REQUIRED']]);
+   const current=[...prior,...(added?[added]:[]),'ROLLBACK_REQUIRED'];
+   assert.deepEqual(tx.findings.map(f=>f.code),current);
+   assert.ok(tx.findings.some(f=>f.source==='candidate'&&f.level==='FAIL'&&f.code===(added??'ADDRESS_CONFLICT')));
+   assert.deepEqual([tx.status,r.strict,r.findings,r.blocked,r.risk,r.reason],
+    ['FAIL','FAIL',current,true,'BLOCK','RECORDED_REJECTION']);
+   seen.add(n);
+  }else{
+   assert.equal(r.strict,strict,'row '+n+' '+r.reason);
+   assert.deepEqual(r.findings,findings);
+  }
   if(r.earlierCodes?.length){
    assert.deepEqual(r.earlierCodes,codes);
    assert.deepEqual(codes,['01020036']);
@@ -63,6 +85,7 @@ test('every VE record retains its outcome, rollback requirement, findings and se
   }
   counts[r.decision]=(counts[r.decision]??0)+1;
  }
+ assert.deepEqual(seen,new Set(changed.keys()));
  assert.deepEqual(counts,{ACCEPTED:1063,REJECTED:336,UNKNOWN:5,WARNING:6});
  assert.deepEqual({blocked,review,risk},{blocked:421,review:70,risk:4});
 });

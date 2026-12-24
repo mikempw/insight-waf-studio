@@ -9,6 +9,114 @@ from playwright.sync_api import expect, sync_playwright
 Assets = run_path(str(Path(__file__).with_name('rc88-generator-browser.py')))['Assets']
 
 
+def replace_draft(page, button, accept):
+    prompts = []
+
+    def respond(dialog):
+        prompts.append((dialog.type, dialog.message))
+        dialog.accept() if accept else dialog.dismiss()
+
+    page.once('dialog', respond)
+    button.click()
+    assert len(prompts) == 1 and prompts[0][0] == 'confirm' and 'Replace' in prompts[0][1], prompts
+
+
+def check_transport(page, recorded):
+    # Start from the linked service with every optional attachment enabled.
+    at = page.locator
+    compare = page.get_by_role('checkbox', name='Compare TCP and UDP')
+    compare.check()
+    expect(at('#vStackPrefix')).to_have_value('flow91')
+    expect(at('#vStackMissing')).to_be_disabled()
+    expect(at('#vStackProtocol')).to_have_value('udp')
+    expect(at('#vStackScope')).to_contain_text('does not verify TMM traffic')
+    expect(at('#vStackRemedy')).to_contain_text('TCP profile')
+    assert at('#vStackBuilder').evaluate('el=>el.scrollWidth<=el.clientWidth+1')
+    udp = at('#vStackPreview').text_content()
+    assert udp.count(':443 ip-protocol udp ') == 1
+    # Other attached policies may independently use UDP.
+    tcp = udp.replace(':443 ip-protocol udp ', ':443 ip-protocol tcp ')
+    at('#vStackProtocol').select_option('tcp')
+    assert at('#vStackPreview').text_content() == tcp
+    expect(at('#vStackFix')).to_be_hidden()
+    at('#vStackProtocol').select_option('udp')
+    replace_draft(page, at('#vStackGenerate'), True)
+    expect(at('#vReview')).to_be_visible()
+    expect(at('#vMerge')).to_have_value(udp)
+    expect(at('#vState')).to_have_text('Change blocked')
+    expect(at('#vTx')).to_have_text('FAIL')
+    expect(at('#vSaveUndo')).to_be_disabled()
+    expect(at('#vSend')).to_be_disabled()
+    if recorded:
+        expect(at('#vItems')).to_contain_text('Rejected by MCPD')
+        expect(at('#vItems')).to_contain_text('01070734')
+    at('[data-v=vConfig]').click()
+    fix = page.get_by_role('button', name='Use TCP and verify offline')
+    replace_draft(page, fix, False)
+    expect(at('#vStackProtocol')).to_have_value('udp')
+    expect(at('#vMerge')).to_have_value(udp)
+    expect(at('#vState')).to_have_text('Change blocked')
+    replace_draft(page, fix, True)
+    expect(at('#vReview')).to_be_visible()
+    expect(at('#vMerge')).to_have_value(tcp)
+    expect(at('#vStackProtocol')).to_have_value('tcp')
+    expect(at('#vItems')).to_contain_text('does not list')
+    expect(at('#vSaveUndo')).to_be_disabled()
+    expect(at('#vSend')).to_be_disabled()
+    if recorded:
+        expect(at('#vItems')).to_contain_text('Accepted by the lab VE')
+        expect(at('#vItems')).not_to_contain_text('Rejected by MCPD')
+    at('[data-v=vConfig]').click()
+    compare.uncheck()
+    expect(at('#vStackPrefix')).to_have_value('st91')
+    expect(at('#vStackMissing')).to_be_enabled()
+    expect(at('#vStackProtocol')).to_be_hidden()
+
+
+def check_protocol_commands(page):
+    at = page.locator
+    # These match the udp-tcp and udp forward-only protocol trials. The
+    # service builder changes ip-protocol instead and uses merge receipts.
+    mismatch = (
+        'create ltm node /Common/qa_backend_a address 192.0.2.101\n'
+        'create ltm pool /Common/qa_origin members add { /Common/qa_backend_a:8080 { } } monitor /Common/tcp\n'
+        'create ltm virtual /Common/qa_vip destination /Common/198.51.100.10:443 ip-protocol udp '
+        'pool /Common/qa_origin profiles add { /Common/tcp { context all } }'
+    )
+    corrected = mismatch.replace('/Common/tcp { context all }', '/Common/udp { context all }')
+    at('[data-v=vConfig]').click()
+    at('#vBatch').fill(mismatch)
+    at('#vRun').click()
+    expect(at('#vReview')).to_be_visible()
+    expect(at('#vState')).to_have_text('Change blocked')
+    expect(at('#vTx')).to_have_text('Rejected by MCPD')
+    expect(at('#vItems')).to_contain_text('Both lab VEs rejected these commands with 01070096')
+    expect(at('#vItems')).to_contain_text('No change was committed')
+    expect(at('#vSaveUndo')).to_be_disabled()
+    expect(at('#vSend')).to_be_disabled()
+    button = page.get_by_role('button', name='Review tested alternative')
+    replace_draft(page, button, False)
+    expect(at('#vBatch')).to_have_value(mismatch)
+    expect(at('#vState')).to_have_text('Change blocked')
+    replace_draft(page, button, True)
+    expect(at('#vBatch')).to_have_value(corrected)
+    expect(at('#vItems')).to_contain_text('Both lab VEs accepted these commands')
+    expect(at('#vItems')).to_contain_text('validation-only transactions')
+    expect(at('#vTx')).to_have_text('Lab accepted')
+    expect(at('#vBack')).to_have_text('Device unknown')
+    expect(button).to_have_count(0)
+    expect(at('#vSaveUndo')).to_be_disabled()
+    expect(at('#vSend')).to_be_disabled()
+    # The evidence must not survive a one-name edit to an accepted proposal.
+    at('[data-v=vConfig]').click()
+    at('#vBatch').fill(corrected.replace('qa_vip', 'qa_other'))
+    at('#vRun').click()
+    expect(at('#vItems')).to_contain_text('MCPD result unknown')
+    expect(at('#vItems')).not_to_contain_text('Both lab VEs accepted these commands')
+    expect(button).to_have_count(0)
+    expect(at('#vSend')).to_be_disabled()
+
+
 def exercise(browser, origin, width, recorded=True):
     page = browser.new_page(viewport={'width': width, 'height': 850})
     errors = []
@@ -58,7 +166,7 @@ def exercise(browser, origin, width, recorded=True):
             expect(at('#vReview')).to_be_visible()
             if vlan == 'vlan':
                 expect(at('#vState')).to_have_text('Change blocked')
-                expect(at('#vTx')).to_have_text('Rejection risk')
+                expect(at('#vTx')).to_have_text('FAIL')
                 expect(at('#vItems')).to_contain_text('01070088')
                 expect(at('#vSaveUndo')).to_be_disabled()
             else:
@@ -67,6 +175,7 @@ def exercise(browser, origin, width, recorded=True):
     at('#vStackBuilder > summary').click()
     for field in ['Asm','Apm','Afm','Dns','Net','Missing']:
         at('#vStack'+field).check()
+    expect(at('#vStackTransport')).to_be_disabled()
     assert at('#vStackBuilder').evaluate('el=>el.scrollWidth<=el.clientWidth+1')
     expect(at('#vStackRemedy')).to_contain_text('st91_edge')
     page.once('dialog', lambda d: d.accept())
@@ -90,9 +199,14 @@ def exercise(browser, origin, width, recorded=True):
     expect(at('#vSend')).to_be_disabled()
     expect(at('#vSaveUndo')).to_be_disabled()
     at('[data-v=vConfig]').click()
+    check_transport(page, recorded)
     at('#vStackPrefix').fill('illegal/')
     expect(at('#vStackGenerate')).to_be_disabled()
     at('#vStackPrefix').fill('sampleSite')
+    at('#vStackTransport').check()
+    expect(at('#vStackPrefix')).to_have_value('sampleSite')
+    at('#vStackTransport').uncheck()
+    expect(at('#vStackPrefix')).to_have_value('sampleSite')
     page.once('dialog', lambda d: d.accept())
     at('#vStackGenerate').click()
     expect(at('#vReview')).to_be_visible()
@@ -126,9 +240,10 @@ def exercise(browser, origin, width, recorded=True):
         expect(at('#vBatch')).to_have_value(change.replace('missing.key','default.key'))
         expect(at('#vItems')).to_contain_text('accepted the batch for validation only')
         expect(at('#vSend')).to_be_disabled()
+        check_protocol_commands(page)
     assert not errors, errors
     page.close()
-    print(width, 'passed paired drafts, service links, missing references and edit isolation', flush=True)
+    print(width, 'passed paired drafts, transport comparisons, corrections and edit isolation', flush=True)
 
 
 if __name__ == '__main__':

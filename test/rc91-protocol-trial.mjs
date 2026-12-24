@@ -1,0 +1,188 @@
+// Paired forward-only protocol checks. The caller cannot supply command text.
+// A discarded transaction cannot establish rollback, traffic or deployment safety.
+import {createHash} from 'node:crypto';
+import {lstatSync} from 'node:fs';
+import {execFile} from 'node:child_process';
+import {isDeepStrictEqual} from 'node:util';
+import {pairedTransport} from './rc88-singletons.mjs';
+import {pairObserver} from './rc88-trial.mjs';
+import {transientScript} from './rc91-transient-trial.mjs';
+
+const check=ok=>{if(!ok)throw Error('Protocol validation incomplete')};
+const hash=data=>createHash('sha256').update(data).digest('hex');
+const digest=data=>hash(JSON.stringify(data));
+const quote=x=>"'"+x.replaceAll("'","'\\''")+"'";
+const templatePin='62aa34d94a4d0d6d84da0cf21689a3d200d041fee10cebf13f91b165b2fc300a';
+const vectorPin='4928eb51ed913464413e8c767ed421c3c1dc25243613283eaf93de7007a073cf';
+
+export function protocolVectors(){
+ check(arguments.length===0);
+ const node='create ltm node /Common/qa_backend_a address 192.0.2.101';
+ const pool='create ltm pool /Common/qa_origin members add { /Common/qa_backend_a:8080 { } } monitor /Common/tcp';
+ const profiles=[
+  ['tcp','tcp','tcp'],
+  ['udp','udp','udp'],
+  ['tcp-udp','tcp','udp'],
+  ['udp-tcp','udp','tcp'],
+  ['tcp-mixed','tcp','tcp udp'],
+  ['udp-mixed','udp','udp tcp'],
+  ['tcp-http','tcp','tcp http'],
+  ['udp-http','udp','udp http'],
+  ['tcp-client','tcp','tcp clientssl:clientside'],
+  ['udp-client','udp','udp clientssl:clientside'],
+  ['tcp-server','tcp','tcp serverssl:serverside'],
+  ['udp-server','udp','udp serverssl:serverside'],
+  ['tcp-reversed-client','tcp','tcp clientssl:serverside'],
+  ['tcp-reversed-server','tcp','tcp serverssl:clientside'],
+  ['tcp-all-client','tcp','tcp clientssl'],
+  ['tcp-all-server','tcp','tcp serverssl'],
+  ['tcp-client-only','tcp','tcp:clientside'],
+  ['tcp-server-only','tcp','tcp:serverside'],
+  ['tcp-http-only','tcp','http'],
+  ['tcp-http-client','tcp','tcp http:clientside'],
+  ['tcp-dual','tcp','tcp http clientssl:clientside serverssl:serverside']
+ ];
+ const rows=profiles.map(([id,proto,types])=>{
+  const list=types.split(' ').map(t=>{
+   const [name,context='all']=t.split(':');
+   return '/Common/'+name+' { context '+context+' }';
+  }).join(' ');
+  const vip='create ltm virtual /Common/qa_vip destination /Common/198.51.100.10:443 ip-protocol '+proto+
+   ' pool /Common/qa_origin profiles add { '+list+' }';
+  return {id,commands:[node,pool,vip]};
+ });
+ for(const [id,name,address] of [
+  ['member-consistent','qa_backend_a','192.0.2.101'],
+  ['member-conflict','qa_backend_a','192.0.2.102'],
+  ['member-duplicate','qa_backend_b','192.0.2.101']
+ ]){
+  rows.push({id,commands:[node,pool.replace('qa_backend_a:8080 { }',name+':8080 { address '+address+' }')]});
+ }
+ check(rows.length===24&&new Set(rows.map(r=>r.id)).size===24&&new Set(rows.map(r=>digest(r.commands))).size===24);
+ check(rows.every(r=>/^[a-z-]+$/.test(r.id)&&r.commands.every(c=>/^create ltm (node|pool|virtual) [a-zA-Z0-9._:/{} -]{1,700}$/.test(c))));
+ check(digest(rows)===vectorPin);
+ return rows;
+}
+
+export function protocolScript(){
+ check(arguments.length===0);
+ const template=transientScript();
+ check(hash(template)===templatePin);
+ const begin=template.indexOf('\ntrial '),end=template.lastIndexOf('\nempty\n');
+ check(begin>0&&end>begin);
+ // Reuse the complete pinned transport, empty-inventory, snapshot and diagnostic
+ // guards. Replace only the fixed trial invocations and handle staging errors.
+ let script=template.slice(0,begin)+'\n'+protocolVectors().map(({id,commands})=>
+  'trial '+id+' '+commands.map(quote).join(' ')).join('\n')+template.slice(end);
+ const once=(before,after)=>{
+  check(script.split(before).length===2);
+  script=script.replace(before,()=>after);
+ };
+ // An unexpected response with a confirmed batch prompt is inconclusive.
+ // Stop sending commands immediately and never submit a partial transaction.
+ once('    for cmd in "$@"; do','    local staged=0\n    for cmd in "$@"; do');
+ const stage=script.slice(script.indexOf('      send_line "$cmd"'),script.indexOf("    send_line 'submit cli transaction"));
+ check(stage.startsWith('      send_line "$cmd"')&&stage.endsWith('    done\n'));
+ once(stage,`      send_line "$cmd" && read_prompt && [[ "$prompt" = *"[batch mode]$normal" ]] || exit 1
+      if [[ "$prompt" != $'Command added to the current transaction\\r\\n'"[batch mode]$normal" ]]; then
+        decision=INCONCLUSIVE
+        break
+      fi
+      staged=1
+    done
+    if [[ "$decision" = CLEAN ]]; then
+`);
+ once("    fi\n    send_line 'delete cli transaction'", "    fi\n    fi\n    send_line 'delete cli transaction'");
+ // The first command may never have been queued. In this one case deletion
+ // can return directly to the normal prompt without asking for confirmation.
+ once('      prompt+=$tail',`      prompt+=$tail
+      if [[ -n "\${1:-}" && "$prompt" = "$1" ]]; then return 0; fi`);
+ const discard=script.slice(script.indexOf('    IFS= read -r -u "$reader" -t 5 -N "${#question}"'),
+  script.indexOf('  send_line quit'));
+ check(discard.startsWith('    IFS= read')&&discard.includes('echo RESULT'));
+ once(discard,`    read_prompt "$question" || exit 1
+    if [[ "$prompt" = "$question" ]]; then
+      sleep 0.1 && printf y >&"$writer" &&
+        IFS= read -r -u "$reader" -t 4 -n 3 line && [[ "$line" = $'y\\r' ]] || exit 1
+      read_prompt || exit 1
+    elif [[ "$decision" != INCONCLUSIVE || "$staged" != 0 ]]; then exit 1; fi
+  else
+    read_prompt || exit 1
+  fi
+  [[ "$prompt" = "$normal" ]] || exit 1
+`);
+ return script;
+}
+
+function checkedRow(id,row){
+ check(Array.isArray(row)&&row.length===3&&row[0]===id);
+ const [,outcome,code]=row;
+ check((['ACCEPTED','INCONCLUSIVE'].includes(outcome)&&code===null)||
+  (outcome==='MCPD_REJECTED'&&typeof code==='string'&&/^01[0-9a-f]{6}:3$/.test(code)));
+ return row;
+}
+export function confirmProtocol(stdout,snapshot){
+ check(typeof snapshot==='string'&&/^17\.5\.1\.6 0\.0\.25 nominal Standalone( [a-f0-9]{64}){3}$/.test(snapshot));
+ check(typeof stdout==='string'&&stdout.length<=8192);
+ const lines=stdout.split('\n');
+ check(lines.shift()==='PTY '+snapshot);
+ const rows=protocolVectors().map(({id})=>{
+  const line=lines.shift();
+  if(line==='DISCARDED '+id)return [id,'ACCEPTED',null];
+  if(line==='INCONCLUSIVE '+id)return [id,'INCONCLUSIVE',null];
+  const match=/^REJECTED ([a-z-]+) (01[0-9a-fA-F]{6}:3)$/.exec(line);
+  check(match&&match[1]===id);
+  return checkedRow(id,[id,'MCPD_REJECTED',match[2].toLowerCase()]);
+ });
+ check(lines.join('\n')==='UNCHANGED\n');
+ return rows;
+}
+
+const fixed=Object.freeze({result:'OBSERVED',purpose:'protocol-discard',status:'HOLD',version:'17.5.1.6',build:'0.0.25',
+ vectorDigest:vectorPin,perProfile:24,validationOnly:true,unchanged:true,quarantines:2,rollbackVerified:false,
+ serviceRecoveryVerified:false,historicalRecoveryVerified:false,exclusiveWriterProven:false,
+ reentryAuthorized:false,deploymentEnabled:false});
+const profiles=['asm,ltm','apm,ltm'];
+export function checkProtocolReceipt(receipt){
+ const {started,finished,evidence,reports}=receipt;
+ check(Number.isSafeInteger(started)&&Number.isSafeInteger(finished)&&started>0&&
+  started<finished&&finished<=Date.now()&&finished-started<=1800000);
+ check(typeof evidence==='string'&&/^[a-f0-9]{64}$/.test(evidence)&&evidence!==vectorPin);
+ check(Array.isArray(reports)&&reports.length===2);
+ const vectors=protocolVectors();
+ for(const rows of reports){
+  check(Array.isArray(rows)&&rows.length===vectors.length);
+  vectors.forEach(({id},i)=>checkedRow(id,rows[i]));
+ }
+ check(isDeepStrictEqual(receipt,{...fixed,profiles,started,finished,evidence,reports}));
+ return receipt;
+}
+
+function runOne(args,binding,script){
+ const transport=pairedTransport(args,binding);
+ const st=lstatSync(transport[1]);
+ check(st.isSocket()&&st.uid===process.getuid()&&(st.mode&0o077)===0);
+ return new Promise((resolve,reject)=>{
+  const child=execFile('/usr/bin/ssh',[...transport,'/bin/bash -c '+quote(script)],
+   {timeout:360000,maxBuffer:8192},(error,stdout)=>{
+    if(error){reject(Error('Protocol validation incomplete'));return}
+    try{resolve(confirmProtocol(stdout,binding.snapshot))}catch{reject(Error('Protocol result incomplete'))}
+   });
+  child.stdin.on('error',()=>{});
+  child.stdin.end(binding.snapshot+'\n');
+ });
+}
+export async function protocolTrial(host,pins,sockets,anchor,args){
+ check(arguments.length===5);
+ const script=protocolScript();
+ const {observe,bind,samples}=pairObserver(host,pins,sockets,anchor,args,true);
+ observe();
+ const inputs=[bind(0),bind(1)];
+ check(isDeepStrictEqual(inputs.map(([,b])=>b.modules),profiles));
+ const results=await Promise.allSettled(inputs.map(async pair=>runOne(...pair,script)));
+ observe();
+ check(results.every(r=>r.status==='fulfilled'));
+ const reports=results.map(r=>r.value);
+ return checkProtocolReceipt({...fixed,profiles:profiles.slice(),started:samples[0].started,finished:samples[1].finished,
+  reports,evidence:digest(['rc91/protocol',samples,vectorPin,hash(script),reports])});
+}

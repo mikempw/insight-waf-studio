@@ -12,7 +12,8 @@ import {prepareFull,selectCases} from './ve-corpus.mjs';
 const plan=JSON.parse(readFileSync('test/rc91-forward-plan.json'));
 const extra=JSON.parse(readFileSync('test/rc91-constraints-plan.json'));
 const names=JSON.parse(readFileSync('test/rc91-prefix-plan.json'));
-const scopes=['pairs','controls','stacks','constraints'];
+const transport=JSON.parse(readFileSync('test/rc91-transport-plan.json'));
+const scopes=['pairs','controls','stacks','constraints','transport'];
 test('typed MCP pair, service and transient checks accept no configuration parameters',()=>{
  const host='192.0.2.1';
  assert.ok(isInspection('transient91'));
@@ -50,21 +51,27 @@ test('new declarations are disjoint, finite, byte-bound and independently predic
    added.add(row.sha256);
   }
  }
- assert.equal(added.size,408);
- assert.deepEqual([...plan.results,...extra.results,...names.results].map(r=>r.part),parts);
+ assert.equal(added.size,520);
+ assert.deepEqual([...plan.results,...extra.results,...names.results,...transport.results].map(r=>r.part),parts);
  const active=await predict(scopes);
- assert.deepEqual(active.results.slice(0,-1),plan.results.filter(r=>scopes.includes(r.part)));
- const before=extra.results[0],after=active.results.at(-1);
- const live=await readObservation('constraints');
- const original=comparePart(before,live),fixed=comparePart(after,live);
- assert.equal(original.disagreements.length,12);
- assert.equal(original.unknown.length,22);
- assert.deepEqual(after.rows.map(r=>r.overrides),[[1,7],[1,7]]);
- assert.deepEqual(fixed.disagreements,[]);
- assert.deepEqual(fixed.unknown,[]);
- assert.equal(fixed.strictConflicts.length,4);
- for(const set of [before,after])assert.equal(set.inputs,live.inputs);
- for(const group of active.results)for(const r of group.rows)assert.match(r.forecast,/^[ARW]+$/);
+ assert.deepEqual(active.results.slice(0,3),plan.results.filter(r=>scopes.includes(r.part)));
+ // Keep the pre-observation predictions independent of the updated model.
+ for(const [frozen,misses,unknown,conflicts] of [[extra,12,22,4],[transport,12,10,48]]){
+  const before=frozen.results[0],after=active.results.find(r=>r.part===before.part);
+  const live=await readObservation(before.part);
+  const original=comparePart(before,live),fixed=comparePart(after,live);
+  assert.equal(original.disagreements.length,misses);
+  assert.equal(original.unknown.length,unknown);
+  assert.equal(original.strictConflicts.length,conflicts);
+  assert.deepEqual(fixed.disagreements,[]);
+  assert.deepEqual(fixed.unknown,[]);
+  assert.deepEqual(fixed.strictConflicts,[]);
+  for(const set of [before,after])assert.equal(set.inputs,live.inputs);
+ }
+ for(const group of active.results)for(const row of group.rows){
+  assert.match(row.forecast,/^[ARW]+$/);
+  assert.equal(Object.hasOwn(row,'overrides'),false);
+ }
 });
 
 test('comparison never hides warnings, unsupported results, false passes or missing rows',async()=>{

@@ -98,7 +98,7 @@ export async function forecast(query,tx){
   if(!record)return result('NO_MATCH',{...model,source:'MODEL_ONLY',otherFindings:otherFindings(input)});
   if(record.strict!==strict||record.rollback!==rollbackVerified||
      JSON.stringify(record.warnings)!==JSON.stringify(model.findings))return result('DISAGREEMENT');
-  if(latest&&strict==='REVIEW'&&record.native!=='ACCEPTED'){
+  if(latest&&['FAIL','REVIEW'].includes(strict)&&record.native!=='ACCEPTED'){
    const {rejectionReview}=await import('./rc88-rejection-review.mjs');
    const review=rejectionReview(input);
    if(review)model.review=review;

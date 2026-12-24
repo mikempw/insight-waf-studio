@@ -107,9 +107,9 @@ fn compatibility_checks_precede_otherwise_positive_predictions() {
     let service = "ltm pool /Common/pool1 { }\nltm virtual /Common/shop { destination /Common/198.51.100.91:443 ip-protocol udp pool /Common/pool1 profiles { /Common/tcp { } /Common/http { } } }\n";
     for (change, code) in [(pair, "RESERVED_VLAN_NAME"), (service, "UDP_TCP_PROFILE")] {
         let tx = predict(BASE, change).unwrap();
-        assert_eq!(tx["strict"], "PASS", "{tx}");
+        assert_eq!(tx["strict"], "FAIL", "{tx}");
         assert_eq!(tx["result"]["prediction"], "REJECTION_RISK");
-        assert_eq!(tx["result"]["code"], code);
+        assert!(tx["findings"].as_array().unwrap().iter().any(|item| item == code));
         assert_eq!(tx["deploymentEnabled"], false);
     }
 }

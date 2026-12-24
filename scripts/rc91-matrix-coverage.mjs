@@ -38,6 +38,13 @@ function observe(table,key,profile,status,absent){
 function description(part,row){
  if(['variants','followup'].includes(part))return {kind:'renamedAndCorrected'};
  if(part==='constraints')return {kind:'moduleConstraint'};
+ if(part==='transport'){
+  const proto=row.index%2?'udp':'tcp';
+  const shape=row.index<64?'linkedService':'listener';
+  assert.equal(row.module.startsWith('listener/'),shape==='listener');
+  assert.ok(row.module.endsWith('/'+proto));
+  return {kind:shape+(proto==='tcp'?'Tcp':'Udp')};
+ }
  if(Number.isInteger(part))return {kind:'archive'};
  if(part==='stacks'){
   const [key,broken]=row.module.split('/');
@@ -82,6 +89,7 @@ export async function matrixCoverage(){
    'Pair dimensions are the chosen families. The pair control table counts the altered dimension or additional TLS object.',
    'Pair references are co-declarations. Third-object controls add a TLS profile with a missing parent. A failure there cannot establish pair incompatibility.',
    'Linked references use one LTM TLS service and five optional dimensions. GTM uses a static fallback. Each control breaks one link.',
+   'Transport comparisons change the protocol on 32 linked services and 24 standalone listener profile sets. They check declarations only.',
    'Module labels come from top-level declarations. An APM pair may use an SWG URL filter. Missing provision flags are counted only for tracked explicit families.',
    'Validation may accept declarations for inactive modules. No traffic, licensing, failover, policy enforcement, provisioning transition or committed recovery is tested.'
   ]
@@ -89,6 +97,13 @@ export async function matrixCoverage(){
  for(const part of parts){
   const cases=selectCases('rc88-full-asm-'+part);
   assert.deepEqual(cases,selectCases('rc88-full-apm-'+part));
+  if(part==='transport'){
+   for(let i=0;i<cases.length;i+=2){
+    const tcp=cases[i].text,udp=cases[i+1].text;
+    assert.equal(tcp.split(':443 ip-protocol tcp ').length,2);
+    assert.equal(tcp.replace(':443 ip-protocol tcp ',':443 ip-protocol udp '),udp);
+   }
+  }
   const file='test/rc91-ve-matrix-'+part+'.json';
   const st=lstatSync(file,{throwIfNoEntry:false});
   let record=null;

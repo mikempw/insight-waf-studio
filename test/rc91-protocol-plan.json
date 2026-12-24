@@ -1,0 +1,207 @@
+{
+  "worker": "53cbb996abd7ece301ea146e92e27a7aabe4353fff734bdbf231a5945d99b398",
+  "baseline": "bf804123fb98c644800f904fc8fd40f9c136a96704d60bad57832e0aeee8ac2f",
+  "forecasts": [
+    {
+      "id": "tcp",
+      "proposal": "b561d50f3ef0198e2c3b572f09a5f6dbcd9b140207a75b7cf41c73e04d4f9678",
+      "status": "PASS",
+      "forecast": "ACCEPTANCE_POSSIBLE",
+      "decision": "REVIEW",
+      "findings": []
+    },
+    {
+      "id": "udp",
+      "proposal": "cb742407f975d84655eefc721215abe8a834fd1cae31959b7b75ce9d2553090c",
+      "status": "PASS",
+      "forecast": "ACCEPTANCE_POSSIBLE",
+      "decision": "REVIEW",
+      "findings": []
+    },
+    {
+      "id": "tcp-udp",
+      "proposal": "9b4d1c5fea53b15ae7d02e5d7532672b4a7cff34c9737ef62db7c235570b540a",
+      "status": "PASS",
+      "forecast": "ACCEPTANCE_POSSIBLE",
+      "decision": "REVIEW",
+      "findings": []
+    },
+    {
+      "id": "udp-tcp",
+      "proposal": "5e4d0b8125c0724aaf6c1c5803ca64bb7ca8319a3d5110dc7ea63259fd1ea973",
+      "status": "PASS",
+      "forecast": "ACCEPTANCE_POSSIBLE",
+      "decision": "REVIEW",
+      "findings": []
+    },
+    {
+      "id": "tcp-mixed",
+      "proposal": "b592265473cc98e10a2ff1c3a498327c0bf356710376ee8dfbf428718c2fa59e",
+      "status": "PASS",
+      "forecast": "ACCEPTANCE_POSSIBLE",
+      "decision": "REVIEW",
+      "findings": []
+    },
+    {
+      "id": "udp-mixed",
+      "proposal": "e6d340d49cc12359ff9e58a410e17e60c0e82653925ed59bc908e2efe363ae40",
+      "status": "PASS",
+      "forecast": "ACCEPTANCE_POSSIBLE",
+      "decision": "REVIEW",
+      "findings": []
+    },
+    {
+      "id": "tcp-http",
+      "proposal": "a4ad3e668ea413c469df0c32e487acae4f6044da948326dd127b809fad74c39b",
+      "status": "PASS",
+      "forecast": "ACCEPTANCE_POSSIBLE",
+      "decision": "REVIEW",
+      "findings": []
+    },
+    {
+      "id": "udp-http",
+      "proposal": "b860491abfa2df2e262826a8461243a7bcad14f31479bbfff33a29a0dd7e4f24",
+      "status": "PASS",
+      "forecast": "ACCEPTANCE_POSSIBLE",
+      "decision": "REVIEW",
+      "findings": []
+    },
+    {
+      "id": "tcp-client",
+      "proposal": "80deca7ad2d05a9691f5c61f691399a4b8f6eaec8aa6a0c4c654a93243f43400",
+      "status": "PASS",
+      "forecast": "ACCEPTANCE_POSSIBLE",
+      "decision": "REVIEW",
+      "findings": []
+    },
+    {
+      "id": "udp-client",
+      "proposal": "f069529b05097f8c0fbede1c26b271cc919b92ba9f62b9addc82a2c61157d53d",
+      "status": "PASS",
+      "forecast": "ACCEPTANCE_POSSIBLE",
+      "decision": "REVIEW",
+      "findings": []
+    },
+    {
+      "id": "tcp-server",
+      "proposal": "5ced6da32ee6d08ba8c9c9b257d07a8f4e2028abdd7fc2088e8eedefee32b0d1",
+      "status": "PASS",
+      "forecast": "ACCEPTANCE_POSSIBLE",
+      "decision": "REVIEW",
+      "findings": []
+    },
+    {
+      "id": "udp-server",
+      "proposal": "7e9da2b57791517c489ec480f804d7c4c6dd025d903dbef8bd684a5c7804741d",
+      "status": "PASS",
+      "forecast": "ACCEPTANCE_POSSIBLE",
+      "decision": "REVIEW",
+      "findings": []
+    },
+    {
+      "id": "tcp-reversed-client",
+      "proposal": "592e8ae257e4b83b24bff188bae12d8c6b5dae3f47363b7d50fb86b67e8de5fc",
+      "status": "FAIL",
+      "forecast": "UNKNOWN",
+      "decision": "BLOCK",
+      "findings": [
+        "SSL_CONTEXT",
+        "ROLLBACK_REQUIRED"
+      ]
+    },
+    {
+      "id": "tcp-reversed-server",
+      "proposal": "521863ef15eb5b526863ba146bb1fd5fc81deee569fdeb20a7ffe770c9595487",
+      "status": "FAIL",
+      "forecast": "UNKNOWN",
+      "decision": "BLOCK",
+      "findings": [
+        "SSL_CONTEXT",
+        "ROLLBACK_REQUIRED"
+      ]
+    },
+    {
+      "id": "tcp-all-client",
+      "proposal": "016fad766ea44bcd12f8155194d3f822b0b5f3371b1fba12919b342e40c5cf77",
+      "status": "PASS",
+      "forecast": "ACCEPTANCE_POSSIBLE",
+      "decision": "REVIEW",
+      "findings": []
+    },
+    {
+      "id": "tcp-all-server",
+      "proposal": "2dfdd9878c4f44694c7bbb1b0440e2238d312acc158b3d0dbb00f31f6aa7beb4",
+      "status": "PASS",
+      "forecast": "ACCEPTANCE_POSSIBLE",
+      "decision": "REVIEW",
+      "findings": []
+    },
+    {
+      "id": "tcp-client-only",
+      "proposal": "674f15d8a5e8a7924b79b24dfba0acbe04b26acd15db1e1b4268802db46cdab3",
+      "status": "PASS",
+      "forecast": "ACCEPTANCE_POSSIBLE",
+      "decision": "REVIEW",
+      "findings": []
+    },
+    {
+      "id": "tcp-server-only",
+      "proposal": "0e538e6e8eba4b233e8a0ed08046358980c0fbe773ef3ea70a3923a4d4168441",
+      "status": "PASS",
+      "forecast": "ACCEPTANCE_POSSIBLE",
+      "decision": "REVIEW",
+      "findings": []
+    },
+    {
+      "id": "tcp-http-only",
+      "proposal": "6a638eb4fda7ff9fb7182391b94a34ce45d5c490f077bfe30baa902a2354644c",
+      "status": "PASS",
+      "forecast": "ACCEPTANCE_POSSIBLE",
+      "decision": "REVIEW",
+      "findings": []
+    },
+    {
+      "id": "tcp-http-client",
+      "proposal": "288654aa52256c512395d50b7a7fbdcd29ac2dc956abfc7932e329f7121754b5",
+      "status": "PASS",
+      "forecast": "ACCEPTANCE_POSSIBLE",
+      "decision": "REVIEW",
+      "findings": []
+    },
+    {
+      "id": "tcp-dual",
+      "proposal": "5c473b2e4dc1e27c5b4560125a0cff2c9469233e21f9175db3feaa89c7d0388d",
+      "status": "PASS",
+      "forecast": "ACCEPTANCE_POSSIBLE",
+      "decision": "REVIEW",
+      "findings": []
+    },
+    {
+      "id": "member-consistent",
+      "proposal": "62e9c48de93edd26ee8f46cd48fef89e733483c0d494ae0849a0782a7e919e7f",
+      "status": "PASS",
+      "forecast": "ACCEPTANCE_POSSIBLE",
+      "decision": "REVIEW",
+      "findings": []
+    },
+    {
+      "id": "member-conflict",
+      "proposal": "2fb7375ca49a82d267eab90a9ef8a68ec4baa04790e9328c4044253ae0b8f299",
+      "status": "REVIEW",
+      "forecast": "UNKNOWN",
+      "decision": "BLOCK",
+      "findings": [
+        "ADDRESS_CONFLICT",
+        "ROLLBACK_REQUIRED"
+      ]
+    },
+    {
+      "id": "member-duplicate",
+      "proposal": "a7484104acd2c20ae7ad7d603ca61451babdcc0fd030e921472fb88d257d53fd",
+      "status": "PASS",
+      "forecast": "ACCEPTANCE_POSSIBLE",
+      "decision": "REVIEW",
+      "findings": []
+    }
+  ]
+}

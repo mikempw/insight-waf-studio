@@ -10,7 +10,7 @@ const observed=part=>!matrix.pendingParts.includes(part);
 const number=(table,p,key)=>Object.values(table).reduce((n,row)=>n+row[p][key],0);
 
 test('only present, validated RC.91 receipts count toward the paired merge matrix',()=>{
- assert.equal(matrix.plannedDeclarations,1989);
+ assert.equal(matrix.plannedDeclarations,2101);
  assert.equal(matrix.validationOnly,true);
  for(const field of ['rollbackVerified','deploymentEnabled','runtimeVerified'])assert.equal(matrix[field],false);
  assert.deepEqual(matrix.profiles,['asm,ltm','apm,ltm']);
@@ -22,7 +22,7 @@ test('only present, validated RC.91 receipts count toward the paired merge matri
   const counts={};
   for(const part of parts){
    const slot=matrix.partitions[part];
-   assert.equal(slot.planned,part==='variants'?100:part==='followup'?128:part==='constraints'?38:part==='stacks'?64:Number.isInteger(part)?(part===6?189:194):153);
+   assert.equal(slot.planned,part==='transport'?112:part==='variants'?100:part==='followup'?128:part==='constraints'?38:part==='stacks'?64:Number.isInteger(part)?(part===6?189:194):153);
    if(!observed(part)){
     assert.equal(slot.observed,0);
     assert.equal(slot.finished,null);
@@ -52,6 +52,22 @@ test('only present, validated RC.91 receipts count toward the paired merge matri
   assert.equal(matrix.byObjectFamily.ASM[p].missingProvisionFlags,i===1?matrix.byObjectFamily.ASM[p].observed:0);
  }
  assert.doesNotMatch(JSON.stringify(matrix),/\/Common\/|@EPHEMERAL@|[a-f0-9]{64}/);
+});
+
+test('transport changes only the protocol on each service and listener pair',()=>{
+ for(const profile of profiles){
+  const stages=matrix.byStage;
+  for(const [label,count] of [['linkedServiceTcp',32],['linkedServiceUdp',32],['listenerTcp',24],['listenerUdp',24]]){
+   assert.equal(stages[label][profile].planned,count);
+   assert.equal(stages[label][profile].observed,observed('transport')?count:0);
+  }
+  if(observed('transport')){
+   assert.equal(stages.linkedServiceTcp[profile].accepted,32);
+   assert.equal(stages.linkedServiceUdp[profile].mcpdRejected,32);
+   assert.equal(stages.listenerTcp[profile].accepted+stages.listenerUdp[profile].accepted,18);
+   assert.equal(stages.listenerTcp[profile].mcpdRejected+stages.listenerUdp[profile].mcpdRejected,30);
+  }
+ }
 });
 
 test('pair coverage keeps 21 extra TLS controls distinct from direct pair mutations',()=>{

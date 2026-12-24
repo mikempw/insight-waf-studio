@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 import {runInNewContext} from 'node:vm';
 import {report} from '../scripts/rc88-full-report.mjs';
@@ -31,7 +32,9 @@ test('all seven paired receipts reproduce the full catalog results and rejection
 
 test('replay every live declaration in the browser and verify the matching appliance result, limits and holds',async()=>{
  const ctx={TextEncoder,TextDecoder,atob,postMessage:r=>ctx.result=r};
- runInNewContext(workerBytes(),ctx);
+ const archived={TextEncoder,TextDecoder,atob,postMessage:r=>archived.result=r};
+ runInNewContext(workerBytes(),archived);
+ runInNewContext(readFileSync('public/offline-worker.js','utf8'),ctx);
  const parts=stored.receipts.map(({part})=>selectCases('rc88-full-asm-'+part));
  let checks=0,blockedRejections=0;
  for(const {index,modules,sha256,template,strict,native,codes,earlierCodes} of live.rows){
@@ -49,7 +52,12 @@ test('replay every live declaration in the browser and verify the matching appli
    {proposalSha256:digest(change+' ')},{baselineSha256:digest(base+' ')}])
    assert.equal(fullLookup({...q,...patch}),null);
   ctx.result=null;
-  await ctx.onmessage({data:{mode:1,strict:true,target:stored.version,base,change,network:''}});
+  const data={mode:1,strict:true,target:stored.version,base,change,network:''};
+  await archived.onmessage({data});
+  assert.equal(archived.result.status,strict);
+  await ctx.onmessage({data});
+  const expected=[524,566].includes(index)?'FAIL':strict;
+  assert.equal(ctx.result.status,expected);
   const result=await recordedMerge(base,change,modules,stored.version,ctx.result);
   if(index===284&&modules==='apm,ltm'){
    assert.match(result.message,/01020056.*repeat returned 01020036.*case 282/);
@@ -57,7 +65,7 @@ test('replay every live declaration in the browser and verify the matching appli
   }
   assert.equal(result.eligible,false);
   assert.equal(result.match,ref.exact);
-  assert.equal(result.comparison.strict,strict);
+  assert.equal(result.comparison.strict,expected);
   assert.equal(result.comparison.deploymentEnabled,false);
   if(template||native!=='ACCEPTED'||strict!=='PASS')assert.equal(result.blocked,true);
   if(native.endsWith('_REJECTED'))blockedRejections++;

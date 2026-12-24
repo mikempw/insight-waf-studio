@@ -20,9 +20,19 @@ const native=process.platform==='linux'&&process.arch==='x64';
 const binary=readFileSync(new URL('../offline/bin/linux-x86_64/bigip-offline',import.meta.url));
 const worker=readFileSync(new URL('../public/offline-worker.js',import.meta.url),'utf8').replaceAll('\r\n','\n');
 const profiles=[
- ['asm,ltm',[770,131,452],'e4ebfa551ae5fab84a0b0cf9a115364b531be4eadf310571539de64c8b4688d9'],
- ['apm,ltm',[787,131,435],'9d516a16c4dae216e9dc9aa89b33fd2697714ef097d4dc657f57d252c7ab1f89']
+ ['asm,ltm',[770,133,450],'f3c676970f2f00c1e91042fc491e273664eceea1e851faa5808aa3befd1d5a15',
+  'e4ebfa551ae5fab84a0b0cf9a115364b531be4eadf310571539de64c8b4688d9'],
+ ['apm,ltm',[787,133,433],'a1c1e5a6c0db1508d96130d6900afb39f32e0455ed45775721f0f61b0a7e15b7',
+  '9d516a16c4dae216e9dc9aa89b33fd2697714ef097d4dc657f57d252c7ab1f89']
 ];
+// These two declarations now fail under both modeled baselines. Only ASM has
+// archived observations for them. Keep the previous status pins independently.
+const strengthened=new Map([
+ ['2f8ea9141bf630c7c60606850b2d74e1171fff2b7b8ccb2d9bd9b251d7281c66',
+  ['ADDRESS_CONFLICT','0107003b',[]]],
+ ['e281330a328b2394b5187a3de9b5e8dc5badb3efe3d879f17243d750cd426938',
+  ['TCP_UDP_PROFILE','01070096',['COOKIE_HTTP']]]
+]);
 
 async function declarations(){
  const db=new DatabaseSync(':memory:');
@@ -36,7 +46,7 @@ async function declarations(){
    texts.set(digest,text);
   });
   assert.equal(engine,index.engine);
-  assert.equal(hash(worker),'53cbb996abd7ece301ea146e92e27a7aabe4353fff734bdbf231a5945d99b398');
+  assert.equal(hash(worker),'cea270f66610392fb6f3cbad05d1cfaf64cb3981e902c5766504b0568a866593');
   assert.deepEqual([...excluded],['cf06c17b230bebe6c0737cd8c96b2ff81faf815a09a7efb8df008fd818bc8182']);
   assert.equal(texts.size,1353);
   assert.equal([...texts.values()].filter(t=>t.includes('@EPHEMERAL@')).length,2);
@@ -49,7 +59,7 @@ async function declarations(){
 test('both VE profiles replay all 1,353 unique declarations without passing any matching archived rejection',
  {timeout:180000},async t=>{
  const entries=await declarations();
- assert.equal(hash(binary),'767f45d25f533c1065f99e6509c076959bc23cfab71df2ea4881e0c1095273e0');
+ assert.equal(hash(binary),'19a41157b1718c7146ea67955f64abe7ea0878fad983d9dd481774e40ca6ae5e');
  const browser={TextEncoder,TextDecoder,atob,postMessage:r=>browser.result=r};
  runInNewContext(worker,browser);
  const dir=native?mkdtempSync(join(tmpdir(),'studio-rc88-parity-')):null;
@@ -60,13 +70,13 @@ test('both VE profiles replay all 1,353 unique declarations without passing any 
   // interpolation. Keep all data files inside the private temporary directory.
   const executable=dir&&join(dir,'offline');
   if(native)writeFileSync(executable,binary,{mode:0o500,flag:'wx'});
-  for(const [profile,expected,pin] of profiles){
+  for(const [profile,expected,pin,priorPin] of profiles){
    const historical=index.rows.filter(r=>r[2]===profile);
    const known=new Map(historical.map(row=>[row[3],row]));
    assert.equal(known.size,historical.length);
    const base=replayBase([version,build,profile].join('/')),baseline=hash(base);
    if(native)writeFileSync(join(dir,'base'),base,{mode:0o600});
-   const statuses=[];
+   const statuses=[],prior=[];
    for(const [digest,change] of entries){
     const ref=profile+'/'+digest;
     browser.result=null;
@@ -92,11 +102,24 @@ test('both VE profiles replay all 1,353 unique declarations without passing any 
      compared++;
     }
     const row=known.get(digest);
+    const changeInRules=strengthened.get(digest);
+    prior.push(changeInRules?'REVIEW':status);
+    if(changeInRules){
+     const [code,diagnostic,warnings]=changeInRules;
+     assert.deepEqual([status,report.decision,r.rollback_gate.verified],['FAIL','BLOCK',false],ref);
+     assert.deepEqual(r.findings.map(f=>[f.code,f.level,f.source]),[
+      ...warnings.map(k=>[k,'REVIEW','candidate']),[code,'FAIL','candidate'],['ROLLBACK_REQUIRED','FAIL','rollback']
+     ],ref);
+     if(profile==='asm,ltm'){
+      assert.deepEqual(row.slice(6,9),['MCPD_REJECTED','REVIEW',false],ref);
+      assert.deepEqual(row[10],[diagnostic],ref);
+     }else assert.equal(row,undefined,ref);
+    }
     if(!row){tally.noObservation++;continue}
     known.delete(digest);
     const [v,b,,,baseHash,template,observed,strict,restored]=row;
     assert.deepEqual([v,b,baseHash,template,strict,restored],
-     [version,build,baseline,change.includes('@EPHEMERAL@'),status,r.rollback_gate.verified],ref);
+     [version,build,baseline,change.includes('@EPHEMERAL@'),changeInRules?'REVIEW':status,r.rollback_gate.verified],ref);
     if(template){
      assert.equal(status,'REVIEW',ref);
      tally.templates++;
@@ -112,8 +135,9 @@ test('both VE profiles replay all 1,353 unique declarations without passing any 
    assert.equal(known.size,0);
    assert.deepEqual(['PASS','FAIL','REVIEW'].map(k=>statuses.filter(s=>s===k).length),expected);
    assert.equal(hash(JSON.stringify(statuses)),pin);
+   assert.equal(hash(JSON.stringify(prior)),priorPin);
   }
-  assert.deepEqual(tally,{acceptedPass:748,acceptedHeld:50,rejectedFail:127,rejectedHeld:144,
+  assert.deepEqual(tally,{acceptedPass:748,acceptedHeld:50,rejectedFail:129,rejectedHeld:142,
    falsePass:0,warnings:6,templates:3,noObservation:1628});
   assert.equal(compared,native?2706:0);
   t.diagnostic('Pinned historical outcomes per declaration and profile '+JSON.stringify(tally));

@@ -1,5 +1,7 @@
 # RC.91 paired MCPD comparison
 
+The [transport comparison](RC91-TRANSPORT.md) extends these historical totals. The following report describes the earlier `-matrix` build.
+
 On 24 December 2026 Studio ran the same 1,989 configuration merges on two BIG-IP VEs running TMOS 17.5.1.6 build 0.0.25. One inventory listed ASM and LTM, the other APM and LTM. The harness used the original target bindings, validation-only commands, serial processing per appliance and pre/post state checks. It kept sanitized results with input digests and diagnostic codes. No appliance changes were committed.
 
 | Outcome | ASM + LTM | APM + LTM | Both |

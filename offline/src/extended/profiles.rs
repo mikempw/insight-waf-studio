@@ -219,6 +219,39 @@ impl Scan<'_, '_> {
             }
             if self.release == Some([17, 5, 1, 6]) {
                 let attached = |name: &str| pairs(list(o, "profiles")).any(|(t, _)| t.word == name);
+                // Validate the resulting listener, including inherited fields in
+                // partial merges and staged TMSH changes.
+                if val(o, "ip-protocol") == Some("udp") && attached("/Common/tcp") {
+                    self.emit(i, "ip-protocol", "UDP_TCP_PROFILE",
+                        "A UDP virtual server cannot use /Common/tcp. Align the transport and attached profiles.", true);
+                }
+                let proto = val(o, "ip-protocol");
+                if proto == Some("tcp") && attached("/Common/udp") {
+                    self.emit(i, "ip-protocol", "TCP_UDP_PROFILE",
+                        "A TCP virtual server cannot use /Common/udp. Align the transport and attached profiles.", true);
+                }
+                if proto == Some("udp") && attached("/Common/udp") && attached("/Common/http") {
+                    self.emit(i, "profiles", "UDP_HTTP_PROFILE",
+                        "The standard HTTP profile conflicts with this UDP listener. Use TCP for HTTP or remove the HTTP dependency.", true);
+                }
+                if proto == Some("tcp") && attached("/Common/websecurity")
+                    && attached("/Common/tcp") && pairs(list(o, "profiles")).count() == 2
+                {
+                    self.emit(i, "profiles", "WEBSECURITY_HTTP_PROFILE",
+                        "Web security with TCP alone needs HTTP processing. Add a compatible HTTP profile.", true);
+                }
+                if proto == Some("udp") && attached("/Common/udp") && attached("/Common/serverssl")
+                    && !attached("/Common/tcp") && !attached("/Common/http")
+                {
+                    self.emit(i, "profiles", "UDP_SERVERSSL_REVIEW",
+                        "Check datagram TLS requirements and test the upstream handshake before relying on server SSL over UDP.", false);
+                }
+                if proto == Some("udp") && attached("/Common/udp") && attached("/Common/clientssl")
+                    && !attached("/Common/tcp") && !attached("/Common/http")
+                {
+                    self.emit(i, "profiles", "UDP_CLIENTSSL_REVIEW",
+                        "Check datagram TLS requirements and test the handshake. Parser acceptance alone cannot demonstrate TLS operation over UDP.", false);
+                }
                 if attached("/Common/fastL4") && (http || tcp_sides.iter().any(|n| *n > 0)) {
                     self.emit(i,"profiles","FASTL4_CONFLICT","FastL4 conflicts with full proxy processing. Review TCP and HTTP profile selection.",false);
                 }
