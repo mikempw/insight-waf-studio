@@ -27,7 +27,20 @@ pub(crate) fn calibrate(
             (Some("MEMBER_RATIO"), "ltm pool") => "01070712",
             (Some("WEIGHTED_MEMBER_LIMIT"), "ltm pool") => "0107007a",
             (Some("WEIGHTED_NODE_LIMIT"), "ltm pool") => "0107007b",
-            (Some("HTTP2_TLS_COMPATIBILITY" | "FASTL4_CONFLICT"), "ltm virtual") => "01070734",
+            (Some("HTTP2_TLS_COMPATIBILITY" | "FASTL4_CONFLICT" | "WEBSECURITY_HTTP_PROFILE"), "ltm virtual") => "01070734",
+            (Some("UDP_TCP_PROFILE" | "TCP_UDP_PROFILE" | "UDP_HTTP_PROFILE"), "ltm virtual") => {
+                // Dependency ordering can produce more than one diagnostic for
+                // a compound listener. Omit the reference on other combinations.
+                let profiles = obj.fields.get("profiles").and_then(Field::list).unwrap_or_default();
+                let has = |name: &str| checks::pairs(profiles).any(|(p,_)| p.word == name);
+                if has("/Common/tcp") && (has("/Common/udp") || has("/Common/clientssl") || has("/Common/serverssl")) {
+                    "01070734"
+                } else if checks::pairs(profiles).count() == 1 {
+                    "01070096"
+                } else {
+                    continue;
+                }
+            }
             (Some("VLAN_TAG"), "net vlan")
                 if obj.fields.get("tag").and_then(Field::val) == Some("4095") =>
             {
@@ -75,6 +88,14 @@ pub(crate) fn calibrate(
         }
         if obj.repeated || base.contains_key(key) {
             continue;
+        }
+        if obj.kind == "net vlan" && obj.name == "/Common/vlan" {
+            let pos = result.issues.len();
+            result.issue(key, obj.source, obj.line, "RESERVED_VLAN_NAME",
+                "Rename /Common/vlan and update every reference. The name is reserved on this release.", true);
+            if let Some(f) = result.issues.get_mut(pos) {
+                f["f5_reference"] = reference("01070088");
+            }
         }
         if obj.kind == "asm policy"
             && obj.fields.contains_key("active")

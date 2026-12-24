@@ -180,6 +180,10 @@ fn member_fields(s: &[Tok<'_>], source: &'static str, check: bool) -> (Option<St
         unmodeled,
     )
 }
+fn node_endpoint(address: &str) -> Option<(IpAddr, u16)> {
+    let (ip, domain) = address.split_once('%').unwrap_or((address, "0"));
+    Some((ip.parse().ok()?, domain.parse().ok()?))
+}
 fn val<'a>(o: &Obj<'a>, k: &str) -> Option<&'a str> {
     o.fields.get(k)?.val()
 }
@@ -398,18 +402,35 @@ pub fn check(state: &Db, changed: &Set<String>, removed: &Set<String>, all: bool
                                             true
                                         )
                                     }
-                                    if nodes.get(name).is_some_and(|n| n != a)
-                                        || (literal(ip) && ip != a)
+                                    // Only compare a canonical address within the same
+                                    // route domain. An inline member can create a new node.
+                                    let known = release == Some([17, 5, 1, 6])
+                                        && name.starts_with("/Common/");
+                                    let dep = format!("ltm node {name}");
+                                    let target = node_endpoint(a);
+                                    let conflict = |other: &str| other != a
+                                        && (target.is_none() || node_endpoint(other) != target);
+                                    if nodes.get(name).is_some_and(|n| conflict(n))
+                                        || (literal(ip) && conflict(ip))
                                     {
-                                        if active || changed.contains(&format!("ltm node {name}")) {
+                                        if active || changed.contains(&dep) {
+                                            let confirmed = known && edited && target.is_some() && state.get(&dep)
+                                                .and_then(|node| val(node, "address"))
+                                                .and_then(node_endpoint).is_some();
                                             r.issue(
-                                                k,
-                                                f.source,
-                                                t.line,
-                                                "ADDRESS_CONFLICT",
-                                                "Member and node addresses disagree.",
-                                                false,
+                                                k, f.source, t.line, "ADDRESS_CONFLICT",
+                                                "Member and node addresses disagree. Reuse the declared node address.",
+                                                confirmed,
                                             )
+                                        }
+                                    } else if known && edited && !state.contains_key(&dep) {
+                                        if let Some((prior, _)) = target.and_then(|(ip, rd)|
+                                            addresses.get(&(Some("Common"), ip, rd)))
+                                        {
+                                            if active || changed.contains(*prior) {
+                                                r.issue(k, f.source, t.line, "POOL_MEMBER_DUPLICATE",
+                                                    "This address already belongs to another node. Use its name in the pool or assign a distinct address.", true);
+                                            }
                                         }
                                     }
                                 }

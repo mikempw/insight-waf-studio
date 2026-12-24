@@ -244,3 +244,40 @@ mod tests {
     }
     }
 }
+
+// Limit the advisory to a single bare listener on a modeled lab baseline.
+// Keep both the original review and its rollback hold.
+pub fn listener(base: &str, change: &str, codes: &[&str]) -> Option<Value> {
+    if !crate::paired::lab(base) || change.len() > 512 || change.contains(['#', '"', '\\']) {
+        return None;
+    }
+    let mut input = change;
+    let fields: Vec<_> = std::iter::from_fn(|| token(&mut input)).collect();
+    let ["ltm", "virtual", object, "{", "destination", endpoint, "ip-protocol", proto, "profiles", "{", transport, "{", "}", profile, "{", tail @ ..] =
+        &fields[..]
+    else {
+        return None;
+    };
+    let ip = endpoint
+        .strip_prefix("/Common/")?
+        .strip_suffix(":443")?
+        .parse::<std::net::Ipv4Addr>()
+        .ok()?;
+    if !input.trim().is_empty()
+        || !name(object)
+        || !ip.is_documentation()
+        || matches!(ip.octets()[3], 0 | 255)
+    {
+        return None;
+    }
+    let (code,action) = match (*proto,*transport,*profile,tail) {
+        ("tcp","/Common/tcp","/Common/dns",["}","}","}"]) |
+        ("udp","/Common/udp","/Common/dns",["}","}","}"]) =>
+            ("DNS_SCOPE","Check DNS provisioning and exercise a DNS query. This listener shape passed syntax and dependency validation only."),
+        ("udp","/Common/udp","/Common/clientssl",["context","clientside","}","}","}"]) =>
+            ("UDP_CLIENTSSL_REVIEW","Confirm datagram TLS support and test a handshake before relying on UDP with a client SSL profile."),
+        _ => return None,
+    };
+    (codes == [code, "ROLLBACK_REQUIRED"])
+        .then(|| json!({"prediction":"ACCEPTANCE_POSSIBLE","code":code,"action":action}))
+}

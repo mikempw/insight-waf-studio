@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
-import {forecasts,compare} from '../scripts/rc88-native-evidence.mjs';
+import {forecasts,compare,checkActiveForecast} from '../scripts/rc88-native-evidence.mjs';
 import {bindPrediction} from '../public/rc88-native.mjs';
 import {modeledBaseline} from '../public/merge-generator.mjs';
 
@@ -42,10 +42,12 @@ test('bind to the exact target and strict report without granting recovery',asyn
  }
 });
 
-test('RC.91 workers reproduce every RC.88 prediction on the same raw declarations',async()=>{
+test('RC.91 preserves the RC.88 forward predictions and strictly blocks two rejected shapes',async()=>{
  const active=await forecasts(false,true);
- assert.equal(active.worker,'30b9149e85e369a5bf49f9524e3ede83157b849af34b586c597c86fd56b6fe6a');
- assert.deepEqual(active.results,JSON.parse(readFileSync('test/rc88-native-forecast.json')).results);
+ assert.equal(active.worker,'eac493868a6c72e0fbee33b9939137ddbd625a70b86bc54364f124bd41746ebf');
+ checkActiveForecast(active,JSON.parse(readFileSync('test/rc88-native-forecast.json')));
+ const {differences,unknown}=compare(active,true);
+ assert.deepEqual([differences,unknown],[[],[]]);
 });
 
 test('all nine fresh paired groups match the forward assessments, preserving diagnostic changes',async()=>{
