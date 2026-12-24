@@ -332,7 +332,7 @@ const server=http.createServer(async(req,res)=>{
   }
   const asset=assets.get(req.url);
   if(req.method==='GET' && asset){
-    if(req.url==='/offline-worker.js')res.setHeader('Content-Security-Policy',"default-src 'none'; script-src 'wasm-unsafe-eval'; connect-src 'none'");
+    if(req.url==='/offline-worker.js'||req.url==='/rc88-native-worker.js')res.setHeader('Content-Security-Policy',"default-src 'none'; script-src 'wasm-unsafe-eval'; connect-src 'none'");
     res.writeHead(200,{'Content-Type':asset.mime+'; charset=utf-8'});
     return res.end(asset.data);
   }
