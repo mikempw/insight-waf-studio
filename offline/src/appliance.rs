@@ -28,6 +28,8 @@ pub(crate) fn calibrate(
             (Some("WEIGHTED_MEMBER_LIMIT"), "ltm pool") => "0107007a",
             (Some("WEIGHTED_NODE_LIMIT"), "ltm pool") => "0107007b",
             (Some("HTTP2_TLS_COMPATIBILITY" | "FASTL4_CONFLICT" | "WEBSECURITY_HTTP_PROFILE"), "ltm virtual") => "01070734",
+            (Some("TCP_CONTEXT_INCOMPLETE" | "HTTP_CONTEXT_INCOMPLETE"), "ltm virtual")
+                if finding["level"] == "FAIL" => "01070734",
             (Some("UDP_TCP_PROFILE" | "TCP_UDP_PROFILE" | "UDP_HTTP_PROFILE"), "ltm virtual") => {
                 // Dependency ordering can produce more than one diagnostic for
                 // a compound listener. Omit the reference on other combinations.

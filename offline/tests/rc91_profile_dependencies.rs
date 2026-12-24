@@ -133,6 +133,31 @@ fn check(base: &str, proposal: &str) -> Value {
     verify_config("merge", base, proposal, "", TARGET, 0, None, true)
 }
 
+// Both 17.5.1.6 build 0.0.25 receipts agreed on these 240 inputs.
+// Keep the expectations independent of the engine's forecast. A pre-existing
+// ASM or access dependency already blocks some missing-HTTP cases.
+fn dependency(index: usize) -> Option<&'static str> {
+    let variant = if index < 224 { index % 7 } else { index };
+    match variant {
+        1 | 2 | 225 | 226 | 231 | 232 => Some("TCP_CONTEXT_INCOMPLETE"),
+        3 | 4 | 229 | 230 => Some("HTTP_CONTEXT_INCOMPLETE"),
+        6 if index / 7 & 1 != 0 => Some("ASM_HTTP_REQUIRED"),
+        6 if index / 7 & 2 != 0 => Some("ACCESS_HTTP_REQUIRED"),
+        6 | 233..=237 => Some("WEBSECURITY_HTTP_PROFILE"),
+        0 | 5 | 224 | 227 | 228 | 238 | 239 => None,
+        _ => panic!("unexpected context fixture {index}"),
+    }
+}
+
+fn findings<'a>(tx: &'a Value, code: &str) -> Vec<&'a Value> {
+    tx["findings"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|f| f["code"] == code)
+        .collect()
+}
+
 #[test]
 fn every_profile_check_is_bound_to_the_exact_baseline_and_rollback_gate() {
     let proposals = cases();
@@ -145,6 +170,24 @@ fn every_profile_check_is_bound_to_the_exact_baseline_and_rollback_gate() {
             assert_eq!(review["sha256"]["baseline"], hash(&base));
             assert_eq!(review["sha256"]["proposal"], hash(proposal));
             assert_eq!(tx["rollback_gate"]["required"], true);
+            if let Some(code) = dependency(index) {
+                let hits = findings(&tx, code);
+                assert_eq!(hits.len(), 1, "case {index}: {}", tx["findings"]);
+                assert_eq!(tx["rollback_gate"]["verified"], false);
+                if matches!(code, "ASM_HTTP_REQUIRED" | "ACCESS_HTTP_REQUIRED") {
+                    assert_eq!(tx["status"], "REVIEW");
+                    assert!(findings(&tx, "WEBSECURITY_HTTP_PROFILE").is_empty());
+                } else {
+                    assert_eq!(tx["status"], "FAIL");
+                    assert_eq!(hits[0]["f5_reference"]["message_id"], "01070734");
+                }
+            } else {
+                assert!(
+                    matches!(tx["status"].as_str(), Some("PASS" | "REVIEW")),
+                    "case {index}: {}",
+                    tx["findings"]
+                );
+            }
             assert_eq!(
                 tx["rollback_gate"]["verified"],
                 tx["status"] == "PASS",
@@ -173,5 +216,100 @@ fn missing_http_in_a_tcp_web_security_pair_does_not_gain_rollback_proof() {
         let good = check(&base, &listener("tcp http websecurity"));
         assert_eq!(good["status"], "PASS");
         assert_eq!(good["rollback_gate"]["verified"], true);
+    }
+}
+
+#[test]
+fn split_and_custom_contexts_do_not_inherit_stock_rejections() {
+    let base = format!("{}ltm profile tcp /Common/back_tcp {{ defaults-from /Common/tcp }}\nltm profile http /Common/back_http {{ defaults-from /Common/http }}\n",profiles()[0]);
+    for (bundle, code) in [
+        (
+            "tcp:clientside back_tcp:serverside http",
+            "TCP_CONTEXT_INCOMPLETE",
+        ),
+        (
+            "tcp back_http:clientside http:serverside",
+            "HTTP_CONTEXT_INCOMPLETE",
+        ),
+        ("tcp back_http websecurity", "WEBSECURITY_HTTP_PROFILE"),
+    ] {
+        let report = check(&base, &listener(bundle));
+        assert!(
+            findings(&report, code).is_empty(),
+            "{bundle}: {}",
+            report["findings"]
+        );
+        assert_ne!(report["status"], "FAIL");
+    }
+    for (bundle, code) in [
+        ("back_tcp:clientside http", "TCP_CONTEXT_INCOMPLETE"),
+        ("tcp back_http:serverside", "HTTP_CONTEXT_INCOMPLETE"),
+    ] {
+        let report = check(&base, &listener(bundle));
+        let hits = findings(&report, code);
+        assert_eq!(hits.len(), 1);
+        assert_eq!(hits[0]["level"], "REVIEW");
+        assert!(hits[0].get("f5_reference").is_none());
+        assert_eq!(report["rollback_gate"]["verified"], false);
+    }
+}
+
+#[test]
+fn partial_merges_and_transactions_check_the_resulting_listener_once() {
+    let base = format!("{}{}", profiles()[0], listener("tcp http websecurity"));
+    for (profiles, code) in [
+        (
+            "/Common/tcp { context serverside } /Common/http { }",
+            "TCP_CONTEXT_INCOMPLETE",
+        ),
+        (
+            "/Common/tcp { } /Common/http { context clientside }",
+            "HTTP_CONTEXT_INCOMPLETE",
+        ),
+        (
+            "/Common/tcp { } /Common/clientssl { context clientside } /Common/websecurity { }",
+            "WEBSECURITY_HTTP_PROFILE",
+        ),
+    ] {
+        let attachments = format!("{{ {profiles} }}");
+        for (mode,proposal) in [
+            ("merge",format!("ltm virtual /Common/ctx91_listener {{ profiles {attachments} }}\n")),
+            ("transaction",format!("modify ltm virtual /Common/ctx91_listener profiles replace-all-with {attachments}")),
+        ] {
+            let report=verify_config(mode,&base,&proposal,"",TARGET,0,None,true);
+            assert_eq!(report["status"],"FAIL","{mode}: {}",report["findings"]);
+            assert_eq!(findings(&report,code).len(),1,"{mode}: {}",report["findings"]);
+            assert_eq!(report["rollback_gate"]["verified"],false);
+            let other=verify_config(mode,&base,&proposal,"","17.5.1.5",0,None,true);
+            assert!(findings(&other,code).is_empty());
+        }
+    }
+}
+
+#[test]
+fn new_transaction_does_not_duplicate_the_shared_diagnostic() {
+    for (bundle, code) in [
+        ("tcp:clientside", "TCP_CONTEXT_INCOMPLETE"),
+        ("tcp:all http:clientside", "HTTP_CONTEXT_INCOMPLETE"),
+    ] {
+        let proposed = listener(bundle);
+        let body = proposed.trim_end().strip_suffix(" }").unwrap();
+        let command = format!(
+            "create {}",
+            body.replacen(" { destination", " destination", 1)
+                .replace(" profiles {", " profiles add {")
+        );
+        let report = verify_config(
+            "transaction",
+            &profiles()[0],
+            &command,
+            "",
+            TARGET,
+            0,
+            None,
+            true,
+        );
+        assert_eq!(findings(&report, code).len(), 1, "{}", report["findings"]);
+        assert_eq!(report["status"], "FAIL");
     }
 }

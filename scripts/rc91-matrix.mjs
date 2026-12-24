@@ -17,7 +17,7 @@ const digest=s=>createHash('sha256').update(s).digest('hex');
 const hash=v=>digest(JSON.stringify(v));
 export const profiles=['asm,ltm','apm,ltm'];
 export const parts=[0,1,2,3,4,5,6,'pairs','controls','stacks','constraints','variants','followup','transport'];
-export const supportedParts=[...parts,'remedies','state','triples','links','contexts','listeners',...coverageParts];
+export const supportedParts=[...parts,'remedies','state','triples','links','contexts','listeners','explicit',...coverageParts];
 const load=name=>JSON.parse(readFileSync(name,'utf8'));
 function worker(name){
  const source=readFileSync('public/'+name,'utf8').replaceAll('\r\n','\n');
@@ -87,8 +87,8 @@ export async function predict(partsToRun,native=false){
 // Existing forecasts were frozen before the linked rollback fix. Match
 // both engine identities independently and compare every original result.
 export function verifyTriplePlan(current,saved){
- assert.equal(current.strict,'9a69f006c99abc23568a822b924bc6c184aee51f3da66200680aeefaf76b769a');
- assert.equal(current.worker,'1da4797b862197bc812f632cfa8713f39f2447d69040dceab6ab74d3cdf8511f');
+ assert.equal(current.strict,'b9b41bb882e5ed81adc207f3ca884080e19a97e0d9db420928a4c93ed1c901b7');
+ assert.equal(current.worker,'62b38e830fc776e803d0d41f188a3db8fd35b4ad96d1091c359dc9276645da6a');
  assert.equal(saved.strict,'762f1569fa857ef60e1b7921b29b8113a7a4cdf68434df9fffdb058ca522a8e7');
  assert.equal(saved.worker,'cda229a77e3a646bea13654a1b275359ccce5d355dff5ba22974b6c0a4c7e63f');
  assert.deepEqual({...current,strict:saved.strict,worker:saved.worker},saved);
