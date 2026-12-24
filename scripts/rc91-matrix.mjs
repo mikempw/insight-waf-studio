@@ -17,7 +17,7 @@ const digest=s=>createHash('sha256').update(s).digest('hex');
 const hash=v=>digest(JSON.stringify(v));
 export const profiles=['asm,ltm','apm,ltm'];
 export const parts=[0,1,2,3,4,5,6,'pairs','controls','stacks','constraints','variants','followup','transport'];
-export const supportedParts=[...parts,'remedies','state','triples','links',...coverageParts];
+export const supportedParts=[...parts,'remedies','state','triples','links','contexts',...coverageParts];
 const load=name=>JSON.parse(readFileSync(name,'utf8'));
 function worker(name){
  const source=readFileSync('public/'+name,'utf8').replaceAll('\r\n','\n');
