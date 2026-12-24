@@ -75,6 +75,9 @@ function rejectedPair(batch,f){
  const {kind,fields=''}=batch[index];
  if(f.code==='HTTPS_MONITOR_BATCH_RECOVERY')
   return kind==='ltm monitor https'&&f.level==='FAIL'&&f.f5_reference?.message_id==='01020036';
+ if(f.code==='VLAN_DELETE_ORDER')
+  return kind==='net vlan'&&f.level==='FAIL'&&f.f5_reference?.message_id==='01070623'&&
+   batch[f.line-1]?.object===f.object&&batch[f.line-1]?.action==='delete';
  if(f.level!=='REVIEW')return false;
  if(f.code==='VLAN_BATCH_RECOVERY')return kind==='net vlan'&&/(?:^| )tag \d+(?: |$)/.test(fields);
  return f.code==='CLIENT_SSL_BATCH_RECOVERY'&&kind==='ltm profile client-ssl'&&
@@ -130,6 +133,7 @@ async function sha(text){
  return Array.from(new Uint8Array(bytes),n=>n.toString(16).padStart(2,'0')).join('');
 }
 
+const orderBinding='a321716c85926ba5ee15ce380734de12adbacee406d298c52b2933733140f6cb';
 const transientBinding='9e982b563e6dd2d7aa8294db26b2dc2cf636af5d5306da1b5f89950bd2fd17af';
 const protocolBinding='9b3220ab698d3cdcce94ec39b830bbe4b2ce5dadd29dd090ed5981c66b70f771';
 const outcomes=new Map([['A','ACCEPTED'],['R','MCPD_REJECTED'],['?','INCONCLUSIVE']]);
@@ -137,18 +141,19 @@ const outcomes=new Map([['A','ACCEPTED'],['R','MCPD_REJECTED'],['?','INCONCLUSIV
 // the forward-only transaction, a different baseline, or committed recovery.
 export const pairedTransient=text=>pairedEvidence(text,false);
 export const pairedProtocol=text=>pairedEvidence(text,true);
-async function pairedEvidence(text,protocol){
+export const pairedOrder=text=>pairedEvidence(text,false,true);
+async function pairedEvidence(text,protocol,order=false){
  try{
   const batch=commands(text);
-  const binding=protocol?protocolBinding:transientBinding;
+  const binding=order?orderBinding:protocol?protocolBinding:transientBinding;
   if(!batch||!/^[a-f0-9]{64}$/.test(binding))return null;
-  const {default:data}=protocol?await import('./rc91-protocol-data.mjs'):await import('./rc91-transient-data.mjs');
+  const {default:data}=order?await import('./rc91-order-data.mjs'):protocol?await import('./rc91-protocol-data.mjs'):await import('./rc91-transient-data.mjs');
   // Snapshot before digesting. Do not return references to the shared module.
   const encoded=JSON.stringify(data);
   if(encoded.length>16384||await sha(encoded)!==binding)return null;
   const index=JSON.parse(encoded);
   const {version,build,started,finished,recordedAt,profiles,rows}=index;
-  const purpose=protocol?'paired-protocol-reference':'paired-transient-reference';
+  const purpose=order?'paired-order-reference':protocol?'paired-protocol-reference':'paired-transient-reference';
   if(index.schema!==1||index.purpose!==purpose||index.status!=='HOLD'||
     version!=='17.5.1.6'||build!=='0.0.25'||!Number.isSafeInteger(started)||!Number.isSafeInteger(finished)||
     started<=0||started>=finished||finished-started>1800000||new Date(finished).toISOString()!==recordedAt||
@@ -168,7 +173,7 @@ async function pairedEvidence(text,protocol){
   if(bucket!==(agree?a.bucket:'?')||code!==(agree?a.code:null))return null;
   const outcome=agree?a.outcome:a.bucket==='?'||b.bucket==='?'?'INCONCLUSIVE':'PROFILE_DISAGREEMENT';
   let alternative=null;
-  if(protocol&&bucket==='R'){
+  if((protocol||order)&&bucket==='R'){
    if(!Object.hasOwn(index.examples,target))return null;
    alternative=index.examples[target];
    const corrected=rows[await sha(alternative)];
@@ -176,7 +181,7 @@ async function pairedEvidence(text,protocol){
       corrected[2]!=='A'||corrected[3]!==null||JSON.stringify(corrected[4])!=='[["A",null],["A",null]]')return null;
   }
   return Object.freeze({id,count,bucket,code,outcome,observations:Object.freeze(observations),
-   ...(protocol?{alternative}:{}),
+   ...(protocol?{alternative}:order?{order:true,alternative}:{}),
    started,finished,recordedAt,version,build,validationOnly:true,unchanged:true,status:'HOLD',
    nativeVerified:false,eligible:false,rollbackVerified:false,reentryAuthorized:false,deploymentEnabled:false});
  }catch{return null}
@@ -187,7 +192,42 @@ async function pairedEvidence(text,protocol){
 // only the local offline worker as a caller-provided evaluator. No transport,
 // credentials or device arguments enter this path. Limit work before launching
 // the first worker. The largest recorded service case uses ten prefixes.
-async function checkPrefixes(batch,base,text,inspectPrefix){
+// A final broken link is a rejection risk. A dangling link in a prefix
+// of a single staged cleanup can disappear at submit. Never use this to
+// excuse an unrelated error or an invalid standalone rollback command.
+function removedLink(tx,batch){
+ if(tx.status!=='FAIL'||tx.forward_status!=='FAIL'||tx.change_report.decision!=='BLOCK'||
+    tx.rollback_gate.verified!==false||!tmshDraft(batch.map(c=>c.action+' '+c.object+(c.fields?' '+c.fields:'')).join('\n')))return false;
+ const errors=tx.findings.filter(f=>f.source==='candidate');
+ if(!errors.length||tx.findings.some(f=>f.source!=='candidate'&&!(f.source==='rollback'&&f.code==='ROLLBACK_REQUIRED')))return false;
+ return errors.every(f=>{
+  const owner=batch[f.line-1];
+  if(f.code!=='REMOVED_DEPENDENCY'||f.level!=='FAIL'||owner?.object!==f.object||owner.action!=='create')return false;
+  return batch.slice(f.line).some(({kind,action,object})=>{
+   if(action!=='delete')return false;
+   const name=object.slice(kind.length+1);
+   if(kind==='ltm node'&&owner.kind==='ltm pool')return owner.fields?.split(' ').some(w=>w.startsWith(name+':'));
+   if(owner.kind!=='ltm virtual')return false;
+   if(kind==='ltm pool')return (' '+owner.fields+' ').includes(' pool '+name+' ');
+   return kind==='ltm profile server-ssl'&&owner.fields?.includes(' '+name+' { context serverside }');
+  });
+ });
+}
+function singleServiceCleanup(batch){
+ const cut=batch.findIndex(b=>b.action==='delete');
+ const created=batch.slice(0,cut),undo=batch.slice(cut);
+ const kinds=created.map(c=>c.kind).join(',');
+ if(cut<5||created.length!==undo.length)return false;
+ const [tls,a,b,pool,vip]=created.slice(-5);
+ const order=[vip,pool,a,b,tls,...created.slice(0,-5)].map(c=>c.object);
+ const first=order.indexOf(undo[0].object);
+ if(![1,2,4].includes(first))return false;
+ order.unshift(...order.splice(first,1));
+ return (kinds==='ltm profile server-ssl,ltm node,ltm node,ltm pool,ltm virtual'||
+    kinds==='net vlan,ltm profile server-ssl,ltm node,ltm node,ltm pool,ltm virtual')&&
+   created.every(c=>c.action==='create')&&undo.every((c,i)=>c.action==='delete'&&c.object===order[i]);
+}
+async function checkPrefixes(batch,base,text,inspectPrefix,cleanup){
  const offsets=[];
  let start=0;
  for(const {action} of batch){
@@ -204,7 +244,14 @@ async function checkPrefixes(batch,base,text,inspectPrefix){
   const report=await inspectPrefix(base,prefix);
   // Avoid recursive evaluation. This loop already covers all earlier steps.
   // A rejected prefix alone never establishes rejection of the entire batch.
-  if(await tmshForecast(report,base,prefix)!=='ACCEPTANCE_POSSIBLE')return false;
+  const score=await tmshForecast(report,base,prefix);
+  if(score==='ACCEPTANCE_POSSIBLE')continue;
+  const partial=commands(prefix);
+  if(!(cleanup&&score==='REJECTION_RISK'&&base===labBase&&singleServiceCleanup(batch)&&
+    // A node-first batch still has a dangling member after the VIP goes,
+    // until the third delete removes the pool.
+    partial.filter(c=>c.action==='delete').length<=(batch[batch.length/2].kind==='ltm node'?2:1)&&
+    removedLink(report,partial)))return false;
  }
  return true;
 }
@@ -283,6 +330,7 @@ export async function tmshForecast(tx,base,text,inspectPrefix){
      f.level==='FAIL'&&f.source==='candidate'&&batch.some(b=>
       b.object===f.object&&protocolFailures.get(b.kind)?.has(f.code))))return 'REJECTION_RISK';
   if(['FAIL','REVIEW'].includes(tx.forward_status)&&tx.findings.some(f=>rejectedPair(batch,f)))return 'REJECTION_RISK';
+  if(base===labBase&&removedLink(tx,batch))return 'REJECTION_RISK';
   if(base===labBase&&tmshDraft(text)&&unresolvedDraft(tx,batch))return 'REJECTION_RISK';
   if(!['PASS','REVIEW'].includes(tx.forward_status)||tx.status!==tx.forward_status)return 'UNKNOWN';
   const warning=f=>f.level==='REVIEW'&&f.source==='candidate'&&risks.has(f.code);
@@ -297,7 +345,7 @@ export async function tmshForecast(tx,base,text,inspectPrefix){
     return 'CLEANUP_ONLY';
    return 'UNKNOWN';
   }
-  if(inspectPrefix!==undefined&&!await checkPrefixes(batch,base,text,inspectPrefix))return 'UNKNOWN';
+  if(inspectPrefix!==undefined&&!await checkPrefixes(batch,base,text,inspectPrefix,r.decision==='NO_CHANGE'&&tx.status==='PASS'&&tmshDraft(text)))return 'UNKNOWN';
   return 'ACCEPTANCE_POSSIBLE';
  }catch{return 'UNKNOWN'}
 }

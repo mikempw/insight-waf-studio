@@ -1,4 +1,4 @@
-import {pairedLtm,pairedProtocol,pairedTransient,tmshForecast,tmshDraft,labBase,ltmExample} from './rc91-tmsh.mjs';
+import {pairedLtm,pairedProtocol,pairedTransient,pairedOrder,tmshForecast,tmshDraft,labBase,ltmExample} from './rc91-tmsh.mjs';
 import {example,recordedBatch,editorRows,profileRows,routeRows} from './recorded-batches.mjs';
 import {ruleBatch,ruleModel,ruleResult} from './change-wizard.mjs';
 import {generatedRecovery,boundRecovery,mergeRecovery,boundMergeRecovery,combinedConstraint,combinedAccessWarning,accessRecoveryAdvice,combinedMonitorWarning,monitorRecoveryAdvice} from './rollback-evidence.mjs';
@@ -268,6 +268,8 @@ export function verification({$,work,api,secured,host,download}){
     if(known)return known;
     const protocol=await pairedProtocol(text);
     if(protocol&&protocol.bucket!=='?')return protocol;
+    const order=await pairedOrder(text);
+    if(order&&order.bucket!=='?')return order;
     const evidence=await pairedTransient(text);
     if(!evidence||evidence.bucket==='?')return null;
     if(!evidence.id.endsWith('-missing'))return evidence;
@@ -284,6 +286,16 @@ export function verification({$,work,api,secured,host,download}){
         ' in validation-only transactions on TMOS 17.5.1.6 build 0.0.25 (ASM + LTM and APM + LTM). '+
         (reference?'The lab result does not validate this baseline. ':'')+'No change was committed.');
     }else item('MCPD result unknown','No exact paired result for these commands. Check the complete batch against a trusted VE.');
+    if(record?.order){
+      const left=record.id.endsWith('-leave-node')?'a node':record.id.endsWith('-leave-profile')?'a server SSL profile':record.id.endsWith('-leave-vlan')?'a VLAN':null;
+      const advice=left?'This batch leaves '+left+' in the model. Both VEs accepted the net change. Include the missing delete to restore the original object list.':
+        record.code==='01070623:3'?'Delete the virtual server before its VLAN. MCPD rejected the opposite order even in a single transaction.':
+        record.code?'The remaining pool or virtual server references an object this batch removes. Delete dependents first.':
+        record.id.endsWith('-first')?'Both VEs accepted this order in a single transaction. For a separate rollback, remove the virtual server before its profiles or pool, then remove the nodes.':
+        record.id.endsWith('-canonical')?'Creation and cleanup were staged together. Check a separate rollback against the actual prior configuration.':
+        'The service was staged for validation only. Verify the inverse and test traffic separately.';
+      item('Recovery scope',advice);
+    }
     if(record?.cleanup||forecast==='CLEANUP_ONLY')
       item('Cleanup hides a missing dependency','This batch removes the affected objects. Test the forward change without cleanup and fix its reference before evaluating rollback.');
     item('Offline prediction',forecast==='CLEANUP_ONLY'?
@@ -294,7 +306,7 @@ export function verification({$,work,api,secured,host,download}){
     if(record?.alternative&&!reference){
       if(record.id==='udp-http')item('Transport change','The tested HTTP alternative switches the service from UDP to TCP. Confirm this matches the intended traffic.');
       const button=document.createElement('button');
-      button.type='button';button.textContent='Review tested alternative';
+      button.type='button';button.textContent=record.order?'Review combined cleanup example':'Review tested alternative';
       const proposal=commands.value,token=generation;
       button.onclick=async()=>{
         if(token!==generation||base||busy||commands.value!==proposal)return;
