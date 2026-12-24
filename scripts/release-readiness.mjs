@@ -12,6 +12,8 @@ import {DatabaseSync} from 'node:sqlite';
 // Pin the historical inputs to the reviewed tree. These checks catch changed
 // fixtures, but do not authenticate an observer or replace independent review.
 const snapshots = {
+  'test/rc91-ve-recheck.json': '715b4b7d2c8fb04360509c836080432b35ec160fd1e5b9c2dd60d0d219a99d91',
+  'test/rc91-ve-reviews.json': 'c5fab93b2aabdf4bdc2e9cd451c8c3ad1578753fba9fec9d9d497a3890fb12a6',
   'test/rc91-ve-ltm.json': '12febd6abed7005470a2f35ec43f2ad11dbc40a1952d1c4758489af847060a42',
   'test/rc91-ve-baseline.json': '3e1a2c0d197ad08be9982e10e899df36a91b560611dbb6fcc593af9936dd6d4c',
   'test/rc91-ve-merge.json': '5fb7177e3bd758b86d0f763c83f32463d08557a5731f0b54625e0d1c45009a6b',
@@ -88,7 +90,11 @@ for (const [source,sha256] of Object.entries(snapshots)) {
   try {
     const raw=readFileSync(new URL('../'+source,import.meta.url),'utf8').replaceAll('\r\n','\n');
     if (createHash('sha256').update(raw).digest('hex')!==sha256) throw Error();
-    if(source==='test/rc91-ve-ltm.json'){
+    if(source==='test/rc91-ve-recheck.json'){
+      report.historical.rc91recheck=JSON.parse(raw);
+    }else if(source==='test/rc91-ve-reviews.json'){
+      report.historical.rc91reviews=JSON.parse(raw);
+    }else if(source==='test/rc91-ve-ltm.json'){
       const observed=JSON.parse(raw);
       const negativeControls=observed.rejected.flat().length;
       report.historical.rc91ltm={...observed,recordedAt:new Date(observed.finished).toISOString(),

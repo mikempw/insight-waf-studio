@@ -18,7 +18,7 @@ From the repository root on Linux x86-64 or WSL, use Rust 1.92.0 with the wasm32
 export CARGO_TARGET_DIR="$(mktemp -d)"
 cargo test --manifest-path offline/validation/Cargo.toml --frozen
 bash offline/validation/build.sh
-node scripts/rc88-native-evidence.mjs --live
+node scripts/rc88-native-evidence.mjs --current --live
 node scripts/rc88-native-live.mjs
 node --test test/rc88-native*.test.mjs
 ```

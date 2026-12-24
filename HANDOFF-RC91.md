@@ -1,6 +1,6 @@
 # Insight BIG-IP Studio RC.91
 
-This is the second planned candidate. Live deployment remains disabled.
+The current RC.91 runtime is `8e2cff8`. The [engine recheck](RC91-QUALIFICATION.md#engine-and-recovery-recheck) and [73 review outcomes](RC91-RECOVERY-REVIEWS.md) supersede earlier runtime counts. Use the `-engine` downloads. Live deployment remains disabled.
 
 [The service host](lib/pool-service-host.mjs) checks the same release decision as the controller before it opens any storage, stream or device capability. It requires a provisioned Linux service journal under a private directory. The trusted host supplies the expected filesystem device and inode independently. Missing, empty, replaced, hard-linked or accessible journals are refused. Identity checks cannot detect an in-place restore by a privileged party. Production still requires independent authority and a qualified device adapter enforcing exclusive writes.
 
@@ -18,7 +18,7 @@ The two diagnostics exit with code 1 for an inspected hold. The incident check b
 
 ## One-click Studio check
 
-Open [Studio](http://localhost:8080) and choose **Release readiness** then **Check recovery access**. The connected local installation runs build `78ce47d`. It uses the current lab login. There is no extra account, approval prompt, configuration upload or external approval service for this check. The standalone offline distribution has no controller endpoint.
+Open [Studio](http://localhost:8080) and choose **Release readiness** then **Check recovery access**. The connected local installation runs build `8e2cff8`. It uses the current lab login. There is no extra account, approval prompt, configuration upload or external approval service for this check. The standalone offline distribution has no controller endpoint.
 
 Studio checks both original incident records, the two protected draft plans and the archive manifest. A separate process compares the planned pool operations against a fixed policy and the pinned RC.91 VE dry-run record. The local Rust engine exercises a sample change from priority 5 to 15 and back. It must also reject the old inverse when the starting priority is 7. No BIG-IP connection is made.
 

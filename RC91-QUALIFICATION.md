@@ -67,9 +67,28 @@ The [paired receipt](test/rc91-ve-ltm.json) records the same 79 validation-only 
 
 For two originals and one corrected timing example, MCPD reported `01020036:3` for a missing HTTPS monitor. Each failed three ways per VE. The combined batch failed, detaching the pool first also failed, and a monitor-only create and delete pair reproduced the error. That isolates the transaction pattern without assuming an internal MCPD cause. Both VEs accepted service cleanup that retained the monitor. They also accepted the alternative using the existing `/Common/https` monitor and its service cleanup. Check its settings against the service requirements before reuse.
 
-Studio now flags this combination and offers a separate TMSH alternative for the 29 unedited LTM examples. The pinned native and WebAssembly engines alone can still miss this case. A matching final object graph cannot establish that MCPD will accept all intermediate operations. Testing a custom monitor removal after a separate commit still requires an appliance recovery trial.
+Studio now flags this combination and offers a separate TMSH alternative for the 29 unedited LTM examples. The earlier `-ltm` build left this check to Studio. The `-engine` revision below adds the check in Rust. A matching final object graph cannot establish that MCPD will accept all intermediate operations. Testing a custom monitor removal after a separate commit still requires an appliance recovery trial.
 
 Across the tracked series the updated totals are **783 accepted executions, 36 expected rejections and zero proven committed restorations**. The additional 140 accepted executions and 18 rejections include controls and repeats. No recovery review was closed by a discard-only check.
+
+## Engine and recovery recheck
+
+At 15:43 UTC on 24 December 2026 both original VEs completed a new [baseline comparison](test/rc91-ve-recheck.json). Both license reads showed module headings only. At 15:48 UTC the [fourth merge run](test/rc91-ve-reviews.json) reproduced the 95 accepted validations, including controls. The series now has **878 accepted executions, 36 expected rejections and zero committed restorations**. Both original VEs remain quarantined. These observations provide no license, lock, release or restoration authority.
+
+The [73-case report](RC91-RECOVERY-REVIEWS.md) binds the latest merge suites to profile, proposal, baseline and inverse. Fifty original literal proposals matched the tested profile. Two more matched by template. The remaining 21 required a different profile. Sixty-six structural inverses restored the modeled object list. Seven cases lacked prior state. Both engines blocked 242 omissions and 14 wrong targets. A separate cross-engine rehearsal compared 633 reports including 402 damaged inverse controls. These totals overlap.
+
+Build `8e2cff8` includes the Rust transaction check for same-batch HTTPS monitor creation and deletion. Direct CLI and WASM checks reproduced all nine rejected patterns on each profile. For the 70 accepted vectors per profile, strict replay returned 12 passes and 58 reviews. MCPD acceptance alone does not resolve health, recovery or service questions. The rebuilt predictors matched 3,162 historical forecasts. The two CLI builds and both rebuilt WASM worker files matched across clean builds.
+
+The active worker files live in `public/`. The two frozen JavaScript workers in `test/recorded-rc88/` reproduce the original evidence only. The historical CLI is rebuilt separately from the pinned commit in a full checkout. Use Node 24, Rust 1.92.0 with wasm32-unknown-unknown, Clang and LLVM 18, and the cached dependencies on Linux x86-64 or WSL.
+
+~~~sh
+bash scripts/build-recorded-cli.sh
+cargo build --locked --offline --release --manifest-path offline/Cargo.toml --bin bigip-offline
+install -Dm755 offline/target/release/bigip-offline offline/bin/linux-x86_64/bigip-offline
+bash scripts/check-validation-worker.sh
+node scripts/rc91-review-audit.mjs
+node --test test/rc91-ltm-trial.test.mjs test/rc91-review-audit.test.mjs
+~~~
 
 ## Production decision
 
