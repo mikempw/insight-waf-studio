@@ -220,7 +220,7 @@ function journalRecovery(reviews){
  incidents.append(
   element('h3','Requalify the sandbox pair'),
   element('p','Recorded in RC.88 on 23 December 2026 at 21:08 UTC. Both VE baselines stayed stable. Studio verified four encrypted file copies. Both incidents remain open.'),
-  element('p','24 December 2026 � Both isolated copies booted and MCPD loaded the ASM + LTM and APM + LTM configurations. Both copies reported invalid licenses. Keep both holds until licensed recovery, service and rollback checks pass.'),
+  element('p','24 December 2026 · Both isolated copies booted and MCPD loaded the ASM + LTM and APM + LTM configurations. Both copies reported invalid licenses. Keep both holds until licensed recovery, service and rollback checks pass.'),
   element('p','Current status unknown — This browser cannot inspect the controller or the VEs. On the original Linux or WSL controller, run the status check from the Studio folder as the journal owner.'),
   element('code','node scripts/rc88-requalify.mjs check'),
   element('p','Check the evidence for each step in order. Stop at the first missing or conflicting result. Opening a step does not complete it.'));

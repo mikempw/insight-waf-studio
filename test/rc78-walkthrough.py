@@ -8,6 +8,9 @@ from playwright.sync_api import sync_playwright, expect
 PUBLIC = Path(__file__).resolve().parents[1] / "public"
 INSTALLED = os.getenv("STUDIO_WIZARD_LOCAL") == "1"
 BASE = "http://localhost:8080/" if INSTALLED else "http://127.0.0.1:8018/"
+if os.getenv("STUDIO_OFFLINE_TEST") == "1":
+    INSTALLED = True
+    BASE = "http://127.0.0.1:8081/"
 ORIGINAL = b"""#TMSH-VERSION: 17.5.1.6
 sys global-settings { hostname lab.example.invalid }
 ltm node /Common/app { address 192.0.2.11 connection-limit 20 }

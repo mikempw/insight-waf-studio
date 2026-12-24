@@ -114,7 +114,7 @@ function render(dialog){
  top.append(title,close);
  const body=element('div',null,'rr-body');
  const intro=element('div',null,'rr-hold');
- const label=element('strong','Production deployment blocked');
+ const label=element('strong',document.documentElement.dataset.edition==='offline'?'Offline validation only':'Production deployment blocked');
  const summary=element('p','You can plan and verify changes offline. Device writes remain disabled. '+s.release+
   ' shows recorded results for TMOS '+s.version+' build '+s.build+'. This report does not contact either VE.');
  summary.id='readinessSummary';
@@ -131,7 +131,7 @@ function render(dialog){
   element('p','Recorded '+new Date(baselineObservedAt).toLocaleString()+'. Four paired inventory checks agreed. Studio can compare future observations with this baseline to detect drift.'),
   element('p','The new baseline contains comparison data only. It cannot restore device configuration, prove recovery of the earlier changes or release either quarantine.'),
   element('h3','Isolated recovery checks'),
-  element('p','24 December 2026 · Both backup copies booted and MCPD loaded their configurations. Both copies reported invalid licenses even though the readiness flag said yes.'),
+  element('p','24 December 2026 Â· Both backup copies booted and MCPD loaded their configurations. Both copies reported invalid licenses even though the readiness flag said yes.'),
   element('p','The original VEs reported active module lists. Their license validity remains unconfirmed. The copies had no network connections. Traffic and committed rollback remain untested.'),
   element('h3','RC.88 sandbox checks'),
   element('p','On '+new Date(rollbackRecheckAt).toLocaleString()+', MCPD accepted 40 service and inverse dry runs per VE plus eight settings checks across the pair. All four invalid controls were rejected. Studio discarded the transactions. Live rollback remains unverified.'),

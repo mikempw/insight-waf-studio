@@ -665,7 +665,14 @@ export function changeWizard({$,el,work,verifier,download}){
      content.append(btn('Another module',()=>{current={module:'other',label:'Additional module',tasks:['Configuration change'],task:'Configuration change',object:'',value:''};go(1)}));
    }else if(step===1){
      const c=current;
-     field('Task',c.task,t=>{c.task=t;draw()},c.tasks);
+     field('Task',c.task,task=>{
+       // Defaults such as /Common/clientssl must never become a pool name.
+       // Keep alternate drafts local to this edit and out of the submitted plan.
+       const {module,label,tasks,index,alternatives=new Map(),...fields}=c;
+       alternatives.set(c.task,fields);
+       current={module,label,tasks,index,alternatives,task,object:'',value:'',...alternatives.get(task)};
+       draw();
+     },c.tasks);
      const spec=specFor(c.module,c.task);
      const waf=c.module==='asm'&&c.task==='WAF policy';
      if(waf){
@@ -714,14 +721,15 @@ export function changeWizard({$,el,work,verifier,download}){
      next('Add to change plan',()=>{
        assert(c.object&&c.value,'Complete the object and desired change.');
        if(c.label==='Additional module')assert(/^[a-z][a-z0-9_-]{0,39}$/.test(c.module)&&c.module!=='other','Enter the module identifier.');
-       const {index,...entry}=c;compileStep(entry);
+       const {index,alternatives,...entry}=c;compileStep(entry);
        if(index===undefined)edits.push(entry);else edits[index]=entry;
        current=null;go(0);
      });
    }else if(step===2){
-     field('Strategy (planning only)',strategy,v=>{strategy=v;model=v===strategies[2]?'Offline then isolated VE':'Offline only';draw()},strategies);
-     if(strategy!==strategies[2])field('Verification mode',model,v=>model=v,['Offline only','Offline then isolated VE']);
-     note('Every executable change requires a verified rollback. The isolated VE checks supported LTM transactions only. Deployment is disabled in this release.');
+     const local=globalThis.document?.documentElement?.dataset?.edition==='offline';
+     field('Strategy (planning only)',strategy,v=>{strategy=v;model=v===strategies[2]?'Offline then isolated VE':'Offline only';draw()},local?strategies.filter(v=>v!==strategies[2]):strategies);
+     if(!local&&strategy!==strategies[2])field('Verification mode',model,v=>model=v,['Offline only','Offline then isolated VE']);
+     note(local?'All checks run locally. Target and rollout choices are saved as planning details only.':'Every executable change requires a verified rollback. The isolated VE checks supported LTM transactions only. Deployment is disabled in this release.');
      next('Choose targets');
    }else if(step===3){
      if(strategy==='HA group')note('Enter one HA group. Peers and active roles must be independently confirmed.');

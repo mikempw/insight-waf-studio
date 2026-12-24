@@ -55,6 +55,7 @@ export function templatePreview(doc,target){
 }
 
 export function wizard({$,el,api,creation,devices,revisions,signedIn,updating,work,traffic,live,show,secured,msg,invalidate,staging,required}){
+  const offlineEdition=globalThis.document?.documentElement?.dataset?.edition==='offline';
   let placeholder=-1,destination=null,creationDialog=null;
   let active=true,screen='start',origin='',pending='',apply=null,dirty=false,initializing=false;
   const pane=$('guideBody'),footer=$('guideActions');
@@ -193,7 +194,7 @@ export function wizard({$,el,api,creation,devices,revisions,signedIn,updating,wo
     }
   }
   function start(){
-    heading('BIG-IP workspace','Plan and verify changes offline or compare results with a trusted sandbox.');
+    heading('BIG-IP workspace',offlineEdition?'Create or import a configuration and verify changes locally.':'Plan and verify changes offline or compare results with a trusted sandbox.');
     $('welcome').hidden=false;
     const {doc}=work.state();
     if(doc&&!isNew())line(card('Continue working'),nameOf(doc),origin==='example'?'Example draft':'Current draft in this tab',button('Resume draft',()=>go('basics')));
@@ -256,7 +257,7 @@ export function wizard({$,el,api,creation,devices,revisions,signedIn,updating,wo
     heading(fresh?'Set up your policy':'Check the policy settings',fresh?'Start in Transparent mode to monitor requests before blocking them.':'You’re working on a copy. Your original policy stays unchanged.');
     const panel=card('Policy details');
     if(destination)panel.append(ui('p','fileOrigin','Inactive policy for '+destination.name+' · '+destination.host+' · /Common'));
-    else if(fresh)panel.append(el('p','You can download your policy or connect to a BIG-IP at Review. No virtual server is required.'));
+    else if(fresh&&!offlineEdition)panel.append(el('p','You can download your policy or connect to a BIG-IP at Review. No virtual server is required.'));
     if(!fresh)panel.append(ui('p','fileOrigin',(xml?'XML':'JSON')+'   /   '+label));
     const grid=ui('div','two');panel.append(grid);
     const name=field(grid,'Policy name',el('input'));name.value=name0;name.placeholder='customer-portal';name.autocomplete='off';
@@ -427,7 +428,7 @@ export function wizard({$,el,api,creation,devices,revisions,signedIn,updating,wo
       const advice=card('Recommended checks',p.enforcementMode==='blocking'?
         'Review new block flags with representative traffic before staging. Include legitimate uploads and expected violations.':
         'Review alarms in Transparent mode before enabling blocking. Compare the draft with known good and expected blocked requests.');
-      advice.append(button('Review CVE coverage',()=>{apply?.();$('cveOpen').click()}));
+      if(!offlineEdition)advice.append(button('Review CVE coverage',()=>{apply?.();$('cveOpen').click()}));
       if(!profiles.length)advice.append(el('p','For JSON APIs, assign a profile to each endpoint before relying on body checks.'));
       const c=card('JSON endpoints',origin==='example'?'The original Orders profile allowed 6 array items. The next step compares your draft against four example requests.':'For an API, enter the path that receives JSON. Skip this if your application doesn’t use JSON.');
       function run(fn){return ()=>{apply?.();fn()}}
@@ -496,7 +497,7 @@ export function wizard({$,el,api,creation,devices,revisions,signedIn,updating,wo
     const [a,b]=work.pair();
     live.enter(!demo&&!['new','pair'].includes(origin));
     heading(demo?'Test with saved traffic':'Test your policy',demo?'Run the four example requests against the original and your draft. You can also choose a sanitized capture.':
-      a===b?'The draft and original are identical. You can check coverage now or go back and change a setting.':'Compare the original and draft on an isolated BIG-IP VE or use saved traffic for a local estimate.');
+      a===b?'The draft and original are identical. You can check coverage now or go back and change a setting.':offlineEdition?'Compare the original and draft with saved traffic. This local estimate covers explicit rules only.':'Compare the original and draft on an isolated BIG-IP VE or use saved traffic for a local estimate.');
     const {doc,original}=work.state();
     if(origin==='new')heading('Optional local test','Compare your draft with its initial settings using saved traffic. This runs locally without a BIG-IP or controller.');
     if(templateOf(doc.policy)!==templateOf(original.policy)){
@@ -525,7 +526,8 @@ export function wizard({$,el,api,creation,devices,revisions,signedIn,updating,wo
     const creating=origin==='new'&&!!doc.policy;
     if(creating){
       heading('Review your new policy','Download your draft or preview it against a connected device. Device writes are disabled.');
-      creationCard(doc);
+      if(offlineEdition)heading('Review your new policy','Check your draft locally, then download it or save an encrypted copy.');
+      else creationCard(doc);
     }else if(connection&&doc.policy){
       const section=card('Review changes to the connected policy',connection.host+' · '+nameOf(original));
       if(!updating())section.append(el('p','Update previews require a Studio administrator and ALLOW_INACTIVE_UPDATE=yes. You can still download your draft.'));
@@ -565,9 +567,9 @@ export function wizard({$,el,api,creation,devices,revisions,signedIn,updating,wo
         verified?'Sandbox checks passed. Review the proposed targets and policy name.':
         valid?'Local estimate only. Check possible false positives and lost protection on a sandbox.':
         'Untested draft. Run a comparison before staging.';
-      const readiness=creating?panel:card('Readiness for staging',decision);
-      if(!creating&&!staging())readiness.append(el('p','Fleet preview only. A sandbox pass cannot enable staging.'));
-      else if(!creating&&required())readiness.append(el('p','Fleet staging requires a recent sandbox PASS and verified purge for this draft.'));
+      const readiness=creating?panel:offlineEdition?card('Offline review',valid?'Review the local estimate before using this policy.':'Run a local comparison before using this policy.'):card('Readiness for staging',decision);
+      if(!offlineEdition&&!creating&&!staging())readiness.append(el('p','Fleet preview only. A sandbox pass cannot enable staging.'));
+      else if(!offlineEdition&&!creating&&required())readiness.append(el('p','Fleet staging requires a recent sandbox PASS and verified purge for this draft.'));
       if(valid)line(readiness,'Local impact',report.newBlocks+' potential new blocks · '+report.lostBlocks+' potential protection losses · '+report.review+' unresolved');
       if(remote)line(readiness,'Sandbox impact',remote.cases.filter(x=>x.baseline.decision==='allow'&&x.candidate.decision==='block').length+' newly blocked · '+remote.cases.filter(x=>x.baseline.decision==='block'&&x.candidate.decision==='allow').length+' newly allowed · '+remote.gaps+' capture gaps');
       if(diff.length){
@@ -588,7 +590,7 @@ export function wizard({$,el,api,creation,devices,revisions,signedIn,updating,wo
     nav(()=>go(doc.xml||creating?'protect':'test'));
     footer.append(button('Save on this browser',()=>work.saveLocal()),button('Save encrypted copy',()=>$('checkpoint').click()),button('Download '+(doc.xml?'XML':'JSON'),()=>$('exportDoc').click(),'primary'));
     const more=card('Next steps');
-    if(!destination&&doc.policy&&origin!=='example')line(more,'Optional fleet staging','Review a plan or simulate staging on demo targets. Studio sign-in is required.',button('Review staging',()=>secured(()=>go('stage'))));
+    if(!offlineEdition&&!destination&&doc.policy&&origin!=='example')line(more,'Optional fleet staging','Review a plan or simulate staging on demo targets. Studio sign-in is required.',button('Review staging',()=>secured(()=>go('stage'))));
     line(more,'Work on another policy','Save a copy before you leave this draft.',button('Start over',reset));
   }
   function creationCard(doc){
@@ -668,7 +670,7 @@ export function wizard({$,el,api,creation,devices,revisions,signedIn,updating,wo
     const section=({test:'lab',stage:'fleet',device:'sources',target:'sources'})[to]||'guided';
     show(section);progress();
     if(to==='compare'){
-      heading('Test a policy change','Use two declarative JSON files for local testing. For live capture, start with the source BIG-IP.');
+      heading('Test a policy change',offlineEdition?'Choose two declarative JSON files for local testing.':'Use two declarative JSON files for local testing. For live capture, start with the source BIG-IP.');
       const c=card('Compare saved policies','Your files stay in this tab. The next step accepts HAR, NDJSON or JSON traffic.');
       const inputs=ui('div','two');c.append(inputs);
       const files=['Original policy','Modified policy'].map(title=>{
@@ -682,8 +684,10 @@ export function wizard({$,el,api,creation,devices,revisions,signedIn,updating,wo
         if(!work.permit())return;
         pending='pair';try{work.open(next,'Imported policy pair',base,false)}finally{pending=''}
       };
+      if(!offlineEdition){
       const d=card('Capture from BIG-IP','Import the attached JSON policy, edit the draft, then select Capture from BIG-IP in Test.');
       d.append(button('Connect to BIG-IP',()=>secured(()=>go('device'))));
+      }
       nav(()=>go('start'),proceed,'Choose traffic');
     }else if(to==='target'){
       heading('Choose a BIG-IP for '+nameOf(work.state().doc),'Connect to the management interface, then choose Use this BIG-IP to return to Review. No policy will be written yet.');

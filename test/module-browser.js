@@ -75,16 +75,49 @@ async () => {
      }
      const fields=values[task]||['/Common/test','Planned change'];
      all('#flowContent input').forEach((input,i)=>fill(input,fields[i]));
+     if(key==='ltm'&&task==='Create virtual server'){
+       const switchTask=t=>fill(all('#flowContent select')[0],t);
+       const expectFields=expected=>{
+         if(JSON.stringify(all('#flowContent input').map(i=>i.value))!==JSON.stringify(expected))
+           throw Error('Switching tasks lost or mixed field values');
+       };
+       switchTask('TLS profile');
+       expectFields(['','/Common/clientssl']);
+       fill(all('#flowContent input')[0],'/Common/alternate');
+       press('Back');press('Resume unfinished edit');
+       switchTask(task);expectFields(fields);
+       switchTask('TLS profile');expectFields(['/Common/alternate','/Common/clientssl']);
+       switchTask(task);expectFields(fields);
+     }
      for(const label of ['Add to change plan','Continue to dry run','Choose targets','Repository','Review plan'])press(label);
      const enabled=all('button').some(b=>b.textContent==='Verify offline'&&!b.disabled);
      if(all('#planFile[type=file]').length!==Number(enabled)||
        all('button').some(b=>b.textContent==='Review rollback'||b.textContent==='Open verifier'))
        throw Error('Incorrect verification controls for '+key+' '+task);
      const plan=JSON.parse(all('details pre')[0].textContent);
+     if(key==='ltm'&&task==='Create virtual server'&&
+       (plan.changes[0].value!==fields[1]||JSON.stringify(plan).includes('/Common/alternate')))
+       throw Error('An alternate task draft leaked into the plan');
      if(enabled!==!!values[task]||enabled!==!!contract(key,task).modelTargets.length||
        plan.changes[0].task!==task||plan.changes[0].module!==key||plan.deploymentEnabled||
        !plan.rollbackRequired||plan.status!==(enabled?'UNVERIFIED':'BLOCKED'))throw Error(key+' '+task);
-     if(enabled)modeled++;else held++;
+     if(enabled){
+       modeled++;
+       // Run the actual file-free worker. Several valid commands still
+       // require dependencies or risk review in the temporary model.
+       press('Verify offline');
+       const error=document.getElementById('flowError');
+       for(let i=0;i<500&&!dialog.querySelector('#ruleReport')&&!error.textContent;i++)
+         await new Promise(resolve=>setTimeout(resolve,20));
+       const title=dialog.querySelector('#ruleReport h3')?.textContent;
+       const expectedTitle=['Virtual server pool','Pool monitor','Create virtual server','Create TLS virtual server'].includes(task)
+         ?'Modeled risk blocks this change'
+         :task==='Create tagged VLAN'?'Separate rollback required'
+         :task==='Static route'?'Offline check needs attention'
+         :['TLS profile','Create pool'].includes(task)?'Offline rules passed \u00b7 Review required'
+         :'Offline rules passed';
+       if(title!==expectedTitle)throw Error(key+' '+task+' verification: '+(title||error.textContent||'no result'));
+     }else held++;
      press('Clear plan');
    }
  }
