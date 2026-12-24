@@ -4,7 +4,7 @@ This build is for local configuration preparation and review on a trusted workst
 
 ## Check three modules together
 
-In **Configuration merge**, open **Check a three-module example** and choose one of 54 combinations. Compare the standard example with its negative control. The guidance explains when the alternative changes the design. Check licensing and TMM behavior separately.
+In **Configuration merge**, open **Check a three-module example** and choose one of 816 combinations. Use up to three family filters. Check the listed objects before verifying. For instance, the APM example contains a URL filter. Compare the standard example with its negative control. The guidance explains when the alternative changes the design. Check licensing and TMM behavior separately.
 
 For a two-module example containing SSLO, **Check component only** offers a separate draft without provisioning. It replaces your draft only after confirmation and starts a new check. A pass applies only to that smaller draft.
 
@@ -14,7 +14,7 @@ Choose **Configuration merge** and **Compare a lab example with a correction**. 
 
 ## RC.91 multi-module examples
 
-Use `Studio-Offline-RC91-state.mjs` for the [paired configuration checks](RC91-STATE.md). The multi-module source bundle has SHA-256 `c45c2a5a68d6f121a69d011558c9cd8c5595e7347e4634bb9b86e98afa33268b`. In configuration dry run, choose **Configuration merge**. Use **Build a two-module example** to check two declarations together or **Build an HTTPS service with policies** to test references on one virtual server. A missing dependency variation demonstrates the failure and a corrected draft. Both use synthetic baselines. A modeled module selection cannot provision a device.
+Use `Studio-Offline-RC91-triples.mjs` for the [paired configuration checks](RC91-TRIPLES.md). The multi-module source bundle has SHA-256 `08f506b6b4fb8a3ca45e85a2c6d8ad703aed390e454af6d1fe102bd0dd321796`. In configuration dry run, choose **Configuration merge**. Use **Build a two-module example** to check two declarations together or **Build an HTTPS service with policies** to test references on one virtual server. A missing dependency variation demonstrates the failure and a corrected draft. Both use synthetic baselines. A modeled module selection cannot provision a device.
 
 For a protocol mismatch, choose **Compare TCP and UDP**, then generate a UDP listener with a TCP profile. Use **Use TCP and verify offline** to compare the corrected version. This action changes the transport. Keep UDP if your service needs datagrams and choose compatible profiles instead.
 
@@ -29,7 +29,7 @@ Open change verification and select **Try LTM validation**. The example shows an
 Use Node.js 24. The standalone file needs no npm installation, registry access, Docker, WSL, administrative privileges or appliance credentials. Check its SHA-256 against the digest from a trusted build. Start it from a terminal.
 
 ~~~sh
-node Studio-Offline-RC91-state.mjs
+node Studio-Offline-RC91-triples.mjs
 ~~~
 
 Open [Studio Offline](http://127.0.0.1:8081/). Leave the terminal open. Stop it with Ctrl+C. To use another port, pass the number as the last argument. Keep the same browser profile, host and port for browser-saved drafts. The connected Studio installation is separate. Its sessions and data do not migrate automatically.

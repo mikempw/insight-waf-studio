@@ -1,3 +1,4 @@
+import {coverageParts} from './rc91-triple-coverage.mjs';
 // One controller guard, one serial stream per VE. Wait for both streams to
 // settle before post-check, including when either SSH transport fails.
 import assert from 'node:assert/strict';
@@ -11,7 +12,7 @@ const hash=x=>createHash('sha256').update(x).digest('hex');
 const engine=()=>hash(readFileSync('offline/bin/rc88/bigip-offline'));
 const key=(n,i)=>'rc88-full-'+(i?'apm':'asm')+'-'+n;
 export async function fullForecast(part){
- assert.ok(part==='triples'||part==='state'||part==='remedies'||part==='transport'||part==='constraints'||part==='stacks'||part==='pairs'||part==='controls'||part==='variants'||part==='followup'||(Number.isInteger(part)&&part>=0&&part<=6));
+ assert.ok(coverageParts.includes(part)||part==='triples'||part==='state'||part==='remedies'||part==='transport'||part==='constraints'||part==='stacks'||part==='pairs'||part==='controls'||part==='variants'||part==='followup'||(Number.isInteger(part)&&part>=0&&part<=6));
  await prepareFull();
  const rows=selectCases(key(part,0));
  assert.deepEqual(rows,selectCases(key(part,1)));

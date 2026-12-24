@@ -42,7 +42,11 @@ async function trial(t,scenario){
  const original=dial();
  await once(original,'connect');
  let context,fresh,dials=0,reads=0;
- const established=await measureSessions({plan,runId,sockets:[original],intervalMs:70,
+ // Use the production cadence for the parallel positive path. A 70 ms
+ // interval is shorter than the allowed 100 ms dispatch delay, so a busy
+ // runner can coalesce adjacent sends into the same clock tick. The probe
+ // must reject that ambiguity. Exercise short deadlines separately below.
+ const established=await measureSessions({plan,runId,sockets:[original],
   onEnroll(enrollment){
    context={plan,runId,...enrollment,observerKey:observer.publicKey,peerKey:peer.publicKey};
    fresh=measureFresh({...context,connectFresh(){dials++;return dial()},
@@ -65,7 +69,7 @@ async function trial(t,scenario){
   assert.equal(assessPair(context,sessions,null).status,'HOLD');
   return;
  }
- assert.equal(result.status,'COLLECTED',JSON.stringify(result.failedSequence));
+ assert.equal(result.status,'COLLECTED',JSON.stringify({scenario,failed:result.failedSequence,dials,reads}));
  assert.equal(dials,80);
  assert.equal(reads,80);
  assert.equal(new Set(result.samples.map(r=>r.connection)).size,80);
