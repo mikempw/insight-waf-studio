@@ -1,0 +1,26 @@
+{
+  "strict": "5cd45980c6e4a0842966a7344c39d54dd8fab55b3f87a58248801943a5396f24",
+  "worker": "d367a1f50f5253419181f63fb77bb965314183040cd53a93b17114541e3d1287",
+  "profiles": [
+    "asm,ltm",
+    "apm,ltm"
+  ],
+  "results": [
+    {
+      "part": "derived",
+      "inputs": "95a351f4a266299504c52076b2084ddd14aca52a4c6feee8bd3b0e29b7fd3d97",
+      "rows": [
+        {
+          "strict": "PPPPPRRRRPPPPPPPPPRPRPRRRRRRPRPRPRPP",
+          "forecast": "AAAAARRRRAAAAAAAAARARARRRRRRARARARAA",
+          "digest": "0de9579e1919aa31aac461176f4511da70a7b03d7e7209b79db0a9f626d9f0c2"
+        },
+        {
+          "strict": "PPPPPRRRRPPPPPPPPPRPRPRRRRRRPRPRPRPP",
+          "forecast": "AAAAARRRRAAAAAAAAARARARRRRRRARARARAA",
+          "digest": "0de9579e1919aa31aac461176f4511da70a7b03d7e7209b79db0a9f626d9f0c2"
+        }
+      ]
+    }
+  ]
+}
