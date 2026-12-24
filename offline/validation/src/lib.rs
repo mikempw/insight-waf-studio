@@ -1,6 +1,7 @@
 //! Native forward predictions. Never issue a device verdict or a recovery receipt.
 use serde_json::{json, Value};
 mod negative;
+mod paired;
 mod positive;
 pub const MAX: usize = 32 * 1024 * 1024;
 pub const VERSION: &str = "17.5.1.6";
@@ -38,7 +39,8 @@ pub fn predict(base: &str, change: &str) -> Option<Value> {
         "PASS" if tx["rollback_gate"]["verified"]==true && findings.is_empty()=>
           json!({"prediction":"MODELED_PASS","code":"STRICT_PASS","action":"Check deployment dependencies and service behavior separately."}),
         "REVIEW" if tx["rollback_gate"]["verified"]==false =>negative::classify(&tx,change)
-          .or_else(||positive::classify(&tx,change)).unwrap_or_else(||json!({"prediction":"UNKNOWN","code":"INCOMPLETE_COVERAGE","action":"Check unsupported properties and the complete baseline in a sandbox."})),
+          .or_else(||positive::classify(&tx,change))
+          .or_else(||paired::classify(&tx,base,change)).unwrap_or_else(||json!({"prediction":"UNKNOWN","code":"INCOMPLETE_COVERAGE","action":"Check unsupported properties and the complete baseline in a sandbox."})),
         _=>return None
     };
     Some(

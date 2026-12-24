@@ -44,7 +44,7 @@ test('bind to the exact target and strict report without granting recovery',asyn
 
 test('RC.91 workers reproduce every RC.88 prediction on the same raw declarations',async()=>{
  const active=await forecasts(false,true);
- assert.equal(active.worker,'0af5db5d9f6b7829fa636e462cc62f6fbbdae1040ee97f52e22b410ba726a165');
+ assert.equal(active.worker,'46f3a046c1d7c586d5b67c9ea43d0afd4dd2f0dd52b44f57c8acd6bc7068b505');
  assert.deepEqual(active.results,JSON.parse(readFileSync('test/rc88-native-forecast.json')).results);
 });
 
