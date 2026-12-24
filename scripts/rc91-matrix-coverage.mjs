@@ -20,6 +20,7 @@ const tracked=new Map(Object.entries({
 const flags=profile=>new Set(profile.split(','));
 const missing=(families,profile)=>[...new Set(families.map(f=>tracked.get(f)).filter(Boolean))]
  .filter(key=>!flags(profile).has(key)).sort();
+export {missing as missingProvisionFlags};
 const hash=x=>createHash('sha256').update(x).digest('hex');
 const empty=()=>({planned:0,observed:0,pending:0,accepted:0,mcpdRejected:0,syntaxRejected:0,
  inputRejected:0,warnings:0,inconclusive:0,missingProvisionFlags:0});

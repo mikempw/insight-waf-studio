@@ -2,7 +2,11 @@
 
 ## Current paired validation
 
-Start with [RC.91 transport validation](RC91-TRANSPORT.md). Both VEs tested 2,101 merges each, including all 1,989 from the earlier [module matrix](RC91-MCPD-MATRIX.md). Corrected forecasts matched all 4,202 merge outcomes and 48 additional TMSH outcomes. Use the `-transport` assets together. Check runtime and rollback separately. Live deployment remains disabled.
+Start with [paired service corrections and rollback rehearsals](RC91-REHEARSAL.md). Both VEs matched predictions for another 100 inputs each, including 91 new declarations per VE. The rehearsal audit covers 996 accepted reviews.
+
+## Transport comparison
+
+See [RC.91 transport validation](RC91-TRANSPORT.md). Both VEs tested 2,101 merges each, including all 1,989 from the earlier [module matrix](RC91-MCPD-MATRIX.md). Corrected forecasts matched all 4,202 merge outcomes and 48 additional TMSH outcomes. Use the latest `-rehearsal` assets together. Check runtime and rollback separately. Live deployment remains disabled.
 
 ## Earlier checks
 

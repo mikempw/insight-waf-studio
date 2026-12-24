@@ -1,7 +1,7 @@
-// Exact RC.88 examples only. Keep the original strict REVIEW, even when
+// Exact paired examples only. Keep the original strict REVIEW, even when
 // deleting the modeled objects restores the synthetic baseline. Every PASS
 // below belongs to an independent exercise with a different input or profile.
-import {fullLookup} from './rc88-full-lookup.mjs';
+import {fullLookup,matrixLookup} from './rc88-full-lookup.mjs';
 import archive from './rc88-mcpd-index.mjs';
 import {modeledBaseline} from './merge-generator.mjs';
 import {boundMergeRecovery} from './rollback-evidence.mjs';
@@ -92,7 +92,20 @@ async function replay(input,inspect,forward,status,undo){
   m.steps.length===lines.length&&m.steps.every((s,i)=>s.step===i+1&&s.line===i+1)&&
   Array.isArray(m.residual_objects)&&r.rollback.residual_count===m.residual_objects.length);
  if(status==='FAIL'){
-  const staged=new Set(m.steps.filter(s=>s.status==='STAGED').map(s=>s.object));
+  // Verify the failed control itself. A residual object alone cannot
+  // establish which command failed or whether later steps were skipped.
+  const staged=new Set();
+  let failed=false;
+  for(const [i,step] of m.steps.entries()){
+   if(failed){
+    check(step.status==='SKIPPED'&&step.action==='command'&&step.object==='');
+    continue;
+   }
+   check(step.action==='delete'&&lines[i]==='delete '+step.object);
+   if(step.status==='FAILED'){failed=true;continue}
+   check(step.status==='STAGED'&&names.includes(step.object)&&!staged.has(step.object));
+   staged.add(step.object);
+  }
   const remaining=names.filter(o=>!staged.has(o));
   check(m.matches_baseline===false&&m.residual_objects.length>0&&
    new Set(m.residual_objects).size===m.residual_objects.length&&
@@ -123,6 +136,13 @@ export async function acceptedReview(input,inspect){
   const unchanged=()=>check(input.modules===modules&&input.base===base&&input.change===change&&
    input.version===version&&input.build===build);
   const original=await context(modules,base,change),record=fullLookup(original);
+  if(!record){
+   const current=matrixLookup(original);
+   if(current?.native!=='ACCEPTED'||current.strict!=='REVIEW'||!current.exact||current.template)return null;
+   const proof=await pairedRehearsal(original,inspect);
+   unchanged();
+   return proof;
+  }
   if(!record||record.conflict||record.native!=='ACCEPTED'||record.strict!=='REVIEW')return null;
   unchanged();
   if(record.template)return held('CREDENTIAL_REQUIRED',
@@ -159,4 +179,70 @@ export async function acceptedReview(input,inspect){
   return held(draft.kind,originalResult+draft.reason+
    ' The inverse passed strict replay only in the separate offline example. Live rollback remains unverified.',structuralMatch,alternative);
  }catch{return null}
+}
+
+// The RC.91 additions have their own observed profiles. Keep the initial
+// report separate from both a change in inventory and a service correction.
+async function pairedRehearsal(original,inspect){
+ const {rehearseStructure}=await import('./rc91-structural-inverse.mjs');
+ const {adjustedExample}=await import('./rc91-remedies.mjs');
+ const {mergeForecast}=await import('./rc91-merge-forecast.mjs');
+ const {base,modules,change}=original;
+ const before=await replay(original,inspect,'REVIEW','REVIEW');
+ const structure=await rehearseStructure({...original,tx:before},inspect);
+ check(structure);
+ if(structure.outcome==='MISSING_PRIOR'){
+  check(change.includes('sys provision sslo { level nominal }'));
+  return held('FIRST_USE_BLOCKED','This example includes SSLO provisioning. Capture the current provisioning level and verify reversal before changing it. Removing the other objects would leave the provisioning change behind.');
+ }
+ check(structure.structuralMatch&&structure.negativeControls===1);
+ const scope=await mergeForecast(before,base,change,modules);
+ check(scope);
+ const suggestion=adjustedExample(change);
+ let example,reason,receipt=null;
+ if(suggestion){
+  const {default:data}=await import('./rc91-remedy-data.mjs');
+  const binding=data.links[original.proposalSha256];
+  check(binding&&binding===await hash(suggestion.change)&&data.version===version&&data.build===build&&
+   data.profiles.includes(modules)&&data.validationOnly===true&&data.unchanged===true&&data.deploymentEnabled===false);
+  const profile=suggestion.change.startsWith('ltm lsn-pool ')?'cgnat,'+modules:modules;
+  example=await context(profile,modeledBaseline(profile),suggestion.change);
+  receipt=data.finished;
+  reason=suggestion.reason+' Both VEs accepted this different declaration during validation only.'+
+    (example.base!==base?' The rollback example also adds a synthetic CGNAT provisioning level.':'');
+ }else if(scope.missing.length){
+  const other=[...new Set([...scope.missing,...modules.split(',')])].sort().join(',');
+  const synthetic=modeledBaseline(other);
+  if(synthetic!==base){
+   example=await context(other,synthetic,change);
+   reason='This separate example adds modeled provisioning for '+scope.missing.join(', ').toUpperCase()+
+    '. Neither appliance was reconfigured or tested with this synthetic baseline.';
+  }
+ }
+ const basic=()=>held('STRUCTURAL_ONLY',structure.message+' '+actionFor(before),true);
+ if(!example)return basic();
+ const generated=await inspect({mode:1,strict:true,base:example.base,change:example.change,network:'',target:version});
+ if(generated.status!=='PASS'||generated.change_report?.decision==='BLOCK'){
+  check(!suggestion);
+  return basic();
+ }
+ // Check all bindings on the returned report before using its inverse.
+ const strict=await replay(example,async()=>generated,'PASS','PASS');
+ const undo=strict.generated_rollback.script,lines=undo.trimEnd().split('\n');
+ check(lines.length===strict.generated_rollback.command_count&&lines.every(s=>s.startsWith('delete ')));
+ const broken=lines.length===1?'delete ltm node /Common/qa_absent\n':lines.slice(1).join('\n')+'\n';
+ await replay(example,inspect,'PASS','PASS',undo);
+ await replay(example,inspect,'PASS','FAIL',broken);
+ const alternative=Object.freeze({...example,undo,strict:true,negativeControlRejected:true,
+  risk:strict.change_report.decision,recordedAlternativeAt:receipt,...flags});
+ return held(suggestion?'SERVICE_CORRECTION':'OTHER_PROFILE',structure.message+' '+reason+
+  ' Only the separate example passed strict rollback replay. The original change remains blocked.',true,alternative);
+}
+function actionFor(tx){
+ const has=code=>tx.findings.some(f=>f.code===code);
+ if(has('ACCESS_PROFILE_REVIEW'))return 'Test allowed and denied sessions on a provisioned APM sandbox and check policy detachment.';
+ if(has('AFM_ATTACHMENT_REVIEW'))return 'Verify rule order, counters and allowed and denied traffic on an AFM sandbox.';
+ if(has('DNS_SCOPE'))return 'Check pool membership and DNS responses before and after restoration on a provisioned sandbox.';
+ if(tx.changes.some(c=>c.object.startsWith('ltm pool ')))return 'Check active members and the intended backend response.';
+ return 'Verify each module dependency and compare readback before and after rollback in a sandbox.';
 }

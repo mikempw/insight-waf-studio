@@ -664,4 +664,7 @@ dialog::backdrop{background:#06193299;backdrop-filter:blur(3px)}
 #verifyDialog .stackChoices,#verifyDialog .stackSettings{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,165px),1fr));gap:6px 16px}
 #verifyDialog label.stackToggle{display:flex;align-items:center;gap:8px;margin:6px 0;cursor:pointer}
 #verifyDialog label.stackToggle input[type=checkbox]{width:auto;min-width:1em;margin:0;accent-color:var(--teal)}
-#verifyDialog #vStackDrafts,#verifyDialog #vPairDrafts{padding:0 16px 16px;border-left:3px solid var(--teal)}
+#verifyDialog #vRemedyDrafts,#verifyDialog #vStackDrafts,#verifyDialog #vPairDrafts{padding:0 16px 16px;border-left:3px solid var(--teal)}
+
+#verifyDialog #vRemedyDrafts label{min-width:0}
+#verifyDialog #vRemedyDrafts select{min-width:0;width:100%;max-width:100%}

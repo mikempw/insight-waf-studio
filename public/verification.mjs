@@ -103,6 +103,7 @@ export function verification({$,work,api,secured,host,download}){
     $('vReviewDrafts').inert=value;
     $('vPairDrafts').inert=value;
     $('vStackDrafts').inert=value;
+    $('vRemedyDrafts').inert=value;
     for(const id of ['vInspect','vUseLab','vLabProfile','vExample','vTryExample','vTryFix','vGenerate','vKind','vPrefix','vFirst','vSecond','vVip','vFile','vBatch','vMergeFile','vMerge','vFormat','vSample','vRecorded','vLtmTrial','vRun','vClear','verifyClose','vReturn'])$(id).disabled=value;
     $('vIP').disabled=value;format();
     enableSend();
@@ -130,7 +131,8 @@ export function verification({$,work,api,secured,host,download}){
     $('vPendingMerge').hidden=!kind;
     if(!kind)return;
     invalidate();
-    text('vPendingNote',kind==='review'?
+    text('vPendingNote',kind==='comparison'?
+      'Your selection is pending. Choose Check this version offline to replace the draft and verify it.':kind==='review'?
       'Your review edits are pending. Choose Check original or Check alternative to update the editor.':kind==='profile'?
       'The selected profile has not been applied. Choose Use this baseline before verifying.':
       'Your generator edits have not changed the proposal. Choose Generate and verify offline to apply them.');
@@ -712,7 +714,7 @@ export function verification({$,work,api,secured,host,download}){
       loading=true;
       try{
         const mount=await load();
-        mount(root,{pending:()=>pendingMerge('generator'),apply:async(profile,baseline,proposal)=>{
+        mount(root,{pending:()=>pendingMerge(id==='Remedy'?'comparison':'generator'),apply:async(profile,baseline,proposal)=>{
           if(busy||reading||!merging()||!dialog.open)return;
           if((base||commands.value||$('vMerge').value)&&!confirm('Replace the current inputs with this '+subject+' example?'))return;
           useLab(profile,baseline,proposal);
@@ -723,6 +725,10 @@ export function verification({$,work,api,secured,host,download}){
       finally{loading=false}
     };
   }
+  attachBuilder('Remedy',async()=>{
+    const [{mountRemedies},{default:data}]=await Promise.all([import('./rc91-remedies.mjs'),import('./rc91-remedy-data.mjs')]);
+    return mountRemedies.bind(null,data);
+  },'comparison');
   attachBuilder('Pair',async()=>(await import('./rc91-pair-builder.mjs')).mountPairBuilder,'two-module');
   attachBuilder('Stack',async()=>(await import('./rc91-service-builder.mjs')).mountServiceBuilder,'HTTPS service');
   $('vLabBaseline').ontoggle=async()=>{

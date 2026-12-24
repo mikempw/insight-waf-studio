@@ -1,0 +1,137 @@
+// Offline exercise only. A successful delete replay preserves the REVIEW and
+// cannot authorize a change or demonstrate restoration of a running system.
+import {matrixLookup} from './rc88-full-lookup.mjs';
+import {modeledBaseline} from './merge-generator.mjs';
+
+const version='17.5.1.6',build='0.0.25';
+const hash=async text=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',
+ new TextEncoder().encode(text))),v=>v.toString(16).padStart(2,'0')).join('');
+const check=v=>{if(!v)throw Error('Incomplete offline rehearsal')};
+const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+const tiers=[
+ ['ltm virtual','gtm wideip a','gtm wideip aaaa','gtm wideip mx','gtm wideip srv','gtm wideip naptr','gtm wideip cname'],
+ ['ltm rule','ltm policy','gtm link','security firewall policy','apm profile access'],
+ ['gtm pool a','gtm pool aaaa','gtm pool mx','gtm pool srv','gtm pool naptr','gtm pool cname','ltm pool','asm policy','apm policy access-policy','security firewall rule-list'],
+ ['ltm node','ltm profile http','ltm profile dns','ltm profile client-ssl','ltm profile server-ssl','net self','gtm datacenter'],
+ ['apm resource webtop','apm url-filter','ltm lsn-pool','ltm profile analytics','pem policy',
+  'security anti-fraud profile','security dos profile','sys url-db url-category','security log profile'],
+ ['net vlan','ltm monitor https','ltm monitor http','ltm monitor tcp','gtm monitor tcp','gtm monitor http','gtm monitor https'],
+ ['sys application service','cm device-group','auth partition']
+];
+const flags={blocked:true,eligible:false,rollbackVerified:false,nativeVerified:false,deploymentEnabled:false,alternative:null};
+const held=(outcome,message,inverse=null,negativeControls=0)=>Object.freeze({...flags,outcome,message,
+ inverse,negativeControls,structuralMatch:outcome==='STRUCTURAL_ONLY'});
+
+// Preserve complete stanzas, including multiline rules. No customer syntax
+// is interpreted here. Only pinned matrix declarations can reach this parser.
+function stanzas(text){
+ const found=new Map();
+ for(const stanza of text.split(/(?=^[a-z])/gm)){
+  const key=/^(auth partition qa_tenant|[a-z][a-z0-9 -]*(?: \/Common\/[A-Za-z0-9_.-]+)?) \{/.exec(stanza)?.[1];
+  check(key&&stanza.endsWith('}\n')&&!found.has(key));
+  found.set(key,stanza);
+ }
+ check([...found.values()].join('')===text);
+ return found;
+}
+function validReport(tx,scope,status,rollback=null){
+ const {baselineSha256,proposalSha256}=scope;
+ const r=tx.change_report,c=tx.coverage,s=r.sha256;
+ check(tx.mode==='merge'&&tx.strict===true&&tx.target_version===version&&tx.native_verified===false&&
+  tx.network_objects===0&&!tx.error&&tx.status===status&&tx.forward_status==='REVIEW'&&
+  r.schema==='bigip-offline/change-review-v1'&&r.strict===true&&r.target===version&&r.mode==='merge'&&
+  r.status===status&&r.forward_status==='REVIEW'&&r.decision==='BLOCK'&&
+  s.baseline===baselineSha256&&s.proposal===proposalSha256&&s.rollback===rollback&&s.network===null&&
+  tx.findings.length===tx.finding_count&&r.finding_count===tx.finding_count&&
+  tx.findings.some(f=>f.code==='ROLLBACK_REQUIRED'&&f.source==='rollback')&&
+  c.truncated===false&&c.scope==='change_and_dependencies'&&r.coverage_gaps===c.gap_count&&
+  c.gap_count===c.gaps.length&&c.gap_count>0&&
+  tx.generated_rollback.status==='NOT_RUN'&&r.rollback.generated==='NOT_RUN'&&!tx.generated_rollback.script&&
+  tx.manual_rollback.status===(rollback?status:'NOT_REQUESTED')&&r.rollback.manual===tx.manual_rollback.status);
+ for(const gate of [tx.rollback_gate,r.rollback.gate])
+  check(gate.required===true&&gate.verified===false&&gate.status==='BLOCKED'&&gate.source===(rollback?'supplied':'generated'));
+}
+async function known({base,change,modules,version:v=version,build:b=build}){
+ check(v===version&&b===build&&['asm,ltm','apm,ltm'].includes(modules)&&base===modeledBaseline(modules)&&
+  typeof change==='string'&&change.length>0&&change.length<=32768&&!change.includes('@EPHEMERAL@'));
+ const scope={modules,version,build,baselineSha256:await hash(base),proposalSha256:await hash(change)};
+ const record=matrixLookup(scope);
+ check(record?.exact&&record.native==='ACCEPTED'&&record.strict==='REVIEW'&&!record.template&&!record.rollback);
+ return {scope,record};
+}
+function plan({base,change,tx},{scope,record}){
+ validReport(tx,scope,'REVIEW');
+ check(tx.findings.every(f=>f.level==='REVIEW')&&same(record.warnings,[...new Set(tx.findings.map(f=>f.code))]));
+ const state=stanzas(base),objects=stanzas(change);
+ const names=[...objects.keys()];
+ if(names.some(name=>['sys ntp','sys provision sslo','analytics global-settings','sys url-db download-schedule urldb'].includes(name)))
+  return {missing:true};
+ const r=tx.change_report,ordered=[];
+ check(names.length>0&&names.length<=64&&tx.baseline_objects===state.size&&tx.result_objects===state.size+objects.size&&
+  r.baseline_objects===state.size&&r.net_changes===objects.size);
+ for(const list of [tx.changes,r.changes]){
+  check(list.length===names.length&&list.every(c=>c.action==='create'&&objects.has(c.object))&&
+   new Set(list.map(c=>c.object)).size===names.length);
+ }
+ for(const name of names){
+  const kind=name==='auth partition qa_tenant'?'auth partition':
+   /^([a-z0-9 -]+) \/Common\/[a-zA-Z0-9_.-]+$/.exec(name)?.[1];
+  const rank=tiers.findIndex(t=>t.includes(kind));
+  check(rank>=0&&!state.has(name));
+  ordered.push({rank,name});
+  state.set(name,objects.get(name));
+ }
+ const lines=ordered.sort((a,b)=>a.rank-b.rank).map(({name})=>'delete '+name);
+ return {scope,state,lines,undo:lines.join('\n')};
+}
+
+// The candidate belongs only to the lab exercise. A missing prior value,
+// template, edited input or unknown type never produces a command.
+export async function structuralCandidate(input){
+ try{
+  const snapshot=structuredClone(input);
+  const result=plan(snapshot,await known(snapshot));
+  return same(input,snapshot)?result.undo??null:null;
+ }catch{return null}
+}
+
+export async function rehearseStructure(input,inspect){
+ try{
+  const {base,change,modules}=input;
+  check(typeof inspect==='function');
+  const binding=await known({...input,base,change,modules});
+  const run=async undo=>structuredClone(await inspect({base,change,network:'',strict:true,
+   mode:undo?9:1,target:undo?version+'\n'+undo:version}));
+  const tx=input.tx?structuredClone(input.tx):await run();
+  const {scope,state,lines,undo,missing}=plan({base,change,tx},binding);
+  if(missing)return held('MISSING_PRIOR','The lab baseline lacks the original setting. Capture its effective value before rehearsing rollback.');
+  const inverse=await hash(undo);
+  const verify=async (script,status,digest)=>{
+   const report=await run(script);
+   validReport(report,scope,status,digest);
+   check(same(report.changes,tx.changes)&&same(report.change_report.changes,tx.change_report.changes));
+   const m=report.manual_rollback;
+   const expected=script.split('\n');
+   check(m.coverage.truncated===false&&m.steps.length===expected.length&&
+    m.steps.every((s,i)=>s.step===i+1&&s.line===i+1&&s.action==='delete'&&expected[i]==='delete '+s.object&&
+     s.status===(status==='FAIL'&&lines.length===1?'FAILED':'STAGED'))&&
+    report.change_report.rollback.residual_count===m.residual_objects.length);
+   return {m,report};
+  };
+  const {m,report}=await verify(undo,'REVIEW',inverse);
+  check(m.matches_baseline===true&&!m.residual_objects.length&&m.coverage.in_scope===lines.length&&
+   m.coverage.gap_count===tx.coverage.gap_count&&report.findings.some(f=>f.phase==='rollback'&&
+    ['STRICT_COVERAGE','UNDO_STRUCTURE_ONLY'].includes(f.code)));
+  for(const [i,s] of m.steps.entries()){
+   check(s.action==='delete'&&s.status==='STAGED'&&lines[i]==='delete '+s.object&&state.delete(s.object));
+  }
+  check([...state.values()].join('')===base);
+  const omitted=lines.at(-1).slice(7);
+  const broken=lines.length===1?undo+'_missing':lines.slice(0,-1).join('\n');
+  const bad=await verify(broken,'FAIL',await hash(broken));
+  check(bad.m.matches_baseline===false&&same(bad.m.residual_objects,[omitted])&&
+   bad.report.findings.some(f=>f.code==='ROLLBACK_INCOMPLETE'&&f.level==='FAIL'));
+  check(input.base===base&&input.change===change&&input.modules===modules&&(!input.tx||same(tx,input.tx)));
+  return held('STRUCTURAL_ONLY','Deleting the modeled objects restored the synthetic baseline. An incomplete inverse failed as expected. Strict coverage remains incomplete and live rollback is unverified.',inverse,1);
+ }catch{return null}
+}

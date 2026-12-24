@@ -2,9 +2,13 @@
 
 This build is for local configuration preparation and review on a trusted workstation. It has no HTTP API, device connector service, Git service, credential store or deployment endpoint. It serves only the bundled editor and verification assets over IPv4 loopback. It does not contact a BIG-IP, including during a dry run.
 
+## Compare a service correction
+
+Choose **Configuration merge** and **Compare a lab example with a correction**. Choose a lab profile and check the original, suggested change and rejected example separately. Use **Rehearse rollback offline** to exercise the original review. Studio keeps the original blocked even if a different version passes. See the [paired results and rehearsal limits](RC91-REHEARSAL.md).
+
 ## RC.91 multi-module examples
 
-Use `Studio-Offline-RC91-transport.mjs` for the [paired transport checks](RC91-TRANSPORT.md). The multi-module source bundle has SHA-256 `351b29fe3c41ef8a0ee347bf714202e99dead7d47880419d616f51f0a03cbbe6`. In configuration dry run, choose **Configuration merge**. Use **Build a two-module example** to check two declarations together or **Build an HTTPS service with policies** to test references on one virtual server. A missing dependency variation demonstrates the failure and a corrected draft. Both use synthetic baselines. A modeled module selection cannot provision a device.
+Use `Studio-Offline-RC91-rehearsal.mjs` for the [paired transport checks](RC91-TRANSPORT.md). The multi-module source bundle has SHA-256 `1aa237a66ac0aaf883c22925977fb5e3c6c4276e95607b097fe867fc18328567`. In configuration dry run, choose **Configuration merge**. Use **Build a two-module example** to check two declarations together or **Build an HTTPS service with policies** to test references on one virtual server. A missing dependency variation demonstrates the failure and a corrected draft. Both use synthetic baselines. A modeled module selection cannot provision a device.
 
 For a protocol mismatch, choose **Compare TCP and UDP**, then generate a UDP listener with a TCP profile. Use **Use TCP and verify offline** to compare the corrected version. This action changes the transport. Keep UDP if your service needs datagrams and choose compatible profiles instead.
 
@@ -19,7 +23,7 @@ Open change verification and select **Try LTM validation**. The example shows an
 Use Node.js 24. The standalone file needs no npm installation, registry access, Docker, WSL, administrative privileges or appliance credentials. Check its SHA-256 against the digest from a trusted build. Start it from a terminal.
 
 ~~~sh
-node Studio-Offline-RC91-transport.mjs
+node Studio-Offline-RC91-rehearsal.mjs
 ~~~
 
 Open [Studio Offline](http://127.0.0.1:8081/). Leave the terminal open. Stop it with Ctrl+C. To use another port, pass the number as the last argument. Keep the same browser profile, host and port for browser-saved drafts. The connected Studio installation is separate. Its sessions and data do not migrate automatically.
