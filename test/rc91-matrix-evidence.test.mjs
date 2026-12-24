@@ -49,7 +49,7 @@ test('verify every recorded result, changed diagnostics, warning and baseline bi
       assert.deepEqual([ref.strict,ref.warnings],update);
       assert.notDeepEqual([historical.strict,historical.warnings],update);
       assert.equal(ref.strict,'FAIL');
-      assert.equal(native,'MCPD_REJECTED');
+      assert.equal(native,update[1].some(code=>['MEMBER_CONNECTION_LIMIT','NODE_CONNECTION_LIMIT'].includes(code))?'INPUT_REJECTED':'MCPD_REJECTED');
      }else assert.deepEqual(ref,historical);
     }else assert.equal(update,undefined);
     assert.equal(ref.exact,!ref.template&&!native.endsWith('_WARNING'));
@@ -84,8 +84,8 @@ test('verify every recorded result, changed diagnostics, warning and baseline bi
  }
  assert.equal(checked,4202);
  assert.equal(unique.size,2101);
- assert.equal(tightened,140);
- assert.equal(archivedUpdates,12);
+ assert.equal(tightened,164);
+ assert.equal(archivedUpdates,24);
  assert.equal(udpTlsReview,2);
 });
 
@@ -99,7 +99,14 @@ test('publication refuses any unreviewed strict change or release of rollback',(
  checkStrict('constraints',7,'PASS',observed,reject);
  checkStrict('transport',1,'REVIEW',observed,reject);
  checkStrict('transport',91,'PASS',accept,review);
+ const limit={...reject,findings:[{level:'FAIL',code:'MEMBER_CONNECTION_LIMIT'},reject.findings[1]]};
+ checkStrict(3,4,'REVIEW',[1,'INPUT_REJECTED'],limit);
  for(const args of [
+  [3,5,'REVIEW',[1,'INPUT_REJECTED'],limit],
+  [4,20,'REVIEW',[1,'INPUT_REJECTED'],limit],
+  [3,4,'PASS',[1,'INPUT_REJECTED'],limit],
+  [3,4,'REVIEW',[1,'INPUT_REJECTED'],reject],
+  [3,4,'REVIEW',[1,'INPUT_REJECTED','00000000'],limit],
   ['constraints',7,'PASS',accept,reject],
   ['constraints',1,'PASS',observed,reject],
   ['transport',2,'PASS',observed,reject],

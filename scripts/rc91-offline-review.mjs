@@ -6,7 +6,7 @@ import {closeSync,constants as C,openSync,readFileSync} from 'node:fs';
 import {sha} from '../lib/rc88-saved-config.mjs';
 import {priorityDigests} from '../lib/pool-priority-adapter.mjs';
 const check=ok=>{if(!ok)throw Error('Offline review unavailable')};
-const engine='1e24f350a2d54638443df53a14a90e7d28ceb901621b38a39e4d32d658f78f38';
+const engine='9c39b401fb3b6cd6e2bde9ce314f0ea0c8f02c62d9647715cca16b936541297e';
 const base=`ltm node /Common/qa_backend_a { address 198.18.78.4 }
 ltm node /Common/qa_backend_b { address 198.18.78.5 }
 ltm pool /Common/qa_origin {

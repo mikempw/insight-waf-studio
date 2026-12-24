@@ -28,7 +28,9 @@ const pins={
  contexts:'6f29b7e3c8a5374aaf2889d213f705edcee1bb93ee120c248ec74a54d63c29d6',
  listeners:'e45cafdf5da40f1f5fef9c5f012ed3bd877c353d2daeb828f3db31c5051c5e03',
  explicit:'13b4f58c2830efc404340bc6b14c305406b526bd93c9e6b52a222b307b715761',
- selection:'3612c3695c51eb9b9e82dfcd2fa6170a5510a3a2a6440698dcaf7f989668fc35'
+ selection:'3612c3695c51eb9b9e82dfcd2fa6170a5510a3a2a6440698dcaf7f989668fc35',
+ tiers:'09d74e83f7b462d43587d9cf232d007e6c46efda1dc6f520c981188ea251c295',
+ weights:'370902fd825d1a55a77dbb447c10278318e0541055300f382f1197f5aa08d83f'
 };
 export async function extendedIndex(native=false){
  const worker=read('public/offline-worker.js');
