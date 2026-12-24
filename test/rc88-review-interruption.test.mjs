@@ -14,7 +14,7 @@ import {replanFixture} from './rc88-review-replan.mjs';
 import {cases86} from './rc86-cases.mjs';
 
 const hash=x=>createHash('sha256').update(x).digest('hex');
-const bytes=readFileSync(new URL('../public/offline-worker.js',import.meta.url));
+const bytes=readFileSync(new URL('./recorded-rc88/offline-worker.js',import.meta.url));
 assert.equal(hash(bytes),snapshot.engine);
 const worker={TextEncoder,TextDecoder,atob,postMessage:r=>worker.result=r};
 runInNewContext(bytes.toString(),worker);

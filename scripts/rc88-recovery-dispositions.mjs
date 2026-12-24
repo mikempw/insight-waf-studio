@@ -101,7 +101,7 @@ export async function recoveryDispositions(){
  // checks the attended receipts against the preceding paired run.
  const audit=await validate(7);
  check(audit.checks===2706);
- const src=workerBytes(),native=read('public/rc88-native-worker.js');
+ const src=workerBytes(),native=read('test/recorded-rc88/rc88-native-worker.js');
  const plan=JSON.parse(read('test/rc88-native-forecast.json'));
  check(hash(src)===archive.engine&&hash(native)===plan.worker);
  const inspect=runner(src),predict=runner(native);

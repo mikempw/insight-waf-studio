@@ -14,8 +14,8 @@ import snapshot from '../public/qualification-data.mjs';
 import {boundMergeRecovery} from '../public/rollback-evidence.mjs';
 
 const hash=bytes=>createHash('sha256').update(bytes).digest('hex');
-const binary=fileURLToPath(new URL('../offline/bin/linux-x86_64/bigip-offline',import.meta.url));
-const worker=readFileSync(new URL('../public/offline-worker.js',import.meta.url),'utf8').replaceAll('\r\n','\n');
+const binary=fileURLToPath(new URL('../offline/bin/rc88/bigip-offline',import.meta.url));
+const worker=readFileSync(new URL('../test/recorded-rc88/offline-worker.js',import.meta.url),'utf8').replaceAll('\r\n','\n');
 const manualFailure='delete ltm node /Common/qa_rc88_missing_dependency\n';
 export function decision(r){
  assert.equal(r.mode,'merge');
@@ -166,7 +166,7 @@ export async function evaluate({audit=false}={}){
    assert.equal(remaining.size,0);
    assert.equal(new Set(rows).size,1409);
    assert.equal(cases.length,1409);
-   assert.equal(hash(readFileSync(new URL('../public/offline-worker.js',import.meta.url),'utf8').replaceAll('\r\n','\n')),snapshot.engine);
+   assert.equal(hash(readFileSync(new URL('../test/recorded-rc88/offline-worker.js',import.meta.url),'utf8').replaceAll('\r\n','\n')),snapshot.engine);
    return summarizeAudit(cases,excluded,engine);
   }
   assert.equal(new Set(rows).size,1066);

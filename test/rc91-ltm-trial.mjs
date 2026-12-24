@@ -12,7 +12,7 @@ const hash=x=>createHash('sha256').update(x).digest('hex');
 const quote=x=>"'"+x.replaceAll("'","'\\''")+"'";
 export function replayLtm(){
  const bin='offline/bin/linux-x86_64/bigip-offline';
- assert.equal(hash(readFileSync(bin)),'873d0801429a2b4c67d701a2c04ffe11d37905d93b11af099f69d6b9842cf4d7');
+ assert.equal(hash(readFileSync(bin)),'767f45d25f533c1065f99e6509c076959bc23cfab71df2ea4881e0c1095273e0');
  for(const row of [...ltmBatches().rows,...correctedBatches().rows]){
   const job={operation:'verify',mode:'transaction',strict:true,target:'17.5.1.6',
    base:'sys global-settings { hostname lab.example.invalid }\n',

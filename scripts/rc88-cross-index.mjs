@@ -14,7 +14,7 @@ const modules=['asm,ltm','apm,ltm'];
 const target=new URL('../public/rc88-paired-data.mjs',import.meta.url);
 export async function compilePair(receipt){
  const {started,finished,evidence,profiles,predictions,reports}=receipt;
- const engine=hash(readFileSync('offline/bin/linux-x86_64/bigip-offline'));
+ const engine=hash(readFileSync('offline/bin/rc88/bigip-offline'));
  const src=workerBytes(),worker=hash(src),proposals=inputs();
  assert.ok(Number.isSafeInteger(started)&&Number.isSafeInteger(finished)&&started>0&&finished>started&&finished-started<=1800000);
  assert.match(evidence,/^[0-9a-f]{64}$/);

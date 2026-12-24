@@ -4,3 +4,6 @@
 *.rs text eol=lf
 *.tcl text eol=lf
 replay/src/violations.txt text eol=lf
+test/recorded-rc88/*.js text eol=lf
+public/offline-worker.js text eol=lf
+public/rc88-native-worker.js text eol=lf

@@ -17,7 +17,7 @@ const hash=text=>createHash('sha256').update(text).digest('hex');
 const report=await reviewBindings();
 const held=report.rows.filter(c=>!c.syntheticControl);
 assert.equal(held.length,6);
-const bytes=readFileSync(new URL('../public/offline-worker.js',import.meta.url));
+const bytes=readFileSync(new URL('./recorded-rc88/offline-worker.js',import.meta.url));
 assert.equal(hash(bytes),report.worker);
 const worker={TextEncoder,TextDecoder,atob,postMessage:r=>worker.result=r};
 runInNewContext(bytes.toString(),worker);

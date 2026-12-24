@@ -14,7 +14,7 @@ const keys=['rc88-cross-asm','rc88-cross-apm'];
 const modules=['asm,ltm','apm,ltm'];
 export const inputs=()=>selectCases(keys[0]);
 export const inputDigest=()=>hash(JSON.stringify(inputs().map(r=>r.sha256)));
-export const workerBytes=()=>readFileSync('public/offline-worker.js','utf8').replaceAll('\r\n','\n');
+export const workerBytes=()=>readFileSync('test/recorded-rc88/offline-worker.js','utf8').replaceAll('\r\n','\n');
 export async function forecasts(cases=inputs()){
  const src=workerBytes(),worker={TextDecoder,TextEncoder,atob,postMessage:r=>worker.result=r};
  runInNewContext(src,worker);

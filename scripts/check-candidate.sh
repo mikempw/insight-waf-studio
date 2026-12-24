@@ -35,6 +35,8 @@ for pass in first second; do
 done
 diff -u "$work/first-sums" "$work/second-sums"
 cat "$work/first-sums"
+# Build the separate historical CLI from the pinned pre-fix revision.
+GIT_DIR="$(git rev-parse --absolute-git-dir)" bash "$work/first/scripts/build-recorded-cli.sh"
 cd "$work/first"
 install -Dm755 offline/target/release/bigip-offline offline/bin/linux-x86_64/bigip-offline
 cargo build --locked --offline --release --manifest-path offline/Cargo.toml --example asm_lab_recovery

@@ -79,9 +79,9 @@ test('strict bundled browser verifier blocks the exact bad inputs and restores e
 });
 
 test('native strict predictions run before the live adapter and include engine identity',
- {skip:process.platform!=='linux'||process.arch!=='x64'||!existsSync('offline/bin/linux-x86_64/bigip-offline')},()=>{
+ {skip:process.platform!=='linux'||process.arch!=='x64'||!existsSync('offline/bin/rc88/bigip-offline')},()=>{
  const {engine,forecasts}=modelPredictions();
- assert.equal(engine,sha(readFileSync('offline/bin/linux-x86_64/bigip-offline')));
+ assert.equal(engine,sha(readFileSync('offline/bin/rc88/bigip-offline')));
  assert.deepEqual(forecasts,expectedPredictions().map(r=>r.rows.map(({sha256,status})=>({
   sha256,forward:status==='ACCEPTED'?'PASS':'FAIL',offlineInverse:status==='ACCEPTED'
  }))));

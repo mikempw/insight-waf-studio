@@ -48,7 +48,7 @@ export async function serviceRemovalAudit(){
   assert.equal(hash(bytes),pin,'Reconcile archived procedure before rerunning this comparison');
  }
  const bindings=await reviewBindings(),lab=await fixtures(),cases=[];
- const bytes=readFileSync(new URL('../public/offline-worker.js',import.meta.url));
+ const bytes=readFileSync(new URL('../test/recorded-rc88/offline-worker.js',import.meta.url));
  assert.equal(hash(bytes),bindings.worker);
  const ctx={TextEncoder,TextDecoder,atob,postMessage:r=>ctx.result=r};
  runInNewContext(bytes.toString(),ctx);

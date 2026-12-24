@@ -16,7 +16,8 @@ import {reviewReplay} from './rc88-review-replay.mjs';
 import {decision} from './rc88-ve-parity.mjs';
 
 const hash=x=>createHash('sha256').update(x).digest('hex');
-const engine='873d0801429a2b4c67d701a2c04ffe11d37905d93b11af099f69d6b9842cf4d7';
+const currentWorker='53cbb996abd7ece301ea146e92e27a7aabe4353fff734bdbf231a5945d99b398';
+const engine='767f45d25f533c1065f99e6509c076959bc23cfab71df2ea4881e0c1095273e0';
 
 // Preserve every byte of each top-level stanza, including multiline rules.
 // Reject unrecognized shapes, aliases, duplicates and unexpected operations.
@@ -84,7 +85,7 @@ export async function inverseAudit(){
  try{await refresh(db,undefined,(id,text)=>inputs.set(id,text))}finally{db.close()}
  const root=mkdtempSync(join(tmpdir(),'studio-review-inverse-'));
  try{
-  const compare=targets(root,review.worker);
+  const compare=targets(root,currentWorker);
   const cases=[];
   for(const row of review.cases){
    const id=[row.version,row.build,row.modules,row.proposalSha256].join('/');
@@ -129,7 +130,7 @@ export async function inverseAudit(){
    cases.push({...result,inverse:hash(undo),outcome:'STRUCTURAL_ONLY',
     omissions:commands.length===1?0:commands.length,wrongTarget:commands.length===1});
   }
-  return {engine,worker:review.worker,version:review.version,build:review.build,status:'HOLD',
+  return {engine,worker:currentWorker,historicalWorker:review.worker,version:review.version,build:review.build,status:'HOLD',
    deploymentEnabled:false,rollbackVerified:false,freshDeviceEvidence:false,
    limitations:['Both builds share the Rust model. Byte equality covers the synthetic stanza reconstruction only.',
     'No effective defaults, secrets, service state or appliance restoration were verified.'],

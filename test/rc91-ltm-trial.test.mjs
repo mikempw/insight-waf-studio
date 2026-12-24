@@ -121,3 +121,50 @@ test('truncated, reordered and unknown VE results cannot produce a clean report'
   lines.with(1,'REJECTED original-1-forward MCPD_01020036_3_MONITOR_MISSING')])assert.throws(()=>parse(broken));
  assert.deepEqual(parse(lines.with(2,'REJECTED original-1-combined MCPD_01020036_3_MONITOR_MISSING')),['original-1-combined']);
 });
+
+test('direct Rust and WASM reports reproduce the monitor decisions without Studio guards',async()=>{
+ const ctx={TextEncoder,TextDecoder,atob,postMessage:r=>ctx.result=r};
+ const worker=readFileSync('public/offline-worker.js','utf8').replaceAll('\r\n','\n');
+ assert.equal(sha(worker),'53cbb996abd7ece301ea146e92e27a7aabe4353fff734bdbf231a5945d99b398');
+ runInNewContext(worker,ctx);
+ const base='sys global-settings { hostname lab.example.invalid }\n',target='17.5.1.6';
+ const native=process.platform==='linux'&&process.arch==='x64';
+ const counts={};
+ const check=async(change,rollback)=>{
+  const job={operation:'verify',mode:'transaction',strict:true,target,base,change,rollback};
+  ctx.result=null;
+  await ctx.onmessage({data:{mode:rollback?8:7,strict:true,network:'',base,change,
+   target:rollback?target+'\n'+rollback:target}});
+  const tx=structuredClone(ctx.result);
+  if(native){
+   const cli=spawnSync('offline/bin/linux-x86_64/bigip-offline',['review','-'],
+    {input:JSON.stringify(job),timeout:5000,env:{}});
+   assert.equal(cli.status,{PASS:0,FAIL:1,REVIEW:2}[tx.status]);
+   assert.deepEqual(JSON.parse(cli.stdout),tx);
+  }
+  return tx;
+ };
+ for(const {id,commands} of vectors()){
+  const tx=await check(commands.join('\n'));
+  const rejected=live.rejected[0].includes(id);
+  assert.equal(live.rejected[1].includes(id),rejected);
+  const found=tx.findings.find(f=>f.code==='HTTPS_MONITOR_BATCH_RECOVERY');
+  assert.equal(!!found,rejected,id);
+  assert.equal(tx.status==='FAIL',rejected,id);
+  counts[tx.status]=(counts[tx.status]??0)+1;
+  if(rejected){
+   assert.equal(found.f5_reference.message_id,'01020036');
+   assert.equal(tx.rollback_gate.verified,false);
+   assert.equal(tx.change_report.decision,'BLOCK');
+  }
+ }
+ assert.deepEqual(counts,{REVIEW:58,FAIL:9,PASS:12});
+ const [add,del]=vectors().find(r=>r.id==='alternative-1-monitor').commands;
+ const separate=await check(add,del);
+ assert.equal(separate.rollback_gate.verified,true);
+ const bad=await check(add,[del,add,del].join('\n'));
+ assert.equal(bad.manual_rollback.matches_baseline,true);
+ assert.equal(bad.rollback_gate.verified,false);
+ assert.equal(bad.status,'FAIL');
+ assert.ok(bad.findings.some(f=>f.phase==='rollback'&&f.code==='HTTPS_MONITOR_BATCH_RECOVERY'));
+});
