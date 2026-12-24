@@ -199,6 +199,20 @@ fn val<'a>(o: &Obj<'a>, k: &str) -> Option<&'a str> {
     o.fields.get(k)?.val()
 }
 pub fn check(state: &Db, changed: &Set<String>, removed: &Set<String>, all: bool, release: Option<[u32; 4]>) -> Results {
+    check_with_firewall(state, changed, removed, all, release, state)
+}
+
+// A command-local check inspects only the edited object. Its firewall
+// references must still resolve against the graph at that step, including
+// dependencies that remain unchanged during a manual rollback.
+pub(crate) fn check_with_firewall(
+    state: &Db,
+    changed: &Set<String>,
+    removed: &Set<String>,
+    all: bool,
+    release: Option<[u32; 4]>,
+    firewall: &Db,
+) -> Results {
     let mut r = Results {
         issues: vec![],
         total: 0,
@@ -543,8 +557,8 @@ pub fn check(state: &Db, changed: &Set<String>, removed: &Set<String>, all: bool
                 "fw-enforced-policy" | "fw-staged-policy"
                     if edited && virtual_ && release == Some([17, 5, 1, 6]) && absolute(v) =>
                 {
-                    if state.contains_key(&format!("security firewall policy {v}")) {
-                        if crate::firewall::attachment(o, v, state, release) {
+                    if firewall.contains_key(&format!("security firewall policy {v}")) {
+                        if crate::firewall::attachment(o, v, firewall, release) {
                             continue;
                         }
                         issue!(f, "AFM_ATTACHMENT_REVIEW", "The AFM policy is present. Verify listener attachment, rule ordering and enforcement on the target.", false)

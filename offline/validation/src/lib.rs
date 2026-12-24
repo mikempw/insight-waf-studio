@@ -2,6 +2,7 @@
 use serde_json::{json, Value};
 mod compatibility;
 mod deferred;
+mod firewall;
 mod negative;
 mod paired;
 mod positive;
@@ -48,6 +49,7 @@ pub fn predict(base: &str, change: &str) -> Option<Value> {
           .or_else(||compatibility::listener(base,change,&codes))
           .or_else(||compatibility::property(base,change))
           .or_else(||deferred::classify(base,change))
+          .or_else(||firewall::classify(&tx,base,change,&codes))
           .or_else(||waf::classify(&tx,base,change,&codes))
           .or_else(||routing::classify(&tx,base,change,&codes))
           .or_else(||negative::classify(&tx,change))

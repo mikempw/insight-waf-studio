@@ -33,6 +33,16 @@ printf '%s' "$candidate"`],{encoding:'utf8',env:{PATH:'/usr/bin:/bin',current:ra
  for(const changed of [asm.replace('errors 2','errors 3'),asm.replace('weekly','daily'),asm+'sys ntp { }\n'])
   assert.equal(run(changed,'asm,ltm',filter).stdout,'UNCLASSIFIED');
  assert.equal(run(asm,'asm,ltm',filter,asm+'changed').status,96);
+ const third=asm.replace('errors 2','errors 3');
+ const thirdPin='e0d8d2ace0c3a11e63323a17e8b15e037081339579382899551dddfe03e6d49e';
+ const pinned=filter.replace(thirdPin,sha(sha(third)+'\n'));
+ assert.equal(run(third,'asm,ltm',pinned).stdout,sha(settings));
+ assert.equal(run(third,'apm,ltm',pinned).stdout,'UNCLASSIFIED');
+ assert.equal(run(third,'asm,ltm',pinned,asm).status,96);
+ for(const changed of [third.replace('errors 3','errors 4'),third.replace('weekly','daily'),third+'sys ntp { }\n'])
+  assert.equal(run(changed,'asm,ltm',pinned).stdout,'UNCLASSIFIED');
+ for(const malformed of [asm,third.replace('failure','success'),third.replace('errors 3','errors 3\n    errors 3')])
+  assert.equal(run(malformed,'asm,ltm',program.replace(thirdPin,sha(sha(malformed)+'\n'))).status,95);
  assert.equal(run().stdout,sha(settings));
  assert.equal(run(listing,'apm,ltm',program).stdout,'UNCLASSIFIED');
  assert.equal(run(listing,'asm,ltm').stdout,'UNCLASSIFIED');

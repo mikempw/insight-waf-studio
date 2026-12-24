@@ -1,5 +1,5 @@
 //! Declaration-only AFM subset. No inference about packet disposition.
-use super::{POLICY, RULES};
+use super::{ADDRESSES, POLICY, RULES};
 use crate::parser::{Db, Field, Obj};
 
 fn identifier(s: &str) -> bool {
@@ -118,6 +118,17 @@ pub(crate) fn still_referenced(kind: &str, name: &str, state: &Db) -> bool {
                 && ["fw-enforced-policy", "fw-staged-policy"]
                     .iter()
                     .any(|k| o.fields.get(k).and_then(Field::val) == Some(name))
+        }),
+        ADDRESSES => state.values().any(|o| {
+            matches!(o.kind.as_str(), POLICY | RULES) && o.fields.get("<body>").is_some_and(|body| {
+                fn mentions(tokens: &[crate::parser::Tok], name: &str) -> bool {
+                    tokens.iter().any(|t| match &t.group {
+                        Some(list) => mentions(list, name),
+                        None => t.word.trim_matches('"') == name,
+                    })
+                }
+                mentions(&body.args, name)
+            })
         }),
         RULES => state.values().any(|o| {
             o.kind == POLICY

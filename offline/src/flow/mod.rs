@@ -1,5 +1,6 @@
 // Pure, read-only simulation on the exact graph used by the verifier.
 // No sockets, DNS, Tcl, packet replay or modeled health checks.
+mod firewall;
 mod listener;
 mod policy;
 pub(crate) use policy::literal_condition;
@@ -57,6 +58,7 @@ pub(super) struct Request {
     dst: IpAddr,
     rd: u16,
     port: u16,
+    source_port: Option<u16>,
     protocol: String,
     hostname: String,
     uri: String,
@@ -74,15 +76,22 @@ impl Request {
         if map.keys().any(|k| {
             !matches!(
                 k.as_str(),
-                "source" | "destination" | "port" | "protocol" | "hostname" | "uri" | "vlan"
+                "source"
+                    | "source_port"
+                    | "destination"
+                    | "port"
+                    | "protocol"
+                    | "hostname"
+                    | "uri"
+                    | "vlan"
             )
         }) {
-            return Err("Unknown flow field. Use source, destination, port, protocol, hostname, uri and vlan.");
+            return Err("Unknown flow field. Use source, source_port, destination, port, protocol, hostname, uri and vlan.");
         }
         let string = |k: &str| {
             map.get(k).map_or(Ok(""), |s| {
                 s.as_str()
-                    .ok_or("Flow values other than port must be strings.")
+                    .ok_or("Flow values other than ports must be strings.")
             })
         };
         let address = |s: &str| {
@@ -108,6 +117,15 @@ impl Request {
             .as_u64()
             .filter(|p| (1..=65535).contains(p))
             .ok_or("Enter an integer destination port from 1 to 65535.")? as u16;
+        let source_port = map
+            .get("source_port")
+            .map(|v| {
+                v.as_u64()
+                    .filter(|p| (1..=65535).contains(p))
+                    .map(|p| p as u16)
+                    .ok_or("Enter an integer source port from 1 to 65535 or omit it.")
+            })
+            .transpose()?;
         let protocol = string("protocol")?.to_ascii_lowercase();
         if !matches!(protocol.as_str(), "tcp" | "udp" | "sctp") {
             return Err("Choose TCP, UDP or SCTP.");
@@ -149,6 +167,7 @@ impl Request {
             dst,
             rd,
             port,
+            source_port,
             protocol,
             hostname,
             uri,
@@ -381,6 +400,9 @@ fn trace_with<'a, 'b: 'a>(
         r["outcome"] = json!("REJECT");
         return r;
     }
+    if !firewall::allows_path(db, v, q, &mut r) {
+        return r;
+    }
     translation(db, v, &mut r, standalone);
     if let Some(kind) = ["ip-forward", "l2-forward", "dhcp-relay"]
         .iter()
@@ -432,6 +454,7 @@ const STEPS: &[&str] = &[
     "mode",
     "profiles",
     "irules",
+    "firewall",
     "policy",
     "waf",
     "rule",
@@ -490,6 +513,9 @@ pub(super) fn attach(
     let mut result = json!({"status":status,"review":review,"changed_fields":changes,"pool_changed":pool_changed,"before":before,"after":after,
         "request":{"source":q.src,"destination":q.dst,"route_domain":q.rd,"port":q.port,"protocol":q.protocol,"vlan":q.vlan,"hostname":q.hostname,"path":q.uri.split('?').next(),"query_supplied":q.uri.contains('?')},
         "scope":"Configured new-connection path only. No packets sent. Live health, persistence records, TLS, iRules, and individual member selection are not simulated."});
+    if let Some(port) = q.source_port {
+        result["request"]["source_port"] = json!(port);
+    }
     if let Some(back) = restored {
         let matches = diff(&result["before"], &back).is_empty()
             && result["before"]["warnings"] == back["warnings"]

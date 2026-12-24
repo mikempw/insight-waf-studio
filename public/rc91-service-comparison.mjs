@@ -1,3 +1,4 @@
+import {firewallAlternative} from './rc91-firewall-alternatives.mjs';
 import {wafAlternative} from './rc91-waf-alternatives.mjs';
 import {routingAlternative} from './rc91-routing-builder.mjs';
 import {tierAlternative,tierDraftForText} from './rc91-priority-builder.mjs';
@@ -60,7 +61,7 @@ async function compare(base,proposal,profile,capacity){
   const row=capacity?tierDraftForText(proposal):null;
   if(capacity&&(!row||(!row.id.startsWith('all-')&&row.group!=='minimum')))return null;
   examples??=corrections();
-  const pair=examples.get(proposal)??minimalComparison(proposal)??selectionAlternative(proposal)??tierAlternative(proposal)??routingAlternative(proposal)??wafAlternative(proposal);
+  const pair=examples.get(proposal)??minimalComparison(proposal)??selectionAlternative(proposal)??tierAlternative(proposal)??routingAlternative(proposal)??wafAlternative(proposal)??firewallAlternative(proposal);
   if(!pair)return null;
   const [advice,text]=pair;
   const [original,sha256]=await Promise.all([digest(proposal),digest(text)]);

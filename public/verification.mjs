@@ -107,6 +107,7 @@ export function verification({$,work,api,secured,host,download}){
     $('vSelectionDrafts').inert=value;
     $('vRoutingDrafts').inert=value;
     $('vWafDrafts').inert=value;
+    $('vFirewallDrafts').inert=value;
     $('vTierDrafts').inert=value;
     $('vRemedyDrafts').inert=value;
     for(const id of ['vInspect','vUseLab','vLabProfile','vExample','vTryExample','vTryFix','vGenerate','vKind','vPrefix','vFirst','vSecond','vVip','vFile','vBatch','vMergeFile','vMerge','vFormat','vSample','vRecorded','vLtmTrial','vRun','vClear','verifyClose','vReturn'])$(id).disabled=value;
@@ -828,6 +829,7 @@ export function verification({$,work,api,secured,host,download}){
   attachBuilder('Stack',async()=>(await import('./rc91-service-builder.mjs')).mountServiceBuilder,'HTTPS service');
   attachBuilder('Routing',async()=>(await import('./rc91-routing-builder.mjs')).mountRoutingBuilder,'HTTP routing');
   attachBuilder('Waf',async()=>(await import('./rc91-waf-builder.mjs')).mountWafBuilder,'WAF and LTM routing');
+  attachBuilder('Firewall',async()=>(await import('./rc91-firewall-builder.mjs')).mountFirewallBuilder,'firewall policy');
   attachBuilder('Tier',async()=>(await import('./rc91-priority-builder.mjs')).mountTierBuilder,'pool availability');
   attachBuilder('Selection',async()=>(await import('./rc91-selection-builder.mjs')).mountSelectionBuilder,'listener selection');
   $('vLabBaseline').ontoggle=async()=>{

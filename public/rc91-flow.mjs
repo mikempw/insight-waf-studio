@@ -9,7 +9,9 @@ const outcomes={
  POOL:'Configured pool',NO_MATCH:'No matching virtual server',AMBIGUOUS:'Listener selection is uncertain',
  DISABLED:'Selected listener disabled',REJECT:'Configured to reject',FORWARD:'Forwarding listener',
  NO_POOL:'No static pool',EMPTY_POOL:'Empty pool',NO_CANDIDATES:'No enabled candidates',
- UNRESOLVED_POOL:'Unresolved pool reference',UNRESOLVED_POLICY:'Policy routing unresolved'
+ UNRESOLVED_POOL:'Unresolved pool reference',UNRESOLVED_POLICY:'Policy routing unresolved',
+ AFM_DROP:'Enforced rule specifies drop',AFM_REJECT:'Enforced rule specifies reject',
+ UNRESOLVED_FIREWALL:'Firewall decision unresolved'
 };
 const states={
  CHANGED:'Modeled path changed',UNCHANGED:'Modeled path unchanged',
@@ -37,6 +39,7 @@ async function matches(draft,original,tx,request){
     !addressMatches(request.source,q.source,q.route_domain)||
     !addressMatches(request.destination,q.destination,q.route_domain)||
     request.protocol!==q.protocol||request.port!==q.port||request.vlan!==q.vlan||
+    request.source_port!==(q.source_port??undefined)||
     request.hostname!==q.hostname||request.uri.split('?')[0]!==q.path||
     request.uri.includes('?')!==q.query_supplied)return false;
  // Flow warnings can change the diagnostic report's rollback gate. Bind
@@ -174,6 +177,43 @@ function wafSelection(waf){
  detail.append(el('p','Check ASM provisioning. No WAF enforcement, HTTP allow or block decision, or traffic delivery was verified.'));
  return detail;
 }
+// A staged rule is a comparison. Only an enforced action can stop the
+// modeled path. Reject contradictory diagnostics before drawing a route.
+const firewallStops=['AFM_DROP','AFM_REJECT','UNRESOLVED_FIREWALL'];
+function firewallSelection(trace){
+ const f=trace.firewall,detail=el('div');
+ if(f.native_verified!==false||f.traffic_verified!==false||!(f.enforced||f.staged))throw Error();
+ detail.className='flowFirewall';
+ let stop=null;
+ for(const key of ['enforced','staged']){
+  const entry=f[key];
+  if(entry===null)continue;
+  const staged=key==='staged';
+  const {status,policy,rule_list,rule,action,checked,reason}=entry;
+  if(!Number.isSafeInteger(checked)||checked<0||typeof reason!=='string')throw Error();
+  const section=el('div');
+  section.className=staged?'flowStaged':'flowEnforced';
+  section.append(el('strong',staged?'Staged AFM · comparison only':'Enforced AFM'));
+  if(policy)section.append(el('p','Firewall policy · '+policy));
+  if(status==='MATCH'){
+   if(!checked||!policy||!rule||!['accept','accept-decisively','drop','reject'].includes(action))throw Error();
+   if(rule_list)section.append(el('p','Rule list · '+rule_list));
+   section.append(el('p','Matched rule · '+rule+' · '+action));
+   if(!staged&&action==='drop')stop='AFM_DROP';
+   if(!staged&&action==='reject')stop='AFM_REJECT';
+  }else{
+   if(!['NO_MATCH','UNRESOLVED'].includes(status)||action!==null)throw Error();
+   section.append(el('p',status==='NO_MATCH'?'No matching firewall rule':'Firewall rule unresolved'));
+   if(!staged)stop='UNRESOLVED_FIREWALL';
+  }
+  section.append(el('p','Rules checked · '+checked));
+  if(status!=='MATCH')section.append(el('p',reason));
+  detail.append(section);
+ }
+ if(stop?(trace.outcome!==stop||trace.pool||trace.waf||trace.member_count):firewallStops.includes(trace.outcome))throw Error();
+ detail.append(el('p','This hypothetical path assumes the virtual server configuration can be loaded. Live enforcement and traffic delivery remain unverified.'));
+ return detail;
+}
 function path(id,title,trace){
  const box=el('section');
  box.id=id;
@@ -192,6 +232,8 @@ function path(id,title,trace){
   const candidates=[...new Set([...trace.top_candidates,...trace.unresolved_listeners])];
   if(candidates.length)box.append(el('p','Possible listeners · '+candidates.join(', ')));
  }
+ if(trace.firewall)box.append(firewallSelection(trace));
+ else if(firewallStops.includes(outcome))throw Error();
  if(trace.policy)policyRules(box,trace);
  if(trace.waf)box.append(wafSelection(trace.waf));
  if(pool)box.append(el('p',(outcome==='UNRESOLVED_POOL'?'Missing pool':'Pool')+' · '+pool));
@@ -219,6 +261,9 @@ export async function mountFlow(panel,{draft,original,current,inspectFlow,record
    }else if(draft.proposal.includes('/Common/waf91_vip ')){
     const {wafForText}=await import('./rc91-waf-builder.mjs');
     sample=wafForText(draft.proposal)?.request;
+   }else if(draft.proposal.includes('/Common/fw91_')){
+    const {firewallForText}=await import('./rc91-firewall-builder.mjs');
+    sample=firewallForText(draft.proposal)?.request;
    }
   }catch{/* A missing example catalog leaves the ordinary sample endpoint. */}
   if(!current())return;
@@ -234,12 +279,15 @@ export async function mountFlow(panel,{draft,original,current,inspectFlow,record
   label.append(node);group.append(label);
   return node;
  }
- const source=field(fields,'Source','Source IP','192.0.2.25');
+ const source=field(fields,'Source','Source IP',sample?.source??'192.0.2.25');
  const destination=field(fields,'Destination','Destination IP',sample?.destination??'198.51.100.91');
  const port=field(fields,'Port','Destination port',sample?.port??'443');
  port.inputMode='numeric';
  for(const name of ['tcp','udp','sctp'])protocol.add(new Option(name.toUpperCase(),name));
  field(fields,'Protocol','Protocol','tcp',protocol);
+ const sourcePort=field(optional,'SourcePort','Source port');
+ sourcePort.inputMode='numeric';
+ sourcePort.placeholder='1–65535';
  const vlan=field(optional,'Vlan','Ingress VLAN');
  vlan.placeholder='/Common/frontend';
  const hostname=field(optional,'Hostname','HTTP hostname',sample?.hostname);
@@ -251,13 +299,15 @@ export async function mountFlow(panel,{draft,original,current,inspectFlow,record
  status.id='vFlowStatus';status.setAttribute('role','status');
  output.id='vFlowResult';
  panel.append(el('p','Compare a new connection before and after this merge. Replace the sample IPs as needed. For route domain 8, for example, append %8 to both IPs.'),
-  fields,el('p','Optional fields · Use a full VLAN path for restricted listeners. Use synthetic HTTP values without secrets.'),
+  fields,el('p','Optional fields · Include a source port when a firewall rule checks it. Use a full VLAN path for restricted listeners. Use synthetic HTTP values without secrets.'),
   optional,el('p','No packets are sent. This model cannot verify live health, TLS, persistence, security enforcement or which member receives traffic. It does not run iRules. Your configuration review stays separate.'),
   button,status,output);
  let revision=0;
  function request(){
   const tcp=protocol.value==='tcp';
+  const input=sourcePort.value.trim();
   return {source:source.value.trim(),destination:destination.value.trim(),
+   ...(input?{source_port:/^[0-9]+$/.test(input)?Number(input):0}:{}),
    port:/^[0-9]+$/.test(port.value)?Number(port.value):0,protocol:protocol.value,vlan:vlan.value.trim(),
    hostname:tcp?hostname.value.trim():'',uri:tcp?uri.value:''};
  }
@@ -267,7 +317,7 @@ export async function mountFlow(panel,{draft,original,current,inspectFlow,record
   output.replaceChildren();
   status.textContent='Request changed. Trace again to see the new path.';
  }
- for(const field of [source,destination,port,protocol,vlan,hostname,uri])field.oninput=clear;
+ for(const field of [source,sourcePort,destination,port,protocol,vlan,hostname,uri])field.oninput=clear;
  button.onclick=async()=>{
   if(button.disabled)return;
   output.replaceChildren();
@@ -308,6 +358,11 @@ export async function mountFlow(panel,{draft,original,current,inspectFlow,record
     output.append(el('p',f.rollback.matches_modeled_path?
      'The modeled rollback path matches the original for this request only. This cannot establish full restoration.':
      'The modeled rollback path differs from the original for this request. Review the inverse.'));
+    if(f.rollback.trace?.firewall){
+     const detail=el('details');
+     detail.append(el('summary','Modeled firewall rules after rollback'),firewallSelection(f.rollback.trace));
+     output.append(detail);
+    }
     if(f.rollback.trace?.waf){
      const detail=el('details');
      detail.append(el('summary','Modeled WAF selection after rollback'),wafSelection(f.rollback.trace.waf));

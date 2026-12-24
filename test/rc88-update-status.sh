@@ -18,13 +18,21 @@ if [[ "$levels" == apm,ltm && "$(printf '%s\n' "$current" | awk '{print $5}' | d
   [[ "$(snapshot)" == "$current" ]] || exit 94
 fi
 
-# Second scheduled failure on the ASM profile. The independent comparison
-# with the incident archive still has to match the entire remaining listing.
-if [[ "$levels" == asm,ltm && "$(printf '%s\n' "$current" | awk '{print $5}' | digest)" == 762ab61f0e6dd8211f6741abe5b1962c4ae9012cd64dbfd4e5597f7dd184c88d ]]; then
-  candidate=$(tmsh -q -c 'cd /; list recursive' | awk '
+# Only observed raw states of the ASM profile can trigger this comparison.
+# Reproduce the archived full listing after excluding exactly two telemetry
+# lines. Retain the original raw fingerprint for every stability check.
+expected_errors=
+if [[ "$levels" == asm,ltm ]]; then
+  case "$(printf '%s\n' "$current" | awk '{print $5}' | digest)" in
+    762ab61f0e6dd8211f6741abe5b1962c4ae9012cd64dbfd4e5597f7dd184c88d) expected_errors=2 ;;
+    e0d8d2ace0c3a11e63323a17e8b15e037081339579382899551dddfe03e6d49e) expected_errors=3 ;;
+  esac
+fi
+if [[ -n "$expected_errors" ]]; then
+  candidate=$(tmsh -q -c 'cd /; list recursive' | awk -v expected="$expected_errors" '
     /^sys software update \{$/ {block++; inside=1}
     inside && /^    check-status failure$/ {status++; next}
-    inside && /^    errors 2$/ {errors++; next}
+    inside && $0 == ("    errors " expected) {errors++; next}
     /^}$/ {inside=0}
     {print}
     END {if(block!=1 || inside || status!=1 || errors!=1)exit 1}
