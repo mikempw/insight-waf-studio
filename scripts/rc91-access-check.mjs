@@ -6,6 +6,7 @@ import {isDeepStrictEqual as same} from 'node:util';
 import {withControllerLock} from '../lib/rc88-controller-lock.mjs';
 import {planFile,planSummary} from '../lib/rc91-recovery-plans.mjs';
 import {protectedFile,sha} from '../lib/rc88-saved-config.mjs';
+import {reviewPriority} from './rc91-offline-review.mjs';
 import {original} from './rc88-admission.mjs';
 
 const check=ok=>{if(!ok)throw Error('Check unavailable')};
@@ -25,7 +26,7 @@ function review(binding){
  })};
 }
 
-export async function checkLocalAccess(read=original,inspect=review){
+export async function checkLocalAccess(read=original,inspect=review,model=reviewPriority){
  const first=read();
  const {path,binding,summary:s}=first;
  check(s.quarantined===2&&s.dispositions===0&&s.controllerHolds===0&&s.recovery.openChanges===2&&
@@ -38,9 +39,11 @@ export async function checkLocalAccess(read=original,inspect=review){
    if(e.code!=='STUDIO_CONTROLLER_BUSY')throw e;
    blocked=true;
   }
-  check(blocked&&same(before,inspect(binding))&&same(first,read()));
+  check(blocked);
+  const offline=model();
+  check(offline==='MODELED_PAIR_AND_DRIFT'&&same(before,inspect(binding))&&same(first,read()));
   const {preparedAt,evidence,operations}=before;
-  return {preparedAt,evidence,operations};
+  return {preparedAt,evidence,operations,offline};
  });
  // Verify release by reacquiring on a new descriptor. Never imply an active
  // reservation, a remote management fence or permission to execute.

@@ -115,10 +115,11 @@ async function checkAccess(button,node){
    node.textContent='Another operation holds the Studio lock. Wait for it to finish, then retry.';
    return;
   }
-  if(!response.ok||r?.status!=='HOLD'||r.commandsMatched!==true||r.controllerLockTested!==true||
+  if(!response.ok||r?.status!=='HOLD'||r.commandsMatched!==true||r.offlineReplay!==true||r.controllerLockTested!==true||
    r.lockReleased!==true||r.independentApproval!==false||r.exclusiveWriterProven!==false||
    r.rollbackVerified!==false||r.deploymentEnabled!==false||!Number.isSafeInteger(r.at))throw Error();
   node.textContent='Checked '+new Date(r.at).toLocaleString()+'. Both drafts match the recorded VE dry runs. '+
+   'The offline engine verified the sample change and its inverse. It rejected the same inverse after a simulated priority change. '+
    'Studio blocked a second controller session and released the lock. This does not lock other BIG-IP management paths. '+
    'Both holds remain. No live rollback was attempted.';
  }catch{

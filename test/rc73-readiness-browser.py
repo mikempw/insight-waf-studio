@@ -103,7 +103,7 @@ with sync_playwright() as pw:
         if count == 0:
             button = dialog.get_by_role("button", name="Check recovery access")
             result = dialog.get_by_role("status").last
-            good = dict(status="HOLD", at=int(time.time()*1000), commandsMatched=True,
+            good = dict(status="HOLD", at=int(time.time()*1000), commandsMatched=True, offlineReplay=True,
                         controllerLockTested=True, lockReleased=True, independentApproval=False,
                         exclusiveWriterProven=False, rollbackVerified=False, deploymentEnabled=False)
             for check, message in [(None, "could not confirm"), (dict(status="BUSY"), "Another operation"),
@@ -113,6 +113,7 @@ with sync_playwright() as pw:
                 expect(result).to_contain_text(message)
                 expect(button).to_be_enabled()
             expect(result).to_contain_text("Both holds remain")
+            expect(result).to_contain_text("simulated priority change")
             assert dialog.evaluate("el => el.scrollWidth <= el.clientWidth")
         expect(dialog).to_contain_text("Production deployment blocked")
         close.click()

@@ -9,7 +9,9 @@ import {once} from 'node:events';
 import {deploymentJournal} from '../lib/rc88-deployment-journal.mjs';
 import {readinessScope} from '../lib/rc47-readiness.mjs';
 import {openPoolMcp} from '../lib/rc88-deployment-mcp.mjs';
-import {openServiceJournal,runPoolService} from '../lib/pool-service-host.mjs';
+import {openJournal} from '../lib/execution-journal.mjs';
+import {withControllerLock} from '../lib/rc88-controller-lock.mjs';
+import {openServiceJournal,runPoolService,withManagementSession} from '../lib/pool-service-host.mjs';
 
 const plan={requestId:'once',target:'fixture',author:'creator',operation:'ltm.pool.modify',
  version:'17.5.1.6',build:'0.0.25',ha:'Standalone',probeCount:2,profile:'a'.repeat(64),
@@ -102,4 +104,40 @@ for(const phase of ['apply','inverse'])test('lost MCP service at '+phase+' holds
   assert.throws(()=>next.begin({...plan,requestId:'replacement'}));
   assert.throws(()=>next.record(scope,'RECOVERED'));
  }finally{next.close()}
+});
+
+test('management session excludes attended operations and refuses changed or held controllers',linux,async t=>{
+ const dir=mkdtempSync(join(tmpdir(),'management-'));
+ t.after(()=>rmSync(dir,{recursive:true,force:true}));
+ const path=join(dir,'controller.sqlite');
+ const j=openJournal(path);
+ t.after(()=>j.close());
+ chmodSync(path,0o600);
+ const {dev:device,ino:inode}=lstatSync(path,{bigint:true});
+ const identity={path,device,inode};
+ let entries=0;
+ const enter=()=>withManagementSession(identity,()=>{entries++});
+ await assert.rejects(enter()); // An empty journal is not the enrolled controller.
+ const key=j.approve(plan,'reviewer',Date.now()+60000);
+ j.begin(plan);
+ await assert.rejects(enter());
+ j.record(key,'CANCELLED');
+ await assert.rejects(withManagementSession({...identity,inode:inode+1n},()=>{entries++}));
+ await withControllerLock(path,()=>assert.rejects(enter(),{code:'STUDIO_CONTROLLER_BUSY'}));
+ assert.equal(entries,0);
+ await withManagementSession(identity,async current=>{
+  assert.equal(current(),true);
+  await assert.rejects(withControllerLock(path,()=>{entries++}),{code:'STUDIO_CONTROLLER_BUSY'});
+ });
+ await assert.rejects(withManagementSession(identity,()=>{throw Error('peer closed')}),/peer closed/);
+ await enter();
+ const more={...plan,requestId:'next'};
+ await assert.rejects(withManagementSession(identity,async current=>{
+  const second=j.approve(more,'reviewer',Date.now()+60000);
+  j.begin(more);
+  j.record(second,'QUARANTINED');
+  assert.throws(current);
+ }));
+ await assert.rejects(enter());
+ assert.equal(entries,1);
 });
