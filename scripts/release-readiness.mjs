@@ -1,3 +1,4 @@
+import {veReleaseEvidence} from '../lib/ve-release-evidence.mjs';
 import {serviceQualification,inverseQualification,cleanupQualification} from '../lib/service-qualification.mjs';
 import {assessHaContinuity} from '../lib/ha-continuity.mjs';
 import {inspectJournal} from '../lib/journal-integrity.mjs';
@@ -11,6 +12,24 @@ import {DatabaseSync} from 'node:sqlite';
 // Pin the historical inputs to the reviewed tree. These checks catch changed
 // fixtures, but do not authenticate an observer or replace independent review.
 const snapshots = {
+  'test/rc91-ve-baseline.json': '3e1a2c0d197ad08be9982e10e899df36a91b560611dbb6fcc593af9936dd6d4c',
+  'test/rc91-ve-merge.json': '5fb7177e3bd758b86d0f763c83f32463d08557a5731f0b54625e0d1c45009a6b',
+  'test/rc91-ve-priority.json': 'f001a47d384cacb6b8b54be262c62b3f4c39964b7acbff794494b222951e1131',
+  'test/rc88-rollback-recheck.json': '7282ecb1690170c54cb6ff9befbea86e5ca9978e48395ec6595ded8259c730a7',
+  'test/rc88-ve-parity.json': '301c91d0ebeb1415bbdce681dd6d11bcb876a9cb24d94ae58ea9c1c56ae7214f',
+  'test/rc88-ve-repeat.json': '742c6dc4b08073550e1e883286f8c2f2fe0ece7023e3e29a23ea3e26460e12e0',
+  'test/rc88-baseline-repeat.json': '3ff881ef650a76708660b4b48e462086c5ca4a252e08740579d07bf015e2767e',
+  'test/rc88-baseline-live.json': 'ececb6c2c0b6fa08808589cf5e671ebe20cabb891da7c6b76abdc7b09ee21f1e',
+  'test/rc88-ve-live.json': '4b902d59ecb69d42e0238e91ff1515e7c0812723edf956d2443373015bd90e70',
+  'test/rc88-access-live.json': '4c7097dba2efaf7a335f40afdebadfd412fa18643eb455a6eba6b8c614ee0910',
+  'test/rc88-repeat.json': '74ca6449279d6cf7abe86a2100a4e9f95707db416a19676e8f7ccfd578a66e7d',
+  'test/rc88-live.json': 'aaf9924fc54e66cb90239d27dfeacec457b2a23d879772f25e2aa29f50984c7b',
+  'test/rc87-live.json': '9b90ab899b29c9dbc40f1c4038c8f13e17b53921dc3956fe1c52f7c8d5eaddf6',
+  'test/rc86-live.json': 'b9de43b44b057ec111419b5d90a3786bc73f87cf45a93f5ca11cdb40be007846',
+  'test/rc82-live.json': '266ba045461579d8112ebedb7e7797e6ed36b0777c3a97f0cc17b2108c826a21',
+  'test/rc81-live.json': '2cd5dbb75ca72bf64b1882642ac6d989426ab4a150b025e2e015500bb9ec08d0',
+  'test/rc80-live.json': '6fe7904595c1eb827f2631527fbba0c764b0dc6e9418c1c59a60ae24c0606701',
+  'test/rc77-live.json': '21cea2705cb6fddf41aaa5e08b64b9914b842453ab25ddae8fb9eeba7067a120',
   'test/rc74-live.json': '11497dd837532c1d4541d0ffddb03fd289b39c16e057c0515059b7aa1d904056',
   'test/rc73-live.json': '0f1aaed9cb68237f3e72cd2c43fed27dc98e2bcb76fddf7f5cac5d8320918280',
   'test/rc72-live.json': '81880b3ea345d0ee10f4ea8f3c75b8c2be3b73e568cc2e4b0f2c7c81f39f4d11',
@@ -68,7 +87,51 @@ for (const [source,sha256] of Object.entries(snapshots)) {
   try {
     const raw=readFileSync(new URL('../'+source,import.meta.url),'utf8').replaceAll('\r\n','\n');
     if (createHash('sha256').update(raw).digest('hex')!==sha256) throw Error();
-    if(source==='test/rc74-live.json'){
+    if(source==='test/rc91-ve-baseline.json'){
+      report.historical.rc91baseline=JSON.parse(raw);
+    }else if(source==='test/rc91-ve-merge.json'){
+      report.historical.rc91merge=JSON.parse(raw);
+    }else if(source==='test/rc91-ve-priority.json'){
+      const {pair,settings,...summary}=JSON.parse(raw);
+      // Do not expose the inventory listings in a release report.
+      const {listings,...platform}=settings;
+      report.historical.rc91priority={...summary,pair,platform};
+    }else if(source==='test/rc88-baseline-repeat.json'){
+      report.historical.rc88baselineRepeat=JSON.parse(raw);
+    }else if(source==='test/rc88-ve-repeat.json'){
+      report.historical.rc88veRepeat=JSON.parse(raw);
+    }else if(source==='test/rc88-ve-parity.json'){
+      report.historical.rc88parity=JSON.parse(raw);
+    }else if(source==='test/rc88-baseline-live.json'){
+      report.historical.rc88baseline=JSON.parse(raw);
+    }else if(source==='test/rc88-ve-live.json'){
+      report.historical.rc88ve=JSON.parse(raw);
+    }else if(source==='test/rc88-access-live.json'){
+      const {recordedAt,batches,negativeControls,validationOnly,quarantines,rollbackVerified,reentryAuthorized,deploymentEnabled}=JSON.parse(raw);
+      report.historical.rc88access={recordedAt,batches,negativeControls,validationOnly,quarantines,rollbackVerified,reentryAuthorized,deploymentEnabled};
+    }else if(source==='test/rc88-repeat.json'){
+      const {recordedAt,batches,negativeControls,validationOnly,quarantines,rollbackVerified,reentryAuthorized,deploymentEnabled}=JSON.parse(raw);
+      report.historical.rc88repeat={recordedAt,batches,negativeControls,validationOnly,quarantines,rollbackVerified,reentryAuthorized,deploymentEnabled};
+    }else if(source==='test/rc88-live.json'||source==='test/rc88-rollback-recheck.json'){
+      const {pair,settings,...summary}=JSON.parse(raw);
+      report.historical[source==='test/rc88-live.json'?'rc88':'rc88rollback']={...summary,profiles:pair.profiles,serviceBatches:pair.batches,
+       platformBatches:settings.report.accepted.length,serviceSuites:pair.suites,platformReport:settings.report};
+    }else if(source==='test/rc87-live.json'){
+      const {checks,firstRun,...summary}=JSON.parse(raw);
+      report.historical.rc87=summary;
+    }else if(source==='test/rc86-live.json'){
+      const {review,...summary}=JSON.parse(raw);
+      const {rows,...checks}=review;
+      report.historical.rc86={...summary,review:checks};
+    }else if(source==='test/rc82-live.json'){
+      report.historical.rc82=JSON.parse(raw);
+    }else if(source==='test/rc81-live.json'){
+      report.historical.rc81=JSON.parse(raw);
+    }else if(source==='test/rc80-live.json'){
+      report.historical.rc80=JSON.parse(raw);
+    }else if(source==='test/rc77-live.json'){
+      report.historical.rc77=JSON.parse(raw);
+    }else if(source==='test/rc74-live.json'){
       const {profiles,status,unchanged}=JSON.parse(raw);
       report.historical.rc74={profiles,status,unchanged};
     }else if(source==='test/rc73-live.json'){
@@ -122,6 +185,10 @@ for (const [source,sha256] of Object.entries(snapshots)) {
     report.evidence.push({source,sha256});
   } catch {report.errors.push({id:'invalid_snapshot',source})}
 }
+if(!report.errors.length){
+  try{report.veEvidence=veReleaseEvidence(report.historical)}
+  catch{report.errors.push({id:'inconsistent_ve_evidence'})}
+}
 const args=process.argv.slice(2);
 if (args.length===2 && args[0]==='--journal') {
   try {
@@ -139,5 +206,9 @@ if (args.length===2 && args[0]==='--journal') {
   }
 } else if (args.length) report.errors.push({id:'usage',usage:'node scripts/release-readiness.mjs [--journal /absolute/path]'});
 if (report.journal.status!=='OBSERVED') report.blockers.push({id:'inventory',action:'Check the current controller journal.'});
+for(const blocker of report.blockers){
+  blocker.basis=Object.hasOwn(requirements,blocker.id)?'qualification_required':
+    blocker.id==='historical_drift'?'recorded_difference':blocker.id==='inventory'?'unavailable':'journal_observation';
+}
 process.exitCode=report.errors.length ? 2 : 1;
 console.log(JSON.stringify(report,null,2));

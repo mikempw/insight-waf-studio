@@ -11,17 +11,7 @@ struct Route {
 }
 fn route(o: &Obj) -> Option<Route> {
     let connected = o.kind == "net self";
-    let opaque;
-    let fs = if connected {
-        &o.fields
-    } else {
-        let (map, repeated) = fields(&o.fields.get("<body>")?.args, o.source);
-        if repeated {
-            return None;
-        }
-        opaque = map;
-        &opaque
-    };
+    let fs = &o.fields;
     if o.repeated {
         return None;
     }

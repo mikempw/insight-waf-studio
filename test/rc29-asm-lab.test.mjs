@@ -25,10 +25,11 @@ test('ASM lab keeps the missing websecurity rejection paired with the native cor
      assert.ok(c.result.findings.some(f=>f.code==='ASM_BINDING_PROFILE'));
      assert.equal(c.result.manual_rollback.status,'NOT_RUN');
    }else{
-     assert.equal(c.result.status,'REVIEW');
+     assert.equal(c.result.status,'PASS');
+     assert.equal(c.result.manual_rollback.status,'PASS');
      assert.equal(c.result.manual_rollback.matches_baseline,true);
    }
-   assert.equal(c.result.rollback_gate.verified,false);
+   assert.equal(c.result.rollback_gate.verified,!missing);
    assert.equal(c.result.native_verified,false);
  }
 });
@@ -63,6 +64,8 @@ test('every missing HTTP association is paired with its native positive control'
    await c.onmessage({data:{mode:1,strict:true,base,network:'',change:text,target:record.version}});
    assert.equal(c.result.findings.some(f=>f.code==='ASM_HTTP_REQUIRED'),missing,module);
    assert.equal(c.result.native_verified,false);
-   assert.equal(c.result.rollback_gate.verified,false);
+   assert.equal(c.result.rollback_gate.verified,!missing,module);
+   assert.equal(c.result.status,missing?'FAIL':'PASS',module);
+   if(!missing)assert.equal(c.result.generated_rollback.matches_baseline,true,module);
  }
 });

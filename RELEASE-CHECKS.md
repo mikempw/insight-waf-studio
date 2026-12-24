@@ -1,6 +1,16 @@
-# Release checks for Studio 1.0.0-rc.73
+# Release checks for Studio 1.0.0-rc.82
 
-[RC.73 drift diagnosis](RC73.md) compares raw appliance state with the incident archive and checks resolver presence. This inspection cannot release a hold.
+[RC.82 results and handoff](HANDOFF-RC82.md) covers configuration merge dry runs, VE evidence, WAF comparisons and current limitations. [RC.81 handoff](HANDOFF-RC81.md) describes the preceding installation.
+
+[RC.79](RC79.md) adds file-free checks for nine typed operations, transport deadlines and an optional local incident count. [Browser cases](test/rc79-rules.py) use the installed application. [Worker tests](test/rc79-rules.test.mjs) exercise dependency ordering and rollback with synthetic objects.
+
+[Wizard walkthrough](test/rc78-walkthrough.py) checks the shipped WebAssembly engine with synthetic configurations on desktop and mobile. Use STUDIO_WIZARD_LOCAL=1 for a GET-only walkthrough of the installed localhost app. The standalone test uses local assets by default. The trusted VE mock is separate from appliance results.
+
+[RC.77 local qualification](RC77.md) covers transaction evidence, session revocation, HA traffic and the remaining production holds. The local app stays in preview mode.
+
+[RC.76 approval provider](RC76.md) and [RC.75 broker](RC75.md) have been exercised with disposable identities. No live custodians were enrolled.
+
+[RC.74 log comparison](RC74.md) and [RC.73 drift diagnosis](RC73.md) compares raw appliance state with the incident archive and checks resolver presence. This inspection cannot release a hold.
 
 [RC.72 rollback checks](RC72.md) compare intermediate service states and both cleanup orders. The wizard and trusted comparison reject conflicting recovery evidence. Live recovery remains blocked.
 

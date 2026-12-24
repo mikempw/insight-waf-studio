@@ -339,6 +339,87 @@ impl Review<'_> {
         blocks
     }
 }
+// Compare explicit settings in their original scope. Inherited template
+// behavior and the signature database on the target remain unknown.
+#[derive(Default)]
+struct SignatureChanges {
+    omitted: usize,
+    disabled: usize,
+    staged: usize,
+    inherited: usize,
+}
+
+fn entries(value: &Value) -> &[Value] {
+    value.as_array().map(Vec::as_slice).unwrap_or_default()
+}
+
+fn signature_key(row: &Value) -> Option<(u64, &str, &str)> {
+    let id = &row["signatureId"];
+    if let Some(n) = id.as_u64().or_else(|| id.as_str()?.parse::<u64>().ok()) {
+        return Some((n, "", ""));
+    }
+    Some((0, text(&row["name"])?, row["tag"].as_str().unwrap_or("")))
+}
+
+impl SignatureChanges {
+    fn compare(&mut self, before: &Value, after: &Value) {
+        let current: BTreeMap<_, _> = entries(after)
+            .iter()
+            .filter_map(|r| Some((signature_key(r)?, r)))
+            .collect();
+        for old in entries(before) {
+            let Some(key) = signature_key(old) else { continue };
+            let Some(next) = current.get(&key) else {
+                self.omitted += 1;
+                continue;
+            };
+            if old["enabled"] != false && next["enabled"] == false {
+                self.disabled += 1;
+            }
+            if old["performStaging"] != true && next["performStaging"] == true {
+                self.staged += 1;
+            }
+            if ["enabled", "performStaging"].iter().any(|k| old.get(*k).is_some() && next.get(*k).is_none()) {
+                self.inherited += 1;
+            }
+        }
+    }
+}
+
+fn selector(url: &Value) -> [Option<&str>; 4] {
+    ["name", "type", "protocol", "method"].map(|k| url[k].as_str())
+}
+
+fn protection_changes(before: &Value, after: &Value, diff: &mut Review, summary: &mut Value) {
+    let mut changes = SignatureChanges::default();
+    changes.compare(&before["signatures"], &after["signatures"]);
+    let mut urls: BTreeMap<_, _> = entries(&after["urls"]).iter().map(|u| (selector(u), u)).collect();
+    let mut denials = 0;
+    for old in entries(&before["urls"]) {
+        // Consume once. Duplicate URL selectors already require review.
+        let next = urls.remove(&selector(old)).unwrap_or(&Value::Null);
+        if old["isAllowed"] == false && next["isAllowed"] != false {
+            denials += 1;
+        }
+        changes.compare(&old["signatureOverrides"], &next["signatureOverrides"]);
+    }
+    if denials > 0 {
+        diff.note("/policy/urls", "WAF_URL_DENY_REMOVED",
+            "An explicit URL denial is missing or changed. Check its path, method, protocol and inherited behavior.", false);
+    }
+    if changes.omitted > 0 {
+        diff.note("/policy", "WAF_SIGNATURE_OMITTED",
+            "A signature override is absent from its original scope. Confirm the effective signature settings on the target.", false);
+    }
+    if changes.inherited > 0 {
+        diff.note("/policy", "WAF_SIGNATURE_INHERITED",
+            "An explicit signature enablement or staging setting was removed. Verify its inherited value.", false);
+    }
+    summary["signature_changes"] = json!({"omitted":changes.omitted,"disabled":changes.disabled,
+        "staged":changes.staged,"inherited":changes.inherited});
+    summary["url_denials_removed"] = json!(denials);
+}
+
 pub fn check(proposed: &str, previous: Option<&str>) -> Value {
     let p = match parse(proposed, "candidate") {
         Ok(x) => x,
@@ -374,6 +455,7 @@ pub fn check(proposed: &str, previous: Option<&str>) -> Value {
             r: &mut r,
             src: "candidate",
         };
+        protection_changes(&b, &p, &mut diff, &mut summary);
         if b["name"] != p["name"] {
             diff.note(
                 "/policy/name",

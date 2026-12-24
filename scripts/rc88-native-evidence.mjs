@@ -1,0 +1,94 @@
+// Generate predictions from raw declarations and modeled baselines. No verdict
+// lookup in the predictor. Only the comparator reads appliance results.
+import assert from 'node:assert/strict';
+import {readFileSync,writeFileSync} from 'node:fs';
+import {createHash} from 'node:crypto';
+import {spawnSync} from 'node:child_process';
+import {runInNewContext} from 'node:vm';
+import {join} from 'node:path';
+import {prepareFull,selectCases} from '../test/ve-corpus.mjs';
+import {modeledBaseline} from '../public/merge-generator.mjs';
+import {bindPrediction} from '../public/rc88-native.mjs';
+import {workerBytes} from '../test/rc88-cross-trial.mjs';
+const hash=x=>createHash('sha256').update(x).digest('hex');
+const profiles=['asm,ltm','apm,ltm'];
+const worker=readFileSync('public/rc88-native-worker.js','utf8').replaceAll('\r\n','\n');
+export const parts=[0,1,2,3,4,5,6,'variants','followup'];
+function browser(src){
+ const ctx={TextEncoder,TextDecoder,atob,postMessage:r=>ctx.result=r};
+ runInNewContext(src,ctx);
+ return async data=>{ctx.result=null;await ctx.onmessage({data});return ctx.result};
+}
+export async function forecasts(native=false){
+ await prepareFull();
+ const path=join(process.env.CARGO_TARGET_DIR??'offline/validation/target','release/studio-validation');
+ const predict=browser(worker),verify=browser(workerBytes());
+ const results=[];
+ for(const part of parts){
+  const cases=selectCases('rc88-full-asm-'+part);
+  const rows=[];
+  for(const modules of profiles){
+   const base=modeledBaseline(modules);
+   const inputs=cases.map(({text:change})=>({target:'17.5.1.6',base,change}));
+   let cli;
+   if(native){
+    const r=spawnSync(path,[],{input:inputs.map(x=>JSON.stringify(x)).join('\n')+'\n',encoding:'utf8',maxBuffer:8*1024*1024});
+    assert.equal(r.status,0);
+    cli=r.stdout.trimEnd().split('\n').map(x=>JSON.parse(x));
+    assert.equal(cli.length,inputs.length);
+   }
+   const values=[];
+   for(const [j,input] of inputs.entries()){
+    const result=await predict(input),tx=await verify({...input,strict:true,mode:1,network:''});
+    if(native)assert.deepEqual(structuredClone(result),cli[j]);
+    assert.equal(result.proposal,cases[j].sha256);
+    assert.equal(result.baseline,hash(base));
+    assert.equal(result.strict,tx.status);
+    if(tx.status==='REVIEW')assert.ok(bindPrediction(tx,result));
+    assert.ok(!result.eligible&&!result.deploymentEnabled&&!result.nativeVerified);
+    values.push([result.strict,result.result.prediction,result.result.code]);
+   }
+   rows.push(values);
+  }
+  results.push({part,inputs:hash(JSON.stringify(cases.map(c=>c.sha256))),rows});
+ }
+ return {worker:hash(worker),results};
+}
+export function compare(predictions,live=false){
+ const tally={},differences=[],unknown=[];
+ for(const {part,inputs,rows} of predictions.results){
+  const file=live?'native-live-'+part:typeof part==='number'?'repeat-live-'+part:part+'-live';
+  const r=JSON.parse(readFileSync('test/rc88-'+file+'.json'));
+  assert.equal(r.inputs,inputs);
+  assert.equal(r.part,part);
+  assert.equal(r.unchanged,true);
+  assert.equal(r.status,'HOLD');
+  assert.equal(r.validationOnly,true);
+  assert.equal(r.deploymentEnabled,false);
+  assert.deepEqual(r.profiles.map(x=>x.modules),profiles);
+  for(const [i,group] of rows.entries()){
+   assert.equal(group.length,r.reports[i].length);
+   for(const [j,[strict,prediction,code]] of group.entries()){
+    assert.equal(strict,r.predictions[i][j]);
+    const status=r.reports[i][j][1];
+    const expected=status==='ACCEPTED'?['MODELED_PASS','ACCEPTANCE_POSSIBLE']:status.endsWith('_WARNING')?['WARNING_RISK']:
+     status.endsWith('_REJECTED')?['REJECTION_RISK']:[];
+    const label=(typeof part==='number'?'archive':part)+'/'+strict+'/'+prediction;
+    tally[label]=(tally[label]??0)+1;
+    if(prediction==='UNKNOWN')unknown.push([part,i,j,status]);
+    else if(!expected.includes(prediction))differences.push([part,i,j,status,prediction,code]);
+   }
+  }
+ }
+ return {tally,differences,unknown};
+}
+if(import.meta.main){
+ const forecast=await forecasts(true);
+ const file='test/rc88-native-forecast.json',text=JSON.stringify(forecast)+'\n';
+ if(process.argv.includes('--freeze'))writeFileSync(file,text,{flag:'wx'});
+ else if(!process.argv.includes('--inspect'))assert.ok(readFileSync(file,'utf8').trimEnd()===text.trimEnd());
+ const r=compare(forecast,process.argv.includes('--live'));
+ console.log(r.tally,r.differences.length,r.unknown.length,r.differences.slice(0,6),r.unknown.slice(0,15));
+ assert.equal(r.differences.length,0);
+ assert.equal(r.unknown.length,0);
+}

@@ -3,12 +3,17 @@ import {spawnSync} from 'node:child_process';
 import {readFileSync} from 'node:fs';
 import {DatabaseSync} from 'node:sqlite';
 import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
+import hidden from './rc46-hidden.json' with {type:'json'};
+import observations from './rc46-recovery.json' with {type:'json'};
 import {refresh} from './rc30-coverage.mjs';
 import {teardown} from './qualification-recovery.mjs';
 export async function fixtures(){
  const db=new DatabaseSync(':memory:'),rows=new Map();
- try{await refresh(db,(id,f,c,text)=>{
-   if(text.startsWith('vcmp '))return;
+ // Keep appliance scope and index order independent of new offline verdicts.
+ const scope=new Set([...observations,...hidden].map(([id])=>id));
+ try{await refresh(db,null,(id,text)=>{
+   if(!scope.has(id))return;
    const extra=new Map([
     ['cm device-group /Common/qa_group { type sync-only }','delete cm device-group /Common/qa_group'],
     ['auth partition qa_tenant { description qa }','delete auth partition qa_tenant'],
@@ -18,7 +23,10 @@ export async function fixtures(){
    rows.set(id,{id,text,undo,modules:id.split('/')[2]});
  })}finally{db.close()}
  assert.equal(rows.size,442);
- return [...rows.values()];
+ const result=[...rows.values()];
+ assert.equal(createHash('sha256').update(JSON.stringify(result)).digest('hex'),
+  '9b326eb4c790ae948dff960aa866b84c4ccc23e03ae8142a840e5460478bfecd','Recovery fixture order or content changed');
+ return result;
 }
 export async function exercise(args,modules,indexes,isolated=false){
  assert.match(modules,/^[a-z]+(,[a-z]+)*$/);

@@ -1,4 +1,6 @@
-import {generatedRecovery} from './rollback-evidence.mjs';
+import {declarationReview} from './declaration-review.mjs';
+import {recordedBatch,editorRows,profileRows,routeRows} from './recorded-batches.mjs';
+import {generatedRecovery,boundRecovery,combinedConstraint} from './rollback-evidence.mjs';
 // Only registered, bounded operations can generate executable text.
 // All other modules produce a planning document with an explicit hold.
 export const catalog=[
@@ -39,6 +41,14 @@ export function provision(text){
  return found;
 }
 const schema={
+ 'TLS profile':['Virtual server','Client SSL profile','virtual','attach-tls'],
+ 'Certificate reference':['New client SSL profile','Certificate reference','client-ssl','certificate'],
+ 'VLAN':['New VLAN','MTU in bytes','vlan','mtu'],
+ 'Route domain':['New route domain','Route domain ID','route-domain','domain-id'],
+ 'Static route':['New route','Destination network / prefix','route','gateway'],
+ 'Client SSL profile':['New client SSL profile','Parent profile','client-ssl','client-ssl'],
+ 'Server SSL profile':['New server SSL profile','Parent profile','server-ssl','server-ssl'],
+ 'Interface':['New VLAN','Untagged data interface','vlan','interface'],
  'Self IP':['New self IP','VLAN path','self','self-ip'],
  'Create tagged VLAN':['VLAN','802.1Q tag','vlan','tag'],
  'Create virtual server':['Virtual server','Pool','virtual','destination'],
@@ -66,8 +76,46 @@ export function compileStep(x){
  if(!spec)return null;
  assert(typeof x.object==='string'&&typeof x.value==='string','Expected text fields.');
  assert(x.object.length<=180&&path.test(x.object),'Use a full object path such as /Common/shop.');
+ if((['tag','interface','mtu'].includes(spec[3])&&x.object==='/Common/vlan')||(spec[3]==='self-ip'&&x.value==='/Common/vlan'))
+   throw new Error('MCPD 01070088 rejected /Common/vlan. Choose another VLAN name such as /Common/qa_client and update its references.');
+ if(spec[3]==='attach-tls'){
+   assert(x.value==='/Common/clientssl','Only the built-in /Common/clientssl profile is supported for this attachment.');
+   return 'modify ltm virtual '+x.object+' profiles add { /Common/clientssl { context clientside } }';
+ }
+ if(spec[3]==='certificate'){
+   assert(x.value==='/Common/default.crt'&&x.object!=='/Common/clientssl'&&x.object!=='/Common/clientssl-insecure-compatible','Use a new profile name and the built-in lab certificate.');
+   return 'create ltm profile client-ssl '+x.object+' defaults-from /Common/clientssl cert /Common/default.crt key /Common/default.key';
+ }
+ if(spec[3]==='mtu'){
+   assert(/^[1-9]\d{2,3}$/.test(x.value)&&+x.value>=1280&&+x.value<=9000,'Choose an MTU from 1280 to 9000 for this editor.');
+   return 'create net vlan '+x.object+' mtu '+x.value;
+ }
+ if(spec[3]==='domain-id'){
+   assert(/^\/Common\/[^/]+$/.test(x.object)&&x.object!=='/Common/0'&&/^[1-9]\d{0,4}$/.test(x.value)&&+x.value<=65535,'Enter a new /Common domain and an ID from 1 to 65535.');
+   return 'create net route-domain '+x.object+' id '+x.value;
+ }
+ if(spec[3]==='gateway'){
+   const [network,prefix,...extra]=x.value.split('/');
+   const unicast=ip=>ipv4(ip)&&![0,127].includes(+ip.split('.')[0])&&+ip.split('.')[0]<224;
+   assert(/^\/Common\/[^/]+$/.test(x.object)&&!extra.length&&unicast(network)&&/^(?:[1-9]|[12]\d|30)$/.test(prefix)&&unicast(x.address),'Enter a /Common route, an IPv4 network with prefix /1 to /30, and a unicast gateway.');
+   const n=ip=>ip.split('.').reduce((sum,b)=>sum*256+Number(b),0);
+   const span=2**(32-Number(prefix));
+   assert(n(network)%span===0&&Math.floor(n(network)/span)!==Math.floor(n(x.address)/span),'Use a network address and a gateway outside the destination subnet.');
+   return 'create net route '+x.object+' network '+x.value+' gw '+x.address;
+ }
+ if(spec[3]==='interface'){
+   assert(/^[1-9][0-9]?\.[1-9][0-9]?$/.test(x.value),'Enter a numbered data interface such as 1.1. Confirm it is free on the target.');
+   return 'create net vlan '+x.object+' interfaces add { '+x.value+' { untagged } }';
+ }
+ if(['client-ssl','server-ssl'].includes(spec[3])){
+   const parent='/Common/'+spec[3].replace('-','');
+   assert(x.value===parent,'Only inheritance from '+parent+' is modeled.');
+   assert(!['/Common/clientssl','/Common/serverssl'].includes(x.object),'Choose a new profile name instead of a built-in profile.');
+   return 'create ltm profile '+spec[3]+' '+x.object+' defaults-from '+parent;
+ }
  if(spec[3]==='tag'){
-   assert(/^[1-9]\d{0,3}$/.test(x.value)&&+x.value<=4094,'Use a VLAN tag from 1 to 4094.');
+   if(x.value==='auto')return 'create net vlan '+x.object;
+   assert(/^[1-9]\d{0,3}$/.test(x.value)&&+x.value<=4094,'Use a VLAN tag from 1 to 4094 or choose automatic allocation.');
    return 'create net vlan '+x.object+' tag '+x.value;
  }
  if(spec[3]==='address'){
@@ -146,6 +194,132 @@ export function guidedEdits(kind,data){
  return rows;
 }
 
+// A disposable model for checking the user's exact batch. Never use its
+// fictional starting values as evidence of a device's recovery state.
+export function ruleModel(changes){
+ const made=new Set(),objects=new Map(),names=new Set(),addresses=new Set();
+ for(const x of changes){
+  const command=compileStep(x);
+  assert(command&&command===x.command,'This change has no offline rule model.');
+  const kind=specFor(x.module,x.task)[2];
+  if(command.startsWith('create '))made.add(kind+' '+x.object);
+  for(const text of [x.object,x.value,x.address])if(text){
+   names.add(text);addresses.add(text.split('/')[0]);
+  }
+ }
+ let slot=0;
+ function ip(){
+  while(++slot<255){
+   const address='192.0.2.'+slot;
+   if(!addresses.has(address))return address;
+  }
+  throw Error('Split this plan into smaller batches to check offline.');
+ }
+ function add(kind,name,definition){
+  const key=kind+' '+name;
+  if(!made.has(key)&&!objects.has(key))objects.set(key,definition());
+ }
+ const pool=name=>add('pool',name,()=> 'ltm pool '+name+' { monitor /Common/tcp }');
+ for(const x of changes){
+  const field=specFor(x.module,x.task)[3];
+  if(field==='pool'||field==='destination')pool(x.value);
+  if(field==='pool'||field==='attach-tls')add('virtual',x.object,()=>{
+   const partition=x.object.split('/')[1];
+   let old='/'+partition+'/studio-original';
+   while(names.has(old))old+='x';
+   if(changes.some(c=>c.object===x.object&&c.task==='TLS profile')){
+     const node=old+'-node',address=ip();
+     add('node',node,()=> 'ltm node '+node+' { address '+address+' }');
+     add('pool',old,()=> 'ltm pool '+old+' { members { '+node+':8080 { address '+address+' } } monitor /Common/tcp }');
+   }else pool(old);
+   return 'ltm virtual '+x.object+' { destination /'+partition+'/'+ip()+':443 ip-protocol tcp pool '+old+' profiles { /Common/tcp { } } }';
+  });
+  if(field==='monitor'){
+   add('pool',x.object,()=> 'ltm pool '+x.object+' { monitor '+(x.value==='/Common/tcp'?'/Common/http':'/Common/tcp')+' }');
+  }
+  if(field==='members'||field==='connection-limit'){
+   const name=field==='members'?x.value:x.object;
+   add('node',name,()=> 'ltm node '+name+' { address '+ip()+' connection-limit '+(changes.some(y=>y.object===name&&y.value==='0')?'10':'0')+' }');
+  }
+  if(field==='self-ip')add('vlan',x.value,()=> 'net vlan '+x.value+' { }');
+  if(field==='destination'&&x.module==='ssl'&&x.profile!=='/Common/clientssl')add('client-ssl',x.profile,()=> 'ltm profile client-ssl '+x.profile+' { defaults-from /Common/clientssl }');
+ }
+ return ['#TMSH-VERSION: 17.5.1.6','sys global-settings { hostname offline.example.invalid }',...objects.values(),''].join('\n');
+}
+
+// Accept only exact round-trips of supported editor operations. Never infer
+// dependencies by dropping arguments from arbitrary TMSH.
+export function ruleBatch(text){
+ const lines=text.trim().split(/\r?\n/).map(s=>s.trim()).filter(Boolean);
+ if(lines[0]==='create /cli transaction'){
+  assert(lines.at(-1)==='submit /cli transaction validate-only','End the transaction with submit /cli transaction validate-only.');
+  lines.shift();lines.pop();
+ }
+ const edits=lines.map(command=>{
+  if(command.startsWith('create ltm profile ')){
+   const [,,,type,object,,value]=command.split(' ');
+   if(command.includes(' cert ')){
+     const cert={module:'sys-file',task:'Certificate reference',object,value:command.split(' ')[8]};
+     assert(compileStep(cert)===command,'Use the verified parent and built-in certificate and key references.');
+     return cert;
+   }
+   const task=type==='client-ssl'?'Client SSL profile':'Server SSL profile';
+   const x={module:'ssl',task,object,value};
+   assert(compileStep(x)===command,'Use only a supported SSL profile with its built-in parent.');
+   return x;
+  }
+  const [action,module,kind,object,field,value,...tail]=command.split(' ');
+  const automatic=action==='create'&&module==='net'&&kind==='vlan'&&field===undefined;
+  const key=[action,module,kind,automatic?'tag':field].join(' ');
+  const task={
+   'modify ltm virtual pool':'Virtual server pool',
+   'modify ltm pool monitor':'Pool monitor',
+   'modify ltm node connection-limit':'Node connection limit',
+   'create ltm node address':'Create node',
+   'create ltm pool members':'Create pool',
+   'create net vlan interfaces':'Interface',
+   'modify ltm virtual profiles':'TLS profile',
+   'create net vlan mtu':'VLAN',
+   'create net route-domain id':'Route domain',
+   'create net route network':'Static route',
+   'create net vlan tag':'Create tagged VLAN',
+   'create net self address':'Self IP',
+   'create ltm virtual destination':tail.length===11?'Create virtual server':'Create TLS virtual server'
+  }[key];
+  const x={module,task,object,value:automatic?'auto':value};
+  if(task==='TLS profile')x.value=tail[1];
+  if(task==='Static route')x.address=tail[1];
+  if(task==='Interface')x.value=tail[1];
+  if(task==='Create pool')[x.value,x.port]=(tail[1]||'').split(':');
+  if(task==='Self IP'){x.address=value;x.value=tail[1]}
+  if(field==='destination'){
+   [x.address,x.port]=value.split('/').pop().split(':');
+   x.value=tail[3];
+   if(tail.length!==11){x.module='ssl';x.profile=tail[10]}
+  }
+  assert(task&&compileStep(x)===command,'This command is outside the file-free rule set. Use a supported wizard task or add a configuration to check the full batch.');
+  return x;
+ });
+ const {changes,holds}=prepare(edits);
+ assert(!holds.length&&changes.length>0&&changes.every((x,i)=>x.command===compileStep(edits[i])),
+  'Check the order and dependencies of the commands.');
+ return changes;
+}
+
+export function ruleResult(t,count){
+ const constraint=combinedConstraint(t);
+ const guidance=new Map([
+  ['NO_BACKEND','The model has no backend members for this pool. Check the actual pool members before deployment.'],
+  ['POOL_SWITCH','A pool switch redirects traffic. Confirm the destination pool is healthy.'],
+  ['UNTESTED','Traffic has not been tested.'],
+  ['SINGLE_BACKEND','Only one backend is modeled. Check redundancy on the target.']
+ ]);
+ const risk=t.change_report?.decision;
+ return {passed:generatedRecovery(t)&&t.staged_count===count,blocked:risk==='BLOCK',review:risk==='REVIEW',
+   findings:[...(constraint?[constraint.message]:[]),...(t.findings||[]).map(f=>[f.code,f.message,f.remediation].filter(Boolean).join(' ')),
+    ...(t.change_report?.factors||[]).map(f=>guidance.get(f.code||f)||'Review the modeled risk of '+String(f.code||f).toLowerCase().replaceAll('_',' '))]};
+}
+
 export function repository(raw){
  if(!raw)return null;
  const fail='Use a credential-free HTTPS repository URL without a query or fragment.';
@@ -162,11 +336,11 @@ const prerequisites=new Map([
 export function contract(module,task){
  const spec=specFor(module,task);
  const modeled=!!spec;
- return {version:1,module,task,fields:spec?spec.slice(0,2).concat(spec[3]==='self-ip'?['Self IPv4 / prefix']:spec[3]==='members'?['Service port']:spec[3]==='destination'?['Destination IPv4','Service port',...(module==='ssl'?['Client SSL profile']:[])]:[]):['Object or service','Desired change'],
+ return {version:1,module,task,fields:spec?spec.slice(0,2).concat(spec[3]==='gateway'?['IPv4 gateway']:spec[3]==='self-ip'?['Self IPv4 / prefix']:spec[3]==='members'?['Service port']:spec[3]==='destination'?['Destination IPv4','Service port',...(module==='ssl'?['Client SSL profile']:[])]:[]):['Object or service','Desired change'],
    reviewDependencies:prerequisites.get(module)||[],validation:spec?spec[3]:'intent only',
    modelTargets:modeled?['17.5.1.6']:[],qualifiedVersions:[],
    rollback:modeled?'Replay generated inverse against baseline':'No verified recovery adapter',
-   mcp:modeled&&['ltm','ssl'].includes(module)?['bigip_lab_inspect','bigip_lab_validate_transaction']:[],apply:false};
+   mcp:modeled&&spec[3]!=='attach-tls'&&(module==='ltm'||(module==='ssl'&&spec[3]==='destination'))?['bigip_lab_inspect','bigip_lab_validate_transaction']:[],apply:false};
 }
 export function prepare(edits,levels=new Map()){
  const rowsCreated=new Set(),holds=[],byKey=new Map(),ordered=[],seen=new Set();
@@ -175,7 +349,7 @@ export function prepare(edits,levels=new Map()){
  }
  const rows=edits.map(({module,task,object,value,port,address,profile,requires})=>{
    const adapter=contract(module,task),command=compileStep({module,task,object,value,port,address,profile});
-   const inventoryLevel=levels.get(module==='ssl'?'ltm':module);
+   const inventoryLevel=levels.get(['ssl','sys-file'].includes(module)?'ltm':module);
    const key=module+' / '+task+' / '+object;
    if(adapter.validation==='destination'&&rowsCreated.has(object))holds.push('Only one virtual server creation is allowed per path.');
    if(adapter.validation==='destination')rowsCreated.add(object);
@@ -186,12 +360,42 @@ export function prepare(edits,levels=new Map()){
    const row={key,module,task,object,value,port,address,profile,inventoryLevel,command,adapter,dependsOn:requires?[requires]:[]};
    byKey.set(key,row);return row;
  });
+ const vlans=new Map(),ports=new Set(),profiles=new Map();
  for(const row of rows){
-   const link=({'self-ip':['Create tagged VLAN',row.value],destination:['Create pool',row.value],members:['Create node',row.value],pool:['Create pool',row.value],monitor:['Create pool',row.object],
+   const field=row.adapter.validation;
+   if(['tag','interface','mtu'].includes(field)){
+     if(vlans.has(row.object))holds.push('Create each VLAN only once. Choose either a tag or an untagged data interface.');
+     vlans.set(row.object,row.key);
+     if(field==='interface'){
+       if(ports.has(row.value))holds.push('An interface can be untagged on only one VLAN.');
+       ports.add(row.value);
+     }
+   }
+   if(['client-ssl','server-ssl','certificate'].includes(field)){
+     if(profiles.has(row.object))holds.push('Choose distinct names for the client and server SSL profiles.');
+     profiles.set(row.object,row);
+   }
+ }
+ for(const row of rows){
+   if(row.adapter.validation==='gateway'){
+     for(const local of rows.filter(x=>x.adapter.validation==='self-ip')){
+       const [ip,bits]=local.address.split('/');
+       const subnet=v=>Math.floor(v.split('.').reduce((n,s)=>256*n+Number(s),0)/2**(32-Number(bits)));
+       if(subnet(ip)===subnet(row.address)&&!row.dependsOn.includes(local.key))row.dependsOn.push(local.key);
+     }
+   }
+   if(row.adapter.validation==='self-ip'&&vlans.has(row.value)&&!row.dependsOn.includes(vlans.get(row.value)))row.dependsOn.push(vlans.get(row.value));
+   if(row.adapter.validation==='destination'&&row.module==='ssl'&&profiles.has(row.profile)){
+     const parent=profiles.get(row.profile);
+     if(!['client-ssl','certificate'].includes(parent.adapter.validation))holds.push('A client-side listener requires a client SSL profile.');
+     else if(!row.dependsOn.includes(parent.key))row.dependsOn.push(parent.key);
+   }
+   const link=({destination:['Create pool',row.value],members:['Create node',row.value],pool:['Create pool',row.value],monitor:['Create pool',row.object],
      'connection-limit':['Create node',row.object]})[row.adapter.validation];
-   if(row.adapter.validation==='pool'){
+   if(['pool','attach-tls'].includes(row.adapter.validation)){
      for(const prefix of ['ltm / Create virtual server / ','ssl / Create TLS virtual server / ']){
        const key=prefix+row.object;
+       if(row.adapter.validation==='attach-tls'&&byKey.get(key)?.module==='ssl')holds.push('The planned TLS listener already includes a client SSL profile.');
        if(byKey.has(key)&&!row.dependsOn.includes(key))row.dependsOn.push(key);
      }
    }
@@ -241,7 +445,7 @@ export function gitSettings(provider,url,branch,directory,approval,authenticatio
 function simulationReview(evidence,model,count){
  const {tx,waf,recovery,device}=evidence||{};
  const block=message=>({ready:false,message:'Approval blocked. '+message});
- if(!tx)return block('Open the verifier, load a current baseline and run the entire plan for this revision.');
+ if(!tx)return block('Choose bigip.conf on the Verify step and run the current plan.');
  const failure=tx.findings?.find(f=>['FAIL','ERROR'].includes(f.level));
  if(['FAIL','ERROR'].includes(tx.forward_status??tx.status)){
    const detail=failure?' '+failure.code+(failure.line?' at line '+failure.line:'')+'. '+failure.message:'';
@@ -252,9 +456,9 @@ function simulationReview(evidence,model,count){
  if(!generatedRecovery(tx))
    return block('Rollback is unverified. Load the original configuration with all dependencies. Revise the change until the inverse restores that baseline.');
  if(tx.status!=='PASS'||tx.staged_count!==count||tx.change_report?.decision!=='READY_FOR_REVIEW')
-   return block('Check coverage, risk findings and the number of staged changes in the verifier. Resolve every hold and rerun the complete plan.');
+   return block('Rollback passed, but this plan needs review. Check the findings below, revise the affected objects and verify again.');
  if(!device&&model==='Offline only')
-   return {ready:true,message:'Offline simulation only. The inverse restored the model. No MCPD validation ran and deployment is disabled.'};
+   return {ready:true,message:'Offline simulation only. The rollback restored the original objects in the model. No device was changed.'};
  if(device?.native==='NATIVE_NONZERO'&&/^[a-f0-9]{8}$/i.test(device.messageId))
    return block('The VE rejected this change (MCPD '+device.messageId+'). Review the affected objects and dependencies, correct the batch and inspect the VE again.');
  const hashes=tx.change_report.sha256;
@@ -270,11 +474,23 @@ function simulationReview(evidence,model,count){
 }
 
 export function changeWizard({$,el,work,verifier,download}){
+ const declarationDrafts=new Map();
  const dialog=$('changeFlow'),content=$('flowContent'),buttons=$('flowButtons');
- const stages=['Modules','Configure','Dry run','Targets','Repository','Review','Rollback','Approval','Execution'];
+ const stages=['Modules','Configure','Dry run','Targets','Repository','Verify','Rollback','Approval','Status'];
  let strategy=strategies[0],directory='plans',authentication='Credential helper',approval='One reviewer',approved=null;
  let step=0,edits=[],levels=new Map(),current=null,targets='',url='',provider='GitHub',branch='main',model='Offline only';
  let simple=true,goal='',quick=[],drafts={};
+ let rules=null,baseline=null,checked=null,checking=false,practice=false;
+ const planFile=el('input');planFile.type='file';planFile.id='planFile';
+ function discardCheck(){rules=null;checked=null;approved=null}
+ function offlineEvidence(revision){
+   return checked?.file===baseline&&checked?.revision===revision?checked.result:null;
+ }
+ function selectBaseline(file){
+   practice=false;baseline=file;if(!file)planFile.value='';
+   discardCheck();
+ }
+
  function updateLauncher(){
    const label=$('setupLabel');
    if(!label)return;
@@ -296,10 +512,14 @@ export function changeWizard({$,el,work,verifier,download}){
    input.autocomplete='off';input.maxLength=300;input.value=value;input.placeholder=placeholder;
    input.oninput=()=>update(input.value.trim());l.append(input);content.append(l);return input;
  }
- function go(n){step=n;draw()}
+ function go(n){
+   if(n===0&&practice)selectBaseline(null);
+   step=n;draw();
+ }
  function next(label,act=()=>go(step+1)){buttons.append(btn(label,act,true))}
  function clear(){
-   verifier.detachPlan();
+   declarationDrafts.clear();
+   verifier.detachPlan();selectBaseline(null);
    strategy=strategies[0];directory='plans';authentication='Credential helper';approval='One reviewer';approved=null;
    edits=[];current=null;levels=new Map();step=0;simple=true;goal='';quick=[];drafts={};targets=url='';branch='main';provider='GitHub';model='Offline only';
    dialog.close();content.replaceChildren();buttons.replaceChildren();updateLauncher();
@@ -318,6 +538,17 @@ export function changeWizard({$,el,work,verifier,download}){
    const heading=$('flowHeading');
    heading.textContent=['What are you configuring?',current?.label||'Configure','How should we test the change?','Which devices are in scope?','Where should the plan go?','Review your change plan','Check restoration and impact','Review simulation','Execution status'][step];
    const note=t=>content.append(el('p',t));
+   function tagChoice(input){
+     const auto=btn('Use automatic tag',()=>{
+       input.value='auto';input.dispatchEvent(new Event('input'));input.focus();
+     });
+     content.append(auto);
+     note('Enter a fixed tag from 1 to 4094 or let BIG-IP allocate one. A fixed tag requires separate setup and rollback transactions.');
+   }
+   if(practice){
+     const notice=el('p','Practice only. This example uses a sample node with a current connection limit of 20. Your BIG-IP configuration is not involved.');
+     notice.className='practiceNotice';content.append(notice);
+   }
    const browse=()=>{simple=false;goal='';quick=[];go(0)};
    const advanced=()=>{
      edits=quick;quick=[];approved=null;delete drafts[goal];browse();
@@ -334,6 +565,16 @@ export function changeWizard({$,el,work,verifier,download}){
      const more=btn('',browse);
      more.append(el('strong','Browse all modules'),el('span','Combine changes, plan DNS, firewall or access policies, and choose targets or Git.'));
      list.append(more);content.append(list);
+     if(!Object.keys(drafts).length&&!baseline){
+       const demo=el('div');demo.className='practiceChoice';
+       demo.append(el('span','No configuration file handy? Walk through a sample node change.'),btn('Try a sample change',()=>{
+         const file=new File(['#TMSH-VERSION: 17.5.1.6\nltm node /Common/example-node { address 192.0.2.20 connection-limit 20 }\n'],'sample-bigip.conf',{type:'text/plain'});
+         const data=new DataTransfer();data.items.add(file);planFile.files=data.files;
+         selectBaseline(file);practice=true;
+         drafts.limit={name:'example-node',limit:'50'};choose('limit');
+       }));
+       content.append(demo);
+     }
 
    }else if(simple&&step===1){
      const data=drafts[goal];
@@ -353,7 +594,7 @@ export function changeWizard({$,el,work,verifier,download}){
          }
          if(key==='port')data.portEdited=true;
        };
-       l.append(input);form.append(l);
+       l.append(input);form.append(l);return input;
      };
      if(goal==='service'){
        ask('name','Application name','shop');
@@ -368,7 +609,7 @@ export function changeWizard({$,el,work,verifier,download}){
        }
        note('This creates one pool member. Confirm routing, monitoring and redundancy before use.');
      }else if(goal==='network'){
-       ask('name','VLAN name','frontend');ask('tag','VLAN tag','100');
+       ask('name','VLAN name','frontend');tagChoice(ask('tag','VLAN tag','100'));
        ask('address','Self IPv4 and prefix','192.0.2.1/24');
        note('No physical interface is assigned. The self IP allows no management services.');
      }else if(goal==='route'){
@@ -424,7 +665,14 @@ export function changeWizard({$,el,work,verifier,download}){
      content.append(btn('Another module',()=>{current={module:'other',label:'Additional module',tasks:['Configuration change'],task:'Configuration change',object:'',value:''};go(1)}));
    }else if(step===1){
      const c=current;
-     field('Task',c.task,t=>{c.task=t;draw()},c.tasks);
+     field('Task',c.task,task=>{
+       // Defaults such as /Common/clientssl must never become a pool name.
+       // Keep alternate drafts local to this edit and out of the submitted plan.
+       const {module,label,tasks,index,alternatives=new Map(),...fields}=c;
+       alternatives.set(c.task,fields);
+       current={module,label,tasks,index,alternatives,task,object:'',value:'',...alternatives.get(task)};
+       draw();
+     },c.tasks);
      const spec=specFor(c.module,c.task);
      const waf=c.module==='asm'&&c.task==='WAF policy';
      if(waf){
@@ -438,10 +686,25 @@ export function changeWizard({$,el,work,verifier,download}){
        if(!c.value)c.value='Inactive policy';
      }else{
        if(c.label==='Additional module')field('Module identifier',c.module==='other'?'':c.module,v=>c.module=v.toLowerCase(),null,'Module name');
-       if(!spec)note('Planning only. Record the intended outcome without passwords, tokens, keys or raw configuration. This task cannot be deployed or marked verified.');
+       if(!spec)note('Describe the change without secrets. Use the separate declaration check below to inspect configuration syntax. Deployment remains blocked.');
        field(spec?spec[0]:'Object or service',c.object,v=>c.object=v,null,spec?'/Common/shop':'Name');
-       field(spec?spec[1]:'Desired change',c.value,v=>c.value=v,null,spec?spec[3]==='connection-limit'?'1000':'/Common/green':'Describe the intended result');
+       const parent=spec?.[3]==='certificate'?'/Common/default.crt':spec?.[3]==='attach-tls'?'/Common/clientssl':['client-ssl','server-ssl'].includes(spec?.[3])?'/Common/'+spec[3].replace('-',''):'';
+       if(parent){
+         c.value=parent;
+         if(spec[3]==='certificate')note('Lab example only. Inherits /Common/clientssl and references the existing default certificate and key. Never enter private key material.');
+         else if(spec[3]==='attach-tls')note('Add the client SSL profile to a TCP listener. Check its existing profiles and certificate before use.');
+         else note('Inherits '+parent+'. Certificate trust, host names and TLS handshakes require separate verification. Do not enter key material.');
+       }
+       if(spec?.[3]==='interface')note('Create a new VLAN with an automatic tag and one untagged interface. Check the device inventory for an unused data port before applying.');
+       const valueInput=field(spec?spec[1]:'Desired change',c.value,v=>c.value=v,null,spec?spec[3]==='mtu'?'1500':spec[3]==='gateway'?'203.0.113.0/24':spec[3]==='domain-id'?'82':spec[3]==='interface'?'1.1':spec[3]==='connection-limit'?'1000':spec[3]==='tag'?'100':'/Common/green':'Describe the intended result');
+       if(parent)valueInput.readOnly=true;
+       if(spec?.[3]==='tag')tagChoice(valueInput);
      }
+     if(spec?.[3]==='gateway'){
+       field('IPv4 gateway',c.address||'',v=>c.address=v,null,'198.51.100.1');
+       note('Add a VLAN and a self IP on the gateway subnet to this plan, or load a baseline during verification. Reachability is not tested.');
+     }
+     if(spec?.[3]==='domain-id')note('Create an empty route domain. Check the current inventory for ID conflicts.');
      if(spec?.[3]==='self-ip'){
        note('Create a self IP on a VLAN. Port lockdown is set to Allow None. No management services will be opened.');
        field('Self IPv4 / prefix',c.address||'',v=>c.address=v,null,'192.0.2.1/24');
@@ -451,26 +714,28 @@ export function changeWizard({$,el,work,verifier,download}){
        if(c.module==='ssl')field('Client SSL profile',c.profile||'',v=>c.profile=v,null,'/Common/clientssl');
      }
      if(['members','destination'].includes(spec?.[3]))field('Service port',c.port||'',v=>c.port=v);
+     declarationReview({content,module:c.module,task:c.task,el,verifier,drafts:declarationDrafts});
      const choices=edits.filter((x,i)=>i!==c.index).map(x=>x.module+' / '+x.task+' / '+x.object);
      if(c.requires&&!choices.includes(c.requires))choices.push(c.requires);
      if(choices.length)field('Depends on',c.requires||'None',v=>c.requires=v==='None'?'':v,['None',...choices]);
      next('Add to change plan',()=>{
        assert(c.object&&c.value,'Complete the object and desired change.');
        if(c.label==='Additional module')assert(/^[a-z][a-z0-9_-]{0,39}$/.test(c.module)&&c.module!=='other','Enter the module identifier.');
-       const {index,...entry}=c;compileStep(entry);
+       const {index,alternatives,...entry}=c;compileStep(entry);
        if(index===undefined)edits.push(entry);else edits[index]=entry;
        current=null;go(0);
      });
    }else if(step===2){
-     field('Strategy (planning only)',strategy,v=>{strategy=v;model=v===strategies[2]?'Offline then isolated VE':'Offline only';draw()},strategies);
-     if(strategy!==strategies[2])field('Verification mode',model,v=>model=v,['Offline only','Offline then isolated VE']);
-     note('Every executable change requires a verified rollback. The isolated VE checks supported LTM transactions only. Deployment is disabled in this release.');
+     const local=globalThis.document?.documentElement?.dataset?.edition==='offline';
+     field('Strategy (planning only)',strategy,v=>{strategy=v;model=v===strategies[2]?'Offline then isolated VE':'Offline only';draw()},local?strategies.filter(v=>v!==strategies[2]):strategies);
+     if(!local&&strategy!==strategies[2])field('Verification mode',model,v=>model=v,['Offline only','Offline then isolated VE']);
+     note(local?'All checks run locally. Target and rollout choices are saved as planning details only.':'Every executable change requires a verified rollback. The isolated VE checks supported LTM transactions only. Deployment is disabled in this release.');
      next('Choose targets');
    }else if(step===3){
      if(strategy==='HA group')note('Enter one HA group. Peers and active roles must be independently confirmed.');
      if(strategy==='Canary'||strategy==='Rolling fleet')note('List devices in order, separated by commas. The first device is checked before proceeding.');
      field('Planned device names or groups'+(strategies.indexOf(strategy)<3?' (optional)':''),targets,v=>targets=v,null,'lab-west, app-test');
-     note('Planning labels never select a live device. '+(model==='Offline only'?'You can work from a local export.':'Only the VE pinned at WSL startup can be validated. You must inspect and confirm it separately.'));
+     note('Planning labels never select a live device. '+(model==='Offline only'?'No file or device is needed for the built-in rule check.':'Only the VE pinned at WSL startup can be validated. You must inspect and confirm it separately.'));
      next('Repository',()=>{assert(/^[\w., /:-]*$/.test(targets),'Use device labels only.');rollout(strategy,targets.split(',').map(t=>t.trim()).filter(Boolean));go(4)});
    }else if(step===4){
      field('Provider',provider,v=>provider=v,providers);
@@ -488,11 +753,45 @@ export function changeWizard({$,el,work,verifier,download}){
      const plan={schema:'studio/change-plan-v2',status:holds.length?'BLOCKED':'UNVERIFIED',rollbackRequired:true,
        strategy,mode:model,targets:targets.split(',').map(x=>x.trim()).filter(Boolean),
        repository:gitSettings(provider,url,branch,directory,approval,authentication),changes,holds,rollbackOrder,deploymentEnabled:false};
+     if(practice)plan.sampleOnly=true;
      plan.rollout=rollout(strategy,plan.targets);
      const revision=JSON.stringify(plan);
-     const evidence=!holds.length&&verifier.evidence(batch,revision);
+     const offline=model==='Offline only';
+   if((checked&&checked.revision!==revision)||(rules&&rules.revision!==revision))discardCheck();
+   const getEvidence=()=>offlineEvidence(revision)||verifier.evidence(batch,revision);
+   const evidence=!holds.length&&getEvidence();
      const tx=evidence?.tx;
+     function saveProof(undo){
+       const file=baseline,script=tx.generated_rollback.script;
+       const button=btn(undo?'Save rollback commands':'Save verification report',async()=>{
+         const active=()=>dialog.open&&content.contains(button);
+         const current=()=>active()&&file===baseline&&getEvidence()===evidence&&evidence.tx===tx&&
+           generatedRecovery(tx)&&script===tx.generated_rollback.script;
+         button.disabled=true;
+         try{
+           if(current()){
+             const verified=offlineEvidence(revision)===evidence
+               ?await boundRecovery(tx,new TextDecoder('utf-8',{fatal:true}).decode(await file.arrayBuffer()),batch)
+               :await verifier.bindPlan(evidence,batch,revision);
+             if(verified&&current()){
+               if(undo)download('rollback.tmsh',script,'text/plain');
+               else download('change-review.json',JSON.stringify(evidence,null,2));
+               return;
+             }
+           }
+         }catch{
+           // Replaced or unreadable local files also invalidate the prior check.
+         }finally{button.disabled=false}
+         if(active()){
+           discardCheck();verifier.invalidate();go(5);
+           $('flowError').textContent='Download stopped. Verify the current inputs and rollback again.';
+         }
+       });
+       return button;
+     }
+     const constraint=combinedConstraint(tx);
      const {ready,message}=simulationReview(evidence,model,changes.length);
+     if(constraint)note(constraint.message);
      if(!holds.length&&(step!==5||tx)&&(step!==8||!ready)){
        const status=el('p',message);
        status.setAttribute('role',ready?'status':'alert');
@@ -500,8 +799,9 @@ export function changeWizard({$,el,work,verifier,download}){
        content.append(status);
      }
      if(step===5){
-       if(simple)note('Offline only. No device will be contacted. Check these objects in creation order.');
-       if(!tx&&!simple)note(holds.length?'Combined plan blocked. Resolve each item before verification.':'Check the proposed order, then load a baseline in the verifier. Return here after running the entire batch.');
+       heading.textContent=holds.length?'Resolve plan issues':offline?'Review and verify your change':'Review before trusted verification';
+       if(!holds.length)note(offline?'Verify offline checks the proposed commands against the built-in TMOS 17.5.1.6 model. No file or connection is required.':'Confirm the proposed changes, then inspect the configured lab device.');
+       if(holds.length)note('Edit the plan to resolve these issues before verification.');
        for(const reason of holds)note(reason);
        if(plan.rollout.waves.length){
          note('Proposed sequence only. No target has been contacted.');
@@ -511,17 +811,19 @@ export function changeWizard({$,el,work,verifier,download}){
        }
        for(const [i,x] of changes.entries()){
          const row=el('div');row.className='planRow dependencyRow';
-         if(simple){
+         if(!simple&&x.task==='Virtual server pool'){
+           row.append(el('strong','Virtual server '+x.object),el('span','New default pool '+x.value));
+         }else if(simple){
            const summary={
              address:x.value,members:x.value+' on port '+x.port,
              destination:x.address+':'+x.port+' to '+x.value+(x.profile?' with '+x.profile:''),
-             tag:'Tag '+x.value,'self-ip':x.address+' on '+x.value+' (allow none)',
+             tag:x.value==='auto'?'Automatic tag':'Tag '+x.value,'self-ip':x.address+' on '+x.value+' (allow none)',
              monitor:x.value,pool:x.value,'connection-limit':x.value==='0'?'Unlimited':x.value
            };
            row.append(el('strong',(i+1)+'. '+x.task+' '+x.object),el('span',summary[x.adapter.validation]));
          }else row.append(el('strong',(i+1)+'. '+x.key),el('span',(x.dependsOn.length?x.dependsOn.join(', ')+' → ':'')+x.value));
          content.append(row);
-         if(!simple&&x.adapter.reviewDependencies.length)note('Review related modules: '+x.adapter.reviewDependencies.join(', '));
+         if(!simple&&x.adapter.reviewDependencies.length)note('Related configuration includes '+x.adapter.reviewDependencies.map(id=>catalog.find(c=>c[0]===id)?.[1]||id).join(', ')+'.');
        }
        if(!holds.length){
          if(simple){
@@ -529,46 +831,172 @@ export function changeWizard({$,el,work,verifier,download}){
          }else content.append(el('pre',batch));
        }
        const details=el('details');details.append(el('summary','Plan JSON'),el('pre',JSON.stringify(plan,null,2)));content.append(details);
-       buttons.append(btn('Export plan',()=>download('bigip-change-plan.json',JSON.stringify(plan,null,2))));
-       if(!holds.length){
-         buttons.append(btn(simple?'Verify against a configuration':'Open verifier',()=>{
+       details.append(btn('Export plan',()=>download('bigip-change-plan.json',JSON.stringify(plan,null,2))));
+       if(!holds.length&&offline){
+         const area=el('section');area.className='planVerify';
+         if(rules){
+           const report=el('section');report.className='planFindings';report.id='ruleReport';
+           report.tabIndex=-1;report.setAttribute('role','status');
+           const title=el('h3',rules.passed?(rules.separate?'Separate rollback required':rules.blocked?'Modeled risk blocks this change':rules.review?'Offline rules passed · Review required':'Offline rules passed'):'Offline check needs attention');
+           if(!rules.passed||rules.blocked)title.className='bad';
+           report.append(title,el('p',rules.passed?
+            'Studio checked '+changes.length+' command'+(changes.length===1?'':'s')+' and reversed the change in a temporary model.':
+            'Studio could not verify the entire change and its reversal. Review the findings or supply a configuration with the required objects.'));
+           if(rules.blocked)report.append(el('p','The commands can be reversed in the model, but the modeled state is unsafe. Correct the risks below or load the target configuration to replace the assumptions.'));
+           for(const f of rules.findings)report.append(el('p',f));
+           report.append(el('p','Existing objects and their starting values are assumed. Device conflicts, live traffic and the actual rollback are unverified.'));
+           const match=recordedBatch(batch);
+           if(match?.kind==='change'){
+             report.append(el('p','These exact commands matched a validation-only batch accepted by both lab VEs on TMOS 17.5.1.6 build 0.0.25. Your device was not contacted.'));
+           }else if(changes.length===1){
+             const fixture=[...editorRows,...profileRows,...routeRows].find(r=>r.kind==='change'&&r.commands.length>1&&r.commands.at(-1)===batch);
+             if(fixture){
+               const lab=el('details');
+               lab.append(el('summary','How the lab tested this command'),
+                el('p','The VEs validated this command after the setup below in one discarded transaction. The standalone command has no separate appliance result.'),
+                el('pre',fixture.commands.join('\n')));
+               report.append(lab);
+             }
+           }
+           const assumptions=el('details');
+           assumptions.append(el('summary','View assumed starting configuration'),el('pre',rules.original));
+           report.append(assumptions);content.append(report);
+         }
+         const optional=el('details');optional.open=!!baseline;
+         optional.append(el('summary',baseline?'Checking your configuration':'Optional configuration file for rollback'));
+         const picker=planFile;picker.removeAttribute('aria-invalid');
+         const label=el('label',baseline?'Replace configuration file':'Original BIG-IP configuration');
+         label.htmlFor=picker.id;
+         const hint=el('p',baseline?'Ready to check '+baseline.name+'.':'Add bigip.conf to check actual object references and generate rollback commands for that configuration.');
+         hint.id='planHint';picker.setAttribute('aria-describedby',hint.id);
+         area.append(label,hint,picker,el('small','Processed in this tab only. Maximum file size 32 MiB.'));
+         optional.append(area);content.append(optional);
+         picker.onchange=()=>{
+           if(!picker.files.length)return;
+           selectBaseline(picker.files[0]);draw();
+           $('flowButtons').querySelector('.primary')?.focus();
+         };
+         if(baseline)area.append(btn('Remove file',()=>{selectBaseline(null);draw()}));
+         const check=async()=>{
+           if(checking)return;
+           checking=true;discardCheck();
+           const status=el('p','Checking configuration and rollback...');
+           status.setAttribute('role','status');content.append(status);
+           const controls=[...dialog.querySelectorAll('button,input')].filter(b=>!b.disabled);
+           for(const b of controls)b.disabled=true;
+           try{
+             const file=baseline;
+             const original=file?null:ruleModel(changes);
+             const result=await verifier.checkPlan(file||new File([original],'temporary-model.conf'),batch);
+             if(!file){
+               if(baseline||!dialog.open||step!==5)return;
+               const t=result.tx;
+               rules={revision,original,separate:!!combinedConstraint(t),...ruleResult(t,changes.length)};
+               draw();$('ruleReport')?.focus();return;
+             }
+             if(practice)result.sampleOnly=true;
+             if(file!==baseline||!dialog.open||step!==5)return;
+             if(combinedConstraint(result.tx))result.combinedConstraint=combinedConstraint(result.tx);
+             checked={file,revision,result};
+             if(generatedRecovery(result.tx))go(6);
+             else draw();
+           }catch(error){
+             $('flowError').textContent=error.message;
+             if(baseline){picker.setAttribute('aria-invalid','true');picker.focus()}
+           }finally{
+             checking=false;status.remove();
+             for(const b of controls)b.disabled=false;
+           }
+         };
+         if(generatedRecovery(tx))next('Review rollback',()=>go(6));
+         else if(rules?.passed){
+           buttons.append(btn('Verify offline',check));
+           next('Finish offline check',()=>dialog.close());
+         }else next('Verify offline',check);
+         if(tx&&!generatedRecovery(tx)){
+           for(const finding of (tx.findings||[]).slice(0,4))note([finding.code,finding.message,finding.remediation].filter(Boolean).join(' '));
+         }
+       }else if(!holds.length){
+         buttons.append(btn('Check on trusted VE',()=>{
            if(!verifier.stage(batch,revision))return;
            dialog.close();verifier.openPlan();
            const verify=$('verifyDialog');
-           verify.addEventListener('close',()=>{if(step===5&&!dialog.open){draw();dialog.showModal()}},{once:true});
+           verify.addEventListener('close',()=>{
+             if(step===5&&!dialog.open){
+               if(generatedRecovery(verifier.evidence(batch,revision)?.tx))step=6;
+               draw();dialog.showModal();
+             }
+           },{once:true});
          },!tx));
-         if(!simple||tx)next('Review rollback');
+         if(generatedRecovery(tx))next('Review rollback',()=>go(6));
        }
-       buttons.append(simple?btn('Customize in advanced mode',advanced):btn('Modules',()=>go(0)));
+       if(simple&&!practice)buttons.append(btn('Customize in advanced mode',advanced));
+       else if(!simple)buttons.append(btn('Edit modules',()=>go(0)));
      }else if(step===6||!ready){
-       if(ready)note('Review the generated inverse below.');
-       note('Recovery order: '+rollbackOrder.join(' → '));
-       if(tx)content.append(el('pre',JSON.stringify({status:tx.status,impact:tx.changes,risk:tx.change_report?.factors,rollback:tx.rollback_gate},null,2)),
-         el('pre',tx.generated_rollback?.script||'No reverse script'));
+       if(generatedRecovery(tx)){
+         heading.textContent='Review the verified rollback';
+         if(!ready)note('The offline model restored the original objects. The remaining checks below still block approval.');
+         if(offline&&baseline)note('Configuration checked against '+baseline.name+'.');
+       }
+       if(!ready&&tx?.change_report?.factors?.length){
+         const fixes={
+           SINGLE_BACKEND:'Review redundancy and add a healthy alternative pool member before relying on this service.',
+           UNTESTED:'Include representative requests for the affected virtual servers in the traffic tests.',
+           POOL_SWITCH:'Confirm the destination pool has healthy members and the expected monitor.'
+         };
+         const findings=el('section');findings.className='planFindings';
+         findings.append(el('h3','What needs review'));
+         for(const f of tx.change_report.factors){
+           findings.append(el('strong',f.code),el('p',[f.reason,fixes[f.code]].filter(Boolean).join(' ')));
+         }
+         content.append(findings);
+       }
+       if(rollbackOrder.length>1)note('Restore in this order: '+[...changes].reverse().map(x=>x.object).join(' \u2192 '));
+       if(generatedRecovery(tx)){
+         content.append(el('pre',tx.generated_rollback.script),saveProof(true));
+         const impact=el('details');
+         impact.append(el('summary','Changes and risk details'),el('pre',JSON.stringify({impact:tx.changes,risk:tx.change_report?.factors,rollback:tx.rollback_gate},null,2)));
+         content.append(impact,saveProof(false));
+         for(const finding of (tx.findings||[]).slice(0,4))note([finding.code,finding.message,finding.remediation].filter(Boolean).join(' '));
+       }
        if(ready)next('Approval');
-       else next('Return to review',()=>go(5));
+       else next(simple?'Edit change':'Edit modules',()=>go(simple?1:0));
      }else if(step===7){
        if(plan.repository?.approval==='Two reviewers'){
          note('The exported plan requires two independent signed reviews in order. The first approval leaves the request pending. A rejection ends that receipt chain.');
        }
-       note('Local simulation sign-off only. To request a separate signed review, export this revision and run review-plan.mjs with the original and fresh baselines. A signed receipt cannot enable deployment.');
-       buttons.append(btn('Export for signed review',()=>download('bigip-change-plan.json',JSON.stringify(plan,null,2))));
+       heading.textContent='Approve the simulation?';
+       note('This sign-off stays in this tab. It records your review of the simulated change and rollback. It does not deploy anything.');
+       for(const x of changes){
+         const row=el('div');row.className='planRow dependencyRow';
+         row.append(el('strong',x.task),el('span',x.object));content.append(row);
+       }
+       const technical=el('details');
+       technical.append(el('summary','Commands and verification hashes'),el('pre',batch),el('pre',JSON.stringify(tx.change_report.sha256,null,2)));
+       content.append(technical);
+       if(!practice&&!constraint)technical.append(btn('Export for signed review',()=>download('bigip-change-plan.json',JSON.stringify(plan,null,2))));
        note(strategy+' · '+(targets||'Local model')+' · '+(url?approval:'Local review'));
-       content.append(el('pre',batch),el('pre',JSON.stringify(tx.change_report.sha256,null,2)));
+
        next('Approve simulation',()=>{
-         const current=verifier.evidence(batch,revision);
+         const current=getEvidence();
          if(current!==evidence||!simulationReview(current,model,changes.length).ready){
            approved=null;go(6);return;
          }
          approved=evidence;go(8);
        });
      }else{
-       note(approved===evidence?'Simulation reviewed. No deployment performed.':'Review this revision again.');
+       heading.textContent=approved===evidence?'Simulation complete':'Review this revision again';
+       note('No deployment performed. You can keep the plan and its verified rollback for review.');
+       content.append(saveProof(true),
+         saveProof(false));
        note('Deployment disabled. Independent approval, fresh device drift checks, verified restore and post-change readback are unavailable. No post-change checks ran.');
-       const execute=btn('Execute changes',()=>{});execute.disabled=true;buttons.append(execute,btn(simple?'Guided tasks':'Modules',()=>go(0)));
+       const execute=btn('Execute changes',()=>{});execute.disabled=true;buttons.append(execute,btn('Finish',()=>dialog.close(),true));
      }
    }
-   if(edits.length||Object.keys(drafts).length)buttons.append(btn('Clear plan',()=>{if(confirm('Discard the plan in this tab?'))clear()}));
+   if(edits.length||Object.keys(drafts).length){
+     const discard=btn('Clear plan',()=>{if(confirm('Discard the plan in this tab?'))clear()});
+     discard.className='discardPlan';buttons.append(discard);
+   }
    updateLauncher();
    if(dialog.open)heading.focus();dialog.scrollTop=0;
  }
@@ -576,6 +1004,7 @@ export function changeWizard({$,el,work,verifier,download}){
  // A shortcut must never overwrite an in-progress change or advanced settings.
  function shortcut(kind){
    if(simple&&kind!=='advanced'&&goal!==kind&&step!==0){
+     if(practice)selectBaseline(null);
      quick=[];approved=null;choose(kind);
    }else if(simple&&kind==='advanced'&&step>=5){
      advanced();
@@ -595,6 +1024,7 @@ export function changeWizard({$,el,work,verifier,download}){
  $('newService').onclick=()=>shortcut('service');
  $('newNetwork').onclick=()=>shortcut('network');
  $('flowClose').onclick=()=>dialog.close();
+ dialog.oncancel=e=>{if(checking)e.preventDefault()};
  window.addEventListener('beforeunload',e=>{if(edits.length||Object.keys(drafts).length){e.preventDefault();e.returnValue=true}});
  return {clear};
 }

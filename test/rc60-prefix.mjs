@@ -1,3 +1,7 @@
+import {additionCases82} from './rc82-additions.mjs';
+import {networkCases82} from './rc82-network.mjs';
+import {profileCases} from './rc81-profiles.mjs';
+import {checkedEditorCases} from './rc80-editor.mjs';
 import {resumeCases,checkpointCases} from './rc72-resume.mjs';
 import {inverses} from './rc70-inverse.mjs';
 import {services,modelServices} from './rc63-services.mjs';
@@ -26,13 +30,13 @@ export function batches(){
  }
  return all;
 }
-const rows=service=>service==='checkpoint72'?checkpointCases():service==='resume72'?resumeCases():service==='inverse70'?inverses():services();
+const rows=service=>service==='additions82'?additionCases82():service==='network82'?networkCases82():service==='profiles81'?profileCases():service==='editor80'?checkedEditorCases():service==='checkpoint72'?checkpointCases():service==='resume72'?resumeCases():service==='inverse70'?inverses():services();
 function fixedBatches(service){
  return service?rows(service).map(s=>s.commands):batches();
 }
 export function prefixScript(probe,service=false){
  const lines=fixedBatches(service).map((cmds,i)=>'check '+(i+1)+' '+cmds.map(quote).join(' '));
- return probe.replace('echo SUBMIT;', 'if [[ "$prompt" == *01070061* ]]; then echo TAG_01070061; else echo SUBMIT; fi;')+`
+ return probe.replace('echo SUBMIT;', 'if [[ "$prompt" == *01070061* ]]; then echo TAG_01070061; elif [[ "$prompt" =~ ([0-9a-f]{8}):[0-9]+: ]]; then printf "MCPD_%s" "${BASH_REMATCH[1]}"; if [[ "$prompt" = *01070295* && "$prompt" = *"Default system profile"* ]]; then echo _DEFAULT_PROFILE; elif [[ "$prompt" = *01070088* && "$prompt" = *"object name"* ]]; then echo _NAME; elif [[ "$prompt" = *interface* ]]; then echo _INTERFACE; elif [[ "$prompt" = *VLAN* || "$prompt" = *vlan* ]]; then echo _VLAN; fi; else echo SUBMIT; fi;')+`
 set -eo pipefail
 unset LC_ALL
 [[ "$mode" = PTY && "$first" = '17.5.1.6 0.0.25 nominal Standalone '* ]]
@@ -55,6 +59,7 @@ check(){
    echo TAG_01070061
    return 0
   fi
+  [ "$(snapshot)" = "$first" ]
   echo "FAILED $index $result"; exit 82
  }
  [ "$result" = CLEAN ]
@@ -67,7 +72,7 @@ echo UNCHANGED
 `;
 }
 
-export async function prefixes(args,probe,service=false){
+export async function prefixes(args,probe,service=false,binding){
  const expected=fixedBatches(service);
  const child=spawn('/usr/bin/ssh',[...args,'/bin/bash -c '+quote(prefixScript(probe,service))],
   {stdio:['pipe','pipe','ignore'],timeout:service?360000:240000});
@@ -76,10 +81,13 @@ export async function prefixes(args,probe,service=false){
  const lines=createInterface({input:child.stdout})[Symbol.asyncIterator]();
  const next=async()=>(await lines.next()).value;
  try{
-  const match=/^PTY 17\.5\.1\.6 0\.0\.25 nominal Standalone [a-f0-9]{64} ([a-f0-9]{64}) [a-f0-9]{64}$/.exec(await next());
+  const initial=await next();
+  const match=/^PTY 17\.5\.1\.6 0\.0\.25 nominal Standalone [a-f0-9]{64} ([a-f0-9]{64}) [a-f0-9]{64}$/.exec(initial);
   assert.ok(match);
   const modules=await next();
   assert.match(modules,/^(asm|apm),ltm$/);
+  if(binding&&!(modules===binding.modules&&initial==='PTY '+binding.snapshot))
+   throw Error('Device state changed before validation');
   const input=await next();
   assert.ok(input?.length<=4096);
   const base=Buffer.from(input,'base64');

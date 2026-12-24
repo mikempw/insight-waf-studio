@@ -1,0 +1,250 @@
+{
+  "recordedAt": "2026-12-23T16:59:13.521Z",
+  "version": "17.5.1.6",
+  "build": "0.0.25",
+  "validationOnly": true,
+  "batches": 20,
+  "negativeControls": 4,
+  "declarations": 125,
+  "rollbackVerified": false,
+  "deploymentEnabled": false,
+  "reentryAuthorized": false,
+  "historicalRecoveryVerified": false,
+  "unchanged": true,
+  "quarantines": 2,
+  "firstRun": {
+    "recordedAt": "2026-12-23T16:56:01.169Z",
+    "transactionReceiptAt": "2026-12-23T16:52:46.404Z",
+    "sha256": "caff5add6a7eb15282a036685eacfb1453ff9f35c38edc49abad96316c0fdbd2"
+  },
+  "checks": [
+    {
+      "profile": "asm,ltm",
+      "observedAt": "2026-12-23T16:58:02.634Z",
+      "rows": [
+        {
+          "module": "matching87/ltm-corrected",
+          "index": 0,
+          "sha256": "9d8a954732f54c367256c8653f447b5403020c59d1d81ed0757dc481ab3de823",
+          "exit": 0,
+          "status": "ACCEPTED",
+          "codes": []
+        },
+        {
+          "module": "matching87/rc29-apm-controls",
+          "index": 1,
+          "templateSha256": "b35e398a099b1ddb3bc44e65ccd6a9cbfb82a55bdec3326e238125e0e9307a90",
+          "exit": 0,
+          "status": "ACCEPTED",
+          "codes": []
+        },
+        {
+          "module": "matching87/rc29-historical",
+          "index": 2,
+          "sha256": "e2f91297cb8f4652c371b0096832815d47bb4454c688302e055e4bf465778155",
+          "exit": 0,
+          "status": "ACCEPTED",
+          "codes": []
+        },
+        {
+          "module": "matching87/rc29-historical",
+          "index": 3,
+          "sha256": "20621c3205486d8784a48b605948491483e7badd86c4e90b5f578f48ab4c857a",
+          "exit": 0,
+          "status": "ACCEPTED",
+          "codes": []
+        },
+        {
+          "module": "matching87/rc29-provisioned",
+          "index": 4,
+          "sha256": "069248e5f8664ec684007a78876d974727014ba5ce8e0de517c868bf084b2aab",
+          "exit": 0,
+          "status": "ACCEPTED",
+          "codes": []
+        },
+        {
+          "module": "matching87/rc29-provisioned",
+          "index": 5,
+          "sha256": "7b4a62440f0576db4258f4a736458543cf1fa613e287710f1793393476bf5c91",
+          "exit": 0,
+          "status": "ACCEPTED",
+          "codes": []
+        },
+        {
+          "module": "matching87/rc41-primary",
+          "index": 6,
+          "sha256": "50b935c266d482df8fa1868121aff27000e5a049d59502adee794f0686283bfc",
+          "exit": 0,
+          "status": "ACCEPTED",
+          "codes": []
+        },
+        {
+          "module": "matching87/rc41-primary",
+          "index": 7,
+          "sha256": "3b899ec6c94c086910a2f05e9e00a30157b5efc02983d053a72a3a6b11e3762c",
+          "exit": 0,
+          "status": "ACCEPTED",
+          "codes": []
+        },
+        {
+          "module": "matching87/ve-verdicts",
+          "index": 8,
+          "sha256": "b5d2b70a8212a373d473a79e779731fe0fa7f9678eeca260ca8d5f5e96d09f01",
+          "exit": 0,
+          "status": "ACCEPTED",
+          "codes": []
+        },
+        {
+          "module": "matching87/ve-verdicts",
+          "index": 9,
+          "sha256": "ae77b3f82a3b59045070a72b01414dd821374de8581c9aa28364efbf4edec28e",
+          "exit": 0,
+          "status": "ACCEPTED",
+          "codes": []
+        },
+        {
+          "module": "matching87/ve-verdicts",
+          "index": 10,
+          "sha256": "cd2b39d8bc13a3852f9992483d3a7770ef8ddd722f4f396691d6764f8473f98b",
+          "exit": 0,
+          "status": "ACCEPTED",
+          "codes": []
+        },
+        {
+          "module": "matching87/ve-verdicts",
+          "index": 11,
+          "sha256": "24cad6c7a236cf21ce1ed5d7ddb020c098f8840473fe42d45ce3687deb718241",
+          "exit": 0,
+          "status": "ACCEPTED",
+          "codes": []
+        },
+        {
+          "module": "matching87/ve-verdicts",
+          "index": 12,
+          "sha256": "aba8642002cf6849e690ec8622854f6f1425e92a37435d406491ba7e7aae1438",
+          "exit": 0,
+          "status": "ACCEPTED",
+          "codes": []
+        },
+        {
+          "module": "matching87/ve-verdicts",
+          "index": 13,
+          "sha256": "63ef8e340dc32800c16560019bf477cb047fa9e0ca1f7ef3e17bf835bb0ed56b",
+          "exit": 0,
+          "status": "ACCEPTED",
+          "codes": []
+        },
+        {
+          "module": "matching87/ve-verdicts",
+          "index": 14,
+          "sha256": "09b794fa04f4d5af2363d8210a4221be32856d0bf685e41a748077d8e6684370",
+          "exit": 0,
+          "status": "ACCEPTED",
+          "codes": []
+        },
+        {
+          "module": "matching87/ve-verdicts",
+          "index": 15,
+          "sha256": "e90cdcd98cf3ead86d6f09c4f94338166a9a2fa8e362393c9ded149dd75fa5f6",
+          "exit": 0,
+          "status": "ACCEPTED",
+          "codes": []
+        },
+        {
+          "module": "matching87/ve-verdicts",
+          "index": 16,
+          "sha256": "12d26192f62579e0593fd6c3ab78317c539f9c24cc9596b717b9047d4e80c380",
+          "exit": 0,
+          "status": "ACCEPTED",
+          "codes": []
+        },
+        {
+          "module": "matching87/ve-verdicts",
+          "index": 17,
+          "sha256": "9fbf5bae1fa97c7e1f76ebb498d8892a97362337fc912d94606b9c11929b08ec",
+          "exit": 0,
+          "status": "ACCEPTED",
+          "codes": []
+        },
+        {
+          "module": "matching87/ve-verdicts",
+          "index": 18,
+          "sha256": "19a8183a65d287440189aeb04bf990ddbccb2d82265dc8e88b27c9382f7a5d53",
+          "exit": 0,
+          "status": "ACCEPTED",
+          "codes": []
+        },
+        {
+          "module": "matching87/ve-verdicts",
+          "index": 19,
+          "sha256": "8559ad6f363ac5618fff3148945483a8dc7489b99c7795261851217bfe0222ca",
+          "exit": 0,
+          "status": "ACCEPTED",
+          "codes": []
+        },
+        {
+          "module": "matching87/ve-verdicts",
+          "index": 20,
+          "sha256": "cf06c17b230bebe6c0737cd8c96b2ff81faf815a09a7efb8df008fd818bc8182",
+          "exit": 0,
+          "status": "ACCEPTED",
+          "codes": []
+        }
+      ]
+    },
+    {
+      "profile": "apm,ltm",
+      "observedAt": "2026-12-23T16:59:13.521Z",
+      "rows": [
+        {
+          "module": "context87/ltm-corrected",
+          "index": 0,
+          "sha256": "9d8a954732f54c367256c8653f447b5403020c59d1d81ed0757dc481ab3de823",
+          "exit": 0,
+          "status": "ACCEPTED",
+          "codes": []
+        },
+        {
+          "module": "matching87/rc29-apm-controls",
+          "index": 1,
+          "templateSha256": "b35e398a099b1ddb3bc44e65ccd6a9cbfb82a55bdec3326e238125e0e9307a90",
+          "exit": 0,
+          "status": "ACCEPTED",
+          "codes": []
+        },
+        {
+          "module": "context87/rc29-provisioned",
+          "index": 2,
+          "sha256": "7b4a62440f0576db4258f4a736458543cf1fa613e287710f1793393476bf5c91",
+          "exit": 0,
+          "status": "ACCEPTED",
+          "codes": []
+        },
+        {
+          "module": "context87/rc41-primary",
+          "index": 3,
+          "sha256": "50b935c266d482df8fa1868121aff27000e5a049d59502adee794f0686283bfc",
+          "exit": 0,
+          "status": "ACCEPTED",
+          "codes": []
+        },
+        {
+          "module": "context87/rc41-primary",
+          "index": 4,
+          "sha256": "3b899ec6c94c086910a2f05e9e00a30157b5efc02983d053a72a3a6b11e3762c",
+          "exit": 0,
+          "status": "ACCEPTED",
+          "codes": []
+        },
+        {
+          "module": "context87/ve-verdicts",
+          "index": 5,
+          "sha256": "24cad6c7a236cf21ce1ed5d7ddb020c098f8840473fe42d45ce3687deb718241",
+          "exit": 0,
+          "status": "ACCEPTED",
+          "codes": []
+        }
+      ]
+    }
+  ]
+}

@@ -18,6 +18,10 @@ def route(r):
         r.fulfill(content_type="text/javascript", body=bootstrap)
     elif r.request.url == "https://studio.invalid/rollback-evidence.mjs":
         r.fulfill(content_type="text/javascript", body=(public / "rollback-evidence.mjs").read_bytes())
+    elif r.request.url == "https://studio.invalid/recorded-batches.mjs":
+        r.fulfill(content_type="text/javascript", body=(public / "recorded-batches.mjs").read_bytes())
+    elif r.request.url in ["https://studio.invalid/"+name for name in ("declaration-review.mjs","merge-examples.mjs","task-evidence.mjs")]:
+        r.fulfill(content_type="text/javascript", body=(public / r.request.url.split("/")[-1]).read_bytes())
     elif r.request.url == "https://studio.invalid/change-wizard.mjs":
         r.fulfill(content_type="text/javascript", body=(public / "change-wizard.mjs").read_bytes())
     elif r.request.url == "https://studio.invalid/studio.css":
@@ -52,11 +56,19 @@ with sync_playwright() as pw:
                   version="17.5.1.6", build="0.0.25", rehearsed=True, inverse="3"*64, proposal="1"*64, baseline="2"*64)
     def check(message, report=tx, native=None, ready=False):
         page.evaluate("data=>{window.fixture=data}", dict(tx=report, device=native))
-        button("Review rollback").click()
+        button("Back").click()
+        button("Review plan").click()
+        expect(flow.locator("#planFile")).to_be_hidden()
+        recovered = report is tx
+        expect(button("Review rollback")).to_have_count(int(recovered))
+        expect(button("Verify offline")).to_have_count(int(not recovered))
+        if recovered:
+            button("Review rollback").click()
         expect(flow.locator("#flowContent").get_by_role("status" if ready else "alert")).to_contain_text(message)
         expect(button("Approval")).to_have_count(int(ready))
         expect(button("Execute changes")).to_have_count(0)
-        button("Back").click()
+        if recovered:
+            button("Back").click()
     check("MISSING at line 1", dict(status="FAIL", findings=[dict(level="FAIL", code="MISSING", line=1, message="Unknown node")]))
     check("Rollback is unverified", dict(tx, rollback_gate=dict(verified=False)))
     check("Rollback is unverified", dict(tx, rollback=dict(tx["rollback"], residual_objects=["unexpected"])))

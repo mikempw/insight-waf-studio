@@ -97,3 +97,22 @@ test('setup refuses duplicate, reused and non-TCP channels before sending',async
  assert.equal((await first).status,'HOLD');
  await assert.rejects(measureSessions(opts));
 });
+
+test('a delayed first socket does not reuse the later socket send timestamp during catch-up',async t=>{
+ const {opts}=await lab(t,(peer,line)=>peer.write(line),2);
+ const [first]=opts.sockets,write=first.write;
+ let delayed=false;
+ first.write=function(...args){
+  if(!delayed){
+   delayed=true;
+   Atomics.wait(new Int32Array(new SharedArrayBuffer(4)),0,0,opts.intervalMs*2);
+  }
+  return write.apply(this,args);
+ };
+ const result=await measureSessions(opts);
+ assert.ok(delayed);
+ assert.equal(result.status,'COLLECTED',JSON.stringify(result.fault));
+ const [early,late]=result.data.streams;
+ assert.ok(late[0].sent-early[0].sent>=opts.intervalMs);
+ assert.ok(early[1].sent>late[0].sent);
+});

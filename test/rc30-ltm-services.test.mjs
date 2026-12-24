@@ -61,7 +61,7 @@ test('server profile inverse cannot delete built-ins or assume arbitrary inherit
  ])assert.notEqual(r.rollback_gate?.verified,true);
 });
 
-test('extended native captures remain bound to all inputs without promoting static hook checks',async()=>{
+test('extended native captures match the bounded offline hook model with dependency-ordered recovery',async()=>{
  const data=JSON.parse(readFileSync('test/rc30-ltm-services.json','utf8'));
  const transcript=data.rows.map(r=>[r.sha256,r.exit,r.status,...r.codes].join(' '));
  assert.deepEqual(parseCorpus([...transcript,'UNCHANGED'].join('\n'),'virtual-ltm'),data);
@@ -69,11 +69,37 @@ test('extended native captures remain bound to all inputs without promoting stat
  for(const [i,{module,text}] of extended.entries()){
    const r=await check(text);
    assert.equal(data.rows[i].status,'ACCEPTED',module);
-   if(module.startsWith('hooks/')&&!module.endsWith('/plain/none')){
-     assert.equal(r.status,'REVIEW');
-     assert.notEqual(r.rollback_gate?.verified,true);
-     if(module.includes('/policy/'))assert.ok(r.findings.some(f=>f.code==='LTM_POLICY_SCOPE'));
-     if(!module.endsWith('/none'))assert.ok(r.findings.some(f=>f.code==='IRULE_STATIC'));
-   }else assert.equal(r.status,'PASS');
+   assert.equal(r.status,'PASS',module);
+   assert.equal(r.generated_rollback.matches_baseline,true,module);
+   assert.equal(r.rollback_gate.verified,true,module);
+   if(!module.startsWith('hooks/'))continue;
+   const undo=r.generated_rollback.script.trim().split('\n');
+   const expected=['delete ltm virtual /Common/qa_service'];
+   if(module.includes('/policy/'))expected.push('delete ltm policy /Common/qa_route');
+   expected.push('delete ltm pool /Common/qa_pool');
+   if(!module.endsWith('/none'))expected.push('delete ltm rule /Common/qa_hook');
+   expected.push('delete ltm node /Common/qa_a','delete ltm node /Common/qa_b');
+   assert.deepEqual(undo,expected,module);
+   const partial=await check(text,{undo:undo.slice(0,-1).join('\n')});
+   assert.notEqual(partial.rollback_gate.verified,true,module);
  }
+});
+
+test('unmodeled Tcl, policy conditions and invalid hook deletion order stay blocked',async()=>{
+ const {text}=extended.find(({module})=>module.startsWith('hooks/')&&module.includes('/policy/')&&!module.endsWith('/none'));
+ for(const [change,code] of [
+   [text.replace('{ return }','{ return; log local0. debug }'),'IRULE_STATIC'],
+   [text.replace('qa_hook {','qa_hook{'),'IRULE_STATIC'],
+   [text.replace('actions {','conditions { 0 { http-uri } } actions {'),'LTM_POLICY_SCOPE'],
+ ]){
+   assert.notEqual(change,text);
+   const r=await check(change);
+   assert.notEqual(r.status,'PASS');
+   assert.notEqual(r.rollback_gate?.verified,true);
+   assert.ok(r.findings.some(f=>f.code===code),code);
+ }
+ const rollback=(await check(text)).generated_rollback.script.trim().split('\n');
+ const hook=rollback.splice(rollback.indexOf('delete ltm rule /Common/qa_hook'),1);
+ const r=await check(text,{undo:hook.concat(rollback).join('\n')});
+ assert.notEqual(r.rollback_gate.verified,true);
 });

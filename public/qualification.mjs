@@ -1,15 +1,281 @@
+import {appendReview,comparison,controlDigest,serviceAdvice} from './rc88-review.mjs';
 const element=(tag,text)=>{
  const el=document.createElement(tag);
  el.textContent=text;
  return el;
 };
+// Check the same evidence for row labels, counts, filters and linked fixes.
+// A structural replay can match while the strict rollback gate remains closed.
+function verifiedRollback(row){
+ const checkpoint=row?.checkpoint;
+ return row?.status==='ACCEPTED'&&row.verdict==='PASS'&&row.rollback===1&&
+  row.structural===null&&!row.reviewAction&&row.findings?.length===0&&
+  Number.isSafeInteger(checkpoint?.prefixes)&&checkpoint.prefixes>0&&
+  Number.isSafeInteger(checkpoint.updated)&&checkpoint.updated>=0&&checkpoint.updated<=checkpoint.prefixes;
+}
+function mergeEvidence(row,evidence){
+ const profiles=evidence?.profiles;
+ return row.version==='17.5.1.6'&&row.build==='0.0.25'&&Array.isArray(profiles)&&
+  profiles.length>0&&new Set(profiles).size===profiles.length&&
+  profiles.every(p=>p==='asm,ltm'||p==='apm,ltm')&&profiles.includes(row.modules)===evidence.matching&&
+  evidence.template===(row.reviewAction==='credentials'||row.hiddenNamespace==='apm aaa ldap');
+}
+function linkedCase(rows,source,modules,reference){
+ if(!reference)return null;
+ const matches=rows.filter(r=>r.version===source.version&&r.build===source.build&&r.modules===modules&&
+  r.sources.some(s=>s[1]===reference));
+ return matches.length===1&&matches[0].status==='ACCEPTED'?matches[0]:null;
+}
 function recoveryMethod(row){
  const proof=row.nativeRecovery;
- if(row.status!=='ACCEPTED'||row.verdict!=='REVIEW'||row.rollback||
+ const modeled=verifiedRollback(row)&&proof?.method==='live'&&row.checkpoint.prefixes===proof.objects;
+ if(row.status!=='ACCEPTED'||(!modeled&&(row.verdict!=='REVIEW'||row.rollback))||
     row.sources.every(s=>s[0]==='VCMP')||!Number.isSafeInteger(proof?.objects)||proof.objects<1)return null;
  return ['live','transaction','unchanged','verify-only'].includes(proof.method)?proof.method:null;
 }
-export function dashboard(root,data){
+export async function compareProvisioning(row,inspect){
+ const {modules,undo,example}=row.recoveryControl;
+ const {change,original,provisioned}=example;
+ const require=ok=>{if(!ok)throw Error('Provisioning comparison unverified')};
+ const expected=controlDigest(row);
+ require(expected&&row.reviewAction==='visibility'&&row.status==='ACCEPTED'&&row.verdict==='REVIEW'&&row.rollback===0&&
+  row.version==='17.5.1.6'&&row.build==='0.0.25'&&row.validation87?.template===false&&
+  row.recoveryControl.modeledRollback===true&&modules!==row.modules&&
+  !/password|private-key|@EPHEMERAL@/i.test(change));
+ const profile=base=>base.trimEnd().split('\n').slice(1).map(line=>/^sys provision ([a-z]+) \{ level nominal \}$/.exec(line)?.[1]).sort().join(',');
+ require(profile(original)===row.modules&&profile(provisioned)===modules);
+ const {boundMergeRecovery}=await import('./rollback-evidence.mjs');
+ const check=async(base,manual=false)=>{
+  const r=await inspect({mode:manual?9:1,strict:true,base,change,network:'',target:row.version+(manual?'\n'+undo:'')});
+  require(r.strict===true&&r.mode==='merge'&&r.native_verified===false&&r.rollback_gate?.required===true);
+  return r;
+ };
+ const held=await check(original);
+ require(held.change_report?.sha256?.proposal===expected);
+ require(held.status==='REVIEW'&&held.rollback_gate.verified===false&&held.rollback_gate.status==='BLOCKED');
+ const fixed=await check(provisioned);
+ require(await boundMergeRecovery(fixed,provisioned,change)&&fixed.generated_rollback.script===undo&&
+  held.change_report.sha256.proposal===fixed.change_report.sha256.proposal);
+ const replay=await check(provisioned,true);
+ require(replay.status==='PASS'&&replay.rollback_gate.source==='supplied'&&replay.rollback_gate.verified===true&&
+  replay.rollback_gate.status==='VERIFIED'&&replay.manual_rollback?.status==='PASS'&&replay.manual_rollback.matches_baseline===true&&
+  ['baseline','proposal','rollback'].every(k=>replay.change_report.sha256[k]===fixed.change_report.sha256[k]));
+ return {original:'REVIEW',alternative:'PASS',deploymentEnabled:false};
+}
+// Replay only the synthetic setting example. Historical results remain immutable.
+export async function comparePlatform(row,inspect){
+ const require=ok=>{if(!ok)throw Error('Platform replay unverified')};
+ const {base,change,modules,baseline,sha256}=row.platformExample;
+ const {outcome}=row.platformExercise;
+ const {baselineControl,effectiveControl,omissionControl}=row;
+ require(row.reviewAction==='platform'&&row.status==='ACCEPTED'&&row.verdict==='REVIEW'&&row.rollback===0&&
+  row.version==='17.5.1.6'&&row.build==='0.0.25'&&row.validation87?.template===false&&
+  modules===row.modules&&typeof base==='string'&&typeof change==='string'&&
+  !/password|private-key|@EPHEMERAL@/i.test(base+change));
+ const sslo=change==='sys provision sslo { level nominal }\n';
+ const nominal=modules.split(',').includes('sslo');
+ const analytics=change.startsWith('analytics global-settings { ');
+ if(sslo){
+  require(outcome===(nominal?'unchanged':'residue')&&!!omissionControl===nominal&&!effectiveControl&&!baselineControl);
+ }else if(analytics){
+  require(outcome==='residue'&&effectiveControl&&!baselineControl&&!omissionControl);
+ }else{
+  require(outcome==='matched'&&baselineControl&&!effectiveControl&&!omissionControl&&
+   /^sys (ntp|url-db download-schedule urldb) \{ /.test(change));
+ }
+ const check=async(original,undo)=>{
+  const r=await inspect({mode:undo?9:1,strict:true,base:original,change,network:'',target:row.version+(undo?'\n'+undo:'')});
+  require(r.strict===true&&r.mode==='merge'&&r.target_version===row.version&&r.native_verified===false&&
+   r.change_report?.sha256?.proposal===sha256&&r.rollback_gate?.required===(original===base||!nominal));
+  return r;
+ };
+ const held=await check(base);
+ require(held.status==='REVIEW'&&held.rollback_gate.verified===false&&held.rollback_gate.status==='BLOCKED'&&
+  held.change_report.sha256.baseline===baseline);
+ const result={original:'REVIEW',alternative:'BLOCKED',deploymentEnabled:false};
+ if(sslo||analytics)require(held.findings.some(f=>f.code==='FIRST_USE_RESIDUE'));
+ if(sslo){
+  if(!nominal)return result;
+  require(omissionControl.original+'\n'===change);
+  const r=await check(base+change);
+  require(r.change_report.sha256.baseline===row.platformExample.nominal&&
+   r.status==='REVIEW'&&r.rollback_gate.required===false&&r.rollback_gate.verified===false&&
+   r.rollback_gate.status==='NO_CHANGE'&&r.changes.length===1&&r.changes[0].object==='sys provision sslo'&&
+   r.changes[0].action==='unchanged'&&r.generated_rollback.script===undefined);
+  return {...result,alternative:'OMIT'};
+ }
+ const control=baselineControl??effectiveControl;
+ const explicit=base+control.original+'\n',undo=control.undo+'\n';
+ require(typeof control.original==='string'&&typeof control.undo==='string'&&
+  !/password|private-key|@EPHEMERAL@/i.test(explicit+undo));
+ const {boundMergeRecovery}=await import('./rollback-evidence.mjs');
+ const generated=await check(explicit);
+ require(await boundMergeRecovery(generated,explicit,change)&&generated.generated_rollback.script===undo&&
+  generated.generated_rollback.command_count===1);
+ const supplied=await check(explicit,undo);
+ require(supplied.status==='PASS'&&supplied.forward_status==='PASS'&&supplied.rollback_gate.source==='supplied'&&
+  supplied.rollback_gate.status==='VERIFIED'&&supplied.rollback_gate.verified===true&&
+  supplied.manual_rollback?.status==='PASS'&&supplied.manual_rollback.matches_baseline===true&&
+  supplied.manual_rollback.residual_objects.length===0&&
+  ['baseline','proposal','rollback'].every(k=>supplied.change_report.sha256[k]===generated.change_report.sha256[k]));
+ return {...result,alternative:'PASS'};
+}
+function comparisonButton(detail,row){
+ const platform=row.reviewAction==='platform';
+ const button=element('button',platform?'Replay setting offline':'Compare module sets offline');
+ button.type='button';
+ const result=element('p','');
+ result.role='status';
+ button.onclick=async()=>{
+  button.disabled=true;
+  result.textContent=platform?'Checking the original setting and recovery options…':'Testing the same declaration with both lab baselines…';
+  let worker;
+  try{
+   worker=new Worker('/offline-worker.js');
+   const compare=platform?comparePlatform:compareProvisioning;
+   const {alternative}=await compare(row,data=>new Promise((resolve,reject)=>{
+    const timer=setTimeout(reject,10000);
+    worker.onmessage=e=>{clearTimeout(timer);resolve(e.data)};
+    worker.onerror=()=>{clearTimeout(timer);reject()};
+    worker.postMessage(data);
+   }));
+   if(platform){
+    const explanation={
+     PASS:'Generated and supplied undo both restored the example with the explicit prior values. Confirm those values on your target.',
+     OMIT:'SSLO is already nominal in the second example. Omit this step and verify the remaining plan.',
+     BLOCKED:'First use of SSLO remains blocked. Setting the level back to none left a configuration entry in the lab.'
+    };
+    result.textContent='Original remains under review. '+explanation[alternative]+' Synthetic replay only. No device was contacted.';
+   }else result.textContent='Original '+row.modules+' remains under review. Offline rollback passed with '+row.recoveryControl.modules+' only. Both baselines are synthetic. No device was contacted.';
+  }catch{
+   result.textContent='Comparison unverified. Use localhost or HTTPS and check the offline worker. Keep the original on hold.';
+  }finally{worker?.terminate();button.disabled=false}
+ };
+ detail.append(button,result);
+}
+// Displays administrator instructions only. The browser never opens the
+// controller journal, handles a passphrase or changes the recovery policy.
+function journalRecovery(reviews){
+ const actions=element('div','');
+ actions.className='actions';
+ const toggle=element('button','Journal recovery');
+ toggle.type='button';
+ const guide=element('section','');
+ guide.id='journalRecoveryGuide';
+ guide.hidden=true;
+ guide.setAttribute('aria-label','Journal recovery guide');
+ toggle.setAttribute('aria-controls',guide.id);
+ toggle.setAttribute('aria-expanded','false');
+ toggle.onclick=()=>{
+  guide.hidden=!guide.hidden;
+  toggle.setAttribute('aria-expanded',String(!guide.hidden));
+ };
+ actions.append(reviews,toggle);
+ const label=element('label','View recovery instructions');
+ const mode=element('select','');
+ mode.add(new Option('Standalone (default)','standalone'));
+ mode.add(new Option('Enterprise (optional)','enterprise'));
+ label.append(mode);
+ const instructions=element('div','');
+ instructions.setAttribute('aria-live','polite');
+ const render=()=>{
+  if(mode.value==='enterprise'){
+   instructions.replaceChildren(
+    element('p','Use enterprise recovery when your organization requires separate approval and control of management access.'),
+    element('p','An independent administrator configures the approval service and management lock. Keep signing keys with that administrator. Confirm the trust policy and review each incident through the approved process.'));
+  }else{
+   instructions.replaceChildren(
+    element('p','Keep an encrypted backup of the local execution journal. No separate approval host is required. Offline configuration checks work without a journal.'),
+    element('p','An administrator runs these templates from the Studio folder on Linux or WSL with Node.js 24. Stop the journal writer first. Use absolute paths, private directories (0700), a source file you own (0600) and new destinations outside the active state directory.'),
+    element('h4','Test recovery on this computer'),
+    element('code','node scripts/rc88-local-recovery.mjs drill /absolute/private/journal.sqlite'),
+    element('p','This temporary exercise checks an encrypted round trip in memory. It leaves no backup. To keep a copy, follow both steps below.'),
+    element('p','Pipe one passphrase line (16–1024 bytes) through standard input only. Keep it out of Studio and command arguments.'),
+    element('h4','1. Back up the journal'),
+    element('code','node scripts/rc88-local-recovery.mjs backup /absolute/private/journal.sqlite /absolute/private/copy.enc'),
+    element('p','Save the encryptedSha256 value returned by the backup separately from the encrypted file. Protect the passphrase.'),
+    element('h4','2. Restore a separate copy for review'),
+    element('code','node scripts/rc88-local-recovery.mjs restore /absolute/private/copy.enc /absolute/private/new-review.sqlite ENCRYPTED_SHA256'),
+    element('p','Replace ENCRYPTED_SHA256 with the saved digest and supply the same passphrase. Protect the restored SQLite file as plaintext. Compare the event and hold counts with the backup. Leave the active journal untouched.'));
+  }
+ };
+ mode.onchange=render;
+ render();
+ guide.append(label,
+  element('p','This guide does not change settings or check live systems. Restoring a journal cannot recover lost keys, clear existing holds or enable device writes.'),
+  instructions);
+ const incidents=element('section','');
+ incidents.id='incidentReviewGuide';
+ incidents.hidden=true;
+ incidents.setAttribute('aria-label','Sandbox incident review');
+ const inspect=element('button','Review sandbox holds');
+ inspect.type='button';
+ inspect.setAttribute('aria-controls',incidents.id);
+ inspect.setAttribute('aria-expanded','false');
+ inspect.onclick=()=>{
+  incidents.hidden=!incidents.hidden;
+  inspect.setAttribute('aria-expanded',String(!incidents.hidden));
+ };
+ actions.append(inspect);
+ incidents.append(
+  element('h3','Requalify the sandbox pair'),
+  element('p','Studio keeps a separate recovery draft for each VE when you prepare the pair. Open Release readiness in the connected app to check for both drafts. A draft describes how to undo a future change. It cannot prove an earlier rollback, independently approve itself or block other management sessions.'),
+  element('p','Recorded in RC.88 on 23 December 2026 at 21:08 UTC. Both VE baselines stayed stable. Studio verified four encrypted file copies. Both incidents remain open.'),
+  element('p','24 December 2026 · Both isolated copies booted and MCPD loaded the ASM + LTM and APM + LTM configurations. Both copies reported invalid licenses. Keep both holds until licensed recovery, service and rollback checks pass.'),
+  element('p','Current status unknown — This browser cannot inspect the controller or the VEs. On the original Linux or WSL controller, run the status check from the Studio folder as the journal owner.'),
+  element('code','node scripts/rc88-requalify.mjs check'),
+  element('p','Check the evidence for each step in order. Stop at the first missing or conflicting result. Opening a step does not complete it.'));
+ const steps=[
+  ['Preserve both unresolved records',
+   'Keep the original journal, archive and both quarantines. Run the incident check and compare the local records with the signed archive. NOT_CHECKED means the comparison is incomplete. RETIRED_UNVERIFIED preserves the history and both holds.',
+   'node scripts/rc88-incidents.mjs check'],
+  ['Capture a fresh baseline for both VEs',
+   'Confirm both device identities, TMOS build and provisioned modules. Repeat the paired configuration and service checks under independent management control. Retain matching observations and investigate any drift. A new baseline cannot fill gaps in either incident.'],
+  ['Protect and test both device backups',
+   'Studio reopened bigip.conf and bigip_base.conf for both VEs and checked the bytes. The copies omit keys, external files and unsaved changes. Obtain full protected backups and prove restoration in isolation. A journal backup alone cannot restore a device.'],
+  ['Run a controlled sandbox change',
+   'Require independent approval, exclusive management access and a validated recovery plan for the exact trial. SAMPLED_AND_RELEASED describes a local lock that has ended. A broker preflight cannot prove exclusion. Use only an authorized MCP trial and capture the actual change and service response. The drill below uses simulated responses in memory and contacts no device.',
+   'node scripts/rc88-requalify.mjs drill'],
+  ['Verify rollback with real MCPD',
+   'During the approved trial, verify that MCPD applies the inverse on each affected VE. Record the result for every operation. A dry run or verify-merge cannot prove rollback. Stop and preserve evidence on partial failure.'],
+  ['Match configuration and service to the baseline',
+   'Read back both configurations, compare all affected objects and check for residual changes. Repeat the original traffic and service tests on both VEs. Require matching results and resolve every discrepancy.'],
+  ['Confirm sandbox eligibility',
+   'Require an independent assessment of the complete trial and a current eligibility decision for this exact pair and profile. Until confirmed, keep the sandbox on hold. Sandbox eligibility cannot authorize production deployment.']
+ ];
+ for(const [index,[title,description,command]] of steps.entries()){
+  const detail=element('details','');
+  detail.open=index===0;
+  detail.append(element('summary',(index+1)+'. '+title),element('p',description));
+  if(command)detail.append(element('code',command));
+  incidents.append(detail);
+ }
+ return [actions,guide,incidents];
+}
+
+// Preserve the recorded stage of failure. A parser rejection is not an
+// MCPD decision, and the offline verdict does not override either result.
+const dispositions=[
+ ['MCPD_REJECTED','MCPD rejection','Check the appliance error code, referenced objects and module dependencies. Compare the recorded correction on the same profile.'],
+ ['SYNTAX_REJECTED','Syntax rejection','Correct the declaration syntax before checking object compatibility.'],
+ ['INPUT_REJECTED','Input rejection','Check field types, allowed values and ranges before resubmitting.'],
+ ['MONITOR_WARNING','Monitor warning','Check the monitor interval and timeout. Confirm failure detection and recovery with traffic.'],
+ ['APM_LOG_WARNING','APM logging warning','Specify a log setting and confirm that the access profile sends the expected events.'],
+ ['INCONCLUSIVE','Inconclusive result','Keep this case on hold. Obtain a conclusive result on an isolated VE before relying on it.']
+];
+function verdictGuide(panel,results){
+ const counts=dispositions.map(([status])=>results.filter(r=>r.status===status).length);
+ const [mcpd,syntax,input,monitor,logging,unknown]=counts;
+ panel.replaceChildren(element('summary','Recorded outcomes · '+(mcpd+syntax+input)+' rejected · '+
+  (monitor+logging)+(monitor+logging===1?' warning':' warnings')+' · '+unknown+' inconclusive'),
+  element('p','Counts follow the filters above. Use Outcome to inspect each group. Syntax and input errors can stop a request before MCPD evaluates it.'));
+ for(const [i,[,label,advice]] of dispositions.entries()){
+  if(counts[i])panel.append(element('p',label+' · '+counts[i]+' — '+advice));
+ }
+ panel.append(element('p','No exact match means the lab record cannot establish a verdict for your change. Compare the TMOS build, provisioned modules, declaration and replay baseline. Keep the change on hold until verified.'));
+}
+
+export function dashboard(root,data,openReview){
  const {rows,fields,topics}=data;
  const scopes=[...new Set(rows.flatMap(r=>r.sources.map(s=>s[0])))].sort();
  const filter=element('div','');
@@ -26,9 +292,15 @@ export function dashboard(root,data){
   return select;
  }
  const platform=menu('Platform',['All evidence','VE scope','Hardware only']);
+ platform.value='VE scope';
  const scope=menu('Workflow',['All workflows',...scopes]);
- const state=menu('Outcome',['All cases','Accepted under review','Verified rollback','Rejected','Warning or inconclusive','Structural match only','No structural replay','Synthetic checkpoint match','Checkpoint under review']);
+ const state=menu('Outcome',['All cases','Accepted under review','Verified rollback','Rejected','Warning or inconclusive','Structural match only','No structural replay','Synthetic checkpoint match','Checkpoint under review',...dispositions.map(([,label])=>label)]);
  const recovery=menu('VE recovery',['All methods','Live recovery','Validate and discard','Already configured','Verify-merge only','Readback unavailable','Restored setting','Residual configuration']);
+ const actions=new Map([
+  ['All actions',null],['Verified alternative','alternative'],['Check object visibility','visibility'],
+  ['Check settings recovery','platform'],['Test credentials separately','credentials'],['Requires hardware','hardware']
+ ]);
+ const actionFilter=menu('Review action',[...actions.keys()]);
  const query=control('Search evidence',element('input',''));
  query.type='search';
  query.placeholder='Case, error or finding';
@@ -37,6 +309,14 @@ export function dashboard(root,data){
  const list=element('div','');
  const info=element('p','');
  info.setAttribute('role','status');
+ const guide=element('details','');
+ const reset=element('button','Clear evidence filters');
+ reset.type='button';
+ reset.onclick=()=>{
+  for(const input of [scope,state,recovery,actionFilter])input.selectedIndex=0;
+  query.value='';
+  render();
+ };
  const more=element('button','Show more');
  const catalog=element('details','');
  catalog.append(element('summary',topics+' help topics · candidate fields by TMSH namespace'),
@@ -46,17 +326,95 @@ export function dashboard(root,data){
   element('p','The two-tier HTTP pool moved all eight probes to the second origin during an outage on both address families. IPv6 recovery required stable traffic and the original priority group. The monitored GTM pool answered east, then west during an outage, then east after recovery. A separate four-module run confirmed staged and enforced filtering, WAF rejection and DNS resolution. Other samples use IPv4. LTM served FastHTTP and source affinity requests. DNS returned A records over UDP and TCP, including a combined HTTPS cookie test. ASM on LTM blocked QATEST between two successful GETs. AFM blocked one source for ICMP and LTM HTTP traffic. Both sources recovered after removal. These samples do not cover every proposal.'));
  runtime.append(element('strong','HTTP service recovery on TMOS 17.5.1.6'),
   element('p','An isolated priority change moved traffic from A to B. In a separate test, 16 HTTP 503 responses triggered rollback. Both runs ended with 16 healthy responses from A and an exact configuration match. Startup traffic was mixed before convergence. These tests cover a standalone lab only.'));
+ const ve=rows.filter(r=>r.status==='ACCEPTED'&&!r.sources.every(s=>s[0]==='VCMP'));
+ const passed=ve.filter(verifiedRollback).length;
+ const pairSummary=element('p','');
+ pairSummary.setAttribute('data-pair-summary','true');
+ const reviews=element('button','Show VE reviews');
+ reviews.type='button';
+ reviews.onclick=()=>{
+  platform.value='VE scope';
+  for(const input of [scope,recovery,actionFilter])input.selectedIndex=0;
+  query.value='';
+  state.value='Accepted under review';
+  render();
+ };
  root.replaceChildren(element('h3','Appliance qualification'),
+  element('p','VE scope · '+passed+' of '+ve.length+' accepted cases passed strict offline rollback. '+(ve.length-passed)+(ve.length-passed===1?' needs':' need')+' review. Hardware is excluded.'),
+  pairSummary,...journalRecovery(reviews),
   element('p','Recorded lab evidence only. Counts use distinct inputs per build and provisioning. A native acceptance can still require offline review. No deployment authorization.'),
-  filter,stats,info,catalog,runtime,list,more);
+  filter,stats,info,reset,guide,catalog,runtime,list,more);
  let results=[],shown=0;
  function append(){
   for(const r of results.slice(shown,shown+25)){
    const detail=element('details','');
-   detail.append(element('summary',r.sources[0][2]+' · '+r.status+' / '+(r.verdict??'No replay')),
-    element('p','TMOS '+r.version+' build '+r.build+' · '+r.modules+' · '+(r.rollback?'Offline rollback verified':'Offline rollback unverified')));
+   detail.append(element('summary',r.sources[0][2]+' · '+r.status+' / '+(r.verdict==='PASS'&&!verifiedRollback(r)?'REVIEW':r.verdict??'No replay')),
+    element('p','TMOS '+r.version+' build '+r.build+' · '+r.modules+' · '+(verifiedRollback(r)?'Offline rollback verified':'Offline rollback unverified')));
+   const reason=dispositions.find(([status])=>status===r.status);
+   if(reason)detail.append(element('p',reason[2]));
    if(r.sources.every(s=>s[0]==='VCMP'))detail.append(element('p','Hardware only. Declaration acceptance does not establish guest support on Virtual Edition.'));
+   const held=r.status==='ACCEPTED'&&r.verdict==='REVIEW'&&r.rollback===0;
+   if(held&&r.reviewAction!=='hardware'&&openReview){
+    const edit=element('button','Open this offline review');
+    edit.type='button';
+    edit.dataset.reviewSource=r.sources[0][1];
+    edit.onclick=async()=>{
+     edit.disabled=true;
+     try{await openReview(edit.dataset.reviewSource)}
+     catch{edit.textContent='Unable to open this case. Retry offline review';}
+     finally{edit.disabled=false}
+    };
+    detail.append(edit);
+   }
+   const fix=r.correction;
+   const target=held&&r.reviewAction==='alternative'?linkedCase(rows,r,r.modules,fix?.reference):null;
+   const alternative=verifiedRollback(target)&&serviceAdvice(r,target);
+   if(held&&r.reviewAction==='alternative'&&!alternative)
+    detail.append(element('p','Alternative or rollback evidence is incomplete. Verify the original declaration and recovery plan again.'));
+   if(held&&mergeEvidence(r,r.validation87)){
+    const evidence=r.validation87;
+    detail.append(element('strong','RC.87 recorded merge check'),
+     ...(evidence.original?[element('p','Historical case '+evidence.original+' on '+r.modules+'.')]:[]),
+     element('p','MCPD accepted the '+(evidence.template?'template with a temporary lab value':'lab declaration')+
+      ' on '+evidence.profiles.map(v=>v.toUpperCase().replaceAll(',',' + ')).join(' and ')+'. '+
+      (evidence.matching?'The original module mix was included.':'The original module mix was unavailable.')+
+      (evidence.template?' Customer credentials were not tested.':'')+
+      ' This check did not apply the change or prove restoration.'));
+   }
+   if(held&&r.reviewAction!=='hardware'&&mergeEvidence(r,r.validation88)&&Number.isFinite(Date.parse(r.validation88.recordedAt))){
+    const v=r.validation88;
+    detail.append(element('strong','RC.88 VE validation'),
+     element('p',new Date(v.recordedAt).toLocaleString()+' · MCPD accepted '+(v.template?'a temporary credential template':'this declaration')+
+      ' in a merge dry run on '+v.profiles.map(m=>m.toUpperCase().replaceAll(',',' + ')).join(' and ')+'. '+
+      (v.matching?'Original provisioning included.':'Different provisioning only. Keep this case on hold.')+
+      ' No commit or service test was performed.'));
+    if(alternative&&v.alternative){
+     const a=v.alternative;
+     const routing=a.flow==='UNRESOLVED_POLICY'?'The routing model could not establish a WAF decision.':
+      a.flow!=='POOL'?'The modeled route is unconfirmed.':
+      a.counters?'The model found a pool. Rate enforcement requires live counters.':
+      'The model found a pool. Check actual health transitions and traffic.';
+     detail.append(element('strong','Alternative service checks'),
+      element('p',routing+' '+(a.recordedRemoval===true&&recoveryMethod(target)==='live'?'Earlier VE testing confirmed object removal on '+target.modules+'.':'No exact object removal receipt is available.')+
+       ' No matching live traffic receipt was found.'),element('p',alternative));
+    }
+   }
+   appendReview(detail,r,rows);
    if(r.findings.length)detail.append(element('p',r.findings.join(' · ')));
+   if(alternative){
+     const rollback=element('details','');
+     rollback.append(element('summary','View alternative rollback'),
+      element('p','This inverse deletes objects created by the lab example. Do not use it if any object already existed or the change stopped partway. Recheck the actual baseline and the applied steps.'),
+      element('pre',fix.undo));
+     detail.append(element('strong','Verified alternative'),element('p',fix.reason),
+      element('p','Original setting'),element('code',fix.before),
+      element('p','Alternative setting'),element('code',fix.after),
+      element('p','Earlier case '+fix.reference+' passed MCPD merge validation on '+target.modules+' and strict offline rollback. The original remains under review.'),
+      rollback);
+   }else if(r.reviewAction==='credentials'){
+    detail.append(element('strong','A temporary LDAP value was used in the lab'),
+     element('p','The placeholder cannot verify a bind. Test authentication and recovery with an isolated directory on an authorized sandbox. Keep credentials out of the configuration editor.'));
+   }
    const method=recoveryMethod(r);
    if(r.hiddenNamespace)detail.append(element('strong','Readback unavailable on this VE'));
    if(method&&r.platformExercise){
@@ -76,7 +434,9 @@ export function dashboard(root,data){
      element('p',method==='live'?
       'The lab applied the change, read back '+objects+', removed '+(n===1?'it':'them')+' and confirmed the baseline matched.':
       'MCPD validated the forward and inverse commands for '+objects+' together in one transaction. The lab discarded it without applying the changes. Live restoration remains untested.'),
-     element('p','Strict offline rollback still requires review. Deployment remains blocked.'));
+     element('p',r.rollback===1?
+      'The generated inverse also restored the offline baseline. This lab result applies only to the recorded configuration and provisioning. Deployment remains blocked.':
+      'Strict offline rollback still requires review. Deployment remains blocked.'));
    }
    if(r.checkpoint){
     const {prefixes,updated}=r.checkpoint;
@@ -86,10 +446,10 @@ export function dashboard(root,data){
      'Unrelated settings were retained. Drift and missing changes were detected. This offline check cannot authorize deployment.'));
    }
    if(r.structural!==null)detail.append(element('p',r.structural?
-    'The inverse restored the empty lab baseline in the offline model.':
+    'The modeled object structure matched the synthetic baseline after replay. Strict rollback remains unverified. Keep this change on hold.':
     'No command inverse was replayed offline for this object type. Capture the original state and verify a recovery plan on a trusted lab.'));
    for(const reason of r.guidance)detail.append(element('p',reason));
-   if(r.hiddenNamespace&&r.recoveryControl){
+   if(r.hiddenNamespace&&comparison(r,rows)){
     const control=r.recoveryControl;
     const target=rows.find(row=>row.modules===control.modules&&recoveryMethod(row)==='live'&&
      row.sources.some(s=>s[1]===control.reference));
@@ -102,21 +462,49 @@ export function dashboard(root,data){
        ' / '+control.modules+' / '+objects+(objects===1?' object':' objects')+' checked and restored on the VE. This result applies only to that provisioning.'));
      };
      detail.append(inspect);
+     if(control.modeledRollback===true){
+      if(control.example&&r.reviewAction==='visibility'&&!r.validation87?.template)comparisonButton(detail,r);
+      detail.append(element('p','Offline restoration passed for the '+control.modules+' control only. The original configuration still needs review.'),
+       element('pre',control.undo));
+     }
     }
    }
+   if(r.reviewAction==='platform'&&r.platformExample){
+    detail.append(element('strong','Proposed setting'),element('pre',r.platformExample.change));
+    comparisonButton(detail,r);
+   }
+   if(r.effectiveControl){
+    detail.append(element('strong','Conditional analytics recovery'),
+     element('p','Only use this inverse if the original stanza exists and all three effective settings match. An empty or missing stanza is insufficient.'),
+     element('pre',r.effectiveControl.original),element('p','Modeled undo for these values only'),
+     element('pre',r.effectiveControl.undo));
+   }
+   if(r.omissionControl){
+    detail.append(element('strong','Already enabled in the recorded lab'),
+     element('pre',r.omissionControl.original),
+     element('p','If the current setting matches, omit the redundant change and verify the remaining plan. Disabling the module would change the original state.'));
+   }
+   if(r.baselineControl){
+    detail.append(element('strong','Offline recovery requires this exact original setting'),
+     element('pre',r.baselineControl.original),element('p','Modeled undo for this setting only'),
+     element('pre',r.baselineControl.undo));
+   }
    for(const fix of r.remedies??[]){
+    const corrected=linkedCase(rows,r,fix.modules,fix.target);
+    if(fix.target&&(!corrected||fix.sameContext!==(corrected.modules===r.modules))){
+     detail.append(element('p','Correction evidence is missing or inconsistent. Keep this case under review.'));
+     continue;
+    }
     const title=fix.kind==='DISCARDED'?'Validated transaction, then discarded':
      fix.kind==='LIVE_ONLY'?'Live workspace alternative only':
      fix.sameContext?'Correction accepted under matching conditions':'Correction accepted under different conditions';
     detail.append(element('strong',title),element('p',fix.reason),element('p',fix.reference));
     if(fix.target){
-     detail.append(element('p',fix.modules+' / '+(fix.rollback?'Offline rollback verified':'Offline rollback requires review')));
+     detail.append(element('p',fix.modules+' / '+(fix.rollback===true&&verifiedRollback(corrected)?'Offline rollback verified':'Offline rollback requires review')));
      const action=element('button','View corrected case');
      action.type='button';
      action.onclick=()=>{
-      const target=rows.find(row=>row.sources.some(s=>s[1]===fix.target));
-      if(!target)return;
-      const summary=element('p',[target.sources[0][2],target.version,target.build,target.status,target.verdict,...target.guidance].join(' / '));
+      const summary=element('p',[corrected.sources[0][2],corrected.version,corrected.build,corrected.status,corrected.verdict,...corrected.guidance].join(' / '));
       action.replaceWith(summary);
      };
      detail.append(action);
@@ -132,23 +520,29 @@ export function dashboard(root,data){
  }
  function render(){
   const term=query.value.trim().toLowerCase();
+  const disposition=dispositions.find(([,label])=>label===state.value);
   const method=[null,'live','transaction','unchanged','verify-only','hidden','matched','residue'][recovery.selectedIndex];
-  results=rows.filter(r=>(!method||(method==='hidden'?!!r.hiddenNamespace:(r.platformExercise?.outcome??recoveryMethod(r))===method))&&(!platform.selectedIndex||
+  const action=actions.get(actionFilter.value);
+  results=rows.filter(r=>(!action||r.reviewAction===action)&&(!method||(method==='hidden'?!!r.hiddenNamespace:(r.platformExercise?.outcome??recoveryMethod(r))===method))&&(!platform.selectedIndex||
     r.sources.every(s=>s[0]==='VCMP')===(platform.selectedIndex===2))&&(!scope.selectedIndex||r.sources.some(s=>s[0]===scope.value))&&
-   [true,r.status==='ACCEPTED'&&r.verdict==='REVIEW',r.rollback===1,r.status.endsWith('REJECTED'),
+   (disposition?r.status===disposition[0]:[true,r.status==='ACCEPTED'&&!verifiedRollback(r),verifiedRollback(r),r.status.endsWith('REJECTED'),
     r.status.endsWith('WARNING')||r.status==='INCONCLUSIVE',r.structural===true,r.structural===false,
-    !!r.checkpoint,!!r.checkpoint&&r.verdict==='REVIEW'][state.selectedIndex]&&
+    !!r.checkpoint,!!r.checkpoint&&r.verdict==='REVIEW'][state.selectedIndex])&&
    (!term||JSON.stringify(r).toLowerCase().includes(term)));
   stats.replaceChildren();
-  for(const [name,test] of [['Native accepts',r=>r.status==='ACCEPTED'],['Offline rollback',r=>r.rollback],
-   ['Accepted under review',r=>r.status==='ACCEPTED'&&r.verdict==='REVIEW'],['Rejected',r=>r.status.endsWith('REJECTED')]]){
+  for(const [name,test] of [['Native accepts',r=>r.status==='ACCEPTED'],['Offline rollback',verifiedRollback],
+   ['Accepted under review',r=>r.status==='ACCEPTED'&&!verifiedRollback(r)],['Rejected',r=>r.status.endsWith('REJECTED')]]){
    const box=element('div',name);
    box.prepend(element('strong',String(results.filter(test).length)));
    stats.append(box);
   }
+  verdictGuide(guide,results);
+  guide.hidden=!results.length;
+  reset.hidden=!!results.length;
   list.replaceChildren();
   shown=0;
   append();
+  if(!results.length)info.textContent+=' · No matching records in this platform scope. Clear the filters or change the platform. An empty search gives no appliance verdict.';
  }
  filter.oninput=render;
  more.onclick=append;

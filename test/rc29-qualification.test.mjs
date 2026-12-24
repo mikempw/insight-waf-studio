@@ -234,8 +234,8 @@ for(const [name,commands] of [['isolated',isolated],['dual',dual]])test('sequent
 });
 
 // These are candidate rollback commands replayed on the offline graph only.
-// They never leave this worker and cannot clear a forward policy review.
-test('new ASM service recovery removes bindings before policies without clearing runtime review',async()=>{
+// No native execution or enforcement result is inferred.
+test('new ASM service recovery requires the complete inverse in dependency order',async()=>{
  const fixtures=repairCases.filter(r=>r.text.includes('asm policy ')&&!r.text.includes('ltm rule '));
  assert.equal(fixtures.length,17);
  const undo=['ltm virtual /Common/qa_service','ltm policy /Common/qa_bind','asm policy /Common/qa_waf',
@@ -245,15 +245,15 @@ test('new ASM service recovery removes bindings before policies without clearing
      const target=evidence.version+'\n'+undo.slice(0,n).join('\n');
      await context.onmessage({data:{mode:9,base,change:text,network:'',target,strict:true}});
      const r=context.result;
-     assert.equal(r.forward_status,'REVIEW',module);
+     assert.equal(r.forward_status,'PASS',module);
      assert.equal(r.manual_rollback.matches_baseline,n===undo.length,module);
-     assert.equal(r.rollback_gate.verified,false,module);
+     assert.equal(r.rollback_gate.verified,n===undo.length,module);
      if(n===undo.length){
        assert.equal(r.manual_rollback.residual_objects.length,0);
-       assert.equal(r.manual_rollback.status,'REVIEW');
-       assert.ok(r.findings.some(f=>f.code==='STRICT_COVERAGE'&&f.phase==='rollback'));
+       assert.equal(r.manual_rollback.status,'PASS');
+       assert.equal(r.findings.length,0);
      }
-     assert.equal(r.status,n===undo.length?'REVIEW':'FAIL',module);
+     assert.equal(r.status,n===undo.length?'PASS':'FAIL',module);
      assert.equal(r.native_verified,false);
    }
  }

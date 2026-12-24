@@ -12,7 +12,8 @@ import {guardedOperation} from './rc59-controller.mjs';
 
 const inventory='b'.repeat(64);
 const encode=key=>key.export({format:'der',type:'spki'}).toString('base64');
-for(const scenario of ['valid','archive-loss','revoked','replay']){
+for(const scenario of ['valid','archive-loss','revoked','replay',
+ 'missing','different-time','different-policy','different-request','replay-read']){
  test('independent disposition exchange '+scenario,{skip:process.platform!=='linux'},async t=>{
   const {db,path,archive}=setup(t);
   const {trust,request}=archive;
@@ -59,5 +60,18 @@ test('a stale observation or substituted inventory cannot reach an independent s
  const channel={policy:{inventory},exchange:()=>{calls++}};
  assert.throws(()=>disposition(path,archive.request.observation,'c'.repeat(64),channel,()=>750));
  assert.throws(()=>disposition(path,archive.request.observation,inventory,channel,()=>60750));
+ assert.equal(calls,0);
+});
+
+test('disposition checks original pair, trace and fresh observation before attestation',t=>{
+ const {path,archive:{request:{observation},trust:{pair,journalDigest}}}=setup(t);
+ const policy={inventory,pair,journalDigest};
+ let calls=0;
+ const run=(sample,pins)=>disposition(path,sample,inventory,{policy:pins,exchange:()=>calls++},()=>750);
+ assert.throws(()=>run(observation,{...policy,journalDigest:'0'.repeat(64)}));
+ assert.throws(()=>run(observation,{...policy,pair:[...pair].reverse()}));
+ const decision={status:'HOLD',reason:'INDEPENDENT_FENCE_AND_REVIEW_REQUIRED',
+  historicalRecoveryVerified:false,reentryAuthorized:false,deploymentEnabled:false};
+ assert.throws(()=>run({...observation,decision},policy));
  assert.equal(calls,0);
 });

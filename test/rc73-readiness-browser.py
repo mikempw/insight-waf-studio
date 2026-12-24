@@ -1,5 +1,6 @@
 """Exercise the public readiness dialog offline against the shipped styles."""
 import os
+import time
 from pathlib import Path
 from urllib.parse import urlparse
 from playwright.sync_api import sync_playwright, expect
@@ -13,10 +14,17 @@ with sync_playwright() as pw:
     page = browser.new_page()
     failures = []
     page.on("pageerror", lambda error: failures.append(str(error)))
+    local = None
 
     def route(request):
         u = urlparse(request.request.url)
-        if u.netloc == "offline.invalid" and u.path == "/":
+        if u.netloc == "offline.invalid" and u.path == "/local-recovery" and local is not None:
+            assert request.request.headers["x-studio-summary"] == "1"
+            request.fulfill(json={"summary": dict(local, at=int(time.time()*1000))})
+        elif u.netloc == "offline.invalid" and u.path == "/local-recovery/check" and local is not None:
+            assert request.request.headers["x-studio-summary"] == "1"
+            request.fulfill(json={"check": check})
+        elif u.netloc == "offline.invalid" and u.path == "/":
             request.fulfill(content_type="text/html", body=page_html)
         elif u.netloc == "offline.invalid" and u.path == "/app.mjs":
             request.fulfill(content_type="text/javascript", body=bootstrap)
@@ -37,14 +45,41 @@ with sync_playwright() as pw:
         dialog = page.get_by_role("dialog", name="Release readiness")
         expect(dialog).to_be_visible()
         expect(dialog).to_contain_text("Production deployment blocked")
+        expect(dialog).to_contain_text("Four paired inventory checks agreed")
+        expect(dialog).to_contain_text("It cannot restore device configuration")
+        expect(dialog).to_contain_text("40 service and inverse dry runs per VE")
+        expect(dialog).to_contain_text("Live rollback remains unverified")
+        expect(dialog).to_contain_text("95 merge dry runs")
+        expect(dialog).to_contain_text("All 95 results matched the first run")
+        expect(dialog).to_contain_text("flagged 73 for review")
+        expect(dialog).to_contain_text("88 batches were validated and discarded")
+        expect(dialog).to_contain_text("reproduced all 92 outcomes")
+        expect(dialog).to_contain_text("APM + LTM accepted six additional batches")
+        expect(dialog).to_contain_text("49 cases have a recorded live rollback")
+        expect(dialog).to_contain_text("Both historical incidents remain on hold")
         expect(dialog).to_contain_text("ASM + LTM")
         expect(dialog).to_contain_text("APM + LTM")
+        expect(dialog).to_contain_text("69 declarations covering 47 warnings")
         expect(dialog).to_contain_text("96 cleanup batches")
+        expect(dialog.locator(".rr-totals strong")).to_have_text(["100","214","10"])
+        expect(dialog.locator(".rr-evidence li")).to_have_count(6)
+        expect(dialog).to_contain_text("discarded the transactions before commit")
+        expect(dialog).to_contain_text("19 fixed batches each")
+        expect(dialog).to_contain_text("9 combined cleanup batches per VE")
         expect(dialog).to_contain_text("5 of 32")
+        expect(dialog).to_contain_text("heartbeat gap was 9.5 seconds")
         close = dialog.get_by_role("button", name="Close")
+        expect(dialog.get_by_role("button", name="Check recovery access")).to_have_count(0)
         expect(close).to_be_focused()
         page.keyboard.press("Tab")
-        expect(dialog.locator("summary")).to_be_focused()
+        quarantine = dialog.get_by_text("Why are both VEs quarantined?", exact=True)
+        expect(quarantine).to_be_focused()
+        page.keyboard.press("Enter")
+        expect(dialog.get_by_text("The controller stopped after commit.", exact=False)).to_be_visible()
+        expect(dialog.get_by_text("The temporary signing identities were lost.", exact=False)).to_be_visible()
+        page.keyboard.press("Enter")
+        page.keyboard.press("Tab")
+        expect(dialog.locator("summary").last).to_be_focused()
         page.keyboard.press("Enter")
         expect(dialog.locator("ol li")).to_have_count(11)
         expect(dialog.locator("ol li").last).to_be_visible()
@@ -56,6 +91,32 @@ with sync_playwright() as pw:
         expect(dialog.locator("ol")).to_be_hidden()
         close.click()
         expect(opener).to_be_focused()
+    page.evaluate("document.documentElement.dataset.localSummary='yes'")
+    for count, expected in [
+        (0, "No incident decision is recorded"),
+        (1, "awaits independent audit"),
+        (2, "could not be checked")
+    ]:
+        local = dict(pending=2, quarantined=2, dispositions=count, busy=False)
+        opener.click()
+        expect(dialog.get_by_role("status").first).to_contain_text(expected)
+        if count == 0:
+            button = dialog.get_by_role("button", name="Check recovery access")
+            result = dialog.get_by_role("status").last
+            good = dict(status="HOLD", at=int(time.time()*1000), commandsMatched=True, offlineReplay=True,
+                        controllerLockTested=True, lockReleased=True, independentApproval=False,
+                        exclusiveWriterProven=False, rollbackVerified=False, deploymentEnabled=False)
+            for check, message in [(None, "could not confirm"), (dict(status="BUSY"), "Another operation"),
+                                   (dict(good, deploymentEnabled=True), "could not confirm"),
+                                   (good, "blocked a second controller session")]:
+                button.click()
+                expect(result).to_contain_text(message)
+                expect(button).to_be_enabled()
+            expect(result).to_contain_text("Both holds remain")
+            expect(result).to_contain_text("simulated priority change")
+            assert dialog.evaluate("el => el.scrollWidth <= el.clientWidth")
+        expect(dialog).to_contain_text("Production deployment blocked")
+        close.click()
     assert not failures, failures
     browser.close()
 print("Readiness passed on desktop, mobile, narrow and landscape viewports")

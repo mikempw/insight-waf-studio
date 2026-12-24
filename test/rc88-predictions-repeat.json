@@ -1,0 +1,264 @@
+{
+  "result": "OBSERVED",
+  "status": "HOLD",
+  "purpose": "ve-predictions",
+  "version": "17.5.1.6",
+  "build": "0.0.25",
+  "started": 1798062658776,
+  "finished": 1798062784057,
+  "engine": "873d0801429a2b4c67d701a2c04ffe11d37905d93b11af099f69d6b9842cf4d7",
+  "evidence": "ea8adaa878068f3734fdaf79d1f2c601090fd85a7c10a505e49b4e34d4d00875",
+  "profiles": [
+    {
+      "modules": "asm,ltm",
+      "reason": "SOFTWARE_UPDATE_STATUS_ONLY"
+    },
+    {
+      "modules": "apm,ltm",
+      "reason": "RAW_MATCH"
+    }
+  ],
+  "reports": [
+    {
+      "result": "OBSERVED",
+      "proposalVerified": false,
+      "unchanged": true,
+      "version": "17.5.1.6",
+      "build": "0.0.25",
+      "mode": "verify-merge",
+      "provisioned": [
+        "asm",
+        "ltm"
+      ],
+      "rows": [
+        {
+          "module": "service/duplicate-vip",
+          "index": 0,
+          "sha256": "9ac42544501c33eddbab8ee2742ea38286fc4ab2dec18a725972bd5121dd96aa",
+          "exit": 1,
+          "status": "MCPD_REJECTED",
+          "codes": [
+            "01070333"
+          ]
+        },
+        {
+          "module": "repair/service/duplicate-vip",
+          "index": 0,
+          "sha256": "66439b81a8aa1562e372e1c73b9c3d28ca4c01dba9f0406532fb3b98c807a962",
+          "exit": 0,
+          "status": "ACCEPTED",
+          "codes": []
+        },
+        {
+          "module": "service/duplicate-node",
+          "index": 0,
+          "sha256": "8964626b2888149f38322a23703f02295d7492018df321fba6df1efafc6fbf4f",
+          "exit": 1,
+          "status": "MCPD_REJECTED",
+          "codes": [
+            "0107176c"
+          ]
+        },
+        {
+          "module": "repair/service/missing-pool",
+          "index": 0,
+          "sha256": "dc9ca803f1ba1b541b30955d761fd34ab3321746fb0a043dc55f9ff1d0574d4e",
+          "exit": 0,
+          "status": "ACCEPTED",
+          "codes": []
+        },
+        {
+          "module": "profile/wrongSide",
+          "index": 0,
+          "sha256": "89cbca70197388f3e6723dccf174c14e1b9a53fe5e127e316e01b386b85a19a2",
+          "exit": 1,
+          "status": "MCPD_REJECTED",
+          "codes": [
+            "01070734"
+          ]
+        },
+        {
+          "module": "snat/unbound",
+          "index": 0,
+          "sha256": "c2c3997bc58e23aa2a002206624bee371a21edf93dfe1fe7aba1fdd254d3ccd5",
+          "exit": 1,
+          "status": "MCPD_REJECTED",
+          "codes": [
+            "01071811"
+          ]
+        },
+        {
+          "module": "repair/snat/unbound",
+          "index": 0,
+          "sha256": "223e309909e5090d4f9cfd168cd8cd9f0a8e1ed461b5d412f632aece3c6519e0",
+          "exit": 0,
+          "status": "ACCEPTED",
+          "codes": []
+        },
+        {
+          "module": "member/ratio-0",
+          "index": 0,
+          "sha256": "61b1ce3f416ae213815fd8d904fa625509f2476b62c1feaedc8a219857c6edaf",
+          "exit": 1,
+          "status": "MCPD_REJECTED",
+          "codes": [
+            "01070712"
+          ]
+        },
+        {
+          "module": "repair/member/ratio-0",
+          "index": 0,
+          "sha256": "694fc37897c86a2ffb43892cefc3937b5bbd64cdadf8a689b308d42645ff80d8",
+          "exit": 0,
+          "status": "ACCEPTED",
+          "codes": []
+        },
+        {
+          "module": "member/ratio-65536",
+          "index": 0,
+          "sha256": "d9af919ce08e0b82ad52f4d377e43ee67fa83fb34b34c943916bd636b20fd06b",
+          "exit": 1,
+          "status": "MCPD_REJECTED",
+          "codes": [
+            "01070712"
+          ]
+        },
+        {
+          "module": "repair/member/ratio-65536",
+          "index": 0,
+          "sha256": "bb2864c5118036fcba55878692da91b2396d06f9f92a47c3ab97fdea97673e08",
+          "exit": 0,
+          "status": "ACCEPTED",
+          "codes": []
+        }
+      ]
+    },
+    {
+      "result": "OBSERVED",
+      "proposalVerified": false,
+      "unchanged": true,
+      "version": "17.5.1.6",
+      "build": "0.0.25",
+      "mode": "verify-merge",
+      "provisioned": [
+        "apm",
+        "ltm"
+      ],
+      "rows": [
+        {
+          "module": "service/duplicate-vip",
+          "index": 0,
+          "sha256": "9ac42544501c33eddbab8ee2742ea38286fc4ab2dec18a725972bd5121dd96aa",
+          "exit": 1,
+          "status": "MCPD_REJECTED",
+          "codes": [
+            "01070333"
+          ]
+        },
+        {
+          "module": "repair/service/duplicate-vip",
+          "index": 0,
+          "sha256": "66439b81a8aa1562e372e1c73b9c3d28ca4c01dba9f0406532fb3b98c807a962",
+          "exit": 0,
+          "status": "ACCEPTED",
+          "codes": []
+        },
+        {
+          "module": "service/duplicate-node",
+          "index": 0,
+          "sha256": "8964626b2888149f38322a23703f02295d7492018df321fba6df1efafc6fbf4f",
+          "exit": 1,
+          "status": "MCPD_REJECTED",
+          "codes": [
+            "0107176c"
+          ]
+        },
+        {
+          "module": "repair/service/missing-pool",
+          "index": 0,
+          "sha256": "dc9ca803f1ba1b541b30955d761fd34ab3321746fb0a043dc55f9ff1d0574d4e",
+          "exit": 0,
+          "status": "ACCEPTED",
+          "codes": []
+        },
+        {
+          "module": "profile/wrongSide",
+          "index": 0,
+          "sha256": "89cbca70197388f3e6723dccf174c14e1b9a53fe5e127e316e01b386b85a19a2",
+          "exit": 1,
+          "status": "MCPD_REJECTED",
+          "codes": [
+            "01070734"
+          ]
+        },
+        {
+          "module": "snat/unbound",
+          "index": 0,
+          "sha256": "c2c3997bc58e23aa2a002206624bee371a21edf93dfe1fe7aba1fdd254d3ccd5",
+          "exit": 1,
+          "status": "MCPD_REJECTED",
+          "codes": [
+            "01071811"
+          ]
+        },
+        {
+          "module": "repair/snat/unbound",
+          "index": 0,
+          "sha256": "223e309909e5090d4f9cfd168cd8cd9f0a8e1ed461b5d412f632aece3c6519e0",
+          "exit": 0,
+          "status": "ACCEPTED",
+          "codes": []
+        },
+        {
+          "module": "member/ratio-0",
+          "index": 0,
+          "sha256": "61b1ce3f416ae213815fd8d904fa625509f2476b62c1feaedc8a219857c6edaf",
+          "exit": 1,
+          "status": "MCPD_REJECTED",
+          "codes": [
+            "01070712"
+          ]
+        },
+        {
+          "module": "repair/member/ratio-0",
+          "index": 0,
+          "sha256": "694fc37897c86a2ffb43892cefc3937b5bbd64cdadf8a689b308d42645ff80d8",
+          "exit": 0,
+          "status": "ACCEPTED",
+          "codes": []
+        },
+        {
+          "module": "member/ratio-65536",
+          "index": 0,
+          "sha256": "d9af919ce08e0b82ad52f4d377e43ee67fa83fb34b34c943916bd636b20fd06b",
+          "exit": 1,
+          "status": "MCPD_REJECTED",
+          "codes": [
+            "01070712"
+          ]
+        },
+        {
+          "module": "repair/member/ratio-65536",
+          "index": 0,
+          "sha256": "bb2864c5118036fcba55878692da91b2396d06f9f92a47c3ab97fdea97673e08",
+          "exit": 0,
+          "status": "ACCEPTED",
+          "codes": []
+        }
+      ]
+    }
+  ],
+  "unchanged": true,
+  "validationOnly": true,
+  "quarantines": 2,
+  "exclusiveWriterProven": false,
+  "serviceRecoveryVerified": false,
+  "rollbackVerified": false,
+  "historicalRecoveryVerified": false,
+  "reentryAuthorized": false,
+  "deploymentEnabled": false,
+  "recordedAt": "2026-12-23T21:53:04.057Z",
+  "batches": 22,
+  "accepted": 10,
+  "rejected": 12
+}

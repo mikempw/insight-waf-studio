@@ -129,7 +129,7 @@ test('supervisor restores with unrelated quarantine and '+(failedRestart?'failed
   },
   record:journal.record
  };
- const pending=crashTrial({plan,receipt,journal:monitor},transport,db);
+ const pending=crashTrial({plan,receipt,journal:monitor,recoveryKeys:authority.recoveryKeys},transport,db);
  if(failedRestart){
   await assert.rejects(pending,/Interrupted restart check/);
   assert.equal(edited,false);

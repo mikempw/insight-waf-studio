@@ -1,0 +1,103 @@
+// Package browser assets only. The allowlist excludes controller code, tests,
+// operator files, journals, environment variables and local build products.
+import {readFileSync,writeFileSync} from 'node:fs';
+import {gzipSync} from 'node:zlib';
+import {createHash} from 'node:crypto';
+import {deepStrictEqual,ok} from 'node:assert/strict';
+
+const files=[
+'index.html',
+'readiness.mjs',
+'readiness.css',
+'qualification.mjs',
+'rc88-mcpd-index.mjs',
+'rc88-forecast.mjs',
+'rc88-full-lookup.mjs',
+'rc88-preflight.mjs',
+'rc88-native.mjs',
+'rc88-native-worker.js',
+'rc88-name-comparison.mjs',
+'rc88-review-catalog.mjs',
+'rc88-review-catalog-data.mjs',
+'rc88-accepted-review.mjs',
+'rc88-rejection-review.mjs',
+'rc88-rejection-data.mjs',
+'rc88-recovery-review.mjs',
+'rc88-full-data.mjs',
+'rc88-paired.mjs',
+'rc88-paired-data.mjs',
+'rc88-review-editor.mjs',
+'rc88-settings-draft.mjs',
+'rc88-service-fixes.mjs',
+'rc88-module-draft.mjs',
+'merge-generator.mjs',
+'rc88-ltm-examples.mjs',
+'rc88-review.mjs',
+'qualification-data.mjs',
+'verification.mjs',
+'rollback-evidence.mjs',
+'change-wizard.mjs',
+'recorded-batches.mjs',
+'declaration-review.mjs',
+'verified-alternatives.mjs',
+'merge-examples.mjs',
+'task-evidence.mjs',
+'offline-worker.js',
+'revisions.mjs',
+'coverage.mjs',
+'protection.mjs',
+'cve.mjs',
+'setup.mjs',
+'studio.css',
+'app.mjs',
+'devices.mjs',
+'policy.mjs',
+'import.mjs',
+'workspace.mjs',
+'catalog.mjs',
+'document.mjs',
+'checkpoint.mjs',
+'creation-draft.mjs',
+'traffic.mjs',
+'playback.mjs',
+'wizard.mjs',
+'entities.mjs',
+'comparison.mjs',
+'live.mjs',
+'provision.mjs',
+'reports.mjs'
+];
+const sha=b=>createHash('sha256').update(b).digest('hex');
+export function offlineBundle(){
+ const decode=data=>new TextDecoder('utf-8',{fatal:true}).decode(data).replaceAll('\r\n','\n');
+ const source=f=>decode(readFileSync(new URL(f,import.meta.url)));
+ const server=source('../server.mjs');
+ const list=server.match(/const assets=new Map\(\[(.*?)\]\.map\(f=>/s);
+ ok(list,'Check the Studio asset list before rebuilding');
+ deepStrictEqual(list[1].split(',').map(x=>x.trim()),files.map(f=>"'"+f+"'"));
+ const rows=files.map(f=>{
+  ok(/^[a-z0-9-]+\.(?:m?js|css|html)$/.test(f));
+  let data=source('../public/'+f);
+  if(f==='index.html'){
+   data=data.replace('<html lang="en">','<html lang="en" data-edition="offline">')
+    .replace('Insight · BIG-IP Studio','Insight · BIG-IP Studio Offline')
+    .replace('Deployment blocked','Offline validation')
+    .replace('Local editor','Offline')
+    .replace('Replay saved traffic against two policies or test a draft on a sandbox VE.','Compare two policies using saved traffic in this browser.');
+   ok(data.includes('data-edition="offline"'));
+  }
+  if(f==='studio.css')data+='\n#access,#save,#chooseDevice,#liveReplay,#remoteReplay,.rustDemo,.replayTools,.supportTools .startTools,[data-tab="sources"],[data-tab="history"],[data-tab="fleet"],[data-go="sources"],[data-v="vLab"],#vLab,div:has(> #vNative){display:none!important}@media(min-width:800px){#welcome .policyTools{grid-template-columns:repeat(2,minmax(0,1fr))}}\n';
+  return [f==='index.html'?'/':'/'+f,data];
+ });
+ const payload=Buffer.from(JSON.stringify(rows));
+ const compressed=gzipSync(payload,{level:9});
+ compressed[9]=255; // Gzip OS field. Same bytes for Windows and Linux builds.
+ return source('./rc88-offline-runtime.mjs').replace("'__EXPECTED__'",JSON.stringify(sha(payload)))
+   .replace("'__ASSETS__'",JSON.stringify(compressed.toString('base64')));
+}
+if(import.meta.main){
+ ok(process.argv.length===3,'Provide a new destination .mjs file');
+ const bundle=offlineBundle();
+ writeFileSync(process.argv[2],bundle,{flag:'wx',mode:0o600});
+ console.log('SHA-256',sha(bundle));
+}

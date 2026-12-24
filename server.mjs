@@ -1,3 +1,4 @@
+import {controllerAccess,controllerSummary} from './lib/controller-summary.mjs';
 import {createApprovalInbox} from './lib/approval-inbox.mjs';
 import {openJournal} from './lib/execution-journal.mjs';
 import {labClient} from './lab-client.mjs';
@@ -24,6 +25,7 @@ const port=Number(env.PORT||8080);
 const hosts=new Set(['localhost','127.0.0.1','[::1]'].map(x=>x+':'+port));
 const devices=inventory(env.INVENTORY);
 const demo=!env.INVENTORY;
+const localSummary=demo&&access.mode==='lab'&&env.BIND==='127.0.0.1'&&env.STUDIO_LOCAL_SUMMARY==='yes';
 const writeHold='Device writes disabled. Preview only until MCPD verification, rollback and post-change checks are independently validated.';
 check(['yes','no','auto'].includes(env.REQUIRE_SANDBOX_PASS??'auto'),'Invalid sandbox test requirement.');
 const requireTest=!demo||env.REQUIRE_SANDBOX_PASS==='yes';
@@ -287,10 +289,10 @@ async function action(path,b,owner,who) {
     return {results,hash:p.hash};
   } finally {staging=false}
 }
-const assets=new Map(['index.html','readiness.mjs','readiness.css','qualification.mjs','qualification-data.mjs','verification.mjs','rollback-evidence.mjs','change-wizard.mjs','offline-worker.js','revisions.mjs','coverage.mjs','protection.mjs','cve.mjs','setup.mjs','studio.css','app.mjs','devices.mjs','policy.mjs','import.mjs','workspace.mjs','catalog.mjs','document.mjs','checkpoint.mjs','creation-draft.mjs','traffic.mjs','playback.mjs','wizard.mjs','entities.mjs','comparison.mjs','live.mjs','provision.mjs','reports.mjs'].map(f=>[
+const assets=new Map(['index.html','readiness.mjs','readiness.css','qualification.mjs','rc88-mcpd-index.mjs','rc88-forecast.mjs','rc88-full-lookup.mjs','rc88-preflight.mjs','rc88-native.mjs','rc88-native-worker.js','rc88-name-comparison.mjs','rc88-review-catalog.mjs','rc88-review-catalog-data.mjs','rc88-accepted-review.mjs','rc88-rejection-review.mjs','rc88-rejection-data.mjs','rc88-recovery-review.mjs','rc88-full-data.mjs','rc88-paired.mjs','rc88-paired-data.mjs','rc88-review-editor.mjs','rc88-settings-draft.mjs','rc88-service-fixes.mjs','rc88-module-draft.mjs','merge-generator.mjs','rc88-ltm-examples.mjs','rc88-review.mjs','qualification-data.mjs','verification.mjs','rollback-evidence.mjs','change-wizard.mjs','recorded-batches.mjs','declaration-review.mjs','verified-alternatives.mjs','merge-examples.mjs','task-evidence.mjs','offline-worker.js','revisions.mjs','coverage.mjs','protection.mjs','cve.mjs','setup.mjs','studio.css','app.mjs','devices.mjs','policy.mjs','import.mjs','workspace.mjs','catalog.mjs','document.mjs','checkpoint.mjs','creation-draft.mjs','traffic.mjs','playback.mjs','wizard.mjs','entities.mjs','comparison.mjs','live.mjs','provision.mjs','reports.mjs'].map(f=>[
   f==='index.html'?'/':'/'+f,{data:readFileSync('public/'+f),mime:f.endsWith('html')?'text/html':f.endsWith('css')?'text/css':'text/javascript'}
 ]));
-assets.get('/').data=Buffer.from(assets.get('/').data.toString().replace('<html lang="en">','<html lang="en" data-auth="'+access.mode+'">'));
+assets.get('/').data=Buffer.from(assets.get('/').data.toString().replace('<html lang="en">','<html lang="en" data-auth="'+access.mode+'"'+(localSummary?' data-local-summary="yes"':'')+'>'));
 const server=http.createServer(async(req,res)=>{
   function send(code,obj){
     if(req.method==='POST'&&(storageFailed||!audit.healthy()))res.setHeader('X-Studio-Health','degraded');
@@ -317,6 +319,17 @@ const server=http.createServer(async(req,res)=>{
     return send(403,{error:'Invalid Studio origin.'});
   if(access.enterprise)res.setHeader('Strict-Transport-Security','max-age=31536000');
   if(req.method==='GET'&&req.url==='/favicon.ico'){res.writeHead(204);return res.end()}
+  if(localSummary&&req.method==='GET'&&req.url==='/local-recovery/check'&&
+    req.socket.remoteAddress==='127.0.0.1'&&req.headers['x-studio-summary']==='1'&&
+    [undefined,'same-origin'].includes(req.headers['sec-fetch-site'])){
+    const check=await controllerAccess().catch(()=>null);
+    return send(200,{check});
+  }
+  if(localSummary&&req.method==='GET'&&req.url==='/local-recovery'&&
+    req.socket.remoteAddress==='127.0.0.1'&&req.headers['x-studio-summary']==='1'){
+    const summary=await controllerSummary().catch(()=>null);
+    return send(200,{summary});
+  }
   const asset=assets.get(req.url);
   if(req.method==='GET' && asset){
     if(req.url==='/offline-worker.js')res.setHeader('Content-Security-Policy',"default-src 'none'; script-src 'wasm-unsafe-eval'; connect-src 'none'");
@@ -350,7 +363,7 @@ const server=http.createServer(async(req,res)=>{
     // A logout, token rotation or expiry may occur while the body is streaming.
     if(direct){
       const current=access.identify(req);
-      if(!current||current.user!==who.user)return deny(401,'Sign in again.');
+      if(!current||current.user!==who.user||current.generation!==who.generation)return deny(401,'Sign in again.');
       who=current;
     }else if(!validSession(owner)||!access.bound(req,who))return deny(401,'Session expired.');
     if(!allowed(who.role,op,body))return deny(403,'Your Studio role does not allow this action.');

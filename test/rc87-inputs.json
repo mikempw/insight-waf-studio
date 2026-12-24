@@ -1,0 +1,263 @@
+[
+  {
+    "sha256": "9d8a954732f54c367256c8653f447b5403020c59d1d81ed0757dc481ab3de823",
+    "text": "apm policy access-policy /Common/qa_ap { type access-policy }\napm profile access /Common/qa_access { access-policy /Common/qa_ap log-settings { /Common/default-log-setting } }\nltm node /Common/qa_a { address 192.0.2.81 }\nltm node /Common/qa_b { address 192.0.2.82 }\nltm pool /Common/qa_pool { members { /Common/qa_a:8443 { address 192.0.2.81 } /Common/qa_b:8443 { address 192.0.2.82 } } monitor /Common/https load-balancing-mode round-robin }\nltm virtual /Common/qa_service { destination /Common/198.51.100.91:443 ip-protocol tcp pool /Common/qa_pool profiles { /Common/tcp { } /Common/http { } /Common/clientssl { context clientside } /Common/serverssl { context serverside } /Common/qa_access { } } persist { /Common/cookie { default yes } } source-address-translation { type automap } }\n",
+    "sources": [
+      {
+        "modules": "asm,ltm",
+        "source": "ltm-corrected",
+        "index": 15
+      }
+    ]
+  },
+  {
+    "sha256": "b35e398a099b1ddb3bc44e65ccd6a9cbfb82a55bdec3326e238125e0e9307a90",
+    "text": "apm aaa ldap /Common/qa_ldap { address 192.0.2.22 admin-dn cn=reader,dc=example,dc=invalid admin-encrypted-password @EPHEMERAL@ use-pool disabled }\n",
+    "sources": [
+      {
+        "modules": "apm,ltm",
+        "source": "rc29-apm-controls",
+        "index": 10
+      },
+      {
+        "modules": "apm,asm,ltm",
+        "source": "rc41-mixed",
+        "index": 3
+      },
+      {
+        "modules": "asm,ltm",
+        "source": "rc41-primary",
+        "index": 2
+      }
+    ]
+  },
+  {
+    "sha256": "e2f91297cb8f4652c371b0096832815d47bb4454c688302e055e4bf465778155",
+    "text": "analytics global-settings { offbox-protocol tcp offbox-tcp-addresses { 192.0.2.18 } offbox-tcp-port 514 }\n",
+    "sources": [
+      {
+        "modules": "asm,ltm",
+        "source": "rc29-historical",
+        "index": 2
+      }
+    ]
+  },
+  {
+    "sha256": "20621c3205486d8784a48b605948491483e7badd86c4e90b5f578f48ab4c857a",
+    "text": "sys url-db download-schedule urldb { status false }\n",
+    "sources": [
+      {
+        "modules": "asm,ltm",
+        "source": "rc29-historical",
+        "index": 3
+      },
+      {
+        "modules": "asm,ltm,urldb",
+        "source": "rc29-provisioned",
+        "index": 9
+      }
+    ]
+  },
+  {
+    "sha256": "069248e5f8664ec684007a78876d974727014ba5ce8e0de517c868bf084b2aab",
+    "text": "sys provision sslo { level nominal }\n",
+    "sources": [
+      {
+        "modules": "asm,avr,cgnat,ltm,pem,sslo",
+        "source": "rc29-provisioned",
+        "index": 3
+      },
+      {
+        "modules": "asm,ltm,sslo",
+        "source": "ve-enabled",
+        "index": 25
+      },
+      {
+        "modules": "asm,ltm",
+        "source": "ve-verdicts",
+        "index": 57
+      }
+    ]
+  },
+  {
+    "sha256": "7b4a62440f0576db4258f4a736458543cf1fa613e287710f1793393476bf5c91",
+    "text": "apm url-filter /Common/qa_filter { description qa }\n",
+    "sources": [
+      {
+        "modules": "asm,ltm,swg",
+        "source": "rc29-provisioned",
+        "index": 7
+      },
+      {
+        "modules": "asm,ltm",
+        "source": "ve-verdicts",
+        "index": 56
+      }
+    ]
+  },
+  {
+    "sha256": "50b935c266d482df8fa1868121aff27000e5a049d59502adee794f0686283bfc",
+    "text": "apm policy access-policy /Common/qa_missing { type access-policy }\napm profile access /Common/qa_ap { access-policy /Common/qa_missing log-settings { /Common/default-log-setting } }\n",
+    "sources": [
+      {
+        "modules": "asm,ltm",
+        "source": "rc41-primary",
+        "index": 0
+      }
+    ]
+  },
+  {
+    "sha256": "3b899ec6c94c086910a2f05e9e00a30157b5efc02983d053a72a3a6b11e3762c",
+    "text": "apm policy access-policy /Common/qa_policy { caption qa }\napm profile access /Common/qa_ap { access-policy /Common/qa_policy log-settings { /Common/default-log-setting } }\n",
+    "sources": [
+      {
+        "modules": "asm,ltm",
+        "source": "rc41-primary",
+        "index": 1
+      }
+    ]
+  },
+  {
+    "sha256": "b5d2b70a8212a373d473a79e779731fe0fa7f9678eeca260ca8d5f5e96d09f01",
+    "text": "sys ntp { servers { time.example.invalid } }\n",
+    "sources": [
+      {
+        "modules": "asm,ltm",
+        "source": "ve-verdicts",
+        "index": 10
+      }
+    ]
+  },
+  {
+    "sha256": "ae77b3f82a3b59045070a72b01414dd821374de8581c9aa28364efbf4edec28e",
+    "text": "security firewall policy /Common/qa_fw { description qa }\n",
+    "sources": [
+      {
+        "modules": "asm,ltm",
+        "source": "ve-verdicts",
+        "index": 27
+      }
+    ]
+  },
+  {
+    "sha256": "cd2b39d8bc13a3852f9992483d3a7770ef8ddd722f4f396691d6764f8473f98b",
+    "text": "security firewall rule-list /Common/qa_rules { rules { qa_allow { action accept ip-protocol tcp } } }\n",
+    "sources": [
+      {
+        "modules": "asm,ltm",
+        "source": "ve-verdicts",
+        "index": 28
+      }
+    ]
+  },
+  {
+    "sha256": "24cad6c7a236cf21ce1ed5d7ddb020c098f8840473fe42d45ce3687deb718241",
+    "text": "apm resource webtop /Common/qa_webtop { webtop-type full }\n",
+    "sources": [
+      {
+        "modules": "asm,ltm",
+        "source": "ve-verdicts",
+        "index": 36
+      }
+    ]
+  },
+  {
+    "sha256": "aba8642002cf6849e690ec8622854f6f1425e92a37435d406491ba7e7aae1438",
+    "text": "gtm datacenter /Common/qa_dc { description qa }\n",
+    "sources": [
+      {
+        "modules": "asm,ltm",
+        "source": "ve-verdicts",
+        "index": 37
+      }
+    ]
+  },
+  {
+    "sha256": "63ef8e340dc32800c16560019bf477cb047fa9e0ca1f7ef3e17bf835bb0ed56b",
+    "text": "gtm pool a /Common/qa_dnspool { load-balancing-mode round-robin }\n",
+    "sources": [
+      {
+        "modules": "asm,ltm",
+        "source": "ve-verdicts",
+        "index": 38
+      }
+    ]
+  },
+  {
+    "sha256": "09b794fa04f4d5af2363d8210a4221be32856d0bf685e41a748077d8e6684370",
+    "text": "gtm pool a /Common/qa_dnspool { }\ngtm wideip a /Common/qa.example.invalid { pools { /Common/qa_dnspool { } } }\n",
+    "sources": [
+      {
+        "modules": "asm,ltm",
+        "source": "ve-verdicts",
+        "index": 40
+      }
+    ]
+  },
+  {
+    "sha256": "e90cdcd98cf3ead86d6f09c4f94338166a9a2fa8e362393c9ded149dd75fa5f6",
+    "text": "ltm profile analytics /Common/qa_avr { defaults-from /Common/analytics }\n",
+    "sources": [
+      {
+        "modules": "asm,ltm",
+        "source": "ve-verdicts",
+        "index": 42
+      }
+    ]
+  },
+  {
+    "sha256": "12d26192f62579e0593fd6c3ab78317c539f9c24cc9596b717b9047d4e80c380",
+    "text": "ltm lsn-pool /Common/qa_lsn { members { 192.0.2.0/28 } }\n",
+    "sources": [
+      {
+        "modules": "asm,ltm",
+        "source": "ve-verdicts",
+        "index": 44
+      }
+    ]
+  },
+  {
+    "sha256": "9fbf5bae1fa97c7e1f76ebb498d8892a97362337fc912d94606b9c11929b08ec",
+    "text": "pem policy /Common/qa_pem { description qa }\n",
+    "sources": [
+      {
+        "modules": "asm,ltm",
+        "source": "ve-verdicts",
+        "index": 47
+      }
+    ]
+  },
+  {
+    "sha256": "19a8183a65d287440189aeb04bf990ddbccb2d82265dc8e88b27c9382f7a5d53",
+    "text": "security anti-fraud profile /Common/qa_fps { description qa }\n",
+    "sources": [
+      {
+        "modules": "asm,ltm",
+        "source": "ve-verdicts",
+        "index": 48
+      }
+    ]
+  },
+  {
+    "sha256": "8559ad6f363ac5618fff3148945483a8dc7489b99c7795261851217bfe0222ca",
+    "text": "gtm datacenter /Common/qa_dc { description qa }\ngtm link /Common/qa_link { datacenter /Common/qa_dc router-addresses { 192.0.2.36 } }\n",
+    "sources": [
+      {
+        "modules": "asm,ltm",
+        "source": "ve-verdicts",
+        "index": 52
+      }
+    ]
+  },
+  {
+    "sha256": "cf06c17b230bebe6c0737cd8c96b2ff81faf815a09a7efb8df008fd818bc8182",
+    "text": "vcmp guest qa_guest { cores-per-slot 2 }\n",
+    "sources": [
+      {
+        "modules": "asm,ltm",
+        "source": "ve-verdicts",
+        "index": 58
+      }
+    ]
+  }
+]

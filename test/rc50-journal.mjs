@@ -135,6 +135,7 @@ async function exercise(args,clientArgs,site,dir,scenario,group){
  const recovery=reconcile?await import('./rc56-recovery.mjs'):null;
  const db=labJournal();
  const authority=attendedAuthority();
+ assert.ok(authority.recoveryKeys);
  if(reconcile)assert.ok(authority.readFence&&authority.issueFence,'Independent recovery coordinator required');
  const journal=openJournal(db,authority);
  const target=sha(args.at(-1).split('@').at(-1)),program=script(site);
@@ -214,7 +215,7 @@ async function exercise(args,clientArgs,site,dir,scenario,group){
   const author={user:plan.author,role:'operator'};
   assert.equal(inbox.submit(author,plan,proof),scope);
   inbox.approve({user:'fixture-reviewer',role:'admin'},{scope});
-  const job={...inbox.take(author,scope),session};
+  const job={...inbox.take(author,scope),session,recoveryKeys:authority.recoveryKeys};
   let outcome=crash?await (await import('./rc52-supervisor.mjs')).crashTrial(job,transport,db):group?await group(job,async()=>{
    const view=await ask('INSPECT');
    assert.equal(view,['STATE',version,build,level,ha,expected,after,net].join(' '));

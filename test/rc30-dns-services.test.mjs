@@ -43,16 +43,26 @@ test('each dependency repair restores only the missing prerequisite',()=>{
 
 const c={TextEncoder,TextDecoder,atob,postMessage:r=>c.result=r};
 runInNewContext(readFileSync('public/offline-worker.js','utf8'),c);
-async function check(change,target='17.5.1.6'){
+async function check(change,target='17.5.1.6',level='nominal'){
  c.result=null;
- await c.onmessage({data:{mode:1,strict:true,base:'sys global-settings { hostname lab.example.invalid }\n',network:'',change,target}});
+ const base='sys global-settings { hostname lab.example.invalid }\n'+
+   (level?'sys provision gtm { level '+level+' }\n':'');
+ await c.onmessage({data:{mode:1,strict:true,base,network:'',change,target}});
  assert.equal(c.result.native_verified,false);
- assert.notEqual(c.result.status,'PASS');
- assert.equal(c.result.rollback_gate.verified,false);
  return c.result;
 }
-test('synthetic GTM merge fixtures cannot grant offline deployment permission',async()=>{
- for(const {text} of dnsMatrix)await check(text);
+function held(result,label){
+ assert.notEqual(result.status,'PASS',label);
+ assert.equal(result.rollback_gate.verified,false,label);
+}
+test('GTM verification requires baseline provisioning even for accepted merge fixtures',async()=>{
+ for(const {text,module} of dnsMatrix){
+   for(const level of ['', 'none']){
+     const result=await check(text,'17.5.1.6',level);
+     held(result,module);
+     assert.ok(result.findings.some(f=>f.code==='DNS_SCOPE'),module);
+   }
+ }
 });
 
 test('isolated standalone DNS cleanup removes listeners, Wide IP and pool before both networks',async()=>{
@@ -96,9 +106,18 @@ test('standalone GTM observations bind to the exact input, provisioned build and
    if(!control){
      assert.equal(observation.status,'ACCEPTED',module);
      assert.equal(issue,undefined,module);
-     assert.notEqual(result.status,'FAIL',module);
+     assert.equal(result.status,'PASS',module);
+     assert.equal(result.rollback_gate.verified,true,module);
+     assert.equal(result.generated_rollback.matches_baseline,true,module);
+     const undo=result.generated_rollback.script.trim().split('\n');
+     const expected=text.trim().split('\n').map(line=>'delete '+line.split(' {')[0]);
+     assert.deepEqual(undo.toSorted(),expected.toSorted(),module);
+     // Each Wide IP or link must be removed before its prerequisites.
+     assert.equal(undo[0],expected.at(-1),module);
+     held(await check(text,'17.5.1.5'),module);
      continue;
    }
+   held(result,module);
    const link=module==='gtm/link/missing-dc';
    assert.equal(observation.status,'MCPD_REJECTED');
    assert.deepEqual(observation.codes,[link?'01070178':'01070233']);
@@ -108,10 +127,12 @@ test('standalone GTM observations bind to the exact input, provisioned build and
    assert.equal(issue.f5_reference.target,record.version);
    assert.equal(issue.f5_reference.build,record.build);
    const other=await check(text,'17.5.1.5');
+   held(other,module);
    assert.ok(!other.findings.some(f=>f.code===issue.code));
    if(!link){
      const wrongType=module.startsWith('gtm/a/')?'aaaa':'a';
      const mismatch=await check('gtm pool '+wrongType+' /Common/qa_west { }\n'+text);
+     held(mismatch,module);
      assert.ok(mismatch.findings.some(f=>f.code===issue.code));
    }
  }

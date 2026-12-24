@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Insight · BIG-IP Studio</title><link rel="stylesheet" href="/studio.css">
+<title>Insight · BIG-IP Studio RC.91</title><link rel="stylesheet" href="/studio.css">
 <link rel="stylesheet" href="/readiness.css">
 <script type="module" src="/app.mjs"></script>
 </head>
@@ -384,7 +384,7 @@
   <div id="flowContent"></div><p id="flowError" role="alert"></p><div class="actions" id="flowButtons"></div>
 </dialog>
 <dialog id="verifyDialog" aria-labelledby="verifyTitle">
-  <div class="bar"><div><small>BIG-IP STUDIO &nbsp; / &nbsp; RC.73</small><h2 id="verifyTitle">Change verification</h2></div>
+  <div class="bar"><div><small>BIG-IP STUDIO &nbsp; / &nbsp; RC.91</small><h2 id="verifyTitle">Change verification</h2></div>
     <button class="spacer" id="verifyClose">Back to Studio</button></div>
   <div class="vbody">
     <div class="vmain">
@@ -394,11 +394,58 @@
       </div>
       <div id="vQualification" hidden></div>
       <div id="vConfig">
-        <p id="vScope" hidden></p><h3>TMSH transaction</h3><p id="vInstructions">Load a local bigip.conf and paste the whole batch. Checks run in this browser.</p>
-        <label>Configuration file<input id="vFile" type="file"></label>
-        <div class="actions"><span id="vBaseline">No baseline selected</span><button id="vSample">Try example</button></div>
+        <p id="vScope" hidden></p><h3>Configuration dry run</h3><p id="vInstructions">Paste a supported TMSH batch to check it in this browser. Add bigip.conf for device-specific rollback.</p>
+        <p id="vInputError" class="bad" role="alert"></p>
+        <label>Configuration file (optional for modeled commands)<input id="vFile" type="file"></label>
+        <div class="actions"><span id="vBaseline">No baseline selected</span><button id="vSample">Try example</button><button id="vRecorded">Try a lab-tested batch</button></div>
         <div id="vSuggestion" hidden><label>Existing lab pool<select id="vPool"></select></label><button id="vPropose">Draft monitor test</button><p>Drafts a single change to the HTTP monitor. If that is already set, try TCP. Review the generated inverse before validation. Nothing is sent automatically.</p></div>
-        <label>Proposed commands<textarea id="vBatch" rows="9" spellcheck="false" autocapitalize="off" autocomplete="off" placeholder="modify ltm pool /Common/blue monitor /Common/http"></textarea></label>
+        <label id="vFormatLabel">Change format<select id="vFormat"><option value="tmsh">TMSH transaction</option><option value="merge">Configuration merge (.conf)</option></select></label>
+        <div id="vMergeBox" hidden>
+          <p>Generate an example or choose a modeled baseline to work without a file. To check your own environment, load the original bigip.conf above and paste or upload proposed objects. Objects omitted from a merge remain in place. This checks configuration state offline. It cannot prove traffic or HA continuity.</p>
+          <details id="vLabBaseline">
+            <summary>Use a modeled lab baseline</summary>
+            <p>Choose a provisioning profile for TMOS 17.5.1.6 build 0.0.25. Studio models a hostname and supported provisioning markers. SSLO and iRules LX (ILX) identify lab profiles only. Their provisioning is not modeled. Your proposal stays in the editor.</p>
+            <label>Lab profile<select id="vLabProfile"></select></label>
+            <button type="button" id="vUseLab">Use this baseline</button>
+          </details>
+          <details id="vGenerator">
+            <summary>Build an LTM configuration offline</summary>
+            <p>Start with the ASM + LTM lab baseline for TMOS 17.5.1.6. Generate a proposal, compare it with recorded VE results and check its rollback. This replaces the current inputs after confirmation.</p>
+            <label>Configuration<select id="vKind">
+              <option value="service">TCP virtual server with an HTTPS monitor</option>
+              <option value="node">LTM node</option>
+              <option value="dns">LTM DNS profile</option>
+              <option value="missing">Rejection example — missing DNS parent</option>
+            </select></label>
+            <label>Object name prefix<input id="vPrefix" maxlength="40" value="qa" spellcheck="false"></label>
+            <label id="vFirstLabel">First node IPv4 address<input id="vFirst" value="192.0.2.81"></label>
+            <div id="vServiceInputs">
+              <label>Second node IPv4 address<input id="vSecond" value="192.0.2.82"></label>
+              <label>Virtual server IPv4 address<input id="vVip" value="198.51.100.92"></label>
+              <p>TCP port 443 forwards to port 8443. The pool uses round robin. The virtual server passes TLS through.</p>
+            </div>
+            <button id="vGenerate" type="button">Generate and verify offline</button>
+          </details>
+          <details id="vReviewEditor">
+            <summary>Work through a configuration that needs review</summary>
+            <p>Check a service alternative, test a module dependency or verify an original setting. These checks stay in this tab. A different example cannot approve your original change.</p>
+            <div id="vReviewDrafts"></div>
+          </details>
+          <details id="vExamples">
+            <summary>Compare rejected LTM configurations and repairs</summary>
+            <label>Example<select id="vExample"></select></label>
+            <p id="vExplanation"></p>
+            <button type="button" id="vTryExample">Check example offline</button>
+            <button type="button" id="vTryFix">Check correction offline</button>
+          </details>
+          <div id="vPendingMerge" hidden>
+            <p id="vPendingNote" role="status"></p>
+            <button type="button" id="vKeepMerge">Keep current proposal and baseline</button>
+          </div>
+          <label>Proposed configuration file<input id="vMergeFile" type="file"></label>
+          <label>Proposed configuration<textarea id="vMerge" rows="10" spellcheck="false" autocapitalize="off" autocomplete="off" placeholder="ltm node /Common/shop { address 192.0.2.10 connection-limit 200 }"></textarea></label>
+        </div>
+        <label id="vCommandsLabel">Proposed commands<textarea id="vBatch" rows="9" spellcheck="false" autocapitalize="off" autocomplete="off" placeholder="modify ltm pool /Common/blue monitor /Common/http"></textarea></label>
         <div class="actions"><button id="vClear">Clear configuration</button><span>Kept in this tab until cleared or reloaded.</span></div>
       </div>
       <div id="vPolicy" hidden>
@@ -416,6 +463,7 @@
       </div>
       <div id="vReview" hidden>
         <h3>Change review</h3><div id="vItems"></div>
+        <button id="vDownloadConf" hidden disabled>Save modeled proposal (.conf)</button>
         <button id="vSave" disabled>Download review JSON</button><p>Contains configuration details. Store securely.</p>
       </div>
       <div id="vLab" hidden>

@@ -285,3 +285,15 @@ fn intermediate_reference_is_reviewed() {
     assert_eq!(r["changes"], json!([]));
     assert_eq!(r["rollback"]["status"], "PASS");
 }
+
+#[test]
+fn rejected_vlan_name_blocks_dependent_self_ip() {
+    let batch = "create net vlan /Common/vlan\ncreate net self /Common/test address 198.51.100.9/24 vlan /Common/vlan allow-service none";
+    let base = "sys global-settings { hostname lab.example.invalid }\n";
+    let check = |input| bigip_offline::analyze("transaction", base, input, "", "17.5.1.6", 0);
+    let result = check(batch);
+    assert_eq!(result["status"], "FAIL");
+    assert!(result["findings"].to_string().contains("01070088"));
+    assert_eq!(result["steps"][1]["status"], "SKIPPED");
+    pass(&check(&batch.replace("/Common/vlan", "/Common/qa_client")));
+}

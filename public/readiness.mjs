@@ -1,6 +1,61 @@
 // Public release evidence only. Keep device identifiers and private journal data out of this bundle.
+// The operator snapshot is populated from the locally captured fixed suites.
+export const baselineObservedAt=1798050422923;
+export const rollbackRecheckAt='2026-12-23T20:40:12.104Z';
+export const veReviewRepeatAt='2026-12-23T19:43:56.461Z';
+export const veReviewsAt='2026-12-23T18:15:04.814Z';
+export const repeat88='2026-12-23T17:27:08.021Z';
+export const review88={"recordedAt":"2026-12-23T17:16:42.991Z","batches":88,"negativeControls":4,"profiles":[{"modules":"asm,ltm","reason":"SOFTWARE_UPDATE_STATUS_ONLY"},{"modules":"apm,ltm","reason":"RAW_MATCH"}],"serviceBatches":80,"platformBatches":8};
+export const review87={"recordedAt":"2026-12-23T16:59:13.521Z","declarations":125,"batches":20,"negativeControls":4};
+export const reviewRun={"recordedAt":"2026-12-23T16:26:50.603Z","version":"17.5.1.6","build":"0.0.25","batches":20,"negativeControls":4,"declarations":29,"review":{"accepted":69,"differentProvisioning":32}};
+export const profileRun={"recordedAt":"2026-12-23T15:08:38.101Z","version":"17.5.1.6","build":"0.0.25","profiles":["asm,ltm","apm,ltm"],"suite":"2b098c6c55f08ffb95aff55585ad661cc42f98ef6f729aa0656be6848d5f1540","acceptedPerProfile":["client/checkpoint","client/checkpoint-cleanup","server/checkpoint","server/checkpoint-cleanup","interface/checkpoint","interface/checkpoint-cleanup","listener/checkpoint","listener/checkpoint-cleanup","self/checkpoint","self/checkpoint-cleanup"],"batches":20,"negativeControls":2,"validationOnly":true,"rollbackVerified":false,"runtimeRestorations":0,"deploymentEnabled":false};
+export const run={
+  "recordedAt": "2026-12-23T14:57:12.498Z",
+  "version": "17.5.1.6",
+  "build": "0.0.25",
+  "profiles": [
+    "asm,ltm",
+    "apm,ltm"
+  ],
+  "validationOnly": true,
+  "batches": 214,
+  "uniqueInputs": 100,
+  "independentInverse": 32,
+  "cleanup": 96,
+  "service": 48,
+  "negativeControls": 10,
+  "rollbackVerified": false,
+  "deploymentEnabled": false,
+  "editor": {
+    "suite": "2184e7f108b75e330824c476cc0562f53c616d264f1dafbfc1273052be0e6901",
+    "acceptedPerProfile": [
+      "create-node/checkpoint",
+      "create-node/checkpoint-cleanup",
+      "create-pool/checkpoint",
+      "create-pool/checkpoint-cleanup",
+      "create-virtual/checkpoint",
+      "create-virtual/checkpoint-cleanup",
+      "create-tls/checkpoint",
+      "create-tls/checkpoint-cleanup",
+      "limit/checkpoint",
+      "limit/checkpoint-cleanup",
+      "monitor/checkpoint",
+      "monitor/checkpoint-cleanup",
+      "route/checkpoint",
+      "route/checkpoint-cleanup",
+      "vlan-fixed/checkpoint",
+      "vlan-auto/checkpoint",
+      "vlan-auto/checkpoint-cleanup",
+      "self/checkpoint",
+      "self/checkpoint-cleanup"
+    ],
+    "batches": 38,
+    "combinedCleanupPerProfile": 9,
+    "runtimeRestorations": 0
+  }
+};
 export const snapshot={
- release:'RC.73',status:'BLOCKED',deploymentEnabled:false,version:'17.5.1.6',build:'0.0.25',
+ release:'RC.91',status:'BLOCKED',deploymentEnabled:false,version:'17.5.1.6',build:'0.0.25',
  quarantines:2,dispositions:0,acceptedBatches:96,currentRuntimeRestorations:0,
  failedAttempts:5,attempts:32,establishedSessionsVerified:false,
  profiles:[
@@ -31,6 +86,47 @@ function element(tag,text,style){
  return node;
 }
 
+async function recoveryStatus(node){
+ node.textContent='Checking the original controller records…';
+ try{
+  const response=await fetch('/local-recovery',{headers:{'X-Studio-Summary':'1'},cache:'no-store',signal:AbortSignal.timeout(6000)});
+  const {summary:r}=await response.json();
+  if(!response.ok||r?.pending!==2||r.quarantined!==2||![0,1].includes(r.dispositions))throw Error();
+  node.textContent='Checked '+new Date(r.at).toLocaleString()+'. The archive matches. '+
+   r.pending+' changes remain unresolved, including '+r.quarantined+' devices on hold. '+
+   (r.dispositions?'One record covers both incidents and awaits independent audit. ':'No incident decision is recorded. ')+
+   (r.busy?'The controller has a reservation. ':'')+
+   (r.drafts===2&&Number.isSafeInteger(r.preparedAt)&&r.preparedAt>0&&r.preparedAt<=r.at?
+    'Studio has two recovery drafts for future trials, prepared '+new Date(r.preparedAt).toLocaleString()+
+    '. They do not approve a change or clear either hold. ':'')+
+   'Studio cannot confirm that the earlier changes were undone. Offline checks remain available. No devices were contacted.';
+ }catch{
+  node.textContent='The controller records could not be checked. Reopen this report to retry. The recorded results below cannot confirm recovery.';
+ }
+}
+
+async function checkAccess(button,node){
+ button.disabled=true;
+ node.textContent='Checking both drafts and testing the Studio controller lock…';
+ try{
+  const response=await fetch('/local-recovery/check',{headers:{'X-Studio-Summary':'1'},cache:'no-store',signal:AbortSignal.timeout(6000)});
+  const {check:r}=await response.json();
+  if(response.ok&&r?.status==='BUSY'){
+   node.textContent='Another operation holds the Studio lock. Wait for it to finish, then retry.';
+   return;
+  }
+  if(!response.ok||r?.status!=='HOLD'||r.commandsMatched!==true||r.offlineReplay!==true||r.controllerLockTested!==true||
+   r.lockReleased!==true||r.independentApproval!==false||r.exclusiveWriterProven!==false||
+   r.rollbackVerified!==false||r.deploymentEnabled!==false||!Number.isSafeInteger(r.at))throw Error();
+  node.textContent='Checked '+new Date(r.at).toLocaleString()+'. Both drafts match the recorded VE dry runs. '+
+   'The offline engine verified the sample change and its inverse. It rejected the same inverse after a simulated priority change. '+
+   'Studio blocked a second controller session and released the lock. This does not lock other BIG-IP management paths. '+
+   'Both holds remain. No live rollback was attempted.';
+ }catch{
+  node.textContent='Studio could not confirm both drafts and the controller lock. Check the local recovery service and retry. No device changes were requested.';
+ }finally{button.disabled=false}
+}
+
 function render(dialog){
  const s=snapshot;
  const top=element('div',null,'rr-top');
@@ -43,10 +139,89 @@ function render(dialog){
  top.append(title,close);
  const body=element('div',null,'rr-body');
  const intro=element('div',null,'rr-hold');
- const label=element('strong','Production deployment blocked');
- const summary=element('p',s.release+' snapshot for TMOS '+s.version+' build '+s.build+'. This offline report shows recorded lab results. It does not check current device or controller state.');
+ const label=element('strong',document.documentElement.dataset.edition==='offline'?'Offline validation only':'Production deployment blocked');
+ const summary=element('p','You can plan and verify changes offline. Device writes remain disabled. '+s.release+
+  ' shows recorded results for TMOS '+s.version+' build '+s.build+'. This report does not contact either VE.');
  summary.id='readinessSummary';
  intro.append(label,summary);
+ const local=document.documentElement.dataset.localSummary==='yes';
+ if(local){
+  const state=element('p','');
+  state.setAttribute('role','status');
+  const test=element('button','Check recovery access');
+  test.type='button';
+  const result=element('p','');
+  result.setAttribute('role','status');
+  test.addEventListener('click',()=>checkAccess(test,result));
+  intro.append(element('h3','Local recovery check'),state,test,result);
+  recoveryStatus(state);
+ }
+ const results=element('section',null,'rr-results');
+ results.append(element('h3','VE comparison baseline'),
+  element('p','Recorded '+new Date(baselineObservedAt).toLocaleString()+'. Four paired inventory checks agreed. Studio can compare future observations with this baseline to detect drift.'),
+  element('p','The new baseline contains comparison data only. It cannot restore device configuration, prove recovery of the earlier changes or release either quarantine.'),
+  element('h3','Isolated recovery checks'),
+  element('p','24 December 2026 · Both backup copies booted and MCPD loaded their configurations. Both copies reported invalid licenses even though the readiness flag said yes.'),
+  element('p','The original VEs reported active module lists. Their license validity remains unconfirmed. The copies had no network connections. Traffic and committed rollback remain untested.'),
+  element('h3','RC.88 sandbox checks'),
+  element('p','On '+new Date(rollbackRecheckAt).toLocaleString()+', MCPD accepted 40 service and inverse dry runs per VE plus eight settings checks across the pair. All four invalid controls were rejected. Studio discarded the transactions. Live rollback remains unverified.'),
+  element('p','Recorded '+new Date(veReviewsAt).toLocaleString()+'. MCPD accepted 95 merge dry runs across both VEs, covering the 73 reviews and 22 distinct alternatives. Some declarations were repeated on different profiles.'),
+  element('p','Repeated '+new Date(veReviewRepeatAt).toLocaleString()+'. All 95 results matched the first run. Neither run committed changes or tested live rollback.'),
+  element('p','The offline engines agreed on 1,066 VE cases. Both passed 993 and flagged 73 for review. Both blocked all 1,066 invalid rollback attempts.'),
+  element('p','52 reviews included the original provisioning. The other 21 used a different module mix. Three LDAP cases used temporary values. See Qualification for the evidence on each case.'),
+  element('p','Recorded '+new Date(review88.recordedAt).toLocaleString()+'. Both VEs accepted 40 service batches each for IPv4 and IPv6, including pool changes, inverses and cleanup. ASM + LTM accepted '+review88.platformBatches+' additional platform batches.'),
+  element('p',review88.batches+' batches were validated and discarded. All '+review88.negativeControls+' invalid VLAN controls were rejected. The measured configuration matched before and after each trial.'),
+  element('p','A second run on '+new Date(repeat88).toLocaleString()+' reproduced all 92 outcomes and the same object visibility. Repeating a case adds no new coverage.'),
+  element('p','The original LTM and network scope matched on both VEs. '+review88.profiles.map(p=>p.modules.toUpperCase().replace(',',' + ')+
+   (p.reason==='RAW_MATCH'?' matched the full archived digest.':' differed only in software update status.')).join(' ')),
+  element('p','APM + LTM accepted six additional batches. URL filter and webtop checks included deletion. Both access profile creations passed separately. MCPD rejected both combined creation and deletion batches with error 01070295. Keep the inverse separate and verify it against the resulting state.'),
+  element('h4','Why 73 VE cases still need review'),
+  element('p','49 cases have a recorded live rollback. In 29, monitor timing, pool capacity or network masks could disrupt traffic. Another 18 leave WAF protection inactive or disabled. Two need a real LDAP bind.'),
+  element('p','Of the other 24, 17 lack readable objects with the original modules. Seven need prior platform settings, leave first-use state or repeat a setting already in effect. The archive excludes one hardware-only case from VE totals.'),
+  element('p','These checks do not prove a committed change can restore service. Both historical incidents remain on hold. See Qualification for the observed object listings.'));
+ if(run){
+  results.append(element('h3','Earlier MCPD validation on '+run.recordedAt.slice(0,10)+' UTC'));
+  const totals=element('div',null,'rr-totals');
+  for(const [count,caption] of [[run.uniqueInputs,'Distinct batches'],[run.batches,'Accepted checks'],[run.negativeControls,'Expected rejections']]){
+   const metric=element('div');
+   metric.append(element('strong',String(count)),element('span',caption));
+   totals.append(metric);
+  }
+  results.append(totals,element('p','Both VEs tested the same inputs. Some cleanup sequences repeat. MCPD discarded the transactions before commit.'),
+   element('p','Each run checked the same known VLAN error (01070061). The corrected batches used automatic tag allocation.'));
+ }
+ if(run?.editor){
+  results.append(element('h4','Offline editor checks'),
+   element('p','Both VEs accepted '+run.editor.acceptedPerProfile.length+' fixed batches each, covering the original nine editor operations. The fixtures include dependencies for existing objects.'),
+   element('p','The lab validated '+run.editor.combinedCleanupPerProfile+' combined cleanup batches per VE. Fixed VLAN tags need separate rollback. No live restoration was performed.'));
+ }
+ if(profileRun)results.append(element('h3','Additional TLS and interface checks'),
+   element('p','Both VEs accepted '+profileRun.acceptedPerProfile.length+' batches each with built-in SSL parents, a TLS listener, an untagged VLAN or a self IP. Both fixed-tag controls were rejected as expected. Validation only. No handshakes, traffic or live restores were tested.'));
+ results.append(element('h3','RC.82 configuration dry runs'),
+   element('p','Both VEs accepted 10 additional transaction batches each. In separate verify-merge runs, ASM/LTM accepted 27 declarations and APM/LTM accepted two. These checks did not execute a live rollback or test traffic.'));
+ if(review87){
+  results.append(element('h3','RC.87 validation on both sandbox VEs'),
+   element('p','Recorded '+new Date(review87.recordedAt).toLocaleString()+'. MCPD accepted '+review87.declarations+
+    ' declaration checks and '+review87.batches+' transaction batches. All '+review87.negativeControls+' invalid VLAN controls were rejected. Repeated checks are included.'),
+   element('p','Of 73 VE review cases, 52 had a matching module mix. The other 21 were checked on different profiles. Three used temporary credentials. No traffic or live rollback was tested. See Qualification for each case.'));
+ }
+ if(reviewRun){
+  const {review}=reviewRun;
+  results.append(element('h3','RC.86 appliance checks'),
+   element('p','Recorded '+new Date(reviewRun.recordedAt).toLocaleString()+' on TMOS '+reviewRun.version+' build '+reviewRun.build+'.'),
+   element('p','The two VEs accepted '+reviewRun.declarations+' declarations and '+reviewRun.batches+' transaction batches. The '+reviewRun.negativeControls+' invalid VLAN controls were rejected as expected.'),
+   element('p','In a separate run, ASM + LTM accepted '+review.accepted+' declarations covering 47 warnings and 22 distinct alternatives. '+review.differentProvisioning+' inputs previously included GTM in their lab environment. The new run covers ASM + LTM only.'),
+   element('p','MCPD can accept an inactive WAF policy or risky monitor setting. Studio keeps those warnings. No change was committed or rolled back.'));
+ }
+ const incidents=element('details');
+ incidents.append(element('summary','Why are both VEs quarantined?'),
+  element('h4','VE 1 · ASM + LTM'),
+  element('p','The controller stopped after commit. The supervisor observed service return to the original pool member. The journal had no pinned recovery signer or challenge, so it could not authenticate that recovery.'),
+  element('h4','VE 2 · APM + LTM'),
+  element('p','The restart check counted both pending incidents instead of checking the interrupted change. Cleanup restored the configuration before the service check ran. The temporary signing identities were lost. The restart check now uses the specific target and change.'),
+  element('p','The quarantine blocks writes on both devices because a change can affect a peer. Inspection and fixed validation-only checks remain available. A matching configuration today cannot establish past service continuity.'),
+  element('p','Recovery requires independent review of the original records and a separately controlled management lock. Recording an unverified retirement preserves the holds.'));
+ results.append(incidents);
  const profiles=element('div',null,'rr-profiles');
  s.profiles.forEach((profile,i)=>{
   const card=element('div',null,'rr-card');
@@ -61,9 +236,12 @@ function render(dialog){
  });
  const evidence=element('ul',null,'rr-evidence');
  for(const [name,detail] of [
-  ['Incident review',s.quarantines+' quarantines and '+s.dispositions+' signed dispositions were recorded in RC.65. Both require independent review.'],
-  ['Rollback',s.acceptedBatches+' cleanup batches passed MCPD validation in RC.72. The tests discarded all changes before commit. Runtime rollback remains unverified.'],
-  ['Failover',s.failedAttempts+' of '+s.attempts+' requests failed in RC.52. Both peers briefly reported active. Established connections were unverified.']
+  ['1. Recovery',s.quarantines+' quarantines and '+s.dispositions+' signed dispositions were recorded. Independent approval and a live recovery drill are outstanding.'],
+  ['2. Rollback',(run?run.cleanup:s.acceptedBatches)+' cleanup batches passed validation. Restoring an applied configuration and its traffic remains unproven.'],
+  ['3. Failover',s.failedAttempts+' of '+s.attempts+' requests failed in RC.52. The first five requests failed. The heartbeat gap was 9.5 seconds and the timeout was 3.1 seconds. Both peers briefly reported active. Established connections were unverified.'],
+  ['4. Modules',run?'The tests covered IPv4 and IPv6 HTTP and TLS services. These results do not qualify every object in the catalog.':'No current service run is attached.'],
+  ['5. Access and Git','Session revocation and Git drift checks were exercised locally. Customer identity and hosted branch protections require separate tests.'],
+  ['6. Release','No operation is approved for production. Independent execution and security reviews are still required.']
  ]){
   const item=element('li');
   item.append(element('strong',name),element('span',detail));
@@ -74,12 +252,13 @@ function render(dialog){
  const list=element('ol');
  for(const [id,name,action] of checks){
   const item=element('li');
-  item.append(element('strong',name),element('p',action));
-  if(id==='inventory')item.append(element('code','node scripts/release-readiness.mjs --journal "$JOURNAL"'));
+  item.append(element('strong',name),element('p',local&&id==='inventory'?
+   'Studio checks the original controller records each time you open this report. See Local recovery check above.':action));
+  if(!local&&id==='inventory')item.append(element('code','node scripts/release-readiness.mjs --journal "$JOURNAL"'));
   list.append(item);
  }
  details.append(list);
- body.append(intro,element('h3','Recorded lab inventory'),profiles,
+ body.append(intro,results,element('h3','Recorded lab inventory'),profiles,
   element('h3','Evidence behind the hold'),evidence,details);
  dialog.setAttribute('aria-labelledby',title.id);
  dialog.setAttribute('aria-describedby',summary.id);

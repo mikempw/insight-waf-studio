@@ -17,22 +17,23 @@ const receipt={...plan,scope,fullBaseline:plan.baseline,at:500,expires:120000,st
  unchanged:true,rollback:true,unresolved:0,rehearsed:true,validationOnly:true,
  reviewRequired:false,deploymentApproved:false};
 
-function setup(t,respond=()=>({})){
+function setup(t,respond=()=>({}),stall){
  let at=1000,edited=false;
  const clock=()=>at,journal=openJournal(':memory:',{clock:()=>Math.max(1000,at)});
  t.after(()=>journal.close());
  const inbox=createApprovalInbox({journal,clock}),calls=[];
- function reply(name,data){
+ function reply(name,data,signal){
   calls.push(name);
+  if(stall?.(name,signal))return stall.pending;
   return {...data,...respond(name,n=>{at+=n})};
  }
  const session=poolSession(plan,{
-  inspect:()=>reply('inspect',{running:edited?plan.expected:plan.baseline,profile:edited?plan.postProfile:plan.profile,
-   ready:true,active:true,settled:true,version:plan.version,build:plan.build,ha:plan.ha}),
-  probe:phase=>reply(phase,{status:'PASS',servicePlan:plan.servicePlan,required:16,passed:16,failedAttempts:0}),
-  apply(){edited=true;return reply('apply',{status:'CONFIRMED'})},
-  inverse(){edited=false;return reply('inverse',{status:'CONFIRMED'})}
- },{journal});
+  inspect:signal=>reply('inspect',{running:edited?plan.expected:plan.baseline,profile:edited?plan.postProfile:plan.profile,
+   ready:true,active:true,settled:true,version:plan.version,build:plan.build,ha:plan.ha},signal),
+  probe:(phase,signal)=>reply(phase,{status:'PASS',servicePlan:plan.servicePlan,required:16,passed:16,failedAttempts:0},signal),
+  apply(before,change,signal){edited=true;return reply('apply',{status:'CONFIRMED'},signal)},
+  inverse(before,change,signal){edited=false;return reply('inverse',{status:'CONFIRMED'},signal)}
+ },{journal,timeoutMs:stall?30:120000});
  function approve(){
   inbox.submit(author,plan,receipt);
   inbox.approve(reviewer,{scope});
@@ -83,4 +84,32 @@ test('approval expiry during a changed service check cannot prevent recovery',as
  const result=await rehearse(approve());
  assert.equal(result.deploymentEnabled,false);
  assert.deepEqual(calls.slice(-4),['inverse','inspect','restored','inspect']);
+});
+
+test('hung MCP calls never leave the journal waiting or race a late edit',async t=>{
+ for(const [phase,status,writes] of [
+  ['baseline','CANCELLED',[]],['inspect','CANCELLED',[]],
+  ['apply','QUARANTINED',['apply']],['changed','RECOVERED_FAILURE',['apply','inverse']],
+  ['inverse','QUARANTINED',['apply','inverse']],['restored','QUARANTINED',['apply','inverse']]
+ ]){
+  let release,aborted=false;
+  function stall(name,signal){
+   if(name!==phase)return false;
+   signal.addEventListener('abort',()=>{aborted=true});
+   return true;
+  }
+  stall.pending=new Promise(resolve=>{release=resolve});
+  const {approve,calls,journal}=setup(t,undefined,stall);
+  const result=await rehearse(approve());
+  assert.equal(result.status,status,phase);
+  assert.equal(aborted,true);
+  const history=journal.history(scope);
+  release({status:'CONFIRMED'});
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.deepEqual(journal.history(scope),history);
+  assert.deepEqual(calls.filter(x=>x==='apply'||x==='inverse'),writes);
+  if(phase==='apply'||phase==='inverse')assert.equal(calls.at(-1),phase);
+  if(phase==='changed')assert.deepEqual(calls.slice(-5),['inspect','inverse','inspect','restored','inspect']);
+  assert.equal(journal.pending().length,status==='QUARANTINED'?1:0);
+ }
 });

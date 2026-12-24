@@ -1,4 +1,12 @@
+import ve88 from './rc88-ve-live.json' with {type:'json'};
+import {attachReviews88} from './rc88-matrix.mjs';
+import recorded88 from './rc88-live.json' with {type:'json'};
+import {attach87} from './rc87-reviews.mjs';
+import recorded87 from './rc87-live.json' with {type:'json'};
 import {attachPlatform} from './rc47-evidence.mjs';
+import {visibilityControls} from './rc87-visibility.mjs';
+import {platformFollowups} from './rc88-platform.mjs';
+import {platformRemedies} from './rc87-platform.mjs';
 import {attachRecovery} from './rc46-evidence.mjs';
 import {checkpoint} from './qualification-checkpoint.mjs';
 import {teardown} from './qualification-recovery.mjs';
@@ -9,9 +17,10 @@ import {DatabaseSync} from 'node:sqlite';
 import {writeFileSync} from 'node:fs';
 import assert from 'node:assert/strict';
 import platformChecks from './rc40-platform.json' with {type:'json'};
-import controls from './rc31-operational.json' with {type:'json'};
-import {selectCases} from './ve-corpus.mjs';
-import {refresh,validateRecord} from './rc30-coverage.mjs';
+import {operationalCorrections} from './rc85-operational.mjs';
+import {reviewActions} from './rc85-review.mjs';
+import {asmCorrections} from './rc85-asm.mjs';
+import {refresh,replayBase,validateRecord} from './rc30-coverage.mjs';
 
 const veWorkflows={
  "rc32-ltm": "LTM",
@@ -60,7 +69,7 @@ export async function snapshot(){
      reasons.push({object:gap.object,message});
     }
    }
-   guidance.set(id,[...new Set(reasons.map(f=>[f.object,f.message,f.remediation].filter(Boolean).join(' · ')))]);
+   guidance.set(id,[...new Set(reasons.map(f=>[f.object,f.message,f.remediation].filter(Boolean).join(' \u00b7 ')))]);
   },(id,text)=>inputs.set(id,text));
   const worker={TextEncoder,TextDecoder,atob,postMessage:r=>worker.result=r};
   runInNewContext(readFileSync(new URL('../public/offline-worker.js',import.meta.url),'utf8'),worker);
@@ -69,7 +78,7 @@ export async function snapshot(){
    recovery.set(id,false);
    if(!undo)continue;
    worker.result=null;
-   await worker.onmessage({data:{mode:9,strict:true,base:'sys global-settings { hostname lab.example.invalid }\n',
+   await worker.onmessage({data:{mode:9,strict:true,base:replayBase(id),
     network:'',change,target:id.split('/')[0]+'\n'+undo}});
    const r=worker.result;
    assert.equal(r.status,'REVIEW',id);
@@ -121,30 +130,6 @@ export async function snapshot(){
    }
    assert.ok(remedies.length);
   }
-  validateRecord(controls,'operational');
-  const fixtures=selectCases('operational');
-  let linked=0;
-  for(const [index,row] of controls.rows.entries()){
-   assert.equal(row.status,'ACCEPTED');
-   const {version,build,provisioned}=controls;
-   const item=cases.get([version,build,provisioned.join(','),row.sha256].join('/'));
-   assert.equal(item.status,'ACCEPTED');
-   const text=fixtures[index].text;
-   const alternative=text.replace(/interval 0 timeout 16|interval 5 timeout 0/,'interval 5 timeout 16')
-     .replace(/min-active-members [0-9]+/,'min-active-members 2')
-     .replace(/(rate-limit-(?:src|dst)-mask) [0-9]+/,'$1 32');
-   if(alternative===text){
-    assert.equal(item.rollback,1);
-    continue;
-   }
-   const control=fixtures.findIndex(r=>r.text===alternative);
-   assert.ok(control>=0);
-   assert.equal(item.verdict,'REVIEW');
-   item.guidance.push('Recorded alternative · '+fixtures[control].module+' · rc31-operational #'+control+
-    ' · Accepted by verify-merge with offline rollback. Confirm the changed service behavior before use.');
-   linked++;
-  }
-  assert.equal(linked,29);
   validateRecord(platformChecks,'rc40-platform');
   const repeats=new Map(platformChecks.rows.map((r,i)=>{
    assert.equal(r.status,'ACCEPTED');
@@ -152,7 +137,9 @@ export async function snapshot(){
   }));
   const matched=new Set();
   for(const [id,item] of cases){
-   if(item.structural!==false||item.sources.every(s=>s[0]==='VCMP'))continue;
+   if(item.sources.every(s=>s[0]==='VCMP'))continue;
+   const standalone=item.verdict==='PASS' && /^(auth partition |cm device-group |sys application service )/.test(inputs.get(id));
+   if(item.structural!==false&&!standalone)continue;
    const index=repeats.get(id.split('/').at(-1));
    assert.ok(Number.isInteger(index),'Unclassified platform declaration '+id);
    const exact=item.modules===platformChecks.provisioned.join(',')&&item.version===platformChecks.version&&item.build===platformChecks.build;
@@ -163,7 +150,26 @@ export async function snapshot(){
   }
   assert.equal(matched.size,7);
   attachRecovery(cases,inputs);
+  await visibilityControls(cases,inputs,worker);
   attachPlatform(cases);
+  operationalCorrections(cases,inputs);
+  asmCorrections(cases,inputs);
+  await reviewActions(cases,inputs,worker);
+  await platformRemedies(cases,inputs,worker);
+  await platformFollowups(cases,inputs,worker);
+  assert.deepEqual(attach87(cases,inputs,recorded87),{rows:74,matching:53,templates:3,hardware:1});
+  await attachReviews88(cases,inputs,ve88);
+  const [asm,apm]=recorded88.settings.listings;
+  assert.deepEqual([asm.modules,apm.modules],['asm,ltm','apm,ltm']);
+  let applied=0;
+  for(const item of cases.values()){
+   if(!['credentials','visibility'].includes(item.reviewAction))continue;
+   const family=item.hiddenNamespace??'apm aaa ldap';
+   assert.ok(asm.namespaces[family]&&apm.namespaces[family]&&item.verdict==='REVIEW'&&item.rollback===0);
+   item.readback88={family,asm:asm.namespaces[family],apm:apm.namespaces[family]};
+   applied++;
+  }
+  assert.equal(applied,19);
   return {engine:report.engine,topics:report.topics,fields,rows:[...cases.values()]};
  }finally{db.close()}
 }

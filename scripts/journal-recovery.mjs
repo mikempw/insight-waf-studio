@@ -33,7 +33,7 @@ async function sha(path){
 }
 function inspect(db){
  db.exec('PRAGMA trusted_schema=OFF; PRAGMA query_only=ON; BEGIN');
- return inspectJournal(db);
+ return inspectJournal(db,{includeRecovery:true});
 }
 async function recover([mode,source,destination,expected,...extra]){
  check(process.platform==='linux'&&!extra.length&&

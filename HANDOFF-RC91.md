@@ -1,0 +1,102 @@
+# Insight BIG-IP Studio RC.91
+
+This is the second planned candidate. Live deployment remains disabled.
+
+[The service host](lib/pool-service-host.mjs) checks the same release decision as the controller before it opens any storage, stream or device capability. It requires a provisioned Linux service journal under a private directory. The trusted host supplies the expected filesystem device and inode independently. Missing, empty, replaced, hard-linked or accessible journals are refused. Identity checks cannot detect an in-place restore by a privileged party. Production still requires independent authority and a qualified device adapter enforcing exclusive writes.
+
+[Crash tests](test/pool-service-host.test.mjs) terminate a child MCP service at the simulated apply and inverse boundaries. Reopening the database keeps the affected target reserved. The tests do not alter an appliance. [RC.90](HANDOFF-RC90.md) introduced the server sequence. [RC.89](HANDOFF-RC89.md) covers reproducing the pinned verifier.
+
+On a non-root Linux controller with Node 24, run the following from the repository root.
+
+~~~sh
+node --test test/pool-*.test.mjs test/rc88-deployment*.test.mjs test/release-version.test.mjs
+node scripts/rc88-incidents.mjs check
+node scripts/release-readiness.mjs --journal "$JOURNAL"
+~~~
+
+The two diagnostics exit with code 1 for an inspected hold. The incident check belongs on the original controller. Never substitute an empty database. A test pass cannot release an incident.
+
+## One-click Studio check
+
+Open [Studio](http://localhost:8080) and choose **Release readiness** then **Check recovery access**. The connected local installation runs build `78ce47d`. It uses the current lab login. There is no extra account, approval prompt, configuration upload or external approval service for this check. The standalone offline distribution has no controller endpoint.
+
+Studio checks both original incident records, the two protected draft plans and the archive manifest. A separate process compares the planned pool operations against a fixed policy and the pinned RC.91 VE dry-run record. The local Rust engine exercises a sample change from priority 5 to 15 and back. It must also reject the old inverse when the starting priority is 7. No BIG-IP connection is made.
+
+The controller acquires the original journal lock, verifies a second attempt is refused, releases it and tests reacquisition. A busy result means another Studio operation owns the lock. Retry after that operation completes. An unavailable result can mean the records changed, a dependency is missing, or the check could not confirm the expected evidence. The result describes a completed test. It grants no reservation or approval.
+
+The pool MCP service now requires the original controller path, filesystem device and inode from trusted host storage in addition to the service journal identity. It takes the attended controller lock for the session and rechecks the original journal at authority checks. An empty, substituted or unresolved controller prevents dispatch. A Studio lock cannot stop writes from a BIG-IP console, a direct API client or another administrator.
+
+### Installed controller
+
+The WSL journal owner runs `local-summary.socket` and `studio-recovery.socket` as systemd user units. Their private sockets share the directory exposed read-only at `/run/studio-summary` in the connected container. The second socket launches [the fixed check](scripts/rc91-access-check.mjs) without arguments. The HTTP route is restricted to the local lab with local summaries enabled. It accepts no operation, path, target or credential. It reports only times and check results to the browser.
+
+Keep the controller's `lib` modules, the incident helpers in `test`, both RC.91 check scripts and `test/rc91-ve-priority.json` on the same revision as the web service. The [Rust review](scripts/rc91-offline-review.mjs) requires the pinned Linux executable under `offline/bin/linux-x86_64/bigip-offline` in the controller installation. A stale journal reader previously lacked the recovery fields. Updating the local controller dependencies together resolved this failure. Never replace the original journal when updating application code.
+
+Run the following in WSL as the original journal owner to check the installed services.
+
+~~~sh
+systemctl --user is-active local-summary.socket studio-recovery.socket
+cd "$HOME/.local/share/insight-summary"
+./node scripts/rc91-access-check.mjs
+curl -fsS -H 'X-Studio-Summary: 1' http://127.0.0.1:8080/local-recovery/check
+~~~
+
+The expected result for the current pair is `HOLD`. This check cannot recreate the lost historical signing evidence, issue an independent live approval or prove a committed rollback. The [qualification record](RC91-QUALIFICATION.md) lists the remaining release requirements.
+
+## Studio recovery plans
+
+Build 553d150 introduced the local draft summary. Open **Release readiness** to see the local draft count and time. The installed Studio controller is the source for the pair. The browser receives counts and timestamps only. No new approval host was deployed.
+
+The local journal owner prepared two prospective recovery plans. Studio stores both in `~/.local/state/insight-studio/rc91-recovery-plans.json` under the original WSL account, outside the repository. Each draft identifies the target by digest, binds its incident scope, profile, disk slot and recorded baseline, and describes the priority change, restoration, probes and failure handling. Neither draft is an executable approval. The historical incidents and missing historical plans remain unchanged.
+
+Run this command from the repository as the original Studio journal owner on Linux or WSL.
+
+~~~sh
+node scripts/rc91-recovery-plans.mjs check
+~~~
+
+Exit 1 means Studio inspected the drafts and the pair remains on hold. Exit 2 means the check could not complete. For first-time preparation only, the following command requires a completed paired baseline directory from the attended Studio reader and the matching retained archive capture report. It refuses to overwrite existing drafts.
+
+~~~sh
+node scripts/rc91-recovery-plans.mjs prepare "$BASELINE_DIR" "$ARCHIVE_REPORT"
+~~~
+
+The local summary service needs the matching versions of scripts/disposition-check.mjs, lib/controller-summary.mjs, lib/rc91-recovery-plans.mjs and lib/rc88-saved-config.mjs. A missing or unreadable plan must never suppress the historical incident counts. The summary checks the manifest reference only. Use the full [disk verification procedure](RC88-VM-BACKUP.md) for encrypted stream readback. Recheck appliance state before any future trial.
+
+A new pinned comparison matched on both original VEs. Both license queries returned module headings only. Both full encrypted disk streams passed separate readback. No appliance write, restore or production activation was performed. The live production path still lacks independent authorization, exclusive writer proof and a qualified device transaction backend. A local journal lock covers only cooperating Studio processes.
+
+The 553d150 Docker image passed health and file checks. Chrome confirmed both draft counts and both holds, plus the guided tasks on desktop and phone. The clean suite passed 1,187 tests with six privileged skips. The separate privileged run passed 16 tests including the six skips. Windows and WSL produced identical offline packages.
+
+## Earlier connected adapter build
+
+The preceding adapter build was e0dcf3a. Its previous b0ffa17 container and data volume were retained. The new container passed its Docker health check. The installed application and service files matched the source archive. Desktop and mobile Chrome passed generation, correction, downloads and five guided workflows.
+
+The [pool priority adapter](lib/pool-priority-adapter.mjs) supports the fixed QA pool member only. It binds the service to the exact change from 5 to 15 and its inverse to 5. The inspected member priority, full running digest and profile must agree. The WebAssembly test also models an intervening change to 7. Applying the old inverse in that case correctly fails rollback verification.
+
+The adapter requires a trusted host to supply an authenticated and fenced device channel. The channel must enforce the management epoch, expiry and full configuration preconditions during commit. A check followed by an unlocked TMSH write cannot supply that guarantee. Tests inject a simulated channel to check the service protocol. Neither the simulation nor the separate appliance dry runs exercise a committed change through this channel.
+
+Run the following on a clean Linux checkout with Node 24 and the existing pinned offline engine.
+
+~~~sh
+node --test --test-concurrency=2 test/*.test.mjs
+node --test test/pool-*.test.mjs test/rc91-pool-worker.test.mjs test/rc88-deployment*.test.mjs
+~~~
+
+At e0dcf3a the full run passed 1,182 tests with six privileged skips. All 16 tests in the separate privileged proxy and fence suites passed. The second command passed 106 focused tests without skips.
+
+The [latest paired qualification](RC91-QUALIFICATION.md#paired-mcpd-checks-completed-at-1350-utc-on-24-december-2026) records 88 accepted validation-only batches and four correctly rejected controls. The 107 focused tests including the new receipt check passed. Both incident holds remain. The original controller has a client request and key but no authenticated broker binding. The original service was torn down, so new receipts cannot recover missing historical proofs. The [incident procedure](RC88-INCIDENTS.md) requires a separate decision about the historical losses and an independently supervised recovery trial before re-entry.
+
+## Earlier RC.91 qualification results
+
+The preceding connected build was b0ffa17. RC.89 and its volume were retained separately. The installed assets and service modules matched the Git archive and the container passed its health check. The Windows and WSL standalone builds were identical. RC.91 standalone passed on temporary port 8082. The previous standalone process on 8081 was left alone.
+
+* [Paired MCPD receipt](test/rc91-ve-merge.json) on TMOS 17.5.1.6 build 0.0.25, 24 December 2026. The three suites passed 69 and 20 merges on ASM/LTM and six on APM/LTM. Both devices retained their running state. The 95 checks cover the 73 forward review cases and 22 alternatives. These are profile-specific tests. They do not establish acceptance of arbitrary configurations, live recovery or persistence.
+* The first invocation failed without a usable receipt. The 95-case runner omitted the additional pinned software update diagnosis used by the full validation runner. After aligning the two, the complete rerun matched all three earlier suite digests. The first invocation did not preserve enough information to attribute its failure conclusively. Both current profile comparisons reported software update status differences from history. All before and after comparisons still include the raw running state.
+* A fresh Git checkout passed 1,155 Node tests with six privileged skips using two test workers. The privileged suites passed 16 tests including those six under root. A separate check of the new receipt and version metadata passed eight tests. The first four-worker run missed TCP sample 57 in the synthetic dual-active scenario. The isolated test and full two-worker rerun passed unchanged. The cause of the missed sample remains unconfirmed. The root fixture also needed a traversable staging directory so the unprivileged child could import its module.
+* Chrome covered the connected and standalone generators, rejection and correction, downloads and five guided tasks on desktop and phone widths. The standalone sweep found 17 modeled entries, 62 held entries and one WAF handoff. The WAF builder, imports, exports and undo checks passed.
+
+## Release decision
+
+The original journal reported 16 rehearsals, two pending quarantined incidents, zero dispositions and two missing recovery plans. Both license observations returned module headings only. Exclusive management access remains unproven. No appliance writes were issued. The 73 rollback reviews remain open.
+
+The release check returned 12 blockers. Incident disposition, pending changes and historical drift require reconciliation. The remaining areas are recovery, continuity, rollback, adapter qualification, identities, fleet, Git, operations and security. Keep release 1.0 on hold until the evidence supports these claims. The independent service authority and atomic device adapter are outstanding dependencies. A version bump or a simulated crash test cannot establish their behavior.

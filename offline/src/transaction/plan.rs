@@ -250,6 +250,27 @@ fn can_reset(k: &str, before: &Obj) -> bool {
     };
     before.fields.contains_key(opposite)
 }
+pub(crate) fn return_only_rule(obj: &Obj, release: Option<[u32; 4]>) -> bool {
+    crate::asm_recovery::declaration(obj, release)
+        && obj.source == "candidate"
+        && obj.kind == "ltm rule"
+        && obj.return_only_rule
+}
+
+// A single unconditional action has no conditions, evaluation order or
+// alternate destinations to infer. Require an explicit, present pool.
+pub(crate) fn forwarding_policy(obj: &Obj, state: &Db, release: Option<[u32; 4]>) -> bool {
+    let Some([forward, select, pool, target]) =
+        crate::asm_recovery::single_action(obj, "forwarding", release)
+    else {
+        return false;
+    };
+    [forward, select, pool, target].iter().all(|t| t.group.is_none())
+        && (forward.word, select.word, pool.word) == ("forward", "select", "pool")
+        && checks::absolute(target.word)
+        && state.contains_key(&format!("ltm pool {}", target.word))
+}
+
 fn render(base: &Db, state: &Db, keys: &[String], release: Option<[u32;4]>) -> ResultText<String> {
     let mut commands = vec![];
     let mut length = 0;
@@ -257,7 +278,25 @@ fn render(base: &Db, state: &Db, keys: &[String], release: Option<[u32;4]>) -> R
         let old = base.get(key);
         let new = state.get(key);
         let obj = old.or(new).ok_or(UNSUPPORTED)?;
+        if let Some(change) = new.and_then(|o| o.platform_change) {
+            if keys.len() != 1 || old.is_none() || release != Some([17,5,1,6]) {
+                return Err(UNSUPPORTED);
+            }
+            return Ok(change.inverse().to_owned());
+        }
         let rank=match obj.kind.as_str(){
+            _ if old.is_none() && (crate::extra_recovery::supported(obj,state,release)
+                || crate::isolated_recovery::supported(obj,state,release))=>1,
+            _ if old.is_none() && crate::apm_recovery::supported(obj, state, release) =>
+                if obj.kind == "apm profile access" { 2 } else { 1 },
+            _ if old.is_none() && crate::firewall::supported(obj, state, release) =>
+                if obj.kind == "security firewall policy" { 2 } else { 1 },
+            kind if old.is_none() && crate::dns::supported(kind, release) =>
+                crate::dns::recovery_rank(obj, release).ok_or(UNSUPPORTED)?,
+            "ltm rule" if old.is_none() && return_only_rule(obj,release)=>2,
+            "asm policy" if old.is_none() && crate::asm_recovery::policy(obj,release)=>1,
+            "ltm policy" if old.is_none() && (crate::asm_recovery::binding(obj,state,release)
+                || forwarding_policy(obj,state,release))=>2,
             "ltm snatpool"=>2,"ltm snat-translation"=>1,
             "ltm persistence source-addr"|"ltm persistence cookie" if new.is_some()=>1,
             "ltm snat" if old.is_none()=>3,
@@ -284,17 +323,32 @@ fn render(base: &Db, state: &Db, keys: &[String], release: Option<[u32;4]>) -> R
             // The profile references existing built-ins. Only the profile is new.
             "ltm profile client-ssl" if old.is_none() && release==Some([17,5,1,6])
                 && !matches!(obj.name.as_str(),"/Common/clientssl"|"/Common/clientssl-insecure-compatible")
-                && obj.fields.len()==2
+                && (obj.fields.len()==2 || (obj.fields.len()==3
+                    && obj.fields.get("defaults-from").and_then(Field::val)==Some("/Common/clientssl")))
                 && obj.fields.get("cert").and_then(Field::val)==Some("/Common/default.crt")
                 && obj.fields.get("key").and_then(Field::val)==Some("/Common/default.key")=>1,
+            // Only newly created, ID-only non-default domains and simple IPv4
+            // routes. Remove routes before their self IPs, and domains last.
+            "net route-domain" if old.is_none() && release==Some([17,5,1,6])
+                && obj.name!="/Common/0" && obj.fields.len()==1
+                && obj.fields.get("id").and_then(Field::val)
+                    .and_then(|s|s.parse::<u16>().ok()).is_some_and(|id|id!=0)=>0,
+            "net route" if old.is_none() && release==Some([17,5,1,6])
+                && crate::extended::routes::fields_supported(obj)=>2,
             "net self" if old.is_none() && release==Some([17,5,1,6])
                 && obj.fields.get("allow-service").and_then(Field::val)==Some("none")
                 && obj.fields.keys().all(|k|matches!(*k,"address"|"vlan"|"allow-service"))=>1,
             "net vlan"=>0,"ltm node"=>1,"ltm pool"=>2,"ltm virtual"=>3,
+            "ltm profile http" if old.is_none() && crate::asm_recovery::declaration(obj,release)
+                && obj.name != "/Common/http"
+                && obj.fields.len()==2
+                && obj.fields.get("defaults-from").and_then(Field::val)==Some("/Common/http")
+                && obj.fields.get("insert-xforwarded-for").and_then(Field::val)==Some("enabled")=>1,
             "ltm profile http"|"ltm profile tcp" if old.is_some()&&new.is_some()=>1,
             _=>return Err("Rollback generation is unavailable for one or more changed object types. Supply your own rollback commands.")
         };
-        if !checks::absolute(&obj.name) || obj.repeated {
+        if !(checks::absolute(&obj.name) || obj.kind == "auth partition"
+            && crate::isolated_recovery::supported(obj,state,release)) || obj.repeated {
             return Err(UNSUPPORTED);
         }
         let (order, action) = match (old, new) {
@@ -344,12 +398,13 @@ fn render(base: &Db, state: &Db, keys: &[String], release: Option<[u32;4]>) -> R
         if length > SCRIPT_LIMIT || commands.len() >= COMMAND_LIMIT {
             return Err(LIMIT_MSG);
         }
-        commands.push((order, text))
+        // In the pool tier, remove newly created policies before their pools.
+        commands.push((order, obj.kind != "ltm policy", text))
     }
     // Recreate dependencies, restore references, then delete temporary objects.
     commands.sort();
     let mut script = String::with_capacity(length);
-    for (_, line) in commands {
+    for (_, _, line) in commands {
         script.push_str(&line);
         script.push('\n')
     }

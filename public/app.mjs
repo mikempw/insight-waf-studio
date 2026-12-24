@@ -45,8 +45,9 @@ function box(value,desc,onchange){
   b.onchange=()=>onchange(b.checked);
   return b;
 }
+const offlineEdition=document.documentElement.dataset.edition==='offline';
 let session='';
-try{session=sessionStorage.getItem('studio.session')||''}catch{}
+if(!offlineEdition)try{session=sessionStorage.getItem('studio.session')||''}catch{}
 function rememberSession(){
   try{
     if(session)sessionStorage.setItem('studio.session',session);
@@ -93,6 +94,7 @@ async function refresh(){
   versions();fleet();
 }
 function secured(fn){
+  if(offlineEdition)return msg('This action requires the connected edition. Use local files in Studio Offline.',true);
   if(!session){
     pending=fn;
     $('authError').textContent='';
@@ -221,7 +223,7 @@ function canReplace(){
 }
 function displayExport(raw,label){
     const parsed=ingest(raw);
-    resetFile();source=parsed;
+    resetFile();source={...parsed,raw};
     $('loaded').hidden=false;$('expandImport').disabled=false;$('download').disabled=false;
     $('importName').textContent=source.name;
     $('stats').textContent=source.format.toUpperCase()+' · '+source.fields.length+' editable values · '+label;
@@ -248,7 +250,10 @@ const browserDevices=devices({$,el,api,download,revisions,updating:()=>state?.pr
   work.open(raw,label,raw,false,false,connection);
   msg('Opened a local copy from '+label+'. Edits do not change BIG-IP.');
 }});
-click('expandImport',()=>work.open(source.output(),$('importName').textContent));
+click('expandImport',()=>{
+  const candidate=source.output();
+  work.open(candidate,$('importName').textContent,source.raw,true,candidate!==source.raw);
+});
 function resetFile(){
   source=null;$('loaded').hidden=true;$('expandImport').disabled=true;$('download').disabled=true;
   for(const id of ['properties','switches','changes','importName','stats'])$(id).replaceChildren();

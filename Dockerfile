@@ -15,6 +15,7 @@ COPY package.json package-lock.json ./
 RUN npm ci --omit=dev --ignore-scripts --no-audit --no-fund && npm cache clean --force
 COPY lab-client.mjs lab-mcp.mjs trusted.mjs revisions.mjs inactive.mjs compatibility.mjs vulnerabilities.mjs initialize.mjs access.mjs audit.mjs server.mjs fleet.mjs lab.mjs connections.mjs sandbox.mjs ./
 COPY lib/ ./lib/
+COPY scripts/journal-recovery.mjs scripts/rc88-local-recovery.mjs ./scripts/
 COPY public/ ./public/
 COPY replay/examples/live.config.json ./replay/examples/live.config.json
 ENV BIND=0.0.0.0 STUDIO_DATA=/data

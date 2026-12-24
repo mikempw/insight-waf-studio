@@ -1,3 +1,6 @@
+import reviews87 from './rc87-inputs.json' with {type:'json'};
+import {cases86} from './rc86-cases.mjs';
+import {mergeExamples} from '../public/merge-examples.mjs';
 import {platform as matrixplatform,platformPin} from './rc40-platform.mjs';
 import {apm38 as matrixapm38,apm38Pin} from './rc38-apm.mjs';
 import {cross as matrixcross,crossPin} from './rc36-cross.mjs';
@@ -20,7 +23,7 @@ import {repairCases,repairDigest} from './ltm-repairs.mjs';
 import {serviceCases,serviceDigest,variantCases,variantDigest,webCases,webDigest} from './ltm-service.mjs';
 import {createHash} from 'node:crypto';
 import {readFileSync} from 'node:fs';
-import {spawnSync} from 'node:child_process';
+import {execFile,spawnSync} from 'node:child_process';
 
 import {dnsMatrix,dnsMatrixPin} from './rc30-dns-services.mjs';
 import {combined,combinedPin} from './rc30-combined-services.mjs';
@@ -46,6 +49,7 @@ const dnsPins={
 };
 const usesApm=selection=>selection==='rc38-apm'||selection==='access'||selection==='apm-controls';
 const provisioned=key=>{
+ if(/^rc88-full-apm-([0-6]|variants|followup)$/.test(key)||key==='rc88-cross-apm'||key==='rc82-apm'||key==='rc87-apm'||key==='rc88-predict-apm')return ['apm','ltm'];
  if(key==='rc41-mixed')return ['apm','asm','ltm'];
  if(key==='rc41-link')return ['asm','lc','ltm'];
  if(needsAfm(key))return ['afm','asm','gtm','ltm'];
@@ -67,7 +71,96 @@ export function dnsFixtures(){
  return Object.keys(dnsPins).flatMap(selectCases);
 }
 
+const fullKey=key=>typeof key==='string'&&/^rc88-full-(asm|apm)-([0-6]|variants|followup)$/.test(key);
+let complete;
+export async function prepareFull(){
+ if(complete)return;
+ const {refresh}=await import('./rc30-coverage.mjs');
+ const {DatabaseSync}=await import('node:sqlite');
+ const db=new DatabaseSync(':memory:'),map=new Map();
+ try{
+  await refresh(db,null,(id,text)=>{
+   if(!/^vcmp /m.test(text))map.set(id.split('/')[3],text);
+  });
+ }finally{db.close()}
+ if(map.size!==1353||digest(JSON.stringify([...map]))!=='9c8763850ca29c51f4d28f6d8aea69d87600b6c52fdb64b708da42cd90745c58')
+  throw Error('Unreviewed full scope');
+ complete=Object.freeze([...map].map(([sha256,text],index)=>{
+  if(digest(text)!==sha256||/['\r\0]|\bvcmp\b/i.test(text))throw Error('Unsupported fixture');
+  return Object.freeze({text,sha256,index,module:'full/'+index});
+ }));
+}
+
+// Fixed object renames for predictions on inputs outside the exact archive.
+// Do not expose a caller-supplied declaration, prefix or fixture selector.
+const variantIndices=[0,4,5,9,13,53,77,101,187,191,209,253,267,268,269,288,296,297,298,299,300,319,320,354,355,357,358,362,368,384,452,455,509,521,522,523,524,540,541,542,550,552,553,562,565,566,569,571,572,579,580,582,586,589,601,604,605,609,610,611,657,665,693,696,697,706,713,730,774,776,787,796,800,804,805,806,832,895,923,924,925,1032,1036,1044,1048,1049,1053,1054,1055,1057,1063,1069,1087,1103,1104,1109,1115,1116,1117,1123];
+const corrections=[203,265,295,353,367,383,622,624,549,561,564,773,775,585,695,779,731,739,603,543,709,781,790,801,922,1029,1,3];
+function variants(followup){
+ const inputs=followup?[...variantIndices,...corrections]:variantIndices;
+ const rows=inputs.map((index,i)=>{
+  const prefix=followup&&i<variantIndices.length?'shopwest':'vx';
+  const text=complete[index].text.replaceAll('/Common/qa_','/Common/'+prefix+'_');
+  if(text===complete[index].text||/['\r\0@]|password|credential|ldap|secret/i.test(text))throw Error('Unexpected variant');
+  return Object.freeze({index,text,sha256:digest(text),module:(followup?'followup/':'variant/')+index});
+ });
+ const pin=followup?'dfab635fa17915f7a2f3990e0023b7039a173a27b7170e918557da73c27914fd':
+  '4232231ad3707cea8479219a7c0d5e3745b7da17f9e17d6767f7bfed9692993e';
+ if(digest(JSON.stringify(rows))!==pin)
+  throw Error('Variant fixture mismatch');
+ return rows;
+}
+
 export function selectCases(ltm){
+ if(fullKey(ltm)){
+  if(!complete)throw Error('Missing full scope');
+  if(ltm.endsWith('-variants')||ltm.endsWith('-followup'))return variants(ltm.endsWith('-followup'));
+  const start=Number(ltm.at(-1))*194;
+  return complete.slice(start,start+194);
+ }
+ if(ltm==='rc88-cross-asm'||ltm==='rc88-cross-apm'){
+  const rows=['rc86-asm','rc88-ve','rc88-predict-asm'].flatMap(k=>selectCases(k));
+  if(digest(JSON.stringify(rows))!=='5a936eaba5fa1ff1ecf4be39610f2401f019ccb2f83c7586a10c9c06b2a2ee0e'||
+     rows.some(r=>digest(r.text)!==r.sha256||/['\r\0]|\bvcmp\b/i.test(r.text)))throw Error('Cross-profile fixture mismatch');
+  return rows;
+ }
+ if(ltm==='rc88-predict-asm'||ltm==='rc88-predict-apm'){
+  const bad=selectCases(true),fixed=selectCases('repairs');
+  // Two rejected configurations share the same corrected HTTPS declaration.
+  const rows=[bad[15],fixed[1],bad[16],fixed[0],bad[64],bad[74],fixed[16],bad[84],fixed[19],bad[87],fixed[20]];
+  if(digest(JSON.stringify(rows))!=='0d23ed001353bc04d4e8dab3c1b9f52ea1cc5662ee5c10ecb640e45f80d00f0e')
+   throw Error('Review RC88 LTM predictions');
+  return rows;
+ }
+ if(ltm==='rc88-ve'){
+  const rows=selectCases('rc87-asm').filter(r=>!r.text.startsWith('vcmp '));
+  if(digest(JSON.stringify(rows))!=='d31073742c4ae18424b5f99aa7faea9316160449771e04d0ef69b1c4a62b8bb0')
+   throw Error('Review RC88 VE inputs');
+  return rows;
+ }
+ if(ltm==='rc87-asm'||ltm==='rc87-apm'){
+  if(digest(JSON.stringify(reviews87))!=='71f13526e9f683d494ab0e4a71dc213293b1f99a0d02ffb33cdeaa034b8751cc')
+   throw Error('Review RC87 held declarations');
+  return reviews87.filter(r=>ltm==='rc87-asm'||r.text.startsWith('apm ')).map(({text,sha256,sources},index)=>{
+   if(digest(text)!==sha256||/['\r\0]/.test(text))throw Error('Unrecognized declaration');
+   const match=sources.some(s=>s.modules===provisioned(ltm).join(','));
+   // This stable label is the input family, not the profile-specific
+   // source reference. rc87-reviews resolves those by digest and modules.
+   return {module:(match?'matching87/':'context87/')+sources[0].source,index,text,sha256};
+  });
+ }
+ if(ltm==='rc86-asm'){
+  const rows=cases86();
+  if(digest(JSON.stringify(rows))!=='00432cb6da8f1456f3e511e081f7bba3337bea4991509a7ac43e7fee3a462d91')
+    throw Error('Review RC86 ASM/LTM inputs');
+  return rows;
+ }
+ if(ltm==='rc82-asm'||ltm==='rc82-apm'){
+  if(digest(JSON.stringify(mergeExamples))!=='374d446b815dcd99b3c6a132e394689d5601a10f093e32e66fe230b939a71d38')throw Error('Review RC82 inputs');
+  return mergeExamples.filter(r=>r.modules===provisioned(ltm).join(',')).map(({text,sha256,tasks},index)=>{
+   if(text.includes("'")||digest(text)!==sha256)throw Error('Invalid fixed declaration');
+   return {module:tasks[0],index,text,sha256};
+  });
+ }
  if(!ltm)return cases;
  if(ltm==='rc41-primary'||ltm==='rc41-mixed'||ltm==='rc41-link'){
    const link=ltm==='rc41-link',mixed=ltm==='rc41-mixed';
@@ -244,7 +337,11 @@ export function parseCorpus(transcript,ltm=false){
    const match=/^([a-f0-9]{64}) (0 (?:ACCEPTED|MONITOR_WARNING|APM_LOG_WARNING)|1 (?:INPUT_REJECTED|SYNTAX_REJECTED|MCPD_REJECTED [a-f0-9]{8})|[0-9]{1,3} INCONCLUSIVE)$/.exec(lines[i]);
    if(!match||match[1]!==sha256)throw Error('Invalid observation');
    const [rc,status,id]=match[2].split(' ');
-   if(status==='APM_LOG_WARNING'&&(ltm!=='access'||!module.startsWith('apm/absent-log/')))throw Error('Unexpected APM warning');
+   if(status==='MONITOR_WARNING'&&fullKey(ltm)&&
+     ((ltm.endsWith('-variants')||ltm.endsWith('-followup'))?index!==550:![44,45].some(n=>selectCases(true)[n].sha256===sha256)))throw Error('Unexpected monitor warning');
+   if(Number(rc)>255)throw Error('Invalid exit');
+   if(status==='APM_LOG_WARNING'&&fullKey(ltm)&&!selectCases('access').some(r=>r.sha256===sha256&&r.module.startsWith('apm/absent-log/')))throw Error('Unexpected access warning');
+   if(status==='APM_LOG_WARNING'&&!fullKey(ltm)&&(ltm!=='access'||!module.startsWith('apm/absent-log/')))throw Error('Unexpected APM warning');
    const hash=text.includes('@EPHEMERAL@')?{templateSha256:sha256}:{sha256};
    return {module,index,...hash,exit:Number(rc),status,codes:id?[id]:[]};
  });
@@ -252,11 +349,17 @@ export function parseCorpus(transcript,ltm=false){
    mode:'verify-merge',provisioned:provisioned(ltm),rows};
 }
 
-export function recheck(args,ltm=false){
+export function recheck(args,ltm=false,binding){
+ const predict=fullKey(ltm)||ltm==='rc88-cross-asm'||ltm==='rc88-cross-apm'||ltm==='rc88-predict-asm'||ltm==='rc88-predict-apm';
+ if(predict&&!binding)throw Error('Missing prediction binding');
+ if(binding!==undefined&&(!predict&&!['rc86-asm','rc88-ve','rc87-apm'].includes(ltm)||
+  binding.modules!==provisioned(ltm).join(',')||args.at(-1)!=='root@'+binding.host||
+  !/^17\.5\.1\.6 0\.0\.25 nominal Standalone( [0-9a-f]{64}){3}$/.test(binding.snapshot)))throw Error('Invalid binding');
  const cases=selectCases(ltm);
  const probe=readFileSync(new URL('../offline/src/probe.sh',import.meta.url),'utf8').replaceAll('\r\n','\n');
  const input=probe.replace("export LC_ALL=C","")+`
 before=$(snapshot) || exit 71
+${binding?"[[ $before == '"+binding.snapshot+"' ]] || exit 88":''}
 [[ "$before" == '17.5.1.6 0.0.25 nominal Standalone '* ]] || exit 72
 levels=$(tmsh -q list sys provision level | awk '$1=="sys" && $2=="provision"{k=$3} $1=="level" && $2!="none"{print k,$2}' | sort) || exit 73
 [[ "$levels" == $'${provisioned(ltm).map(name=>name+' nominal').join('\\n')}' ]] || exit 74
@@ -301,7 +404,23 @@ check_case() {
  printf '%s %s %s\\n' "$1" "$rc" "$result"
 }
 `+cases.map(c=>"check_case "+c.sha256+" '"+c.text+"'").join('\n')+'\necho UNCHANGED\n';
- const r=spawnSync('/usr/bin/ssh',[...args,'bash -s'],{input,encoding:'utf8',timeout:ltm==='virtual-https'?900000:360000,maxBuffer:32768,stdio:['pipe','pipe','inherit']});
+ if(fullKey(ltm)){
+  return new Promise((resolve,reject)=>{
+   const child=execFile('/usr/bin/ssh',[...args,'bash -s'],{encoding:'utf8',timeout:900000,maxBuffer:65536},
+    (error,stdout)=>{
+     const rows=stdout.trimEnd().split('\n').filter(line=>/^[a-f0-9]{64} /.test(line));
+     const count=Math.min(rows.length,cases.length);
+     if(error)return reject(Error('SSH_'+(Number.isInteger(error.code)?error.code:'OTHER')+'_'+count));
+     try{resolve(parseCorpus(stdout,ltm))}catch{
+      const bad=rows.findIndex((line,i)=>!line.startsWith(cases[i]?.sha256+' ')||
+       !/^[a-f0-9]{64} (0 (ACCEPTED|MONITOR_WARNING|APM_LOG_WARNING)|1 (INPUT_REJECTED|SYNTAX_REJECTED|MCPD_REJECTED [a-f0-9]{8})|[0-9]{1,3} INCONCLUSIVE)$/.test(line));
+      reject(Error('PARSE_'+count+'_'+(bad<0?'ORDER':bad)));
+     }
+    });
+   child.stdin.on('error',()=>{});child.stdin.end(input);
+  });
+ }
+ const r=spawnSync('/usr/bin/ssh',[...args,'bash -s'],{input,encoding:'utf8',timeout:binding?900000:ltm==='virtual-https'?900000:360000,maxBuffer:32768,stdio:['pipe','pipe','inherit']});
  if(r.status!==0)throw Error('Capture failed');
  return parseCorpus(r.stdout,ltm);
 }

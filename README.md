@@ -1,15 +1,53 @@
-# Insight BIG-IP Studio RC.73
+# Insight BIG-IP Studio RC.91
+
+[Download RC.91](https://github.com/mikempw/insight-waf-studio/releases/tag/v1.0.0-rc.91) for the offline editor or the local Docker evaluation. See the [qualification record](RC91-QUALIFICATION.md#post-publication-ve-check) for the latest paired VE results and limits.
+
+[RC.91 release notes and handoff](HANDOFF-RC91.md) cover the connected and standalone builds. The [RC.91 MCPD rerun](test/rc91-ve-merge.json) matched the 95 RC.88 validation-only merges. Live deployment remains disabled.
+
+[Connected deployment](RC88-LIVE-DEPLOYMENT.md) is the current development focus. The first scoped LTM pool protocol has synthetic tests. Live writes remain disabled pending independent qualification.
+
+[Studio Offline](STUDIO-OFFLINE.md) packages the editor and verifier in one Node.js 24 file. It runs on [port 8081](http://127.0.0.1:8081/) without device or controller APIs. The connected application retains its independent recovery holds.
+
+[Native Rust validation and paired VE results](RC88-NATIVE.md) cover 3,162 fresh forward checks and 633 offline recovery checks.
+
+[RC.88 offline review results](RC88-REVIEW-RECHECK.md) cover 887 paired observations, 73 recovery entries and 3,262 fresh validation-only checks.
+
+[First run on both VEs](RC88-VE-CHECKS.md) cover 2,706 configuration merges and 324 TMSH checks.
+
+[Generate and check a configuration offline](RC88-OFFLINE.md) without an appliance export. See the paired MCPD results, the recorded acceptance and rejection audit, and what remains open for rollback.
+
+[Standalone journal recovery](RC88-LOCAL-RECOVERY.md) runs locally on Linux or WSL. Open **Qualification > Journal recovery** for instructions. [Enterprise approvals](RC88-ADMIN.md) use a separate optional service. Existing incident locks remain in force.
+
+[RC.88 results and handoff](HANDOFF-RC88.md) describes the validation-only checks on both BIG-IP VEs, how to repeat them and the limits on recovery. Deployment remains disabled.
+
+Open **Qualification** and choose **Show VE reviews** for the 73 Virtual Edition cases that still require review. Hardware is outside the release scope. Choose the matching scenario for guidance or load a lab example. Editing a declaration requires fresh checks of its baseline, changes and inverse. The lab result applies only to the recorded inputs.
+
+[RC.82 results and handoff](HANDOFF-RC82.md) covers configuration merge dry runs, VE evidence, WAF comparisons and current limitations. [RC.81 handoff](HANDOFF-RC81.md) describes the preceding installation.
+
+To compare configuration state, open **Change verification** and select **Configuration merge (.conf)**. Choose the original configuration and paste or upload proposed objects. A merge preserves omitted objects. Review the state differences, findings and rollback. Use **TMSH transaction** for explicit deletions. A local check can flag incompatibilities but cannot prove a safe cutover.
+
+In **Configure a BIG-IP**, open the module catalog. Choose **SSL profiles** to create a client or server profile using its built-in parent. Choose **Network → Interface** to create an automatically tagged VLAN on one untagged data port. Confirm that the port is free on your target. These forms do not import private keys or change devices.
+
+Use **Try a lab-tested batch** in Change verification to replay a recorded example. A single command may need other objects to exist first. When available, **How the lab tested this command** shows those setup commands. A different command or target still requires its own verification.
 
 ## Choose a task
 
 Select **Start guided setup** to plan a TCP service with optional client TLS, create a VLAN and self IP, switch a virtual server's pool, replace a pool monitor or change a node connection limit. Short names use /Common. An application creates one node, a single-member pool and a virtual server. Confirm routing, redundancy and monitoring separately. Network setup leaves the VLAN unassigned to interfaces and sets port lockdown to Allow None.
 
-Review the generated objects and select **Verify against a configuration** to load a local bigip.conf. The wizard keeps its generated batch read-only and excludes unrelated WAF drafts. Return to the plan to review rollback. Simulation approval never deploys changes.
+Select **Verify offline** to check supported commands immediately. Studio builds temporary objects for dependencies, runs the exact batch in the bundled Rust model and checks the reverse change. Review the assumed starting configuration and any warnings. **Finish offline check** closes the wizard without deploying anything.
+
+For a rollback tied to a real configuration, expand **Optional configuration file for rollback**, choose the original bigip.conf and verify again. Studio checks this file in the browser. Only a successful replay against that file can produce its downloadable rollback. The rule check alone cannot confirm the device's current objects or authorize deployment.
+
+To learn the flow without a device export, select **Try a sample change** on the first screen. Use **Review change**, **Verify offline**, **Approval** and **Approve simulation** to see the sample node change and its rollback. A simulation does not deploy anything. Use **Clear plan** before entering real data.
 
 Select **Customize in advanced mode** to edit the generated objects, add modules, plan targets or configure Git. Plan-only tasks remain blocked. Closing the wizard retains entries in the current page until cleared or reloaded. Keep WAF policy creation, comparison and testing in the **WAF policies** section.
 
 
-[RC.73 drift diagnosis](RC73.md) compares raw appliance state with the incident archive and checks resolver presence. This inspection cannot release a hold.
+[RC.77 local qualification](RC77.md) covers transaction evidence, session revocation, HA traffic and the remaining production holds. The local app stays in preview mode.
+
+[RC.76 approval provider](RC76.md) and [RC.75 broker](RC75.md) have been exercised with disposable identities. No live custodians were enrolled.
+
+[RC.74 log comparison](RC74.md) and [RC.73 drift diagnosis](RC73.md) compares raw appliance state with the incident archive and checks resolver presence. This inspection cannot release a hold.
 
 [RC.72 rollback checks](RC72.md) compare intermediate service states and both cleanup orders. The wizard and trusted comparison reject conflicting recovery evidence. Live recovery remains blocked.
 

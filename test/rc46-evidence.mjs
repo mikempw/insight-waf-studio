@@ -14,8 +14,13 @@ export function attachRecovery(cases,inputs,rows=observations,missing=rows===obs
   assert.equal(item.version,'17.5.1.6');
   assert.equal(item.build,'0.0.25');
   assert.equal(item.status,'ACCEPTED');
-  assert.equal(item.verdict,'REVIEW');
-  assert.equal(item.rollback,0);
+  if(item.verdict==='PASS'){
+   assert.equal(method,'live','A modeled promotion requires a recorded live recovery');
+   assert.equal(item.rollback,1);
+  }else{
+   assert.equal(item.verdict,'REVIEW');
+   assert.equal(item.rollback,0);
+  }
   assert.equal(item.checkpoint?.prefixes,objects);
   assert.ok(Number.isSafeInteger(objects)&&objects>0);
   const singleton=singletons.has(inputs.get(id).trim());

@@ -28,7 +28,15 @@ for(const [module,,...tasks] of [...catalog,['dos','Discovered','Configuration c
    assert.ok(queries.includes("check_read "+module+" '"));
    assert.ok(observed.lines.some(line=>line.startsWith('read '+module+' ')));
    for(const task of tasks){
-     const entry=task==='Self IP'?{module,task,object:'/Common/qa_local',value:'/Common/qa_isolated',address:'198.18.77.1/29'}:
+     const entry=task==='VLAN'?{module,task,object:'/Common/qa_vlan',value:'1500'}:
+       task==='TLS profile'?{module,task,object:'/Common/test',value:'/Common/clientssl'}:
+       task==='Certificate reference'?{module,task,object:'/Common/qa_ssl_file',value:'/Common/default.crt'}:
+       task==='Route domain'?{module,task,object:'/Common/qa_rd',value:'82'}:
+       task==='Static route'?{module,task,object:'/Common/qa_route',value:'203.0.113.0/24',address:'198.51.100.1'}:
+       task==='Interface'?{module,task,object:'/Common/qa_edge',value:'1.1'}:
+       task==='Client SSL profile'?{module,task,object:'/Common/qa_tls',value:'/Common/clientssl'}:
+       task==='Server SSL profile'?{module,task,object:'/Common/qa_tls',value:'/Common/serverssl'}:
+       task==='Self IP'?{module,task,object:'/Common/qa_local',value:'/Common/qa_isolated',address:'198.18.77.1/29'}:
        plan.changes.find(c=>c.module===module&&c.task===task);
      const adapter=contract(module,task);
      assert.equal(adapter.apply,false);
@@ -36,7 +44,7 @@ for(const [module,,...tasks] of [...catalog,['dos','Discovered','Configuration c
        assert.deepEqual(adapter.modelTargets,['17.5.1.6']);
        assert.deepEqual(prepare([entry],levels).holds,[]);
        assert.throws(()=>prepare([{...entry,object:'/Common/n; quit'}],levels));
-       const disabled=new Map(levels).set(module==='ssl'?'ltm':module,'none');
+       const disabled=new Map(levels).set(['ssl','sys-file'].includes(module)?'ltm':module,'none');
        assert.ok(prepare([entry],disabled).holds.length);
      }else{
        assert.deepEqual(adapter.modelTargets,[]);

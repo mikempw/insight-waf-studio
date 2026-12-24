@@ -9,9 +9,10 @@ root = Path(__file__).resolve().parents[1]
 fixtures = json.loads(subprocess.check_output(["node", "--input-type=module", "-e", """
 import {resumeCases,checkpointCases} from './test/rc72-resume.mjs';
 import {inverses} from './test/rc70-inverse.mjs';
+import {checkedEditorCases} from './test/rc80-editor.mjs';
 import {services} from './test/rc63-services.mjs';
 import {dualUndo} from './test/rc29-network.mjs';
-console.log(JSON.stringify({rows:services().concat(inverses(),resumeCases(),checkpointCases()),cleanup:dualUndo.join('\\n')+'\\n'}))
+console.log(JSON.stringify({rows:services().concat(inverses(),resumeCases(),checkpointCases(),checkedEditorCases()),cleanup:dualUndo.join('\\n')+'\\n'}))
 """], cwd=root))
 
 def route(r):
@@ -30,7 +31,7 @@ with sync_playwright() as pw:
     page.route("**/*", route)
     page.goto("http://localhost/")
     print(page.evaluate(r"""async ({rows,cleanup})=>{
-      const {generatedRecovery}=await import('/rollback-evidence.mjs');
+      const {generatedRecovery,boundRecovery}=await import('/rollback-evidence.mjs');
       const worker=new Worker('/worker.js');
       let reviewed=0,empty=0;
       try{
@@ -49,13 +50,15 @@ with sync_playwright() as pw:
               throw Error(id+'/'+stage+' cleanup misclassified');
             empty++;
           }else{
+            const base='#TMSH-VERSION: 17.5.1.6\nsys global-settings { hostname lab.example.invalid }\n';
+            if(!await boundRecovery(r,base,commands.join('\n'))||await boundRecovery(r,base,commands.join('\n')+' '))throw Error(id+'/'+stage+' byte binding failed');
             if(!generatedRecovery(r)||r.generated_rollback.script!==(undo?undo.join('\n')+'\n':cleanup)||
              !r.generated_rollback.matches_baseline||(undo?!['REVIEW','READY_FOR_REVIEW'].includes(r.change_report.decision):r.change_report.decision!=='REVIEW'))
               throw Error(id+'/'+stage+' recovery mismatch');
             reviewed++;
           }
         }
-        if(reviewed!==44||empty!==44)throw Error('Incomplete replay');
+        if(reviewed!==54||empty!==53)throw Error('Incomplete replay');
         return {reviewed,empty,nativeVerified:false};
       }finally{worker.terminate()}
     }""", fixtures))

@@ -1,0 +1,96 @@
+import {readFileSync,mkdtempSync,writeFileSync,rmSync} from 'node:fs';
+import {spawnSync} from 'node:child_process';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {runInNewContext} from 'node:vm';
+import {createHash} from 'node:crypto';
+import {inputs,workerBytes} from './rc88-cross-trial.mjs';
+import {compilePair,renderPair} from '../scripts/rc88-cross-index.mjs';
+import {reviewOptions} from '../public/rc88-review-editor.mjs';
+import {recordedMerge,modeledBaseline} from '../public/merge-generator.mjs';
+import {pairedLookup,pairedHistory} from '../public/rc88-paired.mjs';
+import {decision} from '../scripts/rc88-ve-parity.mjs';
+import pair from './rc88-cross-live.json' with {type:'json'};
+import snapshot from '../public/rc88-paired-data.mjs';
+
+const sha=s=>createHash('sha256').update(s).digest('hex');
+const cases=inputs();
+const original=await reviewOptions();
+test('all 73 review bindings appear in both attended runs with distinct profile metadata',async()=>{
+ assert.equal(pair.evidence,'98aed011f7c95bac5b2bea64f385d78c4e75995f0592c21e980a77316785a862');
+ assert.equal(pair.finished,1798063439256);
+ assert.deepEqual(snapshot,await compilePair(pair));
+ for(const profile of snapshot.summary){
+  assert.deepEqual([profile.accepted,profile.rejected,profile.unknown,profile.originals,profile.originalsAccepted],[94,6,0,67,67]);
+ }
+ assert.deepEqual(pair.predictions.map(rows=>['PASS','FAIL','REVIEW'].map(s=>rows.filter(r=>r===s).length)),[[27,6,67],[31,6,63]]);
+ assert.equal(renderPair(snapshot),readFileSync('public/rc88-paired-data.mjs','utf8').replaceAll('\r\n','\n'));
+ assert.equal(original.length,73);
+ assert.equal(new Set(original.map(o=>o.hash)).size,67);
+ assert.equal(original.filter(o=>o.template).length,3);
+ let matching=0;
+ for(const {row,hash,template} of original){
+  const history=pairedHistory(hash,row);
+  assert.equal(history.results.length,2);
+  assert.ok(history.results.every(r=>r.template===template));
+  assert.deepEqual(history.results.map(r=>r.modules),['asm,ltm','apm,ltm']);
+  matching+=history.results.filter(r=>r.originalProfile).length;
+  assert.equal(pairedHistory(hash,{...row,build:'0.0.0'}),null);
+ }
+ assert.equal(matching,52);
+ assert.deepEqual(snapshot.unsafe,[]);
+ assert.deepEqual(snapshot.conflicts,[]);
+});
+test('the verifier binds results to proposals and profiles and never promotes a rejection or template',async()=>{
+ const ctx={TextDecoder,TextEncoder,atob,postMessage:r=>ctx.result=r};
+ runInNewContext(workerBytes(),ctx);
+ for(const [i,{modules}] of pair.profiles.entries()){
+  const base=modeledBaseline(modules);
+  for(const [j,{text:change,sha256}] of cases.entries()){
+   const query={modules,baselineSha256:sha(base),proposalSha256:sha256,version:pair.version,build:pair.build};
+   const ref=pairedLookup(query);
+   assert.equal(ref.native,pair.reports[i][j][1]);
+   assert.equal(ref.strict,pair.predictions[i][j]);
+   assert.equal(pairedLookup({...query,proposalSha256:sha(change+' ')}),null);
+   assert.equal(pairedLookup({...query,baselineSha256:sha(base+' ')}),null);
+   await ctx.onmessage({data:{mode:1,base,change,strict:true,network:'',target:pair.version}});
+   const shown=await recordedMerge(base,change,modules,pair.version,ctx.result);
+   assert.equal(shown.eligible,false);
+   if(ref.template){
+    assert.ok(!shown.match&&shown.blocked);
+    continue;
+   }
+   assert.equal(shown.comparison.decision,ref.decision);
+   assert.equal(shown.match,ref.exact);
+   if(ref.decision!=='ACCEPTED'||ref.strict!=='PASS'||ctx.result.change_report.decision==='BLOCK')assert.equal(shown.blocked,true);
+  }
+ }
+});
+
+test('Rust and WASM agree on all 200 input and profile combinations before consulting lab evidence',
+ {skip:process.platform!=='linux'||process.arch!=='x64'},async()=>{
+ const ctx={TextDecoder,TextEncoder,atob,postMessage:r=>ctx.result=r};
+ runInNewContext(workerBytes(),ctx);
+ const dir=mkdtempSync(join(tmpdir(),'studio-rc88-pair-'));
+ try{
+  const bin=readFileSync('offline/bin/linux-x86_64/bigip-offline');
+  assert.equal(sha(bin),pair.engine);
+  writeFileSync(join(dir,'offline'),bin,{mode:0o500});
+  for(const [i,{modules}] of pair.profiles.entries()){
+   const base=modeledBaseline(modules);
+   writeFileSync(join(dir,'base'),base);
+   for(const [j,{text:change}] of cases.entries()){
+    writeFileSync(join(dir,'proposal'),change);
+    const cli=spawnSync(join(dir,'offline'),['merge','base','proposal','--strict','--target',pair.version],
+     {cwd:dir,env:{},encoding:'utf8',timeout:10000,maxBuffer:4194304});
+    const tx=JSON.parse(cli.stdout);
+    await ctx.onmessage({data:{mode:1,base,change,network:'',strict:true,target:pair.version}});
+    assert.equal(tx.status,pair.predictions[i][j]);
+    assert.equal(cli.status,{PASS:0,FAIL:1,REVIEW:2}[tx.status]);
+    assert.deepEqual(decision(tx),decision(structuredClone(ctx.result)));
+   }
+  }
+ }finally{rmSync(dir,{recursive:true,force:true})}
+});

@@ -32,7 +32,47 @@ function run(args=[],status=1,base=root){
 
 test('release report separates historical outages, fixture recovery and validation-only evidence',()=>{
   const {evidence,historical,journal,blockers}=run();
-  assert.equal(evidence.length,15);
+  assert.equal(evidence.length,33);
+  assert.equal(historical.rc88baseline.stateMatched,true);
+  assert.equal(historical.rc88baseline.historicalBaselineMatched,false);
+  assert.equal(historical.rc88baseline.quarantines,2);
+  for(const key of ['exclusiveWriterProven','reentryAuthorized','historicalRecoveryVerified','serviceRecoveryVerified','rollbackVerified','deploymentEnabled'])
+   assert.equal(historical.rc88baseline[key],false);
+  assert.equal(historical.rc88ve.batches,95);
+  assert.equal(historical.rc88ve.reentryAuthorized,false);
+  assert.equal(historical.rc88access.batches,6);
+  assert.equal(historical.rc88repeat.batches,88);
+  assert.equal(historical.rc88.batches,88);
+  assert.equal(historical.rc88.negativeControls,4);
+  assert.equal(historical.rc88.quarantines,2);
+  for(const flag of ['deploymentEnabled','rollbackVerified','historicalRecoveryVerified','reentryAuthorized','serviceRecoveryVerified','exclusiveWriterProven'])
+   assert.equal(historical.rc88[flag],false);
+  assert.equal(historical.rc87.declarations,125);
+  assert.equal(historical.rc87.batches,20);
+  assert.equal(historical.rc87.negativeControls,4);
+  assert.equal(historical.rc87.quarantines,2);
+  for(const flag of ['deploymentEnabled','rollbackVerified','historicalRecoveryVerified','reentryAuthorized'])
+   assert.equal(historical.rc87[flag],false);
+  assert.equal(historical.rc86.review.accepted,69);
+  assert.equal(historical.rc86.review.differentProvisioning,32);
+  assert.equal(historical.rc86.review.reentryAuthorized,false);
+  assert.equal(historical.rc86.review.historicalRecoveryVerified,false);
+  assert.equal(historical.rc86.batches,20);
+  assert.equal(historical.rc86.deploymentEnabled,false);
+  assert.equal(historical.rc86.rollbackVerified,false);
+  assert.equal(historical.rc82.batches,20);
+  assert.equal(historical.rc82.merge.length,29);
+  assert.equal(historical.rc81.batches,20);
+  assert.equal(historical.rc81.rollbackVerified,false);
+  assert.equal(historical.rc80.validationOnly,true);
+  assert.equal(historical.rc80.editor.batches,38);
+  assert.equal(historical.rc80.editor.runtimeRestorations,0);
+  assert.equal(historical.rc80.rollbackVerified,false);
+  assert.equal(historical.rc80.deploymentEnabled,false);
+  assert.equal(historical.rc77.validationOnly,true);
+  assert.equal(historical.rc77.batches,176);
+  assert.equal(historical.rc77.rollbackVerified,false);
+  assert.equal(historical.rc77.deploymentEnabled,false);
   assert.equal(historical.rc74.status,'HOLD');
   assert.deepEqual(historical.rc74.profiles.map(p=>[p.updateLog.sources,p.updateLog.matchingLines]),[[14,1],[14,3]]);
   assert.equal(historical.rc73.status,'HOLD');
@@ -129,7 +169,7 @@ test('a changed observation and missing reports cannot masquerade as evidence',t
   writeFileSync(join(base,file),readFileSync(join(root,file),'utf8').replace('XXXXX','BBBBB'));
   const report=run([],2,base);
   assert.deepEqual(report.historical,{});
-  assert.equal(report.errors.length,15);
+  assert.equal(report.errors.length,33);
 });
 
 test('controller incidents are visible even without a pending rehearsal',t=>{
@@ -169,5 +209,35 @@ test('malformed authority data cannot reach inspection or dispatch',async t=>{
    assert.equal(called,false);
   }
   assert.deepEqual(readFileSync(path),before);
+ }
+});
+
+import {veReleaseEvidence} from '../lib/ve-release-evidence.mjs';
+import priority from './rc91-ve-priority.json' with {type:'json'};
+test('RC.91 distinguishes repeated validation from restoration and refuses inconsistent evidence',()=>{
+ const {historical,veEvidence,blockers}=run();
+ assert.deepEqual(veEvidence,{lastRecordedAt:priority.recordedAt,lastBaselineAt:'2026-12-24T14:55:17.285Z',
+  validationOnly:true,acceptedExecutions:643,
+  expectedRejections:18,mergeChecksPerRun:95,mergeRuns:3,offlineReplayed:993,offlineReview:73,
+  invalidInverseBlocked:1066,committedRestorationsProven:0,deploymentEnabled:false});
+ assert.equal(blockers.filter(b=>b.basis==='qualification_required').length,9);
+ for(const mutate of [
+  x=>x.rc91baseline.stateMatched=false,x=>x.rc91baseline.historicalBaselineMatched=true,
+  x=>x.rc91baseline.evidence=x.rc91merge.evidence,x=>x.rc91baseline.started=x.rc91priority.platform.finished,
+  x=>x.rc91priority.pair.suites.reverse(),x=>x.rc91priority.platform.report.accepted.reverse(),
+  x=>x.rc91merge.suites.reverse(),x=>x.rc91merge.evidence=x.rc88ve.evidence,
+  x=>x.rc91merge.profiles[1].reason='RAW_MATCH',x=>x.rc91priority.batches++,
+  x=>x.rc91priority.pair.started=x.rc91merge.finished,x=>x.rc91priority.pair.batches--,
+  x=>x.rc91priority.platform.report.accepted.pop(),x=>x.rc91priority.platform.report.rollbackVerified=true,
+  x=>x.rc91priority.pair.historicalBaselineMatched=true,x=>x.rc91priority.platform.unchanged=false,
+  x=>x.rc88rollback.rollbackVerified=true,x=>x.rc88rollback.serviceBatches--,
+  x=>x.rc88rollback.recordedAt=x.rc88veRepeat.recordedAt,
+  x=>x.rc88baselineRepeat.archived=false,x=>x.rc88veRepeat.started=x.rc88ve.started,
+  x=>x.rc88veRepeat.evidence=x.rc88ve.evidence,x=>x.rc88veRepeat.suites.reverse(),
+  x=>x.rc88parity.review--,x=>x.rc88parity.freshDeviceEvidence=true,x=>x.rc88veRepeat.rollbackVerified=true
+ ]){
+  const row=structuredClone(historical);
+  mutate(row);
+  assert.throws(()=>veReleaseEvidence(row));
  }
 });

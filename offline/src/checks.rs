@@ -204,6 +204,7 @@ pub fn check(state: &Db, changed: &Set<String>, removed: &Set<String>, all: bool
     let mut addresses = Map::new();
     crate::provisioning::check(state, changed, all, &mut r);
     crate::listeners::check(&mut r, state, changed, all);
+    crate::apm_recovery::check(&mut r, state, changed, removed, all, release);
     crate::dns::check(&mut r, state, changed, removed, all, release);
     for (k, o) in state {
         for prefix in ["ltm profile", "ltm monitor", "ltm persistence"] {
@@ -258,7 +259,11 @@ pub fn check(state: &Db, changed: &Set<String>, removed: &Set<String>, all: bool
             };
         }
         if !(virtual_ || pool || node) {
-            if crate::extended::structured(&o.kind) || o.kind == "ltm rule" || crate::dns::supported(&o.kind, release) {
+            if o.platform_change.is_some() || crate::extended::structured(&o.kind) || o.kind == "ltm rule" || crate::dns::supported(&o.kind, release)
+                || crate::firewall::supported(o, state, release)
+                || crate::extra_recovery::supported(o, state, release)
+                || crate::isolated_recovery::supported(o, state, release)
+                || crate::apm_recovery::supported(o, state, release) {
                 continue;
             }
             if active {
@@ -491,6 +496,9 @@ pub fn check(state: &Db, changed: &Set<String>, removed: &Set<String>, all: bool
                     if edited && virtual_ && release == Some([17, 5, 1, 6]) && absolute(v) =>
                 {
                     if state.contains_key(&format!("security firewall policy {v}")) {
+                        if crate::firewall::attachment(o, v, state, release) {
+                            continue;
+                        }
                         issue!(f, "AFM_ATTACHMENT_REVIEW", "The AFM policy is present. Verify listener attachment, rule ordering and enforcement on the target.", false)
                     } else {
                         issue!(f, "AFM_POLICY_REFERENCE", "The referenced AFM policy is absent from this export. Include the policy or check the partition. Missing listener references returned 01070712 on TMOS 17.5.1.6.", false)
@@ -508,7 +516,9 @@ pub fn check(state: &Db, changed: &Set<String>, removed: &Set<String>, all: bool
                         items.len() == 1 && items[0].word == r#""/Common/Log illegal requests""#
                     });
                     if builtin {
-                        issue!(f, "ASM_LOG_REVIEW", "Check the built-in illegal-request log profile and log delivery on the target.", false)
+                        if !crate::asm_recovery::builtin_log(o, state, release) {
+                            issue!(f, "ASM_LOG_REVIEW", "Check the built-in illegal-request log profile and log delivery on the target.", false)
+                        }
                     } else {
                         issue!(f, "ASM_LOG_REFERENCE", "Verify the security log profile path and partition. A missing profile produced 01020036 on TMOS 17.5.1.6. The lab control used /Common/Log illegal requests.", false)
                     }
@@ -795,14 +805,14 @@ pub fn check(state: &Db, changed: &Set<String>, removed: &Set<String>, all: bool
                 if let Some(x) = lookup.get(&refkey) {
                     refkey = x.to_string()
                 }
-                if kind == "ltm profile" && !stock(kind, name) && !state.contains_key(&refkey) {
+                if kind == "ltm profile" {
                     let access = format!("apm profile access {name}");
-                    if state.contains_key(&access) {
-                        if active {
-                            r.issue(k,f.source,line,"ACCESS_PROFILE_REVIEW","Access profile found. Verify its policy, logging and provisioning on the target.",false);
-                        }
-                        refkey = access;
-                    } else if removed.contains(&access) {
+                    let ambiguous = stock(kind, name) || state.contains_key(&refkey);
+                    if state.contains_key(&access) && (active || changed.contains(&access))
+                        && (ambiguous || !crate::apm_listener::supported(o, name, state, release)) {
+                        r.issue(k,f.source,line,"ACCESS_PROFILE_REVIEW","Access profile found. Verify its policy, logging, name conflicts and provisioning on the target.",false);
+                    }
+                    if !ambiguous && (state.contains_key(&access) || removed.contains(&access)) {
                         refkey = access;
                     }
                 }
@@ -826,7 +836,9 @@ pub fn check(state: &Db, changed: &Set<String>, removed: &Set<String>, all: bool
                     && match (key, kind, name) {
                         ("profiles", "ltm profile", "/Common/dns")
                             if matches!(val(o,"ip-protocol"), Some("udp" | "tcp")) => {
-                                issue!(f, "DNS_SCOPE", "Confirm DNS provisioning and verify listener behavior and recovery on a trusted appliance.", false);
+                                if !crate::dns::listener_supported(o, release) {
+                                    issue!(f, "DNS_SCOPE", "Confirm DNS provisioning and verify listener behavior and recovery on a trusted appliance.", false);
+                                }
                                 true
                             }
                         ("persist", "ltm persistence", "/Common/ssl") => true,

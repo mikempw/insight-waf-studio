@@ -5,6 +5,10 @@ use crate::{
 };
 use std::collections::BTreeSet;
 
+#[path = "dns_recovery.rs"]
+mod recovery;
+pub(crate) use recovery::{deletable, listener_supported, recovery_rank};
+
 fn typed(kind: &str, prefix: &str) -> bool {
     matches!(
         kind.strip_prefix(prefix),
@@ -27,6 +31,23 @@ pub(super) fn supported(kind: &str, release: Option<[u32; 4]>) -> bool {
             ))
 }
 
+fn nominal(state: &Db, key: &str) -> bool {
+    state.get(key).is_some_and(|o| {
+        o.source != "candidate"
+            && o.fields.get("<body>").is_some_and(
+                |f| matches!(f.args.as_slice(), [k,v] if k.word=="level" && v.word=="nominal"),
+            )
+    })
+}
+
+// RC.46 live recovery also covered datacenter and link declarations with
+// Link Controller alone. It does not grant access to other GTM objects.
+fn available(state: &Db, kind: &str) -> bool {
+    !kind.starts_with("gtm ")
+        || nominal(state, "sys provision gtm")
+        || (matches!(kind, "gtm datacenter" | "gtm link") && nominal(state, "sys provision lc"))
+}
+
 pub(super) fn check(
     result: &mut Results,
     state: &Db,
@@ -35,7 +56,34 @@ pub(super) fn check(
     all: bool,
     release: Option<[u32; 4]>,
 ) {
+    // Profile and monitor namespaces span protocol-specific object types.
+    // Ambiguous lookups cannot prove which object would be removed.
+    let mut names = BTreeSet::new();
+    let mut collisions = BTreeSet::new();
+    for o in state.values() {
+        for prefix in ["ltm profile ", "gtm monitor "] {
+            if o.kind.starts_with(prefix) && !names.insert((prefix, o.name.as_str())) {
+                collisions.insert((prefix, o.name.as_str()));
+            }
+        }
+    }
     for (key, obj) in state {
+        if obj.kind == "ltm virtual"
+            && release == Some([17, 5, 1, 6])
+            && (all || changed.contains(key))
+        {
+            if let Some(profiles) = obj.fields.get("profiles").and_then(Field::list) {
+                for (token, _) in pairs(profiles) {
+                    if let Some(profile) = state.get(&format!("ltm profile dns {}", token.word)) {
+                        if recovery_rank(profile, release).is_none()
+                            || !recovery::custom_listener(obj, profile)
+                        {
+                            result.issue(key,obj.source,obj.line,"DNS_SCOPE","Use a TCP or UDP listener on port 53 with the matching transport profile and a simple DNS profile.",false)
+                        }
+                    }
+                }
+            }
+        }
         if !supported(&obj.kind, release) {
             continue;
         }
@@ -45,7 +93,25 @@ pub(super) fn check(
                 r.issue(key, obj.source, obj.line, code, why, false)
             }
         };
-        note(result,"DNS_SCOPE","DNS checks cover selected fields and dependencies only. Verify GTM provisioning, monitor behavior and rollback on a trusted appliance.");
+        if ["ltm profile ", "gtm monitor "].iter().any(|prefix| {
+            obj.kind.starts_with(prefix) && collisions.contains(&(*prefix, obj.name.as_str()))
+        }) {
+            note(
+                result,
+                "DNS_NAME",
+                "Choose a distinct name for each profile or monitor in its namespace.",
+            );
+        }
+        if recovery_rank(obj, release).is_none() {
+            note(result,"DNS_SCOPE","DNS checks cover selected fields and dependencies only. Verify GTM provisioning, monitor behavior and rollback on a trusted appliance.");
+        } else if !available(state, &obj.kind) {
+            let why = if matches!(obj.kind.as_str(), "gtm datacenter" | "gtm link") {
+                "Include the original sys provision stanza showing nominal GTM or Link Controller provisioning before verifying recovery."
+            } else {
+                "Include the original sys provision gtm stanza showing nominal provisioning. A merge alone cannot prove that GTM objects can be read or removed."
+            };
+            note(result, "DNS_SCOPE", why);
+        }
         if !absolute(&obj.name) {
             note(
                 result,
@@ -76,6 +142,14 @@ pub(super) fn check(
                 return;
             }
             let target = format!("{kind} {name}");
+            if (kind.starts_with("gtm pool ") || kind == "gtm datacenter")
+                && !state.get(&target).is_some_and(|other| {
+                    recovery_rank(other, release).is_some()
+                        && (other.source != obj.source || other.line < obj.line)
+                })
+            {
+                note(r,"DNS_DEPENDENCY","Include a modeled prerequisite of the same type and partition before its consumer.");
+            }
             if removed.contains(&target) && !state.contains_key(&target) {
                 r.issue(key,obj.source,obj.line,"REMOVED_DEPENDENCY","Restore the referenced DNS prerequisite or update its consumer before deleting it.",false);
             }

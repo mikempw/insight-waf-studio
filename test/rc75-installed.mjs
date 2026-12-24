@@ -15,10 +15,12 @@ assert.equal(process.versions.node.split('.')[0],'24');
 const pin=name=>createHash('sha256').update(new X509Certificate(readFileSync(name+'.crt')).raw).digest('hex');
 const transport=generateKeyPairSync('ed25519');
 const key=(pair=generateKeyPairSync('ed25519'))=>pair.publicKey.export({type:'spki',format:'der'}).toString('base64');
+const full=process.env.RC76_PROVIDER==='1'?await import('./rc76-installed.mjs'):null;
 const inventory='a'.repeat(64),journalDigest='b'.repeat(64);
 const pair=[['1'.repeat(64),'2'.repeat(64)],['3'.repeat(64),'4'.repeat(64)]];
 const coordinator=generateKeyPairSync('ed25519');
 const policy={inventory,journalDigest,pair,observer:key(),reviewer:key(),disposition:key(),broker:key(transport),coordinator:key(coordinator)};
+if(full)Object.assign(policy,full.pins);
 const dir='/run/credentials-fixture',config='/etc/insight-studio';
 mkdirSync(dir,{mode:0o700});
 mkdirSync('/run/insight-studio');
@@ -34,7 +36,19 @@ for(const [file,data] of Object.entries({
  writeFileSync(dir+'/'+file,data,{mode:0o400});
  chownSync(dir+'/'+file,2001,2001);
 }
-writeFileSync(config+'/disposition.json',JSON.stringify(policy),{mode:0o644});
+const {assemble}=await import('./scripts/rc88-enrollment.mjs');
+const {publishFirstPolicy}=await import('./scripts/rc88-install-policy.mjs');
+const {inventory:inv,journalDigest:journal,pair:ordered,...roles}=policy;
+const binding={inventory:inv,journalDigest:journal,pair:ordered};
+const request={schema:1,purpose:'controller-enrollment',csrSha256:'c'.repeat(64),binding};
+const records={csrSha256:request.csrSha256,binding:structuredClone(binding),roles};
+const bytes=assemble({request,records},digest(request),digest(records));
+assert.equal(bytes.toString(),JSON.stringify(policy));
+assert.throws(()=>publishFirstPolicy(bytes,'f'.repeat(64)));
+assert.ok(!existsSync(config+'/disposition.json'));
+publishFirstPolicy(bytes,digest(policy));
+assert.throws(()=>publishFirstPolicy(bytes,digest(policy)));
+assert.deepEqual(readFileSync(config+'/disposition.json'),bytes);
 for(const [file,data] of Object.entries({
  'proxy-ca.pem':readFileSync('localhost.crt'),'proxy-key.pem':readFileSync('controller.test.key'),
  'proxy-cert.pem':readFileSync('controller.test.crt'),
@@ -42,7 +56,7 @@ for(const [file,data] of Object.entries({
 }))writeFileSync(config+'/'+file,data,{mode:0o600});
 const endpoint='/run/insight-approvals/provider.sock';
 mkdirSync('/run/insight-approvals');
-const provider=createServer(socket=>{
+const provider=full?await full.start(policy,coordinator):createServer(socket=>{
  let text='';
  socket.on('data',chunk=>{
   text+=chunk;
@@ -58,10 +72,12 @@ const provider=createServer(socket=>{
   socket.end(JSON.stringify({body,nonce,at,signature}));
  });
 });
+if(!full){
 provider.listen(endpoint);
 await once(provider,'listening');
 chownSync(endpoint,0,2001);
 chmodSync(endpoint,0o660);
+}
 const authority=spawn(process.execPath,['scripts/authority-service.mjs'],{uid:2001,gid:2001,env:{CREDENTIALS_DIRECTORY:dir},stdio:'inherit'});
 const relay=spawn(process.execPath,['scripts/authority-proxy.mjs'],{stdio:'inherit'});
 try{
@@ -82,10 +98,11 @@ try{
  assert.equal(permitted.status,0,permitted.stderr);
  assert.equal(permitted.stdout.trim(),'BOUND');
  assert.equal((await caller(2004)).status,1);
+ if(full)await full.exercise();
  provider.close();
- await once(provider,'close');
+ if(!full)await once(provider,'close');
  assert.equal((await caller(2003)).status,1);
  assert.throws(()=>installedBroker().exchange('preflight',{inventory,journalDigest,pair:pair.toReversed()}));
- assert.equal(existsSync('/var/lib/insight-authority/retirement.json'),false);
+ assert.equal(existsSync('/var/lib/insight-authority/retirement.json'),!!full);
  console.log('Isolated service preflight passed. Unauthorized user and mismatched pair denied.');
 }finally{if(provider.listening)provider.close();relay.kill();authority.kill()}

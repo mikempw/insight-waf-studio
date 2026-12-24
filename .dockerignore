@@ -33,3 +33,7 @@
 
 !lib/
 !lib/*.mjs
+!scripts/
+scripts/**
+!scripts/journal-recovery.mjs
+!scripts/rc88-local-recovery.mjs

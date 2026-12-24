@@ -1,0 +1,724 @@
+{
+  "recordedAt": "2026-12-23T16:26:50.603Z",
+  "version": "17.5.1.6",
+  "build": "0.0.25",
+  "profiles": [
+    "asm,ltm",
+    "apm,ltm"
+  ],
+  "validationOnly": true,
+  "suites": [
+    "385dbfd1dc6ce3ada2d7200dd8d530a393fe8007eeef17e8bda7b41196dd46bc",
+    "fb3ffaa2204d74b6939d93ed07ce67422b91d8603d251e440c743220db7f7ed5"
+  ],
+  "batches": 20,
+  "negativeControls": 4,
+  "merge": [
+    {
+      "sha256": "4e2bc396dfc90045ed86dffa79e730b07dd5d401e735c05bb47b8d284bcaea24",
+      "modules": "asm,ltm",
+      "tasks": [
+        "ltm/iRule",
+        "irules/Rule reference"
+      ]
+    },
+    {
+      "sha256": "b03d5829c09a8e54e7471a5697d0fa5dc2b60f32b4b19aa3579eac9c9f57065c",
+      "modules": "asm,ltm",
+      "tasks": [
+        "irules/Rule attachment"
+      ]
+    },
+    {
+      "sha256": "2577199a885e6a212acce1b36b64c9a4df90e3497242ad371dd8181e8be39b98",
+      "modules": "asm,ltm",
+      "tasks": [
+        "ltm/TLS profile"
+      ]
+    },
+    {
+      "sha256": "157d056a870f5268d92b0df862d9f2f98083a9ce004c3382a9e13f4c1bb95440",
+      "modules": "asm,ltm",
+      "tasks": [
+        "net/VLAN"
+      ]
+    },
+    {
+      "sha256": "ee2a69de7f345ab8771bf1764ee3788f33533608593d325bfa0eaed6a5cb7283",
+      "modules": "asm,ltm",
+      "tasks": [
+        "asm/Policy attachment"
+      ]
+    },
+    {
+      "sha256": "b5d2b70a8212a373d473a79e779731fe0fa7f9678eeca260ca8d5f5e96d09f01",
+      "modules": "asm,ltm",
+      "tasks": [
+        "sys/NTP"
+      ]
+    },
+    {
+      "sha256": "cc677d2da25ecee6b808e1495f765e26c6682f42cd6b2ab4f1bf6eb391eab9f5",
+      "modules": "asm,ltm",
+      "tasks": [
+        "cm/Device group"
+      ]
+    },
+    {
+      "sha256": "32dd118ad07291cad1ffba8d1992e71a431834782c60aa97b314710eedc43d49",
+      "modules": "asm,ltm",
+      "tasks": [
+        "auth/Partition"
+      ]
+    },
+    {
+      "sha256": "9eb1da1d60166e3494c4f4b1999730775f5895437042708c06f0d823b9e957de",
+      "modules": "asm,ltm",
+      "tasks": [
+        "app/Application service"
+      ]
+    },
+    {
+      "sha256": "56f5158d204e7c74dbbd7816a6cb9b37a9e9b5d583efe80b99aea7c001f31634",
+      "modules": "asm,ltm",
+      "tasks": [
+        "security/Logging profile"
+      ]
+    },
+    {
+      "sha256": "5d75e37bc8b1e2076567d36bd0284351d5b13b44950295500fe4282b65148712",
+      "modules": "asm,ltm",
+      "tasks": [
+        "sys-file/Certificate reference"
+      ]
+    },
+    {
+      "sha256": "ae77b3f82a3b59045070a72b01414dd821374de8581c9aa28364efbf4edec28e",
+      "modules": "asm,ltm",
+      "tasks": [
+        "afm/Firewall policy"
+      ]
+    },
+    {
+      "sha256": "cd2b39d8bc13a3852f9992483d3a7770ef8ddd722f4f396691d6764f8473f98b",
+      "modules": "asm,ltm",
+      "tasks": [
+        "afm/Rule list"
+      ]
+    },
+    {
+      "sha256": "aba8642002cf6849e690ec8622854f6f1425e92a37435d406491ba7e7aae1438",
+      "modules": "asm,ltm",
+      "tasks": [
+        "gtm/Data center"
+      ]
+    },
+    {
+      "sha256": "63ef8e340dc32800c16560019bf477cb047fa9e0ca1f7ef3e17bf835bb0ed56b",
+      "modules": "asm,ltm",
+      "tasks": [
+        "gtm/DNS pool"
+      ]
+    },
+    {
+      "sha256": "09b794fa04f4d5af2363d8210a4221be32856d0bf685e41a748077d8e6684370",
+      "modules": "asm,ltm",
+      "tasks": [
+        "gtm/Wide IP"
+      ]
+    },
+    {
+      "sha256": "c1024b61c15f19075c9df653155cc9cfcdc054b928bbb8c044db07ae81f4043d",
+      "modules": "asm,ltm",
+      "tasks": [
+        "ltm-dns/DNS profile"
+      ]
+    },
+    {
+      "sha256": "e90cdcd98cf3ead86d6f09c4f94338166a9a2fa8e362393c9ded149dd75fa5f6",
+      "modules": "asm,ltm",
+      "tasks": [
+        "avr/Analytics profile"
+      ]
+    },
+    {
+      "sha256": "12d26192f62579e0593fd6c3ab78317c539f9c24cc9596b717b9047d4e80c380",
+      "modules": "asm,ltm",
+      "tasks": [
+        "cgnat/LSN pool"
+      ]
+    },
+    {
+      "sha256": "9fbf5bae1fa97c7e1f76ebb498d8892a97362337fc912d94606b9c11929b08ec",
+      "modules": "asm,ltm",
+      "tasks": [
+        "pem/Enforcement policy"
+      ]
+    },
+    {
+      "sha256": "19a8183a65d287440189aeb04bf990ddbccb2d82265dc8e88b27c9382f7a5d53",
+      "modules": "asm,ltm",
+      "tasks": [
+        "fps/Protection profile"
+      ]
+    },
+    {
+      "sha256": "f7b2045e35c0631f82936ce05f0659c440df338c18b536b484cb2f725f788740",
+      "modules": "asm,ltm",
+      "tasks": [
+        "afm/DoS profile",
+        "security/DoS protection"
+      ]
+    },
+    {
+      "sha256": "8559ad6f363ac5618fff3148945483a8dc7489b99c7795261851217bfe0222ca",
+      "modules": "asm,ltm",
+      "tasks": [
+        "lc/Link"
+      ]
+    },
+    {
+      "sha256": "30527630eaeea57771f4467c5884314bfab3a59c3a619aca8824aa30b1aee89a",
+      "modules": "asm,ltm",
+      "tasks": [
+        "urldb/Category"
+      ]
+    },
+    {
+      "sha256": "7b4a62440f0576db4258f4a736458543cf1fa613e287710f1793393476bf5c91",
+      "modules": "asm,ltm",
+      "tasks": [
+        "swg/URL filter"
+      ]
+    },
+    {
+      "sha256": "e2f91297cb8f4652c371b0096832815d47bb4454c688302e055e4bf465778155",
+      "modules": "asm,ltm",
+      "tasks": [
+        "analytics/Telemetry export"
+      ]
+    },
+    {
+      "sha256": "20621c3205486d8784a48b605948491483e7badd86c4e90b5f578f48ab4c857a",
+      "modules": "asm,ltm",
+      "tasks": [
+        "urldb/Database settings"
+      ]
+    },
+    {
+      "sha256": "3b899ec6c94c086910a2f05e9e00a30157b5efc02983d053a72a3a6b11e3762c",
+      "modules": "apm,ltm",
+      "tasks": [
+        "apm/Access policy",
+        "apm/Access profile"
+      ]
+    },
+    {
+      "sha256": "b35e398a099b1ddb3bc44e65ccd6a9cbfb82a55bdec3326e238125e0e9307a90",
+      "modules": "apm,ltm",
+      "tasks": [
+        "apm/AAA server"
+      ]
+    }
+  ],
+  "rollbackVerified": false,
+  "runtimeRestorations": 0,
+  "deploymentEnabled": false,
+  "transactionReceiptAt": "2026-12-23T16:22:42.520Z",
+  "review": {
+    "suite": "00432cb6da8f1456f3e511e081f7bba3337bea4991509a7ac43e7fee3a462d91",
+    "rows": [
+      {
+        "sha256": "baa1d978785c39efedf95ecea9828760a1de7d5262af2f6471a121e636f7317a",
+        "index": 0,
+        "status": "ACCEPTED",
+        "exit": 0,
+        "codes": []
+      },
+      {
+        "sha256": "38bafc6ea89850669dab82c45cc27b77b4bec5506b54b648a596b1b5db62ba94",
+        "index": 1,
+        "status": "ACCEPTED",
+        "exit": 0,
+        "codes": []
+      },
+      {
+        "sha256": "6681f21e13f67412c94bd88d54b9d121a4fbba58933a5207938c78507825c212",
+        "index": 2,
+        "status": "ACCEPTED",
+        "exit": 0,
+        "codes": []
+      },
+      {
+        "sha256": "b47257a1290cdad2f839e89fe7ed1385ac9846379c759f82dfa955f241a5bf89",
+        "index": 3,
+        "status": "ACCEPTED",
+        "exit": 0,
+        "codes": []
+      },
+      {
+        "sha256": "76c486e72aa86c6d22df92ada58d8f45fe07a5443081f6639c250275a6987cd0",
+        "index": 4,
+        "status": "ACCEPTED",
+        "exit": 0,
+        "codes": []
+      },
+      {
+        "sha256": "1c0677aeadc2d73ce39aec4d68b50151f3115b07834aedb0eb407774f6ecf0bd",
+        "index": 5,
+        "status": "ACCEPTED",
+        "exit": 0,
+        "codes": []
+      },
+      {
+        "sha256": "0a0026e749ea42a0bcee3c255bb8c4a4473a842e1d8819fcf6cace47ec41133a",
+        "index": 6,
+        "status": "ACCEPTED",
+        "exit": 0,
+        "codes": []
+      },
+      {
+        "sha256": "611d0028b6a47f0e3efb79a2dc81c552a43b7383ee5be0e5d188de1a37c7f23f",
+        "index": 7,
+        "status": "ACCEPTED",
+        "exit": 0,
+        "codes": []
+      },
+      {
+        "sha256": "1e5980442e2d18f92fbfa89e43cee93df874523c03a50a0dff1f13e058f810d9",
+        "index": 8,
+        "status": "ACCEPTED",
+        "exit": 0,
+        "codes": []
+      },
+      {
+        "sha256": "e11822ef9cd02ffedb32450414f6420b0d08ccb6188ff699e3a32c810eb587a8",
+        "index": 9,
+        "status": "ACCEPTED",
+        "exit": 0,
+        "codes": []
+      },
+      {
+        "sha256": "271d6a29a03ac135edbcbb4681e8ad5617cdb3b7e08888f694293bd6f4aeb04c",
+        "index": 10,
+        "status": "ACCEPTED",
+        "exit": 0,
+        "codes": []
+      },
+      {
+        "sha256": "64b2244ff08b044c1a8907d17f8f8438e2b8cab2a9a4500cf4fb4970a509e377",
+        "index": 11,
+        "status": "ACCEPTED",
+        "exit": 0,
+        "codes": []
+      },
+      {
+        "sha256": "626229c1ca014b293e6dda92bd69fe66fa53f2d77e3d510e04facb1ccbc9b384",
+        "index": 12,
+        "status": "ACCEPTED",
+        "exit": 0,
+        "codes": []
+      },
+      {
+        "sha256": "6a76e1dd033861cfddff13080294475045ceb5d0f816da97d26fd5726b64ba18",
+        "index": 13,
+        "status": "ACCEPTED",
+        "exit": 0,
+        "codes": []
+      },
+      {
+        "sha256": "f801b8623e85934ab76aafd4fb8fec1c4a71a409606846f548c2d577d5239015",
+        "index": 14,
+        "status": "ACCEPTED",
+        "exit": 0,
+        "codes": []
+      },
+      {
+        "sha256": "3d3304a03666fe24b4e647cc5d39cbef1054a9c479b9e7b19d00754d5a0301a8",
+        "index": 15,
+        "status": "ACCEPTED",
+        "exit": 0,
+        "codes": []
+      },
+      {
+        "sha256": "d1bbb9a9e7bf1de0df19ec40aeffabc09de387877627bb64e0f59d6656525cd2",
+        "index": 16,
+        "status": "ACCEPTED",
+        "exit": 0,
+        "codes": []
+      },
+      {
+        "sha256": "759855680b384356f9d2539df816c924e54601d243e0b06f5cfc285dd0b3911c",
+        "index": 17,
+        "status": "ACCEPTED",
+        "exit": 0,
+        "codes": []
+      },
+      {
+        "sha256": "fbb13e37af496637c0a55278d81b7d57a6fd3e3418b6a8813e2541e2ad518827",
+        "index": 18,
+        "status": "ACCEPTED",
+        "exit": 0,
+        "codes": []
+      },
+      {
+        "sha256": "ec1651f30469aab4a609499731be93c07be271628007903fb062f3b131c297ec",
+        "index": 19,
+        "status": "ACCEPTED",
+        "exit": 0,
+        "codes": []
+      },
+      {
+        "sha256": "f9af4f24c52b9f2e5af5f251bef688d969c1e181475e7956bfcf4d4ec8d50293",
+        "index": 20,
+        "status": "ACCEPTED",
+        "exit": 0,
+        "codes": []
+      },
+      {
+        "sha256": "65a0c82986acb63d5409ac9b147fb6601a3862bb094bf901d7fd80ea4b44eaef",
+        "index": 21,
+        "status": "ACCEPTED",
+        "exit": 0,
+        "codes": []
+      },
+      {
+        "sha256": "5e138a9f3196eb5a2a54de96c2b84c151e04594cdcc1948d6c69673ba8e44c90",
+        "index": 22,
+        "status": "ACCEPTED",
+        "exit": 0,
+        "codes": []
+      },
+      {
+        "sha256": "f9bbe1676bb833a01844fc85c2677127258c79b6fc3e8ccdea8c6cbb1c831083",
+        "index": 23,
+        "status": "ACCEPTED",
+        "exit": 0,
+        "codes": []
+      },
+      {
+        "sha256": "98e174cce5e6025032af3fc299962991bccc9651c645442c9d9f4596123278a2",
+        "index": 24,
+        "status": "ACCEPTED",
+        "exit": 0,
+        "codes": []
+      },
+      {
+        "sha256": "fbe9be4c4dee9420480c2c36ae1734019911970fc640daba8543024ebe74eb1e",
+        "index": 25,
+        "status": "ACCEPTED",
+        "exit": 0,
+        "codes": []
+      },
+      {
+        "sha256": "4bc5bb6871892677dae42fd557ad50f396855032590f48a824a8a1dadbf9d8c3",
+        "index": 26,
+        "status": "ACCEPTED",
+        "exit": 0,
+        "codes": []
+      },
+      {
+        "sha256": "813e72794d1f4ecf2e6d4e858ed50e8c0fa0c329fd1438e1b7f92af290036c1e",
+        "index": 27,
+        "status": "ACCEPTED",
+        "exit": 0,
+        "codes": []
+      },
+      {
+        "sha256": "829f2934eda5cf1f21b3fd738cbc37f83060f90a8e29396d345efca8363f0508",
+        "index": 28,
+        "status": "ACCEPTED",
+        "exit": 0,
+        "codes": []
+      },
+      {
+        "sha256": "d77032ab8f46837cf781f6a79fc4b504d833c406c241bd72d5d7d593c02a5ec6",
+        "index": 29,
+        "status": "ACCEPTED",
+        "exit": 0,
+        "codes": []
+      },
+      {
+        "sha256": "be2a5a94cb0aa5fe824be42ff035306477752f2709be84479b6bfb3324fbf915",
+        "index": 30,
+        "status": "ACCEPTED",
+        "exit": 0,
+        "codes": []
+      },
+      {
+        "sha256": "b0c208f546265efd7b10b4a4440b8b1a1cbd8c2906f7b9d44c192149a1a5b679",
+        "index": 31,
+        "status": "ACCEPTED",
+        "exit": 0,
+        "codes": []
+      },
+      {
+        "sha256": "90fb6c8c7f804748217d4cdba1e6ed49b17706776461e2111619a2da125943db",
+        "index": 32,
+        "status": "ACCEPTED",
+        "exit": 0,
+        "codes": []
+      },
+      {
+        "sha256": "6bedcf8bf45c15237c502ea5582156c8fd6ff8108688a275b600c66a5934e6ae",
+        "index": 33,
+        "status": "ACCEPTED",
+        "exit": 0,
+        "codes": []
+      },
+      {
+        "sha256": "ee5f4efdb84aacf9d43fe6e7ed6e8470447ddd8eff5f02efec2690c250634698",
+        "index": 34,
+        "status": "ACCEPTED",
+        "exit": 0,
+        "codes": []
+      },
+      {
+        "sha256": "ea12068fb085a52c0966d40c3506f14fadfcc6ea8d8290f09cf375a26eae13eb",
+        "index": 35,
+        "status": "ACCEPTED",
+        "exit": 0,
+        "codes": []
+      },
+      {
+        "sha256": "b56d0eb7450dfa7e3388f4ed910688a0ddefc0ba572d2d18ab2201afafa919c4",
+        "index": 36,
+        "status": "ACCEPTED",
+        "exit": 0,
+        "codes": []
+      },
+      {
+        "sha256": "68062284e2d097e89dd228de1130c97752bbbac7f7be63ba6aae19ade467afc7",
+        "index": 37,
+        "status": "ACCEPTED",
+        "exit": 0,
+        "codes": []
+      },
+      {
+        "sha256": "c7220a795b50e2890ec8aee3c72bdd74088f20848a0e3e4e5fef87b3be02697f",
+        "index": 38,
+        "status": "ACCEPTED",
+        "exit": 0,
+        "codes": []
+      },
+      {
+        "sha256": "d1b9d8baa4c41ef315ed20185a23f6c1044756d0ba64822c9b1f840afb9d3950",
+        "index": 39,
+        "status": "ACCEPTED",
+        "exit": 0,
+        "codes": []
+      },
+      {
+        "sha256": "84a8b227a2083a31af33c194ffe3a3fd8811a230244597a784cc7c873dc60ec5",
+        "index": 40,
+        "status": "ACCEPTED",
+        "exit": 0,
+        "codes": []
+      },
+      {
+        "sha256": "fbbae31665b1128fa294311ca863418eaf25222c7ab7b4c84b2668c9b3655808",
+        "index": 41,
+        "status": "ACCEPTED",
+        "exit": 0,
+        "codes": []
+      },
+      {
+        "sha256": "686cf468f7dce5d21ec6e675e2f47ef43be555929844d076bfec93a1319a72f1",
+        "index": 42,
+        "status": "ACCEPTED",
+        "exit": 0,
+        "codes": []
+      },
+      {
+        "sha256": "d9e3821cf564912ae11e3141b95d4a0e1b092f60f0c680e4fc33d0082b32379b",
+        "index": 43,
+        "status": "ACCEPTED",
+        "exit": 0,
+        "codes": []
+      },
+      {
+        "sha256": "4b085f3e72fa93718d2500c2679d5e77032e0c8839ffcbbeaaefaf777384f4ed",
+        "index": 44,
+        "status": "ACCEPTED",
+        "exit": 0,
+        "codes": []
+      },
+      {
+        "sha256": "55398a9535203d3f1e906c2c8979186d264b18d1c92568f069590e907a4a5999",
+        "index": 45,
+        "status": "ACCEPTED",
+        "exit": 0,
+        "codes": []
+      },
+      {
+        "sha256": "caeace9eeabaa0dbe702d8998008cadec0137bc91105c22c85797d57a332d930",
+        "index": 46,
+        "status": "ACCEPTED",
+        "exit": 0,
+        "codes": []
+      },
+      {
+        "sha256": "8d31a8413e5d41a640cf611e93c64946901e206a44677bd3e1672bc6d62087e3",
+        "index": 47,
+        "status": "ACCEPTED",
+        "exit": 0,
+        "codes": []
+      },
+      {
+        "sha256": "9db1bae8c486e4620a8f1f8de907b20f878c1b7123631a93e4dc6c86db8b9e13",
+        "index": 48,
+        "status": "ACCEPTED",
+        "exit": 0,
+        "codes": []
+      },
+      {
+        "sha256": "7052be94d501ef73b4309d6ae6990f38c1903e94feb14205d477ca077ee1eb54",
+        "index": 49,
+        "status": "ACCEPTED",
+        "exit": 0,
+        "codes": []
+      },
+      {
+        "sha256": "d1bc001e13506e42d8c788752433113ba6e5983dcaa2a6f18777ec269936dd8e",
+        "index": 50,
+        "status": "ACCEPTED",
+        "exit": 0,
+        "codes": []
+      },
+      {
+        "sha256": "6c54cede4f366615021787b7bb21fd327f3ecfb6b01665bf8514486b1cb18676",
+        "index": 51,
+        "status": "ACCEPTED",
+        "exit": 0,
+        "codes": []
+      },
+      {
+        "sha256": "c838a34e6839cec934e53acba35600e8c50f9bc08b47c3ad2219780b96e9418d",
+        "index": 52,
+        "status": "ACCEPTED",
+        "exit": 0,
+        "codes": []
+      },
+      {
+        "sha256": "03390fa1eb3bf2dad3f50774a1932e86e2ab088e0067db3a0c688d7a771f9a1d",
+        "index": 53,
+        "status": "ACCEPTED",
+        "exit": 0,
+        "codes": []
+      },
+      {
+        "sha256": "a38f9e7cba60d689398ecb84609ef0dc8281690c67419f683be2de1e64cd9679",
+        "index": 54,
+        "status": "ACCEPTED",
+        "exit": 0,
+        "codes": []
+      },
+      {
+        "sha256": "6137785cc2d41a08adaecdc4d57926637911b63feda6235d5b5ee2af14eca637",
+        "index": 55,
+        "status": "ACCEPTED",
+        "exit": 0,
+        "codes": []
+      },
+      {
+        "sha256": "c1b040d3f6a7628ddeaa2a42f72b889e6eeb505ce6dccedbeb148927d7131ff1",
+        "index": 56,
+        "status": "ACCEPTED",
+        "exit": 0,
+        "codes": []
+      },
+      {
+        "sha256": "05371ecdab1ca82d82708f92eb0f46732f4539f9358578c2bdac63a75e2a9d28",
+        "index": 57,
+        "status": "ACCEPTED",
+        "exit": 0,
+        "codes": []
+      },
+      {
+        "sha256": "783f55638104c727f5cb5d92a0292144dee134c8992e7605b5cb1e8207884e28",
+        "index": 58,
+        "status": "ACCEPTED",
+        "exit": 0,
+        "codes": []
+      },
+      {
+        "sha256": "21181b178a75244d192920504e33da6e72ded4abaffeaf3d64de9d09d189f83e",
+        "index": 59,
+        "status": "ACCEPTED",
+        "exit": 0,
+        "codes": []
+      },
+      {
+        "sha256": "ef45a42bc5f6211d417f9c803daf30b815f74f7eb51771976eb4bb04428f7f5d",
+        "index": 60,
+        "status": "ACCEPTED",
+        "exit": 0,
+        "codes": []
+      },
+      {
+        "sha256": "d1ba0090c24a8d48db170d46ad5a8e2f740fd6d2f56ae08ba626aa794b68ec2b",
+        "index": 61,
+        "status": "ACCEPTED",
+        "exit": 0,
+        "codes": []
+      },
+      {
+        "sha256": "b6873fdf681026a007db5a71be86abee4b0da1c76853b43f22616dd3f8b94c04",
+        "index": 62,
+        "status": "ACCEPTED",
+        "exit": 0,
+        "codes": []
+      },
+      {
+        "sha256": "22691dc4f6c9b46804bc10243b2576e86ccdf6ff1612ed093f12e33cde2b08ff",
+        "index": 63,
+        "status": "ACCEPTED",
+        "exit": 0,
+        "codes": []
+      },
+      {
+        "sha256": "33d8584ea87ee72e61da4430833dfe3c8d329577e11d691c95b39c15b0faf340",
+        "index": 64,
+        "status": "ACCEPTED",
+        "exit": 0,
+        "codes": []
+      },
+      {
+        "sha256": "d2aa100cfee5e9d047eaaaf8d3dadfedacdccc56c61a35ba081f061fae6b6a2d",
+        "index": 65,
+        "status": "ACCEPTED",
+        "exit": 0,
+        "codes": []
+      },
+      {
+        "sha256": "60fccb1687e47a50daab83a95bf16086c473ac7b3fa742cc616d978d4e699491",
+        "index": 66,
+        "status": "ACCEPTED",
+        "exit": 0,
+        "codes": []
+      },
+      {
+        "sha256": "5a6e4553e0de233fcc5f114341b13c259eec3a60222e7d89e71b028217974adc",
+        "index": 67,
+        "status": "ACCEPTED",
+        "exit": 0,
+        "codes": []
+      },
+      {
+        "sha256": "b392bd1f487a316024531188731c4415be859931d00c7b1ee13675e34384a1c8",
+        "index": 68,
+        "status": "ACCEPTED",
+        "exit": 0,
+        "codes": []
+      }
+    ],
+    "profile": "asm,ltm",
+    "mode": "verify-merge",
+    "accepted": 69,
+    "differentProvisioning": 32,
+    "unchanged": true,
+    "quarantines": 2,
+    "historicalRecoveryVerified": false,
+    "reentryAuthorized": false
+  }
+}

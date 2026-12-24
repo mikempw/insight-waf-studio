@@ -1,0 +1,28 @@
+{
+  "recordedAt": "2026-12-23T15:08:38.101Z",
+  "version": "17.5.1.6",
+  "build": "0.0.25",
+  "profiles": [
+    "asm,ltm",
+    "apm,ltm"
+  ],
+  "suite": "2b098c6c55f08ffb95aff55585ad661cc42f98ef6f729aa0656be6848d5f1540",
+  "acceptedPerProfile": [
+    "client/checkpoint",
+    "client/checkpoint-cleanup",
+    "server/checkpoint",
+    "server/checkpoint-cleanup",
+    "interface/checkpoint",
+    "interface/checkpoint-cleanup",
+    "listener/checkpoint",
+    "listener/checkpoint-cleanup",
+    "self/checkpoint",
+    "self/checkpoint-cleanup"
+  ],
+  "batches": 20,
+  "negativeControls": 2,
+  "validationOnly": true,
+  "rollbackVerified": false,
+  "runtimeRestorations": 0,
+  "deploymentEnabled": false
+}

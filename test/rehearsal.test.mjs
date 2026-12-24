@@ -90,3 +90,15 @@ test('post-image drift, a reduced probe set and stale approval never qualify a c
  assert.equal((await rehearse(d)).status,'QUARANTINED');
  assert.ok(!d.calls.includes('apply'));
 });
+
+test('an invalid original assessment cannot become eligible by copying before dispatch',async t=>{
+ for(const field of ['plan','receipt']){
+  const job=setup(t);
+  let reads=0;
+  const invalid=Object.defineProperty({...job[field]},'target',{enumerable:true,get(){reads++;return plan.target}});
+  await assert.rejects(rehearse({...job,[field]:invalid}));
+  assert.equal(reads,0);
+  assert.deepEqual(job.calls,[]);
+  assert.equal(job.journal.approval(job.receipt.scope).consumed,false);
+ }
+});

@@ -47,5 +47,14 @@ test('each APM repair restores the exact accepted service and keeps offline assu
    }
    assert.equal(c.result.native_verified,false);
    assert.equal(c.result.rollback_gate.verified,false);
+   const provisioned=base+'sys provision apm { level nominal }\n';
+   for(const change of [text,repaired]){
+     await c.onmessage({data:{mode:1,strict:true,base:provisioned,network:'',change,target:record.version}});
+     const pass=change===repaired;
+     assert.equal(c.result.status==='PASS',pass,module);
+     assert.equal(c.result.rollback_gate.verified,pass,module);
+     if(pass)assert.equal(c.result.generated_rollback.matches_baseline,true);
+     assert.equal(c.result.native_verified,false);
+   }
  }
 });

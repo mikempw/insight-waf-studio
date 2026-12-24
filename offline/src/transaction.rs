@@ -1,5 +1,6 @@
 // All commands operate on an isolated database. There is no command interpreter.
 mod plan;
+pub(crate) use plan::{forwarding_policy, return_only_rule};
 pub(crate) mod recovery;
 use super::*;
 use std::ops::Range;
@@ -541,11 +542,18 @@ impl<'a> Batch<'a> {
             return Err("Only create, modify and delete are supported in a batch.");
         }
         row["action"] = json!(action);
+        if self.source == "rollback" && step == 1 && release == Some([17,5,1,6]) {
+            if let Some((key, old)) = crate::platform_recovery::restore(state, words) {
+                row["object"] = json!(key);
+                self.journal.push(Undo { key, old: Some(old), step });
+                return Ok(());
+            }
+        }
         let prefix = words.get(1).ok_or("Missing object type.")?.word;
         let module = prefix.strip_prefix('/').unwrap_or(prefix);
         let mut kind = String::from(module);
         let mut i = 2;
-        while i < words.len() && i < 4 && !extended::structured(&kind)
+        while i < words.len() && i < 4 && !extended::structured(&kind) && kind != "auth partition"
             && !words[i].word.starts_with('/') {
             kind.push(' ');
             kind.push_str(words[i].word);
@@ -558,6 +566,7 @@ impl<'a> Batch<'a> {
             && action == "delete"
             && release == Some([17, 5, 1, 6])
             && (crate::dns::supported(&kind, release)
+                || crate::isolated_recovery::kind(&kind)
                 || matches!(kind.as_str(), "security firewall policy" | "security firewall rule-list"
                     | "security firewall address-list" | "apm policy access-policy"
                     | "apm profile access" | "ltm rule" | "apm resource webtop"
@@ -580,9 +589,20 @@ impl<'a> Batch<'a> {
             }
             return Err("Unsupported object type. No command was executed.");
         }
-        let name = path(words.get(i).ok_or("Missing object name.")?.word, names)?;
+        let raw_name = words.get(i).ok_or("Missing object name.")?.word;
+        let name = if kind == "auth partition" {
+            if !crate::isolated_recovery::partition(raw_name) {
+                return Err("Expected a new, unqualified partition name.");
+            }
+            raw_name
+        } else {
+            path(raw_name, names)?
+        };
         let key = format!("{kind} {name}");
         row["object"] = json!(key);
+        if action == "create" && kind == "net vlan" && name == "/Common/vlan" {
+            return Err("MCPD 01070088 rejected /Common/vlan. Choose another VLAN name such as /Common/qa_client and update its references.");
+        }
         let old = state.get(&key);
         if action == "create" && old.is_some() {
             return Err("Object already exists at this step.");
@@ -592,6 +612,16 @@ impl<'a> Batch<'a> {
         }
         if old.is_some_and(|o| o.repeated) {
             return Err("Ambiguous existing fields prevent reliable rollback.");
+        }
+        if kind == "net route" {
+            if release != Some([17, 5, 1, 6]) || !(action == "create"
+                || (action == "delete" && old.is_some_and(|o| o.source == "candidate")))
+            {
+                return Err("Only new simple IPv4 routes and their cleanup are modeled on TMOS 17.5.1.6.");
+            }
+        }
+        if kind == "net route-domain" && action == "create" && name == "/Common/0" {
+            return Err("The default route domain cannot be created.");
         }
         let line = words[0].line;
         self.cost += size(words)
@@ -605,15 +635,36 @@ impl<'a> Batch<'a> {
             if words.len() != i + 1 {
                 return Err("Delete expects exactly one object name.");
             }
+            if self.source == "rollback" && (crate::dns::supported(&kind, release) || matches!(kind.as_str(),
+                "apm profile access" | "apm policy access-policy" | "apm resource webtop"
+                | "asm policy" | "ltm policy" | "ltm rule" | "ltm pool" | "ltm profile http" | "security firewall policy" | "security firewall rule-list")) {
+                self.cost += state.len();
+                if self.cost > 800_000 || crate::asm_recovery::still_referenced(&kind, name, state, release)
+                    || crate::apm_recovery::still_referenced(&kind, name, state)
+                    || crate::firewall::still_referenced(&kind, name, state) {
+                    return Err("Remove policy attachments before deleting their policy, or split a large recovery batch.");
+                }
+            }
             if diagnostic {
                 if !old.is_some_and(|o| o.source == "candidate") {
                     return Err("Diagnostic undo requires a declaration in the candidate.");
                 }
-                self.issues.push(json!({
-                    "level":"REVIEW","code":"UNDO_STRUCTURE_ONLY","object":key,
-                    "source":self.source,"line":line,
-                    "message":"Only the removal of the declaration is modeled. Validate native lifecycle and dependency order separately."
-                }));
+                if !old.is_some_and(|o| return_only_rule(o, release)
+                    || crate::firewall::supported(o, state, release)
+                    || crate::extra_recovery::supported(o, state, release)
+                    || crate::isolated_recovery::supported(o, state, release)
+                    || crate::apm_recovery::deletable(
+                        o, release, state, self.journal.iter().filter_map(|u| u.old.as_ref()),
+                    )
+                    || crate::dns::deletable(
+                    o, release, state, self.journal.iter().filter_map(|u| u.old.as_ref()),
+                )) {
+                    self.issues.push(json!({
+                        "level":"REVIEW","code":"UNDO_STRUCTURE_ONLY","object":key,
+                        "source":self.source,"line":line,
+                        "message":"Only the removal of the declaration is modeled. Validate native lifecycle and dependency order separately."
+                    }));
+                }
             }
             state.remove(&key)
         } else {
@@ -624,8 +675,34 @@ impl<'a> Batch<'a> {
                 source: self.source,
                 fields: old.map(|o| o.fields.clone()).unwrap_or_default(),
                 repeated: false,
+                return_only_rule: false,
+                platform_change: None,
             };
             edit(&mut o, &words[i + 1..], names, action == "create", release)?;
+            if o.kind == "net route" {
+                // A later deletion can hide an invalid intermediate route.
+                // Bound the total cost of looking up its staged next hop.
+                self.cost += state.len();
+                if self.cost > 800_000 {
+                    return Err("Transaction history exceeds the local safety limit.");
+                }
+                extended::routes::validate_create(&o, state)?;
+            }
+            if o.kind == "net route-domain" && action == "create" && release == Some([17, 5, 1, 6]) {
+                let text = o.fields.get("id").and_then(Field::val).unwrap_or_default();
+                let id = text.parse::<u16>().map_err(|_| "Use a route domain ID from 1 through 65535.")?;
+                if id == 0 || text != id.to_string() {
+                    return Err("Use a nonzero route domain ID in canonical decimal form.");
+                }
+                self.cost += state.len();
+                if self.cost > 800_000 {
+                    return Err("Transaction history exceeds the local safety limit.");
+                }
+                if state.values().any(|other| other.kind == "net route-domain" &&
+                    other.fields.get("id").and_then(Field::val).and_then(|n| n.parse::<u16>().ok()) == Some(id)) {
+                    return Err("This route domain ID is already in use.");
+                }
+            }
             // Keep local errors even when a subsequent command overwrites the field.
             // Reference and listener checks require the whole proposed graph.
             let single = Db::from([(key.clone(), o)]);
@@ -686,6 +763,10 @@ impl<'a> Batch<'a> {
             cost: 0,
             source,
         };
+        if source == "rollback" && script.parts.len() != 1 && state.values().any(|o| o.platform_change.is_some()) {
+            b.stop(1, "", "A platform setting requires its single exact inverse.");
+            return b;
+        }
         let mut open = false;
         let mut closed = false;
         for (index, (line, span)) in script.parts.iter().enumerate() {
@@ -790,7 +871,7 @@ impl<'a> Batch<'a> {
 }
 
 fn same(a: &Obj, b: &Obj) -> bool {
-    a.kind == b.kind && a.name == b.name && a.repeated == b.repeated && a.fields == b.fields
+    a.kind == b.kind && a.name == b.name && a.repeated == b.repeated && a.return_only_rule == b.return_only_rule && a.fields == b.fields
 }
 fn differences(base: &Db, state: &Db) -> Vec<String> {
     base.iter()
@@ -882,6 +963,18 @@ impl<'a> Batch<'a> {
         // a tagged VLAN pair failed even with no dependent objects.
         if release == Some([17, 5, 1, 6]) && self.source == "candidate" {
             for u in &self.journal {
+                if let Some(profile) = u.old.as_ref().filter(|o| {
+                    o.kind == "ltm profile client-ssl" && !o.fields.contains_key("defaults-from")
+                        && o.fields.contains_key("cert") && o.fields.contains_key("key")
+                }) {
+                    if !base.contains_key(&u.key) && self.trace[u.step - 1]["action"] == "delete" {
+                        r.issue(
+                            &u.key, self.source, profile.line, "CLIENT_SSL_BATCH_RECOVERY",
+                            "MCPD rejected deletion of a parentless client SSL profile in the same transaction (01070295). Set defaults-from /Common/clientssl and verify the inverse again.",
+                            false,
+                        );
+                    }
+                }
                 if let Some(vlan) = u.old.as_ref().filter(|o| {
                     o.kind == "net vlan" && o.fields.contains_key("tag")
                 }) {

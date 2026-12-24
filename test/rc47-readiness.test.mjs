@@ -18,11 +18,12 @@ const records={
     unchanged:true,rehearsed:true,profile,proposal,inverse,fullBaseline:baseline},
   recovery:{scope,at:now-4000,method:'live',postProfile:plan.postProfile,before:baseline,applied,readback:applied,restored:baseline,
     partialFailureRestored:true,timeoutReconciled:true,baselineFailures:0,changeFailures:0,restorationFailures:0,serviceAfterApply:'PASS',serviceAfterRestore:'PASS'},
-  qualification:{scope,at:now-4000,transport:'MCP',independentReview:'PASS',adapter,auditReady:true,recoveryReady:true},
+  qualification:{scope,at:now-4000,transport:'MCP',independentReview:'PASS',reviewer:'assessor',adapter,auditReady:true,recoveryReady:true},
   approval:{scope,at:now-3000,reviewer:'reviewer',authorized:true,decision:'APPROVED',purpose:'deployment',
     consumed:false,expires:now+50000},
+  reservation:{scope,at:now-2500,target,adapter,epoch:profile,exclusive:true,ownersFenced:true,expires:now+10000},
   service:{scope,at:now-2000,target,servicePlan,status:'PASS',failedAttempts:0,required:2,passed:2},
-  inspection:{scope,at:now-1000,target,ha,active:true,ready:true,version,build,profile,baseline}
+  inspection:{scope,at:now-1000,target,ha,active:true,ready:true,settled:true,version,build,profile,baseline}
 };
 function blocked(p,e,t=now){
   const r=evaluateReadiness(p,e,t);
@@ -69,3 +70,19 @@ test('no credit for discarded changes, partial rollback, drift, stale approval o
   }))for(const patch of patches)blocked(plan,{...records,[name]:{...records[name],...patch}});
   blocked(plan,records,now+29000);
 })
+
+test('rejects ambiguous receipts, unsettled reads and stale or mismatched management locks',()=>{
+ for(const [name,patches] of Object.entries({
+  inspection:[{settled:false},{running:applied}],
+  reservation:[{epoch:''},{target:'ve-b'},{adapter:profile},{at:now-3500},{at:now-1000},
+   {ownersFenced:false},{exclusive:false},{expires:now},{expires:now+300000}],
+  qualification:[{reviewer:'OPERATOR'},{reviewer:''}]
+ }))for(const patch of patches)blocked(plan,{...records,[name]:{...records[name],...patch}});
+ for(const name in records){
+  const entry={...records[name]};
+  Object.defineProperty(entry,'at',{get(){assert.fail('getter executed')}});
+  blocked(plan,{...records,[name]:entry});
+  blocked(plan,{...records,[name]:{...records[name],conflict:true}});
+ }
+ blocked(plan,{...records,error:true});
+});

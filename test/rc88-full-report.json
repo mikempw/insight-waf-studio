@@ -1,0 +1,194 @@
+{
+  "version": "17.5.1.6",
+  "build": "0.0.25",
+  "engine": "873d0801429a2b4c67d701a2c04ffe11d37905d93b11af099f69d6b9842cf4d7",
+  "receipts": [
+    {
+      "part": 0,
+      "started": 1798064678972,
+      "finished": 1798065136542,
+      "evidence": "987b73cfa9356e7ff2cf25ed4e0315f160908a49325687d4b5d2d03c98e52658",
+      "worker": "1fd526dae8522c013b47372b7ab92aef2e0112406d75a3388155cd23aa24b60d",
+      "digest": "e0c96e41da3dece1b708f210cef2b42f905cbd7d07052caa916d3e5e5e01cd0c"
+    },
+    {
+      "part": 1,
+      "started": 1798065165443,
+      "finished": 1798065628552,
+      "evidence": "e8949f80b47467f8ab824bbe1fece40d73c7c3fd2ef59f63035307a72c64ccda",
+      "worker": "1fd526dae8522c013b47372b7ab92aef2e0112406d75a3388155cd23aa24b60d",
+      "digest": "e11ba529653e493d443745961135422e2c19cbbebed83e16a831bcdeab5b27df"
+    },
+    {
+      "part": 2,
+      "started": 1798065651184,
+      "finished": 1798066125239,
+      "evidence": "7386a42f23eb6416521c967951e524be8269dcbef047778d05ac1ff9f303e3ad",
+      "worker": "1fd526dae8522c013b47372b7ab92aef2e0112406d75a3388155cd23aa24b60d",
+      "digest": "ae75a91b24751bfd7dc7c56d3cf251a9fc6a7f0fd040385ec940096f702e7cc4"
+    },
+    {
+      "part": 3,
+      "started": 1798066148886,
+      "finished": 1798066616452,
+      "evidence": "2019eab5e620c4e267d97ee4ae3469298997b0e81ff599d7e3f1d5934f1469df",
+      "worker": "1fd526dae8522c013b47372b7ab92aef2e0112406d75a3388155cd23aa24b60d",
+      "digest": "b9d959e3f1ca7250600af62a650b2eb6b4fbcfd8ec77294be74329896365eaf9"
+    },
+    {
+      "part": 4,
+      "started": 1798066639485,
+      "finished": 1798067108348,
+      "evidence": "1f02fae8cffe767cc2f0f9ffcc0be680de803ae2df9b1ec1bd8126e3c60ebb6e",
+      "worker": "1fd526dae8522c013b47372b7ab92aef2e0112406d75a3388155cd23aa24b60d",
+      "digest": "be756c77da7e0e42134283d46ce2a08b846c91c5dbaaf9f7dfca4344dd729c66"
+    },
+    {
+      "part": 5,
+      "started": 1798067131108,
+      "finished": 1798067598256,
+      "evidence": "f2ce659a13bc8148067ce2ce38e487dcf752729ede7a7252e805013e17f5f617",
+      "worker": "1fd526dae8522c013b47372b7ab92aef2e0112406d75a3388155cd23aa24b60d",
+      "digest": "746f8b5f486b98bde0cbd7c537af07780ea9225b8fcefcb923e96fb9d7ea7315"
+    },
+    {
+      "part": 6,
+      "started": 1798067622971,
+      "finished": 1798068071936,
+      "evidence": "075fdcc542d56c9519cb2e99eb44bc6ecd08d9d065da6071e1be80c5fea2a54a",
+      "worker": "1fd526dae8522c013b47372b7ab92aef2e0112406d75a3388155cd23aa24b60d",
+      "digest": "7e0f66deba744efa6a028b87f43aeb1f21c7577da4f2dd7064c0ce5f11fa8ae9"
+    }
+  ],
+  "profiles": {
+    "asm,ltm": {
+      "cases": 1353,
+      "templates": 2,
+      "archived": 1027,
+      "previous": 100,
+      "strictColumns": [
+        "PASS",
+        "FAIL",
+        "REVIEW"
+      ],
+      "tally": {
+        "ACCEPTED": [
+          770,
+          0,
+          264
+        ],
+        "MCPD_REJECTED": [
+          0,
+          85,
+          161
+        ],
+        "SYNTAX_REJECTED": [
+          0,
+          28,
+          13
+        ],
+        "INPUT_REJECTED": [
+          0,
+          18,
+          8
+        ],
+        "APM_LOG_WARNING": [
+          0,
+          0,
+          4
+        ],
+        "MONITOR_WARNING": [
+          0,
+          0,
+          2
+        ],
+        "INCONCLUSIVE": [
+          0,
+          0,
+          0
+        ]
+      },
+      "unsafe": [],
+      "falseFailures": [],
+      "unknown": [],
+      "drift": [],
+      "codeChanges": [
+        {
+          "index": 520,
+          "earlierCodes": [
+            "01020036"
+          ],
+          "codes": [
+            "01020056"
+          ]
+        },
+        {
+          "index": 928,
+          "earlierCodes": [
+            "01020036"
+          ],
+          "codes": [
+            "01020056"
+          ]
+        }
+      ]
+    },
+    "apm,ltm": {
+      "cases": 1353,
+      "templates": 2,
+      "archived": 51,
+      "previous": 100,
+      "strictColumns": [
+        "PASS",
+        "FAIL",
+        "REVIEW"
+      ],
+      "tally": {
+        "ACCEPTED": [
+          787,
+          0,
+          247
+        ],
+        "MCPD_REJECTED": [
+          0,
+          85,
+          161
+        ],
+        "SYNTAX_REJECTED": [
+          0,
+          28,
+          13
+        ],
+        "INPUT_REJECTED": [
+          0,
+          18,
+          8
+        ],
+        "APM_LOG_WARNING": [
+          0,
+          0,
+          4
+        ],
+        "MONITOR_WARNING": [
+          0,
+          0,
+          2
+        ],
+        "INCONCLUSIVE": [
+          0,
+          0,
+          0
+        ]
+      },
+      "unsafe": [],
+      "falseFailures": [],
+      "unknown": [],
+      "drift": [],
+      "codeChanges": []
+    }
+  },
+  "different": [],
+  "validationOnly": true,
+  "rollbackVerified": false,
+  "deploymentEnabled": false
+}

@@ -1,7 +1,9 @@
-import {generatedRecovery} from './rollback-evidence.mjs';
+import {example,recordedBatch} from './recorded-batches.mjs';
+import {ruleBatch,ruleModel,ruleResult} from './change-wizard.mjs';
+import {generatedRecovery,boundRecovery,mergeRecovery,boundMergeRecovery,combinedConstraint,combinedAccessWarning,accessRecoveryAdvice} from './rollback-evidence.mjs';
 import {documentOf} from './document.mjs';
 const sample="#TMSH-VERSION: 17.5.1.6\nsys global-settings {\n    hostname lab.example.invalid\n}\nnet vlan /Common/frontend {\n    tag 101\n}\nltm profile http /Common/shop-http {\n    defaults-from /Common/http\n}\nltm node /Common/app01 {\n    address 192.0.2.11\n}\nltm pool /Common/blue {\n    members {\n        /Common/app01:8080 { address 192.0.2.11 }\n    }\n    monitor /Common/tcp\n}\nltm virtual /Common/shop {\n    destination /Common/198.51.100.10:443\n    ip-protocol tcp\n    pool /Common/blue\n    profiles {\n        /Common/tcp { }\n        /Common/shop-http { }\n    }\n    persist none\n    source-address-translation { type automap }\n}\n",batch="create /cli transaction\ncreate ltm node /Common/app02 address 192.0.2.12\ncreate ltm pool /Common/green monitor tcp members add {\n    /Common/app02:8080 { address 192.0.2.12 }\n}\nmodify ltm virtual /Common/shop pool /Common/green\nsubmit /cli transaction validate-only\n";
-const policyText=doc=>doc.root===doc.policy?'{"policy":'+doc.raw.replace(/^\uFEFF/,'')+'}':doc.raw.replace(/^\uFEFF/,'');
+const policyText=(doc,raw=doc.raw)=>doc.root===doc.policy?'{"policy":'+raw.replace(/^\uFEFF/,'')+'}':raw.replace(/^\uFEFF/,'');
 // Single contiguous, lossless undo for the full draft. No JSON normalization.
 export function restoreDraft(before,after){
   let start=0,end=0;
@@ -22,12 +24,21 @@ function inspect(mode,base,change,target=''){
       else resolve(r);
     }
     worker.onmessage=e=>finish(e.data);worker.onerror=()=>finish(null);
-    worker.postMessage({mode,base,change,target,network:'',strict:mode===7});
+    worker.postMessage({mode,base,change,target,network:'',strict:mode===7||mode===1||mode===9});
   });
 }
 export function verification({$,work,api,secured,host,download}){
   const dialog=$('verifyDialog'),commands=$('vBatch');
-  let staged=null,planView=false;
+  let staged=null,planView=false,labProfile=null,exportInputs=null;
+  const merging=()=>!planView&&$('vFormat').value==='merge';
+  function format(){
+    $('vFormatLabel').hidden=planView;
+    $('vCommandsLabel').hidden=merging();
+    $('vMergeBox').hidden=!merging();
+    $('vSuggestion').hidden=planView||merging()||!snapshot||!$('vPool').options.length;
+    $('vInspect').disabled=busy||merging();
+    if(merging())text('vResult','The trusted comparison accepts scoped TMSH only. Configuration merges stay local.');
+  }
   let base='',snapshot=null,report=null,generation=0,busy=false,reading=false,deadline;
   const text=(id,s)=>$(id).textContent=s;
   const mark=(id,s,m='')=>{text(id,s);$(id).dataset.mark=m};
@@ -36,7 +47,29 @@ export function verification({$,work,api,secured,host,download}){
       const root=$('vQualification');
       root.textContent='Loading offline evidence...';
       Promise.all([import('./qualification.mjs'),import('./qualification-data.mjs')])
-        .then(([ui,data])=>ui.dashboard(root,data.default))
+        .then(async([ui,data])=>{
+          ui.dashboard(root,data.default,planView?null:openReview);
+          const summary=root.querySelector('[data-pair-summary]');
+          if(!summary)return;
+          if(!planView){
+            const catalog=document.createElement('div');
+            catalog.id='vReviewCatalog';
+            summary.after(catalog);
+            import('./rc88-review-catalog.mjs').then(({mountCatalog})=>mountCatalog(catalog,
+              async(profile,baseline,proposal)=>{
+                if(planView||busy||reading||!catalog.isConnected||!dialog.open||root.hidden)return false;
+                if((base||commands.value||$('vMerge').value)&&
+                  !confirm('Replace the current configuration inputs with this lab baseline and example?'))return false;
+                useLab(profile,baseline,proposal);
+                await run();
+                return true;
+              })).catch(()=>{catalog.textContent='Unable to load the offline review catalog.'});
+          }
+          try{
+            const {reviewSummary}=await import('./rc88-paired.mjs');
+            summary.textContent=reviewSummary(data.default);
+          }catch{summary.textContent='Paired VE evidence unavailable. Keep the original recovery holds.'}
+        })
         .catch(()=>{root.textContent='Evidence unavailable. Reopen to retry.'});
     }
     for(const b of dialog.querySelectorAll('[data-v]')){
@@ -50,17 +83,32 @@ export function verification({$,work,api,secured,host,download}){
     h.textContent=title;p.textContent=value;row.append(h,p);$('vItems').append(row);
   }
   const state=()=>work.state();
+  // Keep lossless policy bytes outside the exported report. A workspace
+  // operation may replace a document or edit its raw text during a check.
+  function captureInputs(){
+    const {doc,original}=planView?{}:state();
+    const merge=merging();
+    return {merge,plan:planView,baseline:base,profile:labProfile,proposal:merge?$('vMerge').value:commands.value,
+      doc,original,draftRaw:doc?.raw,originalRaw:original?.raw};
+  }
+  function sameInputs(saved){
+    if(!saved)return false;
+    const current=captureInputs();
+    return Object.keys(current).every(key=>current[key]===saved[key]);
+  }
   function lock(value){
     busy=value;
-    for(const id of ['vInspect','vFile','vBatch','vSample','vRun','vClear','verifyClose','vReturn'])$(id).disabled=value;
-    $('vIP').disabled=value;
+    $('vReviewDrafts').inert=value;
+    for(const id of ['vInspect','vUseLab','vLabProfile','vExample','vTryExample','vTryFix','vGenerate','vKind','vPrefix','vFirst','vSecond','vVip','vFile','vBatch','vMergeFile','vMerge','vFormat','vSample','vRecorded','vRun','vClear','verifyClose','vReturn'])$(id).disabled=value;
+    $('vIP').disabled=value;format();
     enableSend();
   }
   function enableSend(){
     $('vSend').disabled=!!(busy||!snapshot||!report?.sendable||$('vIP').value!==host()||Date.now()>=snapshot.expires);
   }
   function invalidate(){
-    generation++;report=null;
+    generation++;report=null;exportInputs=null;text('vInputError','');
+    $('vDownloadConf').hidden=$('vDownloadConf').disabled=true;
     $('vSave').disabled=$('vSaveUndo').disabled=$('vSavePolicy').disabled=true;
     $('vItems').replaceChildren();$('vSendBox').hidden=true;$('vIP').value='';
     for(const id of ['vScript','vPayload','vResult'])text(id,'');
@@ -74,70 +122,354 @@ export function verification({$,work,api,secured,host,download}){
     mark('vTx',base?'Pending':'No baseline');mark('vWaf',planView?'Outside plan':doc?'Pending':'No draft');mark('vBack','Required');mark('vRisk','Pending');mark('vNative','Not run');
     mark('vState','Checks needed');enableSend();
   }
+  function pendingMerge(kind){
+    $('vPendingMerge').hidden=!kind;
+    if(!kind)return;
+    invalidate();
+    text('vPendingNote',kind==='review'?
+      'Your review edits are pending. Choose Check original or Check alternative to update the editor.':kind==='profile'?
+      'The selected profile has not been applied. Choose Use this baseline before verifying.':
+      'Your generator edits have not changed the proposal. Choose Generate and verify offline to apply them.');
+  }
+  function keepMerge(){
+    pendingMerge(null);
+    if(labProfile)$('vLabProfile').value=labProfile;
+    $('vMerge').focus();
+  }
+  $('vKeepMerge').onclick=keepMerge;
+  $('vLabProfile').onchange=()=>pendingMerge('profile');
+  // Keep address drafts independent even when someone types the other
+  // template's default address or visits a DNS example in between.
+  const firstAddress={service:$('vFirst').defaultValue,node:'192.0.2.37'};
+  for(const id of ['vPrefix','vFirst','vSecond','vVip'])$(id).oninput=()=>{
+    if(id==='vFirst')firstAddress[$('vKind').value]=$('vFirst').value;
+    pendingMerge('generator');
+  };
   function reset(){
+    pendingMerge(null);
+    labProfile=null;
+    $('vFormat').value='tmsh';$('vMerge').value='';$('vMergeFile').value='';format();
     clearTimeout(deadline);snapshot=null;$('vSuggestion').hidden=true;$('vPool').replaceChildren();base='';commands.value='';$('vFile').value='';
     text('vBaseline','No baseline selected');text('vProfile','');invalidate();
   }
   function clear(){reset();dialog.close()}
-  function render(r){
+  function policyDiff(waf){
+    const before=state().original.policy,after=state().doc.policy;
+    item('Enforcement mode',(before.enforcementMode||'unspecified')+' → '+(after.enforcementMode||'unspecified'));
+    item('Blocking overrides',(waf.disabled_blocks??0)+' disabled, '+(waf.omitted_blocks??0)+' omitted. Review template defaults for omitted overrides.');
+    if(waf.signature_changes){
+      const {omitted,disabled,staged,inherited}=waf.signature_changes;
+      item('Signature overrides',omitted+' omitted or moved, '+disabled+' disabled, '+staged+' staged, '+inherited+' returned to inherited settings.');
+      item('URL restrictions',waf.url_denials_removed+' explicit URL denials removed or changed.');
+    }
+    for(const c of (waf.block_changes||[]).slice(0,30))item(c.violation,c.change);
+    item('Policy verification scope','The offline check compares the current JSON draft to the original. A trusted TMSH check covers commands only. Test traffic separately in sandbox replay.');
+  }
+  // Compare the lab alternative in a separate worker. Preserve the draft,
+  // original results and all download and deployment gates.
+  function showAlternative(correction){
+    const box=document.createElement('details'),summary=document.createElement('summary');
+    const code=document.createElement('pre'),action=document.createElement('button'),result=document.createElement('p');
+    summary.textContent='Compare a lab alternative';
+    code.textContent=correction.text;
+    action.type='button';action.textContent='Check alternative offline';
+    result.textContent='This example can change the intended behavior. Your proposal stays in the editor.';
+    box.append(summary,code,action,result);
+    $('vItems').lastElementChild.append(box);
+    const token=generation,baseline=base,profile=labProfile;
+    action.onclick=async()=>{
+      if(busy||reading||!profile||token!==generation)return;
+      action.disabled=true;
+      result.textContent='Checking the alternative locally…';
+      try{
+        const tx=await inspect(1,baseline,correction.text,'17.5.1.6');
+        const {recordedMerge}=await import('./merge-generator.mjs');
+        const lab=await recordedMerge(baseline,correction.text,profile,'17.5.1.6',tx);
+        if(!lab?.match||lab.comparison.decision!=='ACCEPTED'||lab.record.proposalSha256!==correction.sha256||
+          lab.comparison.strict!==correction.strict)throw Error();
+        const restored=await boundMergeRecovery(tx,baseline,correction.text);
+        if(token!==generation)return;
+        result.textContent='Alternative only · '+lab.message+' '+
+          (restored?'The inverse restored the modeled baseline.':'Rollback still needs verification.')+
+          ' The original proposal is unchanged.';
+      }catch{
+        result.textContent='Unable to confirm this example. Keep the original proposal blocked.';
+      }finally{action.disabled=false}
+    };
+  }
+  function offerRehearsal(){
+    const box=document.createElement('div'),button=document.createElement('button'),message=document.createElement('p');
+    button.type='button';button.textContent='Rehearse rollback offline';
+    box.append(button,message);$('vItems').append(box);
+    const token=generation,change=$('vMerge').value,profile=labProfile,baseline=base;
+    const current=()=>token===generation&&merging()&&labProfile===profile&&
+      base===baseline&&$('vMerge').value===change&&box.isConnected;
+    button.onclick=async()=>{
+      if(busy||reading||!current())return;
+      button.disabled=true;
+      message.textContent='Testing the example and an incomplete inverse locally…';
+      try{
+        const {acceptedReview}=await import('./rc88-accepted-review.mjs');
+        const proof=await acceptedReview({base:baseline,modules:profile,change,version:'17.5.1.6',build:'0.0.25'},
+          data=>{
+            if(!current())throw Error();
+            return inspect(data.mode,data.base,data.change,data.target);
+          });
+        if(!current())return;
+        if(!proof)throw Error();
+        message.textContent=proof.message;
+        if(proof.alternative){
+          const alt=proof.alternative;
+          const details=document.createElement('details'),summary=document.createElement('summary');
+          summary.textContent='Separate lab example · '+alt.modules.toUpperCase().split(',').join(' + ');
+          details.append(summary);
+          for(const [heading,content] of [['Synthetic baseline',alt.base],['Example proposal',alt.change],
+            ['Example inverse only',alt.undo]]){
+            const label=document.createElement('strong'),code=document.createElement('pre');
+            label.textContent=heading;code.textContent=content;details.append(label,code);
+          }
+          box.append(details);
+        }
+      }catch{
+        if(current()){
+          message.textContent='Rehearsal incomplete. Keep the original change blocked.';
+          button.disabled=false;
+        }
+      }
+    };
+  }
+  function render(r,draft){
     const {tx,waf,recovery}=r,decision=tx?.change_report?.decision;
-    const inverse=generatedRecovery(tx);
+    const merge=tx?.mode==='merge';
+    const inverse=merge?mergeRecovery(tx):generatedRecovery(tx);
     const restored=!waf||recovery?.status==='PASS';
     const rollback=(!tx||inverse)&&restored;
     const failed=x=>x&&['ERROR','FAIL'].includes(x.status);
-    const blocked=failed(tx)||failed(waf)||!rollback||decision==='BLOCK';
-    const review=(tx&&(tx.status!=='PASS'||decision!=='READY_FOR_REVIEW'))||(waf&&waf.status!=='PASS');
+    // A missing archive match holds the appliance forecast. A verified
+    // local inverse can still support offline editing of the modeled draft.
+    const modelOnly=merge&&r.recordedMerge?.comparison?.source==='MODEL_ONLY';
+    const blocked=(!modelOnly&&r.recordedMerge?.blocked)||failed(tx)||failed(waf)||!rollback||decision==='BLOCK';
+    const constraint=combinedConstraint(tx);
+    if(constraint){r.combinedConstraint=constraint;item("Separate rollback required",constraint.message)}
+    const review=modelOnly||constraint||(tx&&(tx.status!=='PASS'||decision!=='READY_FOR_REVIEW'))||(waf&&waf.status!=='PASS');
     mark('vState',blocked?'Change blocked':review?'Review needed':'Offline checks passed',blocked?'bad':review?'review':'good');
     const status=(id,x)=>{if(x)mark(id,x.status,x.status==='PASS'?'good':failed(x)?'bad':'review')};
     status('vTx',tx);status('vWaf',waf);
     mark('vBack',rollback?'Verified':'Blocked',rollback?'good':'bad');
-    mark('vRisk',tx?(decision==='READY_FOR_REVIEW'?'No block':decision||'Unknown'):'Policy only',decision==='BLOCK'?'bad':decision==='REVIEW'?'review':'');
+    mark('vRisk',constraint?'Separate rollback':tx?(decision==='READY_FOR_REVIEW'?'No block':decision||'Unknown'):'Policy only',decision==='BLOCK'?'bad':decision==='REVIEW'?'review':'');
+    if(r.preflight){
+      const {prediction,action}=r.preflight;
+      const titles={REJECTION_RISK:'Possible rejection',WARNING_RISK:'Possible appliance warning',
+        ACCEPTANCE_POSSIBLE:'Forward check only',UNKNOWN:'Incomplete coverage'};
+      item('Rust model · '+titles[prediction],action.replace(/[.]?$/,'.')+
+        ' This prediction cannot verify recovery or authorize deployment.');
+    }
+    if(r.recordedMerge){
+      item('Recorded appliance result',r.recordedMerge.message);
+      if(modelOnly)item('Appliance outcome unknown','Recorded acceptance is unavailable. The rollback check covers only the model. Verify the exact proposal and baseline on a trusted sandbox.');
+      if(r.recordedMerge.nameComparison)
+        item('Similar lab example','Both VEs accepted an example with a different object prefix. Your names may conflict with existing objects. This proposal remains unverified.');
+      const review=r.recordedMerge.comparison?.review;
+      if(review){
+        item(review.title,review.action);
+        if(review.correction)showAlternative(review.correction);
+      }
+      const peers=r.recordedMerge.comparison?.otherFindings;
+      if(peers)item('Similar lab findings',
+        'The VE rejected '+peers.rejected+' of '+peers.total+' other declarations with the same offline findings and lab profile.'+
+        (peers.observedCodes.length?' Recorded codes include '+peers.observedCodes.slice(0,4).join(', ')+'.':'')+
+        ' These are examples only. The VE did not check this input.');
+      if(r.recordedMerge.comparison?.reason==='STRICT_REVIEW')
+        item('Rollback still required','The VE accepted the declaration. Studio cannot prove that the inverse restores the original state. Keep this change on hold.');
+      if(r.recordedMerge.comparison?.reason==='STRICT_REVIEW'&&r.recordedMerge.record?.recordedAt)
+        offerRehearsal();
+      if(r.recordedMerge.record?.codes.includes('01020056'))
+        item('Missing pool','Include the referenced pool before the virtual server, or select one present in the original configuration.');
+      if(!review&&r.recordedMerge.record?.codes.includes('01020036'))
+        item('Missing dependency','Verify the parent profile exists in the selected partition. For the lab example, generate the LTM DNS profile with /Common/dns as its parent.');
+    }
     if(tx){
-      item('Configuration',(tx.staged_count??0)+' staged commands · '+(tx.baseline_objects??0)+' baseline objects');
+      item('Dry run scope',(merge?'Configuration merge':'TMSH transaction')+' · '+(tx.target_version||tx.version||'Version unknown')+' · '+(snapshot?'Inspected VE baseline':'Local baseline')+'. Device deployment disabled.');
+      if(merge&&(tx.changes||[]).some(c=>c.object?.startsWith('apm ')))
+        item('Access verification scope','Configuration checks do not exercise authentication, session behavior or policy publication. Confirm access and denial paths on a provisioned sandbox.');
+      item('Modeled object count',tx.baseline_objects+' before, '+(tx.result_objects??'unknown')+' after.');
+      if(!merge)item('Configuration',(tx.staged_count??0)+' staged commands · '+(tx.baseline_objects??0)+' baseline objects');
       for(const c of (tx.changes||[]).slice(0,30))item(c.object,c.action+' · '+(c.fields||[]).join(', '));
+      for(const c of (tx.changes||[]).slice(0,30)){
+        for(const [key,diff] of Object.entries(c.routing||{})){
+          if(!['pool','monitor','connection-limit','destination','address','network','gw','mtu','tag'].includes(key))continue;
+          item(c.object+' · '+key,String(diff?.before??'unset')+' → '+String(diff?.after??'unset'));
+        }
+      }
       for(const f of tx.change_report?.factors||[])item(f.code,f.reason);
       text('vReverse',inverse?'The generated reverse batch restored the modeled configuration.':'No verified reverse batch. Check the baseline and explicit original values.');
       if(inverse)text('vScript',tx.generated_rollback.script);
-      $('vSaveUndo').disabled=!inverse;
+      $('vSaveUndo').disabled=!inverse||blocked;
     }else text('vReverse','No TMSH batch in this review.');
     if(waf){
+      item('WAF dry run','Selected JSON checks and draft recovery only. No policy attachment was tested. A TMSH comparison does not validate this policy.');
+      policyDiff(waf);
       item('WAF policy',state().doc.policy.name+' · '+(waf.enforcement||'unspecified enforcement'));
       text('vCheckpoint',restored?'Original JSON passed the reverse policy check. Save it before changing an existing policy. This covers draft recovery only.':'The original policy requires review. Recovery is unverified.');
       $('vSavePolicy').disabled=!restored;
     }else text('vCheckpoint','No policy in this review.');
     for(const f of [...(tx?.findings||[]),...(waf?.findings||[]),...(recovery?.findings||[])].slice(0,60))item(f.code+(f.line?' · line '+f.line:''),[f.message,f.remediation].filter(Boolean).join(' '));
     item('Required rollback',[$('vReverse').textContent,$('vCheckpoint').textContent].join(' '));
-    r.sendable=!!(snapshot&&tx&&!blocked&&tx.status==='PASS'&&['READY_FOR_REVIEW','REVIEW'].includes(decision)&&(!waf||waf.status==='PASS'));
+    r.sendable=!!(!merge&&!constraint&&snapshot&&tx&&!blocked&&tx.status==='PASS'&&['READY_FOR_REVIEW','REVIEW'].includes(decision)&&(!waf||waf.status==='PASS'));
     if(snapshot&&!r.sendable)text('vResult','The offline review must clear the TMSH, rollback and policy checks before a native comparison. Resolve any blocked risk findings.');
     if(r.sendable){
       text('vPayload',commands.value+'\n\nGenerated inverse for the second check\n'+tx.generated_rollback.script);$('vSendBox').hidden=false;
       item('Optional trusted VE','Review this transaction under Trusted VE. The VE validates the forward batch and a second batch including the generated inverse. Both are discarded.');
     }
+    if(merge&&labProfile&&!blocked&&tx.status==='PASS'&&restored&&(!waf||waf.status==='PASS')){
+      $('vDownloadConf').hidden=$('vDownloadConf').disabled=false;
+      item('Proposal download','Save the modeled objects for offline editing. Check them against your actual baseline before use.');
+    }
+    // Keep the exact editor state out of the exported diagnostics. An edit
+    // can occur without an input event or during asynchronous hash checks.
+    exportInputs={...draft,undo:inverse&&!blocked,policyUndo:!!waf&&restored};
     $('vSave').disabled=false;
   }
+  async function checkPolicy({doc,original,draftRaw,originalRaw}){
+      let waf=null,recovery=null;
+      if(doc){
+        const a=policyText(original,originalRaw),b=policyText(doc,draftRaw);
+        waf=await inspect(5,a,b);
+        // Replace the full edited document in a detached workspace, preserving
+        // original numeric lexemes and fields outside the builder schema.
+        const copy=restoreDraft(originalRaw,draftRaw);
+        if(copy.raw!==originalRaw)throw Error('Policy restore mismatch.');
+        recovery=await inspect(5,b,policyText(copy));
+        for(const result of [waf,recovery]){
+          if(result.status==='PASS'&&(result.mode!=='waf'||result.compared!==true||result.native_verified!==false||
+            result.finding_count!==0||!Array.isArray(result.findings)||result.findings.length))
+            throw Error('Incomplete policy comparison. Repeat verification.');
+        }
+      }
+      return {waf,recovery};
+  }
   async function run(){
+    if(merging()){
+      if(!$('vPendingMerge').hidden){
+        pane('vConfig');mark('vState','Input needed','bad');
+        $('vKeepMerge').focus();return;
+      }
+      invalidate();
+      const token=generation,baseline=base,proposal=$('vMerge').value,draft=captureInputs();
+      if(!baseline||!proposal.trim()||snapshot){
+        pane('vConfig');mark('vState','Input needed','bad');
+        text('vInputError',snapshot?'Choose the original bigip.conf for a merge. The inspected LTM export is partial.':!baseline?'Choose the original bigip.conf above.':'Enter the proposed configuration.');
+        (!baseline||snapshot?$('vFile'):$('vMerge')).focus();return;
+      }
+      lock(true);mark('vState','Checking locally…');
+      try{
+        if(draft.doc&&!draft.doc.policy)throw Error('Open a JSON WAF policy or clear the XML draft.');
+        if(new Blob([proposal]).size>33554432)throw Error('Keep the proposed configuration under 32 MiB.');
+        const tx=await inspect(1,baseline,proposal,labProfile?'17.5.1.6':'');
+        const {nativePrediction}=await import('./rc88-native.mjs');
+        const prediction=await nativePrediction(tx,baseline,proposal);
+        if(tx.status==='REVIEW'&&tx.target_version==='17.5.1.6'&&!prediction)
+          throw Error('Rust prediction unavailable or inconsistent. Keep the change blocked and repeat the check.');
+        let evidence=null;
+        if(labProfile){
+          const {recordedMerge}=await import('./merge-generator.mjs');
+          evidence=await recordedMerge(baseline,proposal,labProfile,'17.5.1.6',tx);
+          if(['ACCEPTANCE_POSSIBLE','UNKNOWN'].includes(prediction?.prediction)&&evidence?.comparison?.reason==='NO_MATCH'){
+            const {compareNames}=await import('./rc88-name-comparison.mjs');
+            evidence.nameComparison=await compareNames(baseline,proposal,labProfile,tx);
+          }
+        }
+        if(tx.mode!=='merge'&&tx.status!=='FAIL')throw Error('The merge could not be parsed. Review the configuration format.');
+        if(mergeRecovery(tx)&&!await boundMergeRecovery(tx,baseline,proposal))throw Error('The merge rollback is not bound to these inputs. Verify using localhost or HTTPS.');
+        const {waf,recovery}=await checkPolicy(draft);
+        if(token!==generation)return;
+        if(!sameInputs(draft))throw Error('The inputs changed. Rerun verification.');
+        report={tx,waf,recovery,device:null,sendable:false,preflight:prediction,recordedMerge:evidence};
+        render(report,draft);pane('vReview');
+      }catch(e){if(token===generation){mark('vState','Check inputs','bad');item('Verification stopped',e.message);pane('vReview')}}
+      finally{lock(false)}
+      return;
+    }
+    if(combinedAccessWarning(commands.value)){
+      invalidate();pane('vConfig');mark('vState','Separate rollback required','bad');
+      text('vInputError',accessRecoveryAdvice);commands.focus();return;
+    }
+    if(!base&&commands.value.trim()&&!planView){
+      invalidate();const token=generation;lock(true);
+      try{
+        const draft=captureInputs(),proposal=commands.value;
+        if(draft.doc&&!draft.doc.policy)throw Error('XML is outside this verifier. Use a JSON policy or clear the XML draft first.');
+        const recorded=recordedBatch(proposal);
+        const changes=recorded?null:ruleBatch(proposal);
+        const original=recorded?'#TMSH-VERSION: 17.5.1.6\nsys global-settings { hostname lab.example.invalid }\n':ruleModel(changes);
+        mark('vState','Checking offline');
+        const {tx}=await checkPlan(new File([original],'temporary-model.conf'),proposal);
+        const {waf,recovery}=await checkPolicy(draft);
+        if(token!==generation)return;
+        if(!sameInputs(draft))throw Error('The inputs changed. Rerun verification.');
+        const {passed,findings,blocked,review}=ruleResult(tx,recorded?.count??changes.length);
+        const clean=recorded?.kind==='cleanup'&&tx.status==='PASS'&&tx.forward_status==='PASS'&&
+          tx.staged_count===recorded.count&&tx.cancelled===false&&tx.changes?.length===0&&
+          tx.change_report?.decision==='NO_CHANGE'&&tx.rollback_gate?.verified===false;
+        const rejected=recorded?.kind==='rejected';
+        if(recorded){
+          const result=rejected?'rejected the combined fixed-tag transaction with 01070061':'accepted the batch for validation only';
+          item('Recorded MCPD result','These commands match the recorded lab test on TMOS 17.5.1.6 build 0.0.25. Both VEs '+result+'. No changes were committed.');
+          if(clean)item('No net change','This batch includes cleanup. It did not exercise a separate rollback.');
+          if(!rejected&&!passed&&!clean)item('Results differ','The current model could not reproduce the recorded acceptance. Do not rely on this batch.');
+        }
+        const policyReady=!draft.doc||(waf?.status==='PASS'&&recovery?.status==='PASS');
+        if(draft.doc){
+          exportInputs={...draft,undo:false,policyUndo:recovery?.status==='PASS'};
+          mark('vWaf',waf?.status||'Unverified',policyReady?'good':'review');
+          text('vCheckpoint',recovery?.status==='PASS'?'The original policy passed the reverse draft check.':'Policy recovery requires review.');
+          $('vSavePolicy').disabled=recovery?.status!=='PASS';
+          policyDiff(waf);
+          item('WAF policy',draft.doc.policy.name+'. Policy and TMSH checks are independent. No policy attachment was tested.');
+          for(const f of [...(waf?.findings||[]),...(recovery?.findings||[])].slice(0,60))
+            item(f.code,[f.message,f.remediation].filter(Boolean).join(' '));
+        }
+        text('vReverse','Temporary objects have no device rollback. Add the original configuration to generate rollback commands.');
+        const separate=combinedConstraint(tx);
+        mark('vState',!policyReady?'Policy needs review':rejected?'Known rejection':clean?'No net change':separate?'Separate rollback required':blocked?'Modeled risk blocks this change':passed?'Offline rules passed':'Check findings',blocked?'bad':passed&&!review&&!separate&&!rejected&&policyReady?'good':'review');
+        mark('vTx',rejected?'Rejected by MCPD':clean?'Cleanup checked':passed?'Model passed':'Unverified');
+        mark('vBack','Device unknown');mark('vRisk',blocked?'Blocked by model':review?'Review required':'Model only',blocked?'bad':review?'review':'');
+        item('Temporary model',recorded?'The local replay starts with an empty lab inventory. No device was contacted.':'Studio assumed existing dependencies and starting values. Add a configuration for device-specific rollback. No device was contacted.');
+        for(const message of findings)item('Review',message);
+        item('Assumed configuration',original);pane('vReview');
+      }catch(e){
+        if(token===generation){pane('vConfig');mark('vState','Check inputs','bad');text('vInputError',e.message)}
+      }finally{lock(false)}
+      return;
+    }
+    const missing=!base&&!commands.value.trim()&&!planView&&!state().doc?'Enter proposed commands or select Try example.':
+      (!base&&commands.value.trim())?'Choose the original bigip.conf file. Your proposed commands are already here.':
+      base&&!commands.value.trim()?'Enter the proposed TMSH commands.':'';
+    if(missing){
+      pane('vConfig');
+      mark('vState','Input needed','bad');
+      text('vInputError',missing);
+      const input=base||!planView?commands:$('vFile');
+      input.focus();input.scrollIntoView({block:'center'});
+      return;
+    }
     invalidate();const token=generation;lock(true);
     try{
-      const {doc,original}=planView?{}:state();
+      const draft=captureInputs(),{doc}=draft;
       if(doc&&!doc.policy)throw Error('XML is outside this verifier. Use a JSON policy or clear the XML draft first.');
       if(!!base!==!!commands.value.trim())throw Error('Load a configuration and enter the full TMSH batch, or clear both to check only your policy.');
       if(!base&&!doc)throw Error('Load a configuration and batch, or open a JSON policy in Studio.');
       mark('vState','Checking locally…');
-      const tx=base?await inspect(7,base,commands.value,snapshot?.version):null;
-      let waf=null,recovery=null;
-      if(doc){
-        const a=policyText(original),b=policyText(doc);
-        waf=await inspect(5,a,b);
-        // Replace the full edited document in a detached workspace, preserving
-        // original numeric lexemes and fields outside the builder schema.
-        const copy=restoreDraft(original.raw,doc.raw);
-        if(copy.raw!==original.raw)throw Error('Policy restore mismatch.');
-        recovery=await inspect(5,b,policyText(copy));
-      }
+      const originalBase=base,proposal=commands.value;
+      const tx=base?await inspect(7,originalBase,proposal,snapshot?.version):null;
+      if(generatedRecovery(tx)&&!await boundRecovery(tx,originalBase,proposal))
+        throw Error('Rollback evidence does not match this configuration, change and inverse. Use localhost or HTTPS and rerun verification.');
+      const {waf,recovery}=await checkPolicy(draft);
       if(token!==generation)return;
+      if(!sameInputs(draft))throw Error('The inputs changed. Rerun verification.');
       report={tx,waf,recovery,device:null};
       if(planView&&staged?.batch===commands.value)staged.result=report;
-      render(report);pane('vReview');
+      render(report,draft);pane('vReview');
     }catch(e){if(token===generation){mark('vState','Check inputs','bad');item('Verification stopped',e.message);pane('vReview')}}
     finally{lock(false)}
   }
@@ -183,16 +515,39 @@ export function verification({$,work,api,secured,host,download}){
   $('vIP').oninput=enableSend;
   $('vSend').onclick=async()=>{
     enableSend();if($('vSend').disabled)return;
-    if(!confirm('Validate only on '+host()+'? Review the exact commands and all risk findings before continuing.'))return;
-    const token=generation,id=snapshot.id;
-    lock(true);snapshot=null;$('vSuggestion').hidden=true;$('vSendBox').hidden=true;
-    mark('vNative','Checking');text('vResult','Waiting for the VE and the post-check. Do not retry.');
-    try{
-      const result=await api('verify/compare',{id,confirm:$('vIP').value,change:commands.value});
+    const token=generation,inspected=snapshot,saved=exportInputs,current=report,address=host();
+    const valid=()=>token===generation&&current===report&&saved===exportInputs&&sameInputs(saved)&&
+      !saved.merge&&saved.undo&&inspected.host===address&&host()===address&&$('vIP').value===address;
+    const changed=()=>{
       if(token!==generation)return;
-      report.device=result;
-      const ok=result.state==='verified'&&result.rehearsed===true&&result.unchanged===true&&
-        result.validationOnly===true&&result.deploymentApproved===false&&result.expires>Date.now();
+      invalidate();mark('vState','Checks needed','bad');
+      text('vResult','Inputs changed. Inspect the VE and verify the current proposal again.');
+    };
+    if(!valid())return changed();
+    if(!confirm('Validate only on '+address+'? Review the exact commands and all risk findings before continuing.'))return;
+    let sent=false;
+    lock(true);
+    try{
+      const bound=await boundRecovery(current.tx,saved.baseline,saved.proposal);
+      const {sha256:hashes,decision}=current.tx.change_report;
+      if(!bound||!valid()||snapshot!==inspected||!Number.isSafeInteger(inspected.expires)||inspected.expires<=Date.now()||
+         typeof inspected.id!=='string'||!inspected.id||
+         inspected.sha256!==hashes.baseline||inspected.version!=='17.5.1.6'||inspected.build!=='0.0.25'||
+         current.tx.target_version!==inspected.version)return changed();
+      snapshot=null;sent=true;$('vSuggestion').hidden=true;$('vSendBox').hidden=true;
+      mark('vNative','Checking');text('vResult','Waiting for the VE and the post-check. Do not retry.');
+      const result=await api('verify/compare',{id:inspected.id,confirm:address,change:saved.proposal});
+      if(!valid())return changed();
+      const ok=result.state==='verified';
+      if((!ok&&result.state!=='blocked')||result.unchanged!==true||result.validationOnly!==true||
+        result.deploymentApproved!==false||result.expires!==inspected.expires||result.expires<=Date.now()||
+        result.version!==inspected.version||result.build!==inspected.build||
+        result.baseline!==hashes.baseline||result.proposal!==hashes.proposal||result.inverse!==hashes.rollback||
+        result.risk!==decision||result.reviewRequired!==(decision==='REVIEW')||
+        ![result.profile,result.fullBaseline].every(h=>typeof h==='string'&&/^[a-f0-9]{64}$/.test(h))||
+        (ok&&(result.rehearsed!==true||result.native!=='NATIVE_PASS'||result.agreement!=='BOTH_PASS')))
+        throw Error('The VE response did not confirm this proposal, inverse and unchanged snapshot.');
+      current.device=result;
       mark('vNative',ok?(result.reviewRequired?'Review required':'Validated'):'Check result',ok&&!result.reviewRequired?'good':'bad');
       const detail=result.native+' · '+result.agreement+' · Running snapshot unchanged. '+
         (ok?'Forward and combined inverse checks passed. No live restoration was performed.':
@@ -203,12 +558,28 @@ export function verification({$,work,api,secured,host,download}){
       if(!ok)mark('vState','Native check unresolved','bad');
     }catch(e){if(token===generation){
       mark('vNative','Unverified','bad');mark('vState','Native check unresolved','bad');
-      text('vResult',e.message+' Inspect the VE before retrying.');report.device={state:'unverified'};
-    }}finally{lock(false);$('vIP').value='';if(token===generation)text('vProfile','Snapshot consumed. Inspect again before another comparison.')}
+      text('vResult',e.message+' Inspect the VE before retrying.');current.device={state:'unverified'};
+    }}finally{
+      $('vIP').value='';lock(false);
+      if(sent&&token===generation)text('vProfile','Snapshot consumed. Inspect again before another comparison.');
+    }
+  };
+  $('vFormat').onchange=()=>{invalidate();format()};
+  $('vMerge').oninput=()=>{$('vMergeFile').value='';invalidate();format()};
+  $('vMergeFile').onchange=async()=>{
+    const file=$('vMergeFile').files[0];if(!file)return;
+    invalidate();reading=true;lock(true);const token=generation;
+    $('vMerge').value='';
+    try{
+      if(!file.size||file.size>33554432)throw Error();
+      const raw=new TextDecoder('utf-8',{fatal:true}).decode(await file.arrayBuffer());
+      if(token===generation)$('vMerge').value=raw;
+    }catch{if(token===generation)text('vInputError','Choose a nonempty UTF-8 configuration up to 32 MiB.')}
+    finally{reading=false;lock(false)}
   };
   $('vFile').onchange=async()=>{
     const f=$('vFile').files[0];if(!f)return;
-    const previous=commands.value;reset();reading=true;lock(true);const token=generation;
+    const previous=commands.value,mergeText=$('vMerge').value,kind=$('vFormat').value;reset();$('vMerge').value=mergeText;$('vFormat').value=kind;reading=true;lock(true);const token=generation;
     try{
       if(!f.size||f.size>33554432)throw Error();
       const raw=new TextDecoder('utf-8',{fatal:true}).decode(await f.arrayBuffer());
@@ -219,33 +590,209 @@ export function verification({$,work,api,secured,host,download}){
     }catch{if(token===generation){commands.value=previous;text('vBaseline','Choose a readable UTF-8 configuration with objects, up to 32 MiB.')}}
     finally{reading=false;lock(false)}
   };
+  function exportCurrent(current,id){
+    const saved=exportInputs;
+    if(!saved||!current||current!==report||busy||reading||$(id).disabled)return false;
+    if(sameInputs(saved))return true;
+    invalidate();
+    mark('vState','Checks needed','bad');
+    item('Download stopped','The inputs changed. Repeat verification before downloading.');
+    return false;
+  }
+  async function saveBound(id){
+    const current=report;
+    if(!exportCurrent(current,id)||!exportInputs.undo)return;
+    const {merge,baseline,profile,proposal}=exportInputs;
+    const bind=merge?boundMergeRecovery:boundRecovery;
+    const verified=await bind(current.tx,baseline,proposal);
+    if(!exportCurrent(current,id))return;
+    if(!verified){
+      invalidate();
+      item('Download stopped','Unable to confirm the rollback for these inputs. Repeat verification.');
+      return;
+    }
+    if(id==='vSaveUndo')download('rollback.tmsh',current.tx.generated_rollback.script,'text/plain');
+    else if(merge&&profile)download('modeled-proposal.conf',proposal,'text/plain');
+  }
+  $('vDownloadConf').onclick=()=>saveBound('vDownloadConf');
+  function useLab(profile,baseline,proposal){
+    reset();labProfile=profile;base=baseline;
+    if($('vLabProfile').options.length)$('vLabProfile').value=profile;
+    $('vFormat').value='merge';$('vMerge').value=proposal;
+    text('vBaseline','Modeled lab baseline · '+profile.toUpperCase().split(',').join(' + ')+' · TMOS 17.5.1.6 build 0.0.25');
+    format();invalidate();
+  }
+  $('vLabBaseline').ontoggle=async()=>{
+    if(!$('vLabBaseline').open||$('vLabProfile').options.length)return;
+    try{
+      const {default:index}=await import('./rc88-mcpd-index.mjs');
+      if(!$('vLabProfile').options.length)for(const profile of new Set(index.rows.map(r=>r[2])))
+        $('vLabProfile').add(new Option(profile.toUpperCase().split(',').join(' + '),profile));
+      if(labProfile)$('vLabProfile').value=labProfile;
+    }catch{text('vInputError','Unable to load the local lab profiles.')}
+  };
+  $('vUseLab').onclick=async()=>{
+    const token=generation;
+    try{
+      const {modeledBaseline}=await import('./merge-generator.mjs');
+      const profile=$('vLabProfile').value;
+      if(token!==generation||!profile||busy||reading||!merging())return;
+      if((base||commands.value)&&!confirm('Replace the baseline and clear any TMSH commands? The proposed merge stays in the editor.'))return;
+      useLab(profile,modeledBaseline(profile),$('vMerge').value);
+      $('vMerge').focus();
+    }catch{text('vInputError','Unable to load this modeled baseline.')}
+  };
+  async function openReview(source){
+    if(planView||busy||reading)return;
+    if(!merging()){
+      $('vFormat').value='merge';
+      invalidate();format();
+    }
+    pane('vConfig');
+    $('vReviewEditor').open=true;
+    const token=generation;
+    await ensureReviews();
+    if(token!==generation||!merging()||!dialog.open||$('vConfig').hidden)return;
+    const menu=$('vReviewChoice');
+    if(!menu||!Array.from(menu.options).some(option=>option.value===source)){
+      text('vInputError','This review could not be loaded. Return to Qualification and retry.');
+      return;
+    }
+    menu.value=source;menu.dispatchEvent(new Event('change',{bubbles:true}));
+    menu.focus();menu.scrollIntoView({block:'center'});
+  }
+  let reviewLoading;
+  $('vReviewEditor').ontoggle=ensureReviews;
+  function ensureReviews(){
+    const root=$('vReviewDrafts');
+    if(!$('vReviewEditor').open||root.querySelector('select'))return;
+    return reviewLoading??=loadReviews(root).finally(()=>{reviewLoading=null});
+  }
+  async function loadReviews(root){
+    root.textContent='Loading review examples…';
+    try{
+      const {mountReviews}=await import('./rc88-review-editor.mjs');
+      await mountReviews(root,{
+        pending:()=>pendingMerge('review'),
+        inspect:data=>inspect(data.mode,data.base,data.change,data.target),
+        apply:async(profile,baseline,proposal)=>{
+          if(busy||reading||!merging())return;
+          if((base||commands.value||$('vMerge').value)&&!confirm('Replace current inputs with this modeled baseline and proposal?'))return;
+          useLab(profile,baseline,proposal);await run();
+        }
+      });
+    }catch{root.textContent='Unable to load the offline examples. Reopen this section to retry.'}
+  }
+  $('vExamples').ontoggle=async()=>{
+    if(!$('vExamples').open||$('vExample').options.length)return;
+    try{
+      const {ltmExamples:examples}=await import('./rc88-ltm-examples.mjs');
+      const menu=$('vExample');
+      if(menu.options.length)return;
+      examples.forEach((r,i)=>{if(r.fixIndex!==null)menu.add(new Option(r.name,String(i)))});
+      menu.onchange=()=>text('vExplanation',examples[menu.value].explanation);
+      menu.onchange();
+      const compare=async fix=>{
+        const token=generation;
+        const {replayConfig,replayProfile}=await import('./merge-generator.mjs');
+        const row=examples[menu.value];
+        if(token!==generation||busy||reading||!merging())return;
+        if((base||commands.value||$('vMerge').value)&&!confirm('Replace current inputs with the ASM + LTM lab example?'))return;
+        useLab(replayProfile,replayConfig,(fix?examples[row.fixIndex]:row).text);
+        await run();
+      };
+      $('vTryExample').onclick=()=>compare(false);
+      $('vTryFix').onclick=()=>compare(true);
+    }catch{text('vInputError','Unable to load the LTM examples.')}
+  };
+  $('vKind').onchange=()=>{
+    pendingMerge('generator');
+    const kind=$('vKind').value;
+    $('vFirstLabel').hidden=!['service','node'].includes(kind);
+    $('vServiceInputs').hidden=kind!=='service';
+    if(Object.hasOwn(firstAddress,kind))$('vFirst').value=firstAddress[kind];
+  };
+  $('vGenerate').onclick=async()=>{
+    if(busy||reading||!merging())return;
+    const token=generation;
+    try{
+      const {generateMerge,replayConfig,replayProfile}=await import('./merge-generator.mjs');
+      if(token!==generation||busy||reading||!merging())return;
+      const proposal=generateMerge({kind:$('vKind').value,prefix:$('vPrefix').value,
+        first:$('vFirst').value,second:$('vSecond').value,vip:$('vVip').value});
+      if((base||commands.value||$('vMerge').value)&&!confirm('Replace the current baseline and proposal with the generated lab configuration?'))return;
+      useLab(replayProfile,replayConfig,proposal);await run();
+    }catch(e){text('vInputError',e.message)}
+  };
+  $('vRecorded').onclick=()=>{
+    if((base||commands.value||$('vMerge').value)&&!confirm('Replace the current inputs with the lab example?'))return;
+    reset();commands.value=example;
+    text('vBaseline','Lab example. Select Verify offline to compare the commands with recorded MCPD results.');invalidate();
+  };
   $('vSample').onclick=()=>{
-    if((base||commands.value)&&!confirm('Replace the current baseline and commands with the example?'))return;
+    if((base||commands.value||$('vMerge').value)&&!confirm('Replace the current baseline and proposal with the example?'))return;
     reset();base=sample;commands.value=batch;text('vBaseline','Example · Shop · TMOS 17.5.1.6');invalidate();
   };
-  $('vRun').onclick=run;$('vClear').onclick=reset;commands.oninput=invalidate;
-  $('vSave').onclick=()=>download('change-review.json',JSON.stringify(report,null,2));
-  $('vSaveUndo').onclick=()=>download('rollback.tmsh',report.tx.generated_rollback.script,'text/plain');
-  $('vSavePolicy').onclick=()=>download('original-policy.json',state().original.raw);
+  $('vRun').onclick=run;$('vClear').onclick=reset;commands.oninput=()=>{
+    if(!base)text('vBaseline','No baseline selected');
+    invalidate();
+  };
+  $('vReviewDrafts').addEventListener('change',e=>{
+    if(e.target.id==='vReviewChoice')invalidate();
+  });
+  $('vSave').onclick=()=>{
+    if(exportCurrent(report,'vSave'))download('change-review.json',JSON.stringify(report,null,2));
+  };
+  $('vSaveUndo').onclick=()=>saveBound('vSaveUndo');
+  $('vSavePolicy').onclick=()=>{
+    if(busy||reading||$('vSavePolicy').disabled||!exportInputs?.policyUndo)return;
+    if(!sameInputs(exportInputs)){
+      invalidate();mark('vState','Checks needed','bad');
+      item('Download stopped','The policy or change inputs changed. Repeat verification before downloading.');
+      return;
+    }
+    download('original-policy.json',exportInputs.originalRaw);
+  };
   function open(plan){
     const changed=planView!==plan;
     planView=plan;
+    if(changed)$('vQualification').replaceChildren();
     $('vInstructions').hidden=plan;
     commands.readOnly=plan;
-    $('vSample').hidden=plan;
+    $('vSample').hidden=$('vRecorded').hidden=plan;
     $('vClear').hidden=plan;
     $('vSuggestion').hidden=plan||!snapshot||!$('vPool').options.length;
     dialog.querySelector('[data-v="vPolicy"]').hidden=plan;
     text('verifyClose',plan?'Back to plan':'Back to Studio');
     if(changed||!report)invalidate();
-    pane('vConfig');dialog.showModal();
+    format();pane('vConfig');dialog.showModal();
   }
   $('openVerify').onclick=()=>open(false);
   $('verifyClose').onclick=$('vReturn').onclick=()=>dialog.close();
   dialog.oncancel=e=>{if(busy)e.preventDefault()};
   for(const b of dialog.querySelectorAll('[data-v]'))b.onclick=()=>pane(b.dataset.v);
-  window.addEventListener('beforeunload',e=>{if(busy||reading||commands.value.trim()){e.preventDefault();e.returnValue=true}});
-  reset();return {invalidate,clear,openPlan:()=>open(true),detachPlan(){staged=null},evidence(batch,revision){
+  window.addEventListener('beforeunload',e=>{if(busy||reading||commands.value.trim()||$('vMerge').value.trim()){e.preventDefault();e.returnValue=true}});
+  async function checkPlan(file,proposal){
+    if(!file?.size||file.size>33554432)throw Error('Choose a nonempty bigip.conf up to 32 MiB.');
+    let original;
+    try{original=new TextDecoder('utf-8',{fatal:true}).decode(await file.arrayBuffer())}
+    catch{throw Error('Choose a readable UTF-8 bigip.conf file.')}
+    const inventory=await inspect(0,original,'');
+    if(inventory.status!=='LOADED'||!inventory.baseline_objects)
+      throw Error('This file has no readable BIG-IP objects. Choose the original bigip.conf, not a policy or plan export.');
+    const tx=await inspect(7,original,proposal);
+    if(generatedRecovery(tx)&&!await boundRecovery(tx,original,proposal))
+      throw Error('Could not confirm the exact rollback for this file. Use localhost or HTTPS and retry.');
+    return {tx,waf:null,recovery:null,device:null};
+  }
+  reset();return {invalidate,clear,checkPlan,checkDeclaration:(text,access=false)=>inspect(1,
+    'sys global-settings { hostname lab.example.invalid }\n'+(access?'sys provision apm { level nominal }\n':''),text,'17.5.1.6'),openPlan:()=>open(true),detachPlan(){staged=null},
+  async bindPlan(current,batch,revision){
+    const saved=exportInputs;
+    const matches=()=>current&&current===this.evidence(batch,revision)&&saved&&saved===exportInputs&&
+      !saved.merge&&saved.baseline===base&&saved.proposal===batch&&saved.profile===labProfile;
+    return matches()&&await boundRecovery(current.tx,saved.baseline,batch)&&matches();
+  },evidence(batch,revision){
     return !busy&&!reading&&report&&staged?.result===report&&commands.value===batch&&staged.batch===batch&&staged.revision===revision?report:null;
   },stage(batch,revision){
     if(commands.value!==batch&&commands.value&&!confirm('Replace the current verifier batch?'))return false;

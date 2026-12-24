@@ -2,7 +2,9 @@
 
 **[RC.45 safety restrictions](RC45.md)** supersede earlier write instructions. Production deployment, real fleet staging, direct inactive policy writes and new live source capture are disabled. Preview, simulation, inspection and emergency cleanup remain available.
 
-See [RC.29 LTM qualification](RC29.md) and [RC.28 capabilities and test findings](RC28.md). **Configure a BIG-IP** now orders prerequisites and supports selected network, TLS listener and LTM changes. On Review choose Open verifier, load your baseline, run the offline checks and return to Configure a BIG-IP to review rollback. Simulation sign-off cannot authorize deployment.
+For [RC.91](HANDOFF-RC91.md), start in **Configure a BIG-IP**. Choose modules, enter the objects and review the dry run, targets and optional Git settings. Verify offline in the wizard. A lab example can exercise the model without customer files. Use the target's actual baseline to check changes to existing objects. Review the inverse and any unresolved findings before simulation sign-off. A sandbox transaction that validates and is discarded leaves committed recovery and service continuity untested.
+
+See [RC.29 LTM qualification](RC29.md) and [RC.28 capabilities and test findings](RC28.md). **Configure a BIG-IP** now orders prerequisites and supports selected network, TLS listener and LTM changes. Simulation sign-off cannot authorize deployment.
 
 The attended lab test on 17.5.1.6 build 0.0.25 validated a node, pool and TLS virtual server in one interactive transaction and discarded it. The Studio key-based path requires a dedicated account and verified host pin. Stop if the probe cannot establish batch isolation. The monitor walkthrough requires an existing pool. Older release descriptions describe their original scope.
 

@@ -2,7 +2,7 @@
 import {execFileSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
 import {mkdtempSync,readFileSync,rmSync,realpathSync} from 'node:fs';
-import {tmpdir} from 'node:os';
+import {devNull,tmpdir} from 'node:os';
 import {join,resolve,relative,isAbsolute,sep} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {openReview} from './git-review.mjs';
@@ -24,7 +24,9 @@ function artifact(digest,approval,rollbackReference){
  return JSON.stringify({schema:'studio/receipt-v1',digest,approval,rollbackReference,deploymentEnabled:false},null,2)+'\n';
 }
 export function receipt(action,raw,cwd=process.cwd(),expected,expectedHead){
- const input=JSON.parse(raw);
+ // V8 syntax errors can include excerpts of plans and repository contents.
+ let input;
+ try{input=JSON.parse(raw)}catch{throw Error('Invalid Studio plan JSON.')}
  if(input.schema!=='studio/change-plan-v2'||!input.repository||input.rollbackRequired!==true)throw Error('Expected a Studio v2 plan with Git settings.');
  const {provider,url,branch,directory,approval,authentication}=input.repository;
  const settings=gitSettings(provider,url,branch,directory,approval,authentication);
@@ -32,7 +34,17 @@ export function receipt(action,raw,cwd=process.cwd(),expected,expectedHead){
  const digest=createHash('sha256').update(raw).digest('hex');
  const head='studio/'+digest.slice(0,20),file=directory+'/receipt.json';
  const {STUDIO_REVIEW_TOKEN, ...gitEnv}=process.env;
+ // A hook or CI environment can redirect refs or leave receipt objects in
+ // a temporary store. Discover the repository from the checkout itself.
+ const routing=['GIT_DIR','GIT_WORK_TREE','GIT_COMMON_DIR','GIT_NAMESPACE',
+   'GIT_OBJECT_DIRECTORY','GIT_ALTERNATE_OBJECT_DIRECTORIES','GIT_QUARANTINE_PATH'];
+ if(Object.keys(gitEnv).some(key=>routing.includes(key.toUpperCase())))
+   throw Error('Use the intended checkout without inherited Git repository overrides.');
  gitEnv.GIT_NO_REPLACE_OBJECTS='1';
+ // Legacy grafts still rewrite parents with replacement objects disabled.
+ // Use stored ancestry and the checkout's own shallow boundary for every read.
+ gitEnv.GIT_GRAFT_FILE=devNull;
+ delete gitEnv.GIT_SHALLOW_FILE;
  gitEnv.GIT_LITERAL_PATHSPECS='1';
  gitEnv.GIT_NO_LAZY_FETCH='1';
  gitEnv.GIT_TERMINAL_PROMPT='0';
@@ -42,7 +54,8 @@ export function receipt(action,raw,cwd=process.cwd(),expected,expectedHead){
     {cwd,env:gitEnv,encoding:'utf8',stdio:['pipe','pipe','pipe'],timeout:90000,...options}).trimEnd()}
    catch{throw Error('Git command failed. Check the checkout and inspect remote state before retrying.')}
  };
- if(run(['rev-parse','--show-prefix'])!=='')throw Error('Run from the checkout root.');
+ if(run(['rev-parse','--show-prefix'])!==''||run(['rev-parse','--is-inside-work-tree'])!=='true')
+   throw Error('Run from the checkout root.');
  if(run(['remote','get-url','--all','origin'])!==settings.url||run(['remote','get-url','--push','--all','origin'])!==settings.url)
    throw Error('Origin must match the configured HTTPS repository for fetch and push.');
  const ref='refs/heads/'+head,tracking='refs/remotes/origin/'+branch;
@@ -61,44 +74,43 @@ export function receipt(action,raw,cwd=process.cwd(),expected,expectedHead){
  if(expected!==base)throw Error('Base changed. Fetch and inspect again.');
  const onlyReceipt=(before,after)=>run(['diff-tree','--ignore-submodules=none','--no-renames',
   '--no-commit-id','--name-only','-r','-z',before,after,'--'])===file+'\0';
- const readRecord=(id,strict)=>{
+ const readRecord=id=>{
    const entry=run(['ls-tree',id,'--',file]);
    if(!entry.startsWith('100644 blob ')||!entry.endsWith('\t'+file))throw Error('Missing or unsafe receipt path.');
    const blob=entry.split(' ')[2].split('\t')[0];
    if(!objectId(blob)||Number(run(['cat-file','-s',blob]))>512)throw Error('Unexpected receipt size.');
-   const record=JSON.parse(run(['cat-file','blob',blob]));
+   const contents=run(['cat-file','blob',blob]);
+   let record;
+   try{record=JSON.parse(contents)}catch{throw Error('Unexpected receipt content.')}
    if(!/^[0-9a-f]{64}$/.test(record?.digest)||typeof record.digest!=='string'||
       !['One reviewer','Two reviewers'].includes(record.approval)||!objectId(record.rollbackReference)||
       run(['hash-object','--stdin'],{input:artifact(record.digest,record.approval,record.rollbackReference)})!==blob)
       throw Error('Unexpected receipt content.');
-   if(strict){
-     const parents=run(['show','-s','--format=%P',id]).split(' ');
-     if(parents[0]!==record.rollbackReference||parents.length>2)
-       throw Error('Receipt rollback reference differs from the integration base.');
-     run(['cat-file','-e',record.rollbackReference+'^{commit}']);
-     if(!onlyReceipt(record.rollbackReference,id))throw Error('Unexpected branch content.');
-     if(parents.length===2){
-       const review=parents[1];
-       if(run(['show','-s','--format=%P',review])!==record.rollbackReference||
-          run(['rev-parse',review+'^{tree}'])!==run(['rev-parse',id+'^{tree}']))
-         throw Error('Merge does not preserve the reviewed receipt and base.');
-       return {id:review,integrationCommit:id,...record};
-     }
+   const parents=run(['show','-s','--format=%P',id]).split(' ');
+   if(parents[0]!==record.rollbackReference||parents.length>2)
+     throw Error('Receipt rollback reference differs from the integration base.');
+   run(['cat-file','-e',record.rollbackReference+'^{commit}']);
+   if(!onlyReceipt(record.rollbackReference,id))throw Error('Unexpected branch content.');
+   if(parents.length===2){
+     const review=parents[1];
+     if(run(['show','-s','--format=%P',review])!==record.rollbackReference||
+        run(['rev-parse',review+'^{tree}'])!==run(['rev-parse',id+'^{tree}']))
+       throw Error('Merge does not preserve the reviewed receipt and base.');
+     return {id:review,integrationCommit:id,...record};
    }
    return {id,...record};
  };
- if(action==='history'){
-   if(run(['rev-parse','--is-shallow-repository'])!=='false')throw Error('Fetch complete history before checking rollback references.');
-   const receipts=history.map(id=>readRecord(id,true));
-   if(resolveCommit(tracking)!==base)throw Error('Base changed. Fetch and inspect again.');
-   return {...info,receipts,deploymentEnabled:false};
- }
- if(run(['ls-tree',base,'--',file]))readRecord(base,false);
+ // Every operation after inspection checks the same 20 most recent changes.
+ // A receipt may predate unrelated commits, so check its integration parent.
+ if(run(['rev-parse','--is-shallow-repository'])!=='false')throw Error('Fetch complete history before checking rollback references.');
+ const receipts=history.map(readRecord);
+ if(resolveCommit(tracking)!==base)throw Error('Base changed. Fetch and inspect again.');
+ if(action==='history')return {...info,receipts,deploymentEnabled:false};
  const data=artifact(digest,approval,base);
  if(action!=='commit'){
    const id=resolveCommit(ref);
    if(!objectId(expectedHead)||expectedHead!==id)throw Error('Review branch changed. Require the exact receipt commit ID.');
-   const record=readRecord(id,true);
+   const record=readRecord(id);
    if(record.digest!==digest||record.approval!==approval||record.rollbackReference!==base||
       run(['show','-s','--format=%P%n%B',id])!==base+'\nRecord Studio review digest '+digest)
      throw Error('Unexpected branch content.');

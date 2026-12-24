@@ -27,7 +27,7 @@ test('protected listeners add a complete independent TLS and monitor matrix',()=
  }
 });
 
-test('repairs change exactly the single broken reference and never suppress the policy review',async()=>{
+test('only repaired references allow offline verification and exact rollback',async()=>{
  const vm={TextEncoder,TextDecoder,atob,postMessage:r=>vm.result=r};
  runInNewContext(readFileSync('public/offline-worker.js','utf8'),vm);
  assert.equal(controls.length,6);
@@ -41,10 +41,11 @@ test('repairs change exactly the single broken reference and never suppress the 
    vm.result=null;
    await vm.onmessage({data:{mode:1,strict:true,base:'sys global-settings { hostname lab.example.invalid }\n',network:'',change:text,target:'17.5.1.6'}});
    const r=vm.result;
-   assert.equal(r.status,'REVIEW',module);
+   assert.equal(r.status,repair?'REVIEW':'PASS',module);
    assert.equal(r.native_verified,false,module);
-   assert.equal(r.rollback_gate.verified,false,module);
-   assert.ok(r.findings.some(f=>f.code==='LTM_POLICY_SCOPE'),module);
+   assert.equal(r.rollback_gate.verified,!repair,module);
+   if(!repair)assert.equal(r.generated_rollback.matches_baseline,true,module);
+   assert.equal(r.findings.some(f=>f.code==='LTM_POLICY_SCOPE'),module.endsWith('/missing-asm'),module);
    assert.equal(r.findings.some(f=>f.code==='UNRESOLVED'),Boolean(repair),module);
  }
 });

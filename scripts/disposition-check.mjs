@@ -9,6 +9,7 @@ import {labJournal} from '../test/rc57-authority.mjs';
 import {compareIncidents} from '../test/rc58-review.mjs';
 import {compareCandidate,authorityStatus,installedBroker} from '../lib/disposition-broker.mjs';
 import {inspectJournal} from '../lib/journal-integrity.mjs';
+import {pairedSummary} from '../lib/controller-summary.mjs';
 
 const bytes=path=>{
  const s=lstatSync(path);
@@ -27,7 +28,8 @@ function read(path){
 try{
  assert.equal(process.platform,'linux');
  const candidate=process.argv.length===3&&process.argv[2]==='--compare-public-policy';
- assert.ok(candidate||process.argv.length===2);
+ const local=process.argv.length===3&&process.argv[2]==='--local-summary';
+ assert.ok(candidate||local||process.argv.length===2);
  let input;
  if(candidate){
   const chunks=[];
@@ -48,9 +50,19 @@ try{
  const journalDigest=compareIncidents(read(dir+'rc50.sqlite'),db,targets);
  const pair=db.prepare("SELECT target,scope FROM rehearsals WHERE state='QUARANTINED' ORDER BY scope")
   .all().map(row=>[row.target,row.scope]);
- const availability=authorityStatus();
+ const availability=local?null:authorityStatus();
  Object.assign(report,{archiveMatches:true,quarantined,dispositions,controllerHolds,availability});
- if(controllerHolds)report.reason='CONTROLLER_HELD';
+ if(local){
+  // Only counts from the original matched archive. Never contact a broker or device.
+  const pending=db.prepare("SELECT count(*) n FROM rehearsals WHERE state NOT IN ('APPROVED','CANCELLED','VERIFIED','RECOVERED_FAILURE')").get().n;
+  let drafts;
+  try{
+   const {planSummary}=await import('../lib/rc91-recovery-plans.mjs');
+   drafts=planSummary(userInfo().homedir+'/.local/state/insight-studio',
+    {inventory:sha(data),journalDigest,pair},targets);
+  }catch{/* Missing or invalid drafts must never hide the original holds. */}
+  console.log(JSON.stringify(pairedSummary({at:Date.now(),pending,quarantined,dispositions,busy:controllerHolds>0,...drafts})));
+ }else if(controllerHolds)report.reason='CONTROLLER_HELD';
  else if(candidate){
   report.comparison=compareCandidate(input,{inventory:sha(data),journalDigest,pair});
   report.reason='INDEPENDENT_AUTHORITY_REQUIRED';
@@ -67,11 +79,11 @@ try{
   report.reason=dispositions?'AUDIT_AND_FRESH_REVIEW_REQUIRED':'SIGNED_DISPOSITION_REQUIRED';
   report.endpointAuthenticated=true;
  }
- process.exitCode=1;
+ process.exitCode=local?0:1;
 }catch{
  report.reason='UNCONFIRMED_PREREQUISITES';
  process.exitCode=2;
 }finally{
  for(const db of opened)db.close();
- console.log(JSON.stringify(report));
+ if(process.argv[2]!=='--local-summary')console.log(JSON.stringify(report));
 }

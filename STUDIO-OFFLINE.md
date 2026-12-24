@@ -1,0 +1,53 @@
+# Insight BIG-IP Studio Offline · RC.91
+
+This build is for local configuration preparation and review on a trusted workstation. It has no HTTP API, device connector service, Git service, credential store or deployment endpoint. It serves only the bundled editor and verification assets over IPv4 loopback. It does not contact a BIG-IP, including during a dry run.
+
+## Run the packaged application
+
+Use Node.js 24. The standalone file needs no npm installation, registry access, Docker, WSL, administrative privileges or appliance credentials. Check its SHA-256 against the digest from a trusted build. Start it from a terminal.
+
+~~~sh
+node Studio-Offline-RC91.mjs
+~~~
+
+Open [Studio Offline](http://127.0.0.1:8081/). Leave the terminal open. Stop it with Ctrl+C. To use another port, pass the number as the last argument. Keep the same browser profile, host and port for browser-saved drafts. The connected Studio installation is separate. Its sessions and data do not migrate automatically.
+
+The packaged UI uses the same browser modules as Studio. Connected features are unavailable. Use a trusted browser profile without untrusted extensions. Imported policies, configuration exports and reports may contain sensitive details. Keep them in protected local storage. The editor can retain tab drafts and encrypted browser saves. Download an encrypted copy before switching profiles or clearing browser storage.
+
+## Review a change
+
+1. Open **Start guided setup** or the offline verifier. Try the built-in example first. A generated model can check rules without a customer export.
+2. Use the actual current baseline for an object-specific rollback. A model cannot establish the state of an unseen device. Editing a proposal or replacing the baseline invalidates its previous verification.
+3. Review all warnings and unresolved references. Treat an unsupported operation, an advisory acceptance or a missing recovery proof as a hold. A successful modeled rollback covers the exact inputs checked.
+4. For WAF, create a policy or open JSON or XML. Check the diff and export. Use JSON for the policy verifier. XML editing does not establish MCPD or WAF enforcement compatibility. Local traffic replay estimates the explicit rules it models.
+5. Keep the proposed change, review and inverse together. Nothing in the package applies a change. A new baseline or a changed target needs fresh verification.
+
+## Qualification boundary
+
+Chrome covered 80 wizard entries on desktop and phone widths. Seventeen had executable offline checks, 62 were planning-only and one opened the WAF editor. Those counts describe workflow coverage. An executable check can correctly reject a proposal. All 73 historical recovery cases remain held.
+
+The [native evidence](RC88-NATIVE.md) compares 3,162 forward observations against TMOS 17.5.1.6 build 0.0.25. The new unseen-input tests are synthetic. The package does not establish universal appliance compatibility, service continuity or safe deployment. The [recovery status](RC88-VM-BACKUP.md) remains separate. Skipping licensed recovery for this distribution grants no device authority.
+
+## Build and check
+
+Run at the repository root with Node 24.18.0. Use a new output path. Store the artifact outside the repository. The builder checks an explicit asset list and normalizes line endings. The startup digest checks asset integrity. It does not authenticate the publisher.
+
+~~~sh
+node scripts/rc88-offline-build.mjs ../Studio-Offline-RC91.mjs
+node --test test/rc88-offline-distribution.test.mjs test/rc88-unseen-offline.test.mjs
+~~~
+
+With the package running on port 8081, Python Playwright installed and BROWSER pointing to Chrome, run the three browser suites below. In PowerShell set `$env:STUDIO_OFFLINE_TEST='1'` instead of the export command.
+
+~~~sh
+export STUDIO_OFFLINE_TEST=1
+python test/rc88-packaged-browser.py
+python test/rc78-walkthrough.py
+python test/rc88-waf-offline-browser.py
+~~~
+
+Windows and WSL reproduced the same SHA-256 for this RC.91 package.
+
+~~~text
+fb1ba035dc89c0c08596f737c896a9688be98e4507546ce817156956782fee89
+~~~

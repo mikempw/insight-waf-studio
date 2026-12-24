@@ -19,3 +19,5 @@
 /offline/.cargo/config.toml
 /offline/BIG-IP-Offline-RC26.html
 !/offline/examples/tls/*.pem
+
+/offline/validation/target/

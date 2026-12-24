@@ -1,0 +1,1412 @@
+{
+  "scope": "VE",
+  "version": "17.5.1.6",
+  "build": "0.0.25",
+  "offline": true,
+  "freshDeviceEvidence": false,
+  "nativeVerified": false,
+  "deploymentEnabled": false,
+  "engine": "873d0801429a2b4c67d701a2c04ffe11d37905d93b11af099f69d6b9842cf4d7",
+  "worker": "1fd526dae8522c013b47372b7ab92aef2e0112406d75a3388155cd23aa24b60d",
+  "decisions": "f0aa9140379dd497a1ea2055d03c2d5a40b67188cad622a3602649055db653e6",
+  "cases": 1409,
+  "forward": {
+    "PASS": 993,
+    "FAIL": 138,
+    "REVIEW": 278
+  },
+  "strict": {
+    "PASS": 993,
+    "FAIL": 138,
+    "REVIEW": 278
+  },
+  "statuses": {
+    "ACCEPTED": {
+      "cases": 1066,
+      "forward": {
+        "PASS": 993,
+        "FAIL": 0,
+        "REVIEW": 73
+      },
+      "strict": {
+        "PASS": 993,
+        "FAIL": 0,
+        "REVIEW": 73
+      }
+    },
+    "MCPD_REJECTED": {
+      "cases": 259,
+      "forward": {
+        "PASS": 0,
+        "FAIL": 87,
+        "REVIEW": 172
+      },
+      "strict": {
+        "PASS": 0,
+        "FAIL": 87,
+        "REVIEW": 172
+      }
+    },
+    "SYNTAX_REJECTED": {
+      "cases": 50,
+      "forward": {
+        "PASS": 0,
+        "FAIL": 33,
+        "REVIEW": 17
+      },
+      "strict": {
+        "PASS": 0,
+        "FAIL": 33,
+        "REVIEW": 17
+      }
+    },
+    "MONITOR_WARNING": {
+      "cases": 2,
+      "forward": {
+        "PASS": 0,
+        "FAIL": 0,
+        "REVIEW": 2
+      },
+      "strict": {
+        "PASS": 0,
+        "FAIL": 0,
+        "REVIEW": 2
+      }
+    },
+    "INPUT_REJECTED": {
+      "cases": 28,
+      "forward": {
+        "PASS": 0,
+        "FAIL": 18,
+        "REVIEW": 10
+      },
+      "strict": {
+        "PASS": 0,
+        "FAIL": 18,
+        "REVIEW": 10
+      }
+    },
+    "APM_LOG_WARNING": {
+      "cases": 4,
+      "forward": {
+        "PASS": 0,
+        "FAIL": 0,
+        "REVIEW": 4
+      },
+      "strict": {
+        "PASS": 0,
+        "FAIL": 0,
+        "REVIEW": 4
+      }
+    }
+  },
+  "exactInputs": {
+    "ACCEPTED": {
+      "cases": 1063,
+      "forward": {
+        "PASS": 993,
+        "FAIL": 0,
+        "REVIEW": 70
+      },
+      "strict": {
+        "PASS": 993,
+        "FAIL": 0,
+        "REVIEW": 70
+      }
+    },
+    "MCPD_REJECTED": {
+      "cases": 258,
+      "forward": {
+        "PASS": 0,
+        "FAIL": 87,
+        "REVIEW": 171
+      },
+      "strict": {
+        "PASS": 0,
+        "FAIL": 87,
+        "REVIEW": 171
+      }
+    },
+    "SYNTAX_REJECTED": {
+      "cases": 50,
+      "forward": {
+        "PASS": 0,
+        "FAIL": 33,
+        "REVIEW": 17
+      },
+      "strict": {
+        "PASS": 0,
+        "FAIL": 33,
+        "REVIEW": 17
+      }
+    },
+    "MONITOR_WARNING": {
+      "cases": 2,
+      "forward": {
+        "PASS": 0,
+        "FAIL": 0,
+        "REVIEW": 2
+      },
+      "strict": {
+        "PASS": 0,
+        "FAIL": 0,
+        "REVIEW": 2
+      }
+    },
+    "INPUT_REJECTED": {
+      "cases": 28,
+      "forward": {
+        "PASS": 0,
+        "FAIL": 18,
+        "REVIEW": 10
+      },
+      "strict": {
+        "PASS": 0,
+        "FAIL": 18,
+        "REVIEW": 10
+      }
+    },
+    "APM_LOG_WARNING": {
+      "cases": 4,
+      "forward": {
+        "PASS": 0,
+        "FAIL": 0,
+        "REVIEW": 4
+      },
+      "strict": {
+        "PASS": 0,
+        "FAIL": 0,
+        "REVIEW": 4
+      }
+    }
+  },
+  "templates": [
+    {
+      "ref": "rc29-apm-controls #7",
+      "modules": "apm,ltm",
+      "recorded": "MCPD_REJECTED",
+      "template": true,
+      "forward": "REVIEW",
+      "strict": "REVIEW",
+      "action": null,
+      "findings": [
+        "REVIEW/LDAP_POOL_SELECTION",
+        "REVIEW/OPAQUE",
+        "REVIEW/ROLLBACK_REQUIRED"
+      ]
+    },
+    {
+      "ref": "rc29-apm-controls #10",
+      "modules": "apm,ltm",
+      "recorded": "ACCEPTED",
+      "template": true,
+      "forward": "REVIEW",
+      "strict": "REVIEW",
+      "action": "credentials",
+      "findings": [
+        "REVIEW/OPAQUE",
+        "REVIEW/ROLLBACK_REQUIRED"
+      ]
+    },
+    {
+      "ref": "rc41-mixed #3",
+      "modules": "apm,asm,ltm",
+      "recorded": "ACCEPTED",
+      "template": true,
+      "forward": "REVIEW",
+      "strict": "REVIEW",
+      "action": "credentials",
+      "findings": [
+        "REVIEW/OPAQUE",
+        "REVIEW/ROLLBACK_REQUIRED"
+      ]
+    },
+    {
+      "ref": "rc41-primary #2",
+      "modules": "asm,ltm",
+      "recorded": "ACCEPTED",
+      "template": true,
+      "forward": "REVIEW",
+      "strict": "REVIEW",
+      "action": "visibility",
+      "findings": [
+        "REVIEW/OPAQUE",
+        "REVIEW/ROLLBACK_REQUIRED"
+      ]
+    }
+  ],
+  "excluded": [
+    {
+      "ref": "ve-enabled #28",
+      "recorded": "INCONCLUSIVE",
+      "reason": "NO_REPLAY_INPUT"
+    },
+    {
+      "ref": "ve-verdicts #58",
+      "recorded": "ACCEPTED",
+      "reason": "HARDWARE_ONLY"
+    }
+  ],
+  "rejected": {
+    "cases": 337,
+    "forward": {
+      "PASS": 0,
+      "FAIL": 138,
+      "REVIEW": 199
+    },
+    "strict": {
+      "PASS": 0,
+      "FAIL": 138,
+      "REVIEW": 199
+    }
+  },
+  "warnings": {
+    "cases": 6,
+    "forward": {
+      "PASS": 0,
+      "FAIL": 0,
+      "REVIEW": 6
+    },
+    "strict": {
+      "PASS": 0,
+      "FAIL": 0,
+      "REVIEW": 6
+    }
+  },
+  "invalidInverseBlocked": 1409,
+  "suppliedInverseRestored": 993,
+  "findingsByDistinctCase": {
+    "REVIEW/ACCESS_PROFILE_REVIEW": 17,
+    "REVIEW/APM_BASELINE": 8,
+    "REVIEW/OPAQUE": 77,
+    "REVIEW/ROLLBACK_REQUIRED": 278,
+    "FAIL/ASM_BINDING_PROFILE": 24,
+    "FAIL/ROLLBACK_REQUIRED": 138,
+    "REVIEW/ASM_WEBSECURITY": 52,
+    "REVIEW/ASM_ACTION_REFERENCE": 5,
+    "REVIEW/LTM_POLICY_SCOPE": 37,
+    "REVIEW/UNRESOLVED": 53,
+    "REVIEW/ASM_ASSOCIATION": 19,
+    "REVIEW/ASM_HTTP_REQUIRED": 61,
+    "REVIEW/COOKIE_HTTP": 45,
+    "REVIEW/IRULE_HTTP_PROFILE": 3,
+    "REVIEW/ASM_CONTROL_REQUIRED": 3,
+    "REVIEW/POLICY_EMPTY": 3,
+    "REVIEW/UNMODELED_FIELD": 11,
+    "REVIEW/WEIGHTED_MEMBER_LIMIT": 8,
+    "REVIEW/WEIGHTED_NODE_LIMIT": 8,
+    "FAIL/MONITOR_QUORUM": 2,
+    "FAIL/SOURCE_HOST_BITS": 2,
+    "FAIL/SOURCE_LENGTH": 1,
+    "REVIEW/SOURCE_PREFIX": 5,
+    "FAIL/POOL_DOWN_ACTION": 2,
+    "REVIEW/NODE_MEMBER_MONITOR": 3,
+    "REVIEW/MEMBER_FIELDS": 6,
+    "FAIL/POLICY_RULE_NAME": 9,
+    "FAIL/LISTENER_CONFLICT": 1,
+    "FAIL/DUPLICATE_NODE_ADDRESS": 1,
+    "REVIEW/ADDRESS_CONFLICT": 2,
+    "REVIEW/MONITOR_TIMING": 3,
+    "REVIEW/MONITOR_ZERO": 2,
+    "REVIEW/PERSIST_FALLBACK": 1,
+    "FAIL/SSL_CONTEXT": 1,
+    "REVIEW/HTTP2_TLS_COMPATIBILITY": 4,
+    "REVIEW/FASTL4_CONFLICT": 1,
+    "FAIL/SNAT_POOL": 1,
+    "FAIL/MEMBER_RATIO": 2,
+    "FAIL/PORT": 1,
+    "REVIEW/POOL_PRIORITY_CAPACITY": 9,
+    "FAIL/ASM_BINDING_HTTP": 43,
+    "REVIEW/ASM_LOG_REFERENCE": 3,
+    "REVIEW/ASM_DISABLED": 1,
+    "REVIEW/ACCESS_POLICY_REFERENCE": 7,
+    "REVIEW/APM_PAIR": 16,
+    "REVIEW/ACCESS_LOG_REFERENCE": 4,
+    "REVIEW/ACCESS_LOG_DEFAULT": 7,
+    "REVIEW/ACCESS_HTTP_REQUIRED": 4,
+    "FAIL/LDAP_ADMIN_DN": 3,
+    "REVIEW/ACCESS_PROFILE_BINDING": 3,
+    "REVIEW/WEBTOP_PROPERTY": 3,
+    "REVIEW/LDAP_ADMIN_PASSWORD": 3,
+    "REVIEW/WEBTOP_TYPE": 2,
+    "REVIEW/LDAP_POOL_SELECTION": 1,
+    "REVIEW/DNS_DEPENDENCY": 11,
+    "REVIEW/WIDEIP_POOL_REFERENCE": 10,
+    "FAIL/GTM_LISTENER_FORMAT": 2,
+    "REVIEW/DNS_PARENT": 4,
+    "REVIEW/DNS_SCOPE": 13,
+    "REVIEW/FIRST_USE_RESIDUE": 7,
+    "FAIL/LISTENER_CONNECTION_LIMIT": 2,
+    "FAIL/RATE_NUMBER": 6,
+    "FAIL/RATE_MODE": 1,
+    "REVIEW/RATE_MASK_SCOPE": 18,
+    "REVIEW/SELF_ADDRESS": 1,
+    "FAIL/DUPLICATE_SELF_IP": 1,
+    "FAIL/POOL_NUMBER": 6,
+    "FAIL/POOL_RESELECT_LIMIT": 4,
+    "REVIEW/RENEGOTIATION_SCOPE": 6,
+    "REVIEW/SSL_INHERITANCE": 8,
+    "FAIL/FIELD_VALUE": 2,
+    "FAIL/ASM_INACTIVE_FLAG": 2,
+    "REVIEW/AFM_RULE_LIST_REFERENCE": 3,
+    "REVIEW/ASM_LOG_REVIEW": 14,
+    "REVIEW/ASM_BINDING_REFERENCE": 2,
+    "REVIEW/LINK_DATACENTER_REFERENCE": 1,
+    "REVIEW/AFM_POLICY_REFERENCE": 8,
+    "FAIL/FASTHTTP_SOURCE_PERSISTENCE": 6,
+    "FAIL/VIRTUAL_OPTION_SYNTAX": 6,
+    "REVIEW/AFM_LIST_FORMAT": 3,
+    "REVIEW/AFM_SOURCE_LIST": 2,
+    "FAIL/LSN_MEMBER_BLOCK": 2,
+    "REVIEW/LINK_DATACENTER": 2,
+    "REVIEW/LINK_ROUTER_ADDRESSES": 2,
+    "REVIEW/URL_SCHEDULE_OBJECT": 2,
+    "REVIEW/URL_CATEGORY_DISPLAY_NAME": 2,
+    "FAIL/ILX_VALIDATION_UNSAFE": 4,
+    "FAIL/VLAN_TAG": 1,
+    "REVIEW/DEVICE_GROUP_MEMBER": 1,
+    "REVIEW/AVR_OFFBOX_TARGET": 1,
+    "REVIEW/ANALYTICS_TCP_PORT": 2
+  },
+  "acceptedReviewActions": {
+    "visibility": {
+      "cases": 17,
+      "forward": {
+        "PASS": 0,
+        "FAIL": 0,
+        "REVIEW": 17
+      },
+      "strict": {
+        "PASS": 0,
+        "FAIL": 0,
+        "REVIEW": 17
+      }
+    },
+    "alternative": {
+      "cases": 47,
+      "forward": {
+        "PASS": 0,
+        "FAIL": 0,
+        "REVIEW": 47
+      },
+      "strict": {
+        "PASS": 0,
+        "FAIL": 0,
+        "REVIEW": 47
+      }
+    },
+    "credentials": {
+      "cases": 2,
+      "forward": {
+        "PASS": 0,
+        "FAIL": 0,
+        "REVIEW": 2
+      },
+      "strict": {
+        "PASS": 0,
+        "FAIL": 0,
+        "REVIEW": 2
+      }
+    },
+    "platform": {
+      "cases": 7,
+      "forward": {
+        "PASS": 0,
+        "FAIL": 0,
+        "REVIEW": 7
+      },
+      "strict": {
+        "PASS": 0,
+        "FAIL": 0,
+        "REVIEW": 7
+      }
+    }
+  },
+  "reviews": [
+    {
+      "ref": "ltm-corrected #15",
+      "modules": "asm,ltm",
+      "recorded": "ACCEPTED",
+      "template": false,
+      "forward": "REVIEW",
+      "strict": "REVIEW",
+      "action": "visibility",
+      "findings": [
+        "REVIEW/ACCESS_PROFILE_REVIEW",
+        "REVIEW/APM_BASELINE",
+        "REVIEW/OPAQUE",
+        "REVIEW/ROLLBACK_REQUIRED"
+      ]
+    },
+    {
+      "ref": "ltm-verdicts #46",
+      "modules": "asm,ltm",
+      "recorded": "ACCEPTED",
+      "template": false,
+      "forward": "REVIEW",
+      "strict": "REVIEW",
+      "action": "alternative",
+      "findings": [
+        "REVIEW/MONITOR_ZERO",
+        "REVIEW/ROLLBACK_REQUIRED"
+      ]
+    },
+    {
+      "ref": "ltm-verdicts #47",
+      "modules": "asm,ltm",
+      "recorded": "ACCEPTED",
+      "template": false,
+      "forward": "REVIEW",
+      "strict": "REVIEW",
+      "action": "alternative",
+      "findings": [
+        "REVIEW/MONITOR_TIMING",
+        "REVIEW/MONITOR_ZERO",
+        "REVIEW/ROLLBACK_REQUIRED"
+      ]
+    },
+    {
+      "ref": "ltm-verdicts #104",
+      "modules": "asm,ltm",
+      "recorded": "ACCEPTED",
+      "template": false,
+      "forward": "REVIEW",
+      "strict": "REVIEW",
+      "action": "alternative",
+      "findings": [
+        "REVIEW/POOL_PRIORITY_CAPACITY",
+        "REVIEW/ROLLBACK_REQUIRED"
+      ]
+    },
+    {
+      "ref": "ltm-web #3",
+      "modules": "asm,ltm",
+      "recorded": "ACCEPTED",
+      "template": false,
+      "forward": "REVIEW",
+      "strict": "REVIEW",
+      "action": "alternative",
+      "findings": [
+        "REVIEW/ASM_ASSOCIATION",
+        "REVIEW/LTM_POLICY_SCOPE",
+        "REVIEW/ROLLBACK_REQUIRED"
+      ]
+    },
+    {
+      "ref": "ltm-web #42",
+      "modules": "asm,ltm",
+      "recorded": "ACCEPTED",
+      "template": false,
+      "forward": "REVIEW",
+      "strict": "REVIEW",
+      "action": "alternative",
+      "findings": [
+        "REVIEW/ASM_DISABLED",
+        "REVIEW/LTM_POLICY_SCOPE",
+        "REVIEW/ROLLBACK_REQUIRED"
+      ]
+    },
+    {
+      "ref": "rc29-apm-controls #10",
+      "modules": "apm,ltm",
+      "recorded": "ACCEPTED",
+      "template": true,
+      "forward": "REVIEW",
+      "strict": "REVIEW",
+      "action": "credentials",
+      "findings": [
+        "REVIEW/OPAQUE",
+        "REVIEW/ROLLBACK_REQUIRED"
+      ]
+    },
+    {
+      "ref": "rc29-historical #2",
+      "modules": "asm,ltm",
+      "recorded": "ACCEPTED",
+      "template": false,
+      "forward": "REVIEW",
+      "strict": "REVIEW",
+      "action": "platform",
+      "findings": [
+        "REVIEW/FIRST_USE_RESIDUE",
+        "REVIEW/OPAQUE",
+        "REVIEW/ROLLBACK_REQUIRED"
+      ]
+    },
+    {
+      "ref": "rc29-historical #3",
+      "modules": "asm,ltm",
+      "recorded": "ACCEPTED",
+      "template": false,
+      "forward": "REVIEW",
+      "strict": "REVIEW",
+      "action": "platform",
+      "findings": [
+        "REVIEW/OPAQUE",
+        "REVIEW/ROLLBACK_REQUIRED"
+      ]
+    },
+    {
+      "ref": "rc29-listeners #30",
+      "modules": "asm,ltm",
+      "recorded": "ACCEPTED",
+      "template": false,
+      "forward": "REVIEW",
+      "strict": "REVIEW",
+      "action": "alternative",
+      "findings": [
+        "REVIEW/RATE_MASK_SCOPE",
+        "REVIEW/ROLLBACK_REQUIRED"
+      ]
+    },
+    {
+      "ref": "rc29-listeners #31",
+      "modules": "asm,ltm",
+      "recorded": "ACCEPTED",
+      "template": false,
+      "forward": "REVIEW",
+      "strict": "REVIEW",
+      "action": "alternative",
+      "findings": [
+        "REVIEW/RATE_MASK_SCOPE",
+        "REVIEW/ROLLBACK_REQUIRED"
+      ]
+    },
+    {
+      "ref": "rc29-listeners #32",
+      "modules": "asm,ltm",
+      "recorded": "ACCEPTED",
+      "template": false,
+      "forward": "REVIEW",
+      "strict": "REVIEW",
+      "action": "alternative",
+      "findings": [
+        "REVIEW/RATE_MASK_SCOPE",
+        "REVIEW/ROLLBACK_REQUIRED"
+      ]
+    },
+    {
+      "ref": "rc29-listeners #33",
+      "modules": "asm,ltm",
+      "recorded": "ACCEPTED",
+      "template": false,
+      "forward": "REVIEW",
+      "strict": "REVIEW",
+      "action": "alternative",
+      "findings": [
+        "REVIEW/RATE_MASK_SCOPE",
+        "REVIEW/ROLLBACK_REQUIRED"
+      ]
+    },
+    {
+      "ref": "rc29-listeners #34",
+      "modules": "asm,ltm",
+      "recorded": "ACCEPTED",
+      "template": false,
+      "forward": "REVIEW",
+      "strict": "REVIEW",
+      "action": "alternative",
+      "findings": [
+        "REVIEW/RATE_MASK_SCOPE",
+        "REVIEW/ROLLBACK_REQUIRED"
+      ]
+    },
+    {
+      "ref": "rc29-listeners #35",
+      "modules": "asm,ltm",
+      "recorded": "ACCEPTED",
+      "template": false,
+      "forward": "REVIEW",
+      "strict": "REVIEW",
+      "action": "alternative",
+      "findings": [
+        "REVIEW/RATE_MASK_SCOPE",
+        "REVIEW/ROLLBACK_REQUIRED"
+      ]
+    },
+    {
+      "ref": "rc29-listeners #36",
+      "modules": "asm,ltm",
+      "recorded": "ACCEPTED",
+      "template": false,
+      "forward": "REVIEW",
+      "strict": "REVIEW",
+      "action": "alternative",
+      "findings": [
+        "REVIEW/RATE_MASK_SCOPE",
+        "REVIEW/ROLLBACK_REQUIRED"
+      ]
+    },
+    {
+      "ref": "rc29-listeners #37",
+      "modules": "asm,ltm",
+      "recorded": "ACCEPTED",
+      "template": false,
+      "forward": "REVIEW",
+      "strict": "REVIEW",
+      "action": "alternative",
+      "findings": [
+        "REVIEW/RATE_MASK_SCOPE",
+        "REVIEW/ROLLBACK_REQUIRED"
+      ]
+    },
+    {
+      "ref": "rc29-listeners #38",
+      "modules": "asm,ltm",
+      "recorded": "ACCEPTED",
+      "template": false,
+      "forward": "REVIEW",
+      "strict": "REVIEW",
+      "action": "alternative",
+      "findings": [
+        "REVIEW/RATE_MASK_SCOPE",
+        "REVIEW/ROLLBACK_REQUIRED"
+      ]
+    },
+    {
+      "ref": "rc29-listeners #45",
+      "modules": "asm,ltm",
+      "recorded": "ACCEPTED",
+      "template": false,
+      "forward": "REVIEW",
+      "strict": "REVIEW",
+      "action": "alternative",
+      "findings": [
+        "REVIEW/RATE_MASK_SCOPE",
+        "REVIEW/ROLLBACK_REQUIRED"
+      ]
+    },
+    {
+      "ref": "rc29-listeners #46",
+      "modules": "asm,ltm",
+      "recorded": "ACCEPTED",
+      "template": false,
+      "forward": "REVIEW",
+      "strict": "REVIEW",
+      "action": "alternative",
+      "findings": [
+        "REVIEW/RATE_MASK_SCOPE",
+        "REVIEW/ROLLBACK_REQUIRED"
+      ]
+    },
+    {
+      "ref": "rc29-listeners #47",
+      "modules": "asm,ltm",
+      "recorded": "ACCEPTED",
+      "template": false,
+      "forward": "REVIEW",
+      "strict": "REVIEW",
+      "action": "alternative",
+      "findings": [
+        "REVIEW/RATE_MASK_SCOPE",
+        "REVIEW/ROLLBACK_REQUIRED"
+      ]
+    },
+    {
+      "ref": "rc29-listeners #48",
+      "modules": "asm,ltm",
+      "recorded": "ACCEPTED",
+      "template": false,
+      "forward": "REVIEW",
+      "strict": "REVIEW",
+      "action": "alternative",
+      "findings": [
+        "REVIEW/RATE_MASK_SCOPE",
+        "REVIEW/ROLLBACK_REQUIRED"
+      ]
+    },
+    {
+      "ref": "rc29-listeners #49",
+      "modules": "asm,ltm",
+      "recorded": "ACCEPTED",
+      "template": false,
+      "forward": "REVIEW",
+      "strict": "REVIEW",
+      "action": "alternative",
+      "findings": [
+        "REVIEW/RATE_MASK_SCOPE",
+        "REVIEW/ROLLBACK_REQUIRED"
+      ]
+    },
+    {
+      "ref": "rc29-listeners #50",
+      "modules": "asm,ltm",
+      "recorded": "ACCEPTED",
+      "template": false,
+      "forward": "REVIEW",
+      "strict": "REVIEW",
+      "action": "alternative",
+      "findings": [
+        "REVIEW/RATE_MASK_SCOPE",
+        "REVIEW/ROLLBACK_REQUIRED"
+      ]
+    },
+    {
+      "ref": "rc29-listeners #51",
+      "modules": "asm,ltm",
+      "recorded": "ACCEPTED",
+      "template": false,
+      "forward": "REVIEW",
+      "strict": "REVIEW",
+      "action": "alternative",
+      "findings": [
+        "REVIEW/RATE_MASK_SCOPE",
+        "REVIEW/ROLLBACK_REQUIRED"
+      ]
+    },
+    {
+      "ref": "rc29-listeners #52",
+      "modules": "asm,ltm",
+      "recorded": "ACCEPTED",
+      "template": false,
+      "forward": "REVIEW",
+      "strict": "REVIEW",
+      "action": "alternative",
+      "findings": [
+        "REVIEW/RATE_MASK_SCOPE",
+        "REVIEW/ROLLBACK_REQUIRED"
+      ]
+    },
+    {
+      "ref": "rc29-listeners #53",
+      "modules": "asm,ltm",
+      "recorded": "ACCEPTED",
+      "template": false,
+      "forward": "REVIEW",
+      "strict": "REVIEW",
+      "action": "alternative",
+      "findings": [
+        "REVIEW/RATE_MASK_SCOPE",
+        "REVIEW/ROLLBACK_REQUIRED"
+      ]
+    },
+    {
+      "ref": "rc29-pools #3",
+      "modules": "asm,ltm",
+      "recorded": "ACCEPTED",
+      "template": false,
+      "forward": "REVIEW",
+      "strict": "REVIEW",
+      "action": "alternative",
+      "findings": [
+        "REVIEW/POOL_PRIORITY_CAPACITY",
+        "REVIEW/ROLLBACK_REQUIRED"
+      ]
+    },
+    {
+      "ref": "rc29-pools #4",
+      "modules": "asm,ltm",
+      "recorded": "ACCEPTED",
+      "template": false,
+      "forward": "REVIEW",
+      "strict": "REVIEW",
+      "action": "alternative",
+      "findings": [
+        "REVIEW/POOL_PRIORITY_CAPACITY",
+        "REVIEW/ROLLBACK_REQUIRED"
+      ]
+    },
+    {
+      "ref": "rc29-pools #5",
+      "modules": "asm,ltm",
+      "recorded": "ACCEPTED",
+      "template": false,
+      "forward": "REVIEW",
+      "strict": "REVIEW",
+      "action": "alternative",
+      "findings": [
+        "REVIEW/POOL_PRIORITY_CAPACITY",
+        "REVIEW/ROLLBACK_REQUIRED"
+      ]
+    },
+    {
+      "ref": "rc29-pools #6",
+      "modules": "asm,ltm",
+      "recorded": "ACCEPTED",
+      "template": false,
+      "forward": "REVIEW",
+      "strict": "REVIEW",
+      "action": "alternative",
+      "findings": [
+        "REVIEW/POOL_PRIORITY_CAPACITY",
+        "REVIEW/ROLLBACK_REQUIRED"
+      ]
+    },
+    {
+      "ref": "rc29-pools #7",
+      "modules": "asm,ltm",
+      "recorded": "ACCEPTED",
+      "template": false,
+      "forward": "REVIEW",
+      "strict": "REVIEW",
+      "action": "alternative",
+      "findings": [
+        "REVIEW/POOL_PRIORITY_CAPACITY",
+        "REVIEW/ROLLBACK_REQUIRED"
+      ]
+    },
+    {
+      "ref": "rc29-pools #8",
+      "modules": "asm,ltm",
+      "recorded": "ACCEPTED",
+      "template": false,
+      "forward": "REVIEW",
+      "strict": "REVIEW",
+      "action": "alternative",
+      "findings": [
+        "REVIEW/POOL_PRIORITY_CAPACITY",
+        "REVIEW/ROLLBACK_REQUIRED"
+      ]
+    },
+    {
+      "ref": "rc29-pools #9",
+      "modules": "asm,ltm",
+      "recorded": "ACCEPTED",
+      "template": false,
+      "forward": "REVIEW",
+      "strict": "REVIEW",
+      "action": "alternative",
+      "findings": [
+        "REVIEW/POOL_PRIORITY_CAPACITY",
+        "REVIEW/ROLLBACK_REQUIRED"
+      ]
+    },
+    {
+      "ref": "rc29-pools #10",
+      "modules": "asm,ltm",
+      "recorded": "ACCEPTED",
+      "template": false,
+      "forward": "REVIEW",
+      "strict": "REVIEW",
+      "action": "alternative",
+      "findings": [
+        "REVIEW/POOL_PRIORITY_CAPACITY",
+        "REVIEW/ROLLBACK_REQUIRED"
+      ]
+    },
+    {
+      "ref": "rc29-provisioned #3",
+      "modules": "asm,avr,cgnat,ltm,pem,sslo",
+      "recorded": "ACCEPTED",
+      "template": false,
+      "forward": "REVIEW",
+      "strict": "REVIEW",
+      "action": "platform",
+      "findings": [
+        "REVIEW/FIRST_USE_RESIDUE",
+        "REVIEW/OPAQUE",
+        "REVIEW/ROLLBACK_REQUIRED"
+      ]
+    },
+    {
+      "ref": "rc29-provisioned #7",
+      "modules": "asm,ltm,swg",
+      "recorded": "ACCEPTED",
+      "template": false,
+      "forward": "REVIEW",
+      "strict": "REVIEW",
+      "action": "visibility",
+      "findings": [
+        "REVIEW/OPAQUE",
+        "REVIEW/ROLLBACK_REQUIRED"
+      ]
+    },
+    {
+      "ref": "rc29-provisioned #9",
+      "modules": "asm,ltm,urldb",
+      "recorded": "ACCEPTED",
+      "template": false,
+      "forward": "REVIEW",
+      "strict": "REVIEW",
+      "action": "platform",
+      "findings": [
+        "REVIEW/OPAQUE",
+        "REVIEW/ROLLBACK_REQUIRED"
+      ]
+    },
+    {
+      "ref": "rc30-asm-services #31",
+      "modules": "asm,gtm,ltm",
+      "recorded": "ACCEPTED",
+      "template": false,
+      "forward": "REVIEW",
+      "strict": "REVIEW",
+      "action": "alternative",
+      "findings": [
+        "REVIEW/ASM_ASSOCIATION",
+        "REVIEW/LTM_POLICY_SCOPE",
+        "REVIEW/ROLLBACK_REQUIRED"
+      ]
+    },
+    {
+      "ref": "rc30-asm-services #32",
+      "modules": "asm,gtm,ltm",
+      "recorded": "ACCEPTED",
+      "template": false,
+      "forward": "REVIEW",
+      "strict": "REVIEW",
+      "action": "alternative",
+      "findings": [
+        "REVIEW/ASM_ASSOCIATION",
+        "REVIEW/ASM_LOG_REVIEW",
+        "REVIEW/LTM_POLICY_SCOPE",
+        "REVIEW/ROLLBACK_REQUIRED"
+      ]
+    },
+    {
+      "ref": "rc30-asm-services #33",
+      "modules": "asm,gtm,ltm",
+      "recorded": "ACCEPTED",
+      "template": false,
+      "forward": "REVIEW",
+      "strict": "REVIEW",
+      "action": "alternative",
+      "findings": [
+        "REVIEW/ASM_ASSOCIATION",
+        "REVIEW/LTM_POLICY_SCOPE",
+        "REVIEW/ROLLBACK_REQUIRED"
+      ]
+    },
+    {
+      "ref": "rc30-asm-services #34",
+      "modules": "asm,gtm,ltm",
+      "recorded": "ACCEPTED",
+      "template": false,
+      "forward": "REVIEW",
+      "strict": "REVIEW",
+      "action": "alternative",
+      "findings": [
+        "REVIEW/ASM_ASSOCIATION",
+        "REVIEW/ASM_LOG_REVIEW",
+        "REVIEW/LTM_POLICY_SCOPE",
+        "REVIEW/ROLLBACK_REQUIRED"
+      ]
+    },
+    {
+      "ref": "rc30-asm-services #36",
+      "modules": "asm,gtm,ltm",
+      "recorded": "ACCEPTED",
+      "template": false,
+      "forward": "REVIEW",
+      "strict": "REVIEW",
+      "action": "alternative",
+      "findings": [
+        "REVIEW/ASM_ASSOCIATION",
+        "REVIEW/LTM_POLICY_SCOPE",
+        "REVIEW/ROLLBACK_REQUIRED"
+      ]
+    },
+    {
+      "ref": "rc30-asm-services #37",
+      "modules": "asm,gtm,ltm",
+      "recorded": "ACCEPTED",
+      "template": false,
+      "forward": "REVIEW",
+      "strict": "REVIEW",
+      "action": "alternative",
+      "findings": [
+        "REVIEW/ASM_ASSOCIATION",
+        "REVIEW/ASM_LOG_REVIEW",
+        "REVIEW/LTM_POLICY_SCOPE",
+        "REVIEW/ROLLBACK_REQUIRED"
+      ]
+    },
+    {
+      "ref": "rc30-asm-services #38",
+      "modules": "asm,gtm,ltm",
+      "recorded": "ACCEPTED",
+      "template": false,
+      "forward": "REVIEW",
+      "strict": "REVIEW",
+      "action": "alternative",
+      "findings": [
+        "REVIEW/ASM_ASSOCIATION",
+        "REVIEW/LTM_POLICY_SCOPE",
+        "REVIEW/ROLLBACK_REQUIRED"
+      ]
+    },
+    {
+      "ref": "rc30-asm-services #39",
+      "modules": "asm,gtm,ltm",
+      "recorded": "ACCEPTED",
+      "template": false,
+      "forward": "REVIEW",
+      "strict": "REVIEW",
+      "action": "alternative",
+      "findings": [
+        "REVIEW/ASM_ASSOCIATION",
+        "REVIEW/ASM_LOG_REVIEW",
+        "REVIEW/LTM_POLICY_SCOPE",
+        "REVIEW/ROLLBACK_REQUIRED"
+      ]
+    },
+    {
+      "ref": "rc30-asm-services #41",
+      "modules": "asm,gtm,ltm",
+      "recorded": "ACCEPTED",
+      "template": false,
+      "forward": "REVIEW",
+      "strict": "REVIEW",
+      "action": "alternative",
+      "findings": [
+        "REVIEW/ASM_ASSOCIATION",
+        "REVIEW/LTM_POLICY_SCOPE",
+        "REVIEW/ROLLBACK_REQUIRED"
+      ]
+    },
+    {
+      "ref": "rc30-asm-services #42",
+      "modules": "asm,gtm,ltm",
+      "recorded": "ACCEPTED",
+      "template": false,
+      "forward": "REVIEW",
+      "strict": "REVIEW",
+      "action": "alternative",
+      "findings": [
+        "REVIEW/ASM_ASSOCIATION",
+        "REVIEW/ASM_LOG_REVIEW",
+        "REVIEW/LTM_POLICY_SCOPE",
+        "REVIEW/ROLLBACK_REQUIRED"
+      ]
+    },
+    {
+      "ref": "rc30-asm-services #43",
+      "modules": "asm,gtm,ltm",
+      "recorded": "ACCEPTED",
+      "template": false,
+      "forward": "REVIEW",
+      "strict": "REVIEW",
+      "action": "alternative",
+      "findings": [
+        "REVIEW/ASM_ASSOCIATION",
+        "REVIEW/LTM_POLICY_SCOPE",
+        "REVIEW/ROLLBACK_REQUIRED"
+      ]
+    },
+    {
+      "ref": "rc30-asm-services #44",
+      "modules": "asm,gtm,ltm",
+      "recorded": "ACCEPTED",
+      "template": false,
+      "forward": "REVIEW",
+      "strict": "REVIEW",
+      "action": "alternative",
+      "findings": [
+        "REVIEW/ASM_ASSOCIATION",
+        "REVIEW/ASM_LOG_REVIEW",
+        "REVIEW/LTM_POLICY_SCOPE",
+        "REVIEW/ROLLBACK_REQUIRED"
+      ]
+    },
+    {
+      "ref": "rc30-asm-services #46",
+      "modules": "asm,gtm,ltm",
+      "recorded": "ACCEPTED",
+      "template": false,
+      "forward": "REVIEW",
+      "strict": "REVIEW",
+      "action": "alternative",
+      "findings": [
+        "REVIEW/ASM_ASSOCIATION",
+        "REVIEW/LTM_POLICY_SCOPE",
+        "REVIEW/ROLLBACK_REQUIRED"
+      ]
+    },
+    {
+      "ref": "rc30-asm-services #47",
+      "modules": "asm,gtm,ltm",
+      "recorded": "ACCEPTED",
+      "template": false,
+      "forward": "REVIEW",
+      "strict": "REVIEW",
+      "action": "alternative",
+      "findings": [
+        "REVIEW/ASM_ASSOCIATION",
+        "REVIEW/ASM_LOG_REVIEW",
+        "REVIEW/LTM_POLICY_SCOPE",
+        "REVIEW/ROLLBACK_REQUIRED"
+      ]
+    },
+    {
+      "ref": "rc30-asm-services #48",
+      "modules": "asm,gtm,ltm",
+      "recorded": "ACCEPTED",
+      "template": false,
+      "forward": "REVIEW",
+      "strict": "REVIEW",
+      "action": "alternative",
+      "findings": [
+        "REVIEW/ASM_ASSOCIATION",
+        "REVIEW/LTM_POLICY_SCOPE",
+        "REVIEW/ROLLBACK_REQUIRED"
+      ]
+    },
+    {
+      "ref": "rc30-asm-services #49",
+      "modules": "asm,gtm,ltm",
+      "recorded": "ACCEPTED",
+      "template": false,
+      "forward": "REVIEW",
+      "strict": "REVIEW",
+      "action": "alternative",
+      "findings": [
+        "REVIEW/ASM_ASSOCIATION",
+        "REVIEW/ASM_LOG_REVIEW",
+        "REVIEW/LTM_POLICY_SCOPE",
+        "REVIEW/ROLLBACK_REQUIRED"
+      ]
+    },
+    {
+      "ref": "rc41-mixed #3",
+      "modules": "apm,asm,ltm",
+      "recorded": "ACCEPTED",
+      "template": true,
+      "forward": "REVIEW",
+      "strict": "REVIEW",
+      "action": "credentials",
+      "findings": [
+        "REVIEW/OPAQUE",
+        "REVIEW/ROLLBACK_REQUIRED"
+      ]
+    },
+    {
+      "ref": "rc41-primary #0",
+      "modules": "asm,ltm",
+      "recorded": "ACCEPTED",
+      "template": false,
+      "forward": "REVIEW",
+      "strict": "REVIEW",
+      "action": "visibility",
+      "findings": [
+        "REVIEW/APM_BASELINE",
+        "REVIEW/OPAQUE",
+        "REVIEW/ROLLBACK_REQUIRED"
+      ]
+    },
+    {
+      "ref": "rc41-primary #1",
+      "modules": "asm,ltm",
+      "recorded": "ACCEPTED",
+      "template": false,
+      "forward": "REVIEW",
+      "strict": "REVIEW",
+      "action": "visibility",
+      "findings": [
+        "REVIEW/APM_BASELINE",
+        "REVIEW/OPAQUE",
+        "REVIEW/ROLLBACK_REQUIRED"
+      ]
+    },
+    {
+      "ref": "rc41-primary #2",
+      "modules": "asm,ltm",
+      "recorded": "ACCEPTED",
+      "template": true,
+      "forward": "REVIEW",
+      "strict": "REVIEW",
+      "action": "visibility",
+      "findings": [
+        "REVIEW/OPAQUE",
+        "REVIEW/ROLLBACK_REQUIRED"
+      ]
+    },
+    {
+      "ref": "ve-enabled #25",
+      "modules": "asm,ltm,sslo",
+      "recorded": "ACCEPTED",
+      "template": false,
+      "forward": "REVIEW",
+      "strict": "REVIEW",
+      "action": "platform",
+      "findings": [
+        "REVIEW/FIRST_USE_RESIDUE",
+        "REVIEW/OPAQUE",
+        "REVIEW/ROLLBACK_REQUIRED"
+      ]
+    },
+    {
+      "ref": "ve-verdicts #10",
+      "modules": "asm,ltm",
+      "recorded": "ACCEPTED",
+      "template": false,
+      "forward": "REVIEW",
+      "strict": "REVIEW",
+      "action": "platform",
+      "findings": [
+        "REVIEW/OPAQUE",
+        "REVIEW/ROLLBACK_REQUIRED"
+      ]
+    },
+    {
+      "ref": "ve-verdicts #27",
+      "modules": "asm,ltm",
+      "recorded": "ACCEPTED",
+      "template": false,
+      "forward": "REVIEW",
+      "strict": "REVIEW",
+      "action": "visibility",
+      "findings": [
+        "REVIEW/OPAQUE",
+        "REVIEW/ROLLBACK_REQUIRED"
+      ]
+    },
+    {
+      "ref": "ve-verdicts #28",
+      "modules": "asm,ltm",
+      "recorded": "ACCEPTED",
+      "template": false,
+      "forward": "REVIEW",
+      "strict": "REVIEW",
+      "action": "visibility",
+      "findings": [
+        "REVIEW/OPAQUE",
+        "REVIEW/ROLLBACK_REQUIRED"
+      ]
+    },
+    {
+      "ref": "ve-verdicts #36",
+      "modules": "asm,ltm",
+      "recorded": "ACCEPTED",
+      "template": false,
+      "forward": "REVIEW",
+      "strict": "REVIEW",
+      "action": "visibility",
+      "findings": [
+        "REVIEW/APM_BASELINE",
+        "REVIEW/OPAQUE",
+        "REVIEW/ROLLBACK_REQUIRED"
+      ]
+    },
+    {
+      "ref": "ve-verdicts #37",
+      "modules": "asm,ltm",
+      "recorded": "ACCEPTED",
+      "template": false,
+      "forward": "REVIEW",
+      "strict": "REVIEW",
+      "action": "visibility",
+      "findings": [
+        "REVIEW/DNS_SCOPE",
+        "REVIEW/ROLLBACK_REQUIRED"
+      ]
+    },
+    {
+      "ref": "ve-verdicts #38",
+      "modules": "asm,ltm",
+      "recorded": "ACCEPTED",
+      "template": false,
+      "forward": "REVIEW",
+      "strict": "REVIEW",
+      "action": "visibility",
+      "findings": [
+        "REVIEW/DNS_SCOPE",
+        "REVIEW/ROLLBACK_REQUIRED"
+      ]
+    },
+    {
+      "ref": "ve-verdicts #40",
+      "modules": "asm,ltm",
+      "recorded": "ACCEPTED",
+      "template": false,
+      "forward": "REVIEW",
+      "strict": "REVIEW",
+      "action": "visibility",
+      "findings": [
+        "REVIEW/DNS_SCOPE",
+        "REVIEW/ROLLBACK_REQUIRED"
+      ]
+    },
+    {
+      "ref": "ve-verdicts #42",
+      "modules": "asm,ltm",
+      "recorded": "ACCEPTED",
+      "template": false,
+      "forward": "REVIEW",
+      "strict": "REVIEW",
+      "action": "visibility",
+      "findings": [
+        "REVIEW/OPAQUE",
+        "REVIEW/ROLLBACK_REQUIRED"
+      ]
+    },
+    {
+      "ref": "ve-verdicts #44",
+      "modules": "asm,ltm",
+      "recorded": "ACCEPTED",
+      "template": false,
+      "forward": "REVIEW",
+      "strict": "REVIEW",
+      "action": "visibility",
+      "findings": [
+        "REVIEW/OPAQUE",
+        "REVIEW/ROLLBACK_REQUIRED"
+      ]
+    },
+    {
+      "ref": "ve-verdicts #47",
+      "modules": "asm,ltm",
+      "recorded": "ACCEPTED",
+      "template": false,
+      "forward": "REVIEW",
+      "strict": "REVIEW",
+      "action": "visibility",
+      "findings": [
+        "REVIEW/OPAQUE",
+        "REVIEW/ROLLBACK_REQUIRED"
+      ]
+    },
+    {
+      "ref": "ve-verdicts #48",
+      "modules": "asm,ltm",
+      "recorded": "ACCEPTED",
+      "template": false,
+      "forward": "REVIEW",
+      "strict": "REVIEW",
+      "action": "visibility",
+      "findings": [
+        "REVIEW/OPAQUE",
+        "REVIEW/ROLLBACK_REQUIRED"
+      ]
+    },
+    {
+      "ref": "ve-verdicts #52",
+      "modules": "asm,ltm",
+      "recorded": "ACCEPTED",
+      "template": false,
+      "forward": "REVIEW",
+      "strict": "REVIEW",
+      "action": "visibility",
+      "findings": [
+        "REVIEW/DNS_SCOPE",
+        "REVIEW/ROLLBACK_REQUIRED"
+      ]
+    },
+    {
+      "ref": "ve-verdicts #56",
+      "modules": "asm,ltm",
+      "recorded": "ACCEPTED",
+      "template": false,
+      "forward": "REVIEW",
+      "strict": "REVIEW",
+      "action": "visibility",
+      "findings": [
+        "REVIEW/OPAQUE",
+        "REVIEW/ROLLBACK_REQUIRED"
+      ]
+    },
+    {
+      "ref": "ve-verdicts #57",
+      "modules": "asm,ltm",
+      "recorded": "ACCEPTED",
+      "template": false,
+      "forward": "REVIEW",
+      "strict": "REVIEW",
+      "action": "platform",
+      "findings": [
+        "REVIEW/FIRST_USE_RESIDUE",
+        "REVIEW/OPAQUE",
+        "REVIEW/ROLLBACK_REQUIRED"
+      ]
+    }
+  ]
+}

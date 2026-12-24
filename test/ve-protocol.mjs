@@ -1,3 +1,5 @@
+import {withControllerLock} from '../lib/rc88-controller-lock.mjs';
+import {labJournal as controllerJournal} from './rc57-authority.mjs';
 // Opt-in, operator-attended transport test. No proposal, configuration or key input over MCP.
 import {readFileSync} from 'node:fs';
 import {spawnSync} from 'node:child_process';
@@ -11,11 +13,34 @@ import {qualify} from './ve-qualification.mjs';
 const [account,host,pins,confirm]=process.argv.slice(2);
 const observe='Observe fixed synthetic verify-merge outcomes on a standalone baseline.';
 const scopes=[
+ ['full-rc88-followup','full_rc88_followup','Validate a second fixed prefix and 28 additional reference controls on both VEs.','full88','followup'],
+ ['full-rc88-variants','full_rc88_variants','Validate 100 fixed renamed declarations on both VE profiles without applying them.','full88','variants'],
+ ...Array.from({length:3},(_,n)=>['tmsh-rc88-'+n,'tmsh_rc88_'+n,'Validate and discard fixed transaction group '+(n+1)+' on both profiles.','tmsh88',n]),
+ ...Array.from({length:7},(_,n)=>['full-rc88-'+n,'full_rc88_'+n,'Validate fixed VE catalog partition '+(n+1)+' of 7 on both profiles.','full88',n]),
  ['review-rc65','review_rc65','Inspect the original pair and verify authority availability. Never authorizes a write.','review65'],
  ['disposition-rc65','disposition_rc65','Inspect the reserved pair and record an independently signed historical disposition only. No unlock.','disposition65'],
  ['review-rc64','review_rc64','Read-only same-pair qualification review. Grants no device authority.','review64'],
  ['updates-rc74','updates_rc74','Read paired inventory and redacted software update log signals.','updates74'],
+ ['archive-rc88','archive_rc88','Administrator-attended encrypted export of the two reserved VM disks. No guest edits.','archive88'],
+ ['preserve-rc88','preserve_rc88','Encrypt two existing saved files per pinned VE locally. No change or reentry.','preserve88'],
+ ['baseline-rc88','baseline_rc88','Observe the pinned original pair twice for prospective drift comparison only.','baseline88'],
+ ['cross-rc88','cross_rc88','Validate the same 100 fixed declarations on each VE without applying changes.','cross88'],
+ ['predictions-rc88','predictions_rc88','Compare fixed offline forecasts with both VEs using validation only.','predictions88'],
+ ['reviews-rc88','reviews_rc88','Recheck fixed VE declarations on the original pair without applying them.','reviews88'],
+ ['access-rc88','access_rc88','Validate and discard fixed noncredential APM cases on the original secondary VE.','access88'],
+ ['settings-rc88','settings_rc88','Check readback on both original VEs. Validate and discard fixed platform batches.','settings88'],
+ ['pair-rc88','pair_rc88','Validate and discard fixed pool change and recovery batches on the original two VEs. No commit or reentry.','pair88'],
  ['drift-rc73','drift_rc73','Compare both archived running digests and diagnose software update status drift.','drift73'],
+ // Reuse the fixed verify-merge inspection path and its journal lock.
+ ['merge-rc87-asm','merge_rc87_asm',observe,'merge82','rc87-asm'],
+ ['merge-rc87-apm','merge_rc87_apm',observe,'merge82','rc87-apm'],
+ ['merge-rc86-asm','merge_rc86_asm',observe,'merge82','rc86-asm'],
+ ['merge-rc82-asm','merge_rc82_asm',observe,'merge82','rc82-asm'],
+ ['merge-rc82-apm','merge_rc82_apm',observe,'merge82','rc82-apm'],
+ ['additions-rc82','additions_rc82','Validate and discard fixed MTU, certificate and TLS fixtures.','additions82'],
+ ['network-rc82','network_rc82','Validate and discard fixed route domain and static route fixtures.','network82'],
+ ['profiles-rc81','profiles_rc81','Validate and discard fixed TLS and VLAN fixtures.','profiles81'],
+ ['editor-rc80','editor_rc80','Validate and discard fixed offline editor batches. No user commands.','editor80'],
  ['checkpoint-rc72','checkpoint_rc72','Validate and discard restored controller checkpoints and remaining teardown.','checkpoint72'],
  ['resume-rc72','resume_rc72','Validate and discard residual services and their remaining cleanup steps.','resume72'],
  ['inverse-rc70','inverse_rc70','Validate and discard pre-edited services and independent inverse commands.','inverse70'],
@@ -111,6 +136,72 @@ async function probe(){
  const args=['-T','-F','/dev/null','-oGlobalKnownHostsFile=/dev/null','-oStrictHostKeyChecking=yes','-oUpdateHostKeys=no',
   '-oUserKnownHostsFile='+pins,'-oNumberOfPasswordPrompts=1','-oPreferredAuthentications=keyboard-interactive',
   '--',account+'@'+host];
+ if(operation==='archive88'){
+   if(process.argv.length!==10||account!=='root')throw Error();
+   const {archivePair}=await import('./rc88-archive.mjs');
+   return archivePair(host,pins,process.argv.slice(6,9),process.argv[9],args);
+ }
+ if(operation==='preserve88'){
+   if(process.argv.length!==10||account!=='root')throw Error();
+   const {preserve}=await import('./rc88-preserve.mjs');
+   return preserve(host,pins,process.argv.slice(6,9),process.argv[9],args);
+ }
+ if(operation==='baseline88'){
+   if(process.argv.length!==10||account!=='root')throw Error();
+   const {pairObserver}=await import('./rc88-trial.mjs');
+   const {prospectiveReceipt}=await import('../lib/rc88-prospective.mjs');
+   // This read-only comparison uses the same pinned update-status diagnosis
+   // as validation trials. Raw snapshots are still compared in full. Never
+   // extend this diagnostic to incident retirement, restore or admission.
+   const {licenseSignal}=await import('./rc88-readback.mjs');
+   const {observe,samples,bind}=pairObserver(host,pins,process.argv.slice(6,9),process.argv[9],args,true);
+   observe();
+   const licenseSignals=[licenseSignal(...bind(0)),licenseSignal(...bind(1))];
+   observe();
+   return {result:'OBSERVED',purpose:'paired-baseline',licenseSignals,status:'HOLD',validationOnly:true,
+    unchanged:true,quarantines:2,reentryAuthorized:false,deploymentEnabled:false,rollbackVerified:false,
+    started:samples[0].started,finished:samples[1].finished,receipt:prospectiveReceipt(samples)};
+ }
+ if(operation==='tmsh88'){
+   if(process.argv.length!==10||account!=='root')throw Error();
+   const {allTmshTrial}=await import('./rc88-all-tmsh.mjs');
+   return allTmshTrial(host,pins,process.argv.slice(6,9),process.argv[9],args,script,selection);
+ }
+ if(operation==='full88'){
+   if(process.argv.length!==10||account!=='root')throw Error();
+   const {fullTrial}=await import('./rc88-full-trial.mjs');
+   return fullTrial(host,pins,process.argv.slice(6,9),process.argv[9],args,selection);
+ }
+ if(operation==='cross88'){
+   if(process.argv.length!==10||account!=='root')throw Error();
+   const {crossTrial}=await import('./rc88-cross-trial.mjs');
+   return crossTrial(host,pins,process.argv.slice(6,9),process.argv[9],args);
+ }
+ if(operation==='predictions88'){
+   if(process.argv.length!==10||account!=='root')throw Error();
+   const {predictionTrial}=await import('./rc88-prediction-trial.mjs');
+   return predictionTrial(host,pins,process.argv.slice(6,9),process.argv[9],args);
+ }
+ if(operation==='reviews88'){
+   if(process.argv.length!==10||account!=='root')throw Error();
+   const {reviewTrial}=await import('./rc88-review-trial.mjs');
+   return reviewTrial(host,pins,process.argv.slice(6,9),process.argv[9],args);
+ }
+ if(operation==='access88'){
+   if(process.argv.length!==10||account!=='root')throw Error();
+   const {accessTrial}=await import('./rc88-access-trial.mjs');
+   return accessTrial(host,pins,process.argv.slice(6,9),process.argv[9],args);
+ }
+ if(operation==='settings88'){
+   if(process.argv.length!==10||account!=='root')throw Error();
+   const {settingsTrial}=await import('./rc88-settings.mjs');
+   return settingsTrial(host,pins,process.argv.slice(6,9),process.argv[9],args);
+ }
+ if(operation==='pair88'){
+   if(process.argv.length!==10||account!=='root')throw Error();
+   const {pairTrial88}=await import('./rc88-trial.mjs');
+   return pairTrial88(host,pins,process.argv.slice(6,9),process.argv[9],args,script);
+ }
  if(operation==='drift73'||operation==='updates74'){
    if(process.argv.length!==10||account!=='root')throw Error();
    return (await import('./rc58-review.mjs')).reviewDrift(host,pins,process.argv.slice(6,9),process.argv[9],operation);
@@ -129,15 +220,25 @@ async function probe(){
     const availability=authorityStatus();
     const controller=randomBytes(32).toString('hex');
     const digest=createHash('sha256');
-    for(const file of ['ve-protocol.mjs','rc58-review.mjs','rc59-controller.mjs','rc50-journal.mjs',
+    for(const file of ['ve-protocol.mjs','rc65-ceremony.mjs','rc58-review.mjs','rc59-controller.mjs','rc50-journal.mjs',
      '../lib/disposition-broker.mjs','../lib/requalification.mjs','../lib/incident-retirement.mjs',
      '../lib/incident-review.mjs','../lib/execution-journal.mjs','../lib/recovery-proof.mjs']){
      digest.update(file).update(readFileSync(new URL(file,import.meta.url)));
     }
     const adapter=digest.digest('hex');
-    const result=review(...pair,true,availability.policyValidated?
-     context=>reviewAuthority(installedBroker(),context,controller,adapter):undefined);
-    return {...result,availability};
+    const {guardedReview}=await import('./rc65-ceremony.mjs');
+    const {labJournal}=await import('./rc57-authority.mjs');
+    const {assessRequalification}=await import('../lib/requalification.mjs');
+    const path=labJournal();
+    let context;
+    return guardedReview(path,()=>review(...pair,true,sample=>{context=sample}),result=>{
+     if(labJournal()!==path)throw Error('Reinspection required');
+     if(availability.policyValidated&&result.assessment.dispositions===1){
+      const authority=reviewAuthority(installedBroker(),context,controller,adapter);
+      result.assessment=assessRequalification(path,context,authority);
+     }
+     return {...result,availability};
+    });
    }
    return review(...pair,operation!=='baseline61');
  }
@@ -146,10 +247,17 @@ async function probe(){
    return (await import('./rc58-review.mjs')).review(host,pins,process.argv.slice(6,9),process.argv[9],
      operation==='contention59'?(await import('./rc59-pair.mjs')).pairTrial:undefined);
  }
- if(operation==='checkpoint72'||operation==='resume72'||operation==='inverse70'||operation==='prefix60'||operation==='services63'){
+ if(operation==='additions82'||operation==='network82'||operation==='profiles81'||operation==='editor80'||operation==='checkpoint72'||operation==='resume72'||operation==='inverse70'||operation==='prefix60'||operation==='services63'){
    const socket=process.argv[6];
    if(process.argv.length!==7||!/^\/[a-zA-Z0-9_.\/-]+$/.test(socket||''))throw Error();
-   return (await import('./rc60-prefix.mjs')).prefixes(['-S',socket,'-oBatchMode=yes','-oProxyCommand=false',...args],script,['checkpoint72','resume72','inverse70'].includes(operation)?operation:operation==='services63');
+   return (await import('./rc60-prefix.mjs')).prefixes(['-S',socket,'-oBatchMode=yes','-oProxyCommand=false',...args],script,['additions82','network82','profiles81','editor80','checkpoint72','resume72','inverse70'].includes(operation)?operation:operation==='services63');
+ }
+ if(operation==='merge82'){
+   const socket=process.argv[6];
+   if(process.argv.length!==7||!/^\/[a-zA-Z0-9_./-]+$/.test(socket||''))throw Error();
+   const {recheck}=await import('./ve-corpus.mjs');
+   const result=recheck(['-S',socket,'-oBatchMode=yes','-oProxyCommand=false',...args],selection);
+   return {...result,rollbackVerified:false,deploymentEnabled:false};
  }
  if(operation==='current54'){
    const socket=process.argv[6];
@@ -259,12 +367,18 @@ for await(const line of createInterface({input:process.stdin})){
  else if(phase===2&&q.method==='tools/call'&&q.params?.name===tool.name&&JSON.stringify(q.params.arguments)==='{}'){
    console.error(new Date().toISOString(),tool.name,'started');
    try{
-     const data=operation==='disposition65'?
+     const data=await withControllerLock(controllerJournal(),async()=>operation==='disposition65'?
        await (await import('./rc65-ceremony.mjs')).collectDisposition(probe,process.argv[9]):
-       await runLabOperation(operation,probe);
+       operation==='review65'||operation==='archive88'?await probe():runLabOperation(operation,probe));
      console.error(new Date().toISOString(),tool.name,data.result);
      reply({content:[{type:'text',text:JSON.stringify(data)}],isError:fixture?!data.proposalVerified:!['BATCH','PTY','INSPECTED','OBSERVED'].includes(data.result)});
    }catch(error){
+     if(operation==='access88'){
+       console.error(new Date().toISOString(),tool.name,'unconfirmed');
+       const {failureLabel}=await import('./rc88-access-trial.mjs');
+       reply({isError:true,content:[{type:'text',text:failureLabel(error)}]});
+       break;
+     }
      if(operation==='disposition65'){
        reply({isError:true,content:[{type:'text',text:'Disposition unconfirmed. Preserve both holds. Inspect the independent archive and journal before retrying.'}]});
        break;

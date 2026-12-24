@@ -125,3 +125,24 @@ test('authenticated enterprise API accepts only decisions on internal requests',
  assert.ok(JSON.stringify(audit.data).includes(scope));
  assert.ok(!JSON.stringify(audit.data).includes(plan.baseline));
 });
+
+test('review rejects ambiguous plans, evidence and scope before evaluating hidden or active fields',t=>{
+ const {box}=setup(t);
+ let accessed=0;
+ for(const kind of ['plan','receipt','scope']){
+  const value=kind==='plan'?plan:kind==='receipt'?proof(900):{scope};
+  const name=kind==='scope'?'scope':'author';
+  for(const object of [
+   Object.defineProperty({...value},'shadow',{value:1}),
+   Object.defineProperty({...value},name,{enumerable:true,get(){accessed++;return value[name]}}),
+   new Proxy({...value},{ownKeys(){accessed++;return Object.keys(value)}}),
+   Object.assign(Object.create({hidden:1}),value)
+  ]){
+   if(kind==='scope')assert.throws(()=>box.approve(reviewer,object));
+   else assert.throws(()=>box.submit(author,kind==='plan'?object:plan,kind==='receipt'?object:proof(900)));
+  }
+  if(kind==='receipt')box.submit(author,plan,proof(900));
+ }
+ assert.equal(accessed,0);
+ box.approve(reviewer,{scope});
+});

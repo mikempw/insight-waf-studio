@@ -1,0 +1,43 @@
+{
+  "comparison": {
+    "schema": 1,
+    "purpose": "prospective-comparison",
+    "result": "OBSERVED",
+    "status": "HOLD",
+    "version": "17.5.1.6",
+    "build": "0.0.25",
+    "started": 1798059984799,
+    "finished": 1798060114754,
+    "evidence": "1cb12249cbb0bcee5e01c17e553f1ba51040934a05a48195af9dbd017bee6b9d",
+    "profiles": [
+      {
+        "modules": "asm,ltm",
+        "reason": "SOFTWARE_UPDATE_STATUS_ONLY"
+      },
+      {
+        "modules": "apm,ltm",
+        "reason": "RAW_MATCH"
+      }
+    ],
+    "historicalBaselineMatched": false,
+    "scopedBaselineMatched": true,
+    "stateMatched": true,
+    "archived": false,
+    "quarantines": 2,
+    "historicalRecoveryVerified": false,
+    "exclusiveWriterProven": false,
+    "serviceRecoveryVerified": false,
+    "rollbackVerified": false,
+    "reentryAuthorized": false,
+    "deploymentEnabled": false
+  },
+  "savedFiles": 4,
+  "byteRestoreChecked": true,
+  "completeApplianceBackup": false,
+  "journal": {
+    "rehearsals": 16,
+    "events": 109,
+    "quarantined": 2,
+    "dispositions": 0
+  }
+}

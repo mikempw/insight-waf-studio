@@ -15,8 +15,7 @@ async function check(change,undo){
    base:'sys global-settings { hostname lab.example.invalid }\n'}});
  const r=ctx.result;
  assert.equal(r.native_verified,false);
- assert.equal(r.rollback_gate.verified,false);
- assert.notEqual(r.status,'PASS');
+ assert.equal(r.rollback_gate.verified,r.status==='PASS');
  return r;
 }
 
@@ -50,13 +49,13 @@ test('ASM matrix adds 24 distinct services to eight accepted policy and logging 
  }
 });
 
-test('offline ASM review distinguishes explicit logging and holds broken policy references',async()=>{
+test('offline ASM verifies modeled logging references and holds broken dependencies',async()=>{
  for(const {module,text} of asm34){
    const r=await check(text);
-   assert.equal(r.status,'REVIEW',module);
-   const codes=r.findings.map(f=>f.code);
-   assert.ok(codes.includes('LTM_POLICY_SCOPE'));
-   assert.equal(codes.includes('ASM_LOG_REVIEW'),module.includes('/log/'));
+   assert.equal(r.status,'PASS',module);
+   assert.equal(r.findings.length,0,module);
+   assert.equal(r.generated_rollback.matches_baseline,true,module);
+   assert.equal(r.generated_rollback.command_count,7,module);
  }
  const log=asm34.find(r=>r.module==='asm34/enabled/https/log/cookie').text;
  for(const [before,after,code] of [
@@ -68,10 +67,11 @@ test('offline ASM review distinguishes explicit logging and holds broken policy 
  ]){
    const result=await check(log.replace(before,after));
    assert.ok(result.findings.some(f=>f.code===code),code);
+   assert.equal(result.rollback_gate.verified,false,code);
  }
 });
 
-test('all seven inverse steps restore the model while the ASM rollback gate stays closed',async()=>{
+test('all seven inverse steps are required to verify ASM rollback offline',async()=>{
  const inverse=[
    'delete ltm virtual /Common/qa_service',
    'delete ltm policy /Common/qa_enforce',
@@ -83,7 +83,8 @@ test('all seven inverse steps restore the model while the ASM rollback gate stay
  ];
  for(const {module,text} of asm34){
    for(let n=1;n<=inverse.length;n++){
-     const {manual_rollback}=await check(text,inverse.slice(0,n).join('\n'));
+     const {manual_rollback,status}=await check(text,inverse.slice(0,n).join('\n'));
+     assert.equal(status,n===inverse.length?'PASS':'FAIL',module);
      assert.equal(manual_rollback.matches_baseline,n===inverse.length,module+' inverse '+n);
      if(n===inverse.length)assert.deepEqual(Array.from(manual_rollback.residual_objects),[]);
    }
