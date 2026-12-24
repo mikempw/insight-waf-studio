@@ -1,0 +1,20 @@
+{
+  "started": 1798115283066,
+  "finished": 1798115450455,
+  "evidence": "77de5acccc15a54d1703419a4816e78e25c85afae5c53f6fe04f3694fc82ca16",
+  "signals": [
+    [
+      "MODULE_LIST_ONLY",
+      "MODULE_LIST_ONLY"
+    ],
+    [
+      "MODULE_LIST_ONLY",
+      "MODULE_LIST_ONLY"
+    ]
+  ],
+  "status": "HOLD",
+  "licenseVerified": false,
+  "deploymentEnabled": false,
+  "stateMatched": true,
+  "historicalBaselineMatched": false
+}

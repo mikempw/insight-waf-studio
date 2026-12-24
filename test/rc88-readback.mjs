@@ -166,7 +166,7 @@ export LC_ALL=C
 if raw=$(tmsh -q show sys license 2>&1); then ok=1; else ok=0; fi
 printf '%s\\n' "$raw" | awk -v ok="$ok" '
  {line=tolower($0)}
- line ~ /(^|[^a-z])(invalid|unlicensed|expired|revoked)([^a-z]|$)/ {bad=1}
+ line ~ /(^|[^a-z])(invalid|unlicensed|expired|revoked|not[[:space:]]+(licensed|valid))([^a-z]|$)/ {bad=1}
  line ~ /^[[:space:]]*active modules([[:space:]:]|$)/ {modules++}
  END {print bad ? "INVALID" : (ok && modules==1 ? "MODULE_LIST_ONLY" : "UNKNOWN")}'
 `;

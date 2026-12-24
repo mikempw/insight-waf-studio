@@ -50,6 +50,24 @@ export function readCandidate(path,pin){
  check(raw.toString()===JSON.stringify(record));
  return record;
 }
+// A completed comparison is evidence of stability only. A transient invalid
+// reading must survive a later successful command in the same observation.
+export function baselineOutcome(summary,signals){
+ check(typeof summary?.stateMatched==='boolean'&&Array.isArray(signals)&&signals.length===2);
+ for(const row of [signals[0],signals[1]]){
+  check(Array.isArray(row)&&row.length===2);
+  for(const value of [row[0],row[1]])check(['INVALID','UNKNOWN','MODULE_LIST_ONLY'].includes(value));
+ }
+ const perProfile=[0,1].map(i=>{
+  const observed=[signals[0][i],signals[1][i]];
+  if(observed.includes('INVALID'))return 'INVALID';
+  if(observed.includes('UNKNOWN'))return 'UNKNOWN';
+  return 'MODULE_LIST_ONLY';
+ });
+ const reason=perProfile.includes('INVALID')?'LICENSE_INVALID':perProfile.includes('UNKNOWN')?
+  'LICENSE_CHECK_INCOMPLETE':!summary.stateMatched?'BASELINE_CHANGED':'COMPARISON_ONLY';
+ return {reason,perProfile,licenseVerified:false,rollbackVerified:false,exitCode:reason==='COMPARISON_ONLY'?0:1};
+}
 async function run(){
  const transaction=/^--tmsh-[0-2]$/.test(process.argv[8])?'tmsh-rc88-'+process.argv[8].at(-1):null;
  const [anchor,pins,first,second,hypervisor,output]=process.argv.slice(2);
@@ -118,9 +136,10 @@ async function run(){
   publish(join(output,'comparison.json'),current);
   const summary=compare?compareArchivedProspective(prior,candidates[1],process.argv[10]):current;
   if(compare)publish(join(output,'archive-comparison.json'),summary);
+  const {exitCode,...outcome}=baselineOutcome(summary,signals);
   console.log(JSON.stringify({status:'HOLD',stateMatched:summary.stateMatched,archived:summary.archived,next:progress.next,
-   candidateDigest:digest(JSON.stringify(candidates[0])),reentryAuthorized:false,deploymentEnabled:false}));
-  if(!summary.stateMatched)process.exitCode=1;
+   ...outcome,candidateDigest:digest(JSON.stringify(candidates[0])),reentryAuthorized:false,deploymentEnabled:false}));
+  process.exitCode=exitCode;
   return;
  }
  const result=collect88(output,Date.now(),reviews?'reviews':access);

@@ -21,6 +21,8 @@ The attended `--baseline` operation also inspects the original VEs with a fixed 
 | MODULE_LIST_ONLY | The command succeeded and reported an active modules heading. This alone cannot establish entitlement or service operation. |
 | UNKNOWN | The check produced insufficient information. Keep qualification on hold. |
 
+The baseline command prints one result per profile in that same order. An invalid reading in either sample takes precedence over all later readings. Exit 1 indicates LICENSE_INVALID, LICENSE_CHECK_INCOMPLETE or BASELINE_CHANGED. Exit 0 means COMPARISON_ONLY. Neither exit code grants license or rollback approval. An incomplete operation without a final structured result is never a completed comparison.
+
 The readiness flag reports subsystem readiness. It cannot certify license validity. Keep original appliance observations separate from isolated guest results. No signal authorizes deployment, license activation or quarantine removal.
 
 ## Capture two saved files on each VE
