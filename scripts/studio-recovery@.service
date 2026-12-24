@@ -1,0 +1,11 @@
+[Unit]
+Description=Test Studio controller exclusion and read the paired drafts
+
+[Service]
+ExecStart=%h/.local/share/insight-summary/node %h/.local/share/insight-summary/scripts/rc91-access-check.mjs
+StandardInput=socket
+StandardOutput=inherit
+StandardError=null
+NoNewPrivileges=yes
+RuntimeMaxSec=5
+UMask=0077

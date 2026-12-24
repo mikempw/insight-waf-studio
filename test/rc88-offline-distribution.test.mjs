@@ -40,7 +40,7 @@ test('offline distribution has no API routes, writable storage or device transpo
  assert.equal(page.status,200);
  assert.match(page.headers.get('content-security-policy'),/connect-src 'none'/);
  assert.ok((await page.text()).includes('data-edition="offline"'));
- for(const path of ['/server.mjs','/.env','/private/operator.token','/local-recovery','/api/state','/api/verify/compare','/app.mjs?x']){
+ for(const path of ['/server.mjs','/.env','/private/operator.token','/local-recovery','/local-recovery/check','/api/state','/api/verify/compare','/app.mjs?x']){
   assert.equal((await fetch(base+path)).status,404);
  }
  for(const path of ['/','/api/session','/api/verify/inspect','/api/bigip/create-inactive','/api/stage']){

@@ -105,6 +105,27 @@ async function recoveryStatus(node){
  }
 }
 
+async function checkAccess(button,node){
+ button.disabled=true;
+ node.textContent='Checking both drafts and testing the Studio controller lock…';
+ try{
+  const response=await fetch('/local-recovery/check',{headers:{'X-Studio-Summary':'1'},cache:'no-store',signal:AbortSignal.timeout(6000)});
+  const {check:r}=await response.json();
+  if(response.ok&&r?.status==='BUSY'){
+   node.textContent='Another operation holds the Studio lock. Wait for it to finish, then retry.';
+   return;
+  }
+  if(!response.ok||r?.status!=='HOLD'||r.commandsMatched!==true||r.controllerLockTested!==true||
+   r.lockReleased!==true||r.independentApproval!==false||r.exclusiveWriterProven!==false||
+   r.rollbackVerified!==false||r.deploymentEnabled!==false||!Number.isSafeInteger(r.at))throw Error();
+  node.textContent='Checked '+new Date(r.at).toLocaleString()+'. Both drafts match the recorded VE dry runs. '+
+   'Studio blocked a second controller session and released the lock. This does not lock other BIG-IP management paths. '+
+   'Both holds remain. No live rollback was attempted.';
+ }catch{
+  node.textContent='Studio could not confirm both drafts and the controller lock. Check the local recovery service and retry. No device changes were requested.';
+ }finally{button.disabled=false}
+}
+
 function render(dialog){
  const s=snapshot;
  const top=element('div',null,'rr-top');
@@ -126,7 +147,12 @@ function render(dialog){
  if(local){
   const state=element('p','');
   state.setAttribute('role','status');
-  intro.append(element('h3','Local recovery check'),state);
+  const test=element('button','Check recovery access');
+  test.type='button';
+  const result=element('p','');
+  result.setAttribute('role','status');
+  test.addEventListener('click',()=>checkAccess(test,result));
+  intro.append(element('h3','Local recovery check'),state,test,result);
   recoveryStatus(state);
  }
  const results=element('section',null,'rr-results');

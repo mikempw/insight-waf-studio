@@ -1,4 +1,4 @@
-import {controllerSummary} from './lib/controller-summary.mjs';
+import {controllerAccess,controllerSummary} from './lib/controller-summary.mjs';
 import {createApprovalInbox} from './lib/approval-inbox.mjs';
 import {openJournal} from './lib/execution-journal.mjs';
 import {labClient} from './lab-client.mjs';
@@ -319,6 +319,12 @@ const server=http.createServer(async(req,res)=>{
     return send(403,{error:'Invalid Studio origin.'});
   if(access.enterprise)res.setHeader('Strict-Transport-Security','max-age=31536000');
   if(req.method==='GET'&&req.url==='/favicon.ico'){res.writeHead(204);return res.end()}
+  if(localSummary&&req.method==='GET'&&req.url==='/local-recovery/check'&&
+    req.socket.remoteAddress==='127.0.0.1'&&req.headers['x-studio-summary']==='1'&&
+    [undefined,'same-origin'].includes(req.headers['sec-fetch-site'])){
+    const check=await controllerAccess().catch(()=>null);
+    return send(200,{check});
+  }
   if(localSummary&&req.method==='GET'&&req.url==='/local-recovery'&&
     req.socket.remoteAddress==='127.0.0.1'&&req.headers['x-studio-summary']==='1'){
     const summary=await controllerSummary().catch(()=>null);

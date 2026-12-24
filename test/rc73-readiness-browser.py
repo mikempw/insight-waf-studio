@@ -21,6 +21,9 @@ with sync_playwright() as pw:
         if u.netloc == "offline.invalid" and u.path == "/local-recovery" and local is not None:
             assert request.request.headers["x-studio-summary"] == "1"
             request.fulfill(json={"summary": dict(local, at=int(time.time()*1000))})
+        elif u.netloc == "offline.invalid" and u.path == "/local-recovery/check" and local is not None:
+            assert request.request.headers["x-studio-summary"] == "1"
+            request.fulfill(json={"check": check})
         elif u.netloc == "offline.invalid" and u.path == "/":
             request.fulfill(content_type="text/html", body=page_html)
         elif u.netloc == "offline.invalid" and u.path == "/app.mjs":
@@ -66,6 +69,7 @@ with sync_playwright() as pw:
         expect(dialog).to_contain_text("5 of 32")
         expect(dialog).to_contain_text("heartbeat gap was 9.5 seconds")
         close = dialog.get_by_role("button", name="Close")
+        expect(dialog.get_by_role("button", name="Check recovery access")).to_have_count(0)
         expect(close).to_be_focused()
         page.keyboard.press("Tab")
         quarantine = dialog.get_by_text("Why are both VEs quarantined?", exact=True)
@@ -95,7 +99,21 @@ with sync_playwright() as pw:
     ]:
         local = dict(pending=2, quarantined=2, dispositions=count, busy=False)
         opener.click()
-        expect(dialog.get_by_role("status")).to_contain_text(expected)
+        expect(dialog.get_by_role("status").first).to_contain_text(expected)
+        if count == 0:
+            button = dialog.get_by_role("button", name="Check recovery access")
+            result = dialog.get_by_role("status").last
+            good = dict(status="HOLD", at=int(time.time()*1000), commandsMatched=True,
+                        controllerLockTested=True, lockReleased=True, independentApproval=False,
+                        exclusiveWriterProven=False, rollbackVerified=False, deploymentEnabled=False)
+            for check, message in [(None, "could not confirm"), (dict(status="BUSY"), "Another operation"),
+                                   (dict(good, deploymentEnabled=True), "could not confirm"),
+                                   (good, "blocked a second controller session")]:
+                button.click()
+                expect(result).to_contain_text(message)
+                expect(button).to_be_enabled()
+            expect(result).to_contain_text("Both holds remain")
+            assert dialog.evaluate("el => el.scrollWidth <= el.clientWidth")
         expect(dialog).to_contain_text("Production deployment blocked")
         close.click()
     assert not failures, failures
