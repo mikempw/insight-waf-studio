@@ -120,6 +120,19 @@ def exercise(browser, origin, width):
         paired.locator('summary').click()
         assert panel.evaluate('d=>d.scrollWidth<=d.clientWidth+1'), (width, source)
         counts[record['group']] += 1
+        if source in {sources[0], sources[46], sources[47], sources[62]}:
+            before = len(workers)
+            previous = editor.input_value()
+            summary = root.get_by_text('Compare rollback for the two examples', exact=True)
+            summary.click()
+            button('Rehearse example rollback').click()
+            expect(root).to_contain_text('The original example remains blocked.')
+            expect(root).to_contain_text('incomplete or incorrect undo attempts')
+            expect(root).to_contain_text('changed service example' if record['fix'] else 'separate')
+            assert len(workers) >= before + 5, (source, workers[before:])
+            expect(editor).to_have_value(previous)
+            assert panel.evaluate('d=>d.scrollWidth<=d.clientWidth+1'), (width, source)
+            summary.click()
         if record['fix']:
             fix = record['fix']
             expect(root).to_contain_text(fix['reason'])
@@ -174,12 +187,18 @@ def exercise(browser, origin, width):
     root.get_by_text('Customize the example', exact=True).click()
     name = root.get_by_label('Name prefix')
     name.fill('no/path')
+    summary = root.get_by_text('Compare rollback for the two examples', exact=True)
+    expect(summary).to_be_hidden()
+    name.fill('qa')
+    expect(summary).to_be_visible()
+    name.fill('no/path')
     button('Check alternative').click()
     expect(root.locator('[role=status]')).to_contain_text('prefix')
     name.fill('shop')
     menu.select_option(sources[1])
     menu.select_option(source)
     expect(name).to_have_value('shop')
+    expect(summary).to_be_hidden()
     old = editor.input_value()
     allow = False
     before = len(prompts)

@@ -75,6 +75,25 @@ export async function mountReviews(root,{inspect,apply,pending}){
   if(setting){
    view.append(element('pre',setting.change),settingsPanel(row));return;
   }
+  const rehearsal=element('details');
+  if(!entry.template){
+   const outcome=element('p');
+   outcome.setAttribute('aria-live','polite');
+   const run=action('Rehearse example rollback',async()=>{
+    run.disabled=true;
+    outcome.textContent='Checking the complete inverse and each interrupted undo…';
+    try{
+     const {recoveryReview}=await import('./rc88-recovery-review.mjs');
+     const result=await recoveryReview(source,inspect);
+     outcome.textContent=result.message;
+    }catch{
+     outcome.textContent='Rollback rehearsal unavailable. Keep this change blocked.';
+    }finally{run.disabled=false}
+   });
+   rehearsal.append(element('summary','Compare rollback for the two examples'),
+    element('p','Offline examples only. These checks cannot prove recovery on a device.'),run,outcome);
+   view.append(rehearsal);
+  }
   if(service){
    const fields={},box=element('details'),notice=element('p');
    notice.setAttribute('role','status');
@@ -83,7 +102,10 @@ export async function mountReviews(root,{inspect,apply,pending}){
     ['second','Second node','192.0.2.82'],['vip','Virtual server','198.51.100.91']]){
     if(key!=='prefix'&&!generateServiceFix(service.index).original.includes(value))continue;
     const input=element('input'),field=element('label',name);
-    fields[key]=input;input.value=value;input.autocomplete='off';input.oninput=()=>{notice.textContent='';pending()};
+    fields[key]=input;input.defaultValue=value;input.autocomplete='off';input.oninput=()=>{
+     rehearsal.hidden=Object.values(fields).some(field=>field.value!==field.defaultValue);
+     notice.textContent='';pending();
+    };
     field.append(input);box.append(field);
    }
    const load=async corrected=>{
