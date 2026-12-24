@@ -46,6 +46,9 @@ pub struct Obj<'a> {
     pub fields: Fields<'a>,
     pub repeated: bool,
     pub return_only_rule: bool,
+    // Set only by the bounded AFM create grammar. A similar-looking raw
+    // merge or pre-existing declaration does not inherit command evidence.
+    pub(crate) afm_created: bool,
     pub(crate) platform_change: Option<crate::platform_recovery::Transition>,
 }
 pub type Db<'a> = BTreeMap<String, Obj<'a>>;
@@ -304,6 +307,7 @@ pub fn parse<'a>(s: &'a str, source: &'static str) -> Result<Db<'a>, Error> {
             );
         let obj = Obj {
             return_only_rule,
+            afm_created: false,
             platform_change: None,
             kind,
             name,

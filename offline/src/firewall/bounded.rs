@@ -2,7 +2,7 @@
 use super::{ADDRESSES, POLICY, RULES};
 use crate::parser::{Db, Field, Obj};
 
-fn identifier(s: &str) -> bool {
+pub(super) fn identifier(s: &str) -> bool {
     s.as_bytes().first().is_some_and(u8::is_ascii_alphabetic)
         && !matches!(s, "all" | "none" | "default")
         && s.len() <= 63
@@ -86,29 +86,26 @@ fn protocol<'a>(o: &'a Obj, state: &'a Db) -> Option<&'a str> {
 
 pub(crate) fn supported(o: &Obj, state: &Db, release: Option<[u32; 4]>) -> bool {
     release == Some([17, 5, 1, 6])
-        && matches!(o.kind.as_str(), POLICY | RULES)
-        && state.get("sys provision afm").is_some_and(|p| {
-            p.source != "candidate"
-                && p.fields.get("<body>").is_some_and(
-                    |f| matches!(f.args.as_slice(),[k,v] if k.word=="level" && v.word=="nominal"),
-                )
-        })
-        && protocol(o, state).is_some()
+        && super::command_kind(&o.kind)
+        && super::provisioned(state)
+        && (o.afm_created || protocol(o, state).is_some())
 }
 
 pub(crate) fn attachment(o: &Obj, name: &str, state: &Db, release: Option<[u32; 4]>) -> bool {
     let Some(policy) = state.get(&format!("{POLICY} {name}")) else {
         return false;
     };
+    let listener_protocol = o.fields.get("ip-protocol").and_then(Field::val);
     o.source == "candidate"
-        && policy.line < o.line
+        && (policy.afm_created || policy.line < o.line)
         && supported(policy, state, release)
         && (o.fields.contains_key("fw-enforced-policy") ^ o.fields.contains_key("fw-staged-policy"))
-        && matches!(
-            o.fields.get("ip-protocol").and_then(Field::val),
-            Some("tcp" | "udp")
-        )
-        && protocol(policy, state) == o.fields.get("ip-protocol").and_then(Field::val)
+        && matches!(listener_protocol, Some("tcp" | "udp"))
+        && if policy.afm_created {
+            listener_protocol == Some("tcp")
+        } else {
+            protocol(policy, state) == listener_protocol
+        }
 }
 
 pub(crate) fn still_referenced(kind: &str, name: &str, state: &Db) -> bool {
