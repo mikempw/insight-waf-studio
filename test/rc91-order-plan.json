@@ -1,0 +1,232 @@
+{
+  "worker": "762f1569fa857ef60e1b7921b29b8113a7a4cdf68434df9fffdb058ca522a8e7",
+  "baseline": "bf804123fb98c644800f904fc8fd40f9c136a96704d60bad57832e0aeee8ac2f",
+  "rows": [
+    {
+      "id": "https-forward",
+      "proposal": "56b3328b64effce18417cb921298b3fefeee77dbe8cd27cf31d96ce0f98fc770",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE"
+    },
+    {
+      "id": "https-canonical",
+      "proposal": "acb75a8aa57e953d7d84f224795e78869c887db184566aa258e37299f3220fd7",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE",
+      "inverse": {
+        "verified": true,
+        "status": "PASS"
+      }
+    },
+    {
+      "id": "https-node-first",
+      "proposal": "25aba94b24a62baeacfd2ed301f7bf47af87f918c624cf32abfb12a1d7338d49",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE",
+      "inverse": {
+        "verified": true,
+        "status": "PASS"
+      }
+    },
+    {
+      "id": "https-pool-first",
+      "proposal": "88c1aa91586c67ea7467edac0fb17d8d9f4bdecb7c04bd9b19c874e6b3bfeb3c",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE",
+      "inverse": {
+        "verified": false,
+        "status": "FAIL"
+      }
+    },
+    {
+      "id": "https-profile-first",
+      "proposal": "c2a07668675ade61e7b80ef731575e479f7833ad23dd1a7aae82ac8bbd3f4e53",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE",
+      "inverse": {
+        "verified": true,
+        "status": "PASS"
+      }
+    },
+    {
+      "id": "https-leave-node",
+      "proposal": "2ff236b33976abb1f9b192ccd9cc3b8d9bf1c36c9ac011b75364201499ea8f1f",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE",
+      "inverse": {
+        "verified": false,
+        "status": "FAIL"
+      }
+    },
+    {
+      "id": "https-leave-pool",
+      "proposal": "ea4f725f971ed5854bc2f07ea5f5c0d0063093662eb1544b15fd7dd33d108a6e",
+      "status": "FAIL",
+      "findings": [
+        "REMOVED_DEPENDENCY",
+        "REMOVED_DEPENDENCY",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "UNKNOWN",
+      "inverse": {
+        "verified": false,
+        "status": "FAIL"
+      }
+    },
+    {
+      "id": "https-leave-profile",
+      "proposal": "4593c183f510e00e09bb4964d89ba30f934b65a4f0d2313758197cd4c7e82cad",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE",
+      "inverse": {
+        "verified": false,
+        "status": "FAIL"
+      }
+    },
+    {
+      "id": "https-referenced-pool",
+      "proposal": "39015c60644503b6f36526d65b3e254e98b0253b5e85fd75af24fb0148c6d1a1",
+      "status": "FAIL",
+      "findings": [
+        "REMOVED_DEPENDENCY",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "UNKNOWN",
+      "inverse": {
+        "verified": false,
+        "status": "FAIL"
+      }
+    },
+    {
+      "id": "scoped-forward",
+      "proposal": "7325f5b1f5c2fc66e431badaf5be7043ac7de2d5dbc2392f6313b8afc7bef19f",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE"
+    },
+    {
+      "id": "scoped-canonical",
+      "proposal": "1d0ceb1c2092b2682c2a609eaeb2817bc6e5352c4b3e14d2f5163da132eeb5c7",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE",
+      "inverse": {
+        "verified": true,
+        "status": "PASS"
+      }
+    },
+    {
+      "id": "scoped-node-first",
+      "proposal": "9e02ed5c7cbcc5dd7b351a0dd312d9b0a92274fef6368a2f50803a6b554e7e80",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE",
+      "inverse": {
+        "verified": true,
+        "status": "PASS"
+      }
+    },
+    {
+      "id": "scoped-pool-first",
+      "proposal": "36a77e1098149953ca115f84a9e6aea309626f209b33a7023e82b0ed344a678a",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE",
+      "inverse": {
+        "verified": false,
+        "status": "FAIL"
+      }
+    },
+    {
+      "id": "scoped-profile-first",
+      "proposal": "247152cf9696b26c4ab2235f5c257d5f941fd7cfa02e4db0522602009b83f624",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE",
+      "inverse": {
+        "verified": true,
+        "status": "PASS"
+      }
+    },
+    {
+      "id": "scoped-vlan-first",
+      "proposal": "fd208d5344297b3892ff48a9875cb0e7f3c62d9a2102619baff2ee1e99797ca7",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE",
+      "inverse": {
+        "verified": true,
+        "status": "PASS"
+      }
+    },
+    {
+      "id": "scoped-leave-node",
+      "proposal": "894c1299fde0d921ef4581db1638e20da0b3992ee02d7bcc1ba4f72c1ed4c592",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE",
+      "inverse": {
+        "verified": false,
+        "status": "FAIL"
+      }
+    },
+    {
+      "id": "scoped-leave-pool",
+      "proposal": "7f53b31523bf0e22b58b19e5cf62095feb353ad9013e543b2eacfec68b1644b2",
+      "status": "FAIL",
+      "findings": [
+        "REMOVED_DEPENDENCY",
+        "REMOVED_DEPENDENCY",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "UNKNOWN",
+      "inverse": {
+        "verified": false,
+        "status": "FAIL"
+      }
+    },
+    {
+      "id": "scoped-leave-profile",
+      "proposal": "41dde0547229e4101c6e522d89018da87f197f82ddf3730135fe969676fad347",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE",
+      "inverse": {
+        "verified": false,
+        "status": "FAIL"
+      }
+    },
+    {
+      "id": "scoped-leave-vlan",
+      "proposal": "9c1da04086c193c2a2f47a59d8b39914855451323cb2d64a68f146280c5b4840",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE",
+      "inverse": {
+        "verified": false,
+        "status": "FAIL"
+      }
+    },
+    {
+      "id": "scoped-referenced-pool",
+      "proposal": "f9ee48930ff5c46dccb009a45296f79b4a6ca164bf1a0992544e8fefcdb35345",
+      "status": "FAIL",
+      "findings": [
+        "REMOVED_DEPENDENCY",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "UNKNOWN",
+      "inverse": {
+        "verified": false,
+        "status": "FAIL"
+      }
+    }
+  ]
+}

@@ -2,7 +2,9 @@
 
 ## Current paired validation
 
-Start with the [three-family verification report](RC91-TRIPLES.md). Both original VEs completed all 816 three-family reference files and 816 matched controls. Read **What the results establish** before interpreting a forward match or the 806 accepted strict reviews per profile. Use the six `-triples` assets for the current build.
+See the [linked HTTPS tests](RC91-ORDER.md) for 40 paired observations, five corrected rollback decisions and the difference between accepting a transaction and restoring service.
+
+The [three-family verification report](RC91-TRIPLES.md) covers configuration merges. Both original VEs completed all 816 three-family reference files and 816 matched controls. Read **What the results establish** before interpreting a forward match or the 806 accepted strict reviews per profile. Use the six `-order` assets for the current build.
 
 ## Earlier explicit setting checks
 

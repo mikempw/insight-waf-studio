@@ -6,6 +6,7 @@ import {execFile} from 'node:child_process';
 import {isDeepStrictEqual} from 'node:util';
 import {pairedTransport} from './rc88-singletons.mjs';
 import {pairObserver} from './rc88-trial.mjs';
+import {orderVectors} from './rc91-order-vectors.mjs';
 import {transientScript} from './rc91-transient-trial.mjs';
 
 const check=ok=>{if(!ok)throw Error('Protocol validation incomplete')};
@@ -114,6 +115,36 @@ export function protocolScript(){
  return script;
 }
 
+// Same pinned transport and empty-inventory guard. Only these reviewed
+// in-batch creates and deletes are eligible. No supplied command text.
+const orderPin='82bf31dd0c35f09be0682f1d6fcd28725bedfeac12c61c3c864da4d19a259d5e';
+function reviewedOrders(){
+ const vectors=orderVectors();
+ check(digest(vectors)===orderPin&&vectors.length===20);
+ for(const {id,commands} of vectors){
+  check(/^[a-z-]+$/.test(id)&&commands.length<=16);
+  const created=new Set();
+  for(const cmd of commands){
+   const m=/^(create|delete) ((?:ltm (?:virtual|node|pool|profile server-ssl)|net vlan) \/Common\/qa_[a-z_]+)(?: [a-zA-Z0-9._:/{} -]{1,700})?$/.exec(cmd);
+   check(m);
+   if(m[1]==='create'){
+    check(!created.has(m[2]));
+    created.add(m[2]);
+   }else check(cmd==='delete '+m[2]&&created.delete(m[2]));
+  }
+ }
+ return vectors;
+}
+export function orderScript(){
+ check(arguments.length===0);
+ const script=protocolScript();
+ check(hash(script)==='4ad6776fe18e66193ebf66ab3bf477d1c5c47f1ca9e3ee9fd0a7a4a313842392');
+ const start=script.indexOf('\ntrial '),end=script.lastIndexOf('\nempty\n');
+ check(start>0&&end>start);
+ return script.slice(0,start)+'\n'+reviewedOrders().map(({id,commands})=>
+  'trial '+id+' '+commands.map(quote).join(' ')).join('\n')+script.slice(end);
+}
+
 function checkedRow(id,row){
  check(Array.isArray(row)&&row.length===3&&row[0]===id);
  const [,outcome,code]=row;
@@ -121,12 +152,14 @@ function checkedRow(id,row){
   (outcome==='MCPD_REJECTED'&&typeof code==='string'&&/^01[0-9a-f]{6}:3$/.test(code)));
  return row;
 }
-export function confirmProtocol(stdout,snapshot){
+export function confirmProtocol(stdout,snapshot){return parseRows(stdout,snapshot,protocolVectors())}
+export function confirmOrder(stdout,snapshot){return parseRows(stdout,snapshot,reviewedOrders())}
+function parseRows(stdout,snapshot,vectors){
  check(typeof snapshot==='string'&&/^17\.5\.1\.6 0\.0\.25 nominal Standalone( [a-f0-9]{64}){3}$/.test(snapshot));
  check(typeof stdout==='string'&&stdout.length<=8192);
  const lines=stdout.split('\n');
  check(lines.shift()==='PTY '+snapshot);
- const rows=protocolVectors().map(({id})=>{
+ const rows=vectors.map(({id})=>{
   const line=lines.shift();
   if(line==='DISCARDED '+id)return [id,'ACCEPTED',null];
   if(line==='INCONCLUSIVE '+id)return [id,'INCONCLUSIVE',null];
@@ -143,22 +176,24 @@ const fixed=Object.freeze({result:'OBSERVED',purpose:'protocol-discard',status:'
  serviceRecoveryVerified:false,historicalRecoveryVerified:false,exclusiveWriterProven:false,
  reentryAuthorized:false,deploymentEnabled:false});
 const profiles=['asm,ltm','apm,ltm'];
-export function checkProtocolReceipt(receipt){
+const orderFixed=Object.freeze({...fixed,purpose:'order-discard',vectorDigest:orderPin,perProfile:20});
+export function checkProtocolReceipt(receipt){return validateReceipt(receipt,fixed,protocolVectors())}
+export function checkOrderReceipt(receipt){return validateReceipt(receipt,orderFixed,reviewedOrders())}
+function validateReceipt(receipt,scope,vectors){
  const {started,finished,evidence,reports}=receipt;
  check(Number.isSafeInteger(started)&&Number.isSafeInteger(finished)&&started>0&&
   started<finished&&finished<=Date.now()&&finished-started<=1800000);
- check(typeof evidence==='string'&&/^[a-f0-9]{64}$/.test(evidence)&&evidence!==vectorPin);
+ check(typeof evidence==='string'&&/^[a-f0-9]{64}$/.test(evidence)&&evidence!==scope.vectorDigest);
  check(Array.isArray(reports)&&reports.length===2);
- const vectors=protocolVectors();
  for(const rows of reports){
   check(Array.isArray(rows)&&rows.length===vectors.length);
   vectors.forEach(({id},i)=>checkedRow(id,rows[i]));
  }
- check(isDeepStrictEqual(receipt,{...fixed,profiles,started,finished,evidence,reports}));
+ check(isDeepStrictEqual(receipt,{...scope,profiles,started,finished,evidence,reports}));
  return receipt;
 }
 
-function runOne(args,binding,script){
+function runOne(args,binding,script,parse){
  const transport=pairedTransport(args,binding);
  const st=lstatSync(transport[1]);
  check(st.isSocket()&&st.uid===process.getuid()&&(st.mode&0o077)===0);
@@ -166,7 +201,7 @@ function runOne(args,binding,script){
   const child=execFile('/usr/bin/ssh',[...transport,'/bin/bash -c '+quote(script)],
    {timeout:360000,maxBuffer:8192},(error,stdout)=>{
     if(error){reject(Error('Protocol validation incomplete'));return}
-    try{resolve(confirmProtocol(stdout,binding.snapshot))}catch{reject(Error('Protocol result incomplete'))}
+    try{resolve(parse(stdout,binding.snapshot))}catch{reject(Error('Protocol result incomplete'))}
    });
   child.stdin.on('error',()=>{});
   child.stdin.end(binding.snapshot+'\n');
@@ -174,15 +209,24 @@ function runOne(args,binding,script){
 }
 export async function protocolTrial(host,pins,sockets,anchor,args){
  check(arguments.length===5);
- const script=protocolScript();
+ return pairedTrial(host,pins,sockets,anchor,args,false);
+}
+export async function orderTrial(host,pins,sockets,anchor,args){
+ check(arguments.length===5);
+ return pairedTrial(host,pins,sockets,anchor,args,true);
+}
+async function pairedTrial(host,pins,sockets,anchor,args,orders){
+ const script=orders?orderScript():protocolScript();
+ const scope=orders?orderFixed:fixed;
+ const validate=orders?checkOrderReceipt:checkProtocolReceipt;
  const {observe,bind,samples}=pairObserver(host,pins,sockets,anchor,args,true);
  observe();
  const inputs=[bind(0),bind(1)];
  check(isDeepStrictEqual(inputs.map(([,b])=>b.modules),profiles));
- const results=await Promise.allSettled(inputs.map(async pair=>runOne(...pair,script)));
+ const results=await Promise.allSettled(inputs.map(async pair=>runOne(...pair,script,orders?confirmOrder:confirmProtocol)));
  observe();
  check(results.every(r=>r.status==='fulfilled'));
  const reports=results.map(r=>r.value);
- return checkProtocolReceipt({...fixed,profiles:profiles.slice(),started:samples[0].started,finished:samples[1].finished,
-  reports,evidence:digest(['rc91/protocol',samples,vectorPin,hash(script),reports])});
+ return validate({...scope,profiles:profiles.slice(),started:samples[0].started,finished:samples[1].finished,
+  reports,evidence:digest([orders?'rc91/order':'rc91/protocol',samples,scope.vectorDigest,hash(script),reports])});
 }

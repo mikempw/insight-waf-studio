@@ -84,6 +84,16 @@ export async function predict(partsToRun,native=false){
  return {strict:strict.digest,worker:forecast.digest,profiles,results};
 }
 
+// Existing forecasts were frozen before the linked rollback fix. Match
+// both engine identities independently and compare every original result.
+export function verifyTriplePlan(current,saved){
+ assert.equal(current.strict,'9a69f006c99abc23568a822b924bc6c184aee51f3da66200680aeefaf76b769a');
+ assert.equal(current.worker,'1da4797b862197bc812f632cfa8713f39f2447d69040dceab6ab74d3cdf8511f');
+ assert.equal(saved.strict,'762f1569fa857ef60e1b7921b29b8113a7a4cdf68434df9fffdb058ca522a8e7');
+ assert.equal(saved.worker,'cda229a77e3a646bea13654a1b275359ccce5d355dff5ba22974b6c0a4c7e63f');
+ assert.deepEqual({...current,strict:saved.strict,worker:saved.worker},saved);
+}
+
 export async function readObservation(part){
  assert.ok(supportedParts.includes(part));
  const record=load('test/rc91-ve-matrix-'+part+'.json');

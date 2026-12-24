@@ -2,7 +2,8 @@
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {readFileSync,writeFileSync} from 'node:fs';
-import {checkProtocolReceipt,protocolVectors} from '../test/rc91-protocol-trial.mjs';
+import {orderVectors} from '../test/rc91-order-vectors.mjs';
+import {checkProtocolReceipt,protocolVectors,checkOrderReceipt} from '../test/rc91-protocol-trial.mjs';
 
 const sha=text=>createHash('sha256').update(text).digest('hex');
 const receiptDigest='e20fcc2e38e7661db4ad9f7dc978c1ce21b4e108d23528937bfb184eb677e89e';
@@ -14,14 +15,18 @@ const alternatives=new Map([
  ['tcp-client-only','tcp'],['tcp-server-only','tcp'],['tcp-http-client','tcp-http'],
  ['member-conflict','member-consistent'],['member-duplicate','member-consistent']
 ]);
-export function protocolIndex(source){
+const orderPin='fb9409b2376f05749ebbed2607a14b19c4ff291690bbccf94ec596452e8bd00f';
+export function protocolIndex(source){return makeIndex(source,false)}
+export function orderIndex(source){return makeIndex(source,true)}
+function makeIndex(source,order){
+ const pin=order?orderPin:receiptDigest;
  assert.ok(typeof source==='string'&&source.length<=16384);
  const normalized=source.replaceAll('\r\n','\n');
- assert.equal(sha(normalized),receiptDigest);
- const {version,build,profiles,started,finished,vectorDigest,evidence,reports}=checkProtocolReceipt(JSON.parse(normalized));
+ assert.equal(sha(normalized),pin);
+ const {version,build,profiles,started,finished,vectorDigest,evidence,reports}=(order?checkOrderReceipt:checkProtocolReceipt)(JSON.parse(normalized));
  assert.deepEqual(reports[0],reports[1]);
  const rows={},examples={};
- const vectors=protocolVectors();
+ const vectors=order?orderVectors():protocolVectors();
  for(const [i,{id,commands}] of vectors.entries()){
   const key=sha(commands.join('\n'));
   assert.ok(!Object.hasOwn(rows,key));
@@ -29,8 +34,9 @@ export function protocolIndex(source){
   assert.equal(label,id);
   assert.ok(['ACCEPTED','MCPD_REJECTED'].includes(status));
   const bucket=status==='ACCEPTED'?'A':'R';
-  assert.equal(alternatives.has(id),bucket==='R');
-  const target=alternatives.get(id)??null;
+  const rejected=order?/-(?:leave-pool|referenced-pool|vlan-first)$/.test(id):alternatives.has(id);
+  assert.equal(rejected,bucket==='R');
+  const target=order?(rejected?id.split('-')[0]+'-canonical':null):alternatives.get(id)??null;
   if(target){
    const j=vectors.findIndex(r=>r.id===target);
    assert.deepEqual(reports[0][j],[target,'ACCEPTED',null]);
@@ -38,8 +44,8 @@ export function protocolIndex(source){
   }
   rows[key]=[id,commands.length,bucket,code,[[bucket,code],[bucket,code]],target];
  }
- const index={schema:1,purpose:'paired-protocol-reference',version,build,profiles,
-  started,finished,recordedAt:new Date(finished).toISOString(),vectorDigest,evidence,receiptDigest,
+ const index={schema:1,purpose:order?'paired-order-reference':'paired-protocol-reference',version,build,profiles,
+  started,finished,recordedAt:new Date(finished).toISOString(),vectorDigest,evidence,receiptDigest:pin,
   validationOnly:true,unchanged:true,status:'HOLD',nativeVerified:false,eligible:false,
   rollbackVerified:false,reentryAuthorized:false,deploymentEnabled:false,rows,examples};
  const encoded=JSON.stringify(index);
@@ -50,9 +56,11 @@ export function protocolIndex(source){
 
 if(import.meta.main){
  const [mode]=process.argv.slice(2);
- assert.ok(process.argv.length===3&&['--write','--check'].includes(mode));
- const {module,binding}=protocolIndex(readFileSync(input,'utf8'));
- if(mode==='--write')writeFileSync(output,module,{flag:'wx'});
- assert.equal(readFileSync(output,'utf8').replaceAll('\r\n','\n'),module);
+ const order=process.argv[3]==='--order';
+ const path=order?new URL('../public/rc91-order-data.mjs',import.meta.url):output;
+ assert.ok(process.argv.length===(order?4:3)&&['--write','--check'].includes(mode));
+ const {module,binding}=(order?orderIndex:protocolIndex)(readFileSync(order?new URL('../test/rc91-ve-order.json',import.meta.url):input,'utf8'));
+ if(mode==='--write')writeFileSync(path,module,{flag:'wx'});
+ assert.equal(readFileSync(path,'utf8').replaceAll('\r\n','\n'),module);
  console.log(JSON.stringify({binding,status:'HOLD',deploymentEnabled:false}));
 }

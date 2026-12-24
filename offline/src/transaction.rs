@@ -502,6 +502,7 @@ struct Batch<'a> {
     journal: Vec<Undo<'a>>,
     trace: Vec<Value>,
     issues: Vec<Value>,
+    open: bool,
     cancelled: bool,
     stopped: bool,
     cost: usize,
@@ -526,6 +527,60 @@ const FIRST_USE: [(&str, &str); 2] = [
     ("analytics global-settings", "Analytics settings are absent from the baseline. On TMOS 17.5.1.6, restoring off-box defaults after first use left an empty global settings entry."),
     ("sys provision sslo", "SSLO provisioning is absent from the baseline. On TMOS 17.5.1.6, provisioning interrupted service and returning to none left an empty entry."),
 ];
+
+// A standalone rollback command must release each attachment before the
+// referenced object disappears. Only inspect modeled links, not strings
+// elsewhere in an object. An explicit CLI transaction stages these edits
+// together and still has to pass validation at submission and exact replay.
+fn check_linked_delete(
+    state: &Db,
+    kind: &str,
+    name: &str,
+    cost: &mut usize,
+) -> Result<(), &'static str> {
+    let links: &[(&str, &str)] = match kind {
+        "ltm node" => &[("ltm pool", "members")],
+        "ltm profile client-ssl" | "ltm profile server-ssl" => {
+            &[("ltm virtual", "profiles"), (kind, "defaults-from")]
+        }
+        "net vlan" => &[
+            ("ltm virtual", "vlans"),
+            ("ltm snat", "vlans"),
+            ("net route-domain", "vlans"),
+            ("net self", "vlan"),
+        ],
+        _ => return Ok(()),
+    };
+    let matches = |value: &str| {
+        value == name || !value.contains('/') && name.strip_prefix("/Common/") == Some(value)
+    };
+    for &(owner, key) in links {
+        let prefix = format!("{owner} ");
+        for (_, obj) in state.range(prefix.clone()..).take_while(|(k, _)| k.starts_with(&prefix)) {
+            let field = obj.fields.get(key);
+            let list = field.and_then(Field::list).unwrap_or_default();
+            *cost += 1 + list.len();
+            if *cost > 800_000 {
+                return Err("Rollback reference checks exceed the local safety limit.");
+            }
+            let linked = match key {
+                "members" => checks::pairs(list).any(|(member, _)| {
+                    checks::endpoint(member.word).is_ok_and(|(node, _)| matches(node))
+                }),
+                "profiles" | "vlans" => checks::pairs(list).any(|(t, _)| matches(t.word)),
+                _ => field.and_then(Field::val).is_some_and(matches),
+            };
+            if linked {
+                return Err(match kind {
+                    "ltm node" => "Remove pool members before deleting their node in a standalone rollback.",
+                    "net vlan" => "Remove VLAN assignments before deleting the VLAN in a standalone rollback.",
+                    _ => "Remove TLS profile attachments and child profiles before deleting the profile in a standalone rollback.",
+                });
+            }
+        }
+    }
+    Ok(())
+}
 
 impl<'a> Batch<'a> {
     fn stage(
@@ -634,6 +689,9 @@ impl<'a> Batch<'a> {
         let before = if action == "delete" {
             if words.len() != i + 1 {
                 return Err("Delete expects exactly one object name.");
+            }
+            if self.source == "rollback" && !self.open {
+                check_linked_delete(state, &kind, name, &mut self.cost)?;
             }
             if self.source == "rollback" && (crate::dns::supported(&kind, release) || matches!(kind.as_str(),
                 "apm profile access" | "apm policy access-policy" | "apm resource webtop"
@@ -758,6 +816,7 @@ impl<'a> Batch<'a> {
             journal: vec![],
             trace: vec![],
             issues: vec![],
+            open: false,
             stopped: false,
             cancelled: false,
             cost: 0,
@@ -767,7 +826,6 @@ impl<'a> Batch<'a> {
             b.stop(1, "", "A platform setting requires its single exact inverse.");
             return b;
         }
-        let mut open = false;
         let mut closed = false;
         for (index, (line, span)) in script.parts.iter().enumerate() {
             let n = index + 1;
@@ -801,8 +859,8 @@ impl<'a> Batch<'a> {
                         row["object"] = json!("cli transaction");
                         let op = words[0].word;
                         match op {
-                            "create" if n == 1 && words.len() == 3 => open = true,
-                            "list" if open && words.len() == 3 => {}
+                            "create" if n == 1 && words.len() == 3 => b.open = true,
+                            "list" if b.open && words.len() == 3 => {}
                             "submit"
                                 if source == "rollback"
                                     && words.len() == 4
@@ -811,17 +869,17 @@ impl<'a> Batch<'a> {
                                 return Err((*line,"A validate-only submission cannot restore configuration. Supply rollback commands without validate-only."));
                             }
                             "submit"
-                                if open
+                                if b.open
                                     && (words.len() == 3
                                         || (words.len() == 4
                                             && words[3].word == "validate-only")) =>
                             {
                                 closed = true;
-                                open = false
+                                b.open = false
                             }
-                            "delete" if open && words.len() == 3 => {
+                            "delete" if b.open && words.len() == 3 => {
                                 closed = true;
-                                open = false;
+                                b.open = false;
                                 b.cancelled = true
                             }
                             _ => {
@@ -854,7 +912,7 @@ impl<'a> Batch<'a> {
         }
         if !b.stopped {
             let line = script.parts.last().unwrap().0;
-            if open {
+            if b.open {
                 b.stop(
                     line,
                     "cli transaction",
@@ -928,9 +986,62 @@ fn change(key: &str, old: Option<&Obj>, new: Option<&Obj>, line: usize) -> Optio
     Some(json!({"action":action,"object":key,"fields":fields,"routing":routing,"line":line}))
 }
 impl<'a> Batch<'a> {
+    // The submitted graph can be empty in either order. The VE rejected
+    // VLAN-first cleanup when a newly created virtual still used that VLAN.
+    // A journal entry's old object describes the interval since its previous
+    // edit. Only consider a deletion inside that interval, never a later
+    // attachment or an object that already existed before the forward change.
+    fn vlan_delete_order(&self, original: &Db, result: &mut checks::Results) {
+        let mut deleted = Map::new();
+        let mut previous = Map::new();
+        for entry in &self.journal {
+            if original.contains_key(&entry.key) {
+                continue;
+            }
+            if let Some(name) = entry.key.strip_prefix("net vlan ") {
+                if self.trace[entry.step - 1]["action"] == "delete" {
+                    deleted.insert(name, entry.step);
+                }
+                continue;
+            }
+            if !entry.key.starts_with("ltm virtual ") {
+                continue;
+            }
+            let since = previous.insert(&entry.key, entry.step).unwrap_or(0);
+            let Some(virtual_) = &entry.old else { continue };
+            let Some(vlans) = virtual_.fields.get("vlans").and_then(Field::list) else {
+                continue;
+            };
+            for (vlan, _) in checks::pairs(vlans) {
+                let Some(&step) = deleted.get(vlan.word) else { continue };
+                if step <= since {
+                    continue;
+                }
+                let line = self.trace[step - 1]["line"].as_u64().unwrap_or_default() as usize;
+                result.issue(
+                    &format!("net vlan {}", vlan.word), self.source, line, "VLAN_DELETE_ORDER",
+                    "MCPD rejected VLAN-first cleanup on both 17.5.1.6 lab VEs (01070623:3). Delete the referencing virtual server before its VLAN.",
+                    true,
+                );
+                return;
+            }
+        }
+    }
+
     fn validate(
         &self,
         base: &Db,
+        state: &Db,
+        report: Value,
+        release: Option<[u32; 4]>,
+        now: u64,
+    ) -> Value {
+        self.validate_from((base, base), state, report, release, now)
+    }
+
+    fn validate_from(
+        &self,
+        (original, base): (&Db, &Db),
         state: &Db,
         mut report: Value,
         release: Option<[u32; 4]>,
@@ -959,6 +1070,9 @@ impl<'a> Batch<'a> {
             }
         }
         let mut r = checks::check(state, &changed, &removed, false, release);
+        if release == Some([17, 5, 1, 6]) && !self.cancelled && !self.stopped {
+            self.vlan_delete_order(original, &mut r);
+        }
         // Both 17.5.1.6 VEs rejected even an isolated HTTPS monitor pair.
         // Scope this to one parsed batch. A separately submitted inverse
         // starts with a fresh journal and must still be checked normally.
@@ -1133,6 +1247,10 @@ impl<'a> Batch<'a> {
             }
         }
         for f in &mut r.issues {
+            if f["code"] == "VLAN_DELETE_ORDER" {
+                f["f5_reference"] = json!({"message_id":"01070623","source":"17.5.1.6 VE"});
+                f["remediation"] = json!("Delete the new virtual server before removing its VLAN, then repeat the full rollback check.");
+            }
             if f["code"] == "REMOVED_DEPENDENCY"
                 || (f["code"] == "UNRESOLVED"
                     && f["message"]
@@ -1281,7 +1399,8 @@ pub(super) fn review(
             Ok(undo) => {
                 let mut copy = state.clone();
                 let reverse = Batch::play(&mut copy, &undo, "rollback", release);
-                let mut result = reverse.validate(state, &copy, json!({}), release, now);
+                // Distinguish newly created objects from edits to the original baseline.
+                let mut result = reverse.validate_from((base, state), &copy, json!({}), release, now);
                 let roots = reverse.journal.iter().map(|u| u.key.clone()).collect();
                 coverage::attach(
                     &mut result,

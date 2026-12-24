@@ -15,6 +15,7 @@ import {qualify} from './ve-qualification.mjs';
 const [account,host,pins,confirm]=process.argv.slice(2);
 const observe='Observe fixed synthetic verify-merge outcomes on a standalone baseline.';
 const scopes=[
+ ['order-rc91','order_rc91','Validate and discard fixed linked LTM recovery batches under paired inventory guards.','order91'],
  ['protocol-rc91','protocol_rc91','Validate and discard fixed listener profile checks on both original VEs.','protocol91'],
  ['transient-rc91','transient_rc91','Validate and discard fixed transient dependency controls on both original VEs.','transient91'],
  ['ltm-rc91','ltm_rc91','Validate and discard 29 fixed LTM changes and their combined cleanup on both original VEs.','ltm91'],
@@ -169,6 +170,11 @@ async function probe(){
    return {result:'OBSERVED',purpose:'paired-baseline',licenseSignals,status:'HOLD',validationOnly:true,
     unchanged:true,quarantines:2,reentryAuthorized:false,deploymentEnabled:false,rollbackVerified:false,
     started:samples[0].started,finished:samples[1].finished,receipt:prospectiveReceipt(samples)};
+ }
+ if(operation==='order91'){
+   if(process.argv.length!==10||account!=='root')throw Error();
+   const {orderTrial}=await import('./rc91-protocol-trial.mjs');
+   return orderTrial(host,pins,process.argv.slice(6,9),process.argv[9],args);
  }
  if(operation==='protocol91'){
    if(process.argv.length!==10||account!=='root')throw Error();
