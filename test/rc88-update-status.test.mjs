@@ -14,7 +14,7 @@ const listing=settings+status;
 const currentPin=sha(sha(listing)+'\n');
 const substitute=program.replace('14197ccbc8c7694053ef96916f21655d9446fe9234e1ddc3198de2fdd5a99ec0',currentPin)
  .replace('2a3940ddb38cf5df54f6d8dbc80833857ab8b9cf033b56486017f8e0bb4a52df',sha(status));
-test('only exact APM status telemetry may explain drift and the live fingerprint stays unfiltered',
+test('only exact APM and ASM status telemetry may explain drift and the live fingerprint stays unfiltered',
  {skip:process.platform!=='linux'},()=>{
  const run=(text=listing,modules='apm,ltm',filter=substitute,after=text)=>{
   const raw='17.5.1.6 0.0.25 nominal Standalone '+sha(text)+' LTM NET';
@@ -26,6 +26,13 @@ candidate=UNCLASSIFIED
 ${filter}
 printf '%s' "$candidate"`],{encoding:'utf8',env:{PATH:'/usr/bin:/bin',current:raw,levels:modules,listing:text,after:raw.replace(sha(text),sha(after))}});
  };
+ const asm=settings.replace('    frequency','    check-status failure\n    errors 2\n    frequency');
+ const filter=program.replace('762ab61f0e6dd8211f6741abe5b1962c4ae9012cd64dbfd4e5597f7dd184c88d',sha(sha(asm)+'\n'));
+ assert.equal(run(asm,'asm,ltm',filter).stdout,sha(settings));
+ assert.equal(run(asm,'apm,ltm',filter).stdout,'UNCLASSIFIED');
+ for(const changed of [asm.replace('errors 2','errors 3'),asm.replace('weekly','daily'),asm+'sys ntp { }\n'])
+  assert.equal(run(changed,'asm,ltm',filter).stdout,'UNCLASSIFIED');
+ assert.equal(run(asm,'asm,ltm',filter,asm+'changed').status,96);
  assert.equal(run().stdout,sha(settings));
  assert.equal(run(listing,'apm,ltm',program).stdout,'UNCLASSIFIED');
  assert.equal(run(listing,'asm,ltm').stdout,'UNCLASSIFIED');
