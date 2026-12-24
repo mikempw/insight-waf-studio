@@ -16,7 +16,7 @@ const read=name=>readFileSync(name,'utf8').replaceAll('\r\n','\n');
 const path='public/rc91-extended-data.mjs';
 const pins={
  state:'90cec8052bab8a0a3b674dd696145270f7b8a122d3a3d3485ae76c09adb45dec',
- // triples:'TRIPLE_PIN'
+ triples:'f3c2c5518a20513699a1dab59806a3496b45c56906b2070bb911bf62d59355c9'
 };
 export async function extendedIndex(native=false){
  const worker=read('public/offline-worker.js');
