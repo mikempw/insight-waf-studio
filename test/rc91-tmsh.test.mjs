@@ -5,7 +5,9 @@ import {runInNewContext} from 'node:vm';
 import {spawnSync} from 'node:child_process';
 import {tmshIndex} from '../scripts/rc91-tmsh-index.mjs';
 import {pairedLtm,ltmForecast,labBase,serviceDraft,ltmExample} from '../public/rc91-tmsh.mjs';
+import {editorRows,routeRows,recordedBatch} from '../public/recorded-batches.mjs';
 import {vectors} from './rc91-ltm-trial.mjs';
+import repeat from './rc91-ve-ltm-repeat.json' with {type:'json'};
 import live from './rc91-ve-ltm.json' with {type:'json'};
 
 function worker(){
@@ -18,6 +20,10 @@ function worker(){
 }
 
 test('browser lab records require complete ordered agreement across both profiles',()=>{
+ const {started,finished,evidence}=repeat;
+ assert.ok(started>live.finished&&evidence!==live.evidence);
+ assert.deepEqual(repeat,{...live,started,finished,evidence});
+ assert.equal(tmshIndex(repeat),tmshIndex(live));
  assert.equal(tmshIndex(),readFileSync('public/rc91-tmsh-data.mjs','utf8').replaceAll('\r\n','\n'));
  for(const mutate of [x=>x.profiles.reverse(),x=>x.rejected[1].pop(),x=>x.rejected.forEach(ids=>ids.pop()),
   x=>x.unchanged=false,x=>x.validationOnly=false,x=>x.build='other',x=>x.perProfile--]){
@@ -43,7 +49,7 @@ test('independent forecast, Rust, WASM and exact lab records agree on the paired
   assert.equal(pairedLtm(change+' '),null);
   assert.equal(pairedLtm(change+'\n# more'),null);
   assert.equal(pairedLtm(change.replaceAll('qa_','custom_')),null);
-  for(const rejected of live.rejected){
+  for(const rejected of repeat.rejected){
    const bad=rejected.includes(id);
    assert.equal(record.outcome,bad?'REJECTED':'ACCEPTED',id);
    assert.equal(forecast,bad?'REJECTION_RISK':'ACCEPTANCE_POSSIBLE',id);
@@ -85,4 +91,17 @@ test('edits are re-evaluated, and coverage gaps and substituted reports yield un
  const missing=draft.replace('pool /Common/custom_pool profiles','pool /Common/missing profiles');
  assert.notEqual(draft,missing);
  assert.equal(await ltmForecast(await run(missing),labBase,missing),'UNKNOWN');
+});
+
+test('independent replay of 16 accepted editor and TLS batches outside the new trial',async()=>{
+ const run=worker();
+ const examples=[...editorRows,...routeRows].filter(({commands})=>commands.every(c=>
+  /^(create|delete|modify) ltm (?:node|monitor https|virtual|pool) /.test(c)));
+ const batch=new Set(examples.map(r=>r.commands.join('\n')));
+ assert.equal(batch.size,16);
+ for(const text of batch){
+  assert.equal(pairedLtm(text),null);
+  assert.ok(['change','cleanup'].includes(recordedBatch(text)?.kind));
+  assert.equal(await ltmForecast(await run(text),labBase,text),'ACCEPTANCE_POSSIBLE');
+ }
 });

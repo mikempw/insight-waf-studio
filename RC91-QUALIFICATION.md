@@ -15,6 +15,26 @@
 
 The result applies only to the recorded inputs on their respective profiles. It gives no approval for committing changes. No new appliance transactions were run during this evidence review.
 
+## MCPD comparison on the two original VEs
+
+On 24 December 2026 from 16:26:59 to 16:34:27 UTC the [repeat trial](test/rc91-ve-ltm-repeat.json) reproduced the [previous results](test/rc91-ve-ltm.json) for all 79 distinct TMSH batches. Both VEs ran TMOS 17.5.1.6 build 0.0.25. Each transaction used validate-only and discard. The running configurations were unchanged.
+
+| Profile | Accepted by MCPD | Rejected with 01020036 | Forecast disagreements | Unknown |
+| --- | ---: | ---: | ---: | ---: |
+| ASM + LTM | 70 | 9 | 0 | 0 |
+| APM + LTM | 70 | 9 | 0 | 0 |
+
+The [comparison](test/rc91-tmsh.test.mjs) verifies native Rust and WASM report equality. The forecast uses the report and exact input digests. A separate index displays the recorded lab result for the matching commands. These are repeat tests of known examples. The 158 observations do not measure accuracy on unseen inputs, other versions or the entire product.
+
+Of the 70 accepted batches, the strict engine passed 12 and flagged 58 for review. Zero monitor timing, thresholds above available membership and rate masks can cause traffic or recovery problems even when MCPD accepts the syntax. Every rejection involved creating and deleting the same HTTPS monitor in a single transaction. The alternate service uses an existing monitor. Validate the chosen monitor's health behavior separately.
+
+Open **Change verification → Try LTM validation** in the MCPD comparison build. The tested alternative is available for each of the 29 original forward examples. Editing the batch removes the exact record. Sixteen separate previously accepted editor and TLS examples outside this index also received a possible-acceptance forecast. These were offline replays only.
+
+~~~sh
+node --test test/rc91-tmsh.test.mjs test/rc91-ltm-trial.test.mjs
+python test/rc91-ltm-browser.py
+~~~
+
 ## Updated RC.91 adapter
 
 The updated connected build is `e0dcf3a1e5e6fb8f5fe0ebd1fe25e1d055365791`, Docker image `sha256:a059834d0025a4c09453d39093610d5bdbf0f92fef661d988166665194eadab3`. The private service now binds the fixed LTM pool priority action to an explicit adapter. Its tests used a simulated device channel. The [handoff](HANDOFF-RC91.md#earlier-connected-adapter-build) describes the test boundaries.
