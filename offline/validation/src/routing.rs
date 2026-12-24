@@ -3,7 +3,7 @@
 use crate::paired;
 use serde_json::{json, Value};
 
-fn common(s: &str) -> bool {
+pub(super) fn common(s: &str) -> bool {
     s.strip_prefix("/Common/").is_some_and(|n| {
         n.len() <= 63
             && n.contains('_')
@@ -12,7 +12,7 @@ fn common(s: &str) -> bool {
     })
 }
 
-fn group<'a, 'b>(row: &mut &'b [&'a str], key: &str) -> Option<&'b [&'a str]> {
+pub(super) fn group<'a, 'b>(row: &mut &'b [&'a str], key: &str) -> Option<&'b [&'a str]> {
     let [k, "{", rest @ ..] = *row else {
         return None;
     };
@@ -34,7 +34,7 @@ fn group<'a, 'b>(row: &mut &'b [&'a str], key: &str) -> Option<&'b [&'a str]> {
     None
 }
 
-fn risk(code: &str, action: &str) -> Option<Value> {
+pub(super) fn risk(code: &str, action: &str) -> Option<Value> {
     Some(json!({"prediction":"REJECTION_RISK","code":code,"action":action}))
 }
 fn possible() -> Option<Value> {

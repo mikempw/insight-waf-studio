@@ -666,6 +666,8 @@ dialog::backdrop{background:#06193299;backdrop-filter:blur(3px)}
 #vFlow :is(.flowMembers,.flowRules){list-style:none;margin:0;padding:0}
 #vFlow :is(.flowMembers,.flowRules) li{display:grid;gap:3px;border-top:1px solid var(--line);padding:8px 0;overflow-wrap:anywhere}
 #vFlow .flowRules span{font-size:13px;color:#52637a}
+#vFlow .flowWaf{margin:12px 0;padding:10px 12px;background:#f2f6fa;border-left:3px solid var(--teal);border-radius:6px}
+#vFlow .flowWaf p:last-child{margin-bottom:0}
 #vFlow .flowMembers span:last-child{color:#52637a}
 #vFlowStatus{font-weight:600}
 
@@ -674,9 +676,9 @@ dialog::backdrop{background:#06193299;backdrop-filter:blur(3px)}
 #verifyDialog .stackChoices,#verifyDialog .stackSettings{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,165px),1fr));gap:6px 16px}
 #verifyDialog label.stackToggle{display:flex;align-items:center;gap:8px;margin:6px 0;cursor:pointer}
 #verifyDialog label.stackToggle input[type=checkbox]{width:auto;min-width:1em;margin:0;accent-color:var(--teal)}
-#verifyDialog :is(#vRemedyDrafts,#vStackDrafts,#vSelectionDrafts,#vTierDrafts,#vRoutingDrafts,#vTripleDrafts,#vPairDrafts){padding:0 16px 16px;border-left:3px solid var(--teal)}
-:is(#vSelectionDrafts,#vTierDrafts,#vRoutingDrafts) :is(label,select){min-width:0;width:100%}
-:is(#vSelectionDrafts,#vTierDrafts,#vRoutingDrafts) button{max-width:100%;white-space:normal;height:auto}
+#verifyDialog :is(#vRemedyDrafts,#vStackDrafts,#vSelectionDrafts,#vTierDrafts,#vRoutingDrafts,#vWafDrafts,#vTripleDrafts,#vPairDrafts){padding:0 16px 16px;border-left:3px solid var(--teal)}
+:is(#vSelectionDrafts,#vTierDrafts,#vRoutingDrafts,#vWafDrafts) :is(label,select){min-width:0;width:100%}
+:is(#vSelectionDrafts,#vTierDrafts,#vRoutingDrafts,#vWafDrafts) button{max-width:100%;white-space:normal;height:auto}
 
 #verifyDialog #vRemedyDrafts label{min-width:0}
 #verifyDialog #vRemedyDrafts select{min-width:0;width:100%;max-width:100%}

@@ -211,6 +211,78 @@ fn http_profile(db: &Db, v: &Obj) -> bool {
     resolved
 }
 
+// Validate the whole action inventory before allowing a rule to fall through.
+// WAF traces share order and literal matching, but have distinct action semantics.
+type Rules<'a, T> = Map<u32, (&'a str, Fields<'a>, T)>;
+pub(super) fn ordered_rules<'a, T>(
+    p: &Obj<'a>,
+    actions: impl Fn(&Fields<'a>) -> Decision<T>,
+) -> Decision<Rules<'a, T>> {
+    let rules = list(p, "rules");
+    if rules.is_empty() || rules.len() > 1024 {
+        return Err("Expected 1 to 512 structured policy rules.");
+    }
+    let mut order = Map::new();
+    let mut names = Set::new();
+    for (key, b) in checks::pairs(rules) {
+        let (f, dup) = fields(b.ok_or(ORDER)?, p.source);
+        let ordinal = match f.get("ordinal") {
+            None if rules.len() == 2 => 0,
+            _ => f
+                .get("ordinal")
+                .and_then(Field::val)
+                .and_then(index)
+                .ok_or(ORDER)?,
+        };
+        if dup
+            || key.word.is_empty()
+            || key.word == "all"
+            || !key
+                .word
+                .bytes()
+                .all(|c| c.is_ascii_alphanumeric() || b"_.-".contains(&c))
+            || !names.insert(key.word)
+            || f.keys().any(|s| {
+                !matches!(
+                    *s,
+                    "ordinal" | "conditions" | "actions" | "description" | "app-service"
+                )
+            })
+            || order.contains_key(&ordinal)
+        {
+            return Err(ORDER);
+        }
+        // Validate every forwarding declaration before allowing a fallthrough.
+        let target = actions(&f)?;
+        order.insert(ordinal, (key.word, f, target));
+    }
+    Ok(order)
+}
+
+pub(super) fn evaluate_conditions(
+    f: &Fields,
+    q: &Request,
+    budget: &mut usize,
+) -> Decision<(bool, Vec<Value>)> {
+    let mut conditions = vec![];
+    let mut matched = true;
+    if let Some(c) = f.get("conditions") {
+        let mut ids = Set::new();
+        for (key, body) in checks::pairs(c.list().filter(|l| !l.is_empty()).ok_or(CONDITION)?) {
+            if !ids.insert(index(key.word).ok_or(CONDITION)?) {
+                return Err(CONDITION);
+            }
+            let check = matches_condition(body.ok_or(CONDITION)?, q, budget)?;
+            matched &= check["matched"] == true;
+            if conditions.len() >= 32 {
+                return Err("More than 32 conditions in one rule.");
+            }
+            conditions.push(check);
+        }
+    }
+    Ok((matched, conditions))
+}
+
 pub(super) fn route(db: &Db, v: &Obj, q: &Request, r: &mut Value) -> Decision<Option<String>> {
     let default = val(v, "pool").filter(|s| *s != "none").map(String::from);
     if !v.fields.contains_key("policies") || val(v, "policies") == Some("none") {
@@ -266,62 +338,10 @@ pub(super) fn route(db: &Db, v: &Obj, q: &Request, r: &mut Value) -> Decision<Op
             "HTTP policy evaluation needs TCP and one resolved HTTP profile for both sides.",
         );
     }
-    let rules = list(p, "rules");
-    if rules.is_empty() || rules.len() > 1024 {
-        return Err("Expected 1 to 512 structured policy rules.");
-    }
-    let mut order = Map::new();
-    let mut names = Set::new();
-    for (key, b) in checks::pairs(rules) {
-        let (f, dup) = fields(b.ok_or(ORDER)?, p.source);
-        let ordinal = match f.get("ordinal") {
-            None if rules.len() == 2 => 0,
-            _ => f
-                .get("ordinal")
-                .and_then(Field::val)
-                .and_then(index)
-                .ok_or(ORDER)?,
-        };
-        if dup
-            || key.word.is_empty()
-            || key.word == "all"
-            || !key
-                .word
-                .bytes()
-                .all(|c| c.is_ascii_alphanumeric() || b"_.-".contains(&c))
-            || !names.insert(key.word)
-            || f.keys().any(|s| {
-                !matches!(
-                    *s,
-                    "ordinal" | "conditions" | "actions" | "description" | "app-service"
-                )
-            })
-            || order.contains_key(&ordinal)
-        {
-            return Err(ORDER);
-        }
-        // Validate every forwarding declaration before allowing a fallthrough.
-        let target = action(&f)?;
-        order.insert(ordinal, (key.word, f, target));
-    }
+    let order = ordered_rules(p, action)?;
     let mut budget = 4096;
     for (ordinal, (name, f, target)) in order {
-        let mut conditions = vec![];
-        let mut matched = true;
-        if let Some(c) = f.get("conditions") {
-            let mut ids = Set::new();
-            for (key, body) in checks::pairs(c.list().filter(|l| !l.is_empty()).ok_or(CONDITION)?) {
-                if !ids.insert(index(key.word).ok_or(CONDITION)?) {
-                    return Err(CONDITION);
-                }
-                let check = matches_condition(body.ok_or(CONDITION)?, q, &mut budget)?;
-                matched &= check["matched"] == true;
-                if conditions.len() >= 32 {
-                    return Err("More than 32 conditions in one rule.");
-                }
-                conditions.push(check);
-            }
-        }
+        let (matched, conditions) = evaluate_conditions(&f, q, &mut budget)?;
         let log = r["rules_checked"].as_array_mut().unwrap();
         if log.len() < 64 {
             log.push(

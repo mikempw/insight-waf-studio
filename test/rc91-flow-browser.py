@@ -147,8 +147,8 @@ def exercise(browser, origin, width):
         vlan.fill('/Common/steer91_' + name)
         trace('/Common/steer91_' + side + '_pool')
 
-    # A selected listener is not sufficient to infer the pool. The HTTPS
-    # builder defaults to an ASM action that this route model cannot execute.
+    # The ASM selection diagnostic can display a candidate. The actual
+    # route and members must remain unresolved.
     config.click()
     at('#vStackBuilder > summary').click()
     page.once('dialog', lambda d: d.accept())
@@ -156,7 +156,11 @@ def exercise(browser, origin, width):
     open_trace()
     trace('Policy routing unresolved')
     expect(after).to_contain_text('/Common/st91_service')
-    expect(after).not_to_contain_text('/Common/st91_pool')
+    expect(after.locator('.flowWaf')).to_contain_text('Candidate pool · /Common/st91_pool')
+    expect(after.locator('.flowWaf')).to_contain_text('ASM policy · /Common/st91_guard')
+    expect(after.locator(':scope > p').filter(has_text='/Common/st91_pool')).to_have_count(0)
+    expect(after).not_to_contain_text('Pool · /Common/')
+    expect(after).not_to_contain_text('Configured members')
     expect(status).to_contain_text('Path uncertain')
     # A silent edit also invalidates the binding before the next check.
     editor.evaluate("e=>{e.value += ' '}")

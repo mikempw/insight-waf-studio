@@ -1,0 +1,26 @@
+{
+  "strict": "2dc4d5fe5c70a1f753cecdd72096d4f2fbc9dfedc164221dad890f8afe632582",
+  "worker": "5bba1ee820c8545ec575e1c9d330a9aa0cf03996d8d3956274897f25488d7771",
+  "profiles": [
+    "asm,ltm",
+    "apm,ltm"
+  ],
+  "results": [
+    {
+      "part": "guards",
+      "inputs": "fe588bb0c66a96c90bbbc505992a70f00c520507d96dc66053a505bee5173421",
+      "rows": [
+        {
+          "strict": "RRRRRRRRRRRRRRFRRRRFRRRRRRRRRRRRRRRRRRRRRRFRRRRFRRRRRRRRRRRRRRRRRRRRRFRRRRFRRRRRR",
+          "forecast": "R?????????RRRRRRRR?R??????RR??R???????RRRRRRRR?R??????RR?R???????RRRRRRRR?R??????",
+          "digest": "1b3837f60925386dbb157785d8bb339abffb8adf70181a2271e01a4bd160af5b"
+        },
+        {
+          "strict": "RRRRRRRRRRRRRRFRRRRFRRRRRRRRRRRRRRRRRRRRRRFRRRRFRRRRRRRRRRRRRRRRRRRRRFRRRRFRRRRRR",
+          "forecast": "R?????????RRRRRRRR?R??????RR??R???????RRRRRRRR?R??????RR?R???????RRRRRRRR?R??????",
+          "digest": "1b3837f60925386dbb157785d8bb339abffb8adf70181a2271e01a4bd160af5b"
+        }
+      ]
+    }
+  ]
+}

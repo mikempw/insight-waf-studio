@@ -51,7 +51,7 @@ fn target<'a>(policy: &Obj<'a>) -> Option<&'a str> {
 
 // A custom profile could supply HTTP or web security through inheritance.
 // Only classify missing profiles when the whole attachment list is understood.
-fn stock_profiles(o: &Obj) -> Option<(bool, bool)> {
+pub(crate) fn stock_profiles(o: &Obj) -> Option<(bool, bool)> {
     let mut tcp = false;
     let mut http = false;
     let mut web = false;

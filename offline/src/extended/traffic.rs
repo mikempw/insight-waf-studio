@@ -422,6 +422,16 @@ impl Scan<'_, '_> {
                     false,
                 );
             }
+            if asm && crate::asm_recovery::routed_binding(o, self.state, self.release)
+                && (val(i.o, "ip-protocol") != Some("tcp")
+                    || crate::bindings::stock_profiles(i.o) != Some((true, true))
+                    || !matches!(list(i.o, "policies"), [_, opts] if opts.group.as_deref() == Some(&[]))
+                    || list(i.o, "profiles").len() > 8
+                    || pairs(list(i.o, "profiles")).any(|(n, _)| n.word == "/Common/serverssl"))
+            {
+                self.emit(i, "policies", "WAF_ATTACHMENT_SCOPE",
+                    "Check one policy on a TCP, HTTP and Web Security listener. Recheck custom filters, other policy attachments or TLS context on a VE.", false);
+            }
             if asm
                 && list(o, "requires").iter().any(|t| t.word == "http")
                 && !self.has_http_profile(i.o)
@@ -512,12 +522,16 @@ impl Scan<'_, '_> {
                     let review = !t.word.contains("/Drafts/")
                         && !self.base.contains_key(&key)
                         && !self.base.contains_key(i.key)
-                        && stock_http_attachment(i.o)
                         && val(i.o, "ip-protocol") == Some("tcp")
                         && self.state.get(&key).is_some_and(|policy| {
                             let mut candidate = policy.clone();
                             candidate.fields.remove("status");
-                            crate::http_routing::supported(&candidate, self.state, self.release)
+                            (stock_http_attachment(i.o)
+                                && crate::http_routing::supported(&candidate, self.state, self.release))
+                                || (crate::bindings::stock_profiles(i.o) == Some((true, true))
+                                    && crate::asm_recovery::routed_binding(
+                                        &candidate, self.state, self.release,
+                                    ))
                         });
                     self.emit(
                         i,

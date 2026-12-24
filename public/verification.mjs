@@ -106,6 +106,7 @@ export function verification({$,work,api,secured,host,download}){
     $('vStackDrafts').inert=value;
     $('vSelectionDrafts').inert=value;
     $('vRoutingDrafts').inert=value;
+    $('vWafDrafts').inert=value;
     $('vTierDrafts').inert=value;
     $('vRemedyDrafts').inert=value;
     for(const id of ['vInspect','vUseLab','vLabProfile','vExample','vTryExample','vTryFix','vGenerate','vKind','vPrefix','vFirst','vSecond','vVip','vFile','vBatch','vMergeFile','vMerge','vFormat','vSample','vRecorded','vLtmTrial','vRun','vClear','verifyClose','vReturn'])$(id).disabled=value;
@@ -242,7 +243,12 @@ export function verification({$,work,api,secured,host,download}){
         const {mountFlow}=await import('./rc91-flow.mjs');
         if(!current()){mounted=false;return}
         panel.replaceChildren(title);
-        await mountFlow(panel,{draft,original:review.tx,current,
+        // Only recordedMerge's exact baseline, proposal and profile match
+        // can withhold a proposal here. Comparisons never replace that record.
+        const record=review.recordedMerge?.match===true?review.recordedMerge.record:null;
+        const recordedRejection=record?.exact===true&&record.modules===draft.profile&&
+          ['MCPD_REJECTED','INPUT_REJECTED','SYNTAX_REJECTED'].includes(record.native);
+        await mountFlow(panel,{draft,original:review.tx,current,recordedRejection,
           inspectFlow:flow=>inspect(1,draft.baseline,draft.proposal,draft.profile?'17.5.1.6':'',flow)});
       }catch{
         mounted=false;
@@ -821,6 +827,7 @@ export function verification({$,work,api,secured,host,download}){
   attachBuilder('Pair',async()=>(await import('./rc91-pair-builder.mjs')).mountPairBuilder,'two-module');
   attachBuilder('Stack',async()=>(await import('./rc91-service-builder.mjs')).mountServiceBuilder,'HTTPS service');
   attachBuilder('Routing',async()=>(await import('./rc91-routing-builder.mjs')).mountRoutingBuilder,'HTTP routing');
+  attachBuilder('Waf',async()=>(await import('./rc91-waf-builder.mjs')).mountWafBuilder,'WAF and LTM routing');
   attachBuilder('Tier',async()=>(await import('./rc91-priority-builder.mjs')).mountTierBuilder,'pool availability');
   attachBuilder('Selection',async()=>(await import('./rc91-selection-builder.mjs')).mountSelectionBuilder,'listener selection');
   $('vLabBaseline').ontoggle=async()=>{
