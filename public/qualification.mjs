@@ -219,6 +219,7 @@ function journalRecovery(reviews){
  actions.append(inspect);
  incidents.append(
   element('h3','Requalify the sandbox pair'),
+  element('p','Studio keeps a separate recovery draft for each VE when you prepare the pair. Open Release readiness in the connected app to check for both drafts. A draft describes how to undo a future change. It cannot prove an earlier rollback, independently approve itself or block other management sessions.'),
   element('p','Recorded in RC.88 on 23 December 2026 at 21:08 UTC. Both VE baselines stayed stable. Studio verified four encrypted file copies. Both incidents remain open.'),
   element('p','24 December 2026 · Both isolated copies booted and MCPD loaded the ASM + LTM and APM + LTM configurations. Both copies reported invalid licenses. Keep both holds until licensed recovery, service and rollback checks pass.'),
   element('p','Current status unknown — This browser cannot inspect the controller or the VEs. On the original Linux or WSL controller, run the status check from the Studio folder as the journal owner.'),

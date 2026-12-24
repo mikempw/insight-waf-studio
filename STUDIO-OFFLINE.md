@@ -49,5 +49,5 @@ python test/rc88-waf-offline-browser.py
 Windows and WSL reproduced the same SHA-256 for this RC.91 package.
 
 ~~~text
-71e2ba8e030dbb7263fd403d6c02801f12ad91735bf21396d354c32dcca40174
+161cfeafff4e20e39e28cbaae7705222acec0d175f26fa9eeba8dfc0502d2934
 ~~~

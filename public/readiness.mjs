@@ -96,6 +96,9 @@ async function recoveryStatus(node){
    r.pending+' changes remain unresolved, including '+r.quarantined+' devices on hold. '+
    (r.dispositions?'One record covers both incidents and awaits independent audit. ':'No incident decision is recorded. ')+
    (r.busy?'The controller has a reservation. ':'')+
+   (r.drafts===2&&Number.isSafeInteger(r.preparedAt)&&r.preparedAt>0&&r.preparedAt<=r.at?
+    'Studio has two recovery drafts for future trials, prepared '+new Date(r.preparedAt).toLocaleString()+
+    '. They do not approve a change or clear either hold. ':'')+
    'Studio cannot confirm that the earlier changes were undone. Offline checks remain available. No devices were contacted.';
  }catch{
   node.textContent='The controller records could not be checked. Reopen this report to retry. The recorded results below cannot confirm recovery.';

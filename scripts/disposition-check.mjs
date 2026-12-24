@@ -55,7 +55,13 @@ try{
  if(local){
   // Only counts from the original matched archive. Never contact a broker or device.
   const pending=db.prepare("SELECT count(*) n FROM rehearsals WHERE state NOT IN ('APPROVED','CANCELLED','VERIFIED','RECOVERED_FAILURE')").get().n;
-  console.log(JSON.stringify(pairedSummary({at:Date.now(),pending,quarantined,dispositions,busy:controllerHolds>0})));
+  let drafts;
+  try{
+   const {planSummary}=await import('../lib/rc91-recovery-plans.mjs');
+   drafts=planSummary(userInfo().homedir+'/.local/state/insight-studio',
+    {inventory:sha(data),journalDigest,pair},targets);
+  }catch{/* Missing or invalid drafts must never hide the original holds. */}
+  console.log(JSON.stringify(pairedSummary({at:Date.now(),pending,quarantined,dispositions,busy:controllerHolds>0,...drafts})));
  }else if(controllerHolds)report.reason='CONTROLLER_HELD';
  else if(candidate){
   report.comparison=compareCandidate(input,{inventory:sha(data),journalDigest,pair});
