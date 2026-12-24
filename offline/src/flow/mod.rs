@@ -442,7 +442,11 @@ pub(super) fn attach(
         "CHANGED"
     };
     let risk = after.as_ref().unwrap_or(&before);
-    let review = uncertain || matches!(risk["outcome"].as_str(), Some("REJECT" | "NO_MATCH"));
+    // A clean baseline cannot establish the path of a failed or cancelled
+    // change. Baseline-only audits intentionally have no candidate trace.
+    let review = (!audit && !valid)
+        || uncertain
+        || matches!(risk["outcome"].as_str(), Some("REJECT" | "NO_MATCH"));
     // Preserve the independent configuration verdict. A request is a diagnostic,
     // and a deliberate reject or change can be exactly what the user intended.
     let mut result = json!({"status":status,"review":review,"changed_fields":changes,"pool_changed":pool_changed,"before":before,"after":after,

@@ -64,26 +64,32 @@ struct Binding<'a> {
     include: bool,
     vlans: Set<&'a str>,
     valid_vlans: bool,
+    network_mask: Option<u32>,
     certain: bool,
     active: bool,
 }
 impl Binding<'_> {
-    fn intersects(&self, other: &Self) -> Option<bool> {
+    fn intersects(&self, other: &Self, measured: bool) -> Option<bool> {
         let (a, b) = (&self.vlans, &other.vlans);
         match (self.include, other.include) {
             (true, true) => Some(!a.is_disjoint(b)),
             (true, false) => Some(!a.is_subset(b)),
             (false, true) => Some(!b.is_subset(a)),
             (false, false) if a.is_empty() && b.is_empty() => Some(true),
+            // The paired VEs rejected identical exclusions and an unrestricted
+            // listener sharing a binding with an exclusion. Distinct exclusions
+            // can coexist, so do not infer a conflict from their complements.
+            (false, false) if measured && (a == b || a.is_empty() || b.is_empty()) => Some(true),
             _ => None,
         }
     }
 }
-pub fn check(r: &mut Results, state: &Db, changed: &Set<String>, all: bool) {
+pub fn check(r: &mut Results, state: &Db, changed: &Set<String>, all: bool, release: Option<[u32; 4]>) {
     if !all && !changed.iter().any(|k| k.starts_with("ltm virtual ")) {
         return;
     }
     let mut index: Map<(IpAddr, u16, u16), Vec<Binding>> = Map::new();
+    let measured = release == Some([17, 5, 1, 6]);
     let mut budget = 250_000usize;
     for (key, o) in state {
         if o.kind != "ltm virtual" || o.fields.contains_key("internal") {
@@ -114,12 +120,20 @@ pub fn check(r: &mut Results, state: &Db, changed: &Set<String>, all: bool) {
             && (!o.fields.contains_key("vlans")
                 || !list.is_empty()
                 || val(o, "vlans") == Some("none"));
-        let full_mask = !o.fields.contains_key("mask")
-            || val(o, "mask")
-                .and_then(|v| v.parse::<IpAddr>().ok())
-                .is_some_and(|m| {
-                    width(m) == width(addr) && bits(m).count_ones() == width(addr) as u32
-                });
+        let mask = val(o, "mask").and_then(|v| v.parse::<IpAddr>().ok());
+        let full_mask = !o.fields.contains_key("mask") || mask.is_some_and(|m| {
+            width(m) == width(addr) && bits(m).count_ones() == width(addr) as u32
+        });
+        // Only compare identical, contiguous IPv4 networks. A host and a
+        // subnet can share an address but have different precedence.
+        let network_mask = match (addr, mask) {
+            (IpAddr::V4(_), Some(IpAddr::V4(m))) if measured && !full_mask => {
+                let m = u32::from(m);
+                (m.leading_ones() == m.count_ones()).then_some(m)
+            }
+            _ => None,
+        };
+        let host_bits = network_mask.is_some_and(|mask| (bits(addr) as u32 & !mask) != 0);
         let mut note = |field: &str, code: &str, msg: &str, bad: bool| {
             if active {
                 let f = o.fields.get(field);
@@ -141,7 +155,14 @@ pub fn check(r: &mut Results, state: &Db, changed: &Set<String>, all: bool) {
                 false,
             )
         }
-        if !full_mask {
+        if host_bits {
+            note(
+                "destination",
+                "DESTINATION_HOST_BITS",
+                "The destination has host bits set outside its network mask.",
+                true,
+            )
+        } else if !full_mask {
             note(
                 "mask",
                 "LISTENER_MASK",
@@ -167,11 +188,12 @@ pub fn check(r: &mut Results, state: &Db, changed: &Set<String>, all: bool) {
             valid_vlans,
             vlans,
             active,
-            certain: full_mask
+            network_mask,
+            certain: ((full_mask && !addr.is_unspecified())
+                || (network_mask.is_some() && !host_bits))
                 && valid_vlans
                 && absolute(host)
                 && !o.repeated
-                && !addr.is_unspecified()
                 && ![
                     "traffic-matching-criteria",
                     "destination-address-list",
@@ -201,7 +223,7 @@ pub fn check(r: &mut Results, state: &Db, changed: &Set<String>, all: bool) {
             if proto != prior.protocol && proto != "any" && prior.protocol != "any" {
                 continue;
             }
-            let overlap = current.intersects(prior);
+            let overlap = current.intersects(prior, measured);
             if overlap == Some(false) && valid_vlans && prior.valid_vlans {
                 continue;
             }
@@ -221,6 +243,7 @@ pub fn check(r: &mut Results, state: &Db, changed: &Set<String>, all: bool) {
                     && val(prior.o, "destination").is_some_and(|d| d.contains('%')));
             let definite = current.certain
                 && prior.certain
+                && current.network_mask == prior.network_mask
                 && certain_rd
                 && exact_src
                 && overlap == Some(true)

@@ -374,6 +374,15 @@ impl Scan<'_, '_> {
     pub(super) fn service_dependencies(&mut self, i: &Item) {
         if let Some(source) = val(i.o, "source") {
             if let Some((ip, prefix)) = source.split_once('/') {
+                // A route domain qualifies the source address, not its subnet
+                // bits. The normal source check still owns domain mismatches.
+                let ip = if self.release == Some([17, 5, 1, 6]) {
+                    ip.split_once('%')
+                        .filter(|(_, rd)| rd.parse::<u16>().is_ok())
+                        .map_or(ip, |(host, _)| host)
+                } else {
+                    ip
+                };
                 if let (Ok(ip), Ok(n)) = (ip.parse::<std::net::Ipv4Addr>(), prefix.parse::<u32>()) {
                     if n <= 32 && u32::from(ip).checked_shl(n).unwrap_or(0) != 0 {
                         self.note(i,"source","SOURCE_HOST_BITS","Set host bits to zero in the virtual server source network or use /32 for a single host.",true);

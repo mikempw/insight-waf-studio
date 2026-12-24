@@ -18,7 +18,7 @@ import {projectReviews88} from './rc88-evidence.mjs';
 import {restoredBytes} from './rc88-review-inverse.mjs';
 import {decision} from './rc88-ve-parity.mjs';
 import snapshot from '../public/qualification-data.mjs';
-const currentWorker='b9b41bb882e5ed81adc207f3ca884080e19a97e0d9db420928a4c93ed1c901b7';
+const currentWorker='6dd5c3e1f3346cfaa65e35b59ab1be2594217c0ba484b76a0acff59689b46b68';
 
 const hash=s=>createHash('sha256').update(s).digest('hex');
 const version='17.5.1.6',build='0.0.25';
@@ -31,7 +31,7 @@ function verifier(path){
  runInNewContext(worker,ctx);
  if(path){
   const bytes=readFileSync(new URL('../offline/bin/linux-x86_64/bigip-offline',import.meta.url));
-  assert.equal(hash(bytes),'2b58b02b09b07400b75d649d2d10b5afde0cd874115c6e4c3aa2fe3e11937858');
+  assert.equal(hash(bytes),'1e24f350a2d54638443df53a14a90e7d28ceb901621b38a39e4d32d658f78f38');
   writeFileSync(join(path,'verify'),bytes,{mode:0o500,flag:'wx'});
  }
  const cache=new Map();
