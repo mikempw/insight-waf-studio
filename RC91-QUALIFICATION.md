@@ -53,6 +53,14 @@ Connected build `78ce47d8f02ef9ffab9e508cf386cb77bed4df98` runs in Docker image 
 
 The [in-app check](HANDOFF-RC91.md#one-click-studio-check) consumes the recorded RC.91 validation evidence. It does not contact either VE. The controller lock covers cooperating Studio operations. The shared lab login cannot provide independent human approval. No deployment capability is issued.
 
+## Post-publication VE check
+
+At 14:55:17 UTC on 24 December 2026 the original controller completed [a fresh comparison](test/rc91-ve-baseline.json) using the attended, read-only MCP baseline tool. It took four paired observations on the ASM + LTM and APM + LTM VEs. Both consecutive results matched the state recorded in both local recovery drafts. The scoped baseline matched. Both full historical comparisons still differed in software update status. The license checks returned module listings only. The private samples, drafts and inventory stay on the original controller.
+
+The release report now includes the two RC.91 validation runs and tracks the baseline timestamp separately. The RC.88 and RC.91 series in this report contain 643 accepted batch executions including repeats, 18 expected rejection checks and zero proven committed restorations. Those totals exclude baseline inspections. A repeated batch contributes no new coverage. The 95 merge checks were run three times. The 73 offline recovery reviews remain open.
+
+The [published prerelease](https://github.com/mikempw/insight-waf-studio/releases/tag/v1.0.0-rc.91) retains its original tag and checksums. These follow-up changes affect the repository diagnostics and evidence only.
+
 ## Production decision
 
 The original controller reported two pending quarantines, two missing recovery plans and zero dispositions. Exclusive management control remained unproven. The readiness diagnostic read the journal successfully and returned **zero qualified production operations** and 12 blockers. The 73 recovery reviews lack proof of live restoration. The production device adapter, independent authorization and security review remain outstanding. See the [full findings](HANDOFF-RC91.md#release-decision).
