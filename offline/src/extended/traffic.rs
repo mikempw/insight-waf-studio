@@ -238,6 +238,12 @@ impl Scan<'_, '_> {
     }
     pub(super) fn persistence(&mut self, i: &Item) {
         let o = i.o;
+        if o.source == "candidate" && !self.base.contains_key(i.key)
+            && crate::checks::reserved_persistence(&o.name)
+        {
+            self.note(i, "defaults-from", "PERSIST_BUILTIN",
+                "This path names a built-in persistence profile. Choose a new custom name or supply the original profile before editing it. Deletion cannot prove restoration.", false);
+        }
         let mut flags = vec![
             "match-across-pools",
             "match-across-services",
@@ -543,13 +549,61 @@ impl Scan<'_, '_> {
                 }
             }
         }
+        let paired = self.release == Some([17, 5, 1, 6]);
+        let http = self.has_http_profile(o);
         let mut cookie = false;
+        let mut primary_cookie = None;
+        let mut primary_source = None;
         for (t, _) in pairs(list(o, "persist")) {
             let key = format!("ltm persistence cookie {}", t.word);
-            cookie |= (t.word == "/Common/cookie" || self.state.contains_key(&key))
-                && (i.active || self.changed.contains(&key))
+            let other = format!("ltm persistence source-addr {}", t.word);
+            let is_cookie = t.word == "/Common/cookie" || self.state.contains_key(&key);
+            let is_source = t.word == "/Common/source_addr" || self.state.contains_key(&other);
+            let active = i.active || self.changed.contains(&key) || self.changed.contains(&other);
+            if paired && is_cookie && is_source {
+                if active {
+                    self.emit(i, "persist", "PERSIST_AMBIGUOUS_TYPE",
+                        "Cookie and source-address profiles share this path. Use distinct names and verify which profile is attached before relying on recovery.", false);
+                }
+                continue;
+            }
+            cookie |= is_cookie && active;
+            // Repeating a path and attaching different profiles of the same
+            // type are distinct cases. For TCP-only cookie profiles retain
+            // the missing-HTTP diagnostic returned by both VEs.
+            let repeated_type = if is_source {
+                primary_source.replace(t.word)
+            } else if is_cookie && http {
+                primary_cookie.replace(t.word)
+            } else { None };
+            if paired && active && repeated_type.is_some_and(|name| name != t.word) {
+                self.emit(i, "persist", "PERSIST_DUPLICATE_TYPE",
+                    "Use only one primary persistence profile of each type (01070284). Remove the second attachment even if it is not the default.", true);
+            }
         }
-        if cookie && !self.has_http_profile(o) {
+        if let Some(fallback) = val(o, "fallback-persistence").filter(|n| paired && *n != "none") {
+            let key = format!("ltm persistence cookie {fallback}");
+            let other = format!("ltm persistence source-addr {fallback}");
+            let is_cookie = fallback == "/Common/cookie" || self.state.contains_key(&key);
+            let is_source = fallback == "/Common/source_addr" || self.state.contains_key(&other);
+            if i.active || self.changed.contains(&key) || self.changed.contains(&other) {
+                if is_cookie && is_source {
+                    self.emit(i, "fallback-persistence", "PERSIST_AMBIGUOUS_TYPE",
+                        "The fallback path identifies multiple persistence types. Choose a unique, compatible fallback.", false);
+                } else if list(o, "persist").is_empty() && !crate::checks::stock("ltm persistence",fallback)
+                    && (is_cookie || is_source) {
+                    self.emit(i, "fallback-persistence", "PERSIST_PRIMARY_REQUIRED",
+                        "Configure a compatible primary persistence profile before attaching a fallback.", true);
+                } else if is_cookie && fallback != "/Common/cookie" {
+                    self.emit(i, "fallback-persistence", "PERSIST_COOKIE_FALLBACK",
+                        "A derived cookie profile cannot be a fallback (01070397). Use source address as fallback or remove fallback persistence.", true);
+                } else if is_source && primary_source.is_some_and(|name| name != fallback) {
+                    self.emit(i, "fallback-persistence", "PERSIST_FALLBACK_TYPE",
+                        "A source-address fallback cannot repeat the primary persistence type (01070398). Remove the fallback or select a different compatible primary.", true);
+                }
+            }
+        }
+        if cookie && !http {
             self.emit(
                 i,
                 "persist",

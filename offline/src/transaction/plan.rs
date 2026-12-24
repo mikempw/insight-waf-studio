@@ -271,6 +271,26 @@ pub(crate) fn forwarding_policy(obj: &Obj, state: &Db, release: Option<[u32; 4]>
         && state.contains_key(&format!("ltm pool {}", target.word))
 }
 
+// Remove derived persistence profiles before their newly created parents.
+// Keep the traversal bounded even for cyclic or untrusted input.
+fn persistence_depth(obj: &Obj, state: &Db, base: &Db) -> ResultText<usize> {
+    let mut parent = obj.fields.get("defaults-from").and_then(Field::val);
+    let mut depth = 0;
+    while let Some(name) = parent {
+        let key = format!("{} {name}", obj.kind);
+        let Some(next) = state.get(&key) else { break };
+        if base.contains_key(&key) {
+            break;
+        }
+        if depth >= 64 {
+            return Err("Check persistence inheritance for a cycle or a chain deeper than 64 parents.");
+        }
+        depth += 1;
+        parent = next.fields.get("defaults-from").and_then(Field::val);
+    }
+    Ok(depth)
+}
+
 fn render(base: &Db, state: &Db, keys: &[String], release: Option<[u32;4]>) -> ResultText<String> {
     let mut commands = vec![];
     let mut length = 0;
@@ -406,12 +426,16 @@ fn render(base: &Db, state: &Db, keys: &[String], release: Option<[u32;4]>) -> R
             return Err(LIMIT_MSG);
         }
         // In the pool tier, remove newly created policies before their pools.
-        commands.push((order, obj.kind != "ltm policy", text))
+        let depth = if action == "delete" && matches!(obj.kind.as_str(),
+            "ltm persistence cookie" | "ltm persistence source-addr") {
+            persistence_depth(obj, state, base)?
+        } else { 0 };
+        commands.push((order, obj.kind != "ltm policy", std::cmp::Reverse(depth), text))
     }
     // Recreate dependencies, restore references, then delete temporary objects.
     commands.sort();
     let mut script = String::with_capacity(length);
-    for (_, _, line) in commands {
+    for (_, _, _, line) in commands {
         script.push_str(&line);
         script.push('\n')
     }
