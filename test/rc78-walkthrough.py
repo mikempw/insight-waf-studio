@@ -155,6 +155,20 @@ def walkthrough(p, width):
             click("Approve simulation")
             expect(button("Execute changes")).to_be_disabled()
             expect(flow).to_contain_text("No deployment performed")
+            # Simulate a replaced file while the status screen is still open.
+            downloads = []
+            def capture(file): downloads.append(file)
+            p.on("download", capture)
+            p.evaluate("""() => {
+              window.originalReader = File.prototype.arrayBuffer;
+              File.prototype.arrayBuffer = async () => new TextEncoder().encode('changed').buffer;
+            }""")
+            click("Save rollback commands")
+            expect(flow).to_contain_text("Download stopped")
+            expect(button("Save verification report")).to_have_count(0)
+            p.evaluate("File.prototype.arrayBuffer = window.originalReader; void 0")
+            p.remove_listener("download", capture)
+            assert not downloads
         else:
             expect(button("Approval")).to_have_count(0)
             expect(flow).to_contain_text("Approval blocked")

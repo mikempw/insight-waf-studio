@@ -1,6 +1,6 @@
 import {declarationReview} from './declaration-review.mjs';
 import {recordedBatch,editorRows,profileRows,routeRows} from './recorded-batches.mjs';
-import {generatedRecovery,combinedConstraint} from './rollback-evidence.mjs';
+import {generatedRecovery,boundRecovery,combinedConstraint} from './rollback-evidence.mjs';
 // Only registered, bounded operations can generate executable text.
 // All other modules produce a planning document with an explicit hold.
 export const catalog=[
@@ -753,6 +753,34 @@ export function changeWizard({$,el,work,verifier,download}){
    const getEvidence=()=>offlineEvidence(revision)||verifier.evidence(batch,revision);
    const evidence=!holds.length&&getEvidence();
      const tx=evidence?.tx;
+     function saveProof(undo){
+       const file=baseline,script=tx.generated_rollback.script;
+       const button=btn(undo?'Save rollback commands':'Save verification report',async()=>{
+         const active=()=>dialog.open&&content.contains(button);
+         const current=()=>active()&&file===baseline&&getEvidence()===evidence&&evidence.tx===tx&&
+           generatedRecovery(tx)&&script===tx.generated_rollback.script;
+         button.disabled=true;
+         try{
+           if(current()){
+             const verified=offlineEvidence(revision)===evidence
+               ?await boundRecovery(tx,new TextDecoder('utf-8',{fatal:true}).decode(await file.arrayBuffer()),batch)
+               :await verifier.bindPlan(evidence,batch,revision);
+             if(verified&&current()){
+               if(undo)download('rollback.tmsh',script,'text/plain');
+               else download('change-review.json',JSON.stringify(evidence,null,2));
+               return;
+             }
+           }
+         }catch{
+           // Replaced or unreadable local files also invalidate the prior check.
+         }finally{button.disabled=false}
+         if(active()){
+           discardCheck();verifier.invalidate();go(5);
+           $('flowError').textContent='Download stopped. Verify the current inputs and rollback again.';
+         }
+       });
+       return button;
+     }
      const constraint=combinedConstraint(tx);
      const {ready,message}=simulationReview(evidence,model,changes.length);
      if(constraint)note(constraint.message);
@@ -917,10 +945,10 @@ export function changeWizard({$,el,work,verifier,download}){
        }
        if(rollbackOrder.length>1)note('Restore in this order: '+[...changes].reverse().map(x=>x.object).join(' \u2192 '));
        if(generatedRecovery(tx)){
-         content.append(el('pre',tx.generated_rollback.script),btn('Save rollback commands',()=>download('rollback.tmsh',tx.generated_rollback.script,'text/plain')));
+         content.append(el('pre',tx.generated_rollback.script),saveProof(true));
          const impact=el('details');
          impact.append(el('summary','Changes and risk details'),el('pre',JSON.stringify({impact:tx.changes,risk:tx.change_report?.factors,rollback:tx.rollback_gate},null,2)));
-         content.append(impact,btn('Save verification report',()=>download('change-review.json',JSON.stringify(evidence,null,2))));
+         content.append(impact,saveProof(false));
          for(const finding of (tx.findings||[]).slice(0,4))note([finding.code,finding.message,finding.remediation].filter(Boolean).join(' '));
        }
        if(ready)next('Approval');
@@ -951,8 +979,8 @@ export function changeWizard({$,el,work,verifier,download}){
      }else{
        heading.textContent=approved===evidence?'Simulation complete':'Review this revision again';
        note('No deployment performed. You can keep the plan and its verified rollback for review.');
-       content.append(btn('Save rollback commands',()=>download('rollback.tmsh',tx.generated_rollback.script,'text/plain')),
-         btn('Save verification report',()=>download('change-review.json',JSON.stringify(evidence,null,2))));
+       content.append(saveProof(true),
+         saveProof(false));
        note('Deployment disabled. Independent approval, fresh device drift checks, verified restore and post-change readback are unavailable. No post-change checks ran.');
        const execute=btn('Execute changes',()=>{});execute.disabled=true;buttons.append(execute,btn('Finish',()=>dialog.close(),true));
      }

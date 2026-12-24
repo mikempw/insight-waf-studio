@@ -3,7 +3,7 @@ import {ruleBatch,ruleModel,ruleResult} from './change-wizard.mjs';
 import {generatedRecovery,boundRecovery,mergeRecovery,boundMergeRecovery,combinedConstraint,combinedAccessWarning,accessRecoveryAdvice} from './rollback-evidence.mjs';
 import {documentOf} from './document.mjs';
 const sample="#TMSH-VERSION: 17.5.1.6\nsys global-settings {\n    hostname lab.example.invalid\n}\nnet vlan /Common/frontend {\n    tag 101\n}\nltm profile http /Common/shop-http {\n    defaults-from /Common/http\n}\nltm node /Common/app01 {\n    address 192.0.2.11\n}\nltm pool /Common/blue {\n    members {\n        /Common/app01:8080 { address 192.0.2.11 }\n    }\n    monitor /Common/tcp\n}\nltm virtual /Common/shop {\n    destination /Common/198.51.100.10:443\n    ip-protocol tcp\n    pool /Common/blue\n    profiles {\n        /Common/tcp { }\n        /Common/shop-http { }\n    }\n    persist none\n    source-address-translation { type automap }\n}\n",batch="create /cli transaction\ncreate ltm node /Common/app02 address 192.0.2.12\ncreate ltm pool /Common/green monitor tcp members add {\n    /Common/app02:8080 { address 192.0.2.12 }\n}\nmodify ltm virtual /Common/shop pool /Common/green\nsubmit /cli transaction validate-only\n";
-const policyText=doc=>doc.root===doc.policy?'{"policy":'+doc.raw.replace(/^\uFEFF/,'')+'}':doc.raw.replace(/^\uFEFF/,'');
+const policyText=(doc,raw=doc.raw)=>doc.root===doc.policy?'{"policy":'+raw.replace(/^\uFEFF/,'')+'}':raw.replace(/^\uFEFF/,'');
 // Single contiguous, lossless undo for the full draft. No JSON normalization.
 export function restoreDraft(before,after){
   let start=0,end=0;
@@ -83,6 +83,19 @@ export function verification({$,work,api,secured,host,download}){
     h.textContent=title;p.textContent=value;row.append(h,p);$('vItems').append(row);
   }
   const state=()=>work.state();
+  // Keep lossless policy bytes outside the exported report. A workspace
+  // operation may replace a document or edit its raw text during a check.
+  function captureInputs(){
+    const {doc,original}=planView?{}:state();
+    const merge=merging();
+    return {merge,plan:planView,baseline:base,profile:labProfile,proposal:merge?$('vMerge').value:commands.value,
+      doc,original,draftRaw:doc?.raw,originalRaw:original?.raw};
+  }
+  function sameInputs(saved){
+    if(!saved)return false;
+    const current=captureInputs();
+    return Object.keys(current).every(key=>current[key]===saved[key]);
+  }
   function lock(value){
     busy=value;
     $('vReviewDrafts').inert=value;
@@ -225,7 +238,7 @@ export function verification({$,work,api,secured,host,download}){
       }
     };
   }
-  function render(r){
+  function render(r,draft){
     const {tx,waf,recovery}=r,decision=tx?.change_report?.decision;
     const merge=tx?.mode==='merge';
     const inverse=merge?mergeRecovery(tx):generatedRecovery(tx);
@@ -314,20 +327,24 @@ export function verification({$,work,api,secured,host,download}){
     }
     // Keep the exact editor state out of the exported diagnostics. An edit
     // can occur without an input event or during asynchronous hash checks.
-    exportInputs={merge,baseline:base,profile:labProfile,proposal:merge?$('vMerge').value:commands.value,
-      undo:inverse&&!blocked,doc:planView?null:state().doc,original:planView?null:state().original};
+    exportInputs={...draft,undo:inverse&&!blocked,policyUndo:!!waf&&restored};
     $('vSave').disabled=false;
   }
-  async function checkPolicy({doc,original}){
+  async function checkPolicy({doc,original,draftRaw,originalRaw}){
       let waf=null,recovery=null;
       if(doc){
-        const a=policyText(original),b=policyText(doc);
+        const a=policyText(original,originalRaw),b=policyText(doc,draftRaw);
         waf=await inspect(5,a,b);
         // Replace the full edited document in a detached workspace, preserving
         // original numeric lexemes and fields outside the builder schema.
-        const copy=restoreDraft(original.raw,doc.raw);
-        if(copy.raw!==original.raw)throw Error('Policy restore mismatch.');
+        const copy=restoreDraft(originalRaw,draftRaw);
+        if(copy.raw!==originalRaw)throw Error('Policy restore mismatch.');
         recovery=await inspect(5,b,policyText(copy));
+        for(const result of [waf,recovery]){
+          if(result.status==='PASS'&&(result.mode!=='waf'||result.compared!==true||result.native_verified!==false||
+            result.finding_count!==0||!Array.isArray(result.findings)||result.findings.length))
+            throw Error('Incomplete policy comparison. Repeat verification.');
+        }
       }
       return {waf,recovery};
   }
@@ -338,7 +355,7 @@ export function verification({$,work,api,secured,host,download}){
         $('vKeepMerge').focus();return;
       }
       invalidate();
-      const token=generation,baseline=base,proposal=$('vMerge').value,draft=state();
+      const token=generation,baseline=base,proposal=$('vMerge').value,draft=captureInputs();
       if(!baseline||!proposal.trim()||snapshot){
         pane('vConfig');mark('vState','Input needed','bad');
         text('vInputError',snapshot?'Choose the original bigip.conf for a merge. The inspected LTM export is partial.':!baseline?'Choose the original bigip.conf above.':'Enter the proposed configuration.');
@@ -366,9 +383,9 @@ export function verification({$,work,api,secured,host,download}){
         if(mergeRecovery(tx)&&!await boundMergeRecovery(tx,baseline,proposal))throw Error('The merge rollback is not bound to these inputs. Verify using localhost or HTTPS.');
         const {waf,recovery}=await checkPolicy(draft);
         if(token!==generation)return;
-        if(base!==baseline||$('vMerge').value!==proposal||!merging()||state().doc!==draft.doc)throw Error('The inputs changed. Rerun verification.');
+        if(!sameInputs(draft))throw Error('The inputs changed. Rerun verification.');
         report={tx,waf,recovery,device:null,sendable:false,preflight:prediction,recordedMerge:evidence};
-        render(report);pane('vReview');
+        render(report,draft);pane('vReview');
       }catch(e){if(token===generation){mark('vState','Check inputs','bad');item('Verification stopped',e.message);pane('vReview')}}
       finally{lock(false)}
       return;
@@ -380,7 +397,7 @@ export function verification({$,work,api,secured,host,download}){
     if(!base&&commands.value.trim()&&!planView){
       invalidate();const token=generation;lock(true);
       try{
-        const draft=state(),proposal=commands.value;
+        const draft=captureInputs(),proposal=commands.value;
         if(draft.doc&&!draft.doc.policy)throw Error('XML is outside this verifier. Use a JSON policy or clear the XML draft first.');
         const recorded=recordedBatch(proposal);
         const changes=recorded?null:ruleBatch(proposal);
@@ -389,7 +406,7 @@ export function verification({$,work,api,secured,host,download}){
         const {tx}=await checkPlan(new File([original],'temporary-model.conf'),proposal);
         const {waf,recovery}=await checkPolicy(draft);
         if(token!==generation)return;
-        if(base||commands.value!==proposal||draft.doc!==state().doc)throw Error('The inputs changed. Rerun verification.');
+        if(!sameInputs(draft))throw Error('The inputs changed. Rerun verification.');
         const {passed,findings,blocked,review}=ruleResult(tx,recorded?.count??changes.length);
         const clean=recorded?.kind==='cleanup'&&tx.status==='PASS'&&tx.forward_status==='PASS'&&
           tx.staged_count===recorded.count&&tx.cancelled===false&&tx.changes?.length===0&&
@@ -403,6 +420,7 @@ export function verification({$,work,api,secured,host,download}){
         }
         const policyReady=!draft.doc||(waf?.status==='PASS'&&recovery?.status==='PASS');
         if(draft.doc){
+          exportInputs={...draft,undo:false,policyUndo:recovery?.status==='PASS'};
           mark('vWaf',waf?.status||'Unverified',policyReady?'good':'review');
           text('vCheckpoint',recovery?.status==='PASS'?'The original policy passed the reverse draft check.':'Policy recovery requires review.');
           $('vSavePolicy').disabled=recovery?.status!=='PASS';
@@ -437,7 +455,7 @@ export function verification({$,work,api,secured,host,download}){
     }
     invalidate();const token=generation;lock(true);
     try{
-      const {doc,original}=planView?{}:state();
+      const draft=captureInputs(),{doc}=draft;
       if(doc&&!doc.policy)throw Error('XML is outside this verifier. Use a JSON policy or clear the XML draft first.');
       if(!!base!==!!commands.value.trim())throw Error('Load a configuration and enter the full TMSH batch, or clear both to check only your policy.');
       if(!base&&!doc)throw Error('Load a configuration and batch, or open a JSON policy in Studio.');
@@ -446,12 +464,12 @@ export function verification({$,work,api,secured,host,download}){
       const tx=base?await inspect(7,originalBase,proposal,snapshot?.version):null;
       if(generatedRecovery(tx)&&!await boundRecovery(tx,originalBase,proposal))
         throw Error('Rollback evidence does not match this configuration, change and inverse. Use localhost or HTTPS and rerun verification.');
-      const {waf,recovery}=await checkPolicy({doc,original});
+      const {waf,recovery}=await checkPolicy(draft);
       if(token!==generation)return;
-      if(base!==originalBase||commands.value!==proposal||(!planView&&(state().doc!==doc||state().original!==original)))throw Error('The inputs changed. Rerun verification.');
+      if(!sameInputs(draft))throw Error('The inputs changed. Rerun verification.');
       report={tx,waf,recovery,device:null};
       if(planView&&staged?.batch===commands.value)staged.result=report;
-      render(report);pane('vReview');
+      render(report,draft);pane('vReview');
     }catch(e){if(token===generation){mark('vState','Check inputs','bad');item('Verification stopped',e.message);pane('vReview')}}
     finally{lock(false)}
   }
@@ -497,16 +515,39 @@ export function verification({$,work,api,secured,host,download}){
   $('vIP').oninput=enableSend;
   $('vSend').onclick=async()=>{
     enableSend();if($('vSend').disabled)return;
-    if(!confirm('Validate only on '+host()+'? Review the exact commands and all risk findings before continuing.'))return;
-    const token=generation,id=snapshot.id;
-    lock(true);snapshot=null;$('vSuggestion').hidden=true;$('vSendBox').hidden=true;
-    mark('vNative','Checking');text('vResult','Waiting for the VE and the post-check. Do not retry.');
-    try{
-      const result=await api('verify/compare',{id,confirm:$('vIP').value,change:commands.value});
+    const token=generation,inspected=snapshot,saved=exportInputs,current=report,address=host();
+    const valid=()=>token===generation&&current===report&&saved===exportInputs&&sameInputs(saved)&&
+      !saved.merge&&saved.undo&&inspected.host===address&&host()===address&&$('vIP').value===address;
+    const changed=()=>{
       if(token!==generation)return;
-      report.device=result;
-      const ok=result.state==='verified'&&result.rehearsed===true&&result.unchanged===true&&
-        result.validationOnly===true&&result.deploymentApproved===false&&result.expires>Date.now();
+      invalidate();mark('vState','Checks needed','bad');
+      text('vResult','Inputs changed. Inspect the VE and verify the current proposal again.');
+    };
+    if(!valid())return changed();
+    if(!confirm('Validate only on '+address+'? Review the exact commands and all risk findings before continuing.'))return;
+    let sent=false;
+    lock(true);
+    try{
+      const bound=await boundRecovery(current.tx,saved.baseline,saved.proposal);
+      const {sha256:hashes,decision}=current.tx.change_report;
+      if(!bound||!valid()||snapshot!==inspected||!Number.isSafeInteger(inspected.expires)||inspected.expires<=Date.now()||
+         typeof inspected.id!=='string'||!inspected.id||
+         inspected.sha256!==hashes.baseline||inspected.version!=='17.5.1.6'||inspected.build!=='0.0.25'||
+         current.tx.target_version!==inspected.version)return changed();
+      snapshot=null;sent=true;$('vSuggestion').hidden=true;$('vSendBox').hidden=true;
+      mark('vNative','Checking');text('vResult','Waiting for the VE and the post-check. Do not retry.');
+      const result=await api('verify/compare',{id:inspected.id,confirm:address,change:saved.proposal});
+      if(!valid())return changed();
+      const ok=result.state==='verified';
+      if((!ok&&result.state!=='blocked')||result.unchanged!==true||result.validationOnly!==true||
+        result.deploymentApproved!==false||result.expires!==inspected.expires||result.expires<=Date.now()||
+        result.version!==inspected.version||result.build!==inspected.build||
+        result.baseline!==hashes.baseline||result.proposal!==hashes.proposal||result.inverse!==hashes.rollback||
+        result.risk!==decision||result.reviewRequired!==(decision==='REVIEW')||
+        ![result.profile,result.fullBaseline].every(h=>typeof h==='string'&&/^[a-f0-9]{64}$/.test(h))||
+        (ok&&(result.rehearsed!==true||result.native!=='NATIVE_PASS'||result.agreement!=='BOTH_PASS')))
+        throw Error('The VE response did not confirm this proposal, inverse and unchanged snapshot.');
+      current.device=result;
       mark('vNative',ok?(result.reviewRequired?'Review required':'Validated'):'Check result',ok&&!result.reviewRequired?'good':'bad');
       const detail=result.native+' · '+result.agreement+' · Running snapshot unchanged. '+
         (ok?'Forward and combined inverse checks passed. No live restoration was performed.':
@@ -517,8 +558,11 @@ export function verification({$,work,api,secured,host,download}){
       if(!ok)mark('vState','Native check unresolved','bad');
     }catch(e){if(token===generation){
       mark('vNative','Unverified','bad');mark('vState','Native check unresolved','bad');
-      text('vResult',e.message+' Inspect the VE before retrying.');report.device={state:'unverified'};
-    }}finally{lock(false);$('vIP').value='';if(token===generation)text('vProfile','Snapshot consumed. Inspect again before another comparison.')}
+      text('vResult',e.message+' Inspect the VE before retrying.');current.device={state:'unverified'};
+    }}finally{
+      $('vIP').value='';lock(false);
+      if(sent&&token===generation)text('vProfile','Snapshot consumed. Inspect again before another comparison.');
+    }
   };
   $('vFormat').onchange=()=>{invalidate();format()};
   $('vMerge').oninput=()=>{$('vMergeFile').value='';invalidate();format()};
@@ -549,9 +593,7 @@ export function verification({$,work,api,secured,host,download}){
   function exportCurrent(current,id){
     const saved=exportInputs;
     if(!saved||!current||current!==report||busy||reading||$(id).disabled)return false;
-    if(saved.merge===merging()&&saved.baseline===base&&saved.profile===labProfile&&
-       saved.proposal===(saved.merge?$('vMerge').value:commands.value)&&
-       (planView||(saved.doc===state().doc&&saved.original===state().original)))return true;
+    if(sameInputs(saved))return true;
     invalidate();
     mark('vState','Checks needed','bad');
     item('Download stopped','The inputs changed. Repeat verification before downloading.');
@@ -702,7 +744,15 @@ export function verification({$,work,api,secured,host,download}){
     if(exportCurrent(report,'vSave'))download('change-review.json',JSON.stringify(report,null,2));
   };
   $('vSaveUndo').onclick=()=>saveBound('vSaveUndo');
-  $('vSavePolicy').onclick=()=>download('original-policy.json',state().original.raw);
+  $('vSavePolicy').onclick=()=>{
+    if(busy||reading||$('vSavePolicy').disabled||!exportInputs?.policyUndo)return;
+    if(!sameInputs(exportInputs)){
+      invalidate();mark('vState','Checks needed','bad');
+      item('Download stopped','The policy or change inputs changed. Repeat verification before downloading.');
+      return;
+    }
+    download('original-policy.json',exportInputs.originalRaw);
+  };
   function open(plan){
     const changed=planView!==plan;
     planView=plan;
@@ -736,7 +786,13 @@ export function verification({$,work,api,secured,host,download}){
     return {tx,waf:null,recovery:null,device:null};
   }
   reset();return {invalidate,clear,checkPlan,checkDeclaration:(text,access=false)=>inspect(1,
-    'sys global-settings { hostname lab.example.invalid }\n'+(access?'sys provision apm { level nominal }\n':''),text,'17.5.1.6'),openPlan:()=>open(true),detachPlan(){staged=null},evidence(batch,revision){
+    'sys global-settings { hostname lab.example.invalid }\n'+(access?'sys provision apm { level nominal }\n':''),text,'17.5.1.6'),openPlan:()=>open(true),detachPlan(){staged=null},
+  async bindPlan(current,batch,revision){
+    const saved=exportInputs;
+    const matches=()=>current&&current===this.evidence(batch,revision)&&saved&&saved===exportInputs&&
+      !saved.merge&&saved.baseline===base&&saved.proposal===batch&&saved.profile===labProfile;
+    return matches()&&await boundRecovery(current.tx,saved.baseline,batch)&&matches();
+  },evidence(batch,revision){
     return !busy&&!reading&&report&&staged?.result===report&&commands.value===batch&&staged.batch===batch&&staged.revision===revision?report:null;
   },stage(batch,revision){
     if(commands.value!==batch&&commands.value&&!confirm('Replace the current verifier batch?'))return false;

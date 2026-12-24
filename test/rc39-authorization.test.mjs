@@ -120,7 +120,7 @@ test('wizard simulation sign-off does not carry over to fresh or missing evidenc
  globalThis.window={addEventListener(){}};
  globalThis.Option=class {};
  t.after(()=>{delete globalThis.window;delete globalThis.Option});
- let evidence={tx:transactionEvidence(base,change,'inverse')};
+ let evidence={tx:transactionEvidence(base,change,'modify ltm node /Common/n connection-limit 10')};
  changeWizard({$,el,work:{state:()=>({})},verifier:{evidence:()=>evidence}});
  const content=()=>$('flowContent').children;
  const button=name=>$('flowButtons').children.find(b=>b.textContent===name);

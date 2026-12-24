@@ -44,6 +44,16 @@ async function context(modules,base,change){
  return {modules,base,change,version,build,baselineSha256:await hash(base),proposalSha256:await hash(change)};
 }
 
+// These fixed exercises have complete, untruncated coverage reports. A
+// supplied inverse must independently account for the objects it inspected.
+function checkCoverage(c){
+ check(c.scope==='change_and_dependencies'&&c.truncated===false&&
+  Number.isSafeInteger(c.in_scope)&&c.in_scope>=0&&Array.isArray(c.gaps)&&
+  c.gap_count===c.gaps.length&&c.clear===c.in_scope-c.gap_count&&c.clear>=0&&
+  c.indexed_only===c.gaps.filter(g=>g.indexed_only).length&&
+  c.percent===(c.in_scope?Math.floor(c.clear*1000/c.in_scope)/10:null));
+}
+
 async function replay(input,inspect,forward,status,undo){
  const {base,change,baselineSha256,proposalSha256}=input;
  const tx=await inspect({mode:undo?9:1,strict:true,base,change,network:'',target:version+(undo?'\n'+undo:'')});
@@ -53,6 +63,9 @@ async function replay(input,inspect,forward,status,undo){
   sha.baseline===baselineSha256&&sha.proposal===proposalSha256&&sha.network===null&&
   tx.finding_count===tx.findings.length&&tx.finding_count===r.finding_count);
  const names=tx.changes.map(c=>c.object);
+ checkCoverage(tx.coverage);
+ check(tx.coverage.in_scope===names.length&&r.coverage_gaps===tx.coverage.gap_count&&
+  (forward==='PASS')===(r.coverage_gaps===0)&&r.rollback.journal===null);
  check(names.length>0&&new Set(names).size===names.length&&r.net_changes===names.length&&
   r.changes.length===names.length&&tx.changes.every(c=>
    r.changes.some(other=>other.object===c.object&&other.action===c.action)));
@@ -67,13 +80,16 @@ async function replay(input,inspect,forward,status,undo){
  }
  check(pass?['REVIEW','READY_FOR_REVIEW'].includes(r.decision)&&!tx.findings.length:r.decision==='BLOCK');
  if(!undo){
-  check(tx.manual_rollback.status==='NOT_REQUESTED'&&r.rollback.manual==='NOT_REQUESTED');
+  check(tx.manual_rollback.status==='NOT_REQUESTED'&&r.rollback.manual==='NOT_REQUESTED'&&
+   r.rollback.residual_count===null);
   if(pass)check(await boundMergeRecovery(tx,base,change));
   else check(sha.rollback===null&&tx.generated_rollback.status==='NOT_RUN'&&!tx.generated_rollback.script);
   return tx;
  }
- const m=tx.manual_rollback;
+ const m=tx.manual_rollback,lines=undo.trimEnd().split('\n');
+ checkCoverage(m.coverage);
  check(sha.rollback===await hash(undo)&&m.status===status&&r.rollback.manual===status&&
+  m.steps.length===lines.length&&m.steps.every((s,i)=>s.step===i+1&&s.line===i+1)&&
   Array.isArray(m.residual_objects)&&r.rollback.residual_count===m.residual_objects.length);
  if(status==='FAIL'){
   const staged=new Set(m.steps.filter(s=>s.status==='STAGED').map(s=>s.object));
@@ -83,11 +99,11 @@ async function replay(input,inspect,forward,status,undo){
    m.residual_objects.length===remaining.length&&m.residual_objects.every(o=>remaining.includes(o))&&
    tx.findings.some(f=>f.code==='ROLLBACK_INCOMPLETE'&&f.level==='FAIL'));
  }else{
-  const lines=undo.trimEnd().split('\n');
   const setting=settingsRows.find(s=>s.change===change&&s.prior);
-  check(m.matches_baseline===true&&!m.residual_objects.length&&m.steps.length===lines.length&&
+  check(m.matches_baseline===true&&!m.residual_objects.length&&m.coverage.in_scope===names.length&&
+   m.coverage.gap_count===tx.coverage.gap_count&&
    names.length===lines.length&&names.every(o=>m.steps.some(s=>s.object===o))&&
-   m.steps.every((s,i)=>s.status==='STAGED'&&s.step===i+1&&s.line===i+1&&
+   m.steps.every((s,i)=>s.status==='STAGED'&&
     (s.action==='delete'?lines[i]==='delete '+s.object:
      s.action==='modify'&&setting?.name===s.object&&lines[i].startsWith('modify '+s.object+' '))));
   if(pass)check(m.coverage.gap_count===0&&tx.generated_rollback.script===undo&&

@@ -9,7 +9,7 @@ import {moduleReview} from './rc88-module-draft.mjs';
 import {generateServiceFix} from './rc88-service-fixes.mjs';
 import {settingsDraft} from './rc88-settings-draft.mjs';
 import {modeledBaseline} from './merge-generator.mjs';
-import {boundMergeRecovery} from './rollback-evidence.mjs';
+import {boundMergeRecovery,generatedPlanMatches} from './rollback-evidence.mjs';
 
 const version='17.5.1.6',build='0.0.25';
 const hash=async s=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',
@@ -71,7 +71,10 @@ export function reviewInspector(inspect,entry){
   const supplied=mode===9,script=supplied?target.slice(version.length+1):null;
   const pass=tx.status==='PASS',forward=tx.forward_status==='PASS',failure=tx.status==='FAIL';
   const net=tx.changes.filter(c=>c.action!=='unchanged');
-  check(request.strict===true&&request.network===''&&(supplied?target===version+'\n'+script&&!!script:mode===1&&target===version)&&
+  check(!tx.error&&tx.cancelled===undefined&&tx.rollback===undefined&&
+   r.coverage_gaps===tx.coverage.gap_count&&r.rollback.journal===null&&
+   r.baseline_objects===tx.baseline_objects&&m.error===undefined&&
+   request.strict===true&&request.network===''&&(supplied?target===version+'\n'+script&&!!script:mode===1&&target===version)&&
    tx.strict===true&&tx.native_verified===false&&tx.mode==='merge'&&tx.network_objects===0&&
    tx.target_version===version&&r.strict===true&&r.mode==='merge'&&r.target===version&&
    r.schema==='bigip-offline/change-review-v1'&&h.baseline===await hash(base)&&h.proposal===await hash(change)&&
@@ -95,7 +98,7 @@ export function reviewInspector(inspect,entry){
   }
   if(pass){
    const lines=a.script.trimEnd().split('\n');
-   check(tx.findings.length===0&&a.matches_baseline===true&&a.native_verified===false&&a.status==='PASS'&&
+   check(generatedPlanMatches(tx)&&tx.findings.length===0&&a.matches_baseline===true&&a.native_verified===false&&a.status==='PASS'&&
     a.command_count===lines.length&&lines.length===net.length&&(!supplied||script===a.script)&&
     r.factors.every(f=>Number.isSafeInteger(f.points)&&f.points>=0&&f.points<80)&&
     r.score===Math.min(100,r.factors.reduce((sum,f)=>sum+f.points,0))&&
@@ -111,7 +114,7 @@ export function reviewInspector(inspect,entry){
      JSON.stringify(o.codes)===JSON.stringify(g.codes.filter(c=>c!=='UNDO_STRUCTURE_ONLY')))));
    if(failure)check(tx.findings.some(f=>f.code==='ROLLBACK_INCOMPLETE'&&f.level==='FAIL'));
    if(entry.setting)check(m.steps.length===1&&m.steps[0].line===1);
-  }else check(m.status==='NOT_REQUESTED');
+  }else check(m.status==='NOT_REQUESTED'&&m.residual_objects===undefined&&m.steps===undefined);
   return tx;
  };
 }
