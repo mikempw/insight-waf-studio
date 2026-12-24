@@ -29,7 +29,7 @@ function inspect(mode,base,change,target=''){
 }
 export function verification({$,work,api,secured,host,download}){
   const dialog=$('verifyDialog'),commands=$('vBatch');
-  let staged=null,planView=false,labProfile=null;
+  let staged=null,planView=false,labProfile=null,exportInputs=null;
   const merging=()=>!planView&&$('vFormat').value==='merge';
   function format(){
     $('vFormatLabel').hidden=planView;
@@ -94,7 +94,7 @@ export function verification({$,work,api,secured,host,download}){
     $('vSend').disabled=!!(busy||!snapshot||!report?.sendable||$('vIP').value!==host()||Date.now()>=snapshot.expires);
   }
   function invalidate(){
-    generation++;report=null;text('vInputError','');
+    generation++;report=null;exportInputs=null;text('vInputError','');
     $('vDownloadConf').hidden=$('vDownloadConf').disabled=true;
     $('vSave').disabled=$('vSaveUndo').disabled=$('vSavePolicy').disabled=true;
     $('vItems').replaceChildren();$('vSendBox').hidden=true;$('vIP').value='';
@@ -291,7 +291,7 @@ export function verification({$,work,api,secured,host,download}){
       for(const f of tx.change_report?.factors||[])item(f.code,f.reason);
       text('vReverse',inverse?'The generated reverse batch restored the modeled configuration.':'No verified reverse batch. Check the baseline and explicit original values.');
       if(inverse)text('vScript',tx.generated_rollback.script);
-      $('vSaveUndo').disabled=!inverse;
+      $('vSaveUndo').disabled=!inverse||blocked;
     }else text('vReverse','No TMSH batch in this review.');
     if(waf){
       item('WAF dry run','Selected JSON checks and draft recovery only. No policy attachment was tested. A TMSH comparison does not validate this policy.');
@@ -312,6 +312,10 @@ export function verification({$,work,api,secured,host,download}){
       $('vDownloadConf').hidden=$('vDownloadConf').disabled=false;
       item('Proposal download','Save the modeled objects for offline editing. Check them against your actual baseline before use.');
     }
+    // Keep the exact editor state out of the exported diagnostics. An edit
+    // can occur without an input event or during asynchronous hash checks.
+    exportInputs={merge,baseline:base,profile:labProfile,proposal:merge?$('vMerge').value:commands.value,
+      undo:inverse&&!blocked,doc:planView?null:state().doc,original:planView?null:state().original};
     $('vSave').disabled=false;
   }
   async function checkPolicy({doc,original}){
@@ -542,12 +546,33 @@ export function verification({$,work,api,secured,host,download}){
     }catch{if(token===generation){commands.value=previous;text('vBaseline','Choose a readable UTF-8 configuration with objects, up to 32 MiB.')}}
     finally{reading=false;lock(false)}
   };
-  $('vDownloadConf').onclick=async()=>{
-    const current=report,proposal=$('vMerge').value;
-    if(!current||!labProfile||$('vDownloadConf').disabled)return;
-    if(await boundMergeRecovery(current.tx,base,proposal)&&report===current)
-      download('modeled-proposal.conf',proposal,'text/plain');
-  };
+  function exportCurrent(current,id){
+    const saved=exportInputs;
+    if(!saved||!current||current!==report||busy||reading||$(id).disabled)return false;
+    if(saved.merge===merging()&&saved.baseline===base&&saved.profile===labProfile&&
+       saved.proposal===(saved.merge?$('vMerge').value:commands.value)&&
+       (planView||(saved.doc===state().doc&&saved.original===state().original)))return true;
+    invalidate();
+    mark('vState','Checks needed','bad');
+    item('Download stopped','The inputs changed. Repeat verification before downloading.');
+    return false;
+  }
+  async function saveBound(id){
+    const current=report;
+    if(!exportCurrent(current,id)||!exportInputs.undo)return;
+    const {merge,baseline,profile,proposal}=exportInputs;
+    const bind=merge?boundMergeRecovery:boundRecovery;
+    const verified=await bind(current.tx,baseline,proposal);
+    if(!exportCurrent(current,id))return;
+    if(!verified){
+      invalidate();
+      item('Download stopped','Unable to confirm the rollback for these inputs. Repeat verification.');
+      return;
+    }
+    if(id==='vSaveUndo')download('rollback.tmsh',current.tx.generated_rollback.script,'text/plain');
+    else if(merge&&profile)download('modeled-proposal.conf',proposal,'text/plain');
+  }
+  $('vDownloadConf').onclick=()=>saveBound('vDownloadConf');
   function useLab(profile,baseline,proposal){
     reset();labProfile=profile;base=baseline;
     if($('vLabProfile').options.length)$('vLabProfile').value=profile;
@@ -591,7 +616,7 @@ export function verification({$,work,api,secured,host,download}){
       text('vInputError','This review could not be loaded. Return to Qualification and retry.');
       return;
     }
-    menu.value=source;menu.onchange();
+    menu.value=source;menu.dispatchEvent(new Event('change',{bubbles:true}));
     menu.focus();menu.scrollIntoView({block:'center'});
   }
   let reviewLoading;
@@ -670,8 +695,13 @@ export function verification({$,work,api,secured,host,download}){
     if(!base)text('vBaseline','No baseline selected');
     invalidate();
   };
-  $('vSave').onclick=()=>download('change-review.json',JSON.stringify(report,null,2));
-  $('vSaveUndo').onclick=()=>download('rollback.tmsh',report.tx.generated_rollback.script,'text/plain');
+  $('vReviewDrafts').addEventListener('change',e=>{
+    if(e.target.id==='vReviewChoice')invalidate();
+  });
+  $('vSave').onclick=()=>{
+    if(exportCurrent(report,'vSave'))download('change-review.json',JSON.stringify(report,null,2));
+  };
+  $('vSaveUndo').onclick=()=>saveBound('vSaveUndo');
   $('vSavePolicy').onclick=()=>download('original-policy.json',state().original.raw);
   function open(plan){
     const changed=planView!==plan;

@@ -14,11 +14,16 @@ export async function reviewOptions(){
  const services=new Map(await Promise.all(serviceFixes.map(async f=>
   [f.modules+'/'+await digest(generateServiceFix(f.index).original),f])));
  const entries=[];
- for(const [,,,hash,,template,native,strict,,,,i] of index.rows){
+ for(const [version,build,modulesAtCapture,hash,baseline,template,native,strict,rollback,findings,,i] of index.rows){
   if(native!=='ACCEPTED'||strict!=='REVIEW')continue;
   const row=data.rows[i],source=row.sources[0][1],profile=row.modules;
   const service=services.get(profile+'/'+hash),module=modules.get(source),setting=settings.get(source);
-  if([service,module,setting].filter(Boolean).length!==1||!!module?.template!==template||
+  if(data.engine!==index.engine||version!=='17.5.1.6'||build!=='0.0.25'||row.version!==version||
+   row.build!==build||row.status!==native||row.verdict!==strict||profile!==modulesAtCapture||
+   rollback!==false||row.rollback!==0||JSON.stringify(row.findings)!==JSON.stringify(findings)||
+   baseline!==await digest(setting?row.platformExample.base:modeledBaseline(profile))||
+   setting&&await digest(setting.change)!==hash||
+   [service,module,setting].filter(Boolean).length!==1||!!module?.template!==template||
    (service||module||setting).modules!==profile)throw Error('Mismatched review source.');
   const group=service?'Service changes':setting?'Current settings':template?'Directory credentials':'Module dependencies';
   const label=(service?.label||setting?.name||module?.family)+' · '+title(profile)+' · '+source;
@@ -72,8 +77,14 @@ export async function mountReviews(root,{inspect,apply,pending}){
    panel.append(element('p','Validation only. A module may accept a declaration while inactive. These checks do not prove service behavior or live rollback.'));
    view.append(panel);
   }
+  let inspectExample;
+  const checked=async data=>{
+   const {reviewInspector}=await import('./rc88-recovery-review.mjs');
+   inspectExample??=reviewInspector(inspect,entry);
+   return inspectExample(data);
+  };
   if(setting){
-   view.append(element('pre',setting.change),settingsPanel(row));return;
+   view.append(element('pre',setting.change),settingsPanel(row,checked));return;
   }
   const rehearsal=element('details');
   if(!entry.template){
@@ -124,7 +135,7 @@ export async function mountReviews(root,{inspect,apply,pending}){
   const verify=action(entry.template?'Check credential recovery requirements':'Check provisioned alternative',async()=>{
    verify.disabled=true;result.replaceChildren(element('p','Checking locally…'));
    try{
-    const draft=await moduleReview(source,inspect);
+    const draft=await moduleReview(source,checked);
     if(!draft)throw Error();
     const list=element('ul');
     for(const step of draft.required)list.append(element('li',step));

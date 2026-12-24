@@ -35,6 +35,87 @@ function sameObjects(values,expected){
   expected.every(name=>values.includes(name));
 }
 
+// A rehearsal may invoke the worker several times with similar declarations.
+// Bind each reply independently and reject an earlier reply reused by identity.
+// Never trust a PASS flag or an empty gap list on its own.
+function tally(items,counts){
+ const terms=new Set(items);
+ return Object.keys(counts).length===terms.size&&[...terms].every(key=>
+  Object.hasOwn(counts,key)&&counts[key]===items.filter(t=>t===key).length);
+}
+function coverage(c,tx,removed,forward){
+ const gaps=c.gaps;
+ check(c.scope==='change_and_dependencies'&&c.truncated===false&&
+  Number.isSafeInteger(c.in_scope)&&c.in_scope>=removed.size&&c.in_scope<=tx.changes.length&&
+  (!forward||c.in_scope===tx.changes.length)&&c.gap_count===gaps.length&&
+  c.clear===c.in_scope-gaps.length&&c.clear>=0&&
+  c.percent===(c.in_scope?Math.floor(c.clear*1000/c.in_scope)/10:null)&&
+  c.indexed_only===gaps.filter(g=>g.indexed_only).length&&
+  new Set(gaps.map(g=>g.object)).size===gaps.length&&tally(gaps.map(g=>g.kind),c.by_kind));
+ for(const g of gaps){
+  check(g.source==='candidate'&&g.object.startsWith(g.kind+' ')&&
+   g.removed===removed.has(g.object)&&typeof g.indexed_only==='boolean'&&
+   tx.changes.some(v=>g.object===v.object&&g.line===v.line)&&
+   Array.isArray(g.codes)&&g.codes.length>0&&g.codes.every(k=>/^[A-Z0-9_]+$/.test(k)));
+  if(forward)check(g.codes.some(k=>tx.findings.some(f=>!f.phase&&f.code===k&&f.object===g.object)));
+ }
+}
+export function reviewInspector(inspect,entry){
+ const seen=new WeakSet();
+ return async request=>{
+  const {base,change,mode,target}=request;
+  const raw=await inspect(Object.freeze({...request}));
+  check(raw&&!seen.has(raw));
+  seen.add(raw);
+  const tx=structuredClone(raw),r=tx.change_report,h=r.sha256,m=tx.manual_rollback,a=tx.generated_rollback;
+  const supplied=mode===9,script=supplied?target.slice(version.length+1):null;
+  const pass=tx.status==='PASS',forward=tx.forward_status==='PASS',failure=tx.status==='FAIL';
+  const net=tx.changes.filter(c=>c.action!=='unchanged');
+  check(request.strict===true&&request.network===''&&(supplied?target===version+'\n'+script&&!!script:mode===1&&target===version)&&
+   tx.strict===true&&tx.native_verified===false&&tx.mode==='merge'&&tx.network_objects===0&&
+   tx.target_version===version&&r.strict===true&&r.mode==='merge'&&r.target===version&&
+   r.schema==='bigip-offline/change-review-v1'&&h.baseline===await hash(base)&&h.proposal===await hash(change)&&
+   h.network===null&&h.rollback===(supplied||pass?await hash(script||a.script):null)&&
+   r.status===tx.status&&r.forward_status===tx.forward_status&&
+   tx.finding_count===tx.findings.length&&r.finding_count===tx.finding_count&&
+   tally(tx.findings.map(f=>f.code),r.finding_codes)&&tx.findings.some(f=>f.level==='FAIL')===failure&&
+   r.net_changes===net.length&&r.changes.length===net.length&&
+   net.every((c,i)=>c.object===r.changes[i].object&&c.action===r.changes[i].action)&&
+   tx.result_objects===tx.baseline_objects+net.filter(c=>c.action==='create').length&&
+   r.rollback.generated===a.status&&r.rollback.manual===m.status&&
+   r.rollback.residual_count===(supplied?m.residual_objects.length:null));
+  for(const gate of [tx.rollback_gate,r.rollback.gate])check(gate.required===!!net.length&&
+   gate.source===(!net.length?'none':supplied?'supplied':'generated')&&gate.verified===pass&&
+   gate.status===(!net.length?'NO_CHANGE':pass?'VERIFIED':'BLOCKED'));
+  coverage(tx.coverage,tx,new Set(),true);
+  check(forward===(tx.coverage.gap_count===0));
+  if(!forward&&net.length){
+   const codes=tx.findings.filter(f=>!f.phase&&f.code!=='ROLLBACK_INCOMPLETE').map(f=>f.code);
+   check(JSON.stringify([...new Set(codes)])===JSON.stringify(entry.row.findings));
+  }
+  if(pass){
+   const lines=a.script.trimEnd().split('\n');
+   check(tx.findings.length===0&&a.matches_baseline===true&&a.native_verified===false&&a.status==='PASS'&&
+    a.command_count===lines.length&&lines.length===net.length&&(!supplied||script===a.script)&&
+    r.factors.every(f=>Number.isSafeInteger(f.points)&&f.points>=0&&f.points<80)&&
+    r.score===Math.min(100,r.factors.reduce((sum,f)=>sum+f.points,0))&&
+    r.decision===(r.score>=20||r.impact.untested_virtuals>0?'REVIEW':'READY_FOR_REVIEW'));
+  }else check(a.status==='NOT_RUN'&&a.script===undefined&&a.matches_baseline!==true&&
+   r.decision===(net.length?'BLOCK':'REVIEW'));
+  if(supplied){
+   const removed=new Set(m.steps.filter(s=>s.action==='delete'&&s.status==='STAGED').map(s=>s.object));
+   coverage(m.coverage,tx,removed,false);
+   if(!failure)check(m.coverage.in_scope===tx.changes.length&&
+    sameObjects(m.coverage.gaps.map(g=>g.object),tx.coverage.gaps.map(g=>g.object))&&
+    m.coverage.gaps.every(g=>tx.coverage.gaps.some(o=>o.object===g.object&&o.indexed_only===g.indexed_only&&
+     JSON.stringify(o.codes)===JSON.stringify(g.codes.filter(c=>c!=='UNDO_STRUCTURE_ONLY')))));
+   if(failure)check(tx.findings.some(f=>f.code==='ROLLBACK_INCOMPLETE'&&f.level==='FAIL'));
+   if(entry.setting)check(m.steps.length===1&&m.steps[0].line===1);
+  }else check(m.status==='NOT_REQUESTED');
+  return tx;
+ };
+}
+
 // Check every interrupted inverse. A truncated or misdirected script must
 // fail for the expected residual objects, not just an unrelated error.
 async function replay(inspect,base,change,undo,alternative){
@@ -65,6 +146,12 @@ async function replay(inspect,base,change,undo,alternative){
    check(g.source==='supplied'&&g.required===true&&g.verified===verified&&g.status===(verified?'VERIFIED':'BLOCKED'));
   if(i)check(m.steps.length===i&&m.steps.every((step,j)=>step.action==='delete'&&step.status==='STAGED'&&
    step.step===j+1&&step.line===j+1&&step.object===objects[j]));
+  if(!i){
+   const missing=objects[0]+'_missing',step=m.steps[0];
+   check(m.steps.length===1&&step.status==='FAILED'&&step.action==='delete'&&step.line===1&&
+    step.step===1&&step.object===missing&&m.coverage.in_scope===0&&tx.findings.some(f=>
+     f.phase==='rollback'&&f.code==='TRANSACTION'&&f.object===missing&&f.level==='FAIL'));
+  }
   if(!verified)check(r.decision==='BLOCK'&&tx.findings.some(f=>f.code==='ROLLBACK_REQUIRED'));
   if(!complete){
    check(tx.findings.some(f=>f.code==='ROLLBACK_INCOMPLETE'));
@@ -125,7 +212,9 @@ export async function recoveryReview(source,inspect,options={}){
   const entry=(await reviewOptions()).find(e=>e.source===source);
   check(entry&&options&&typeof options==='object'&&!Array.isArray(options)&&
    Reflect.ownKeys(options).every(k=>entry.setting&&k==='base'));
+  const excerpt=options.base;
   await paired(entry);
+  inspect=reviewInspector(inspect,entry);
   if(entry.template){
    const draft=await moduleReview(source,inspect);
    check(draft?.kind==='NEEDS_INPUT');
@@ -136,7 +225,8 @@ export async function recoveryReview(source,inspect,options={}){
    check(await hash(setting.change)===entry.hash&&entry.row.platformExample.change===setting.change);
    if(!setting.prior)return result('RESIDUAL_STATE',setting.scope);
    if(!Object.hasOwn(options,'base'))return result('BASELINE_REQUIRED','Supply the current setting before checking recovery.');
-   const r=await settingsDraft(source,options.base,inspect);
+   const r=await settingsDraft(source,excerpt,inspect);
+   check(options.base===excerpt&&r.baseline===await hash(excerpt));
    if(r.status==='OMIT')return result('OMIT',r.message);
    check(r.status==='PASS'&&r.rollbackVerified&&r.proposal===setting.change&&!r.eligible);
    return result('EXCERPT_RESTORED',r.message,{baseline:r.baseline});

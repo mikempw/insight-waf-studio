@@ -110,3 +110,76 @@ test('misbound reports, incomplete undo, wrong residuals and false passes never 
   assert.equal(r.status,'UNCONFIRMED');
  }
 });
+
+test('all phases reject corrupt coverage, generated receipts and contradictory assessment fields',async()=>{
+ const service=entries.find(e=>e.service);
+ const generated=(t,d)=>d.mode===1;
+ const heldComplete=(t,d)=>d.mode===9&&t.status==='REVIEW';
+ const alternateComplete=(t,d)=>d.mode===9&&t.status==='PASS';
+ const interrupted=(t,d)=>d.mode===9&&t.status==='FAIL';
+ const single=entries.find(e=>e.module&&!e.template&&e.row.recoveryControl.undo.trim().split('\n').length===1);
+ const setting=entries.find(e=>e.setting?.kind==='ntp');
+ for(const [entry,when,corrupt] of [
+  [service,generated,t=>t.network_objects=1],
+  [service,generated,t=>t.coverage.in_scope++],
+  [service,generated,t=>t.coverage.gaps.push({})],
+  [service,generated,t=>t.change_report.rollback.generated='FAIL'],
+  [service,generated,t=>t.change_report.decision='BLOCK'],
+  [service,generated,t=>t.change_report.rollback.gate.verified=false],
+  [service,generated,t=>t.change_report.sha256.rollback='0'.repeat(64)],
+  [service,generated,t=>t.change_report.finding_codes={OPAQUE:1}],
+  [service,heldComplete,t=>t.manual_rollback.coverage.gap_count++],
+  [service,heldComplete,t=>t.manual_rollback.coverage.gaps[0].object='ltm node /Common/misattributed'],
+  [service,heldComplete,t=>t.manual_rollback.coverage.gaps[0].codes=['OTHER']],
+  [service,heldComplete,t=>t.manual_rollback.coverage.gaps[0].removed=false],
+  [service,heldComplete,t=>t.coverage.gaps[0].line++],
+  [service,heldComplete,t=>t.coverage.by_kind={}],
+  [service,alternateComplete,t=>t.generated_rollback.native_verified=true],
+  [service,alternateComplete,t=>t.manual_rollback.coverage.truncated=true],
+  [service,alternateComplete,t=>t.manual_rollback.coverage.percent=0],
+  [service,interrupted,t=>t.findings.find(f=>f.code==='ROLLBACK_INCOMPLETE').level='REVIEW'],
+  [single,interrupted,t=>t.manual_rollback.steps=[]],
+  [single,interrupted,t=>t.manual_rollback.steps[0].status='STAGED'],
+  [single,interrupted,t=>t.manual_rollback.steps[0].object=t.changes[0].object],
+  [setting,generated,t=>t.coverage.clear=0],
+  [setting,alternateComplete,t=>t.manual_rollback.steps[0].line++],
+  [setting,alternateComplete,t=>t.manual_rollback.coverage.indexed_only=1]
+ ]){
+  let changed=false;
+  const opts=entry.setting?{base:entry.row.platformExample.base+entry.setting.prior}:{};
+  const result=await recoveryReview(entry.source,async data=>{
+   const t=await inspect(data);
+   if(!changed&&when(t,data)){corrupt(t);changed=true}
+   return t;
+  },opts);
+  assert.ok(changed,String(corrupt));
+  held(result);
+  assert.equal(result.status,'UNCONFIRMED',String(corrupt));
+  assert.equal(result.alternate,undefined);
+ }
+});
+
+test('an earlier receipt cannot substitute for a new replay or a changed settings excerpt',async()=>{
+ const entry=entries.find(e=>e.module&&!e.template);
+ const previous=new Map();
+ let reused=false;
+ const result=await recoveryReview(entry.source,async data=>{
+  const key=JSON.stringify([data.mode,data.base,data.change,data.target,data.network,data.strict]);
+  if(previous.has(key)){reused=true;return previous.get(key)}
+  const t=await inspect(data);
+  previous.set(key,t);
+  return t;
+ });
+ assert.ok(reused);
+ held(result);
+ assert.equal(result.status,'UNCONFIRMED');
+ const setting=entries.find(e=>e.setting?.kind==='ntp');
+ const opts={base:setting.row.platformExample.base+setting.setting.prior};
+ const changed=await recoveryReview(setting.source,async data=>{
+  const t=await inspect(data);
+  if(data.mode===9)opts.base+=' ';
+  return t;
+ },opts);
+ held(changed);
+ assert.equal(changed.status,'UNCONFIRMED');
+});
