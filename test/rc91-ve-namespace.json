@@ -1,0 +1,123 @@
+{
+  "result": "OBSERVED",
+  "purpose": "namespace-discard",
+  "status": "HOLD",
+  "version": "17.5.1.6",
+  "build": "0.0.25",
+  "vectorDigest": "94d556578071572b93715b1d27695ac700fd9458320d35fe6513e72086a3500d",
+  "perProfile": 6,
+  "validationOnly": true,
+  "unchanged": true,
+  "quarantines": 2,
+  "rollbackVerified": false,
+  "serviceRecoveryVerified": false,
+  "historicalRecoveryVerified": false,
+  "exclusiveWriterProven": false,
+  "reentryAuthorized": false,
+  "deploymentEnabled": false,
+  "profiles": [
+    "asm,ltm",
+    "apm,ltm"
+  ],
+  "started": 1798154922010,
+  "finished": 1798155028811,
+  "reports": [
+    {
+      "namespaces": [
+        [
+          "address-list",
+          "OK"
+        ],
+        [
+          "rule-list",
+          "UNEXPECTED"
+        ],
+        [
+          "policy",
+          "UNEXPECTED"
+        ]
+      ],
+      "rows": [
+        [
+          "isolated-address",
+          "ACCEPTED",
+          null
+        ],
+        [
+          "isolated-rule",
+          "UNCLASSIFIED",
+          "1:UNEXPECTED"
+        ],
+        [
+          "literal-policy",
+          "UNCLASSIFIED",
+          "1:UNEXPECTED"
+        ],
+        [
+          "absent-enforced",
+          "UNCLASSIFIED",
+          "3:PROVISION"
+        ],
+        [
+          "absent-staged",
+          "UNCLASSIFIED",
+          "3:PROVISION"
+        ],
+        [
+          "list-forward",
+          "UNCLASSIFIED",
+          "2:UNEXPECTED"
+        ]
+      ]
+    },
+    {
+      "namespaces": [
+        [
+          "address-list",
+          "UNEXPECTED"
+        ],
+        [
+          "rule-list",
+          "UNEXPECTED"
+        ],
+        [
+          "policy",
+          "UNEXPECTED"
+        ]
+      ],
+      "rows": [
+        [
+          "isolated-address",
+          "UNCLASSIFIED",
+          "1:ERROR"
+        ],
+        [
+          "isolated-rule",
+          "UNCLASSIFIED",
+          "1:ERROR"
+        ],
+        [
+          "literal-policy",
+          "UNCLASSIFIED",
+          "1:ERROR"
+        ],
+        [
+          "absent-enforced",
+          "UNCLASSIFIED",
+          "3:PROVISION"
+        ],
+        [
+          "absent-staged",
+          "UNCLASSIFIED",
+          "3:PROVISION"
+        ],
+        [
+          "list-forward",
+          "UNCLASSIFIED",
+          "1:ERROR"
+        ]
+      ]
+    }
+  ],
+  "evidence": "8b2f8865cce7897f5481ee7e58cc8cd11f8f75802ef7f7cc3b2e283a28c221fa"
+}
