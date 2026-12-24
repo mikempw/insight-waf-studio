@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+import {createHash} from 'node:crypto';
+import {trafficEvidence} from '../public/qualification.mjs';
 import {trafficCoverage} from '../scripts/rc91-traffic-coverage.mjs';
 
 const report=trafficCoverage();
@@ -83,4 +85,57 @@ test('accept either checkout newline convention and refuse edited or swapped tra
  assert.throws(()=>trafficCoverage(f=>raw(f).replace('XXXXXBBBB','BBBBBBBBB')),/Unreviewed traffic receipt test\/rc52-live/);
  assert.throws(()=>trafficCoverage(f=>raw(f.replace('rc51-live','rc52-live'))),/Unreviewed traffic receipt test\/rc51-live/);
  assert.throws(()=>trafficCoverage(f=>raw(f).replace('"proposalVerified": false','"proposalVerified": true')),/Unreviewed traffic receipt/);
+});
+
+test('the read-only Qualification archive is bound to the full audited receipt set',()=>{
+ const prior=globalThis.document;
+ globalThis.document={createElement:tag=>({
+  tag,children:[],setAttribute(k,v){this[k]=v},append(...nodes){this.children.push(...nodes)}
+ })};
+ let panel;
+ try{panel=trafficEvidence()}
+ finally{if(prior===undefined)delete globalThis.document;else globalThis.document=prior}
+ assert.equal(panel.id,'vTraffic');
+ assert.equal(panel['data-traffic-sha256'],createHash('sha256').update(JSON.stringify(report)).digest('hex'));
+ const groups=panel.children.filter(e=>e.tag==='details');
+ const header=panel.children.filter(e=>e.tag!=='details').map(e=>e.textContent).join(' ');
+ const {outcomes:o}=report.totals;
+ assert.ok(header.includes(report.totals.records+' lab records'));
+ assert.ok(header.includes(report.totals.receipts+' files'));
+ assert.ok(header.includes(o.observed+' expected outcomes, '+o.recoveredFailure+' recoveries after faults, '+
+  o.failed+' failure, '+o.diagnostic+' diagnostic run, '+o.interrupted+' interruption and '+o.held+' quarantine'));
+ assert.match(header,/MCPD checks configuration.*separate lab probes measured traffic through TMM/);
+ assert.match(header,/cannot verify your draft, rollback or deployment/);
+ assert.deepEqual(groups.map(g=>g['data-traffic-source']).sort(),report.sources.map(s=>s.file).sort());
+ const observations={};
+ for(const group of groups){
+  const name=group['data-traffic-source'];
+  const {build}=report.sources.find(r=>r.file===name);
+  const count=report.records.filter(r=>r.source===name).length;
+  const version=build?'TMOS '+build.replace('/',' build '):'Build absent from this file';
+  assert.ok(group.children.every(e=>['summary','p','small'].includes(e.tag)));
+  assert.equal(group.children.at(-1).textContent,name+' · '+count+(count===1?' record':' records')+' · '+version);
+  observations[name.slice(5,-5)]=group.children.map(n=>n.textContent).join(' ');
+ }
+ const samples=observations;
+ assert.ok(samples['rc29-traffic'].includes('all '+at('rc29-traffic','runs.0').outage[1]+' requests reached origin B'));
+ for(const key of ['fast','source']){
+  assert.ok(samples['rc30-ltm-traffic'].includes(at('rc30-ltm-traffic',key).requests+' requests'));
+ }
+ assert.ok(samples['rc32-traffic'].includes('IPv6 recovery failed at '+at('rc32-traffic','ipv6Initial').failedAtSeconds+' seconds'));
+ const dns=at('rc30-combined-traffic','combined');
+ assert.ok(samples['rc30-combined-traffic'].includes(dns.dnsAnswers+' A answers'));
+ assert.ok(samples['rc30-combined-traffic'].includes(dns.httpsRequests+' HTTPS requests'));
+ assert.match(samples['rc30-combined-traffic'],/did not check certificate trust/);
+ assert.match(samples['rc41-sites'],/8 answers for the primary site, 8 for the alternate/);
+ assert.match(samples['rc30-asm-traffic'],/ASM blocked QATEST.*block page returned HTTP 200/);
+ assert.match(samples['rc30-firewall-traffic'],/blocked all 3.*2 HTTP requests per source/);
+ assert.match(samples['rc42-enforcement'],/3 while staged, none while enforced and 3 after removal/);
+ const errors=at('rc49-traffic','1').rounds.CHANGED.reduce((n,r)=>n+r.X,0);
+ assert.ok(samples['rc49-traffic'].includes(errors+' HTTP 503 responses'));
+ assert.match(samples['rc50-live'],/healthy canary also reverted.*only baseline and restored probes/);
+ assert.match(samples['rc51-live'],/cannot demonstrate established session continuity/);
+ const {X,B}=at('rc52-live','ha').duringPause;
+ assert.ok(samples['rc52-live'].includes(X+' of '+(X+B)+' requests failed and '+B+' reached B'));
+ assert.match(samples['rc52-live'],/briefly reported active.*ended in quarantine/);
 });

@@ -148,3 +148,66 @@ test('renamed services and controls reach the packaged verifier with distinct in
  }
  assert.equal(seen.size,128);
 });
+
+test('every selectable service reference fault has a matching one-link repair',()=>{
+ const cases=selectCases('rc88-full-asm-links');
+ for(const {module,text} of cases){
+  const [label,key]=module.split('/');
+  const selected=selection(label);
+  for(const profile of ['asm,ltm','apm,ltm']){
+   const options={...selected,profile};
+   const link=key==='forward'?null:key;
+   const draft=buildService({...options,missing:!!link,link});
+   assert.equal(draft.proposal,text);
+   assert.equal(draft.target,link);
+   assert.equal(draft.baseline,modeledBaseline(profile));
+   assert.equal(draft.nativeVerified,false);
+   if(!link)continue;
+   for(const prefix of ['st91','west-1','gap']){
+    const edited=buildService({...options,missing:true,link,prefix});
+    const [gap,original]=edited.remedy.match(/\/Common\/[\w-]+/g);
+    assert.equal(gap,'/Common/'+prefix+'_gap');
+    assert.equal(edited.proposal.split(gap).length,2);
+    assert.equal(edited.proposal.replace(gap,original),buildService({...options,prefix}).proposal);
+    assert.equal(edited.customized,prefix!=='st91');
+   }
+  }
+ }
+});
+
+test('all linked profile comparisons reproduce the frozen declarations and preserve other settings',()=>{
+ const cases=selectCases('rc88-full-asm-contexts').filter(r=>r.module.startsWith('ltm+tls'));
+ assert.equal(cases.length,224);
+ for(const {module,text} of cases){
+  const [label,context]=module.split('/');
+  for(const profile of ['asm,ltm','apm,ltm']){
+   const options={...selection(label),profile,context};
+   const draft=buildService(options);
+   assert.equal(draft.proposal,text);
+   assert.equal(draft.label,module);
+   assert.equal(draft.customized,false);
+   assert.equal(draft.baseline,modeledBaseline(profile));
+   assert.equal(draft.deploymentEnabled,false);
+   assert.equal(draft.nativeVerified,false);
+   assert.equal(draft.rollbackVerified,false);
+   assert.equal(buildService({...options,prefix:'customer'}).proposal,text.replaceAll('/Common/ctx91_','/Common/customer_'));
+   const target=['forward','web-http'].includes(context)?null:context;
+   assert.equal(draft.target,target);
+   assert.equal(!!draft.remedy,!!target);
+   if(target){
+    const fixed=target==='web-no-http'?'web-http':'forward';
+    const restored=target==='web-no-http'?text.replace('/Common/tcp { }','/Common/tcp { } /Common/http { }'):
+     text.replace('/Common/'+context.split('-')[0]+' { context '+context.split('-')[1]+' }',
+      '/Common/'+context.split('-')[0]+' { }');
+    assert.equal(restored,buildService({...options,context:fixed}).proposal);
+   }
+  }
+ }
+});
+
+test('cannot mix comparison modes or select unavailable dependencies',()=>{
+ for(const input of [{link:'vlan'},{link:'vlan',missing:true},{link:'constructor',missing:true},
+  {link:'dns-pool',missing:true},{link:['monitor'],missing:true},{context:'udp-serverside'},
+  {context:'web-http',transport:'tcp'},{context:'forward',missing:true},{context:undefined},
+  {context:'web-no-http',missing:true,link:'monitor'}])assert.throws(()=>buildService(input));
+});

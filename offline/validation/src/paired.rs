@@ -172,7 +172,15 @@ fn access_service(tx: &Value, change: &str) -> Option<Value> {
             let (before, after) = line.split_once(&needle)?;
             if !before.contains(" profiles { ")
                 || !before.ends_with(" { context serverside }")
-                || !after.starts_with(" } persist { ")
+                // The same access profile can be the last attachment on a
+                // Web Security service without cookie persistence. Keep the
+                // HTTP requirement and recheck both full components below.
+                || !(after.starts_with(" } persist { ")
+                    || (before.contains(" /Common/websecurity { }")
+                        && (before.contains(" /Common/http { }")
+                            || before.contains(" /Common/http { context all }"))
+                        && (after.starts_with(" } policies { ")
+                            || after.starts_with(" } source-address-translation { "))))
                 || change.matches(&needle).count() != 1
             {
                 return None;

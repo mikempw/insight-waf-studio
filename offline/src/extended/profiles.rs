@@ -180,8 +180,8 @@ impl Scan<'_, '_> {
             };
             let mut names = [Set::new(), Set::new()];
             let mut tcp_sides = [0u32; 2];
+            let mut http_sides = [0u32; 2];
             let mut http2 = false;
-            let mut http = false;
             for (token, body) in pairs(list(o, "profiles")) {
                 let name = token.word;
                 if !absolute(name) {
@@ -204,9 +204,12 @@ impl Scan<'_, '_> {
                         || self
                             .state
                             .contains_key(&format!("ltm profile http2 {name}")));
-                http |= context != "clientside"
-                    && (name == "/Common/http"
-                        || self.state.contains_key(&format!("ltm profile http {name}")));
+                if name == "/Common/http"
+                    || self.state.contains_key(&format!("ltm profile http {name}"))
+                {
+                    http_sides[0] += u32::from(context != "serverside");
+                    http_sides[1] += u32::from(context != "clientside");
+                }
                 for (side, kind) in [CLIENT, SERVER].into_iter().enumerate() {
                     let profile = format!("{kind} {name}");
                     if self.state.contains_key(&profile) || builtin(kind, name) {
@@ -217,6 +220,7 @@ impl Scan<'_, '_> {
                     }
                 }
             }
+            let http = http_sides[1] > 0;
             if self.release == Some([17, 5, 1, 6]) {
                 let attached = |name: &str| pairs(list(o, "profiles")).any(|(t, _)| t.word == name);
                 // Validate the resulting listener, including inherited fields in
@@ -234,11 +238,35 @@ impl Scan<'_, '_> {
                     self.emit(i, "profiles", "UDP_HTTP_PROFILE",
                         "The standard HTTP profile conflicts with this UDP listener. Use TCP for HTTP or remove the HTTP dependency.", true);
                 }
-                if proto == Some("tcp") && attached("/Common/websecurity")
-                    && attached("/Common/tcp") && pairs(list(o, "profiles")).count() == 2
-                {
-                    self.emit(i, "profiles", "WEBSECURITY_HTTP_PROFILE",
-                        "Web security with TCP alone needs HTTP processing. Add a compatible HTTP profile.", true);
+                if proto == Some("tcp") {
+                    // Evaluate both sides of the resulting attachment set. A
+                    // second, differently named profile can cover the peer.
+                    // Only the stock one-sided cases were rejected on the VEs.
+                    let one_side = |s: [u32; 2]| matches!(s, [1, 0] | [0, 1]);
+                    if one_side(tcp_sides) {
+                        self.emit(i, "profiles", "TCP_CONTEXT_INCOMPLETE",
+                            "TCP covers only one side. Use context all or configure a matching TCP profile on the other side.",
+                            attached("/Common/tcp"));
+                    }
+                    // An HTTP/2 gateway can intentionally use HTTP on the
+                    // server side only. Keep its separate compatibility checks.
+                    if one_side(http_sides) && !http2 && !attached("/Common/http2") {
+                        self.emit(i, "profiles", "HTTP_CONTEXT_INCOMPLETE",
+                            "HTTP covers only one side. Use context all or configure a matching HTTP profile on the other side.",
+                            attached("/Common/http"));
+                    }
+                    if attached("/Common/websecurity") && http_sides == [0, 0] {
+                        // Preserve more specific existing dependency holds.
+                        let held = self.out.evidence.get(key).is_some_and(|e| {
+                            ["ASM_HTTP_REQUIRED", "ACCESS_HTTP_REQUIRED", "COOKIE_HTTP"]
+                                .iter().any(|code| e.causes.contains(*code))
+                        });
+                        let original_pair = attached("/Common/tcp") && pairs(list(o, "profiles")).count() == 2;
+                        if original_pair || !held {
+                            self.emit(i, "profiles", "WEBSECURITY_HTTP_PROFILE",
+                                "Web Security requires HTTP processing. Attach a compatible HTTP profile alongside Web Security.", true);
+                        }
+                    }
                 }
                 if proto == Some("udp") && attached("/Common/udp") && attached("/Common/serverssl")
                     && !attached("/Common/tcp") && !attached("/Common/http")

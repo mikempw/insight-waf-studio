@@ -1,0 +1,65 @@
+// Compare only fixed lab examples. Do not patch or infer names from a customer draft.
+import {buildService,serviceLinks} from './rc91-service-builder.mjs';
+import {modeledBaseline} from './merge-generator.mjs';
+import {matrixLookup} from './rc88-full-lookup.mjs';
+
+const profiles=['asm,ltm','apm,ltm'];
+async function digest(text){
+ const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(text));
+ return Array.from(new Uint8Array(bytes),b=>b.toString(16).padStart(2,'0')).join('');
+}
+let examples;
+function corrections(){
+ const table=new Map();
+ for(let mask=0;mask<32;mask++){
+  const options=Object.fromEntries(['asm','apm','afm','dns','net'].map((k,i)=>[k,!!(mask&(1<<i))]));
+  const normal=buildService(options);
+  for(const link of serviceLinks(options)){
+   const draft=buildService({...options,link,missing:true});
+   table.set(draft.proposal,[draft.remedy,normal.proposal]);
+  }
+  for(const context of ['web-no-http','tcp-clientside','tcp-serverside','http-clientside','http-serverside']){
+   const draft=buildService({...options,context});
+   const fixed=buildService({...options,context:context==='web-no-http'?'web-http':'forward'});
+   table.set(draft.proposal,[draft.remedy,fixed.proposal]);
+   if(context==='web-no-http'&&options.apm){
+    const all=text=>text.replace(/\/Common\/(tcp|http) \{ \}/g,'/Common/$1 { context all }');
+    table.set(all(draft.proposal),[draft.remedy,all(fixed.proposal)]);
+   }
+  }
+ }
+ if(table.size!==384)throw Error('Unexpected service comparison count.');
+ return table;
+}
+// Minimal listener controls use explicit context all. Both hashes must
+// still resolve to the exact paired observations before anything is shown.
+function minimalComparison(text){
+ if(!text.startsWith('ltm virtual /Common/ctx91_listener ')||text.split('\n').length!==2)return null;
+ const side=/\/Common\/(tcp|http) \{ context (?:clientside|serverside) \}/;
+ if(side.test(text))return ['Apply the one-sided profile to both sides.',text.replace(side,'/Common/$1 { context all }')];
+ if(!text.includes('/Common/websecurity { }')||text.includes('/Common/http '))return null;
+ const at=text.includes(' /Common/tcp { }')?' /Common/tcp { }':' profiles {';
+ return ['Restore the HTTP profile without changing TLS.',text.replace(at,at+' /Common/http { }')];
+}
+export async function serviceComparison(base,proposal,profile){
+ try{
+  if(typeof proposal!=='string'||proposal.length>4096||!profiles.includes(profile)||
+     base!==modeledBaseline(profile))return null;
+  examples??=corrections();
+  const pair=examples.get(proposal)??minimalComparison(proposal);
+  if(!pair)return null;
+  const [advice,text]=pair;
+  const [original,sha256]=await Promise.all([digest(proposal),digest(text)]);
+  let strict;
+  for(const modules of profiles){
+   const scope={modules,version:'17.5.1.6',build:'0.0.25',baselineSha256:await digest(modeledBaseline(modules))};
+   const rejected=matrixLookup({...scope,proposalSha256:original});
+   const accepted=matrixLookup({...scope,proposalSha256:sha256});
+   if(!rejected?.exact||!accepted?.exact||rejected.native!=='MCPD_REJECTED'||
+      accepted.native!=='ACCEPTED'||!['PASS','REVIEW'].includes(accepted.strict)||
+      rejected.eligible||accepted.eligible||rejected.template||accepted.template)return null;
+   if(modules===profile)strict=accepted.strict;
+  }
+  return Object.freeze({advice,text,sha256,strict,eligible:false,deploymentEnabled:false,rollbackVerified:false});
+ }catch{return null}
+}

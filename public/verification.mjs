@@ -366,6 +366,11 @@ export function verification({$,work,api,secured,host,download}){
         item(review.title,review.action);
         if(review.correction)showAlternative(review.correction);
       }
+      if(r.recordedMerge.serviceAlternative){
+        const alternative=r.recordedMerge.serviceAlternative;
+        item('Service correction',alternative.advice+' Both lab VEs accepted the alternative for configuration validation only.');
+        showAlternative(alternative);
+      }
       const peers=r.recordedMerge.comparison?.otherFindings;
       if(peers)item('Similar lab findings',
         'The VE rejected '+peers.rejected+' of '+peers.total+' other declarations with the same offline findings and lab profile.'+
@@ -470,6 +475,14 @@ export function verification({$,work,api,secured,host,download}){
         if(labProfile){
           const {recordedMerge}=await import('./merge-generator.mjs');
           evidence=await recordedMerge(baseline,proposal,labProfile,'17.5.1.6',tx);
+          if(evidence?.match&&evidence.blocked&&evidence.record.native==='MCPD_REJECTED'&&
+             !evidence.comparison?.review?.correction){
+            try{
+              const {serviceComparison}=await import('./rc91-service-comparison.mjs');
+              const alternative=await serviceComparison(baseline,proposal,labProfile);
+              if(alternative)evidence.serviceAlternative=alternative;
+            }catch{/* A missing comparison cannot change the original rejection. */}
+          }
           if(evidence?.match&&evidence.blocked&&evidence.comparison.reason==='STRICT_REVIEW'&&
              tx.findings.some(f=>f.code==='FIRST_USE_RESIDUE')){
             try{
