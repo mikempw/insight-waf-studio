@@ -105,6 +105,7 @@ export function verification({$,work,api,secured,host,download}){
     $('vTripleDrafts').inert=value;
     $('vStackDrafts').inert=value;
     $('vSelectionDrafts').inert=value;
+    $('vTierDrafts').inert=value;
     $('vRemedyDrafts').inert=value;
     for(const id of ['vInspect','vUseLab','vLabProfile','vExample','vTryExample','vTryFix','vGenerate','vKind','vPrefix','vFirst','vSecond','vVip','vFile','vBatch','vMergeFile','vMerge','vFormat','vSample','vRecorded','vLtmTrial','vRun','vClear','verifyClose','vReturn'])$(id).disabled=value;
     $('vIP').disabled=value;format();
@@ -240,7 +241,7 @@ export function verification({$,work,api,secured,host,download}){
         const {mountFlow}=await import('./rc91-flow.mjs');
         if(!current()){mounted=false;return}
         panel.replaceChildren(title);
-        mountFlow(panel,{draft,original:review.tx,current,
+        await mountFlow(panel,{draft,original:review.tx,current,
           inspectFlow:flow=>inspect(1,draft.baseline,draft.proposal,draft.profile?'17.5.1.6':'',flow)});
       }catch{
         mounted=false;
@@ -397,7 +398,7 @@ export function verification({$,work,api,secured,host,download}){
       }
       if(r.recordedMerge.serviceAlternative){
         const alternative=r.recordedMerge.serviceAlternative;
-        item('Service correction',alternative.advice+' Both lab VEs accepted the alternative for configuration validation only.');
+        item(r.recordedMerge.record.native==='ACCEPTED'?'Capacity comparison':'Service correction',alternative.advice+' Both lab VEs accepted the alternative for configuration validation only.');
         showAlternative(alternative);
       }
       const peers=r.recordedMerge.comparison?.otherFindings;
@@ -504,13 +505,16 @@ export function verification({$,work,api,secured,host,download}){
         if(labProfile){
           const {recordedMerge}=await import('./merge-generator.mjs');
           evidence=await recordedMerge(baseline,proposal,labProfile,'17.5.1.6',tx);
-          if(evidence?.match&&evidence.blocked&&['MCPD_REJECTED','SYNTAX_REJECTED'].includes(evidence.record.native)&&
+          const capacity=evidence?.match&&evidence.record.native==='ACCEPTED'&&
+            (tx.findings.some(f=>f.code==='POOL_PRIORITY_CAPACITY')||
+             tx.change_report.factors.some(f=>f.code==='NO_BACKEND'));
+          if(capacity||evidence?.match&&evidence.blocked&&['MCPD_REJECTED','SYNTAX_REJECTED','INPUT_REJECTED'].includes(evidence.record.native)&&
              !evidence.comparison?.review?.correction){
             try{
-              const {serviceComparison}=await import('./rc91-service-comparison.mjs');
-              const alternative=await serviceComparison(baseline,proposal,labProfile);
+              const {serviceComparison,capacityComparison}=await import('./rc91-service-comparison.mjs');
+              const alternative=await (capacity?capacityComparison:serviceComparison)(baseline,proposal,labProfile);
               if(alternative)evidence.serviceAlternative=alternative;
-            }catch{/* A missing comparison cannot change the original rejection. */}
+            }catch{/* A missing comparison cannot change the original decision. */}
           }
           if(evidence?.match&&evidence.blocked&&evidence.comparison.reason==='STRICT_REVIEW'&&
              tx.findings.some(f=>f.code==='FIRST_USE_RESIDUE')){
@@ -815,6 +819,7 @@ export function verification({$,work,api,secured,host,download}){
   attachBuilder('Triple',async()=>(await import('./rc91-triple-builder.mjs')).mountTripleBuilder,'three-module');
   attachBuilder('Pair',async()=>(await import('./rc91-pair-builder.mjs')).mountPairBuilder,'two-module');
   attachBuilder('Stack',async()=>(await import('./rc91-service-builder.mjs')).mountServiceBuilder,'HTTPS service');
+  attachBuilder('Tier',async()=>(await import('./rc91-priority-builder.mjs')).mountTierBuilder,'pool availability');
   attachBuilder('Selection',async()=>(await import('./rc91-selection-builder.mjs')).mountSelectionBuilder,'listener selection');
   $('vLabBaseline').ontoggle=async()=>{
     if(!$('vLabBaseline').open||$('vLabProfile').options.length)return;

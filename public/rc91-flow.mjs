@@ -48,6 +48,59 @@ async function matches(draft,original,tx,request){
  });
 }
 
+// Treat partial inventories and contradictory worker output as unknown. The
+// Rust model owns priority activation, independent of the merge verdict.
+function priorityKnown({priority:p,members,member_count}){
+ if(!p||p.native_verified!==false||!['MODELED','DISABLED'].includes(p.status)||
+    members.length!==member_count||!Array.isArray(p.active_members)||
+    p.active_count!==p.active_members.length)return false;
+ const active=new Set(p.active_members);
+ const ranked=p.status==='MODELED';
+ if(active.size!==p.active_count||new Set(members.map(m=>m.member)).size!==member_count||
+    members.filter(m=>m.priority_active).length!==p.active_count)return false;
+ if(ranked){
+  if(!Number.isInteger(p.min_active_members)||p.min_active_members<1||!Array.isArray(p.active_groups)||
+     p.threshold_met!==(p.active_count>=p.min_active_members)||
+     p.active_groups.some(g=>!members.some(m=>m.priority_group===g&&m.priority_active)))return false;
+ }else if(p.min_active_members!==0||p.threshold_met!==null||p.active_groups!==null)return false;
+ const groups=new Set(p.active_groups??[]);
+ return members.every(m=>typeof m.admin_disabled==='boolean'&&Number.isInteger(m.priority_group)&&
+  m.priority_group>=0&&m.priority_active===active.has(m.member)&&
+  m.priority_active===(!m.admin_disabled&&(!ranked||groups.has(m.priority_group))));
+}
+function poolMembers(box,trace){
+ const {members,priority:p,member_count:count}=trace;
+ const known=priorityKnown(trace);
+ box.append(el('strong','Configured members · '+count));
+ if(known){
+  const ranked=p.status==='MODELED';
+  box.append(el('p',ranked?'Minimum active members · '+p.min_active_members:'Priority group activation is off'));
+  const groups=ranked&&p.active_groups.length?' · '+(p.active_groups.length===1?'group ':'groups ')+p.active_groups.join(', '):'';
+  box.append(el('p',p.active_count+' eligible if healthy'+groups));
+  if(p.threshold_met===false&&!trace.warnings.length)
+   box.append(el('p','Available members cannot meet min-active-members even with all priority groups active.'));
+ }else{
+  box.append(el('p','Priority eligibility unknown. '+(p?.status==='UNKNOWN'&&p.reason||
+   'Check the complete pool and member configuration.')));
+ }
+ let list=el('ul');
+ list.className='flowMembers';
+ box.append(list);
+ for(const [i,m] of members.entries()){
+  if(i===5){
+   const more=el('details');
+   list=el('ul');list.className='flowMembers';
+   more.append(el('summary','Show remaining members · '+(members.length-5)),list);
+   box.append(more);
+  }
+  const host=m.address?.includes(':')?'['+m.address+']':m.address;
+  const label=m.admin_disabled===true?'Disabled':!known?'Unknown':m.priority_active?'Eligible if healthy':'Standby';
+  const group=Number.isInteger(m.priority_group)?' · group '+m.priority_group:'';
+  const row=el('li');
+  row.append(el('b',label),el('span',m.member+group),el('span',host?host+':'+m.port:'Address unresolved'));
+  list.append(row);
+ }
+}
 function path(id,title,trace){
  const box=el('section');
  box.id=id;
@@ -56,7 +109,7 @@ function path(id,title,trace){
   box.append(el('p','The merge failed. Correct the configuration before tracing the proposed path.'));
   return box;
  }
- const {outcome,virtual,pool,members,match}=trace;
+ const {outcome,virtual,pool,match}=trace;
  if(!Object.hasOwn(outcomes,outcome))throw Error();
  box.append(el('p',outcomes[outcome]));
  if(virtual)box.append(el('p','Virtual server · '+virtual));
@@ -68,20 +121,25 @@ function path(id,title,trace){
  }
  if(trace.policy)box.append(el('p','Policy · '+trace.policy+(trace.rule?' · '+trace.rule:'')));
  if(pool)box.append(el('p',(outcome==='UNRESOLVED_POOL'?'Missing pool':'Pool')+' · '+pool));
- if(members.length){
-  const list=el('ul');
-  for(const m of members.slice(0,5)){
-   const host=m.address?.includes(':')?'['+m.address+']':m.address;
-   list.append(el('li',m.member+' · '+(host?host+':'+m.port:'address unresolved')+(m.admin_disabled?' · disabled':'')));
-  }
-  box.append(el('p','Configured members · '+trace.member_count),list);
-  if(trace.member_count>5)box.append(el('p','Only the first five are shown.'));
+ if(Number.isSafeInteger(trace.member_count))poolMembers(box,trace);
+ for(const warning of trace.warnings){
+  if(trace.priority?.status==='UNKNOWN'&&trace.priority.reason===warning)continue;
+  box.append(el('p',warning));
  }
- for(const warning of trace.warnings)box.append(el('p',warning));
  return box;
 }
 
-export function mountFlow(panel,{draft,original,current,inspectFlow}){
+export async function mountFlow(panel,{draft,original,current,inspectFlow}){
+ // Only a byte-identical, single-listener example can change the sample
+ // endpoint. Never infer defaults from a customer's object naming scheme.
+ let tier=false;
+ if(draft.proposal.includes('/Common/tier91_vip ')&&draft.proposal.match(/^ltm virtual /gm)?.length===1){
+  try{
+   const {tierDraftForText}=await import('./rc91-priority-builder.mjs');
+   tier=!!tierDraftForText(draft.proposal);
+  }catch{/* A missing example catalog leaves the ordinary sample endpoint. */}
+  if(!current())return;
+ }
  const fields=el('div'),optional=el('div'),protocol=el('select');
  fields.className='flowFields';
  optional.className='flowFields flowOptional';
@@ -94,8 +152,8 @@ export function mountFlow(panel,{draft,original,current,inspectFlow}){
   return node;
  }
  const source=field(fields,'Source','Source IP','192.0.2.25');
- const destination=field(fields,'Destination','Destination IP','198.51.100.91');
- const port=field(fields,'Port','Destination port','443');
+ const destination=field(fields,'Destination','Destination IP',tier?'198.51.100.95':'198.51.100.91');
+ const port=field(fields,'Port','Destination port',tier?'80':'443');
  port.inputMode='numeric';
  for(const name of ['tcp','udp','sctp'])protocol.add(new Option(name.toUpperCase(),name));
  field(fields,'Protocol','Protocol','tcp',protocol);
