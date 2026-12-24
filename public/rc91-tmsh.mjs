@@ -26,6 +26,99 @@ export function serviceDraft(text){
   batch.some(line=>line.startsWith('create ltm pool '))&&batch.some(line=>line.startsWith('create ltm virtual '));
 }
 const risks=new Set(['POOL_PRIORITY_CAPACITY','MONITOR_ZERO','MONITOR_TIMING','RATE_MASK_SCOPE']);
+const command=/^(create|modify|delete) ((ltm (?:monitor https|pool|node|virtual|profile (?:client|server)-ssl)|net (?:vlan|self|route-domain|route)) \/Common\/[\w.-]+)(?: ([a-zA-Z0-9._:/{} -]{1,1024}))?$/;
+function commands(text){
+ if(typeof text!=='string'||!text||text.length>32768)return null;
+ const lines=text.replaceAll('\r\n','\n').replace(/\n$/,'').split('\n');
+ if(lines.length>64)return null;
+ const batch=[];
+ for(const line of lines){
+  const match=command.exec(line);
+  if(!match)return null;
+  const [,action,object,kind,fields]=match;
+  if(action==='delete'&&fields!==undefined)return null;
+  batch.push({action,object,kind,fields});
+ }
+ return batch;
+}
+
+// Do not invent existing nodes, VLANs or custom TLS profiles when replaying
+// a service from scratch. Dependencies and field support remain Rust checks.
+export function tmshDraft(text){
+ const batch=commands(text);
+ if(!batch)return false;
+ // Preserve the existing single-object wizard path for simple LTM edits.
+ if(batch.length===1&&!/^(net |ltm profile )/.test(batch[0].kind))return false;
+ const created=new Set();
+ for(const {action,object} of batch){
+  if(action==='create'){
+   if(created.has(object))return false;
+   created.add(object);
+  }else if(!created.has(object))return false;
+  else if(action==='delete')created.delete(object);
+ }
+ return true;
+}
+
+// The strict engine reports these lifecycle conflicts even if the final
+// object graph is empty. Require both the staged pair and its own finding.
+function rejectedPair(batch,f){
+ if(f.source!=='candidate')return false;
+ const index=batch.findIndex(c=>c.object===f.object&&c.action==='create');
+ if(index<0||!batch.slice(index+1).some(c=>c.object===f.object&&c.action==='delete'))return false;
+ const {kind,fields=''}=batch[index];
+ if(f.code==='HTTPS_MONITOR_BATCH_RECOVERY')
+  return kind==='ltm monitor https'&&f.level==='FAIL'&&f.f5_reference?.message_id==='01020036';
+ if(f.level!=='REVIEW')return false;
+ if(f.code==='VLAN_BATCH_RECOVERY')return kind==='net vlan'&&/(?:^| )tag \d+(?: |$)/.test(fields);
+ return f.code==='CLIENT_SSL_BATCH_RECOVERY'&&kind==='ltm profile client-ssl'&&
+  !fields.includes('defaults-from')&&/(?:^| )cert /.test(fields)&&/(?:^| )key /.test(fields);
+}
+// A later delete or modify can hide a missing reference from the final-state
+// graph. In that case, forecast only the reference forms the lab exercised.
+// Unknown here does not mean MCPD rejected the intermediate state.
+function transientReferencesKnown(batch){
+ const last=new Map(batch.map(({object},i)=>[object,i]));
+ const created=new Set();
+ for(const [i,{kind,object,action,fields=''}] of batch.entries()){
+  if(action==='delete'){created.delete(object);continue}
+  if(last.get(object)>i){
+   const tokens=fields.split(' ');
+   if(kind==='ltm profile client-ssl'||kind==='ltm profile server-ssl'){
+    const parent=kind.endsWith('client-ssl')?'/Common/clientssl':'/Common/serverssl';
+    if(fields!=='defaults-from '+parent&&
+       fields!=='defaults-from '+parent+' cert /Common/default.crt key /Common/default.key')return false;
+   }
+   if(kind==='net self'){
+    const vlan=tokens.indexOf('vlan');
+    if(vlan<0||!created.has('net vlan '+tokens[vlan+1]))return false;
+   }
+   if(kind==='ltm pool'){
+    const monitor=tokens.indexOf('monitor'),name=tokens[monitor+1];
+    if(monitor>=0&&!['/Common/tcp','/Common/http','/Common/https'].includes(name)&&
+       !created.has('ltm monitor https '+name))return false;
+    for(const word of tokens){
+     if(!word.includes(':'))continue;
+     const member=/^(\/Common\/[\w.-]+):\d+$/.exec(word);
+     if(!member||!created.has('ltm node '+member[1]))return false;
+    }
+   }
+   if(kind==='ltm virtual'){
+    const pool=tokens.indexOf('pool');
+    if(pool>=0&&!created.has('ltm pool '+tokens[pool+1]))return false;
+    for(const [j,word] of tokens.entries()){
+     if(!word.startsWith('/Common/')||['destination','pool'].includes(tokens[j-1]))continue;
+     if(tokens[j+1]==='{'){
+      if(!['/Common/tcp','/Common/http','/Common/clientssl','/Common/serverssl','/Common/cookie'].includes(word)&&
+         !created.has('ltm profile client-ssl '+word)&&!created.has('ltm profile server-ssl '+word))return false;
+     }else if(!created.has('net vlan '+word))return false;
+    }
+   }
+  }
+  if(action==='create')created.add(object);
+ }
+ return true;
+}
 async function sha(text){
  const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(text));
  return Array.from(new Uint8Array(bytes),n=>n.toString(16).padStart(2,'0')).join('');
@@ -33,15 +126,13 @@ async function sha(text){
 
 // Predict from the strict Rust/WASM report alone. No result lookup or input
 // substitution. Only the separately displayed record can claim VE acceptance.
-export async function ltmForecast(tx,base,text){
+export async function tmshForecast(tx,base,text){
  try{
-  const r=tx.change_report,c=tx.coverage;
-  if(typeof base!=='string'||typeof text!=='string'||!base||!text||text.length>32768||
-    !text.replaceAll('\r\n','\n').replace(/\n$/,'').split('\n').every(line=>
-     /^(?:create|modify|delete) ltm (?:monitor https|pool|node|virtual) \/Common\/[\w.-]+(?: [a-zA-Z0-9._:/{} -]{1,1024})?$/.test(line))||
+  const r=tx.change_report,c=tx.coverage,batch=commands(text);
+  if(typeof base!=='string'||!base.trim()||!batch||
     tx.mode!=='transaction'||tx.strict!==true||tx.native_verified!==false||tx.error||
     tx.target_version!=='17.5.1.6'||tx.cancelled!==false||tx.applied!==false||
-    tx.staged_count!==text.replace(/\n$/,'').split('\n').length||tx.steps.length!==tx.staged_count||
+    tx.steps.length!==batch.length||tx.network_objects!==0||
     r.schema!=='bigip-offline/change-review-v1'||r.target!==tx.target_version||
     r.mode!==tx.mode||r.strict!==true||r.forward_status!==tx.forward_status||r.status!==tx.status||
     tx.finding_count!==tx.findings.length||r.finding_count!==tx.finding_count||
@@ -49,15 +140,26 @@ export async function ltmForecast(tx,base,text){
     c.gap_count!==c.gaps.length||c.gap_count!==r.coverage_gaps||
     r.sha256.network!==null||(r.sha256.rollback!==null&&!await boundRecovery(tx,base,text))||
     r.sha256.proposal!==await sha(text)||r.sha256.baseline!==await sha(base))return 'UNKNOWN';
-  if(tx.forward_status==='FAIL'&&tx.findings.some(f=>f.code==='HTTPS_MONITOR_BATCH_RECOVERY'&&
-    f.source==='candidate'&&f.level==='FAIL'&&f.f5_reference?.message_id==='01020036'))return 'REJECTION_RISK';
+  const matches=(s,i)=>s.step===i+1&&s.line===i+1&&s.object===batch[i].object&&s.action===batch[i].action;
+  // A reserved VLAN name fails while staging. Subsequent steps are skipped.
+  if(tx.status==='FAIL'&&tx.forward_status==='FAIL'&&tx.findings.some(f=>{
+   const i=f.line-1,s=tx.steps[i];
+   return f.code==='TRANSACTION'&&f.source==='candidate'&&f.level==='FAIL'&&
+    f.object==='net vlan /Common/vlan'&&f.message.startsWith('MCPD 01070088 ')&&
+    s?.status==='FAILED'&&s.action==='create'&&s.object===f.object&&matches(s,i)&&
+    tx.staged_count===i&&tx.steps.every((step,j)=>j<i?step.status==='STAGED'&&matches(step,j):j===i||step.status==='SKIPPED');
+  }))return 'REJECTION_RISK';
+  if(tx.staged_count!==batch.length||!tx.steps.every((s,i)=>s.status==='STAGED'&&matches(s,i)))return 'UNKNOWN';
+  if(['FAIL','REVIEW'].includes(tx.forward_status)&&tx.findings.some(f=>rejectedPair(batch,f)))return 'REJECTION_RISK';
   if(!['PASS','REVIEW'].includes(tx.forward_status)||tx.status!==tx.forward_status)return 'UNKNOWN';
   const warning=f=>f.level==='REVIEW'&&f.source==='candidate'&&risks.has(f.code);
   if(!tx.findings.every(f=>warning(f)||(f.source==='rollback'&&f.level==='REVIEW'&&f.code==='ROLLBACK_REQUIRED'))||
     !c.gaps.every(g=>g.indexed_only===false&&g.codes.length&&g.codes.every(code=>
      tx.findings.some(f=>warning(f)&&f.code===code&&f.object===g.object))))return 'UNKNOWN';
   if(tx.forward_status==='REVIEW'&&!tx.findings.some(warning))return 'UNKNOWN';
-  if(tx.forward_status==='PASS'&&(tx.finding_count||c.gap_count))return 'UNKNOWN';
-  return 'ACCEPTANCE_POSSIBLE';
+  if(tx.forward_status==='PASS'&&(tx.finding_count||c.gap_count||c.clear!==c.in_scope||
+    (r.sha256.rollback===null&&(r.decision!=='NO_CHANGE'||r.net_changes!==0||tx.changes.length))))return 'UNKNOWN';
+  return transientReferencesKnown(batch)?'ACCEPTANCE_POSSIBLE':'UNKNOWN';
  }catch{return 'UNKNOWN'}
 }
+export {tmshForecast as ltmForecast};

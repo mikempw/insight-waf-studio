@@ -658,3 +658,10 @@ dialog::backdrop{background:#06193299;backdrop-filter:blur(3px)}
 #vReviewCatalog pre,#vItems details pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:18rem;overflow:auto;padding:12px;background:#f2f6fa}
 #vItems details{margin:12px 0}
 #vItems summary{cursor:pointer;font-weight:600}
+
+#verifyDialog .stackOptions{min-inline-size:0;border:1px solid var(--line);border-radius:8px;padding:12px 16px}
+#verifyDialog .stackOptions legend{padding:0 6px;font-weight:600}
+#verifyDialog .stackChoices,#verifyDialog .stackSettings{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,165px),1fr));gap:6px 16px}
+#verifyDialog label.stackToggle{display:flex;align-items:center;gap:8px;margin:6px 0;cursor:pointer}
+#verifyDialog label.stackToggle input[type=checkbox]{width:auto;min-width:1em;margin:0;accent-color:var(--teal)}
+#verifyDialog #vStackDrafts,#verifyDialog #vPairDrafts{padding:0 16px 16px;border-left:3px solid var(--teal)}
