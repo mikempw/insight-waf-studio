@@ -1,6 +1,6 @@
 # Insight BIG-IP Studio RC.91
 
-The current RC.91 runtime is `8e2cff8`. The [engine recheck](RC91-QUALIFICATION.md#engine-and-recovery-recheck) and [73 review outcomes](RC91-RECOVERY-REVIEWS.md) supersede earlier runtime counts. Use the `-engine` downloads. Live deployment remains disabled.
+The connected RC.91 build is `9a31431`. The standalone verification engine remains at `8e2cff8`. The [engine recheck](RC91-QUALIFICATION.md#engine-and-recovery-recheck) and [73 review outcomes](RC91-RECOVERY-REVIEWS.md) supersede earlier runtime counts. Use the `-engine` downloads. Live deployment remains disabled.
 
 [The service host](lib/pool-service-host.mjs) checks the same release decision as the controller before it opens any storage, stream or device capability. It requires a provisioned Linux service journal under a private directory. The trusted host supplies the expected filesystem device and inode independently. Missing, empty, replaced, hard-linked or accessible journals are refused. Identity checks cannot detect an in-place restore by a privileged party. Production still requires independent authority and a qualified device adapter enforcing exclusive writes.
 
@@ -18,11 +18,13 @@ The two diagnostics exit with code 1 for an inspected hold. The incident check b
 
 ## One-click Studio check
 
-Open [Studio](http://localhost:8080) and choose **Release readiness** then **Check recovery access**. The connected local installation runs build `8e2cff8`. It uses the current lab login. There is no extra account, approval prompt, configuration upload or external approval service for this check. The standalone offline distribution has no controller endpoint.
+Open [Studio](http://localhost:8080) and choose **Release readiness** then **Check recovery access**. The connected local installation runs build `9a31431`. It uses the current lab login. There is no extra account, approval prompt, configuration upload or external approval service for this check. The standalone offline distribution has no controller endpoint.
 
 Studio checks both original incident records, the two protected draft plans and the archive manifest. A separate process compares the planned pool operations against a fixed policy and the pinned RC.91 VE dry-run record. The local Rust engine exercises a sample change from priority 5 to 15 and back. It must also reject the old inverse when the starting priority is 7. No BIG-IP connection is made.
 
-The controller acquires the original journal lock, verifies a second attempt is refused, releases it and tests reacquisition. A busy result means another Studio operation owns the lock. Retry after that operation completes. An unavailable result can mean the records changed, a dependency is missing, or the check could not confirm the expected evidence. The result describes a completed test. It grants no reservation or approval.
+The [Studio management reservation](RC91-STUDIO-POLICY.md) is installed on the original controller. The connected app verified contention and release through the controller socket. The latest [paired observation](test/rc91-ve-policy-observation.json) agreed on scoped state. Two quarantines remain.
+
+The controller acquires the local policy lock and the original journal lock, verifies a second attempt is refused, releases it and tests reacquisition. A busy result means another Studio operation owns the lock. Retry after that operation completes. An unavailable result can mean the records changed, a dependency is missing, or the check could not confirm the expected evidence. The result describes a completed test. It grants no reservation or approval.
 
 The pool MCP service now requires the original controller path, filesystem device and inode from trusted host storage in addition to the service journal identity. It takes the attended controller lock for the session and rechecks the original journal at authority checks. An empty, substituted or unresolved controller prevents dispatch. A Studio lock cannot stop writes from a BIG-IP console, a direct API client or another administrator.
 
