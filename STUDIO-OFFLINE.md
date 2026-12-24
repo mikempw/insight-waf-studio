@@ -4,7 +4,9 @@ This build is for local configuration preparation and review on a trusted workst
 
 ## RC.91 multi-module examples
 
-Use `Studio-Offline-RC91-matrix.mjs` for the [paired module checks](RC91-MCPD-MATRIX.md). The multi-module source bundle has SHA-256 `49045b3f1820b6d2cb127213dc2f276466611ef81085811cfee97df1f8c12fb8`. In configuration dry run, choose **Configuration merge**. Use **Build a two-module example** to check two declarations together or **Build an HTTPS service with policies** to test references on one virtual server. A missing dependency variation demonstrates the failure and a corrected draft. Both use synthetic baselines. A modeled module selection cannot provision a device.
+Use `Studio-Offline-RC91-transport.mjs` for the [paired transport checks](RC91-TRANSPORT.md). The multi-module source bundle has SHA-256 `2f32b33d5da0d16682a776dc393ee2ef4965c4b8002010c26890523eea019686`. In configuration dry run, choose **Configuration merge**. Use **Build a two-module example** to check two declarations together or **Build an HTTPS service with policies** to test references on one virtual server. A missing dependency variation demonstrates the failure and a corrected draft. Both use synthetic baselines. A modeled module selection cannot provision a device.
+
+For a protocol mismatch, choose **Compare TCP and UDP**, then generate a UDP listener with a TCP profile. Use **Use TCP and verify offline** to compare the corrected version. This action changes the transport. Keep UDP if your service needs datagrams and choose compatible profiles instead.
 
 ## Earlier RC.91 MCPD comparison build
 
@@ -17,7 +19,7 @@ Open change verification and select **Try LTM validation**. The example shows an
 Use Node.js 24. The standalone file needs no npm installation, registry access, Docker, WSL, administrative privileges or appliance credentials. Check its SHA-256 against the digest from a trusted build. Start it from a terminal.
 
 ~~~sh
-node Studio-Offline-RC91.mjs
+node Studio-Offline-RC91-transport.mjs
 ~~~
 
 Open [Studio Offline](http://127.0.0.1:8081/). Leave the terminal open. Stop it with Ctrl+C. To use another port, pass the number as the last argument. Keep the same browser profile, host and port for browser-saved drafts. The connected Studio installation is separate. Its sessions and data do not migrate automatically.

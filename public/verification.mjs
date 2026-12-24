@@ -1,4 +1,4 @@
-import {pairedLtm,pairedTransient,tmshForecast,tmshDraft,labBase,ltmExample} from './rc91-tmsh.mjs';
+import {pairedLtm,pairedProtocol,pairedTransient,tmshForecast,tmshDraft,labBase,ltmExample} from './rc91-tmsh.mjs';
 import {example,recordedBatch,editorRows,profileRows,routeRows} from './recorded-batches.mjs';
 import {ruleBatch,ruleModel,ruleResult} from './change-wizard.mjs';
 import {generatedRecovery,boundRecovery,mergeRecovery,boundMergeRecovery,combinedConstraint,combinedAccessWarning,accessRecoveryAdvice,combinedMonitorWarning,monitorRecoveryAdvice} from './rollback-evidence.mjs';
@@ -245,6 +245,8 @@ export function verification({$,work,api,secured,host,download}){
   async function labCommands(text){
     const known=pairedLtm(text);
     if(known)return known;
+    const protocol=await pairedProtocol(text);
+    if(protocol&&protocol.bucket!=='?')return protocol;
     const evidence=await pairedTransient(text);
     if(!evidence||evidence.bucket==='?')return null;
     if(!evidence.id.endsWith('-missing'))return evidence;
@@ -269,6 +271,7 @@ export function verification({$,work,api,secured,host,download}){
       'The model predicts possible acceptance. Review traffic and recovery findings separately.':
       forecast==='REJECTION_RISK'?'The model predicts a rejection.':'The model cannot predict MCPD acceptance for this input.');
     if(record?.alternative&&!reference){
+      if(record.id==='udp-http')item('Transport change','The tested HTTP alternative switches the service from UDP to TCP. Confirm this matches the intended traffic.');
       const button=document.createElement('button');
       button.type='button';button.textContent='Review tested alternative';
       const proposal=commands.value,token=generation;

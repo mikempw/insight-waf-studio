@@ -4,7 +4,7 @@ import archive from './rc88-mcpd-index.mjs';
 
 // Observations require the exact declaration, replay baseline, build and
 // profile. Never apply a result to a customer's different baseline.
-export function matrixLookup(query){
+function lookupRecorded(query,current){
  const {version,build,worker,profiles,baselines}=data;
  const original=typeof query?.proposalSha256==='string'&&Object.hasOwn(data.lookup,query.proposalSha256);
  const source=original?data:matrix;
@@ -15,7 +15,10 @@ export function matrixLookup(query){
  if(profile<0||source.profiles[profile]!==modules||source.baselines[profile]!==baselineSha256||baselines[profile]!==baselineSha256||typeof proposalSha256!=='string'||
     !Object.hasOwn(lookup,proposalSha256))return null;
  const entry=lookup[proposalSha256];
- const [template,native,codes,strict,warnings,earlierCodes,conflict]=results[entry[1+profile]];
+ const [template,native,codes,prior,findings,earlierCodes,conflict]=results[entry[1+profile]];
+ const active=original&&current&&matrix.activeStrict?.[proposalSha256+'-'+profile];
+ if(active&&(!['REVIEW','FAIL'].includes(prior)||active[0]!=='FAIL'||native!=='MCPD_REJECTED'))return null;
+ const [strict,warnings]=active||[prior,findings];
  const decision=template?'TEMPLATE':native==='ACCEPTED'?'ACCEPTED':native.endsWith('_REJECTED')?'REJECTED':
   native.endsWith('_WARNING')?'WARNING':'INCONCLUSIVE';
  const changed=original&&data.changes?.find(([id,m])=>id===proposalSha256&&m===modules);
@@ -31,10 +34,14 @@ export function matrixLookup(query){
   exact:!conflict&&['ACCEPTED','REJECTED'].includes(decision),eligible:false,engine:worker});
 }
 
+export function matrixLookup(query){
+ return lookupRecorded(query,true);
+}
+
 // Reproducing the RC.88 blind prefix forecast requires the archive as it
 // existed before these renamed declarations were tested. Historical reports
 // and name comparisons keep using this restricted view.
 export function fullLookup(query){
  return typeof query?.proposalSha256==='string'&&Object.hasOwn(data.lookup,query.proposalSha256)?
-   matrixLookup(query):null;
+   lookupRecorded(query,false):null;
 }

@@ -3,12 +3,13 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
 import {createHash} from 'node:crypto';
-import {generate} from '../scripts/rc91-matrix-index.mjs';
+import {generate,checkStrict} from '../scripts/rc91-matrix-index.mjs';
 import {readObservation,parts,profiles} from '../scripts/rc91-matrix.mjs';
 import {workerBytes} from './rc88-cross-trial.mjs';
+import matrix from '../public/rc91-matrix-data.mjs';
 import {selectCases} from './ve-corpus.mjs';
 import {modeledBaseline,recordedMerge} from '../public/merge-generator.mjs';
-import {matrixLookup as fullLookup} from '../public/rc88-full-lookup.mjs';
+import {matrixLookup as fullLookup,fullLookup as historicalLookup} from '../public/rc88-full-lookup.mjs';
 
 const hash=text=>createHash('sha256').update(text).digest('hex');
 
@@ -18,9 +19,12 @@ test('publish only a reviewed matrix after comparing current offline outcomes to
 
 test('verify every recorded result, changed diagnostics, warning and baseline binding',async()=>{
  const ctx={TextEncoder,TextDecoder,atob,postMessage:r=>ctx.tx=r};
- runInNewContext(workerBytes(),ctx);
+ const active=readFileSync('public/offline-worker.js','utf8').replaceAll('\r\n','\n');
+ assert.equal(hash(active),matrix.activeStrictWorker);
+ assert.equal(hash(workerBytes()),matrix.worker);
+ runInNewContext(active,ctx);
  const unique=new Set();
- let checked=0;
+ let checked=0,tightened=0,udpTlsReview=0,archivedUpdates=0;
  for(const part of parts){
   const r=await readObservation(part);
   const inputs=selectCases('rc88-full-asm-'+part);
@@ -35,15 +39,35 @@ test('verify every recorded result, changed diagnostics, warning and baseline bi
     assert.equal(ref.native,native);
     assert.deepEqual(ref.latestCheck?.codes??ref.codes,codes);
     assert.equal(Date.parse(ref.latestCheck?.at??ref.recordedAt),r.finished);
-    assert.equal(ref.strict,r.predictions[p][i]);
+    const recorded=r.predictions[p][i];
+    const update=matrix.activeStrict[sha256+'-'+p];
+    if(Number.isInteger(part)){
+     const historical=historicalLookup(q);
+     assert.equal(historical.strict,recorded);
+     if(update){
+      archivedUpdates++;
+      assert.deepEqual([ref.strict,ref.warnings],update);
+      assert.notDeepEqual([historical.strict,historical.warnings],update);
+      assert.equal(ref.strict,'FAIL');
+      assert.equal(native,'MCPD_REJECTED');
+     }else assert.deepEqual(ref,historical);
+    }else assert.equal(update,undefined);
     assert.equal(ref.exact,!ref.template&&!native.endsWith('_WARNING'));
     for(const patch of [{version:'17.5.1.5'},{build:'0.0.24'},{modules:profiles[1-p]},
      {baselineSha256:hash(base+' ')},{proposalSha256:hash(change+' ')}]){
      assert.equal(fullLookup({...q,...patch}),null);
     }
-    if(!Number.isInteger(part)||ref.latestCheck?.correctionIndex!=null){
+    if(update||!Number.isInteger(part)||ref.latestCheck?.correctionIndex!=null){
      ctx.tx=null;
      await ctx.onmessage({data:{mode:1,target:r.version,base,change,strict:true,network:''}});
+     assert.equal(ref.strict,ctx.tx.status);
+     assert.deepEqual(ref.warnings,[...new Set(Array.from(ctx.tx.findings,f=>f.code))]);
+     checkStrict(part,i,recorded,r.reports[p][i],ctx.tx);
+     if(ref.strict!==recorded){
+      tightened++;
+      assert.equal(ref.rollback,false);
+      if(ref.strict==='REVIEW')udpTlsReview++;
+     }
      const result=await recordedMerge(base,change,modules,r.version,ctx.tx);
      assert.equal(result.match,ref.exact);
      assert.equal(result.eligible,false);
@@ -58,6 +82,34 @@ test('verify every recorded result, changed diagnostics, warning and baseline bi
    }
   }
  }
- assert.equal(checked,3978);
- assert.equal(unique.size,1989);
+ assert.equal(checked,4202);
+ assert.equal(unique.size,2101);
+ assert.equal(tightened,140);
+ assert.equal(archivedUpdates,12);
+ assert.equal(udpTlsReview,2);
+});
+
+test('publication refuses any unreviewed strict change or release of rollback',()=>{
+ const reject={status:'FAIL',rollback_gate:{verified:false},change_report:{decision:'BLOCK'},
+  findings:[{level:'FAIL',code:'UDP_TCP_PROFILE'},{level:'FAIL',code:'ROLLBACK_REQUIRED'}]};
+ const observed=[1,'MCPD_REJECTED','01070734'];
+ const accept=[0,'ACCEPTED'];
+ const review={...reject,status:'REVIEW',findings:[{level:'REVIEW',code:'UDP_CLIENTSSL_REVIEW'},
+  {level:'REVIEW',code:'ROLLBACK_REQUIRED'}]};
+ checkStrict('constraints',7,'PASS',observed,reject);
+ checkStrict('transport',1,'REVIEW',observed,reject);
+ checkStrict('transport',91,'PASS',accept,review);
+ for(const args of [
+  ['constraints',7,'PASS',accept,reject],
+  ['constraints',1,'PASS',observed,reject],
+  ['transport',2,'PASS',observed,reject],
+  ['transport',65,'PASS',observed,reject],
+  ['transport',1,'PASS',observed,{...reject,rollback_gate:{verified:true}}],
+  ['transport',1,'PASS',observed,{...reject,findings:reject.findings.slice(0,1)}],
+  ['transport',1,'PASS',observed,{...reject,change_report:{decision:'REVIEW'}}],
+  ['transport',91,'FAIL',accept,review],
+  ['transport',91,'PASS',observed,review],
+  ['transport',90,'PASS',accept,review],
+  ['pairs',1,'REVIEW',observed,reject]
+ ])assert.throws(()=>checkStrict(...args));
 });

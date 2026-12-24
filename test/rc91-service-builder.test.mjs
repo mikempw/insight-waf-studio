@@ -5,13 +5,16 @@ import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
 import {prepareFull,selectCases} from './ve-corpus.mjs';
 import {stacks} from './rc91-stacks.mjs';
+import {transportCases} from './rc91-transport.mjs';
 import {modeledBaseline} from '../public/merge-generator.mjs';
 import {buildService} from '../public/rc91-service-builder.mjs';
 import {serviceTemplates} from '../scripts/rc91-service-builder.mjs';
 
 const digest=s=>createHash('sha256').update(s).digest('hex');
 await prepareFull();
-const pinned=stacks(Array.from({length:7},(_,i)=>selectCases('rc88-full-asm-'+i)).flat());
+const catalog=Array.from({length:7},(_,i)=>selectCases('rc88-full-asm-'+i)).flat();
+const pinned=stacks(catalog);
+const transported=transportCases(catalog).filter(row=>row.module.startsWith('ltm+tls'));
 function selection(module){
  const [label,target]=module.split('/missing-'),keys=label.split('+');
  return {asm:keys.includes('asm'),apm:keys.includes('apm'),afm:keys.includes('afm'),
@@ -73,6 +76,52 @@ test('service drafts reject extra parameters, malformed names and unsupported pr
  for(const prefix of [null,123,'','0bad','a'.repeat(41),'x/y','a\n','a;b','x$','@','../bad','a b','a{b}']){
   assert.throws(()=>buildService({prefix}));
  }
+});
+
+test('all 32 transport comparisons match both pinned proposals on each modeled baseline',()=>{
+ assert.equal(transported.length,64);
+ const seen=new Set();
+ for(const profile of ['asm,ltm','apm,ltm'])for(const row of transported){
+  const [service,transport]=row.module.split('/');
+  const options={...selection(service),profile,transport};
+  const draft=buildService(options);
+  assert.equal(draft.label,row.module);
+  assert.equal(draft.proposal,row.text);
+  assert.equal(digest(draft.proposal),row.sha256);
+  assert.equal(draft.baseline,modeledBaseline(profile));
+  assert.equal(draft.customized,false);
+  assert.equal(draft.target,transport==='udp'?'protocol':null);
+  assert.equal(draft.nativeVerified,false);
+  assert.equal(draft.deploymentEnabled,false);
+  assert.equal(draft.rollbackVerified,false);
+  assert.ok(!Object.hasOwn(draft,'verdict'));
+  seen.add(profile+'/'+row.sha256);
+  if(transport==='udp'){
+   assert.match(draft.remedy,/ip-protocol to tcp/);
+   for(const prefix of ['flow91','st91','udp','ip-protocol','test-west']){
+    const udp=buildService({...options,prefix});
+    const tcp=buildService({...options,prefix,transport:'tcp'});
+    assert.equal(udp.proposal,row.text.replaceAll('/Common/flow91_','/Common/'+prefix+'_'));
+    assert.equal(udp.proposal.replace(':443 ip-protocol udp ',':443 ip-protocol tcp '),tcp.proposal);
+    assert.equal(tcp.proposal,buildService({...options,prefix,transport:null}).proposal);
+    assert.equal(tcp.customized,prefix!=='flow91');
+    assert.equal(tcp.remedy,'');
+   }
+  }
+ }
+ assert.equal(seen.size,128);
+});
+
+test('transport comparisons prohibit simultaneous missing references and unknown protocols',()=>{
+ for(const transport of ['tcp','udp']){
+  for(const row of pinned.filter(r=>r.module.includes('/missing-'))){
+   assert.throws(()=>buildService({...selection(row.module),transport}),/missing dependency/);
+  }
+ }
+ for(const transport of [false,true,'TCP','UDP','',undefined,['udp'],'udp\n','sctp','__proto__']){
+  assert.throws(()=>buildService({transport}),/TCP or UDP/);
+ }
+ assert.equal(buildService().proposal,buildService({transport:null,prefix:'st91'}).proposal);
 });
 
 test('renamed services and controls reach the packaged verifier with distinct input hashes and no native authority',async()=>{

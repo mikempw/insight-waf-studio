@@ -15,8 +15,8 @@ import {bindForward} from '../public/rc88-native.mjs';
 const digest=s=>createHash('sha256').update(s).digest('hex');
 const hash=v=>digest(JSON.stringify(v));
 export const profiles=['asm,ltm','apm,ltm'];
-export const parts=[0,1,2,3,4,5,6,'pairs','controls','stacks','constraints','variants','followup'];
-export const supportedParts=[...parts,'transport'];
+export const parts=[0,1,2,3,4,5,6,'pairs','controls','stacks','constraints','variants','followup','transport'];
+export const supportedParts=parts;
 const load=name=>JSON.parse(readFileSync(name,'utf8'));
 function worker(name){
  const source=readFileSync('public/'+name,'utf8').replaceAll('\r\n','\n');
@@ -42,7 +42,7 @@ export async function predict(partsToRun,native=false){
   assert.deepEqual(fixtures,selectCases('rc88-full-apm-'+part));
   const rows=[];
   for(const modules of profiles){
-   const base=modeledBaseline(modules),full=[],overrides=[];
+   const base=modeledBaseline(modules),full=[];
    const inputs=fixtures.map(({text:change})=>({base,change,target:'17.5.1.6'}));
    let cli=null;
    if(native){
@@ -62,20 +62,21 @@ export async function predict(partsToRun,native=false){
     assert.equal(output.deploymentEnabled,false);
     assert.equal(output.eligible,false);
     assert.equal(tx.rollback_gate.verified,tx.status==='PASS');
+    assert.equal(tx.native_verified,false);
+    assert.equal(tx.strict,true);
+    assert.equal(tx.change_report.sha256.baseline,output.baseline);
+    assert.equal(tx.change_report.sha256.proposal,output.proposal);
+    assert.deepEqual(output.findings,tx.findings.map(f=>f.code));
     if(tx.status!=='FAIL'){
      const verdict=bindForward(tx,output);
      assert.ok(verdict);
-     if(tx.status==='PASS'&&verdict.prediction!=='MODELED_PASS'){
-      assert.equal(verdict.prediction,'REJECTION_RISK');
-      assert.equal(verdict.blocked,true);
-      assert.ok(['RESERVED_VLAN_NAME','UDP_TCP_PROFILE'].includes(verdict.code));
-      overrides.push(i);
-     }
-    }
+     if(tx.status==='PASS')assert.equal(verdict.prediction,'MODELED_PASS','A strict pass cannot rely on a rejection override');
+     else assert.equal(verdict.blocked,true);
+    }else assert.equal(output.result.prediction,'REJECTION_RISK');
     assert.ok(classes.has(output.result.prediction));
     full.push([output.strict,classes.get(output.result.prediction),output.result.code]);
    }
-   rows.push({strict:full.map(([status])=>status[0]).join(''),forecast:full.map(r=>r[1]).join(''),digest:hash(full),...(overrides.length?{overrides}:{})});
+   rows.push({strict:full.map(([status])=>status[0]).join(''),forecast:full.map(r=>r[1]).join(''),digest:hash(full)});
   }
   results.push({part,inputs:hash(fixtures.map(f=>f.sha256)),rows});
  }
@@ -111,6 +112,8 @@ export function comparePart(prediction,record){
    const expected=buckets.get(status),actual=forecast[ordinal];
    counts[status]=(counts[status]??0)+1;
    const locator=[record.part,p,ordinal,status,actual];
+   // Older frozen plans recorded separate rejection overrides. Active
+   // predictions must already agree at the strict layer for these cases.
    const conflict=strict[ordinal]==='P'&&expected!=='A';
    if(conflict)strictConflicts.push(locator);
    if(!expected||!['A','W','R'].includes(actual))unknown.push(locator);
@@ -128,6 +131,7 @@ export async function audit(partsToRun=parts,native=false){
   assert.ok(!seen.has(record.evidence));
   seen.add(record.evidence);
   const result=comparePart(prediction,record);
+  assert.deepEqual(result.strictConflicts,[]);
   for(const [status,n] of Object.entries(result.counts))totals[status]=(totals[status]??0)+n;
   unknown+=result.unknown.length;
   disagreements+=result.disagreements.length;

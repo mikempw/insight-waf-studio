@@ -11,11 +11,60 @@ import {modeledBaseline} from '../public/merge-generator.mjs';
 import previous from '../public/rc88-full-data.mjs';
 const hash=data=>createHash('sha256').update(data).digest('hex');
 export const receiptSum=()=>hash(parts.map(part=>readFileSync('test/rc91-ve-matrix-'+part+'.json','utf8').replaceAll('\r\n','\n')).join(''));
-export const reviewed='f69a4c0c42265e911ffe25fc5af57fb7d45a79bebcbe2786450563ebebda4f3e';
+export const reviewed='973cafd8e3f14584b5a8bbaad59826ad3f0cc957625e67da0e1aaa4a4ceebe22';
+
+// Receipts pin the original worker. Only the reviewed changes below may
+// tighten a status. They must keep the rollback gate closed.
+export function checkStrict(part,index,recorded,observation,tx){
+ assert.ok(['PASS','REVIEW','FAIL'].includes(recorded));
+ assert.equal(tx.rollback_gate.verified,tx.status==='PASS');
+ if(recorded===tx.status)return;
+ assert.ok(['PASS','REVIEW'].includes(recorded));
+ assert.equal(tx.change_report.decision,'BLOCK');
+ assert.ok(tx.findings.some(f=>f.code==='ROLLBACK_REQUIRED'));
+ if(part==='transport'&&index===91){
+  assert.deepEqual(observation,[0,'ACCEPTED']);
+  assert.equal(recorded,'PASS');
+  assert.equal(tx.status,'REVIEW');
+  assert.ok(tx.findings.some(f=>f.level==='REVIEW'&&f.code==='UDP_CLIENTSSL_REVIEW'));
+  return;
+ }
+ assert.equal(tx.status,'FAIL');
+ const [exit,outcome,code]=observation;
+ assert.equal(exit,1);
+ assert.equal(outcome,'MCPD_REJECTED');
+ let reason;
+ if([2,'variants','followup'].includes(part)){
+  assert.equal(recorded,'REVIEW');
+  const [node,listener]=part===2?[136,178]:[36,45];
+  assert.ok(index===node||index===listener);
+  assert.equal(code,index===node?'0107003b':'01070096');
+  reason=index===node?'ADDRESS_CONFLICT':'TCP_UDP_PROFILE';
+ }else if(part==='constraints'){
+  assert.ok([1,3,5,7,9,11].includes(index));
+  reason=index<6?'RESERVED_VLAN_NAME':'UDP_TCP_PROFILE';
+  assert.equal(code,index<6?'01070088':'01070734');
+ }else{
+  assert.equal(part,'transport');
+  const protocolMismatch=[65,66,71,72,75,89,93,95,97,99,101].includes(index);
+  assert.equal(code,index===87?'01070095':protocolMismatch?'01070096':'01070734');
+  if(index<64&&index%2===1)reason='UDP_TCP_PROFILE';
+  else if([65,71,75,77,79,85,87,93,95,97,99,101,103,105,107,109].includes(index))reason='UDP_TCP_PROFILE';
+  else if([66,72,84,88,90,110].includes(index))reason='TCP_UDP_PROFILE';
+  else if([89,111].includes(index))reason='UDP_HTTP_PROFILE';
+  else if(index===98)reason='WEBSECURITY_HTTP_PROFILE';
+  else assert.fail('Unexpected strict transport change at '+index);
+ }
+ assert.ok(tx.findings.some(f=>f.level==='FAIL'&&f.code===reason),part+' '+index+' needs '+reason);
+}
+
 export async function generate(native=false){
  assert.equal(receiptSum(),reviewed,'Review the paired results before publishing');
  const current=await predict(parts,native);
- const src=workerBytes(),worker=hash(src);
+ const worker=hash(workerBytes());
+ const src=readFileSync('public/offline-worker.js','utf8').replaceAll('\r\n','\n');
+ const activeStrictWorker=hash(src);
+ assert.equal(current.strict,activeStrictWorker);
  const ctx={TextEncoder,TextDecoder,atob,postMessage:r=>ctx.tx=r};
  runInNewContext(src,ctx);
  const baselines=profiles.map(p=>hash(modeledBaseline(p)));
@@ -23,7 +72,7 @@ export async function generate(native=false){
  assert.deepEqual(baselines,previous.baselines);
  assert.equal(worker,previous.worker);
  const {version,build}=previous;
- const seen=new Set(),lookup=new Map(),table=new Map(),times=[],changes={};
+ const seen=new Set(),lookup=new Map(),table=new Map(),times=[],changes={},activeStrict={};
  for(const [group,forecast] of current.results.entries()){
   const {part}=forecast;
   const record=await readObservation(part);
@@ -32,7 +81,9 @@ export async function generate(native=false){
   assert.equal(record.worker,worker);
   assert.ok(!seen.has(record.evidence));
   seen.add(record.evidence);
-  const {unknown,disagreements}=comparePart(forecast,record);
+  const {unknown,disagreements,strictConflicts}=comparePart(forecast,record);
+  assert.deepEqual(strictConflicts,[]);
+  assert.ok(forecast.rows.every(r=>!Object.hasOwn(r,'overrides')));
   assert.deepEqual(unknown,[]);
   assert.deepEqual(disagreements,[]);
   times.push(record.finished);
@@ -44,11 +95,12 @@ export async function generate(native=false){
    if(old)assert.equal(old[0],part);
    for(const [p,modules] of profiles.entries()){
     const [,result,...codes]=record.reports[p][i];
-    const strict=record.predictions[p][i];
+    const recorded=record.predictions[p][i];
+    const active=forecast.rows[p].strict[i];
     if(old){
      const [template,original,earlier,status]=previous.results[old[p+1]];
      assert.equal(result,original);
-     assert.equal(status,strict);
+     assert.equal(status,recorded);
      if(codes.join()!==earlier.join()){
       assert.equal(template,false);
       assert.equal(result,'MCPD_REJECTED');
@@ -64,7 +116,10 @@ export async function generate(native=false){
       for(const rows of record.reports)assert.deepEqual(rows[fix],[0,'ACCEPTED']);
       changes[sha256+'-'+p]=[codes[0],fixtures[fix].index];
      }
-     continue;
+     if(template){
+      assert.equal(status[0],active);
+      continue;
+     }
     }
     assert.ok(!change.includes('@EPHEMERAL@'));
     const base=modeledBaseline(modules);
@@ -73,9 +128,26 @@ export async function generate(native=false){
     const {tx}=ctx;
     assert.equal(tx.change_report.sha256.proposal,sha256);
     assert.equal(tx.change_report.sha256.baseline,baselines[p]);
-    assert.equal(tx.status,strict);
+    assert.equal(tx.status[0],active);
+    checkStrict(part,i,recorded,record.reports[p][i],tx);
     const warnings=[...new Set(Array.from(tx.findings,r=>r.code))];
-    const key=JSON.stringify([false,result,codes,strict,warnings,[],false]);
+    if(old){
+     const prior=previous.results[old[p+1]][4];
+     if(tx.status===recorded){
+      if(warnings.join()===prior.join())continue;
+      // These listeners already failed the ASM HTTP dependency. The
+      // transport check now diagnoses web security without HTTP too.
+      assert.equal(part,3);
+      assert.ok([148,156,164,172].includes(i));
+      assert.equal(result,'MCPD_REJECTED');
+      assert.equal(tx.status,'FAIL');
+      assert.equal(warnings.filter(c=>c==='WEBSECURITY_HTTP_PROFILE').length,1);
+      assert.deepEqual(warnings.filter(c=>c!=='WEBSECURITY_HTTP_PROFILE'),prior);
+     }
+     activeStrict[sha256+'-'+p]=[tx.status,warnings];
+     continue;
+    }
+    const key=JSON.stringify([false,result,codes,tx.status,warnings,[],false]);
     if(!table.has(key))table.set(key,table.size);
     tuple.push(table.get(key));
    }
@@ -85,8 +157,9 @@ export async function generate(native=false){
    }
   }
  }
- assert.equal(lookup.size,636);
- const data={version,build,worker,profiles,baselines,times,changes,
+ assert.equal(lookup.size,748);
+ assert.equal(Object.keys(activeStrict).length,12);
+ const data={version,build,worker,activeStrictWorker,activeStrict,profiles,baselines,times,changes,
   results:[...table.keys()].map(k=>JSON.parse(k)),lookup:Object.fromEntries(lookup)};
  return '// Generated from paired validation-only receipts by scripts/rc91-matrix-index.mjs.\nexport default '+JSON.stringify(data)+';\n';
 }
