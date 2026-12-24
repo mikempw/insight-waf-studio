@@ -1,0 +1,116 @@
+{
+  "worker": "27d92f9182f6916a4132ab4a10e4125539a08c03ec567fb1a47ec8fd67ad723b",
+  "baseline": "bf804123fb98c644800f904fc8fd40f9c136a96704d60bad57832e0aeee8ac2f",
+  "rows": [
+    {
+      "id": "isolated-address",
+      "proposal": "6dc38262f772105d7ddec37c1d3ec069d528c25fd65c3ef2e41290112506657a",
+      "status": "FAIL",
+      "findings": [
+        "TRANSACTION"
+      ],
+      "prediction": "UNKNOWN"
+    },
+    {
+      "id": "isolated-rule",
+      "proposal": "be96748687be3398b57171417b563495b9eeb141fdac8828a235b89ef7833c97",
+      "status": "FAIL",
+      "findings": [
+        "TRANSACTION"
+      ],
+      "prediction": "UNKNOWN"
+    },
+    {
+      "id": "literal-rule",
+      "proposal": "6863ea44c2d69b329912d7dd9972f919fb858703e93257a5218d0326c269f8a8",
+      "status": "FAIL",
+      "findings": [
+        "TRANSACTION"
+      ],
+      "prediction": "UNKNOWN"
+    },
+    {
+      "id": "literal-policy",
+      "proposal": "0c9cd578e3e5795894d6233e19119e9d7016640e0a7c501a74b8862fdb45e688",
+      "status": "FAIL",
+      "findings": [
+        "TRANSACTION"
+      ],
+      "prediction": "UNKNOWN"
+    },
+    {
+      "id": "literal-linked",
+      "proposal": "6e572b0d74cca24b0a83031737f60b1f3adaabd2ce78acfcabf528d817517995",
+      "status": "FAIL",
+      "findings": [
+        "TRANSACTION"
+      ],
+      "prediction": "UNKNOWN"
+    },
+    {
+      "id": "literal-missing",
+      "proposal": "100ae111dd9f375a3f8db58e2d31b7c2631caf42b76aade6a77365521b19a74d",
+      "status": "FAIL",
+      "findings": [
+        "TRANSACTION"
+      ],
+      "prediction": "UNKNOWN"
+    },
+    {
+      "id": "literal-enforced",
+      "proposal": "d9b0255235c1d42b0581613df84eee38a5617f86074d517d7a2a45ed2adc0a47",
+      "status": "FAIL",
+      "findings": [
+        "TRANSACTION"
+      ],
+      "prediction": "UNKNOWN"
+    },
+    {
+      "id": "direct-enforced",
+      "proposal": "13fd7c31d920b4dcad9d77613a4b84e855423e1b89b56d11f8df9f0112ff65be",
+      "status": "FAIL",
+      "findings": [
+        "TRANSACTION"
+      ],
+      "prediction": "UNKNOWN"
+    },
+    {
+      "id": "absent-enforced",
+      "proposal": "fa6b1036575d37c0cf723a17ed3a0af93b8ae31303fc8a88ee0e5c1ab9b43812",
+      "status": "REVIEW",
+      "findings": [
+        "AFM_POLICY_REFERENCE",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "UNKNOWN"
+    },
+    {
+      "id": "literal-staged",
+      "proposal": "b78da9c79fa22e20bf6e5ec9765e34f7334641c59c2af7d312ebb34d09dacb6f",
+      "status": "FAIL",
+      "findings": [
+        "TRANSACTION"
+      ],
+      "prediction": "UNKNOWN"
+    },
+    {
+      "id": "direct-staged",
+      "proposal": "01262de5ece863da70cfcff910c85e8eed29855d61d844849480d287753065cb",
+      "status": "FAIL",
+      "findings": [
+        "TRANSACTION"
+      ],
+      "prediction": "UNKNOWN"
+    },
+    {
+      "id": "absent-staged",
+      "proposal": "27663245e76677b3809aebaf5a902ddcf19a979968bb0128fb980333660ed19e",
+      "status": "REVIEW",
+      "findings": [
+        "AFM_POLICY_REFERENCE",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "UNKNOWN"
+    }
+  ]
+}

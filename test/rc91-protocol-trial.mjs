@@ -6,7 +6,7 @@ import {execFile} from 'node:child_process';
 import {isDeepStrictEqual} from 'node:util';
 import {pairedTransport} from './rc88-singletons.mjs';
 import {pairObserver} from './rc88-trial.mjs';
-import {aclVectors} from '../public/rc91-acl-vectors.mjs';
+import {aclVectors,aclControlVectors} from '../public/rc91-acl-vectors.mjs';
 import {orderVectors} from './rc91-order-vectors.mjs';
 import {transientScript} from './rc91-transient-trial.mjs';
 
@@ -119,10 +119,10 @@ export function protocolScript(){
 // Same pinned transport and empty-inventory guard. Only these reviewed
 // in-batch creates and deletes are eligible. No supplied command text.
 const orderPin='82bf31dd0c35f09be0682f1d6fcd28725bedfeac12c61c3c864da4d19a259d5e';
-const aclPin='b0ae6de9a34d9b9e181b9f8a9c7d43c6a49f7730e96a1a18b5a64b2d0999df4f';
+const aclPin='7b7762ac222c97b88c0b137571bc641da8b0b4afa9f6fbb772fdb77c00dd2193';
 function reviewedOrders(acl=false){
- const vectors=acl?aclVectors():orderVectors();
- check(digest(vectors)===(acl?aclPin:orderPin)&&vectors.length===(acl?28:20));
+ const vectors=acl?[...aclVectors(),...aclControlVectors()]:orderVectors();
+ check(digest(vectors)===(acl?aclPin:orderPin)&&vectors.length===(acl?40:20));
  for(const {id,commands} of vectors){
   check(/^[a-z-]+$/.test(id)&&commands.length<=16);
   const created=new Set();
@@ -143,7 +143,48 @@ export function orderScript(){
 }
 export function aclScript(){
  check(arguments.length===0);
- return scopedScript(true);
+ return aclDiagnostics(scopedScript(true));
+}
+// The initial trial stopped on an unfamiliar PTY response. Preserve the
+// exact clean echo requirements. Never submit after a failed staging step.
+// Only the phase, position and a fixed diagnostic category can leave the VE.
+function aclDiagnostics(script){
+ function once(needle,after){
+  check(script.split(needle).length===2);
+  script=script.replace(needle,()=>after);
+ }
+ once('    local staged=0',`    local staged=0 position=0 reason=''
+    describe(){
+      local reply=\${prompt%"[batch mode]$normal"}
+      case "$reply" in
+        *[Ww]arning*) reason=WARNING ;;
+        *[Nn]ot\\ provisioned*|*[Mm]ust\\ be\\ provisioned*|*[Nn]ot\\ licensed*) reason=UNAVAILABLE ;;
+        *[Ss]yntax\\ [Ee]rror*)
+          case "$reply" in
+            *address-list*) reason=SYNTAX_ADDRESS ;;
+            *rule-list*) reason=SYNTAX_RULE ;;
+            *policy*) reason=SYNTAX_POLICY ;;
+            *firewall*) reason=SYNTAX_FIREWALL ;;
+            *) reason=SYNTAX ;;
+          esac ;;
+        *[Aa]mbiguous*) reason=AMBIGUOUS ;;
+        *[Ee]rror*) reason=ERROR ;;
+        *) reason=UNKNOWN ;;
+      esac
+    }`);
+ once('      send_line "$cmd"', '      position=$((position+1))\n      send_line "$cmd"');
+ once('        decision=INCONCLUSIVE\n        break','        describe\n        decision=INCONCLUSIVE\n        break');
+ once('      decision=INCONCLUSIVE\n      # TMOS', '      describe\n      position=0\n      decision=INCONCLUSIVE\n      # TMOS');
+ once('  echo "$decision"',`  if [[ "$decision" = INCONCLUSIVE ]]; then
+    echo "DETAIL $position $reason"
+  else
+    echo "$decision"
+  fi`);
+ once(' elif [[ "$outcome" = INCONCLUSIVE ]]; then\n  echo "INCONCLUSIVE $id"',` elif [[ "$outcome" = "DETAIL "* ]]; then
+  echo "DETAIL $id \${outcome#DETAIL }"`);
+ once('   END { if(!NR || used) exit 1 }',`   /qa_/ { used=1 }
+   END { if(!NR || used) exit 1 }`);
+ return script;
 }
 function scopedScript(acl){
  const script=protocolScript();
@@ -154,23 +195,30 @@ function scopedScript(acl){
   'trial '+id+' '+commands.map(quote).join(' ')).join('\n')+script.slice(end);
 }
 
-function checkedRow(id,row){
+const detailPattern=/^(?:0|[1-9]|1[0-2]):(?:SYNTAX(?:_ADDRESS|_RULE|_POLICY|_FIREWALL)?|WARNING|UNAVAILABLE|AMBIGUOUS|ERROR|UNKNOWN)$/;
+function checkedRow(id,row,limit=0){
  check(Array.isArray(row)&&row.length===3&&row[0]===id);
  const [,outcome,code]=row;
- check((['ACCEPTED','INCONCLUSIVE'].includes(outcome)&&code===null)||
+ check((limit>0&&outcome==='UNCLASSIFIED'&&typeof code==='string'&&detailPattern.test(code)&&Number(code.split(':')[0])<=limit)||
+  (['ACCEPTED','INCONCLUSIVE'].includes(outcome)&&code===null)||
   (outcome==='MCPD_REJECTED'&&typeof code==='string'&&/^01[0-9a-f]{6}:3$/.test(code)));
  return row;
 }
 export function confirmProtocol(stdout,snapshot){return parseRows(stdout,snapshot,protocolVectors())}
 export function confirmOrder(stdout,snapshot){return parseRows(stdout,snapshot,reviewedOrders())}
-export function confirmAcl(stdout,snapshot){return parseRows(stdout,snapshot,reviewedOrders(true))}
-function parseRows(stdout,snapshot,vectors){
+export function confirmAcl(stdout,snapshot){return parseRows(stdout,snapshot,reviewedOrders(true),true)}
+function parseRows(stdout,snapshot,vectors,acl=false){
  check(typeof snapshot==='string'&&/^17\.5\.1\.6 0\.0\.25 nominal Standalone( [a-f0-9]{64}){3}$/.test(snapshot));
  check(typeof stdout==='string'&&stdout.length<=8192);
  const lines=stdout.split('\n');
  check(lines.shift()==='PTY '+snapshot);
- const rows=vectors.map(({id})=>{
+ const rows=vectors.map(({id,commands})=>{
   const line=lines.shift();
+  if(acl&&line?.startsWith('DETAIL '+id+' ')){
+   const detail=/^DETAIL [a-z-]+ ([0-9]{1,2}) ([A-Z_]+)$/.exec(line);
+   check(detail);
+   return checkedRow(id,[id,'UNCLASSIFIED',detail[1]+':'+detail[2]],commands.length);
+  }
   if(line==='DISCARDED '+id)return [id,'ACCEPTED',null];
   if(line==='INCONCLUSIVE '+id)return [id,'INCONCLUSIVE',null];
   const match=/^REJECTED ([a-z-]+) (01[0-9a-fA-F]{6}:3)$/.exec(line);
@@ -188,7 +236,7 @@ const fixed=Object.freeze({result:'OBSERVED',purpose:'protocol-discard',status:'
 const profiles=['asm,ltm','apm,ltm'];
 const orderFixed=Object.freeze({...fixed,purpose:'order-discard',vectorDigest:orderPin,perProfile:20});
 export function checkProtocolReceipt(receipt){return validateReceipt(receipt,fixed,protocolVectors())}
-const aclFixed=Object.freeze({...fixed,purpose:'acl-discard',vectorDigest:aclPin,perProfile:28});
+const aclFixed=Object.freeze({...fixed,purpose:'acl-discard',vectorDigest:aclPin,perProfile:40});
 export function checkAclReceipt(receipt){return validateReceipt(receipt,aclFixed,reviewedOrders(true))}
 export function checkOrderReceipt(receipt){return validateReceipt(receipt,orderFixed,reviewedOrders())}
 function validateReceipt(receipt,scope,vectors){
@@ -199,7 +247,7 @@ function validateReceipt(receipt,scope,vectors){
  check(Array.isArray(reports)&&reports.length===2);
  for(const rows of reports){
   check(Array.isArray(rows)&&rows.length===vectors.length);
-  vectors.forEach(({id},i)=>checkedRow(id,rows[i]));
+  vectors.forEach(({id,commands},i)=>checkedRow(id,rows[i],scope===aclFixed?commands.length:0));
  }
  check(isDeepStrictEqual(receipt,{...scope,profiles,started,finished,evidence,reports}));
  return receipt;

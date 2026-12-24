@@ -46,3 +46,30 @@ export function aclVectors(){
  }
  return Object.freeze(rows);
 }
+
+// Scope isolation. Compare the same source as a literal instead of
+// assuming a shared address list is available in every TMSH namespace.
+export function aclControlVectors(){
+ if(arguments.length)throw Error('Fixed transactions only');
+ const rows=aclVectors();
+ const get=id=>rows.find(r=>r.id===id).commands;
+ const stack=get('enforced-forward');
+ const literal=stack[1].replace('address-lists add { /Common/qa_addr }','addresses add { 192.0.2.17 }');
+ const bare=literal.replace(' source { addresses add { 192.0.2.17 } }','');
+ const direct=literal.replace('rule-list /Common/qa_rules','policy /Common/qa_guard');
+ const items=[];
+ const add=(id,commands)=>items.push(Object.freeze({id,commands:Object.freeze(commands)}));
+ add('isolated-address',[stack[0]]);
+ add('isolated-rule',[bare]);
+ add('literal-rule',[literal]);
+ add('literal-policy',[direct]);
+ add('literal-linked',[literal,stack[2]]);
+ add('literal-missing',[literal,stack[2].replace('qa_rules','qa_absent')]);
+ for(const kind of ['enforced','staged']){
+  const ltm=get(kind+'-forward').slice(3);
+  add('literal-'+kind,[literal,stack[2],...ltm]);
+  add('direct-'+kind,[direct,...ltm]);
+  add('absent-'+kind,ltm);
+ }
+ return Object.freeze(items);
+}
