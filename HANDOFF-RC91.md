@@ -16,9 +16,28 @@ node scripts/release-readiness.mjs --journal "$JOURNAL"
 
 The two diagnostics exit with code 1 for an inspected hold. The incident check belongs on the original controller. Never substitute an empty database. A test pass cannot release an incident.
 
-## Qualification results
+## Current connected build
 
-The installed connected app at [port 8080](http://localhost:8080) runs b0ffa17. RC.89 and its volume were retained separately. The installed assets and service modules matched the Git archive and the container passed its health check. The Windows and WSL standalone builds were identical. RC.91 standalone passed on temporary port 8082. The previous standalone process on 8081 was left alone.
+The connected application at [port 8080](http://localhost:8080) runs e0dcf3a. Its previous b0ffa17 container and data volume were retained. The new container passed its Docker health check. The installed application and service files matched the source archive. Desktop and mobile Chrome passed generation, correction, downloads and five guided workflows.
+
+The [pool priority adapter](lib/pool-priority-adapter.mjs) supports the fixed QA pool member only. It binds the service to the exact change from 5 to 15 and its inverse to 5. The inspected member priority, full running digest and profile must agree. The WebAssembly test also models an intervening change to 7. Applying the old inverse in that case correctly fails rollback verification.
+
+The adapter requires a trusted host to supply an authenticated and fenced device channel. The channel must enforce the management epoch, expiry and full configuration preconditions during commit. A check followed by an unlocked TMSH write cannot supply that guarantee. Tests inject a simulated channel to check the service protocol. Neither the simulation nor the separate appliance dry runs exercise a committed change through this channel.
+
+Run the following on a clean Linux checkout with Node 24 and the existing pinned offline engine.
+
+~~~sh
+node --test --test-concurrency=2 test/*.test.mjs
+node --test test/pool-*.test.mjs test/rc91-pool-worker.test.mjs test/rc88-deployment*.test.mjs
+~~~
+
+At e0dcf3a the full run passed 1,182 tests with six privileged skips. All 16 tests in the separate privileged proxy and fence suites passed. The second command passed 106 focused tests without skips.
+
+The [latest paired qualification](RC91-QUALIFICATION.md#paired-mcpd-checks-completed-at-1350-utc-on-24-december-2026) records 88 accepted validation-only batches and four correctly rejected controls. The 107 focused tests including the new receipt check passed. Both incident holds remain. The original controller has a client request and key but no authenticated broker binding. The original service was torn down, so new receipts cannot recover missing historical proofs. The [incident procedure](RC88-INCIDENTS.md) requires a separate decision about the historical losses and an independently supervised recovery trial before re-entry.
+
+## Earlier RC.91 qualification results
+
+The preceding connected build was b0ffa17. RC.89 and its volume were retained separately. The installed assets and service modules matched the Git archive and the container passed its health check. The Windows and WSL standalone builds were identical. RC.91 standalone passed on temporary port 8082. The previous standalone process on 8081 was left alone.
 
 * [Paired MCPD receipt](test/rc91-ve-merge.json) on TMOS 17.5.1.6 build 0.0.25, 24 December 2026. The three suites passed 69 and 20 merges on ASM/LTM and six on APM/LTM. Both devices retained their running state. The 95 checks cover the 73 forward review cases and 22 alternatives. These are profile-specific tests. They do not establish acceptance of arbitrary configurations, live recovery or persistence.
 * The first invocation failed without a usable receipt. The 95-case runner omitted the additional pinned software update diagnosis used by the full validation runner. After aligning the two, the complete rerun matched all three earlier suite digests. The first invocation did not preserve enough information to attribute its failure conclusively. Both current profile comparisons reported software update status differences from history. All before and after comparisons still include the raw running state.
