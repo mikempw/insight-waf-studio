@@ -1,6 +1,8 @@
 # RC.88 offline generation and MCPD comparison
 
-[Latest results from both VEs](RC88-VE-CHECKS.md) cover 2,706 configuration merges and 324 TMSH checks.
+[RC.88 offline review results](RC88-REVIEW-RECHECK.md) cover 887 paired observations, 73 recovery entries and 3,262 fresh validation-only checks.
+
+[First run on both VEs](RC88-VE-CHECKS.md) cover 2,706 configuration merges and 324 TMSH checks.
 
 ## Paired validation of all 73 review entries
 

@@ -1,6 +1,8 @@
 # Insight BIG-IP Studio RC.88
 
-[Latest results from both VEs](RC88-VE-CHECKS.md) cover 2,706 configuration merges and 324 TMSH checks.
+[RC.88 offline review results](RC88-REVIEW-RECHECK.md) cover 887 paired observations, 73 recovery entries and 3,262 fresh validation-only checks.
+
+[First run on both VEs](RC88-VE-CHECKS.md) cover 2,706 configuration merges and 324 TMSH checks.
 
 [Generate and check a configuration offline](RC88-OFFLINE.md) without an appliance export. See the paired MCPD results, the recorded acceptance and rejection audit, and what remains open for rollback.
 

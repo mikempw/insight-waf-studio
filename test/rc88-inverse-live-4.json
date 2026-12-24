@@ -1,0 +1,94 @@
+{
+  "result": "OBSERVED",
+  "purpose": "access-discard",
+  "status": "HOLD",
+  "version": "17.5.1.6",
+  "build": "0.0.25",
+  "started": 1798076317035,
+  "finished": 1798076455423,
+  "evidence": "d1d556b31ea00d4773a496db0644dc6d966e32254232cdd657e6a2c7fb466bc0",
+  "listing": {
+    "modules": "apm,ltm",
+    "unchanged": true,
+    "namespaces": {
+      "apm profile access": "READABLE",
+      "apm aaa ldap": "READABLE",
+      "security firewall policy": "HIDDEN",
+      "security firewall rule-list": "HIDDEN",
+      "apm resource webtop": "READABLE",
+      "gtm datacenter": "HIDDEN",
+      "gtm pool a": "HIDDEN",
+      "gtm wideip a": "HIDDEN",
+      "ltm profile analytics": "HIDDEN",
+      "ltm lsn-pool": "HIDDEN",
+      "pem policy": "HIDDEN",
+      "security anti-fraud profile": "HIDDEN",
+      "gtm link": "HIDDEN",
+      "apm url-filter": "READABLE"
+    },
+    "settings": {
+      "ntp": "MATCH",
+      "analytics": "MATCH",
+      "schedule": "MATCH",
+      "sslo": "MATCH",
+      "analyticsStanza": "ABSENT"
+    }
+  },
+  "reports": [
+    {
+      "result": "OBSERVED",
+      "version": "17.5.1.6",
+      "build": "0.0.25",
+      "modules": "apm,ltm",
+      "suite": "e3e0998c6ff19392b79cc7c2122c71f66b1757c2849ab9b3652f7845091c093d",
+      "accepted": [
+        "url-filter/forward",
+        "url-filter/combined"
+      ],
+      "rejected": [],
+      "unchanged": true,
+      "outcome": "VALIDATED_ONLY",
+      "rollbackVerified": false,
+      "deploymentEnabled": false
+    },
+    {
+      "result": "OBSERVED",
+      "version": "17.5.1.6",
+      "build": "0.0.25",
+      "modules": "apm,ltm",
+      "suite": "11cd9b88ab56f9eb456ec7885c21ccda8ff7f4561136e835fa2cf9504610041a",
+      "accepted": [
+        "webtop/forward",
+        "webtop/combined",
+        "typed/forward",
+        "caption/forward"
+      ],
+      "rejected": [
+        {
+          "label": "typed/combined",
+          "code": "01070295:3"
+        },
+        {
+          "label": "caption/combined",
+          "code": "01070295:3"
+        }
+      ],
+      "unchanged": true,
+      "outcome": "VALIDATED_ONLY",
+      "rollbackVerified": false,
+      "deploymentEnabled": false
+    }
+  ],
+  "validationOnly": true,
+  "unchanged": true,
+  "quarantines": 2,
+  "rollbackVerified": false,
+  "historicalRecoveryVerified": false,
+  "reentryAuthorized": false,
+  "deploymentEnabled": false,
+  "recordedAt": "2026-12-24T01:40:55.423Z",
+  "negativeControls": 2,
+  "batches": 6,
+  "serviceRecoveryVerified": false,
+  "exclusiveWriterProven": false
+}

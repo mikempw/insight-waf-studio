@@ -1,5 +1,7 @@
 # RC.88 VE validation of the offline editor
 
+[RC.88 offline review results](RC88-REVIEW-RECHECK.md) cover 887 paired observations, 73 recovery entries and 3,262 fresh validation-only checks.
+
 On 23 December 2026 Studio sent the [full replayable VE catalog](test/rc88-full-offline.test.mjs) to two sandbox BIG-IPs running TMOS 17.5.1.6 build 0.0.25. Both VEs returned the same verdict and diagnostic codes for each declaration. The [paired report](test/rc88-full-report.json) covers seven runs of validation-only configuration merges. State checks matched before and after each confirmed run. No device changes were committed.
 
 ## Configuration merges
