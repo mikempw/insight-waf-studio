@@ -32,3 +32,33 @@ test('100 fixed renames have frozen preflight forecasts and one argument-free MC
  assert.equal(tools[0].name,name);
  assert.deepEqual(tools[0].inputSchema,{type:'object',properties:{},additionalProperties:false});
 });
+
+test('second prefix comparison is advisory and keeps the original forecasts intact',async()=>{
+ const {compareVariants}=await import('../scripts/rc88-variants.mjs');
+ const prior=await compareVariants(JSON.parse(readFileSync('test/rc88-variants-live.json')));
+ assert.deepEqual(prior,{outcomes:{ACCEPTED:52,REJECTED:146,WARNING:2},conflicts:[],abstentions:23,
+  diagnostics:[{index:357,asm:'01020056',apm:'01020036'}]});
+ const bytes=readFileSync('test/rc88-followup-forecasts.json','utf8').replaceAll('\r\n','\n');
+ assert.equal(createHash('sha256').update(bytes).digest('hex'),'e4b7ee11c95caeda678d146114d91c031a2177b95977c7cca24555f4aea06a02');
+ const plan=await predictVariants(true);
+ assert.deepEqual(plan,JSON.parse(bytes));
+ const rows=selectCases('rc88-full-asm-followup');
+ assert.equal(rows.length,128);
+ assert.deepEqual(selectCases('rc88-full-apm-followup'),rows);
+ assert.equal(rows[103].text,selectCases('rc88-full-asm-variants')[25].text.replace('pool /Common/vx_absent ','pool /Common/vx_pool '));
+ const {compareNames}=await import('../public/rc88-name-comparison.mjs');
+ const {modeledBaseline}=await import('../public/merge-generator.mjs');
+ const {workerBytes}=await import('./rc88-cross-trial.mjs');
+ const {runInNewContext}=await import('node:vm');
+ const ctx={TextEncoder,TextDecoder,atob,postMessage:r=>ctx.result=r};
+ runInNewContext(workerBytes(),ctx);
+ const modules='asm,ltm',base=modeledBaseline(modules),change=rows[22].text;
+ await ctx.onmessage({data:{mode:1,strict:true,base,change,target:'17.5.1.6',network:''}});
+ const tx=ctx.result;
+ const hint=await compareNames(base,change,modules,tx);
+ assert.ok(hint.blocked&&!hint.match&&!hint.eligible&&!hint.nativeVerified&&!hint.rollbackVerified&&!hint.deploymentEnabled);
+ assert.equal(hint.decision,'UNKNOWN');
+ for(const args of [[base+' ',change,modules,tx],[base,change+' ',modules,tx],[base,change,'ltm',tx],
+    [base,change,modules,{...tx,network_objects:1}],[base,change,modules,{...tx,strict:false}]])
+  assert.equal(await compareNames(...args),null);
+});

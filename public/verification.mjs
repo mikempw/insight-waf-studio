@@ -252,6 +252,8 @@ export function verification({$,work,api,secured,host,download}){
     if(r.recordedMerge){
       item('Recorded appliance result',r.recordedMerge.message);
       if(modelOnly)item('Appliance outcome unknown','Recorded acceptance is unavailable. The rollback check covers only the model. Verify the exact proposal and baseline on a trusted sandbox.');
+      if(r.recordedMerge.nameComparison)
+        item('Similar lab example','Both VEs accepted an example with a different object prefix. Your names may conflict with existing objects. This proposal remains unverified.');
       const review=r.recordedMerge.comparison?.review;
       if(review){
         item(review.title,review.action);
@@ -347,6 +349,10 @@ export function verification({$,work,api,secured,host,download}){
         if(labProfile){
           const {recordedMerge}=await import('./merge-generator.mjs');
           evidence=await recordedMerge(baseline,proposal,labProfile,'17.5.1.6',tx);
+          if(!prediction&&tx.status==='REVIEW'&&evidence?.comparison?.reason==='NO_MATCH'){
+            const {compareNames}=await import('./rc88-name-comparison.mjs');
+            evidence.nameComparison=await compareNames(baseline,proposal,labProfile,tx);
+          }
         }
         if(tx.mode!=='merge'&&tx.status!=='FAIL')throw Error('The merge could not be parsed. Review the configuration format.');
         if(mergeRecovery(tx)&&!await boundMergeRecovery(tx,baseline,proposal))throw Error('The merge rollback is not bound to these inputs. Verify using localhost or HTTPS.');

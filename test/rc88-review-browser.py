@@ -99,7 +99,7 @@ def exercise(browser, width):
             expect(case).to_contain_text('Offline rollback unverified')
             heading.click()
         panel.get_by_label('Outcome').select_option('Verified rollback')
-        expect(count).to_have_text('0 of 0 cases shown')
+        expect(count).to_have_text('0 of 0 cases shown · No matching records in this platform scope. Clear the filters or change the platform. An empty search gives no appliance verdict.')
         panel.get_by_label('Outcome').select_option('All cases')
     assert len(seen) == 19 and templates == 3, (len(seen), templates)
     action.select_option('Check settings recovery')
@@ -131,7 +131,7 @@ def exercise(browser, width):
         heading.click()
     assert totals == {'conditional': 4, 'unchanged': 2, 'first': 1}, totals
     panel.get_by_label('Outcome').select_option('Verified rollback')
-    expect(count).to_have_text('0 of 0 cases shown')
+    expect(count).to_have_text('0 of 0 cases shown · No matching records in this platform scope. Clear the filters or change the platform. An empty search gives no appliance verdict.')
     assert page.evaluate(snapshot) == before
     page.locator('[data-v=vConfig]').click()
     expect(page.locator('#vBatch')).to_have_value('local draft')

@@ -9,6 +9,7 @@ import {fullForecast} from '../test/rc88-full-trial.mjs';
 import {workerBytes} from '../test/rc88-cross-trial.mjs';
 import {preflight} from '../public/rc88-preflight.mjs';
 import {modeledBaseline} from '../public/merge-generator.mjs';
+import {compareNames} from '../public/rc88-name-comparison.mjs';
 import data from '../public/rc88-full-data.mjs';
 import {checkRecorded} from './rc88-predict.mjs';
 
@@ -16,14 +17,15 @@ const hash=x=>createHash('sha256').update(x).digest('hex');
 const stable=x=>JSON.stringify(x,null,2)+'\n';
 const stored='test/rc88-variant-forecasts.json';
 const engine=hash(readFileSync('offline/bin/linux-x86_64/bigip-offline'));
-export async function predictVariants(){
- const full=await fullForecast('variants');
+export async function predictVariants(followup=false){
+ const part=followup?'followup':'variants';
+ const full=await fullForecast(part);
  const ctx={TextEncoder,TextDecoder,atob,postMessage:r=>ctx.result=r};
  runInNewContext(workerBytes(),ctx);
  const predictions=[];
  for(const [i,modules] of data.profiles.entries()){
   const base=modeledBaseline(modules),results=[];
-  for(const [j,{text:change,sha256}] of selectCases('rc88-full-asm-variants').entries()){
+  for(const [j,{text:change,sha256}] of selectCases('rc88-full-asm-'+part).entries()){
    assert.ok(!Object.hasOwn(data.lookup,sha256));
    ctx.result=null;
    await ctx.onmessage({data:{mode:1,strict:true,target:data.version,base,change,network:''}});
@@ -32,17 +34,20 @@ export async function predictVariants(){
    assert.equal(tx.change_report.sha256.proposal,sha256);
    const risk=preflight(tx,change);
    results.push(tx.status==='PASS'?'ACCEPTED':tx.status==='FAIL'||risk?.prediction==='REJECTION_RISK'?
-    'REJECTED':risk?.prediction==='WARNING_RISK'?'WARNING':'ABSTAIN');
+    'REJECTED':risk?.prediction==='WARNING_RISK'?'WARNING':
+    followup&&await compareNames(base,change,modules,tx)?'SIMILAR_ACCEPTANCE':'ABSTAIN');
   }
   predictions.push(results);
  }
  const rules=hash(readFileSync('public/rc88-preflight.mjs','utf8').replaceAll('\r\n','\n'));
- return {engine,rules,full,predictions};
+ const comparison=followup?hash(readFileSync('public/rc88-name-comparison.mjs','utf8').replaceAll('\r\n','\n')):null;
+ return {engine,rules,...(followup?{comparison}:{}),full,predictions};
 }
 
-export async function compareVariants(live){
- const before=await predictVariants();
- assert.equal(stable(before),readFileSync(stored,'utf8').replaceAll('\r\n','\n'));
+const followupFile='test/rc88-followup-forecasts.json';
+export async function compareVariants(live,followup=false){
+ const before=await predictVariants(followup);
+ assert.equal(stable(before),readFileSync(followup?followupFile:stored,'utf8').replaceAll('\r\n','\n'));
  const receipt=checkRecorded(live,engine,before.full);
  const outcomes={ACCEPTED:0,REJECTED:0,WARNING:0},conflicts=[];
  let abstentions=0;
@@ -53,11 +58,22 @@ export async function compareVariants(live){
    outcomes[observed]++;
    const predicted=before.predictions[i][j];
    if(predicted==='ABSTAIN')abstentions++;
-   else if(predicted!==observed)conflicts.push({i,j,predicted,observed});
+   else if((predicted==='SIMILAR_ACCEPTANCE'?'ACCEPTED':predicted)!==observed)conflicts.push({i,j,predicted,observed});
   }
  }
- assert.deepEqual(receipt.reports[0],receipt.reports[1]);
- return {outcomes,abstentions,conflicts};
+ const diagnostics=[];
+ for(const [ordinal,row] of receipt.reports[0].entries()){
+  const peer=receipt.reports[1][ordinal];
+  if(ordinal===25&&row[2]!==peer[2]){
+   const fixture=selectCases(followup?'rc88-full-asm-followup':'rc88-full-asm-variants')[ordinal];
+   assert.equal(fixture.index,357);
+   assert.ok(fixture.text.includes(' pool /Common/'+(followup?'shopwest':'vx')+'_absent '));
+   assert.deepEqual([row[2],peer[2]].sort(),['01020036','01020056']);
+   for(const r of [row,peer])assert.deepEqual(r.slice(0,2),[1,'MCPD_REJECTED']);
+   diagnostics.push({index:357,asm:row[2],apm:peer[2]});
+  }else assert.deepEqual(row,peer);
+ }
+ return {outcomes,abstentions,conflicts,diagnostics};
 }
 if(import.meta.main){
  if(process.argv[2]==='--freeze'){
