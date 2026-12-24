@@ -40,7 +40,8 @@ test('fixed host backup scope accepts no command arguments, guest commands or ot
 });
 
 import {zstdCompressSync} from 'node:zlib';
-import {inspectDisk} from '../lib/rc88-vm-stream.mjs';
+import {open,link,unlink} from 'node:fs/promises';
+import {inspectDisk,inspectRestoreDisk} from '../lib/rc88-vm-stream.mjs';
 import {auditVma} from '../lib/rc88-vma-audit.mjs';
 
 const target={id:123,name:'F5BIGIP1',mac:'02:00:00:00:00:01'};
@@ -152,4 +153,85 @@ test('VMA restores fragmented input and sparse and dense cluster masks in memory
   assert.equal(report.zeroClusters,16383);
   assert.equal(report.guestRestoreTested,false);
  }
+});
+
+// The synthetic 1 GiB layout allocates only a few KiB on tmpfs. Put the
+// physical data out of order, and leave a large sparse tail after cluster 2.
+function restoreFixture(){
+ const raw=example(),first=16384,body=first+512;
+ const head=Buffer.from(raw.subarray(0,body));
+ head.writeUInt16BE(19,first+6);
+ for(const [i,index,mask] of [[0,2,0xffff],[1,0,1],[2,1,0x8002]]){
+  head.writeUInt16BE(mask,first+40+i*8);
+  head.writeUInt32BE(index,first+44+i*8);
+ }
+ return Buffer.concat([head,Buffer.alloc(65536,0x71),raw.subarray(body,body+4096),
+  Buffer.alloc(4096,0x46),Buffer.alloc(4096,0x31),raw.subarray(body+4096)]);
+}
+
+test('attended disk reconstruction preserves positions, sparse sectors, boot and capacity',
+ {skip:process.platform!=='linux'},async t=>{
+ const dir=mkdtempSync('/dev/shm/rc88-test-'),path=dir+'/source',key=randomBytes(32),binding={slot:0};
+ t.after(()=>rmSync(dir,{recursive:true,force:true}));
+ const data=restoreFixture();
+ await sealArchive(Readable.from([zstdCompressSync(data)]),path,key,binding);
+ const reference=await inspectDisk(path,key,binding,target);
+ const handle=await open(dir+'/raw','wx+',0o600);
+ try{
+  const restored=await inspectRestoreDisk(path,key,binding,target,handle);
+  assert.deepEqual(restored,reference);
+  assert.equal(restored.disk.zeroClusters,16381);
+  assert.equal(restored.disk.guestRestoreTested,false);
+  const st=await handle.stat();
+  assert.equal(st.size,1024**3);
+  assert.ok(st.blocks*512<1024**2);
+  const read=async(position,n)=>{
+   const out=Buffer.alloc(n,0xff);
+   assert.equal((await handle.read(out,0,n,position)).bytesRead,n);
+   return out;
+  };
+  const expected=Buffer.alloc(4*65536);
+  expected.writeUInt16BE(0x55aa,510);
+  expected.fill(0x46,65536+4096,65536+2*4096);
+  expected.fill(0x31,2*65536-4096,2*65536);
+  expected.fill(0x71,2*65536,3*65536);
+  assert.ok((await read(0,expected.length)).equals(expected));
+  assert.ok((await read(st.size-4096,4096)).equals(Buffer.alloc(4096)));
+  await assert.rejects(inspectRestoreDisk(path,key,binding,target,handle));
+  assert.equal((await handle.stat()).size,st.size);
+  assert.ok((await read(0,expected.length)).equals(expected));
+ }finally{await handle.close()}
+});
+
+test('disk reconstruction refuses unsafe destinations and discards incomplete outputs',
+ {skip:process.platform!=='linux'},async t=>{
+ const dir=mkdtempSync('/dev/shm/rc88-invalid-'),path=dir+'/source',key=randomBytes(32),binding={slot:0};
+ t.after(()=>rmSync(dir,{recursive:true,force:true}));
+ const data=restoreFixture();
+ await sealArchive(Readable.from([zstdCompressSync(data)]),path,key,binding);
+ const raw=dir+'/raw';
+ const restore=(h,p=path)=>inspectRestoreDisk(p,key,binding,target,h);
+ await assert.rejects(restore(raw));
+ const handle=await open(raw,'wx+',0o600);
+ try{
+  await handle.chmod(0o640);
+  await assert.rejects(restore(handle));
+  await handle.chmod(0o600);
+  await link(raw,dir+'/alias');
+  await assert.rejects(restore(handle));
+  await unlink(dir+'/alias');
+  for(const flags of ['a+','r']){
+   const other=await open(raw,flags);
+   try{await assert.rejects(restore(other))}finally{await other.close()}
+  }
+  const truncated=dir+'/short';
+  await sealArchive(Readable.from([zstdCompressSync(data.subarray(0,-512))]),truncated,key,binding);
+  await assert.rejects(restore(handle,truncated),/disk coverage/);
+  assert.equal((await handle.stat()).size,0);
+  const damaged=readFileSync(path);
+  damaged[damaged.length-1]^=1;
+  writeFileSync(path,damaged);
+  await assert.rejects(restore(handle));
+  assert.equal((await handle.stat()).size,0);
+ }finally{await handle.close()}
 });

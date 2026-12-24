@@ -40,4 +40,10 @@ Studio validates the manifest, authenticated frame sequence, terminal frame, com
 
 The readback also enforces the capture layout on the archived VM configuration. It rejects ambiguous disk identifiers, duplicate settings, additional attached storage, inserted media, hooks, guest agents, orphaned configuration records and empty trailing extents. The two existing encrypted archives passed this stricter readback against their retained local receipt on 24 December 2026. The regression suite exercises fragmented sparse and dense disk input using synthetic data.
 
-A live restore, license check, MCPD load, baseline readback, monitored traffic, failure recovery and an eligibility decision still require an authorized isolated recovery procedure. Follow [the seven-step procedure](RC88-REQUALIFY.md). Studio does not accept archive receipts as approval for any write.
+## Isolated disk reconstruction
+
+The Linux-only `inspectRestoreDisk` library function is for separately authorized local recovery exercises. The ordinary verification command still discards all disk data. The library takes an already opened, empty, owner-only file handle. The caller must create it exclusively on a private encrypted temporary filesystem, protect process memory and crash handling, and keep a guest disconnected from host networks. The library checks file ownership and access flags. It cannot prove the filesystem is encrypted or enforce hypervisor isolation.
+
+Cluster writes use their original disk positions. Unallocated regions stay sparse. The boot cluster is written only after frame authentication, full cluster coverage and the terminal checks. The caller must compare the returned stream digests with the original pinned manifest and recheck controller history before attaching anything. Discard all output on failure. A partial file or a file left after interruption is unsafe to attach. Never attach this image to a production guest. Clean up the disposable copy, consoles and encryption mapping after the exercise.
+
+Booting a copy does not prove monitored traffic, committed rollback or eligibility. Follow [the seven-step procedure](RC88-REQUALIFY.md). Studio does not accept archive receipts as approval for any write.
