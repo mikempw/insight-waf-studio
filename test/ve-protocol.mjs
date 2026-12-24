@@ -15,12 +15,13 @@ import {qualify} from './ve-qualification.mjs';
 const [account,host,pins,confirm]=process.argv.slice(2);
 const observe='Observe fixed synthetic verify-merge outcomes on a standalone baseline.';
 const scopes=[
+ ['namespace-rc91','namespace_rc91','Read fixed AFM namespace availability and discard ACL controls.','namespace91'],
  ['acl-rc91','acl_rc91','Validate and discard fixed AFM transactions under paired inventory guards.','acl91'],
  ['order-rc91','order_rc91','Validate and discard fixed linked LTM recovery batches under paired inventory guards.','order91'],
  ['protocol-rc91','protocol_rc91','Validate and discard fixed listener profile checks on both original VEs.','protocol91'],
  ['transient-rc91','transient_rc91','Validate and discard fixed transient dependency controls on both original VEs.','transient91'],
  ['ltm-rc91','ltm_rc91','Validate and discard 29 fixed LTM changes and their combined cleanup on both original VEs.','ltm91'],
- ...['pairs','controls','stacks','routes','waf','guards','firewall','filter','weights','tiers','selection','explicit','listeners','contexts','links','constraints','transport','remedies','state','triples',...coverageParts].map(part=>['full-rc88-'+part,'full_rc88_'+part,
+ ...['pairs','controls','stacks','routes','waf','guards','firewall','aclmerge','filter','weights','tiers','selection','explicit','listeners','contexts','links','constraints','transport','remedies','state','triples',...coverageParts].map(part=>['full-rc88-'+part,'full_rc88_'+part,
     'RC.91 fixed mixed-module '+part+' on both VEs using verify-merge only.','full88',part]),
  ['full-rc88-followup','full_rc88_followup','Validate a second fixed prefix and 28 additional reference controls on both VEs.','full88','followup'],
  ['full-rc88-variants','full_rc88_variants','Validate 100 fixed renamed declarations on both VE profiles without applying them.','full88','variants'],
@@ -171,6 +172,11 @@ async function probe(){
    return {result:'OBSERVED',purpose:'paired-baseline',licenseSignals,status:'HOLD',validationOnly:true,
     unchanged:true,quarantines:2,reentryAuthorized:false,deploymentEnabled:false,rollbackVerified:false,
     started:samples[0].started,finished:samples[1].finished,receipt:prospectiveReceipt(samples)};
+ }
+ if(operation==='namespace91'){
+   if(process.argv.length!==10||account!=='root')throw Error();
+   const {namespaceTrial}=await import('./rc91-protocol-trial.mjs');
+   return namespaceTrial(host,pins,process.argv.slice(6,9),process.argv[9],args);
  }
  if(operation==='acl91'){
    if(process.argv.length!==10||account!=='root')throw Error();

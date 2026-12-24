@@ -1,0 +1,26 @@
+{
+  "strict": "edee4aa444a0a837b74aeea8ac4f01c88e03c7cf52e3bae326e604f3aa55ccbc",
+  "worker": "ca2d32fcb52efc2eafd9b93f514458a74dea9061eb5f34553a353c6496c2c79a",
+  "profiles": [
+    "asm,ltm",
+    "apm,ltm"
+  ],
+  "results": [
+    {
+      "part": "aclmerge",
+      "inputs": "f1246e3ed4c2934138609e27e9d90603b0d237168d7cccee5728d3d55f7f1ff9",
+      "rows": [
+        {
+          "strict": "RRRRRRRRRRRRRRRRR",
+          "forecast": "RRA???R?R????R???",
+          "digest": "f467264c9adc8d4978e35dcb84fd6fd39eaf5d653c0392d41c3d93077a669e2d"
+        },
+        {
+          "strict": "RRRRRRRRRRRRRRRRR",
+          "forecast": "RRA???R?R????R???",
+          "digest": "f467264c9adc8d4978e35dcb84fd6fd39eaf5d653c0392d41c3d93077a669e2d"
+        }
+      ]
+    }
+  ]
+}

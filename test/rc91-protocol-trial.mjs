@@ -294,3 +294,116 @@ async function pairedTrial(host,pins,sockets,anchor,args,orders,acl=false){
  return validate({...scope,profiles:profiles.slice(),started:samples[0].started,finished:samples[1].finished,
   reports,evidence:digest([acl?'rc91/acl':orders?'rc91/order':'rc91/protocol',samples,scope.vectorDigest,hash(script),reports])});
 }
+
+// Diagnostic replay of pinned controls. Accept no output text from the VM
+// except fixed classes and exact validation-only transcript outcomes.
+const scopeIds=['isolated-address','isolated-rule','literal-policy','absent-enforced','absent-staged','list-forward'];
+function scopeVectors(){
+ const all=reviewedOrders(true);
+ return scopeIds.map(id=>all.find(v=>v.id===id));
+}
+const components=['address-list','rule-list','policy'];
+const statuses=['OK','WARNING','UNAVAILABLE','UNEXPECTED','INVALID','AMBIGUOUS','PROVISION','LICENSE','MODULE','SYNTAX','NOT_FOUND','ERROR','UNKNOWN'];
+export function namespaceScript(){
+ check(arguments.length===0);
+ const full=aclScript();
+ check(hash(full)==='dffae29e09796be2bf85a8559541fdb9a0abf0abd22c32e760cb0d39b5f33980');
+ const first=full.indexOf('\ntrial '),last=full.lastIndexOf('\nempty\n');
+ check(first>0&&last>first);
+ // Distinguish namespaces invisible in the appliance shell from an
+ // invalid option on an otherwise recognised create. Do not emit listings.
+ const diagnose=`describe_namespace(){
+   local reply=\${1,,}
+   case "$reply" in
+     *warning*) reason=WARNING ;;
+     *provision*) reason=PROVISION ;;
+     *licens*) reason=LICENSE ;;
+     *not\\ available*|*not\\ enabled*|*disabled*) reason=UNAVAILABLE ;;
+     *unexpected\\ argument*|*unexpected\\ token*) reason=UNEXPECTED ;;
+     *not\\ found*|*unknown\\ command*) reason=NOT_FOUND ;;
+     *invalid*) reason=INVALID ;;
+     *ambiguous*) reason=AMBIGUOUS ;;
+     *module*) reason=MODULE ;;
+     *syntax*) reason=SYNTAX ;;
+     *error*) reason=ERROR ;;
+     *) reason=UNKNOWN ;;
+   esac
+ }`;
+ const read=`
+for component in address-list rule-list policy; do
+  if response=$(tmsh -q list security firewall "$component" 2>&1); then
+    if [[ -z "$response" || "$response" = "security firewall $component "* ]]; then reason=OK
+    else describe_namespace "$response"; fi
+  else describe_namespace "$response"; fi
+  echo "NAMESPACE $component $reason"
+done
+unset response reason
+[[ "$(snapshot)" = "$expected" ]] || exit 75
+`;
+ const head=full.slice(0,first).replace('interactive_check() ',()=>diagnose+'\ninteractive_check() ')
+  .replace(/case "\$reply" in\n        \*\[Ww\]arning\*[\s\S]*?\n      esac/,'describe_namespace "$reply"');
+ check(head.includes('describe_namespace "$reply"'));
+ return head+read+scopeVectors().map(({id,commands})=>'trial '+id+' '+commands.map(quote).join(' ')).join('\n')+full.slice(last);
+}
+function scopeCheck(r){
+ check(r&&r.namespaces?.length===components.length&&r.rows?.length===scopeIds.length);
+ const namespaces=components.map((name,i)=>{
+   const item=r.namespaces[i];
+   check(statuses.includes(item[1]));
+   return [name,item[1]];
+ });
+ const rows=scopeVectors().map(({id,commands},i)=>{
+  const row=r.rows[i];
+  if(row[1]!=='UNCLASSIFIED')return checkedRow(id,row);
+  const [position,kind]=row[2].split(':');
+  check(statuses.includes(kind)&&kind!=='OK'&&/^[0-3]$/.test(position)&&Number(position)<=commands.length);
+  return [id,'UNCLASSIFIED',position+':'+kind];
+ });
+ check(isDeepStrictEqual(r,{namespaces,rows}));
+ return r;
+}
+export function parseNamespace(stdout,snapshot){
+ check(typeof snapshot==='string'&&/^17\.5\.1\.6 0\.0\.25 nominal Standalone( [a-f0-9]{64}){3}$/.test(snapshot));
+ const lines=stdout.split('\n');
+ check(lines.shift()==='PTY '+snapshot);
+ const namespaces=components.map(name=>{
+  const [key,component,reason,...extra]=lines.shift().split(' ');
+  check(key==='NAMESPACE'&&name===component&&extra.length===0);
+  return [name,reason];
+ });
+ const rows=scopeIds.map(id=>{
+  const line=lines.shift();
+  if(line==='DISCARDED '+id)return [id,'ACCEPTED',null];
+  const match=/^DETAIL ([a-z-]+) ([0-3]) ([A-Z_]+)$/.exec(line);
+  if(match&&match[1]===id)return [id,'UNCLASSIFIED',match[2]+':'+match[3]];
+  const rejected=/^REJECTED ([a-z-]+) (01[0-9a-fA-F]{6}:3)$/.exec(line);
+  check(rejected&&rejected[1]===id);
+  return [id,'MCPD_REJECTED',rejected[2].toLowerCase()];
+ });
+ check(lines.join('\n')==='UNCHANGED\n');
+ return scopeCheck({namespaces,rows});
+}
+export function checkNamespaceReceipt(receipt){
+ const {started,finished,evidence,reports}=receipt;
+ check(Number.isSafeInteger(started)&&Number.isSafeInteger(finished)&&started>0&&started<finished&&finished<=Date.now()&&finished-started<=1800000);
+ check(typeof evidence==='string'&&/^[a-f0-9]{64}$/.test(evidence)&&Array.isArray(reports)&&reports.length===2);
+ reports.forEach(scopeCheck);
+ check(isDeepStrictEqual(receipt,{...fixed,purpose:'namespace-discard',perProfile:scopeIds.length,vectorDigest:digest(scopeVectors()),
+  profiles,started,finished,evidence,reports}));
+ return receipt;
+}
+export async function namespaceTrial(host,pins,sockets,anchor,args){
+ check(arguments.length===5);
+ const script=namespaceScript();
+ const {observe,bind,samples}=pairObserver(host,pins,sockets,anchor,args,true);
+ observe();
+ const inputs=[bind(0),bind(1)];
+ check(isDeepStrictEqual(inputs.map(([,b])=>b.modules),profiles));
+ const results=await Promise.allSettled(inputs.map(async pair=>runOne(...pair,script,parseNamespace)));
+ observe();
+ check(results.every(r=>r.status==='fulfilled'));
+ const reports=results.map(r=>r.value);
+ return checkNamespaceReceipt({...fixed,purpose:'namespace-discard',perProfile:scopeIds.length,vectorDigest:digest(scopeVectors()),
+  profiles:profiles.slice(),started:samples[0].started,finished:samples[1].finished,
+  reports,evidence:digest(['rc91/namespace',samples,hash(script),reports])});
+}
