@@ -1,3 +1,4 @@
+import {tierAlternative,tierDraftForText} from './rc91-priority-builder.mjs';
 import {selectionAlternative} from './rc91-selection-builder.mjs';
 // Compare only fixed lab examples. Do not patch or infer names from a customer draft.
 import {buildService,serviceLinks} from './rc91-service-builder.mjs';
@@ -42,23 +43,37 @@ function minimalComparison(text){
  const at=text.includes(' /Common/tcp { }')?' /Common/tcp { }':' profiles {';
  return ['Restore the HTTP profile without changing TLS.',text.replace(at,at+' /Common/http { }')];
 }
-export async function serviceComparison(base,proposal,profile){
+export function serviceComparison(base,proposal,profile){
+ return compare(base,proposal,profile,false);
+}
+// A valid declaration may disable every backend or have an unattainable
+// minimum. These comparisons preserve the original acceptance and risk.
+export function capacityComparison(base,proposal,profile){
+ return compare(base,proposal,profile,true);
+}
+async function compare(base,proposal,profile,capacity){
  try{
   if(typeof proposal!=='string'||proposal.length>4096||!profiles.includes(profile)||
      base!==modeledBaseline(profile))return null;
+  const row=capacity?tierDraftForText(proposal):null;
+  if(capacity&&(!row||(!row.id.startsWith('all-')&&row.group!=='minimum')))return null;
   examples??=corrections();
-  const pair=examples.get(proposal)??minimalComparison(proposal)??selectionAlternative(proposal);
+  const pair=examples.get(proposal)??minimalComparison(proposal)??selectionAlternative(proposal)??tierAlternative(proposal);
   if(!pair)return null;
   const [advice,text]=pair;
   const [original,sha256]=await Promise.all([digest(proposal),digest(text)]);
   let strict;
   for(const modules of profiles){
    const scope={modules,version:'17.5.1.6',build:'0.0.25',baselineSha256:await digest(modeledBaseline(modules))};
-   const rejected=matrixLookup({...scope,proposalSha256:original});
+   const prior=matrixLookup({...scope,proposalSha256:original});
    const accepted=matrixLookup({...scope,proposalSha256:sha256});
-   if(!rejected?.exact||!accepted?.exact||!['MCPD_REJECTED','SYNTAX_REJECTED'].includes(rejected.native)||
+   if(capacity){
+    if(prior?.native!=='ACCEPTED'||accepted?.strict!=='PASS')return null;
+    if(row.group==='minimum'?!prior.warnings.includes('POOL_PRIORITY_CAPACITY'):prior.strict!=='PASS')return null;
+   }else if(!['MCPD_REJECTED','SYNTAX_REJECTED','INPUT_REJECTED'].includes(prior?.native))return null;
+   if(!prior?.exact||!accepted?.exact||
       accepted.native!=='ACCEPTED'||!['PASS','REVIEW'].includes(accepted.strict)||
-      rejected.eligible||accepted.eligible||rejected.template||accepted.template)return null;
+      prior.eligible||accepted.eligible||prior.template||accepted.template)return null;
    if(modules===profile)strict=accepted.strict;
   }
   return Object.freeze({advice,text,sha256,strict,eligible:false,deploymentEnabled:false,rollbackVerified:false});

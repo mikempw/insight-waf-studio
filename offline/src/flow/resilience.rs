@@ -152,7 +152,19 @@ pub(crate) fn run(q: &Value) -> Value {
             || val(o, "min-active-members").is_some_and(|v| v != "0")
             || o.fields.contains_key("min-up-members")
     });
-    for m in members {
+    let mut remaining = members.clone();
+    let priority = &t["priority"];
+    let priority_after = if priority.is_null() {
+        Value::Null
+    } else {
+        priority::activate(
+            &mut remaining,
+            priority["min_active_members"].as_u64().map(|n| n as u32),
+            priority["reason"].as_str(),
+            |name| down.contains(pool) || down.contains(name),
+        )
+    };
+    for (m, surviving) in members.iter().zip(&remaining) {
         let name = get(m, "member");
         let off = m["admin_disabled"] == true;
         let failed = down.contains(pool) || down.contains(name);
@@ -166,7 +178,8 @@ pub(crate) fn run(q: &Value) -> Value {
                 }
             }
         }
-        rows.push(json!({"member":name,"address":m["address"],"port":m["port"],"eligible_before":!off,"eligible_after":!off&&!failed,"failed":failed,"route":path}))
+        rows.push(json!({"member":name,"address":m["address"],"port":m["port"],"eligible_before":!off,"eligible_after":!off&&!failed,"failed":failed,"route":path,
+            "priority_group":m["priority_group"],"priority_active_before":m["priority_active"],"priority_active_after":surviving["priority_active"]}))
     }
     let unknown = t["warnings"].as_array().is_some_and(|a| !a.is_empty())
         || unsupported > 0
@@ -184,5 +197,6 @@ pub(crate) fn run(q: &Value) -> Value {
         "PASS"
     };
     json!({"operation":"resilience","status":status,"native_verified":false,"trace":t,"pool":pool,"eligible_before":active,"eligible_after":after,"members":rows,"unsupported_routes":unsupported,"priority_or_threshold_review":group,
- "scope":"New connection and configured candidates only. Longest matching connected or static route in the same domain. Health, persistence, priority selection, dynamic routing and next-hop reachability are unknown."})
+ "priority_before":priority,"priority_after":priority_after,
+ "scope":"New connection and configured candidates only. Priority groups assume healthy available members. Longest matching connected or static route in the same domain. Health, persistence, actual selection, dynamic routing and next-hop reachability are unknown."})
 }

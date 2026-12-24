@@ -70,7 +70,8 @@ function selected(r,side,label){
  assert.equal(f.after.pool,prefix+side+'_pool',label);
  assert.deepEqual(f.after.top_candidates,[f.after.virtual],label);
  assert.equal(f.after.unresolved_count,0);
- assert.deepEqual(f.after.members,[{address:side==='a'?'192.0.2.81':'192.0.2.82',
+ assert.deepEqual(f.after.members.map(({address,admin_disabled,member,port})=>({address,admin_disabled,member,port})),
+  [{address:side==='a'?'192.0.2.81':'192.0.2.82',
   admin_disabled:false,member:prefix+side+':8443',port:8443}]);
 }
 function ambiguous(r,id){

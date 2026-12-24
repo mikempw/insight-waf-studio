@@ -163,6 +163,13 @@ pub(crate) fn stock(kind: &str, name: &str) -> bool {
         _ => false,
     }
 }
+// Only classify unambiguous negative or overflowing decimal values.
+// Other representations retain the unsupported-field review.
+fn invalid_unsigned_limit(s: &str) -> bool {
+    let digits = s.strip_prefix('-').unwrap_or(s);
+    !digits.is_empty() && digits.bytes().all(|b| b.is_ascii_digit())
+        && (digits.parse::<u32>().is_err() || (s.starts_with('-') && digits.bytes().any(|b| b != b'0')))
+}
 fn member_fields(s: &[Tok<'_>], source: &'static str, check: bool) -> (Option<String>, bool) {
     let (f, repeated) = fields(s, source);
     let unmodeled = check
@@ -337,6 +344,13 @@ pub fn check(state: &Db, changed: &Set<String>, removed: &Set<String>, all: bool
             let mut refs: Vec<(&str, &str, usize)> = vec![];
             match key {
                 "description" if f.val().is_some() => {}
+                // Both lab profiles accepted these explicit administrative
+                // overrides on static nodes, including with enabled children.
+                // Other runtime and inherited states stay under review.
+                "session" | "state"
+                    if node && release == Some([17, 5, 1, 6])
+                        && val(o, "address").is_some_and(literal)
+                        && matches!((key, v), ("session", "user-disabled") | ("state", "user-down")) => {}
                 "address" if node => {
                     if !literal(v) {
                         issue!(
@@ -377,6 +391,11 @@ pub fn check(state: &Db, changed: &Set<String>, removed: &Set<String>, all: bool
                                     member_fields(body.unwrap_or_default(), f.source, edited);
                                 if edited {
                                     let (options, _) = fields(body.unwrap_or_default(), f.source);
+                                    if release == Some([17, 5, 1, 6]) && options
+                                        .get("connection-limit").and_then(Field::val)
+                                        .is_some_and(invalid_unsigned_limit) {
+                                        issue!(f, "MEMBER_CONNECTION_LIMIT", "Use a member connection limit from 0 through 4294967295. Weighted least connections requires a positive limit on the selected level.", true)
+                                    }
                                     for key in ["priority-group", "ratio"] {
                                         if options.get(key).is_some_and(|arg| {
                                             !arg.val().is_some_and(|x| x.parse::<u32>().is_ok())
@@ -699,6 +718,9 @@ pub fn check(state: &Db, changed: &Set<String>, removed: &Set<String>, all: bool
                 | "vlans-disabled"
                     if virtual_ && f.args.is_empty() => {}
                 "connection-limit" if v.parse::<u32>().is_ok() => {}
+                "connection-limit" if node && release == Some([17, 5, 1, 6]) && invalid_unsigned_limit(v) => {
+                    issue!(f, "NODE_CONNECTION_LIMIT", "Use a node connection limit from 0 through 4294967295. Weighted least connections on nodes requires a positive limit.", true)
+                }
                 "connection-limit" if virtual_ => {
                     issue!(f, "LISTENER_CONNECTION_LIMIT", "Use a connection limit from 0 through 4294967295.", release == Some([17, 5, 1, 6]))
                 }

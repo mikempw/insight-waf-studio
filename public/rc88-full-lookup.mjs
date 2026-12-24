@@ -24,7 +24,13 @@ function lookupRecorded(query,current){
  const entry=lookup[proposalSha256];
  const [template,native,codes,prior,findings,earlierCodes,conflict]=results[entry[1+profile]];
  const active=original&&current&&matrix.activeStrict?.[proposalSha256+'-'+profile];
- if(active&&(!['REVIEW','FAIL'].includes(prior)||active[0]!=='FAIL'||native!=='MCPD_REJECTED'))return null;
+ if(active){
+  const limit=prior==='REVIEW'&&native==='INPUT_REJECTED'&&!codes.length&&
+   Array.isArray(active[1])&&active[1].includes('ROLLBACK_REQUIRED')&&
+   (active[1].includes('MEMBER_CONNECTION_LIMIT')&&findings.includes('MEMBER_FIELDS')||
+    active[1].includes('NODE_CONNECTION_LIMIT')&&findings.includes('WEIGHTED_NODE_LIMIT'));
+  if(!['REVIEW','FAIL'].includes(prior)||active[0]!=='FAIL'||(!limit&&native!=='MCPD_REJECTED'))return null;
+ }
  const [strict,warnings]=active||[prior,findings];
  const decision=template?'TEMPLATE':native==='ACCEPTED'?'ACCEPTED':native.endsWith('_REJECTED')?'REJECTED':
   native.endsWith('_WARNING')?'WARNING':'INCONCLUSIVE';

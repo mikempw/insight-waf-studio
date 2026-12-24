@@ -14,6 +14,8 @@ import extended from '../public/rc91-extended-data.mjs';
 const sha=s=>createHash('sha256').update(s).digest('hex');
 const read=path=>readFileSync(path,'utf8').replaceAll('\r\n','\n');
 const plans={
+ tiers:'cc4c12a0b7402e34438be74ecd404ba2830e243592f583451a766d5043ceff6b',
+ weights:'f28fb9aca7f61e68f93b186ae386da76c065c42f2e2aee86c6e18cb12ca1fcaf',
  selection:'f5c1258a20e83826fcfd91beb918c0ef69e385225216212557ca4e2a3fa690a0',
  explicit:'9390bf7809aa8facefbc48ef35445006ab9e8fa5196d43434b0971840484edae',
  listeners:'ef38cc99ad29ab48f3f2698cdab0a9ae10cf3109d2a53d4978e342e58bd75289',
@@ -23,6 +25,16 @@ const plans={
 export async function serviceAudit(native=false,selected=['explicit','listeners','links','contexts']){
  assert.ok(selected.length&&selected.every(k=>Object.hasOwn(plans,k))&&new Set(selected).size===selected.length);
  const prediction=await predict(selected,native);
+ const poolParts=['tiers','weights'];
+ const alternatives=[];
+ if(selected.some(part=>poolParts.includes(part))){
+  for(const key of poolParts){
+   const raw=read('test/rc91-ve-matrix-'+key+'.json');
+   assert.equal(sha(raw),extended.receipts[key]);
+   const {reports}=await readObservation(key);
+   for(const row of selectCases('rc88-full-asm-'+key))alternatives.push({...row,reports});
+  }
+ }
  const supplemental=selected.includes('contexts')?await readObservation('listeners'):null;
  if(supplemental)assert.equal(sha(read('test/rc91-ve-matrix-listeners.json')),extended.receipts.listeners);
  const worker=read('public/offline-worker.js');
@@ -32,7 +44,7 @@ export async function serviceAudit(native=false,selected=['explicit','listeners'
  const version='17.5.1.6',comparisons={},corrections={},receipts=new Set();
  let accepted=0,rejected=0,verified=0,negativeControls=0,strictComparisons=0,observations=0;
  const binary='offline/bin/linux-x86_64/bigip-offline';
- if(native)assert.equal(sha(readFileSync(binary)),'1e24f350a2d54638443df53a14a90e7d28ceb901621b38a39e4d32d658f78f38');
+ if(native)assert.equal(sha(readFileSync(binary)),'9c39b401fb3b6cd6e2bde9ce314f0ea0c8f02c62d9647715cca16b936541297e');
  for(const part of selected){
   const plan=read('test/rc91-'+part+'-plan.json');
   assert.equal(sha(plan),plans[part]);
@@ -79,15 +91,16 @@ export async function serviceAudit(native=false,selected=['explicit','listeners'
     assert.deepEqual(evidence.record.codes,codes);
     assert.equal(evidence.record.strict,tx.status);
     if(status!=='ACCEPTED'){
-     assert.equal(status,part==='selection'&&module==='selection/prefix-overflow'?'SYNTAX_REJECTED':'MCPD_REJECTED');
+     if(poolParts.includes(part))assert.ok(['MCPD_REJECTED','SYNTAX_REJECTED','INPUT_REJECTED'].includes(status));
+     else assert.equal(status,part==='selection'&&module==='selection/prefix-overflow'?'SYNTAX_REJECTED':'MCPD_REJECTED');
      assert.ok(evidence.blocked&&tx.status!=='PASS'&&!tx.rollback_gate.verified);
      rejected++;
      const [family,variant]=module.split('/');
-     if(part==='selection'){
+     if(part==='selection'||poolParts.includes(part)){
       const correction=await serviceComparison(base,change,modules);
-      const alternative=cases.find(r=>r.text===correction?.text);
+      const alternative=(part==='selection'?cases:alternatives).find(r=>r.text===correction?.text);
       assert.ok(alternative&&alternative.sha256===correction.sha256,module);
-      for(const rows of record.reports)assert.deepEqual(rows[alternative.index],[0,'ACCEPTED'],module);
+      for(const rows of alternative.reports??record.reports)assert.deepEqual(rows[alternative.index],[0,'ACCEPTED'],module);
      }else if(part==='contexts'&&index>=233&&index<=237){
       const rows=selectCases('rc88-full-asm-listeners'),original=2*(index-233);
       assert.equal(rows[original].text,change);
@@ -133,4 +146,4 @@ function listenerCorrection(index){
  if(i===1||i===2)return 224;
  if(i>=5&&i<=8)return 228;
 }
-if(import.meta.main)console.log(JSON.stringify(await serviceAudit(process.argv.includes('--native'),process.argv.includes('--selection')?['selection']:undefined),null,2));
+if(import.meta.main)console.log(JSON.stringify(await serviceAudit(process.argv.includes('--native'),process.argv.includes('--selection')?['selection']:process.argv.includes('--pools')?['tiers','weights']:undefined),null,2));

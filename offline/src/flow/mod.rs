@@ -2,6 +2,7 @@
 // No sockets, DNS, Tcl, packet replay or modeled health checks.
 mod listener;
 mod policy;
+mod priority;
 pub(crate) mod resilience;
 mod suite;
 pub(super) const SUITE_LIMIT: usize = 8 * 1024 * 1024;
@@ -219,9 +220,14 @@ fn backends(db: &Db, p: &Obj, q: &Request, r: &mut Value) {
     let mut choices = vec![];
     let mut count = 0;
     let mut possible = 0;
+    let mut issue = priority::pool_issue(p);
+    let mut endpoints = Set::new();
+    let mut addresses = Set::new();
     for (member, b) in checks::pairs(list(p, "members")) {
         count += 1;
         if count > 128 {
+            issue =
+                Some("Priority activation needs the entire pool. Limit the trace to 128 members.");
             warn(
                 r,
                 "Pool has more than 128 members. Further candidates omitted.",
@@ -229,6 +235,7 @@ fn backends(db: &Db, p: &Obj, q: &Request, r: &mut Value) {
             continue;
         }
         let Ok((node, port)) = checks::endpoint(member.word) else {
+            issue.get_or_insert("Resolve all endpoint names and service ports.");
             warn(r, "A pool member endpoint could not be parsed.");
             continue;
         };
@@ -238,7 +245,25 @@ fn backends(db: &Db, p: &Obj, q: &Request, r: &mut Value) {
         let addr = get("address")
             .or_else(|| parent.and_then(|o| val(o, "address")))
             .unwrap_or_else(|| node.rsplit('/').next().unwrap());
-        let valid = listeners::ip(addr).is_some_and(|(a, _)| !a.is_unspecified());
+        let endpoint = listeners::ip(addr);
+        let valid = endpoint.is_some_and(|(a, _)| !a.is_unspecified());
+        let group = if dup {
+            None
+        } else {
+            priority::number(&opts, "priority-group")
+        };
+        if !valid
+            || b.is_none()
+            || group.is_none()
+            || !node.starts_with('/')
+            || !endpoints.insert((node, port))
+            || !addresses.insert((endpoint, port))
+            || listeners::ip(node.rsplit('/').next().unwrap())
+                .is_some_and(|ip| Some(ip) != endpoint)
+            || !priority::supported(&opts, parent, addr)
+        {
+            issue.get_or_insert("Resolve duplicate, missing or unsupported member addresses, states or priority settings.");
+        }
         if !valid || dup {
             warn(r, "A member address or its settings could not be resolved.")
         }
@@ -267,9 +292,17 @@ fn backends(db: &Db, p: &Obj, q: &Request, r: &mut Value) {
             port
         };
         choices.push(
-            json!({"member":member.word,"address":target,"port":service,"admin_disabled":off}),
+            json!({"member":member.word,"address":target,"port":service,"admin_disabled":off,"priority_group":group}),
         );
     }
+    let minimum = priority::number(&p.fields, "min-active-members");
+    let activation = priority::activate(&mut choices, minimum, issue, |_| false);
+    if let Some(reason) = activation["reason"].as_str() {
+        warn(r, reason)
+    } else if activation["threshold_met"] == false {
+        warn(r, "Available members cannot meet min-active-members even with all priority groups active.")
+    }
+    r["priority"] = activation;
     r["member_count"] = json!(count);
     r["members"] = json!(choices);
     r["load_balancing"] = json!(val(p, "load-balancing-mode").unwrap_or("round-robin"));
@@ -400,6 +433,7 @@ const STEPS: &[&str] = &[
     "rule",
     "pool",
     "load_balancing",
+    "priority",
     "members",
     "member_count",
     "snat",

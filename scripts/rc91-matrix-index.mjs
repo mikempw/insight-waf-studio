@@ -32,6 +32,18 @@ export function checkStrict(part,index,recorded,observation,tx){
  assert.equal(tx.status,'FAIL');
  const [exit,outcome,code]=observation;
  assert.equal(exit,1);
+ if(outcome==='INPUT_REJECTED'){
+  // Only the historical decimal limit underflow/overflow cases and their
+  // renamed controls changed from advisory review to a strict failure.
+  assert.deepEqual(observation,[1,'INPUT_REJECTED']);
+  assert.equal(recorded,'REVIEW');
+  const member=part===3?[4,6]:part===4?[11,12]:['variants','followup'].includes(part)?[52,70]:[];
+  const node=part===4?[20,21]:['variants','followup'].includes(part)?[71]:[];
+  assert.ok(member.includes(index)||node.includes(index));
+  const reason=node.includes(index)?'NODE_CONNECTION_LIMIT':'MEMBER_CONNECTION_LIMIT';
+  assert.ok(tx.findings.some(f=>f.level==='FAIL'&&f.code===reason));
+  return;
+ }
  assert.equal(outcome,'MCPD_REJECTED');
  let reason;
  if([2,'variants','followup'].includes(part)){
@@ -158,7 +170,7 @@ export async function generate(native=false){
   }
  }
  assert.equal(lookup.size,748);
- assert.equal(Object.keys(activeStrict).length,12);
+ assert.equal(Object.keys(activeStrict).length,24);
  const data={version,build,worker,activeStrictWorker,activeStrict,profiles,baselines,times,changes,
   results:[...table.keys()].map(k=>JSON.parse(k)),lookup:Object.fromEntries(lookup)};
  return '// Generated from paired validation-only receipts by scripts/rc91-matrix-index.mjs.\nexport default '+JSON.stringify(data)+';\n';
