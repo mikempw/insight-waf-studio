@@ -108,7 +108,9 @@ with sync_playwright() as pw:
                         exclusiveWriterProven=False, rollbackVerified=False, deploymentEnabled=False)
             for check, message in [(None, "could not confirm"), (dict(status="BUSY"), "Another operation"),
                                    (dict(good, deploymentEnabled=True), "could not confirm"),
-                                   (good, "blocked a second controller session")]:
+                                   (good, "blocked a second controller session"),
+                                   (dict(good, studioPairReservedAndReleased=True), "verified the local trust policy")]:
+
                 button.click()
                 expect(result).to_contain_text(message)
                 expect(button).to_be_enabled()

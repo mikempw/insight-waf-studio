@@ -1,3 +1,4 @@
+import {studioEnrolled,withStudioReservation} from '../lib/rc91-studio-policy.mjs';
 import {withControllerLock} from '../lib/rc88-controller-lock.mjs';
 import {labJournal as controllerJournal} from './rc57-authority.mjs';
 // Opt-in, operator-attended transport test. No proposal, configuration or key input over MCP.
@@ -373,9 +374,11 @@ for await(const line of createInterface({input:process.stdin})){
  else if(phase===2&&q.method==='tools/call'&&q.params?.name===tool.name&&JSON.stringify(q.params.arguments)==='{}'){
    console.error(new Date().toISOString(),tool.name,'started');
    try{
-     const data=await withControllerLock(controllerJournal(),async()=>operation==='disposition65'?
+     const perform=async()=>operation==='disposition65'?
        await (await import('./rc65-ceremony.mjs')).collectDisposition(probe,process.argv[9]):
-       operation==='review65'||operation==='archive88'?await probe():runLabOperation(operation,probe));
+       operation==='review65'||operation==='archive88'?await probe():runLabOperation(operation,probe);
+     const data=await (studioEnrolled()?withStudioReservation(operation,perform,{host,pins}):
+       withControllerLock(controllerJournal(),perform));
      console.error(new Date().toISOString(),tool.name,data.result);
      reply({content:[{type:'text',text:JSON.stringify(data)}],isError:fixture?!data.proposalVerified:!['BATCH','PTY','INSPECTED','OBSERVED'].includes(data.result)});
    }catch(error){

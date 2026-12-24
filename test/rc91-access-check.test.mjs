@@ -20,6 +20,9 @@ test('Studio accepts only the paired RC.91 dry-run policy and returns no executi
  assert.equal(pair.unchanged,true);
  assert.equal(pair.rollbackVerified,false);
  const parse=patch=>accessFields(JSON.stringify({...reply,...patch}),20000);
+ assert.equal(parse({policy:'STUDIO_PAIR'}).studioPairReservedAndReleased,true);
+ for(const policy of ['APPROVED','',null,true])assert.throws(()=>parse({policy}));
+ assert.throws(()=>parse({policy:'STUDIO_PAIR',exclusiveWriterProven:true}));
  assert.deepEqual(parse({}),{at:20000,preparedAt:15000,status:'HOLD',commandsMatched:true,offlineReplay:true,
   controllerLockTested:true,lockReleased:true,independentApproval:false,exclusiveWriterProven:false,
   rollbackVerified:false,deploymentEnabled:false});

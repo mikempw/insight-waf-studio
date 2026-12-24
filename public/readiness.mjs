@@ -120,6 +120,7 @@ async function checkAccess(button,node){
    r.rollbackVerified!==false||r.deploymentEnabled!==false||!Number.isSafeInteger(r.at))throw Error();
   node.textContent='Checked '+new Date(r.at).toLocaleString()+'. Both drafts match the recorded VE dry runs. '+
    'The offline engine verified the sample change and its inverse. It rejected the same inverse after a simulated priority change. '+
+   (r.studioPairReservedAndReleased===true?'Studio verified the local trust policy and reserved both VEs for this check. ':'')+
    'Studio blocked a second controller session and released the lock. This does not lock other BIG-IP management paths. '+
    'Both holds remain. No live rollback was attempted.';
  }catch{
