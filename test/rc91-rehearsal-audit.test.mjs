@@ -1,0 +1,193 @@
+// Rehearse only recorded, validation-only examples. Do not turn acceptance
+// of a different declaration or synthetic inventory into a pass on the draft.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
+import {readFileSync} from 'node:fs';
+import {runInNewContext} from 'node:vm';
+import {rehearsalAudit} from '../scripts/rc91-rehearsal-audit.mjs';
+import {parts,profiles} from '../scripts/rc91-matrix.mjs';
+import {prepareFull,selectCases} from './ve-corpus.mjs';
+import {modeledBaseline} from '../public/merge-generator.mjs';
+import {acceptedReview} from '../public/rc88-accepted-review.mjs';
+import remedies from '../public/rc91-remedy-data.mjs';
+
+const hash=text=>createHash('sha256').update(text).digest('hex');
+const ctx={TextEncoder,TextDecoder,atob,postMessage:r=>ctx.result=r};
+runInNewContext(readFileSync('public/offline-worker.js','utf8'),ctx);
+async function inspect(data){
+ ctx.result=null;
+ await ctx.onmessage({data});
+ return structuredClone(ctx.result);
+}
+function input(change,modules='asm,ltm'){
+ return {change,modules,base:modeledBaseline(modules),version:'17.5.1.6',build:'0.0.25'};
+}
+const cases=part=>selectCases('rc88-full-asm-'+part);
+function held(proof){
+ assert.ok(Object.isFrozen(proof));
+ assert.equal(proof.blocked,true);
+ for(const field of ['nativeVerified','rollbackVerified','eligible','deploymentEnabled'])
+  assert.equal(proof[field],false);
+}
+
+test('the 485 expanded reviews and 511 archived reviews preserve the original blocks',{timeout:180000},async()=>{
+ const audit=await rehearsalAudit();
+ assert.deepEqual(audit,{
+  total:996,counts:{OTHER_PROFILE:519,CREDENTIAL_REQUIRED:2,SERVICE_CORRECTION:130,CURRENT_SETTING:6,
+   FIRST_USE_BLOCKED:36,STRUCTURAL_ONLY:303},
+  expanded:{STRUCTURAL_ONLY:303,FIRST_USE_BLOCKED:34,OTHER_PROFILE:112,SERVICE_CORRECTION:36},
+  structural:952,alternatives:655,pairedCorrections:36,comparisons:0,deploymentEnabled:false
+ });
+ assert.equal(Object.values(audit.expanded).reduce((a,b)=>a+b),485);
+});
+
+test('all 18 paired remedies bind to two profiles, preserve the original holds and check both negative controls',async()=>{
+ await prepareFull();
+ const seen=new Set();
+ for(const part of parts.filter(p=>!Number.isInteger(p)))for(const {text,sha256} of cases(part)){
+  if(!Object.hasOwn(remedies.links,sha256))continue;
+  assert.ok(!seen.has(sha256));
+  seen.add(sha256);
+  assert.equal(hash(text),sha256);
+  for(const modules of profiles){
+   const original=input(text,modules);
+   const calls=[];
+   const proof=await acceptedReview(original,async data=>{
+    const tx=await inspect(data);
+    calls.push({data,tx});
+    return tx;
+   });
+   held(proof);
+   assert.equal(proof.kind,'SERVICE_CORRECTION');
+   assert.equal(proof.structuralMatch,true);
+   const alt=proof.alternative;
+   held(alt);
+   assert.equal(alt.recordedAlternativeAt,remedies.finished);
+   assert.notEqual(alt.change,text);
+   assert.equal(alt.proposalSha256,remedies.links[sha256]);
+   assert.equal(hash(alt.change),remedies.links[sha256]);
+   assert.equal(alt.base,modeledBaseline(alt.modules));
+   assert.equal(alt.modules,text.startsWith('ltm lsn-pool ')?'cgnat,'+modules:modules);
+   assert.equal(alt.negativeControlRejected,true);
+   assert.equal(alt.strict,true);
+   assert.deepEqual(calls.map(c=>[c.data.mode,c.tx.status,c.tx.rollback_gate.verified]),[
+    [1,'REVIEW',false],[9,'REVIEW',false],[9,'FAIL',false],
+    [1,'PASS',true],[9,'PASS',true],[9,'FAIL',false]
+   ]);
+   for(const [i,{data,tx}] of calls.entries()){
+    const expected=i<3?original:alt;
+    assert.equal(data.change,expected.change);
+    assert.equal(data.base,expected.base);
+    assert.equal(tx.native_verified,false);
+    if(i===1||i===4)assert.equal(tx.manual_rollback.matches_baseline,true);
+    if(i===2||i===5){
+     assert.equal(tx.manual_rollback.matches_baseline,false);
+     assert.ok(tx.manual_rollback.residual_objects.length);
+     assert.ok(tx.findings.some(f=>f.code==='ROLLBACK_INCOMPLETE'&&f.level==='FAIL'));
+    }
+   }
+   assert.equal(calls[3].tx.generated_rollback.script,alt.undo);
+   assert.equal(calls[4].data.target,original.version+'\n'+alt.undo);
+   assert.equal(calls[4].tx.change_report.sha256.rollback,hash(alt.undo));
+   assert.deepEqual(original,input(text,modules));
+  }
+ }
+ assert.equal(seen.size,18);
+ assert.deepEqual(seen,new Set(Object.keys(remedies.links)));
+});
+
+test('synthetic provisioning, structural restoration and missing prior settings remain distinct',async()=>{
+ await prepareFull();
+ const pairs=cases('pairs');
+ const basic=await acceptedReview(input(pairs[1].text),inspect);
+ held(basic);
+ assert.deepEqual([basic.kind,basic.structuralMatch,basic.alternative],['STRUCTURAL_ONLY',true,null]);
+ const sslo=input(pairs[4].text),calls=[];
+ assert.match(sslo.change,/sys provision sslo /);
+ const missing=await acceptedReview(sslo,async request=>{calls.push(request.mode);return inspect(request)});
+ held(missing);
+ assert.deepEqual(calls,[1]);
+ assert.deepEqual([missing.kind,missing.structuralMatch,missing.alternative],['FIRST_USE_BLOCKED',false,null]);
+ const original=input(pairs[18].text);
+ const other=await acceptedReview(original,inspect);
+ held(other);held(other.alternative);
+ assert.equal(other.kind,'OTHER_PROFILE');
+ assert.equal(other.alternative.change,original.change);
+ assert.equal(other.alternative.modules,'afm,asm,ltm');
+ assert.notEqual(other.alternative.base,original.base);
+ assert.equal(other.alternative.recordedAlternativeAt,null);
+});
+
+test('reject substituted drafts, changed build, wrong baseline, stale input and altered remedy links',async()=>{
+ await prepareFull();
+ const row=cases('variants')[57],original=input(row.text);
+ for(const patch of [{change:row.text+' '},{change:row.text.replaceAll('vx_','unobserved_')},
+  {base:original.base+' '},{build:'0.0.26'},{version:'17.5.1.5'},{modules:'apm,ltm'}]){
+  let called=false;
+  assert.equal(await acceptedReview({...original,...patch},()=>{called=true}),null);
+  assert.equal(called,false);
+ }
+ const stale={...original};
+ const pending=acceptedReview(stale,inspect);
+ stale.change+=' ';
+ assert.equal(await pending,null);
+ const saved=remedies.links[row.sha256];
+ try{
+  remedies.links[row.sha256]=hash(original.change);
+  assert.equal(await acceptedReview(original,inspect),null);
+ }finally{remedies.links[row.sha256]=saved}
+ for(const [key,value] of [['unchanged',false],['validationOnly',false],['deploymentEnabled',true]]){
+  const before=remedies[key];
+  try{
+   remedies[key]=value;
+   assert.equal(await acceptedReview(original,inspect),null);
+  }finally{remedies[key]=before}
+ }
+});
+
+test('tampered inverses, fabricated gates and damaged negative controls cannot produce a rehearsal',async()=>{
+ await prepareFull();
+ const original=input(cases('variants')[57].text);
+ const runs=[];
+ const result=await acceptedReview(original,async data=>{
+  const tx=await inspect(data);
+  runs.push(structuredClone(tx));
+  return tx;
+ });
+ assert.equal(result.kind,'SERVICE_CORRECTION');
+ assert.deepEqual(runs[5].manual_rollback.steps.map(s=>s.status),['FAILED','SKIPPED','SKIPPED']);
+ const edits=[
+  [0,t=>t.change_report.sha256.proposal='0'.repeat(64)],
+  [0,t=>t.rollback_gate.verified=true],
+  [1,t=>t.manual_rollback.steps[0].action='modify'],
+  [1,t=>t.manual_rollback.matches_baseline=false],
+  [1,t=>t.change_report.rollback.gate.required=false],
+  [2,t=>t.manual_rollback.residual_objects=[]],
+  [2,t=>t.manual_rollback.matches_baseline=true],
+  [3,t=>t.generated_rollback.script+='delete ltm pool /Common/extra\n'],
+  [3,t=>t.generated_rollback.command_count++],
+  [3,t=>t.change_report.decision='BLOCK'],
+  [4,t=>t.change_report.sha256.rollback=runs[5].change_report.sha256.rollback],
+  [4,t=>t.manual_rollback.steps[0].object='ltm pool /Common/different'],
+  [4,t=>t.rollback_gate.verified=false],
+  [5,t=>t.native_verified=true],
+  [5,t=>t.manual_rollback.matches_baseline=true],
+  [5,t=>t.manual_rollback.residual_objects.fill('other')],
+  [5,t=>t.manual_rollback.steps[0].action='modify'],
+  [5,t=>t.manual_rollback.steps[0].object='ltm pool /Common/different'],
+  [5,t=>t.manual_rollback.steps[0].status='DAMAGED'],
+  [5,t=>t.manual_rollback.steps[1].action='delete'],
+  [5,t=>t.manual_rollback.steps[1].object='ltm node /Common/different'],
+  [5,t=>t.manual_rollback.steps[1].status='FAILED']
+ ];
+ for(const [stage,edit] of edits){
+  let index=0;
+  const bad=await acceptedReview(original,async()=>{
+   const tx=structuredClone(runs[index]);
+   if(index++===stage)edit(tx);
+   return tx;
+  });
+  assert.equal(bad,null,'stage '+stage+' '+String(edit));
+ }
+});

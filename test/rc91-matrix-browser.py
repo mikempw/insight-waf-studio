@@ -66,11 +66,94 @@ def check_transport(page, recorded):
     if recorded:
         expect(at('#vItems')).to_contain_text('Accepted by the lab VE')
         expect(at('#vItems')).not_to_contain_text('Rejected by MCPD')
+        rehearse = page.get_by_role('button', name='Rehearse rollback offline', exact=True)
+        rehearse.click()
+        expect(at('#vItems')).to_contain_text('An incomplete inverse failed as expected', timeout=20000)
+        expect(at('#vItems')).to_contain_text('live rollback is unverified')
+        expect(at('#vItems')).not_to_contain_text('Rehearsal incomplete')
+        expect(at('#vMerge')).to_have_value(tcp)
+        expect(at('#vSaveUndo')).to_be_disabled()
+        expect(at('#vSend')).to_be_disabled()
     at('[data-v=vConfig]').click()
     compare.uncheck()
     expect(at('#vStackPrefix')).to_have_value('st91')
     expect(at('#vStackMissing')).to_be_enabled()
     expect(at('#vStackProtocol')).to_be_hidden()
+
+
+def check_tls_remedy(page, profile):
+    at = page.locator
+    before = at('#vMerge').input_value()
+    at('#vRemedyBuilder > summary').click()
+    # Locate the archived listener by its identity, independent of menu order.
+    position, original, broken = page.evaluate("""async () => {
+        const {default: data} = await import('./rc91-remedy-data.mjs');
+        const i = data.examples.findIndex(r => r.part === 'transport' && r.index === 91);
+        return [i, data.examples[i].original, data.examples[i].broken];
+    }""")
+    alternative = original.replace('ip-protocol udp profiles { /Common/udp',
+                                   'ip-protocol tcp profiles { /Common/tcp')
+    assert alternative != original and broken == alternative.replace('context clientside', 'context serverside')
+    at('#vRemedyCase').select_option(str(position))
+    at('#vRemedyProfile').select_option(profile)
+    mode = at('#vRemedyMode')
+    mode.select_option('original')
+    button = at('#vRemedyCheck')
+    at('#vRemedyDrafts details > summary').click()
+    preview = at('#vRemedyDrafts pre')
+    expect(preview).to_be_visible()
+    assert preview.text_content() == original
+    assert at('#vRemedyBuilder').evaluate('el=>el.scrollWidth<=el.clientWidth+1')
+    replace_draft(page, button, False)
+    expect(at('#vMerge')).to_have_value(before)
+    replace_draft(page, button, True)
+    expect(at('#vReview')).to_be_visible()
+    expect(at('#vMerge')).to_have_value(original)
+    expect(at('#vBaseline')).to_contain_text(profile.upper().replace(',', ' + '))
+    expect(at('#vItems')).to_contain_text('Accepted by the lab VE')
+    expect(at('#vItems')).to_contain_text('UDP_CLIENTSSL_REVIEW')
+    expect(at('#vTx')).to_have_text('REVIEW')
+    expect(at('#vBack')).to_have_text('Blocked')
+    expect(at('#vSaveUndo')).to_be_disabled()
+    expect(at('#vSend')).to_be_disabled()
+    page.get_by_role('button', name='Rehearse rollback offline', exact=True).click()
+    expect(at('#vItems')).to_contain_text('Both VEs accepted this different declaration', timeout=20000)
+    expect(at('#vItems')).to_contain_text('The original change remains blocked')
+    expect(at('#vItems')).not_to_contain_text('Rehearsal incomplete')
+    expect(at('#vMerge')).to_have_value(original)
+    expect(at('#vSaveUndo')).to_be_disabled()
+    expect(at('#vSend')).to_be_disabled()
+    assert alternative in at('#vItems details pre').all_text_contents()
+    at('[data-v=vConfig]').click()
+    expect(mode).to_have_value('original')
+    expect(at('#vRemedyProfile')).to_have_value(profile)
+    mode.select_option('alternative')
+    assert preview.text_content() == alternative
+    expect(at('#vItems')).to_be_empty()
+    replace_draft(page, button, False)
+    expect(at('#vMerge')).to_have_value(original)
+    replace_draft(page, button, True)
+    expect(at('#vReview')).to_be_visible()
+    expect(at('#vMerge')).to_have_value(alternative)
+    expect(at('#vItems')).to_contain_text('Accepted by the lab VE')
+    expect(at('#vTx')).to_have_text('PASS')
+    expect(at('#vBack')).to_have_text('Verified')
+    expect(at('#vSend')).to_be_disabled()
+    at('[data-v=vConfig]').click()
+    mode.select_option('broken')
+    assert preview.text_content() == broken
+    assert at('#vRemedyBuilder').evaluate('el=>el.scrollWidth<=el.clientWidth+1')
+    replace_draft(page, button, True)
+    expect(at('#vReview')).to_be_visible()
+    expect(at('#vMerge')).to_have_value(broken)
+    expect(at('#vState')).to_have_text('Change blocked')
+    expect(at('#vTx')).to_have_text('FAIL')
+    expect(at('#vItems')).to_contain_text('Rejected by MCPD')
+    expect(at('#vItems')).to_contain_text('01070734')
+    expect(at('#vItems')).not_to_contain_text('Accepted by the lab VE')
+    expect(at('#vSaveUndo')).to_be_disabled()
+    expect(at('#vSend')).to_be_disabled()
+    at('[data-v=vConfig]').click()
 
 
 def check_protocol_commands(page):
@@ -141,6 +224,12 @@ def exercise(browser, origin, width, recorded=True):
     expect(at('#vSend')).to_be_disabled()
     if recorded:
         expect(at('#vItems')).to_contain_text('Accepted by the lab VE')
+        check = page.get_by_role('button', name='Rehearse rollback offline', exact=True)
+        check.click()
+        expect(at('#vItems')).to_contain_text('An incomplete inverse failed as expected', timeout=20000)
+        expect(check).to_be_disabled()
+        expect(at('#vSaveUndo')).to_be_disabled()
+        expect(at('#vSend')).to_be_disabled()
     at('[data-v=vConfig]').click()
     original = at('#vMerge').input_value()
     at('#vPairVariant').select_option('controls')
@@ -213,6 +302,8 @@ def exercise(browser, origin, width, recorded=True):
     expect(at('#vItems')).not_to_contain_text('Accepted by the lab VE')
     assert 'sampleSite_service' in at('#vMerge').input_value()
     at('[data-v=vConfig]').click()
+    if recorded:
+        check_tls_remedy(page, 'apm,ltm' if width == 375 else 'asm,ltm')
     at('#vClear').click()
     draft = 'create net vlan /Common/site tag 304\ncreate net self /Common/site_self address 192.0.2.2/24 vlan /Common/unavailable allow-service none'
     at('#vBatch').fill(draft)

@@ -58,6 +58,8 @@ export async function recordedMerge(baseline,proposal,profile,version,tx){
  return {comparison,match:true,eligible:false,blocked,record:ref,
   message:label+(ref.codes.length?' ('+ref.codes.join(', ')+')':'')+' on TMOS '+ref.version+' build '+ref.build+
    ' with '+ref.modules.toUpperCase()+'. Same declaration and modeled lab baseline.'+(ref.recordedAt?' Recorded '+ref.recordedAt.slice(0,10)+'.':'')+
+   (ref.peerCodes&&ref.codes.join()!==ref.peerCodes.join()?
+     ' The other VE rejected the same missing pool with '+ref.peerCodes.join(', ')+'. Restore the pool reference and verify again.':'')+
    (ref.earlierCodes?.length?' Earlier lab rejection code '+ref.earlierCodes.join(', ')+'.':'')+
    (ref.recheckedAt?' Rechecked '+ref.recheckedAt.slice(0,10)+' with the same outcome.'+
      (ref.repeatCodes.join()!==ref.codes.join()?' The repeat returned '+ref.repeatCodes.join(', ')+

@@ -1,3 +1,4 @@
+import remedies from './rc91-remedy-data.mjs';
 import matrix from './rc91-matrix-data.mjs';
 import data from './rc88-full-data.mjs';
 import archive from './rc88-mcpd-index.mjs';
@@ -7,7 +8,10 @@ import archive from './rc88-mcpd-index.mjs';
 function lookupRecorded(query,current){
  const {version,build,worker,profiles,baselines}=data;
  const original=typeof query?.proposalSha256==='string'&&Object.hasOwn(data.lookup,query.proposalSha256);
- const source=original?data:matrix;
+ const supplement=current&&!original&&typeof query?.proposalSha256==='string'&&
+  !Object.hasOwn(matrix.lookup,query.proposalSha256)&&Object.hasOwn(remedies.lookup,query.proposalSha256);
+ const source=original?data:supplement?remedies:matrix;
+ if(supplement&&(!remedies.validationOnly||!remedies.unchanged||remedies.deploymentEnabled!==false))return null;
  const {results,lookup}=source;
  if(source.version!==version||source.build!==build||source.worker!==worker||worker!==archive.engine||query?.version!==version||query.build!==build)return null;
  const {modules,proposalSha256,baselineSha256}=query;
@@ -30,6 +34,7 @@ function lookupRecorded(query,current){
   repeatCodes:Object.freeze(changed?[changed[2]]:[...codes]),correctionIndex:changed?.[3]??null,
   earlierCodes:Object.freeze([...earlierCodes]),conflict,latestCheck:original?Object.freeze({at:new Date(matrix.times[entry[0]]).toISOString(),
    codes:Object.freeze(update?[update[0]]:[...codes]),correctionIndex:update?.[1]??null}):null,
+  peerCodes:supplement?Object.freeze([...results[entry[2-profile]][2]]):null,
   recordedAt:new Date(source.times[entry[0]]).toISOString(),
   exact:!conflict&&['ACCEPTED','REJECTED'].includes(decision),eligible:false,engine:worker});
 }
