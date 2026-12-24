@@ -214,6 +214,104 @@ fn access_service(tx: &Value, change: &str) -> Option<Value> {
     }))
 }
 
+// REVIEWs only. Three independent families may create four objects because
+// the listener and its pool must stay together. Keep the broader two-family
+// grammar unchanged. Only names may vary in the fixed component shapes.
+fn triple(tx: &Value, base: &str, change: &str) -> Option<Value> {
+    let changes = tx["changes"].as_array()?;
+    if !matches!(changes.len(), 3 | 4)
+        || change.len() >= 2048
+        || !change.ends_with('\n')
+        || change.contains(['\r', '\t'])
+        || tx["status"] != "REVIEW"
+        || tx["forward_status"] != "REVIEW"
+        || tx["change_report"]["decision"] != "BLOCK"
+        || tx["rollback_gate"]["verified"] != false
+        || tx["baseline_objects"] != 3
+        || tx["result_objects"] != 3 + changes.len()
+        || tx["coverage"]["truncated"] != false
+        || tx["coverage"]["in_scope"] != changes.len()
+        || !["asm", "apm"].iter().any(|m| base == format!(
+            "sys global-settings {{ hostname lab.example.invalid }}\nsys provision {m} {{ level nominal }}\nsys provision ltm {{ level nominal }}\n"
+        ))
+    {
+        return None;
+    }
+    let mut objects = std::collections::BTreeSet::new();
+    let mut names = std::collections::BTreeSet::new();
+    let mut kinds = std::collections::BTreeSet::new();
+    let mut parts = Vec::new();
+    let mut start = 0;
+    // Consume whole lines only. Never split a multiline rule into separate
+    // declarations or drop unmatched trailing text.
+    for (end, _) in change.match_indices('\n') {
+        let part = &change[start..=end];
+        let Some(kind) = family(part) else {
+            continue;
+        };
+        if !kinds.insert(kind) || kinds.len() > 3 {
+            return None;
+        }
+        let (key, body) = part.split_once(" {")?;
+        if !objects.insert(key) {
+            return None;
+        }
+        if kind != "partition" && kind != "sslo" {
+            let name = key.rsplit_once(' ')?.1;
+            if !simple_name(name)
+                || matches!(name, "/Common/clientssl" | "/Common/analytics")
+                || !names.insert(name)
+            {
+                return None;
+            }
+        }
+        // family() checks complete token shapes, including the explicit
+        // virtual-to-pool binding. Narrow its free text and scalar fields.
+        let supported = match kind {
+            "service" => {
+                let (pool, vs) = part.split_once('\n')?;
+                let listener = vs.split_once(" {")?.0;
+                let name = listener.strip_prefix("ltm virtual ")?;
+                pool.ends_with(" { }")
+                    && vs.lines().count() == 1
+                    && vs.contains(" destination /Common/198.51.100.31:443 pool ")
+                    && names.insert(name)
+                    && objects.insert(listener)
+            }
+            "partition" => part == "auth partition qa_tenant { description qa }\n",
+            "filter" | "datacenter" | "pem" | "dos" | "fraud" => body == " description qa }\n",
+            "category" => body == " display-name qa }\n",
+            "lsn" => body == " members { 192.0.2.0/28 } }\n",
+            "vlan" => body == " tag 301 }\n",
+            "firewall" => body == " rules { qa_allow { action accept ip-protocol tcp } } }\n",
+            "rule" => body == "\n    when HTTP_REQUEST { return }\n}\n",
+            "asm" | "sslo" | "analytics" | "tls" | "application" | "group" => {
+                part.lines().count() == 1
+            }
+            _ => false,
+        };
+        if !supported {
+            return None;
+        }
+        parts.push(part);
+        start = end + 1;
+    }
+    if parts.len() != 3
+        || start != change.len()
+        || objects.len() != changes.len()
+        || !changes
+            .iter()
+            .all(|c| c["object"].as_str().is_some_and(|k| objects.remove(k)))
+        || !parts.iter().all(|part| plausible(base, part))
+    {
+        return None;
+    }
+    Some(json!({
+        "prediction":"ACCEPTANCE_POSSIBLE","code":"INDEPENDENT_TRIPLE",
+        "action":"Three separate forward checks passed. Verify their interaction and recovery together in a sandbox. Provisioning can leave residual state."
+    }))
+}
+
 pub fn classify(tx: &Value, base: &str, change: &str) -> Option<Value> {
     if change.len() > 4096
         || base.len() > 2048
@@ -292,5 +390,93 @@ pub fn classify(tx: &Value, base: &str, change: &str) -> Option<Value> {
           "action":"Each independent component passed a separate forward model. Check provisioning, interactions and rollback together on a sandbox. First-use provisioning can leave residual state."}),
         );
     }
-    None
+    triple(tx, base, change)
+}
+
+#[cfg(test)]
+mod triple_tests {
+    use crate::{predict, VERSION};
+
+    const BASE: &str = "sys global-settings { hostname lab.example.invalid }\nsys provision asm { level nominal }\nsys provision ltm { level nominal }\n";
+    const SERVICE: &str = "ltm pool /Common/backends { }\nltm virtual /Common/front { destination /Common/198.51.100.31:443 pool /Common/backends }\n";
+    const FILTER: &str = "apm url-filter /Common/example { description qa }\n";
+    const RULE: &str = "ltm rule /Common/rule {\n    when HTTP_REQUEST { return }\n}\n";
+    const VLAN: &str = "net vlan /Common/example_vlan { tag 301 }\n";
+
+    fn triple(base: &str, change: &str) -> bool {
+        let Some(p) = predict(base, change) else {
+            return false;
+        };
+        p["result"]["code"] == "INDEPENDENT_TRIPLE"
+    }
+
+    #[test]
+    fn advisory_keeps_every_hold_and_never_splits_a_pool_or_rule() {
+        for base in [BASE.to_owned(), BASE.replace("asm", "apm")] {
+            for change in [
+                format!("{SERVICE}{FILTER}{RULE}"),
+                format!("{RULE}{SERVICE}{FILTER}"),
+                format!("{FILTER}{RULE}{SERVICE}"),
+                format!("{FILTER}{VLAN}sys provision sslo {{ level nominal }}\n"),
+            ] {
+                let p = predict(&base, &change).unwrap();
+                assert_eq!(p["result"]["code"], "INDEPENDENT_TRIPLE");
+                assert_eq!(p["result"]["prediction"], "ACCEPTANCE_POSSIBLE");
+                assert_eq!(p["strict"], "REVIEW");
+                for flag in ["nativeVerified", "eligible", "deploymentEnabled"] {
+                    assert_eq!(p[flag], false);
+                }
+                let tx = bigip_offline::verify_config(
+                    "merge", &base, &change, "", VERSION, 0, None, true,
+                );
+                assert_eq!(tx["change_report"]["decision"], "BLOCK");
+                assert_eq!(tx["rollback_gate"]["verified"], false);
+                assert_eq!(tx["rollback_gate"]["required"], true);
+            }
+        }
+    }
+
+    #[test]
+    fn unrelated_settings_aliases_and_different_contexts_do_not_inherit_the_advisory() {
+        let original = format!("{SERVICE}{FILTER}{VLAN}");
+        assert!(triple(BASE, &original));
+        for change in [
+            original.replace("description qa", "description other"),
+            original.replace("tag 301", "tag 302"),
+            original.replace("31:443", "31:8443"),
+            original.replace("pool /Common/backends }", "pool /Common/missing }"),
+            original.replace("/Common/front", "/Common/example"),
+            original.replace("/Common/front", "/Other/front"),
+            original.replace("/Common/example ", "/Common/clientssl "),
+            format!("{original}{RULE}"),
+            format!("{FILTER}{VLAN}{}", FILTER.replace("example", "other")),
+            format!("{FILTER}{VLAN}{}", RULE.replace("return", "reject")),
+            format!("{FILTER}{VLAN}ltm lsn-pool /Common/x {{ members {{ 192.0.2.0/29 }} }}\n"),
+            format!("{FILTER}{VLAN}auth partition alternate {{ description qa }}\n"),
+        ] {
+            assert!(!triple(BASE, &change), "{change}");
+        }
+        for base in [
+            BASE.replace("lab.example.invalid", "other.invalid"),
+            BASE.replace("asm", "afm"),
+            format!("{BASE}sys provision apm {{ level nominal }}\n"),
+            format!("{BASE}{VLAN}"),
+        ] {
+            assert!(!triple(&base, &original));
+        }
+    }
+
+    #[test]
+    fn adverse_controls_keep_precedence_over_independent_components() {
+        for control in [
+            "ltm profile client-ssl /Common/c { defaults-from /Common/missing }\n",
+            "gtm wideip a /Common/qa.example.invalid { pools { /Common/missing { } } }\n",
+            "cm device-group /Common/g { type sync-only devices { /Common/missing { } } }\n",
+            "sys url-db url-category /Common/category { }\n",
+            "analytics global-settings { offbox-protocol tcp }\n",
+        ] {
+            let p = predict(BASE, &format!("{FILTER}{VLAN}{control}")).unwrap();
+            assert_eq!(p["result"]["prediction"], "REJECTION_RISK");
+        }
+    }
 }

@@ -42,12 +42,13 @@ pub(crate) fn identify(key: &str, next: &Obj, base: &Db) -> Option<Transition> {
     if old.source != "baseline" || next.source != "candidate" {
         return None;
     }
+    let apm = base.contains_key("sys provision apm");
     let transition = match (key, body(old)?, body(next)?) {
         (NTP, [k, v], [field, list])
             if k.word == "servers"
                 && v.word == "none"
                 && field.word == "servers"
-                && matches!(list.group.as_deref(),Some([host]) if server(host.word)) =>
+                && matches!(list.group.as_deref(),Some([host]) if server(host.word) && (!apm || host.word == "time.example.invalid")) =>
         {
             Transition::Ntp
         }
@@ -84,7 +85,7 @@ pub(crate) fn identify(key: &str, next: &Obj, base: &Db) -> Option<Transition> {
     };
     // Match the isolated lab context. Never infer another provisioning set or
     // allow a change to establish its own prerequisites.
-    if !base.contains_key("sys provision asm") || !base.contains_key("sys provision ltm") {
+    if apm == base.contains_key("sys provision asm") || !base.contains_key("sys provision ltm") {
         return None;
     }
     for (name, obj) in base {
@@ -94,8 +95,12 @@ pub(crate) fn identify(key: &str, next: &Obj, base: &Db) -> Option<Transition> {
         match name.as_str() {
             s if s == key => (),
             "sys global-settings" => (),
-            "sys provision asm" | "sys provision ltm" | "sys provision urldb" => {
-                if (name == "sys provision urldb" && !matches!(transition, Transition::Schedule))
+            "sys provision asm"
+            | "sys provision apm"
+            | "sys provision ltm"
+            | "sys provision urldb" => {
+                if (name == "sys provision urldb"
+                    && (apm || !matches!(transition, Transition::Schedule)))
                     || !matches!(body(obj)?,[level,nominal] if level.word=="level" && nominal.word=="nominal")
                 {
                     return None;

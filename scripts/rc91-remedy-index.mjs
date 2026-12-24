@@ -21,7 +21,11 @@ export async function remedyIndex(native=false){
  const record=await readObservation('remedies');
  const saved=JSON.parse(readFileSync('test/rc91-remedies-plan.json'));
  const current=await predict(['remedies'],native);
- assert.deepEqual(current,saved);
+ // Preserve the pre-run engine identities and all scored outputs.
+ assert.equal(saved.strict,'cea270f66610392fb6f3cbad05d1cfaf64cb3981e902c5766504b0568a866593');
+ assert.equal(saved.worker,'eac493868a6c72e0fbee33b9939137ddbd625a70b86bc54364f124bd41746ebf');
+ assert.equal(current.strict,matrix.activeStrictWorker);
+ assert.deepEqual({...current,strict:saved.strict,worker:saved.worker},saved);
  const {counts,unknown,disagreements,strictConflicts}=comparePart(current.results[0],record);
  assert.deepEqual([unknown,disagreements,strictConflicts],[[],[],[]]);
  assert.equal(counts.ACCEPTED,100);

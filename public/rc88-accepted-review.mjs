@@ -17,13 +17,13 @@ const flags={blocked:true,eligible:false,rollbackVerified:false,nativeVerified:f
 const held=(kind,message,structuralMatch=false,alternative=null)=>
  Object.freeze({...flags,kind,message,structuralMatch,alternative});
 
-function exercise(change,proposalSha256){
+function exercise(change,proposalSha256,settingProfile){
  const settings=settingsRows.find(s=>s.change===change);
  if(settings){
   if(settings.kind==='sslo')return null;
   // Never infer a missing current value. This separate, labeled example
   // includes an explicit earlier state. The original profile stays unchanged.
-  return {kind:'CURRENT_SETTING',modules:settings.modules,change,prior:settings.prior,
+  return {kind:'CURRENT_SETTING',modules:settingProfile??settings.modules,change,prior:settings.prior,
    reason:'The original baseline lacks this setting. Capture its effective current value. The example uses a synthetic prior value. '+settings.scope};
  }
  const service=services.find(s=>s.original===change);
@@ -153,7 +153,9 @@ export async function acceptedReview(input,inspect){
   unchanged();
   if(change==='sys provision sslo { level nominal }\n')return held('FIRST_USE_BLOCKED',
    'First use left a residual provisioning entry. Omit the setting only when nominal SSLO is already confirmed. Otherwise keep the change blocked.');
-  const draft=exercise(change,original.proposalSha256);
+  // RC.88 replays keep the original catalog profile. The RC.91 editor
+  // can now exercise an explicit prior on either selected lab profile.
+  const draft=exercise(change,original.proposalSha256,input.keepSettingProfile===true?modules:null);
   check(draft);
   const alt=await context(draft.modules,modeledBaseline(draft.modules)+(draft.prior||''),draft.change);
   check((alt.base!==base||alt.change!==change)&&(!draft.expected||draft.expected===alt.baselineSha256));
@@ -192,6 +194,8 @@ async function pairedRehearsal(original,inspect){
  const structure=await rehearseStructure({...original,tx:before},inspect);
  check(structure);
  if(structure.outcome==='MISSING_PRIOR'){
+  if(settingsRows.some(row=>row.prior===change))
+   return held('MISSING_PRIOR','This literal setting was accepted by both VEs. Read back the existing fields and confirm the original stanza before building an inverse. A proposed default cannot establish the prior value.');
   check(change.includes('sys provision sslo { level nominal }'));
   return held('FIRST_USE_BLOCKED','This example includes SSLO provisioning. Capture the current provisioning level and verify reversal before changing it. Removing the other objects would leave the provisioning change behind.');
  }

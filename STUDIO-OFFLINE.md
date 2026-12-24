@@ -2,19 +2,25 @@
 
 This build is for local configuration preparation and review on a trusted workstation. It has no HTTP API, device connector service, Git service, credential store or deployment endpoint. It serves only the bundled editor and verification assets over IPv4 loopback. It does not contact a BIG-IP, including during a dry run.
 
+## Check three modules together
+
+In **Configuration merge**, open **Check a three-module example** and choose one of 54 combinations. Compare the standard example with its negative control. The guidance explains when the alternative changes the design. Check licensing and TMM behavior separately.
+
+For a two-module example containing SSLO, **Check component only** offers a separate draft without provisioning. It replaces your draft only after confirmation and starts a new check. A pass applies only to that smaller draft.
+
 ## Compare a service correction
 
 Choose **Configuration merge** and **Compare a lab example with a correction**. Choose a lab profile and check the original, suggested change and rejected example separately. Use **Rehearse rollback offline** to exercise the original review. Studio keeps the original blocked even if a different version passes. See the [paired results and rehearsal limits](RC91-REHEARSAL.md).
 
 ## RC.91 multi-module examples
 
-Use `Studio-Offline-RC91-rehearsal.mjs` for the [paired transport checks](RC91-TRANSPORT.md). The multi-module source bundle has SHA-256 `1aa237a66ac0aaf883c22925977fb5e3c6c4276e95607b097fe867fc18328567`. In configuration dry run, choose **Configuration merge**. Use **Build a two-module example** to check two declarations together or **Build an HTTPS service with policies** to test references on one virtual server. A missing dependency variation demonstrates the failure and a corrected draft. Both use synthetic baselines. A modeled module selection cannot provision a device.
+Use `Studio-Offline-RC91-state.mjs` for the [paired configuration checks](RC91-STATE.md). The multi-module source bundle has SHA-256 `c45c2a5a68d6f121a69d011558c9cd8c5595e7347e4634bb9b86e98afa33268b`. In configuration dry run, choose **Configuration merge**. Use **Build a two-module example** to check two declarations together or **Build an HTTPS service with policies** to test references on one virtual server. A missing dependency variation demonstrates the failure and a corrected draft. Both use synthetic baselines. A modeled module selection cannot provision a device.
 
 For a protocol mismatch, choose **Compare TCP and UDP**, then generate a UDP listener with a TCP profile. Use **Use TCP and verify offline** to compare the corrected version. This action changes the transport. Keep UDP if your service needs datagrams and choose compatible profiles instead.
 
 ## Earlier RC.91 MCPD comparison build
 
-Use `Studio-Offline-RC91-mcpd.mjs` in the startup command below. Windows and WSL reproduced SHA-256 `98525ef18265fa84f37a27faeff24a9694c4d60abce0dc5e7258bc99253d421e`.
+The earlier MCPD build used `Studio-Offline-RC91-mcpd.mjs`. Windows and WSL reproduced SHA-256 `98525ef18265fa84f37a27faeff24a9694c4d60abce0dc5e7258bc99253d421e`.
 
 Open change verification and select **Try LTM validation**. The example shows an accepted pool configuration with a traffic warning. Choose **Review tested alternative** to run the corrected draft. Both results refer to the paired lab VEs. Editing names or values removes the recorded result. For a self-contained batch that creates nodes, a pool and a virtual server, Studio can still run the offline model without a configuration file. Load the original configuration for dependency conflicts and rollback. The offline prediction never grants live verification.
 
@@ -23,7 +29,7 @@ Open change verification and select **Try LTM validation**. The example shows an
 Use Node.js 24. The standalone file needs no npm installation, registry access, Docker, WSL, administrative privileges or appliance credentials. Check its SHA-256 against the digest from a trusted build. Start it from a terminal.
 
 ~~~sh
-node Studio-Offline-RC91-rehearsal.mjs
+node Studio-Offline-RC91-state.mjs
 ~~~
 
 Open [Studio Offline](http://127.0.0.1:8081/). Leave the terminal open. Stop it with Ctrl+C. To use another port, pass the number as the last argument. Keep the same browser profile, host and port for browser-saved drafts. The connected Studio installation is separate. Its sessions and data do not migrate automatically.

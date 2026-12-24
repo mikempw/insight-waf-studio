@@ -62,11 +62,11 @@ export function checkRecorded(observed,engine,offline){
  });
  if(offline){
   const {part}=offline,full=part!==undefined;
-  if(full)check(part==='remedies'||part==='transport'||part==='constraints'||part==='stacks'||part==='pairs'||part==='controls'||part==='variants'||part==='followup'||(Number.isInteger(part)&&part>=0&&part<=6));
+  if(full)check(part==='triples'||part==='state'||part==='remedies'||part==='transport'||part==='constraints'||part==='stacks'||part==='pairs'||part==='controls'||part==='variants'||part==='followup'||(Number.isInteger(part)&&part>=0&&part<=6));
   const {reports:actual}=observed;
   check(Array.isArray(actual)&&actual.length===2);
   for(const rows of actual){
-   check(Array.isArray(rows)&&rows.length===(part==='remedies'?100:part==='transport'?112:part==='constraints'?38:part==='stacks'?64:part==='pairs'||part==='controls'?153:part==='followup'?128:full&&part!=='variants'?(part===6?189:194):100));
+   check(Array.isArray(rows)&&rows.length===(part==='triples'?108:part==='state'?45:part==='remedies'?100:part==='transport'?112:part==='constraints'?38:part==='stacks'?64:part==='pairs'||part==='controls'?153:part==='followup'?128:full&&part!=='variants'?(part===6?189:194):100));
    for(const [ordinal,row] of rows.entries()){
     check(Array.isArray(row));
     const [exit,status,code]=row;
@@ -108,7 +108,7 @@ export function predictionDiagnostic(value){
  return profile+'_LTM_CASE_'+index+'_EXPECTED_'+expected+'_OBSERVED_'+actual;
 }
 async function run(setPhase){
- const part=['--full-pairs','--full-controls','--full-stacks','--full-constraints','--full-transport','--full-remedies'].includes(process.argv[2])?process.argv[2].slice(7):
+ const part=['--full-pairs','--full-controls','--full-stacks','--full-constraints','--full-transport','--full-remedies','--full-state','--full-triples'].includes(process.argv[2])?process.argv[2].slice(7):
   process.argv[2]==='--full-followup'?'followup':process.argv[2]==='--full-variants'?'variants':/^--full-[0-6]$/.test(process.argv[2])?Number(process.argv[2].at(-1)):undefined;
  const cross=part!==undefined||process.argv[2]==='--cross';
  const [anchor,pins,...sockets]=process.argv.slice(cross?3:2);

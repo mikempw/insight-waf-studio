@@ -1,0 +1,26 @@
+{
+  "strict": "762f1569fa857ef60e1b7921b29b8113a7a4cdf68434df9fffdb058ca522a8e7",
+  "worker": "e08fc7f9c9cf5fb1530ad5b84915d6bddf24fef0c56cdbb6733fa9620015d59f",
+  "profiles": [
+    "asm,ltm",
+    "apm,ltm"
+  ],
+  "results": [
+    {
+      "part": "triples",
+      "inputs": "83c237f4c16d138377ba49e59afd5b7e993be2296dbe584b6cd3a269950aa804",
+      "rows": [
+        {
+          "strict": "RFRFRRRRRRRRRRRRRRRRRRPRRRRFRRRRRRRRRFRFRFRFRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRFRFRRRRRRRFRFRRRRRRRRRFRFRRRRRRRR",
+          "forecast": "?R?R?R?R?R?R?R?R?R?R?RAR?R?R?R?R?R?R?R?R?R?R?R?R?R?R?R?R?R?R?R?R?R?R?R?R?R?R?R?R?R?R?R?R?R?R?R?R?R?R?R?R?R?R",
+          "digest": "b3cdeb444084634f53f73147db82324d8c44e4f81f922d57bf65dcefccc1e84f"
+        },
+        {
+          "strict": "RFRFRRRRRRRRRRRRRRRRRRPRRRRFRRRRRRRRRFRFRFRFRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRFRFRRRRRRRFRFRRRRRRRRRFRFRRRRRRRR",
+          "forecast": "?R?R?R?R?R?R?R?R?R?R?RAR?R?R?R?R?R?R?R?R?R?R?R?R?R?R?R?R?R?R?R?R?R?R?R?R?R?R?R?R?R?R?R?R?R?R?R?R?R?R?R?R?R?R",
+          "digest": "b3cdeb444084634f53f73147db82324d8c44e4f81f922d57bf65dcefccc1e84f"
+        }
+      ]
+    }
+  ]
+}

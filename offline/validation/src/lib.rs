@@ -41,6 +41,7 @@ pub fn predict(base: &str, change: &str) -> Option<Value> {
         "PASS" if tx["rollback_gate"]["verified"]==true && findings.is_empty()=>
           compatibility::risk(change).unwrap_or_else(||json!({"prediction":"MODELED_PASS","code":"STRICT_PASS","action":"Check deployment dependencies and service behavior separately."})),
         "REVIEW" if tx["rollback_gate"]["verified"]==false =>compatibility::risk(change)
+          .or_else(||compatibility::setting(base,change,&codes))
           .or_else(||compatibility::listener(base,change,&codes))
           .or_else(||compatibility::property(base,change))
           .or_else(||deferred::classify(base,change))

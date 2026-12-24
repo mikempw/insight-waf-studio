@@ -37,6 +37,14 @@ const remedies={
  1120:['repair','Set the URL category display name to qa.']
 };
 const profiles={'asm,ltm':'ASM + LTM','apm,ltm':'APM + LTM'};
+// The fixed three-family examples use the same individual declarations.
+export const familyLabels=Object.freeze(labels);
+export const profileLabels=Object.freeze(profiles);
+export function familyVariation(id){
+ if(!Object.hasOwn(remedies,id))throw Error('Unknown test variation.');
+ const [kind,guidance]=remedies[id];
+ return {kind,guidance,note:controls[id]};
+}
 const byPair=new Map();
 for(const [key,regular,control] of pairs){
  const [first,second]=key.split('+');

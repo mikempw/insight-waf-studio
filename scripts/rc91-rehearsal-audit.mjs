@@ -17,7 +17,7 @@ import matrix from '../public/rc91-matrix-data.mjs';
 const hash=data=>createHash('sha256').update(data).digest('hex');
 const {version,build}=matrix;
 
-export async function rehearsalAudit(native=false){
+export async function rehearsalAudit(native=false,selected=parts){
  await prepareFull();
  const source=readFileSync('public/offline-worker.js','utf8').replaceAll('\r\n','\n');
  assert.equal(hash(source),matrix.activeStrictWorker);
@@ -49,15 +49,15 @@ export async function rehearsalAudit(native=false){
  try{
   if(dir){
    const binary=readFileSync('offline/bin/linux-x86_64/bigip-offline');
-   assert.equal(hash(binary),'19a41157b1718c7146ea67955f64abe7ea0878fad983d9dd481774e40ca6ae5e');
+   assert.equal(hash(binary),'6c89961f22b887bd92f0a4008c02f8da8fc2f71d47e1c9b957f2d8ed3cc47571');
    writeFileSync(join(dir,'verify'),binary,{mode:0o500,flag:'wx'});
   }
-  for(const part of parts)for(const row of selectCases('rc88-full-asm-'+part))for(const modules of profiles){
+  for(const part of selected)for(const row of selectCases('rc88-full-asm-'+part))for(const modules of profiles){
    const change=row.text,base=modeledBaseline(modules);
    const ref=matrixLookup({version,build,modules,proposalSha256:hash(change),baselineSha256:hash(base)});
    assert.ok(ref);
    if(ref.native!=='ACCEPTED'||ref.strict!=='REVIEW')continue;
-   const proof=await acceptedReview({base,change,modules,version,build},inspect);
+   const proof=await acceptedReview({base,change,modules,version,build,keepSettingProfile:true},inspect);
    assert.ok(proof,'No rehearsal for '+[part,row.index,modules].join('/'));
    assert.ok(proof.blocked&&!proof.eligible&&!proof.deploymentEnabled&&!proof.nativeVerified&&!proof.rollbackVerified);
    counts[proof.kind]=(counts[proof.kind]??0)+1;
@@ -65,6 +65,7 @@ export async function rehearsalAudit(native=false){
    total++;
    if(proof.structuralMatch)structural++;
    const alt=proof.alternative;
+   if(proof.kind==='CURRENT_SETTING')assert.equal(alt.modules,modules);
    if(!alt)continue;
    assert.ok(alt.base!==base||alt.change!==change);
    assert.ok(alt.strict&&alt.negativeControlRejected&&alt.undo&&alt.blocked&&!alt.eligible&&!alt.deploymentEnabled&&!alt.rollbackVerified);
