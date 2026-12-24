@@ -21,6 +21,8 @@ In **Change verification → Qualification → Browse 887 offline reviews**, loa
 
 The [native rollback regression](test/rc88-native-recovery.test.mjs) evaluates all 73 recovery entries. It compares full CLI and WebAssembly reports for 69. Three LDAP credential templates and one SSLO case stop before simulation. The 633 checks include 548 manual inverse checks. All 402 deliberately broken inverses were rejected. The original 73 changes remain blocked for deployment. A successful inverse on an alternative does not clear the original. No running configuration was committed or restored on the VEs.
 
+The [fresh transaction checks](test/rc88-transactions-live.test.mjs) added 100 validation-only observations in separate sessions. Both VEs accepted 40 service and inverse batches each. The ASM profile accepted eight settings batches. The APM checks added six accepted batches across the pair. All six negative controls were rejected as expected. The observed state was unchanged. These checks include repeats and do not measure accuracy on new configurations. They do not prove committed rollback.
+
 Run `node scripts/rc88-recovery-dispositions.mjs` to audit all 73 holds against the fresh observations. Exit 1 indicates a completed audit with holds. The 67 distinct inputs include 50 review rows with literal current-profile matches, 21 with unavailable historical profiles and three credential templates. One template also has an unavailable profile.
 
 See [build and reproduction instructions](offline/validation/README.md), the [earlier review analysis](RC88-REVIEW-RECHECK.md) and the [paired incident procedure](RC88-INCIDENTS.md).
