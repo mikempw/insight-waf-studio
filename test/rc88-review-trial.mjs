@@ -14,7 +14,9 @@ export function expectedReviews(){
  });
 }
 export function reviewTrial(host,pins,sockets,anchor,args){
- const {samples,observe,bind}=pairObserver(host,pins,sockets,anchor,args);
+ // The same fixed merge declarations also run in the full validation trial.
+ // Use its pinned update diagnosis while retaining every raw stability check.
+ const {samples,observe,bind}=pairObserver(host,pins,sockets,anchor,args,true);
  const expected=expectedReviews();
  const reports=[];
  observe();
