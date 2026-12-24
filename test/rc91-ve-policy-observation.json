@@ -1,0 +1,32 @@
+{
+  "schema": 1,
+  "purpose": "prospective-comparison",
+  "result": "OBSERVED",
+  "status": "HOLD",
+  "version": "17.5.1.6",
+  "build": "0.0.25",
+  "started": 1798128935301,
+  "finished": 1798129087637,
+  "evidence": "350c0939524625512f85f9a314247b8a55b9bff0fe4a282e079dcfe08a74815b",
+  "profiles": [
+    {
+      "modules": "asm,ltm",
+      "reason": "SOFTWARE_UPDATE_STATUS_ONLY"
+    },
+    {
+      "modules": "apm,ltm",
+      "reason": "SOFTWARE_UPDATE_STATUS_ONLY"
+    }
+  ],
+  "historicalBaselineMatched": false,
+  "scopedBaselineMatched": true,
+  "stateMatched": true,
+  "archived": false,
+  "quarantines": 2,
+  "historicalRecoveryVerified": false,
+  "exclusiveWriterProven": false,
+  "serviceRecoveryVerified": false,
+  "rollbackVerified": false,
+  "reentryAuthorized": false,
+  "deploymentEnabled": false
+}

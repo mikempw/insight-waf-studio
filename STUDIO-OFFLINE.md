@@ -55,3 +55,9 @@ Do not create and delete the same HTTPS monitor in one transaction. The Studio e
 ~~~text
 88b29e4cf51905e43d8eee6fa87e1ba8dd13e54b06a5ff7331e2d7c4e5f24edd
 ~~~
+
+The subsequent source build includes the connected Studio pair reservation message in the shared readiness view. The offline edition still has no controller connection. Its SHA-256 is
+
+~~~text
+43ff9815fa87faa8bd3ad3165083f3c67fc8ef3eea97a396c96a0fa4abde86c4
+~~~

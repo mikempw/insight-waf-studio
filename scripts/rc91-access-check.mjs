@@ -7,6 +7,7 @@ import {withControllerLock} from '../lib/rc88-controller-lock.mjs';
 import {planFile,planSummary} from '../lib/rc91-recovery-plans.mjs';
 import {protectedFile,sha} from '../lib/rc88-saved-config.mjs';
 import {reviewPriority} from './rc91-offline-review.mjs';
+import {studioEnrolled,withStudioReservation} from '../lib/rc91-studio-policy.mjs';
 import {original} from './rc88-admission.mjs';
 
 const check=ok=>{if(!ok)throw Error('Check unavailable')};
@@ -26,12 +27,13 @@ function review(binding){
  })};
 }
 
-export async function checkLocalAccess(read=original,inspect=review,model=reviewPriority){
+export async function checkLocalAccess(read=original,inspect=review,model=reviewPriority,managed=false){
  const first=read();
  const {path,binding,summary:s}=first;
  check(s.quarantined===2&&s.dispositions===0&&s.controllerHolds===0&&s.recovery.openChanges===2&&
   s.recovery.missingPlans===2&&s.watermark<=Date.now());
- const result=await withControllerLock(path,async()=>{
+ const reserve=work=>managed?withStudioReservation('local-check',work):withControllerLock(path,work);
+ const result=await reserve(async()=>{
   check(same(first,read()));
   const before=inspect(binding);
   let blocked=false;
@@ -47,14 +49,14 @@ export async function checkLocalAccess(read=original,inspect=review,model=review
  });
  // Verify release by reacquiring on a new descriptor. Never imply an active
  // reservation, a remote management fence or permission to execute.
- await withControllerLock(path,()=>check(same(first,read())));
- return {at:Date.now(),...result,lock:'TESTED_AND_RELEASED',status:'HOLD'};
+ await reserve(()=>check(same(first,read())));
+ return {at:Date.now(),...result,...(managed?{policy:'STUDIO_PAIR'}:{}),lock:'TESTED_AND_RELEASED',status:'HOLD'};
 }
 
 if(import.meta.main){
  try{
   check(process.argv.length===2&&process.platform==='linux'&&process.getuid()>0);
-  console.log(JSON.stringify(await checkLocalAccess()));
+  console.log(JSON.stringify(await checkLocalAccess(original,review,reviewPriority,studioEnrolled())));
  }catch(e){
   console.log(JSON.stringify({at:Date.now(),status:e.code==='STUDIO_CONTROLLER_BUSY'?'BUSY':'UNAVAILABLE'}));
  }

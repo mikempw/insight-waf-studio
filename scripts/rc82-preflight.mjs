@@ -158,7 +158,10 @@ if(import.meta.main){
   stage='INSTALLATION_METADATA';
   const metadata=installationMetadata();
   stage='INCONSISTENT_OR_STALE_EVIDENCE';
-  console.log(JSON.stringify(assessLocal({release,summary,...metadata}),null,2));
+  const report=assessLocal({release,summary,...metadata});
+  const {studioStatus}=await import('./rc91-studio-policy.mjs');
+  report.studioReservation=await studioStatus();
+  console.log(JSON.stringify(report,null,2));
   process.exitCode=1;
  }catch{
   console.log(JSON.stringify({schema:1,status:'UNCONFIRMED',...denied,stage}));
