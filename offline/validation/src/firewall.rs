@@ -184,10 +184,77 @@ fn service<'a>(rows: &'a [Vec<&'a str>]) -> Option<Service<'a>> {
     })
 }
 
+// A literal source does not track subsequent edits to a shared address list.
+// Recognize only the measured standalone rule, linked policy and listener shapes.
+fn literal_source(rows: &[Vec<&str>]) -> Option<Value> {
+    let (rules, binding) = match rows {
+        [single] => (single.as_slice(), None),
+        [list, link] => (list.as_slice(), Some(link.as_slice())),
+        [n, p, middle @ .., v] if matches!(middle.len(), 1 | 2) => {
+            let ["ltm", "node", node, "{", "address", "192.0.2.81", "}"] = n.as_slice() else {
+                return None;
+            };
+            let ["ltm", "pool", pool, "{", "members", "{", member, "{", "address", "192.0.2.81", "}", "}", "monitor", "/Common/http", "}"] =
+                p.as_slice()
+            else {
+                return None;
+            };
+            let ["ltm", "virtual", vip, "{", "destination", "/Common/198.51.100.98:80", "ip-protocol", "tcp", "pool", pool_ref, "fw-enforced-policy" | "fw-staged-policy", policy_ref, "profiles", "{", "/Common/tcp", "{", "context", "all", "}", "/Common/http", "{", "context", "all", "}", "}", "}"] =
+                v.as_slice()
+            else {
+                return None;
+            };
+            let ["security", "firewall", "policy", policy, ..] = middle.last()?.as_slice() else {
+                return None;
+            };
+            if member.strip_suffix(":8080")? != *node || pool_ref != pool || policy_ref != policy {
+                return None;
+            }
+            let mut names = std::collections::BTreeSet::new();
+            for name in [*node, *pool, *vip, *policy] {
+                if !common(name) || !names.insert(name) {
+                    return None;
+                }
+            }
+            if middle.len() == 2 && !names.insert(*middle[0].get(3)?) {
+                return None;
+            }
+            (middle[0].as_slice(), middle.get(1).map(Vec::as_slice))
+        }
+        _ => return None,
+    };
+    let ["security", "firewall", kind @ ("rule-list" | "policy"), name, "{", "rules", "{", "qa_allow", "{", "action", action, "ip-protocol", "tcp", "source", "{", "addresses", "{", "192.0.2.17", "}", "}", "}", "}", "}"] =
+        rules
+    else {
+        return None;
+    };
+    if !common(name)
+        || !(*action == "accept"
+            || (rows.len() == 5 && matches!(*action, "drop" | "accept-decisively")))
+    {
+        return None;
+    }
+    if let Some(link) = binding {
+        let ["security", "firewall", "policy", policy, "{", "rules", "{", "qa_filter", "{", "rule-list", reference, "}", "}", "}"] =
+            link
+        else {
+            return None;
+        };
+        if *kind != "rule-list" || !common(policy) || policy == name || reference != name {
+            return None;
+        }
+    } else if rows.len() > 1 && *kind != "policy" {
+        return None;
+    }
+    Some(
+        json!({"prediction":"ACCEPTANCE_POSSIBLE","code":"AFM_LITERAL_SOURCE","action":"Confirm the fixed source address and policy action. A literal address will not follow shared list changes. Verify AFM provisioning, enforcement and rollback separately."}),
+    )
+}
+
 pub fn classify(tx: &Value, base: &str, change: &str, codes: &[&str]) -> Option<Value> {
     if change.len() > 4096
         || !paired::lab(base)
-        || !change.contains("security firewall policy ")
+        || !change.contains("security firewall ")
         || !codes.iter().all(|c| {
             matches!(
                 *c,
@@ -208,11 +275,14 @@ pub fn classify(tx: &Value, base: &str, change: &str, codes: &[&str]) -> Option<
         .lines()
         .map(|l| l.split_ascii_whitespace().collect())
         .collect();
-    if !(4..=9).contains(&rows.len())
+    if !(1..=9).contains(&rows.len())
         || changes.len() != rows.len()
         || changes.iter().any(|o| o["action"] != "create")
     {
         return None;
+    }
+    if let Some(result) = literal_source(&rows) {
+        return Some(result);
     }
     let svc = service(&rows)?;
     decision(svc)

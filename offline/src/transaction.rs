@@ -1,4 +1,5 @@
 // All commands operate on an isolated database. There is no command interpreter.
+mod afm;
 mod plan;
 pub(crate) use plan::{forwarding_policy, return_only_rule};
 pub(crate) mod recovery;
@@ -1323,6 +1324,7 @@ fn add_finding(report: &mut Value, issue: Value) {
 }
 pub(super) fn run(
     base: &Db,
+    inputs: (&str, &str),
     input: &str,
     rollback: Option<&str>,
     report: Value,
@@ -1335,6 +1337,12 @@ pub(super) fn run(
         Ok(v) => v,
         Err((l, m)) => return error("candidate", l, m),
     };
+    if let Some(issue) = script.afm_inventory(
+        base, inputs.0, inputs.1, input, rollback.unwrap_or_default(),
+        report["target_version"].as_str().unwrap_or_default(),
+    ) {
+        return issue;
+    }
     let mut state = base.clone();
     let mut forward = Batch::play(&mut state, &script, "candidate", release);
     let mut out = forward.validate(base, &state, report, release, now);

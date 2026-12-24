@@ -333,3 +333,102 @@ fn malformed_or_unsupported_literal_cannot_become_a_wildcard() {
         assert_ne!(r["rollback_gate"]["verified"], true);
     }
 }
+
+fn invalid_inventory(r: &Value, source: &str) {
+    assert_eq!(r["status"], "ERROR", "{r}");
+    assert_eq!(r["findings"][0]["source"], source, "{r}");
+    assert_ne!(r["rollback_gate"]["verified"], true);
+    assert_eq!(r["native_verified"], false);
+}
+
+#[test]
+fn require_exact_release_across_all_afm_transaction_inputs() {
+    for release in ["", "17.5.1.06", "017.5.1.6", "17.5.1.5"] {
+        invalid_inventory(
+            &verify_config("transaction", BASE, CREATE, "", release, 0, None, true),
+            "target",
+        );
+    }
+    let header = "#TMSH-VERSION: 17.5.1.6\n";
+    let prior = format!("{header}{BASE}");
+    assert_eq!(
+        verify_config("transaction", &prior, CREATE, "", "", 0, None, true)["status"],
+        "PASS"
+    );
+    for conflict in ["#TMSH-VERSION: 17.5.1.5\n", "# tmsh-version: unknown\n"] {
+        invalid_inventory(
+            &check(&format!("{prior}{conflict}"), CREATE, None),
+            "baseline",
+        );
+        invalid_inventory(
+            &check(BASE, &format!("{conflict}{CREATE}"), None),
+            "candidate",
+        );
+        invalid_inventory(
+            &check(BASE, CREATE, Some(&format!("{conflict}{DELETE}"))),
+            "rollback",
+        );
+        let network = format!("{conflict}net vlan /Common/clients {{ tag 101 }}\n");
+        invalid_inventory(
+            &verify_config("transaction", BASE, CREATE, &network, TARGET, 0, None, true),
+            "network",
+        );
+    }
+}
+
+#[test]
+fn require_an_unambiguous_prior_inventory_for_generated_deletion() {
+    for entry in [
+        "sys provision AFM { level none }",
+        "sys provision /Common/afm { level none }",
+        "sys provision \"afm\" { level none }",
+        "sys provision afm extra { level nominal }",
+        "security firewall address-list clients { addresses { 192.0.2.77 } }",
+        "security firewall rule-list \"/Common/rules\" { }",
+        "security firewall policy /common/filter { }",
+        "security firewall policy { }",
+        "security firewall policy /Common/existing { rules { first { rule-list rules } } }",
+        "security firewall rule-list /Common/existing { rules { first { source { address-lists { clients } } } } }",
+        "net route-domain /Common/0 { id 0 fw-enforced-policy /Common/filter }",
+        "security firewall global-rules { fw-staged-policy /Common/filter }",
+        "ltm virtual /Common/other { fw-enforced-policy \"/Common/filter\" }",
+    ] {
+        let prior=format!("{BASE}{entry}\n");
+        invalid_inventory(&check(&prior,CREATE,None),"baseline");
+        invalid_inventory(&verify_config("transaction",BASE,CREATE,entry,TARGET,0,None,true),"network");
+        let q=json!({"operation":"recovery","execution":"sequential","target":TARGET,"base":prior,"change":CREATE,"strict":true});
+        invalid_inventory(&dispatch(&q,1800000000),"baseline");
+    }
+    let other=format!("{BASE}security firewall rule-list /Other/rules {{ rules {{ clients {{ action accept ip-protocol tcp }} }} }}\n");
+    assert_eq!(check(&other, CREATE, Some(DELETE))["status"], "PASS");
+    for level in [
+        "level none level nominal",
+        "level nominal level none",
+        "level \"nominal\"",
+        "level nominal unknown",
+        "",
+    ] {
+        let prior = format!("sys provision afm {{ {level} }}\n");
+        let report = check(&prior, CREATE, Some(DELETE));
+        assert!(has(&report, "AFM_PROVISIONING"), "{report}");
+        assert_ne!(report["rollback_gate"]["verified"], true);
+    }
+}
+
+#[test]
+fn do_not_collapse_replacements_into_single_new_objects() {
+    let address = CREATE.lines().next().unwrap();
+    let delete = DELETE.lines().last().unwrap();
+    let batch = format!("{address}; {delete}; {}", CREATE.replace(".17 }", ".18 }"));
+    for script in [
+        batch.clone(),
+        format!("tmsh -c '{batch}'"),
+        batch.replace("create security", "tmsh create /security"),
+    ] {
+        invalid_inventory(&check(BASE, &script, Some(DELETE)), "candidate");
+        for execution in ["atomic", "sequential"] {
+            let q = json!({"operation":"recovery","execution":execution,"target":TARGET,"base":BASE,"change":script,"strict":true});
+            invalid_inventory(&dispatch(&q, 1800000000), "candidate");
+        }
+    }
+}
