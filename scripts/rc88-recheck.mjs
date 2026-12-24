@@ -74,7 +74,7 @@ async function run(){
  check(output===realpathSync(output));
  const cwd=fileURLToPath(new URL('../',import.meta.url));
  const baseline=capture||compare;
- const candidates=[];
+ const candidates=[],signals=[];
  const plan=transaction?[[transaction,transactions.get(transaction)]]:baseline?[['baseline-rc88','candidate.json'],['baseline-rc88','repeat.json']]:operations;
  for(const [scope,file] of plan){
   if((scope==='baseline-rc88')!==baseline)continue;
@@ -98,6 +98,9 @@ async function run(){
   if(baseline){
    const {prospectiveReceipt}=await import('../lib/rc88-prospective.mjs');
    const record=prospectiveReceipt(receipt.receipt.samples);
+   check(Array.isArray(receipt.licenseSignals)&&receipt.licenseSignals.length===2&&
+    receipt.licenseSignals.every(x=>['INVALID','UNKNOWN','MODULE_LIST_ONLY'].includes(x)));
+   signals.push(receipt.licenseSignals);
    check(isDeepStrictEqual(record,receipt.receipt)&&record.started===receipt.started&&record.finished===receipt.finished);
    publish(join(output,file),record);
    candidates.push(record);
@@ -108,6 +111,8 @@ async function run(){
   const current=compareProspective(...candidates);
   const {sandboxProgress}=await import('../lib/rc88-sandbox-progress.mjs');
   const progress=sandboxProgress(...candidates);
+  publish(join(output,'license-signals.json'),{started:current.started,finished:current.finished,
+   evidence:current.evidence,signals,status:'HOLD',licenseVerified:false,deploymentEnabled:false});
   publish(join(output,'progress.json'),progress);
   check(current.stateMatched===true);
   publish(join(output,'comparison.json'),current);

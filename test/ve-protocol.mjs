@@ -153,10 +153,12 @@ async function probe(){
    // This read-only comparison uses the same pinned update-status diagnosis
    // as validation trials. Raw snapshots are still compared in full. Never
    // extend this diagnostic to incident retirement, restore or admission.
-   const {observe,samples}=pairObserver(host,pins,process.argv.slice(6,9),process.argv[9],args,true);
+   const {licenseSignal}=await import('./rc88-readback.mjs');
+   const {observe,samples,bind}=pairObserver(host,pins,process.argv.slice(6,9),process.argv[9],args,true);
    observe();
+   const licenseSignals=[licenseSignal(...bind(0)),licenseSignal(...bind(1))];
    observe();
-   return {result:'OBSERVED',purpose:'paired-baseline',status:'HOLD',validationOnly:true,
+   return {result:'OBSERVED',purpose:'paired-baseline',licenseSignals,status:'HOLD',validationOnly:true,
     unchanged:true,quarantines:2,reentryAuthorized:false,deploymentEnabled:false,rollbackVerified:false,
     started:samples[0].started,finished:samples[1].finished,receipt:prospectiveReceipt(samples)};
  }

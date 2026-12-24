@@ -93,7 +93,9 @@ export function parseReadback88(output,binding){
 }
 
 export function readback(args,binding){
- const input=readbackScript88(binding);
+ return parseReadback88(runBound(args,binding,readbackScript88(binding)),binding);
+}
+function runBound(args,binding,input){
  check(Array.isArray(args)&&args.length===15&&args.every(v=>typeof v==='string'));
  const expected=['-S',args[1],'-oBatchMode=yes','-oProxyCommand=false','-T','-F','/dev/null',
   '-oGlobalKnownHostsFile=/dev/null','-oStrictHostKeyChecking=yes','-oUpdateHostKeys=no',args[10],
@@ -106,7 +108,7 @@ export function readback(args,binding){
   const r=spawnSync('/usr/bin/ssh',[...args,'bash -s'],{input,encoding:'utf8',timeout:90000,
    maxBuffer:4096,stdio:['pipe','pipe','ignore']});
   check(r.status===0);
-  return parseReadback88(r.stdout,binding);
+  return r.stdout;
  }catch{throw Error('Readback unconfirmed. Preserve both holds.')}
 }
 
@@ -155,4 +157,22 @@ export function namespaceScript88(){
  else echo UNKNOWN
  fi
 }`;
+}
+
+// The readiness flag can be yes while the license itself is invalid.
+// Reduce this command on the VE. Do not return license material.
+export const licenseSignalScript=`set -u
+export LC_ALL=C
+if raw=$(tmsh -q show sys license 2>&1); then ok=1; else ok=0; fi
+printf '%s\\n' "$raw" | awk -v ok="$ok" '
+ {line=tolower($0)}
+ line ~ /(^|[^a-z])(invalid|unlicensed|expired|revoked)([^a-z]|$)/ {bad=1}
+ line ~ /^[[:space:]]*active modules([[:space:]:]|$)/ {modules++}
+ END {print bad ? "INVALID" : (ok && modules==1 ? "MODULE_LIST_ONLY" : "UNKNOWN")}'
+`;
+export function licenseSignal(args,binding){
+ validate(binding);
+ const output=runBound(args,binding,licenseSignalScript);
+ check(/^(INVALID|MODULE_LIST_ONLY|UNKNOWN)\n$/.test(output));
+ return output.trim();
 }

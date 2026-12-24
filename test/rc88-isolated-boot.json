@@ -1,0 +1,152 @@
+{
+  "schema": 1,
+  "source": "attended-isolated-console",
+  "target": "17.5.1.6",
+  "build": "0.0.25",
+  "host": "WSL2 KVM",
+  "qemu": "8.2.2",
+  "status": "HOLD",
+  "copies": [
+    {
+      "archivedRamMiB": 16384,
+      "guestRamMiB": 11264,
+      "cpus": 6,
+      "disconnectedAdapters": 5,
+      "diskGiB": 123,
+      "manifestMatched": true,
+      "samples": [
+        {
+          "version": true,
+          "build": true,
+          "running": true,
+          "loaded": true,
+          "standalone": true,
+          "active": true,
+          "config": true,
+          "provision": true,
+          "profiles": [
+            "asm",
+            "ltm"
+          ],
+          "nominal": true,
+          "emptyLtm": true,
+          "emptyNet": true,
+          "sampledAt": 1798113883537,
+          "licenseReadyFlag": true,
+          "licensePromptWarning": true,
+          "explicitLicenseInvalid": true,
+          "services": {
+            "bigd": true,
+            "mcpd": true,
+            "sod": true,
+            "tmm": true,
+            "restjavad": true,
+            "asm": true
+          }
+        },
+        {
+          "version": true,
+          "build": true,
+          "running": true,
+          "loaded": true,
+          "standalone": true,
+          "active": true,
+          "config": true,
+          "provision": true,
+          "profiles": [
+            "asm",
+            "ltm"
+          ],
+          "nominal": true,
+          "emptyLtm": true,
+          "emptyNet": true,
+          "sampledAt": 1798113901823,
+          "licenseReadyFlag": true,
+          "licensePromptWarning": true,
+          "explicitLicenseInvalid": true,
+          "services": {
+            "bigd": true,
+            "mcpd": true,
+            "sod": true,
+            "tmm": true,
+            "restjavad": true,
+            "asm": true
+          }
+        }
+      ]
+    },
+    {
+      "archivedRamMiB": 16000,
+      "guestRamMiB": 11264,
+      "cpus": 2,
+      "disconnectedAdapters": 3,
+      "diskGiB": 113,
+      "manifestMatched": true,
+      "samples": [
+        {
+          "version": true,
+          "build": true,
+          "running": true,
+          "loaded": true,
+          "standalone": true,
+          "active": true,
+          "config": true,
+          "provision": true,
+          "profiles": [
+            "apm",
+            "ltm"
+          ],
+          "nominal": true,
+          "emptyLtm": true,
+          "emptyNet": true,
+          "sampledAt": 1798114501987,
+          "licenseReadyFlag": true,
+          "licensePromptWarning": true,
+          "explicitLicenseInvalid": true,
+          "services": {
+            "bigd": true,
+            "mcpd": true,
+            "sod": true,
+            "tmm": true,
+            "restjavad": true
+          }
+        },
+        {
+          "version": true,
+          "build": true,
+          "running": true,
+          "loaded": true,
+          "standalone": true,
+          "active": true,
+          "config": true,
+          "provision": true,
+          "profiles": [
+            "apm",
+            "ltm"
+          ],
+          "nominal": true,
+          "emptyLtm": true,
+          "emptyNet": true,
+          "sampledAt": 1798114520340,
+          "licenseReadyFlag": true,
+          "licensePromptWarning": true,
+          "explicitLicenseInvalid": true,
+          "services": {
+            "bigd": true,
+            "mcpd": true,
+            "sod": true,
+            "tmm": true,
+            "restjavad": true
+          }
+        }
+      ]
+    }
+  ],
+  "apmdRunningSeparateObservation": true,
+  "trafficTested": false,
+  "committedRollbackTested": false,
+  "serviceRecoveryVerified": false,
+  "licenseVerified": false,
+  "quarantineReleased": false,
+  "deploymentEnabled": false
+}

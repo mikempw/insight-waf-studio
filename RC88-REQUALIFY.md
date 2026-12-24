@@ -11,6 +11,18 @@ node scripts/rc88-incidents.mjs check
 
 The status check rereads the journal, inventory and incident archive. A fresh baseline is required for every trial. Earlier observations do not persist as admission. Use [the journal procedure](RC88-LOCAL-RECOVERY.md) for a separate retained encrypted copy and verify the restored history in an isolated location. The encrypted database cannot replace lost approvals.
 
+## Interpret license diagnostics
+
+The attended `--baseline` operation also inspects the original VEs with a fixed read-only `tmsh -q show sys license` query between observations. Only a reduced signal leaves each VE. The private `license-signals.json` file binds the two pairs of signals to the comparison evidence and observation window. Each row lists ASM + LTM first and APM + LTM second.
+
+| Signal | Meaning |
+| --- | --- |
+| INVALID | An explicit invalid, unlicensed, revoked or expired marker blocks qualification even when `show sys ready` says yes. |
+| MODULE_LIST_ONLY | The command succeeded and reported an active modules heading. This alone cannot establish entitlement or service operation. |
+| UNKNOWN | The check produced insufficient information. Keep qualification on hold. |
+
+The readiness flag reports subsystem readiness. It cannot certify license validity. Keep original appliance observations separate from isolated guest results. No signal authorizes deployment, license activation or quarantine removal.
+
 ## Capture two saved files on each VE
 
 The attended preserve action selects only bigip_lab_preserve_rc88 with empty arguments. Follow [the session setup](RC58.md) with the approved original inventory digest, host pins and three authenticated master sockets. Only the original two appliances are read. The hypervisor session checks the VM mapping. The action reads existing /config/bigip.conf and /config/bigip_base.conf. It never saves running state to disk or invokes an appliance restore.

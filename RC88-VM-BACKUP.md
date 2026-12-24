@@ -47,3 +47,16 @@ The Linux-only `inspectRestoreDisk` library function is for separately authorize
 Cluster writes use their original disk positions. Unallocated regions stay sparse. The boot cluster is written only after frame authentication, full cluster coverage and the terminal checks. The caller must compare the returned stream digests with the original pinned manifest and recheck controller history before attaching anything. Discard all output on failure. A partial file or a file left after interruption is unsafe to attach. Never attach this image to a production guest. Clean up the disposable copy, consoles and encryption mapping after the exercise.
 
 Booting a copy does not prove monitored traffic, committed rollback or eligibility. Follow [the seven-step procedure](RC88-REQUALIFY.md). Studio does not accept archive receipts as approval for any write.
+
+## Attended boot results on 24 December 2026
+
+Two [isolated boot observations](test/rc88-isolated-boot.json) came from temporary QEMU 8.2.2 guests under KVM on WSL. The operator used a temporary local harness outside the application. The permanent CLI verifies archives and cannot launch a VM. Each authenticated disk was booted separately in a private network namespace with disconnected virtual adapters. No guest had access to the originals. Neither guest was reactivated. After the test, both guests stopped, their storage was unmounted and the disposable encryption mapping, images, consoles and tools were removed.
+
+| Configuration | Disk | CPUs | RAM in archive | Test RAM | Disconnected adapters |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| ASM + LTM | 123 GiB | 6 | 16,384 MiB | 11,264 MiB | 5 |
+| APM + LTM | 113 GiB | 2 | 16,000 MiB | 11,264 MiB | 3 |
+
+The initial ASM boot without an emulated display stopped progressing before disk writes. Adding a virtual VGA device enabled startup. During startup some checks were incomplete, including provisioning on the APM copy. Two later serial-console observations per copy reported version 17.5.1.6 build 0.0.25, MCPD running, last configuration load successful, expected provisioning and active standalone status. The probes checked for empty LTM node, pool, virtual server, VLAN and self IP listings. No customer policy or traffic behavior was tested.
+
+Both copies reported an invalid license in the console prompt and the direct license command while the readiness flag returned yes. The [original pair](test/rc88-original-license-signals.json) separately returned active module headings twice without an explicit invalid marker. No license keys or raw console output are in the records. The cause of the license difference is unconfirmed. A supported licensed recovery environment is required before testing service continuity. These historical observations cannot substitute for a fresh signed recovery decision.
