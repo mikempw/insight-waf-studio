@@ -38,4 +38,6 @@ backup_key Open | node scripts/rc88-vm-backup.mjs verify "$ID" "$PIN" 3<&0 </dev
 
 Studio validates the manifest, authenticated frame sequence, terminal frame, complete digests, VM identity, disk mapping, configured capacity, boot signature and every addressable cluster of each disk. It reconstructs blocks in memory and discards them. The supported layout is a narrow subset of the [Proxmox VMA format](https://lists.proxmox.com/pipermail/pve-devel/2012-November/004704.html). Do not use a successful archive check as proof that a VE will boot or serve traffic.
 
+The readback also enforces the capture layout on the archived VM configuration. It rejects ambiguous disk identifiers, duplicate settings, additional attached storage, inserted media, hooks, guest agents, orphaned configuration records and empty trailing extents. The two existing encrypted archives passed this stricter readback against their retained local receipt on 24 December 2026. The regression suite exercises fragmented sparse and dense disk input using synthetic data.
+
 A live restore, license check, MCPD load, baseline readback, monitored traffic, failure recovery and an eligibility decision still require an authorized isolated recovery procedure. Follow [the seven-step procedure](RC88-REQUALIFY.md). Studio does not accept archive receipts as approval for any write.

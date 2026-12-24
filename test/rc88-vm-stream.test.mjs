@@ -44,7 +44,7 @@ import {inspectDisk} from '../lib/rc88-vm-stream.mjs';
 import {auditVma} from '../lib/rc88-vma-audit.mjs';
 
 const target={id:123,name:'F5BIGIP1',mac:'02:00:00:00:00:01'};
-function example(){
+function example(storage='local:vm-123-disk-0,size=1G'){
  const header=Buffer.alloc(16384);
  header.writeUInt32BE(0x564d4100);
  header.writeUInt32BE(1,4);
@@ -58,7 +58,7 @@ function example(){
   return p;
  }
  header.writeUInt32BE(blob('qemu-server.conf'),2044);
- header.writeUInt32BE(blob('name: F5BIGIP1\nnet0: virtio=02:00:00:00:00:01\nvirtio0: local:vm-123-disk-0,size=1G\n'),3068);
+ header.writeUInt32BE(blob('name: F5BIGIP1\nnet0: virtio=02:00:00:00:00:01\nvirtio0: '+storage+'\n'),3068);
  header.writeUInt32BE(blob('drive-virtio0'),4128);
  header.writeBigUInt64BE(1n<<30n,4136);
  header.writeUInt32BE(offset,52);
@@ -102,5 +102,54 @@ test('encrypted disk coverage checks VM identity, boot sector, sparse clusters a
  }
  for(const invalid of [data.subarray(0,-512),data.subarray(0,-5),Buffer.concat([data,Buffer.alloc(1)])]){
   await assert.rejects(auditVma(Readable.from([invalid]),target));
+ }
+});
+
+test('archive accepts only the original single attached disk with one capacity',async()=>{
+ const disk='local:vm-123-disk-0,size=1G';
+ const audit=storage=>auditVma(Readable.from([example(storage)]),target);
+ await audit(disk+'\nide2: none,media=cdrom\nunused0: local:vm-123-disk-1');
+ for(const invalid of ['other:vm-124-disk-0,tag=:vm-123-disk-0,size=1G',
+  'local:vm-123-disk-X,size=1G',disk+',size=2G',disk+',shared=1',disk+',snapshot=1',
+  disk+',backup=0',disk+', size=2G',disk+',media=cdrom',disk+',discard=on,discard=off',disk+'\nagent: 1',disk+'\nhookscript: some-hook',disk+'\nname:other',disk+'\nscsi0: local:vm-123-disk-1',disk+'\nide2: local:test.iso,media=cdrom']){
+  await assert.rejects(audit(invalid),/disk config|attached storage|VM field/);
+ }
+});
+
+test('VMA rejects orphan records, reserved device entries and trailing empty extents',async()=>{
+ const data=example();
+ const empty=Buffer.alloc(512);
+ empty.writeUInt32BE(0x564d4145);
+ await assert.rejects(auditVma(Readable.from([data,empty]),target),/extent size/);
+ for(const alter of [
+  b=>b.writeUInt32BE(1,3072),
+  b=>b.writeUInt32BE(1,4096),
+  b=>{
+   b.writeUInt32BE(b.readUInt32BE(2044),2048);
+   b.writeUInt32BE(b.readUInt32BE(3068),3072);
+   b.writeUInt32BE(0xffffffff,3068);
+  }
+ ]){
+  const invalid=Buffer.from(data);
+  alter(invalid);
+  await assert.rejects(auditVma(Readable.from([invalid]),target),/VM config|reserved device/);
+ }
+});
+
+test('VMA restores fragmented input and sparse and dense cluster masks in memory',async()=>{
+ const data=example();
+ for(const mask of [3,0x8001,0xffff]){
+  const n=mask===0xffff?16:2;
+  const first=Buffer.from(data.subarray(0,16384+512));
+  first.writeUInt16BE(n,16384+6);
+  first.writeUInt16BE(mask,16384+40);
+  const raw=Buffer.concat([first,data.subarray(first.length,first.length+4096),
+   Buffer.alloc((n-1)*4096,42),data.subarray(first.length+4096)]);
+  async function* fragment(){
+   for(let i=0;i<raw.length;i+=301)yield raw.subarray(i,i+301);
+  }
+  const report=await auditVma(fragment(),target);
+  assert.equal(report.zeroClusters,16383);
+  assert.equal(report.guestRestoreTested,false);
  }
 });
