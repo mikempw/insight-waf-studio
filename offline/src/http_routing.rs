@@ -77,6 +77,12 @@ fn predicate(tokens: &[Tok]) -> Option<&'static str> {
     values.iter().all(|v| valid(v.word)).then_some(kind)
 }
 
+pub(crate) fn simple_prefix(tokens: &[Tok]) -> bool {
+    matches!(tokens, [_, _, op, key, values] if op.word=="starts-with" && key.word=="values"
+        && matches!(values.group.as_deref(),Some([_])))
+        && predicate(tokens) == Some("path")
+}
+
 fn conditions(list: &[Tok], single: bool) -> bool {
     match list {
         [zero, first] if zero.word == "0" => first.group.as_deref().and_then(predicate).is_some(),

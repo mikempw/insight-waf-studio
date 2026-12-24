@@ -101,6 +101,10 @@ impl Scan<'_, '_> {
 
         let mut names = Set::new();
         let mut ordinals = Set::new();
+        let check_fallback = self.release == Some([17, 5, 1, 6])
+            && list(o, "controls").iter().any(|t| t.word == "asm");
+        let mut has_condition = false;
+        let mut fallback = None;
         for (name, rule) in pairs(list(o, "rules")) {
             if self.release == Some([17, 5, 1, 6]) && name.word == "all" {
                 self.policy_line(i,name.line,"POLICY_RULE_NAME","The name all is reserved for a set operation. Give the policy rule a specific name.",true);
@@ -137,6 +141,17 @@ impl Scan<'_, '_> {
                         "Check nonnumeric or repeated rule ordinals.",
                         false,
                     );
+                }
+            }
+            if check_fallback && fields.contains_key("ordinal") {
+                if fields.contains_key("conditions") {
+                    has_condition = true;
+                } else {
+                    let actions = fields.get("actions").and_then(Field::list).unwrap_or_default();
+                    let selects_asm = pairs(actions).any(|(_, b)| {
+                        b.is_some_and(|action| action.iter().any(|a| a.word == "asm"))
+                    });
+                    fallback = Some(fallback == Some(true) || selects_asm);
                 }
             }
             for field in ["actions", "conditions"] {
@@ -236,6 +251,18 @@ impl Scan<'_, '_> {
                     }
                 }
             }
+        }
+        if has_condition && names.len() == ordinals.len() {
+            match fallback {
+                None => self.note(i, "rules", "WAF_MISSING_FALLBACK", "Every ASM rule is conditional. Add an unconditional ASM action for other requests. Both lab VEs rejected conditional-only examples with 0107172c.", false),
+                Some(false) => self.note(i, "rules", "WAF_FALLBACK_ACTION", "The unconditional rule needs an explicit ASM action. A pool action alone was rejected by both lab VEs with 0107172b.", false),
+                Some(true) => (),
+            }
+        }
+        if crate::asm_recovery::routed_binding(o, self.state, self.release)
+            && !self.new_attachments.contains(&o.name)
+        {
+            self.note(i, "rules", "WAF_COVERAGE", "No new virtual server uses this WAF rule. Verify the policy attachment before relying on protection.", false);
         }
         if (self.changed.contains(i.key) && self.base.contains_key(i.key))
             || !(crate::asm_recovery::binding(o, self.state, self.release)

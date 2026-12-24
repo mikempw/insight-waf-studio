@@ -122,6 +122,7 @@ struct Scan<'a, 'b> {
     tags: Map<u32, String>,
     self_ips: Map<(std::net::IpAddr, u16),String>,
     parents: Map<String, String>,
+    new_attachments: Set<String>,
 }
 struct Item<'a, 'b> {
     key: &'b str,
@@ -281,7 +282,12 @@ pub fn check(
     now: u64,
 ) {
     routes::check(out, state, changed, removed, audit, release);
+    let new_attachments = state.iter()
+        .filter(|(k,v)| v.kind == "ltm virtual" && v.source == "candidate" && (audit || !base.contains_key(*k)))
+        .flat_map(|(_,v)| pairs(list(v, "policies")).map(|(n,_)| n.word.to_owned()))
+        .collect();
     let mut s = Scan {
+        new_attachments,
         out,
         state,
         base,

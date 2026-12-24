@@ -6,6 +6,7 @@ pub(crate) use policy::literal_condition;
 mod priority;
 pub(crate) mod resilience;
 mod suite;
+mod waf;
 pub(super) const SUITE_LIMIT: usize = 8 * 1024 * 1024;
 pub(super) enum Probe {
     One(Request),
@@ -394,6 +395,7 @@ fn trace_with<'a, 'b: 'a>(
         return r;
     }
     r["default_pool"] = json!(val(v, "pool").filter(|s| *s != "none"));
+    waf::attach(db, v, q, &mut r);
     match policy::route(db, v, q, &mut r) {
         Ok(Some(name)) => {
             r["pool"] = json!(name);
@@ -431,6 +433,7 @@ const STEPS: &[&str] = &[
     "profiles",
     "irules",
     "policy",
+    "waf",
     "rule",
     "pool",
     "load_balancing",

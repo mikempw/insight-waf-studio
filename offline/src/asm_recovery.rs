@@ -1,4 +1,4 @@
-// Only the ASM declaration and the single unconditional action observed in
+// ASM declarations and the single unconditional action observed in
 // the RC30/RC34 merge cases. Policy content, publication and enforcement are
 // outside this model. Never infer the prior content of an existing policy.
 use crate::{Db, Field, Obj, Tok};
@@ -94,6 +94,9 @@ pub(crate) fn single_action<'a>(
 }
 
 pub(crate) fn binding(o: &Obj, state: &Db, release: Option<[u32; 4]>) -> bool {
+    if routed_binding(o, state, release) {
+        return true;
+    }
     let Some([asm, enable, key, target]) = single_action(o, "asm", release) else {
         return false;
     };
@@ -154,7 +157,8 @@ pub(crate) fn still_referenced(
             ("ltm profile http", "ltm virtual") => "profiles",
             ("ltm pool", "ltm virtual") => "pool",
             ("ltm pool", "ltm policy")
-                if crate::transaction::forwarding_policy(o, state, release) =>
+                if crate::transaction::forwarding_policy(o, state, release)
+                    || routed_binding(o, state, release) =>
             {
                 "rules"
             }
@@ -162,4 +166,97 @@ pub(crate) fn still_referenced(
         };
         o.fields.get(field).is_some_and(|f| mentions(&f.args, name))
     })
+}
+
+// Creation-only coverage for enable rules with a terminal fallback. A
+// conditional rule on its own cannot establish protection for other paths.
+pub(crate) fn routed_binding(o: &Obj, state: &Db, release: Option<[u32; 4]>) -> bool {
+    if !declaration(o, release)
+        || o.kind != "ltm policy"
+        || o.fields.len() != 4
+        || o.fields.get("strategy").and_then(Field::val) != Some("/Common/first-match")
+    {
+        return false;
+    }
+    let list = |key: &str| o.fields.get(key).and_then(Field::list).unwrap_or_default();
+    let forwarding = match list("controls") {
+        [a] if a.word == "asm" => false,
+        [a, b] if a.word == "asm" && b.word == "forwarding" => true,
+        _ => return false,
+    };
+    if !matches!(list("requires"),[v] if v.word=="http") {
+        return false;
+    }
+    let rules = list("rules");
+    if !matches!(rules.len(), 2 | 4)
+        || (rules.len() == 2 && forwarding)
+        || (rules.len() == 4 && rules[0].word == rules[2].word)
+    {
+        return false;
+    }
+    let mut target = None;
+    for (j, pair) in rules.chunks_exact(2).enumerate() {
+        if !name(pair[0].word) {
+            return false;
+        }
+        let Some(body) = pair[1].group.as_deref() else {
+            return false;
+        };
+        let (parts, dup) = crate::fields(body, o.source);
+        let conditional = rules.len() == 4 && j == 0;
+        if dup
+            || parts.len() != if conditional { 3 } else { 2 }
+            || parts.get("ordinal").and_then(Field::val) != Some(if j == 0 { "0" } else { "1" })
+        {
+            return false;
+        }
+        if conditional {
+            let Some([index, cond]) = parts.get("conditions").and_then(Field::list) else {
+                return false;
+            };
+            let Some(tokens) = cond.group.as_deref() else {
+                return false;
+            };
+            if index.word != "0" || !crate::http_routing::simple_prefix(tokens) {
+                return false;
+            }
+        }
+        let Some([index, action, tail @ ..]) = parts.get("actions").and_then(Field::list) else {
+            return false;
+        };
+        let Some([a, e, k, n]) = action.group.as_deref() else {
+            return false;
+        };
+        if index.word != "0"
+            || [a.word, e.word, k.word] != ["asm", "enable", "policy"]
+            || target.is_some_and(|old| old != n.word)
+        {
+            return false;
+        }
+        target = Some(n.word);
+        if conditional && forwarding {
+            let [key, action] = tail else { return false };
+            let Some([f, s, k, p]) = action.group.as_deref() else {
+                return false;
+            };
+            if key.word != "1"
+                || [f.word, s.word, k.word] != ["forward", "select", "pool"]
+                || !p.word.strip_prefix("/Common/").is_some_and(name)
+                || !state.contains_key(&format!("ltm pool {}", p.word))
+            {
+                return false;
+            }
+        } else if !tail.is_empty() {
+            return false;
+        }
+    }
+    target
+        .and_then(|n| state.get(&format!("asm policy {n}")))
+        .is_some_and(|p| {
+            policy(p, release)
+                && p.fields.len() == 5
+                && p.fields.contains_key("active")
+                && p.fields.get("blocking-mode").and_then(Field::val) == Some("enabled")
+                && p.fields.get("policy-builder").and_then(Field::val) == Some("disabled")
+        })
 }
