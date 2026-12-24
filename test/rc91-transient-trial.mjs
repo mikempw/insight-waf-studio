@@ -56,9 +56,10 @@ function validatedProbe(){
       decision=INCONCLUSIVE
       # TMOS may prepend a transaction failure banner. Accept only one
       # standalone severity-3 MCPD code, never a warning or mixed response.
-      if [[ "$prompt" =~ (^|[[:space:]])(01[0-9a-fA-F]{6}:3):[[:space:]] ]]; then
-        local number=\${BASH_REMATCH[2]} other=\${prompt/"\${BASH_REMATCH[0]}"/}
-        if ! [[ "$other" =~ [[:xdigit:]]{8}:[0-9]{1,2}: ]]; then
+      local response=\${prompt%"[batch mode]$normal"}
+      if [[ "$response" =~ (^|[[:space:]:])(01[0-9a-fA-F]{6}:3):[[:space:]]*[^[:space:]] ]]; then
+        local number=\${BASH_REMATCH[2]} other=\${response/"\${BASH_REMATCH[2]}:"/}
+        if ! [[ "$response" =~ [Ww][Aa][Rr][Nn][Ii][Nn][Gg]: || "$other" =~ [[:xdigit:]]{8}:[0-9]{1,2}: ]]; then
           decision="REJECTED $number"
         fi
       fi
