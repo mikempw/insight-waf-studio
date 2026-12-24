@@ -14,6 +14,18 @@ ltm virtual /Common/lab_service { destination /Common/198.51.100.91:443 ip-proto
 #[test]
 fn access_service_does_not_require_cookie_persistence() {
     for base in [LAB.to_string(), LAB.replace("asm", "apm")] {
+        let explicit = SERVICE
+            .replace("/Common/http { }", "/Common/http { context all }")
+            .replace("/Common/tcp { }", "/Common/tcp { context all }");
+        let advisory = predict(&base, &explicit).unwrap();
+        assert_eq!(advisory["result"]["code"], "ACCESS_SERVICE_COMPONENTS");
+        assert_eq!(advisory["strict"], "REVIEW");
+        assert_eq!(advisory["deploymentEnabled"], false);
+        let bad = explicit.replace("http { context all }", "http { context serverside }");
+        assert_eq!(
+            predict(&base, &bad).unwrap()["result"]["prediction"],
+            "REJECTION_RISK"
+        );
         let good = predict(&base, SERVICE).unwrap();
         assert_eq!(good["result"]["code"], "ACCESS_SERVICE_COMPONENTS");
         assert_eq!(good["result"]["prediction"], "ACCEPTANCE_POSSIBLE");

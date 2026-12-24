@@ -22,17 +22,31 @@ function corrections(){
    const draft=buildService({...options,context});
    const fixed=buildService({...options,context:context==='web-no-http'?'web-http':'forward'});
    table.set(draft.proposal,[draft.remedy,fixed.proposal]);
+   if(context==='web-no-http'&&options.apm){
+    const all=text=>text.replace(/\/Common\/(tcp|http) \{ \}/g,'/Common/$1 { context all }');
+    table.set(all(draft.proposal),[draft.remedy,all(fixed.proposal)]);
+   }
   }
  }
- if(table.size!==368)throw Error('Unexpected service comparison count.');
+ if(table.size!==384)throw Error('Unexpected service comparison count.');
  return table;
+}
+// Minimal listener controls use explicit context all. Both hashes must
+// still resolve to the exact paired observations before anything is shown.
+function minimalComparison(text){
+ if(!text.startsWith('ltm virtual /Common/ctx91_listener ')||text.split('\n').length!==2)return null;
+ const side=/\/Common\/(tcp|http) \{ context (?:clientside|serverside) \}/;
+ if(side.test(text))return ['Apply the one-sided profile to both sides.',text.replace(side,'/Common/$1 { context all }')];
+ if(!text.includes('/Common/websecurity { }')||text.includes('/Common/http '))return null;
+ const at=text.includes(' /Common/tcp { }')?' /Common/tcp { }':' profiles {';
+ return ['Restore the HTTP profile without changing TLS.',text.replace(at,at+' /Common/http { }')];
 }
 export async function serviceComparison(base,proposal,profile){
  try{
   if(typeof proposal!=='string'||proposal.length>4096||!profiles.includes(profile)||
      base!==modeledBaseline(profile))return null;
   examples??=corrections();
-  const pair=examples.get(proposal);
+  const pair=examples.get(proposal)??minimalComparison(proposal);
   if(!pair)return null;
   const [advice,text]=pair;
   const [original,sha256]=await Promise.all([digest(proposal),digest(text)]);

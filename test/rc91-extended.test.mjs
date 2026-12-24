@@ -22,7 +22,7 @@ test('explicit settings and narrower components preserve the original blind fore
 test('supplemental index contains only complete, paired results',async()=>{
  const r=await extendedIndex();
  assert.equal(r.source,source('rc91-extended-data.mjs'));
- assert.equal(r.unique,1875);
+ assert.equal(r.unique,2150);
 });
 test('every recorded result needs the original input, model profile and build',async()=>{
  await prepareFull();

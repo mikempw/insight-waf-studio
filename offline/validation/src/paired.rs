@@ -177,7 +177,8 @@ fn access_service(tx: &Value, change: &str) -> Option<Value> {
                 // HTTP requirement and recheck both full components below.
                 || !(after.starts_with(" } persist { ")
                     || (before.contains(" /Common/websecurity { }")
-                        && before.contains(" /Common/http { }")
+                        && (before.contains(" /Common/http { }")
+                            || before.contains(" /Common/http { context all }"))
                         && (after.starts_with(" } policies { ")
                             || after.starts_with(" } source-address-translation { "))))
                 || change.matches(&needle).count() != 1

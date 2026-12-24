@@ -1,0 +1,129 @@
+// Run offline. Predictions see the declaration and synthetic inventory only.
+// Compare with the original forecasts and both guarded observations afterwards.
+import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
+import {readFileSync} from 'node:fs';
+import {spawnSync} from 'node:child_process';
+import {runInNewContext} from 'node:vm';
+import {comparePart,predict,readObservation,profiles} from './rc91-matrix.mjs';
+import {rehearsalAudit} from './rc91-rehearsal-audit.mjs';
+import {selectCases} from '../test/ve-corpus.mjs';
+import {modeledBaseline,recordedMerge} from '../public/merge-generator.mjs';
+import extended from '../public/rc91-extended-data.mjs';
+const sha=s=>createHash('sha256').update(s).digest('hex');
+const read=path=>readFileSync(path,'utf8').replaceAll('\r\n','\n');
+const plans={
+ explicit:'9390bf7809aa8facefbc48ef35445006ab9e8fa5196d43434b0971840484edae',
+ listeners:'ef38cc99ad29ab48f3f2698cdab0a9ae10cf3109d2a53d4978e342e58bd75289',
+ links:'216ea9e1dcbf337c15e047fbbb315979930920f41ebc2c8cebe3e2b24d97263d',
+ contexts:'ac396f4b4bccd74a5c844040d1cfc96c0068e6fb5153f0a21e951e7d74f5b8fb'
+};
+export async function serviceAudit(native=false,selected=Object.keys(plans)){
+ assert.ok(selected.length&&selected.every(k=>Object.hasOwn(plans,k))&&new Set(selected).size===selected.length);
+ const prediction=await predict(selected,native);
+ const supplemental=selected.includes('contexts')?await readObservation('listeners'):null;
+ if(supplemental)assert.equal(sha(read('test/rc91-ve-matrix-listeners.json')),extended.receipts.listeners);
+ const worker=read('public/offline-worker.js');
+ assert.equal(sha(worker),extended.activeStrictWorker);
+ const ctx={TextEncoder,TextDecoder,atob,postMessage:value=>ctx.tx=value};
+ runInNewContext(worker,ctx);
+ const version='17.5.1.6',comparisons={},corrections={},receipts=new Set();
+ let accepted=0,rejected=0,verified=0,negativeControls=0,strictComparisons=0,observations=0;
+ const binary='offline/bin/linux-x86_64/bigip-offline';
+ if(native)assert.equal(sha(readFileSync(binary)),'2b58b02b09b07400b75d649d2d10b5afde0cd874115c6e4c3aa2fe3e11937858');
+ for(const part of selected){
+  const plan=read('test/rc91-'+part+'-plan.json');
+  assert.equal(sha(plan),plans[part]);
+  const raw=read('test/rc91-ve-matrix-'+part+'.json');
+  assert.equal(sha(raw),extended.receipts[part]);
+  const record=await readObservation(part);
+  assert.equal(record.rollbackVerified,false);
+  assert.equal(record.serviceRecoveryVerified,false);
+  assert.ok(!receipts.has(record.evidence));
+  receipts.add(record.evidence);
+  const before=comparePart(JSON.parse(plan).results[0],record);
+  const after=comparePart(prediction.results.find(p=>p.part===part),record);
+  assert.deepEqual([after.disagreements,after.unknown,after.strictConflicts],[[],[],[]]);
+  comparisons[part]={counts:after.counts,priorUnknown:before.unknown.length,
+   priorDisagreements:before.disagreements.length,priorFalsePass:before.strictConflicts.length};
+  const cases=selectCases('rc88-full-asm-'+part);
+  observations+=cases.length*profiles.length;
+  for(const [p,modules] of profiles.entries()){
+   const base=modeledBaseline(modules);
+   for(const {index,module,text:change} of cases){
+    const inspect=async rollback=>{
+     ctx.tx=null;
+     await ctx.onmessage({data:{mode:rollback?9:1,base,change,strict:true,network:'',
+      target:rollback?version+'\n'+rollback:version}});
+     const tx=structuredClone(ctx.tx);
+     assert.ok(tx&&!tx.error&&!tx.applied&&!tx.native_verified);
+     assert.equal(tx.change_report.sha256.baseline,sha(base));
+     assert.equal(tx.change_report.sha256.proposal,sha(change));
+     if(rollback)assert.equal(tx.change_report.sha256.rollback,sha(rollback));
+     if(native){
+      const input=JSON.stringify({operation:'verify',mode:'merge',base,change,target:version,strict:true,rollback});
+      const result=spawnSync(binary,['review','-'],{input,env:{},encoding:'utf8',timeout:10000,maxBuffer:4194304});
+      assert.equal(result.status,{PASS:0,REVIEW:2,FAIL:1}[tx.status]);
+      assert.deepEqual(JSON.parse(result.stdout),tx);
+      strictComparisons++;
+     }
+     return tx;
+    };
+    const tx=await inspect();
+    const evidence=await recordedMerge(base,change,modules,version,tx);
+    assert.ok(evidence.match&&!evidence.eligible,[part,index,p,evidence.message].join(' '));
+    const [,status,...codes]=record.reports[p][index];
+    assert.equal(evidence.record.native,status);
+    assert.deepEqual(evidence.record.codes,codes);
+    assert.equal(evidence.record.strict,tx.status);
+    if(status!=='ACCEPTED'){
+     assert.equal(status,'MCPD_REJECTED');
+     assert.ok(evidence.blocked&&tx.status!=='PASS'&&!tx.rollback_gate.verified);
+     rejected++;
+     const [family,variant]=module.split('/');
+     if(part==='contexts'&&index>=233&&index<=237){
+      const rows=selectCases('rc88-full-asm-listeners'),original=2*(index-233);
+      assert.equal(rows[original].text,change);
+      assert.equal(rows[original+1].text.replace(' /Common/http { }',''),change);
+      assert.deepEqual(supplemental.reports[p][original+1],[0,'ACCEPTED']);
+     }else{
+      const alternative=part==='listeners'?index+1:family==='listener'?listenerCorrection(index):cases.find(r=>
+       r.module===family+'/'+(variant==='web-no-http'?'web-http':'forward'))?.index;
+      assert.ok(Number.isInteger(alternative)&&alternative!==index,'Missing alternative '+module);
+      assert.deepEqual(record.reports[p][alternative],[0,'ACCEPTED'],module);
+     }
+     corrections[variant]=(corrections[variant]??0)+1;
+     continue;
+    }
+    accepted++;
+    if(tx.status==='REVIEW'){assert.ok(evidence.blocked);continue}
+    assert.equal(tx.status,'PASS');
+    assert.ok(tx.rollback_gate.verified);
+    const undo=tx.generated_rollback.script.trimEnd();
+    const full=await inspect(undo);
+    assert.ok(full.manual_rollback.matches_baseline&&full.rollback_gate.verified);
+    const lines=undo.split('\n');
+    for(let j=0;j<lines.length;j++){
+     const broken=lines.length===1?undo+'_absent':lines.filter((_,i)=>i!==j).join('\n');
+     const missed=await inspect(broken);
+     assert.equal(missed.status,'FAIL');
+     assert.equal(missed.rollback_gate.verified,false);
+     negativeControls++;
+    }
+    verified++;
+   }
+  }
+ }
+ const rehearsals=await rehearsalAudit(native,selected);
+ assert.equal(accepted,verified+rehearsals.total);
+ assert.equal(accepted+rejected,observations);
+ return {comparisons,accepted,rejected,corrections,verified,negativeControls,strictComparisons,rehearsals,
+  freshDeviceCheck:false,committedRecovery:false,trafficVerified:false,deploymentEnabled:false};
+}
+// The minimal direction controls use the same profiles with context all.
+function listenerCorrection(index){
+ const i=index-224;
+ if(i===1||i===2)return 224;
+ if(i>=5&&i<=8)return 228;
+}
+if(import.meta.main)console.log(JSON.stringify(await serviceAudit(process.argv.includes('--native')),null,2));

@@ -24,7 +24,10 @@ const pins={
  cover4:'619c4effa4ea5b3a19b3905a9d4db9bcff75a4a46c8f36da5f66f598197e6c9d',
  cover5:'04bf3107901ec2d2bc0df237dc4cc0aed23fc430e1621b99de846a099ac75bc9',
  cover6:'291fee3131c9c942b77f713dbfe6211e374a8f40a90dde689842f7401a15c3ec',
- links:'9aadd2075d28184f93bb4a5407b3e0cb8ab3b4745a2c249df481a1ac56adfb59'
+ links:'9aadd2075d28184f93bb4a5407b3e0cb8ab3b4745a2c249df481a1ac56adfb59',
+ contexts:'6f29b7e3c8a5374aaf2889d213f705edcee1bb93ee120c248ec74a54d63c29d6',
+ listeners:'e45cafdf5da40f1f5fef9c5f012ed3bd877c353d2daeb828f3db31c5051c5e03',
+ explicit:'13b4f58c2830efc404340bc6b14c305406b526bd93c9e6b52a222b307b715761'
 };
 export async function extendedIndex(native=false){
  const worker=read('public/offline-worker.js');
@@ -58,7 +61,7 @@ export async function extendedIndex(native=false){
   counts[part]=score.counts;
   const time=times.push(record.finished)-1;
   for(const {text:change,sha256,index} of selectCases('rc88-full-asm-'+part)){
-   const prior=[original,matrix,remedies].find(d=>d.lookup[sha256]);
+   const prior=[original,matrix,remedies,{lookup,results}].find(d=>d.lookup[sha256]);
    const entry=[time];
    for(const [j,modules] of profiles.entries()){
     const [,native,...codes]=record.reports[j][index];
@@ -79,8 +82,16 @@ export async function extendedIndex(native=false){
     assert.equal(tx.status[0],plan.rows[j].strict[index]);
     const warnings=[...new Set(Array.from(tx.findings,f=>f.code))];
     if(prior){
-     const [template,previous]=prior.results[prior.lookup[sha256][j+1]];
+     const [template,previous,priorCodes,priorStrict]=prior.results[prior.lookup[sha256][j+1]];
      assert.ok(!template&&previous===native);
+     if(prior.lookup===lookup){
+      // Repeated minimal controls keep their original timestamp. Check
+      // the entire pair again before accepting the new HTTP comparisons.
+      assert.equal(part,'listeners');
+      assert.equal(parts[prior.lookup[sha256][0]],'contexts');
+      assert.deepEqual(priorCodes,codes);
+      assert.equal(priorStrict,tx.status);
+     }
      continue;
     }
     entry.push(results.push([false,native,codes,tx.status,warnings,[],false])-1);
