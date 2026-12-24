@@ -2,9 +2,13 @@
 
 ## Current paired validation
 
+Start with the [HTTPS dependency and profile checks](RC91-SERVICE-CHECKS.md). Both VEs completed 522 observations apiece. The corrected forecasts match all 1,044 outcomes, including repeat controls. Review the 200 accepted outcomes with structural-only restoration separately from the 44 strict passes. No committed recovery or new traffic exercise was performed. The latest six assets use the `-services` suffix.
+
+## Earlier linked rollback and three-family checks
+
 See the [linked HTTPS tests](RC91-ORDER.md) for 40 paired observations, five corrected rollback decisions and the difference between accepting a transaction and restoring service.
 
-The [three-family verification report](RC91-TRIPLES.md) covers configuration merges. Both original VEs completed all 816 three-family reference files and 816 matched controls. Read **What the results establish** before interpreting a forward match or the 806 accepted strict reviews per profile. Use the six `-order` assets for the current build.
+The [three-family verification report](RC91-TRIPLES.md) covers configuration merges. Both original VEs completed all 816 three-family reference files and 816 matched controls. Read **What the results establish** before interpreting a forward match or the 806 accepted strict reviews per profile.
 
 ## Earlier explicit setting checks
 
