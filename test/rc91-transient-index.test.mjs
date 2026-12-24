@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {spawnSync} from 'node:child_process';
+import {readFileSync} from 'node:fs';
 import {transientVectors} from './rc91-transient-trial.mjs';
 import {transientIndex} from '../scripts/rc91-transient-index.mjs';
 
@@ -87,5 +88,57 @@ test('CLI refuses force, alternate sources, targets and a bad review pin',()=>{
   assert.equal(result.status,1);
   assert.equal(result.stdout,'');
   assert.match(result.stderr,/^Transient index unavailable\./);
+ }
+});
+
+// Load the unmodified lookup logic with an isolated in-memory digest and data
+// module. Never overwrite the installation, live receipt, or published pin.
+async function browserLookup(index,binding){
+ const url=new URL('../public/rc91-tmsh.mjs',import.meta.url);
+ const module=text=>'data:text/javascript;base64,'+Buffer.from(text).toString('base64');
+ const source=readFileSync(url,'utf8')
+  .replace(/from '(\.\/[^']+)'/g,(_m,path)=>'from '+JSON.stringify(new URL(path,url).href))
+  .replace(/const transientBinding='[^']+';/,'const transientBinding='+JSON.stringify(binding)+';')
+  .replace("'./rc91-transient-data.mjs'",JSON.stringify(module('export default '+JSON.stringify(index)+';')));
+ return (await import(module(source))).pairedTransient;
+}
+
+test('lookup reports exact forward and cleanup outcomes, preserving ambiguous diagnostics and all holds',async()=>{
+ const text=serialize(fixture()),{index,binding}=transientIndex(text,sha(text));
+ const match=await browserLookup(index,binding);
+ for(const [i,{id,commands}] of vectors.entries()){
+  const batch=commands.join('\n');
+  const r=await match(batch);
+  assert.equal(r.id,id);
+  assert.equal(r.count,commands.length);
+  assert.deepEqual(await match(commands.join('\r\n')+'\r\n'),r);
+  for(const other of [batch+' ',batch+'\n\n',batch.replaceAll('/Common/','/Other/'),batch+'\nquit',null])
+   assert.equal(await match(other),null);
+  assert.ok(Object.isFrozen(r)&&Object.isFrozen(r.observations)&&r.observations.every(Object.isFrozen));
+  const expected=[3,5].includes(i)?'PROFILE_DISAGREEMENT':[6,7].includes(i)?'INCONCLUSIVE':
+   i%2?'MCPD_REJECTED':'ACCEPTED';
+  assert.equal(r.outcome,expected);
+  assert.equal(r.bucket,[3,5,6,7].includes(i)?'?':i%2?'R':'A');
+  assert.equal(r.code,r.bucket==='R'?'01020036:3':null);
+  assert.deepEqual(r.observations.map(o=>o.profile),index.profiles);
+  assert.equal(r.status,'HOLD');
+  for(const key of ['eligible','deploymentEnabled','nativeVerified','rollbackVerified','reentryAuthorized'])
+   assert.equal(r[key],false);
+ }
+});
+
+test('lookup refuses unbound values and contradictory records even when repackaged',async()=>{
+ const text=serialize(fixture()),{index,binding}=transientIndex(text,sha(text));
+ const batch=vectors[0].commands.join('\n');
+ for(const pin of ['unpublished','0'.repeat(64)])
+  assert.equal(await (await browserLookup(index,pin))(batch),null);
+ for(const edit of [
+  x=>x.rows[sha(batch)][4][1]=['R','01020036:3'],x=>x.rows[sha(batch)][1]++,
+  x=>x.profiles.reverse(),x=>x.unchanged=false,x=>x.eligible=true,x=>x.finished=x.started,
+  x=>x.version='17.5.1.7',x=>x.reentryAuthorized=true
+ ]){
+  const other=structuredClone(index);edit(other);
+  for(const pin of [binding,sha(JSON.stringify(other))])
+   assert.equal(await (await browserLookup(other,pin))(batch),null);
  }
 });

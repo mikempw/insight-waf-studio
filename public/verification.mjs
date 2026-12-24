@@ -1,5 +1,5 @@
-import {pairedLtm,tmshForecast,tmshDraft,labBase,ltmExample} from './rc91-tmsh.mjs';
-import {example,recordedBatch} from './recorded-batches.mjs';
+import {pairedLtm,pairedTransient,tmshForecast,tmshDraft,labBase,ltmExample} from './rc91-tmsh.mjs';
+import {example,recordedBatch,editorRows,profileRows,routeRows} from './recorded-batches.mjs';
 import {ruleBatch,ruleModel,ruleResult} from './change-wizard.mjs';
 import {generatedRecovery,boundRecovery,mergeRecovery,boundMergeRecovery,combinedConstraint,combinedAccessWarning,accessRecoveryAdvice,combinedMonitorWarning,monitorRecoveryAdvice} from './rollback-evidence.mjs';
 import {documentOf} from './document.mjs';
@@ -242,13 +242,30 @@ export function verification({$,work,api,secured,host,download}){
       }
     };
   }
+  async function labCommands(text){
+    const known=pairedLtm(text);
+    if(known)return known;
+    const evidence=await pairedTransient(text);
+    if(!evidence||evidence.bucket==='?')return null;
+    if(!evidence.id.endsWith('-missing'))return evidence;
+    const name=evidence.id.replace(/-(change|cleanup)-missing$/,'');
+    const row=[...routeRows,...profileRows,...editorRows].find(r=>r.kind==='change'&&r.id===name);
+    const alternative=row?.commands.join('\n');
+    const corrected=alternative&&await pairedTransient(alternative);
+    return {...evidence,cleanup:evidence.id.endsWith('-cleanup-missing'),
+      alternative:corrected?.bucket==='A'&&corrected.id===name+'-change-original'?alternative:null};
+  }
   function showTransactionForecast(record,forecast,reference=false){
     if(record){
       item('Recorded MCPD result', 'Both lab VEs '+(record.code?'rejected these commands with '+record.code:'accepted these commands')+
         ' in validation-only transactions on TMOS 17.5.1.6 build 0.0.25 (ASM + LTM and APM + LTM). '+
         (reference?'The lab result does not validate this baseline. ':'')+'No change was committed.');
     }else item('MCPD result unknown','No exact paired result for these commands. Check the complete batch against a trusted VE.');
-    item('Offline prediction',forecast==='ACCEPTANCE_POSSIBLE'?
+    if(record?.cleanup||forecast==='CLEANUP_ONLY')
+      item('Cleanup hides a missing dependency','This batch removes the affected objects. Test the forward change without cleanup and fix its reference before evaluating rollback.');
+    item('Offline prediction',forecast==='CLEANUP_ONLY'?
+      'The full transaction may validate with no net change. The forward change has an unresolved dependency.':
+      forecast==='ACCEPTANCE_POSSIBLE'?
       'The model predicts possible acceptance. Review traffic and recovery findings separately.':
       forecast==='REJECTION_RISK'?'The model predicts a rejection.':'The model cannot predict MCPD acceptance for this input.');
     if(record?.alternative&&!reference){
@@ -275,7 +292,8 @@ export function verification({$,work,api,secured,host,download}){
     // local inverse can still support offline editing of the modeled draft.
     const modelOnly=merge&&r.recordedMerge?.comparison?.source==='MODEL_ONLY';
     const rejectedMerge=merge&&r.preflight?.prediction==='REJECTION_RISK';
-    const blocked=rejectedMerge||(!modelOnly&&r.recordedMerge?.blocked)||failed(tx)||failed(waf)||!rollback||decision==='BLOCK';
+    const dependencyHold=r.ltm?.forecast==='CLEANUP_ONLY'||r.ltm?.forecast==='REJECTION_RISK';
+    const blocked=dependencyHold||rejectedMerge||(!modelOnly&&r.recordedMerge?.blocked)||failed(tx)||failed(waf)||!rollback||decision==='BLOCK';
     const constraint=combinedConstraint(tx);
     if(constraint){r.combinedConstraint=constraint;item("Separate rollback required",constraint.message)}
     const uncertain=r.ltm&&r.ltm.forecast!=='ACCEPTANCE_POSSIBLE';
@@ -444,7 +462,7 @@ export function verification({$,work,api,secured,host,download}){
         const draft=captureInputs(),proposal=commands.value;
         if(draft.doc&&!draft.doc.policy)throw Error('XML is outside this verifier. Use a JSON policy or clear the XML draft first.');
         const recorded=recordedBatch(proposal);
-        const ltm=pairedLtm(proposal),service=!!ltm||(!recorded&&tmshDraft(proposal));
+        const ltm=recorded?null:await labCommands(proposal),service=!!ltm||(!recorded&&tmshDraft(proposal));
         const changes=recorded||service?null:ruleBatch(proposal);
         const original=recorded||service?labBase:ruleModel(changes);
         mark('vState','Checking offline');
@@ -457,7 +475,7 @@ export function verification({$,work,api,secured,host,download}){
         const clean=recorded?.kind==='cleanup'&&tx.status==='PASS'&&tx.forward_status==='PASS'&&
           tx.staged_count===recorded.count&&tx.cancelled===false&&tx.changes?.length===0&&
           tx.change_report?.decision==='NO_CHANGE'&&tx.rollback_gate?.verified===false;
-        const rejected=recorded?.kind==='rejected';
+        const rejected=recorded?.kind==='rejected'||ltm?.bucket==='R';
         if(service)showTransactionForecast(ltm,forecast);
         if(recorded){
           const result=rejected?'rejected the combined fixed-tag transaction with 01070061':'accepted the batch for validation only';
@@ -483,7 +501,10 @@ export function verification({$,work,api,secured,host,download}){
         mark('vState',!policyReady?'Policy needs review':rejected?'Known rejection':clean?'No net change':separate?'Separate rollback required':blocked?'Modeled risk blocks this change':passed?'Offline rules passed':'Check findings',blocked?'bad':passed&&!review&&!separate&&!rejected&&policyReady?'good':'review');
         mark('vTx',rejected?'Rejected by MCPD':clean?'Cleanup checked':passed?'Model passed':'Unverified');
         mark('vBack','Device unknown');mark('vRisk',blocked?'Blocked by model':review?'Review required':'Model only',blocked?'bad':review?'review':'');
-        if(ltm)mark('vTx','Lab accepted','review');
+        if(ltm&&!rejected)mark('vTx',ltm.cleanup?'Cleanup only':'Lab accepted','review');
+        if(ltm?.bucket==='R'){
+          mark('vState','Change blocked','bad');mark('vRisk','Rejected by MCPD','bad');
+        }
         if(service&&!ltm)mark('vTx','Model only','review');
         if((service||recorded)&&forecast!=='ACCEPTANCE_POSSIBLE'&&!rejected){
           mark('vState',forecast==='REJECTION_RISK'?'Possible rejection':'Check dependencies','review');
@@ -519,7 +540,7 @@ export function verification({$,work,api,secured,host,download}){
       const originalBase=base,proposal=commands.value;
       const tx=base?await inspect(7,originalBase,proposal,snapshot?.version):null;
       const ltm=tx&&(pairedLtm(proposal)||tmshDraft(proposal))?
-        {record:pairedLtm(proposal),forecast:await tmshForecast(tx,originalBase,proposal,inspectPrefix)}:null;
+        {record:await labCommands(proposal),forecast:await tmshForecast(tx,originalBase,proposal,inspectPrefix)}:null;
       if(generatedRecovery(tx)&&!await boundRecovery(tx,originalBase,proposal))
         throw Error('Rollback evidence does not match this configuration, change and inverse. Use localhost or HTTPS and rerun verification.');
       const {waf,recovery}=await checkPolicy(draft);

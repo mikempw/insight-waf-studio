@@ -62,5 +62,8 @@ export async function recordedMerge(baseline,proposal,profile,version,tx){
    (ref.recheckedAt?' Rechecked '+ref.recheckedAt.slice(0,10)+' with the same outcome.'+
      (ref.repeatCodes.join()!==ref.codes.join()?' The repeat returned '+ref.repeatCodes.join(', ')+
       '. Both VEs accepted the corrected pool reference in case '+ref.correctionIndex+'.':''):'')+
+   (ref.latestCheck?' Confirmed '+ref.latestCheck.at.slice(0,10)+'.'+
+     (ref.latestCheck.correctionIndex!==null?' MCPD returned '+ref.latestCheck.codes.join(', ')+
+      '. Both VEs accepted case '+ref.latestCheck.correctionIndex+' after the pool reference was corrected.':''):'')+
    ' No live check or deployment approval.'};
 }

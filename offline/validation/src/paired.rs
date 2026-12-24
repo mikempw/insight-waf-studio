@@ -29,7 +29,7 @@ fn listener(value: &str) -> bool {
             .is_ok_and(|n| n > 0 && n.to_string() == port)
 }
 
-fn lab(base: &str) -> bool {
+pub(crate) fn lab(base: &str) -> bool {
     let mut modules = Vec::new();
     let mut host = false;
     for line in base.lines() {

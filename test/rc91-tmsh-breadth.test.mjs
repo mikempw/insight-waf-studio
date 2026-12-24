@@ -106,10 +106,16 @@ test('edited batches receive model-only forecasts and no recorded acceptance',as
    'create net vlan /Common/v\ncreate sys user /Common/user',null]){
   assert.equal(tmshDraft(text),false);
  }
- for(const text of [negative.replace('tag 3290','field unknown'),cert.replace('default.key','missing.key'),
-   self.replace('vlan /Common/qa_client allow-service','vlan /Common/missing allow-service')]){
+ for(const text of [negative.replace('tag 3290','field unknown'),cert.replace('default.key','missing.key')]){
   assert.equal(await tmshForecast(await run(text),labBase,text),'UNKNOWN');
  }
+});
+
+test('a missing VLAN in a fileless change forecasts risk without claiming a recorded verdict',async()=>{
+ const text=self.replace('vlan /Common/qa_client allow-service','vlan /Common/missing allow-service');
+ assert.equal(recordedBatch(text),null);
+ const run=engine();
+ assert.equal(await tmshForecast(await run(text),labBase,text),'REJECTION_RISK');
 });
 
 test('deleted objects cannot hide missing dependencies behind a clean final graph',async()=>{

@@ -41,7 +41,7 @@ export async function predict(partsToRun,native=false){
   assert.deepEqual(fixtures,selectCases('rc88-full-apm-'+part));
   const rows=[];
   for(const modules of profiles){
-   const base=modeledBaseline(modules),full=[];
+   const base=modeledBaseline(modules),full=[],overrides=[];
    const inputs=fixtures.map(({text:change})=>({base,change,target:'17.5.1.6'}));
    let cli=null;
    if(native){
@@ -61,11 +61,20 @@ export async function predict(partsToRun,native=false){
     assert.equal(output.deploymentEnabled,false);
     assert.equal(output.eligible,false);
     assert.equal(tx.rollback_gate.verified,tx.status==='PASS');
-    if(tx.status==='REVIEW')assert.ok(bindPrediction(tx,output));
+    if(tx.status!=='FAIL'){
+     const verdict=bindPrediction(tx,output);
+     assert.ok(verdict);
+     if(tx.status==='PASS'&&verdict.prediction!=='MODELED_PASS'){
+      assert.equal(verdict.prediction,'REJECTION_RISK');
+      assert.equal(verdict.blocked,true);
+      assert.ok(['RESERVED_VLAN_NAME','UDP_TCP_PROFILE'].includes(verdict.code));
+      overrides.push(i);
+     }
+    }
     assert.ok(classes.has(output.result.prediction));
     full.push([output.strict,classes.get(output.result.prediction),output.result.code]);
    }
-   rows.push({strict:full.map(([status])=>status[0]).join(''),forecast:full.map(r=>r[1]).join(''),digest:hash(full)});
+   rows.push({strict:full.map(([status])=>status[0]).join(''),forecast:full.map(r=>r[1]).join(''),digest:hash(full),...(overrides.length?{overrides}:{})});
   }
   results.push({part,inputs:hash(fixtures.map(f=>f.sha256)),rows});
  }
@@ -93,19 +102,21 @@ export function comparePart(prediction,record){
  assert.equal(record.unchanged,true);
  assert.equal(record.validationOnly,true);
  assert.equal(record.deploymentEnabled,false);
- const counts={},unknown=[],disagreements=[];
- for(const [p,{forecast,strict}] of prediction.rows.entries()){
+ const counts={},unknown=[],disagreements=[],strictConflicts=[];
+ for(const [p,{forecast,strict,overrides=[]}] of prediction.rows.entries()){
   assert.equal(forecast.length,record.reports[p].length);
   assert.equal(strict.length,forecast.length);
   for(const [ordinal,[,status]] of record.reports[p].entries()){
    const expected=buckets.get(status),actual=forecast[ordinal];
    counts[status]=(counts[status]??0)+1;
    const locator=[record.part,p,ordinal,status,actual];
+   const conflict=strict[ordinal]==='P'&&expected!=='A';
+   if(conflict)strictConflicts.push(locator);
    if(!expected||!['A','W','R'].includes(actual))unknown.push(locator);
-   else if(expected!==actual||strict[ordinal]==='P'&&expected!=='A')disagreements.push(locator);
+   else if(expected!==actual||(conflict&&!(actual==='R'&&overrides.includes(ordinal))))disagreements.push(locator);
   }
  }
- return {counts,unknown,disagreements};
+ return {counts,unknown,disagreements,strictConflicts};
 }
 
 export async function audit(partsToRun=parts,native=false){

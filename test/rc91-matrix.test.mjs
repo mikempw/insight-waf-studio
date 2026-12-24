@@ -53,11 +53,18 @@ test('new declarations are disjoint, finite, byte-bound and independently predic
  assert.equal(added.size,408);
  assert.deepEqual([...plan.results,...extra.results,...names.results].map(r=>r.part),parts);
  const active=await predict(scopes);
- assert.deepEqual(active,{...plan,results:[...plan.results,...extra.results].filter(r=>scopes.includes(r.part))});
- for(const group of active.results)for(const r of group.rows){
-  if(group.part==='constraints')assert.match(r.forecast,/^[ARW?]+$/);
-  else assert.match(r.forecast,/^[ARW]+$/);
- }
+ assert.deepEqual(active.results.slice(0,-1),plan.results.filter(r=>scopes.includes(r.part)));
+ const before=extra.results[0],after=active.results.at(-1);
+ const live=await readObservation('constraints');
+ const original=comparePart(before,live),fixed=comparePart(after,live);
+ assert.equal(original.disagreements.length,12);
+ assert.equal(original.unknown.length,22);
+ assert.deepEqual(after.rows.map(r=>r.overrides),[[1,7],[1,7]]);
+ assert.deepEqual(fixed.disagreements,[]);
+ assert.deepEqual(fixed.unknown,[]);
+ assert.equal(fixed.strictConflicts.length,4);
+ for(const set of [before,after])assert.equal(set.inputs,live.inputs);
+ for(const group of active.results)for(const r of group.rows)assert.match(r.forecast,/^[ARW]+$/);
 });
 
 test('comparison never hides warnings, unsupported results, false passes or missing rows',async()=>{

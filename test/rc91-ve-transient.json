@@ -1,0 +1,231 @@
+{
+  "result": "OBSERVED",
+  "purpose": "transient-discard",
+  "status": "HOLD",
+  "version": "17.5.1.6",
+  "build": "0.0.25",
+  "vectorDigest": "219376df026cc4b34f1fabb4db5a831da34de1158d64de36b6256c3c8267df1c",
+  "perProfile": 20,
+  "validationOnly": true,
+  "unchanged": true,
+  "quarantines": 2,
+  "rollbackVerified": false,
+  "serviceRecoveryVerified": false,
+  "historicalRecoveryVerified": false,
+  "exclusiveWriterProven": false,
+  "reentryAuthorized": false,
+  "deploymentEnabled": false,
+  "profiles": [
+    "asm,ltm",
+    "apm,ltm"
+  ],
+  "started": 1798135377325,
+  "finished": 1798135557283,
+  "reports": [
+    [
+      [
+        "certificate-change-original",
+        "ACCEPTED",
+        null
+      ],
+      [
+        "certificate-change-missing",
+        "MCPD_REJECTED",
+        "01070277:3"
+      ],
+      [
+        "certificate-cleanup-original",
+        "ACCEPTED",
+        null
+      ],
+      [
+        "certificate-cleanup-missing",
+        "ACCEPTED",
+        null
+      ],
+      [
+        "self-change-original",
+        "ACCEPTED",
+        null
+      ],
+      [
+        "self-change-missing",
+        "MCPD_REJECTED",
+        "01070277:3"
+      ],
+      [
+        "self-cleanup-original",
+        "ACCEPTED",
+        null
+      ],
+      [
+        "self-cleanup-missing",
+        "ACCEPTED",
+        null
+      ],
+      [
+        "listener-change-original",
+        "ACCEPTED",
+        null
+      ],
+      [
+        "listener-change-missing",
+        "MCPD_REJECTED",
+        "01020036:3"
+      ],
+      [
+        "listener-cleanup-original",
+        "ACCEPTED",
+        null
+      ],
+      [
+        "listener-cleanup-missing",
+        "ACCEPTED",
+        null
+      ],
+      [
+        "tls-attach-change-original",
+        "ACCEPTED",
+        null
+      ],
+      [
+        "tls-attach-change-missing",
+        "MCPD_REJECTED",
+        "01020036:3"
+      ],
+      [
+        "tls-attach-cleanup-original",
+        "ACCEPTED",
+        null
+      ],
+      [
+        "tls-attach-cleanup-missing",
+        "ACCEPTED",
+        null
+      ],
+      [
+        "create-pool-change-original",
+        "ACCEPTED",
+        null
+      ],
+      [
+        "create-pool-change-missing",
+        "MCPD_REJECTED",
+        "01020036:3"
+      ],
+      [
+        "create-pool-cleanup-original",
+        "ACCEPTED",
+        null
+      ],
+      [
+        "create-pool-cleanup-missing",
+        "ACCEPTED",
+        null
+      ]
+    ],
+    [
+      [
+        "certificate-change-original",
+        "ACCEPTED",
+        null
+      ],
+      [
+        "certificate-change-missing",
+        "MCPD_REJECTED",
+        "01070277:3"
+      ],
+      [
+        "certificate-cleanup-original",
+        "ACCEPTED",
+        null
+      ],
+      [
+        "certificate-cleanup-missing",
+        "ACCEPTED",
+        null
+      ],
+      [
+        "self-change-original",
+        "ACCEPTED",
+        null
+      ],
+      [
+        "self-change-missing",
+        "MCPD_REJECTED",
+        "01070277:3"
+      ],
+      [
+        "self-cleanup-original",
+        "ACCEPTED",
+        null
+      ],
+      [
+        "self-cleanup-missing",
+        "ACCEPTED",
+        null
+      ],
+      [
+        "listener-change-original",
+        "ACCEPTED",
+        null
+      ],
+      [
+        "listener-change-missing",
+        "MCPD_REJECTED",
+        "01020036:3"
+      ],
+      [
+        "listener-cleanup-original",
+        "ACCEPTED",
+        null
+      ],
+      [
+        "listener-cleanup-missing",
+        "ACCEPTED",
+        null
+      ],
+      [
+        "tls-attach-change-original",
+        "ACCEPTED",
+        null
+      ],
+      [
+        "tls-attach-change-missing",
+        "MCPD_REJECTED",
+        "01020036:3"
+      ],
+      [
+        "tls-attach-cleanup-original",
+        "ACCEPTED",
+        null
+      ],
+      [
+        "tls-attach-cleanup-missing",
+        "ACCEPTED",
+        null
+      ],
+      [
+        "create-pool-change-original",
+        "ACCEPTED",
+        null
+      ],
+      [
+        "create-pool-change-missing",
+        "MCPD_REJECTED",
+        "01020036:3"
+      ],
+      [
+        "create-pool-cleanup-original",
+        "ACCEPTED",
+        null
+      ],
+      [
+        "create-pool-cleanup-missing",
+        "ACCEPTED",
+        null
+      ]
+    ]
+  ],
+  "evidence": "3c93d1925872d2f2ce4c2a0e6e3a434274d586998abda31c38c83c5d1a0c37b6"
+}

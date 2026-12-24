@@ -9,7 +9,7 @@ from playwright.sync_api import expect, sync_playwright
 Assets = run_path(str(Path(__file__).with_name('rc88-generator-browser.py')))['Assets']
 
 
-def exercise(browser, origin, width, recorded=False):
+def exercise(browser, origin, width, recorded=True):
     page = browser.new_page(viewport={'width': width, 'height': 850})
     errors = []
     page.on('pageerror', lambda err: errors.append(str(err)))
@@ -49,6 +49,21 @@ def exercise(browser, origin, width, recorded=False):
     expect(at('#vState')).to_have_text('Change blocked')
     expect(at('#vSend')).to_be_disabled()
     at('[data-v=vConfig]').click()
+    if recorded:
+        expect(at('#vItems')).to_contain_text('Rejected by MCPD')
+        for vlan in ['vlan', 'edge91_vlan']:
+            draft = 'asm policy /Common/edge91_waf { }\nnet vlan /Common/'+vlan+' { tag 301 }\n'
+            at('#vMerge').fill(draft)
+            at('#vRun').click()
+            expect(at('#vReview')).to_be_visible()
+            if vlan == 'vlan':
+                expect(at('#vState')).to_have_text('Change blocked')
+                expect(at('#vTx')).to_have_text('Rejection risk')
+                expect(at('#vItems')).to_contain_text('01070088')
+                expect(at('#vSaveUndo')).to_be_disabled()
+            else:
+                expect(at('#vItems')).to_contain_text('Accepted by the lab VE')
+            at('[data-v=vConfig]').click()
     at('#vStackBuilder > summary').click()
     for field in ['Asm','Apm','Afm','Dns','Net','Missing']:
         at('#vStack'+field).check()
@@ -91,6 +106,26 @@ def exercise(browser, origin, width, recorded=False):
     expect(at('#vItems')).to_contain_text('MCPD result unknown')
     expect(at('#vState')).not_to_have_text('Offline checks passed')
     expect(at('#vSend')).to_be_disabled()
+    if recorded:
+        # Compare a missing key with and without the cleanup command.
+        change = 'create ltm profile client-ssl /Common/qa_ssl_file defaults-from /Common/clientssl cert /Common/default.crt key /Common/missing.key'
+        for cleanup in [True, False]:
+            at('[data-v=vConfig]').click()
+            at('#vBatch').fill(change + ('\ndelete ltm profile client-ssl /Common/qa_ssl_file' if cleanup else ''))
+            at('#vRun').click()
+            expect(at('#vReview')).to_be_visible()
+            expect(at('#vSend')).to_be_disabled()
+            if cleanup:
+                expect(at('#vItems')).to_contain_text('Cleanup hides a missing dependency')
+                expect(at('#vTx')).to_have_text('Cleanup only')
+            else:
+                expect(at('#vState')).to_have_text('Change blocked')
+                expect(at('#vItems')).to_contain_text('rejected these commands')
+        page.once('dialog', lambda d: d.accept())
+        page.get_by_role('button',name='Review tested alternative').click()
+        expect(at('#vBatch')).to_have_value(change.replace('missing.key','default.key'))
+        expect(at('#vItems')).to_contain_text('accepted the batch for validation only')
+        expect(at('#vSend')).to_be_disabled()
     assert not errors, errors
     page.close()
     print(width, 'passed paired drafts, service links, missing references and edit isolation', flush=True)

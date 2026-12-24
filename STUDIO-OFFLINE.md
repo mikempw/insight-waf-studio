@@ -4,9 +4,9 @@ This build is for local configuration preparation and review on a trusted workst
 
 ## RC.91 multi-module examples
 
-The initial multi-module source bundle has SHA-256 `18fdaa1b7d4a272f253dc657ee64b973993e57c97df2e16850945ace5fe3215c`. In configuration dry run, choose **Configuration merge**. Use **Build a two-module example** to check two declarations together or **Build an HTTPS service with policies** to test references on one virtual server. A missing dependency variation demonstrates the failure and a corrected draft. Both use synthetic baselines. A modeled module selection cannot provision a device.
+Use `Studio-Offline-RC91-matrix.mjs` for the [paired module checks](RC91-MCPD-MATRIX.md). The multi-module source bundle has SHA-256 `67cd5473e61abf69631dfe77fb6d2dc96ccffd8c040924998b564dfdfb048411`. In configuration dry run, choose **Configuration merge**. Use **Build a two-module example** to check two declarations together or **Build an HTTPS service with policies** to test references on one virtual server. A missing dependency variation demonstrates the failure and a corrected draft. Both use synthetic baselines. A modeled module selection cannot provision a device.
 
-## RC.91 MCPD comparison build
+## Earlier RC.91 MCPD comparison build
 
 Use `Studio-Offline-RC91-mcpd.mjs` in the startup command below. Windows and WSL reproduced SHA-256 `98525ef18265fa84f37a27faeff24a9694c4d60abce0dc5e7258bc99253d421e`.
 

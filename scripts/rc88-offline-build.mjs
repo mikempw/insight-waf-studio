@@ -24,6 +24,8 @@ const files=[
 'rc88-rejection-data.mjs',
 'rc88-recovery-review.mjs',
 'rc88-full-data.mjs',
+'rc91-matrix-data.mjs',
+'rc91-transient-data.mjs',
 'rc88-paired.mjs',
 'rc88-paired-data.mjs',
 'rc88-review-editor.mjs',
