@@ -1,6 +1,6 @@
-# Insight BIG-IP Studio RC.89
+# Insight BIG-IP Studio RC.90
 
-[RC.89 release notes and handoff](HANDOFF-RC89.md) cover the connected and standalone builds. The appliance evidence is from RC.88. Live deployment remains disabled.
+[RC.90 release notes and handoff](HANDOFF-RC90.md) cover the connected and standalone builds. The appliance evidence is from RC.88. Live deployment remains disabled.
 
 [Connected deployment](RC88-LIVE-DEPLOYMENT.md) is the current development focus. The first scoped LTM pool protocol has synthetic tests. Live writes remain disabled pending independent qualification.
 

@@ -2,7 +2,7 @@
 
 **[RC.45 safety restrictions](RC45.md)** supersede earlier write instructions. Production deployment, real fleet staging, direct inactive policy writes and new live source capture are disabled. Preview, simulation, inspection and emergency cleanup remain available.
 
-For [RC.89](HANDOFF-RC89.md), start in **Configure a BIG-IP**. Choose modules, enter the objects and review the dry run, targets and optional Git settings. Verify offline in the wizard. A lab example can exercise the model without customer files. Use the target's actual baseline to check changes to existing objects. Review the inverse and any unresolved findings before simulation sign-off. A sandbox transaction that validates and is discarded leaves committed recovery and service continuity untested.
+For [RC.90](HANDOFF-RC90.md), start in **Configure a BIG-IP**. Choose modules, enter the objects and review the dry run, targets and optional Git settings. Verify offline in the wizard. A lab example can exercise the model without customer files. Use the target's actual baseline to check changes to existing objects. Review the inverse and any unresolved findings before simulation sign-off. A sandbox transaction that validates and is discarded leaves committed recovery and service continuity untested.
 
 See [RC.29 LTM qualification](RC29.md) and [RC.28 capabilities and test findings](RC28.md). **Configure a BIG-IP** now orders prerequisites and supports selected network, TLS listener and LTM changes. Simulation sign-off cannot authorize deployment.
 
