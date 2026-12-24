@@ -2,6 +2,7 @@
 // No sockets, DNS, Tcl, packet replay or modeled health checks.
 mod listener;
 mod policy;
+pub(crate) use policy::literal_condition;
 mod priority;
 pub(crate) mod resilience;
 mod suite;

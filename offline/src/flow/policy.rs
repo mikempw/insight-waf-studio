@@ -3,15 +3,31 @@
 use super::*;
 type Decision<T> = Result<T, &'static str>;
 const CONDITION: &str = "A policy condition needs unsupported request data or matching logic.";
-const ORDER: &str = "Policy rules need unique, explicit ordinals for first-match evaluation.";
-const ACTION: &str = "Only a single literal forward-to-pool action is modeled.";
+const ORDER: &str =
+    "Use unique rule names and give each rule in a multi-rule policy a distinct unsigned ordinal.";
+const ACTION: &str = "Use one forward select pool action with a literal full pool path.";
+const LIMIT: &str = "Policy exceeds 4,096 literal comparisons.";
 
-fn matches_condition(body: &[Tok], q: &Request, budget: &mut usize) -> Decision<Value> {
+struct Literal<'s, 'a> {
+    field: &'static str,
+    operator: &'static str,
+    sensitive: bool,
+    negated: bool,
+    values: &'s [Tok<'a>],
+}
+
+fn unquote(word: &str) -> &str {
+    word.strip_prefix('"')
+        .and_then(|s| s.strip_suffix('"'))
+        .unwrap_or(word)
+}
+
+fn parse_condition<'s, 'a>(body: &'s [Tok<'a>], remaining: usize) -> Decision<Literal<'s, 'a>> {
     let mut flags = Set::new();
     let mut values = None;
     let mut it = body.iter();
     while let Some(t) = it.next() {
-        if !flags.insert(t.word) {
+        if t.group.is_some() || !flags.insert(t.word) {
             return Err(CONDITION);
         }
         match t.word {
@@ -23,39 +39,92 @@ fn matches_condition(body: &[Tok], q: &Request, budget: &mut usize) -> Decision<
         }
     }
     let has = |s: &str| flags.contains(s);
-    if has("http-host") == has("http-uri")
-        || has("case-sensitive") && has("case-insensitive")
-        || ["equals", "starts-with", "ends-with", "contains"]
-            .iter()
-            .filter(|s| has(s))
-            .count()
-            > 1
-    {
+    let field = match (
+        has("http-host"),
+        has("http-uri"),
+        has("host"),
+        has("path"),
+        has("all"),
+    ) {
+        (true, false, true, false, false) => "hostname",
+        (false, true, false, true, false) => "path",
+        (false, true, false, false, true) => "uri",
+        _ => return Err(CONDITION),
+    };
+    let mut operators = ["equals", "starts-with", "ends-with", "contains"]
+        .into_iter()
+        .filter(|s| has(s));
+    let operator = operators.next().unwrap_or("equals");
+    if operators.next().is_some() || has("case-sensitive") && has("case-insensitive") {
         return Err(CONDITION);
     }
-    let input = if has("http-host") {
-        if has("path") || has("all") {
+    let values = values.filter(|v| !v.is_empty()).ok_or(CONDITION)?;
+    if values.len() > remaining {
+        return Err(LIMIT);
+    }
+    for t in values {
+        let text = unquote(t.word);
+        if t.group.is_some()
+            || text.is_empty()
+            || text.len() > 4096
+            || !text.bytes().all(|b| b.is_ascii_graphic())
+            || text.contains(['$', '[', ']', '\\', '"'])
+            || text
+                .get(..4)
+                .is_some_and(|prefix| prefix.eq_ignore_ascii_case("tcl:"))
+        {
             return Err(CONDITION);
         }
-        if q.hostname.is_empty() {
-            return Err("Supply a hostname to evaluate the HTTP host condition.");
+    }
+    Ok(Literal {
+        field,
+        operator,
+        values,
+        sensitive: has("case-sensitive"),
+        negated: has("not"),
+    })
+}
+
+// Share the grammar with the strict model without sharing request data or
+// inferring that an arbitrary literal condition has native evidence.
+pub(crate) fn literal_condition(body: &[Tok]) -> bool {
+    parse_condition(body, 4096).is_ok()
+}
+
+fn matches_condition(body: &[Tok], q: &Request, budget: &mut usize) -> Decision<Value> {
+    let Literal {
+        field,
+        operator,
+        sensitive,
+        negated,
+        values,
+    } = parse_condition(body, *budget)?;
+    *budget -= values.len();
+    let input = match field {
+        "hostname" if q.hostname.is_empty() => {
+            return Err("Supply a hostname to evaluate the HTTP host condition.")
         }
-        q.hostname.as_str()
-    } else {
-        if has("host") || has("path") && has("all") {
-            return Err(CONDITION);
+        "hostname" => q.hostname.as_str(),
+        _ if q.uri.is_empty() => {
+            return Err("Supply a URI to evaluate the HTTP request condition.")
         }
-        if q.uri.is_empty() {
-            return Err("Supply a URI to evaluate the HTTP request condition.");
-        }
-        if has("path") {
-            q.uri.split('?').next().unwrap()
-        } else {
-            &q.uri
-        }
+        "path" => q.uri.split('?').next().unwrap(),
+        _ => q.uri.as_str(),
     };
+    // Percent decoding, slash collapsing and dot-segment normalization can
+    // change which literal wins. Keep those requests outside this interpreter.
+    let path = input.split('?').next().unwrap();
+    if !input.is_ascii()
+        || path.contains(['%', '\\'])
+        || path.contains("//")
+        || path.split('/').any(|p| matches!(p, "." | ".."))
+    {
+        return Err(
+            "Review HTTP normalization for this request before relying on a literal route.",
+        );
+    }
     let norm = |v: &str| {
-        if has("case-sensitive") {
+        if sensitive {
             v.to_owned()
         } else {
             v.to_ascii_lowercase()
@@ -63,63 +132,83 @@ fn matches_condition(body: &[Tok], q: &Request, budget: &mut usize) -> Decision<
     };
     let input = norm(input);
     let mut hit = false;
-    for t in values.filter(|v| !v.is_empty()).ok_or(CONDITION)? {
-        *budget = budget
-            .checked_sub(1)
-            .ok_or("Policy exceeds 4,096 literal comparisons.")?;
-        let text = t.word.trim_matches('"');
-        if text.is_empty() || text.contains(['$', '[', '\\']) || text.starts_with("tcl:") {
-            return Err(CONDITION);
-        }
-        let test = norm(text);
-        hit |= if has("starts-with") {
-            input.starts_with(&test)
-        } else if has("ends-with") {
-            input.ends_with(&test)
-        } else if has("contains") {
-            input.contains(&test)
-        } else {
-            input == test
+    for t in values {
+        let test = norm(unquote(t.word));
+        hit |= match operator {
+            "starts-with" => input.starts_with(&test),
+            "ends-with" => input.ends_with(&test),
+            "contains" => input.contains(&test),
+            _ => input == test,
         };
     }
-    let field = if has("http-host") {
-        "hostname"
-    } else if has("path") {
-        "path"
-    } else {
-        "uri"
-    };
-    let op = ["starts-with", "ends-with", "contains"]
-        .into_iter()
-        .find(|o| has(o))
-        .unwrap_or("equals");
     Ok(
-        json!({"field":field,"operator":op,"negated":has("not"),"case_sensitive":has("case-sensitive"),"matched":hit!=has("not")}),
+        json!({"field":field,"operator":operator,"negated":negated,"case_sensitive":sensitive,"matched":hit!=negated}),
     )
 }
 
-fn action(body: &[Tok]) -> Decision<String> {
-    let mut selected = None;
-    let mut it = body.iter();
-    let mut forward = false;
+fn index(s: &str) -> Option<u32> {
+    if s.bytes().all(|b| b.is_ascii_digit()) {
+        s.parse().ok()
+    } else {
+        None
+    }
+}
+
+fn action(f: &Fields) -> Decision<String> {
+    let [id, entry] = f.get("actions").and_then(Field::list).ok_or(ACTION)? else {
+        return Err(ACTION);
+    };
+    if index(id.word).is_none() {
+        return Err(ACTION);
+    }
+    let mut flags = Set::new();
+    let mut it = entry.group.as_deref().ok_or(ACTION)?.iter();
+    let mut pool = None;
     while let Some(t) = it.next() {
+        if t.group.is_some() || !flags.insert(t.word) {
+            return Err(ACTION);
+        }
         match t.word {
-            "forward" if !forward => forward = true,
-            "select" | "request" => (),
-            "pool" if selected.is_none() => {
-                let name = it.next().ok_or(ACTION)?.word.trim_matches('"');
+            "forward" | "select" | "request" => (),
+            "pool" => {
+                let name = unquote(it.next().ok_or(ACTION)?.word);
                 if !checks::absolute(name) {
                     return Err(ACTION);
                 }
-                selected = Some(name.to_owned())
+                pool = Some(name);
             }
             _ => return Err(ACTION),
         }
     }
-    if !forward {
+    if !flags.contains("forward") || !flags.contains("select") {
         return Err(ACTION);
     }
-    selected.ok_or(ACTION)
+    pool.map(String::from).ok_or(ACTION)
+}
+
+fn http_profile(db: &Db, v: &Obj) -> bool {
+    let mut resolved = false;
+    for (name, opts) in checks::pairs(list(v, "profiles")) {
+        if !checks::absolute(name.word) {
+            return false;
+        }
+        let custom = db.get(&format!("ltm profile http {}", name.word));
+        if name.word != "/Common/http" && custom.is_none() {
+            continue;
+        }
+        let valid = match opts.unwrap_or_default() {
+            [] => true,
+            // Both one-sided HTTP profiles were rejected in the paired
+            // 17.5.1.6 routing observations (01070734).
+            [key, context] => key.word == "context" && context.word == "all",
+            _ => false,
+        };
+        if !valid || resolved || custom.is_some_and(|o| o.repeated) {
+            return false;
+        }
+        resolved = true;
+    }
+    resolved
 }
 
 pub(super) fn route(db: &Db, v: &Obj, q: &Request, r: &mut Value) -> Decision<Option<String>> {
@@ -134,19 +223,48 @@ pub(super) fn route(db: &Db, v: &Obj, q: &Request, r: &mut Value) -> Decision<Op
     if links.next().is_some() || opts.is_some_and(|a| !a.is_empty()) {
         return Err("Multiple policies or complex attachment options require review.");
     }
+    if !checks::absolute(name.word) {
+        return Err("Supply a full path to one attached LTM policy.");
+    }
     r["policy"] = json!(name.word);
     let p = db
         .get(&format!("ltm policy {}", name.word))
         .ok_or("Cannot find the attached LTM policy.")?;
     if p.repeated
         || name.word.contains("/Drafts/")
-        || !matches!(val(p, "status"), None | Some("published"))
+        || p.fields
+            .get("status")
+            .is_some_and(|s| s.val() != Some("published"))
         || !matches!(
             val(p, "strategy"),
             Some("/Common/first-match" | "first-match")
         )
     {
         return Err("Only explicit first-match policies outside Drafts can be traced.");
+    }
+    if !matches!(list(p, "controls"), [control] if control.word == "forwarding")
+        || !matches!(list(p, "requires"), [requirement] if requirement.word == "http")
+        || p.fields.keys().any(|key| {
+            !matches!(
+                *key,
+                "controls"
+                    | "requires"
+                    | "rules"
+                    | "strategy"
+                    | "status"
+                    | "app-service"
+                    | "description"
+            )
+        })
+    {
+        return Err(
+            "Trace one HTTP forwarding policy with controls { forwarding } and requires { http }.",
+        );
+    }
+    if q.protocol != "tcp" || !http_profile(db, v) {
+        return Err(
+            "HTTP policy evaluation needs TCP and one resolved HTTP profile for both sides.",
+        );
     }
     let rules = list(p, "rules");
     if rules.is_empty() || rules.len() > 1024 {
@@ -161,10 +279,16 @@ pub(super) fn route(db: &Db, v: &Obj, q: &Request, r: &mut Value) -> Decision<Op
             _ => f
                 .get("ordinal")
                 .and_then(Field::val)
-                .and_then(|s| s.parse::<u32>().ok())
+                .and_then(index)
                 .ok_or(ORDER)?,
         };
         if dup
+            || key.word.is_empty()
+            || key.word == "all"
+            || !key
+                .word
+                .bytes()
+                .all(|c| c.is_ascii_alphanumeric() || b"_.-".contains(&c))
             || !names.insert(key.word)
             || f.keys().any(|s| {
                 !matches!(
@@ -172,29 +296,22 @@ pub(super) fn route(db: &Db, v: &Obj, q: &Request, r: &mut Value) -> Decision<Op
                     "ordinal" | "conditions" | "actions" | "description" | "app-service"
                 )
             })
-            || order.insert(ordinal, (key.word, f)).is_some()
+            || order.contains_key(&ordinal)
         {
             return Err(ORDER);
         }
+        // Validate every forwarding declaration before allowing a fallthrough.
+        let target = action(&f)?;
+        order.insert(ordinal, (key.word, f, target));
     }
-    let http = checks::pairs(list(v, "profiles")).any(|(name, opts)| {
-        (name.word == "/Common/http" || db.contains_key(&format!("ltm profile http {}", name.word)))
-            && !opts
-                .unwrap_or_default()
-                .windows(2)
-                .any(|w| w[0].word == "context" && w[1].word == "serverside")
-    });
     let mut budget = 4096;
-    for (ordinal, (name, f)) in order {
+    for (ordinal, (name, f, target)) in order {
         let mut conditions = vec![];
         let mut matched = true;
         if let Some(c) = f.get("conditions") {
-            if !http || q.protocol != "tcp" {
-                return Err("HTTP policy evaluation needs TCP and a resolved HTTP profile.");
-            }
             let mut ids = Set::new();
             for (key, body) in checks::pairs(c.list().filter(|l| !l.is_empty()).ok_or(CONDITION)?) {
-                if !ids.insert(key.word.parse::<u32>().map_err(|_| CONDITION)?) {
+                if !ids.insert(index(key.word).ok_or(CONDITION)?) {
                     return Err(CONDITION);
                 }
                 let check = matches_condition(body.ok_or(CONDITION)?, q, &mut budget)?;
@@ -215,12 +332,7 @@ pub(super) fn route(db: &Db, v: &Obj, q: &Request, r: &mut Value) -> Decision<Op
         }
         if matched {
             r["rule"] = json!(name);
-            let mut actions = checks::pairs(f.get("actions").and_then(Field::list).ok_or(ACTION)?);
-            let (id, b) = actions.next().ok_or(ACTION)?;
-            if actions.next().is_some() || id.word.parse::<u32>().is_err() {
-                return Err(ACTION);
-            }
-            return action(b.ok_or(ACTION)?).map(Some);
+            return Ok(Some(target));
         }
     }
     Ok(default)

@@ -17,6 +17,7 @@ mod extended;
 mod firewall;
 mod flow;
 mod ha;
+mod http_routing;
 mod impact;
 mod lab;
 mod lifecycle;

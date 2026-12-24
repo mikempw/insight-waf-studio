@@ -5,6 +5,7 @@ mod deferred;
 mod negative;
 mod paired;
 mod positive;
+mod routing;
 mod selection;
 pub const MAX: usize = 32 * 1024 * 1024;
 pub const VERSION: &str = "17.5.1.6";
@@ -46,6 +47,7 @@ pub fn predict(base: &str, change: &str) -> Option<Value> {
           .or_else(||compatibility::listener(base,change,&codes))
           .or_else(||compatibility::property(base,change))
           .or_else(||deferred::classify(base,change))
+          .or_else(||routing::classify(&tx,base,change,&codes))
           .or_else(||negative::classify(&tx,change))
           .or_else(||selection::classify(&tx,base,change,&codes))
           .or_else(||positive::classify(&tx,change))
