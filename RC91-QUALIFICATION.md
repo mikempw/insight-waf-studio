@@ -34,7 +34,24 @@ The existing attended MCP tools validated and discarded these batches. They did 
 
 ## Local recovery assessment
 
-Build `553d15027dea2cdfc2a78bf7c56225bdcd832027` runs in Docker image `sha256:cfa4ae623a15f7a9e6d46bf1cf3d708fc5ca6de8604b0dd58537234c479d9ad1`. Studio prepared [two prospective recovery drafts](HANDOFF-RC91.md#studio-recovery-plans) from the original local records, a new paired baseline and the existing archive manifest. Full encrypted stream readback succeeded for both VM disks. No guest restore or live rollback occurred during this assessment. The historical recovery evidence is still incomplete.
+Build `553d15027dea2cdfc2a78bf7c56225bdcd832027` ran in Docker image `sha256:cfa4ae623a15f7a9e6d46bf1cf3d708fc5ca6de8604b0dd58537234c479d9ad1`. Studio prepared [two prospective recovery drafts](HANDOFF-RC91.md#studio-recovery-plans) from the original local records, a new paired baseline and the existing archive manifest. Full encrypted stream readback succeeded for both VM disks. No guest restore or live rollback occurred during this assessment. The historical recovery evidence is still incomplete.
+
+## Studio access check
+
+Connected build `78ce47d8f02ef9ffab9e508cf386cb77bed4df98` runs in Docker image `sha256:2f783264f13153f89ce63852bb796d57209d97cdd6be4d715c7a009de28452fd`. Both WSL user sockets were active. The service passed the local journal restore drill, health check and installed file comparisons.
+
+| Check | Result |
+| --- | --- |
+| Clean Linux suite with pinned Rust executable | 1,191 passed, zero failed, six privileged skips |
+| Separate privileged proxy and lock tests | All 16 passed, including the six skips |
+| Chrome on port 8080 at 1280 and 360 pixels | Local access, draft checks, generation, download, rejection and correction passed |
+| Original controller | A competing lock returned busy. After release, 16 concurrent requests shared one result. The journal identity, counts and binding were unchanged |
+| Local route | Missing header returned 405 and a foreign origin returned 403 |
+| MCP service guard | The original controller refused entry before transport. Isolated tests covered contention, wrong inode, empty journal, interruptions and pending changes |
+| Pinned offline Rust model | Sample edit 5 to 15 and inverse to 5 passed. Starting at 7 blocked the stale inverse |
+| Standalone distribution | Windows and WSL builds were byte-identical. The [checksum](STUDIO-OFFLINE.md) was updated |
+
+The [in-app check](HANDOFF-RC91.md#one-click-studio-check) consumes the recorded RC.91 validation evidence. It does not contact either VE. The controller lock covers cooperating Studio operations. The shared lab login cannot provide independent human approval. No deployment capability is issued.
 
 ## Production decision
 

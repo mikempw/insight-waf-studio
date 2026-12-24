@@ -16,9 +16,36 @@ node scripts/release-readiness.mjs --journal "$JOURNAL"
 
 The two diagnostics exit with code 1 for an inspected hold. The incident check belongs on the original controller. Never substitute an empty database. A test pass cannot release an incident.
 
+## One-click Studio check
+
+Open [Studio](http://localhost:8080) and choose **Release readiness** then **Check recovery access**. The connected local installation runs build `78ce47d`. It uses the current lab login. There is no extra account, approval prompt, configuration upload or external approval service for this check. The standalone offline distribution has no controller endpoint.
+
+Studio checks both original incident records, the two protected draft plans and the archive manifest. A separate process compares the planned pool operations against a fixed policy and the pinned RC.91 VE dry-run record. The local Rust engine exercises a sample change from priority 5 to 15 and back. It must also reject the old inverse when the starting priority is 7. No BIG-IP connection is made.
+
+The controller acquires the original journal lock, verifies a second attempt is refused, releases it and tests reacquisition. A busy result means another Studio operation owns the lock. Retry after that operation completes. An unavailable result can mean the records changed, a dependency is missing, or the check could not confirm the expected evidence. The result describes a completed test. It grants no reservation or approval.
+
+The pool MCP service now requires the original controller path, filesystem device and inode from trusted host storage in addition to the service journal identity. It takes the attended controller lock for the session and rechecks the original journal at authority checks. An empty, substituted or unresolved controller prevents dispatch. A Studio lock cannot stop writes from a BIG-IP console, a direct API client or another administrator.
+
+### Installed controller
+
+The WSL journal owner runs `local-summary.socket` and `studio-recovery.socket` as systemd user units. Their private sockets share the directory exposed read-only at `/run/studio-summary` in the connected container. The second socket launches [the fixed check](scripts/rc91-access-check.mjs) without arguments. The HTTP route is restricted to the local lab with local summaries enabled. It accepts no operation, path, target or credential. It reports only times and check results to the browser.
+
+Keep the controller's `lib` modules, the incident helpers in `test`, both RC.91 check scripts and `test/rc91-ve-priority.json` on the same revision as the web service. The [Rust review](scripts/rc91-offline-review.mjs) requires the pinned Linux executable under `offline/bin/linux-x86_64/bigip-offline` in the controller installation. A stale journal reader previously lacked the recovery fields. Updating the local controller dependencies together resolved this failure. Never replace the original journal when updating application code.
+
+Run the following in WSL as the original journal owner to check the installed services.
+
+~~~sh
+systemctl --user is-active local-summary.socket studio-recovery.socket
+cd "$HOME/.local/share/insight-summary"
+./node scripts/rc91-access-check.mjs
+curl -fsS -H 'X-Studio-Summary: 1' http://127.0.0.1:8080/local-recovery/check
+~~~
+
+The expected result for the current pair is `HOLD`. This check cannot recreate the lost historical signing evidence, issue an independent live approval or prove a committed rollback. The [qualification record](RC91-QUALIFICATION.md) lists the remaining release requirements.
+
 ## Studio recovery plans
 
-The connected application at [port 8080](http://localhost:8080) runs 553d150. Open **Release readiness** to see the local draft count and time. The installed Studio controller is the source for the pair. The browser receives counts and timestamps only. No new approval host was deployed.
+Build 553d150 introduced the local draft summary. Open **Release readiness** to see the local draft count and time. The installed Studio controller is the source for the pair. The browser receives counts and timestamps only. No new approval host was deployed.
 
 The local journal owner prepared two prospective recovery plans. Studio stores both in `~/.local/state/insight-studio/rc91-recovery-plans.json` under the original WSL account, outside the repository. Each draft identifies the target by digest, binds its incident scope, profile, disk slot and recorded baseline, and describes the priority change, restoration, probes and failure handling. Neither draft is an executable approval. The historical incidents and missing historical plans remain unchanged.
 
@@ -38,7 +65,7 @@ The local summary service needs the matching versions of scripts/disposition-che
 
 A new pinned comparison matched on both original VEs. Both license queries returned module headings only. Both full encrypted disk streams passed separate readback. No appliance write, restore or production activation was performed. The live production path still lacks independent authorization, exclusive writer proof and a qualified device transaction backend. A local journal lock covers only cooperating Studio processes.
 
-The connected Docker image passed health and file checks. Chrome confirmed both draft counts and both holds, plus the guided tasks on desktop and phone. The clean suite passed 1,187 tests with six privileged skips. The separate privileged run passed 16 tests including the six skips. Windows and WSL produced identical offline packages.
+The 553d150 Docker image passed health and file checks. Chrome confirmed both draft counts and both holds, plus the guided tasks on desktop and phone. The clean suite passed 1,187 tests with six privileged skips. The separate privileged run passed 16 tests including the six skips. Windows and WSL produced identical offline packages.
 
 ## Earlier connected adapter build
 
