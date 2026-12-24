@@ -15,6 +15,8 @@ import extended from '../public/rc91-extended-data.mjs';
 const sha=s=>createHash('sha256').update(s).digest('hex');
 const read=path=>readFileSync(path,'utf8').replaceAll('\r\n','\n');
 const plans={
+ firewall:'c07d3983a115f02d5e2968b8b2edaee8b821979789335f747b7661bba13ef553',
+ filter:'b9e74d028a689870a582a6c3dcdf08642bde124a5725e67c1c7a1aadd9a24df5',
  waf:'32f9a9c6ed39009bcfa478e12966c8e5e1cd6fa46a88d2e7a56ca3caa3b6754e',
  guards:'4bc4418e30f5c26639e9ce71ba19ad99507d06a58cd42378bcaa35793bdcdca1',
  routes:'3f93ddddea41af030e048ef5749a18ca81c62a09468d8d2555bd65d6682802a4',
@@ -26,13 +28,54 @@ const plans={
  links:'216ea9e1dcbf337c15e047fbbb315979930920f41ebc2c8cebe3e2b24d97263d',
  contexts:'ac396f4b4bccd74a5c844040d1cfc96c0068e6fb5153f0a21e951e7d74f5b8fb'
 };
+// Verify every dependent first. Trip each referenced AFM object before
+// removing its owner, then ensure a partial inverse cannot claim restoration.
+async function firewallInverse(module,change,undo,inspect,counts,held){
+ const lines=undo.split('\n');
+ const names=change.trimEnd().split('\n').map(line=>line.split(' {')[0]);
+ assert.deepEqual([...lines].sort(),names.map(name=>'delete '+name).sort(),module);
+ assert.ok(lines[0].startsWith('delete ltm virtual '),module);
+ const restored=await inspect(undo);
+ assert.equal(restored.status,held?'REVIEW':'PASS',module);
+ assert.equal(restored.rollback_gate.verified,!held);
+ assert.equal(restored.manual_rollback.matches_baseline,true);
+ assert.deepEqual(restored.manual_rollback.residual_objects,[]);
+ for(const [i,line] of lines.entries()){
+  const rest=lines.filter((_,j)=>j!==i);
+  const missed=await inspect(rest.join('\n'));
+  assert.equal(missed.status,'FAIL',module);
+  assert.equal(missed.rollback_gate.verified,false);
+  assert.equal(missed.manual_rollback.matches_baseline,false);
+  assert.ok(missed.manual_rollback.residual_objects.includes(line.slice('delete '.length)),module);
+  counts.omissions++;
+  if(!line.startsWith('delete security firewall '))continue;
+  const kind=line.split(' ')[3];
+  const owner=kind==='policy'?'ltm virtual ':kind==='rule-list'||!change.includes('security firewall rule-list ')?
+   'security firewall policy ':'security firewall rule-list ';
+  const ref=lines.findIndex(s=>s.startsWith('delete '+owner));
+  assert.ok(ref>=0&&ref<i,module);
+  const bad=await inspect([line,...rest].join('\n'));
+  assert.equal(bad.status,'FAIL',module+' '+line);
+  assert.equal(bad.rollback_gate.verified,false);
+  const m=bad.manual_rollback;
+  assert.equal(m.matches_baseline,false);
+  assert.equal(m.steps[0].object,line.slice(7));
+  assert.equal(m.steps[0].status,'FAILED');
+  assert.ok(m.steps.slice(1).every(step=>step.status==='SKIPPED'));
+  assert.deepEqual([...m.residual_objects].sort(),[...names].sort());
+  counts.premature[kind]=(counts.premature[kind]??0)+1;
+ }
+ counts.restored++;
+}
+
 export async function serviceAudit(native=false,selected=['explicit','listeners','links','contexts']){
  assert.ok(selected.length&&selected.every(k=>Object.hasOwn(plans,k))&&new Set(selected).size===selected.length);
  const prediction=await predict(selected,native);
  const poolParts=['tiers','weights'];
  const wafParts=['waf','guards'];
+ const firewallParts=['firewall','filter'];
  const alternatives=new Map();
- for(const group of [poolParts,wafParts]){
+ for(const group of [poolParts,wafParts,firewallParts]){
   if(!selected.some(part=>group.includes(part)))continue;
   const candidates=[];
   for(const key of group){
@@ -52,11 +95,14 @@ export async function serviceAudit(native=false,selected=['explicit','listeners'
  runInNewContext(worker,ctx);
  const version='17.5.1.6',comparisons={},corrections={},receipts=new Set();
  const wafStructure={held:0,omissions:0},wafOrder={policyFirst:0,poolFirst:0};
+ const firewallStructure={restored:0,omissions:0,premature:{}};
+ const syntheticAfm={profile:'afm,asm,ltm',recorded:false,restored:0,omissions:0,premature:{},strict:{}};
  let accepted=0,rejected=0,verified=0,negativeControls=0,strictComparisons=0,observations=0;
  const binary='offline/bin/linux-x86_64/bigip-offline';
- if(native)assert.equal(sha(readFileSync(binary)),'c89b73e2b54c6decac2551c79ae76b6bfd97102ce6e03b0b40b82b38cc633beb');
+ if(native)assert.equal(sha(readFileSync(binary)),'a6f7e9c2bbd3523ee77788a762c45fd54e31ad45ed0ab0893143104577ef7576');
  for(const part of selected){
   const waf=wafParts.includes(part);
+  const firewall=firewallParts.includes(part);
   const plan=read('test/rc91-'+part+'-plan.json');
   assert.equal(sha(plan),plans[part]);
   const raw=read('test/rc91-ve-matrix-'+part+'.json');
@@ -76,17 +122,17 @@ export async function serviceAudit(native=false,selected=['explicit','listeners'
   for(const [p,modules] of profiles.entries()){
    const base=modeledBaseline(modules);
    for(const {index,module,text:change} of cases){
-    const inspect=async rollback=>{
+    const inspect=async (rollback,inventory=base)=>{
      ctx.tx=null;
-     await ctx.onmessage({data:{mode:rollback?9:1,base,change,strict:true,network:'',
+     await ctx.onmessage({data:{mode:rollback?9:1,base:inventory,change,strict:true,network:'',
       target:rollback?version+'\n'+rollback:version}});
      const tx=structuredClone(ctx.tx);
      assert.ok(tx&&!tx.error&&!tx.applied&&!tx.native_verified);
-     assert.equal(tx.change_report.sha256.baseline,sha(base));
+     assert.equal(tx.change_report.sha256.baseline,sha(inventory));
      assert.equal(tx.change_report.sha256.proposal,sha(change));
      if(rollback)assert.equal(tx.change_report.sha256.rollback,sha(rollback));
      if(native){
-      const input=JSON.stringify({operation:'verify',mode:'merge',base,change,target:version,strict:true,rollback});
+      const input=JSON.stringify({operation:'verify',mode:'merge',base:inventory,change,target:version,strict:true,rollback});
       const result=spawnSync(binary,['review','-'],{input,env:{},encoding:'utf8',timeout:10000,maxBuffer:4194304});
       assert.equal(result.status,{PASS:0,REVIEW:2,FAIL:1}[tx.status]);
       assert.deepEqual(JSON.parse(result.stdout),tx);
@@ -101,6 +147,30 @@ export async function serviceAudit(native=false,selected=['explicit','listeners'
     assert.equal(evidence.record.native,status);
     assert.deepEqual(evidence.record.codes,codes);
     assert.equal(evidence.record.strict,tx.status);
+    if(firewall){
+     // Neither observed profile has AFM provisioned. Do not attribute a
+     // strict result on a different, synthetic inventory to either device.
+     assert.ok(!modules.split(',').includes('afm')&&evidence.blocked&&!tx.rollback_gate.verified,module);
+     if(p===0){
+      const inventory=modeledBaseline(syntheticAfm.profile);
+      const replay=undo=>inspect(undo,inventory);
+      const synthetic=await replay();
+      assert.equal(synthetic.rollback_gate.verified,synthetic.status==='PASS');
+      syntheticAfm.strict[synthetic.status]=(syntheticAfm.strict[synthetic.status]??0)+1;
+      if(synthetic.status==='PASS'){
+       for(const rows of record.reports)assert.deepEqual(rows[index],[0,'ACCEPTED'],module);
+       await firewallInverse(module,change,synthetic.generated_rollback.script.trimEnd(),replay,syntheticAfm,false);
+      }
+     }
+     if(status==='ACCEPTED'){
+      assert.equal(tx.status,'REVIEW');
+      const undo=await structuralCandidate({base,change,modules,tx});
+      assert.ok(undo,module);
+      await firewallInverse(module,change,undo,inspect,firewallStructure,true);
+      accepted++;
+      continue;
+     }
+    }
     if(status!=='ACCEPTED'){
      if(part==='routes'||alternatives.has(part))assert.ok(['MCPD_REJECTED','SYNTAX_REJECTED','INPUT_REJECTED'].includes(status));
      else assert.equal(status,part==='selection'&&module==='selection/prefix-overflow'?'SYNTAX_REJECTED':'MCPD_REJECTED');
@@ -124,7 +194,7 @@ export async function serviceAudit(native=false,selected=['explicit','listeners'
       assert.ok(Number.isInteger(alternative)&&alternative!==index,'Missing alternative '+module);
       assert.deepEqual(record.reports[p][alternative],[0,'ACCEPTED'],module);
      }
-     const key=waf?module:variant;
+     const key=waf||firewall?module:variant;
      corrections[key]=(corrections[key]??0)+1;
      continue;
     }
@@ -210,6 +280,7 @@ export async function serviceAudit(native=false,selected=['explicit','listeners'
  assert.equal(accepted+rejected,observations);
  return {comparisons,accepted,rejected,corrections,verified,negativeControls,strictComparisons,rehearsals,
   ...(selected.some(part=>wafParts.includes(part))?{wafStructure,wafOrder}:{}),
+  ...(selected.some(part=>firewallParts.includes(part))?{firewallStructure,syntheticAfm}:{}),
   freshDeviceCheck:false,committedRecovery:false,trafficVerified:false,deploymentEnabled:false};
 }
 // The minimal direction controls use the same profiles with context all.
@@ -219,7 +290,7 @@ function listenerCorrection(index){
  if(i>=5&&i<=8)return 228;
 }
 if(import.meta.main){
- const groups={'--waf':['waf','guards'],'--routing':['routes'],'--selection':['selection'],'--pools':['tiers','weights']};
+ const groups={'--firewall':['firewall','filter'],'--waf':['waf','guards'],'--routing':['routes'],'--selection':['selection'],'--pools':['tiers','weights']};
  const selected=Object.keys(groups).filter(key=>process.argv.includes(key)).flatMap(key=>groups[key]);
  console.log(JSON.stringify(await serviceAudit(process.argv.includes('--native'),selected.length?selected:undefined),null,2));
 }

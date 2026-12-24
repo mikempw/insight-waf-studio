@@ -251,8 +251,12 @@ impl<'a> Scan<'_, 'a> {
             }
             self.checked += 1;
             let action = attrs.get("action").ok_or(SHAPE)?.word;
-            if !matches!(action, "accept" | "accept-decisive" | "drop" | "reject") {
-                return Err("Check the firewall action. Only accept, accept-decisive, drop and reject are modeled.");
+            // Paired 17.5.1.6 observations distinguish the single token
+            // accept-decisively from both shorter and split spellings.
+            if !matches!(action, "accept" | "accept-decisively" | "drop" | "reject") {
+                return Err(
+                    "Check the firewall action. Use accept, accept-decisively, drop or reject.",
+                );
             }
             let protocol = attrs.get("ip-protocol").ok_or(SHAPE)?.word;
             if !matches!(
@@ -363,7 +367,7 @@ pub(super) fn allows_path(db: &Db, v: &Obj, q: &Request, r: &mut Value) -> bool 
         None
     } else {
         match enforced["action"].as_str() {
-            Some("accept" | "accept-decisive") => None,
+            Some("accept" | "accept-decisively") => None,
             Some("drop") => Some("AFM_DROP"),
             Some("reject") => Some("AFM_REJECT"),
             _ => Some("UNRESOLVED_FIREWALL"),

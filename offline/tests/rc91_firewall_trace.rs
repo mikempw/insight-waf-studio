@@ -95,13 +95,20 @@ fn explicit_denials_or_unresolved_enforcement_hide_downstream_waf() {
     let base=format!("asm policy /Common/shield {{ active }}
 ltm policy /Common/asm_binding {{ controls {{ asm }} requires {{ http }} rules {{ inspect {{ actions {{ 0 {{ asm enable policy /Common/shield }} }} }} }} strategy /Common/first-match }}
 {}",service(ALLOW).replace("profiles {","policies { /Common/asm_binding { } } profiles { /Common/http { } /Common/websecurity { }"));
-    for action in ["accept", "accept-decisive", "reject", "drop", "unknown"] {
+    for action in [
+        "accept",
+        "accept-decisively",
+        "accept-decisive",
+        "reject",
+        "drop",
+        "unknown",
+    ] {
         let b = base.replace("action accept", &format!("action {action}"));
         let t = probe(&b, REQUEST);
         match action {
             "drop" => hidden(&t, "AFM_DROP"),
             "reject" => hidden(&t, "AFM_REJECT"),
-            "unknown" => hidden(&t, "UNRESOLVED_FIREWALL"),
+            "unknown" | "accept-decisive" => hidden(&t, "UNRESOLVED_FIREWALL"),
             _ => assert_eq!(t["waf"]["status"], "SELECTED"),
         }
         let staged = probe(&b.replace("fw-enforced", "fw-staged"), REQUEST);
@@ -207,6 +214,36 @@ security firewall rule-list {LIST} {{ rules {{ grant {{ action accept ip-protoco
         "port-list /Common/ports",
     ] {
         held(&b.replacen(name, &format!("{name}_absent"), 1));
+    }
+}
+
+#[test]
+fn decisively_requires_the_exact_single_token_and_respects_selectors() {
+    let base = service(&format!("client {{ action accept-decisively ip-protocol tcp source {{ addresses {{ 192.0.2.8 }} }} }} {FALLBACK}"));
+    for mode in ["enforced", "staged"] {
+        let b = base.replace("fw-enforced", &format!("fw-{mode}"));
+        let hit = probe(&b, REQUEST);
+        assert_eq!(hit["firewall"][mode]["action"], "accept-decisively");
+        assert_eq!(hit["pool"], "/Common/main");
+        let miss = probe(&b, &REQUEST.replace("0.2.8", "0.2.9"));
+        assert_eq!(miss["firewall"][mode]["action"], "drop");
+    }
+    held(&base.replace("accept-decisively", "accept decisively"));
+    held(&base.replace("accept-decisively", "accept-decisive"));
+}
+
+#[test]
+fn rejected_decisive_and_noncanonical_selectors_cannot_imply_a_match() {
+    for (action, source) in [("accept-decisive", "192.0.2.8"), ("accept", "192.0.2.9/31")] {
+        let rules = format!(
+            "clients {{ action {action} ip-protocol tcp source {{ addresses {{ {source} }} }} }} {FALLBACK}"
+        );
+        let base = service(&rules);
+        held(&base);
+        let staged = probe(&base.replace("fw-enforced", "fw-staged"), REQUEST);
+        assert_eq!(staged["firewall"]["staged"]["status"], "UNRESOLVED");
+        assert!(staged["firewall"]["staged"]["action"].is_null());
+        assert_eq!(staged["pool"], "/Common/main");
     }
 }
 

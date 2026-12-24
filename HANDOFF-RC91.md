@@ -2,6 +2,12 @@
 
 ## Current paired validation
 
+Start with [enforced and staged firewall policies](RC91-FIREWALL.md) and the six `-firewall` assets. Each VE accepted 67 configurations and rejected 101. The tuned forward advisory agrees with all 336 recorded outcomes. Neither profile had AFM provisioned. The request traces are simulations. Both incident holds remain active.
+
+The first attempt stopped on a changed ASM update counter. The pinned status check now accounts for the observed third failure only on that exact raw state during validation. The release diagnostic still reports historical drift.
+
+## Earlier WAF validation
+
 See [WAF selection and LTM routing](RC91-WAF-ROUTING.md) and use the six `-waf` files. Both VEs accepted the same 62 inputs and rejected the same 118. Studio now checks the unconditional ASM fallback and shows a candidate pool separately from WAF enforcement. The 106 accepted observations under review include ambiguous, inactive and intentionally disabled examples. Neither incident hold was released.
 
 ## Earlier HTTP routing validation

@@ -33,7 +33,9 @@ const pins={
  weights:'370902fd825d1a55a77dbb447c10278318e0541055300f382f1197f5aa08d83f',
  routes:'9a3b1f317d211708075ac8a1b3f48fa57407f1aa5bfea7058308fb401fe62903',
  waf:'6e0c629d7e768d5f26dc8e55d325d13f38b6159867d88e4e4d8857ef45c0776a',
- guards:'7a93ceda8c32c9b82fa4bd57f0157cc7fc55c9fcfbd178c890bfd5f0aabb4889'
+ guards:'7a93ceda8c32c9b82fa4bd57f0157cc7fc55c9fcfbd178c890bfd5f0aabb4889',
+ firewall:'6f3f9ade5a7302a45279bd326fab75117f3ece8219d53dfd438d87f22d4d4713',
+ filter:'b5543f2a02fbd16e2262f22f69a291035b3d8854ce2cfe0f3cdd114c1fcecd2f'
 };
 export async function extendedIndex(native=false){
  const worker=read('public/offline-worker.js');
