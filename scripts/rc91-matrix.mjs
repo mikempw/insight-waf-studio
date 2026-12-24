@@ -16,6 +16,7 @@ const digest=s=>createHash('sha256').update(s).digest('hex');
 const hash=v=>digest(JSON.stringify(v));
 export const profiles=['asm,ltm','apm,ltm'];
 export const parts=[0,1,2,3,4,5,6,'pairs','controls','stacks','constraints','variants','followup'];
+export const supportedParts=[...parts,'transport'];
 const load=name=>JSON.parse(readFileSync(name,'utf8'));
 function worker(name){
  const source=readFileSync('public/'+name,'utf8').replaceAll('\r\n','\n');
@@ -36,7 +37,7 @@ export async function predict(partsToRun,native=false){
  const forecast=worker('rc88-native-worker.js'),strict=worker('offline-worker.js');
  const results=[];
  for(const part of partsToRun){
-  assert.ok(parts.includes(part));
+  assert.ok(supportedParts.includes(part));
   const fixtures=selectCases('rc88-full-asm-'+part);
   assert.deepEqual(fixtures,selectCases('rc88-full-apm-'+part));
   const rows=[];
@@ -82,7 +83,7 @@ export async function predict(partsToRun,native=false){
 }
 
 export async function readObservation(part){
- assert.ok(parts.includes(part));
+ assert.ok(supportedParts.includes(part));
  const record=load('test/rc91-ve-matrix-'+part+'.json');
  const reference=await fullForecast(part);
  checkRecorded(record,digest(readFileSync('offline/bin/rc88/bigip-offline')),reference);
@@ -136,8 +137,8 @@ export async function audit(partsToRun=parts,native=false){
 }
 if(import.meta.main){
  const [action,...keys]=process.argv.slice(2);
- const selected=keys.length?keys.map(k=>parts.find(p=>String(p)===k)):parts;
- assert.ok(selected.every(p=>parts.includes(p))&&new Set(selected).size===selected.length);
+ const selected=keys.length?keys.map(k=>supportedParts.find(p=>String(p)===k)):parts;
+ assert.ok(selected.every(p=>supportedParts.includes(p))&&new Set(selected).size===selected.length);
  if(action==='--plan'){
   const result=await predict(selected,true);
   writeFileSync('test/rc91-forward-plan.json',JSON.stringify(result,null,2)+'\n',{flag:'wx'});
