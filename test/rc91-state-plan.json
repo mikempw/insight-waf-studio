@@ -1,0 +1,26 @@
+{
+  "strict": "cea270f66610392fb6f3cbad05d1cfaf64cb3981e902c5766504b0568a866593",
+  "worker": "eac493868a6c72e0fbee33b9939137ddbd625a70b86bc54364f124bd41746ebf",
+  "profiles": [
+    "asm,ltm",
+    "apm,ltm"
+  ],
+  "results": [
+    {
+      "part": "state",
+      "inputs": "daef07cd7d85bee308b4aed6605466c70ff1b8a6bb86cb1b14d6c2cc34a3cf8a",
+      "rows": [
+        {
+          "strict": "PRPRRFRRRRRFRRRRPRPRPFPRPRPRPRRRPRPFRRRRRRRRR",
+          "forecast": "ARARARARARARARARARARARARARARARARARARA??A??A??",
+          "digest": "492b9544af733e5aa1a849d5b86580f6dc2ff6d726001cf54d94c3b6fa510d6c"
+        },
+        {
+          "strict": "PRPRRFRRRRRFRRRRPRPRPFRRRRRRRRRRRRPFRRRRRRRRR",
+          "forecast": "ARARARARARARARARARARARARARARARARARARA??A??A??",
+          "digest": "e47f9d0cbe3ea169c568b563013440346269402b06705e5e3c7d73963eabcc2a"
+        }
+      ]
+    }
+  ]
+}
