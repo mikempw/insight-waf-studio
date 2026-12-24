@@ -1,0 +1,146 @@
+// Exact RC.88 examples only. Keep the original strict REVIEW, even when
+// deleting the modeled objects restores the synthetic baseline. Every PASS
+// below belongs to an independent exercise with a different input or profile.
+import {fullLookup} from './rc88-full-lookup.mjs';
+import archive from './rc88-mcpd-index.mjs';
+import {modeledBaseline} from './merge-generator.mjs';
+import {boundMergeRecovery} from './rollback-evidence.mjs';
+import {settingsRows} from './rc88-settings-draft.mjs';
+import {serviceFixes,generateServiceFix} from './rc88-service-fixes.mjs';
+
+const version='17.5.1.6',build='0.0.25';
+const services=serviceFixes.map(f=>generateServiceFix(f.index));
+const check=v=>{if(!v)throw Error('Unconfirmed offline exercise')};
+const hash=async text=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',
+ new TextEncoder().encode(text))),v=>v.toString(16).padStart(2,'0')).join('');
+const flags={blocked:true,eligible:false,rollbackVerified:false,nativeVerified:false,deploymentEnabled:false};
+const held=(kind,message,structuralMatch=false,alternative=null)=>
+ Object.freeze({...flags,kind,message,structuralMatch,alternative});
+
+function exercise(change,proposalSha256){
+ const settings=settingsRows.find(s=>s.change===change);
+ if(settings){
+  if(settings.kind==='sslo')return null;
+  // Never infer a missing current value. This separate, labeled example
+  // includes an explicit earlier state. The original profile stays unchanged.
+  return {kind:'CURRENT_SETTING',modules:settings.modules,change,prior:settings.prior,
+   reason:'The original baseline lacks this setting. Capture its effective current value. The example uses a synthetic prior value. '+settings.scope};
+ }
+ const service=services.find(s=>s.original===change);
+ if(service)return {kind:'SERVICE_CORRECTION',modules:service.modules,change:service.corrected,
+  reason:service.reason+' The alternative changes the proposed service.'};
+ const ref=archive.rows.find(([v,b,,p,,template,native,strict,rollback])=>
+  v===version&&b===build&&p===proposalSha256&&!template&&native==='ACCEPTED'&&strict==='PASS'&&rollback);
+ // The URL-filter example uses the isolated SWG model from RC.46.
+ const swg=change==='apm url-filter /Common/qa_filter { description qa }\n';
+ if(!ref&&!swg)return null;
+ const modules=swg?'apm,asm,ltm,swg':ref[2];
+ return {kind:'OTHER_PROFILE',modules,change,expected:ref?.[4],
+  reason:'Check module provisioning and readable dependencies. The separate model uses '+modules.toUpperCase()+
+   '. Do not change provisioning to reproduce this exercise.'};
+}
+
+async function context(modules,base,change){
+ return {modules,base,change,version,build,baselineSha256:await hash(base),proposalSha256:await hash(change)};
+}
+
+async function replay(input,inspect,forward,status,undo){
+ const {base,change,baselineSha256,proposalSha256}=input;
+ const tx=await inspect({mode:undo?9:1,strict:true,base,change,network:'',target:version+(undo?'\n'+undo:'')});
+ const r=tx.change_report,sha=r.sha256;
+ check(tx.network_objects===0&&tx.native_verified===false&&tx.target_version===version&&r.target===version&&r.schema==='bigip-offline/change-review-v1'&&
+  [tx,r].every(t=>t.mode==='merge'&&t.strict===true&&t.forward_status===forward&&t.status===status)&&
+  sha.baseline===baselineSha256&&sha.proposal===proposalSha256&&sha.network===null&&
+  tx.finding_count===tx.findings.length&&tx.finding_count===r.finding_count);
+ const names=tx.changes.map(c=>c.object);
+ check(names.length>0&&new Set(names).size===names.length&&r.net_changes===names.length&&
+  r.changes.length===names.length&&tx.changes.every(c=>
+   r.changes.some(other=>other.object===c.object&&other.action===c.action)));
+ const pass=status==='PASS';
+ check(tx.generated_rollback.status===(pass?'PASS':'NOT_RUN')&&
+  r.rollback.generated===tx.generated_rollback.status&&r.rollback.manual===tx.manual_rollback.status&&
+  tx.findings.every(f=>f.level==='REVIEW'||(status==='FAIL'&&f.level==='FAIL'))&&
+  (pass||tx.findings.some(f=>f.code==='ROLLBACK_REQUIRED')));
+ for(const gate of [tx.rollback_gate,r.rollback.gate]){
+  check(gate.required===true&&gate.source===(undo?'supplied':'generated')&&
+   gate.verified===pass&&gate.status===(pass?'VERIFIED':'BLOCKED'));
+ }
+ check(pass?['REVIEW','READY_FOR_REVIEW'].includes(r.decision)&&!tx.findings.length:r.decision==='BLOCK');
+ if(!undo){
+  check(tx.manual_rollback.status==='NOT_REQUESTED'&&r.rollback.manual==='NOT_REQUESTED');
+  if(pass)check(await boundMergeRecovery(tx,base,change));
+  else check(sha.rollback===null&&tx.generated_rollback.status==='NOT_RUN'&&!tx.generated_rollback.script);
+  return tx;
+ }
+ const m=tx.manual_rollback;
+ check(sha.rollback===await hash(undo)&&m.status===status&&r.rollback.manual===status&&
+  Array.isArray(m.residual_objects)&&r.rollback.residual_count===m.residual_objects.length);
+ if(status==='FAIL'){
+  const staged=new Set(m.steps.filter(s=>s.status==='STAGED').map(s=>s.object));
+  const remaining=names.filter(o=>!staged.has(o));
+  check(m.matches_baseline===false&&m.residual_objects.length>0&&
+   new Set(m.residual_objects).size===m.residual_objects.length&&
+   m.residual_objects.length===remaining.length&&m.residual_objects.every(o=>remaining.includes(o))&&
+   tx.findings.some(f=>f.code==='ROLLBACK_INCOMPLETE'&&f.level==='FAIL'));
+ }else{
+  const lines=undo.trimEnd().split('\n');
+  const setting=settingsRows.find(s=>s.change===change&&s.prior);
+  check(m.matches_baseline===true&&!m.residual_objects.length&&m.steps.length===lines.length&&
+   names.length===lines.length&&names.every(o=>m.steps.some(s=>s.object===o))&&
+   m.steps.every((s,i)=>s.status==='STAGED'&&s.step===i+1&&s.line===i+1&&
+    (s.action==='delete'?lines[i]==='delete '+s.object:
+     s.action==='modify'&&setting?.name===s.object&&lines[i].startsWith('modify '+s.object+' '))));
+  if(pass)check(m.coverage.gap_count===0&&tx.generated_rollback.script===undo&&
+   tx.generated_rollback.command_count===lines.length&&tx.generated_rollback.matches_baseline===true&&
+   tx.generated_rollback.native_verified===false);
+  else check(m.coverage.gap_count>0&&tx.findings.some(f=>f.phase==='rollback'&&
+    ['STRICT_COVERAGE','UNDO_STRUCTURE_ONLY'].includes(f.code)));
+ }
+ return tx;
+}
+
+export async function acceptedReview(input,inspect){
+ try{
+  const {modules,base,change}=input;
+  if(input.version!==version||input.build!==build||!['asm,ltm','apm,ltm'].includes(modules)||
+     base!==modeledBaseline(modules)||typeof change!=='string'||!change||change.length>65536)return null;
+  const unchanged=()=>check(input.modules===modules&&input.base===base&&input.change===change&&
+   input.version===version&&input.build===build);
+  const original=await context(modules,base,change),record=fullLookup(original);
+  if(!record||record.conflict||record.native!=='ACCEPTED'||record.strict!=='REVIEW')return null;
+  unchanged();
+  if(record.template)return held('CREDENTIAL_REQUIRED',
+   'The VE tested a temporary LDAP binding. Capture the original binding and retain a protected credential reference. A template cannot recover a credential.');
+  check(record.exact);
+  const before=await replay(original,inspect,'REVIEW','REVIEW');
+  check(JSON.stringify([...new Set(before.findings.map(f=>f.code))])===JSON.stringify(record.warnings));
+  unchanged();
+  if(change==='sys provision sslo { level nominal }\n')return held('FIRST_USE_BLOCKED',
+   'First use left a residual provisioning entry. Omit the setting only when nominal SSLO is already confirmed. Otherwise keep the change blocked.');
+  const draft=exercise(change,original.proposalSha256);
+  check(draft);
+  const alt=await context(draft.modules,modeledBaseline(draft.modules)+(draft.prior||''),draft.change);
+  check((alt.base!==base||alt.change!==change)&&(!draft.expected||draft.expected===alt.baselineSha256));
+  const generated=await replay(alt,inspect,'PASS','PASS');
+  const undo=generated.generated_rollback.script,lines=undo.trimEnd().split('\n');
+  check(lines.length===generated.generated_rollback.command_count&&lines.every(s=>/^(delete|modify) /.test(s)));
+  const broken=lines.length===1?'delete ltm node /Common/qa_absent\n':lines.slice(1).join('\n')+'\n';
+  await replay(alt,inspect,'PASS','PASS',undo);
+  await replay(alt,inspect,'PASS','FAIL',broken);
+  const structuralMatch=draft.kind!=='CURRENT_SETTING';
+  if(structuralMatch){
+   // For a service correction only object bodies change. Check the original
+   // object identities against the exact inverse before reusing it.
+   check(before.changes.length===lines.length&&before.changes.every(c=>c.action==='create'&&lines.includes('delete '+c.object)));
+   await replay(original,inspect,'REVIEW','REVIEW',undo);
+   await replay(original,inspect,'REVIEW','FAIL',broken);
+  }
+  unchanged();
+  const alternative=Object.freeze({...alt,undo,strict:true,negativeControlRejected:true,
+   risk:generated.change_report.decision,...flags});
+  const originalResult=structuralMatch?
+   'Removing the modeled objects restored the original object list. Strict coverage remains incomplete. ':'';
+  return held(draft.kind,originalResult+draft.reason+
+   ' The inverse passed strict replay only in the separate offline example. Live rollback remains unverified.',structuralMatch,alternative);
+ }catch{return null}
+}

@@ -170,6 +170,47 @@ export function verification({$,work,api,secured,host,download}){
       }finally{action.disabled=false}
     };
   }
+  function offerRehearsal(){
+    const box=document.createElement('div'),button=document.createElement('button'),message=document.createElement('p');
+    button.type='button';button.textContent='Rehearse rollback offline';
+    box.append(button,message);$('vItems').append(box);
+    const token=generation,change=$('vMerge').value,profile=labProfile,baseline=base;
+    const current=()=>token===generation&&merging()&&labProfile===profile&&
+      base===baseline&&$('vMerge').value===change&&box.isConnected;
+    button.onclick=async()=>{
+      if(busy||reading||!current())return;
+      button.disabled=true;
+      message.textContent='Testing the example and an incomplete inverse locally…';
+      try{
+        const {acceptedReview}=await import('./rc88-accepted-review.mjs');
+        const proof=await acceptedReview({base:baseline,modules:profile,change,version:'17.5.1.6',build:'0.0.25'},
+          data=>{
+            if(!current())throw Error();
+            return inspect(data.mode,data.base,data.change,data.target);
+          });
+        if(!current())return;
+        if(!proof)throw Error();
+        message.textContent=proof.message;
+        if(proof.alternative){
+          const alt=proof.alternative;
+          const details=document.createElement('details'),summary=document.createElement('summary');
+          summary.textContent='Separate lab example · '+alt.modules.toUpperCase().split(',').join(' + ');
+          details.append(summary);
+          for(const [heading,content] of [['Synthetic baseline',alt.base],['Example proposal',alt.change],
+            ['Example inverse only',alt.undo]]){
+            const label=document.createElement('strong'),code=document.createElement('pre');
+            label.textContent=heading;code.textContent=content;details.append(label,code);
+          }
+          box.append(details);
+        }
+      }catch{
+        if(current()){
+          message.textContent='Rehearsal incomplete. Keep the original change blocked.';
+          button.disabled=false;
+        }
+      }
+    };
+  }
   function render(r){
     const {tx,waf,recovery}=r,decision=tx?.change_report?.decision;
     const merge=tx?.mode==='merge';
@@ -189,6 +230,11 @@ export function verification({$,work,api,secured,host,download}){
     status('vTx',tx);status('vWaf',waf);
     mark('vBack',rollback?'Verified':'Blocked',rollback?'good':'bad');
     mark('vRisk',constraint?'Separate rollback':tx?(decision==='READY_FOR_REVIEW'?'No block':decision||'Unknown'):'Policy only',decision==='BLOCK'?'bad':decision==='REVIEW'?'review':'');
+    if(r.preflight&&!r.recordedMerge?.match){
+      const {prediction,action}=r.preflight;
+      item(prediction==='REJECTION_RISK'?'Possible rejection':'Possible appliance warning',
+        action+'. This prediction uses the supplied configuration. Check the exact inputs on a sandbox.');
+    }
     if(r.recordedMerge){
       item('Recorded appliance result',r.recordedMerge.message);
       if(modelOnly)item('Appliance outcome unknown','Recorded acceptance is unavailable. The rollback check covers only the model. Verify the exact proposal and baseline on a trusted sandbox.');
@@ -204,6 +250,8 @@ export function verification({$,work,api,secured,host,download}){
         ' These are examples only. The VE did not check this input.');
       if(r.recordedMerge.comparison?.reason==='STRICT_REVIEW')
         item('Rollback still required','The VE accepted the declaration. Studio cannot prove that the inverse restores the original state. Keep this change on hold.');
+      if(r.recordedMerge.comparison?.reason==='STRICT_REVIEW'&&r.recordedMerge.record?.recordedAt)
+        offerRehearsal();
       if(r.recordedMerge.record?.codes.includes('01020056'))
         item('Missing pool','Include the referenced pool before the virtual server, or select one present in the original configuration.');
       if(!review&&r.recordedMerge.record?.codes.includes('01020036'))
@@ -279,6 +327,8 @@ export function verification({$,work,api,secured,host,download}){
         if(draft.doc&&!draft.doc.policy)throw Error('Open a JSON WAF policy or clear the XML draft.');
         if(new Blob([proposal]).size>33554432)throw Error('Keep the proposed configuration under 32 MiB.');
         const tx=await inspect(1,baseline,proposal,labProfile?'17.5.1.6':'');
+        const {preflight}=await import('./rc88-preflight.mjs');
+        const prediction=preflight(tx,proposal);
         let evidence=null;
         if(labProfile){
           const {recordedMerge}=await import('./merge-generator.mjs');
@@ -289,7 +339,7 @@ export function verification({$,work,api,secured,host,download}){
         const {waf,recovery}=await checkPolicy(draft);
         if(token!==generation)return;
         if(base!==baseline||$('vMerge').value!==proposal||!merging()||state().doc!==draft.doc)throw Error('The inputs changed. Rerun verification.');
-        report={tx,waf,recovery,device:null,sendable:false,recordedMerge:evidence};
+        report={tx,waf,recovery,device:null,sendable:false,preflight:prediction,recordedMerge:evidence};
         render(report);pane('vReview');
       }catch(e){if(token===generation){mark('vState','Check inputs','bad');item('Verification stopped',e.message);pane('vReview')}}
       finally{lock(false)}

@@ -50,9 +50,21 @@ class Assets(BaseHTTPRequestHandler):
 def exercise(browser, origin, width):
     page = browser.new_page(viewport={'width': width, 'height': 850}, service_workers='block')
     page.set_default_timeout(7000)
-    errors, prompts, workers = [], [], []
+    errors, prompts = [], []
     page.on('pageerror', lambda error: errors.append(str(error)))
-    page.on('worker', lambda worker: workers.append(worker.url))
+    # Chrome may detach a fast worker before Playwright delivers its
+    # worker event. Record the actual constructor call in the page.
+    page.add_init_script('''window.workerCalls = [];
+        window.Worker = class extends Worker {
+          constructor(url, ...options) {
+            super(url, ...options);
+            workerCalls.push(new URL(url, location.href).href);
+          }
+        };''')
+
+    def workers():
+        return page.evaluate('window.workerCalls')
+
     page.on('response', lambda r: errors.append(r.url) if r.status >= 400 else None)
 
     def local_only(route):
@@ -93,12 +105,12 @@ def exercise(browser, origin, width):
         show()
         kind.select_option(selection)
         prefix.fill(name)
-        count = len(workers)
+        count = len(workers())
         button.click()
         expect(at('#vReview')).to_be_visible()
         expect(at('#vRun')).to_be_enabled()
         expect(items).not_to_contain_text('Verification stopped')
-        assert origin + 'offline-worker.js' in workers[count:], selection
+        assert origin + 'offline-worker.js' in workers()[count:], selection
         expect(at('#vSend')).to_be_disabled()
         expect(at('#vSendBox')).to_be_hidden()
         expect(at('#vNative')).to_have_text('Not run')
@@ -160,11 +172,11 @@ def exercise(browser, origin, width):
     expect(items).to_be_empty()
     expect(at('#vSaveUndo')).to_be_disabled()
     expect(at('#vDownloadConf')).to_be_disabled()
-    before = len(workers)
+    before = len(workers())
     at('#vRun').click()
     expect(at('#vState')).to_have_text('Input needed')
     expect(editor).to_have_value(service)
-    assert len(workers) == before
+    assert len(workers()) == before
     at('#vKeepMerge').click()
     expect(at('#vPendingMerge')).to_be_hidden()
     editor.fill(service.replace('192.0.2.81', '192.0.2.89'))
@@ -192,6 +204,19 @@ def exercise(browser, origin, width):
     expect(at('#vState')).to_have_text('Change blocked')
     expect(at('#vDownloadConf')).to_be_hidden()
     expect(at('#vSaveUndo')).to_be_disabled()
+
+    config.click()
+    held = ''.join(line for line in example.splitlines(True) if not line.startswith('ltm virtual /Common/qa_other '))
+    held = held.replace('qa_pool { members', 'qa_pool { min-active-members 3 members')
+    editor.fill(held)
+    at('#vRun').click()
+    items.get_by_role('button', name='Rehearse rollback offline').click()
+    expect(items).to_contain_text('Separate lab example', timeout=15000)
+    expect(items).to_contain_text('Example inverse only')
+    expect(editor).to_have_value(held)
+    expect(at('#vSaveUndo')).to_be_disabled()
+    expect(at('#vDownloadConf')).to_be_hidden()
+    expect(at('#vState')).to_have_text('Change blocked')
 
     allow_replace = True
     missing = generate('missing', 'qa')
@@ -250,7 +275,7 @@ def exercise(browser, origin, width):
     editor.fill(original)
     allow_replace = False
     prompts.clear()
-    before = len(workers)
+    before = len(workers())
     kind.select_option('service')
     with page.expect_event('dialog'):
         button.click()
@@ -258,7 +283,7 @@ def exercise(browser, origin, width):
     expect(editor).to_have_value(original)
     expect(at('#vBaseline')).to_contain_text('original.conf')
     expect(at('#vConfig')).to_be_visible()
-    assert len(workers) == before
+    assert len(workers()) == before
     allow_replace = True
     assert generate('service', 'qa') == service
     assert prompts == ['confirm', 'confirm']
@@ -304,11 +329,11 @@ def exercise(browser, origin, width):
         menu.select_option(index)
         expect(at('#vExplanation')).to_have_text(row['explanation'])
         for action, value in [('vTryExample', row), ('vTryFix', records[row['fixIndex']])]:
-            count = len(workers)
+            count = len(workers())
             at('#' + action).click()
             expect(at('#vReview')).to_be_visible()
             expect(at('#vRun')).to_be_enabled()
-            assert origin + 'offline-worker.js' in workers[count:], value['name']
+            assert origin + 'offline-worker.js' in workers()[count:], value['name']
             expect(editor).to_have_value(value['text'])
             expect(at('#vBaseline')).to_contain_text('ASM + LTM')
             expect(at('#vSend')).to_be_disabled()
@@ -336,10 +361,10 @@ def exercise(browser, origin, width):
     expect(items).to_be_empty()
     expect(at('#vPendingNote')).to_contain_text('Use this baseline')
     blocked_download()
-    before = len(workers)
+    before = len(workers())
     at('#vRun').click()
     expect(at('#vState')).to_have_text('Input needed')
-    assert len(workers) == before
+    assert len(workers()) == before
     allow_replace = False
     at('#vUseLab').click()
     expect(at('#vBaseline')).to_contain_text('ASM + LTM')
