@@ -1,0 +1,53 @@
+{
+  "result": "OBSERVED",
+  "purpose": "ltm-discard",
+  "status": "HOLD",
+  "version": "17.5.1.6",
+  "build": "0.0.25",
+  "started": 1798125428969,
+  "finished": 1798125860197,
+  "suite": "b1bb7780aa636b3d0af8c4ebbaf22640246b9ea552507f5e648cf7602788b2c1",
+  "profiles": [
+    "asm,ltm",
+    "apm,ltm"
+  ],
+  "originals": 29,
+  "alternatives": 5,
+  "perProfile": 79,
+  "vectorDigest": "4869a2727b3ff5ba4203324f6109dbcf7785181725814a2e9564966d9eb55275",
+  "rejected": [
+    [
+      "original-1-combined",
+      "original-1-detached",
+      "original-1-monitor",
+      "original-2-combined",
+      "original-2-detached",
+      "original-2-monitor",
+      "alternative-1-combined",
+      "alternative-1-detached",
+      "alternative-1-monitor"
+    ],
+    [
+      "original-1-combined",
+      "original-1-detached",
+      "original-1-monitor",
+      "original-2-combined",
+      "original-2-detached",
+      "original-2-monitor",
+      "alternative-1-combined",
+      "alternative-1-detached",
+      "alternative-1-monitor"
+    ]
+  ],
+  "rejectionCode": "MCPD_01020036_3_MONITOR_MISSING",
+  "evidence": "cf952230f1c47b3942d310fde5624e454e28cae67c36833a3b97046ee6f8a4be",
+  "validationOnly": true,
+  "unchanged": true,
+  "quarantines": 2,
+  "rollbackVerified": false,
+  "serviceRecoveryVerified": false,
+  "historicalRecoveryVerified": false,
+  "exclusiveWriterProven": false,
+  "reentryAuthorized": false,
+  "deploymentEnabled": false
+}

@@ -12,6 +12,7 @@ import {DatabaseSync} from 'node:sqlite';
 // Pin the historical inputs to the reviewed tree. These checks catch changed
 // fixtures, but do not authenticate an observer or replace independent review.
 const snapshots = {
+  'test/rc91-ve-ltm.json': '12febd6abed7005470a2f35ec43f2ad11dbc40a1952d1c4758489af847060a42',
   'test/rc91-ve-baseline.json': '3e1a2c0d197ad08be9982e10e899df36a91b560611dbb6fcc593af9936dd6d4c',
   'test/rc91-ve-merge.json': '5fb7177e3bd758b86d0f763c83f32463d08557a5731f0b54625e0d1c45009a6b',
   'test/rc91-ve-priority.json': 'f001a47d384cacb6b8b54be262c62b3f4c39964b7acbff794494b222951e1131',
@@ -87,7 +88,12 @@ for (const [source,sha256] of Object.entries(snapshots)) {
   try {
     const raw=readFileSync(new URL('../'+source,import.meta.url),'utf8').replaceAll('\r\n','\n');
     if (createHash('sha256').update(raw).digest('hex')!==sha256) throw Error();
-    if(source==='test/rc91-ve-baseline.json'){
+    if(source==='test/rc91-ve-ltm.json'){
+      const observed=JSON.parse(raw);
+      const negativeControls=observed.rejected.flat().length;
+      report.historical.rc91ltm={...observed,recordedAt:new Date(observed.finished).toISOString(),
+        batches:observed.perProfile*observed.profiles.length-negativeControls,negativeControls};
+    }else if(source==='test/rc91-ve-baseline.json'){
       report.historical.rc91baseline=JSON.parse(raw);
     }else if(source==='test/rc91-ve-merge.json'){
       report.historical.rc91merge=JSON.parse(raw);

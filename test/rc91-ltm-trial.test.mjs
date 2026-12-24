@@ -11,6 +11,24 @@ import {request88} from '../scripts/rc88-recheck.mjs';
 import {isInspection} from './rc57-authority.mjs';
 import {ltmBatches} from './rc91-ltm-batches.mjs';
 import {ltmScript,vectors,confirmLtm,checkLtmReceipt} from './rc91-ltm-trial.mjs';
+import live from './rc91-ve-ltm.json' with {type:'json'};
+
+test('paired LTM receipt matches the exact trial and both VEs rejected only monitor controls',()=>{
+ checkLtmReceipt(live);
+ const cases=vectors();
+ const missing=cases.filter(v=>v.monitor).map(v=>v.id);
+ assert.equal(missing.length,9);
+ assert.deepEqual(live.rejected,[missing,missing]);
+ assert.equal(2*(cases.length-missing.length),140);
+ assert.ok(cases.some(v=>v.id==='alternative-1-builtinundo'&&!v.monitor));
+ for(const edit of [r=>r.suite='other',r=>r.profiles.reverse(),r=>r.rejected[0].reverse(),
+  r=>r.rollbackVerified=true,r=>r.vectorDigest='other']){
+  const changed=structuredClone(live);
+  edit(changed);
+  assert.throws(()=>checkLtmReceipt(changed));
+ }
+});
+
 const sha=s=>createHash('sha256').update(s).digest('hex');
 const {rows,suite}=ltmBatches();
 

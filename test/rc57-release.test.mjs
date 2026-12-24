@@ -32,7 +32,7 @@ function run(args=[],status=1,base=root){
 
 test('release report separates historical outages, fixture recovery and validation-only evidence',()=>{
   const {evidence,historical,journal,blockers}=run();
-  assert.equal(evidence.length,33);
+  assert.equal(evidence.length,34);
   assert.equal(historical.rc88baseline.stateMatched,true);
   assert.equal(historical.rc88baseline.historicalBaselineMatched,false);
   assert.equal(historical.rc88baseline.quarantines,2);
@@ -169,7 +169,7 @@ test('a changed observation and missing reports cannot masquerade as evidence',t
   writeFileSync(join(base,file),readFileSync(join(root,file),'utf8').replace('XXXXX','BBBBB'));
   const report=run([],2,base);
   assert.deepEqual(report.historical,{});
-  assert.equal(report.errors.length,33);
+  assert.equal(report.errors.length,34);
 });
 
 test('controller incidents are visible even without a pending rehearsal',t=>{
@@ -213,15 +213,18 @@ test('malformed authority data cannot reach inspection or dispatch',async t=>{
 });
 
 import {veReleaseEvidence} from '../lib/ve-release-evidence.mjs';
-import priority from './rc91-ve-priority.json' with {type:'json'};
+import ltm from './rc91-ve-ltm.json' with {type:'json'};
 test('RC.91 distinguishes repeated validation from restoration and refuses inconsistent evidence',()=>{
  const {historical,veEvidence,blockers}=run();
- assert.deepEqual(veEvidence,{lastRecordedAt:priority.recordedAt,lastBaselineAt:'2026-12-24T14:55:17.285Z',
-  validationOnly:true,acceptedExecutions:643,
-  expectedRejections:18,mergeChecksPerRun:95,mergeRuns:3,offlineReplayed:993,offlineReview:73,
+ assert.deepEqual(veEvidence,{lastRecordedAt:new Date(ltm.finished).toISOString(),lastBaselineAt:'2026-12-24T14:55:17.285Z',
+  validationOnly:true,acceptedExecutions:783,
+  expectedRejections:36,mergeChecksPerRun:95,mergeRuns:3,offlineReplayed:993,offlineReview:73,
   invalidInverseBlocked:1066,committedRestorationsProven:0,deploymentEnabled:false});
  assert.equal(blockers.filter(b=>b.basis==='qualification_required').length,9);
  for(const mutate of [
+  x=>x.rc91ltm.rejected[0].pop(),x=>x.rc91ltm.negativeControls--,x=>x.rc91ltm.batches++,
+  x=>x.rc91ltm.evidence=x.rc91baseline.evidence,x=>x.rc91ltm.unchanged=false,
+  x=>x.rc91ltm.rollbackVerified=true,x=>x.rc91ltm.started=x.rc91baseline.finished,
   x=>x.rc91baseline.stateMatched=false,x=>x.rc91baseline.historicalBaselineMatched=true,
   x=>x.rc91baseline.evidence=x.rc91merge.evidence,x=>x.rc91baseline.started=x.rc91priority.platform.finished,
   x=>x.rc91priority.pair.suites.reverse(),x=>x.rc91priority.platform.report.accepted.reverse(),
