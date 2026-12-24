@@ -15,7 +15,7 @@ export function restoreDraft(before,after){
   if(restored!==before)throw Error('Policy restore mismatch.');
   return documentOf(restored);
 }
-function inspect(mode,base,change,target=''){
+function inspect(mode,base,change,target='',flow){
   return new Promise((resolve,reject)=>{
     const worker=new Worker('/offline-worker.js');
     const timer=setTimeout(()=>finish(null),90000);
@@ -25,7 +25,7 @@ function inspect(mode,base,change,target=''){
       else resolve(r);
     }
     worker.onmessage=e=>finish(e.data);worker.onerror=()=>finish(null);
-    worker.postMessage({mode,base,change,target,network:'',strict:mode===7||mode===1||mode===9});
+    worker.postMessage({mode,base,change,target,network:'',strict:mode===7||mode===1||mode===9,...(flow?{flow}:{})});
   });
 }
 const inspectPrefix=(base,change)=>inspect(7,base,change,"17.5.1.6");
@@ -104,6 +104,7 @@ export function verification({$,work,api,secured,host,download}){
     $('vPairDrafts').inert=value;
     $('vTripleDrafts').inert=value;
     $('vStackDrafts').inert=value;
+    $('vSelectionDrafts').inert=value;
     $('vRemedyDrafts').inert=value;
     for(const id of ['vInspect','vUseLab','vLabProfile','vExample','vTryExample','vTryFix','vGenerate','vKind','vPrefix','vFirst','vSecond','vVip','vFile','vBatch','vMergeFile','vMerge','vFormat','vSample','vRecorded','vLtmTrial','vRun','vClear','verifyClose','vReturn'])$(id).disabled=value;
     $('vIP').disabled=value;format();
@@ -220,6 +221,33 @@ export function verification({$,work,api,secured,host,download}){
       $('vMerge').value=component.text;
       $('vMergeFile').value='';
       await run(true);
+    };
+  }
+  // A request diagnostic may change its own status to REVIEW. Never reuse
+  // that report for the merge verdict, download controls or recorded results.
+  function offerFlow(review,draft){
+    const panel=document.createElement('details'),title=document.createElement('summary');
+    panel.id='vFlow';title.textContent='Trace a request offline';
+    panel.append(title);$('vItems').append(panel);
+    const token=generation;
+    const current=()=>token===generation&&report===review&&panel.isConnected&&dialog.open&&
+      merging()&&$('vPendingMerge').hidden&&sameInputs(draft);
+    let mounted=false;
+    panel.ontoggle=async()=>{
+      if(!panel.open||mounted||!current())return;
+      mounted=true;
+      try{
+        const {mountFlow}=await import('./rc91-flow.mjs');
+        if(!current()){mounted=false;return}
+        panel.replaceChildren(title);
+        mountFlow(panel,{draft,original:review.tx,current,
+          inspectFlow:flow=>inspect(1,draft.baseline,draft.proposal,draft.profile?'17.5.1.6':'',flow)});
+      }catch{
+        mounted=false;
+        const warning=document.createElement('p');
+        warning.textContent='Request tracing is unavailable. Your configuration review is unchanged.';
+        panel.replaceChildren(title,warning);
+      }
     };
   }
   function offerRehearsal(){
@@ -356,6 +384,7 @@ export function verification({$,work,api,secured,host,download}){
       item('Rust model · '+titles[prediction],action.replace(/[.]?$/,'.')+
         ' This prediction cannot verify recovery or authorize deployment.');
     }
+    if(merge&&tx.change_report?.sha256)offerFlow(r,draft);
     if(r.recordedMerge){
       item('Recorded appliance result',r.recordedMerge.message);
       if(modelOnly)item('Appliance outcome unknown','Recorded acceptance is unavailable. The rollback check covers only the model. Verify the exact proposal and baseline on a trusted sandbox.');
@@ -475,7 +504,7 @@ export function verification({$,work,api,secured,host,download}){
         if(labProfile){
           const {recordedMerge}=await import('./merge-generator.mjs');
           evidence=await recordedMerge(baseline,proposal,labProfile,'17.5.1.6',tx);
-          if(evidence?.match&&evidence.blocked&&evidence.record.native==='MCPD_REJECTED'&&
+          if(evidence?.match&&evidence.blocked&&['MCPD_REJECTED','SYNTAX_REJECTED'].includes(evidence.record.native)&&
              !evidence.comparison?.review?.correction){
             try{
               const {serviceComparison}=await import('./rc91-service-comparison.mjs');
@@ -786,6 +815,7 @@ export function verification({$,work,api,secured,host,download}){
   attachBuilder('Triple',async()=>(await import('./rc91-triple-builder.mjs')).mountTripleBuilder,'three-module');
   attachBuilder('Pair',async()=>(await import('./rc91-pair-builder.mjs')).mountPairBuilder,'two-module');
   attachBuilder('Stack',async()=>(await import('./rc91-service-builder.mjs')).mountServiceBuilder,'HTTPS service');
+  attachBuilder('Selection',async()=>(await import('./rc91-selection-builder.mjs')).mountSelectionBuilder,'listener selection');
   $('vLabBaseline').ontoggle=async()=>{
     if(!$('vLabBaseline').open||$('vLabProfile').options.length)return;
     try{
