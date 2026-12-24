@@ -4,7 +4,7 @@ This build is for local configuration preparation and review on a trusted workst
 
 ## RC.91 multi-module examples
 
-The initial multi-module source bundle has SHA-256 `c956137c36dafa88252a3e3e500d58e7effc755b00399bdee597f1191f4c47d1`. In configuration dry run, choose **Configuration merge**. Use **Build a two-module example** to check two declarations together or **Build an HTTPS service with policies** to test references on one virtual server. A missing dependency variation demonstrates the failure and a corrected draft. Both use synthetic baselines. A modeled module selection cannot provision a device.
+The initial multi-module source bundle has SHA-256 `18fdaa1b7d4a272f253dc657ee64b973993e57c97df2e16850945ace5fe3215c`. In configuration dry run, choose **Configuration merge**. Use **Build a two-module example** to check two declarations together or **Build an HTTPS service with policies** to test references on one virtual server. A missing dependency variation demonstrates the failure and a corrected draft. Both use synthetic baselines. A modeled module selection cannot provision a device.
 
 ## RC.91 MCPD comparison build
 

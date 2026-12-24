@@ -11,6 +11,7 @@ import {prepareFull,selectCases} from './ve-corpus.mjs';
 
 const plan=JSON.parse(readFileSync('test/rc91-forward-plan.json'));
 const extra=JSON.parse(readFileSync('test/rc91-constraints-plan.json'));
+const names=JSON.parse(readFileSync('test/rc91-prefix-plan.json'));
 const scopes=['pairs','controls','stacks','constraints'];
 test('typed MCP pair, service and transient checks accept no configuration parameters',()=>{
  const host='192.0.2.1';
@@ -50,7 +51,7 @@ test('new declarations are disjoint, finite, byte-bound and independently predic
   }
  }
  assert.equal(added.size,408);
- assert.deepEqual([...plan.results,...extra.results].map(r=>r.part),parts);
+ assert.deepEqual([...plan.results,...extra.results,...names.results].map(r=>r.part),parts);
  const active=await predict(scopes);
  assert.deepEqual(active,{...plan,results:[...plan.results,...extra.results].filter(r=>scopes.includes(r.part))});
  for(const group of active.results)for(const r of group.rows){

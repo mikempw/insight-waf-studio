@@ -15,7 +15,7 @@ import {bindPrediction} from '../public/rc88-native.mjs';
 const digest=s=>createHash('sha256').update(s).digest('hex');
 const hash=v=>digest(JSON.stringify(v));
 export const profiles=['asm,ltm','apm,ltm'];
-export const parts=[0,1,2,3,4,5,6,'pairs','controls','stacks','constraints'];
+export const parts=[0,1,2,3,4,5,6,'pairs','controls','stacks','constraints','variants','followup'];
 const load=name=>JSON.parse(readFileSync(name,'utf8'));
 function worker(name){
  const source=readFileSync('public/'+name,'utf8').replaceAll('\r\n','\n');
@@ -78,7 +78,7 @@ export async function readObservation(part){
  const reference=await fullForecast(part);
  checkRecorded(record,digest(readFileSync('offline/bin/rc88/bigip-offline')),reference);
  assert.ok(record.finished<=Date.now());
- if(Number.isInteger(part)){
+ if(Number.isInteger(part)||['variants','followup'].includes(part)){
   const prior=load('test/rc88-native-live-'+part+'.json');
   assert.ok(record.started>prior.finished&&record.evidence!==prior.evidence);
  }

@@ -274,7 +274,8 @@ export function verification({$,work,api,secured,host,download}){
     // A missing archive match holds the appliance forecast. A verified
     // local inverse can still support offline editing of the modeled draft.
     const modelOnly=merge&&r.recordedMerge?.comparison?.source==='MODEL_ONLY';
-    const blocked=(!modelOnly&&r.recordedMerge?.blocked)||failed(tx)||failed(waf)||!rollback||decision==='BLOCK';
+    const rejectedMerge=merge&&r.preflight?.prediction==='REJECTION_RISK';
+    const blocked=rejectedMerge||(!modelOnly&&r.recordedMerge?.blocked)||failed(tx)||failed(waf)||!rollback||decision==='BLOCK';
     const constraint=combinedConstraint(tx);
     if(constraint){r.combinedConstraint=constraint;item("Separate rollback required",constraint.message)}
     const uncertain=r.ltm&&r.ltm.forecast!=='ACCEPTANCE_POSSIBLE';
@@ -289,7 +290,11 @@ export function verification({$,work,api,secured,host,download}){
       mark('vTx','Unverified','review');
       mark('vRisk','Review required','review');
     }
-    if(r.mergeForecast)item(r.mergeForecast.title,r.mergeForecast.message);
+    if(rejectedMerge){
+      mark('vTx','Rejection risk','bad');
+      mark('vRisk','Blocked','bad');
+    }
+    if(!rejectedMerge&&r.mergeForecast)item(r.mergeForecast.title,r.mergeForecast.message);
     if(r.preflight){
       const {prediction,action}=r.preflight;
       const titles={REJECTION_RISK:'Possible rejection',WARNING_RISK:'Possible appliance warning',
@@ -403,7 +408,7 @@ export function verification({$,work,api,secured,host,download}){
         const prediction=await nativePrediction(tx,baseline,proposal);
         const {mergeForecast}=await import('./rc91-merge-forecast.mjs');
         const context=await mergeForecast(tx,baseline,proposal,labProfile);
-        if(tx.status==='REVIEW'&&tx.target_version==='17.5.1.6'&&!prediction)
+        if(['REVIEW','PASS'].includes(tx.status)&&tx.target_version==='17.5.1.6'&&!prediction)
           throw Error('Rust prediction unavailable or inconsistent. Keep the change blocked and repeat the check.');
         let evidence=null;
         if(labProfile){
@@ -419,7 +424,7 @@ export function verification({$,work,api,secured,host,download}){
         const {waf,recovery}=await checkPolicy(draft);
         if(token!==generation)return;
         if(!sameInputs(draft))throw Error('The inputs changed. Rerun verification.');
-        report={tx,waf,recovery,device:null,sendable:false,preflight:prediction,recordedMerge:evidence,mergeForecast:context};
+        report={tx,waf,recovery,device:null,sendable:false,preflight:prediction?.prediction==='MODELED_PASS'?null:prediction,recordedMerge:evidence,mergeForecast:context};
         render(report,draft);pane('vReview');
       }catch(e){if(token===generation){mark('vState','Check inputs','bad');item('Verification stopped',e.message);pane('vReview')}}
       finally{lock(false)}

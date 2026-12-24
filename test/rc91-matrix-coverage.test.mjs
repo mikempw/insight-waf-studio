@@ -10,7 +10,7 @@ const observed=part=>!matrix.pendingParts.includes(part);
 const number=(table,p,key)=>Object.values(table).reduce((n,row)=>n+row[p][key],0);
 
 test('only present, validated RC.91 receipts count toward the paired merge matrix',()=>{
- assert.equal(matrix.plannedDeclarations,1761);
+ assert.equal(matrix.plannedDeclarations,1989);
  assert.equal(matrix.validationOnly,true);
  for(const field of ['rollbackVerified','deploymentEnabled','runtimeVerified'])assert.equal(matrix[field],false);
  assert.deepEqual(matrix.profiles,['asm,ltm','apm,ltm']);
@@ -22,7 +22,7 @@ test('only present, validated RC.91 receipts count toward the paired merge matri
   const counts={};
   for(const part of parts){
    const slot=matrix.partitions[part];
-   assert.equal(slot.planned,part==='constraints'?38:part==='stacks'?64:Number.isInteger(part)?(part===6?189:194):153);
+   assert.equal(slot.planned,part==='variants'?100:part==='followup'?128:part==='constraints'?38:part==='stacks'?64:Number.isInteger(part)?(part===6?189:194):153);
    if(!observed(part)){
     assert.equal(slot.observed,0);
     assert.equal(slot.finished,null);
