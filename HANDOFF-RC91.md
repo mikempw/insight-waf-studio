@@ -2,7 +2,11 @@
 
 ## Current paired validation
 
-See [listener selection and request traces](RC91-SELECTION.md). The two VEs returned matching results for 100 new inputs each. One strict false pass per VE was corrected. The recorded controls and their alternatives stay separate from traffic and committed recovery. Use the six `-selection` assets.
+Start with [pool availability and priority activation](RC91-POOLS.md). The two original VEs ran 197 identical pool inputs each. The new model recognizes the six previously unknown declarations and shows the effects of priority changes and their inverse. Use the six `-pools` files. The scope remains validation only.
+
+## Earlier listener validation
+
+See [listener selection and request traces](RC91-SELECTION.md). The two VEs returned matching results for 100 new inputs each. One strict false pass per VE was corrected. The recorded controls and their alternatives stay separate from traffic and committed recovery. The previous six assets used the `-selection` suffix.
 
 ## Earlier service validation
 
