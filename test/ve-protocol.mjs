@@ -16,7 +16,7 @@ const observe='Observe fixed synthetic verify-merge outcomes on a standalone bas
 const scopes=[
  ['transient-rc91','transient_rc91','Validate and discard fixed transient dependency controls on both original VEs.','transient91'],
  ['ltm-rc91','ltm_rc91','Validate and discard 29 fixed LTM changes and their combined cleanup on both original VEs.','ltm91'],
- ...['pairs','controls','stacks'].map(part=>['full-rc88-'+part,'full_rc88_'+part,
+ ...['pairs','controls','stacks','constraints'].map(part=>['full-rc88-'+part,'full_rc88_'+part,
     'RC.91 fixed mixed-module '+part+' on both VEs using verify-merge only.','full88',part]),
  ['full-rc88-followup','full_rc88_followup','Validate a second fixed prefix and 28 additional reference controls on both VEs.','full88','followup'],
  ['full-rc88-variants','full_rc88_variants','Validate 100 fixed renamed declarations on both VE profiles without applying them.','full88','variants'],

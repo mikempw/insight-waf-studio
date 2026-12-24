@@ -36,6 +36,7 @@ function observe(table,key,profile,status,absent){
  count(table[key][profile],status,absent);
 }
 function description(part,row){
+ if(part==='constraints')return {kind:'moduleConstraint'};
  if(Number.isInteger(part))return {kind:'archive'};
  if(part==='stacks'){
   const [key,broken]=row.module.split('/');

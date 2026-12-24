@@ -28,6 +28,7 @@ function inspect(mode,base,change,target=''){
     worker.postMessage({mode,base,change,target,network:'',strict:mode===7||mode===1||mode===9});
   });
 }
+const inspectPrefix=(base,change)=>inspect(7,base,change,"17.5.1.6");
 export function verification({$,work,api,secured,host,download}){
   const dialog=$('verifyDialog'),commands=$('vBatch');
   let staged=null,planView=false,labProfile=null,exportInputs=null;
@@ -443,7 +444,7 @@ export function verification({$,work,api,secured,host,download}){
         const original=recorded||service?labBase:ruleModel(changes);
         mark('vState','Checking offline');
         const {tx}=await checkPlan(new File([original],'temporary-model.conf'),proposal);
-        const forecast=service||recorded?await tmshForecast(tx,original,proposal):null;
+        const forecast=service||recorded?await tmshForecast(tx,original,proposal,inspectPrefix):null;
         const {waf,recovery}=await checkPolicy(draft);
         if(token!==generation)return;
         if(!sameInputs(draft))throw Error('The inputs changed. Rerun verification.');
@@ -513,7 +514,7 @@ export function verification({$,work,api,secured,host,download}){
       const originalBase=base,proposal=commands.value;
       const tx=base?await inspect(7,originalBase,proposal,snapshot?.version):null;
       const ltm=tx&&(pairedLtm(proposal)||tmshDraft(proposal))?
-        {record:pairedLtm(proposal),forecast:await tmshForecast(tx,originalBase,proposal)}:null;
+        {record:pairedLtm(proposal),forecast:await tmshForecast(tx,originalBase,proposal,inspectPrefix)}:null;
       if(generatedRecovery(tx)&&!await boundRecovery(tx,originalBase,proposal))
         throw Error('Rollback evidence does not match this configuration, change and inverse. Use localhost or HTTPS and rerun verification.');
       const {waf,recovery}=await checkPolicy(draft);

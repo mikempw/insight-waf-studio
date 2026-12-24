@@ -10,7 +10,8 @@ import {isInspection} from './rc57-authority.mjs';
 import {prepareFull,selectCases} from './ve-corpus.mjs';
 
 const plan=JSON.parse(readFileSync('test/rc91-forward-plan.json'));
-const scopes=['pairs','controls','stacks'];
+const extra=JSON.parse(readFileSync('test/rc91-constraints-plan.json'));
+const scopes=['pairs','controls','stacks','constraints'];
 test('typed MCP pair, service and transient checks accept no configuration parameters',()=>{
  const host='192.0.2.1';
  assert.ok(isInspection('transient91'));
@@ -48,12 +49,13 @@ test('new declarations are disjoint, finite, byte-bound and independently predic
    added.add(row.sha256);
   }
  }
- assert.equal(added.size,370);
- assert.deepEqual(plan.results.map(r=>r.part),parts);
+ assert.equal(added.size,408);
+ assert.deepEqual([...plan.results,...extra.results].map(r=>r.part),parts);
  const active=await predict(scopes);
- assert.deepEqual(active,{...plan,results:plan.results.filter(r=>scopes.includes(r.part))});
+ assert.deepEqual(active,{...plan,results:[...plan.results,...extra.results].filter(r=>scopes.includes(r.part))});
  for(const group of active.results)for(const r of group.rows){
-  assert.match(r.forecast,/^[ARW]+$/);
+  if(group.part==='constraints')assert.match(r.forecast,/^[ARW?]+$/);
+  else assert.match(r.forecast,/^[ARW]+$/);
  }
 });
 

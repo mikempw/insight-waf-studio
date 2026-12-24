@@ -124,9 +124,36 @@ async function sha(text){
  return Array.from(new Uint8Array(bytes),n=>n.toString(16).padStart(2,'0')).join('');
 }
 
-// Predict from the strict Rust/WASM report alone. No result lookup or input
-// substitution. Only the separately displayed record can claim VE acceptance.
-export async function tmshForecast(tx,base,text){
+// A modification can replace a bad field and a delete can hide a transient
+// conflict. Recheck the exact prefix before each such operation. This accepts
+// only the local offline worker as a caller-provided evaluator. No transport,
+// credentials or device arguments enter this path. Limit work before launching
+// the first worker. The largest recorded service case uses ten prefixes.
+async function checkPrefixes(batch,base,text,inspectPrefix){
+ const offsets=[];
+ let start=0;
+ for(const {action} of batch){
+  if(start&&action!=='create')offsets.push(start);
+  start=text.indexOf('\n',start)+1;
+ }
+ if(!offsets.length)return true;
+ const budget=8*1024*1024;
+ if(typeof inspectPrefix!=='function'||offsets.length>12||base.length*offsets.length>budget)return false;
+ // Commands are ASCII under commands(). The baseline can contain UTF-8.
+ if(new TextEncoder().encode(base).length*offsets.length+offsets.reduce((a,b)=>a+b,0)>budget)return false;
+ for(const end of offsets){
+  const prefix=text.slice(0,end);
+  const report=await inspectPrefix(base,prefix);
+  // Avoid recursive evaluation. This loop already covers all earlier steps.
+  // A rejected prefix alone never establishes rejection of the entire batch.
+  if(await tmshForecast(report,base,prefix)!=='ACCEPTANCE_POSSIBLE')return false;
+ }
+ return true;
+}
+
+// Predict from strict Rust/WASM reports. No result lookup or input substitution.
+// Only the separately displayed record can claim VE acceptance.
+export async function tmshForecast(tx,base,text,inspectPrefix){
  try{
   const r=tx.change_report,c=tx.coverage,batch=commands(text);
   if(typeof base!=='string'||!base.trim()||!batch||
@@ -159,7 +186,9 @@ export async function tmshForecast(tx,base,text){
   if(tx.forward_status==='REVIEW'&&!tx.findings.some(warning))return 'UNKNOWN';
   if(tx.forward_status==='PASS'&&(tx.finding_count||c.gap_count||c.clear!==c.in_scope||
     (r.sha256.rollback===null&&(r.decision!=='NO_CHANGE'||r.net_changes!==0||tx.changes.length))))return 'UNKNOWN';
-  return transientReferencesKnown(batch)?'ACCEPTANCE_POSSIBLE':'UNKNOWN';
+  if(!transientReferencesKnown(batch))return 'UNKNOWN';
+  if(inspectPrefix!==undefined&&!await checkPrefixes(batch,base,text,inspectPrefix))return 'UNKNOWN';
+  return 'ACCEPTANCE_POSSIBLE';
  }catch{return 'UNKNOWN'}
 }
 export {tmshForecast as ltmForecast};
