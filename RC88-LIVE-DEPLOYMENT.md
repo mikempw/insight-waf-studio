@@ -9,6 +9,7 @@ The internal controller protocol covers one standalone LTM pool modification on 
 The [orchestrator](lib/rc88-deployment.mjs) checks the release decision before touching a journal, transport or approval. The current release decision always includes PRODUCTION_DISABLED. No deployment can be invoked, even with a complete set of synthetic evidence.
 
 * The [journal](lib/rc88-deployment-journal.mjs) records a unique request, scope, target reservation and dispatch intent before a change. Incomplete operations keep their target reserved across restart. This database is separate from the original rehearsal journal and cannot release any of its holds.
+* The [stdio client](lib/rc88-deployment-mcp.mjs) accepts only an already authenticated private stream pair from the controller. It negotiates MCP 2025-11-25, requires a fixed inventory of four tools and rejects mismatched schemas, unexpected messages, malformed UTF-8 and oversized replies. The server name and version are compatibility checks. The host must independently verify the service identity before providing a channel. No browser endpoint can provide that channel.
 * The [MCP session](lib/rc88-deployment-session.mjs) binds each request and response to the target, adapter, scope, request ID, session nonce, sequence and management epoch. An inspection requires explicit license verification. A module heading is insufficient.
 * A successful sequence checks the baseline, probes service, confirms the unchanged baseline, consumes the deployment approval once and records dispatch intent. It requires confirmation of the change, an exact readback, healthy probes and another exact read. VERIFIED in the internal sequence describes the running state only.
 * An ambiguous reply never triggers a second forward write. A settled expected state permits one conditional inverse under the same fence. Recovery requires exact baseline readback, successful service checks and a final baseline comparison. Unexpected drift, an unconfirmed write timeout, lost management control or incomplete restoration stop the sequence. A failed journal update leaves the persisted reservation intact.
@@ -18,10 +19,10 @@ The [orchestrator](lib/rc88-deployment.mjs) checks the release decision before t
 Run the following from the repository on Node.js 24.
 
 ~~~sh
-node --test test/rc88-deployment.test.mjs test/rc88-deployment-session.test.mjs test/rc88-deployment-journal.test.mjs
+node --test test/rc88-deployment-mcp.test.mjs test/rc88-deployment.test.mjs test/rc88-deployment-session.test.mjs test/rc88-deployment-journal.test.mjs
 ~~~
 
-The tests use a simulated target, a scoped mock transport and SQLite. They exercise the protocol separately from the release decision. They also check that the production entry point denies an otherwise complete synthetic request. They do not establish appliance execution, persistence across restart, working incident recovery or production eligibility.
+The tests use a simulated target, a scoped mock transport and SQLite. Two additional sequences use a local child process over stdin and stdout to exercise the MCP exchange, including a tool error after a simulated change. The fixture holds its entire device state in memory. They exercise the protocol separately from the release decision. They also check that the production entry point denies an otherwise complete synthetic request. They do not establish appliance execution, persistence across restart, working incident recovery or production eligibility.
 
 ## Current live evidence
 
