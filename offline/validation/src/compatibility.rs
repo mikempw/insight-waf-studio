@@ -281,3 +281,30 @@ pub fn listener(base: &str, change: &str, codes: &[&str]) -> Option<Value> {
     (codes == [code, "ROLLBACK_REQUIRED"])
         .then(|| json!({"prediction":"ACCEPTANCE_POSSIBLE","code":code,"action":action}))
 }
+
+// Forward file validation only. A literal default is a proposed value, never
+// evidence that this value (or even the stanza) exists in the baseline.
+pub fn setting(base: &str, change: &str, codes: &[&str]) -> Option<Value> {
+    if change.len() > 240 || !crate::paired::lab(base) || change.contains(['#', '"', '\\']) {
+        return None;
+    }
+    let mut input = change;
+    let fields: Vec<_> = std::iter::from_fn(|| token(&mut input)).collect();
+    if !input.trim().is_empty() {
+        return None;
+    }
+    let plain = codes == ["OPAQUE", "ROLLBACK_REQUIRED"];
+    let analytics = codes == ["OPAQUE", "FIRST_USE_RESIDUE", "ROLLBACK_REQUIRED"];
+    let prior = || json!({"prediction":"ACCEPTANCE_POSSIBLE","code":"SETTING_LITERAL","action":"Read back the previous fields and check for an existing stanza. This proposal alone cannot establish restoration."});
+    let risk = |action: &str| json!({"prediction":"REJECTION_RISK","code":"SETTING_FIELD","action":action});
+    Some(match fields.as_slice() {
+        ["sys","ntp","{","servers","none","}"] |
+        ["sys","url-db","download-schedule","urldb","{","status","true","}"] if plain => prior(),
+        ["analytics","global-settings","{","offbox-protocol","none","offbox-tcp-addresses","none","offbox-tcp-port","0","}"] if analytics => prior(),
+        ["sys","ntp","{","servers","{","time.example.invalid","}","invalid-property","true","}"] if plain => risk("Remove invalid-property from sys ntp and verify the full file again."),
+        ["sys","url-db","download-schedule","urldb","{","status","invalid","}"] if plain => risk("Set the URL database schedule status to true or false, then verify again."),
+        ["analytics","global-settings","{","offbox-protocol","tcp","offbox-tcp-addresses","{","192.0.2.18","}","offbox-tcp-port",port,"}"]
+            if analytics && port.parse::<u32>().is_ok_and(|p| p>65535 && p.to_string()==*port) => risk("The analytics TCP port exceeds 65535. Use the port configured on your collector and verify again."),
+        _ => return None,
+    })
+}

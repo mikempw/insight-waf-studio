@@ -49,7 +49,7 @@ export async function rehearsalAudit(native=false){
  try{
   if(dir){
    const binary=readFileSync('offline/bin/linux-x86_64/bigip-offline');
-   assert.equal(hash(binary),'19a41157b1718c7146ea67955f64abe7ea0878fad983d9dd481774e40ca6ae5e');
+   assert.equal(hash(binary),'6c89961f22b887bd92f0a4008c02f8da8fc2f71d47e1c9b957f2d8ed3cc47571');
    writeFileSync(join(dir,'verify'),binary,{mode:0o500,flag:'wx'});
   }
   for(const part of parts)for(const row of selectCases('rc88-full-asm-'+part))for(const modules of profiles){
