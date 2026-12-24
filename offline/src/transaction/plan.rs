@@ -263,7 +263,7 @@ pub(crate) fn forwarding_policy(obj: &Obj, state: &Db, release: Option<[u32; 4]>
     let Some([forward, select, pool, target]) =
         crate::asm_recovery::single_action(obj, "forwarding", release)
     else {
-        return false;
+        return crate::http_routing::supported(obj, state, release);
     };
     [forward, select, pool, target].iter().all(|t| t.group.is_none())
         && (forward.word, select.word, pool.word) == ("forward", "select", "pool")

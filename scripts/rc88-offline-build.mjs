@@ -56,6 +56,8 @@ const files=[
 'rc91-pair-templates.mjs',
 'rc91-service-comparison.mjs',
 'rc91-flow.mjs',
+'rc91-routing-builder.mjs',
+'rc91-routing-examples.mjs',
 'rc91-priority-builder.mjs',
 'rc91-weight-examples.mjs',
 'rc91-priority-examples.mjs',

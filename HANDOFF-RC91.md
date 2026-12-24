@@ -2,6 +2,10 @@
 
 ## Current paired validation
 
+Start with [HTTP policy routing](RC91-ROUTING.md) and the six `-routing` downloads. Each VE accepted 72 declarations and rejected 51. The corrected forecast matches all 246 observations. The 40 accepted observations still under review include drafts and ambiguous rule order. Requests use modeled traffic. The original incident holds and production code gate remain in force.
+
+## Earlier pool validation
+
 Start with [pool availability and priority activation](RC91-POOLS.md). The two original VEs ran 197 identical pool inputs each. The new model recognizes the six previously unknown declarations and shows the effects of priority changes and their inverse. Use the six `-pools` files. The scope remains validation only.
 
 ## Earlier listener validation

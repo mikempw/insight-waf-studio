@@ -73,7 +73,10 @@ async function exercise(run,input,original){
  if(waf){
   assert.equal(route.outcome,'UNRESOLVED_POLICY');
   assert.ok(route.profiles.includes('/Common/websecurity'));
-  assert.equal(route.rules_checked[0].matched,true);
+  // An ASM control is outside the HTTP forwarding interpreter. Even
+  // an unconditional rule must not be presented as a selected route.
+  assert.equal(route.rules_checked.length,0);
+  assert.equal(Object.hasOwn(route,'rule'),false);
   assert.equal(route.pool,null);
   assert.equal(route.members.length,0);
   return {...trace,policy:route.policy,enforcement:'UNTESTED'};

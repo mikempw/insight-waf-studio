@@ -410,7 +410,9 @@ impl Scan<'_, '_> {
             if crate::transaction::forwarding_policy(o, self.state, self.release)
                 && (!self.has_http_profile(i.o)
                     || val(i.o, "ip-protocol") != Some("tcp")
-                    || pairs(list(i.o, "policies")).count() != 1)
+                    || pairs(list(i.o, "policies")).count() != 1
+                    || (crate::http_routing::supported(o, self.state, self.release)
+                        && !stock_http_attachment(i.o)))
             {
                 self.emit(
                     i,
@@ -505,12 +507,24 @@ impl Scan<'_, '_> {
                     .is_some_and(|p| val(p, "status") == Some("draft"))
             {
                 if i.active || self.changed.contains(&key) {
+                    // A literal HTTP policy with status draft in /Common was
+                    // accepted by verify-merge. That does not publish the rule.
+                    let review = !t.word.contains("/Drafts/")
+                        && !self.base.contains_key(&key)
+                        && !self.base.contains_key(i.key)
+                        && stock_http_attachment(i.o)
+                        && val(i.o, "ip-protocol") == Some("tcp")
+                        && self.state.get(&key).is_some_and(|policy| {
+                            let mut candidate = policy.clone();
+                            candidate.fields.remove("status");
+                            crate::http_routing::supported(&candidate, self.state, self.release)
+                        });
                     self.emit(
                         i,
                         "policies",
                         "POLICY_DRAFT",
-                        "Publish this draft policy before attaching it to a virtual server.",
-                        true,
+                        "Check publication before relying on a draft policy. Merge acceptance does not establish that its rules handle traffic.",
+                        !review,
                     )
                 }
             }
@@ -537,4 +551,31 @@ impl Scan<'_, '_> {
                 || self.state.contains_key(&format!("ltm profile http {}", p.word))
         })
     }
+}
+
+// Do not extrapolate literal-policy routing to custom filters, conflicting
+// sides, extra attachment settings, or additional protocol profiles.
+fn stock_http_attachment(o: &Obj) -> bool {
+    let [_, params] = list(o, "policies") else {
+        return false;
+    };
+    if params.group.as_deref() != Some(&[]) {
+        return false;
+    }
+    let mut tcp = false;
+    let mut http = false;
+    for (p, opts) in pairs(list(o, "profiles")) {
+        match (p.word, opts) {
+            ("/Common/tcp", Some([])) if !tcp => tcp = true,
+            ("/Common/http", Some([])) if !http => http = true,
+            ("/Common/http", Some([key, value]))
+                if !http && key.word == "context" && value.word == "all"
+                    && key.group.is_none() && value.group.is_none() =>
+            {
+                http = true
+            }
+            _ => return false,
+        }
+    }
+    tcp && http
 }

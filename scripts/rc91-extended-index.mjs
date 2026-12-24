@@ -30,7 +30,8 @@ const pins={
  explicit:'13b4f58c2830efc404340bc6b14c305406b526bd93c9e6b52a222b307b715761',
  selection:'3612c3695c51eb9b9e82dfcd2fa6170a5510a3a2a6440698dcaf7f989668fc35',
  tiers:'09d74e83f7b462d43587d9cf232d007e6c46efda1dc6f520c981188ea251c295',
- weights:'370902fd825d1a55a77dbb447c10278318e0541055300f382f1197f5aa08d83f'
+ weights:'370902fd825d1a55a77dbb447c10278318e0541055300f382f1197f5aa08d83f',
+ routes:'9a3b1f317d211708075ac8a1b3f48fa57407f1aa5bfea7058308fb401fe62903'
 };
 export async function extendedIndex(native=false){
  const worker=read('public/offline-worker.js');

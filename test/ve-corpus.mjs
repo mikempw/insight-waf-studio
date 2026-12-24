@@ -50,7 +50,7 @@ const dnsPins={
 };
 const usesApm=selection=>selection==='rc38-apm'||selection==='access'||selection==='apm-controls';
 const provisioned=key=>{
- if(/^rc88-full-apm-([0-6]|variants|followup|pairs|controls|stacks|constraints|transport|remedies|state|triples|links|contexts|listeners|explicit|selection|tiers|weights|cover[1-6])$/.test(key)||key==='rc88-cross-apm'||key==='rc82-apm'||key==='rc87-apm'||key==='rc88-predict-apm')return ['apm','ltm'];
+ if(/^rc88-full-apm-([0-6]|variants|followup|pairs|controls|stacks|constraints|transport|remedies|state|triples|links|contexts|listeners|explicit|selection|tiers|weights|routes|cover[1-6])$/.test(key)||key==='rc88-cross-apm'||key==='rc82-apm'||key==='rc87-apm'||key==='rc88-predict-apm')return ['apm','ltm'];
  if(key==='rc41-mixed')return ['apm','asm','ltm'];
  if(key==='rc41-link')return ['asm','lc','ltm'];
  if(needsAfm(key))return ['afm','asm','gtm','ltm'];
@@ -78,6 +78,7 @@ import {stateCases} from './rc91-state-cases.mjs';
 import {remedyCases} from './rc91-remedies.mjs';
 import {transportCases} from './rc91-transport.mjs';
 import {constraints} from './rc91-constraints.mjs';
+import {routingCases} from './rc91-routing-cases.mjs';
 import {weightCases} from './rc91-weight-cases.mjs';
 import {priorityCases} from './rc91-priority-cases.mjs';
 import {selectionCases} from './rc91-selection.mjs';
@@ -87,7 +88,7 @@ import {contextCases} from './rc91-contexts.mjs';
 import {linkCases} from './rc91-links.mjs';
 import {stacks} from './rc91-stacks.mjs';
 import {combinations} from './rc91-combinations.mjs';
-const fullKey=key=>typeof key==='string'&&/^rc88-full-(asm|apm)-([0-6]|variants|followup|pairs|controls|stacks|constraints|transport|remedies|state|triples|links|contexts|listeners|explicit|selection|tiers|weights|cover[1-6])$/.test(key);
+const fullKey=key=>typeof key==='string'&&/^rc88-full-(asm|apm)-([0-6]|variants|followup|pairs|controls|stacks|constraints|transport|remedies|state|triples|links|contexts|listeners|explicit|selection|tiers|weights|routes|cover[1-6])$/.test(key);
 let complete;
 export async function prepareFull(){
  if(complete)return;
@@ -137,6 +138,7 @@ export function selectCases(ltm){
   if(ltm.endsWith('-remedies'))return remedyCases(complete);
   if(ltm.endsWith('-transport'))return transportCases(complete);
   if(ltm.endsWith('-constraints'))return constraints(complete);
+  if(ltm.endsWith('-routes'))return routingCases();
   if(ltm.endsWith('-weights'))return weightCases();
   if(ltm.endsWith('-tiers'))return priorityCases();
   if(ltm.endsWith('-selection'))return selectionCases();

@@ -14,6 +14,7 @@ import extended from '../public/rc91-extended-data.mjs';
 const sha=s=>createHash('sha256').update(s).digest('hex');
 const read=path=>readFileSync(path,'utf8').replaceAll('\r\n','\n');
 const plans={
+ routes:'3f93ddddea41af030e048ef5749a18ca81c62a09468d8d2555bd65d6682802a4',
  tiers:'cc4c12a0b7402e34438be74ecd404ba2830e243592f583451a766d5043ceff6b',
  weights:'f28fb9aca7f61e68f93b186ae386da76c065c42f2e2aee86c6e18cb12ca1fcaf',
  selection:'f5c1258a20e83826fcfd91beb918c0ef69e385225216212557ca4e2a3fa690a0',
@@ -44,7 +45,7 @@ export async function serviceAudit(native=false,selected=['explicit','listeners'
  const version='17.5.1.6',comparisons={},corrections={},receipts=new Set();
  let accepted=0,rejected=0,verified=0,negativeControls=0,strictComparisons=0,observations=0;
  const binary='offline/bin/linux-x86_64/bigip-offline';
- if(native)assert.equal(sha(readFileSync(binary)),'9c39b401fb3b6cd6e2bde9ce314f0ea0c8f02c62d9647715cca16b936541297e');
+ if(native)assert.equal(sha(readFileSync(binary)),'686d1ac8721ce094e3f758fd9c35c3f712f13b69f9e5c345d8767d1aaef30b20');
  for(const part of selected){
   const plan=read('test/rc91-'+part+'-plan.json');
   assert.equal(sha(plan),plans[part]);
@@ -91,15 +92,16 @@ export async function serviceAudit(native=false,selected=['explicit','listeners'
     assert.deepEqual(evidence.record.codes,codes);
     assert.equal(evidence.record.strict,tx.status);
     if(status!=='ACCEPTED'){
-     if(poolParts.includes(part))assert.ok(['MCPD_REJECTED','SYNTAX_REJECTED','INPUT_REJECTED'].includes(status));
+     if(part==='routes'||poolParts.includes(part))assert.ok(['MCPD_REJECTED','SYNTAX_REJECTED','INPUT_REJECTED'].includes(status));
      else assert.equal(status,part==='selection'&&module==='selection/prefix-overflow'?'SYNTAX_REJECTED':'MCPD_REJECTED');
      assert.ok(evidence.blocked&&tx.status!=='PASS'&&!tx.rollback_gate.verified);
      rejected++;
      const [family,variant]=module.split('/');
-     if(part==='selection'||poolParts.includes(part)){
+     if(part==='selection'||part==='routes'||poolParts.includes(part)){
       const correction=await serviceComparison(base,change,modules);
-      const alternative=(part==='selection'?cases:alternatives).find(r=>r.text===correction?.text);
+      const alternative=(poolParts.includes(part)?alternatives:cases).find(r=>r.text===correction?.text);
       assert.ok(alternative&&alternative.sha256===correction.sha256,module);
+      assert.ok(correction.text!==change&&!correction.eligible&&!correction.deploymentEnabled&&!correction.rollbackVerified,module);
       for(const rows of alternative.reports??record.reports)assert.deepEqual(rows[alternative.index],[0,'ACCEPTED'],module);
      }else if(part==='contexts'&&index>=233&&index<=237){
       const rows=selectCases('rc88-full-asm-listeners'),original=2*(index-233);
@@ -123,11 +125,25 @@ export async function serviceAudit(native=false,selected=['explicit','listeners'
     const full=await inspect(undo);
     assert.ok(full.manual_rollback.matches_baseline&&full.rollback_gate.verified);
     const lines=undo.split('\n');
+    if(part==='routes'){
+     // References must be removed before their targets. A successful round
+     // trip cannot excuse an omitted object or a missing dependency check.
+     const objects=change.trimEnd().split('\n').map(line=>line.split(' {')[0]);
+     assert.equal(objects.length,6);
+     assert.deepEqual(lines.map(line=>line.split(' ')[2]),['virtual','policy','pool','pool','node','node']);
+     assert.deepEqual([...lines].sort(),objects.map(name=>'delete '+name).sort());
+     assert.equal(full.status,'PASS');
+     assert.deepEqual(full.manual_rollback.residual_objects,[]);
+    }
     for(let j=0;j<lines.length;j++){
      const broken=lines.length===1?undo+'_absent':lines.filter((_,i)=>i!==j).join('\n');
      const missed=await inspect(broken);
      assert.equal(missed.status,'FAIL');
      assert.equal(missed.rollback_gate.verified,false);
+     if(part==='routes'){
+      assert.equal(missed.manual_rollback.matches_baseline,false);
+      assert.ok(missed.manual_rollback.residual_objects.includes(lines[j].slice('delete '.length)),module);
+     }
      negativeControls++;
     }
     verified++;
@@ -146,4 +162,8 @@ function listenerCorrection(index){
  if(i===1||i===2)return 224;
  if(i>=5&&i<=8)return 228;
 }
-if(import.meta.main)console.log(JSON.stringify(await serviceAudit(process.argv.includes('--native'),process.argv.includes('--selection')?['selection']:process.argv.includes('--pools')?['tiers','weights']:undefined),null,2));
+if(import.meta.main){
+ const groups={'--routing':['routes'],'--selection':['selection'],'--pools':['tiers','weights']};
+ const selected=Object.keys(groups).filter(key=>process.argv.includes(key)).flatMap(key=>groups[key]);
+ console.log(JSON.stringify(await serviceAudit(process.argv.includes('--native'),selected.length?selected:undefined),null,2));
+}

@@ -101,6 +101,50 @@ function poolMembers(box,trace){
   list.append(row);
  }
 }
+// Describe the Rust first-match trace. Do not render request text, policy
+// literals or arbitrary condition metadata (which could include a query).
+const fieldLabels={hostname:'HTTP hostname',path:'URI path',uri:'Full URI'};
+const operatorLabels={equals:'exact match','starts-with':'prefix','ends-with':'suffix',contains:'substring'};
+function conditionLabel(c){
+ if(!Object.hasOwn(fieldLabels,c.field)||!Object.hasOwn(operatorLabels,c.operator)||
+    ![c.negated,c.case_sensitive,c.matched].every(v=>typeof v==='boolean'))return 'Condition unknown';
+ return [fieldLabels[c.field],operatorLabels[c.operator],c.case_sensitive?'case-sensitive':'case-insensitive',
+  c.negated?'negated':'',c.matched?'matched':'did not match'].filter(Boolean).join(' · ');
+}
+function policyRules(box,trace){
+ const rules=trace.rules_checked;
+ const unresolved=trace.outcome==='UNRESOLVED_POLICY';
+ box.append(el('p','Policy · '+trace.policy));
+ if(!rules.length)return;
+ const shown=rules.slice(0,6);
+ // Preserve a late match even when earlier skips exceed the display limit.
+ if(rules.length>6&&rules.at(-1).matched)shown[5]=rules.at(-1);
+ const list=el('ol');
+ list.className='flowRules';
+ for(const row of shown){
+  const entry=el('li');
+  const state=row.matched?(unresolved?'Conditions met, action unresolved':'Matched'):'Skipped';
+  entry.append(el('b',state+' · '+row.rule+' (ordinal '+row.ordinal+')'));
+  const conditions=row.conditions.slice(0,4);
+  if(!conditions.length)entry.append(el('span','No conditions required'));
+  if(!row.matched&&conditions.every(c=>c.matched)){
+   const failed=row.conditions.find(c=>!c.matched);
+   if(failed)conditions[3]=failed;
+  }
+  for(const c of conditions)entry.append(el('span',conditionLabel(c)));
+  if(row.conditions.length>4)entry.append(el('span','Showing 4 of '+row.conditions.length+' conditions.'));
+  list.append(entry);
+ }
+ box.append(list);
+ if(rules.length>shown.length||trace.rules_truncated)
+  box.append(el('p','Showing '+shown.length+' of '+rules.length+' recorded checks.'+
+   (trace.rules_truncated?' Later checks were omitted by the model.':'')));
+ if(unresolved)return;
+ if(trace.rule&&!shown.some(row=>row.matched&&row.rule===trace.rule))
+  box.append(el('p','Selected rule · '+trace.rule));
+ if(!trace.rule&&trace.pool&&trace.pool===trace.default_pool&&trace.outcome!=='UNRESOLVED_POOL')
+  box.append(el('p','No rule matched. The listener uses its default pool.'));
+}
 function path(id,title,trace){
  const box=el('section');
  box.id=id;
@@ -119,7 +163,7 @@ function path(id,title,trace){
   const candidates=[...new Set([...trace.top_candidates,...trace.unresolved_listeners])];
   if(candidates.length)box.append(el('p','Possible listeners · '+candidates.join(', ')));
  }
- if(trace.policy)box.append(el('p','Policy · '+trace.policy+(trace.rule?' · '+trace.rule:'')));
+ if(trace.policy)policyRules(box,trace);
  if(pool)box.append(el('p',(outcome==='UNRESOLVED_POOL'?'Missing pool':'Pool')+' · '+pool));
  if(Number.isSafeInteger(trace.member_count))poolMembers(box,trace);
  for(const warning of trace.warnings){
@@ -132,11 +176,16 @@ function path(id,title,trace){
 export async function mountFlow(panel,{draft,original,current,inspectFlow}){
  // Only a byte-identical, single-listener example can change the sample
  // endpoint. Never infer defaults from a customer's object naming scheme.
- let tier=false;
- if(draft.proposal.includes('/Common/tier91_vip ')&&draft.proposal.match(/^ltm virtual /gm)?.length===1){
+ let sample=null;
+ if(draft.proposal.match(/^ltm virtual /gm)?.length===1){
   try{
-   const {tierDraftForText}=await import('./rc91-priority-builder.mjs');
-   tier=!!tierDraftForText(draft.proposal);
+   if(draft.proposal.includes('/Common/tier91_vip ')){
+    const {tierDraftForText}=await import('./rc91-priority-builder.mjs');
+    if(tierDraftForText(draft.proposal))sample={destination:'198.51.100.95',port:80};
+   }else if(draft.proposal.includes('/Common/route91_vip ')){
+    const {routeForText}=await import('./rc91-routing-builder.mjs');
+    sample=routeForText(draft.proposal)?.request;
+   }
   }catch{/* A missing example catalog leaves the ordinary sample endpoint. */}
   if(!current())return;
  }
@@ -152,16 +201,16 @@ export async function mountFlow(panel,{draft,original,current,inspectFlow}){
   return node;
  }
  const source=field(fields,'Source','Source IP','192.0.2.25');
- const destination=field(fields,'Destination','Destination IP',tier?'198.51.100.95':'198.51.100.91');
- const port=field(fields,'Port','Destination port',tier?'80':'443');
+ const destination=field(fields,'Destination','Destination IP',sample?.destination??'198.51.100.91');
+ const port=field(fields,'Port','Destination port',sample?.port??'443');
  port.inputMode='numeric';
  for(const name of ['tcp','udp','sctp'])protocol.add(new Option(name.toUpperCase(),name));
  field(fields,'Protocol','Protocol','tcp',protocol);
  const vlan=field(optional,'Vlan','Ingress VLAN');
  vlan.placeholder='/Common/frontend';
- const hostname=field(optional,'Hostname','HTTP hostname');
+ const hostname=field(optional,'Hostname','HTTP hostname',sample?.hostname);
  hostname.placeholder='shop.example.invalid';
- const uri=field(optional,'Uri','Request URI');
+ const uri=field(optional,'Uri','Request URI',sample?.uri);
  uri.placeholder='/checkout';
  const button=el('button','Trace request'),status=el('p'),output=el('div');
  button.id='vFlowRun';button.type='button';
