@@ -2,6 +2,10 @@
 
 ## Current paired validation
 
+Use the six `-persistence` files. [Paired persistence checks](RC91-PERSISTENCE.md) cover 144 new configurations on each of the two VEs. Both accepted 67 and rejected 77. All 77 have separately accepted comparisons. A matching forward prediction does not qualify live rollback, user sessions, pool member selection or deployment. Both holds remain in force. The [earlier recovery cases](RC91-RECOVERY-REVIEWS.md) remain separate.
+
+## Earlier transaction checks
+
 Use the six `-acl` assets and [firewall transaction report](RC91-ACL.md). Both VEs accepted 12 of 17 merge examples. Of 80 TMSH observations, 79 stopped before submission and one passed validation only. No TMSH batch passed on both profiles. Keep these paths separate. The production gate, two incident holds and 73 committed recovery reviews remain open.
 
 ## Earlier firewall validation

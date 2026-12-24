@@ -193,6 +193,30 @@ fn warn(r: &mut Value, msg: &str) {
         a.push(json!(msg))
     }
 }
+// Report only an unambiguous configured default. No claim about the
+// appliance's implicit default or the contents of persistence records.
+fn default_persistence<'a>(v: &Obj<'a>) -> Option<&'a str> {
+    if v.repeated {
+        return None;
+    }
+    let mut default = None;
+    let mut names = Set::new();
+    for (name, opts) in checks::pairs(list(v, "persist")) {
+        if !checks::absolute(name.word) || !names.insert(name.word) {
+            return None;
+        }
+        match opts.unwrap_or_default() {
+            [] => {}
+            [key, value] if key.word == "default" => match value.word {
+                "yes" if default.is_none() => default = Some(name.word),
+                "no" => {}
+                _ => return None,
+            },
+            _ => return None,
+        }
+    }
+    default
+}
 fn translation(db: &Db, v: &Obj, r: &mut Value, standalone: bool) {
     let args = list(v, "source-address-translation");
     let (f, dup) = fields(args, v.source);
@@ -227,12 +251,7 @@ fn translation(db: &Db, v: &Obj, r: &mut Value, standalone: bool) {
     }
     r["snat"] = snat;
     r["persistence"] = names(v, "persist");
-    r["default_persistence"] = json!(checks::pairs(list(v, "persist"))
-        .find(|(_, opts)| opts
-            .unwrap_or_default()
-            .windows(2)
-            .any(|w| w[0].word == "default" && w[1].word == "yes"))
-        .map(|(name, _)| name.word));
+    r["default_persistence"] = json!(default_persistence(v));
     r["fallback_persistence"] = json!(val(v, "fallback-persistence").filter(|s| *s != "none"));
     r["translate_address"] = json!(val(v, "translate-address") != Some("disabled"));
     r["translate_port"] = json!(val(v, "translate-port") != Some("disabled"));

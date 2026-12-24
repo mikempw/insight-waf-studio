@@ -541,6 +541,11 @@ fn check_linked_delete(
 ) -> Result<(), &'static str> {
     let links: &[(&str, &str)] = match kind {
         "ltm node" => &[("ltm pool", "members")],
+        "ltm persistence cookie" | "ltm persistence source-addr" => &[
+            ("ltm virtual", "persist"),
+            ("ltm virtual", "fallback-persistence"),
+            (kind, "defaults-from"),
+        ],
         "ltm profile client-ssl" | "ltm profile server-ssl" => {
             &[("ltm virtual", "profiles"), (kind, "defaults-from")]
         }
@@ -568,13 +573,15 @@ fn check_linked_delete(
                 "members" => checks::pairs(list).any(|(member, _)| {
                     checks::endpoint(member.word).is_ok_and(|(node, _)| matches(node))
                 }),
-                "profiles" | "vlans" => checks::pairs(list).any(|(t, _)| matches(t.word)),
+                "profiles" | "vlans" | "persist" => checks::pairs(list).any(|(t, _)| matches(t.word)),
                 _ => field.and_then(Field::val).is_some_and(matches),
             };
             if linked {
                 return Err(match kind {
                     "ltm node" => "Remove pool members before deleting their node in a standalone rollback.",
                     "net vlan" => "Remove VLAN assignments before deleting the VLAN in a standalone rollback.",
+                    "ltm persistence cookie" | "ltm persistence source-addr" =>
+                        "Remove primary, fallback and derived persistence profiles before deleting their parent in a standalone rollback.",
                     _ => "Remove TLS profile attachments and child profiles before deleting the profile in a standalone rollback.",
                 });
             }
@@ -663,6 +670,11 @@ impl<'a> Batch<'a> {
             return Err("MCPD 01070088 rejected /Common/vlan. Choose another VLAN name such as /Common/qa_client and update its references.");
         }
         let old = state.get(&key);
+        if matches!(kind.as_str(), "ltm persistence cookie" | "ltm persistence source-addr")
+            && matches!(action, "create" | "delete") && checks::reserved_persistence(name)
+        {
+            return Err("Cannot establish creation or removal of a built-in persistence profile. Use a new custom path.");
+        }
         if afm && action == "delete" && (name != raw_name || !old.is_some_and(|o| o.afm_created)) {
             return Err("AFM cleanup may remove only a new firewall object from this batch.");
         }

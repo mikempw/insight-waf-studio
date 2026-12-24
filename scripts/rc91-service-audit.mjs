@@ -15,6 +15,8 @@ import extended from '../public/rc91-extended-data.mjs';
 const sha=s=>createHash('sha256').update(s).digest('hex');
 const read=path=>readFileSync(path,'utf8').replaceAll('\r\n','\n');
 const plans={
+ persistence:'3425a0722ab3017a87e2a4bcf9157f44af3043719ea766f14953dca9bf985df7',
+ derived:'7edf808938c24dcada707b87e2eca6bac529b044573c006eaa39175deb896472',
  firewall:'c07d3983a115f02d5e2968b8b2edaee8b821979789335f747b7661bba13ef553',
  filter:'b9e74d028a689870a582a6c3dcdf08642bde124a5725e67c1c7a1aadd9a24df5',
  waf:'32f9a9c6ed39009bcfa478e12966c8e5e1cd6fa46a88d2e7a56ca3caa3b6754e',
@@ -74,8 +76,10 @@ export async function serviceAudit(native=false,selected=['explicit','listeners'
  const poolParts=['tiers','weights'];
  const wafParts=['waf','guards'];
  const firewallParts=['firewall','filter'];
+ const persistenceParts=['persistence','derived'];
+ const persistenceStructure={held:0,omissions:0,premature:0};
  const alternatives=new Map();
- for(const group of [poolParts,wafParts,firewallParts]){
+ for(const group of [poolParts,wafParts,firewallParts,persistenceParts]){
   if(!selected.some(part=>group.includes(part)))continue;
   const candidates=[];
   for(const key of group){
@@ -99,9 +103,9 @@ export async function serviceAudit(native=false,selected=['explicit','listeners'
  const syntheticAfm={profile:'afm,asm,ltm',recorded:false,restored:0,omissions:0,premature:{},strict:{}};
  let accepted=0,rejected=0,verified=0,negativeControls=0,strictComparisons=0,observations=0;
  const binary='offline/bin/linux-x86_64/bigip-offline';
- if(native)assert.equal(sha(readFileSync(binary)),'8bd6383a22585b3eecb0c5337ace975e7a33d7b16bab7e02a66458e0a06a8cb2');
+ if(native)assert.equal(sha(readFileSync(binary)),'1734b857fdee2d87ef903224778e8602b89827496b1882a1b1bab1ff2b72fe06');
  for(const part of selected){
-  const waf=wafParts.includes(part);
+  const waf=wafParts.includes(part),persistence=persistenceParts.includes(part);
   const firewall=firewallParts.includes(part);
   const plan=read('test/rc91-'+part+'-plan.json');
   assert.equal(sha(plan),plans[part]);
@@ -194,7 +198,7 @@ export async function serviceAudit(native=false,selected=['explicit','listeners'
       assert.ok(Number.isInteger(alternative)&&alternative!==index,'Missing alternative '+module);
       assert.deepEqual(record.reports[p][alternative],[0,'ACCEPTED'],module);
      }
-     const key=waf||firewall?module:variant;
+     const key=waf||firewall||persistence?module:variant;
      corrections[key]=(corrections[key]??0)+1;
      continue;
     }
@@ -202,12 +206,12 @@ export async function serviceAudit(native=false,selected=['explicit','listeners'
     const held=tx.status==='REVIEW';
     if(held){
      assert.ok(evidence.blocked&&!tx.rollback_gate.verified);
-     if(!waf)continue;
+     if(!waf&&!persistence)continue;
     }else{
      assert.equal(tx.status,'PASS');
      assert.ok(tx.rollback_gate.verified);
     }
-    // Only the exact accepted WAF review is eligible for this structural
+    // Only an exact accepted WAF or persistence review is eligible for this structural
     // exercise. Even a complete inverse must leave the recovery gate held.
     const undo=held?await structuralCandidate({base,change,modules,tx}):tx.generated_rollback.script.trimEnd();
     assert.ok(undo,module);
@@ -234,6 +238,29 @@ export async function serviceAudit(native=false,selected=['explicit','listeners'
      assert.deepEqual([...lines].sort(),objects.map(name=>'delete '+name).sort());
      assert.equal(full.status,held?'REVIEW':'PASS');
      assert.deepEqual(full.manual_rollback.residual_objects,[]);
+    }
+    if(persistence){
+     assert.equal(full.status,held?'REVIEW':'PASS',module);
+     assert.deepEqual(full.manual_rollback.residual_objects,[],module);
+     const objects=change.trimEnd().split('\n').map(line=>line.split(' {')[0]);
+     assert.deepEqual([...lines].sort(),objects.map(o=>'delete '+o).sort(),module);
+     const listener=lines.findIndex(line=>line.startsWith('delete ltm virtual '));
+     assert.ok(listener>=0,module);
+     for(const [i,line] of lines.entries()){
+      if(!line.startsWith('delete ltm persistence '))continue;
+      const name=line.split(' ').at(-1);
+      const linked=change.split('\n').find(r=>r.startsWith('ltm virtual ')).includes(' '+name+' ');
+      const child=change.split('\n').find(r=>r.includes(' defaults-from '+name+' '));
+      if(!linked&&!child)continue;
+      const user=linked?listener:lines.indexOf('delete '+child.split(' {')[0]);
+      assert.ok(user>=0&&user<i,module);
+      const premature=[line,...lines.filter((_,j)=>i!==j)];
+      const bad=await inspect(premature.join('\n'));
+      assert.equal(bad.status,'FAIL',module);
+      assert.equal(bad.manual_rollback.steps[0].status,'FAILED',module);
+      assert.equal(bad.rollback_gate.verified,false);
+      persistenceStructure.premature++;
+     }
     }
     if(waf&&!held){
      // Remove the listener, then try deleting a policy target while its
@@ -263,14 +290,14 @@ export async function serviceAudit(native=false,selected=['explicit','listeners'
      const missed=await inspect(broken);
      assert.equal(missed.status,'FAIL');
      assert.equal(missed.rollback_gate.verified,false);
-     if(part==='routes'||waf){
+     if(part==='routes'||waf||persistence){
       assert.equal(missed.manual_rollback.matches_baseline,false);
       assert.ok(missed.manual_rollback.residual_objects.includes(lines[j].slice('delete '.length)),module);
      }
-     if(held)wafStructure.omissions++;
+     if(held)(persistence?persistenceStructure:wafStructure).omissions++;
      else negativeControls++;
     }
-    if(held)wafStructure.held++;
+    if(held)(persistence?persistenceStructure:wafStructure).held++;
     else verified++;
    }
   }
@@ -279,6 +306,7 @@ export async function serviceAudit(native=false,selected=['explicit','listeners'
  assert.equal(accepted,verified+rehearsals.total);
  assert.equal(accepted+rejected,observations);
  return {comparisons,accepted,rejected,corrections,verified,negativeControls,strictComparisons,rehearsals,
+  ...(selected.some(part=>persistenceParts.includes(part))?{persistenceStructure}:{}),
   ...(selected.some(part=>wafParts.includes(part))?{wafStructure,wafOrder}:{}),
   ...(selected.some(part=>firewallParts.includes(part))?{firewallStructure,syntheticAfm}:{}),
   freshDeviceCheck:false,committedRecovery:false,trafficVerified:false,deploymentEnabled:false};
@@ -290,7 +318,7 @@ function listenerCorrection(index){
  if(i>=5&&i<=8)return 228;
 }
 if(import.meta.main){
- const groups={'--firewall':['firewall','filter'],'--waf':['waf','guards'],'--routing':['routes'],'--selection':['selection'],'--pools':['tiers','weights']};
+ const groups={'--persistence':['persistence','derived'],'--firewall':['firewall','filter'],'--waf':['waf','guards'],'--routing':['routes'],'--selection':['selection'],'--pools':['tiers','weights']};
  const selected=Object.keys(groups).filter(key=>process.argv.includes(key)).flatMap(key=>groups[key]);
  console.log(JSON.stringify(await serviceAudit(process.argv.includes('--native'),selected.length?selected:undefined),null,2));
 }

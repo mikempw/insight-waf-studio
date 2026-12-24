@@ -214,7 +214,45 @@ function firewallSelection(trace){
  detail.append(el('p','This hypothetical path assumes the virtual server configuration can be loaded. Live enforcement and traffic delivery remain unverified.'));
  return detail;
 }
-function path(id,title,trace){
+// These are listener attachment names from the reviewed Rust trace. A
+// configured default is not evidence of a cookie, client record or backend.
+const persistencePaths=new Set(['POOL','EMPTY_POOL','NO_CANDIDATES','NO_POOL','UNRESOLVED_POLICY','UNRESOLVED_POOL']);
+const knownPersistence=new Set(['/Common/cookie','/Common/source_addr']);
+function hasPersistence(trace){
+ return Boolean(trace?.virtual&&persistencePaths.has(trace.outcome)&&
+  (trace.persistence?.length||trace.default_persistence||trace.fallback_persistence));
+}
+function persistenceSelection(trace){
+ const {persistence:primary,default_persistence:marked,fallback_persistence:fallback,profiles}=trace;
+ const detail=el('div');
+ detail.className='flowPersistence';
+ detail.append(el('strong','Persistence attachments'));
+ // Avoid reflecting arbitrary configuration values. Do not infer a default
+ // from list ordering or a single profile without an explicit default.
+ const bounded=Array.isArray(primary)&&primary.length<=2&&new Set(primary).size===primary.length&&
+  primary.every(name=>knownPersistence.has(name))&&
+  (marked===null||primary.includes(marked))&&(fallback===null||knownPersistence.has(fallback))&&
+  Array.isArray(profiles)&&profiles.length<64&&!trace.warnings.some(w=>w.includes('attachment details may be omitted'));
+ if(!bounded){
+  detail.append(el('p','Persistence settings unresolved. Check custom profiles, duplicate attachments and missing references.'));
+ }else if(!primary.length&&!fallback){
+  detail.append(el('p','No primary or fallback shown on this listener.'));
+ }else{
+  detail.append(el('p','Primary · '+(primary.join(', ')||'none listed')));
+  if(marked)detail.append(el('p','Explicit default · '+marked));
+  else if(primary.length)detail.append(el('p','No unambiguous explicit default. Check the default setting on the listener.'));
+  detail.append(el('p','Fallback · '+(fallback??'none listed')));
+  if(fallback&&!primary.length)detail.append(el('p','Check the fallback without a primary attachment.'));
+  if(primary.includes(fallback))detail.append(el('p','The fallback is also attached as a primary profile.'));
+  if(primary.includes('/Common/cookie')||fallback==='/Common/cookie'){
+   if(!profiles.includes('/Common/http'))detail.append(el('p','Check the HTTP profile for cookie persistence.'));
+   if(profiles.includes('/Common/clientssl'))detail.append(el('p','Cookie handling assumes successful TLS termination.'));
+  }
+ }
+ detail.append(el('p','Persistence records and member selection are unknown. This trace does not evaluate existing sessions or enforce access policies.'));
+ return detail;
+}
+function path(id,title,trace,comparePersistence=false){
  const box=el('section');
  box.id=id;
  box.append(el('strong',title));
@@ -236,6 +274,7 @@ function path(id,title,trace){
  else if(firewallStops.includes(outcome))throw Error();
  if(trace.policy)policyRules(box,trace);
  if(trace.waf)box.append(wafSelection(trace.waf));
+ if(comparePersistence&&virtual&&persistencePaths.has(outcome))box.append(persistenceSelection(trace));
  if(pool)box.append(el('p',(outcome==='UNRESOLVED_POOL'?'Missing pool':'Pool')+' · '+pool));
  if(Number.isSafeInteger(trace.member_count))poolMembers(box,trace);
  for(const warning of trace.warnings){
@@ -264,6 +303,9 @@ export async function mountFlow(panel,{draft,original,current,inspectFlow,record
    }else if(draft.proposal.includes('/Common/fw91_')){
     const {firewallForText}=await import('./rc91-firewall-builder.mjs');
     sample=firewallForText(draft.proposal)?.request;
+   }else if(draft.proposal.includes('/Common/stick91_service ')){
+    const {persistenceForText}=await import('./rc91-persistence-builder.mjs');
+    sample=persistenceForText(draft.proposal)?.request;
    }
   }catch{/* A missing example catalog leaves the ordinary sample endpoint. */}
   if(!current())return;
@@ -342,7 +384,8 @@ export async function mountFlow(panel,{draft,original,current,inspectFlow,record
    const f=tx.flow;
    const cards=el('div');
    cards.className='flowPaths';
-   cards.append(path('vFlowBefore','Before',f.before));
+   const comparePersistence=hasPersistence(f.before)||(!recordedRejection&&!rejectionRisk&&hasPersistence(f.after));
+   cards.append(path('vFlowBefore','Before',f.before,comparePersistence));
    if(recordedRejection||rejectionRisk){
     const blocked=el('section');
     blocked.id='vFlowAfter';
@@ -353,7 +396,7 @@ export async function mountFlow(panel,{draft,original,current,inspectFlow,record
     status.textContent=states.NOT_RUN;
     return;
    }
-   cards.append(path('vFlowAfter','Proposed',f.after));
+   cards.append(path('vFlowAfter','Proposed',f.after,comparePersistence));
    output.append(cards);
    if(f.after&&typeof f.rollback?.matches_modeled_path==='boolean'){
     output.append(el('p',f.rollback.matches_modeled_path?
@@ -367,6 +410,12 @@ export async function mountFlow(panel,{draft,original,current,inspectFlow,record
     if(f.rollback.trace?.waf){
      const detail=el('details');
      detail.append(el('summary','Modeled WAF selection after rollback'),wafSelection(f.rollback.trace.waf));
+     output.append(detail);
+    }
+    const restored=f.rollback.trace;
+    if(restored?.virtual&&persistencePaths.has(restored.outcome)&&(comparePersistence||hasPersistence(restored))){
+     const detail=el('details');
+     detail.append(el('summary','Persistence attachments after modeled rollback'),persistenceSelection(restored));
      output.append(detail);
     }
    }

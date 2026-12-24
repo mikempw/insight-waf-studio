@@ -130,6 +130,28 @@ pub(crate) fn pairs<'s, 'a>(
         Some((t, nested))
     })
 }
+// Some stock names are known only as primary attachments in a qualified
+// listener. Protect their identity without making them universal fallbacks.
+pub(crate) fn reserved_persistence(name: &str) -> bool {
+    stock("ltm persistence", name) || matches!(name,
+        "/Common/ssl" | "/Common/dest_addr" | "/Common/hash" | "/Common/universal")
+}
+
+// Both paired VEs accepted two identical cookie defaults with HTTP. Keep
+// recovery on review: validation-only did not establish stored multiplicity.
+fn duplicate_cookie(o: &Obj, entries: &[Tok]) -> bool {
+    let [a, first, b, second] = entries else { return false };
+    if a.word != "/Common/cookie" || a != b || first != second
+        || !matches!(first.group.as_deref(), Some([k, v]) if k.word == "default" && v.word == "yes")
+        || val(o, "ip-protocol") != Some("tcp")
+    {
+        return false;
+    }
+    let profiles = o.fields.get("profiles").and_then(Field::list).unwrap_or_default();
+    ["/Common/tcp", "/Common/http"].iter().all(|name|
+        pairs(profiles).any(|(p,opts)| p.word == *name && opts == Some(&[])))
+}
+
 pub(crate) fn stock(kind: &str, name: &str) -> bool {
     let Some(x) = name.strip_prefix("/Common/") else {
         return false;
@@ -639,18 +661,36 @@ pub(crate) fn check_with_firewall(
                     }
                 }
                 "persist" | "fallback-persistence" if virtual_ && v == "none" => {}
-                "fallback-persistence" if virtual_ => refs.push(("ltm persistence", v, f.line)),
+                "fallback-persistence" if virtual_ => {
+                    refs.push(("ltm persistence", v, f.line));
+                    if release == Some([17,5,1,6]) && stock("ltm persistence", v) {
+                        let primary = o.fields.get("persist").and_then(Field::list).unwrap_or_default();
+                        if primary.is_empty() {
+                            issue!(f, "PERSIST_PRIMARY_REQUIRED",
+                                "A fallback needs a primary persistence profile (01070396). Add a compatible primary or remove fallback persistence.", true)
+                        } else if v == "/Common/cookie" && !pairs(primary).any(|(t,_)| t.word == v) {
+                            issue!(f, "PERSIST_COOKIE_FALLBACK",
+                                "Cookie persistence cannot be the fallback (01070397). Use cookie as primary with HTTP and source address as fallback, or remove the fallback.", true)
+                        }
+                    }
+                }
                 "persist" if virtual_ && f.list().is_some() => {
                     let mut defaults = 0;
                     let mut seen = Set::new();
+                    let identical = release == Some([17,5,1,6]) && duplicate_cookie(o, f.list().unwrap());
                     for (t, b) in pairs(f.list().unwrap()) {
                         if !seen.insert(t.word) {
-                            issue!(
-                                f,
-                                "PERSIST_DUPLICATE",
-                                "Persistence profile attached more than once.",
-                                true
-                            )
+                            if identical {
+                                issue!(f, "PERSIST_DUPLICATE_COOKIE",
+                                    "Two identical cookie defaults were accepted with HTTP. Keep one attachment and verify again before relying on rollback.", false)
+                            } else {
+                                issue!(
+                                    f,
+                                    "PERSIST_DUPLICATE",
+                                    "Persistence profile attached more than once.",
+                                    true
+                                )
+                            }
                         }
                         let (opts, dup) = fields(b.unwrap_or_default(), f.source);
                         if dup || opts.keys().any(|k| *k != "default") {
@@ -675,7 +715,7 @@ pub(crate) fn check_with_firewall(
                         }
                         refs.push(("ltm persistence", t.word, t.line))
                     }
-                    if defaults > 1 {
+                    if defaults > 1 && !identical {
                         issue!(
                             f,
                             "PERSIST_DEFAULT",

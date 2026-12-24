@@ -61,7 +61,16 @@ async function compare(base,proposal,profile,capacity){
   const row=capacity?tierDraftForText(proposal):null;
   if(capacity&&(!row||(!row.id.startsWith('all-')&&row.group!=='minimum')))return null;
   examples??=corrections();
-  const pair=examples.get(proposal)??minimalComparison(proposal)??selectionAlternative(proposal)??tierAlternative(proposal)??routingAlternative(proposal)??wafAlternative(proposal)??firewallAlternative(proposal);
+  let pair=examples.get(proposal)??minimalComparison(proposal)??selectionAlternative(proposal)??tierAlternative(proposal)??routingAlternative(proposal)??wafAlternative(proposal)??firewallAlternative(proposal);
+  if(!pair&&proposal.includes('/Common/stick91_service ')){
+   const [{persistenceAlternative},{persistenceForText}]=await Promise.all([
+    import('./rc91-persistence-alternatives.mjs'),import('./rc91-persistence-builder.mjs')
+   ]);
+   const source=persistenceForText(proposal),fix=source&&persistenceAlternative(proposal);
+   const target=fix&&persistenceForText(fix.text);
+   if(!target||target.id!==fix.id||target.group!==source.group||!fix.advice)return null;
+   pair=[fix.advice,fix.text];
+  }
   if(!pair)return null;
   const [advice,text]=pair;
   const [original,sha256]=await Promise.all([digest(proposal),digest(text)]);
