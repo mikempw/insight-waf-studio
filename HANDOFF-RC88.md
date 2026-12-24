@@ -1,5 +1,7 @@
 # Insight BIG-IP Studio RC.88
 
+[Connected deployment](RC88-LIVE-DEPLOYMENT.md) is the current development focus. The first scoped LTM pool protocol has synthetic tests. Live writes remain disabled pending independent qualification.
+
 [Studio Offline](STUDIO-OFFLINE.md) packages the editor and verifier in one Node.js 24 file. It runs on [port 8081](http://127.0.0.1:8081/) without device or controller APIs. The connected application retains its independent recovery holds.
 
 [Native Rust validation and paired VE results](RC88-NATIVE.md) cover 3,162 fresh forward checks, 100 additional transaction checks and 633 offline recovery checks. The 887 review predictions matched the observed categories. All 73 recovery entries remain held. Four stopped before simulation and 69 reached both native Rust and WebAssembly.
