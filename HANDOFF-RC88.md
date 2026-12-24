@@ -8,7 +8,9 @@
 
 [RC.88 offline review results](RC88-REVIEW-RECHECK.md) cover 887 paired observations, 73 recovery entries and 3,262 fresh validation-only checks.
 
-The local UI at [port 8080](http://localhost:8080) uses build 6f54612. The copy-based upgrade retained the previous 5380bdd installation. Desktop and mobile Chrome verified the recovery and license warnings, generator, downloads and correction flow on the installed build. The local regression run passed 1,063 tests with six skips. The privileged suite passed 66. Both original incident holds remain in force.
+The local UI at [port 8080](http://localhost:8080) uses build 6c8d9aa. The copy-based upgrade retained the previous 6f54612 installation. The installed browser assets and four deployment modules matched the committed build. Desktop and mobile Chrome verified the recovery and license warnings, generator, downloads and correction flow on the installed build. Five guided workflows passed at both 1280 and 375 pixels. The local regression run passed 1,124 tests with six skips. The privileged suite passed 66. All 47 focused deployment tests passed on Windows. Both original incident holds remain in force.
+
+The [MCP client](lib/rc88-deployment-mcp.mjs) now negotiates four scoped pool tools over stdio. A separate test process simulated success and an error after applying a change. The latter exercised readback and a single inverse. No VE participated in those tests. The production service, atomic device writes and independent authorization still need integration and qualification. Live deployment remains disabled.
 
 [Generate and check a configuration offline](RC88-OFFLINE.md) without an appliance export. See the paired MCPD results, the recorded acceptance and rejection audit, and what remains open for rollback.
 
