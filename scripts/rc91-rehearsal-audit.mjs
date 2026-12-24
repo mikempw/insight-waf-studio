@@ -57,7 +57,7 @@ export async function rehearsalAudit(native=false,selected=parts){
    const ref=matrixLookup({version,build,modules,proposalSha256:hash(change),baselineSha256:hash(base)});
    assert.ok(ref);
    if(ref.native!=='ACCEPTED'||ref.strict!=='REVIEW')continue;
-   const proof=await acceptedReview({base,change,modules,version,build},inspect);
+   const proof=await acceptedReview({base,change,modules,version,build,keepSettingProfile:true},inspect);
    assert.ok(proof,'No rehearsal for '+[part,row.index,modules].join('/'));
    assert.ok(proof.blocked&&!proof.eligible&&!proof.deploymentEnabled&&!proof.nativeVerified&&!proof.rollbackVerified);
    counts[proof.kind]=(counts[proof.kind]??0)+1;
@@ -65,6 +65,7 @@ export async function rehearsalAudit(native=false,selected=parts){
    total++;
    if(proof.structuralMatch)structural++;
    const alt=proof.alternative;
+   if(proof.kind==='CURRENT_SETTING')assert.equal(alt.modules,modules);
    if(!alt)continue;
    assert.ok(alt.base!==base||alt.change!==change);
    assert.ok(alt.strict&&alt.negativeControlRejected&&alt.undo&&alt.blocked&&!alt.eligible&&!alt.deploymentEnabled&&!alt.rollbackVerified);

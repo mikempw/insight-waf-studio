@@ -33,6 +33,11 @@ export async function extendedIndex(native=false){
   assert.equal(hash(raw),pins[part]);
   const record=await readObservation(part);
   if(part==='triples'){
+   const blind=read('test/rc91-triples-plan.json');
+   assert.equal(hash(blind),'85d08dbbd956232fdf611561c3b97b403731d15a4058a571c4a269fef27a7f91');
+   const initial=comparePart(JSON.parse(blind).results[0],record);
+   assert.equal(initial.unknown.length,106);
+   assert.deepEqual(initial.disagreements,[]);
    const candidate=read('test/rc91-triples-candidate.json');
    assert.equal(hash(candidate),'862f2bb892830313d823e2699c587189a943548da14b275924f95e1fed8a4b47');
    assert.deepEqual({...current,results:[plan]},JSON.parse(candidate));

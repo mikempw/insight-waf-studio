@@ -235,7 +235,7 @@ export function verification({$,work,api,secured,host,download}){
       message.textContent='Testing the example and an incomplete inverse locally…';
       try{
         const {acceptedReview}=await import('./rc88-accepted-review.mjs');
-        const proof=await acceptedReview({base:baseline,modules:profile,change,version:'17.5.1.6',build:'0.0.25'},
+        const proof=await acceptedReview({base:baseline,modules:profile,change,keepSettingProfile:true,version:'17.5.1.6',build:'0.0.25'},
           data=>{
             if(!current())throw Error();
             return inspect(data.mode,data.base,data.change,data.target);

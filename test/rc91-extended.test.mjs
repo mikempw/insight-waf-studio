@@ -1,0 +1,67 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
+import {readFileSync} from 'node:fs';
+import {runInNewContext} from 'node:vm';
+import {stateIndex} from '../scripts/rc91-state-index.mjs';
+import {extendedIndex} from '../scripts/rc91-extended-index.mjs';
+import {rehearsalAudit} from '../scripts/rc91-rehearsal-audit.mjs';
+import {readObservation,profiles} from '../scripts/rc91-matrix.mjs';
+import {prepareFull,selectCases} from './ve-corpus.mjs';
+import {modeledBaseline,recordedMerge} from '../public/merge-generator.mjs';
+import {matrixLookup} from '../public/rc88-full-lookup.mjs';
+const hash=s=>createHash('sha256').update(s).digest('hex');
+const source=name=>readFileSync('public/'+name,'utf8').replaceAll('\r\n','\n');
+
+test('explicit settings and narrower components preserve the original blind forecast',async()=>{
+ const r=await stateIndex();
+ assert.equal(r.source,source('rc91-state-data.mjs'));
+ assert.deepEqual(r.original.unknown.map(a=>a[2]),[37,38,40,41,43,44,37,38,40,41,43,44]);
+ assert.deepEqual(r.audit.counts,{ACCEPTED:48,MCPD_REJECTED:34,SYNTAX_REJECTED:6,INPUT_REJECTED:2});
+});
+test('supplemental index contains only complete, paired results',async()=>{
+ const r=await extendedIndex();
+ assert.equal(r.source,source('rc91-extended-data.mjs'));
+ assert.equal(r.unique,146);
+});
+test('every recorded result needs the original input, model profile and build',async()=>{
+ await prepareFull();
+ const ctx={TextDecoder,TextEncoder,atob,postMessage:r=>ctx.tx=r};
+ runInNewContext(source('offline-worker.js'),ctx);
+ for(const part of ['state','triples']){
+  const observation=await readObservation(part);
+  for(const {text:change,index,sha256} of selectCases('rc88-full-asm-'+part)){
+   for(const [p,modules] of profiles.entries()){
+    const base=modeledBaseline(modules),version='17.5.1.6',build='0.0.25';
+    const query={modules,version,build,baselineSha256:hash(base),proposalSha256:sha256};
+    const ref=matrixLookup(query);
+    const [,native,...codes]=observation.reports[p][index];
+    assert.equal(ref.native,native);
+    assert.ok(ref.exact&&!ref.eligible);
+    if(part==='triples'){
+     assert.deepEqual(ref.codes,codes);
+     assert.equal(ref.native==='ACCEPTED',index%2===0);
+     assert.equal(ref.peerCodes.join()!==codes.join(),index===21);
+     if(index===21)assert.deepEqual([codes[0],ref.peerCodes[0]].sort(),['01020036','01020056']);
+    }
+    for(const altered of [{modules:profiles[1-p]},{build:'0.0.26'},{version:'17.5.1.5'},
+      {proposalSha256:hash(change+'\n')},{baselineSha256:hash(base+'\n')}]){
+     assert.equal(matrixLookup({...query,...altered}),null);
+    }
+    ctx.tx=null;
+    await ctx.onmessage({data:{mode:1,strict:true,target:version,change,base,network:''}});
+    const report=await recordedMerge(base,change,modules,version,structuredClone(ctx.tx));
+    assert.ok(report.match&&!report.eligible,[part,index,p,report.message].join(' '));
+    assert.equal(report.record.native,native);
+    if(native!=='ACCEPTED'||ref.strict!=='PASS')assert.ok(report.blocked);
+   }
+  }
+ }
+});
+test('accepted reviews have an offline explanation or rehearsal and stay blocked',async()=>{
+ const result=await rehearsalAudit(false,['state','triples']);
+ assert.equal(result.total,137);
+ assert.equal(result.counts.MISSING_PRIOR,6);
+ assert.equal(result.counts.FIRST_USE_BLOCKED,18);
+ assert.equal(result.deploymentEnabled,false);
+});
