@@ -1,5 +1,12 @@
 // Advisory forward outcome only. The original worker owns rollback and risk.
+// Preserve the review-only contract for older callers. A structural pass
+// alone must never manufacture a second positive advisory.
 export function bindPrediction(tx,candidate){
+ const result=bindForward(tx,candidate);
+ return result?.prediction==='MODELED_PASS'?null:result;
+}
+
+export function bindForward(tx,candidate){
  const report=tx?.change_report,pass=tx?.status==='PASS';
  if(tx?.strict!==true||tx.mode!=='merge'||tx.target_version!=='17.5.1.6'||tx.native_verified!==false||
     candidate?.schema!=='studio/merge-prediction-v1'||candidate.version!==tx.target_version||
@@ -33,5 +40,5 @@ export async function nativePrediction(tx,base,change){
   worker.onerror=()=>finish(null);
   worker.postMessage({base,change,target:tx.target_version});
  });
- return bindPrediction(tx,candidate);
+ return bindForward(tx,candidate);
 }

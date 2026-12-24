@@ -39,7 +39,7 @@ export async function recordedMerge(baseline,proposal,profile,version,tx){
  const {forecast}=await import('./rc88-forecast.mjs');
  const bound={...query,modules:profile,baselineSha256:await hash(baseline)};
  const {pairedLookup}=await import('./rc88-paired.mjs');
- const {fullLookup}=await import('./rc88-full-lookup.mjs');
+ const {matrixLookup:fullLookup}=await import('./rc88-full-lookup.mjs');
  const ref=fullLookup(bound)||pairedLookup(bound)||lookupMcpd(bound),comparison=await forecast(bound,tx);
  if(comparison.source==='INVALID')return {comparison,match:false,eligible:false,blocked:true,
   message:'The local check could not be reconciled with this input. Check the findings and repeat the verification.'};

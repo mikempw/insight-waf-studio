@@ -1,7 +1,7 @@
 // Offline evidence only. The caller hashes the exact editor inputs and
 // supplies the explicit profile. Nothing here permits native execution.
 import index,{lookupMcpd} from './rc88-mcpd-index.mjs';
-import {fullLookup} from './rc88-full-lookup.mjs';
+import {matrixLookup as fullLookup} from './rc88-full-lookup.mjs';
 import {pairedLookup} from './rc88-paired.mjs';
 import {mergeRecovery} from './rollback-evidence.mjs';
 

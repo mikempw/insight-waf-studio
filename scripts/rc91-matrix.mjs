@@ -10,7 +10,7 @@ import {prepareFull,selectCases} from '../test/ve-corpus.mjs';
 import {fullForecast} from '../test/rc88-full-trial.mjs';
 import {checkRecorded} from './rc88-predict.mjs';
 import {modeledBaseline} from '../public/merge-generator.mjs';
-import {bindPrediction} from '../public/rc88-native.mjs';
+import {bindForward} from '../public/rc88-native.mjs';
 
 const digest=s=>createHash('sha256').update(s).digest('hex');
 const hash=v=>digest(JSON.stringify(v));
@@ -62,7 +62,7 @@ export async function predict(partsToRun,native=false){
     assert.equal(output.eligible,false);
     assert.equal(tx.rollback_gate.verified,tx.status==='PASS');
     if(tx.status!=='FAIL'){
-     const verdict=bindPrediction(tx,output);
+     const verdict=bindForward(tx,output);
      assert.ok(verdict);
      if(tx.status==='PASS'&&verdict.prediction!=='MODELED_PASS'){
       assert.equal(verdict.prediction,'REJECTION_RISK');

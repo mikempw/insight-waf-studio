@@ -8,7 +8,7 @@ import {readObservation,parts,profiles} from '../scripts/rc91-matrix.mjs';
 import {workerBytes} from './rc88-cross-trial.mjs';
 import {selectCases} from './ve-corpus.mjs';
 import {modeledBaseline,recordedMerge} from '../public/merge-generator.mjs';
-import {fullLookup} from '../public/rc88-full-lookup.mjs';
+import {matrixLookup as fullLookup} from '../public/rc88-full-lookup.mjs';
 
 const hash=text=>createHash('sha256').update(text).digest('hex');
 

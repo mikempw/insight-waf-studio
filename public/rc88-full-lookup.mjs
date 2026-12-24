@@ -4,7 +4,7 @@ import archive from './rc88-mcpd-index.mjs';
 
 // Observations require the exact declaration, replay baseline, build and
 // profile. Never apply a result to a customer's different baseline.
-export function fullLookup(query){
+export function matrixLookup(query){
  const {version,build,worker,profiles,baselines}=data;
  const original=typeof query?.proposalSha256==='string'&&Object.hasOwn(data.lookup,query.proposalSha256);
  const source=original?data:matrix;
@@ -29,4 +29,12 @@ export function fullLookup(query){
    codes:Object.freeze(update?[update[0]]:[...codes]),correctionIndex:update?.[1]??null}):null,
   recordedAt:new Date(source.times[entry[0]]).toISOString(),
   exact:!conflict&&['ACCEPTED','REJECTED'].includes(decision),eligible:false,engine:worker});
+}
+
+// Reproducing the RC.88 blind prefix forecast requires the archive as it
+// existed before these renamed declarations were tested. Historical reports
+// and name comparisons keep using this restricted view.
+export function fullLookup(query){
+ return typeof query?.proposalSha256==='string'&&Object.hasOwn(data.lookup,query.proposalSha256)?
+   matrixLookup(query):null;
 }
