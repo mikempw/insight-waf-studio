@@ -62,15 +62,15 @@ export function checkRecorded(observed,engine,offline){
  });
  if(offline){
   const {part}=offline,full=part!==undefined;
-  if(full)check(Number.isInteger(part)&&part>=0&&part<=6);
+  if(full)check(part==='variants'||(Number.isInteger(part)&&part>=0&&part<=6));
   const {reports:actual}=observed;
   check(Array.isArray(actual)&&actual.length===2);
   for(const rows of actual){
-   check(Array.isArray(rows)&&rows.length===(full?(part===6?189:194):100));
+   check(Array.isArray(rows)&&rows.length===(full&&part!=='variants'?(part===6?189:194):100));
    for(const [ordinal,row] of rows.entries()){
     check(Array.isArray(row));
     const [exit,status,code]=row;
-    if(full&&status==='MONITOR_WARNING')check(part===2&&[162,163].includes(ordinal));
+    if(full&&status==='MONITOR_WARNING')check(part==='variants'?ordinal===40:part===2&&[162,163].includes(ordinal));
     if(full&&status==='APM_LOG_WARNING')check(part===5&&ordinal>=70&&ordinal<=73);
     check(row.length===2&&((exit===0&&(['ACCEPTED','MONITOR_WARNING'].includes(status)||full&&status==='APM_LOG_WARNING'))||
      (exit===1&&['INPUT_REJECTED','SYNTAX_REJECTED'].includes(status))||
@@ -108,7 +108,7 @@ export function predictionDiagnostic(value){
  return profile+'_LTM_CASE_'+index+'_EXPECTED_'+expected+'_OBSERVED_'+actual;
 }
 async function run(setPhase){
- const part=/^--full-[0-6]$/.test(process.argv[2])?Number(process.argv[2].at(-1)):undefined;
+ const part=process.argv[2]==='--full-variants'?'variants':/^--full-[0-6]$/.test(process.argv[2])?Number(process.argv[2].at(-1)):undefined;
  const cross=part!==undefined||process.argv[2]==='--cross';
  const [anchor,pins,...sockets]=process.argv.slice(cross?3:2);
  check(process.platform==='linux'&&process.getuid()>0&&process.getuid()===process.geteuid()&&

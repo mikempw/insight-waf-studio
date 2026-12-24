@@ -11,7 +11,7 @@ const hash=x=>createHash('sha256').update(x).digest('hex');
 const engine=()=>hash(readFileSync('offline/bin/linux-x86_64/bigip-offline'));
 const key=(n,i)=>'rc88-full-'+(i?'apm':'asm')+'-'+n;
 export async function fullForecast(part){
- assert.ok(Number.isInteger(part)&&part>=0&&part<=6);
+ assert.ok(part==='variants'||(Number.isInteger(part)&&part>=0&&part<=6));
  await prepareFull();
  const rows=selectCases(key(part,0));
  assert.deepEqual(rows,selectCases(key(part,1)));

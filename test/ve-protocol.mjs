@@ -13,6 +13,7 @@ import {qualify} from './ve-qualification.mjs';
 const [account,host,pins,confirm]=process.argv.slice(2);
 const observe='Observe fixed synthetic verify-merge outcomes on a standalone baseline.';
 const scopes=[
+ ['full-rc88-variants','full_rc88_variants','Validate 100 fixed renamed declarations on both VE profiles without applying them.','full88','variants'],
  ...Array.from({length:3},(_,n)=>['tmsh-rc88-'+n,'tmsh_rc88_'+n,'Validate and discard fixed transaction group '+(n+1)+' on both profiles.','tmsh88',n]),
  ...Array.from({length:7},(_,n)=>['full-rc88-'+n,'full_rc88_'+n,'Validate fixed VE catalog partition '+(n+1)+' of 7 on both profiles.','full88',n]),
  ['review-rc65','review_rc65','Inspect the original pair and verify authority availability. Never authorizes a write.','review65'],

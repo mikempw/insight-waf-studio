@@ -49,7 +49,7 @@ const dnsPins={
 };
 const usesApm=selection=>selection==='rc38-apm'||selection==='access'||selection==='apm-controls';
 const provisioned=key=>{
- if(/^rc88-full-apm-[0-6]$/.test(key)||key==='rc88-cross-apm'||key==='rc82-apm'||key==='rc87-apm'||key==='rc88-predict-apm')return ['apm','ltm'];
+ if(/^rc88-full-apm-([0-6]|variants)$/.test(key)||key==='rc88-cross-apm'||key==='rc82-apm'||key==='rc87-apm'||key==='rc88-predict-apm')return ['apm','ltm'];
  if(key==='rc41-mixed')return ['apm','asm','ltm'];
  if(key==='rc41-link')return ['asm','lc','ltm'];
  if(needsAfm(key))return ['afm','asm','gtm','ltm'];
@@ -71,7 +71,7 @@ export function dnsFixtures(){
  return Object.keys(dnsPins).flatMap(selectCases);
 }
 
-const fullKey=key=>typeof key==='string'&&/^rc88-full-(asm|apm)-[0-6]$/.test(key);
+const fullKey=key=>typeof key==='string'&&/^rc88-full-(asm|apm)-([0-6]|variants)$/.test(key);
 let complete;
 export async function prepareFull(){
  if(complete)return;
@@ -91,9 +91,24 @@ export async function prepareFull(){
  }));
 }
 
+// Fixed object renames for predictions on inputs outside the exact archive.
+// Do not expose a caller-supplied declaration, prefix or fixture selector.
+const variantIndices=[0,4,5,9,13,53,77,101,187,191,209,253,267,268,269,288,296,297,298,299,300,319,320,354,355,357,358,362,368,384,452,455,509,521,522,523,524,540,541,542,550,552,553,562,565,566,569,571,572,579,580,582,586,589,601,604,605,609,610,611,657,665,693,696,697,706,713,730,774,776,787,796,800,804,805,806,832,895,923,924,925,1032,1036,1044,1048,1049,1053,1054,1055,1057,1063,1069,1087,1103,1104,1109,1115,1116,1117,1123];
+function variants(){
+ const rows=variantIndices.map(index=>{
+  const text=complete[index].text.replaceAll('/Common/qa_','/Common/vx_');
+  if(text===complete[index].text||/['\r\0@]|password|credential|ldap|secret/i.test(text))throw Error('Unexpected variant');
+  return Object.freeze({index,text,sha256:digest(text),module:'variant/'+index});
+ });
+ if(digest(JSON.stringify(rows))!=='4232231ad3707cea8479219a7c0d5e3745b7da17f9e17d6767f7bfed9692993e')
+  throw Error('Variant fixture mismatch');
+ return rows;
+}
+
 export function selectCases(ltm){
  if(fullKey(ltm)){
   if(!complete)throw Error('Missing full scope');
+  if(ltm.endsWith('-variants'))return variants();
   const start=Number(ltm.at(-1))*194;
   return complete.slice(start,start+194);
  }
@@ -317,7 +332,8 @@ export function parseCorpus(transcript,ltm=false){
    const match=/^([a-f0-9]{64}) (0 (?:ACCEPTED|MONITOR_WARNING|APM_LOG_WARNING)|1 (?:INPUT_REJECTED|SYNTAX_REJECTED|MCPD_REJECTED [a-f0-9]{8})|[0-9]{1,3} INCONCLUSIVE)$/.exec(lines[i]);
    if(!match||match[1]!==sha256)throw Error('Invalid observation');
    const [rc,status,id]=match[2].split(' ');
-   if(status==='MONITOR_WARNING'&&fullKey(ltm)&&![44,45].some(n=>selectCases(true)[n].sha256===sha256))throw Error('Unexpected monitor warning');
+   if(status==='MONITOR_WARNING'&&fullKey(ltm)&&
+     (ltm.endsWith('-variants')?index!==550:![44,45].some(n=>selectCases(true)[n].sha256===sha256)))throw Error('Unexpected monitor warning');
    if(Number(rc)>255)throw Error('Invalid exit');
    if(status==='APM_LOG_WARNING'&&fullKey(ltm)&&!selectCases('access').some(r=>r.sha256===sha256&&r.module.startsWith('apm/absent-log/')))throw Error('Unexpected access warning');
    if(status==='APM_LOG_WARNING'&&!fullKey(ltm)&&(ltm!=='access'||!module.startsWith('apm/absent-log/')))throw Error('Unexpected APM warning');
