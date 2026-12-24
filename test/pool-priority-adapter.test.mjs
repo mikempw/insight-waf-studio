@@ -41,6 +41,7 @@ async function setup(t,fault){
    return {...q,ready:true,active:true,settled:fault!=='unsettled',
     license:fault==='license'?'MODULE_LIST_ONLY':'VERIFIED',ha:plan.ha,
     version:plan.version,build:plan.build,exclusive:true,running,
+    priority:fault==='wrongPriority'?7:running===plan.baseline?5:15,
     profile:fault==='drift'?hash('unexpected'):profile};
   },
   probe(q){
@@ -68,7 +69,7 @@ async function setup(t,fault){
  t.after(async()=>{client.close();await done;db.close()});
  return {client,attempts,state:()=>journal.status(scope)};
 }
-for(const fault of ['license','drift','unsettled','short']){
+for(const fault of ['license','drift','unsettled','short','wrongPriority']){
  test('adapter blocks '+fault+' before dispatch',async t=>{
   const {client:c,attempts,state}=await setup(t,fault);
   await assert.rejects(async()=>{await c.inspect();await c.probe('baseline')});
