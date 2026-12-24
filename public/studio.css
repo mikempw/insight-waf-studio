@@ -647,3 +647,14 @@ dialog::backdrop{background:#06193299;backdrop-filter:blur(3px)}
 #flowContent details.planVerify summary{cursor:pointer;font-weight:600}
 #flowContent details.planVerify textarea{box-sizing:border-box;width:100%;min-height:9rem;font:14px/1.5 monospace;resize:vertical}
 #flowContent details.planVerify button{margin:8px 8px 8px 0}
+
+#vReviewCatalog .reviewCatalog{margin:14px 0;padding:14px;border:1px solid var(--line);border-radius:10px;background:#f6fafb}
+#vReviewCatalog .catalogFilters{align-items:end}
+#vReviewCatalog :is(input,select){width:100%;min-width:0}
+#vReviewCatalog .catalogEntry{background:white;border:1px solid var(--line);border-radius:8px;margin:8px 0;padding:12px}
+#vReviewCatalog .catalogEntry strong{font-size:15px}
+#vReviewCatalog .catalogStatus{font-weight:600;font-size:14px}
+#vReviewCatalog button,#vItems button{max-width:100%;white-space:normal;height:auto}
+#vReviewCatalog pre,#vItems details pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:18rem;overflow:auto;padding:12px;background:#f2f6fa}
+#vItems details{margin:12px 0}
+#vItems summary{cursor:pointer;font-weight:600}

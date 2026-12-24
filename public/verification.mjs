@@ -51,6 +51,20 @@ export function verification({$,work,api,secured,host,download}){
           ui.dashboard(root,data.default,planView?null:openReview);
           const summary=root.querySelector('[data-pair-summary]');
           if(!summary)return;
+          if(!planView){
+            const catalog=document.createElement('div');
+            catalog.id='vReviewCatalog';
+            summary.after(catalog);
+            import('./rc88-review-catalog.mjs').then(({mountCatalog})=>mountCatalog(catalog,
+              async(profile,baseline,proposal)=>{
+                if(planView||busy||reading||!catalog.isConnected||!dialog.open||root.hidden)return false;
+                if((base||commands.value||$('vMerge').value)&&
+                  !confirm('Replace the current configuration inputs with this lab baseline and example?'))return false;
+                useLab(profile,baseline,proposal);
+                await run();
+                return true;
+              })).catch(()=>{catalog.textContent='Unable to load the offline review catalog.'});
+          }
           try{
             const {reviewSummary}=await import('./rc88-paired.mjs');
             summary.textContent=reviewSummary(data.default);
