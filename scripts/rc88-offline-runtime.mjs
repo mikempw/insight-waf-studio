@@ -1,4 +1,4 @@
-// Insight BIG-IP Studio RC.88 standalone offline edition. Requires Node 24.
+// Insight BIG-IP Studio RC.89 standalone offline edition. Requires Node 24.
 import {createServer} from 'node:http';
 import {gunzipSync} from 'node:zlib';
 import {createHash} from 'node:crypto';

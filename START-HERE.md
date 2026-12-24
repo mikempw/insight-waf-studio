@@ -1,4 +1,6 @@
-# Insight BIG-IP Studio RC.88 · WSL lab
+# Insight BIG-IP Studio RC.89 · WSL lab
+
+[RC.89 release notes and handoff](HANDOFF-RC89.md) cover the connected and standalone builds. The appliance evidence is from RC.88. Live deployment remains disabled.
 
 [Standalone journal recovery](RC88-LOCAL-RECOVERY.md) runs locally on Linux or WSL. Open **Qualification > Journal recovery** for instructions. [Enterprise approvals](RC88-ADMIN.md) use a separate optional service. Existing incident locks remain in force.
 

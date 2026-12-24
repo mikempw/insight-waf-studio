@@ -1,4 +1,4 @@
-# Insight BIG-IP Studio Offline · RC.88
+# Insight BIG-IP Studio Offline · RC.89
 
 This build is for local configuration preparation and review on a trusted workstation. It has no HTTP API, device connector service, Git service, credential store or deployment endpoint. It serves only the bundled editor and verification assets over IPv4 loopback. It does not contact a BIG-IP, including during a dry run.
 
@@ -7,7 +7,7 @@ This build is for local configuration preparation and review on a trusted workst
 Use Node.js 24. The standalone file needs no npm installation, registry access, Docker, WSL, administrative privileges or appliance credentials. Check its SHA-256 against the digest from a trusted build. Start it from a terminal.
 
 ~~~sh
-node Studio-Offline-RC88.mjs
+node Studio-Offline-RC89.mjs
 ~~~
 
 Open [Studio Offline](http://127.0.0.1:8081/). Leave the terminal open. Stop it with Ctrl+C. To use another port, pass the number as the last argument. Keep the same browser profile, host and port for browser-saved drafts. The connected Studio installation is separate. Its sessions and data do not migrate automatically.
@@ -33,7 +33,7 @@ The [native evidence](RC88-NATIVE.md) compares 3,162 forward observations agains
 Run at the repository root with Node 24.18.0. Use a new output path. Store the artifact outside the repository. The builder checks an explicit asset list and normalizes line endings. The startup digest checks asset integrity. It does not authenticate the publisher.
 
 ~~~sh
-node scripts/rc88-offline-build.mjs ../Studio-Offline-RC88.mjs
+node scripts/rc88-offline-build.mjs ../Studio-Offline-RC89.mjs
 node --test test/rc88-offline-distribution.test.mjs test/rc88-unseen-offline.test.mjs
 ~~~
 
@@ -46,8 +46,8 @@ python test/rc78-walkthrough.py
 python test/rc88-waf-offline-browser.py
 ~~~
 
-Windows and WSL reproduced the same SHA-256 for this RC.88 package.
+Windows and WSL reproduced the same SHA-256 for this RC.89 package.
 
 ~~~text
-a3f32943a77eea9415acdd9b25e2b73e2d42e3f640268a485ddfae0ad97d57b5
+2f1dc5c59b3fe50033d6dbc78a0e2565265eacf7b02df2358e05703e36d94943
 ~~~
