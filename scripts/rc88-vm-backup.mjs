@@ -8,6 +8,7 @@ import {isIPv4} from 'node:net';
 import {original} from './rc88-admission.mjs';
 import {sha,protectedFile,verifyDirectory,readBackupKey} from '../lib/rc88-saved-config.mjs';
 import {inspectDisk} from '../lib/rc88-vm-stream.mjs';
+import {assertArchiveSamples} from '../lib/rc88-prospective.mjs';
 
 const parent=userInfo().homedir+'/.local/state/insight-studio';
 const check=ok=>{if(!ok)throw Error('VM archive unconfirmed')};
@@ -17,17 +18,25 @@ export function archiveRequest(){
   ['notifications/initialized',{}],['tools/list',{}],['tools/call',{name:tool,arguments:{}}]]
   .map(([method,params],i)=>JSON.stringify({jsonrpc:'2.0',...(i===1?{}:{id:i}),method,params})).join('\n')+'\n';
 }
-function readManifest(id,pin){
+// The file reader separately authenticates the controller and disk streams.
+export function validateArchiveManifest(bytes,id,pin,capture){
+ check(Buffer.isBuffer(bytes)&&bytes.length<=65536&&sha(bytes)===pin);
+ const {schema,id:stored,inventory,history,state,files,samples}=JSON.parse(bytes);
+ check(bytes.equals(Buffer.from(JSON.stringify({schema,id:stored,inventory,history,state,files,samples}))));
+ check(schema===1&&stored===id&&Array.isArray(files)&&files.length===2);
+ assertArchiveSamples(samples,state);
+ if(capture)check(capture.started===samples[0].started&&capture.finished===samples[1].finished);
+ return {files,base:{schema,id,inventory,history,state}};
+}
+function readManifest(id,pin,capture){
  check(/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(id));
  const dir=parent+'/archive-'+id;
  verifyDirectory(dir);
  const bytes=protectedFile(dir+'/manifest.json',65536);
- check(sha(bytes)===pin);
- const {schema,id:stored,inventory,history,state,files,samples}=JSON.parse(bytes);
+ const {base,files}=validateArchiveManifest(bytes,id,pin,capture);
  const {binding}=original();
- check(schema===1&&stored===id&&files.length===2&&inventory===binding.inventory&&history===binding.journalDigest&&
-  samples.length===2&&samples.every(s=>s.stateDigest===state));
- return {dir,files,base:{schema,id,inventory,history,state}};
+ check(base.inventory===binding.inventory&&base.history===binding.journalDigest);
+ return {dir,files,base};
 }
 async function verify([id,pin]){
  const key=readBackupKey();
@@ -69,7 +78,7 @@ function backup([anchor,pins,...sockets]){
   out.nativeArchiveCheck===true&&out.encryptedReadback===true&&out.quarantines===2&&
   out.guestRestoreTested===false&&out.rollbackVerified===false&&out.reentryAuthorized===false&&
   out.deploymentEnabled===false&&isDeepStrictEqual(before,original()));
- readManifest(out.id,out.pin);
+ readManifest(out.id,out.pin,out);
  return out;
 }
 if(import.meta.main)try{

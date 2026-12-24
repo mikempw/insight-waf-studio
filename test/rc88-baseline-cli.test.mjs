@@ -59,3 +59,22 @@ test('baseline display and release snapshot cannot confer recovery or device acc
   'rollbackVerified','reentryAuthorized','deploymentEnabled'])assert.equal(receipt[field],false);
  for(const field of ['stateDigest','challenge','samples','targets','host'])assert.ok(!(field in receipt));
 });
+
+test('current validation observations agree with each other and retain both historical holds',async()=>{
+ const {default:{receipt:r,progress:p}}=await import('./rc88-native-baseline.json',{with:{type:'json'}});
+ const {default:access}=await import('./rc88-native-inverse-4.json',{with:{type:'json'}});
+ assert.ok(access.finished<r.started&&r.started<r.finished);
+ assert.equal(r.archived,false);
+ assert.equal(r.quarantines,2);
+ assert.equal(r.stateMatched,true);
+ assert.equal(r.scopedBaselineMatched,true);
+ assert.equal(r.historicalBaselineMatched,false);
+ assert.deepEqual(r.profiles,['asm,ltm','apm,ltm'].map(modules=>({modules,reason:'SOFTWARE_UPDATE_STATUS_ONLY'})));
+ assert.equal(p.next,'backups');
+ assert.deepEqual(p.steps.map(s=>s.state),['EVIDENCED','EVIDENCED','REQUIRED','WAITING','WAITING','WAITING','WAITING']);
+ for(const report of [p,r]){
+  assert.equal(report.status,'HOLD');
+  for(const key of ['historicalRecoveryVerified','exclusiveWriterProven','rollbackVerified',
+   'serviceRecoveryVerified','reentryAuthorized','deploymentEnabled'])assert.equal(report[key],false);
+ }
+});

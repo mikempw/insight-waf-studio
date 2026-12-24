@@ -106,11 +106,14 @@ async function run(){
  if(baseline){
   const {compareProspective,compareArchivedProspective}=await import('../lib/rc88-prospective.mjs');
   const current=compareProspective(...candidates);
+  const {sandboxProgress}=await import('../lib/rc88-sandbox-progress.mjs');
+  const progress=sandboxProgress(...candidates);
+  publish(join(output,'progress.json'),progress);
   check(current.stateMatched===true);
   publish(join(output,'comparison.json'),current);
   const summary=compare?compareArchivedProspective(prior,candidates[1],process.argv[10]):current;
   if(compare)publish(join(output,'archive-comparison.json'),summary);
-  console.log(JSON.stringify({status:'HOLD',stateMatched:summary.stateMatched,archived:summary.archived,
+  console.log(JSON.stringify({status:'HOLD',stateMatched:summary.stateMatched,archived:summary.archived,next:progress.next,
    candidateDigest:digest(JSON.stringify(candidates[0])),reentryAuthorized:false,deploymentEnabled:false}));
   if(!summary.stateMatched)process.exitCode=1;
   return;

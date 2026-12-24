@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {randomUUID,createHash} from 'node:crypto';
 import {comparePair} from './rc88-pair.mjs';
-import {prospectiveReceipt,compareProspective,compareArchivedProspective} from '../lib/rc88-prospective.mjs';
+import {assertArchiveSamples,prospectiveReceipt,compareProspective,compareArchivedProspective} from '../lib/rc88-prospective.mjs';
+import {validateArchiveManifest} from '../scripts/rc88-vm-backup.mjs';
 
 const sha=x=>createHash('sha256').update(x).digest('hex');
 const pin=x=>sha(JSON.stringify(x));
@@ -25,6 +26,41 @@ function sample(started,raw=sha('status'),count=0){
 const pair=(at,raw)=>[sample(at,raw),sample(at+25000,raw,1)];
 const receipt=(at,raw)=>prospectiveReceipt(pair(at,raw),at+48000);
 const denied=fn=>assert.throws(fn,/Prospective evidence unconfirmed. Retain both holds./);
+test('archive pairs allow an older thirty-minute capture without minting fresh baseline evidence',()=>{
+ const samples=[sample(1000),sample(1778000,undefined,1)],state=samples[0].stateDigest;
+ assert.equal(assertArchiveSamples(samples,state,1801000),undefined);
+ assert.equal(assertArchiveSamples(samples,state,3602000),undefined);
+ denied(()=>prospectiveReceipt(samples,1801000));
+ denied(()=>assertArchiveSamples(samples,state,1800999));
+ denied(()=>assertArchiveSamples(samples,sha('different')));
+ for(const change of [
+  s=>s.pop(),s=>s.reverse(),s=>s[1].finished++,s=>s[0].finished=s[0].started+60000,
+  s=>s[1].started=s[0].finished,s=>s[1].challenge=s[0].challenge,s=>s[1].evidence=s[0].evidence,
+  s=>s[1].stateDigest=sha('drift'),s=>s[0].purpose='empty-lab-baseline',
+  s=>s[1].historicalBaselineMatched=true,s=>s[0].deploymentEnabled=true,
+  s=>s[0].quarantines=0,s=>s[1].reentryAuthorized=true,s=>s[0].extra=true,
+  s=>s[1].profiles.reverse(),s=>s[1].profiles[0].resolvers='PRESENT',
+  s=>s[1].profiles[0].updateLog.tlsErrors=10,s=>s[0].profiles[1].reason='UNKNOWN'
+ ]){
+  const edited=structuredClone(samples);
+  change(edited);
+  denied(()=>assertArchiveSamples(edited,state));
+ }
+});
+test('VM manifest checks both capture times, canonical JSON and held observations even when the supplied pin matches',()=>{
+ const samples=pair(1000),id=randomUUID();
+ const meta={schema:1,id,inventory:anchor,history:incident,state:samples[0].stateDigest,files:[{},{}],samples};
+ const data=Buffer.from(JSON.stringify(meta)),capture={started:1000,finished:49000};
+ const verify=(bytes,window=capture)=>validateArchiveManifest(bytes,id,sha(bytes),window);
+ assert.equal(verify(data).base.state,meta.state);
+ assert.throws(()=>validateArchiveManifest(data,id,sha('another')));
+ assert.throws(()=>validateArchiveManifest(data,randomUUID(),sha(data)));
+ assert.throws(()=>verify(data,{...capture,started:999}));
+ assert.throws(()=>verify(data,{...capture,finished:49001}));
+ assert.throws(()=>verify(Buffer.from(data.toString().replace('{"schema":1','{"schema":0,"schema":1'))));
+ for(const patch of [{state:sha('drift')},{samples:[samples[0],samples[0]]},{files:[{}]},{extra:true}])
+  assert.throws(()=>verify(Buffer.from(JSON.stringify({...meta,...patch}))));
+});
 function held(value){
  assert.equal(value.status,'HOLD');
  assert.equal(value.quarantines,2);

@@ -150,7 +150,10 @@ async function probe(){
    if(process.argv.length!==10||account!=='root')throw Error();
    const {pairObserver}=await import('./rc88-trial.mjs');
    const {prospectiveReceipt}=await import('../lib/rc88-prospective.mjs');
-   const {observe,samples}=pairObserver(host,pins,process.argv.slice(6,9),process.argv[9],args);
+   // This read-only comparison uses the same pinned update-status diagnosis
+   // as validation trials. Raw snapshots are still compared in full. Never
+   // extend this diagnostic to incident retirement, restore or admission.
+   const {observe,samples}=pairObserver(host,pins,process.argv.slice(6,9),process.argv[9],args,true);
    observe();
    observe();
    return {result:'OBSERVED',purpose:'paired-baseline',status:'HOLD',validationOnly:true,

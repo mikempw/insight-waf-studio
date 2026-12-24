@@ -1,14 +1,20 @@
 # Insight BIG-IP Studio RC.88
 
-[Native Rust validation and paired VE results](RC88-NATIVE.md) cover 3,162 fresh forward checks and 633 offline recovery checks.
+[Native Rust validation and paired VE results](RC88-NATIVE.md) cover 3,162 fresh forward checks, 100 additional transaction checks and 633 offline recovery checks. The 887 review predictions matched the observed categories. All 73 recovery entries remain held. Four stopped before simulation and 69 reached both native Rust and WebAssembly.
 
 [RC.88 offline review results](RC88-REVIEW-RECHECK.md) cover 887 paired observations, 73 recovery entries and 3,262 fresh validation-only checks.
 
-The local UI at [port 8080](http://localhost:8080) uses build bc32489. The copy-based upgrade retained the previous 5e3e6ff installation. Both original incident holds remain in force.
+The local UI at [port 8080](http://localhost:8080) uses build 5380bdd. The copy-based upgrade retained the previous bc32489 installation. Desktop and mobile Chrome passed all five guided tasks on the installed build, including rejection of stale rollback downloads. Both original incident holds remain in force.
 
 [Generate and check a configuration offline](RC88-OFFLINE.md) without an appliance export. See the paired MCPD results, the recorded acceptance and rejection audit, and what remains open for rollback.
 
 Local branch `rc88-prospective-requalification` builds on [RC.87](HANDOFF-RC87.md) at ccadc1f191a3f3959ad2dcd24a0f0c54ffc9cbaa. The intended scope is a prospective sandbox validation check on the two original Virtual Editions running TMOS 17.5.1.6 build 0.0.25. A successful candidate run permits no change to production or sandbox configuration. All earlier failures remain recorded.
+
+## Current qualification boundary on 24 December 2026
+
+The [fresh read-only comparison](test/rc88-native-baseline.json) recorded four matching observations from both VEs. Both historical differences were confined to pinned software-update status. No fresh observation survives as admission. Both encrypted VM archives were read back from the existing protected copies and matched the original local receipt. The guest operating systems have not been booted from those copies. The original journal still has two missing plans and zero dispositions. No independent management fence or controlled live rollback was demonstrated.
+
+Resume the six-stage release sequence at appliance qualification. Verify isolated guest recovery and management exclusion before any controlled write. Evidence must show that committed rollback restores configuration and service on both VEs. Independent unseen configurations, complete application QA and release approval remain later stages. Keep production disabled.
 
 ## Earlier seven-step sandbox assessment
 

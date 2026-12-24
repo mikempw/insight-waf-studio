@@ -1,0 +1,82 @@
+{
+  "receipt": {
+    "schema": 1,
+    "purpose": "prospective-comparison",
+    "result": "OBSERVED",
+    "status": "HOLD",
+    "version": "17.5.1.6",
+    "build": "0.0.25",
+    "started": 1798082969015,
+    "finished": 1798083127562,
+    "evidence": "38e0edcc12d9fe7538823b4381ce0bd7219f7ae39f146160cba786214f6faaf1",
+    "profiles": [
+      {
+        "modules": "asm,ltm",
+        "reason": "SOFTWARE_UPDATE_STATUS_ONLY"
+      },
+      {
+        "modules": "apm,ltm",
+        "reason": "SOFTWARE_UPDATE_STATUS_ONLY"
+      }
+    ],
+    "historicalBaselineMatched": false,
+    "scopedBaselineMatched": true,
+    "stateMatched": true,
+    "archived": false,
+    "quarantines": 2,
+    "historicalRecoveryVerified": false,
+    "exclusiveWriterProven": false,
+    "serviceRecoveryVerified": false,
+    "rollbackVerified": false,
+    "reentryAuthorized": false,
+    "deploymentEnabled": false
+  },
+  "progress": {
+    "schema": 1,
+    "status": "HOLD",
+    "steps": [
+      {
+        "id": "history",
+        "state": "EVIDENCED",
+        "reason": "BOTH_ORIGINAL_QUARANTINES_PRESERVED"
+      },
+      {
+        "id": "baseline",
+        "state": "EVIDENCED",
+        "reason": "FRESH_PROSPECTIVE_COMPARISON_ONLY"
+      },
+      {
+        "id": "backups",
+        "state": "REQUIRED",
+        "reason": "PROTECTED_DEVICE_BACKUPS_AND_RESTORE_PROOF_REQUIRED"
+      },
+      {
+        "id": "changes",
+        "state": "WAITING",
+        "reason": "AUTHENTICATED_AUTHORITY_EXCLUSIVE_FENCE_AND_CONTROLLED_CHANGE_REQUIRED"
+      },
+      {
+        "id": "rollback",
+        "state": "WAITING",
+        "reason": "COMMITTED_MCPD_ROLLBACK_REQUIRED"
+      },
+      {
+        "id": "restoration",
+        "state": "WAITING",
+        "reason": "EXACT_CONFIGURATION_AND_SERVICE_RESTORATION_REQUIRED"
+      },
+      {
+        "id": "eligibility",
+        "state": "WAITING",
+        "reason": "INDEPENDENT_SANDBOX_REQUALIFICATION_REQUIRED"
+      }
+    ],
+    "next": "backups",
+    "historicalRecoveryVerified": false,
+    "exclusiveWriterProven": false,
+    "rollbackVerified": false,
+    "serviceRecoveryVerified": false,
+    "reentryAuthorized": false,
+    "deploymentEnabled": false
+  }
+}

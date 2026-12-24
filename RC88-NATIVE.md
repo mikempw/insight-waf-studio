@@ -26,3 +26,11 @@ The [fresh transaction checks](test/rc88-transactions-live.test.mjs) added 100 v
 Run `node scripts/rc88-recovery-dispositions.mjs` to audit all 73 holds against the fresh observations. Exit 1 indicates a completed audit with holds. The 67 distinct inputs include 50 review rows with literal current-profile matches, 21 with unavailable historical profiles and three credential templates. One template also has an unavailable profile.
 
 See [build and reproduction instructions](offline/validation/README.md), the [earlier review analysis](RC88-REVIEW-RECHECK.md) and the [paired incident procedure](RC88-INCIDENTS.md).
+
+## Recovery qualification on 24 December 2026
+
+The [paired baseline comparison](test/rc88-native-baseline.json) followed the final APM transaction check. Four consecutive samples matched each other. The historical comparison classified both profiles as SOFTWARE_UPDATE_STATUS_ONLY. The first baseline attempt could not classify the scheduled updates. The successful repeat used the same pinned status checks as the validation trials. Every current raw hash still participates in the stability comparison. The incident readers and write admission rules remain unchanged.
+
+The attended baseline command now retains progress.json beside the private receipts during their freshness window. It describes only the current pair. When comparing an archive, inspect the separate archive comparison for historical drift. Never submit this public record as fresh evidence.
+
+Both existing encrypted disk streams passed a new in-memory readback against the retained local receipt and the original controller history. The verifier now checks capture timing, distinct samples and their identities. The original local receipt shares the controller failure domain. No guest was restored, booted or traffic tested. The [requalification procedure](RC88-REQUALIFY.md) still requires isolated restore evidence before controlled changes. Both lost-plan incidents remain unresolved. Exclusive management access and an independent disposition have not been established. Deployment remains disabled.
