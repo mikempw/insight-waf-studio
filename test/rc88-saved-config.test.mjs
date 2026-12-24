@@ -66,11 +66,22 @@ test('in-memory exercise refuses eligibility on both profiles including successf
  for(const k of ['deviceContacted','rollbackVerified','serviceRecoveryVerified','deploymentEnabled','reentryAuthorized']){
   assert.equal(report[k],false);
  }
- assert.equal(report.exercises.length,10);
+ assert.equal(report.exercises.length,14);
  for(const label of ['asm-ltm','apm-ltm']){
   const rows=report.exercises.filter(r=>r.profile===label);
-  assert.deepEqual(rows.map(r=>r.outcome),['REHEARSED','RECOVERED_FAILURE','RECOVERED_FAILURE','QUARANTINED','QUARANTINED']);
-  assert.ok(rows.every(x=>x.applied===1&&x.inverses===1));
+  assert.deepEqual(rows.map(r=>r.outcome),['REHEARSED','RECOVERED_FAILURE','RECOVERED_FAILURE','QUARANTINED','QUARANTINED',
+   'RECOVERED_FAILURE','RECOVERED_FAILURE']);
+  for(const row of rows){
+   assert.equal(row.service,row.outcome);
+   assert.equal(row.applied,1);
+   assert.equal(row.inverses,row.fault==='no-change'?0:1);
+   assert.equal(row.priority,row.fault==='stuck'?15:5);
+   if(row.outcome!=='QUARANTINED')assert.equal(row.reads,row.fault==='no-change'?5:6);
+   if(row.fault==='none'||row.fault==='lost-inverse'){
+    assert.deepEqual(row.probes,['baseline','changed','restored']);
+   }
+   if(row.fault==='no-change')assert.deepEqual(row.probes,['baseline','restored']);
+  }
  }
  assert.equal(spawnSync(process.execPath,['scripts/rc88-requalify.mjs','drill','extra']).status,2);
 });

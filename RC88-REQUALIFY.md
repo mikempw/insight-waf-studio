@@ -64,7 +64,7 @@ Verification authenticates each file under its original slot, name, inventory, i
 node scripts/rc88-requalify.mjs drill
 ~~~
 
-This runs ten synthetic exercises through Studio's rehearsal engine with in-memory journals. They cover both profile labels, normal return, lost acknowledgement, failed post-change probes, a stuck inverse and failed post-restore probes. They test controller behavior only. The drill accepts no target, proof, approval or command arguments. It cannot prove MCPD behavior or restore device eligibility.
+RC.91 runs fourteen synthetic exercises through the rehearsal controller, private MCP client and server, priority adapter and separate in-memory journals. Each profile covers a healthy round trip, lost forward and inverse acknowledgements, an unchanged device after a refused write, failed post-change probes, a stuck inverse and failed post-restore probes. They test controller behavior only. The drill accepts no target, proof, approval or command arguments. It cannot prove MCPD behavior or restore device eligibility.
 
 Live steps 4–7 require a separately authorized and fenced trial. See [incident review](RC88-INCIDENTS.md) and [enrollment](RC88-ENROLLMENT.md). A signed historical retirement still retains both holds. RC.88 has no qualified live re-entry adapter for these unresolved incidents. Neither the drill nor any file upload can unlock the pair.
 
