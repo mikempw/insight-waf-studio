@@ -183,6 +183,14 @@ def exercise(browser, origin, width):
     expect(items).to_contain_text('Rejected by MCPD (01020056)')
     expect(items).to_contain_text('Earlier lab rejection code 01020036')
     expect(items).to_contain_text('Include the referenced pool')
+    before = editor.input_value()
+    items.get_by_text('Compare a lab alternative', exact=True).click()
+    items.get_by_role('button', name='Check alternative offline').click()
+    expect(items).to_contain_text('Alternative only')
+    expect(items).to_contain_text('The original proposal is unchanged.')
+    expect(editor).to_have_value(before)
+    expect(at('#vState')).to_have_text('Change blocked')
+    expect(at('#vDownloadConf')).to_be_hidden()
     expect(at('#vSaveUndo')).to_be_disabled()
 
     allow_replace = True

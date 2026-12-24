@@ -138,6 +138,38 @@ export function verification({$,work,api,secured,host,download}){
     for(const c of (waf.block_changes||[]).slice(0,30))item(c.violation,c.change);
     item('Policy verification scope','The offline check compares the current JSON draft to the original. A trusted TMSH check covers commands only. Test traffic separately in sandbox replay.');
   }
+  // Compare the lab alternative in a separate worker. Preserve the draft,
+  // original results and all download and deployment gates.
+  function showAlternative(correction){
+    const box=document.createElement('details'),summary=document.createElement('summary');
+    const code=document.createElement('pre'),action=document.createElement('button'),result=document.createElement('p');
+    summary.textContent='Compare a lab alternative';
+    code.textContent=correction.text;
+    action.type='button';action.textContent='Check alternative offline';
+    result.textContent='This example can change the intended behavior. Your proposal stays in the editor.';
+    box.append(summary,code,action,result);
+    $('vItems').lastElementChild.append(box);
+    const token=generation,baseline=base,profile=labProfile;
+    action.onclick=async()=>{
+      if(busy||reading||!profile||token!==generation)return;
+      action.disabled=true;
+      result.textContent='Checking the alternative locally…';
+      try{
+        const tx=await inspect(1,baseline,correction.text,'17.5.1.6');
+        const {recordedMerge}=await import('./merge-generator.mjs');
+        const lab=await recordedMerge(baseline,correction.text,profile,'17.5.1.6',tx);
+        if(!lab?.match||lab.comparison.decision!=='ACCEPTED'||lab.record.proposalSha256!==correction.sha256||
+          lab.comparison.strict!==correction.strict)throw Error();
+        const restored=await boundMergeRecovery(tx,baseline,correction.text);
+        if(token!==generation)return;
+        result.textContent='Alternative only · '+lab.message+' '+
+          (restored?'The inverse restored the modeled baseline.':'Rollback still needs verification.')+
+          ' The original proposal is unchanged.';
+      }catch{
+        result.textContent='Unable to confirm this example. Keep the original proposal blocked.';
+      }finally{action.disabled=false}
+    };
+  }
   function render(r){
     const {tx,waf,recovery}=r,decision=tx?.change_report?.decision;
     const merge=tx?.mode==='merge';
@@ -160,6 +192,11 @@ export function verification({$,work,api,secured,host,download}){
     if(r.recordedMerge){
       item('Recorded appliance result',r.recordedMerge.message);
       if(modelOnly)item('Appliance outcome unknown','Recorded acceptance is unavailable. The rollback check covers only the model. Verify the exact proposal and baseline on a trusted sandbox.');
+      const review=r.recordedMerge.comparison?.review;
+      if(review){
+        item(review.title,review.action);
+        if(review.correction)showAlternative(review.correction);
+      }
       const peers=r.recordedMerge.comparison?.otherFindings;
       if(peers)item('Similar lab findings',
         'The VE rejected '+peers.rejected+' of '+peers.total+' other declarations with the same offline findings and lab profile.'+
@@ -169,7 +206,7 @@ export function verification({$,work,api,secured,host,download}){
         item('Rollback still required','The VE accepted the declaration. Studio cannot prove that the inverse restores the original state. Keep this change on hold.');
       if(r.recordedMerge.record?.codes.includes('01020056'))
         item('Missing pool','Include the referenced pool before the virtual server, or select one present in the original configuration.');
-      if(r.recordedMerge.record?.codes.includes('01020036'))
+      if(!review&&r.recordedMerge.record?.codes.includes('01020036'))
         item('Missing dependency','Verify the parent profile exists in the selected partition. For the lab example, generate the LTM DNS profile with /Common/dns as its parent.');
     }
     if(tx){

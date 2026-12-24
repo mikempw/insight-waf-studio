@@ -1,0 +1,98 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {readFileSync} from 'node:fs';
+import {createHash} from 'node:crypto';
+import {runInNewContext} from 'node:vm';
+import {workerBytes} from './rc88-cross-trial.mjs';
+import {buildRejectionIndex} from '../scripts/rc88-rejection-index.mjs';
+import data from '../public/rc88-full-data.mjs';
+import {fullLookup} from '../public/rc88-full-lookup.mjs';
+import {rejectionReview} from '../public/rc88-rejection-review.mjs';
+import {modeledBaseline} from '../public/merge-generator.mjs';
+import {forecast} from '../public/rc88-forecast.mjs';
+import {refresh} from './rc30-coverage.mjs';
+import {DatabaseSync} from 'node:sqlite';
+
+const hash=text=>createHash('sha256').update(text).digest('hex');
+test('regenerate all paired rejection remedies from the reviewed fixture links',async()=>{
+ const source=await buildRejectionIndex();
+ assert.equal(source,readFileSync('public/rc88-rejection-data.mjs','utf8').replaceAll('\r\n','\n'));
+ assert.equal(hash(source),'b53556adb094007c5d84fb89f6db07573d62c1dc81138b0637e2ca73b50a875b');
+ assert.doesNotMatch(source,/@EPHEMERAL@|admin-encrypted-password|-----BEGIN/i);
+});
+
+test('replay 364 rejected observations and 12 warnings, checking both VEs for every alternative',async()=>{
+ const fixtures=new Map(),db=new DatabaseSync(':memory:');
+ try{await refresh(db,null,(id,text)=>fixtures.set(id.split('/').at(-1),text))}finally{db.close()}
+ const ctx={TextEncoder,TextDecoder,atob,postMessage:r=>ctx.tx=r};
+ runInNewContext(workerBytes(),ctx);
+ const tally={REJECTED:0,WARNING:0,TEMPLATE:0,discarded:0,ldap:0,PASS:0,REVIEW:0};
+ const distinct=new Set();
+ for(const modules of data.profiles){
+  const base=modeledBaseline(modules);
+  async function run(change){
+   ctx.tx=null;
+   await ctx.onmessage({data:{mode:1,strict:true,target:data.version,base,change,network:''}});
+   return ctx.tx;
+  }
+  for(const proposalSha256 of Object.keys(data.lookup)){
+   const query={version:data.version,build:data.build,modules,proposalSha256,baselineSha256:hash(base)};
+   const ref=fullLookup(query);
+   const input={...query,status:ref.strict,findings:ref.warnings};
+   const review=rejectionReview(input);
+   if(ref.strict!=='REVIEW'||ref.native==='ACCEPTED'){
+    assert.equal(review,null);
+    continue;
+   }
+   const source=fixtures.get(proposalSha256);
+   assert.equal(hash(source),proposalSha256);
+   const model=await forecast(query,await run(source));
+   assert.deepEqual(model.review,review);
+   assert.equal(model.strict,'REVIEW');
+   assert.equal(model.blocked,true);
+   assert.equal(model.match,review.kind==='REJECTED');
+   assert.equal(review.kind,ref.decision);
+   assert.ok(Object.isFrozen(review));
+   assert.equal(review.native,ref.native);
+   assert.deepEqual(review.codes,ref.codes);
+   assert.ok(review.title&&review.action);
+   tally[review.kind]++;
+   for(const patch of [{proposalSha256:hash(source+' ')},{baselineSha256:hash(base+' ')},
+    {version:'17.5.1.5'},{build:'0.0.23'},{modules:'ltm'},{status:'PASS'},{findings:[]}]){
+    assert.equal(rejectionReview({...input,...patch}),null);
+   }
+   for(const result of [review,review.correction].filter(Boolean)){
+    assert.equal(result.blocked,true);
+    for(const k of ['eligible','nativeVerified','rollbackVerified','deploymentEnabled'])assert.equal(result[k],false);
+   }
+   const alt=review.correction;
+   if(!alt){
+    if(source.startsWith('apm aaa ldap ')){
+     assert.match(review.action,/temporary LDAP/);
+     tally.ldap++;
+    }else{
+     assert.match(source,/^security firewall /);
+     assert.match(review.action,/discarded transaction/);
+     tally.discarded++;
+    }
+    continue;
+   }
+   assert.equal(alt.kind,'LAB_ALTERNATIVE');
+   assert.ok(Object.isFrozen(alt));
+   assert.match(review.action,/may change service behavior/);
+   assert.equal(hash(alt.text),alt.sha256);
+   assert.notEqual(alt.text,source);
+   distinct.add(alt.sha256);
+   const q={...query,proposalSha256:alt.sha256};
+   const check=await forecast(q,await run(alt.text));
+   assert.equal(check.decision,'ACCEPTED');
+   assert.equal(check.match,true);
+   assert.equal(check.strict,alt.strict);
+   assert.equal(check.eligible,false);
+   if(check.strict==='REVIEW')assert.equal(check.blocked,true);
+   tally[alt.strict]++;
+  }
+ }
+ assert.deepEqual(tally,{REJECTED:362,WARNING:12,TEMPLATE:2,discarded:6,ldap:4,PASS:269,REVIEW:97});
+ assert.equal(distinct.size,104);
+});

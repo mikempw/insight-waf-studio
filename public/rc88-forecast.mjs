@@ -98,6 +98,11 @@ export async function forecast(query,tx){
   if(!record)return result('NO_MATCH',{...model,source:'MODEL_ONLY',otherFindings:otherFindings(input)});
   if(record.strict!==strict||record.rollback!==rollbackVerified||
      JSON.stringify(record.warnings)!==JSON.stringify(model.findings))return result('DISAGREEMENT');
+  if(latest&&strict==='REVIEW'&&record.native!=='ACCEPTED'){
+   const {rejectionReview}=await import('./rc88-rejection-review.mjs');
+   const review=rejectionReview(input);
+   if(review)model.review=review;
+  }
   if(record.template)return result('TEMPLATE_ONLY',{...model,source:'TEMPLATE'});
   const evidence={...model,source:'RECORDED_VE',decision:record.decision,codes:record.codes,earlierCodes:record.earlierCodes||[],match:record.exact};
   if(record.decision==='WARNING')return result('RECORDED_WARNING',evidence);
