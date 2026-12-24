@@ -69,3 +69,16 @@ test('the second attended pair matches all 95 declarations without adding servic
  assert.deepEqual(repeated.suites,suites);
  assert.deepEqual(repeated.suites.map(s=>s.count),[69,20,6]);
 });
+
+import candidate from './rc91-ve-merge.json' with {type:'json'};
+test('RC.91 paired merge receipt preserves the 95 earlier outcomes and both holds',()=>{
+ assert.ok(candidate.started>repeated.finished);
+ assert.ok(![published.evidence,repeated.evidence].includes(candidate.evidence));
+ const {recordedAt,batches,suites,...summary}=candidate;
+ assert.deepEqual(projectReviews88({...summary,reports:expectedReviews()},summary.finished),candidate);
+ assert.deepEqual(suites,repeated.suites);
+ assert.equal(batches,95);
+ assert.ok(summary.profiles.every(p=>p.reason==='SOFTWARE_UPDATE_STATUS_ONLY'));
+ assert.equal(summary.rollbackVerified,false);
+ assert.equal(summary.deploymentEnabled,false);
+});

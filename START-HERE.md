@@ -1,6 +1,6 @@
 # Insight BIG-IP Studio RC.91 · WSL lab
 
-[RC.91 release notes and handoff](HANDOFF-RC91.md) cover the connected and standalone builds. The appliance evidence is from RC.88. Live deployment remains disabled.
+[RC.91 release notes and handoff](HANDOFF-RC91.md) cover the connected and standalone builds. The [RC.91 MCPD rerun](test/rc91-ve-merge.json) matched the 95 RC.88 validation-only merges. Live deployment remains disabled.
 
 [Standalone journal recovery](RC88-LOCAL-RECOVERY.md) runs locally on Linux or WSL. Open **Qualification > Journal recovery** for instructions. [Enterprise approvals](RC88-ADMIN.md) use a separate optional service. Existing incident locks remain in force.
 

@@ -1,6 +1,6 @@
 # Insight BIG-IP Studio RC.91
 
-[RC.91 release notes and handoff](HANDOFF-RC91.md) cover the connected and standalone builds. The appliance evidence is from RC.88. Live deployment remains disabled.
+[RC.91 release notes and handoff](HANDOFF-RC91.md) cover the connected and standalone builds. The [RC.91 MCPD rerun](test/rc91-ve-merge.json) matched the 95 RC.88 validation-only merges. Live deployment remains disabled.
 
 [Connected deployment](RC88-LIVE-DEPLOYMENT.md) is the current development focus. The first scoped LTM pool protocol has synthetic tests. Live writes remain disabled pending independent qualification.
 
