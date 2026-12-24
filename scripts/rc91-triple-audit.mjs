@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import {readFileSync,existsSync} from 'node:fs';
 import {createHash} from 'node:crypto';
-import {comparePart,readObservation,predict,profiles} from './rc91-matrix.mjs';
+import {verifyTriplePlan,comparePart,readObservation,predict,profiles} from './rc91-matrix.mjs';
 import {selectCases} from '../test/ve-corpus.mjs';
 import {coverageParts} from '../test/rc91-triple-coverage.mjs';
 import {buildTriple} from '../public/rc91-triple-builder.mjs';
@@ -21,7 +21,7 @@ export async function tripleAudit(native=false){
  saved.results.unshift(JSON.parse(first).results[0]);
  const parts=['triples',...coverageParts];
  const current=await predict(parts,native);
- assert.deepEqual(current,saved);
+ verifyTriplePlan(current,saved);
  const results=Object.fromEntries(profiles.map(key=>[key,init()]));
  const seen=new Set(),bytes=new Set(),evidence=new Set();
  const pending=[],diagnostics=[],pins={},mismatches=[];

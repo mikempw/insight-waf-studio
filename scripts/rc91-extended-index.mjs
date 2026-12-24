@@ -4,7 +4,7 @@ import {readFileSync,writeFileSync} from 'node:fs';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {runInNewContext} from 'node:vm';
-import {readObservation,predict,comparePart,profiles} from './rc91-matrix.mjs';
+import {verifyTriplePlan,readObservation,predict,comparePart,profiles} from './rc91-matrix.mjs';
 import {coverageParts} from '../test/rc91-triple-coverage.mjs';
 import {selectCases} from '../test/ve-corpus.mjs';
 import {modeledBaseline} from '../public/merge-generator.mjs';
@@ -36,7 +36,7 @@ export async function extendedIndex(native=false){
  const current=await predict(parts,native);
  const planText=read('test/rc91-triple-coverage-plan.json');
  assert.equal(hash(planText),'ee014b735fc6208ef56c62b2d9adbdb1caeb56c35f7e988616034b690d484c5d');
- assert.deepEqual({...current,results:current.results.filter(r=>coverageParts.includes(r.part))},JSON.parse(planText));
+ verifyTriplePlan({...current,results:current.results.filter(r=>coverageParts.includes(r.part))},JSON.parse(planText));
  for(const plan of current.results){
   const {part}=plan;
   const raw=read('test/rc91-ve-matrix-'+part+'.json');
@@ -50,7 +50,7 @@ export async function extendedIndex(native=false){
    assert.deepEqual(initial.disagreements,[]);
    const candidate=read('test/rc91-triples-candidate.json');
    assert.equal(hash(candidate),'862f2bb892830313d823e2699c587189a943548da14b275924f95e1fed8a4b47');
-   assert.deepEqual({...current,results:[plan]},JSON.parse(candidate));
+   verifyTriplePlan({...current,results:[plan]},JSON.parse(candidate));
   }
   const score=comparePart(plan,record);
   assert.deepEqual([score.disagreements,score.unknown,score.strictConflicts],[[],[],[]]);
