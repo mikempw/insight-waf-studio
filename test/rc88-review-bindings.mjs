@@ -20,7 +20,7 @@ const key=(modules,digest)=>[version,build,modules,digest].join('/');
 
 function verifier(){
  const worker={TextEncoder,TextDecoder,atob,postMessage:r=>worker.result=r};
- const bytes=readFileSync(new URL('../public/offline-worker.js',import.meta.url));
+ const bytes=readFileSync(new URL('./recorded-rc88/offline-worker.js',import.meta.url));
  assert.equal(hash(bytes),snapshot.engine);
  runInNewContext(bytes.toString(),worker);
  return async (base,change,undo)=>{

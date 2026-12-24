@@ -75,7 +75,7 @@ test('Rust and WASM agree on all 200 input and profile combinations before consu
  runInNewContext(workerBytes(),ctx);
  const dir=mkdtempSync(join(tmpdir(),'studio-rc88-pair-'));
  try{
-  const bin=readFileSync('offline/bin/linux-x86_64/bigip-offline');
+  const bin=readFileSync('offline/bin/rc88/bigip-offline');
   assert.equal(sha(bin),pair.engine);
   writeFileSync(join(dir,'offline'),bin,{mode:0o500});
   for(const [i,{modules}] of pair.profiles.entries()){

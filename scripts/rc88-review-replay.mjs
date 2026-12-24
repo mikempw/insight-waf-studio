@@ -18,7 +18,7 @@ import repeat from '../test/rc88-ve-repeat.json' with {type:'json'};
 
 const hash=x=>createHash('sha256').update(x).digest('hex');
 function replayWorker(engine){
- const bytes=readFileSync(new URL('../public/offline-worker.js',import.meta.url));
+ const bytes=readFileSync(new URL('../test/recorded-rc88/offline-worker.js',import.meta.url));
  assert.equal(hash(bytes),engine);
  const worker={TextEncoder,TextDecoder,atob,postMessage:r=>worker.result=r};
  runInNewContext(bytes.toString(),worker);

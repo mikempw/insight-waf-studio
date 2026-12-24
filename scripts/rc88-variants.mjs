@@ -16,7 +16,7 @@ import {checkRecorded} from './rc88-predict.mjs';
 const hash=x=>createHash('sha256').update(x).digest('hex');
 const stable=x=>JSON.stringify(x,null,2)+'\n';
 const stored='test/rc88-variant-forecasts.json';
-const engine=hash(readFileSync('offline/bin/linux-x86_64/bigip-offline'));
+const engine=hash(readFileSync('offline/bin/rc88/bigip-offline'));
 export async function predictVariants(followup=false){
  const part=followup?'followup':'variants';
  const full=await fullForecast(part);

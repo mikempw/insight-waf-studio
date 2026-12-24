@@ -8,7 +8,7 @@ import {parts,compare} from './rc88-native-evidence.mjs';
 import {fullForecast} from '../test/rc88-full-trial.mjs';
 
 const load=name=>JSON.parse(readFileSync('test/rc88-'+name+'.json'));
-const engine=createHash('sha256').update(readFileSync('offline/bin/linux-x86_64/bigip-offline')).digest('hex');
+const engine=createHash('sha256').update(readFileSync('offline/bin/rc88/bigip-offline')).digest('hex');
 export async function validate(count=parts.length){
  assert.ok(Number.isInteger(count)&&count>0&&count<=parts.length);
  const plan=load('native-forecast'),seen=new Set(),diagnostics=[];

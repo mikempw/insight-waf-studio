@@ -959,6 +959,28 @@ impl<'a> Batch<'a> {
             }
         }
         let mut r = checks::check(state, &changed, &removed, false, release);
+        // Both 17.5.1.6 VEs rejected even an isolated HTTPS monitor pair.
+        // Scope this to one parsed batch. A separately submitted inverse
+        // starts with a fresh journal and must still be checked normally.
+        if release == Some([17, 5, 1, 6]) {
+            let mut created = Set::new();
+            for u in &self.journal {
+                if !u.key.starts_with("ltm monitor https ") {
+                    continue;
+                }
+                let step = &self.trace[u.step - 1];
+                if step["action"] == "create" {
+                    created.insert(&u.key);
+                } else if step["action"] == "delete" && created.remove(&u.key) {
+                    r.issue(
+                        &u.key, self.source, step["line"].as_u64().unwrap_or_default() as usize,
+                        "HTTPS_MONITOR_BATCH_RECOVERY",
+                        "MCPD rejected creation and deletion of the same HTTPS monitor in one transaction (01020036:3). Verify removal separately against the resulting configuration.",
+                        true,
+                    );
+                }
+            }
+        }
         // The final graph loses create/delete pairs. On the qualified VE
         // a tagged VLAN pair failed even with no dependent objects.
         if release == Some([17, 5, 1, 6]) && self.source == "candidate" {
@@ -1359,5 +1381,35 @@ fn first_use_requires_recovery_beyond_default_values() {
             assert_eq!(r["change_report"]["decision"], "BLOCK");
             assert!(r["findings"][0]["message"].as_str().unwrap().contains("absent"));
         }
+    }
+}
+
+#[test]
+fn https_monitor_pair_is_checked_per_batch_in_both_directions() {
+    let base = "sys global-settings { hostname lab.example.invalid }";
+    let create = "create ltm monitor https /Common/qa_health defaults-from /Common/https interval 5 timeout 16";
+    let delete = "delete ltm monitor https /Common/qa_health";
+    let pair = format!("{create}; modify ltm monitor https /Common/qa_health interval 4; {delete}");
+    let code = "HTTPS_MONITOR_BATCH_RECOVERY";
+    for strict in [false, true] {
+        let run = |batch: &str, undo: Option<&str>| {
+            verify_config("transaction", base, batch, "", "17.5.1.6", 0, undo, strict)
+        };
+        let combined = run(&pair, None);
+        assert_eq!(combined["status"], "FAIL");
+        assert_eq!(combined["rollback_gate"]["verified"], false);
+        assert!(combined["findings"].as_array().unwrap().iter().any(|f| {
+            f["code"] == code && f["object"] == "ltm monitor https /Common/qa_health"
+        }));
+        let separate = run(create, Some(delete));
+        assert_eq!(separate["status"], "PASS");
+        assert_eq!(separate["rollback_gate"]["verified"], true);
+        let invalid = format!("{delete}; {create}; {delete}");
+        let reverse = run(create, Some(&invalid));
+        assert_eq!(reverse["status"], "FAIL");
+        assert_eq!(reverse["rollback_gate"]["verified"], false);
+        assert!(reverse["findings"].as_array().unwrap().iter().any(|f| {
+            f["code"] == code && f["phase"] == "rollback"
+        }));
     }
 }

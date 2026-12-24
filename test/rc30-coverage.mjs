@@ -28,7 +28,7 @@ export function replayBase(id){
   ['afm','gtm','lc','apm','asm','avr','cgnat','dos','fps','pem','urldb','swg','ltm'].filter(m=>modules.includes(m)).map(m=>'sys provision '+m+' { level nominal }\n').join('');
 }
 export async function refresh(db,onReview,onFixture){
- const worker=read('../public/offline-worker.js');
+ const worker=read('../test/recorded-rc88/offline-worker.js');
  const ctx={TextEncoder,TextDecoder,atob,postMessage:r=>ctx.result=r};
  runInNewContext(worker,ctx);
  const engine=hash(worker);

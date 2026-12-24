@@ -19,7 +19,7 @@ const load=path=>{
 };
 const previous=load('test/rc88-full-report.json');
 assert.equal(hash(canonical(previous)),'74e8ad468df22c8168c1a2ebf4321c0a5716570a6e6eef3807cfde686210854e');
-const engine=hash(readFileSync('offline/bin/linux-x86_64/bigip-offline'));
+const engine=hash(readFileSync('offline/bin/rc88/bigip-offline'));
 assert.equal(engine,previous.engine);
 
 function validateParts(parts){

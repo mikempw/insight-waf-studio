@@ -15,7 +15,7 @@ import accepted from './ltm-corrected.json' with {type:'json'};
 
 const keys=['rc88-predict-asm','rc88-predict-apm'];
 const sha=bytes=>createHash('sha256').update(bytes).digest('hex');
-const binary=fileURLToPath(new URL('../offline/bin/linux-x86_64/bigip-offline',import.meta.url));
+const binary=fileURLToPath(new URL('../offline/bin/rc88/bigip-offline',import.meta.url));
 const codes=['01070333','0107176c','01070734','01071811','01070712','01070712'];
 
 export function expectedPredictions(){

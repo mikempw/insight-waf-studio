@@ -20,7 +20,7 @@ const plans=[
  [['resume72',resumeCases],['profiles81',profileCases]],
  [['checkpoint72',checkpointCases],['network82',networkCases82],['additions82',additionCases82]]
 ];
-const engine=hash(readFileSync('offline/bin/linux-x86_64/bigip-offline'));
+const engine=hash(readFileSync('offline/bin/rc88/bigip-offline'));
 const modules=['asm,ltm','apm,ltm'];
 function fixture(partition){
  const commands=[];

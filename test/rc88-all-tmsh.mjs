@@ -22,7 +22,7 @@ const digest=value=>hash(JSON.stringify(value));
 const isHash=x=>typeof x==='string'&&/^[a-f0-9]{64}$/.test(x);
 const engine='873d0801429a2b4c67d701a2c04ffe11d37905d93b11af099f69d6b9842cf4d7';
 const probe='8d97f2a49e12f928eaae5c5379817d9db7cbc958bd9ea8688e8de19dce3e63cc';
-const checkEngine=()=>assert.equal(hash(readFileSync('offline/bin/linux-x86_64/bigip-offline')),engine);
+const checkEngine=()=>assert.equal(hash(readFileSync('offline/bin/rc88/bigip-offline')),engine);
 const modules=['asm,ltm','apm,ltm'];
 const held={result:'OBSERVED',status:'HOLD',purpose:'ve-tmsh',version:'17.5.1.6',build:'0.0.25',engine,
  validationOnly:true,unchanged:true,quarantines:2,exclusiveWriterProven:false,serviceRecoveryVerified:false,

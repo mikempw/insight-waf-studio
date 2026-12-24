@@ -93,7 +93,7 @@ export function assessLocal({release,summary,policy,endpoint,policyDirectory,end
   ha.attempts>=ha.failedAttempts&&ha.failedAttempts>0);
  const validation=[];
  const receipts=new Map([
-  ['rc91ltm','rc91-ve-ltm'],['rc91merge','rc91-ve-merge'],['rc91priority','rc91-ve-priority'],
+  ['rc91reviews','rc91-ve-reviews'],['rc91ltm','rc91-ve-ltm'],['rc91merge','rc91-ve-merge'],['rc91priority','rc91-ve-priority'],
   ['rc88ve','rc88-ve-live'],['rc88veRepeat','rc88-ve-repeat'],
   ['rc88rollback','rc88-rollback-recheck'],['rc88access','rc88-access-live'],['rc88repeat','rc88-repeat']
  ]);

@@ -12,17 +12,20 @@ import {bindPrediction} from '../public/rc88-native.mjs';
 import {workerBytes} from '../test/rc88-cross-trial.mjs';
 const hash=x=>createHash('sha256').update(x).digest('hex');
 const profiles=['asm,ltm','apm,ltm'];
-const worker=readFileSync('public/rc88-native-worker.js','utf8').replaceAll('\r\n','\n');
+
 export const parts=[0,1,2,3,4,5,6,'variants','followup'];
 function browser(src){
  const ctx={TextEncoder,TextDecoder,atob,postMessage:r=>ctx.result=r};
  runInNewContext(src,ctx);
  return async data=>{ctx.result=null;await ctx.onmessage({data});return ctx.result};
 }
-export async function forecasts(native=false){
+export async function forecasts(native=false,current=false){
+ const source=current?'public':'test/recorded-rc88';
+ const worker=readFileSync(source+'/rc88-native-worker.js','utf8').replaceAll('\r\n','\n');
+ const strictWorker=current?readFileSync('public/offline-worker.js','utf8'):workerBytes();
  await prepareFull();
  const path=join(process.env.CARGO_TARGET_DIR??'offline/validation/target','release/studio-validation');
- const predict=browser(worker),verify=browser(workerBytes());
+ const predict=browser(worker),verify=browser(strictWorker);
  const results=[];
  for(const part of parts){
   const cases=selectCases('rc88-full-asm-'+part);
@@ -83,10 +86,16 @@ export function compare(predictions,live=false){
  return {tally,differences,unknown};
 }
 if(import.meta.main){
- const forecast=await forecasts(true);
+ const current=process.argv.includes('--current');
+ assert.ok(!current||!process.argv.includes('--freeze'));
+ const forecast=await forecasts(true,current);
  const file='test/rc88-native-forecast.json',text=JSON.stringify(forecast)+'\n';
  if(process.argv.includes('--freeze'))writeFileSync(file,text,{flag:'wx'});
- else if(!process.argv.includes('--inspect'))assert.ok(readFileSync(file,'utf8').trimEnd()===text.trimEnd());
+ else if(current){
+  const frozen=JSON.parse(readFileSync(file));
+  assert.notEqual(forecast.worker,frozen.worker);
+  assert.deepEqual(forecast.results,frozen.results);
+ }else if(!process.argv.includes('--inspect'))assert.ok(readFileSync(file,'utf8').trimEnd()===text.trimEnd());
  const r=compare(forecast,process.argv.includes('--live'));
  console.log(r.tally,r.differences.length,r.unknown.length,r.differences.slice(0,6),r.unknown.slice(0,15));
  assert.equal(r.differences.length,0);

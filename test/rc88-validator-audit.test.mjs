@@ -18,7 +18,7 @@ test('validator audit accounts for distinct VE inputs, control templates and exc
  assert.equal(audit.build,'0.0.25');
  assert.equal(audit.offline,true);
  for(const k of ['freshDeviceEvidence','nativeVerified','deploymentEnabled'])assert.equal(audit[k],false);
- assert.equal(audit.engine,hash(readFileSync(new URL('../offline/bin/linux-x86_64/bigip-offline',import.meta.url))));
+ assert.equal(audit.engine,hash(readFileSync(new URL('../offline/bin/rc88/bigip-offline',import.meta.url))));
  assert.equal(audit.worker,snapshot.engine);
  assert.equal(audit.engine,parity.engine);
  assert.equal(audit.worker,parity.worker);

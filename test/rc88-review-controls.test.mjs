@@ -14,7 +14,7 @@ import {replayBase} from './rc30-coverage.mjs';
 import originals from './rc87-inputs.json' with {type:'json'};
 
 const hash=text=>createHash('sha256').update(text).digest('hex');
-const bytes=readFileSync(new URL('../public/offline-worker.js',import.meta.url));
+const bytes=readFileSync(new URL('./recorded-rc88/offline-worker.js',import.meta.url));
 assert.equal(hash(bytes),snapshot.engine);
 const worker={TextEncoder,TextDecoder,atob,postMessage:r=>worker.result=r};
 runInNewContext(bytes.toString(),worker);

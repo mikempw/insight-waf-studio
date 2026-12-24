@@ -8,7 +8,7 @@ import {prepareFull,selectCases,recheck} from './ve-corpus.mjs';
 import {forecasts,workerBytes} from './rc88-cross-trial.mjs';
 
 const hash=x=>createHash('sha256').update(x).digest('hex');
-const engine=()=>hash(readFileSync('offline/bin/linux-x86_64/bigip-offline'));
+const engine=()=>hash(readFileSync('offline/bin/rc88/bigip-offline'));
 const key=(n,i)=>'rc88-full-'+(i?'apm':'asm')+'-'+n;
 export async function fullForecast(part){
  assert.ok(part==='variants'||part==='followup'||(Number.isInteger(part)&&part>=0&&part<=6));

@@ -72,7 +72,7 @@ export async function snapshot(){
    guidance.set(id,[...new Set(reasons.map(f=>[f.object,f.message,f.remediation].filter(Boolean).join(' \u00b7 ')))]);
   },(id,text)=>inputs.set(id,text));
   const worker={TextEncoder,TextDecoder,atob,postMessage:r=>worker.result=r};
-  runInNewContext(readFileSync(new URL('../public/offline-worker.js',import.meta.url),'utf8'),worker);
+  runInNewContext(readFileSync(new URL('./recorded-rc88/offline-worker.js',import.meta.url),'utf8'),worker);
   for(const [id,change] of recovery){
    const undo=teardown(change);
    recovery.set(id,false);

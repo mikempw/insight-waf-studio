@@ -46,12 +46,12 @@ python test/rc78-walkthrough.py
 python test/rc88-waf-offline-browser.py
 ~~~
 
-Windows and WSL reproduced the same SHA-256 for this RC.91 build with the HTTPS monitor guard. It is distributed as `Studio-Offline-RC91-ltm.mjs`. When using this filename, pass it to Node in place of `Studio-Offline-RC91.mjs`. The original release files retain their separate checksums.
+Windows and WSL reproduced the same SHA-256 for this RC.91 build with the Rust and WebAssembly monitor check. It is distributed as `Studio-Offline-RC91-engine.mjs`. When using this filename, pass it to Node in place of `Studio-Offline-RC91.mjs`. The original release files retain their separate checksums.
 
 In **Change verification** choose **Qualification** then **Show VE reviews**. Open one of the LTM service cases and expand **Check an alternative TMSH batch**. The local worker generates the inverse for the fixed example only. Customizing a name or address hides the sample result. The built-in HTTPS monitor option changes health check behavior. Confirm that its settings fit the service.
 
-Do not create and delete the same HTTPS monitor in one transaction. The Studio editor and trusted comparison service warn on this pattern. The underlying archived CLI and WebAssembly binary remain pinned for historical replay and can miss it when the net object graph is empty.
+Do not create and delete the same HTTPS monitor in one transaction. The Studio editor and trusted comparison service warn on this pattern. The rebuilt Rust CLI and browser verifier check forward and rollback transactions individually on TMOS 17.5.1.6. The archived binaries predate this check.
 
 ~~~text
-031770c1871e06a6d3fa92586a50f9b3a720c7fdb6b5c75f3239b0fa92506ac3
+88b29e4cf51905e43d8eee6fa87e1ba8dd13e54b06a5ff7331e2d7c4e5f24edd
 ~~~

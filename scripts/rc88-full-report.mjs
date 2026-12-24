@@ -11,7 +11,7 @@ import {lookupMcpd} from '../public/rc88-mcpd-index.mjs';
 import {pairedLookup} from '../public/rc88-paired.mjs';
 
 const hash=b=>createHash('sha256').update(b).digest('hex');
-const engine=hash(readFileSync('offline/bin/linux-x86_64/bigip-offline'));
+const engine=hash(readFileSync('offline/bin/rc88/bigip-offline'));
 const stable=x=>JSON.stringify(x,null,2)+'\n';
 const file=part=>'test/rc88-full-live-'+part+'.json';
 export async function inspectPart(part){

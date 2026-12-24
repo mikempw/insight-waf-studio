@@ -10,7 +10,7 @@ test('the paired MCPD observation covers the exact eleven example byte sequences
  const {started,finished}=live;
  assert.equal(new Date(finished).toISOString(),'2026-12-23T21:45:24.515Z');
  assert.equal(finished-started,117795);
- const engine=createHash('sha256').update(readFileSync('offline/bin/linux-x86_64/bigip-offline')).digest('hex');
+ const engine=createHash('sha256').update(readFileSync('offline/bin/rc88/bigip-offline')).digest('hex');
  assert.deepEqual(live,{result:'OBSERVED',status:'HOLD',purpose:'ve-predictions',version:'17.5.1.6',
   build:'0.0.25',started,finished,engine,evidence:'36520f4c1e70d3f986144e9f000e0470fccf0ab3ef1016317045cac7228084cf',
   profiles:[{modules:'asm,ltm',reason:'SOFTWARE_UPDATE_STATUS_ONLY'},{modules:'apm,ltm',reason:'RAW_MATCH'}],

@@ -18,6 +18,7 @@ import {projectReviews88} from './rc88-evidence.mjs';
 import {restoredBytes} from './rc88-review-inverse.mjs';
 import {decision} from './rc88-ve-parity.mjs';
 import snapshot from '../public/qualification-data.mjs';
+const currentWorker='53cbb996abd7ece301ea146e92e27a7aabe4353fff734bdbf231a5945d99b398';
 
 const hash=s=>createHash('sha256').update(s).digest('hex');
 const version='17.5.1.6',build='0.0.25';
@@ -25,12 +26,12 @@ const renamed={prefix:'Shop-09',first:'203.0.113.81',second:'203.0.113.82',vip:'
 const supportsCli=process.platform==='linux'&&process.arch==='x64';
 function verifier(path){
  const worker=readFileSync(new URL('../public/offline-worker.js',import.meta.url),'utf8').replaceAll('\r\n','\n');
- assert.equal(hash(worker),snapshot.engine);
+ assert.equal(hash(worker),currentWorker);
  const ctx={TextEncoder,TextDecoder,atob,postMessage:r=>ctx.result=r};
  runInNewContext(worker,ctx);
  if(path){
   const bytes=readFileSync(new URL('../offline/bin/linux-x86_64/bigip-offline',import.meta.url));
-  assert.equal(hash(bytes),'873d0801429a2b4c67d701a2c04ffe11d37905d93b11af099f69d6b9842cf4d7');
+  assert.equal(hash(bytes),'767f45d25f533c1065f99e6509c076959bc23cfab71df2ea4881e0c1095273e0');
   writeFileSync(join(path,'verify'),bytes,{mode:0o500,flag:'wx'});
  }
  const cache=new Map();
@@ -116,7 +117,7 @@ async function audit(verify){
   results.push({index,task,modules,original:hash(original),correction:hash(corrected),
    sameProfileRepeat:modules===reports[0].provisioned.join(','),prefixes:counts[0]});
  }
- return {status:'HOLD',version,build,scope:'VE',worker:snapshot.engine,cliCompared:supportsCli,
+ return {status:'HOLD',version,build,scope:'VE',worker:currentWorker,cliCompared:supportsCli,
   historicalPairs:results.length,distinctAlternatives:new Set(results.map(r=>r.correction)).size,
   sameProfileRepeat:results.filter(r=>r.sameProfileRepeat).length,
   correctedPrefixes:results.reduce((n,r)=>n+r.prefixes,0),customizedPrefixes:results.reduce((n,r)=>n+r.prefixes,0),

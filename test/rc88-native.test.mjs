@@ -42,6 +42,12 @@ test('bind to the exact target and strict report without granting recovery',asyn
  }
 });
 
+test('RC.91 workers reproduce every RC.88 prediction on the same raw declarations',async()=>{
+ const active=await forecasts(false,true);
+ assert.equal(active.worker,'0af5db5d9f6b7829fa636e462cc62f6fbbdae1040ee97f52e22b410ba726a165');
+ assert.deepEqual(active.results,JSON.parse(readFileSync('test/rc88-native-forecast.json')).results);
+});
+
 test('all nine fresh paired groups match the forward assessments, preserving diagnostic changes',async()=>{
  const {validate}=await import('../scripts/rc88-native-live.mjs');
  const r=await validate();

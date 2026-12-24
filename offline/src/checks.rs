@@ -40,6 +40,10 @@ impl Results {
                     finding["f5_reference"] = json!({"message_id":"0107176c","source":"17.5.1.6 VE"});
                     finding["remediation"] = json!("Reuse the existing node for another pool or supply a distinct address in this route domain.");
                 }
+                "HTTPS_MONITOR_BATCH_RECOVERY" => {
+                    finding["f5_reference"] = json!({"message_id":"01020036","source":"17.5.1.6 VE"});
+                    finding["remediation"] = json!("Supply deletion as a separate rollback. Reuse an existing monitor only if its health settings match the service.");
+                }
                 "MONITOR_ZERO" => {
                     finding["remediation"] = json!("Review zero interval and timeout values before relying on monitor health. For the lab HTTPS monitor, interval 5 and timeout 16 passed merge validation. Test the resulting health transitions separately.")
                 }

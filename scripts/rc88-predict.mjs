@@ -15,7 +15,7 @@ const tool='bigip_lab_predictions_rc88',protocolVersion='2025-11-25';
 const check=ok=>{if(!ok)throw Error('Prediction comparison unconfirmed')};
 const sha=value=>createHash('sha256').update(value).digest('hex');
 const digest=value=>typeof value==='string'&&/^[0-9a-f]{64}$/.test(value);
-const engineDigest=()=>sha(readFileSync(new URL('../offline/bin/linux-x86_64/bigip-offline',import.meta.url)));
+const engineDigest=()=>sha(readFileSync(new URL('../offline/bin/rc88/bigip-offline',import.meta.url)));
 function compact(text){
  check(typeof text==='string'&&text.length<=32768);
  const data=JSON.parse(text);
