@@ -1,3 +1,4 @@
+import {coverageParts} from './rc91-triple-coverage.mjs';
 import reviews87 from './rc87-inputs.json' with {type:'json'};
 import {cases86} from './rc86-cases.mjs';
 import {mergeExamples} from '../public/merge-examples.mjs';
@@ -49,7 +50,7 @@ const dnsPins={
 };
 const usesApm=selection=>selection==='rc38-apm'||selection==='access'||selection==='apm-controls';
 const provisioned=key=>{
- if(/^rc88-full-apm-([0-6]|variants|followup|pairs|controls|stacks|constraints|transport|remedies|state|triples)$/.test(key)||key==='rc88-cross-apm'||key==='rc82-apm'||key==='rc87-apm'||key==='rc88-predict-apm')return ['apm','ltm'];
+ if(/^rc88-full-apm-([0-6]|variants|followup|pairs|controls|stacks|constraints|transport|remedies|state|triples|cover[1-6])$/.test(key)||key==='rc88-cross-apm'||key==='rc82-apm'||key==='rc87-apm'||key==='rc88-predict-apm')return ['apm','ltm'];
  if(key==='rc41-mixed')return ['apm','asm','ltm'];
  if(key==='rc41-link')return ['asm','lc','ltm'];
  if(needsAfm(key))return ['afm','asm','gtm','ltm'];
@@ -71,6 +72,7 @@ export function dnsFixtures(){
  return Object.keys(dnsPins).flatMap(selectCases);
 }
 
+import {coverageCases} from './rc91-triple-coverage.mjs';
 import {tripleCases} from './rc91-triples.mjs';
 import {stateCases} from './rc91-state-cases.mjs';
 import {remedyCases} from './rc91-remedies.mjs';
@@ -78,7 +80,7 @@ import {transportCases} from './rc91-transport.mjs';
 import {constraints} from './rc91-constraints.mjs';
 import {stacks} from './rc91-stacks.mjs';
 import {combinations} from './rc91-combinations.mjs';
-const fullKey=key=>typeof key==='string'&&/^rc88-full-(asm|apm)-([0-6]|variants|followup|pairs|controls|stacks|constraints|transport|remedies|state|triples)$/.test(key);
+const fullKey=key=>typeof key==='string'&&/^rc88-full-(asm|apm)-([0-6]|variants|followup|pairs|controls|stacks|constraints|transport|remedies|state|triples|cover[1-6])$/.test(key);
 let complete;
 export async function prepareFull(){
  if(complete)return;
@@ -120,6 +122,9 @@ function variants(followup){
 export function selectCases(ltm){
  if(fullKey(ltm)){
   if(!complete)throw Error('Missing full scope');
+  const batch=coverageParts.indexOf(ltm.split('-').at(-1));
+  if(batch>=0)return coverageCases(complete).slice(batch*254,(batch+1)*254)
+    .map((row,index)=>Object.freeze({...row,index}));
   if(ltm.endsWith('-triples'))return tripleCases(complete);
   if(ltm.endsWith('-state'))return stateCases(complete);
   if(ltm.endsWith('-remedies'))return remedyCases(complete);

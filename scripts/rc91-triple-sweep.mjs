@@ -7,59 +7,18 @@ import {spawnSync} from 'node:child_process';
 import {join} from 'node:path';
 import {runInNewContext} from 'node:vm';
 import {prepareFull,selectCases} from '../test/ve-corpus.mjs';
-import {combinations} from '../test/rc91-combinations.mjs';
+import {familyCases,plan} from '../test/rc91-triple-coverage.mjs';
 import {modeledBaseline} from '../public/merge-generator.mjs';
 import {bindForward} from '../public/rc88-native.mjs';
 import matrix from '../public/rc91-matrix-data.mjs';
 
 const hash=text=>createHash('sha256').update(text).digest('hex');
-const plan='41c7e93be12dae02e215a6d681d010a42dd2cc9dc382fd4bbd33e278cc29882f';
 const worker='cda229a77e3a646bea13654a1b275359ccce5d355dff5ba22974b6c0a4c7e63f';
-const families=[
- ['ltm',1123,1085],['asm',1078],['apm',1121,1052],['afm',1106,1104],
- ['gtm',1059,1061],['sslo',1122],['cgnat',1110,1109],['pem',1113],
- ['avr',1108,1100],['irules',1090,1091],['tls',1088,1089],['net',1086,1087],
- ['sys',1096],['cm',1093,1094],['auth',1095],['dos',1115],['fps',1114],
- ['url-db',1119,1120]
-];
-
 export async function sweepCases(){
  assert.equal(arguments.length,0);
  await prepareFull();
  const catalog=Array.from({length:7},(_,part)=>selectCases('rc88-full-asm-'+part)).flat();
- const compose=ids=>ids.map(i=>catalog[i].text).join('').replaceAll('/Common/qa_','/Common/rc91_');
- const references=[],controls=[];
- const pairs=combinations(catalog,'pairs');
- function add(group,fault,ids){
-  const change=compose(ids);
-  assert.ok(change.length<2048&&change.endsWith('\n')&&!/['"\r\0@]|password|credential|secret|admin-dn|\b(?:vcmp|ilx)\b/i.test(change));
-  const duplicate=ids.includes(1123)&&ids.includes(1091);
-  const label=group+(fault?' bad='+fault:'');
-  const row=Object.freeze({group,fault,duplicate,label,ids:Object.freeze(ids),change,sha256:hash(change)});
-  (fault?controls:references).push(row);
- }
- for(let i=0;i<families.length;i++)for(let j=i+1;j<families.length;j++){
-  const [a,first]=families[i],[b,second]=families[j];
-  assert.equal(pairs.find(r=>r.module===a+'+'+b)?.text,compose([first,second]));
-  for(let k=j+1;k<families.length;k++){
-   const triple=[families[i],families[j],families[k]];
-   const group=triple.map(([family])=>family).join('+');
-   const ids=triple.map(([,id])=>id);
-   add(group,null,ids);
-   // Exercise every available fault independently. When none exists the
-   // extra missing TLS parent is a separate control, never a fourth success.
-   let applied=0;
-   for(const [at,[family,,bad]] of triple.entries())if(bad){
-    add(group,family,ids.with(at,bad));
-    applied++;
-   }
-   if(!applied)add(group,'missing-tls',[...ids,1089]);
-  }
- }
- const rows=[...references,...controls];
- assert.equal(hash(JSON.stringify(rows.map(r=>[r.label,r.ids,r.sha256]))),plan);
- assert.equal(new Set(rows.map(r=>r.sha256)).size,rows.length);
- return Object.freeze(rows);
+ return familyCases(catalog);
 }
 
 function load(name,pin){
