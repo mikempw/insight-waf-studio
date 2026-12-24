@@ -62,3 +62,22 @@ test('second prefix comparison is advisory and keeps the original forecasts inta
     [base,change,modules,{...tx,network_objects:1}],[base,change,modules,{...tx,strict:false}]])
   assert.equal(await compareNames(...args),null);
 });
+
+test('second paired run confirms the name comparisons and accepts the repaired pool reference',async()=>{
+ const {compareVariants}=await import('../scripts/rc88-variants.mjs');
+ const second=JSON.parse(readFileSync('test/rc88-followup-live.json'));
+ const first=JSON.parse(readFileSync('test/rc88-variants-live.json'));
+ const repeat=JSON.parse(readFileSync('test/rc88-repeat-live-6.json'));
+ assert.ok(first.started>repeat.finished&&second.started>first.finished);
+ assert.equal(new Set([repeat,first,second].map(r=>r.evidence)).size,3);
+ const report=await compareVariants(second,true);
+ assert.deepEqual(report,{outcomes:{ACCEPTED:108,REJECTED:146,WARNING:2},abstentions:0,conflicts:[],diagnostics:[]});
+ for(const rows of second.reports){
+  assert.equal(rows[25][1],'MCPD_REJECTED');
+  assert.equal(rows[103][1],'ACCEPTED');
+  assert.ok(rows.slice(100).every(r=>r[1]==='ACCEPTED'));
+ }
+ const changed=structuredClone(second);
+ changed.reports[0][103]=[1,'MCPD_REJECTED','01020056'];
+ await assert.rejects(compareVariants(changed,true));
+});

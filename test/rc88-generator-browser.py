@@ -218,6 +218,16 @@ def exercise(browser, origin, width):
     expect(at('#vDownloadConf')).to_be_hidden()
     expect(at('#vState')).to_have_text('Change blocked')
 
+    config.click()
+    editor.fill(held.replace('/Common/qa_', '/Common/demo_'))
+    at('#vRun').click()
+    expect(items).to_contain_text('Similar lab example')
+    expect(items).to_contain_text('This proposal remains unverified')
+    expect(items).not_to_contain_text('Accepted by the lab VE')
+    expect(at('#vSaveUndo')).to_be_disabled()
+    expect(at('#vDownloadConf')).to_be_hidden()
+    expect(at('#vState')).to_have_text('Change blocked')
+
     allow_replace = True
     missing = generate('missing', 'qa')
     assert 'defaults-from /Common/qa_missing' in missing
