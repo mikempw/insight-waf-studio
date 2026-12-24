@@ -243,7 +243,12 @@ export function verification({$,work,api,secured,host,download}){
         const {mountFlow}=await import('./rc91-flow.mjs');
         if(!current()){mounted=false;return}
         panel.replaceChildren(title);
-        await mountFlow(panel,{draft,original:review.tx,current,
+        // Only recordedMerge's exact baseline, proposal and profile match
+        // can withhold a proposal here. Comparisons never replace that record.
+        const record=review.recordedMerge?.match===true?review.recordedMerge.record:null;
+        const recordedRejection=record?.exact===true&&record.modules===draft.profile&&
+          ['MCPD_REJECTED','INPUT_REJECTED','SYNTAX_REJECTED'].includes(record.native);
+        await mountFlow(panel,{draft,original:review.tx,current,recordedRejection,
           inspectFlow:flow=>inspect(1,draft.baseline,draft.proposal,draft.profile?'17.5.1.6':'',flow)});
       }catch{
         mounted=false;

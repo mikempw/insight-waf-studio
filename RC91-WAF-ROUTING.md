@@ -11,6 +11,8 @@ Open **Change verification**, select **Configuration merge**, and expand **Check
 | Disable WAF only for the shop | The shop rule disables WAF. Compare with a request outside the shop |
 | Inactive, conflicting or unsupported policy | Review the policy. The model withholds an enforcement decision |
 
+For an exact recorded rejection, the trace shows the baseline and withholds the proposed and rollback paths. Comparing an accepted example leaves that rejection in place.
+
 A candidate pool is a configured reference. The request could be blocked, redirected, rejected or otherwise handled before reaching it. Check the action, fallback and actual provisioning. A selected WAF policy can have blocking disabled. Its configured name cannot establish policy content, publication or whether it will stop a request. The WAF JSON draft stays separate.
 
 ## Reproduce a rejection

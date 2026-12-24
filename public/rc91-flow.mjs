@@ -204,7 +204,7 @@ function path(id,title,trace){
  return box;
 }
 
-export async function mountFlow(panel,{draft,original,current,inspectFlow}){
+export async function mountFlow(panel,{draft,original,current,inspectFlow,recordedRejection=false}){
  // Only a byte-identical, single-listener example can change the sample
  // endpoint. Never infer defaults from a customer's object naming scheme.
  let sample=null;
@@ -292,7 +292,17 @@ export async function mountFlow(panel,{draft,original,current,inspectFlow}){
    const f=tx.flow;
    const cards=el('div');
    cards.className='flowPaths';
-   cards.append(path('vFlowBefore','Before',f.before),path('vFlowAfter','Proposed',f.after));
+   cards.append(path('vFlowBefore','Before',f.before));
+   if(recordedRejection){
+    const blocked=el('section');
+    blocked.id='vFlowAfter';
+    blocked.append(el('strong','Proposed'),el('p','The lab VE rejected this exact proposal. Correct it and verify again before tracing a proposed path.'));
+    cards.append(blocked);
+    output.append(cards);
+    status.textContent=states.NOT_RUN;
+    return;
+   }
+   cards.append(path('vFlowAfter','Proposed',f.after));
    output.append(cards);
    if(f.after&&typeof f.rollback?.matches_modeled_path==='boolean'){
     output.append(el('p',f.rollback.matches_modeled_path?
