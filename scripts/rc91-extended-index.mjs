@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {runInNewContext} from 'node:vm';
 import {readObservation,predict,comparePart,profiles} from './rc91-matrix.mjs';
+import {coverageParts} from '../test/rc91-triple-coverage.mjs';
 import {selectCases} from '../test/ve-corpus.mjs';
 import {modeledBaseline} from '../public/merge-generator.mjs';
 import original from '../public/rc88-full-data.mjs';
@@ -16,7 +17,13 @@ const read=name=>readFileSync(name,'utf8').replaceAll('\r\n','\n');
 const path='public/rc91-extended-data.mjs';
 const pins={
  state:'90cec8052bab8a0a3b674dd696145270f7b8a122d3a3d3485ae76c09adb45dec',
- triples:'f3c2c5518a20513699a1dab59806a3496b45c56906b2070bb911bf62d59355c9'
+ triples:'f3c2c5518a20513699a1dab59806a3496b45c56906b2070bb911bf62d59355c9',
+ cover1:'7c4bb56de34849621aa0a07ddff5cb6803a2f2a675e9b81b6961808eec488a64',
+ cover2:'bafa87d270fcff45dd2161bdb66be37591038cb8ceb7f07e42820c235598715a',
+ cover3:'51f63525a9d9db0944a8a1d9ef8bc326dc582108a7511a80200868dfd71d0ec0',
+ cover4:'619c4effa4ea5b3a19b3905a9d4db9bcff75a4a46c8f36da5f66f598197e6c9d',
+ cover5:'04bf3107901ec2d2bc0df237dc4cc0aed23fc430e1621b99de846a099ac75bc9',
+ cover6:'291fee3131c9c942b77f713dbfe6211e374a8f40a90dde689842f7401a15c3ec'
 };
 export async function extendedIndex(native=false){
  const worker=read('public/offline-worker.js');
@@ -27,6 +34,9 @@ export async function extendedIndex(native=false){
  const times=[],lookup={},results=[],counts={};
  const parts=Object.keys(pins);
  const current=await predict(parts,native);
+ const planText=read('test/rc91-triple-coverage-plan.json');
+ assert.equal(hash(planText),'ee014b735fc6208ef56c62b2d9adbdb1caeb56c35f7e988616034b690d484c5d');
+ assert.deepEqual({...current,results:current.results.filter(r=>coverageParts.includes(r.part))},JSON.parse(planText));
  for(const plan of current.results){
   const {part}=plan;
   const raw=read('test/rc91-ve-matrix-'+part+'.json');
@@ -51,6 +61,14 @@ export async function extendedIndex(native=false){
    const entry=[time];
    for(const [j,modules] of profiles.entries()){
     const [,native,...codes]=record.reports[j][index];
+    if(coverageParts.includes(part)){
+     const peer=record.reports[1-j][index];
+     assert.equal(native==='ACCEPTED',index%2===0);
+     if(codes.join()!==peer.slice(2).join()){
+      assert.ok(change.includes('pool /Common/rc91_missing'));
+      assert.deepEqual([...codes,...peer.slice(2)].sort(),['01020036','01020056']);
+     }
+    }
     const base=modeledBaseline(modules);
     ctx.tx=null;
     await ctx.onmessage({data:{mode:1,strict:true,target:version,base,change,network:''}});
