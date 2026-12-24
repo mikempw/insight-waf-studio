@@ -57,9 +57,19 @@ The [in-app check](HANDOFF-RC91.md#one-click-studio-check) consumes the recorded
 
 At 14:55:17 UTC on 24 December 2026 the original controller completed [a fresh comparison](test/rc91-ve-baseline.json) using the attended, read-only MCP baseline tool. It took four paired observations on the ASM + LTM and APM + LTM VEs. Both consecutive results matched the state recorded in both local recovery drafts. The scoped baseline matched. Both full historical comparisons still differed in software update status. The license checks returned module listings only. The private samples, drafts and inventory stay on the original controller.
 
-The release report now includes the two RC.91 validation runs and tracks the baseline timestamp separately. The RC.88 and RC.91 series in this report contain 643 accepted batch executions including repeats, 18 expected rejection checks and zero proven committed restorations. Those totals exclude baseline inspections. A repeated batch contributes no new coverage. The 95 merge checks were run three times. The 73 offline recovery reviews remain open.
+Before the LTM follow-up, the RC.88 and RC.91 series contained 643 accepted batch executions including repeats, 18 expected rejection checks and zero proven committed restorations. Those totals exclude baseline inspections. A repeated batch contributes no new coverage. The 95 merge checks were run three times. The 73 offline recovery reviews remain open.
 
-The [published prerelease](https://github.com/mikempw/insight-waf-studio/releases/tag/v1.0.0-rc.91) retains its original tag and checksums. These follow-up changes affect the repository diagnostics and evidence only.
+The [published prerelease](https://github.com/mikempw/insight-waf-studio/releases/tag/v1.0.0-rc.91) retains its original tag and checksums. The downloads with `-ltm` in their names include the following Studio fix.
+
+## LTM follow-up completed at 15:24 UTC on 24 December 2026
+
+The [paired receipt](test/rc91-ve-ltm.json) records the same 79 validation-only tests on each VE. MCPD accepted 70 per VE, including all 29 original LTM forward batches. It accepted 27 of the 29 original combined change and cleanup batches. Neither VE retained a configuration change.
+
+For two originals and one corrected timing example, MCPD reported `01020036:3` for a missing HTTPS monitor. Each failed three ways per VE. The combined batch failed, detaching the pool first also failed, and a monitor-only create and delete pair reproduced the error. That isolates the transaction pattern without assuming an internal MCPD cause. Both VEs accepted service cleanup that retained the monitor. They also accepted the alternative using the existing `/Common/https` monitor and its service cleanup. Check its settings against the service requirements before reuse.
+
+Studio now flags this combination and offers a separate TMSH alternative for the 29 unedited LTM examples. The pinned native and WebAssembly engines alone can still miss this case. A matching final object graph cannot establish that MCPD will accept all intermediate operations. Testing a custom monitor removal after a separate commit still requires an appliance recovery trial.
+
+Across the tracked series the updated totals are **783 accepted executions, 36 expected rejections and zero proven committed restorations**. The additional 140 accepted executions and 18 rejections include controls and repeats. No recovery review was closed by a discard-only check.
 
 ## Production decision
 

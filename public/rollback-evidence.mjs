@@ -136,8 +136,29 @@ export function combinedAccessWarning(batch){
  }
  return false;
 }
+// A create/delete pair can disappear from the final graph. Both VE
+// profiles rejected this pair even in a monitor-only transaction.
+export const monitorRecoveryAdvice='Keep HTTPS monitor creation and deletion in separate transactions. Both TMOS 17.5.1.6 VEs rejected the combined example with MCPD 01020036. If the service needs a custom monitor, verify its removal against the resulting configuration. Reuse an existing monitor only if it meets the health check requirements.';
+export function combinedMonitorWarning(batch){
+ if(typeof batch!=='string')return false;
+ const created=new Set();
+ for(const raw of batch.split(/[;\n\r]/)){
+  const line=raw.trim().replace(/^tmsh\s+/,'');
+  if(/^(?:submit|delete)\s+\/?cli\s+transaction(?:\s|$)/.test(line)){created.clear();continue}
+  const match=/^(create|delete)\s+\/?ltm\s+monitor\s+https\s+(?:"([^"]+)"|([^\s{}]+))(?=\s|$)/.exec(line);
+  if(!match)continue;
+  const name=match[2]??match[3],key=name.startsWith('/')?name:'/Common/'+name;
+  if(match[1]==='create')created.add(key);
+  else if(created.has(key))return true;
+ }
+ return false;
+}
+
 export function combinedConstraint(tx){
  if(!generatedRecovery(tx)||!Array.isArray(tx.changes))return null;
+ const monitors=tx.changes.filter(c=>c.action==='create'&&c.object?.startsWith('ltm monitor https '));
+ if(monitors.length&&tx.target_version==='17.5.1.6')return {code:'HTTPS_MONITOR_BATCH_RECOVERY',
+  nativeCode:'01020036',objects:monitors.map(c=>c.object),combinedAllowed:false,message:monitorRecoveryAdvice};
  const profiles=tx.changes.filter(c=>c.action==='create'&&c.object?.startsWith('ltm profile client-ssl ')&&
    Array.isArray(c.fields)&&c.fields.includes('cert')&&c.fields.includes('key')&&!c.fields.includes('defaults-from'));
  if(profiles.length)return {code:'CLIENT_SSL_BATCH_RECOVERY',nativeCode:'01070295',objects:profiles.map(c=>c.object),

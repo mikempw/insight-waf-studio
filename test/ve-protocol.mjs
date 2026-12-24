@@ -13,6 +13,7 @@ import {qualify} from './ve-qualification.mjs';
 const [account,host,pins,confirm]=process.argv.slice(2);
 const observe='Observe fixed synthetic verify-merge outcomes on a standalone baseline.';
 const scopes=[
+ ['ltm-rc91','ltm_rc91','Validate and discard 29 fixed LTM changes and their combined cleanup on both original VEs.','ltm91'],
  ['full-rc88-followup','full_rc88_followup','Validate a second fixed prefix and 28 additional reference controls on both VEs.','full88','followup'],
  ['full-rc88-variants','full_rc88_variants','Validate 100 fixed renamed declarations on both VE profiles without applying them.','full88','variants'],
  ...Array.from({length:3},(_,n)=>['tmsh-rc88-'+n,'tmsh_rc88_'+n,'Validate and discard fixed transaction group '+(n+1)+' on both profiles.','tmsh88',n]),
@@ -161,6 +162,11 @@ async function probe(){
    return {result:'OBSERVED',purpose:'paired-baseline',licenseSignals,status:'HOLD',validationOnly:true,
     unchanged:true,quarantines:2,reentryAuthorized:false,deploymentEnabled:false,rollbackVerified:false,
     started:samples[0].started,finished:samples[1].finished,receipt:prospectiveReceipt(samples)};
+ }
+ if(operation==='ltm91'){
+   if(process.argv.length!==10||account!=='root')throw Error();
+   const {ltmTrial}=await import('./rc91-ltm-trial.mjs');
+   return ltmTrial(host,pins,process.argv.slice(6,9),process.argv[9],args);
  }
  if(operation==='tmsh88'){
    if(process.argv.length!==10||account!=='root')throw Error();

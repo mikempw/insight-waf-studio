@@ -4,7 +4,7 @@ import {execFile} from 'node:child_process';
 import {mkdtemp,writeFile,rm} from 'node:fs/promises';
 import {resolve} from 'node:path';
 import {randomUUID,createHash} from 'node:crypto';
-import {generatedRecovery} from './public/rollback-evidence.mjs';
+import {generatedRecovery,combinedConstraint,combinedMonitorWarning,monitorRecoveryAdvice} from './public/rollback-evidence.mjs';
 import {check} from './public/policy.mjs';
 const digest=s=>createHash('sha256').update(s).digest('hex');
 // Mirror Device::verify_payload's serde_json serialization of this flat,
@@ -72,6 +72,7 @@ export function trustedLab(env,valid,invoke=run){
       check(Object.keys(b).sort().join(',')==='change,confirm,id'&&b.confirm===host&&typeof b.change==='string'&&
         b.change.trim()&&Buffer.byteLength(b.change)<=32768,'Confirm the displayed lab IP and use a batch up to 32 KiB.');
       discard(owner);
+      check(!combinedMonitorWarning(b.change),monitorRecoveryAdvice);
       const dir=await mkdtemp('/tmp/studio-verify-');
       try{
         const base=dir+'/running.conf',batch=dir+'/batch.tmsh',profile=dir+'/profile.json';
@@ -80,6 +81,8 @@ export function trustedLab(env,valid,invoke=run){
         const local=await invoke(['transaction',base,batch,'--strict','--target',item.profile.target]);
         const bound=tx=>generatedRecovery(tx)&&tx.change_report?.sha256?.baseline===item.profile.ltm_sha256&&
           tx.change_report.sha256.proposal===digest(b.change)&&tx.change_report.sha256.rollback===digest(tx.generated_rollback.script);
+        const constraint=combinedConstraint(local);
+        check(!constraint,constraint?.message);
         check(bound(local)&&
           local.changes?.length>0&&['READY_FOR_REVIEW','REVIEW'].includes(local.change_report?.decision),
           'Verification blocked. Check strict coverage, risk and generated rollback.');

@@ -46,8 +46,12 @@ python test/rc78-walkthrough.py
 python test/rc88-waf-offline-browser.py
 ~~~
 
-Windows and WSL reproduced the same SHA-256 for this RC.91 package.
+Windows and WSL reproduced the same SHA-256 for this RC.91 build with the HTTPS monitor guard. It is distributed as `Studio-Offline-RC91-ltm.mjs`. When using this filename, pass it to Node in place of `Studio-Offline-RC91.mjs`. The original release files retain their separate checksums.
+
+In **Change verification** choose **Qualification** then **Show VE reviews**. Open one of the LTM service cases and expand **Check an alternative TMSH batch**. The local worker generates the inverse for the fixed example only. Customizing a name or address hides the sample result. The built-in HTTPS monitor option changes health check behavior. Confirm that its settings fit the service.
+
+Do not create and delete the same HTTPS monitor in one transaction. The Studio editor and trusted comparison service warn on this pattern. The underlying archived CLI and WebAssembly binary remain pinned for historical replay and can miss it when the net object graph is empty.
 
 ~~~text
-fb1ba035dc89c0c08596f737c896a9688be98e4507546ce817156956782fee89
+031770c1871e06a6d3fa92586a50f9b3a720c7fdb6b5c75f3239b0fa92506ac3
 ~~~

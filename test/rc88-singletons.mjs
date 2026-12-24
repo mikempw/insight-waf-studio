@@ -68,8 +68,12 @@ export function singletonResult(run,expected){
 }
 
 export function singletonTransport(args,binding){
+ check(binding.modules==='asm,ltm');
+ return pairedTransport(args,binding);
+}
+export function pairedTransport(args,binding){
  const {host,modules,snapshot:expected}=binding;
- check(isIPv4(host)&&modules==='asm,ltm'&&snapshot(expected)&&Array.isArray(args));
+ check(isIPv4(host)&&['asm,ltm','apm,ltm'].includes(modules)&&snapshot(expected)&&Array.isArray(args));
  const socket=args[1],pins=args[10];
  check(typeof socket==='string'&&/^\/[a-zA-Z0-9_.\/-]+$/.test(socket)&&typeof pins==='string'&&
   /^-oUserKnownHostsFile=\/[a-zA-Z0-9_.\/-]+$/.test(pins));

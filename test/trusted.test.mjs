@@ -145,3 +145,12 @@ test('contradictory rollback evidence blocks both local dispatch and the compari
    }
  }
 });
+
+test('the trusted route withholds a known combined HTTPS monitor rejection before transport',async()=>{
+ const {lab,calls}=mock();
+ const {id}=await lab.action('inspect',{},'a');
+ const commands='create ltm monitor https /Common/qa_health defaults-from /Common/https interval 5 timeout 16\ndelete ltm monitor https /Common/qa_health';
+ await assert.rejects(lab.action('compare',{id,change:commands,confirm},'a'),/01020036/);
+ assert.equal(calls.length,1);
+ await assert.rejects(lab.action('compare',{id,change,confirm},'a'),/Inspect the lab again/);
+});

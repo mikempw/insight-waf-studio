@@ -81,3 +81,29 @@ export function suggestServiceFix(text){
  }
  return null;
 }
+
+// Project only the fixed, unedited LTM examples. The monitor variant uses
+// the existing BIG-IP HTTPS monitor so rollback never deletes that object.
+export function ltmAlternative(index){
+ if(arguments.length!==1||!Number.isInteger(index)||index<0||index>=34||!templates.has(index))return null;
+ const fix=generateServiceFix(index);
+ const builtin=fix.task==='ltm/Pool monitor';
+ const lines=fix.corrected.trimEnd().split('\n');
+ if(builtin){
+  if(!lines[0].startsWith('ltm monitor https /Common/qa_health '))return null;
+  lines.shift();
+ }
+ if(lines.length!==4)return null;
+ const commands=lines.map(line=>{
+  const [,head,fields]=/^(ltm (?:node|virtual|pool) \/Common\/qa_[a-z]+) \{ (.*) \}$/.exec(line);
+  const body=fields.replace(/(^| )(members|profiles) \{/g,'$1$2 add {')
+   .replace(' persist {',' persist replace-all-with {')
+   .replace(/(qa_[ab]:8443) \{ address 192\.0\.2\.8[12] \}/g,'$1')
+   .replace(/(priority-group (?:5|10)) address 192\.0\.2\.8[12]/g,'$1')
+   .replace(/(\/Common\/(?:http|tcp)) \{ \}/g,'$1 { context all }')
+   .replace('monitor /Common/qa_health','monitor /Common/https');
+  return 'create '+head+' '+body;
+ });
+ return Object.freeze({builtin,change:commands.join('\n'),base:'sys global-settings { hostname lab.example.invalid }\n',
+  target:'17.5.1.6',deploymentEnabled:false});
+}
