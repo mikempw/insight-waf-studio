@@ -695,7 +695,7 @@ impl<'a> Batch<'a> {
             }
             if self.source == "rollback" && (crate::dns::supported(&kind, release) || matches!(kind.as_str(),
                 "apm profile access" | "apm policy access-policy" | "apm resource webtop"
-                | "asm policy" | "ltm policy" | "ltm rule" | "ltm pool" | "ltm profile http" | "security firewall policy" | "security firewall rule-list")) {
+                | "asm policy" | "ltm policy" | "ltm rule" | "ltm pool" | "ltm profile http" | "security firewall policy" | "security firewall rule-list" | "security firewall address-list")) {
                 self.cost += state.len();
                 if self.cost > 800_000 || crate::asm_recovery::still_referenced(&kind, name, state, release)
                     || crate::apm_recovery::still_referenced(&kind, name, state)
@@ -764,7 +764,9 @@ impl<'a> Batch<'a> {
             // Keep local errors even when a subsequent command overwrites the field.
             // Reference and listener checks require the whole proposed graph.
             let single = Db::from([(key.clone(), o)]);
-            let mut local = checks::check(&single, &Set::from([key.clone()]), &Set::new(), false, release);
+            let mut local = checks::check_with_firewall(
+                &single, &Set::from([key.clone()]), &Set::new(), false, release, state,
+            );
             if !matches!(
                 single[&key].kind.as_str(),
                 "ltm node" | "ltm pool" | "ltm virtual"

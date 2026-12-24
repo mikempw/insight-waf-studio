@@ -1,6 +1,7 @@
 use super::*;
 const COLUMNS: &[&str] = &[
     "source",
+    "source_port",
     "destination",
     "protocol",
     "port",
@@ -98,13 +99,11 @@ fn csv(text: &str) -> Result<Vec<Value>, Value> {
                     if v.is_empty() {
                         continue;
                     }
-                    obj[key] = if key == "port" {
+                    obj[key] = if key == "port" || key == "source_port" {
                         if !v.bytes().all(|c| c.is_ascii_digit()) {
-                            return Err(bad(line, "Expected a numeric destination port."));
+                            return Err(bad(line, "Expected a numeric port."));
                         }
-                        json!(v
-                            .parse::<u16>()
-                            .map_err(|_| bad(line, "Invalid destination port."))?)
+                        json!(v.parse::<u16>().map_err(|_| bad(line, "Invalid port."))?)
                     } else {
                         Value::String(v)
                     };
@@ -189,6 +188,8 @@ pub(in crate::flow) fn parse(raw: &str) -> Result<Suite, Value> {
                 if !matches!(
                     name.as_str(),
                     "POOL"
+                        | "AFM_DROP"
+                        | "AFM_REJECT"
                         | "REJECT"
                         | "NO_MATCH"
                         | "DISABLED"

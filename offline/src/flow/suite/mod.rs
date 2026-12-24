@@ -53,12 +53,16 @@ fn summary(t: &Value) -> Value {
     let preview=t["members"].as_array().into_iter().flatten().take(3).map(|m|
         json!({"address":m["address"],"port":m["port"],"admin_disabled":m["admin_disabled"]})
     ).collect::<Vec<_>>();
-    json!({
+    let mut report = json!({
         "virtual":t["virtual"],"pool":t["pool"],"outcome":t["outcome"],
         "rule":t["rule"],"policy":t["policy"],"member_count":t["member_count"],
         "member_preview":preview,"snat_type":t["snat"]["type"],"snat_pool":t["snat"]["pool"],
         "warnings":t["warnings"]
-    })
+    });
+    if let Some(firewall) = t.get("firewall") {
+        report["firewall"] = firewall.clone();
+    }
+    report
 }
 fn certain(t: &Value) -> bool {
     // A static lack of a target can be determined even though the single
@@ -198,10 +202,14 @@ pub(super) fn evaluate(
             .entry(&c.app)
             .or_default()
             .add(level, kind, !changes.is_empty(), pool_change, undo);
-        rows.push(json!({"id":c.id,"application":c.app,"status":level,"result":kind,"reason":reason,
+        let mut row = json!({"id":c.id,"application":c.app,"status":level,"result":kind,"reason":reason,
             "request":{"source":c.q.src,"destination":c.q.dst,"route_domain":c.q.rd,"port":c.q.port,"protocol":c.q.protocol,"vlan":c.q.vlan,"hostname":c.q.hostname,"path":c.q.uri.split('?').next(),"query_supplied":c.q.uri.contains('?')},
             "expected":c.expected,"before":summary(&a),"after":b.as_ref().map(summary),"changed_fields":changes,"pool_changed":pool_change,
-            "rollback":undo,"rollback_differences":rollback_diff,"restored":back}));
+            "rollback":undo,"rollback_differences":rollback_diff,"restored":back});
+        if let Some(port) = c.q.source_port {
+            row["request"]["source_port"] = json!(port);
+        }
+        rows.push(row);
     }
     let mut affected = 0;
     let mut apps = vec![];

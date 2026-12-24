@@ -79,17 +79,17 @@ pub(crate) fn check(
                     if let Some(name) = f.val() {
                         link(RULES, name, f.line);
                     }
+                    continue;
                 }
-                continue;
             }
-            let Some(src) = rule.get("source").and_then(Field::list) else {
-                continue;
-            };
-            let (source, repeated) = fields(src, obj.source);
-            if let Some(names) = source.get("address-lists").and_then(Field::list) {
-                if !repeated && names.iter().all(|t| t.group.is_none()) {
-                    for name in names {
-                        link(ADDRESSES, name.word, name.line);
+            for side in ["source", "destination"] {
+                let Some(filter) = rule.get(side).and_then(Field::list) else {continue};
+                let (attrs, repeated) = fields(filter, obj.source);
+                if let Some(names) = attrs.get("address-lists").and_then(Field::list) {
+                    if !repeated && names.iter().all(|t| t.group.is_none()) {
+                        for name in names {
+                            link(ADDRESSES, name.word, name.line);
+                        }
                     }
                 }
             }
