@@ -22,6 +22,7 @@ fn value<'a>(o: &Obj<'a>, k: &str) -> Option<&'a str> {
 
 #[derive(Default)]
 struct Capacity {
+    members: usize,
     addresses: usize,
     disabled: usize,
     unknown: usize,
@@ -101,6 +102,7 @@ fn capacity(db: &Db, p: &Obj) -> Capacity {
             continue;
         }
         if let Some(addr) = listeners::ip(resolved).filter(|(ip, _)| !ip.is_unspecified()) {
+            cap.members += 1;
             addresses.insert(addr);
         } else {
             cap.unknown += 1
@@ -108,6 +110,40 @@ fn capacity(db: &Db, p: &Obj) -> Capacity {
     }
     cap.addresses = addresses.len();
     cap
+}
+// A membership change in a priority pool can redirect all new connections
+// even if the number of distinct backend addresses is unchanged.
+fn minimum(pool: &Obj) -> u32 {
+    value(pool, "min-active-members")
+        .and_then(|s| s.parse().ok())
+        .unwrap_or(0)
+}
+fn priority_edit(old: &Obj, new: &Obj) -> bool {
+    if minimum(old) != minimum(new) {
+        return true;
+    }
+    if minimum(new) == 0 {
+        return false;
+    }
+    fn levels<'a>(pool: &Obj<'a>) -> Map<&'a str, u32> {
+        let members = pool
+            .fields
+            .get("members")
+            .and_then(Field::list)
+            .unwrap_or_default();
+        checks::pairs(members)
+            .map(|(member, body)| {
+                let (opts, _) = fields(body.unwrap_or_default(), pool.source);
+                let n = opts
+                    .get("priority-group")
+                    .and_then(Field::val)
+                    .and_then(|s| s.parse().ok())
+                    .unwrap_or(0);
+                (member.word, n)
+            })
+            .collect()
+    }
+    levels(old) != levels(new)
 }
 // Follow dependencies once, from the changed objects and their affected listeners.
 fn scoped_pools(m: &Value) -> Set<&str> {
@@ -142,11 +178,16 @@ pub(super) fn inspect(r: &mut Value, base: &Db, state: &Db) {
     let mut pools = vec![];
     let mut worst = (0, "", "");
     let mut count = 0;
+    let mut shortfall = false;
     for key in scoped_pools(m) {
         let Some(obj) = state.get(key) else { continue };
         count += 1;
         let a = base.get(key).map(|p| capacity(base, p));
         let b = capacity(state, obj);
+        // Count member endpoints, not unique IPs. Do not infer live health.
+        if b.disabled > 0 && b.members > 0 && b.unknown == 0 && minimum(obj) as usize > b.members {
+            shortfall = true;
+        }
         let old = a.as_ref().map_or(0, |p| p.addresses);
         let hit = match (b.addresses, b.unknown) {
             (0, 0) => (
@@ -184,6 +225,10 @@ pub(super) fn inspect(r: &mut Value, base: &Db, state: &Db) {
     pools.sort_by_key(|p| std::cmp::Reverse(number(&p["points"])));
     pools.truncate(100);
     factor(&mut factors, worst.1, worst.0, worst.2);
+    if shortfall {
+        factor(&mut factors, "PRIORITY_SHORTFALL", 40,
+            "A pool cannot reach its activation minimum even if all enabled members are healthy. Check disabled members and the configured minimum.");
+    }
     let mut changes = vec![];
     let mut total = 0;
     let mut routing = (0, "", "");
@@ -205,6 +250,14 @@ pub(super) fn inspect(r: &mut Value, base: &Db, state: &Db) {
      _=>(0,"","")
     }
             }
+        }
+        if k.starts_with("ltm pool ")
+            && base
+                .get(k)
+                .zip(state.get(k))
+                .is_some_and(|(old, new)| priority_edit(old, new))
+        {
+            hit = (20, "PRIORITY_EDIT", "The pool activation threshold or group membership changes. Compare eligible members before and after the change and test failover.");
         }
         if hit.0 == 0 && c["action"] == "delete" {
             hit = (
