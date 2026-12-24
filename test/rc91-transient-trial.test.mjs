@@ -87,6 +87,9 @@ fake(){
 }
 `+interactive+"\ninteractive_check 'create ltm node sample'";
  for(const [MESSAGE,expected] of [['','CLEAN'],['01020036:3: hidden text\\r\\n','REJECTED 01020036:3'],
+  ['Validation failed: 01020036:3: hidden','REJECTED 01020036:3'],
+  ['first 01020037:4: warning 01020036:3: mixed','INCONCLUSIVE'],
+  ['001020036:3: malformed','INCONCLUSIVE'],
   ['01020036:4: hidden warning','INCONCLUSIVE'],['unexpected','INCONCLUSIVE'],
   ['01020036:3: multiple 01020037:3: diagnostics','INCONCLUSIVE']]){
   const r=shell(simulated,{MESSAGE});

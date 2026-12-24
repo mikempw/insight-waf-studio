@@ -54,9 +54,11 @@ function validatedProbe(){
     [[ "$prompt" = *"[batch mode]$normal" ]] || exit 1
     if [[ "$prompt" != "[batch mode]$normal" ]]; then
       decision=INCONCLUSIVE
-      if [[ "$prompt" =~ ^[[:space:]]*(01[0-9a-fA-F]{6}:3):[[:space:]] ]]; then
-        local number=\${BASH_REMATCH[1]} prefix=\${BASH_REMATCH[0]}
-        if ! [[ "\${prompt#"$prefix"}" =~ [[:xdigit:]]{8}:[0-9]{1,2}: ]]; then
+      # TMOS may prepend a transaction failure banner. Accept only one
+      # standalone severity-3 MCPD code, never a warning or mixed response.
+      if [[ "$prompt" =~ (^|[[:space:]])(01[0-9a-fA-F]{6}:3):[[:space:]] ]]; then
+        local number=\${BASH_REMATCH[2]} other=\${prompt/"\${BASH_REMATCH[0]}"/}
+        if ! [[ "$other" =~ [[:xdigit:]]{8}:[0-9]{1,2}: ]]; then
           decision="REJECTED $number"
         fi
       fi
