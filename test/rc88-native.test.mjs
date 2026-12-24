@@ -1,0 +1,43 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {runInNewContext} from 'node:vm';
+import {forecasts,compare} from '../scripts/rc88-native-evidence.mjs';
+import {bindPrediction} from '../public/rc88-native.mjs';
+import {modeledBaseline} from '../public/merge-generator.mjs';
+
+test('native worker reproduces the frozen raw-input forecasts without archive lookups',async()=>{
+ const frozen=JSON.parse(readFileSync('test/rc88-native-forecast.json'));
+ const current=await forecasts();
+ assert.deepEqual(current,frozen);
+ const {tally,differences,unknown}=compare(current);
+ assert.deepEqual(differences,[]);
+ assert.deepEqual(unknown,[]);
+ assert.equal(tally['archive/REVIEW/REJECTION_RISK'],364);
+ assert.equal(tally['archive/REVIEW/WARNING_RISK'],12);
+ assert.equal(tally['archive/REVIEW/ACCEPTANCE_POSSIBLE'],511);
+ assert.equal(Object.values(tally).reduce((a,b)=>a+b,0),3162);
+});
+
+test('bind to the exact target and strict report without granting recovery',async()=>{
+ const ctx={TextEncoder,TextDecoder,atob,postMessage:v=>ctx.output=v};
+ const data={mode:1,strict:true,target:'17.5.1.6',network:'',base:modeledBaseline('asm,ltm'),
+   change:'ltm profile dns /Common/warehouse { defaults-from /Common/absent_parent }\n'};
+ runInNewContext(readFileSync('public/offline-worker.js','utf8'),ctx);
+ await ctx.onmessage({data});
+ const tx=structuredClone(ctx.output);
+ const native={...ctx,output:null,postMessage:v=>native.output=v};
+ runInNewContext(readFileSync('public/rc88-native-worker.js','utf8'),native);
+ await native.onmessage({data});
+ const candidate=structuredClone(native.output);
+ const result=bindPrediction(tx,candidate);
+ assert.equal(result.prediction,'REJECTION_RISK');
+ assert.ok(result.blocked&&!result.eligible&&!result.rollbackVerified&&!result.nativeVerified);
+ for(const patch of [{proposal:'a'.repeat(64)},{baseline:'b'.repeat(64)},{version:'21.1'},{build:'0.0.24'},
+   {deploymentEnabled:true},{nativeVerified:true},{eligible:true},{strict:'PASS'},{findings:[]},{result:{prediction:'PASS'}}])
+   assert.equal(bindPrediction(tx,{...candidate,...patch}),null);
+ for(const patch of [{target:'21.1'},{base:''},{change:''},{change:'x\0y'}]){
+  await native.onmessage({data:{...data,...patch}});
+  assert.equal(native.output,null);
+ }
+});

@@ -244,10 +244,12 @@ export function verification({$,work,api,secured,host,download}){
     status('vTx',tx);status('vWaf',waf);
     mark('vBack',rollback?'Verified':'Blocked',rollback?'good':'bad');
     mark('vRisk',constraint?'Separate rollback':tx?(decision==='READY_FOR_REVIEW'?'No block':decision||'Unknown'):'Policy only',decision==='BLOCK'?'bad':decision==='REVIEW'?'review':'');
-    if(r.preflight&&!r.recordedMerge?.match){
+    if(r.preflight){
       const {prediction,action}=r.preflight;
-      item(prediction==='REJECTION_RISK'?'Possible rejection':'Possible appliance warning',
-        action+'. This prediction uses the supplied configuration. Check the exact inputs on a sandbox.');
+      const titles={REJECTION_RISK:'Possible rejection',WARNING_RISK:'Possible appliance warning',
+        ACCEPTANCE_POSSIBLE:'Forward check only',UNKNOWN:'Incomplete coverage'};
+      item('Rust model · '+titles[prediction],action.replace(/[.]?$/,'.')+
+        ' This prediction cannot verify recovery or authorize deployment.');
     }
     if(r.recordedMerge){
       item('Recorded appliance result',r.recordedMerge.message);
@@ -343,13 +345,15 @@ export function verification({$,work,api,secured,host,download}){
         if(draft.doc&&!draft.doc.policy)throw Error('Open a JSON WAF policy or clear the XML draft.');
         if(new Blob([proposal]).size>33554432)throw Error('Keep the proposed configuration under 32 MiB.');
         const tx=await inspect(1,baseline,proposal,labProfile?'17.5.1.6':'');
-        const {preflight}=await import('./rc88-preflight.mjs');
-        const prediction=preflight(tx,proposal);
+        const {nativePrediction}=await import('./rc88-native.mjs');
+        const prediction=await nativePrediction(tx,baseline,proposal);
+        if(tx.status==='REVIEW'&&tx.target_version==='17.5.1.6'&&!prediction)
+          throw Error('Rust prediction unavailable or inconsistent. Keep the change blocked and repeat the check.');
         let evidence=null;
         if(labProfile){
           const {recordedMerge}=await import('./merge-generator.mjs');
           evidence=await recordedMerge(baseline,proposal,labProfile,'17.5.1.6',tx);
-          if(!prediction&&tx.status==='REVIEW'&&evidence?.comparison?.reason==='NO_MATCH'){
+          if(['ACCEPTANCE_POSSIBLE','UNKNOWN'].includes(prediction?.prediction)&&evidence?.comparison?.reason==='NO_MATCH'){
             const {compareNames}=await import('./rc88-name-comparison.mjs');
             evidence.nameComparison=await compareNames(baseline,proposal,labProfile,tx);
           }
