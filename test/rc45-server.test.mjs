@@ -35,8 +35,22 @@ async function launch(t,demo){
    return result;
  }
  session=(await post('session')).session;
- return post;
+ return Object.assign(post,{origin:'http://127.0.0.1:'+port});
 }
+
+test('only the two offline workers receive WebAssembly compilation permission and neither can connect',async t=>{
+ const {origin}=await launch(t,true);
+ for(const path of ['/offline-worker.js','/rc88-native-worker.js','/','/verification.mjs','/rc88-native.mjs']){
+  const response=await fetch(origin+path);
+  assert.equal(response.status,200);
+  await response.arrayBuffer();
+  const policy=response.headers.get('content-security-policy');
+  assert.ok(policy);
+  if(path.endsWith('-worker.js'))
+   assert.equal(policy,"default-src 'none'; script-src 'wasm-unsafe-eval'; connect-src 'none'");
+  else assert.doesNotMatch(policy,/unsafe-eval/);
+ }
+});
 
 for(const demo of [false,true])test('legacy writes stay blocked with admin flags and '+(demo?'simulated':'configured')+' inventory',async t=>{
  const post=await launch(t,demo);
