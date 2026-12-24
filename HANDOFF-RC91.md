@@ -16,9 +16,33 @@ node scripts/release-readiness.mjs --journal "$JOURNAL"
 
 The two diagnostics exit with code 1 for an inspected hold. The incident check belongs on the original controller. Never substitute an empty database. A test pass cannot release an incident.
 
-## Current connected build
+## Studio recovery plans
 
-The connected application at [port 8080](http://localhost:8080) runs e0dcf3a. Its previous b0ffa17 container and data volume were retained. The new container passed its Docker health check. The installed application and service files matched the source archive. Desktop and mobile Chrome passed generation, correction, downloads and five guided workflows.
+The connected application at [port 8080](http://localhost:8080) runs 553d150. Open **Release readiness** to see the local draft count and time. The installed Studio controller is the source for the pair. The browser receives counts and timestamps only. No new approval host was deployed.
+
+The local journal owner prepared two prospective recovery plans. Studio stores both in `~/.local/state/insight-studio/rc91-recovery-plans.json` under the original WSL account, outside the repository. Each draft identifies the target by digest, binds its incident scope, profile, disk slot and recorded baseline, and describes the priority change, restoration, probes and failure handling. Neither draft is an executable approval. The historical incidents and missing historical plans remain unchanged.
+
+Run this command from the repository as the original Studio journal owner on Linux or WSL.
+
+~~~sh
+node scripts/rc91-recovery-plans.mjs check
+~~~
+
+Exit 1 means Studio inspected the drafts and the pair remains on hold. Exit 2 means the check could not complete. For first-time preparation only, the following command requires a completed paired baseline directory from the attended Studio reader and the matching retained archive capture report. It refuses to overwrite existing drafts.
+
+~~~sh
+node scripts/rc91-recovery-plans.mjs prepare "$BASELINE_DIR" "$ARCHIVE_REPORT"
+~~~
+
+The local summary service needs the matching versions of scripts/disposition-check.mjs, lib/controller-summary.mjs, lib/rc91-recovery-plans.mjs and lib/rc88-saved-config.mjs. A missing or unreadable plan must never suppress the historical incident counts. The summary checks the manifest reference only. Use the full [disk verification procedure](RC88-VM-BACKUP.md) for encrypted stream readback. Recheck appliance state before any future trial.
+
+A new pinned comparison matched on both original VEs. Both license queries returned module headings only. Both full encrypted disk streams passed separate readback. No appliance write, restore or production activation was performed. The live production path still lacks independent authorization, exclusive writer proof and a qualified device transaction backend. A local journal lock covers only cooperating Studio processes.
+
+The connected Docker image passed health and file checks. Chrome confirmed both draft counts and both holds, plus the guided tasks on desktop and phone. The clean suite passed 1,187 tests with six privileged skips. The separate privileged run passed 16 tests including the six skips. Windows and WSL produced identical offline packages.
+
+## Earlier connected adapter build
+
+The preceding adapter build was e0dcf3a. Its previous b0ffa17 container and data volume were retained. The new container passed its Docker health check. The installed application and service files matched the source archive. Desktop and mobile Chrome passed generation, correction, downloads and five guided workflows.
 
 The [pool priority adapter](lib/pool-priority-adapter.mjs) supports the fixed QA pool member only. It binds the service to the exact change from 5 to 15 and its inverse to 5. The inspected member priority, full running digest and profile must agree. The WebAssembly test also models an intervening change to 7. Applying the old inverse in that case correctly fails rollback verification.
 

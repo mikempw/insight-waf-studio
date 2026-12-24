@@ -17,7 +17,7 @@ The result applies only to the recorded inputs on their respective profiles. It 
 
 ## Updated RC.91 adapter
 
-The updated connected build is `e0dcf3a1e5e6fb8f5fe0ebd1fe25e1d055365791`, Docker image `sha256:a059834d0025a4c09453d39093610d5bdbf0f92fef661d988166665194eadab3`. The private service now binds the fixed LTM pool priority action to an explicit adapter. Its tests used a simulated device channel. The [handoff](HANDOFF-RC91.md#current-connected-build) describes the test boundaries.
+The updated connected build is `e0dcf3a1e5e6fb8f5fe0ebd1fe25e1d055365791`, Docker image `sha256:a059834d0025a4c09453d39093610d5bdbf0f92fef661d988166665194eadab3`. The private service now binds the fixed LTM pool priority action to an explicit adapter. Its tests used a simulated device channel. The [handoff](HANDOFF-RC91.md#earlier-connected-adapter-build) describes the test boundaries.
 
 ## Paired MCPD checks completed at 13:50 UTC on 24 December 2026
 
@@ -31,6 +31,10 @@ The [sanitized receipt](test/rc91-ve-priority.json) records the original VE pair
 The service fixtures span IPv4 and IPv6 with HTTP and TLS. The inverse-only fixtures construct a member at priority 15 and validate restoration to 5 without relying on a previous forward change. The settings checks cover NTP, Analytics, URL database and SSLO. Both running configurations were unchanged. The diagnostic comparison still classified both historical differences as software update status only. Neither license query established more than an active modules heading.
 
 The existing attended MCP tools validated and discarded these batches. They did not dispatch live writes through the new service. No committed restoration, persistence after restart or traffic recovery was measured. The controller still needs independent authority and exclusive management access. Neither the previous license-invalid isolated guests nor the current observations qualify restoration.
+
+## Local recovery assessment
+
+Build `553d15027dea2cdfc2a78bf7c56225bdcd832027` runs in Docker image `sha256:cfa4ae623a15f7a9e6d46bf1cf3d708fc5ca6de8604b0dd58537234c479d9ad1`. Studio prepared [two prospective recovery drafts](HANDOFF-RC91.md#studio-recovery-plans) from the original local records, a new paired baseline and the existing archive manifest. Full encrypted stream readback succeeded for both VM disks. No guest restore or live rollback occurred during this assessment. The historical recovery evidence is still incomplete.
 
 ## Production decision
 
