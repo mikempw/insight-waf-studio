@@ -90,4 +90,5 @@ if(import.meta.main){
  const r=compare(forecast,process.argv.includes('--live'));
  console.log(r.tally,r.differences.length,r.unknown.length,r.differences.slice(0,6),r.unknown.slice(0,15));
  assert.equal(r.differences.length,0);
+ assert.equal(r.unknown.length,0);
 }
