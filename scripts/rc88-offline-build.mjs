@@ -38,6 +38,8 @@ const files=[
 'rollback-evidence.mjs',
 'change-wizard.mjs',
 'recorded-batches.mjs',
+'rc91-tmsh.mjs',
+'rc91-tmsh-data.mjs',
 'declaration-review.mjs',
 'verified-alternatives.mjs',
 'merge-examples.mjs',

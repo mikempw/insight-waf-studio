@@ -397,7 +397,7 @@
         <p id="vScope" hidden></p><h3>Configuration dry run</h3><p id="vInstructions">Paste a supported TMSH batch to check it in this browser. Add bigip.conf for device-specific rollback.</p>
         <p id="vInputError" class="bad" role="alert"></p>
         <label>Configuration file (optional for modeled commands)<input id="vFile" type="file"></label>
-        <div class="actions"><span id="vBaseline">No baseline selected</span><button id="vSample">Try example</button><button id="vRecorded">Try a lab-tested batch</button></div>
+        <div class="actions"><span id="vBaseline">No baseline selected</span><button id="vSample">Try example</button><button id="vRecorded">Try a lab-tested batch</button><button id="vLtmTrial">Try LTM validation</button></div>
         <div id="vSuggestion" hidden><label>Existing lab pool<select id="vPool"></select></label><button id="vPropose">Draft monitor test</button><p>Drafts a single change to the HTTP monitor. If that is already set, try TCP. Review the generated inverse before validation. Nothing is sent automatically.</p></div>
         <label id="vFormatLabel">Change format<select id="vFormat"><option value="tmsh">TMSH transaction</option><option value="merge">Configuration merge (.conf)</option></select></label>
         <div id="vMergeBox" hidden>
