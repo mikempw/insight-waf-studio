@@ -192,6 +192,8 @@ async function pairedRehearsal(original,inspect){
  const structure=await rehearseStructure({...original,tx:before},inspect);
  check(structure);
  if(structure.outcome==='MISSING_PRIOR'){
+  if(settingsRows.some(row=>row.prior===change))
+   return held('MISSING_PRIOR','This literal setting was accepted by both VEs. Read back the existing fields and confirm the original stanza before building an inverse. A proposed default cannot establish the prior value.');
   check(change.includes('sys provision sslo { level nominal }'));
   return held('FIRST_USE_BLOCKED','This example includes SSLO provisioning. Capture the current provisioning level and verify reversal before changing it. Removing the other objects would leave the provisioning change behind.');
  }

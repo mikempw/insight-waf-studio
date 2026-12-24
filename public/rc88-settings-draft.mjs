@@ -33,12 +33,28 @@ export const settingsRows=Object.freeze([
  return Object.freeze({id,modules,kind,name,change,prior,scope,version,build});
 }));
 const get=id=>settingsRows.find(s=>s.id===id);
+
+// Display the fixed RC.91 prior-discard observation separately from the
+// editable draft. Effective values are never a substitute for a prior stanza.
+function priorObservation(kind){
+ const shape={
+  ntp:'The original NTP stanza was empty. The effective server list was empty. The example used time.example.invalid.',
+  analytics:'The original analytics stanza was absent. The effective settings showed no off-box protocol or TCP addresses and port 0.',
+  schedule:'The original URL database schedule stanza was absent. The effective download schedule was enabled.',
+  sslo:'The original SSLO provisioning stanza was absent. The effective level was none.'
+ };
+ const check=kind==='sslo'?
+  'This check only read SSLO settings. Neither VE tested an SSLO provisioning change or inverse in this run.':
+  'MCPD accepted three validation-only transactions on each VE for this fixed example. The lab checked the forward change and inverse separately, then both together. All three transactions were discarded.';
+ return 'Both lab VEs (ASM + LTM and APM + LTM) reported the same prior values for this setting. '+shape[kind]+' '+check+
+  ' Nothing was committed. Restoration on a device remains unverified. This record does not cover your current configuration or edits.';
+}
 export function settingsGuide(id){
  const row=get(id);
  if(!row)return 'No reviewed setting for this case.';
  return 'Use a local excerpt from TMOS '+version+' build '+build+'. Include only the nominal sys provision stanzas for '+
   row.modules.split(',').join(', ')+', optionally sys global-settings with hostname, and the current setting. '+
-  'The text stays in this tab. Omitted fields cannot establish prior values. '+row.scope;
+  'The text stays in this tab. Omitted fields cannot establish prior values. Do not fill them from lab defaults. '+row.scope;
 }
 const hex=async text=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',
  new TextEncoder().encode(text))),v=>v.toString(16).padStart(2,'0')).join('');
@@ -179,6 +195,7 @@ export function settingsPanel(row,inspect=inspectLocal){
   box.append(el('p','This setting does not match a reviewed profile.'));
   return box;
  }
+ box.append(el('strong','Recorded VE checks · TMOS '+version+' build '+build),el('p',priorObservation(item.kind)));
  if(!item.prior){box.append(el('p',item.scope));return box}
  box.append(el('p',settingsGuide(item.id)));
  const input=el('textarea'),label=el('label','Current settings excerpt');

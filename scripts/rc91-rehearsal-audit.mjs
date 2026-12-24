@@ -17,7 +17,7 @@ import matrix from '../public/rc91-matrix-data.mjs';
 const hash=data=>createHash('sha256').update(data).digest('hex');
 const {version,build}=matrix;
 
-export async function rehearsalAudit(native=false){
+export async function rehearsalAudit(native=false,selected=parts){
  await prepareFull();
  const source=readFileSync('public/offline-worker.js','utf8').replaceAll('\r\n','\n');
  assert.equal(hash(source),matrix.activeStrictWorker);
@@ -52,7 +52,7 @@ export async function rehearsalAudit(native=false){
    assert.equal(hash(binary),'6c89961f22b887bd92f0a4008c02f8da8fc2f71d47e1c9b957f2d8ed3cc47571');
    writeFileSync(join(dir,'verify'),binary,{mode:0o500,flag:'wx'});
   }
-  for(const part of parts)for(const row of selectCases('rc88-full-asm-'+part))for(const modules of profiles){
+  for(const part of selected)for(const row of selectCases('rc88-full-asm-'+part))for(const modules of profiles){
    const change=row.text,base=modeledBaseline(modules);
    const ref=matrixLookup({version,build,modules,proposalSha256:hash(change),baselineSha256:hash(base)});
    assert.ok(ref);

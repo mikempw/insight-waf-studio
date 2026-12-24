@@ -102,6 +102,7 @@ export function verification({$,work,api,secured,host,download}){
     busy=value;
     $('vReviewDrafts').inert=value;
     $('vPairDrafts').inert=value;
+    $('vTripleDrafts').inert=value;
     $('vStackDrafts').inert=value;
     $('vRemedyDrafts').inert=value;
     for(const id of ['vInspect','vUseLab','vLabProfile','vExample','vTryExample','vTryFix','vGenerate','vKind','vPrefix','vFirst','vSecond','vVip','vFile','vBatch','vMergeFile','vMerge','vFormat','vSample','vRecorded','vLtmTrial','vRun','vClear','verifyClose','vReturn'])$(id).disabled=value;
@@ -203,6 +204,24 @@ export function verification({$,work,api,secured,host,download}){
       }finally{action.disabled=false}
     };
   }
+  function offerComponent(component,review,draft){
+    const token=generation;
+    item('Check a smaller change','If you only need the other component, you can omit the SSLO provisioning request from this lab draft. The original pair stays blocked.');
+    const box=$('vItems').lastElementChild,details=document.createElement('details');
+    const summary=document.createElement('summary'),code=document.createElement('pre'),button=document.createElement('button');
+    summary.textContent='Preview the draft without SSLO provisioning';
+    code.textContent=component.text;details.append(summary,code);
+    button.type='button';button.id='vCheckComponent';button.textContent='Check component only';
+    box.append(details,button);
+    const current=()=>!busy&&!reading&&token===generation&&report===review&&dialog.open&&
+      box.isConnected&&merging()&&$('vPendingMerge').hidden&&sameInputs(draft);
+    button.onclick=async()=>{
+      if(!current()||!confirm('Replace this lab draft and rerun offline checks without SSLO provisioning? The original pair stays blocked. No device will change.')||!current())return;
+      $('vMerge').value=component.text;
+      $('vMergeFile').value='';
+      await run(true);
+    };
+  }
   function offerRehearsal(){
     const box=document.createElement('div'),button=document.createElement('button'),message=document.createElement('p');
     button.type='button';button.textContent='Rehearse rollback offline';
@@ -286,7 +305,7 @@ export function verification({$,work,api,secured,host,download}){
       $('vItems').append(button);
     }
   }
-  function render(r,draft){
+  function render(r,draft,component=null){
     const {tx,waf,recovery}=r,decision=tx?.change_report?.decision;
     const merge=tx?.mode==='merge';
     const inverse=merge?mergeRecovery(tx):generatedRecovery(tx);
@@ -344,6 +363,8 @@ export function verification({$,work,api,secured,host,download}){
         item('Rollback still required','The VE accepted the declaration. Studio cannot prove that the inverse restores the original state. Keep this change on hold.');
       if(r.recordedMerge.comparison?.reason==='STRICT_REVIEW'&&r.recordedMerge.record?.recordedAt)
         offerRehearsal();
+      if(component?.accepted&&component.controlRejected&&component.pair===r.recordedMerge.record?.proposalSha256)
+        offerComponent(component,r,draft);
       if(r.recordedMerge.record?.codes.includes('01020056'))
         item('Missing pool','Include the referenced pool before the virtual server, or select one present in the original configuration.');
       if(!review&&r.recordedMerge.record?.codes.includes('01020036'))
@@ -409,7 +430,7 @@ export function verification({$,work,api,secured,host,download}){
       }
       return {waf,recovery};
   }
-  async function run(){
+  async function run(componentOnly=false){
     if(merging()){
       if(!$('vPendingMerge').hidden){
         pane('vConfig');mark('vState','Input needed','bad');
@@ -433,10 +454,17 @@ export function verification({$,work,api,secured,host,download}){
         const context=await mergeForecast(tx,baseline,proposal,labProfile);
         if(['REVIEW','PASS'].includes(tx.status)&&tx.target_version==='17.5.1.6'&&!prediction)
           throw Error('Rust prediction unavailable or inconsistent. Keep the change blocked and repeat the check.');
-        let evidence=null;
+        let evidence=null,component=null;
         if(labProfile){
           const {recordedMerge}=await import('./merge-generator.mjs');
           evidence=await recordedMerge(baseline,proposal,labProfile,'17.5.1.6',tx);
+          if(evidence?.match&&evidence.blocked&&evidence.comparison.reason==='STRICT_REVIEW'&&
+             tx.findings.some(f=>f.code==='FIRST_USE_RESIDUE')){
+            try{
+              const {componentFor}=await import('./rc91-component.mjs');
+              component=await componentFor(proposal);
+            }catch{/* The optional example cannot affect the original verdict. */}
+          }
           if(['ACCEPTANCE_POSSIBLE','UNKNOWN'].includes(prediction?.prediction)&&evidence?.comparison?.reason==='NO_MATCH'){
             const {compareNames}=await import('./rc88-name-comparison.mjs');
             evidence.nameComparison=await compareNames(baseline,proposal,labProfile,tx);
@@ -448,7 +476,8 @@ export function verification({$,work,api,secured,host,download}){
         if(token!==generation)return;
         if(!sameInputs(draft))throw Error('The inputs changed. Rerun verification.');
         report={tx,waf,recovery,device:null,sendable:false,preflight:prediction?.prediction==='MODELED_PASS'?null:prediction,recordedMerge:evidence,mergeForecast:context};
-        render(report,draft);pane('vReview');
+        if(componentOnly===true)item('Component only','These results cover the smaller draft on the same modeled baseline. SSLO provisioning was omitted. The original pair remains blocked.');
+        render(report,draft,component);pane('vReview');
       }catch(e){if(token===generation){mark('vState','Check inputs','bad');item('Verification stopped',e.message);pane('vReview')}}
       finally{lock(false)}
       return;
@@ -729,6 +758,7 @@ export function verification({$,work,api,secured,host,download}){
     const [{mountRemedies},{default:data}]=await Promise.all([import('./rc91-remedies.mjs'),import('./rc91-remedy-data.mjs')]);
     return mountRemedies.bind(null,data);
   },'comparison');
+  attachBuilder('Triple',async()=>(await import('./rc91-triple-builder.mjs')).mountTripleBuilder,'three-module');
   attachBuilder('Pair',async()=>(await import('./rc91-pair-builder.mjs')).mountPairBuilder,'two-module');
   attachBuilder('Stack',async()=>(await import('./rc91-service-builder.mjs')).mountServiceBuilder,'HTTPS service');
   $('vLabBaseline').ontoggle=async()=>{

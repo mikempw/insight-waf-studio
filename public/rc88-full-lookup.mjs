@@ -1,3 +1,4 @@
+import extended from './rc91-extended-data.mjs';
 import remedies from './rc91-remedy-data.mjs';
 import matrix from './rc91-matrix-data.mjs';
 import data from './rc88-full-data.mjs';
@@ -9,9 +10,11 @@ function lookupRecorded(query,current){
  const {version,build,worker,profiles,baselines}=data;
  const original=typeof query?.proposalSha256==='string'&&Object.hasOwn(data.lookup,query.proposalSha256);
  const supplement=current&&!original&&typeof query?.proposalSha256==='string'&&
-  !Object.hasOwn(matrix.lookup,query.proposalSha256)&&Object.hasOwn(remedies.lookup,query.proposalSha256);
- const source=original?data:supplement?remedies:matrix;
- if(supplement&&(!remedies.validationOnly||!remedies.unchanged||remedies.deploymentEnabled!==false))return null;
+  !Object.hasOwn(matrix.lookup,query.proposalSha256)&&
+  [remedies,extended].find(index=>Object.hasOwn(index.lookup,query.proposalSha256));
+ const source=original?data:supplement||matrix;
+ if(supplement&&(!source.validationOnly||!source.unchanged||source.deploymentEnabled!==false||
+   (source===extended&&source.activeStrictWorker!==matrix.activeStrictWorker)))return null;
  const {results,lookup}=source;
  if(source.version!==version||source.build!==build||source.worker!==worker||worker!==archive.engine||query?.version!==version||query.build!==build)return null;
  const {modules,proposalSha256,baselineSha256}=query;
