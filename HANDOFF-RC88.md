@@ -4,7 +4,7 @@
 
 [RC.88 offline review results](RC88-REVIEW-RECHECK.md) cover 887 paired observations, 73 recovery entries and 3,262 fresh validation-only checks.
 
-The local UI at [port 8080](http://localhost:8080) uses build 5380bdd. The copy-based upgrade retained the previous bc32489 installation. Desktop and mobile Chrome passed all five guided tasks on the installed build, including rejection of stale rollback downloads. Both original incident holds remain in force.
+The local UI at [port 8080](http://localhost:8080) uses build 6f54612. The copy-based upgrade retained the previous 5380bdd installation. Desktop and mobile Chrome verified the recovery and license warnings, generator, downloads and correction flow on the installed build. The local regression run passed 1,063 tests with six skips. The privileged suite passed 66. Both original incident holds remain in force.
 
 [Generate and check a configuration offline](RC88-OFFLINE.md) without an appliance export. See the paired MCPD results, the recorded acceptance and rejection audit, and what remains open for rollback.
 
@@ -12,9 +12,9 @@ Local branch `rc88-prospective-requalification` builds on [RC.87](HANDOFF-RC87.m
 
 ## Current qualification boundary on 24 December 2026
 
-The [fresh read-only comparison](test/rc88-native-baseline.json) recorded four matching observations from both VEs. Both historical differences were confined to pinned software-update status. No fresh observation survives as admission. Both encrypted VM archives were read back from the existing protected copies and matched the original local receipt. The guest operating systems have not been booted from those copies. The original journal still has two missing plans and zero dispositions. No independent management fence or controlled live rollback was demonstrated.
+The [fresh read-only comparison](test/rc88-native-baseline.json) recorded four matching observations from both VEs. Both historical differences were confined to pinned software-update status. No fresh observation survives as admission. Both encrypted VM archives were read back from the existing protected copies and matched the original local receipt. Both guests subsequently booted in isolation and MCPD loaded their configurations. Both reported invalid licenses despite a positive subsystem readiness flag. The originals separately returned active module headings. See the [attended recovery report](RC88-VM-BACKUP.md) for environment differences, evidence limits and cleanup. The original journal still has two missing plans and zero dispositions. No independent management fence or controlled live rollback was demonstrated.
 
-Resume the six-stage release sequence at appliance qualification. Verify isolated guest recovery and management exclusion before any controlled write. Evidence must show that committed rollback restores configuration and service on both VEs. Independent unseen configurations, complete application QA and release approval remain later stages. Keep production disabled.
+Resume the six-stage release sequence at appliance qualification. Before any controlled write, establish licensed recovery in a supported isolated environment and prove management exclusion. The local exercise used a temporary harness, not a deployment adapter. No reactivation was attempted. Evidence must show that committed rollback restores configuration and service on both VEs. Independent unseen configurations, complete application QA and release approval remain later stages. Keep production disabled.
 
 ## Earlier seven-step sandbox assessment
 
