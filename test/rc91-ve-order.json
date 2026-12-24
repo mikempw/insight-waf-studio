@@ -1,0 +1,231 @@
+{
+  "result": "OBSERVED",
+  "purpose": "order-discard",
+  "status": "HOLD",
+  "version": "17.5.1.6",
+  "build": "0.0.25",
+  "vectorDigest": "82bf31dd0c35f09be0682f1d6fcd28725bedfeac12c61c3c864da4d19a259d5e",
+  "perProfile": 20,
+  "validationOnly": true,
+  "unchanged": true,
+  "quarantines": 2,
+  "rollbackVerified": false,
+  "serviceRecoveryVerified": false,
+  "historicalRecoveryVerified": false,
+  "exclusiveWriterProven": false,
+  "reentryAuthorized": false,
+  "deploymentEnabled": false,
+  "profiles": [
+    "asm,ltm",
+    "apm,ltm"
+  ],
+  "started": 1798144653139,
+  "finished": 1798144847780,
+  "reports": [
+    [
+      [
+        "https-forward",
+        "ACCEPTED",
+        null
+      ],
+      [
+        "https-canonical",
+        "ACCEPTED",
+        null
+      ],
+      [
+        "https-node-first",
+        "ACCEPTED",
+        null
+      ],
+      [
+        "https-pool-first",
+        "ACCEPTED",
+        null
+      ],
+      [
+        "https-profile-first",
+        "ACCEPTED",
+        null
+      ],
+      [
+        "https-leave-node",
+        "ACCEPTED",
+        null
+      ],
+      [
+        "https-leave-pool",
+        "MCPD_REJECTED",
+        "01020036:3"
+      ],
+      [
+        "https-leave-profile",
+        "ACCEPTED",
+        null
+      ],
+      [
+        "https-referenced-pool",
+        "MCPD_REJECTED",
+        "01020036:3"
+      ],
+      [
+        "scoped-forward",
+        "ACCEPTED",
+        null
+      ],
+      [
+        "scoped-canonical",
+        "ACCEPTED",
+        null
+      ],
+      [
+        "scoped-node-first",
+        "ACCEPTED",
+        null
+      ],
+      [
+        "scoped-pool-first",
+        "ACCEPTED",
+        null
+      ],
+      [
+        "scoped-profile-first",
+        "ACCEPTED",
+        null
+      ],
+      [
+        "scoped-vlan-first",
+        "MCPD_REJECTED",
+        "01070623:3"
+      ],
+      [
+        "scoped-leave-node",
+        "ACCEPTED",
+        null
+      ],
+      [
+        "scoped-leave-pool",
+        "MCPD_REJECTED",
+        "01020036:3"
+      ],
+      [
+        "scoped-leave-profile",
+        "ACCEPTED",
+        null
+      ],
+      [
+        "scoped-leave-vlan",
+        "ACCEPTED",
+        null
+      ],
+      [
+        "scoped-referenced-pool",
+        "MCPD_REJECTED",
+        "01020036:3"
+      ]
+    ],
+    [
+      [
+        "https-forward",
+        "ACCEPTED",
+        null
+      ],
+      [
+        "https-canonical",
+        "ACCEPTED",
+        null
+      ],
+      [
+        "https-node-first",
+        "ACCEPTED",
+        null
+      ],
+      [
+        "https-pool-first",
+        "ACCEPTED",
+        null
+      ],
+      [
+        "https-profile-first",
+        "ACCEPTED",
+        null
+      ],
+      [
+        "https-leave-node",
+        "ACCEPTED",
+        null
+      ],
+      [
+        "https-leave-pool",
+        "MCPD_REJECTED",
+        "01020036:3"
+      ],
+      [
+        "https-leave-profile",
+        "ACCEPTED",
+        null
+      ],
+      [
+        "https-referenced-pool",
+        "MCPD_REJECTED",
+        "01020036:3"
+      ],
+      [
+        "scoped-forward",
+        "ACCEPTED",
+        null
+      ],
+      [
+        "scoped-canonical",
+        "ACCEPTED",
+        null
+      ],
+      [
+        "scoped-node-first",
+        "ACCEPTED",
+        null
+      ],
+      [
+        "scoped-pool-first",
+        "ACCEPTED",
+        null
+      ],
+      [
+        "scoped-profile-first",
+        "ACCEPTED",
+        null
+      ],
+      [
+        "scoped-vlan-first",
+        "MCPD_REJECTED",
+        "01070623:3"
+      ],
+      [
+        "scoped-leave-node",
+        "ACCEPTED",
+        null
+      ],
+      [
+        "scoped-leave-pool",
+        "MCPD_REJECTED",
+        "01020036:3"
+      ],
+      [
+        "scoped-leave-profile",
+        "ACCEPTED",
+        null
+      ],
+      [
+        "scoped-leave-vlan",
+        "ACCEPTED",
+        null
+      ],
+      [
+        "scoped-referenced-pool",
+        "MCPD_REJECTED",
+        "01020036:3"
+      ]
+    ]
+  ],
+  "evidence": "dd6b0fe273e9b553d134f68f0322e9d964e9d97c684d7f82a94fe13daa97a16d"
+}
