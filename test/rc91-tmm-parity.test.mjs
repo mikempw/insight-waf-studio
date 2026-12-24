@@ -116,3 +116,38 @@ test('restoring the synthetic flow alone cannot excuse a residual server VLAN',a
  assert.equal(r.manual_rollback.matches_baseline,false);
  assert.equal(r.rollback_gate.verified,false);
 });
+
+test('RC.30 source persistence and FastHTTP traces retain every observed origin as a candidate',async()=>{
+ const {fixture,pins}=await import('./rc30-live-ltm.mjs');
+ // The historical aggregate did not carry a proposal hash or individual
+ // client tuples. These are reconstructions with the archived commands,
+ // not evidence of a particular per-request routing decision.
+ const records=JSON.parse(read('test/rc30-ltm-traffic.json'));
+ assert.equal(audit.binding.completeBaselineAndChangeBindings,0);
+ for(const [trial,row] of Object.entries(records)){
+  const commands=fixture(row.mode);
+  assert.equal(pins[row.mode],sha(JSON.stringify([commands,dualUndo])));
+  assert.equal(row.proposalVerified,false);
+  const sample=row.samples[0];
+  const result=await replay({commands});
+  assert.equal(result.status,'PASS');
+  assert.equal(result.flow.after.outcome,'POOL');
+  assert.equal(result.flow.after.default_persistence,row.mode==='source'?'/Common/source_addr':null);
+  assert.equal(result.flow.after.fallback_persistence,null);
+  assert.equal(result.flow.after.persistence_record,undefined);
+  assert.deepEqual(eligible(result),origins);
+  const seen=new Set();
+  for(const replies of sample.sources){
+   const served=observed(replies);
+   if(row.mode==='source')assert.equal(served.length,1);
+   else assert.equal(served.length,2);
+   for(const name of served){
+    assert.ok(eligible(result).includes(name));
+    seen.add(name);
+   }
+  }
+  assert.equal(seen.size,trial==='sourceInitial'?1:2);
+  assert.equal(result.flow.rollback.matches_modeled_path,true);
+  assert.equal(result.manual_rollback.matches_baseline,true);
+ }
+});
