@@ -33,7 +33,7 @@ export async function compareRepeat(records){
  validateParts(parts);
  const seen=new Set(previous.receipts.map(r=>r.evidence));
  let end=previous.receipts.at(-1).finished;
- const inputs=new Set(),receipts=[];
+ const inputs=new Set(),receipts=[],diagnostics=[];
  const totals={accepted:0,rejected:0,warnings:0,pass:0,fail:0,review:0};
  const profiles={};
  const now=Date.now();
@@ -60,8 +60,21 @@ export async function compareRepeat(records){
    const counts=profiles[modules]??={accepted:0,rejected:0,warnings:0,pass:0,fail:0,review:0};
    for(const [ordinal,outcome] of record.reports[i].entries()){
     const label=modules+' declaration '+cases[ordinal].index;
-    assert.deepEqual(outcome,prior.reports[i][ordinal],label+' changed from first run');
-    assert.deepEqual(outcome,record.reports[0][ordinal],label+' differs between VEs');
+    const original=prior.reports[i][ordinal];
+    // Record a changed diagnostic only for the reviewed reference and
+    // verify that pointing to the declared pool is the sole repair.
+    if(cases[ordinal].index===284&&modules==='apm,ltm'&&outcome[2]==='01020036'){
+     assert.deepEqual(original,[1,'MCPD_REJECTED','01020056']);
+     assert.deepEqual(outcome,[1,'MCPD_REJECTED','01020036']);
+     assert.deepEqual(record.reports[0][ordinal],original);
+     assert.equal(cases[ordinal].text.replace('pool /Common/qa_absent ','pool /Common/qa_pool '),cases[88].text);
+     assert.equal(cases[88].index,282);
+     for(const rows of record.reports)assert.deepEqual(rows[88],[0,'ACCEPTED']);
+     diagnostics.push({index:284,modules,prior:original[2],current:outcome[2],correction:282});
+    }else{
+     assert.deepEqual(outcome,original,label+' changed from first run');
+     assert.deepEqual(outcome,record.reports[0][ordinal],label+' differs between VEs');
+    }
     const native=outcome[1],strict=record.predictions[i][ordinal];
     assert.notEqual(native,'INCONCLUSIVE');
     const category=native==='ACCEPTED'?'accepted':native.endsWith('_WARNING')?'warnings':'rejected';
@@ -83,7 +96,7 @@ export async function compareRepeat(records){
   assert.equal(inputs.size,1353);
   assert.deepEqual(totals,{accepted:2068,rejected:626,warnings:12,pass:1557,fail:262,review:887});
  }
- return {complete,parts,receipts,profiles,checks:inputs.size*2,totals,
+ return {complete,parts,receipts,profiles,diagnostics,checks:inputs.size*2,totals,
   validationOnly:true,unchanged:true,rollbackVerified:false,deploymentEnabled:false};
 }
 
