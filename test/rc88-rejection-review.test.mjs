@@ -3,10 +3,9 @@ import test from 'node:test';
 import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 import {runInNewContext} from 'node:vm';
-import {workerBytes} from './rc88-cross-trial.mjs';
 import {buildRejectionIndex} from '../scripts/rc88-rejection-index.mjs';
 import data from '../public/rc88-full-data.mjs';
-import {fullLookup} from '../public/rc88-full-lookup.mjs';
+import {fullLookup,matrixLookup} from '../public/rc88-full-lookup.mjs';
 import {rejectionReview} from '../public/rc88-rejection-review.mjs';
 import {modeledBaseline} from '../public/merge-generator.mjs';
 import {forecast} from '../public/rc88-forecast.mjs';
@@ -25,7 +24,8 @@ test('replay 364 rejected observations and 12 warnings, checking both VEs for ev
  const fixtures=new Map(),db=new DatabaseSync(':memory:');
  try{await refresh(db,null,(id,text)=>fixtures.set(id.split('/').at(-1),text))}finally{db.close()}
  const ctx={TextEncoder,TextDecoder,atob,postMessage:r=>ctx.tx=r};
- runInNewContext(workerBytes(),ctx);
+ runInNewContext(readFileSync('public/offline-worker.js','utf8'),ctx);
+ let promoted=0;
  const tally={REJECTED:0,WARNING:0,TEMPLATE:0,discarded:0,ldap:0,PASS:0,REVIEW:0};
  const distinct=new Set();
  for(const modules of data.profiles){
@@ -38,7 +38,8 @@ test('replay 364 rejected observations and 12 warnings, checking both VEs for ev
   for(const proposalSha256 of Object.keys(data.lookup)){
    const query={version:data.version,build:data.build,modules,proposalSha256,baselineSha256:hash(base)};
    const ref=fullLookup(query);
-   const input={...query,status:ref.strict,findings:ref.warnings};
+   const current=matrixLookup(query);
+   const input={...query,status:current.strict,findings:current.warnings};
    const review=rejectionReview(input);
    if(ref.strict!=='REVIEW'||ref.native==='ACCEPTED'){
     assert.equal(review,null);
@@ -48,7 +49,13 @@ test('replay 364 rejected observations and 12 warnings, checking both VEs for ev
    assert.equal(hash(source),proposalSha256);
    const model=await forecast(query,await run(source));
    assert.deepEqual(model.review,review);
-   assert.equal(model.strict,'REVIEW');
+   assert.equal(model.strict,current.strict);
+   if(current.strict==='FAIL'){
+    assert.equal(ref.native,'MCPD_REJECTED');
+    assert.ok(['0107003b','01070096'].includes(ref.codes[0]));
+    assert.equal(rejectionReview({...input,status:ref.strict,findings:ref.warnings}),null);
+    promoted++;
+   }
    assert.equal(model.blocked,true);
    assert.equal(model.match,review.kind==='REJECTED');
    assert.equal(review.kind,ref.decision);
@@ -95,4 +102,5 @@ test('replay 364 rejected observations and 12 warnings, checking both VEs for ev
  }
  assert.deepEqual(tally,{REJECTED:362,WARNING:12,TEMPLATE:2,discarded:6,ldap:4,PASS:269,REVIEW:97});
  assert.equal(distinct.size,104);
+ assert.equal(promoted,4);
 });

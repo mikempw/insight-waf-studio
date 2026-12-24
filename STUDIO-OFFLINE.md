@@ -4,7 +4,7 @@ This build is for local configuration preparation and review on a trusted workst
 
 ## RC.91 multi-module examples
 
-Use `Studio-Offline-RC91-transport.mjs` for the [paired transport checks](RC91-TRANSPORT.md). The multi-module source bundle has SHA-256 `2f32b33d5da0d16682a776dc393ee2ef4965c4b8002010c26890523eea019686`. In configuration dry run, choose **Configuration merge**. Use **Build a two-module example** to check two declarations together or **Build an HTTPS service with policies** to test references on one virtual server. A missing dependency variation demonstrates the failure and a corrected draft. Both use synthetic baselines. A modeled module selection cannot provision a device.
+Use `Studio-Offline-RC91-transport.mjs` for the [paired transport checks](RC91-TRANSPORT.md). The multi-module source bundle has SHA-256 `351b29fe3c41ef8a0ee347bf714202e99dead7d47880419d616f51f0a03cbbe6`. In configuration dry run, choose **Configuration merge**. Use **Build a two-module example** to check two declarations together or **Build an HTTPS service with policies** to test references on one virtual server. A missing dependency variation demonstrates the failure and a corrected draft. Both use synthetic baselines. A modeled module selection cannot provision a device.
 
 For a protocol mismatch, choose **Compare TCP and UDP**, then generate a UDP listener with a TCP profile. Use **Use TCP and verify offline** to compare the corrected version. This action changes the transport. Keep UDP if your service needs datagrams and choose compatible profiles instead.
 

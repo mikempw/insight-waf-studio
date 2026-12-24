@@ -1,12 +1,12 @@
 # Insight BIG-IP Studio RC.91
 
-[Download RC.91](https://github.com/mikempw/insight-waf-studio/releases/tag/v1.0.0-rc.91) for the offline editor or the local Docker evaluation. See the [paired validation report](RC91-MCPD-MATRIX.md) for the latest paired VE results and limits.
+[Download RC.91](https://github.com/mikempw/insight-waf-studio/releases/tag/v1.0.0-rc.91) for the offline editor or the local Docker evaluation. See the [paired validation report](RC91-TRANSPORT.md) for the latest paired VE results and limits.
 
-Use the `-matrix` downloads and `SHA256SUMS-matrix.txt` for the RC.91 apps and the Rust merge predictor. The `-engine` CLI remains available for the lower-level structural checks. The [73 recovery cases](RC91-RECOVERY-REVIEWS.md) list the remaining evidence needed for each original proposal.
+Use the `-transport` downloads and `SHA256SUMS-transport.txt` for both RC.91 apps, the Rust merge predictor and the strict verifier. The [73 recovery cases](RC91-RECOVERY-REVIEWS.md) list the remaining evidence needed for each original proposal.
 
 [RC.91 release notes and handoff](HANDOFF-RC91.md) cover the connected and standalone builds. The [RC.91 MCPD rerun](test/rc91-ve-reviews.json) matched the 95 RC.88 validation-only merges. Live deployment remains disabled.
 
-[Connected deployment](RC88-LIVE-DEPLOYMENT.md) is the current development focus. The first scoped LTM pool protocol has synthetic tests. Live writes remain disabled pending independent qualification.
+Current work focuses on offline prediction against paired VE observations. [Connected deployment](RC88-LIVE-DEPLOYMENT.md) has separate safety gates. The first scoped LTM pool protocol has synthetic tests. Live writes remain disabled pending independent qualification.
 
 [Studio Offline](STUDIO-OFFLINE.md) packages the editor and verifier in one Node.js 24 file. It runs on [port 8081](http://127.0.0.1:8081/) without device or controller APIs. The connected application retains its independent recovery holds.
 

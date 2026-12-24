@@ -1,7 +1,7 @@
 // Suggestions apply only to the exact historical lab inputs. Keep the strict
 // result, risk gate and undo requirement intact for the original and any edit.
 import data from './rc88-full-data.mjs';
-import {fullLookup} from './rc88-full-lookup.mjs';
+import {fullLookup,matrixLookup} from './rc88-full-lookup.mjs';
 import {links,alternatives} from './rc88-rejection-data.mjs';
 
 const held={blocked:true,eligible:false,rollbackVerified:false,nativeVerified:false,deploymentEnabled:false};
@@ -27,9 +27,13 @@ function paired(query){
 export function rejectionReview(input){
  try{
   const {version,build,modules,proposalSha256,baselineSha256,status,findings}=input;
-  if(status!=='REVIEW'||!Array.isArray(findings)||!Object.hasOwn(links,proposalSha256))return null;
+  if(!['FAIL','REVIEW'].includes(status)||!Array.isArray(findings)||!Object.hasOwn(links,proposalSha256))return null;
   const query={version,build,modules,proposalSha256,baselineSha256};
-  const row=paired(query);
+  const archived=paired(query);
+  if(archived?.strict!=='REVIEW')return null;
+  // Keep the paired remedy when the current model makes a historical
+  // review a strict failure. The current findings must still match exactly.
+  const row=matrixLookup(query);
   if(!row||row.strict!==status||!Object.hasOwn(titles,row.native)||
      row.warnings.length!==findings.length||row.warnings.some((c,i)=>findings[i]!==c))return null;
   const [reason,target]=links[proposalSha256];
