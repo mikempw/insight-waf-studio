@@ -1,3 +1,4 @@
+import {limits} from './rc91-limit-history.mjs';
 // Node 24 on Linux x86-64 (including WSL) checks the complete native result
 // against WASM. On other hosts still run the browser and archive assertions.
 import test from 'node:test';
@@ -20,9 +21,9 @@ const native=process.platform==='linux'&&process.arch==='x64';
 const binary=readFileSync(new URL('../offline/bin/linux-x86_64/bigip-offline',import.meta.url));
 const worker=readFileSync(new URL('../public/offline-worker.js',import.meta.url),'utf8').replaceAll('\r\n','\n');
 const profiles=[
- ['asm,ltm',[770,133,450],'f3c676970f2f00c1e91042fc491e273664eceea1e851faa5808aa3befd1d5a15',
+ ['asm,ltm',[770,139,444],'29e5fff853ef13297dff9fb9140ce31ab769c493170c7f091e40f165e32a41f8',
   'e4ebfa551ae5fab84a0b0cf9a115364b531be4eadf310571539de64c8b4688d9'],
- ['apm,ltm',[787,133,433],'a1c1e5a6c0db1508d96130d6900afb39f32e0455ed45775721f0f61b0a7e15b7',
+ ['apm,ltm',[787,139,427],'cc069bfd83d33863a7413c43a0ae1cd2bcf79502c7d1e0772d0442a859b7e88b',
   '9d516a16c4dae216e9dc9aa89b33fd2697714ef097d4dc657f57d252c7ab1f89']
 ];
 // These two declarations now fail under both modeled baselines. Only ASM has
@@ -102,9 +103,18 @@ test('both VE profiles replay all 1,353 unique declarations without passing any 
      compared++;
     }
     const row=known.get(digest);
-    const changeInRules=strengthened.get(digest);
+    const limit=limits.find(x=>x.digest===digest);
+    const changeInRules=limit||strengthened.get(digest);
     prior.push(changeInRules?'REVIEW':status);
-    if(changeInRules){
+    if(limit){
+     assert.deepEqual([status,report.decision,r.rollback_gate.verified],['FAIL','BLOCK',false],ref);
+     assert.deepEqual(r.findings.map(f=>[f.code,f.level,f.source]),[
+      [limit.failure,'FAIL','candidate'],...limit.reviews.map(k=>[k,'REVIEW','candidate']),['ROLLBACK_REQUIRED','FAIL','rollback']
+     ],ref);
+     if(profile==='asm,ltm'){
+      assert.deepEqual(row.slice(6,11),['INPUT_REJECTED','REVIEW',false,[...limit.prior,'ROLLBACK_REQUIRED'],[]],ref);
+     }else assert.equal(row,undefined,ref);
+    }else if(changeInRules){
      const [code,diagnostic,warnings]=changeInRules;
      assert.deepEqual([status,report.decision,r.rollback_gate.verified],['FAIL','BLOCK',false],ref);
      assert.deepEqual(r.findings.map(f=>[f.code,f.level,f.source]),[
@@ -137,7 +147,7 @@ test('both VE profiles replay all 1,353 unique declarations without passing any 
    assert.equal(hash(JSON.stringify(statuses)),pin);
    assert.equal(hash(JSON.stringify(prior)),priorPin);
   }
-  assert.deepEqual(tally,{acceptedPass:748,acceptedHeld:50,rejectedFail:129,rejectedHeld:142,
+  assert.deepEqual(tally,{acceptedPass:748,acceptedHeld:50,rejectedFail:135,rejectedHeld:136,
    falsePass:0,warnings:6,templates:3,noObservation:1628});
   assert.equal(compared,native?2706:0);
   t.diagnostic('Pinned historical outcomes per declaration and profile '+JSON.stringify(tally));

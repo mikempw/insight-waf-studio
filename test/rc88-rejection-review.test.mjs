@@ -1,3 +1,4 @@
+import {limits} from './rc91-limit-history.mjs';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {readFileSync} from 'node:fs';
@@ -51,8 +52,15 @@ test('replay 364 rejected observations and 12 warnings, checking both VEs for ev
    assert.deepEqual(model.review,review);
    assert.equal(model.strict,current.strict);
    if(current.strict==='FAIL'){
-    assert.equal(ref.native,'MCPD_REJECTED');
-    assert.ok(['0107003b','01070096'].includes(ref.codes[0]));
+    const limit=limits.find(x=>x.digest===proposalSha256);
+    if(limit){
+     assert.equal(ref.native,'INPUT_REJECTED');
+     assert.deepEqual(ref.codes,[]);
+     assert.deepEqual(current.warnings,[limit.failure,...limit.reviews,'ROLLBACK_REQUIRED']);
+    }else{
+     assert.equal(ref.native,'MCPD_REJECTED');
+     assert.ok(['0107003b','01070096'].includes(ref.codes[0]));
+    }
     assert.equal(rejectionReview({...input,status:ref.strict,findings:ref.warnings}),null);
     promoted++;
    }
@@ -102,5 +110,5 @@ test('replay 364 rejected observations and 12 warnings, checking both VEs for ev
  }
  assert.deepEqual(tally,{REJECTED:362,WARNING:12,TEMPLATE:2,discarded:6,ldap:4,PASS:269,REVIEW:97});
  assert.equal(distinct.size,104);
- assert.equal(promoted,4);
+ assert.equal(promoted,16);
 });

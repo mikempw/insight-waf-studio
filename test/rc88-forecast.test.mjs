@@ -1,3 +1,4 @@
+import {limits} from './rc91-limit-history.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
@@ -52,7 +53,17 @@ test('every VE record retains its outcome, rollback requirement, findings and se
   assert.equal(r.decision,decision,'row '+n+' '+r.reason);
   assert.equal(r.match,['ACCEPTED','REJECTED'].includes(decision));
   assert.equal(r.rollbackVerified,rollback);
-  if(changed.has(n)){
+  const limit=limits.find(x=>x.row===n);
+  if(limit){
+   assert.equal(q.proposalSha256,limit.digest);
+   assert.deepEqual([q.modules,template,native,strict,rollback,codes,findings],
+    ['asm,ltm',false,'INPUT_REJECTED','REVIEW',false,[],[...limit.prior,'ROLLBACK_REQUIRED']]);
+   const current=[limit.failure,...limit.reviews,'ROLLBACK_REQUIRED'];
+   assert.deepEqual(tx.findings.map(f=>f.code),current);
+   assert.deepEqual([tx.status,r.strict,r.findings,r.blocked,r.risk,r.reason],
+    ['FAIL','FAIL',current,true,'BLOCK','RECORDED_REJECTION']);
+   seen.add(n);
+  }else if(changed.has(n)){
    const [diagnostic,previous,prior,added]=changed.get(n);
    assert.deepEqual([q.modules,template,native,strict,rollback,codes,findings],
     ['asm,ltm',false,'MCPD_REJECTED',previous,false,[diagnostic],[...prior,'ROLLBACK_REQUIRED']]);
@@ -85,7 +96,7 @@ test('every VE record retains its outcome, rollback requirement, findings and se
   }
   counts[r.decision]=(counts[r.decision]??0)+1;
  }
- assert.deepEqual(seen,new Set(changed.keys()));
+ assert.deepEqual(seen,new Set([...changed.keys(),...limits.map(x=>x.row)]));
  assert.deepEqual(counts,{ACCEPTED:1063,REJECTED:336,UNKNOWN:5,WARNING:6});
  assert.deepEqual({blocked,review,risk},{blocked:421,review:70,risk:4});
 });

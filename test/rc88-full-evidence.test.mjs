@@ -1,3 +1,4 @@
+import {limits} from './rc91-limit-history.mjs';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {readFileSync} from 'node:fs';
@@ -56,7 +57,12 @@ test('replay every live declaration in the browser and verify the matching appli
   await archived.onmessage({data});
   assert.equal(archived.result.status,strict);
   await ctx.onmessage({data});
-  const expected=[524,566].includes(index)?'FAIL':strict;
+  const limit=limits.find(x=>x.index===index);
+  if(limit){
+   assert.deepEqual([sha256,native,strict,codes],[limit.digest,'INPUT_REJECTED','REVIEW',[]]);
+   assert.deepEqual(Array.from(ctx.result.findings,f=>f.code),[limit.failure,...limit.reviews,'ROLLBACK_REQUIRED']);
+  }
+  const expected=limit||[524,566].includes(index)?'FAIL':strict;
   assert.equal(ctx.result.status,expected);
   const result=await recordedMerge(base,change,modules,stored.version,ctx.result);
   if(index===284&&modules==='apm,ltm'){
