@@ -1,5 +1,7 @@
 # Insight BIG-IP Studio RC.88
 
+[Studio Offline](STUDIO-OFFLINE.md) packages the editor and verifier in one Node.js 24 file. It runs on [port 8081](http://127.0.0.1:8081/) without device or controller APIs. The connected application retains its independent recovery holds.
+
 [Native Rust validation and paired VE results](RC88-NATIVE.md) cover 3,162 fresh forward checks and 633 offline recovery checks.
 
 [RC.88 offline review results](RC88-REVIEW-RECHECK.md) cover 887 paired observations, 73 recovery entries and 3,262 fresh validation-only checks.
