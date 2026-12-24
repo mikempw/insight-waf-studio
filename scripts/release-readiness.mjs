@@ -12,6 +12,8 @@ import {DatabaseSync} from 'node:sqlite';
 // Pin the historical inputs to the reviewed tree. These checks catch changed
 // fixtures, but do not authenticate an observer or replace independent review.
 const snapshots = {
+  'test/rc91-ve-merge.json': '5fb7177e3bd758b86d0f763c83f32463d08557a5731f0b54625e0d1c45009a6b',
+  'test/rc91-ve-priority.json': 'f001a47d384cacb6b8b54be262c62b3f4c39964b7acbff794494b222951e1131',
   'test/rc88-rollback-recheck.json': '7282ecb1690170c54cb6ff9befbea86e5ca9978e48395ec6595ded8259c730a7',
   'test/rc88-ve-parity.json': '301c91d0ebeb1415bbdce681dd6d11bcb876a9cb24d94ae58ea9c1c56ae7214f',
   'test/rc88-ve-repeat.json': '742c6dc4b08073550e1e883286f8c2f2fe0ece7023e3e29a23ea3e26460e12e0',
@@ -84,7 +86,14 @@ for (const [source,sha256] of Object.entries(snapshots)) {
   try {
     const raw=readFileSync(new URL('../'+source,import.meta.url),'utf8').replaceAll('\r\n','\n');
     if (createHash('sha256').update(raw).digest('hex')!==sha256) throw Error();
-    if(source==='test/rc88-baseline-repeat.json'){
+    if(source==='test/rc91-ve-merge.json'){
+      report.historical.rc91merge=JSON.parse(raw);
+    }else if(source==='test/rc91-ve-priority.json'){
+      const {pair,settings,...summary}=JSON.parse(raw);
+      // Do not expose the inventory listings in a release report.
+      const {listings,...platform}=settings;
+      report.historical.rc91priority={...summary,pair,platform};
+    }else if(source==='test/rc88-baseline-repeat.json'){
       report.historical.rc88baselineRepeat=JSON.parse(raw);
     }else if(source==='test/rc88-ve-repeat.json'){
       report.historical.rc88veRepeat=JSON.parse(raw);
@@ -103,7 +112,7 @@ for (const [source,sha256] of Object.entries(snapshots)) {
     }else if(source==='test/rc88-live.json'||source==='test/rc88-rollback-recheck.json'){
       const {pair,settings,...summary}=JSON.parse(raw);
       report.historical[source==='test/rc88-live.json'?'rc88':'rc88rollback']={...summary,profiles:pair.profiles,serviceBatches:pair.batches,
-       platformBatches:settings.report.accepted.length};
+       platformBatches:settings.report.accepted.length,serviceSuites:pair.suites,platformReport:settings.report};
     }else if(source==='test/rc87-live.json'){
       const {checks,firstRun,...summary}=JSON.parse(raw);
       report.historical.rc87=summary;
