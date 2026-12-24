@@ -1,5 +1,11 @@
 # Insight BIG-IP Studio RC.91 qualification record
 
+## Current paired validation
+
+Use the [RC.91 module matrix](RC91-MCPD-MATRIX.md) for the latest comparison and limitations. Both VEs tested 1,989 merges each. The corrected Rust and browser forecasts matched 3,978 outcome classes. The `-matrix` assets include the forward validator and the browser safeguards. Live deployment remains disabled.
+
+## Earlier checks
+
 **Decision on 24 December 2026 UTC — PASS for the 95 recorded validation-only merges and the separate 88 validation-only transactions. HOLD for production deployment.**
 
 | Item | Verified scope |

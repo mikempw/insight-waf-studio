@@ -1,25 +1,40 @@
+import matrix from './rc91-matrix-data.mjs';
 import data from './rc88-full-data.mjs';
 import archive from './rc88-mcpd-index.mjs';
 
 // Observations require the exact declaration, replay baseline, build and
 // profile. Never apply a result to a customer's different baseline.
-export function fullLookup(query){
- const {version,build,worker,profiles,baselines,times,results,lookup}=data;
- if(worker!==archive.engine||query?.version!==version||query.build!==build)return null;
+export function matrixLookup(query){
+ const {version,build,worker,profiles,baselines}=data;
+ const original=typeof query?.proposalSha256==='string'&&Object.hasOwn(data.lookup,query.proposalSha256);
+ const source=original?data:matrix;
+ const {results,lookup}=source;
+ if(source.version!==version||source.build!==build||source.worker!==worker||worker!==archive.engine||query?.version!==version||query.build!==build)return null;
  const {modules,proposalSha256,baselineSha256}=query;
  const profile=profiles.indexOf(modules);
- if(profile<0||baselines[profile]!==baselineSha256||typeof proposalSha256!=='string'||
+ if(profile<0||source.profiles[profile]!==modules||source.baselines[profile]!==baselineSha256||baselines[profile]!==baselineSha256||typeof proposalSha256!=='string'||
     !Object.hasOwn(lookup,proposalSha256))return null;
  const entry=lookup[proposalSha256];
  const [template,native,codes,strict,warnings,earlierCodes,conflict]=results[entry[1+profile]];
  const decision=template?'TEMPLATE':native==='ACCEPTED'?'ACCEPTED':native.endsWith('_REJECTED')?'REJECTED':
   native.endsWith('_WARNING')?'WARNING':'INCONCLUSIVE';
- const changed=data.changes?.find(([id,m])=>id===proposalSha256&&m===modules);
- const repeat=data.rechecked?.[entry[0]];
+ const changed=original&&data.changes?.find(([id,m])=>id===proposalSha256&&m===modules);
+ const repeat=original?data.rechecked?.[entry[0]]:null;
+ const update=original?matrix.changes[proposalSha256+'-'+profile]:null;
  return Object.freeze({version,build,modules,proposalSha256,baselineSha256,template,native,decision,
   strict,rollback:strict==='PASS',warnings:Object.freeze([...warnings]),codes:Object.freeze([...codes]),
   recheckedAt:repeat?new Date(repeat).toISOString():null,
   repeatCodes:Object.freeze(changed?[changed[2]]:[...codes]),correctionIndex:changed?.[3]??null,
-  earlierCodes:Object.freeze([...earlierCodes]),conflict,recordedAt:new Date(times[entry[0]]).toISOString(),
+  earlierCodes:Object.freeze([...earlierCodes]),conflict,latestCheck:original?Object.freeze({at:new Date(matrix.times[entry[0]]).toISOString(),
+   codes:Object.freeze(update?[update[0]]:[...codes]),correctionIndex:update?.[1]??null}):null,
+  recordedAt:new Date(source.times[entry[0]]).toISOString(),
   exact:!conflict&&['ACCEPTED','REJECTED'].includes(decision),eligible:false,engine:worker});
+}
+
+// Reproducing the RC.88 blind prefix forecast requires the archive as it
+// existed before these renamed declarations were tested. Historical reports
+// and name comparisons keep using this restricted view.
+export function fullLookup(query){
+ return typeof query?.proposalSha256==='string'&&Object.hasOwn(data.lookup,query.proposalSha256)?
+   matrixLookup(query):null;
 }

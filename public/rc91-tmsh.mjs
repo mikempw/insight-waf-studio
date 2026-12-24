@@ -26,22 +26,219 @@ export function serviceDraft(text){
   batch.some(line=>line.startsWith('create ltm pool '))&&batch.some(line=>line.startsWith('create ltm virtual '));
 }
 const risks=new Set(['POOL_PRIORITY_CAPACITY','MONITOR_ZERO','MONITOR_TIMING','RATE_MASK_SCOPE']);
+const command=/^(create|modify|delete) ((ltm (?:monitor https|pool|node|virtual|profile (?:client|server)-ssl)|net (?:vlan|self|route-domain|route)) \/Common\/[\w.-]+)(?: ([a-zA-Z0-9._:/{} -]{1,1024}))?$/;
+function commands(text){
+ if(typeof text!=='string'||!text||text.length>32768)return null;
+ const lines=text.replaceAll('\r\n','\n').replace(/\n$/,'').split('\n');
+ if(lines.length>64)return null;
+ const batch=[];
+ for(const line of lines){
+  const match=command.exec(line);
+  if(!match)return null;
+  const [,action,object,kind,fields]=match;
+  if(action==='delete'&&fields!==undefined)return null;
+  batch.push({action,object,kind,fields});
+ }
+ return batch;
+}
+
+// Do not invent existing nodes, VLANs or custom TLS profiles when replaying
+// a service from scratch. Dependencies and field support remain Rust checks.
+export function tmshDraft(text){
+ const batch=commands(text);
+ if(!batch)return false;
+ // Preserve the existing single-object wizard path for simple LTM edits.
+ if(batch.length===1&&!/^(net |ltm profile )/.test(batch[0].kind))return false;
+ const created=new Set();
+ for(const {action,object} of batch){
+  if(action==='create'){
+   if(created.has(object))return false;
+   created.add(object);
+  }else if(!created.has(object))return false;
+  else if(action==='delete')created.delete(object);
+ }
+ return true;
+}
+
+// The strict engine reports these lifecycle conflicts even if the final
+// object graph is empty. Require both the staged pair and its own finding.
+function rejectedPair(batch,f){
+ if(f.source!=='candidate')return false;
+ const index=batch.findIndex(c=>c.object===f.object&&c.action==='create');
+ if(index<0||!batch.slice(index+1).some(c=>c.object===f.object&&c.action==='delete'))return false;
+ const {kind,fields=''}=batch[index];
+ if(f.code==='HTTPS_MONITOR_BATCH_RECOVERY')
+  return kind==='ltm monitor https'&&f.level==='FAIL'&&f.f5_reference?.message_id==='01020036';
+ if(f.level!=='REVIEW')return false;
+ if(f.code==='VLAN_BATCH_RECOVERY')return kind==='net vlan'&&/(?:^| )tag \d+(?: |$)/.test(fields);
+ return f.code==='CLIENT_SSL_BATCH_RECOVERY'&&kind==='ltm profile client-ssl'&&
+  !fields.includes('defaults-from')&&/(?:^| )cert /.test(fields)&&/(?:^| )key /.test(fields);
+}
+// A later delete or modify can hide a missing reference from the final-state
+// graph. In that case, forecast only the reference forms the lab exercised.
+// Unknown here does not mean MCPD rejected the intermediate state.
+function transientReferencesKnown(batch){
+ const last=new Map(batch.map(({object},i)=>[object,i]));
+ const created=new Set();
+ for(const [i,{kind,object,action,fields=''}] of batch.entries()){
+  if(action==='delete'){created.delete(object);continue}
+  if(last.get(object)>i){
+   const tokens=fields.split(' ');
+   if(kind==='ltm profile client-ssl'||kind==='ltm profile server-ssl'){
+    const parent=kind.endsWith('client-ssl')?'/Common/clientssl':'/Common/serverssl';
+    if(fields!=='defaults-from '+parent&&
+       fields!=='defaults-from '+parent+' cert /Common/default.crt key /Common/default.key')return false;
+   }
+   if(kind==='net self'){
+    const vlan=tokens.indexOf('vlan');
+    if(vlan<0||!created.has('net vlan '+tokens[vlan+1]))return false;
+   }
+   if(kind==='ltm pool'){
+    const monitor=tokens.indexOf('monitor'),name=tokens[monitor+1];
+    if(monitor>=0&&!['/Common/tcp','/Common/http','/Common/https'].includes(name)&&
+       !created.has('ltm monitor https '+name))return false;
+    for(const word of tokens){
+     if(!word.includes(':'))continue;
+     const member=/^(\/Common\/[\w.-]+):\d+$/.exec(word);
+     if(!member||!created.has('ltm node '+member[1]))return false;
+    }
+   }
+   if(kind==='ltm virtual'){
+    const pool=tokens.indexOf('pool');
+    if(pool>=0&&!created.has('ltm pool '+tokens[pool+1]))return false;
+    for(const [j,word] of tokens.entries()){
+     if(!word.startsWith('/Common/')||['destination','pool'].includes(tokens[j-1]))continue;
+     if(tokens[j+1]==='{'){
+      if(!['/Common/tcp','/Common/http','/Common/clientssl','/Common/serverssl','/Common/cookie'].includes(word)&&
+         !created.has('ltm profile client-ssl '+word)&&!created.has('ltm profile server-ssl '+word))return false;
+     }else if(!created.has('net vlan '+word))return false;
+    }
+   }
+  }
+  if(action==='create')created.add(object);
+ }
+ return true;
+}
 async function sha(text){
  const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(text));
  return Array.from(new Uint8Array(bytes),n=>n.toString(16).padStart(2,'0')).join('');
 }
 
-// Predict from the strict Rust/WASM report alone. No result lookup or input
-// substitution. Only the separately displayed record can claim VE acceptance.
-export async function ltmForecast(tx,base,text){
+const transientBinding='9e982b563e6dd2d7aa8294db26b2dc2cf636af5d5306da1b5f89950bd2fd17af';
+const outcomes=new Map([['A','ACCEPTED'],['R','MCPD_REJECTED'],['?','INCONCLUSIVE']]);
+// Separate evidence from prediction. A discarded cleanup says nothing about
+// the forward-only transaction, a different baseline, or committed recovery.
+export async function pairedTransient(text){
  try{
-  const r=tx.change_report,c=tx.coverage;
-  if(typeof base!=='string'||typeof text!=='string'||!base||!text||text.length>32768||
-    !text.replaceAll('\r\n','\n').replace(/\n$/,'').split('\n').every(line=>
-     /^(?:create|modify|delete) ltm (?:monitor https|pool|node|virtual) \/Common\/[\w.-]+(?: [a-zA-Z0-9._:/{} -]{1,1024})?$/.test(line))||
+  const batch=commands(text);
+  if(!batch||!/^[a-f0-9]{64}$/.test(transientBinding))return null;
+  const {default:data}=await import('./rc91-transient-data.mjs');
+  // Snapshot before digesting. Do not return references to the shared module.
+  const encoded=JSON.stringify(data);
+  if(encoded.length>16384||await sha(encoded)!==transientBinding)return null;
+  const index=JSON.parse(encoded);
+  const {version,build,started,finished,recordedAt,profiles,rows}=index;
+  if(index.schema!==1||index.purpose!=='paired-transient-reference'||index.status!=='HOLD'||
+    version!=='17.5.1.6'||build!=='0.0.25'||!Number.isSafeInteger(started)||!Number.isSafeInteger(finished)||
+    started<=0||started>=finished||finished-started>1800000||new Date(finished).toISOString()!==recordedAt||
+    JSON.stringify(profiles)!=='["asm,ltm","apm,ltm"]'||Object.keys(rows).length!==20||
+    index.unchanged!==true||index.validationOnly!==true||
+    ['nativeVerified','eligible','deploymentEnabled','rollbackVerified','reentryAuthorized'].some(k=>index[k]!==false))return null;
+  const digest=await sha(text.replaceAll('\r\n','\n').replace(/\n$/,''));
+  if(!Object.hasOwn(rows,digest))return null;
+  const [id,count,bucket,code,pair]=rows[digest];
+  if(count!==batch.length||pair.length!==2)return null;
+  const observations=pair.map(([bucket,code],i)=>Object.freeze({
+   profile:profiles[i],bucket,code,outcome:outcomes.get(bucket)
+  }));
+  if(!observations.every(r=>r.outcome&&(r.bucket==='R'?typeof r.code==='string'&&/^01[0-9a-f]{6}:3$/.test(r.code):r.code===null)))return null;
+  const [a,b]=observations;
+  const agree=a.bucket===b.bucket&&a.code===b.code;
+  if(bucket!==(agree?a.bucket:'?')||code!==(agree?a.code:null))return null;
+  const outcome=agree?a.outcome:a.bucket==='?'||b.bucket==='?'?'INCONCLUSIVE':'PROFILE_DISAGREEMENT';
+  return Object.freeze({id,count,bucket,code,outcome,observations:Object.freeze(observations),
+   started,finished,recordedAt,version,build,validationOnly:true,unchanged:true,status:'HOLD',
+   nativeVerified:false,eligible:false,rollbackVerified:false,reentryAuthorized:false,deploymentEnabled:false});
+ }catch{return null}
+}
+
+// A modification can replace a bad field and a delete can hide a transient
+// conflict. Recheck the exact prefix before each such operation. This accepts
+// only the local offline worker as a caller-provided evaluator. No transport,
+// credentials or device arguments enter this path. Limit work before launching
+// the first worker. The largest recorded service case uses ten prefixes.
+async function checkPrefixes(batch,base,text,inspectPrefix){
+ const offsets=[];
+ let start=0;
+ for(const {action} of batch){
+  if(start&&action!=='create')offsets.push(start);
+  start=text.indexOf('\n',start)+1;
+ }
+ if(!offsets.length)return true;
+ const budget=8*1024*1024;
+ if(typeof inspectPrefix!=='function'||offsets.length>12||base.length*offsets.length>budget)return false;
+ // Commands are ASCII under commands(). The baseline can contain UTF-8.
+ if(new TextEncoder().encode(base).length*offsets.length+offsets.reduce((a,b)=>a+b,0)>budget)return false;
+ for(const end of offsets){
+  const prefix=text.slice(0,end);
+  const report=await inspectPrefix(base,prefix);
+  // Avoid recursive evaluation. This loop already covers all earlier steps.
+  // A rejected prefix alone never establishes rejection of the entire batch.
+  if(await tmshForecast(report,base,prefix)!=='ACCEPTANCE_POSSIBLE')return false;
+ }
+ return true;
+}
+
+// A dependency can disappear when a subsequent delete cancels the entire
+// change. Forecast only the final validation result in this narrow case.
+// Keep the independent change itself blocked and require a corrected draft.
+function unresolvedDraft(tx,batch){
+ if(tx.forward_status!=='REVIEW'||tx.status!=='REVIEW'||tx.rollback_gate?.verified!==false||
+    tx.findings.length!==2||tx.change_report.decision!=='BLOCK')return false;
+ const [finding,hold]=tx.findings;
+ if(hold.code!=='ROLLBACK_REQUIRED'||hold.source!=='rollback'||finding.source!=='candidate'||
+    finding.code!=='UNRESOLVED'||finding.level!=='REVIEW'||finding.object!==batch.at(-1).object||
+    batch.some(({action})=>action==='delete'))return false;
+ const {fields='',kind}=batch.at(-1);
+ // Ignore unqualified and cross-partition names, ambiguous profile roles,
+ // existing inventory and unknown reference types.
+ const field={
+  'net self':/ vlan (\/Common\/[\w.-]+) allow-service none$/,
+  'ltm profile client-ssl':/^defaults-from \/Common\/clientssl cert \/Common\/default.crt key (\/Common\/[\w.-]+\.key)$/,
+  'ltm virtual':/(?:^| )profiles add \{ (?:\/Common\/tcp \{ \} )?(\/Common\/[\w.-]+) \{ context clientside \} \}$/,
+  'ltm pool':/^members add \{ (\/Common\/[\w.-]+):\d+ \{ \} \}$/
+ }[kind];
+ const name=field?.exec(fields)?.[1];
+ return !!name&&finding.message.startsWith('Cannot resolve ')&&finding.message.includes(' '+name)&&
+  !batch.some(b=>b.object.endsWith(' '+name));
+}
+
+async function canceledDependency(batch,base,text,inspectPrefix){
+ if(base!==labBase||typeof inspectPrefix!=='function'||batch.length>8||!tmshDraft(text))return false;
+ const start=batch.findIndex((b,i)=>b.action==='delete'||(b.action==='modify'&&batch[i-1]?.action==='modify'));
+ if(start<1)return false;
+ const beginning=batch.slice(0,start),end=batch.slice(start);
+ const inverse=beginning.filter(c=>c.action==='create').reverse();
+ if(beginning.at(-1).action==='modify'){
+  const reset=end.shift();
+  if(reset.action!=='modify'||reset.object!==beginning.at(-1).object||
+     reset.fields!=='profiles replace-all-with { /Common/tcp { } }')return false;
+ }
+ if(end.length!==inverse.length||!end.every((b,i)=>b.action==='delete'&&b.object===inverse[i].object))return false;
+ const prefix=text.split('\n').slice(0,start).join('\n').replace(/\r$/,'');
+ const before=await inspectPrefix(base,prefix);
+ return unresolvedDraft(before,beginning)&&await tmshForecast(before,base,prefix)==='REJECTION_RISK';
+}
+
+// Predict from strict Rust/WASM reports. No result lookup or input substitution.
+// Only the separately displayed record can claim VE acceptance.
+export async function tmshForecast(tx,base,text,inspectPrefix){
+ try{
+  const r=tx.change_report,c=tx.coverage,batch=commands(text);
+  if(typeof base!=='string'||!base.trim()||!batch||
     tx.mode!=='transaction'||tx.strict!==true||tx.native_verified!==false||tx.error||
     tx.target_version!=='17.5.1.6'||tx.cancelled!==false||tx.applied!==false||
-    tx.staged_count!==text.replace(/\n$/,'').split('\n').length||tx.steps.length!==tx.staged_count||
+    tx.steps.length!==batch.length||tx.network_objects!==0||
     r.schema!=='bigip-offline/change-review-v1'||r.target!==tx.target_version||
     r.mode!==tx.mode||r.strict!==true||r.forward_status!==tx.forward_status||r.status!==tx.status||
     tx.finding_count!==tx.findings.length||r.finding_count!==tx.finding_count||
@@ -49,15 +246,33 @@ export async function ltmForecast(tx,base,text){
     c.gap_count!==c.gaps.length||c.gap_count!==r.coverage_gaps||
     r.sha256.network!==null||(r.sha256.rollback!==null&&!await boundRecovery(tx,base,text))||
     r.sha256.proposal!==await sha(text)||r.sha256.baseline!==await sha(base))return 'UNKNOWN';
-  if(tx.forward_status==='FAIL'&&tx.findings.some(f=>f.code==='HTTPS_MONITOR_BATCH_RECOVERY'&&
-    f.source==='candidate'&&f.level==='FAIL'&&f.f5_reference?.message_id==='01020036'))return 'REJECTION_RISK';
+  const matches=(s,i)=>s.step===i+1&&s.line===i+1&&s.object===batch[i].object&&s.action===batch[i].action;
+  // A reserved VLAN name fails while staging. Subsequent steps are skipped.
+  if(tx.status==='FAIL'&&tx.forward_status==='FAIL'&&tx.findings.some(f=>{
+   const i=f.line-1,s=tx.steps[i];
+   return f.code==='TRANSACTION'&&f.source==='candidate'&&f.level==='FAIL'&&
+    f.object==='net vlan /Common/vlan'&&f.message.startsWith('MCPD 01070088 ')&&
+    s?.status==='FAILED'&&s.action==='create'&&s.object===f.object&&matches(s,i)&&
+    tx.staged_count===i&&tx.steps.every((step,j)=>j<i?step.status==='STAGED'&&matches(step,j):j===i||step.status==='SKIPPED');
+  }))return 'REJECTION_RISK';
+  if(tx.staged_count!==batch.length||!tx.steps.every((s,i)=>s.status==='STAGED'&&matches(s,i)))return 'UNKNOWN';
+  if(['FAIL','REVIEW'].includes(tx.forward_status)&&tx.findings.some(f=>rejectedPair(batch,f)))return 'REJECTION_RISK';
+  if(base===labBase&&tmshDraft(text)&&unresolvedDraft(tx,batch))return 'REJECTION_RISK';
   if(!['PASS','REVIEW'].includes(tx.forward_status)||tx.status!==tx.forward_status)return 'UNKNOWN';
   const warning=f=>f.level==='REVIEW'&&f.source==='candidate'&&risks.has(f.code);
   if(!tx.findings.every(f=>warning(f)||(f.source==='rollback'&&f.level==='REVIEW'&&f.code==='ROLLBACK_REQUIRED'))||
     !c.gaps.every(g=>g.indexed_only===false&&g.codes.length&&g.codes.every(code=>
      tx.findings.some(f=>warning(f)&&f.code===code&&f.object===g.object))))return 'UNKNOWN';
   if(tx.forward_status==='REVIEW'&&!tx.findings.some(warning))return 'UNKNOWN';
-  if(tx.forward_status==='PASS'&&(tx.finding_count||c.gap_count))return 'UNKNOWN';
+  if(tx.forward_status==='PASS'&&(tx.finding_count||c.gap_count||c.clear!==c.in_scope||
+    (r.sha256.rollback===null&&(r.decision!=='NO_CHANGE'||r.net_changes!==0||tx.changes.length))))return 'UNKNOWN';
+  if(!transientReferencesKnown(batch)){
+   if(r.decision==='NO_CHANGE'&&tx.status==='PASS'&&await canceledDependency(batch,base,text,inspectPrefix))
+    return 'CLEANUP_ONLY';
+   return 'UNKNOWN';
+  }
+  if(inspectPrefix!==undefined&&!await checkPrefixes(batch,base,text,inspectPrefix))return 'UNKNOWN';
   return 'ACCEPTANCE_POSSIBLE';
  }catch{return 'UNKNOWN'}
 }
+export {tmshForecast as ltmForecast};

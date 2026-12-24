@@ -2,7 +2,11 @@
 
 This build is for local configuration preparation and review on a trusted workstation. It has no HTTP API, device connector service, Git service, credential store or deployment endpoint. It serves only the bundled editor and verification assets over IPv4 loopback. It does not contact a BIG-IP, including during a dry run.
 
-## RC.91 MCPD comparison build
+## RC.91 multi-module examples
+
+Use `Studio-Offline-RC91-matrix.mjs` for the [paired module checks](RC91-MCPD-MATRIX.md). The multi-module source bundle has SHA-256 `49045b3f1820b6d2cb127213dc2f276466611ef81085811cfee97df1f8c12fb8`. In configuration dry run, choose **Configuration merge**. Use **Build a two-module example** to check two declarations together or **Build an HTTPS service with policies** to test references on one virtual server. A missing dependency variation demonstrates the failure and a corrected draft. Both use synthetic baselines. A modeled module selection cannot provision a device.
+
+## Earlier RC.91 MCPD comparison build
 
 Use `Studio-Offline-RC91-mcpd.mjs` in the startup command below. Windows and WSL reproduced SHA-256 `98525ef18265fa84f37a27faeff24a9694c4d60abce0dc5e7258bc99253d421e`.
 

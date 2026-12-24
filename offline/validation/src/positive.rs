@@ -10,7 +10,7 @@ fn advice(code: &str, action: &str) -> Value {
     json!({"prediction":"ACCEPTANCE_POSSIBLE","code":code,"action":action})
 }
 
-fn strict_example(base: &str, example: &str, objects: &BTreeSet<&str>) -> bool {
+pub(crate) fn strict_example(base: &str, example: &str, objects: &BTreeSet<&str>) -> bool {
     let check = bigip_offline::verify_config("merge", base, example, "", VERSION, 0, None, true);
     let undo = &check["generated_rollback"];
     check["status"] == "PASS"

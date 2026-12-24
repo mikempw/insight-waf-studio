@@ -14,7 +14,7 @@ const check=ok=>{if(!ok)throw Error('Recheck refused. Preserve both incident hol
 const digest=buf=>createHash('sha256').update(buf).digest('hex');
 const operations=new Map([['pair-rc88','result.json'],['settings-rc88','settings.json'],['access-rc88','access.json'],['reviews-rc88','reviews.json'],['baseline-rc88','candidate.json']]);
 const transactions=new Map([0,1,2].map(n=>['tmsh-rc88-'+n,'transactions.json']));
-const known=scope=>scope==='ltm-rc91'||operations.has(scope)||transactions.has(scope);
+const known=scope=>scope==='transient-rc91'||scope==='ltm-rc91'||operations.has(scope)||transactions.has(scope);
 export function request88(scope){
  check(known(scope));
  const name='bigip_lab_'+scope.replaceAll('-','_');
@@ -34,7 +34,7 @@ export function response88(scope,output){
  const result=JSON.parse(call.content[0].text);
  check(result.result==='OBSERVED'&&result.validationOnly===true&&result.status==='HOLD'&&result.unchanged===true&&
   result.reentryAuthorized===false&&result.deploymentEnabled===false&&result.rollbackVerified===false&&
-  result.quarantines===2&&result.purpose===(scope==='ltm-rc91'?'ltm-discard':transactions.has(scope)?'ve-tmsh':scope==='baseline-rc88'?'paired-baseline':scope==='reviews-rc88'?'ve-merge':scope==='access-rc88'?'access-discard':scope==='pair-rc88'?'prospective-validation':'readback-and-discard'));
+  result.quarantines===2&&result.purpose===(scope==='transient-rc91'?'transient-discard':scope==='ltm-rc91'?'ltm-discard':transactions.has(scope)?'ve-tmsh':scope==='baseline-rc88'?'paired-baseline':scope==='reviews-rc88'?'ve-merge':scope==='access-rc88'?'access-discard':scope==='pair-rc88'?'prospective-validation':'readback-and-discard'));
  return result;
 }
 function publish(file,value){
@@ -71,10 +71,10 @@ export function baselineOutcome(summary,signals){
 async function run(){
  const transaction=/^--tmsh-[0-2]$/.test(process.argv[8])?'tmsh-rc88-'+process.argv[8].at(-1):null;
  const [anchor,pins,first,second,hypervisor,output]=process.argv.slice(2);
- const ltm=process.argv[8]==='--ltm-recovery';
+ const ltm=process.argv[8]==='--ltm-recovery',transient=process.argv[8]==='--transient';
  const capture=process.argv[8]==='--baseline',compare=process.argv[8]==='--compare-baseline';
  const access=process.argv[8]==='--access',reviews=process.argv[8]==='--ve-reviews';
- check(process.platform==='linux'&&process.getuid()!==0&&process.argv.length===(compare?11:capture||access||reviews||transaction||ltm?9:8)&&/^[a-f0-9]{64}$/.test(anchor));
+ check(process.platform==='linux'&&process.getuid()!==0&&process.argv.length===(compare?11:capture||access||reviews||transaction||ltm||transient?9:8)&&/^[a-f0-9]{64}$/.test(anchor));
  const prior=compare?readCandidate(process.argv[9],process.argv[10]):null;
  const manifest=join(userInfo().homedir,'.local/state/insight-studio/rc57-incidents/expectations.json');
  const raw=readFileSync(manifest);
@@ -94,7 +94,7 @@ async function run(){
  const cwd=fileURLToPath(new URL('../',import.meta.url));
  const baseline=capture||compare;
  const candidates=[],signals=[];
- const plan=ltm?[['ltm-rc91','ltm.json']]:transaction?[[transaction,transactions.get(transaction)]]:baseline?[['baseline-rc88','candidate.json'],['baseline-rc88','repeat.json']]:operations;
+ const plan=transient?[['transient-rc91','transient.json']]:ltm?[['ltm-rc91','ltm.json']]:transaction?[[transaction,transactions.get(transaction)]]:baseline?[['baseline-rc88','candidate.json'],['baseline-rc88','repeat.json']]:operations;
  for(const [scope,file] of plan){
   if((scope==='baseline-rc88')!==baseline)continue;
   if((scope==='access-rc88')!==access||(scope==='reviews-rc88')!==reviews)continue;
@@ -107,6 +107,13 @@ async function run(){
   check(!r.error&&r.status===0);
   const receipt=response88(scope,r.stdout);
   check(receipt.started>=started&&receipt.finished<=Date.now());
+  if(transient){
+   const {checkTransientReceipt}=await import('../test/rc91-transient-trial.mjs');
+   checkTransientReceipt(receipt);
+   publish(join(output,file),receipt);
+   console.log(JSON.stringify({result:receipt.result,status:receipt.status,unchanged:receipt.unchanged}));
+   return;
+  }
   if(ltm){
    const {checkLtmReceipt}=await import('../test/rc91-ltm-trial.mjs');
    checkLtmReceipt(receipt);
