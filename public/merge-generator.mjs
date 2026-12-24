@@ -59,5 +59,8 @@ export async function recordedMerge(baseline,proposal,profile,version,tx){
   message:label+(ref.codes.length?' ('+ref.codes.join(', ')+')':'')+' on TMOS '+ref.version+' build '+ref.build+
    ' with '+ref.modules.toUpperCase()+'. Same declaration and modeled lab baseline.'+(ref.recordedAt?' Recorded '+ref.recordedAt.slice(0,10)+'.':'')+
    (ref.earlierCodes?.length?' Earlier lab rejection code '+ref.earlierCodes.join(', ')+'.':'')+
+   (ref.recheckedAt?' Rechecked '+ref.recheckedAt.slice(0,10)+' with the same outcome.'+
+     (ref.repeatCodes.join()!==ref.codes.join()?' The repeat returned '+ref.repeatCodes.join(', ')+
+      '. Both VEs accepted the corrected pool reference in case '+ref.correctionIndex+'.':''):'')+
    ' No live check or deployment approval.'};
 }

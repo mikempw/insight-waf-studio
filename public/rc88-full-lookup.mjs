@@ -14,8 +14,12 @@ export function fullLookup(query){
  const [template,native,codes,strict,warnings,earlierCodes,conflict]=results[entry[1+profile]];
  const decision=template?'TEMPLATE':native==='ACCEPTED'?'ACCEPTED':native.endsWith('_REJECTED')?'REJECTED':
   native.endsWith('_WARNING')?'WARNING':'INCONCLUSIVE';
+ const changed=data.changes?.find(([id,m])=>id===proposalSha256&&m===modules);
+ const repeat=data.rechecked?.[entry[0]];
  return Object.freeze({version,build,modules,proposalSha256,baselineSha256,template,native,decision,
   strict,rollback:strict==='PASS',warnings:Object.freeze([...warnings]),codes:Object.freeze([...codes]),
+  recheckedAt:repeat?new Date(repeat).toISOString():null,
+  repeatCodes:Object.freeze(changed?[changed[2]]:[...codes]),correctionIndex:changed?.[3]??null,
   earlierCodes:Object.freeze([...earlierCodes]),conflict,recordedAt:new Date(times[entry[0]]).toISOString(),
   exact:!conflict&&['ACCEPTED','REJECTED'].includes(decision),eligible:false,engine:worker});
 }

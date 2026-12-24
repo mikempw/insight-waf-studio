@@ -43,12 +43,18 @@ test('replay every live declaration in the browser and verify the matching appli
   assert.deepEqual(ref.codes,codes);
   assert.deepEqual(ref.earlierCodes,earlierCodes);
   assert.equal(ref.strict,strict);
+  assert.ok(Date.parse(ref.recheckedAt)>Date.parse(ref.recordedAt));
+  assert.deepEqual(ref.repeatCodes,index===284&&modules==='apm,ltm'?['01020036']:codes);
   for(const patch of [{modules:'ltm'},{version:'17.5.1.5'},{build:'0.0.23'},
    {proposalSha256:digest(change+' ')},{baselineSha256:digest(base+' ')}])
    assert.equal(fullLookup({...q,...patch}),null);
   ctx.result=null;
   await ctx.onmessage({data:{mode:1,strict:true,target:stored.version,base,change,network:''}});
   const result=await recordedMerge(base,change,modules,stored.version,ctx.result);
+  if(index===284&&modules==='apm,ltm'){
+   assert.match(result.message,/01020056.*repeat returned 01020036.*case 282/);
+   assert.equal(result.blocked,true);
+  }
   assert.equal(result.eligible,false);
   assert.equal(result.match,ref.exact);
   assert.equal(result.comparison.strict,strict);
