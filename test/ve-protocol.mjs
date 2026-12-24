@@ -34,6 +34,7 @@ const scopes=[
  ['predictions-rc88','predictions_rc88','Compare fixed offline forecasts with both VEs using validation only.','predictions88'],
  ['reviews-rc88','reviews_rc88','Recheck fixed VE declarations on the original pair without applying them.','reviews88'],
  ['access-rc88','access_rc88','Validate and discard fixed noncredential APM cases on the original secondary VE.','access88'],
+ ['prior-rc91','prior_rc91','Compare effective settings and listed stanzas, then validate and discard fixed batches on both VEs.','settings88','prior'],
  ['settings-rc88','settings_rc88','Check readback on both original VEs. Validate and discard fixed platform batches.','settings88'],
  ['pair-rc88','pair_rc88','Validate and discard fixed pool change and recovery batches on the original two VEs. No commit or reentry.','pair88'],
  ['drift-rc73','drift_rc73','Compare both archived running digests and diagnose software update status drift.','drift73'],
@@ -215,6 +216,10 @@ async function probe(){
  }
  if(operation==='settings88'){
    if(process.argv.length!==10||account!=='root')throw Error();
+   if(selection==='prior'){
+    const {priorTrial}=await import('./rc91-prior-trial.mjs');
+    return priorTrial(host,pins,process.argv.slice(6,9),process.argv[9],args);
+   }
    const {settingsTrial}=await import('./rc88-settings.mjs');
    return settingsTrial(host,pins,process.argv.slice(6,9),process.argv[9],args);
  }
