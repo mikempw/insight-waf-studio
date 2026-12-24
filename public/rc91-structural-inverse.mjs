@@ -12,7 +12,7 @@ const tiers=[
  ['ltm virtual','gtm wideip a','gtm wideip aaaa','gtm wideip mx','gtm wideip srv','gtm wideip naptr','gtm wideip cname'],
  ['ltm rule','ltm policy','gtm link','security firewall policy','apm profile access'],
  ['gtm pool a','gtm pool aaaa','gtm pool mx','gtm pool srv','gtm pool naptr','gtm pool cname','ltm pool','asm policy','apm policy access-policy','security firewall rule-list'],
- ['security firewall address-list','ltm node','ltm profile http','ltm profile dns','ltm profile client-ssl','ltm profile server-ssl','net self','gtm datacenter'],
+ ['ltm persistence cookie','ltm persistence source-addr','security firewall address-list','ltm node','ltm profile http','ltm profile dns','ltm profile client-ssl','ltm profile server-ssl','net self','gtm datacenter'],
  ['apm resource webtop','apm url-filter','ltm lsn-pool','ltm profile analytics','pem policy',
   'security anti-fraud profile','security dos profile','sys url-db url-category','security log profile'],
  ['net vlan','ltm monitor https','ltm monitor http','ltm monitor tcp','gtm monitor tcp','gtm monitor http','gtm monitor https'],
@@ -78,7 +78,25 @@ function plan({base,change,tx},{scope,record}){
    /^([a-z0-9 -]+) \/Common\/[a-zA-Z0-9_.-]+$/.exec(name)?.[1];
   const rank=tiers.findIndex(t=>t.includes(kind));
   check(rank>=0&&!state.has(name));
-  ordered.push({rank,name});
+  // For these recorded custom profiles, delete a child before its
+  // parent even when the original declaration listed the child first.
+  let order=rank;
+  if(kind.startsWith('ltm persistence ')){
+   const builtin=kind==='ltm persistence cookie'?'/Common/cookie':'/Common/source_addr';
+   const parentOf=key=>{
+    const stanza=objects.get(key);
+    check(stanza?.startsWith(key+' { defaults-from '));
+    const parent=/ \{ defaults-from (\/Common\/[a-zA-Z0-9_]+) \}\n$/.exec(stanza)?.[1];
+    check(parent);
+    return parent;
+   };
+   const parent=parentOf(name);
+   if(parent!==builtin){
+    check(parentOf(kind+' '+parent)===builtin);
+    order-=0.5;
+   }
+  }
+  ordered.push({rank:order,name});
   state.set(name,objects.get(name));
  }
  const lines=ordered.sort((a,b)=>a.rank-b.rank).map(({name})=>'delete '+name);

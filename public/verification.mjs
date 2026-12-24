@@ -112,6 +112,7 @@ export function verification({$,work,api,secured,host,download}){
     $('vFirewallDrafts').inert=value;
     $('vAclDrafts').inert=value;
     $('vTierDrafts').inert=value;
+    $('vPersistenceDrafts').inert=value;
     $('vRemedyDrafts').inert=value;
     for(const id of ['vInspect','vUseLab','vLabProfile','vExample','vTryExample','vTryFix','vGenerate','vKind','vPrefix','vFirst','vSecond','vVip','vFile','vBatch','vMergeFile','vMerge','vFormat','vSample','vRecorded','vLtmTrial','vRun','vClear','verifyClose','vReturn'])$(id).disabled=value;
     $('vIP').disabled=value;format();
@@ -192,9 +193,14 @@ export function verification({$,work,api,secured,host,download}){
     result.textContent='This example can change the intended behavior. Your proposal stays in the editor.';
     box.append(summary,code,action,result);
     $('vItems').lastElementChild.append(box);
-    const token=generation,baseline=base,profile=labProfile;
+    const token=generation,baseline=base,profile=labProfile,draft=captureInputs();
+    const current=()=>token===generation&&box.isConnected&&dialog.open&&
+      merging()&&$('vPendingMerge').hidden&&sameInputs(draft);
     action.onclick=async()=>{
-      if(busy||reading||!profile||token!==generation)return;
+      if(busy||reading||!profile||!current()){
+        result.textContent='The review changed. Verify the current proposal before comparing alternatives.';
+        return;
+      }
       action.disabled=true;
       result.textContent='Checking the alternative locally…';
       try{
@@ -204,7 +210,7 @@ export function verification({$,work,api,secured,host,download}){
         if(!lab?.match||lab.comparison.decision!=='ACCEPTED'||lab.record.proposalSha256!==correction.sha256||
           lab.comparison.strict!==correction.strict)throw Error();
         const restored=await boundMergeRecovery(tx,baseline,correction.text);
-        if(token!==generation)return;
+        if(!current())throw Error();
         result.textContent='Alternative only · '+lab.message+' '+
           (restored?'The inverse restored the modeled baseline.':'Rollback still needs verification.')+
           ' The original proposal is unchanged.';
@@ -917,6 +923,7 @@ export function verification({$,work,api,secured,host,download}){
   attachBuilder('Waf',async()=>(await import('./rc91-waf-builder.mjs')).mountWafBuilder,'WAF and LTM routing');
   attachBuilder('Firewall',async()=>(await import('./rc91-firewall-builder.mjs')).mountFirewallBuilder,'firewall policy');
   attachBuilder('Tier',async()=>(await import('./rc91-priority-builder.mjs')).mountTierBuilder,'pool availability');
+  attachBuilder('Persistence',async()=>(await import('./rc91-persistence-builder.mjs')).mountPersistenceBuilder,'session persistence');
   attachBuilder('Selection',async()=>(await import('./rc91-selection-builder.mjs')).mountSelectionBuilder,'listener selection');
   $('vLabBaseline').ontoggle=async()=>{
     if(!$('vLabBaseline').open||$('vLabProfile').options.length)return;
