@@ -6,6 +6,8 @@ mod dns_listener;
 mod firewall;
 mod health;
 mod http_stack;
+mod irule;
+pub(crate) use irule::references_pool;
 mod limits;
 mod listener;
 mod policy;
@@ -588,7 +590,9 @@ fn trace_with<'a, 'b: 'a>(
     waf::attach(db, v, q, &mut r);
     publication::attach(db, v, q, &mut r);
     access::attach(db, v, &mut r);
-    match policy::route(db, v, q, &mut r) {
+    let route = irule::route(db, v, q, &mut r)
+        .unwrap_or_else(|| policy::route(db, v, q, &mut r));
+    match route {
         Ok(Some(name)) => {
             r["pool"] = json!(name);
             if let Some(p) = db.get(&format!("ltm pool {name}")) {
@@ -628,6 +632,7 @@ const STEPS: &[&str] = &[
     "http_stack",
     "sni",
     "irules",
+    "irule",
     "firewall",
     "dns",
     "policy",
@@ -748,6 +753,7 @@ pub(super) fn attach(
             && back["limits"]["status"] != "UNRESOLVED"
             && back["sni"]["status"] != "UNRESOLVED"
             && back["http_stack"]["status"] != "UNRESOLVED"
+            && back["irule"]["status"] != "UNRESOLVED"
             && result["before"]["warnings"] == back["warnings"]
             && result["before"]["top_candidates"] == back["top_candidates"];
         result["rollback"] = json!({"matches_modeled_path":matches,"trace":back});

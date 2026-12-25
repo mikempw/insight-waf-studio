@@ -1,0 +1,26 @@
+{
+  "strict": "044ac3b3ab5bf11bdb065146b3cac70579eff91c5fd01e3da32a2c25526191ae",
+  "worker": "4e4fb7c4a064fb81a69a325c5417e39551a69ad720d435ab1cd4e9066320de55",
+  "profiles": [
+    "asm,ltm",
+    "apm,ltm"
+  ],
+  "results": [
+    {
+      "part": "iroutecustom",
+      "inputs": "ec01d312db00685ec18618e6c9398876f04c505b104b8ac76b11f44c735770c3",
+      "rows": [
+        {
+          "strict": "RRRRRRRFRRRRRRRFRRRRRRRFRRRRRRRF",
+          "forecast": "AAAARRRRAARARRRRAARARRRRAARARRRR",
+          "digest": "fffe3778b0645e4558d09c953c651751a50c25418a3e84558f26cc1cb9aca0e3"
+        },
+        {
+          "strict": "RRRRRRRFRRRRRRRFRRRRRRRFRRRRRRRF",
+          "forecast": "AAAARRRRAARARRRRAARARRRRAARARRRR",
+          "digest": "fffe3778b0645e4558d09c953c651751a50c25418a3e84558f26cc1cb9aca0e3"
+        }
+      ]
+    }
+  ]
+}

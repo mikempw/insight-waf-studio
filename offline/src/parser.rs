@@ -54,6 +54,9 @@ pub struct Obj<'a> {
     pub fields: Fields<'a>,
     pub repeated: bool,
     pub return_only_rule: bool,
+    // Whole declaration for literal route recognition. Parsed tokens alone
+    // cannot distinguish Tcl comments or command-delimiting newlines.
+    pub(crate) rule_stanza: Option<&'a str>,
     // Set only by the bounded AFM create grammar. A similar-looking raw
     // merge or pre-existing declaration does not inherit command evidence.
     pub(crate) afm_created: bool,
@@ -321,6 +324,7 @@ pub fn parse<'a>(s: &'a str, source: &'static str) -> Result<Db<'a>, Error> {
             );
         let obj = Obj {
             return_only_rule,
+            rule_stanza: (kind == "ltm rule").then_some(tokens[i - 1].word),
             afm_created: false,
             platform_change: None,
             kind,

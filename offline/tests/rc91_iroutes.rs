@@ -1,0 +1,242 @@
+//! Synthetic graph and requests only. A literal pool choice cannot prove
+//! Tcl compilation, event invocation, connections or native recovery.
+use bigip_offline::verify_with_flow;
+use serde_json::{json, Value};
+
+const BASE: &str = "sys provision ltm { level nominal }\n";
+const HEAD:&str="ltm node /Common/origin { address 198.51.100.19 }
+ltm node /Common/offer { address 198.51.100.20 }
+ltm pool /Common/standard { members { /Common/origin:8181 { address 198.51.100.19 } } monitor /Common/http }
+ltm pool /Common/special { members { /Common/offer:9181 { address 198.51.100.20 } } monitor /Common/http }
+";
+const VIP:&str="ltm virtual /Common/site { destination /Common/192.0.2.45:8443 ip-protocol tcp pool /Common/standard profiles { /Common/tcp { } /Common/http { } /Common/clientssl { context clientside } } rules { /Common/pick } }\n";
+const UNDO: &str = "delete ltm virtual /Common/site
+delete ltm rule /Common/pick
+delete ltm pool /Common/special
+delete ltm pool /Common/standard
+delete ltm node /Common/offer
+delete ltm node /Common/origin";
+const ALWAYS: &str = "pool /Common/special";
+const PATH: &str = "if { [HTTP::path] starts_with \"/products\" } { pool /Common/special }";
+const HOST: &str = "if { [HTTP::host] eq \"outlet.example.invalid\" } { pool /Common/special }";
+const HOSTNAME: &str = "outlet.example.invalid";
+const URI: &str = "/products/parts?coupon=private";
+fn text(event: &str, command: &str) -> String {
+    format!("{HEAD}ltm rule /Common/pick {{\n    when {event} {{ {command} }}\n}}\n{VIP}")
+}
+fn inspect(base: &str, change: &str, undo: Option<&str>, host: &str, uri: &str) -> Value {
+    let req=json!({"protocol":"tcp","source":"203.0.113.75","destination":"192.0.2.45","port":8443,"hostname":host,"uri":uri}).to_string();
+    let result = verify_with_flow(
+        "merge",
+        base,
+        change,
+        "",
+        "17.5.1.6",
+        0,
+        undo,
+        true,
+        Some(&req),
+    );
+    assert_ne!(result["status"], "PASS", "{}", result["findings"]);
+    assert_eq!(result["native_verified"], false);
+    assert_eq!(result["rollback_gate"]["verified"], false);
+    result
+}
+fn after(change: &str, host: &str, uri: &str) -> Value {
+    let result = inspect(BASE, change, None, host, uri);
+    let t = &result["flow"]["after"];
+    assert_eq!(result["status"], "REVIEW", "{}", result["findings"]);
+    assert_eq!(result["flow"]["review"], true);
+    let d = &t["irule"];
+    for flag in [
+        "executed",
+        "compiled",
+        "native_verified",
+        "traffic_verified",
+    ] {
+        assert_eq!(d[flag], false, "{t}");
+    }
+    for value in [HOSTNAME, "/products", "private", "HTTP::path"] {
+        assert!(!d.to_string().contains(value));
+    }
+    t.clone()
+}
+fn unresolved(change: &str, host: &str, uri: &str) {
+    let t = after(change, host, uri);
+    assert_eq!(t["irule"]["status"], "UNRESOLVED", "{t}");
+    for field in ["candidate_pool", "event", "condition", "matched"] {
+        assert!(t["irule"][field].is_null());
+    }
+    assert!(t["pool"].is_null() && t["members"].as_array().unwrap().is_empty());
+    assert!(t.get("priority").is_none());
+}
+
+#[test]
+fn all_four_literal_forms_use_selected_pool_members_not_the_listener_default() {
+    for (event, body, condition) in [
+        ("CLIENT_ACCEPTED", ALWAYS, "ALWAYS"),
+        ("HTTP_REQUEST", ALWAYS, "ALWAYS"),
+        ("HTTP_REQUEST", PATH, "PATH_PREFIX"),
+        ("HTTP_REQUEST", HOST, "HOST_EQUALS"),
+    ] {
+        let change = text(event, body);
+        let t = after(&change, HOSTNAME, URI);
+        let route = &t["irule"];
+        assert_eq!(route["status"], "SELECTED");
+        assert_eq!(route["event"], event);
+        assert_eq!(route["condition"], condition);
+        assert_eq!(route["matched"], true);
+        assert_eq!(route["client_ssl"], true);
+        assert_eq!(route["candidate_pool"], "/Common/special");
+        assert_eq!(t["default_pool"], "/Common/standard");
+        assert_eq!(t["pool"], route["candidate_pool"]);
+        assert_eq!(t["members"][0]["address"], "198.51.100.20");
+        assert_eq!(t["members"][0]["port"], 9181);
+        assert_eq!(t["priority"]["active_count"], 1);
+        assert_eq!(
+            after(
+                &change.replace("pool /Common/standard profiles", "profiles"),
+                HOSTNAME,
+                URI
+            )["pool"],
+            "/Common/special"
+        );
+        let disabled = change.replace(
+            "/Common/offer:9181 { address",
+            "/Common/offer:9181 { session user-disabled address",
+        );
+        let t = after(&disabled, HOSTNAME, URI);
+        assert_eq!(t["members"][0]["admin_disabled"], true);
+        assert_eq!(t["priority"]["active_count"], 0);
+        assert_eq!(t["outcome"], "NO_CANDIDATES");
+    }
+}
+#[test]
+fn conditional_misses_require_real_defaults_and_complete_requests() {
+    for (body, host, uri) in [
+        (PATH, HOSTNAME, "/Products"),
+        (PATH, HOSTNAME, "/elsewhere?q=/products"),
+        (HOST, "Outlet.example.invalid", URI),
+    ] {
+        let change = text("HTTP_REQUEST", body);
+        let t = after(&change, host, uri);
+        assert_eq!(t["irule"]["status"], "FALLTHROUGH");
+        assert_eq!(t["irule"]["matched"], false);
+        assert_eq!(t["pool"], "/Common/standard");
+        assert_eq!(t["members"][0]["port"], 8181);
+        unresolved(
+            &change.replace("pool /Common/standard profiles", "profiles"),
+            host,
+            uri,
+        );
+        unresolved(
+            &change.replace("/Common/special }", "/Common/missing }"),
+            host,
+            uri,
+        );
+    }
+    for uri in [
+        "",
+        "/products%2Ffoo",
+        "/products/../x",
+        "//products",
+        "/products\\a",
+    ] {
+        unresolved(&text("HTTP_REQUEST", PATH), HOSTNAME, uri);
+    }
+    unresolved(&text("HTTP_REQUEST", HOST), "", URI);
+}
+
+#[test]
+fn no_matching_through_extra_tcl_tokens_or_lost_command_boundaries() {
+    let change = text("HTTP_REQUEST", PATH);
+    for other in [
+        change.replace("when ", "# prefix\n    when "),
+        change.replace("    when", "\twhen"),
+        change.replace("pool /Common/special } }", "pool\n/Common/special } }"),
+        change.replace(
+            "pool /Common/special } }",
+            "pool /Common/special; return } }",
+        ),
+        change.replace("pool /Common/special } }", "pool $dynamic } }"),
+        change.replace("HTTP_REQUEST {", "HTTP_REQUEST priority 45 {"),
+        change.replace("HTTP_REQUEST {", "HTTP_RESPONSE {"),
+        change.replace("HTTP::path", "HTTP::uri"),
+        change.replace("starts_with", "eq"),
+        change.replace("/products", "/../products"),
+        change.replace("/products", "/$dynamic"),
+        change.replace(
+            "rules { /Common/pick }",
+            "rules { /Common/pick /Common/pick }",
+        ),
+        change.replace("rules { /Common/pick }", "rules { /Common/missing }"),
+        change.replace("monitor /Common/http", "monitor /Common/absent"),
+    ] {
+        assert_ne!(other, change);
+        unresolved(&other, HOSTNAME, URI);
+    }
+    let changed = inspect(
+        &change,
+        &change.replace("    when", "\twhen"),
+        None,
+        HOSTNAME,
+        URI,
+    );
+    assert_eq!(changed["flow"]["before"]["irule"]["status"], "SELECTED");
+    assert_eq!(changed["flow"]["after"]["irule"]["status"], "UNRESOLVED");
+    assert!(changed["flow"]["changed_fields"]
+        .as_array()
+        .unwrap()
+        .contains(&json!("irule")));
+}
+
+#[test]
+fn http_attachment_is_needed_only_by_the_http_event() {
+    let plain = |event: &str| text(event, ALWAYS).replace(" /Common/http { }", "");
+    let t = after(&plain("CLIENT_ACCEPTED"), "", "");
+    assert_eq!(t["irule"]["status"], "SELECTED");
+    unresolved(&plain("HTTP_REQUEST"), HOSTNAME, URI);
+    let absent = text("HTTP_REQUEST", HOST).replace(" rules { /Common/pick }", "");
+    let detached = inspect(BASE, &absent, None, HOSTNAME, URI);
+    assert!(detached["flow"]["after"].get("irule").is_none());
+    assert_eq!(detached["flow"]["after"]["pool"], "/Common/standard");
+}
+
+#[test]
+fn remove_listener_then_rule_then_pool_even_when_predicate_misses() {
+    for (event, cmd) in [
+        ("HTTP_REQUEST", HOST),
+        ("HTTP_REQUEST", PATH),
+        ("CLIENT_ACCEPTED", ALWAYS),
+    ] {
+        let change = text(event, cmd);
+        let correct = inspect(BASE, &change, Some(UNDO), "other.example.invalid", "/other");
+        assert_eq!(
+            correct["manual_rollback"]["matches_baseline"], true,
+            "{}",
+            correct["findings"]
+        );
+        assert_eq!(correct["manual_rollback"]["status"], "REVIEW");
+        assert_eq!(correct["flow"]["rollback"]["matches_modeled_path"], true);
+        for i in [1, 2, 3] {
+            let mut lines = UNDO.lines().collect::<Vec<_>>();
+            let first = lines.remove(i);
+            lines.insert(0, first);
+            let wrong = inspect(
+                BASE,
+                &change,
+                Some(&lines.join("\n")),
+                "other.example.invalid",
+                "/other",
+            );
+            assert_eq!(wrong["manual_rollback"]["matches_baseline"], false);
+            assert_eq!(wrong["manual_rollback"]["steps"][0]["status"], "FAILED");
+        }
+        for i in 0..UNDO.lines().count() {
+            let mut lines = UNDO.lines().collect::<Vec<_>>();
+            lines.remove(i);
+            let wrong = inspect(BASE, &change, Some(&lines.join("\n")), HOSTNAME, URI);
+            assert_eq!(wrong["manual_rollback"]["matches_baseline"], false);
+        }
+    }
+}

@@ -374,7 +374,7 @@ fn evaluate(
                 merge_fields(&key, &mut o, prior, &mut collections);
             }
         }
-        let same = old.is_some_and(|x| x.fields == o.fields && !o.repeated && !x.repeated);
+        let same = old.is_some_and(|x| x.fields == o.fields && x.rule_stanza == o.rule_stanza && !o.repeated && !x.repeated);
         if !same || mode == "merge" {
             let mut fields = Set::new();
             for (name, f) in &o.fields {

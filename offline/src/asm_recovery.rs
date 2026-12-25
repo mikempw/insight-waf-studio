@@ -183,6 +183,12 @@ pub(crate) fn still_referenced(
             ("ltm profile http", "ltm virtual") => "profiles",
             ("ltm profile http", "ltm profile http") => "defaults-from",
             ("ltm pool", "ltm virtual") => "pool",
+            // Retain all literal references, including choices on a branch
+            // that a particular request would not take.
+            ("ltm pool", "ltm rule") if release == Some([17, 5, 1, 6]) => {
+                return o.fields.get("<body>").is_some_and(|body|
+                    crate::flow::references_pool(&body.args, name));
+            }
             ("ltm pool", "ltm policy")
                 if crate::transaction::forwarding_policy(o, state, release)
                     || routed_binding(o, state, release) =>
