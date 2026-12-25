@@ -13,7 +13,7 @@ const hash=x=>createHash('sha256').update(x).digest('hex');
 const source=file=>readFileSync(file,'utf8').replaceAll('\r\n','\n');
 export async function replayAcl(native=false){
  const worker=source('public/offline-worker.js');
- assert.equal(hash(worker),'fc8219d617d1d327f5e71cfcfbb079897cbb204fe98b20c4b4ac9c0d02cda66f');
+ assert.equal(hash(worker),'02c42805cbab2b1db6e408de2e5744b676b87640e93af7bc7c5f107694dd51ce');
  const binary='offline/bin/linux-x86_64/bigip-offline';
  if(native)assert.equal(hash(readFileSync(binary)),'68f3a2f3702d5066f725da5c36fa826d477c794b9e70c9b500bc1ddf61c60dda');
  const ctx={atob,TextEncoder,TextDecoder,postMessage:r=>ctx.tx=r};

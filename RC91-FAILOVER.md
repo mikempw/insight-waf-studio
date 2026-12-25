@@ -53,6 +53,8 @@ Before revision, the predictor abstained on 42 of 192 observations. [The revised
 
 ## Reproduce
 
+Two clean Rust builds reproduced the same browser worker. An earlier incremental build had a different digest. The frozen candidate retains the original digest so the audit can check the final predictions against the exact pretrial predictions.
+
 The [offline audit](scripts/rc91-failover-audit.mjs) compares the original forecasts, new predictions, scenario outputs and structural reversals. Run with Node 24. For native comparisons place the matching Linux binaries at `offline/bin/linux-x86_64/bigip-offline` and `${CARGO_TARGET_DIR:-offline/validation/target}/release/studio-validation`. The Chrome test needs Playwright and `BROWSER` set to the browser executable.
 
 ```sh

@@ -18,7 +18,7 @@ import {projectReviews88} from './rc88-evidence.mjs';
 import {restoredBytes} from './rc88-review-inverse.mjs';
 import {decision} from './rc88-ve-parity.mjs';
 import snapshot from '../public/qualification-data.mjs';
-const currentWorker='fc8219d617d1d327f5e71cfcfbb079897cbb204fe98b20c4b4ac9c0d02cda66f';
+const currentWorker='02c42805cbab2b1db6e408de2e5744b676b87640e93af7bc7c5f107694dd51ce';
 
 const hash=s=>createHash('sha256').update(s).digest('hex');
 const version='17.5.1.6',build='0.0.25';

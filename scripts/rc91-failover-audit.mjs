@@ -76,6 +76,7 @@ export async function auditFailover(native=false){
    assert.equal(createHash('sha256').update(frozen).digest('hex'),'8f84527f56a3f59494847d0d9c20f632b689c1a30677cda767bbf8064ebc81a9');
    const candidate=JSON.parse(frozen);
    assert.deepEqual(candidate.profiles,profiles);
+   assert.deepEqual(plan,candidate.results[0]);
    const blind=comparePart(candidate.results[0],record);
    result.blindUnknown=blind.unknown.length;
    result.blindDisagreements=blind.disagreements.length;
