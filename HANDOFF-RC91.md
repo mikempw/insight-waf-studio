@@ -4,6 +4,8 @@
 
 Use the six `-access-hazards` files from RC.91. [Current results](RC91-REVIEWS.md) cover the same 8,880 unique inputs on the original two profiles. Both offline engines block 4,141 refused inputs and verify 2,740 accepted inputs with exact modeled restoration. Another 1,973 accepted inputs and 26 warnings still require review. The archive contains validation-only observations. Keep the 73 live recovery reviews and both quarantines open.
 
+The [paired rerun](test/rc91-ve-access-hazards.json) matched all 360 existing files on each original VE. Run `node --test test/rc91-ve-access-hazards.test.mjs` to compare saved outcomes locally. Set `RC91_COMPARE_NATIVE=yes` and point `CARGO_TARGET_DIR` at the matching validation build to compare the native predictor as well. Neither command contacts a device.
+
 The [translation and persistence audit](RC91-REVIEWS.md#translation-and-persistence-comparisons) verifies a comparison for every refusal in the four groups. The 15 newly modeled services keep both the access block and a specific translation or persistence warning. A setting comparison cannot approve a service with an empty access policy.
 
 The rollback rehearsal compares exact archived profiles for 519 held declarations. A separate [synthetic inventory audit](RC91-REVIEWS.md#rollback-on-a-synthetic-inventory) covers 618 checks on 360 existing proposals. These groups overlap. A different module inventory cannot clear the original review. See [profile comparisons and readbacks](RC91-REVIEWS.md#profile-comparisons-and-readbacks) for reproduction steps and limits.

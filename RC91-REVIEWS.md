@@ -11,6 +11,18 @@ The six `-access-hazards` prerelease files use the same 8,880 distinct configura
 
 ## Translation and persistence comparisons
 
+Both original lab VEs repeated all four groups on TMOS 17.5.1.6 build 0.0.25. The [saved results](test/rc91-ve-access-hazards.json) match the earlier input hashes and MCPD results. The [comparison test](test/rc91-ve-access-hazards.test.mjs) checks the current predictions against all 720 observed outcomes. Both devices reported unchanged state after validation. No changes were committed. The table gives counts **per VE**.
+
+| Existing group | Files | Accepted | MCPD rejected |
+| --- | ---: | ---: | ---: |
+| SNAT | 108 | 72 | 36 |
+| Persistence | 108 | 52 | 56 |
+| Holdout services | 72 | 48 | 24 |
+| Renamed services | 72 | 42 | 30 |
+| Total | 360 | 214 | 146 |
+
+The 54 [separate SNAT repair observations](test/rc91-ve-matrix-repairs.json) come from a prior paired trial. Those repairs were compared locally against that evidence. They are outside this four-group rerun.
+
 In Change verification, open **Compare a lab alternative** after a recorded refusal. **Check alternative offline** verifies that separate declaration and leaves the original draft and rollback gate intact. The lab advice concerns only the recorded service. For example, switching from automap to an explicit translation pool changes the return path. Check address ownership and available ports before using it.
 
 The [comparison audit](scripts/rc91-translation-audit.mjs) covers all 146 refusals in four frozen groups. The editor already offered 92 comparisons. It now also links the 30 renamed and 24 holdout services to their own archived repairs. The 146 refusals map to 87 distinct accepted alternatives. A reused alternative counts once per modeled inventory.
