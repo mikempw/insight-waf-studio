@@ -1,0 +1,26 @@
+{
+  "strict": "a4760534045b799d8c1e534045338d7e3922f7b4765dd59ce1a2ccd1911ee2b3",
+  "worker": "355e14b8da4e3b3654d9cccbf38b79727dba46988e9e9b19fd43ecac63e8534a",
+  "profiles": [
+    "asm,ltm",
+    "apm,ltm"
+  ],
+  "results": [
+    {
+      "part": "novel",
+      "inputs": "f63195d258c09526fa01e83d72141043f5ba6d96be5732f5b4c64964ef128d34",
+      "rows": [
+        {
+          "strict": "PPPPPRFRRFRRPPPPPRFRRFRRPPPPPRFRRFRRPPPPPRFRRFRRRRRRRRFRRFRRRRRRRRFRRFRR",
+          "forecast": "AAAAARR??R??AAAAARR??R??AAAAARR??R??AAAAARR??R???????RR??R???????RR??R??",
+          "digest": "6b0c9dd9bc60132e8cb49048500940a00d15819e7b38e63a1bec7c85fa6c3645"
+        },
+        {
+          "strict": "PPPPPRFRRFRRPPPPPRFRRFRRPPPPPRFRRFRRPPPPPRFRRFRRRRRRRRFRRFRRRRRRRRFRRFRR",
+          "forecast": "AAAAARR??R??AAAAARR??R??AAAAARR??R??AAAAARR??R???????RR??R???????RR??R??",
+          "digest": "6b0c9dd9bc60132e8cb49048500940a00d15819e7b38e63a1bec7c85fa6c3645"
+        }
+      ]
+    }
+  ]
+}
