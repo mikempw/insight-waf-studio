@@ -628,6 +628,7 @@ fn trace_with<'a, 'b: 'a>(
     r["default_pool"] = json!(val(v, "pool").filter(|s| *s != "none"));
     affinity::attach(db, v, q, &mut r);
     http_stack::attach(db, v, &mut r);
+    crate::http_options::attach(db, v, &mut r);
     sni::attach(db, v, q, &mut r);
     waf::attach(db, v, q, &mut r);
     publication::attach(db, v, q, &mut r);
@@ -672,6 +673,7 @@ const STEPS: &[&str] = &[
     "mode",
     "profiles",
     "http_stack",
+    "http_options",
     "sni",
     "irules",
     "irule",
@@ -788,7 +790,7 @@ pub(super) fn attach(
     if !q.sni.is_empty() {
         result["request"]["sni"] = json!(q.sni);
     }
-    if ["sni","http_stack","source_group","cookie_persistence"].iter().any(|k|before.get(*k).is_some()||risk.get(*k).is_some()) {
+    if ["sni","http_stack","http_options","source_group","cookie_persistence"].iter().any(|k|before.get(*k).is_some()||risk.get(*k).is_some()) {
         result["review"] = json!(true);
     }
     // Comparing configured limits is possible without live connection counters.
@@ -826,6 +828,7 @@ pub(super) fn attach(
             && back["cookie_persistence"]["status"] != "UNRESOLVED"
             && back["sni"]["status"] != "UNRESOLVED"
             && back["http_stack"]["status"] != "UNRESOLVED"
+            && back["http_options"]["status"] != "UNRESOLVED"
             && back["irule"]["status"] != "UNRESOLVED"
             && result["before"]["warnings"] == back["warnings"]
             && result["before"]["top_candidates"] == back["top_candidates"];

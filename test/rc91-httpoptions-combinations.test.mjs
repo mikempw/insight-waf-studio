@@ -1,0 +1,44 @@
+// Synthetic Cartesian checks only. These services are distinct from the VE receipts.
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {httpOptionsDraft,checkedHttpOptions} from '../public/rc91-httpoptions-builder.mjs';
+import {recordedMerge} from '../public/merge-generator.mjs';
+import {editInspector} from '../scripts/rc91-edit-replay.mjs';
+
+test('HTTP option combinations preserve explicit choices without inheriting an appliance observation',async()=>{
+ const {inspect,target}=editInspector(false,'merge');
+ const toggles=['disabled','enabled'];
+ const inputs=new Set();
+ for(const group of ['http','https']){
+  const modules=group==='http'?'asm,ltm':'apm,ltm';
+  const {base,text,request}=httpOptionsDraft(group+'-configured',modules);
+  for(const insert of toggles)for(const accept of toggles)for(const transform of toggles)
+  for(const rewrite of ['none','matching','all','nodes'])
+  for(const req of ['sustain','rechunk'])for(const res of ['sustain','rechunk','unchunk']){
+   const change=text.replaceAll('stick91_','labmatrix_')
+    .replace('insert-xforwarded-for enabled','insert-xforwarded-for '+insert)
+    .replace('accept-xff disabled','accept-xff '+accept)
+    .replace('oneconnect-transformations enabled','oneconnect-transformations '+transform)
+    .replace('redirect-rewrite matching','redirect-rewrite '+rewrite)
+    .replace('request-chunking rechunk','request-chunking '+req)
+    .replace('response-chunking rechunk','response-chunking '+res);
+   assert.ok(!inputs.has(change));inputs.add(change);
+   const tx=await inspect(base,change,undefined,JSON.stringify(request));
+   assert.equal(tx.status,'PASS');
+   assert.ok(tx.rollback_gate.verified&&!tx.native_verified);
+   const ref=await recordedMerge(base,change,modules,target,tx);
+   assert.ok(!ref.match&&!ref.eligible);
+   const trace=checkedHttpOptions(tx.flow.after);
+   assert.equal(trace.status,'CONFIGURED');
+   assert.deepEqual([trace.insert_xforwarded_for,trace.accept_xff,trace.oneconnect_transformations],
+    [insert,accept,transform].map(x=>x==='enabled'));
+   assert.deepEqual([trace.client_ssl,trace.redirect_rewrite,trace.request_chunking,trace.response_chunking],
+    [group==='https',rewrite,req,res]);
+   assert.ok(!trace.headers_verified&&!trace.traffic_verified&&!trace.native_verified);
+   const undo=tx.generated_rollback.script;
+   const restored=await inspect(base,change,undo);
+   assert.ok(restored.manual_rollback.matches_baseline&&restored.rollback_gate.verified);
+  }
+ }
+ assert.equal(inputs.size,384);
+});

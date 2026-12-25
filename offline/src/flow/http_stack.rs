@@ -88,6 +88,7 @@ fn read(db: &Db, v: &Obj, result: &mut Value) -> Option<()> {
         return None;
     }
     let mut seen = Set::new();
+    let configured_http = crate::http_options::configured_profile(db, v);
     let mut custom = Set::new();
     for (token, args) in checks::pairs(entries) {
         let name = token.word;
@@ -115,7 +116,7 @@ fn read(db: &Db, v: &Obj, result: &mut Value) -> Option<()> {
             H2 => "http2",
             ONE => "oneconnect",
             ROUTER => "router",
-            _ if plain_http(db, name) => {
+            _ if plain_http(db, name) || configured_http == Some(name) => {
                 custom.insert(name);
                 "http"
             }

@@ -110,29 +110,52 @@ impl Scan<'_, '_> {
     pub(super) fn transport_profile(&mut self, i: &Item) {
         self.reference(i, "defaults-from", &i.o.kind);
         if i.o.kind == "ltm profile http" {
-            self.supported(
-                i,
-                &[
-                    "defaults-from",
-                    "insert-xforwarded-for",
-                    "oneconnect-transformations",
-                    "proxy-type",
-                    "redirect-rewrite",
-                    "request-chunking",
-                ],
-            );
-            self.enums(
-                i,
-                &["insert-xforwarded-for", "oneconnect-transformations"],
-                &["enabled", "disabled"],
-            );
+            let measured = self.release == Some([17, 5, 1, 6]);
+            let fields = crate::http_options::FIELDS;
+            if measured {
+                self.supported(i, fields);
+                self.enums(i, &["accept-xff"], &["enabled", "disabled"]);
+                self.enums(i, &["response-chunking"], crate::http_options::CHUNK_RESPONSE);
+                self.enums(i, &["request-chunking"], crate::http_options::CHUNK_REQUEST);
+                if crate::http_options::explicit(i.o) {
+                    if !crate::http_options::identity(self.state, i.o) {
+                        self.note(i, "defaults-from", "HTTP_OPTIONS_IDENTITY",
+                            "The HTTP profile or its parent shares a path with another profile. Confirm their identities before reuse or removal.", false);
+                    }
+                    if !i.o.fields.contains_key("defaults-from") {
+                        self.note(i, "defaults-from", "HTTP_OPTIONS_PARENT",
+                            "Supply the parent profile before relying on inherited HTTP settings.", false);
+                    }
+                    if let Some(f) = i.o.fields.get("explicit-proxy") {
+                        if let Some([key, name]) = f.list() {
+                            if key.word == "dns-resolver" && name.group.is_none() {
+                                self.link(i, "explicit-proxy", "net dns-resolver", name.word, name.line);
+                            }
+                        }
+                    }
+                    if matches!(val(i.o,"proxy-type"),Some("explicit"|"transparent")) {
+                        // A resolver declaration alone is not an attachment.
+                        // Leave proxy-specific blocks and inherited settings for review.
+                        let missing = val(i.o, "proxy-type") == Some("explicit")
+                            && val(i.o, "defaults-from") == Some("/Common/http")
+                            && i.o.fields.keys().all(|k| fields.contains(k))
+                            && !i.o.repeated && crate::http_options::identity(self.state, i.o);
+                        let message = if missing {
+                            "Configure a DNS resolver on this explicit proxy and recheck its dependencies, or select reverse mode for a reverse proxy."
+                        } else {
+                            "Verify the target proxy mode and its dependencies before relying on this HTTP service."
+                        };
+                        self.note(i, "proxy-type", "HTTP_OPTIONS_PROXY", message, missing);
+                    }
+                }
+            } else {
+                self.supported(i, &["defaults-from", "insert-xforwarded-for", "oneconnect-transformations",
+                    "proxy-type", "redirect-rewrite", "request-chunking"]);
+                self.enums(i, &["request-chunking"], &["rechunk", "sustain"]);
+            }
+            self.enums(i, &["insert-xforwarded-for", "oneconnect-transformations"], &["enabled", "disabled"]);
             self.enums(i, &["proxy-type"], &["reverse", "explicit", "transparent"]);
-            self.enums(
-                i,
-                &["redirect-rewrite"],
-                &["all", "matching", "nodes", "none"],
-            );
-            self.enums(i, &["request-chunking"], &["rechunk", "sustain"]);
+            self.enums(i, &["redirect-rewrite"], &["all", "matching", "nodes", "none"]);
         } else {
             let toggles = [
                 "reset-on-timeout",
@@ -240,6 +263,8 @@ impl Scan<'_, '_> {
             let mut reuse = [false; 2];
             let mut h2_implicit = false;
             let mut router = None;
+            let mut http_options = false;
+            let mut measured_options = false;
             let mut http_alias = false;
             let mut reuse_all = false;
             for (token, body) in pairs(list(o, "profiles")) {
@@ -287,6 +312,11 @@ impl Scan<'_, '_> {
                     http_sides[0] += u32::from(context != "serverside");
                     http_sides[1] += u32::from(context != "clientside");
                     if name != "/Common/http" {
+                        if let Some(p) = self.state.get(&format!("ltm profile http {name}")) {
+                            http_options |= crate::http_options::explicit(p);
+                            measured_options |= measured && crate::http_options::supported(p)
+                                && crate::http_options::identity(self.state, p);
+                        }
                         let parent = |id: &str| {
                             self.state.get(&format!("ltm profile http {id}"))
                                 .filter(|p| !p.repeated && p.fields.len() == 1)
@@ -313,6 +343,19 @@ impl Scan<'_, '_> {
             let http = http_sides[1] > 0;
             if self.release == Some([17, 5, 1, 6]) {
                 let attached = |name: &str| pairs(list(o, "profiles")).any(|(t, _)| t.word == name);
+                if http_options {
+                    measured_options &= attached("/Common/tcp") && val(o, "ip-protocol") == Some("tcp")
+                        && !attached("/Common/http2") && !attached("/Common/httprouter");
+                    if http_sides.iter().any(|n| *n > 1) {
+                        self.emit(i, "profiles", "HTTP_OPTIONS_OVERLAP",
+                            "Choose one HTTP profile for each side. Do not attach both the base profile and its custom child to the same context.",
+                            measured_options && attached("/Common/http") && http_sides == [2, 2]);
+                    }
+                    if !attached("/Common/tcp") && tcp_sides == [0, 0] {
+                        self.emit(i, "profiles", "HTTP_OPTIONS_TRANSPORT",
+                            "Check the effective transport. The HTTP options trace requires an explicit TCP profile.", false);
+                    }
+                }
                 // Validate the resulting listener, including inherited fields in
                 // partial merges and staged TMSH changes.
                 if val(o, "ip-protocol") == Some("udp") && attached("/Common/tcp") {
@@ -357,7 +400,7 @@ impl Scan<'_, '_> {
                     if one_side(http_sides) && !http2 && !attached("/Common/http2") {
                         self.emit(i, "profiles", "HTTP_CONTEXT_INCOMPLETE",
                             "HTTP covers only one side. Use context all or configure a matching HTTP profile on the other side.",
-                            attached("/Common/http"));
+                            attached("/Common/http") || measured_options);
                     }
                     if attached("/Common/websecurity") && http_sides == [0, 0] {
                         // Preserve more specific existing dependency holds.

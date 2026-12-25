@@ -3,6 +3,7 @@
 import {mountDnsQuery,dnsQueryMatches,dnsSiteSelection} from './rc91-failover-builder.mjs';
 import {sourceMaskForInputs,sourceGroupPanel} from './rc91-sourcemask-builder.mjs';
 import {cookieForInputs,cookiePanel} from './rc91-cookieprofile-builder.mjs';
+import {httpOptionsForInputs,httpOptionsPanel} from './rc91-httpoptions-builder.mjs';
 const el=(tag,text='')=>{
  const node=document.createElement(tag);
  node.textContent=text;
@@ -821,6 +822,7 @@ function path(id,title,trace,comparePersistence=false,expandSnat=false,expandHea
  if(trace.firewall)box.append(firewallSelection(trace,request));
  else if(firewallStops.includes(outcome))throw Error();
  if(trace.http_stack)box.append(httpStack(trace.http_stack));
+ if(trace.http_options!==undefined)box.append(httpOptionsPanel(trace));
  if(trace.sni)box.append(sniSelection(trace.sni,requestName));
  if(trace.dns)box.append(dnsSelection(trace));
  if(request?.dns_query||trace.dns_site)box.append(dnsSiteSelection(trace,request?.dns_query));
@@ -842,7 +844,7 @@ function path(id,title,trace,comparePersistence=false,expandSnat=false,expandHea
  for(const warning of trace.warnings){
   if(trace.irule?.reason===warning||trace.egress?.reason===warning)continue;
   if(trace.health?.reason===warning||trace.limits?.reason===warning)continue;
-  if(trace.dns?.reason===warning||trace.publication?.reason===warning||trace.sni?.reason===warning||trace.http_stack?.reason===warning)continue;
+  if(trace.dns?.reason===warning||trace.publication?.reason===warning||trace.sni?.reason===warning||trace.http_stack?.reason===warning||trace.http_options?.reason===warning)continue;
   if(trace.priority?.status==='UNKNOWN'&&trace.priority.reason===warning)continue;
   if(trace.waf?.status==='UNRESOLVED'&&trace.waf.reason===warning)continue;
   if(['EMPTY','UNRESOLVED'].includes(trace.access?.status)&&trace.access.reason===warning)continue;
@@ -1003,6 +1005,7 @@ export async function mountFlow(panel,{draft,original,current,inspectFlow,record
     const {persistenceForText}=await import('./rc91-persistence-builder.mjs');
     sourceMask=sourceMaskForInputs(draft.baseline,draft.proposal,draft.profile);
     sample=sourceMask?.request??cookieForInputs(draft.baseline,draft.proposal,draft.profile)?.request??
+     httpOptionsForInputs(draft.baseline,draft.proposal,draft.profile)?.request??
      persistenceForText(draft.proposal)?.request;
    }else if(draft.proposal.includes('/Common/snat91_service ')){
     const {snatForText}=await import('./rc91-snat-builder.mjs');
@@ -1225,6 +1228,7 @@ export async function mountFlow(panel,{draft,original,current,inspectFlow,record
    const after=path('vFlowAfter','Proposed',f.after,comparePersistence,expandSnat,Boolean(health),q.sni,f.request);
    cards.append(after);
    for(const [key,card] of [['before',before],['after',after]]){
+    if(f[key]?.http_options&&!f.review)throw Error();
     if(!f[key]?.source_group&&!comparison?.[key]?.source_group)continue;
     if((f[key]?.source_group&&!f.review)||(comparison?.[key]?.source_group&&!comparison.review))throw Error();
     const group=sourceGroupPanel(f[key],f.request.source,comparison?.[key],comparison?.request.source);
@@ -1248,6 +1252,8 @@ export async function mountFlow(panel,{draft,original,current,inspectFlow,record
      output.append(detail);
     }
     const restored=f.rollback.trace;
+    if(restored?.http_options&&f.changed_fields.includes('http_options'))
+     output.append(httpOptionsPanel(restored,'HTTP profile settings after modeled rollback'));
     if(restored?.availability&&f.changed_fields.includes('availability'))
      output.append(administrativeSettings(restored,'Administrative settings after modeled rollback'));
     if(restored?.dnat)output.append(destinationCard(restored,f.request,'Destination translation after modeled rollback'));

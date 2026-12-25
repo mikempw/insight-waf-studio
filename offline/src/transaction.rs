@@ -16,6 +16,7 @@ struct Script {
     site_undo: crate::dns::SiteUndo,
     access_undo: Set<String>,
     port_undo: Set<String>,
+    resolver_undo: Set<String>,
 }
 impl Script {
     fn new(input: &str) -> Result<Self, Error> {
@@ -96,7 +97,7 @@ impl Script {
                 names.insert(w.to_owned(), format!("/Common/{w}"));
             }
         }
-        Ok(Self { text, parts, names, site_undo: Default::default(), access_undo: Set::new(), port_undo: Set::new() })
+        Ok(Self { text, parts, names, site_undo: Default::default(), access_undo: Set::new(), port_undo: Set::new(), resolver_undo: Set::new() })
     }
 }
 fn path<'a>(s: &'a str, names: &'a Names) -> Result<&'a str, &'static str> {
@@ -635,6 +636,7 @@ fn check_linked_delete(
         "ltm profile client-ssl" => {
             &[("ltm virtual", "profiles"), (kind, "defaults-from")]
         }
+        "net dns-resolver" => &[("ltm profile http", "explicit-proxy")],
         "ltm profile dns" => &[("ltm virtual", "profiles"), (kind, "<body>")],
         "net vlan" => &[
             ("ltm virtual", "vlans"),
@@ -696,6 +698,8 @@ fn check_linked_delete(
                 // their top-level parent, never arbitrary nested strings.
                 "<body>" => field.is_some_and(|f| f.args.windows(2).any(|pair|
                     pair[0].word == "defaults-from" && matches(pair[1].word.trim_matches('"')))),
+                "explicit-proxy" => list.windows(2).any(|pair|
+                    pair[0].word == "dns-resolver" && matches(pair[1].word.trim_matches('"'))),
                 "source-address-translation" => list.windows(2).any(|pair|
                     pair[0].word == "pool" && matches(pair[1].word.trim_matches('"'))),
                 "translation" => field.and_then(Field::val).is_some_and(translation),
@@ -715,6 +719,7 @@ fn check_linked_delete(
                     "ltm pool" => "Clear the last-hop pool or restore its virtual server before deleting that pool in a standalone rollback.",
                     "ltm monitor tcp" | "ltm monitor http" | "ltm monitor https" =>
                         "Detach pool, member and node checks and remove child monitors before deleting their monitor in a standalone rollback.",
+                    "net dns-resolver" => "Detach the explicit proxy or remove its HTTP profile before deleting the DNS resolver.",
                     "ltm profile dns" => "Remove DNS listener attachments and derived profiles before deleting their DNS profile in a standalone rollback.",
                     "ltm snatpool" => "Remove listener and standalone SNAT bindings before deleting their SNAT pool.",
                     "ltm snat-translation" => "Remove SNAT pool members and standalone SNAT bindings before deleting their translation.",
@@ -776,7 +781,7 @@ impl<'a> Batch<'a> {
         if diagnostic && !afm && !(self.source == "rollback"
             && action == "delete"
             && release == Some([17, 5, 1, 6])
-            && (graph || kind == "gtm server" || crate::dns::supported(&kind, release)
+            && (graph || kind == "gtm server" || kind == "net dns-resolver" || crate::dns::supported(&kind, release)
                 || crate::isolated_recovery::kind(&kind)
                 || matches!(kind.as_str(), "security firewall policy" | "security firewall rule-list"
                     | "security firewall address-list" | crate::firewall::PORTS | "apm policy access-policy"
@@ -857,7 +862,7 @@ impl<'a> Batch<'a> {
             if words.len() != i + 1 {
                 return Err("Delete expects exactly one object name.");
             }
-            if self.source == "rollback" && !self.open {
+            if self.source == "rollback" && (!self.open || kind == "net dns-resolver") {
                 check_linked_delete(state, &kind, name, &mut self.cost)?;
             }
             if self.source == "rollback" && release == Some([17, 5, 1, 6]) && kind == "net self" {
@@ -894,6 +899,10 @@ impl<'a> Batch<'a> {
             if diagnostic {
                 if !old.is_some_and(|o| o.source == "candidate") {
                     return Err("Diagnostic undo requires a declaration in the candidate.");
+                }
+                if kind == "net dns-resolver"
+                    && (raw_name != name || !script.resolver_undo.contains(&key)) {
+                    return Err("Only a newly declared empty /Common DNS resolver linked to an explicit proxy can be removed in this structural check.");
                 }
                 if kind == crate::firewall::PORTS
                     && (raw_name != name || !script.port_undo.contains(&key)) {
@@ -1725,6 +1734,9 @@ pub(super) fn review(
                 if release == Some([17, 5, 1, 6]) {
                     undo.site_undo = crate::dns::SiteUndo::inspect(base, state);
                     undo.access_undo = crate::apm_recovery::graph_removals(base, state, release);
+                    // Empty, newly created DNS resolvers have no modeled DNS
+                    // behavior. Compare structural removal only, never PASS.
+                    undo.resolver_undo = crate::http_options::resolver_removals(base, state);
                     undo.port_undo = state.iter().filter(|(key, o)| {
                         crate::firewall::diagnostic_ports(o) && !base.contains_key(*key)
                     }).map(|(key, _)| key.clone()).collect();

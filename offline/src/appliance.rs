@@ -32,6 +32,13 @@ pub(crate) fn calibrate(
                 | "HTTP_ROUTER_HTTP2" | "HTTP_ROUTER_ONECONNECT"
                 | "HTTP2_UDP" | "FASTL4_TLS_BRIDGE"), "ltm virtual")
                 if finding["level"] == "FAIL" => "01070734",
+            (Some("HTTP_OPTIONS_OVERLAP"), "ltm virtual") if finding["level"] == "FAIL" => "01070097",
+            (Some("HTTP_OPTIONS_PROXY"), "ltm profile http") if finding["level"] == "FAIL" => "010717e8",
+            (Some("FIELD_VALUE"), "ltm profile http")
+                if ["request-chunking", "response-chunking"].iter().any(|key|
+                    message.ends_with(&format!("for {key}."))
+                    && matches!(obj.fields.get(key).and_then(Field::val), Some("selective" | "preserve"))
+                ) => "01070281",
             (Some("FASTL4_HTTP_STACK"), "ltm virtual") => "01070095",
             (Some("ONECONNECT_UDP"), "ltm virtual") => "01070096",
             (Some("ONECONNECT_CONTEXT" | "HTTP_ROUTER_CONTEXT" | "FASTL4_SPLIT_CONTEXT"), "ltm virtual")

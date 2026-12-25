@@ -139,6 +139,7 @@ export function verification({$,work,api,secured,host,download}){
     $('vHealthDrafts').inert=value;
     $('vSniDrafts').inert=value;
     $('vH2Drafts').inert=value;
+    $('vHttpOptionsDrafts').inert=value;
     $('vPersistenceDrafts').inert=value;
     $('vSnatDrafts').inert=value;
     $('vSitesDrafts').inert=value;
@@ -1285,6 +1286,7 @@ export function verification({$,work,api,secured,host,download}){
   attachBuilder('Stack',async()=>(await import('./rc91-service-builder.mjs')).mountServiceBuilder,'HTTPS service');
   attachBuilder('Sni',async()=>(await import('./rc91-sni-builder.mjs')).mountSniBuilder,'TLS profile');
   attachBuilder('H2',async()=>(await import('./rc91-h2-builder.mjs')).mountH2Builder,'HTTP profile');
+  attachBuilder('HttpOptions',async()=>(await import('./rc91-httpoptions-builder.mjs')).mountHttpOptionsBuilder,'HTTP settings');
   attachBuilder('Routing',async()=>(await import('./rc91-routing-builder.mjs')).mountRoutingBuilder,'HTTP routing');
   attachBuilder('Methods',async()=>(await import('./rc91-methods-builder.mjs')).mountMethodsBuilder,'HTTP method');
   attachBuilder('Iroute',async()=>(await import('./rc91-iroutes-builder.mjs')).mountIrouteBuilder,'iRule routing');
