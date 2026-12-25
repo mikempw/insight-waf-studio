@@ -52,14 +52,31 @@ function priorObservation(kind){
 export function settingsGuide(id){
  const row=get(id);
  if(!row)return 'No reviewed setting for this case.';
- return 'Use a local excerpt from TMOS '+version+' build '+build+'. Include only the nominal sys provision stanzas for '+
-  row.modules.split(',').join(', ')+', optionally sys global-settings with hostname, and the current setting. '+
+ const companions=row.kind==='sslo'?'':'For an update, the excerpt may also contain complete, unchanged NTP, URL schedule or analytics settings within the supported scope. ';
+ return 'Use a local excerpt from TMOS '+version+' build '+build+'. Include the nominal sys provision stanzas for '+
+  row.modules.split(',').join(', ')+', optionally sys global-settings with hostname, and the current setting. '+companions+
   'The text stays in this tab. Omitted fields cannot establish prior values. Do not fill them from lab defaults. '+row.scope;
 }
 const hex=async text=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',
  new TextEncoder().encode(text))),v=>v.toString(16).padStart(2,'0')).join('');
 const normalized=text=>text.replace(/([{}])/g,' $1 ').trim().replace(/\s+/g,' ');
 const check=value=>{if(!value)throw Error('Unverified setting')};
+
+// Match platform_recovery::identify without rewriting the user's snapshot.
+// Only the prior listing can vary in order. The proposal and inverse stay fixed.
+function explicitReadback(name,stanza){
+ for(const [key,,prior] of [definitions.ntp,definitions.schedule]){
+  if(name===key)return stanza===key+' { '+prior+' }';
+ }
+ if(name!==definitions.analytics[0])return false;
+ const fields=stanza.slice(name.length+3,-2).split(' ');
+ if(fields.length!==6)return false;
+ const required=new Set(['offbox-protocol none','offbox-tcp-addresses none','offbox-tcp-port 0']);
+ for(let i=0;i<fields.length;i+=2){
+  if(!required.delete(fields[i]+' '+fields[i+1]))return false;
+ }
+ return required.size===0;
+}
 
 // Recognize only the isolated Rust transition grammar, including a multiline
 // equivalent. Reject duplicate stanzas, hidden commands and extra fields.
@@ -93,11 +110,14 @@ function readPrior(row,base,proposal){
  const global=entries.get('sys global-settings');
  if(global&&!/^sys global-settings \{ hostname [a-zA-Z0-9.-]{1,253} \}$/.test(global))return null;
  entries.delete('sys global-settings');
- if(entries.size!==1||!entries.has(row.name))return null;
+ if(!entries.has(row.name))return null;
  const current=entries.get(row.name);
- if(current===normalized(proposal))return 'omit';
- if(row.prior&&current===normalized(row.prior)&&row.kind!=='sslo')return 'update';
- return null;
+ if(current===normalized(proposal))return entries.size===1?'omit':null;
+ if(!row.prior||row.kind==='sslo')return null;
+ for(const [name,stanza] of entries){
+  if(!explicitReadback(name,stanza))return null;
+ }
+ return 'update';
 }
 function validServer(value){
  return typeof value==='string'&&value.length<=253&&value.includes('.')&&

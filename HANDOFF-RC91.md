@@ -2,7 +2,7 @@
 
 ## Current paired validation
 
-Use the six `-policyundo` files from RC.91. [Current results](RC91-REVIEWS.md) cover the same 8,880 unique inputs on the original two profiles. Both offline engines block 4,141 refused inputs and verify 2,710 accepted inputs with exact modeled restoration. Another 2,003 accepted inputs and 26 warnings still require review. The archive contains validation-only observations. Keep the 73 live recovery reviews and both quarantines open.
+Use the six `-settings-rollback` files from RC.91. [Current results](RC91-REVIEWS.md) cover the same 8,880 unique inputs on the original two profiles. Both offline engines block 4,141 refused inputs and verify 2,710 accepted inputs with exact modeled restoration. Another 2,003 accepted inputs and 26 warnings still require review. The archive contains validation-only observations. Keep the 73 live recovery reviews and both quarantines open.
 
 The rollback rehearsal compares exact archived profiles for 507 held declarations. A separate [synthetic inventory audit](RC91-REVIEWS.md#rollback-on-a-synthetic-inventory) covers 559 checks on 330 existing proposals. These groups overlap. A different module inventory cannot clear the original review. See [profile comparisons and readbacks](RC91-REVIEWS.md#profile-comparisons-and-readbacks) for reproduction steps and limits.
 

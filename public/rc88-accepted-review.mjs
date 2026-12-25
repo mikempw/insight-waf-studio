@@ -115,7 +115,7 @@ async function replay(input,inspect,forward,status,undo,risk=null){
    m.residual_objects.length===remaining.length&&m.residual_objects.every(o=>remaining.includes(o))&&
    tx.findings.some(f=>f.code==='ROLLBACK_INCOMPLETE'&&f.level==='FAIL'));
  }else{
-  const setting=settingsRows.find(s=>s.change===change&&s.prior);
+  const setting=settingsRows.find(s=>s.kind!=='sslo'&&s.prior&&(s.change===change||s.prior===change));
   check(m.matches_baseline===true&&!m.residual_objects.length&&m.coverage.in_scope===names.length&&
    m.coverage.gap_count===tx.coverage.gap_count&&
    names.length===lines.length&&names.every(o=>m.steps.some(s=>s.object===o))&&
@@ -365,8 +365,23 @@ async function pairedRehearsal(original,inspect,risk){
  }else structure=await rehearseStructure({...original,tx:before},inspect);
  check(structure);
  if(structure.outcome==='MISSING_PRIOR'){
-  if(settingsRows.some(row=>row.prior===change))
-   return held('MISSING_PRIOR','This literal setting was accepted by both VEs. Read back the existing fields and confirm the original stanza before building an inverse. A proposed default cannot establish the prior value.');
+  const row=settingsRows.find(s=>s.kind!=='sslo'&&s.prior===change);
+  if(row){
+   // Rehearse the opposite direction on a separate snapshot. Never copy an
+   // effective default or a populated fixture into the original baseline.
+   const example=await context(modules,base+row.change,change);
+   const generated=await replay(example,inspect,'PASS','PASS');
+   const undo=generated.generated_rollback.script;
+   const expected=row.change.slice(row.name.length+3,-3).replace(' { ',' replace-all-with { ');
+   check(undo==='modify '+row.name+' '+expected+'\n');
+   check(generated.changes.length===1&&generated.changes[0].action==='update'&&
+    generated.changes[0].object===row.name&&generated.generated_rollback.command_count===1);
+   await replay(example,inspect,'PASS','PASS',undo);
+   await replay(example,inspect,'PASS','FAIL','delete ltm node /Common/qa_absent\n');
+   const alternative=Object.freeze({...example,undo,strict:true,negativeControlRejected:true,
+    risk:generated.change_report.decision,...flags});
+   return held('CURRENT_SETTING','This example restores a synthetic populated setting. The original baseline lacks this setting. Capture its stanza and effective fields before building an inverse. A proposed default cannot establish the prior value. '+row.scope,false,alternative);
+  }
   check(change.includes('sys provision sslo { level nominal }'));
   return held('FIRST_USE_BLOCKED','This example includes SSLO provisioning. Capture the current provisioning level and verify reversal before changing it. Removing the other objects would leave the provisioning change behind.');
  }
