@@ -102,7 +102,8 @@ function poolMembers(box,trace){
   const label=m.admin_disabled===true?'Disabled':!known?'Unknown':m.priority_active?'Eligible if healthy':'Standby';
   const group=Number.isInteger(m.priority_group)?' · group '+m.priority_group:'';
   const row=el('li');
-  row.append(el('b',label),el('span',m.member+group),el('span',host?host+':'+m.port:'Address unresolved'));
+  const endpoint=trace.dnat?.status==='UNRESOLVED'?'Destination unresolved':host&&m.port?host+':'+m.port:'Address unresolved';
+  row.append(el('b',label),el('span',m.member+group),el('span',endpoint));
   list.append(row);
  }
 }
@@ -706,6 +707,48 @@ function iruleSelection(trace){
  return detail;
 }
 
+const destinationModes={ENABLED:true,DISABLED:false,IMPLICIT:true,UNKNOWN:null};
+function destinationSettings(trace,request,container){
+ const d=trace.dnat;
+ if(d.native_verified!==false||d.traffic_verified!==false||!Array.isArray(d.members)||
+    !Object.hasOwn(destinationModes,d.address_mode)||!Object.hasOwn(destinationModes,d.port_mode)||
+    destinationModes[d.address_mode]!==trace.translate_address||destinationModes[d.port_mode]!==trace.translate_port||
+    typeof d.reason!=='string'||!d.reason)throw Error();
+ if(d.status==='UNRESOLVED'&&!d.members.length){
+  container.append(el('p','Destination unresolved. '+d.reason));
+  return;
+ }
+ const port=n=>Number.isInteger(n)&&n>0&&n<=65535;
+ if(d.status!=='CONFIGURED'||request?.protocol!=='tcp'||request.route_domain!==0||
+    typeof trace.translate_address!=='boolean'||typeof trace.translate_port!=='boolean'||
+    !translationLiteral(request.destination)||!port(request.port)||!Array.isArray(trace.members)||
+    !d.members.length||d.members.length>128||d.members.length!==trace.members.length||
+    d.members.length!==trace.member_count)throw Error();
+ const state={ENABLED:'enabled',DISABLED:'disabled',IMPLICIT:'omitted (modeled on)'};
+ container.append(el('p','Address · '+state[d.address_mode]+' / Port · '+state[d.port_mode]));
+ const pair=(ip,n)=>(ip.includes(':')?'['+ip+']':ip)+':'+n;
+ for(const [i,row] of d.members.entries()){
+  const m=trace.members[i];
+  if(!row.member||row.member!==m.member||row.address!==m.address||row.port!==m.port||
+     !translationLiteral(row.configured_address)||!port(row.configured_port)||
+     row.address!==(trace.translate_address?row.configured_address:request.destination)||
+     row.port!==(trace.translate_port?row.configured_port:request.port))throw Error();
+  const item=el('p');
+  item.append(el('strong',row.member),el('br'),el('span',pair(row.configured_address,row.configured_port)+' → '),
+   el('b',pair(row.address,row.port)));
+  container.append(item);
+ }
+ container.append(el('p',d.reason));
+}
+function destinationCard(trace,request,title='Destination translation'){
+ const box=el('details');
+ box.className='flowDnat';
+ box.open=true;
+ box.append(el('summary',title),el('p','Member endpoint → modeled destination. No traffic was sent.'));
+ destinationSettings(trace,request,box);
+ return box;
+}
+
 function path(id,title,trace,comparePersistence=false,expandSnat=false,expandHealth=false,requestName,request){
  const box=el('section');
  box.id=id;
@@ -736,6 +779,7 @@ function path(id,title,trace,comparePersistence=false,expandSnat=false,expandHea
  if(trace.waf)box.append(wafSelection(trace.waf));
  if(comparePersistence&&virtual&&servicePaths.has(outcome))box.append(persistenceSelection(trace));
  if(hasSnat(trace))box.append(snatSelection(trace,expandSnat));
+ if(trace.dnat)box.append(destinationCard(trace,request));
  if(trace.egress)box.append(memberRoutes(trace,request));
  if(pool&&!trace.irule)box.append(el('p',(outcome==='UNRESOLVED_POOL'?'Missing pool':'Pool')+' · '+pool));
  if(Number.isSafeInteger(trace.member_count))poolMembers(box,trace);
@@ -753,20 +797,60 @@ function path(id,title,trace,comparePersistence=false,expandSnat=false,expandHea
  return box;
 }
 
-// Supplied undo on the synthetic HTTP service gets a separate, read-only
+// Edits on the synthetic HTTP service get a separate, read-only
 // trace. The original strict report alone controls rollback and exports.
-export async function editHealthPanel(original,base,proposal,undo,inspectFlow){
- const request={source:'192.0.2.8',destination:'198.51.100.101',port:80,protocol:'tcp'};
- const [tx,baseline,change,inverse]=await Promise.all([inspectFlow(JSON.stringify(request)),digest(base),digest(proposal),digest(undo)]);
+async function boundEditFlow(original,base,proposal,undo,inspectFlow,port){
+ const request={source:'192.0.2.8',destination:'198.51.100.101',port,protocol:'tcp'};
+ const script=undo||original?.generated_rollback?.script;
+ const [tx,baseline,change,inverse]=await Promise.all([inspectFlow(JSON.stringify(request)),digest(base),digest(proposal),script?digest(script):null]);
  const f=tx?.flow,q=f?.request;
  if(!q||Object.entries(request).some(([key,value])=>q[key]!==value)||q.route_domain!==0||
     q.sni!==undefined||q.source_port!==undefined||q.down!==undefined||q.vlan!==''||q.hostname!==''||q.path!==''||q.query_supplied!==false)return null;
  for(const report of [original,tx]){
   const hashes=report?.change_report?.sha256;
   if(report?.strict!==true||report.mode!=='transaction'||report.applied!==false||report.native_verified!==false||
-     report.target_version!=='17.5.1.6'||report.forward_status!=='PASS'||report.rollback_gate?.source!=='supplied'||
+     report.target_version!=='17.5.1.6'||report.forward_status!=='PASS'||report.rollback_gate?.source!==(undo?'supplied':'generated')||
      hashes?.network!==null||hashes.baseline!==baseline||hashes.proposal!==change||hashes.rollback!==inverse)return null;
  }
+ return f;
+}
+export async function editDestinationPanel(original,base,proposal,undo,inspectFlow,port){
+ if(![80,443].includes(port))return null;
+ const f=await boundEditFlow(original,base,proposal,undo,inspectFlow,port);
+ if(!f?.after?.dnat||!f.before||f.rollback?.trace&&!f.rollback.trace.dnat)return null;
+ const box=el('details'),list=el('ul');
+ box.id='vEditDestination';box.open=true;box.className='siteDiagram';
+ box.append(el('summary','Destination translation through the edit'),
+  el('p','Synthetic request to 198.51.100.101:'+port+'. Each row shows the configured member endpoint → modeled server destination. No member was selected, no traffic was sent and no TLS handshake ran.'));
+ for(const [i,t] of [f.before,f.after,f.rollback?.trace].entries()){
+  const row=el('li');
+  row.append(el('strong',['Before','Proposed',undo?'After supplied undo':'After generated undo'][i]));
+  if(!t){
+   if(undo||original.generated_rollback?.script||original.rollback_gate.verified!==false)return null;
+   row.append(el('p','No modeled rollback path is available.'));
+  }else{
+   if(t.pool!=='/Common/qa_origin'||t.virtual!=='/Common/qa_vip'||t.member_count!==2)return null;
+   if(t.dnat)destinationSettings(t,f.request,row);
+   else if(i===0&&!/\btranslate-(?:address|port)\b/.test(base)&&t.translate_address===true&&t.translate_port===true){
+    row.append(el('p','Both settings omitted. The model uses the configured member endpoints.'));
+    for(const m of t.members)row.append(el('p',m.member+' · '+m.address+':'+m.port));
+   }else return null;
+  }
+  list.append(row);
+ }
+ box.append(list);
+ if(original.rollback_gate.verified===false){
+  const warning=el('p',f.rollback?.trace?
+   'The undo did not restore the starting configuration. Matching destinations alone cannot establish recovery.':
+   'Supply the original translation settings and check the undo before relying on this change.');
+  warning.className='siteWarning';box.append(warning);
+ }
+ return box;
+}
+export async function editHealthPanel(original,base,proposal,undo,inspectFlow){
+ if(!undo)return null;
+ const f=await boundEditFlow(original,base,proposal,undo,inspectFlow,80);
+ if(!f)return null;
  const paths=[f.before,f.after,f.rollback?.trace];
  if(paths.some(p=>p?.pool!=='/Common/qa_origin'||p.virtual!=='/Common/qa_vip'||!p.health)||
     f.before.health.mode!=='SINGLE'||f.before.health.monitors[0]!=='/Common/http')return null;
@@ -1018,6 +1102,7 @@ export async function mountFlow(panel,{draft,original,current,inspectFlow,record
      output.append(detail);
     }
     const restored=f.rollback.trace;
+    if(restored?.dnat)output.append(destinationCard(restored,f.request,'Destination translation after modeled rollback'));
     if(restored?.limits&&f.changed_fields.includes('limits')){
      const detail=el('details');
      detail.append(el('summary','Connection settings after modeled rollback'),connectionLimits(restored.limits,true));

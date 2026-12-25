@@ -244,6 +244,7 @@ pub(super) fn attach(db: &Db, v: &Obj, q: &Request, r: &mut Value) {
         && (q.dst.is_ipv4() || supported(q.dst) && supported(q.src))
         && !v.repeated
         && r["translate_address"] == true
+        && r["dnat"]["status"] != "UNRESOLVED"
         && matches!(
             r["priority"]["status"].as_str(),
             Some("DISABLED" | "MODELED")

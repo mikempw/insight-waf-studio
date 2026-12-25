@@ -683,8 +683,8 @@ dialog::backdrop{background:#06193299;backdrop-filter:blur(3px)}
 #vFlow :is(.flowMembers,.flowRules){list-style:none;margin:0;padding:0}
 #vFlow :is(.flowMembers,.flowRules) li{display:grid;gap:3px;border-top:1px solid var(--line);padding:8px 0;overflow-wrap:anywhere}
 #vFlow .flowRules span{font-size:13px;color:#52637a}
-#vFlow :is(.flowHealth,.flowDns,.flowPublication,.flowIrule,.flowEgress,.flowWaf,.flowFirewall,.flowPersistence,.flowSnat,.flowHttpStack,.flowSni,.flowAccess){margin:12px 0;padding:10px 12px;background:#f2f6fa;border-left:3px solid var(--teal);border-radius:6px}
-#vFlow :is(.flowHealth,.flowDns,.flowPublication,.flowIrule,.flowEgress,.flowWaf,.flowFirewall,.flowPersistence,.flowSnat,.flowHttpStack,.flowSni,.flowAccess) p:last-child{margin-bottom:0}
+#vFlow :is(.flowHealth,.flowDns,.flowPublication,.flowIrule,.flowEgress,.flowWaf,.flowFirewall,.flowPersistence,.flowSnat,.flowDnat,.flowHttpStack,.flowSni,.flowAccess){margin:12px 0;padding:10px 12px;background:#f2f6fa;border-left:3px solid var(--teal);border-radius:6px}
+#vFlow :is(.flowHealth,.flowDns,.flowPublication,.flowIrule,.flowEgress,.flowWaf,.flowFirewall,.flowPersistence,.flowSnat,.flowDnat,.flowHttpStack,.flowSni,.flowAccess) p:last-child{margin-bottom:0}
 #vFlow .flowEnforced+.flowStaged{border-top:1px solid var(--line);margin-top:10px;padding-top:10px}
 #vFlow .flowMembers span:last-child{color:#52637a}
 #vFlowStatus{font-weight:600}

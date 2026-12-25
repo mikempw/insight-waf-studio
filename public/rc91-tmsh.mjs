@@ -169,6 +169,8 @@ const outcomes=new Map([['A','ACCEPTED'],['R','MCPD_REJECTED'],['?','INCONCLUSIV
 // Separate evidence from prediction. A discarded cleanup says nothing about
 // the forward-only transaction, a different baseline, or committed recovery.
 const references={
+ dnat:['f7135fb3c9c3f15602392c2a88a4c0a5cb0e8bf1828792730aa79e19a1e00ae3',48,()=>import('./rc91-dnat-data.mjs')],
+ dnatwords:['dbf44d55aacc22d2f160bf462b85eef58e6ec79a146f79708b24194fcfa41728',30,()=>import('./rc91-dnatwords-data.mjs')],
  backlog:['193aa8471d9a1ecaca843f8e5f6f0ba5772081ea0320a8700ca454ce3a986d18',37,()=>import('./rc91-backlog-data.mjs')],
  quorum:['93ca3945fdae070983a62176bfa1d0bac90ebd30dd62e9a89132ca4af6c9359e',29,()=>import('./rc91-quorum-data.mjs')],
  threshold:['500500500c0ac6aa4159ae31f5fc4fb7e7b46b16425569ecd83400b33b4dd370',16,()=>import('./rc91-threshold-data.mjs')],
@@ -181,13 +183,18 @@ const references={
 export const pairedTransient=text=>pairedEvidence(text,'transient');
 export const pairedProtocol=text=>pairedEvidence(text,'protocol');
 export const pairedOrder=text=>pairedEvidence(text,'order');
-export const pairedEdit=async text=>await pairedEvidence(text,'edit')??await pairedEvidence(text,'restore')??
- await pairedEvidence(text,'quorum')??await pairedEvidence(text,'threshold')??await pairedEvidence(text,'backlog');
+export async function pairedEdit(text){
+ if(typeof text!=='string'||text.length>32768)return null;
+ if(/ translate-(address|port) /.test(text))
+  return await pairedEvidence(text,'dnat')??await pairedEvidence(text,'dnatwords');
+ return await pairedEvidence(text,'edit')??await pairedEvidence(text,'restore')??
+  await pairedEvidence(text,'quorum')??await pairedEvidence(text,'threshold')??await pairedEvidence(text,'backlog');
+}
 async function pairedEvidence(text,kind){
  try{
   const batch=commands(text);
   const [binding,size,load]=references[kind];
-  const protocol=kind==='protocol',order=kind==='order',edit=['edit','restore','quorum','threshold','backlog'].includes(kind);
+  const protocol=kind==='protocol',order=kind==='order',edit=['edit','restore','quorum','threshold','backlog','dnat','dnatwords'].includes(kind);
   if(!batch||!/^[a-f0-9]{64}$/.test(binding))return null;
   const {default:data}=await load();
   // Snapshot before digesting. Do not return references to the shared module.
@@ -215,8 +222,9 @@ async function pairedEvidence(text,kind){
   if(bucket!==(agree?a.bucket:'?')||code!==(agree?a.code:null))return null;
   const outcome=agree?a.outcome:a.bucket==='?'||b.bucket==='?'?'INCONCLUSIVE':'PROFILE_DISAGREEMENT';
   let alternative=null;
-  const commandRefused=kind==='backlog'&&bucket==='?'&&count===5&&['5:ERROR','5:SYNTAX'].includes(rows[digest][6]);
-  const syntaxRefused=(kind==='quorum'||commandRefused)&&bucket==='?'&&rows[digest][6]==='5:SYNTAX'&&count===5;
+  const commandRefused=(['backlog','dnatwords'].includes(kind)&&count===5||kind==='dnat'&&[5,6].includes(count))&&
+   agree&&bucket==='?'&&['5:ERROR','5:SYNTAX'].includes(rows[digest][6]);
+  const syntaxRefused=(kind==='quorum'&&count===5||commandRefused)&&bucket==='?'&&rows[digest][6]==='5:SYNTAX';
   if((protocol||order||edit)&&(bucket==='R'||syntaxRefused||commandRefused)){
    if(!Object.hasOwn(index.examples,target))return null;
    alternative=index.examples[target];
@@ -481,6 +489,94 @@ async function canceledDependency(batch,base,text,inspectPrefix){
  const prefix=text.split('\n').slice(0,start).join('\n').replace(/\r$/,'');
  const before=await inspectPrefix(base,prefix);
  return unresolvedDraft(before,beginning)&&await tmshForecast(before,base,prefix)==='REJECTION_RISK';
+}
+
+// Require a complete TCP/HTTP service with explicit prior translation flags.
+// The isolated four-object inventory is synthetic, never a live result.
+function translationService(base,batch,edit,resolved){
+ let listener;
+ if(base===labBase&&batch.length===6){
+  if(batch[2].object!=='ltm pool '+resolved)return false;
+  listener=batch[3].fields.replace(' profiles add { ',' profiles { ');
+ }else{
+  if(batch.length!==2||!base.startsWith(labBase)||base.length>8192)return false;
+  const lines=base.slice(labBase.length).replaceAll('\r\n','\n').replace(/\n$/,'').split('\n');
+  if(lines.length!==4||!lines[0].startsWith('ltm node ')||!lines[1].startsWith('ltm node ')||
+     !lines[2].startsWith('ltm pool '+resolved+' { members { ')||
+     !lines[3].startsWith(edit.object+' { ')||!lines[3].endsWith(' }'))return false;
+  listener=lines[3].slice(edit.object.length+3,-2);
+ }
+ const [address,options,...extra]=listener.split(' ip-protocol tcp pool ');
+ if(extra.length||!/^destination \/Common\/\d{1,3}(?:\.\d{1,3}){3}:\d{1,5}$/.test(address))return false;
+ const profiles=resolved+' profiles { /Common/tcp { context all } /Common/http { context all }';
+ const settings=' } source-address-translation { type automap } translate-address enabled translate-port enabled';
+ return options===profiles+settings||options===profiles+' /Common/clientssl { context clientside }'+settings;
+}
+
+// Translation options are validated when the command is staged. A later
+// command cannot repair a failed step. A pool reference, by contrast, may
+// be replaced before submit. Keep that intermediate reference on review.
+async function translationEdit(tx,batch,base,text,inspectPrefix,matches){
+ const start=batch.findIndex(c=>c.action==='modify');
+ if(![0,4].includes(start)||![1,2].includes(batch.length-start))return null;
+ const edit=batch[start],last=batch.at(-1),line=start+1;
+ if(edit.kind!=='ltm virtual'||!edit.fields?.startsWith('translate-')||
+    last.object!==edit.object||last.action!=='modify')return null;
+ // Case, abbreviated forms and boolean aliases were refused at staging.
+ // Require the corresponding strict syntax finding for any other literal.
+ const invalid=/^(translate-(?:address|port)) (?!enabled$|disabled$)[a-zA-Z0-9][a-zA-Z0-9_-]{0,62}$/.exec(edit.fields);
+ const repeated=/^(translate-(?:address|port)) disabled \1 enabled$/.test(edit.fields);
+ const pool=/^translate-address disabled translate-port disabled pool (\/Common\/[\w.-]+)$/.exec(edit.fields)?.[1];
+ if((!invalid&&!repeated&&!pool)||(pool&&tx.status==='PASS'))return null;
+ if(start&&(base!==labBase||!tmshDraft(text)||!batch.slice(0,start).every(c=>c.action==='create')||
+    batch.slice(0,start).map(c=>c.kind).join()!=='ltm node,ltm node,ltm pool,ltm virtual'))return null;
+ const unknown='UNKNOWN',risk='REJECTION_RISK';
+ const staged=(s,i)=>matches(s,i)&&s.status==='STAGED';
+ const finding=(f,code)=>f.code===code&&f.object===edit.object&&f.source==='candidate'&&
+    f.line===line&&f.level===tx.status;
+ const [gap]=tx.coverage.gaps;
+ if(tx.status!==tx.forward_status||tx.change_report.decision!=='BLOCK'||tx.rollback_gate?.verified!==false||
+    tx.change_report.rollback?.gate?.verified!==false||tx.coverage.gap_count!==1||gap.line!==line||
+    gap.object!==edit.object||gap.kind!=='ltm virtual'||gap.source!=='candidate'||gap.indexed_only!==false||
+    gap.codes.length!==tx.findings.filter(f=>f.source==='candidate').length||
+    !tx.findings.every(f=>f.source!=='candidate'||gap.codes.includes(f.code))||
+    !tx.steps.slice(0,start).every(staged))return unknown;
+ if(tx.steps[start].status==='FAILED'){
+  if(tx.status!=='FAIL'||tx.staged_count!==start||!matches(tx.steps[start],start)||
+     !tx.findings.some(f=>finding(f,'TRANSACTION'))||
+     !tx.steps.every((s,i)=>i<=start||s.step===i+1&&s.line===i+1&&s.action==='command'&&
+       s.status==='SKIPPED'&&s.object===''))return unknown;
+  if(repeated&&edit===last&&tx.findings.length===1&&
+     tx.findings[0].message==='Unexpected or repeated field in command.')return risk;
+  if(invalid&&(edit===last||last.fields===invalid[1]+' enabled')&&tx.findings.length===2&&
+     tx.findings.some(f=>finding(f,'VIRTUAL_OPTION_SYNTAX')&&f.message.startsWith('For '+invalid[1]+',')))return risk;
+  return unknown;
+ }
+ if(!pool||tx.staged_count!==batch.length||!tx.steps.every(staged)||tx.findings.length!==2||
+    !tx.findings.some(f=>f.source==='rollback'&&f.code==='ROLLBACK_REQUIRED'&&f.level===tx.status))return unknown;
+ const change=tx.changes.find(c=>c.object===edit.object);
+ if(!change||change.action!==(start?'create':'update')||change.line!==batch.length||
+    !['translate-address','translate-port'].every(k=>change.routing?.[k]?.after==='disabled'))return unknown;
+ if(last===edit)return tx.status==='FAIL'&&change.routing.pool?.after===pool&&tx.findings.some(f=>
+    finding(f,'UNRESOLVED')&&f.message.startsWith('Cannot resolve ltm pool '+pool+'.'))?risk:unknown;
+ if(tx.status!=='REVIEW'||typeof inspectPrefix!=='function'||tx.change_report.net_changes!==(start?4:1)||
+    !tx.findings.some(f=>finding(f,'INTERMEDIATE_POOL')&&f.message.includes('ltm pool '+pool+',')))return unknown;
+ const resolved=/^pool (\/Common\/[\w.-]+)$/.exec(last.fields)?.[1];
+ if(!resolved||resolved===pool||!translationService(base,batch,edit,resolved))return unknown;
+ if(start?change.routing.pool?.after!==resolved:
+    change.routing.pool||!['translate-address','translate-port'].every(k=>change.routing[k].before==='enabled'))return unknown;
+ const lines=text.replaceAll('\r\n','\n').split('\n');
+ for(const n of start?[4,5]:[1]){
+  const prefix=lines.slice(0,n).join('\n');
+  const report=await inspectPrefix(base,prefix);
+  const forecast=await tmshForecast(report,base,prefix);
+  if(n===4){
+   if(forecast!=='ACCEPTANCE_POSSIBLE'||report.status!=='PASS')return unknown;
+  }else if(forecast!==risk||(!start&&report.changes.find(c=>c.object===edit.object)?.routing?.pool?.before!==resolved))
+   return unknown;
+ }
+ // Only the pool reference was restored. Both translation edits remain.
+ return 'ACCEPTANCE_POSSIBLE';
 }
 
 // Predict from strict Rust/WASM reports. No result lookup or input substitution.
@@ -1041,6 +1137,8 @@ export async function tmshForecast(tx,base,text,inspectPrefix){
      ['HTTP_MRF_ROUTING','TRANSACTION'].every(code=>tx.findings.some(f=>f.code===code&&
       f.level==='FAIL'&&f.source==='candidate'&&f.line===end+1&&f.object===last.object))&&
      tx.steps.every((step,i)=>matches(step,i)&&step.status===(i===end?'FAILED':'STAGED')))return 'REJECTION_RISK';
+  const translation=await translationEdit(tx,batch,base,text,inspectPrefix,matches);
+  if(translation)return translation;
   if(serviceEditRisk(tx,batch,matches,base===labBase&&tmshDraft(text)))return 'REJECTION_RISK';
   // A reserved VLAN name fails while staging. Subsequent steps are skipped.
   if(tx.status==='FAIL'&&tx.forward_status==='FAIL'&&tx.findings.some(f=>{

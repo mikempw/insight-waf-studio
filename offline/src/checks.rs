@@ -1050,6 +1050,14 @@ pub(crate) fn check_with_attachments(
                 }
                 "translate-address"
                     if virtual_ && matches!(v, "enabled" | "disabled") => {}
+                // Both lab profiles refused a malformed TMSH toggle at
+                // staging, even when followed by a valid replacement.
+                // This does not infer a merge-file rejection.
+                "translate-address" if virtual_ && staging.is_some()
+                    && edited && release == Some([17, 5, 1, 6]) => {
+                    issue!(f, "VIRTUAL_OPTION_SYNTAX",
+                        "For translate-address, select enabled or disabled.", true)
+                }
                 "queue-on-connection-limit" | "queue-depth-limit" | "queue-time-limit" if pool => {
                     if release != Some([17, 5, 1, 6]) {
                         issue!(f,"POOL_QUEUE_SCOPE","Queue controls require a verified target version and an explicit baseline for rollback.",false)

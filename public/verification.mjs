@@ -343,7 +343,7 @@ export function verification({$,work,api,secured,host,download}){
     return /(?:^|\n)[ \t]*(?:create|modify|delete)\s+\/?security\s+firewall\b|(?:^|\s)fw-(?:enforced|staged)-policy(?:\s|$)/i.test(batch);
   }
   async function labCommands(text,emptyLab=false){
-    if(emptyLab&&text.includes('/Common/qa_origin ')){
+    if(emptyLab&&(text.includes('/Common/qa_origin ')||text.includes('/Common/qa_assets '))){
       const edit=await pairedEdit(text);
       if(edit?.edit)return edit;
     }
@@ -405,7 +405,10 @@ export function verification({$,work,api,secured,host,download}){
       item('No paired MCPD verdict','The transaction has no confirmed decision on both lab VEs. Check the commands and target provisioning before retrying.');
     else if(record?.edit&&record.commandRefused)
       item(record.syntaxRefused?'TMSH syntax rejected':'TMSH command refused',
-        'Both VEs refused command '+record.position+' before submission to MCPD. Check the pool setting and its allowed values. Compare the accepted example below.');
+        'Both VEs refused command '+record.position+' before submission to MCPD. '+
+        (/^(?:assets-(?:address|port)-|https?-(?:invalid|repair|repeated)-)/.test(record.id)?
+          'Specify each translation setting once. Use lowercase enabled or disabled and confirm which behavior you need.':
+          'Check the pool setting and its allowed values.')+(record.alternative?' Compare the accepted example below.':''));
     else if(record?.edit&&record.syntaxRefused)
       item('TMSH syntax rejected','Both VEs refused command '+record.position+' before submission to MCPD. Check the minimum and use min N of { /Common/http /Common/tcp }.');
     else if(record?.edit&&!['A','R'].includes(record.bucket))
@@ -430,6 +433,10 @@ export function verification({$,work,api,secured,host,download}){
       item('Whole batch only','The recording covers a single transaction including setup. It cannot verify edits against existing objects, a separate rollback or live traffic.');
     if(record?.edit&&record.bucket==='A'&&/-(wrong|partial)$/.test(record.id))
       item('Incorrect undo','MCPD accepted the final configuration, but the undo leaves the service changed. Select Edits only to check restoration against the synthetic starting service.');
+    if(record?.edit&&record.bucket==='A'&&record.id.endsWith('-implicit-reverse'))
+      item('Original settings omitted','The final command enables both settings explicitly. Check the supplied undo against the starting service in Edits only.');
+    if(record?.edit&&record.bucket==='A'&&record.id.endsWith('-restored-pool'))
+      item('Pool restored, translation disabled','The pool was absent at an intermediate step. Check that edit separately. Returning to the original pool leaves both translation settings changed.');
     const corrected=record?.edit&&record.id.endsWith('-restored');
     if(corrected&&record.bucket==='A')
       item('Invalid intermediate change','Both VEs rejected the same setup and edit without the later correction. Acceptance covers the corrected transaction only. Do not apply the intermediate change separately or rely on the correction as a rollback.');
@@ -867,6 +874,8 @@ export function verification({$,work,api,secured,host,download}){
           mark('vState','Check findings','review');mark('vTx','Unverified','review');mark('vRisk','Review required','review');
         }else if(ltm?.edit&&ltm.bucket==='A'&&/-(wrong|partial)$/.test(ltm.id)&&!blocked){
           mark('vState','Review needed','review');mark('vRisk','Incorrect undo','review');
+        }else if(ltm?.edit&&ltm.bucket==='A'&&/-(implicit-reverse|restored-pool)$/.test(ltm.id)&&!blocked){
+          mark('vState','Review needed','review');mark('vRisk','Settings differ','review');
         }
         item('Temporary model',recorded||service?'The local replay starts with an empty lab inventory. No device was contacted.':'Studio assumed existing dependencies and starting values. Add a configuration for device-specific rollback. No device was contacted.');
         for(const message of findings)item('Review',message);
@@ -945,6 +954,14 @@ export function verification({$,work,api,secured,host,download}){
             if(panel)editPanel={panel};
           }catch{/* A missing trace cannot change the supplied rollback verdict. */}
         }
+      }
+      if(synthetic&&editSession.port&&editSession.proposal===proposal&&tx.forward_status==='PASS'){
+        try{
+          const {editDestinationPanel}=await import('./rc91-flow.mjs');
+          const panel=await editDestinationPanel(tx,originalBase,proposal,undo,
+            flow=>inspect(undo?8:7,originalBase,proposal,undo?'17.5.1.6\n'+undo:snapshot?.version,flow),editSession.port);
+          if(panel)editPanel={panel};
+        }catch{/* No packet diagnostic can change the rollback gate. */}
       }
       const ltm=transport??(!http&&tx&&(pairedLtm(proposal)||tmshDraft(proposal))?
         {record:synthetic?null:await labCommands(proposal),forecast:await tmshForecast(tx,originalBase,proposal,inspectPrefix)}:null);
@@ -1337,12 +1354,12 @@ export function verification({$,work,api,secured,host,download}){
     loadingEdits=true;
     try{
       const {mountEditBuilder}=await import('./rc91-edit-builder.mjs');
-      mountEditBuilder(root,{pending:invalidate,apply:async(baseline,proposal,note,wrong,undo)=>{
+      mountEditBuilder(root,{pending:invalidate,apply:async(baseline,proposal,note,wrong,undo,port)=>{
         if(busy||reading||planView||merging()||!dialog.open)return;
         if((base||commands.value||$('vMerge').value||$('vFile').files.length||$('vMergeFile').files.length)&&
           !confirm('Replace the current baseline and proposal with '+(baseline?'a synthetic service and edits':'the whole service batch')+' and verify offline?'))return;
         reset();base=baseline;commands.value=proposal;
-        editSession={baseline,proposal,note,wrong,undo};
+        editSession={baseline,proposal,note,wrong,undo,port};
         format();
         text('vBaseline',baseline?'Synthetic pool service · TMOS 17.5.1.6':'Whole service batch · empty lab model');
         await run();

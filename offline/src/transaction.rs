@@ -1246,6 +1246,7 @@ fn change(key: &str, old: Option<&Obj>, new: Option<&Obj>, line: usize) -> Optio
                         | "cmp-enabled"
                         | "service-down-immediate-action"
                         | "source-port"
+                        | "translate-address"
                         | "translate-port"
                         | "rate-limit-mode"
                         | "rate-limit-src-mask"

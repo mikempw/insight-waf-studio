@@ -69,6 +69,8 @@ def exercise(browser, origin, width):
             node.dispatchEvent(new Event('change'));
         }
         for(const scope of group.options){
+            // The destination translation groups have their own receipt and trace suite.
+            if(['dnat-http','dnat-https'].includes(scope.value))continue;
             select(group,scope.value);
             for(const option of choice.options){
                 select(choice,option.value);
