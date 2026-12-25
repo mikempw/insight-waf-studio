@@ -21,7 +21,7 @@ const {version,build}=matrix;
 const inventoryParts=[
  'pairs','triples','cover1','aclmerge','sites','queries','failover','dnswaf','dnswafcustom',
  'firewall','firefix','fireports','filter',
- 'access','constraints','contexts','explicit','holdout','httpchains','novel',
+ 'access','accessfix','tlsfix','constraints','contexts','explicit','holdout','httpchains','novel',
  'persistence','repairs','snat','stacks','transport'
 ];
 export async function rehearsalAudit(native=false,selected=parts,output=null){
@@ -75,7 +75,7 @@ export async function rehearsalAudit(native=false,selected=parts,output=null){
  try{
   if(dir){
    const binary=readFileSync('offline/bin/linux-x86_64/bigip-offline');
-   assert.equal(hash(binary),'39decdc7552d61900e18330dc0cd18b98c0174c83c8cf31e41d5211736b36f58');
+   assert.equal(hash(binary),'8560760eebd858c1a495cfdcec8778e1d98f3b608e12bc6277b5f611a4855a96');
    writeFileSync(join(dir,'verify'),binary,{mode:0o500,flag:'wx'});
   }
   for(const part of selected)for(const [i,row] of selectCases('rc88-full-asm-'+part).entries())for(const modules of profiles){
@@ -131,7 +131,7 @@ export async function rehearsalAudit(native=false,selected=parts,output=null){
   if(inventory){
    const inputs=new Set(rows.map(row=>row[2])).size;
    const omissions=rows.reduce((total,row)=>total+row[9],0);
-   assert.deepEqual([inputs,rows.length,omissions],[336,570,3820]);
+   assert.deepEqual([inputs,rows.length,omissions],[345,588,4060]);
    const header='group,index_zero_based,proposal_sha256,original_receipt_sha256,original_modules,original_status,synthetic_modules,synthetic_baseline_sha256,service_block,omissions_blocked,wrong_targets_blocked,deployment';
    const csv=[header,...rows.map(row=>row.join(','))].join('\n')+'\n';
    if(output)writeFileSync(output,csv,{mode:0o600,flag:'wx'});

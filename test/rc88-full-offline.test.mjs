@@ -129,7 +129,7 @@ async function declarations(){
    texts.set(digest,text);
   });
   assert.equal(engine,index.engine);
-  assert.equal(hash(worker),'93e4733c61606b283113e7b988d29a728506f43a3b33c7de638a026ae17d8a1c');
+  assert.equal(hash(worker),'f746fb082be230ae885213f864261b5a0eb5a524c7ff9a56b1d87d8acc683924');
   assert.deepEqual([...excluded],['cf06c17b230bebe6c0737cd8c96b2ff81faf815a09a7efb8df008fd818bc8182']);
   assert.equal(texts.size,1353);
   assert.equal([...texts.values()].filter(t=>t.includes('@EPHEMERAL@')).length,2);
@@ -142,7 +142,7 @@ async function declarations(){
 test('both VE profiles replay all 1,353 unique declarations without passing any matching archived rejection',
  {timeout:180000},async t=>{
  const entries=await declarations(),{dependencies,paired}=await dependencyChanges();
- assert.equal(hash(binary),'39decdc7552d61900e18330dc0cd18b98c0174c83c8cf31e41d5211736b36f58');
+ assert.equal(hash(binary),'8560760eebd858c1a495cfdcec8778e1d98f3b608e12bc6277b5f611a4855a96');
  // Same-batch TMSH validation was discarded. Preserve both the original
  // merge receipts and the different result for deleting DoS in that batch.
  const sharedText=readFileSync(new URL('./rc91-ve-shared.json',import.meta.url),'utf8').replaceAll('\r\n','\n');

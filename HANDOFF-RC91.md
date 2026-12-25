@@ -2,9 +2,11 @@
 
 ## Current paired validation
 
-Use the six `-filter-visibility` files from RC.91. [Current results](RC91-REVIEWS.md) cover the same 8,880 unique inputs on the original two profiles. Both offline engines block 4,141 refused inputs and verify 2,740 accepted inputs with exact modeled restoration. Another 1,973 accepted inputs and 26 warnings still require review. The archive contains validation-only observations. Keep the 73 live recovery reviews and both quarantines open.
+Use the six `-deny-waf` files from RC.91. [Current results](RC91-REVIEWS.md) cover the same 8,880 unique inputs on the original two profiles. Both offline engines block 4,141 refused inputs and verify 2,740 accepted inputs with exact modeled restoration. Another 1,973 accepted inputs and 26 warnings still require review. The archive contains validation-only observations. Keep the 73 live recovery reviews and both quarantines open.
 
-The rollback rehearsal compares exact archived profiles for 519 held declarations. A separate [synthetic inventory audit](RC91-REVIEWS.md#rollback-on-a-synthetic-inventory) covers 570 checks on 336 existing proposals. These groups overlap. A different module inventory cannot clear the original review. See [profile comparisons and readbacks](RC91-REVIEWS.md#profile-comparisons-and-readbacks) for reproduction steps and limits.
+The rollback rehearsal compares exact archived profiles for 519 held declarations. A separate [synthetic inventory audit](RC91-REVIEWS.md#rollback-on-a-synthetic-inventory) covers 588 checks on 345 existing proposals. These groups overlap. A different module inventory cannot clear the original review. See [profile comparisons and readbacks](RC91-REVIEWS.md#profile-comparisons-and-readbacks) for reproduction steps and limits.
+
+The [combined Deny and WAF checks](RC91-REVIEWS.md#deny-policies-with-waf-protection) restore 18 services on a synthetic inventory only. All retain a service block. The 19th has a missing logout reference. Check the original profile before interpreting a synthetic result. Neither quarantine was changed.
 
 The [URL filter checks](RC91-REVIEWS.md#detached-url-filter-checks) verify removal on the APM model for 38 existing inputs. ASM could not stage the command. All 38 retain the ASM review and a deployment block. The Client SSL comparison shows a separate inheritance example and preserves the original certificate hold.
 

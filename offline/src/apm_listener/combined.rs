@@ -7,7 +7,7 @@ use crate::{asm_recovery, Db, Set, Tok};
 
 pub(crate) fn combined(state: &Db, release: Option<[u32; 4]>) -> bool {
     release == Some([17, 5, 1, 6])
-        && (9..=14).contains(&state.len())
+        && (9..=21).contains(&state.len())
         && state.contains_key("sys provision asm")
         && state.contains_key("sys provision apm")
         && state.contains_key("sys provision ltm")
@@ -32,6 +32,12 @@ fn graph(state: &Db, release: Option<[u32; 4]>) -> Option<()> {
     {
         return None;
     }
+    // Only the Deny variants add policy items, an agent and optional
+    // customization or inherited TLS objects to the smaller service.
+    let deny = state.values().any(|o| o.kind == "apm policy agent ending-deny");
+    if !deny && state.len() > 14 {
+        return None;
+    }
     let mut budget: usize = 512;
     let mut names = Set::new();
     for o in state.values() {
@@ -53,7 +59,7 @@ fn graph(state: &Db, release: Option<[u32; 4]>) -> Option<()> {
     if !profiles.iter().any(|p| p.word == "/Common/websecurity") {
         // A separate nominal ASM stanza may be present without a WAF.
         // Policy or profile objects cannot disappear into this branch.
-        if v.fields.contains_key("policies")
+        if deny || v.fields.contains_key("policies")
             || state
                 .values()
                 .any(|o| matches!(o.kind.as_str(), "ltm policy" | "asm policy"))
@@ -86,6 +92,16 @@ fn graph(state: &Db, release: Option<[u32; 4]>) -> Option<()> {
     }
     let no_cookie_bridge = web == 0 && !v.fields.contains_key("persist");
     match (web, profiles.len(), opts) {
+        // A single unconditional WAF policy, either stock TLS after
+        // Web Security or SNI pairs after the access profile.
+        (4, 12, []) | (0, 16, []) if deny => {
+            if state.values().any(|o| o.kind == "ltm rule")
+                || !asm_recovery::routed_binding(controller, state, release)
+            {
+                return None;
+            }
+        }
+        _ if deny => return None,
         // Custom server TLS. A single unconditional ASM enable without
         // an ordinal was measured only in this profile order.
         (0, 12, [o]) if o.group.as_deref() == Some(&[]) => {
@@ -126,6 +142,11 @@ fn graph(state: &Db, release: Option<[u32; 4]>) -> Option<()> {
         .group
         .as_mut()?;
     stack.drain(web..web + 2);
+    if deny {
+        // Keep the original graph for all deletions. The reduced view
+        // must independently satisfy the complete single-path Deny checks.
+        return crate::apm_recovery::deny_graph(&view, release).then_some(());
+    }
     if no_cookie_bridge
         && pair(stack[1].group.as_deref(), "context", "all")
         && pair(stack[3].group.as_deref(), "context", "all")

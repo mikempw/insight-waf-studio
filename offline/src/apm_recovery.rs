@@ -14,7 +14,7 @@ const CUSTOMIZATION: &str = "apm policy customization-group";
 const LOG: &str = "/Common/default-log-setting";
 type Release = Option<[u32; 4]>;
 mod deny;
-pub(crate) use deny::{deny_graph, deny_rank, deny_removals};
+pub(crate) use deny::{combined_deny, deny_graph, deny_rank, deny_removals};
 
 pub(crate) fn modeled_kind(kind: &str) -> bool {
     matches!(kind, POLICY | PROFILE | WEBTOP)
@@ -332,6 +332,7 @@ pub(crate) fn check(
     removed: &Set<String>,
     all: bool,
     release: Release,
+    combined: bool,
 ) {
     if release != Some([17, 5, 1, 6]) {
         return;
@@ -348,7 +349,8 @@ pub(crate) fn check(
                     false,
                 );
             } else if !supported(o, state, release) && o.kind != WEBTOP
-                && !(out.modeled_merge && deny_graph(state, release)) {
+                && !(out.modeled_merge && deny_graph(state, release))
+                && !(combined && combined_deny(state, release)) {
                 out.issue(
                     key,o.source,o.line,"APM_PAIR",
                     "Create one new access policy before its new profile, use distinct /Common names and the default log setting, and check for existing users or overlapping names.",

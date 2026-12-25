@@ -1,6 +1,6 @@
 # RC.91 offline review progress
 
-The six `-filter-visibility` prerelease files use the same 8,880 distinct configuration inputs as [the HTTP profile build](RC91-HTTP-PROFILES.md). The comparison covers 96 groups and 17,882 observations, including duplicates and both module profiles. Each SHA-256 input counts once in this table. An input remains under review if either profile still returns REVIEW.
+The six `-deny-waf` prerelease files use the same 8,880 distinct configuration inputs as [the HTTP profile build](RC91-HTTP-PROFILES.md). The comparison covers 96 groups and 17,882 observations, including duplicates and both module profiles. Each SHA-256 input counts once in this table. An input remains under review if either profile still returns REVIEW.
 
 | Recorded appliance outcome | At freeze | Still under review | Changed to FAIL | Passed on both profiles after review |
 | --- | ---: | ---: | ---: | ---: |
@@ -8,6 +8,14 @@ The six `-filter-visibility` prerelease files use the same 8,880 distinct config
 | Rejected | 2,474 | 0 | 2,474 | 0 |
 | Warning | 26 | 26 | 0 | 0 |
 | Total | 4,990 | 1,999 | 2,474 | 517 |
+
+## Deny policies with WAF protection
+
+The [regression tests](test/rc91-deny-waf.test.mjs) cover 19 previously accepted Deny services with WAF. Neither original VE profile has both security modules. Both original profiles retain their rollback holds. On a **separate synthetic APM + ASM + LTM inventory**, 18 declarations passed strict modeled restoration. Nine appear in the editor. The nine independent samples remain outside its lookup. Rust and WebAssembly refused all 223 incomplete removals and all 223 incorrect targets. The table below counts only the nine editor declarations, each from two starting profiles.
+
+In **Configuration merge**, choose **Check access policies on an HTTPS service**, select the service with WAF and standard logout, then verify and choose **Rehearse rollback offline**. The combined model checks the listener, WAF policy and attachment, access policy and items, TLS parents and backend dependencies. Only Deny is reachable. The 80-point service block stays in place.
+
+The remaining WAF declaration references an absent logout group. Two other services contain the same error. **Compare a lab alternative** shows a separate declaration linking the existing group and switching its source to standard. It cannot establish a working login, committed rollback, or TMM enforcement. The original draft is unchanged.
 
 ## Detached URL filter checks
 
@@ -97,13 +105,14 @@ The [warning mappings](test/rc91-warning-comparison.test.mjs) check the exact te
 
 In the configuration merge editor, choose **Rehearse rollback offline**. When a separate inventory restores the model but has a service risk, open **Synthetic inventory · Deployment blocked**. The panel explains the risk, shows the modeled provisioning and keeps the original proposal and baseline intact. It supplies no rollback script for the selected profile.
 
-Both VEs accepted these 336 existing declarations in validation-only trials on the **original** inventories. The 570 comparisons below reran those declarations with additional nominal provisioning in an empty model. Both engines verified complete removal there. They refused 3,820 omissions and 570 wrong targets. A one-command rollback uses only a wrong target because an empty script would request generation.
+Both VEs accepted these 345 existing declarations in validation-only trials on the **original** inventories. The 588 comparisons below reran those declarations with additional nominal provisioning in an empty model. Both engines verified complete removal there. They refused 4,060 omissions and 588 wrong targets. A one-command rollback uses only a wrong target because an empty script would request generation.
 
 | Service risk in the separate model | Profile checks | Missing steps blocked |
 | --- | ---: | ---: |
 | Pool has no enabled backend | 172 | 674 |
 | Firewall rule has no listener | 6 | 4 |
 | Firewall attachment or rule ordering needs verification | 146 | 732 |
+| WAF listener with a single access path ending in Deny | 18 | 240 |
 | Access profile has no decision path | 160 | 1,300 |
 | DNS dependencies appear after their consumers | 30 | 308 |
 | DNS uses one transport or different TCP and UDP addresses | 18 | 216 |
@@ -116,7 +125,7 @@ The DNS checks require an explicit GTM inventory and a complete set of linked ob
 
 The separate URL-filter recovery control covered APM, ASM, LTM and SWG together. Studio explains the missing evidence for 65 existing declarations that also need AFM, AVR, CGNAT, Fraud Protection or PEM. Neither original inventory established recovery for those combinations.
 
-Run `node scripts/rc91-rehearsal-audit.mjs --inventory --native --csv inventory.csv` on Linux with Node 24 and the matching native verifier. Choose a new file. Omit `--native` to run WebAssembly alone. The CSV contains identifiers, hashes and outcomes. The native comparison checked 12,446 full reports across the selected groups. Its CSV has SHA-256 `e2087eef4396a030826cabbb91eb082a9047d1f7afb88b6540601fe088c86f8d`. The earlier service checks below use the original inventories unless otherwise indicated.
+Run `node scripts/rc91-rehearsal-audit.mjs --inventory --native --csv inventory.csv` on Linux with Node 24 and the matching native verifier. Choose a new file. Omit `--native` to run WebAssembly alone. The CSV contains identifiers, hashes and outcomes. The native comparison checked 12,850 full reports across the selected groups. Its CSV has SHA-256 `e7f95be8f683fe381b83080661b07d4814cc57eb9778f4f135c41aaf66ef085f`. The earlier service checks below use the original inventories unless otherwise indicated.
 
 ## Protected proxies and persistence
 

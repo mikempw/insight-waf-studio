@@ -171,7 +171,11 @@ pub(super) fn inspect(r: &mut Value, base: &Db, state: &Db) {
     if r["mode"] == "merge" && r["target_version"] == "17.5.1.6" {
         let release = Some([17, 5, 1, 6]);
         if crate::checks::combined_access(base, state, release) {
-            factor(&mut factors, "ACCESS_PROFILE_REVIEW", 80, "The access policy has no configured decision path. Verify authentication, session handling and any WAF enforcement before using this service.");
+            if crate::apm_recovery::combined_deny(state, release) {
+                factor(&mut factors, "APM_PAIR", 80, "The only configured access ending is Deny. Confirm the intended policy and WAF enforcement before use. Authentication, session behavior and service availability are unverified.");
+            } else {
+                factor(&mut factors, "ACCESS_PROFILE_REVIEW", 80, "The access policy has no configured decision path. Verify authentication, session handling and any WAF enforcement before using this service.");
+            }
         }
         if crate::firewall::service_merge(base, state, release) {
             if let Some((code, reason)) = crate::firewall::service_risk(state, release) {
