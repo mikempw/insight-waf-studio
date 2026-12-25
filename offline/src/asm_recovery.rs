@@ -3,6 +3,8 @@
 // outside this model. Never infer the prior content of an existing policy.
 use crate::{Db, Field, Obj, Tok};
 pub(crate) mod attachment;
+mod held;
+pub(crate) use held::{held_binding, risk};
 
 fn name(s: &str) -> bool {
     s.len() <= 63
@@ -132,7 +134,7 @@ pub(crate) fn builtin_log(o: &Obj, state: &Db, release: Option<[u32; 4]>) -> boo
         })
         && state
             .get(&format!("ltm policy {}", attached.word))
-            .is_some_and(|p| binding(p, state, release))
+            .is_some_and(|p| binding(p, state, release) || held_binding(p, state, release))
 }
 
 // User-supplied inverses must release the same dependencies as generated

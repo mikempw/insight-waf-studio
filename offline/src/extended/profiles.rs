@@ -236,6 +236,7 @@ impl Scan<'_, '_> {
                     invalid.insert(key.as_str());
                 } else if new_listener && self.changed.contains(key) && !self.base.contains_key(key)
                     && crate::sni::required_default(o)
+                    && !(self.out.modeled_merge && crate::sni::hazard(self.state, self.release) == Some("SNI_DETACHED"))
                     && !self.out.edges.get(key).is_some_and(|refs| !refs.is_empty())
                 {
                     self.emit(
@@ -545,7 +546,8 @@ impl Scan<'_, '_> {
                 self.emit(i,"profiles","TCP_PROFILE_OVERLAP","More than one TCP profile covers the same side. Check clientside and serverside contexts.",false);
             }
             if (http2 || measured && h2_sides[0]) && http && val(o, "serverssl-use-sni") == Some("enabled") {
-                if self.release.is_some_and(gateway_affected) {
+                if self.release.is_some_and(gateway_affected)
+                    && !(self.out.modeled_merge && crate::sni::hazard(self.state, self.release) == Some("VERSION_SNI_GATEWAY")) {
                     self.emit(i,"serverssl-use-sni","VERSION_SNI_GATEWAY","This TMOS build is listed for F5 issue 2199469. An HTTP/2 to HTTP gateway may select the wrong server SSL profile. Check the target build.",false)
                 } else if self.release.is_none() {
                     self.emit(
@@ -619,7 +621,9 @@ impl Scan<'_, '_> {
                     // On 17.5.1.6 client names are case-insensitive and two
                     // unnamed profiles conflict. Server names can repeat.
                     let client_names = measured && side == 0 && !unknown;
-                    if duplicate_name || (client_names && unnamed > 1) {
+                    if (duplicate_name || (client_names && unnamed > 1))
+                        && !(side == 1 && self.out.modeled_merge
+                            && crate::sni::hazard(self.state, self.release) == Some("SNI_DUPLICATE_NAME")) {
                         self.emit(
                             i, "profiles", "SNI_DUPLICATE_NAME",
                             &format!("Two {label} SSL profiles have the same effective server name. Check inherited and unset names."),

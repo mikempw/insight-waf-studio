@@ -80,6 +80,9 @@ pub fn attach(
                 || listeners::reversible_pair(base)
                 || checks::capacity_hold(base).is_some()
                 || crate::cadence::timing(base, release).is_some()
+                || crate::asm_recovery::risk(base).is_some()
+                || crate::http_routing::route_hazard(base, release).is_some()
+                || crate::sni::hazard(base, release).is_some()
                 || crate::persistence_recovery::risk(base, release).is_some()
                 || base.values().any(|v| v.kind == "ltm virtual"
                     && crate::snat_recovery::risk(v, base).is_some())))

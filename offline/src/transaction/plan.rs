@@ -473,6 +473,7 @@ fn render(base: &Db, state: &Db, keys: &[String], release: Option<[u32;4]>) -> R
                 || crate::irule_selection::supported(obj,state,release))=>2,
             "asm policy" if old.is_none() && crate::asm_recovery::policy(obj,release)=>1,
             "ltm policy" if old.is_none() && (crate::asm_recovery::binding(obj,state,release)
+                || crate::asm_recovery::held_binding(obj,state,release)
                 || forwarding_policy(obj,state,release))=>2,
             "ltm snatpool"=>2,"ltm snat-translation"=>1,
             "ltm persistence source-addr"|"ltm persistence cookie" if new.is_some()=>1,

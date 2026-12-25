@@ -6,6 +6,9 @@ use crate::{
     Set,
 };
 
+mod traffic;
+pub(crate) use traffic::hazard;
+
 const CLIENT: &str = "ltm profile client-ssl";
 const SERVER: &str = "ltm profile server-ssl";
 
@@ -239,6 +242,14 @@ pub(crate) fn removable<'a>(
         })
     {
         return removable;
+    }
+    // A detached profile is removable only in a complete new service.
+    if base.len() == 3 && hazard(state, release) == Some("SNI_DETACHED") {
+        for (key, o) in state {
+            if matches!(o.kind.as_str(), CLIENT | SERVER) && !base.contains_key(key) {
+                removable.insert(key.as_str());
+            }
+        }
     }
     let mut roots = Set::new();
     let mut seen = Set::new();

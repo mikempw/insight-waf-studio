@@ -140,6 +140,11 @@ impl Scan<'_, '_> {
                 all.get_or_insert(id);
             }
             if let Some(old) = prior {
+                if self.out.modeled_merge
+                    && crate::http_routing::route_hazard(self.state, self.release) == Some("POLICY_SHADOW")
+                {
+                    continue;
+                }
                 self.policy_warning(i,line,"POLICY_SHADOW",&format!("First-match rule at ordinal {id} appears covered by earlier ordinal {old}. Review order and conditions."))
             }
         }

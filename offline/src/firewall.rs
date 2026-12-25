@@ -20,6 +20,12 @@ const POLICY: &str = "security firewall policy";
 const RULES: &str = "security firewall rule-list";
 const ADDRESSES: &str = "security firewall address-list";
 
+// Both recorded profiles accepted some AFM declarations at merge time
+// without exposing the corresponding TMSH namespace. Preserve the review.
+pub(crate) fn namespace_hold(kind: &str, state: &Db, release: Option<[u32; 4]>) -> bool {
+    release == Some([17, 5, 1, 6]) && matches!(kind, POLICY | RULES) && !provisioned(state)
+}
+
 pub(crate) fn check(
     out: &mut Results,
     state: &Db,
