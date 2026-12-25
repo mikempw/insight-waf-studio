@@ -51,3 +51,14 @@ export function tlsstackExamples(){
  }
  return Object.freeze(rows);
 }
+
+// Repeat both access groups using the accepted standard logout customization.
+// Preserve the modern originals as independent controls.
+export function tlsfixExamples(){
+ if(arguments.length)throw Error('Fixed examples only');
+ return Object.freeze(tlsstackExamples().filter(r=>['access','combined'].includes(r.group)).map(r=>{
+  const group=r.group==='access'?'classic':'protected';
+  return Object.freeze({...r,group,id:r.id.replace(r.group+'-',group+'-'),
+   text:r.text.replace('source modern type logout','source standard type logout')});
+ }));
+}
