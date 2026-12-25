@@ -77,7 +77,9 @@ def exercise(browser, origin, width):
     assert builder.evaluate("""async el=>{
         const {snatForText,snatDraft}=await import('./rc91-snat-builder.mjs');
         const group=el.querySelector('#vSnatGroup'), choice=el.querySelector('#vSnatCase');
-        let count=0;
+        const {snatAlternative}=await import('./rc91-snat-alternatives.mjs');
+        const toggle=el.querySelector('#vSnatAlternative'), source=el.querySelector('#vSnatPreview');
+        let count=0,alternatives=0;
         for(const scope of group.options){
             group.value=scope.value;
             group.dispatchEvent(new Event('change'));
@@ -88,11 +90,24 @@ def exercise(browser, origin, width):
                 const {text}=snatDraft(choice.value,el.querySelector('#vSnatProfile').value);
                 if(preview!==text.replaceAll('/Common/snat91_','/Common/shop_')||snatForText(preview))
                     throw Error('Unexpected customized preview for '+choice.value);
+                const fix=snatAlternative(text);
+                if(Boolean(fix)!==Boolean(toggle.getClientRects().length))
+                    throw Error('Missing or spurious advice for '+choice.value);
+                if(fix){
+                    if(!el.querySelector('#vSnatAdvice').textContent.includes(fix.advice))
+                        throw Error('Unexpected advice for '+choice.value);
+                    toggle.click();
+                    if(source.textContent!==fix.text.replaceAll('/Common/snat91_','/Common/shop_'))
+                        throw Error('Unexpected alternative for '+choice.value);
+                    toggle.click();
+                    if(source.textContent!==preview)throw Error('Original preview changed');
+                    alternatives++;
+                }
                 count++;
             }
         }
-        return count;
-    }""") == 148
+        return [count,alternatives];
+    }""") == [148, 48]
     group.select_option('https')
     choice.select_option('https-named-pair')
     expect(field('Port')).to_have_value('443')
@@ -157,8 +172,54 @@ def exercise(browser, origin, width):
     expect(at('#vSaveUndo')).to_be_disabled()
     expect(at('#vDownloadConf')).to_be_disabled()
     config.click()
+    alternative = field('Alternative')
+    rejected = editor.input_value()
+    expect(field('Advice')).to_contain_text('Reference the declared translation pool')
+    expect(field('Advice')).to_contain_text('template guidance only')
+    alternative.click()
+    pending()
+    expect(generate).to_have_text('Verify custom alternative offline')
+    expect(preview).to_be_visible()
+    assert preview.text_content() == text
+    expect(editor).to_have_value(rejected)
+    expect(choice).to_have_value('combined-missing')
+    assert builder.evaluate('e=>e.scrollWidth<=e.clientWidth+1')
+    replace_draft(page, generate, False)
+    pending()
+    expect(editor).to_have_value(rejected)
+    alternative.click()
+    assert preview.text_content() == rejected
+    alternative.click()
+    apply_custom()
+    expect(editor).to_have_value(text)
+    config.click()
+    # The faulty template has no pool. Adding one introduces a new collision.
     group.select_option('http')
+    choice.select_option('http-no-pool')
+    field('First').fill('192.0.2.25')
+    expect(generate).to_be_enabled()
+    alternative.click()
+    pending()
+    expect(error).to_contain_text('outside the translation pool')
+    expect(field('First')).to_have_attribute('aria-invalid', 'true')
+    expect(generate).to_be_disabled()
+    expect(preview).to_be_empty()
+    expect(editor).to_have_value(text)
+    alternative.click()
+    expect(generate).to_be_enabled()
+    expect(preview).to_contain_text('source-address-translation { type snat }')
+    alternative.click()
+    field('First').fill('192.0.2.82')
+    expect(generate).to_be_enabled()
+    expect(preview).to_contain_text('type snat pool /Common/Web_31_egress')
+    choice.select_option('http-named-negative')
+    expect(generate).to_have_text('Verify custom SNAT offline')
+    expect(field('Advice')).to_contain_text('unsigned timeout')
+    alternative.click()
+    expect(preview).to_contain_text('tcp-idle-timeout 300')
+    expect(preview).to_contain_text('/Common/Web_31_client')
     choice.select_option('http-pool')
+    expect(alternative).to_be_hidden()
     field('Port').fill('8181')
     apply_custom()
     config.click()

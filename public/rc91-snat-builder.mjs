@@ -3,6 +3,7 @@
 import {modeledBaseline} from './merge-generator.mjs';
 import {snatExamples} from './rc91-snat-examples.mjs';
 import {translationsExamples} from './rc91-translations-examples.mjs';
+import {snatAlternative} from './rc91-snat-alternatives.mjs';
 
 const profiles=['asm,ltm','apm,ltm'];
 const groups={
@@ -108,6 +109,14 @@ export function mountSnatBuilder(root,{pending,apply}){
   grid.append(label);
   inputs[key]=input;
  }
+ const compare=el('div'),advice=el('p'),alternative=el('button');
+ advice.id='vSnatAdvice';
+ advice.setAttribute('role','status');
+ alternative.id='vSnatAlternative';
+ alternative.type='button';
+ alternative.setAttribute('aria-describedby',advice.id);
+ alternative.setAttribute('aria-controls','vSnatPreview');
+ compare.append(advice,alternative);
  const guide=el('div'),preview=el('details'),source=el('pre');
  guide.setAttribute('role','status');
  source.id='vSnatPreview';
@@ -119,19 +128,30 @@ export function mountSnatBuilder(root,{pending,apply}){
  error.setAttribute('role','alert');
  root.replaceChildren(
   el('p','Compare a SNAT pool, Automap and no translation on the same virtual server. HTTP and HTTPS also include named translations. Some examples contain deliberate errors.'),
-  settings,variant,toggle,editor,error,guide,preview,
+  settings,variant,toggle,editor,compare,error,guide,preview,
   el('p','After verification, open Trace a request offline to inspect the configuration. This cannot verify the live source address or whether replies reach the client.'),
   button);
- let portEdited=false;
+ let portEdited=false,comparing=false;
  function current(){
-  const draft=snatDraft(choice.value,profile.value);
+  // Look up guidance for the fixed template only. Validate the replacement
+  // from scratch because it can introduce new translation addresses.
+  const row=byId.get(choice.value);
+  const fix=custom.checked&&row&&snatAlternative(row.text);
+  const target=fix&&byId.get(fix.id);
+  compare.hidden=!target||target.group!==row.group||target.text!==fix.text;
+  if(compare.hidden)comparing=false;
+  advice.textContent=compare.hidden?'':fix.advice+(comparing?
+   ' Previewing “'+target.label+'” with your endpoints. Verify it separately.':
+   ' Compare “'+target.label+'” with your endpoints.')+' This is template guidance only.';
+  alternative.textContent=comparing?'Return to original preview':'Preview alternative';
+  button.textContent=comparing?'Verify custom alternative offline':custom.checked?'Verify custom SNAT offline':'Verify SNAT offline';
+  const draft=snatDraft(comparing?target.id:choice.value,profile.value);
   if(!custom.checked)return draft;
   const fields=Object.fromEntries(Object.entries(inputs).map(([key,node])=>[key,node.value]));
   return customize(draft,fields);
  }
  function render(){
   editor.hidden=!custom.checked;
-  button.textContent=custom.checked?'Verify custom SNAT offline':'Verify SNAT offline';
   for(const input of Object.values(inputs))input.removeAttribute('aria-invalid');
   let draft;
   try{draft=current()}
@@ -181,8 +201,12 @@ export function mountSnatBuilder(root,{pending,apply}){
   render();
   if(choice.value!==requested)guide.append(el('p','This service has no matching translation example. The preview shows its standard two-address pool.'));
  }
- group.onchange=()=>{pending();populate()};
- custom.onchange=profile.onchange=choice.onchange=()=>{pending();render()};
+ group.onchange=()=>{comparing=false;pending();populate()};
+ custom.onchange=profile.onchange=choice.onchange=()=>{comparing=false;pending();render()};
+ alternative.onclick=()=>{
+  if(compare.hidden||!custom.checked)return;
+  pending();comparing=!comparing;render();preview.open=true;
+ };
  for(const input of Object.values(inputs))input.oninput=()=>{
   if(input===inputs.Port)portEdited=true;
   pending();render();
