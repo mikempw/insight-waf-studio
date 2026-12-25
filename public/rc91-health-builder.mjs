@@ -1,10 +1,12 @@
 // Fixed example descriptions show configuration intent. The strict worker
 // computes monitor thresholds and hypothetical member eligibility separately.
 import {healthExamples} from './rc91-health-examples.mjs';
+import {probesExamples} from './rc91-probes-examples.mjs';
 import {modeledBaseline} from './merge-generator.mjs';
 
 const profiles=['asm,ltm','apm,ltm'];
 const groups={builtin:'Built-in checks',custom:'Custom checks',chain:'Inherited HTTP check'};
+const protocols={http:'HTTP',https:'HTTPS',tcp:'TCP'};
 const labels={
  standard:'HTTP and TCP',single:'HTTP only',opposite:'TCP and HTTP',any:'1 of 2 checks',every:'2 of 2 checks',
  majority:'2 of 3 checks',all:'All 3 checks',zero:'0 of 2 checks',excess:'3 of 2 checks',negative:'−1 of 2 checks',
@@ -16,7 +18,7 @@ const labels={
  'wrong-kind':'TCP parent for HTTP',self:'Self as parent',omit:'No rule specified',none:'Checks disabled',
  default:'Use default',incomplete:'Unfinished and',either:'HTTP or TCP'
 };
-const rows=healthExamples();
+const rows=[...healthExamples(),...probesExamples()];
 const byText=new Map(rows.map(row=>[row.text,row]));
 const byId=new Map(rows.map(row=>[row.id,row]));
 const el=(tag,text='')=>Object.assign(document.createElement(tag),{textContent:text});
@@ -57,6 +59,120 @@ const guidance={
  incomplete:'Add the second monitor after and, or remove the unfinished conjunction.',
  either:'To require either check, compare min 1 of { … } with this expression.'
 };
+// Only fixed monitor rows enter this view. Preserve explicit values and
+// show which ones come from the declared parent, without guessing defaults.
+const topics={
+ 'Interval and timeout':{standard:'5 s interval · 16 s timeout',inherit:'Built-in defaults',fast:'1 s interval · 4 s timeout',
+  equal:'Equal interval and timeout',slow:'Interval over timeout',zero:'Zero interval',negative:'Negative interval',
+  'timeout-zero':'Zero timeout','timeout-negative':'Negative timeout'},
+ 'Healthy members and recovery':{up:'Up interval · 10 s','up-zero':'Up interval · 0 s','up-fast':'Up interval · 1 s',
+  'up-slow':'Up interval · 20 s','up-negative':'Negative up interval',delay:'Delay · 15 s','delay-long':'Delay · 60 s',
+  'delay-negative':'Negative delay',manual:'Manual resume','manual-delay':'Manual with delay'},
+ 'Destination and routing':{port:'Service port',wildcard:'Member IP and port','bad-port':'Port above 65535',fixed:'Fixed destination',
+  transparent:'Transparent mode','transparent-fixed':'Transparent with target'},
+ 'Request and response':{exchange:'Request and response',send:'Request only',receive:'Response pattern only',
+  empty:'Empty request',reverse:'Reverse without pattern','reverse-pattern':'Reverse with pattern','reverse-delay':'Reverse with delay'},
+ 'Custom parent':{child:'Inherited timing','child-interval':'Override interval','child-timeout':'Override timeout','child-reverse':'Inherit request and reverse'}
+};
+const hints={
+ standard:'Compare the check interval with the timeout. Probe frequency and detection time depend on the running service.',
+ inherit:'The built-in parent supplies the settings. Inspect that parent on the target before relying on its timing.',
+ fast:'More frequent checks increase traffic to the service. Confirm the probe load and expected response time.',
+ equal:'The interval equals the timeout, leaving no margin between checks. Compare a longer timeout.',
+ slow:'The timeout is shorter than the interval. Compare a timeout that allows another check.',
+ zero:'A zero interval needs review. Compare a positive interval before counting on periodic probes.',
+ negative:'The interval is negative. Choose a positive number of seconds.',
+ 'timeout-zero':'Do not rely on a zero timeout for outage detection. Compare a timeout longer than the interval.',
+ 'timeout-negative':'The timeout is negative. Choose a timeout longer than the interval.',
+ up:'Review how often a healthy member is checked compared with one awaiting recovery.',
+ 'up-zero':'Check how the regular interval applies when the up interval is zero.',
+ 'up-fast':'Checking healthy members more often can add load across the pool.',
+ 'up-slow':'The healthy interval exceeds the timeout. Compare a shorter healthy interval.',
+ 'up-negative':'Choose a nonnegative up interval. Review how it relates to the regular interval.',
+ delay:'A delay before reuse can give an application time to warm up after a successful check.',
+ 'delay-long':'This delay exceeds the timeout. Check how long a recovering member should wait before rejoining.',
+ 'delay-negative':'A recovery delay cannot represent negative time. Compare a nonnegative delay.',
+ port:'Check the configured port against every member. A fixed port can differ from a later service change.',
+ wildcard:'The wildcard is intended to follow each member address and service port. Verify those endpoints.',
+ 'bad-port':'65536 exceeds the TCP port range. Use the intended service port between 1 and 65535.',
+ fixed:'All three checks target the same address. A response from it cannot establish the health of each application.',
+ transparent:'Specify a fixed endpoint for this transparent check. Confirm routing through each member before choosing an address.',
+ 'transparent-fixed':'The fixed destination must be reachable through each member. Confirm forwarding and the return path.',
+ exchange:'Confirm that the expected service responds to this exact request with the configured pattern.',
+ send:'No response pattern is explicit. Verify that the check distinguishes an application error from a successful response.',
+ receive:'Only a response pattern is explicit. Confirm what request, if any, the parent supplies.',
+ empty:'An empty request is explicit. Verify whether the service can send the expected response without a request.',
+ reverse:'Specify a request and response pattern for this reverse check. A matching response changes the meaning of the result.',
+ 'reverse-pattern':'A reverse check changes how a matching response is interpreted. Confirm which response should mark a member down.',
+ 'reverse-delay':'Remove the recovery delay from this reverse check. Review how quickly members should return after recovery.',
+ manual:'Manual resume can require operator action before traffic returns. Identify who should restore a member.',
+ 'manual-delay':'A delay alone cannot confirm manual recovery. Decide whether reactivation needs operator action.',
+ child:'The child supplies no timing override. Inspect the parent interval and timeout together.',
+ 'child-interval':'The child interval exceeds its parent’s timeout. Compare the unchanged parent settings.',
+ 'child-timeout':'The child timeout is below its parent’s interval. Compare the unchanged parent settings.',
+ 'child-reverse':'The request and response pattern come from the parent. Check their meaning before reversing the result.'
+};
+function probeOptions(choice,options){
+ choice.replaceChildren();
+ const entries=new Map(options.map(r=>[r.id.slice(r.group.length+1),r]));
+ for(const [title,names] of Object.entries(topics)){
+  const group=el('optgroup');
+  group.label=title;
+  for(const [key,name] of Object.entries(names)){
+   const row=entries.get(key);
+   if(row)group.append(new Option(name,row.id));
+  }
+  choice.append(group);
+ }
+}
+function probeSettings(row){
+ const key=row.id.slice(row.group.length+1),protocol=protocols[row.group];
+ const declaration=name=>{
+  const start='ltm monitor '+row.group+' /Common/health91_'+name+' { ';
+  const line=row.text.split('\n').find(s=>s.startsWith(start));
+  if(!line)return null;
+  const pairs=[...line.slice(start.length,-2).matchAll(/([\w-]+) ("(?:[^"\\]|\\.)*"|\S+)/g)];
+  return Object.freeze(Object.fromEntries(pairs.map(([,field,value])=>[field,value])));
+ };
+ const fields=declaration('probe'),parent=declaration('parent');
+ const port=row.group==='https'?8443:8080;
+ const advice=hints[key]+(protocol==='TCP'?' A TCP connection alone cannot confirm HTTP readiness.':
+  protocol==='HTTPS'?' Confirm that the backend speaks HTTPS and supports the required TLS settings.':
+  ' Confirm that the backend speaks HTTP on the monitored port.');
+ return Object.freeze({key,protocol,fields,parent,port,advice});
+}
+function probeCards(row,card){
+ const {protocol,fields,parent,port}=row.probe;
+ const show=(key,unit='')=>fields[key]!==undefined?fields[key]+unit:
+  parent?.[key]!==undefined?parent[key]+unit+' (parent)':'Not explicit';
+ const optional=(title,field,unit='')=>fields[field]!==undefined||parent?.[field]!==undefined?
+  [title+' · '+show(field,unit)]:[];
+ card(protocol+' monitor · '+row.rule,'Parent · '+fields['defaults-from'],
+  ...(parent?['Built-in parent · '+parent['defaults-from']]:[]),
+  'Destination · '+show('destination'),...optional('Transparent','transparent'),
+  'Member port · '+port+(row.group==='https'?' · Server SSL profile attached':''));
+ card('Check timing','Interval · '+show('interval',' s'),'Timeout · '+show('timeout',' s'),
+  ...optional('Up interval','up-interval',' s'),...optional('Time until up','time-until-up',' s'),
+  ...optional('Manual resume','manual-resume'));
+ if(['send','recv','reverse'].some(field=>fields[field]!==undefined||parent?.[field]!==undefined))
+  card('Request and response','Send · '+show('send'),'Receive pattern · '+show('recv'),...optional('Reverse','reverse'));
+}
+function probeCandidate(row){
+ const alternatives={'up-negative':'up-zero','delay-negative':'delay','bad-port':'port',
+  transparent:'transparent-fixed',reverse:'reverse-pattern','reverse-delay':'reverse-pattern',
+  'child-interval':'child','child-timeout':'child'};
+ const key=alternatives[row.probe.key];
+ const other=byId.get(key?row.group+'-'+key:row.repair);
+ return other?.group===row.group?other:null;
+}
+function probeDifference(row,other){
+ const {fields}=row.probe,next=probeSettings(other).fields;
+ const changed=[...new Set([...Object.keys(fields),...Object.keys(next)])]
+  .filter(key=>fields[key]!==next[key])
+  .map(key=>key+' · '+(fields[key]??'not explicit')+' → '+(next[key]??'not explicit'));
+ return [row.advice,'Compare the '+row.probe.protocol+' settings.',changed.join(' • ')+'.',
+  'Verify that the new settings preserve the intended service check.'].join(' ');
+}
 export function healthDraft(id,profile){
  const row=byId.get(id);
  if(!row||!profiles.includes(profile))throw Error('Select a monitor example and modeled profile.');
@@ -64,6 +180,12 @@ export function healthDraft(id,profile){
  const lines=row.text.split('\n');
  const pool=lines.find(line=>line.startsWith('ltm pool /Common/health91_pool '));
  const rule=pool.match(/ min-active-members 1 monitor (.+) \}$/)?.[1]??'Omitted';
+ const request=Object.freeze({source:'192.0.2.8',destination:'198.51.100.95',port:80});
+ if(Object.hasOwn(protocols,row.group)){
+  const probe=probeSettings(row);
+  return Object.freeze({...row,profile,base:modeledBaseline(profile),request,rule,probe,
+   advice:probe.advice,deploymentEnabled:false});
+ }
  const member=pool.match(/ priority-group 10 monitor (.+?) \} \/Common\/health91_b:/)?.[1];
  const node=lines.find(line=>line.startsWith('ltm node /Common/health91_a ')).match(/ monitor (.+) \}$/)?.[1];
  const definitions=lines.filter(line=>line.startsWith('ltm monitor ')).map(line=>{
@@ -72,7 +194,6 @@ export function healthDraft(id,profile){
  });
  const tls=row.group==='builtin'&&['majority','all'].includes(key);
  const advice=guidance[key]+(tls?' This plain HTTP service may fail an HTTPS check. Verify the protocol at the monitored port.':'');
- const request=Object.freeze({source:'192.0.2.8',destination:'198.51.100.95',port:80});
  return Object.freeze({...row,base:modeledBaseline(profile),profile,rule,member,node,
   definitions:Object.freeze(definitions),advice,request,deploymentEnabled:false});
 }
@@ -82,6 +203,7 @@ export function healthForInputs(base,text,profile){
 }
 function candidate(row){
  if(!row?.repair)return null;
+ if(row.probe)return probeCandidate(row);
  const key=row.id.slice(row.group.length+1);
  const alternatives={conjunction:'any',bare:'any',either:'any','missing-list':'any',zero:'any',
   negative:'any',excess:'every','member-missing':'member'};
@@ -92,6 +214,7 @@ function candidate(row){
 export function healthPair(base,text,profile){
  const row=healthForInputs(base,text,profile),other=candidate(row);
  if(!other||other.text===text)return null;
+ if(row.probe)return [probeDifference(row,other),other.text];
  const key=row.id.slice(row.group.length+1);
  const difference={
   zero:'This changes the minimum from zero to one. It enables a health requirement.',
@@ -120,6 +243,16 @@ function describe(row){
   item.append(el('strong',label),...lines.map(line=>el('span',line)));
   list.append(item);
  }
+ if(row.probe){
+  probeCards(row,card);
+  const advice=el('p',row.advice);
+  const {fields,parent}=row.probe;
+  const interval=Number(fields.interval??parent?.interval),timeout=Number(fields.timeout??parent?.timeout);
+  if(interval>=timeout||interval<=0||timeout<=0)advice.className='siteWarning';
+  box.append(el('p','HTTP listener · 198.51.100.95:80 → A and B at priority 10, C at priority 5.'),
+   list,advice,el('p','Recorded results cover configuration validation only. The trace shows modeled health rules or flags unresolved settings. No probe ran and no response or recovery time was measured.'));
+  return box;
+ }
  card('Pool rule',row.rule,...(row.member?['Member A · '+row.member]:[]),...(row.node?['Node A · '+row.node]:[]));
  card('HTTP service · 198.51.100.95:80','A and B · priority 10','C · priority 5','Minimum active members · 1','All three use port 8080.');
  if(row.definitions.length)card('Custom monitors',...row.definitions);
@@ -141,9 +274,11 @@ export function mountHealthBuilder(root,{pending,apply}){
   label.append(select);settings.append(label);
   return select;
  }
- const profile=field('Profile','Modeled profile'),group=field('Group','Monitor family'),choice=field('Case','Health check rule');
+ const focus=field('Focus','Compare'),profile=field('Profile','Modeled profile');
+ const group=field('Group','Monitor family'),choice=field('Case','Health check rule');
+ focus.add(new Option('Pool rules','rules'));
+ focus.add(new Option('Monitor settings','settings'));
  for(const key of profiles)profile.add(new Option(key.toUpperCase().replace(',',' + '),key));
- for(const [id,title] of Object.entries(groups))group.add(new Option(title,id));
  const preview=el('details'),code=el('pre'),map=el('div'),error=el('p'),note=el('p');
  map.id='vHealthMap';code.id='vHealthPreview';
  note.setAttribute('role','status');error.setAttribute('role','alert');
@@ -151,7 +286,7 @@ export function mountHealthBuilder(root,{pending,apply}){
  const check=el('button','Verify monitors offline'),reset=el('button','Preview alternative rule');
  check.type=reset.type='button';
  check.id='vHealthGenerate';reset.id='vHealthStandard';
- root.replaceChildren(el('p','Compare how one monitor rule affects three pool members. Some examples contain deliberate errors.'),
+ root.replaceChildren(el('p','Compare pool rules or inspect monitor settings for three members. Some examples contain deliberate errors.'),
   settings,note,map,preview,check,reset,error);
  const current=()=>healthDraft(choice.value,profile.value);
  function render(){
@@ -162,12 +297,28 @@ export function mountHealthBuilder(root,{pending,apply}){
   error.textContent=note.textContent='';
  }
  function populate(key='standard'){
-  choice.replaceChildren(...rows.filter(r=>r.group===group.value).map(r=>new Option(labels[r.id.slice(r.group.length+1)]??r.label,r.id)));
+  const options=rows.filter(r=>r.group===group.value);
+  if(focus.value==='settings')probeOptions(choice,options);
+  else choice.replaceChildren(...options.map(r=>new Option(labels[r.id.slice(r.group.length+1)]??r.label,r.id)));
   const next=group.value+'-'+key;
   choice.value=byId.has(next)?next:group.value+'-standard';
   render();
-  if(next!==choice.value)note.textContent='No matching example in this family. Its standard rule is shown.';
+  if(next!==choice.value)note.textContent='No matching example in this family. Its standard settings are shown.';
  }
+ const previousChoices=new Map();
+ function setFocus(){
+  const probes=focus.value==='settings';
+  const previous=byId.get(choice.value);
+  if(previous)previousChoices.set(Object.hasOwn(protocols,previous.group)?'settings':'rules',previous);
+  group.parentElement.firstChild.textContent=probes?'Monitor protocol':'Monitor family';
+  choice.parentElement.firstChild.textContent=probes?'Monitor configuration':'Health check rule';
+  reset.textContent=probes?'Preview alternative settings':'Preview alternative rule';
+  group.replaceChildren(...Object.entries(probes?protocols:groups).map(([key,title])=>new Option(title,key)));
+  const remembered=previousChoices.get(focus.value);
+  if(remembered)group.value=remembered.group;
+  populate(remembered?.id.slice(remembered.group.length+1));
+ }
+ focus.onchange=()=>{pending();setFocus()};
  group.onchange=()=>{
   pending();
   const previous=byId.get(choice.value);
@@ -187,5 +338,5 @@ export function mountHealthBuilder(root,{pending,apply}){
   catch{error.textContent='Unable to verify these monitor settings. Check the draft and retry.'}
   finally{check.disabled=false}
  };
- populate();
+ setFocus();
 }

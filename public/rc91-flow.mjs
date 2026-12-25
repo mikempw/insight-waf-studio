@@ -140,6 +140,23 @@ function healthSelection(trace,expand){
      mode!=='MIN'&&required!==n)throw Error();
   detail.append(el('p','Required per member · '+required+' of '+n),
    el('p',monitors.join(', ')),el('p','Checks that can fail per member · '+loss));
+  for(const monitor of monitors){
+   const seen=new Set();
+   let name=monitor;
+   const defs=trace.health.definitions;
+   while(defs&&Object.hasOwn(defs,name)){
+    if(seen.has(name)||seen.size>=8)throw Error();
+    seen.add(name);
+    const {interval,timeout,parent}=defs[name];
+    if(interval===null&&timeout===null){name=parent;continue}
+    if(!Number.isSafeInteger(interval)||!Number.isSafeInteger(timeout)||
+       interval<1||timeout<=interval||timeout>4294967295)throw Error();
+    const via=name===monitor?'':' (inherited)';
+    detail.append(el('p',monitor+via+' · Check every '+interval+
+     (interval===1?' second':' seconds')+' · Timeout after '+timeout+' seconds'));
+    break;
+   }
+  }
   if(failover&&consistentOutage(trace,failover)){
    const down=failover.down_members,active=failover.active_members;
    const lost=loss+1;

@@ -45,8 +45,15 @@ export async function recordedMerge(baseline,proposal,profile,version,tx){
   message:'The local check could not be reconciled with this input. Check the findings and repeat the verification.'};
  if(comparison.source==='TEMPLATE')return {comparison,match:false,eligible:false,blocked:true,
   message:'This archive entry used temporary credentials. Only the template is available. Verify the final declaration separately.'};
- if(comparison.decision==='WARNING')return {comparison,match:false,eligible:false,blocked:true,
-  message:'The lab recorded a warning. Review the original conditions in Qualification.'};
+ if(comparison.decision==='WARNING'){
+  const timing=comparison.source==='RECORDED_VE'&&comparison.reason==='RECORDED_WARNING'&&
+   ref?.native==='MONITOR_WARNING'&&!ref.template&&!ref.conflict&&ref.strict==='REVIEW'&&
+   ref.warnings.includes('MONITOR_TIMING');
+  return {comparison,match:false,eligible:false,blocked:true,...(timing?{timingWarning:true}:{}),
+   message:timing?'Monitor timing warning on TMOS '+ref.version+' build '+ref.build+' with '+ref.modules.toUpperCase()+
+    '. The lab reported a timing adjustment. Check the inherited interval and choose a longer timeout. No live check or deployment approval.':
+    'The lab recorded a warning. Review the original conditions in Qualification.'};
+ }
  if(!ref?.exact){
   const related=candidatesMcpd(query).length;
   return {comparison,match:false,eligible:false,blocked:comparison.blocked,message:related?

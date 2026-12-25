@@ -512,7 +512,8 @@ export function verification({$,work,api,secured,host,download}){
       }
       if(r.recordedMerge.serviceAlternative){
         const alternative=r.recordedMerge.serviceAlternative;
-        item(r.recordedMerge.record.native==='ACCEPTED'?'Capacity comparison':'Service correction',alternative.advice+' Both lab VEs accepted the alternative for configuration validation only.');
+        item(r.recordedMerge.timingWarning?'Monitor timing comparison':
+          r.recordedMerge.record.native==='ACCEPTED'?'Capacity comparison':'Service correction',alternative.advice+' Both lab VEs accepted the alternative for configuration validation only.');
         showAlternative(alternative);
       }
       const peers=r.recordedMerge.comparison?.otherFindings;
@@ -644,7 +645,8 @@ export function verification({$,work,api,secured,host,download}){
               const row=lookup(baseline,proposal,labProfile);
               if(row){
                 diagram={panel:panel(row),local:!!row.request};
-                if(evidence?.match&&evidence.blocked&&!evidence.comparison?.review?.correction){
+                if((evidence?.match||health&&row.probe&&evidence?.timingWarning)&&
+                   evidence.blocked&&!evidence.comparison?.review?.correction){
                   const alternative=await compare(baseline,proposal,labProfile);
                   if(alternative)evidence.serviceAlternative=alternative;
                 }
@@ -654,7 +656,8 @@ export function verification({$,work,api,secured,host,download}){
           const capacity=evidence?.match&&evidence.record.native==='ACCEPTED'&&
             (tx.findings.some(f=>f.code==='POOL_PRIORITY_CAPACITY')||
              tx.change_report.factors.some(f=>f.code==='NO_BACKEND'));
-          if(capacity||evidence?.match&&evidence.blocked&&['MCPD_REJECTED','SYNTAX_REJECTED','INPUT_REJECTED'].includes(evidence.record.native)&&
+          if(capacity||evidence?.blocked&&(evidence?.timingWarning||
+             evidence?.match&&['MCPD_REJECTED','SYNTAX_REJECTED','INPUT_REJECTED'].includes(evidence.record.native))&&
              !evidence.comparison?.review?.correction&&!evidence.serviceAlternative){
             try{
               const {serviceComparison,capacityComparison}=await import('./rc91-service-comparison.mjs');
