@@ -137,6 +137,7 @@ const files=[
 'rc91-pair-builder.mjs',
 'rc91-pair-templates.mjs',
 'rc91-service-comparison.mjs',
+'rc91-comparison-data.mjs',
 'rc91-flow.mjs',
 'rc91-failmore-examples.mjs',
 'rc91-failover-examples.mjs',

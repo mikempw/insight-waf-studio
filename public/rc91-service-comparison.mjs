@@ -46,6 +46,55 @@ function minimalComparison(text){
  const at=text.includes(' /Common/tcp { }')?' /Common/tcp { }':' profiles {';
  return ['Restore the HTTP profile without changing TLS.',text.replace(at,at+' /Common/http { }')];
 }
+// The same rejected TLS declaration can be the extra object in a pair
+// or a requested member of a triple. Keep both intentions separate.
+const noComparisons=Object.freeze([]);
+let families;
+async function familyIndex(){
+ const [{pairs},{buildPair},{buildTriple,tripleOptions}]=await Promise.all([
+  import('./rc91-pair-templates.mjs'),import('./rc91-pair-builder.mjs'),import('./rc91-triple-builder.mjs')
+ ]);
+ const index=new Map();
+ function include({proposal,correction}){
+  if(!index.has(proposal))index.set(proposal,[]);
+  index.get(proposal).push(correction);
+ }
+ for(const [key] of pairs){
+  const [first,second]=key.split('+');
+  include(buildPair({first,second,variant:'controls'}));
+ }
+ for(const {index} of tripleOptions())include(buildTriple({index,variant:'control'}));
+ return index;
+}
+
+export async function familyComparisons(base,proposal,profile){
+ try{
+  if(!profiles.includes(profile)||base!==modeledBaseline(profile)||
+     typeof proposal!=='string'||proposal.length>512||!proposal.endsWith('\n'))return noComparisons;
+  families??=familyIndex();
+  const matches=(await families).get(proposal);
+  if(!matches)return noComparisons;
+  if(matches.length!==1&&(matches.length!==2||matches[0].kind!=='remove'||matches[1].kind!=='repair'||
+    matches[0].before!==matches[1].before||!matches[1].before.startsWith('ltm profile client-ssl ')))return noComparisons;
+  const original=await digest(proposal),rows=[];
+  for(const {proposal:text,kind,guidance} of matches){
+   const sha256=await digest(text);
+   let strict;
+   for(const modules of profiles){
+    const scope={modules,version:'17.5.1.6',build:'0.0.25',baselineSha256:await digest(modeledBaseline(modules))};
+    const source=matrixLookup({...scope,proposalSha256:original});
+    const result=matrixLookup({...scope,proposalSha256:sha256});
+    if(![source,result].every(r=>r?.exact&&!r.conflict&&!r.template&&!r.eligible)||
+       !['SYNTAX_REJECTED','MCPD_REJECTED'].includes(source.native)||source.strict!=='FAIL'||source.rollback||
+       result.native!=='ACCEPTED'||!['PASS','REVIEW'].includes(result.strict))return noComparisons;
+    if(modules===profile)strict=result.strict;
+   }
+   rows.push(Object.freeze({text,sha256,advice:guidance,kind,strict,family:true,
+    eligible:false,deploymentEnabled:false,rollbackVerified:false,nativeVerified:false}));
+  }
+  return Object.freeze(rows);
+ }catch{return noComparisons}
+}
 export function serviceComparison(base,proposal,profile){
  return compare(base,proposal,profile,false);
 }
@@ -133,6 +182,23 @@ async function trafficPair(proposal,advice,text){
  return Object.freeze({advice,text,sha256,strict:'PASS',trafficReview:true,eligible:false,
   nativeVerified:false,deploymentEnabled:false,rollbackVerified:false});
 }
+export async function comparisonGuidance(base,proposal,profile){
+ try{
+  if(!profiles.includes(profile)||base!==modeledBaseline(profile)||
+     typeof proposal!=='string'||proposal.length>4096)return null;
+  const {guidance}=await import('./rc91-comparison-data.mjs');
+  const proposalSha256=await digest(proposal);
+  if(!guidance[proposalSha256])return null;
+  for(const modules of profiles){
+   const r=matrixLookup({modules,version:'17.5.1.6',build:'0.0.25',proposalSha256,
+    baselineSha256:await digest(modeledBaseline(modules))});
+   if(!r?.exact||r.template||r.conflict||r.eligible||r.strict!=='FAIL'||
+      !['INPUT_REJECTED','SYNTAX_REJECTED','MCPD_REJECTED'].includes(r.native))return null;
+  }
+  return guidance[proposalSha256];
+ }catch{return null}
+}
+
 async function compare(base,proposal,profile,capacity){
  try{
   if(typeof proposal!=='string'||proposal.length>4096||!profiles.includes(profile)||
@@ -142,7 +208,7 @@ async function compare(base,proposal,profile,capacity){
    (await import('./rc91-availability-builder.mjs')).adminPair(proposal,capacity):null;
   if(capacity&&!admin&&(!row||(!row.id.startsWith('all-')&&row.group!=='minimum')))return null;
   examples??=corrections();
-  let probe=false;
+  let probe=false,linked=false;
   let pair=admin??examples.get(proposal)??minimalComparison(proposal)??selectionAlternative(proposal)??tierAlternative(proposal)??routingAlternative(proposal)??wafAlternative(proposal)??firewallAlternative(proposal);
   if(!pair&&proposal.includes('ltm virtual /Common/ports91_vip ')){
    const {fireportsPair}=await import('./rc91-fireports-builder.mjs');
@@ -244,7 +310,19 @@ async function compare(base,proposal,profile,capacity){
   const renamed=!pair&&/^ltm monitor https \/Common\/(?:vx|shopwest)_health \{ defaults-from \/Common\/https interval 5 timeout 5 \}$/m.test(proposal);
   if(renamed)pair=['Keep the five-second interval and compare a 16-second timeout. Check the expected time to detect a failed member.',
    proposal.replace('interval 5 timeout 5 }','interval 5 timeout 16 }')];
-  if(!pair)return null;
+  if(!pair){
+   if(capacity)return null;
+   const choices=await familyComparisons(base,proposal,profile);
+   if(choices.length)return choices.length===1?choices[0]:null;
+   const {links,targets}=await import('./rc91-comparison-data.mjs');
+   const link=links[await digest(proposal)];
+   if(!link)return null;
+   const [target,advice]=link;
+   const text=targets[target];
+   if(typeof text!=='string'||await digest(text)!==target)return null;
+   pair=[advice,text];
+   linked=true;
+  }
   const [advice,text]=pair;
   const [original,sha256]=await Promise.all([digest(proposal),digest(text)]);
   let strict;
@@ -256,7 +334,7 @@ async function compare(base,proposal,profile,capacity){
    // preset can still illustrate how to remove that warning on both VEs.
    const timing=(probe||renamed)&&prior?.native==='MONITOR_WARNING'&&prior.strict==='REVIEW'&&
     prior.warnings.includes('MONITOR_TIMING')&&!prior.conflict;
-   if(renamed&&!timing)return null;
+   if(renamed&&!timing||linked&&prior?.strict!=='FAIL')return null;
    if(capacity){
     if(prior?.native!=='ACCEPTED'||prior.strict!=='PASS'||accepted?.strict!=='PASS'||prior.conflict||accepted.conflict)return null;
     // Exact three-member presets only. A modeled inverse does not make
@@ -268,6 +346,6 @@ async function compare(base,proposal,profile,capacity){
       prior.eligible||accepted.eligible||prior.template||accepted.template)return null;
    if(modules===profile)strict=accepted.strict;
   }
-  return Object.freeze({advice,text,sha256,strict,eligible:false,deploymentEnabled:false,rollbackVerified:false});
+  return Object.freeze({advice,text,sha256,strict,...(linked?{linked:true,nativeVerified:false}:{}),eligible:false,deploymentEnabled:false,rollbackVerified:false});
  }catch{return null}
 }

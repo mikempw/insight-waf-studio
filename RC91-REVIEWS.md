@@ -1,6 +1,6 @@
 # RC.91 offline review progress
 
-The six `-access-hazards` prerelease files use the same 8,880 distinct configuration inputs as [the HTTP profile build](RC91-HTTP-PROFILES.md). The comparison covers 96 groups and 17,882 observations, including duplicates and both module profiles. Each SHA-256 input counts once in this table. An input remains under review if either profile still returns REVIEW.
+The six `-verified-comparisons` prerelease files use the same 8,880 distinct configuration inputs as [the HTTP profile build](RC91-HTTP-PROFILES.md). The comparison covers 96 groups and 17,882 observations, including duplicates and both module profiles. Each SHA-256 input counts once in this table. An input remains under review if either profile still returns REVIEW.
 
 | Recorded appliance outcome | At freeze | Still under review | Changed to FAIL | Passed on both profiles after review |
 | --- | ---: | ---: | ---: | ---: |
@@ -8,6 +8,26 @@ The six `-access-hazards` prerelease files use the same 8,880 distinct configura
 | Rejected | 2,474 | 0 | 2,474 | 0 |
 | Warning | 26 | 26 | 0 | 0 |
 | Total | 4,990 | 1,999 | 2,474 | 517 |
+
+## Reviewing rejected drafts
+
+Both VEs repeated 134 existing proposals each on TMOS 17.5.1.6 build 0.0.25. Each returned 76 acceptances, 48 MCPD rejections, eight syntax rejections and two input rejections. The [saved receipts](test/rc91-ve-components-repeat.json) cover constraints, component state, policy bindings and firewall merges. All 268 results matched the original observations. Both VEs reported unchanged state. These checks did not commit changes or exercise TMM traffic.
+
+In the merge editor, select the matching lab profile and verify the unchanged example. The editor keeps the rejected input blocked. Opening a separate comparison never replaces your draft or approves its recovery plan. An accepted configuration may still fail to serve traffic, require different modules or need its own rollback review.
+
+The [editor routing test](test/rc91-comparison-index.test.mjs) checks all 4,141 distinct refusals against both recorded profiles. Counts below use the frozen archive. They do not represent fresh runs of every example.
+
+| Editor outcome | Distinct inputs |
+| --- | ---: |
+| One recorded comparison, including 1,654 newly linked drafts | 4,092 |
+| Two possible TLS comparisons with no default choice | 3 |
+| Specific guidance without a validated replacement | 15 |
+| Independent access probes excluded from lookup | 30 |
+| Credential-dependent template excluded from lookup | 1 |
+
+The three ambiguous drafts can either omit an extra TLS profile or repair its missing parent. The 15 guidance-only cases cover LDAP, GTM listeners, firewall address lists or references, and iRules LX workspaces. A different service or an unrestricted source is unsafe as a substitute.
+
+Run `node scripts/rc91-family-comparison-audit.mjs --native --csv family.csv` and `node scripts/rc91-linked-comparison-audit.mjs --native --csv linked.csv` with fresh output paths. The first checks 966 distinct refusals and 969 choices per profile. The second checks 691 other refusals against 388 different accepted examples per profile. Across both audits, 1,396 of 3,320 comparison checks passed the strict model and 1,924 remained under review. Repeated use of the same example counts separately. No original verdict or deployment eligibility changed.
 
 ## Translation and persistence comparisons
 
@@ -156,7 +176,7 @@ The DNS checks require an explicit GTM inventory and a complete set of linked ob
 
 The separate URL-filter recovery control covered APM, ASM, LTM and SWG together. Studio explains the missing evidence for 65 existing declarations that also need AFM, AVR, CGNAT, Fraud Protection or PEM. Neither original inventory established recovery for those combinations.
 
-Run `node scripts/rc91-rehearsal-audit.mjs --inventory --native --csv inventory.csv` on Linux with Node 24 and the matching native verifier. Choose a new file. Omit `--native` to run WebAssembly alone. The CSV contains identifiers, hashes and outcomes. The native comparison checked 12,850 full reports across the selected groups. Its CSV has SHA-256 `e7f95be8f683fe381b83080661b07d4814cc57eb9778f4f135c41aaf66ef085f`. The earlier service checks below use the original inventories unless otherwise indicated.
+Run `node scripts/rc91-rehearsal-audit.mjs --inventory --native --csv inventory.csv` on Linux with Node 24 and the matching native verifier. Choose a new file. Omit `--native` to run WebAssembly alone. The CSV contains identifiers, hashes and outcomes. The native comparison checked 13,236 full reports across the selected groups. Its CSV has SHA-256 `c52fd79b2d64809255f69ab3d0b2d48762227c4513699d8f2a4eb9683b389b05`. The earlier service checks below use the original inventories unless otherwise indicated.
 
 ## Protected proxies and persistence
 
