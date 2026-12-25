@@ -951,7 +951,8 @@ function contextBound(tx,batch){
  return contexts.every(({line,object,f5_reference:ref})=>{
   const step=batch[line-1];
   if(!Number.isInteger(line)||step?.kind!=='ltm virtual'||step.object!==object||!step.fields||
-     !/(?:^| )profiles (?:add|replace-all-with) \{ /.test(step.fields)||
+     !/(?:^| )profiles +(?:add|replace-all-with) +\{/.test(step.fields)||
+     !/\/Common\/(?:tcp|http) +\/Common\/(?:clientssl +\{ *context +clientside|serverssl +\{ *context +serverside) *\}/.test(step.fields)||
      batch.slice(line).some(c=>c.object===object&&/(?:^| )profiles /.test(c.fields))||
      ref?.mode!=='transaction'||ref.target!==tx.target_version||ref.build!=='0.0.25'||
      ref.message_id!=='01070734')return false;

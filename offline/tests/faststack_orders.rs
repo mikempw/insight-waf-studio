@@ -153,3 +153,57 @@ fn preserve_raw_tcp_across_unrelated_pool_edits_and_standalone_undo() {
             && f["line"] == 1
             && f["code"] == "TLS_TRANSPORT_CONTEXT"));
 }
+
+#[test]
+fn placement_before_a_single_tls_side_matters_but_clear_tcp_and_http_need_no_tls() {
+    let base = base("asm");
+    for side in [CLIENT, SERVER] {
+        for p in [
+            format!("{BARE_TCP} {side} {HTTP}"),
+            format!("{BARE_HTTP} {side} {TCP}"),
+            format!("{BARE_TCP} {BARE_HTTP} {side}"),
+            format!("{BARE_HTTP} {BARE_TCP} {side}"),
+        ] {
+            rejected(&verify(&base, &create(&p), None), 3, "01070734");
+        }
+        for p in [
+            format!("{side} {BARE_TCP} {BARE_HTTP}"),
+            format!("{side} {BARE_HTTP} {BARE_TCP}"),
+            format!("{BARE_TCP} {HTTP} {side}"),
+            format!("{BARE_HTTP} {TCP} {side}"),
+        ] {
+            passed(&verify(&base, &create(&p), None));
+        }
+    }
+    passed(&verify(
+        &base,
+        &create(&format!("{BARE_TCP} {BARE_HTTP}")),
+        None,
+    ));
+    passed(&verify(
+        &base,
+        &create(&format!("{BARE_HTTP} {BARE_TCP}")),
+        None,
+    ));
+}
+
+#[test]
+fn split_commands_and_ambiguous_inventory_cannot_claim_the_observed_id() {
+    let base = base("apm");
+    let invalid = format!("{TCP} {BARE_HTTP} {CLIENT} {SERVER}");
+    let split = format!(
+        "{}modify ltm virtual /Common/sales profiles add {{ {CLIENT} {SERVER} }}\n",
+        create(&format!("{TCP} {BARE_HTTP}"))
+    );
+    let shadow =
+        format!("{base}ltm profile http /Common/clientssl {{ defaults-from /Common/http }}\n");
+    for (b, script) in [(&base, split), (&shadow, create(&invalid))] {
+        let result = verify(b, &script, None);
+        assert!(!result["findings"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|f| f["code"] == "TLS_TRANSPORT_CONTEXT" && !f["f5_reference"].is_null()));
+        assert_eq!(result["rollback_gate"]["verified"], false);
+    }
+}

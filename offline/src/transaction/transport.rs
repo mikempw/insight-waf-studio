@@ -40,7 +40,7 @@ impl Syntax {
 }
 
 // Limit ordering rules to the stock listener fields exercised on the VEs.
-fn stock_bridge(o: &Obj) -> bool {
+fn directional_stack(o: &Obj) -> bool {
     let list = |name: &str| o.fields.get(name).and_then(Field::list);
     if o.repeated
         || o.fields.get("ip-protocol").and_then(Field::val) != Some("tcp")
@@ -92,7 +92,7 @@ fn stock_bridge(o: &Obj) -> bool {
             return false;
         }
     }
-    seen.len() == 4
+    seen.len() >= 3 && seen.contains("/Common/tcp") && seen.contains("/Common/http")
 }
 
 pub(super) fn context(out: &mut checks::Results, key: &str, o: &Obj, spelling: Syntax, new: bool) {
@@ -104,10 +104,15 @@ pub(super) fn context(out: &mut checks::Results, key: &str, o: &Obj, spelling: S
     };
     let items = field.list().unwrap_or_default();
     let attached = |name: &str| checks::pairs(items).any(|(p, _)| p.word == name);
-    if !attached("/Common/clientssl") || !attached("/Common/serverssl") {
+    let client = attached("/Common/clientssl");
+    let server = attached("/Common/serverssl");
+    if !client && !server {
         return;
     }
-    let known = stock_bridge(o)
+    if !(client && server) && !(attached("/Common/tcp") && attached("/Common/http")) {
+        return;
+    }
+    let known = directional_stack(o)
         && !out.evidence.get(key).is_some_and(|entry| {
             entry.causes.contains("HTTP_PROFILE_IDENTITY")
                 || entry.causes.contains("SSL_PROFILE_IDENTITY")
@@ -136,7 +141,7 @@ pub(super) fn context(out: &mut checks::Results, key: &str, o: &Obj, spelling: S
         }
     } else if bare && spelling.partial {
         "Profile order across separate collection edits needs review. Use one complete replacement with explicit settings blocks for TCP and HTTP."
-    } else if !known && (bare || new && implicit) {
+    } else if !known && (bare || new && implicit && client && server) {
         "Check the implicit transport context on this TLS listener. Use explicit context all for TCP and HTTP and verify the remaining profiles."
     } else {
         return;
