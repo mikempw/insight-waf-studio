@@ -168,7 +168,7 @@ def exercise(browser, origin, width):
         assert name in accepted
         if not name.endswith('-implicit'):
             expect(builder).to_contain_text('Profile selection is ambiguous')
-        if name.endswith('-same-name') or (name.startswith('waf-') and profile == 'apm,ltm'):
+        if name.startswith('waf-') and profile == 'apm,ltm':
             expect(at('#vTx')).to_have_text('REVIEW')
         else:
             expect(at('#vTx')).to_have_text('PASS')
@@ -176,8 +176,14 @@ def exercise(browser, origin, width):
             expect(at('#vState')).to_have_text('Change blocked')
             expect(at('#vReverse')).to_contain_text('restored the modeled configuration')
             expect(at('#vScript')).to_contain_text('delete ltm virtual /Common/stick91_service')
-            expect(at('#vScript')).not_to_contain_text('delete ltm persistence')
-            expect(items).to_contain_text('Select one explicit default' if name.endswith('-implicit') else 'Keep one cookie attachment')
+            if name.endswith('-same-name'):
+                expect(items).to_contain_text('The active persistence binding is unresolved')
+                script = at('#vScript').inner_text().splitlines()
+                for kind in ('cookie', 'source-addr'):
+                    assert script.index(f'delete ltm persistence {kind} /Common/stick91_session') > script.index('delete ltm virtual /Common/stick91_service')
+            else:
+                expect(at('#vScript')).not_to_contain_text('delete ltm persistence')
+                expect(items).to_contain_text('Select one explicit default' if name.endswith('-implicit') else 'Keep one cookie attachment')
         expect(at('#vSaveUndo')).to_be_disabled()
         expect(at('#vDownloadConf')).to_be_disabled()
         open_trace()

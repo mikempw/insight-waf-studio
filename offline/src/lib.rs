@@ -30,6 +30,7 @@ pub mod messages;
 mod parity;
 pub use lab::{dispatch, job};
 mod listeners;
+mod standalone_listener;
 mod parser;
 mod platform_recovery;
 mod provisioning;

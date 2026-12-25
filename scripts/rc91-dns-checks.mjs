@@ -160,16 +160,23 @@ export async function dnsChecks(){
     const baseline=sha(base);
     const archived=matrixLookup({version:target,build,modules,baselineSha256:baseline,proposalSha256:sha256});
     assert.equal(archived.native,'ACCEPTED');
-    if(archived.template||!archived.warnings.includes('DNS_SCOPE'))continue;
+    const standalone=part==='transport'&&[73,74].includes(index);
+    if(archived.template||(!standalone&&!archived.warnings.includes('DNS_SCOPE')))continue;
     assert.ok(archived.exact&&!text.includes('@EPHEMERAL@'));
     const key=modules+'/'+sha256;
     assert.ok(!seen.has(key));
     seen.add(key);
     const original=await verify(base,text);
-    assert.equal(original.status,'REVIEW');
-    assert.equal(original.rollback_gate.verified,false);
+    assert.equal(original.status,standalone?'PASS':'REVIEW');
+    assert.equal(original.rollback_gate.verified,standalone);
     assert.deepEqual(names(original),archived.warnings);
-    const affected=original.findings.filter(f=>f.code==='DNS_SCOPE').map(f=>f.object);
+    let isolatedListener;
+    if(standalone){
+     assert.equal(original.change_report.decision,'BLOCK');
+     assert.ok(original.change_report.factors.some(f=>f.code==='DNS_SCOPE'&&f.points===80));
+     isolatedListener=await replay(verify,base,text,original,dependencies(original));
+    }
+    const affected=isolatedListener?.order??original.findings.filter(f=>f.code==='DNS_SCOPE').map(f=>f.object);
     const marker=await verify(nominal,text);
     const tx=await verify(populated,text);
     assert.ok(['PASS','REVIEW'].includes(tx.status));
@@ -196,7 +203,7 @@ export async function dnsChecks(){
     const inverse=await replay(verify,populated,text,tx,edges);
     cases.push({part,index,modules,proposalSha256:sha256,
      observation:{evidence:record.evidence,observedAt:record.finished,validationOnly:true,status:'ACCEPTED'},
-     offline:{baselineSha256:baseline,scopeObjects:affected},
+     offline:{baselineSha256:baseline,scopeObjects:affected,...(standalone?{isolatedListener}:{})},
      synthetic:{nominalSha256:sha(nominal),populatedSha256:sha(populated),edges,
       scopeRemaining:names(tx).includes('DNS_SCOPE'),strict:tx.status,
       findings:tx.findings.map(f=>[f.code,f.object]),...inverse,...(isolated?{isolatedInverse}:{})}});
@@ -215,7 +222,7 @@ export async function dnsChecks(){
   limits:[
    'Only exact accepted declarations with DNS_SCOPE on the two RC.91 paired profiles are counted. Baselines here are modeled inventories.',
    'Synthetic replay adds nominal GTM, then an unrelated datacenter, pool and Wide IP. No appliance evaluated those inventories.',
-   'Outcome totals and omitted commands cover the populated inventory. Separate isolated inverses apply only to the nominal GTM baseline.',
+   'Outcome totals and omitted commands cover the populated inventory. Listener inverses apply only to their original modeled baselines. Isolated pair inverses apply only to the nominal GTM baseline.',
    'Edges are explicit modeled dependencies of changed objects. Static fallback addresses and external references do not prove service reachability.',
    'A modeled inverse restores the synthetic baseline. Structural-only deletion leaves strict review open. Missing prior provisioning requires an independent recovery mechanism.',
    'Recheck service provisioning and original state before rollback. DNS responses, traffic, failover and committed recovery remain untested by this audit.'

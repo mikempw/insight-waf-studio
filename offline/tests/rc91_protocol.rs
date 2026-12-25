@@ -158,11 +158,25 @@ fn nearby_release_never_inherits_release_specific_profile_findings() {
         ("udp", "udp clientssl:clientside", "UDP_CLIENTSSL_REVIEW"),
         ("udp", "udp serverssl:serverside", "UDP_SERVERSSL_REVIEW"),
     ] {
-        let tx = check(&listener(protocol, profiles), "17.5.1.5");
-        assert!(
-            !has(&tx, code, "FAIL") && !has(&tx, code, "REVIEW"),
-            "{}",
-            tx["findings"]
-        );
+        for release in ["17.5.1.5", "17.5.1.7"] {
+            let tx = check(&listener(protocol, profiles), release);
+            // Unsupported datagram TLS is a local hold, never a borrowed
+            // rejection or acceptance from a different TMOS release.
+            assert!(!has(&tx, code, "FAIL"), "{}", tx["findings"]);
+            assert!(tx["findings"].as_array().unwrap().iter().all(|f|
+                f["f5_reference"].is_null() && f["level"] != "FAIL"
+            ), "{}", tx["findings"]);
+            assert_eq!(
+                has(&tx, code, "REVIEW"),
+                code == "UDP_CLIENTSSL_REVIEW",
+                "{}",
+                tx["findings"]
+            );
+            if code == "UDP_CLIENTSSL_REVIEW" {
+                assert_eq!(tx["status"], "REVIEW");
+                assert_eq!(tx["rollback_gate"]["verified"], false);
+                assert_eq!(tx["change_report"]["decision"], "BLOCK");
+            }
+        }
     }
 }

@@ -347,9 +347,22 @@ test('36 custom profile examples retain exact attachment names in the model with
    if(key==='same-name'){
     const r=await inspect(local,null);
     assert.deepEqual(row,[0,'ACCEPTED']);
-    assert.equal(r.status,'REVIEW',id);
-    assert.ok(r.findings.some(f=>f.code==='PERSIST_AMBIGUOUS_TYPE'&&f.level==='REVIEW'),id);
-    assert.equal(r.rollback_gate.verified,false);
+    assert.equal(r.status,'PASS',id);
+    assert.equal(r.rollback_gate.verified,true);
+    assert.equal(r.native_verified,false);
+    assert.equal(r.change_report.decision,'BLOCK');
+    assert.ok(r.change_report.factors.some(f=>f.code==='PERSIST_AMBIGUOUS_TYPE'&&f.points===80),id);
+    const undo=r.generated_rollback.script;
+    const steps=undo.trimEnd().split('\n');
+    assert.equal(steps[0],'delete ltm virtual '+prefix+'service');
+    for(const type of ['cookie','source-addr']){
+     assert.ok(steps.indexOf('delete ltm persistence '+type+' '+session)>0);
+    }
+    const supplied=await inspect({...local,undo});
+    assert.equal(supplied.manual_rollback.matches_baseline,true);
+    assert.equal(supplied.change_report.decision,'BLOCK');
+    assert.equal(supplied.flow.after.cookie_persistence.status,'UNRESOLVED');
+    assert.equal(supplied.flow.after.source_group.status,'UNRESOLVED');
     ambiguous[p]++;
    }
   }

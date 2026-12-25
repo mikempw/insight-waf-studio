@@ -1,7 +1,11 @@
 //! Creation-only removal for ambiguous first-match behavior observed in
 //! paired merges. Identify every target without choosing a winning rule or
 //! inferring publication, implicit ordinals or an implicit select action.
-use super::{identifier, path, service::destination, simple_host, simple_prefix, Obj, Tok};
+use super::{
+    hostname, identifier, path,
+    service::{self, destination},
+    simple_host, simple_prefix, Obj, Tok,
+};
 
 #[derive(Clone, Copy, PartialEq)]
 pub(super) struct Route<'a> {
@@ -98,6 +102,84 @@ fn rule<'a>(tokens: &[Tok<'a>]) -> Option<Rule<'a>> {
     })
 }
 
+// The paired merges accepted these single-rule declarations. A complete
+// inverse can remove the entire new policy before either pool without
+// deciding which duplicate entry survives or which action takes precedence.
+fn ambiguous<'a>(policy: &Obj<'a>) -> Option<Route<'a>> {
+    let service::Rule {
+        tests,
+        actions,
+        tail: [],
+        ..
+    } = service::rule(policy)?
+    else {
+        return None;
+    };
+    let [zero, condition, rest @ ..] = tests else {
+        return None;
+    };
+    if zero.word != "0" {
+        return None;
+    }
+    let test = condition.group.as_deref()?;
+    if let Some(pool) = destination(actions, None) {
+        let code = match rest {
+            [] => {
+                let [http, part, op, key, values] = test else {
+                    return None;
+                };
+                let [value] = values.group.as_deref()? else {
+                    return None;
+                };
+                if [http.word, part.word, op.word, key.word]
+                    != ["http-uri", "host", "equals", "values"]
+                    || !hostname(value.word)
+                    || !value.word.contains('.')
+                {
+                    return None;
+                }
+                "POLICY_URI_HOST"
+            }
+            [id, second]
+                if id.word == "0"
+                    && simple_prefix(test)
+                    && simple_host(second.group.as_deref()?) =>
+            {
+                "POLICY_CONDITION_INDEX"
+            }
+            _ => return None,
+        };
+        return Some(Route {
+            code,
+            pool,
+            fallback: None,
+        });
+    }
+    let [_, _, second, action] = actions else {
+        return None;
+    };
+    let [f, s, k, target] = action.group.as_deref()? else {
+        return None;
+    };
+    if !rest.is_empty()
+        || !simple_prefix(test)
+        || [f.word, s.word, k.word] != ["forward", "select", "pool"]
+    {
+        return None;
+    }
+    // Scope::Held checks both pools and requires the second action to
+    // reference the listener default, distinct from the first pool.
+    Some(Route {
+        code: match second.word {
+            "0" => "POLICY_ACTION_INDEX",
+            "1" => "POLICY_MULTIPLE_FORWARD",
+            _ => return None,
+        },
+        pool: destination(&actions[..2], None)?,
+        fallback: Some(target.word),
+    })
+}
+
 pub(super) fn route<'a>(policy: &Obj<'a>) -> Option<Route<'a>> {
     if policy.kind != "ltm policy"
         || policy.fields.get("strategy")?.val()? != "/Common/first-match"
@@ -112,7 +194,9 @@ pub(super) fn route<'a>(policy: &Obj<'a>) -> Option<Route<'a>> {
     if !identifier(name.word) {
         return None;
     }
-    let first = rule(body.group.as_deref()?)?;
+    let Some(first) = rule(body.group.as_deref()?) else {
+        return ambiguous(policy);
+    };
     let pool = first.pool;
     if tail.is_empty() {
         if first.ordinal != Some("0") {

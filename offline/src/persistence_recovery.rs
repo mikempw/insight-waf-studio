@@ -41,6 +41,9 @@ fn setting(p: &Obj, http: bool, tls: bool) -> Option<Hold> {
 }
 
 pub(crate) fn risk(state: &Db, release: Option<[u32; 4]>) -> Option<Hold> {
+    if shared_path(state, release).is_some() {
+        return Some(("PERSIST_AMBIGUOUS_TYPE", "Cookie and source-address profiles share this path. The active persistence binding is unresolved. Use distinct names and verify the intended profile before deployment."));
+    }
     if matches!(state.len(), 7 | 9) {
         return stock_attachments(state, release);
     }
@@ -148,6 +151,64 @@ pub(crate) fn risk(state: &Db, release: Option<[u32; 4]>) -> Option<Hold> {
     setting(p, http, tls)
 }
 
+// A typed inverse deletes the entire new listener, then both profiles.
+// It never needs to select a persistence type from the shared attachment.
+pub(crate) fn shared_path(state: &Db, release: Option<[u32; 4]>) -> Option<()> {
+    if state.len() != 9 || !modeled_lab(state) {
+        return None;
+    }
+    let (mut cookie, mut source, mut listener) = (None, None, None);
+    let mut names = Set::new();
+    for o in state.values().filter(|o| o.source == "candidate") {
+        if !asm_recovery::declaration(o, release)
+            || o.fields.values().any(|f| f.source != "candidate")
+            || (o.kind != "ltm persistence source-addr"
+                && !names.insert(o.name.to_ascii_lowercase()))
+        {
+            return None;
+        }
+        match o.kind.as_str() {
+            "ltm node" | "ltm pool" => (),
+            "ltm virtual" if listener.is_none() => listener = Some(o),
+            "ltm persistence cookie" if cookie.is_none() => cookie = Some(o),
+            "ltm persistence source-addr" if source.is_none() => source = Some(o),
+            _ => return None,
+        }
+    }
+    let (cookie, source, v) = (cookie?, source?, listener?);
+    let name = cookie.name.as_str();
+    let folded = name.strip_prefix("/Common/")?.to_ascii_lowercase();
+    if source.name != name
+        || checks::reserved_persistence(&format!("/Common/{folded}"))
+        || cookie.fields.len() != 1
+        || val(cookie, "defaults-from")? != "/Common/cookie"
+        || source.fields.len() != 1
+        || val(source, "defaults-from")? != "/Common/source_addr"
+        || cookie.line >= source.line
+        || source.line >= v.line
+        || !val(v, "destination")?.ends_with(":80")
+    {
+        return None;
+    }
+    new_service(v, state, false)?;
+    let [path, args] = v.fields.get("persist")?.list()? else {
+        return None;
+    };
+    let [key, value] = args.group.as_deref()? else {
+        return None;
+    };
+    let [tcp, empty, rest @ ..] = v.fields.get("profiles")?.list()? else {
+        return None;
+    };
+    (path.word == name
+        && [key.word, value.word] == ["default", "yes"]
+        && tcp.word == "/Common/tcp"
+        && empty.group.as_deref()?.is_empty()
+        && (rest.is_empty()
+            || matches!(rest, [http, opts] if http.word == "/Common/http" && opts.group.as_deref()?.is_empty())))
+    .then_some(())
+}
+
 // A stock profile attached to a new listener is never mutated. Removing
 // that entire listener does not require knowing the stored multiplicity or
 // effective default. Keep both questions blocked in the traffic decision.
@@ -183,31 +244,7 @@ fn stock_attachments(state: &Db, release: Option<[u32; 4]>) -> Option<Hold> {
         }
     }
     let v = listener?;
-    let [k, mode] = v.fields.get("source-address-translation")?.list()? else {
-        return None;
-    };
-    if v.fields.len() != 6 + usize::from(waf)
-        || [k.word, mode.word] != ["type", "automap"]
-        || val(v, "ip-protocol")? != "tcp"
-    {
-        return None;
-    }
-    // Require distinct IPv4 endpoints, one pool and two explicit node links.
-    crate::snat_recovery::endpoints(v, state)?;
-    let pool = state.get(&format!("ltm pool {}", val(v, "pool")?))?;
-    if pool.line >= v.line
-        || state
-            .values()
-            .any(|o| o.kind == "ltm node" && o.line >= pool.line)
-        || !pool
-            .fields
-            .get("members")?
-            .list()?
-            .chunks_exact(2)
-            .all(|pair| pair[0].word.ends_with(":8080"))
-    {
-        return None;
-    }
+    new_service(v, state, waf)?;
     let (_, port) = val(v, "destination")?.rsplit_once(':')?;
     let [tcp, t, http, h, rest @ ..] = v.fields.get("profiles")?.list()? else {
         return None;
@@ -262,4 +299,33 @@ fn stock_attachments(state: &Db, release: Option<[u32; 4]>) -> Option<Hold> {
         return Some(("PERSIST_DEFAULT","Select one explicit default persistence profile and check affinity with traffic. The inverse removes the whole listener without predicting a default."));
     }
     None
+}
+
+fn new_service<'a>(v: &Obj<'a>, state: &Db<'a>, waf: bool) -> Option<()> {
+    let [k, mode] = v.fields.get("source-address-translation")?.list()? else {
+        return None;
+    };
+    if v.fields.len() != 6 + usize::from(waf)
+        || [k.word, mode.word] != ["type", "automap"]
+        || val(v, "ip-protocol")? != "tcp"
+    {
+        return None;
+    }
+    // Require distinct IPv4 endpoints, one pool and two explicit node links.
+    crate::snat_recovery::endpoints(v, state)?;
+    let pool = state.get(&format!("ltm pool {}", val(v, "pool")?))?;
+    if pool.line >= v.line
+        || state
+            .values()
+            .any(|o| o.kind == "ltm node" && o.line >= pool.line)
+        || !pool
+            .fields
+            .get("members")?
+            .list()?
+            .chunks_exact(2)
+            .all(|pair| pair[0].word.ends_with(":8080"))
+    {
+        return None;
+    }
+    Some(())
 }

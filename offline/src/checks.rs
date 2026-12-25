@@ -1323,7 +1323,10 @@ fn check_inner(
                         ("profiles", "ltm profile", "/Common/httprouter") => true,
                         ("profiles", "ltm profile", "/Common/dns")
                             if matches!(val(o,"ip-protocol"), Some("udp" | "tcp")) => {
-                                if !crate::dns::listener_supported(o, release) {
+                                if !crate::dns::listener_supported(o, release)
+                                    && !(merge && crate::standalone_listener::hazard(state, release)
+                                        .is_some_and(|(code, _)| code == "DNS_SCOPE"))
+                                {
                                     issue!(f, "DNS_SCOPE", "Use a TCP or UDP DNS listener on port 53 with its matching transport profile. Other ports require separate listener and recovery verification.", false);
                                 }
                                 true

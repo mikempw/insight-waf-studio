@@ -7,6 +7,7 @@ import archive from './rc88-mcpd-index.mjs';
 import {modeledBaseline} from './merge-generator.mjs';
 import {boundMergeRecovery} from './rollback-evidence.mjs';
 import {settingsRows} from './rc88-settings-draft.mjs';
+import remedies from './rc91-remedy-data.mjs';
 import {serviceFixes,generateServiceFix} from './rc88-service-fixes.mjs';
 
 const version='17.5.1.6',build='0.0.25';
@@ -133,6 +134,13 @@ async function replay(input,inspect,forward,status,undo,risk=null){
 // Only the original services and the two recorded rename sets have
 // independently checked alternatives. Exclude arbitrary customer edits.
 export function correctionRisk(change,modules){
+ // Only the original standalone listeners have paired corrections. The
+ // worker must independently agree on the block and the exact proposal.
+ if(['asm,ltm','apm,ltm'].includes(modules)){
+  const listener=remedies.examples.find(r=>r.part==='transport'&&r.original===change);
+  if(listener?.index===91)return 'UDP_CLIENTSSL_REVIEW';
+  if(listener?.index===73||listener?.index===74)return 'DNS_SCOPE';
+ }
  const prefix=/\/Common\/(vx|shopwest)_/.exec(change)?.[1];
  const fix=services.find(s=>(prefix?s.original.replaceAll('/Common/qa_','/Common/'+prefix+'_'):s.original)===change);
  if(modules==='asm,ltm'&&fix?.task==='asm/Policy attachment'){
@@ -227,9 +235,16 @@ async function pairedRehearsal(original,inspect,risk){
  let structure;
  if(risk){
   const undo=before.generated_rollback.script,lines=undo.trimEnd().split('\n');
-  check(lines.length>1&&lines.every(s=>s.startsWith('delete ')));
+  const listener=['DNS_SCOPE','UDP_CLIENTSSL_REVIEW'].includes(risk);
+  check(lines.every(s=>s.startsWith('delete '))&&(listener?
+   lines.length===1&&before.changes.length===1&&before.changes[0].action==='create'&&
+   lines[0]==='delete '+before.changes[0].object&&lines[0].startsWith('delete ltm virtual /Common/'):
+   lines.length>1));
+  // An empty inverse requests automatic generation. Use a different
+  // listener to prove that the exact new object must be removed.
+  const broken=listener?lines[0]+'_absent\n':lines.slice(1).join('\n')+'\n';
   await replay(original,inspect,'PASS','PASS',undo,risk);
-  await replay(original,inspect,'PASS','FAIL',lines.slice(1).join('\n')+'\n',risk);
+  await replay(original,inspect,'PASS','FAIL',broken,risk);
   structure={structuralMatch:true,negativeControls:1,message:'The original passed modeled rollback but remains blocked for traffic risk ('+risk+').'};
  }else structure=await rehearseStructure({...original,tx:before},inspect);
  check(structure);
@@ -246,7 +261,7 @@ async function pairedRehearsal(original,inspect,risk){
  if(risk)check(suggestion);
  let example,reason,receipt=null;
  if(suggestion){
-  const {default:data}=await import('./rc91-remedy-data.mjs');
+  const data=remedies;
   const binding=data.links[original.proposalSha256];
   check(binding&&binding===await hash(suggestion.change)&&data.version===version&&data.build===build&&
    data.profiles.includes(modules)&&data.validationOnly===true&&data.unchanged===true&&data.deploymentEnabled===false);
@@ -288,7 +303,7 @@ async function pairedRehearsal(original,inspect,risk){
  const alternative=Object.freeze({...example,undo,strict:true,negativeControlRejected:true,
   risk:strict.change_report.decision,recordedAlternativeAt:receipt,...flags});
  return held(suggestion?'SERVICE_CORRECTION':'OTHER_PROFILE',structure.message+' '+reason+
-  (risk?' The separate correction also passed modeled rollback. Live recovery remains unverified.':
+  (risk?' The separate correction also passed modeled rollback. The original change remains blocked. Live recovery remains unverified.':
    ' Only the separate example passed strict rollback replay. The original change remains blocked.'),true,alternative);
 }
 function actionFor(tx){

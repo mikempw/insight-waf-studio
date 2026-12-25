@@ -702,8 +702,17 @@ impl Scan<'_, '_> {
             let is_cookie = t.word == "/Common/cookie" || self.state.contains_key(&key);
             let is_source = t.word == "/Common/source_addr" || self.state.contains_key(&other);
             let active = i.active || self.changed.contains(&key) || self.changed.contains(&other);
-            if paired && is_cookie && is_source {
-                if active {
+            if is_cookie && is_source {
+                // The attachment could reference either type. Protect both
+                // until the listener has been removed.
+                for profile in [key, other] {
+                    if self.state.contains_key(&profile) {
+                        self.out.edges.entry(profile).or_default().insert(i.key.to_owned());
+                    }
+                }
+                if active && !(self.out.modeled_merge
+                    && crate::persistence_recovery::shared_path(self.state, self.release).is_some())
+                {
                     self.emit(i, "persist", "PERSIST_AMBIGUOUS_TYPE",
                         "Cookie and source-address profiles share this path. Use distinct names and verify which profile is attached before relying on recovery.", false);
                 }
@@ -723,12 +732,14 @@ impl Scan<'_, '_> {
                     "Use only one primary persistence profile of each type (01070284). Remove the second attachment even if it is not the default.", true);
             }
         }
-        if let Some(fallback) = val(o, "fallback-persistence").filter(|n| paired && *n != "none") {
+        if let Some(fallback) = val(o, "fallback-persistence").filter(|n| *n != "none") {
             let key = format!("ltm persistence cookie {fallback}");
             let other = format!("ltm persistence source-addr {fallback}");
             let is_cookie = fallback == "/Common/cookie" || self.state.contains_key(&key);
             let is_source = fallback == "/Common/source_addr" || self.state.contains_key(&other);
-            if i.active || self.changed.contains(&key) || self.changed.contains(&other) {
+            if (paired || (is_cookie && is_source))
+                && (i.active || self.changed.contains(&key) || self.changed.contains(&other))
+            {
                 if is_cookie && is_source {
                     self.emit(i, "fallback-persistence", "PERSIST_AMBIGUOUS_TYPE",
                         "The fallback path identifies multiple persistence types. Choose a unique, compatible fallback.", false);

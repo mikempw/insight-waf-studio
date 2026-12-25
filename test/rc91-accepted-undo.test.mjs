@@ -62,7 +62,8 @@ test('every newly accepted profile has an exact replay and rejects every omitted
      assert.deepEqual(codes,[key,'SINGLE_BACKEND','UNTESTED']);
     }else if(['LISTENER_MASK','POOL_ADDRESS_FAMILY','SELF_SERVICE_SCOPE','UNRESOLVED',
       'UDP_CLIENTSSL_REVIEW','UDP_SERVERSSL_REVIEW','UDP_HTTP_REVIEW','FASTL4_CONFLICT',
-      'DUPLICATE_REF','HTTP_OPTIONS_PARENT','HTTP_OPTIONS_PROXY','HTTP_OPTIONS_TRANSPORT',
+      'DNS_SCOPE','POLICY_URI_HOST','POLICY_MULTIPLE_FORWARD','POLICY_ACTION_INDEX','POLICY_CONDITION_INDEX',
+      'PERSIST_AMBIGUOUS_TYPE','DUPLICATE_REF','HTTP_OPTIONS_PARENT','HTTP_OPTIONS_PROXY','HTTP_OPTIONS_TRANSPORT',
       'REFERENCE_PATH','APM_PAIR','POLICY_METHOD_CASE','POLICY_STRATEGY','WAF_ORDER','WAF_COVERAGE',
       'WAF_ATTACHMENT_SCOPE','WAF_CONFLICT','ASM_TRANSPARENT',
       'PERSIST_DEFAULT','PERSIST_DUPLICATE_COOKIE'].includes(codes[0])||
@@ -140,7 +141,7 @@ test('every newly accepted profile has an exact replay and rejects every omitted
   }
  }
  t.diagnostic(JSON.stringify({proposals:unique.size,restored,omissions}));
- assert.deepEqual(risk,{BLOCK:694,REVIEW:308,READY_FOR_REVIEW:162});
+ assert.deepEqual(risk,{BLOCK:712,REVIEW:308,READY_FOR_REVIEW:162});
  assert.equal(unserved.size,35);
- assert.deepEqual([unique.size,restored,omissions],[696,1164,6228]);
+ assert.deepEqual([unique.size,restored,omissions],[705,1182,6306]);
 });

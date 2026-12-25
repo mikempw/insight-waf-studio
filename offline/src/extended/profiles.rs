@@ -345,6 +345,15 @@ impl Scan<'_, '_> {
                 }
             }
             let http = http_sides[1] > 0;
+            // A different or unspecified target must not avoid the traffic
+            // hold on a standalone UDP listener with stock Client SSL.
+            if !measured && val(o, "ip-protocol") == Some("udp")
+                && matches!(list(o, "profiles"), [p, _, ssl, _]
+                    if p.word == "/Common/udp" && ssl.word == "/Common/clientssl")
+            {
+                self.emit(i, "profiles", "UDP_CLIENTSSL_REVIEW",
+                    "The selected release lacks a modeled UDP Client SSL attachment. Verify datagram security and the handshake separately.", false);
+            }
             if self.release == Some([17, 5, 1, 6]) {
                 let attached = |name: &str| pairs(list(o, "profiles")).any(|(t, _)| t.word == name);
                 if http_options {
@@ -436,6 +445,8 @@ impl Scan<'_, '_> {
                 if !removable && proto == Some("udp") && attached("/Common/udp")
                     && (attached("/Common/clientssl") || udp_ssl && !names[0].is_empty() && !attached("/Common/serverssl"))
                     && !attached("/Common/tcp") && !attached("/Common/http")
+                    && !(self.out.modeled_merge && crate::standalone_listener::hazard(self.state, self.release)
+                        .is_some_and(|(code, _)| code == "UDP_CLIENTSSL_REVIEW"))
                 {
                     self.emit(i, "profiles", "UDP_CLIENTSSL_REVIEW",
                         "Check datagram TLS requirements and test the handshake. Parser acceptance alone cannot demonstrate TLS operation over UDP.", false);

@@ -78,7 +78,10 @@ impl Scan<'_, '_> {
                         })
                     })
                     .count();
-                if count > 1 {
+                if count > 1 && !(self.out.modeled_merge && matches!(
+                    crate::http_routing::route_hazard(self.state, self.release),
+                    Some("POLICY_MULTIPLE_FORWARD" | "POLICY_ACTION_INDEX")
+                )) {
                     self.policy_warning(
                         i,
                         n.line,

@@ -53,7 +53,31 @@ fn removal_covers_all_branches_without_allowing_traffic() {
     let explicit = "ordinal 0";
     let next = "ordinal 1";
     let single = rule(explicit, PREFIX, true);
+    let competing = |index| {
+        single.replace(
+            "select pool /Common/catalog }",
+            &format!(
+                "select pool /Common/catalog }} {index} {{ forward select pool /Common/main }}"
+            ),
+        )
+    };
     let cases = [
+        (
+            service(
+                &single.replace(PREFIX, &HOST.replace("http-host", "http-uri")),
+                "",
+            ),
+            "POLICY_URI_HOST",
+        ),
+        (service(&competing(1), ""), "POLICY_MULTIPLE_FORWARD"),
+        (service(&competing(0), ""), "POLICY_ACTION_INDEX"),
+        (
+            service(
+                &single.replace(PREFIX, &format!("{PREFIX} }} 0 {{ {HOST}")),
+                "",
+            ),
+            "POLICY_CONDITION_INDEX",
+        ),
         (service(&single, "status draft"), "POLICY_DRAFT"),
         (
             service(&rule(explicit, HOST, true), "status draft"),
@@ -113,12 +137,68 @@ fn removal_covers_all_branches_without_allowing_traffic() {
                     // single-rule service. A second action still references
                     // that pool after detaching the listener.
                     let before_policy = removed.ends_with("/catalog")
-                        || removed.ends_with("/main") && change.contains("select pool /Common/main");
+                        || removed.ends_with("/main")
+                            && change.contains("select pool /Common/main");
                     wrong.insert(usize::from(before_policy), removed);
                     held(&verify(&base, change, Some(&wrong.join("\n"))));
                 }
             }
         }
+    }
+}
+
+#[test]
+fn unsupported_ambiguities_never_borrow_the_single_rule_inverse() {
+    let single = rule("ordinal 0", PREFIX, true);
+    let double = single.replace(
+        "select pool /Common/catalog }",
+        "select pool /Common/catalog } 0 { forward select pool /Common/main }",
+    );
+    let repeated = single.replace(PREFIX, &format!("{PREFIX} }} 0 {{ {HOST}"));
+    let uri = single.replace(PREFIX, &HOST.replace("http-host", "http-uri"));
+    for rules in [
+        double.replace("ordinal 0", "ordinal 1"),
+        double.replace("pool /Common/main", "pool /Common/absent"),
+        double.replace("pool /Common/main", "pool /Common/catalog"),
+        double.replace("pool /Common/main", "pool $name"),
+        double.replace("} 0 { forward", "} 2 { forward"),
+        double.replace("} 0 { forward", "} 0 { reset } 1 { forward"),
+        double.replace(PREFIX, &format!("{PREFIX} }} 0 {{ {HOST}")),
+        repeated.replace("api.example.invalid", "$host"),
+        repeated.replace(HOST, PREFIX),
+        repeated.replace("starts-with", "contains"),
+        uri.replace("api.example.invalid", "api/*.example.invalid"),
+        uri.replace(
+            "api.example.invalid",
+            "api.example.invalid extra.example.invalid",
+        ),
+        uri.replace("equals", "starts-with"),
+        uri.replace("http-uri host", "http-uri other"),
+        format!("{double} {}", rule("ordinal 1", EXACT, false)),
+    ] {
+        held(&verify(BASE, &service(&rules, ""), None));
+    }
+    for rules in [double, repeated, uri] {
+        let change = service(&rules, "");
+        held(&verify(BASE, &service(&rules, "status draft"), None));
+        held(&verify(
+            BASE,
+            &change.replace("10.0.1.11", "10.0.1.10"),
+            None,
+        ));
+        held(&verify(
+            BASE,
+            &change.replace("catalog { members", "other { members"),
+            None,
+        ));
+        held(&verify(
+            &format!("{BASE}{}\n", change.lines().next().unwrap()),
+            &change,
+            None,
+        ));
+        held(&verify_config(
+            "merge", BASE, &change, "", "17.5.1.5", 0, None, true,
+        ));
     }
 }
 

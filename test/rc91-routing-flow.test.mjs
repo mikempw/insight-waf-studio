@@ -127,7 +127,11 @@ test('an inverse never resolves ambiguous order, implicit forwarding or shadowed
  for(const [code,ids] of [
   ['POLICY_ORDINAL',['order-omitted','order-partial','order-tie']],
   ['POLICY_SHADOW',['order-catch-all','order-prefix-first','order-same']],
-  ['POLICY_SELECT',['rule-no-select']]
+  ['POLICY_SELECT',['rule-no-select']],
+  ['POLICY_URI_HOST',['fields-bad-path']],
+  ['POLICY_MULTIPLE_FORWARD',['rule-duplicate-actions']],
+  ['POLICY_ACTION_INDEX',['rule-duplicate-action-id']],
+  ['POLICY_CONDITION_INDEX',['rule-duplicate-condition-id']]
  ])for(const id of ids){
   const tx=await merge(id);
   assert.equal(tx.forward_status,'PASS',id);

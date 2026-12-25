@@ -83,6 +83,7 @@ pub fn attach(
                 || crate::http_options::risk(base, release).is_some()
                 || crate::irule_selection::hazard(base, release).is_some()
                 || crate::health_alias::scoped(base, release)
+                || crate::standalone_listener::hazard(base, release).is_some()
                 || crate::apm_recovery::deny_graph(base, release)
                 || crate::gateway_recovery::risk(base).is_some()
                 || checks::capacity_hold(base).is_some()

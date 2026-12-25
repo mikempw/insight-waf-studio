@@ -45,6 +45,19 @@ function confirmedDependency(part,index,code,tx){
 export function checkStrict(part,index,recorded,observation,tx){
  assert.ok(['PASS','REVIEW','FAIL'].includes(recorded));
  assert.equal(tx.rollback_gate.verified,tx.status==='PASS');
+ // The original transport receipt predicted a pass for #91 before the
+ // stricter review baseline. Always check the current inverse and traffic
+ // block, even when the current status happens to match that first pass.
+ if(part==='transport'&&[73,74,91].includes(index)){
+  assert.equal(recorded,index===91?'PASS':'REVIEW');
+  assert.deepEqual(observation,[0,'ACCEPTED']);
+  const {decision,factors,sha256}=tx.change_report;
+  assert.equal(decision,'BLOCK');
+  assert.equal(factors[0].code,index===91?'UDP_CLIENTSSL_REVIEW':'DNS_SCOPE');
+  assert.equal(factors[0].points,80);
+  const side=profiles.findIndex(m=>hash(modeledBaseline(m))===sha256.baseline);
+  return checkAccepted(part,index,side,tx);
+ }
  if(recorded===tx.status)return;
  if(tx.status==='PASS'){
   assert.equal(recorded,'REVIEW');
@@ -55,13 +68,6 @@ export function checkStrict(part,index,recorded,observation,tx){
  assert.ok(['PASS','REVIEW'].includes(recorded));
  assert.equal(tx.change_report.decision,'BLOCK');
  assert.ok(tx.findings.some(f=>f.code==='ROLLBACK_REQUIRED'));
- if(part==='transport'&&index===91){
-  assert.deepEqual(observation,[0,'ACCEPTED']);
-  assert.equal(recorded,'PASS');
-  assert.equal(tx.status,'REVIEW');
-  assert.ok(tx.findings.some(f=>f.level==='REVIEW'&&f.code==='UDP_CLIENTSSL_REVIEW'));
-  return;
- }
  assert.equal(tx.status,'FAIL');
  const [exit,outcome,code]=observation;
  assert.equal(exit,1);

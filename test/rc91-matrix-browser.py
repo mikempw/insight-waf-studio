@@ -81,25 +81,33 @@ def check_transport(page, recorded):
     expect(at('#vStackProtocol')).to_be_hidden()
 
 
-def check_tls_remedy(page, profile):
+def check_listener_remedy(page, profile, index):
     at = page.locator
     before = at('#vMerge').input_value()
-    at('#vRemedyBuilder > summary').click()
+    if not at('#vRemedyBuilder').evaluate('e => e.open'):
+        at('#vRemedyBuilder > summary').click()
     # Locate the archived listener by its identity, independent of menu order.
-    position, original, broken = page.evaluate("""async () => {
+    position, original, broken = page.evaluate("""async index => {
         const {default: data} = await import('./rc91-remedy-data.mjs');
-        const i = data.examples.findIndex(r => r.part === 'transport' && r.index === 91);
+        const i = data.examples.findIndex(r => r.part === 'transport' && r.index === index);
         return [i, data.examples[i].original, data.examples[i].broken];
-    }""")
-    alternative = original.replace('ip-protocol udp profiles { /Common/udp',
-                                   'ip-protocol tcp profiles { /Common/tcp')
-    assert alternative != original and broken == alternative.replace('context clientside', 'context serverside')
+    }""", index)
+    if index == 91:
+        alternative = original.replace('ip-protocol udp profiles { /Common/udp',
+                                       'ip-protocol tcp profiles { /Common/tcp')
+        assert broken == alternative.replace('context clientside', 'context serverside')
+    else:
+        protocol, other = ('udp', 'tcp') if index == 73 else ('tcp', 'udp')
+        alternative = original.replace(':443 ', ':53 ')
+        assert broken == alternative.replace('ip-protocol ' + protocol, 'ip-protocol ' + other)
+    assert alternative != original
     at('#vRemedyCase').select_option(str(position))
     at('#vRemedyProfile').select_option(profile)
     mode = at('#vRemedyMode')
     mode.select_option('original')
     button = at('#vRemedyCheck')
-    at('#vRemedyDrafts details > summary').click()
+    if not at('#vRemedyDrafts details').evaluate('e => e.open'):
+        at('#vRemedyDrafts details > summary').click()
     preview = at('#vRemedyDrafts pre')
     expect(preview).to_be_visible()
     assert preview.text_content() == original
@@ -111,9 +119,13 @@ def check_tls_remedy(page, profile):
     expect(at('#vMerge')).to_have_value(original)
     expect(at('#vBaseline')).to_contain_text(profile.upper().replace(',', ' + '))
     expect(at('#vItems')).to_contain_text('Accepted by the lab VE')
-    expect(at('#vItems')).to_contain_text('UDP_CLIENTSSL_REVIEW')
-    expect(at('#vTx')).to_have_text('REVIEW')
-    expect(at('#vBack')).to_have_text('Blocked')
+    expect(at('#vItems')).to_contain_text('UDP_CLIENTSSL_REVIEW' if index == 91 else 'DNS_SCOPE')
+    expect(at('#vTx')).to_have_text('PASS')
+    expect(at('#vBack')).to_have_text('Verified')
+    expect(at('#vRisk')).to_have_text('BLOCK')
+    expect(at('#vState')).to_have_text('Change blocked')
+    expect(at('#vDownloadConf')).to_be_disabled()
+    expect(at('#vScript')).to_contain_text('delete ltm virtual /Common/flow91_listener')
     expect(at('#vSaveUndo')).to_be_disabled()
     expect(at('#vSend')).to_be_disabled()
     page.get_by_role('button', name='Rehearse rollback offline', exact=True).click()
@@ -149,7 +161,7 @@ def check_tls_remedy(page, profile):
     expect(at('#vState')).to_have_text('Change blocked')
     expect(at('#vTx')).to_have_text('FAIL')
     expect(at('#vItems')).to_contain_text('Rejected by MCPD')
-    expect(at('#vItems')).to_contain_text('01070734')
+    expect(at('#vItems')).to_contain_text('01070734' if index == 91 else '01070096')
     expect(at('#vItems')).not_to_contain_text('Accepted by the lab VE')
     expect(at('#vSaveUndo')).to_be_disabled()
     expect(at('#vSend')).to_be_disabled()
@@ -417,7 +429,8 @@ def exercise(browser, origin, width, recorded=True):
     assert 'sampleSite_service' in at('#vMerge').input_value()
     at('[data-v=vConfig]').click()
     if recorded:
-        check_tls_remedy(page, 'apm,ltm' if width == 375 else 'asm,ltm')
+        for index in (91, 73, 74):
+            check_listener_remedy(page, 'apm,ltm' if width == 375 else 'asm,ltm', index)
     at('#vClear').click()
     draft = 'create net vlan /Common/site tag 304\ncreate net self /Common/site_self address 192.0.2.2/24 vlan /Common/unavailable allow-service none'
     at('#vBatch').fill(draft)

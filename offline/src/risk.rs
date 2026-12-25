@@ -178,6 +178,9 @@ pub(super) fn inspect(r: &mut Value, base: &Db, state: &Db) {
         if let Some((code, reason)) = crate::listeners::hazard(state, release) {
             factor(&mut factors, code, 80, reason);
         }
+        if let Some((code, reason)) = crate::standalone_listener::hazard(state, release) {
+            factor(&mut factors, code, 80, reason);
+        }
         if let Some((code, reason)) = crate::http_options::risk(state, release) {
             factor(&mut factors, code, 80, reason);
         }
@@ -204,6 +207,10 @@ pub(super) fn inspect(r: &mut Value, base: &Db, state: &Db) {
         }
         if let Some(code) = crate::http_routing::route_hazard(state, release) {
             let reason = match code {
+                "POLICY_URI_HOST" => "Check whether this condition should match the HTTP Host header. A URI host comparison may miss requests with a relative path. Test both the matching route and fallback.",
+                "POLICY_MULTIPLE_FORWARD" => "Two forwarding actions select different pools. Choose one destination for this rule and confirm the actual backend under traffic.",
+                "POLICY_ACTION_INDEX" => "Two forwarding actions share an index and select different pools. Choose one pool and use distinct action indices.",
+                "POLICY_CONDITION_INDEX" => "Two conditions share an index. Give each condition a distinct index and test the host and path together before relying on this route.",
                 "POLICY_DRAFT" => "Confirm publication of the draft routing policy and verify the effective listener binding before sending traffic.",
                 "POLICY_SHADOW" => "An earlier rule can hide a later route. Put specific matches first and test both paths and the fallback.",
                 "POLICY_ORDINAL" => "Assign distinct explicit rule ordinals and verify which pool receives each matching request.",
