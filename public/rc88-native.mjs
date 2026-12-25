@@ -22,7 +22,8 @@ export function bindForward(tx,candidate){
      report.rollback?.gate?.verified!==true||typeof action!=='string'||!action.trim())return null;
   if(prediction==='MODELED_PASS'&&code==='STRICT_PASS')return Object.freeze({prediction,code,action,
    ...(candidate.result.scope==='GATEWAY_SERVICE'?{scope:'GATEWAY_SERVICE'}:{}),
-   source:'RUST_MODEL',blocked:false,eligible:false,nativeVerified:false,rollbackVerified:false,deploymentEnabled:false});
+   source:'RUST_MODEL',blocked:!['REVIEW','READY_FOR_REVIEW'].includes(report.decision),
+   eligible:false,nativeVerified:false,rollbackVerified:false,deploymentEnabled:false});
   if(prediction!=='REJECTION_RISK')return null;
  }
  if(!['WARNING_RISK','REJECTION_RISK','ACCEPTANCE_POSSIBLE','UNKNOWN'].includes(prediction)||

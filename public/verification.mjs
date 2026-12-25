@@ -774,7 +774,7 @@ export function verification({$,work,api,secured,host,download}){
           }
           const capacity=evidence?.match&&evidence.record.native==='ACCEPTED'&&
             (tx.findings.some(f=>f.code==='POOL_PRIORITY_CAPACITY')||
-             tx.change_report.factors.some(f=>f.code==='NO_BACKEND'));
+             tx.change_report.factors.some(f=>f.code==='NO_BACKEND'||f.code==='POOL_PRIORITY_CAPACITY'));
           const trafficReview=evidence?.match&&evidence.blocked&&evidence.record.native==='ACCEPTED'&&
             evidence.comparison?.reason==='STRICT_REVIEW'&&/ltm virtual \/Common\/(h2lab|h2r|h2extra|h2mode|fplab|fpcontrol)_vip /.test(proposal);
           if(trafficReview||capacity||evidence?.blocked&&(evidence?.timingWarning||

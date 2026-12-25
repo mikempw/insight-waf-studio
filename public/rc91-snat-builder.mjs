@@ -175,6 +175,8 @@ export function mountSnatBuilder(root,{pending,apply}){
    guide.append(el('p','The named translation is disabled. Verify that the pool has an available address before relying on it.'));
   if(['ipv6','mixed','named-v6'].includes(key))
    guide.append(el('p','Check routing and address family compatibility for this IPv4 service.'));
+  if(['pool-only','auto-pool','none-pool','duplicate','named-duplicate','named-disabled','ipv6','named-v6'].includes(key))
+   guide.append(el('p','A rollback can remove these objects without making this service safe for traffic. Resolve the translation warning before deployment.'));
   if(['waf','combined'].includes(group)&&!profile.includes('asm'))
    guide.append(el('p','This profile does not list ASM. Check provisioning on the target.'));
   if(['access','combined'].includes(group)&&!profile.includes('apm'))

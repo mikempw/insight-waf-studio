@@ -31,6 +31,8 @@ mod listeners;
 mod parser;
 mod platform_recovery;
 mod provisioning;
+mod persistence_recovery;
+mod snat_recovery;
 mod readback;
 pub mod rehearsal;
 mod risk;
@@ -591,6 +593,7 @@ pub fn irule(input: &str, baseline: &str) -> Value {
     }
     let changed = Set::from([key.clone()]);
     let mut r = checks::Results {
+        modeled_merge: false,
         issues: vec![],
         total: 0,
         fail: false,

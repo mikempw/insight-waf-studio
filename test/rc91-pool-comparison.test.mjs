@@ -73,7 +73,7 @@ test('197 pool inputs on each profile retain exact outcomes and separate recover
   priorFalsePass:0,priorDisagreements:0,priorUnknown:12});
  assert.deepEqual(r.comparisons.weights,{counts:{ACCEPTED:32,INPUT_REJECTED:8,MCPD_REJECTED:36},
   priorFalsePass:0,priorDisagreements:0,priorUnknown:0});
- assert.deepEqual([r.verified,r.negativeControls,r.rehearsals.total,r.rehearsals.structural],[272,1360,16,16]);
+ assert.deepEqual([r.verified,r.negativeControls,r.rehearsals.total,r.rehearsals.structural],[288,1440,0,0]);
  assert.equal(Object.keys(r.corrections).length,53);
  assert.ok(Object.values(r.corrections).every(n=>n===2));
  for(const flag of ['freshDeviceCheck','committedRecovery','trafficVerified','deploymentEnabled'])assert.equal(r[flag],false);

@@ -45,7 +45,7 @@ test('compare file forecasts directly to the two VE captures and check every pai
    const index=cases.find(c=>c.module==='dual/'+id).index;
    if(/-(minimum-three|mixed|other-pool)$/.test(id)){
     assert.equal(status,'ACCEPTED');
-    assert.equal(current.rows[p].strict[index],'R');
+    assert.equal(current.rows[p].strict[index],id.endsWith('-minimum-three')?'P':'R');
    }
    if(status==='ACCEPTED')continue;
    const [family,...kind]=id.split('-');

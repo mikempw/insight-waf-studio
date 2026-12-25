@@ -80,3 +80,7 @@ pub(crate) fn scoped(state: &Db, release: Option<[u32; 4]>) -> bool {
         && value(root, "interval") == Some("6")
         && value(root, "timeout") == Some("19")
 }
+
+#[path = "monitor_timing.rs"]
+mod monitor_timing;
+pub(crate) use monitor_timing::timing;

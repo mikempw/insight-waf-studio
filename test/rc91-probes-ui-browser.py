@@ -197,6 +197,11 @@ def exercise(browser, origin, width):
         expect(items).to_contain_text('No live check or deployment approval')
         prior=verdict()
         if obs[1]=='ACCEPTED':
+            if key in ('zero','timeout-zero'):
+                expect(at('#vTx')).to_have_text('PASS')
+                expect(at('#vBack')).to_have_text('Verified')
+                expect(at('#vState')).to_have_text('Change blocked')
+                expect(at('#vRisk')).to_have_text('BLOCK')
             accepted+=1
             at('#vFlow > summary').click()
             expect(at('#vFlowSource')).to_have_value('192.0.2.8')

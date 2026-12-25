@@ -59,7 +59,7 @@ test('all frozen accepted editor reviews explain the hold without granting deplo
    }
   }
  }
- assert.deepEqual([seen.size,independent,held.size,alternatives.size],[8880,54,2209,1081]);
- assert.deepEqual(counts,{OTHER_PROFILE:1890,CREDENTIAL_REQUIRED:2,SERVICE_CORRECTION:130,
-  CURRENT_SETTING:6,FIRST_USE_BLOCKED:308,STRUCTURAL_ONLY:1941,MISSING_PRIOR:6});
+ assert.deepEqual([seen.size,independent,held.size,alternatives.size],[8880,54,2094,1044]);
+ assert.deepEqual(counts,{OTHER_PROFILE:1890,CREDENTIAL_REQUIRED:2,SERVICE_CORRECTION:56,
+  CURRENT_SETTING:6,FIRST_USE_BLOCKED:308,STRUCTURAL_ONLY:1774,MISSING_PRIOR:6});
 });

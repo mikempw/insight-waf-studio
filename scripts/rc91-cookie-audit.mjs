@@ -78,6 +78,15 @@ export async function auditCookieProfiles(native=false){
      assert.ok(!trace.native_verified&&!trace.persistence_verified&&!trace.traffic_verified);
      stats.configured++;
     }
+    if(first?[2,9,50,57].includes(i):part==='cookielimits'&&[19,20,21,22,23,24,29].includes(i)){
+     const hold=first?'COOKIE_NAME':i===29?'COOKIE_HASH_SCOPE':'COOKIE_NAME_SCOPE';
+     assert.equal(status,'ACCEPTED',id);
+     assert.equal(trace?.status,'UNRESOLVED',id);
+     assert.equal(trace.traffic_verified,false,id);
+     assert.equal(tx.change_report.decision,'BLOCK',id);
+     assert.equal(tx.change_report.factors[0].code,hold,id);
+     assert.ok(ref.blocked&&tx.status==='PASS'&&tx.rollback_gate.verified,id);
+    }
     if(status!=='ACCEPTED'){
      assert.ok(ref.blocked&&tx.status==='FAIL'&&!tx.rollback_gate.verified,id);
      const j=rows.findIndex(r=>r.text===replacement);

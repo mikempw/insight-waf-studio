@@ -77,6 +77,137 @@ fn check(base: &str, input: &str, undo: Option<&str>) -> Value {
 }
 
 #[test]
+fn isolated_translation_removal_keeps_the_service_blocked() {
+    let spec = Service {
+        prefix: "CustomerZ",
+        vip: "203.0.113.199",
+        backend: ["192.0.2.52", "192.0.2.67"],
+        translations: ["198.51.100.31", "198.51.100.44"],
+        listener_port: 8443,
+        member_port: 9000,
+    };
+    let [a, b] = spec.translations;
+    let base = "sys global-settings { hostname trial.invalid }\nsys provision asm { level nominal }\nsys provision ltm { level nominal }\n";
+    let explicit = "type snat pool @egress";
+    let pair = format!("{a} {b}");
+    for (mode, members, code) in [
+        ("pool @egress", pair.clone(), "SNAT"),
+        (
+            "type automap pool @egress",
+            pair.clone(),
+            "SNAT_MODE_REVIEW",
+        ),
+        ("type none pool @egress", pair.clone(), "SNAT_MODE_REVIEW"),
+        (explicit, format!("{a} {a}"), "SNAT_DUPLICATE_REVIEW"),
+        (explicit, "2001:db8:5::3".to_owned(), "SNAT_FAMILY"),
+    ] {
+        for group in ["tcp", "http", "https", "waf"] {
+            let proposal = spec.declaration(group, mode, Some(&members), false);
+            let tx = check(base, &proposal, None);
+            assert_eq!(tx["status"], "PASS", "{group} {code} {}", tx["findings"]);
+            let script = tx["generated_rollback"]["script"].as_str().unwrap();
+            let manual = check(base, &proposal, Some(script));
+            for result in [&tx, &manual] {
+                assert_eq!(result["rollback_gate"]["verified"], true);
+                assert_eq!(result["native_verified"], false);
+                assert_eq!(result["change_report"]["decision"], "BLOCK");
+                assert!(result["change_report"]["factors"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .any(|f| f["code"] == code));
+            }
+            let mut steps = script.lines().collect::<Vec<_>>();
+            let i = steps
+                .iter()
+                .position(|s| s.starts_with("delete ltm snatpool "))
+                .unwrap();
+            steps.swap(0, i);
+            let early = check(base, &proposal, Some(&steps.join("\n")));
+            assert_eq!(early["status"], "FAIL");
+            assert_eq!(early["rollback_gate"]["verified"], false);
+            if group == "waf" {
+                let other = check(
+                    &base.replace("provision asm", "provision apm"),
+                    &proposal,
+                    None,
+                );
+                assert_ne!(other["status"], "PASS");
+            }
+        }
+    }
+    let input = spec.declaration("http", "type none pool @egress", Some(&pair), false);
+    let preexisting = format!("{base}ltm node /Common/CustomerZ_left {{ address 192.0.2.48 }}\n");
+    assert_ne!(check(&preexisting, &input, None)["status"], "PASS");
+    for changed in [
+        input.replace("type none pool", "type none type automap pool"),
+        input.replace("type none pool", "type none unknown ref pool"),
+        input.replace(
+            "none pool /Common/CustomerZ_egress",
+            "none pool /Common/unresolved",
+        ),
+        input.replace("198.51.100.44", "192.0.2.52"),
+        input.replace("198.51.100.44", "198.51.100.31"),
+        input.replace("round-robin", "ratio-member"),
+    ] {
+        assert_ne!(input, changed);
+        assert_ne!(check(base, &changed, None)["status"], "PASS", "{changed}");
+    }
+    for (mode, target) in [("merge", "17.5.1.5"), ("compare", TARGET)] {
+        let tx = verify_config(mode, base, &input, "", target, 0, None, true);
+        assert_ne!(tx["status"], "PASS");
+    }
+}
+
+#[test]
+fn a_named_translation_cannot_borrow_a_literal_pool_or_existing_member_inverse() {
+    let spec = Service {
+        prefix: "Independent",
+        vip: "198.51.100.16",
+        backend: ["192.0.2.5", "192.0.2.6"],
+        translations: ["203.0.113.31", "203.0.113.32"],
+        listener_port: 9999,
+        member_port: 7000,
+    };
+    let base = "sys global-settings { hostname example.invalid }\nsys provision apm { level nominal }\nsys provision ltm { level nominal }\n";
+    let name = "/Common/Independent_address";
+    for (address, repeated, hazard) in [
+        ("203.0.113.31 disabled", false, "SNAT_DISABLED"),
+        ("203.0.113.31", true, "SNAT_DUPLICATE_REVIEW"),
+        ("2001:db8:92::7", false, "SNAT_FAMILY"),
+    ] {
+        let translation = format!("ltm snat-translation {name} {{ address {address} }}\n");
+        let members = if repeated {
+            format!("{name} {name}")
+        } else {
+            name.to_owned()
+        };
+        let service = spec.declaration("https", "type snat pool @egress", Some(&members), false);
+        let change = translation.clone() + &service;
+        let tx = check(base, &change, None);
+        assert_eq!(tx["status"], "PASS");
+        assert_eq!(tx["change_report"]["decision"], "BLOCK");
+        assert!(tx["change_report"]["factors"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|f| f["code"] == hazard));
+        let script = tx["generated_rollback"]["script"].as_str().unwrap();
+        let undo = check(base, &change, Some(script));
+        assert_eq!(undo["rollback_gate"]["verified"], true);
+        let prior = base.to_owned() + &translation;
+        for proposal in [&change, &service] {
+            let existing = check(&prior, proposal, None);
+            assert_ne!(existing["status"], "PASS");
+            assert_ne!(
+                check(&prior, proposal, Some(script))["rollback_gate"]["verified"],
+                true
+            );
+        }
+    }
+}
+
+#[test]
 fn invalid_port_and_address_edits_cannot_keep_a_prior_pass() {
     let spec = Service {
         prefix: "client-Path_41",

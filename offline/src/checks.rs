@@ -1,6 +1,8 @@
 #[path = "admin_flags.rs"]
 mod admin_flags;
 pub(crate) use admin_flags::modeled_admin_flag;
+mod capacity;
+pub(crate) use capacity::capacity_hold;
 use crate::parser::*;
 use serde_json::{json, Value};
 use std::{
@@ -10,6 +12,7 @@ use std::{
 pub type Graph = Map<String, Set<String>>;
 #[derive(Default)]
 pub struct Results {
+    pub(crate) modeled_merge: bool,
     pub issues: Vec<Value>,
     pub total: usize,
     pub fail: bool,
@@ -528,8 +531,14 @@ fn check_inner(
     merge: bool,
 ) -> Results {
     let reported = merge && release == Some([17, 5, 1, 6]) && modeled_admin_flag(state);
+    let capacity = if merge && release == Some([17, 5, 1, 6]) {
+        capacity_hold(state)
+    } else {
+        None
+    };
     let attachments = staging.unwrap_or(state);
     let mut r = Results {
+        modeled_merge: merge,
         issues: vec![],
         total: 0,
         fail: false,
@@ -1042,8 +1051,14 @@ fn check_inner(
                             && attachments.contains_key(&format!("ltm snatpool {n}"))
                     }) {
                         refs.push(("ltm snatpool", name, f.line));
-                        issue!(f, "SNAT_MODE_REVIEW",
-                            "The VE accepted an explicit non-SNAT mode with a pool. Remove the extra pool or explicitly choose type snat. Verify the effective setting before recovery.", false)
+                        if !merge || !crate::snat_recovery::modeled(state, release, "SNAT_MODE_REVIEW") {
+                            issue!(f, "SNAT_MODE_REVIEW",
+                                "The VE accepted an explicit non-SNAT mode with a pool. Remove the extra pool or explicitly choose type snat. Verify the effective setting before recovery.", false)
+                        }
+                    } else if let Some(name) = target.filter(|_| merge && crate::snat_recovery::modeled(state, release, "SNAT")) {
+                        // A pool-only declaration has a removable dependency,
+                        // but no verified effective source-translation type.
+                        refs.push(("ltm snatpool", name, f.line));
                     } else if !matches!(ty, Some("automap" | "none")) || target.is_some() {
                         issue!(
                             f,
@@ -1097,7 +1112,7 @@ fn check_inner(
                                 && o.fields.contains_key("rate-limit-dst-mask")
                             {
                                 Some("Simultaneous source and destination masks have no paired test evidence.")
-                            } else if n > 32 {
+                            } else if n > 32 && capacity != Some("RATE_MASK_SCOPE") {
                                 Some("Wide values passed individual lab merge checks, but grouping beyond 32 bits remains unverified.")
                             } else {
                                 None
@@ -1170,7 +1185,7 @@ fn check_inner(
                         let configured = pairs(o.fields.get("members").and_then(Field::list)
                             .unwrap_or_default()).count();
                         let minimum = v.parse::<u32>().unwrap_or_default();
-                        if minimum as usize > configured {
+                        if minimum as usize > configured && capacity != Some("POOL_PRIORITY_CAPACITY") {
                             issue!(f, "POOL_PRIORITY_CAPACITY", &format!(
                                 "min-active-members requests {minimum} but the pool has {configured} configured members. Merge acceptance cannot establish sufficient capacity."
                             ), false)

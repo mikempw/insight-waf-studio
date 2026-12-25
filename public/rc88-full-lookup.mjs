@@ -29,9 +29,22 @@ function lookupRecorded(query,current){
   // unambiguous original acceptance shared by both recorded profiles.
   if(prior!=='REVIEW'||native!=='ACCEPTED'||codes.length||template||conflict||
      !Array.isArray(active[1])||active[1].length||active.length!==2||
-     !findings.includes('ROLLBACK_REQUIRED')||!findings.includes('OPAQUE'))return null;
-  const [peerTemplate,peer,peerCodes,peerStatus,,,peerConflict]=results[entry[2-profile]];
-  if(peerTemplate||peerConflict||peer!=='ACCEPTED'||peerCodes.length||peerStatus!=='PASS')return null;
+     !findings.includes('ROLLBACK_REQUIRED'))return null;
+  const [peerTemplate,peer,peerCodes,peerStatus,peerFindings,,peerConflict]=results[entry[2-profile]];
+  if(peerTemplate||peerConflict||peer!=='ACCEPTED'||peerCodes.length)return null;
+  if(findings.includes('OPAQUE')){
+   if(peerStatus!=='PASS')return null;
+  }else{
+   // Both original reviews must describe the same traffic concern.
+   // Require independent inverse replay on each side before showing a
+   // structural pass. The current report still owns the operational block.
+   const peerActive=matrix.activeStrict?.[proposalSha256+'-'+(1-profile)];
+   if(peerStatus!=='REVIEW'||JSON.stringify(peerFindings)!==JSON.stringify(findings)||
+      !['MONITOR_ZERO','MONITOR_ZERO,MONITOR_TIMING','POOL_PRIORITY_CAPACITY','RATE_MASK_SCOPE']
+       .includes(findings.slice(0,-1).join(','))||findings.at(-1)!=='ROLLBACK_REQUIRED'||
+      !Array.isArray(peerActive)||peerActive.length!==2||peerActive[0]!=='PASS'||
+      !Array.isArray(peerActive[1])||peerActive[1].length)return null;
+  }
  }else if(active){
   const limit=prior==='REVIEW'&&native==='INPUT_REJECTED'&&!codes.length&&
    Array.isArray(active[1])&&active[1].includes('ROLLBACK_REQUIRED')&&

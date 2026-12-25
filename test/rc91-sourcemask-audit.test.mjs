@@ -8,12 +8,12 @@ test('source masks match the original and new appliance trials with independent 
  assert.deepEqual(sourcemask,{
   counts:{ACCEPTED:96,MCPD_REJECTED:32,SYNTAX_REJECTED:24,INPUT_REJECTED:24},
   originalErrors:16,originalFalsePasses:12,originalUnknown:24,
-  modeled:76,structural:20,alternatives:80,omissions:480,premature:384,grouped:64
+  modeled:96,structural:0,alternatives:80,omissions:480,premature:384,grouped:64
  });
  assert.deepEqual(sourcemore,{
   counts:{ACCEPTED:54,MCPD_REJECTED:8,SYNTAX_REJECTED:14,INPUT_REJECTED:12},
   originalErrors:12,originalFalsePasses:8,originalUnknown:14,blindDisagreements:0,blindUnknown:0,
-  modeled:50,structural:4,alternatives:34,omissions:270,premature:216,grouped:50
+  modeled:54,structural:0,alternatives:34,omissions:270,premature:216,grouped:50
  });
  assert.equal(history.sourceRequests,72);
  assert.equal(history.controlRequests,24);

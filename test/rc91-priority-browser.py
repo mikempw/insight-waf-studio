@@ -176,8 +176,10 @@ def exercise(browser, origin, width):
         members(before, original)
         expect(before).to_contain_text('Minimum active members · 1')
         expect(before).to_contain_text('1 eligible if healthy')
-        members(after, unknown if extra else active)
+        # An unsupported threshold leaves the entire availability assessment unresolved.
+        members(after, dict.fromkeys(original, 'Unknown') if extra else active)
         if extra:
+            expect(after.locator('.flowAvailability')).to_contain_text('Availability unresolved')
             expect(after).to_contain_text('Priority eligibility unknown')
             expect(after).not_to_contain_text('eligible if healthy')
         elif not minimum:
@@ -212,6 +214,9 @@ def exercise(browser, origin, width):
         if case in ('minimum-4', 'all-forced'):
             expect(results).to_contain_text('Accepted by the lab VE')
             expect(at('#vState')).to_have_text('Change blocked')
+            expect(at('#vTx')).to_have_text('PASS')
+            expect(at('#vSaveUndo')).to_be_disabled()
+            expect(at('#vDownloadConf')).to_be_disabled()
         original = verdict()
         results.get_by_text('Compare a lab alternative', exact=True).click()
         results.get_by_role('button', name='Check alternative offline').click()
