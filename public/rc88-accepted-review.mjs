@@ -314,6 +314,8 @@ async function blockedInventory(original,before,example,generated,inspect){
   code==='AFM_ATTACHMENT_REVIEW'&&nominal('afm')&&has('security firewall policy')&&has('ltm virtual')||
   code==='ACCESS_PROFILE_REVIEW'&&nominal('apm')&&nominal('asm')&&has('apm profile access')&&
    has('apm policy access-policy')&&has('ltm virtual')||
+  code==='DNS_WAF_SITE'&&nominal('gtm')&&nominal('asm')&&nominal('ltm')&&has('gtm wideip')&&
+   has('gtm server')&&has('asm policy')&&has('ltm policy')&&has('ltm virtual')&&has('ltm pool')||
   dns&&nominal('gtm')&&has('gtm wideip'));
  const expected=JSON.stringify(factors);
  const strict=await replay(example,async()=>generated,'PASS','PASS',null,code);

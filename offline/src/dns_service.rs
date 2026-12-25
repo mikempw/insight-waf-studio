@@ -17,6 +17,7 @@ enum Scope {
     Late,
     Transport,
     RoundRobin,
+    Waf,
 }
 
 pub(crate) fn site_hazard(
@@ -28,6 +29,7 @@ pub(crate) fn site_hazard(
     }
     match service_graph(state)? {
         Scope::Standard => None,
+        Scope::Waf => Some(("DNS_WAF_SITE", "Only one site has a local web listener. Verify DNS failover and WAF enforcement on both sites, including the default route and the protected route.")),
         Scope::Late => Some(("DNS_SITE_ORDER", "Reorder declarations so each prerequisite precedes its consumers. Only removal of this complete merged graph was modeled. Verify DNS resolution and failover separately.")),
         Scope::Transport => Some(("DNS_QUERY_TRANSPORT", "Configure both TCP and UDP on the same DNS endpoint. Test both transports and failover before using this publication.")),
         Scope::RoundRobin => Some(("DNS_SITE_METHOD", "Round-robin does not establish ordered site failover. Confirm the intended selection method and verify monitored DNS answers before using this publication.")),
@@ -113,8 +115,124 @@ fn supplemental(db: &Db, app: Option<&Obj>, waf: bool) -> Option<()> {
         .then_some(())
 }
 
+// Validate the complete web side of a two-site publication. A single
+// matching HTTP request cannot establish coverage of the fallback route.
+pub(crate) fn waf_site(db: &Db, release: Option<[u32; 4]>) -> bool {
+    release == TMOS
+        && (21..=23).contains(&db.len())
+        && db.values().filter(|o| o.kind == "ltm pool").count() == 2
+        && service_graph(db) == Some(Scope::Waf)
+}
+
+fn origin<'a>(db: &'a Db, pool: &str, port: &str, before: usize) -> Option<&'a str> {
+    let p = db.get(&format!("ltm pool {pool}"))?;
+    let [member, options] = p.fields.get("members")?.list()? else {
+        return None;
+    };
+    let (node, service) = member.word.split_once(':')?;
+    let n = db.get(&format!("ltm node {node}"))?;
+    let [address, ip] = options.group.as_deref()? else {
+        return None;
+    };
+    (service == port
+        && address.word == "address"
+        && safe_ip(ip.word)
+        && p.fields.len() == 2
+        && p.fields.get("monitor")?.val()? == "/Common/http"
+        && n.fields.len() == 1
+        && n.fields.get("address")?.val()? == ip.word
+        && n.line < p.line
+        && p.line < before)
+        .then_some(ip.word)
+}
+
+fn web_routes(
+    db: &Db,
+    v: &Obj,
+    wide: &Obj,
+    policies: usize,
+    port: &str,
+    ips: &Set<&str>,
+) -> Option<()> {
+    let settings = db.get("sys global-settings")?;
+    if !matches!(body(settings)?, [k,h] if k.word=="hostname" && h.word=="lab.example.invalid")
+        || v.fields.get("profiles")?.list()? != crate::parser::command_tokens(
+            "/Common/tcp { } /Common/http { } /Common/websecurity { } /Common/clientssl { context clientside }",1).ok()?.as_slice()
+    {return None}
+    let [guard, opts, tail @ ..] = v.fields.get("policies")?.list()? else {
+        return None;
+    };
+    let policy = db.get(&format!("ltm policy {}", guard.word))?;
+    let asm = db.values().find(|o| o.kind == "asm policy")?;
+    if opts.group.as_deref() != Some(&[])
+        || asm.line >= policy.line
+        || policy.line >= v.line
+        || !crate::asm_recovery::literal_route(policy, db, TMOS)
+    {
+        return None;
+    }
+    let [_, branch, _, _] = policy.fields.get("rules")?.list()? else {
+        return None;
+    };
+    let [_, _, cond, tests, act, actions] = branch.group.as_deref()? else {
+        return None;
+    };
+    let [_, test] = tests.group.as_deref()? else {
+        return None;
+    };
+    let terms = test.group.as_deref()?;
+    if cond.word != "conditions" || act.word != "actions" {
+        return None;
+    }
+    if crate::http_routing::simple_host(terms) {
+        let [host] = terms.last()?.group.as_deref()? else {
+            return None;
+        };
+        if wide.name.strip_prefix("/Common/")? != host.word {
+            return None;
+        }
+    }
+    let (target, line) = match (policies, tail, actions.group.as_deref()?) {
+        (1, [], [_, _, _, forward]) => (forward, policy.line),
+        (2, [other, options], [_, _]) if options.group.as_deref() == Some(&[]) => {
+            let route = db.get(&format!("ltm policy {}", other.word))?;
+            if route.line >= v.line || !crate::transaction::forwarding_policy(route, db, TMOS) {
+                return None;
+            }
+            let [_, first] = route.fields.get("rules")?.list()? else {
+                return None;
+            };
+            let [_, _, conditions, same, key, items] = first.group.as_deref()? else {
+                return None;
+            };
+            let [_, forward] = items.group.as_deref()? else {
+                return None;
+            };
+            if conditions.word != "conditions" || key.word != "actions" || same != tests {
+                return None;
+            }
+            (forward, route.line)
+        }
+        _ => return None,
+    };
+    let [f, s, p, to] = target.group.as_deref()? else {
+        return None;
+    };
+    if [f.word, s.word, p.word] != ["forward", "select", "pool"] {
+        return None;
+    }
+    let backend = match port {
+        "443" => "8080",
+        "8443" => "9443",
+        _ => return None,
+    };
+    let first = origin(db, v.fields.get("pool")?.val()?, backend, v.line)?;
+    let second = origin(db, to.word, backend, line)?;
+    (first != second && !ips.contains(first) && !ips.contains(second)).then_some(())
+}
+
 fn service_graph(db: &Db) -> Option<Scope> {
-    if !(10..=20).contains(&db.len())
+    if !(10..=23).contains(&db.len())
         || !nominal(db, "sys provision gtm")
         || !nominal(db, "sys provision ltm")
     {
@@ -210,12 +328,13 @@ fn service_graph(db: &Db) -> Option<Scope> {
         }
     }
     let waf = guards != 0;
+    let routed = nodes == 2 && waf && app.is_some() && matches!(policies, 1 | 2);
     if hosts.len() != 2
         || dcs != hosts
         || servers.len() != 2
-        || nodes != usize::from(app.is_some())
+        || !routed && (nodes != usize::from(app.is_some()) || db.len() > 20)
         || nodes != origins
-        || guards != policies
+        || !routed && guards != policies
         || guards > 1
         || waf && (!nominal(db, "sys provision asm") || app.is_none())
     {
@@ -344,6 +463,22 @@ fn service_graph(db: &Db) -> Option<Scope> {
         late_profile,
     );
     let normal = (0, 0, 0, false, 0);
+    if routed {
+        if order != normal
+            || split
+            || round_robin
+            || listeners.len() != 2
+            || profile.is_none()
+            || prober
+            || !matches!(db.len(), 21..=23)
+            || body(pool)?[7].word != "5"
+            || !matches!(body(monitor)?, [_,_,_,i,_,t] if i.word=="5" && t.word=="16")
+        {
+            return None;
+        }
+        web_routes(db, app?, wide, policies, port?, &ips)?;
+        return Some(Scope::Waf);
+    }
     if order == normal && !split && !round_robin {
         return Some(Scope::Standard);
     }
