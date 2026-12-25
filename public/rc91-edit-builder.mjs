@@ -1,5 +1,6 @@
 // Setup and edit previews are fixed strings. Verification alone looks up
 // recorded whole transactions and binds any local inverse to the editor.
+import {backlogVectors} from './rc91-backlog-vectors.mjs';
 import {thresholdVectors} from './rc91-threshold-vectors.mjs';
 import {quorumVectors} from './rc91-quorum-vectors.mjs';
 import {editVectors} from './rc91-edit-vectors.mjs';
@@ -102,6 +103,24 @@ for(const {id,commands} of thresholdVectors()){
   stage==='prefix'?'Check the first edit on its own. A later replacement might hide the missing reference.':
   'Compare the starting monitor rule with the last command. A matching transaction result does not prove rollback.';
  cases.set('threshold-'+id,{group:'threshold',label,diff,edits,note,batch:commands.join('\n'),
+  forward:commands[4]??'',undo:commands[5]?commands[5]+'\n':'',setup,baseline:serviceBaseline(commands)});
+}
+
+groups.backlog=['Queue limits and service recovery'];
+for(const {id,commands} of backlogVectors()){
+ const [name,stage]=id.split('-');
+ const fields={depth:'Queue depth',toggle:'Queue on limit',time:'Queue time',retry:'Reselection attempts',
+  down:'Pool action',ramp:'Slow ramp',queue:'Three queue settings',policy:'Recovery settings',all:'All six settings'};
+ const stages={edit:'Change',inverse:'Restore original',partial:'Incorrect undo'};
+ const setup=commands.slice(0,4).join('\n'),edits=commands.slice(4).join('\n');
+ const patch=commands[4]?.split(' ').slice(4).join(' ');
+ const label=!patch?'Starting pool':stages[stage]?fields[name]+' · '+stages[stage]:patch;
+ const diff=patch?'Proposed settings · '+patch:'Two members with a connection limit of 20 each.';
+ const omitted={queue:'queue-time-limit',policy:'slow-ramp-time',all:'slow-ramp-time'};
+ const note=stage==='partial'?'Deliberately incorrect undo · '+omitted[name]+' stays changed.':
+  stage==='inverse'?'Use Edits only to check the supplied undo against the original settings. A whole batch can pass without restoring them.':
+  'Check each value against the initial service. A configured limit does not predict actual queue occupancy or recovery time.';
+ cases.set('backlog-'+id,{group:'backlog',label,diff,edits,note,batch:commands.join('\n'),
   forward:commands[4]??'',undo:commands[5]?commands[5]+'\n':'',setup,baseline:serviceBaseline(commands)});
 }
 

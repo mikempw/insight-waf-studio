@@ -91,6 +91,10 @@ async function compare(base,proposal,profile,capacity){
    pair=cadencePair(proposal);
    probe=!!pair;
   }
+  if(!pair&&proposal.includes('ltm pool /Common/ceiling91_pool ')){
+   const {ceilingPair}=await import('./rc91-ceilings-examples.mjs');
+   pair=ceilingPair(proposal);
+  }
   if(!pair)return null;
   const [advice,text]=pair;
   const [original,sha256]=await Promise.all([digest(proposal),digest(text)]);

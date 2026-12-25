@@ -13,9 +13,9 @@ const hash=x=>createHash('sha256').update(x).digest('hex');
 const source=file=>readFileSync(file,'utf8').replaceAll('\r\n','\n');
 export async function replayOrders(native=false){
  const worker=source('public/offline-worker.js');
- assert.equal(hash(worker),'2fbebd67b9b98caa77e41e013b18a19bc23b93e7b32cee4bd75f9edcd16cd845');
+ assert.equal(hash(worker),'af6f8189508dd6677c7264c1afcc1b73789581a72d08850433937684ec07a1a0');
  const binary='offline/bin/linux-x86_64/bigip-offline';
- if(native)assert.equal(hash(readFileSync(binary)),'59447018942faf4efbae4cd7835422a830a5f37d12a42f2cd59c4d1159e6899d');
+ if(native)assert.equal(hash(readFileSync(binary)),'604772c761681350024f4a4b3495707046bd6c6ea006632b357c788637154b46');
  const ctx={atob,TextEncoder,TextDecoder,postMessage:r=>ctx.tx=r};
  runInNewContext(worker,ctx);
  const base=labBase,target='17.5.1.6';

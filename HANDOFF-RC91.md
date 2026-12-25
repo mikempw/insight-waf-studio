@@ -2,6 +2,10 @@
 
 ## Current paired validation
 
+Use the six `-limits` files. The [pool limits report](RC91-LIMITS.md) covers connection queues, retries, service actions and dependency order. Both controller incidents remain open. These experiments used validation and discard only.
+
+## Earlier monitor settings
+
 Use the six `-probes` files. See [monitor settings](RC91-PROBES.md) for 348 paired validation observations, including 30 timing warnings and 90 rejections. Both original recovery holds remain. Use the original controller for any further paired trials.
 
 ## Earlier monitor rules

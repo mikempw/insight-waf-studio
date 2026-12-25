@@ -42,3 +42,12 @@ export function ceilingsExamples(){
  }
  return Object.freeze(rows);
 }
+
+export function ceilingPair(proposal){
+ const examples=ceilingsExamples();
+ const source=examples.find(r=>r.text===proposal&&r.group==='enabled');
+ if(!source)return null;
+ const disabled=examples.find(r=>r.id===source.id.replace('enabled-','disabled-'));
+ if(!disabled)return null;
+ return ['Set a positive connection limit on a member or its node, or disable queuing. This example disables queuing while keeping the same members and limits.',disabled.text];
+}
