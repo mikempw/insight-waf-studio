@@ -48,3 +48,23 @@ export function h2modeExamples(){
  }
  return Object.freeze(rows);
 }
+
+export function h2modePair(text){
+ const rows=h2modeExamples(),row=rows.find(r=>r.text===text);
+ if(!row)return null;
+ const {group,id}=row,key=id.slice(group.length+1);
+ if(['http','tcp','notcp','reuse','reusenotcp','reusenohttp'].includes(key)||
+    (group==='clear'?key==='fast':['h2','h2notcp'].includes(key)))return null;
+ const syntax=row.text.includes(' http-mrf-routing ');
+ const usesH2=row.text.includes(' /Common/http2 ');
+ const reuse=row.text.includes(' /Common/oneconnect ');
+ const corrected=reuse?'reuse':usesH2&&group==='terminating'?'h2':['mrftcp','mrfoff'].includes(key)?'tcp':'http';
+ const advice=[
+  syntax?'Remove the unsupported http-mrf-routing property. This comparison omits message routing.':'',
+  key==='fast'?'Use standard TCP for this client TLS listener.':'',
+  reuse?'Apply OneConnect on both sides.':'',
+  usesH2?(corrected==='h2'?'Use TCP and HTTP on both sides with client-side HTTP/2.':'This comparison removes HTTP/2 and retains HTTP on both sides.'):
+   corrected==='http'?'Use HTTP on both sides.':''
+ ].filter(Boolean).join(' ');
+ return [advice,rows.find(r=>r.id===group+'-'+corrected).text];
+}
