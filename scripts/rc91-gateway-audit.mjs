@@ -31,7 +31,7 @@ export async function gatewayAudit(native=false,ipv6=false){
  const ctx={TextEncoder,TextDecoder,atob,postMessage:r=>ctx.result=structuredClone(r)};
  runInNewContext(source,ctx);
  const version='17.5.1.6';
- let verified=0,structural=0,rejected=0,typed=0,omissions=0,early=0,gatewayOrder=0,comparisons=0;
+ let verified=0,structural=0,rejected=0,typed=0,omissions=0,early=0,gatewayOrder=0,comparisons=0,trafficBlocks=0;
  const services=ipv6?[['vsix',vsixCases()],['vsixcustom',vsixcustomCases()]]:
   [['gateways',gatewaysCases()],['gatewaycustom',gatewaycustomCases()]];
  for(const [part,rows] of services){
@@ -100,6 +100,17 @@ export async function gatewayAudit(native=false,ipv6=false){
     assert.equal(restored.manual_rollback.matches_baseline,true,module);
     assert.equal(restored.rollback_gate.verified,pass,module);
     assert.deepEqual(restored.manual_rollback.residual_objects,[]);
+    const hazard=/-(network|broadcast|subnet)$/.test(module)?'UNRESOLVED':
+     /-omit-(front|back|both)$/.test(module)?'SELF_SERVICE_SCOPE':null;
+    if(hazard){
+     assert.ok(pass&&ref.blocked&&!ref.eligible,module);
+     assert.equal(ref.comparison.reason,'RISK_BLOCK',module);
+     for(const result of [tx,restored]){
+      assert.equal(result.change_report.decision,'BLOCK',module);
+      assert.ok(result.change_report.factors.some(f=>f.code===hazard&&f.points===80),module);
+     }
+     trafficBlocks++;
+    }
     assert.deepEqual(lines.toSorted(),change.trimEnd().split('\n').map(l=>'delete '+l.split(' {')[0]).sort(),module);
     if(pass)verified++;else structural++;
     // Try removing each self IP immediately before its dependent
@@ -146,6 +157,6 @@ export async function gatewayAudit(native=false,ipv6=false){
   }
  }
  assert.equal(typed,ipv6?108:60);
- return {verified,structural,rejected,omissions,early,gatewayOrder,comparisons,committedRecovery:false,trafficVerified:false};
+ return {verified,structural,rejected,trafficBlocks,omissions,early,gatewayOrder,comparisons,committedRecovery:false,trafficVerified:false};
 }
 if(import.meta.main)console.log(await gatewayAudit(process.argv.includes('--native'),process.argv.includes('--ipv6')));

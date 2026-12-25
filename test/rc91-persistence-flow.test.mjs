@@ -357,3 +357,39 @@ test('36 custom profile examples retain exact attachment names in the model with
  assert.deepEqual(blocked,[21,21]);
  assert.deepEqual(ambiguous,[2,2]);
 });
+
+test('paired stock attachments permit removal of the whole new listener only, with traffic blocked',async()=>{
+ for(const [p,profile] of profiles.entries()){
+  let restored=0,held=0;
+  for(const {index,module} of cases){
+   const id=module.split('/')[1];
+   if(!/-(implicit|duplicate)$/.test(id)||id.startsWith('tcp-'))continue;
+   assert.deepEqual(observations.reports[p][index],[0,'ACCEPTED'],id);
+   const proposal=example(id,profile);
+   const tx=await inspect(proposal,null);
+   const flow=await inspect(proposal);
+   assert.equal(flow.flow.after.default_persistence,null,id);
+   if(/^(access|combined)-/.test(id)||(id.startsWith('waf-')&&profile!=='asm,ltm')){
+    assert.equal(tx.status,'REVIEW',id);
+    assert.equal(tx.rollback_gate.verified,false,id);
+    held++;
+    continue;
+   }
+   const code=id.endsWith('-duplicate')?'PERSIST_DUPLICATE_COOKIE':'PERSIST_DEFAULT';
+   const undo=tx.generated_rollback.script;
+   assert.match(undo,/^delete ltm virtual \/Common\/stick91_service\n/);
+   assert.doesNotMatch(undo,/ltm persistence/);
+   const manual=await inspect({...proposal,undo},null);
+   assert.equal(manual.manual_rollback.matches_baseline,true,id);
+   for(const result of [tx,manual]){
+    assert.equal(result.status,'PASS',id);
+    assert.equal(result.rollback_gate.verified,true,id);
+    assert.equal(result.change_report.decision,'BLOCK',id);
+    assert.ok(result.change_report.factors.some(f=>f.code===code&&f.points===80),id);
+   }
+   assert.equal(flow.change_report.decision,'BLOCK',id);
+   restored++;
+  }
+  assert.deepEqual([restored,held],p===0?[6,4]:[4,6]);
+ }
+});

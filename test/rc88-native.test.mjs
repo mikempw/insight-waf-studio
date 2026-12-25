@@ -54,7 +54,7 @@ test('bind to the exact target and strict report without granting recovery',asyn
 
 test('RC.91 preserves the RC.88 forward predictions and strictly blocks 182 rejected originals and their measured variants',async()=>{
  const active=await forecasts(false,true);
- assert.equal(active.worker,'af5da6af9b3e49833ffcb70fb5359ed75fc175de5c66ce19d9d7fcb42fde575b');
+ assert.equal(active.worker,'8e22569dde8e7c7fe0d4b68772e655cbefe621814712be26907b105c049e2a86');
  const frozen=JSON.parse(readFileSync('test/rc88-native-forecast.json'));
  checkActiveForecast(active,frozen);
  // Every newly accepted APM forecast is exact and profile-bound.

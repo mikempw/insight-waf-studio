@@ -300,9 +300,12 @@ def exercise(browser, origin, width, *, ipv6=False):
                     expect(at('#vFlowUri')).to_have_value('')
                 if key in ('network','broadcast','subnet'):
                     expect(review.locator('.siteWarning')).to_contain_text('Configuration acceptance cannot establish a usable next hop')
-                if key=='subnet':
-                    expect(items).to_contain_text('The IPv6 gateway has all interface bits clear')
-                    expect(at('#vBack')).to_have_text('Blocked')
+                    expect(items).to_contain_text('The IPv6 gateway has all interface bits clear' if ipv6 else
+                                                  'The server-side gateway is a network or broadcast address')
+                    expect(at('#vTx')).to_have_text('PASS')
+                    expect(at('#vBack')).to_have_text('Verified')
+                    expect(at('#vState')).to_have_text('Change blocked')
+                    expect(at('#vRisk')).to_have_text('BLOCK')
                     expect(at('#vSaveUndo')).to_be_disabled()
                 if key in ('split','specific','override'):
                     expect(paths.locator('li').nth(1)).to_contain_text('Next hop · '+gateway+'3')

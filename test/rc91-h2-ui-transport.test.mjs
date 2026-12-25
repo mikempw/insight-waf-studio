@@ -81,14 +81,20 @@ async function checkComparison(row,receipts){
   const comparison=await transportReviewComparison(base,text,modules);
   assert.equal(!!correction,refused,id);
   assert.equal(!!comparison,!!pair,id);
-  assert.equal(!!comparison,original.native==='ACCEPTED'&&(original.strict==='REVIEW'||gateway),id);
+  const fastHttp=text.includes(' /Common/fastL4 { ')&&text.includes(' /Common/http { ');
+  const udpTls=text.includes(' ip-protocol udp ')&&/ context (client|server)side /.test(text);
+  assert.equal(!!comparison,original.native==='ACCEPTED'&&(gateway||fastHttp||udpTls),id);
   if(!correction&&!comparison)continue;
   if(comparison){
    assert.equal(original.native,'ACCEPTED');
-   assert.equal(original.strict,gateway?'PASS':'REVIEW');
+   assert.equal(original.strict,'PASS');
    if(gateway){
     assert.ok(text.includes(' serverssl-use-sni enabled '),id);
     assert.ok(!comparison.text.includes(' serverssl-use-sni '),id);
+   }else{
+    assert.ok(comparison.text.includes(' ip-protocol tcp '),id);
+    assert.ok(comparison.text.includes(' /Common/tcp { '),id);
+    assert.ok(!comparison.text.includes(' /Common/fastL4 '),id);
    }
    assert.deepEqual([comparison.advice,comparison.text],pair);
    assert.equal(comparison.strict,'PASS');

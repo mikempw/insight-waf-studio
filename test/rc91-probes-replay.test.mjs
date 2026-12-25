@@ -146,10 +146,30 @@ for(const [part,expected] of Object.entries(expectations)){
      assert.equal(stale.blocked,true);
      assert.equal(stale.timingWarning,undefined);
     }
-    if(['fastpath','fpcontrol'].includes(part)){
+    const transportCode={
+     h2mode:{23:'FASTL4_CONFLICT'},
+     h2extra:{29:'UDP_SERVERSSL_REVIEW',30:'UDP_SERVERSSL_REVIEW'},
+     fastpath:{13:'FASTL4_CONFLICT',30:'UDP_CLIENTSSL_REVIEW',32:'UDP_CLIENTSSL_REVIEW',
+      54:'UDP_SERVERSSL_REVIEW',56:'UDP_SERVERSSL_REVIEW',78:'UDP_SERVERSSL_REVIEW',80:'UDP_SERVERSSL_REVIEW',
+      31:'UDP_HTTP_REVIEW',33:'UDP_HTTP_REVIEW',35:'UDP_HTTP_REVIEW',
+      55:'UDP_HTTP_REVIEW',57:'UDP_HTTP_REVIEW',59:'UDP_HTTP_REVIEW',
+      79:'UDP_HTTP_REVIEW',81:'UDP_HTTP_REVIEW',83:'UDP_HTTP_REVIEW'},
+     fpcontrol:{7:'FASTL4_CONFLICT',31:'UDP_CLIENTSSL_REVIEW',32:'UDP_CLIENTSSL_REVIEW',
+      52:'UDP_SERVERSSL_REVIEW',53:'UDP_SERVERSSL_REVIEW'}
+    }[part]?.[i];
+    if(['fastpath','fpcontrol'].includes(part)||transportCode){
      const comparison=await transportReviewComparison(base,change,modules);
-     assert.equal(!!comparison,native==='ACCEPTED'&&tx.status==='REVIEW',id);
+     assert.equal(!!comparison,!!transportCode,id);
      if(comparison){
+      assert.equal(native,'ACCEPTED',id);
+      assert.equal(tx.status,'PASS',id);
+      assert.equal(tx.change_report.decision,'BLOCK',id);
+      assert.deepEqual(Array.from(tx.change_report.factors,f=>f.code),[transportCode,'SINGLE_BACKEND','UNTESTED'],id);
+      assert.equal(tx.change_report.factors[0].points,80,id);
+      const shown=await recordedMerge(base,change,modules,version,tx);
+      assert.ok(shown.match&&shown.blocked&&!shown.eligible,id);
+      assert.equal(shown.comparison.reason,'RISK_BLOCK',id);
+      assert.equal(shown.comparison.nativeVerified,false,id);
       assert.equal(comparison.deploymentEnabled,false);
       assert.equal(comparison.rollbackVerified,false);
       assert.equal(comparison.nativeVerified,false);
@@ -256,6 +276,7 @@ for(const [part,expected] of Object.entries(expectations)){
     const replay=await run(lines.join('\n'));
     assert.equal(replay.manual_rollback.matches_baseline,true,id);
     assert.equal(replay.rollback_gate.verified,pass,id);
+    if(transportCode)assert.equal(replay.change_report.decision,'BLOCK',id);
     restored++;
     for(const [j,line] of lines.entries()){
      const bad=await run(lines.toSpliced(j,1).join('\n'));
@@ -282,12 +303,12 @@ test('a complete modeled inverse leaves every accepted TLS review blocked',async
  assert.equal(audit.deploymentEnabled,false);
 });
 
-test('HTTP profile reviews retain their original holds after a complete modeled inverse',async()=>{
+test('HTTP profile inverse coverage leaves traffic blocks independent of structural review',async()=>{
  const {rehearsalAudit}=await import('../scripts/rc91-rehearsal-audit.mjs');
  const result=await rehearsalAudit(process.env.STUDIO_MONITOR_CLI==='1',['h2','h2mode','h2router','h2extra']);
- // Six gateway cases per profile now have a removable configuration but
- // retain VERSION_SNI_GATEWAY. Three transports per profile remain on hold.
- assert.deepEqual(result.counts,{STRUCTURAL_ONLY:6});
+ // Six gateways and three transports per profile are checked above.
+ assert.deepEqual(result.counts,{});
+ assert.equal(result.total,0);
  assert.equal(result.structural,result.total);
  assert.equal(result.deploymentEnabled,false);
 });
@@ -295,7 +316,9 @@ test('HTTP profile reviews retain their original holds after a complete modeled 
 test('accepted transport stacks keep their traffic reviews after every modeled inverse',async()=>{
  const {rehearsalAudit}=await import('../scripts/rc91-rehearsal-audit.mjs');
  const result=await rehearsalAudit(process.env.STUDIO_MONITOR_CLI==='1',['fastpath','fpcontrol']);
- assert.deepEqual(result.counts,{STRUCTURAL_ONLY:42});
+ // All 21 traffic blocks per profile were checked against the worker above.
+ assert.deepEqual(result.counts,{});
+ assert.equal(result.total,0);
  assert.equal(result.structural,result.total);
  assert.equal(result.deploymentEnabled,false);
 });
