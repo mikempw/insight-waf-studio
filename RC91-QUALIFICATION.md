@@ -2,6 +2,10 @@
 
 ## Current paired validation
 
+Use the six `-irules` files. [iRule pool selection](RC91-IRULES.md) covers the paired validation of HTTP path, hostname, request and connection events. [DNS, HTTPS and WAF](RC91-DNS-WAF.md) covers 120 additional declarations per VE. These results apply to the recorded TMOS build and do not establish live traffic or committed recovery.
+
+## Earlier pool health checks
+
 Use the six `-health` files. The [pool health report](RC91-HEALTH.md) covers 182 fresh file checks and 90 validation-only transaction observations across both VEs. Studio now checks monitor inheritance and rollback order. The corrected predictions match the recorded outcomes, including three TMSH refusals before MCPD submission per device. An accepted later command can hide an invalid first edit. Both incident holds remain active and committed recovery is unverified.
 
 ## Earlier DNS and HTTPS checks

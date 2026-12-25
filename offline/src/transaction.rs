@@ -913,6 +913,7 @@ impl<'a> Batch<'a> {
                 fields: old.map(|o| o.fields.clone()).unwrap_or_default(),
                 repeated: false,
                 return_only_rule: false,
+                rule_stanza: None,
                 afm_created: false,
                 platform_change: None,
             };
@@ -1192,7 +1193,7 @@ impl<'a> Batch<'a> {
 }
 
 fn same(a: &Obj, b: &Obj) -> bool {
-    a.kind == b.kind && a.name == b.name && a.repeated == b.repeated && a.return_only_rule == b.return_only_rule && a.fields == b.fields
+    a.kind == b.kind && a.name == b.name && a.repeated == b.repeated && a.return_only_rule == b.return_only_rule && a.rule_stanza == b.rule_stanza && a.fields == b.fields
 }
 fn differences(base: &Db, state: &Db) -> Vec<String> {
     base.iter()

@@ -36,7 +36,9 @@ test('supplemental index contains only complete, paired results',async()=>{
  assert.deepEqual(r.counts.fpcontrol,{ACCEPTED:36,MCPD_REJECTED:100});
  assert.deepEqual(r.counts.dnswaf,{ACCEPTED:78,MCPD_REJECTED:114});
  assert.deepEqual(r.counts.dnswafcustom,{ACCEPTED:24,MCPD_REJECTED:24});
- assert.equal(r.unique,96+24+68+96+46+64+64+114+20+24+52+32+64+96+3957+108+66+97+32);
+ assert.deepEqual(r.counts.iroutes,{ACCEPTED:80,MCPD_REJECTED:112});
+ assert.deepEqual(r.counts.iroutecustom,{ACCEPTED:26,MCPD_REJECTED:38});
+ assert.equal(r.unique,96+32+96+24+68+96+46+64+64+114+20+24+52+32+64+96+3957+108+66+97+32);
  assert.deepEqual(r.counts.limits,{ACCEPTED:134,MCPD_REJECTED:2,SYNTAX_REJECTED:32,INPUT_REJECTED:26});
  assert.deepEqual(r.counts.ceilings,{ACCEPTED:54,MCPD_REJECTED:10});
  assert.deepEqual(r.counts.probes,{ACCEPTED:144,MONITOR_WARNING:24,INPUT_REJECTED:24,SYNTAX_REJECTED:6,MCPD_REJECTED:18});
@@ -46,7 +48,7 @@ test('every recorded result needs the original input, model profile and build',a
  await prepareFull();
  const ctx={TextDecoder,TextEncoder,atob,postMessage:r=>ctx.tx=r};
  runInNewContext(source('offline-worker.js'),ctx);
- for(const part of ['state','triples','novel','holdout','repairs','sites','queries','access','accessfix','affinity','dual','edge','private','bindings','health','probes','cadence','sni','tlsstack','tlsfix','hostnames','tlsparent','tlssequence','h2','h2mode','h2router','h2extra','fastpath','fpcontrol','dnswaf','dnswafcustom','limits','ceilings']){
+ for(const part of ['state','triples','novel','holdout','repairs','sites','queries','access','accessfix','affinity','dual','edge','private','bindings','health','probes','cadence','sni','tlsstack','tlsfix','hostnames','tlsparent','tlssequence','h2','h2mode','h2router','h2extra','fastpath','fpcontrol','iroutes','iroutecustom','dnswaf','dnswafcustom','limits','ceilings']){
   const observation=await readObservation(part);
   for(const {text:change,index,sha256} of selectCases('rc88-full-asm-'+part)){
    for(const [p,modules] of profiles.entries()){
@@ -58,7 +60,7 @@ test('every recorded result needs the original input, model profile and build',a
     const timing=['probes','cadence'].includes(part)&&native==='MONITOR_WARNING';
     assert.equal(ref.exact,!timing);
     assert.equal(ref.eligible,false);
-    if(['edge','private','bindings','health','probes','cadence','sni','tlsstack','tlsfix','hostnames','tlsparent','tlssequence','h2','h2mode','h2router','h2extra','fastpath','fpcontrol','dnswaf','dnswafcustom','limits','ceilings'].includes(part)){
+    if(['edge','private','bindings','health','probes','cadence','sni','tlsstack','tlsfix','hostnames','tlsparent','tlssequence','h2','h2mode','h2router','h2extra','fastpath','fpcontrol','iroutes','iroutecustom','dnswaf','dnswafcustom','limits','ceilings'].includes(part)){
      assert.deepEqual(ref.codes,codes);
      assert.deepEqual(ref.peerCodes,observation.reports[1-p][index].slice(2));
     }

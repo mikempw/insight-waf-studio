@@ -248,6 +248,8 @@ function actionFor(tx){
  if(has('ACCESS_PROFILE_REVIEW'))return 'Test allowed and denied sessions on a provisioned APM sandbox and check policy detachment.';
  if(has('AFM_ATTACHMENT_REVIEW'))return 'Verify rule order, counters and allowed and denied traffic on an AFM sandbox.';
  if(has('DNS_SCOPE'))return 'Check pool membership and DNS responses before and after restoration on a provisioned sandbox.';
+ if(has('IRULE_STATIC')&&tx.changes.some(c=>c.object.startsWith('ltm rule ')))
+  return 'Confirm the attached rule compiles on the target build. Check event handling and the selected pool for matching and nonmatching traffic before and after rollback.';
  if(tx.changes.some(c=>c.object.startsWith('ltm pool ')))return 'Check active members and the intended backend response.';
  return 'Verify each module dependency and compare readback before and after rollback in a sandbox.';
 }

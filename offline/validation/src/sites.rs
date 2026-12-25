@@ -10,22 +10,22 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::net::Ipv4Addr;
 mod published;
 
-fn simple(name: &str) -> bool {
+pub(super) fn simple(name: &str) -> bool {
     name.len() <= 63
         && name.starts_with(|c: char| c.is_ascii_alphabetic())
         && name
             .bytes()
             .all(|b| b.is_ascii_alphanumeric() || b"_-".contains(&b))
 }
-fn common(name: &str) -> bool {
+pub(super) fn common(name: &str) -> bool {
     name.strip_prefix("/Common/").is_some_and(simple)
 }
-fn address(s: &str) -> Option<Ipv4Addr> {
+pub(super) fn address(s: &str) -> Option<Ipv4Addr> {
     s.parse::<Ipv4Addr>()
         .ok()
         .filter(|a| !matches!(a.octets()[0], 0 | 127 | 224..=255))
 }
-fn port(s: &str) -> Option<u16> {
+pub(super) fn port(s: &str) -> Option<u16> {
     s.parse::<u16>()
         .ok()
         .filter(|n| *n > 0 && n.to_string() == s)
