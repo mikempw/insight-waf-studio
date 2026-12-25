@@ -1,4 +1,4 @@
-//! Forward-only predictions for persistence on the paired two-member services.
+//! Forward-only predictions for persistence and source translation on the paired two-member services.
 //! The strict engine owns rollback. No request, cookie or session data is used.
 use crate::{
     paired,
@@ -30,6 +30,14 @@ pub fn classify(tx: &Value, base: &str, change: &str, codes: &[&str]) -> Option<
                     | "PERSIST_COOKIE_FALLBACK"
                     | "PERSIST_FALLBACK"
                     | "COOKIE_HTTP"
+                    | "SNAT"
+                    | "SNAT_MODE_REVIEW"
+                    | "SNAT_DUPLICATE_REVIEW"
+                    | "SNAT_FAMILY"
+                    | "SNAT_DISABLED"
+                    | "SNAT_EMPTY"
+                    | "SNAT_TRANSLATION_DUPLICATE"
+                    | "UNKNOWN_RD"
                     | "UNRESOLVED"
             )
         })
@@ -49,6 +57,7 @@ pub fn classify(tx: &Value, base: &str, change: &str, codes: &[&str]) -> Option<
     let mut nodes = Vec::new();
     let mut virtual_server = None;
     let mut derived = Vec::new();
+    let mut translation = crate::snat::Translation::default();
     for line in change.lines() {
         let row: Vec<&str> = line.split_ascii_whitespace().collect();
         let (kind, name, args) = match row.as_slice() {
@@ -71,10 +80,13 @@ pub fn classify(tx: &Value, base: &str, change: &str, codes: &[&str]) -> Option<
             && derived
                 .iter()
                 .any(|&(ty, n, _)| ty == "cookie" && n == name);
-        if !common(name) || (!names.insert(name) && !ambiguous) || name == SOURCE {
+        let ip_path = kind == ("ltm", "snat-translation") && name == "/Common/192.0.2.25";
+        if (!common(name) && !ip_path) || (!names.insert(name) && !ambiguous) || name == SOURCE {
             return None;
         }
         match (kind, args) {
+            (("ltm", "snatpool"), _) => translation.set_pool(name, args)?,
+            (("ltm", "snat-translation"), _) => translation.add(name, args)?,
             (("ltm", "node"), ["address", ip]) if nodes.len() < 2 => nodes.push((name, *ip)),
             (
                 ("ltm", "pool"),
@@ -131,11 +143,19 @@ pub fn classify(tx: &Value, base: &str, change: &str, codes: &[&str]) -> Option<
     if http {
         expected.extend(["/Common/http", "{", "}"])
     }
-    match vip {
-        "/Common/198.51.100.99:443" if http && derived.is_empty() => {
+    let (address, port) = vip.strip_prefix("/Common/")?.split_once(':')?;
+    if !address
+        .parse::<std::net::Ipv4Addr>()
+        .ok()?
+        .is_documentation()
+    {
+        return None;
+    }
+    match port {
+        "443" if http && derived.is_empty() => {
             expected.extend(["/Common/clientssl", "{", "context", "clientside", "}"])
         }
-        "/Common/198.51.100.99:80" if profile.is_none() && policy.is_none() => {}
+        "80" if profile.is_none() && policy.is_none() => {}
         _ => return None,
     }
     if policy.is_some() {
@@ -177,7 +197,20 @@ pub fn classify(tx: &Value, base: &str, change: &str, codes: &[&str]) -> Option<
             return None;
         }
     }
-    if rest != ["source-address-translation", "{", "type", "automap", "}"] {
+    // The measured SNAT shapes all have the same persistence settings.
+    // Do not infer behavior for a simultaneous persistence variation.
+    if derived.is_empty()
+        && matches!(
+            (http, primary.as_slice(), fallback),
+            (true, [(COOKIE, Some(true))], Some(SOURCE)) | (false, [(SOURCE, Some(true))], None)
+        )
+    {
+        return translation.classify(rest, http && profile.is_none() && policy.is_none());
+    }
+    if !translation.empty()
+        || rest != ["source-address-translation", "{", "type", "automap", "}"]
+        || address != "198.51.100.99"
+    {
         return None;
     }
     decide(http, &primary, fallback, &derived)

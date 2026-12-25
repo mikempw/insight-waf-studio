@@ -31,6 +31,15 @@ fn origin(s: &str) -> bool {
     })
 }
 impl Scan<'_, '_> {
+    fn snat_member_state(&mut self, i: &Item, key: &str) {
+        if (i.active || self.changed.contains(key))
+            && self.state.get(key).is_some_and(|t| t.fields.contains_key("disabled"))
+        {
+            self.emit(i, "members", "SNAT_DISABLED",
+                "The pool references a disabled SNAT translation. Verify an available translation and the return path before relying on this pool.", false);
+        }
+    }
+
     pub(super) fn snat(&mut self, i: &Item) {
         let o = i.o;
         self.address_domains(i);
@@ -38,6 +47,9 @@ impl Scan<'_, '_> {
             "ltm snatpool" => {
                 self.supported(i, &["members"]);
                 let mut seen = Set::new();
+                let mut names = Set::new();
+                let mut named_addresses = Set::new();
+                let mut member_changed = false;
                 if list(o, "members").is_empty() {
                     self.note(
                         i,
@@ -59,13 +71,16 @@ impl Scan<'_, '_> {
                     }
                     if let Some(addr) = address(t.word) {
                         if !seen.insert(addr) {
-                            self.note(
-                                i,
-                                "members",
-                                "SNAT_DUPLICATE",
-                                "Repeated SNAT address in the same route domain.",
-                                true,
-                            )
+                            let identical = self.release == Some([17,5,1,6])
+                                && t.word.parse::<std::net::Ipv4Addr>().is_ok()
+                                && matches!(list(o, "members"), [a,b] if a.word == b.word);
+                            if identical {
+                                self.note(i, "members", "SNAT_DUPLICATE_REVIEW",
+                                    "Repeated literal addresses were accepted in a merge. Keep one copy and verify effective pool membership before relying on rollback.", false)
+                            } else {
+                                self.note(i, "members", "SNAT_DUPLICATE",
+                                    "Repeated SNAT address in the same route domain. Check implicit and explicit route domain zero.", true)
+                            }
                         }
                         let path = if absolute(t.word) {
                             t.word.into()
@@ -77,6 +92,7 @@ impl Scan<'_, '_> {
                             self.link(i, "members", "ltm snat-translation", &path, t.line)
                         }
                         if let Some(k) = self.translations.get(&addr).cloned() {
+                            self.snat_member_state(i, &k);
                             self.out.edges.entry(k).or_default().insert(i.key.into());
                         } else if let Some(prior) = self.prior_translations.get(&addr) {
                             if *prior != key || !self.removed.contains(&key) {
@@ -89,10 +105,31 @@ impl Scan<'_, '_> {
                             .next()
                             .is_some_and(|s| s.bytes().any(|c| c.is_ascii_alphabetic()))
                     {
+                        let key = format!("ltm snat-translation {}", t.word);
+                        self.snat_member_state(i, &key);
+                        if self.release == Some([17, 5, 1, 6]) {
+                            if let Some(addr) = self.state.get(&key)
+                                .and_then(|member| val(member, "address")).and_then(address)
+                            {
+                                member_changed |= self.changed.contains(&key);
+                                if !names.insert(t.word) {
+                                    self.note(i, "members", "SNAT_DUPLICATE_REVIEW",
+                                        "The same translation name appears twice. Keep a single reference and verify effective pool membership before rollback.", false);
+                                }
+                                named_addresses.insert(addr);
+                            }
+                        }
                         self.link(i, "members", "ltm snat-translation", t.word, t.line)
                     } else {
                         self.note(i,"members","SNAT_ADDRESS","Use an IP address with an optional numeric route domain or a named translation.",true)
                     }
+                }
+                // Compare after resolution so both declaration and member
+                // ordering are immaterial. Two distinct names for one IP
+                // still use the separate translation-object collision check.
+                if (i.active || member_changed) && !seen.is_disjoint(&named_addresses) {
+                    self.emit(i, "members", "SNAT_DUPLICATE",
+                        "The same translation is listed by name and literal address (01070710). Keep only the named reference or the literal address.", true);
                 }
             }
             "ltm snat-translation" => {
@@ -479,6 +516,10 @@ impl Scan<'_, '_> {
     }
     pub(super) fn forwarding(&mut self, i: &Item) {
         let o = i.o;
+        if self.release == Some([17,5,1,6]) && i.active && incompatible_snat(o, self.state) {
+            self.emit(i, "source-address-translation", "SNAT_FAMILY",
+                "No configured translation matches the address family of the explicit backend members. Verify the server-side route and translation before relying on this service.", false);
+        }
         if o.fields.contains_key("ip-forward")
             || o.fields.contains_key("l2-forward")
             || o.fields.contains_key("reject")
@@ -619,6 +660,67 @@ impl Scan<'_, '_> {
                 || self.state.contains_key(&format!("ltm profile http {}", p.word))
         })
     }
+}
+
+// Compare against the backend, not the client. Do not infer actual
+// translation selection or reject a mixed pool that has a matching family.
+fn incompatible_snat(listener: &Obj, db: &Db) -> bool {
+    let (sat, repeated) = fields(
+        list(listener, "source-address-translation"),
+        listener.source,
+    );
+    if repeated || sat.get("type").and_then(Field::val) != Some("snat") {
+        return false;
+    }
+    let Some(pool) = val(listener, "pool").and_then(|n| db.get(&format!("ltm pool {n}"))) else {
+        return false;
+    };
+    let Some(egress) = sat
+        .get("pool")
+        .and_then(Field::val)
+        .and_then(|n| db.get(&format!("ltm snatpool {n}")))
+    else {
+        return false;
+    };
+    let backends = list(pool, "members");
+    let translations = list(egress, "members");
+    if backends.is_empty()
+        || backends.len() > 64
+        || translations.is_empty()
+        || translations.len() > 64
+    {
+        return false;
+    }
+    let mut families = Set::new();
+    for (member, opts) in pairs(backends) {
+        let opts = opts.unwrap_or_default();
+        if opts.len() > 32 {
+            return false;
+        }
+        let (settings, dup) = fields(opts, pool.source);
+        let ip = settings
+            .get("address")
+            .and_then(Field::val)
+            .and_then(address)
+            .or_else(|| {
+                crate::checks::endpoint(member.word)
+                    .ok()
+                    .and_then(|(host, _)| address(host))
+            });
+        let Some((ip, _)) = ip else { return false };
+        if dup {
+            return false;
+        }
+        families.insert(ip.is_ipv4());
+    }
+    pairs(translations).all(|(member, _)| {
+        let ip = address(member.word).or_else(|| {
+            db.get(&format!("ltm snat-translation {}", member.word))
+                .and_then(|t| val(t, "address"))
+                .and_then(address)
+        });
+        ip.is_some_and(|(addr, _)| !families.contains(&addr.is_ipv4()))
+    })
 }
 
 // Do not extrapolate literal-policy routing to custom filters, conflicting
