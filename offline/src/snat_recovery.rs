@@ -89,7 +89,7 @@ fn listener(v: &Obj, state: &Db) -> Option<bool> {
     Some(waf)
 }
 
-fn endpoints<'a>(v: &Obj<'a>, state: &Db<'a>) -> Option<Set<&'a str>> {
+pub(super) fn endpoints<'a>(v: &Obj<'a>, state: &Db<'a>) -> Option<Set<&'a str>> {
     let (vip, _) = endpoint(val(v, "destination")?.strip_prefix("/Common/")?)?;
     let pool = state.get(&format!("ltm pool {}", val(v, "pool")?))?;
     let members = list(pool, "members")?;

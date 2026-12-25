@@ -27,9 +27,13 @@ fn listener_advisory_does_not_authorize_recovery_or_deployment() {
         // unambiguous listener, even though the declaration was accepted.
         let overlap=CHANGE.replace("source 192.0.2.0/25 ip-protocol tcp pool /Common/lab_pool2 profiles { /Common/tcp { } }","ip-protocol any pool /Common/lab_pool2");
         let result = predict(&base, &overlap).unwrap();
-        assert_eq!(result["strict"], "REVIEW");
-        assert_eq!(result["result"]["code"], "LISTENER_SELECTION");
-        assert_eq!(result["result"]["prediction"], "ACCEPTANCE_POSSIBLE");
+        assert_eq!(result["strict"], "PASS");
+        assert_eq!(result["result"]["code"], "STRICT_PASS");
+        assert_eq!(result["result"]["prediction"], "MODELED_PASS");
+        let tx = bigip_offline::verify_config("merge", &base, &overlap, "", "17.5.1.6", 0, None, true);
+        assert_eq!(tx["rollback_gate"]["verified"], true);
+        assert_eq!(tx["change_report"]["decision"], "BLOCK");
+        assert_eq!(tx["change_report"]["factors"][0]["code"], "LISTENER_OVERLAP");
         for key in ["nativeVerified", "deploymentEnabled", "eligible"] {
             assert_eq!(result[key], false);
         }

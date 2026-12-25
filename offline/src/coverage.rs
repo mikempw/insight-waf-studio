@@ -78,6 +78,9 @@ pub fn attach(
             && state.len() == 3
             && (checks::modeled_admin_flag(base)
                 || listeners::reversible_pair(base)
+                || listeners::hazard(base, release).is_some()
+                || crate::transport_recovery::risk(base, release).is_some()
+                || crate::gateway_recovery::risk(base).is_some()
                 || checks::capacity_hold(base).is_some()
                 || crate::cadence::timing(base, release).is_some()
                 || crate::asm_recovery::risk(base).is_some()

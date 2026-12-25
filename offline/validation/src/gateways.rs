@@ -386,6 +386,9 @@ fn pass(path: Path) -> Option<Value> {
         Excluded=>"The listener excludes the client VLAN. Verify which interfaces should receive requests.",
         NoHttp=>"HTTP parsing is absent. Verify the intended transport and pool monitor independently.",
         NoSnat=>"Source translation is absent or disabled. Confirm a return path through BIG-IP for both members.",
+        Network|Broadcast=>"The gateway is the subnet network or broadcast address. Replace it with a distinct unicast host before relying on this route.",
+        SubnetId=>"The IPv6 gateway has all interface bits clear. Confirm the intended next hop and neighbor discovery on the server VLAN before relying on this route.",
+        Omitted(_)=>"Review implicit self IP service access. Set allow-service none if no inbound services are required.",
         _=>return None,
     };
     Some(

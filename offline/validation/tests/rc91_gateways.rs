@@ -37,6 +37,20 @@ fn check(base: &str, change: &str, expected: &str) -> Value {
 }
 
 #[test]
+fn modeled_removal_keeps_next_hop_and_access_cautions() {
+    let standard = SERVICE.replace(":8443", ":443").replace(":9001", ":8080");
+    let custom = SERVICE.replace(":8443", ":9443").replace(":9001", ":9080");
+    for (change, hint) in [
+        (standard.replace("198.51.100.20", "198.51.100.0"), "network or broadcast"),
+        (standard.replace("198.51.100.20", "198.51.100.255"), "network or broadcast"),
+        (custom.replace(" allow-service none", ""), "implicit self IP service access"),
+    ] {
+        let result = check(BASE, &change, "MODELED_PASS");
+        assert!(result["result"]["action"].as_str().unwrap().contains(hint));
+    }
+}
+
+#[test]
 fn modeled_pass_keeps_member_path_and_ingress_cautions() {
     for base in [BASE.to_string(), BASE.replace(" asm ", " apm ")] {
         for declaration in [

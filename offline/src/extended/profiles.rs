@@ -366,13 +366,20 @@ impl Scan<'_, '_> {
                 let proto = val(o, "ip-protocol");
                 let stack = std::cell::LazyCell::new(|| fastpath::Stack::read(self.state, o, &shadowed));
                 let udp_tls = proto == Some("udp") && stack.as_ref().is_some_and(fastpath::Stack::udp_tls);
+                // For an isolated new service, the traffic warning moves to
+                // the risk report only when every attachment and its target
+                // are covered. Keep all refusal checks and non-merge holds.
+                let removable = self.out.modeled_merge
+                    && (udp_tls || attached("/Common/fastL4"))
+                    && stack.is_some()
+                    && crate::transport_recovery::risk(self.state, self.release).is_some();
                 let udp_ssl = proto == Some("udp") && attached("/Common/udp") && !attached("/Common/tcp")
                     && (!names[0].is_empty() || !names[1].is_empty());
                 if proto == Some("tcp") && attached("/Common/udp") {
                     self.emit(i, "ip-protocol", "TCP_UDP_PROFILE",
                         "A TCP virtual server cannot use /Common/udp. Align the transport and attached profiles.", true);
                 }
-                if proto == Some("udp") && attached("/Common/udp") && attached("/Common/http") {
+                if !removable && proto == Some("udp") && attached("/Common/udp") && attached("/Common/http") {
                     if udp_tls {
                         self.emit(i, "profiles", "UDP_HTTP_REVIEW",
                             "The lab parsed HTTP and TLS over UDP. Check datagram security, application transport and endpoint behavior before relying on the service.", false);
@@ -416,13 +423,13 @@ impl Scan<'_, '_> {
                         }
                     }
                 }
-                if proto == Some("udp") && attached("/Common/udp") && attached("/Common/serverssl")
+                if !removable && proto == Some("udp") && attached("/Common/udp") && attached("/Common/serverssl")
                     && !attached("/Common/tcp") && !attached("/Common/http")
                 {
                     self.emit(i, "profiles", "UDP_SERVERSSL_REVIEW",
                         "Check datagram TLS requirements and test the upstream handshake before relying on server SSL over UDP.", false);
                 }
-                if proto == Some("udp") && attached("/Common/udp")
+                if !removable && proto == Some("udp") && attached("/Common/udp")
                     && (attached("/Common/clientssl") || udp_ssl && !names[0].is_empty() && !attached("/Common/serverssl"))
                     && !attached("/Common/tcp") && !attached("/Common/http")
                 {
@@ -430,7 +437,8 @@ impl Scan<'_, '_> {
                         "Check datagram TLS requirements and test the handshake. Parser acceptance alone cannot demonstrate TLS operation over UDP.", false);
                 }
                 let fast_conflict = || matches!(proto, Some("tcp" | "udp")) && stack.as_ref().is_some_and(|s| s.rejects_fast(proto == Some("udp")));
-                if attached("/Common/fastL4") && (http || attached("/Common/udp") || tcp_sides.iter().any(|n| *n > 0)) {
+                if attached("/Common/fastL4") && (!removable || fast_conflict())
+                    && (http || attached("/Common/udp") || tcp_sides.iter().any(|n| *n > 0)) {
                     let rejected = fast_conflict();
                     self.emit(i, "profiles", "FASTL4_CONFLICT",
                         if rejected {
@@ -449,8 +457,10 @@ impl Scan<'_, '_> {
                     } else if side != "all" || !attached("/Common/tcp") || proto != Some("tcp")
                         || http_sides != [1, 1] || h2_implicit
                     {
-                        self.emit(i, "profiles", "HTTP_ROUTER_SCOPE",
-                            "Check HTTP Router with explicit contexts, one HTTP profile covering both sides and TCP. This attachment is outside the tested combinations.", false);
+                        if !removable {
+                            self.emit(i, "profiles", "HTTP_ROUTER_SCOPE",
+                                "Check HTTP Router with explicit contexts, one HTTP profile covering both sides and TCP. This attachment is outside the tested combinations.", false);
+                        }
                     } else if reuse.contains(&true) {
                         self.emit(i, "profiles", "HTTP_ROUTER_ONECONNECT",
                             "The tested HTTP Router and OneConnect profiles conflicted. Select one and recheck the listener.", true);
@@ -511,7 +521,7 @@ impl Scan<'_, '_> {
                     } else if !held && fast && fast_conflict() {
                         self.emit(i, "profiles", if clear { "FASTL4_HTTP_STACK" } else { "FASTL4_CONFLICT" },
                             "FastL4 cannot supply this full proxy profile stack. Use a TCP listener and a TCP profile for TLS or connection reuse.", true);
-                    } else if !held && (stock_h2 || reuse.contains(&true) || fast && !clear) {
+                    } else if !held && !removable && (stock_h2 || reuse.contains(&true) || fast && !clear) {
                         self.emit(i,"profiles","HTTP_TRANSPORT_REVIEW",
                             "Check this transport separately. The modeled HTTP/2 and OneConnect services use a TCP listener without FastL4.",false);
                     }

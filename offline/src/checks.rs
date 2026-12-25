@@ -207,9 +207,9 @@ pub(crate) fn reserved_persistence(name: &str) -> bool {
         "/Common/ssl" | "/Common/dest_addr" | "/Common/hash" | "/Common/universal")
 }
 
-// Both paired VEs accepted two identical cookie defaults with HTTP. Keep
-// recovery on review: validation-only did not establish stored multiplicity.
-fn duplicate_cookie(o: &Obj, entries: &[Tok]) -> bool {
+// Both paired VEs accepted two identical cookie defaults with HTTP.
+// Validation-only did not establish stored multiplicity.
+pub(crate) fn duplicate_cookie(o: &Obj, entries: &[Tok]) -> bool {
     let [a, first, b, second] = entries else { return false };
     if a.word != "/Common/cookie" || a != b || first != second
         || !matches!(first.group.as_deref(), Some([k, v]) if k.word == "default" && v.word == "yes")
@@ -977,18 +977,23 @@ fn check_inner(
                     let mut defaults = 0;
                     let mut seen = Set::new();
                     let identical = release == Some([17,5,1,6]) && duplicate_cookie(o, f.list().unwrap());
+                    let stock_hold = if merge && f.list().unwrap().len() == 4 {
+                        crate::persistence_recovery::risk(state, release).map(|(code, _)| code)
+                    } else {
+                        None
+                    };
                     for (t, b) in pairs(f.list().unwrap()) {
                         if !seen.insert(t.word) {
-                            if identical {
-                                issue!(f, "PERSIST_DUPLICATE_COOKIE",
-                                    "Two identical cookie defaults were accepted with HTTP. Keep one attachment and verify again before relying on rollback.", false)
-                            } else {
+                            if !identical {
                                 issue!(
                                     f,
                                     "PERSIST_DUPLICATE",
                                     "Persistence profile attached more than once.",
                                     true
                                 )
+                            } else if stock_hold != Some("PERSIST_DUPLICATE_COOKIE") {
+                                issue!(f, "PERSIST_DUPLICATE_COOKIE",
+                                    "Two identical cookie defaults were accepted with HTTP. Keep one attachment and verify again before relying on rollback.", false)
                             }
                         }
                         let (opts, dup) = fields(b.unwrap_or_default(), f.source);
@@ -1022,7 +1027,7 @@ fn check_inner(
                             true
                         )
                     }
-                    if defaults == 0 && seen.len() > 1 {
+                    if defaults == 0 && seen.len() > 1 && stock_hold != Some("PERSIST_DEFAULT") {
                         issue!(
                             f,
                             "PERSIST_DEFAULT",

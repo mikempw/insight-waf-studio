@@ -76,7 +76,7 @@ fn no_acceptance(base: &str, change: &str) {
 fn fastl4_http_exception_does_not_cover_other_profiles_or_traffic() {
     let front = DUPLICATE.lines().take(2).collect::<Vec<_>>().join("\n");
     let text=format!("{front}\nltm virtual /Common/shop_front {{ destination /Common/198.51.100.171:443 ip-protocol tcp pool /Common/store_pool profiles {{ /Common/fastL4 {{ }} /Common/http {{ context all }} }} source-address-translation {{ type automap }} }}\n");
-    check(&text, "ACCEPTANCE_POSSIBLE", "FASTL4_HTTP");
+    check(&text, "MODELED_PASS", "FASTL4_CONFLICT");
     for extra in [
         "/Common/clientssl { context clientside }",
         "/Common/http2 { context clientside }",
@@ -95,7 +95,7 @@ fn fastl4_http_exception_does_not_cover_other_profiles_or_traffic() {
 }
 
 #[test]
-fn accepted_transport_shapes_require_a_separate_tcp_model_on_the_same_objects() {
+fn removable_transport_shapes_keep_independent_traffic_blocks() {
     let base = "ltm node /Common/shop_node { address 192.0.2.71 }
 ltm pool /Common/shop_pool { members { /Common/shop_node:443 { } } }
 ";
@@ -106,12 +106,12 @@ ltm pool /Common/shop_pool { members { /Common/shop_node:443 { } } }
     let fast = clear
         .replace("ip-protocol udp", "ip-protocol tcp")
         .replace("/Common/udp { }", "/Common/fastL4 { }");
-    check(&fast, "ACCEPTANCE_POSSIBLE", "FASTL4_HTTP");
+    check(&fast, "MODELED_PASS", "FASTL4_CONFLICT");
     let cookie = fast.replace(
         " source-address-translation ",
         " persist { /Common/cookie { default yes } } source-address-translation ",
     );
-    check(&cookie, "ACCEPTANCE_POSSIBLE", "FASTL4_HTTP");
+    check(&cookie, "MODELED_PASS", "FASTL4_CONFLICT");
     no_acceptance(BASE, &cookie.replace("default yes", "default no"));
     no_acceptance(BASE, &fast.replace("ip-protocol tcp", "ip-protocol udp"));
     let up = " /Common/serverssl { context serverside }";
@@ -125,7 +125,7 @@ ltm pool /Common/shop_pool { members { /Common/shop_node:443 { } } }
             } else {
                 "UDP_SERVERSSL_REVIEW"
             };
-            check(&stock, "ACCEPTANCE_POSSIBLE", code);
+            check(&stock, "MODELED_PASS", code);
             no_acceptance(
                 BASE,
                 &stock.replace(
@@ -154,17 +154,14 @@ ltm pool /Common/shop_pool { members { /Common/shop_node:443 { } } }
             " /Common/http { context all } /Common/httprouter { context all }",
         ] {
             let text = format!("{base}{tls}{vip}{option}{side}{server}{suffix}\n");
-            for modules in ["asm", "apm"] {
-                let result = predict(&BASE.replace("asm", modules), &text).unwrap();
-                assert_eq!(result["strict"], "REVIEW", "{text}\n{result}");
-                assert_eq!(
-                    result["result"]["prediction"], "ACCEPTANCE_POSSIBLE",
-                    "{text}\n{result}"
-                );
-                for key in ["nativeVerified", "eligible", "deploymentEnabled"] {
-                    assert_eq!(result[key], false);
-                }
-            }
+            let risk = if option.contains("/Common/http ") {
+                "UDP_HTTP_REVIEW"
+            } else if server.is_empty() {
+                "UDP_CLIENTSSL_REVIEW"
+            } else {
+                "UDP_SERVERSSL_REVIEW"
+            };
+            check(&text, "MODELED_PASS", risk);
             for changed in [
                 text.replace("/Common/udp { }", "/Common/fastL4 { }"),
                 text.replace(
@@ -214,7 +211,7 @@ fn upstream_sni_advice_requires_exact_gateway_and_a_separate_strict_replay() {
                 let udp=text.replace("ip-protocol tcp","ip-protocol udp")
                     .replace("/Common/tcp { } /Common/http { context all } /Common/http2 { context clientside }",&format!("/Common/udp {{ }}{option}"))
                     .replace(" serverssl-use-sni enabled","");
-                check(&udp, "ACCEPTANCE_POSSIBLE", "UDP_SERVERSSL_REVIEW");
+                check(&udp, "MODELED_PASS", "UDP_SERVERSSL_REVIEW");
                 no_acceptance(
                     BASE,
                     &udp.replace(" /Common/public_gateway { context clientside }", ""),
