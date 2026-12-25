@@ -1,0 +1,26 @@
+{
+  "strict": "81269c80bfd21772879a44018fdbb9ab847fe95cfc8e31ae9b71bd4e532a8a51",
+  "worker": "4694214da4ac344871ea4e1979a9d5bf95e6f6d7f1cbe20ea5f3c0067fe629a3",
+  "profiles": [
+    "asm,ltm",
+    "apm,ltm"
+  ],
+  "results": [
+    {
+      "part": "httpproxy",
+      "inputs": "29642787b9a6dde649c4402715fc3ecd2bf751541af642c9b356ef6216859471",
+      "rows": [
+        {
+          "strict": "RRRRRRRRRRRRRRRRRRRRRRRRRRRRRR",
+          "forecast": "??????????????????????????????",
+          "digest": "40fdef44077ad19a606c5cb6f0e58bcee8d7d797b62d1e5eca9dfb4fb0a04ee9"
+        },
+        {
+          "strict": "RRRRRRRRRRRRRRRRRRRRRRRRRRRRRR",
+          "forecast": "??????????????????????????????",
+          "digest": "40fdef44077ad19a606c5cb6f0e58bcee8d7d797b62d1e5eca9dfb4fb0a04ee9"
+        }
+      ]
+    }
+  ]
+}
