@@ -163,12 +163,17 @@ def exercise(browser, origin, width):
     load('https-cookie')
     trace('cookie')
     expect(persistence).to_contain_text('Cookie handling assumes successful TLS termination')
-    for name in ('http-same-name', 'tcp-same-name', 'http-duplicate', 'https-implicit', 'waf-duplicate'):
+    for name in ('http-same-name', 'tcp-same-name', 'http-duplicate', 'https-implicit', 'waf-duplicate',
+                 'access-implicit', 'access-duplicate'):
         load(name)
         assert name in accepted
         if not name.endswith('-implicit'):
             expect(builder).to_contain_text('Profile selection is ambiguous')
-        if name.startswith('waf-') and profile == 'apm,ltm':
+        if name.startswith('access-'):
+            expect(items).to_contain_text('access policy is empty' if profile == 'apm,ltm' else 'ACCESS_PROFILE_REVIEW')
+            expect(at('#vRisk')).to_have_text('BLOCK')
+            expect(at('#vBack')).to_have_text('Verified' if profile == 'apm,ltm' else 'Blocked')
+        if name.startswith('waf-' if profile == 'apm,ltm' else 'access-'):
             expect(at('#vTx')).to_have_text('REVIEW')
         else:
             expect(at('#vTx')).to_have_text('PASS')

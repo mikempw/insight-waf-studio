@@ -6,6 +6,7 @@ import {readFileSync} from 'node:fs';
 import test from 'node:test';
 import {runInNewContext} from 'node:vm';
 import {mountFlow} from '../public/rc91-flow.mjs';
+import {recordedMerge} from '../public/merge-generator.mjs';
 import {firewallExamples} from '../public/rc91-firewall-examples.mjs';
 import {persistenceDraft} from '../public/rc91-persistence-builder.mjs';
 import {persistenceCases} from './rc91-persistence-cases.mjs';
@@ -382,12 +383,19 @@ test('paired stock attachments permit removal of the whole new listener only, wi
    const tx=await inspect(proposal,null);
    const flow=await inspect(proposal);
    assert.equal(flow.flow.after.default_persistence,null,id);
-   if(/^(access|combined)-/.test(id)||(id.startsWith('waf-')&&profile!=='asm,ltm')){
+   const evidence=await recordedMerge(proposal.base,proposal.change,profile,version,tx);
+   assert.ok(evidence.match&&!evidence.eligible&&evidence.blocked,id);
+   assert.equal(evidence.record.native,'ACCEPTED',id);
+   assert.equal(tx.change_report.decision,'BLOCK',id);
+   const access=id.startsWith('access-');
+   if(id.startsWith('combined-')||access&&profile!=='apm,ltm'||id.startsWith('waf-')&&profile!=='asm,ltm'){
     assert.equal(tx.status,'REVIEW',id);
     assert.equal(tx.rollback_gate.verified,false,id);
+    assert.equal(evidence.comparison.reason,'STRICT_REVIEW',id);
     held++;
     continue;
    }
+   assert.equal(evidence.comparison.reason,'RISK_BLOCK',id);
    const code=id.endsWith('-duplicate')?'PERSIST_DUPLICATE_COOKIE':'PERSIST_DEFAULT';
    const undo=tx.generated_rollback.script;
    assert.match(undo,/^delete ltm virtual \/Common\/stick91_service\n/);
@@ -399,10 +407,31 @@ test('paired stock attachments permit removal of the whole new listener only, wi
     assert.equal(result.rollback_gate.verified,true,id);
     assert.equal(result.change_report.decision,'BLOCK',id);
     assert.ok(result.change_report.factors.some(f=>f.code===code&&f.points===80),id);
+    if(access){
+     const hazards=result.change_report.factors.filter(f=>f.points===80);
+     assert.deepEqual(hazards.map(f=>f.code),[code],id);
+     assert.match(hazards[0].reason,/access policy is empty.*Authentication.*unverified/,id);
+    }
+   }
+   if(access){
+    assert.equal(flow.flow.after.access.status,'EMPTY',id);
+    assert.equal(flow.flow.after.access.authentication_verified,false,id);
+    const lines=undo.trimEnd().split('\n');
+    const profileStep=lines.indexOf('delete apm profile access /Common/stick91_access');
+    const policyStep=lines.indexOf('delete apm policy access-policy /Common/stick91_ap');
+    assert.ok(profileStep>0&&policyStep>profileStep,id);
+    for(const [owner,dependency] of [[0,profileStep],[profileStep,policyStep]]){
+     const bad=lines.toSpliced(dependency,1);
+     bad.splice(owner,0,lines[dependency]);
+     const early=await inspect({...proposal,undo:bad.join('\n')},null);
+     assert.equal(early.status,'FAIL',id);
+     assert.equal(early.manual_rollback.steps[owner].status,'FAILED',id);
+     assert.equal(early.rollback_gate.verified,false,id);
+    }
    }
    assert.equal(flow.change_report.decision,'BLOCK',id);
    restored++;
   }
-  assert.deepEqual([restored,held],p===0?[6,4]:[4,6]);
+  assert.deepEqual([restored,held],[6,4],profile);
  }
 });

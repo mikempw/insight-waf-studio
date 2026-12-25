@@ -26,6 +26,31 @@ test('a modeled WAF attachment inverse cannot transfer to a preexisting HTTP ser
  }
 });
 
+test('an explicit proxy cannot delete a resolver, profile or protection object from the existing baseline',async()=>{
+ const {inspect,target}=editInspector(false,'merge');
+ for(const [group,modules] of [['waf','asm,ltm'],['access','apm,ltm']])for(const mode of ['plain','cookie']){
+  const {base,text}=httpOptionsDraft(group+'-'+mode+'-explicit-linked',modules);
+  const fresh=await inspect(base,text);
+  assert.ok(fresh.rollback_gate.verified&&fresh.change_report.decision==='BLOCK');
+  const undo=fresh.generated_rollback.script;
+  const objects=text.trimEnd().split('\n').filter(s=>
+   /^(net dns-resolver|ltm profile http|ltm policy|asm policy|apm profile access|apm policy access-policy) /.test(s));
+  assert.equal(objects.length,4);
+  for(const declaration of objects){
+   const prior=base+declaration+'\n';
+   const edited=await inspect(prior,text);
+   assert.notEqual(edited.status,'PASS',declaration);
+   assert.equal(edited.rollback_gate.verified,false);
+   const ref=await recordedMerge(prior,text,modules,target,edited);
+   assert.ok(!ref.match&&!ref.eligible);
+   const stale=await inspect(prior,text,undo);
+   assert.equal(stale.status,'FAIL',declaration);
+   assert.equal(stale.rollback_gate.verified,false);
+   assert.equal(stale.manual_rollback.matches_baseline,false);
+  }
+ }
+});
+
 test('HTTP option combinations preserve explicit choices without inheriting an appliance observation',async()=>{
  const {inspect,target}=editInspector(false,'merge');
  const toggles=['disabled','enabled'];

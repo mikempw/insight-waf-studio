@@ -10,6 +10,7 @@ import {modeledBaseline} from '../public/merge-generator.mjs';
 import {boundMergeRecovery} from '../public/rollback-evidence.mjs';
 import {structuralCandidate} from '../public/rc91-structural-inverse.mjs';
 import matrix from '../public/rc91-matrix-data.mjs';
+import extended from '../public/rc91-extended-data.mjs';
 
 const hash=s=>createHash('sha256').update(s).digest('hex');
 const version='17.5.1.6';
@@ -44,11 +45,18 @@ export async function inverseControls(tx,script,run){
  return {omissions:lines.length,wrong:Number(index>=0||!verified)};
 }
 
+// A partial rebuild would silently classify structural rehearsals as missing.
+export function checkAuditIndexes(src,primary=matrix,supplement=extended){
+ const digest=hash(src);
+ assert.equal(primary.activeStrictWorker,digest,'Rebuild the matrix index before the inverse audit');
+ assert.equal(supplement.activeStrictWorker,digest,'Rebuild the extended index before the inverse audit');
+}
+
 export async function inverseAudit(csvPath){
  await prepareFull();
  const ctx={TextEncoder,TextDecoder,atob,postMessage:r=>ctx.result=r};
  const src=readFileSync('public/offline-worker.js','utf8').replaceAll('\r\n','\n');
- assert.equal(hash(src),matrix.activeStrictWorker);
+ checkAuditIndexes(src);
  runInNewContext(src,ctx);
  const rows=[],seen=new Map();
  const controls=()=>({scripts:0,omissions:0,wrong:0});

@@ -78,7 +78,8 @@ export async function auditHttpOptions(native=false){
      stats.configured++;
     }
     const linked=part==='httpproxy'&&status==='ACCEPTED';
-    const removable=part==='httpproxy'&&[0,3,6,9].includes(i);
+    const removable=part==='httpproxy'&&([0,3,6,9].includes(i)||
+     (modules==='asm,ltm'?[12,15]:[18,21]).includes(i));
     if(part==='httpproxy'){
      // The VEs validated these declarations only. Neither a referenced but
      // absent resolver nor an unused declaration satisfies the proxy.
@@ -88,15 +89,19 @@ export async function auditHttpOptions(native=false){
      assert.ok(ref.blocked&&!ref.comparison.eligible&&!ref.comparison.deploymentEnabled,id);
      assert.equal(tx.change_report.decision,'BLOCK',id);
      if(linked){
-      assert.equal(removable,['http','https'].includes(group),id);
+      assert.equal(removable,['http','https'].includes(group)||
+       group==='waf'&&modules==='asm,ltm'||group==='access'&&modules==='apm,ltm',id);
       assert.equal(tx.status,removable?'PASS':'REVIEW',id);
       assert.equal(ref.comparison.reason,removable?'RISK_BLOCK':'STRICT_REVIEW',id);
       assert.equal(trace?.status,'UNRESOLVED',id);
       for(const field of ['native_verified','traffic_verified','headers_verified'])assert.equal(trace[field],false,id);
       if(removable){
-       assert.equal(tx.changes.length,6,id);
+       assert.equal(tx.changes.length,['http','https'].includes(group)?6:8,id);
        assert.ok(tx.changes.every(change=>change.action==='create'),id);
-       assert.ok(tx.change_report.factors.some(f=>f.code==='HTTP_OPTIONS_PROXY'&&f.points===80),id);
+       const hazards=tx.change_report.factors.filter(f=>f.points===80);
+       assert.deepEqual(hazards.map(f=>f.code),['HTTP_OPTIONS_PROXY'],id);
+       const caveat=group==='access'?'authentication':group==='waf'?'WAF enforcement':'header handling';
+       assert.ok(hazards[0].reason.includes(caveat)&&hazards[0].reason.includes('resolver is empty'),id);
        assert.ok(tx.generated_rollback.matches_baseline&&!tx.generated_rollback.native_verified,id);
       }else{
        const issues=new Set(tx.findings.map(f=>f.code));
@@ -160,18 +165,41 @@ export async function auditHttpOptions(native=false){
      const profile=lines.indexOf('delete ltm profile http /Common/stick91_front');
      const resolver=lines.indexOf('delete net dns-resolver /Common/stick91_resolver');
      assert.ok(listener>=0&&listener<profile&&profile<resolver,id);
+     if(removable&&(group==='access'||group==='waf')){
+      const [consumer,provider]=group==='waf'?
+       ['ltm policy /Common/stick91_enforce','asm policy /Common/stick91_guard']:
+       ['apm profile access /Common/stick91_access','apm policy access-policy /Common/stick91_ap'];
+      const a=lines.indexOf('delete '+consumer),b=lines.indexOf('delete '+provider);
+      assert.ok(listener<a&&a<b,id);
+      const bad=lines.toSpliced(b,1);
+      bad.splice(a,0,lines[b]);
+      const early=await inspect(base,text,bad.join('\n'));
+      assert.equal(early.status,'FAIL',id);
+      assert.equal(early.rollback_gate.verified,false,id);
+      assert.equal(early.manual_rollback.steps[a].status,'FAILED',id);
+      stats.premature++;
+     }
     }
-    const restored=await inspect(base,text,undo,removable?flow:undefined);
+    const restored=await inspect(base,text,undo);
     if(linked){
      assert.equal(restored.change_report.decision,'BLOCK',id);
      assert.deepEqual(restored.manual_rollback.residual_objects,[],id);
      if(removable){
-      assert.ok(restored.change_report.factors.some(f=>f.code==='HTTP_OPTIONS_PROXY'&&f.points===80),id);
-      assert.equal(restored.flow.review,true,id);
-      assert.equal(restored.flow.rollback.matches_modeled_path,true,id);
-      assert.equal(restored.flow.before.outcome,'NO_MATCH',id);
-      assert.equal(restored.flow.rollback.trace.outcome,'NO_MATCH',id);
-      assert.deepEqual(restored.flow.after.http_options,trace,id);
+      assert.deepEqual(restored.change_report.factors.filter(f=>f.points===80),
+       tx.change_report.factors.filter(f=>f.points===80),id);
+      // A fully restored configuration does not establish how an empty
+      // resolver and protected proxy would handle an actual request.
+      const traced=await inspect(base,text,undo,flow);
+      const protectedProxy=group==='waf'||group==='access';
+      assert.equal(traced.status,protectedProxy?'REVIEW':'PASS',id);
+      assert.equal(traced.findings.some(f=>f.code==='FLOW_REVIEW'),protectedProxy,id);
+      assert.equal(traced.change_report.decision,'BLOCK',id);
+      assert.ok(traced.rollback_gate.verified&&traced.manual_rollback.matches_baseline,id);
+      assert.equal(traced.flow.review,true,id);
+      assert.equal(traced.flow.rollback.matches_modeled_path,true,id);
+      assert.equal(traced.flow.before.outcome,'NO_MATCH',id);
+      assert.equal(traced.flow.rollback.trace.outcome,'NO_MATCH',id);
+      assert.deepEqual(traced.flow.after.http_options,trace,id);
       assert.equal(trace.proxy_type,null,id);
      }
     }
