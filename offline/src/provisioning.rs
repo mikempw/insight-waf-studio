@@ -9,7 +9,7 @@ fn required(kind: &str) -> Option<&'static str> {
         "ltm profile analytics" => Some("avr"),
         "ltm lsn-pool" => Some("cgnat"),
         "security anti-fraud profile" => Some("fps"),
-        "security firewall policy" | "security firewall rule-list" => Some("afm"),
+        "security firewall policy" | "security firewall rule-list" | crate::firewall::PORTS => Some("afm"),
         "apm policy access-policy"
         | "apm url-filter"
         | "apm profile access"

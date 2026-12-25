@@ -3,6 +3,8 @@
 //! alone are not evidence of a deletion or a failed native validation.
 mod bounded;
 mod commands;
+mod ports;
+pub(crate) use ports::{port_range, diagnostic_ports};
 pub(crate) use commands::{command_kind, create, provisioned};
 pub(crate) use bounded::{attachment, still_referenced, supported};
 use crate::{
@@ -11,6 +13,7 @@ use crate::{
 };
 use std::collections::BTreeSet;
 
+pub(crate) const PORTS: &str = "security firewall port-list";
 const POLICY: &str = "security firewall policy";
 const RULES: &str = "security firewall rule-list";
 const ADDRESSES: &str = "security firewall address-list";
@@ -27,6 +30,14 @@ pub(crate) fn check(
         return;
     }
     for (key, obj) in state {
+        if obj.kind == PORTS && obj.source == "candidate" && (all || changed.contains(key))
+            && obj.fields.get("<body>").is_some_and(|body| {
+                matches!(body.args.as_slice(), [field, values] if field.word == "ports" && values.group.is_some())
+            })
+        {
+            out.issue(key, obj.source, obj.line, "AFM_PORT_LIST_FORMAT",
+                "The paired 17.5.1.6 merge tests refused numeric firewall port-list declarations. Use explicit numeric ports in the rule or confirm the list on a provisioned AFM target.", false);
+        }
         if obj.repeated || !matches!(obj.kind.as_str(), POLICY | RULES | "ltm virtual") {
             continue;
         }
@@ -39,6 +50,12 @@ pub(crate) fn check(
                 return;
             }
             let target = format!("{kind} {name}");
+            if kind == PORTS && (all || changed.contains(key))
+                && !state.contains_key(&target) && !removed.contains(&target)
+            {
+                out.issue(key, obj.source, line, "AFM_PORT_LIST_REFERENCE",
+                    "The firewall port list is missing from the export. Include the named list or correct the source or destination selector.", false);
+            }
             if removed.contains(&target) && !state.contains_key(&target) {
                 out.issue(key, obj.source, line, "REMOVED_DEPENDENCY",
                     &format!("The comparison removes {target} while this reference remains. Restore it or update the reference first."), true);
@@ -87,6 +104,17 @@ pub(crate) fn check(
             for side in ["source", "destination"] {
                 let Some(filter) = rule.get(side).and_then(Field::list) else {continue};
                 let (attrs, repeated) = fields(filter, obj.source);
+                // An empty per-name block still identifies a dependency.
+                // Do not infer that the spelling is allowed on the device.
+                if let Some(names) = attrs.get("port-lists").and_then(Field::list) {
+                    if !repeated {
+                        for (name, body) in crate::checks::pairs(names) {
+                            if name.group.is_none() && body.is_none_or(<[_]>::is_empty) {
+                                link(PORTS, name.word, name.line);
+                            }
+                        }
+                    }
+                }
                 if let Some(names) = attrs.get("address-lists").and_then(Field::list) {
                     if !repeated && names.iter().all(|t| t.group.is_none()) {
                         for name in names {

@@ -6,6 +6,7 @@ mod deferred;
 mod dual;
 mod edge;
 mod firewall;
+mod firewall_ports;
 mod gateways;
 mod iroutes;
 mod negative;
@@ -67,6 +68,7 @@ pub fn predict(base: &str, change: &str) -> Option<Value> {
           .or_else(||persistence::classify(&tx,base,change,&codes))
           .or_else(||dual::classify(&tx,base,change,&codes))
           .or_else(||firewall::classify(&tx,base,change,&codes))
+          .or_else(||firewall_ports::classify(&tx,base,change,&codes))
           .or_else(||gateways::classify(&tx,base,change,&codes))
           .or_else(||waf::classify(&tx,base,change,&codes))
           .or_else(||iroutes::classify(&tx,base,change,&codes))
