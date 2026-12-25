@@ -131,16 +131,101 @@ pub(crate) fn run(q: &Value) -> Value {
             "Outage name does not match this request's pool or members.",
         );
     }
+    let mut result = assess(&db, &t, &down, false);
+    result["trace"] = t;
+    result
+}
+
+// A scenario is attached to the already selected path, separately for each
+// graph supplied by the verifier. A pre-change inventory (or restored graph)
+// can legitimately have no listener for a newly created service.
+pub(super) fn configured(db: &Db, t: &Value, names: &[String]) -> Value {
+    let pool = get(t, "pool");
+    let members = t["members"].as_array().unwrap();
+    let hold = |status: &str, reason: &str| {
+        json!({
+            "status":status, "pool":t["pool"], "eligible_before":null, "eligible_after":null,
+            "members":[], "priority_before":null, "priority_after":null, "unsupported_routes":null,
+            "reason":reason, "native_verified":false, "traffic_verified":false
+        })
+    };
+    match get(t, "outcome") {
+        "NO_MATCH" | "NO_POOL" => {
+            return hold("NO_POOL", "No configured pool was selected in this state.")
+        }
+        "POOL" | "NO_CANDIDATES" | "EMPTY_POOL" if !pool.is_empty() => {}
+        _ => {
+            return hold(
+                "UNRESOLVED",
+                "Resolve the listener and its pool before simulating an outage.",
+            )
+        }
+    }
+    if members.len() > 128
+        || t["member_count"].as_u64() != Some(members.len() as u64)
+        || !matches!(get(&t["priority"], "status"), "MODELED" | "DISABLED")
+    {
+        return hold(
+            "UNRESOLVED",
+            "Resolve all member and priority settings. Simulate at most 128 members.",
+        );
+    }
+    let down: Set<_> = names.iter().map(String::as_str).collect();
+    if (down.contains(pool) && down.len() != 1)
+        || down
+            .iter()
+            .any(|&n| n != pool && !members.iter().any(|m| m["member"] == n))
+    {
+        return hold(
+            "UNRESOLVED",
+            "Use only members of this request's selected pool or that pool alone.",
+        );
+    }
+    if let Some(monitor) = db
+        .get(&format!("ltm pool {pool}"))
+        .and_then(|p| p.fields.get("monitor"))
+    {
+        // A reference can be checked without simulating the monitor itself.
+        let resolved = monitor.val().is_some_and(|name| {
+            matches!(name, "default" | "none")
+                || checks::stock("ltm monitor", name)
+                || (checks::absolute(name)
+                    && ["http", "https", "tcp"]
+                        .iter()
+                        .filter(|kind| db.contains_key(&format!("ltm monitor {kind} {name}")))
+                        .count()
+                        == 1)
+        });
+        if !resolved {
+            return hold("UNRESOLVED", "Resolve the selected pool's monitor reference or review compound monitor settings.");
+        }
+    }
+    assess(db, t, &down, true)
+}
+
+fn assess(db: &Db, t: &Value, down: &Set<&str>, configured: bool) -> Value {
+    let pool = get(t, "pool");
+    let members = t["members"].as_array().unwrap();
     let mut routes = vec![];
     let mut unsupported = 0;
     for o in db
         .values()
         .filter(|o| matches!(o.kind.as_str(), "net route" | "net self"))
     {
-        if let Some(r) = route(o) {
-            routes.push(r)
-        } else {
-            unsupported += 1
+        // Single-request scenarios may inspect up to three separate states.
+        // Bound per-member route lookups and withhold incomplete inventories.
+        match route(o) {
+            Some(r)
+                if !configured
+                    || (routes.len() < 4096
+                        && r.via.len() <= 512
+                        && (o.kind != "net self"
+                            || (checks::absolute(&r.via)
+                                && db.contains_key(&format!("net vlan {}", r.via))))) =>
+            {
+                routes.push(r)
+            }
+            _ => unsupported += 1,
         }
     }
     let mut rows = vec![];
@@ -181,13 +266,35 @@ pub(crate) fn run(q: &Value) -> Value {
         rows.push(json!({"member":name,"address":m["address"],"port":m["port"],"eligible_before":!off,"eligible_after":!off&&!failed,"failed":failed,"route":path,
             "priority_group":m["priority_group"],"priority_active_before":m["priority_active"],"priority_active_after":surviving["priority_active"]}))
     }
+    if configured {
+        let (status, reason) = if after == 0 {
+            (
+                "NO_CANDIDATES",
+                "No administratively eligible members remain under this hypothetical outage.",
+            )
+        } else if unresolved || unsupported > 0 {
+            (
+                "UNRESOLVED",
+                "Review missing, ambiguous or unsupported routes to the remaining candidates.",
+            )
+        } else if t["warnings"].as_array().is_some_and(|a| !a.is_empty())
+            || priority_after["threshold_met"] == false
+        {
+            ("UNRESOLVED", "Review listener warnings and priority thresholds before relying on the candidate set.")
+        } else {
+            ("MODELED", "Configured candidates and routes only. No health, member selection or traffic was measured.")
+        };
+        return json!({"status":status,"reason":reason,"native_verified":false,"traffic_verified":false,
+            "pool":pool,"eligible_before":active,"eligible_after":after,"members":rows,
+            "unsupported_routes":unsupported,"priority_before":priority,"priority_after":priority_after});
+    }
     let unknown = t["warnings"].as_array().is_some_and(|a| !a.is_empty())
         || unsupported > 0
         || group
         || unresolved;
     let status = if after == 0
         && matches!(
-            get(&t, "outcome"),
+            get(t, "outcome"),
             "POOL" | "NO_CANDIDATES" | "EMPTY_POOL" | "DISABLED" | "REJECT" | "NO_MATCH"
         ) {
         "FAIL"
@@ -196,7 +303,7 @@ pub(crate) fn run(q: &Value) -> Value {
     } else {
         "PASS"
     };
-    json!({"operation":"resilience","status":status,"native_verified":false,"trace":t,"pool":pool,"eligible_before":active,"eligible_after":after,"members":rows,"unsupported_routes":unsupported,"priority_or_threshold_review":group,
+    json!({"operation":"resilience","status":status,"native_verified":false,"pool":pool,"eligible_before":active,"eligible_after":after,"members":rows,"unsupported_routes":unsupported,"priority_or_threshold_review":group,
  "priority_before":priority,"priority_after":priority_after,
  "scope":"New connection and configured candidates only. Priority groups assume healthy available members. Longest matching connected or static route in the same domain. Health, persistence, actual selection, dynamic routing and next-hop reachability are unknown."})
 }
