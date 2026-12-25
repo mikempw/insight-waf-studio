@@ -113,6 +113,7 @@ export function verification({$,work,api,secured,host,download}){
     $('vAclDrafts').inert=value;
     $('vTierDrafts').inert=value;
     $('vPersistenceDrafts').inert=value;
+    $('vSnatDrafts').inert=value;
     $('vRemedyDrafts').inert=value;
     for(const id of ['vInspect','vUseLab','vLabProfile','vExample','vTryExample','vTryFix','vGenerate','vKind','vPrefix','vFirst','vSecond','vVip','vFile','vBatch','vMergeFile','vMerge','vFormat','vSample','vRecorded','vLtmTrial','vRun','vClear','verifyClose','vReturn'])$(id).disabled=value;
     $('vIP').disabled=value;format();
@@ -924,6 +925,7 @@ export function verification({$,work,api,secured,host,download}){
   attachBuilder('Firewall',async()=>(await import('./rc91-firewall-builder.mjs')).mountFirewallBuilder,'firewall policy');
   attachBuilder('Tier',async()=>(await import('./rc91-priority-builder.mjs')).mountTierBuilder,'pool availability');
   attachBuilder('Persistence',async()=>(await import('./rc91-persistence-builder.mjs')).mountPersistenceBuilder,'session persistence');
+  attachBuilder('Snat',async()=>(await import('./rc91-snat-builder.mjs')).mountSnatBuilder,'source address translation');
   attachBuilder('Selection',async()=>(await import('./rc91-selection-builder.mjs')).mountSelectionBuilder,'listener selection');
   $('vLabBaseline').ontoggle=async()=>{
     if(!$('vLabBaseline').open||$('vLabProfile').options.length)return;

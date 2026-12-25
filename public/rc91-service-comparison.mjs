@@ -54,6 +54,12 @@ export function serviceComparison(base,proposal,profile){
 export function capacityComparison(base,proposal,profile){
  return compare(base,proposal,profile,true);
 }
+function fixedPair(proposal,lookup,alternative){
+ const source=lookup(proposal),fix=source&&alternative(proposal);
+ const target=fix&&lookup(fix.text);
+ if(!target||target.id!==fix.id||target.group!==source.group||!fix.advice)return null;
+ return [fix.advice,fix.text];
+}
 async function compare(base,proposal,profile,capacity){
  try{
   if(typeof proposal!=='string'||proposal.length>4096||!profiles.includes(profile)||
@@ -66,10 +72,13 @@ async function compare(base,proposal,profile,capacity){
    const [{persistenceAlternative},{persistenceForText}]=await Promise.all([
     import('./rc91-persistence-alternatives.mjs'),import('./rc91-persistence-builder.mjs')
    ]);
-   const source=persistenceForText(proposal),fix=source&&persistenceAlternative(proposal);
-   const target=fix&&persistenceForText(fix.text);
-   if(!target||target.id!==fix.id||target.group!==source.group||!fix.advice)return null;
-   pair=[fix.advice,fix.text];
+   pair=fixedPair(proposal,persistenceForText,persistenceAlternative);
+  }
+  if(!pair&&proposal.includes('/Common/snat91_service ')){
+   const [{snatAlternative},{snatForText}]=await Promise.all([
+    import('./rc91-snat-alternatives.mjs'),import('./rc91-snat-builder.mjs')
+   ]);
+   pair=fixedPair(proposal,snatForText,snatAlternative);
   }
   if(!pair)return null;
   const [advice,text]=pair;

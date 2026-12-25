@@ -2,6 +2,10 @@
 
 ## Current paired validation
 
+Use the six `-snat` assets and [source address translation report](RC91-SNAT.md). Studio separates configured source translation from the backend pool and shows uncertainty when the effective mode or member address is unclear. The [persistence examples](RC91-PERSISTENCE.md) are included. Both incident holds remain active. No live session or committed rollback qualification follows from merge acceptance.
+
+## Earlier session persistence checks
+
 Use the six `-persistence` files. [Paired persistence checks](RC91-PERSISTENCE.md) cover 144 new configurations on each of the two VEs. Both accepted 67 and rejected 77. All 77 have separately accepted comparisons. A matching forward prediction does not qualify live rollback, user sessions, pool member selection or deployment. Both holds remain in force. The [earlier recovery cases](RC91-RECOVERY-REVIEWS.md) remain separate.
 
 ## Earlier transaction checks

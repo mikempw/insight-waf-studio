@@ -15,6 +15,8 @@ import extended from '../public/rc91-extended-data.mjs';
 const sha=s=>createHash('sha256').update(s).digest('hex');
 const read=path=>readFileSync(path,'utf8').replaceAll('\r\n','\n');
 const plans={
+ snat:'bc0daf17b1b0fb0271421612c5f0a06ca2c934e1a861315d34f8d3ed9f139b7e',
+ translations:'bb46eaad4b3122e37bfa2f40f51e56b27e2f266f2036ceb3fa914e8609ea5b80',
  persistence:'3425a0722ab3017a87e2a4bcf9157f44af3043719ea766f14953dca9bf985df7',
  derived:'7edf808938c24dcada707b87e2eca6bac529b044573c006eaa39175deb896472',
  firewall:'c07d3983a115f02d5e2968b8b2edaee8b821979789335f747b7661bba13ef553',
@@ -77,9 +79,11 @@ export async function serviceAudit(native=false,selected=['explicit','listeners'
  const wafParts=['waf','guards'];
  const firewallParts=['firewall','filter'];
  const persistenceParts=['persistence','derived'];
+ const snatParts=['snat','translations'];
+ const snatStructure={held:0,omissions:0,prematurePools:0,prematureMembers:0};
  const persistenceStructure={held:0,omissions:0,premature:0};
  const alternatives=new Map();
- for(const group of [poolParts,wafParts,firewallParts,persistenceParts]){
+ for(const group of [poolParts,wafParts,firewallParts,persistenceParts,snatParts]){
   if(!selected.some(part=>group.includes(part)))continue;
   const candidates=[];
   for(const key of group){
@@ -103,10 +107,11 @@ export async function serviceAudit(native=false,selected=['explicit','listeners'
  const syntheticAfm={profile:'afm,asm,ltm',recorded:false,restored:0,omissions:0,premature:{},strict:{}};
  let accepted=0,rejected=0,verified=0,negativeControls=0,strictComparisons=0,observations=0;
  const binary='offline/bin/linux-x86_64/bigip-offline';
- if(native)assert.equal(sha(readFileSync(binary)),'1734b857fdee2d87ef903224778e8602b89827496b1882a1b1bab1ff2b72fe06');
+ if(native)assert.equal(sha(readFileSync(binary)),'92c917d26e8045691198c9ef59552829bc9ac16bf7953b0a46e063af6a019068');
  for(const part of selected){
   const waf=wafParts.includes(part),persistence=persistenceParts.includes(part);
-  const firewall=firewallParts.includes(part);
+  const firewall=firewallParts.includes(part),snat=snatParts.includes(part);
+  const structure=snat?snatStructure:persistence?persistenceStructure:wafStructure;
   const plan=read('test/rc91-'+part+'-plan.json');
   assert.equal(sha(plan),plans[part]);
   const raw=read('test/rc91-ve-matrix-'+part+'.json');
@@ -198,7 +203,7 @@ export async function serviceAudit(native=false,selected=['explicit','listeners'
       assert.ok(Number.isInteger(alternative)&&alternative!==index,'Missing alternative '+module);
       assert.deepEqual(record.reports[p][alternative],[0,'ACCEPTED'],module);
      }
-     const key=waf||firewall||persistence?module:variant;
+     const key=waf||firewall||persistence||snat?module:variant;
      corrections[key]=(corrections[key]??0)+1;
      continue;
     }
@@ -206,12 +211,12 @@ export async function serviceAudit(native=false,selected=['explicit','listeners'
     const held=tx.status==='REVIEW';
     if(held){
      assert.ok(evidence.blocked&&!tx.rollback_gate.verified);
-     if(!waf&&!persistence)continue;
+     if(!waf&&!persistence&&!snat)continue;
     }else{
      assert.equal(tx.status,'PASS');
      assert.ok(tx.rollback_gate.verified);
     }
-    // Only an exact accepted WAF or persistence review is eligible for this structural
+    // Only an exact accepted service review is eligible for this structural
     // exercise. Even a complete inverse must leave the recovery gate held.
     const undo=held?await structuralCandidate({base,change,modules,tx}):tx.generated_rollback.script.trimEnd();
     assert.ok(undo,module);
@@ -238,6 +243,38 @@ export async function serviceAudit(native=false,selected=['explicit','listeners'
      assert.deepEqual([...lines].sort(),objects.map(name=>'delete '+name).sort());
      assert.equal(full.status,held?'REVIEW':'PASS');
      assert.deepEqual(full.manual_rollback.residual_objects,[]);
+    }
+    if(snat){
+     assert.equal(full.status,held?'REVIEW':'PASS',module);
+     assert.deepEqual(full.manual_rollback.residual_objects,[],module);
+     const rows=change.trimEnd().split('\n');
+     const expected=rows.map(line=>'delete '+line.split(' {')[0]);
+     assert.deepEqual([...lines].sort(),expected.sort(),module);
+     const service=rows.find(line=>line.startsWith('ltm virtual '));
+     const pool=rows.find(line=>line.startsWith('ltm snatpool '));
+     const listener=lines.findIndex(line=>line.startsWith('delete ltm virtual '));
+     for(const [i,line] of lines.entries()){
+      const isPool=line.startsWith('delete ltm snatpool ');
+      if(!isPool&&!line.startsWith('delete ltm snat-translation '))continue;
+      const name=line.split(' ').at(-1);
+      const source=rows.find(r=>r.startsWith(line.slice(7)+' {'));
+      const address=source.match(/ address (\S+) /)?.[1]??name.split('/').at(-1);
+      const members=pool.split(' ');
+      const linked=isPool?service.includes(' pool '+name+' '):
+        members.includes(name)||members.includes(address);
+      if(!linked)continue;
+      const owner=isPool?listener:lines.indexOf('delete '+pool.split(' {')[0]);
+      assert.ok(owner>=0&&owner<i,module);
+      const wrong=[line,...lines.filter((_,j)=>j!==i)];
+      const result=await inspect(wrong.join('\n'));
+      const undo=result.manual_rollback;
+      assert.equal(result.status,'FAIL',module);
+      assert.equal(result.rollback_gate.verified,false,module);
+      assert.equal(undo.matches_baseline,false,module);
+      assert.equal(undo.steps[0].status,'FAILED',module);
+      assert.ok(undo.steps.slice(1).every(step=>step.status==='SKIPPED'),module);
+      snatStructure[isPool?'prematurePools':'prematureMembers']++;
+     }
     }
     if(persistence){
      assert.equal(full.status,held?'REVIEW':'PASS',module);
@@ -290,14 +327,14 @@ export async function serviceAudit(native=false,selected=['explicit','listeners'
      const missed=await inspect(broken);
      assert.equal(missed.status,'FAIL');
      assert.equal(missed.rollback_gate.verified,false);
-     if(part==='routes'||waf||persistence){
+     if(part==='routes'||waf||persistence||snat){
       assert.equal(missed.manual_rollback.matches_baseline,false);
       assert.ok(missed.manual_rollback.residual_objects.includes(lines[j].slice('delete '.length)),module);
      }
-     if(held)(persistence?persistenceStructure:wafStructure).omissions++;
+     if(held)structure.omissions++;
      else negativeControls++;
     }
-    if(held)(persistence?persistenceStructure:wafStructure).held++;
+    if(held)structure.held++;
     else verified++;
    }
   }
@@ -306,6 +343,7 @@ export async function serviceAudit(native=false,selected=['explicit','listeners'
  assert.equal(accepted,verified+rehearsals.total);
  assert.equal(accepted+rejected,observations);
  return {comparisons,accepted,rejected,corrections,verified,negativeControls,strictComparisons,rehearsals,
+  ...(selected.some(part=>snatParts.includes(part))?{snatStructure}:{}),
   ...(selected.some(part=>persistenceParts.includes(part))?{persistenceStructure}:{}),
   ...(selected.some(part=>wafParts.includes(part))?{wafStructure,wafOrder}:{}),
   ...(selected.some(part=>firewallParts.includes(part))?{firewallStructure,syntheticAfm}:{}),
@@ -318,7 +356,7 @@ function listenerCorrection(index){
  if(i>=5&&i<=8)return 228;
 }
 if(import.meta.main){
- const groups={'--persistence':['persistence','derived'],'--firewall':['firewall','filter'],'--waf':['waf','guards'],'--routing':['routes'],'--selection':['selection'],'--pools':['tiers','weights']};
+ const groups={'--snat':['snat','translations'],'--persistence':['persistence','derived'],'--firewall':['firewall','filter'],'--waf':['waf','guards'],'--routing':['routes'],'--selection':['selection'],'--pools':['tiers','weights']};
  const selected=Object.keys(groups).filter(key=>process.argv.includes(key)).flatMap(key=>groups[key]);
  console.log(JSON.stringify(await serviceAudit(process.argv.includes('--native'),selected.length?selected:undefined),null,2));
 }
