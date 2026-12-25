@@ -9,6 +9,32 @@ The six `-sslo-baseline` prerelease files use the same 8,880 distinct configurat
 | Warning | 26 | 26 | 0 | 0 |
 | Total | 4,990 | 1,999 | 2,474 | 517 |
 
+## Remaining accepted inputs
+
+Run `node scripts/rc91-review-progress.mjs --native --details` with the matching Linux binaries. The [audit](scripts/rc91-review-progress.mjs) checks both original receipts and replays the frozen inputs. For each accepted input still under review it reports the group, zero-based position, proposal hash, affected profiles and investigation topics. No device connection or deployment is involved.
+
+Of the 1,973 accepted inputs still held, 1,624 need work on both profiles. Another 173 are held only on ASM + LTM and 176 only on APM + LTM. A total of 957 inputs touch multiple investigation topics. Each row below counts only the first matching topic for each input. A topic is a place to start investigating. It does not prove a root cause or imply that provisioning a module would clear a hold.
+
+| First check | Both | ASM + LTM only | APM + LTM only |
+| --- | ---: | ---: | ---: |
+| DNS references and readback | 595 | 0 | 0 |
+| Firewall policy, rules and attachment | 398 | 0 | 0 |
+| Access and URL filtering dependencies | 108 | 173 | 0 |
+| First use and generated state | 156 | 0 | 0 |
+| WAF policy visibility and enforcement | 0 | 0 | 125 |
+| Fraud profile | 109 | 0 | 0 |
+| Analytics profile | 95 | 0 | 0 |
+| CGNAT pool | 83 | 0 | 0 |
+| PEM policy | 70 | 0 | 0 |
+| DoS and logging profiles | 0 | 0 | 51 |
+| Prior settings | 4 | 0 | 0 |
+| Missing logout group | 3 | 0 | 0 |
+| Directory binding template | 1 | 0 | 0 |
+| Missing TLS certificate | 1 | 0 | 0 |
+| WAF encoding | 1 | 0 | 0 |
+
+The [paired namespace checks](test/rc91-ve-shared.json) document which commands were visible on each VE. The 26 warnings and 73 committed recovery cases are tracked separately. Do not add the recovery cases to the input count.
+
 ## Prior settings in TMSH
 
 The [existing NTP, URL schedule and analytics commands](RC91-STATE.md#tmsh-setting-checks) now have a strict TMSH rehearsal in both directions. This checks a different input from a merge without prior values. All 161 configurations without an undo script in the original two-profile audit stay on hold.

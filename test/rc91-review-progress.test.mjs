@@ -1,7 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {reviewAudit} from '../scripts/rc91-review-progress.mjs';
+import {reviewAudit,assignReview} from '../scripts/rc91-review-progress.mjs';
 import {start,readReceipt,compareForecasts} from '../scripts/rc91-review-baseline.mjs';
+
+
+test('triage preserves overlap and stops on an unknown review',()=>{
+ assert.deepEqual(assignReview('gtm pool a /Common/example { }\nsecurity firewall policy /Common/test { }\n',true),
+  ['firstUse','dns','firewall']);
+ assert.deepEqual(assignReview('apm aaa ldap /Common/qa { password @EPHEMERAL@ }',false),['credential','access']);
+ assert.throws(()=>assignReview('ltm pool /Common/unclassified { }',false),assert.AssertionError);
+});
 
 test('RC.91 review progress requires the same paired rejection receipts',()=>{
  const before=start.results.find(row=>row.part==='controls');
@@ -25,7 +33,26 @@ test('RC.91 review progress requires the same paired rejection receipts',()=>{
 });
 
 test('RC.91 replay requires paired evidence for both accepted and refused changes on the frozen inputs',async()=>{
- const report=await reviewAudit();
+ const report=await reviewAudit(false,true);
+ const {summary,digest,rows}=report.acceptedReviews;
+ assert.equal(digest,'f405d07302bb1ec4d780de39646f3c0956750a3531db3537af0d7b0930c8c399');
+ assert.equal(rows.length,1973);
+ assert.equal(rows.filter(r=>r.topics.length>1).length,957);
+ assert.deepEqual(Object.fromEntries(Object.entries(summary).map(([name,g])=>{
+  assert.equal(g.inputs,g.both+g.asmLtmOnly+g.apmLtmOnly);
+  assert.ok(g.action);
+  return [name,[g.both,g.asmLtmOnly,g.apmLtmOnly]];
+ })),{dns:[595,0,0],firewall:[398,0,0],analytics:[95,0,0],translation:[83,0,0],
+  subscriber:[70,0,0],fraud:[109,0,0],firstUse:[156,0,0],security:[0,0,51],
+  access:[108,173,0],credential:[1,0,0],logout:[3,0,0],prior:[4,0,0],
+  certificate:[1,0,0],encoding:[1,0,0],waf:[0,0,125]});
+ assert.equal(rows.filter(r=>r.profiles.length===2).length,1624);
+ for(const row of rows){
+  assert.deepEqual(Object.keys(row),['part','index','sha256','profiles','topics']);
+  assert.match(row.sha256,/^[a-f0-9]{64}$/);
+  assert.ok(row.topics.every(k=>Object.hasOwn(summary,k)));
+ }
+ assert.doesNotMatch(JSON.stringify(rows),/\/Common\/|@EPHEMERAL@|password|private.?key/i);
  assert.deepEqual([report.groups,report.unique,report.observations],[96,8880,17882]);
  assert.deepEqual(report.before,{accepted:2490,refused:2474,warnings:26,total:4990});
  assert.deepEqual(report.after,{accepted:1973,refused:0,warnings:26,total:1999});

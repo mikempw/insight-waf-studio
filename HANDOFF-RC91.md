@@ -2,6 +2,8 @@
 
 ## Current paired validation
 
+[Remaining accepted inputs](RC91-REVIEWS.md#remaining-accepted-inputs) groups all 1,973 open accepted inputs by the first check to make. Use `node scripts/rc91-review-progress.mjs --native --details` to locate each input by hash and review every applicable topic.
+
 [Imported SSLO baselines](RC91-REVIEWS.md#files-with-sslo-already-nominal) now support a separately verified draft. Run `node --test test/rc91-sslo-*.test.mjs` and `python test/rc91-sslo-baseline-browser.py --installed` for regression checks. The two VEs repeated 216 validation-only observations. Nominal SSLO recovery tests use synthetic inventories.
 
 Use the six `-sslo-baseline` files from RC.91. [Current results](RC91-REVIEWS.md) cover the same 8,880 unique inputs on the original two profiles. Both offline engines block 4,141 refused inputs and verify 2,740 accepted inputs with exact modeled restoration. Another 1,973 accepted inputs and 26 warnings still require review. The archive contains validation-only observations. Keep the 73 live recovery reviews and both quarantines open.
