@@ -39,6 +39,8 @@ async function inspect(data,modeled=false){
  const listener=data.change.split('\n').find(line=>line.startsWith('ltm virtual '));
  const risk=modeled&&data.change.includes('ltm rule ')&&listener&&(
   !listener.includes(' rules {')?'IRULE_DETACHED':
+  / rules \{ (\S+) \1 \}/.test(listener)?'DUPLICATE_REF':
+  listener.includes('/Common/fastL4 { } /Common/http { }')?'FASTL4_CONFLICT':
   /\/Common\/(udp|fastL4) \{/.test(listener)?'IRULE_TRANSPORT':
   data.change.includes(' if { ')&&!listener.includes(' pool ')?'IRULE_FALLBACK':null);
  if(risk)assert.equal(tx.change_report.factors[0].code,risk);
@@ -97,7 +99,7 @@ function modeledRule(part,{group,key}){
  if(!['iroutes','iroutecustom'].includes(part))return false;
  return ['standard','https','explicit-http','same-pool'].includes(key)||
   group==='client'&&['no-http','tls-no-http','fast','udp'].includes(key)||
-  ['no-default','detached','detached-tcp'].includes(key);
+  ['no-default','detached','detached-tcp','fast-http','duplicate'].includes(key);
 }
 function siteProfile(part,{id,group},modules){
  if(!(part==='sites'&&['standard','braced','prober','west-first','reverse-members'].includes(id.slice(group.length+1))

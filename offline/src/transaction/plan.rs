@@ -455,7 +455,10 @@ fn render(base: &Db, state: &Db, keys: &[String], release: Option<[u32;4]>) -> R
             }
             return Ok(change.inverse().to_owned());
         }
-        let rank=match obj.kind.as_str(){
+        let rank=if let Some(tier) = old.is_none()
+            .then(|| crate::apm_recovery::deny_rank(obj,state,release)).flatten() {
+            tier
+        } else { match obj.kind.as_str(){
             _ if old.is_none() && (crate::extra_recovery::supported(obj,state,release)
                 || crate::isolated_recovery::supported(obj,state,release))=>1,
             _ if old.is_none() && crate::apm_recovery::supported(obj, state, release) =>
@@ -523,7 +526,7 @@ fn render(base: &Db, state: &Db, keys: &[String], release: Option<[u32;4]>) -> R
                 && obj.fields.get("insert-xforwarded-for").and_then(Field::val)==Some("enabled")=>1,
             "ltm profile http"|"ltm profile tcp" if old.is_some()&&new.is_some()=>1,
             _=>return Err("Rollback generation is unavailable for one or more changed object types. Supply your own rollback commands.")
-        };
+        }};
         if !(checks::absolute(&obj.name) || obj.kind == "auth partition"
             && crate::isolated_recovery::supported(obj,state,release)) || obj.repeated {
             return Err(UNSUPPORTED);
@@ -651,6 +654,8 @@ pub(super) fn generate(
         return json!({"status":"UNAVAILABLE","reason":LIMIT_MSG});
     };
     script.rule_undo = crate::irule_selection::removals(base, state, release);
+    script.deny_undo = crate::apm_recovery::deny_removals(base, state, release);
+    script.access_undo = script.deny_undo.clone();
     if release == Some([17, 5, 1, 6]) {
         script.site_undo = crate::dns::SiteUndo::inspect(base, state);
     }

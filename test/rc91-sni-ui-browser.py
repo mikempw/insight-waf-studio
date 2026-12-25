@@ -257,6 +257,17 @@ def exercise(browser, origin, width):
         before=verdict()
         if obs[1]=='ACCEPTED':
             accepted+=1
+            if name.startswith('classic-'):
+                expect(at('#vState')).to_have_text('Change blocked')
+                expect(at('#vSaveUndo')).to_be_disabled()
+                if modules == 'apm,ltm':
+                    expect(at('#vTx')).to_have_text('PASS')
+                    expect(at('#vBack')).to_have_text('Verified')
+                    expect(at('#vRisk')).to_have_text('BLOCK')
+                    expect(items).to_contain_text('The only configured access ending is Deny')
+                else:
+                    expect(at('#vTx')).to_have_text('REVIEW')
+                    expect(at('#vBack')).to_have_text('Blocked')
             if name.startswith('waf-'):
                 if modules == 'asm,ltm':
                     expect(at('#vReverse')).to_contain_text('restored the modeled configuration')

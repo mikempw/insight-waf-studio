@@ -5,7 +5,7 @@ import test from 'node:test';
 import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
 import {prepareFull,selectCases} from './ve-corpus.mjs';
-import {acceptedUndo,checkAccepted,start} from '../scripts/rc91-review-baseline.mjs';
+import {acceptedUndo,checkAccepted,readReceipt,start} from '../scripts/rc91-review-baseline.mjs';
 import {modeledBaseline,recordedMerge} from '../public/merge-generator.mjs';
 import {bindForward} from '../public/rc88-native.mjs';
 import {boundMergeRecovery} from '../public/rollback-evidence.mjs';
@@ -42,23 +42,39 @@ test('every newly accepted profile has an exact replay and rejects every omitted
     const label=part+' #'+index+' '+modules;
     assert.ok(await boundMergeRecovery(tx,base,change),label);
     const record=await recordedMerge(base,change,modules,version,tx);
-    assert.ok(record.match&&!record.eligible&&!record.comparison.nativeVerified,label);
+    assert.ok(!record.eligible&&!record.comparison.nativeVerified,label);
+    if(part==='accessprobe'){
+     // Holdouts remain absent from the editor index. Check the separate
+     // paired capture without turning a prediction into a receipt.
+     assert.equal(record.match,false,label);
+     assert.equal(record.record,undefined,label);
+     for(const peer of readReceipt(part).reports)assert.deepEqual(peer[index],[0,'ACCEPTED'],label);
+    }else assert.equal(record.match,true,label);
     const {decision,factors}=tx.change_report;
     risk[decision]=(risk[decision]??0)+1;
     const codes=factors.map(f=>f.code);
     if(['adminflags','statuswords'].includes(part)){
      assert.equal(decision,'BLOCK');
      assert.equal(codes[0],'RUNTIME_STATUS');
-    }else if(['iroutes','iroutecustom'].includes(part)&&decision==='BLOCK'){
+    }else if(['iroutes','iroutecustom'].includes(part)&&decision==='BLOCK'&&!['DUPLICATE_REF','FASTL4_CONFLICT'].includes(codes[0])){
      const key=!change.includes('rules {')?'IRULE_DETACHED':
        /\/Common\/(udp|fastL4) \{/.test(change)?'IRULE_TRANSPORT':'IRULE_FALLBACK';
      assert.deepEqual(codes,[key,'SINGLE_BACKEND','UNTESTED']);
     }else if(['LISTENER_MASK','POOL_ADDRESS_FAMILY','SELF_SERVICE_SCOPE','UNRESOLVED',
       'UDP_CLIENTSSL_REVIEW','UDP_SERVERSSL_REVIEW','UDP_HTTP_REVIEW','FASTL4_CONFLICT',
+      'DUPLICATE_REF','HTTP_OPTIONS_PARENT','HTTP_OPTIONS_PROXY','HTTP_OPTIONS_TRANSPORT',
+      'REFERENCE_PATH','APM_PAIR','POLICY_METHOD_CASE','POLICY_STRATEGY','WAF_ORDER','WAF_COVERAGE',
+      'WAF_ATTACHMENT_SCOPE','WAF_CONFLICT','ASM_TRANSPARENT',
       'PERSIST_DEFAULT','PERSIST_DUPLICATE_COOKIE'].includes(codes[0])||
       codes[0]==='LISTENER_OVERLAP'&&factors[0].points===80){
      assert.equal(decision,'BLOCK',label);
      assert.equal(factors[0].points,80,label);
+     if(codes[0]==='APM_PAIR')assert.equal(modules,'apm,ltm',label);
+     if(/^(WAF_|ASM_)/.test(codes[0]))assert.equal(modules,'asm,ltm',label);
+     if(part==='iroutes'){
+      const expected=change.includes('/Common/fastL4 ')?'FASTL4_CONFLICT':'DUPLICATE_REF';
+      assert.deepEqual(codes,[expected,'SINGLE_BACKEND','UNTESTED'],label);
+     }
      assert.equal(record.blocked,true,label);
      forward.result=null;
      await forward.onmessage({data:{base,change,target:version}});
@@ -124,7 +140,7 @@ test('every newly accepted profile has an exact replay and rejects every omitted
   }
  }
  t.diagnostic(JSON.stringify({proposals:unique.size,restored,omissions}));
- assert.deepEqual(risk,{BLOCK:570,REVIEW:308,READY_FOR_REVIEW:162});
+ assert.deepEqual(risk,{BLOCK:694,REVIEW:308,READY_FOR_REVIEW:162});
  assert.equal(unserved.size,35);
- assert.deepEqual([unique.size,restored,omissions],[598,1040,5298]);
+ assert.deepEqual([unique.size,restored,omissions],[696,1164,6228]);
 });

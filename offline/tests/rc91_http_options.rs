@@ -428,3 +428,97 @@ apm profile access /Common/gate { access-policy /Common/login log-settings { /Co
         assert_eq!(settings(&held["flow"]["before"])["status"], "UNRESOLVED");
     }
 }
+
+#[test]
+fn removable_http_declarations_keep_operational_holds() {
+    let run = |mode: &str, base: &str, change: &str, undo: Option<&str>| {
+        verify_with_flow(mode, base, change, "", RELEASE, 0, undo, true, None)
+    };
+    for module in ["asm", "apm"] {
+        let base = format!("sys global-settings {{ hostname lab.example.invalid }}\nsys provision {module} {{ level nominal }}\n{BASE}");
+        let full = service(false, SETTINGS)
+            .replace(
+                "monitor /Common/http",
+                "monitor /Common/http load-balancing-mode round-robin",
+            )
+            .replace("242:8081", "242:80");
+        for (change, code) in [
+            (
+                full.replace("proxy-type reverse", "proxy-type transparent"),
+                "HTTP_OPTIONS_PROXY",
+            ),
+            (
+                full.replace(SETTINGS, "proxy-type transparent"),
+                "HTTP_OPTIONS_PROXY",
+            ),
+            (
+                full.replace(
+                    &format!("defaults-from /Common/http {SETTINGS}"),
+                    "insert-xforwarded-for enabled",
+                ),
+                "HTTP_OPTIONS_PARENT",
+            ),
+            (
+                full.replace("/Common/tcp { } ", ""),
+                "HTTP_OPTIONS_TRANSPORT",
+            ),
+        ] {
+            for candidate in [
+                change.clone(),
+                change.replace("242:80 ", "242:443 ").replace(
+                    "edge_http { } }",
+                    "edge_http { } /Common/clientssl { context clientside } }",
+                ),
+            ] {
+                let r = run("merge", &base, &candidate, None);
+                assert_eq!(r["status"], "PASS", "{candidate} {}", r["findings"]);
+                let undo = r["generated_rollback"]["script"].as_str().unwrap();
+                assert_eq!(undo.lines().count(), 5);
+                assert!(undo.starts_with("delete ltm virtual "));
+                assert!(undo.contains("delete ltm profile http /Common/edge_http"));
+                let exact = run("merge", &base, &candidate, Some(undo));
+                assert_eq!(exact["rollback_gate"]["verified"], true);
+                assert_eq!(exact["change_report"]["decision"], "BLOCK");
+                assert_eq!(exact["change_report"]["factors"][0]["code"], code);
+                let flow = json!({"source":"203.0.113.11","destination":"198.51.100.242",
+                    "port":if candidate.contains(":443 ") {443} else {80},"protocol":"tcp","uri":"/"});
+                let traced = verify_with_flow(
+                    "merge",
+                    &base,
+                    &candidate,
+                    "",
+                    RELEASE,
+                    0,
+                    None,
+                    true,
+                    Some(&flow.to_string()),
+                );
+                assert_eq!(settings(&traced["flow"]["after"])["status"], "UNRESOLVED");
+                for other in [
+                    candidate.replace("242:", "242:8"),
+                    candidate.replace("edge_http { }", "edge_http { } /Common/http { }"),
+                    candidate.replace("type automap", "type none"),
+                    candidate.replace("round-robin", "ratio-member"),
+                    candidate.replace("edge_http", "EAST"),
+                    candidate.replace("8080", "8081"),
+                    candidate.replace(
+                        "edge_http { defaults-from",
+                        "edge_http { accept-xff enabled defaults-from",
+                    ),
+                ] {
+                    if other != candidate {
+                        let out = run("merge", &base, &other, None);
+                        assert_ne!(out["status"], "PASS", "{other}");
+                    }
+                }
+            }
+        }
+        let explicit = run(
+            "merge",
+            &base,
+            &full.replace("proxy-type reverse", "proxy-type explicit"),
+            None,
+        );
+        assert_eq!(explicit["forward_status"], "FAIL");
+    }
+}

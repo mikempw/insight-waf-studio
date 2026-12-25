@@ -186,6 +186,14 @@ def exercise(browser, origin, width):
             accepted+=1
             expect(items).to_contain_text('Accepted by the lab VE')
             expect(items).to_contain_text('No live check or deployment approval')
+            if key in ('short','mixed'):
+                expect(at('#vTx')).to_have_text('PASS')
+                expect(at('#vBack')).to_have_text('Verified')
+                expect(at('#vRisk')).to_have_text('BLOCK')
+                expect(at('#vState')).to_have_text('Change blocked')
+                expect(items).to_contain_text('Use explicit /Common paths and distinct monitor names')
+                expect(at('#vSaveUndo')).to_be_disabled()
+                expect(at('#vDownloadConf')).to_be_disabled()
             trace()
             expect(checks).to_be_visible()
             expect(checks).to_contain_text('No live health')

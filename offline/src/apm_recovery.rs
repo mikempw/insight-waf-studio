@@ -13,6 +13,8 @@ const DENY: &str = "apm policy agent ending-deny";
 const CUSTOMIZATION: &str = "apm policy customization-group";
 const LOG: &str = "/Common/default-log-setting";
 type Release = Option<[u32; 4]>;
+mod deny;
+pub(crate) use deny::{deny_graph, deny_rank, deny_removals};
 
 pub(crate) fn modeled_kind(kind: &str) -> bool {
     matches!(kind, POLICY | PROFILE | WEBTOP)
@@ -22,8 +24,8 @@ fn body<'a>(o: &'a Obj) -> &'a [Tok<'a>] {
     o.fields.get("<body>").map_or(&[], |b| b.args.as_slice())
 }
 
-// Manual structural replay only. Do not include graph objects in modeled_kind
-// or deletable: deleting declarations cannot verify session behavior.
+// Graph items stay outside ordinary deletion. Only a complete graph checked
+// before the first removal can qualify for a strict configuration inverse.
 pub(crate) fn graph_kind(kind: &str) -> bool {
     matches!(kind, ITEM | DENY | CUSTOMIZATION)
 }
@@ -345,7 +347,8 @@ pub(crate) fn check(
                     "Include the target's existing nominal APM provisioning in the baseline and confirm LTM is available. A proposed provision change cannot establish availability.",
                     false,
                 );
-            } else if !supported(o, state, release) && o.kind != WEBTOP {
+            } else if !supported(o, state, release) && o.kind != WEBTOP
+                && !(out.modeled_merge && deny_graph(state, release)) {
                 out.issue(
                     key,o.source,o.line,"APM_PAIR",
                     "Create one new access policy before its new profile, use distinct /Common names and the default log setting, and check for existing users or overlapping names.",

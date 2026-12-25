@@ -5,6 +5,7 @@ use crate::{Db, Field, Obj, Tok};
 pub(crate) mod attachment;
 mod held;
 pub(crate) use held::{held_binding, risk};
+pub(crate) use held::guard_risk;
 
 fn name(s: &str) -> bool {
     s.len() <= 63

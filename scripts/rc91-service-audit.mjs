@@ -107,7 +107,7 @@ export async function serviceAudit(native=false,selected=['explicit','listeners'
  const syntheticAfm={profile:'afm,asm,ltm',recorded:false,restored:0,omissions:0,premature:{},strict:{}};
  let accepted=0,rejected=0,verified=0,negativeControls=0,strictComparisons=0,observations=0;
  const binary='offline/bin/linux-x86_64/bigip-offline';
- if(native)assert.equal(sha(readFileSync(binary)),'9a5297a4b56b18a6a4db909e3324adf320c13f697d3439f305bab2ef0e5e9e70');
+ if(native)assert.equal(sha(readFileSync(binary)),'d1c39f4ac3470e37537b10df2f56942324f53a01887f04ed64648041fd34bc47');
  for(const part of selected){
   const waf=wafParts.includes(part),persistence=persistenceParts.includes(part);
   const firewall=firewallParts.includes(part),snat=snatParts.includes(part);
@@ -300,6 +300,25 @@ export async function serviceAudit(native=false,selected=['explicit','listeners'
      }
     }
     if(waf&&!held){
+     if(tx.change_report.decision==='BLOCK'){
+      assert.equal(evidence.blocked,true,module);
+      assert.equal(full.change_report.decision,'BLOCK',module);
+      assert.equal(full.native_verified,false,module);
+     }
+     // Both controls must be removed after the listener when policy
+     // selection and forwarding live on separate attached policies.
+     const listener=change.split('\n').find(line=>line.startsWith('ltm virtual '));
+     for(const [position,line] of lines.entries()){
+      if(!line.startsWith('delete ltm policy '))continue;
+      const name=line.slice('delete ltm policy '.length);
+      if(!listener.includes(' '+name+' { }'))continue;
+      const wrong=[line,...lines.filter((_,j)=>j!==position)];
+      const failed=await inspect(wrong.join('\n'));
+      assert.equal(failed.status,'FAIL',module);
+      assert.equal(failed.rollback_gate.verified,false,module);
+      assert.equal(failed.manual_rollback.matches_baseline,false,module);
+      assert.equal(failed.manual_rollback.steps[0].status,'FAILED',module);
+     }
      // An unconditional disable leaves the ASM object independent. Reordering
      // that delete is reversible but must not lift the service block.
      const targets=[];
@@ -334,7 +353,9 @@ export async function serviceAudit(native=false,selected=['explicit','listeners'
       assert.equal(m.steps[1].object,name);
       assert.equal(m.steps[1].status,'FAILED');
       assert.ok(m.steps.slice(2).every(s=>s.status==='SKIPPED'));
-      assert.ok(m.residual_objects.includes(name)&&m.residual_objects.includes('ltm policy /Common/waf91_front'));
+      const owner=change.split('\n').find(line=>line.startsWith('ltm policy ')&&
+       line.includes(key==='poolFirst'?'forward select pool /Common/waf91_shop':'asm enable policy /Common/waf91_guard'));
+      assert.ok(owner&&m.residual_objects.includes(name)&&m.residual_objects.includes(owner.split(' {')[0]),module);
       wafOrder[key]++;
      }
     }

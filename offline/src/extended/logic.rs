@@ -141,7 +141,9 @@ impl Scan<'_, '_> {
             }
             if let Some(old) = prior {
                 if self.out.modeled_merge
-                    && crate::http_routing::route_hazard(self.state, self.release) == Some("POLICY_SHADOW")
+                    && (crate::http_routing::route_hazard(self.state, self.release) == Some("POLICY_SHADOW")
+                        || crate::asm_recovery::guard_risk(self.state, self.release)
+                            .is_some_and(|r| r.0 == "POLICY_SHADOW"))
                 {
                     continue;
                 }

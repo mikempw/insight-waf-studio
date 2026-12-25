@@ -96,6 +96,13 @@ export async function auditHttpOptions(native=false){
     }
     assert.ok(!replacement,id);
     const modeled=tx.status==='PASS';
+    if(part==='httpoptions'&&[12,35,46,47].includes(i%48)){
+     const expected=i%48===46?'HTTP_OPTIONS_PARENT':i%48===47?'HTTP_OPTIONS_TRANSPORT':'HTTP_OPTIONS_PROXY';
+     assert.ok(modeled&&ref.blocked,id);
+     assert.equal(tx.change_report.decision,'BLOCK',id);
+     assert.equal(tx.change_report.factors[0].code,expected,id);
+     assert.equal(trace?.status,'UNRESOLVED',id);
+    }
     if(part==='httpchains'&&group==='waf'){
      assert.equal(modeled,modules==='asm,ltm',id);
      assert.equal(tx.change_report.decision,modeled?'REVIEW':'BLOCK',id);

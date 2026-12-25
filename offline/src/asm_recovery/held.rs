@@ -4,6 +4,8 @@ use super::{declaration, name, policy, single_action};
 use crate::{dns, transaction, Db, Obj, Set, Tok};
 const RELEASE: Option<[u32; 4]> = Some([17, 5, 1, 6]);
 type Risk = (&'static str, &'static str);
+mod guards;
+pub(crate) use guards::guard_risk;
 const INACTIVE: Risk = (
     "ASM_ASSOCIATION",
     "The listener references an inactive ASM policy. Attach an active security policy and verify publication and traffic protection before deployment.",
@@ -217,6 +219,10 @@ fn routed(v: &Obj, control: &Obj, guard: &Obj, alt: &str, tls: bool) -> Option<R
 }
 
 pub(crate) fn risk(db: &Db) -> Option<Risk> {
+    guard_risk(db, RELEASE).or_else(|| existing_risk(db))
+}
+
+fn existing_risk(db: &Db) -> Option<Risk> {
     if !matches!(db.len(), 9 | 10) || !dns::modeled_lab(db) || !db.contains_key("sys provision asm")
     {
         return None;

@@ -386,21 +386,26 @@ pub fn classify(tx: &Value, base: &str, change: &str, codes: &[&str]) -> Option<
             inner.retain(|&s| s != "ROLLBACK_REQUIRED");
             outer.sort_unstable();
             inner.sort_unstable();
-            // An isolated HTTP-only host rule can undo its own seven objects.
-            // Adding DNS leaves the complete graph outside that inverse scope.
-            // Preserve the outer hold and require the full publication grammar
-            // below. No other missing or extra finding can cross this boundary.
-            let isolated_host = outer == ["LTM_POLICY_SCOPE"]
-                && inner.is_empty()
+            // Two isolated web graphs can remove their own objects. DNS
+            // remains outside either inverse. Preserve the full outer hold
+            // and require the complete publication grammar below.
+            let restored = inner.is_empty()
                 && r["status"] == "PASS"
                 && r["rollback_gate"]["verified"] == true
-                && r["generated_rollback"]["matches_baseline"] == true
+                && r["generated_rollback"]["matches_baseline"] == true;
+            let split_policy = restored
+                && outer == ["FORWARD_POLICY_SCOPE", "WAF_ATTACHMENT_SCOPE"]
+                && local.lines().count() == 8
+                && r["change_report"]["decision"] == "BLOCK"
+                && r["change_report"]["factors"][0]["code"] == "WAF_ATTACHMENT_SCOPE"
+                && r["change_report"]["factors"][0]["points"] == 80;
+            let isolated_host = restored && outer == ["LTM_POLICY_SCOPE"]
                 && local.lines().count() == 7
                 && local.split_ascii_whitespace().any(|t| t == "http-host")
                 && !local
                     .split_ascii_whitespace()
                     .any(|t| t == "/Common/clientssl");
-            if outer != inner && !isolated_host {
+            if outer != inner && !isolated_host && !split_policy {
                 return None;
             }
             let result = published::service(&local, hostname)?;

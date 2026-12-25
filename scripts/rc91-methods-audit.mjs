@@ -51,10 +51,11 @@ async function trace(inspect,base,text,part,id,stats,rejected=false){
   const unknown=uncertain.includes(key)||(!method&&key!=='first');
   // A complete configuration can have a verified inverse even when an
   // individual request leaves the WAF decision or method unresolved.
-  const modeled=!unknown&&!waf&&key!=='first';
+  const modeled=!unknown&&!waf;
   assert.equal(tx.status,modeled?'PASS':'REVIEW',label);
   assert.equal(tx.rollback_gate.verified,modeled,label);
   if(modeled)assert.equal(tx.flow.rollback.matches_modeled_path,true,label);
+  if(key==='first'||key==='lower')assert.equal(tx.change_report.decision,'BLOCK',label);
   if(unknown||waf){
    assert.equal(a.outcome,'UNRESOLVED_POLICY',label);
    assert.equal(a.pool,null,label);
@@ -149,14 +150,13 @@ export async function auditMethods(native=false){
     const [,status]=record.reports[p][index];
     assert.equal(ref.record.native,status,module);
     assert.equal(ref.record.strict,tx.status,module);
-    const held=/-(?:lower|first)$|-disable-/.test(module);
-    const disabled=modules==='asm,ltm'&&part==='methodguard'&&module.includes('-disable-')&&
-     !module.endsWith('-lower')&&!module.endsWith('-first');
-    const verified=status==='ACCEPTED'&&(!held||disabled);
-    if(disabled&&verified){
+    const risk=module.endsWith('-lower')?'POLICY_METHOD_CASE':
+     module.endsWith('-first')?'POLICY_SHADOW':module.includes('-disable-')?'ASM_DISABLED':null;
+    const verified=status==='ACCEPTED'&&(!risk||part==='methods'||modules==='asm,ltm');
+    if(risk&&verified){
      assert.ok(ref.blocked,module);
      assert.equal(tx.change_report.decision,'BLOCK',module);
-     assert.equal(tx.change_report.factors[0].code,'ASM_DISABLED',module);
+     assert.ok(tx.change_report.factors.some(f=>f.code===risk&&f.points===80),module);
     }
     assert.equal(tx.rollback_gate.verified,verified,module);
     if(!verified)assert.equal(ref.blocked,true,module);
@@ -179,6 +179,7 @@ export async function auditMethods(native=false){
     const restored=await inspect(base,text,undo);
     assert.equal(restored.manual_rollback.matches_baseline,true,module);
     assert.equal(restored.rollback_gate.verified,verified,module);
+    if(risk)assert.equal(restored.change_report.decision,'BLOCK',module);
     if(verified)result.verified++;
     else result.structural++;
     for(const [i,line] of lines.entries()){

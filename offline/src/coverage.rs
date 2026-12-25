@@ -80,6 +80,10 @@ pub fn attach(
                 || listeners::reversible_pair(base)
                 || listeners::hazard(base, release).is_some()
                 || crate::transport_recovery::risk(base, release).is_some()
+                || crate::http_options::risk(base, release).is_some()
+                || crate::irule_selection::hazard(base, release).is_some()
+                || crate::health_alias::scoped(base, release)
+                || crate::apm_recovery::deny_graph(base, release)
                 || crate::gateway_recovery::risk(base).is_some()
                 || checks::capacity_hold(base).is_some()
                 || crate::cadence::timing(base, release).is_some()
@@ -155,6 +159,7 @@ pub fn attach(
             && !crate::extra_recovery::supported(o, context, release)
             && !crate::isolated_recovery::supported(o, context, release)
             && !crate::apm_recovery::supported(o, context, release)
+            && crate::apm_recovery::deny_rank(o,context,release).is_none()
             && !crate::firewall::supported(o, context, release);
         let mut ev = evidence.remove(&key).unwrap_or_default();
         if opaque {

@@ -46,7 +46,9 @@ test('independent service sample retains the first APM profile blind spots and r
   for(const {index,module} of accessprobeCases()){
    const decision=record.reports[p][index][1];
    assert.ok(['ACCEPTED','APM_LOG_WARNING','MCPD_REJECTED'].includes(decision));
-   assert.equal(row.strict[index],decision==='MCPD_REJECTED'?'F':'R',module);
+   const pass=p===1&&index<40&&[0,2,3,5,6,7,8,9].includes(index%20);
+   if(pass)assert.equal(decision,'ACCEPTED',module);
+   assert.equal(row.strict[index],decision==='MCPD_REJECTED'?'F':pass?'P':'R',module);
   }
  }
 });

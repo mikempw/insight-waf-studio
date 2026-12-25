@@ -61,3 +61,27 @@ for(const [rows,destination,http,tls,path,hostname,conditional,otherwise] of [
   }
  });
 }
+
+test('whole-service removal does not resolve duplicate or FastL4 HTTP rule invocation',async()=>{
+ const request={source:'192.0.2.8',destination:'198.51.100.98',port:80,protocol:'tcp',uri:'/shop',hostname:'shop.example.invalid'};
+ for(const profile of ['asm,ltm','apm,ltm']){
+  const base=modeledBaseline(profile);
+  const rows=iroutesExamples().filter(row=>['duplicate','fast-http'].includes(row.key));
+  assert.equal(rows.length,8);
+  for(const {id,text,key} of rows){
+   const code=key==='duplicate'?'DUPLICATE_REF':'FASTL4_CONFLICT';
+   for(const change of [text,text.replaceAll('/Common/ir91_','/Common/demo_')]){
+    await worker.onmessage({data:{mode:1,target:'17.5.1.6',base,change,strict:true,network:''}});
+    const tx=worker.tx;
+    assert.equal(tx.status,'PASS',id);
+    assert.equal(tx.rollback_gate.verified,true,id);
+    assert.equal(tx.change_report.decision,'BLOCK',id);
+    assert.ok(tx.change_report.factors.some(f=>f.code===code&&f.points===80),id);
+    assert.equal(tx.native_verified,false,id);
+    const rule=await trace(change,profile,request);
+    assert.equal(rule.status,'UNRESOLVED',id);
+    assert.equal(rule.candidate_pool,null,id);
+   }
+  }
+ }
+});

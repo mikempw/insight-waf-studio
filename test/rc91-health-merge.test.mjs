@@ -50,7 +50,7 @@ test('all accepted declarations restore the object inventory and each omitted de
  const ctx={atob,TextEncoder,TextDecoder,postMessage:r=>ctx.tx=structuredClone(r)};
  runInNewContext(read('../public/offline-worker.js'),ctx);
  const record=await readObservation('health'),version='17.5.1.6',build='0.0.25';
- let restored=0,omissions=0;
+ let restored=0,omissions=0,aliases=0;
  for(const [p,modules] of profiles.entries()){
   const base=modeledBaseline(modules);
   for(const [i,{id,text:change}] of healthExamples().entries()){
@@ -81,6 +81,29 @@ test('all accepted declarations restore the object inventory and each omitted de
    const replay=await run(lines.join('\n'));
    assert.equal(replay.manual_rollback.matches_baseline,true,id);
    assert.equal(replay.rollback_gate.verified,pass,id);
+   if(/-(short|mixed)$/.test(id)){
+    aliases++;
+    assert.equal(pass,true,id);
+    for(const result of [tx,replay]){
+     assert.equal(result.change_report.decision,'BLOCK',id);
+     assert.ok(result.change_report.factors.some(f=>f.code==='REFERENCE_PATH'&&f.points===80),id);
+    }
+    const map=tx.dependency_map;
+    const pool=map.objects.findIndex(name=>name.startsWith('ltm pool '));
+    assert.ok(pool>=0,id);
+    const linked=map.after.dependencies[pool].map(j=>map.objects[j]).filter(name=>name.startsWith('ltm monitor '));
+    const name=id.startsWith('chain')?'child':'http';
+    const expected=id.startsWith('builtin')?[]:['ltm monitor http /Common/health91_'+name];
+    if(!id.startsWith('builtin')&&id.endsWith('-short'))expected.push('ltm monitor tcp /Common/health91_tcp');
+    assert.deepEqual(linked.toSorted(),expected.toSorted(),id);
+    for(const check of linked){
+     const drop='delete '+check;
+     const early=await run([drop,...lines.filter(line=>line!==drop)].join('\n'));
+     assert.equal(early.status,'FAIL',id);
+     assert.equal(early.manual_rollback.steps[0].status,'FAILED',id);
+     assert.equal(early.rollback_gate.verified,false,id);
+    }
+   }
    restored++;
    for(const [j,line] of lines.entries()){
     const bad=await run(lines.toSpliced(j,1).join('\n'));
@@ -92,5 +115,6 @@ test('all accepted declarations restore the object inventory and each omitted de
   }
  }
  assert.equal(restored,106);
+ assert.equal(aliases,12);
  assert.equal(omissions,734);
 });

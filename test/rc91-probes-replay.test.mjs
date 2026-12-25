@@ -236,6 +236,11 @@ for(const [part,expected] of Object.entries(expectations)){
      assert.equal(tx.change_report.decision,pass?'REVIEW':'BLOCK',id);
      if(!pass)assert.ok(tx.findings.some(f=>f.code==='WAF_ATTACHMENT_SCOPE'),id);
     }
+    if(part==='tlsfix'){
+     assert.equal(pass,modules==='apm,ltm'&&[0,9,10,11].includes(i),id);
+     assert.equal(tx.change_report.decision,'BLOCK',id);
+     if(pass)assert.ok(tx.change_report.factors.some(f=>f.code==='APM_PAIR'&&f.points===80),id);
+    }
     assert.equal(tx.rollback_gate.verified,pass,id);
     if(pass)assert.ok(await boundMergeRecovery(tx,base,change),id);
     else assert.equal(tx.status,'REVIEW',id);
@@ -277,6 +282,10 @@ for(const [part,expected] of Object.entries(expectations)){
     assert.equal(replay.manual_rollback.matches_baseline,true,id);
     assert.equal(replay.rollback_gate.verified,pass,id);
     if(transportCode)assert.equal(replay.change_report.decision,'BLOCK',id);
+    if(part==='tlsfix'&&pass){
+     assert.equal(replay.change_report.decision,'BLOCK',id);
+     assert.ok(replay.change_report.factors.some(f=>f.code==='APM_PAIR'&&f.points===80),id);
+    }
     restored++;
     for(const [j,line] of lines.entries()){
      const bad=await run(lines.toSpliced(j,1).join('\n'));
@@ -295,11 +304,11 @@ test('a complete modeled inverse leaves every accepted TLS review blocked',async
  const {rehearsalAudit}=await import('../scripts/rc91-rehearsal-audit.mjs');
  const audit=await rehearsalAudit(process.env.STUDIO_MONITOR_CLI==='1',
   ['sni','tlsstack','tlsfix','hostnames','tlsparent','tlssequence']);
- // Eight per profile moved to the modeled removal checks above, with
- // independent traffic blocks. The remaining ten have no verified inverse.
- assert.equal(audit.total,20);
- assert.deepEqual(audit.counts,{STRUCTURAL_ONLY:20});
- assert.equal(audit.structural,20);
+ // Four TLS bridges now restore only on APM+LTM. Their ASM+LTM
+ // counterparts stay held, alongside six other cases per profile.
+ assert.equal(audit.total,16);
+ assert.deepEqual(audit.counts,{STRUCTURAL_ONLY:16});
+ assert.equal(audit.structural,16);
  assert.equal(audit.deploymentEnabled,false);
 });
 
