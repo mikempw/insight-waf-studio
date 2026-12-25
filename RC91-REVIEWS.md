@@ -1,13 +1,31 @@
 # RC.91 offline review progress
 
-The six `-dns-waf-rollback` prerelease files use the same 8,880 distinct configuration inputs as [the HTTP profile build](RC91-HTTP-PROFILES.md). The comparison covers 96 groups and 17,882 observations, including duplicates and both module profiles. Each SHA-256 input counts once in this table. An input remains under review if either profile still returns REVIEW.
+The six `-shared-readbacks` prerelease files use the same 8,880 distinct configuration inputs as [the HTTP profile build](RC91-HTTP-PROFILES.md). The comparison covers 96 groups and 17,882 observations, including duplicates and both module profiles. Each SHA-256 input counts once in this table. An input remains under review if either profile still returns REVIEW.
 
 | Recorded appliance outcome | At freeze | Still under review | Changed to FAIL | Passed on both profiles after review |
 | --- | ---: | ---: | ---: | ---: |
-| Accepted | 2,490 | 2,003 | 0 | 487 |
+| Accepted | 2,490 | 1,973 | 0 | 517 |
 | Rejected | 2,474 | 0 | 2,474 | 0 |
 | Warning | 26 | 26 | 0 | 0 |
-| Total | 4,990 | 2,029 | 2,474 | 487 |
+| Total | 4,990 | 1,999 | 2,474 | 517 |
+
+## Shared profile and URL category checks
+
+On 25 December 2026 UTC, both original standalone VEs ran the [paired namespace checks](test/rc91-ve-shared.json) on TMOS 17.5.1.6 build 0.0.25. Each checked 15 TMSH list commands and eight validation-only transactions. Studio discarded the batches. The before and after fingerprints matched. A successful list command can return an empty inventory. It cannot establish that a particular object was created.
+
+| Existing object | ASM + LTM | APM + LTM |
+| --- | --- | --- |
+| URL category, both recorded names | List succeeded. Both creates and both create-plus-delete batches validated. | Same results. |
+| DoS profile | List and create succeeded. MCPD rejected create and delete together with `01070295:3`. | The list command and the first command of each batch returned an unexpected argument or token. |
+| Security log profile | The listing returned a warning. The create and combined batch validated. | The listing and both first commands returned an unexpected argument or token. |
+
+The [Rust tests](offline/tests/rc91_category.rs) cover detached URL categories on the original APM + LTM model. They require a fresh name, the recorded display name, an isolated inventory and a fully qualified delete path. Thirty existing inputs now restore both modeled baselines. Two are standalone, seven are pairs and 21 are triples. All 86 omissions and 30 wrong targets were blocked. Eight combinations with an ASM policy stay under review because the APM VE could not list that family. Seven cases that previously needed a synthetic inventory now restore their original modeled inventory.
+
+Both VEs previously accepted the 30 exact forward declarations. The new device trials checked the two category components. The complete inverse scripts were replayed locally. All 30 keep a deployment block until committed removal and URL filtering behavior are demonstrated. Keep DoS recovery separate from creation. Verify the separate removal against resulting device state before relying on it. A staging error does not count as an MCPD rejection.
+
+In **Change verification → Configuration merge**, choose the APM + LTM lab and a DoS profile with a URL category. Run **Verify offline** and expand the list results in **Review**. The comparison appears only on exact held examples with matching recorded evidence. The [browser regression](test/rc91-shared-guidance-browser.py) checks both profiles, narrow screens and removal of stale results after editing.
+
+Run `node --test test/rc91-shared-*.test.mjs test/rc91-accepted-undo.test.mjs` to check the fixed receipts and inverses offline. The [paired inspection](test/rc91-protocol-trial.mjs) requires the pinned lab, the original controller journal and the attended MCP runner. No live rollback, classification traffic, quarantine clearance or new catalogue input is included.
 
 ## DNS, LTM and WAF rollback
 
@@ -41,7 +59,7 @@ In the merge editor choose **Rehearse rollback offline** to view the example sep
 
 All 136 three-family examples that request first SSLO provisioning now offer a separately recorded pair. If provisioning is outside the intended change, select **Check the two components only**. The preview calls out one declaration order change. The smaller draft goes through both offline checks after confirmation. This option applies only to unchanged examples. The original SSLO change remains on hold.
 
-The [comparison test](test/rc91-sslo-components.test.mjs) binds 1,088 observations to their own input and profile, including both sets of negative controls. The smaller pairs restored the modeled baseline in 45 of 136 ASM + LTM checks and 28 of 136 APM + LTM checks. Of those, nine and seven respectively still lacked a backend. No results transfer to a proposal containing SSLO provisioning.
+The [comparison test](test/rc91-sslo-components.test.mjs) binds 1,088 observations to their own input and profile, including both sets of negative controls. The smaller pairs restored the modeled baseline in 45 of 136 ASM + LTM checks and 35 of 136 APM + LTM checks. Of those, nine and fourteen respectively retained a service block for missing backends or unverified URL categories. No results transfer to a proposal containing SSLO provisioning.
 
 Run `node scripts/rc91-prior-replay.mjs --native` and `node --test test/rc91-sslo-components.test.mjs test/rc91-settings-readback.test.mjs test/rc91-setting-guidance.test.mjs` from the project root. The matching Chrome tests exercise the preview and local file workflows.
 
@@ -49,7 +67,7 @@ Run `node scripts/rc91-prior-replay.mjs --native` and `node --test test/rc91-ssl
 
 The [inverse audit](scripts/rc91-inverse-audit.mjs) now covers all 36 held checks across the 27 accepted independent access inputs. All 36 restored the modeled object list. All 385 omissions and 36 wrong targets failed. Four checks had a profile declared after its virtual server. The audit follows references so it removes the listener first. The [regression test](test/rc91-inverse-audit.test.mjs) also confirms that reversing that order fails. These checks stay outside the editor lookup. They leave both the access and deployment holds intact.
 
-Of 17,760 profile checks, 8,282 were refused and 5,761 restored the strict model. Another 3,395 restored only the object list (3,307 original, 52 warning and 36 independent access checks). The remaining 322 checks cover 161 configurations on both profiles.
+Of 17,760 profile checks, 8,282 were refused and 5,791 restored the strict model. Another 3,365 restored only the object list (3,277 original, 52 warning and 36 independent access checks). The remaining 322 checks cover 161 configurations on both profiles.
 
 | Configurations without a removal test | Evidence needed |
 | --- | --- |
@@ -69,11 +87,11 @@ The [warning mappings](test/rc91-warning-comparison.test.mjs) check the exact te
 
 In the configuration merge editor, choose **Rehearse rollback offline**. When a separate inventory restores the model but has a service risk, open **Synthetic inventory · Deployment blocked**. The panel explains the risk, shows the modeled provisioning and keeps the original proposal and baseline intact. It supplies no rollback script for the selected profile.
 
-Both VEs accepted these 343 existing declarations in validation-only trials on the **original** inventories. The 585 comparisons below reran those declarations with additional nominal provisioning in an empty model. Both engines verified complete removal there. They refused 3,878 omissions and 585 wrong targets. A one-command rollback uses only a wrong target because an empty script would request generation.
+Both VEs accepted these 336 existing declarations in validation-only trials on the **original** inventories. The 578 comparisons below reran those declarations with additional nominal provisioning in an empty model. Both engines verified complete removal there. They refused 3,851 omissions and 578 wrong targets. A one-command rollback uses only a wrong target because an empty script would request generation.
 
 | Service risk in the separate model | Profile checks | Missing steps blocked |
 | --- | ---: | ---: |
-| Pool has no enabled backend | 187 | 732 |
+| Pool has no enabled backend | 180 | 705 |
 | Firewall rule has no listener | 6 | 4 |
 | Firewall attachment or rule ordering needs verification | 146 | 732 |
 | Access profile has no decision path | 160 | 1,300 |
@@ -88,7 +106,7 @@ The DNS checks require an explicit GTM inventory and a complete set of linked ob
 
 The separate URL-filter recovery control covered APM, ASM, LTM and SWG together. Studio explains the missing evidence for 65 existing declarations that also need AFM, AVR, CGNAT, Fraud Protection or PEM. Neither original inventory established recovery for those combinations.
 
-Run `node scripts/rc91-rehearsal-audit.mjs --inventory --native --csv inventory.csv` on Linux with Node 24 and the matching native verifier. Choose a new file. Omit `--native` to run WebAssembly alone. The CSV contains identifiers, hashes and outcomes. The native comparison checked 12,684 full reports across the selected groups. Its CSV has SHA-256 `a6b74484b5eca5ce45b743e08290aac29aee2fdef6a407e349e84c82fda28b05`. The earlier service checks below use the original inventories unless otherwise indicated.
+Run `node scripts/rc91-rehearsal-audit.mjs --inventory --native --csv inventory.csv` on Linux with Node 24 and the matching native verifier. Choose a new file. Omit `--native` to run WebAssembly alone. The CSV contains identifiers, hashes and outcomes. The native comparison checked 12,579 full reports across the selected groups. Its CSV has SHA-256 `9c8b9e59bb59ec98e524ef64c5d21eb58f3334dcafce5a5097875b2767476bb1`. The earlier service checks below use the original inventories unless otherwise indicated.
 
 ## Protected proxies and persistence
 
@@ -100,7 +118,7 @@ Six existing changes now pass strict rollback on one of the two modeled profiles
 | [Explicit proxy 18 and 21](test/rc91-ve-matrix-httpproxy.json) | APM and LTM | Empty resolver and no decision path. Test forwarding and authentication. |
 | [Persistence 84 and 87](test/rc91-ve-matrix-persistence.json) | APM and LTM | Select a single default or remove the duplicate cookie attachment. Configure and test the access policy and session affinity. |
 
-All 44 single-step omissions and six mistargeted removals failed. The two combined proxy declarations requiring both security modules remain held on both profiles. The 2,003 accepted inputs still under review consist of 341 with verified removal on one profile and 1,662 with neither. Recorded acceptance does not establish TMM behavior or committed rollback.
+All 44 single-step omissions and six mistargeted removals failed. The two combined proxy declarations requiring both security modules remain held on both profiles. The 1,973 accepted inputs still under review consist of 311 with verified removal on one profile and 1,662 with neither. Recorded acceptance does not establish TMM behavior or committed rollback.
 
 ## Access policy attachments
 
@@ -112,7 +130,7 @@ On the original APM and LTM profile, 71 additional inputs now restore the modele
 | [SNAT pools](test/rc91-ve-matrix-snat.json), [variant services](test/rc91-ve-matrix-novel.json) and [holdouts](test/rc91-ve-matrix-holdout.json) | 13 | Translation type, duplicate members or address families need attention. Test the return path and access policy. |
 | [Deny endings](test/rc91-ve-matrix-accessfix.json) and [independent access probes](test/rc91-ve-matrix-accessprobe.json) | 6 | The only declared ending is Deny. No default customization object is inferred or removed. |
 
-The ASM and LTM profile still lacks APM. The earlier access update left 331 inputs passing one profile and 1,672 accepted inputs held on both. Including 26 warnings, 2,029 distinct inputs remain open. No fresh device, traffic or committed recovery claim follows from this replay. The independent probes remain excluded from the editor lookup.
+The ASM and LTM profile still lacks APM. The earlier access update left 331 inputs passing one profile and 1,672 accepted inputs held on both. Including 26 warnings, 1,999 distinct inputs remain open. No fresh device, traffic or committed recovery claim follows from this replay. The independent probes remain excluded from the editor lookup.
 
 ## Earlier explicit HTTP and HTTPS proxies
 
@@ -122,11 +140,11 @@ The protected proxy checks above cover four of the six examples with security at
 
 ## Profile comparisons and readbacks
 
-Choose **Rehearse rollback offline** for a held proposal on its original modeled profile. When the same declaration has suitable evidence elsewhere, expand **Same change on other VE profiles**. For 511 distinct proposals, 699 held profile checks have 709 comparisons. Of those comparisons, 323 use the other original profile and 386 use earlier inventories. Each comparison requires an exact validation-only acceptance, local restoration and rejection of an incomplete or mistargeted inverse. The editor keeps 205 separate deployment blocks visible and flags six comparisons where the model omits SSLO provisioning. No comparison changes the original result or supplies a deployable script.
+Choose **Rehearse rollback offline** for a held proposal on its original modeled profile. When the same declaration has suitable evidence elsewhere, expand **Same change on other VE profiles**. For 481 distinct proposals, 669 held profile checks have 678 comparisons. Of those comparisons, 293 use the other original profile and 385 use earlier inventories. Each comparison requires an exact validation-only acceptance, local restoration and rejection of an incomplete or mistargeted inverse. The editor keeps 199 separate deployment blocks visible and flags six comparisons where the model omits SSLO provisioning. No comparison changes the original result or supplies a deployable script.
 
 An explicit analytics readback now supports all six orders of the three observed prior fields. The engine keeps other settings intact and holds edits with missing prior values. On a modeled baseline with AFM explicitly provisioned, Studio can remove a detached firewall policy, rule list or linked pair. It blocks deployment because no protected listener has been demonstrated. The original baselines lack that provisioning. The access editor now explains logging, denial paths, logout, iRules and WAF checks for independent access drafts.
 
-Run `node --test test/rc91-profile-comparison.test.mjs test/rc91-access-guidance.test.mjs` and the matching `-browser.py` files with Playwright and Chrome. The Rust regressions are in `offline/tests/rc91_platform_readback.rs` and `offline/tests/rc91_afm_provisioned.rs`. All evidence in this update comes from prior VE observations and local tests. The 2,029 reviews, 73 recovery cases and both device quarantines remain open.
+Run `node --test test/rc91-profile-comparison.test.mjs test/rc91-access-guidance.test.mjs` and the matching `-browser.py` files with Playwright and Chrome. The Rust regressions are in `offline/tests/rc91_platform_readback.rs` and `offline/tests/rc91_afm_provisioned.rs`. These profile comparisons use prior VE observations and local tests. The 1,999 reviews, 73 recovery cases and both device quarantines remain open.
 
 ## Earlier routing, listener and persistence checks
 
@@ -142,7 +160,7 @@ The tests keep unsupported versions and ambiguous inputs on review. They never i
 
 ### Reproduce the inverse checks
 
-Run `node scripts/rc91-inverse-audit.mjs --csv checks.csv` from the repository root with Node 24. Use a new file name. The command reads the frozen inputs and pinned observations, then tests the complete script, each omission and a changed target where available. It writes only identifiers, hashes, statuses, finding codes and counts. A structural match leaves the rollback gate blocked. This build checked 3,307 structural matches, blocked all 20,607 omissions from those scripts and blocked all 3,307 wrong targets. The report has 17,760 rows with SHA-256 `2dccca7ba83a57d9daca7b124050d86b72e5ed05223c306036c7be1938fab8d7`. The 52 warning replays and 36 independent access replays are counted separately.
+Run `node scripts/rc91-inverse-audit.mjs --csv checks.csv` from the repository root with Node 24. Use a new file name. The command reads the frozen inputs and pinned observations, then tests the complete script, each omission and a changed target where available. It writes only identifiers, hashes, statuses, finding codes and counts. A structural match leaves the rollback gate blocked. This build checked 3,277 structural matches, blocked all 20,521 omissions from those scripts and blocked all 3,277 wrong targets. The report has 17,760 rows with SHA-256 `e92e8142d56e1b59803134bec6b6f6934297e1ba973045a960aa9729c6ccb2ba`. The 52 warning replays and 36 independent access replays are counted separately.
 
 ## Earlier HTTP, iRule, health monitor and policy checks
 
@@ -206,9 +224,9 @@ The two original VEs accepted these 126 declarations in validation-only trials o
 
 ## Current totals
 
-Native Rust and WebAssembly agreed on all 17,760 distinct input and profile combinations, including the risk decision and rollback gate. Across 5,761 passing checks, all full scripts restored modeled state. All 29,998 omissions and 5,759 wrong-target controls failed. The independent risk assessment blocked 1,137 passes, sent 4,357 to review and classified 267 as ready for review. No pass authorizes deployment.
+Native Rust and WebAssembly agreed on all 17,760 distinct input and profile combinations, including the risk decision and rollback gate. Across 5,791 passing checks, all full scripts restored modeled state. All 29,998 omissions and 5,759 wrong-target controls failed. The independent risk assessment blocked 1,137 passes, sent 4,357 to review and classified 267 as ready for review. No pass authorizes deployment.
 
-Both engines block 4,141 recorded refusals. Of 4,713 accepted inputs, 2,710 now pass on both modeled profiles. The editor matches archive entries for 1,976 of the 2,003 remaining accepted reviews. The 27 independent APM prediction checks get model-based guidance without inserting their outcomes into the lookup. All 26 original warnings stay under review.
+Both engines block 4,141 recorded refusals. Of 4,713 accepted inputs, 2,740 now pass on both modeled profiles. The editor matches archive entries for 1,946 of the 1,973 remaining accepted reviews. The 27 independent APM prediction checks get model-based guidance without inserting their outcomes into the lookup. All 26 original warnings stay under review.
 
 Of the [73 committed recovery reviews](RC91-RECOVERY-REVIEWS.md), 31 now have verified modeled inverses and unresolved service risks. All 73 still lack proof of committed recovery. Neither device quarantine changed.
 
@@ -238,7 +256,7 @@ Across the entire frozen set, native Rust and browser WebAssembly agreed on all 
 
 The editor now explains all 2,271 distinct accepted inputs still held in its existing lookup. Another 27 accepted APM inputs remain independent prediction tests. For 1,081 editor inputs, at least one different inventory or edited proposal passes strict offline rollback. The original still requires review. Run `node --test test/rc91-frozen-rehearsals.test.mjs` to check these counts and the original holds.
 
-* The three-family selection now has 863 separate inventory rehearsals, up from 32, across 1,456 held profile checks. Another 321 only restore the modeled object list and 272 involve unresolved first use.
+* The three-family selection has 848 separate inventory rehearsals across 1,435 held profile checks. Another 315 only restore the modeled object list and 272 involve unresolved first use.
 * With nominal GTM added to the synthetic inventory, 50 ASM and 34 APM profile checks for two monitored sites passed rollback. The verifier blocked all 940 single omissions. With nominal AFM, 114 ASM and 82 APM profile checks for firewall services passed. It blocked all 860 single omissions and 208 premature deletions. These counts overlap the inventory totals. Neither VE was reprovisioned.
 * Six DNS rehearsals now leave unrelated HTTPS ports alone. Twelve gateway checks explain implicit self IP service access even when deleting the new objects restores the model. A restored object list cannot establish access control, traffic behavior or committed recovery.
 

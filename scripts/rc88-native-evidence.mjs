@@ -52,7 +52,11 @@ export async function forecasts(native=false,current=false){
     const side=profiles.indexOf(modules);
     if(current&&onAcceptedProfile(part,j,side)){
      checkAccepted(part,j,side,tx);
-     if(part===5)assert.equal(tx.change_report.decision,'READY_FOR_REVIEW');
+     if(part===5&&j===149){
+      assert.equal(side,1);
+      assert.equal(tx.change_report.decision,'BLOCK');
+      assert.deepEqual(Array.from(tx.change_report.factors,f=>[f.code,f.points]),[['URL_CATEGORY_UNTESTED',80]]);
+     }else if(part===5)assert.equal(tx.change_report.decision,'READY_FOR_REVIEW');
      else{
       assert.equal(tx.change_report.decision,'BLOCK');
       const factor=tx.change_report.factors[0];
@@ -63,6 +67,21 @@ export async function forecasts(native=false,current=false){
       }else assert.ok(['MONITOR_ZERO','POOL_PRIORITY_CAPACITY','RATE_MASK_SCOPE'].includes(factor.code));
      }
      assert.notEqual(tx.applied,true);
+    }
+    // The original DoS declaration was accepted. Its combined creation
+    // and deletion was refused on ASM, despite a clean modeled inverse.
+    if(current&&part===5&&j===145){
+     assert.equal(tx.change_report.decision,'BLOCK');
+     assert.equal(tx.rollback_gate.verified,side===0);
+     if(side===0){
+      assert.equal(tx.status,'PASS');
+      assert.equal(tx.generated_rollback.matches_baseline,true);
+      assert.equal(tx.generated_rollback.script,'delete security dos profile /Common/qa_dos\n');
+      assert.deepEqual(Array.from(tx.change_report.factors,f=>[f.code,f.points]),[['DOS_COMBINED_DELETE',80]]);
+     }else{
+      assert.equal(tx.status,'REVIEW');
+      assert.equal(tx.generated_rollback.script,undefined);
+     }
     }
     assert.ok(!result.eligible&&!result.deploymentEnabled&&!result.nativeVerified);
     values.push([result.strict,result.result.prediction,result.result.code]);
@@ -109,7 +128,7 @@ export function checkActiveForecast(active,frozen){
  assert.equal(count,82);
  // Pin the additional paired refusals separately from older adjustments.
  // Each position includes both profiles and the original risk explanation.
- const changed=[],additional=[],accepted=[],asm=[];
+ const changed=[],additional=[],accepted=[],asm=[],category=[];
  for(const [group,{part,inputs,rows}] of expected.entries()){
   const receipt=readReceipt(part);
   assert.equal(receipt.inputs,inputs);
@@ -120,7 +139,8 @@ export function checkActiveForecast(active,frozen){
      assert.equal(side,0);
      assert.deepEqual(rows[1][i],row[i]);
      asm.push([part,i,side,row[i][2]]);
-    }else accepted.push([part,i,side,row[i][2]]);
+    }else if(part===5&&i===149)category.push([part,i,side,row[i][2]]);
+    else accepted.push([part,i,side,row[i][2]]);
     for(const peer of receipt.reports)assert.deepEqual(peer[i],[0,'ACCEPTED']);
     row[i]=['PASS','MODELED_PASS','STRICT_PASS'];
     continue;
@@ -142,6 +162,8 @@ export function checkActiveForecast(active,frozen){
  // The APM peer retains its strict review even when both merges were accepted.
  assert.equal(asm.length,22);
  assert.equal(hash(JSON.stringify(asm)),'6aa21a28655fcc6115725f1cd5ab6e0dadbe79302c705e1a78ab72fae3fb3cf9');
+ // Keep the original 77-entry pin independent of the single new APM inverse.
+ assert.deepEqual(category,[[5,149,1,'PROVISIONING_CONTEXT']]);
  assert.equal(accepted.length,77);
  assert.deepEqual(accepted.filter(([part])=>part===5).map(row=>row.slice(0,3)),[[5,123,1],[5,125,1],[5,126,1]]);
  assert.equal(hash(JSON.stringify(accepted)),'c19ffa8b1eedb15da0f2ec7f3a3d1cc116a92eb86476273455fe2b755254f4c2');

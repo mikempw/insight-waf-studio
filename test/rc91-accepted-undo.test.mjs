@@ -66,7 +66,7 @@ test('every newly accepted profile has an exact replay and rejects every omitted
       'PERSIST_AMBIGUOUS_TYPE','DUPLICATE_REF','HTTP_OPTIONS_PARENT','HTTP_OPTIONS_PROXY','HTTP_OPTIONS_TRANSPORT',
       'REFERENCE_PATH','ACCESS_PROFILE_REVIEW','APM_PAIR','POLICY_METHOD_CASE','POLICY_STRATEGY','WAF_ORDER','WAF_COVERAGE',
       'WAF_ATTACHMENT_SCOPE','WAF_CONFLICT','ASM_TRANSPARENT',
-      'PERSIST_DEFAULT','PERSIST_DUPLICATE_COOKIE'].includes(codes[0])||
+      'URL_CATEGORY_UNTESTED','PERSIST_DEFAULT','PERSIST_DUPLICATE_COOKIE'].includes(codes[0])||
       codes[0]==='LISTENER_OVERLAP'&&factors[0].points===80){
      assert.equal(decision,'BLOCK',label);
      assert.equal(factors[0].points,80,label);
@@ -141,7 +141,7 @@ test('every newly accepted profile has an exact replay and rejects every omitted
   }
  }
  t.diagnostic(JSON.stringify({proposals:unique.size,restored,omissions}));
- assert.deepEqual(risk,{BLOCK:801,REVIEW:308,READY_FOR_REVIEW:162});
+ assert.deepEqual(risk,{BLOCK:831,REVIEW:308,READY_FOR_REVIEW:162});
  assert.equal(unserved.size,35);
- assert.deepEqual([unique.size,restored,omissions],[790,1271,6920]);
+ assert.deepEqual([unique.size,restored,omissions],[792,1301,7006]);
 });

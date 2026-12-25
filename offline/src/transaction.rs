@@ -936,6 +936,9 @@ impl<'a> Batch<'a> {
                 if !old.is_some_and(|o| o.source == "candidate") {
                     return Err("Diagnostic undo requires a declaration in the candidate.");
                 }
+                if kind == "sys url-db url-category" && raw_name != name {
+                    return Err("Use the fully qualified URL category path from the merge when removing it.");
+                }
                 if kind == "net dns-resolver"
                     && (raw_name != name || !script.resolver_undo.contains(&key)) {
                     return Err("Only a newly declared empty /Common DNS resolver linked to an explicit proxy can be removed in this structural check.");

@@ -2,9 +2,11 @@
 
 ## Current paired validation
 
-Use the six `-dns-waf-rollback` files from RC.91. [Current results](RC91-REVIEWS.md) cover the same 8,880 unique inputs on the original two profiles. Both offline engines block 4,141 refused inputs and verify 2,710 accepted inputs with exact modeled restoration. Another 2,003 accepted inputs and 26 warnings still require review. The archive contains validation-only observations. Keep the 73 live recovery reviews and both quarantines open.
+Use the six `-shared-readbacks` files from RC.91. [Current results](RC91-REVIEWS.md) cover the same 8,880 unique inputs on the original two profiles. Both offline engines block 4,141 refused inputs and verify 2,740 accepted inputs with exact modeled restoration. Another 1,973 accepted inputs and 26 warnings still require review. The archive contains validation-only observations. Keep the 73 live recovery reviews and both quarantines open.
 
-The rollback rehearsal compares exact archived profiles for 511 held declarations. A separate [synthetic inventory audit](RC91-REVIEWS.md#rollback-on-a-synthetic-inventory) covers 585 checks on 343 existing proposals. These groups overlap. A different module inventory cannot clear the original review. See [profile comparisons and readbacks](RC91-REVIEWS.md#profile-comparisons-and-readbacks) for reproduction steps and limits.
+The rollback rehearsal compares exact archived profiles for 481 held declarations. A separate [synthetic inventory audit](RC91-REVIEWS.md#rollback-on-a-synthetic-inventory) covers 578 checks on 336 existing proposals. These groups overlap. A different module inventory cannot clear the original review. See [profile comparisons and readbacks](RC91-REVIEWS.md#profile-comparisons-and-readbacks) for reproduction steps and limits.
+
+A [fresh paired check](RC91-REVIEWS.md#shared-profile-and-url-category-checks) confirmed that both URL category names validated alone and with deletion in the same discarded batch. Thirty existing cases now restore the offline model on both original profiles. All retain a service block. The ASM VE refused the same-batch DoS removal. The APM VE could not stage either DoS or logging. Keep both quarantines and require separate recovery validation.
 
 ## Earlier refusal checks
 

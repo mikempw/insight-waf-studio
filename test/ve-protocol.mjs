@@ -16,6 +16,7 @@ import {qualify} from './ve-qualification.mjs';
 const [account,host,pins,confirm]=process.argv.slice(2);
 const observe='Observe fixed synthetic verify-merge outcomes on a standalone baseline.';
 const scopes=[
+ ['shared-rc91','shared_rc91','Inspect fixed object families and validate and discard existing detached objects and their inverses.','shared91'],
  ['namespace-rc91','namespace_rc91','Read fixed AFM namespace availability and discard ACL controls.','namespace91'],
  ['restore-rc91','restore_rc91','Validate and discard fixed staged LTM inverse controls under paired inventory guards.','restore91'],
  ['quorum-rc91','quorum_rc91','Validate and discard fixed LTM pool monitor edits on both VEs.','quorum91'],
@@ -190,6 +191,11 @@ async function probe(){
    return {result:'OBSERVED',purpose:'paired-baseline',licenseSignals,status:'HOLD',validationOnly:true,
     unchanged:true,quarantines:2,reentryAuthorized:false,deploymentEnabled:false,rollbackVerified:false,
     started:samples[0].started,finished:samples[1].finished,receipt:prospectiveReceipt(samples)};
+ }
+ if(operation==='shared91'){
+   if(process.argv.length!==10||account!=='root')throw Error();
+   const {sharedTrial}=await import('./rc91-protocol-trial.mjs');
+   return sharedTrial(host,pins,process.argv.slice(6,9),process.argv[9],args);
  }
  if(operation==='namespace91'){
    if(process.argv.length!==10||account!=='root')throw Error();

@@ -54,7 +54,7 @@ test('verify every recorded result, changed diagnostics, warning and baseline bi
        const capacity=part===4&&((i>=48&&i<=55)||(i>=119&&i<=127)||(i>=134&&i<=142));
        const asm=modules==='asm,ltm'&&(part===1&&i>=125&&i<=143&&i%5!==4||part===3&&[142,181].includes(i));
        assert.ok(asm||capacity||part===2&&[164,165].includes(i)||part===3&&i===27||
-         part===5&&p===1&&[123,125,126].includes(i));
+         part===5&&p===1&&[123,125,126,149].includes(i));
       }else{
       assert.equal(ref.strict,'FAIL');
       const scoped=refusalCodes[part]?.[i];
@@ -83,6 +83,11 @@ test('verify every recorded result, changed diagnostics, warning and baseline bi
      if(ref.strict!==recorded&&ref.strict==='PASS'){
       assert.equal(ref.rollback,true);
       assert.equal(native,'ACCEPTED');
+      if(p===1&&((part===5&&i===149)||(part==='pairs'&&[16,124,131,137,142,146,149].includes(i)))){
+       assert.equal(ctx.tx.change_report.decision,'BLOCK');
+       const [hazard]=ctx.tx.change_report.factors;
+       assert.deepEqual([hazard.code,hazard.points],['URL_CATEGORY_UNTESTED',80]);
+      }
       if(p===1&&(['stacks','transport'].includes(part)&&[4,36].includes(i)||part==='constraints'&&i===8)){
        assert.equal(ctx.tx.change_report.decision,'BLOCK');
        const [hazard]=ctx.tx.change_report.factors;
@@ -112,8 +117,8 @@ test('verify every recorded result, changed diagnostics, warning and baseline bi
  assert.equal(unique.size,2101);
  assert.equal(tightened,1030);
  // The UDP and Client SSL record already predicted PASS before strict review.
- assert.equal(verified,162);
- assert.equal(archivedUpdates,451);
+ assert.equal(verified,170);
+ assert.equal(archivedUpdates,452);
  assert.equal(udpTlsReview,0);
 });
 
