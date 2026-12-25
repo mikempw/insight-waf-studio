@@ -22,6 +22,7 @@ struct Script {
     modeled_resolver: Option<String>,
     isolated_access: bool,
     supplemental_firewall: bool,
+    platform_key: Option<&'static str>,
 }
 impl Script {
     fn new(input: &str) -> Result<Self, Error> {
@@ -102,7 +103,7 @@ impl Script {
                 names.insert(w.to_owned(), format!("/Common/{w}"));
             }
         }
-        Ok(Self { text, parts, names, site_undo: Default::default(), access_undo: Set::new(), deny_undo: Set::new(), rule_undo: Set::new(), port_undo: Set::new(), resolver_undo: Set::new(), modeled_resolver: None, isolated_access: false, supplemental_firewall: false })
+        Ok(Self { text, parts, names, platform_key: None, site_undo: Default::default(), access_undo: Set::new(), deny_undo: Set::new(), rule_undo: Set::new(), port_undo: Set::new(), resolver_undo: Set::new(), modeled_resolver: None, isolated_access: false, supplemental_firewall: false })
     }
     // Retain proof of the original attachment after its consumer is gone.
     // The larger diagnostic set alone must never qualify a removal.
@@ -774,6 +775,14 @@ impl<'a> Batch<'a> {
             return Err("Only create, modify and delete are supported in a batch.");
         }
         row["action"] = json!(action);
+        if let Some(key) = script.platform_key {
+            row["object"] = json!(key);
+            let old = crate::platform_recovery::stage(state, key, words).ok_or(
+                "This setting needs an explicit, supported prior value and a matching module inventory. Check the original stanza. Do not infer a default."
+            )?;
+            self.journal.push(Undo { key: key.to_owned(), old: Some(old), step });
+            return Ok(());
+        }
         if self.source == "rollback" && step == 1 && release == Some([17,5,1,6]) {
             if let Some((key, old)) = crate::platform_recovery::restore(state, words) {
                 row["object"] = json!(key);
@@ -1699,10 +1708,21 @@ pub(super) fn run(
     strict: bool,
     flow: Option<&flow::Probe>,
 ) -> Value {
-    let script = match Script::new(input) {
+    let mut script = match Script::new(input) {
         Ok(v) => v,
         Err((l, m)) => return error("candidate", l, m),
     };
+    if report["target_version"] == "17.5.1.6" && script.parts.len() == 1 {
+        if let Some(key) = crate::platform_recovery::command_key(input) {
+            for (source, text) in [("baseline", inputs.0), ("network", inputs.1),
+                ("rollback", rollback.unwrap_or_default())] {
+                if let Some(line) = conflicting_platform_header(text, "17.5.1.6") {
+                    return error(source, line, "Platform rollback requires matching TMOS 17.5.1.6 headers.");
+                }
+            }
+            script.platform_key = Some(key);
+        }
+    }
     if let Some(issue) = script.afm_inventory(
         base, inputs.0, inputs.1, input, rollback.unwrap_or_default(),
         report["target_version"].as_str().unwrap_or_default(),
@@ -1717,8 +1737,9 @@ pub(super) fn run(
     if forward.stopped || forward.cancelled {
         out["dependency_map"] = json!({"status":"NOT_RUN","reason":"Transaction stopped or cancelled. No partial transaction is presented as a proposed map."});
     }
-    out["scope"] =
-        json!("Offline tmsh transaction simulation. Changes show staged state before undo.");
+    out["scope"] = json!(script.platform_key.and_then(|key| state.get(key))
+        .and_then(|o| o.platform_change).map(|t| t.scope())
+        .unwrap_or("Offline tmsh transaction simulation. Changes show staged state before undo."));
     out["forward_status"] = out["status"].clone();
     out["staged_count"] = json!(forward.journal.len());
     out["steps"] = json!(forward.trace);
@@ -1777,7 +1798,17 @@ pub(super) fn review(
 
     let valid = complete && out["forward_status"] != "FAIL";
     if let Some(text) = rollback.filter(|_| complete && out["status"] != "FAIL") {
-        match Script::new(text) {
+        // A wrapper, comment or second statement must not acquire the
+        // single-command evidence through the normal script parser.
+        let parsed = if out["mode"] == "transaction"
+            && state.values().any(|o| o.platform_change.is_some())
+            && crate::platform_recovery::command_key(text).is_none()
+        {
+            Err((1, "Use one exact unwrapped platform inverse."))
+        } else {
+            Script::new(text)
+        };
+        match parsed {
             Err((l, m)) => {
                 out["manual_rollback"]["status"] = json!("ERROR");
                 out["status"] = json!("ERROR");

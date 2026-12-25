@@ -172,6 +172,37 @@ export function settingGuidance(tx){
     rollback:sslo?'No verified inverse. Do not infer a disable command from the original level.':
       'No verified inverse. A merge needs an explicit prior setting in a supported baseline. Check the original file and rerun verification.'};
 }
+// Only the strict transaction can establish an inverse. The prior lab runs
+// checked command acceptance separately from the stanzas supplied here.
+function transactionSetting(proposal,tx){
+  const objects=proposal.match(/^[ \t]*modify[ \t]+(?:sys[ \t]+(?:ntp|url-db[ \t]+download-schedule[ \t]+urldb|provision[ \t]+sslo)|analytics[ \t]+global-settings)(?=\s|$)/gm);
+  if(!objects)return null;
+  if(objects.some(o=>o.endsWith('sslo')))return {title:'SSLO provisioning held',
+    detail:'The prior lab check only read SSLO settings. First provisioning can interrupt service and leave an entry behind. Do not infer a disable command. Rehearse full recovery separately.'};
+  const object=objects[0].trim().split(/\s+/).slice(1).join(' ');
+  const fields=object==='sys ntp'?'the complete NTP servers list':object==='analytics global-settings'?
+    'offbox-protocol, offbox-tcp-addresses and offbox-tcp-port':'the URL database schedule status';
+  const pair=object==='sys ntp'?['servers none','servers replace-all-with { time.example.invalid }']:
+    object==='analytics global-settings'?['offbox-protocol none offbox-tcp-addresses none offbox-tcp-port 0',
+      'offbox-protocol tcp offbox-tcp-addresses replace-all-with { 192.0.2.18 } offbox-tcp-port 514']:
+    ['status true','status false'];
+  const [a,b]=pair.map(fields=>'modify '+object+' '+fields);
+  const command=proposal.replace(/\r?\n$/,'');
+  const undo=command===a?b:command===b?a:null;
+  const report=tx?.change_report;
+  if(undo&&tx?.generated_rollback?.script===undo+'\n'&&tx.target_version==='17.5.1.6'&&tx.staged_count===1&&
+     tx.changes?.length===1&&tx.changes[0].object===object&&tx.changes[0].action==='update'&&
+     typeof tx.scope==='string'&&tx.scope&&report?.decision==='BLOCK'&&
+     report.factors?.some(f=>f.code==='PLATFORM_RECOVERY'&&f.points===80)&&generatedRecovery(tx)){
+    return {title:'Explicit setting restored offline',
+      detail:'The inverse restored '+fields+' in your supplied baseline. '+tx.scope+' Deployment stays blocked.',
+      observation:'Both lab VEs (ASM + LTM and APM + LTM) accepted these commands for validation only on TMOS 17.5.1.6 build 0.0.25. All transactions were discarded. '+
+        (object==='sys ntp'?'The lab NTP stanza was empty.':'The lab configuration omitted this stanza.')+
+        ' The checks did not verify your baseline, live rollback or service behavior.'};
+  }
+  return {title:'Check the prior setting',
+    detail:'Load a local excerpt with the original TMOS 17.5.1.6 header, nominal LTM and ASM or APM provisioning, and one explicit current stanza for '+fields+'. Never infer missing values from defaults or lab data. Check one unwrapped modify command at a time. An excerpt covers only that excerpt.'};
+}
 function inspect(mode,base,change,target='',flow){
   return new Promise((resolve,reject)=>{
     const worker=new Worker('/offline-worker.js');
@@ -897,8 +928,9 @@ export function verification({$,work,api,secured,host,download}){
       item('Rust model · '+titles[prediction],action.replace(/[.]?$/,'.')+
         ' This prediction cannot verify recovery or authorize deployment.');
     }
-    const setting=merge&&!draft.profile&&settingGuidance(tx);
+    const setting=merge?!draft.profile&&settingGuidance(tx):tx&&transactionSetting(draft.proposal,tx);
     if(setting)item(setting.title,setting.detail);
+    if(setting?.observation)item('Recorded commands only',setting.observation);
     if(merge&&tx.change_report?.sha256&&(!diagram||diagram.local))offerFlow(r,draft);
     if(r.recordedMerge){
       item(modelOnly?'Offline comparison':'Recorded appliance result',r.recordedMerge.message);
@@ -1116,6 +1148,13 @@ export function verification({$,work,api,secured,host,download}){
       invalidate();pane('vConfig');mark('vState','Check rollback','review');
       text('vInputError','The selected HTTP example differs from the editor. Replay the example or reselect the loaded listener and rollback.');
       $('vHttpBuilder').open=true;$('vHttpService')?.focus();return;
+    }
+    if(!base||partialLtm){
+      const setting=transactionSetting(commands.value);
+      if(setting){
+        invalidate();pane('vConfig');mark('vState','Change blocked','bad');
+        text('vInputError',setting.detail);$('vFile').focus();return;
+      }
     }
     if(partialLtm&&firewallCommands(commands.value)){
       invalidate();pane('vConfig');mark('vState','Full baseline needed','bad');

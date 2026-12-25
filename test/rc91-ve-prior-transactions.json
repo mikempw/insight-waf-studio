@@ -1,0 +1,76 @@
+{
+  "result": "OBSERVED",
+  "purpose": "prior-discard",
+  "status": "HOLD",
+  "version": "17.5.1.6",
+  "build": "0.0.25",
+  "suite": "e722963bad2976ab53e8914b0a90d6bd2f46a9047bcf99d1b6f1f8f42625a610",
+  "validationOnly": true,
+  "unchanged": true,
+  "quarantines": 2,
+  "rollbackVerified": false,
+  "exclusiveWriterProven": false,
+  "serviceRecoveryVerified": false,
+  "historicalRecoveryVerified": false,
+  "deploymentEnabled": false,
+  "reentryAuthorized": false,
+  "started": 1798236437613,
+  "finished": 1798236595830,
+  "reports": [
+    {
+      "modules": "asm,ltm",
+      "stanzas": {
+        "ntp": "EMPTY",
+        "analytics": "ABSENT",
+        "schedule": "ABSENT",
+        "sslo": "ABSENT"
+      },
+      "effective": {
+        "ntp": "MATCH",
+        "analytics": "MATCH",
+        "schedule": "MATCH",
+        "sslo": "MATCH"
+      },
+      "accepted": [
+        "ntp/forward",
+        "ntp/inverse",
+        "ntp/combined",
+        "analytics/forward",
+        "analytics/inverse",
+        "analytics/combined",
+        "schedule/forward",
+        "schedule/inverse",
+        "schedule/combined"
+      ],
+      "script": "68f9dbd461b03dad4d5cbc8d3085921a48ce7eb9cd25aa2c6494bde56924f2d4"
+    },
+    {
+      "modules": "apm,ltm",
+      "stanzas": {
+        "ntp": "EMPTY",
+        "analytics": "ABSENT",
+        "schedule": "ABSENT",
+        "sslo": "ABSENT"
+      },
+      "effective": {
+        "ntp": "MATCH",
+        "analytics": "MATCH",
+        "schedule": "MATCH",
+        "sslo": "MATCH"
+      },
+      "accepted": [
+        "ntp/forward",
+        "ntp/inverse",
+        "ntp/combined",
+        "analytics/forward",
+        "analytics/inverse",
+        "analytics/combined",
+        "schedule/forward",
+        "schedule/inverse",
+        "schedule/combined"
+      ],
+      "script": "e3b5a1f211b1c01d00ac6aeb9c4f6aa058d499697c597036a61749dbbb6d4b9d"
+    }
+  ],
+  "evidence": "1cb20ba7be8f88c375a6dc423dd79dd4a6895a54402d255773741386c01d5f1d"
+}

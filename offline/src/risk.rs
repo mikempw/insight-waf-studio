@@ -193,6 +193,10 @@ fn needs_asm_readback(base: &Db, state: &Db) -> bool {
 pub(super) fn inspect(r: &mut Value, base: &Db, state: &Db) {
     let m = &r["dependency_map"];
     let mut factors = vec![];
+    if r["mode"] == "transaction" && state.values().any(|o| o.platform_change.is_some()) {
+        factor(&mut factors, "PLATFORM_RECOVERY", 80,
+            "This rehearsal checks explicit settings only. Verify persisted state, service behavior and committed recovery before deployment.");
+    }
     if r["mode"] == "merge" && r["target_version"] == "17.5.1.6" {
         let release = Some([17, 5, 1, 6]);
         if let Some(service) = crate::checks::access_service(base, state, release) {
