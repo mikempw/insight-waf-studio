@@ -59,12 +59,12 @@ test('the later paired receipt binds nine discarded batches and distinct shape e
  }
 });
 
-test('only explicit synthetic values restore all six edits, with strict generated and supplied inverses',async()=>{
+test('only explicit synthetic values restore all six edits in both directions, with strict generated and supplied inverses',async()=>{
  const native=process.platform==='linux'&&process.arch==='x64';
  const result=await priorReplay(native);
  held(result);
- assert.equal(result.reports,42);
- assert.equal(result.nativeComparisons,native?42:0);
+ assert.equal(result.reports,84);
+ assert.equal(result.nativeComparisons,native?84:0);
  assert.equal(result.cases.length,6);
  const keys=new Set();
  for(const row of result.cases){
@@ -80,6 +80,9 @@ test('only explicit synthetic values restore all six edits, with strict generate
   assert.deepEqual(row.discarded,['forward','inverse','combined']);
   assert.deepEqual(synthetic,{baseline:hash(modeledBaseline(modules)+prior),proposal:hash(change),
    inverse:hash(inverse),strict:'PASS',matchesBaseline:true,wrongInverse:'FAIL'});
+  assert.deepEqual(row.reverse.synthetic,{baseline:hash(modeledBaseline(modules)+change),proposal:hash(prior),
+   inverse:hash(singletons.get(change.trim())[2]+'\n'),strict:'PASS',matchesBaseline:true,wrongInverse:'FAIL'});
+  assert.deepEqual(row.reverse.controls,row.controls);
   for(const label of ['empty','absent'])assert.deepEqual(row.controls[label],
    {strict:'REVIEW',inverse:'FAIL',restored:false});
  }
