@@ -7,6 +7,24 @@ import {isInspection} from './rc57-authority.mjs';
 import {monitorScript,checkMonitorReceipt} from './rc91-protocol-trial.mjs';
 import {monitorVectors} from './rc91-monitor-vectors.mjs';
 
+import {timedMonitorCleanup,timedMonitorDraft} from '../public/rc91-tmsh.mjs';
+
+test('service comparisons require the observed parent, priority, protocol and reverse order',async()=>{
+ const rows=await monitorVectors();
+ for(const family of ['http','tcp']){
+  const [draft,remove]=rows.filter(row=>row.commands[0].startsWith('create ltm monitor '+family+' '));
+  const create=draft.commands.join('\n'),cleanup=remove.commands.join('\n');
+  assert.equal(timedMonitorDraft(create),true);
+  assert.equal(timedMonitorCleanup(cleanup),true);
+  for(const invalid of [cleanup.replace('defaults-from /Common/'+family,'defaults-from /Common/custom'),
+    cleanup.replace('priority-group 5','priority-group 4'),cleanup.replace('ip-protocol tcp','ip-protocol udp'),
+    cleanup.replace('timeout 5','timeout 51'),cleanup+' extra',cleanup.split('\n').slice(1).join('\n')]){
+   assert.notEqual(invalid,cleanup);
+   assert.equal(timedMonitorCleanup(invalid),false);
+  }
+ }
+});
+
 const sha=s=>createHash('sha256').update(s).digest('hex');
 const pins={monitorwarn:'30b641f40936b76108ea7473b325d14f7a9da0b6a8b03e2f83dc81a00966cec8',
  monitorfix:'39f093760a9a814e5320b77b4680cb28741daf426c8cfb5be59243ea1ec6a6bc'};

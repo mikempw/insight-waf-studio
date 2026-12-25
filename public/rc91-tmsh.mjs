@@ -22,7 +22,7 @@ export function serviceDraft(text){
  if(typeof text!=='string'||text.length>32768)return false;
  const batch=text.replaceAll('\r\n','\n').replace(/\n$/,'').split('\n');
  return batch.length>=2&&batch.length<=64&&batch.every(line=>
-  /^create ltm (?:monitor (?:https?|tcp)|pool|node|virtual) \/Common\/[\w.-]+ [a-zA-Z0-9._:/{} -]{1,1024}$/.test(line))&&
+  /^create ltm (?:monitor https|pool|node|virtual) \/Common\/[\w.-]+ [a-zA-Z0-9._:/{} -]{1,1024}$/.test(line))&&
   batch.some(line=>line.startsWith('create ltm pool '))&&batch.some(line=>line.startsWith('create ltm virtual '));
 }
 const risks=new Set(['POOL_PRIORITY_CAPACITY','MONITOR_ZERO','MONITOR_TIMING','RATE_MASK_SCOPE',
@@ -72,6 +72,15 @@ function timedService(batch){
  if(!dest||addresses.includes(dest[1])||vip.fields.slice(dest[0].length)!==
     'ip-protocol tcp pool '+names[i+3]+' profiles add { /Common/tcp { } /Common/http { } }')return false;
  return batch.slice(count).every((c,j)=>c.action==='delete'&&c.object===created[count-j-1].object);
+}
+
+export function timedMonitorCleanup(text){
+ const batch=commands(text);
+ return !!batch&&timedService(batch)&&batch.some(c=>c.action==='delete'&&c.kind.startsWith('ltm monitor '));
+}
+export function timedMonitorDraft(text){
+ const batch=commands(text);
+ return !!batch&&timedService(batch)&&batch.every(c=>c.action==='create');
 }
 
 const command=/^(create|modify|delete) ((ltm (?:monitor (?:https?|tcp)|pool|node|virtual|persistence cookie|profile (?:client|server)-ssl)|net (?:vlan|self|route-domain|route)|security firewall (?:address-list|rule-list|policy)) \/Common\/[\w.-]+)(?: ([a-zA-Z0-9._:/{} -]{1,1024}))?$/;
@@ -142,6 +151,9 @@ function rejectedPair(batch,f){
  const index=batch.findIndex(c=>c.object===f.object&&c.action==='create');
  if(index<0||!batch.slice(index+1).some(c=>c.object===f.object&&c.action==='delete'))return false;
  const {kind,fields=''}=batch[index];
+ if(f.code==='MONITOR_BATCH_RECOVERY')
+  return (kind==='ltm monitor http'||kind==='ltm monitor tcp')&&f.level==='FAIL'&&
+   f.f5_reference?.message_id==='01020036'&&batch[f.line-1]?.object===f.object&&batch[f.line-1]?.action==='delete';
  if(f.code==='HTTPS_MONITOR_BATCH_RECOVERY')
   return kind==='ltm monitor https'&&f.level==='FAIL'&&f.f5_reference?.message_id==='01020036';
  if(f.code==='VLAN_DELETE_ORDER')
@@ -1447,6 +1459,8 @@ export async function tmshForecast(tx,base,text,inspectPrefix){
      f.level==='FAIL'&&f.source==='candidate'&&batch.some(b=>
       b.object===f.object&&protocolFailures.get(b.kind)?.has(f.code))))return 'REJECTION_RISK';
   if(['FAIL','REVIEW'].includes(tx.forward_status)&&tx.findings.some(f=>rejectedPair(batch,f)))return 'REJECTION_RISK';
+  // A final empty diff alone cannot establish that MCPD lets this batch through.
+  if(timedMonitorCleanup(text))return 'UNKNOWN';
   if(base===labBase&&removedLink(tx,batch))return 'REJECTION_RISK';
   if(base===labBase&&tmshDraft(text)&&(unresolvedDraft(tx,batch)||serviceDependencyRisk(tx,batch)))return 'REJECTION_RISK';
   if(!['PASS','REVIEW'].includes(tx.forward_status)||tx.status!==tx.forward_status)return 'UNKNOWN';
@@ -1465,6 +1479,9 @@ export async function tmshForecast(tx,base,text,inspectPrefix){
   if(inspectPrefix===undefined&&base===labBase&&batch.length===6&&batch[3].fields?.includes(' last-hop-pool ')&&
     batch[4].kind==='ltm pool'&&batch[4].action==='delete'&&batch[5].action==='delete')return 'UNKNOWN';
   if(inspectPrefix!==undefined&&!await checkPrefixes(batch,base,text,inspectPrefix,r.decision==='NO_CHANGE'&&tx.status==='PASS'&&tmshDraft(text)))return 'UNKNOWN';
+  if(batch.every(c=>c.action==='create')&&tx.findings.some(f=>warning(f)&&f.code==='MONITOR_TIMING')&&
+     (timedService(batch)||batch.some(c=>c.kind==='ltm monitor https')&&batch.some(c=>c.kind==='ltm virtual')))
+   return 'WARNING_RISK';
   return 'ACCEPTANCE_POSSIBLE';
  }catch{return 'UNKNOWN'}
 }

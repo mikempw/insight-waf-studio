@@ -83,4 +83,4 @@ pub(crate) fn scoped(state: &Db, release: Option<[u32; 4]>) -> bool {
 
 #[path = "monitor_timing.rs"]
 mod monitor_timing;
-pub(crate) use monitor_timing::timing;
+pub(crate) use monitor_timing::{timing, warning_service};

@@ -72,7 +72,7 @@ impl Results {
                     finding["f5_reference"] = json!({"message_id":"01070650","source":"17.5.1.6 VE FastHTTP and source-address example"});
                     finding["remediation"] = json!("To keep source-address persistence use TCP and HTTP profiles. To keep FastHTTP remove persistence if the service allows it. Recheck the entire change and its rollback.");
                 }
-                "HTTPS_MONITOR_BATCH_RECOVERY" => {
+                "HTTPS_MONITOR_BATCH_RECOVERY" | "MONITOR_BATCH_RECOVERY" => {
                     finding["f5_reference"] = json!({"message_id":"01020036","source":"17.5.1.6 VE"});
                     finding["remediation"] = json!("Supply deletion as a separate rollback. Reuse an existing monitor only if its health settings match the service.");
                 }
@@ -80,7 +80,7 @@ impl Results {
                     finding["remediation"] = json!("Review zero interval and timeout values before relying on monitor health. For the lab HTTPS monitor, interval 5 and timeout 16 passed merge validation. Test the resulting health transitions separately.")
                 }
                 "MONITOR_TIMING" => {
-                    finding["remediation"] = json!("Use a timeout longer than the interval and repeat validation. TMOS 17.5.1.6 warned on the tested HTTPS monitor with interval 5 and timeout 4 or 5.")
+                    finding["remediation"] = json!("Check inherited and explicit monitor settings. Set the timeout longer than the interval and validate again. Both TMOS 17.5.1.6 VEs warned on HTTP, HTTPS and TCP examples with equal or shorter timeouts.")
                 }
                 "POOL_PRIORITY_CAPACITY" => {
                     finding["remediation"] = json!("Lower min-active-members to an attainable threshold or add eligible members. Validate priority group activation under partial outage.")

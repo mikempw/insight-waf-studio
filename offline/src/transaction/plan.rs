@@ -439,7 +439,7 @@ fn http_aliases<'a>(
     result
 }
 
-fn render(base: &Db, state: &Db, keys: &[String], release: Option<[u32;4]>) -> ResultText<String> {
+pub(super) fn render(base: &Db, state: &Db, keys: &[String], release: Option<[u32;4]>) -> ResultText<String> {
     let mut commands = vec![];
     let mut length = 0;
     let queued = release == Some([17,5,1,6]) && state.values().any(checks::queue_enabled);

@@ -160,13 +160,15 @@ Use [TLS profile comparison](RC91-SNI.md) to inspect client and server defaults 
 
 See [pool limits and service recovery](RC91-LIMITS.md) to compare member, node and listener limits and test incomplete rollback scripts.
 
-Use `Studio-Offline-RC91-combined-visibility.mjs` for the [paired configuration checks](RC91-SERVICE-CHECKS.md). The multi-module source bundle has SHA-256 `ad3e774393dbe521546190687e8bacdcceab1e898d40ec8d67695cc6056abab1`. In configuration dry run, choose **Configuration merge**. Use **Build a two-module example** to check two declarations together or **Build an HTTPS service with policies** to test references on one virtual server. A missing dependency variation demonstrates the failure and a corrected draft. Both use synthetic baselines. A modeled module selection cannot provision a device.
+Use `Studio-Offline-RC91-monitor-recovery.mjs` for the [paired configuration checks](RC91-SERVICE-CHECKS.md). The multi-module source bundle has SHA-256 `f54ed86a222d59fe9198efc7c64a8009500aab97266707c4362f27f1023cff7d`. In configuration dry run, choose **Configuration merge**. Use **Build a two-module example** to check two declarations together or **Build an HTTPS service with policies** to test references on one virtual server. A missing dependency variation demonstrates the failure and a corrected draft. Both use synthetic baselines. A modeled module selection cannot provision a device.
 
 For a three-family SSLO example, preview the smaller pair only when you intend to omit provisioning. Choose **Check the two components only** and confirm to replace the lab draft. The results apply to that pair. Never use its rollback to undo provisioning.
 
 For an NTP, URL schedule or analytics setting, load an isolated excerpt with the original version header and exact previous fields. Empty and absent settings are different from explicitly recorded defaults. See [settings with an explicit prior](RC91-REVIEWS.md#settings-with-an-explicit-prior).
 
 For a held merge example, choose **Rehearse rollback offline**. Open **Synthetic inventory · Deployment blocked** when available. Check the missing module and service risk before revising the draft. A successful rehearsal on that inventory leaves the selected profile blocked.
+
+For a monitor timing warning, review the interval and inherited timeout. Verify the corrected service again. Keep creation and rollback in separate transactions. The [paired results](RC91-REVIEWS.md#monitor-timing-and-removal) explain why even a corrected service can fail when combined with its inverse.
 
 For a protocol mismatch, choose **Compare TCP and UDP**, then generate a UDP listener with a TCP profile. Use **Use TCP and verify offline** to compare the corrected version. This action changes the transport. Keep UDP if your service needs datagrams and choose compatible profiles instead.
 
@@ -183,7 +185,7 @@ For a recorded SNAT or persistence refusal, open **Compare a lab alternative** a
 Use Node.js 24. The standalone file needs no npm installation, registry access, Docker, WSL, administrative privileges or appliance credentials. Check its SHA-256 against the digest from a trusted build. Start it from a terminal.
 
 ~~~sh
-node Studio-Offline-RC91-combined-visibility.mjs
+node Studio-Offline-RC91-monitor-recovery.mjs
 ~~~
 
 Open [Studio Offline](http://127.0.0.1:8081/). Leave the terminal open. Stop it with Ctrl+C. To use another port, pass the number as the last argument. Keep the same browser profile, host and port for browser-saved drafts. The connected Studio installation is separate. Its sessions and data do not migrate automatically.
