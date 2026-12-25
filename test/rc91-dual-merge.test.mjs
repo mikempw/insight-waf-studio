@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 import {readObservation,predict,comparePart} from '../scripts/rc91-matrix.mjs';
+import {editInspector} from '../scripts/rc91-edit-replay.mjs';
+import {modeledBaseline} from '../public/merge-generator.mjs';
 import {dualCases} from './rc91-dual-cases.mjs';
 import {checkDualReceipt} from './rc91-protocol-trial.mjs';
 import {parseCorpus,prepareFull} from './ve-corpus.mjs';
@@ -24,6 +26,7 @@ test('fixed priority declarations reject substitutions and incomplete receipts',
 
 test('compare file forecasts directly to the two VE captures and check every paired alternative',async()=>{
  const record=await readObservation('dual');
+ const {inspect}=editInspector(false,'merge');
  const raw=read('rc91-dual-merge-plan.json');
  assert.equal(createHash('sha256').update(raw).digest('hex'),'3501736da09e60e2911dde98fe53ccfdff7e4358a0ad9acc7aa403e142df87f7');
  const prior=comparePart(JSON.parse(raw).results[0],record);
@@ -45,7 +48,13 @@ test('compare file forecasts directly to the two VE captures and check every pai
    const index=cases.find(c=>c.module==='dual/'+id).index;
    if(/-(minimum-three|mixed|other-pool)$/.test(id)){
     assert.equal(status,'ACCEPTED');
-    assert.equal(current.rows[p].strict[index],id.endsWith('-minimum-three')?'P':'R');
+    assert.equal(current.rows[p].strict[index],'P',id);
+    const replay=await inspect(modeledBaseline(record.profiles[p].modules),cases[index].text);
+    assert.equal(replay.rollback_gate.verified,true,id);
+    assert.equal(replay.native_verified,false,id);
+    assert.equal(replay.change_report.decision,'BLOCK',id);
+    const code=id.endsWith('-minimum-three')?'POOL_PRIORITY_CAPACITY':'POOL_ADDRESS_FAMILY';
+    assert.ok(replay.change_report.factors.some(f=>f.code===code&&f.points===80),id);
    }
    if(status==='ACCEPTED')continue;
    const [family,...kind]=id.split('-');
