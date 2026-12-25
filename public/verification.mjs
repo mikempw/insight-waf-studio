@@ -125,6 +125,7 @@ export function verification({$,work,api,secured,host,download}){
     $('vRoutingDrafts').inert=value;
     $('vWafDrafts').inert=value;
     $('vFirewallDrafts').inert=value;
+    $('vFireportsDrafts').inert=value;
     $('vAclDrafts').inert=value;
     $('vEditDrafts').inert=value;
     $('vHttpDrafts').inert=value;
@@ -713,10 +714,11 @@ export function verification({$,work,api,secured,host,download}){
           const dnswaf=proposal.includes('ltm virtual /Common/waf91_vip ')&&proposal.includes('gtm wideip a ');
           const edge=proposal.includes('ltm virtual /Common/edge91_vip ')||proposal.includes('ltm virtual /Common/orders91_vip ');
           const admin=edge&&proposal.includes('ltm pool /Common/edge91_origin ');
+          const fireports=proposal.includes('ltm virtual /Common/ports91_vip ');
           const health=proposal.includes('ltm pool /Common/health91_pool ');
           const sni=proposal.includes('ltm virtual /Common/sni91_vip ')||proposal.includes('ltm virtual /Common/tls91_vip ');
           const h2=/ltm virtual \/Common\/(?:h2lab|h2r|fplab|fpcontrol|h2mode|h2extra)_vip /.test(proposal);
-          if(access||iroute||gateway||dnswaf||edge||health||sni||h2||proposal.includes('gtm wideip a /Common/site91.example.invalid ')){
+          if(access||iroute||gateway||dnswaf||edge||health||sni||h2||fireports||proposal.includes('gtm wideip a /Common/site91.example.invalid ')){
             try{
               const ui=access?await import('./rc91-access-builder.mjs'):
                 iroute?await import('./rc91-iroutes-builder.mjs'):
@@ -724,6 +726,7 @@ export function verification({$,work,api,secured,host,download}){
                 dnswaf?await import('./rc91-dnswaf-builder.mjs'):
                 admin?await import('./rc91-availability-builder.mjs'):
                 edge?await import('./rc91-edge-builder.mjs'):
+                fireports?await import('./rc91-fireports-builder.mjs'):
                 h2?await import('./rc91-h2-builder.mjs'):
                 sni?await import('./rc91-sni-builder.mjs'):
                 health?await import('./rc91-health-builder.mjs'):await import('./rc91-sites-builder.mjs');
@@ -733,6 +736,7 @@ export function verification({$,work,api,secured,host,download}){
                 dnswaf?[ui.dnswafForInputs,ui.dnswafReview,ui.dnswafComparison]:
                 admin?[ui.adminForInputs,ui.adminReview,null]:
                 edge?[ui.edgeForInputs,ui.edgeReview,ui.edgeComparison]:
+                fireports?[ui.fireportsForInputs,ui.fireportsReview,null]:
                 h2?[ui.h2ForInputs,ui.h2Review,null]:
                 sni?[ui.sniForInputs,ui.sniReview,null]:
                 health?[ui.healthForInputs,ui.healthReview,ui.healthComparison]:
@@ -1265,6 +1269,7 @@ export function verification({$,work,api,secured,host,download}){
   attachBuilder('Iroute',async()=>(await import('./rc91-iroutes-builder.mjs')).mountIrouteBuilder,'iRule routing');
   attachBuilder('Waf',async()=>(await import('./rc91-waf-builder.mjs')).mountWafBuilder,'WAF and LTM routing');
   attachBuilder('Firewall',async()=>(await import('./rc91-firewall-builder.mjs')).mountFirewallBuilder,'firewall policy');
+  attachBuilder('Fireports',async()=>(await import('./rc91-fireports-builder.mjs')).mountFireportsBuilder,'firewall port');
   attachBuilder('Tier',async()=>(await import('./rc91-priority-builder.mjs')).mountTierBuilder,'pool availability');
   attachBuilder('Admin',async()=>(await import('./rc91-availability-builder.mjs')).mountAdminBuilder,'node and member');
   attachBuilder('Health',async()=>(await import('./rc91-health-builder.mjs')).mountHealthBuilder,'pool health');

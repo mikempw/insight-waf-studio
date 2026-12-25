@@ -92,6 +92,10 @@ async function compare(base,proposal,profile,capacity){
   examples??=corrections();
   let probe=false;
   let pair=admin??examples.get(proposal)??minimalComparison(proposal)??selectionAlternative(proposal)??tierAlternative(proposal)??routingAlternative(proposal)??wafAlternative(proposal)??firewallAlternative(proposal);
+  if(!pair&&proposal.includes('ltm virtual /Common/ports91_vip ')){
+   const {fireportsPair}=await import('./rc91-fireports-builder.mjs');
+   pair=fireportsPair(proposal);
+  }
   if(!pair&&proposal.includes('/Common/stick91_service ')){
    const [{persistenceAlternative},{persistenceForText}]=await Promise.all([
     import('./rc91-persistence-alternatives.mjs'),import('./rc91-persistence-builder.mjs')

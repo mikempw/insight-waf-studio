@@ -324,10 +324,14 @@ function accessSelection(access){
 // A staged rule is a comparison. Only an enforced action can stop the
 // modeled path. Reject contradictory diagnostics before drawing a route.
 const firewallStops=['AFM_DROP','AFM_REJECT','UNRESOLVED_FIREWALL'];
-function firewallSelection(trace){
+function firewallSelection(trace,request){
  const f=trace.firewall,detail=el('div');
  if(f.native_verified!==false||f.traffic_verified!==false||!(f.enforced||f.staged))throw Error();
  detail.className='flowFirewall';
+ if(request){
+  detail.append(el('p',request.protocol.toUpperCase()+' · Source port '+(request.source_port??'unspecified')+
+   ' → Destination port '+request.port));
+ }
  let stop=null;
  for(const key of ['enforced','staged']){
   const entry=f[key];
@@ -806,7 +810,7 @@ function path(id,title,trace,comparePersistence=false,expandSnat=false,expandHea
   const candidates=[...new Set([...trace.top_candidates,...trace.unresolved_listeners])];
   if(candidates.length)box.append(el('p','Possible listeners · '+candidates.join(', ')));
  }
- if(trace.firewall)box.append(firewallSelection(trace));
+ if(trace.firewall)box.append(firewallSelection(trace,request));
  else if(firewallStops.includes(outcome))throw Error();
  if(trace.http_stack)box.append(httpStack(trace.http_stack));
  if(trace.sni)box.append(sniSelection(trace.sni,requestName));
@@ -919,7 +923,7 @@ export async function editHealthPanel(original,base,proposal,undo,inspectFlow){
 export async function mountFlow(panel,{draft,original,current,inspectFlow,recordedRejection=false,rejectionRisk=false}){
  // Use this review's explicit generator endpoint or a byte-identical example.
  // Never infer defaults from a customer's object naming scheme.
- let sample=null,snatExample=false,edge=null,health=null,dnswaf=null,iroute=null,gateway=null;
+ let sample=null,snatExample=false,edge=null,health=null,dnswaf=null,iroute=null,gateway=null,fireports=null;
  const webPublication=draft.proposal.includes('ltm virtual /Common/waf91_vip ')&&draft.proposal.includes('gtm wideip a ');
  const site=draft.proposal.includes('/Common/site91_vip ');
  const edgeService=draft.proposal.includes('/Common/edge91_vip ')||draft.proposal.includes('/Common/orders91_vip ');
@@ -972,6 +976,10 @@ export async function mountFlow(panel,{draft,original,current,inspectFlow,record
    }else if(draft.proposal.includes('/Common/waf91_vip ')){
     const {wafForText}=await import('./rc91-waf-builder.mjs');
     sample=wafForText(draft.proposal)?.request;
+   }else if(draft.proposal.includes('/Common/ports91_vip ')){
+    const {fireportsForInputs}=await import('./rc91-fireports-builder.mjs');
+    fireports=fireportsForInputs(draft.baseline,draft.proposal,draft.profile);
+    sample=fireports?.request;
    }else if(draft.proposal.includes('/Common/fw91_')){
     const {firewallForText}=await import('./rc91-firewall-builder.mjs');
     sample=firewallForText(draft.proposal)?.request;
@@ -1003,7 +1011,7 @@ export async function mountFlow(panel,{draft,original,current,inspectFlow,record
  port.inputMode='numeric';
  for(const name of ['tcp','udp','sctp'])protocol.add(new Option(name.toUpperCase(),name));
  field(fields,'Protocol','Protocol',sample?.protocol==='udp'?'udp':'tcp',protocol);
- const sourcePort=field(optional,'SourcePort','Source port');
+ const sourcePort=field(optional,'SourcePort','Source port',sample?.source_port);
  sourcePort.inputMode='numeric';
  sourcePort.placeholder='1–65535';
  const vlan=field(optional,'Vlan','Ingress VLAN',gateway?.request.vlan);
@@ -1040,20 +1048,22 @@ export async function mountFlow(panel,{draft,original,current,inspectFlow,record
   status.textContent='Request changed. Trace again to see the new path.';
  }
  for(const field of [source,sourcePort,destination,port,protocol,vlan,sni,hostname,uri])field.oninput=clear;
- if(dnswaf||iroute||gateway){
-  const name=gateway?'Gateway':iroute?'Iroute':'Dnswaf',examples=(gateway??iroute??dnswaf).samples;
+ if(dnswaf||iroute||gateway||fireports){
+  const name=fireports?'Fireports':gateway?'Gateway':iroute?'Iroute':'Dnswaf';
+  const examples=(fireports??gateway??iroute??dnswaf).samples;
   const presets=el('div'),target=el('select'),load=el('button','Trace sample');
   presets.id='v'+name+'Probes';load.type='button';load.id='v'+name+'Probe';
   for(const row of examples)target.add(new Option(row.label,row.id));
   field(presets,name+'Target','Sample request',examples[0].id,target);
-  presets.append(el('p',gateway?'Trace sample resets the fields. Compare the same client on each ingress VLAN, then check the routes to both pool members.':
+  presets.append(el('p',fireports?'Trace sample resets the fields. Changing the destination port can select a different listener before the firewall check.':
+   gateway?'Trace sample resets the fields. Compare the same client on each ingress VLAN, then check the routes to both pool members.':
    iroute?'Trace sample replaces the request fields. Studio compares literal configuration only. No Tcl is compiled or executed.':
    'Trace sample replaces the request fields. Web samples target the local listener directly. DNS samples check only the resolver connection to each listener.'),load);
   load.onclick=()=>{
    if(button.disabled||!current())return;
    const q=examples.find(row=>row.id===target.value)?.request;
    if(!q)return;
-   sourcePort.value=sni.value='';vlan.value=q.vlan??'';
+   sourcePort.value=q.source_port??'';sni.value='';vlan.value=q.vlan??'';
    source.value=q.source;destination.value=q.destination;port.value=q.port;
    protocol.value=q.protocol;hostname.value=q.hostname;uri.value=q.uri;
    clear();button.click();
@@ -1136,7 +1146,7 @@ export async function mountFlow(panel,{draft,original,current,inspectFlow,record
      'The modeled rollback path differs from the original for this request. Review the inverse.'));
     if(f.rollback.trace?.firewall){
      const detail=el('details');
-     detail.append(el('summary','Modeled firewall rules after rollback'),firewallSelection(f.rollback.trace));
+     detail.append(el('summary','Modeled firewall rules after rollback'),firewallSelection(f.rollback.trace,f.request));
      output.append(detail);
     }
     if(f.rollback.trace?.waf){
