@@ -246,6 +246,8 @@ fn evaluate(db: &Db, v: &Obj, q: &Request) -> Decision<Value> {
         Some(Selection::Enabled(name, blocking)) => {
             let note = if ssl {
                 "Selection assumes successful TLS termination. Decryption and enforcement are unverified."
+            } else if q.port == 443 {
+                "The configured action assumes plaintext HTTP on port 443. No client TLS profile is attached. Verify where HTTPS is decrypted before relying on this policy."
             } else {
                 "This action selects the ASM policy. Enforcement and live traffic are unverified."
             };
@@ -276,7 +278,7 @@ pub(super) fn attach(db: &Db, v: &Obj, q: &Request, r: &mut Value) {
         "candidate_pool":null,"client_ssl":checks::pairs(list(v,"profiles")).any(|(n,_)|n.word=="/Common/clientssl"),
         "reason":reason,"native_verified":false,"enforcement_verified":false
     }));
-    if diagnostic["status"] != "SELECTED" {
+    if diagnostic["status"] != "SELECTED" || (q.port == 443 && diagnostic["client_ssl"] == false) {
         warn(r, diagnostic["reason"].as_str().unwrap());
     }
     r["waf"] = diagnostic;

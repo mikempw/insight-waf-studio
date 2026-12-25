@@ -648,7 +648,7 @@ pub(crate) fn check_with_attachments(
                         }
                         issue!(f, "AFM_ATTACHMENT_REVIEW", "The AFM policy is present. Verify listener attachment, rule ordering and enforcement on the target.", false)
                     } else {
-                        issue!(f, "AFM_POLICY_REFERENCE", "The referenced AFM policy is absent from this export. Include the policy or check the partition. Missing listener references returned 01070712 on TMOS 17.5.1.6.", false)
+                        issue!(f, "AFM_POLICY_REFERENCE", "The referenced AFM policy is absent from this export. Check the partition and include the required policy. Some missing attachments passed merge validation on 17.5.1.6. Confirm the effective policy on every listener.", false)
                     }
                 }
                 "security-log-profiles"

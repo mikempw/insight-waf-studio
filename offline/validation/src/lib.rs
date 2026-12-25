@@ -3,6 +3,7 @@ use serde_json::{json, Value};
 mod compatibility;
 mod deferred;
 mod dual;
+mod edge;
 mod firewall;
 mod negative;
 mod paired;
@@ -55,6 +56,7 @@ pub fn predict(base: &str, change: &str) -> Option<Value> {
           .or_else(||compatibility::property(base,change))
           .or_else(||deferred::classify(base,change))
           .or_else(||access::classify(&tx,base,change,&codes))
+          .or_else(||edge::classify(&tx,base,change,&codes))
           .or_else(||sites::classify(&tx,base,change,&codes))
           .or_else(||persistence::classify(&tx,base,change,&codes))
           .or_else(||dual::classify(&tx,base,change,&codes))
