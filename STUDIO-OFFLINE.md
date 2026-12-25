@@ -160,7 +160,7 @@ Use [TLS profile comparison](RC91-SNI.md) to inspect client and server defaults 
 
 See [pool limits and service recovery](RC91-LIMITS.md) to compare member, node and listener limits and test incomplete rollback scripts.
 
-Use `Studio-Offline-RC91-monitor-recovery.mjs` for the [paired configuration checks](RC91-SERVICE-CHECKS.md). The multi-module source bundle has SHA-256 `f54ed86a222d59fe9198efc7c64a8009500aab97266707c4362f27f1023cff7d`. In configuration dry run, choose **Configuration merge**. Use **Build a two-module example** to check two declarations together or **Build an HTTPS service with policies** to test references on one virtual server. A missing dependency variation demonstrates the failure and a corrected draft. Both use synthetic baselines. A modeled module selection cannot provision a device.
+Use `Studio-Offline-RC91-monitor-recovery.mjs` for the [paired configuration checks](RC91-SERVICE-CHECKS.md). The multi-module source bundle has SHA-256 `9c77c4a107b520f832d578e8bbef3ddf883d6246e7adca878b5cc373243644a6`. In configuration dry run, choose **Configuration merge**. Use **Build a two-module example** to check two declarations together or **Build an HTTPS service with policies** to test references on one virtual server. A missing dependency variation demonstrates the failure and a corrected draft. Both use synthetic baselines. A modeled module selection cannot provision a device.
 
 For a three-family SSLO example, preview the smaller pair only when you intend to omit provisioning. Choose **Check the two components only** and confirm to replace the lab draft. The results apply to that pair. Never use its rollback to undo provisioning.
 

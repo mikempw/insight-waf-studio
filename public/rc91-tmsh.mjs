@@ -1479,8 +1479,11 @@ export async function tmshForecast(tx,base,text,inspectPrefix){
   if(inspectPrefix===undefined&&base===labBase&&batch.length===6&&batch[3].fields?.includes(' last-hop-pool ')&&
     batch[4].kind==='ltm pool'&&batch[4].action==='delete'&&batch[5].action==='delete')return 'UNKNOWN';
   if(inspectPrefix!==undefined&&!await checkPrefixes(batch,base,text,inspectPrefix,r.decision==='NO_CHANGE'&&tx.status==='PASS'&&tmshDraft(text)))return 'UNKNOWN';
+  // A zero timeout is a separate case. Both VEs accepted the archived
+  // HTTPS service with interval 5 timeout 0. Keep its strict review.
   if(batch.every(c=>c.action==='create')&&tx.findings.some(f=>warning(f)&&f.code==='MONITOR_TIMING')&&
-     (timedService(batch)||batch.some(c=>c.kind==='ltm monitor https')&&batch.some(c=>c.kind==='ltm virtual')))
+     (timedService(batch)||batch.some(c=>c.kind==='ltm monitor https'&&/ timeout [1-9]\d*(?: |$)/.test(c.fields))&&
+       batch.some(c=>c.kind==='ltm virtual')))
    return 'WARNING_RISK';
   return 'ACCEPTANCE_POSSIBLE';
  }catch{return 'UNKNOWN'}
