@@ -211,3 +211,26 @@ test('discarded TMSH controls separate malformed final checks from overwritten i
   }
  }
 });
+
+test('application probe limits explain the missing trace without disclosing request data',async()=>{
+ const {text}=cases.find(r=>r.module==='health/custom-single');
+ for(const [fields,explanation] of [
+  ['recv "QA_HIDDEN" send "QA_QUERY"',/error response/],
+  ['recv-disable "QA_HIDDEN"',/disable or reverse/],
+  ['reverse enabled',/disable or reverse/],
+  ['destination 192.0.2.61:8443',/endpoint/],
+  ['transparent enabled',/endpoint/],
+  ['manual-resume enabled',/rejoins/],
+  ['up-interval 7',/rejoins/],
+  ['time-until-up 10',/rejoins/]
+ ]){
+  const draft=text.replace('interval 5 timeout 16 }','interval 5 timeout 16 '+fields+' }');
+  const {flow}=await inspect(draft);
+  const {health}=flow.before;
+  assert.equal(health.status,'UNRESOLVED',fields);
+  assert.equal(health.health_verified,false);
+  assert.equal(health.failover,null);
+  assert.match(health.reason,explanation);
+  assert.doesNotMatch(JSON.stringify(flow),/QA_HIDDEN|QA_QUERY/);
+ }
+});

@@ -3,6 +3,132 @@ const CLIENT: &str = "ltm profile client-ssl";
 const SERVER: &str = "ltm profile server-ssl";
 const CERT: &str = "sys file ssl-cert";
 const KEY: &str = "sys file ssl-key";
+
+// Only inspect effective scalar fields. The closest explicit value wins,
+// including an empty value. Never invent a send string, timeout or
+// destination that the supplied inventory does not declare.
+#[derive(Default)]
+struct EffectiveMonitor<'a> {
+    values: Map<&'static str, Option<&'a str>>,
+    touched: bool,
+    stock: bool,
+    ambiguous: bool,
+}
+impl<'a> EffectiveMonitor<'a> {
+    fn get(&self, key: &str) -> Option<&'a str> {
+        self.values.get(key).copied().flatten()
+    }
+    fn number(&self, key: &str) -> Option<u32> {
+        self.get(key)?.parse().ok()
+    }
+    fn resolve<'b>(
+        mut monitor: &'b Obj<'a>,
+        state: &'b Db<'a>,
+        changed: &Set<String>,
+        known: bool,
+    ) -> Self {
+        let mut effective = Self::default();
+        let mut seen = Set::new();
+        for _ in 0..=64 {
+            for key in [
+                "interval",
+                "timeout",
+                "up-interval",
+                "time-until-up",
+                "transparent",
+                "manual-resume",
+                "reverse",
+                "destination",
+                "send",
+                "recv",
+                "recv-disable",
+            ] {
+                if let Some(field) = monitor.fields.get(key) {
+                    effective.values.entry(key).or_insert_with(|| field.val());
+                }
+            }
+            if !known {
+                return effective;
+            }
+            let Some(parent) = val(monitor, "defaults-from") else {
+                effective.ambiguous = !seen.is_empty();
+                return effective;
+            };
+            if builtin(&monitor.kind, parent) {
+                effective.stock = true;
+                return effective;
+            }
+            if !absolute(parent) || parent.len() > 512 {
+                effective.ambiguous = !seen.is_empty() || parent == "none";
+                return effective;
+            }
+            let key = format!("{} {parent}", monitor.kind);
+            effective.touched |= changed.contains(&key);
+            let Some(next) = state.get(&key) else {
+                // Direct missing references are diagnosed by Scan::reference.
+                effective.ambiguous = !seen.is_empty() && !effective.touched;
+                return effective;
+            };
+            if next.repeated {
+                break;
+            }
+            if !seen.insert(key) {
+                // Changed cycles already have a DEPENDENCY_CYCLE finding.
+                effective.ambiguous = !effective.touched;
+                return effective;
+            }
+            monitor = next;
+        }
+        effective.ambiguous = true;
+        effective
+    }
+}
+
+// Limit new automatic inverse coverage to a simple literal exchange. No
+// device payload, pattern text or credential is copied into a diagnostic.
+fn simple_payload(field: &str, value: &str) -> bool {
+    if value == "none" {
+        return true;
+    }
+    let Some(inner) = value.strip_prefix('"').and_then(|s| s.strip_suffix('"')) else {
+        return false;
+    };
+    if inner.len() > 256 {
+        return false;
+    }
+    if field != "send" {
+        return inner
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b" _-".contains(&b));
+    }
+    let mut bytes = inner.bytes();
+    while let Some(b) = bytes.next() {
+        if b == b'\\' {
+            if !matches!(bytes.next(), Some(b'r' | b'n')) {
+                return false;
+            }
+        } else if !b.is_ascii_alphanumeric() && !b"-_/ .:".contains(&b) {
+            return false;
+        }
+    }
+    true
+}
+fn destination(value: &str) -> Option<bool> {
+    let (host, port) = value.split_once(':')?;
+    if port != "*" && (!port.bytes().all(|b| b.is_ascii_digit()) || port.parse::<u16>().ok()? == 0)
+    {
+        return None;
+    }
+    if host == "*" {
+        return Some(false);
+    }
+    let ip = host.parse::<std::net::Ipv4Addr>().ok()?;
+    if ip.is_unspecified() || ip.is_broadcast() || ip.is_multicast() || port == "*" {
+        return None;
+    }
+    Some(true)
+}
+
 fn expiry(o: &Obj, now: u64) -> Option<(&'static str, &'static str)> {
     let until = val(o, "expiration-date")?.parse::<u64>().ok()?;
     if now == 0 || until == 0 {
@@ -361,6 +487,25 @@ impl Scan<'_, '_> {
     }
     pub(super) fn monitor(&mut self, i: &Item) {
         let o = i.o;
+        let known = self.release == Some([17, 5, 1, 6]);
+        let settings = EffectiveMonitor::resolve(o, self.state, self.changed, known);
+        // A changed parent affects retained children. A newly attached pool
+        // also needs its pre-existing checks evaluated in their own context.
+        let i =
+            &Item {
+                key: i.key,
+                o,
+                active: i.active
+                    || settings.touched
+                    || (known
+                        && self.out.edges.get(i.key).is_some_and(|users| {
+                            users.iter().any(|key| self.changed.contains(key))
+                        })),
+            };
+        if settings.ambiguous {
+            self.note(i, "defaults-from", "MONITOR_PARENT",
+                "Check for missing parent settings, duplicate fields, cycles or more than 64 monitor parents.", false);
+        }
         self.supported(
             i,
             &[
@@ -403,6 +548,15 @@ impl Scan<'_, '_> {
                         "Invalid unsigned monitor value or DSCP outside 0 through 63.",
                         true,
                     )
+                } else if known && val(o, n).is_some_and(|s| !s.bytes().all(|b| b.is_ascii_digit()))
+                {
+                    self.note(
+                        i,
+                        n,
+                        "MONITOR_NUMBER",
+                        "Use unsigned decimal digits for this monitor setting.",
+                        false,
+                    );
                 } else if x == Some(0) && matches!(n, "interval" | "timeout") {
                     self.note(
                         i,
@@ -414,12 +568,9 @@ impl Scan<'_, '_> {
                 }
             }
         }
-        let interval = val(o, "interval").and_then(|v| v.parse::<u32>().ok());
-        let timeout = val(o, "timeout").and_then(|v| v.parse::<u32>().ok());
-        if let (Some(a), Some(b)) = (
-            interval,
-            val(o, "up-interval").and_then(|n| n.parse::<u32>().ok()),
-        ) {
+        let interval = settings.number("interval");
+        let timeout = settings.number("timeout");
+        if let (Some(a), Some(b)) = (interval, settings.number("up-interval")) {
             if a > 0 && b > 0 && a.max(b) % a.min(b) != 0 {
                 self.note(i,"up-interval","MONITOR_CADENCE","Consider making the longer interval a multiple of the shorter interval for even distribution.",false);
             }
@@ -433,7 +584,27 @@ impl Scan<'_, '_> {
                 false,
             )
         }
-        if let Some(d) = val(o, "destination") {
+        if known {
+            let target = settings.get("destination");
+            if let Some(raw) = target.filter(|d| destination(d).is_none()) {
+                let overflow = raw.split_once(':').is_some_and(|(host, port)| {
+                    (host == "*" || host.parse::<std::net::Ipv4Addr>().is_ok())
+                        && !port.is_empty()
+                        && port.bytes().all(|b| b.is_ascii_digit())
+                        && port.parse::<u16>().is_err()
+                });
+                self.note(i,"destination","MONITOR_DESTINATION",
+                    "Use *:*, *:port or a literal IPv4 destination with a service port from 1 to 65535. Check other forms on the target.",overflow);
+            }
+            if settings.get("transparent") == Some("enabled")
+                && settings.stock
+                && target.and_then(destination) != Some(true)
+            {
+                self.note(i,"transparent","MONITOR_TRANSPARENT",
+                    "Use a fixed destination for a transparent check. Both lab VEs rejected transparent mode without a fixed destination (01070817).",
+                    target.is_none());
+            }
+        } else if let Some(d) = val(o, "destination") {
             let sep = if d.matches(':').count() > 1 { '.' } else { ':' };
             let valid = d.rsplit_once(sep).is_some_and(|(h, p)| {
                 (p == "*" || p.parse::<u16>().is_ok())
@@ -459,7 +630,49 @@ impl Scan<'_, '_> {
                 self.note(i, n, "MONITOR_SETTING", "Malformed monitor setting.", false)
             }
         }
-        if o.kind != "ltm monitor tcp" {
+        if known {
+            for field in ["send", "recv", "recv-disable"] {
+                if settings
+                    .get(field)
+                    .is_some_and(|v| !simple_payload(field, v))
+                {
+                    self.note(i, field, "MONITOR_PAYLOAD",
+                        "Only bounded literal monitor exchanges are modeled. Check this request or response pattern separately.", false);
+                }
+            }
+        }
+        if known && settings.stock {
+            let reverse = settings.get("reverse") == Some("enabled");
+            let disabled = present(settings.get("recv-disable"));
+            if reverse && disabled {
+                self.note(i,"recv-disable","MONITOR_REVERSE",
+                    "Clear the disabled response pattern or turn off reverse mode. Check inherited settings too (010712f7).",true);
+            }
+            if reverse && settings.number("time-until-up").is_some_and(|v| v > 0) {
+                self.note(i,"time-until-up","MONITOR_REVERSE_DELAY",
+                    "Remove the recovery delay or turn off reverse mode. Both VEs rejected this combination (010712e8).",true);
+            }
+            if !present(settings.get("recv")) && (reverse || disabled) {
+                let reason = if reverse {
+                    "Supply a receive pattern before reversing this check (01070367)."
+                } else {
+                    "Supply a receive pattern or clear the disabled response pattern (010712f8)."
+                };
+                self.note(i, "recv", "MONITOR_RECV", reason, true);
+            }
+            // Omitting send was accepted with a receive pattern. An explicit
+            // empty request is a different setting and remains unqualified.
+            if reverse && settings.get("send").is_some() && !present(settings.get("send")) {
+                self.note(
+                    i,
+                    "send",
+                    "MONITOR_SEND",
+                    "Verify the explicitly empty request before using reverse mode.",
+                    false,
+                );
+            }
+        } else if o.kind != "ltm monitor tcp" && (!known || !o.fields.contains_key("defaults-from"))
+        {
             let reverse = val(o, "reverse") == Some("enabled");
             let disabled = present(val(o, "recv-disable"));
             if reverse && disabled {

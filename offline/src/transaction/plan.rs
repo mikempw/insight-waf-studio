@@ -333,10 +333,22 @@ fn removable_monitor<'a>(
     for _ in 0..=64 {
         if obj.repeated
             || checks::stock("ltm monitor", &obj.name)
-            || !obj
-                .fields
-                .keys()
-                .all(|k| matches!(*k, "defaults-from" | "interval" | "timeout"))
+            || !obj.fields.keys().all(|k| {
+                matches!(*k, "defaults-from" | "interval" | "timeout")
+                    || known
+                        && matches!(
+                            *k,
+                            "up-interval"
+                                | "time-until-up"
+                                | "send"
+                                | "recv"
+                                | "recv-disable"
+                                | "destination"
+                                | "transparent"
+                                | "manual-resume"
+                                | "reverse"
+                        )
+            })
         {
             return false;
         }

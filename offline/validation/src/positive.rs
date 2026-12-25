@@ -72,6 +72,85 @@ pub(crate) fn monitor_alias(tx: &Value, base: &str, change: &str, codes: &[&str]
     Some(advice("MONITOR_SHORT", "Use full /Common/ monitor names and recheck the proposal. A repeated reference is not an independent health check."))
 }
 
+// An uneven schedule can still be accepted. Isolate this one review with
+// a separate, aligned schedule. Keep the submitted timing and rollback held.
+pub(crate) fn monitor_cadence(
+    tx: &Value,
+    base: &str,
+    change: &str,
+    codes: &[&str],
+) -> Option<Value> {
+    if codes != ["MONITOR_CADENCE", "ROLLBACK_REQUIRED"]
+        || base.len() > 1024
+        || !crate::paired::lab(base)
+        || change.len() > 4096
+        || !change.is_ascii()
+        || change.contains(['"', '\'', '#', ';', '\\'])
+    {
+        return None;
+    }
+    let changes = tx["changes"].as_array()?;
+    if changes.len() > 7 || changes.iter().any(|c| c["action"] != "create") {
+        return None;
+    }
+    let objects: BTreeSet<_> = changes
+        .iter()
+        .map(|c| c["object"].as_str())
+        .collect::<Option<_>>()?;
+    let mut lines = change.lines();
+    let top = lines.next()?.split_ascii_whitespace().collect::<Vec<_>>();
+    let ["ltm", "monitor", kind @ ("http" | "https" | "tcp"), name, "{", "defaults-from", builtin, "interval", interval, "timeout", timeout, rest @ ..] =
+        top.as_slice()
+    else {
+        return None;
+    };
+    if !crate::routing::common(name) || builtin.strip_prefix("/Common/")? != *kind {
+        return None;
+    }
+    let (probe, up) = match rest {
+        ["up-interval", up, "}"] => (*name, *up),
+        ["}"] => {
+            let child = lines.next()?.split_ascii_whitespace().collect::<Vec<_>>();
+            let ["ltm", "monitor", ty, child, "{", "defaults-from", parent, "up-interval", up, "}"] =
+                child.as_slice()
+            else {
+                return None;
+            };
+            if ty != kind || name != parent || child == name || !crate::routing::common(child) {
+                return None;
+            }
+            (*child, *up)
+        }
+        _ => return None,
+    };
+    let number = |s: &str| {
+        let n = s.parse::<u32>().ok()?;
+        (n > 0 && n.to_string() == s).then_some(n)
+    };
+    let (normal, healthy) = (number(interval)?, number(up)?);
+    if number(timeout)? <= normal || normal.max(healthy) % normal.min(healthy) == 0 {
+        return None;
+    }
+    for line in lines {
+        if !(line.starts_with("ltm node /Common/")
+            || line.starts_with("ltm virtual /Common/")
+            || (line.starts_with("ltm pool /Common/")
+                && line.ends_with(&format!(" monitor {probe} }}"))))
+        {
+            return None;
+        }
+    }
+    let sample = replace_once(
+        change,
+        &format!(" up-interval {up} "),
+        &format!(" up-interval {interval} "),
+    )?;
+    strict_example(base, &sample, &objects).then(|| advice(
+        "MONITOR_CADENCE",
+        "Only a separate model with aligned intervals passed. Review the original schedule, probe load and failure detection before use.",
+    ))
+}
+
 pub(crate) fn strict_example(base: &str, example: &str, objects: &BTreeSet<&str>) -> bool {
     let check = bigip_offline::verify_config("merge", base, example, "", VERSION, 0, None, true);
     let undo = &check["generated_rollback"];
