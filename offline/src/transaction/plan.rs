@@ -372,11 +372,64 @@ fn removable_monitor<'a>(
     false
 }
 
+// New HTTP aliases are removable only when attached to a changed virtual.
+// Accept one optional new intermediate alias. Keep all pre-existing profiles,
+// edited fields, built-in names and non-literal chains outside this rule.
+fn http_aliases<'a>(
+    base: &Db,
+    state: &'a Db,
+    keys: &[String],
+    release: Option<[u32; 4]>,
+) -> Set<&'a str> {
+    let mut result = Set::new();
+    if release != Some([17, 5, 1, 6]) || !keys.iter().any(|k| k.starts_with("ltm profile http ")) {
+        return result;
+    }
+    let alias = |name: &str| {
+        if name.len() > 512 {
+            return None;
+        }
+        let (key, profile) = state.get_key_value(&format!("ltm profile http {name}"))?;
+        if base.contains_key(key)
+            || !crate::asm_recovery::declaration(profile, release)
+            || profile.fields.len() != 1
+            || checks::stock("ltm profile", name)
+            || matches!(name, "/Common/httprouter" | "/Common/fasthttp" | "/Common/dns")
+            || [
+                "ltm profile tcp", "ltm profile http2", "ltm profile client-ssl",
+                "ltm profile server-ssl", "apm profile access",
+            ].iter().any(|kind| state.contains_key(&format!("{kind} {name}")))
+        {
+            return None;
+        }
+        Some((key.as_str(), profile.fields.get("defaults-from")?.val()?))
+    };
+    for key in keys {
+        let Some(listener) = state.get(key).filter(|o| o.kind == "ltm virtual") else {
+            continue;
+        };
+        let Some(list) = listener.fields.get("profiles").and_then(Field::list) else {
+            continue;
+        };
+        for (entry, _) in checks::pairs(list) {
+            let Some((child, parent)) = alias(entry.word) else {continue};
+            if parent == "/Common/http" {
+                result.insert(child);
+            } else if let Some((intermediate, "/Common/http")) = alias(parent) {
+                result.insert(child);
+                result.insert(intermediate);
+            }
+        }
+    }
+    result
+}
+
 fn render(base: &Db, state: &Db, keys: &[String], release: Option<[u32;4]>) -> ResultText<String> {
     let mut commands = vec![];
     let mut length = 0;
     let queued = release == Some([17,5,1,6]) && state.values().any(checks::queue_enabled);
     let sni = crate::sni::removable(base,state,keys,release);
+    let aliases = http_aliases(base,state,keys,release);
     for key in keys {
         let old = base.get(key);
         let new = state.get(key);
@@ -443,6 +496,7 @@ fn render(base: &Db, state: &Db, keys: &[String], release: Option<[u32;4]>) -> R
                 && obj.fields.get("allow-service").and_then(Field::val)==Some("none")
                 && obj.fields.keys().all(|k|matches!(*k,"address"|"vlan"|"allow-service"))=>1,
             "net vlan"=>0,"ltm node"=>1,"ltm pool"=>2,"ltm virtual"=>3,
+            "ltm profile http" if old.is_none() && aliases.contains(key.as_str())=>1,
             "ltm profile http" if old.is_none() && crate::asm_recovery::declaration(obj,release)
                 && obj.name != "/Common/http"
                 && obj.fields.len()==2
@@ -521,7 +575,7 @@ fn render(base: &Db, state: &Db, keys: &[String], release: Option<[u32;4]>) -> R
         // In the pool tier, remove newly created policies before their pools.
         let depth = if action == "delete" && matches!(obj.kind.as_str(),
             "ltm persistence cookie" | "ltm persistence source-addr" |
-            "ltm profile client-ssl" | "ltm profile server-ssl" |
+            "ltm profile client-ssl" | "ltm profile server-ssl" | "ltm profile http" |
             "ltm monitor http" | "ltm monitor https" | "ltm monitor tcp") {
             inheritance_depth(obj, state, base)?
         } else { 0 };

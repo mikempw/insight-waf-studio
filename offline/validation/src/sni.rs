@@ -1,4 +1,4 @@
-//! Forward-only advisories for isolated SSL services on the paired lab baseline.
+//! Forward-only advisories for isolated HTTP and SSL services on the paired lab baseline.
 //! No certificate, TLS negotiation, policy enforcement or recovery is inferred.
 use crate::{paired, positive, routing::common};
 use serde_json::{json, Value};
@@ -34,6 +34,104 @@ fn backend<'a>(node: &str, pool: &'a str) -> Option<&'a str> {
         return None;
     }
     Some(pool)
+}
+
+fn http_service(head: &str, pool: &str) -> Option<()> {
+    let ["ltm", "virtual", vs, "{", "destination", endpoint, "ip-protocol", "tcp", "pool", target] =
+        head.split_ascii_whitespace().collect::<Vec<_>>()[..]
+    else {
+        return None;
+    };
+    endpoint
+        .strip_prefix("/Common/")?
+        .strip_suffix(":443")?
+        .parse::<std::net::Ipv4Addr>()
+        .ok()?;
+    (common(vs) && target == pool).then_some(())
+}
+
+// The stock FastL4 + HTTP pair was accepted without SSL, unlike the tested
+// TLS combinations. Do not infer that L7 processing will be available.
+fn clear_fast(change: &str, base: &str, objects: &BTreeSet<&str>) -> Option<Value> {
+    let lines = change.lines().collect::<Vec<_>>();
+    let [node, pool, vip] = lines.as_slice() else {
+        return None;
+    };
+    let service = backend(node, pool)?;
+    let head = vip.strip_suffix(
+        " profiles { /Common/fastL4 { } /Common/http { context all } } source-address-translation { type automap } }"
+    )?;
+    http_service(head, service)?;
+    let isolated = change.replace(" profiles { /Common/fastL4 ", " profiles { /Common/tcp ");
+    positive::strict_example(base,&isolated,objects).then(||json!({
+        "prediction":"ACCEPTANCE_POSSIBLE","code":"FASTL4_HTTP",
+        "action":"FastL4 with the HTTP profile can pass a configuration check without establishing HTTP processing. Only a separate TCP comparison passed strict replay. Check the required proxy behavior."
+    }))
+}
+
+// Isolate a version-specific gateway warning or a datagram TLS attachment.
+// In either case the original proposal and its inverse remain on review.
+fn gateway(change: &str, base: &str, objects: &BTreeSet<&str>, udp: bool) -> Option<Value> {
+    let lines = change.lines().collect::<Vec<_>>();
+    let [node, pool, tls, vip] = lines.as_slice() else {
+        return None;
+    };
+    let service = backend(node, pool)?;
+    let ["ltm", "profile", "client-ssl", name, "{", "defaults-from", "/Common/clientssl", "renegotiation", "disabled", "}"] =
+        tls.split_ascii_whitespace().collect::<Vec<_>>()[..]
+    else {
+        return None;
+    };
+    if !common(name) {
+        return None;
+    }
+    let (head, tail) = vip.split_once(" profiles { ")?;
+    if udp {
+        if !head.contains(" ip-protocol udp ") {
+            return None;
+        }
+        http_service(
+            &head.replace(" ip-protocol udp ", " ip-protocol tcp "),
+            service,
+        )?;
+        let rest = tail.strip_prefix("/Common/udp { } ")?;
+        let ssl = rest
+            .strip_prefix("/Common/oneconnect { context all } ")
+            .unwrap_or(rest);
+        if ssl!=format!("{name} {{ context clientside }} /Common/serverssl {{ context serverside }} }} source-address-translation {{ type automap }} }}"){return None;}
+        let isolated = change
+            .replace(" ip-protocol udp ", " ip-protocol tcp ")
+            .replace(
+                " profiles { /Common/udp { } ",
+                " profiles { /Common/tcp { } ",
+            );
+        return positive::strict_example(base,&isolated,objects).then(||json!({
+            "prediction":"ACCEPTANCE_POSSIBLE","code":"UDP_SERVERSSL_REVIEW",
+            "action":"The two-sided SSL declaration can parse on UDP. Only the TCP comparison passed strict replay. Verify the intended datagram protocol and backend behavior separately."
+        }));
+    }
+    http_service(head, service)?;
+    let router = tail.strip_prefix("/Common/httprouter { context all } ");
+    let h2 = router
+        .unwrap_or(tail)
+        .strip_prefix("/Common/tcp { } /Common/http { context all } /Common/http2 { ")?;
+    let (context, client) = h2.split_once("} ")?;
+    let server = client
+        .strip_prefix(&format!("{name} {{ context clientside }}"))?
+        .strip_suffix(
+            " } serverssl-use-sni enabled source-address-translation { type automap } }",
+        )?;
+    if !matches!(server, "" | " /Common/serverssl { context serverside }")
+        || !(context == "context clientside "
+            || (router.is_none() && !server.is_empty() && matches!(context, "context all " | "")))
+    {
+        return None;
+    }
+    let isolated = change.replace(" serverssl-use-sni enabled ", " ");
+    positive::strict_example(base,&isolated,objects).then(||json!({
+        "prediction":"ACCEPTANCE_POSSIBLE","code":"VERSION_SNI_GATEWAY",
+        "action":"Only a comparison without server-side SNI selection passed strict replay. Verify the target build and test upstream TLS with the intended server names."
+    }))
 }
 
 // A detached profile has no effect on the declared service. Replay the
@@ -343,7 +441,8 @@ fn stack(change: &str, base: &str, objects: &BTreeSet<&str>, codes: &[&str]) -> 
 pub(super) fn classify(tx: &Value, base: &str, change: &str, codes: &[&str]) -> Option<Value> {
     if change.len() > 4096
         || base.len() > 1024
-        || !(change.contains("ltm profile server-ssl ")
+        || !(codes == ["FASTL4_CONFLICT", "ROLLBACK_REQUIRED"]
+            || change.contains("ltm profile server-ssl ")
             || change.contains("ltm profile client-ssl "))
         || !paired::lab(base)
         || !change
@@ -372,8 +471,25 @@ pub(super) fn classify(tx: &Value, base: &str, change: &str, codes: &[&str]) -> 
     if change.contains('*') {
         return None;
     }
+    if codes == ["FASTL4_CONFLICT", "ROLLBACK_REQUIRED"] {
+        return clear_fast(change, base, &objects);
+    }
     if codes == ["SNI_DETACHED", "ROLLBACK_REQUIRED"] {
         return detached(change, base, &objects);
+    }
+    if codes == ["VERSION_SNI_GATEWAY", "ROLLBACK_REQUIRED"] {
+        return gateway(change, base, &objects, false);
+    }
+    if matches!(
+        codes,
+        ["UDP_SERVERSSL_REVIEW", "ROLLBACK_REQUIRED"]
+            | [
+                "UDP_SERVERSSL_REVIEW",
+                "HTTP_TRANSPORT_REVIEW",
+                "ROLLBACK_REQUIRED"
+            ]
+    ) {
+        return gateway(change, base, &objects, true);
     }
     stack(change, base, &objects, codes)
 }

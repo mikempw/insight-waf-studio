@@ -483,6 +483,55 @@ function snatSelection(trace,expand,rollback=false){
 function hasSnat(trace){
  return Boolean(trace?.virtual&&trace.snat&&(servicePaths.has(trace.outcome)||trace.outcome==='FORWARD'));
 }
+function httpStack(stack){
+ const invalid=()=>{throw Error('Invalid HTTP profile trace')};
+ const complete=stack.status==='CONFIGURED';
+ if(!complete&&stack.status!=='UNRESOLVED'||stack.native_verified!==false||
+    stack.traffic_verified!==false||stack.tls_verified!==false||
+    ![true,null].includes(stack.http_mrf_routing)||
+    !['enabled','disabled',null].includes(stack.client_renegotiation)||
+    typeof stack.reason!=='string'||!stack.reason||stack.reason.length>1024)invalid();
+ const detail=el('details');
+ detail.className='flowHttpStack';
+ detail.open=true;
+ detail.append(el('summary','HTTP and transport profiles'),
+  el('p',complete?'Configured profile attachments':'Review profile attachments'));
+ const stock={transport:['tcp','udp','fastL4'],http2:['http2'],oneconnect:['oneconnect'],router:['httprouter']};
+ for(const side of ['client','server']){
+  const row=stack[side];
+  if(!row||typeof row!=='object'||Array.isArray(row)||
+     complete&&row.transport!=='/Common/tcp')invalid();
+  const description=[];
+  for(const [name,label] of [['transport','Transport'],['http','HTTP'],['http2','HTTP/2'],['router','Router'],['oneconnect','OneConnect'],['ssl','TLS']]){
+   const value=row[name];
+   if(value===null)continue;
+   if(typeof value!=='string'||value.length>512||!value.startsWith('/')||
+      stock[name]&&!stock[name].some(p=>value==='/Common/'+p))invalid();
+   description.push(label+' · '+value);
+  }
+  detail.append(el('strong',side==='client'?'Client connection':'Server connection'));
+  if(!description.length)detail.append(el('p','No confirmed assignments'));
+  else{
+   const list=el('ul');
+   list.className='flowRules';
+   for(const line of description)list.append(el('li',line));
+   detail.append(list);
+  }
+ }
+ const {client,server}=stack;
+ if(stack.client_renegotiation!==null&&!client.ssl||
+    complete&&(client.http!==server.http||client.oneconnect!==server.oneconnect||
+     server.http2&&!client.http2||
+     client.http2&&(!client.ssl||!client.http||stack.client_renegotiation!=='disabled')))invalid();
+ if(stack.client.ssl)detail.append(el('p','Client TLS renegotiation · '+(stack.client_renegotiation??'unspecified')));
+ const mrf=stack.http_mrf_routing;
+ if(mrf===true&&(!stack.client.router||!stack.server.router)||
+    complete&&Boolean(stack.client.router&&stack.server.router)!==(mrf===true))invalid();
+ detail.append(el('p','HTTP message routing · '+(mrf?'router on both sides':'unconfirmed')),
+  el('p',stack.reason),el('p','No protocol negotiation or traffic was tested.'));
+ return detail;
+}
+
 // Display only configured names. SNI is independent of the HTTP host, and
 // even an exact literal match does not prove which certificate TMM will send.
 function sniSelection(sni,requestName){
@@ -558,6 +607,7 @@ function path(id,title,trace,comparePersistence=false,expandSnat=false,expandHea
  }
  if(trace.firewall)box.append(firewallSelection(trace));
  else if(firewallStops.includes(outcome))throw Error();
+ if(trace.http_stack)box.append(httpStack(trace.http_stack));
  if(trace.sni)box.append(sniSelection(trace.sni,requestName));
  if(trace.dns)box.append(dnsSelection(trace));
  if(trace.policy)policyRules(box,trace);
@@ -571,7 +621,7 @@ function path(id,title,trace,comparePersistence=false,expandSnat=false,expandHea
  if(trace.limits)box.append(connectionLimits(trace.limits,expandHealth));
  for(const warning of trace.warnings){
   if(trace.health?.reason===warning||trace.limits?.reason===warning)continue;
-  if(trace.dns?.reason===warning||trace.sni?.reason===warning)continue;
+  if(trace.dns?.reason===warning||trace.sni?.reason===warning||trace.http_stack?.reason===warning)continue;
   if(trace.priority?.status==='UNKNOWN'&&trace.priority.reason===warning)continue;
   if(trace.waf?.status==='UNRESOLVED'&&trace.waf.reason===warning)continue;
   if(['EMPTY','UNRESOLVED'].includes(trace.access?.status)&&trace.access.reason===warning)continue;
@@ -637,6 +687,9 @@ export async function mountFlow(panel,{draft,original,current,inspectFlow,record
    }else if(site){
     const {sitesForInputs}=await import('./rc91-sites-builder.mjs');
     sample=sitesForInputs(draft.baseline,draft.proposal,draft.profile)?.request;
+   }else if(draft.proposal.includes('/Common/h2lab_vip ')||draft.proposal.includes('/Common/h2r_vip ')){
+    const {h2ForInputs}=await import('./rc91-h2-builder.mjs');
+    sample=h2ForInputs(draft.baseline,draft.proposal,draft.profile)?.request;
    }else if(draft.proposal.includes('/Common/sni91_vip ')||draft.proposal.includes('/Common/tls91_vip ')){
     const {sniForInputs}=await import('./rc91-sni-builder.mjs');
     sample=sniForInputs(draft.baseline,draft.proposal,draft.profile)?.request;

@@ -184,6 +184,13 @@ fn literal_profile(obj: &Obj) -> bool {
             ("defaults-from", Some(name)) => checks::absolute(name),
             ("server-name", Some(value)) => name_supported(value),
             ("sni-default" | "sni-require", Some("true" | "false")) => true,
+            // The root can be the same dedicated HTTP/2 profile supported
+            // for standalone deletion. This never recreates or edits SSL.
+            ("renegotiation", Some("disabled")) => {
+                obj.kind == CLIENT
+                    && obj.fields.len() == 2
+                    && obj.fields.get("defaults-from").and_then(Field::val) == stock(CLIENT)
+            }
             _ => false,
         })
 }

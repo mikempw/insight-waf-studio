@@ -34,3 +34,30 @@ export function h2extraExamples(){
  }
  return Object.freeze(rows);
 }
+
+export function h2extraPair(text){
+ const rows=h2extraExamples(),row=rows.find(r=>r.text===text);
+ if(!row)return null;
+ const {group,id}=row,key=id.slice(group.length+1),bridge=group==='bridge';
+ const alternative=(why,name)=>[why,rows.find(r=>r.id===group+'-'+name).text];
+ if(key.startsWith('chain-')){
+  if(bridge||key.startsWith('chain-http-'))return null;
+  return alternative('Keep the inherited HTTP profile and remove HTTP/2 on this listener without client TLS.',key.replace('standard','http'));
+ }
+ if(key.startsWith('reuse-'))return alternative('Apply OneConnect on both sides of the TCP service.','tcp-reuse');
+ if(['udp-reuse','fastL4-reuse'].includes(key)){
+  if(bridge&&key==='udp-reuse')return null;
+  return alternative('Compare connection reuse with a standard TCP transport. This changes the transport of the service.','tcp-reuse');
+ }
+ if(bridge&&key==='fastL4')return alternative('Use standard TCP for the two TLS profiles.','tcp');
+ if(key.startsWith('sni-')){
+  if(bridge&&key!=='sni-server')return null;
+  return bridge?alternative('Extend HTTP/2 to the client side too. Check the upstream SNI behavior separately.','sni-both'):
+   alternative('Use HTTP without HTTP/2 or upstream SNI when the listener has no TLS profiles.','http');
+ }
+ if(key==='standard'&&!bridge||/-(h2|both)$/.test(key)){
+  return bridge?alternative('Use TCP and HTTP on both sides with HTTP/2 on the client. Check the changed transport.','standard'):
+   alternative('Compare with HTTP over TCP without HTTP/2. This service lacks a client TLS profile.','http');
+ }
+ return null;
+}

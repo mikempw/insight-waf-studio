@@ -28,6 +28,8 @@ import {boundMergeRecovery} from '../public/rollback-evidence.mjs';
 const sha=s=>createHash('sha256').update(s).digest('hex');
 const read=name=>readFileSync(new URL(name,import.meta.url),'utf8').replaceAll('\r\n','\n');
 const expectations={
+ h2extra:{before:[24,46,46],counts:{ACCEPTED:38,MCPD_REJECTED:54},replays:[38,162],
+  cases:h2extraCases,missing:8,pin:'be565d66ca7825dbad27ae7c807c971984610687e7d339c0b9944c22455ce703'},
  h2router:{before:[16,20,4],counts:{MCPD_REJECTED:88,ACCEPTED:40},replays:[40,160],
   cases:h2routerCases,missing:8,pin:'32fb26d155431466872f3ae8c4153f390c0b46a0c545c92383df1fe5c27f579a'},
  h2mode:{before:[40,34,32],counts:{ACCEPTED:30,MCPD_REJECTED:50,SYNTAX_REJECTED:48},replays:[30,106],
@@ -224,4 +226,12 @@ test('a complete modeled inverse leaves every accepted TLS review blocked',async
  assert.deepEqual(audit.counts,{STRUCTURAL_ONLY:40});
  assert.equal(audit.structural,40);
  assert.equal(audit.deploymentEnabled,false);
+});
+
+test('HTTP profile reviews retain their original holds after a complete modeled inverse',async()=>{
+ const {rehearsalAudit}=await import('../scripts/rc91-rehearsal-audit.mjs');
+ const result=await rehearsalAudit(process.env.STUDIO_MONITOR_CLI==='1',['h2','h2mode','h2router','h2extra']);
+ assert.deepEqual(result.counts,{STRUCTURAL_ONLY:18});
+ assert.equal(result.structural,result.total);
+ assert.equal(result.deploymentEnabled,false);
 });

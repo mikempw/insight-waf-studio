@@ -17,7 +17,7 @@ export async function inspect(base,change,rollback){
  assert.equal(tx.change_report.sha256.proposal,hash(change));
  assert.equal(tx.change_report.sha256.baseline,hash(base));
  if(rollback)assert.equal(tx.change_report.sha256.rollback,hash(rollback));
- if(process.env.STUDIO_LIMITS_CLI==='1'||process.env.STUDIO_SNI_CLI==='1'){
+ if(process.env.STUDIO_GATEWAY_CLI==='1'||process.env.STUDIO_LIMITS_CLI==='1'||process.env.STUDIO_SNI_CLI==='1'){
   const r=spawnSync('offline/bin/linux-x86_64/bigip-offline',['review','-'],{env:{},timeout:10000,
    input:JSON.stringify({operation:'verify',mode:'transaction',base,change,rollback,target,strict:true})});
   assert.equal(r.status,{PASS:0,REVIEW:2,FAIL:1}[tx.status]);

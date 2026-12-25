@@ -770,6 +770,11 @@ pub(crate) fn check_with_attachments(
                     }
                 },
                 "source" | "mask" if virtual_ && f.val().is_some() => {}
+                "http-mrf-routing" if virtual_ && release == Some([17, 5, 1, 6]) => {
+                    issue!(f, "HTTP_MRF_ROUTING",
+                        "The lab parsers rejected http-mrf-routing as a virtual-server field. Remove this field and verify the intended HTTP routing profiles separately.",
+                        true)
+                }
                 "serverssl-use-sni" if virtual_ && matches!(v, "enabled" | "disabled") => {}
                 "ip-protocol" if virtual_ && matches!(v, "tcp" | "udp" | "any" | "sctp") => {}
                 "fw-enforced-policy" | "fw-staged-policy"
@@ -1183,6 +1188,9 @@ pub(crate) fn check_with_attachments(
                 // fallback support or resurrect a dependency removed in this plan.
                 let observed = release == Some([17, 5, 1, 6]) && virtual_ && !gone
                     && match (key, kind, name) {
+                        // Attachment context and compatible profile pairs
+                        // are validated on the assembled virtual server.
+                        ("profiles", "ltm profile", "/Common/httprouter") => true,
                         ("profiles", "ltm profile", "/Common/dns")
                             if matches!(val(o,"ip-protocol"), Some("udp" | "tcp")) => {
                                 if !crate::dns::listener_supported(o, release) {

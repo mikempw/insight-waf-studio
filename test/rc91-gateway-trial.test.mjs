@@ -1,9 +1,12 @@
+import {isInspection} from './rc57-authority.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {gatewayScript,transitionScript} from './rc91-protocol-trial.mjs';
 import {gatewayVectors} from './rc91-gateway-vectors.mjs';
 
 test('HTTP/2 cleanup stays in the same fixed validation-only batch',()=>{
+ assert.equal(isInspection('gateway91'),true);
+ assert.equal(isInspection('gateway91-commit'),false);
  const script=gatewayScript(),rows=gatewayVectors();
  assert.throws(()=>gatewayScript('extra'));
  assert.throws(()=>gatewayVectors('extra'));

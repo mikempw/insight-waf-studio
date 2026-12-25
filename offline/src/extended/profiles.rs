@@ -16,6 +16,9 @@ struct Effective {
     origin: [Option<String>; 4],
     name: Option<String>,
     uncertain_sni: bool,
+    // First explicit value wins, including an inherited override.
+    renegotiation: Option<bool>,
+    client_default: bool,
     unknown: bool,
     touched: bool,
     inherited_cipher_conflict: bool,
@@ -34,8 +37,12 @@ fn resolve(state: &Db, kind: &str, name: &str, affected: &Set<String>) -> Effect
         }
         let Some(p) = state.get(&key) else {
             e.unknown = !builtin(kind, n);
+            e.client_default = kind == CLIENT && n == "/Common/clientssl";
             break;
         };
+        if kind == CLIENT && e.renegotiation.is_none() && p.fields.contains_key("renegotiation") {
+            e.renegotiation = Some(val(p, "renegotiation") != Some("disabled"));
+        }
         e.uncertain_sni |= p.repeated;
         for (idx, field) in FLAGS.iter().enumerate() {
             if e.origin[idx].is_some() || !p.fields.contains_key(field) {
@@ -228,6 +235,12 @@ impl Scan<'_, '_> {
             let mut tcp_sides = [0u32; 2];
             let mut http_sides = [0u32; 2];
             let mut http2 = false;
+            let mut h2_sides = [false; 2];
+            let mut reuse = [false; 2];
+            let mut h2_implicit = false;
+            let mut router = None;
+            let mut http_alias = false;
+            let mut reuse_all = false;
             for (token, body) in pairs(list(o, "profiles")) {
                 let name = token.word;
                 if !absolute(name) {
@@ -239,6 +252,26 @@ impl Scan<'_, '_> {
                     .find(|p| p[0].word == "context")
                     .map(|p| p[1].word)
                     .unwrap_or("all");
+                if measured && matches!(name, "/Common/http2" | "/Common/oneconnect" | "/Common/httprouter")
+                    && ["ltm profile http", "ltm profile tcp", "ltm profile http2", "apm profile access"]
+                        .iter().any(|kind| self.state.contains_key(&format!("{kind} {name}")))
+                {
+                    self.emit(i, "profiles", "HTTP_PROFILE_IDENTITY",
+                        "An inventory object uses a stock HTTP or OneConnect profile path. Verify its type and give custom profiles unique names.", false);
+                }
+                if name == "/Common/http2" {
+                    h2_sides[0] |= context != "serverside";
+                    h2_sides[1] |= context != "clientside";
+                    h2_implicit |= body.is_none_or(|s| s.is_empty());
+                }
+                if name == "/Common/httprouter" {
+                    router = Some(if body.is_none_or(|s| s.is_empty()) { "implicit" } else { context });
+                }
+                if name == "/Common/oneconnect" {
+                    reuse[0] |= context != "serverside";
+                    reuse[1] |= context != "clientside";
+                    reuse_all |= context == "all" && body.is_some_and(|b| !b.is_empty());
+                }
                 if builtin("ltm profile tcp", name)
                     || self.state.contains_key(&format!("ltm profile tcp {name}"))
                 {
@@ -255,6 +288,16 @@ impl Scan<'_, '_> {
                 {
                     http_sides[0] += u32::from(context != "serverside");
                     http_sides[1] += u32::from(context != "clientside");
+                    if name != "/Common/http" {
+                        let parent = |id: &str| {
+                            self.state.get(&format!("ltm profile http {id}"))
+                                .filter(|p| !p.repeated && p.fields.len() == 1)
+                                .and_then(|p| val(p, "defaults-from"))
+                        };
+                        http_alias |= parent(name).is_some_and(|p| {
+                            p == "/Common/http" || parent(p) == Some("/Common/http")
+                        });
+                    }
                 }
                 if self.release == Some([17, 5, 1, 6]) && crate::sni::ambiguous(self.state, name) {
                     continue;
@@ -297,8 +340,7 @@ impl Scan<'_, '_> {
                             "TCP covers only one side. Use context all or configure a matching TCP profile on the other side.",
                             attached("/Common/tcp"));
                     }
-                    // An HTTP/2 gateway can intentionally use HTTP on the
-                    // server side only. Keep its separate compatibility checks.
+                    // Stock HTTP/2 has additional context checks below.
                     if one_side(http_sides) && !http2 && !attached("/Common/http2") {
                         self.emit(i, "profiles", "HTTP_CONTEXT_INCOMPLETE",
                             "HTTP covers only one side. Use context all or configure a matching HTTP profile on the other side.",
@@ -330,22 +372,115 @@ impl Scan<'_, '_> {
                         "Check datagram TLS requirements and test the handshake. Parser acceptance alone cannot demonstrate TLS operation over UDP.", false);
                 }
                 if attached("/Common/fastL4") && (http || tcp_sides.iter().any(|n| *n > 0)) {
-                    self.emit(i,"profiles","FASTL4_CONFLICT","FastL4 conflicts with full proxy processing. Review TCP and HTTP profile selection.",false);
+                    self.emit(i,"profiles","FASTL4_CONFLICT",
+                        "Check the intended FastL4 and full proxy processing. A minimal HTTP pair parsed on the lab VEs, but adding TLS or HTTP/2 can change the outcome.",false);
                 }
-                let incompatible = names[0].iter().any(|key| {
-                    self.state.get(key).is_some_and(|profile| {
-                        val(profile,"defaults-from")==Some("/Common/clientssl")
-                            && val(profile,"renegotiation")!=Some("disabled")
-                    })
-                });
-                if http2 && (attached("/Common/clientssl") || incompatible) {
-                    self.emit(i,"profiles","HTTP2_TLS_COMPATIBILITY","The built-in or inherited client SSL settings can conflict with HTTP/2. Use a dedicated client SSL profile with renegotiation disabled and verify TLS on the target.",false);
+                let stock_h2 = h2_sides[0] || h2_sides[1];
+                if let Some(side) = router {
+                    // Router context is independent of the HTTP/2 or HTTP
+                    // context. The virtual-server property is not equivalent.
+                    if matches!(side, "clientside" | "serverside") {
+                        self.emit(i, "profiles", "HTTP_ROUTER_CONTEXT",
+                            "Use context all on the HTTP Router profile. The tested one-sided router attachments were rejected.", true);
+                    } else if side != "all" || !attached("/Common/tcp") || proto != Some("tcp")
+                        || http_sides != [1, 1] || h2_implicit
+                    {
+                        self.emit(i, "profiles", "HTTP_ROUTER_SCOPE",
+                            "Check HTTP Router with explicit contexts, one HTTP profile covering both sides and TCP. This attachment is outside the tested combinations.", false);
+                    } else if reuse.contains(&true) {
+                        self.emit(i, "profiles", "HTTP_ROUTER_ONECONNECT",
+                            "The tested HTTP Router and OneConnect profiles conflicted. Select one and recheck the listener.", true);
+                    } else if h2_sides == [true,true] {
+                        self.emit(i, "profiles", "HTTP_ROUTER_HTTP2",
+                            "With HTTP Router, limit HTTP/2 to the client side and keep HTTP on both sides.", true);
+                    }
+                }
+                if reuse[0] != reuse[1] {
+                    self.emit(i, "profiles", "ONECONNECT_CONTEXT",
+                        "Remove the one-sided context on OneConnect or detach it and verify again.",
+                        attached("/Common/tcp") && proto == Some("tcp"));
+                }
+                if stock_h2 && proto == Some("tcp") && !attached("/Common/fastL4") {
+                    if h2_sides == [false, true] {
+                        self.emit(i, "profiles", "HTTP2_SERVER_ONLY",
+                            "A server-only HTTP/2 attachment was rejected. Check the client-side HTTP/2 and TLS configuration.", true);
+                    } else if http_sides.contains(&0) {
+                        self.emit(i, "profiles", "HTTP2_HTTP_REQUIRED",
+                            "Attach HTTP on both sides of this HTTP/2 listener. A missing or one-sided HTTP profile cannot cover the service.",
+                            attached("/Common/http") || http_sides == [0,0]);
+                    } else if names[0].is_empty() {
+                        self.emit(i, "profiles", "HTTP2_CLIENT_SSL",
+                            "The tested HTTP/2 listener requires a client SSL profile with renegotiation disabled. Server SSL alone is insufficient.",
+                            attached("/Common/http") || (http_alias && !self.base.contains_key(key)));
+                    }
+                }
+                let fast = attached("/Common/fastL4");
+                let udp = attached("/Common/udp");
+                if fast || udp || proto != Some("tcp") {
+                    let held = self.out.evidence.get(key).is_some_and(|e| {
+                        ["UDP_TCP_PROFILE", "TCP_UDP_PROFILE", "UDP_HTTP_PROFILE", "FASTL4_CONFLICT"]
+                            .iter().any(|code| e.causes.contains(*code))
+                    });
+                    let clear = names[0].is_empty() && names[1].is_empty();
+                    let bridge = names[0].len() == 1 && names[1].len() == 1
+                        && attached("/Common/serverssl")
+                        && names[0].iter().any(|k| self.state.get(k).is_some_and(|p| {
+                            p.fields.len() == 2 && val(p,"defaults-from") == Some("/Common/clientssl")
+                                && val(p,"renegotiation") == Some("disabled")
+                        }));
+                    let count = pairs(list(o,"profiles")).count();
+                    let exact = (clear || bridge) && http_sides == [0,0] && !held
+                        && count == 1 + 2 * usize::from(bridge)
+                            + usize::from(stock_h2) + usize::from(reuse_all);
+                    if exact && fast && proto == Some("tcp") && bridge {
+                        self.emit(i, "profiles", "FASTL4_TLS_BRIDGE",
+                            "FastL4 conflicted with the tested client and server SSL bridge. Use a TCP profile for full proxy TLS.", true);
+                    } else if exact && fast && proto == Some("tcp") && (stock_h2 || reuse_all) {
+                        self.emit(i, "profiles", "FASTL4_HTTP_STACK",
+                            "FastL4 cannot provide the tested HTTP/2 or OneConnect stack. Use TCP and verify the required application profiles.", true);
+                    } else if exact && udp && proto == Some("udp") && stock_h2 {
+                        self.emit(i, "profiles", "HTTP2_UDP",
+                            "The lab rejected this HTTP/2 attachment on UDP. Verify a full TCP, HTTP and client SSL stack.", true);
+                    } else if exact && udp && proto == Some("udp") && clear && reuse_all {
+                        self.emit(i, "profiles", "ONECONNECT_UDP",
+                            "The lab rejected OneConnect on this clear UDP listener. Detach OneConnect or use a TCP service.", true);
+                    } else if !held && (stock_h2 || reuse.contains(&true) || fast && !clear) {
+                        self.emit(i,"profiles","HTTP_TRANSPORT_REVIEW",
+                            "Check this transport separately. The modeled HTTP/2 and OneConnect services use a TCP listener without FastL4.",false);
+                    }
+                }
+                if http2 || h2_sides[0] {
+                    let mut incompatible = false;
+                    let mut inherited = false;
+                    let mut unknown = false;
+                    for key in &names[0] {
+                        let profile = &cache[key];
+                        unknown |= !profile.client_default && !profile.unknown;
+                        if profile.client_default && profile.renegotiation != Some(false) {
+                            incompatible = true;
+                            inherited |= self.state.get(key).is_some_and(|p| {
+                                val(p,"defaults-from") != Some("/Common/clientssl")
+                            });
+                        }
+                    }
+                    if incompatible {
+                        // Preserve the historical advisory for direct clientside
+                        // stock and derived profiles. The new linked controls
+                        // additionally cover a child and both-side attachments.
+                        let rejected = names[0].len() == 1 && (inherited || h2_sides[1])
+                            && attached("/Common/tcp") && attached("/Common/http");
+                        self.emit(i,"profiles","HTTP2_TLS_COMPATIBILITY",
+                            "The built-in or inherited client SSL settings can conflict with HTTP/2. Use a dedicated client SSL profile with renegotiation disabled and verify TLS on the target.",rejected);
+                    } else if unknown {
+                        self.emit(i,"profiles","HTTP2_CLIENT_TLS_REVIEW",
+                            "Confirm the effective client SSL parent and renegotiation setting before using HTTP/2.",false);
+                    }
                 }
             }
             if tcp_sides.iter().any(|n| *n > 1) {
                 self.emit(i,"profiles","TCP_PROFILE_OVERLAP","More than one TCP profile covers the same side. Check clientside and serverside contexts.",false);
             }
-            if http2 && http && val(o, "serverssl-use-sni") == Some("enabled") {
+            if (http2 || measured && h2_sides[0]) && http && val(o, "serverssl-use-sni") == Some("enabled") {
                 if self.release.is_some_and(gateway_affected) {
                     self.emit(i,"serverssl-use-sni","VERSION_SNI_GATEWAY","This TMOS build is listed for F5 issue 2199469. An HTTP/2 to HTTP gateway may select the wrong server SSL profile. Check the target build.",false)
                 } else if self.release.is_none() {

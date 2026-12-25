@@ -72,6 +72,13 @@ fn summary(t: &Value) -> Value {
             "tls_verified":false, "native_verified":false, "traffic_verified":false
         });
     }
+    if let Some(stack) = t.get("http_stack") {
+        report["http_stack"] = json!({
+            "status":stack["status"], "http_mrf_routing":stack["http_mrf_routing"],
+            "client_http2":stack["client"]["http2"],"server_http2":stack["server"]["http2"],
+            "native_verified":false,"traffic_verified":false,"tls_verified":false
+        });
+    }
     report
 }
 fn certain(t: &Value) -> bool {
@@ -145,6 +152,13 @@ fn classify(
             "REVIEW",
             "CHANGED",
             "Connection handling changed. Inspect the individual request trace and verify admission under load.",
+        );
+    }
+    if changes.contains(&"http_stack") || now.get("http_stack").is_some() {
+        return (
+            "REVIEW",
+            "HTTP_PROFILE_REVIEW",
+            "Check both HTTP profile stacks. Matching a pool cannot confirm protocol negotiation or backend connection reuse.",
         );
     }
     if changes.contains(&"sni") || !c.q.sni.is_empty() {

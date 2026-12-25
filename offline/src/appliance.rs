@@ -27,7 +27,29 @@ pub(crate) fn calibrate(
             (Some("MEMBER_RATIO"), "ltm pool") => "01070712",
             (Some("WEIGHTED_MEMBER_LIMIT"), "ltm pool") => "0107007a",
             (Some("WEIGHTED_NODE_LIMIT"), "ltm pool") => "0107007b",
-            (Some("HTTP2_TLS_COMPATIBILITY" | "FASTL4_CONFLICT" | "WEBSECURITY_HTTP_PROFILE"), "ltm virtual") => "01070734",
+            (Some("HTTP2_TLS_COMPATIBILITY" | "WEBSECURITY_HTTP_PROFILE"), "ltm virtual") => "01070734",
+            (Some("HTTP2_CLIENT_SSL" | "HTTP2_HTTP_REQUIRED" | "HTTP2_SERVER_ONLY"
+                | "HTTP_ROUTER_HTTP2" | "HTTP_ROUTER_ONECONNECT"
+                | "HTTP2_UDP" | "FASTL4_TLS_BRIDGE"), "ltm virtual")
+                if finding["level"] == "FAIL" => "01070734",
+            (Some("FASTL4_HTTP_STACK"), "ltm virtual") => "01070095",
+            (Some("ONECONNECT_UDP"), "ltm virtual") => "01070096",
+            (Some("ONECONNECT_CONTEXT" | "HTTP_ROUTER_CONTEXT"), "ltm virtual")
+                if finding["level"] == "FAIL" => "01070288",
+            (Some("FASTL4_CONFLICT"), "ltm virtual") => {
+                let profiles = obj.fields.get("profiles").and_then(Field::list).unwrap_or_default();
+                let has = |name: &str| checks::pairs(profiles).any(|(p,_)| p.word == name);
+                let count = checks::pairs(profiles).count();
+                // The lab accepted FastL4 with only HTTP. HTTP/2, TCP or
+                // additional SSL profiles can produce different diagnostics.
+                if count == 2 && has("/Common/http") {
+                    continue;
+                } else if count == 3 && has("/Common/http") && has("/Common/http2") {
+                    "01070095"
+                } else {
+                    "01070734"
+                }
+            }
             (Some("TCP_CONTEXT_INCOMPLETE" | "HTTP_CONTEXT_INCOMPLETE"), "ltm virtual")
                 if finding["level"] == "FAIL" => "01070734",
             (Some("UDP_TCP_PROFILE" | "TCP_UDP_PROFILE" | "UDP_HTTP_PROFILE"), "ltm virtual") => {

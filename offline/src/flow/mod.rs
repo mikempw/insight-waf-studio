@@ -5,6 +5,7 @@ mod affinity;
 mod dns_listener;
 mod firewall;
 mod health;
+mod http_stack;
 mod limits;
 mod listener;
 mod policy;
@@ -581,6 +582,7 @@ fn trace_with<'a, 'b: 'a>(
     }
     r["default_pool"] = json!(val(v, "pool").filter(|s| *s != "none"));
     affinity::attach(db, v, &mut r);
+    http_stack::attach(db, v, &mut r);
     sni::attach(db, v, q, &mut r);
     waf::attach(db, v, q, &mut r);
     access::attach(db, v, &mut r);
@@ -621,6 +623,7 @@ const STEPS: &[&str] = &[
     "match",
     "mode",
     "profiles",
+    "http_stack",
     "sni",
     "irules",
     "firewall",
@@ -721,7 +724,7 @@ pub(super) fn attach(
     if !q.sni.is_empty() {
         result["request"]["sni"] = json!(q.sni);
     }
-    if before.get("sni").is_some() || risk.get("sni").is_some() {
+    if ["sni","http_stack"].iter().any(|k|before.get(*k).is_some()||risk.get(*k).is_some()) {
         result["review"] = json!(true);
     }
     // Comparing configured limits is possible without live connection counters.
@@ -741,6 +744,7 @@ pub(super) fn attach(
         let matches = diff(&result["before"], &back).is_empty()
             && back["limits"]["status"] != "UNRESOLVED"
             && back["sni"]["status"] != "UNRESOLVED"
+            && back["http_stack"]["status"] != "UNRESOLVED"
             && result["before"]["warnings"] == back["warnings"]
             && result["before"]["top_candidates"] == back["top_candidates"];
         result["rollback"] = json!({"matches_modeled_path":matches,"trace":back});
