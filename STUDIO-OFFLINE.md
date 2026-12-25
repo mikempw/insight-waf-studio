@@ -160,7 +160,7 @@ Use [TLS profile comparison](RC91-SNI.md) to inspect client and server defaults 
 
 See [pool limits and service recovery](RC91-LIMITS.md) to compare member, node and listener limits and test incomplete rollback scripts.
 
-Use `Studio-Offline-RC91-sslo-baseline.mjs` for the [paired configuration checks](RC91-SERVICE-CHECKS.md). The multi-module source bundle has SHA-256 `fbb7aa7285c7ebb5ed88ead0515430f8c9d680fa2beff0be720943c7cd242c53`. In configuration dry run, choose **Configuration merge**. Use **Build a two-module example** to check two declarations together or **Build an HTTPS service with policies** to test references on one virtual server. A missing dependency variation demonstrates the failure and a corrected draft. Both use synthetic baselines. A modeled module selection cannot provision a device.
+Use `Studio-Offline-RC91-combined-visibility.mjs` for the [paired configuration checks](RC91-SERVICE-CHECKS.md). The multi-module source bundle has SHA-256 `ad3e774393dbe521546190687e8bacdcceab1e898d40ec8d67695cc6056abab1`. In configuration dry run, choose **Configuration merge**. Use **Build a two-module example** to check two declarations together or **Build an HTTPS service with policies** to test references on one virtual server. A missing dependency variation demonstrates the failure and a corrected draft. Both use synthetic baselines. A modeled module selection cannot provision a device.
 
 For a three-family SSLO example, preview the smaller pair only when you intend to omit provisioning. Choose **Check the two components only** and confirm to replace the lab draft. The results apply to that pair. Never use its rollback to undo provisioning.
 
@@ -183,7 +183,7 @@ For a recorded SNAT or persistence refusal, open **Compare a lab alternative** a
 Use Node.js 24. The standalone file needs no npm installation, registry access, Docker, WSL, administrative privileges or appliance credentials. Check its SHA-256 against the digest from a trusted build. Start it from a terminal.
 
 ~~~sh
-node Studio-Offline-RC91-sslo-baseline.mjs
+node Studio-Offline-RC91-combined-visibility.mjs
 ~~~
 
 Open [Studio Offline](http://127.0.0.1:8081/). Leave the terminal open. Stop it with Ctrl+C. To use another port, pass the number as the last argument. Keep the same browser profile, host and port for browser-saved drafts. The connected Studio installation is separate. Its sessions and data do not migrate automatically.

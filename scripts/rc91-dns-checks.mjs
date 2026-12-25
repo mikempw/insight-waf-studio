@@ -189,7 +189,19 @@ export async function dnsChecks(){
     const isolated=part==='pairs'&&([69,70,71].includes(index)||
      (modules==='asm,ltm'&&[72,74].includes(index)));
     let isolatedInverse;
-    if(isolated){
+    const access=modules==='apm,ltm'&&['stacks','transport'].includes(part)&&[20,52].includes(index);
+    if(access){
+     // This isolated listener has an empty APM policy. Neither access nor
+     // DNS is qualified by its inverse, even on the nominal inventory.
+     assert.equal(marker.status,'PASS');
+     assert.equal(marker.change_report.decision,'BLOCK');
+     for(const code of ['ACCESS_PROFILE_REVIEW','ACCESS_DEPENDENCIES']){
+      assert.deepEqual(marker.change_report.factors.filter(f=>f.code===code).map(f=>f.points),[80]);
+     }
+     assert.equal(tx.status,'REVIEW');
+     assert.deepEqual(names(tx),['ACCESS_PROFILE_REVIEW','ROLLBACK_REQUIRED']);
+     isolatedInverse=await replay(verify,nominal,text,marker,edges);
+    }else if(isolated){
      assert.equal(marker.status,'PASS');
      assert.equal(marker.rollback_gate.verified,true);
      assert.deepEqual(names(marker),[]);
@@ -206,7 +218,7 @@ export async function dnsChecks(){
      offline:{baselineSha256:baseline,scopeObjects:affected,...(standalone?{isolatedListener}:{})},
      synthetic:{nominalSha256:sha(nominal),populatedSha256:sha(populated),edges,
       scopeRemaining:names(tx).includes('DNS_SCOPE'),strict:tx.status,
-      findings:tx.findings.map(f=>[f.code,f.object]),...inverse,...(isolated?{isolatedInverse}:{})}});
+      findings:tx.findings.map(f=>[f.code,f.object]),...inverse,...(access?{accessInverse:isolatedInverse}:isolated?{isolatedInverse}:{})}});
    }
   }
  }

@@ -116,13 +116,13 @@ export async function rehearsalAudit(native=false,selected=parts,output=null){
   }
   if(selected===parts){
    // The 14 original groups contain 815 held checks. Two credential
-   // templates never enter the engine. Of 77 additional modeled baselines,
-   // 50 remain on review and 27 pass removal but retain a service block.
+   // templates never enter the engine. All 77 additional modeled baselines
+   // pass removal but retain a service block.
    assert.equal(total,815);
-   assert.deepEqual(calls.forward,{REVIEW:813+50,PASS:688+27});
-   // On the 14 original groups, 14 empty backend and 13 access
+   assert.deepEqual(calls.forward,{REVIEW:813,PASS:688+77});
+   // On the 14 original groups, 14 empty backend and 63 access
    // inventories add full replay, every omission and a wrong target.
-   assert.deepEqual(calls.manual,{REVIEW:771,PASS:688+27,FAIL:771+688+27+42+113});
+   assert.deepEqual(calls.manual,{REVIEW:771,PASS:688+77,FAIL:771+688+77+42+113+530});
   }
   if(native){
    const reports=Object.values(calls).flatMap(group=>Object.values(group));

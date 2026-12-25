@@ -72,7 +72,7 @@ const sharedNamespaces=new Map([
   ['apm profile access',['UNEXPECTED','OK']]
 ]);
 const listResult={OK:'list command succeeded',WARNING:'warning',UNEXPECTED:'unexpected argument or token'};
-export function sharedGuidance(tx,evidence,profile){
+function exactReview(tx,evidence,profile){
   const record=evidence?.record,comparison=evidence?.comparison;
   if(!['asm,ltm','apm,ltm'].includes(profile)||record?.modules!==profile||
      record.version!=='17.5.1.6'||record.build!=='0.0.25'||record.exact!==true||
@@ -84,7 +84,11 @@ export function sharedGuidance(tx,evidence,profile){
      !record.proposalSha256||!record.baselineSha256||
      tx.change_report.sha256?.proposal!==record.proposalSha256||
      tx.change_report.sha256.baseline!==record.baselineSha256||
-     !Array.isArray(tx.coverage?.gaps)||!Array.isArray(tx.findings))return [];
+     !Array.isArray(tx.findings))return false;
+  return true;
+}
+export function sharedGuidance(tx,evidence,profile){
+  if(!exactReview(tx,evidence,profile)||!Array.isArray(tx.coverage?.gaps))return [];
   const rows=new Map();
   for(const gap of tx.coverage.gaps){
     const {kind,source,object,line}=gap;
@@ -97,6 +101,50 @@ export function sharedGuidance(tx,evidence,profile){
       control:control?'Separate validation-only example. '+control:''});
   }
   return [...rows.values()];
+}
+// Display only. Keep the second profile outside the verdict, report and
+// recovery controls. The caller rechecks the draft after the async lookup.
+async function holdPanel(tx,evidence,draft){
+  if(!exactReview(tx,evidence,draft.profile))return null;
+  const {version,build}=evidence.record;
+  const {pairedHold}=await import('./rc91-held.mjs');
+  const pair=await pairedHold({base:draft.baseline,change:draft.proposal,modules:draft.profile,version,build});
+  if(pair?.native!=='ACCEPTED')return null;
+  const selected=pair.profiles.find(p=>p.modules===draft.profile);
+  if(selected?.strict!=='REVIEW'||selected.recordedAt!==evidence.record.recordedAt||
+     JSON.stringify(selected.findings)!==JSON.stringify(evidence.record.warnings))return null;
+  const row=document.createElement('div'),details=document.createElement('details');
+  row.id='vPairedHold';
+  const line=(tag,value,parent=row)=>{
+    const node=document.createElement(tag);node.textContent=value;parent.append(node);
+  };
+  line('strong','Rollback still required');
+  line('p','MCPD accepted this proposal on both lab VEs for validation only. The selected model could not prove rollback. Deployment stays blocked.');
+  // Highlight one concrete next step. Keep the full diagnostics below.
+  const current=tx.findings.filter(f=>f.source==='candidate'&&f.level==='REVIEW'&&
+    f.object&&Number.isSafeInteger(f.line)&&f.line>0&&selected.findings.includes(f.code));
+  const first=current.find(f=>f.code.endsWith('_REFERENCE')||f.code==='UNRESOLVED')||
+    current.find(f=>f.code.endsWith('_BASELINE')||f.code==='FIRST_USE_RESIDUE')||
+    current.find(f=>f.remediation)||current.find(f=>f.code!=='OPAQUE')||current[0];
+  if(first){
+    line('strong',first.object+' · line '+first.line+' · '+first.code);
+    line('p',[first.message,first.remediation].filter(Boolean).join(' '));
+  }
+  const common=selected.findings.filter(c=>c!=='ROLLBACK_REQUIRED'&&pair.profiles.every(p=>p.findings.includes(c)));
+  line('summary','Compare strict checks by lab profile',details);
+  line('p','Recorded validation on '+selected.recordedAt.slice(0,10)+'. The rollback results below are offline models only.',details);
+  for(const p of pair.profiles){
+    const only=p.findings.filter(c=>c!=='ROLLBACK_REQUIRED'&&!common.includes(c));
+    const profile=p.modules.toUpperCase().replace(',',' + ')+(p===selected?' (selected)':'');
+    const result=document.createElement('p');
+    line('strong',profile+' · '+(p.strict==='PASS'?'PASS · Modeled rollback only':'REVIEW · Rollback blocked'),result);
+    if(only.length)result.append(document.createElement('br'),'Only on this profile · '+only.join(', '));
+    details.append(result);
+  }
+  if(common.length)line('p','Both profiles · '+common.join(', '),details);
+  line('p','No live recovery or traffic was tested. A result on another profile cannot clear this hold.',details);
+  row.append(details);
+  return row;
 }
 // A valid merge and its offline inverse do not establish ASM availability.
 // Keep the separate namespace observation limited to its recorded lab scope.
@@ -894,7 +942,7 @@ export function verification({$,work,api,secured,host,download}){
       });
     }catch{return null}
   }
-  function render(r,draft,component=null,diagram=null){
+  function render(r,draft,component=null,diagram=null,hold=null){
     const {tx,waf,recovery}=r,decision=tx?.change_report?.decision;
     const merge=tx?.mode==='merge';
     const supplied=r.suppliedEdit;
@@ -1017,7 +1065,8 @@ export function verification({$,work,api,secured,host,download}){
         'The VE rejected '+peers.rejected+' of '+peers.total+' other declarations with the same offline findings and lab profile.'+
         (peers.observedCodes.length?' Recorded codes include '+peers.observedCodes.slice(0,4).join(', ')+'.':'')+
         ' These are examples only. The VE did not check this input.');
-      if(r.recordedMerge.comparison?.reason==='STRICT_REVIEW')
+      if(hold)$('vItems').append(hold);
+      else if(r.recordedMerge.comparison?.reason==='STRICT_REVIEW')
         item('Rollback still required','The VE accepted the declaration. Studio cannot prove that the inverse restores the original state. Keep this change on hold.');
       const probes=sharedGuidance(tx,r.recordedMerge,draft.profile);
       if(probes.length){
@@ -1149,10 +1198,12 @@ export function verification({$,work,api,secured,host,download}){
         const context=await mergeForecast(tx,baseline,proposal,labProfile);
         if(['REVIEW','PASS'].includes(tx.status)&&tx.target_version==='17.5.1.6'&&!prediction)
           throw Error('Rust prediction unavailable or inconsistent. Keep the change blocked and repeat the check.');
-        let evidence=null,component=null,diagram=null;
+        let evidence=null,component=null,diagram=null,hold=null;
         if(labProfile){
           const {recordedMerge}=await import('./merge-generator.mjs');
           evidence=await recordedMerge(baseline,proposal,labProfile,'17.5.1.6',tx);
+          try{hold=await holdPanel(tx,evidence,draft)}
+          catch{/* Missing peer evidence leaves the selected profile's review intact. */}
           diagram=await reviewComparisons(baseline,proposal,labProfile,tx,evidence);
           if(evidence?.match&&evidence.blocked&&evidence.comparison.reason==='STRICT_REVIEW'&&
              tx.findings.some(f=>f.code==='SSL_PAIR')&&tx.findings.some(f=>f.code==='UNRESOLVED')){
@@ -1194,7 +1245,7 @@ export function verification({$,work,api,secured,host,download}){
         if(componentOnly?.remaining)item('Remaining changes only','This fresh offline check uses the same imported file with SSLO still nominal. The original merge stays blocked. No lab evidence or deployment approval applies.');
         if(componentOnly===true)item('Component only','These results cover the smaller draft on the same modeled baseline. SSLO provisioning was omitted. The original pair remains blocked.');
         if(componentOnly==='acl')item('Separate merge only','These results cover the new configuration declaration. The TMSH batch remains blocked and its text is unchanged.');
-        render(report,draft,component,diagram);pane('vReview');
+        render(report,draft,component,diagram,hold);pane('vReview');
       }catch(e){if(token===generation){mark('vState','Check inputs','bad');item('Verification stopped',e.message);pane('vReview')}}
       finally{lock(false)}
       return;

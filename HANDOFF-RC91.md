@@ -2,11 +2,13 @@
 
 ## Current paired validation
 
+The merge editor now [explains 1,945 existing proposals](RC91-REVIEWS.md#paired-acceptance-and-rollback) across 3,559 held profile selections. Run `node --test test/rc91-held.test.mjs` and `python test/rc91-held-browser.py --installed` with the two local apps. The panel must disappear on edits and stay hidden for imported baselines.
+
 [Remaining accepted inputs](RC91-REVIEWS.md#remaining-accepted-inputs) groups all 1,973 open accepted inputs by the first check to make. Use `node scripts/rc91-review-progress.mjs --native --details` to locate each input by hash and review every applicable topic.
 
 [Imported SSLO baselines](RC91-REVIEWS.md#files-with-sslo-already-nominal) now support a separately verified draft. Run `node --test test/rc91-sslo-*.test.mjs` and `python test/rc91-sslo-baseline-browser.py --installed` for regression checks. The two VEs repeated 216 validation-only observations. Nominal SSLO recovery tests use synthetic inventories.
 
-Use the six `-sslo-baseline` files from RC.91. [Current results](RC91-REVIEWS.md) cover the same 8,880 unique inputs on the original two profiles. Both offline engines block 4,141 refused inputs and verify 2,740 accepted inputs with exact modeled restoration. Another 1,973 accepted inputs and 26 warnings still require review. The archive contains validation-only observations. Keep the 73 live recovery reviews and both quarantines open.
+Use the six `-combined-visibility` files from RC.91. [Current results](RC91-REVIEWS.md) cover the same 8,880 unique inputs on the original two profiles. Both offline engines block 4,141 refused inputs and verify 2,740 accepted inputs with exact modeled restoration. Another 1,973 accepted inputs and 26 warnings still require review. The archive contains validation-only observations. Keep the 73 live recovery reviews and both quarantines open.
 
 [TMSH setting checks](RC91-STATE.md#tmsh-setting-checks) cover six existing commands, each on the two original profiles. Both VEs accepted the [18 discarded transactions](test/rc91-ve-prior-transactions.json). Neither had a complete prior stanza for these settings. The offline tests supply explicit values to exercise both directions. An operator must obtain those values from the actual configuration. Do not infer them from a lab example.
 
@@ -22,7 +24,7 @@ The earlier [paired rerun](test/rc91-ve-access-hazards.json) matched all 360 exi
 
 The [translation and persistence audit](RC91-REVIEWS.md#translation-and-persistence-comparisons) verifies a comparison for every refusal in the four groups. The 15 newly modeled services keep both the access block and a specific translation or persistence warning. A setting comparison cannot approve a service with an empty access policy.
 
-The rollback rehearsal compares exact archived profiles for 519 held declarations. A separate [synthetic inventory audit](RC91-REVIEWS.md#rollback-on-a-synthetic-inventory) covers 618 checks on 360 existing proposals. These groups overlap. A different module inventory cannot clear the original review. See [profile comparisons and readbacks](RC91-REVIEWS.md#profile-comparisons-and-readbacks) for reproduction steps and limits.
+The rollback rehearsal compares exact archived profiles for 519 held declarations. A separate [synthetic inventory audit](RC91-REVIEWS.md#rollback-on-a-synthetic-inventory) covers 876 checks on 489 existing proposals. These groups overlap. A different module inventory cannot clear the original review. See [profile comparisons and readbacks](RC91-REVIEWS.md#profile-comparisons-and-readbacks) for reproduction steps and limits.
 
 The [combined Deny and WAF checks](RC91-REVIEWS.md#deny-policies-with-waf-protection) restore 18 services on a synthetic inventory only. All retain a service block. The 19th has a missing logout reference. Check the original profile before interpreting a synthetic result. Neither quarantine was changed.
 
