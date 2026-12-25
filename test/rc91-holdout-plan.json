@@ -1,0 +1,26 @@
+{
+  "strict": "a4760534045b799d8c1e534045338d7e3922f7b4765dd59ce1a2ccd1911ee2b3",
+  "worker": "1b640593331f1d0c214ef16a34eea751557caf46cb0f37ba31f0411caacc4791",
+  "profiles": [
+    "asm,ltm",
+    "apm,ltm"
+  ],
+  "results": [
+    {
+      "part": "holdout",
+      "inputs": "ad58b004065dbe57233b982c1bcae94a1d14e39f9300f4a9a43889f8e2b6a2fd",
+      "rows": [
+        {
+          "strict": "PPPRFRRRRRPRPPPRFRRRRRPRPPPRFRRRRRPRPPPRFRRRRRPRRRRRFRRRRRRRRRRRFRRRRRRR",
+          "forecast": "AAARRAAARAARAAARRAAARAARAAARRAAARAARAAARRAAARAARAAARRAAARAARAAARRAAARAAR",
+          "digest": "b39d1ffc33e66b4a5ae808ca8fe4a397d1ec2b2e839fce9ec83a991a0381c174"
+        },
+        {
+          "strict": "PPPRFRRRRRPRPPPRFRRRRRPRPPPRFRRRRRPRPPPRFRRRRRPRRRRRFRRRRRRRRRRRFRRRRRRR",
+          "forecast": "AAARRAAARAARAAARRAAARAARAAARRAAARAARAAARRAAARAARAAARRAAARAARAAARRAAARAAR",
+          "digest": "b39d1ffc33e66b4a5ae808ca8fe4a397d1ec2b2e839fce9ec83a991a0381c174"
+        }
+      ]
+    }
+  ]
+}

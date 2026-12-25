@@ -1,0 +1,242 @@
+//! Independent synthetic controls for the six linked SNAT service shapes.
+//! These tests exercise the offline parser and rollback, not VE acceptance.
+use bigip_offline::verify_config;
+use serde_json::Value;
+
+const TARGET: &str = "17.5.1.6";
+const SERVICES: [&str; 6] = ["http", "tcp", "https", "waf", "access", "combined"];
+
+struct Service<'a> {
+    prefix: &'a str,
+    vip: &'a str,
+    backend: [&'a str; 2],
+    translations: [&'a str; 2],
+    listener_port: u16,
+    member_port: u16,
+}
+
+impl Service<'_> {
+    fn declaration(&self, group: &str, mode: &str, members: Option<&str>, late: bool) -> String {
+        let path = format!("/Common/{}_", self.prefix);
+        let [first, second] = self.backend;
+        let port = self.member_port;
+        let mut input=format!("ltm node {path}left {{ address {first} }}
+ltm node {path}right {{ address {second} }}
+ltm pool {path}app {{ members {{ {path}left:{port} {{ address {first} }} {path}right:{port} {{ address {second} }} }} monitor /Common/http load-balancing-mode round-robin }}
+");
+        let mut profiles = String::from("/Common/tcp { }");
+        if group != "tcp" {
+            profiles.push_str(" /Common/http { }");
+        }
+        if !matches!(group, "tcp" | "http") {
+            profiles.push_str(" /Common/clientssl { context clientside }");
+        }
+        let mut binding = String::new();
+        if matches!(group, "waf" | "combined") {
+            input.push_str(&format!("asm policy {path}guard {{ active policy-type security blocking-mode enabled policy-builder disabled encoding utf-8 }}
+ltm policy {path}inspect {{ controls {{ asm }} requires {{ http }} rules {{ inspect {{ ordinal 0 actions {{ 0 {{ asm enable policy {path}guard }} }} }} }} strategy /Common/first-match }}
+"));
+            profiles.push_str(" /Common/websecurity { }");
+            binding = format!(" policies {{ {path}inspect {{ }} }}");
+        }
+        if matches!(group, "access" | "combined") {
+            input.push_str(&format!("apm policy access-policy {path}auth {{ type access-policy }}
+apm profile access {path}access {{ access-policy {path}auth log-settings {{ /Common/default-log-setting }} }}
+"));
+            profiles.push_str(&format!(" {path}access {{ }}"));
+        }
+        let profile = if group == "tcp" {
+            "persist { /Common/source_addr { default yes } }"
+        } else {
+            "persist { /Common/cookie { default yes } } fallback-persistence /Common/source_addr"
+        };
+        let translation = if mode.is_empty() {
+            String::new()
+        } else {
+            format!(
+                " source-address-translation {{ {} }}",
+                mode.replace("@", &path)
+            )
+        };
+        let listener=format!("ltm virtual {path}site {{ destination /Common/{}:{} ip-protocol tcp pool {path}app profiles {{ {profiles} }} {profile}{binding}{translation} }}\n",self.vip,self.listener_port);
+        let pool = match members {
+            None => String::new(),
+            Some("") => format!("ltm snatpool {path}egress {{ }}\n"),
+            Some(m) => format!("ltm snatpool {path}egress {{ members {{ {m} }} }}\n"),
+        };
+        if late {
+            input + &listener + &pool
+        } else {
+            input + &pool + &listener
+        }
+    }
+}
+
+fn check(base: &str, input: &str, undo: Option<&str>) -> Value {
+    verify_config("merge", base, input, "", TARGET, 0, undo, true)
+}
+
+#[test]
+fn invalid_port_and_address_edits_cannot_keep_a_prior_pass() {
+    let spec = Service {
+        prefix: "client-Path_41",
+        vip: "203.0.113.121",
+        backend: ["198.51.100.71", "198.51.100.72"],
+        translations: ["192.0.2.61", "192.0.2.62"],
+        listener_port: 32019,
+        member_port: 51052,
+    };
+    let base = "sys provision ltm { level nominal }\nsys provision apm { level nominal }\n";
+    for group in SERVICES {
+        let input = spec.declaration(
+            group,
+            "type snat pool @egress",
+            Some(spec.translations[0]),
+            false,
+        );
+        let prior = check(base, &input, None);
+        let undo = prior["generated_rollback"]["script"].as_str();
+        for (from, to, code) in [
+            (":32019 ", ":65536 ", "PORT"),
+            (":51052 ", ":65536 ", "PORT"),
+            (spec.vip, "203.0.113.999", "DEST_IP"),
+            (spec.backend[0], "198.51.100.73", "ADDRESS_CONFLICT"),
+            (spec.translations[0], "192.0.2.999", "SNAT_ADDRESS"),
+        ] {
+            let changed = input.replacen(from, to, 1);
+            let r = check(base, &changed, undo);
+            assert_eq!(r["forward_status"], "FAIL", "{group} {code} {r}");
+            assert!(r["findings"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|f| f["code"] == code));
+            assert_ne!(r["rollback_gate"]["verified"], true);
+        }
+    }
+}
+
+#[test]
+fn renamed_services_keep_typed_diagnostics_and_dependency_order() {
+    for spec in [
+        Service {
+            prefix: "OrderApi-17",
+            vip: "203.0.113.227",
+            backend: ["198.51.100.229", "198.51.100.4"],
+            translations: ["192.0.2.118", "192.0.2.35"],
+            listener_port: 19127,
+            member_port: 45732,
+        },
+        Service {
+            prefix: "tenant_core8",
+            vip: "192.0.2.11",
+            backend: ["203.0.113.11", "203.0.113.12"],
+            translations: ["198.51.100.98", "198.51.100.99"],
+            listener_port: 65535,
+            member_port: 1,
+        },
+    ] {
+        let [first, second] = spec.translations;
+        let pair = format!("{first} {second}");
+        let duplicate = format!("{first} {first}");
+        let alias = format!("{first} {first}%0");
+        let rd = format!("{first}%777");
+        let mixed = format!("{first} 2001:db8:31::1");
+        let snat = "type snat pool @egress";
+        for module in ["asm", "apm"] {
+            let base=format!("sys provision {module} {{ level nominal }}\nsys provision ltm {{ level nominal }}\n");
+            for group in SERVICES {
+                for (mode, members, late, expected, code) in [
+                    (snat, Some(pair.as_str()), false, "PASS", ""),
+                    ("type automap", None, false, "PASS", ""),
+                    ("type none", None, false, "PASS", ""),
+                    ("", None, false, "PASS", ""),
+                    (snat, Some(first), false, "PASS", ""),
+                    (snat, Some(&pair), true, "PASS", ""),
+                    (
+                        "type snat pool @missing",
+                        Some(&pair),
+                        false,
+                        "REVIEW",
+                        "UNRESOLVED",
+                    ),
+                    ("type snat", None, false, "FAIL", "SNAT_POOL"),
+                    ("pool @egress", Some(&pair), false, "REVIEW", "SNAT"),
+                    (
+                        "type automap pool @egress",
+                        Some(&pair),
+                        false,
+                        "REVIEW",
+                        "SNAT_MODE_REVIEW",
+                    ),
+                    (
+                        "type none pool @egress",
+                        Some(&pair),
+                        false,
+                        "REVIEW",
+                        "SNAT_MODE_REVIEW",
+                    ),
+                    (snat, Some(""), false, "REVIEW", "SNAT_EMPTY"),
+                    (
+                        snat,
+                        Some(&duplicate),
+                        false,
+                        "REVIEW",
+                        "SNAT_DUPLICATE_REVIEW",
+                    ),
+                    (snat, Some(&alias), false, "FAIL", "SNAT_DUPLICATE"),
+                    (snat, Some("2001:db8:31::1"), false, "REVIEW", "SNAT_FAMILY"),
+                    (snat, Some(&mixed), false, "PASS", ""),
+                    (snat, Some(&rd), false, "REVIEW", "UNKNOWN_RD"),
+                    (snat, Some("192.0.2.999"), false, "FAIL", "SNAT_ADDRESS"),
+                ] {
+                    let input = spec.declaration(group, mode, members, late);
+                    let report = check(&base, &input, None);
+                    let held = matches!(group, "access" | "combined");
+                    let expected = if held && expected == "PASS" {
+                        "REVIEW"
+                    } else {
+                        expected
+                    };
+                    assert_eq!(
+                        report["status"], expected,
+                        "{group} {input} {}",
+                        report["findings"]
+                    );
+                    assert_eq!(report["native_verified"], false);
+                    assert_eq!(report["rollback_gate"]["verified"], expected == "PASS");
+                    let findings = report["findings"].as_array().unwrap();
+                    if !code.is_empty() {
+                        assert!(
+                            findings.iter().any(|f| f["code"] == code),
+                            "{group} {input} {code} {findings:?}"
+                        );
+                    }
+                    if held {
+                        assert!(findings
+                            .iter()
+                            .any(|f| f["code"] == "ACCESS_PROFILE_REVIEW"));
+                    }
+                    if expected == "PASS" && mode == snat {
+                        let script = report["generated_rollback"]["script"].as_str().unwrap();
+                        let remove = format!("delete ltm snatpool /Common/{}_egress", spec.prefix);
+                        let release = format!("delete ltm virtual /Common/{}_site", spec.prefix);
+                        assert!(script.find(&release).unwrap() < script.find(&remove).unwrap());
+                        assert_eq!(
+                            check(&base, &input, Some(script))["rollback_gate"]["verified"],
+                            true
+                        );
+                        let wrong = std::iter::once(remove.as_str())
+                            .chain(script.lines().filter(|s| **s != remove))
+                            .collect::<Vec<_>>()
+                            .join("\n");
+                        assert_eq!(
+                            check(&base, &input, Some(&wrong))["rollback_gate"]["verified"],
+                            false
+                        );
+                    }
+                }
+            }
+        }
+    }
+}
