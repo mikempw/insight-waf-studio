@@ -93,8 +93,8 @@ export async function predict(partsToRun,native=false){
 // Existing forecasts were frozen before the linked rollback fix. Match
 // both engine identities independently and compare every original result.
 export function verifyTriplePlan(current,saved){
- assert.equal(current.strict,'13f44f066a35f2227e76fbc9cafbeed97f869ca296a564a8c8b09b1caa56b369');
- assert.equal(current.worker,'080b77eee3e49cd09279069e8990b386a3d8b723306773d11788261e5dcebd2c');
+ assert.equal(current.strict,'e3fa36db621ae2bf5e5969e9fe93c8c17e6566df99ebca02fdf891ae4bbe89fb');
+ assert.equal(current.worker,'ee235853ff8a3e873ca7ae8501747c6af8057cdf0daccff383166e91291ec4db');
  assert.equal(saved.strict,'762f1569fa857ef60e1b7921b29b8113a7a4cdf68434df9fffdb058ca522a8e7');
  assert.equal(saved.worker,'cda229a77e3a646bea13654a1b275359ccce5d355dff5ba22974b6c0a4c7e63f');
  assert.deepEqual(current.profiles,saved.profiles);
