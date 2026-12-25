@@ -1,0 +1,645 @@
+{
+  "version": "17.5.1.6",
+  "worker": "4003eac866cfcbb9539828d41ed65c2e9f0223c3db45b835464a299254ae1899",
+  "baseline": "bf804123fb98c644800f904fc8fd40f9c136a96704d60bad57832e0aeee8ac2f",
+  "inventories": [
+    "32cdfb4ea6e59c5d316a5933a12f1504fe62aa5ea847d7f20f55b255d946a213",
+    "32cdfb4ea6e59c5d316a5933a12f1504fe62aa5ea847d7f20f55b255d946a213",
+    "32cdfb4ea6e59c5d316a5933a12f1504fe62aa5ea847d7f20f55b255d946a213",
+    "32cdfb4ea6e59c5d316a5933a12f1504fe62aa5ea847d7f20f55b255d946a213",
+    "32cdfb4ea6e59c5d316a5933a12f1504fe62aa5ea847d7f20f55b255d946a213",
+    "32cdfb4ea6e59c5d316a5933a12f1504fe62aa5ea847d7f20f55b255d946a213",
+    "32cdfb4ea6e59c5d316a5933a12f1504fe62aa5ea847d7f20f55b255d946a213",
+    "32cdfb4ea6e59c5d316a5933a12f1504fe62aa5ea847d7f20f55b255d946a213",
+    "32cdfb4ea6e59c5d316a5933a12f1504fe62aa5ea847d7f20f55b255d946a213",
+    "32cdfb4ea6e59c5d316a5933a12f1504fe62aa5ea847d7f20f55b255d946a213",
+    "32cdfb4ea6e59c5d316a5933a12f1504fe62aa5ea847d7f20f55b255d946a213",
+    "32cdfb4ea6e59c5d316a5933a12f1504fe62aa5ea847d7f20f55b255d946a213",
+    "32cdfb4ea6e59c5d316a5933a12f1504fe62aa5ea847d7f20f55b255d946a213",
+    "32cdfb4ea6e59c5d316a5933a12f1504fe62aa5ea847d7f20f55b255d946a213",
+    "32cdfb4ea6e59c5d316a5933a12f1504fe62aa5ea847d7f20f55b255d946a213",
+    "32cdfb4ea6e59c5d316a5933a12f1504fe62aa5ea847d7f20f55b255d946a213",
+    "32cdfb4ea6e59c5d316a5933a12f1504fe62aa5ea847d7f20f55b255d946a213",
+    "32cdfb4ea6e59c5d316a5933a12f1504fe62aa5ea847d7f20f55b255d946a213",
+    "32cdfb4ea6e59c5d316a5933a12f1504fe62aa5ea847d7f20f55b255d946a213",
+    "32cdfb4ea6e59c5d316a5933a12f1504fe62aa5ea847d7f20f55b255d946a213",
+    "32cdfb4ea6e59c5d316a5933a12f1504fe62aa5ea847d7f20f55b255d946a213",
+    "32cdfb4ea6e59c5d316a5933a12f1504fe62aa5ea847d7f20f55b255d946a213",
+    "32cdfb4ea6e59c5d316a5933a12f1504fe62aa5ea847d7f20f55b255d946a213",
+    "32cdfb4ea6e59c5d316a5933a12f1504fe62aa5ea847d7f20f55b255d946a213",
+    "32cdfb4ea6e59c5d316a5933a12f1504fe62aa5ea847d7f20f55b255d946a213",
+    "32cdfb4ea6e59c5d316a5933a12f1504fe62aa5ea847d7f20f55b255d946a213",
+    "32cdfb4ea6e59c5d316a5933a12f1504fe62aa5ea847d7f20f55b255d946a213",
+    "32cdfb4ea6e59c5d316a5933a12f1504fe62aa5ea847d7f20f55b255d946a213",
+    "32cdfb4ea6e59c5d316a5933a12f1504fe62aa5ea847d7f20f55b255d946a213",
+    "32cdfb4ea6e59c5d316a5933a12f1504fe62aa5ea847d7f20f55b255d946a213"
+  ],
+  "rows": [
+    {
+      "id": "assets-address-on",
+      "proposal": "e23c4b903b32e2b8fd0a5908422d850576b968e8691b4e0e1f6a7dad135cb338",
+      "batch": {
+        "status": "PASS",
+        "forecast": "ACCEPTANCE_POSSIBLE",
+        "codes": []
+      },
+      "edit": {
+        "status": "PASS",
+        "forecast": "ACCEPTANCE_POSSIBLE",
+        "codes": []
+      },
+      "inverse": null
+    },
+    {
+      "id": "assets-address-off",
+      "proposal": "d3c22addff8c696a4b5b02445bcd9bf41126fabc2aef311292727e2bfaec7334",
+      "batch": {
+        "status": "PASS",
+        "forecast": "ACCEPTANCE_POSSIBLE",
+        "codes": []
+      },
+      "edit": {
+        "status": "PASS",
+        "forecast": "ACCEPTANCE_POSSIBLE",
+        "codes": []
+      },
+      "inverse": null
+    },
+    {
+      "id": "assets-address-upper",
+      "proposal": "7109bfc999581889319a24bea7d54e6dace080b130b272260c469356a2b74b51",
+      "batch": {
+        "status": "FAIL",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "VIRTUAL_OPTION_SYNTAX",
+          "TRANSACTION"
+        ]
+      },
+      "edit": {
+        "status": "FAIL",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "VIRTUAL_OPTION_SYNTAX",
+          "TRANSACTION"
+        ]
+      },
+      "inverse": null
+    },
+    {
+      "id": "assets-address-title",
+      "proposal": "cef707dedc5cf6771873cbfc5fc66d41b7963b5e7abebc1d8d13f781bbf890ea",
+      "batch": {
+        "status": "FAIL",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "VIRTUAL_OPTION_SYNTAX",
+          "TRANSACTION"
+        ]
+      },
+      "edit": {
+        "status": "FAIL",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "VIRTUAL_OPTION_SYNTAX",
+          "TRANSACTION"
+        ]
+      },
+      "inverse": null
+    },
+    {
+      "id": "assets-address-enable",
+      "proposal": "e1092662d32e7de1c7be4cf8e71eba44cebaabfac40252c2f5f8b6f175855659",
+      "batch": {
+        "status": "FAIL",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "VIRTUAL_OPTION_SYNTAX",
+          "TRANSACTION"
+        ]
+      },
+      "edit": {
+        "status": "FAIL",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "VIRTUAL_OPTION_SYNTAX",
+          "TRANSACTION"
+        ]
+      },
+      "inverse": null
+    },
+    {
+      "id": "assets-address-disable",
+      "proposal": "fac766670bba9698b4724060bcc59514493d17f8db957fd90432ff2fd3ed490e",
+      "batch": {
+        "status": "FAIL",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "VIRTUAL_OPTION_SYNTAX",
+          "TRANSACTION"
+        ]
+      },
+      "edit": {
+        "status": "FAIL",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "VIRTUAL_OPTION_SYNTAX",
+          "TRANSACTION"
+        ]
+      },
+      "inverse": null
+    },
+    {
+      "id": "assets-address-short",
+      "proposal": "a630b4283acd955e716069679469638a2432031df0e3e2d72579715d87ee4eef",
+      "batch": {
+        "status": "FAIL",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "VIRTUAL_OPTION_SYNTAX",
+          "TRANSACTION"
+        ]
+      },
+      "edit": {
+        "status": "FAIL",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "VIRTUAL_OPTION_SYNTAX",
+          "TRANSACTION"
+        ]
+      },
+      "inverse": null
+    },
+    {
+      "id": "assets-address-no",
+      "proposal": "0c00a73b10c77cf15602a409d42f427a72f9a7f22b3fffe090daa7eb574e64e5",
+      "batch": {
+        "status": "FAIL",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "VIRTUAL_OPTION_SYNTAX",
+          "TRANSACTION"
+        ]
+      },
+      "edit": {
+        "status": "FAIL",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "VIRTUAL_OPTION_SYNTAX",
+          "TRANSACTION"
+        ]
+      },
+      "inverse": null
+    },
+    {
+      "id": "assets-address-yes",
+      "proposal": "7ff0884214ebee456e1bfe0c6567b822d4fb224e7c5bd0d2a07bb76979f5e72b",
+      "batch": {
+        "status": "FAIL",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "VIRTUAL_OPTION_SYNTAX",
+          "TRANSACTION"
+        ]
+      },
+      "edit": {
+        "status": "FAIL",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "VIRTUAL_OPTION_SYNTAX",
+          "TRANSACTION"
+        ]
+      },
+      "inverse": null
+    },
+    {
+      "id": "assets-address-truth",
+      "proposal": "3d229b15610dfcfcc6f9492e8dd2d834a047fec853ab358487d77e7c78e4d030",
+      "batch": {
+        "status": "FAIL",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "VIRTUAL_OPTION_SYNTAX",
+          "TRANSACTION"
+        ]
+      },
+      "edit": {
+        "status": "FAIL",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "VIRTUAL_OPTION_SYNTAX",
+          "TRANSACTION"
+        ]
+      },
+      "inverse": null
+    },
+    {
+      "id": "assets-address-falsehood",
+      "proposal": "940c3abb020edcbd7476255571b3a012bb75eed942fcb366ee85b797cc054888",
+      "batch": {
+        "status": "FAIL",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "VIRTUAL_OPTION_SYNTAX",
+          "TRANSACTION"
+        ]
+      },
+      "edit": {
+        "status": "FAIL",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "VIRTUAL_OPTION_SYNTAX",
+          "TRANSACTION"
+        ]
+      },
+      "inverse": null
+    },
+    {
+      "id": "assets-address-one",
+      "proposal": "b9d7e05c3cac0a022c7c4e9c31ce1869c3cd89a0d60dfe0e24ba1e2d1f5410e8",
+      "batch": {
+        "status": "FAIL",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "VIRTUAL_OPTION_SYNTAX",
+          "TRANSACTION"
+        ]
+      },
+      "edit": {
+        "status": "FAIL",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "VIRTUAL_OPTION_SYNTAX",
+          "TRANSACTION"
+        ]
+      },
+      "inverse": null
+    },
+    {
+      "id": "assets-address-zero",
+      "proposal": "4229b762a80c44de9f65dec01551fbb95aed234822e5c529270fd2f31f636ae6",
+      "batch": {
+        "status": "FAIL",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "VIRTUAL_OPTION_SYNTAX",
+          "TRANSACTION"
+        ]
+      },
+      "edit": {
+        "status": "FAIL",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "VIRTUAL_OPTION_SYNTAX",
+          "TRANSACTION"
+        ]
+      },
+      "inverse": null
+    },
+    {
+      "id": "assets-address-invalid",
+      "proposal": "ac040e3e40e1a54a1b094de2a29777f1bb19d6910478db91229f23f2de1a55a5",
+      "batch": {
+        "status": "FAIL",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "VIRTUAL_OPTION_SYNTAX",
+          "TRANSACTION"
+        ]
+      },
+      "edit": {
+        "status": "FAIL",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "VIRTUAL_OPTION_SYNTAX",
+          "TRANSACTION"
+        ]
+      },
+      "inverse": null
+    },
+    {
+      "id": "assets-address-clear",
+      "proposal": "8af1cbfa225b8a7d9146a7b2f491f96b66aa6e30e13f75a3a0ac0e386acc1423",
+      "batch": {
+        "status": "FAIL",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "VIRTUAL_OPTION_SYNTAX",
+          "TRANSACTION"
+        ]
+      },
+      "edit": {
+        "status": "FAIL",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "VIRTUAL_OPTION_SYNTAX",
+          "TRANSACTION"
+        ]
+      },
+      "inverse": null
+    },
+    {
+      "id": "assets-port-on",
+      "proposal": "9326e6328fb349613083ef0a7bb0b8a622286d4af34c54cbbb93ca1362525985",
+      "batch": {
+        "status": "PASS",
+        "forecast": "ACCEPTANCE_POSSIBLE",
+        "codes": []
+      },
+      "edit": {
+        "status": "PASS",
+        "forecast": "ACCEPTANCE_POSSIBLE",
+        "codes": []
+      },
+      "inverse": null
+    },
+    {
+      "id": "assets-port-off",
+      "proposal": "94ac5849e4d2ef59c7160ad8c426f6a38b36385190a2a0068e7a38fbab78ff23",
+      "batch": {
+        "status": "PASS",
+        "forecast": "ACCEPTANCE_POSSIBLE",
+        "codes": []
+      },
+      "edit": {
+        "status": "PASS",
+        "forecast": "ACCEPTANCE_POSSIBLE",
+        "codes": []
+      },
+      "inverse": null
+    },
+    {
+      "id": "assets-port-upper",
+      "proposal": "eb30c1c8833fba5246b11123e3d44d58430462eded79f2f28bf4ac8a4585bb49",
+      "batch": {
+        "status": "FAIL",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "VIRTUAL_OPTION_SYNTAX",
+          "TRANSACTION"
+        ]
+      },
+      "edit": {
+        "status": "FAIL",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "VIRTUAL_OPTION_SYNTAX",
+          "TRANSACTION"
+        ]
+      },
+      "inverse": null
+    },
+    {
+      "id": "assets-port-title",
+      "proposal": "eb3d5c171b087dc29180a20ca81f5ae9812c255dc7b27b1b2743e56b0cc40030",
+      "batch": {
+        "status": "FAIL",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "VIRTUAL_OPTION_SYNTAX",
+          "TRANSACTION"
+        ]
+      },
+      "edit": {
+        "status": "FAIL",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "VIRTUAL_OPTION_SYNTAX",
+          "TRANSACTION"
+        ]
+      },
+      "inverse": null
+    },
+    {
+      "id": "assets-port-enable",
+      "proposal": "405d99eff1319064cb2fc88a750aa456e2c3739f32e99f6c08b8871bc3997de1",
+      "batch": {
+        "status": "FAIL",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "VIRTUAL_OPTION_SYNTAX",
+          "TRANSACTION"
+        ]
+      },
+      "edit": {
+        "status": "FAIL",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "VIRTUAL_OPTION_SYNTAX",
+          "TRANSACTION"
+        ]
+      },
+      "inverse": null
+    },
+    {
+      "id": "assets-port-disable",
+      "proposal": "8d1c907ea01edbeb6245c381f8a7392d0b608bb5624498d5949d27da4ea1d756",
+      "batch": {
+        "status": "FAIL",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "VIRTUAL_OPTION_SYNTAX",
+          "TRANSACTION"
+        ]
+      },
+      "edit": {
+        "status": "FAIL",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "VIRTUAL_OPTION_SYNTAX",
+          "TRANSACTION"
+        ]
+      },
+      "inverse": null
+    },
+    {
+      "id": "assets-port-short",
+      "proposal": "6911562dbf17e2333bc5c56de4b69124f41419322d1a21234eda4fba5a9a4c8f",
+      "batch": {
+        "status": "FAIL",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "VIRTUAL_OPTION_SYNTAX",
+          "TRANSACTION"
+        ]
+      },
+      "edit": {
+        "status": "FAIL",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "VIRTUAL_OPTION_SYNTAX",
+          "TRANSACTION"
+        ]
+      },
+      "inverse": null
+    },
+    {
+      "id": "assets-port-no",
+      "proposal": "aa5d8f8abdbd8b540fa3b59a1292c7301c20571cb38235397bd02f92d77a4661",
+      "batch": {
+        "status": "FAIL",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "VIRTUAL_OPTION_SYNTAX",
+          "TRANSACTION"
+        ]
+      },
+      "edit": {
+        "status": "FAIL",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "VIRTUAL_OPTION_SYNTAX",
+          "TRANSACTION"
+        ]
+      },
+      "inverse": null
+    },
+    {
+      "id": "assets-port-yes",
+      "proposal": "c5701c6561a8c58db3be4dda6217b08c1ffa2d8236853197eb990372108a5312",
+      "batch": {
+        "status": "FAIL",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "VIRTUAL_OPTION_SYNTAX",
+          "TRANSACTION"
+        ]
+      },
+      "edit": {
+        "status": "FAIL",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "VIRTUAL_OPTION_SYNTAX",
+          "TRANSACTION"
+        ]
+      },
+      "inverse": null
+    },
+    {
+      "id": "assets-port-truth",
+      "proposal": "73063146d78e831ae19536e3e99ad5454285edc1d3cd515f46389c46e8bb37ac",
+      "batch": {
+        "status": "FAIL",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "VIRTUAL_OPTION_SYNTAX",
+          "TRANSACTION"
+        ]
+      },
+      "edit": {
+        "status": "FAIL",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "VIRTUAL_OPTION_SYNTAX",
+          "TRANSACTION"
+        ]
+      },
+      "inverse": null
+    },
+    {
+      "id": "assets-port-falsehood",
+      "proposal": "02e93225f209214e2c08afb0f9947d7b892abf8a895b9d85367dcdd0a529d0e4",
+      "batch": {
+        "status": "FAIL",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "VIRTUAL_OPTION_SYNTAX",
+          "TRANSACTION"
+        ]
+      },
+      "edit": {
+        "status": "FAIL",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "VIRTUAL_OPTION_SYNTAX",
+          "TRANSACTION"
+        ]
+      },
+      "inverse": null
+    },
+    {
+      "id": "assets-port-one",
+      "proposal": "fac3a5a598ec2f47707206e49f83f37b253ddeaa099b07bd2ae413c69b81d72e",
+      "batch": {
+        "status": "FAIL",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "VIRTUAL_OPTION_SYNTAX",
+          "TRANSACTION"
+        ]
+      },
+      "edit": {
+        "status": "FAIL",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "VIRTUAL_OPTION_SYNTAX",
+          "TRANSACTION"
+        ]
+      },
+      "inverse": null
+    },
+    {
+      "id": "assets-port-zero",
+      "proposal": "7225e24b71a719ea24d37b02e0aad88ac5bb2471f8d2c76bb5e519ea42cb56e0",
+      "batch": {
+        "status": "FAIL",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "VIRTUAL_OPTION_SYNTAX",
+          "TRANSACTION"
+        ]
+      },
+      "edit": {
+        "status": "FAIL",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "VIRTUAL_OPTION_SYNTAX",
+          "TRANSACTION"
+        ]
+      },
+      "inverse": null
+    },
+    {
+      "id": "assets-port-invalid",
+      "proposal": "f00b00e06680ad41c07acba2c758e1dac1f9a86d64631b3f7f828c071500272b",
+      "batch": {
+        "status": "FAIL",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "VIRTUAL_OPTION_SYNTAX",
+          "TRANSACTION"
+        ]
+      },
+      "edit": {
+        "status": "FAIL",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "VIRTUAL_OPTION_SYNTAX",
+          "TRANSACTION"
+        ]
+      },
+      "inverse": null
+    },
+    {
+      "id": "assets-port-clear",
+      "proposal": "7b1e5801a1adbfb0e4d56634189378f7b2a566d8ca3a8471273fb299a08be695",
+      "batch": {
+        "status": "FAIL",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "VIRTUAL_OPTION_SYNTAX",
+          "TRANSACTION"
+        ]
+      },
+      "edit": {
+        "status": "FAIL",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "VIRTUAL_OPTION_SYNTAX",
+          "TRANSACTION"
+        ]
+      },
+      "inverse": null
+    }
+  ]
+}

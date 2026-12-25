@@ -196,7 +196,7 @@ pub(super) fn configured(db: &Db, t: &Value, names: &[String], q: &Request) -> V
 // Looking up an address in its own route table is insufficient evidence
 // for cross-family translation or crossing a listener's route domain.
 fn same_scope(db: &Db, t: &Value, q: &Request) -> bool {
-    if t["translate_address"] == false {
+    if t["translate_address"] != true || t["dnat"]["status"] == "UNRESOLVED" {
         return false;
     }
     if q.rd != 0 {

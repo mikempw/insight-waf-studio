@@ -48,6 +48,11 @@ pub fn error(source: &str, line: usize, message: &str) -> Value {
 fn routing_value(obj: Option<&Obj>, field: &str) -> Option<String> {
     let obj = obj?;
     let value = obj.fields.get(field)?.val()?;
+    if matches!(field, "translate-address" | "translate-port")
+        && !matches!(value, "enabled" | "disabled")
+    {
+        return None;
+    }
     if (checks::pool_control(field) || field == "service-down-immediate-action")
         && !checks::control_value(&obj.kind, field, value) {
         return None;
@@ -412,6 +417,7 @@ fn evaluate(
                         | "cmp-enabled"
                         | "service-down-immediate-action"
                         | "source-port"
+                        | "translate-address"
                         | "translate-port"
                         | "rate-limit-mode"
                         | "rate-limit-src-mask"

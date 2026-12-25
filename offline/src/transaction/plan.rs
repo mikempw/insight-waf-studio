@@ -140,6 +140,8 @@ fn field(buf: &mut String, k: &str, f: &Field, creating: bool, kind: &str) -> Re
         "enabled" | "disabled" | "vlans-enabled" | "vlans-disabled" | "ip-forward"
         | "l2-forward" | "reject" | "dhcp-relay"
             if f.args.is_empty() => {}
+        "translate-address" | "translate-port"
+            if kind == "ltm virtual" && matches!(f.val(), Some("enabled" | "disabled")) => {}
         "address"
         | "pool"
         | "fallback-persistence"
@@ -175,8 +177,6 @@ fn field(buf: &mut String, k: &str, f: &Field, creating: bool, kind: &str) -> Re
         | "redirect-rewrite"
         | "request-chunking"
         | "ip-protocol"
-        | "translate-address"
-        | "translate-port"
         | "connection-limit"
         | "rate-limit"
         | "address-status"
@@ -512,6 +512,11 @@ fn render(base: &Db, state: &Db, keys: &[String], release: Option<[u32;4]>) -> R
         let (order, action) = match (old, new) {
             (Some(_), None) => (rank, "create"),
             (Some(a), Some(b)) => {
+                if a.kind == "ltm virtual" && ["translate-address", "translate-port"].iter()
+                    .any(|key| b.fields.contains_key(*key) && !a.fields.contains_key(*key))
+                {
+                    return Err("Load a baseline with explicit original values for each destination translation flag being edited. A guessed default cannot restore an omitted setting.");
+                }
                 if b.fields
                     .keys()
                     .any(|k| !a.fields.contains_key(k) && !can_reset(k, a))

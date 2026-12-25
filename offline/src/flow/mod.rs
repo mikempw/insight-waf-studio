@@ -2,6 +2,7 @@
 // No sockets, DNS, Tcl, packet replay or modeled health checks.
 mod access;
 mod affinity;
+mod dnat;
 mod dns_listener;
 mod egress;
 mod firewall;
@@ -389,11 +390,12 @@ fn translation(db: &Db, v: &Obj, q: &Request, r: &mut Value, standalone: bool) {
     r["persistence"] = names(v, "persist");
     r["default_persistence"] = json!(default_persistence(v));
     r["fallback_persistence"] = json!(val(v, "fallback-persistence").filter(|s| *s != "none"));
-    r["translate_address"] = json!(val(v, "translate-address") != Some("disabled"));
-    r["translate_port"] = json!(val(v, "translate-port") != Some("disabled"));
+    dnat::flags(v, r);
 }
 fn backends(db: &Db, p: &Obj, v: &Obj, q: &Request, r: &mut Value) {
     let mut choices = vec![];
+    let mut destinations = vec![];
+    let explicit = dnat::explicit(v);
     let mut count = 0;
     let mut possible = 0;
     let mut issue = priority::pool_issue(p);
@@ -460,18 +462,22 @@ fn backends(db: &Db, p: &Obj, v: &Obj, q: &Request, r: &mut Value) {
         if !off {
             possible += 1
         }
-        let target = if r["translate_address"] == false {
+        let target = if r["translate_address"].is_null() {
+            Value::Null
+        } else if r["translate_address"] == false {
             json!(q.dst)
         } else if valid {
             json!(addr)
         } else {
             Value::Null
         };
-        let service = if port == 0 || r["translate_port"] == false {
-            q.port
-        } else {
-            port
-        };
+        let service = r["translate_port"]
+            .as_bool()
+            .map(|translate| if port == 0 || !translate { q.port } else { port });
+        if explicit {
+            destinations.push(json!({"member":member.word,"configured_address":addr,"configured_port":port,
+                "address":target,"port":service}));
+        }
         choices.push(
             json!({"member":member.word,"address":target,"port":service,"admin_disabled":off,"priority_group":group}),
         );
@@ -486,6 +492,7 @@ fn backends(db: &Db, p: &Obj, v: &Obj, q: &Request, r: &mut Value) {
     r["priority"] = activation;
     r["member_count"] = json!(count);
     r["members"] = json!(choices);
+    dnat::attach(v, q, r, destinations);
     caps.attach(p, v, r);
     health::attach(db, p, r, monitor_override, q.down.is_none());
     egress::attach(db, v, q, r);
@@ -651,6 +658,7 @@ const STEPS: &[&str] = &[
     "egress",
     "member_count",
     "snat",
+    "dnat",
     "translate_address",
     "translate_port",
     "persistence",
@@ -743,6 +751,9 @@ pub(super) fn attach(
     if before.get("limits").is_some() || risk.get("limits").is_some() {
         result["review"] = json!(true);
     }
+    if dnat::review(&before) || dnat::review(risk) {
+        result["review"] = json!(true);
+    }
     if before["egress"]["status"] == "REVIEW" || risk["egress"]["status"] == "REVIEW" {
         result["review"] = json!(true);
     }
@@ -756,6 +767,7 @@ pub(super) fn attach(
     }
     if let Some(back) = restored {
         let matches = diff(&result["before"], &back).is_empty()
+            && back["dnat"]["status"] != "UNRESOLVED"
             && back["limits"]["status"] != "UNRESOLVED"
             && back["sni"]["status"] != "UNRESOLVED"
             && back["http_stack"]["status"] != "UNRESOLVED"
