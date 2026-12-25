@@ -56,7 +56,7 @@ def exercise(browser, origin):
       const {reviewOptions}=await import('/rc88-review-editor.mjs');
       return (await reviewOptions()).map(e=>({
         source:e.source,profile:e.profile,hash:e.hash,template:e.template,
-        service:!!e.service,change:e.setting?.change||e.row.recoveryControl?.example?.change
+        service:!!e.service,code:e.row.findings[0],change:e.setting?.change||e.row.recoveryControl?.example?.change
       }));
     }""")
     service = next(r for r in records if r['service'])
@@ -71,10 +71,13 @@ def exercise(browser, origin):
         expect(at('#vSaveUndo')).to_be_enabled()
         expect(at('#vDownloadConf')).to_be_enabled()
 
-    def no_exports():
+    def no_exports(modeled=False):
         for field in ['vSaveUndo', 'vDownloadConf', 'vSend']:
             expect(at('#'+field)).to_be_disabled()
-        expect(at('#vScript')).to_be_empty()
+        if modeled:
+            expect(at('#vScript')).to_contain_text('delete ltm virtual')
+        else:
+            expect(at('#vScript')).to_be_empty()
 
     # A user may save the checked alternative. A silently replaced proposal
     # must never receive the example's script or diagnostic report.
@@ -123,7 +126,7 @@ def exercise(browser, origin):
     config.click()
     at('#vLabBaseline > summary').click()
     expect(at('#vLabProfile option')).to_have_count(18)
-    checks, credentials = 0, 0
+    checks, credentials, risk_holds = 0, 0, 0
     for row in records:
         choose(row)
         if row['template']:
@@ -142,11 +145,16 @@ def exercise(browser, origin):
             editor.fill(row['change'])
             at('#vRun').click()
         expect(at('#vState')).to_have_text('Change blocked')
-        expect(at('#vTx')).to_have_text('REVIEW')
-        expect(at('#vBack')).to_have_text('Blocked')
-        no_exports()
+        modeled = row['service'] and row['profile'] == 'asm,ltm'
+        expect(at('#vTx')).to_have_text('PASS' if modeled else 'REVIEW')
+        expect(at('#vBack')).to_have_text('Verified' if modeled else 'Blocked')
+        if modeled:
+            expect(at('#vRisk')).to_have_text('BLOCK')
+            expect(at('#vItems')).to_contain_text(row['code'])
+            risk_holds += 1
+        no_exports(modeled)
         # Check handlers directly too. Disabled buttons alone are insufficient.
-        assert page.evaluate("""async hash=>{
+        assert page.evaluate("""async ([hash,risk])=>{
           const before=downloads.length;
           await vSaveUndo.onclick();
           await vDownloadConf.onclick();
@@ -154,12 +162,16 @@ def exercise(browser, origin):
           await vSave.onclick();
           const r=JSON.parse(downloads.at(-1).body);
           return downloads.length===before+1&&r.tx.change_report.sha256.proposal===hash&&
-            r.preflight.source==='RUST_MODEL'&&r.preflight.blocked===true&&
-            r.tx.generated_rollback.status==='NOT_RUN'&&!r.tx.generated_rollback.script&&
-            r.tx.rollback_gate.verified===false&&r.recordedMerge.blocked===true&&r.sendable===false;
-        }""", row['hash']), row['source']
+            r.recordedMerge.blocked===true&&r.sendable===false&&r.tx.change_report.decision==='BLOCK'&&
+            (risk?r.preflight===null&&r.tx.generated_rollback.status==='PASS'&&r.tx.rollback_gate.verified===true&&
+             r.tx.generated_rollback.script===vScript.textContent&&r.tx.generated_rollback.native_verified===false&&
+             r.tx.change_report.factors.some(f=>f.code===risk&&f.points===80):
+             r.preflight.source==='RUST_MODEL'&&r.preflight.blocked===true&&
+             r.tx.generated_rollback.status==='NOT_RUN'&&!r.tx.generated_rollback.script&&
+             r.tx.rollback_gate.verified===false);
+        }""", [row['hash'], row['code'] if modeled else None]), row['source']
         checks += 1
-    assert (checks, credentials) == (70, 3)
+    assert (checks, credentials, risk_holds) == (70, 3, 31)
     assert page.evaluate("testWorkers.filter(path=>path==='/rc88-native-worker.js').length") >= 71
     # The verifier shares these export controls with TMSH transactions.
     config.click()
