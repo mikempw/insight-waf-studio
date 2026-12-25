@@ -30,7 +30,7 @@ const risks=new Set(['POOL_PRIORITY_CAPACITY','MONITOR_ZERO','MONITOR_TIMING','R
 const protocolFailures=new Map([
  ['ltm virtual',new Set(['UDP_TCP_PROFILE','TCP_UDP_PROFILE','UDP_HTTP_PROFILE',
   'TCP_CONTEXT_INCOMPLETE','HTTP_CONTEXT_INCOMPLETE','SSL_CONTEXT','HTTP2_TLS_COMPATIBILITY',
-  'HTTP2_SERVER_ONLY','HTTP2_HTTP_REQUIRED','HTTP2_CLIENT_SSL','ONECONNECT_CONTEXT'])],
+  'HTTP2_SERVER_ONLY','HTTP2_HTTP_REQUIRED','HTTP2_CLIENT_SSL','ONECONNECT_CONTEXT','FASTL4_CONFLICT','FASTL4_SPLIT_CONTEXT'])],
  ['ltm pool',new Set(['POOL_MEMBER_DUPLICATE','ADDRESS_CONFLICT'])]
 ]);
 const command=/^(create|modify|delete) ((ltm (?:monitor https|pool|node|virtual|profile (?:client|server)-ssl)|net (?:vlan|self|route-domain|route)|security firewall (?:address-list|rule-list|policy)) \/Common\/[\w.-]+)(?: ([a-zA-Z0-9._:/{} -]{1,1024}))?$/;

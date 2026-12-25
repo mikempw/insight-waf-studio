@@ -293,3 +293,107 @@ fn suite_holds_even_when_a_pool_assertion_matches_the_configured_path() {
     assert_eq!(row["before"]["http_stack"]["client_http2"], "/Common/http2");
     assert_eq!(row["before"]["http_stack"]["native_verified"], false);
 }
+
+#[test]
+fn datagram_and_fastl4_names_cannot_establish_delivery_or_a_server_handshake() {
+    for (proto, transport) in [("udp", "udp"), ("udp", "fastL4"), ("tcp", "fastL4")] {
+        let text = service()
+            .replace(H2, "")
+            .replace("/Common/http { context all }", "")
+            .replace(
+                "ip-protocol tcp",
+                &format!("ip-protocol {proto} serverssl-use-sni enabled"),
+            )
+            .replace(
+                "profiles { /Common/tcp ",
+                &format!("profiles {{ /Common/{transport} "),
+            );
+        let q =
+            json!({"source":"192.0.2.8","destination":"198.51.100.81","port":443,"protocol":proto});
+        for option in [
+            "",
+            "/Common/oneconnect { context all }",
+            "/Common/http { context all }",
+        ] {
+            let base = text.replace(PROFILE, &format!("{option} {PROFILE}"));
+            let t = inspect(&base, &q.to_string());
+            let card = &t["http_stack"];
+            let reason = card["reason"].as_str().unwrap();
+            assert_eq!(card["status"], "UNRESOLVED");
+            assert_eq!(card["server"]["ssl"], "/Common/serverssl");
+            assert_eq!(card["client"]["ssl"], "/Common/edge");
+            assert_eq!(card["server"]["transport"], format!("/Common/{transport}"));
+            assert_eq!(reason.contains("UDP"), proto == "udp");
+            assert_eq!(reason.contains("FastL4"), transport == "fastL4");
+            assert!(reason.contains("TMM delivery is unconfirmed"));
+            assert!(reason.contains("server SNI"));
+            assert_eq!(t["sni"]["serverssl_use_sni"], true);
+            assert_eq!(t["sni"]["status"], "UNRESOLVED");
+            assert!(t["sni"]["client_name_match"].is_null());
+            let mut check = q.clone();
+            check["expected_pool"] = json!("/Common/service");
+            let suite = json!([check]).to_string();
+            let tx = verify_requests(
+                "audit",
+                &base,
+                "",
+                "",
+                "17.5.1.6",
+                0,
+                None,
+                true,
+                None,
+                Some(&suite),
+            );
+            let row = &tx["suite"]["cases"][0];
+            assert_eq!(row["status"], "REVIEW", "{tx}");
+            assert_eq!(
+                row["before"]["http_stack"]["server_transport"],
+                format!("/Common/{transport}")
+            );
+        }
+    }
+}
+
+#[test]
+fn a_plain_fastl4_or_udp_pool_does_not_imply_application_processing() {
+    for (proto, transport) in [("udp", "udp"), ("udp", "fastL4"), ("tcp", "fastL4")] {
+        let base = service().split_once("ip-protocol").unwrap().0.to_owned()
+           + &format!("ip-protocol {proto} pool /Common/service profiles {{ /Common/{transport} {{ }} }} }}\n");
+        let q =
+            json!({"source":"192.0.2.8","destination":"198.51.100.81","port":443,"protocol":proto});
+        let t = inspect(&base, &q.to_string());
+        assert!(t.get("http_stack").is_none() && t.get("sni").is_none());
+    }
+}
+
+#[test]
+fn competing_transports_are_unresolved_even_without_a_tls_attachment() {
+    for proto in ["tcp", "udp"] {
+        let q =
+            json!({"source":"192.0.2.8","destination":"198.51.100.81","port":443,"protocol":proto});
+        let service = service();
+        let prefix = service.split_once("ip-protocol").unwrap().0;
+        for split in [true, false] {
+            let (a, b) = if split {
+                ("context clientside ", "context serverside ")
+            } else {
+                ("", "")
+            };
+            let text=format!("{prefix}ip-protocol {proto} pool /Common/service profiles {{ /Common/{proto} {{ {a}}} /Common/fastL4 {{ {b}}} }} }}\n");
+            let card = &inspect(&text, &q.to_string())["http_stack"];
+            assert_eq!(card["status"], "UNRESOLVED");
+            assert!(card["reason"]
+                .as_str()
+                .unwrap()
+                .contains("More than one transport"));
+            if split {
+                assert_eq!(card["client"]["transport"], format!("/Common/{proto}"));
+                assert_eq!(card["server"]["transport"], "/Common/fastL4");
+            } else {
+                assert!(card["client"]["transport"].is_null());
+                assert!(card["server"]["transport"].is_null());
+            }
+        }
+    }
+}

@@ -46,7 +46,14 @@ export function checkStrict(part,index,recorded,observation,tx){
  }
  assert.equal(outcome,'MCPD_REJECTED');
  let reason;
- if([2,'variants','followup'].includes(part)){
+ const variant=['variants','followup'].includes(part);
+ const h2=(part===2&&index===183)||(part===4&&[31,35].includes(index))||(variant&&index===47);
+ const fast=(part===2&&index===184)||(variant&&index===48)||(part==='transport'&&index===86);
+ if(h2||fast){
+  assert.equal(recorded,'REVIEW');
+  assert.deepEqual(observation,[1,'MCPD_REJECTED',part==='transport'?'01070095':'01070734']);
+  reason=h2?'HTTP2_TLS_COMPATIBILITY':'FASTL4_CONFLICT';
+ }else if([2,'variants','followup'].includes(part)){
   assert.equal(recorded,'REVIEW');
   const [node,listener]=part===2?[136,178]:[36,45];
   assert.ok(index===node||index===listener);
@@ -170,7 +177,7 @@ export async function generate(native=false){
   }
  }
  assert.equal(lookup.size,748);
- assert.equal(Object.keys(activeStrict).length,24);
+ assert.equal(Object.keys(activeStrict).length,32);
  const data={version,build,worker,activeStrictWorker,activeStrict,profiles,baselines,times,changes,
   results:[...table.keys()].map(k=>JSON.parse(k)),lookup:Object.fromEntries(lookup)};
  return '// Generated from paired validation-only receipts by scripts/rc91-matrix-index.mjs.\nexport default '+JSON.stringify(data)+';\n';

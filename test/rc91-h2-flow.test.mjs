@@ -12,6 +12,8 @@ import {h2Cases} from './rc91-h2-cases.mjs';
 import {h2modeCases} from './rc91-h2mode-cases.mjs';
 import {h2routerCases} from './rc91-h2router-cases.mjs';
 import {h2extraCases} from './rc91-h2extra-cases.mjs';
+import {fastpathCases} from './rc91-fastpath-cases.mjs';
+import {fpcontrolCases} from './rc91-fpcontrol-cases.mjs';
 
 const read=file=>readFileSync(new URL(file,import.meta.url),'utf8').replaceAll('\r\n','\n');
 const sha=text=>createHash('sha256').update(text).digest('hex');
@@ -82,13 +84,15 @@ function expectedSide(text,side){
  const paths=entries.filter(([,path,scope])=>(scope===side+'side'||scope==='all'||!scope&&path!=='/Common/http2')).map(([,path])=>path);
  const field=re=>paths.find(path=>re.test(path))??null;
  return {transport:field(/\/(?:tcp|udp|fastL4)$/),http:field(/\/(?:http|h2r_http|h2extra_leaf)$/),http2:field(/\/http2$/),router:field(/\/httprouter$/),
-  ssl:field(/\/(?:clientssl|serverssl|h2lab_client|h2mode_client|h2r_client|h2extra_client)$/),oneconnect:field(/\/oneconnect$/)};
+  ssl:field(/\/(?:clientssl|serverssl|h2lab_client|h2mode_client|h2r_client|h2extra_client|fplab_client|fpcontrol_client)$/),oneconnect:field(/\/oneconnect$/)};
 }
 for(const [part,rows,pin] of [
  ['h2',main,'046be0eb53dff250ee2d6c72a73fe1d3abb953bb00706da6cb548304f98ed3cf'],
  ['h2mode',h2modeCases(),'72004eb18491c467d3eaaaa04935b1d05d5b0866adb243bc11c6d9c16a809bdf'],
  ['h2router',h2routerCases(),'a92f097ca7d850a909cb58fb9c8cca4281cc80fe7e93b8a23f0d71a81dc6ab5b'],
  ['h2extra',h2extraCases(),'336144f28af0cb7ae41cffc782a456b6e26f91c4708f22262e83dfe71a565917'],
+ ['fastpath',fastpathCases(),'eee7d8fb996926feb9243dffc01562d7f52882b4ad5aaf18a147ab7e82488a2e'],
+ ['fpcontrol',fpcontrolCases(),'ae8ccc902fa76bdc4425d70397688012b27dc956755517c105c0ce5827ff276b'],
 ]){
  test(part+' contexts on both sides stay separate from paired configuration results',async()=>{
   const raw=read('rc91-ve-matrix-'+part+'.json'),receipt=JSON.parse(raw);
@@ -97,9 +101,14 @@ for(const [part,rows,pin] of [
   assert.deepEqual(receipt.profiles.map(p=>p.modules),['asm,ltm','apm,ltm']);
   assert.deepEqual([receipt.validationOnly,receipt.unchanged,receipt.rollbackVerified,receipt.deploymentEnabled],[true,true,false,false]);
   for(const {text,index,module:id} of rows){
-   const q=text.includes('ip-protocol udp')?{source:request.source,destination:request.destination,port:443,protocol:'udp'}:request;
+   const destination=['fastpath','fpcontrol'].includes(part)?'198.51.100.186':request.destination;
+   const q=text.includes('ip-protocol udp')?{source:request.source,destination,port:443,protocol:'udp'}:{...request,destination};
    const f=await inspect(text,'',q);
-   const triggered=/\/Common\/(?:http2|oneconnect|httprouter) | http-mrf-routing /.test(text);
+   if(part==='fastpath')assert.equal(f.before.virtual,'/Common/fplab_vip',id);
+   if(part==='fpcontrol')assert.equal(f.before.virtual,'/Common/fpcontrol_vip',id);
+   const mixed=text.includes('/Common/fastL4 { ')&&/\/Common\/(?:tcp|udp) \{ /.test(text);
+   const triggered=mixed||/\/Common\/(?:http2|oneconnect|httprouter) | http-mrf-routing /.test(text)||
+    /\/Common\/(?:fastL4|udp) /.test(text)&&/\/Common\/(?:http|clientssl|serverssl) |ltm profile client-ssl /.test(text);
    const card=f.before.http_stack;
    if(id==='h2mode/clear-fast'){
     assert.equal(f.review,true);
@@ -111,6 +120,12 @@ for(const [part,rows,pin] of [
     check(f.before,id);
     if(id.endsWith('-implicit'))assert.equal(card.status,'UNRESOLVED',id);
     if(!text.includes('/Common/tcp { '))assert.equal(card.status,'UNRESOLVED',id);
+    if(q.protocol==='udp'||text.includes('/Common/fastL4 ')){
+     assert.equal(card.status,'UNRESOLVED',id);
+     assert.match(card.reason,/TMM delivery is unconfirmed/,id);
+     if(q.protocol==='udp')assert.match(card.reason,/UDP/,id);
+     if(text.includes('/Common/fastL4 '))assert.match(card.reason,/FastL4/,id);
+    }
     if(card.status==='CONFIGURED'){
      assert.equal(card.client.transport,'/Common/tcp',id);
      assert.equal(card.server.transport,'/Common/tcp',id);
@@ -125,9 +140,11 @@ for(const [part,rows,pin] of [
       assert.equal(card.client.oneconnect,null,id);
      }
     }
-    if(id.endsWith('-mrfbad')){
+    if(id.endsWith('-mrfbad')||mixed&&!id.endsWith('-split-overlap')){
      assert.equal(card.status,'UNRESOLVED',id);
      assert.equal(card.http_mrf_routing,null);
+     assert.equal(card.client_renegotiation,null);
+     for(const side of ['client','server'])assert.ok(Object.values(card[side]).every(x=>x===null),id);
     }else{
      assert.equal(card.http_mrf_routing,text.includes('/Common/httprouter { context all }')?true:null,id);
      if(text.includes(' http-mrf-routing '))assert.equal(card.status,'UNRESOLVED',id);
@@ -155,6 +172,47 @@ for(const [part,rows,pin] of [
   }
  });
 }
+
+test('synthetic upstream SNI options never imply delivery on FastL4 or datagram listeners',async()=>{
+ for(const {text,module:id} of fastpathCases()){
+  if(!/\/(?:origin|bridge)-fp-(?:udp|fastudp|fasttcp)-(?:plain|reuse)$/.test(id))continue;
+  const udp=text.includes('ip-protocol udp');
+  const q={source:request.source,destination:'198.51.100.186',port:443,protocol:udp?'udp':'tcp'};
+  const synthetic=text.replace(' source-address-translation ',' serverssl-use-sni enabled source-address-translation ');
+  const f=await inspect(synthetic,'',q);
+  const h=check(f.before,id);
+  assert.equal(f.before.pool,'/Common/fplab_pool');
+  assert.equal(f.review,true,id);
+  assert.equal(h.status,'UNRESOLVED',id);
+  assert.match(h.reason,/server SNI setting cannot confirm/,id);
+  assert.equal(h.server.ssl,'/Common/serverssl',id);
+  assert.equal(f.before.sni.status,'UNRESOLVED',id);
+  assert.equal(f.before.sni.serverssl_use_sni,true,id);
+  assert.equal(f.before.sni.client_name_match,null,id);
+  assert.equal(f.before.sni.tls_verified,false,id);
+ }
+});
+
+test('a synthetic transport edit can expose a pool to UDP without demonstrating TLS delivery or verifying the undo',async()=>{
+ const text=fastpathCases().find(r=>r.module==='fastpath/bridge-fp-tcp-plain').text;
+ const change=p=>'modify ltm virtual /Common/fplab_vip ip-protocol '+p+' profiles replace-all-with { /Common/'+p+
+  ' { } /Common/fplab_client { context clientside } /Common/serverssl { context serverside } }';
+ const q={source:request.source,destination:'198.51.100.186',port:443,protocol:'udp'};
+ for(const undo of ['tcp','udp']){
+  const f=await inspect(text,change('udp'),q,change(undo));
+  assert.equal(f.before.outcome,'NO_MATCH');
+  assert.equal(f.after.outcome,'POOL');
+  assert.equal(f.status,'INDETERMINATE');
+  assert.equal(f.review,true);
+  assert.ok(f.changed_fields.includes('http_stack'));
+  const card=check(f.after,'datagram edit');
+  assert.equal(card.status,'UNRESOLVED');
+  assert.equal(card.server.transport,'/Common/udp');
+  assert.equal(card.server.ssl,'/Common/serverssl');
+  assert.equal(f.rollback.matches_modeled_path,undo==='tcp');
+  assert.equal(ctx.result.rollback_gate.verified,false);
+ }
+});
 
 test('a changed HTTP/2 context is visible under the same profile names and a wrong undo remains visible',async()=>{
  const context=side=>'modify ltm virtual /Common/h2lab_vip profiles replace-all-with { /Common/tcp { } /Common/http { context all } /Common/http2 { context '+side+' } /Common/h2lab_client { context clientside } /Common/serverssl { context serverside } }';

@@ -687,7 +687,7 @@ export async function mountFlow(panel,{draft,original,current,inspectFlow,record
    }else if(site){
     const {sitesForInputs}=await import('./rc91-sites-builder.mjs');
     sample=sitesForInputs(draft.baseline,draft.proposal,draft.profile)?.request;
-   }else if(draft.proposal.includes('/Common/h2lab_vip ')||draft.proposal.includes('/Common/h2r_vip ')){
+   }else if(/ltm virtual \/Common\/(h2lab|h2r|h2extra|h2mode|fplab)_vip /.test(draft.proposal)){
     const {h2ForInputs}=await import('./rc91-h2-builder.mjs');
     sample=h2ForInputs(draft.baseline,draft.proposal,draft.profile)?.request;
    }else if(draft.proposal.includes('/Common/sni91_vip ')||draft.proposal.includes('/Common/tls91_vip ')){
@@ -739,7 +739,7 @@ export async function mountFlow(panel,{draft,original,current,inspectFlow,record
  const port=field(fields,'Port','Destination port',sample?.port??'443');
  port.inputMode='numeric';
  for(const name of ['tcp','udp','sctp'])protocol.add(new Option(name.toUpperCase(),name));
- field(fields,'Protocol','Protocol','tcp',protocol);
+ field(fields,'Protocol','Protocol',sample?.protocol==='udp'?'udp':'tcp',protocol);
  const sourcePort=field(optional,'SourcePort','Source port');
  sourcePort.inputMode='numeric';
  sourcePort.placeholder='1–65535';
@@ -751,6 +751,7 @@ export async function mountFlow(panel,{draft,original,current,inspectFlow,record
  hostname.placeholder='shop.example.invalid';
  const uri=field(optional,'Uri','Request URI',sample?.uri);
  uri.placeholder='/checkout';
+ sni.disabled=hostname.disabled=uri.disabled=protocol.value!=='tcp';
  const button=el('button','Trace request'),status=el('p'),output=el('div');
  button.id='vFlowRun';button.type='button';
  status.id='vFlowStatus';status.setAttribute('role','status');

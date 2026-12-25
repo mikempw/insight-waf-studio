@@ -76,12 +76,16 @@ fn summary(t: &Value) -> Value {
         report["http_stack"] = json!({
             "status":stack["status"], "http_mrf_routing":stack["http_mrf_routing"],
             "client_http2":stack["client"]["http2"],"server_http2":stack["server"]["http2"],
+            "client_transport":stack["client"]["transport"],"server_transport":stack["server"]["transport"],
             "native_verified":false,"traffic_verified":false,"tls_verified":false
         });
     }
     report
 }
 fn certain(t: &Value) -> bool {
+    if t["http_stack"]["status"] == "UNRESOLVED" {
+        return false;
+    }
     // A static lack of a target can be determined even though the single
     // trace warns the operator. Other warnings must never certify a route.
     let w = t["warnings"].as_array().unwrap();

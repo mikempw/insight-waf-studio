@@ -517,7 +517,7 @@ export function verification({$,work,api,secured,host,download}){
       }
       if(r.recordedMerge.serviceAlternative){
         const alternative=r.recordedMerge.serviceAlternative;
-        item(r.recordedMerge.timingWarning?'Monitor timing comparison':
+        item(alternative.trafficReview?'Traffic comparison':r.recordedMerge.timingWarning?'Monitor timing comparison':
           r.recordedMerge.record.native==='ACCEPTED'?'Capacity comparison':'Service correction',alternative.advice+' Both lab VEs accepted the alternative for configuration validation only.');
         showAlternative(alternative);
       }
@@ -639,7 +639,7 @@ export function verification({$,work,api,secured,host,download}){
           const edge=proposal.includes('ltm virtual /Common/edge91_vip ')||proposal.includes('ltm virtual /Common/orders91_vip ');
           const health=proposal.includes('ltm pool /Common/health91_pool ');
           const sni=proposal.includes('ltm virtual /Common/sni91_vip ')||proposal.includes('ltm virtual /Common/tls91_vip ');
-          const h2=proposal.includes('ltm virtual /Common/h2lab_vip ')||proposal.includes('ltm virtual /Common/h2r_vip ');
+          const h2=/ltm virtual \/Common\/(?:h2lab|h2r|fplab|fpcontrol|h2mode|h2extra)_vip /.test(proposal);
           if(access||edge||health||sni||h2||proposal.includes('gtm wideip a /Common/site91.example.invalid ')){
             try{
               const ui=access?await import('./rc91-access-builder.mjs'):
@@ -667,12 +667,14 @@ export function verification({$,work,api,secured,host,download}){
           const capacity=evidence?.match&&evidence.record.native==='ACCEPTED'&&
             (tx.findings.some(f=>f.code==='POOL_PRIORITY_CAPACITY')||
              tx.change_report.factors.some(f=>f.code==='NO_BACKEND'));
-          if(capacity||evidence?.blocked&&(evidence?.timingWarning||
+          const trafficReview=evidence?.match&&evidence.blocked&&evidence.record.native==='ACCEPTED'&&
+            evidence.comparison?.reason==='STRICT_REVIEW'&&/ltm virtual \/Common\/(h2lab|h2r|h2extra|h2mode|fplab|fpcontrol)_vip /.test(proposal);
+          if(trafficReview||capacity||evidence?.blocked&&(evidence?.timingWarning||
              evidence?.match&&['MCPD_REJECTED','SYNTAX_REJECTED','INPUT_REJECTED'].includes(evidence.record.native))&&
              !evidence.comparison?.review?.correction&&!evidence.serviceAlternative){
             try{
-              const {serviceComparison,capacityComparison}=await import('./rc91-service-comparison.mjs');
-              const alternative=await (capacity?capacityComparison:serviceComparison)(baseline,proposal,labProfile);
+              const {serviceComparison,capacityComparison,transportReviewComparison}=await import('./rc91-service-comparison.mjs');
+              const alternative=await (trafficReview?transportReviewComparison:capacity?capacityComparison:serviceComparison)(baseline,proposal,labProfile);
               if(alternative)evidence.serviceAlternative=alternative;
             }catch{/* A missing comparison cannot change the original decision. */}
           }

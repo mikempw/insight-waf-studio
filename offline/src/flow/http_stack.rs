@@ -226,23 +226,37 @@ fn unresolved(v: &Obj, stack: &Value) -> Option<&'static str> {
 }
 
 pub(super) fn attach(db: &Db, v: &Obj, r: &mut Value) {
-    if !v.fields.contains_key(MRF)
-        && !checks::pairs(list(v, "profiles")).take(64).any(|(t, _)| {
-            matches!(t.word, H2 | ONE | ROUTER)
-                || checks::absolute(t.word)
-                    && ["http2", "oneconnect", "httprouter"]
-                        .iter()
-                        .any(|kind| db.contains_key(&format!("ltm profile {kind} {}", t.word)))
+    let entries = list(v, "profiles");
+    let has = |name: &str| checks::pairs(entries).take(64).any(|(t, _)| t.word == name);
+    let fast = has("/Common/fastL4");
+    let datagram = val(v, "ip-protocol") == Some("udp") || has("/Common/udp");
+    let mixed = fast && (has("/Common/tcp") || has("/Common/udp"));
+    let alternate = fast || datagram;
+    let declares = |kinds: &[&str]| {
+        checks::pairs(entries).take(64).any(|(t, _)| {
+            checks::absolute(t.word)
+                && kinds.iter().any(|kind| {
+                    t.word.strip_prefix("/Common/") == Some(*kind)
+                        || db.contains_key(&format!("ltm profile {kind} {}", t.word))
+                })
         })
+    };
+    let proxy = v.fields.contains_key(MRF)
+        || declares(&[
+            "http2",
+            "oneconnect",
+            "httprouter",
+            "one-connect",
+            "http-router",
+        ]);
+    if !proxy
+        && !(alternate
+            && (mixed
+                || has(CLIENT)
+                || has(SERVER)
+                || v.fields.contains_key("serverssl-use-sni")
+                || declares(&["http", "client-ssl", "server-ssl"])))
     {
-        let has = |name: &str| {
-            checks::pairs(list(v, "profiles"))
-                .take(64)
-                .any(|(profile, _)| profile.word == name)
-        };
-        if has("/Common/fastL4") && has("/Common/http") {
-            warn(r,"Do not infer HTTP processing from a FastL4 pool match. Verify the required full-proxy behavior separately.");
-        }
         return;
     }
     let empty_stack = || {
@@ -258,10 +272,28 @@ pub(super) fn attach(db: &Db, v: &Obj, r: &mut Value) {
         Some("Resolve unknown, overlapping or unsupported HTTP, TLS and transport profiles and check their attachment contexts.")
     };
     let reason = if let Some(reason) = issue {
-        warn(r, reason);
-        reason
+        let mut detail = reason.to_owned();
+        if alternate {
+            if fast {
+                if mixed {
+                    detail.push_str(" Check the transport contexts. More than one transport profile is attached.");
+                }
+                detail.push_str(" A FastL4 pool match does not establish full-proxy processing.");
+            }
+            if datagram {
+                detail.push_str(" UDP does not establish a TCP stream. Verify datagram handling at both endpoints before relying on TLS, HTTP or connection reuse.");
+            }
+            if val(v, "serverssl-use-sni") == Some("enabled") {
+                detail.push_str(
+                    " The server SNI setting cannot confirm an upstream name or TLS handshake.",
+                );
+            }
+            detail.push_str(" TMM delivery is unconfirmed.");
+        }
+        warn(r, &detail);
+        detail
     } else {
-        "These attachments describe configured processing only. HTTP/2 negotiation, TLS, connection reuse and backend support require traffic tests."
+        "These attachments describe configured processing only. HTTP/2 negotiation, TLS, connection reuse and backend support require traffic tests.".to_owned()
     };
     stack["status"] = json!(if issue.is_some() {
         "UNRESOLVED"
