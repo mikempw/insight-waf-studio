@@ -8,6 +8,8 @@ import {pairedTransport} from './rc88-singletons.mjs';
 import {pairObserver} from './rc88-trial.mjs';
 import {aclVectors,aclControlVectors} from '../public/rc91-acl-vectors.mjs';
 import {quorumVectors} from '../public/rc91-quorum-vectors.mjs';
+import {faststackScopes} from './rc91-faststack-scopes.mjs';
+import {faststackVectors} from './rc91-faststack-vectors.mjs';
 import {gatewayVectors} from './rc91-gateway-vectors.mjs';
 import {tlsorderVectors} from './rc91-tlsorder-vectors.mjs';
 import {transitionVectors} from './rc91-transition-vectors.mjs';
@@ -270,6 +272,19 @@ export function editScript(){
 export function confirmEdit(stdout,snapshot){
  return parseRows(stdout,snapshot,reviewedEdits(),true);
 }
+const stackPins={
+ fpclear:[37,'fa62848ef85dfbf6def5e2c289b996a23c22c2b229b142d4d0a988d9b3941c51'],
+ fpterminating:[45,'f93877692250b7b3d1dafac6610e675c6dd1a73a4b2237beeaccd4aab91a9961'],
+ fpbridge:[45,'b5c10824ef7b1d8d5d8e5b6bf136cbe3a861bb06bb8b8cbea2f6cef5e801ea30'],
+ fporigin:[37,'0ab691a7a033663f80e91f38ee2c715af6c419de990daeac7f44f26ee12fb3b3']
+};
+function reviewedFaststack(key){
+ check(faststackScopes.includes(key));
+ const [total,pin]=stackPins[key];
+ const vectors=faststackVectors().filter(v=>'fp'+v.group===key);
+ check(vectors.length===total&&digest(vectors)===pin);
+ return checkProfileBatches(vectors,/^(clear|terminating|bridge|origin)-[a-z-]+$/,3,4);
+}
 function reviewedGateway(){
  const vectors=gatewayVectors();
  check(digest(vectors)===gatewayPin&&vectors.length===41);
@@ -366,7 +381,7 @@ function scopedScript(acl,edit=false){
  check(hash(script)==='4ad6776fe18e66193ebf66ab3bf477d1c5c47f1ca9e3ee9fd0a7a4a313842392');
  const start=script.indexOf('\ntrial '),end=script.lastIndexOf('\nempty\n');
  check(start>0&&end>start);
- return script.slice(0,start)+'\n'+(edit==='gateway'?reviewedGateway():edit==='tlsorder'?reviewedTlsOrder():['auto','http','affinity','dual'].includes(edit)?reviewedHttp(edit):edit?reviewedEdits(edit==='transition'?'transition':edit==='backlog'?'backlog':edit==='threshold'?'threshold':edit==='quorum'?'quorum':edit==='restore'):reviewedOrders(acl)).map(({id,commands})=>
+ return script.slice(0,start)+'\n'+(faststackScopes.includes(edit)?reviewedFaststack(edit):edit==='gateway'?reviewedGateway():edit==='tlsorder'?reviewedTlsOrder():['auto','http','affinity','dual'].includes(edit)?reviewedHttp(edit):edit?reviewedEdits(edit==='transition'?'transition':edit==='backlog'?'backlog':edit==='threshold'?'threshold':edit==='quorum'?'quorum':edit==='restore'):reviewedOrders(acl)).map(({id,commands})=>
   'trial '+id+' '+commands.map(quote).join(' ')).join('\n')+script.slice(end);
 }
 
@@ -415,6 +430,25 @@ const restoreFixed=Object.freeze({...fixed,purpose:'restore-discard',vectorDiges
 export function checkRestoreReceipt(receipt){return validateReceipt(receipt,restoreFixed,reviewedEdits(true))}
 const quorumFixed=Object.freeze({...fixed,purpose:'quorum-discard',vectorDigest:quorumPin,perProfile:29});
 export function checkQuorumReceipt(receipt){return validateReceipt(receipt,quorumFixed,reviewedEdits('quorum'))}
+const stackFixed=new Map(faststackScopes.map(key=>{
+ const [perProfile,vectorDigest]=stackPins[key];
+ return [key,Object.freeze({...fixed,purpose:key+'-discard',vectorDigest,perProfile})];
+}));
+export function faststackScript(key){
+ check(arguments.length===1&&stackFixed.has(key));
+ return aclDiagnostics(scopedScript(false,key));
+}
+export function checkFaststackReceipt(key,receipt){
+ check(arguments.length===2&&stackFixed.has(key));
+ return validateReceipt(receipt,stackFixed.get(key),reviewedFaststack(key));
+}
+export async function faststackTrial(key,host,pins,sockets,anchor,args){
+ check(arguments.length===6&&stackFixed.has(key));
+ const rows=reviewedFaststack(key);
+ return pairedTrial(host,pins,sockets,anchor,args,faststackScript(key),stackFixed.get(key),
+  (stdout,snapshot)=>parseRows(stdout,snapshot,rows,true),
+  receipt=>checkFaststackReceipt(key,receipt),'rc91/'+key);
+}
 const gatewayFixed=Object.freeze({...fixed,purpose:'gateway-discard',vectorDigest:gatewayPin,perProfile:41});
 export function checkGatewayReceipt(receipt){return validateReceipt(receipt,gatewayFixed,reviewedGateway())}
 const tlsorderFixed=Object.freeze({...fixed,purpose:'tlsorder-discard',vectorDigest:tlsorderPin,perProfile:28});
@@ -446,7 +480,7 @@ function validateReceipt(receipt,scope,vectors){
  check(Array.isArray(reports)&&reports.length===2);
  for(const rows of reports){
   check(Array.isArray(rows)&&rows.length===vectors.length);
-  vectors.forEach(({id,commands},i)=>checkedRow(id,rows[i],[aclFixed,editFixed,restoreFixed,httpFixed,autoFixed,affinityFixed,dualFixed,quorumFixed,thresholdFixed,backlogFixed,gatewayFixed,tlsorderFixed,transitionFixed].includes(scope)?commands.length:0));
+  vectors.forEach(({id,commands},i)=>checkedRow(id,rows[i],[aclFixed,editFixed,restoreFixed,httpFixed,autoFixed,affinityFixed,dualFixed,quorumFixed,thresholdFixed,backlogFixed,...stackFixed.values(),gatewayFixed,tlsorderFixed,transitionFixed].includes(scope)?commands.length:0));
  }
  check(isDeepStrictEqual(receipt,{...scope,profiles,started,finished,evidence,reports}));
  return receipt;

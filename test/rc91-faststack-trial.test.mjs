@@ -1,0 +1,39 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {faststackScopes} from './rc91-faststack-scopes.mjs';
+import {faststackVectors} from './rc91-faststack-vectors.mjs';
+import {faststackScript,checkFaststackReceipt,gatewayScript} from './rc91-protocol-trial.mjs';
+import {isInspection} from './rc57-authority.mjs';
+import {request88} from '../scripts/rc88-recheck.mjs';
+
+test('fixed transport trial has no arbitrary input or commit route',()=>{
+ const guards=s=>[s.slice(0,s.indexOf('\ntrial ')),s.slice(s.lastIndexOf('\nempty\n'))];
+ const rows=faststackVectors();
+ assert.equal(rows.length,164);
+ assert.equal(new Set(rows.map(r=>r.commands.join('\n'))).size,164);
+ assert.equal(new Set(rows.map(r=>r.id)).size,164);
+ assert.throws(()=>faststackVectors('fpclear'));
+ for(const key of faststackScopes){
+  const script=faststackScript(key);
+  assert.equal(isInspection(key+'91'),true);
+  assert.equal(isInspection(key+'91-commit'),false);
+  assert.deepEqual(JSON.parse(request88(key+'-rc91').trimEnd().split('\n').at(-1)).params,
+   {name:'bigip_lab_'+key+'_rc91',arguments:{}});
+  assert.deepEqual(guards(script),guards(gatewayScript()));
+  assert.deepEqual(script.match(/submit cli transaction[^']*/g),['submit cli transaction validate-only']);
+  assert.doesNotMatch(script,/save sys|load sys|commit cli/);
+  const part=rows.filter(v=>key==='fp'+v.group);
+  assert.deepEqual(script.split('\n').filter(l=>l.startsWith('trial ')),
+   part.map(r=>'trial '+r.id+" '"+r.commands.join("' '")+"'"));
+  for(const row of part){
+   assert.ok(Object.isFrozen(row)&&Object.isFrozen(row.commands));
+   assert.ok(row.commands.every(c=>/^create ltm (?:virtual|profile client-ssl|pool|node) \/Common\/qa_(?:fp|ctl)_[a-z]+ /.test(c)));
+  }
+  assert.throws(()=>faststackScript(key,'extra'));
+  assert.throws(()=>checkFaststackReceipt(key,{}));
+ }
+ for(const key of ['__proto__','constructor','fpclear-commit','fpother',null,{}]){
+  assert.throws(()=>faststackScript(key));
+  assert.throws(()=>request88(key+'-rc91'));
+ }
+});
