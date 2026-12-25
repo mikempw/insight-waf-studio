@@ -225,3 +225,67 @@ fn broken_application_or_site_dependencies_do_not_receive_a_rollback_pass() {
         hold(&verify(BASE, &text, None));
     }
 }
+
+#[test]
+fn trace_guarded_route_and_fallback_without_granting_traffic_proof() {
+    use bigip_offline::verify_requests;
+    use serde_json::json;
+    let request = |path: &str| {
+        json!({"source":"192.0.2.40","destination":"198.51.100.97",
+        "port":443,"protocol":"tcp","hostname":"shop.example.invalid","uri":path})
+    };
+    let suite = json!([request("/shop/item"), request("/home")]).to_string();
+    let batch = verify_requests(
+        "merge",
+        BASE,
+        SERVICE,
+        "",
+        "17.5.1.6",
+        0,
+        None,
+        true,
+        None,
+        Some(&suite),
+    );
+    for (i, (uri, pool)) in [
+        ("/shop/item", "/Common/waf91_shop"),
+        ("/home", "/Common/waf91_main"),
+    ]
+    .iter()
+    .enumerate()
+    {
+        let run = |q: Value| {
+            verify_requests(
+                "merge",
+                BASE,
+                SERVICE,
+                "",
+                "17.5.1.6",
+                0,
+                None,
+                true,
+                Some(&q.to_string()),
+                None,
+            )
+        };
+        let r = run(request(uri));
+        let path = &r["flow"]["after"];
+        assert_eq!(path["outcome"], "POOL", "{}", path);
+        assert_eq!(path["publication"]["status"], "MATCHED_ENDPOINT");
+        assert_eq!(path["pool"], *pool);
+        assert_eq!(path["pool"], path["waf"]["candidate_pool"]);
+        assert_eq!(path["waf"]["enforcement_verified"], false);
+        assert_eq!(path["publication"]["traffic_verified"], false);
+        assert_eq!(r["flow"]["review"], true);
+        assert_eq!(r["change_report"]["decision"], "BLOCK");
+        assert_eq!(batch["suite"]["cases"][i]["after"]["pool"], *pool);
+        assert_eq!(batch["change_report"]["decision"], "BLOCK");
+        for field in ["hostname", "sni"] {
+            let mut q = request(uri);
+            q[field] = json!("unlisted.example.invalid");
+            let other = run(q);
+            assert_eq!(other["flow"]["after"]["outcome"], "UNRESOLVED_POLICY");
+            assert!(other["flow"]["after"]["pool"].is_null());
+        }
+    }
+}

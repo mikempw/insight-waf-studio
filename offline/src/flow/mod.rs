@@ -539,12 +539,22 @@ fn backends(db: &Db, p: &Obj, v: &Obj, q: &Request, r: &mut Value) {
         )
     }
 }
-fn trace(db: &Db, q: &Request) -> Value {
+// Use the WAF policy evaluator only for a complete new publication. Keep
+// generic policy tracing unchanged on other releases and partial exports.
+fn published_service(report: &Value, base: &Db, state: &Db) -> bool {
+    let release = Some([17, 5, 1, 6]);
+    report["mode"] == "merge" && report["target_version"] == "17.5.1.6"
+        && crate::dns::waf_site(state, release)
+        && crate::dns::supplemental_merge(base, state, release)
+}
+
+fn trace(db: &Db, q: &Request, published: bool) -> Value {
     let mut path = trace_with(
         db,
         q,
         db.values().filter(|o| o.kind == "ltm virtual"),
         db.values().any(|o| o.kind == "ltm snat"),
+        published,
     );
     if let Some(query) = &q.dns_query {
         query.attach(db, q, &mut path);
@@ -559,6 +569,7 @@ fn trace_with<'a, 'b: 'a>(
     q: &Request,
     listeners: impl Iterator<Item = &'a Obj<'b>>,
     standalone: bool,
+    published: bool,
 ) -> Value {
     let mut r = json!({"outcome":"NO_MATCH","virtual":null,"pool":null,"members":[],"warnings":[],"rules_checked":[]});
     let Some(v) = listener::select(db, q, &mut r, listeners) else {
@@ -643,8 +654,19 @@ fn trace_with<'a, 'b: 'a>(
     waf::attach(db, v, q, &mut r);
     publication::attach(db, v, q, &mut r);
     access::attach(db, v, &mut r);
-    let route = irule::route(db, v, q, &mut r)
-        .unwrap_or_else(|| policy::route(db, v, q, &mut r));
+    // The WAF evaluator checks every attached action and resolves first
+    // match and fallback together. Do not reinterpret the pair as a lone
+    // forwarding policy. An address match alone never selects a pool.
+    let selected = published && r["publication"]["status"] == "MATCHED_ENDPOINT"
+        && r["waf"]["status"] == "SELECTED" && r["waf"]["blocking"] == true
+        && r["waf"]["client_ssl"] == true && r["warnings"].as_array().is_some_and(Vec::is_empty)
+        && (q.sni.is_empty() || q.hostname.eq_ignore_ascii_case(&q.sni));
+    let route = if let Some(pool) = selected.then(|| r["waf"]["candidate_pool"].as_str()).flatten().map(String::from) {
+        warn(&mut r, "Configured route only. Confirm TLS, WAF enforcement and site health with traffic before deployment.");
+        Ok(Some(pool))
+    } else {
+        irule::route(db, v, q, &mut r).unwrap_or_else(|| policy::route(db, v, q, &mut r))
+    };
     match route {
         Ok(Some(name)) => {
             r["pool"] = json!(name);
@@ -754,9 +776,9 @@ pub(super) fn attach(
     valid: bool,
     restored: Option<&Db>,
 ) {
-    let before = trace(base, q);
+    let before = trace(base, q, false);
     let audit = report["mode"] == "audit";
-    let after = (valid && !audit).then(|| trace(state, q));
+    let after = (valid && !audit).then(|| trace(state, q, published_service(report, base, state)));
     let changes = after
         .as_ref()
         .map(|after| diff(&before, after))
@@ -828,7 +850,7 @@ pub(super) fn attach(
             result["review"] = json!(true);
         }
     }
-    if let Some(back) = restored.map(|db| trace(db, q)) {
+    if let Some(back) = restored.map(|db| trace(db, q, false)) {
         let matches = diff(&result["before"], &back).is_empty()
             && back["availability"]["status"] != "UNRESOLVED"
             && back["dns_site"]["status"] != "UNRESOLVED"

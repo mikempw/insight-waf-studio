@@ -115,7 +115,7 @@ pub(crate) fn run(q: &Value) -> Value {
             }
         }
     }
-    let t = trace(&db, &req);
+    let t = trace(&db, &req, false);
     let pool = get(&t, "pool");
     let members = t["members"].as_array().unwrap();
     if t["member_count"].as_u64().unwrap_or(0) > 128 {

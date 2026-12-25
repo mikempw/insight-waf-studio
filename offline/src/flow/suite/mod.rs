@@ -210,6 +210,7 @@ pub(super) fn evaluate(
         report["suite"] = json!({"status":"NOT_RUN","total":cases.len(),"reason":"Forward checks failed or the transaction was cancelled. No partial candidate was tested.","cases":[]});
         return;
     }
+    let published = super::published_service(report, base, state);
     let original = Index::new(base);
     let proposed = (!audit).then(|| Index::new(state));
     let reverse = restored.map(Index::new);
@@ -217,8 +218,8 @@ pub(super) fn evaluate(
     let mut groups = Map::<&str, Counts>::new();
     let mut totals = Counts::default();
     for c in cases {
-        let a = original.trace(&c.q);
-        let b = proposed.as_ref().map(|index| index.trace(&c.q));
+        let a = original.trace(&c.q, false);
+        let b = proposed.as_ref().map(|index| index.trace(&c.q, published));
         let changes = b.as_ref().map(|b| diff(&a, b)).unwrap_or_default();
         let pool_change = b.as_ref().is_some_and(|b| b["pool"] != a["pool"]);
         let (mut level, kind, reason) = classify(
@@ -232,7 +233,7 @@ pub(super) fn evaluate(
         let mut back = Value::Null;
         let mut rollback_diff = vec![];
         if let Some(idx) = reverse.as_ref() {
-            let t = idx.trace(&c.q);
+            let t = idx.trace(&c.q, false);
             rollback_diff = diff(&a, &t);
             undo = if !certain(&a) || !certain(&t) {
                 if level == "PASS" {

@@ -209,7 +209,7 @@ impl<'a, 'b> Index<'a, 'b> {
         }
         index
     }
-    pub fn trace(&self, q: &Request) -> Value {
+    pub fn trace(&self, q: &Request, published: bool) -> Value {
         let exact = self.exact.get(&(q.dst, q.port)).into_iter().flatten();
         let any = self.exact.get(&(q.dst, 0)).into_iter().flatten();
         trace_with(
@@ -217,6 +217,7 @@ impl<'a, 'b> Index<'a, 'b> {
             q,
             exact.chain(any).chain(&self.others).copied(),
             self.standalone,
+            published,
         )
     }
 }
