@@ -1,6 +1,32 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {auditMethods} from '../scripts/rc91-methods-audit.mjs';
+import {readReceipt,start} from '../scripts/rc91-review-baseline.mjs';
+import {prepareFull,selectCases} from './ve-corpus.mjs';
+import {editInspector} from '../scripts/rc91-edit-replay.mjs';
+import {modeledBaseline} from '../public/merge-generator.mjs';
+
+test('previously held HTTP method dependencies now fail against both modeled inventories',async()=>{
+ await prepareFull();
+ const {inspect}=editInspector(false,'merge');
+ const cases={methods:[23,47],methodguard:[27,54,55],methodmore:[8,18,28,38,39]};
+ for(const [part,indices] of Object.entries(cases)){
+  const receipt=readReceipt(part),before=start.results.find(r=>r.part===part);
+  const proposals=selectCases('rc88-full-asm-'+part);
+  for(const index of indices){
+   const {text,module}=proposals[index];
+   const http=module.endsWith('-no-http')||module.endsWith('-unparsed');
+   for(const [side,modules] of start.profiles.entries()){
+    assert.equal(before.rows[side].strict[index],'R',module);
+    assert.deepEqual(receipt.reports[side][index],[1,'MCPD_REJECTED',http?'01070734':'010716e5'],module);
+    const tx=await inspect(modeledBaseline(modules),text);
+    assert.deepEqual([tx.status,tx.change_report.decision,tx.rollback_gate.verified],['FAIL','BLOCK',false],module);
+    assert.ok(tx.findings.some(f=>f.level==='FAIL'&&f.code===(http?'ASM_HTTP_REQUIRED':'UNRESOLVED')&&
+     f.scope?.startsWith('Modeled empty lab inventory only.')),module);
+   }
+  }
+ }
+});
 
 test('HTTP methods, paired file verdicts, modeled checks and a frozen second trial stay separate',async()=>{
  assert.deepEqual(await auditMethods(),{

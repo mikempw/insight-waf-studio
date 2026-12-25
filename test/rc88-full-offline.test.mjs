@@ -1,3 +1,4 @@
+import {checkStrict} from '../scripts/rc91-matrix-index.mjs';
 import {start,readReceipt} from '../scripts/rc91-review-baseline.mjs';
 import {prepareFull,selectCases} from './ve-corpus.mjs';
 import {limits} from './rc91-limit-history.mjs';
@@ -49,13 +50,22 @@ const transport=new Map([
 ]);
 // Bind each stricter dependency outcome to the pinned input order and
 // both pinned VE receipts. Ordinals are local to the corresponding part.
-const active=new Map([
+const closure=new Map([
  ['asm,ltm',[[770,154,429],'80d6dbd76a31ac287983f3e0bf0e5580ffd7ca21d25199602d505580634b220f']],
  ['apm,ltm',[[787,154,412],'fc8bdb34ef58149251417d8ed7746179716e1b7a6f4cb3a42b221936ac01df6c']]
 ]);
+// Per profile pin all statuses, plus the ordered subset that changed since
+// the first closure. Each subset includes both receipts, failing and complete
+// finding codes (including duplicates), and the original archive row if any.
+const linked=new Map([
+ ['asm,ltm',[[770,289,294],'d7b25d1c84fab02d75e7a67e73027ccf02e72d2c902b8af358811a277d8398b7',
+  '5dc75162e0e4f2715a6baad4a1ba2b1fae2a210f62ee19b45aa8d242c79bbdde']],
+ ['apm,ltm',[[787,289,277],'2058f872182cc9ba7eaa8606393b672fd5f9a64f86c622fa6590eda553d34a26',
+  '6fc8811a603699c9b88994a7a2af4bcd706762e4710b594833a6faed12ae6bb6']]
+]);
 async function dependencyChanges(){
  await prepareFull();
- const changes=new Map();
+ const changes=new Map(),paired=new Map();
  const coupled=[
   [1,72,'01070233','WIDEIP_POOL_REFERENCE',['DNS_SCOPE','DNS_SCOPE','DNS_DEPENDENCY']],
   [4,28,'01020036','UNRESOLVED',[],['SSL_INHERITANCE']],
@@ -69,7 +79,7 @@ async function dependencyChanges(){
   [5,134,'01020036','AFM_SOURCE_LIST',['OPAQUE']],
   [5,150,'01070734','URL_CATEGORY_DISPLAY_NAME',['OPAQUE']]
  ];
- for(const part of [1,4,5]){
+ for(const part of [0,1,2,3,4,5,6]){
   const record=readReceipt(part),plan=start.results.find(r=>r.part===part);
   const inputs=selectCases('rc88-full-asm-'+part);
   assert.deepEqual(inputs,selectCases('rc88-full-apm-'+part));
@@ -78,6 +88,11 @@ async function dependencyChanges(){
   assert.deepEqual([record.part,record.version,record.build,record.unchanged,record.validationOnly,record.deploymentEnabled],
    [part,version,build,true,true,false]);
   assert.deepEqual(record.profiles.map(p=>p.modules),profiles.map(([name])=>name));
+  for(const [ordinal,c] of inputs.entries()){
+   assert.equal(hash(c.text),c.sha256);
+   assert.ok(!paired.has(c.sha256));
+   paired.set(c.sha256,{part,ordinal,plan,observations:record.reports.map(rows=>rows[ordinal])});
+  }
   for(const [,i,id,code,before=[],after=[]] of coupled.filter(([p])=>p===part)){
    const digest=hash(inputs[i].text);
    assert.equal(digest,inputs[i].sha256);
@@ -89,7 +104,8 @@ async function dependencyChanges(){
   }
  }
  assert.equal(changes.size,11);
- return changes;
+ assert.equal(paired.size,1353);
+ return {dependencies:changes,paired};
 }
 
 async function declarations(){
@@ -104,7 +120,7 @@ async function declarations(){
    texts.set(digest,text);
   });
   assert.equal(engine,index.engine);
-  assert.equal(hash(worker),'45b751926f8520e36ec72dbe0b6c232cd7edffd082487432b12cfa45ca1dfe0e');
+  assert.equal(hash(worker),'dcbbc82abffc4b4f86fc2fe0b618ebdd06442435754263bf143f65fe86bff1b1');
   assert.deepEqual([...excluded],['cf06c17b230bebe6c0737cd8c96b2ff81faf815a09a7efb8df008fd818bc8182']);
   assert.equal(texts.size,1353);
   assert.equal([...texts.values()].filter(t=>t.includes('@EPHEMERAL@')).length,2);
@@ -116,8 +132,8 @@ async function declarations(){
 
 test('both VE profiles replay all 1,353 unique declarations without passing any matching archived rejection',
  {timeout:180000},async t=>{
- const entries=await declarations(),dependencies=await dependencyChanges();
- assert.equal(hash(binary),'b9d661b5acfcea12f0c33cd9fb05cb6d5b883134d72cef927234217287ba5666');
+ const entries=await declarations(),{dependencies,paired}=await dependencyChanges();
+ assert.equal(hash(binary),'73be4765f42ed3693253d3cacdf3c46603d803239355afad9bd9fcc4c8878eee');
  const browser={TextEncoder,TextDecoder,atob,postMessage:r=>browser.result=r};
  runInNewContext(worker,browser);
  const dir=native?mkdtempSync(join(tmpdir(),'studio-rc88-parity-')):null;
@@ -134,7 +150,9 @@ test('both VE profiles replay all 1,353 unique declarations without passing any 
    assert.equal(known.size,historical.length);
    const base=replayBase([version,build,profile].join('/')),baseline=hash(base);
    if(native)writeFileSync(join(dir,'base'),base,{mode:0o600});
-   const statuses=[],preClosure=[],preTransport=[],prior=[],seen=new Set();
+   const statuses=[],preLinked=[],preClosure=[],preTransport=[],prior=[],seen=new Set(),deltas=[];
+   const profileIndex=start.profiles.indexOf(profile);
+   assert.notEqual(profileIndex,-1);
    for(const [digest,change] of entries){
     const ref=profile+'/'+digest;
     browser.result=null;
@@ -163,11 +181,30 @@ test('both VE profiles replay all 1,353 unique declarations without passing any 
     const limit=limits.find(x=>x.digest===digest);
     const transportCode=transport.get(digest);
     const dependency=dependencies.get(digest);
-    const changeInRules=dependency||limit||strengthened.get(digest)||(transportCode&&[transportCode,'01070734',[]]);
-    preClosure.push(dependency?'REVIEW':status);
-    preTransport.push(dependency||transportCode?'REVIEW':status);
+    const {part,ordinal,plan,observations}=paired.get(digest);
+    const original={P:'PASS',R:'REVIEW',F:'FAIL'}[plan.rows[profileIndex].strict[ordinal]];
+    const previous=dependency?'FAIL':original;
+    const stricter=previous!==status;
+    const changeInRules=stricter||dependency||limit||strengthened.get(digest)||(transportCode&&[transportCode,'01070734',[]]);
+    preLinked.push(previous);
+    preClosure.push(original);
+    preTransport.push(dependency||stricter||transportCode?'REVIEW':status);
     prior.push(changeInRules?'REVIEW':status);
-    if(dependency){
+    if(stricter){
+     assert.deepEqual([original,previous,status,report.decision,r.rollback_gate.verified],
+      ['REVIEW','REVIEW','FAIL','BLOCK',false],ref);
+     for(const [j,obs] of observations.entries()){
+      assert.equal(plan.rows[j].strict[ordinal],'R',ref);
+      assert.equal(plan.rows[j].forecast[ordinal],'R',ref);
+      assert.equal(obs[0],1,ref);
+      assert.ok(['MCPD_REJECTED','SYNTAX_REJECTED'].includes(obs[1]),ref);
+     }
+     checkStrict(part,ordinal,original,observations[profileIndex],r);
+     const fail=r.findings.filter(f=>f.level==='FAIL'&&f.code!=='ROLLBACK_REQUIRED');
+     assert.ok(fail.length&&fail.every(f=>f.source==='candidate'),ref);
+     if(row)assert.equal(row[6],observations[profileIndex][1],ref);
+     deltas.push([part,ordinal,digest,observations,fail.map(f=>f.code),r.findings.map(f=>f.code),row?.slice(6,11)??null]);
+    }else if(dependency){
      const {id,code,before,after,archivedOnAsm}=dependency;
      seen.add(digest);
      assert.deepEqual([status,report.decision,r.rollback_gate.verified],['FAIL','BLOCK',false],ref);
@@ -228,13 +265,16 @@ test('both VE profiles replay all 1,353 unique declarations without passing any 
    assert.equal(known.size,0);
    assert.equal(seen.size,dependencies.size);
    const counts=values=>['PASS','FAIL','REVIEW'].map(k=>values.filter(s=>s===k).length);
-   assert.deepEqual([counts(statuses),hash(JSON.stringify(statuses))],active.get(profile));
+   deltas.sort((a,b)=>a[0]-b[0]||a[1]-b[1]);
+   assert.equal(deltas.length,135);
+   assert.deepEqual([counts(statuses),hash(JSON.stringify(statuses)),hash(JSON.stringify(deltas))],linked.get(profile));
+   assert.deepEqual([counts(preLinked),hash(JSON.stringify(preLinked))],closure.get(profile));
    assert.deepEqual(counts(preClosure),expected);
    assert.equal(hash(JSON.stringify(preClosure)),pin);
    assert.equal(hash(JSON.stringify(preTransport)),preTransportPin);
    assert.equal(hash(JSON.stringify(prior)),priorPin);
   }
-  assert.deepEqual(tally,{acceptedPass:748,acceptedHeld:50,rejectedFail:149,rejectedHeld:122,
+  assert.deepEqual(tally,{acceptedPass:748,acceptedHeld:50,rejectedFail:244,rejectedHeld:27,
    falsePass:0,warnings:6,templates:3,noObservation:1628});
   assert.equal(compared,native?2706:0);
   t.diagnostic('Pinned historical outcomes per declaration and profile '+JSON.stringify(tally));

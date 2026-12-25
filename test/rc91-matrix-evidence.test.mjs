@@ -49,7 +49,10 @@ test('verify every recorded result, changed diagnostics, warning and baseline bi
       assert.deepEqual([ref.strict,ref.warnings],update);
       assert.notDeepEqual([historical.strict,historical.warnings],update);
       assert.equal(ref.strict,'FAIL');
-      assert.equal(native,update[1].some(code=>['MEMBER_CONNECTION_LIMIT','NODE_CONNECTION_LIMIT'].includes(code))?'INPUT_REJECTED':'MCPD_REJECTED');
+      if(update[1].includes('AFM_LIST_FORMAT')){
+       assert.equal(native,'SYNTAX_REJECTED');
+       assert.deepEqual(codes,[]);
+      }else assert.equal(native,update[1].some(code=>['MEMBER_CONNECTION_LIMIT','NODE_CONNECTION_LIMIT'].includes(code))?'INPUT_REJECTED':'MCPD_REJECTED');
      }else assert.deepEqual(ref,historical);
     }else assert.equal(update,undefined);
     assert.equal(ref.exact,!ref.template&&!native.endsWith('_WARNING'));
@@ -84,8 +87,8 @@ test('verify every recorded result, changed diagnostics, warning and baseline bi
  }
  assert.equal(checked,4202);
  assert.equal(unique.size,2101);
- assert.equal(tightened,448);
- assert.equal(archivedUpdates,54);
+ assert.equal(tightened,916);
+ assert.equal(archivedUpdates,324);
  assert.equal(udpTlsReview,2);
 });
 

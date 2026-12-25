@@ -158,10 +158,16 @@ test('synthetic renamed objects retain the expected forecast without inheriting 
    const accepted=reports[p][index][1]==='ACCEPTED';
    const expected=accepted?(model.strict==='PASS'?'MODELED_PASS':'ACCEPTANCE_POSSIBLE'):'REJECTION_RISK';
    assert.equal(model.result.prediction,expected,module);
+   if([16,19,36,39,56,59].includes(index)){
+    const missingPool=index%20===16;
+    assert.deepEqual(reports[p][index],[1,'MCPD_REJECTED',missingPool?'010716e5':'010716f2']);
+    assert.equal(model.strict,'FAIL',module);
+    assert.ok(model.findings.includes(missingPool?'UNRESOLVED':'WAF_MISSING_FALLBACK'));
+   }
    const key=model.strict+'_'+expected;
    counts[key]=(counts[key]??0)+1;
   }
-  assert.deepEqual(counts,{PASS_MODELED_PASS:52,REVIEW_ACCEPTANCE_POSSIBLE:20,REVIEW_REJECTION_RISK:44,FAIL_REJECTION_RISK:7});
+  assert.deepEqual(counts,{PASS_MODELED_PASS:52,REVIEW_ACCEPTANCE_POSSIBLE:20,REVIEW_REJECTION_RISK:38,FAIL_REJECTION_RISK:13});
  }
 });
 

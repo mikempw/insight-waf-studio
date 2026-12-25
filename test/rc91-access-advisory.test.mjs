@@ -24,7 +24,15 @@ for(const [part,hash,unknown,disagreements,counts] of trials){
    [17,37,58,17,37,58].map(i=>[i,'MCPD_REJECTED','W']));
   const model=(await replay([part])).results[0];
   assert.deepEqual(comparePart(model,record),{counts,unknown:[],disagreements:[],strictConflicts:[]});
-  for(const row of model.rows)assert.match(row.strict,/^R+$/);
+  const cases=part==='access'?accessExamples():accessfixExamples();
+  for(const [p,row] of model.rows.entries()){
+   assert.equal(row.strict.length,cases.length);
+   for(const [i,{id}] of cases.entries()){
+    const missing=part==='access'&&/-(missing-policy|missing-access|missing-pool|missing-rule|missing-guard|wrong-log|no-http)$/.test(id);
+    if(missing)assert.equal(record.reports[p][i][1],'MCPD_REJECTED');
+    assert.equal(row.strict[i],missing?'F':'R',id);
+   }
+  }
  });
 }
 

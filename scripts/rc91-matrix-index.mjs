@@ -15,7 +15,14 @@ export const receiptSum=()=>hash(parts.map(part=>readFileSync('test/rc91-ve-matr
 export const reviewed='973cafd8e3f14584b5a8bbaad59826ad3f0cc957625e67da0e1aaa4a4ceebe22';
 
 const pairedErrors={
- UNRESOLVED:['01020036','01020056','01070341'],
+ UNRESOLVED:['01020036','01020056','01070341','01070277','01070335','01070022','0107163f'],
+ LINK_DATACENTER_REFERENCE:['01070178'],DNS_PARENT:['01020036'],ASM_ACTION_REFERENCE:['01020036'],
+ ASM_BINDING_REFERENCE:['01020036'],ASM_LOG_REFERENCE:['01020036'],AFM_RULE_LIST_REFERENCE:['01020036'],
+ AFM_POLICY_REFERENCE:['01070712'],WEIGHTED_MEMBER_LIMIT:['0107007a'],WEIGHTED_NODE_LIMIT:['0107007b'],
+ COOKIE_HTTP:['01070309'],ASM_HTTP_REQUIRED:['010716d9','01070309'],ASM_WEBSECURITY:['010716d9','01070309'],
+ IRULE_HTTP_PROFILE:['01070309'],ASM_CONTROL_REQUIRED:['010716f2'],POLICY_EMPTY:['0107172b'],
+ NODE_MEMBER_MONITOR:['01070588'],ACCESS_POLICY_REFERENCE:['01020036','01071c08'],
+ ACCESS_LOG_REFERENCE:['01070734'],ACCESS_HTTP_REQUIRED:['01070734','01070309'],
  AFM_SOURCE_LIST:['01020036'],DEVICE_GROUP_MEMBER:['01020036'],
  WIDEIP_POOL_REFERENCE:['01070233'],AVR_OFFBOX_TARGET:['01071af9'],URL_CATEGORY_DISPLAY_NAME:['01070734']
 };
@@ -62,6 +69,15 @@ export function checkStrict(part,index,recorded,observation,tx){
   assert.ok(member.includes(index)||node.includes(index));
   const reason=node.includes(index)?'NODE_CONNECTION_LIMIT':'MEMBER_CONNECTION_LIMIT';
   assert.ok(tx.findings.some(f=>f.level==='FAIL'&&f.code===reason));
+  return;
+ }
+ if(outcome==='SYNTAX_REJECTED'){
+  assert.equal(recorded,'REVIEW');
+  assert.ok([5,'variants','followup'].includes(part));
+  const receipt=readReceipt(part);
+  for(const peer of receipt.reports)assert.deepEqual(peer[index],[1,'SYNTAX_REJECTED']);
+  assert.ok(tx.findings.some(f=>f.level==='FAIL'&&f.code==='AFM_LIST_FORMAT'&&
+    f.scope?.startsWith('Modeled empty lab inventory only.')));
   return;
  }
  assert.equal(outcome,'MCPD_REJECTED');
@@ -198,7 +214,7 @@ export async function generate(native=false){
   }
  }
  assert.equal(lookup.size,748);
- assert.equal(Object.keys(activeStrict).length,54);
+ assert.equal(Object.keys(activeStrict).length,324);
  const data={version,build,worker,activeStrictWorker,activeStrict,profiles,baselines,times,changes,
   results:[...table.keys()].map(k=>JSON.parse(k)),lookup:Object.fromEntries(lookup)};
  return '// Generated from paired validation-only receipts by scripts/rc91-matrix-index.mjs.\nexport default '+JSON.stringify(data)+';\n';

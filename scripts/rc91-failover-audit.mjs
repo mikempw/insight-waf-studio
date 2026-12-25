@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {compareForecasts} from './rc91-review-baseline.mjs';
 import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 import {editInspector} from './rc91-edit-replay.mjs';
@@ -14,7 +15,8 @@ const pins={
 
 // Monitor states are scenario inputs. Do not label a hypothetical candidate
 // as a returned A record or a reachable HTTPS endpoint.
-async function trace(inspect,base,text,part,id,stats,accepted){
+async function trace(inspect,base,text,part,id,stats,observation){
+ const accepted=observation[1]==='ACCEPTED';
  const key=id.split('-').slice(2).join('-'),extra=part==='failmore';
  const paired=['standard','west-first','reverse-members','alternate-port','derived'].includes(key);
  const member=side=>'/Common/'+(extra?'site91_other_':'site91_')+side+'_host:'+(extra?'site91_other_':'site91_')+side+'_service';
@@ -35,6 +37,18 @@ async function trace(inspect,base,text,part,id,stats,accepted){
    const request={source:'192.0.2.55',destination,port:53,protocol,dns_query};
    const tx=await inspect(base,text,undefined,JSON.stringify(request));
    const label=[part,id,protocol,east,west].join(' ');
+   if(tx.status==='FAIL'){
+    const ids={DNS_SITE_MONITOR:'01070022',DNS_SITE_DATACENTER:'01070189',UNRESOLVED:'01020036',
+     DNS_SITE_SERVER:'01070226',DNS_SITE_VIRTUAL:'01070226',WIDEIP_POOL_REFERENCE:'01070233'};
+    assert.deepEqual(observation,[1,'MCPD_REJECTED',observation[2]],label);
+    assert.ok(tx.findings.some(f=>f.level==='FAIL'&&f.scope?.startsWith('Modeled empty lab inventory only.')&&
+     ids[f.code]===observation[2]),label);
+    assert.equal(tx.rollback_gate.verified,false,label);
+    assert.equal(tx.flow.after,null,label);
+    assert.deepEqual(tx.flow.request.dns_query,dns_query,label);
+    stats.blocked++;
+    continue;
+   }
    assert.ok(tx.flow.review&&!tx.rollback_gate.verified&&tx.status==='REVIEW',label);
    assert.deepEqual(tx.flow.request.dns_query,dns_query,label);
    const site=tx.flow.after.dns_site;
@@ -70,13 +84,14 @@ export async function auditFailover(native=false){
   assert.deepEqual(record.reports[0],record.reports[1]);
   assert.deepEqual([score.unknown,score.disagreements,score.strictConflicts],[[],[],[]]);
   const result=results[part]={counts:score.counts,priorDisagreements:original.disagreements.length,
-   priorUnknown:original.unknown.length,structural:0,omissions:0,premature:0,candidates:0,down:0,unresolved:0};
+   priorUnknown:original.unknown.length,structural:0,omissions:0,premature:0,candidates:0,down:0,unresolved:0,blocked:0};
   if(part==='failmore'){
    const frozen=readFileSync('test/rc91-failmore-candidate.json','utf8').replaceAll('\r\n','\n');
    assert.equal(createHash('sha256').update(frozen).digest('hex'),'8f84527f56a3f59494847d0d9c20f632b689c1a30677cda767bbf8064ebc81a9');
    const candidate=JSON.parse(frozen);
    assert.deepEqual(candidate.profiles,profiles);
-   assert.deepEqual(plan,candidate.results[0]);
+   const changed=compareForecasts(candidate.results[0],plan,record);
+   assert.deepEqual(changed,[0,1].flatMap(side=>[7,8,9,17,18,19,27,28,29].map(i=>[i,side])));
    const blind=comparePart(candidate.results[0],record);
    result.blindUnknown=blind.unknown.length;
    result.blindDisagreements=blind.disagreements.length;
@@ -115,7 +130,7 @@ export async function auditFailover(native=false){
     const [,status]=record.reports[p][index];
     assert.equal(ref.record.native,status,module);
     const undo=await structuralCandidate({base,change:text,modules,tx});
-    await trace(inspect,base,text,part,module.split('/')[1],result,status==='ACCEPTED');
+    await trace(inspect,base,text,part,module.split('/')[1],result,record.reports[p][index]);
     if(status!=='ACCEPTED'){
      assert.equal(undo,null,module);
      continue;

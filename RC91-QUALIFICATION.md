@@ -2,6 +2,10 @@
 
 ## Current paired validation
 
+Use the six `-frozen` files. The [frozen catalog](RC91-REVIEWS.md) remains at 8,880 distinct inputs. Another 1,150 refusals now fail strict verification. Of 3,005 remaining reviews, 2,490 were accepted, 489 refused and 26 returned warnings. This is an offline replay. The 73 committed recovery reviews and both quarantines remain open.
+
+## Earlier dependency checks
+
 Use the six `-reviews` files. The [offline replay](RC91-REVIEWS.md) resolves 835 paired refusals and leaves 4,155 distinct inputs under review. The 73 live recovery cases remain blocked.
 
 ## Earlier HTTP profile checks

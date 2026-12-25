@@ -25,10 +25,20 @@ test('bind to the exact target and strict report without granting recovery',asyn
    change:'ltm profile dns /Common/warehouse { defaults-from /Common/absent_parent }\n'};
  runInNewContext(readFileSync('public/offline-worker.js','utf8'),ctx);
  await ctx.onmessage({data});
- const tx=structuredClone(ctx.output);
+ const lab=structuredClone(ctx.output);
  const native={...ctx,output:null,postMessage:v=>native.output=v};
  runInNewContext(readFileSync('public/rc88-native-worker.js','utf8'),native);
  await native.onmessage({data});
+ assert.equal(lab.status,'FAIL');
+ assert.equal(lab.rollback_gate.verified,false);
+ assert.equal(native.output.result.code,'STRICT_FAILURE');
+ assert.equal(bindPrediction(lab,structuredClone(native.output)),null);
+ // The same unresolved parent in a partial export remains an advisory.
+ data.base+='ltm node /Common/existing { address 192.0.2.57 }\n';
+ await ctx.onmessage({data});
+ await native.onmessage({data});
+ const tx=structuredClone(ctx.output);
+ assert.equal(tx.status,'REVIEW');
  const candidate=structuredClone(native.output);
  const result=bindPrediction(tx,candidate);
  assert.equal(result.prediction,'REJECTION_RISK');
@@ -42,9 +52,9 @@ test('bind to the exact target and strict report without granting recovery',asyn
  }
 });
 
-test('RC.91 preserves the RC.88 forward predictions and strictly blocks 23 rejected originals and their measured variants',async()=>{
+test('RC.91 preserves the RC.88 forward predictions and strictly blocks 158 rejected originals and their measured variants',async()=>{
  const active=await forecasts(false,true);
- assert.equal(active.worker,'3902fe73a01f78fd7f8d48b2ef6598d74b91918958e25554a5facf8c3ab29e1b');
+ assert.equal(active.worker,'418ecbc0fa29d4ff3a1509e118f83fe8f82b617fc8a6da205f5f3c0cace251db');
  const frozen=JSON.parse(readFileSync('test/rc88-native-forecast.json'));
  checkActiveForecast(active,frozen);
  for(const live of [false,true]){

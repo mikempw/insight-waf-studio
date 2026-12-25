@@ -4,11 +4,11 @@
 use super::*;
 use crate::parser::Tok;
 
-fn body<'a, 'b>(o: &'b Obj<'a>) -> Option<&'b [Tok<'a>]> {
+pub(super) fn body<'a, 'b>(o: &'b Obj<'a>) -> Option<&'b [Tok<'a>]> {
     Some(&o.fields.get("<body>")?.args)
 }
 
-fn hostname(s: &str) -> bool {
+pub(super) fn hostname(s: &str) -> bool {
     s.len() <= 253
         && s.ends_with(".invalid")
         && s.split('.').all(|part| {
@@ -38,13 +38,13 @@ fn modeled_lab(base: &Db, changed: &Set<String>) -> bool {
             if key.word == "hostname" && hostname(value.word))
 }
 
-fn common(name: &str) -> bool {
+pub(super) fn common(name: &str) -> bool {
     name.strip_prefix("/Common/")
         .is_some_and(crate::isolated_recovery::partition)
 }
 
 // A relative object name elsewhere in the merge can denote the same path.
-fn absent(state: &Db, kind: &str, name: &str) -> bool {
+pub(super) fn absent(state: &Db, kind: &str, name: &str) -> bool {
     common(name)
         && !state.contains_key(&format!("{kind} {name}"))
         && !state.contains_key(&format!("{kind} {}", &name["/Common/".len()..]))
@@ -104,9 +104,16 @@ fn listener(o: &Obj) -> bool {
             })
 }
 
-fn observed(o: &Obj, code: &str, state: &Db) -> bool {
+fn observed(o: &Obj, code: &str, state: &Db, message: &str) -> bool {
     if o.source != "candidate" || o.repeated {
         return false;
+    }
+    if super::linked::failure(o, state, code, message)
+        || super::limits::failure(o, state, code)
+        || super::references::failure(o, state, code)
+        || super::http_required::failure(o, state, code)
+    {
+        return true;
     }
     match (o.kind.as_str(), code) {
         ("ltm virtual", "UNRESOLVED") if common(&o.name) && listener(o) => {
@@ -172,11 +179,21 @@ pub(super) fn refine(out: &mut checks::Results, base: &Db, state: &Db, changed: 
         };
         if f["level"] != "REVIEW"
             || !changed.contains(key)
-            || !observed(o, f["code"].as_str().unwrap_or_default(), state)
+            || !observed(
+                o,
+                f["code"].as_str().unwrap_or_default(),
+                state,
+                f["message"].as_str().unwrap_or_default(),
+            )
         {
             continue;
         }
-        if o.kind == "ltm virtual" && o.fields.contains_key("pool") {
+        if o.kind == "ltm virtual"
+            && f["code"] == "UNRESOLVED"
+            && f["message"]
+                .as_str()
+                .is_some_and(|s| s.starts_with("Cannot resolve ltm pool "))
+        {
             // The VEs agree about the rejection, including on renamed
             // services. Neither observed ID uniquely identifies this cause.
             f["f5_reference"] = json!({

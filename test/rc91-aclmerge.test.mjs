@@ -42,14 +42,27 @@ test('literal sources preserve the pre-test misses and both paired validation re
     const tx=await verify({base,change,target,strict:true,mode:1,network:''});
     const model=await predict({base,change,target});
     const report=await recordedMerge(base,change,profile,target,tx);
-    assert.equal(tx.status,'REVIEW');
+    const refused=native==='MCPD_REJECTED'||native==='SYNTAX_REJECTED';
+    assert.equal(tx.status,refused?'FAIL':'REVIEW');
     assert.equal(tx.rollback_gate.verified,false);
     assert.equal(report.match,change===text);
     if(report.match)assert.equal(report.record.native,native);
     assert.equal(report.eligible,false);
     const binding=bindForward(tx,model);
+    if(refused){
+     assert.equal(binding,null);
+     assert.equal(model.strict,'FAIL');
+     assert.equal(model.result.prediction,'REJECTION_RISK');
+     assert.equal(model.result.code,'STRICT_FAILURE');
+     assert.equal(report.blocked,true);
+     const code=native==='SYNTAX_REJECTED'?'AFM_LIST_FORMAT':
+      {'01070712':'AFM_POLICY_REFERENCE','01020036':'AFM_RULE_LIST_REFERENCE'}[receipt.reports[j][index][2]];
+     assert.deepEqual(tx.findings.filter(f=>f.level==='FAIL').map(f=>f.code),[code,'ROLLBACK_REQUIRED']);
+     continue;
+    }
     assert.equal(binding.blocked,true);
-    assert.equal(binding.prediction,native==='ACCEPTED'?'ACCEPTANCE_POSSIBLE':'REJECTION_RISK',change);
+    assert.equal(native,'ACCEPTED');
+    assert.equal(binding.prediction,'ACCEPTANCE_POSSIBLE',change);
    }
   }
  }

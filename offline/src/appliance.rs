@@ -2,6 +2,10 @@
 //! A local prediction is never a current-device validation.
 use super::*;
 mod dependencies;
+mod http_required;
+mod limits;
+mod linked;
+mod references;
 
 fn reference(code: &str) -> Value {
     json!({"message_id":code, "basis":"Observed on a synthetic verify-merge case, not a live verdict",

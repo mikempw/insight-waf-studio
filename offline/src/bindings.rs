@@ -11,7 +11,7 @@ fn list<'s, 'a>(obj: &'s Obj<'a>, key: &str) -> &'s [Tok<'a>] {
         .unwrap_or_default()
 }
 
-fn target<'a>(policy: &Obj<'a>) -> Option<&'a str> {
+pub(crate) fn target<'a>(policy: &Obj<'a>) -> Option<&'a str> {
     if policy.repeated
         || policy.fields.len() != 4
         || policy.fields.get("strategy")?.val()? != "/Common/first-match"

@@ -29,7 +29,10 @@ function lookupRecorded(query,current){
    Array.isArray(active[1])&&active[1].includes('ROLLBACK_REQUIRED')&&
    (active[1].includes('MEMBER_CONNECTION_LIMIT')&&findings.includes('MEMBER_FIELDS')||
     active[1].includes('NODE_CONNECTION_LIMIT')&&findings.includes('WEIGHTED_NODE_LIMIT'));
-  if(!['REVIEW','FAIL'].includes(prior)||active[0]!=='FAIL'||(!limit&&native!=='MCPD_REJECTED'))return null;
+  const list=prior==='REVIEW'&&native==='SYNTAX_REJECTED'&&!codes.length&&
+   Array.isArray(active[1])&&active[1].includes('AFM_LIST_FORMAT')&&active[1].includes('ROLLBACK_REQUIRED')&&
+   JSON.stringify(active[1])===JSON.stringify(findings);
+  if(!['REVIEW','FAIL'].includes(prior)||active[0]!=='FAIL'||(!limit&&!list&&native!=='MCPD_REJECTED'))return null;
  }
  const [strict,warnings]=active||[prior,findings];
  const decision=template?'TEMPLATE':native==='ACCEPTED'?'ACCEPTED':native.endsWith('_REJECTED')?'REJECTED':

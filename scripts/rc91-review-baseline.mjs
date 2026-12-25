@@ -46,7 +46,10 @@ export function compareForecasts(old,current,record){
    for(const reports of record.reports){
     const [exit,result]=reports[i];
     assert.equal(exit,1);
-    assert.equal(result,'MCPD_REJECTED');
+    if(result==='SYNTAX_REJECTED'){
+     assert.ok([5,'variants','followup','filter','firewall','fireports','aclmerge'].includes(part));
+     assert.ok(record.reports.every(peer=>peer[i][1]===result));
+    }else assert.equal(result,'MCPD_REJECTED');
    }
    changed.push([i,p]);
   }

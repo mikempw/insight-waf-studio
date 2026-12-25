@@ -116,15 +116,15 @@ for(const [name,change] of [['DNS profile and service',profile+service],['HTTPS 
 }
 
 for(const [code,change,prediction='REJECTION_RISK',strict='REVIEW'] of [
- ['UNRESOLVED',service.replace('pool /Common/parcel-east_604_pool profiles','pool /Common/unresolved_628 profiles')],
+ ['UNRESOLVED',service.replace('pool /Common/parcel-east_604_pool profiles','pool /Common/unresolved_628 profiles'),'REJECTION_RISK','FAIL'],
  ['ADDRESS',service.replace('192.0.2.127','999.0.2.127'),'REJECTION_RISK','FAIL'],
- ['DNS_PARENT',profile.replace('/Common/dns','/Common/not_here')],
- ['COOKIE_HTTP',service.replace('ip-protocol tcp','ip-protocol tcp persist { /Common/cookie { default yes } }')],
+ ['DNS_PARENT',profile.replace('/Common/dns','/Common/not_here'),'REJECTION_RISK','FAIL'],
+ ['COOKIE_HTTP',service.replace('ip-protocol tcp','ip-protocol tcp persist { /Common/cookie { default yes } }'),'REJECTION_RISK','FAIL'],
  ['MONITOR_TIMING',monitor(6),'WARNING_RISK'],
  ['POOL_PRIORITY_CAPACITY',service.replace('round-robin','round-robin min-active-members 4'),'ACCEPTANCE_POSSIBLE'],
  ['UNMODELED_FIELD',service.replace('ip-protocol tcp','ip-protocol tcp not-a-property yes'),'UNKNOWN']
 ]){
- test('synthetic '+code+' remains blocked even with an advisory prediction',async()=>{
+ test('synthetic '+code+' keeps rollback blocked',async()=>{
   const tx=await check(change,strict,prediction);
   assert.ok(tx.findings.some(f=>f.code===code));
   assert.ok(tx.findings.some(f=>f.code==='ROLLBACK_REQUIRED'));

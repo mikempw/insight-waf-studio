@@ -130,13 +130,17 @@ test('unseen names retain offline rejection and one-link repairs without any exa
    assert.deepEqual(report.comparison.codes,[]);
    const model=await predict(input);
    const result=bindForward(tx,model);
-   if(link==='dns-pool'){
+   if(link){
     // A hard failure has no advisory binding, even with a new prefix.
+    const failed={
+     'dns-pool':['WIDEIP_POOL_REFERENCE'],'apm-policy':['ACCESS_POLICY_REFERENCE'],
+     firewall:['AFM_POLICY_REFERENCE'],'asm-action':['ASM_ACTION_REFERENCE','UNRESOLVED']
+    }[link]??['UNRESOLVED'];
     assert.equal(result,null);
     assert.deepEqual([tx.status,model.strict,model.result.prediction,model.result.code],
      ['FAIL','FAIL','REJECTION_RISK','STRICT_FAILURE']);
     assert.deepEqual(tx.findings.filter(f=>f.level==='FAIL').map(f=>f.code),
-     ['WIDEIP_POOL_REFERENCE','ROLLBACK_REQUIRED']);
+     [...failed,'ROLLBACK_REQUIRED'],row.module);
     assert.deepEqual([model.eligible,model.nativeVerified,model.deploymentEnabled],[false,false,false]);
     strictFailures++;
    }else{
@@ -148,10 +152,7 @@ test('unseen names retain offline rejection and one-link repairs without any exa
     references.set(name,draft.proposal);
     continue;
    }
-   if(link!=='dns-pool'){
-    assert.equal(result.prediction,'REJECTION_RISK',row.module);
-    assert.equal(result.blocked,true);
-   }
+   assert.equal(tx.change_report.decision,'BLOCK');
    assert.equal(report.blocked,true);
    assert.equal(tx.rollback_gate.verified,false);
    assert.equal(repaired,references.get(name));
@@ -159,6 +160,6 @@ test('unseen names retain offline rejection and one-link repairs without any exa
   }
   assert.equal(references.size,32);
   assert.equal(risks.size,208);
-  assert.equal(strictFailures,16);
+  assert.equal(strictFailures,208);
  }
 });
