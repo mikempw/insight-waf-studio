@@ -638,7 +638,48 @@ export function checkEditReceipt(receipt){return validateReceipt(receipt,editFix
 const aclFixed=Object.freeze({...fixed,purpose:'acl-discard',vectorDigest:aclPin,perProfile:40});
 export function checkAclReceipt(receipt){return validateReceipt(receipt,aclFixed,reviewedOrders(true))}
 export function checkOrderReceipt(receipt){return validateReceipt(receipt,orderFixed,reviewedOrders())}
-function validateReceipt(receipt,scope,vectors){
+// No user commands. Whole-service warning and correction batches come
+// exclusively from the pinned merge corpus. Every removal follows its own
+// in-batch creates. It cannot recover a committed service.
+const monitorGroups=['monitorwarn','monitorfix'];
+async function reviewedMonitors(key){
+ check(monitorGroups.includes(key));
+ const {monitorVectors}=await import('./rc91-monitor-vectors.mjs');
+ const all=await monitorVectors();
+ check(digest(all)==='cd99d0d2791f114f05ce377ed36afd69538e2e7245604b5594edff51dd359cd8');
+ const vectors=all.filter(({id})=>id.includes('-corrected')===(key==='monitorfix'));
+ check(vectors.length===38);
+ const scope=Object.freeze({...fixed,purpose:key+'-discard',vectorDigest:digest(vectors),perProfile:vectors.length});
+ return {scope,vectors};
+}
+function buildMonitorScript(vectors){
+ const script=protocolScript();
+ check(hash(script)==='4ad6776fe18e66193ebf66ab3bf477d1c5c47f1ca9e3ee9fd0a7a4a313842392');
+ const start=script.indexOf('\ntrial '),end=script.lastIndexOf('\nempty\n');
+ check(start>0&&end>start);
+ const guarded=aclDiagnostics(script.slice(0,start)+'\n'+vectors.map(({id,commands})=>
+  'trial '+id+' '+commands.map(quote).join(' ')).join('\n')+script.slice(end));
+ const marker='/qa_/ { used=1 }';
+ check(guarded.split(marker).length===2);
+ return guarded.replace(marker,'/(qa|vx|shopwest|health91|inspect91)_/ { used=1 }');
+}
+export async function monitorScript(key){
+ check(arguments.length===1);
+ return buildMonitorScript((await reviewedMonitors(key)).vectors);
+}
+export async function checkMonitorReceipt(key,receipt){
+ check(arguments.length===2);
+ const {scope,vectors}=await reviewedMonitors(key);
+ return validateReceipt(receipt,scope,vectors,true);
+}
+export async function monitorTrial(key,host,pins,sockets,anchor,args){
+ check(arguments.length===6);
+ const {scope,vectors}=await reviewedMonitors(key);
+ return pairedTrial(host,pins,sockets,anchor,args,buildMonitorScript(vectors),scope,
+  (output,snapshot)=>parseRows(output,snapshot,vectors,true),r=>validateReceipt(r,scope,vectors,true),'rc91/'+key);
+}
+
+function validateReceipt(receipt,scope,vectors,monitor=false){
  const {started,finished,evidence,reports}=receipt;
  check(Number.isSafeInteger(started)&&Number.isSafeInteger(finished)&&started>0&&
   started<finished&&finished<=Date.now()&&finished-started<=1800000);
@@ -646,7 +687,7 @@ function validateReceipt(receipt,scope,vectors){
  check(Array.isArray(reports)&&reports.length===2);
  for(const rows of reports){
   check(Array.isArray(rows)&&rows.length===vectors.length);
-  vectors.forEach(({id,commands},i)=>checkedRow(id,rows[i],[aclFixed,editFixed,restoreFixed,httpFixed,autoFixed,affinityFixed,dualFixed,quorumFixed,thresholdFixed,dnatwordsFixed,availabilityFixed,priorityeditFixed,dnatFixed,backlogFixed,...stackFixed.values(),gatewayFixed,tlsorderFixed,transitionFixed].includes(scope)?commands.length:0));
+  vectors.forEach(({id,commands},i)=>checkedRow(id,rows[i],monitor||[aclFixed,editFixed,restoreFixed,httpFixed,autoFixed,affinityFixed,dualFixed,quorumFixed,thresholdFixed,dnatwordsFixed,availabilityFixed,priorityeditFixed,dnatFixed,backlogFixed,...stackFixed.values(),gatewayFixed,tlsorderFixed,transitionFixed].includes(scope)?commands.length:0));
  }
  check(isDeepStrictEqual(receipt,{...scope,profiles,started,finished,evidence,reports}));
  return receipt;
