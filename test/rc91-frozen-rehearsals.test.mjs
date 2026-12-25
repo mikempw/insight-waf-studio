@@ -70,7 +70,16 @@ test('all frozen accepted editor reviews explain the hold without granting deplo
       assert.match(inv.serviceReason,/WAF/);
       denyInputs.add(part+'#'+i);
      }
-     if(inv.secondaryCode){
+     if(['ACCESS_DEPENDENCIES','DNS_FIREWALL_SITE'].includes(inv.secondaryCode)){
+      const access=inv.secondaryCode==='ACCESS_DEPENDENCIES';
+      assert.equal(inv.serviceCode,access?'ACCESS_PROFILE_REVIEW':'AFM_ATTACHMENT_REVIEW');
+      assert.ok(inv.secondaryReason&&proof.message.includes(inv.secondaryReason));
+      assert.equal(inv.setting,undefined);
+      assert.equal(inv.modules.includes('afm'),/^security firewall policy /m.test(change));
+      assert.equal(inv.modules.includes('gtm'),/^gtm wideip a /m.test(change));
+      assert.equal(inv.modules.includes('apm'),access||modules==='apm,ltm');
+      assert.equal(inv.modules.includes('asm'),change.includes('/Common/websecurity')||modules==='asm,ltm');
+     }else if(inv.secondaryCode){
       assert.equal(inv.modules,'apm,asm,ltm');
       assert.equal(inv.serviceCode,'ACCESS_PROFILE_REVIEW');
       assert.ok(inv.secondaryReason&&proof.message.includes(inv.secondaryReason));
@@ -94,10 +103,12 @@ test('all frozen accepted editor reviews explain the hold without granting deplo
  }
  assert.deepEqual([...denyInputs].sort(),['accessfix#19','accessfix#20','accessfix#21','accessfix#22','accessfix#23',
   'tlsfix#16','tlsfix#25','tlsfix#26','tlsfix#27']);
- assert.equal(inventoryInputs.size,360);
+ assert.equal(inventoryInputs.size,489);
  assert.deepEqual(inventoryCounts,{NO_BACKEND:[172,674],AFM_DETACHED:[6,4],
   DNS_SITE_ORDER:[30,308],DNS_SITE_METHOD:[12,134],DNS_QUERY_TRANSPORT:[18,216],
   DNS_WAF_SITE:[26,452],
+  'ACCESS_PROFILE_REVIEW+ACCESS_DEPENDENCIES':[122,1286],
+  'AFM_ATTACHMENT_REVIEW+DNS_FIREWALL_SITE':[136,2176],
   'ACCESS_PROFILE_REVIEW+SNAT':[4,36],
   'ACCESS_PROFILE_REVIEW+SNAT_MODE_REVIEW':[8,72],
   'ACCESS_PROFILE_REVIEW+SNAT_FAMILY':[10,90],

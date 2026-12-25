@@ -296,7 +296,7 @@ fn rules(
 }
 
 pub(crate) fn service_merge(base: &Db, state: &Db, release: Option<[u32; 4]>) -> bool {
-    matches!(base.len(), 4 | 5)
+    (matches!(base.len(), 4 | 5) || base.len()==6 && base.contains_key("sys provision gtm"))
         && service_risk(state, release).is_some()
         && base
             .keys()
@@ -307,6 +307,10 @@ pub(crate) fn service_risk(
     state: &Db,
     release: Option<[u32; 4]>,
 ) -> Option<(&'static str, &'static str)> {
+    if matches!(state.len(), 21 | 22) && state.contains_key("sys provision gtm") {
+        return crate::dns::firewall_site(state, release)
+            .map(|(_, warning)| ("AFM_ATTACHMENT_REVIEW", warning));
+    }
     if release != RELEASE || !(8..=12).contains(&state.len()) {
         return None;
     }

@@ -1,6 +1,6 @@
 # RC.91 offline review progress
 
-The six `-sslo-baseline` prerelease files use the same 8,880 distinct configuration inputs as [the HTTP profile build](RC91-HTTP-PROFILES.md). The comparison covers 96 groups and 17,882 observations, including duplicates and both module profiles. Each SHA-256 input counts once in this table. An input remains under review if either profile still returns REVIEW.
+The six `-combined-visibility` prerelease files use the same 8,880 distinct configuration inputs as [the HTTP profile build](RC91-HTTP-PROFILES.md). The comparison covers 96 groups and 17,882 observations, including duplicates and both module profiles. Each SHA-256 input counts once in this table. An input remains under review if either profile still returns REVIEW.
 
 | Recorded appliance outcome | At freeze | Still under review | Changed to FAIL | Passed on both profiles after review |
 | --- | ---: | ---: | ---: | ---: |
@@ -8,6 +8,28 @@ The six `-sslo-baseline` prerelease files use the same 8,880 distinct configurat
 | Rejected | 2,474 | 0 | 2,474 | 0 |
 | Warning | 26 | 26 | 0 | 0 |
 | Total | 4,990 | 1,999 | 2,474 | 517 |
+
+## Repeat of the original service configurations
+
+The [repeat receipts](test/rc91-ve-combined-repeat.json) cover 645 existing proposals on each original lab VE. The run used TMOS 17.5.1.6 build 0.0.25. Each profile recorded 272 acceptances, 363 MCPD rejections, nine syntax rejections and one input rejection. All 1,290 forward classifications agreed with the earlier observations and current offline predictions. The syntax and input refusals are separate from MCPD rejections. Twenty missing-pool diagnostics changed between `01020036` and `01020056`. Both VEs accepted the matching corrected proposals. The original codes are preserved.
+
+For the same 645 inputs, both strict models blocked every refusal. Among the 272 acceptances, 45 passed both strict models, 12 passed only one and 215 stayed under review on both. These checks cannot prove a live inverse or packet handling.
+
+During the first private-network replay the ASM VE's raw snapshot changed. The batch stopped after eight results on that profile. The controller refused the next attempt at baseline inspection. A read-only diagnosis found the software update failure counter at four. The archived configuration matched after excluding only the failure status and exact counter. The [validation-only guard](test/rc88-update-status.sh) recognizes that exact new raw state, retains the full fingerprint for every before-and-after comparison and refuses any change during a run. The interrupted observations are excluded. The rerun started at the first proposal after two [paired baseline inspections](test/rc91-ve-combined-baseline.json) matched each other. The raw historical fingerprint still differs. Both quarantines remain in effect.
+
+Run `node --test test/rc91-combined-repeat.test.mjs`. On Linux set `RC91_NATIVE_REPLAY=1` and point `CARGO_TARGET_DIR` to the build containing `release/studio-validation` to compare native and browser forecasts. The test makes no device calls.
+
+## Original rollback results by proposal
+
+The [inverse audit](scripts/rc91-inverse-audit.mjs) groups the original profiles by proposal hash. Its 17,760 rows cover 8,880 inputs once per profile. Of the 1,973 accepted inputs with a hold, 349 passed strict rollback on one profile and restored only the object list on the other. Another 1,463 restored only the object list on both. The last 161 have no safe script on either profile. The 26 warnings also have structural checks only. These totals exclude the separate synthetic inventories. Replaying the previous SSLO build produced the same 17,760 rows byte for byte. This change improves diagnosis and additional inventory checks without closing any original rollback holds.
+
+## Paired acceptance and rollback
+
+Of 1,973 accepted proposals still under review, the merge editor can show exact results for 1,945. Both profiles need review for 1,614 of these. Only ASM + LTM needs review for 155, and only APM + LTM for 176. The remaining 27 independent access probes stay outside the lookup and one declaration is a credential template.
+
+For a matching lab declaration, **Rollback still required** identifies a current finding with its object and line when available. Expand the comparison to see the recorded acceptance dates, the strict result on each profile, and the blockers common to both. A peer pass applies only to its modeled baseline. The editor checks the proposal, modeled baseline, TMOS version, build and module selection before showing this information. Edited or imported configurations cannot inherit these results.
+
+For example, both VEs accepted the third firewall binding example during validation, but its UDP listener refers to an absent policy. The separate example with the correct binding preserves the original draft. All 19 incomplete firewall bindings retain their original holds. The [paired test](test/rc91-held.test.mjs) verifies the exact results against the original inputs. The [Chrome test](test/rc91-held-browser.py) covers profile selection, editing, imports and refusal.
 
 ## Remaining accepted inputs
 
@@ -215,7 +237,7 @@ The [warning mappings](test/rc91-warning-comparison.test.mjs) check the exact te
 
 In the configuration merge editor, choose **Rehearse rollback offline**. When a separate inventory restores the model but has a service risk, open **Synthetic inventory · Deployment blocked**. The panel explains the risk, shows the modeled provisioning and keeps the original proposal and baseline intact. It supplies no rollback script for the selected profile.
 
-Both VEs accepted these 360 existing declarations in validation-only trials on the **original** inventories. The 618 comparisons below reran those declarations with additional nominal provisioning in an empty model. Both engines verified complete removal there. They refused 4,326 omissions and 618 wrong targets. A one-command rollback uses only a wrong target because an empty script would request generation.
+Both VEs accepted these 489 existing declarations in validation-only trials on the **original** inventories. The 876 comparisons below reran those declarations with additional nominal provisioning in an empty model. Both engines verified complete removal there. They refused 7,788 omissions and 876 wrong targets. A one-command rollback uses only a wrong target because an empty script would request generation.
 
 | Service risk in the separate model | Profile checks | Missing steps blocked |
 | --- | ---: | ---: |
@@ -229,6 +251,8 @@ Both VEs accepted these 360 existing declarations in validation-only trials on t
 | DNS uses one transport or different TCP and UDP addresses | 18 | 216 |
 | Round-robin pool cannot establish ordered site failover | 12 | 134 |
 | DNS failover and WAF enforcement across two sites | 26 | 452 |
+| Empty access policy with firewall or DNS dependencies | 122 | 1,286 |
+| Two-site DNS and WAF with firewall attachments | 136 | 2,176 |
 
 The access and firewall checks require the original module inventory plus explicit modeled provisioning for the missing modules. The engine checks the complete graph before generating removals. It refuses a wrong path, an existing object or an early dependency deletion. Confirm authentication and any WAF enforcement independently. A modeled firewall rollback does not decide what a packet will do when a selector is unresolved.
 
@@ -236,7 +260,7 @@ The DNS checks require an explicit GTM inventory and a complete set of linked ob
 
 The separate URL-filter recovery control covered APM, ASM, LTM and SWG together. Studio explains the missing evidence for 65 existing declarations that also need AFM, AVR, CGNAT, Fraud Protection or PEM. Neither original inventory established recovery for those combinations.
 
-Run `node scripts/rc91-rehearsal-audit.mjs --inventory --native --csv inventory.csv` on Linux with Node 24 and the matching native verifier. Choose a new file. Omit `--native` to run WebAssembly alone. The CSV contains identifiers, hashes and outcomes. The native comparison checked 13,236 full reports across the selected groups. Its CSV has SHA-256 `c52fd79b2d64809255f69ab3d0b2d48762227c4513699d8f2a4eb9683b389b05`. The earlier service checks below use the original inventories unless otherwise indicated.
+Run `node scripts/rc91-rehearsal-audit.mjs --inventory --native --csv inventory.csv` on Linux with Node 24 and the matching native verifier. Choose a new file. Omit `--native` to run WebAssembly alone. The CSV contains identifiers, hashes and outcomes. The native comparison checked 18,632 full reports across the selected groups. Its CSV has SHA-256 `3f929a5c35945510b874cf4b17102097691209e631bde9f4250dcaa5fcd046d8`. The earlier service checks below use the original inventories unless otherwise indicated.
 
 ## Protected proxies and persistence
 
@@ -290,7 +314,7 @@ The tests keep unsupported versions and ambiguous inputs on review. They never i
 
 ### Reproduce the inverse checks
 
-Run `node scripts/rc91-inverse-audit.mjs --csv checks.csv` from the repository root with Node 24. Use a new file name. The command reads the frozen inputs and pinned observations, then tests the complete script, each omission and a changed target where available. It writes only identifiers, hashes, statuses, finding codes and counts. A structural match leaves the rollback gate blocked. This build checked 3,239 structural matches, blocked all 20,411 omissions from those scripts and blocked all 3,239 wrong targets. The report has 17,760 rows with SHA-256 `3f22ce50549662b3adb1b86a3db1707a15dd88a7134ee353b07f60a9145565ab`. The 52 warning replays and 36 independent access replays are counted separately.
+Run `node scripts/rc91-inverse-audit.mjs --csv checks.csv` from the repository root with Node 24. Use a new file name. The command reads the frozen inputs and pinned observations, then tests the complete script, each omission and a changed target where available. It writes only identifiers, hashes, statuses, finding codes and counts. A structural match leaves the rollback gate blocked. This build checked 3,239 structural matches, blocked all 20,411 omissions from those scripts and blocked all 3,239 wrong targets. The report has 17,760 rows with SHA-256 `23b1e0658852ee75f387b33fdcc87af0f8d3c1b19e5b15b2fe0c3e5492822a70`. The 52 warning replays and 36 independent access replays are counted separately.
 
 ## Earlier HTTP, iRule, health monitor and policy checks
 

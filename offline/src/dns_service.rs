@@ -9,6 +9,10 @@ use crate::{
     Db, Obj, Set, Tok,
 };
 
+#[path = "dns_publication.rs"]
+mod publication;
+pub(crate) use publication::firewall_site;
+
 const TMOS: Option<[u32; 4]> = Some([17, 5, 1, 6]);
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -18,6 +22,7 @@ enum Scope {
     Transport,
     RoundRobin,
     Waf,
+    Firewall(&'static str),
 }
 
 pub(crate) fn site_hazard(
@@ -29,6 +34,7 @@ pub(crate) fn site_hazard(
     }
     match service_graph(state)? {
         Scope::Standard => None,
+        Scope::Firewall(why) => Some(("DNS_FIREWALL_SITE", why)),
         Scope::Waf => Some(("DNS_WAF_SITE", "Only one site has a local web listener. Verify DNS failover and WAF enforcement on both sites, including the default route and the protected route.")),
         Scope::Late => Some(("DNS_SITE_ORDER", "Reorder declarations so each prerequisite precedes its consumers. Only removal of this complete merged graph was modeled. Verify DNS resolution and failover separately.")),
         Scope::Transport => Some(("DNS_QUERY_TRANSPORT", "Configure both TCP and UDP on the same DNS endpoint. Test both transports and failover before using this publication.")),
@@ -68,7 +74,7 @@ fn device<'a>(block: &Tok<'a>) -> Option<(&'a str, &'a str)> {
     (simple(name.word) && addresses.word == "addresses" && safe_ip(ip)).then_some((name.word, ip))
 }
 
-fn supplemental(db: &Db, app: Option<&Obj>, waf: bool) -> Option<()> {
+fn supplemental(db: &Db, app: Option<&Obj>, waf: bool, no_tls: bool) -> Option<()> {
     let settings = db.get("sys global-settings")?;
     if !matches!(body(settings)?, [key, host] if key.word == "hostname"
         && host.word.len()<=253 && host.word.ends_with(".invalid")
@@ -91,7 +97,11 @@ fn supplemental(db: &Db, app: Option<&Obj>, waf: bool) -> Option<()> {
         {
             return None;
         }
-        "/Common/tcp { } /Common/http { } /Common/websecurity { } /Common/clientssl { context clientside }"
+        if no_tls {
+            "/Common/tcp { } /Common/http { } /Common/websecurity { }"
+        } else {
+            "/Common/tcp { } /Common/http { } /Common/websecurity { } /Common/clientssl { context clientside }"
+        }
     } else {
         "/Common/tcp { } /Common/http { } /Common/clientssl { context clientside }"
     };
@@ -232,6 +242,13 @@ fn web_routes(
 }
 
 fn service_graph(db: &Db) -> Option<Scope> {
+    if db.contains_key("sys provision afm") {
+        return firewall_site(db, TMOS).map(|(why, _)| Scope::Firewall(why));
+    }
+    graph(db, false)
+}
+
+fn graph(db: &Db, protected: bool) -> Option<Scope> {
     if !(10..=23).contains(&db.len())
         || !nominal(db, "sys provision gtm")
         || !nominal(db, "sys provision ltm")
@@ -423,11 +440,11 @@ fn service_graph(db: &Db) -> Option<Scope> {
             .get("destination")?
             .val()?
             .strip_prefix("/Common/")?;
-        if !endpoints.contains(dst)
+        if (!protected && !endpoints.contains(dst))
             || v.fields.get("ip-protocol")?.val()? != "tcp"
             || v.fields.len() != if waf { 5 } else { 4 }
             || v.fields.contains_key("policies") != waf
-            || !v
+            || !protected && !v
                 .fields
                 .get("profiles")?
                 .list()?
@@ -448,7 +465,8 @@ fn service_graph(db: &Db) -> Option<Scope> {
     let mut late_profile = 0;
     for listener in &listeners {
         match profile {
-            Some(p) if custom_listener(listener, p) => {
+            Some(p) if custom_listener(listener, p)
+                || protected && super::recovery::alternate_udp(listener, p) => {
                 late_profile += usize::from(p.line >= listener.line);
             }
             None if listener_supported(listener, TMOS) => (),
@@ -463,6 +481,46 @@ fn service_graph(db: &Db) -> Option<Scope> {
         late_profile,
     );
     let normal = (0, 0, 0, false, 0);
+    if protected {
+        if order != normal || round_robin || prober || !waf || routed || profile.is_none()
+            || listeners.len() != 2 || port != Some("443") || body(pool)?[7].word != "5"
+            || !matches!(body(monitor)?, [_,_,_,i,_,t] if i.word=="5" && t.word=="16")
+            || !matches!(members[1].group.as_deref()?, [_,n] if n.word=="0")
+        {
+            return None;
+        }
+        let v = app?;
+        let guard = db.values().find(|o| o.kind == "asm policy")?;
+        let binding = db.values().find(|o| o.kind == "ltm policy")?;
+        if guard.line >= binding.line || guard.fields.len()!=5
+            || !guard.fields.contains_key("active")
+            || guard.fields.get("blocking-mode")?.val()? != "enabled"
+            || guard.fields.get("policy-builder")?.val()? != "disabled"
+        {return None;}
+        let no_tls = v.fields.get("profiles")?.list()?.len() == 6;
+        supplemental(db, app, true, no_tls)?;
+        let local = v.fields.get("destination")?.val()?.strip_prefix("/Common/")?;
+        let (address, local_port) = local.rsplit_once(':')?;
+        let web_port = local_port == "8443";
+        let primary = service(db, members[0].word)?.1;
+        if !matches!(local_port, "443" | "8443") || primary != format!("{address}:443")
+            || usize::from(no_tls)+usize::from(web_port)+usize::from(split)>1 {
+            return None;
+        }
+        let udp = listeners.iter().find(|x| x.fields.get("ip-protocol").and_then(|f| f.val())==Some("udp"))?;
+        let reason = if no_tls {
+            "The listener on port 443 has no client TLS profile. Verify TLS termination and WAF enforcement on both sites."
+        } else if web_port {
+            "The local listener uses port 8443 but the DNS service monitors port 443. Align the destination and verify failover."
+        } else if udp.fields.get("destination")?.val()?.ends_with(":5353") {
+            "UDP uses port 5353 while TCP uses port 53. Verify DNS answers and firewall handling over both transports."
+        } else if split {
+            "TCP and UDP use different DNS addresses. Verify both transports and firewall attachments before relying on failover."
+        } else {
+            "Only one of two sites has a local web listener. Verify DNS answers, failover and WAF enforcement on both sites."
+        };
+        return Some(Scope::Firewall(reason));
+    }
     if routed {
         if order != normal
             || split
@@ -484,7 +542,7 @@ fn service_graph(db: &Db) -> Option<Scope> {
     }
     // The supplemental controls use a complete, empty inventory with GTM
     // explicitly provisioned. A configuration proposal cannot supply it.
-    supplemental(db, app, waf)?;
+    supplemental(db, app, waf, false)?;
     if port != Some("443")
         || body(pool)?[7].word != "5"
         || !matches!(body(monitor)?, [_,_,_,interval,_,timeout] if interval.word=="5" && timeout.word=="16")

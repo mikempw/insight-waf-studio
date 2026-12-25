@@ -105,7 +105,14 @@ test('all 32 linked service masks keep premature deletions and unsupported acces
  for(const row of stacks.filter(r=>r.index%2===0)){
   const original=await replay(null,modules,row);
   const script=original.generated_rollback?.script;
-  if(row.module.split('+').includes('apm')){
+  const access=row.module.split('+').includes('apm');
+  const combined=access&&[28,30,60,62].includes(row.index);
+  if(combined){
+   assert.equal(original.change_report.decision,'BLOCK');
+   for(const code of ['ACCESS_PROFILE_REVIEW','ACCESS_DEPENDENCIES']){
+    assert.deepEqual(original.change_report.factors.filter(f=>f.code===code).map(f=>f.points),[80]);
+   }
+  }else if(access){
    assert.ok(original.findings.some(f=>f.code==='ACCESS_PROFILE_REVIEW'));
    assert.equal(original.rollback_gate.verified,false);
    assert.ok(!script);
@@ -123,6 +130,7 @@ test('all 32 linked service masks keep premature deletions and unsupported acces
    const label=row.index+' / '+first;
    assert.equal(tx.forward_status,'PASS',label);
    assert.equal(tx.rollback_gate.verified,valid,label);
+   if(combined)assert.equal(tx.change_report.decision,'BLOCK');
    if(valid){
     assert.equal(tx.status,'PASS',label);
     assert.equal(tx.manual_rollback.matches_baseline,true,label);
@@ -134,7 +142,7 @@ test('all 32 linked service masks keep premature deletions and unsupported acces
    }
   }
  }
- assert.deepEqual(counts,{withheld:16,valid:24,blocked:104});
+ assert.deepEqual(counts,{withheld:12,valid:32,blocked:142});
 });
 
 // Exact accepted services with an empty APM policy. The profile and policy

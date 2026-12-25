@@ -203,7 +203,17 @@ pub(super) fn inspect(r: &mut Value, base: &Db, state: &Db) {
             if crate::apm_recovery::combined_deny(state, release) {
                 factor(&mut factors, "APM_PAIR", 80, "The only configured access ending is Deny. Confirm the intended policy and WAF enforcement before use. Authentication, session behavior and service availability are unverified.");
             } else {
-                factor(&mut factors, "ACCESS_PROFILE_REVIEW", 80, "The access policy has no configured decision path. Verify authentication, session handling and any WAF enforcement before using this service.");
+                let unbound_web = service.hazard.is_some_and(|(code, _)| code == "ACCESS_DEPENDENCIES")
+                    && !state.values().any(|o| o.kind == "asm policy")
+                    && state.values().any(|o| o.kind == "ltm virtual"
+                        && o.fields.get("profiles").and_then(Field::list).is_some_and(|profiles|
+                            profiles.iter().any(|p| p.word == "/Common/websecurity")));
+                let reason = if unbound_web {
+                    "The access policy has no configured decision path. Web Security has no attached WAF policy. Verify authentication, sessions and policy enforcement before use."
+                } else {
+                    "The access policy has no configured decision path. Verify authentication, session handling and any WAF enforcement before using this service."
+                };
+                factor(&mut factors, "ACCESS_PROFILE_REVIEW", 80, reason);
             }
             if let Some((code, reason)) = service.hazard {
                 factor(&mut factors, code, 80, reason);

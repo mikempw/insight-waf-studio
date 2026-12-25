@@ -43,7 +43,16 @@ pub(crate) fn address(s: &str, v4: bool) -> bool {
     })
 }
 
+pub(crate) fn alternate_udp(o: &Obj, profile: &Obj) -> bool {
+    o.fields.get("ip-protocol").and_then(Field::val) == Some("udp")
+        && listener_port(o, &profile.name, ":5353")
+}
+
 fn listener(o: &Obj, dns: &str) -> bool {
+    listener_port(o, dns, ":53")
+}
+
+fn listener_port(o: &Obj, dns: &str, suffix: &str) -> bool {
     if o.kind != "ltm virtual" || o.repeated || !name(&o.name) || o.fields.len() != 3 {
         return false;
     }
@@ -60,8 +69,8 @@ fn listener(o: &Obj, dns: &str) -> bool {
     else {
         return false;
     };
-    if !(dst.strip_suffix(":53").is_some_and(|s| address(s, true))
-        || dst.strip_suffix(".53").is_some_and(|s| address(s, false)))
+    if !(dst.strip_suffix(suffix).is_some_and(|s| address(s, true))
+        || suffix == ":53" && dst.strip_suffix(".53").is_some_and(|s| address(s, false)))
     {
         return false;
     }
@@ -194,7 +203,7 @@ pub(crate) fn recovery_rank(o: &Obj, release: Option<[u32; 4]>) -> Option<u8> {
     }
 }
 
-fn references(consumer: &Obj, target: &Obj) -> bool {
+pub(crate) fn references(consumer: &Obj, target: &Obj) -> bool {
     if target.kind == "ltm profile dns" {
         return consumer.kind == "ltm virtual"
             && consumer

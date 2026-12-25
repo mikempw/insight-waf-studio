@@ -79,6 +79,18 @@ test('synthetic replay detects partial undo and retains the SSLO first-use gap',
  }
 });
 
+test('the empty access path can only be removed in isolation and keeps the service hold',()=>{
+ const isolated=cases.filter(c=>c.synthetic.accessInverse);
+ assert.deepEqual(isolated.map(c=>[c.part,c.index,c.modules]),
+  ['stacks','transport'].flatMap(part=>[20,52].map(index=>[part,index,'apm,ltm'])));
+ for(const {synthetic:s} of isolated){
+  assert.equal(s.outcome,'STRUCTURAL_ONLY');
+  assert.equal(s.accessInverse.outcome,'MODELED_INVERSE');
+  assert.equal(s.accessInverse.negativeControls,s.order.length);
+  assert.deepEqual(s.accessInverse.order.toSorted(),s.order.toSorted());
+ }
+});
+
 test('nominal-only pair recovery cannot qualify the populated DNS inventory',()=>{
  const isolated=cases.filter(c=>c.synthetic.isolatedInverse);
  assert.deepEqual(isolated.map(c=>[c.index,c.modules]),[

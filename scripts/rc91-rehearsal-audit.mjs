@@ -22,7 +22,7 @@ const inventoryParts=[
  'pairs','triples','cover1','aclmerge','sites','queries','failover','dnswaf','dnswafcustom',
  'firewall','firefix','fireports','filter',
  'access','accessfix','tlsfix','constraints','contexts','explicit','holdout','httpchains','novel',
- 'persistence','repairs','snat','stacks','transport'
+ 'persistence','repairs','snat','stacks','transport','edge','private','bindings'
 ];
 export async function rehearsalAudit(native=false,selected=parts,output=null){
  await prepareFull();
@@ -75,7 +75,7 @@ export async function rehearsalAudit(native=false,selected=parts,output=null){
  try{
   if(dir){
    const binary=readFileSync('offline/bin/linux-x86_64/bigip-offline');
-   assert.equal(hash(binary),'67da858a0b3b1e75d9e3207922440bde866f0db51ec1c8af79c5a20f964554e9');
+   assert.equal(hash(binary),'469f8610f8bcf367864c5d522b7e063fe7e64a4c23263c3cef58e05faf022e02');
    writeFileSync(join(dir,'verify'),binary,{mode:0o500,flag:'wx'});
   }
   for(const part of selected)for(const [i,row] of selectCases('rc88-full-asm-'+part).entries())for(const modules of profiles){
@@ -116,13 +116,13 @@ export async function rehearsalAudit(native=false,selected=parts,output=null){
   }
   if(selected===parts){
    // The 14 original groups contain 815 held checks. Two credential
-   // templates never enter the engine. Of 77 additional modeled baselines,
-   // 50 remain on review and 27 pass removal but retain a service block.
+   // templates never enter the engine. All 77 additional modeled baselines
+   // pass removal but retain a service block.
    assert.equal(total,815);
-   assert.deepEqual(calls.forward,{REVIEW:813+50,PASS:688+27});
-   // On the 14 original groups, 14 empty backend and 13 access
+   assert.deepEqual(calls.forward,{REVIEW:813,PASS:688+77});
+   // On the 14 original groups, 14 empty backend and 63 access
    // inventories add full replay, every omission and a wrong target.
-   assert.deepEqual(calls.manual,{REVIEW:771,PASS:688+27,FAIL:771+688+27+42+113});
+   assert.deepEqual(calls.manual,{REVIEW:771,PASS:688+77,FAIL:771+688+77+42+113+530});
   }
   if(native){
    const reports=Object.values(calls).flatMap(group=>Object.values(group));
@@ -131,7 +131,7 @@ export async function rehearsalAudit(native=false,selected=parts,output=null){
   if(inventory){
    const inputs=new Set(rows.map(row=>row[2])).size;
    const omissions=rows.reduce((total,row)=>total+row[9],0);
-   assert.deepEqual([inputs,rows.length,omissions],[360,618,4326]);
+   assert.deepEqual([inputs,rows.length,omissions],[489,876,7788]);
    const header='group,index_zero_based,proposal_sha256,original_receipt_sha256,original_modules,original_status,synthetic_modules,synthetic_baseline_sha256,service_block,omissions_blocked,wrong_targets_blocked,deployment';
    const csv=[header,...rows.map(row=>row.join(','))].join('\n')+'\n';
    if(output)writeFileSync(output,csv,{mode:0o600,flag:'wx'});

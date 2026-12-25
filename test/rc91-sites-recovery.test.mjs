@@ -248,6 +248,34 @@ async function catalog(part,rows,expected,expectedOmissions){
     else if(['sites','queries'].includes(part)&&siteRisks[id.slice(rows[i].group.length+1)]){
      await riskExercise(data,rows[i]);
      conditional++;
+    }else if(['edge','private','bindings'].includes(part)){
+     const separate=modeledBaseline(p?'afm,apm,asm,gtm,ltm':'afm,asm,gtm,ltm');
+     const review=await acceptedReview(data,async request=>{
+      if(request.base===data.base)return inspect(request);
+      assert.equal(request.base,separate);
+      ctx.tx=null;
+      await ctx.onmessage({data:request});
+      const tx=ctx.tx;
+      assert.equal(tx.strict,true);
+      assert.equal(tx.native_verified,false);
+      assert.equal(tx.change_report.decision,'BLOCK');
+      if(tx.status==='PASS'){
+       for(const code of ['AFM_ATTACHMENT_REVIEW','DNS_FIREWALL_SITE']){
+        assert.deepEqual(tx.change_report.factors.filter(f=>f.code===code).map(f=>f.points),[80]);
+       }
+      }else assert.equal(tx.rollback_gate.verified,false);
+      return tx;
+     });
+     assert.equal(review?.kind,'STRUCTURAL_ONLY',id);
+     blocked(review);
+     const missing=part==='edge'?i>=72:part==='bindings'&&[2,3,4,6,7,9,11,13,18,19,20,24,25,26,30,31,32].includes(i);
+     if(missing)assert.equal(review.inventory,undefined,id);
+     else{
+      assert.equal(review.inventory.base,separate);
+      assert.equal(review.inventory.omissions,16);
+      assert.equal(review.inventory.deploymentEnabled,false);
+      conditional++;
+     }
     }else{
      const review=await acceptedReview(data,inspect);
      assert.equal(review?.kind,'STRUCTURAL_ONLY',id);
@@ -264,7 +292,7 @@ async function catalog(part,rows,expected,expectedOmissions){
     omissions++;
    }
   }
-  assert.equal(conditional,({sites:15,queries:12,dnswaf:8,dnswafcustom:5})[part]??0,modules);
+  assert.equal(conditional,({sites:15,queries:12,dnswaf:8,dnswafcustom:5,edge:36,private:27,bindings:5})[part]??0,modules);
   assert.equal(accepted,expected,modules);
   assert.equal(omissions,expectedOmissions,modules);
  }

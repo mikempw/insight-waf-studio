@@ -43,6 +43,21 @@ printf '%s' "$candidate"`],{encoding:'utf8',env:{PATH:'/usr/bin:/bin',current:ra
   assert.equal(run(changed,'asm,ltm',pinned).stdout,'UNCLASSIFIED');
  for(const malformed of [asm,third.replace('failure','success'),third.replace('errors 3','errors 3\n    errors 3')])
   assert.equal(run(malformed,'asm,ltm',program.replace(thirdPin,sha(sha(malformed)+'\n'))).status,95);
+ // A telemetry transition still invalidates the entire observation. The
+ // new pin can explain only a fresh, stable pair of snapshots.
+ const fourth=third.replace('errors 3','errors 4');
+ const fourthPin='5e41a2fdf9d2c35bd2c4811a96ae704e3c12c508c92f16a5f01bcc3d9f3e3a26';
+ const stable=pinned.replace(fourthPin,sha(sha(fourth)+'\n'));
+ assert.equal(run(fourth,'asm,ltm',stable).stdout,sha(settings));
+ assert.equal(run(fourth,'apm,ltm',stable).stdout,'UNCLASSIFIED');
+ assert.equal(run(third,'asm,ltm',stable,fourth).status,96);
+ assert.equal(run(fourth,'asm,ltm',stable,third).status,96);
+ for(const changed of [fourth.replace('errors 4','errors 5'),fourth.replace('weekly','daily'),fourth+'sys ntp { }\n']){
+  assert.equal(run(changed,'asm,ltm',stable).stdout,'UNCLASSIFIED');
+ }
+ for(const malformed of [third,fourth.replace('failure','success'),fourth.replace('errors 4','errors 4\n    errors 4')]){
+  assert.equal(run(malformed,'asm,ltm',program.replace(fourthPin,sha(sha(malformed)+'\n'))).status,95);
+ }
  assert.equal(run().stdout,sha(settings));
  assert.equal(run(listing,'apm,ltm',program).stdout,'UNCLASSIFIED');
  assert.equal(run(listing,'asm,ltm').stdout,'UNCLASSIFIED');

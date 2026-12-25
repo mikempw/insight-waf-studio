@@ -44,8 +44,12 @@ function editor(t){
  function node(){
   return {options:[],value:'',defaultValue:'',dataset:{},children:[],textContent:'',
    querySelectorAll:()=>[],querySelector:()=>node(),addEventListener(){},focus(){},scrollIntoView(){},
-   close(){this.open=false},append(...items){this.children.push(...items)},
-   replaceChildren(...items){this.children=items},
+   close(){this.open=false},
+   // DOM append accepts text alongside elements (the paired hold details).
+   append(...items){
+    this.children.push(...items.map(item=>typeof item==='string'?{textContent:item,children:[]}:item));
+   },
+   replaceChildren(...items){this.children=[];this.append(...items)},
    get lastElementChild(){return this.children.at(-1)},
    get isConnected(){return all().includes(this)}};
  }

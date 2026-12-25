@@ -390,7 +390,8 @@ async function blockedInventory(original,before,example,generated,inspect,second
  const factors=generated.change_report.factors;
  const hazards=factors.filter(f=>f.points>=80);
  check(hazards.length===(secondary?2:1));
- const primary=secondary?hazards.find(f=>f.code==='ACCESS_PROFILE_REVIEW'):hazards[0];
+ const site=secondary==='DNS_FIREWALL_SITE',access=secondary==='ACCESS_DEPENDENCIES';
+ const primary=secondary?hazards.find(f=>f.code===(site?'AFM_ATTACHMENT_REVIEW':'ACCESS_PROFILE_REVIEW')):hazards[0];
  check(primary);
  const {code,reason}=primary;
  const names=before.changes.map(c=>c.object);
@@ -399,7 +400,27 @@ async function blockedInventory(original,before,example,generated,inspect,second
  const dns=['DNS_SITE_ORDER','DNS_QUERY_TRANSPORT','DNS_SITE_METHOD'].includes(code);
  const deny=has('apm policy agent ending-deny');
  let extra;
- if(secondary){
+ if(site||access){
+  check(!deny&&example.base===modeledBaseline(example.modules)&&has('ltm virtual')&&
+   has('ltm pool')&&has('ltm node')&&has('security firewall policy')===nominal('afm')&&
+   has('gtm wideip')===nominal('gtm'));
+  if(site)check(has('asm policy')&&has('ltm policy')&&has('gtm server')&&
+   ['afm,asm,gtm,ltm','afm,apm,asm,gtm,ltm'].includes(example.modules));
+  else check(reason.includes('no configured decision path')&&has('apm profile access')&&
+   has('apm policy access-policy')&&nominal('apm')&&(nominal('gtm')||nominal('afm')));
+  for(const modules of labProfiles){
+   const query=await context(modules,modeledBaseline(modules),original.change);
+   const ref=matrixLookup(query);
+   check(acceptedRecord(ref)&&ref.strict==='REVIEW'&&ref.rollback===false&&ref.modules===modules&&
+    ref.version===version&&ref.build===build&&ref.baselineSha256===query.baselineSha256&&
+    ref.proposalSha256===original.proposalSha256&&ref.warnings.includes('ROLLBACK_REQUIRED')&&
+    ref.warnings.includes(site?'AFM_ATTACHMENT_REVIEW':'ACCESS_PROFILE_REVIEW')&&
+    !ref.warnings.includes('AFM_POLICY_REFERENCE'));
+  }
+  const second=hazards.find(f=>f.code===secondary);
+  check(second&&second.reason!==reason);
+  extra={secondaryCode:secondary,secondaryReason:second.reason};
+ }else if(secondary){
   check(!deny&&example.modules==='apm,asm,ltm'&&example.base===modeledBaseline(example.modules)&&
    has('asm policy')&&has('ltm policy')&&has('ltm pool')&&has('ltm node')&&
    (secondary.startsWith('SNAT')?has('ltm snatpool'):!has('ltm snatpool'))&&
@@ -421,7 +442,7 @@ async function blockedInventory(original,before,example,generated,inspect,second
   code==='APM_PAIR'&&deny||
   code==='AFM_DETACHED'&&nominal('afm')&&names.every(n=>n.startsWith('security firewall '))||
   code==='AFM_ATTACHMENT_REVIEW'&&nominal('afm')&&has('security firewall policy')&&has('ltm virtual')||
-  code==='ACCESS_PROFILE_REVIEW'&&nominal('apm')&&nominal('asm')&&has('apm profile access')&&
+  code==='ACCESS_PROFILE_REVIEW'&&nominal('apm')&&(nominal('asm')||access&&!original.change.includes('/Common/websecurity'))&&has('apm profile access')&&
    has('apm policy access-policy')&&has('ltm virtual')||
   code==='DNS_WAF_SITE'&&nominal('gtm')&&nominal('asm')&&nominal('ltm')&&has('gtm wideip')&&
    has('gtm server')&&has('asm policy')&&has('ltm policy')&&has('ltm virtual')&&has('ltm pool')||
@@ -451,6 +472,45 @@ async function blockedInventory(original,before,example,generated,inspect,second
   baselineSha256:example.baselineSha256,proposalSha256:example.proposalSha256,
   modeledRestoration:true,negativeControlRejected:true,omissions:lines.length>1?lines.length:0,
   serviceCode:code,serviceReason:reason,...extra});
+}
+
+// Compare only a complete, paired archive example. Missing firewall
+// attachments were sometimes accepted by MCPD. Never infer a customer
+// policy name or transfer the corrected example's inverse to the original.
+async function bindingRepair(original,inspect){
+ const {change,modules}=original;
+ const rows=change.includes('/Common/bind91_vip ')?
+  (await import('./rc91-bindings-examples.mjs')).bindingsExamples():
+  (await import('./rc91-edge-examples.mjs')).edgeExamples();
+ const row=rows.find(r=>r.text===change);
+ if(!row?.repair)return null;
+ const fixed=rows.find(r=>r.id===row.repair&&r.group===row.group);
+ check(fixed&&fixed.text!==change);
+ const changes=[];
+ const text=change.split('\n').map(line=>{
+  const match=/^ltm virtual (\/Common\/\w+) .*?fw-(?:enforced|staged)-policy ((\/Common\/(?:bind91|edge91)_filter)_(?:absent|unknown|missing)) /.exec(line);
+  if(!match)return line;
+  const [,listener,from,to]=match;
+  changes.push(Object.freeze({listener,from,to}));
+  return line.replace(from,to);
+ }).join('\n');
+ check(changes.length>0&&changes.length<=3&&text===fixed.text);
+ for(const profile of labProfiles){
+  const input=await context(profile,modeledBaseline(profile),change);
+  const prior=matrixLookup(input);
+  check(acceptedRecord(prior)&&prior.modules===profile&&prior.proposalSha256===original.proposalSha256&&
+   prior.baselineSha256===input.baselineSha256&&prior.strict==='REVIEW'&&prior.rollback===false&&
+   prior.warnings.includes('AFM_POLICY_REFERENCE'));
+ }
+ const input=await context(modules,original.base,text);
+ const before=await replay(input,inspect,'REVIEW','REVIEW',null);
+ check(!before.findings.some(f=>f.code==='AFM_POLICY_REFERENCE'));
+ const inventoryModules=modules==='asm,ltm'?'afm,asm,gtm,ltm':'afm,apm,asm,gtm,ltm';
+ const example=await context(inventoryModules,modeledBaseline(inventoryModules),text);
+ const tx=await inspect({mode:1,strict:true,base:example.base,change:text,network:'',target:version});
+ const inventory=await blockedInventory(input,before,example,tx,inspect,'DNS_FIREWALL_SITE');
+ return Object.freeze({...flags,text,proposalSha256:input.proposalSha256,
+  changes:Object.freeze(changes),inventory});
 }
 
 async function pairedRehearsal(original,inspect,risk){
@@ -498,6 +558,12 @@ async function pairedRehearsal(original,inspect,risk){
   return held('FIRST_USE_BLOCKED','This example includes SSLO provisioning. Capture the current provisioning level and verify reversal before changing it. Removing the other objects would leave the provisioning change behind.');
  }
  check(structure.structuralMatch&&structure.negativeControls===1);
+ if(!risk&&before.findings.some(f=>f.code==='AFM_POLICY_REFERENCE')&&
+    /^gtm wideip a /m.test(change)&&/^security firewall policy /m.test(change)){
+  const repair=await bindingRepair(original,inspect);
+  if(repair)return Object.freeze({...held('STRUCTURAL_ONLY',structure.message+
+   ' The original listener references a missing firewall policy. Review the separate attachment correction. Deployment remains blocked.',true),repair});
+ }
  const scope=await mergeForecast(before,base,change,modules);
  check(scope);
  const suggestion=adjustedExample(change);
@@ -524,7 +590,10 @@ async function pairedRehearsal(original,inspect,risk){
   const filter=before.changes.some(c=>c.object.startsWith('apm url-filter '));
   const required=filter?['apm','asm','swg','ltm',...scope.missing.filter(k=>!['dos','urldb'].includes(k))]:scope.missing;
   const provided=modules.split(',');
-  const other=[...new Set([...required,...provided])].sort();
+  // A stock Web Security attachment still requires explicit ASM inventory.
+  const web=change.includes('/Common/websecurity')&&/^apm profile access /m.test(change)&&
+   /^(gtm wideip|security firewall policy) /m.test(change);
+  const other=[...new Set([...required,...provided,...(web?['asm']:[])])].sort();
   const missing=other.filter(k=>!provided.includes(k));
   const synthetic=modeledBaseline(other.join(','));
   if(missing.length&&synthetic!==base&&(!filter||other.length===4)){
@@ -537,7 +606,10 @@ async function pairedRehearsal(original,inspect,risk){
  const basic=()=>held('STRUCTURAL_ONLY',structure.message+' '+actionFor(before),true);
  if(!example)return basic();
  const generated=await inspect({mode:1,strict:true,base:example.base,change:example.change,network:'',target:version});
- const secondary=generated.status==='PASS'?accessHazard(original):null;
+ const declares=kind=>before.changes.some(c=>c.object.startsWith(kind+' '));
+ const publication=declares('gtm server')&&declares('security firewall policy')&&declares('asm policy');
+ const access=declares('apm profile access')&&(declares('security firewall policy')||declares('gtm wideip'));
+ const secondary=generated.status!=='PASS'?null:publication?'DNS_FIREWALL_SITE':access?'ACCESS_DEPENDENCIES':accessHazard(original);
  if(generated.status==='PASS'&&(secondary||before.changes.some(c=>c.object.startsWith('apm policy agent ending-deny '))))
   check(generated.change_report?.decision==='BLOCK');
  if(generated.status==='PASS'&&generated.change_report?.decision==='BLOCK'){

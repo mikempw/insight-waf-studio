@@ -25,7 +25,7 @@ pub(crate) fn service(state: &Db, release: Option<[u32; 4]>) -> Option<Service> 
     ).then(|| graph(state, release))?
 }
 
-fn bounded(items: &[Tok], left: &mut usize) -> Option<()> {
+pub(super) fn bounded(items: &[Tok], left: &mut usize) -> Option<()> {
     *left = left.checked_sub(items.len())?;
     for item in items {
         if let Some(group) = &item.group {
