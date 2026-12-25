@@ -85,7 +85,10 @@ async function known({base,change,modules,version:v=version,build:b=build}){
   const {accessExamples}=await import('./rc91-access-examples.mjs');
   if(!accessExamples().some(row=>row.text===change)){
    const {accessfixExamples}=await import('./rc91-accessfix-examples.mjs');
-   check(accessfixExamples().some(row=>row.text===change));
+   if(!accessfixExamples().some(row=>row.text===change)){
+    const {tlsstackExamples,tlsfixExamples}=await import('./rc91-tlsstack-examples.mjs');
+    check([...tlsstackExamples(),...tlsfixExamples()].some(row=>row.text===change));
+   }
   }
  }
  return {scope,record,sites,access};
@@ -129,6 +132,19 @@ function plan({base,change,tx},{scope,record,sites,access}){
     const ancestor=parentOf(kind+' '+parent);
     check(ancestor==='/Common/'+kind.slice('ltm monitor '.length)&&!objects.has(kind+' '+ancestor));
     order-=0.5;
+   }
+  }
+  if(kind==='ltm profile client-ssl'||kind==='ltm profile server-ssl'){
+   // Remove a child before its custom parent even when the parent was
+   // declared first. Never infer references across TLS sides.
+   const parentOf=key=>/ defaults-from (\/Common\/[a-zA-Z0-9_-]+) /.exec(objects.get(key))?.[1];
+   let key=name;
+   const seen=new Set();
+   while(parentOf(key)&&objects.has(kind+' '+parentOf(key))){
+    check(!seen.has(key)&&seen.size<8);
+    seen.add(key);
+    key=kind+' '+parentOf(key);
+    order-=0.05;
    }
   }
   if(kind.startsWith('ltm persistence ')){

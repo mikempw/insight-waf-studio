@@ -11,6 +11,7 @@ mod policy;
 pub(crate) use policy::literal_condition;
 mod priority;
 pub(crate) mod resilience;
+mod sni;
 mod suite;
 mod waf;
 pub(super) const SUITE_LIMIT: usize = 8 * 1024 * 1024;
@@ -66,6 +67,7 @@ pub(super) struct Request {
     source_port: Option<u16>,
     protocol: String,
     hostname: String,
+    sni: String,
     uri: String,
     vlan: String,
     down: Option<Vec<String>>,
@@ -107,11 +109,12 @@ impl Request {
                         | "port"
                         | "protocol"
                         | "hostname"
+                        | "sni"
                         | "uri"
                         | "vlan"
                 )
         }) {
-            return Err("Unknown flow field. Use source, source_port, destination, port, protocol, hostname, uri and vlan.");
+            return Err("Unknown flow field. Use source, source_port, destination, port, protocol, hostname, sni, uri and vlan.");
         }
         let down = map.get("down").map(Self::outages).transpose()?;
         let string = |k: &str| {
@@ -161,6 +164,10 @@ impl Request {
             return Err("Supply a full VLAN path such as /Common/frontend.");
         }
         let hostname = string("hostname")?.to_owned();
+        let sni = string("sni")?.to_ascii_lowercase();
+        if !sni.is_empty() && (protocol != "tcp" || !sni::literal(&sni)) {
+            return Err("For SNI use TCP and a DNS name without a scheme, port, trailing dot, wildcard or IP address.");
+        }
         if hostname.len() > 253
             || hostname.ends_with("..")
             || (!hostname.is_empty()
@@ -196,6 +203,7 @@ impl Request {
             source_port,
             protocol,
             hostname,
+            sni,
             uri,
             vlan,
             down,
@@ -573,6 +581,7 @@ fn trace_with<'a, 'b: 'a>(
     }
     r["default_pool"] = json!(val(v, "pool").filter(|s| *s != "none"));
     affinity::attach(db, v, &mut r);
+    sni::attach(db, v, q, &mut r);
     waf::attach(db, v, q, &mut r);
     access::attach(db, v, &mut r);
     match policy::route(db, v, q, &mut r) {
@@ -612,6 +621,7 @@ const STEPS: &[&str] = &[
     "match",
     "mode",
     "profiles",
+    "sni",
     "irules",
     "firewall",
     "dns",
@@ -708,6 +718,12 @@ pub(super) fn attach(
     if let Some(port) = q.source_port {
         result["request"]["source_port"] = json!(port);
     }
+    if !q.sni.is_empty() {
+        result["request"]["sni"] = json!(q.sni);
+    }
+    if before.get("sni").is_some() || risk.get("sni").is_some() {
+        result["review"] = json!(true);
+    }
     // Comparing configured limits is possible without live connection counters.
     // Leave actual admission and the fate of existing connections under review.
     if before.get("limits").is_some() || risk.get("limits").is_some() {
@@ -724,6 +740,7 @@ pub(super) fn attach(
     if let Some(back) = restored {
         let matches = diff(&result["before"], &back).is_empty()
             && back["limits"]["status"] != "UNRESOLVED"
+            && back["sni"]["status"] != "UNRESOLVED"
             && result["before"]["warnings"] == back["warnings"]
             && result["before"]["top_candidates"] == back["top_candidates"];
         result["rollback"] = json!({"matches_modeled_path":matches,"trace":back});

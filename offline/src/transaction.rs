@@ -611,7 +611,12 @@ fn check_linked_delete(
             ("ltm virtual", "fallback-persistence"),
             (kind, "defaults-from"),
         ],
-        "ltm profile client-ssl" | "ltm profile server-ssl" => {
+        "ltm profile server-ssl" => &[
+            ("ltm virtual", "profiles"),
+            ("ltm monitor https", "ssl-profile"),
+            (kind, "defaults-from"),
+        ],
+        "ltm profile client-ssl" => {
             &[("ltm virtual", "profiles"), (kind, "defaults-from")]
         }
         "ltm profile dns" => &[("ltm virtual", "profiles"), (kind, "<body>")],
@@ -664,6 +669,8 @@ fn check_linked_delete(
                 "last-hop-pool" => field.and_then(Field::val)
                     .is_some_and(|value| value != "none" && matches(value.trim_matches('"'))),
                 "defaults-from" if kind.starts_with("ltm monitor ") => field.is_some_and(monitor),
+                "ssl-profile" | "defaults-from" if kind.starts_with("ltm profile ") =>
+                    field.and_then(Field::val).is_some_and(|v| matches(v.trim_matches('"'))),
                 "members" if kind.starts_with("ltm monitor ") =>
                     checks::pairs(list).any(|(_, body)| body.is_some_and(|items| {
                         let (options, repeated) = fields(items, obj.source);
@@ -681,7 +688,7 @@ fn check_linked_delete(
                 "members" => checks::pairs(list).any(|(member, _)| {
                     checks::endpoint(member.word).is_ok_and(|(node, _)| matches(node))
                 }),
-                "profiles" if kind == "ltm profile dns" =>
+                "profiles" if kind.starts_with("ltm profile ") =>
                     checks::pairs(list).any(|(t, _)| matches(t.word.trim_matches('"'))),
                 "profiles" | "vlans" | "persist" => checks::pairs(list).any(|(t, _)| matches(t.word)),
                 _ => field.and_then(Field::val).is_some_and(matches),
@@ -698,7 +705,7 @@ fn check_linked_delete(
                     "net vlan" => "Remove VLAN assignments before deleting the VLAN in a standalone rollback.",
                     "ltm persistence cookie" | "ltm persistence source-addr" =>
                         "Remove primary, fallback and derived persistence profiles before deleting their parent in a standalone rollback.",
-                    _ => "Remove TLS profile attachments and child profiles before deleting the profile in a standalone rollback.",
+                    _ => "Remove TLS listener and HTTPS monitor attachments and child profiles before deleting the profile in a standalone rollback.",
                 });
             }
         }

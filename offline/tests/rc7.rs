@@ -151,10 +151,17 @@ fn no_default() {
         issue(&r, "SNI_MISSING_DEFAULT")["f5_reference"]["message_id"],
         "0107149c"
     );
-    pass(tx(&SNI.replace(
+    // Paired 17.5.1.6 hostnames checks reject inherited sni-require on
+    // non-default profiles. Requiring a name does not waive that constraint.
+    let inherited = tx(&SNI.replace(
         "sni-default true",
         "sni-default false sni-require true",
-    )));
+    ));
+    assert_eq!(inherited["status"], "FAIL");
+    assert_eq!(
+        issue(&inherited, "SNI_REQUIRE_DEFAULT")["f5_reference"]["message_id"],
+        "0107150a"
+    );
 }
 #[test]
 fn sides_separate() {

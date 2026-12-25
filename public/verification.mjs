@@ -124,6 +124,7 @@ export function verification({$,work,api,secured,host,download}){
     $('vHttpDrafts').inert=value;
     $('vTierDrafts').inert=value;
     $('vHealthDrafts').inert=value;
+    $('vSniDrafts').inert=value;
     $('vPersistenceDrafts').inert=value;
     $('vSnatDrafts').inert=value;
     $('vSitesDrafts').inert=value;
@@ -636,19 +637,22 @@ export function verification({$,work,api,secured,host,download}){
           const access=proposal.includes('ltm virtual /Common/path91_vip ');
           const edge=proposal.includes('ltm virtual /Common/edge91_vip ')||proposal.includes('ltm virtual /Common/orders91_vip ');
           const health=proposal.includes('ltm pool /Common/health91_pool ');
-          if(access||edge||health||proposal.includes('gtm wideip a /Common/site91.example.invalid ')){
+          const sni=proposal.includes('ltm virtual /Common/sni91_vip ')||proposal.includes('ltm virtual /Common/tls91_vip ');
+          if(access||edge||health||sni||proposal.includes('gtm wideip a /Common/site91.example.invalid ')){
             try{
               const ui=access?await import('./rc91-access-builder.mjs'):
                 edge?await import('./rc91-edge-builder.mjs'):
+                sni?await import('./rc91-sni-builder.mjs'):
                 health?await import('./rc91-health-builder.mjs'):await import('./rc91-sites-builder.mjs');
               const [lookup,panel,compare]=access?[ui.accessForInputs,ui.accessReview,ui.accessComparison]:
                 edge?[ui.edgeForInputs,ui.edgeReview,ui.edgeComparison]:
+                sni?[ui.sniForInputs,ui.sniReview,null]:
                 health?[ui.healthForInputs,ui.healthReview,ui.healthComparison]:
                 [ui.sitesForInputs,ui.sitesReview,ui.sitesComparison];
               const row=lookup(baseline,proposal,labProfile);
               if(row){
                 diagram={panel:panel(row),local:!!row.request};
-                if((evidence?.match||health&&row.probe&&evidence?.timingWarning)&&
+                if(compare&&(evidence?.match||health&&row.probe&&evidence?.timingWarning)&&
                    evidence.blocked&&!evidence.comparison?.review?.correction){
                   const alternative=await compare(baseline,proposal,labProfile);
                   if(alternative)evidence.serviceAlternative=alternative;
@@ -1049,6 +1053,7 @@ export function verification({$,work,api,secured,host,download}){
   attachBuilder('Triple',async()=>(await import('./rc91-triple-builder.mjs')).mountTripleBuilder,'three-module');
   attachBuilder('Pair',async()=>(await import('./rc91-pair-builder.mjs')).mountPairBuilder,'two-module');
   attachBuilder('Stack',async()=>(await import('./rc91-service-builder.mjs')).mountServiceBuilder,'HTTPS service');
+  attachBuilder('Sni',async()=>(await import('./rc91-sni-builder.mjs')).mountSniBuilder,'TLS profile');
   attachBuilder('Routing',async()=>(await import('./rc91-routing-builder.mjs')).mountRoutingBuilder,'HTTP routing');
   attachBuilder('Waf',async()=>(await import('./rc91-waf-builder.mjs')).mountWafBuilder,'WAF and LTM routing');
   attachBuilder('Firewall',async()=>(await import('./rc91-firewall-builder.mjs')).mountFirewallBuilder,'firewall policy');

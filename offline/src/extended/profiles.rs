@@ -15,6 +15,7 @@ struct Effective {
     flags: [bool; 4],
     origin: [Option<String>; 4],
     name: Option<String>,
+    uncertain_sni: bool,
     unknown: bool,
     touched: bool,
     inherited_cipher_conflict: bool,
@@ -35,15 +36,20 @@ fn resolve(state: &Db, kind: &str, name: &str, affected: &Set<String>) -> Effect
             e.unknown = !builtin(kind, n);
             break;
         };
+        e.uncertain_sni |= p.repeated;
         for (idx, field) in FLAGS.iter().enumerate() {
             if e.origin[idx].is_some() || !p.fields.contains_key(field) {
                 continue;
             }
             e.flags[idx] = matches!(val(p, field), Some("true" | "enabled"));
+            if idx < 2 && !matches!(val(p, field), Some("true" | "false")) {
+                e.uncertain_sni = true;
+            }
             e.origin[idx] = Some(n.to_string());
         }
         if !server_name && p.fields.contains_key("server-name") {
             server_name = true;
+            e.uncertain_sni |= !val(p, "server-name").is_some_and(crate::sni::name_supported);
             if let Some(v) = val(p, "server-name").filter(|s| present(Some(s)) && s.len() <= 255) {
                 e.name = Some(
                     v.trim_matches('"')
@@ -169,6 +175,46 @@ impl Scan<'_, '_> {
         }
         let affected = affected_profiles(self.out, self.changed, self.removed);
         let mut cache = Map::<String, Effective>::new();
+        let measured = self.release == Some([17, 5, 1, 6]);
+        let mut invalid = Set::new();
+        if measured {
+            let new_listener = self.changed.iter().any(|key| {
+                key.starts_with("ltm virtual ")
+                    && self.state.contains_key(key)
+                    && !self.base.contains_key(key)
+            });
+            // The requirement is a constraint on the profile itself, even
+            // when the listener has only one profile or none is attached.
+            for (key, o) in self.state {
+                if !matches!(o.kind.as_str(), CLIENT | SERVER)
+                    || !(self.audit || affected.contains(key))
+                {
+                    continue;
+                }
+                let e = resolve(self.state, &o.kind, &o.name, &affected);
+                if e.unknown || e.uncertain_sni || !e.flags[1] {
+                    continue;
+                }
+                let item = &Item { key, o, active: true };
+                if !e.flags[0] {
+                    self.emit(
+                        item, "sni-require", "SNI_REQUIRE_DEFAULT",
+                        "Only a default SSL profile may require SNI. Check the sni-default and sni-require values inherited from its parents.",
+                        true,
+                    );
+                    invalid.insert(key.as_str());
+                } else if new_listener && self.changed.contains(key) && !self.base.contains_key(key)
+                    && crate::sni::required_default(o)
+                    && !self.out.edges.get(key).is_some_and(|refs| !refs.is_empty())
+                {
+                    self.emit(
+                        item, "sni-require", "SNI_DETACHED",
+                        "The new profile requires SNI but has no modeled consumer. Attach it to the intended listener or omit it and verify the reduced change.",
+                        false,
+                    );
+                }
+            }
+        }
         for (key, o) in self.state {
             if o.kind != "ltm virtual" || !(self.audit || affected.contains(key)) {
                 continue;
@@ -209,6 +255,9 @@ impl Scan<'_, '_> {
                 {
                     http_sides[0] += u32::from(context != "serverside");
                     http_sides[1] += u32::from(context != "clientside");
+                }
+                if self.release == Some([17, 5, 1, 6]) && crate::sni::ambiguous(self.state, name) {
+                    continue;
                 }
                 for (side, kind) in [CLIENT, SERVER].into_iter().enumerate() {
                     let profile = format!("{kind} {name}");
@@ -316,29 +365,86 @@ impl Scan<'_, '_> {
                 let mut require = 0;
                 let mut hosts = Set::new();
                 let mut unknown = false;
+                let mut uncertain_sni = false;
+                let mut requires_without_default = false;
+                let mut duplicate_name = false;
+                let mut unnamed = 0;
+                let mut diagnosed_required = false;
                 for profile in &names[side] {
                     let e = &cache[profile];
                     defaults += usize::from(e.flags[0]);
                     require += usize::from(e.flags[1]);
                     unknown |= e.unknown;
+                    uncertain_sni |= measured && e.uncertain_sni;
+                    requires_without_default |= e.flags[1] && !e.flags[0];
+                    diagnosed_required |= invalid.contains(profile.as_str());
                     proxy[side][0] |= e.flags[2];
                     proxy[side][1] |= e.flags[3];
                     if let Some(name) = &e.name {
-                        if !hosts.insert(name) {
-                            self.emit(i,"profiles","SNI_DUPLICATE_NAME",&format!("Two {label} SSL profiles have the same effective server name. Check inherited values."),false);
-                        }
+                        duplicate_name |= !hosts.insert(name);
+                    } else {
+                        unnamed += 1;
                     }
                 }
                 unresolved |= unknown;
                 if unknown {
                     self.emit(i,"profiles","SSL_INHERITANCE","A profile parent is missing, cyclic or more than 64 levels deep. Check the complete profile chain.",false);
                 }
+                if uncertain_sni {
+                    // Malformed fields on a directly affected profile already
+                    // carry field diagnostics. Indirect edits may need a hold.
+                    let diagnosed = names[side].iter().any(|key| {
+                        self.out.evidence.get(key).is_some_and(|e| {
+                            ["FIELD_REPEAT", "FIELD_VALUE", "SNI_NAME_REVIEW", "SNI_NAME_SYNTAX"]
+                                .iter()
+                                .any(|code| e.causes.contains(*code))
+                        })
+                    });
+                    if !diagnosed {
+                        self.emit(
+                            i, "profiles", "SNI_INHERITANCE_REVIEW",
+                            "Check repeated or unmodeled SNI fields in the attached profiles and their parent chains.",
+                            false,
+                        );
+                    }
+                    continue;
+                }
+                if measured && !unknown && requires_without_default && !diagnosed_required {
+                    self.emit(
+                        i, "profiles", "SNI_REQUIRE_DEFAULT",
+                        &format!("Only a default {label} SSL profile may require SNI. Check inherited sni-require flags on the other profiles."),
+                        true,
+                    );
+                }
                 if names[side].len() > 1 {
+                    // On 17.5.1.6 client names are case-insensitive and two
+                    // unnamed profiles conflict. Server names can repeat.
+                    let client_names = measured && side == 0 && !unknown;
+                    if duplicate_name || (client_names && unnamed > 1) {
+                        self.emit(
+                            i, "profiles", "SNI_DUPLICATE_NAME",
+                            &format!("Two {label} SSL profiles have the same effective server name. Check inherited and unset names."),
+                            client_names,
+                        );
+                    }
                     if defaults > 1 {
-                        self.emit(i,"profiles","SNI_MULTIPLE_DEFAULTS",&format!("Multiple {label} SSL profiles are marked as SNI defaults. Select only one for this side."),true)
-                    } else if defaults == 0 && !unknown {
+                        self.emit(
+                            i, "profiles", "SNI_MULTIPLE_DEFAULTS",
+                            &format!("Multiple {label} SSL profiles are marked as SNI defaults. Select only one for this side."),
+                            true,
+                        );
+                    } else if defaults == 0 && !unknown && !(measured && requires_without_default) {
                         if require == 0 {
-                            self.emit(i,"profiles","SNI_MISSING_DEFAULT",&format!("Multiple {label} SSL profiles allow clients without a matching SNI name. Choose a default for this side."),true)
+                            let code = if side == 1 && measured {
+                                "SNI_SERVER_MISSING_DEFAULT"
+                            } else {
+                                "SNI_MISSING_DEFAULT"
+                            };
+                            self.emit(
+                                i, "profiles", code,
+                                &format!("Multiple {label} SSL profiles have no SNI default. Choose one default for this side."),
+                                true,
+                            );
                         } else if require < names[side].len() {
                             self.emit(i,"profiles","SNI_REQUIRE_MIXED","The attached profiles disagree on requiring SNI and none is the default.",false)
                         }
@@ -363,7 +469,8 @@ impl Scan<'_, '_> {
                 }
             }
             if self.out.ssl_profiles.len() < 500 {
-                self.out.ssl_profiles.push(json!({"object":key,"resolved":!e.unknown,"sni_default":e.flags[0],"sni_required":e.flags[1],"proxy_ssl":e.flags[2],"proxy_passthrough":e.flags[3],"origins":{"sni_default":e.origin[0],"sni_required":e.origin[1],"proxy_ssl":e.origin[2],"proxy_passthrough":e.origin[3]},"affected":e.touched}))
+                let resolved = !e.unknown && !(self.release == Some([17, 5, 1, 6]) && e.uncertain_sni);
+                self.out.ssl_profiles.push(json!({"object":key,"resolved":resolved,"sni_default":e.flags[0],"sni_required":e.flags[1],"proxy_ssl":e.flags[2],"proxy_passthrough":e.flags[3],"origins":{"sni_default":e.origin[0],"sni_required":e.origin[1],"proxy_ssl":e.origin[2],"proxy_passthrough":e.origin[3]},"affected":e.touched}))
             }
         }
     }

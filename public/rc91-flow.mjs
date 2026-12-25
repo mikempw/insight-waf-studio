@@ -41,6 +41,7 @@ async function matches(draft,original,tx,request){
     request.protocol!==q.protocol||request.port!==q.port||request.vlan!==q.vlan||
     [tx.flow.before,tx.flow.after,tx.flow.rollback?.trace].some(t=>t?.dns&&t.dns.transport!==q.protocol)||
     request.source_port!==(q.source_port??undefined)||
+    (request.sni?.toLowerCase()??undefined)!==q.sni||
     request.hostname!==q.hostname||request.uri.split('?')[0]!==q.path||
     request.uri.includes('?')!==q.query_supplied)return false;
  // Flow warnings can change the diagnostic report's rollback gate. Bind
@@ -482,7 +483,62 @@ function snatSelection(trace,expand,rollback=false){
 function hasSnat(trace){
  return Boolean(trace?.virtual&&trace.snat&&(servicePaths.has(trace.outcome)||trace.outcome==='FORWARD'));
 }
-function path(id,title,trace,comparePersistence=false,expandSnat=false,expandHealth=false){
+// Display only configured names. SNI is independent of the HTTP host, and
+// even an exact literal match does not prove which certificate TMM will send.
+function sniSelection(sni,requestName){
+ const detail=el('details');
+ detail.className='flowSni';
+ detail.open=Boolean(requestName);
+ const configured=sni.status==='CONFIGURED';
+ const flag=value=>value===null?'unspecified':value?'yes':'no';
+ const nullable=value=>[null,true,false].includes(value);
+ const literal=name=>name.length<=253&&/[a-z]/i.test(name)&&
+  name.split('.').every(label=>/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/i.test(label));
+ const invalid=()=>{throw Error('SNI trace does not match the request')};
+ if(!['CONFIGURED','UNRESOLVED'].includes(sni.status)||sni.native_verified!==false||
+    sni.tls_verified!==false||sni.traffic_verified!==false||!nullable(sni.serverssl_use_sni)||
+    typeof sni.reason!=='string'||!sni.reason||sni.reason.length>1024)invalid();
+ detail.append(el('summary','TLS profile names (SNI)'));
+ detail.append(el('p',requestName?'Requested name · '+requestName:'No TLS server name supplied'));
+ const names=new Set();
+ for(const side of ['client','server']){
+  const rows=sni[side],hosts=new Set();
+  if(!Array.isArray(rows)||rows.length>8)invalid();
+  const defaults=rows.filter(r=>r.sni_default===true);
+  const expected=configured&&defaults.length?defaults[0].profile:null;
+  if(sni[side+'_default']!==expected||configured&&(defaults.length>1||
+    rows.length>1&&!defaults.length||rows.some(r=>r.sni_require===true&&r.sni_default!==true)||
+    rows.filter(r=>r.server_name===null).length>1))invalid();
+  if(!rows.length)continue;
+  detail.append(el('strong',side==='client'?'Client SSL':'Server SSL'));
+  const list=el('ul');
+  list.className='flowRules';
+  for(const {profile,server_name:host,sni_default:primary,sni_require:required} of rows){
+   if(typeof profile!=='string'||!profile.startsWith('/')||profile.length>512||names.has(profile)||
+      !nullable(primary)||!nullable(required))invalid();
+   names.add(profile);
+   if(host!==null){
+    if(typeof host!=='string'||!host||host.length>254||
+       configured&&(!literal(host)||hosts.has(host.toLowerCase())))invalid();
+    hosts.add(host.toLowerCase());
+   }
+   const row=el('li');
+   row.append(el('b',profile),el('span',host??'No explicit server name'),
+    el('span','Default · '+flag(primary)+' · Require SNI · '+flag(required)));
+   list.append(row);
+  }
+  detail.append(list);
+ }
+ if(configured&&!names.size)invalid();
+ const match=configured&&requestName?sni.client.find(r=>r.server_name?.toLowerCase()===requestName.toLowerCase()):null;
+ if(sni.client_name_match!==(match?.profile??null))invalid();
+ if(match)detail.append(el('p','Literal name match · '+match.profile));
+ detail.append(el('p','Server-side SNI selection · '+flag(sni.serverssl_use_sni)),
+  el('p',sni.reason),el('p','No handshake was performed. Check certificate coverage and upstream TLS on the intended service.'));
+ return detail;
+}
+
+function path(id,title,trace,comparePersistence=false,expandSnat=false,expandHealth=false,requestName){
  const box=el('section');
  box.id=id;
  box.append(el('strong',title));
@@ -502,6 +558,7 @@ function path(id,title,trace,comparePersistence=false,expandSnat=false,expandHea
  }
  if(trace.firewall)box.append(firewallSelection(trace));
  else if(firewallStops.includes(outcome))throw Error();
+ if(trace.sni)box.append(sniSelection(trace.sni,requestName));
  if(trace.dns)box.append(dnsSelection(trace));
  if(trace.policy)policyRules(box,trace);
  if(trace.access)box.append(accessSelection(trace.access));
@@ -514,7 +571,7 @@ function path(id,title,trace,comparePersistence=false,expandSnat=false,expandHea
  if(trace.limits)box.append(connectionLimits(trace.limits,expandHealth));
  for(const warning of trace.warnings){
   if(trace.health?.reason===warning||trace.limits?.reason===warning)continue;
-  if(trace.dns?.reason===warning)continue;
+  if(trace.dns?.reason===warning||trace.sni?.reason===warning)continue;
   if(trace.priority?.status==='UNKNOWN'&&trace.priority.reason===warning)continue;
   if(trace.waf?.status==='UNRESOLVED'&&trace.waf.reason===warning)continue;
   if(['EMPTY','UNRESOLVED'].includes(trace.access?.status)&&trace.access.reason===warning)continue;
@@ -530,7 +587,7 @@ export async function editHealthPanel(original,base,proposal,undo,inspectFlow){
  const [tx,baseline,change,inverse]=await Promise.all([inspectFlow(JSON.stringify(request)),digest(base),digest(proposal),digest(undo)]);
  const f=tx?.flow,q=f?.request;
  if(!q||Object.entries(request).some(([key,value])=>q[key]!==value)||q.route_domain!==0||
-    q.source_port!==undefined||q.down!==undefined||q.vlan!==''||q.hostname!==''||q.path!==''||q.query_supplied!==false)return null;
+    q.sni!==undefined||q.source_port!==undefined||q.down!==undefined||q.vlan!==''||q.hostname!==''||q.path!==''||q.query_supplied!==false)return null;
  for(const report of [original,tx]){
   const hashes=report?.change_report?.sha256;
   if(report?.strict!==true||report.mode!=='transaction'||report.applied!==false||report.native_verified!==false||
@@ -580,6 +637,9 @@ export async function mountFlow(panel,{draft,original,current,inspectFlow,record
    }else if(site){
     const {sitesForInputs}=await import('./rc91-sites-builder.mjs');
     sample=sitesForInputs(draft.baseline,draft.proposal,draft.profile)?.request;
+   }else if(draft.proposal.includes('/Common/sni91_vip ')||draft.proposal.includes('/Common/tls91_vip ')){
+    const {sniForInputs}=await import('./rc91-sni-builder.mjs');
+    sample=sniForInputs(draft.baseline,draft.proposal,draft.profile)?.request;
    }else if(draft.proposal.includes('/Common/path91_vip ')){
     const {accessForInputs}=await import('./rc91-access-builder.mjs');
     sample=accessForInputs(draft.baseline,draft.proposal,draft.profile)?.request;
@@ -632,6 +692,8 @@ export async function mountFlow(panel,{draft,original,current,inspectFlow,record
  sourcePort.placeholder='1–65535';
  const vlan=field(optional,'Vlan','Ingress VLAN');
  vlan.placeholder='/Common/frontend';
+ const sni=field(optional,'Sni','TLS server name (SNI)',sample?.sni);
+ sni.placeholder='shop.example.invalid';
  const hostname=field(optional,'Hostname','HTTP hostname',sample?.hostname);
  hostname.placeholder='shop.example.invalid';
  const uri=field(optional,'Uri','Request URI',sample?.uri);
@@ -651,15 +713,16 @@ export async function mountFlow(panel,{draft,original,current,inspectFlow,record
   return {source:source.value.trim(),destination:destination.value.trim(),
    ...(input?{source_port:/^[0-9]+$/.test(input)?Number(input):0}:{}),
    port:/^[0-9]+$/.test(port.value)?Number(port.value):0,protocol:protocol.value,vlan:vlan.value.trim(),
+   ...(tcp&&sni.value.trim()?{sni:sni.value.trim()}:{}),
    hostname:tcp?hostname.value.trim():'',uri:tcp?uri.value:''};
  }
  function clear(){
   revision++;
-  hostname.disabled=uri.disabled=protocol.value!=='tcp';
+  sni.disabled=hostname.disabled=uri.disabled=protocol.value!=='tcp';
   output.replaceChildren();
   status.textContent='Request changed. Trace again to see the new path.';
  }
- for(const field of [source,sourcePort,destination,port,protocol,vlan,hostname,uri])field.oninput=clear;
+ for(const field of [source,sourcePort,destination,port,protocol,vlan,sni,hostname,uri])field.oninput=clear;
  if(edge){
   const presets=el('div'),target=el('select'),actions=el('div');
   presets.id='vEdgeProbes';
@@ -672,6 +735,7 @@ export async function mountFlow(panel,{draft,original,current,inspectFlow,record
    const endpoint=edge[target.value];
    sourcePort.value=vlan.value='';
    destination.value=endpoint.destination;port.value=endpoint.port;protocol.value=endpoint.protocol;
+   sni.value=target.value==='web'?sample.sni??'':'';
    hostname.value=target.value==='web'?sample.hostname:'';
    uri.value=target.value==='web'?sample.uri:'';
    clear();
@@ -715,7 +779,7 @@ export async function mountFlow(panel,{draft,original,current,inspectFlow,record
    const comparePersistence=hasPersistence(f.before)||(!recordedRejection&&!rejectionRisk&&hasPersistence(f.after));
    const changedSnat=hasSnat(f.before)&&hasSnat(f.after)&&f.changed_fields.includes('snat');
    const expandSnat=snatExample||(!recordedRejection&&!rejectionRisk&&changedSnat);
-   cards.append(path('vFlowBefore','Before',f.before,comparePersistence,expandSnat));
+   cards.append(path('vFlowBefore','Before',f.before,comparePersistence,expandSnat,false,q.sni));
    if(recordedRejection||rejectionRisk){
     const blocked=el('section');
     blocked.id='vFlowAfter';
@@ -726,7 +790,7 @@ export async function mountFlow(panel,{draft,original,current,inspectFlow,record
     status.textContent=states.NOT_RUN;
     return;
    }
-   cards.append(path('vFlowAfter','Proposed',f.after,comparePersistence,expandSnat,Boolean(health)));
+   cards.append(path('vFlowAfter','Proposed',f.after,comparePersistence,expandSnat,Boolean(health),q.sni));
    output.append(cards);
    if(f.after&&typeof f.rollback?.matches_modeled_path==='boolean'){
     output.append(el('p',f.rollback.matches_modeled_path?

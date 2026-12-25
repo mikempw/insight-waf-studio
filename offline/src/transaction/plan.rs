@@ -376,6 +376,7 @@ fn render(base: &Db, state: &Db, keys: &[String], release: Option<[u32;4]>) -> R
     let mut commands = vec![];
     let mut length = 0;
     let queued = release == Some([17,5,1,6]) && state.values().any(checks::queue_enabled);
+    let sni = crate::sni::removable(base,state,keys,release);
     for key in keys {
         let old = base.get(key);
         let new = state.get(key);
@@ -411,6 +412,8 @@ fn render(base: &Db, state: &Db, keys: &[String], release: Option<[u32;4]>) -> R
             "ltm monitor https" | "ltm monitor http" | "ltm monitor tcp" if old.is_none()
                 && removable_monitor(obj,state,release)=>0,
             // The listener must be removed before its dedicated TLS profile.
+            "ltm profile client-ssl" | "ltm profile server-ssl" if old.is_none()
+                && sni.contains(key.as_str())=>1,
             "ltm profile client-ssl" if old.is_none() && release==Some([17,5,1,6])
                 && !matches!(obj.name.as_str(),"/Common/clientssl"|"/Common/clientssl-insecure-compatible")
                 && obj.fields.get("defaults-from").and_then(Field::val)==Some("/Common/clientssl")
@@ -518,6 +521,7 @@ fn render(base: &Db, state: &Db, keys: &[String], release: Option<[u32;4]>) -> R
         // In the pool tier, remove newly created policies before their pools.
         let depth = if action == "delete" && matches!(obj.kind.as_str(),
             "ltm persistence cookie" | "ltm persistence source-addr" |
+            "ltm profile client-ssl" | "ltm profile server-ssl" |
             "ltm monitor http" | "ltm monitor https" | "ltm monitor tcp") {
             inheritance_depth(obj, state, base)?
         } else { 0 };
