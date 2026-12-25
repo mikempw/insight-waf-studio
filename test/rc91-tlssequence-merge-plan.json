@@ -1,0 +1,70 @@
+{
+  "strict": "af6f8189508dd6677c7264c1afcc1b73789581a72d08850433937684ec07a1a0",
+  "worker": "02880cfe5cc39dc149e9e62c12f3c3fde31f6ae388847dc5ba9a9ef38d0cbd3f",
+  "profiles": [
+    "asm,ltm",
+    "apm,ltm"
+  ],
+  "results": [
+    {
+      "part": "tlssequence",
+      "inputs": "344a1aae27101be127f1b66c8a7feb37190899ec0524541a1010fe2fb9ff7959",
+      "rows": [
+        {
+          "strict": "FFFFFFFFFFFFFFFFFFFF",
+          "forecast": "????????????????????",
+          "digest": "0646d61317519071548bd3612e51649274dce67b3a8785510269cfc419fae9ba",
+          "nulls": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            12,
+            13,
+            14,
+            15,
+            16,
+            17,
+            18,
+            19
+          ]
+        },
+        {
+          "strict": "FFFFFFFFFFFFFFFFFFFF",
+          "forecast": "????????????????????",
+          "digest": "0646d61317519071548bd3612e51649274dce67b3a8785510269cfc419fae9ba",
+          "nulls": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            12,
+            13,
+            14,
+            15,
+            16,
+            17,
+            18,
+            19
+          ]
+        }
+      ]
+    }
+  ]
+}
