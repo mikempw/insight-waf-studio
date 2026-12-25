@@ -5,6 +5,27 @@ import {httpOptionsDraft,checkedHttpOptions} from '../public/rc91-httpoptions-bu
 import {recordedMerge} from '../public/merge-generator.mjs';
 import {editInspector} from '../scripts/rc91-edit-replay.mjs';
 
+test('a modeled WAF attachment inverse cannot transfer to a preexisting HTTP service node',async()=>{
+ const {inspect,target}=editInspector(false,'merge');
+ for(const mode of ['plain','cookie']){
+  const modules='asm,ltm';
+  const {base,text}=httpOptionsDraft('waf-'+mode+'-configured',modules);
+  const prior=base+'ltm node /Common/stick91_a { address 192.0.2.73 }\n';
+  const fresh=await inspect(base,text);
+  assert.equal(fresh.status,'PASS');
+  assert.equal(fresh.change_report.decision,'REVIEW');
+  const edited=await inspect(prior,text);
+  assert.equal(edited.status,'REVIEW');
+  assert.ok(edited.findings.some(f=>f.code==='WAF_ATTACHMENT_SCOPE'));
+  assert.equal(edited.rollback_gate.verified,false);
+  const ref=await recordedMerge(prior,text,modules,target,edited);
+  assert.ok(!ref.match&&!ref.eligible);
+  const stale=await inspect(prior,text,fresh.generated_rollback.script);
+  assert.equal(stale.status,'FAIL');
+  assert.equal(stale.rollback_gate.verified,false);
+ }
+});
+
 test('HTTP option combinations preserve explicit choices without inheriting an appliance observation',async()=>{
  const {inspect,target}=editInspector(false,'merge');
  const toggles=['disabled','enabled'];

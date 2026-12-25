@@ -74,13 +74,7 @@ fn capacity(db: &Db, p: &Obj) -> Capacity {
                     x.get(k).is_some_and(|v| {
                         !matches!(
                             v.val(),
-                            Some(
-                                "user-enabled"
-                                    | "enabled"
-                                    | "user-up"
-                                    | "up"
-                                    | "monitor-enabled"
-                            )
+                            Some("user-enabled" | "enabled" | "user-up" | "up" | "monitor-enabled")
                         )
                     })
                 })
@@ -174,6 +168,28 @@ fn factor(items: &mut Vec<Value>, code: &str, points: usize, why: &str) {
 pub(super) fn inspect(r: &mut Value, base: &Db, state: &Db) {
     let m = &r["dependency_map"];
     let mut factors = vec![];
+    // Configuration acceptance and inverse coverage never certify the data path.
+    // Preserve operational holds even after every new object can be removed.
+    if r["mode"] == "merge" && r["target_version"] == "17.5.1.6" && base.len() == 3 {
+        if checks::modeled_admin_flag(state) {
+            factor(&mut factors,"RUNTIME_STATUS",80,"This declaration includes a runtime status. Read back the actual node and member state and confirm health before using this service.");
+        }
+        if crate::listeners::reversible_pair(state) {
+            factor(&mut factors,"LISTENER_OVERLAP",30,"Two TCP listeners share a destination with nested source prefixes. Check pool selection for each source and ingress VLAN with traffic. The inverse cannot verify TMM precedence.");
+        }
+        if crate::cadence::scoped(state, Some([17, 5, 1, 6])) {
+            factor(&mut factors,"MONITOR_CADENCE",30,"The normal and healthy intervals do not divide evenly. Review probe scheduling, load and failure detection. Consider using a multiple of the shorter interval.");
+        }
+        if let Some(rule) = state.values().find(|o| o.kind == "ltm rule") {
+            use crate::irule_selection::{service, Route};
+            match service(rule, state, Some([17,5,1,6])) {
+                Some(Route::Detached) => factor(&mut factors,"IRULE_DETACHED",80,"The new rule is detached. Confirm which listener should invoke it and verify its profile requirements before deployment."),
+                Some(Route::MissingDefault) => factor(&mut factors,"IRULE_FALLBACK",80,"No default pool covers requests that miss the condition. Set a fallback or demonstrate the intended behavior for nonmatching requests."),
+                Some(Route::Transport) => factor(&mut factors,"IRULE_TRANSPORT",80,"The rule is attached to UDP or FastL4. Verify event handling and pool selection with traffic on this transport."),
+                _ => (),
+            }
+        }
+    }
     let mut pools = vec![];
     let mut worst = (0, "", "");
     let mut count = 0;

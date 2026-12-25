@@ -96,6 +96,11 @@ export async function auditHttpOptions(native=false){
     }
     assert.ok(!replacement,id);
     const modeled=tx.status==='PASS';
+    if(part==='httpchains'&&group==='waf'){
+     assert.equal(modeled,modules==='asm,ltm',id);
+     assert.equal(tx.change_report.decision,modeled?'REVIEW':'BLOCK',id);
+     if(!modeled)assert.ok(tx.findings.some(f=>f.code==='WAF_ATTACHMENT_SCOPE'),id);
+    }
     assert.equal(tx.rollback_gate.verified,modeled,id);
     const undo=modeled?tx.generated_rollback.script:await structuralCandidate({base,change:text,modules,tx});
     assert.ok(undo,id);

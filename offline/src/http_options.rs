@@ -132,7 +132,7 @@ fn access(db: &Db, name: &str) -> bool {
         .any(|kind| db.contains_key(&format!("ltm profile {kind} {name}")))
 }
 
-fn simple_binding(db: &Db, v: &Obj, web: bool) -> bool {
+pub(crate) fn simple_binding(db: &Db, v: &Obj, web: bool) -> bool {
     if let Some(f) = v.fields.get("persist") {
         if !matches!(f.list(),Some([name,opts]) if name.word=="/Common/cookie"
             && matches!(opts.group.as_deref(),Some([k,s]) if k.word=="default" && s.word=="yes"))
@@ -246,6 +246,11 @@ pub(crate) fn configured_profile<'a>(db: &'a Db, v: &Obj) -> Option<&'a str> {
 }
 
 pub(crate) fn removable<'a>(db: &'a Db, v: &Obj, release: Option<[u32; 4]>) -> Option<&'a str> {
+    if let Some(crate::asm_recovery::attachment::Attachment::Http(key)) =
+        crate::asm_recovery::attachment::qualified(v, db, release)
+    {
+        return Some(key);
+    }
     let (key, p, _) = resolve(db, v, false)?;
     crate::asm_recovery::declaration(p, release).then_some(key)
 }

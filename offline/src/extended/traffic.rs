@@ -531,6 +531,11 @@ impl Scan<'_, '_> {
                 );
             }
             if asm && crate::asm_recovery::routed_binding(o, self.state, self.release)
+                // A candidate can shadow an earlier node in the merged map.
+                // Forward checks require the original three-stanza inventory.
+                // Coverage audits inspect the resulting state on both sides.
+                && ((!self.audit && self.base.len() != 3)
+                    || crate::asm_recovery::attachment::qualified(i.o, self.state, self.release).is_none())
                 && (val(i.o, "ip-protocol") != Some("tcp")
                     || crate::bindings::stock_profiles(i.o) != Some((true, true))
                     || !matches!(list(i.o, "policies"), [_, opts] if opts.group.as_deref() == Some(&[]))

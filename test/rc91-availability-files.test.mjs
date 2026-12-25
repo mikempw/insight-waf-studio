@@ -6,8 +6,8 @@ test('Paired file status, traffic and every omitted inverse stay independent acr
  const audit=await auditFlags();
  assert.deepEqual(audit,{
   adminflags:{counts:{ACCEPTED:96,SYNTAX_REJECTED:8},priorDisagreements:4,priorUnknown:36,
-   restored:72,structural:24,omissions:384,noCandidates:8},
+   restored:96,runtimeBlocks:40,omissions:384,noCandidates:8},
   statuswords:{counts:{ACCEPTED:48,SYNTAX_REJECTED:56},priorDisagreements:12,priorUnknown:48,
-   restored:24,structural:24,omissions:192,noCandidates:0}
+   restored:48,runtimeBlocks:24,omissions:192,noCandidates:0}
  });
 });

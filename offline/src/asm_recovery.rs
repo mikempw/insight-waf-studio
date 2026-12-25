@@ -2,6 +2,7 @@
 // the RC30/RC34 merge cases. Policy content, publication and enforcement are
 // outside this model. Never infer the prior content of an existing policy.
 use crate::{Db, Field, Obj, Tok};
+pub(crate) mod attachment;
 
 fn name(s: &str) -> bool {
     s.len() <= 63

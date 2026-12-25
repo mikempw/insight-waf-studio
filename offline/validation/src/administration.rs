@@ -162,7 +162,7 @@ ltm pool /Common/web { min-active-members 1 monitor /Common/http members { /Comm
 ltm virtual /Common/web_vip { destination /Common/198.51.100.93:80 ip-protocol tcp pool /Common/web profiles { /Common/http { } /Common/tcp { } } }
 ";
     #[test]
-    fn file_status_is_neither_a_verified_change_nor_a_writable_session() {
+    fn modeled_file_status_never_confers_native_verification_or_authority() {
         for base in [BASE.to_owned(), BASE.replace("asm", "apm")] {
             for text in [
                 CHANGE.to_owned(),
@@ -186,9 +186,9 @@ ltm virtual /Common/web_vip { destination /Common/198.51.100.93:80 ip-protocol t
                 CHANGE.replace("state disabled", "state unchecked"),
             ] {
                 let r = predict(&base, &text).unwrap();
-                assert_eq!(r["strict"], "REVIEW");
-                assert_eq!(r["result"]["prediction"], "ACCEPTANCE_POSSIBLE");
-                assert_eq!(r["result"]["code"], "ADMIN_STATE_REVIEW");
+                assert_eq!(r["strict"], "PASS");
+                assert_eq!(r["result"]["prediction"], "MODELED_PASS");
+                assert_eq!(r["result"]["code"], "STRICT_PASS");
                 for key in ["eligible", "nativeVerified", "deploymentEnabled"] {
                     assert_eq!(r[key], false);
                 }
@@ -216,8 +216,8 @@ ltm virtual /Common/web_vip { destination /Common/198.51.100.93:80 ip-protocol t
                 CHANGE.replace("192.0.2.31", "2001:db8::31"),
             ] {
                 assert!(
-                    !predict(&base, &text)
-                        .is_some_and(|r| r["result"]["code"] == "ADMIN_STATE_REVIEW"),
+                    !predict(&base, &text).is_some_and(|r|
+                        r["strict"] == "PASS" || r["result"]["code"] == "ADMIN_STATE_REVIEW"),
                     "{text}"
                 );
             }

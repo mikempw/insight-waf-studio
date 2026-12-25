@@ -602,7 +602,10 @@ impl Scan<'_, '_> {
         let interval = settings.number("interval");
         let timeout = settings.number("timeout");
         if let (Some(a), Some(b)) = (interval, settings.number("up-interval")) {
-            if a > 0 && b > 0 && a.max(b) % a.min(b) != 0 {
+            if a > 0 && b > 0 && a.max(b) % a.min(b) != 0
+                && !(known && (self.audit || self.base.len() == 3)
+                    && crate::cadence::scoped(self.state, self.release))
+            {
                 self.note(i,"up-interval","MONITOR_CADENCE","Consider making the longer interval a multiple of the shorter interval for even distribution.",false);
             }
         }

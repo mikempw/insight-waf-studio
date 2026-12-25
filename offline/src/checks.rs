@@ -1,3 +1,6 @@
+#[path = "admin_flags.rs"]
+mod admin_flags;
+pub(crate) use admin_flags::modeled_admin_flag;
 use crate::parser::*;
 use serde_json::{json, Value};
 use std::{
@@ -402,7 +405,7 @@ pub(crate) fn simple_http_listener(o: &Obj) -> bool {
     http && tcp
 }
 
-fn unmodeled_member(f: &Fields, monitor_supported: bool) -> bool {
+fn unmodeled_member(f: &Fields, monitor_supported: bool, reported: bool) -> bool {
     f.iter().any(|(k, v)| match (*k, v.val()) {
         ("monitor", _) if monitor_supported => false,
         ("address" | "description", Some(_)) => false,
@@ -411,6 +414,7 @@ fn unmodeled_member(f: &Fields, monitor_supported: bool) -> bool {
             Some("user-enabled" | "user-disabled" | "monitor-enabled" | "monitor-disabled"),
         ) => false,
         ("state", Some("user-up" | "user-down" | "up" | "down")) => false,
+        ("state", Some("checking" | "unchecked" | "disabled")) if reported => false,
         ("connection-limit" | "priority-group" | "ratio", Some(n)) => n.parse::<u32>().is_err(),
         _ => true,
     })
@@ -497,6 +501,33 @@ pub(crate) fn check_with_attachments(
     release: Option<[u32; 4]>,
     staging: Option<&Db>,
 ) -> Results {
+    check_inner(state, changed, removed, all, release, staging, false)
+}
+
+// File loader evidence must not qualify TMSH edits, restore scripts,
+// replacement files or services superimposed on a populated export.
+pub(crate) fn check_merge(
+    base: &Db,
+    state: &Db,
+    changed: &Set<String>,
+    removed: &Set<String>,
+    all: bool,
+    release: Option<[u32; 4]>,
+) -> Results {
+    let merge = base.len() == 3 && removed.is_empty() && crate::dns::modeled_lab(base);
+    check_inner(state, changed, removed, all, release, None, merge)
+}
+
+fn check_inner(
+    state: &Db,
+    changed: &Set<String>,
+    removed: &Set<String>,
+    all: bool,
+    release: Option<[u32; 4]>,
+    staging: Option<&Db>,
+    merge: bool,
+) -> Results {
+    let reported = merge && release == Some([17, 5, 1, 6]) && modeled_admin_flag(state);
     let attachments = staging.unwrap_or(state);
     let mut r = Results {
         issues: vec![],
@@ -522,7 +553,7 @@ pub(crate) fn check_with_attachments(
     let mut nodes = Map::<String, String>::new();
     let mut addresses = Map::new();
     crate::provisioning::check(state, changed, all, &mut r);
-    crate::listeners::check(&mut r, state, changed, all, release);
+    crate::listeners::check(&mut r, state, changed, all, release, merge);
     crate::apm_recovery::check(&mut r, state, changed, removed, all, release);
     crate::dns::check(&mut r, state, changed, removed, all, release);
     for (k, o) in state {
@@ -670,6 +701,7 @@ pub(crate) fn check_with_attachments(
                         && val(o, "address").is_some_and(literal)
                         && matches!((key, v), ("session", "user-disabled" | "user-enabled")
                             | ("state", "user-down" | "user-up")) => {}
+                "session" | "state" if node && reported => {}
                 "session" if node && release == Some([17, 5, 1, 6])
                     && f.source == "candidate" && v == "disabled" => {
                     issue!(f, "ADMIN_SESSION", "Use session user-disabled to exclude new sessions on a node.", true)
@@ -713,7 +745,7 @@ pub(crate) fn check_with_attachments(
                                 let (options, repeated) = fields(body.unwrap_or_default(), f.source);
                                 let address = options.get("address").and_then(Field::val).map(String::from);
                                 let known = release == Some([17, 5, 1, 6]);
-                                let extra = edited && (repeated || unmodeled_member(&options, known));
+                                let extra = edited && (repeated || unmodeled_member(&options, known, reported));
                                 if known && f.source == "candidate" && options.get("session").and_then(Field::val) == Some("disabled") {
                                     issue!(f, "ADMIN_SESSION", "Use session user-disabled to exclude new sessions on a pool member.", true)
                                 }

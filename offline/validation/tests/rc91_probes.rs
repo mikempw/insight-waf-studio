@@ -147,7 +147,7 @@ fn configured_request_settings_do_not_establish_service_delivery() {
 }
 
 #[test]
-fn uneven_schedules_only_get_an_isolated_comparison() {
+fn measured_uneven_schedules_have_an_inverse_but_unseen_timings_remain_held() {
     for kind in KINDS {
         for (settings, parent) in [
             ("interval 6 timeout 19 up-interval 7", None),
@@ -156,10 +156,13 @@ fn uneven_schedules_only_get_an_isolated_comparison() {
             ("up-interval 7", Some("interval 6 timeout 19")),
         ] {
             let change = service(kind, settings, parent);
-            let out = assert_prediction(&change, "ACCEPTANCE_POSSIBLE");
-            assert_eq!(out["strict"], "REVIEW");
-            assert_eq!(out["result"]["code"], "MONITOR_CADENCE");
+            let out = assert_prediction(&change, "MODELED_PASS");
+            assert_eq!(out["strict"], "PASS");
             let up = settings.split_ascii_whitespace().last().unwrap();
+            let unseen = change.replace(&format!("up-interval {up} "), "up-interval 13 ");
+            let held = assert_prediction(&unseen, "ACCEPTANCE_POSSIBLE");
+            assert_eq!(held["strict"], "REVIEW");
+            assert_eq!(held["result"]["code"], "MONITOR_CADENCE");
             let aligned = change.replace(&format!("up-interval {up} "), "up-interval 6 ");
             let comparison = assert_prediction(&aligned, "MODELED_PASS");
             assert_ne!(comparison["proposal"], out["proposal"]);

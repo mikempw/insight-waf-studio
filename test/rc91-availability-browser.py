@@ -51,6 +51,11 @@ def compare_files(page, width):
             expect(at('#vSend')).to_be_disabled()
             original = editor.input_value()
             assert original == examples[name]
+            if kind.endswith(('-monitored', '-excluded', '-up', '-unhealthy', '-invalid-state')):
+                expect(at('#vTx')).to_have_text('PASS')
+                expect(at('#vBack')).to_have_text('Verified')
+                expect(at('#vState')).to_have_text('Change blocked')
+                expect(at('#vRisk')).to_have_text('BLOCK')
             denied = kind.endswith('-invalid-session')
             expect(items).to_contain_text('Syntax rejected' if denied else 'Accepted by the lab VE')
             if kind in ('parent', 'child', 'all-down', 'mixed') or kind.endswith('-invalid-state'):

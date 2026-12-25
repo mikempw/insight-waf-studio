@@ -327,7 +327,24 @@ fn duplicate_server_names_need_an_independent_service_replay() {
 
 #[test]
 fn the_waf_graph_and_access_deny_graph_are_checked_independently_from_tls() {
-    check(TLS, "ACCEPTANCE_POSSIBLE", "SNI_WAF_SERVICE");
+    for (base,strict,prediction,code) in [
+        (BASE.to_owned(), "PASS", "MODELED_PASS", "STRICT_PASS"),
+        (BASE.replace("asm", "apm"), "REVIEW", "ACCEPTANCE_POSSIBLE", "SNI_WAF_SERVICE"),
+    ] {
+        let tx = bigip_offline::verify_config("merge", &base, TLS, "", VERSION, 0, None, true);
+        let forecast = predict(&base, TLS).unwrap();
+        assert_eq!(forecast["result"]["prediction"], prediction);
+        assert_eq!(forecast["result"]["code"], code);
+        assert_eq!(forecast["strict"], strict);
+        assert_eq!(forecast["strict"], tx["forward_status"]);
+        assert_eq!(tx["rollback_gate"]["verified"], strict == "PASS");
+        for key in ["proposal", "baseline"] {
+            assert_eq!(forecast[key], tx["change_report"]["sha256"][key]);
+        }
+        for key in ["nativeVerified", "eligible", "deploymentEnabled"] {
+            assert_eq!(forecast[key], false);
+        }
+    }
     let protected = format!(
         "{ACCESS}{}",
         TLS.replace(

@@ -42,8 +42,19 @@ test('every newly accepted profile has an exact replay and rejects every omitted
     assert.ok(record.match&&!record.eligible&&!record.comparison.nativeVerified,label);
     const {decision,factors}=tx.change_report;
     risk[decision]=(risk[decision]??0)+1;
-    if(decision==='BLOCK'){
-     assert.deepEqual(factors.map(f=>f.code),['NO_BACKEND','UNTESTED']);
+    const codes=factors.map(f=>f.code);
+    if(['adminflags','statuswords'].includes(part)){
+     assert.equal(decision,'BLOCK');
+     assert.equal(codes[0],'RUNTIME_STATUS');
+    }else if(['iroutes','iroutecustom'].includes(part)&&decision==='BLOCK'){
+     const key=!change.includes('rules {')?'IRULE_DETACHED':
+       /\/Common\/(udp|fastL4) \{/.test(change)?'IRULE_TRANSPORT':'IRULE_FALLBACK';
+     assert.deepEqual(codes,[key,'SINGLE_BACKEND','UNTESTED']);
+    }else if(['selection','cadence'].includes(part)){
+     assert.equal(decision,'REVIEW');
+     assert.equal(codes[0],part==='selection'?'LISTENER_OVERLAP':'MONITOR_CADENCE');
+    }else if(decision==='BLOCK'){
+     assert.deepEqual(codes,['NO_BACKEND','UNTESTED']);
      unserved.add(proposal);
     }
     const script=tx.generated_rollback.script;
@@ -69,7 +80,7 @@ test('every newly accepted profile has an exact replay and rejects every omitted
   }
  }
  t.diagnostic(JSON.stringify({proposals:unique.size,restored,omissions}));
- assert.deepEqual(risk,{BLOCK:53,REVIEW:244,READY_FOR_REVIEW:162});
+ assert.deepEqual(risk,{BLOCK:129,REVIEW:308,READY_FOR_REVIEW:162});
  assert.equal(unserved.size,35);
- assert.deepEqual([unique.size,restored,omissions],[273,459,2183]);
+ assert.deepEqual([unique.size,restored,omissions],[351,599,2995]);
 });

@@ -1,15 +1,33 @@
 # RC.91 offline review progress
 
-The six `-scoped` prerelease files use the same 8,880 distinct configuration inputs as [the HTTP profile build](RC91-HTTP-PROFILES.md). The comparison covers 96 groups and 17,882 observations, including duplicates and both module profiles. Each SHA-256 input counts once in this table. An input remains under review if either profile still returns REVIEW.
+The six `-impacts` prerelease files use the same 8,880 distinct configuration inputs as [the HTTP profile build](RC91-HTTP-PROFILES.md). The comparison covers 96 groups and 17,882 observations, including duplicates and both module profiles. Each SHA-256 input counts once in this table. An input remains under review if either profile still returns REVIEW.
 
 | Recorded appliance outcome | At freeze | Still under review | Changed to FAIL | Passed on both profiles after review |
 | --- | ---: | ---: | ---: | ---: |
-| Accepted | 2,490 | 2,298 | 0 | 192 |
+| Accepted | 2,490 | 2,236 | 0 | 254 |
 | Rejected | 2,474 | 0 | 2,474 | 0 |
 | Warning | 26 | 26 | 0 | 0 |
-| Total | 4,990 | 2,324 | 2,474 | 192 |
+| Total | 4,990 | 2,262 | 2,474 | 254 |
 
-## What changed since the inverse checks
+## Service impact and recovery
+
+The two VEs accepted all 78 declarations in this update during the original validation-only trials. The strict model now verifies configuration and rollback on 140 additional profile checks. No new appliance tests or live changes were made. The table separates the rollback result from the operational decision.
+
+| Existing service | Added profile checks | Decision after modeled restoration |
+| --- | ---: | --- |
+| Node and member status | 48 | Block until actual health and administrative state are confirmed. |
+| Literal pool selection iRule | 28 | Block detached rules, conditional routes without a default and unresolved UDP or FastL4 behavior. |
+| Nested TCP listeners | 24 | Review client source, VLAN scope and TMM precedence. |
+| HTTP, HTTPS and TCP monitors | 24 | Review uneven intervals and probe load, including inherited settings. |
+| WAF with TLS or HTTP profiles | 16 | Review on ASM with LTM. The APM inventory lacks ASM and stays held. |
+
+All 140 restored the exact modeled baseline. All 812 single-command omissions failed. Sixty-two more distinct inputs pass both profiles. The other 16 gained coverage on one profile. A valid inverse alone cannot qualify traffic handling, live recovery or deployment.
+
+Across all 8,880 inputs, the two offline engines agreed on all 17,760 input and profile pairs. All 5,089 passing profile checks restored their baseline. All 26,073 incomplete scripts and 5,087 wrong-target controls were blocked. The impact assessment independently blocks 195 passing profile checks. Another 4,627 require review and 267 are ready for review.
+
+The editor covers 2,209 distinct accepted inputs that still require review in its existing lookup. Another 27 APM acceptances are reserved for independent prediction checks. See `test/rc91-frozen-rehearsals.test.mjs` for the evidence and deployment gates.
+
+## Earlier inverse checks
 
 Nine more accepted inputs now pass strict validation on both original profiles. Six use single-rule HTTP host or path routing and three use guarded forwarding. These 18 profile checks need further service review. No additional appliance observations were collected.
 
@@ -21,7 +39,7 @@ The editor now explains all 2,271 distinct accepted inputs still held in its exi
 * With nominal GTM added to the synthetic inventory, 50 ASM and 34 APM profile checks for two monitored sites passed rollback. The verifier blocked all 940 single omissions. With nominal AFM, 114 ASM and 82 APM profile checks for firewall services passed. It blocked all 860 single omissions and 208 premature deletions. These counts overlap the inventory totals. Neither VE was reprovisioned.
 * Six DNS rehearsals now leave unrelated HTTPS ports alone. Twelve gateway checks explain implicit self IP service access even when deleting the new objects restores the model. A restored object list cannot establish access control, traffic behavior or committed recovery.
 
-## Accepted configurations and offline recovery
+## Previous scoped release results
 
 Compared with [the refusal checks](https://github.com/mikempw/insight-waf-studio/pull/89), another 192 distinct inputs pass on both modeled profiles. These cover 82 HTTP method policies, 31 literal iRule services, nine additional HTTP route policies and 70 combinations or standalone declarations involving isolated objects. Overall, 2,415 accepted inputs now have a strict pass on both profiles. All 4,141 refusals stay blocked.
 

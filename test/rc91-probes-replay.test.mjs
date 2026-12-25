@@ -186,6 +186,11 @@ for(const [part,expected] of Object.entries(expectations)){
      continue;
     }
     const pass=tx.status==='PASS';
+    if(part==='tlsstack'&&[32,41,42,43].includes(i)){
+     assert.equal(pass,modules==='asm,ltm',id);
+     assert.equal(tx.change_report.decision,pass?'REVIEW':'BLOCK',id);
+     if(!pass)assert.ok(tx.findings.some(f=>f.code==='WAF_ATTACHMENT_SCOPE'),id);
+    }
     assert.equal(tx.rollback_gate.verified,pass,id);
     if(pass)assert.ok(await boundMergeRecovery(tx,base,change),id);
     else assert.equal(tx.status,'REVIEW',id);
@@ -244,9 +249,9 @@ test('a complete modeled inverse leaves every accepted TLS review blocked',async
  const {rehearsalAudit}=await import('../scripts/rc91-rehearsal-audit.mjs');
  const audit=await rehearsalAudit(process.env.STUDIO_MONITOR_CLI==='1',
   ['sni','tlsstack','tlsfix','hostnames','tlsparent','tlssequence']);
- assert.equal(audit.total,40);
- assert.deepEqual(audit.counts,{STRUCTURAL_ONLY:40});
- assert.equal(audit.structural,40);
+ assert.equal(audit.total,36);
+ assert.deepEqual(audit.counts,{STRUCTURAL_ONLY:36});
+ assert.equal(audit.structural,36);
  assert.equal(audit.deploymentEnabled,false);
 });
 
