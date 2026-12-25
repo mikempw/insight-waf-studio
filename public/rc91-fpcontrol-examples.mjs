@@ -38,3 +38,27 @@ export function fpcontrolExamples(){
  }
  return Object.freeze(rows);
 }
+
+export function fpcontrolPair(text){
+ const rows=fpcontrolExamples(),row=rows.find(r=>r.text===text);
+ if(!row)return null;
+ const {group,id}=row,key=id.slice(group.length+1);
+ const client=group==='terminating'||group==='bridge';
+ if(['standard','cookie','stock','stock-udp','stock-reuse'].includes(key)||
+    (key==='h2cookie'&&client)||(group==='clear'&&['fast-cookie','udp-fast'].includes(key)))return null;
+ const udp=key.startsWith('udp-');
+ const stock=key.startsWith('stock-');
+ const cookie=text.includes('persist {');
+ const h2=key.includes('h2');
+ const target=udp&&group==='clear'?'udp-fast':h2&&client?'h2cookie':cookie?'cookie':stock?'stock':'standard';
+ const advice=[
+  target==='udp-fast'?'Remove the overlapping UDP profile. This comparison retains UDP and FastL4.':
+   h2&&client?'Use a dedicated client TLS profile with renegotiation disabled. This example includes cookie persistence.':
+   h2?'Compare HTTP with cookie persistence without HTTP/2. Client HTTP/2 requires a compatible client TLS profile.':
+   'Compare a single standard TCP profile with HTTP on both sides. Check connection handling and HTTP support.',
+  udp&&target!=='udp-fast'?'Switching UDP to TCP changes the service protocol. Confirm both endpoints support TCP.':'',
+  key==='stock-overlap'?'The comparison uses a dedicated client TLS profile with renegotiation disabled.':'',
+  'Verify application behavior before use.'
+ ].filter(Boolean).join(' ');
+ return [advice,rows.find(r=>r.id===group+'-'+target).text];
+}

@@ -31,3 +31,24 @@ export function fastpathExamples(){
  }
  return Object.freeze(rows);
 }
+
+export function fastpathPair(text){
+ const rows=fastpathExamples(),row=rows.find(r=>r.text===text);
+ if(!row)return null;
+ const {group,id}=row;
+ const [, ,transport,kind]=id.split('-');
+ const fast=transport.startsWith('fast'),udp=transport.endsWith('udp');
+ const client=group==='terminating'||group==='bridge';
+ if(!fast&&!udp&&(client||kind!=='h2'))return null;
+ if(group==='clear'&&(kind==='plain'||(transport==='fasttcp'&&kind==='http')))return null;
+ if(group!=='clear'&&transport==='udp'&&kind!=='h2')return null;
+ const fallback=kind==='h2'&&!client;
+ const target=group+'-fp-tcp-'+(fallback?'http':kind);
+ const advice=[
+  fast?'Replace FastL4 with the standard TCP profile for this stack.':'Compare the standard TCP listener.',
+  udp?'Switching UDP to TCP changes the service protocol. Confirm both endpoints support TCP.':'',
+  fallback?'This example uses HTTP without HTTP/2. Client HTTP/2 needs a compatible client TLS configuration.':'',
+  'Verify traffic before use.'
+ ].filter(Boolean).join(' ');
+ return [advice,rows.find(r=>r.id===target).text];
+}
