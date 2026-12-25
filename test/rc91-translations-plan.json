@@ -1,0 +1,26 @@
+{
+  "strict": "0ccbc44e9fd4655a4a626b22dd3be47cc6c84120f9755afad2f139e8a7843bda",
+  "worker": "738d8d529ab54e9d2098e40cd0f63376a05e0415a40a16d6ca00d5e19cd0a5a3",
+  "profiles": [
+    "asm,ltm",
+    "apm,ltm"
+  ],
+  "results": [
+    {
+      "part": "translations",
+      "inputs": "ac45b300a856e51c2a9deb0be9dca8dd85ae90db513e5c02323b5208ea62395e",
+      "rows": [
+        {
+          "strict": "PPPRPPPRPPPPFFRPPPPPPPPRPPPRPPPPFFRPPPPP",
+          "forecast": "AAARAAA?AAAARR?AAAAAAAARAAA?AAAARR?AAAAA",
+          "digest": "9be4bb50d2ee84d17fb44010424deeaa9d787181b95670f0f242cbc187b74fc5"
+        },
+        {
+          "strict": "PPPRPPPRPPPPFFRPPPPPPPPRPPPRPPPPFFRPPPPP",
+          "forecast": "AAARAAA?AAAARR?AAAAAAAARAAA?AAAARR?AAAAA",
+          "digest": "9be4bb50d2ee84d17fb44010424deeaa9d787181b95670f0f242cbc187b74fc5"
+        }
+      ]
+    }
+  ]
+}

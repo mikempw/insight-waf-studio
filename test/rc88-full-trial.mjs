@@ -12,7 +12,7 @@ const hash=x=>createHash('sha256').update(x).digest('hex');
 const engine=()=>hash(readFileSync('offline/bin/rc88/bigip-offline'));
 const key=(n,i)=>'rc88-full-'+(i?'apm':'asm')+'-'+n;
 export async function fullForecast(part){
- assert.ok(coverageParts.includes(part)||part==='triples'||part==='state'||part==='remedies'||part==='transport'||part==='constraints'||part==='filter'||part==='persistence'||part==='derived'||part==='snat'||part==='aclmerge'||part==='firewall'||part==='guards'||part==='waf'||part==='routes'||part==='weights'||part==='tiers'||part==='selection'||part==='explicit'||part==='listeners'||part==='contexts'||part==='links'||part==='stacks'||part==='pairs'||part==='controls'||part==='variants'||part==='followup'||(Number.isInteger(part)&&part>=0&&part<=6));
+ assert.ok(coverageParts.includes(part)||part==='triples'||part==='state'||part==='remedies'||part==='transport'||part==='constraints'||part==='filter'||part==='persistence'||part==='derived'||part==='snat'||part==='translations'||part==='aclmerge'||part==='firewall'||part==='guards'||part==='waf'||part==='routes'||part==='weights'||part==='tiers'||part==='selection'||part==='explicit'||part==='listeners'||part==='contexts'||part==='links'||part==='stacks'||part==='pairs'||part==='controls'||part==='variants'||part==='followup'||(Number.isInteger(part)&&part>=0&&part<=6));
  await prepareFull();
  const rows=selectCases(key(part,0));
  assert.deepEqual(rows,selectCases(key(part,1)));
