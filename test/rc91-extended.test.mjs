@@ -22,13 +22,13 @@ test('explicit settings and narrower components preserve the original blind fore
 test('supplemental index contains only complete, paired results',async()=>{
  const r=await extendedIndex();
  assert.equal(r.source,source('rc91-extended-data.mjs'));
- assert.equal(r.unique,3524);
+ assert.equal(r.unique,3611);
 });
 test('every recorded result needs the original input, model profile and build',async()=>{
  await prepareFull();
  const ctx={TextDecoder,TextEncoder,atob,postMessage:r=>ctx.tx=r};
  runInNewContext(source('offline-worker.js'),ctx);
- for(const part of ['state','triples','novel','holdout','repairs','sites','queries']){
+ for(const part of ['state','triples','novel','holdout','repairs','sites','queries','access','accessfix']){
   const observation=await readObservation(part);
   for(const {text:change,index,sha256} of selectCases('rc88-full-asm-'+part)){
    for(const [p,modules] of profiles.entries()){

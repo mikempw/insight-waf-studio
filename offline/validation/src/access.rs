@@ -396,6 +396,7 @@ pub fn classify(tx: &Value, base: &str, change: &str, codes: &[&str]) -> Option<
             !matches!(
                 *c,
                 "APM_BASELINE"
+                    | "APM_PAIR"
                     | "OPAQUE"
                     | "ACCESS_PROFILE_REVIEW"
                     | "ROLLBACK_REQUIRED"

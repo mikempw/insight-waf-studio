@@ -45,7 +45,9 @@ const pins={
  holdout:'27bcfda0905ee5ccbcabaf943f6d6ca29fafbf8abfb979cd301096580588c05d',
  repairs:'bc0b7618ecc78b28f7123cf24ce081c414f1662570e62913cfbd2997371adb03',
  sites:'85a3e0457437abbe65a5960c3421b44d2fcc0ae03fd3a9de47ee7d5aff4fbc95',
- queries:'d6580026870dd64b374054080f26c3a0a1344ffd75db46e88e71dc810f4bd45f'
+ queries:'d6580026870dd64b374054080f26c3a0a1344ffd75db46e88e71dc810f4bd45f',
+ access:'06c4b198387e4cadb62ef079ca6e4bc2397138bf9f2ac94c04d425434d7e010f',
+ accessfix:'c530a85d5e7cefcd06b3104da3ba71c6355bc9d2f1b9d6683a3b5393f237c7a6'
 };
 export async function extendedIndex(native=false){
  const worker=read('public/offline-worker.js');
