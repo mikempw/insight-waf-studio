@@ -2,6 +2,10 @@
 
 ## Current paired validation
 
+Use the six `-h2` files. [HTTP/2, TLS and connection reuse](RC91-HTTP2.md) covers the latest paired trials, correction examples and replay checks. These exercises verify configuration and modeled recovery. Production dispatch remains disabled.
+
+## Earlier SNI cases
+
 Use the six `-sni` files. See [TLS profiles and server names](RC91-SNI.md) for the declaration and transaction runs, the reported profile differences and replay instructions. All comparisons are validation-only. Both original incident holds remain open.
 
 ## Earlier queue and recovery settings
