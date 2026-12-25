@@ -327,27 +327,56 @@ impl Scan<'_, '_> {
         } else {
             allowed.extend(["timeout", "mask", "hash-algorithm"]);
             self.enums(i, &["hash-algorithm"], &["carp", "default"]);
-            if o.fields.contains_key("timeout")
-                && !val(o, "timeout").is_some_and(|s| s.parse::<u32>().is_ok())
-            {
-                self.note(
-                    i,
-                    "timeout",
-                    "PERSIST_TIMEOUT",
-                    "Expected an unsigned persistence timeout.",
-                    true,
-                )
+            let measured = self.release == Some([17, 5, 1, 6]);
+            if let Some(field) = o.fields.get("timeout") {
+                match field.val() {
+                    Some(t) if crate::checks::source_timeout(t).is_some() => {}
+                    Some("0") if measured => self.note(
+                        i,
+                        "timeout",
+                        "PERSIST_TIMEOUT_ZERO",
+                        "Zero is not a valid source-address timeout (01070695). Use a positive number of seconds.",
+                        true,
+                    ),
+                    Some(t) if measured && (t == "indefinite" || t.parse::<u32>().is_ok()) => self.note(
+                        i,
+                        "timeout",
+                        "PERSIST_TIMEOUT_SCOPE",
+                        "Review this timeout on the target. Use an explicit positive number of seconds to model source grouping.",
+                        false,
+                    ),
+                    Some(t) if !measured && t.parse::<u32>().is_ok() => {}
+                    _ => self.note(
+                        i,
+                        "timeout",
+                        "PERSIST_TIMEOUT",
+                        "Expected an unsigned persistence timeout.",
+                        true,
+                    ),
+                }
             }
-            if o.fields.contains_key("mask")
-                && !val(o, "mask").is_some_and(|s| s == "none" || s.parse::<IpAddr>().is_ok())
-            {
-                self.note(
-                    i,
-                    "mask",
-                    "PERSIST_MASK",
-                    "Expected an IPv4 or IPv6 mask or none.",
-                    false,
-                )
+            if let Some(field) = o.fields.get("mask") {
+                match field.val() {
+                    Some(mask) if crate::checks::source_mask(mask).is_some() => {}
+                    Some(mask) if measured && mask.parse::<std::net::Ipv4Addr>().is_ok_and(|ip| !ip.is_unspecified()) => {
+                        // The nonzero contiguous case was handled above.
+                        self.note(i, "mask", "PERSIST_MASK_NONCONTIGUOUS",
+                            "IPv4 source masks must have contiguous leading ones (01071329). Choose the intended network prefix and enter its dotted mask.", true);
+                    }
+                    Some(mask) if mask == "none" || mask.parse::<IpAddr>().is_ok() => {
+                        if measured {
+                            self.note(i, "mask", "PERSIST_MASK_SCOPE",
+                                "Review the mask and address family on the target. Grouping requires a nonzero contiguous IPv4 mask.", false);
+                        }
+                    }
+                    _ => self.note(
+                        i,
+                        "mask",
+                        "PERSIST_MASK",
+                        "Expected an IPv4 or IPv6 mask or none.",
+                        false,
+                    ),
+                }
             }
         }
         self.enums(i, &flags, &["enabled", "disabled"]);

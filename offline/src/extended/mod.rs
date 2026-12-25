@@ -348,34 +348,46 @@ pub fn check(
         self_ips: Map::new(),
         parents: Map::new(),
     };
-    // Recheck previously declared TLS profiles when a virtual or HTTPS monitor starts using one.
-    let mut linked_tls = Set::new();
+    // Check the effective source-address profile even if only the listener
+    // changed. An existing malformed mask can otherwise evade validation.
+    // Continue checking previously declared TLS profiles on attachment.
+    let mut linked_profiles = Set::new();
     for key in changed {
         let Some(o) = state.get(key) else { continue };
         if o.kind == "ltm virtual" {
+            if release == Some([17, 5, 1, 6]) {
+                for name in pairs(list(o, "persist")).map(|(p, _)| p.word)
+                    .chain(val(o, "fallback-persistence"))
+                {
+                    let key = format!("ltm persistence source-addr {name}");
+                    if state.contains_key(&key) {
+                        linked_profiles.insert(key);
+                    }
+                }
+            }
             for (t, _) in pairs(list(o, "profiles")) {
                 for kind in ["ltm profile client-ssl", "ltm profile server-ssl"] {
-                    linked_tls.insert(format!("{kind} {}", t.word));
+                    linked_profiles.insert(format!("{kind} {}", t.word));
                 }
             }
         }
         if o.kind == "ltm monitor https" {
             if let Some(name) = val(o, "ssl-profile") {
-                linked_tls.insert(format!("ltm profile server-ssl {name}"));
+                linked_profiles.insert(format!("ltm profile server-ssl {name}"));
             }
         }
     }
     // Check the parent chain when a profile becomes newly attached.
-    let mut parents: Vec<_> = linked_tls.iter().chain(changed).cloned().collect();
+    let mut parents: Vec<_> = linked_profiles.iter().chain(changed).cloned().collect();
     while let Some(key) = parents.pop() {
         if let Some(o) = state.get(&key) {
             if matches!(
                 o.kind.as_str(),
                 "ltm profile client-ssl" | "ltm profile server-ssl"
-            ) {
+            ) || (release == Some([17, 5, 1, 6]) && o.kind == "ltm persistence source-addr") {
                 if let Some(p) = val(o, "defaults-from").filter(|n| absolute(n)) {
                     let parent = format!("{} {p}", o.kind);
-                    if linked_tls.insert(parent.clone()) {
+                    if linked_profiles.insert(parent.clone()) {
                         parents.push(parent)
                     }
                 }
@@ -420,7 +432,7 @@ pub fn check(
         let i = &Item {
             key: k,
             o,
-            active: audit || changed.contains(k) || linked_tls.contains(k),
+            active: audit || changed.contains(k) || linked_profiles.contains(k),
         };
         if matches!(o.kind.as_str(), "ltm virtual" | "ltm node" | "ltm pool") {
             s.address_domains(i);
