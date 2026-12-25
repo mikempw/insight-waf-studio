@@ -1,0 +1,26 @@
+{
+  "strict": "a340759eeaa350bc69bc3f4c39d3748726280a3d6b099cb7a3347be2b7c79493",
+  "worker": "46a91713b1a045c442bc57bd2cfc1710b367614364a624e75f72bf5fbd303d13",
+  "profiles": [
+    "asm,ltm",
+    "apm,ltm"
+  ],
+  "results": [
+    {
+      "part": "dual",
+      "inputs": "258677470817d92fb7fa607618aab0f9b4af0110c29924c6571b20f7d06eb9bd",
+      "rows": [
+        {
+          "strict": "PPPFPRFPFPRPPPPFPFFPRFPPFPPFRPPPPPRPPPPRPPPPPPPPPRRPPFPPFR",
+          "forecast": "AAARARRARAAAAAARARRARRAARAARRAAAAARAAAAAAAAAAAAAAR?AARAARR",
+          "digest": "26688b1d8eb01b64449fcc14cc22473cda98b8e99ae921c74f4b3a8fb3daba7c"
+        },
+        {
+          "strict": "PPPFPRFPFPRPPPPFPFFPRFPPFPPFRPPPPPRPPPPRPPPPPPPPPRRPPFPPFR",
+          "forecast": "AAARARRARAAAAAARARRARRAARAARRAAAAARAAAAAAAAAAAAAAR?AARAARR",
+          "digest": "26688b1d8eb01b64449fcc14cc22473cda98b8e99ae921c74f4b3a8fb3daba7c"
+        }
+      ]
+    }
+  ]
+}

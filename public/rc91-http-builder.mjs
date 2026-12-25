@@ -3,6 +3,7 @@
 import {labBase} from './rc91-tmsh.mjs';
 import {dual,dualUndo,httpVectors} from './rc91-http-vectors.mjs';
 import {affinityDraft,affinityLookup,affinityTrace,affinityHistory,affinityComparisons} from './rc91-affinity-builder.mjs';
+import {dualDraft,dualLookup,dualTitle,priorityTrace,priorityHistory} from './rc91-dual-builder.mjs';
 
 const binding='146e074fa8213b57d80887d82aa1936c286a213cd5e24c5b71c53f9c80401499';
 const el=(tag,text='')=>Object.assign(document.createElement(tag),{textContent:text});
@@ -13,11 +14,11 @@ const drafts=new Map(vectors.filter(row=>row.id==='combined'||row.id.startsWith(
  const omitted=dualUndo.find(command=>!inverse.includes(command));
  return [id,Object.freeze({id,baseline:labBase,proposal,undo:inverse.join('\n'),omitted})];
 }));
-export function httpDraft(id){return drafts.get(id)??affinityDraft(id)}
+export function httpDraft(id){return drafts.get(id)??affinityDraft(id)??dualDraft(id)}
 export const httpRequest=Object.freeze({source:'198.18.77.4',destination:'198.18.77.3',port:80,protocol:'tcp',
  vlan:'/Common/qa_client',down:Object.freeze(['/Common/qa_backend_a:8443'])});
 export function httpFlowRequest(id){
- return affinityDraft(id)?{...httpRequest,down:[]}:httpRequest;
+ return dualDraft(id)?.request??(affinityDraft(id)?{...httpRequest,down:[]}:httpRequest);
 }
 
 async function hash(text){
@@ -29,6 +30,7 @@ async function lookup(draft,hashes){
  // configuration from the historical traffic run was not retained.
  if(hashes.baseline!=='bf804123fb98c644800f904fc8fd40f9c136a96704d60bad57832e0aeee8ac2f')return null;
  if(draft.affinity)return affinityLookup(draft,hashes);
+ if(draft.priority)return dualLookup(draft,hashes);
  const {default:data}=await import('./rc91-http-data.mjs');
  // Check the same immutable bytes we consume, including the archive counters.
  const encoded=JSON.stringify(data);
@@ -57,7 +59,7 @@ async function lookup(draft,hashes){
 
 export async function boundHttp(tx,base,text,undo){
  const none={id:null,verified:false,record:null};
- const draft=[...drafts.values(),affinityDraft('source'),affinityDraft('fast')]
+ const draft=[...drafts.values(),...['source','fast','four','six'].map(httpDraft)]
   .find(d=>d&&base===d.baseline&&text===d.proposal&&undo===d.undo);
  const report=tx?.change_report,manual=tx?.manual_rollback;
  if(!draft||tx?.mode!=='transaction'||tx.strict!==true||tx.native_verified!==false||tx.applied!==false||
@@ -157,15 +159,16 @@ function candidates(tx,trace,row){
    trace.forward_status!=='PASS'||trace.rollback_gate?.source!=='supplied'||
    trace.rollback_gate.verified!==tx.rollback_gate.verified||
    !['baseline','proposal','rollback'].every(k=>trace.change_report?.sha256?.[k]===tx.change_report.sha256[k])||
-   q.source!==httpRequest.source||q.destination!==httpRequest.destination||q.port!==httpRequest.port||
-   q.vlan!==httpRequest.vlan||q.protocol!=='tcp'||q.route_domain!==0||q.hostname!==''||q.path!==''||
+   q.source!==expected.source||q.destination!==expected.destination||q.port!==expected.port||
+   q.vlan!==expected.vlan||q.protocol!=='tcp'||q.route_domain!==0||q.hostname!==''||q.path!==''||
    q.query_supplied!==false||q.source_port!=null||JSON.stringify(q.down)!==JSON.stringify(expected.down)||
    flow.before?.outcome!=='NO_MATCH'||path?.outcome!=='POOL'||path.virtual!=='/Common/qa_vip'||
    path.pool!=='/Common/qa_origin'||path.unresolved_count!==0||
    r?.status!=='MODELED'||r.pool!==path.pool||r.native_verified!==false||r.traffic_verified!==false||
    r.eligible_before!==2||r.eligible_after!==(row.affinity?2:1)||!Array.isArray(r.members)||r.members.length!==2)return null;
  const members=['a','b'].map(s=>r.members.find(m=>m?.member==='/Common/qa_backend_'+s+':8443'));
- return members.every((m,i)=>m?.address==='198.18.78.'+(4+i)&&m.port===8443&&m.route?.status==='MATCH'&&
+ const origin=row.id==='six'?'2001:db8:78::':'198.18.78.';
+ return members.every((m,i)=>m?.address===origin+(4+i)&&m.port===8443&&m.route?.status==='MATCH'&&
   m.eligible_before===true&&m.eligible_after===(row.affinity||i===1)&&m.failed===(!row.affinity&&i===0))?members:null;
 }
 export function httpReview(tx,trace,check){
@@ -181,6 +184,13 @@ export function httpReview(tx,trace,check){
    el('p','Choose Complete rollback in the HTTP example and replay to compare.'));
  }
  const members=candidates(tx,trace,row);
+ if(row.priority){
+  priorityTrace(path,row,trace?.flow?.after,members,table);
+  root.append(summary,path,lab(check.record,row.id));
+  if(check.record?.repairs?.length)root.append(affinityComparisons(check.record,row.id,table,'vDual',dualTitle));
+  if(check.record?.history)root.append(priorityHistory(row,check.record.history,table));
+  return root;
+ }
  if(row.affinity){
   const modeled=affinityTrace(path,row.id,trace?.flow?.after,members);
   root.append(summary,path,lab(check.record,row.id));
@@ -212,6 +222,8 @@ export function mountHttpBuilder(root,{pending,apply}){
  service.add(new Option('HTTP · Backend outage','original'));
  service.add(new Option('HTTP · Source address persistence','source'));
  service.add(new Option('FastHTTP · No persistence','fast'));
+ service.add(new Option('IPv4 · Priority groups','four'));
+ service.add(new Option('IPv6 · Priority groups','six'));
  serviceLabel.append(service);
  const label=el('label','Supplied rollback'),select=el('select'),guide=el('p'),preview=el('details');
  select.id='vHttpCase';
@@ -229,13 +241,14 @@ export function mountHttpBuilder(root,{pending,apply}){
  root.replaceChildren(el('p','Choose a listener for a two-member pool. Compare the synthetic trace, earlier HTTP replies and separate VE command checks.'),
   el('p','Lab addresses and interface assignments only. No device will be contacted.'),
   serviceLabel,label,guide,preview,button,error);
- const choice=()=>service.value==='original'?drafts.get(select.value):affinityDraft(service.value);
+ const choice=()=>service.value==='original'?drafts.get(select.value):httpDraft(service.value);
  function render(){
   const row=choice();
-  select.disabled=!!row.affinity;
+  select.disabled=service.value!=='original';
   batch.textContent=row.proposal;
   undo.textContent=row.undo;
-  guide.textContent=row.id==='source'?'Check all eight deletes and inspect the source address persistence profile. Compare earlier runs with two and four clients.':
+  guide.textContent=row.priority?'Simulate a primary outage. Compare group 10 with group 5 and review '+(row.id==='six'?'the failed IPv6 failback check and its repeat.':'the earlier IPv4 replies.'):
+   row.id==='source'?'Check all eight deletes and inspect the source address persistence profile. Compare earlier runs with two and four clients.':
    row.id==='fast'?'Check all eight deletes and inspect the FastHTTP profile. Compare earlier replies without persistence.':
    row.omitted?'Deliberately leave out one delete. Check whether the entire configuration returns to its starting state.':
    'Simulate an outage of origin A. Check all eight deletes and compare the modeled candidates with recorded replies.';

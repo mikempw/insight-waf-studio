@@ -416,29 +416,33 @@ impl Scan<'_, '_> {
     }
     pub(super) fn service_dependencies(&mut self, i: &Item) {
         if let Some(source) = val(i.o, "source") {
-            if let Some((ip, prefix)) = source.split_once('/') {
-                // A route domain qualifies the source address, not its subnet
-                // bits. The normal source check still owns domain mismatches.
-                let ip = if self.release == Some([17, 5, 1, 6]) {
-                    ip.split_once('%')
-                        .filter(|(_, rd)| rd.parse::<u16>().is_ok())
-                        .map_or(ip, |(host, _)| host)
-                } else {
-                    ip
-                };
-                if let (Ok(ip), Ok(n)) = (ip.parse::<std::net::Ipv4Addr>(), prefix.parse::<u32>()) {
-                    if n <= 32 && u32::from(ip).checked_shl(n).unwrap_or(0) != 0 {
-                        self.note(i,"source","SOURCE_HOST_BITS","Set host bits to zero in the virtual server source network or use /32 for a single host.",true);
+            // The listener owns family and route-domain consistency. Inspect
+            // host bits on the IP itself, including an explicit %0 qualifier.
+            let (host, prefix) = source.split_once('/').map_or((source, None), |(ip, n)| (ip, Some(n)));
+            if prefix.is_some_and(|n| n.starts_with('+')) || host.contains("%+") {
+                self.note(i, "source", "SOURCE_SYNTAX",
+                    "Use ordinary unsigned decimal digits for the route domain and source prefix length.", false);
+            } else if matches!(host.split('%').next(), Some("any" | "any6")) &&
+                prefix.is_some_and(|n| n != "0") {
+                self.note(i, "source", "SOURCE_SYNTAX",
+                    "A wildcard source has a nonzero or ambiguous prefix. Specify the source network explicitly, or use 0.0.0.0/0 or ::/0.", false);
+            } else if let Some((ip, _)) = address(host) {
+                match prefix {
+                    Some(n) => {
+                        if let Ok(n) = n.parse::<u32>() {
+                            let noncanonical = match ip {
+                                IpAddr::V4(a) => u32::from(a).checked_shl(n).is_some_and(|v| v != 0),
+                                IpAddr::V6(a) => u128::from(a).checked_shl(n).is_some_and(|v| v != 0),
+                            };
+                            if noncanonical {
+                                self.note(i, "source", "SOURCE_HOST_BITS",
+                                    "Set host bits to zero or use /32 for one IPv4 source and /128 for one IPv6 source.", true);
+                            }
+                        }
                     }
+                    None => self.note(i, "source", "SOURCE_LENGTH",
+                        "Include the source prefix length. Use /32 for a single IPv4 address or /128 for IPv6.", true),
                 }
-            } else if source.parse::<std::net::Ipv4Addr>().is_ok() {
-                self.note(
-                    i,
-                    "source",
-                    "SOURCE_LENGTH",
-                    "Include the source prefix length. Use /32 for one IPv4 address.",
-                    true,
-                );
             }
         }
         for (policy, _) in pairs(list(i.o, "policies")) {
@@ -516,6 +520,13 @@ impl Scan<'_, '_> {
     }
     pub(super) fn forwarding(&mut self, i: &Item) {
         let o = i.o;
+        if self.release == Some([17, 5, 1, 6])
+            && (i.active || val(o, "pool").is_some_and(|p| self.changed.contains(&format!("ltm pool {p}"))))
+            && self.cross_family_priority(o)
+        {
+            self.emit(i, "pool", "POOL_ADDRESS_FAMILY",
+                "A priority pool member uses a different address family from the listener. Check translation and return routing for every priority group, including standby members. Test connectivity under failover.", false);
+        }
         if self.release == Some([17,5,1,6]) && i.active && incompatible_snat(o, self.state) {
             self.emit(i, "source-address-translation", "SNAT_FAMILY",
                 "No configured translation matches the address family of the explicit backend members. Verify the server-side route and translation before relying on this service.", false);
@@ -659,6 +670,31 @@ impl Scan<'_, '_> {
             p.word == "/Common/http"
                 || self.state.contains_key(&format!("ltm profile http {}", p.word))
         })
+    }
+    // Include standby tiers, not just the currently highest configured group.
+    // Resolve shared pools once, even when many listeners attach the same pool.
+    fn cross_family_priority(&mut self, listener: &Obj) -> bool {
+        let Some((frontend, _)) = val(listener, "destination")
+            .and_then(|d| crate::checks::endpoint(d).ok())
+            .and_then(|(host, _)| address(host))
+        else { return false };
+        let Some(name) = val(listener, "pool") else { return false };
+        let db = self.state;
+        let Some(pool) = db.get(&format!("ltm pool {name}")) else { return false };
+        if !val(pool, "min-active-members").and_then(|n| n.parse::<u32>().ok()).is_some_and(|n| n > 0) {
+            return false;
+        }
+        let families = self.priority_families.entry(name.to_owned()).or_insert_with(|| {
+            pairs(list(pool, "members")).filter_map(|(member, opts)| {
+                let (host, _) = crate::checks::endpoint(member.word).ok()?;
+                let (settings, _) = fields(opts.unwrap_or_default(), pool.source);
+                let (ip, _) = settings.get("address").and_then(Field::val).and_then(address)
+                    .or_else(|| address(host))
+                    .or_else(|| db.get(&format!("ltm node {host}")).and_then(|node| val(node, "address")).and_then(address))?;
+                Some(ip.is_ipv4())
+            }).collect()
+        });
+        families.iter().any(|v4| *v4 != frontend.is_ipv4())
     }
 }
 

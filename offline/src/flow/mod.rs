@@ -485,7 +485,7 @@ fn trace(db: &Db, q: &Request) -> Value {
         db.values().any(|o| o.kind == "ltm snat"),
     );
     if let Some(down) = &q.down {
-        path["resilience"] = resilience::configured(db, &path, down);
+        path["resilience"] = resilience::configured(db, &path, down, q);
     }
     path
 }

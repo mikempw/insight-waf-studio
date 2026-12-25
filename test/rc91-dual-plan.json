@@ -1,0 +1,375 @@
+{
+  "worker": "a340759eeaa350bc69bc3f4c39d3748726280a3d6b099cb7a3347be2b7c79493",
+  "baseline": "bf804123fb98c644800f904fc8fd40f9c136a96704d60bad57832e0aeee8ac2f",
+  "fixture": "ac3882aaf3314eaea82ca7ddeda3be8740dee39294a421dfcfecf805aa6129ce",
+  "rows": [
+    {
+      "id": "four",
+      "proposal": "699c22137d4fd7e5a9ecd85f20c4be6f8ed4d85e20d748e74676586e05d866cf",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE"
+    },
+    {
+      "id": "four-combined",
+      "proposal": "a285cb2203a3e20b3d9d00875d5f677960f736c186259196fdb0d2700065f349",
+      "status": "REVIEW",
+      "findings": [
+        "VLAN_BATCH_RECOVERY",
+        "VLAN_BATCH_RECOVERY"
+      ],
+      "prediction": "REJECTION_RISK",
+      "inverse": {
+        "verified": true,
+        "status": "PASS"
+      }
+    },
+    {
+      "id": "four-minimum-two",
+      "proposal": "a516370f158926ee3ec6cbd77783b0a6506221e0dac5d611b9ac8cec569fb8c0",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE"
+    },
+    {
+      "id": "four-minimum-three",
+      "proposal": "1816fdb289af750a4e75b3d1a314fc859455dfb33ce4cb28d73a592c0c3ce106",
+      "status": "REVIEW",
+      "findings": [
+        "POOL_PRIORITY_CAPACITY",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "ACCEPTANCE_POSSIBLE"
+    },
+    {
+      "id": "four-same-tier",
+      "proposal": "ae731fa018f118bb1cf1e41f500c8b4bd3494ebb7fc69c7b7c94fab2ea385e8b",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE"
+    },
+    {
+      "id": "four-reverse",
+      "proposal": "85efe4541ce2bedbbbc3148b37d76f04659c036604134737f9381e89ea9b920d",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE"
+    },
+    {
+      "id": "four-disabled",
+      "proposal": "f4d9f13e1439d45fae0c8fc2ae85623d9e93ef4fb6d0ca9f3200f5d9a5fc29d8",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE"
+    },
+    {
+      "id": "four-no-translation",
+      "proposal": "d879cc88794148558b89622d5ff338d260d298eeabdfd32d2c598152502ee459",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE"
+    },
+    {
+      "id": "four-source-bits",
+      "proposal": "9adea812d63fadcf4a12a71fb18ea0405f82eeda6ef4bca266f941dd9e52bd42",
+      "status": "FAIL",
+      "findings": [
+        "SOURCE_HOST_BITS",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "UNKNOWN"
+    },
+    {
+      "id": "four-source-host",
+      "proposal": "c745972d12f5c6ebf566fca8374de285f8549955bee9ab58a060c38a35701979",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE"
+    },
+    {
+      "id": "four-host-bare",
+      "proposal": "fffe3257acdd60b3be3ecdac7f7987b3d9f30181ab61569ae09653d25af69502",
+      "status": "FAIL",
+      "findings": [
+        "SOURCE_LENGTH",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "UNKNOWN"
+    },
+    {
+      "id": "four-network-bare",
+      "proposal": "d76b0ce201015d53f718b9a426197ef2b0980822b3b4de9c112699d55948b506",
+      "status": "FAIL",
+      "findings": [
+        "SOURCE_LENGTH",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "UNKNOWN"
+    },
+    {
+      "id": "four-source-any",
+      "proposal": "a385c4dea6fabdfb13a649b20c645df2b54e65bf84ee1faab11a9385b18ad8de",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE"
+    },
+    {
+      "id": "four-source-other",
+      "proposal": "1f81a048ac3752a3b6b7bd267bde0de090f422d9b12033ed4b88919f37c02e97",
+      "status": "REVIEW",
+      "findings": [
+        "SOURCE_PREFIX",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "UNKNOWN"
+    },
+    {
+      "id": "four-network-bits",
+      "proposal": "c3039c6a5bff22deae5dee8c2493dad0791b66370ea8efae7073283b6533f4ae",
+      "status": "FAIL",
+      "findings": [
+        "DESTINATION_HOST_BITS",
+        "TRANSACTION"
+      ],
+      "prediction": "UNKNOWN"
+    },
+    {
+      "id": "four-host-mask",
+      "proposal": "491571beee951a125037b3daa69b6bc86d6656e6fe4dcf48b4664cccc459bac8",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE"
+    },
+    {
+      "id": "four-port",
+      "proposal": "e0865381d110db26db1fff61fb54ed826c8d40f5b8d5e175e0115db0a352bca5",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE"
+    },
+    {
+      "id": "four-duplicate-node",
+      "proposal": "bd764f7cbb196494e33e761ced9f632d78cd6942208d8d5baa480e4494972275",
+      "status": "FAIL",
+      "findings": [
+        "DUPLICATE_NODE_ADDRESS",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "REJECTION_RISK"
+    },
+    {
+      "id": "four-mixed",
+      "proposal": "cbba9f4ffef40a829831d5a446f8c9e9699baa404d196fc0ddb96802563dd10d",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE"
+    },
+    {
+      "id": "four-other-pool",
+      "proposal": "09ba72f99bf372a57fba0dbf5f4c7311933fa1543c49a18c812fc58a9117eeb2",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE"
+    },
+    {
+      "id": "four-bad-profile",
+      "proposal": "821709ebb6330019631294978817c12883697a349b47b0aa1fa28d2e02697c16",
+      "status": "FAIL",
+      "findings": [
+        "UDP_TCP_PROFILE",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "REJECTION_RISK"
+    },
+    {
+      "id": "four-unknown-monitor",
+      "proposal": "06fc92610dd2d7cd12046c8cc74c1f53bdcc10a0931564382a76709155c5b6a6",
+      "status": "REVIEW",
+      "findings": [
+        "UNRESOLVED",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "REJECTION_RISK"
+    },
+    {
+      "id": "six",
+      "proposal": "3234efe89a0158822e9268276ad8f6d54cb537382e8a27312628c7a291126bed",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE"
+    },
+    {
+      "id": "six-combined",
+      "proposal": "f57ff293481a98db244fcf6636cc7e572f86c3f306b7fa2bf0fb52456e678e14",
+      "status": "REVIEW",
+      "findings": [
+        "VLAN_BATCH_RECOVERY",
+        "VLAN_BATCH_RECOVERY"
+      ],
+      "prediction": "REJECTION_RISK",
+      "inverse": {
+        "verified": true,
+        "status": "PASS"
+      }
+    },
+    {
+      "id": "six-minimum-two",
+      "proposal": "27b362548cfae6ab5e00be53d45651654feddad0dd3090320255e5f155b10e10",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE"
+    },
+    {
+      "id": "six-minimum-three",
+      "proposal": "ce6dc406bc774e5cc67b9715c2ab548755d28a3fbdb330437ac62d294fccc761",
+      "status": "REVIEW",
+      "findings": [
+        "POOL_PRIORITY_CAPACITY",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "ACCEPTANCE_POSSIBLE"
+    },
+    {
+      "id": "six-same-tier",
+      "proposal": "588177e65f9aa4da54460843a3f29bf821c6e2f6121cd65fcb5438b1f21bcbca",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE"
+    },
+    {
+      "id": "six-reverse",
+      "proposal": "8f6943d60facf79fcddc18e5493a88554ac859faf2762b1e021b6cbfae3e1598",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE"
+    },
+    {
+      "id": "six-disabled",
+      "proposal": "0b48c267e8bcda1128d67d5cfcaf43044661d18dc4419228934fd76f01a15412",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE"
+    },
+    {
+      "id": "six-no-translation",
+      "proposal": "db84c7b149097958cf258cce014540322eec47bcc64f163c877a41f23de93eaa",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE"
+    },
+    {
+      "id": "six-source-bits",
+      "proposal": "dae583a1fed97bb96f20e5db46b3f4c518d62cd4ab9715c831e25dfe0c2fb512",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE"
+    },
+    {
+      "id": "six-source-host",
+      "proposal": "347c6dced86b6392121576241e52d1c083511d6b686b3590f34bd984ffc92dcd",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE"
+    },
+    {
+      "id": "six-host-bare",
+      "proposal": "5478fb63939c271c22fe6b75b70fcc5b87bbbdfe7c1212fb3637198786ebd3d0",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE"
+    },
+    {
+      "id": "six-network-bare",
+      "proposal": "16d1eb675b7f7f324934f5b87861496d0b4a14190af10b55c5cbb1be1c4233ca",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE"
+    },
+    {
+      "id": "six-source-any",
+      "proposal": "d053701e3586aca3a23fdd4d02482a7525738d5687e84f91b4734f9eac7cc774",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE"
+    },
+    {
+      "id": "six-source-other",
+      "proposal": "1690998066eddf38f9aa3f062d8049fafb4120605c6a562aba5cdd08d1ff29e1",
+      "status": "REVIEW",
+      "findings": [
+        "SOURCE_PREFIX",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "UNKNOWN"
+    },
+    {
+      "id": "six-network-bits",
+      "proposal": "7cbff774acc3149b6be17610bdd8fe1f98e3f4d6badfd22b5dec86af24a2b56a",
+      "status": "REVIEW",
+      "findings": [
+        "LISTENER_MASK",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "UNKNOWN"
+    },
+    {
+      "id": "six-host-mask",
+      "proposal": "a542dff01e107f45a279ad38159c0b2b5cafe826a0d0042ec3c744f472214972",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE"
+    },
+    {
+      "id": "six-port",
+      "proposal": "41076df2384dc4bfa2545e260655d2de5d99de23e3544958fe9579d0ee9449ae",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE"
+    },
+    {
+      "id": "six-duplicate-node",
+      "proposal": "bbe9bcab43458d1d52e1b10f8fdcfd4e3d2f2855a0959be88c287135d721917f",
+      "status": "FAIL",
+      "findings": [
+        "DUPLICATE_NODE_ADDRESS",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "UNKNOWN"
+    },
+    {
+      "id": "six-mixed",
+      "proposal": "d45a633e0a3f7f18c1a65094c4a0820ae4431fb19d966c4ffa77e193bbe822e5",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE"
+    },
+    {
+      "id": "six-other-pool",
+      "proposal": "155a05c7678550dfd18d214e487a09d8fbdd8d89c4fcc2b0f2ee547a4949f25b",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE"
+    },
+    {
+      "id": "six-bad-profile",
+      "proposal": "516f4fcab3378e5a1ee3e4bb55b56e524a3ff2acca6f6d9e75ff103c76399be7",
+      "status": "FAIL",
+      "findings": [
+        "UDP_TCP_PROFILE",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "REJECTION_RISK"
+    },
+    {
+      "id": "six-unknown-monitor",
+      "proposal": "4e6314cca0adb249151aad6e8c237ebea14e39c5261dde7a56f94a64ed0c4cfa",
+      "status": "REVIEW",
+      "findings": [
+        "UNRESOLVED",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "REJECTION_RISK"
+    }
+  ],
+  "comparisons": 46
+}

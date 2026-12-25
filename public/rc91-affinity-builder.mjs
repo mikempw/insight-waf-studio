@@ -17,14 +17,20 @@ async function hash(text){
  return Array.from(new Uint8Array(bytes),b=>b.toString(16).padStart(2,'0')).join('');
 }
 export async function affinityLookup(draft,hashes){
- if(!draft||draft!==affinityDraft(draft.id)||hashes?.baseline!==await hash(draft.baseline)||
-   hashes.proposal!==await hash(draft.proposal)||hashes.rollback!==await hash(draft.undo))return null;
+ if(!draft||draft!==affinityDraft(draft.id))return null;
  const {default:data}=await import('./rc91-affinity-data.mjs');
+ return replayLookup(draft,hashes,data,binding,'paired-affinity-reference',vectors);
+}
+// Both reconstructed catalogs have the same receipt format. A row can
+// describe only an exact pair of command lists and its own historical mode.
+export async function replayLookup(draft,hashes,data,expected,purpose,rows){
+ if(hashes?.baseline!==await hash(draft.baseline)||hashes.proposal!==await hash(draft.proposal)||
+   hashes.rollback!==await hash(draft.undo))return null;
  const encoded=JSON.stringify(data);
- if(await hash(encoded)!==binding)return null;
+ if(await hash(encoded)!==expected)return null;
  const record=JSON.parse(encoded);
- if(record.purpose!=='paired-affinity-reference'||record.version!=='17.5.1.6'||record.build!=='0.0.25'||
-   record.vectorDigest!==await hash(JSON.stringify(vectors))||record.validationOnly!==true||
+ if(record.purpose!==purpose||record.version!=='17.5.1.6'||record.build!=='0.0.25'||
+   record.vectorDigest!==await hash(JSON.stringify(rows))||record.validationOnly!==true||
    record.unchanged!==true||record.status!=='HOLD'||record.deploymentEnabled!==false||
    record.rollbackVerified!==false||record.trafficVerified!==false||record.baselineVerified!==false||
    record.historicalBuildVerified!==false)return null;
@@ -35,14 +41,13 @@ export async function affinityLookup(draft,hashes){
     hashes.proposal!==history.forwardSha256||combined!==history.combinedSha256||hashes.rollback!==history.undoSha256||
     history.fixtureSha256!==await hash(JSON.stringify([draft.proposal.split('\n'),dualUndo])))return null;
  return {first,second,profiles:record.profiles,version:record.version,build:record.build,
-  date:record.recordedAt.slice(0,10),history,repairs:await comparisons(record)};
+  date:record.recordedAt.slice(0,10),history,repairs:await comparisons(record,rows)};
 }
 
-// The first seven setup commands are identical. Compare the listener and
-// any trailing commands only after binding both entire batches to both VEs.
-async function comparisons(record){
+// Compare only after binding both entire batches to both VEs.
+async function comparisons(record,rows){
  const controls=new Map();
- await Promise.all(vectors.map(async({id,commands})=>{
+ await Promise.all(rows.map(async({id,commands})=>{
   const row=record.rows[await hash(commands.join('\n'))];
   if(row?.[0]===id&&row[1]===commands.length&&row[4]?.length===2)
    controls.set(id,{id,commands,pair:row[4]});
@@ -51,7 +56,7 @@ async function comparisons(record){
  for(const [id,{alternative,reason}] of Object.entries(record.repairs??{})){
   const before=controls.get(id),after=controls.get(alternative);
   if(!before?.pair.every(([kind,code])=>kind==='R'&&code)||!after?.pair.every(([kind])=>kind==='A')||
-    !before.commands.slice(0,7).every((line,i)=>line===after.commands[i])||
+    !before.commands.slice(0,4).every((line,i)=>line===after.commands[i])||
     typeof reason!=='string'||!reason.trim())continue;
   options.push({id,reason,before,after});
  }
@@ -123,31 +128,34 @@ function difference(a,b){
  return node;
 }
 
-export function affinityComparisons(record,id,table){
+export function affinityComparisons(record,id,table,prefix='vAffinity',name=title){
  const root=el('details'),label=el('label','Rejected combination'),select=el('select'),result=el('div');
- root.id='vAffinityComparisons';
- select.id='vAffinityControl';
- for(const option of record.repairs)select.add(new Option(title(option.id),option.id));
+ root.id=prefix+'Comparisons';
+ select.id=prefix+'Control';
+ for(const option of record.repairs)select.add(new Option(name(option.id),option.id));
  if(record.repairs.some(r=>r.id===id+'-combined'))select.value=id+'-combined';
  label.append(select);
  result.setAttribute('aria-live','polite');
  root.append(el('summary','Compare '+record.repairs.length+' rejected transactions with accepted alternatives'),
-  el('p','These separate RC.91 command checks use the same first seven setup commands. Choose a case to compare the listener and any following deletes. Your editor stays unchanged.'),label,result);
+  el('p','Choose a separate RC.91 command check. The comparison highlights changes and leaves your editor unchanged.'),label,result);
  function render(){
   result.replaceChildren();
   const row=record.repairs.find(r=>r.id===select.value);
   if(!row)return;
   const {before,after,reason}=row;
-  const old=before.commands.slice(7).join('\n'),next=after.commands.slice(7).join('\n');
+  let skip=0;
+  while(skip<Math.min(before.commands.length,after.commands.length)-1&&before.commands[skip]===after.commands[skip])skip++;
+  const old=before.commands.slice(skip).join('\n'),next=after.commands.slice(skip).join('\n');
   const failed=difference(old,next),alternative=difference(next,old);
-  failed.id='vAffinityRejected';
-  alternative.id='vAffinityAlternative';
+  failed.id=prefix+'Rejected';
+  alternative.id=prefix+'Alternative';
   const advice=el('p',reason);
-  advice.id='vAffinityAdvice';
+  advice.id=prefix+'Advice';
   result.append(table('Validation only · Both batches discarded',
    ['Batch',...record.profiles.map(profile=>profile.toUpperCase().replace(',',' + '))],
    [['Rejected',...before.pair.map(([,code])=>code)],['Alternative',...after.pair.map(()=> 'Accepted')]]),
-   advice,el('strong','Rejected · '+before.commands.length+' commands'),failed,
+   advice,el('p','The first '+skip+' commands match. Both excerpts start at command '+(skip+1)+'.'),
+   el('strong','Rejected · '+before.commands.length+' commands'),failed,
    el('strong','Accepted alternative · '+after.commands.length+' commands'),alternative,
    el('p','Confirm the intended behavior. These comparisons cannot verify traffic or a separate rollback.'));
  }

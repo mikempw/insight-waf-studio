@@ -295,7 +295,7 @@ function serviceDependencyRisk(tx,batch){
  if(f.code==='DUPLICATE_NODE_ADDRESS'||f.code==='DUPLICATE_SELF_IP'){
   const node=f.code==='DUPLICATE_NODE_ADDRESS';
   if(f.level!=='FAIL'||owner.kind!==(node?'ltm node':'net self'))return false;
-  const addr=c=>/^address ((?:\d{1,3}\.){3}\d{1,3})(?:\/\d{1,2})?(?: |$)/.exec(c.fields)?.[1];
+  const addr=c=>/^address ((?:\d{1,3}\.){3}\d{1,3}|[a-fA-F\d]*:[a-fA-F\d:]+)(?:\/\d{1,3})?(?: |$)/.exec(c.fields)?.[1];
   return !!addr(owner)&&batch.some(c=>c.kind===owner.kind&&c.object!==owner.object&&addr(c)===addr(owner));
  }
  if(f.code!=='UNRESOLVED')return false;
@@ -360,6 +360,57 @@ function affinityRisk(tx,batch,matches){
   }
   default:return false;
  }
+}
+
+// A host-only source, an unaligned subnet and a destination with
+// host bits are different errors. Bind each observation to the offending
+// create step in an otherwise self-contained lab declaration.
+function addressRisk(tx,batch,matches){
+ const i=batch.length-1,vip=batch[i],step=tx.steps[i];
+ if(vip.kind!=='ltm virtual'||!vip.fields||!batch.every(c=>c.action==='create')||
+    !matches(step,i)||tx.status!==tx.forward_status||!['FAIL','REVIEW'].includes(tx.status)||
+    tx.change_report.decision!=='BLOCK'||tx.rollback_gate.verified!==false||
+    !tx.steps.slice(0,i).every((s,j)=>matches(s,j)&&s.status==='STAGED')||
+    tx.findings.length!==2)return false;
+ const [f,other]=tx.findings;
+ if(f.level!==tx.status||f.source!=='candidate'||f.line!==i+1||f.object!==vip.object)return false;
+ const failed=step.status==='FAILED'&&tx.staged_count===i&&other.source==='candidate'&&
+  other.code==='TRANSACTION'&&other.line===i+1&&other.object===vip.object;
+ const staged=step.status==='STAGED'&&tx.staged_count===batch.length&&other.source==='rollback'&&
+  other.code==='ROLLBACK_REQUIRED';
+ if(!failed&&!staged)return false;
+ const destination=/^destination \/Common\/([\da-fA-F:.]+?)(?::|\.)\d+ /.exec(vip.fields)?.[1];
+ const source=/ source ([\da-fA-F:.]+)(?:\/(\d+))? /.exec(vip.fields);
+ if(!destination||!source)return false;
+ const ipv6=source[1].includes(':');
+ const mismatch=ipv6!==destination.includes(':');
+ if(f.code==='SOURCE_PREFIX')return mismatch&&source[2]!==undefined;
+ if(mismatch||f.level!=='FAIL')return false;
+ if(f.code==='DESTINATION_HOST_BITS')return / mask [\da-fA-F:.]+ /.test(vip.fields);
+ if(f.code==='SOURCE_LENGTH')return !source[2];
+ return f.code==='SOURCE_HOST_BITS'&&source[2]!==undefined&&Number(source[2])<(ipv6?128:32);
+}
+
+// These priority fixtures separate forward configuration acceptance
+// from the unresolved translation and return path. Do not infer the same
+// outcome from an arbitrary mixed pool on a partial customer export.
+function crossFamilyPriority(tx,batch){
+ if(batch.length!==8||batch.some(c=>c.action!=='create')||
+    batch.map(c=>c.kind).join(',')!=='net vlan,net vlan,net self,net self,ltm node,ltm node,ltm pool,ltm virtual'||
+    tx.status!=='REVIEW'||tx.forward_status!=='REVIEW'||tx.change_report.decision!=='BLOCK'||
+    tx.rollback_gate.verified!==false||tx.findings.length!==2)return false;
+ const [f,hold]=tx.findings;
+ if(f.source!=='candidate'||f.level!=='REVIEW'||f.code!=='POOL_ADDRESS_FAMILY'||
+    f.line!==8||f.object!==batch[7].object||hold.source!=='rollback'||hold.code!=='ROLLBACK_REQUIRED')return false;
+ const pool=batch[6],listener=batch[7];
+ const [a,b]=batch.slice(4,6).map(c=>c.object.slice(9));
+ if(pool.fields!=='min-active-members 1 members add { '+a+':8443 { priority-group 10 } '+
+    b+':8443 { priority-group 5 } } monitor /Common/http')return false;
+ const names=batch.slice(4,6).map(c=>/^address ([\da-fA-F:.]+)$/.exec(c.fields)?.[1]);
+ const vip=/^destination \/Common\/([\da-fA-F:.]+?)(?::|\.)80 source ([\da-fA-F:.]+)\/(\d+) ip-protocol tcp pool (\/Common\/[\w.-]+) profiles add \{ \/Common\/tcp \{ context all \} \/Common\/http \{ context all \} \} source-address-translation \{ type automap \} vlans add \{ (\/Common\/[\w.-]+) \} vlans-enabled$/.exec(listener.fields);
+ if(!vip||!names.every(Boolean)||'ltm pool '+vip[4]!==pool.object||'net vlan '+vip[5]!==batch[0].object)return false;
+ const six=vip[1].includes(':');
+ return vip[2].includes(':')===six&&vip[3]===(six?'64':'29')&&names.some(ip=>ip.includes(':')!==six);
 }
 
 function unresolvedDraft(tx,batch){
@@ -513,7 +564,7 @@ export async function tmshForecast(tx,base,text,inspectPrefix){
        j<i?step.status==='STAGED'&&matches(step,j):j===i||
        step.status==='SKIPPED'&&step.action==='command'&&step.object===''&&step.line===j+1&&step.step===j+1);
     }))return 'REJECTION_RISK';
-  if(base===labBase&&tmshDraft(text)&&affinityRisk(tx,batch,matches))return 'REJECTION_RISK';
+  if(base===labBase&&tmshDraft(text)&&(affinityRisk(tx,batch,matches)||addressRisk(tx,batch,matches)))return 'REJECTION_RISK';
   if(serviceEditRisk(tx,batch,matches,base===labBase&&tmshDraft(text)))return 'REJECTION_RISK';
   // A reserved VLAN name fails while staging. Subsequent steps are skipped.
   if(tx.status==='FAIL'&&tx.forward_status==='FAIL'&&tx.findings.some(f=>{
@@ -524,6 +575,7 @@ export async function tmshForecast(tx,base,text,inspectPrefix){
     tx.staged_count===i&&tx.steps.every((step,j)=>j<i?step.status==='STAGED'&&matches(step,j):j===i||step.status==='SKIPPED');
   }))return 'REJECTION_RISK';
   if(tx.staged_count!==batch.length||!tx.steps.every((s,i)=>s.status==='STAGED'&&matches(s,i)))return 'UNKNOWN';
+  if(base===labBase&&tmshDraft(text)&&crossFamilyPriority(tx,batch))return 'ACCEPTANCE_POSSIBLE';
   if(await restoredEdit(tx,batch,base,text,inspectPrefix))return 'RESTORED_ONLY';
   // Final candidate failures only. A rejected intermediate state does not
   // predict the outcome of a batch that later modifies or removes it.

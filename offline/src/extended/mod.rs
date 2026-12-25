@@ -124,6 +124,7 @@ struct Scan<'a, 'b> {
     self_ips: Map<(std::net::IpAddr, u16),String>,
     parents: Map<String, String>,
     new_attachments: Set<String>,
+    priority_families: Map<String, Set<bool>>,
 }
 struct Item<'a, 'b> {
     key: &'b str,
@@ -288,6 +289,7 @@ pub fn check(
         .flat_map(|(_,v)| pairs(list(v, "policies")).map(|(n,_)| n.word.to_owned()))
         .collect();
     let mut s = Scan {
+        priority_families: Map::new(),
         new_attachments,
         out,
         state,
