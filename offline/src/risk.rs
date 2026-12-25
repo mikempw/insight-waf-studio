@@ -3,7 +3,7 @@
 use super::*;
 use ring::digest::{digest, SHA256};
 
-fn sha(text: &str) -> String {
+pub(super) fn sha(text: &str) -> String {
     digest(&SHA256, text.as_bytes())
         .as_ref()
         .iter()
@@ -230,9 +230,12 @@ pub(super) fn inspect(r: &mut Value, base: &Db, state: &Db) {
     }
     // Configuration acceptance and inverse coverage never certify the data path.
     // Preserve operational holds even after every new object can be removed.
-    if r["mode"] == "merge" && r["target_version"] == "17.5.1.6" && base.len() == 3 {
+    if r["mode"] == "merge" && r["target_version"] == "17.5.1.6" {
         let release = Some([17, 5, 1, 6]);
-        if crate::dns::modeled_lab(state) && state.contains_key("sys provision asm")
+        // Keep the ASM lab hold when SSLO inventory is supplied, even if
+        // it is malformed. A separately provisioned DoS model is distinct.
+        if (crate::dns::modeled_lab(state) || base.contains_key("sys provision sslo"))
+            && base.contains_key("sys provision asm")
             && state.get("security dos profile /Common/qa_dos").is_some_and(|o| {
                 o.source == "candidate" && o.fields.get("<body>").is_some_and(|f| {
                     matches!(f.args.as_slice(), [k,v] if k.word == "description" && v.word == "qa")
@@ -253,6 +256,9 @@ pub(super) fn inspect(r: &mut Value, base: &Db, state: &Db) {
             factor(&mut factors, "URL_CATEGORY_UNTESTED", 80,
                 "Both lab VEs accepted a detached URL category and a same-batch removal in validation only. Verify committed removal, URL database availability and filtering behavior before deployment.");
         }
+    }
+    if r["mode"] == "merge" && r["target_version"] == "17.5.1.6" && base.len() == 3 {
+        let release = Some([17, 5, 1, 6]);
         if let Some((code, reason)) = crate::gateway_recovery::risk(state) {
             factor(&mut factors, code, 80, reason);
         }

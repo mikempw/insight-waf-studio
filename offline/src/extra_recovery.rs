@@ -151,7 +151,7 @@ fn apm_visible(o: &Obj, state: &Db) -> bool {
                     && host.word == "lab.example.invalid")
             })
         })
-        && crate::dns::modeled_lab(state)
+        && (crate::dns::modeled_lab(state) || crate::sslo::detached_lab(state))
         // The APM VE did not expose the ASM namespace. Even an empty
         // neighboring policy has no matching readback on this inventory.
         && !state.values().any(|other| other.kind == "asm policy")
