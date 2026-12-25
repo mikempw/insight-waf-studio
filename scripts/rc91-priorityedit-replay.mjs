@@ -4,10 +4,11 @@ import {createHash} from 'node:crypto';
 import {writeFileSync} from 'node:fs';
 import {editInspector} from './rc91-edit-replay.mjs';
 import {priorityVectors,priorityBaseline} from '../public/rc91-priority-vectors.mjs';
+import {availabilityVectors} from '../public/rc91-availability-vectors.mjs';
 import {labBase,tmshForecast} from '../public/rc91-tmsh.mjs';
 
 const sha=s=>createHash('sha256').update(s).digest('hex');
-export async function priorityPredictions(native=false){
+export async function priorityPredictions(native=false,availability=false){
  const {worker,inspect,target}=editInspector(native),rows=[];
  async function result(base,commands){
   const text=commands.join('\n');
@@ -15,7 +16,7 @@ export async function priorityPredictions(native=false){
   const forecast=await tmshForecast(tx,base,text,inspect);
   return {status:tx.status,forecast,codes:[...new Set(tx.findings.map(f=>f.code))]};
  }
- for(const {id,commands} of priorityVectors()){
+ for(const {id,commands} of availability?availabilityVectors():priorityVectors()){
   const base=priorityBaseline(commands);
   const batch=await result(labBase,commands);
   const edit=commands.length>8?await result(base,commands.slice(8)):null;
@@ -29,8 +30,9 @@ export async function priorityPredictions(native=false){
  return {worker,target,baseline:sha(labBase),rows};
 }
 if(import.meta.main){
- const plan=await priorityPredictions(process.argv.includes('--native'));
- if(process.argv.includes('--freeze'))writeFileSync('test/rc91-priorityedit-plan.json',JSON.stringify(plan,null,2)+'\n',{flag:'wx'});
+ const availability=process.argv.includes('--availability');
+ const plan=await priorityPredictions(process.argv.includes('--native'),availability);
+ if(process.argv.includes('--freeze'))writeFileSync(availability?'test/rc91-availability-plan.json':'test/rc91-priorityedit-plan.json',JSON.stringify(plan,null,2)+'\n',{flag:'wx'});
  for(const {id,batch,edit,inverse} of plan.rows)
   console.log(id,batch.status,batch.forecast,edit?.status??'-',inverse?.status??'-');
 }

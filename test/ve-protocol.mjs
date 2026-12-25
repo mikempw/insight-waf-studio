@@ -24,6 +24,7 @@ const scopes=[
  ['tlsorder-rc91','tlsorder_rc91','Validate and discard fixed TLS profile inheritance and removal sequences on both VEs.','tlsorder91'],
  ['transition-rc91','transition_rc91','Validate and discard fixed LTM queue and last-hop transitions on both VEs.','transition91'],
  ['dnatwords-rc91','dnatwords_rc91','Validate and discard fixed LTM translation syntax controls on both VEs.','dnatwords91'],
+ ['availability-rc91','availability_rc91','Validate and discard fixed LTM node and member availability settings on both VEs.','availability91'],
  ['priorityedit-rc91','priorityedit_rc91','Validate and discard fixed LTM priority service edits on both VEs.','priorityedit91'],
  ['dnat-rc91','dnat_rc91','Validate and discard fixed LTM address and port translation edits on both VEs.','dnat91'],
  ['backlog-rc91','backlog_rc91','Validate and discard fixed LTM pool queue and recovery edits on both VEs.','backlog91'],
@@ -230,6 +231,11 @@ async function probe(){
    if(process.argv.length!==10||account!=='root')throw Error();
    const {dnatwordsTrial}=await import('./rc91-protocol-trial.mjs');
    return dnatwordsTrial(host,pins,process.argv.slice(6,9),process.argv[9],args);
+ }
+ if(operation==='availability91'){
+   if(process.argv.length!==10||account!=='root')throw Error();
+   const {availabilityTrial}=await import('./rc91-protocol-trial.mjs');
+   return availabilityTrial(host,pins,process.argv.slice(6,9),process.argv[9],args);
  }
  if(operation==='priorityedit91'){
    if(process.argv.length!==10||account!=='root')throw Error();
