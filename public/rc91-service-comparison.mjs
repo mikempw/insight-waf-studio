@@ -46,6 +46,55 @@ function minimalComparison(text){
  const at=text.includes(' /Common/tcp { }')?' /Common/tcp { }':' profiles {';
  return ['Restore the HTTP profile without changing TLS.',text.replace(at,at+' /Common/http { }')];
 }
+// The same rejected TLS declaration can be the extra object in a pair
+// or a requested member of a triple. Keep both intentions separate.
+const noComparisons=Object.freeze([]);
+let families;
+async function familyIndex(){
+ const [{pairs},{buildPair},{buildTriple,tripleOptions}]=await Promise.all([
+  import('./rc91-pair-templates.mjs'),import('./rc91-pair-builder.mjs'),import('./rc91-triple-builder.mjs')
+ ]);
+ const index=new Map();
+ function include({proposal,correction}){
+  if(!index.has(proposal))index.set(proposal,[]);
+  index.get(proposal).push(correction);
+ }
+ for(const [key] of pairs){
+  const [first,second]=key.split('+');
+  include(buildPair({first,second,variant:'controls'}));
+ }
+ for(const {index} of tripleOptions())include(buildTriple({index,variant:'control'}));
+ return index;
+}
+
+export async function familyComparisons(base,proposal,profile){
+ try{
+  if(!profiles.includes(profile)||base!==modeledBaseline(profile)||
+     typeof proposal!=='string'||proposal.length>512||!proposal.endsWith('\n'))return noComparisons;
+  families??=familyIndex();
+  const matches=(await families).get(proposal);
+  if(!matches)return noComparisons;
+  if(matches.length!==1&&(matches.length!==2||matches[0].kind!=='remove'||matches[1].kind!=='repair'||
+    matches[0].before!==matches[1].before||!matches[1].before.startsWith('ltm profile client-ssl ')))return noComparisons;
+  const original=await digest(proposal),rows=[];
+  for(const {proposal:text,kind,guidance} of matches){
+   const sha256=await digest(text);
+   let strict;
+   for(const modules of profiles){
+    const scope={modules,version:'17.5.1.6',build:'0.0.25',baselineSha256:await digest(modeledBaseline(modules))};
+    const source=matrixLookup({...scope,proposalSha256:original});
+    const result=matrixLookup({...scope,proposalSha256:sha256});
+    if(![source,result].every(r=>r?.exact&&!r.conflict&&!r.template&&!r.eligible)||
+       !['SYNTAX_REJECTED','MCPD_REJECTED'].includes(source.native)||source.strict!=='FAIL'||source.rollback||
+       result.native!=='ACCEPTED'||!['PASS','REVIEW'].includes(result.strict))return noComparisons;
+    if(modules===profile)strict=result.strict;
+   }
+   rows.push(Object.freeze({text,sha256,advice:guidance,kind,strict,family:true,
+    eligible:false,deploymentEnabled:false,rollbackVerified:false,nativeVerified:false}));
+  }
+  return Object.freeze(rows);
+ }catch{return noComparisons}
+}
 export function serviceComparison(base,proposal,profile){
  return compare(base,proposal,profile,false);
 }
@@ -89,7 +138,11 @@ export async function transportReviewComparison(base,proposal,profile){
      base!==modeledBaseline(profile))return null;
   const {transportReviewPair}=await import('./rc91-transport-review.mjs');
   const pair=transportReviewPair(proposal);
-  if(!pair)return null;
+  if(!pair){
+   if(capacity)return null;
+   const choices=await familyComparisons(base,proposal,profile);
+   return choices.length===1?choices[0]:null;
+  }
   const [advice,text]=pair;
   // The exact pairs have a traffic block even with a removable graph.
   // Keep the SNI and full-proxy alternatives separate from any new pairs.
@@ -244,7 +297,11 @@ async function compare(base,proposal,profile,capacity){
   const renamed=!pair&&/^ltm monitor https \/Common\/(?:vx|shopwest)_health \{ defaults-from \/Common\/https interval 5 timeout 5 \}$/m.test(proposal);
   if(renamed)pair=['Keep the five-second interval and compare a 16-second timeout. Check the expected time to detect a failed member.',
    proposal.replace('interval 5 timeout 5 }','interval 5 timeout 16 }')];
-  if(!pair)return null;
+  if(!pair){
+   if(capacity)return null;
+   const choices=await familyComparisons(base,proposal,profile);
+   return choices.length===1?choices[0]:null;
+  }
   const [advice,text]=pair;
   const [original,sha256]=await Promise.all([digest(proposal),digest(text)]);
   let strict;

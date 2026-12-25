@@ -338,10 +338,10 @@ export function verification({$,work,api,secured,host,download}){
   }
   // Compare the lab alternative in a separate worker. Preserve the draft,
   // original results and all download and deployment gates.
-  function showAlternative(correction){
+  function showAlternative(correction,label='Compare a lab alternative'){
     const box=document.createElement('details'),summary=document.createElement('summary');
     const code=document.createElement('pre'),action=document.createElement('button'),result=document.createElement('p');
-    summary.textContent='Compare a lab alternative';
+    summary.textContent=label;
     code.textContent=correction.text;
     action.type='button';action.textContent='Check alternative offline';
     result.textContent='This example can change the intended behavior. Your proposal stays in the editor.';
@@ -787,9 +787,19 @@ export function verification({$,work,api,secured,host,download}){
         item(review.title,review.action);
         if(review.correction)showAlternative(review.correction);
       }
+      if(r.recordedMerge.familyAlternatives){
+        item('Two lab examples match this draft','Decide whether the client TLS profile belongs in the change. Each proposal below was accepted by both lab VEs for configuration validation only. Your draft stays blocked.');
+        for(const alternative of r.recordedMerge.familyAlternatives){
+          const remove=alternative.kind==='remove';
+          item(remove?'Omit the extra profile':'Retain the TLS profile',alternative.advice);
+          showAlternative(alternative,remove?'Compare without the extra TLS profile':'Compare with the TLS profile retained');
+        }
+      }
       if(r.recordedMerge.serviceAlternative){
         const alternative=r.recordedMerge.serviceAlternative;
-        item(alternative.logout?'Logout group comparison':alternative.clientSsl?'Client SSL inheritance comparison':
+        item(alternative.family&&alternative.kind==='example'?'Different configuration example':
+          alternative.family&&alternative.kind==='remove'?'Remove the extra declaration':
+          alternative.logout?'Logout group comparison':alternative.clientSsl?'Client SSL inheritance comparison':
           alternative.trafficReview?'Traffic comparison':r.recordedMerge.timingWarning?'Monitor timing comparison':
           r.recordedMerge.record.native==='ACCEPTED'?'Capacity comparison':'Service correction',alternative.advice+' Both lab VEs accepted the alternative for configuration validation only.');
         showAlternative(alternative);
@@ -993,9 +1003,13 @@ export function verification({$,work,api,secured,host,download}){
              evidence?.match&&['MCPD_REJECTED','SYNTAX_REJECTED','INPUT_REJECTED'].includes(evidence.record.native))&&
              !evidence.comparison?.review?.correction&&!evidence.serviceAlternative){
             try{
-              const {serviceComparison,capacityComparison,transportReviewComparison,dnatComparison}=await import('./rc91-service-comparison.mjs');
+              const {serviceComparison,familyComparisons,capacityComparison,transportReviewComparison,dnatComparison}=await import('./rc91-service-comparison.mjs');
               const alternative=await (retainedPort?dnatComparison:trafficReview?transportReviewComparison:capacity?capacityComparison:serviceComparison)(baseline,proposal,labProfile);
               if(alternative)evidence.serviceAlternative=alternative;
+              else if(evidence.match&&evidence.comparison.reason==='RECORDED_REJECTION'){
+                const choices=await familyComparisons(baseline,proposal,labProfile);
+                if(choices.length===2)evidence.familyAlternatives=choices;
+              }
             }catch{/* A missing comparison cannot change the original decision. */}
           }
           if(evidence?.match&&evidence.blocked&&evidence.comparison.reason==='STRICT_REVIEW'&&
