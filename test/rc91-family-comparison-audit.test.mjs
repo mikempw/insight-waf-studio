@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {familyComparisonAudit} from '../scripts/rc91-family-comparison-audit.mjs';
+import {verifyProvisioningDelta} from '../scripts/rc91-asm-provisioning-audit.mjs';
 
 test('every refused family control has its exact recorded counterpart on both profiles',async()=>{
  const {csv,summary}=await familyComparisonAudit();
@@ -8,11 +9,13 @@ test('every refused family control has its exact recorded counterpart on both pr
   proposals:966,
   collisions:[['controls#20','cover2#91'],['controls#22','cover2#131'],['controls#76','cover4#251']],
   diagnosticDifferences:80,observations:1938,
-  profiles:{PASS:313,REVIEW:1625},risks:{BLOCK:1762,READY_FOR_REVIEW:176},
+  profiles:{PASS:313,REVIEW:1625},risks:{BLOCK:1783,READY_FOR_REVIEW:155},
   kinds:{repair:756,example:1070,remove:112},steps:939,
-  digest:'3a970d1c2df2430fdd2c8c543c54c0d2120cc6cb6c040a6964eef87749dd5b40',
+  digest:'38052e1572984a4ececa4020d34e8525a7dea76d574eca6fe0817c8191116f0a',
   committedRecovery:false,deploymentEnabled:false
  });
+ assert.deepEqual(await verifyProvisioningDelta(csv,'3a970d1c2df2430fdd2c8c543c54c0d2120cc6cb6c040a6964eef87749dd5b40'),
+  {READY_FOR_REVIEW:21});
  const [header,...lines]=csv.trimEnd().split('\n');
  assert.equal(header.split(',').length,20);
  assert.equal(lines.length,1938);

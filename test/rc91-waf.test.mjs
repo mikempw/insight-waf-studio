@@ -214,7 +214,23 @@ async function synthetic(profile,change,risk=null){
  }else{
   assert.equal(bound.source,'RUST_MODEL');
   assert.equal(bound.prediction,model.result.prediction);
-  assert.equal(bound.blocked,tx.status!=='PASS'||!!risk);
+  const needsAsm=profile==='apm,ltm'&&tx.status==='PASS';
+  assert.equal(bound.blocked,tx.status!=='PASS'||!!risk||needsAsm);
+  assert.equal(tx.change_report.factors.some(f=>f.code==='ASM_PROVISIONING'),needsAsm);
+  if(needsAsm){
+   // A successful inverse verifies only the model. A renamed policy still
+   // needs a readable ASM namespace on the target, with either inverse.
+   const undo=tx.generated_rollback.script;
+   const replay=await strict({base,change,target:target+'\n'+undo,mode:9,strict:true,network:''});
+   assert.equal(replay.manual_rollback.matches_baseline,true);
+   for(const run of [tx,replay]){
+    assert.equal(run.status,'PASS');
+    assert.equal(run.rollback_gate.verified,true);
+    assert.equal(run.change_report.decision,'BLOCK');
+    assert.deepEqual(run.change_report.factors.filter(f=>f.points>=80).map(f=>[f.code,f.points]),
+     [['ASM_PROVISIONING',80]]);
+   }
+  }
   if(risk){
    assert.equal(tx.change_report.decision,'BLOCK');
    if(profile==='asm,ltm'){

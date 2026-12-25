@@ -153,6 +153,12 @@ export async function auditMethods(native=false){
     const risk=module.endsWith('-lower')?'POLICY_METHOD_CASE':
      module.endsWith('-first')?'POLICY_SHADOW':module.includes('-disable-')?'ASM_DISABLED':null;
     const verified=status==='ACCEPTED'&&(!risk||part==='methods'||modules==='asm,ltm');
+    const missingAsm=verified&&modules==='apm,ltm'&&/^asm policy /m.test(text);
+    if(missingAsm){
+     assert.equal(ref.blocked,true,module);
+     assert.equal(tx.change_report.decision,'BLOCK',module);
+     assert.ok(tx.change_report.factors.some(f=>f.code==='ASM_PROVISIONING'&&f.points===80),module);
+    }
     if(risk&&verified){
      assert.ok(ref.blocked,module);
      assert.equal(tx.change_report.decision,'BLOCK',module);
@@ -179,7 +185,8 @@ export async function auditMethods(native=false){
     const restored=await inspect(base,text,undo);
     assert.equal(restored.manual_rollback.matches_baseline,true,module);
     assert.equal(restored.rollback_gate.verified,verified,module);
-    if(risk)assert.equal(restored.change_report.decision,'BLOCK',module);
+    if(risk||missingAsm)assert.equal(restored.change_report.decision,'BLOCK',module);
+    if(missingAsm)assert.ok(restored.change_report.factors.some(f=>f.code==='ASM_PROVISIONING'&&f.points===80),module);
     if(verified)result.verified++;
     else result.structural++;
     for(const [i,line] of lines.entries()){

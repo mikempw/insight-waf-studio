@@ -98,6 +98,25 @@ export function sharedGuidance(tx,evidence,profile){
   }
   return [...rows.values()];
 }
+// A valid merge and its offline inverse do not establish ASM availability.
+// Keep the separate namespace observation limited to its recorded lab scope.
+function asmProvisioning(tx,evidence,profile){
+  const report=tx?.change_report;
+  if(tx?.mode!=='merge'||tx.strict!==true||tx.native_verified!==false||tx.target_version!=='17.5.1.6'||
+     tx.forward_status!=='PASS'||report?.decision!=='BLOCK'||
+     !report.factors?.some(f=>f.code==='ASM_PROVISIONING'&&f.points===80)||
+     !tx.changes?.some(c=>c.object.startsWith('asm policy ')))return '';
+  const {record,comparison}=evidence||{};
+  const exact=profile==='apm,ltm'&&record?.modules===profile&&record.version===tx.target_version&&
+    record.build==='0.0.25'&&record.exact===true&&!record.template&&!record.conflict&&
+    record.native==='ACCEPTED'&&record.strict==='PASS'&&record.rollback===true&&record.eligible===false&&
+    evidence.match===true&&evidence.blocked===true&&comparison?.source==='RECORDED_VE'&&
+    comparison.decision==='ACCEPTED'&&comparison.reason==='RISK_BLOCK'&&comparison.match===true&&
+    tx.status==='PASS'&&tx.rollback_gate?.verified===true&&record.proposalSha256&&record.baselineSha256&&
+    report.sha256?.proposal===record.proposalSha256&&report.sha256.baseline===record.baselineSha256;
+  const probe=exact?'The APM + LTM lab VE accepted this merge for validation. A separate TMSH list check for ASM policies on TMOS 17.5.1.6 build 0.0.25 reported an '+listResult[sharedNamespaces.get('asm policy')[1]]+'. ':'';
+  return probe+'Confirm ASM provisioning on the intended target. Read back the policy and test WAF enforcement on a matching sandbox before deployment. Modeled removal alone cannot establish policy availability.';
+}
 // Explain one local merge using its parsed action. Missing stanzas, opaque
 // bodies and an unchanged setting need different recovery instructions.
 export function settingGuidance(tx){
@@ -446,9 +465,12 @@ export function verification({$,work,api,secured,host,download}){
           lab.comparison.strict!==correction.strict)throw Error();
         const restored=await boundMergeRecovery(tx,baseline,correction.text);
         if(!current())throw Error();
+        const holds=tx.change_report?.factors?.filter(f=>f.points>=80).map(f=>f.reason).join(' ');
+        const provisioning=asmProvisioning(tx,lab,profile);
         result.textContent='Alternative only · '+lab.message+' '+
           (restored?'The inverse restored the modeled baseline.':'Rollback still needs verification.')+
-          (restored&&tx.change_report?.decision==='BLOCK'?' Deployment remains blocked. '+(tx.change_report.factors.find(f=>f.points>=80)?.reason??'Check service behavior before rollout.'):'')+
+          (restored&&tx.change_report?.decision==='BLOCK'?' Deployment remains blocked. '+(holds||'Check service behavior before rollout.'):'')+
+          (provisioning?' '+provisioning:'')+
           ' The original proposal is unchanged.';
       }catch{
         result.textContent='Unable to confirm this example. Keep the original proposal blocked.';
@@ -919,6 +941,8 @@ export function verification({$,work,api,secured,host,download}){
       if(!diagram&&!review&&r.recordedMerge.record?.codes.includes('01020036'))
         item('Missing dependency','Verify the parent profile exists in the selected partition. For the lab example, generate the LTM DNS profile with /Common/dns as its parent.');
     }
+    const provisioning=asmProvisioning(tx,r.recordedMerge,draft.profile);
+    if(provisioning)item('Check ASM provisioning',provisioning);
     if(diagram)$('vItems').append(diagram.panel);
     if(tx){
       item('Dry run scope',(merge?'Configuration merge':'TMSH transaction')+' · '+(tx.target_version||tx.version||'Version unknown')+' · '+(snapshot?'Inspected VE baseline':'Local baseline')+'. Device deployment disabled.');

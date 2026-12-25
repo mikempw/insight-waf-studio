@@ -101,7 +101,13 @@ test('all 18 paired remedies bind to two profiles, preserve the original holds a
    assert.equal(alt.proposalSha256,remedies.links[sha256]);
    assert.equal(hash(alt.change),remedies.links[sha256]);
    assert.equal(alt.base,modeledBaseline(alt.modules));
-   assert.equal(alt.modules,text.startsWith('ltm lsn-pool ')?'cgnat,'+modules:modules);
+   const needsAsm=modules==='apm,ltm'&&/^asm policy /m.test(alt.change);
+   assert.equal(alt.modules,needsAsm?'asm,ltm':text.startsWith('ltm lsn-pool ')?'cgnat,'+modules:modules);
+   if(needsAsm){
+    assert.match(proof.message,/separate rollback uses the ASM/);
+    assert.notEqual(alt.base,original.base);
+    assert.ok(calls.filter(c=>c.data.change===alt.change).every(c=>c.data.base===alt.base));
+   }
    assert.equal(alt.negativeControlRejected,true);
    assert.equal(alt.strict,true);
    const listener=part==='transport'&&[73,74,91].includes(index);

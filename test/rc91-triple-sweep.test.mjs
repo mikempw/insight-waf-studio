@@ -102,9 +102,9 @@ test('both strict and prediction workers preserve blocks in the complete synthet
  const totals={references:816,adverse:1531,rejectionRisk:1515,strictFail:1515,duplicateBlocked:16};
  assert.deepEqual(result.profiles,[
   {...totals,modules:'asm,ltm',advisory:696,strictPass:120,passWithRiskBlock:36},
-  {...totals,modules:'apm,ltm',advisory:711,strictPass:105,passWithRiskBlock:70}
+  {...totals,modules:'apm,ltm',advisory:711,strictPass:105,passWithRiskBlock:85}
  ]);
- assert.equal(result.digest,'5f09c20be32d251f46fb2a9cc85bbc0d9879885eb252fdbeaa4164738312f136');
+ assert.equal(result.digest,'c7e8dd2a0d7a3f078ea51bb7e3045e55758da51b8572dd383bfc28ba16d2e360');
  assert.doesNotMatch(JSON.stringify(result),/\/Common\/|192\.0\.2\.|198\.51\.100\./);
  await assert.rejects(sweepCases([]));
  await assert.rejects(tripleSweep('custom'));

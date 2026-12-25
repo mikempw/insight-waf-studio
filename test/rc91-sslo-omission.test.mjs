@@ -85,6 +85,11 @@ test('residual coverage depends on the original profile and presence of nominal 
       assert.equal(row.risk,'BLOCK');
       assert.ok(row.reasons.includes('NO_BACKEND'));
       assert.ok(row.reasons.includes('UNTESTED'));
+     }else if(!asm&&component==='ASM'){
+      // Removing SSLO from the draft or provisioning it separately does
+      // not make ASM policy readback available on the APM + LTM profile.
+      assert.equal(row.risk,'BLOCK');
+      assert.deepEqual(row.reasons,['ASM_PROVISIONING']);
      }else if(apmFilter||(!asm&&component===category)){
       assert.equal(row,withoutSslo);
       assert.equal(row.risk,'BLOCK');
@@ -137,10 +142,10 @@ test('only five APM components gain a modeled inverse, independently of the SSLO
 
 test('residual inverses are tested separately and cannot restore original provisioning',()=>{
  assert.equal(summary.incompleteOriginals,34);
- assert.deepEqual(summary.withoutSslo,{residuals:34,strictPass:20,riskBlockedPass:4,
-  readyForReview:16,structuralOnly:14,omittedCommands:36,wrongTargets:34});
- assert.deepEqual(summary.nominal,{residuals:34,strictPass:12,riskBlockedPass:2,
-  readyForReview:10,structuralOnly:22,omittedCommands:36,wrongTargets:34});
+ assert.deepEqual(summary.withoutSslo,{residuals:34,strictPass:20,riskBlockedPass:5,
+  readyForReview:15,structuralOnly:14,omittedCommands:36,wrongTargets:34});
+ assert.deepEqual(summary.nominal,{residuals:34,strictPass:12,riskBlockedPass:3,
+  readyForReview:9,structuralOnly:22,omittedCommands:36,wrongTargets:34});
  for(const c of paired){
   assert.equal(c.originalInverseRejected,true);
   assert.equal(c.nominal.inverseSha256,c.withoutSslo.inverseSha256);

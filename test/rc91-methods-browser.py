@@ -120,10 +120,16 @@ def exercise(browser, origin, width):
         if verdicts[name] == 'ACCEPTED':
             needs_asm = family in ('waf', 'secure') and width == 320
             expect(at('#vTx')).to_have_text('REVIEW' if held and needs_asm else 'PASS')
-            if held:
+            if held or needs_asm:
                 expect(at('#vSaveUndo')).to_be_disabled()
+                expect(at('#vDownloadConf')).to_be_disabled()
                 expect(at('#vState')).to_have_text('Change blocked')
-                if not needs_asm:
+                if needs_asm and not held:
+                    expect(at('#vBack')).to_have_text('Verified')
+                    expect(at('#vRisk')).to_have_text('BLOCK')
+                    expect(items).to_contain_text('ASM_PROVISIONING')
+                    expect(items).to_contain_text('A separate TMSH list check for ASM policies')
+                elif not needs_asm:
                     expect(at('#vReverse')).to_contain_text('restored the modeled configuration')
                     expect(items).to_contain_text('POLICY_METHOD_CASE' if name.endswith('-lower') else
                                                   'POLICY_SHADOW' if name.endswith('-first') else 'ASM_DISABLED')

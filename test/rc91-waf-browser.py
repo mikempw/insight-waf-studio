@@ -1,5 +1,7 @@
 """Check ASM policy selection and candidate pools without issuing traffic."""
 from http.server import ThreadingHTTPServer
+from hashlib import sha256
+import json
 import os
 from pathlib import Path
 from runpy import run_path
@@ -48,6 +50,7 @@ def exercise(browser, origin, width):
     uri, hostname = at('#vFlowUri'), at('#vFlowHostname')
     builder, group, choice = at('#vWafBuilder'), at('#vWafGroup'), at('#vWafCase')
     generate, preview = at('#vWafGenerate'), at('#vWafPreview')
+    profile = 'apm,ltm' if width == 320 else 'asm,ltm'
 
     def open_trace(port='80', example=True):
         expect(at('#vReview')).to_be_visible()
@@ -74,6 +77,23 @@ def exercise(browser, origin, width):
 
     def snapshot():
         return editor.input_value(), at('#vSaveUndo').is_disabled(), [at(k).text_content() for k in ('#vState', '#vTx', '#vBack', '#vRisk')]
+
+    def check_recovery():
+        expect(at('#vTx')).to_have_text('PASS')
+        expect(at('#vBack')).to_have_text('Verified')
+        expect(at('#vItems')).to_contain_text('Accepted by the lab VE')
+        expect(at('#vSend')).to_be_disabled()
+        if profile == 'apm,ltm':
+            expect(at('#vState')).to_have_text('Change blocked')
+            expect(at('#vRisk')).to_have_text('BLOCK')
+            expect(at('#vItems')).to_contain_text('ASM_PROVISIONING')
+            expect(at('#vItems')).to_contain_text('A separate TMSH list check for ASM policies')
+            expect(at('#vSaveUndo')).to_be_disabled()
+            expect(at('#vDownloadConf')).to_be_disabled()
+        else:
+            expect(at('#vItems')).not_to_contain_text('ASM_PROVISIONING')
+            expect(at('#vSaveUndo')).to_be_enabled()
+            expect(at('#vDownloadConf')).to_be_enabled()
 
     def trace(label, pool=None, imported=False, detached=False):
         expect(at('#vFlowResult')).to_be_empty()
@@ -103,9 +123,14 @@ def exercise(browser, origin, width):
     at('#vFormat').select_option('merge')
     at('#vWafBuilder > summary').click()
     expect(choice).to_have_value('combined-default-enable')
-    at('#vWafProfile').select_option('apm,ltm' if width == 320 else 'asm,ltm')
-    if width == 320:
-        expect(builder).to_contain_text('Check provisioning')
+    at('#vWafProfile').select_option('apm,ltm')
+    expect(builder).to_contain_text('APM + LTM omits ASM')
+    expect(builder).to_contain_text('deployment stays blocked')
+    apm_preview = preview.text_content()
+    at('#vWafProfile').select_option('asm,ltm')
+    expect(builder).not_to_contain_text('APM + LTM omits ASM')
+    assert preview.text_content() == apm_preview
+    at('#vWafProfile').select_option(profile)
     builder.get_by_text('Preview policies, pools and virtual server', exact=True).click()
     # Read every fixed preview from the rendered selector, independently of receipts.
     expected = page.evaluate("""async () => {
@@ -136,8 +161,7 @@ def exercise(browser, origin, width):
     generate.click()
     open_trace()
     expect(editor).to_have_value(initial)
-    expect(at('#vTx')).to_have_text('PASS')
-    expect(at('#vItems')).to_contain_text('Accepted by the lab VE')
+    check_recovery()
     trace('WAF policy selected', 'shop')
     expect(waf).to_contain_text('LTM policy · /Common/waf91_front · rule protect')
     expect(waf).to_contain_text('ASM policy · /Common/waf91_guard')
@@ -150,6 +174,23 @@ def exercise(browser, origin, width):
     expect(waf).to_contain_text('rule other')
     at('#vSave').click()
     assert page.evaluate('marker=>downloads.length===1 && !downloads[0].body.includes(marker)', MARKER)
+    exported = page.evaluate('downloads[0]')
+    assert exported['name'] == 'change-review.json'
+    review = json.loads(exported['body'])
+    tx, evidence = review['tx'], review['recordedMerge']
+    report, comparison = tx['change_report'], evidence['comparison']
+    assert review['sendable'] is False and review['device'] is None
+    assert tx['native_verified'] is False and tx['status'] == 'PASS'
+    assert tx['rollback_gate']['verified'] and tx['generated_rollback']['matches_baseline']
+    assert evidence['match'] and not evidence['eligible'] and evidence['record']['modules'] == profile
+    assert evidence['record']['proposalSha256'] == report['sha256']['proposal'] == sha256(initial.encode()).hexdigest()
+    assert evidence['record']['baselineSha256'] == report['sha256']['baseline']
+    assert comparison['decision'] == 'ACCEPTED' and comparison['rollbackVerified']
+    assert comparison['risk'] == report['decision']
+    assert evidence['blocked'] == comparison['blocked'] == (profile == 'apm,ltm')
+    assert comparison['reason'] == ('RISK_BLOCK' if profile == 'apm,ltm' else 'RECORDED_ACCEPTANCE')
+    holds = [(f['code'], f['points']) for f in report['factors'] if f['points'] >= 80]
+    assert holds == ([('ASM_PROVISIONING', 80)] if profile == 'apm,ltm' else [])
     config.click()
     choice.select_option('combined-except-shop')
     replace_draft(page, generate, False)
@@ -171,6 +212,10 @@ def exercise(browser, origin, width):
     expect(at('#vItems details pre')).to_have_text(initial)
     at('#vItems').get_by_role('button', name='Check alternative offline').click()
     expect(at('#vItems')).to_contain_text('The original proposal is unchanged.')
+    if profile == 'apm,ltm':
+        alternative = at('#vItems details').filter(has_text='Compare a lab alternative')
+        expect(alternative).to_contain_text('Deployment remains blocked')
+        expect(alternative).to_contain_text('Confirm ASM provisioning')
     expect(editor).to_have_value(rejected)
     expect(at('#vState')).to_have_text('Change blocked')
     expect(at('#vSaveUndo')).to_be_disabled()
@@ -190,9 +235,7 @@ def exercise(browser, origin, width):
     expect(waf).to_contain_text('Configured blocking mode · disabled')
     for selected in ('combined-guard-gap', 'combined-guard-pool-and-waf', 'combined-guard-by-host'):
         load(selected)
-        expect(at('#vTx')).to_have_text('PASS')
-        expect(at('#vItems')).to_contain_text('Accepted by the lab VE')
-        expect(at('#vSaveUndo')).to_be_enabled()
+        check_recovery()
         trace('WAF policy selected', 'shop')
     load('combined-guard-https')
     expect(at('#vItems')).to_contain_text('Accepted by the lab VE')
