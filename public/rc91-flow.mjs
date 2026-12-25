@@ -514,21 +514,22 @@ function hasSnat(trace){
 }
 // A configured next hop does not prove that a packet would reach the server.
 // Keep the export, SNAT settings and any hypothetical member path separate.
-function memberRoutes(trace){
+function memberRoutes(trace,request){
  const {status,snat,reason,members}=trace.egress;
  const labels={GATEWAY:'Static route',CONNECTED:'Directly connected',NO_EXPORTED_ROUTE:'No matching route in export',
   UNSUPPORTED:'Unsupported route information',MISSING_NEXT_HOP:'Next hop unresolved',AMBIGUOUS:'Multiple possible paths',
   VLAN_MISSING:'VLAN missing',INGRESS_VLAN:'Path uses ingress VLAN'};
  const translations={AUTOMAP:'Automap',NONE:'No listener translation',POOL:'SNAT pool',UNRESOLVED:'Translation unresolved'};
  const path=s=>typeof s==='string'&&s.length<=512&&/^\/[\w./:-]+$/.test(s);
- const ip=s=>typeof s==='string'&&/^\d+(?:\.\d+){3}$/.test(s)&&translationLiteral(s);
+ const v6=request?.destination?.includes(':');
+ const ip=s=>typeof s==='string'&&(v6?/^[23][\da-f]{3}:[\da-f:]+$/i:/^\d+(?:\.\d+){3}$/).test(s)&&translationLiteral(s);
  const box=el('details');box.className='flowEgress';box.open=true;
  box.append(el('summary','Routes to pool members'));
  const unavailable=()=>{
   box.append(el('p','Route comparison unavailable. Check the export and repeat the trace.'));
   return box;
  };
- if(trace.egress.native_verified!==false||trace.egress.traffic_verified!==false||
+ if(!ip(request?.destination)||trace.egress.native_verified!==false||trace.egress.traffic_verified!==false||
     trace.egress.reachability_verified!==false||typeof reason!=='string'||
     typeof snat!=='string'||!Object.hasOwn(translations,snat)||
     snat!=='UNRESOLVED'&&trace.snat?.type!==({AUTOMAP:'automap',POOL:'snat',NONE:'none'})[snat]||
@@ -543,7 +544,7 @@ function memberRoutes(trace){
   if(!m||typeof m.status!=='string'||!Object.hasOwn(labels,m.status)||typeof m.reason!=='string'||
      m.member!==configured.member||m.address!==configured.address||!ip(m.address)||
      ![m.route,m.vlan,m.self_ip].every(s=>s===null||path(s))||m.gateway!==null&&!ip(m.gateway)||
-     m.prefix!==null&&(!Number.isInteger(m.prefix)||m.prefix<0||m.prefix>32))return unavailable();
+     m.prefix!==null&&(!Number.isInteger(m.prefix)||m.prefix<0||m.prefix>(v6?128:32)))return unavailable();
   if(m.status==='GATEWAY'||m.status==='CONNECTED'){
    if(!m.vlan||!m.self_ip||m.prefix===null||
       (m.status==='GATEWAY'?(!m.route||!m.gateway):(m.route!==null||m.gateway!==null)))return unavailable();
@@ -735,7 +736,7 @@ function path(id,title,trace,comparePersistence=false,expandSnat=false,expandHea
  if(trace.waf)box.append(wafSelection(trace.waf));
  if(comparePersistence&&virtual&&servicePaths.has(outcome))box.append(persistenceSelection(trace));
  if(hasSnat(trace))box.append(snatSelection(trace,expandSnat));
- if(trace.egress)box.append(memberRoutes(trace));
+ if(trace.egress)box.append(memberRoutes(trace,request));
  if(pool&&!trace.irule)box.append(el('p',(outcome==='UNRESOLVED_POOL'?'Missing pool':'Pool')+' · '+pool));
  if(Number.isSafeInteger(trace.member_count))poolMembers(box,trace);
  if(trace.health)box.append(healthSelection(trace,expandHealth));
@@ -803,7 +804,7 @@ export async function mountFlow(panel,{draft,original,current,inspectFlow,record
    if(draft.snatSample){
     sample=draft.snatSample;
     snatExample=true;
-   }else if(draft.proposal.includes('ltm virtual /Common/gw91_vip ')){
+   }else if(/ltm virtual \/Common\/(?:gw91|vsix91)_vip /.test(draft.proposal)){
     const {gatewayForInputs}=await import('./rc91-gateways-builder.mjs');
     gateway=gatewayForInputs(draft.baseline,draft.proposal,draft.profile);
     sample=gateway?.request;

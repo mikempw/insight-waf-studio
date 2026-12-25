@@ -671,7 +671,7 @@ export function verification({$,work,api,secured,host,download}){
           evidence=await recordedMerge(baseline,proposal,labProfile,'17.5.1.6',tx);
           const access=proposal.includes('ltm virtual /Common/path91_vip ');
           const iroute=proposal.includes('ltm virtual /Common/ir91_vip ');
-          const gateway=proposal.includes('ltm virtual /Common/gw91_vip ');
+          const gateway=/ltm virtual \/Common\/(?:gw91|vsix91)_vip /.test(proposal);
           const dnswaf=proposal.includes('ltm virtual /Common/waf91_vip ')&&proposal.includes('gtm wideip a ');
           const edge=proposal.includes('ltm virtual /Common/edge91_vip ')||proposal.includes('ltm virtual /Common/orders91_vip ');
           const health=proposal.includes('ltm pool /Common/health91_pool ');

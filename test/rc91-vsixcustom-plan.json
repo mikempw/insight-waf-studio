@@ -1,0 +1,26 @@
+{
+  "strict": "8d60457521a48aecef93b0fd8b87252f74ae7a1778cd11432b14ed4b46b528b1",
+  "worker": "558602f2001bd2d4eeb41e2675f49d5c0a02729a9de5a85ea37c6e24280f70b8",
+  "profiles": [
+    "asm,ltm",
+    "apm,ltm"
+  ],
+  "results": [
+    {
+      "part": "vsixcustom",
+      "inputs": "ffd4de414924e1a7f29b9fcf4fac7b8b4855d8071f5520233e05a090d4135150",
+      "rows": [
+        {
+          "strict": "PPPPRRPPPPPPPRPRRRRRRRRFFRPPPPRRPPPPPPPRPRRRRRRRRFFR",
+          "forecast": "AAAAARAAAAAAARARRRRRRRRRRRAAAAARAAAAAAARARRRRRRRRRRR",
+          "digest": "66d1861c20dbfdcc8270e48e379146fb1809d8eddcfb0951afa5296dbb567e92"
+        },
+        {
+          "strict": "PPPPRRPPPPPPPRPRRRRRRRRFFRPPPPRRPPPPPPPRPRRRRRRRRFFR",
+          "forecast": "AAAAARAAAAAAARARRRRRRRRRRRAAAAARAAAAAAARARRRRRRRRRRR",
+          "digest": "66d1861c20dbfdcc8270e48e379146fb1809d8eddcfb0951afa5296dbb567e92"
+        }
+      ]
+    }
+  ]
+}

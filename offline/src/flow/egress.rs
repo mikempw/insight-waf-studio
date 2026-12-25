@@ -1,30 +1,23 @@
 //! Configured member paths only. No ARP, packets, dynamic routes,
 //! floating address ownership or source-translation choice is inferred.
 use super::*;
-use crate::extended::routes::{cidr, host, ipv4};
-use std::net::Ipv4Addr;
+use crate::extended::routes::{address, cidr, supported, Prefix};
+use std::net::IpAddr;
 
 const LIMIT: usize = 512;
-const UNSUPPORTED:&str="Check the export for unsupported routes, self IPs, route domains or unresolved member addresses. Only simple IPv4 paths are compared.";
+const UNSUPPORTED:&str="Check the export for unsupported routes, self IPs, route domains or unresolved member addresses. Only simple IPv4 or global IPv6 paths in the listener address family are compared.";
 const HOP:&str="Use a distinct gateway on a directly connected subnet. Check its mask and that the next hop is a usable host.";
 const AMBIGUOUS:&str="Resolve duplicate or overlapping paths, self IPs or VLAN tags before relying on this association.";
 
 struct Path<'a> {
     object: &'a str,
-    ip: u32,
-    mask: u32,
+    net: Prefix,
     via: Via<'a>,
 }
 enum Via<'a> {
     SelfIp(&'a str),
-    Gateway(u32),
+    Gateway(IpAddr),
 }
-impl Path<'_> {
-    fn matches(&self, ip: u32) -> bool {
-        self.ip & self.mask == ip & self.mask
-    }
-}
-
 #[derive(Default)]
 struct Inventory<'a> {
     paths: Vec<Path<'a>>,
@@ -46,7 +39,7 @@ fn inspect<'a>(db: &'a Db) -> Option<Inventory<'a>> {
         if o.repeated || !checks::absolute(&o.name) || !o.name.starts_with("/Common/") {
             return None;
         }
-        let (ip, mask, via) = match o.kind.as_str() {
+        let (prefix, via) = match o.kind.as_str() {
             "net vlan" => {
                 if o.fields
                     .keys()
@@ -69,11 +62,13 @@ fn inspect<'a>(db: &'a Db) -> Option<Inventory<'a>> {
                 continue;
             }
             "net route" => {
-                let (network, m) = cidr(val(o, "network")?)?;
-                if o.fields.len() != 2 || network & m != network {
+                let network = cidr(val(o, "network")?)?;
+                let gw = address(val(o, "gw")?)?;
+                if o.fields.len() != 2 || !network.aligned() || network.ip.is_ipv4() != gw.is_ipv4()
+                {
                     return None;
                 }
-                (network, m, Via::Gateway(ipv4(val(o, "gw")?)?))
+                (network, Via::Gateway(gw))
             }
             "net self" => {
                 if o.fields
@@ -85,20 +80,22 @@ fn inspect<'a>(db: &'a Db) -> Option<Inventory<'a>> {
                 {
                     return None;
                 }
-                let (local, m) = cidr(val(o, "address")?)?;
+                let local = cidr(val(o, "address")?)?;
                 let vlan = val(o, "vlan")?;
-                if !host(local, m) || !checks::absolute(vlan) || !vlan.starts_with("/Common/") {
+                if !local.host(local.ip) || !checks::absolute(vlan) || !vlan.starts_with("/Common/")
+                {
                     return None;
                 }
-                (local, m, Via::SelfIp(vlan))
+                (local, Via::SelfIp(vlan))
             }
             "net route-domain" | "net vlan-group" => return None,
             _ => continue,
         };
+        // A dual-stack inventory is valid. Prefix::contains checks family
+        // before matching both member destinations and gateway next hops.
         net.paths.push(Path {
             object: &o.name,
-            ip,
-            mask,
+            net: prefix,
             via,
         });
     }
@@ -107,23 +104,23 @@ fn inspect<'a>(db: &'a Db) -> Option<Inventory<'a>> {
 
 fn assess(
     net: &Inventory,
-    dest: u32,
+    dest: IpAddr,
     q: &Request,
     row: &mut Value,
 ) -> (&'static str, &'static str) {
     let Some(best) = net
         .paths
         .iter()
-        .filter(|p| p.matches(dest))
-        .max_by_key(|p| p.mask)
+        .filter(|p| p.net.contains(dest))
+        .max_by_key(|p| p.net.length)
     else {
-        return ("NO_EXPORTED_ROUTE","No exported IPv4 route or self-IP subnet covers this member. Check the complete route table, including any learned routes.");
+        return ("NO_EXPORTED_ROUTE","No exported route or self-IP subnet covers this member. Check the complete route table, including any learned routes.");
     };
-    row["prefix"] = json!(best.mask.count_ones());
+    row["prefix"] = json!(best.net.length);
     if net
         .paths
         .iter()
-        .filter(|p| p.matches(dest) && p.mask == best.mask)
+        .filter(|p| p.net.contains(dest) && p.net.length == best.net.length)
         .count()
         != 1
     {
@@ -133,14 +130,14 @@ fn assess(
         Via::SelfIp(_) => (best, dest),
         Via::Gateway(gw) => {
             row["route"] = json!(best.object);
-            row["gateway"] = json!(Ipv4Addr::from(gw));
-            if best.matches(gw) {
+            row["gateway"] = json!(gw);
+            if best.net.contains(gw) {
                 return ("MISSING_NEXT_HOP", HOP);
             }
             let mut candidates = net
                 .paths
                 .iter()
-                .filter(|p| matches!(p.via, Via::SelfIp(_)) && p.matches(gw));
+                .filter(|p| matches!(p.via, Via::SelfIp(_)) && p.net.contains(gw));
             let Some(local) = candidates.next() else {
                 return ("MISSING_NEXT_HOP", HOP);
             };
@@ -165,7 +162,7 @@ fn assess(
         return ("AMBIGUOUS", AMBIGUOUS);
     }
     let routed = matches!(best.via, Via::Gateway(_));
-    if !host(hop, connected.mask) || hop == connected.ip {
+    if !connected.net.host(hop) || hop == connected.net.ip {
         return if routed {
             ("MISSING_NEXT_HOP", HOP)
         } else {
@@ -185,12 +182,14 @@ fn assess(
     }
 }
 
-fn resolved_pool(db: &Db, snat: &Value) -> bool {
+fn resolved_pool(db: &Db, snat: &Value, family: IpAddr) -> bool {
     if let Some(addresses) = snat["configured_addresses"].as_array() {
         return !addresses.is_empty()
-            && addresses
-                .iter()
-                .all(|a| a.as_str().and_then(ipv4).is_some());
+            && addresses.iter().all(|a| {
+                a.as_str()
+                    .and_then(address)
+                    .is_some_and(|ip| ip.is_ipv4() == family.is_ipv4())
+            });
     }
     // The shared translation trace omits configured_addresses for a
     // literal-only pool. Never treat a disabled named translation as raw.
@@ -207,17 +206,17 @@ fn resolved_pool(db: &Db, snat: &Value) -> bool {
         && !members.is_empty()
         && members.len() <= 64
         && members.iter().all(|m| {
-            ipv4(m.word).is_some_and(|ip| ips.insert(ip))
+            address(m.word).is_some_and(|ip| ip.is_ipv4() == family.is_ipv4() && ips.insert(ip))
                 && !db.contains_key(&format!("ltm snat-translation {}", m.word))
                 && !db.contains_key(&format!("ltm snat-translation /Common/{}", m.word))
         })
 }
 
-fn snat(db: &Db, r: &Value) -> (&'static str, &'static str) {
+fn snat(db: &Db, r: &Value, family: IpAddr) -> (&'static str, &'static str) {
     match r["snat"]["type"].as_str(){
         Some("automap")=>("AUTOMAP","Automap is configured. Confirm address selection and ownership on the egress VLAN. Static routes do not prove reachability."),
         Some("none") if !db.range("ltm snat ".to_owned()..).next().is_some_and(|(k,_)|k.starts_with("ltm snat "))=>("NONE","No listener source translation is configured. Confirm backend return routing for the original client through BIG-IP."),
-        Some("snat") if resolved_pool(db,&r["snat"])=>("POOL","Check ownership and return routing for all SNAT pool addresses. No translation address was selected or tested."),
+        Some("snat") if resolved_pool(db,&r["snat"],family)=>("POOL","Check ownership and return routing for all SNAT pool addresses. No translation address was selected or tested."),
         _=>("UNRESOLVED","Resolve the listener and standalone source translation settings and verify the return path."),
     }
 }
@@ -228,9 +227,7 @@ pub(super) fn attach(db: &Db, v: &Obj, q: &Request, r: &mut Value) {
             .next()
             .is_some_and(|(k, _)| k.starts_with(prefix))
     };
-    if !q.dst.is_ipv4()
-        || !present("net route ") && (list(v, "vlans").is_empty() || !present("net self "))
-    {
+    if !present("net route ") && (list(v, "vlans").is_empty() || !present("net self ")) {
         return;
     }
     let Some(members) = r["members"].as_array() else {
@@ -242,8 +239,9 @@ pub(super) fn attach(db: &Db, v: &Obj, q: &Request, r: &mut Value) {
     {
         return;
     }
-    let (mode, reason) = snat(db, r);
+    let (mode, reason) = snat(db, r, q.dst);
     let supported = q.rd == 0
+        && (q.dst.is_ipv4() || supported(q.dst) && supported(q.src))
         && !v.repeated
         && r["translate_address"] == true
         && matches!(
@@ -255,7 +253,13 @@ pub(super) fn attach(db: &Db, v: &Obj, q: &Request, r: &mut Value) {
     let mut rows = Vec::new();
     for m in members {
         let mut row = json!({"member":m["member"],"address":m["address"],"route":null,"gateway":null,"prefix":null,"self_ip":null,"vlan":null});
-        let (status, why) = match (net.as_ref(), m["address"].as_str().and_then(ipv4)) {
+        let (status, why) = match (
+            net.as_ref(),
+            m["address"]
+                .as_str()
+                .and_then(address)
+                .filter(|ip| ip.is_ipv4() == q.dst.is_ipv4()),
+        ) {
             (Some(inventory), Some(ip)) => assess(inventory, ip, q, &mut row),
             _ => ("UNSUPPORTED", UNSUPPORTED),
         };

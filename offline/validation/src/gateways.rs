@@ -1,4 +1,4 @@
-//! Static hints for an isolated IPv4 listener with two unbound VLANs and
+//! Static hints for an isolated IPv4 or IPv6 listener with two unbound VLANs and
 //! two members. A matching prefix does not prove a working next hop.
 use crate::{
     paired,
@@ -9,25 +9,44 @@ use serde_json::{json, Value};
 use std::collections::BTreeSet;
 
 type Row<'a> = &'a [&'a str];
-const LAN: u32 = 0xffffff00;
-const HALF: u32 = 0xffffff80;
 
-fn ip(s: &str) -> Option<u32> {
-    address(s).map(u32::from)
+// Restrict IPv6 to global unicast. Native IPv4 numeric values occupy the
+// bottom 32 bits, disjoint from the permitted IPv6 range (2000::/3).
+const LAN4: u128 = u128::MAX << 8;
+
+fn ip(s: &str) -> Option<u128> {
+    if s.contains(':') {
+        if s.contains('.') {
+            return None;
+        }
+        let value = u128::from(s.parse::<std::net::Ipv6Addr>().ok()?);
+        return (value >> 125 == 1).then_some(value);
+    }
+    address(s).map(u32::from).map(u128::from)
 }
-fn host(ip: u32, mask: u32) -> bool {
-    ip & !mask != 0 && ip & !mask != !mask
+
+fn v6(ip: u128) -> bool {
+    ip > u32::MAX as u128
 }
-fn subnet(s: &str) -> Option<(u32, u32)> {
+
+fn host(ip: u128, mask: u128) -> bool {
+    ip & !mask != 0 && (v6(ip) || ip & !mask != !mask)
+}
+
+fn prefix(text: &str) -> Option<u16> {
+    let n = text.parse::<u16>().ok()?;
+    (n.to_string() == text).then_some(n)
+}
+fn subnet(s: &str) -> Option<(u128, u128)> {
     let (addr, bits) = s.split_once('/')?;
-    Some((
-        ip(addr)?,
-        match bits {
-            "24" => LAN,
-            "25" => HALF,
-            _ => return None,
-        },
-    ))
+    let ip = ip(addr)?;
+    // Accept a common IPv6 LAN mask with exactly two half-prefixes.
+    let mask = match (v6(ip), prefix(bits)?) {
+        (false, 24) => LAN4,
+        (true, n @ 64..=120) => u128::MAX << (128 - n),
+        _ => return None,
+    };
+    Some((ip, mask))
 }
 
 fn vlan<'a>(line: Row<'a>) -> Option<(&'a str, u16)> {
@@ -39,8 +58,8 @@ fn vlan<'a>(line: Row<'a>) -> Option<(&'a str, u16)> {
 }
 
 struct Link<'a> {
-    ip: u32,
-    mask: u32,
+    ip: u128,
+    mask: u128,
     vlan: &'a str,
     explicit: bool,
 }
@@ -62,30 +81,46 @@ fn link<'a>(line: Row<'a>) -> Option<Link<'a>> {
     })
 }
 
-#[derive(Clone, Copy)]
-struct Route {
-    net: u32,
-    mask: u32,
-    gw: u32,
+#[derive(Clone, Copy, PartialEq)]
+enum Width {
+    Whole,
+    Half,
+    Host,
+    TooLong,
 }
-fn route(line: Row) -> Option<Route> {
+struct Route {
+    net: u128,
+    width: Width,
+    gw: u128,
+}
+fn route(line: Row, front: &Link) -> Option<Route> {
     let ["net", "route", _, "{", "network", network, "gw", next, "}"] = line else {
         return None;
     };
-    let (net, mask) = subnet(network)?;
+    let (addr, bits) = network.split_once('/')?;
+    let net = ip(addr)?;
+    let width = match (v6(net), prefix(bits)?) {
+        (false, 24) => Width::Whole,
+        (false, 25) => Width::Half,
+        (true, 128) => Width::Host,
+        (true, n) if n > 128 => Width::TooLong,
+        (true, n) if v6(front.ip) && u32::from(n) == front.mask.count_ones() => Width::Whole,
+        (true, n) if v6(front.ip) && u32::from(n) == front.mask.count_ones() + 1 => Width::Half,
+        _ => return None,
+    };
     Some(Route {
         net,
-        mask,
+        width,
         gw: ip(next)?,
     })
 }
-fn node<'a>(line: Row<'a>, member: &str, addr: &str) -> Option<(u32, u16)> {
+fn node<'a>(line: Row<'a>, member: &str, addr: &str) -> Option<(u128, u16)> {
     let ["ltm", "node", name, "{", "address", value, "}"] = line else {
         return None;
     };
     let (n, p) = member.split_once(':')?;
     let ip = ip(addr)?;
-    (*name == n && *value == addr && host(ip, LAN)).then_some((ip, port(p)?))
+    (*name == n && *value == addr && (v6(ip) || host(ip, LAN4))).then_some((ip, port(p)?))
 }
 
 struct Listener<'a> {
@@ -101,14 +136,17 @@ fn listener<'a>(line: Row<'a>, pool: &str, front: &Link) -> Option<Listener<'a>>
     else {
         return None;
     };
-    let (vip, p) = dest.strip_prefix("/Common/")?.split_once(':')?;
+    let network = front.mask;
+    let (vip, p) = dest
+        .strip_prefix("/Common/")?
+        .rsplit_once(if v6(front.ip) { '.' } else { ':' })?;
     port(p)?;
     let vip = ip(vip)?;
     if pool != *reference
-        || subnet(source)? != (front.ip & LAN, LAN)
+        || subnet(source)? != (front.ip & network, network)
         || vip == front.ip
-        || vip & LAN != front.ip & LAN
-        || !host(vip, LAN)
+        || vip & network != front.ip & network
+        || !host(vip, network)
     {
         return None;
     }
@@ -166,6 +204,12 @@ enum Path {
     SelfHop,
     Recursive,
     Network,
+    SubnetId,
+    FamilyMismatch,
+    InvalidLength,
+    HostFirst,
+    HostOverride,
+    HostFront,
     Broadcast,
     HostBits,
     DirectRoute,
@@ -180,57 +224,71 @@ enum Path {
 
 // Check destinations and next hops against the actual link addresses. Only
 // extend the evidence to the demonstrated topologies and prefix lengths.
-fn paths(front: &Link, back: &Link, routes: &[Route], a: u32, b: u32) -> Option<Path> {
+fn paths(front: &Link, back: &Link, routes: &[Route], a: u128, b: u128) -> Option<Path> {
     use Path::*;
-    let outside = front.ip & LAN;
-    let inside = back.ip & LAN;
-    let destination = b & LAN;
-    if front.mask != LAN
-        || back.mask != LAN
+    use Width::*;
+    let network = front.mask;
+    let upper_bit = 1u128 << (network.trailing_zeros() - 1);
+    let half = network | upper_bit;
+    let outside = front.ip & network;
+    let inside = back.ip & network;
+    let destination = b & network;
+    if back.mask != network
+        || v6(front.ip) != v6(back.ip)
         || outside == inside
         || destination == outside
+        || v6(a) != v6(front.ip)
+        || v6(b) != v6(front.ip)
         || a == b
-        || !host(a, HALF)
-        || !host(b, HALF)
+        || !host(a, half)
+        || !host(b, half)
     {
         return None;
     }
     if destination == inside {
-        return (a & LAN == inside && ![a, b].contains(&back.ip) && routes.is_empty())
+        return (a & network == inside && ![a, b].contains(&back.ip) && routes.is_empty())
             .then_some(Connected);
     }
-    let via = |g: u32, link: &Link| g & LAN == link.ip & LAN && g != link.ip && host(g, LAN);
-    if a & LAN == inside && a != back.ip {
-        return matches!(routes,[r] if r.net==destination && r.mask==LAN && r.gw!=a && via(r.gw,back)).then_some(Mixed);
+    let via =
+        |g: u128, link: &Link| g & network == link.ip & network && g != link.ip && host(g, network);
+    if a & network == inside && a != back.ip {
+        return matches!(routes,[r] if r.net==destination && r.width==Whole && r.gw!=a && via(r.gw,back)).then_some(Mixed);
     }
-    if a & HALF != destination || b & HALF != destination + 128 {
+    let upper = destination | upper_bit;
+    if a & half != destination || b & half != upper {
         return None;
     }
-    let upper = destination + 128;
     match routes {
         [] => Some(Neither),
-        [r] if r.net == destination && r.mask == LAN => Some(match r.gw {
+        [r] if r.net == destination && r.width == Whole => Some(match r.gw {
             g if via(g, back) => Routed,
             g if via(g, front) => Front,
             g if g == back.ip => SelfHop,
+            g if g == inside && v6(front.ip) => SubnetId,
             g if g == inside => Network,
-            g if g == inside + 255 => Broadcast,
-            g if g & LAN == destination && host(g, LAN) => Recursive,
+            g if !v6(front.ip) && g == inside + 255 => Broadcast,
+            g if v6(front.ip) && !v6(g) => FamilyMismatch,
+            g if g & network == destination && host(g, network) => Recursive,
             _ => return None,
         }),
-        [r] if via(r.gw, back) => Some(match (r.net, r.mask) {
-            (n, HALF) if n == destination => Lower,
-            (n, HALF) if n == upper => Upper,
-            (n, LAN) if n & LAN == destination && n != destination => HostBits,
-            (n, LAN) if n == outside => DirectRoute,
+        [r] if via(r.gw, back) => Some(match (r.net, r.width) {
+            (n, Half) if n == destination => Lower,
+            (n, Half) if n == upper => Upper,
+            (n, Whole) if n & network == destination && n != destination => HostBits,
+            (n, Whole) if n == outside => DirectRoute,
+            (n, Whole) if v6(front.ip) && !v6(n) && n & LAN4 == n => FamilyMismatch,
+            (n, Host) if n == a => HostFirst,
+            (n, TooLong) if n == destination => InvalidLength,
             _ => return None,
         }),
         [r, s] if r.net == destination && via(r.gw, back) && r.gw != s.gw => {
-            Some(match (r.mask, s.net, s.mask) {
-                (LAN, n, LAN) if n == destination && via(s.gw, back) => Tie,
-                (HALF, n, HALF) if n == upper && via(s.gw, back) => Split,
-                (LAN, n, HALF) if n == upper && via(s.gw, back) => Specific,
-                (LAN, n, HALF) if n == upper && via(s.gw, front) => SpecificFront,
+            Some(match (r.width, s.net, s.width) {
+                (Whole, n, Whole) if n == destination && via(s.gw, back) => Tie,
+                (Half, n, Half) if n == upper && via(s.gw, back) => Split,
+                (Whole, n, Half) if n == upper && via(s.gw, back) => Specific,
+                (Whole, n, Half) if n == upper && via(s.gw, front) => SpecificFront,
+                (Whole, n, Host) if n == b && via(s.gw, back) => HostOverride,
+                (Whole, n, Host) if n == b && via(s.gw, front) => HostFront,
                 _ => return None,
             })
         }
@@ -266,7 +324,10 @@ fn inspect(change: &str) -> Option<Path> {
     if front.vlan != outside || ![outside, inside].contains(&back.vlan) {
         return None;
     }
-    let routes = net.iter().map(|r| route(r)).collect::<Option<Vec<_>>>()?;
+    let routes = net
+        .iter()
+        .map(|r| route(r, &front))
+        .collect::<Option<Vec<_>>>()?;
     let ["ltm", "pool", name, "{", "members", "{", one, "{", "address", ip_a, "}", two, "{", "address", ip_b, "}", "}", "monitor", "/Common/http", "}"] =
         pool.as_slice()
     else {
@@ -282,6 +343,9 @@ fn inspect(change: &str) -> Option<Path> {
     use Path::*;
     let mut variant = path;
     let omitted = usize::from(!front.explicit) + usize::from(!back.explicit);
+    if omitted != 0 && v6(front.ip) {
+        return None;
+    }
     for (changed, flag) in [
         (back.vlan != inside, SharedLink),
         (tag1 == tag2, SameTag),
@@ -304,6 +368,9 @@ fn inspect(change: &str) -> Option<Path> {
 fn pass(path: Path) -> Option<Value> {
     use Path::*;
     let hint=match path{
+        HostFirst=>"The host route covers only the first member. Check the route to the second.",
+        HostOverride=>"A host route overrides the wider prefix for the second member. Check both next hops.",
+        HostFront=>"The second member has a host route through the client network. Check the intended egress VLAN.",
         Routed=>"Both member addresses match the server-side route. Check the gateway and member health.",
         Connected=>"Both members share the server self IP subnet. Confirm Layer 2 reachability.",
         Mixed=>"Only the first member shares the server self IP subnet. Check the gateway for the second.",
@@ -321,8 +388,10 @@ fn pass(path: Path) -> Option<Value> {
         NoSnat=>"Source translation is absent or disabled. Confirm a return path through BIG-IP for both members.",
         _=>return None,
     };
-    Some(json!({"prediction":"MODELED_PASS","code":"STRICT_PASS","scope":"GATEWAY_SERVICE",
-        "action":format!("{hint} No VLAN ports are bound in this proposal. Traffic and return paths are unverified.")}))
+    Some(
+        json!({"prediction":"MODELED_PASS","code":"STRICT_PASS","scope":"GATEWAY_SERVICE",
+        "action":format!("{hint} No VLAN ports are bound in this proposal. Traffic and return paths are unverified.")}),
+    )
 }
 
 pub(super) fn classify(tx: &Value, base: &str, change: &str, codes: &[&str]) -> Option<Value> {
@@ -354,6 +423,11 @@ pub(super) fn classify(tx: &Value, base: &str, change: &str, codes: &[&str]) -> 
     let note=match path {
         Omitted(count) if only("SELF_SERVICE_SCOPE",count)=>{
             "Review implicit self IP service access. Set allow-service none if no inbound services are required."
+        }
+        InvalidLength if only("ROUTE_SCOPE",1)=>return risk("GATEWAY_PREFIX","The IPv6 route prefix exceeds 128. Use a valid prefix for the intended network."),
+        FamilyMismatch if only("ROUTE_SCOPE",1)=>return risk("GATEWAY_FAMILY","Use the same address family for the route destination and its next hop."),
+        SubnetId if only("UNRESOLVED",1)=>{
+            "The IPv6 gateway has all interface bits clear. Confirm the intended next hop and neighbor discovery on the server VLAN before relying on this route."
         }
         Network|Broadcast if only("UNRESOLVED",1)=>{
             "The gateway is the subnet network or broadcast address. Replace it with a distinct unicast host before relying on this route."

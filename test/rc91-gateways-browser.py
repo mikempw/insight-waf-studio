@@ -13,7 +13,10 @@ fixtures = run_path(str(Path(__file__).with_name('rc91-matrix-browser.py')))
 Assets, replace_draft = fixtures['Assets'], fixtures['replace_draft']
 
 
-def exercise(browser, origin, width):
+def exercise(browser, origin, width, *, ipv6=False):
+    part='vsix' if ipv6 else 'gateways'
+    prefix='vsix91_' if ipv6 else 'gw91_'
+    gateway='2001:db8:92::' if ipv6 else '198.51.100.'
     page = browser.new_page(viewport={'width': width, 'height': 850}, service_workers='block')
     page.set_default_timeout(8000)
     errors = []
@@ -60,7 +63,20 @@ def exercise(browser, origin, width):
     at('#vGatewayProfile').select_option(profile)
     expect(choice).to_have_value('http-standard')
     builder.get_by_text('Preview configuration', exact=True).click()
-    rows = page.evaluate("async () => (await import('./rc91-gateways-examples.mjs')).gatewaysExamples()")
+    family=at('#vGatewayFamily')
+    expect(family).to_have_value('ipv4')
+    if ipv6:
+        choice.select_option('http-broadcast')
+        family.select_option('ipv6')
+        expect(choice).to_have_value('http-standard')
+        expect(builder).to_contain_text('No matching address-family example')
+        choice.select_option('http-override')
+        family.select_option('ipv4')
+        expect(choice).to_have_value('http-standard')
+        choice.select_option('http-specific')
+        family.select_option('ipv6')
+        expect(choice).to_have_value('http-specific')
+    rows = page.evaluate("async name => (await import('./rc91-'+name+'-examples.mjs'))[name+'Examples']()",part)
     texts = {r['id']:r['text'] for r in rows}
     rendered = builder.evaluate("""el=>{
         const group=el.querySelector('#vGatewayGroup'), choice=el.querySelector('#vGatewayCase'), list=[];
@@ -77,17 +93,23 @@ def exercise(browser, origin, width):
         }
         return list;
     }""")
-    assert len(rendered)==len(texts)==72
+    assert len(rendered)==len(texts)==(96 if ipv6 else 72)
     for name, text, summary, fits, standard in rendered:
         assert fits and text==texts[name], (name,width)
         scope, key=name.split('-',1)
         assert standard==(key=='standard')
         assert 'Backend connectivity remains untested' in summary and 'allow-service none' in summary
         assert ('None in this merge' in summary)==(key in ('connected','no-route'))
-        assert ('gw91_secondary' in summary)==(key in ('specific','specific-front','tie','split'))
+        assert (prefix+'secondary' in summary)==(key in ('specific','specific-front','tie','split','override','host-client','tie-alias'))
         assert ('Listener SNAT · automap' in summary)==(key not in ('none','implicit','snat'))
-        assert ('Exclude gw91_outside' in summary)==(key=='excluded')
-        assert ('192.0.2.91:443' in summary)==(scope=='https')
+        assert ('Exclude '+prefix+'outside' in summary)==(key=='excluded')
+        if ipv6:
+            assert ('[2001:db8:91::90]:443' in summary)==(scope=='https')
+            assert ']:8080' in summary and '/25' not in summary
+            if key=='expanded':
+                assert '2001:0DB8:0093:0:0:0:0:0/64' in summary
+        else:
+            assert ('192.0.2.91:443' in summary)==(scope=='https')
 
     def pending():
         expect(at('#vPendingMerge')).to_be_visible()
@@ -98,11 +120,11 @@ def exercise(browser, origin, width):
 
     def select(name):
         config.click()
-        family = name.split('-')[0]
-        if family != group.input_value():
+        protocol = name.split('-')[0]
+        if protocol != group.input_value():
             variant = choice.input_value().split('-',1)[1]
-            group.select_option(family)
-            other = family+'-'+variant
+            group.select_option(protocol)
+            other = protocol+'-'+variant
             expect(choice).to_have_value(other)
         choice.select_option(name)
         pending()
@@ -134,9 +156,9 @@ def exercise(browser, origin, width):
     def open_trace():
         at('#vFlow > summary').click()
         expect(target).to_have_value('outside')
-        expect(at('#vFlowSource')).to_have_value('192.0.2.9')
-        expect(at('#vFlowDestination')).to_have_value('192.0.2.91')
-        expect(at('#vFlowVlan')).to_have_value('/Common/gw91_outside')
+        expect(at('#vFlowSource')).to_have_value('2001:db8:91::11' if ipv6 else '192.0.2.9')
+        expect(at('#vFlowDestination')).to_have_value('2001:db8:91::90' if ipv6 else '192.0.2.91')
+        expect(at('#vFlowVlan')).to_have_value('/Common/'+prefix+'outside')
 
     def gates():
         return [at('#'+name).inner_text() for name in ('vState','vTx','vRisk','vBack')]+[
@@ -148,7 +170,7 @@ def exercise(browser, origin, width):
             target.select_option(kind)
             expect(at('#vFlowResult')).to_be_empty()
         at('#vGatewayProbe').click()
-        expect(at('#vFlowVlan')).to_have_value('/Common/gw91_'+kind)
+        expect(at('#vFlowVlan')).to_have_value('/Common/'+prefix+kind)
         expect(after).to_be_visible()
         if rejected:
             expect(after).to_contain_text('The lab VE rejected this exact proposal')
@@ -176,6 +198,14 @@ def exercise(browser, origin, width):
     shown('http-standard')
     open_trace()
     expect(at('#vFlowHostname')).to_have_value('shop.example.invalid')
+    if ipv6:
+        config.click()
+        family.select_option('ipv4')
+        pending()
+        expect(preview).to_contain_text('gw91_vip')
+        expect(editor).to_have_value(texts['http-standard'])
+        family.select_option('ipv6')
+        pending()
     select('https-standard')
     replace_draft(page, generate, False)
     pending()
@@ -187,7 +217,7 @@ def exercise(browser, origin, width):
     open_trace()
     expect(at('#vFlowPort')).to_have_value('443')
     config.click()
-    editor.fill(texts['https-standard'].replace('gw 198.51.100.2','gw 198.51.100.9'))
+    editor.fill(texts['https-standard'].replace('gw '+gateway+'2','gw '+gateway+'9'))
     expect(items).to_be_empty()
     at('#vRun').click()
     expect(at('#vReview')).to_be_visible()
@@ -200,7 +230,7 @@ def exercise(browser, origin, width):
     expect(at('#vFlowDestination')).to_have_value('198.51.100.91')
     # Remove the route and rename the service so there is no receipt to borrow.
     config.click()
-    editor.fill(texts['https-no-route'].replace('gw91_', 'trialnet_'))
+    editor.fill(texts['https-no-route'].replace(prefix, 'trialnet_'))
     expect(items).to_be_empty()
     at('#vRun').click()
     expect(at('#vReview')).to_be_visible()
@@ -233,7 +263,7 @@ def exercise(browser, origin, width):
     at('#vFlow > summary').click()
     expect(target).to_have_count(0)
 
-    record = json.loads(Path(__file__).with_name('rc91-ve-matrix-gateways.json').read_bytes())
+    record = json.loads(Path(__file__).with_name('rc91-ve-matrix-'+part+'.json').read_bytes())
     assert record['validationOnly'] and record['unchanged'] and not record['rollbackVerified']
     hashes = [hashlib.sha256(r['text'].encode()).hexdigest() for r in rows]
     assert record['inputs'] == hashlib.sha256(json.dumps(hashes,separators=(',', ':')).encode()).hexdigest()
@@ -245,6 +275,9 @@ def exercise(browser, origin, width):
              'network':['Next hop unresolved']*2,'broadcast':['Next hop unresolved']*2,
              'back-client':[ingress,ingress],'no-http':[via,via],
              'none':[via,via],'implicit':[via,via]}
+    if ipv6:
+        samples.update({'host':[via,absent],'override':[via,via],'host-client':[via,ingress],
+                        'expanded':[via,via],'subnet':['Next hop unresolved']*2})
     for row, obs in zip(rows,record['reports'][p],strict=True):
         name, key, scope = row['id'],row['key'],row['group']
         verify(name)
@@ -265,22 +298,33 @@ def exercise(browser, origin, width):
                 if key=='no-http':
                     expect(at('#vFlowHostname')).to_have_value('')
                     expect(at('#vFlowUri')).to_have_value('')
-                if key in ('network','broadcast'):
+                if key in ('network','broadcast','subnet'):
                     expect(review.locator('.siteWarning')).to_contain_text('Configuration acceptance cannot establish a usable next hop')
-                if key in ('split','specific'):
-                    expect(paths.locator('li').nth(1)).to_contain_text('Next hop · 198.51.100.3')
+                if key=='subnet':
+                    expect(items).to_contain_text('The IPv6 gateway has all interface bits clear')
+                    expect(at('#vBack')).to_have_text('Blocked')
+                    expect(at('#vSaveUndo')).to_be_disabled()
+                if key in ('split','specific','override'):
+                    expect(paths.locator('li').nth(1)).to_contain_text('Next hop · '+gateway+'3')
+                if ipv6 and key in ('override','host-client'):
+                    expect(paths.locator('li').nth(1)).to_contain_text('Prefix length · /128')
+                    expect(paths.locator('li').first).to_contain_text('Prefix length · /64')
                 if key=='standard':
                     expect(paths).to_contain_text('Configured paths')
-                    expect(paths).to_contain_text('Next hop · 198.51.100.2')
-                    expect(paths).to_contain_text('Self IP · /Common/gw91_back')
-                    expect(paths).to_contain_text('VLAN · /Common/gw91_inside')
+                    expect(paths).to_contain_text('Next hop · '+gateway+'2')
+                    expect(paths).to_contain_text('Self IP · /Common/'+prefix+'back')
+                    expect(paths).to_contain_text('VLAN · /Common/'+prefix+'inside')
+                    if ipv6:
+                        expect(after).to_contain_text('[2001:db8:93::11]:8080')
+                        expect(after).to_contain_text('[2001:db8:93:0:8000::11]:8080')
                     probe('inside')
                 if name=='http-standard':
                     target.select_option('outside')
                     before=gates()
                     for patch in [{'native_verified':True},{'traffic_verified':True},{'reachability_verified':True},
                                   {'members':[]},{'snat':'NONE'},{'status':'INVALID'},{'reverse':True},
-                                  {'invalid':{'gateway':'198.51.100.999'}},{'invalid':{'prefix':33}},
+                                  {'invalid':{'gateway':'198.51.100.999'}},{'invalid':{'prefix':129 if ipv6 else 33}},
+                                  {'invalid':{'gateway':'198.51.100.2' if ipv6 else '2001:db8:92::2'}},
                                   {'invalid':{'self_ip':None}}]:
                         page.evaluate('patch=>window.gatewayFault=patch',patch)
                         at('#vGatewayProbe').click()
@@ -297,6 +341,10 @@ def exercise(browser, origin, width):
         expect(at('#vState')).to_have_text('Change blocked')
         if obs[1]=='MCPD_REJECTED':
             expect(items).to_contain_text(obs[2])
+        if ipv6 and key=='prefix':
+            assert obs[1]=='SYNTAX_REJECTED'
+            expect(items).to_contain_text('Syntax rejected')
+            expect(items).not_to_contain_text('Rejected by MCPD')
         items.get_by_text('Compare a lab alternative', exact=True).click()
         replacement=items.locator('details pre').text_content()
         assert any(r['group']==scope and r['text']==replacement and r['id']!=name for r in rows)
@@ -314,9 +362,10 @@ def exercise(browser, origin, width):
             open_trace()
             probe('outside',rejected=True)
         corrections += 1
-    assert (accepted,corrections)==(36,36) and not errors, (accepted,corrections,errors)
+    expected=(42,54) if ipv6 else (36,36)
+    assert (accepted,corrections)==expected and not errors, (accepted,corrections,errors)
     page.close()
-    print(width,'passed 72 examples,',accepted,'accepted,',corrections,'comparisons, routed member paths',flush=True)
+    print(width,part,'passed',len(rows),'examples,',accepted,'accepted,',corrections,'comparisons, routed member paths',flush=True)
 
 
 if __name__ == '__main__':
