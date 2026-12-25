@@ -33,7 +33,7 @@ export async function modeledTransport(row,original,inspect){
   const f=tx.flow,r=f.request,p=f.after,m=p?.members?.[0],health=p?.health;
   const prefix=draft.source==='fastpath'?'/Common/qa_fp_':'/Common/qa_ctl_';
   const attachments=draft.commands.at(-1).split(' profiles add { ')[1].split(' } persist ')[0].split(' } source-address-translation ')[0];
-  const profiles=Array.from(attachments.matchAll(/(\/Common\/[\w-]+) \{/g),x=>x[1]);
+  const profiles=Array.from(attachments.matchAll(/(\/Common\/[\w-]+)(?= |$)/g),x=>x[1]);
   if(!['CHANGED','INDETERMINATE'].includes(f.status)||!empty(f.before)||!empty(f.rollback?.trace)||
      f.rollback.matches_modeled_path!==true||r.protocol!==protocol||r.port!==443||r.route_domain!==0||
      r.destination!==request.destination||r.source!==request.source||r.source_port!=null||

@@ -207,3 +207,69 @@ fn split_commands_and_ambiguous_inventory_cannot_claim_the_observed_id() {
         assert_eq!(result["rollback_gate"]["verified"], false);
     }
 }
+
+#[test]
+fn explicit_ssl_side_errors_carry_the_measured_diagnostic_on_both_attachments() {
+    let base = base("asm");
+    let stacked=format!("{TCP} {HTTP} /Common/clientssl {{ context serverside }} /Common/serverssl {{ context clientside }}");
+    let result = verify(&base, &create(&stacked), None);
+    assert_eq!(result["status"], "FAIL");
+    let issues: Vec<_> = result["findings"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|f| f["code"] == "SSL_CONTEXT")
+        .collect();
+    assert_eq!(issues.len(), 2);
+    for issue in issues {
+        assert_eq!(issue["level"], "FAIL");
+        assert_eq!(issue["line"], 3);
+        assert_eq!(issue["f5_reference"]["message_id"], "01070734");
+    }
+}
+
+#[test]
+fn bare_ssl_followed_by_opposite_context_is_distinct_from_empty_settings() {
+    let base = base("apm");
+    for (first, next) in [("/Common/clientssl", SERVER), ("/Common/serverssl", CLIENT)] {
+        let bad = format!("{TCP} {HTTP} {first} {next}");
+        let good = format!("{TCP} {HTTP} {first} {{ }} {next}");
+        let cmd = create(&good);
+        let result = verify(&base, &create(&bad), None);
+        assert_eq!(result["status"], "FAIL");
+        assert!(result["findings"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|f| f["code"] == "SSL_CONTEXT"
+                && f["level"] == "FAIL"
+                && f["f5_reference"]["message_id"] == "01070734"));
+        passed(&verify(&base, &cmd, None));
+        passed(&verify(
+            &base,
+            &create(&format!("{TCP} {HTTP} {next} {first}")),
+            None,
+        ));
+        let undo = format!("{}{UNDO}", replace(&bad));
+        let inverse = verify(&base, &cmd, Some(&undo));
+        assert_eq!(inverse["rollback_gate"]["verified"], false);
+        assert!(inverse["findings"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|f| f["phase"] == "rollback" && f["line"] == 1 && f["code"] == "SSL_CONTEXT"));
+        for untested in [
+            format!("{TCP} {first} {next} {HTTP}"),
+            format!("{TCP} {first} {next}"),
+        ] {
+            let held = verify(&base, &create(&untested), None);
+            assert_eq!(held["status"], "REVIEW", "{}", held["findings"]);
+            assert_eq!(held["rollback_gate"]["verified"], false);
+            assert!(held["findings"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|f| f["code"] == "SSL_CONTEXT" && f["f5_reference"].is_null()));
+        }
+    }
+}

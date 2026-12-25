@@ -16,8 +16,8 @@ import {reviewReplay} from './rc88-review-replay.mjs';
 import {decision} from './rc88-ve-parity.mjs';
 
 const hash=x=>createHash('sha256').update(x).digest('hex');
-const currentWorker='65d075e49843834794d1ca512f12bc788b20340248545c12bc14333ff51db99f';
-const engine='6341d1000e77e37e724592560976320709100a6e67fd95f5fe272b0e2ebac4dd';
+const currentWorker='0374e0c1ff663cd948fbc8f8b085a36a371a6f650d06ef16801235688349f948';
+const engine='b0e5e112afd747132903eee21e7fc02d2e8b31dcb1837b9965b5ee1bf8f8779b';
 
 // Preserve every byte of each top-level stanza, including multiline rules.
 // Reject unrecognized shapes, aliases, duplicates and unexpected operations.

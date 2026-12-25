@@ -10,6 +10,7 @@ import {join,resolve} from 'node:path';
 import {read,inspect} from './rc91-transaction-replay.mjs';
 import {labBase} from '../public/rc91-tmsh.mjs';
 import {faststackDraft} from '../public/rc91-faststack-builder.mjs';
+import {orderVectors} from '../public/rc91-profile-orders.mjs';
 import {faststackVectors} from '../public/rc91-faststack-vectors.mjs';
 import {modeledTransport} from '../public/rc91-faststack-flow.mjs';
 
@@ -22,9 +23,9 @@ async function trace(mode,base,change,target,flow){
 }
 test('transaction traces distinguish the pool route, uncertain processing and absent listeners',async()=>{
  const dir=process.env.STUDIO_GATEWAY_CLI==='1'?mkdtempSync(join(tmpdir(),'studio-route-')):null;
- const counts={};
+ const counts={},orders={};
  try{
-  for(const {id} of faststackVectors()){
+  for(const {id} of [...faststackVectors(),...orderVectors]){
    const row=faststackDraft(id);
    const tx=await inspect(labBase,row.text,row.undo);
    let request;
@@ -52,10 +53,12 @@ test('transaction traces distinguish the pool route, uncertain processing and ab
    assert.deepEqual(path,{protocol:row.text.includes('ip-protocol udp')?'udp':'tcp',
     virtual:prefix+'vip',pool:prefix+'pool',backend:'192.0.2.186:443',
     uncertain:tx.status==='REVIEW',trafficVerified:false},id);
-   counts[result.flow.status]=(counts[result.flow.status]??0)+1;
+   const group=row.source==='order'?orders:counts;
+   group[result.flow.status]=(group[result.flow.status]??0)+1;
    assert.equal(tx.flow,undefined);
   }
   assert.deepEqual(counts,{CHANGED:38,INDETERMINATE:21});
+  assert.deepEqual(orders,{CHANGED:126});
  }finally{if(dir)rmSync(dir,{recursive:true,force:true})}
 });
 

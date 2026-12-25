@@ -40,7 +40,7 @@ impl Syntax {
 }
 
 // Limit ordering rules to the stock listener fields exercised on the VEs.
-fn directional_stack(o: &Obj) -> bool {
+fn stock_service(o: &Obj) -> bool {
     let list = |name: &str| o.fields.get(name).and_then(Field::list);
     if o.repeated
         || o.fields.get("ip-protocol").and_then(Field::val) != Some("tcp")
@@ -71,9 +71,10 @@ fn directional_stack(o: &Obj) -> bool {
     {
         return false;
     }
-    let Some(items) = list("profiles") else {
-        return false;
-    };
+    true
+}
+
+fn directional_stack(items: &[Tok]) -> bool {
     let mut seen = Set::new();
     for (p, body) in checks::pairs(items) {
         let context = match body {
@@ -95,6 +96,68 @@ fn directional_stack(o: &Obj) -> bool {
     seen.len() >= 3 && seen.contains("/Common/tcp") && seen.contains("/Common/http")
 }
 
+fn reference() -> Value {
+    json!({"message_id":"01070734","target":"17.5.1.6","build":"0.0.25",
+        "mode":"transaction","basis":"Observed on paired synthetic validate-only TMSH transactions."})
+}
+
+// In this separate trial TCP and HTTP both had explicit all-side settings.
+// Only the SSL settings and their order varied. Keep opposite-side errors
+// from the common validator, adding a reference only for this scope.
+fn ssl_sides(
+    out: &mut checks::Results,
+    key: &str,
+    field: &Field,
+    spelling: Syntax,
+    new: bool,
+    known: bool,
+) {
+    let items = field.list().unwrap_or_default();
+    let mut entries = checks::pairs(items);
+    let mut measured = known && new && !spelling.partial;
+    for name in ["/Common/tcp", "/Common/http"] {
+        if !matches!(entries.next(),Some((p,Some([k,v]))) if p.word==name && k.word=="context" && v.word=="all")
+        {
+            measured = false;
+        }
+    }
+    let mut seen = Set::new();
+    for (p, body) in entries {
+        let valid = matches!(body, Some([]))
+            || matches!(body, Some([k,v]) if k.word == "context" && matches!(v.word, "clientside" | "serverside" | "all"));
+        if !valid
+            || !matches!(p.word, "/Common/clientssl" | "/Common/serverssl")
+            || !seen.insert(p.word)
+        {
+            measured = false;
+            break;
+        }
+    }
+    // Hold adjacent opposite-side requests even if other profile positions
+    // or omitted transport profiles fall outside the measured set.
+    let conflict =
+        checks::pairs(items)
+            .zip(checks::pairs(items).skip(1))
+            .any(|((previous, _), (_, next))| {
+                matches!(next,Some([k,v]) if k.word=="context" && match (previous.word,v.word) {
+                    ("/Common/clientssl","serverside")=>spelling.client_ssl,
+                    ("/Common/serverssl","clientside")=>spelling.server_ssl,
+                    _=>false,
+                })
+            });
+    if conflict {
+        out.issue(key,field.source,field.line,"SSL_CONTEXT",
+            "A bare SSL name immediately precedes a profile with the opposite context. Set clientssl to context clientside and serverssl to context serverside.",measured);
+    }
+    if measured {
+        for f in &mut out.issues {
+            if f["object"] == key && f["code"] == "SSL_CONTEXT" && f["level"] == "FAIL" {
+                f["f5_reference"] = reference();
+            }
+        }
+    }
+}
+
 pub(super) fn context(out: &mut checks::Results, key: &str, o: &Obj, spelling: Syntax, new: bool) {
     if o.kind != "ltm virtual" {
         return;
@@ -109,14 +172,16 @@ pub(super) fn context(out: &mut checks::Results, key: &str, o: &Obj, spelling: S
     if !client && !server {
         return;
     }
-    if !(client && server) && !(attached("/Common/tcp") && attached("/Common/http")) {
-        return;
-    }
-    let known = directional_stack(o)
+    let stock = stock_service(o)
         && !out.evidence.get(key).is_some_and(|entry| {
             entry.causes.contains("HTTP_PROFILE_IDENTITY")
                 || entry.causes.contains("SSL_PROFILE_IDENTITY")
         });
+    ssl_sides(out, key, field, spelling, new, stock);
+    if !(client && server) && !(attached("/Common/tcp") && attached("/Common/http")) {
+        return;
+    }
+    let known = stock && directional_stack(items);
     let implicit = checks::pairs(items)
         .any(|(p, opts)| p.word == "/Common/tcp" && opts.is_none_or(|args| args.is_empty()));
     let bare = spelling.http || spelling.tcp;
@@ -158,8 +223,7 @@ pub(super) fn context(out: &mut checks::Results, key: &str, o: &Obj, spelling: S
     );
     if failed {
         if let Some(f) = out.issues.get_mut(before) {
-            f["f5_reference"] = json!({"message_id":"01070734","target":"17.5.1.6","build":"0.0.25",
-              "mode":"transaction","basis":"Observed on paired synthetic validate-only TMSH transactions."});
+            f["f5_reference"] = reference();
         }
     }
 }
