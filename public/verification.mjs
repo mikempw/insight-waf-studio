@@ -617,7 +617,7 @@ export function verification({$,work,api,secured,host,download}){
         ' These are examples only. The VE did not check this input.');
       if(r.recordedMerge.comparison?.reason==='STRICT_REVIEW')
         item('Rollback still required','The VE accepted the declaration. Studio cannot prove that the inverse restores the original state. Keep this change on hold.');
-      if(r.recordedMerge.comparison?.reason==='STRICT_REVIEW'&&r.recordedMerge.record?.recordedAt)
+      if((r.recordedMerge.comparison?.reason==='STRICT_REVIEW'||r.recordedMerge.trafficCorrection)&&r.recordedMerge.record?.recordedAt)
         offerRehearsal();
       if(component?.accepted&&component.controlRejected&&component.pair===r.recordedMerge.record?.proposalSha256)
         offerComponent(component,r,draft);
@@ -772,9 +772,14 @@ export function verification({$,work,api,secured,host,download}){
               }
             }catch{/* A missing service diagram cannot change verification. */}
           }
+          if(evidence?.match&&evidence.comparison?.reason==='RISK_BLOCK'&&evidence.record.native==='ACCEPTED'){
+            const {correctionRisk}=await import('./rc88-accepted-review.mjs');
+            const code=correctionRisk(proposal);
+            if(code&&tx.change_report.factors.some(f=>f.code===code&&f.points===80))evidence.trafficCorrection=true;
+          }
           const capacity=evidence?.match&&evidence.record.native==='ACCEPTED'&&
             (tx.findings.some(f=>f.code==='POOL_PRIORITY_CAPACITY')||
-             tx.change_report.factors.some(f=>f.code==='NO_BACKEND'));
+             tx.change_report.factors.some(f=>f.code==='NO_BACKEND'||f.code==='POOL_PRIORITY_CAPACITY'));
           const trafficReview=evidence?.match&&evidence.blocked&&evidence.record.native==='ACCEPTED'&&
             evidence.comparison?.reason==='STRICT_REVIEW'&&/ltm virtual \/Common\/(h2lab|h2r|h2extra|h2mode|fplab|fpcontrol)_vip /.test(proposal);
           if(trafficReview||capacity||evidence?.blocked&&(evidence?.timingWarning||

@@ -36,6 +36,11 @@ test('original 73 holds retain strict gates across Linux CLI and WASM including 
  assert.equal(r.cases.length,73);
  assert.equal(new Set(r.cases.map(c=>c.modules+'/'+c.proposal)).size,73);
  assert.equal(r.cases.filter(c=>c.template).length,3);
+ const blocked=r.cases.filter(c=>c.currentStrict==='PASS');
+ assert.equal(blocked.length,29);
+ assert.ok(blocked.every(c=>c.historicalStrict==='REVIEW'&&c.decision==='BLOCK'&&
+  ['MONITOR_ZERO','POOL_PRIORITY_CAPACITY','RATE_MASK_SCOPE'].includes(c.risk)));
+ assert.equal(r.cases.filter(c=>c.currentStrict==='REVIEW'&&c.risk===null).length,37);
  for(const [i,c] of r.cases.entries()){
   assert.equal(c.case,i+1);
   assert.equal(c.rollbackVerified,false);

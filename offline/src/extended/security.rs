@@ -520,6 +520,10 @@ impl Scan<'_, '_> {
         let o = i.o;
         let known = self.release == Some([17, 5, 1, 6]);
         let settings = EffectiveMonitor::resolve(o, self.state, self.changed, known);
+        // Preserve warning-only and unmeasured cases. The narrow zero-timing
+        // declaration can be removed but remains blocked in the risk report.
+        let modeled_zero = self.out.modeled_merge
+            && crate::cadence::timing(self.state, self.release).is_some();
         // A changed parent affects retained children. A newly attached pool
         // also needs its pre-existing checks evaluated in their own context.
         let i =
@@ -588,7 +592,7 @@ impl Scan<'_, '_> {
                         "Use unsigned decimal digits for this monitor setting.",
                         false,
                     );
-                } else if x == Some(0) && matches!(n, "interval" | "timeout") {
+                } else if !modeled_zero && x == Some(0) && matches!(n, "interval" | "timeout") {
                     self.note(
                         i,
                         n,
@@ -609,7 +613,7 @@ impl Scan<'_, '_> {
                 self.note(i,"up-interval","MONITOR_CADENCE","Consider making the longer interval a multiple of the shorter interval for even distribution.",false);
             }
         }
-        if matches!((interval,timeout),(Some(a),Some(b))if b<=a) {
+        if !modeled_zero && matches!((interval,timeout),(Some(a),Some(b))if b<=a) {
             self.note(
                 i,
                 "timeout",

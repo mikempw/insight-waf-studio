@@ -131,6 +131,8 @@ for(const [part,expected] of Object.entries(expectations)){
     assert.equal(matrixLookup({...query,proposalSha256:sha(change+' ')}),null);
     assert.equal(matrixLookup({...query,modules:profiles[1-p]}),null);
     if(native==='MONITOR_WARNING'){
+     assert.equal(tx.status,'REVIEW',id);
+     assert.ok(tx.findings.some(f=>f.code==='MONITOR_TIMING'),id);
      const warning=await recordedMerge(base,change,modules,version,tx);
      assert.equal(warning.timingWarning,true,id);
      assert.equal(warning.eligible,false);
@@ -186,6 +188,12 @@ for(const [part,expected] of Object.entries(expectations)){
      continue;
     }
     const pass=tx.status==='PASS';
+    if(part==='probes'&&/ (?:interval|timeout) 0 /.test(change)){
+     assert.equal(native,'ACCEPTED',id);
+     assert.equal(pass,true,id);
+     assert.equal(tx.change_report.decision,'BLOCK',id);
+     assert.ok(tx.change_report.factors.some(f=>f.code==='MONITOR_ZERO'&&f.points===80),id);
+    }
     if(part==='tlsstack'&&[32,41,42,43].includes(i)){
      assert.equal(pass,modules==='asm,ltm',id);
      assert.equal(tx.change_report.decision,pass?'REVIEW':'BLOCK',id);

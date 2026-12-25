@@ -31,9 +31,14 @@ fn origin(s: &str) -> bool {
     })
 }
 impl Scan<'_, '_> {
+    fn isolated_snat(&self, code: &str) -> bool {
+        self.out.modeled_merge && crate::snat_recovery::modeled(self.state, self.release, code)
+    }
+
     fn snat_member_state(&mut self, i: &Item, key: &str) {
         if (i.active || self.changed.contains(key))
             && self.state.get(key).is_some_and(|t| t.fields.contains_key("disabled"))
+            && !self.isolated_snat("SNAT_DISABLED")
         {
             self.emit(i, "members", "SNAT_DISABLED",
                 "The pool references a disabled SNAT translation. Verify an available translation and the return path before relying on this pool.", false);
@@ -74,10 +79,10 @@ impl Scan<'_, '_> {
                             let identical = self.release == Some([17,5,1,6])
                                 && t.word.parse::<std::net::Ipv4Addr>().is_ok()
                                 && matches!(list(o, "members"), [a,b] if a.word == b.word);
-                            if identical {
+                            if identical && !self.isolated_snat("SNAT_DUPLICATE_REVIEW") {
                                 self.note(i, "members", "SNAT_DUPLICATE_REVIEW",
                                     "Repeated literal addresses were accepted in a merge. Keep one copy and verify effective pool membership before relying on rollback.", false)
-                            } else {
+                            } else if !identical {
                                 self.note(i, "members", "SNAT_DUPLICATE",
                                     "Repeated SNAT address in the same route domain. Check implicit and explicit route domain zero.", true)
                             }
@@ -112,7 +117,7 @@ impl Scan<'_, '_> {
                                 .and_then(|member| val(member, "address")).and_then(address)
                             {
                                 member_changed |= self.changed.contains(&key);
-                                if !names.insert(t.word) {
+                                if !names.insert(t.word) && !self.isolated_snat("SNAT_DUPLICATE_REVIEW") {
                                     self.note(i, "members", "SNAT_DUPLICATE_REVIEW",
                                         "The same translation name appears twice. Keep a single reference and verify effective pool membership before rollback.", false);
                                 }
@@ -274,6 +279,13 @@ impl Scan<'_, '_> {
         }
     }
     pub(super) fn persistence(&mut self, i: &Item) {
+        // The impact report owns these exact setting holds only when
+        // the complete file graph can be deleted in dependency order.
+        let held = if self.out.modeled_merge {
+            crate::persistence_recovery::risk(self.state, self.release).map(|(code, _)| code)
+        } else {
+            None
+        };
         let o = i.o;
         if o.source == "candidate" && !self.base.contains_key(i.key)
             && crate::checks::reserved_persistence(&o.name)
@@ -303,7 +315,7 @@ impl Scan<'_, '_> {
                         self.note(i, k, "COOKIE_HASH_NUMBER",
                             "Use a decimal hash offset or length from 0 through 65535 on the tested target.", true),
                     Some(n) if n.parse::<u32>().is_ok() => {
-                        if measured {
+                        if held != Some("COOKIE_HASH_SCOPE") {
                             self.note(i, k, "COOKIE_HASH_SCOPE",
                                 "Use canonical unsigned decimal cookie hash settings and review the effective value before deployment.", false);
                         }
@@ -331,7 +343,9 @@ impl Scan<'_, '_> {
                     explicit_stock);
             } else if let Some(f) = o.fields.get("cookie-name") {
                 if !present(f.val()) {
-                    self.note(i, "cookie-name", "COOKIE_NAME", "Check the configured cookie name.", false);
+                    if held != Some("COOKIE_NAME") {
+                        self.note(i, "cookie-name", "COOKIE_NAME", "Check the configured cookie name.", false);
+                    }
                 } else if measured && method == Some("hash")
                     && val(o, "defaults-from") == Some("/Common/cookie")
                     && f.val().is_some_and(|n| {
@@ -341,7 +355,7 @@ impl Scan<'_, '_> {
                     }) {
                     self.note(i, "cookie-name", "COOKIE_NAME_INVALID",
                         "Use a literal cookie name without slash or colon. Confirm that the application uses the same name.", true);
-                } else if measured && !f.val().is_some_and(crate::checks::cookie_name) {
+                } else if held != Some("COOKIE_NAME_SCOPE") && !f.val().is_some_and(crate::checks::cookie_name) {
                     self.note(i, "cookie-name", "COOKIE_NAME_SCOPE",
                         "Use a simple, literal cookie name. Review unusual characters, quoting and length before modeling cookie behavior.", false);
                 }
@@ -353,6 +367,7 @@ impl Scan<'_, '_> {
             if let Some(field) = o.fields.get("timeout") {
                 match field.val() {
                     Some(t) if crate::checks::source_timeout(t).is_some() => {}
+                    Some("indefinite") if held == Some("PERSIST_TIMEOUT_SCOPE") => {}
                     Some("0") if measured => self.note(
                         i,
                         "timeout",
@@ -386,7 +401,7 @@ impl Scan<'_, '_> {
                             "IPv4 source masks must have contiguous leading ones (01071329). Choose the intended network prefix and enter its dotted mask.", true);
                     }
                     Some(mask) if mask == "none" || mask.parse::<IpAddr>().is_ok() => {
-                        if measured {
+                        if held != Some("PERSIST_MASK_SCOPE") {
                             self.note(i, "mask", "PERSIST_MASK_SCOPE",
                                 "Review the mask and address family on the target. Grouping requires a nonzero contiguous IPv4 mask.", false);
                         }
@@ -593,7 +608,8 @@ impl Scan<'_, '_> {
             self.emit(i, "pool", "POOL_ADDRESS_FAMILY",
                 "A priority pool member uses a different address family from the listener. Check translation and return routing for every priority group, including standby members. Test connectivity under failover.", false);
         }
-        if self.release == Some([17,5,1,6]) && i.active && incompatible_snat(o, self.state) {
+        if self.release == Some([17,5,1,6]) && i.active && incompatible_snat(o, self.state)
+            && !self.isolated_snat("SNAT_FAMILY") {
             self.emit(i, "source-address-translation", "SNAT_FAMILY",
                 "No configured translation matches the address family of the explicit backend members. Verify the server-side route and translation before relying on this service.", false);
         }

@@ -156,25 +156,38 @@ def exercise(browser, origin, width):
     load('http-single')
     trace('Mode · SNAT pool')
     expect(snat).to_contain_text('Configured addresses · 1')
+    def reversible_but_blocked(reason):
+        expect(at('#vTx')).to_have_text('PASS')
+        expect(at('#vState')).to_have_text('Change blocked')
+        expect(at('#vRisk')).to_have_text('BLOCK')
+        expect(items).to_contain_text(reason)
+        expect(at('#vReverse')).to_contain_text('restored the modeled configuration')
+        expect(at('#vScript')).to_contain_text('delete ltm snatpool /Common/snat91_egress')
+        expect(at('#vSaveUndo')).to_be_disabled()
+        expect(at('#vDownloadConf')).to_be_disabled()
+        expect(at('#vSend')).to_be_disabled()
+
     for case in ('http-pool-only', 'http-auto-pool', 'http-none-pool', 'http-duplicate', 'http-named-duplicate'):
         load(case)
         assert case in accepted
         expect(builder).to_contain_text('effective translation is ambiguous')
-        expect(at('#vTx')).to_have_text('REVIEW')
-        expect(at('#vSaveUndo')).to_be_disabled()
-        expect(at('#vDownloadConf')).to_be_disabled()
+        reversible_but_blocked('The same translation occurs twice' if case.endswith('duplicate')
+                               else 'without a translation type' if case == 'http-pool-only'
+                               else 'mode conflicts with a pool reference')
         trace('Translation unresolved')
     for case in ('http-ipv6', 'http-mixed'):
         load(case)
         assert case in accepted
+        if case == 'http-ipv6':
+            reversible_but_blocked('The only translation is IPv6')
         trace('Mode · SNAT pool')
         expect(snat).to_contain_text('2001:db8:2::25')
         expect(after).to_contain_text('SNAT and listener address families differ')
     for case in ('http-named-disabled', 'http-named-v6'):
         load(case)
         assert case in accepted
-        expect(at('#vTx')).to_have_text('REVIEW')
-        expect(at('#vSaveUndo')).to_be_disabled()
+        reversible_but_blocked('The only named translation is disabled' if case.endswith('disabled')
+                               else 'The only translation is IPv6')
         trace('Translation unresolved')
         expect(snat).not_to_contain_text('Configured addresses')
     load('http-named-pair')

@@ -1,4 +1,4 @@
-import {start,readReceipt,refusalCodes} from '../scripts/rc91-review-baseline.mjs';
+import {start,readReceipt,refusalCodes,inverseProof} from '../scripts/rc91-review-baseline.mjs';
 import {checkStrict} from '../scripts/rc91-matrix-index.mjs';
 import {prepareFull,selectCases} from './ve-corpus.mjs';
 import {limits} from './rc91-limit-history.mjs';
@@ -77,10 +77,11 @@ async function pairedInputs(){
 }
 
 test('every VE record retains its outcome, rollback requirement, findings and separate risk decision',async()=>{
- assert.equal(hash(worker),'a046d105b0d201e1aaf8c5b18d61ab1c53676b0874e5b305b82d1004f894f137');
+ assert.equal(hash(worker),'bdfc981c78f8af985ae59f83221438c7e54030c08d2962708335b42759edf8e2');
  const db=new DatabaseSync(':memory:'),inputs=new Map(),counts={};
  try{await refresh(db,undefined,(id,text)=>inputs.set(id,text))}finally{db.close()}
  let blocked=0,review=0,risk=0;
+ const holds={MONITOR_ZERO:0,POOL_PRIORITY_CAPACITY:0,RATE_MASK_SCOPE:0};
  const paired=await pairedInputs(),seen=new Set(),deltas=[],extra=[];
  for(const row of index.rows){
   const q=query(row),id=row.slice(0,4).join('/');
@@ -91,9 +92,25 @@ test('every VE record retains its outcome, rollback requirement, findings and se
   const decision=template||!tx?'UNKNOWN':native==='ACCEPTED'?'ACCEPTED':native.endsWith('_WARNING')?'WARNING':'REJECTED';
   assert.equal(r.decision,decision,'row '+n+' '+r.reason);
   assert.equal(r.match,['ACCEPTED','REJECTED'].includes(decision));
-  assert.equal(r.rollbackVerified,rollback);
+  const pair=paired.get(q.proposalSha256);
+  const operational=pair&&inverseProof(pair.part,pair.i)?.[2]===3;
+  assert.equal(r.rollbackVerified,operational?true:rollback);
   const limit=limits.find(x=>x.row===n);
-  if(limit){
+  if(operational){
+   // The original ASM observation was accepted but had no modeled undo.
+   // Retain its historical warning and require both later receipts to agree.
+   const {part,i,observations}=pair;
+   const code=part===2?'MONITOR_ZERO':part===3||i<=55?'POOL_PRIORITY_CAPACITY':'RATE_MASK_SCOPE';
+   const prior=part===2&&i===165?[code,'MONITOR_TIMING']:[code];
+   assert.deepEqual([q.modules,template,native,strict,rollback,codes,findings],
+    ['asm,ltm',false,'ACCEPTED','REVIEW',false,[],[...prior,'ROLLBACK_REQUIRED']]);
+   assert.deepEqual(observations,[[0,'ACCEPTED'],[0,'ACCEPTED']]);
+   checkStrict(part,i,strict,observations[start.profiles.indexOf(q.modules)],tx);
+   assert.deepEqual(tx.change_report.factors.map(f=>f.code),[code,'UNTESTED']);
+   assert.deepEqual([tx.status,tx.rollback_gate.required,r.strict,r.findings,r.blocked,r.risk,r.reason,r.source],
+    ['PASS',true,'PASS',[],true,'BLOCK','RISK_BLOCK','RECORDED_VE']);
+   holds[code]++;
+  }else if(limit){
    assert.equal(q.proposalSha256,limit.digest);
    assert.deepEqual([q.modules,template,native,strict,rollback,codes,findings],
     ['asm,ltm',false,'INPUT_REJECTED','REVIEW',false,[],[...limit.prior,'ROLLBACK_REQUIRED']]);
@@ -180,7 +197,8 @@ test('every VE record retains its outcome, rollback requirement, findings and se
  assert.equal(hash(JSON.stringify(deltas)),'98a10dda4364b0c11cce071f99af61a3cb91d54caa7687ee57a7d7555f8ec3d4');
  assert.deepEqual(seen,new Set([...changed.keys(),...limits.map(x=>x.row)]));
  assert.deepEqual(counts,{ACCEPTED:1063,REJECTED:336,UNKNOWN:5,WARNING:6});
- assert.deepEqual({blocked,review,risk},{blocked:421,review:70,risk:4});
+ assert.deepEqual(holds,{MONITOR_ZERO:2,POOL_PRIORITY_CAPACITY:9,RATE_MASK_SCOPE:18});
+ assert.deepEqual({blocked,review,risk},{blocked:421,review:41,risk:33});
 });
 
 test('changed inputs, unsupported builds and substitute identities cannot inherit recorded acceptance',async()=>{

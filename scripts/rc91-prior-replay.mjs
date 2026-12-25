@@ -18,8 +18,8 @@ const pin='f001a47d384cacb6b8b54be262c62b3f4c39964b7acbff794494b222951e1131';
 const earlier='f2d6c4a5c1eb0ca88ecd7bd31384d9431eed46322d5221bb7584e98d433bcef5';
 const classifier='e614fafa431c860bf784dc5eb44a66f128f0da5835954ce8f2207a7f37e552fa';
 const pairedPin='499793d16387d93e3210bd19b8e0b1dae347e3f379b08b19069b26b83bf326fa';
-const binaryPin='e29f6601e0b5161fe548c38ec9659c6c0118b6302f2eefc6e2d51033cf91aa56';
-const workerPin='a046d105b0d201e1aaf8c5b18d61ab1c53676b0874e5b305b82d1004f894f137';
+const binaryPin='cd51c829a27cc72b63866e0beb1bdd29d0103850f7802e1014a482a87f8751bd';
+const workerPin='bdfc981c78f8af985ae59f83221438c7e54030c08d2962708335b42759edf8e2';
 const profiles=['asm,ltm','apm,ltm'],kinds=['ntp','schedule','analytics'];
 const hold={status:'HOLD',blocked:true,eligible:false,rollbackVerified:false,nativeVerified:false,
  freshDeviceEvidence:false,reentryAuthorized:false,deploymentEnabled:false};

@@ -171,6 +171,25 @@ pub(super) fn inspect(r: &mut Value, base: &Db, state: &Db) {
     // Configuration acceptance and inverse coverage never certify the data path.
     // Preserve operational holds even after every new object can be removed.
     if r["mode"] == "merge" && r["target_version"] == "17.5.1.6" && base.len() == 3 {
+        let release = Some([17, 5, 1, 6]);
+        if let Some((code, reason)) = crate::persistence_recovery::risk(state, release) {
+            factor(&mut factors, code, 80, reason);
+        }
+        for v in state.values().filter(|v| v.kind == "ltm virtual") {
+            if let Some((code, reason)) = crate::snat_recovery::risk(v, state) {
+                factor(&mut factors, code, 80, reason);
+            }
+        }
+        if let Some(code) = checks::capacity_hold(state) {
+            let reason = match code {
+                "POOL_PRIORITY_CAPACITY" => "The activation minimum exceeds configured membership. Adjust the threshold or add capacity and verify failover with backend health checks.",
+                _ => "The rate limit mask exceeds the IPv4 prefix width. Select a valid prefix and confirm how TMM groups traffic before using this service.",
+            };
+            factor(&mut factors, code, 80, reason);
+        }
+        if let Some(code) = crate::cadence::timing(state, release) {
+            factor(&mut factors, code, 80, "A monitor interval or timeout is zero. Confirm the effective probe schedule and failure detection before relying on backend health.");
+        }
         if checks::modeled_admin_flag(state) {
             factor(&mut factors,"RUNTIME_STATUS",80,"This declaration includes a runtime status. Read back the actual node and member state and confirm health before using this service.");
         }

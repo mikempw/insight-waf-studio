@@ -196,8 +196,10 @@ async function compare(base,proposal,profile,capacity){
    const timing=probe&&prior?.native==='MONITOR_WARNING'&&prior.strict==='REVIEW'&&
     prior.warnings.includes('MONITOR_TIMING')&&!prior.conflict;
    if(capacity){
-    if(prior?.native!=='ACCEPTED'||accepted?.strict!=='PASS')return null;
-   if(row?.group==='minimum'?!prior.warnings.includes('POOL_PRIORITY_CAPACITY'):prior.strict!=='PASS')return null;
+    if(prior?.native!=='ACCEPTED'||prior.strict!=='PASS'||accepted?.strict!=='PASS'||prior.conflict||accepted.conflict)return null;
+    // Exact three-member presets only. A modeled inverse does not make
+    // an unattainable activation minimum safe for traffic.
+    if(row?.group==='minimum'&&!(Number(row.id.slice('minimum-'.length))>3))return null;
    }else if(!timing&&!['MCPD_REJECTED','SYNTAX_REJECTED','INPUT_REJECTED'].includes(prior?.native))return null;
    if((!timing&&!prior?.exact)||!accepted?.exact||
       accepted.native!=='ACCEPTED'||!['PASS','REVIEW'].includes(accepted.strict)||

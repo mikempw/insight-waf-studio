@@ -7,12 +7,15 @@ import {runInNewContext} from 'node:vm';
 import {prepareFull,selectCases} from './ve-corpus.mjs';
 import {acceptedUndo,checkAccepted,start} from '../scripts/rc91-review-baseline.mjs';
 import {modeledBaseline,recordedMerge} from '../public/merge-generator.mjs';
+import {bindForward} from '../public/rc88-native.mjs';
 import {boundMergeRecovery} from '../public/rollback-evidence.mjs';
 
 test('every newly accepted profile has an exact replay and rejects every omitted removal',async t=>{
  const ctx={TextEncoder,TextDecoder,atob,postMessage:r=>ctx.result=r};
  runInNewContext(readFileSync('public/offline-worker.js','utf8'),ctx);
  await prepareFull();
+ const forward={TextEncoder,TextDecoder,atob,postMessage:r=>forward.result=r};
+ runInNewContext(readFileSync('public/rc88-native-worker.js','utf8'),forward);
  const unique=new Set();
  let restored=0,omissions=0;
  const risk={},unserved=new Set();
@@ -53,6 +56,22 @@ test('every newly accepted profile has an exact replay and rejects every omitted
     }else if(['selection','cadence'].includes(part)){
      assert.equal(decision,'REVIEW');
      assert.equal(codes[0],part==='selection'?'LISTENER_OVERLAP':'MONITOR_CADENCE');
+    }else if(['MONITOR_ZERO','POOL_PRIORITY_CAPACITY','RATE_MASK_SCOPE',
+       'PERSIST_MASK_SCOPE','PERSIST_TIMEOUT_SCOPE','COOKIE_NAME','COOKIE_NAME_SCOPE','COOKIE_HASH_SCOPE',
+       'SNAT','SNAT_MODE_REVIEW','SNAT_FAMILY','SNAT_DUPLICATE_REVIEW','SNAT_DISABLED'].includes(codes[0])){
+     assert.equal(decision,'BLOCK',label);
+     assert.deepEqual(codes,[codes[0],'UNTESTED']);
+     assert.equal(record.blocked,true,label);
+     forward.result=null;
+     await forward.onmessage({data:{base,change,target:version}});
+     const binding=bindForward(tx,forward.result);
+     assert.equal(binding?.prediction,'MODELED_PASS',label);
+     assert.equal(binding.blocked,true,label);
+     assert.equal(binding.eligible,false,label);
+     assert.equal(binding.deploymentEnabled,false,label);
+     const missing=structuredClone(tx);
+     delete missing.change_report.decision;
+     assert.notEqual(bindForward(missing,forward.result)?.blocked,false,label);
     }else if(decision==='BLOCK'){
      assert.deepEqual(codes,['NO_BACKEND','UNTESTED']);
      unserved.add(proposal);
@@ -80,7 +99,7 @@ test('every newly accepted profile has an exact replay and rejects every omitted
   }
  }
  t.diagnostic(JSON.stringify({proposals:unique.size,restored,omissions}));
- assert.deepEqual(risk,{BLOCK:129,REVIEW:308,READY_FOR_REVIEW:162});
+ assert.deepEqual(risk,{BLOCK:370,REVIEW:308,READY_FOR_REVIEW:162});
  assert.equal(unserved.size,35);
- assert.deepEqual([unique.size,restored,omissions],[351,599,2995]);
+ assert.deepEqual([unique.size,restored,omissions],[477,840,4180]);
 });

@@ -46,10 +46,11 @@ export async function auditSourceMasks(native=false){
    const pre=comparePart(blind,receipt);
    stats.blindDisagreements=pre.disagreements.length;
    stats.blindUnknown=pre.unknown.length;
-   // Keep the pre-trial plan and both receipts pinned. Only these paired
-   // refusals moved from an advisory rejection to a strict failure.
+   // The two indefinite timeouts now have a bounded inverse. Their
+   // operational hold remains independent of the paired refusals.
+   const changes=[...tightened,20,41].sort((a,b)=>a-b);
    assert.deepEqual(compareForecasts(blind,plan,receipt),
-    profiles.flatMap((_,p)=>tightened.map(i=>[i,p])));
+    profiles.flatMap((_,p)=>changes.map(i=>[i,p])));
   }
   for(const [side,modules] of profiles.entries()){
    const base=modeledBaseline(modules);
@@ -73,6 +74,15 @@ export async function auditSourceMasks(native=false){
      assert.equal(status,'ACCEPTED',id);
      assert.ok(!trace.native_verified&&!trace.persistence_verified&&!trace.traffic_verified);
      stats.grouped++;
+    }
+    if(first?[6,11,12,14,30,50,55,56,58,74].includes(i):[20,41].includes(i)){
+     const hold=!first||[30,74].includes(i)?'PERSIST_TIMEOUT_SCOPE':'PERSIST_MASK_SCOPE';
+     assert.equal(status,'ACCEPTED',id);
+     assert.equal(trace?.status,'UNRESOLVED',id);
+     assert.equal(trace.traffic_verified,false,id);
+     assert.equal(tx.change_report.decision,'BLOCK',id);
+     assert.equal(tx.change_report.factors[0].code,hold,id);
+     assert.ok(ref.blocked&&tx.status==='PASS'&&tx.rollback_gate.verified,id);
     }
     if(status!=='ACCEPTED'){
      assert.ok(ref.blocked&&tx.status==='FAIL'&&!tx.rollback_gate.verified,id);

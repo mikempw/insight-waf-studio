@@ -17,7 +17,10 @@ test('each service forecast is scored against the original paired observations b
   assert.equal(first.total,total);
   assert.equal(first.accepted,accepted);
   assert.equal(first.correct,total);
-  assert.deepEqual(first,now);
+  if(part==='holdout'){
+   assert.equal(first.verified,32);
+   assert.deepEqual(now,{...first,verified:60,review:36});
+  }else assert.deepEqual(first,now);
  }
 });
 

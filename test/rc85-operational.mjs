@@ -26,6 +26,11 @@ function alternative(text){
  };
 }
 
+// Only complete, archived declarations count as exceptions to the original
+// strict REVIEW. A similar setting on another service is not evidence.
+const risks=new Map(selectCases('operational').map(({text})=>[text,alternative(text)?.code]));
+export const operationalRisk=text=>risks.get(text)??null;
+
 export function operationalCorrections(cases,inputs){
  validateRecord(controls,'operational');
  const {version,build,provisioned}=controls;

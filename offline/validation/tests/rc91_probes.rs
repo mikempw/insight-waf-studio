@@ -77,15 +77,19 @@ fn assert_prediction(change: &str, expected: &str) -> Value {
 }
 
 #[test]
-fn zero_fields_remain_reviews_and_effective_timing_warnings_include_children() {
+fn zero_fields_keep_operational_blocks_and_timing_warnings_include_children() {
     for kind in KINDS {
         for fields in ["interval 0 timeout 16", "interval 5 timeout 0"] {
-            let out = assert_prediction(&service(kind, fields, None), "ACCEPTANCE_POSSIBLE");
-            assert!(out["findings"]
+            let change = service(kind, fields, None);
+            let out = assert_prediction(&change, "MODELED_PASS");
+            assert_eq!(out["strict"], "PASS");
+            let tx = bigip_offline::verify_config("merge", BASE, &change, "", VERSION, 0, None, true);
+            assert_eq!(tx["change_report"]["decision"], "BLOCK");
+            assert!(tx["change_report"]["factors"]
                 .as_array()
                 .unwrap()
                 .iter()
-                .any(|v| v == "MONITOR_ZERO"));
+                .any(|v| v["code"] == "MONITOR_ZERO" && v["points"] == 80));
         }
         for (fields, parent) in [
             ("interval 5 timeout 5", None),

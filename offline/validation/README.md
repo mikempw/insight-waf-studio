@@ -23,6 +23,8 @@ node scripts/rc88-native-live.mjs
 node --test test/rc88-native*.test.mjs
 ```
 
+Use a fresh Cargo target directory for this build, as shown above. Sharing a release cache with the standalone strict verifier can reuse dependencies compiled without the advisory compiler wrapper. Their embedded source paths change both the native and WebAssembly digests. If the comparison fails, rebuild in an empty target directory and investigate any remaining difference before publishing.
+
 The builder compares the generated worker with the one in Git. Use the explicit `--write` flag only for a new build. It stages a temporary Cargo workspace to eliminate checkout-specific dependency identifiers. The compiler wrapper remaps build and source paths. Two source roots produced the same CLI and worker bytes. The earlier frozen predictions remained identical after path normalization.
 
 The test commands replay saved observations offline. The controller's attended validation-only MCP sessions are separate. The latest [paired run](../../RC88-NATIVE.md) describes what was checked and what remains unproven.

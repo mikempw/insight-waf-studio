@@ -2,7 +2,7 @@
 // examples as evidence of recovery for a different proposal or baseline.
 import archive from './qualification-data.mjs';
 import {lookupMcpd} from './rc88-mcpd-index.mjs';
-import {fullLookup} from './rc88-full-lookup.mjs';
+import {fullLookup,matrixLookup} from './rc88-full-lookup.mjs';
 import {reviewOptions} from './rc88-review-editor.mjs';
 import {serviceAdvice} from './rc88-review.mjs';
 import {moduleReview} from './rc88-module-draft.mjs';
@@ -18,6 +18,21 @@ const check=ok=>{if(!ok)throw Error('Incomplete rollback evidence')};
 const result=(status,message,other={})=>Object.freeze({status,message,...other,
  blocked:true,rollbackVerified:false,nativeVerified:false,eligible:false,deploymentEnabled:false});
 
+// Only these archived service findings have a separately modeled inverse.
+// A complete inverse must still carry the matching operational block.
+export function serviceRisk(findings){
+ return ['MONITOR_ZERO','MONITOR_ZERO,MONITOR_TIMING','POOL_PRIORITY_CAPACITY','RATE_MASK_SCOPE']
+  .includes(findings.slice(0,-1).join(','))&&findings.at(-1)==='ROLLBACK_REQUIRED'?findings[0]:null;
+}
+export function serviceBlocked(tx,risk){
+ const r=tx.change_report;
+ return !!risk&&r.decision==='BLOCK'&&tx.forward_status==='PASS'&&
+  r.factors.filter(f=>f.code===risk&&f.points===80&&typeof f.reason==='string'&&f.reason.trim()).length===1&&
+  r.factors.every(f=>Number.isSafeInteger(f.points)&&f.points>=0&&
+   (f.points<80||f.points===80&&(f.code===risk||tx.status==='FAIL'&&f.code==='ROLLBACK_BLOCKED')))&&
+  r.score===Math.min(100,r.factors.reduce((n,f)=>n+f.points,0));
+}
+
 async function paired(entry){
  const {row,profile,hash:proposalSha256,template}=entry;
  check(row.version===version&&row.build===build&&row.modules===profile&&row.status==='ACCEPTED'&&
@@ -27,6 +42,11 @@ async function paired(entry){
   const r=fullLookup({version,build,modules,proposalSha256,baselineSha256});
   check(r?.native==='ACCEPTED'&&r.template===template&&r.exact===!template&&!r.conflict&&
    r.engine===archive.engine&&r.eligible===false);
+  if(entry.service&&serviceRisk(row.findings)){
+   const active=matrixLookup({version,build,modules,proposalSha256,baselineSha256});
+   check(r.strict==='REVIEW'&&!r.rollback&&JSON.stringify(r.warnings)===JSON.stringify(row.findings)&&
+    active?.native==='ACCEPTED'&&active.exact&&active.strict==='PASS'&&active.rollback&&active.eligible===false);
+  }
  }
 }
 
@@ -70,6 +90,8 @@ export function reviewInspector(inspect,entry){
   const tx=structuredClone(raw),r=tx.change_report,h=r.sha256,m=tx.manual_rollback,a=tx.generated_rollback;
   const supplied=mode===9,script=supplied?target.slice(version.length+1):null;
   const pass=tx.status==='PASS',forward=tx.forward_status==='PASS',failure=tx.status==='FAIL';
+  const risk=forward&&entry.service&&h.proposal===entry.hash&&serviceRisk(entry.row.findings);
+  if(risk)check(serviceBlocked(tx,risk));
   const net=tx.changes.filter(c=>c.action!=='unchanged');
   check(!tx.error&&tx.cancelled===undefined&&tx.rollback===undefined&&
    r.coverage_gaps===tx.coverage.gap_count&&r.rollback.journal===null&&
@@ -100,9 +122,9 @@ export function reviewInspector(inspect,entry){
    const lines=a.script.trimEnd().split('\n');
    check(generatedPlanMatches(tx)&&tx.findings.length===0&&a.matches_baseline===true&&a.native_verified===false&&a.status==='PASS'&&
     a.command_count===lines.length&&lines.length===net.length&&(!supplied||script===a.script)&&
-    r.factors.every(f=>Number.isSafeInteger(f.points)&&f.points>=0&&f.points<80)&&
+    (risk||r.factors.every(f=>Number.isSafeInteger(f.points)&&f.points>=0&&f.points<80))&&
     r.score===Math.min(100,r.factors.reduce((sum,f)=>sum+f.points,0))&&
-    r.decision===(r.score>=20||r.impact.untested_virtuals>0?'REVIEW':'READY_FOR_REVIEW'));
+    r.decision===(risk?'BLOCK':r.score>=20||r.impact.untested_virtuals>0?'REVIEW':'READY_FOR_REVIEW'));
   }else check(a.status==='NOT_RUN'&&a.script===undefined&&a.matches_baseline!==true&&
    r.decision===(net.length?'BLOCK':'REVIEW'));
   if(supplied){
@@ -121,7 +143,7 @@ export function reviewInspector(inspect,entry){
 
 // Check every interrupted inverse. A truncated or misdirected script must
 // fail for the expected residual objects, not just an unrelated error.
-async function replay(inspect,base,change,undo,alternative){
+async function replay(inspect,base,change,undo,alternative,risk=null){
  const commands=undo.trimEnd().split('\n'),objects=commands.map(c=>c.slice(7));
  check(commands.length<=16&&commands.every(c=>/^delete [a-z0-9 -]+ \/Common\/[A-Za-z0-9_.-]+$/.test(c))&&
   new Set(objects).size===commands.length&&undo===commands.join('\n')+'\n');
@@ -132,13 +154,17 @@ async function replay(inspect,base,change,undo,alternative){
   const script=i?commands.slice(0,i).join('\n')+'\n':commands[0]+'_missing\n';
   const tx=structuredClone(await inspect({mode:9,target:version+'\n'+script,network:'',base,change,strict:true}));
   const r=tx.change_report,h=r.sha256,m=tx.manual_rollback;
-  const status=complete?(alternative?'PASS':'REVIEW'):'FAIL',verified=status==='PASS';
+  // The pinned historical worker still emits the original coverage gaps.
+  // Lock to one strict outcome for every prefix and the complete script.
+  if(!interrupted&&risk&&tx.forward_status==='REVIEW')risk=null;
+  const forward=alternative||risk?'PASS':'REVIEW';
+  const status=complete?forward:'FAIL',verified=status==='PASS';
   check(tx.strict===true&&tx.native_verified===false&&tx.mode==='merge'&&tx.network_objects===0&&
    tx.target_version===version&&r.strict===true&&r.mode==='merge'&&r.target===version&&
    r.schema==='bigip-offline/change-review-v1'&&h.baseline===baseline&&h.proposal===proposal&&
    h.network===null&&h.rollback===await hash(script)&&r.net_changes===objects.length&&
    tx.result_objects===tx.baseline_objects+objects.length&&tx.status===status&&r.status===status&&
-   tx.forward_status===(alternative?'PASS':'REVIEW')&&r.forward_status===tx.forward_status&&
+   tx.forward_status===forward&&r.forward_status===tx.forward_status&&
    tx.finding_count===tx.findings.length&&r.finding_count===tx.finding_count&&
    m.status===status&&r.rollback.manual===status&&m.matches_baseline===complete&&
    sameObjects(m.residual_objects,objects.slice(i))&&r.rollback.residual_count===objects.length-i&&
@@ -162,10 +188,10 @@ async function replay(inspect,base,change,undo,alternative){
    continue;
   }
   if(verified)check(tx.findings.length===0&&m.coverage.gap_count===0&&
-   ['READY_FOR_REVIEW','REVIEW'].includes(r.decision)&&tx.generated_rollback.script===undo&&
+   (risk?serviceBlocked(tx,risk):['READY_FOR_REVIEW','REVIEW'].includes(r.decision))&&tx.generated_rollback.script===undo&&
    tx.generated_rollback.matches_baseline===true&&tx.generated_rollback.command_count===i);
   else check(m.coverage.gap_count>0);
-  return Object.freeze({objects:i,interrupted,strict:status,
+  return Object.freeze({objects:i,interrupted,strict:status,...(risk?{risk,decision:'BLOCK'}:{}),
    gaps:Object.freeze([...new Set(m.coverage.gaps.map(g=>g.object))])});
  }
  throw Error('Missing replay');
@@ -198,12 +224,14 @@ async function objectExamples(entry,inspect){
  const evidence=lookupMcpd({version,build,modules:profile,baselineSha256:await hash(base),proposalSha256:await hash(original)});
  check(evidence?.exact&&evidence.decision==='ACCEPTED'&&evidence.strict==='REVIEW'&&!evidence.rollback&&
   evidence.proposalSha256===entry.hash&&archive.rows[evidence.rowIndex]===row);
- const held=await replay(inspect,base,original,undo,false);
+ const risk=service&&serviceRisk(row.findings);
+ const held=await replay(inspect,base,original,undo,false,risk);
  const alternate=await replay(inspect,alternativeBase,change,undo,true);
- const message='The original example remains blocked. Undo removed all '+held.objects+
-  ' modeled objects, but strict coverage is incomplete for '+held.gaps.join(', ')+'. '+
-  (service?'Only the changed service example passed strict rollback. ':
-   'Strict rollback passed on a separate '+modules.toUpperCase().replaceAll(',', ' + ')+' model. ')+
+ const message='The original example remains blocked. Undo removed all '+held.objects+' modeled objects. '+
+  (held.risk?'The original and alternative passed offline rollback. The original still carries a traffic risk ('+risk+'). Live rollback is unverified. ':
+   'Strict coverage is incomplete for '+held.gaps.join(', ')+'. '+
+   (service?'Only the changed service example passed strict rollback. ':
+    'Strict rollback passed on a separate '+modules.toUpperCase().replaceAll(',', ' + ')+' model. '))+
   'Studio blocked all '+(held.interrupted+alternate.interrupted)+' incomplete or incorrect undo attempts. '+reason;
  return result('ALTERNATIVE',message,{held,alternate,alternativeModules:modules});
 }

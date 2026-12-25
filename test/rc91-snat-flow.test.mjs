@@ -343,8 +343,11 @@ async function compareRecorded(part,cases){
    assert.doesNotMatch(card,/Configured addresses|Mode · Automap|Mode · None/);
    assert.ok(!card.includes(first)&&!card.includes(ipv6));
    const strict=await inspect(fixture,null);
-   assert.equal(strict.status,'REVIEW',id);
-   assert.equal(strict.rollback_gate.verified,false,id);
+   const reversible=/^(?:http|tcp|https)-/.test(id)||id.startsWith('waf-')&&profile==='asm,ltm';
+   assert.equal(strict.status,reversible?'PASS':'REVIEW',id);
+   assert.equal(strict.rollback_gate.verified,reversible,id);
+   assert.equal(strict.change_report.decision,'BLOCK',id);
+   if(reversible)assert.ok(strict.change_report.factors.some(f=>f.code.startsWith('SNAT')),id);
    counts.unresolved++;
   }else if(part==='translations'){
    const pair=['named-pair','named-other'].includes(key);

@@ -76,7 +76,13 @@ pub fn attach(
         // rollback returned to the complete three-object modeled baseline.
         let restored = (!public
             && state.len() == 3
-            && (checks::modeled_admin_flag(base) || listeners::reversible_pair(base)))
+            && (checks::modeled_admin_flag(base)
+                || listeners::reversible_pair(base)
+                || checks::capacity_hold(base).is_some()
+                || crate::cadence::timing(base, release).is_some()
+                || crate::persistence_recovery::risk(base, release).is_some()
+                || base.values().any(|v| v.kind == "ltm virtual"
+                    && crate::snat_recovery::risk(v, base).is_some())))
             .then_some(state);
         let before = inspect(base, release, now, restored);
         scope = related(&before.edges, roots);

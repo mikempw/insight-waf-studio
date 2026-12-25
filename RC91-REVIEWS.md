@@ -1,15 +1,36 @@
 # RC.91 offline review progress
 
-The six `-impacts` prerelease files use the same 8,880 distinct configuration inputs as [the HTTP profile build](RC91-HTTP-PROFILES.md). The comparison covers 96 groups and 17,882 observations, including duplicates and both module profiles. Each SHA-256 input counts once in this table. An input remains under review if either profile still returns REVIEW.
+The six `-capacity` prerelease files use the same 8,880 distinct configuration inputs as [the HTTP profile build](RC91-HTTP-PROFILES.md). The comparison covers 96 groups and 17,882 observations, including duplicates and both module profiles. Each SHA-256 input counts once in this table. An input remains under review if either profile still returns REVIEW.
 
 | Recorded appliance outcome | At freeze | Still under review | Changed to FAIL | Passed on both profiles after review |
 | --- | ---: | ---: | ---: | ---: |
-| Accepted | 2,490 | 2,236 | 0 | 254 |
+| Accepted | 2,490 | 2,121 | 0 | 369 |
 | Rejected | 2,474 | 0 | 2,474 | 0 |
 | Warning | 26 | 26 | 0 | 0 |
-| Total | 4,990 | 2,262 | 2,474 | 254 |
+| Total | 4,990 | 2,147 | 2,474 | 369 |
 
-## Service impact and recovery
+## Capacity, health and session behavior
+
+The two original VEs accepted these 126 declarations in validation-only trials on TMOS 17.5.1.6 build 0.0.25. The new model verified the deletion sequence on both profiles for 115 inputs and on ASM with LTM for 11 more. Those 11 still need ASM on the other inventory. The same 8,880 inputs remain in scope. No new live checks were made.
+
+| Setting | Additional verified inverses across both profiles | Why traffic still needs attention |
+| --- | ---: | --- |
+| Pool activation minimum | 42 | The threshold exceeds membership. Check failover at reduced capacity. |
+| IPv4 rate masks | 40 | A prefix longer than 32 bits cannot establish client grouping. |
+| Zero interval or timeout | 24 | Verify probe scheduling and failure detection. The separate 19 monitor warnings remain on review. |
+| SNAT | 89 | Check mode, redundant members, translation state, address family and return path. |
+| Source persistence | 24 | The effective group or record lifetime is unresolved. |
+| Cookie persistence | 22 | Check cookie naming and hash settings with the application. |
+
+**All 241 new inverses retain a traffic block.** The model creates a bounded service on its original modeled inventory and removes it in dependency order. No prior device setting is invented. All 1,185 single-command omissions failed. The comparison UI preserves both the operational reason and the separate lab correction where one exists. Changing the input invalidates its exact appliance match.
+
+Native Rust and WebAssembly agreed on all 17,760 distinct input and profile combinations, including the risk decision and rollback gate. Across 5,330 passing checks, all full scripts restored modeled state. All 27,258 omissions and 5,328 wrong-target controls failed. The independent risk assessment blocked 436 passes, sent 4,627 to review and classified 267 as ready for review. No pass authorizes deployment.
+
+Both engines block 4,141 recorded refusals. Of 4,713 accepted inputs, 2,592 now pass on both modeled profiles. The editor explains 2,094 of the 2,121 remaining accepted reviews. The other 27 remain separate prediction checks. All 26 original warnings stay under review.
+
+Of the [73 committed recovery reviews](RC91-RECOVERY-REVIEWS.md), 29 now have verified modeled inverses and unresolved service risks. All 73 still lack proof of committed recovery. Neither device quarantine changed.
+
+## Previous service impact and recovery
 
 The two VEs accepted all 78 declarations in this update during the original validation-only trials. The strict model now verifies configuration and rollback on 140 additional profile checks. No new appliance tests or live changes were made. The table separates the rollback result from the operational decision.
 

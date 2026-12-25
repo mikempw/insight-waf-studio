@@ -19,13 +19,13 @@ test('all fourteen receipts bind each review to one exact profile and proposal o
  assert.equal(summary.parts,14);
  assert.equal(summary.scanned,4202);
  assert.equal(summary.accepted,2734);
- assert.equal(summary.observations,939);
- assert.equal(summary.distinctProposals,496);
+ assert.equal(summary.observations,865);
+ assert.equal(summary.distinctProposals,459);
  assert.equal(proposals.length,summary.distinctProposals);
  assert.equal(rows.length,summary.observations);
- assert.deepEqual(summary.byProfile,{'asm,ltm':473,'apm,ltm':466});
- assert.equal(sum(summary.byPart),939);
- assert.equal(proposals.filter(p=>p.observations.length===2).length,443);
+ assert.deepEqual(summary.byProfile,{'asm,ltm':436,'apm,ltm':429});
+ assert.equal(sum(summary.byPart),865);
+ assert.equal(proposals.filter(p=>p.observations.length===2).length,406);
  const bindings=new Map(proposals.map(p=>[p.proposalSha256,p]));
  assert.equal(bindings.size,proposals.length);
  const original=[0,0],verified=[0,0];
@@ -67,17 +67,17 @@ test('all fourteen receipts bind each review to one exact profile and proposal o
  }
  assert.equal(count,rows.length);
  assert.deepEqual(original,[508,488]);
- assert.deepEqual(verified,[35,22]);
+ assert.deepEqual(verified,[72,59]);
  assert.equal(count+sum(verified),996);
 });
 
 test('overlapping findings and provision gaps remain distinct from review and object counts',()=>{
- assert.equal(summary.singleBlocker,584);
- assert.equal(summary.multipleBlockers,355);
- assert.equal(sum(summary.blockerSets),939);
- assert.equal(summary.findingOccurrences,2225);
- assert.equal(summary.objects,4570);
- assert.equal(summary.objectGaps,1975);
+ assert.equal(summary.singleBlocker,516);
+ assert.equal(summary.multipleBlockers,349);
+ assert.equal(sum(summary.blockerSets),865);
+ assert.equal(summary.findingOccurrences,2145);
+ assert.equal(summary.objects,4262);
+ assert.equal(summary.objectGaps,1901);
  assert.equal(sum(summary.byGapKind),summary.objectGaps);
  assert.equal(summary.indexedOnly,804);
  assert.equal(summary.withProvisionGaps,825);
@@ -106,10 +106,10 @@ test('overlapping findings and provision gaps remain distinct from review and ob
 test('a supplied inverse never turns structural restoration into a verified recovery',()=>{
  assert.equal(summary.templates,2);
  assert.equal(summary.templateProposals,1);
- assert.equal(summary.structuralMatches,895);
+ assert.equal(summary.structuralMatches,821);
  assert.equal(summary.missingInverseEvidence,44);
- assert.deepEqual(summary.byInverse,{STRUCTURAL_ONLY:895,MISSING_PRIOR:42,UNSUPPORTED:2});
- assert.equal(summary.negativeControls,895);
+ assert.deepEqual(summary.byInverse,{STRUCTURAL_ONLY:821,MISSING_PRIOR:42,UNSUPPORTED:2});
+ assert.equal(summary.negativeControls,821);
  for(const item of [summary,...rows]){
   assert.equal(item.blocked,true);
   assert.equal(item.status,'HOLD');

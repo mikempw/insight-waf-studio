@@ -214,10 +214,10 @@ export async function acceptedInventory(){
   }
  }
  const summary={scanned,accepted,...summarize(proposals)};
- assert.deepEqual([scanned,accepted,summary.observations,proposals.length],[4202,2734,939,496]);
- assert.deepEqual(summary.byInverse,{STRUCTURAL_ONLY:895,MISSING_PRIOR:42,UNSUPPORTED:2});
+ assert.deepEqual([scanned,accepted,summary.observations,proposals.length],[4202,2734,865,459]);
+ assert.deepEqual(summary.byInverse,{STRUCTURAL_ONLY:821,MISSING_PRIOR:42,UNSUPPORTED:2});
  assert.deepEqual([summary.findingOccurrences,summary.objectGaps,summary.indexedOnly,summary.withProvisionGaps],
-  [2225,1975,804,825]);
+  [2145,1901,804,825]);
  return {summary,proposals};
 }
 

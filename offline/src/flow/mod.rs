@@ -589,6 +589,15 @@ fn trace_with<'a, 'b: 'a>(
             "Listener admission depends on live connection and rate counters. The configured path does not predict admission.",
         );
     }
+    if q.dst.is_ipv4() && ["rate-limit-src-mask", "rate-limit-dst-mask"]
+        .iter()
+        .any(|k| val(v, k).is_some_and(|raw| raw.parse::<u32>().is_ok_and(|width| width > 32)))
+    {
+        warn(
+            &mut r,
+            "A rate mask exceeds the IPv4 address width. Verify source and destination grouping separately. Admission is unknown.",
+        );
+    }
     r["profiles"] = names(v, "profiles");
     r["irules"] = names(v, "rules");
     if !list(v, "rules").is_empty() {
