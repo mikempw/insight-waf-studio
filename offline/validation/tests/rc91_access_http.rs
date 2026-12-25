@@ -1,5 +1,5 @@
-//! The service and access components can pass separately while the full
-//! service remains held for access, profile and rollback checks.
+//! An APM inventory can reverse the stock Web Security attachment.
+//! Access behavior and deployment remain unverified on either inventory.
 use studio_validation::predict;
 const LAB: &str = "sys global-settings { hostname lab.example.invalid }\nsys provision asm { level nominal }\nsys provision ltm { level nominal }\n";
 const SERVICE: &str = "apm policy access-policy /Common/lab_ap { type access-policy }
@@ -18,8 +18,14 @@ fn access_service_does_not_require_cookie_persistence() {
             .replace("/Common/http { }", "/Common/http { context all }")
             .replace("/Common/tcp { }", "/Common/tcp { context all }");
         let advisory = predict(&base, &explicit).unwrap();
-        assert_eq!(advisory["result"]["code"], "ACCESS_SERVICE_COMPONENTS");
-        assert_eq!(advisory["strict"], "REVIEW");
+        let (code, prediction, strict) = if base.contains("provision apm") {
+            ("STRICT_PASS", "MODELED_PASS", "PASS")
+        } else {
+            ("ACCESS_SERVICE_COMPONENTS", "ACCEPTANCE_POSSIBLE", "REVIEW")
+        };
+        assert_eq!(advisory["result"]["code"], code);
+        assert_eq!(advisory["result"]["prediction"], prediction);
+        assert_eq!(advisory["strict"], strict);
         assert_eq!(advisory["deploymentEnabled"], false);
         let bad = explicit.replace("http { context all }", "http { context serverside }");
         assert_eq!(
@@ -27,9 +33,9 @@ fn access_service_does_not_require_cookie_persistence() {
             "REJECTION_RISK"
         );
         let good = predict(&base, SERVICE).unwrap();
-        assert_eq!(good["result"]["code"], "ACCESS_SERVICE_COMPONENTS");
-        assert_eq!(good["result"]["prediction"], "ACCEPTANCE_POSSIBLE");
-        assert_eq!(good["strict"], "REVIEW");
+        assert_eq!(good["result"]["code"], code);
+        assert_eq!(good["result"]["prediction"], prediction);
+        assert_eq!(good["strict"], strict);
         for key in ["nativeVerified", "eligible", "deploymentEnabled"] {
             assert_eq!(good[key], false);
         }

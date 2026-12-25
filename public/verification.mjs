@@ -907,12 +907,15 @@ export function verification({$,work,api,secured,host,download}){
              tx.change_report.factors.some(f=>f.code==='NO_BACKEND'||f.code==='POOL_PRIORITY_CAPACITY'));
           const trafficReview=evidence?.match&&evidence.blocked&&evidence.record.native==='ACCEPTED'&&
             ['STRICT_REVIEW','RISK_BLOCK'].includes(evidence.comparison?.reason)&&/ltm virtual \/Common\/(h2lab|h2r|h2extra|h2mode|fplab|fpcontrol)_vip /.test(proposal);
-          if(trafficReview||capacity||evidence?.blocked&&(evidence?.timingWarning||
+          const retainedPort=evidence?.match&&evidence.blocked&&evidence.record?.exact&&
+            evidence.record.native==='ACCEPTED'&&evidence.comparison?.reason==='RISK_BLOCK'&&
+            tx.change_report.factors.some(f=>f.code==='DNAT_PORT_MISMATCH'&&f.points===80);
+          if(retainedPort||trafficReview||capacity||evidence?.blocked&&(evidence?.timingWarning||
              evidence?.match&&['MCPD_REJECTED','SYNTAX_REJECTED','INPUT_REJECTED'].includes(evidence.record.native))&&
              !evidence.comparison?.review?.correction&&!evidence.serviceAlternative){
             try{
-              const {serviceComparison,capacityComparison,transportReviewComparison}=await import('./rc91-service-comparison.mjs');
-              const alternative=await (trafficReview?transportReviewComparison:capacity?capacityComparison:serviceComparison)(baseline,proposal,labProfile);
+              const {serviceComparison,capacityComparison,transportReviewComparison,dnatComparison}=await import('./rc91-service-comparison.mjs');
+              const alternative=await (retainedPort?dnatComparison:trafficReview?transportReviewComparison:capacity?capacityComparison:serviceComparison)(baseline,proposal,labProfile);
               if(alternative)evidence.serviceAlternative=alternative;
             }catch{/* A missing comparison cannot change the original decision. */}
           }

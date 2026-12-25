@@ -84,5 +84,5 @@ test('all frozen accepted editor reviews explain the hold without granting deplo
   ACCESS_PROFILE_REVIEW:[160,1300],AFM_ATTACHMENT_REVIEW:[146,732]});
  assert.deepEqual([seen.size,independent,held.size,alternatives.size],[8880,54,1976,1044]);
  assert.deepEqual(counts,{OTHER_PROFILE:1890,CREDENTIAL_REQUIRED:2,SERVICE_CORRECTION:28,
-  CURRENT_SETTING:12,FIRST_USE_BLOCKED:308,STRUCTURAL_ONLY:1393});
+  CURRENT_SETTING:12,FIRST_USE_BLOCKED:308,STRUCTURAL_ONLY:1389});
 });

@@ -20,7 +20,7 @@ export const start=freeze(pinned('rc91-review-start','e0328aa3a2a34ac051e8acb37f
 export const refusalCodes=freeze(pinned('rc91-refusal-codes','1bf0b8c2d0309cf8fb9caeb58c142520da667485b6e9720103825cc7b9175f95'));
 // Test-only proposal, inverse and profile mask. Runtime verdicts never
 // consult these hashes. Require literal acceptance on both original VEs.
-export const acceptedUndo=freeze(pinned('rc91-accepted-undo','499e959c00330a2783ab75ca56afeed07f523c8124f0a22506716189ef9c4edc'));
+export const acceptedUndo=freeze(pinned('rc91-accepted-undo','d3179fb7e7cdb78e175fa634a69edc39e0be884c2282728f23073bb000e4d28a'));
 // The same partition declaration appears twice in the archive. Both records
 // must match the same proposal digest and inverse before counting it once.
 export function inverseProof(part,i){

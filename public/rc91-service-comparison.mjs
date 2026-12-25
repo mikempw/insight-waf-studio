@@ -76,18 +76,39 @@ export async function transportReviewComparison(base,proposal,profile){
   const proxy=(proposal.includes(' /Common/fastL4 { ')||proposal.includes(' ip-protocol udp '))&&
    text.includes(' ip-protocol tcp ')&&text.includes(' /Common/tcp { ')&&!text.includes(' /Common/fastL4 ');
   if(!gateway&&!proxy)return null;
-  const [original,sha256]=await Promise.all([digest(proposal),digest(text)]);
-  if(original===sha256)return null;
-  for(const modules of profiles){
-   const scope={modules,version:'17.5.1.6',build:'0.0.25',baselineSha256:await digest(modeledBaseline(modules))};
-   const input=matrixLookup({...scope,proposalSha256:original});
-   const alternative=matrixLookup({...scope,proposalSha256:sha256});
-   if(![input,alternative].every(r=>r?.exact&&!r.conflict&&!r.template&&!r.eligible&&r.native==='ACCEPTED')||
-      input.strict!=='PASS'||alternative.strict!=='PASS')return null;
-  }
-  return Object.freeze({advice,text,sha256,strict:'PASS',trafficReview:true,eligible:false,
-   nativeVerified:false,deploymentEnabled:false,rollbackVerified:false});
+  return await trafficPair(proposal,advice,text);
  }catch{return null}
+}
+// Compare the two recorded ports only. A retained destination address has a
+// different alternative that changes both flags, and must be called out.
+export async function dnatComparison(base,proposal,profile){
+ try{
+  if(typeof proposal!=='string'||proposal.length>4096||!profiles.includes(profile)||
+     base!==modeledBaseline(profile))return null;
+  const lines=proposal.split('\n'),pool=lines[2],listener=lines[3];
+  if(lines.length!==5||lines[4]||!pool.startsWith('ltm pool ')||pool.split(':8443 ').length!==3||
+     !listener.startsWith('ltm virtual ')||!listener.includes(':443 ip-protocol tcp ')||
+     listener.split(' translate-port disabled ').length!==2)return null;
+  const both=listener.includes(' translate-address disabled ');
+  const text=proposal.replace(' translate-port disabled ',' translate-port enabled ')
+    .replace(' translate-address disabled ',' translate-address enabled ');
+  const advice=both?
+   'This comparison enables both address and port translation. The modeled destination changes from the listener address on port 443 to a pool member address on port 8443. Confirm both changes are intended and test the backend and return path.':
+   'The listener retains port 443, but both pool members specify 8443. This comparison enables port translation to 8443. Confirm which port the backend serves and test the connection.';
+  return await trafficPair(proposal,advice,text);
+ }catch{return null}
+}
+async function trafficPair(proposal,advice,text){
+ const [original,sha256]=await Promise.all([digest(proposal),digest(text)]);
+ if(original===sha256)return null;
+ for(const modules of profiles){
+  const scope={modules,version:'17.5.1.6',build:'0.0.25',baselineSha256:await digest(modeledBaseline(modules))};
+  const input=matrixLookup({...scope,proposalSha256:original});
+  const alternative=matrixLookup({...scope,proposalSha256:sha256});
+  if(![input,alternative].every(r=>r?.exact&&!r.conflict&&!r.template&&!r.eligible&&r.native==='ACCEPTED'&&r.strict==='PASS'))return null;
+ }
+ return Object.freeze({advice,text,sha256,strict:'PASS',trafficReview:true,eligible:false,
+  nativeVerified:false,deploymentEnabled:false,rollbackVerified:false});
 }
 async function compare(base,proposal,profile,capacity){
  try{
