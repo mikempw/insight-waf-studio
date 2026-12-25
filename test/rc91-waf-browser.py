@@ -3,6 +3,7 @@ from http.server import ThreadingHTTPServer
 from hashlib import sha256
 import json
 import os
+import sys
 from pathlib import Path
 from runpy import run_path
 from threading import Thread
@@ -120,6 +121,10 @@ def exercise(browser, origin, width):
         assert previous == snapshot()
         assert at('#vFlow').evaluate('e=>e.scrollWidth<=e.clientWidth+1'), width
 
+    # The fixture opens the verifier on load. Installed Studio opens at home.
+    if not at('#verifyDialog').is_visible():
+        at('#openVerify').click()
+    expect(at('#verifyDialog')).to_be_visible()
     at('#vFormat').select_option('merge')
     at('#vWafBuilder > summary').click()
     expect(choice).to_have_value('combined-default-enable')
@@ -172,9 +177,18 @@ def exercise(browser, origin, width):
     uri.fill('/other?key=' + MARKER)
     trace('WAF policy selected', 'main')
     expect(waf).to_contain_text('rule other')
-    at('#vSave').click()
-    assert page.evaluate('marker=>downloads.length===1 && !downloads[0].body.includes(marker)', MARKER)
-    exported = page.evaluate('downloads[0]')
+    if page.evaluate('Array.isArray(window.downloads)'):
+        at('#vSave').click()
+        assert page.evaluate('downloads.length===1')
+        exported = page.evaluate('downloads[0]')
+    else:
+        with page.expect_download() as pending:
+            at('#vSave').click()
+        download = pending.value
+        assert download.failure() is None
+        exported = {'name': download.suggested_filename, 'body': download.path().read_text(encoding='utf-8')}
+        download.delete()
+    assert MARKER not in exported['body']
     assert exported['name'] == 'change-review.json'
     review = json.loads(exported['body'])
     tx, evidence = review['tx'], review['recordedMerge']
@@ -303,6 +317,13 @@ def exercise(browser, origin, width):
 
 
 if __name__ == '__main__':
+    if sys.argv[1:] == ['--installed']:
+        with sync_playwright() as pw:
+            browser = pw.chromium.launch(executable_path=os.environ['BROWSER'])
+            for site, size in [('http://127.0.0.1:8081/', 320), ('http://localhost:8080/', 1280)]:
+                exercise(browser, site, size)
+            browser.close()
+        sys.exit(0)
     with ThreadingHTTPServer(('127.0.0.1', 0), Assets) as server, sync_playwright() as pw:
         Thread(target=server.serve_forever, daemon=True).start()
         try:
