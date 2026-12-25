@@ -76,7 +76,7 @@ export async function rehearsalAudit(native=false,selected=parts){
   }
   // The full audit includes only outstanding reviews. Subset audits
   // (including later matrix additions) have independent reference counts.
-  if(native&&selected===parts)assert.equal(comparisons,5221);
+  if(native&&selected===parts)assert.equal(comparisons,4777);
   return {total,counts,expanded,structural,alternatives,pairedCorrections,comparisons,deploymentEnabled:false};
  }finally{if(dir)rmSync(dir,{recursive:true,force:true})}
 }

@@ -29,7 +29,7 @@ A second [frozen forecast](test/rc91-translations-plan.json) covered 40 named tr
 
 For each of the 48 rejected declarations across both sets, Studio compares one replacement accepted on both VEs. The corrected forward advisory matches 296 of 296 observations on replay. It distinguishes possible acceptance and rejection risk. This is a post-correction comparison on known inputs. It does not guarantee the exact diagnostic or behavior of other proposals.
 
-Of 200 accepted observations, 100 passed strict offline verification and 100 restored the modeled object list only. The latter remain on review. Negative controls blocked 1,216 incomplete inverses, 164 premature pool deletions and 60 premature translation deletions. A listener must release the translation pool before its removal. A pool must release the member before deletion of its translation, including references by address. The [original 73 recovery reviews](RC91-RECOVERY-REVIEWS.md) require separate evidence.
+Of 200 accepted observations, 147 passed strict offline verification. The 47 newly reversible examples retain a traffic block. The other 53 restored only the modeled object list and remain under review. Negative controls blocked 1,216 incomplete inverses, 164 premature pool deletions and 60 premature translation deletions. A listener must release the translation pool before its removal. A pool must release the member before deletion of its translation, including references by address. The [original 73 recovery reviews](RC91-RECOVERY-REVIEWS.md) require separate evidence.
 
 ## Reproduce offline
 

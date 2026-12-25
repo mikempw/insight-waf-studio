@@ -7,6 +7,8 @@ import assert from 'node:assert/strict';
 import {runInNewContext} from 'node:vm';
 import {createHash} from 'node:crypto';
 import {inputs,workerBytes} from './rc88-cross-trial.mjs';
+import {operationalRisk} from './rc85-operational.mjs';
+import {boundMergeRecovery} from '../public/rollback-evidence.mjs';
 import {compilePair,renderPair} from '../scripts/rc88-cross-index.mjs';
 import {reviewOptions} from '../public/rc88-review-editor.mjs';
 import {recordedMerge,modeledBaseline} from '../public/merge-generator.mjs';
@@ -46,8 +48,11 @@ test('all 73 review bindings appear in both attended runs with distinct profile 
 test('the verifier binds results to proposals and profiles and never promotes a rejection or template',async()=>{
  const ctx={TextDecoder,TextEncoder,atob,postMessage:r=>ctx.result=r};
  runInNewContext(workerBytes(),ctx);
+ const active={TextDecoder,TextEncoder,atob,postMessage:r=>active.result=structuredClone(r)};
+ runInNewContext(readFileSync('public/offline-worker.js','utf8'),active);
  for(const [i,{modules}] of pair.profiles.entries()){
   const base=modeledBaseline(modules);
+  const counts={};
   for(const [j,{text:change,sha256}] of cases.entries()){
    const query={modules,baselineSha256:sha(base),proposalSha256:sha256,version:pair.version,build:pair.build};
    const ref=pairedLookup(query);
@@ -55,8 +60,27 @@ test('the verifier binds results to proposals and profiles and never promotes a 
    assert.equal(ref.strict,pair.predictions[i][j]);
    assert.equal(pairedLookup({...query,proposalSha256:sha(change+' ')}),null);
    assert.equal(pairedLookup({...query,baselineSha256:sha(base+' ')}),null);
-   await ctx.onmessage({data:{mode:1,base,change,strict:true,network:'',target:pair.version}});
-   const shown=await recordedMerge(base,change,modules,pair.version,ctx.result);
+   const data={mode:1,base,change,strict:true,network:'',target:pair.version};
+   await ctx.onmessage({data});
+   await active.onmessage({data});
+   assert.equal(ctx.result.status,ref.strict);
+   const risk=operationalRisk(change);
+   const shown=await recordedMerge(base,change,modules,pair.version,active.result);
+   if(risk){
+    assert.deepEqual([ref.strict,ref.native,ref.template],['REVIEW','ACCEPTED',false]);
+    assert.ok(ctx.result.findings.some(f=>f.code===risk));
+    // An older result must never be accepted as the active model report.
+    const stale=await recordedMerge(base,change,modules,pair.version,ctx.result);
+    assert.deepEqual([stale.match,stale.blocked,stale.comparison.decision,stale.comparison.reason],
+     [false,true,'UNKNOWN','DISAGREEMENT']);
+    assert.equal(active.result.status,'PASS');
+    assert.equal(active.result.native_verified,false);
+    assert.ok(await boundMergeRecovery(active.result,base,change));
+    assert.equal(active.result.change_report.decision,'BLOCK');
+    assert.deepEqual(active.result.change_report.factors.map(f=>[f.code,f.points]),[[risk,80],['UNTESTED',10]]);
+    assert.equal(shown.comparison.reason,'RISK_BLOCK');
+    counts[risk]=(counts[risk]??0)+1;
+   }else assert.equal(active.result.status,ref.strict);
    assert.equal(shown.eligible,false);
    if(ref.template){
     assert.ok(!shown.match&&shown.blocked);
@@ -64,8 +88,9 @@ test('the verifier binds results to proposals and profiles and never promotes a 
    }
    assert.equal(shown.comparison.decision,ref.decision);
    assert.equal(shown.match,ref.exact);
-   if(ref.decision!=='ACCEPTED'||ref.strict!=='PASS'||ctx.result.change_report.decision==='BLOCK')assert.equal(shown.blocked,true);
+   if(ref.decision!=='ACCEPTED'||ref.strict!=='PASS'||active.result.change_report.decision==='BLOCK')assert.equal(shown.blocked,true);
   }
+  assert.deepEqual(counts,{MONITOR_ZERO:2,POOL_PRIORITY_CAPACITY:9,RATE_MASK_SCOPE:18});
  }
 });
 

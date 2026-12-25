@@ -12,6 +12,9 @@ test('all 47 accepted warnings have a separately accepted correction with verifi
  for(const flag of ['freshDeviceEvidence','originalRollbackVerified','liveRestorationVerified','serviceVerified','deploymentEnabled'])
   assert.equal(result[flag],false);
  assert.equal(new Set(result.results.map(r=>r.original)).size,47);
+ assert.deepEqual(Object.fromEntries(Object.entries(Object.groupBy(result.results,r=>r.operationalRisk??'held'))
+  .map(([key,rows])=>[key,rows.length])),
+  {MONITOR_ZERO:2,POOL_PRIORITY_CAPACITY:9,RATE_MASK_SCOPE:18,held:18});
  assert.deepEqual(Object.fromEntries(Object.entries(Object.groupBy(result.results,r=>r.task)).map(([key,rows])=>[key,rows.length])),
   {'ltm/Pool monitor':2,'ltm/Create pool':9,'ltm/Create virtual server':18,'asm/Policy attachment':18});
 });

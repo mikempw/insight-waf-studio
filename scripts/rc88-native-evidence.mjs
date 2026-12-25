@@ -52,7 +52,11 @@ export async function forecasts(native=false,current=false){
     const side=profiles.indexOf(modules);
     if(current&&onAcceptedProfile(part,j,side)){
      checkAccepted(part,j,side,tx);
-     assert.equal(tx.change_report.decision,'READY_FOR_REVIEW');
+     if(part===5)assert.equal(tx.change_report.decision,'READY_FOR_REVIEW');
+     else{
+      assert.equal(tx.change_report.decision,'BLOCK');
+      assert.ok(['MONITOR_ZERO','POOL_PRIORITY_CAPACITY','RATE_MASK_SCOPE'].includes(tx.change_report.factors[0].code));
+     }
      assert.notEqual(tx.applied,true);
     }
     assert.ok(!result.eligible&&!result.deploymentEnabled&&!result.nativeVerified);
@@ -64,8 +68,8 @@ export async function forecasts(native=false,current=false){
  }
  return {worker:hash(worker),results};
 }
-// The original 1,353 declarations have just three measured positive
-// changes, all on the second lab profile. Keep the earlier profiles pinned.
+// A pinned inverse can establish structural acceptance. Traffic holds
+// and the original profile-specific observations remain independent.
 function onAcceptedProfile(part,index,side){
  return Boolean(inverseProof(part,index)?.[2]&(1<<side));
 }
@@ -106,10 +110,10 @@ export function checkActiveForecast(active,frozen){
   assert.equal(receipt.inputs,inputs);
   for(let i=0;i<rows[0].length;i++)for(const [side,row] of rows.entries()){
    if(onAcceptedProfile(part,i,side)){
-    assert.deepEqual(row[i],['REVIEW','ACCEPTANCE_POSSIBLE','PROVISIONING_CONTEXT']);
+    assert.deepEqual(row[i].slice(0,2),['REVIEW','ACCEPTANCE_POSSIBLE']);
+    accepted.push([part,i,side,row[i][2]]);
     for(const peer of receipt.reports)assert.deepEqual(peer[i],[0,'ACCEPTED']);
     row[i]=['PASS','MODELED_PASS','STRICT_PASS'];
-    accepted.push([part,i,side]);
     continue;
    }
    if(row[i][0]===active.results[group].rows[side][i][0])continue;
@@ -126,7 +130,9 @@ export function checkActiveForecast(active,frozen){
    row[i]=['FAIL','REJECTION_RISK','STRICT_FAILURE'];
   }
  }
- assert.deepEqual(accepted,[[5,123,1],[5,125,1],[5,126,1]]);
+ assert.equal(accepted.length,77);
+ assert.deepEqual(accepted.filter(([part])=>part===5).map(row=>row.slice(0,3)),[[5,123,1],[5,125,1],[5,126,1]]);
+ assert.equal(hash(JSON.stringify(accepted)),'c19ffa8b1eedb15da0f2ec7f3a3d1cc116a92eb86476273455fe2b755254f4c2');
  assert.equal(additional.length,100);
  assert.equal(changed.length,398);
  assert.equal(hash(JSON.stringify(changed)),'e4e02c09d2e1f262b661e2bd75ca456f1bb376d3dc26f23d30b129251e9cbd07');

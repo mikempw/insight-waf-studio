@@ -1,6 +1,7 @@
 // Exact paired examples only. Keep the original strict REVIEW, even when
-// deleting the modeled objects restores the synthetic baseline. Every PASS
-// below belongs to an independent exercise with a different input or profile.
+// deleting the modeled objects restores the synthetic baseline. A later
+// modeled inverse for the original can never remove its traffic block.
+import {serviceRisk,serviceBlocked} from './rc88-recovery-review.mjs';
 import {fullLookup,matrixLookup} from './rc88-full-lookup.mjs';
 import archive from './rc88-mcpd-index.mjs';
 import {modeledBaseline} from './merge-generator.mjs';
@@ -54,7 +55,7 @@ function checkCoverage(c){
   c.percent===(c.in_scope?Math.floor(c.clear*1000/c.in_scope)/10:null));
 }
 
-async function replay(input,inspect,forward,status,undo){
+async function replay(input,inspect,forward,status,undo,risk=null){
  const {base,change,baselineSha256,proposalSha256}=input;
  const tx=await inspect({mode:undo?9:1,strict:true,base,change,network:'',target:version+(undo?'\n'+undo:'')});
  const r=tx.change_report,sha=r.sha256;
@@ -78,7 +79,8 @@ async function replay(input,inspect,forward,status,undo){
   check(gate.required===true&&gate.source===(undo?'supplied':'generated')&&
    gate.verified===pass&&gate.status===(pass?'VERIFIED':'BLOCKED'));
  }
- check(pass?['REVIEW','READY_FOR_REVIEW'].includes(r.decision)&&!tx.findings.length:r.decision==='BLOCK');
+ if(risk)check(serviceBlocked(tx,risk));
+ check(pass?(risk||['REVIEW','READY_FOR_REVIEW'].includes(r.decision))&&!tx.findings.length:r.decision==='BLOCK');
  if(!undo){
   check(tx.manual_rollback.status==='NOT_REQUESTED'&&r.rollback.manual==='NOT_REQUESTED'&&
    r.rollback.residual_count===null);
@@ -128,6 +130,14 @@ async function replay(input,inspect,forward,status,undo){
  return tx;
 }
 
+// Only the original services and the two recorded rename sets have
+// independently checked alternatives. Exclude arbitrary customer edits.
+export function correctionRisk(change){
+ const prefix=/\/Common\/(vx|shopwest)_/.exec(change)?.[1];
+ const fix=services.find(s=>(prefix?s.original.replaceAll('/Common/qa_','/Common/'+prefix+'_'):s.original)===change);
+ return {'ltm/Pool monitor':'MONITOR_ZERO','ltm/Create pool':'POOL_PRIORITY_CAPACITY',
+  'ltm/Create virtual server':'RATE_MASK_SCOPE'}[fix?.task]??null;
+}
 export async function acceptedReview(input,inspect){
  try{
   const {modules,base,change}=input;
@@ -138,8 +148,10 @@ export async function acceptedReview(input,inspect){
   const original=await context(modules,base,change),record=fullLookup(original);
   if(!record){
    const current=matrixLookup(original);
-   if(current?.native!=='ACCEPTED'||current.strict!=='REVIEW'||!current.exact||current.template)return null;
-   const proof=await pairedRehearsal(original,inspect);
+   if(current?.native!=='ACCEPTED'||!current.exact||current.template||current.eligible!==false)return null;
+   const risk=current.strict==='PASS'&&current.rollback?correctionRisk(change):null;
+   if(current.strict!=='REVIEW'&&!risk)return null;
+   const proof=await pairedRehearsal(original,inspect,risk);
    unchanged();
    return proof;
   }
@@ -148,8 +160,22 @@ export async function acceptedReview(input,inspect){
   if(record.template)return held('CREDENTIAL_REQUIRED',
    'The VE tested a temporary LDAP binding. Capture the original binding and retain a protected credential reference. A template cannot recover a credential.');
   check(record.exact);
-  const before=await replay(original,inspect,'REVIEW','REVIEW');
-  check(JSON.stringify([...new Set(before.findings.map(f=>f.code))])===JSON.stringify(record.warnings));
+  let risk=serviceRisk(record.warnings);
+  let before;
+  if(risk){
+   const current=matrixLookup(original);
+   check(current?.exact&&current.native==='ACCEPTED'&&current.strict==='PASS'&&current.rollback&&
+    current.eligible===false&&services.some(s=>s.original===change));
+   // The archive worker retains its original review and all its findings.
+   // Never credit structural recovery unless this specific report proves it.
+   const first=await inspect({mode:1,strict:true,base,change,network:'',target:version});
+   if(first.forward_status==='REVIEW')risk=null;
+   const expected=risk?'PASS':'REVIEW';
+   before=await replay(original,async()=>first,expected,expected,null,risk);
+  }
+  else before=await replay(original,inspect,'REVIEW','REVIEW');
+  const strict=risk?'PASS':'REVIEW';
+  if(!risk)check(JSON.stringify([...new Set(before.findings.map(f=>f.code))])===JSON.stringify(record.warnings));
   unchanged();
   if(change==='sys provision sslo { level nominal }\n')return held('FIRST_USE_BLOCKED',
    'First use left a residual provisioning entry. Omit the setting only when nominal SSLO is already confirmed. Otherwise keep the change blocked.');
@@ -170,12 +196,14 @@ export async function acceptedReview(input,inspect){
    // For a service correction only object bodies change. Check the original
    // object identities against the exact inverse before reusing it.
    check(before.changes.length===lines.length&&before.changes.every(c=>c.action==='create'&&lines.includes('delete '+c.object)));
-   await replay(original,inspect,'REVIEW','REVIEW',undo);
-   await replay(original,inspect,'REVIEW','FAIL',broken);
+   await replay(original,inspect,strict,strict,undo,risk);
+   await replay(original,inspect,strict,'FAIL',broken,risk);
   }
   unchanged();
   const alternative=Object.freeze({...alt,undo,strict:true,negativeControlRejected:true,
    risk:generated.change_report.decision,...flags});
+  if(risk)return held(draft.kind,'The model restored the original and alternative examples. The original remains blocked for traffic risk ('+
+   risk+'). '+draft.reason+' Live rollback remains unverified.',true,alternative);
   const originalResult=structuralMatch?
    'Removing the modeled objects restored the original object list. Strict coverage remains incomplete. ':'';
   return held(draft.kind,originalResult+draft.reason+
@@ -185,13 +213,21 @@ export async function acceptedReview(input,inspect){
 
 // The RC.91 additions have their own observed profiles. Keep the initial
 // report separate from both a change in inventory and a service correction.
-async function pairedRehearsal(original,inspect){
+async function pairedRehearsal(original,inspect,risk){
  const {rehearseStructure}=await import('./rc91-structural-inverse.mjs');
  const {adjustedExample}=await import('./rc91-remedies.mjs');
  const {mergeForecast}=await import('./rc91-merge-forecast.mjs');
  const {base,modules,change}=original;
- const before=await replay(original,inspect,'REVIEW','REVIEW');
- const structure=await rehearseStructure({...original,tx:before},inspect);
+ const status=risk?'PASS':'REVIEW';
+ const before=await replay(original,inspect,status,status,null,risk);
+ let structure;
+ if(risk){
+  const undo=before.generated_rollback.script,lines=undo.trimEnd().split('\n');
+  check(lines.length>1&&lines.every(s=>s.startsWith('delete ')));
+  await replay(original,inspect,'PASS','PASS',undo,risk);
+  await replay(original,inspect,'PASS','FAIL',lines.slice(1).join('\n')+'\n',risk);
+  structure={structuralMatch:true,negativeControls:1,message:'The original passed modeled rollback but remains blocked for traffic risk ('+risk+').'};
+ }else structure=await rehearseStructure({...original,tx:before},inspect);
  check(structure);
  if(structure.outcome==='MISSING_PRIOR'){
   if(settingsRows.some(row=>row.prior===change))
@@ -203,6 +239,7 @@ async function pairedRehearsal(original,inspect){
  const scope=await mergeForecast(before,base,change,modules);
  check(scope);
  const suggestion=adjustedExample(change);
+ if(risk)check(suggestion);
  let example,reason,receipt=null;
  if(suggestion){
   const {default:data}=await import('./rc91-remedy-data.mjs');
@@ -247,7 +284,8 @@ async function pairedRehearsal(original,inspect){
  const alternative=Object.freeze({...example,undo,strict:true,negativeControlRejected:true,
   risk:strict.change_report.decision,recordedAlternativeAt:receipt,...flags});
  return held(suggestion?'SERVICE_CORRECTION':'OTHER_PROFILE',structure.message+' '+reason+
-  ' Only the separate example passed strict rollback replay. The original change remains blocked.',true,alternative);
+  (risk?' The separate correction also passed modeled rollback. Live recovery remains unverified.':
+   ' Only the separate example passed strict rollback replay. The original change remains blocked.'),true,alternative);
 }
 function actionFor(tx){
  const has=code=>tx.findings.some(f=>f.code===code);

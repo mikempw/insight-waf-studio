@@ -30,9 +30,9 @@ test('all accepted strict reviews retain their holds after byte restoration and 
  held(audit);
  assert.equal(audit.freshDeviceEvidence,false);
  assert.equal(audit.slices,14);
- assert.deepEqual(audit.all,{reviews:939,structural:895,missingPrior:42,templates:2,negativeControls:895});
+ assert.deepEqual(audit.all,{reviews:865,structural:821,missingPrior:42,templates:2,negativeControls:821});
  assert.deepEqual(audit.opaque,{reviews:550,structural:506,missingPrior:42,templates:2,negativeControls:506});
- assert.equal(hash(JSON.stringify(audit.cases)),'e4d11b924750c2cdb54fd33578f789023da12a0be87d53e72d64a767479dde48');
+ assert.equal(hash(JSON.stringify(audit.cases)),'06f62c3eca98a99e8b0a6959407e5a8c05cd34d77af2f92f747e7f7c19d2860d');
  for(const row of audit.cases){
   held(row);
   if(row.structuralMatch){

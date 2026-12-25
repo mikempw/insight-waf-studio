@@ -1,4 +1,4 @@
-import {compareForecasts} from './rc91-review-baseline.mjs';
+import {compareForecasts,inverseProof} from './rc91-review-baseline.mjs';
 // Exact links to validate-only alternatives. The amended example has a
 // different service design. A recorded result cannot establish live rollback.
 import {readFileSync,writeFileSync} from 'node:fs';
@@ -82,11 +82,13 @@ export async function remedyIndex(native=false){
  }
  assert.equal(Object.keys(lookup).length,91);
  for(const part of parts.filter(p=>!Number.isInteger(p))){
-  for(const {text,sha256,index} of selectCases('rc88-full-asm-'+part)){
+  for(const [ordinal,{text,sha256,index}] of selectCases('rc88-full-asm-'+part).entries()){
    const src=matrix.lookup[sha256];
-   if(!src.slice(1).every(n=>{
+   if(!src.slice(1).every((n,side)=>{
     const [template,native,,status]=matrix.results[n];
-    return !template&&native==='ACCEPTED'&&status==='REVIEW';
+    const proof=inverseProof(part,ordinal);
+    const replayed=status==='PASS'&&proof?.[0]===sha256&&(proof[2]&(1<<side));
+    return !template&&native==='ACCEPTED'&&(status==='REVIEW'||replayed);
    }))continue;
    const alt=adjustedExample(text);
    if(!alt)continue;

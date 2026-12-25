@@ -12,6 +12,7 @@ import {boundMergeRecovery} from '../public/rollback-evidence.mjs';
 import {modeledBaseline} from '../public/merge-generator.mjs';
 import {lookupMcpd} from '../public/rc88-mcpd-index.mjs';
 import {cases86} from '../test/rc86-cases.mjs';
+import {operationalRisk} from '../test/rc85-operational.mjs';
 import {expectedReviews} from '../test/rc88-review-trial.mjs';
 import paired from '../test/rc88-ve-forecast.json' with {type:'json'};
 import {projectReviews88} from './rc88-evidence.mjs';
@@ -82,12 +83,35 @@ async function audit(verify){
   const alt=confirm(corrected,base,modules,'PASS');
   assert.equal(held.correction.reference,alt.sources[0][1]);
   assert.equal(original.replace(held.correction.before,()=>held.correction.after),corrected);
-  const counts=[];
+  const counts=[],risk=operationalRisk(original);
   for(const custom of [undefined,renamed]){
    const draft=generateServiceFix(index,custom);
    const before=await verify(base,draft.original);
-   assert.equal(before.status,'REVIEW');
-   assert.equal(before.rollback_gate.verified,false);
+   assert.equal(before.native_verified,false);
+   assert.equal(before.change_report.decision,'BLOCK');
+   if(risk){
+    // The archived REVIEW remains intact. The current engine can remove
+    // these new objects, but their traffic settings still need correction.
+    assert.equal(before.status,'PASS');
+    assert.deepEqual(before.change_report.factors.map(f=>[f.code,f.points]),[[risk,80],['UNTESTED',10]]);
+    assert.ok(await boundMergeRecovery(before,base,draft.original));
+    const undo=before.generated_rollback.script;
+    const supplied=await verify(base,draft.original,undo);
+    assert.equal(supplied.status,'PASS');
+    assert.equal(supplied.change_report.decision,'BLOCK');
+    assert.ok(supplied.rollback_gate.verified&&supplied.manual_rollback.matches_baseline);
+    assert.deepEqual(restoredBytes(base,draft.original,undo.trimEnd(),supplied),Buffer.from(base));
+    const lines=undo.trimEnd().split('\n');
+    for(let i=0;i<lines.length;i++){
+     const incomplete=await verify(base,draft.original,lines.toSpliced(i,1).join('\n'));
+     assert.equal(incomplete.rollback_gate.verified,false);
+     assert.notEqual(incomplete.status,'PASS');
+    }
+   }else{
+    assert.equal(task,'asm/Policy attachment');
+    assert.equal(before.status,'REVIEW');
+    assert.equal(before.rollback_gate.verified,false);
+   }
    const objects=draft.corrected.split(/(?=^[a-z])/gm);
    assert.ok(objects.length>1);
    for(let n=1;n<=objects.length;n++){
@@ -114,7 +138,7 @@ async function audit(verify){
    counts.push(objects.length);
   }
   assert.equal(counts[0],counts[1]);
-  results.push({index,task,modules,original:hash(original),correction:hash(corrected),
+  results.push({index,task,modules,original:hash(original),correction:hash(corrected),operationalRisk:risk,
    sameProfileRepeat:modules===reports[0].provisioned.join(','),prefixes:counts[0]});
  }
  return {status:'HOLD',version,build,scope:'VE',worker:currentWorker,cliCompared:supportsCli,

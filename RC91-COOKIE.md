@@ -20,7 +20,7 @@ The [limits forecasts](test/rc91-cookielimits-plan.json) exposed another ten fal
 
 The [revised forecasts](https://github.com/mikempw/insight-waf-studio/commit/f5e881d535e3c0051c41e323adb67a70993e1620) for 52 additional files were committed before the [paired run](https://github.com/mikempw/insight-waf-studio/commit/99c13e8b4ff57094fe05e4f5f09f6cd51bc894e0). All 104 acceptance and refusal predictions agreed. These files changed profile names and both backend endpoints. They also included omitted parents, duplicate fields, mirroring and differently spelled flags. The earlier pre-fix plans remain in the repository.
 
-Across all three file trials the final predictor matched 356 recorded observations on replay. Of the 208 accepted observations, 186 passed strict modeled rollback and 22 stayed on review after a structural comparison. The offline checks caught 1,040 omitted commands and 832 premature deletions. Every refusal has an accepted comparison with the same transport and listener. These counts include both device profiles.
+Across all three file trials the final predictor matched 356 recorded observations on replay. All 208 accepted observations passed modeled rollback. The 22 with unresolved cookie settings retain a traffic block. The offline checks caught 1,040 omitted commands and 832 premature deletions. Every refusal has an accepted comparison with the same transport and listener. These counts include both device profiles.
 
 ## TMSH and recovery
 

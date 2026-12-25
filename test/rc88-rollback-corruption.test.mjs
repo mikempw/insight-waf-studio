@@ -61,8 +61,42 @@ test('mode 1 rejects inconsistent generated evidence even with matching input an
  }
 });
 
+test('modeled service inverses retain the original traffic block under generated and supplied replay',async()=>{
+ const entries=await reviewOptions();
+ const probes=entries.filter(e=>e.service&&['MONITOR_ZERO','POOL_PRIORITY_CAPACITY','RATE_MASK_SCOPE'].includes(e.row.findings[0]));
+ assert.equal(probes.length,29);
+ const input=e=>({version:'17.5.1.6',build:'0.0.25',base:replayConfig,modules:e.profile,
+  change:generateServiceFix(e.service.index).original});
+ for(const entry of probes){
+  const example=await acceptedReview(input(entry),inspect);
+  assert.equal(example?.kind,'SERVICE_CORRECTION',entry.source);
+  assert.ok(example.message.includes(entry.row.findings[0]));
+  assert.ok(example.structuralMatch&&example.blocked&&!example.eligible&&!example.rollbackVerified&&!example.deploymentEnabled);
+  assert.ok(example.alternative.strict&&example.alternative.negativeControlRejected);
+ }
+ const original=input(probes[0]);
+ for(const mode of [1,9])for(const corrupt of [
+  r=>r.decision='READY_FOR_REVIEW',
+  r=>r.factors.find(f=>f.points===80).code='OTHER',
+  r=>r.factors.find(f=>f.points===80).points=20,
+  r=>r.score++
+ ]){
+  let changed=false;
+  const result=await acceptedReview(original,async data=>{
+   const tx=await inspect(data);
+   if(data.mode===mode&&data.change===original.change&&tx.status==='PASS'){
+    corrupt(tx.change_report);
+    changed=true;
+   }
+   return tx;
+  });
+  assert.ok(changed);
+  assert.equal(result,null);
+ }
+});
+
 test('mode 9 requires complete supplied inverse evidence before crediting a separate service alternative',async()=>{
- const entry=(await reviewOptions()).find(e=>e.service&&e.profile==='asm,ltm');
+ const entry=(await reviewOptions()).find(e=>e.source==='ltm-web #3'&&e.profile==='asm,ltm');
  const valid=await recoveryReview(entry.source,inspect);
  assert.equal(valid.status,'ALTERNATIVE');
  assert.equal(valid.held.strict,'REVIEW');

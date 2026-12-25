@@ -159,6 +159,7 @@ test('both VE profiles replay all 1,353 unique declarations without passing any 
    assert.equal(known.size,historical.length);
    const base=replayBase([version,build,profile].join('/')),baseline=hash(base);
    if(native)writeFileSync(join(dir,'base'),base,{mode:0o600});
+   const beforeRisk=[],holds={MONITOR_ZERO:0,POOL_PRIORITY_CAPACITY:0,RATE_MASK_SCOPE:0};
    const statuses=[],prePass=[],passes=[],preFields=[],fieldDeltas=[],preLinked=[],preClosure=[],preTransport=[],prior=[],seen=new Set(),deltas=[];
    const profileIndex=start.profiles.indexOf(profile);
    assert.notEqual(profileIndex,-1);
@@ -195,6 +196,8 @@ test('both VE profiles replay all 1,353 unique declarations without passing any 
     const previous=dependency?'FAIL':original;
     const proof=inverseProof(part,ordinal);
     const promoted=Boolean(proof&&(proof[2]&(1<<profileIndex)));
+    const operational=promoted&&proof[2]===3;
+    beforeRisk.push(operational?previous:status);
     const stricter=previous!==status;
     prePass.push(promoted?previous:status);
     const field=refusalCodes[part]?.[ordinal];
@@ -205,7 +208,22 @@ test('both VE profiles replay all 1,353 unique declarations without passing any 
     preClosure.push(original);
     preTransport.push(dependency||stricter||transportCode?'REVIEW':status);
     prior.push(changeInRules?'REVIEW':status);
-    if(promoted){
+    if(operational){
+     // A verified inverse for new objects does not resolve their traffic risk.
+     // Both profiles must independently match the pinned acceptance and script.
+     const code=part===2?'MONITOR_ZERO':part===3||ordinal<=55?'POOL_PRIORITY_CAPACITY':'RATE_MASK_SCOPE';
+     checkStrict(part,ordinal,original,observations[profileIndex],r);
+     assert.deepEqual([previous,status,observations,report.decision,r.applied===true],
+      ['REVIEW','PASS',[[0,'ACCEPTED'],[0,'ACCEPTED']],'BLOCK',false],ref);
+     assert.deepEqual(report.factors.map(f=>f.code),[code,'UNTESTED'],ref);
+     assert.equal(report.factors[0].points,80,ref);
+     assert.equal(r.generated_rollback.command_count,part===2?5:4,ref);
+     if(profile==='asm,ltm'){
+      const archived=part===2&&ordinal===165?[code,'MONITOR_TIMING']:[code];
+      assert.deepEqual(row.slice(6,11),['ACCEPTED','REVIEW',false,[...archived,'ROLLBACK_REQUIRED'],[]],ref);
+     }else assert.equal(row,undefined,ref);
+     holds[code]++;
+    }else if(promoted){
      // The RC.88 archive has only ASM evidence for these objects. Keep
      // that history unchanged and bind APM to the later paired receipts.
      assert.deepEqual([profile,part,previous,status,row,report.decision,r.native_verified],
@@ -284,7 +302,7 @@ test('both VE profiles replay all 1,353 unique declarations without passing any 
     known.delete(digest);
     const [v,b,,,baseHash,template,observed,strict,restored]=row;
     assert.deepEqual([v,b,baseHash,template,strict,restored],
-     [version,build,baseline,change.includes('@EPHEMERAL@'),changeInRules?'REVIEW':status,r.rollback_gate.verified],ref);
+     [version,build,baseline,change.includes('@EPHEMERAL@'),changeInRules?'REVIEW':status,operational?false:r.rollback_gate.verified],ref);
     if(template){
      assert.equal(status,part===5&&ordinal===88?'FAIL':'REVIEW',ref);
      assert.equal(r.rollback_gate.verified,false,ref);
@@ -306,7 +324,9 @@ test('both VE profiles replay all 1,353 unique declarations without passing any 
    fieldDeltas.sort((a,b)=>a[0]-b[0]||a[1]-b[1]);
    assert.equal(fieldDeltas.length,24);
    assert.deepEqual(passes.sort((a,b)=>a-b),profileIndex===1?[123,125,126]:[]);
-   assert.deepEqual([counts(statuses),hash(JSON.stringify(statuses))],profileIndex===1?
+   assert.deepEqual(holds,{MONITOR_ZERO:2,POOL_PRIORITY_CAPACITY:9,RATE_MASK_SCOPE:18});
+   assert.deepEqual(counts(statuses),profileIndex===1?[819,313,221]:[799,313,241]);
+   assert.deepEqual([counts(beforeRisk),hash(JSON.stringify(beforeRisk))],profileIndex===1?
     [[790,313,250],'598fdc76b1fe4cb06d4dd85be8cb683126f36d626872f30745634687215dda5c']:tightened.get(profile).slice(0,2));
    assert.deepEqual([counts(prePass),hash(JSON.stringify(prePass)),hash(JSON.stringify(fieldDeltas))],tightened.get(profile));
    assert.deepEqual([counts(preFields),hash(JSON.stringify(preFields)),hash(JSON.stringify(deltas))],linked.get(profile));
@@ -316,7 +336,7 @@ test('both VE profiles replay all 1,353 unique declarations without passing any 
    assert.equal(hash(JSON.stringify(preTransport)),preTransportPin);
    assert.equal(hash(JSON.stringify(prior)),priorPin);
   }
-  assert.deepEqual(tally,{acceptedPass:748,acceptedHeld:50,rejectedFail:271,rejectedHeld:0,
+  assert.deepEqual(tally,{acceptedPass:777,acceptedHeld:21,rejectedFail:271,rejectedHeld:0,
    falsePass:0,warnings:6,templates:3,noObservation:1628});
   assert.equal(compared,native?2706:0);
   t.diagnostic('Pinned historical outcomes per declaration and profile '+JSON.stringify(tally));

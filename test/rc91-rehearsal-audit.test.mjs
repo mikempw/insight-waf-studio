@@ -32,18 +32,18 @@ function held(proof){
   assert.equal(proof[field],false);
 }
 
-test('the remaining 431 expanded and 508 archived reviews keep all recovery gates closed',{timeout:180000},async()=>{
+test('the remaining 415 expanded and 450 archived reviews keep all recovery gates closed',{timeout:180000},async()=>{
  const audit=await rehearsalAudit();
  assert.deepEqual(audit,{
-  total:939,counts:{OTHER_PROFILE:669,CREDENTIAL_REQUIRED:2,SERVICE_CORRECTION:130,CURRENT_SETTING:6,
+  total:865,counts:{OTHER_PROFILE:669,CREDENTIAL_REQUIRED:2,SERVICE_CORRECTION:56,CURRENT_SETTING:6,
    FIRST_USE_BLOCKED:36,STRUCTURAL_ONLY:96},
-  expanded:{STRUCTURAL_ONLY:96,FIRST_USE_BLOCKED:34,OTHER_PROFILE:265,SERVICE_CORRECTION:36},
-  structural:895,alternatives:805,pairedCorrections:36,comparisons:0,deploymentEnabled:false
+  expanded:{STRUCTURAL_ONLY:96,FIRST_USE_BLOCKED:34,OTHER_PROFILE:265,SERVICE_CORRECTION:20},
+  structural:821,alternatives:731,pairedCorrections:20,comparisons:0,deploymentEnabled:false
  });
- assert.equal(Object.values(audit.expanded).reduce((a,b)=>a+b),431);
+ assert.equal(Object.values(audit.expanded).reduce((a,b)=>a+b),415);
 });
 
-test('the 57 promoted observations cannot reuse a review-only rehearsal',async()=>{
+test('131 promoted observations keep traffic blocks separate from structural holds',async()=>{
  await prepareFull();
  let archived=0,expanded=0;
  for(const part of parts)for(const [i,row] of cases(part).entries()){
@@ -59,14 +59,20 @@ test('the 57 promoted observations cannot reuse a review-only rehearsal',async()
     requests.push([request.mode,tx.status,tx.rollback_gate.verified]);
     return tx;
    });
-   assert.equal(proof,null);
-   // The three archived reviews use the current worker to confirm
-   // the strict status. None may enter the structural rollback path.
-   assert.deepEqual(requests,part===5?[[1,'PASS',true]]:[]);
+   if([2,3,4,'variants','followup'].includes(part)){
+    held(proof);
+    assert.equal(proof.kind,'SERVICE_CORRECTION');
+    assert.match(proof.message,/blocked for traffic risk/);
+    assert.deepEqual(requests.map(r=>r[1]).sort(),['FAIL','FAIL','PASS','PASS','PASS','PASS']);
+    assert.ok(requests.every(([,s,verified])=>verified===(s==='PASS')));
+   }else{
+    assert.equal(proof,null);
+    assert.deepEqual(requests,part===5?[[1,'PASS',true]]:[]);
+   }
    if(Number.isInteger(part))archived++;else expanded++;
   }
  }
- assert.deepEqual([archived,expanded],[3,54]);
+ assert.deepEqual([archived,expanded],[61,70]);
 });
 
 test('all 18 paired remedies bind to two profiles, preserve the original holds and check both negative controls',async()=>{
@@ -98,8 +104,10 @@ test('all 18 paired remedies bind to two profiles, preserve the original holds a
    assert.equal(alt.modules,text.startsWith('ltm lsn-pool ')?'cgnat,'+modules:modules);
    assert.equal(alt.negativeControlRejected,true);
    assert.equal(alt.strict,true);
+   const pass=['variants','followup'].includes(part)&&[41,42,57,77].some(i=>cases(part)[i].text===text);
+   if(pass)for(const {tx} of calls.slice(0,3))assert.equal(tx.change_report.decision,'BLOCK');
    assert.deepEqual(calls.map(c=>[c.data.mode,c.tx.status,c.tx.rollback_gate.verified]),[
-    [1,'REVIEW',false],[9,'REVIEW',false],[9,'FAIL',false],
+    [1,pass?'PASS':'REVIEW',pass],[9,pass?'PASS':'REVIEW',pass],[9,'FAIL',false],
     [1,'PASS',true],[9,'PASS',true],[9,'FAIL',false]
    ]);
    for(const [i,{data,tx}] of calls.entries()){
@@ -186,7 +194,10 @@ test('tampered inverses, fabricated gates and damaged negative controls cannot p
  assert.deepEqual(runs[5].manual_rollback.steps.map(s=>s.status),['FAILED','SKIPPED','SKIPPED']);
  const edits=[
   [0,t=>t.change_report.sha256.proposal='0'.repeat(64)],
-  [0,t=>t.rollback_gate.verified=true],
+  [0,t=>t.rollback_gate.verified=false],
+  [0,t=>t.change_report.decision='REVIEW'],
+  [0,t=>t.change_report.factors[0].points=0],
+  [1,t=>t.change_report.factors[0].code='OTHER'],
   [1,t=>t.manual_rollback.steps[0].action='modify'],
   [1,t=>t.manual_rollback.matches_baseline=false],
   [1,t=>t.change_report.rollback.gate.required=false],

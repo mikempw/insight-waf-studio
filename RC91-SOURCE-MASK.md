@@ -18,7 +18,7 @@ Each row below is per VE. The refusal columns distinguish MCPD diagnostics from 
 ### Corrections
 
 * The [initial forecast](test/rc91-sourcemask-plan.json) included 12 strict false passes across the two VEs. Noncontiguous masks such as `255.0.255.0` produced `01071329`. A zero timeout produced `01070695`. Both conditions now fail. A dotted, contiguous IPv4 mask and a positive timeout give an accepted alternative. Confirm the intended client grouping and session lifetime before adopting any comparison.
-* Both VEs accepted `timeout indefinite`. The four earlier false refusals now receive a review warning and a separate acceptance prediction. The offline model does not simulate expiry. Both VEs also accepted the maximum unsigned 32-bit value and refused the next integer. This boundary test is not an operational recommendation.
+* Both VEs accepted `timeout indefinite`. Studio keeps a traffic block until the persistence lifetime is verified. The offline model does not simulate expiry. Both VEs also accepted the maximum unsigned 32-bit value and refused the next integer. This boundary test is not an operational recommendation.
 * The file loader accepted IPv6 masks on these IPv4 listeners, `none` and a zero mask. The trace deliberately leaves their effective grouping unresolved. The stock parent or a missing explicit mask cannot establish the effective custom key offline.
 * The initial model abstained on 24 paired observations, including duplicate fields and malformed masks. The revised predictor handles those shapes. Every measured refusal has a separate file accepted by both appliances. A changed fallback or default can change service behavior.
 
@@ -26,9 +26,9 @@ Each row below is per VE. The refusal columns distinguish MCPD diagnostics from 
 
 The [second forecast](test/rc91-sourcemore-candidate.json) was frozen in [77c39e8](https://github.com/mikempw/insight-waf-studio/commit/77c39e8bae2f1c05f34e2493662cacab06748376) before the second trial. It uses different object names and endpoints, additional prefix lengths, timeout boundaries and cookie fallback. It predicts acceptance or refusal. It does not predict the exact native diagnostic.
 
-All 88 predictions in that second trial agreed with the two VEs. Across both trials the advisory forecasts match all 264 recorded acceptance and refusal outcomes on replay. The strict verifier passed 126, failed 60 and held 78 for review. Of the reviews, 24 were accepted and 54 were refused by the appliances. The trace showed configured groups on 114 accepted observations.
+All 88 predictions in that second trial agreed with the two VEs. Across both trials the advisory forecasts match all 264 recorded acceptance and refusal outcomes on replay. The current strict verifier passes 150 and blocks all 114 refusals. The trace showed configured groups on 114 accepted observations.
 
-For the 126 strict passes, generated rollback restored the modeled baseline. The other 24 accepted observations only passed a structural deletion check and remain blocked. In all 150 accepted observations the model caught every omitted command (750 checks) and every early deletion of a referenced dependency (600 checks). Each accepted alternative was tested in its own right.
+Generated rollback restored all 150 accepted observations. The 24 with unresolved masks or indefinite timeouts retain a separate traffic block. In all 150 accepted observations the model caught every omitted command (750 checks) and every early deletion of a referenced dependency (600 checks). Each accepted alternative was tested in its own right.
 
 ### Earlier traffic and the limits of the comparison
 

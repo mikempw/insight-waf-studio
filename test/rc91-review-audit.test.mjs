@@ -17,6 +17,10 @@ test('all 73 unique review identities bind the latest merge receipt to current i
  assert.equal(report.matchingLiteral,50);
  assert.equal(report.batches,95);
  assert.equal(report.committedRestorations,0);
+ const modeled=report.cases.filter(c=>c.currentStrict==='PASS');
+ assert.equal(modeled.length,29);
+ assert.ok(modeled.every(c=>c.historicalStrict==='REVIEW'&&c.reason==='SERVICE_BEHAVIOR'&&
+  ['MONITOR_ZERO','POOL_PRIORITY_CAPACITY','RATE_MASK_SCOPE'].includes(c.risk)));
  assert.equal(report.deploymentEnabled,false);
  assert.ok(report.cases.every(c=>!c.rollbackVerified&&!c.committedRollback&&c.decision==='HOLD'));
  assert.doesNotMatch(JSON.stringify(report),/@EPHEMERAL@|password|secret|admin-dn|\/Common\//i);

@@ -14,6 +14,7 @@ import {teardown} from '../test/qualification-recovery.mjs';
 import {singletons} from '../test/rc46-platform.mjs';
 import {reviewReplay} from './rc88-review-replay.mjs';
 import {decision} from './rc88-ve-parity.mjs';
+import {serviceRisk,serviceBlocked} from '../public/rc88-recovery-review.mjs';
 
 const hash=x=>createHash('sha256').update(x).digest('hex');
 const currentWorker='bdfc981c78f8af985ae59f83221438c7e54030c08d2962708335b42759edf8e2';
@@ -58,21 +59,31 @@ function targets(root,worker){
  writeFileSync(bin,bytes,{flag:'wx',mode:0o500});
  const ctx={TextEncoder,TextDecoder,atob,postMessage:r=>ctx.result=r};
  runInNewContext(source,ctx);
- return async function compare(base,change,undo,version){
+ return async function compare(base,change,undo,version,risk=null){
   for(const [name,text] of Object.entries({base,change,undo}))writeFileSync(join(root,name),text,{mode:0o600});
   const p=spawnSync(bin,['merge','base','change','--rollback','undo','--strict','--target',version],
    {cwd:root,encoding:'utf8',timeout:10000,maxBuffer:4194304});
-  assert.ok(!p.error&&!p.signal&&[1,2].includes(p.status));
+  assert.ok(!p.error&&!p.signal&&(risk?[0,1]:[1,2]).includes(p.status));
   const cli=JSON.parse(p.stdout);
   ctx.result=null;
   await ctx.onmessage({data:{strict:true,mode:9,base,change,network:'',target:version+'\n'+undo}});
   const wasm=structuredClone(ctx.result);
   assert.deepEqual(decision(cli),decision(wasm));
   assert.deepEqual(cli.manual_rollback,wasm.manual_rollback);
-  assert.equal(p.status,{FAIL:1,REVIEW:2}[cli.status]);
+  assert.equal(p.status,{PASS:0,FAIL:1,REVIEW:2}[cli.status]);
   for(const r of [cli,wasm]){
    assert.deepEqual([r.forward_status,r.rollback_gate.source,r.rollback_gate.verified,r.change_report.decision],
-    ['REVIEW','supplied',false,'BLOCK']);
+    [risk?'PASS':'REVIEW','supplied',!!risk&&r.status==='PASS','BLOCK']);
+   if(risk){
+    assert.ok(serviceBlocked(r,risk));
+    if(r.status==='PASS'){
+     assert.equal(r.generated_rollback.script,undo+'\n');
+     assert.equal(r.generated_rollback.native_verified,false);
+     assert.equal(r.generated_rollback.matches_baseline,true);
+     assert.deepEqual(r.findings,[]);
+     assert.equal(r.manual_rollback.coverage.gap_count,0);
+    }
+   }
    const sums=r.change_report.sha256;
    assert.deepEqual([sums.baseline,sums.proposal,sums.rollback],[hash(base),hash(change),hash(undo)]);
   }
@@ -109,8 +120,9 @@ export async function inverseAudit(){
     continue;
    }
    assert.equal(hash(undo),row.structuralInverseSha256);
-   for(const r of await compare(base,change,undo,row.version)){
-    assert.equal(r.status,'REVIEW');
+   const risk=serviceRisk(row.findings);
+   for(const r of await compare(base,change,undo,row.version,risk)){
+    assert.equal(r.status,risk?'PASS':'REVIEW');
     assert.equal(r.manual_rollback.matches_baseline,true);
     assert.deepEqual(r.manual_rollback.residual_objects,[]);
     assert.ok(restoredBytes(base,change,undo,r).equals(Buffer.from(base)));
@@ -120,7 +132,7 @@ export async function inverseAudit(){
     // A single missing delete would leave no command. Use a wrong target
     // instead, so both engines still exercise the supplied rollback path.
     const bad=commands.length===1?line+'_missing':commands.filter((_,j)=>j!==i).join('\n');
-    for(const r of await compare(base,change,bad,row.version)){
+    for(const r of await compare(base,change,bad,row.version,risk)){
      assert.equal(r.status,'FAIL');
      assert.equal(r.manual_rollback.matches_baseline,false);
      assert.ok(r.manual_rollback.residual_objects.includes(line.slice(7)));
@@ -128,6 +140,7 @@ export async function inverseAudit(){
     }
    }
    cases.push({...result,inverse:hash(undo),outcome:'STRUCTURAL_ONLY',
+    historicalStrict:row.strict,currentStrict:risk?'PASS':'REVIEW',decision:'BLOCK',risk,
     omissions:commands.length===1?0:commands.length,wrongTarget:commands.length===1});
   }
   return {engine,worker:currentWorker,historicalWorker:review.worker,version:review.version,build:review.build,status:'HOLD',

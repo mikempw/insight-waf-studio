@@ -26,28 +26,28 @@ For example, select TLS with a UDP listener. Both VEs accepted the original. Che
 
 The [inventory](scripts/rc91-accepted-inventory.mjs) covers the original 14 matrix parts. It counts each declaration once per modeled profile. The two profiles recorded 2,734 acceptances across 4,202 observations. The first strict replay held 996 of those acceptances across 518 proposals. Its [original forecasts](test/rc91-review-start.json) and the paired appliance receipts remain unchanged.
 
-A later RC.91 replay generated and checked inverses for **57 of the 996 held observations**. Each [pinned recovery](test/rc91-accepted-undo.json) requires both original VEs to have accepted the declaration. The offline checks verify the same input, the applicable modeled profile and the exact inverse. They do not establish committed recovery on the VEs.
+A later RC.91 replay generated and checked inverses for **131 of the 996 held observations**. Each [pinned recovery](test/rc91-accepted-undo.json) requires both original VEs to have accepted the declaration. The offline checks verify the same input, the applicable modeled profile and the exact inverse. They do not establish committed recovery on the VEs.
 
 | Modeled profile | Originally held | Newly verified offline | Still held |
 | --- | ---: | ---: | ---: |
-| ASM + LTM | 508 | 35 | 473 |
-| APM + LTM | 488 | 22 | 466 |
-| Total | 996 | 57 | 939 |
+| ASM + LTM | 508 | 72 | 436 |
+| APM + LTM | 488 | 59 | 429 |
+| Total | 996 | 131 | 865 |
 
-The remaining 939 reviews cover 496 distinct proposals. They include 508 observations from the original seven parts and 431 from the expanded set. The 57 verified observations no longer offer a review-only rehearsal. Each remaining observation stays blocked, even if a separate example passes.
+The remaining 865 reviews cover 459 distinct proposals. They include 450 observations from the original seven parts and 415 from the expanded set. Of the 131 verified observations, 74 retain an operational block with a separate correction. Each remaining observation stays blocked, even if a separate example passes.
 
-| Treatment of the 939 remaining observations | Count |
+| Treatment of the 865 remaining observations | Count |
 | --- | ---: |
-| Strict example with different modeled provisioning | 516 |
-| Strict example with a different proposed service | 130 |
+| Strict example with different modeled provisioning | 669 |
+| Strict example with a different proposed service | 56 |
 | Strict example with a synthetic previous setting | 6 |
-| Structural restoration only | 249 |
+| Structural restoration only | 96 |
 | SSLO provisioning needs prior state and reversal evidence | 36 |
 | LDAP template needs actual binding and protected credential reference | 2 |
 
-For 895 observations, a supplied inverse restored the modeled object list and an incomplete inverse failed. These include the first two rows and the 249 structural-only cases. Another 42 lack prior state, including six with a separate synthetic example. The two credential templates cannot establish exact recovery. The 652 strict examples are separate exercises. The UI checks the identity, action and status of failed and skipped steps before reporting a successful exercise.
+For 821 observations, a supplied inverse restored the modeled object list and an incomplete inverse failed. These include the first two rows and the 96 structural-only cases. Another 42 lack prior state, including six with a separate synthetic example. The two credential templates cannot establish exact recovery. The 731 strict examples are separate exercises. The UI checks the identity, action and status of failed and skipped steps before reporting a successful exercise.
 
-The earlier rehearsal audit compared 5,120 native and browser reports across the original 996 reviews. Excluding the 57 newly verified observations, the current native and browser engines agreed on all 4,920 reports in the remaining rehearsals, including failed controls.
+The earlier rehearsal audit compared 5,120 native and browser reports across the original 996 reviews. Excluding the 131 newly verified observations, the current native and browser engines agreed on all 4,777 reports in the remaining rehearsals, including failed controls.
 
 The [DNS audit](scripts/rc91-dns-checks.mjs) separately replays 358 affected observations with a populated synthetic GTM baseline. It found 244 strict modeled inverses, 112 structural restorations and two cases without prior SSLO state. It detected 2,492 deliberate inverse omissions. Those results overlap the table and carry no new appliance evidence.
 

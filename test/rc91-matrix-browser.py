@@ -200,6 +200,51 @@ def check_protocol_commands(page):
     expect(at('#vSend')).to_be_disabled()
 
 
+def check_operational_alternatives(browser, origin, width):
+    page = browser.new_page(viewport={'width': width, 'height': 860})
+    page.goto(origin)
+    at = page.locator
+    if not at('#verifyDialog').is_visible():
+        at('#openVerify').click()
+    at('#vFormat').select_option('merge')
+    at('#vPairBuilder > summary').click()
+    at('#vPairProfile').select_option('apm,ltm' if width == 320 else 'asm,ltm')
+    at('#vPairGenerate').click()
+    expect(at('#vReview')).to_be_visible()
+    rows = page.evaluate("""async () => {
+        const {default: data} = await import('./rc91-remedy-data.mjs');
+        const {correctionRisk} = await import('./rc88-accepted-review.mjs');
+        const selected = data.examples.filter(r => correctionRisk(r.original)).map(r => r.original);
+        const original = selected.map(text => text.replaceAll(/\\/Common\\/(vx|shopwest)_/g, '/Common/qa_'));
+        return [...new Set([...selected, ...original])];
+    }""")
+    assert len(rows) == 12
+    for text in rows:
+        at('[data-v=vConfig]').click()
+        at('#vMerge').fill(text)
+        at('#vRun').click()
+        expect(at('#vReview')).to_be_visible()
+        expect(at('#vItems')).to_contain_text('Accepted by the lab VE')
+        expect(at('#vState')).to_have_text('Change blocked')
+        expect(at('#vTx')).to_have_text('PASS')
+        expect(at('#vBack')).to_have_text('Verified')
+        page.get_by_role('button', name='Rehearse rollback offline', exact=True).click()
+        expect(at('#vItems')).to_contain_text('remains blocked for traffic risk')
+        expect(at('#vItems')).to_contain_text('Separate lab example')
+        expect(at('#vMerge')).to_have_value(text)
+        expect(at('#vRisk')).to_have_text('BLOCK')
+        expect(at('#vSaveUndo')).to_be_disabled()
+        expect(at('#vSend')).to_be_disabled()
+    at('[data-v=vConfig]').click()
+    at('#vMerge').fill(rows[0] + ' ')
+    at('#vRun').click()
+    expect(at('#vReview')).to_be_visible()
+    expect(at('#vItems')).not_to_contain_text('Accepted by the lab VE')
+    expect(page.get_by_role('button', name='Rehearse rollback offline', exact=True)).to_have_count(0)
+    page.close()
+    print(width, 'passed operational holds and separate alternatives', flush=True)
+
+
 def check_group_alternative(browser, origin, width):
     page = browser.new_page(viewport={'width': width, 'height': 850})
     page.goto(origin)
@@ -246,6 +291,7 @@ def check_group_alternative(browser, origin, width):
 def exercise(browser, origin, width, recorded=True):
     if recorded:
         check_group_alternative(browser, origin, width)
+        check_operational_alternatives(browser, origin, width)
     page = browser.new_page(viewport={'width': width, 'height': 850})
     errors = []
     page.on('pageerror', lambda err: errors.append(str(err)))
