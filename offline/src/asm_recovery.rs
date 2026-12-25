@@ -148,6 +148,32 @@ pub(crate) fn still_referenced(
             None => t.word.trim_matches('"') == name,
         })
     }
+    // Even a policy outside creation-only recovery may have concrete pool
+    // dependencies. Inspect action blocks, never host/path condition values.
+    // A final empty graph cannot prove a pool-first inverse was executable.
+    fn forwards_to(o: &Obj, name: &str) -> bool {
+        let Some(rules) = o.fields.get("rules").and_then(Field::list) else {
+            return false;
+        };
+        crate::checks::pairs(rules).any(|(_, rule)| {
+            rule.unwrap_or_default().windows(2).any(|pair| {
+                pair[0].word == "actions"
+                    && pair[1].group.as_deref().is_some_and(|actions| {
+                        crate::checks::pairs(actions).any(|(_, action)| {
+                            let terms = action.unwrap_or_default();
+                            terms.iter().any(|t| t.word == "forward")
+                                && terms.windows(2).any(|target| {
+                                    let pool = target[1].word.trim_matches('"');
+                                    target[0].word == "pool"
+                                        && (pool == name
+                                            || !pool.contains('/')
+                                                && name.strip_prefix("/Common/") == Some(pool))
+                                })
+                        })
+                    })
+            })
+        })
+    }
     state.values().any(|o| {
         let field = match (kind, o.kind.as_str()) {
             ("asm policy", "ltm policy") => "rules",
@@ -163,6 +189,9 @@ pub(crate) fn still_referenced(
             {
                 "rules"
             }
+            ("ltm pool", "ltm policy") if release == Some([17, 5, 1, 6]) => {
+                return forwards_to(o, name);
+            }
             _ => return false,
         };
         o.fields.get(field).is_some_and(|f| mentions(&f.args, name))
@@ -172,6 +201,17 @@ pub(crate) fn still_referenced(
 // Creation-only coverage for enable rules with a terminal fallback. A
 // conditional rule on its own cannot establish protection for other paths.
 pub(crate) fn routed_binding(o: &Obj, state: &Db, release: Option<[u32; 4]>) -> bool {
+    routed_shape(o, state, release, false)
+}
+
+// Both 17.5.1.6 VEs accepted a draft with literal HTTP host equality,
+// forwarding and a final unconditional guard. This is a publication warning
+// only. Keep host-based routing outside automatic rollback qualification.
+pub(crate) fn draft_route(o: &Obj, state: &Db, release: Option<[u32; 4]>) -> bool {
+    routed_shape(o, state, release, true)
+}
+
+fn routed_shape(o: &Obj, state: &Db, release: Option<[u32; 4]>, draft: bool) -> bool {
     if !declaration(o, release)
         || o.kind != "ltm policy"
         || o.fields.len() != 4
@@ -218,7 +258,8 @@ pub(crate) fn routed_binding(o: &Obj, state: &Db, release: Option<[u32; 4]>) -> 
             let Some(tokens) = cond.group.as_deref() else {
                 return false;
             };
-            if index.word != "0" || !crate::http_routing::simple_prefix(tokens) {
+            let host = draft && forwarding && crate::http_routing::simple_host(tokens);
+            if index.word != "0" || !(crate::http_routing::simple_prefix(tokens) || host) {
                 return false;
             }
         }

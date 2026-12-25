@@ -11,6 +11,7 @@ mod listener;
 mod policy;
 pub(crate) use policy::literal_condition;
 mod priority;
+mod publication;
 pub(crate) mod resilience;
 mod sni;
 mod suite;
@@ -585,6 +586,7 @@ fn trace_with<'a, 'b: 'a>(
     http_stack::attach(db, v, &mut r);
     sni::attach(db, v, q, &mut r);
     waf::attach(db, v, q, &mut r);
+    publication::attach(db, v, q, &mut r);
     access::attach(db, v, &mut r);
     match policy::route(db, v, q, &mut r) {
         Ok(Some(name)) => {
@@ -630,6 +632,7 @@ const STEPS: &[&str] = &[
     "dns",
     "policy",
     "waf",
+    "publication",
     "access",
     "rule",
     "pool",

@@ -8,6 +8,7 @@ use crate::{
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, BTreeSet};
 use std::net::Ipv4Addr;
+mod published;
 
 fn simple(name: &str) -> bool {
     name.len() <= 63
@@ -125,8 +126,22 @@ fn pool<'a>(args: &[&'a str]) -> Option<Vec<Member<'a>>> {
 }
 
 pub fn classify(tx: &Value, base: &str, change: &str, codes: &[&str]) -> Option<Value> {
-    if change.len() > 5000
-        || !change.contains("gtm server ")
+    if change.len() > 5000 || !change.contains("gtm server ") {
+        return None;
+    }
+    let published_waf = change.contains("asm policy ") && change.contains("forward select pool ");
+    let web_code = |c: &str| {
+        matches!(
+            c,
+            "LTM_POLICY_SCOPE"
+                | "WAF_ATTACHMENT_SCOPE"
+                | "FORWARD_POLICY_SCOPE"
+                | "WAF_MISSING_FALLBACK"
+                | "ASM_ASSOCIATION"
+                | "POLICY_DRAFT"
+        )
+    };
+    if tx["rollback_gate"]["verified"] != false
         || !change.is_ascii()
         || !paired::lab(base)
         || !change
@@ -152,7 +167,7 @@ pub fn classify(tx: &Value, base: &str, change: &str, codes: &[&str]) -> Option<
                     | "DNS_SITE_DUPLICATE"
                     | "DNS_SITE_MEMBER_ORDER"
                     | "DNS_SITE_HEALTH"
-            )
+            ) && !(published_waf && web_code(c))
         })
     {
         return None;
@@ -202,7 +217,7 @@ pub fn classify(tx: &Value, base: &str, change: &str, codes: &[&str]) -> Option<
                 {
                     return None;
                 }
-                wide = Some(*reference);
+                wide = Some((*reference, fqdn));
             }
             ["ltm", "profile", "dns", name, "{", "defaults-from", parent, "}"]
                 if common(name)
@@ -259,12 +274,47 @@ pub fn classify(tx: &Value, base: &str, change: &str, codes: &[&str]) -> Option<
             );
         }
     }
+    let (reference, hostname) = wide?;
+    let mut web_advice = None;
     if !local.is_empty() {
         // A local service is a separate dependency graph. Do not authorize
         // it by association with a syntactically valid DNS publication.
         vip?;
         let r = bigip_offline::verify_config("merge", base, &local, "", VERSION, 0, None, true);
-        if r["status"] != "PASS"
+        if published_waf {
+            // Restrict the additional review path to a self-contained web
+            // service followed by static sites and two DNS transports.
+            if !matches!(changes.len(), 16..=18)
+                || !change.lines().take(local.lines().count()).eq(local.lines())
+                || listeners.len() != 2
+                || query_profile.is_none()
+                || !(1..=2).contains(&hosts.len())
+                || hosts.values().any(|h| h.bigip)
+                || r["status"] != r["forward_status"]
+                || !(r["status"] == "PASS" && r["rollback_gate"]["verified"] == true
+                    || r["status"] == "REVIEW" && r["rollback_gate"]["verified"] == false)
+            {
+                return None;
+            }
+            // Do not discard a finding by stripping out another module.
+            let mut outer: Vec<_> = codes.iter().copied().filter(|s| web_code(s)).collect();
+            let mut inner: Vec<_> = r["findings"]
+                .as_array()?
+                .iter()
+                .map(|f| f["code"].as_str())
+                .collect::<Option<_>>()?;
+            inner.retain(|&s| s != "ROLLBACK_REQUIRED");
+            outer.sort_unstable();
+            inner.sort_unstable();
+            if outer != inner {
+                return None;
+            }
+            let result = published::service(&local, hostname)?;
+            if result["prediction"] != "ACCEPTANCE_POSSIBLE" {
+                return Some(result);
+            }
+            web_advice = Some(result);
+        } else if r["status"] != "PASS"
             || r["rollback_gate"]["verified"] != true
             || r["finding_count"] != 0
         {
@@ -274,7 +324,6 @@ pub fn classify(tx: &Value, base: &str, change: &str, codes: &[&str]) -> Option<
     if !(1..=2).contains(&dcs.len()) || !(1..=3).contains(&hosts.len()) {
         return None;
     }
-    let reference = wide?;
     let mut devices = BTreeSet::new();
     let mut ips = BTreeSet::new();
     for h in hosts.values() {
@@ -347,10 +396,25 @@ pub fn classify(tx: &Value, base: &str, change: &str, codes: &[&str]) -> Option<
         } else {
             "No listed service address matches this local listener. Check whether the published services are intentionally remote."
         }
+    } else if published_waf && entries.len() == 1 {
+        "Only one service is in the published pool. Check the intended fallback if that service becomes unavailable."
+    } else if published_waf
+        && !entries.iter().any(|m| {
+            let h = &hosts[m.server];
+            m.order == 0 && Some(h.address) == vip.map(|(ip, _)| ip)
+        })
+    {
+        "The preferred site is remote. Verify its own TLS settings, routing and WAF policy independently."
     } else if hosts.values().any(|h| !h.bigip && h.monitor.is_none()) {
         "Check how each site is monitored. Verify GTM provisioning, health, actual answers and failover before relying on this publication."
     } else {
         "Check GTM provisioning and site health. Test actual answers, failover and the application on every published address."
     };
+    if let Some(web) = web_advice {
+        let action = format!("{} {action}", web["action"].as_str()?);
+        return Some(
+            json!({"prediction":"ACCEPTANCE_POSSIBLE","code":"DNS_WAF_SERVICE","action":action}),
+        );
+    }
     Some(json!({"prediction":"ACCEPTANCE_POSSIBLE","code":"DNS_SITE_SERVICE","action":action}))
 }

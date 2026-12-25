@@ -10,7 +10,7 @@ fn declared(db: &Db, name: &str) -> bool {
     name == DNS || (checks::absolute(name) && db.contains_key(&format!("ltm profile dns {name}")))
 }
 
-fn profile_ok(db: &Db, name: &str, transport: &str) -> bool {
+pub(super) fn profile_ok(db: &Db, name: &str, transport: &str) -> bool {
     // A name shared with a traffic or access profile is ambiguous. A
     // derived DNS profile may only inherit directly from the built-in one.
     if [name, transport, DNS]

@@ -596,7 +596,7 @@ impl Scan<'_, '_> {
                             (stock_http_attachment(i.o)
                                 && crate::http_routing::supported(&candidate, self.state, self.release))
                                 || (crate::bindings::stock_profiles(i.o) == Some((true, true))
-                                    && crate::asm_recovery::routed_binding(
+                                    && crate::asm_recovery::draft_route(
                                         &candidate, self.state, self.release,
                                     ))
                         });

@@ -4,7 +4,7 @@ use super::supported;
 use crate::parser::{fields, Db, Field, Obj};
 use std::net::IpAddr;
 
-pub(super) fn simple(s: &str) -> bool {
+pub(crate) fn simple(s: &str) -> bool {
     !s.is_empty()
         && s.len() <= 63
         && s.as_bytes()[0].is_ascii_alphabetic()
@@ -12,7 +12,7 @@ pub(super) fn simple(s: &str) -> bool {
             .all(|x| x.is_ascii_alphanumeric() || matches!(x, b'-' | b'_'))
 }
 
-pub(super) fn name(s: &str) -> bool {
+pub(crate) fn name(s: &str) -> bool {
     s.strip_prefix("/Common/").is_some_and(simple)
 }
 
@@ -29,7 +29,7 @@ fn domain(s: &str) -> bool {
     })
 }
 
-pub(super) fn address(s: &str, v4: bool) -> bool {
+pub(crate) fn address(s: &str, v4: bool) -> bool {
     s.parse::<IpAddr>().is_ok_and(|ip| {
         ip.is_ipv4() == v4
             && ip.to_string() == s
@@ -72,7 +72,7 @@ pub(crate) fn listener_supported(o: &Obj, release: Option<[u32; 4]>) -> bool {
     release == Some([17, 5, 1, 6]) && listener(o, "/Common/dns")
 }
 
-pub(super) fn custom_listener(o: &Obj, profile: &Obj) -> bool {
+pub(crate) fn custom_listener(o: &Obj, profile: &Obj) -> bool {
     listener(o, &profile.name)
 }
 
