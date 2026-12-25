@@ -553,6 +553,11 @@ impl Scan<'_, '_> {
                 && ((!self.audit && self.base.len() != 3)
                     || crate::asm_recovery::attachment::qualified(i.o, self.state, self.release).is_none())
                 && !held_guard
+                && !(if self.audit {
+                    crate::apm_listener::combined(self.state, self.release)
+                } else {
+                    crate::checks::combined_access(self.base, self.state, self.release)
+                })
                 && (val(i.o, "ip-protocol") != Some("tcp")
                     || crate::bindings::stock_profiles(i.o) != Some((true, true))
                     || !matches!(list(i.o, "policies"), [_, opts] if opts.group.as_deref() == Some(&[]))

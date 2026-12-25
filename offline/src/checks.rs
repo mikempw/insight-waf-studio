@@ -504,7 +504,26 @@ pub(crate) fn check_with_attachments(
     release: Option<[u32; 4]>,
     staging: Option<&Db>,
 ) -> Results {
-    check_inner(state, changed, removed, all, release, staging, false, false)
+    check_inner(state, changed, removed, all, release, staging, MergeScope::default())
+}
+
+#[derive(Default)]
+struct MergeScope {
+    original: bool,
+    sites: bool,
+    access: bool,
+    firewall: bool,
+}
+
+// Keep the supplemental model confined to new objects on the exact
+// inventory. A candidate replacing an existing object must not borrow it.
+pub(crate) fn combined_access(base: &Db, state: &Db, release: Option<[u32; 4]>) -> bool {
+    release == Some([17, 5, 1, 6])
+        && base.len() == 4
+        && ["sys global-settings", "sys provision apm", "sys provision asm", "sys provision ltm"]
+            .iter().all(|key| base.contains_key(*key)
+                && state.get(*key).is_some_and(|o| o.source == "baseline"))
+        && crate::apm_listener::combined(state, release)
 }
 
 // File loader evidence must not qualify TMSH edits, restore scripts,
@@ -517,9 +536,17 @@ pub(crate) fn check_merge(
     all: bool,
     release: Option<[u32; 4]>,
 ) -> Results {
-    let merge = base.len() == 3 && removed.is_empty() && crate::dns::modeled_lab(base);
-    let sites = removed.is_empty() && crate::dns::supplemental_merge(base, state, release);
-    check_inner(state, changed, removed, all, release, None, merge, sites)
+    let scope = if removed.is_empty() {
+        MergeScope {
+            original: base.len() == 3 && crate::dns::modeled_lab(base),
+            sites: crate::dns::supplemental_merge(base, state, release),
+            access: combined_access(base, state, release),
+            firewall: crate::firewall::service_merge(base, state, release),
+        }
+    } else {
+        MergeScope::default()
+    };
+    check_inner(state, changed, removed, all, release, None, scope)
 }
 
 fn check_inner(
@@ -529,9 +556,10 @@ fn check_inner(
     all: bool,
     release: Option<[u32; 4]>,
     staging: Option<&Db>,
-    merge: bool,
-    supplemental_sites: bool,
+    scope: MergeScope,
 ) -> Results {
+    let merge = scope.original;
+    let firewall = scope.firewall || crate::firewall::service_risk(state, release).is_none();
     let reported = merge && release == Some([17, 5, 1, 6]) && modeled_admin_flag(state);
     let capacity = if merge && release == Some([17, 5, 1, 6]) {
         capacity_hold(state)
@@ -566,7 +594,7 @@ fn check_inner(
     crate::provisioning::check(state, changed, all, &mut r);
     crate::listeners::check(&mut r, state, changed, all, release, merge);
     crate::apm_recovery::check(&mut r, state, changed, removed, all, release);
-    crate::dns::check(&mut r, state, changed, removed, all, release, supplemental_sites);
+    crate::dns::check(&mut r, state, changed, removed, all, release, scope.sites);
     for (k, o) in state {
         for prefix in ["ltm profile", "ltm monitor", "ltm persistence"] {
             if o.kind.starts_with(&format!("{prefix} ")) {
@@ -631,7 +659,7 @@ fn check_inner(
         if !(virtual_ || pool || node) {
             if o.platform_change.is_some() || crate::extended::structured(&o.kind) || o.kind == "ltm rule" || crate::dns::supported(&o.kind, release)
                 || crate::dns::site_rank(o, state, release).is_some()
-                || crate::firewall::supported(o, state, release)
+                || firewall && crate::firewall::supported(o, state, release)
                 || (merge && o.kind == "net dns-resolver"
                     && crate::http_options::explicit_resolver(state, release) == Some(k.as_str()))
                 || crate::extra_recovery::supported(o, state, release)
@@ -884,7 +912,8 @@ fn check_inner(
                     if edited && virtual_ && release == Some([17, 5, 1, 6]) && absolute(v) =>
                 {
                     if attachments.contains_key(&format!("security firewall policy {v}")) {
-                        if crate::firewall::attachment(o, v, attachments, release) {
+                        if firewall && (scope.firewall || crate::firewall::service_risk(attachments, release).is_none())
+                            && crate::firewall::attachment(o, v, attachments, release) {
                             continue;
                         }
                         issue!(f, "AFM_ATTACHMENT_REVIEW", "The AFM policy is present. Verify listener attachment, rule ordering and enforcement on the target.", false)
@@ -1297,7 +1326,7 @@ fn check_inner(
                     let ambiguous = stock(kind, name) || state.contains_key(&refkey);
                     if state.contains_key(&access) && (active || changed.contains(&access))
                         && (ambiguous || !crate::apm_listener::supported(o, name, state, release)
-                            && !(merge && (crate::apm_recovery::deny_graph(state, release)
+                            && !scope.access && !(merge && (crate::apm_recovery::deny_graph(state, release)
                                 || crate::apm_listener::risk(state, release)
                                 || crate::http_options::explicit_resolver(state, release).is_some()
                                 || crate::persistence_recovery::access_hazard(state, release).is_some()

@@ -444,7 +444,8 @@ pub(crate) fn removable<'a>(db: &'a Db, v: &Obj, release: Option<[u32; 4]>) -> O
         return Some(key);
     }
     if v.kind == "ltm virtual"
-        && (risk(db, release).is_some() || crate::apm_listener::risk(db, release))
+        && (risk(db, release).is_some() || crate::apm_listener::risk(db, release)
+            || crate::apm_listener::combined(db, release))
     {
         return db
             .iter()

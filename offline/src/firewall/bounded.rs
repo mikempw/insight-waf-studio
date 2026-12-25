@@ -91,6 +91,8 @@ pub(crate) fn supported(o: &Obj, state: &Db, release: Option<[u32; 4]>) -> bool 
         && (o.afm_created
             || protocol(o, state).is_some()
             || super::literal::supported(o, state)
+            || (o.source == "candidate" && matches!(o.kind.as_str(), POLICY | RULES)
+                && super::service_risk(state, release).is_some())
             || (o.source == "candidate"
                 && matches!(o.kind.as_str(), POLICY | RULES)
                 && super::detached(state, release)))
@@ -100,6 +102,10 @@ pub(crate) fn attachment(o: &Obj, name: &str, state: &Db, release: Option<[u32; 
     let Some(policy) = state.get(&format!("{POLICY} {name}")) else {
         return false;
     };
+    if o.kind == "ltm virtual" && o.source == "candidate"
+        && super::service_risk(state, release).is_some() {
+        return true;
+    }
     let listener_protocol = o.fields.get("ip-protocol").and_then(Field::val);
     o.source == "candidate"
         && (policy.afm_created || policy.line < o.line)

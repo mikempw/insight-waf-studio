@@ -7,6 +7,7 @@ use crate::{
     parser::{Db, Field, Obj, Tok},
 };
 use std::net::IpAddr;
+pub(super) mod supplemental;
 
 const RELEASE: Option<[u32; 4]> = Some([17, 5, 1, 6]);
 
@@ -241,7 +242,8 @@ fn profiles(v: &Obj, db: &Db, tcp: bool) -> Option<()> {
         }
     }
     let waf = v.fields.get("policies");
-    if v.fields.len() != 5 + usize::from(waf.is_some()) {
+    let dual = v.fields.contains_key("fw-enforced-policy") && v.fields.contains_key("fw-staged-policy");
+    if v.fields.len() != 5 + usize::from(waf.is_some()) + usize::from(dual) {
         return None;
     }
     if let Some(f) = waf {

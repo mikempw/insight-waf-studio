@@ -1,6 +1,8 @@
 // RC29 and RC38 established merge behavior for these HTTPS attachments.
 // No access-session, authentication, or traffic outcome is inferred.
 use crate::{apm_recovery, checks, transaction, Db, Field, Obj, Set, Tok};
+mod combined;
+pub(crate) use combined::combined;
 
 fn pair(items: Option<&[Tok]>, key: &str, value: &str) -> bool {
     matches!(items, Some([a, b]) if a.word == key && b.word == value)
@@ -44,8 +46,7 @@ fn hook(o: &Obj, state: &Db, release: Option<[u32; 4]>) -> bool {
 // The service graph is removable even though the policy only declares its
 // type. No start item, access decision, session or monitor result is inferred.
 pub(crate) fn risk(state: &Db, release: Option<[u32; 4]>) -> bool {
-    (8..=11).contains(&state.len())
-        && empty_policy_service(state, release).is_some()
+    (8..=11).contains(&state.len()) && empty_policy_service(state, release, false).is_some()
 }
 
 fn val<'a>(o: &Obj<'a>, field: &str) -> Option<&'a str> {
@@ -60,6 +61,32 @@ fn ipv4(s: &str) -> bool {
     crate::dns::recovery::address(s, true)
         && s.parse::<std::net::Ipv4Addr>()
             .is_ok_and(|ip| ip.octets()[0] < 224)
+}
+
+fn new_name(o: &Obj, release: Option<[u32; 4]>) -> Option<String> {
+    let short = o.name.strip_prefix("/Common/")?.to_ascii_lowercase();
+    let folded = format!("/Common/{short}");
+    if !crate::asm_recovery::declaration(o, release)
+        || !crate::isolated_recovery::partition(&short)
+        || checks::stock("ltm profile", &folded)
+        || matches!(
+            short.as_str(),
+            "access"
+                | "http"
+                | "fastl4"
+                | "dns"
+                | "fasthttp"
+                | "httprouter"
+                | "websecurity"
+                | "default-log-setting"
+                | "cookie"
+                | "source_addr"
+        )
+        || o.fields.values().any(|f| f.source != "candidate")
+    {
+        return None;
+    }
+    Some(folded)
 }
 
 pub(crate) fn access_pair(state: &Db, release: Option<[u32; 4]>) -> Option<()> {
@@ -85,26 +112,7 @@ pub(crate) fn access_pair(state: &Db, release: Option<[u32; 4]>) -> Option<()> {
     }
     let mut names = Set::new();
     for o in state.values().filter(|o| o.source == "candidate") {
-        let short = o.name.strip_prefix("/Common/")?.to_ascii_lowercase();
-        let folded = format!("/Common/{short}");
-        if !crate::asm_recovery::declaration(o, release)
-            || !crate::isolated_recovery::partition(&short)
-            || !names.insert(folded.clone())
-            || checks::stock("ltm profile", &folded)
-            || matches!(
-                short.as_str(),
-                "access"
-                    | "http"
-                    | "fastl4"
-                    | "dns"
-                    | "fasthttp"
-                    | "httprouter"
-                    | "websecurity"
-                    | "default-log-setting"
-                    | "cookie"
-                    | "source_addr"
-            )
-            || o.fields.values().any(|f| f.source != "candidate")
+        if !names.insert(new_name(o, release)?)
             || o.kind == "ltm node" && o.line >= pool.line
             || !matches!(o.kind.as_str(), "ltm virtual" | "ltm snatpool") && o.line >= v.line
         {
@@ -114,7 +122,11 @@ pub(crate) fn access_pair(state: &Db, release: Option<[u32; 4]>) -> Option<()> {
     Some(())
 }
 
-fn empty_policy_service(state: &Db, release: Option<[u32; 4]>) -> Option<()> {
+fn empty_policy_service(
+    state: &Db,
+    release: Option<[u32; 4]>,
+    no_cookie_bridge: bool,
+) -> Option<()> {
     access_pair(state, release)?;
     let v = state.values().find(|o| o.kind == "ltm virtual")?;
     let pool = state.get(&format!("ltm pool {}", val(v, "pool")?))?;
@@ -140,14 +152,14 @@ fn empty_policy_service(state: &Db, release: Option<[u32; 4]>) -> Option<()> {
     let auto = pair(list(v, "source-address-translation"), "type", "automap");
     if let [server, options] = rest {
         if !auto
-            || !cookie
+            || (!cookie && !no_cookie_bridge)
             || http.word != "/Common/http"
             || port != "443"
             || !pair(options.group.as_deref(), "context", "serverside")
         {
             return None;
         }
-        return bridge(v, pool, vip, server.word, state, release);
+        return bridge(v, pool, vip, server.word, state, release, no_cookie_bridge);
     }
     if !rest.is_empty() {
         return None;
@@ -264,6 +276,7 @@ fn bridge(
     server: &str,
     state: &Db,
     release: Option<[u32; 4]>,
+    no_cookie_bridge: bool,
 ) -> Option<()> {
     let stock = server == "/Common/serverssl";
     let members = list(pool, "members")?;
@@ -313,7 +326,8 @@ fn bridge(
     {
         return None;
     }
-    if state.len() == 10 && v.fields.len() == 6 {
+    let size = if no_cookie_bridge { 5 } else { 6 };
+    if state.len() == 10 && v.fields.len() == size {
         return Some(());
     }
     let [name] = list(v, "vlans")? else {
@@ -321,7 +335,7 @@ fn bridge(
     };
     let vlan = state.get(&format!("net vlan {}", name.word))?;
     (state.len() == 11
-        && v.fields.len() == 8
+        && v.fields.len() == size + 2
         && v.fields.get("vlans-enabled")?.args.is_empty()
         && vlan.fields.len() == 1
         && val(vlan, "tag")? == "312"

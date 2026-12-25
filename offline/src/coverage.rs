@@ -96,10 +96,13 @@ pub fn attach(
                 || base.values().any(|v| v.kind == "ltm virtual"
                     && crate::snat_recovery::risk(v, base).is_some())))
             .then_some(state);
-        // Recheck a supplemental DNS graph only after returning to its
+        // Recheck a supplemental service only after returning to its
         // original explicit provisioning. Never borrow it for public audit.
-        let restored = restored.or_else(||
-            (!public && crate::dns::supplemental_merge(state, base, release)).then_some(state));
+        let restored = restored.or_else(|| {
+            (!public && (crate::dns::supplemental_merge(state, base, release)
+                || checks::combined_access(state, base, release)
+                || crate::firewall::service_merge(state, base, release))).then_some(state)
+        });
         let before = inspect(base, release, now, restored);
         scope = related(&before.edges, roots);
         if public {
