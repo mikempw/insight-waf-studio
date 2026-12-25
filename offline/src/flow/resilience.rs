@@ -131,7 +131,7 @@ pub(crate) fn run(q: &Value) -> Value {
             "Outage name does not match this request's pool or members.",
         );
     }
-    let mut result = assess(&db, &t, &down, false);
+    let mut result = assess(&db, &t, &down, false, &req);
     result["trace"] = t;
     result
 }
@@ -139,7 +139,7 @@ pub(crate) fn run(q: &Value) -> Value {
 // A scenario is attached to the already selected path, separately for each
 // graph supplied by the verifier. A pre-change inventory (or restored graph)
 // can legitimately have no listener for a newly created service.
-pub(super) fn configured(db: &Db, t: &Value, names: &[String]) -> Value {
+pub(super) fn configured(db: &Db, t: &Value, names: &[String], q: &Request) -> Value {
     let pool = get(t, "pool");
     let members = t["members"].as_array().unwrap();
     let hold = |status: &str, reason: &str| {
@@ -200,12 +200,36 @@ pub(super) fn configured(db: &Db, t: &Value, names: &[String]) -> Value {
             return hold("UNRESOLVED", "Resolve the selected pool's monitor reference or review compound monitor settings.");
         }
     }
-    assess(db, t, &down, true)
+    assess(db, t, &down, true, q)
 }
 
-fn assess(db: &Db, t: &Value, down: &Set<&str>, configured: bool) -> Value {
+// Looking up an address in its own route table is insufficient evidence
+// for cross-family translation or crossing a listener's route domain.
+fn same_scope(db: &Db, t: &Value, q: &Request) -> bool {
+    if t["translate_address"] == false {
+        return false;
+    }
+    if q.rd != 0 {
+        let mut domains = db.values().filter(|o| {
+            o.kind == "net route-domain"
+                && val(o, "id").and_then(|s| s.parse::<u16>().ok()) == Some(q.rd)
+        });
+        if domains.next().is_none_or(|o| o.repeated) || domains.next().is_some() {
+            return false;
+        }
+    }
+    t["members"].as_array().is_some_and(|members| {
+        members.iter().all(|m| {
+            listeners::ip(get(m, "address"))
+                .is_some_and(|(ip, rd)| ip.is_ipv4() == q.dst.is_ipv4() && rd == q.rd)
+        })
+    })
+}
+
+fn assess(db: &Db, t: &Value, down: &Set<&str>, configured: bool, q: &Request) -> Value {
     let pool = get(t, "pool");
     let members = t["members"].as_array().unwrap();
+    let same_scope = same_scope(db, t, q);
     let mut routes = vec![];
     let mut unsupported = 0;
     for o in db
@@ -256,11 +280,12 @@ fn assess(db: &Db, t: &Value, down: &Set<&str>, configured: bool) -> Value {
         let path = lookup(&routes, get(m, "address"));
         if !off {
             active += 1;
+            // The pre-outage set also needs a route to every candidate.
+            if path["status"] != "MATCH" {
+                unresolved = true
+            }
             if !failed {
                 after += 1;
-                if path["status"] != "MATCH" {
-                    unresolved = true
-                }
             }
         }
         rows.push(json!({"member":name,"address":m["address"],"port":m["port"],"eligible_before":!off,"eligible_after":!off&&!failed,"failed":failed,"route":path,
@@ -272,10 +297,15 @@ fn assess(db: &Db, t: &Value, down: &Set<&str>, configured: bool) -> Value {
                 "NO_CANDIDATES",
                 "No administratively eligible members remain under this hypothetical outage.",
             )
+        } else if !same_scope {
+            (
+                "UNRESOLVED",
+                "Check address translation and route domains. The model requires member addresses in the listener's address family and known route domain.",
+            )
         } else if unresolved || unsupported > 0 {
             (
                 "UNRESOLVED",
-                "Review missing, ambiguous or unsupported routes to the remaining candidates.",
+                "Review missing, ambiguous or unsupported routes to candidates before and during the outage.",
             )
         } else if t["warnings"].as_array().is_some_and(|a| !a.is_empty())
             || priority_after["threshold_met"] == false
@@ -284,11 +314,23 @@ fn assess(db: &Db, t: &Value, down: &Set<&str>, configured: bool) -> Value {
         } else {
             ("MODELED", "Configured candidates and routes only. No health, member selection or traffic was measured.")
         };
-        return json!({"status":status,"reason":reason,"native_verified":false,"traffic_verified":false,
+        let mut result = json!({"status":status,"reason":reason,"native_verified":false,"traffic_verified":false,
             "pool":pool,"eligible_before":active,"eligible_after":after,"members":rows,
             "unsupported_routes":unsupported,"priority_before":priority,"priority_after":priority_after});
+        // A second static priority calculation describes an outage only.
+        // Returning a member to service can involve an intermediate period
+        // which cannot be reconstructed from a configuration or rollback.
+        if !down.is_empty() && priority["status"] == "MODELED" && status != "UNRESOLVED" {
+            result["recovery"] = json!({
+                "status":"UNKNOWN","active_members":null,"convergence_seconds":null,
+                "native_verified":false,"traffic_verified":false,
+                "reason":"The two candidate sets assume healthy members before the outage and healthy survivors during it. The return to service, timing and actual traffic distribution are unknown."
+            });
+        }
+        return result;
     }
     let unknown = t["warnings"].as_array().is_some_and(|a| !a.is_empty())
+        || !same_scope
         || unsupported > 0
         || group
         || unresolved;

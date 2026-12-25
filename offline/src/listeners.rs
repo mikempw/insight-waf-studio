@@ -133,7 +133,15 @@ pub fn check(r: &mut Results, state: &Db, changed: &Set<String>, all: bool, rele
             }
             _ => None,
         };
-        let host_bits = network_mask.is_some_and(|mask| (bits(addr) as u32 & !mask) != 0);
+        // A noncanonical IPv6 destination can be diagnosed without
+        // extrapolating the IPv4 listener precedence model to IPv6 subnets.
+        let host_bits = match (addr, mask) {
+            (IpAddr::V6(ip), Some(IpAddr::V6(mask))) if measured => {
+                let mask = u128::from(mask);
+                mask.leading_ones() == mask.count_ones() && (u128::from(ip) & !mask) != 0
+            }
+            _ => network_mask.is_some_and(|mask| (bits(addr) as u32 & !mask) != 0),
+        };
         let mut note = |field: &str, code: &str, msg: &str, bad: bool| {
             if active {
                 let f = o.fields.get(field);
@@ -147,11 +155,22 @@ pub fn check(r: &mut Results, state: &Db, changed: &Set<String>, all: bool, rele
                 )
             }
         };
+        if measured && host.contains("%+") {
+            note("destination", "DESTINATION_SYNTAX",
+                "Use an unsigned decimal route-domain ID after % in the listener destination.", false);
+        }
         if src.is_none() {
+            let wrong_family = measured && val(o, "source").and_then(|s| s.split_once('/'))
+                .and_then(|(host, prefix)| Some((host.parse::<IpAddr>().ok()?, prefix.parse::<u8>().ok()?)))
+                .is_some_and(|(ip, n)| width(ip) != width(addr) && n <= width(ip));
             note(
                 "source",
                 "SOURCE_PREFIX",
-                "Check the source IP family, route domain and prefix length.",
+                if wrong_family {
+                    "The source network and virtual destination use different IP families (0107028c). Use a source network in the listener's address family."
+                } else {
+                    "Check the source IP family, route domain and prefix length."
+                },
                 false,
             )
         }
