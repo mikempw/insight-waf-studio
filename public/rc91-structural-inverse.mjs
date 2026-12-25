@@ -11,8 +11,8 @@ const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 const tiers=[
  ['ltm virtual','gtm wideip a','gtm wideip aaaa','gtm wideip mx','gtm wideip srv','gtm wideip naptr','gtm wideip cname'],
  ['ltm rule','ltm policy','gtm link','security firewall policy','apm profile access'],
- ['gtm pool a','gtm pool aaaa','gtm pool mx','gtm pool srv','gtm pool naptr','gtm pool cname','ltm pool','asm policy','apm policy access-policy','security firewall rule-list'],
- ['ltm persistence cookie','ltm persistence source-addr','security firewall address-list','ltm node','ltm profile http','ltm profile dns','ltm profile client-ssl','ltm profile server-ssl','net self','gtm datacenter'],
+ ['ltm snatpool','gtm pool a','gtm pool aaaa','gtm pool mx','gtm pool srv','gtm pool naptr','gtm pool cname','ltm pool','asm policy','apm policy access-policy','security firewall rule-list'],
+ ['ltm snat-translation','ltm persistence cookie','ltm persistence source-addr','security firewall address-list','ltm node','ltm profile http','ltm profile dns','ltm profile client-ssl','ltm profile server-ssl','net self','gtm datacenter'],
  ['apm resource webtop','apm url-filter','ltm lsn-pool','ltm profile analytics','pem policy',
   'security anti-fraud profile','security dos profile','sys url-db url-category','security log profile'],
  ['net vlan','ltm monitor https','ltm monitor http','ltm monitor tcp','gtm monitor tcp','gtm monitor http','gtm monitor https'],

@@ -6,6 +6,7 @@ mod policy;
 mod profiles;
 mod security;
 mod traffic;
+pub(crate) use traffic::address as snat_address;
 use crate::{
     checks::{absolute, pairs, Results},
     parser::*,

@@ -38,7 +38,9 @@ const pins={
  filter:'b5543f2a02fbd16e2262f22f69a291035b3d8854ce2cfe0f3cdd114c1fcecd2f',
  aclmerge:'ff447a25e70010cad783fdf41ccb11ffd2acae3daff55a588788a1d54fe891b6',
  persistence:'6d08e46058dc55e3d14d6e95fb5d714eb7c189ab915a352d09a11ba1adcd688c',
- derived:'4926fda2984160fbe21ccb3253ce447f9e1ddbfbbe793f92581fd3cc877f5687'
+ derived:'4926fda2984160fbe21ccb3253ce447f9e1ddbfbbe793f92581fd3cc877f5687',
+ snat:'0b37cd4bb91ad668493d63ec10b31f7e2d978bcdf314ae3b3440bf0abf128c4d',
+ translations:'22f6a023993bacbbf5567fb39474a2daf825d9e7e8ee717f5f08fd9b5036410e'
 };
 export async function extendedIndex(native=false){
  const worker=read('public/offline-worker.js');

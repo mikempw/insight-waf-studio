@@ -1,0 +1,26 @@
+{
+  "strict": "0ccbc44e9fd4655a4a626b22dd3be47cc6c84120f9755afad2f139e8a7843bda",
+  "worker": "738d8d529ab54e9d2098e40cd0f63376a05e0415a40a16d6ca00d5e19cd0a5a3",
+  "profiles": [
+    "asm,ltm",
+    "apm,ltm"
+  ],
+  "results": [
+    {
+      "part": "snat",
+      "inputs": "c2a27127171ddef5327807fcb45e2f65dce7e402d575a853cb471e32308c80ee",
+      "rows": [
+        {
+          "strict": "PPPPPPRFRFFRFFPPRFPPPPPPRFRFFRFFPPRFPPPPPPRFRFFRFFPPRFPPPPPPRFRFFRFFPPRFRRRRRRRFRFFRFFRRRFRRRRRRRFRFFRFFRRRF",
+          "forecast": "AAAAAARR?RR?RRAA?RAAAAAARR?RR?RRAA?RAAAAAARR?RR?RRAA?RAAAAAARR?RR?RRAA?R??????RR?RR?RR???R??????RR?RR?RR???R",
+          "digest": "7499a5c54b3b968c1f3aebc001f8650e9944862301fc2ee7510def1db0f6fd9f"
+        },
+        {
+          "strict": "PPPPPPRFRFFRFFPPRFPPPPPPRFRFFRFFPPRFPPPPPPRFRFFRFFPPRFPPPPPPRFRFFRFFPPRFRRRRRRRFRFFRFFRRRFRRRRRRRFRFFRFFRRRF",
+          "forecast": "AAAAAARR?RR?RRAA?RAAAAAARR?RR?RRAA?RAAAAAARR?RR?RRAA?RAAAAAARR?RR?RRAA?R??????RR?RR?RR???R??????RR?RR?RR???R",
+          "digest": "7499a5c54b3b968c1f3aebc001f8650e9944862301fc2ee7510def1db0f6fd9f"
+        }
+      ]
+    }
+  ]
+}

@@ -217,13 +217,106 @@ fn default_persistence<'a>(v: &Obj<'a>) -> Option<&'a str> {
     }
     default
 }
-fn translation(db: &Db, v: &Obj, r: &mut Value, standalone: bool) {
+fn check_snat_members(db: &Db, pool: &Obj, q: &Request, r: &mut Value) -> Option<Vec<String>> {
+    let mut seen = Set::new();
+    let mut addresses = Vec::new();
+    let mut qualified = false;
+    let mut valid = !pool.repeated && list(pool, "members").len() <= 64 && pool.fields.len() == 1;
+    if pool.repeated {
+        warn(
+            r,
+            "The SNAT pool has repeated settings. Review its effective membership.",
+        );
+    }
+    for (member, opts) in checks::pairs(list(pool, "members")).take(64) {
+        if opts.is_some_and(|values| !values.is_empty()) {
+            valid = false;
+            warn(r, "Nested SNAT pool member settings need review.");
+        }
+        let name = member.word;
+        qualified |= checks::absolute(name);
+        let path = if name.contains('/') {
+            name.to_string()
+        } else {
+            format!("/Common/{name}")
+        };
+        let resolved = if let Some(obj) = db.get(&format!("ltm snat-translation {path}")) {
+            if obj.repeated || obj.fields.contains_key("disabled") {
+                valid = false;
+                warn(
+                    r,
+                    "A SNAT translation has repeated settings or is disabled. Verify availability.",
+                );
+            }
+            if !obj.fields.iter().all(|(key, f)| match *key {
+                "address" => f.val().is_some_and(|s| !s.contains('/')),
+                "enabled" | "disabled" => f.args.is_empty(),
+                "arp" => matches!(f.val(), Some("enabled" | "disabled")),
+                "tcp-idle-timeout" | "udp-idle-timeout" | "ip-idle-timeout" => f
+                    .val()
+                    .is_some_and(|s| s == "indefinite" || s.parse::<u32>().is_ok()),
+                _ => false,
+            }) {
+                valid = false;
+                warn(r, "Check the named SNAT translation settings before relying on address resolution.");
+            }
+            if obj.fields.contains_key("address") {
+                val(obj, "address").and_then(extended::snat_address)
+            } else {
+                extended::snat_address(&obj.name)
+            }
+        } else {
+            extended::snat_address(name)
+        };
+        if let Some((ip, rd)) = resolved {
+            if !checks::absolute(name) && extended::snat_address(name).is_none()
+                || extended::snat_address(name).is_some_and(|a| a != (ip, rd))
+            {
+                valid = false;
+                warn(r, "The translation name and address are ambiguous.");
+            }
+            if !seen.insert((ip, rd)) {
+                valid = false;
+                warn(
+                    r,
+                    "Repeated SNAT translation address. Verify effective pool membership.",
+                );
+            }
+            if ip.is_ipv4() != q.dst.is_ipv4() {
+                valid = false;
+                warn(r, "SNAT and listener address families differ. Verify the backend path and translation choice.");
+            }
+            if rd != q.rd {
+                valid = false;
+                warn(r, "SNAT and listener route domains differ. Check the network inventory and routing.");
+            }
+            addresses.push(if rd == 0 {
+                ip.to_string()
+            } else {
+                format!("{ip}%{rd}")
+            });
+        } else {
+            valid = false;
+            warn(r, "Cannot resolve a SNAT member to a translation address.");
+        }
+    }
+    (qualified && valid && !addresses.is_empty()).then_some(addresses)
+}
+fn translation(db: &Db, v: &Obj, q: &Request, r: &mut Value, standalone: bool) {
     let args = list(v, "source-address-translation");
     let (f, dup) = fields(args, v.source);
     let mut mode = f.get("type").and_then(Field::val).unwrap_or("none");
-    if v.fields.contains_key("source-address-translation")
-        && (dup || !f.contains_key("type") || !matches!(mode, "snat" | "automap" | "none"))
-    {
+    let valid = match f.get("type").and_then(Field::val) {
+        Some("automap" | "none") => f.len() == 1,
+        Some("snat") => {
+            f.len() == 2
+                && f.get("pool")
+                    .and_then(Field::val)
+                    .is_some_and(checks::absolute)
+        }
+        _ => false,
+    };
+    if v.fields.contains_key("source-address-translation") && (v.repeated || dup || !valid) {
         warn(r, "Source translation is unclear.");
         mode = "unknown";
     }
@@ -233,6 +326,9 @@ fn translation(db: &Db, v: &Obj, r: &mut Value, standalone: bool) {
         snat["pool"] = json!(name);
         if let Some(p) = db.get(&format!("ltm snatpool {name}")) {
             snat["addresses"] = names(p, "members");
+            if let Some(addresses) = check_snat_members(db, p, q, r) {
+                snat["configured_addresses"] = json!(addresses);
+            }
             if list(p, "members").is_empty() {
                 warn(r, "No SNAT pool addresses were found.")
             }
@@ -422,7 +518,7 @@ fn trace_with<'a, 'b: 'a>(
     if !firewall::allows_path(db, v, q, &mut r) {
         return r;
     }
-    translation(db, v, &mut r, standalone);
+    translation(db, v, q, &mut r, standalone);
     if let Some(kind) = ["ip-forward", "l2-forward", "dhcp-relay"]
         .iter()
         .find(|k| v.fields.contains_key(**k))

@@ -541,6 +541,14 @@ fn check_linked_delete(
 ) -> Result<(), &'static str> {
     let links: &[(&str, &str)] = match kind {
         "ltm node" => &[("ltm pool", "members")],
+        "ltm snatpool" => &[
+            ("ltm virtual", "source-address-translation"),
+            ("ltm snat", "snatpool"),
+        ],
+        "ltm snat-translation" => &[
+            ("ltm snatpool", "members"),
+            ("ltm snat", "translation"),
+        ],
         "ltm persistence cookie" | "ltm persistence source-addr" => &[
             ("ltm virtual", "persist"),
             ("ltm virtual", "fallback-persistence"),
@@ -560,6 +568,17 @@ fn check_linked_delete(
     let matches = |value: &str| {
         value == name || !value.contains('/') && name.strip_prefix("/Common/") == Some(value)
     };
+    // A pool member can reference a translation by path or by the same
+    // effective IP and route domain, including an explicit %0.
+    let address = if kind == "ltm snat-translation" {
+        let explicit = state.get(&format!("{kind} {name}"))
+            .and_then(|o| o.fields.get("address")).and_then(Field::val);
+        extended::snat_address(explicit.unwrap_or(name))
+    } else { None };
+    let translation = |value: &str| {
+        let value = value.trim_matches('"');
+        matches(value) || address.is_some_and(|a| extended::snat_address(value) == Some(a))
+    };
     for &(owner, key) in links {
         let prefix = format!("{owner} ");
         for (_, obj) in state.range(prefix.clone()..).take_while(|(k, _)| k.starts_with(&prefix)) {
@@ -570,6 +589,11 @@ fn check_linked_delete(
                 return Err("Rollback reference checks exceed the local safety limit.");
             }
             let linked = match key {
+                "source-address-translation" => list.windows(2).any(|pair|
+                    pair[0].word == "pool" && matches(pair[1].word.trim_matches('"'))),
+                "translation" => field.and_then(Field::val).is_some_and(translation),
+                "members" if owner == "ltm snatpool" =>
+                    checks::pairs(list).any(|(member, _)| translation(member.word)),
                 "members" => checks::pairs(list).any(|(member, _)| {
                     checks::endpoint(member.word).is_ok_and(|(node, _)| matches(node))
                 }),
@@ -579,6 +603,8 @@ fn check_linked_delete(
             if linked {
                 return Err(match kind {
                     "ltm node" => "Remove pool members before deleting their node in a standalone rollback.",
+                    "ltm snatpool" => "Remove listener and standalone SNAT bindings before deleting their SNAT pool.",
+                    "ltm snat-translation" => "Remove SNAT pool members and standalone SNAT bindings before deleting their translation.",
                     "net vlan" => "Remove VLAN assignments before deleting the VLAN in a standalone rollback.",
                     "ltm persistence cookie" | "ltm persistence source-addr" =>
                         "Remove primary, fallback and derived persistence profiles before deleting their parent in a standalone rollback.",
@@ -809,7 +835,7 @@ impl<'a> Batch<'a> {
             // Keep local errors even when a subsequent command overwrites the field.
             // Reference and listener checks require the whole proposed graph.
             let single = Db::from([(key.clone(), o)]);
-            let mut local = checks::check_with_firewall(
+            let mut local = checks::check_with_attachments(
                 &single, &Set::from([key.clone()]), &Set::new(), false, release, state,
             );
             if !matches!(

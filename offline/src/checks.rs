@@ -221,19 +221,19 @@ fn val<'a>(o: &Obj<'a>, k: &str) -> Option<&'a str> {
     o.fields.get(k)?.val()
 }
 pub fn check(state: &Db, changed: &Set<String>, removed: &Set<String>, all: bool, release: Option<[u32; 4]>) -> Results {
-    check_with_firewall(state, changed, removed, all, release, state)
+    check_with_attachments(state, changed, removed, all, release, state)
 }
 
-// A command-local check inspects only the edited object. Its firewall
+// A command-local check inspects only the edited object. Its firewall and SNAT
 // references must still resolve against the graph at that step, including
 // dependencies that remain unchanged during a manual rollback.
-pub(crate) fn check_with_firewall(
+pub(crate) fn check_with_attachments(
     state: &Db,
     changed: &Set<String>,
     removed: &Set<String>,
     all: bool,
     release: Option<[u32; 4]>,
-    firewall: &Db,
+    attachments: &Db,
 ) -> Results {
     let mut r = Results {
         issues: vec![],
@@ -579,8 +579,8 @@ pub(crate) fn check_with_firewall(
                 "fw-enforced-policy" | "fw-staged-policy"
                     if edited && virtual_ && release == Some([17, 5, 1, 6]) && absolute(v) =>
                 {
-                    if firewall.contains_key(&format!("security firewall policy {v}")) {
-                        if crate::firewall::attachment(o, v, firewall, release) {
+                    if attachments.contains_key(&format!("security firewall policy {v}")) {
+                        if crate::firewall::attachment(o, v, attachments, release) {
                             continue;
                         }
                         issue!(f, "AFM_ATTACHMENT_REVIEW", "The AFM policy is present. Verify listener attachment, rule ordering and enforcement on the target.", false)
@@ -750,6 +750,14 @@ pub(crate) fn check_with_firewall(
                         } else {
                             issue!(f, "SNAT_POOL", "SNAT pool is missing.", true)
                         }
+                    } else if let Some(name) = target.filter(|n| {
+                        release == Some([17, 5, 1, 6]) && !dup && opts.len() == 2
+                            && matches!(ty, Some("automap" | "none")) && absolute(n)
+                            && attachments.contains_key(&format!("ltm snatpool {n}"))
+                    }) {
+                        refs.push(("ltm snatpool", name, f.line));
+                        issue!(f, "SNAT_MODE_REVIEW",
+                            "The VE accepted an explicit non-SNAT mode with a pool. Remove the extra pool or explicitly choose type snat. Verify the effective setting before recovery.", false)
                     } else if !matches!(ty, Some("automap" | "none")) || target.is_some() {
                         issue!(
                             f,

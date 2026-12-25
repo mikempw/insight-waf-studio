@@ -216,10 +216,10 @@ function firewallSelection(trace){
 }
 // These are listener attachment names from the reviewed Rust trace. A
 // configured default is not evidence of a cookie, client record or backend.
-const persistencePaths=new Set(['POOL','EMPTY_POOL','NO_CANDIDATES','NO_POOL','UNRESOLVED_POLICY','UNRESOLVED_POOL']);
+const servicePaths=new Set(['POOL','EMPTY_POOL','NO_CANDIDATES','NO_POOL','UNRESOLVED_POLICY','UNRESOLVED_POOL']);
 const knownPersistence=new Set(['/Common/cookie','/Common/source_addr']);
 function hasPersistence(trace){
- return Boolean(trace?.virtual&&persistencePaths.has(trace.outcome)&&
+ return Boolean(trace?.virtual&&servicePaths.has(trace.outcome)&&
   (trace.persistence?.length||trace.default_persistence||trace.fallback_persistence));
 }
 function persistenceSelection(trace){
@@ -252,7 +252,76 @@ function persistenceSelection(trace){
  detail.append(el('p','Persistence records and member selection are unknown. This trace does not evaluate existing sessions or enforce access policies.'));
  return detail;
 }
-function path(id,title,trace,comparePersistence=false){
+// Show configured translation addresses only. Never display a named object
+// as an IP or try to resolve it outside the Rust trace.
+function translationLiteral(value){
+ if(typeof value!=='string'||value.length>64)return false;
+ const match=/^([a-fA-F0-9.:]+)(?:%(0|[1-9]\d{0,4}))?$/.exec(value);
+ if(!match||Number(match[2]??0)>65535)return false;
+ const ip=match[1];
+ if(!ip.includes(':')){
+  const parts=ip.split('.');
+  return parts.length===4&&parts.every(s=>/^(0|[1-9]\d{0,2})$/.test(s)&&Number(s)<256);
+ }
+ try{return new URL('http://['+ip+']/').hostname.startsWith('[')}catch{return false}
+}
+function translationMembers(members,resolved){
+ const display=resolved===undefined?members:resolved;
+ if(!Array.isArray(display)||display.length!==members.length||!display.every(translationLiteral))return false;
+ if(new Set(display.map(value=>value.replace(/%0$/,''))).size!==display.length)return false;
+ if(resolved===undefined)return true;
+ // Mixed pools keep literal members in place. A resolved name cannot
+ // silently change the address or route domain of another member.
+ let named=false;
+ for(const [i,member] of members.entries()){
+  if(typeof member!=='string'||member.length>256)return false;
+  if(member.startsWith('/')){
+   named=true;
+   if(!/^\/(?:[\w.-]+\/)+[\w.:%-]+$/.test(member))return false;
+  }else{
+   const [ip,rd='0']=resolved[i].split('%');
+   if(!translationLiteral(member)||!addressMatches(member,ip,Number(rd)))return false;
+  }
+ }
+ return named;
+}
+function snatSelection(trace,expand,rollback=false){
+ const box=el('details'),snat=trace.snat;
+ box.className='flowSnat';
+ box.open=expand;
+ box.append(el('summary',rollback?'Source address translation after modeled rollback':'Source address translation'));
+ const {type,pool,addresses,configured_addresses:resolved}=snat;
+ const simple=pool===undefined&&addresses===undefined&&resolved===undefined;
+ if(type==='automap'&&simple){
+  box.append(el('p','Mode · Automap'),el('p','Check eligible self IPs on the egress VLAN and the route back to them. No self IP was selected.'));
+ }else if(type==='none'&&simple){
+  box.append(el('p','Mode · None on this listener'),el('p','Check standalone SNAT rules. If the client address is preserved, replies to the client must return through BIG-IP.'));
+ }else if(type==='snat'&&typeof pool==='string'&&pool.length<=256&&/^\/(?:[\w.-]+\/)+[\w.-]+$/.test(pool)){
+  box.append(el('p','Mode · SNAT pool'),el('p','Pool · '+pool));
+  const display=resolved===undefined?addresses:resolved;
+  if(!Array.isArray(addresses)||!addresses.length){
+   box.append(el('p','Translation unresolved. Check the pool reference and its members.'));
+  }else if(addresses.length>64||trace.warnings.some(w=>w.includes('first 64 SNAT addresses'))){
+   box.append(el('p','Translation unresolved. Check the complete SNAT pool inventory.'));
+  }else if(!translationMembers(addresses,resolved)||trace.warnings.some(w=>w.includes('Repeated SNAT translation address'))){
+   box.append(el('p','Translation unresolved. Check duplicate addresses, named translation objects and address syntax.'));
+  }else{
+   box.append(el('p','Configured addresses · '+display.length),el('p',display.slice(0,8).join(', ')));
+   if(display.length>8){
+    const more=el('details');
+    more.append(el('summary','Remaining addresses · '+(display.length-8)),el('p',display.slice(8).join(', ')));
+    box.append(more);
+   }
+   box.append(el('p','Check address families, route domains and the return route to these addresses. No pool address was selected.'));
+  }
+ }else box.append(el('p','Translation unresolved. Check the source translation type and pool.'));
+ box.append(el('p','Live translation and return-path reachability are unknown.'));
+ return box;
+}
+function hasSnat(trace){
+ return Boolean(trace?.virtual&&trace.snat&&(servicePaths.has(trace.outcome)||trace.outcome==='FORWARD'));
+}
+function path(id,title,trace,comparePersistence=false,expandSnat=false){
  const box=el('section');
  box.id=id;
  box.append(el('strong',title));
@@ -274,7 +343,8 @@ function path(id,title,trace,comparePersistence=false){
  else if(firewallStops.includes(outcome))throw Error();
  if(trace.policy)policyRules(box,trace);
  if(trace.waf)box.append(wafSelection(trace.waf));
- if(comparePersistence&&virtual&&persistencePaths.has(outcome))box.append(persistenceSelection(trace));
+ if(comparePersistence&&virtual&&servicePaths.has(outcome))box.append(persistenceSelection(trace));
+ if(hasSnat(trace))box.append(snatSelection(trace,expandSnat));
  if(pool)box.append(el('p',(outcome==='UNRESOLVED_POOL'?'Missing pool':'Pool')+' · '+pool));
  if(Number.isSafeInteger(trace.member_count))poolMembers(box,trace);
  for(const warning of trace.warnings){
@@ -288,7 +358,7 @@ function path(id,title,trace,comparePersistence=false){
 export async function mountFlow(panel,{draft,original,current,inspectFlow,recordedRejection=false,rejectionRisk=false}){
  // Only a byte-identical, single-listener example can change the sample
  // endpoint. Never infer defaults from a customer's object naming scheme.
- let sample=null;
+ let sample=null,snatExample=false;
  if(draft.proposal.match(/^ltm virtual /gm)?.length===1){
   try{
    if(draft.proposal.includes('/Common/tier91_vip ')){
@@ -306,6 +376,10 @@ export async function mountFlow(panel,{draft,original,current,inspectFlow,record
    }else if(draft.proposal.includes('/Common/stick91_service ')){
     const {persistenceForText}=await import('./rc91-persistence-builder.mjs');
     sample=persistenceForText(draft.proposal)?.request;
+   }else if(draft.proposal.includes('/Common/snat91_service ')){
+    const {snatForText}=await import('./rc91-snat-builder.mjs');
+    sample=snatForText(draft.proposal)?.request;
+    snatExample=Boolean(sample);
    }
   }catch{/* A missing example catalog leaves the ordinary sample endpoint. */}
   if(!current())return;
@@ -385,7 +459,9 @@ export async function mountFlow(panel,{draft,original,current,inspectFlow,record
    const cards=el('div');
    cards.className='flowPaths';
    const comparePersistence=hasPersistence(f.before)||(!recordedRejection&&!rejectionRisk&&hasPersistence(f.after));
-   cards.append(path('vFlowBefore','Before',f.before,comparePersistence));
+   const changedSnat=hasSnat(f.before)&&hasSnat(f.after)&&f.changed_fields.includes('snat');
+   const expandSnat=snatExample||(!recordedRejection&&!rejectionRisk&&changedSnat);
+   cards.append(path('vFlowBefore','Before',f.before,comparePersistence,expandSnat));
    if(recordedRejection||rejectionRisk){
     const blocked=el('section');
     blocked.id='vFlowAfter';
@@ -396,7 +472,7 @@ export async function mountFlow(panel,{draft,original,current,inspectFlow,record
     status.textContent=states.NOT_RUN;
     return;
    }
-   cards.append(path('vFlowAfter','Proposed',f.after,comparePersistence));
+   cards.append(path('vFlowAfter','Proposed',f.after,comparePersistence,expandSnat));
    output.append(cards);
    if(f.after&&typeof f.rollback?.matches_modeled_path==='boolean'){
     output.append(el('p',f.rollback.matches_modeled_path?
@@ -413,7 +489,8 @@ export async function mountFlow(panel,{draft,original,current,inspectFlow,record
      output.append(detail);
     }
     const restored=f.rollback.trace;
-    if(restored?.virtual&&persistencePaths.has(restored.outcome)&&(comparePersistence||hasPersistence(restored))){
+    if(hasSnat(restored)&&expandSnat)output.append(snatSelection(restored,false,true));
+    if(restored?.virtual&&servicePaths.has(restored.outcome)&&(comparePersistence||hasPersistence(restored))){
      const detail=el('details');
      detail.append(el('summary','Persistence attachments after modeled rollback'),persistenceSelection(restored));
      output.append(detail);
