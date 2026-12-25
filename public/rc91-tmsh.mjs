@@ -226,6 +226,7 @@ function removedLink(tx,batch){
    if(action!=='delete')return false;
    const name=object.slice(kind.length+1);
    if(kind==='ltm node'&&owner.kind==='ltm pool')return owner.fields?.split(' ').some(w=>w.startsWith(name+':'));
+   if(kind==='net vlan'&&owner.kind==='net self')return owner.fields?.endsWith(' vlan '+name+' allow-service none')&&f.message==='Cannot resolve net vlan '+name+' in the loaded files.';
    if(owner.kind!=='ltm virtual')return false;
    if(kind==='ltm pool')return (' '+owner.fields+' ').includes(' pool '+name+' ');
    return kind==='ltm profile server-ssl'&&owner.fields?.includes(' '+name+' { context serverside }');
@@ -278,6 +279,42 @@ async function checkPrefixes(batch,base,text,inspectPrefix,cleanup){
 // A dependency can disappear when a subsequent delete cancels the entire
 // change. Forecast only the final validation result in this narrow case.
 // Keep the independent change itself blocked and require a corrected draft.
+// Scope the service-reference forecast to a self-contained, create-only
+// lab batch. Check the actual relation on the owner of the strict finding.
+// A name alone cannot establish that a customer inventory lacks a target.
+function serviceDependencyRisk(tx,batch){
+ if(!['REVIEW','FAIL'].includes(tx.status)||tx.forward_status!==tx.status||
+    tx.change_report.decision!=='BLOCK'||tx.rollback_gate?.verified!==false||
+    !batch.every(c=>c.action==='create'&&['net vlan','net self','ltm node','ltm pool','ltm virtual'].includes(c.kind))||
+    !batch.some(c=>c.kind==='net self')||!batch.some(c=>c.kind==='ltm virtual'))return false;
+ const candidate=tx.findings.filter(f=>f.source==='candidate');
+ if(candidate.length!==1||tx.findings.length!==2||
+    !tx.findings.some(f=>f.source==='rollback'&&f.code==='ROLLBACK_REQUIRED'))return false;
+ const [f]=candidate,owner=batch[f.line-1];
+ if(owner?.object!==f.object||!owner.fields||f.level!==tx.status)return false;
+ if(f.code==='DUPLICATE_NODE_ADDRESS'||f.code==='DUPLICATE_SELF_IP'){
+  const node=f.code==='DUPLICATE_NODE_ADDRESS';
+  if(f.level!=='FAIL'||owner.kind!==(node?'ltm node':'net self'))return false;
+  const addr=c=>/^address ((?:\d{1,3}\.){3}\d{1,3})(?:\/\d{1,2})?(?: |$)/.exec(c.fields)?.[1];
+  return !!addr(owner)&&batch.some(c=>c.kind===owner.kind&&c.object!==owner.object&&addr(c)===addr(owner));
+ }
+ if(f.code!=='UNRESOLVED')return false;
+ const relations={
+  'ltm pool':[['ltm monitor',/ monitor (\/Common\/[\w.-]+)$/]],
+  'net self':[['net vlan',/ vlan (\/Common\/[\w.-]+) allow-service none$/]],
+  'ltm virtual':[['ltm pool',/ pool (\/Common\/[\w.-]+) profiles add /],
+    ['net vlan',/ vlans add \{ (\/Common\/[\w.-]+) \} vlans-(?:enabled|disabled)$/]]
+ };
+ return relations[owner.kind]?.some(([kind,form])=>{
+  const name=form.exec(owner.fields)?.[1];
+  if(!name||batch.some(c=>c.object.endsWith(' '+name)))return false;
+  if(kind==='ltm monitor'&&['/Common/http','/Common/https','/Common/tcp'].includes(name))return false;
+  const message='Cannot resolve '+kind+' '+name;
+  return f.message===message+'. Check spelling, partition and companion files.'||
+   f.message===message+' in the loaded files.';
+ })??false;
+}
+
 function unresolvedDraft(tx,batch){
  if(tx.forward_status!=='REVIEW'||tx.status!=='REVIEW'||tx.rollback_gate?.verified!==false||
     tx.findings.length!==2||tx.change_report.decision!=='BLOCK')return false;
@@ -448,7 +485,7 @@ export async function tmshForecast(tx,base,text,inspectPrefix){
       b.object===f.object&&protocolFailures.get(b.kind)?.has(f.code))))return 'REJECTION_RISK';
   if(['FAIL','REVIEW'].includes(tx.forward_status)&&tx.findings.some(f=>rejectedPair(batch,f)))return 'REJECTION_RISK';
   if(base===labBase&&removedLink(tx,batch))return 'REJECTION_RISK';
-  if(base===labBase&&tmshDraft(text)&&unresolvedDraft(tx,batch))return 'REJECTION_RISK';
+  if(base===labBase&&tmshDraft(text)&&(unresolvedDraft(tx,batch)||serviceDependencyRisk(tx,batch)))return 'REJECTION_RISK';
   if(!['PASS','REVIEW'].includes(tx.forward_status)||tx.status!==tx.forward_status)return 'UNKNOWN';
   const warning=f=>f.level==='REVIEW'&&f.source==='candidate'&&risks.has(f.code);
   if(!tx.findings.every(f=>warning(f)||(f.source==='rollback'&&f.level==='REVIEW'&&f.code==='ROLLBACK_REQUIRED'))||
