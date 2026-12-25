@@ -25,11 +25,18 @@ export async function rehearsalAudit(native=false,selected=parts){
  runInNewContext(source,ctx);
  const dir=native?mkdtempSync(join(tmpdir(),'studio-rc91-')):null;
  let comparisons=0;
+ // Count actual reports in both modes so an omitted control cannot
+ // be masked by more forward checks of unrelated examples.
+ const calls={forward:{},manual:{}};
+
  async function inspect(data){
   ctx.tx=null;
   await ctx.onmessage({data});
   const tx=structuredClone(ctx.tx);
   assert.ok(!tx.error&&tx.native_verified===false);
+  assert.ok(data.mode===1||data.mode===9);
+  const counts=data.mode===1?calls.forward:calls.manual;
+  counts[tx.status]=(counts[tx.status]??0)+1;
   if(dir){
    const {base,change,target}=data,undo=target.slice(version.length+1);
    assert.equal(data.mode,undo?9:1);
@@ -74,9 +81,19 @@ export async function rehearsalAudit(native=false,selected=parts){
    alternatives++;
    if(alt.recordedAlternativeAt)pairedCorrections++;
   }
-  // The full audit includes only outstanding reviews. Subset audits
-  // (including later matrix additions) have independent reference counts.
-  if(native&&selected===parts)assert.equal(comparisons,4630);
+  if(selected===parts){
+   // The 14 original groups contain 832 held checks. Two credential
+   // templates never enter the engine. Of 79 additional modeled baselines,
+   // 63 remain on review and 16 pass removal but retain a service block.
+   assert.equal(total,832);
+   assert.deepEqual(calls.forward,{REVIEW:830+63,PASS:703+16});
+   // One failed control for every structural or strict restoration.
+   assert.deepEqual(calls.manual,{REVIEW:788,PASS:703,FAIL:788+703});
+  }
+  if(native){
+   const reports=Object.values(calls).flatMap(group=>Object.values(group));
+   assert.equal(comparisons,reports.reduce((sum,n)=>sum+n,0));
+  }
   return {total,counts,expanded,structural,alternatives,pairedCorrections,comparisons,deploymentEnabled:false};
  }finally{if(dir)rmSync(dir,{recursive:true,force:true})}
 }
