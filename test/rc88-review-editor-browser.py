@@ -64,13 +64,16 @@ def exercise(browser, origin, width):
       for(const e of await reviewOptions()){
         const fix=e.service?generateServiceFix(e.service.index):null;
         result[e.source]={group:e.group,profile:e.profile,template:e.template,
-          fix,setting:e.setting,base:e.row.platformExample?.base,
+          fix,code:e.row.findings[0],setting:e.setting,base:e.row.platformExample?.base,
           control:e.row.recoveryControl?.example,modules:e.row.recoveryControl?.modules};
       }
       return result;
     }""")
     sources = menu.locator('option').evaluate_all('options=>options.map(o=>o.value)')
     assert len(set(sources)) == 73 and set(sources) == set(records)
+    assert Counter(r['code'] for r in records.values() if r['fix'] and r['profile'] == 'asm,ltm') == {
+        'MONITOR_ZERO': 2, 'POOL_PRIORITY_CAPACITY': 9, 'RATE_MASK_SCOPE': 18,
+        'ASM_ASSOCIATION': 1, 'ASM_DISABLED': 1}
     counts = Counter()
 
     def button(label):
@@ -86,8 +89,12 @@ def exercise(browser, origin, width):
         expect(at('#vBaseline')).to_contain_text(profile.upper().replace(',', ' + '))
         expect(at('#vSend')).to_be_disabled()
         expect(at('#vNative')).to_have_text('Not run')
-        expect(at('#vTx')).to_have_text('REVIEW' if held else 'PASS')
-        expect(at('#vBack')).to_have_text('Blocked' if held else 'Verified')
+        modeled = held and profile == 'asm,ltm'
+        expect(at('#vTx')).to_have_text('REVIEW' if held and not modeled else 'PASS')
+        expect(at('#vBack')).to_have_text('Blocked' if held and not modeled else 'Verified')
+        if modeled:
+            expect(at('#vRisk')).to_have_text('BLOCK')
+            expect(items).to_contain_text(record['code'])
         if archived:
             expect(items).to_contain_text('Accepted by the lab VE')
         else:
@@ -102,7 +109,7 @@ def exercise(browser, origin, width):
         config.click()
         expect(menu).to_have_value(source)
 
-    mobile = {sources[0], sources[46], sources[47], sources[62], sources[63],
+    mobile = {'ltm-web #3', 'ltm-web #42', sources[0], sources[46], sources[47], sources[62], sources[63],
               've-verdicts #10', 've-verdicts #57', 've-enabled #25'}
     for source in sources:
         if width < 600 and source not in mobile:
@@ -120,7 +127,7 @@ def exercise(browser, origin, width):
         paired.locator('summary').click()
         assert panel.evaluate('d=>d.scrollWidth<=d.clientWidth+1'), (width, source)
         counts[record['group']] += 1
-        if source in {sources[0], sources[46], sources[47], sources[62]}:
+        if source in {'ltm-web #3', 'ltm-web #42', sources[0], sources[46], sources[47], sources[62]}:
             before = len(workers)
             previous = editor.input_value()
             summary = root.get_by_text('Compare rollback for the two examples', exact=True)
@@ -128,7 +135,10 @@ def exercise(browser, origin, width):
             button('Rehearse example rollback').click()
             expect(root).to_contain_text('The original example remains blocked.')
             expect(root).to_contain_text('incomplete or incorrect undo attempts')
-            expect(root).to_contain_text('changed service example' if record['fix'] else 'separate')
+            if record['fix'] and record['profile'] == 'asm,ltm':
+                expect(root).to_contain_text('traffic risk (' + record['code'] + ')')
+            else:
+                expect(root).to_contain_text('changed service example' if record['fix'] else 'separate')
             assert len(workers) >= before + 5, (source, workers[before:])
             expect(editor).to_have_value(previous)
             assert panel.evaluate('d=>d.scrollWidth<=d.clientWidth+1'), (width, source)

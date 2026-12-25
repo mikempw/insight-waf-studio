@@ -673,6 +673,11 @@ impl Scan<'_, '_> {
                                         &candidate, self.state, self.release,
                                     ))
                         });
+                    if (review || self.audit) && self.out.modeled_merge
+                        && crate::http_routing::route_hazard(self.state, self.release) == Some("POLICY_DRAFT")
+                    {
+                        continue;
+                    }
                     self.emit(
                         i,
                         "policies",

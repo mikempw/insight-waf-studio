@@ -8,6 +8,7 @@ import {runInNewContext} from 'node:vm';
 import {createHash} from 'node:crypto';
 import {inputs,workerBytes} from './rc88-cross-trial.mjs';
 import {operationalRisk} from './rc85-operational.mjs';
+import {correctionRisk} from '../public/rc88-accepted-review.mjs';
 import {boundMergeRecovery} from '../public/rollback-evidence.mjs';
 import {compilePair,renderPair} from '../scripts/rc88-cross-index.mjs';
 import {reviewOptions} from '../public/rc88-review-editor.mjs';
@@ -64,7 +65,8 @@ test('the verifier binds results to proposals and profiles and never promotes a 
    await ctx.onmessage({data});
    await active.onmessage({data});
    assert.equal(ctx.result.status,ref.strict);
-   const risk=operationalRisk(change);
+   const risk=correctionRisk(change,modules);
+   if(!risk?.startsWith('ASM_'))assert.equal(risk,operationalRisk(change));
    const shown=await recordedMerge(base,change,modules,pair.version,active.result);
    if(risk){
     assert.deepEqual([ref.strict,ref.native,ref.template],['REVIEW','ACCEPTED',false]);
@@ -90,7 +92,8 @@ test('the verifier binds results to proposals and profiles and never promotes a 
    assert.equal(shown.match,ref.exact);
    if(ref.decision!=='ACCEPTED'||ref.strict!=='PASS'||active.result.change_report.decision==='BLOCK')assert.equal(shown.blocked,true);
   }
-  assert.deepEqual(counts,{MONITOR_ZERO:2,POOL_PRIORITY_CAPACITY:9,RATE_MASK_SCOPE:18});
+  assert.deepEqual(counts,{MONITOR_ZERO:2,POOL_PRIORITY_CAPACITY:9,RATE_MASK_SCOPE:18,
+   ...(modules==='asm,ltm'?{ASM_ASSOCIATION:17,ASM_DISABLED:1}:{})});
  }
 });
 

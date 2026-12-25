@@ -75,6 +75,8 @@ export function markdown(report){
   'Rust and WASM restored the modeled stanza list in '+report.structural+' cases. '+report.missingPrior+' lacked prior settings. Both engines blocked '+report.omissions+' omitted commands and '+report.wrongTargets+' wrong targets. Structural restoration does not prove effective settings, service continuity or an appliance rollback.','',
   '| Required check | Cases | Evidence still needed |','| --- | ---: | --- |',
   ...Object.entries(tasks).map(([key,[name,note]])=>'| '+name+' | '+report.reasons[key]+' | '+note+' |'),
+  '',
+  'The RC.91 policies build verifies modeled rollback for 31 of these cases, including the two WAF attachments on ASM with LTM. Each still has an operational block. The other 35 structural restorations remain under review. The 16 historical WAF cases on ASM with GTM and LTM cannot inherit results from a different module inventory.',
   '','## Individual cases','',
   'The merge column describes the match to the tested profile and input. The inverse column describes local replay. Every case also needs a controlled commit, independent readback, rollback and service check before release.','',
   '| Case | Source | Original modules | Merge | Inverse | Required check |','| ---: | --- | --- | --- | --- |'

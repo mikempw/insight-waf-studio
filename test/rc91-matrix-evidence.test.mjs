@@ -52,7 +52,8 @@ test('verify every recorded result, changed diagnostics, warning and baseline bi
       if(ref.strict==='PASS'){
        assert.deepEqual([native,codes,recorded,ref.warnings],['ACCEPTED',[],'REVIEW',[]]);
        const capacity=part===4&&((i>=48&&i<=55)||(i>=119&&i<=127)||(i>=134&&i<=142));
-       assert.ok(capacity||part===2&&[164,165].includes(i)||part===3&&i===27||
+       const asm=modules==='asm,ltm'&&(part===1&&i>=125&&i<=143&&i%5!==4||part===3&&[142,181].includes(i));
+       assert.ok(asm||capacity||part===2&&[164,165].includes(i)||part===3&&i===27||
          part===5&&p===1&&[123,125,126].includes(i));
       }else{
       assert.equal(ref.strict,'FAIL');
@@ -105,8 +106,8 @@ test('verify every recorded result, changed diagnostics, warning and baseline bi
  assert.equal(checked,4202);
  assert.equal(unique.size,2101);
  assert.equal(tightened,1032);
- assert.equal(verified,131);
- assert.equal(archivedUpdates,433);
+ assert.equal(verified,153);
+ assert.equal(archivedUpdates,451);
  assert.equal(udpTlsReview,2);
 });
 

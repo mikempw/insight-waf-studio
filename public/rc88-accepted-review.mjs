@@ -132,9 +132,13 @@ async function replay(input,inspect,forward,status,undo,risk=null){
 
 // Only the original services and the two recorded rename sets have
 // independently checked alternatives. Exclude arbitrary customer edits.
-export function correctionRisk(change){
+export function correctionRisk(change,modules){
  const prefix=/\/Common\/(vx|shopwest)_/.exec(change)?.[1];
  const fix=services.find(s=>(prefix?s.original.replaceAll('/Common/qa_','/Common/'+prefix+'_'):s.original)===change);
+ if(modules==='asm,ltm'&&fix?.task==='asm/Policy attachment'){
+  if(fix.before==='{ inactive ')return 'ASM_ASSOCIATION';
+  if(fix.before==='{ asm disable }')return 'ASM_DISABLED';
+ }
  return {'ltm/Pool monitor':'MONITOR_ZERO','ltm/Create pool':'POOL_PRIORITY_CAPACITY',
   'ltm/Create virtual server':'RATE_MASK_SCOPE'}[fix?.task]??null;
 }
@@ -149,7 +153,7 @@ export async function acceptedReview(input,inspect){
   if(!record){
    const current=matrixLookup(original);
    if(current?.native!=='ACCEPTED'||!current.exact||current.template||current.eligible!==false)return null;
-   const risk=current.strict==='PASS'&&current.rollback?correctionRisk(change):null;
+   const risk=current.strict==='PASS'&&current.rollback?correctionRisk(change,modules):null;
    if(current.strict!=='REVIEW'&&!risk)return null;
    const proof=await pairedRehearsal(original,inspect,risk);
    unchanged();
@@ -160,7 +164,7 @@ export async function acceptedReview(input,inspect){
   if(record.template)return held('CREDENTIAL_REQUIRED',
    'The VE tested a temporary LDAP binding. Capture the original binding and retain a protected credential reference. A template cannot recover a credential.');
   check(record.exact);
-  let risk=serviceRisk(record.warnings);
+  let risk=serviceRisk(record.warnings,modules);
   let before;
   if(risk){
    const current=matrixLookup(original);

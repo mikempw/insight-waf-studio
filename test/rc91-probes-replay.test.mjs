@@ -188,6 +188,23 @@ for(const [part,expected] of Object.entries(expectations)){
      continue;
     }
     const pass=tx.status==='PASS';
+    const tlsRisk={
+     sni:[[44,45,57],'SNI_DUPLICATE_NAME'],
+     hostnames:[[42],'SNI_DUPLICATE_NAME'],
+     tlsparent:[[4,5,16,17],'SNI_DETACHED'],
+     h2:[[44,77],'VERSION_SNI_GATEWAY'],
+     h2router:[[31,47],'VERSION_SNI_GATEWAY'],
+     h2extra:[[39,40],'VERSION_SNI_GATEWAY']
+    }[part];
+    if(tlsRisk?.[0].includes(i)){
+     assert.equal(pass,true,id);
+     assert.equal(tx.change_report.decision,'BLOCK',id);
+     assert.equal(tx.change_report.factors[0].code,tlsRisk[1],id);
+     assert.equal(tx.change_report.factors[0].points,80,id);
+     const record=await recordedMerge(base,change,modules,version,tx);
+     assert.ok(record.match&&record.blocked&&!record.eligible,id);
+     assert.equal(record.comparison.nativeVerified,false,id);
+    }
     if(part==='probes'&&/ (?:interval|timeout) 0 /.test(change)){
      assert.equal(native,'ACCEPTED',id);
      assert.equal(pass,true,id);
@@ -257,16 +274,20 @@ test('a complete modeled inverse leaves every accepted TLS review blocked',async
  const {rehearsalAudit}=await import('../scripts/rc91-rehearsal-audit.mjs');
  const audit=await rehearsalAudit(process.env.STUDIO_MONITOR_CLI==='1',
   ['sni','tlsstack','tlsfix','hostnames','tlsparent','tlssequence']);
- assert.equal(audit.total,36);
- assert.deepEqual(audit.counts,{STRUCTURAL_ONLY:36});
- assert.equal(audit.structural,36);
+ // Eight per profile moved to the modeled removal checks above, with
+ // independent traffic blocks. The remaining ten have no verified inverse.
+ assert.equal(audit.total,20);
+ assert.deepEqual(audit.counts,{STRUCTURAL_ONLY:20});
+ assert.equal(audit.structural,20);
  assert.equal(audit.deploymentEnabled,false);
 });
 
 test('HTTP profile reviews retain their original holds after a complete modeled inverse',async()=>{
  const {rehearsalAudit}=await import('../scripts/rc91-rehearsal-audit.mjs');
  const result=await rehearsalAudit(process.env.STUDIO_MONITOR_CLI==='1',['h2','h2mode','h2router','h2extra']);
- assert.deepEqual(result.counts,{STRUCTURAL_ONLY:18});
+ // Six gateway cases per profile now have a removable configuration but
+ // retain VERSION_SNI_GATEWAY. Three transports per profile remain on hold.
+ assert.deepEqual(result.counts,{STRUCTURAL_ONLY:6});
  assert.equal(result.structural,result.total);
  assert.equal(result.deploymentEnabled,false);
 });

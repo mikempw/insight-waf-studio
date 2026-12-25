@@ -32,7 +32,15 @@ fn check(change: &str, prediction: &str, expected_code: &str) {
         let tx = bigip_offline::verify_config("merge", &base, change, "", VERSION, 0, None, true);
         let forecast = predict(&base, change).unwrap();
         assert_eq!(forecast["result"]["prediction"], prediction, "{forecast}");
-        assert_eq!(forecast["result"]["code"], expected_code);
+        if prediction == "MODELED_PASS" {
+            assert_eq!(forecast["result"]["code"], "STRICT_PASS");
+            assert_eq!(tx["change_report"]["decision"], "BLOCK");
+            let risk = &tx["change_report"]["factors"][0];
+            assert_eq!(risk["code"], expected_code);
+            assert_eq!(risk["points"], 80);
+        } else {
+            assert_eq!(forecast["result"]["code"], expected_code);
+        }
         assert_eq!(forecast["strict"], tx["forward_status"]);
         assert_eq!(
             forecast["proposal"],
@@ -45,7 +53,7 @@ fn check(change: &str, prediction: &str, expected_code: &str) {
         for key in ["nativeVerified", "eligible", "deploymentEnabled"] {
             assert_eq!(forecast[key], false);
         }
-        assert_eq!(tx["rollback_gate"]["verified"], false);
+        assert_eq!(tx["rollback_gate"]["verified"], prediction == "MODELED_PASS");
         if prediction == "ACCEPTANCE_POSSIBLE" {
             assert_eq!(forecast["strict"], "REVIEW");
         }
@@ -188,7 +196,7 @@ fn upstream_sni_advice_requires_exact_gateway_and_a_separate_strict_replay() {
         };
         let front = DUPLICATE.lines().take(2).collect::<Vec<_>>().join("\n");
         let text=format!("{front}\n{tls}ltm virtual /Common/shop_front {{ destination /Common/198.51.100.171:443 ip-protocol tcp pool /Common/store_pool profiles {{ /Common/tcp {{ }} /Common/http {{ context all }} /Common/http2 {{ context clientside }}{downstream}{upstream} }} serverssl-use-sni enabled source-address-translation {{ type automap }} }}\n");
-        check(&text, "ACCEPTANCE_POSSIBLE", "VERSION_SNI_GATEWAY");
+        check(&text, "MODELED_PASS", "VERSION_SNI_GATEWAY");
         if server {
             for context in ["all", "implicit"] {
                 let scope = if context == "all" {
@@ -198,7 +206,7 @@ fn upstream_sni_advice_requires_exact_gateway_and_a_separate_strict_replay() {
                 };
                 check(
                     &text.replace("/Common/http2 { context clientside }", scope),
-                    "ACCEPTANCE_POSSIBLE",
+                    "MODELED_PASS",
                     "VERSION_SNI_GATEWAY",
                 );
             }
@@ -224,7 +232,7 @@ fn upstream_sni_advice_requires_exact_gateway_and_a_separate_strict_replay() {
             " profiles { ",
             " profiles { /Common/httprouter { context all } ",
         );
-        check(&router, "ACCEPTANCE_POSSIBLE", "VERSION_SNI_GATEWAY");
+        check(&router, "MODELED_PASS", "VERSION_SNI_GATEWAY");
         no_acceptance(
             BASE,
             &router.replace("/Common/tcp { }", "/Common/tcp { } /Common/oneconnect { }"),
@@ -265,7 +273,7 @@ fn a_detached_required_profile_is_checked_without_inventing_a_binding() {
         .replace("/Common/serverssl", "/Common/clientssl")
         .replace(" /Common/clientssl { context clientside }", "");
     for example in [&server, &client] {
-        check(example, "ACCEPTANCE_POSSIBLE", "SNI_DETACHED");
+        check(example, "MODELED_PASS", "SNI_DETACHED");
         no_acceptance(
             BASE,
             &example.replace("store_pool profiles", "other_pool profiles"),
@@ -279,29 +287,29 @@ fn a_detached_required_profile_is_checked_without_inventing_a_binding() {
     }
     check(
         &server.replace("server-name one.example.invalid ", ""),
-        "ACCEPTANCE_POSSIBLE",
+        "MODELED_PASS",
         "SNI_DETACHED",
     );
     check(
         &client.replace("server-name one.example.invalid ", ""),
-        "ACCEPTANCE_POSSIBLE",
+        "MODELED_PASS",
         "SNI_DETACHED",
     );
 }
 
 #[test]
 fn duplicate_server_names_need_an_independent_service_replay() {
-    check(DUPLICATE, "ACCEPTANCE_POSSIBLE", "SNI_DUPLICATE_NAME");
+    check(DUPLICATE, "MODELED_PASS", "SNI_DUPLICATE_NAME");
     let wildcard = DUPLICATE
         .replace("one.example.invalid", "*.example.invalid")
         .replace("ONE.example.invalid", "*.example.invalid");
-    check(&wildcard, "ACCEPTANCE_POSSIBLE", "SNI_DUPLICATE_NAME");
+    check(&wildcard, "MODELED_PASS", "SNI_DUPLICATE_NAME");
     no_acceptance(BASE, &wildcard.replace("*.example", "app*.example"));
     no_acceptance(BASE, &wildcard.replace("*.example", "*.*.example"));
     let shared=DUPLICATE.replace("ltm profile server-ssl /Common/store_first { defaults-from /Common/serverssl server-name one.example.invalid",
     "ltm profile server-ssl /Common/store_parent { defaults-from /Common/serverssl server-name one.example.invalid }\nltm profile server-ssl /Common/store_first { defaults-from /Common/store_parent")
         .replace("defaults-from /Common/serverssl server-name ONE.example.invalid","defaults-from /Common/store_parent");
-    check(&shared, "ACCEPTANCE_POSSIBLE", "SNI_DUPLICATE_NAME");
+    check(&shared, "MODELED_PASS", "SNI_DUPLICATE_NAME");
     no_acceptance(
         BASE,
         &DUPLICATE

@@ -109,8 +109,9 @@ test('draft declarations hold the request for publication review while invalid H
  for(const key of ['host','path','both']){
   const draft=await merge(key+'-draft');
   assert.equal(draft.status,'REVIEW');
-  assert.equal(draft.forward_status,'REVIEW');
-  assert.ok(draft.findings.some(f=>f.code==='POLICY_DRAFT'&&f.level==='REVIEW'));
+  assert.equal(draft.forward_status,'PASS');
+  assert.equal(draft.change_report.decision,'BLOCK');
+  assert.ok(draft.change_report.factors.some(f=>f.code==='POLICY_DRAFT'&&f.points===80));
   unresolved(draft.flow.after,key);
   assert.equal(draft.rollback_gate.verified,false);
   for(const context of ['client','server']){
@@ -118,6 +119,26 @@ test('draft declarations hold the request for publication review while invalid H
    assert.equal(invalid.forward_status,'FAIL');
    assert.ok(invalid.findings.some(f=>f.code==='HTTP_CONTEXT_INCOMPLETE'&&f.level==='FAIL'));
    assert.equal(invalid.flow.status,'NOT_RUN');
+  }
+ }
+});
+
+test('an inverse never resolves ambiguous order, implicit forwarding or shadowed routes',async()=>{
+ for(const [code,ids] of [
+  ['POLICY_ORDINAL',['order-omitted','order-partial','order-tie']],
+  ['POLICY_SHADOW',['order-catch-all','order-prefix-first','order-same']],
+  ['POLICY_SELECT',['rule-no-select']]
+ ])for(const id of ids){
+  const tx=await merge(id);
+  assert.equal(tx.forward_status,'PASS',id);
+  assert.equal(tx.change_report.decision,'BLOCK',id);
+  assert.ok(tx.change_report.factors.some(f=>f.code===code&&f.points===80),id);
+  if(code==='POLICY_SHADOW'){
+   route(tx.flow.after,shop,'store');
+   assert.equal(tx.rollback_gate.verified,true,id);
+  }else{
+   unresolved(tx.flow.after,id);
+   assert.equal(tx.rollback_gate.verified,false,id);
   }
  }
 });

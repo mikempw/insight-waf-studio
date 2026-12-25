@@ -172,6 +172,26 @@ pub(super) fn inspect(r: &mut Value, base: &Db, state: &Db) {
     // Preserve operational holds even after every new object can be removed.
     if r["mode"] == "merge" && r["target_version"] == "17.5.1.6" && base.len() == 3 {
         let release = Some([17, 5, 1, 6]);
+        if let Some((code, reason)) = crate::asm_recovery::risk(state) {
+            factor(&mut factors, code, 80, reason);
+        }
+        if let Some(code) = crate::http_routing::route_hazard(state, release) {
+            let reason = match code {
+                "POLICY_DRAFT" => "Confirm publication of the draft routing policy and verify the effective listener binding before sending traffic.",
+                "POLICY_SHADOW" => "An earlier rule can hide a later route. Put specific matches first and test both paths and the fallback.",
+                "POLICY_ORDINAL" => "Assign distinct explicit rule ordinals and verify which pool receives each matching request.",
+                _ => "Use an explicit forward select pool action and confirm the selected backend with a matching request.",
+            };
+            factor(&mut factors, code, 80, reason);
+        }
+        if let Some(code) = crate::sni::hazard(state, release) {
+            let reason = match code {
+                "VERSION_SNI_GATEWAY" => "Check F5 issue 2199469 on the target build. Verify HTTP/2 gateway selection of the backend SSL profile under traffic before deployment.",
+                "SNI_DETACHED" => "The new required SNI profile has no consumer. Attach it to the intended listener or omit it and verify TLS with and without SNI.",
+                _ => "The server SSL profiles share an effective name. Assign distinct backend names and confirm profile selection with actual TLS handshakes.",
+            };
+            factor(&mut factors, code, 80, reason);
+        }
         if let Some((code, reason)) = crate::persistence_recovery::risk(state, release) {
             factor(&mut factors, code, 80, reason);
         }

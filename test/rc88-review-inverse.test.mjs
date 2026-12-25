@@ -37,10 +37,12 @@ test('original 73 holds retain strict gates across Linux CLI and WASM including 
  assert.equal(new Set(r.cases.map(c=>c.modules+'/'+c.proposal)).size,73);
  assert.equal(r.cases.filter(c=>c.template).length,3);
  const blocked=r.cases.filter(c=>c.currentStrict==='PASS');
- assert.equal(blocked.length,29);
+ assert.equal(blocked.length,31);
+ assert.deepEqual(blocked.filter(c=>c.risk.startsWith('ASM_')).map(c=>[c.case,c.modules,c.risk]),
+  [[30,'asm,ltm','ASM_ASSOCIATION'],[31,'asm,ltm','ASM_DISABLED']]);
  assert.ok(blocked.every(c=>c.historicalStrict==='REVIEW'&&c.decision==='BLOCK'&&
-  ['MONITOR_ZERO','POOL_PRIORITY_CAPACITY','RATE_MASK_SCOPE'].includes(c.risk)));
- assert.equal(r.cases.filter(c=>c.currentStrict==='REVIEW'&&c.risk===null).length,37);
+  ['MONITOR_ZERO','POOL_PRIORITY_CAPACITY','RATE_MASK_SCOPE','ASM_ASSOCIATION','ASM_DISABLED'].includes(c.risk)));
+ assert.equal(r.cases.filter(c=>c.currentStrict==='REVIEW'&&c.risk===null).length,35);
  for(const [i,c] of r.cases.entries()){
   assert.equal(c.case,i+1);
   assert.equal(c.rollbackVerified,false);

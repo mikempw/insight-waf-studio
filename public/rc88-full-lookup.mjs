@@ -32,7 +32,13 @@ function lookupRecorded(query,current){
      !findings.includes('ROLLBACK_REQUIRED'))return null;
   const [peerTemplate,peer,peerCodes,peerStatus,peerFindings,,peerConflict]=results[entry[2-profile]];
   if(peerTemplate||peerConflict||peer!=='ACCEPTED'||peerCodes.length)return null;
-  if(findings.includes('OPAQUE')){
+  if(['ASM_ASSOCIATION,LTM_POLICY_SCOPE,ROLLBACK_REQUIRED',
+      'ASM_LOG_REVIEW,ASM_ASSOCIATION,LTM_POLICY_SCOPE,ROLLBACK_REQUIRED',
+      'ASM_DISABLED,LTM_POLICY_SCOPE,ROLLBACK_REQUIRED'].includes(findings.join(','))){
+   // A matching forward acceptance on the APM peer supplies no ASM rollback evidence.
+   if(modules!=='asm,ltm'||peerStatus!=='REVIEW'||JSON.stringify(peerFindings)!==JSON.stringify(findings)||
+      matrix.activeStrict?.[proposalSha256+'-'+(1-profile)])return null;
+  }else if(findings.includes('OPAQUE')){
    if(peerStatus!=='PASS')return null;
   }else{
    // Both original reviews must describe the same traffic concern.

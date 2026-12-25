@@ -641,7 +641,11 @@ fn check_inner(
                     o.source,
                     o.line,
                     "OPAQUE",
-                    "Object is indexed only. Its body requires separate validation.",
+                    if crate::firewall::namespace_hold(&o.kind, state, release) {
+                        "AFM provisioning is unconfirmed. A merge can pass even when TMSH cannot read or remove this object. Check AFM provisioning and object visibility on the target, then verify rollback."
+                    } else {
+                        "Object is indexed only. Its body requires separate validation."
+                    },
                     false,
                 )
             }

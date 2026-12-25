@@ -15,6 +15,8 @@ Rust and WASM restored the modeled stanza list in 66 cases. 7 lacked prior setti
 | Provisioning | 2 | If SSLO is already nominal, omit the redundant step. Otherwise capture provisioning and qualify the transition and reversal. |
 | First use | 1 | Demonstrate removal of the newly created settings and their side effects. Restoring default values leaves residual state. |
 
+The RC.91 policies build verifies modeled rollback for 31 of these cases, including the two WAF attachments on ASM with LTM. Each still has an operational block. The other 35 structural restorations remain under review. The 16 historical WAF cases on ASM with GTM and LTM cannot inherit results from a different module inventory.
+
 ## Individual cases
 
 The merge column describes the match to the tested profile and input. The inverse column describes local replay. Every case also needs a controlled commit, independent readback, rollback and service check before release.

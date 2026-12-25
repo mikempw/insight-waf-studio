@@ -129,7 +129,7 @@ async function declarations(){
    texts.set(digest,text);
   });
   assert.equal(engine,index.engine);
-  assert.equal(hash(worker),'bdfc981c78f8af985ae59f83221438c7e54030c08d2962708335b42759edf8e2');
+  assert.equal(hash(worker),'2d9b2727d0a5627db9536eb912b8f527766f1dd47a38c7d0820514fea9d6bfd8');
   assert.deepEqual([...excluded],['cf06c17b230bebe6c0737cd8c96b2ff81faf815a09a7efb8df008fd818bc8182']);
   assert.equal(texts.size,1353);
   assert.equal([...texts.values()].filter(t=>t.includes('@EPHEMERAL@')).length,2);
@@ -142,7 +142,7 @@ async function declarations(){
 test('both VE profiles replay all 1,353 unique declarations without passing any matching archived rejection',
  {timeout:180000},async t=>{
  const entries=await declarations(),{dependencies,paired}=await dependencyChanges();
- assert.equal(hash(binary),'cd51c829a27cc72b63866e0beb1bdd29d0103850f7802e1014a482a87f8751bd');
+ assert.equal(hash(binary),'bc7ac2f2a1656f868126fc90c82c68d134d340d63a5fb7029834ccaccfad6cc9');
  const browser={TextEncoder,TextDecoder,atob,postMessage:r=>browser.result=r};
  runInNewContext(worker,browser);
  const dir=native?mkdtempSync(join(tmpdir(),'studio-rc88-parity-')):null;
@@ -159,7 +159,7 @@ test('both VE profiles replay all 1,353 unique declarations without passing any 
    assert.equal(known.size,historical.length);
    const base=replayBase([version,build,profile].join('/')),baseline=hash(base);
    if(native)writeFileSync(join(dir,'base'),base,{mode:0o600});
-   const beforeRisk=[],holds={MONITOR_ZERO:0,POOL_PRIORITY_CAPACITY:0,RATE_MASK_SCOPE:0};
+   const asmRecovered=[],beforeRisk=[],holds={MONITOR_ZERO:0,POOL_PRIORITY_CAPACITY:0,RATE_MASK_SCOPE:0};
    const statuses=[],prePass=[],passes=[],preFields=[],fieldDeltas=[],preLinked=[],preClosure=[],preTransport=[],prior=[],seen=new Set(),deltas=[];
    const profileIndex=start.profiles.indexOf(profile);
    assert.notEqual(profileIndex,-1);
@@ -196,7 +196,8 @@ test('both VE profiles replay all 1,353 unique declarations without passing any 
     const previous=dependency?'FAIL':original;
     const proof=inverseProof(part,ordinal);
     const promoted=Boolean(proof&&(proof[2]&(1<<profileIndex)));
-    const operational=promoted&&proof[2]===3;
+    const asm=promoted&&proof[2]===1;
+    const operational=asm||promoted&&proof[2]===3;
     beforeRisk.push(operational?previous:status);
     const stricter=previous!==status;
     prePass.push(promoted?previous:status);
@@ -208,7 +209,26 @@ test('both VE profiles replay all 1,353 unique declarations without passing any 
     preClosure.push(original);
     preTransport.push(dependency||stricter||transportCode?'REVIEW':status);
     prior.push(changeInRules?'REVIEW':status);
-    if(operational){
+    if(proof?.[2]===1){
+     const disabled=part===3&&ordinal===181;
+     const code=disabled?'ASM_DISABLED':'ASM_ASSOCIATION';
+     assert.deepEqual(observations,[[0,'ACCEPTED'],[0,'ACCEPTED']],ref);
+     assert.equal(previous,'REVIEW',ref);
+     if(asm){
+      assert.deepEqual([profile,status,report.decision,r.applied===true],['asm,ltm','PASS','BLOCK',false],ref);
+      checkStrict(part,ordinal,original,observations[profileIndex],r);
+      assert.deepEqual(report.factors.map(f=>[f.code,f.points]),[[code,80],['UNTESTED',10]],ref);
+      assert.equal(r.generated_rollback.command_count,part===3?7:6,ref);
+      if(part===3){
+       assert.deepEqual(row.slice(6,11),['ACCEPTED','REVIEW',false,[code,'LTM_POLICY_SCOPE','ROLLBACK_REQUIRED'],[]],ref);
+      }else assert.equal(row,undefined,ref);
+      asmRecovered.push([part,ordinal]);
+     }else{
+      assert.deepEqual([profile,status,report.decision,r.rollback_gate.verified,row],
+       ['apm,ltm','REVIEW','BLOCK',false,undefined],ref);
+      assert.ok(r.findings.some(f=>f.code===code),ref);
+     }
+    }else if(operational){
      // A verified inverse for new objects does not resolve their traffic risk.
      // Both profiles must independently match the pinned acceptance and script.
      const code=part===2?'MONITOR_ZERO':part===3||ordinal<=55?'POOL_PRIORITY_CAPACITY':'RATE_MASK_SCOPE';
@@ -325,7 +345,10 @@ test('both VE profiles replay all 1,353 unique declarations without passing any 
    assert.equal(fieldDeltas.length,24);
    assert.deepEqual(passes.sort((a,b)=>a-b),profileIndex===1?[123,125,126]:[]);
    assert.deepEqual(holds,{MONITOR_ZERO:2,POOL_PRIORITY_CAPACITY:9,RATE_MASK_SCOPE:18});
-   assert.deepEqual(counts(statuses),profileIndex===1?[819,313,221]:[799,313,241]);
+   const expectedAsm=[125,126,127,128,130,131,132,133,135,136,137,138,140,141,142,143].map(i=>[1,i]);
+   expectedAsm.push([3,142],[3,181]);
+   assert.deepEqual(asmRecovered.sort(([p,i],[q,j])=>p-q||i-j),profileIndex===1?[]:expectedAsm);
+   assert.deepEqual(counts(statuses),profileIndex===1?[819,313,221]:[817,313,223]);
    assert.deepEqual([counts(beforeRisk),hash(JSON.stringify(beforeRisk))],profileIndex===1?
     [[790,313,250],'598fdc76b1fe4cb06d4dd85be8cb683126f36d626872f30745634687215dda5c']:tightened.get(profile).slice(0,2));
    assert.deepEqual([counts(prePass),hash(JSON.stringify(prePass)),hash(JSON.stringify(fieldDeltas))],tightened.get(profile));
@@ -336,7 +359,7 @@ test('both VE profiles replay all 1,353 unique declarations without passing any 
    assert.equal(hash(JSON.stringify(preTransport)),preTransportPin);
    assert.equal(hash(JSON.stringify(prior)),priorPin);
   }
-  assert.deepEqual(tally,{acceptedPass:777,acceptedHeld:21,rejectedFail:271,rejectedHeld:0,
+  assert.deepEqual(tally,{acceptedPass:779,acceptedHeld:19,rejectedFail:271,rejectedHeld:0,
    falsePass:0,warnings:6,templates:3,noObservation:1628});
   assert.equal(compared,native?2706:0);
   t.diagnostic('Pinned historical outcomes per declaration and profile '+JSON.stringify(tally));

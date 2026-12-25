@@ -56,6 +56,18 @@ test('every newly accepted profile has an exact replay and rejects every omitted
     }else if(['selection','cadence'].includes(part)){
      assert.equal(decision,'REVIEW');
      assert.equal(codes[0],part==='selection'?'LISTENER_OVERLAP':'MONITOR_CADENCE');
+    }else if(['ASM_ASSOCIATION','ASM_DISABLED','POLICY_DRAFT','POLICY_SHADOW','POLICY_ORDINAL',
+       'POLICY_SELECT','VERSION_SNI_GATEWAY','SNI_DETACHED','SNI_DUPLICATE_NAME'].includes(codes[0])){
+     assert.equal(decision,'BLOCK',label);
+     if(codes[0].startsWith('ASM_'))assert.equal(modules,'asm,ltm');
+     assert.equal(factors[0].points,80);
+     assert.equal(record.blocked,true,label);
+     forward.result=null;
+     await forward.onmessage({data:{base,change,target:version}});
+     const binding=bindForward(tx,forward.result);
+     assert.equal(binding?.blocked,true,label);
+     assert.equal(binding.eligible,false,label);
+     assert.equal(binding.deploymentEnabled,false,label);
     }else if(['MONITOR_ZERO','POOL_PRIORITY_CAPACITY','RATE_MASK_SCOPE',
        'PERSIST_MASK_SCOPE','PERSIST_TIMEOUT_SCOPE','COOKIE_NAME','COOKIE_NAME_SCOPE','COOKIE_HASH_SCOPE',
        'SNAT','SNAT_MODE_REVIEW','SNAT_FAMILY','SNAT_DUPLICATE_REVIEW','SNAT_DISABLED'].includes(codes[0])){
@@ -99,7 +111,7 @@ test('every newly accepted profile has an exact replay and rejects every omitted
   }
  }
  t.diagnostic(JSON.stringify({proposals:unique.size,restored,omissions}));
- assert.deepEqual(risk,{BLOCK:370,REVIEW:308,READY_FOR_REVIEW:162});
+ assert.deepEqual(risk,{BLOCK:458,REVIEW:308,READY_FOR_REVIEW:162});
  assert.equal(unserved.size,35);
- assert.deepEqual([unique.size,restored,omissions],[477,840,4180]);
+ assert.deepEqual([unique.size,restored,omissions],[541,928,4682]);
 });

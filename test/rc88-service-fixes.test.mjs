@@ -14,7 +14,7 @@ test('all 47 accepted warnings have a separately accepted correction with verifi
  assert.equal(new Set(result.results.map(r=>r.original)).size,47);
  assert.deepEqual(Object.fromEntries(Object.entries(Object.groupBy(result.results,r=>r.operationalRisk??'held'))
   .map(([key,rows])=>[key,rows.length])),
-  {MONITOR_ZERO:2,POOL_PRIORITY_CAPACITY:9,RATE_MASK_SCOPE:18,held:18});
+  {MONITOR_ZERO:2,POOL_PRIORITY_CAPACITY:9,RATE_MASK_SCOPE:18,ASM_ASSOCIATION:1,ASM_DISABLED:1,held:16});
  assert.deepEqual(Object.fromEntries(Object.entries(Object.groupBy(result.results,r=>r.task)).map(([key,rows])=>[key,rows.length])),
   {'ltm/Pool monitor':2,'ltm/Create pool':9,'ltm/Create virtual server':18,'asm/Policy attachment':18});
 });

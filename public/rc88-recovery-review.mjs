@@ -20,9 +20,17 @@ const result=(status,message,other={})=>Object.freeze({status,message,...other,
 
 // Only these archived service findings have a separately modeled inverse.
 // A complete inverse must still carry the matching operational block.
-export function serviceRisk(findings){
- return ['MONITOR_ZERO','MONITOR_ZERO,MONITOR_TIMING','POOL_PRIORITY_CAPACITY','RATE_MASK_SCOPE']
-  .includes(findings.slice(0,-1).join(','))&&findings.at(-1)==='ROLLBACK_REQUIRED'?findings[0]:null;
+export function serviceRisk(findings,modules){
+ if(findings.at(-1)!=='ROLLBACK_REQUIRED')return null;
+ const prior=findings.slice(0,-1).join(',');
+ if(['MONITOR_ZERO','MONITOR_ZERO,MONITOR_TIMING','POOL_PRIORITY_CAPACITY','RATE_MASK_SCOPE'].includes(prior))
+  return findings[0];
+ // The original ASM + GTM + LTM inventory and the APM peer have no
+ // matching inverse proof. Neither can borrow the ASM + LTM result.
+ if(modules!=='asm,ltm')return null;
+ if(prior==='ASM_DISABLED,LTM_POLICY_SCOPE')return 'ASM_DISABLED';
+ return ['ASM_ASSOCIATION,LTM_POLICY_SCOPE','ASM_LOG_REVIEW,ASM_ASSOCIATION,LTM_POLICY_SCOPE'].includes(prior)
+  ?'ASM_ASSOCIATION':null;
 }
 export function serviceBlocked(tx,risk){
  const r=tx.change_report;
@@ -42,10 +50,12 @@ async function paired(entry){
   const r=fullLookup({version,build,modules,proposalSha256,baselineSha256});
   check(r?.native==='ACCEPTED'&&r.template===template&&r.exact===!template&&!r.conflict&&
    r.engine===archive.engine&&r.eligible===false);
-  if(entry.service&&serviceRisk(row.findings)){
+  if(entry.service&&serviceRisk(row.findings,profile)){
    const active=matrixLookup({version,build,modules,proposalSha256,baselineSha256});
+   const expected=!!serviceRisk(row.findings,modules);
    check(r.strict==='REVIEW'&&!r.rollback&&JSON.stringify(r.warnings)===JSON.stringify(row.findings)&&
-    active?.native==='ACCEPTED'&&active.exact&&active.strict==='PASS'&&active.rollback&&active.eligible===false);
+    active?.native==='ACCEPTED'&&active.exact&&!active.conflict&&active.eligible===false&&
+    active.strict===(expected?'PASS':'REVIEW')&&active.rollback===expected);
   }
  }
 }
@@ -90,7 +100,7 @@ export function reviewInspector(inspect,entry){
   const tx=structuredClone(raw),r=tx.change_report,h=r.sha256,m=tx.manual_rollback,a=tx.generated_rollback;
   const supplied=mode===9,script=supplied?target.slice(version.length+1):null;
   const pass=tx.status==='PASS',forward=tx.forward_status==='PASS',failure=tx.status==='FAIL';
-  const risk=forward&&entry.service&&h.proposal===entry.hash&&serviceRisk(entry.row.findings);
+  const risk=forward&&entry.service&&h.proposal===entry.hash&&serviceRisk(entry.row.findings,entry.profile);
   if(risk)check(serviceBlocked(tx,risk));
   const net=tx.changes.filter(c=>c.action!=='unchanged');
   check(!tx.error&&tx.cancelled===undefined&&tx.rollback===undefined&&
@@ -224,7 +234,7 @@ async function objectExamples(entry,inspect){
  const evidence=lookupMcpd({version,build,modules:profile,baselineSha256:await hash(base),proposalSha256:await hash(original)});
  check(evidence?.exact&&evidence.decision==='ACCEPTED'&&evidence.strict==='REVIEW'&&!evidence.rollback&&
   evidence.proposalSha256===entry.hash&&archive.rows[evidence.rowIndex]===row);
- const risk=service&&serviceRisk(row.findings);
+ const risk=service&&serviceRisk(row.findings,profile);
  const held=await replay(inspect,base,original,undo,false,risk);
  const alternate=await replay(inspect,alternativeBase,change,undo,true);
  const message='The original example remains blocked. Undo removed all '+held.objects+' modeled objects. '+

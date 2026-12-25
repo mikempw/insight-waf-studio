@@ -150,7 +150,14 @@ export async function auditMethods(native=false){
     assert.equal(ref.record.native,status,module);
     assert.equal(ref.record.strict,tx.status,module);
     const held=/-(?:lower|first)$|-disable-/.test(module);
-    const verified=status==='ACCEPTED'&&!held;
+    const disabled=modules==='asm,ltm'&&part==='methodguard'&&module.includes('-disable-')&&
+     !module.endsWith('-lower')&&!module.endsWith('-first');
+    const verified=status==='ACCEPTED'&&(!held||disabled);
+    if(disabled&&verified){
+     assert.ok(ref.blocked,module);
+     assert.equal(tx.change_report.decision,'BLOCK',module);
+     assert.equal(tx.change_report.factors[0].code,'ASM_DISABLED',module);
+    }
     assert.equal(tx.rollback_gate.verified,verified,module);
     if(!verified)assert.equal(ref.blocked,true,module);
     const undo=verified?tx.generated_rollback.script.trimEnd():await structuralCandidate({base,change:text,modules,tx});

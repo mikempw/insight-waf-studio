@@ -3,8 +3,19 @@
 use crate::{asm_recovery, fields, flow, Db, Field, Obj, Tok};
 
 mod methods;
+mod recovery;
 mod service;
 pub(crate) use service::{guarded_route, method_service};
+
+/// A reversible set of newly created objects can still be unsafe to route.
+/// Return a reason only for the same complete graph as the inverse checker.
+pub(crate) fn route_hazard(state: &Db, release: Option<[u32; 4]>) -> Option<&'static str> {
+    if state.len() != 9 {
+        return None;
+    }
+    let policy = state.values().find(|o| o.kind == "ltm policy")?;
+    service::held_route(policy, state, release)
+}
 
 fn identifier(name: &str) -> bool {
     name.len() <= 63
@@ -105,7 +116,10 @@ fn conditions(list: &[Tok], single: bool) -> bool {
 }
 
 pub(crate) fn supported(o: &Obj, state: &Db, release: Option<[u32; 4]>) -> bool {
-    if method_service(o, state, release) || service::single_route(o, state, release) {
+    if method_service(o, state, release)
+        || service::single_route(o, state, release)
+        || service::held_route(o, state, release).is_some()
+    {
         return true;
     }
     if o.kind != "ltm policy"

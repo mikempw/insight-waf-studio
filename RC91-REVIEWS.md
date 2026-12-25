@@ -1,15 +1,29 @@
 # RC.91 offline review progress
 
-The six `-capacity` prerelease files use the same 8,880 distinct configuration inputs as [the HTTP profile build](RC91-HTTP-PROFILES.md). The comparison covers 96 groups and 17,882 observations, including duplicates and both module profiles. Each SHA-256 input counts once in this table. An input remains under review if either profile still returns REVIEW.
+The six `-policies` prerelease files use the same 8,880 distinct configuration inputs as [the HTTP profile build](RC91-HTTP-PROFILES.md). The comparison covers 96 groups and 17,882 observations, including duplicates and both module profiles. Each SHA-256 input counts once in this table. An input remains under review if either profile still returns REVIEW.
 
 | Recorded appliance outcome | At freeze | Still under review | Changed to FAIL | Passed on both profiles after review |
 | --- | ---: | ---: | ---: | ---: |
-| Accepted | 2,490 | 2,121 | 0 | 369 |
+| Accepted | 2,490 | 2,097 | 0 | 393 |
 | Rejected | 2,474 | 0 | 2,474 | 0 |
 | Warning | 26 | 26 | 0 | 0 |
-| Total | 4,990 | 2,147 | 2,474 | 369 |
+| Total | 4,990 | 2,123 | 2,474 | 393 |
 
-## Capacity, health and session behavior
+## Routing, TLS and WAF policies
+
+The same [paired observations](test/rc91-review-start.json) support 88 additional modeled rollback checks across 64 existing configurations. Each inverse removes newly created objects. All 502 trials that omitted one removal failed. The deployment decision remains **BLOCK** for each of the 88 checks.
+
+| Service | Distinct inputs | Additional modeled inverses | What to check before using the service |
+| --- | ---: | ---: | --- |
+| HTTP routing | 10 | 20 | Confirm rule order, draft publication, shadowed routes and explicit pool selection. |
+| TLS and HTTP/2 | 14 | 28 | Test backend profile selection, duplicate server names and detached SNI profiles. |
+| WAF | 40 | 40 | Enable the intended protection and verify an active policy on the listener. |
+
+The 24 routing and TLS inputs now pass the structural check on both profiles. The 40 WAF inputs have a modeled inverse on ASM with LTM only. They still count as reviews on APM with LTM. The editor keeps the original traffic block when it offers a corrected example.
+
+Neither recorded inventory exposed the AFM rule-list and policy commands needed for recovery. Studio now explains how to check provisioning and command visibility. A separate synthetic test with nominal AFM enabled verified 127 inverses and blocked all 305 incomplete scripts. Those tests contribute zero appliance observations.
+
+## Earlier capacity, health and session checks
 
 The two original VEs accepted these 126 declarations in validation-only trials on TMOS 17.5.1.6 build 0.0.25. The new model verified the deletion sequence on both profiles for 115 inputs and on ASM with LTM for 11 more. Those 11 still need ASM on the other inventory. The same 8,880 inputs remain in scope. No new live checks were made.
 
@@ -24,11 +38,13 @@ The two original VEs accepted these 126 declarations in validation-only trials o
 
 **All 241 new inverses retain a traffic block.** The model creates a bounded service on its original modeled inventory and removes it in dependency order. No prior device setting is invented. All 1,185 single-command omissions failed. The comparison UI preserves both the operational reason and the separate lab correction where one exists. Changing the input invalidates its exact appliance match.
 
-Native Rust and WebAssembly agreed on all 17,760 distinct input and profile combinations, including the risk decision and rollback gate. Across 5,330 passing checks, all full scripts restored modeled state. All 27,258 omissions and 5,328 wrong-target controls failed. The independent risk assessment blocked 436 passes, sent 4,627 to review and classified 267 as ready for review. No pass authorizes deployment.
+## Current totals
 
-Both engines block 4,141 recorded refusals. Of 4,713 accepted inputs, 2,592 now pass on both modeled profiles. The editor explains 2,094 of the 2,121 remaining accepted reviews. The other 27 remain separate prediction checks. All 26 original warnings stay under review.
+Native Rust and WebAssembly agreed on all 17,760 distinct input and profile combinations, including the risk decision and rollback gate. Across 5,418 passing checks, all full scripts restored modeled state. All 27,760 omissions and 5,416 wrong-target controls failed. The independent risk assessment blocked 524 passes, sent 4,627 to review and classified 267 as ready for review. No pass authorizes deployment.
 
-Of the [73 committed recovery reviews](RC91-RECOVERY-REVIEWS.md), 29 now have verified modeled inverses and unresolved service risks. All 73 still lack proof of committed recovery. Neither device quarantine changed.
+Both engines block 4,141 recorded refusals. Of 4,713 accepted inputs, 2,616 now pass on both modeled profiles. The editor explains 2,070 of the 2,097 remaining accepted reviews. The other 27 remain separate prediction checks. All 26 original warnings stay under review.
+
+Of the [73 committed recovery reviews](RC91-RECOVERY-REVIEWS.md), 31 now have verified modeled inverses and unresolved service risks. All 73 still lack proof of committed recovery. Neither device quarantine changed.
 
 ## Previous service impact and recovery
 

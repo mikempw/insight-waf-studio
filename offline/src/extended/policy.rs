@@ -114,6 +114,8 @@ impl Scan<'_, '_> {
             && list(o, "requires").iter().any(|v| v.word == "http")
             && !o.fields.contains_key("status");
         let mut asm_action = false;
+        let held = self.out.modeled_merge
+            && crate::asm_recovery::held_binding(o, self.state, self.release);
         let mut has_condition = false;
         let mut fallback = None;
         for (name, rule) in pairs(list(o, "rules")) {
@@ -144,6 +146,8 @@ impl Scan<'_, '_> {
                     .val()
                     .and_then(|v| v.parse::<u32>().ok())
                     .is_some_and(|n| ordinals.insert(n))
+                    && !(self.out.modeled_merge
+                        && crate::http_routing::route_hazard(self.state, self.release) == Some("POLICY_ORDINAL"))
                 {
                     self.policy_line(
                         i,
@@ -244,6 +248,9 @@ impl Scan<'_, '_> {
                         }
                         let disabled = action.iter().any(|a| a.word == "disable");
                         if disabled {
+                            if held {
+                                continue;
+                            }
                             self.note(
                                 i,
                                 "rules",
@@ -258,7 +265,7 @@ impl Scan<'_, '_> {
                             self.link(i, "rules", "asm policy", n, p[1].line);
                             let k = format!("asm policy {n}");
                             if let Some(policy) = self.state.get(&k) {
-                                if (i.active || self.changed.contains(&k))
+                                if !held && (i.active || self.changed.contains(&k))
                                     && (!policy.fields.contains_key("active")
                                         || val(policy, "policy-type") == Some("parent"))
                                 {
@@ -295,7 +302,9 @@ impl Scan<'_, '_> {
             self.note(i, "rules", "WAF_COVERAGE", "No new virtual server uses this WAF rule. Verify the policy attachment before relying on protection.", false);
         }
         if (self.changed.contains(i.key) && self.base.contains_key(i.key))
-            || !(crate::asm_recovery::binding(o, self.state, self.release)
+            || (!self.out.modeled_merge
+                && crate::http_routing::route_hazard(self.state, self.release).is_some())
+            || !(held || crate::asm_recovery::binding(o, self.state, self.release)
                 || crate::transaction::forwarding_policy(o, self.state, self.release))
         {
             self.note(i,"rules","LTM_POLICY_SCOPE","Selected action references checked. Conditions, evaluation order and publishing require review.",false)

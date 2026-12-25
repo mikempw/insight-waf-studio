@@ -1,14 +1,17 @@
 //! Whole-service rollback scope for the paired HTTP route and method merges.
 //! Every branch and both member addresses must be accounted for. This is
 //! inventory recovery only, independent of TMM policy evaluation.
-use super::{asm_recovery, identifier, methods, simple_host, simple_prefix, Db, Obj, Tok};
+use super::{
+    asm_recovery, identifier, methods, recovery, simple_host, simple_prefix, Db, Obj, Tok,
+};
 use std::net::Ipv4Addr;
 
 #[derive(Clone, Copy, PartialEq)]
-enum Scope {
+enum Scope<'a> {
     Method,
     Single,
     Guarded,
+    Held(recovery::Route<'a>),
 }
 
 fn address(s: &str) -> Option<Ipv4Addr> {
@@ -65,7 +68,7 @@ pub(super) fn destination<'a>(entries: &[Tok<'a>], guard: Option<&str>) -> Optio
     .then_some(pool.word)
 }
 
-fn modeled(state: &Db, policy: &Obj, release: Option<[u32; 4]>, scope: Scope) -> Option<()> {
+fn modeled(state: &Db, policy: &Obj, release: Option<[u32; 4]>, scope: Scope<'_>) -> Option<()> {
     // Two new single-node pools, one attached policy, one TCP
     // listener and optionally one uniform blocking guard. No imported pools,
     // hidden defaults, unrelated edits or implicit attachment discovery.
@@ -130,10 +133,41 @@ fn modeled(state: &Db, policy: &Obj, release: Option<[u32; 4]>, scope: Scope) ->
         Scope::Single if guard.is_none() => single(policy)?,
         Scope::Single => return None,
         Scope::Guarded => guarded(policy, guard?, main)?,
+        Scope::Held(route) => {
+            if guard.is_some()
+                || v.line <= policy.line
+                || route.fallback.is_some_and(|name| name != main)
+                || main.eq_ignore_ascii_case(route.pool)
+                || !matches!(v.fields.get("profiles")?.list()?, [t, a, h, b]
+                    if t.word == "/Common/tcp" && h.word == "/Common/http"
+                    && a.group.as_deref() == Some(&[]) && b.group.as_deref() == Some(&[]))
+            {
+                return None;
+            }
+            for name in [main, route.pool] {
+                let p = state.get(&format!("ltm pool {name}"))?;
+                let member = p.fields.get("members")?.list()?.first()?;
+                let (node, _) = endpoint(member.word)?;
+                if p.line >= policy.line || state.get(&format!("ltm node {node}"))?.line >= p.line {
+                    return None;
+                }
+            }
+            route.pool
+        }
     };
     let (a, pa) = backend(main, state)?;
     let (b, pb) = backend(other, state)?;
     (a != b && host != a && host != b && pa == pb).then_some(())
+}
+
+pub(super) fn held_route(
+    policy: &Obj,
+    state: &Db,
+    release: Option<[u32; 4]>,
+) -> Option<&'static str> {
+    let route = recovery::route(policy)?;
+    modeled(state, policy, release, Scope::Held(route))?;
+    Some(route.code)
 }
 
 pub(crate) fn method_service(policy: &Obj, state: &Db, release: Option<[u32; 4]>) -> bool {
