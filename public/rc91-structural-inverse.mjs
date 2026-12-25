@@ -97,9 +97,17 @@ async function known({base,change,modules,version:v=version,build:b=build}){
    }
   }
  }
- return {scope,record,sites,access};
+ // Restrict explicit mask and timeout handling to measured merge proposals.
+ let measuredSource=false;
+ if(/^ltm persistence source-addr [^\n]+ (mask|timeout) /m.test(change)){
+  const {sourcemaskExamples}=await import('./rc91-sourcemask-examples.mjs');
+  const {sourcemoreExamples}=await import('./rc91-sourcemore-examples.mjs');
+  measuredSource=[...sourcemaskExamples(),...sourcemoreExamples()].some(row=>row.text===change);
+  check(measuredSource);
+ }
+ return {scope,record,sites,access,measuredSource};
 }
-function plan({base,change,tx},{scope,record,sites,access}){
+function plan({base,change,tx},{scope,record,sites,access,measuredSource}){
  validReport(tx,scope,'REVIEW');
  check(tx.findings.every(f=>f.level==='REVIEW')&&same(record.warnings,[...new Set(tx.findings.map(f=>f.code))]));
  const state=stanzas(base),objects=stanzas(change);
@@ -165,6 +173,12 @@ function plan({base,change,tx},{scope,record,sites,access}){
    const builtin=kind==='ltm persistence cookie'?'/Common/cookie':'/Common/source_addr';
    const parentOf=key=>{
     const stanza=objects.get(key);
+    // Both the implicit and explicit parent in these cases are built-in.
+    // Only the newly created profile is removed, after its virtual server.
+    if(measuredSource&&kind==='ltm persistence source-addr'){
+     check(stanza&&!/ defaults-from (?!\/Common\/source_addr )/.test(stanza));
+     return builtin;
+    }
     check(stanza?.startsWith(key+' { defaults-from '));
     const parent=/ \{ defaults-from (\/Common\/[a-zA-Z0-9_]+) \}\n$/.exec(stanza)?.[1];
     check(parent);

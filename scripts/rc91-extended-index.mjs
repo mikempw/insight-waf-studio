@@ -86,6 +86,8 @@ const pins={
  methodguard:'f9b9883a0ebad7f11876a23f47128b4ca558b3a2fa9aaaf125fd6580e50e3fdd',
  methodmore:'de138d43fa48ba677965b2c4b0360cc7813bd709d6757a45d4441c03e4e7ce86',
  failover:'9a3f3ffa31f67c4c1439c2ab800277c3e79f1d6135811679fdf32ce722438d4f',
+ sourcemask:'dd3398c4de35837477d81f03b64c8005cfd5795d1ca29f710832e24c3fe0313d',
+ sourcemore:'c646d9a5625fad7835f9a9c095e9505ce0a8e5b28be274fd767d9f3bde66783b',
  failmore:'70964a54882325eb9a0697ab00406db7287d80aa8449200fab54950774ac19b0'
 };
 export async function extendedIndex(native=false){

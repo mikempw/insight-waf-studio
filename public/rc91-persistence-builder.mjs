@@ -3,6 +3,7 @@
 import {modeledBaseline} from './merge-generator.mjs';
 import {persistenceExamples} from './rc91-persistence-examples.mjs';
 import {derivedExamples} from './rc91-derived-examples.mjs';
+import {sourceMaskDraft,maskOptions} from './rc91-sourcemask-builder.mjs';
 
 const profiles=['asm,ltm','apm,ltm'];
 const groups={
@@ -42,8 +43,10 @@ export function mountPersistenceBuilder(root,{pending,apply}){
  }
  const profile=field(settings,'Profile','Modeled profile');
  for(const name of profiles)profile.add(new Option(name.toUpperCase().replace(',',' + '),name));
+ const mode=field(settings,'Mode','Compare');
+ mode.add(new Option('Profile attachments','profiles'));
+ mode.add(new Option('Two clients and a source mask','mask'));
  const group=field(settings,'Group','Service');
- for(const [key,title] of Object.entries(groups))group.add(new Option(title,key));
  const choice=field(variant,'Case','Persistence configuration');
  const guide=el('div'),preview=el('details'),source=el('pre');
  guide.setAttribute('role','status');
@@ -58,10 +61,14 @@ export function mountPersistenceBuilder(root,{pending,apply}){
   settings,variant,guide,preview,
   el('p','After verification, open Trace a request offline to inspect the configured profiles. The trace cannot verify whether a returning client reaches the same pool member. No client cookie is needed.'),
   button,error);
- const current=()=>persistenceDraft(choice.value,profile.value);
+ const current=()=>mode.value==='mask'?sourceMaskDraft(choice.value,profile.value):persistenceDraft(choice.value,profile.value);
  function render(){
-  const {id,text,group,request:q,profile}=current();
+  const {id,text,group,request:q,profile,second}=current();
   guide.replaceChildren(el('p','Sample client · '+q.source+' to TCP '+q.destination+':'+q.port));
+  if(second){
+   guide.replaceChildren(el('p','Compare '+q.source+' and '+second+' on '+q.destination+':'+q.port+'.'),
+    el('p','A /32 mask keeps each IPv4 address separate. A /24 groups clients that share the first three octets. Try both in the request trace. A shared key cannot prove a shared backend.'));
+  }
   if(id.endsWith('-same-name')||id.endsWith('-duplicate')){
    const reason=id.endsWith('-same-name')?'Two persistence types share one profile name.':'The cookie profile appears twice.';
    guide.append(el('p',reason+' Profile selection is ambiguous. Check the effective attachment even if validation succeeds.'));
@@ -73,8 +80,15 @@ export function mountPersistenceBuilder(root,{pending,apply}){
   source.textContent=text;
   error.textContent='';
  }
- function populate(){
-  const key=choice.value.slice(choice.value.indexOf('-')+1)||'cookie';
+ function populate(reset=false){
+  const key=reset?'':choice.value.slice(choice.value.indexOf('-')+1);
+  if(mode.value==='mask'){
+   choice.replaceChildren(...maskOptions(group.value).map(row=>new Option(row.label,row.id)));
+   const id=group.value+'-'+key;
+   choice.value=[...choice.options].some(option=>option.value===id)?id:group.value+'-subnet';
+   render();
+   return;
+  }
   const rows=examples.filter(row=>row.group===group.value);
   choice.replaceChildren();
   for(const derived of [false,true]){
@@ -85,11 +99,22 @@ export function mountPersistenceBuilder(root,{pending,apply}){
    category.append(...matches.map(row=>new Option(row.label,row.id)));
    choice.append(category);
   }
-  const id=group.value+'-'+key;
+  const id=group.value+'-'+(key||'cookie');
   choice.value=byId.has(id)?id:group.value+'-plain';
   render();
   if(choice.value!==id)guide.append(el('p','This service has no matching derived example. The preview now shows no persistence.'));
  }
+ function services(){
+  const previous=group.value;
+  group.replaceChildren();
+  for(const [key,title] of Object.entries(groups)){
+   if(mode.value==='mask'&&!maskOptions(key).length)continue;
+   group.add(new Option(title,key));
+  }
+  if([...group.options].some(option=>option.value===previous))group.value=previous;
+  populate(true);
+ }
+ mode.onchange=()=>{pending();services()};
  group.onchange=()=>{pending();populate()};
  profile.onchange=choice.onchange=()=>{pending();render()};
  button.onclick=async()=>{
@@ -100,5 +125,5 @@ export function mountPersistenceBuilder(root,{pending,apply}){
   catch{error.textContent='Unable to check this persistence example. Review the draft and retry.'}
   finally{button.disabled=false}
  };
- populate();
+ services();
 }

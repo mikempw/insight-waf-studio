@@ -1,6 +1,7 @@
 // Read-only diagnostics on a fresh copy of a reviewed configuration merge.
 // No trace or request fields are added to the review or its downloads.
 import {mountDnsQuery,dnsQueryMatches,dnsSiteSelection} from './rc91-failover-builder.mjs';
+import {sourceMaskForInputs,sourceGroupPanel} from './rc91-sourcemask-builder.mjs';
 const el=(tag,text='')=>{
  const node=document.createElement(tag);
  node.textContent=text;
@@ -432,7 +433,9 @@ function persistenceSelection(trace){
   primary.every(name=>knownPersistence.has(name))&&
   (marked===null||primary.includes(marked))&&(fallback===null||knownPersistence.has(fallback))&&
   Array.isArray(profiles)&&profiles.length<64&&!trace.warnings.some(w=>w.includes('attachment details may be omitted'));
- if(!bounded){
+ if(!bounded&&trace.source_group?.status==='GROUPED'){
+  detail.append(el('p','See the configured source key below. Other persistence settings require review.'));
+ }else if(!bounded){
   detail.append(el('p','Persistence settings unresolved. Check custom profiles, duplicate attachments and missing references.'));
  }else if(!primary.length&&!fallback){
   detail.append(el('p','No primary or fallback shown on this listener.'));
@@ -929,7 +932,7 @@ export async function mountFlow(panel,{draft,original,current,inspectFlow,record
  let sample=null,snatExample=false,edge=null,health=null,dnswaf=null,iroute=null,gateway=null,fireports=null,methods=null;
  const webPublication=draft.proposal.includes('ltm virtual /Common/waf91_vip ')&&draft.proposal.includes('gtm wideip a ');
  const site=draft.proposal.includes('/Common/site91_vip ')||draft.proposal.includes('/Common/site91_listener_');
- let sites;
+ let sites,sourceMask;
  const edgeService=draft.proposal.includes('/Common/edge91_vip ')||draft.proposal.includes('/Common/orders91_vip ');
  if(webPublication||edgeService||site||draft.proposal.match(/^ltm virtual /gm)?.length===1){
   try{
@@ -994,7 +997,8 @@ export async function mountFlow(panel,{draft,original,current,inspectFlow,record
     sample=firewallForText(draft.proposal)?.request;
    }else if(draft.proposal.includes('/Common/stick91_service ')){
     const {persistenceForText}=await import('./rc91-persistence-builder.mjs');
-    sample=persistenceForText(draft.proposal)?.request;
+    sourceMask=sourceMaskForInputs(draft.baseline,draft.proposal,draft.profile);
+    sample=sourceMask?.request??persistenceForText(draft.proposal)?.request;
    }else if(draft.proposal.includes('/Common/snat91_service ')){
     const {snatForText}=await import('./rc91-snat-builder.mjs');
     sample=snatForText(draft.proposal)?.request;
@@ -1015,6 +1019,11 @@ export async function mountFlow(panel,{draft,original,current,inspectFlow,record
   return node;
  }
  const source=field(fields,'Source','Source IP',sample?.source??'192.0.2.25');
+ let second;
+ if([draft.baseline,draft.proposal].some(text=>/\bltm\s+persistence\s+source-addr\s+/.test(text))){
+  second=field(fields,'Second','Second client IPv4 (optional)',sourceMask?.second);
+  second.placeholder='203.0.113.91';second.oninput=clear;
+ }
  const destination=field(fields,'Destination','Destination IP',sample?.destination??'198.51.100.91');
  const port=field(fields,'Port','Destination port',sample?.port??'443');
  port.inputMode='numeric';
@@ -1043,7 +1052,8 @@ export async function mountFlow(panel,{draft,original,current,inspectFlow,record
  button.id='vFlowRun';button.type='button';
  status.id='vFlowStatus';status.setAttribute('role','status');
  output.id='vFlowResult';
- panel.append(el('p','Compare a new connection before and after this merge. Replace the sample IPs as needed. For route domain 8, for example, append %8 to both IPs.'),
+ panel.append(el('p',second?'Compare source keys for two IPv4 clients on the same listener. Only the source address changes for the second trace. Clear the second address to trace one client.':
+  'Compare a new connection before and after this merge. Replace the sample IPs as needed. For route domain 8, for example, append %8 to both IPs.'),
   fields,el('p','Optional fields · Include a source port when a firewall rule checks it. Use a full VLAN path for restricted listeners. Use synthetic HTTP values without secrets.'),
   optional,extension,el('p','No packets are sent. This model cannot verify live health, TLS, persistence, security enforcement or which member receives traffic. It does not run iRules. Your configuration review stays separate.'),
   button,status,output);
@@ -1151,9 +1161,13 @@ export async function mountFlow(panel,{draft,original,current,inspectFlow,record
   const token=++revision;
   let q;
   try{q=request()}catch(error){status.textContent=error.message;return}
-  const raw=JSON.stringify(q);
+  const raw=JSON.stringify(q),client=second?.value.trim();
+  if(client&&(q.source===client||![q.source,client].every(ip=>/^\d+\.\d+\.\d+\.\d+$/.test(ip)))){
+   status.textContent='Use two distinct IPv4 addresses or clear the second client.';
+   return;
+  }
   const fresh=()=>{
-   try{return token===revision&&current()&&JSON.stringify(request())===raw}
+   try{return token===revision&&current()&&second?.value.trim()===client&&JSON.stringify(request())===raw}
    catch{return false}
   };
   if(!current()){
@@ -1173,12 +1187,26 @@ export async function mountFlow(panel,{draft,original,current,inspectFlow,record
    if(!await matches(draft,original,tx,q))throw Error();
    if(!fresh())return;
    const f=tx.flow;
+   let comparison;
+   if(client&&f.after&&!recordedRejection&&!rejectionRisk){
+    const query={...q,source:client};
+    const next=await inspectFlow(JSON.stringify(query));
+    if(!fresh())return;
+    if(next.findings?.some(row=>row.source==='flow'&&row.code==='INPUT')){
+     status.textContent='Check the second IPv4 address and retry.';
+     return;
+    }
+    if(!await matches(draft,original,next,query)||!next.flow.after)throw Error();
+    if(!fresh())return;
+    comparison=next.flow;
+   }
    const cards=el('div');
    cards.className='flowPaths';
    const comparePersistence=hasPersistence(f.before)||(!recordedRejection&&!rejectionRisk&&hasPersistence(f.after));
    const changedSnat=hasSnat(f.before)&&hasSnat(f.after)&&f.changed_fields.includes('snat');
    const expandSnat=snatExample||(!recordedRejection&&!rejectionRisk&&changedSnat);
-   cards.append(path('vFlowBefore','Before',f.before,comparePersistence,expandSnat,false,q.sni,f.request));
+   const before=path('vFlowBefore','Before',f.before,comparePersistence,expandSnat,false,q.sni,f.request);
+   cards.append(before);
    if(recordedRejection||rejectionRisk){
     const blocked=el('section');
     blocked.id='vFlowAfter';
@@ -1189,7 +1217,16 @@ export async function mountFlow(panel,{draft,original,current,inspectFlow,record
     status.textContent=states.NOT_RUN;
     return;
    }
-   cards.append(path('vFlowAfter','Proposed',f.after,comparePersistence,expandSnat,Boolean(health),q.sni,f.request));
+   const after=path('vFlowAfter','Proposed',f.after,comparePersistence,expandSnat,Boolean(health),q.sni,f.request);
+   cards.append(after);
+   for(const [key,card] of [['before',before],['after',after]]){
+    if(!f[key]?.source_group&&!comparison?.[key]?.source_group)continue;
+    if((f[key]?.source_group&&!f.review)||(comparison?.[key]?.source_group&&!comparison.review))throw Error();
+    const group=sourceGroupPanel(f[key],f.request.source,comparison?.[key],comparison?.request.source);
+    if(group)card.append(group);
+   }
+   if(comparison&&!f.after.source_group&&!comparison.after.source_group)
+    after.append(el('p','No comparable source profile was found for these clients.'));
    output.append(cards);
    if(f.after&&typeof f.rollback?.matches_modeled_path==='boolean'){
     output.append(el('p',f.rollback.matches_modeled_path?
