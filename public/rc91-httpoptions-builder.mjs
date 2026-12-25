@@ -52,7 +52,7 @@ export function httpOptionsPair(text){
   const change=key.endsWith('-unused')?'Attach the declared resolver to the explicit proxy.':
    key.endsWith('-absent')?'Declare the missing resolver used by the explicit proxy.':
    'Keep explicit proxying and attach a DNS resolver.';
-  return [change+' This example uses an empty resolver. Configure it for your environment and test DNS resolution and proxy traffic separately.',byId.get(target).text];
+  return [change+' This example uses an empty resolver. Confirm name resolution, proxy routing and access controls separately. Removing the example offline cannot prove proxy traffic will work.',byId.get(target).text];
  }
  if(key==='transparent'&&row.mode){
   return ['The alternative switches transparent to reverse proxying while keeping the security and persistence attachments. Review the intended proxy behavior.',
@@ -193,7 +193,7 @@ function settingsPreview(draft){
  const key=keyOf(draft);
  if(hasResolverOption(draft)){
   const warning={
-   linked:'An empty DNS resolver is attached. Check the resolver configuration and test name resolution separately.',
+   linked:'An empty DNS resolver is attached. Check DNS resolution, routing and proxy access controls. Remove the HTTP profile before removing a newly created resolver. Keep shared resolvers in place.',
    absent:'The profile references a DNS resolver missing from this declaration. Check the inventory.',
    unused:'An empty DNS resolver is declared but the profile has no reference to it.'
   };

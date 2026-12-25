@@ -281,6 +281,7 @@ export function verification({$,work,api,secured,host,download}){
         if(!current())throw Error();
         result.textContent='Alternative only · '+lab.message+' '+
           (restored?'The inverse restored the modeled baseline.':'Rollback still needs verification.')+
+          (restored&&tx.change_report?.decision==='BLOCK'?' Deployment remains blocked. '+(tx.change_report.factors.find(f=>f.points>=80)?.reason??'Check service behavior before rollout.'):'')+
           ' The original proposal is unchanged.';
       }catch{
         result.textContent='Unable to confirm this example. Keep the original proposal blocked.';
