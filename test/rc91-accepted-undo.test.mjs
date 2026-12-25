@@ -15,6 +15,7 @@ test('every newly accepted profile has an exact replay and rejects every omitted
  await prepareFull();
  const unique=new Set();
  let restored=0,omissions=0;
+ const risk={},unserved=new Set();
  for(const {part} of start.results){
   if(!Object.hasOwn(acceptedUndo,part))continue;
   const entries=selectCases('rc88-full-asm-'+part);
@@ -39,6 +40,12 @@ test('every newly accepted profile has an exact replay and rejects every omitted
     assert.ok(await boundMergeRecovery(tx,base,change),label);
     const record=await recordedMerge(base,change,modules,version,tx);
     assert.ok(record.match&&!record.eligible&&!record.comparison.nativeVerified,label);
+    const {decision,factors}=tx.change_report;
+    risk[decision]=(risk[decision]??0)+1;
+    if(decision==='BLOCK'){
+     assert.deepEqual(factors.map(f=>f.code),['NO_BACKEND','UNTESTED']);
+     unserved.add(proposal);
+    }
     const script=tx.generated_rollback.script;
     const check=await run(script);
     assert.equal(check.status,'PASS',label);
@@ -62,5 +69,7 @@ test('every newly accepted profile has an exact replay and rejects every omitted
   }
  }
  t.diagnostic(JSON.stringify({proposals:unique.size,restored,omissions}));
+ assert.deepEqual(risk,{BLOCK:53,REVIEW:226,READY_FOR_REVIEW:162});
+ assert.equal(unserved.size,35);
  assert.deepEqual([unique.size,restored,omissions],[264,441,2069]);
 });

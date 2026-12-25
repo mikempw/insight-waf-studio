@@ -53,9 +53,16 @@ test('the 57 promoted observations cannot reuse a review-only rehearsal',async()
   for(const [p,modules] of profiles.entries()){
    if(!(pin[2]&(1<<p)))continue;
    const original=input(row.text,modules);
-   let invoked=false;
-   assert.equal(await acceptedReview(original,()=>{invoked=true}),null);
-   assert.equal(invoked,false);
+   const requests=[];
+   const proof=await acceptedReview(original,async request=>{
+    const tx=await inspect(request);
+    requests.push([request.mode,tx.status,tx.rollback_gate.verified]);
+    return tx;
+   });
+   assert.equal(proof,null);
+   // The three archived reviews use the current worker to confirm
+   // the strict status. None may enter the structural rollback path.
+   assert.deepEqual(requests,part===5?[[1,'PASS',true]]:[]);
    if(Number.isInteger(part))archived++;else expanded++;
   }
  }

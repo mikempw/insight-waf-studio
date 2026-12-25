@@ -29,7 +29,7 @@ test('replay 364 rejected observations and 12 warnings, checking both VEs for ev
  const ctx={TextEncoder,TextDecoder,atob,postMessage:r=>ctx.tx=r};
  runInNewContext(readFileSync('public/offline-worker.js','utf8'),ctx);
  let promoted=0,dependencies=0,syntax=0,inputsRejected=0;
- const diagnosticChanges=[];
+ const diagnosticChanges=[],newInverses=[];
  const tally={REJECTED:0,WARNING:0,TEMPLATE:0,discarded:0,ldap:0,PASS:0,REVIEW:0};
  const distinct=new Set();
  for(const modules of data.profiles){
@@ -178,7 +178,13 @@ test('replay 364 rejected observations and 12 warnings, checking both VEs for ev
    assert.notEqual(alt.text,source);
    distinct.add(alt.sha256);
    const q={...query,proposalSha256:alt.sha256};
-   const check=await forecast(q,await run(alt.text));
+   const replay=await run(alt.text);
+   const check=await forecast(q,replay);
+   if(fullLookup(q).strict!==check.strict){
+    assert.equal(replay.generated_rollback.matches_baseline,true);
+    assert.equal(replay.rollback_gate.verified,true);
+    newInverses.push([modules,alt.text.trim(),replay.generated_rollback.script.trim()]);
+   }
    assert.equal(check.decision,'ACCEPTED');
    assert.equal(check.match,true);
    assert.equal(check.strict,alt.strict);
@@ -187,7 +193,9 @@ test('replay 364 rejected observations and 12 warnings, checking both VEs for ev
    tally[alt.strict]++;
   }
  }
- assert.deepEqual(tally,{REJECTED:362,WARNING:12,TEMPLATE:2,discarded:6,ldap:4,PASS:269,REVIEW:97});
+ assert.deepEqual(tally,{REJECTED:362,WARNING:12,TEMPLATE:2,discarded:6,ldap:4,PASS:270,REVIEW:96});
+ assert.deepEqual(newInverses,[['apm,ltm','cm device-group /Common/qa_group { type sync-only }',
+  'delete cm device-group /Common/qa_group']]);
  assert.equal(distinct.size,104);
  assert.equal(promoted,24);
  assert.equal(dependencies,340);

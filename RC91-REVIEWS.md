@@ -15,6 +15,8 @@ Compared with [the refusal checks](https://github.com/mikempw/insight-waf-studio
 
 Across 264 distinct proposals, 441 individual profile checks gained a verified local inverse. Of these proposals, 81 still require review on the other profile. Replaying the generated scripts restored the exact modeled baseline 441 times. Removing one command at a time produced 2,069 incomplete scripts. Every incomplete script was blocked.
 
+A strict pass covers the configuration and inverse in the model. The separate impact assessment still blocks 53 of these 441 profile checks across 35 unique inputs. Their virtual servers have no available backend. Of the other checks, 226 require further review and 162 are ready for review. None authorizes deployment.
+
 * HTTP method checks cover literal conditions, pool choices, fallback actions and a limited shared WAF policy. No live enforcement is inferred.
 * iRule checks cover a bounded literal pool selection with an attached TCP service. Dynamic Tcl, ambiguous fallbacks and unsupported transports remain under review.
 * The empty lab model permits independent new partitions, sync-only groups and template-free application services with disjoint names. The model requires the appropriate provisioning for module-specific declarations. It cannot predict device trust or synchronization.

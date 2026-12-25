@@ -200,7 +200,35 @@ def check_protocol_commands(page):
     expect(at('#vSend')).to_be_disabled()
 
 
+def check_group_alternative(browser, origin, width):
+    page = browser.new_page(viewport={'width': width, 'height': 850})
+    page.goto(origin)
+    at = page.locator
+    if not at('#verifyDialog').is_visible():
+        at('#openVerify').click()
+    at('#vFormat').select_option('merge')
+    at('#vPairBuilder > summary').click()
+    at('#vPairProfile').select_option('apm,ltm')
+    at('#vPairGenerate').click()
+    expect(at('#vReview')).to_be_visible()
+    at('[data-v=vConfig]').click()
+    source = 'cm device-group /Common/qa_group { type sync-only devices { /Common/qa_missing { } } }\n'
+    at('#vMerge').fill(source)
+    at('#vRun').click()
+    expect(at('#vTx')).to_have_text('FAIL')
+    page.get_by_text('Compare a lab alternative', exact=True).click()
+    page.get_by_role('button', name='Check alternative offline').click()
+    expect(at('#vItems')).to_contain_text('The inverse restored the modeled baseline.')
+    expect(at('#vMerge')).to_have_value(source)
+    expect(at('#vBack')).to_have_text('Blocked')
+    expect(at('#vSaveUndo')).to_be_disabled()
+    expect(at('#vSend')).to_be_disabled()
+    page.close()
+
+
 def exercise(browser, origin, width, recorded=True):
+    if recorded:
+        check_group_alternative(browser, origin, width)
     page = browser.new_page(viewport={'width': width, 'height': 850})
     errors = []
     page.on('pageerror', lambda err: errors.append(str(err)))
