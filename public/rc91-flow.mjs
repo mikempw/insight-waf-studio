@@ -2,6 +2,7 @@
 // No trace or request fields are added to the review or its downloads.
 import {mountDnsQuery,dnsQueryMatches,dnsSiteSelection} from './rc91-failover-builder.mjs';
 import {sourceMaskForInputs,sourceGroupPanel} from './rc91-sourcemask-builder.mjs';
+import {cookieForInputs,cookiePanel} from './rc91-cookieprofile-builder.mjs';
 const el=(tag,text='')=>{
  const node=document.createElement(tag);
  node.textContent=text;
@@ -433,7 +434,9 @@ function persistenceSelection(trace){
   primary.every(name=>knownPersistence.has(name))&&
   (marked===null||primary.includes(marked))&&(fallback===null||knownPersistence.has(fallback))&&
   Array.isArray(profiles)&&profiles.length<64&&!trace.warnings.some(w=>w.includes('attachment details may be omitted'));
- if(!bounded&&trace.source_group?.status==='GROUPED'){
+ if(!bounded&&trace.cookie_persistence?.status==='CONFIGURED'){
+  detail.append(el('p','The default cookie profile is described below.'));
+ }else if(!bounded&&trace.source_group?.status==='GROUPED'){
   detail.append(el('p','See the configured source key below. Other persistence settings require review.'));
  }else if(!bounded){
   detail.append(el('p','Persistence settings unresolved. Check custom profiles, duplicate attachments and missing references.'));
@@ -827,6 +830,7 @@ function path(id,title,trace,comparePersistence=false,expandSnat=false,expandHea
  if(trace.access)box.append(accessSelection(trace.access));
  if(trace.waf)box.append(wafSelection(trace.waf));
  if(comparePersistence&&virtual&&servicePaths.has(outcome))box.append(persistenceSelection(trace));
+ if(trace.cookie_persistence!==undefined)box.append(cookiePanel(trace));
  if(hasSnat(trace))box.append(snatSelection(trace,expandSnat));
  if(trace.dnat)box.append(destinationCard(trace,request));
  if(trace.egress)box.append(memberRoutes(trace,request));
@@ -998,7 +1002,8 @@ export async function mountFlow(panel,{draft,original,current,inspectFlow,record
    }else if(draft.proposal.includes('/Common/stick91_service ')){
     const {persistenceForText}=await import('./rc91-persistence-builder.mjs');
     sourceMask=sourceMaskForInputs(draft.baseline,draft.proposal,draft.profile);
-    sample=sourceMask?.request??persistenceForText(draft.proposal)?.request;
+    sample=sourceMask?.request??cookieForInputs(draft.baseline,draft.proposal,draft.profile)?.request??
+     persistenceForText(draft.proposal)?.request;
    }else if(draft.proposal.includes('/Common/snat91_service ')){
     const {snatForText}=await import('./rc91-snat-builder.mjs');
     sample=snatForText(draft.proposal)?.request;
@@ -1271,6 +1276,7 @@ export async function mountFlow(panel,{draft,original,current,inspectFlow,record
     if(restored?.virtual&&servicePaths.has(restored.outcome)&&(comparePersistence||hasPersistence(restored))){
      const detail=el('details');
      detail.append(el('summary','Persistence attachments after modeled rollback'),persistenceSelection(restored));
+     if(restored.cookie_persistence!==undefined)detail.append(cookiePanel(restored));
      output.append(detail);
     }
    }

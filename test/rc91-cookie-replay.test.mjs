@@ -44,6 +44,7 @@ test('cookie validation cannot distinguish an incorrect inverse from an intentio
  assert.equal(result.restored,20);
  assert.equal(result.premature,12);
  assert.equal(result.omissions,140);
+ assert.equal(result.wrongTargets,4);
  assert.equal(result.wrongOffsetBlocked,true);
  assert.ok(!result.trafficBound&&!result.deploymentEnabled);
 });

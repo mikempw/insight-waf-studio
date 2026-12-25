@@ -109,6 +109,10 @@ async function compare(base,proposal,profile,capacity){
     const {sourceMaskPair}=await import('./rc91-sourcemask-builder.mjs');
     pair=sourceMaskPair(proposal);
    }
+   if(!pair&&proposal.includes('ltm persistence cookie /Common/stick91_browser ')){
+    const {cookiePair}=await import('./rc91-cookieprofile-builder.mjs');
+    pair=cookiePair(proposal);
+   }
   }
   if(!pair&&proposal.includes('/Common/snat91_service ')){
    const [{snatAlternative},{snatForText}]=await Promise.all([

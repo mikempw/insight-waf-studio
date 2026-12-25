@@ -105,9 +105,17 @@ async function known({base,change,modules,version:v=version,build:b=build}){
   measuredSource=[...sourcemaskExamples(),...sourcemoreExamples()].some(row=>row.text===change);
   check(measuredSource);
  }
- return {scope,record,sites,access,measuredSource};
+ let measuredCookie=false;
+ if(/^ltm persistence cookie [^\n]+ method /m.test(change)){
+  const {cookieprofileExamples}=await import('./rc91-cookieprofile-examples.mjs');
+  const {cookielimitsExamples}=await import('./rc91-cookielimits-examples.mjs');
+  const {cookiemoreExamples}=await import('./rc91-cookiemore-examples.mjs');
+  measuredCookie=[...cookieprofileExamples(),...cookielimitsExamples(),...cookiemoreExamples()].some(row=>row.text===change);
+  check(measuredCookie);
+ }
+ return {scope,record,sites,access,measuredSource,measuredCookie};
 }
-function plan({base,change,tx},{scope,record,sites,access,measuredSource}){
+function plan({base,change,tx},{scope,record,sites,access,measuredSource,measuredCookie}){
  validReport(tx,scope,'REVIEW');
  check(tx.findings.every(f=>f.level==='REVIEW')&&same(record.warnings,[...new Set(tx.findings.map(f=>f.code))]));
  const state=stanzas(base),objects=stanzas(change);
@@ -175,6 +183,10 @@ function plan({base,change,tx},{scope,record,sites,access,measuredSource}){
     const stanza=objects.get(key);
     // Both the implicit and explicit parent in these cases are built-in.
     // Only the newly created profile is removed, after its virtual server.
+    if(measuredCookie&&kind==='ltm persistence cookie'){
+     check(stanza&&!/ defaults-from (?!\/Common\/cookie )/.test(stanza));
+     return builtin;
+    }
     if(measuredSource&&kind==='ltm persistence source-addr'){
      check(stanza&&!/ defaults-from (?!\/Common\/source_addr )/.test(stanza));
      return builtin;

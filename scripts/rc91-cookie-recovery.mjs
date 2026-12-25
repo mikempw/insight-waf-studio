@@ -20,7 +20,7 @@ export async function auditCookieBatches(native=false){
  assert.equal(sha(raw),'71d3702924f13cf6d6d2ddeb49b8f80881d751f40b97b9f60b6e9f3dc36ffe98');
  const prior=JSON.parse(raw);
  assert.equal(prior.vectorDigest,plan.vectorDigest);
- const metrics={accepted:0,rejected:0,abstained:0,originalErrors:0,restored:0,omissions:0,premature:0};
+ const metrics={accepted:0,rejected:0,abstained:0,originalErrors:0,restored:0,omissions:0,premature:0,wrongTargets:0};
  for(const [i,{id,commands}] of vectors.entries()){
   const change=commands.join('\n'),key=sha(change);
   const [name,count,outcome]=data.rows[key];
@@ -49,7 +49,12 @@ export async function auditCookieBatches(native=false){
   const lines=undo.trimEnd().split('\n');
   for(const [index,line] of lines.entries()){
    const rest=lines.filter((_,j)=>j!==index);
-   if(!rest.length)continue;
+   if(!rest.length){
+    const wrong=await inspect(labBase,change,line+'_other');
+    assert.ok(!wrong.rollback_gate.verified&&!wrong.manual_rollback.matches_baseline,id);
+    metrics.wrongTargets++;
+    continue;
+   }
    const partial=await inspect(labBase,change,rest.join('\n'));
    assert.ok(!partial.rollback_gate.verified&&!partial.manual_rollback.matches_baseline,id);
    metrics.omissions++;
