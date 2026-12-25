@@ -33,7 +33,7 @@ const protocolFailures=new Map([
   'HTTP2_SERVER_ONLY','HTTP2_HTTP_REQUIRED','HTTP2_CLIENT_SSL','ONECONNECT_CONTEXT','FASTL4_CONFLICT','FASTL4_SPLIT_CONTEXT'])],
  ['ltm pool',new Set(['POOL_MEMBER_DUPLICATE','ADDRESS_CONFLICT'])]
 ]);
-const command=/^(create|modify|delete) ((ltm (?:monitor https|pool|node|virtual|profile (?:client|server)-ssl)|net (?:vlan|self|route-domain|route)|security firewall (?:address-list|rule-list|policy)) \/Common\/[\w.-]+)(?: ([a-zA-Z0-9._:/{} -]{1,1024}))?$/;
+const command=/^(create|modify|delete) ((ltm (?:monitor https|pool|node|virtual|persistence cookie|profile (?:client|server)-ssl)|net (?:vlan|self|route-domain|route)|security firewall (?:address-list|rule-list|policy)) \/Common\/[\w.-]+)(?: ([a-zA-Z0-9._:/{} -]{1,1024}))?$/;
 function commands(text){
  if(typeof text!=='string'||!text||text.length>32768)return null;
  const lines=text.replaceAll('\r\n','\n').replace(/\n$/,'').split('\n');
@@ -47,6 +47,29 @@ function commands(text){
   batch.push({action,object,kind,fields});
  }
  return batch;
+}
+
+// The profile must be created in this batch. Bind the forecast to either
+// simple hash edits or a complete service referencing the new profile.
+function cookieService(batch){
+ const cookies=batch.filter(c=>c.kind==='ltm persistence cookie');
+ // Profile-only edits must provide all three fields, refer to the
+ // same newly created object, and stay within the measured edit shape.
+ if(cookies.length===batch.length&&batch.length<=3){
+  const first=batch[0];
+  return first.action==='create'&&/^defaults-from \/Common\/cookie method hash cookie-name [a-zA-Z][a-zA-Z0-9_-]{0,62} hash-offset [1-9] hash-length (?:[1-9]|1[0-6])$/.test(first.fields)&&
+   batch.slice(1).every(c=>c.action==='modify'&&c.object===first.object&&
+    /^cookie-name [a-zA-Z][a-zA-Z0-9_-]{0,62} hash-offset [1-9] hash-length (?:[1-9]|1[0-6])$/.test(c.fields));
+ }
+ if(cookies.length!==1||!batch.every(c=>c.action==='create')||
+   batch.filter(c=>c.kind==='ltm virtual').length!==1)return false;
+ const profile=cookies[0],vip=batch.at(-1);
+ if(vip.kind!=='ltm virtual'||!profile.fields||!vip.fields)return false;
+ const name=profile.object.slice('ltm persistence cookie '.length);
+ return /^defaults-from \/Common\/cookie method (?:insert|rewrite|passive|hash) cookie-name [a-zA-Z][a-zA-Z0-9_-]{0,62}(?: mirror enabled| secure enabled httponly enabled)?$/.test(profile.fields)&&
+  vip.fields.includes(' profiles add { /Common/tcp { context all } /Common/http { context all } ')&&
+  vip.fields.includes(' persist replace-all-with { '+name+' { default yes } } source-address-translation { type automap }')&&
+  !vip.fields.includes(' fallback-persistence ');
 }
 
 // Do not invent existing nodes, VLANs or custom TLS profiles when replaying
@@ -1295,6 +1318,8 @@ export async function tmshForecast(tx,base,text,inspectPrefix){
    return forecastAcl(tx,batch,matches);
   }
   if(c.indexed_only!==0)return 'UNKNOWN';
+  if(batch.some(c=>c.kind==='ltm persistence cookie')&&
+     (base!==labBase||!cookieService(batch)||batch.length>1&&!tmshDraft(text)))return 'UNKNOWN';
   // MCPD validates an explicitly written member ratio even if the
   // transaction later overwrites it. Validate the entire stopped trace.
   if(tx.status==='FAIL'&&tx.forward_status==='FAIL'&&r.decision==='BLOCK'&&

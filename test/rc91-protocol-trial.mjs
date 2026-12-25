@@ -8,6 +8,7 @@ import {pairedTransport} from './rc88-singletons.mjs';
 import {pairObserver} from './rc88-trial.mjs';
 import {aclVectors,aclControlVectors} from '../public/rc91-acl-vectors.mjs';
 import {quorumVectors} from '../public/rc91-quorum-vectors.mjs';
+import {cookieBatches} from './rc91-cookie-batches.mjs';
 import {transportScopes} from './rc91-faststack-scopes.mjs';
 import {faststackVectors} from './rc91-faststack-vectors.mjs';
 import {fpcustomVectors} from './rc91-fpcustom-vectors.mjs';
@@ -333,6 +334,7 @@ export function confirmEdit(stdout,snapshot){
  return parseRows(stdout,snapshot,reviewedEdits(),true);
 }
 const stackPins={
+ fpcookie:[28,'fbacda0284e64614facb97dc7c52b86db5009e449485e1d88647390bfd6d3e84'],
  fpcustom:[24,'355d0a8f9628a215d10b890f50dded2bfb5b8fce715e447f052072088b1e17c0'],
  fpside:[60,'234d8764d8d571cb09b19168250d3e26cd4d642d8e853b09130387d7fb1e6b5d'],
  fporder:[48,'b0010f27d061be253c8b61b1c7001ba924aa592bb18c0472bc2d5e6c57c333af'],
@@ -349,6 +351,30 @@ const stackPins={
 function reviewedFaststack(key){
  check(transportScopes.includes(key));
  const [total,pin]=stackPins[key];
+ if(key==='fpcookie'){
+  const rows=cookieBatches();
+  check(rows.length===total&&digest(rows)===pin);
+  check(digest([rows[0].commands,dualUndo])==='a0514eb75994483495cb747c3abaa8cf444a0910e2995b6c45a671c2fce76a94');
+  for(const {id,commands} of rows){
+   if(['profile','rename','rename-restore','rename-wrong'].includes(id)){
+    check(commands.length===(id==='profile'?1:id==='rename'?2:3));
+    check(commands[0]==='create ltm persistence cookie /Common/qa_browser defaults-from /Common/cookie method hash cookie-name ShopRoute hash-offset 1 hash-length 8');
+    if(commands.length>1)check(commands[1]==='modify ltm persistence cookie /Common/qa_browser cookie-name ShopBackup hash-offset 2 hash-length 12');
+    if(commands.length===3)check(commands[2]==='modify ltm persistence cookie /Common/qa_browser cookie-name ShopRoute hash-offset '+(id==='rename-wrong'?3:1)+' hash-length 8');
+    continue;
+   }
+   check(/^(http|https)(-[a-z-]+)?$/.test(id)&&[8,9,16].includes(commands.length));
+   check(isDeepStrictEqual(commands.slice(0,7),dual.slice(0,7)));
+   check(isDeepStrictEqual(commands.slice(8+(commands.length===9?1:0)),id.endsWith('-combined')?dualUndo:[]));
+   const v=commands[commands.length===9?8:7];
+   check(/^create ltm virtual \/Common\/qa_vip [a-zA-Z0-9._:/{} -]{1,700}$/.test(v));
+   if(commands.length===9){
+    check(/^create ltm persistence cookie \/Common\/qa_browser defaults-from \/Common\/cookie method (insert|rewrite|passive|hash) cookie-name ShopRoute( mirror enabled| secure enabled httponly enabled)?$/.test(commands[7]));
+    check(v.includes('persist replace-all-with { /Common/qa_browser { default yes } }'));
+   }
+  }
+  return rows;
+ }
  if(key==='fpcustom'){
   const rows=fpcustomVectors();
   check(rows.length===total&&digest(rows)===pin);
