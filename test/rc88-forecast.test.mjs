@@ -28,9 +28,11 @@ function offline(r){
  if(!r.blocked)assert.ok(r.match&&r.strict==='PASS'&&r.rollbackVerified&&r.decision==='ACCEPTED');
 }
 
-// RC.91 strengthened two archived rejections and adds an HTTP dependency
+// RC.91 strengthened six archived MCPD rejections and adds an HTTP dependency
 // finding on four already-failing declarations. The appliance facts stay fixed.
 const changed=new Map([
+ ...[211,576,580].map(n=>[n,['01070734','REVIEW',['HTTP2_TLS_COMPATIBILITY'],null]]),
+ [212,['01070734','REVIEW',['FASTL4_CONFLICT'],null]],
  [168,['0107003b','REVIEW',['ADDRESS_CONFLICT'],null]],
  [206,['01070096','REVIEW',['COOKIE_HTTP'],'TCP_UDP_PROFILE']],
  ...[250,258].map(n=>[n,['01070734','FAIL',['ASM_BINDING_HTTP','ASM_HTTP_REQUIRED'],'WEBSECURITY_HTTP_PROFILE']]),
@@ -38,7 +40,7 @@ const changed=new Map([
 ]);
 
 test('every VE record retains its outcome, rollback requirement, findings and separate risk decision',async()=>{
- assert.equal(hash(worker),'989dba8e3d46c7557763a63e18b70ef13e6cf25ae1632d87c23e221e4691a8d1');
+ assert.equal(hash(worker),'56a15ae33a9a89f64b4dd062e47178d9c1b09e7e381435e604d0e728186c78a0');
  const db=new DatabaseSync(':memory:'),inputs=new Map(),counts={};
  try{await refresh(db,undefined,(id,text)=>inputs.set(id,text))}finally{db.close()}
  let blocked=0,review=0,risk=0;
@@ -69,7 +71,7 @@ test('every VE record retains its outcome, rollback requirement, findings and se
     ['asm,ltm',false,'MCPD_REJECTED',previous,false,[diagnostic],[...prior,'ROLLBACK_REQUIRED']]);
    const current=[...prior,...(added?[added]:[]),'ROLLBACK_REQUIRED'];
    assert.deepEqual(tx.findings.map(f=>f.code),current);
-   assert.ok(tx.findings.some(f=>f.source==='candidate'&&f.level==='FAIL'&&f.code===(added??'ADDRESS_CONFLICT')));
+   assert.ok(tx.findings.some(f=>f.source==='candidate'&&f.level==='FAIL'&&f.code===(added??prior[0])));
    assert.deepEqual([tx.status,r.strict,r.findings,r.blocked,r.risk,r.reason],
     ['FAIL','FAIL',current,true,'BLOCK','RECORDED_REJECTION']);
    seen.add(n);

@@ -1,0 +1,26 @@
+{
+  "strict": "989dba8e3d46c7557763a63e18b70ef13e6cf25ae1632d87c23e221e4691a8d1",
+  "worker": "e925b197c93d0d068678b785556a1449785e60acbd2bd224bdbe0184e4ba676d",
+  "profiles": [
+    "asm,ltm",
+    "apm,ltm"
+  ],
+  "results": [
+    {
+      "part": "fpcontrol",
+      "inputs": "03ac6143e843e36a5512a3409faf0d1f728acd1a416ba0812ff6f1e8c9f7b1b7",
+      "rows": [
+        {
+          "strict": "PPFRRRRRFFFPPPPPRRRRRFFFRRPRRRRRRRPPPRRRRRFFFRRPRRRRRRRPPFRRRRRFFFRR",
+          "forecast": "AARRRRRRRRRAAAAARRRRRRRR??ARR?R??RAAARRRRRRRR??ARR?R??RAARRRRRRRRR??",
+          "digest": "ebbc4d6f1e961c2a6908ed5f51ceea266a012672d92936ad44d234e42f6254aa"
+        },
+        {
+          "strict": "PPFRRRRRFFFPPPPPRRRRRFFFRRPRRRRRRRPPPRRRRRFFFRRPRRRRRRRPPFRRRRRFFFRR",
+          "forecast": "AARRRRRRRRRAAAAARRRRRRRR??ARR?R??RAAARRRRRRRR??ARR?R??RAARRRRRRRRR??",
+          "digest": "ebbc4d6f1e961c2a6908ed5f51ceea266a012672d92936ad44d234e42f6254aa"
+        }
+      ]
+    }
+  ]
+}

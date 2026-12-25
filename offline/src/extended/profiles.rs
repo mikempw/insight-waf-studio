@@ -183,6 +183,7 @@ impl Scan<'_, '_> {
         let affected = affected_profiles(self.out, self.changed, self.removed);
         let mut cache = Map::<String, Effective>::new();
         let measured = self.release == Some([17, 5, 1, 6]);
+        let shadowed = fastpath::shadowed(self.state);
         let mut invalid = Set::new();
         if measured {
             let new_listener = self.changed.iter().any(|key| {
@@ -252,12 +253,9 @@ impl Scan<'_, '_> {
                     .find(|p| p[0].word == "context")
                     .map(|p| p[1].word)
                     .unwrap_or("all");
-                if measured && matches!(name, "/Common/http2" | "/Common/oneconnect" | "/Common/httprouter")
-                    && ["ltm profile http", "ltm profile tcp", "ltm profile http2", "apm profile access"]
-                        .iter().any(|kind| self.state.contains_key(&format!("{kind} {name}")))
-                {
+                if measured && shadowed.contains(name) {
                     self.emit(i, "profiles", "HTTP_PROFILE_IDENTITY",
-                        "An inventory object uses a stock HTTP or OneConnect profile path. Verify its type and give custom profiles unique names.", false);
+                        "An inventory object uses a stock transport, HTTP or TLS profile path. Verify its type and give custom profiles unique names.", false);
                 }
                 if name == "/Common/http2" {
                     h2_sides[0] |= context != "serverside";
@@ -322,20 +320,35 @@ impl Scan<'_, '_> {
                         "A UDP virtual server cannot use /Common/tcp. Align the transport and attached profiles.", true);
                 }
                 let proto = val(o, "ip-protocol");
+                let stack = std::cell::LazyCell::new(|| fastpath::Stack::read(self.state, o, &shadowed));
+                let udp_tls = proto == Some("udp") && stack.as_ref().is_some_and(fastpath::Stack::udp_tls);
+                let udp_ssl = proto == Some("udp") && attached("/Common/udp") && !attached("/Common/tcp")
+                    && (!names[0].is_empty() || !names[1].is_empty());
                 if proto == Some("tcp") && attached("/Common/udp") {
                     self.emit(i, "ip-protocol", "TCP_UDP_PROFILE",
                         "A TCP virtual server cannot use /Common/udp. Align the transport and attached profiles.", true);
                 }
                 if proto == Some("udp") && attached("/Common/udp") && attached("/Common/http") {
-                    self.emit(i, "profiles", "UDP_HTTP_PROFILE",
-                        "The standard HTTP profile conflicts with this UDP listener. Use TCP for HTTP or remove the HTTP dependency.", true);
+                    if udp_tls {
+                        self.emit(i, "profiles", "UDP_HTTP_REVIEW",
+                            "The lab parsed HTTP and TLS over UDP. Check datagram security, application transport and endpoint behavior before relying on the service.", false);
+                    } else if udp_ssl && !attached("/Common/http2") {
+                        self.emit(i, "profiles", "UDP_HTTP_REVIEW",
+                            "This UDP, HTTP and TLS combination differs from the tested cases. Verify the profiles and application transport on the target.", false);
+                    } else {
+                        self.emit(i, "profiles", "UDP_HTTP_PROFILE",
+                            "The standard HTTP profile conflicts with this UDP listener. Use TCP for HTTP or remove the HTTP dependency.", true);
+                    }
                 }
                 if proto == Some("tcp") {
                     // Evaluate both sides of the resulting attachment set. A
                     // second, differently named profile can cover the peer.
                     // Only the stock one-sided cases were rejected on the VEs.
                     let one_side = |s: [u32; 2]| matches!(s, [1, 0] | [0, 1]);
-                    if one_side(tcp_sides) {
+                    if one_side(tcp_sides) && stack.as_ref().is_some_and(fastpath::Stack::split_transport) {
+                        self.emit(i, "profiles", "FASTL4_SPLIT_CONTEXT",
+                            "The lab rejected client-side TCP with server-side FastL4 on HTTP. Use one TCP profile with context all.", true);
+                    } else if one_side(tcp_sides) {
                         self.emit(i, "profiles", "TCP_CONTEXT_INCOMPLETE",
                             "TCP covers only one side. Use context all or configure a matching TCP profile on the other side.",
                             attached("/Common/tcp"));
@@ -365,15 +378,22 @@ impl Scan<'_, '_> {
                     self.emit(i, "profiles", "UDP_SERVERSSL_REVIEW",
                         "Check datagram TLS requirements and test the upstream handshake before relying on server SSL over UDP.", false);
                 }
-                if proto == Some("udp") && attached("/Common/udp") && attached("/Common/clientssl")
+                if proto == Some("udp") && attached("/Common/udp")
+                    && (attached("/Common/clientssl") || udp_ssl && !names[0].is_empty() && !attached("/Common/serverssl"))
                     && !attached("/Common/tcp") && !attached("/Common/http")
                 {
                     self.emit(i, "profiles", "UDP_CLIENTSSL_REVIEW",
                         "Check datagram TLS requirements and test the handshake. Parser acceptance alone cannot demonstrate TLS operation over UDP.", false);
                 }
-                if attached("/Common/fastL4") && (http || tcp_sides.iter().any(|n| *n > 0)) {
-                    self.emit(i,"profiles","FASTL4_CONFLICT",
-                        "Check the intended FastL4 and full proxy processing. A minimal HTTP pair parsed on the lab VEs, but adding TLS or HTTP/2 can change the outcome.",false);
+                let fast_conflict = || matches!(proto, Some("tcp" | "udp")) && stack.as_ref().is_some_and(|s| s.rejects_fast(proto == Some("udp")));
+                if attached("/Common/fastL4") && (http || attached("/Common/udp") || tcp_sides.iter().any(|n| *n > 0)) {
+                    let rejected = fast_conflict();
+                    self.emit(i, "profiles", "FASTL4_CONFLICT",
+                        if rejected {
+                            "FastL4 conflicts with this profile set. Use a TCP full proxy for TLS or HTTP/2, or remove the incompatible profiles."
+                        } else {
+                            "Check the intended FastL4 and full proxy processing. A minimal HTTP pair parsed on the lab VEs, but adding TLS or HTTP/2 can change the outcome."
+                        }, rejected);
                 }
                 let stock_h2 = h2_sides[0] || h2_sides[1];
                 if let Some(side) = router {
@@ -444,6 +464,9 @@ impl Scan<'_, '_> {
                     } else if exact && udp && proto == Some("udp") && clear && reuse_all {
                         self.emit(i, "profiles", "ONECONNECT_UDP",
                             "The lab rejected OneConnect on this clear UDP listener. Detach OneConnect or use a TCP service.", true);
+                    } else if !held && fast && fast_conflict() {
+                        self.emit(i, "profiles", if clear { "FASTL4_HTTP_STACK" } else { "FASTL4_CONFLICT" },
+                            "FastL4 cannot supply this full proxy profile stack. Use a TCP listener and a TCP profile for TLS or connection reuse.", true);
                     } else if !held && (stock_h2 || reuse.contains(&true) || fast && !clear) {
                         self.emit(i,"profiles","HTTP_TRANSPORT_REVIEW",
                             "Check this transport separately. The modeled HTTP/2 and OneConnect services use a TCP listener without FastL4.",false);
@@ -464,11 +487,9 @@ impl Scan<'_, '_> {
                         }
                     }
                     if incompatible {
-                        // Preserve the historical advisory for direct clientside
-                        // stock and derived profiles. The new linked controls
-                        // additionally cover a child and both-side attachments.
-                        let rejected = names[0].len() == 1 && (inherited || h2_sides[1])
-                            && attached("/Common/tcp") && attached("/Common/http");
+                        let rejected = (names[0].len() == 1 && (inherited || h2_sides[1])
+                            && attached("/Common/tcp") && attached("/Common/http"))
+                            || proto == Some("tcp") && stack.as_ref().is_some_and(fastpath::Stack::rejects_h2_tls);
                         self.emit(i,"profiles","HTTP2_TLS_COMPATIBILITY",
                             "The built-in or inherited client SSL settings can conflict with HTTP/2. Use a dedicated client SSL profile with renegotiation disabled and verify TLS on the target.",rejected);
                     } else if unknown {

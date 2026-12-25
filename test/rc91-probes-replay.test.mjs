@@ -4,6 +4,9 @@ import {createHash} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
 import {readObservation,predict,comparePart,profiles} from '../scripts/rc91-matrix.mjs';
+import {transportReviewComparison} from '../public/rc91-service-comparison.mjs';
+import {fastpathCases} from './rc91-fastpath-cases.mjs';
+import {fpcontrolCases} from './rc91-fpcontrol-cases.mjs';
 import {h2Cases} from './rc91-h2-cases.mjs';
 import {h2routerCases} from './rc91-h2router-cases.mjs';
 import {h2extraCases} from './rc91-h2extra-cases.mjs';
@@ -28,6 +31,10 @@ import {boundMergeRecovery} from '../public/rollback-evidence.mjs';
 const sha=s=>createHash('sha256').update(s).digest('hex');
 const read=name=>readFileSync(new URL(name,import.meta.url),'utf8').replaceAll('\r\n','\n');
 const expectations={
+ fpcontrol:{before:[24,4,2],counts:{ACCEPTED:36,MCPD_REJECTED:100},replays:[36,120],
+  cases:fpcontrolCases,missing:0,pin:'048fefcbde0f44f068da3757c51e29889fbf9b8dd1db8f842a58aae4d6fb8cbd'},
+ fastpath:{before:[32,20,0],counts:{ACCEPTED:82,MCPD_REJECTED:110},replays:[82,290],
+  cases:fastpathCases,missing:0,pin:'0ac50e8a07bdf26e181ec46dc066a27422a7b649df59876d7185dc11c4344a04'},
  h2extra:{before:[24,46,46],counts:{ACCEPTED:38,MCPD_REJECTED:54},replays:[38,162],
   cases:h2extraCases,missing:8,pin:'be565d66ca7825dbad27ae7c807c971984610687e7d339c0b9944c22455ce703'},
  h2router:{before:[16,20,4],counts:{MCPD_REJECTED:88,ACCEPTED:40},replays:[40,160],
@@ -84,7 +91,7 @@ for(const [part,expected] of Object.entries(expectations)){
    // The original HTTP/2 plan has no nulls field. Four parent chains
    // passed forward checking but could not produce an automatic inverse.
    const missing=part==='h2'?[48,50,81,83]:part==='h2router'?[10,11,26,27,42,43,58,59]:
-    part==='h2extra'?[19,20,21,22,42,43,44,45]:part==='h2mode'?[]:row.nulls;
+    part==='h2extra'?[19,20,21,22,42,43,44,45]:['h2mode','fastpath','fpcontrol'].includes(part)?[]:row.nulls;
    assert.equal(missing.length,expected.missing);
    assert.ok(missing.every(i=>row.forecast[i]==='?'));
    if(part.startsWith('h2'))assert.ok(missing.every(i=>row.strict[i]==='F'));
@@ -137,6 +144,21 @@ for(const [part,expected] of Object.entries(expectations)){
      assert.equal(stale.blocked,true);
      assert.equal(stale.timingWarning,undefined);
     }
+    if(['fastpath','fpcontrol'].includes(part)){
+     const comparison=await transportReviewComparison(base,change,modules);
+     assert.equal(!!comparison,native==='ACCEPTED'&&tx.status==='REVIEW',id);
+     if(comparison){
+      assert.equal(comparison.deploymentEnabled,false);
+      assert.equal(comparison.rollbackVerified,false);
+      assert.equal(comparison.nativeVerified,false);
+      assert.equal(comparison.strict,'PASS');
+      const target=expected.cases().find(row=>row.text===comparison.text);
+      assert.equal(target?.module.split('-')[0],id.split('-')[0],id);
+      for(const report of record.reports)assert.deepEqual(report[target.index],[0,'ACCEPTED']);
+      assert.equal(await transportReviewComparison(base,change+' ',modules),null);
+      assert.equal(await transportReviewComparison(base+' ',change,modules),null);
+     }
+    }
     if(native!=='ACCEPTED'){
      const alternative=await serviceComparison(base,change,modules);
      assert.ok(alternative,id);
@@ -174,7 +196,7 @@ for(const [part,expected] of Object.entries(expectations)){
     const parent=lines.findIndex(l=>l.endsWith('_parent'));
     const child=lines.findIndex(l=>l.endsWith('_probe'));
     const pool=lines.findIndex(l=>l.startsWith('delete ltm pool '));
-    if(['h2extra','h2router','h2','h2mode','tlssequence','tlsparent','hostnames','sni','tlsstack','tlsfix'].includes(part)){
+    if(['fastpath','fpcontrol','h2extra','h2router','h2','h2mode','tlssequence','tlsparent','hostnames','sni','tlsstack','tlsfix'].includes(part)){
      const vip=lines.findIndex(l=>l.startsWith('delete ltm virtual '));
      assert.ok(vip>=0&&pool>vip,id);
      for(const [j,line] of lines.entries()){
@@ -232,6 +254,14 @@ test('HTTP profile reviews retain their original holds after a complete modeled 
  const {rehearsalAudit}=await import('../scripts/rc91-rehearsal-audit.mjs');
  const result=await rehearsalAudit(process.env.STUDIO_MONITOR_CLI==='1',['h2','h2mode','h2router','h2extra']);
  assert.deepEqual(result.counts,{STRUCTURAL_ONLY:18});
+ assert.equal(result.structural,result.total);
+ assert.equal(result.deploymentEnabled,false);
+});
+
+test('accepted transport stacks keep their traffic reviews after every modeled inverse',async()=>{
+ const {rehearsalAudit}=await import('../scripts/rc91-rehearsal-audit.mjs');
+ const result=await rehearsalAudit(process.env.STUDIO_MONITOR_CLI==='1',['fastpath','fpcontrol']);
+ assert.deepEqual(result.counts,{STRUCTURAL_ONLY:42});
  assert.equal(result.structural,result.total);
  assert.equal(result.deploymentEnabled,false);
 });

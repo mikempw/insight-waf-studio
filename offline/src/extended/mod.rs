@@ -1,3 +1,4 @@
+mod fastpath;
 mod logic;
 // Cross-object checks. Keep declaration lookup separate from native acceptance.
 mod network;

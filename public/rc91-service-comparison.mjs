@@ -60,6 +60,27 @@ function fixedPair(proposal,lookup,alternative){
  if(!target||target.id!==fix.id||target.group!==source.group||!fix.advice)return null;
  return [fix.advice,fix.text];
 }
+export async function transportReviewComparison(base,proposal,profile){
+ try{
+  if(typeof proposal!=='string'||proposal.length>4096||!profiles.includes(profile)||
+     base!==modeledBaseline(profile))return null;
+  const {transportReviewPair}=await import('./rc91-transport-review.mjs');
+  const pair=transportReviewPair(proposal);
+  if(!pair)return null;
+  const [advice,text]=pair;
+  const [original,sha256]=await Promise.all([digest(proposal),digest(text)]);
+  if(original===sha256)return null;
+  for(const modules of profiles){
+   const scope={modules,version:'17.5.1.6',build:'0.0.25',baselineSha256:await digest(modeledBaseline(modules))};
+   const input=matrixLookup({...scope,proposalSha256:original});
+   const alternative=matrixLookup({...scope,proposalSha256:sha256});
+   if(![input,alternative].every(r=>r?.exact&&!r.conflict&&!r.template&&!r.eligible&&r.native==='ACCEPTED')||
+      input.strict!=='REVIEW'||alternative.strict!=='PASS')return null;
+  }
+  return Object.freeze({advice,text,sha256,strict:'PASS',trafficReview:true,eligible:false,
+   nativeVerified:false,deploymentEnabled:false,rollbackVerified:false});
+ }catch{return null}
+}
 async function compare(base,proposal,profile,capacity){
  try{
   if(typeof proposal!=='string'||proposal.length>4096||!profiles.includes(profile)||
@@ -94,6 +115,14 @@ async function compare(base,proposal,profile,capacity){
   if(!pair&&proposal.includes('ltm pool /Common/ceiling91_pool ')){
    const {ceilingPair}=await import('./rc91-ceilings-examples.mjs');
    pair=ceilingPair(proposal);
+  }
+  if(!pair&&proposal.includes('ltm virtual /Common/fplab_vip ')){
+   const {fastpathPair}=await import('./rc91-fastpath-examples.mjs');
+   pair=fastpathPair(proposal);
+  }
+  if(!pair&&proposal.includes('ltm virtual /Common/fpcontrol_vip ')){
+   const {fpcontrolPair}=await import('./rc91-fpcontrol-examples.mjs');
+   pair=fpcontrolPair(proposal);
   }
   if(!pair&&proposal.includes('ltm virtual /Common/h2r_vip ')){
    const {h2routerPair}=await import('./rc91-h2router-examples.mjs');

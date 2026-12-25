@@ -87,6 +87,96 @@ fn fastl4_http_exception_does_not_cover_other_profiles_or_traffic() {
 }
 
 #[test]
+fn accepted_transport_shapes_require_a_separate_tcp_model_on_the_same_objects() {
+    let base = "ltm node /Common/shop_node { address 192.0.2.71 }
+ltm pool /Common/shop_pool { members { /Common/shop_node:443 { } } }
+";
+    let vip="ltm virtual /Common/shop_vip { destination /Common/198.51.100.171:443 ip-protocol udp pool /Common/shop_pool profiles { /Common/udp { }";
+    let suffix = " } source-address-translation { type automap } }";
+    let clear = format!("{base}{vip} /Common/http {{ context all }}{suffix}\n");
+    no_acceptance(BASE, &clear);
+    let fast = clear
+        .replace("ip-protocol udp", "ip-protocol tcp")
+        .replace("/Common/udp { }", "/Common/fastL4 { }");
+    check(&fast, "ACCEPTANCE_POSSIBLE", "FASTL4_HTTP");
+    let cookie = fast.replace(
+        " source-address-translation ",
+        " persist { /Common/cookie { default yes } } source-address-translation ",
+    );
+    check(&cookie, "ACCEPTANCE_POSSIBLE", "FASTL4_HTTP");
+    no_acceptance(BASE, &cookie.replace("default yes", "default no"));
+    no_acceptance(BASE, &fast.replace("ip-protocol tcp", "ip-protocol udp"));
+    let up = " /Common/serverssl { context serverside }";
+    for server in ["", up] {
+        for extra in ["", " /Common/oneconnect { context all }"] {
+            let stock = format!(
+                "{base}{vip}{extra} /Common/clientssl {{ context clientside }}{server}{suffix}\n"
+            );
+            let code = if server.is_empty() {
+                "UDP_CLIENTSSL_REVIEW"
+            } else {
+                "UDP_SERVERSSL_REVIEW"
+            };
+            check(&stock, "ACCEPTANCE_POSSIBLE", code);
+            no_acceptance(
+                BASE,
+                &stock.replace(
+                    "/Common/udp { }",
+                    "/Common/udp { } /Common/http { context all }",
+                ),
+            );
+            no_acceptance(
+                BASE,
+                &stock.replace("/Common/udp { }", "/Common/fastL4 { } /Common/udp { }"),
+            );
+        }
+    }
+    let client="ltm profile client-ssl /Common/shop_client { defaults-from /Common/clientssl renegotiation disabled }\n";
+    let downstream = " /Common/shop_client { context clientside }";
+    for (tls, side, server) in [
+        ("", "", up),
+        (client, downstream, ""),
+        (client, downstream, up),
+    ] {
+        for option in [
+            "",
+            " /Common/http { context all }",
+            " /Common/oneconnect { context all }",
+            " /Common/http { context all } /Common/oneconnect { context all }",
+            " /Common/http { context all } /Common/httprouter { context all }",
+        ] {
+            let text = format!("{base}{tls}{vip}{option}{side}{server}{suffix}\n");
+            for modules in ["asm", "apm"] {
+                let result = predict(&BASE.replace("asm", modules), &text).unwrap();
+                assert_eq!(result["strict"], "REVIEW", "{text}\n{result}");
+                assert_eq!(
+                    result["result"]["prediction"], "ACCEPTANCE_POSSIBLE",
+                    "{text}\n{result}"
+                );
+                for key in ["nativeVerified", "eligible", "deploymentEnabled"] {
+                    assert_eq!(result[key], false);
+                }
+            }
+            for changed in [
+                text.replace("/Common/udp { }", "/Common/fastL4 { }"),
+                text.replace(
+                    "/Common/udp { }",
+                    "/Common/udp { } /Common/http2 { context clientside }",
+                ),
+                text.replace(
+                    "pool /Common/shop_pool profiles",
+                    "pool /Common/wrong_pool profiles",
+                ),
+                text.replace("type automap", "type automap unsupported-option true"),
+            ] {
+                no_acceptance(BASE, &changed);
+            }
+            no_acceptance(&BASE.replace("sni.invalid", "customer.example"), &text);
+        }
+    }
+}
+
+#[test]
 fn upstream_sni_advice_requires_exact_gateway_and_a_separate_strict_replay() {
     for server in [true, false] {
         let tls="ltm profile client-ssl /Common/public_gateway { defaults-from /Common/clientssl renegotiation disabled }\n";

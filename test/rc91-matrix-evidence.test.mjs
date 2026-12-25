@@ -84,8 +84,8 @@ test('verify every recorded result, changed diagnostics, warning and baseline bi
  }
  assert.equal(checked,4202);
  assert.equal(unique.size,2101);
- assert.equal(tightened,164);
- assert.equal(archivedUpdates,24);
+ assert.equal(tightened,182);
+ assert.equal(archivedUpdates,32);
  assert.equal(udpTlsReview,2);
 });
 
@@ -96,6 +96,12 @@ test('publication refuses any unreviewed strict change or release of rollback',(
  const accept=[0,'ACCEPTED'];
  const review={...reject,status:'REVIEW',findings:[{level:'REVIEW',code:'UDP_CLIENTSSL_REVIEW'},
   {level:'REVIEW',code:'ROLLBACK_REQUIRED'}]};
+ const profileFailure={...reject,findings:[{level:'FAIL',code:'FASTL4_CONFLICT'},reject.findings[1]]};
+ checkStrict(2,184,'REVIEW',observed,profileFailure);
+ assert.throws(()=>checkStrict(2,183,'REVIEW',observed,profileFailure));
+ assert.throws(()=>checkStrict(2,184,'PASS',observed,profileFailure));
+ assert.throws(()=>checkStrict('transport',86,'REVIEW',observed,profileFailure));
+ assert.throws(()=>checkStrict('variants',48,'REVIEW',accept,profileFailure));
  checkStrict('constraints',7,'PASS',observed,reject);
  checkStrict('transport',1,'REVIEW',observed,reject);
  checkStrict('transport',91,'PASS',accept,review);

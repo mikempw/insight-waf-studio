@@ -1,0 +1,26 @@
+{
+  "strict": "989dba8e3d46c7557763a63e18b70ef13e6cf25ae1632d87c23e221e4691a8d1",
+  "worker": "e925b197c93d0d068678b785556a1449785e60acbd2bd224bdbe0184e4ba676d",
+  "profiles": [
+    "asm,ltm",
+    "apm,ltm"
+  ],
+  "results": [
+    {
+      "part": "fastpath",
+      "inputs": "1dfefae599d1f32cc0a98d29f039c020594d13b6f29b11d66351892d84befc2f",
+      "rows": [
+        {
+          "strict": "PPPPFPPFFFFFPRFRRRPRRRRRPPPPPPPFRFFFRRRRRRRRRRRRPPPPPPRFRFFFFRFRRRRRRRRRPPPPFPRFRFFFRRRRRRRRRRRR",
+          "forecast": "AAAARAARRRRRARRRRRAR?RRRAAAAAAAR?RRR?R?RRR?R?RRRAAAAAA?R?RRRRRRRRR?R?RRRAAAARA?R?RRR?R?RRR?R?RRR",
+          "digest": "da4bdbec2df588daf7bdc34d4912b077c838b995065c0d4c9df8f8ed1a56118a"
+        },
+        {
+          "strict": "PPPPFPPFFFFFPRFRRRPRRRRRPPPPPPPFRFFFRRRRRRRRRRRRPPPPPPRFRFFFFRFRRRRRRRRRPPPPFPRFRFFFRRRRRRRRRRRR",
+          "forecast": "AAAARAARRRRRARRRRRAR?RRRAAAAAAAR?RRR?R?RRR?R?RRRAAAAAA?R?RRRRRRRRR?R?RRRAAAARA?R?RRR?R?RRR?R?RRR",
+          "digest": "da4bdbec2df588daf7bdc34d4912b077c838b995065c0d4c9df8f8ed1a56118a"
+        }
+      ]
+    }
+  ]
+}

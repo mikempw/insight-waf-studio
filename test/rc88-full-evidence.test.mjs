@@ -12,6 +12,14 @@ import {modeledBaseline,recordedMerge} from '../public/merge-generator.mjs';
 import stored from './rc88-full-report.json' with {type:'json'};
 
 const digest=x=>createHash('sha256').update(x).digest('hex');
+// Each slice contains 194 rows. Keep exact proposal and diagnostic bindings
+// for the four archived reviews now resolved as strict failures on both VEs.
+const transport=new Map([
+ [2*194+183,['27e214c17f0a7224d6a2534366b7398082ff5ba87791f3a15a3cf381f7664149','HTTP2_TLS_COMPATIBILITY']],
+ [2*194+184,['bc2c72d5ca2dae38f913f65970cf2c68f223bc0a21070ad281e056bc83d39fd3','FASTL4_CONFLICT']],
+ [4*194+31,['f564934714f541739309ce59d253b0836209f8d99ba907bcc8b380b2d567aa17','HTTP2_TLS_COMPATIBILITY']],
+ [4*194+35,['505cd37abc17864da9f999754e7b006bd2ac4a5dd8cacd227d83e09062eca440','HTTP2_TLS_COMPATIBILITY']]
+]);
 const live=await report();
 test('all seven paired receipts reproduce the full catalog results and rejection codes',()=>{
  assert.deepEqual(live.report,stored);
@@ -37,7 +45,7 @@ test('replay every live declaration in the browser and verify the matching appli
  runInNewContext(workerBytes(),archived);
  runInNewContext(readFileSync('public/offline-worker.js','utf8'),ctx);
  const parts=stored.receipts.map(({part})=>selectCases('rc88-full-asm-'+part));
- let checks=0,blockedRejections=0;
+ let checks=0,blockedRejections=0,transportChecks=0;
  for(const {index,modules,sha256,template,strict,native,codes,earlierCodes} of live.rows){
   const base=modeledBaseline(modules),change=parts[Math.floor(index/194)][index%194].text;
   const q={modules,proposalSha256:sha256,baselineSha256:digest(base),version:stored.version,build:stored.build};
@@ -62,7 +70,20 @@ test('replay every live declaration in the browser and verify the matching appli
    assert.deepEqual([sha256,native,strict,codes],[limit.digest,'INPUT_REJECTED','REVIEW',[]]);
    assert.deepEqual(Array.from(ctx.result.findings,f=>f.code),[limit.failure,...limit.reviews,'ROLLBACK_REQUIRED']);
   }
-  const expected=limit||[524,566].includes(index)?'FAIL':strict;
+  const corrected=transport.get(index);
+  if(corrected){
+   const [proposal,code]=corrected;
+   assert.deepEqual([sha256,native,strict,codes],[proposal,'MCPD_REJECTED','REVIEW',['01070734']]);
+   assert.deepEqual(Array.from(archived.result.findings,f=>f.code),[code,'ROLLBACK_REQUIRED']);
+   assert.deepEqual(Array.from(ctx.result.findings,f=>[f.code,f.level,f.source]),[
+    [code,'FAIL','candidate'],['ROLLBACK_REQUIRED','FAIL','rollback']
+   ]);
+   assert.equal(ctx.result.findings[0].f5_reference.message_id,codes[0]);
+   assert.deepEqual([ctx.result.forward_status,ctx.result.change_report.decision,ctx.result.rollback_gate.verified],
+    ['FAIL','BLOCK',false]);
+   transportChecks++;
+  }
+  const expected=limit||corrected||[524,566].includes(index)?'FAIL':strict;
   assert.equal(ctx.result.status,expected);
   const result=await recordedMerge(base,change,modules,stored.version,ctx.result);
   if(index===284&&modules==='apm,ltm'){
@@ -80,4 +101,5 @@ test('replay every live declaration in the browser and verify the matching appli
  }
  assert.equal(checks,2706);
  assert.equal(blockedRejections,626);
+ assert.equal(transportChecks,8);
 });

@@ -2,7 +2,7 @@
 
 ## Current paired validation
 
-Use the six `-h2` files. [HTTP/2, TLS and connection reuse](RC91-HTTP2.md) covers the latest paired trials, correction examples and replay checks. These exercises verify configuration and modeled recovery. Production dispatch remains disabled.
+Use the six `-fastpath` files. [FastL4, UDP and TLS](RC91-TRANSPORT-PROFILES.md) covers the latest paired trials, correction examples and replay checks. It extends the earlier [HTTP/2 and connection reuse trials](RC91-HTTP2.md). These exercises verify configuration and modeled recovery. Production dispatch remains disabled.
 
 ## Earlier SNI cases
 

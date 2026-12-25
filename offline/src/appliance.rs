@@ -34,25 +34,26 @@ pub(crate) fn calibrate(
                 if finding["level"] == "FAIL" => "01070734",
             (Some("FASTL4_HTTP_STACK"), "ltm virtual") => "01070095",
             (Some("ONECONNECT_UDP"), "ltm virtual") => "01070096",
-            (Some("ONECONNECT_CONTEXT" | "HTTP_ROUTER_CONTEXT"), "ltm virtual")
+            (Some("ONECONNECT_CONTEXT" | "HTTP_ROUTER_CONTEXT" | "FASTL4_SPLIT_CONTEXT"), "ltm virtual")
                 if finding["level"] == "FAIL" => "01070288",
-            (Some("FASTL4_CONFLICT"), "ltm virtual") => {
+            (Some("FASTL4_CONFLICT" | "UDP_HTTP_PROFILE"), "ltm virtual") if finding["level"] == "FAIL" => {
                 let profiles = obj.fields.get("profiles").and_then(Field::list).unwrap_or_default();
                 let has = |name: &str| checks::pairs(profiles).any(|(p,_)| p.word == name);
-                let count = checks::pairs(profiles).count();
-                // The lab accepted FastL4 with only HTTP. HTTP/2, TCP or
-                // additional SSL profiles can produce different diagnostics.
-                if count == 2 && has("/Common/http") {
-                    continue;
-                } else if count == 3 && has("/Common/http") && has("/Common/http2") {
-                    "01070095"
-                } else {
+                let tls = has("/Common/clientssl") || has("/Common/serverssl")
+                    || checks::pairs(profiles).any(|(p, _)| state.contains_key(&format!("ltm profile client-ssl {}", p.word)));
+                if tls {
                     "01070734"
+                } else if !has("/Common/fastL4")
+                    || has("/Common/http") && checks::pairs(profiles).count() == 2
+                {
+                    "01070096"
+                } else {
+                    "01070095"
                 }
             }
             (Some("TCP_CONTEXT_INCOMPLETE" | "HTTP_CONTEXT_INCOMPLETE"), "ltm virtual")
                 if finding["level"] == "FAIL" => "01070734",
-            (Some("UDP_TCP_PROFILE" | "TCP_UDP_PROFILE" | "UDP_HTTP_PROFILE"), "ltm virtual") => {
+            (Some("UDP_TCP_PROFILE" | "TCP_UDP_PROFILE"), "ltm virtual") => {
                 // Dependency ordering can produce more than one diagnostic for
                 // a compound listener. Omit the reference on other combinations.
                 let profiles = obj.fields.get("profiles").and_then(Field::list).unwrap_or_default();

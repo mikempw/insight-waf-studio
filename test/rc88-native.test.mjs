@@ -42,12 +42,26 @@ test('bind to the exact target and strict report without granting recovery',asyn
  }
 });
 
-test('RC.91 preserves the RC.88 forward predictions and strictly blocks eight rejected originals and their measured variants',async()=>{
+test('RC.91 preserves the RC.88 forward predictions and strictly blocks twelve rejected originals and their measured variants',async()=>{
  const active=await forecasts(false,true);
- assert.equal(active.worker,'e925b197c93d0d068678b785556a1449785e60acbd2bd224bdbe0184e4ba676d');
- checkActiveForecast(active,JSON.parse(readFileSync('test/rc88-native-forecast.json')));
- const {differences,unknown}=compare(active,true);
- assert.deepEqual([differences,unknown],[[],[]]);
+ assert.equal(active.worker,'edd4e279c88e11b54e767b6d78a1c49139724ffb175e920cdaa57050ab877591');
+ const frozen=JSON.parse(readFileSync('test/rc88-native-forecast.json'));
+ checkActiveForecast(active,frozen);
+ for(const live of [false,true]){
+  const {differences,unknown}=compare(active,live);
+  assert.deepEqual([differences,unknown],[[],[]]);
+ }
+ // Both profiles rejected these four originals and the two measured
+ // renames in each follow-up. Keep the original risk and diagnostic.
+ for(const [part,positions] of [[2,[183,184]],[4,[31,35]],['variants',[47,48]],['followup',[47,48]]]){
+  const prior=frozen.results.find(p=>p.part===part);
+  const current=active.results.find(p=>p.part===part);
+  for(const profile of [0,1])for(const slot of positions){
+   const code=[184,48].includes(slot)?'FASTL4_CONFLICT':'HTTP2_TLS_COMPATIBILITY';
+   assert.deepEqual(prior.rows[profile][slot],['REVIEW','REJECTION_RISK',code]);
+   assert.deepEqual(current.rows[profile][slot],['FAIL','REJECTION_RISK','STRICT_FAILURE']);
+  }
+ }
 });
 
 test('all nine fresh paired groups match the forward assessments, preserving diagnostic changes',async()=>{
