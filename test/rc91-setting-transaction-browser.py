@@ -21,7 +21,7 @@ def exercise(browser, origin, width):
     errors = []
     page.on('pageerror', lambda e: errors.append(str(e)))
     received = []
-    page.on('download', received.append)
+    page.on('download', lambda file: received.append(file))
 
     def local_only(route):
         if route.request.method == 'GET' and route.request.url.startswith(origin + '/'):
