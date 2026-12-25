@@ -920,12 +920,15 @@ impl<'a> Batch<'a> {
                 }
                 if !old.is_some_and(|o| return_only_rule(o, release)
                     || (kind == "ltm rule" && raw_name == name && script.rule_undo.contains(&key))
-                    || crate::firewall::supported(o, state, release)
+                    || crate::firewall::removable(
+                        o, state, release, self.journal.iter().filter_map(|u| u.old.as_ref()),
+                    )
                     || crate::extra_recovery::supported(o, state, release)
                     || crate::isolated_recovery::supported(o, state, release)
                     || crate::apm_recovery::deletable(
                         o, release, state, self.journal.iter().filter_map(|u| u.old.as_ref()),
                     )
+                    || raw_name == name && script.site_undo.modeled(&key, state, release)
                     || crate::dns::deletable(
                     o, release, state, self.journal.iter().filter_map(|u| u.old.as_ref()),
                 )) {

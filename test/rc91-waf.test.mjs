@@ -149,11 +149,11 @@ test('strict WAF recovery, held structural checks, premature deletions and origi
   priorUnknown:118,priorDisagreements:2,priorFalsePass:0});
  assert.deepEqual(r.comparisons.guards,{counts:{ACCEPTED:84,MCPD_REJECTED:72,SYNTAX_REJECTED:6},
   priorUnknown:94,priorDisagreements:6,priorFalsePass:0});
- assert.deepEqual([r.accepted,r.rejected,r.verified,r.negativeControls],[124,236,18,126]);
- assert.deepEqual(r.wafStructure,{held:106,omissions:776});
- assert.deepEqual(r.wafOrder,{policyFirst:18,poolFirst:6});
- assert.deepEqual([r.rehearsals.total,r.rehearsals.structural],[106,106]);
- assert.deepEqual(r.rehearsals.counts,{STRUCTURAL_ONLY:106});
+ assert.deepEqual([r.accepted,r.rejected,r.verified,r.negativeControls],[124,236,24,168]);
+ assert.deepEqual(r.wafStructure,{held:100,omissions:734});
+ assert.deepEqual(r.wafOrder,{policyFirst:24,poolFirst:12});
+ assert.deepEqual([r.rehearsals.total,r.rehearsals.structural],[100,100]);
+ assert.deepEqual(r.rehearsals.counts,{STRUCTURAL_ONLY:100});
  assert.equal(Object.keys(r.corrections).length,118);
  assert.ok(Object.values(r.corrections).every(n=>n===2));
  for(const key of ['freshDeviceCheck','committedRecovery','trafficVerified','deploymentEnabled'])assert.equal(r[key],false);
@@ -249,10 +249,11 @@ test('synthetic renamed WAF services predict the paired class without inheriting
   }
   assert.deepEqual(passed.sort(),[
    'combined-default-enable','combined-guard-https','combined-guard-late-declaration',
+   'combined-guard-gap','combined-guard-pool-and-waf','combined-guard-by-host',
    'conditional-default-enable','conditional-guard-https','conditional-guard-late-declaration',
    'global-standard','global-https','global-late-declaration'
   ].sort());
-  assert.deepEqual(counts,{PASS_MODELED_PASS:9,REVIEW_ACCEPTANCE_POSSIBLE:53,FAIL_REJECTION_RISK:118});
+  assert.deepEqual(counts,{PASS_MODELED_PASS:12,REVIEW_ACCEPTANCE_POSSIBLE:50,FAIL_REJECTION_RISK:118});
  }
 });
 

@@ -208,11 +208,12 @@ pub(crate) fn still_referenced(
 // conditional rule on its own cannot establish protection for other paths.
 pub(crate) fn routed_binding(o: &Obj, state: &Db, release: Option<[u32; 4]>) -> bool {
     routed_shape(o, state, release, false)
+        || crate::http_routing::guarded_route(o, state, release)
 }
 
 // Both 17.5.1.6 VEs accepted a draft with literal HTTP host equality,
 // forwarding and a final unconditional guard. This is a publication warning
-// only. Keep host-based routing outside automatic rollback qualification.
+// only. Drafts remain outside automatic rollback qualification.
 pub(crate) fn draft_route(o: &Obj, state: &Db, release: Option<[u32; 4]>) -> bool {
     routed_shape(o, state, release, true)
 }

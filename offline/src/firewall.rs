@@ -3,6 +3,8 @@
 //! alone are not evidence of a deletion or a failed native validation.
 mod bounded;
 mod commands;
+mod literal;
+pub(crate) use literal::removable;
 mod ports;
 pub(crate) use ports::{port_range, diagnostic_ports};
 pub(crate) use commands::{command_kind, create, provisioned};

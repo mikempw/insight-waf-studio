@@ -161,9 +161,9 @@ pub(crate) fn supported(o: &Obj, state: &Db, release: Option<[u32; 4]>) -> bool 
     {
         return false;
     }
-    // These two namespaces were visible with nominal ASM alone. Keep the
-    // existing provisioning and single-declaration requirements above.
-    if matches!(o.kind.as_str(), DOS | CATEGORY)
+    // Detached combinations still require the individual provisioning and
+    // shape checks above. No policy attachment or shared pool is inferred.
+    if matches!(o.kind.as_str(), DOS | CATEGORY | ANALYTICS | LSN | PEM | FPS | FILTER)
         && crate::isolated_recovery::detached(o, state)
     {
         return true;

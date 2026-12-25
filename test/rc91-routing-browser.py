@@ -101,6 +101,18 @@ def exercise(browser, origin, width):
 
     config.click()
     if indexed:
+        # A reversible one-rule declaration cannot establish a runtime decision.
+        for selected in ('path-best', 'path-all'):
+            pair.select_option(selected)
+            replace_draft(page, generate, True)
+            open_trace()
+            expect(at('#vItems')).to_contain_text('Accepted by the lab VE')
+            expect(at('#vTx')).to_have_text('PASS')
+            expect(at('#vSaveUndo')).to_be_enabled()
+            trace()
+            expect(after).to_contain_text('Policy routing unresolved')
+            expect(after).not_to_contain_text('Pool · /Common/')
+            config.click()
         # A lab acceptance says nothing about publication or which rule wins.
         pair.select_option('path-draft')
         replace_draft(page, generate, True)

@@ -1,5 +1,5 @@
-//! Diagnostic-only DNS service relationships. Do not admit these bodies into
-//! recovery_rank: neither GTM server removal nor site availability is proved.
+//! DNS service dependency diagnostics. Strict undo is separately scoped to
+//! a complete, explicitly provisioned graph. Site availability is unverified.
 use crate::{
     checks::{absolute, endpoint, pairs, Results},
     parser::{fields, Db, Field, Fields, Obj, Tok},
@@ -17,6 +17,7 @@ type Monitors<'a> = Map<&'a str, Option<&'a str>>;
 #[derive(Default)]
 pub(crate) struct SiteUndo {
     allowed: Set<String>,
+    modeled: Set<String>,
     edges: crate::checks::Graph,
 }
 
@@ -58,13 +59,30 @@ impl SiteUndo {
                     .and_then(|p| p.fields.get("<body>"))
                     .is_some_and(|body| body.args.iter().any(|t| t.word == "members"))
         });
+        // Capture the qualified set before the first inverse deletion. Each
+        // later step must still satisfy the live dependency graph below.
+        let modeled = state
+            .iter()
+            .filter(|(k, o)| {
+                !base.contains_key(*k) && super::site_rank(o, state, Some([17, 5, 1, 6])).is_some()
+            })
+            .map(|(k, _)| k.clone())
+            .collect();
         Self {
             allowed,
+            modeled,
             edges: result.edges,
         }
     }
     pub(crate) fn allowed(&self, key: &str) -> bool {
         self.allowed.contains(key)
+    }
+    pub(crate) fn modeled(&self, key: &str, state: &Db, release: Option<[u32; 4]>) -> bool {
+        release == Some([17, 5, 1, 6])
+            && self.modeled.contains(key)
+            && super::nominal(state, "sys provision gtm")
+            && state.get(key).is_some_and(|o| o.source == "candidate")
+            && !self.referenced(key, state)
     }
     pub(crate) fn referenced(&self, key: &str, state: &Db) -> bool {
         self.edges
@@ -444,7 +462,9 @@ impl<'s, 'a> Site<'s, 'a> {
         if ambiguous {
             self.note(r,"DNS_SITE_MEMBER_ORDER","Use distinct numeric member-order values for global availability. Declaration order alone cannot establish failover preference.");
         }
-        self.note(r,"DNS_SITE_COVERAGE","Static DNS links do not verify prober reachability, monitored availability, answer selection or service recovery. Test these separately.");
+        if super::site_rank(self.obj, self.state, Some([17, 5, 1, 6])).is_none() {
+            self.note(r,"DNS_SITE_COVERAGE","Static DNS links do not verify prober reachability, monitored availability, answer selection or service recovery. Test these separately.");
+        }
     }
 }
 

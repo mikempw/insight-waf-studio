@@ -174,18 +174,32 @@ export async function dnsChecks(){
     const tx=await verify(populated,text);
     assert.ok(['PASS','REVIEW'].includes(tx.status));
     assert.equal(tx.rollback_gate.verified,tx.status==='PASS');
-    assert.equal(tx.status,marker.status);
     assert.equal(tx.baseline_objects,marker.baseline_objects+3);
-    assert.deepEqual(names(tx),names(marker));
     const edges=dependencies(tx);
     assert.deepEqual(edges,dependencies(marker));
+    // A complete inverse for an isolated pair cannot qualify that same
+    // pair once unrelated GTM inventory is present.
+    const isolated=part==='pairs'&&([69,70,71].includes(index)||
+     (modules==='asm,ltm'&&[72,74].includes(index)));
+    let isolatedInverse;
+    if(isolated){
+     assert.equal(marker.status,'PASS');
+     assert.equal(marker.rollback_gate.verified,true);
+     assert.deepEqual(names(marker),[]);
+     assert.equal(tx.status,'REVIEW');
+     assert.deepEqual(names(tx),['OPAQUE','ROLLBACK_REQUIRED']);
+     isolatedInverse=await replay(verify,nominal,text,marker,edges);
+    }else{
+     assert.equal(tx.status,marker.status);
+     assert.deepEqual(names(tx),names(marker));
+    }
     const inverse=await replay(verify,populated,text,tx,edges);
     cases.push({part,index,modules,proposalSha256:sha256,
      observation:{evidence:record.evidence,observedAt:record.finished,validationOnly:true,status:'ACCEPTED'},
      offline:{baselineSha256:baseline,scopeObjects:affected},
      synthetic:{nominalSha256:sha(nominal),populatedSha256:sha(populated),edges,
       scopeRemaining:names(tx).includes('DNS_SCOPE'),strict:tx.status,
-      findings:tx.findings.map(f=>[f.code,f.object]),...inverse}});
+      findings:tx.findings.map(f=>[f.code,f.object]),...inverse,...(isolated?{isolatedInverse}:{})}});
    }
   }
  }
@@ -201,6 +215,7 @@ export async function dnsChecks(){
   limits:[
    'Only exact accepted declarations with DNS_SCOPE on the two RC.91 paired profiles are counted. Baselines here are modeled inventories.',
    'Synthetic replay adds nominal GTM, then an unrelated datacenter, pool and Wide IP. No appliance evaluated those inventories.',
+   'Outcome totals and omitted commands cover the populated inventory. Separate isolated inverses apply only to the nominal GTM baseline.',
    'Edges are explicit modeled dependencies of changed objects. Static fallback addresses and external references do not prove service reachability.',
    'A modeled inverse restores the synthetic baseline. Structural-only deletion leaves strict review open. Missing prior provisioning requires an independent recovery mechanism.',
    'Recheck service provisioning and original state before rollback. DNS responses, traffic, failover and committed recovery remain untested by this audit.'

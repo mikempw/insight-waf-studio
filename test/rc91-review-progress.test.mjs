@@ -28,10 +28,10 @@ test('RC.91 replay requires paired evidence for both accepted and refused change
  const report=await reviewAudit();
  assert.deepEqual([report.groups,report.unique,report.observations],[96,8880,17882]);
  assert.deepEqual(report.before,{accepted:2490,refused:2474,warnings:26,total:4990});
- assert.deepEqual(report.after,{accepted:2307,refused:0,warnings:26,total:2333});
- assert.deepEqual(report.definitive,{blocked:4141,passed:2406});
- assert.deepEqual([report.resolved,report.resolvedObservations],[2657,5408]);
- assert.equal(report.resultDigest,'1a43008fe2ebc19b85855fa5106a4cd88e0e378edef0ee70b7c508f79ebdb4df');
- assert.equal(report.changeDigest,'0fc594784b61155cc0b9b421aefe31161156caa5dd5192e5430e3933cdd543e4');
+ assert.deepEqual(report.after,{accepted:2298,refused:0,warnings:26,total:2324});
+ assert.deepEqual(report.definitive,{blocked:4141,passed:2415});
+ assert.deepEqual([report.resolved,report.resolvedObservations],[2666,5426]);
+ assert.equal(report.resultDigest,'0915ac5756bee11777c9e97d51f326b915a37f4dc7d352ff7e582a7adb532697');
+ assert.equal(report.changeDigest,'3da600a5c456071a6e2e64a841e1edbdbd071c8da75bda423e02c3a01bf4fda7');
  assert.deepEqual([report.freshDeviceChecks,report.liveRecoveryVerified,report.deploymentEnabled],[0,false,false]);
 });

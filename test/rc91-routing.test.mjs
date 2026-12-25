@@ -98,10 +98,10 @@ test('routing replay preserves original misses and checks six inverse omissions 
   counts:{ACCEPTED:144,MCPD_REJECTED:76,SYNTAX_REJECTED:22,INPUT_REJECTED:4},
   priorUnknown:210,priorDisagreements:6,priorFalsePass:0
  });
- assert.deepEqual([r.accepted,r.rejected,r.verified,r.negativeControls],[144,102,104,624]);
+ assert.deepEqual([r.accepted,r.rejected,r.verified,r.negativeControls],[144,102,116,696]);
  assert.equal(Object.keys(r.corrections).length,51);
  assert.ok(Object.values(r.corrections).every(n=>n===2));
- assert.deepEqual([r.rehearsals.total,r.rehearsals.structural],[40,40]);
+ assert.deepEqual([r.rehearsals.total,r.rehearsals.structural],[28,28]);
  for(const flag of ['freshDeviceCheck','committedRecovery','trafficVerified','deploymentEnabled'])assert.equal(r[flag],false);
 });
 
@@ -168,7 +168,7 @@ test('synthetic renamed objects retain the expected forecast without inheriting 
    const key=model.strict+'_'+expected;
    counts[key]=(counts[key]??0)+1;
   }
-  assert.deepEqual(counts,{PASS_MODELED_PASS:52,REVIEW_ACCEPTANCE_POSSIBLE:20,FAIL_REJECTION_RISK:51});
+  assert.deepEqual(counts,{PASS_MODELED_PASS:58,REVIEW_ACCEPTANCE_POSSIBLE:14,FAIL_REJECTION_RISK:51});
  }
 });
 
@@ -184,10 +184,22 @@ test('a missing custom strategy in the modeled Common partition blocks a renamed
  }
 });
 
+test('single literal best and all matches retain an inverse when hosts, paths and endpoints change',async()=>{
+ for(const profile of profiles)for(const selector of ['path','host','both'])for(const strategy of ['best','all']){
+  const id=selector+'-'+strategy;
+  const original=rename(builder.routingDraft(id,profile).text);
+  const change=original.replace('198.51.100.96:80','198.51.100.97:8001')
+   .replace('values { /shop }','values { /other }')
+   .replace('shop.example.invalid','invoice.example.invalid');
+  const model=await synthetic(profile,change);
+  assert.equal(model.strict,'PASS',id);
+  assert.equal(model.result.prediction,'MODELED_PASS',id);
+ }
+});
+
 test('synthetic policy combinations outside the advisory grammar stay unknown',async()=>{
  for(const profile of profiles)for(const [id,from,to] of [
-  ['path-best','/shop','/other'],['path-best','http-uri path','http-uri all'],
-  ['path-best','198.51.100.96','198.51.100.97'],
+  ['path-best','http-uri path','http-uri all'],
   ['path-best','/Common/http { }','/Common/http { context all }'],
   ['path-draft','/shop','/store'],['path-standard','starts-with','unrecognized'],
   ['path-standard','forward select','forward request reset'],

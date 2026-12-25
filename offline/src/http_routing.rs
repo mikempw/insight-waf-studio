@@ -3,7 +3,8 @@
 use crate::{asm_recovery, fields, flow, Db, Field, Obj, Tok};
 
 mod methods;
-pub(crate) use methods::method_service;
+mod service;
+pub(crate) use service::{guarded_route, method_service};
 
 fn identifier(name: &str) -> bool {
     name.len() <= 63
@@ -104,7 +105,7 @@ fn conditions(list: &[Tok], single: bool) -> bool {
 }
 
 pub(crate) fn supported(o: &Obj, state: &Db, release: Option<[u32; 4]>) -> bool {
-    if method_service(o, state, release) {
+    if method_service(o, state, release) || service::single_route(o, state, release) {
         return true;
     }
     if o.kind != "ltm policy"
