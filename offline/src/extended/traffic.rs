@@ -644,7 +644,7 @@ impl Scan<'_, '_> {
                 }
             }
         }
-        if cookie && !http {
+        if cookie && !http && !(paired && crate::checks::fast_cookie(o)) {
             self.emit(
                 i,
                 "persist",

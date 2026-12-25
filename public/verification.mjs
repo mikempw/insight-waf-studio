@@ -91,13 +91,17 @@ export function verification({$,work,api,secured,host,download}){
     h.textContent=title;p.textContent=value;row.append(h,p);$('vItems').append(row);
   }
   const state=()=>work.state();
+  function httpChoice(){
+    const kind=$('vHttpService')?.value;
+    return kind==='original'?$('vHttpCase')?.value:kind;
+  }
   // Keep lossless policy bytes outside the exported report. A workspace
   // operation may replace a document or edit its raw text during a check.
   function captureInputs(){
     const {doc,original}=planView?{}:state();
     const merge=merging();
     return {merge,plan:planView,baseline:base,profile:labProfile,proposal:merge?$('vMerge').value:commands.value,
-      httpChoice:!merge&&editSession?.http?$('vHttpCase')?.value:null,
+      httpChoice:!merge&&editSession?.http?httpChoice():null,
       doc,original,draftRaw:doc?.raw,originalRaw:original?.raw};
   }
   function sameInputs(saved){
@@ -673,10 +677,10 @@ export function verification({$,work,api,secured,host,download}){
       finally{lock(false)}
       return;
     }
-    if(editSession?.http&&editSession.http!==$('vHttpCase')?.value){
+    if(editSession?.http&&editSession.http!==httpChoice()){
       invalidate();pane('vConfig');mark('vState','Check rollback','review');
-      text('vInputError','The selected rollback differs from the editor. Replay the HTTP example or reselect the loaded rollback.');
-      $('vHttpBuilder').open=true;$('vHttpCase')?.focus();return;
+      text('vInputError','The selected HTTP example differs from the editor. Replay the example or reselect the loaded listener and rollback.');
+      $('vHttpBuilder').open=true;$('vHttpService')?.focus();return;
     }
     if(partialLtm&&firewallCommands(commands.value)){
       invalidate();pane('vConfig');mark('vState','Full baseline needed','bad');
@@ -808,12 +812,12 @@ export function verification({$,work,api,secured,host,download}){
       let supplied,httpPanel;
       const http=synthetic&&editSession.http;
       if(http){
-        const {boundHttp,httpReview,httpRequest}=await import('./rc91-http-builder.mjs');
+        const {boundHttp,httpReview,httpFlowRequest}=await import('./rc91-http-builder.mjs');
         const check=await boundHttp(tx,originalBase,proposal,undo);
-        supplied=check.verified;
+        supplied=check.id===http&&check.verified;
         if(check.id===http){
           // Keep this diagnostic out of the strict verdict and saved report.
-          const trace=await inspect(8,originalBase,proposal,'17.5.1.6\n'+undo,JSON.stringify(httpRequest)).catch(()=>null);
+          const trace=await inspect(8,originalBase,proposal,'17.5.1.6\n'+undo,JSON.stringify(httpFlowRequest(http))).catch(()=>null);
           httpPanel={panel:httpReview(tx,trace,check)};
         }
       }else if(undo){

@@ -17,6 +17,7 @@ const observe='Observe fixed synthetic verify-merge outcomes on a standalone bas
 const scopes=[
  ['namespace-rc91','namespace_rc91','Read fixed AFM namespace availability and discard ACL controls.','namespace91'],
  ['restore-rc91','restore_rc91','Validate and discard fixed staged LTM inverse controls under paired inventory guards.','restore91'],
+ ['affinity-rc91','affinity_rc91','Validate and discard fixed source persistence and FastHTTP trials on both VEs.','affinity91'],
  ['auto-rc91','auto_rc91','Validate and discard fixed automatic VLAN tag comparisons on both VEs.','auto91'],
  ['http-rc91','http_rc91','Validate and discard fixed HTTP service controls under paired inventory guards.','http91'],
  ['edit-rc91','edit_rc91','Validate and discard fixed edits to staged LTM objects under paired inventory guards.','edit91'],
@@ -25,7 +26,7 @@ const scopes=[
  ['protocol-rc91','protocol_rc91','Validate and discard fixed listener profile checks on both original VEs.','protocol91'],
  ['transient-rc91','transient_rc91','Validate and discard fixed transient dependency controls on both original VEs.','transient91'],
  ['ltm-rc91','ltm_rc91','Validate and discard 29 fixed LTM changes and their combined cleanup on both original VEs.','ltm91'],
- ...['pairs','controls','stacks','routes','waf','guards','firewall','persistence','derived','snat','translations','novel','holdout','repairs','sites','queries','access','accessfix','accessprobe','aclmerge','filter','weights','tiers','selection','explicit','listeners','contexts','links','constraints','transport','remedies','state','triples',...coverageParts].map(part=>['full-rc88-'+part,'full_rc88_'+part,
+ ...['pairs','controls','stacks','routes','waf','guards','firewall','persistence','derived','snat','translations','novel','holdout','repairs','sites','queries','access','accessfix','accessprobe','affinity','aclmerge','filter','weights','tiers','selection','explicit','listeners','contexts','links','constraints','transport','remedies','state','triples',...coverageParts].map(part=>['full-rc88-'+part,'full_rc88_'+part,
     'RC.91 fixed mixed-module '+part+' on both VEs using verify-merge only.','full88',part]),
  ['full-rc88-followup','full_rc88_followup','Validate a second fixed prefix and 28 additional reference controls on both VEs.','full88','followup'],
  ['full-rc88-variants','full_rc88_variants','Validate 100 fixed renamed declarations on both VE profiles without applying them.','full88','variants'],
@@ -186,6 +187,11 @@ async function probe(){
    if(process.argv.length!==10||account!=='root')throw Error();
    const {restoreTrial}=await import('./rc91-protocol-trial.mjs');
    return restoreTrial(host,pins,process.argv.slice(6,9),process.argv[9],args);
+ }
+ if(operation==='affinity91'){
+   if(process.argv.length!==10||account!=='root')throw Error();
+   const {affinityTrial}=await import('./rc91-protocol-trial.mjs');
+   return affinityTrial(host,pins,process.argv.slice(6,9),process.argv[9],args);
  }
  if(operation==='auto91'){
    if(process.argv.length!==10||account!=='root')throw Error();

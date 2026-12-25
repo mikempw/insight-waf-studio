@@ -2,6 +2,10 @@
 
 ## Current paired validation
 
+Use the six `-affinity` files. The [source persistence and FastHTTP report](RC91-AFFINITY.md) covers 40 TMSH batches and 38 file imports per VE. The corrected engines match all 156 observed outcomes on replay. Both VEs rejected one-sided FastHTTP attachments and accepted FastHTTP with a cookie primary. The UI separates 96 older replies from the new validation-only runs. No traffic or committed rollback was tested in these runs. Both incident holds remain active.
+
+## Earlier HTTP replay
+
 Use the six `-http` files. The [HTTP service replay](RC91-HTTP.md) covers 68 transactions per VE. Each accepted 39 and rejected 29. The updated forecast matches all 136 outcomes on replay. The editor compares modeled origins with 48 earlier replies and blocks all eight supplied rollback omissions. No new traffic, committed restoration or deployment was verified. Both recovery incidents remain open.
 
 ## Earlier access policy checks

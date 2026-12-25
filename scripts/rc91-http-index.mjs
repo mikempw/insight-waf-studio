@@ -1,5 +1,6 @@
 // Bind the two historical command arrays to *specific* discarded RC.91
 // transcripts. Neither receipt retains the original running configuration.
+import {pairedRows} from './rc91-paired-rows.mjs';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {readFileSync,writeFileSync} from 'node:fs';
@@ -51,17 +52,6 @@ function historical(source,vectors,{version,build,profiles}){
   combinedSha256:transcript(combined),undoSha256:transcript(dualUndo),runs};
 }
 
-function observation([label,status,detail],id){
- assert.equal(label,id);
- switch(status){
-  case 'ACCEPTED':assert.equal(detail,null);return ['A',null,null];
-  case 'MCPD_REJECTED':assert.match(detail,/^01[0-9a-f]{6}:3$/);return ['R',detail,null];
-  case 'UNCLASSIFIED':return ['?',null,detail];
-  case 'INCONCLUSIVE':assert.equal(detail,null);return ['?',null,null];
-  default:throw Error('Unrecognized HTTP validation outcome');
- }
-}
-
 export function httpIndex(source,prior=read('test/rc29-traffic.json')){
  const receipt=checkHttpReceipt(pinned(source,receiptDigest));
  const {version,build,profiles,started,finished,vectorDigest,evidence,reports}=receipt;
@@ -69,19 +59,7 @@ export function httpIndex(source,prior=read('test/rc29-traffic.json')){
  assert.equal(sha(JSON.stringify(vectors)),vectorDigest);
  assert.equal(new Set(vectors.map(v=>v.id)).size,vectors.length);
  const history=historical(prior,vectors,receipt);
- const rows={};
- for(const [i,{id,commands}] of vectors.entries()){
-  const key=transcript(commands);
-  assert.ok(!Object.hasOwn(rows,key));
-  const pair=reports.map(report=>observation(report[i],id));
-  // The omit-virtual control has two rejections with different codes.
-  // Preserve each code without assigning either one to the other VE.
-  const bucket=pair[0][0]===pair[1][0]?pair[0][0]:'?';
-  const code=pair[0][1]===pair[1][1]?pair[0][1]:null;
-  const detail=pair[0][2]===pair[1][2]?pair[0][2]:null;
-  const phase=commands.some(line=>line.startsWith('delete '))?'TRANSIENT':'FORWARD';
-  rows[key]=[id,commands.length,bucket,code,pair,null,phase,id.toUpperCase(),detail];
- }
+ const rows=pairedRows(vectors,reports);
  const index={schema:1,purpose:'paired-http-reference',version,build,profiles,started,finished,
   recordedAt:new Date(finished).toISOString(),vectorDigest,evidence,receiptDigest,
   validationOnly:true,unchanged:true,status:'HOLD',nativeVerified:false,eligible:false,

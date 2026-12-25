@@ -50,6 +50,10 @@ impl Results {
                     finding["f5_reference"] = json!({"message_id":"0107176c","source":"17.5.1.6 VE"});
                     finding["remediation"] = json!("Reuse the existing node for another pool or supply a distinct address in this route domain.");
                 }
+                "FASTHTTP_SOURCE_PERSISTENCE" => {
+                    finding["f5_reference"] = json!({"message_id":"01070650","source":"17.5.1.6 VE FastHTTP and source-address example"});
+                    finding["remediation"] = json!("To keep source-address persistence use TCP and HTTP profiles. To keep FastHTTP remove persistence if the service allows it. Recheck the entire change and its rollback.");
+                }
                 "HTTPS_MONITOR_BATCH_RECOVERY" => {
                     finding["f5_reference"] = json!({"message_id":"01020036","source":"17.5.1.6 VE"});
                     finding["remediation"] = json!("Supply deletion as a separate rollback. Reuse an existing monitor only if its health settings match the service.");
@@ -160,6 +164,55 @@ fn duplicate_cookie(o: &Obj, entries: &[Tok]) -> bool {
     let profiles = o.fields.get("profiles").and_then(Field::list).unwrap_or_default();
     ["/Common/tcp", "/Common/http"].iter().all(|name|
         pairs(profiles).any(|(p,opts)| p.word == *name && opts == Some(&[])))
+}
+
+// Paired controls on 17.5.1.6 used one explicit FastHTTP context and one
+// default cookie. FastHTTP cannot substitute for HTTP in other checks.
+pub(crate) fn fast_cookie(o: &Obj) -> bool {
+    let entry = |key: &str, profile: &str, option: &str, value: &str| {
+        matches!(o.fields.get(key).and_then(Field::list), Some([name, settings])
+            if name.word == profile && matches!(settings.group.as_deref(),
+                Some([k, v]) if k.word == option && v.word == value))
+    };
+    val(o, "ip-protocol") == Some("tcp")
+        && entry("profiles", "/Common/fasthttp", "context", "all")
+        && entry("persist", "/Common/cookie", "default", "yes")
+}
+
+fn fast_http(o: &Obj) -> Option<(&'static str, &'static str)> {
+    let profiles = o.fields.get("profiles")?.list()?;
+    let persist = o.fields.get("persist").and_then(Field::list).unwrap_or_default();
+    let proto = val(o, "ip-protocol")?;
+    let fallback = val(o, "fallback-persistence");
+    let single = pairs(profiles).count() == 1;
+    let all = pairs(profiles).all(|(_, opts)| {
+        matches!(opts, Some([k, v]) if k.word == "context" && v.word == "all")
+    });
+    if proto == "tcp" && (single || pairs(profiles).count() == 2) && pairs(profiles).all(|(p, opts)| {
+        p.word == "/Common/fasthttp" &&
+        matches!(opts, Some([k,v]) if k.word == "context" && matches!(v.word, "clientside" | "serverside"))
+    }) {
+        return Some(("FASTHTTP_CONTEXT",
+            "Use context all for the FastHTTP profile. The one-sided and split declarations were rejected (01070288)."));
+    }
+    if fallback == Some("/Common/source_addr") && fast_cookie(o) {
+        return Some(("FASTHTTP_FALLBACK",
+            "Remove the source-address fallback from FastHTTP with cookie persistence (01070397), or use TCP and HTTP to keep that fallback."));
+    }
+    if !all || !persist.is_empty() || fallback.is_some() {
+        return None;
+    }
+    if single && proto == "udp" {
+        return Some(("FASTHTTP_PROTOCOL",
+            "FastHTTP on a UDP virtual server failed validation (01070096). Use TCP for FastHTTP or a UDP profile for UDP."));
+    }
+    if pairs(profiles).count() == 2 && pairs(profiles).any(|(p,_)| {
+        matches!((proto, p.word), ("tcp", "/Common/tcp" | "/Common/http") | ("udp", "/Common/udp"))
+    }) {
+        return Some(("FASTHTTP_CONFLICT",
+            "FastHTTP conflicts with the additional protocol profile (01070734). Use FastHTTP alone on TCP, or remove FastHTTP and select compatible profiles."));
+    }
+    None
 }
 
 pub(crate) fn stock(kind: &str, name: &str) -> bool {
@@ -966,14 +1019,27 @@ pub(crate) fn check_with_attachments(
                             }
                         ("persist", "ltm persistence", "/Common/ssl") => true,
                         ("profiles", "ltm profile", "/Common/fasthttp") => {
+                            // A same-path TCP/HTTP or access profile would otherwise
+                            // bypass the limited stock FastHTTP observation entirely.
+                            if state.contains_key(&refkey) && (active || changed.contains(&refkey)) {
+                                r.issue(k, f.source, line, "FASTHTTP_IDENTITY",
+                                    "Another profile uses the stock FastHTTP path. Give the custom profile a distinct name and recheck the attachment.", false);
+                            }
                             let persist = o.fields.get("persist").and_then(Field::list).unwrap_or_default();
                             let source_addr = pairs(persist).any(|(t, _)| t.word == "/Common/source_addr");
                             if source_addr {
-                                issue!(f, "FASTHTTP_SOURCE_PERSISTENCE", "TMOS 17.5.1.6 rejected FastHTTP with source-address persistence (01070650). Use TCP and HTTP to keep persistence, or remove persistence if appropriate.", true)
+                                issue!(f, "FASTHTTP_SOURCE_PERSISTENCE", "TMOS 17.5.1.6 rejected FastHTTP with source-address persistence (01070650). Use TCP and HTTP to keep persistence, or remove persistence if appropriate.", true);
+                                true
+                            } else if let Some((code, message)) = fast_http(o) {
+                                issue!(f, code, message, true);
+                                // A recognized incompatible attachment is not missing.
+                                true
+                            } else {
+                                val(o, "ip-protocol") == Some("tcp")
+                                    && pairs(o.fields.get("profiles").and_then(Field::list).unwrap_or_default()).count() == 1
+                                    && (persist.is_empty() || fast_cookie(o))
+                                    && !o.fields.contains_key("fallback-persistence")
                             }
-                            o.fields.get("ip-protocol").and_then(Field::val) == Some("tcp")
-                                && pairs(o.fields.get("profiles").and_then(Field::list).unwrap_or_default()).count() == 1
-                                && (persist.is_empty() || source_addr) && !o.fields.contains_key("fallback-persistence")
                         }
                         ("persist", "ltm persistence", "/Common/dest_addr" | "/Common/hash" | "/Common/universal")
                         | ("profiles", "ltm profile", "/Common/analytics") => {

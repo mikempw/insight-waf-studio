@@ -2,6 +2,7 @@
 // individual command sequences independently, without committing any of them.
 import {labBase} from './rc91-tmsh.mjs';
 import {dual,dualUndo,httpVectors} from './rc91-http-vectors.mjs';
+import {affinityDraft,affinityLookup,affinityTrace,affinityHistory,affinityComparisons} from './rc91-affinity-builder.mjs';
 
 const binding='146e074fa8213b57d80887d82aa1936c286a213cd5e24c5b71c53f9c80401499';
 const el=(tag,text='')=>Object.assign(document.createElement(tag),{textContent:text});
@@ -12,11 +13,12 @@ const drafts=new Map(vectors.filter(row=>row.id==='combined'||row.id.startsWith(
  const omitted=dualUndo.find(command=>!inverse.includes(command));
  return [id,Object.freeze({id,baseline:labBase,proposal,undo:inverse.join('\n'),omitted})];
 }));
-export function httpDraft(id){
- return drafts.get(id)??null;
-}
+export function httpDraft(id){return drafts.get(id)??affinityDraft(id)}
 export const httpRequest=Object.freeze({source:'198.18.77.4',destination:'198.18.77.3',port:80,protocol:'tcp',
  vlan:'/Common/qa_client',down:Object.freeze(['/Common/qa_backend_a:8443'])});
+export function httpFlowRequest(id){
+ return affinityDraft(id)?{...httpRequest,down:[]}:httpRequest;
+}
 
 async function hash(text){
  const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(text));
@@ -26,6 +28,7 @@ async function lookup(draft,hashes){
  // Bind the Studio exercise to a stable synthetic inventory. The running
  // configuration from the historical traffic run was not retained.
  if(hashes.baseline!=='bf804123fb98c644800f904fc8fd40f9c136a96704d60bad57832e0aeee8ac2f')return null;
+ if(draft.affinity)return affinityLookup(draft,hashes);
  const {default:data}=await import('./rc91-http-data.mjs');
  // Check the same immutable bytes we consume, including the archive counters.
  const encoded=JSON.stringify(data);
@@ -54,7 +57,8 @@ async function lookup(draft,hashes){
 
 export async function boundHttp(tx,base,text,undo){
  const none={id:null,verified:false,record:null};
- const draft=[...drafts.values()].find(d=>base===d.baseline&&text===d.proposal&&undo===d.undo);
+ const draft=[...drafts.values(),affinityDraft('source'),affinityDraft('fast')]
+  .find(d=>d&&base===d.baseline&&text===d.proposal&&undo===d.undo);
  const report=tx?.change_report,manual=tx?.manual_rollback;
  if(!draft||tx?.mode!=='transaction'||tx.strict!==true||tx.native_verified!==false||tx.applied!==false||
    tx.cancelled!==false||tx.target_version!=='17.5.1.6'||tx.forward_status!=='PASS'||
@@ -63,7 +67,7 @@ export async function boundHttp(tx,base,text,undo){
  for(const [key,value] of Object.entries({baseline:base,proposal:text,rollback:undo}))
   if(hashes?.[key]!==await hash(value))return none;
  const gate=g=>g.required===true&&g.verified===true&&g.status==='VERIFIED';
- const verified=draft.id==='combined'&&tx.status==='PASS'&&report.status==='PASS'&&
+ const verified=!draft.omitted&&tx.status==='PASS'&&report.status==='PASS'&&
   gate(tx.rollback_gate)&&gate(report.rollback.gate)&&report.coverage_gaps===0&&
   tx.finding_count===0&&tx.findings?.length===0&&report.rollback.manual==='PASS'&&report.rollback.residual_count===0&&
   manual?.status==='PASS'&&manual.matches_baseline===true&&manual.residual_objects?.length===0&&
@@ -104,11 +108,12 @@ function lab(record,id){
   return section;
  }
  const {profiles,first,second,prefixes}=record;
- const combined=id==='combined'?'Setup + undo':'Setup + incomplete undo';
+ const omitted=httpDraft(id).omitted;
+ const combined=omitted?'Setup + incomplete undo':'Setup + undo';
  section.append(el('p','TMOS '+record.version+' build '+record.build+' · '+record.date+' UTC. Each VE checked and discarded separate TMSH transactions.'),
   table('Recorded VE results',['Transaction',...profiles.map(label)],[
    ['Setup only',...first[4].map(result)],[combined,...second[4].map(result)]]));
- if(id!=='combined'&&second[2]==='A')section.append(el('p','Both VEs accepted a transaction that leaves changes behind. The incomplete undo remains blocked.'));
+ if(omitted&&second[2]==='A')section.append(el('p','Both VEs accepted a transaction that leaves changes behind. The incomplete undo remains blocked.'));
  if(second[4].every(([bucket])=>bucket==='R')){
   const warning=el('p','Both VEs rejected setup and undo together. Keep rollback separate. Check it against the actual post-change configuration before use.');
   warning.dataset.mark='bad';
@@ -116,6 +121,7 @@ function lab(record,id){
   if(second[4][0][1]!==second[4][1][1])section.append(el('p','The rejection codes differ between profiles. Review both diagnostics.'));
  }
  section.append(el('p','The combined check includes the setup and selected undo in one transaction. Neither check committed a change, restored a running device or sent a request.'));
+ if(!prefixes)return section;
  const more=el('details');
  more.append(el('summary','What if setup stops early?'),
   el('p','Recorded checks of shorter batches. Each cleanup used the matching deletes for that prefix, independently of your selected undo.'));
@@ -143,8 +149,9 @@ function replies(history,modeled){
  return section;
 }
 
-function candidates(tx,trace){
+function candidates(tx,trace,row){
  const flow=trace?.flow,path=flow?.after,r=path?.resilience,q=flow?.request;
+ const expected=httpFlowRequest(row.id);
  if(!q||trace.mode!=='transaction'||trace.strict!==true||trace.native_verified!==false||
    trace.applied!==false||trace.cancelled!==false||trace.target_version!==tx.target_version||
    trace.forward_status!=='PASS'||trace.rollback_gate?.source!=='supplied'||
@@ -152,30 +159,37 @@ function candidates(tx,trace){
    !['baseline','proposal','rollback'].every(k=>trace.change_report?.sha256?.[k]===tx.change_report.sha256[k])||
    q.source!==httpRequest.source||q.destination!==httpRequest.destination||q.port!==httpRequest.port||
    q.vlan!==httpRequest.vlan||q.protocol!=='tcp'||q.route_domain!==0||q.hostname!==''||q.path!==''||
-   q.query_supplied!==false||q.source_port!=null||JSON.stringify(q.down)!==JSON.stringify(httpRequest.down)||
+   q.query_supplied!==false||q.source_port!=null||JSON.stringify(q.down)!==JSON.stringify(expected.down)||
    flow.before?.outcome!=='NO_MATCH'||path?.outcome!=='POOL'||path.virtual!=='/Common/qa_vip'||
    path.pool!=='/Common/qa_origin'||path.unresolved_count!==0||
    r?.status!=='MODELED'||r.pool!==path.pool||r.native_verified!==false||r.traffic_verified!==false||
-   r.eligible_before!==2||r.eligible_after!==1||!Array.isArray(r.members)||r.members.length!==2)return null;
+   r.eligible_before!==2||r.eligible_after!==(row.affinity?2:1)||!Array.isArray(r.members)||r.members.length!==2)return null;
  const members=['a','b'].map(s=>r.members.find(m=>m?.member==='/Common/qa_backend_'+s+':8443'));
  return members.every((m,i)=>m?.address==='198.18.78.'+(4+i)&&m.port===8443&&m.route?.status==='MATCH'&&
-  m.eligible_before===true&&m.eligible_after===(i===1)&&m.failed===(i===0))?members:null;
+  m.eligible_before===true&&m.eligible_after===(row.affinity||i===1)&&m.failed===(!row.affinity&&i===0))?members:null;
 }
 export function httpReview(tx,trace,check){
  const root=el('div'),summary=el('section'),path=el('section');
  root.id='vHttpReview';
  summary.id='vHttpRollback';
  path.id='vHttpTrace';
- const row=drafts.get(check.id);
+ const row=httpDraft(check.id);
  summary.append(el('strong',check.verified?'All eight deletes restored the model':'Supplied rollback blocked'));
  if(row.omitted){
   summary.append(el('p','Missing command · '+row.omitted),
    el('p','Modeled objects left after rollback · '+(tx.manual_rollback?.residual_objects?.join(', ')||'Unknown')),
    el('p','Choose Complete rollback in the HTTP example and replay to compare.'));
  }
+ const members=candidates(tx,trace,row);
+ if(row.affinity){
+  const modeled=affinityTrace(path,row.id,trace?.flow?.after,members);
+  root.append(summary,path,lab(check.record,row.id));
+  if(check.record?.repairs?.length)root.append(affinityComparisons(check.record,row.id,table));
+  if(check.record?.history)root.append(affinityHistory(row.id,check.record.history,table,modeled));
+  return root;
+ }
  path.append(el('strong','Offline trace · Synthetic client and outage'),
   el('p','198.18.77.4 → 198.18.77.3:80 · TCP on /Common/qa_client'));
- const members=candidates(tx,trace);
  if(members){
   const eligible=ok=>ok?'Eligible':'Excluded';
   path.append(el('p','Before setup · No matching listener. After setup · qa_vip → qa_origin.'),
@@ -193,6 +207,12 @@ export function httpReview(tx,trace,check){
 }
 
 export function mountHttpBuilder(root,{pending,apply}){
+ const serviceLabel=el('label','Listener'),service=el('select');
+ service.id='vHttpService';
+ service.add(new Option('HTTP · Backend outage','original'));
+ service.add(new Option('HTTP · Source address persistence','source'));
+ service.add(new Option('FastHTTP · No persistence','fast'));
+ serviceLabel.append(service);
  const label=el('label','Supplied rollback'),select=el('select'),guide=el('p'),preview=el('details');
  select.id='vHttpCase';
  for(const [id,row] of drafts){
@@ -206,21 +226,27 @@ export function mountHttpBuilder(root,{pending,apply}){
  preview.append(el('summary','Preview setup and rollback'),el('strong','Set up the service'),batch,el('strong','Undo the setup'),undo);
  button.type='button';button.id='vHttpGenerate';
  error.setAttribute('role','alert');
- root.replaceChildren(el('p','Start with a synthetic configuration, add a two-member HTTP pool and simulate an outage of origin A. Compare the trace with earlier HTTP replies and separate VE command checks.'),
+ root.replaceChildren(el('p','Choose a listener for a two-member pool. Compare the synthetic trace, earlier HTTP replies and separate VE command checks.'),
   el('p','Lab addresses and interface assignments only. No device will be contacted.'),
-  label,guide,preview,button,error);
+  serviceLabel,label,guide,preview,button,error);
+ const choice=()=>service.value==='original'?drafts.get(select.value):affinityDraft(service.value);
  function render(){
-  const row=drafts.get(select.value);
+  const row=choice();
+  select.disabled=!!row.affinity;
+  batch.textContent=row.proposal;
   undo.textContent=row.undo;
-  guide.textContent=row.omitted?'Deliberately leave out one delete. Check whether the entire configuration returns to its starting state.':
-   'Check all eight deletes and compare the modeled candidates with recorded replies.';
+  guide.textContent=row.id==='source'?'Check all eight deletes and inspect the source address persistence profile. Compare earlier runs with two and four clients.':
+   row.id==='fast'?'Check all eight deletes and inspect the FastHTTP profile. Compare earlier replies without persistence.':
+   row.omitted?'Deliberately leave out one delete. Check whether the entire configuration returns to its starting state.':
+   'Simulate an outage of origin A. Check all eight deletes and compare the modeled candidates with recorded replies.';
   error.textContent='';
  }
+ service.onchange=()=>{pending();select.value='combined';render()};
  select.onchange=()=>{pending();render()};
  button.onclick=async()=>{
   if(button.disabled)return;
   button.disabled=true;
-  try{await apply(drafts.get(select.value))}
+  try{await apply(choice())}
   catch{error.textContent='Unable to check the HTTP example. Review the inputs and retry.'}
   finally{button.disabled=false}
  };

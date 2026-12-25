@@ -17,7 +17,7 @@ const digest=s=>createHash('sha256').update(s).digest('hex');
 const hash=v=>digest(JSON.stringify(v));
 export const profiles=['asm,ltm','apm,ltm'];
 export const parts=[0,1,2,3,4,5,6,'pairs','controls','stacks','constraints','variants','followup','transport'];
-export const supportedParts=[...parts,'remedies','state','triples','links','contexts','listeners','explicit','selection','tiers','weights','routes','waf','guards','firewall','persistence','derived','snat','translations','novel','holdout','repairs','sites','queries','access','accessfix','accessprobe','aclmerge','filter',...coverageParts];
+export const supportedParts=[...parts,'remedies','state','triples','links','contexts','listeners','explicit','selection','tiers','weights','routes','waf','guards','firewall','persistence','derived','snat','translations','novel','holdout','repairs','sites','queries','access','accessfix','accessprobe','affinity','aclmerge','filter',...coverageParts];
 const load=name=>JSON.parse(readFileSync(name,'utf8'));
 function worker(name){
  const source=readFileSync('public/'+name,'utf8').replaceAll('\r\n','\n');
@@ -87,8 +87,8 @@ export async function predict(partsToRun,native=false){
 // Existing forecasts were frozen before the linked rollback fix. Match
 // both engine identities independently and compare every original result.
 export function verifyTriplePlan(current,saved){
- assert.equal(current.strict,'00f8d80f958b6af0a27dd4c2bb0151c691b0818c751b6b2aac7ff572bcf5268f');
- assert.equal(current.worker,'d4f03fae2e8462507db792008559afae5d49c5297d32d20f7ea85ccaf5c23957');
+ assert.equal(current.strict,'a340759eeaa350bc69bc3f4c39d3748726280a3d6b099cb7a3347be2b7c79493');
+ assert.equal(current.worker,'46a91713b1a045c442bc57bd2cfc1710b367614364a624e75f72bf5fbd303d13');
  assert.equal(saved.strict,'762f1569fa857ef60e1b7921b29b8113a7a4cdf68434df9fffdb058ca522a8e7');
  assert.equal(saved.worker,'cda229a77e3a646bea13654a1b275359ccce5d355dff5ba22974b6c0a4c7e63f');
  assert.deepEqual({...current,strict:saved.strict,worker:saved.worker},saved);

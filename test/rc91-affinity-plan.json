@@ -1,0 +1,385 @@
+{
+  "worker": "00f8d80f958b6af0a27dd4c2bb0151c691b0818c751b6b2aac7ff572bcf5268f",
+  "baseline": "bf804123fb98c644800f904fc8fd40f9c136a96704d60bad57832e0aeee8ac2f",
+  "fixture": "26d0112916f4ccfd884154b843359b646caa6d722ef67c5c9c6744478a88d3ce",
+  "rows": [
+    {
+      "id": "source",
+      "proposal": "32d1a5f6de6c5dcb7eb1c5f5beb2e34ece7010811e25c873e70b13db7df99c37",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE"
+    },
+    {
+      "id": "source-combined",
+      "proposal": "b6ec0f1218b27b348bf950ad5f2048eeae475f5b6bb12721c1683808b38aaec7",
+      "status": "REVIEW",
+      "findings": [
+        "VLAN_BATCH_RECOVERY",
+        "VLAN_BATCH_RECOVERY"
+      ],
+      "prediction": "REJECTION_RISK",
+      "inverse": {
+        "verified": true,
+        "status": "PASS"
+      }
+    },
+    {
+      "id": "fast",
+      "proposal": "068b51f584b804fd29e410b704ae0589ca2f93845f60843d9b1c1fd0bf9871ab",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE"
+    },
+    {
+      "id": "fast-combined",
+      "proposal": "f0eb32b097d862e4e7f8b1bbae89c219871bbd927016ff2c87f4764ad7e32256",
+      "status": "REVIEW",
+      "findings": [
+        "VLAN_BATCH_RECOVERY",
+        "VLAN_BATCH_RECOVERY"
+      ],
+      "prediction": "REJECTION_RISK",
+      "inverse": {
+        "verified": true,
+        "status": "PASS"
+      }
+    },
+    {
+      "id": "normal-source-no",
+      "proposal": "70c0982e35ce28b7feedcbf67b48004f6675e0bf1a11d848aac6156700b9ba3c",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE"
+    },
+    {
+      "id": "normal-cookie",
+      "proposal": "d35ef8695b350323394a4af2acead1b4bd5a4c6a56bb5d70769c17184996f9df",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE"
+    },
+    {
+      "id": "normal-cookie-source",
+      "proposal": "058fc4dc0c701609d37b19310d22dea0cdb9e7603a0b2c8cddc057d7b219fddb",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE"
+    },
+    {
+      "id": "normal-same",
+      "proposal": "a0ad7940e74964959fa6ac7883904bd64944ad193d8e1b09d331a812baa6751a",
+      "status": "REVIEW",
+      "findings": [
+        "PERSIST_FALLBACK",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "UNKNOWN"
+    },
+    {
+      "id": "normal-fallback",
+      "proposal": "cea6a96fd1ddb44524b94edcb60f0502345f38586b08e431ff5c37d7a8f493c9",
+      "status": "FAIL",
+      "findings": [
+        "PERSIST_PRIMARY_REQUIRED",
+        "TRANSACTION"
+      ],
+      "prediction": "UNKNOWN"
+    },
+    {
+      "id": "normal-reverse",
+      "proposal": "d7da1afdabc47dc94809eae00f3ddd611e4112b36ffe18511b098de680d376e3",
+      "status": "FAIL",
+      "findings": [
+        "PERSIST_COOKIE_FALLBACK",
+        "TRANSACTION"
+      ],
+      "prediction": "UNKNOWN"
+    },
+    {
+      "id": "normal-absent",
+      "proposal": "fdee516bac7a36e24562a5c8c9ab262c4c951c5f02a03009d048dbfc8c6d9fed",
+      "status": "REVIEW",
+      "findings": [
+        "UNRESOLVED",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "UNKNOWN"
+    },
+    {
+      "id": "normal-two",
+      "proposal": "822dca5bbae429f2892a3a22caaf7b3b1d8c1377cd53c7ee4409206c8ad793b9",
+      "status": "FAIL",
+      "findings": [
+        "PERSIST_DEFAULT",
+        "TRANSACTION"
+      ],
+      "prediction": "UNKNOWN"
+    },
+    {
+      "id": "fast-source",
+      "proposal": "20128235702e6e4b304e1288cd488f7d4f27e1754a2d6c365b3fed5ed5c67234",
+      "status": "FAIL",
+      "findings": [
+        "FASTHTTP_SOURCE_PERSISTENCE",
+        "TRANSACTION"
+      ],
+      "prediction": "UNKNOWN"
+    },
+    {
+      "id": "fast-source-no",
+      "proposal": "470f29f7d715cd09adc0dabcd1d856d1bc7ae77e67e6b8617e82d7613b37ce39",
+      "status": "FAIL",
+      "findings": [
+        "FASTHTTP_SOURCE_PERSISTENCE",
+        "TRANSACTION"
+      ],
+      "prediction": "UNKNOWN"
+    },
+    {
+      "id": "fast-cookie",
+      "proposal": "fe87442f8035f45d63a3259291bbc1018c496299966b0fc65cc24c1a7d3a80d7",
+      "status": "REVIEW",
+      "findings": [
+        "UNRESOLVED",
+        "COOKIE_HTTP",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "UNKNOWN"
+    },
+    {
+      "id": "fast-cookie-source",
+      "proposal": "357315d19b8009c3d04ab3b12cbde219d1999ee5f56cfa3e768f753b9b7f0856",
+      "status": "REVIEW",
+      "findings": [
+        "UNRESOLVED",
+        "COOKIE_HTTP",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "UNKNOWN"
+    },
+    {
+      "id": "fast-same",
+      "proposal": "3e88e82cca1942e6c9b44e2954cd0ae7feb1a049db40bbe5ce586b39842133b2",
+      "status": "FAIL",
+      "findings": [
+        "FASTHTTP_SOURCE_PERSISTENCE",
+        "TRANSACTION"
+      ],
+      "prediction": "UNKNOWN"
+    },
+    {
+      "id": "fast-fallback",
+      "proposal": "0be5f7e521dd0710ce853b771d57204ffe868a97a27fff07e899ae6e0a7f9cb8",
+      "status": "FAIL",
+      "findings": [
+        "PERSIST_PRIMARY_REQUIRED",
+        "TRANSACTION"
+      ],
+      "prediction": "UNKNOWN"
+    },
+    {
+      "id": "fast-reverse",
+      "proposal": "22503f54a92e84631b1c39669468b504c38b72053017cee24b678763e843b55e",
+      "status": "FAIL",
+      "findings": [
+        "PERSIST_COOKIE_FALLBACK",
+        "TRANSACTION"
+      ],
+      "prediction": "UNKNOWN"
+    },
+    {
+      "id": "fast-absent",
+      "proposal": "cdfa07d6ecd0a26c173b4a94bbd387b9a08ad2b9cb22d306ab695b2ad46bf751",
+      "status": "REVIEW",
+      "findings": [
+        "UNRESOLVED",
+        "UNRESOLVED",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "UNKNOWN"
+    },
+    {
+      "id": "fast-two",
+      "proposal": "1c0b699d811db1c05f9304fbb8865dc5137c71b60bf9bddd94927607e89a361d",
+      "status": "FAIL",
+      "findings": [
+        "PERSIST_DEFAULT",
+        "TRANSACTION"
+      ],
+      "prediction": "UNKNOWN"
+    },
+    {
+      "id": "tcp-source",
+      "proposal": "a1245720df9c974f5abd5e059f9cdda48fea2256c10c3d2832c556a4c7941f91",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE"
+    },
+    {
+      "id": "tcp-source-no",
+      "proposal": "bb6039473e46a5c6f89b058d5b9e88f90f0442ad6bf9c89f2fe185a694be05a4",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE"
+    },
+    {
+      "id": "tcp-cookie",
+      "proposal": "201400590e41b542f2945cc2950687c63cbfca06951695f221a99218f25906dd",
+      "status": "REVIEW",
+      "findings": [
+        "COOKIE_HTTP",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "UNKNOWN"
+    },
+    {
+      "id": "tcp-cookie-source",
+      "proposal": "b1dc5da9849f6d7bf7d36c46b6ce61f9335a019f107e8f70f38a884008666246",
+      "status": "REVIEW",
+      "findings": [
+        "COOKIE_HTTP",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "UNKNOWN"
+    },
+    {
+      "id": "tcp-same",
+      "proposal": "a1c363d5fb1176d505a725f92e855b45a7744dff78c7030477f15e3aac3ad35f",
+      "status": "REVIEW",
+      "findings": [
+        "PERSIST_FALLBACK",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "UNKNOWN"
+    },
+    {
+      "id": "tcp-fallback",
+      "proposal": "e77cabb75a6a9ed1a268ee68d5f1838590c58789802d4395d56c3e1f6dd74569",
+      "status": "FAIL",
+      "findings": [
+        "PERSIST_PRIMARY_REQUIRED",
+        "TRANSACTION"
+      ],
+      "prediction": "UNKNOWN"
+    },
+    {
+      "id": "tcp-reverse",
+      "proposal": "675c063c0e956b192163de6c41fab14b56ba3a9072dcce3d63a0f5b302d9b030",
+      "status": "FAIL",
+      "findings": [
+        "PERSIST_COOKIE_FALLBACK",
+        "TRANSACTION"
+      ],
+      "prediction": "UNKNOWN"
+    },
+    {
+      "id": "tcp-absent",
+      "proposal": "2dda2dbc0728eff1430eb5d2d8d057392035015573dd404addad8902dc9d0927",
+      "status": "REVIEW",
+      "findings": [
+        "UNRESOLVED",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "UNKNOWN"
+    },
+    {
+      "id": "tcp-two",
+      "proposal": "11205070b1320455704f78730700b9e18380ff9acd5df2e896608a2b83389b68",
+      "status": "FAIL",
+      "findings": [
+        "PERSIST_DEFAULT",
+        "TRANSACTION"
+      ],
+      "prediction": "UNKNOWN"
+    },
+    {
+      "id": "fast-tcp",
+      "proposal": "095219d07473661f5809e011bd4ea10f0ee1856c9441deffef8e7a309136dbc7",
+      "status": "REVIEW",
+      "findings": [
+        "UNRESOLVED",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "UNKNOWN"
+    },
+    {
+      "id": "fast-http",
+      "proposal": "0a52dd1986cae3460f805ea6ff53cf7945fe44e60382255e7f2a00c56e82c6fe",
+      "status": "REVIEW",
+      "findings": [
+        "UNRESOLVED",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "UNKNOWN"
+    },
+    {
+      "id": "fast-udp",
+      "proposal": "c315c1bf14298b75bb6ba091eec4fe492e7dd881abab9c365cd84c7f2e926aeb",
+      "status": "REVIEW",
+      "findings": [
+        "UNRESOLVED",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "UNKNOWN"
+    },
+    {
+      "id": "udp-source",
+      "proposal": "6f4257a30bddb461aa5f77ae350aa5fcb47a0c3bd944994c3a8e51e29ddd7b0e",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE"
+    },
+    {
+      "id": "udp-cookie",
+      "proposal": "046332fa80abed6c294ed08849b0b0a1acd30341ce0e57362f17ae67e0788594",
+      "status": "REVIEW",
+      "findings": [
+        "COOKIE_HTTP",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "UNKNOWN"
+    },
+    {
+      "id": "udp-fast",
+      "proposal": "42d745213c07ca645b7f3f8bd76c039f0c5affcc1a15c57ef89c6f16da47d0de",
+      "status": "REVIEW",
+      "findings": [
+        "UNRESOLVED",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "UNKNOWN"
+    },
+    {
+      "id": "fast-client",
+      "proposal": "a831b0deb1184b4ac6422bfa3bf9b48323b956563f8be56486138b87a76b479c",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE"
+    },
+    {
+      "id": "fast-server",
+      "proposal": "38639b6cf1f9ed236857791e6c62589e07cd67ab2ea8d9a8fcd8fa94e43ed015",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE"
+    },
+    {
+      "id": "fast-implicit",
+      "proposal": "be57a5e12c827e1f0571239fc298d5e3320fcb8a039381e570bcddd852902fcd",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE"
+    },
+    {
+      "id": "fast-split",
+      "proposal": "e2bd643c20a1cf12d49b0f9abbeaf3c6f1ebbcb925964b6d935b8be25497f618",
+      "status": "FAIL",
+      "findings": [
+        "TRANSACTION"
+      ],
+      "prediction": "UNKNOWN"
+    }
+  ],
+  "comparisons": 42
+}

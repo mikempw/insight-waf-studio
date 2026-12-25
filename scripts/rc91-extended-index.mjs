@@ -47,6 +47,7 @@ const pins={
  sites:'85a3e0457437abbe65a5960c3421b44d2fcc0ae03fd3a9de47ee7d5aff4fbc95',
  queries:'d6580026870dd64b374054080f26c3a0a1344ffd75db46e88e71dc810f4bd45f',
  access:'06c4b198387e4cadb62ef079ca6e4bc2397138bf9f2ac94c04d425434d7e010f',
+ affinity:'8329d79fd0a97dc41d5442d583bee5b6a4d0a8ef1acdcd5daf9038302a27841d',
  accessfix:'c530a85d5e7cefcd06b3104da3ba71c6355bc9d2f1b9d6683a3b5393f237c7a6'
 };
 export async function extendedIndex(native=false){
