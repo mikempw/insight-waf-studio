@@ -1,0 +1,26 @@
+{
+  "strict": "23a8c77b03370b470b53a0549bf155eff070afed33aa3c9ff31979b72420a128",
+  "worker": "73eba5c21a7966193cf6435db0c6fe2f0de712d1c08e607555d83bbdd0e888d1",
+  "profiles": [
+    "asm,ltm",
+    "apm,ltm"
+  ],
+  "results": [
+    {
+      "part": "failover",
+      "inputs": "60763ccc70187a51d0b91deff2ec403f14e095cf1907c02ab34a7235ae583bbb",
+      "rows": [
+        {
+          "strict": "RRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRR",
+          "forecast": "AAAAAARRRRAAA????RRRAAAAAAAARRRRAAA????RRRAAAAAAAARRRRAAA????RRRAA",
+          "digest": "3c28e6c001b46d97017687e20f81bab4337353d670f20457db0a1ccb3748f32f"
+        },
+        {
+          "strict": "RRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRR",
+          "forecast": "AAAAAARRRRAAA????RRRAAAAAAAARRRRAAA????RRRAAAAAAAARRRRAAA????RRRAA",
+          "digest": "3c28e6c001b46d97017687e20f81bab4337353d670f20457db0a1ccb3748f32f"
+        }
+      ]
+    }
+  ]
+}
