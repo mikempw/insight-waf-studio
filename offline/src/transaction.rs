@@ -110,6 +110,7 @@ impl Script {
             // Check the complete graph once. Later steps may have removed
             // the listener, leaving no way to reconstruct its attachments.
             self.isolated_access = crate::apm_listener::risk(state, release)
+                || crate::persistence_recovery::access_hazard(state, release).is_some()
                 || crate::apm_recovery::deny_graph(state, release)
                 || state.values().any(|o| o.kind == "ltm virtual"
                     && crate::snat_recovery::access_risk(o, state, release).is_some());

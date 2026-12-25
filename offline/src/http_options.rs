@@ -248,6 +248,39 @@ pub(crate) fn configured_profile<'a>(db: &'a Db, v: &Obj) -> Option<&'a str> {
 // These declarations can be removed in full. Never turn an implied parent,
 // transport, or proxy mode into an inferred flow setting.
 type Hold = (&'static str, &'static str);
+
+// A protected proxy may add exactly one policy pair to the original
+// HTTPS graph. Match the actual profile and links before stripping that
+// attachment from the stack checked below. No effective policy is inferred.
+fn protected(db: &Db, v: &Obj, release: Option<[u32; 4]>) -> Option<()> {
+    let [_, _, _, _, _, _, attachment, opts] = profiles(v) else {
+        return None;
+    };
+    let web = attachment.word == WEB;
+    if opts.group.as_deref() != Some(&[])
+        || !simple_binding(db, v, web)
+        || !value(v, "destination")?.ends_with(":443")
+        || v.fields.len() != 5 + usize::from(web) + usize::from(v.fields.contains_key("persist"))
+    {
+        return None;
+    }
+    if !web {
+        crate::apm_listener::access_pair(db, release)?;
+        return db
+            .contains_key(&format!("apm profile access {}", attachment.word))
+            .then_some(());
+    }
+    let rule = v.fields.get("policies")?.list()?.first()?;
+    let control = db.get(&format!("ltm policy {}", rule.word))?;
+    let policy = db.values().find(|o| o.kind == "asm policy")?;
+    (db.contains_key("sys provision asm")
+        && policy.line < control.line
+        && control.line < v.line
+        && control.fields.get("rules")?.list()?.len() == 2
+        && crate::asm_recovery::routed_binding(control, db, release))
+    .then_some(())
+}
+
 fn service<'a>(db: &'a Db, release: Option<[u32; 4]>) -> Option<(&'a Obj<'a>, bool)> {
     if !crate::dns::modeled_lab(db) {
         return None;
@@ -266,7 +299,6 @@ fn service<'a>(db: &'a Db, release: Option<[u32; 4]>) -> Option<(&'a Obj<'a>, bo
     let pool = db.get(&format!("ltm pool {}", value(v, "pool")?))?;
     if !identity(db, profile)
         || checks::stock("ltm profile", &profile.name.to_ascii_lowercase())
-        || v.fields.len() != 5
         || value(v, "ip-protocol")? != "tcp"
         || !matches!(v.fields.get("source-address-translation")?.list()?, [k,m] if k.word=="type" && m.word=="automap")
         || !pool
@@ -280,6 +312,12 @@ fn service<'a>(db: &'a Db, release: Option<[u32; 4]>) -> Option<(&'a Obj<'a>, bo
         return None;
     }
     let mut stack = profiles(v);
+    if db.len() == 11 {
+        protected(db, v, release)?;
+        stack = &stack[..6];
+    } else if v.fields.len() != 5 {
+        return None;
+    }
     match value(v, "destination")?.rsplit_once(':')?.1 {
         "80" => (),
         "443" => {
@@ -326,7 +364,7 @@ fn full_settings(profile: &Obj) -> bool {
 // A newly declared empty resolver and its only consumer can be deleted
 // together. This says nothing about name resolution or proxy behavior.
 pub(crate) fn explicit_resolver<'a>(db: &'a Db, release: Option<[u32; 4]>) -> Option<&'a str> {
-    if db.len() != 9 {
+    if !matches!(db.len(), 9 | 11) {
         return None;
     }
     let (p, tcp) = service(db, release)?;
@@ -338,7 +376,7 @@ pub(crate) fn explicit_resolver<'a>(db: &'a Db, release: Option<[u32; 4]>) -> Op
         || value(p, "proxy-type")? != "explicit"
         || field.word != "dns-resolver"
         || name.group.is_some()
-        || !(p.fields.len() == 3 || p.fields.len() == 9 && full_settings(p))
+        || !(db.len() == 9 && p.fields.len() == 3 || p.fields.len() == 9 && full_settings(p))
     {
         return None;
     }
@@ -358,7 +396,8 @@ pub(crate) fn explicit_resolver<'a>(db: &'a Db, release: Option<[u32; 4]>) -> Op
         if !crate::isolated_recovery::partition(short)
             || o.fields.values().any(|f| f.source != "candidate")
             || (o.kind == "ltm node" && o.line >= pool.line)
-            || profile_shadow(db, &format!("/Common/{}", short.to_ascii_lowercase()), true)
+            || (o.kind != "apm profile access"
+                && profile_shadow(db, &format!("/Common/{}", short.to_ascii_lowercase()), true))
         {
             return None;
         }
@@ -368,6 +407,14 @@ pub(crate) fn explicit_resolver<'a>(db: &'a Db, release: Option<[u32; 4]>) -> Op
 
 pub(crate) fn risk(db: &Db, release: Option<[u32; 4]>) -> Option<Hold> {
     if explicit_resolver(db, release).is_some() {
+        if db.len() == 11 {
+            let message = if db.contains_key("sys provision apm") {
+                "The DNS resolver is empty and the access policy has no configured decision path. Confirm resolution, proxy forwarding and authentication before relying on this service."
+            } else {
+                "The DNS resolver is empty. Confirm resolution, proxy forwarding and WAF enforcement on the target before relying on this service."
+            };
+            return Some(("HTTP_OPTIONS_PROXY", message));
+        }
         return Some(("HTTP_OPTIONS_PROXY", "The DNS resolver is empty. Confirm DNS resolution, proxy forwarding and header handling on the target before relying on this service."));
     }
     if db.len() != 8 {

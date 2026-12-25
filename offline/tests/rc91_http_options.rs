@@ -722,3 +722,176 @@ fn proxy_resolution_scope_does_not_transfer_to_other_services_or_versions() {
         check(&base, &text, target);
     }
 }
+
+fn protected_service(module: &str, cookie: bool) -> String {
+    let (declarations, profile, policy) = match module {
+        "asm" => (
+            "asm policy /Common/protection { active policy-type security blocking-mode enabled policy-builder disabled encoding utf-8 }
+ltm policy /Common/decide { controls { asm } requires { http } rules { apply { ordinal 0 actions { 0 { asm enable policy /Common/protection } } } } strategy /Common/first-match }",
+            "/Common/websecurity",
+            "policies { /Common/decide { } } ",
+        ),
+        "apm" => (
+            "apm policy access-policy /Common/entrance { type access-policy }
+apm profile access /Common/portal { access-policy /Common/entrance log-settings { /Common/default-log-setting } }",
+            "/Common/portal",
+            "",
+        ),
+        _ => unreachable!(),
+    };
+    let primary = if cookie {
+        "persist { /Common/cookie { default yes } } "
+    } else {
+        ""
+    };
+    explicit_service(true, true)
+        .replace("ltm virtual", &format!("{declarations}\nltm virtual"))
+        .replace(
+            "} source-address-translation",
+            &format!("{profile} {{ }} }} {primary}{policy}source-address-translation"),
+        )
+}
+
+#[test]
+fn explicit_proxy_with_security_requires_the_provisioned_graph_and_keeps_the_hold() {
+    for (module, other, caution) in [
+        ("asm", "apm", "WAF enforcement"),
+        ("apm", "asm", "authentication"),
+    ] {
+        for cookie in [false, true] {
+            let text = protected_service(module, cookie);
+            let base = inventory(module);
+            let run = |baseline: &str, undo: Option<&str>| {
+                verify_with_flow("merge", baseline, &text, "", RELEASE, 0, undo, true, None)
+            };
+            let tx = run(&base, None);
+            assert_eq!(tx["status"], "PASS", "{}", tx["findings"]);
+            let inverse = tx["generated_rollback"]["script"].as_str().unwrap();
+            let lines: Vec<_> = inverse.lines().collect();
+            assert_eq!(lines.len(), 8);
+            assert_eq!(lines[0], "delete ltm virtual /Common/shop");
+            assert_eq!(lines[7], "delete net dns-resolver /Common/public_dns");
+            let wrap = |s: &str| format!("create cli transaction\n{s}\nsubmit cli transaction");
+            let request = r#"{"source":"203.0.113.10","destination":"198.51.100.242","protocol":"tcp","port":443,"uri":"/"}"#;
+            let trace = verify_with_flow(
+                "merge",
+                &base,
+                &text,
+                "",
+                RELEASE,
+                0,
+                None,
+                true,
+                Some(request),
+            );
+            let options = settings(&trace["flow"]["after"]);
+            assert_eq!(options["status"], "UNRESOLVED");
+            assert_eq!(trace["change_report"]["decision"], "BLOCK");
+            for checked in [
+                &tx,
+                &run(&base, Some(inverse)),
+                &run(&base, Some(&wrap(inverse))),
+            ] {
+                assert_eq!(checked["status"], "PASS");
+                assert_eq!(checked["rollback_gate"]["verified"], true);
+                assert_eq!(checked["native_verified"], false);
+                assert_eq!(checked["change_report"]["decision"], "BLOCK");
+                let risk = &checked["change_report"]["factors"][0];
+                assert_eq!(risk["code"], "HTTP_OPTIONS_PROXY");
+                assert_eq!(risk["points"], 80);
+                let msg = risk["reason"].as_str().unwrap();
+                assert!(msg.contains(caution) && msg.contains("resolver is empty"));
+            }
+            for baseline in [
+                inventory(other),
+                base.replace("nominal", "minimum"),
+                format!("{base}{RESOLVER}"),
+                format!("{base}{}\n", text.lines().nth(5).unwrap()),
+            ] {
+                for supplied in [None, Some(inverse)] {
+                    let r = run(&baseline, supplied);
+                    assert_ne!(r["status"], "PASS");
+                    assert_ne!(r["rollback_gate"]["verified"], true);
+                }
+            }
+            let blocked = |bad: &str| {
+                for undo in [bad, &wrap(bad)] {
+                    let result = run(&base, Some(undo));
+                    assert_eq!(result["status"], "FAIL", "{undo}");
+                    assert_ne!(result["rollback_gate"]["verified"], true);
+                }
+            };
+            for (i, line) in lines.iter().enumerate() {
+                let mut partial = lines.clone();
+                partial.remove(i);
+                blocked(&partial.join("\n"));
+                blocked(&inverse.replace(line, &line.replace("/Common/", "")));
+                blocked(&inverse.replace(line, &line.replace("/Common/", "/Common/absent_")));
+                if i > 0 {
+                    partial.insert(0, line);
+                    blocked(&partial.join("\n"));
+                }
+            }
+            blocked(&format!(
+                "modify ltm virtual /Common/shop pool none\n{inverse}"
+            ));
+        }
+    }
+}
+
+#[test]
+fn protected_proxy_does_not_grant_removal_to_drifted_or_unsupported_services() {
+    for module in ["asm", "apm"] {
+        let text = protected_service(module, true);
+        let security = if module == "asm" {
+            [
+                text.replace(
+                    "enable policy /Common/protection",
+                    "enable policy /Common/other",
+                ),
+                text.replace("active policy-type", "inactive policy-type"),
+                text.replace("policy-builder disabled", "policy-builder enabled"),
+                text.replace("policies { /Common/decide", "policies { /Common/missing"),
+            ]
+        } else {
+            [
+                text.replace(
+                    "access-policy /Common/entrance log-settings",
+                    "access-policy /Common/bad log-settings",
+                ),
+                text.replace("/Common/default-log-setting", "/Common/other"),
+                text.replace(
+                    "type access-policy",
+                    "type access-policy start-item /Common/a",
+                ),
+                text.replace("/Common/portal { }", "/Common/missing { }"),
+            ]
+        };
+        for change in security.into_iter().chain([
+            text.replace("default yes", "default no"),
+            text.replace("242:443 ", "242:80 "),
+            text.replace("context clientside", "context serverside"),
+            text.replace("public_dns { }", "public_dns { cache-size 1234 }"),
+            text.replace("public_dns", "edge_http"),
+            text.replace("accept-xff disabled", "accept-xff enabled"),
+            text.replace(RESOLVER, ""),
+            format!("{text}{RESOLVER}"),
+            format!("{text}ltm node /Common/extra {{ address 192.0.2.74 }}\n"),
+        ]) {
+            assert_ne!(text, change);
+            let tx = verify_with_flow(
+                "merge",
+                &inventory(module),
+                &change,
+                "",
+                RELEASE,
+                0,
+                None,
+                true,
+                None,
+            );
+            assert_ne!(tx["status"], "PASS", "{change}");
+            assert_ne!(tx["rollback_gate"]["verified"], true);
+        }
+    }
+}

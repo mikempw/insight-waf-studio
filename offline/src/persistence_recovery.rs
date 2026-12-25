@@ -45,7 +45,7 @@ pub(crate) fn risk(state: &Db, release: Option<[u32; 4]>) -> Option<Hold> {
         return Some(("PERSIST_AMBIGUOUS_TYPE", "Cookie and source-address profiles share this path. The active persistence binding is unresolved. Use distinct names and verify the intended profile before deployment."));
     }
     if matches!(state.len(), 7 | 9) {
-        return stock_attachments(state, release);
+        return stock_attachments(state, release).or_else(|| access_hazard(state, release));
     }
     if state.len() != 8 || !modeled_lab(state) {
         return None;
@@ -285,6 +285,41 @@ fn stock_attachments(state: &Db, release: Option<[u32; 4]>) -> Option<Hold> {
         }
         _ => return None,
     }
+    stock_hazard(v)
+}
+
+// Six new objects only: two nodes, their pool, one empty policy/profile
+// pair and a TLS listener. Removing the listener removes both stock
+// attachments without choosing a default or assuming a session exists.
+pub(crate) fn access_hazard(state: &Db, release: Option<[u32; 4]>) -> Option<Hold> {
+    if state.len() != 9 {
+        return None;
+    }
+    crate::apm_listener::access_pair(state, release)?;
+    let v = state.values().find(|o| o.kind == "ltm virtual")?;
+    let access = state.values().find(|o| o.kind == "apm profile access")?;
+    new_service(v, state, false)?;
+    let [tcp, t, http, h, client, context, attached, settings] = v.fields.get("profiles")?.list()? else {
+        return None;
+    };
+    if !val(v, "destination")?.ends_with(":443")
+        || [tcp.word, http.word, client.word, attached.word]
+            != ["/Common/tcp", "/Common/http", "/Common/clientssl", access.name.as_str()]
+        || [t, h, settings].iter().any(|o| o.group.as_deref() != Some(&[]))
+        || !matches!(context.group.as_deref(), Some([k, side]) if k.word == "context" && side.word == "clientside")
+    {
+        return None;
+    }
+    let (code, _) = stock_hazard(v)?;
+    let reason = match code {
+        "PERSIST_DEFAULT" => "Select one explicit default persistence profile. The access policy is empty. Configure and test the access path before use. Authentication, session behavior and affinity remain unverified.",
+        "PERSIST_DUPLICATE_COOKIE" => "Keep one cookie attachment and check the stored profile list. The access policy is empty. Configure and test the access path before use. Authentication, session behavior and affinity remain unverified.",
+        _ => return None,
+    };
+    Some((code, reason))
+}
+
+fn stock_hazard(v: &Obj) -> Option<Hold> {
     let entries = v.fields.get("persist")?.list()?;
     if checks::duplicate_cookie(v, entries) {
         return Some(("PERSIST_DUPLICATE_COOKIE","Keep one cookie attachment. Removing the new listener restores the model, but the stored multiplicity and effective persistence need verification."));
