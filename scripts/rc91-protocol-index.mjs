@@ -2,10 +2,12 @@
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {readFileSync,writeFileSync} from 'node:fs';
+import {quorumVectors} from '../public/rc91-quorum-vectors.mjs';
+import {thresholdVectors} from '../public/rc91-threshold-vectors.mjs';
 import {restoreVectors} from '../public/rc91-restore-vectors.mjs';
 import {editVectors} from '../public/rc91-edit-vectors.mjs';
 import {orderVectors} from '../test/rc91-order-vectors.mjs';
-import {checkProtocolReceipt,protocolVectors,checkOrderReceipt,checkEditReceipt,checkRestoreReceipt} from '../test/rc91-protocol-trial.mjs';
+import {checkQuorumReceipt,checkThresholdReceipt,checkProtocolReceipt,protocolVectors,checkOrderReceipt,checkEditReceipt,checkRestoreReceipt} from '../test/rc91-protocol-trial.mjs';
 
 const sha=text=>createHash('sha256').update(text).digest('hex');
 const receiptDigest='e20fcc2e38e7661db4ad9f7dc978c1ce21b4e108d23528937bfb184eb677e89e';
@@ -26,7 +28,14 @@ const corrections=new Map([
  ['switch-wrong','switch-reverse'],['switch-missing','switch-forward']
 ]);
 const restorePin='4befda5a40f7f1939e3ecc55834ec274953d5f898b24163af9da71d03bc26571';
+const monitorFixes=new Map([
+ ['bare','any'],['conjunction','any'],['missing','both'],['missing-list','any'],['zero','any'],['excess','every'],
+ ['two-prefix','every'],['optional-prefix','any'],
+ ['one-conjunction','one-inverse'],['both-conjunction','both-inverse']
+]);
 const sources={
+ quorum:{pin:'6bbf6569d4aea8c4db688a4a5ac0f8fb741c90329c3e8b14450fb68134f59f3d',vectors:quorumVectors,receipt:checkQuorumReceipt},
+ threshold:{pin:'1e53557010dafb62be3537d0f126f2352826ee19c6cedb2c328cedc7921c206c',vectors:thresholdVectors,receipt:checkThresholdReceipt},
  protocol:{pin:receiptDigest,vectors:protocolVectors,receipt:checkProtocolReceipt},
  order:{pin:orderPin,vectors:orderVectors,receipt:checkOrderReceipt},
  edit:{pin:editPin,vectors:editVectors,receipt:checkEditReceipt},
@@ -34,6 +43,8 @@ const sources={
 };
 export function protocolIndex(source){return makeIndex(source,'protocol')}
 export function orderIndex(source){return makeIndex(source,'order')}
+export function quorumIndex(source){return makeIndex(source,'quorum')}
+export function thresholdIndex(source){return makeIndex(source,'threshold')}
 export function editIndex(source){return makeIndex(source,'edit')}
 export function restoreIndex(source){return makeIndex(source,'restore')}
 function makeIndex(source,kind){
@@ -50,15 +61,22 @@ function makeIndex(source,kind){
   assert.ok(!Object.hasOwn(rows,key));
   const [label,status,code]=reports[0][i];
   assert.equal(label,id);
-  assert.ok(['ACCEPTED','MCPD_REJECTED'].includes(status));
-  const bucket=status==='ACCEPTED'?'A':'R';
+  const refused=kind==='quorum'&&['zero','excess','bare'].includes(id)&&status==='UNCLASSIFIED'&&code==='5:SYNTAX';
+  assert.ok(refused||['ACCEPTED','MCPD_REJECTED'].includes(status));
+  const bucket=refused?'?':status==='ACCEPTED'?'A':'R';
   let target=null;
   if(kind==='order'&&/-(?:leave-pool|referenced-pool|vlan-first)$/.test(id))target=id.split('-')[0]+'-canonical';
   if(kind==='protocol')target=alternatives.get(id)??null;
   if(kind==='edit')target=corrections.get(id)??null;
   if(kind==='restore'&&id==='ratio-zero-restored')target='ratio-reverse';
-  assert.equal(target!==null,bucket==='R',id);
-  if(target&&kind==='restore'){
+  if(kind==='quorum'||kind==='threshold')target=monitorFixes.get(id)??null;
+  assert.equal(target!==null,bucket==='R'||refused,id);
+  if(kind==='threshold'&&id.endsWith('-prefix')){
+   const primary=quorumIndex(readFileSync(new URL('../test/rc91-ve-quorum.json',import.meta.url),'utf8')).index;
+   const text=quorumVectors().find(v=>v.id===target).commands.join('\n');
+   assert.equal(primary.rows[sha(text)][2],'A');
+   examples[target]=text;
+  }else if(target&&kind==='restore'){
    const primary=editIndex(readFileSync(new URL('../test/rc91-ve-edit.json',import.meta.url),'utf8')).index;
    const text=editVectors().find(v=>v.id===target).commands.join('\n');
    assert.equal(primary.rows[sha(text)][2],'A');
@@ -68,7 +86,9 @@ function makeIndex(source,kind){
    assert.deepEqual(reports[0][j],[target,'ACCEPTED',null]);
    examples[target]=vectors[j].commands.join('\n');
   }
-  rows[key]=[id,commands.length,bucket,code,[[bucket,code],[bucket,code]],target];
+  const diagnostic=refused?null:code;
+  rows[key]=[id,commands.length,bucket,diagnostic,[[bucket,diagnostic],[bucket,diagnostic]],target];
+  if(refused)rows[key].push(code);
  }
  const index={schema:1,purpose:'paired-'+kind+'-reference',version,build,profiles,
   started,finished,recordedAt:new Date(finished).toISOString(),vectorDigest,evidence,receiptDigest:pin,

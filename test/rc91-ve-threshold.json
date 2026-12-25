@@ -1,0 +1,191 @@
+{
+  "result": "OBSERVED",
+  "purpose": "threshold-discard",
+  "status": "HOLD",
+  "version": "17.5.1.6",
+  "build": "0.0.25",
+  "vectorDigest": "5aade9481077a1664987643c87f6354641c8c6f74f18feba9b6250a263c1a6ee",
+  "perProfile": 16,
+  "validationOnly": true,
+  "unchanged": true,
+  "quarantines": 2,
+  "rollbackVerified": false,
+  "serviceRecoveryVerified": false,
+  "historicalRecoveryVerified": false,
+  "exclusiveWriterProven": false,
+  "reentryAuthorized": false,
+  "deploymentEnabled": false,
+  "profiles": [
+    "asm,ltm",
+    "apm,ltm"
+  ],
+  "started": 1798168563832,
+  "finished": 1798168728508,
+  "reports": [
+    [
+      [
+        "two-prefix",
+        "MCPD_REJECTED",
+        "01070022:3"
+      ],
+      [
+        "optional-prefix",
+        "MCPD_REJECTED",
+        "01070022:3"
+      ],
+      [
+        "one-setup",
+        "ACCEPTED",
+        null
+      ],
+      [
+        "one-edit",
+        "ACCEPTED",
+        null
+      ],
+      [
+        "one-inverse",
+        "ACCEPTED",
+        null
+      ],
+      [
+        "one-partial",
+        "ACCEPTED",
+        null
+      ],
+      [
+        "one-conjunction",
+        "MCPD_REJECTED",
+        "01070022:3"
+      ],
+      [
+        "both-setup",
+        "ACCEPTED",
+        null
+      ],
+      [
+        "both-edit",
+        "ACCEPTED",
+        null
+      ],
+      [
+        "both-inverse",
+        "ACCEPTED",
+        null
+      ],
+      [
+        "both-partial",
+        "ACCEPTED",
+        null
+      ],
+      [
+        "both-conjunction",
+        "MCPD_REJECTED",
+        "01070022:3"
+      ],
+      [
+        "all-setup",
+        "ACCEPTED",
+        null
+      ],
+      [
+        "all-edit",
+        "ACCEPTED",
+        null
+      ],
+      [
+        "all-inverse",
+        "ACCEPTED",
+        null
+      ],
+      [
+        "all-partial",
+        "ACCEPTED",
+        null
+      ]
+    ],
+    [
+      [
+        "two-prefix",
+        "MCPD_REJECTED",
+        "01070022:3"
+      ],
+      [
+        "optional-prefix",
+        "MCPD_REJECTED",
+        "01070022:3"
+      ],
+      [
+        "one-setup",
+        "ACCEPTED",
+        null
+      ],
+      [
+        "one-edit",
+        "ACCEPTED",
+        null
+      ],
+      [
+        "one-inverse",
+        "ACCEPTED",
+        null
+      ],
+      [
+        "one-partial",
+        "ACCEPTED",
+        null
+      ],
+      [
+        "one-conjunction",
+        "MCPD_REJECTED",
+        "01070022:3"
+      ],
+      [
+        "both-setup",
+        "ACCEPTED",
+        null
+      ],
+      [
+        "both-edit",
+        "ACCEPTED",
+        null
+      ],
+      [
+        "both-inverse",
+        "ACCEPTED",
+        null
+      ],
+      [
+        "both-partial",
+        "ACCEPTED",
+        null
+      ],
+      [
+        "both-conjunction",
+        "MCPD_REJECTED",
+        "01070022:3"
+      ],
+      [
+        "all-setup",
+        "ACCEPTED",
+        null
+      ],
+      [
+        "all-edit",
+        "ACCEPTED",
+        null
+      ],
+      [
+        "all-inverse",
+        "ACCEPTED",
+        null
+      ],
+      [
+        "all-partial",
+        "ACCEPTED",
+        null
+      ]
+    ]
+  ],
+  "evidence": "cdc4cb9b79cbdce125a712b903e66a41f9ab4980c76def3a2f47e6b52b06b519"
+}
