@@ -2,9 +2,11 @@
 
 ## Current paired validation
 
-Use the six `-deny-waf` files from RC.91. [Current results](RC91-REVIEWS.md) cover the same 8,880 unique inputs on the original two profiles. Both offline engines block 4,141 refused inputs and verify 2,740 accepted inputs with exact modeled restoration. Another 1,973 accepted inputs and 26 warnings still require review. The archive contains validation-only observations. Keep the 73 live recovery reviews and both quarantines open.
+Use the six `-access-hazards` files from RC.91. [Current results](RC91-REVIEWS.md) cover the same 8,880 unique inputs on the original two profiles. Both offline engines block 4,141 refused inputs and verify 2,740 accepted inputs with exact modeled restoration. Another 1,973 accepted inputs and 26 warnings still require review. The archive contains validation-only observations. Keep the 73 live recovery reviews and both quarantines open.
 
-The rollback rehearsal compares exact archived profiles for 519 held declarations. A separate [synthetic inventory audit](RC91-REVIEWS.md#rollback-on-a-synthetic-inventory) covers 588 checks on 345 existing proposals. These groups overlap. A different module inventory cannot clear the original review. See [profile comparisons and readbacks](RC91-REVIEWS.md#profile-comparisons-and-readbacks) for reproduction steps and limits.
+The [translation and persistence audit](RC91-REVIEWS.md#translation-and-persistence-comparisons) verifies a comparison for every refusal in the four groups. The 15 newly modeled services keep both the access block and a specific translation or persistence warning. A setting comparison cannot approve a service with an empty access policy.
+
+The rollback rehearsal compares exact archived profiles for 519 held declarations. A separate [synthetic inventory audit](RC91-REVIEWS.md#rollback-on-a-synthetic-inventory) covers 618 checks on 360 existing proposals. These groups overlap. A different module inventory cannot clear the original review. See [profile comparisons and readbacks](RC91-REVIEWS.md#profile-comparisons-and-readbacks) for reproduction steps and limits.
 
 The [combined Deny and WAF checks](RC91-REVIEWS.md#deny-policies-with-waf-protection) restore 18 services on a synthetic inventory only. All retain a service block. The 19th has a missing logout reference. Check the original profile before interpreting a synthetic result. Neither quarantine was changed.
 

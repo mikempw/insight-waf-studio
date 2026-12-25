@@ -70,7 +70,14 @@ test('all frozen accepted editor reviews explain the hold without granting deplo
       assert.match(inv.serviceReason,/WAF/);
       denyInputs.add(part+'#'+i);
      }
-     const counts=inventoryCounts[inv.serviceCode]??=[0,0];
+     if(inv.secondaryCode){
+      assert.equal(inv.modules,'apm,asm,ltm');
+      assert.equal(inv.serviceCode,'ACCESS_PROFILE_REVIEW');
+      assert.ok(inv.secondaryReason&&proof.message.includes(inv.secondaryReason));
+      assert.ok(inv.setting?.blocked&&!inv.setting.eligible&&!inv.setting.deploymentEnabled);
+     }
+     const key=[inv.serviceCode,inv.secondaryCode].filter(Boolean).join('+');
+     const counts=inventoryCounts[key]??=[0,0];
      counts[0]++;
      counts[1]+=inv.omissions;
      inventoryInputs.add(sha256);
@@ -87,10 +94,16 @@ test('all frozen accepted editor reviews explain the hold without granting deplo
  }
  assert.deepEqual([...denyInputs].sort(),['accessfix#19','accessfix#20','accessfix#21','accessfix#22','accessfix#23',
   'tlsfix#16','tlsfix#25','tlsfix#26','tlsfix#27']);
- assert.equal(inventoryInputs.size,345);
+ assert.equal(inventoryInputs.size,360);
  assert.deepEqual(inventoryCounts,{NO_BACKEND:[172,674],AFM_DETACHED:[6,4],
   DNS_SITE_ORDER:[30,308],DNS_SITE_METHOD:[12,134],DNS_QUERY_TRANSPORT:[18,216],
   DNS_WAF_SITE:[26,452],
+  'ACCESS_PROFILE_REVIEW+SNAT':[4,36],
+  'ACCESS_PROFILE_REVIEW+SNAT_MODE_REVIEW':[8,72],
+  'ACCESS_PROFILE_REVIEW+SNAT_FAMILY':[10,90],
+  'ACCESS_PROFILE_REVIEW+SNAT_DUPLICATE_REVIEW':[4,36],
+  'ACCESS_PROFILE_REVIEW+PERSIST_DEFAULT':[2,16],
+  'ACCESS_PROFILE_REVIEW+PERSIST_DUPLICATE_COOKIE':[2,16],
   ACCESS_PROFILE_REVIEW:[160,1300],APM_PAIR:[18,240],AFM_ATTACHMENT_REVIEW:[146,732]});
  assert.deepEqual([seen.size,independent,held.size,alternatives.size],[8880,54,1946,1021]);
  assert.deepEqual(counts,{OTHER_PROFILE:1837,CREDENTIAL_REQUIRED:2,SERVICE_CORRECTION:28,
