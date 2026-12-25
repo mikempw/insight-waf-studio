@@ -68,6 +68,8 @@ async function known({base,change,modules,version:v=version,build:b=build}){
   // Keep new server support confined to these measured declarations.
   // Names or a matching graph alone are insufficient for another proposal.
   const catalogs=[
+   async()=>(await import('./rc91-dnswaf-examples.mjs')).dnswafExamples(),
+   async()=>(await import('./rc91-dnswafcustom-examples.mjs')).dnswafcustomExamples(),
    async()=>(await import('./rc91-sites-examples.mjs')).sitesExamples(),
    async()=>(await import('./rc91-queries-examples.mjs')).queriesExamples(),
    async()=>(await import('./rc91-edge-examples.mjs')).edgeExamples(),

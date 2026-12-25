@@ -6,7 +6,7 @@ use crate::{
 use std::collections::BTreeSet;
 
 #[path = "dns_recovery.rs"]
-mod recovery;
+pub(crate) mod recovery;
 #[path = "dns_sites.rs"]
 mod sites;
 pub(crate) use sites::SiteUndo;

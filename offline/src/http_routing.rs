@@ -83,6 +83,12 @@ pub(crate) fn simple_prefix(tokens: &[Tok]) -> bool {
         && predicate(tokens) == Some("path")
 }
 
+pub(crate) fn simple_host(tokens: &[Tok]) -> bool {
+    matches!(tokens, [_, _, op, key, values] if op.word=="equals" && key.word=="values"
+        && matches!(values.group.as_deref(),Some([_])))
+        && predicate(tokens) == Some("host")
+}
+
 fn conditions(list: &[Tok], single: bool) -> bool {
     match list {
         [zero, first] if zero.word == "0" => first.group.as_deref().and_then(predicate).is_some(),
