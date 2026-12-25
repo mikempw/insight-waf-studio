@@ -543,7 +543,8 @@ pub(crate) fn check_merge(
 ) -> Results {
     let scope = if removed.is_empty() {
         MergeScope {
-            original: base.len() == 3 && crate::dns::modeled_lab(base),
+            original: base.len() == 3 && crate::dns::modeled_lab(base)
+                || crate::asm_recovery::historical_merge(base, state, release),
             sites: crate::dns::supplemental_merge(base, state, release),
             access: access_service(base, state, release),
             firewall: crate::firewall::service_merge(base, state, release),

@@ -54,7 +54,7 @@ test('the original command bytes also match the Linux CLI and WASM interruption 
  const paired=await inverseAudit();
  for(const r of report.cases){
   const proof=paired.cases[r.case-1];
-  assert.equal(proof.outcome,'STRUCTURAL_ONLY');
+  assert.equal(proof.outcome,'MODELED_INVERSE');
   assert.deepEqual([proof.modules,proof.baseline,proof.proposal,proof.inverse,proof.omissions],
    [r.modules,r.baselineSha256,r.proposalSha256,r.inverseSha256,r.objects]);
  }

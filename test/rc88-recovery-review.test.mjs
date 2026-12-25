@@ -37,8 +37,13 @@ test('all original historical cases stay held, while complete and interrupted ex
   assert.equal(r.status,'ALTERNATIVE',e.source);
   assert.equal(e.row.verdict,'REVIEW');
   assert.equal(e.row.rollback,0);
-  const code=e.row.findings[0];
-  if(e.service&&e.profile==='asm,ltm'&&['MONITOR_ZERO','POOL_PRIORITY_CAPACITY','RATE_MASK_SCOPE','ASM_ASSOCIATION','ASM_DISABLED'].includes(code)){
+  const originalWaf=e.profile==='asm,gtm,ltm'&&e.source.startsWith('rc30-asm-services #');
+  const code=originalWaf?'ASM_ASSOCIATION':e.row.findings[0];
+  if(e.service&&(originalWaf||e.profile==='asm,ltm'&&['MONITOR_ZERO','POOL_PRIORITY_CAPACITY','RATE_MASK_SCOPE','ASM_ASSOCIATION','ASM_DISABLED'].includes(code))){
+   if(originalWaf){
+    assert.ok(e.row.findings.includes('ASM_ASSOCIATION'));
+    assert.equal(r.held.objects,6);
+   }
    assert.equal(r.held.strict,'PASS');
    assert.equal(r.held.risk,code);
    assert.equal(r.held.decision,'BLOCK');
@@ -57,7 +62,7 @@ test('all original historical cases stay held, while complete and interrupted ex
   controls+=r.held.interrupted+r.alternate.interrupted;
  }
  assert.equal(controls,402);
- assert.deepEqual(risks,{MONITOR_ZERO:2,POOL_PRIORITY_CAPACITY:9,RATE_MASK_SCOPE:18,ASM_ASSOCIATION:1,ASM_DISABLED:1});
+ assert.deepEqual(risks,{MONITOR_ZERO:2,POOL_PRIORITY_CAPACITY:9,RATE_MASK_SCOPE:18,ASM_ASSOCIATION:17,ASM_DISABLED:1});
  assert.deepEqual(tally,{ALTERNATIVE:63,CREDENTIAL_REQUIRED:3,BASELINE_REQUIRED:6,RESIDUAL_STATE:1});
 });
 
@@ -130,10 +135,13 @@ test('all phases reject corrupt coverage, generated receipts and contradictory a
  const blockedComplete=(t,d)=>d.mode===9&&t.status==='PASS'&&t.change_report.decision==='BLOCK';
  const generated=(t,d)=>d.mode===1;
  const heldComplete=(t,d)=>d.mode===9&&t.status==='REVIEW';
- const alternateComplete=(t,d)=>d.mode===9&&t.status==='PASS';
+ const alternateComplete=(t,d)=>d.mode===9&&t.status==='PASS'&&t.change_report.decision!=='BLOCK';
  const interrupted=(t,d)=>d.mode===9&&t.status==='FAIL';
  const single=entries.find(e=>e.module&&!e.template&&e.row.recoveryControl.undo.trim().split('\n').length===1);
  const setting=entries.find(e=>e.setting?.kind==='ntp');
+ // The historical WAF service now has a complete but blocked inverse.
+ // Use a still-incomplete, independently indexed object for gap corruption.
+ const unresolved=entries.find(e=>e.source==='rc29-provisioned #7');
  for(const [entry,when,corrupt] of [
   [inactive,blockedComplete,t=>t.change_report.decision='REVIEW'],
   [inactive,blockedComplete,t=>t.change_report.factors.find(f=>f.points===80).code='ASM_DISABLED'],
@@ -150,12 +158,17 @@ test('all phases reject corrupt coverage, generated receipts and contradictory a
   [service,generated,t=>t.change_report.rollback.gate.verified=false],
   [service,generated,t=>t.change_report.sha256.rollback='0'.repeat(64)],
   [service,generated,t=>t.change_report.finding_codes={OPAQUE:1}],
-  [service,heldComplete,t=>t.manual_rollback.coverage.gap_count++],
-  [service,heldComplete,t=>t.manual_rollback.coverage.gaps[0].object='ltm node /Common/misattributed'],
-  [service,heldComplete,t=>t.manual_rollback.coverage.gaps[0].codes=['OTHER']],
-  [service,heldComplete,t=>t.manual_rollback.coverage.gaps[0].removed=false],
-  [service,heldComplete,t=>t.coverage.gaps[0].line++],
-  [service,heldComplete,t=>t.coverage.by_kind={}],
+  [service,blockedComplete,t=>t.change_report.decision='REVIEW'],
+  [service,blockedComplete,t=>t.change_report.factors.find(f=>f.code==='ASM_ASSOCIATION').points--],
+  [service,blockedComplete,t=>t.change_report.factors.find(f=>f.code==='ASM_ASSOCIATION').code='ASM_DISABLED'],
+  [service,blockedComplete,t=>t.manual_rollback.coverage.gap_count++],
+  [service,blockedComplete,t=>t.generated_rollback.native_verified=true],
+  [unresolved,heldComplete,t=>t.manual_rollback.coverage.gap_count++],
+  [unresolved,heldComplete,t=>t.manual_rollback.coverage.gaps[0].object='ltm node /Common/misattributed'],
+  [unresolved,heldComplete,t=>t.manual_rollback.coverage.gaps[0].codes=['OTHER']],
+  [unresolved,heldComplete,t=>t.manual_rollback.coverage.gaps[0].removed=false],
+  [unresolved,heldComplete,t=>t.coverage.gaps[0].line++],
+  [unresolved,heldComplete,t=>t.coverage.by_kind={}],
   [service,alternateComplete,t=>t.generated_rollback.native_verified=true],
   [service,alternateComplete,t=>t.manual_rollback.coverage.truncated=true],
   [service,alternateComplete,t=>t.manual_rollback.coverage.percent=0],
@@ -179,6 +192,26 @@ test('all phases reject corrupt coverage, generated receipts and contradictory a
   assert.equal(result.status,'UNCONFIRMED',String(corrupt));
   assert.equal(result.alternate,undefined);
  }
+});
+
+test('an ASM + LTM worker result cannot stand in for the GTM inventory on an inactive attachment',async()=>{
+ const service=entries.find(e=>e.source==='rc30-asm-services #32');
+ let substituted=false;
+ const result=await recoveryReview(service.source,async data=>{
+  if(!substituted&&data.mode===9&&data.change.includes(' inactive ')){
+   const base=data.base.replace('sys provision gtm { level nominal }\n','');
+   assert.notEqual(base,data.base);
+   const other=await inspect({...data,base});
+   assert.equal(other.forward_status,'PASS');
+   substituted=true;
+   return other;
+  }
+  return inspect(data);
+ });
+ assert.ok(substituted);
+ held(result);
+ assert.equal(result.status,'UNCONFIRMED');
+ assert.equal(result.alternate,undefined);
 });
 
 test('an earlier receipt cannot substitute for a new replay or a changed settings excerpt',async()=>{

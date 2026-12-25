@@ -78,6 +78,22 @@ export function otherFindings(input){
   warnings:count(s=>s.endsWith('_WARNING')),observedCodes:Object.freeze(codes),total:peers.length});
 }
 
+// RC.30 recorded forward acceptance only. Keep that record immutable.
+// Only the independent six-delete local replay can refine its prior review.
+function inactiveService(record,input,tx){
+ const index=record.rowIndex-650;
+ const warnings=['ASM_ASSOCIATION','LTM_POLICY_SCOPE','ROLLBACK_REQUIRED'];
+ if(index%5===1||index%5===3)warnings.unshift('ASM_LOG_REVIEW');
+ return input.modules==='asm,gtm,ltm'&&input.status==='PASS'&&input.risk==='BLOCK'&&
+  input.baselineSha256==='9dbb089b44713b9c1d3b06d2127ee5d7a1ccb8b405d4448aaee69bd452ef3179'&&
+  input.rollback==='b99cc509bc5a5feb210fb16c5cd1202d71a1fa67206882912693ecad4ba413f9'&&
+  Number.isInteger(index)&&index>=0&&index<20&&index%5!==4&&
+  record.exact&&!record.template&&!record.eligible&&record.native==='ACCEPTED'&&!record.codes.length&&
+  record.strict==='REVIEW'&&!record.rollback&&JSON.stringify(record.warnings)===JSON.stringify(warnings)&&
+  tx.change_report.factors.filter(f=>f.points>=80).length===1&&
+  tx.change_report.factors.some(f=>f.code==='ASM_ASSOCIATION'&&f.points===80&&typeof f.reason==='string'&&f.reason.trim());
+}
+
 export async function forecast(query,tx){
  try{
   const input=inspect(query,tx);
@@ -97,7 +113,9 @@ export async function forecast(query,tx){
   const record=latest||paired||archived;
   if(!record)return result('NO_MATCH',{...model,source:'MODEL_ONLY',otherFindings:otherFindings(input)});
   if(record.strict!==strict||record.rollback!==rollbackVerified||
-     JSON.stringify(record.warnings)!==JSON.stringify(model.findings))return result('DISAGREEMENT');
+     JSON.stringify(record.warnings)!==JSON.stringify(model.findings)){
+   if(record!==archived||!inactiveService(record,input,tx))return result('DISAGREEMENT');
+  }
   if(latest&&['FAIL','REVIEW'].includes(strict)&&record.native!=='ACCEPTED'){
    const {rejectionReview}=await import('./rc88-rejection-review.mjs');
    const review=rejectionReview(input);

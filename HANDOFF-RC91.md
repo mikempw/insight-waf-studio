@@ -2,7 +2,9 @@
 
 ## Current paired validation
 
-Use the six `-asm-provisioning` files from RC.91. [Current results](RC91-REVIEWS.md) cover the same 8,880 unique inputs on the original two profiles. Both offline engines block 4,141 refused inputs and verify 2,740 accepted inputs with exact modeled restoration. Another 1,973 accepted inputs and 26 warnings still require review. The archive contains validation-only observations. Keep the 73 live recovery reviews and both quarantines open.
+Use the six `-asm-gtm-recovery` files from RC.91. [Current results](RC91-REVIEWS.md) cover the same 8,880 unique inputs on the original two profiles. Both offline engines block 4,141 refused inputs and verify 2,740 accepted inputs with exact modeled restoration. Another 1,973 accepted inputs and 26 warnings still require review. The archive contains validation-only observations. Keep the 73 live recovery reviews and both quarantines open.
+
+See the [recovery report](RC91-RECOVERY-REVIEWS.md) for the 16 historical ASM + GTM + LTM services. Run `node --test test/rc91-review-audit.test.mjs test/rc88-forecast.test.mjs` with the matching Linux verifier. The [repeat run](test/rc91-ve-reviews-repeat.json) used ASM + LTM and APM + LTM. It matched all 95 checks. The three-module inventory relies on the original RC.30 merge receipt and a local inverse rehearsal. Only a committed test can establish live recovery.
 
 Start with the [ASM provisioning check](RC91-REVIEWS.md#asm-policy-visibility). The same merge can pass modeled removal and still require a deployment block. The [new receipts](test/rc91-ve-asm-provisioning-repeat.json) repeat the original namespace and method checks. Reproduce them locally with `node --test test/rc91-ve-asm-provisioning-repeat.test.mjs test/rc91-asm-provisioning-audit.test.mjs`. The current comparison audits retain the old result hashes as independent checks.
 

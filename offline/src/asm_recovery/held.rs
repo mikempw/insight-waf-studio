@@ -222,8 +222,39 @@ pub(crate) fn risk(db: &Db) -> Option<Risk> {
     guard_risk(db, RELEASE).or_else(|| existing_risk(db))
 }
 
+// The RC.30 service was created on this inventory. GTM is unchanged
+// throughout the rehearsal. Keep the general two-module model separate.
+fn historical_inventory(state: &Db) -> bool {
+    state.len() == 10
+        && state.values().filter(|o| o.source == "baseline").count() == 4
+        && [
+            ("sys global-settings", "hostname lab.example.invalid"),
+            ("sys provision asm", "level nominal"),
+            ("sys provision gtm", "level nominal"),
+            ("sys provision ltm", "level nominal"),
+        ]
+        .iter()
+        .all(|(key, body)| {
+            state.get(*key).is_some_and(|o| {
+                o.source == "baseline"
+                    && !o.repeated
+                    && o.fields.get("<body>").is_some_and(|f| same(&f.args, body))
+            })
+        })
+}
+
+pub(crate) fn historical_merge(base: &Db, state: &Db, release: Option<[u32; 4]>) -> bool {
+    release == RELEASE
+        && base.len() == 4
+        && base.keys().all(|k| state.get(k).is_some_and(|o| o.source == "baseline"))
+        && historical_inventory(state)
+        && existing_risk(state) == Some(INACTIVE)
+}
+
 fn existing_risk(db: &Db) -> Option<Risk> {
-    if !matches!(db.len(), 9 | 10) || !dns::modeled_lab(db) || !db.contains_key("sys provision asm")
+    let historical = historical_inventory(db);
+    if !historical
+        && (!matches!(db.len(), 9 | 10) || !dns::modeled_lab(db) || !db.contains_key("sys provision asm"))
     {
         return None;
     }
@@ -263,6 +294,12 @@ fn existing_risk(db: &Db) -> Option<Risk> {
     let classic = pools.len() == 1;
     for pool in &pools {
         members(db.get(&format!("ltm pool {pool}"))?, db, classic, &mut seen)?;
+    }
+    if historical {
+        if !classic || rule.is_some() {
+            return None;
+        }
+        return original(v, c, g, None, port == "443").filter(|risk| *risk == INACTIVE);
     }
     if classic && db.len() == 9 + usize::from(rule.is_some()) {
         original(v, c, g, rule, port == "443")

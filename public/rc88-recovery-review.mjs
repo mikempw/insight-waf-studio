@@ -25,10 +25,9 @@ export function serviceRisk(findings,modules){
  const prior=findings.slice(0,-1).join(',');
  if(['MONITOR_ZERO','MONITOR_ZERO,MONITOR_TIMING','POOL_PRIORITY_CAPACITY','RATE_MASK_SCOPE'].includes(prior))
   return findings[0];
- // The original ASM + GTM + LTM inventory and the APM peer have no
- // matching inverse proof. Neither can borrow the ASM + LTM result.
- if(modules!=='asm,ltm')return null;
- if(prior==='ASM_DISABLED,LTM_POLICY_SCOPE')return 'ASM_DISABLED';
+ // Only the inactive-policy services were rehearsed on the GTM inventory.
+ if(modules!=='asm,ltm'&&modules!=='asm,gtm,ltm')return null;
+ if(prior==='ASM_DISABLED,LTM_POLICY_SCOPE'&&modules==='asm,ltm')return 'ASM_DISABLED';
  return ['ASM_ASSOCIATION,LTM_POLICY_SCOPE','ASM_LOG_REVIEW,ASM_ASSOCIATION,LTM_POLICY_SCOPE'].includes(prior)
   ?'ASM_ASSOCIATION':null;
 }

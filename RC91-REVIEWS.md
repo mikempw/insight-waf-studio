@@ -1,6 +1,6 @@
 # RC.91 offline review progress
 
-The six `-asm-provisioning` prerelease files use the same 8,880 distinct configuration inputs as [the HTTP profile build](RC91-HTTP-PROFILES.md). The comparison covers 96 groups and 17,882 observations, including duplicates and both module profiles. Each SHA-256 input counts once in this table. An input remains under review if either profile still returns REVIEW.
+The six `-asm-gtm-recovery` prerelease files use the same 8,880 distinct configuration inputs as [the HTTP profile build](RC91-HTTP-PROFILES.md). The comparison covers 96 groups and 17,882 observations, including duplicates and both module profiles. Each SHA-256 input counts once in this table. An input remains under review if either profile still returns REVIEW.
 
 | Recorded appliance outcome | At freeze | Still under review | Changed to FAIL | Passed on both profiles after review |
 | --- | ---: | ---: | ---: | ---: |
@@ -8,6 +8,12 @@ The six `-asm-provisioning` prerelease files use the same 8,880 distinct configu
 | Rejected | 2,474 | 0 | 2,474 | 0 |
 | Warning | 26 | 26 | 0 | 0 |
 | Total | 4,990 | 1,999 | 2,474 | 517 |
+
+## Inactive WAF policy rollback
+
+[Recovery cases 32–47](RC91-RECOVERY-REVIEWS.md) now pass strict offline removal on their original modeled ASM + GTM + LTM inventory. Rust and WebAssembly restored the baseline with both removal orders. Studio retains the recorded merge acceptance and blocks deployment because the attached policy is inactive. The two-profile counts above stay unchanged.
+
+The [December 25 rerun](test/rc91-ve-reviews-repeat.json) repeated 89 validation-only merges on ASM + LTM and six on APM + LTM. Both VEs reported only software update status differences during the stability checks. Neither had GTM provisioned. The original [ASM service receipt](test/rc30-asm-services.json) supplies the three-module merge evidence. TMM traffic handling and committed rollback remain unverified for these cases.
 
 ## ASM policy visibility
 
