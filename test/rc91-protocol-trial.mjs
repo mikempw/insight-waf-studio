@@ -20,6 +20,7 @@ import {gatewayVectors} from './rc91-gateway-vectors.mjs';
 import {tlsorderVectors} from './rc91-tlsorder-vectors.mjs';
 import {transitionVectors} from './rc91-transition-vectors.mjs';
 import {dnatwordsVectors} from './rc91-dnatwords-vectors.mjs';
+import {priorityVectors} from '../public/rc91-priority-vectors.mjs';
 import {dnatVectors} from '../public/rc91-dnat-vectors.mjs';
 import {backlogVectors} from '../public/rc91-backlog-vectors.mjs';
 import {thresholdVectors} from '../public/rc91-threshold-vectors.mjs';
@@ -148,6 +149,7 @@ const gatewayPin='3b8ccd2f7d685ba6ba88b67d25a35c5cadd59dd98c16d0044ee57472092102
 const tlsorderPin='db75e98fc4163a1d22dce2803d58d44415376c5cff67afd918213cee7f55ecd4';
 const transitionPin='39a3aa6a2a3e5ab8ee3decd2ab470251b2016fd314bc34cc452f5c1a62cf586c';
 const dnatwordsPin='05dbaaa49d7f285dd765e103206fc057fbf45fc4f899f9ffa5e3ad62c0f416b1';
+const priorityeditPin='256a7b2703af717a3cca507cbf4e923d97a71b27aaee8b278fded04d96b8fffb';
 const dnatPin='a41021df33fab791f6bbc10a6abdf8b481d12643107c3b7c04566710c0b04d60';
 const backlogPin='277fb55e662d7c0a9181347a6047a3e773f79f1b1f64d69db2d0df49607d3bed';
 const thresholdPin='5aade9481077a1664987643c87f6354641c8c6f74f18feba9b6250a263c1a6ee';
@@ -215,6 +217,13 @@ export function dnatwordsScript(){
 export function confirmDnatwords(stdout,snapshot){
  return parseRows(stdout,snapshot,reviewedEdits('dnatwords'),true);
 }
+export function priorityeditScript(){
+ check(arguments.length===0);
+ return aclDiagnostics(scopedScript(false,'priorityedit'));
+}
+export function confirmPriorityedit(stdout,snapshot){
+ return parseRows(stdout,snapshot,reviewedEdits('priorityedit'),true);
+}
 export function dnatScript(){
  check(arguments.length===0);
  return aclDiagnostics(scopedScript(false,'dnat'));
@@ -264,7 +273,23 @@ export function httpScript(){
 export function confirmHttp(stdout,snapshot){
  return parseRows(stdout,snapshot,reviewedHttp(),true);
 }
+function reviewedPriority(){
+ const rows=priorityVectors();
+ check(rows.length===56&&digest(rows)===priorityeditPin);
+ for(const {id,commands} of rows){
+  check(/^(four|six)-(http|tls)-[a-z-]+$/.test(id)&&commands.length>=8&&commands.length<=10);
+  const names=['net vlan qa_client','net vlan qa_server','net self qa_front','net self qa_back',
+   'ltm node qa_backend_a','ltm node qa_backend_b','ltm pool qa_origin','ltm virtual qa_vip'];
+  commands.forEach((c,i)=>{
+   check(/^[A-Za-z0-9_./:{} -]{1,700}$/.test(c));
+   if(i<8)check(c.startsWith('create '+names[i].replace(' qa_', ' /Common/qa_')+' '));
+   else check(c.startsWith('modify ltm pool /Common/qa_origin '));
+  });
+ }
+ return rows;
+}
 function reviewedEdits(supplement=false){
+ if(supplement==='priorityedit')return reviewedPriority();
  const rows=supplement==='transition'?transitionVectors():supplement==='dnatwords'?dnatwordsVectors():supplement==='dnat'?dnatVectors():supplement==='backlog'?backlogVectors():supplement==='threshold'?thresholdVectors():supplement==='quorum'?quorumVectors():supplement?restoreVectors():editVectors();
  check(rows.length===(supplement==='transition'?26:supplement==='dnatwords'?30:supplement==='dnat'?48:supplement==='backlog'?37:supplement==='threshold'?16:supplement==='quorum'?29:supplement?16:44)&&digest(rows)===(supplement==='transition'?transitionPin:supplement==='dnatwords'?dnatwordsPin:supplement==='dnat'?dnatPin:supplement==='backlog'?backlogPin:supplement==='threshold'?thresholdPin:supplement==='quorum'?quorumPin:supplement?restorePin:editPin));
  for(const {id,commands} of rows){
@@ -477,7 +502,7 @@ function scopedScript(acl,edit=false){
  check(hash(script)==='4ad6776fe18e66193ebf66ab3bf477d1c5c47f1ca9e3ee9fd0a7a4a313842392');
  const start=script.indexOf('\ntrial '),end=script.lastIndexOf('\nempty\n');
  check(start>0&&end>start);
- return script.slice(0,start)+'\n'+(transportScopes.includes(edit)?reviewedFaststack(edit):edit==='gateway'?reviewedGateway():edit==='tlsorder'?reviewedTlsOrder():['auto','http','affinity','dual'].includes(edit)?reviewedHttp(edit):edit?reviewedEdits(edit==='transition'?'transition':edit==='dnatwords'?'dnatwords':edit==='dnat'?'dnat':edit==='backlog'?'backlog':edit==='threshold'?'threshold':edit==='quorum'?'quorum':edit==='restore'):reviewedOrders(acl)).map(({id,commands})=>
+ return script.slice(0,start)+'\n'+(transportScopes.includes(edit)?reviewedFaststack(edit):edit==='gateway'?reviewedGateway():edit==='tlsorder'?reviewedTlsOrder():['auto','http','affinity','dual'].includes(edit)?reviewedHttp(edit):edit?reviewedEdits(edit==='transition'?'transition':edit==='dnatwords'?'dnatwords':edit==='priorityedit'?'priorityedit':edit==='dnat'?'dnat':edit==='backlog'?'backlog':edit==='threshold'?'threshold':edit==='quorum'?'quorum':edit==='restore'):reviewedOrders(acl)).map(({id,commands})=>
   'trial '+id+' '+commands.map(quote).join(' ')).join('\n')+script.slice(end);
 }
 
@@ -553,6 +578,8 @@ const transitionFixed=Object.freeze({...fixed,purpose:'transition-discard',vecto
 export function checkTransitionReceipt(receipt){return validateReceipt(receipt,transitionFixed,reviewedEdits('transition'))}
 const dnatwordsFixed=Object.freeze({...fixed,purpose:'dnatwords-discard',vectorDigest:dnatwordsPin,perProfile:30});
 export function checkDnatwordsReceipt(receipt){return validateReceipt(receipt,dnatwordsFixed,reviewedEdits('dnatwords'))}
+const priorityeditFixed=Object.freeze({...fixed,purpose:'priorityedit-discard',vectorDigest:priorityeditPin,perProfile:56});
+export function checkPriorityeditReceipt(receipt){return validateReceipt(receipt,priorityeditFixed,reviewedEdits('priorityedit'))}
 const dnatFixed=Object.freeze({...fixed,purpose:'dnat-discard',vectorDigest:dnatPin,perProfile:48});
 export function checkDnatReceipt(receipt){return validateReceipt(receipt,dnatFixed,reviewedEdits('dnat'))}
 const backlogFixed=Object.freeze({...fixed,purpose:'backlog-discard',vectorDigest:backlogPin,perProfile:37});
@@ -580,7 +607,7 @@ function validateReceipt(receipt,scope,vectors){
  check(Array.isArray(reports)&&reports.length===2);
  for(const rows of reports){
   check(Array.isArray(rows)&&rows.length===vectors.length);
-  vectors.forEach(({id,commands},i)=>checkedRow(id,rows[i],[aclFixed,editFixed,restoreFixed,httpFixed,autoFixed,affinityFixed,dualFixed,quorumFixed,thresholdFixed,dnatwordsFixed,dnatFixed,backlogFixed,...stackFixed.values(),gatewayFixed,tlsorderFixed,transitionFixed].includes(scope)?commands.length:0));
+  vectors.forEach(({id,commands},i)=>checkedRow(id,rows[i],[aclFixed,editFixed,restoreFixed,httpFixed,autoFixed,affinityFixed,dualFixed,quorumFixed,thresholdFixed,dnatwordsFixed,priorityeditFixed,dnatFixed,backlogFixed,...stackFixed.values(),gatewayFixed,tlsorderFixed,transitionFixed].includes(scope)?commands.length:0));
  }
  check(isDeepStrictEqual(receipt,{...scope,profiles,started,finished,evidence,reports}));
  return receipt;
@@ -639,6 +666,11 @@ export async function dnatwordsTrial(host,pins,sockets,anchor,args){
  check(arguments.length===5);
  return pairedTrial(host,pins,sockets,anchor,args,
   dnatwordsScript(),dnatwordsFixed,confirmDnatwords,checkDnatwordsReceipt,'rc91/dnatwords');
+}
+export async function priorityeditTrial(host,pins,sockets,anchor,args){
+ check(arguments.length===5);
+ return pairedTrial(host,pins,sockets,anchor,args,
+  priorityeditScript(),priorityeditFixed,confirmPriorityedit,checkPriorityeditReceipt,'rc91/priorityedit');
 }
 export async function dnatTrial(host,pins,sockets,anchor,args){
  check(arguments.length===5);
