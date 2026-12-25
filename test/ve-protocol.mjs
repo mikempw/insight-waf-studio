@@ -18,6 +18,7 @@ const scopes=[
  ['namespace-rc91','namespace_rc91','Read fixed AFM namespace availability and discard ACL controls.','namespace91'],
  ['restore-rc91','restore_rc91','Validate and discard fixed staged LTM inverse controls under paired inventory guards.','restore91'],
  ['quorum-rc91','quorum_rc91','Validate and discard fixed LTM pool monitor edits on both VEs.','quorum91'],
+ ['gateway-rc91','gateway_rc91','Validate and discard fixed HTTP protocol and transport sequences on both VEs.','gateway91'],
  ['tlsorder-rc91','tlsorder_rc91','Validate and discard fixed TLS profile inheritance and removal sequences on both VEs.','tlsorder91'],
  ['transition-rc91','transition_rc91','Validate and discard fixed LTM queue and last-hop transitions on both VEs.','transition91'],
  ['backlog-rc91','backlog_rc91','Validate and discard fixed LTM pool queue and recovery edits on both VEs.','backlog91'],
@@ -198,6 +199,11 @@ async function probe(){
    if(process.argv.length!==10||account!=='root')throw Error();
    const {quorumTrial}=await import('./rc91-protocol-trial.mjs');
    return quorumTrial(host,pins,process.argv.slice(6,9),process.argv[9],args);
+ }
+ if(operation==='gateway91'){
+   if(process.argv.length!==10||account!=='root')throw Error();
+   const {gatewayTrial}=await import('./rc91-protocol-trial.mjs');
+   return gatewayTrial(host,pins,process.argv.slice(6,9),process.argv[9],args);
  }
  if(operation==='tlsorder91'){
    if(process.argv.length!==10||account!=='root')throw Error();
