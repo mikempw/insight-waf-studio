@@ -65,3 +65,23 @@ test('fixed repair batches only reset or remove their own listener and dependenc
   assert.equal(objects.size,id.endsWith('cleanup')?0:4);
  }
 });
+
+test('the stock TLS context matrix changes only profiles on new lab objects',async()=>{
+ const {fpcontextVectors}=await import('./rc91-fpcontext-vectors.mjs');
+ const {commands}=await import('./ltm-transaction.mjs');
+ const rows=fpcontextVectors();
+ assert.throws(()=>fpcontextVectors('all'));
+ assert.equal(new Set(rows.map(r=>r.commands.join('\n'))).size,27);
+ assert.deepEqual(rows.find(r=>r.id==='cookie-all-all').commands,commands);
+ assert.deepEqual(rows.find(r=>r.id==='bridge-empty-all').commands,faststackVectors().find(r=>r.id==='bridge-stock').commands);
+ assert.equal(isInspection('fpcontext91'),true);
+ assert.equal(isInspection('fpcontext91-commit'),false);
+ const script=faststackScript('fpcontext');
+ assert.deepEqual(script.match(/submit cli transaction[^']*/g),['submit cli transaction validate-only']);
+ assert.doesNotMatch(script,/save sys|load sys|commit cli/);
+ assert.deepEqual(script.split('\n').filter(l=>l.startsWith('trial ')),
+  rows.map(r=>'trial '+r.id+" '"+r.commands.join("' '")+"'"));
+ for(const {commands:batch} of rows){
+  assert.ok(Object.isFrozen(batch)&&batch.every(c=>/^create ltm (node|virtual|pool) \/Common\/qa_[a-z_]+ /.test(c)));
+ }
+});

@@ -10,6 +10,7 @@ import {aclVectors,aclControlVectors} from '../public/rc91-acl-vectors.mjs';
 import {quorumVectors} from '../public/rc91-quorum-vectors.mjs';
 import {transportScopes} from './rc91-faststack-scopes.mjs';
 import {faststackVectors} from './rc91-faststack-vectors.mjs';
+import {fpcontextVectors} from './rc91-fpcontext-vectors.mjs';
 import {fprepairVectors} from './rc91-fprepair-vectors.mjs';
 import {gatewayVectors} from './rc91-gateway-vectors.mjs';
 import {tlsorderVectors} from './rc91-tlsorder-vectors.mjs';
@@ -274,6 +275,7 @@ export function confirmEdit(stdout,snapshot){
  return parseRows(stdout,snapshot,reviewedEdits(),true);
 }
 const stackPins={
+ fpcontext:[27,'84cf9c5c763e79125ce9dfc8c6fedc82536f2c4a6d230a8aa8ec1403ecb2860f'],
  fprepair:[28,'374c53d4c81e5700f60ee2f9d7ed12a9be0d52428a41220e36d0ff03ec180c9f'],
  fpclear:[37,'fa62848ef85dfbf6def5e2c289b996a23c22c2b229b142d4d0a988d9b3941c51'],
  fpterminating:[45,'f93877692250b7b3d1dafac6610e675c6dd1a73a4b2237beeaccd4aab91a9961'],
@@ -283,6 +285,11 @@ const stackPins={
 function reviewedFaststack(key){
  check(transportScopes.includes(key));
  const [total,pin]=stackPins[key];
+ if(key==='fpcontext'){
+  const rows=fpcontextVectors();
+  check(rows.length===total&&digest(rows)===pin);
+  return checkProfileBatches(rows,/^(bridge|cookie|plain)-(all|empty|bare)-(all|empty|bare)$/,3,4);
+ }
  if(key==='fprepair'){
   const rows=fprepairVectors();
   check(rows.length===total&&digest(rows)===pin);
