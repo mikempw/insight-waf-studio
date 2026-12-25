@@ -529,7 +529,8 @@ impl Scan<'_, '_> {
                 continue;
             };
             let asm = list(o, "controls").iter().any(|t| t.word == "asm");
-            let held_guard = self.out.modeled_merge && crate::asm_recovery::guard_risk(self.state, self.release).is_some();
+            let held_guard = self.out.modeled_merge && crate::asm_recovery::guard_risk(self.state, self.release).is_some()
+                || crate::dns::waf_site(self.state, self.release);
             if !held_guard && crate::transaction::forwarding_policy(o, self.state, self.release)
                 && (!self.has_http_profile(i.o)
                     || val(i.o, "ip-protocol") != Some("tcp")
@@ -677,7 +678,7 @@ impl Scan<'_, '_> {
                             (stock_http_attachment(i.o)
                                 && crate::http_routing::supported(&candidate, self.state, self.release))
                                 || (crate::bindings::stock_profiles(i.o) == Some((true, true))
-                                    && crate::asm_recovery::draft_route(
+                                    && crate::asm_recovery::literal_route(
                                         &candidate, self.state, self.release,
                                     ))
                         });

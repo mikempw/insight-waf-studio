@@ -1,6 +1,6 @@
 # RC.91 offline review progress
 
-The six `-traffic-risks` prerelease files use the same 8,880 distinct configuration inputs as [the HTTP profile build](RC91-HTTP-PROFILES.md). The comparison covers 96 groups and 17,882 observations, including duplicates and both module profiles. Each SHA-256 input counts once in this table. An input remains under review if either profile still returns REVIEW.
+The six `-dns-waf-rollback` prerelease files use the same 8,880 distinct configuration inputs as [the HTTP profile build](RC91-HTTP-PROFILES.md). The comparison covers 96 groups and 17,882 observations, including duplicates and both module profiles. Each SHA-256 input counts once in this table. An input remains under review if either profile still returns REVIEW.
 
 | Recorded appliance outcome | At freeze | Still under review | Changed to FAIL | Passed on both profiles after review |
 | --- | ---: | ---: | ---: | ---: |
@@ -8,6 +8,16 @@ The six `-traffic-risks` prerelease files use the same 8,880 distinct configurat
 | Rejected | 2,474 | 0 | 2,474 | 0 |
 | Warning | 26 | 26 | 0 | 0 |
 | Total | 4,990 | 2,029 | 2,474 | 487 |
+
+## DNS, LTM and WAF rollback
+
+In **Configuration merge**, choose **Follow DNS sites to an HTTPS service**, select the standard example and run the offline check. Choose **Rehearse rollback offline** to see a second inventory with the missing modules provisioned. The editor keeps your original selection, draft and risk decision. It withholds the script for the other inventory.
+
+Both VEs previously checked the same 120 DNS and WAF declarations on TMOS 17.5.1.6 build 0.0.25. Each accepted 51 and refused 69. Neither original profile included GTM. The [paired controls](test/rc91-sites-recovery.test.mjs) use those archived outcomes. No new device validation or configuration commits were made for this change.
+
+Of the 51 accepted declarations, 13 now restore the modeled baseline with nominal ASM, GTM and LTM, with or without APM. The local check requires both DNS transports, two monitored sites, a matching HTTPS listener and a blocking WAF action for both the protected and fallback paths. The other 38 still lack a complete modeled inverse on those inventories. All original reviews remain open.
+
+[Request tests](test/rc91-publication-route.test.mjs) compare the WAF selection to the configured backend for a matching hostname. An unlisted hostname cannot establish that route. One site has no local listener in the supplied configuration. Studio retains a deployment block until DNS failover, TLS and WAF enforcement are verified independently. Real traffic was not sent.
 
 ## Traffic checks on existing configurations
 
@@ -59,7 +69,7 @@ The [warning mappings](test/rc91-warning-comparison.test.mjs) check the exact te
 
 In the configuration merge editor, choose **Rehearse rollback offline**. When a separate inventory restores the model but has a service risk, open **Synthetic inventory · Deployment blocked**. The panel explains the risk, shows the modeled provisioning and keeps the original proposal and baseline intact. It supplies no rollback script for the selected profile.
 
-Both VEs accepted these 330 existing declarations in validation-only trials on the **original** inventories. The 559 comparisons below reran those declarations with additional nominal provisioning in an empty model. Both engines verified complete removal there. They refused 3,426 omissions and 559 wrong targets. A one-command rollback uses only a wrong target because an empty script would request generation.
+Both VEs accepted these 343 existing declarations in validation-only trials on the **original** inventories. The 585 comparisons below reran those declarations with additional nominal provisioning in an empty model. Both engines verified complete removal there. They refused 3,878 omissions and 585 wrong targets. A one-command rollback uses only a wrong target because an empty script would request generation.
 
 | Service risk in the separate model | Profile checks | Missing steps blocked |
 | --- | ---: | ---: |
@@ -70,14 +80,15 @@ Both VEs accepted these 330 existing declarations in validation-only trials on t
 | DNS dependencies appear after their consumers | 30 | 308 |
 | DNS uses one transport or different TCP and UDP addresses | 18 | 216 |
 | Round-robin pool cannot establish ordered site failover | 12 | 134 |
+| DNS failover and WAF enforcement across two sites | 26 | 452 |
 
 The access and firewall checks require the original module inventory plus explicit modeled provisioning for the missing modules. The engine checks the complete graph before generating removals. It refuses a wrong path, an existing object or an early dependency deletion. Confirm authentication and any WAF enforcement independently. A modeled firewall rollback does not decide what a packet will do when a selector is unresolved.
 
-The DNS checks require an explicit GTM inventory and a complete set of linked objects. The engine checks the rollback order even inside a transaction. No DNS answer, TMM path or live removal was tested on the synthetic inventory. The original profile checks keep their holds. These comparisons add no inputs to the catalogue.
+The DNS checks require an explicit GTM inventory and a complete set of linked objects. The engine checks the rollback order even inside a transaction. These local checks cannot establish actual DNS responses, traffic delivery or live removal. The original profile checks keep their holds. These comparisons add no inputs to the catalogue.
 
 The separate URL-filter recovery control covered APM, ASM, LTM and SWG together. Studio explains the missing evidence for 65 existing declarations that also need AFM, AVR, CGNAT, Fraud Protection or PEM. Neither original inventory established recovery for those combinations.
 
-Run `node scripts/rc91-rehearsal-audit.mjs --inventory --native --csv inventory.csv` on Linux with Node 24 and the matching native verifier. Choose a new file. Omit `--native` to run WebAssembly alone. The CSV contains identifiers, hashes and outcomes. The native comparison checked 11,784 full reports across the selected groups. Its CSV has SHA-256 `f9cf995017525a778c59b95e71a71829863acc23d5cc04974c263301d906223a`. The earlier service checks below use the original inventories unless otherwise indicated.
+Run `node scripts/rc91-rehearsal-audit.mjs --inventory --native --csv inventory.csv` on Linux with Node 24 and the matching native verifier. Choose a new file. Omit `--native` to run WebAssembly alone. The CSV contains identifiers, hashes and outcomes. The native comparison checked 12,684 full reports across the selected groups. Its CSV has SHA-256 `a6b74484b5eca5ce45b743e08290aac29aee2fdef6a407e349e84c82fda28b05`. The earlier service checks below use the original inventories unless otherwise indicated.
 
 ## Protected proxies and persistence
 

@@ -151,8 +151,7 @@ const siteRisks={
  'late-pool':'DNS_SITE_ORDER','query-late':'DNS_SITE_ORDER',
  'query-udp':'DNS_QUERY_TRANSPORT','query-tcp':'DNS_QUERY_TRANSPORT','query-alternate':'DNS_QUERY_TRANSPORT'
 };
-async function riskExercise(data,{id,group}){
- const code=siteRisks[id.slice(group.length+1)];
+async function riskExercise(data,{id,group},code=siteRisks[id.slice(group.length+1)]){
  const profile=provisioned(data.modules,group),base=modeledBaseline(profile);
  assert.notEqual(base,data.base,id);
  assert.equal(data.tx.status,'REVIEW',id);
@@ -239,7 +238,13 @@ async function catalog(part,rows,expected,expectedOmissions){
     assert.equal(proof.inverse,hash(undo));
     assert.equal(proof.negativeControls,1);
     const other=siteProfile(part,rows[i],modules);
-    if(other)await profileExercise(data,other);
+    // Match the complete ordered web graph on a fresh inventory only.
+    const publication=part==='dnswaf'||part==='dnswafcustom';
+    const {key,group}=rows[i];
+    if(publication&&(['standard','west-first'].includes(key)||key==='different-host'&&group!=='host')){
+     await riskExercise(data,{id,group:'waf'},'DNS_WAF_SITE');
+     conditional++;
+    }else if(other)await profileExercise(data,other);
     else if(['sites','queries'].includes(part)&&siteRisks[id.slice(rows[i].group.length+1)]){
      await riskExercise(data,rows[i]);
      conditional++;
@@ -259,7 +264,7 @@ async function catalog(part,rows,expected,expectedOmissions){
     omissions++;
    }
   }
-  assert.equal(conditional,({sites:15,queries:12})[part]??0,modules);
+  assert.equal(conditional,({sites:15,queries:12,dnswaf:8,dnswafcustom:5})[part]??0,modules);
   assert.equal(accepted,expected,modules);
   assert.equal(omissions,expectedOmissions,modules);
  }

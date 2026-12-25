@@ -11,7 +11,7 @@ pub(crate) mod recovery;
 mod sites;
 #[path = "dns_service.rs"]
 mod service;
-pub(crate) use service::{site_hazard, site_rank};
+pub(crate) use service::{site_hazard, site_rank, waf_site};
 
 // Only a fresh merge against the separate nominal GTM inventory can
 // qualify a supplemental rehearsal. No existing declaration was replaced.

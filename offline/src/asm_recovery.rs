@@ -213,12 +213,12 @@ pub(crate) fn still_referenced(
 pub(crate) fn routed_binding(o: &Obj, state: &Db, release: Option<[u32; 4]>) -> bool {
     routed_shape(o, state, release, false)
         || crate::http_routing::guarded_route(o, state, release)
+        || literal_route(o, state, release) && crate::dns::waf_site(state, release)
 }
 
-// Both 17.5.1.6 VEs accepted a draft with literal HTTP host equality,
-// forwarding and a final unconditional guard. This is a publication warning
-// only. Drafts remain outside automatic rollback qualification.
-pub(crate) fn draft_route(o: &Obj, state: &Db, release: Option<[u32; 4]>) -> bool {
+// Literal host equality is used in the draft warning and in complete
+// DNS publications. This shape alone cannot qualify a policy for rollback.
+pub(crate) fn literal_route(o: &Obj, state: &Db, release: Option<[u32; 4]>) -> bool {
     routed_shape(o, state, release, true)
 }
 
