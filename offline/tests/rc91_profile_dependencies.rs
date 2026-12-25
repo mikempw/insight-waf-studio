@@ -175,7 +175,8 @@ fn every_profile_check_is_bound_to_the_exact_baseline_and_rollback_gate() {
                 assert_eq!(hits.len(), 1, "case {index}: {}", tx["findings"]);
                 assert_eq!(tx["rollback_gate"]["verified"], false);
                 if matches!(code, "ASM_HTTP_REQUIRED" | "ACCESS_HTTP_REQUIRED") {
-                    assert_eq!(tx["status"], "REVIEW");
+                    assert_eq!(tx["status"], "FAIL");
+                    assert_eq!(hits[0]["level"], "FAIL");
                     assert!(findings(&tx, "WEBSECURITY_HTTP_PROFILE").is_empty());
                 } else {
                     assert_eq!(tx["status"], "FAIL");

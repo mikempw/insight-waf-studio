@@ -5,6 +5,7 @@ import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 import {runInNewContext} from 'node:vm';
 import {report} from '../scripts/rc88-full-report.mjs';
+import {start,readReceipt} from '../scripts/rc91-review-baseline.mjs';
 import {selectCases} from './ve-corpus.mjs';
 import {workerBytes} from './rc88-cross-trial.mjs';
 import {fullLookup} from '../public/rc88-full-lookup.mjs';
@@ -61,6 +62,8 @@ test('replay every live declaration in the browser and verify the matching appli
  runInNewContext(readFileSync('public/offline-worker.js','utf8'),ctx);
  const parts=stored.receipts.map(({part})=>selectCases('rc88-full-asm-'+part));
  const dependencyChecks=new Map(Object.keys(stored.profiles).map(modules=>[modules,[]]));
+ const closures=new Map(start.profiles.map(modules=>[modules,[]]));
+ const paired=stored.receipts.map(({part})=>readReceipt(part));
  let checks=0,blockedRejections=0,transportChecks=0;
  for(const {index,modules,sha256,template,strict,native,codes,earlierCodes} of live.rows){
   const base=modeledBaseline(modules),change=parts[Math.floor(index/194)][index%194].text;
@@ -117,7 +120,29 @@ test('replay every live declaration in the browser and verify the matching appli
     ['FAIL','BLOCK',false]);
    dependencyChecks.get(modules).push([index,sha256,code,id]);
   }
-  const expected=limit||corrected||dependency||[524,566].includes(index)?'FAIL':strict;
+  // The current inventory can resolve more dependencies than the original
+  // engine. Require the same input, two actual refusals and a pinned reason.
+  const scoped=Array.from(ctx.result.findings).filter(f=>f.level==='FAIL'&&
+   f.scope?.startsWith('Modeled empty lab inventory only.'));
+  const resolved=!dependency&&strict==='REVIEW'&&scoped.length>0;
+  if(resolved){
+   const part=Math.floor(index/194),ordinal=index%194;
+   const frozen=start.results.find(row=>row.part===part);
+   assert.equal(frozen.inputs,paired[part].inputs);
+   assert.ok(frozen.rows.every(row=>row.strict[ordinal]==='R'&&row.forecast[ordinal]==='R'));
+   if([1103,1107].includes(index)){
+    assert.deepEqual([native,codes,scoped.map(f=>f.code)],['SYNTAX_REJECTED',[],['AFM_LIST_FORMAT']]);
+   }else assert.equal(native,'MCPD_REJECTED');
+   assert.equal(digest(change),sha256);
+   for(const rows of paired[part].reports){
+    assert.deepEqual(rows[ordinal].slice(0,2),[1,native]);
+   }
+   assert.ok(scoped.every(f=>f.source==='candidate'));
+   assert.deepEqual([ctx.result.forward_status,ctx.result.change_report.decision,ctx.result.rollback_gate.verified],
+    ['FAIL','BLOCK',false]);
+   closures.get(modules).push([index,sha256,scoped.map(f=>f.code),native,codes]);
+  }
+  const expected=limit||corrected||dependency||resolved||[524,566].includes(index)?'FAIL':strict;
   assert.equal(ctx.result.status,expected);
   const result=await recordedMerge(base,change,modules,stored.version,ctx.result);
   if(index===284&&modules==='apm,ltm'){
@@ -136,6 +161,10 @@ test('replay every live declaration in the browser and verify the matching appli
  assert.equal(checks,2706);
  assert.equal(blockedRejections,626);
  assert.equal(transportChecks,8);
+ for(const rows of closures.values()){
+  assert.equal(rows.length,135);
+  assert.equal(digest(JSON.stringify(rows)),'45bd0dea78b63c7ca6f20e0f324851e363e3239d70a819fecf50642295997145');
+ }
  for(const rows of dependencyChecks.values()){
   assert.equal(rows.length,11);
   assert.equal(digest(JSON.stringify(rows)),'ff2aba4c098784a72ca4de2cbd53209de4d809f23f4a8d9ed84aafb5ec65f9e4');

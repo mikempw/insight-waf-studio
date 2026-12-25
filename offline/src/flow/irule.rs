@@ -18,6 +18,10 @@ struct Route<'a> {
     target: &'a str,
 }
 
+pub(crate) fn literal_irule_pool<'a>(o: &Obj<'a>) -> Option<&'a str> {
+    declaration(o).map(|route| route.target)
+}
+
 fn declaration<'a>(o: &Obj<'a>) -> Option<Route<'a>> {
     if o.repeated || !name(&o.name) {
         return None;

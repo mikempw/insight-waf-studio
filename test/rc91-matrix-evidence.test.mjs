@@ -84,8 +84,8 @@ test('verify every recorded result, changed diagnostics, warning and baseline bi
  }
  assert.equal(checked,4202);
  assert.equal(unique.size,2101);
- assert.equal(tightened,448);
- assert.equal(archivedUpdates,54);
+ assert.equal(tightened,916);
+ assert.equal(archivedUpdates,324);
  assert.equal(udpTlsReview,2);
 });
 

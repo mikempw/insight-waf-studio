@@ -1,6 +1,7 @@
 // Generate predictions from raw declarations and modeled baselines. No verdict
 // lookup in the predictor. Only the comparator reads appliance results.
 import assert from 'node:assert/strict';
+import {readReceipt} from './rc91-review-baseline.mjs';
 import {readFileSync,writeFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 import {spawnSync} from 'node:child_process';
@@ -86,11 +87,31 @@ export function checkActiveForecast(active,frozen){
   count++;
  }
  assert.equal(count,82);
+ // Pin the additional paired refusals separately from older adjustments.
+ // Each position includes both profiles and the original risk explanation.
+ const changed=[];
+ for(const [group,{part,inputs,rows}] of expected.entries()){
+  const receipt=readReceipt(part);
+  assert.equal(receipt.inputs,inputs);
+  for(let i=0;i<rows[0].length;i++)for(const [side,row] of rows.entries()){
+   if(row[i][0]===active.results[group].rows[side][i][0])continue;
+   assert.deepEqual(row[i].slice(0,2),['REVIEW','REJECTION_RISK']);
+   for(const peer of receipt.reports){
+    assert.equal(peer[i][0],1);
+    assert.ok(['SYNTAX_REJECTED','MCPD_REJECTED'].includes(peer[i][1]));
+   }
+   changed.push([part,i,side,...row[i]]);
+   row[i]=['FAIL','REJECTION_RISK','STRICT_FAILURE'];
+  }
+ }
+ assert.equal(changed.length,398);
+ assert.equal(hash(JSON.stringify(changed)),'e4e02c09d2e1f262b661e2bd75ca456f1bb376d3dc26f23d30b129251e9cbd07');
  assert.deepEqual(active.results,expected);
 }
 export function compare(predictions,live=false){
  const tally={},differences=[],unknown=[];
  for(const {part,inputs,rows} of predictions.results){
+  const receipt=readReceipt(part);
   const file=live?'native-live-'+part:typeof part==='number'?'repeat-live-'+part:part+'-live';
   const r=JSON.parse(readFileSync('test/rc88-'+file+'.json'));
   assert.equal(r.inputs,inputs);
@@ -105,8 +126,16 @@ export function compare(predictions,live=false){
    for(const [j,[strict,prediction,code]] of group.entries()){
     if(strict==='FAIL'&&r.predictions[i][j]==='REVIEW'){
      const code=promotion(part,j);
-     assert.ok(code);
-     if(['MEMBER_FIELDS','WEIGHTED_MEMBER_LIMIT','WEIGHTED_NODE_LIMIT'].includes(code))
+     if(!code){
+      const peer=receipt.reports[i][j];
+      assert.equal(inputs,receipt.inputs);
+      assert.equal(peer[0],1);
+      assert.equal(prediction,'REJECTION_RISK');
+      assert.equal(group[j][2],'STRICT_FAILURE');
+      assert.deepEqual(r.reports[i][j].slice(0,2),peer.slice(0,2));
+      if(peer[2]!==r.reports[i][j][2])
+       assert.deepEqual([peer[2],r.reports[i][j][2]].sort(),['01020036','01020056']);
+     }else if(['MEMBER_FIELDS','WEIGHTED_MEMBER_LIMIT','WEIGHTED_NODE_LIMIT'].includes(code))
       assert.deepEqual(r.reports[i][j],[1,'INPUT_REJECTED']);
      else{
       const diagnostic={ADDRESS_CONFLICT:'0107003b',COOKIE_HTTP:'01070096',

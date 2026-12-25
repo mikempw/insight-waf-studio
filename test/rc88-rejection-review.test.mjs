@@ -28,7 +28,8 @@ test('replay 364 rejected observations and 12 warnings, checking both VEs for ev
  try{await refresh(db,null,(id,text)=>fixtures.set(id.split('/').at(-1),text))}finally{db.close()}
  const ctx={TextEncoder,TextDecoder,atob,postMessage:r=>ctx.tx=r};
  runInNewContext(readFileSync('public/offline-worker.js','utf8'),ctx);
- let promoted=0,dependencies=0;
+ let promoted=0,dependencies=0,syntax=0;
+ const diagnosticChanges=[];
  const tally={REJECTED:0,WARNING:0,TEMPLATE:0,discarded:0,ldap:0,PASS:0,REVIEW:0};
  const distinct=new Set();
  for(const modules of data.profiles){
@@ -65,12 +66,31 @@ test('replay 364 rejected observations and 12 warnings, checking both VEs for ev
     assert.equal(plan.inputs,receipt.inputs);
     assert.deepEqual(receipt.profiles.map(row=>row.modules),data.profiles);
     assert.ok(ref.exact&&current.exact&&!current.rollback);
-    for(const reports of receipt.reports)assert.deepEqual(reports[index],[1,ref.native,...ref.codes]);
+    for(const [p,reports] of receipt.reports.entries()){
+     const profile={...query,modules:data.profiles[p],baselineSha256:data.baselines[p]};
+     const archive=fullLookup(profile),latest=matrixLookup(profile);
+     assert.ok(archive.exact&&latest.exact&&!latest.rollback);
+     assert.equal(archive.native,ref.native);
+     assert.deepEqual(archive.codes,ref.codes);
+     assert.deepEqual(reports[index],[1,archive.native,...latest.latestCheck.codes]);
+     if(p===data.profiles.indexOf(modules)&&archive.codes.join()!==latest.latestCheck.codes.join()){
+      assert.deepEqual(archive.codes,['01020056']);
+      assert.deepEqual(latest.latestCheck.codes,['01020036']);
+      assert.ok(tx.findings.some(f=>f.level==='FAIL'&&f.code==='UNRESOLVED'));
+      diagnosticChanges.push([part,index,p]);
+     }
+    }
     checkStrict(part,index,ref.strict,receipt.reports[data.profiles.indexOf(modules)][index],tx);
     const limit=limits.find(x=>x.digest===proposalSha256);
     const dependency=plan.rows.every(row=>row.strict[index]==='R');
     if(dependency){
-     assert.equal(ref.native,'MCPD_REJECTED');
+     if(ref.native==='SYNTAX_REJECTED'){
+      assert.equal(part,5);
+      assert.ok([133,137].includes(index));
+      assert.deepEqual(ref.codes,[]);
+      assert.ok(tx.findings.some(f=>f.level==='FAIL'&&f.code==='AFM_LIST_FORMAT'));
+      syntax++;
+     }else assert.equal(ref.native,'MCPD_REJECTED');
      assert.deepEqual(current.warnings,ref.warnings);
      assert.ok(tx.findings.some(f=>f.level==='FAIL'&&f.scope?.startsWith('Modeled empty lab inventory only.')));
      dependencies++;
@@ -140,5 +160,7 @@ test('replay 364 rejected observations and 12 warnings, checking both VEs for ev
  assert.deepEqual(tally,{REJECTED:362,WARNING:12,TEMPLATE:2,discarded:6,ldap:4,PASS:269,REVIEW:97});
  assert.equal(distinct.size,104);
  assert.equal(promoted,24);
- assert.equal(dependencies,22);
+ assert.equal(dependencies,292);
+ assert.equal(syntax,4);
+ assert.deepEqual(diagnosticChanges.sort(),[[1,73,1],[4,152,0]]);
 });

@@ -11,7 +11,7 @@ mod firewall;
 mod health;
 mod http_stack;
 mod irule;
-pub(crate) use irule::references_pool;
+pub(crate) use irule::{literal_irule_pool, references_pool};
 mod limits;
 mod listener;
 mod observations;
