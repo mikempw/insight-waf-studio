@@ -714,7 +714,7 @@ export function verification({$,work,api,secured,host,download}){
           const gateway=/ltm virtual \/Common\/(?:gw91|vsix91)_vip /.test(proposal);
           const dnswaf=proposal.includes('ltm virtual /Common/waf91_vip ')&&proposal.includes('gtm wideip a ');
           const edge=proposal.includes('ltm virtual /Common/edge91_vip ')||proposal.includes('ltm virtual /Common/orders91_vip ');
-          const admin=edge&&proposal.includes('ltm pool /Common/edge91_origin ');
+          const admin=edge&&proposal.includes('ltm node /Common/edge91_a ');
           const fireports=proposal.includes('ltm virtual /Common/ports91_vip ');
           const methods=proposal.includes('ltm virtual /Common/method91_vip ');
           const health=proposal.includes('ltm pool /Common/health91_pool ');

@@ -86,7 +86,7 @@ async function compare(base,proposal,profile,capacity){
   if(typeof proposal!=='string'||proposal.length>4096||!profiles.includes(profile)||
      base!==modeledBaseline(profile))return null;
   const row=capacity?tierDraftForText(proposal):null;
-  const admin=proposal.includes('ltm pool /Common/edge91_origin ')?
+  const admin=proposal.includes('ltm node /Common/edge91_a ')?
    (await import('./rc91-availability-builder.mjs')).adminPair(proposal,capacity):null;
   if(capacity&&!admin&&(!row||(!row.id.startsWith('all-')&&row.group!=='minimum')))return null;
   examples??=corrections();
