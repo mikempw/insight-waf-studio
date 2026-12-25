@@ -1,0 +1,26 @@
+{
+  "strict": "81269c80bfd21772879a44018fdbb9ab847fe95cfc8e31ae9b71bd4e532a8a51",
+  "worker": "4694214da4ac344871ea4e1979a9d5bf95e6f6d7f1cbe20ea5f3c0067fe629a3",
+  "profiles": [
+    "asm,ltm",
+    "apm,ltm"
+  ],
+  "results": [
+    {
+      "part": "cookiemore",
+      "inputs": "62d94d10ca01e428c3d3b0c51611f8328f0baf4e8355bdc2b33a4a5ece132044",
+      "rows": [
+        {
+          "strict": "PPPPPPPPPPPPPFFFFRRFPFFFFRPPPPPPPPPPPPPFFFFRRFPFFFFR",
+          "forecast": "AAAAAAAAAAAAARRRRRRRARRRRRAAAAAAAAAAAAARRRRRRRARRRRR",
+          "digest": "a7f41b6149b8ac02c2f27511f12e91fbfde8ddd85bbf670244edbcb9714454f1"
+        },
+        {
+          "strict": "PPPPPPPPPPPPPFFFFRRFPFFFFRPPPPPPPPPPPPPFFFFRRFPFFFFR",
+          "forecast": "AAAAAAAAAAAAARRRRRRRARRRRRAAAAAAAAAAAAARRRRRRRARRRRR",
+          "digest": "a7f41b6149b8ac02c2f27511f12e91fbfde8ddd85bbf670244edbcb9714454f1"
+        }
+      ]
+    }
+  ]
+}

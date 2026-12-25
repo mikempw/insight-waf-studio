@@ -294,35 +294,57 @@ impl Scan<'_, '_> {
             flags.extend(["httponly", "secure"]);
             allowed.extend(["method", "hash-offset", "hash-length", "cookie-name"]);
             self.enums(i, &["method"], &["hash", "insert", "rewrite", "passive"]);
+            let measured = self.release == Some([17, 5, 1, 6]);
             for k in ["hash-offset", "hash-length"] {
-                if o.fields.contains_key(k) && !val(o, k).is_some_and(|s| s.parse::<u32>().is_ok())
-                {
-                    self.note(
-                        i,
-                        k,
-                        "COOKIE_HASH_NUMBER",
-                        "Expected an unsigned cookie hash setting.",
-                        true,
-                    )
+                let Some(f) = o.fields.get(k) else {continue};
+                match f.val() {
+                    Some(n) if crate::checks::cookie_hash_number(n).is_some() => {}
+                    Some(n) if measured && n.parse::<u32>().is_ok_and(|v| v > u16::MAX as u32) =>
+                        self.note(i, k, "COOKIE_HASH_NUMBER",
+                            "Use a decimal hash offset or length from 0 through 65535 on the tested target.", true),
+                    Some(n) if n.parse::<u32>().is_ok() => {
+                        if measured {
+                            self.note(i, k, "COOKIE_HASH_SCOPE",
+                                "Use canonical unsigned decimal cookie hash settings and review the effective value before deployment.", false);
+                        }
+                    }
+                    _ => self.note(i, k, "COOKIE_HASH_NUMBER",
+                        "Expected an unsigned cookie hash setting.", true),
                 }
             }
-            if val(o, "mirror") == Some("enabled") && val(o, "method") != Some("hash") {
-                self.note(
-                    i,
-                    "mirror",
-                    "COOKIE_MIRROR",
-                    "Cookie mirroring applies to the hash method. Check the effective method.",
-                    false,
-                )
+            let method = val(o, "method");
+            if val(o, "mirror") == Some("enabled") && method != Some("hash") {
+                self.note(i, "mirror", "COOKIE_MIRROR",
+                    "Cookie mirroring applies to the hash method. Disable mirroring or review the effective method.",
+                    measured && matches!(method, Some("insert" | "rewrite" | "passive")));
             }
-            if o.fields.contains_key("cookie-name") && !present(val(o, "cookie-name")) {
-                self.note(
-                    i,
-                    "cookie-name",
-                    "COOKIE_NAME",
-                    "Check the configured cookie name.",
-                    false,
-                )
+            // A child can inherit a configured name from a non-stock parent.
+            // A partial export does not prove the effective name is absent.
+            if measured && matches!(method, Some("hash" | "passive"))
+                && (val(o,"cookie-name") == Some("none") || !o.fields.contains_key("cookie-name"))
+            {
+                let explicit_stock = val(o, "defaults-from") == Some("/Common/cookie")
+                    && !self.state.contains_key("ltm persistence cookie /Common/cookie")
+                    && !self.state.contains_key("ltm persistence source-addr /Common/cookie");
+                self.note(i, "cookie-name", "COOKIE_NAME_REQUIRED",
+                    "Hash and passive persistence require a cookie name. Confirm the effective parent or specify the application cookie name on this profile.",
+                    explicit_stock);
+            } else if let Some(f) = o.fields.get("cookie-name") {
+                if !present(f.val()) {
+                    self.note(i, "cookie-name", "COOKIE_NAME", "Check the configured cookie name.", false);
+                } else if measured && method == Some("hash")
+                    && val(o, "defaults-from") == Some("/Common/cookie")
+                    && f.val().is_some_and(|n| {
+                        n.split_once(['/', ':']).is_some_and(|(left, right)|
+                            [left, right].iter().all(|part| !part.is_empty() &&
+                                part.bytes().all(|c| c.is_ascii_alphanumeric() || b"_.-".contains(&c))))
+                    }) {
+                    self.note(i, "cookie-name", "COOKIE_NAME_INVALID",
+                        "Use a literal cookie name without slash or colon. Confirm that the application uses the same name.", true);
+                } else if measured && !f.val().is_some_and(crate::checks::cookie_name) {
+                    self.note(i, "cookie-name", "COOKIE_NAME_SCOPE",
+                        "Use a simple, literal cookie name. Review unusual characters, quoting and length before modeling cookie behavior.", false);
+                }
             }
         } else {
             allowed.extend(["timeout", "mask", "hash-algorithm"]);

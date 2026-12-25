@@ -17,16 +17,6 @@ struct Group<'a> {
     timeout: u32,
 }
 
-fn unique(db: &Db, name: &str, kind: &str) -> bool {
-    checks::absolute(name)
-        && !checks::reserved_persistence(name)
-        && !db
-            .range("ltm persistence ".to_owned()..)
-            .take_while(|(k, _)| k.starts_with("ltm persistence "))
-            .enumerate()
-            .any(|(i, (_, o))| i >= 1024 || (o.name == name && o.kind != kind))
-}
-
 fn cookie(db: &Db, name: &str) -> bool {
     const COOKIE_KIND: &str = "ltm persistence cookie";
     !overridden(db, "ltm persistence ", &[COOKIE])

@@ -192,6 +192,7 @@ const outcomes=new Map([['A','ACCEPTED'],['R','MCPD_REJECTED'],['?','INCONCLUSIV
 // Separate evidence from prediction. A discarded cleanup says nothing about
 // the forward-only transaction, a different baseline, or committed recovery.
 const references={
+ fpcookie:['3e5ec8e2255b736b1a00943f9161e8ab49dbd52d8d486f49da57a3a11936a2f7',28,()=>import('./rc91-cookie-data.mjs')],
  availability:['553cc49670f18905ba567f53be73fe6518f7b8965ef57d4b19b89535b14f5b6e',52,()=>import('./rc91-availability-data.mjs')],
  priorityedit:['ba2c222e7e373bb8d8eebf3e587c395680db6f63535d48c6b3b2fb769a4d8482',56,()=>import('./rc91-priorityedit-data.mjs')],
  dnat:['f7135fb3c9c3f15602392c2a88a4c0a5cb0e8bf1828792730aa79e19a1e00ae3',48,()=>import('./rc91-dnat-data.mjs')],
@@ -206,6 +207,7 @@ const references={
  restore:[restoreBinding,16,()=>import('./rc91-restore-data.mjs')]
 };
 export const pairedTransient=text=>pairedEvidence(text,'transient');
+export const pairedCookie=text=>pairedEvidence(text,'fpcookie');
 export const pairedProtocol=text=>pairedEvidence(text,'protocol');
 export const pairedOrder=text=>pairedEvidence(text,'order');
 export async function pairedEdit(text){
@@ -221,7 +223,7 @@ async function pairedEvidence(text,kind){
  try{
   const batch=commands(text);
   const [binding,size,load]=references[kind];
-  const protocol=kind==='protocol',order=kind==='order',priority=kind==='priorityedit'||kind==='availability';
+  const protocol=kind==='protocol'||kind==='fpcookie',order=kind==='order',priority=kind==='priorityedit'||kind==='availability';
   const edit=priority||['edit','restore','quorum','threshold','backlog','dnat','dnatwords'].includes(kind);
   if(!batch||!/^[a-f0-9]{64}$/.test(binding))return null;
   const {default:data}=await load();
@@ -267,6 +269,7 @@ async function pairedEvidence(text,kind){
    }
   }
   return Object.freeze({id,count,bucket,code,outcome,observations:Object.freeze(observations),
+   ...(kind==='fpcookie'?{cookieTrial:true}:{}),
    ...(commandRefused?{commandRefused:true,position}:{}),
    ...(syntaxRefused?{syntaxRefused:true,position}:{}),
    ...(edit?{edit:true,alternative}:protocol?{alternative}:order?{order:true,alternative}:{}),
@@ -1320,6 +1323,14 @@ export async function tmshForecast(tx,base,text,inspectPrefix){
   if(c.indexed_only!==0)return 'UNKNOWN';
   if(batch.some(c=>c.kind==='ltm persistence cookie')&&
      (base!==labBase||!cookieService(batch)||batch.length>1&&!tmshDraft(text)))return 'UNKNOWN';
+  const ci=batch.findIndex(c=>c.kind==='ltm persistence cookie');
+  if(ci>=0&&tx.status==='FAIL'&&tx.forward_status==='FAIL'&&r.decision==='BLOCK'&&
+     tx.rollback_gate.verified===false&&tx.staged_count===ci&&
+     /^defaults-from \/Common\/cookie method (insert|rewrite|passive) cookie-name [a-zA-Z][a-zA-Z0-9_-]{0,62} mirror enabled$/.test(batch[ci].fields)&&
+     tx.findings.length===2&&tx.findings.every((f,j)=>f.level==='FAIL'&&f.source==='candidate'&&
+      f.code===(j?'TRANSACTION':'COOKIE_MIRROR')&&f.object===batch[ci].object&&f.line===ci+1)&&
+     tx.steps.every((step,i)=>i<=ci?matches(step,i)&&step.status===(i===ci?'FAILED':'STAGED'):
+      step.step===i+1&&step.line===i+1&&step.status==='SKIPPED'&&step.object===''&&step.action==='command'))return 'REJECTION_RISK';
   // MCPD validates an explicitly written member ratio even if the
   // transaction later overwrites it. Validate the entire stopped trace.
   if(tx.status==='FAIL'&&tx.forward_status==='FAIL'&&r.decision==='BLOCK'&&

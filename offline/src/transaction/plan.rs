@@ -140,6 +140,12 @@ fn field(buf: &mut String, k: &str, f: &Field, creating: bool, kind: &str) -> Re
         "enabled" | "disabled" | "vlans-enabled" | "vlans-disabled" | "ip-forward"
         | "l2-forward" | "reject" | "dhcp-relay"
             if f.args.is_empty() => {}
+        // Only restore explicit, literal profile settings. Never serialize
+        // cookie values, abbreviations or an inferred parent default.
+        "cookie-name" if kind == "ltm persistence cookie"
+            && f.val().is_some_and(checks::cookie_name) => {}
+        "hash-offset" | "hash-length" if kind == "ltm persistence cookie"
+            && f.val().and_then(checks::cookie_hash_number).is_some() => {}
         "translate-address" | "translate-port"
             if kind == "ltm virtual" && matches!(f.val(), Some("enabled" | "disabled")) => {}
         "address"

@@ -20,15 +20,16 @@ fn endpoint(s: &str) -> bool {
         .is_ok_and(|a| !matches!(a.octets()[0], 0 | 127 | 224..=255))
 }
 
-fn source_finding(code: &str) -> bool {
+fn setting_finding(code: &str) -> bool {
     matches!(
         code,
         "PERSIST_MASK" | "PERSIST_MASK_SCOPE" | "PERSIST_TIMEOUT_SCOPE" | "FIELD_REPEAT"
+            | "COOKIE_NAME" | "COOKIE_NAME_REQUIRED" | "COOKIE_NAME_SCOPE" | "COOKIE_HASH_SCOPE"
     )
 }
 
 pub fn classify(tx: &Value, base: &str, change: &str, codes: &[&str]) -> Option<Value> {
-    let source_first = change.starts_with("ltm persistence source-addr ");
+    let profile_first = change.starts_with("ltm persistence ");
     if change.len() > 2600
         || !paired::lab(base)
         || !change.contains("ltm virtual ")
@@ -58,7 +59,7 @@ pub fn classify(tx: &Value, base: &str, change: &str, codes: &[&str]) -> Option<
                     | "SNAT_TRANSLATION_DUPLICATE"
                     | "UNKNOWN_RD"
                     | "UNRESOLVED"
-            ) || (source_first && source_finding(c))
+            ) || (profile_first && setting_finding(c))
         })
     {
         return None;
@@ -77,7 +78,7 @@ pub fn classify(tx: &Value, base: &str, change: &str, codes: &[&str]) -> Option<
     let mut nodes = Vec::new();
     let mut virtual_server = None;
     let mut derived = Vec::new();
-    let mut source_options = None;
+    let mut profile_options = None;
     let mut translation = crate::snat::Translation::default();
     for line in change.lines() {
         let row: Vec<&str> = line.split_ascii_whitespace().collect();
@@ -147,10 +148,10 @@ pub fn classify(tx: &Value, base: &str, change: &str, codes: &[&str]) -> Option<
             {
                 derived.push((ty, name, *parent))
             }
-            (("ltm", "source-addr"), opts)
-                if source_first && names.len() == 1 && changes.len() == 5 =>
+            (("ltm", ty @ ("source-addr" | "cookie")), opts)
+                if profile_first && names.len() == 1 && changes.len() == 5 =>
             {
-                source_options = Some((name, opts.to_vec()));
+                profile_options = Some((ty, name, opts.to_vec()));
             }
             (
                 ("ltm", "virtual"),
@@ -226,21 +227,23 @@ pub fn classify(tx: &Value, base: &str, change: &str, codes: &[&str]) -> Option<
             return None;
         }
     }
-    // A source profile with explicit settings is a separate service shape.
+    // A custom profile with explicit settings is a separate service shape.
     // Do not let it inherit an unrelated stock persistence or SNAT result.
-    if let Some((name, options)) = source_options {
-        let default = primary == [(name, Some(true))] && fallback.is_none();
-        let backup = http && primary == [(COOKIE, Some(true))] && fallback == Some(name);
-        if tls
-            || !(default || backup)
-            || !translation.empty()
+    if let Some((ty, name, options)) = profile_options {
+        if !translation.empty()
             || rest != ["source-address-translation", "{", "type", "automap", "}"]
         {
             return None;
         }
-        return source_settings(&options, codes, backup);
+        let default = primary == [(name, Some(true))] && fallback.is_none();
+        let backup = http && primary == [(COOKIE, Some(true))] && fallback == Some(name);
+        return match ty {
+            "source-addr" if !tls && (default || backup) => source_settings(&options, codes, backup),
+            "cookie" if http && default => cookie_settings(&options, codes, tls),
+            _ => None,
+        };
     }
-    if codes.iter().any(|c| source_finding(c)) {
+    if codes.iter().any(|c| setting_finding(c)) {
         return None;
     }
     // The measured SNAT shapes all have the same persistence settings.
@@ -264,6 +267,55 @@ pub fn classify(tx: &Value, base: &str, change: &str, codes: &[&str]) -> Option<
         return None;
     }
     decide(http, &primary, fallback, &derived)
+}
+
+fn cookie_settings(settings: &[&str], codes: &[&str], tls: bool) -> Option<Value> {
+    let [issue, "ROLLBACK_REQUIRED"] = codes else {
+        return None;
+    };
+    // A custom parent could supply a name. Never infer the effective value
+    // from a missing or partial export of that parent.
+    if *issue == "COOKIE_NAME_REQUIRED" && matches!(settings, ["method", "hash" | "passive"]) {
+        return risk("COOKIE_NAME_REQUIRED",
+            "This new profile declares neither a parent nor a cookie name. Specify the application cookie name and confirm the intended parent.");
+    }
+    let ["defaults-from", COOKIE, "method", method, extra @ ..] = settings else {
+        return None;
+    };
+    // A cookie name is configuration metadata. Do not accept request data,
+    // echo a supplied name or infer the cookie that would be stored.
+    let named = |s: &str| {
+        s.len() <= 63
+            && s != "none"
+            && s.starts_with(|c: char| c.is_ascii_alphanumeric() || c == '_')
+            && s.bytes().all(|b| b.is_ascii_alphanumeric() || b"_.-".contains(&b))
+    };
+    let hint = match (*issue, *method, extra) {
+        ("COOKIE_NAME", "insert", ["cookie-name", "none"]) =>
+            "Check the effective name before relying on an inserted cookie.",
+        ("COOKIE_NAME", "rewrite", ["cookie-name", "none"]) =>
+            "Check the effective name and confirm that the origin supplies a matching cookie to rewrite.",
+        ("FIELD_REPEAT", "insert", ["cookie-name", name, "method", "passive" | "rewrite" | "hash"])
+            if named(name) =>
+            return risk("COOKIE_METHOD_REPEAT", "Specify one method. Confirm whether BIG-IP or the application supplies the cookie."),
+        // Alternate spellings and long names were tested on HTTPS with
+        // the hash method only. Do not coerce padded numbers to decimal.
+        ("COOKIE_NAME_SCOPE", "hash", ["cookie-name", name])
+            if tls && (64..=257).contains(&name.len()) && name.bytes().all(|b| b.is_ascii_alphabetic()) =>
+            "This long cookie name is outside the request model. Confirm how the origin and browser handle it.",
+        ("COOKIE_NAME_SCOPE", "hash", ["cookie-name", name])
+            if tls && name.len() <= 63 && name.split_once(['/', ':']).is_some_and(|(a,b)| named(a) && named(b)) =>
+            return risk("COOKIE_NAME_SCOPE", "Remove slashes and colons from the cookie name. Agree on a simple name with the application."),
+        ("COOKIE_HASH_SCOPE", "hash", ["cookie-name", name, "hash-offset", "000"])
+            if tls && named(name) =>
+            "Use a single zero for this hash offset. Check the effective offset before relying on cookie hashing.",
+        ("COOKIE_HASH_SCOPE", "hash", ["cookie-name", name, "hash-length", "0008"])
+            if tls && named(name) =>
+            return risk("COOKIE_HASH_SCOPE", "Specify the intended hash length in decimal without leading zeroes."),
+        _ => return None,
+    };
+    Some(json!({"prediction":"ACCEPTANCE_POSSIBLE","code":issue,
+        "action":format!("{hint} Session affinity, browser behavior and rollback remain unverified.")}))
 }
 
 fn source_settings(settings: &[&str], codes: &[&str], backup: bool) -> Option<Value> {
