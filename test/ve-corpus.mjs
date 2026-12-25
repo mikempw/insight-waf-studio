@@ -50,7 +50,7 @@ const dnsPins={
 };
 const usesApm=selection=>selection==='rc38-apm'||selection==='access'||selection==='apm-controls';
 const provisioned=key=>{
- if(/^rc88-full-apm-([0-6]|variants|followup|pairs|controls|stacks|constraints|transport|remedies|state|triples|links|contexts|listeners|explicit|selection|tiers|weights|routes|waf|guards|firewall|filter|persistence|derived|snat|translations|novel|holdout|repairs|sites|queries|aclmerge|cover[1-6])$/.test(key)||key==='rc88-cross-apm'||key==='rc82-apm'||key==='rc87-apm'||key==='rc88-predict-apm')return ['apm','ltm'];
+ if(/^rc88-full-apm-([0-6]|variants|followup|pairs|controls|stacks|constraints|transport|remedies|state|triples|links|contexts|listeners|explicit|selection|tiers|weights|routes|waf|guards|firewall|filter|persistence|derived|snat|translations|novel|holdout|repairs|sites|queries|access|aclmerge|cover[1-6])$/.test(key)||key==='rc88-cross-apm'||key==='rc82-apm'||key==='rc87-apm'||key==='rc88-predict-apm')return ['apm','ltm'];
  if(key==='rc41-mixed')return ['apm','asm','ltm'];
  if(key==='rc41-link')return ['asm','lc','ltm'];
  if(needsAfm(key))return ['afm','asm','gtm','ltm'];
@@ -88,6 +88,7 @@ import {holdoutCases} from './rc91-holdout-cases.mjs';
 import {repairsCases} from './rc91-repairs-cases.mjs';
 import {sitesCases} from './rc91-sites-cases.mjs';
 import {queriesCases} from './rc91-queries-cases.mjs';
+import {accessCases} from './rc91-access-cases.mjs';
 import {aclmergeCases} from './rc91-aclmerge-cases.mjs';
 import {firewallCases} from './rc91-firewall-cases.mjs';
 import {guardsCases} from './rc91-guards-cases.mjs';
@@ -102,7 +103,7 @@ import {contextCases} from './rc91-contexts.mjs';
 import {linkCases} from './rc91-links.mjs';
 import {stacks} from './rc91-stacks.mjs';
 import {combinations} from './rc91-combinations.mjs';
-const fullKey=key=>typeof key==='string'&&/^rc88-full-(asm|apm)-([0-6]|variants|followup|pairs|controls|stacks|constraints|transport|remedies|state|triples|links|contexts|listeners|explicit|selection|tiers|weights|routes|waf|guards|firewall|filter|persistence|derived|snat|translations|novel|holdout|repairs|sites|queries|aclmerge|cover[1-6])$/.test(key);
+const fullKey=key=>typeof key==='string'&&/^rc88-full-(asm|apm)-([0-6]|variants|followup|pairs|controls|stacks|constraints|transport|remedies|state|triples|links|contexts|listeners|explicit|selection|tiers|weights|routes|waf|guards|firewall|filter|persistence|derived|snat|translations|novel|holdout|repairs|sites|queries|access|aclmerge|cover[1-6])$/.test(key);
 let complete;
 export async function prepareFull(){
  if(complete)return;
@@ -162,6 +163,7 @@ export function selectCases(ltm){
   if(ltm.endsWith('-repairs'))return repairsCases();
   if(ltm.endsWith('-sites'))return sitesCases();
   if(ltm.endsWith('-queries'))return queriesCases();
+  if(ltm.endsWith('-access'))return accessCases();
   if(ltm.endsWith('-aclmerge'))return aclmergeCases();
   if(ltm.endsWith('-firewall'))return firewallCases();
   if(ltm.endsWith('-guards'))return guardsCases();
