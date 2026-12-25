@@ -359,6 +359,35 @@ function firewallSelection(trace){
  detail.append(el('p','This hypothetical path assumes the virtual server configuration can be loaded. Live enforcement and traffic delivery remain unverified.'));
  return detail;
 }
+// Compare an HTTP request with configured A-pool membership only. The service
+// port belongs to the GTM monitor target and is never part of an A response.
+function publicationSelection(trace,q){
+ const detail=el('div'),p=trace.publication;
+ detail.className='flowPublication';
+ const labels={MATCHED_ENDPOINT:'Configured GTM service matches this listener',PORT_DIFFERS:'Configured GTM service port differs',
+  HOST_UNLISTED:'Hostname absent from the Wide IP list',ADDRESS_UNLISTED:'Listener address absent from the A pool',
+  UNRESOLVED:'Publication unresolved'};
+ const resolved=['MATCHED_ENDPOINT','PORT_DIFFERS'].includes(p.status);
+ const listed=resolved||p.status==='ADDRESS_UNLISTED';
+ const host=q.hostname.toLowerCase().replace(/:\d+$/,'').replace(/\.$/,'');
+ const named=path=>typeof path==='string'&&/^\/Common\/[a-zA-Z0-9_.-]+$/.test(path);
+ const endpoint=typeof p.endpoint==='string'&&/^(\d+(?:\.\d+){3}):([1-9]\d{0,4})$/.exec(p.endpoint);
+ const valid=trace.waf&&trace.virtual&&q.protocol==='tcp'&&typeof p.status==='string'&&Object.hasOwn(labels,p.status)&&
+  typeof p.reason==='string'&&p.reason.trim()&&p.native_verified===false&&p.traffic_verified===false&&p.response_verified===false&&
+  (listed?named(p.wide_ip)&&p.wide_ip.slice(8).toLowerCase().replace(/\.$/,'')===host&&named(p.pool):
+   p.wide_ip===null&&p.pool===null)&&
+  (resolved?typeof p.member==='string'&&/^\/Common\/[\w.-]+:[\w.-]+$/.test(p.member)&&endpoint&&
+   endpoint[1]===q.destination&&Number(endpoint[2])<=65535&&
+   (Number(endpoint[2])===q.port)===(p.status==='MATCHED_ENDPOINT'):p.member===null&&p.endpoint===null);
+ detail.append(el('strong',valid?labels[p.status]:'Publication comparison unavailable'));
+ if(valid){
+  if(listed)detail.append(el('p','Wide IP · '+p.wide_ip),el('p','GTM A pool · '+p.pool));
+  if(resolved)detail.append(el('p','GTM member · '+p.member),el('p','Configured endpoint · '+p.endpoint));
+  detail.append(el('p',p.reason));
+ }
+ detail.append(el('p','No DNS response or health check was tested. An A record contains an address only.'));
+ return detail;
+}
 function dnsSelection(trace){
  const d=trace.dns,detail=el('div');
  const labels={CANDIDATE:'Configured DNS listener',BLOCKED:'AFM stops DNS processing',UNRESOLVED:'DNS path unresolved'};
@@ -587,7 +616,7 @@ function sniSelection(sni,requestName){
  return detail;
 }
 
-function path(id,title,trace,comparePersistence=false,expandSnat=false,expandHealth=false,requestName){
+function path(id,title,trace,comparePersistence=false,expandSnat=false,expandHealth=false,requestName,request){
  const box=el('section');
  box.id=id;
  box.append(el('strong',title));
@@ -610,6 +639,7 @@ function path(id,title,trace,comparePersistence=false,expandSnat=false,expandHea
  if(trace.http_stack)box.append(httpStack(trace.http_stack));
  if(trace.sni)box.append(sniSelection(trace.sni,requestName));
  if(trace.dns)box.append(dnsSelection(trace));
+ if(trace.publication&&request)box.append(publicationSelection(trace,request));
  if(trace.policy)policyRules(box,trace);
  if(trace.access)box.append(accessSelection(trace.access));
  if(trace.waf)box.append(wafSelection(trace.waf));
@@ -621,7 +651,7 @@ function path(id,title,trace,comparePersistence=false,expandSnat=false,expandHea
  if(trace.limits)box.append(connectionLimits(trace.limits,expandHealth));
  for(const warning of trace.warnings){
   if(trace.health?.reason===warning||trace.limits?.reason===warning)continue;
-  if(trace.dns?.reason===warning||trace.sni?.reason===warning||trace.http_stack?.reason===warning)continue;
+  if(trace.dns?.reason===warning||trace.publication?.reason===warning||trace.sni?.reason===warning||trace.http_stack?.reason===warning)continue;
   if(trace.priority?.status==='UNKNOWN'&&trace.priority.reason===warning)continue;
   if(trace.waf?.status==='UNRESOLVED'&&trace.waf.reason===warning)continue;
   if(['EMPTY','UNRESOLVED'].includes(trace.access?.status)&&trace.access.reason===warning)continue;
@@ -672,14 +702,19 @@ export async function editHealthPanel(original,base,proposal,undo,inspectFlow){
 export async function mountFlow(panel,{draft,original,current,inspectFlow,recordedRejection=false,rejectionRisk=false}){
  // Use this review's explicit generator endpoint or a byte-identical example.
  // Never infer defaults from a customer's object naming scheme.
- let sample=null,snatExample=false,edge=null,health=null;
+ let sample=null,snatExample=false,edge=null,health=null,dnswaf=null;
+ const webPublication=draft.proposal.includes('ltm virtual /Common/waf91_vip ')&&draft.proposal.includes('gtm wideip a ');
  const site=draft.proposal.includes('/Common/site91_vip ');
  const edgeService=draft.proposal.includes('/Common/edge91_vip ')||draft.proposal.includes('/Common/orders91_vip ');
- if(edgeService||site||draft.proposal.match(/^ltm virtual /gm)?.length===1){
+ if(webPublication||edgeService||site||draft.proposal.match(/^ltm virtual /gm)?.length===1){
   try{
    if(draft.snatSample){
     sample=draft.snatSample;
     snatExample=true;
+   }else if(webPublication){
+    const {dnswafForInputs}=await import('./rc91-dnswaf-builder.mjs');
+    dnswaf=dnswafForInputs(draft.baseline,draft.proposal,draft.profile);
+    sample=dnswaf?.request;
    }else if(edgeService){
     const {edgeForInputs}=await import('./rc91-edge-builder.mjs');
     edge=edgeForInputs(draft.baseline,draft.proposal,draft.profile);
@@ -777,6 +812,24 @@ export async function mountFlow(panel,{draft,original,current,inspectFlow,record
   status.textContent='Request changed. Trace again to see the new path.';
  }
  for(const field of [source,sourcePort,destination,port,protocol,vlan,sni,hostname,uri])field.oninput=clear;
+ if(dnswaf){
+  const presets=el('div'),target=el('select'),load=el('button','Trace sample');
+  presets.id='vDnswafProbes';load.type='button';load.id='vDnswafProbe';
+  for(const row of dnswaf.samples)target.add(new Option(row.label,row.id));
+  field(presets,'DnswafTarget','Sample request','shop',target);
+  presets.append(el('p','Trace sample replaces the request fields. Web samples target the local listener directly. DNS samples check only the resolver connection to each listener.'),load);
+  load.onclick=()=>{
+   if(button.disabled||!current())return;
+   const q=dnswaf.samples.find(row=>row.id===target.value)?.request;
+   if(!q)return;
+   sourcePort.value=vlan.value=sni.value='';
+   source.value=q.source;destination.value=q.destination;port.value=q.port;
+   protocol.value=q.protocol;hostname.value=q.hostname;uri.value=q.uri;
+   clear();button.click();
+  };
+  target.onchange=()=>{clear();status.textContent='Choose Trace sample to use the selected request.'};
+  panel.insertBefore(presets,fields);
+ }
  if(edge){
   const presets=el('div'),target=el('select'),actions=el('div');
   presets.id='vEdgeProbes';
@@ -833,7 +886,7 @@ export async function mountFlow(panel,{draft,original,current,inspectFlow,record
    const comparePersistence=hasPersistence(f.before)||(!recordedRejection&&!rejectionRisk&&hasPersistence(f.after));
    const changedSnat=hasSnat(f.before)&&hasSnat(f.after)&&f.changed_fields.includes('snat');
    const expandSnat=snatExample||(!recordedRejection&&!rejectionRisk&&changedSnat);
-   cards.append(path('vFlowBefore','Before',f.before,comparePersistence,expandSnat,false,q.sni));
+   cards.append(path('vFlowBefore','Before',f.before,comparePersistence,expandSnat,false,q.sni,f.request));
    if(recordedRejection||rejectionRisk){
     const blocked=el('section');
     blocked.id='vFlowAfter';
@@ -844,7 +897,7 @@ export async function mountFlow(panel,{draft,original,current,inspectFlow,record
     status.textContent=states.NOT_RUN;
     return;
    }
-   cards.append(path('vFlowAfter','Proposed',f.after,comparePersistence,expandSnat,Boolean(health),q.sni));
+   cards.append(path('vFlowAfter','Proposed',f.after,comparePersistence,expandSnat,Boolean(health),q.sni,f.request));
    output.append(cards);
    if(f.after&&typeof f.rollback?.matches_modeled_path==='boolean'){
     output.append(el('p',f.rollback.matches_modeled_path?

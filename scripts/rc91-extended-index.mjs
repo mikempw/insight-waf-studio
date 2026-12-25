@@ -69,7 +69,9 @@ const pins={
  probes:'5679e6bd7105cca37659d21517c478a8c2b7b659cb2f5756212be9aaf3d7f8b4',
  cadence:'f6e2cc503d1feeaf08b11db7a3838a5a204de0344e48263a1062510c7f0121b5',
  health:'287d85562399e5ca931070fc12e2256c784c555b2b441654e78b1ae4aa100ffc',
- accessfix:'c530a85d5e7cefcd06b3104da3ba71c6355bc9d2f1b9d6683a3b5393f237c7a6'
+ accessfix:'c530a85d5e7cefcd06b3104da3ba71c6355bc9d2f1b9d6683a3b5393f237c7a6',
+ dnswaf:'d5a75c96afc60ad4d585443bb7439b7d73b3decb39ed1cd84d47944bc5732686',
+ dnswafcustom:'61e10a67878f0d2e92cc9bc45bcdac40952af51775d88c3543c0f86b08cc43c9'
 };
 export async function extendedIndex(native=false){
  const worker=read('public/offline-worker.js');

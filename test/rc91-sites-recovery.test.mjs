@@ -5,6 +5,8 @@ import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
+import {dnswafExamples} from '../public/rc91-dnswaf-examples.mjs';
+import {dnswafcustomExamples} from '../public/rc91-dnswafcustom-examples.mjs';
 import {sitesExamples} from '../public/rc91-sites-examples.mjs';
 import {privateExamples} from '../public/rc91-private-examples.mjs';
 import {bindingsExamples} from '../public/rc91-bindings-examples.mjs';
@@ -117,6 +119,29 @@ test('only exact accepted sites can rehearse and each omitted removal leaves the
 
 test('recorded site and query listener declarations never gain strict recovery from a structural match',
  ()=>catalog('queries',queriesExamples(),21,257));
+
+test('all paired DNS and WAF acceptances need every inverse and retain their holds',
+ ()=>catalog('dnswaf',dnswafExamples(),39,676));
+
+test('renamed DNS and WAF cases preserve the same structural constraints',
+ ()=>catalog('dnswafcustom',dnswafcustomExamples(),12,208));
+
+test('do not delete a selected pool before its policy or release published dependencies early',async()=>{
+ for(const examples of [dnswafExamples(),dnswafcustomExamples()]){
+  for(const {text,id} of examples.filter(r=>r.key==='standard')){
+   const data=await fixture(text);
+   const lines=ordered(await structuralCandidate(data),data.tx);
+   for(const kind of [/^delete ltm pool .*_shop$/,/^delete gtm pool a /,/^delete gtm monitor tcp /,/^delete gtm datacenter /]){
+    const early=lines.find(s=>kind.test(s));
+    assert.ok(early,id);
+    const bad=await replay(data,[early,...lines.filter(s=>s!==early)]);
+    assert.equal(bad.status,'FAIL',id+' '+early);
+    assert.equal(bad.manual_rollback.matches_baseline,false);
+    assert.equal(bad.manual_rollback.steps[0].status,'FAILED');
+   }
+  }
+ }
+});
 
 test('premature deletion of a DNS dependency cannot count as restoration',async()=>{
  for(const group of ['dns','ltm','waf']){

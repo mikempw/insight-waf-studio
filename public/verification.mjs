@@ -134,6 +134,7 @@ export function verification({$,work,api,secured,host,download}){
     $('vPersistenceDrafts').inert=value;
     $('vSnatDrafts').inert=value;
     $('vSitesDrafts').inert=value;
+    $('vDnswafDrafts').inert=value;
     $('vEdgeDrafts').inert=value;
     $('vAccessDrafts').inert=value;
     $('vRemedyDrafts').inert=value;
@@ -667,18 +668,21 @@ export function verification({$,work,api,secured,host,download}){
           const {recordedMerge}=await import('./merge-generator.mjs');
           evidence=await recordedMerge(baseline,proposal,labProfile,'17.5.1.6',tx);
           const access=proposal.includes('ltm virtual /Common/path91_vip ');
+          const dnswaf=proposal.includes('ltm virtual /Common/waf91_vip ')&&proposal.includes('gtm wideip a ');
           const edge=proposal.includes('ltm virtual /Common/edge91_vip ')||proposal.includes('ltm virtual /Common/orders91_vip ');
           const health=proposal.includes('ltm pool /Common/health91_pool ');
           const sni=proposal.includes('ltm virtual /Common/sni91_vip ')||proposal.includes('ltm virtual /Common/tls91_vip ');
           const h2=/ltm virtual \/Common\/(?:h2lab|h2r|fplab|fpcontrol|h2mode|h2extra)_vip /.test(proposal);
-          if(access||edge||health||sni||h2||proposal.includes('gtm wideip a /Common/site91.example.invalid ')){
+          if(access||dnswaf||edge||health||sni||h2||proposal.includes('gtm wideip a /Common/site91.example.invalid ')){
             try{
               const ui=access?await import('./rc91-access-builder.mjs'):
+                dnswaf?await import('./rc91-dnswaf-builder.mjs'):
                 edge?await import('./rc91-edge-builder.mjs'):
                 h2?await import('./rc91-h2-builder.mjs'):
                 sni?await import('./rc91-sni-builder.mjs'):
                 health?await import('./rc91-health-builder.mjs'):await import('./rc91-sites-builder.mjs');
               const [lookup,panel,compare]=access?[ui.accessForInputs,ui.accessReview,ui.accessComparison]:
+                dnswaf?[ui.dnswafForInputs,ui.dnswafReview,ui.dnswafComparison]:
                 edge?[ui.edgeForInputs,ui.edgeReview,ui.edgeComparison]:
                 h2?[ui.h2ForInputs,ui.h2Review,null]:
                 sni?[ui.sniForInputs,ui.sniReview,null]:
@@ -1143,6 +1147,7 @@ export function verification({$,work,api,secured,host,download}){
   attachBuilder('Persistence',async()=>(await import('./rc91-persistence-builder.mjs')).mountPersistenceBuilder,'session persistence');
   attachBuilder('Snat',async()=>(await import('./rc91-snat-builder.mjs')).mountSnatBuilder,'source address translation');
   attachBuilder('Sites',async()=>(await import('./rc91-sites-builder.mjs')).mountSitesBuilder,'DNS service');
+  attachBuilder('Dnswaf',async()=>(await import('./rc91-dnswaf-builder.mjs')).mountDnswafBuilder,'DNS and WAF routing');
   attachBuilder('Edge',async()=>(await import('./rc91-edge-builder.mjs')).mountEdgeBuilder,'DNS and HTTPS firewall');
   attachBuilder('Access',async()=>(await import('./rc91-access-builder.mjs')).mountAccessBuilder,'access service');
   attachBuilder('Selection',async()=>(await import('./rc91-selection-builder.mjs')).mountSelectionBuilder,'listener selection');
