@@ -5,13 +5,14 @@ import {readFileSync,writeFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
 import {spawnSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
+import {autoVectors} from '../public/rc91-auto-vectors.mjs';
 import {dual,dualUndo,httpVectors} from '../public/rc91-http-vectors.mjs';
 import {labBase as base,tmshForecast} from '../public/rc91-tmsh.mjs';
 
 const sha=text=>createHash('sha256').update(text).digest('hex');
 const read=file=>readFileSync(file,'utf8').replaceAll('\r\n','\n');
 const target='17.5.1.6';
-export async function forecastHttp(native=false){
+export async function forecastHttp(native=false,automatic=false){
  const source=read('public/offline-worker.js');
  const ctx={TextEncoder,TextDecoder,atob,postMessage:r=>ctx.report=structuredClone(r)};
  runInNewContext(source,ctx);
@@ -36,7 +37,7 @@ export async function forecastHttp(native=false){
   return r;
  }
  const rows=[];
- for(const {id,commands} of httpVectors()){
+ for(const {id,commands} of automatic?autoVectors():httpVectors()){
   const change=commands.join('\n');
   const tx=await inspect(base,change);
   const prediction=await tmshForecast(tx,base,change,inspect);
@@ -45,7 +46,7 @@ export async function forecastHttp(native=false){
   if(split>0){
    const forward=commands.slice(0,split).join('\n'),undo=commands.slice(split).join('\n');
    const r=await inspect(base,forward,undo);
-   const complete=!id.startsWith('omit-');
+   const complete=!id.includes('omit-');
    assert.equal(r.rollback_gate.source,'supplied');
    assert.equal(r.rollback_gate.verified,complete,id);
    assert.equal(r.manual_rollback.matches_baseline,complete,id);
@@ -56,8 +57,9 @@ export async function forecastHttp(native=false){
  return {worker:sha(source),baseline:sha(base),fixture:sha(JSON.stringify([dual,dualUndo])),rows,comparisons};
 }
 if(import.meta.main){
- const model=await forecastHttp(process.argv.includes('--native'));
- if(process.argv.includes('--freeze'))writeFileSync('test/rc91-http-plan.json',JSON.stringify(model,null,2)+'\n',{flag:'wx'});
+ const automatic=process.argv.includes('--auto');
+ const model=await forecastHttp(process.argv.includes('--native'),automatic);
+ if(process.argv.includes('--freeze'))writeFileSync(automatic?'test/rc91-auto-plan.json':'test/rc91-http-plan.json',JSON.stringify(model,null,2)+'\n',{flag:'wx'});
  console.log(model.comparisons);
  for(const r of model.rows)console.log(r.id,r.status,r.prediction,r.findings.join(','));
 }
