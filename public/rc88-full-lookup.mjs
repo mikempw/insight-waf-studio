@@ -24,7 +24,15 @@ function lookupRecorded(query,current){
  const entry=lookup[proposalSha256];
  const [template,native,codes,prior,findings,earlierCodes,conflict]=results[entry[1+profile]];
  const active=original&&current&&matrix.activeStrict?.[proposalSha256+'-'+profile];
- if(active){
+ if(active?.[0]==='PASS'){
+  // This overlay describes local inverse replay. It can only refine an
+  // unambiguous original acceptance shared by both recorded profiles.
+  if(prior!=='REVIEW'||native!=='ACCEPTED'||codes.length||template||conflict||
+     !Array.isArray(active[1])||active[1].length||active.length!==2||
+     !findings.includes('ROLLBACK_REQUIRED')||!findings.includes('OPAQUE'))return null;
+  const [peerTemplate,peer,peerCodes,peerStatus,,,peerConflict]=results[entry[2-profile]];
+  if(peerTemplate||peerConflict||peer!=='ACCEPTED'||peerCodes.length||peerStatus!=='PASS')return null;
+ }else if(active){
   const limit=prior==='REVIEW'&&native==='INPUT_REJECTED'&&!codes.length&&
    Array.isArray(active[1])&&active[1].includes('ROLLBACK_REQUIRED')&&
    (active[1].includes('MEMBER_CONNECTION_LIMIT')&&findings.includes('MEMBER_FIELDS')||

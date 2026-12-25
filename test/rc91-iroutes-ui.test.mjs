@@ -87,7 +87,7 @@ test('every refusal compares only with a separate paired acceptance in the same 
    assert.equal(rows[j].group,group);
    assert.ok(record.reports.every(report=>report[j][1]==='ACCEPTED'));
    assert.equal(comparison.sha256,sha(comparison.text));
-   assert.ok(['PASS','REVIEW'].includes(comparison.strict));
+   assert.equal(comparison.strict,rows[j].key==='detached'?'REVIEW':'PASS',id);
    assert.ok(Object.isFrozen(comparison));
    for(const key of ['eligible','deploymentEnabled','rollbackVerified'])assert.equal(comparison[key],false);
   }

@@ -1254,7 +1254,7 @@ pub(crate) fn check_with_attachments(
                         ("profiles", "ltm profile", "/Common/dns")
                             if matches!(val(o,"ip-protocol"), Some("udp" | "tcp")) => {
                                 if !crate::dns::listener_supported(o, release) {
-                                    issue!(f, "DNS_SCOPE", "Confirm DNS provisioning and verify listener behavior and recovery on a trusted appliance.", false);
+                                    issue!(f, "DNS_SCOPE", "Use a TCP or UDP DNS listener on port 53 with its matching transport profile. Other ports require separate listener and recovery verification.", false);
                                 }
                                 true
                             }

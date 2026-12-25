@@ -24,7 +24,7 @@ const ctx={atob,TextEncoder,TextDecoder,postMessage:r=>ctx.tx=structuredClone(r)
 runInNewContext(readFileSync(new URL('../public/offline-worker.js',import.meta.url),'utf8'),ctx);
 const examples=sitesExamples();
 const version='17.5.1.6',build='0.0.25';
-async function inspect(data){
+async function inspect(data,modeled=false){
  ctx.tx=null;
  await ctx.onmessage({data});
  const tx=ctx.tx;
@@ -32,18 +32,19 @@ async function inspect(data){
  assert.equal(tx.strict,true);
  assert.equal(tx.native_verified,false);
  assert.notEqual(tx.applied,true);
- assert.equal(tx.rollback_gate.verified,false);
- assert.equal(tx.change_report.decision,'BLOCK');
+ assert.equal(tx.rollback_gate.verified,modeled);
+ assert.equal(tx.change_report.decision,modeled?'REVIEW':'BLOCK');
+ if(modeled)assert.equal(tx.status,'PASS');
  return tx;
 }
-async function fixture(change,modules=profiles[0]){
+async function fixture(change,modules=profiles[0],modeled=false){
  const base=modeledBaseline(modules);
- const tx=await inspect({mode:1,target:version,base,change,network:'',strict:true});
+ const tx=await inspect({mode:1,target:version,base,change,network:'',strict:true},modeled);
  return {modules,base,change,version,build,tx};
 }
-async function replay({base,change},lines){
+async function replay({base,change},lines,modeled=false){
  const undo=lines.join('\n');
- const tx=await inspect({mode:9,target:version+'\n'+undo,base,change,network:'',strict:true});
+ const tx=await inspect({mode:9,target:version+'\n'+undo,base,change,network:'',strict:true},modeled);
  assert.equal(tx.change_report.sha256.rollback,hash(undo));
  return tx;
 }
@@ -83,13 +84,20 @@ function ordered(undo,tx){
  return lines;
 }
 
+function modeledRule(part,{group,key}){
+ if(!['iroutes','iroutecustom'].includes(part))return false;
+ return ['standard','https','explicit-http','same-pool'].includes(key)||
+  group==='client'&&['no-http','tls-no-http'].includes(key)||
+  ['client','request'].includes(group)&&key==='no-default';
+}
 async function catalog(part,rows,expected,expectedOmissions){
  const evidence=await readObservation(part);
  assert.equal(evidence.inputs,hash(JSON.stringify(rows.map(r=>hash(r.text)))));
  for(const [p,modules] of profiles.entries()){
   let accepted=0,omissions=0;
   for(const [i,{id,text}] of rows.entries()){
-   const data=await fixture(text,modules);
+   const modeled=modeledRule(part,rows[i]);
+   const data=await fixture(text,modules,modeled);
    const undo=await structuralCandidate(data);
    if(evidence.reports[p][i][1]!=='ACCEPTED'){
     assert.equal(undo,null,id);
@@ -97,17 +105,30 @@ async function catalog(part,rows,expected,expectedOmissions){
     continue;
    }
    accepted++;
-   assert.equal(data.tx.status,'REVIEW',id);
-   assert.ok(undo,id);
-   const lines=ordered(undo,data.tx);
-   const proof=await rehearseStructure(data,inspect);
-   assert.equal(proof?.outcome,'STRUCTURAL_ONLY',id);
-   blocked(proof);
-   assert.equal(proof.inverse,hash(undo));
-   assert.equal(proof.negativeControls,1);
-   const review=await acceptedReview(data,inspect);
-   assert.equal(review?.kind,'STRUCTURAL_ONLY',id);
-   blocked(review);
+   let lines;
+   if(modeled){
+    assert.equal(undo,null,id);
+    const generated=data.tx.generated_rollback;
+    assert.equal(generated.status,'PASS');
+    assert.equal(generated.matches_baseline,true);
+    assert.equal(generated.native_verified,false);
+    lines=ordered(generated.script.trimEnd(),data.tx);
+    const manual=await replay(data,lines,true);
+    assert.equal(manual.manual_rollback.matches_baseline,true);
+    assert.equal(await acceptedReview(data,inspect),null,id);
+   }else{
+    assert.equal(data.tx.status,'REVIEW',id);
+    assert.ok(undo,id);
+    lines=ordered(undo,data.tx);
+    const proof=await rehearseStructure(data,inspect);
+    assert.equal(proof?.outcome,'STRUCTURAL_ONLY',id);
+    blocked(proof);
+    assert.equal(proof.inverse,hash(undo));
+    assert.equal(proof.negativeControls,1);
+    const review=await acceptedReview(data,inspect);
+    assert.equal(review?.kind,'STRUCTURAL_ONLY',id);
+    blocked(review);
+   }
    for(const [j,omitted] of lines.entries()){
     const bad=await replay(data,lines.toSpliced(j,1));
     assert.equal(bad.status,'FAIL',id);
@@ -135,9 +156,11 @@ test('each iRule service dependency must outlive its consumer',async()=>{
   for(const [i,{id,text,key}] of examples.entries()){
    for(const [p,profile] of profiles.entries()){
     if(evidence.reports[p][i][1]!=='ACCEPTED')continue;
-    const data=await fixture(text,profile);
-    const lines=ordered(await structuralCandidate(data),data.tx);
-    const [vip,rule,main,shop,node1,node2]=lines;
+    const modeled=modeledRule(part,examples[i]);
+    const data=await fixture(text,profile,modeled);
+    const lines=ordered(modeled?data.tx.generated_rollback.script.trimEnd():await structuralCandidate(data),data.tx);
+    const [vip,rule]=lines;
+    const [node1,main,node2,shop]=text.split('\n').slice(0,4).map(s=>'delete '+s.split(' {')[0]);
     assert.equal(lines.length,6);
     // The default pool can mask another consumer. When checking the rule,
     // remove the listener first so the rule is the only remaining consumer.
@@ -154,7 +177,8 @@ test('each iRule service dependency must outlive its consumer',async()=>{
      checks++;
     }
     if(key==='standard')for(const changed of [text+' ',text.replace('when ','when  ')]){
-     assert.equal(await structuralCandidate(await fixture(changed,profile)),null);
+     const extraSpace=changed.endsWith(' ');
+     assert.equal(await structuralCandidate(await fixture(changed,profile,extraSpace)),null);
     }
    }
   }

@@ -13,7 +13,7 @@ import {bindForward} from '../public/rc88-native.mjs';
 import matrix from '../public/rc91-matrix-data.mjs';
 
 const hash=text=>createHash('sha256').update(text).digest('hex');
-const worker='557b4182ea588ba77455d4ca22a47ae210d803897921fc2d84736cccd6374321';
+const worker='958a34ce76991b012f53c3ff4ecd2bfe46e866ff5d0a39cda5d692449ba7cf61';
 export async function sweepCases(){
  assert.equal(arguments.length,0);
  await prepareFull();

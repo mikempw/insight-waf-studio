@@ -24,14 +24,14 @@ test('RC.91 review progress requires the same paired rejection receipts',()=>{
  assert.throws(()=>compareForecasts(before,{...current,inputs:'different'}),assert.AssertionError);
 });
 
-test('RC.91 replay reduces review only for paired refusals on the frozen inputs',async()=>{
+test('RC.91 replay requires paired evidence for both accepted and refused changes on the frozen inputs',async()=>{
  const report=await reviewAudit();
  assert.deepEqual([report.groups,report.unique,report.observations],[96,8880,17882]);
  assert.deepEqual(report.before,{accepted:2490,refused:2474,warnings:26,total:4990});
- assert.deepEqual(report.after,{accepted:2490,refused:0,warnings:26,total:2516});
- assert.deepEqual(report.definitive,{blocked:4141,passed:2223});
- assert.deepEqual([report.resolved,report.resolvedObservations],[2474,4966]);
- assert.equal(report.resultDigest,'59c7506b8a1735e6f0df5ecb4aee5f98d5f6aa03f5e4a4fc54f040c46fe7ec1d');
- assert.equal(report.changeDigest,'bdbffda3e3778508e48ffcbe5116bce0e1e2b50e9d30cf8a385e848cc666e64e');
+ assert.deepEqual(report.after,{accepted:2307,refused:0,warnings:26,total:2333});
+ assert.deepEqual(report.definitive,{blocked:4141,passed:2406});
+ assert.deepEqual([report.resolved,report.resolvedObservations],[2657,5408]);
+ assert.equal(report.resultDigest,'1a43008fe2ebc19b85855fa5106a4cd88e0e378edef0ee70b7c508f79ebdb4df');
+ assert.equal(report.changeDigest,'0fc594784b61155cc0b9b421aefe31161156caa5dd5192e5430e3933cdd543e4');
  assert.deepEqual([report.freshDeviceChecks,report.liveRecoveryVerified,report.deploymentEnabled],[0,false,false]);
 });

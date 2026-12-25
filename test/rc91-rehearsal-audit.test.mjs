@@ -6,6 +6,7 @@ import {createHash} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
 import {rehearsalAudit} from '../scripts/rc91-rehearsal-audit.mjs';
+import {inverseProof} from '../scripts/rc91-review-baseline.mjs';
 import {parts,profiles} from '../scripts/rc91-matrix.mjs';
 import {prepareFull,selectCases} from './ve-corpus.mjs';
 import {modeledBaseline} from '../public/merge-generator.mjs';
@@ -31,15 +32,34 @@ function held(proof){
   assert.equal(proof[field],false);
 }
 
-test('the 485 expanded reviews and 511 archived reviews preserve the original blocks',{timeout:180000},async()=>{
+test('the remaining 431 expanded and 508 archived reviews keep all recovery gates closed',{timeout:180000},async()=>{
  const audit=await rehearsalAudit();
  assert.deepEqual(audit,{
-  total:996,counts:{OTHER_PROFILE:519,CREDENTIAL_REQUIRED:2,SERVICE_CORRECTION:130,CURRENT_SETTING:6,
-   FIRST_USE_BLOCKED:36,STRUCTURAL_ONLY:303},
-  expanded:{STRUCTURAL_ONLY:303,FIRST_USE_BLOCKED:34,OTHER_PROFILE:112,SERVICE_CORRECTION:36},
-  structural:952,alternatives:655,pairedCorrections:36,comparisons:0,deploymentEnabled:false
+  total:939,counts:{OTHER_PROFILE:516,CREDENTIAL_REQUIRED:2,SERVICE_CORRECTION:130,CURRENT_SETTING:6,
+   FIRST_USE_BLOCKED:36,STRUCTURAL_ONLY:249},
+  expanded:{STRUCTURAL_ONLY:249,FIRST_USE_BLOCKED:34,OTHER_PROFILE:112,SERVICE_CORRECTION:36},
+  structural:895,alternatives:652,pairedCorrections:36,comparisons:0,deploymentEnabled:false
  });
- assert.equal(Object.values(audit.expanded).reduce((a,b)=>a+b),485);
+ assert.equal(Object.values(audit.expanded).reduce((a,b)=>a+b),431);
+});
+
+test('the 57 promoted observations cannot reuse a review-only rehearsal',async()=>{
+ await prepareFull();
+ let archived=0,expanded=0;
+ for(const part of parts)for(const [i,row] of cases(part).entries()){
+  const pin=inverseProof(part,i);
+  if(!pin)continue;
+  assert.equal(row.sha256,pin[0]);
+  for(const [p,modules] of profiles.entries()){
+   if(!(pin[2]&(1<<p)))continue;
+   const original=input(row.text,modules);
+   let invoked=false;
+   assert.equal(await acceptedReview(original,()=>{invoked=true}),null);
+   assert.equal(invoked,false);
+   if(Number.isInteger(part))archived++;else expanded++;
+  }
+ }
+ assert.deepEqual([archived,expanded],[3,54]);
 });
 
 test('all 18 paired remedies bind to two profiles, preserve the original holds and check both negative controls',async()=>{

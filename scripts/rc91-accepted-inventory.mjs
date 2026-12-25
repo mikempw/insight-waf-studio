@@ -13,6 +13,7 @@ import {parts,profiles,readObservation} from './rc91-matrix.mjs';
 import {receiptSum,reviewed} from './rc91-matrix-index.mjs';
 import {missingProvisionFlags} from './rc91-matrix-coverage.mjs';
 import {objectFamilies} from './rc91-module-coverage.mjs';
+import {checkAccepted,inverseProof,start} from './rc91-review-baseline.mjs';
 import {structuralInverse} from './rc91-accepted-inverses.mjs';
 
 const hash=s=>createHash('sha256').update(s).digest('hex');
@@ -171,6 +172,8 @@ export async function acceptedInventory(){
  for(const part of parts){
   const receipt=await readObservation(part);
   const {version,build,evidence}=receipt;
+  const frozen=start.results.find(r=>r.part===part);
+  assert.equal(frozen.inputs,receipt.inputs);
   assert.ok(digest(evidence)&&!seen.has(evidence));
   seen.add(evidence);
   for(const [ordinal,{text:change,sha256:proposalSha256}] of selectCases('rc88-full-asm-'+part).entries()){
@@ -187,7 +190,16 @@ export async function acceptedInventory(){
     assert.equal(record.template,template);
     if(record.native!=='ACCEPTED')continue;
     accepted++;
+    // Compare the same fixed declarations to the original forecast.
+    // An accepted review can leave the inventory only with a pinned inverse.
+    const prior=frozen.rows[p].strict[ordinal];
+    if(inverseProof(part,ordinal)?.[2]&(1<<p)){
+     checkAccepted(part,ordinal,p,tx);
+     continue;
+    }
+    assert.equal(tx.status,prior==='P'?'PASS':'REVIEW');
     if(tx.status==='PASS')continue;
+    assert.equal(prior,'R');
     assert.equal(tx.status,'REVIEW');
     assert.equal(record.exact,!template);
     assert.equal(record.decision,template?'TEMPLATE':'ACCEPTED');
@@ -202,10 +214,10 @@ export async function acceptedInventory(){
   }
  }
  const summary={scanned,accepted,...summarize(proposals)};
- assert.deepEqual([scanned,accepted,summary.observations,proposals.length],[4202,2734,996,518]);
- assert.deepEqual(summary.byInverse,{STRUCTURAL_ONLY:952,MISSING_PRIOR:42,UNSUPPORTED:2});
+ assert.deepEqual([scanned,accepted,summary.observations,proposals.length],[4202,2734,939,496]);
+ assert.deepEqual(summary.byInverse,{STRUCTURAL_ONLY:895,MISSING_PRIOR:42,UNSUPPORTED:2});
  assert.deepEqual([summary.findingOccurrences,summary.objectGaps,summary.indexedOnly,summary.withProvisionGaps],
-  [2301,2051,880,845]);
+  [2225,1975,804,825]);
  return {summary,proposals};
 }
 

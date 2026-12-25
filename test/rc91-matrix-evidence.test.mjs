@@ -25,7 +25,7 @@ test('verify every recorded result, changed diagnostics, warning and baseline bi
  assert.equal(hash(workerBytes()),matrix.worker);
  runInNewContext(active,ctx);
  const unique=new Set();
- let checked=0,tightened=0,udpTlsReview=0,archivedUpdates=0;
+ let checked=0,tightened=0,verified=0,udpTlsReview=0,archivedUpdates=0;
  for(const part of parts){
   const r=await readObservation(part);
   const inputs=selectCases('rc88-full-asm-'+part);
@@ -49,6 +49,10 @@ test('verify every recorded result, changed diagnostics, warning and baseline bi
       archivedUpdates++;
       assert.deepEqual([ref.strict,ref.warnings],update);
       assert.notDeepEqual([historical.strict,historical.warnings],update);
+      if(ref.strict==='PASS'){
+       assert.deepEqual([part,p,native,codes,recorded,ref.warnings],[5,1,'ACCEPTED',[],'REVIEW',[]]);
+       assert.ok([123,125,126].includes(i));
+      }else{
       assert.equal(ref.strict,'FAIL');
       const scoped=refusalCodes[part]?.[i];
       if(scoped){
@@ -59,6 +63,7 @@ test('verify every recorded result, changed diagnostics, warning and baseline bi
        assert.equal(native,'SYNTAX_REJECTED');
        assert.deepEqual(codes,[]);
       }else assert.equal(native,update[1].some(code=>['MEMBER_CONNECTION_LIMIT','NODE_CONNECTION_LIMIT'].includes(code))?'INPUT_REJECTED':'MCPD_REJECTED');
+      }
      }else assert.deepEqual(ref,historical);
     }else assert.equal(update,undefined);
     assert.equal(ref.exact,!ref.template&&!native.endsWith('_WARNING'));
@@ -72,7 +77,11 @@ test('verify every recorded result, changed diagnostics, warning and baseline bi
      assert.equal(ref.strict,ctx.tx.status);
      assert.deepEqual(ref.warnings,[...new Set(Array.from(ctx.tx.findings,f=>f.code))]);
      checkStrict(part,i,recorded,r.reports[p][i],ctx.tx);
-     if(ref.strict!==recorded){
+     if(ref.strict!==recorded&&ref.strict==='PASS'){
+      assert.equal(ref.rollback,true);
+      assert.equal(native,'ACCEPTED');
+      verified++;
+     }else if(ref.strict!==recorded){
       tightened++;
       assert.equal(ref.rollback,false);
       if(ref.strict==='REVIEW')udpTlsReview++;
@@ -94,7 +103,8 @@ test('verify every recorded result, changed diagnostics, warning and baseline bi
  assert.equal(checked,4202);
  assert.equal(unique.size,2101);
  assert.equal(tightened,1032);
- assert.equal(archivedUpdates,372);
+ assert.equal(verified,57);
+ assert.equal(archivedUpdates,375);
  assert.equal(udpTlsReview,2);
 });
 

@@ -123,7 +123,7 @@ fn alias(token: &str, name: &str) -> bool {
     s == name || name.strip_prefix("/Common/") == Some(s)
 }
 
-fn references(items: &[Tok], name: &str) -> bool {
+pub(super) fn references(items: &[Tok], name: &str) -> bool {
     items.iter().any(|t| match &t.group {
         Some(nested) => references(nested, name),
         None => alias(t.word, name),
@@ -160,6 +160,13 @@ pub(crate) fn supported(o: &Obj, state: &Db, release: Option<[u32; 4]>) -> bool 
         .is_some()
     {
         return false;
+    }
+    // These two namespaces were visible with nominal ASM alone. Keep the
+    // existing provisioning and single-declaration requirements above.
+    if matches!(o.kind.as_str(), DOS | CATEGORY)
+        && crate::isolated_recovery::detached(o, state)
+    {
+        return true;
     }
     state.values().all(|other| {
         std::ptr::eq(other, o)

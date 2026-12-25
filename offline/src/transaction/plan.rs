@@ -468,7 +468,8 @@ fn render(base: &Db, state: &Db, keys: &[String], release: Option<[u32;4]>) -> R
                 },
             kind if old.is_none() && crate::dns::supported(kind, release) =>
                 crate::dns::recovery_rank(obj, release).ok_or(UNSUPPORTED)?,
-            "ltm rule" if old.is_none() && return_only_rule(obj,release)=>2,
+            "ltm rule" if old.is_none() && (return_only_rule(obj,release)
+                || crate::irule_selection::supported(obj,state,release))=>2,
             "asm policy" if old.is_none() && crate::asm_recovery::policy(obj,release)=>1,
             "ltm policy" if old.is_none() && (crate::asm_recovery::binding(obj,state,release)
                 || forwarding_policy(obj,state,release))=>2,
@@ -612,7 +613,11 @@ fn render(base: &Db, state: &Db, keys: &[String], release: Option<[u32;4]>) -> R
             "ltm monitor http" | "ltm monitor https" | "ltm monitor tcp") {
             inheritance_depth(obj, state, base)?
         } else { 0 };
-        commands.push((order, obj.kind != "ltm policy", std::cmp::Reverse(depth), text))
+        // A literal pool selector must disappear before its target.
+        // Keep independent return-only rules in their existing lexical order.
+        let selects_pool = obj.kind == "ltm policy"
+            || (obj.kind == "ltm rule" && !obj.return_only_rule);
+        commands.push((order, !selects_pool, std::cmp::Reverse(depth), text))
     }
     // Recreate dependencies, restore references, then delete temporary objects.
     commands.sort();
@@ -639,9 +644,10 @@ pub(super) fn generate(
         Ok(v) => v,
         Err(reason) => return json!({"status":"UNAVAILABLE","reason":reason}),
     };
-    let Ok(script) = Script::new(&text) else {
+    let Ok(mut script) = Script::new(&text) else {
         return json!({"status":"UNAVAILABLE","reason":LIMIT_MSG});
     };
+    script.rule_undo = crate::irule_selection::removals(base, state, release);
     let mut check = state.clone();
     let replay = Batch::play(&mut check, &script, "rollback", release);
     let mut verdict = replay.validate(state, &check, json!({}), release, now);

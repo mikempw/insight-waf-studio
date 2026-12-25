@@ -519,7 +519,8 @@ impl Scan<'_, '_> {
                     || val(i.o, "ip-protocol") != Some("tcp")
                     || pairs(list(i.o, "policies")).count() != 1
                     || (crate::http_routing::supported(o, self.state, self.release)
-                        && !stock_http_attachment(i.o)))
+                        && !stock_http_attachment(i.o)
+                        && !crate::http_routing::method_service(o, self.state, self.release)))
             {
                 self.emit(
                     i,

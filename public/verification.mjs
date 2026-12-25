@@ -664,6 +664,7 @@ export function verification({$,work,api,secured,host,download}){
     }
     if(merge&&labProfile&&!blocked&&tx.status==='PASS'&&restored&&(!waf||waf.status==='PASS')){
       $('vDownloadConf').hidden=$('vDownloadConf').disabled=false;
+      item('Offline scope','The undo commands restored the modeled configuration. Check provisioning and object visibility on the target before use. Live recovery, traffic handling and policy enforcement remain unverified.');
       item('Proposal download','Save the modeled objects for offline editing. Check them against your actual baseline before use.');
     }
     // Keep the exact editor state out of the exported diagnostics. An edit

@@ -1,4 +1,4 @@
-import {start,readReceipt,refusalCodes} from './rc91-review-baseline.mjs';
+import {start,readReceipt,refusalCodes,checkAccepted} from './rc91-review-baseline.mjs';
 // Publish only validated, complete, paired observations. Never infer an
 // appliance result for an edited fixture or a different inventory.
 import assert from 'node:assert/strict';
@@ -41,11 +41,17 @@ function confirmedDependency(part,index,code,tx){
 }
 
 // Receipts pin the original worker. Only the reviewed changes below may
-// tighten a status. They must keep the rollback gate closed.
+// change a status. New passes need an exact generated inverse and two receipts.
 export function checkStrict(part,index,recorded,observation,tx){
  assert.ok(['PASS','REVIEW','FAIL'].includes(recorded));
  assert.equal(tx.rollback_gate.verified,tx.status==='PASS');
  if(recorded===tx.status)return;
+ if(tx.status==='PASS'){
+  assert.equal(recorded,'REVIEW');
+  assert.deepEqual(observation,[0,'ACCEPTED']);
+  const side=profiles.findIndex(m=>hash(modeledBaseline(m))===tx.change_report.sha256.baseline);
+  return checkAccepted(part,index,side,tx);
+ }
  assert.ok(['PASS','REVIEW'].includes(recorded));
  assert.equal(tx.change_report.decision,'BLOCK');
  assert.ok(tx.findings.some(f=>f.code==='ROLLBACK_REQUIRED'));
@@ -230,7 +236,7 @@ export async function generate(native=false){
   }
  }
  assert.equal(lookup.size,748);
- assert.equal(Object.keys(activeStrict).length,372);
+ assert.equal(Object.keys(activeStrict).length,375);
  const data={version,build,worker,activeStrictWorker,activeStrict,profiles,baselines,times,changes,
   results:[...table.keys()].map(k=>JSON.parse(k)),lookup:Object.fromEntries(lookup)};
  return '// Generated from paired validation-only receipts by scripts/rc91-matrix-index.mjs.\nexport default '+JSON.stringify(data)+';\n';

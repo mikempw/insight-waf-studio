@@ -434,7 +434,8 @@ impl Scan<'_, '_> {
         }
         self.scan_commands(i, body);
         if (self.changed.contains(i.key) && self.base.contains_key(i.key))
-            || !crate::transaction::return_only_rule(i.o, self.release)
+            || !(crate::transaction::return_only_rule(i.o, self.release)
+                || crate::irule_selection::supported(i.o, self.state, self.release))
         {
             self.note(
                 i,

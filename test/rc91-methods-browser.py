@@ -116,6 +116,15 @@ def exercise(browser, origin, width):
         labels = {'ACCEPTED': 'Accepted by the lab VE', 'MCPD_REJECTED': 'Rejected by MCPD',
                   'SYNTAX_REJECTED': 'Syntax rejected', 'INPUT_REJECTED': 'Input rejected'}
         expect(items).to_contain_text(labels[verdicts[name]])
+        held = name.endswith(('-lower', '-first')) or '-disable-' in name
+        if verdicts[name] == 'ACCEPTED':
+            expect(at('#vTx')).to_have_text('REVIEW' if held else 'PASS')
+            if held:
+                expect(at('#vSaveUndo')).to_be_disabled()
+            else:
+                expect(at('#vSaveUndo')).to_be_enabled()
+        else:
+            expect(at('#vTx')).to_have_text('FAIL')
         at('#vFlow > summary').click()
         expect(method).to_have_value('GET' if key.endswith('get') else 'QATEST' if key.endswith('custom') else 'POST')
         expect(hostname).to_have_value('shop.example.invalid')

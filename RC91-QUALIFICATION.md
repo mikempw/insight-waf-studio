@@ -2,6 +2,10 @@
 
 ## Current paired validation
 
+Use the six `-inverses` files from RC.91. [Current results](RC91-REVIEWS.md) cover the same 8,880 unique inputs on the original two profiles. Both offline engines block 4,141 refused inputs and verify 2,406 accepted inputs with exact modeled restoration. Another 2,307 accepted inputs and 26 warnings still require review. The archive contains validation-only observations. Keep the 73 live recovery reviews and both quarantines open.
+
+## Earlier refusal checks
+
 Use the six `-refusals` files. [All 4,141 distinct refused inputs](RC91-REVIEWS.md) now fail strict verification across both modeled lab profiles. The catalog remains fixed at 8,880 inputs. The remaining 2,516 reviews include 2,490 accepted configurations and 26 warnings. Recorded results do not establish a live rollback. Both device holds and all 73 recovery reviews remain.
 
 ## Earlier frozen catalog replay

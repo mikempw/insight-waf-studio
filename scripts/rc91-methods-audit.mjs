@@ -46,10 +46,15 @@ async function trace(inspect,base,text,part,id,stats,rejected=false){
    stats.held++;
    continue;
   }
-  assert.ok(!tx.rollback_gate.verified&&tx.status==='REVIEW',label);
   assert.equal(tx.flow.request.method,method,label);
   stats.flows++;
   const unknown=uncertain.includes(key)||(!method&&key!=='first');
+  // A complete configuration can have a verified inverse even when an
+  // individual request leaves the WAF decision or method unresolved.
+  const modeled=!unknown&&!waf&&key!=='first';
+  assert.equal(tx.status,modeled?'PASS':'REVIEW',label);
+  assert.equal(tx.rollback_gate.verified,modeled,label);
+  if(modeled)assert.equal(tx.flow.rollback.matches_modeled_path,true,label);
   if(unknown||waf){
    assert.equal(a.outcome,'UNRESOLVED_POLICY',label);
    assert.equal(a.pool,null,label);
@@ -123,7 +128,7 @@ export async function auditMethods(native=false){
   assert.deepEqual(record.reports[0],record.reports[1]);
   assert.deepEqual([score.unknown,score.disagreements,score.strictConflicts],[[],[],[]]);
   const result=results[part]={counts:score.counts,priorDisagreements:original.disagreements.length,
-   priorUnknown:original.unknown.length,structural:0,omissions:0,premature:0,flows:0,unresolved:0,selected:0,disabled:0,routed:0,held:0};
+   priorUnknown:original.unknown.length,verified:0,structural:0,omissions:0,premature:0,flows:0,unresolved:0,selected:0,disabled:0,routed:0,held:0};
   if(part==='methodmore'){
    const frozen=readFileSync('test/rc91-methodmore-candidate.json','utf8').replaceAll('\r\n','\n');
    assert.equal(createHash('sha256').update(frozen).digest('hex'),'fdac371407fe0eb3646b654ee100977100c32e472dc8e74dfa1755e7c0a33008');
@@ -140,16 +145,25 @@ export async function auditMethods(native=false){
    for(const {index,module,text} of selectCases('rc88-full-asm-'+part)){
     const tx=await inspect(base,text);
     const ref=await recordedMerge(base,text,modules,target,tx);
-    assert.ok(ref.match&&ref.blocked&&!ref.eligible,module);
-    assert.ok(tx.status!=='PASS'&&!tx.rollback_gate.verified,module);
+    assert.ok(ref.match&&!ref.eligible,module);
     const [,status]=record.reports[p][index];
     assert.equal(ref.record.native,status,module);
-    const undo=await structuralCandidate({base,change:text,modules,tx});
+    assert.equal(ref.record.strict,tx.status,module);
+    const held=/-(?:lower|first)$|-disable-/.test(module);
+    const verified=status==='ACCEPTED'&&!held;
+    assert.equal(tx.rollback_gate.verified,verified,module);
+    if(!verified)assert.equal(ref.blocked,true,module);
+    const undo=verified?tx.generated_rollback.script.trimEnd():await structuralCandidate({base,change:text,modules,tx});
     if(status!=='ACCEPTED'){
      assert.equal(tx.status,'FAIL',module);
      assert.equal(undo,null,module);
      await trace(inspect,base,text,part,module.split('/')[1],result,true);
      continue;
+    }
+    assert.equal(tx.status,verified?'PASS':'REVIEW',module);
+    if(verified){
+     assert.equal(tx.generated_rollback.matches_baseline,true,module);
+     assert.equal(tx.generated_rollback.native_verified,false,module);
     }
     await trace(inspect,base,text,part,module.split('/')[1],result);
     assert.ok(undo,module);
@@ -157,8 +171,9 @@ export async function auditMethods(native=false){
     assert.deepEqual(lines.toSorted(),text.trimEnd().split('\n').map(line=>'delete '+line.split(' {')[0]).sort());
     const restored=await inspect(base,text,undo);
     assert.equal(restored.manual_rollback.matches_baseline,true,module);
-    assert.equal(restored.rollback_gate.verified,false,module);
-    result.structural++;
+    assert.equal(restored.rollback_gate.verified,verified,module);
+    if(verified)result.verified++;
+    else result.structural++;
     for(const [i,line] of lines.entries()){
      const remainder=lines.filter((_,j)=>i!==j);
      const partial=await inspect(base,text,remainder.join('\n'));

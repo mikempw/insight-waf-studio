@@ -54,9 +54,23 @@ test('bind to the exact target and strict report without granting recovery',asyn
 
 test('RC.91 preserves the RC.88 forward predictions and strictly blocks 182 rejected originals and their measured variants',async()=>{
  const active=await forecasts(false,true);
- assert.equal(active.worker,'557b4182ea588ba77455d4ca22a47ae210d803897921fc2d84736cccd6374321');
+ assert.equal(active.worker,'958a34ce76991b012f53c3ff4ecd2bfe46e866ff5d0a39cda5d692449ba7cf61');
  const frozen=JSON.parse(readFileSync('test/rc88-native-forecast.json'));
  checkActiveForecast(active,frozen);
+ // Every newly accepted APM forecast is exact and profile-bound.
+ const currentAPM=active.results.find(g=>g.part===5).rows;
+ const priorAPM=frozen.results.find(g=>g.part===5).rows;
+ const changed=currentAPM[1].flatMap((v,i)=>v[0]==='PASS'&&priorAPM[1][i][0]!=='PASS'?[i]:[]);
+ assert.deepEqual(changed,[123,125,126]);
+ for(const i of changed){
+  assert.deepEqual(currentAPM[0][i],priorAPM[0][i]);
+  assert.deepEqual(currentAPM[1][i],['PASS','MODELED_PASS','STRICT_PASS']);
+ }
+ // A neighboring undeclared group member must not inherit the new inverse.
+ const tampered=structuredClone(active);
+ tampered.results.find(g=>g.part===5).rows[1][124]=currentAPM[1][123];
+ assert.throws(()=>checkActiveForecast(tampered,frozen));
+ assert.throws(()=>compare(tampered,true));
  for(const live of [false,true]){
   const {differences,unknown}=compare(active,live);
   assert.deepEqual([differences,unknown],[[],[]]);

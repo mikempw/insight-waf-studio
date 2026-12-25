@@ -1,6 +1,6 @@
 //! Synthetic graph and requests only. A literal pool choice cannot prove
 //! Tcl compilation, event invocation, connections or native recovery.
-use bigip_offline::verify_with_flow;
+use bigip_offline::{verify_config, verify_with_flow};
 use serde_json::{json, Value};
 
 const BASE: &str = "sys provision ltm { level nominal }\n";
@@ -69,6 +69,100 @@ fn unresolved(change: &str, host: &str, uri: &str) {
     }
     assert!(t["pool"].is_null() && t["members"].as_array().unwrap().is_empty());
     assert!(t.get("priority").is_none());
+}
+
+#[test]
+fn isolated_literal_services_need_every_removal_and_keep_runtime_unverified() {
+    for module in ["asm", "apm"] {
+        let base = format!("sys global-settings {{ hostname lab.example.invalid }}\nsys provision {module} {{ level nominal }}\n{BASE}");
+        for (event, body) in [
+            ("CLIENT_ACCEPTED", ALWAYS),
+            ("HTTP_REQUEST", ALWAYS),
+            ("HTTP_REQUEST", PATH),
+            ("HTTP_REQUEST", HOST),
+        ] {
+            let change = text(event, body);
+            let run = |undo: Option<&str>| {
+                verify_config("merge", &base, &change, "", "17.5.1.6", 0, undo, true)
+            };
+            let tx = run(None);
+            assert_eq!(tx["status"], "PASS", "{}", tx["findings"]);
+            assert_eq!(tx["native_verified"], false);
+            assert_eq!(tx["generated_rollback"]["script"], format!("{UNDO}\n"));
+            assert_eq!(tx["generated_rollback"]["matches_baseline"], true);
+            assert_eq!(tx["generated_rollback"]["native_verified"], false);
+            let manual = run(Some(UNDO));
+            assert_eq!(manual["status"], "PASS");
+            assert_eq!(manual["manual_rollback"]["matches_baseline"], true);
+            assert_eq!(manual["rollback_gate"]["verified"], true);
+            for i in 0..6 {
+                let mut lines: Vec<_> = UNDO.lines().collect();
+                lines.remove(i);
+                let bad = run(Some(&lines.join("\n")));
+                assert_eq!(bad["status"], "FAIL");
+                assert_eq!(bad["rollback_gate"]["verified"], false);
+                assert_eq!(bad["manual_rollback"]["matches_baseline"], false);
+            }
+            for i in [0, 1] {
+                let mut lines: Vec<_> = UNDO.lines().collect();
+                lines.swap(i, i + 1);
+                let bad = run(Some(&lines.join("\n")));
+                assert_eq!(bad["status"], "FAIL");
+                assert_eq!(bad["manual_rollback"]["steps"][i]["status"], "FAILED");
+            }
+            let query = json!({"protocol":"tcp","source":"203.0.113.75","destination":"192.0.2.45","port":8443,"hostname":HOSTNAME,"uri":URI});
+            let traced = verify_with_flow(
+                "merge",
+                &base,
+                &change,
+                "",
+                "17.5.1.6",
+                0,
+                Some(UNDO),
+                true,
+                Some(&query.to_string()),
+            );
+            assert_eq!(traced["status"], "REVIEW");
+            assert_eq!(traced["native_verified"], false);
+            assert_eq!(traced["rollback_gate"]["verified"], true);
+            assert_eq!(traced["flow"]["review"], true);
+            assert_eq!(traced["flow"]["after"]["irule"]["executed"], false);
+        }
+    }
+}
+
+#[test]
+fn stale_inventory_detached_references_and_unsupported_tcl_stay_held() {
+    let base = format!("sys global-settings {{ hostname lab.example.invalid }}\nsys provision asm {{ level nominal }}\n{BASE}");
+    let change = text("HTTP_REQUEST", PATH);
+    let held = |base: &str, change: &str, version: &str| {
+        let tx = verify_config("merge", base, change, "", version, 0, Some(UNDO), true);
+        assert_ne!(tx["status"], "PASS", "{change}");
+        assert_eq!(tx["rollback_gate"]["verified"], false);
+    };
+    held(&base, &change, "17.5.1.5");
+    held(&format!("{base}{HEAD}"), &change, "17.5.1.6");
+    held(
+        &format!("{base}{HEAD}"),
+        change.strip_prefix(HEAD).unwrap(),
+        "17.5.1.6",
+    );
+    for variant in [
+        change.replace("rules { /Common/pick }", ""),
+        change.replace(
+            "rules { /Common/pick }",
+            "rules { /Common/pick /Common/pick }",
+        ),
+        change.replace("pool /Common/standard profiles", "profiles"),
+        change.replace("/Common/http { }", ""),
+        change.replace("address 198.51.100.20 } }", "address 198.51.100.21 } }"),
+        text("HTTP_REQUEST", "pool $selected"),
+        text("HTTP_REQUEST", "pool /Common/special ; return"),
+        text("HTTP_REQUEST", "pool /Common/missing"),
+        text("HTTP_RESPONSE", ALWAYS),
+    ] {
+        held(&base, &variant, "17.5.1.6");
+    }
 }
 
 #[test]
