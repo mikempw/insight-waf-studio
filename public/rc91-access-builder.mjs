@@ -128,21 +128,30 @@ export async function accessComparison(base,text,profile){
  if(!candidate||candidate.text===text)return null;
  const {matrixLookup}=await import('./rc88-full-lookup.mjs');
  const [original,sha256]=await Promise.all([hash(text),hash(candidate.text)]);
+ // Both loaders accepted the missing logout-group reference. Offer only
+ // the separately observed standard group on the same listener and path.
+ const logout=row.id===row.group+'-wrong-ui';
+ if(logout&&text.replace('source modern type logout','source standard type logout')
+    .replace('customization-group /Common/path91_absent','customization-group /Common/path91_ui')!==candidate.text)return null;
  let strict;
  for(const modules of profiles){
   const scope={modules,version:'17.5.1.6',build:'0.0.25',baselineSha256:await hash(modeledBaseline(modules))};
   const prior=matrixLookup({...scope,proposalSha256:original});
   const alternative=matrixLookup({...scope,proposalSha256:sha256});
   if(!prior?.exact||!alternative?.exact||prior.template||alternative.template||prior.eligible||alternative.eligible||
-    !['INPUT_REJECTED','SYNTAX_REJECTED','MCPD_REJECTED'].includes(prior.native)||
+    prior.conflict||alternative.conflict||alternative.codes.length||
+    (logout?prior.native!=='ACCEPTED'||prior.strict!=='REVIEW'||prior.rollback||prior.codes.length||
+      !['OPAQUE','ROLLBACK_REQUIRED'].every(c=>prior.warnings.includes(c)):
+      !['INPUT_REJECTED','SYNTAX_REJECTED','MCPD_REJECTED'].includes(prior.native))||
     alternative.native!=='ACCEPTED'||!['PASS','REVIEW'].includes(alternative.strict))return null;
   if(modules===profile)strict=alternative.strict;
  }
  const key=row.id.slice(row.group.length+1);
- const change=key==='standard'?'This example changes only the logout customization source from modern to standard.':
+ const change=logout?'The draft points to path91_absent. The comparison links the agent to path91_ui and changes the logout page from modern to standard. The only configured ending is still Deny.':
+  key==='standard'?'This example changes only the logout customization source from modern to standard.':
   'This example uses standard logout and a single fallback to Deny. It can change other settings in the selected draft.';
  const advice=[issues[key],change,'Confirm the intended access policy before using this configuration.'].filter(Boolean).join(' ');
- return Object.freeze({advice,text:candidate.text,sha256,strict,eligible:false,deploymentEnabled:false,rollbackVerified:false});
+ return Object.freeze({advice,text:candidate.text,sha256,strict,...(logout?{logout:true}:{}),eligible:false,deploymentEnabled:false,rollbackVerified:false});
 }
 
 export function mountAccessBuilder(root,{pending,apply}){

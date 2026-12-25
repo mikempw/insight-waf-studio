@@ -307,6 +307,28 @@ export async function acceptedReview(input,inspect){
  }catch{return null}
 }
 
+// Only these complete Deny services have matching validation records on
+// both original profiles. The three-module inventory is never a VE record.
+async function denyService(original,example){
+ check(example.modules==='apm,asm,ltm'&&example.base===modeledBaseline(example.modules));
+ const {accessfixExamples}=await import('./rc91-accessfix-examples.mjs');
+ const {tlsfixExamples}=await import('./rc91-tlsstack-examples.mjs');
+ const fixed=accessfixExamples().some(r=>r.text===original.change&&
+  ['waf-fix-default','waf-fix-localized-default','waf-fix-classic','waf-fix-classic-localized','waf-fix-full'].includes(r.id))||
+  tlsfixExamples().some(r=>r.text===original.change&&
+   ['protected-standard','protected-source','protected-forward','protected-inherit'].includes(r.id));
+ check(fixed);
+ for(const modules of ['asm,ltm','apm,ltm']){
+  const query=await context(modules,modeledBaseline(modules),original.change);
+  const ref=matrixLookup(query);
+  check(ref?.exact&&!ref.conflict&&!ref.template&&ref.eligible===false&&
+   ref.version===version&&ref.build===build&&ref.modules===modules&&
+   ref.proposalSha256===original.proposalSha256&&ref.baselineSha256===query.baselineSha256&&
+   ref.native==='ACCEPTED'&&!ref.codes.length&&ref.strict==='REVIEW'&&ref.rollback===false&&
+   ['ACCESS_PROFILE_REVIEW','WAF_ATTACHMENT_SCOPE','ROLLBACK_REQUIRED'].every(k=>ref.warnings.includes(k)));
+ }
+}
+
 // The RC.91 additions have their own observed profiles. Keep the initial
 // report separate from both a change in inventory and a service correction.
 // A nominal inventory can support a complete inverse and still have an
@@ -323,7 +345,15 @@ async function blockedInventory(original,before,example,generated,inspect){
  const has=prefix=>names.some(name=>name.startsWith(prefix+' '));
  const nominal=m=>example.modules.split(',').includes(m);
  const dns=['DNS_SITE_ORDER','DNS_QUERY_TRANSPORT','DNS_SITE_METHOD'].includes(code);
+ const deny=has('apm policy agent ending-deny');
+ if(deny){
+  check(code==='APM_PAIR'&&hazards[0].points===80&&reason.includes('Deny')&&reason.includes('WAF')&&
+   has('apm profile access')&&has('apm policy access-policy')&&has('apm policy policy-item')&&
+   has('asm policy')&&has('ltm policy')&&has('ltm virtual')&&has('ltm pool')&&has('ltm node'));
+  await denyService(original,example);
+ }
  check(code==='NO_BACKEND'&&has('ltm virtual')&&has('ltm pool')||
+  code==='APM_PAIR'&&deny||
   code==='AFM_DETACHED'&&nominal('afm')&&names.every(n=>n.startsWith('security firewall '))||
   code==='AFM_ATTACHMENT_REVIEW'&&nominal('afm')&&has('security firewall policy')&&has('ltm virtual')||
   code==='ACCESS_PROFILE_REVIEW'&&nominal('apm')&&nominal('asm')&&has('apm profile access')&&
@@ -436,6 +466,8 @@ async function pairedRehearsal(original,inspect,risk){
  const basic=()=>held('STRUCTURAL_ONLY',structure.message+' '+actionFor(before),true);
  if(!example)return basic();
  const generated=await inspect({mode:1,strict:true,base:example.base,change:example.change,network:'',target:version});
+ if(generated.status==='PASS'&&before.changes.some(c=>c.object.startsWith('apm policy agent ending-deny ')))
+  check(generated.change_report?.decision==='BLOCK');
  if(generated.status==='PASS'&&generated.change_report?.decision==='BLOCK'){
   check(!suggestion&&!risk);
   const inventory=await blockedInventory(original,before,example,generated,inspect);

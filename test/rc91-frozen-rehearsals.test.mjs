@@ -22,6 +22,7 @@ test('all frozen accepted editor reviews explain the hold without granting deplo
  };
  await prepareFull();
  const inventoryCounts={},inventoryInputs=new Set();
+ const denyInputs=new Set();
  const seen=new Set(),held=new Set(),alternatives=new Set(),counts={};
  const version='17.5.1.6',build='0.0.25';
  let independent=0;
@@ -63,6 +64,12 @@ test('all frozen accepted editor reviews explain the hold without granting deplo
      assert.equal(inv.baselineSha256,hash(inv.base));
      assert.ok(modules.split(',').every(m=>inv.modules.split(',').includes(m)));
      assert.match(proof.message,/Deployment remains blocked/);
+     if(inv.serviceCode==='APM_PAIR'){
+      assert.equal(inv.modules,'apm,asm,ltm');
+      assert.match(inv.serviceReason,/Deny/);
+      assert.match(inv.serviceReason,/WAF/);
+      denyInputs.add(part+'#'+i);
+     }
      const counts=inventoryCounts[inv.serviceCode]??=[0,0];
      counts[0]++;
      counts[1]+=inv.omissions;
@@ -78,11 +85,13 @@ test('all frozen accepted editor reviews explain the hold without granting deplo
    }
   }
  }
- assert.equal(inventoryInputs.size,336);
+ assert.deepEqual([...denyInputs].sort(),['accessfix#19','accessfix#20','accessfix#21','accessfix#22','accessfix#23',
+  'tlsfix#16','tlsfix#25','tlsfix#26','tlsfix#27']);
+ assert.equal(inventoryInputs.size,345);
  assert.deepEqual(inventoryCounts,{NO_BACKEND:[172,674],AFM_DETACHED:[6,4],
   DNS_SITE_ORDER:[30,308],DNS_SITE_METHOD:[12,134],DNS_QUERY_TRANSPORT:[18,216],
   DNS_WAF_SITE:[26,452],
-  ACCESS_PROFILE_REVIEW:[160,1300],AFM_ATTACHMENT_REVIEW:[146,732]});
+  ACCESS_PROFILE_REVIEW:[160,1300],APM_PAIR:[18,240],AFM_ATTACHMENT_REVIEW:[146,732]});
  assert.deepEqual([seen.size,independent,held.size,alternatives.size],[8880,54,1946,1021]);
  assert.deepEqual(counts,{OTHER_PROFILE:1837,CREDENTIAL_REQUIRED:2,SERVICE_CORRECTION:28,
   CURRENT_SETTING:12,FIRST_USE_BLOCKED:308,STRUCTURAL_ONLY:1374});

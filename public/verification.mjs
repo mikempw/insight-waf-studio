@@ -465,6 +465,8 @@ export function verification({$,work,api,secured,host,download}){
     };
     line('strong',modules.toUpperCase().split(',').join(' + '));
     line('p',serviceCode+' · '+serviceReason);
+    if(serviceCode==='APM_PAIR')
+      line('p','Both lab VEs accepted this declaration during validation with their original profiles. Only the separate model included both APM and ASM. Check the intended access paths and WAF protection on a matching sandbox.');
     line('p','Studio blocked a rollback that targeted the wrong object.'+
       (omissions?' It also blocked all '+omissions+' attempts with a missing step.':'')+
       ' Your selected baseline and proposal are unchanged.');
@@ -780,7 +782,7 @@ export function verification({$,work,api,secured,host,download}){
       }
       if(r.recordedMerge.serviceAlternative){
         const alternative=r.recordedMerge.serviceAlternative;
-        item(alternative.clientSsl?'Client SSL inheritance comparison':
+        item(alternative.logout?'Logout group comparison':alternative.clientSsl?'Client SSL inheritance comparison':
           alternative.trafficReview?'Traffic comparison':r.recordedMerge.timingWarning?'Monitor timing comparison':
           r.recordedMerge.record.native==='ACCEPTED'?'Capacity comparison':'Service correction',alternative.advice+' Both lab VEs accepted the alternative for configuration validation only.');
         showAlternative(alternative);
