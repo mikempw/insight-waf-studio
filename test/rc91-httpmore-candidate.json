@@ -1,0 +1,26 @@
+{
+  "strict": "da6813fe4f0891ecee1c6268ace99404f9cfc780ee095e68b55d201bd886ed9c",
+  "worker": "cd257341c4517b80cda0e5bc44309b14bffca0f6bfcbee5c7f8af26d05ce08b6",
+  "profiles": [
+    "asm,ltm",
+    "apm,ltm"
+  ],
+  "results": [
+    {
+      "part": "httpmore",
+      "inputs": "dfcd5356a5f3a3854f3f26faf42cde2d515914081a47ad7ef18247094f3804ed",
+      "rows": [
+        {
+          "strict": "PPPPPPPPPPPPPPPPPPFFFFPFPPPPPPPPPPPPPPPPPPFFFFPF",
+          "forecast": "AAAAAAAAAAAAAAAAAARRRRARAAAAAAAAAAAAAAAAAARRRRAR",
+          "digest": "ad2deb428d2254dc1ef5f98e24f0e103702e84a42a44edfd3e6910d7198745e3"
+        },
+        {
+          "strict": "PPPPPPPPPPPPPPPPPPFFFFPFPPPPPPPPPPPPPPPPPPFFFFPF",
+          "forecast": "AAAAAAAAAAAAAAAAAARRRRARAAAAAAAAAAAAAAAAAARRRRAR",
+          "digest": "ad2deb428d2254dc1ef5f98e24f0e103702e84a42a44edfd3e6910d7198745e3"
+        }
+      ]
+    }
+  ]
+}
