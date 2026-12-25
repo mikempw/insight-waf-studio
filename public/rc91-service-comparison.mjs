@@ -96,6 +96,10 @@ async function compare(base,proposal,profile,capacity){
    const {fireportsPair}=await import('./rc91-fireports-builder.mjs');
    pair=fireportsPair(proposal);
   }
+  if(!pair&&proposal.includes('ltm virtual /Common/method91_vip ')){
+   const {methodsPair}=await import('./rc91-methods-builder.mjs');
+   pair=methodsPair(proposal);
+  }
   if(!pair&&proposal.includes('/Common/stick91_service ')){
    const [{persistenceAlternative},{persistenceForText}]=await Promise.all([
     import('./rc91-persistence-alternatives.mjs'),import('./rc91-persistence-builder.mjs')

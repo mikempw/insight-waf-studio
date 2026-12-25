@@ -228,6 +228,17 @@ fn evaluate(db: &Db, v: &Obj, q: &Request) -> Decision<Value> {
         }
         has_forward |= forward;
         let ordered = policy::ordered_rules(p, |f| actions(db, f, asm, forward))?;
+        // Both VEs refused conditional-only ASM method policies (0107172c)
+        // and unconditional forwarding without an ASM action (0107172b).
+        // An individual method hit must never hide an incomplete fallback.
+        if asm && ordered.values().any(|(_, f, _)| policy::has_method(f)) {
+            let mut fallback = ordered.values().filter(|(_, f, _)| !f.contains_key("conditions"));
+            if !fallback.next().is_some_and(|(_, _, actions)| actions.selection.is_some())
+                || fallback.next().is_some()
+            {
+                return Err("Provide one unconditional ASM action for the HTTP method policy. A default pool alone does not define protection.");
+            }
+        }
         for (_, (label, fields, decision)) in ordered {
             if !policy::evaluate_conditions(&fields, q, &mut budget)?.0 {
                 continue;

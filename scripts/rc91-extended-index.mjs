@@ -81,7 +81,10 @@ const pins={
  adminflags:'b59aa9f5a728ad88801fb19f01d7436c143f385a7c7c05e994f4950497a32a44',
  statuswords:'041ddc97735cd9e79a700985ff203bd82889e3c0efa6c4cd61a21e055ef1530d',
  fireports:'703e362e76f4f1433499e6b35c06aa26af9b5c4a7a4ae48b96d332c871f4904c',
- firefix:'4ea651d7355dc7b1599ecc4529412d41e57ea294312e1ebd78e9b48187322e9b'
+ firefix:'4ea651d7355dc7b1599ecc4529412d41e57ea294312e1ebd78e9b48187322e9b',
+ methods:'37bf099b9643ab6e79c5917e3a299ba470ec9cd7c48ae4d10730c3ca48011423',
+ methodguard:'f9b9883a0ebad7f11876a23f47128b4ca558b3a2fa9aaaf125fd6580e50e3fdd',
+ methodmore:'de138d43fa48ba677965b2c4b0360cc7813bd709d6757a45d4441c03e4e7ce86'
 };
 export async function extendedIndex(native=false){
  const worker=read('public/offline-worker.js');

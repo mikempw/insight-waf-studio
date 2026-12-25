@@ -91,6 +91,67 @@ pub(crate) fn literal_condition(body: &[Tok]) -> bool {
     parse_condition(body, 4096).is_ok()
 }
 
+pub(super) fn request_method(value: &str) -> bool {
+    matches!(
+        value,
+        "GET" | "POST" | "HEAD" | "OPTIONS" | "PUT" | "PATCH" | "DELETE" | "QATEST" | "REPORT"
+    )
+}
+
+// Request comparison only. Keep this independent of literal_condition:
+// a configured selector neither validates a merge nor proves enforcement.
+fn method_condition<'s, 'a>(body: &'s [Tok<'a>], remaining: usize) -> Decision<Literal<'s, 'a>> {
+    let [method, flags @ .., key, group] = body else {
+        return Err(CONDITION);
+    };
+    if method.word != "http-method"
+        || key.word != "values"
+        || flags.len() > 3
+        || flags.iter().any(|t| t.group.is_some())
+    {
+        return Err(CONDITION);
+    }
+    let words = flags.iter().map(|t| t.word).collect::<Vec<_>>();
+    let (negated, sensitive) = match words.as_slice() {
+        ["all", "equals"] | ["all"] | ["equals"] | ["request", "all", "equals"] => (false, false),
+        ["all", "not", "equals"] => (true, false),
+        ["all", "case-sensitive", "equals"] => (false, true),
+        ["all", "case-insensitive", "equals"] => (false, false),
+        _ => return Err(CONDITION),
+    };
+    let values = group
+        .group
+        .as_deref()
+        .filter(|v| (1..=8).contains(&v.len()))
+        .ok_or(CONDITION)?;
+    if values.len() > remaining {
+        return Err(LIMIT);
+    }
+    let mut seen = Set::new();
+    for t in values {
+        if t.group.is_some() || t.word.len() > 7 || !t.word.bytes().all(|c| c.is_ascii_alphabetic())
+        {
+            return Err(CONDITION);
+        }
+        // Validate-only does not establish the case behavior of a
+        // non-uppercase literal without an explicit comparison flag.
+        let method = t.word.to_ascii_uppercase();
+        if t.word != method && !sensitive && !words.contains(&"case-insensitive") {
+            return Err("Use an uppercase method or specify the comparison case explicitly.");
+        }
+        if !request_method(&method) || !seen.insert(method) {
+            return Err(CONDITION);
+        }
+    }
+    Ok(Literal {
+        field: "method",
+        operator: "equals",
+        sensitive,
+        negated,
+        values,
+    })
+}
+
 fn matches_condition(body: &[Tok], q: &Request, budget: &mut usize) -> Decision<Value> {
     let Literal {
         field,
@@ -98,9 +159,17 @@ fn matches_condition(body: &[Tok], q: &Request, budget: &mut usize) -> Decision<
         sensitive,
         negated,
         values,
-    } = parse_condition(body, *budget)?;
+    } = if body.first().is_some_and(|t| t.word == "http-method") {
+        method_condition(body, *budget)?
+    } else {
+        parse_condition(body, *budget)?
+    };
     *budget -= values.len();
     let input = match field {
+        "method" => q
+            .method
+            .as_deref()
+            .ok_or("Supply an HTTP method to evaluate this rule. No default method is assumed.")?,
         "hostname" if q.hostname.is_empty() => {
             return Err("Supply a hostname to evaluate the HTTP host condition.")
         }
@@ -259,6 +328,13 @@ pub(super) fn ordered_rules<'a, T>(
     Ok(order)
 }
 
+pub(super) fn has_method(f: &Fields) -> bool {
+    f.get("conditions").and_then(Field::list).is_some_and(|c| {
+        checks::pairs(c)
+            .any(|(_, body)| body.is_some_and(|ts| ts.iter().any(|t| t.word == "http-method")))
+    })
+}
+
 pub(super) fn evaluate_conditions(
     f: &Fields,
     q: &Request,
@@ -339,6 +415,25 @@ pub(super) fn route(db: &Db, v: &Obj, q: &Request, r: &mut Value) -> Decision<Op
         );
     }
     let order = ordered_rules(p, action)?;
+    if order.values().any(|(_, fields, _)| has_method(fields)) {
+        // A request that misses the broken rule cannot establish that
+        // a service with unresolved dependencies has a usable fallback.
+        let resolved = |name: &str| {
+            checks::absolute(name)
+                && db
+                    .get(&format!("ltm pool {name}"))
+                    .is_some_and(|o| !o.repeated)
+        };
+        if v.repeated
+            || v.fields.contains_key("pool") && val(v, "pool").is_none()
+            || default.as_deref().is_some_and(|name| !resolved(name))
+            || order.values().any(|(_, _, name)| !resolved(name))
+        {
+            return Err(
+                "Resolve every method rule and the listener's default pool before tracing.",
+            );
+        }
+    }
     let mut budget = 4096;
     for (ordinal, (name, f, target)) in order {
         let (matched, conditions) = evaluate_conditions(&f, q, &mut budget)?;

@@ -397,6 +397,7 @@ The limit is 5,000 requests and 8 MiB of UTF-8 per suite. CSV uses a header, com
 |---|---|
 | source, destination | Required IP literals in one family and route domain. Append the same %N suffix to both for a nonzero domain. |
 | port, protocol | Required destination port from 1 through 65535, numeric in JSON. Use tcp, udp or sctp. |
+| method | Optional on TCP. Use GET, POST, HEAD, OPTIONS, PUT, PATCH, DELETE, QATEST or REPORT. Omit the JSON key for an unspecified method. A method check cannot establish traffic delivery. |
 | hostname, uri, vlan | Optional TCP hostname and request target. The optional ingress VLAN takes an absolute path for any protocol. |
 | id | Optional unique case label up to 128 bytes. Defaults to case-1, case-2 and so on. |
 | application | Optional grouping label up to 256 bytes. Defaults to lowercase hostname, then destination, route domain, protocol and port. |
@@ -451,7 +452,9 @@ The audit includes an LTM policy and therefore returns REVIEW for incomplete pol
 
 Supply one JSON object up to 16 KiB. The first four keys are required. Use specific IP addresses in the same family and numeric route domain. Append `%8` to both IPs for domain 8. The default is 0. The integer destination port must be 1–65535. Protocol accepts tcp, udp and sctp. Optional `vlan` takes a full path such as `/Common/frontend`. Optional TCP fields `hostname` and `uri` take a DNS hostname without a port and a slash-prefixed request target up to 4096 bytes. These fields describe an HTTP request available to the policy engine. They do not trigger DNS, TLS or an HTTP request. Missing inputs required by a rule lead to uncertainty.
 
-Use synthetic inputs. Reports include IPs, hostname, URI path, VLAN and configuration names. URI query values are used locally when matching the full target and omitted from the request summary. Paths and configuration identifiers may still contain sensitive text. Protect exported reports and original request files.
+For [HTTP method policies](../RC91-METHODS.md), add `"method":"POST"` to the flow request. Run it again with GET and compare the matched rule and pool. Leave the field out to see whether the selected rule needs it. The simulator does not assume GET. A configured WAF action cannot establish enforcement. An unsupported method value or an explicit empty method in JSON is an input error.
+
+Use synthetic inputs. Reports include IPs, method when supplied, hostname, URI path, VLAN and configuration names. URI query values are used locally when matching the full target and omitted from the request summary. Paths and configuration identifiers may still contain sensitive text. Protect exported reports and original request files.
 
 ### Interpreting a trace
 

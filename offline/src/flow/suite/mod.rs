@@ -172,6 +172,13 @@ fn classify(
             "Inspect the SSL profile settings separately. Matching the route cannot confirm a TLS handshake.",
         );
     }
+    if c.q.method.is_some() {
+        return (
+            "REVIEW",
+            "HTTP_METHOD_REVIEW",
+            "This configured path cannot establish method handling, traffic or enforcement.",
+        );
+    }
     if !e.is_empty() {
         return ("PASS", "EXPECTED", "The supplied assertions match.");
     }
@@ -249,6 +256,9 @@ pub(super) fn evaluate(
             "request":{"source":c.q.src,"destination":c.q.dst,"route_domain":c.q.rd,"port":c.q.port,"protocol":c.q.protocol,"vlan":c.q.vlan,"hostname":c.q.hostname,"path":c.q.uri.split('?').next(),"query_supplied":c.q.uri.contains('?')},
             "expected":c.expected,"before":summary(&a),"after":b.as_ref().map(summary),"changed_fields":changes,"pool_changed":pool_change,
             "rollback":undo,"rollback_differences":rollback_diff,"restored":back});
+        if let Some(method) = &c.q.method {
+            row["request"]["method"] = json!(method);
+        }
         if let Some(port) = c.q.source_port {
             row["request"]["source_port"] = json!(port);
         }

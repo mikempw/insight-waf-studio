@@ -666,11 +666,11 @@ dialog::backdrop{background:#06193299;backdrop-filter:blur(3px)}
 :is(#vHttpDrafts,#vFaststackDrafts,#vPriorityDrafts,#vAvailabilityDrafts) button{max-width:100%;white-space:normal;height:auto}
 #vAvailabilityReview .unavailable{background:#ffedf0;border-left:3px solid currentColor;color:#8d2130;padding:8px 10px}
 #vAvailabilityReview li p{margin:4px 0;padding-top:5px;border-top:1px solid var(--line)}
-:is(#vAdminBuilder,#vFireportsBuilder){margin:10px 12px}
-:is(#vAdminDrafts,#vFireportsDrafts){padding:0 12px 10px;border-left:3px solid var(--teal)}
-:is(#vAdminDrafts,#vFireportsDrafts) :is(select,label){width:100%;min-width:0}
-:is(#vAdminDrafts,#vFireportsDrafts) button{max-width:100%;height:auto;white-space:normal}
-:is(#vAdminDrafts,#vFireportsDrafts) .stackSettings label:last-child,#vAvailabilityDrafts .stackSettings label:last-child{grid-column:1/-1}
+:is(#vAdminBuilder,#vFireportsBuilder,#vMethodsBuilder){margin:10px 12px}
+:is(#vAdminDrafts,#vFireportsDrafts,#vMethodsDrafts){padding:0 12px 10px;border-left:3px solid var(--teal)}
+:is(#vAdminDrafts,#vFireportsDrafts,#vMethodsDrafts) :is(select,label){width:100%;min-width:0}
+:is(#vAdminDrafts,#vFireportsDrafts,#vMethodsDrafts) button{max-width:100%;height:auto;white-space:normal}
+:is(#vAdminDrafts,#vFireportsDrafts,#vMethodsDrafts) .stackSettings label:last-child,#vAvailabilityDrafts .stackSettings label:last-child{grid-column:1/-1}
 #vFlow .flowAvailability{padding:8px;border-left:3px solid var(--teal);background:#f2f6fa}
 #vFlow .flowAvailability [role=listitem]{display:grid;gap:3px;border-top:1px solid var(--line);padding-top:6px}
 #vPriorityReview .failed{color:#8d2130;background:#ffedf0;border-left:3px solid currentColor;padding:8px 10px}
@@ -704,9 +704,9 @@ dialog::backdrop{background:#06193299;backdrop-filter:blur(3px)}
 #vHealthStandard,#vEdgeStandard,#vDnswafStandard,#vIrouteStandard,#vGatewayStandard{margin:6px 0}
 #verifyDialog #vHealthDrafts .stackSettings{grid-template-columns:repeat(auto-fit,minmax(min(100%,14rem),1fr))}
 #verifyDialog :is(#vHealthMap,#vHealthReview) li:nth-child(3){grid-column:1/-1}
-:is(#vEdgeProbes,#vDnswafProbes,#vIrouteProbes,#vGatewayProbes,#vFireportsProbes){padding:12px;border:1px solid var(--line);border-radius:8px;background:white;margin:12px 0}
-:is(#vEdgeProbes,#vDnswafProbes,#vIrouteProbes,#vGatewayProbes,#vFireportsProbes) select{min-width:0;width:100%}
-:is(#vEdgeProbes,#vDnswafProbes,#vIrouteProbes,#vGatewayProbes,#vFireportsProbes) .flowFields{margin-top:8px;grid-template-columns:repeat(auto-fit,minmax(min(100%,11rem),1fr))}
+:is(#vEdgeProbes,#vDnswafProbes,#vIrouteProbes,#vGatewayProbes,#vFireportsProbes,#vMethodsProbes){padding:12px;border:1px solid var(--line);border-radius:8px;background:white;margin:12px 0}
+:is(#vEdgeProbes,#vDnswafProbes,#vIrouteProbes,#vGatewayProbes,#vFireportsProbes,#vMethodsProbes) select{min-width:0;width:100%}
+:is(#vEdgeProbes,#vDnswafProbes,#vIrouteProbes,#vGatewayProbes,#vFireportsProbes,#vMethodsProbes) .flowFields{margin-top:8px;grid-template-columns:repeat(auto-fit,minmax(min(100%,11rem),1fr))}
 
 #verifyDialog .stackOptions{min-inline-size:0;border:1px solid var(--line);border-radius:8px;padding:12px 16px}
 #verifyDialog .stackOptions legend{padding:0 6px;font-weight:600}

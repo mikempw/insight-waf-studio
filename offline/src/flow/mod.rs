@@ -74,6 +74,7 @@ pub(super) struct Request {
     port: u16,
     source_port: Option<u16>,
     protocol: String,
+    method: Option<String>,
     hostname: String,
     sni: String,
     uri: String,
@@ -117,13 +118,14 @@ impl Request {
                         | "destination"
                         | "port"
                         | "protocol"
+                        | "method"
                         | "hostname"
                         | "sni"
                         | "uri"
                         | "vlan"
                 )
         }) {
-            return Err("Unknown flow field. Use source, source_port, destination, port, protocol, hostname, sni, uri and vlan.");
+            return Err("Unknown flow field. Use source, source_port, destination, port, protocol, method, hostname, sni, uri and vlan.");
         }
         let down = map.get("down").map(Self::outages).transpose()?;
         let observations = map.get("observations")
@@ -171,6 +173,13 @@ impl Request {
         if !matches!(protocol.as_str(), "tcp" | "udp" | "sctp") {
             return Err("Choose TCP, UDP or SCTP.");
         }
+        // Do not infer GET when the request has no method. Omission is
+        // distinct from an invalid, empty or unsupported explicit method.
+        let method = map.get("method").map(|value| {
+            value.as_str().filter(|s| protocol == "tcp" && policy::request_method(s))
+                .map(str::to_owned)
+                .ok_or("Use a supported uppercase HTTP method with TCP, or omit the method.")
+        }).transpose()?;
         let vlan = string("vlan")?.to_owned();
         if !vlan.is_empty() && !checks::absolute(&vlan) {
             return Err("Supply a full VLAN path such as /Common/frontend.");
@@ -214,6 +223,7 @@ impl Request {
             port,
             source_port,
             protocol,
+            method,
             hostname,
             sni,
             uri,
@@ -748,6 +758,10 @@ pub(super) fn attach(
     let mut result = json!({"status":status,"review":review,"changed_fields":changes,"pool_changed":pool_changed,"before":before,"after":after,
         "request":{"source":q.src,"destination":q.dst,"route_domain":q.rd,"port":q.port,"protocol":q.protocol,"vlan":q.vlan,"hostname":q.hostname,"path":q.uri.split('?').next(),"query_supplied":q.uri.contains('?')},
         "scope":"Configured new-connection path only. No packets sent. Live health, persistence records, TLS, iRules, and individual member selection are not simulated."});
+    if let Some(method) = &q.method {
+        result["request"]["method"] = json!(method);
+        result["review"] = json!(true);
+    }
     if let Some(port) = q.source_port {
         result["request"]["source_port"] = json!(port);
     }
