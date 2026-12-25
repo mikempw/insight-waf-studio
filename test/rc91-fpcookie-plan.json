@@ -1,0 +1,226 @@
+{
+  "vectorDigest": "fbacda0284e64614facb97dc7c52b86db5009e449485e1d88647390bfd6d3e84",
+  "baseline": "bf804123fb98c644800f904fc8fd40f9c136a96704d60bad57832e0aeee8ac2f",
+  "rows": [
+    {
+      "id": "https",
+      "proposal": "68ff2cff9e87eb06759f77dfda8826a3587550c2ea828f754d9f716d9ab42bc3",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE"
+    },
+    {
+      "id": "https-combined",
+      "proposal": "6aa9a9f85534ba2ee4e30d280dbe2ee4b69ca0345d500dd12b47c9d33ed4997e",
+      "status": "REVIEW",
+      "findings": [
+        "VLAN_BATCH_RECOVERY",
+        "VLAN_BATCH_RECOVERY"
+      ],
+      "prediction": "REJECTION_RISK"
+    },
+    {
+      "id": "https-missing-http",
+      "proposal": "b59fd52ca02723a79fc60269437bcfe7e8b77dbc03e1ac4751f7552b9718e4c5",
+      "status": "REVIEW",
+      "findings": [
+        "COOKIE_HTTP",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "REJECTION_RISK"
+    },
+    {
+      "id": "https-missing-profile",
+      "proposal": "a9552b6774ea5d503a077cbd1e94bb555b2f08abbeccf84d323495182c8eb7f3",
+      "status": "REVIEW",
+      "findings": [
+        "UNRESOLVED",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "REJECTION_RISK"
+    },
+    {
+      "id": "https-insert",
+      "proposal": "ceccaacdf5c5bff0155b522a62eb26a9717a43dcbd9f79b7cdca52adc0e245c9",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE"
+    },
+    {
+      "id": "https-rewrite",
+      "proposal": "30363ea25082164a549a2d9c302263a110a575eeb3ed9e958d6bb57ebadab594",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE"
+    },
+    {
+      "id": "https-passive",
+      "proposal": "c4be19d451486e36e30a6301deacdead731956cca980c66591e9686a714e18cc",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE"
+    },
+    {
+      "id": "https-hash",
+      "proposal": "cee7cf51095e76971e27cb9d2feb6a57dea3447f7d5c00f289fa3ad61bbe4cfd",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE"
+    },
+    {
+      "id": "https-flags",
+      "proposal": "0cd788de13975c377d2fe9248942502d517e16ac65215dea50a8f1aa0a7cd8de",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE"
+    },
+    {
+      "id": "https-mirror",
+      "proposal": "c021c8e6523920e5fa01f09349a0c8c17c3f362002f062944afc061a0cee2191",
+      "status": "REVIEW",
+      "findings": [
+        "COOKIE_MIRROR",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "UNKNOWN"
+    },
+    {
+      "id": "https-hash-mirror",
+      "proposal": "c1349872b2f03ace590ed44a771047d6628906bb9cf07f074a9ce4517d3cd5ee",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE"
+    },
+    {
+      "id": "https-fallback",
+      "proposal": "a78fc4304cc77a77069428a841dbd9ca7a8f6c54cff3e6c3e4f294918bc3382d",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE"
+    },
+    {
+      "id": "http",
+      "proposal": "d35ef8695b350323394a4af2acead1b4bd5a4c6a56bb5d70769c17184996f9df",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE"
+    },
+    {
+      "id": "http-combined",
+      "proposal": "1f65aec1aabef2826cef40d3b0f68db20719332a73148324d436701164c6bc10",
+      "status": "REVIEW",
+      "findings": [
+        "VLAN_BATCH_RECOVERY",
+        "VLAN_BATCH_RECOVERY"
+      ],
+      "prediction": "REJECTION_RISK"
+    },
+    {
+      "id": "http-missing-http",
+      "proposal": "201400590e41b542f2945cc2950687c63cbfca06951695f221a99218f25906dd",
+      "status": "REVIEW",
+      "findings": [
+        "COOKIE_HTTP",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "REJECTION_RISK"
+    },
+    {
+      "id": "http-missing-profile",
+      "proposal": "339f5c4b889919a48a5cc7ea43d74337ccca8516447fcf752f6924576ec39dcf",
+      "status": "REVIEW",
+      "findings": [
+        "UNRESOLVED",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "REJECTION_RISK"
+    },
+    {
+      "id": "http-insert",
+      "proposal": "f57cbf777e254c67c2126ccfd5ad5dc4fac54e499f9e5505534ca8eea45c97cf",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE"
+    },
+    {
+      "id": "http-rewrite",
+      "proposal": "79c1d4f7474b9b0fd29171ed8a9dd199df453abe4cabdfeb6a5c266ec21c0380",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE"
+    },
+    {
+      "id": "http-passive",
+      "proposal": "5c216d6e848815a4f62a2aadf124da9b6638efa7ef061b58af1632ba92e77049",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE"
+    },
+    {
+      "id": "http-hash",
+      "proposal": "560476778eb1d6bef9708f7f5cfda07e6a6c9e5f4a996935fbd7b610e19256be",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE"
+    },
+    {
+      "id": "http-flags",
+      "proposal": "6b58599809c76c7d0f2b14fb5d5c095915eea6454832fbe4cbcf632c3f0afb7d",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE"
+    },
+    {
+      "id": "http-mirror",
+      "proposal": "a7a83b5d99d593dac285abf79c9e77437669cc7bd187b2c2a3919459bf7786f4",
+      "status": "REVIEW",
+      "findings": [
+        "COOKIE_MIRROR",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "UNKNOWN"
+    },
+    {
+      "id": "http-hash-mirror",
+      "proposal": "ec19bca5d1e29b370b28d39e3202d0bf1036e924fff0cba75f9a6b257e7cdb75",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE"
+    },
+    {
+      "id": "http-fallback",
+      "proposal": "058fc4dc0c701609d37b19310d22dea0cdb9e7603a0b2c8cddc057d7b219fddb",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE"
+    },
+    {
+      "id": "profile",
+      "proposal": "5e4e43513c717c5cbc3ff2f17409a6ea8c38126e235c626ab08e7167d4c518cf",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE"
+    },
+    {
+      "id": "rename",
+      "proposal": "20aef64000cb4926beb5d35f1c443edee6befe39b586885d3e616080f391cd72",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE"
+    },
+    {
+      "id": "rename-restore",
+      "proposal": "de1c5c679d8a13fba62c670b0e5dd5a5fd08b94ecc6f581c46a440b6a31f6027",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE"
+    },
+    {
+      "id": "rename-wrong",
+      "proposal": "adab87da2c8e662777b6d21638c8c09aa0a0bbf2bd532e7f85b77334c8e260b4",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE"
+    }
+  ]
+}

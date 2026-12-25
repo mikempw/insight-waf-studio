@@ -1,4 +1,4 @@
-import {pairedLtm,pairedProtocol,pairedTransient,pairedOrder,pairedEdit,tmshForecast,tmshDraft,labBase,ltmExample} from './rc91-tmsh.mjs';
+import {pairedLtm,pairedCookie,pairedProtocol,pairedTransient,pairedOrder,pairedEdit,tmshForecast,tmshDraft,labBase,ltmExample} from './rc91-tmsh.mjs';
 import {example,recordedBatch,editorRows,profileRows,routeRows} from './recorded-batches.mjs';
 import {ruleBatch,ruleModel,ruleResult} from './change-wizard.mjs';
 import {generatedRecovery,boundRecovery,mergeRecovery,boundMergeRecovery,combinedConstraint,combinedAccessWarning,accessRecoveryAdvice,combinedMonitorWarning,monitorRecoveryAdvice} from './rollback-evidence.mjs';
@@ -355,6 +355,10 @@ export function verification({$,work,api,secured,host,download}){
     return (await import('./rc91-availability-builder.mjs')).availabilityBatch(proposal);
   }
   async function labCommands(text,emptyLab=false){
+    if(text.includes('ltm persistence cookie ')||text.includes('persist replace-all-with { /Common/cookie ')){
+      const cookie=await pairedCookie(text);
+      if(cookie)return cookie;
+    }
     if(emptyLab&&(text.includes('/Common/qa_origin ')||text.includes('/Common/qa_assets '))){
       const edit=await pairedEdit(text);
       if(edit?.edit)return edit;
@@ -435,6 +439,16 @@ export function verification({$,work,api,secured,host,download}){
         ' in validation-only transactions on TMOS 17.5.1.6 build 0.0.25 (ASM + LTM and APM + LTM). '+
         (reference?'The lab result does not validate this baseline. ':'')+'No change was committed.');
     }else item('MCPD result unknown','No exact paired result for these commands. Check the complete batch against a trusted VE.');
+    if(record?.cookieTrial){
+      const message=record.id==='rename-wrong'?
+        'The last command sets offset 3. The profile started at 1. MCPD accepted this edit, but it would leave a different offset. Compare the original settings before using any inverse.':
+        record.id.endsWith('-combined')?
+        'The lab refused creation and cleanup in a single transaction. The alternative tests creation alone. Verify removal separately against the populated service.':
+        record.id.endsWith('-mirror')&&record.bucket==='R'?
+        'Mirroring was refused for insert. The alternative omits mirroring. Check the effect on high availability.':
+        'These checks did not verify cookie exchange, traffic or committed recovery.';
+      item('Cookie persistence',message);
+    }
     if(record?.order){
       const left=record.id.endsWith('-leave-node')?'a node':record.id.endsWith('-leave-profile')?'a server SSL profile':record.id.endsWith('-leave-vlan')?'a VLAN':null;
       const advice=left?'This batch leaves '+left+' in the model. Both VEs accepted the net change. Include the missing delete to restore the original object list.':
@@ -926,6 +940,8 @@ export function verification({$,work,api,secured,host,download}){
           mark('vState','Change blocked','bad');mark('vTx',ltm.syntaxRefused?'TMSH syntax rejected':'TMSH command refused','bad');mark('vRisk','Cannot stage','bad');
         }else if(ltm?.edit&&!['A','R'].includes(ltm.bucket)){
           mark('vState','Check findings','review');mark('vTx','Unverified','review');mark('vRisk','Review required','review');
+        }else if(ltm?.cookieTrial&&ltm.id==='rename-wrong'&&!blocked){
+          mark('vState','Review needed','review');mark('vRisk','Offset differs','review');
         }else if(ltm?.edit&&ltm.bucket==='A'&&/-(wrong|partial)$/.test(ltm.id)&&!blocked){
           mark('vState','Review needed','review');mark('vRisk','Incorrect undo','review');
         }else if(ltm?.edit&&ltm.bucket==='A'&&/-(implicit-reverse|restored-pool)$/.test(ltm.id)&&!blocked){

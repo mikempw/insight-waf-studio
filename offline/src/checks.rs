@@ -50,6 +50,13 @@ impl Results {
                     finding["f5_reference"] = json!({"message_id":"0107176c","source":"17.5.1.6 VE"});
                     finding["remediation"] = json!("Reuse the existing node for another pool or supply a distinct address in this route domain.");
                 }
+                "COOKIE_NAME_INVALID" => {
+                    finding["f5_reference"] = json!({"message_id":"01070703","source":"17.5.1.6 VE hash cookie name example"});
+                }
+                "COOKIE_NAME_REQUIRED" | "COOKIE_MIRROR" if fail => {
+                    let id = if code == "COOKIE_NAME_REQUIRED" { "01070345" } else { "01070632" };
+                    finding["f5_reference"] = json!({"message_id":id,"source":"17.5.1.6 VE cookie persistence example"});
+                }
                 "PERSIST_TIMEOUT_ZERO" | "PERSIST_MASK_NONCONTIGUOUS" => {
                     let id = if code == "PERSIST_TIMEOUT_ZERO" { "01070695" } else { "01071329" };
                     finding["f5_reference"] = json!({"message_id":id,"source":"17.5.1.6 VE source-address persistence example"});
@@ -162,6 +169,19 @@ pub(crate) fn pairs<'s, 'a>(
         Some((t, nested))
     })
 }
+// Keep settings separate from cookie values. Only emit an unambiguous
+// configured name and canonical unsigned numeric fields in a trace.
+pub(crate) fn cookie_name(s: &str) -> bool {
+    !s.is_empty() && s.len() <= 63 && s != "none"
+        && (s.as_bytes()[0].is_ascii_alphanumeric() || s.starts_with('_'))
+        && s.bytes().all(|c| c.is_ascii_alphanumeric() || b"_.-".contains(&c))
+}
+// Canonical decimal only. Both VEs accepted 65535 and rejected 65536,
+// but 000 and 0008 did not share a result. Do not normalize leading zeroes.
+pub(crate) fn cookie_hash_number(s: &str) -> Option<u32> {
+    s.parse::<u16>().ok().filter(|n| n.to_string() == s).map(u32::from)
+}
+
 // Shared by the configuration and flow checks. A literal IP address
 // alone does not establish a supported IPv4 persistence mask.
 pub(crate) fn source_mask(input: &str) -> Option<std::net::Ipv4Addr> {

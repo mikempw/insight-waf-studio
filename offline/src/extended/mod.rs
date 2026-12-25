@@ -348,7 +348,7 @@ pub fn check(
         self_ips: Map::new(),
         parents: Map::new(),
     };
-    // Check the effective source-address profile even if only the listener
+    // Check the effective persistence profile even if only the listener
     // changed. An existing malformed mask can otherwise evade validation.
     // Continue checking previously declared TLS profiles on attachment.
     let mut linked_profiles = Set::new();
@@ -359,9 +359,11 @@ pub fn check(
                 for name in pairs(list(o, "persist")).map(|(p, _)| p.word)
                     .chain(val(o, "fallback-persistence"))
                 {
-                    let key = format!("ltm persistence source-addr {name}");
-                    if state.contains_key(&key) {
-                        linked_profiles.insert(key);
+                    for kind in ["ltm persistence source-addr", "ltm persistence cookie"] {
+                        let key = format!("{kind} {name}");
+                        if state.contains_key(&key) {
+                            linked_profiles.insert(key);
+                        }
                     }
                 }
             }
@@ -384,7 +386,7 @@ pub fn check(
             if matches!(
                 o.kind.as_str(),
                 "ltm profile client-ssl" | "ltm profile server-ssl"
-            ) || (release == Some([17, 5, 1, 6]) && o.kind == "ltm persistence source-addr") {
+            ) || (release == Some([17, 5, 1, 6]) && matches!(o.kind.as_str(), "ltm persistence source-addr" | "ltm persistence cookie")) {
                 if let Some(p) = val(o, "defaults-from").filter(|n| absolute(n)) {
                     let parent = format!("{} {p}", o.kind);
                     if linked_profiles.insert(parent.clone()) {

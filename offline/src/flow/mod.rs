@@ -698,6 +698,7 @@ const STEPS: &[&str] = &[
     "translate_port",
     "persistence",
     "source_group",
+    "cookie_persistence",
     "fallback_persistence",
     "default_persistence",
 ];
@@ -787,7 +788,7 @@ pub(super) fn attach(
     if !q.sni.is_empty() {
         result["request"]["sni"] = json!(q.sni);
     }
-    if ["sni","http_stack","source_group"].iter().any(|k|before.get(*k).is_some()||risk.get(*k).is_some()) {
+    if ["sni","http_stack","source_group","cookie_persistence"].iter().any(|k|before.get(*k).is_some()||risk.get(*k).is_some()) {
         result["review"] = json!(true);
     }
     // Comparing configured limits is possible without live connection counters.
@@ -822,6 +823,7 @@ pub(super) fn attach(
             && back["dnat"]["status"] != "UNRESOLVED"
             && back["limits"]["status"] != "UNRESOLVED"
             && back["source_group"]["status"] != "UNRESOLVED"
+            && back["cookie_persistence"]["status"] != "UNRESOLVED"
             && back["sni"]["status"] != "UNRESOLVED"
             && back["http_stack"]["status"] != "UNRESOLVED"
             && back["irule"]["status"] != "UNRESOLVED"

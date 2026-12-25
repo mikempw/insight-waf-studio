@@ -4,6 +4,7 @@ import {modeledBaseline} from './merge-generator.mjs';
 import {persistenceExamples} from './rc91-persistence-examples.mjs';
 import {derivedExamples} from './rc91-derived-examples.mjs';
 import {sourceMaskDraft,maskOptions} from './rc91-sourcemask-builder.mjs';
+import {cookieDraft,cookieOptions,cookieGuide} from './rc91-cookieprofile-builder.mjs';
 
 const profiles=['asm,ltm','apm,ltm'];
 const groups={
@@ -45,6 +46,7 @@ export function mountPersistenceBuilder(root,{pending,apply}){
  for(const name of profiles)profile.add(new Option(name.toUpperCase().replace(',',' + '),name));
  const mode=field(settings,'Mode','Compare');
  mode.add(new Option('Profile attachments','profiles'));
+ mode.add(new Option('First and returning requests with cookies','cookie'));
  mode.add(new Option('Two clients and a source mask','mask'));
  const group=field(settings,'Group','Service');
  const choice=field(variant,'Case','Persistence configuration');
@@ -61,7 +63,11 @@ export function mountPersistenceBuilder(root,{pending,apply}){
   settings,variant,guide,preview,
   el('p','After verification, open Trace a request offline to inspect the configured profiles. The trace cannot verify whether a returning client reaches the same pool member. No client cookie is needed.'),
   button,error);
- const current=()=>mode.value==='mask'?sourceMaskDraft(choice.value,profile.value):persistenceDraft(choice.value,profile.value);
+ const custom={
+  mask:{draft:sourceMaskDraft,options:maskOptions,initial:'subnet'},
+  cookie:{draft:cookieDraft,options:cookieOptions,initial:'insert'}
+ };
+ const current=()=>(custom[mode.value]?.draft??persistenceDraft)(choice.value,profile.value);
  function render(){
   const {id,text,group,request:q,profile,second}=current();
   guide.replaceChildren(el('p','Sample client · '+q.source+' to TCP '+q.destination+':'+q.port));
@@ -69,7 +75,8 @@ export function mountPersistenceBuilder(root,{pending,apply}){
    guide.replaceChildren(el('p','Compare '+q.source+' and '+second+' on '+q.destination+':'+q.port+'.'),
     el('p','A /32 mask keeps each IPv4 address separate. A /24 groups clients that share the first three octets. Try both in the request trace. A shared key cannot prove a shared backend.'));
   }
-  if(id.endsWith('-same-name')||id.endsWith('-duplicate')){
+  if(mode.value==='cookie')guide.append(cookieGuide(text));
+  else if(id.endsWith('-same-name')||id.endsWith('-duplicate')){
    const reason=id.endsWith('-same-name')?'Two persistence types share one profile name.':'The cookie profile appears twice.';
    guide.append(el('p',reason+' Profile selection is ambiguous. Check the effective attachment even if validation succeeds.'));
   }
@@ -82,10 +89,11 @@ export function mountPersistenceBuilder(root,{pending,apply}){
  }
  function populate(reset=false){
   const key=reset?'':choice.value.slice(choice.value.indexOf('-')+1);
-  if(mode.value==='mask'){
-   choice.replaceChildren(...maskOptions(group.value).map(row=>new Option(row.label,row.id)));
+  const active=custom[mode.value];
+  if(active){
+   choice.replaceChildren(...active.options(group.value).map(row=>new Option(row.label,row.id)));
    const id=group.value+'-'+key;
-   choice.value=[...choice.options].some(option=>option.value===id)?id:group.value+'-subnet';
+   choice.value=[...choice.options].some(option=>option.value===id)?id:group.value+'-'+active.initial;
    render();
    return;
   }
@@ -108,7 +116,7 @@ export function mountPersistenceBuilder(root,{pending,apply}){
   const previous=group.value;
   group.replaceChildren();
   for(const [key,title] of Object.entries(groups)){
-   if(mode.value==='mask'&&!maskOptions(key).length)continue;
+   if(custom[mode.value]&&!custom[mode.value].options(key).length)continue;
    group.add(new Option(title,key));
   }
   if([...group.options].some(option=>option.value===previous))group.value=previous;

@@ -1,8 +1,10 @@
-//! Describe stock profile roles and, separately, explicit custom IPv4 masks.
+//! Describe stock and explicit custom persistence settings on a listener.
 //! No persistence records are looked up or candidate members filtered.
 use super::*;
 #[path = "source_group.rs"]
 mod source_group;
+#[path = "cookie_persistence.rs"]
+mod cookie_persistence;
 
 const SOURCE: &str = "/Common/source_addr";
 const COOKIE: &str = "/Common/cookie";
@@ -35,7 +37,17 @@ fn overridden(db: &Db, prefix: &str, names: &[&str]) -> bool {
         .any(|(i, (_, o))| i >= 1024 || names.contains(&o.name.as_str()))
 }
 
-fn configured(db: &Db, v: &Obj, fast: bool) -> Result<(&'static str, &'static str), &'static str> {
+fn unique(db: &Db, name: &str, kind: &str) -> bool {
+    checks::absolute(name)
+        && !checks::reserved_persistence(name)
+        && !db
+            .range("ltm persistence ".to_owned()..)
+            .take_while(|(k, _)| k.starts_with("ltm persistence "))
+            .enumerate()
+            .any(|(i, (_, o))| i >= 1024 || (o.name == name && o.kind != kind))
+}
+
+fn configured(db: &Db, v: &Obj, fast: bool, trace: &Value) -> Result<(&'static str, &'static str), &'static str> {
     if v.repeated || list(v, "profiles").len() > 64 || list(v, "persist").len() > 64 {
         return Err("Check repeated settings and the complete attachment list.");
     }
@@ -95,7 +107,10 @@ fn configured(db: &Db, v: &Obj, fast: bool) -> Result<(&'static str, &'static st
     match (default, fallback) {
         (Some(SOURCE), None) if transport => Ok(("SOURCE_PRIMARY",
             "Source address persistence is the explicit default. Clients sharing an address may share affinity. The effective mask, existing records and selected backend are unknown.")),
-        (Some(COOKIE), Some(SOURCE)) if http => Ok(("SOURCE_FALLBACK",
+        (Some(name), Some(SOURCE))
+            if (name == COOKIE && (http || cookie_persistence::client_ssl(db, v, trace) == Ok(true)))
+                || (trace["cookie_persistence"]["status"] == "CONFIGURED"
+                    && trace["cookie_persistence"]["profile"] == name) => Ok(("SOURCE_FALLBACK",
             "Cookie persistence is the explicit default. Source address persistence is configured as fallback. Cookie availability, fallback use and the selected backend are unknown.")),
         _ => Err("Check transport, profile contexts, explicit default and fallback. The trace covers stock TCP, HTTP or UDP with a single primary, and cookie with source address fallback over HTTP."),
     }
@@ -103,6 +118,7 @@ fn configured(db: &Db, v: &Obj, fast: bool) -> Result<(&'static str, &'static st
 
 pub(super) fn attach(db: &Db, v: &Obj, q: &Request, r: &mut Value) {
     source_group::attach(db, v, q, r);
+    cookie_persistence::attach(db, v, r);
     let fast = checks::pairs(list(v, "profiles")).any(|(n, _)| n.word == FAST);
     if !fast
         && val(v, "fallback-persistence") != Some(SOURCE)
@@ -110,7 +126,7 @@ pub(super) fn attach(db: &Db, v: &Obj, q: &Request, r: &mut Value) {
     {
         return;
     }
-    let (status, reason) = configured(db, v, fast).unwrap_or_else(|reason| {
+    let (status, reason) = configured(db, v, fast, r).unwrap_or_else(|reason| {
         warn(r, reason);
         ("UNRESOLVED", reason)
     });
