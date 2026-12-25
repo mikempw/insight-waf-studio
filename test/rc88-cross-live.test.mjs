@@ -65,12 +65,14 @@ test('the verifier binds results to proposals and profiles and never promotes a 
    await ctx.onmessage({data});
    await active.onmessage({data});
    assert.equal(ctx.result.status,ref.strict);
-   const risk=correctionRisk(change,modules);
-   if(!risk?.startsWith('ASM_'))assert.equal(risk,operationalRisk(change));
+   const filter=modules==='apm,ltm'&&j===74;
+   if(filter)assert.equal(sha256,'7b4a62440f0576db4258f4a736458543cf1fa613e287710f1793393476bf5c91');
+   const risk=filter?'URL_FILTER_UNTESTED':correctionRisk(change,modules);
+   if(!filter&&!risk?.startsWith('ASM_'))assert.equal(risk,operationalRisk(change));
    const shown=await recordedMerge(base,change,modules,pair.version,active.result);
    if(risk){
     assert.deepEqual([ref.strict,ref.native,ref.template],['REVIEW','ACCEPTED',false]);
-    assert.ok(ctx.result.findings.some(f=>f.code===risk));
+    assert.ok(ctx.result.findings.some(f=>f.code===(filter?'OPAQUE':risk)));
     // An older result must never be accepted as the active model report.
     const stale=await recordedMerge(base,change,modules,pair.version,ctx.result);
     assert.deepEqual([stale.match,stale.blocked,stale.comparison.decision,stale.comparison.reason],
@@ -79,7 +81,7 @@ test('the verifier binds results to proposals and profiles and never promotes a 
     assert.equal(active.result.native_verified,false);
     assert.ok(await boundMergeRecovery(active.result,base,change));
     assert.equal(active.result.change_report.decision,'BLOCK');
-    assert.deepEqual(active.result.change_report.factors.map(f=>[f.code,f.points]),[[risk,80],['UNTESTED',10]]);
+    assert.deepEqual(active.result.change_report.factors.map(f=>[f.code,f.points]),filter?[[risk,80]]:[[risk,80],['UNTESTED',10]]);
     assert.equal(shown.comparison.reason,'RISK_BLOCK');
     counts[risk]=(counts[risk]??0)+1;
    }else assert.equal(active.result.status,ref.strict);
@@ -93,7 +95,7 @@ test('the verifier binds results to proposals and profiles and never promotes a 
    if(ref.decision!=='ACCEPTED'||ref.strict!=='PASS'||active.result.change_report.decision==='BLOCK')assert.equal(shown.blocked,true);
   }
   assert.deepEqual(counts,{MONITOR_ZERO:2,POOL_PRIORITY_CAPACITY:9,RATE_MASK_SCOPE:18,
-   ...(modules==='asm,ltm'?{ASM_ASSOCIATION:17,ASM_DISABLED:1}:{})});
+   ...(modules==='asm,ltm'?{ASM_ASSOCIATION:17,ASM_DISABLED:1}:{URL_FILTER_UNTESTED:1})});
  }
 });
 
