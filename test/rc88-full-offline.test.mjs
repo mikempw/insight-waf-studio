@@ -57,7 +57,7 @@ async function declarations(){
    texts.set(digest,text);
   });
   assert.equal(engine,index.engine);
-  assert.equal(hash(worker),'1f2e52fc8adfe24a81e9a1b5b76d96060118652609d26c992b26522f9cfcee2c');
+  assert.equal(hash(worker),'0c6e2e5753aaefbedfe8f01dfbffadbe83d0fca2ef6000c241f17f3bffa41efa');
   assert.deepEqual([...excluded],['cf06c17b230bebe6c0737cd8c96b2ff81faf815a09a7efb8df008fd818bc8182']);
   assert.equal(texts.size,1353);
   assert.equal([...texts.values()].filter(t=>t.includes('@EPHEMERAL@')).length,2);
@@ -70,7 +70,7 @@ async function declarations(){
 test('both VE profiles replay all 1,353 unique declarations without passing any matching archived rejection',
  {timeout:180000},async t=>{
  const entries=await declarations();
- assert.equal(hash(binary),'b1f465bcf30c59b6e0ffca0946193a1d675a43d6ac239cb4b438a4b6d157f6fc');
+ assert.equal(hash(binary),'cce34b260cedd53a7f4a4249062ddcb0545eeafb663c52c28d3bb1d00a103b4a');
  const browser={TextEncoder,TextDecoder,atob,postMessage:r=>browser.result=r};
  runInNewContext(worker,browser);
  const dir=native?mkdtempSync(join(tmpdir(),'studio-rc88-parity-')):null;

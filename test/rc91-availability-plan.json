@@ -1,0 +1,1185 @@
+{
+  "worker": "1f2e52fc8adfe24a81e9a1b5b76d96060118652609d26c992b26522f9cfcee2c",
+  "target": "17.5.1.6",
+  "baseline": "bf804123fb98c644800f904fc8fd40f9c136a96704d60bad57832e0aeee8ac2f",
+  "rows": [
+    {
+      "id": "four-setup",
+      "proposal": "f1647d989f44f2098610edc2b759c7a957b78a7a947cf46c39d4b8079854365d",
+      "inventory": "90164b893cf7ba32aa7c7c305f72a65c03dc3e4851fb66703f6c21e2bf4e2790",
+      "batch": {
+        "status": "REVIEW",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "UNMODELED_FIELD",
+          "ROLLBACK_REQUIRED"
+        ]
+      },
+      "edit": null,
+      "inverse": null
+    },
+    {
+      "id": "four-member-disable",
+      "proposal": "3a67d2e5b2c2ff311d45b403963c0eaa803da375a93eb138e3d199e060d6b35f",
+      "inventory": "90164b893cf7ba32aa7c7c305f72a65c03dc3e4851fb66703f6c21e2bf4e2790",
+      "batch": {
+        "status": "REVIEW",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "UNMODELED_FIELD",
+          "ROLLBACK_REQUIRED"
+        ]
+      },
+      "edit": {
+        "status": "REVIEW",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "STRICT_COVERAGE",
+          "ROLLBACK_REQUIRED"
+        ]
+      },
+      "inverse": null
+    },
+    {
+      "id": "four-member-down",
+      "proposal": "4ab486857a2c11de399b464aac6d7c674d08ee14e0ee55e319c294f481d3cf6d",
+      "inventory": "90164b893cf7ba32aa7c7c305f72a65c03dc3e4851fb66703f6c21e2bf4e2790",
+      "batch": {
+        "status": "REVIEW",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "UNMODELED_FIELD",
+          "ROLLBACK_REQUIRED"
+        ]
+      },
+      "edit": {
+        "status": "REVIEW",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "STRICT_COVERAGE",
+          "ROLLBACK_REQUIRED"
+        ]
+      },
+      "inverse": null
+    },
+    {
+      "id": "four-member-offline",
+      "proposal": "b79338cb5e33be25eb3442b6dc9c47096f267c014010c3d9f59e71a3ea386bfc",
+      "inventory": "90164b893cf7ba32aa7c7c305f72a65c03dc3e4851fb66703f6c21e2bf4e2790",
+      "batch": {
+        "status": "REVIEW",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "UNMODELED_FIELD",
+          "ROLLBACK_REQUIRED"
+        ]
+      },
+      "edit": {
+        "status": "REVIEW",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "STRICT_COVERAGE",
+          "ROLLBACK_REQUIRED"
+        ]
+      },
+      "inverse": null
+    },
+    {
+      "id": "four-member-inverse",
+      "proposal": "1cfa19c4845bf877419eafabe0d9dd93c8263920cf5c77af5fadd6a8b087d634",
+      "inventory": "90164b893cf7ba32aa7c7c305f72a65c03dc3e4851fb66703f6c21e2bf4e2790",
+      "batch": {
+        "status": "REVIEW",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "UNMODELED_FIELD",
+          "ROLLBACK_REQUIRED"
+        ]
+      },
+      "edit": {
+        "status": "REVIEW",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "STRICT_COVERAGE"
+        ]
+      },
+      "inverse": {
+        "status": "REVIEW",
+        "verified": false,
+        "codes": [
+          "STRICT_COVERAGE",
+          "ROLLBACK_REQUIRED"
+        ]
+      }
+    },
+    {
+      "id": "four-member-wrong",
+      "proposal": "0bc33a109b325bd92da22d2479870b3429a06ceafcdff46904c091854717f813",
+      "inventory": "90164b893cf7ba32aa7c7c305f72a65c03dc3e4851fb66703f6c21e2bf4e2790",
+      "batch": {
+        "status": "REVIEW",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "UNMODELED_FIELD",
+          "ROLLBACK_REQUIRED"
+        ]
+      },
+      "edit": {
+        "status": "REVIEW",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "STRICT_COVERAGE",
+          "ROLLBACK_REQUIRED"
+        ]
+      },
+      "inverse": {
+        "status": "FAIL",
+        "verified": false,
+        "codes": [
+          "STRICT_COVERAGE",
+          "ROLLBACK_INCOMPLETE",
+          "ROLLBACK_REQUIRED"
+        ]
+      }
+    },
+    {
+      "id": "four-member-monitor",
+      "proposal": "d8f9f9d46540be30d6d2e46e69470c27db8899ed39c6bc5ce0622ac98048dcb5",
+      "inventory": "90164b893cf7ba32aa7c7c305f72a65c03dc3e4851fb66703f6c21e2bf4e2790",
+      "batch": {
+        "status": "FAIL",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "UNMODELED_FIELD",
+          "TRANSACTION"
+        ]
+      },
+      "edit": {
+        "status": "FAIL",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "TRANSACTION"
+        ]
+      },
+      "inverse": null
+    },
+    {
+      "id": "four-member-runtime",
+      "proposal": "a2237b42e2075e7c3a3a3f561c059d91941193dba6803879394c70534a6d01b3",
+      "inventory": "90164b893cf7ba32aa7c7c305f72a65c03dc3e4851fb66703f6c21e2bf4e2790",
+      "batch": {
+        "status": "FAIL",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "UNMODELED_FIELD",
+          "TRANSACTION"
+        ]
+      },
+      "edit": {
+        "status": "FAIL",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "TRANSACTION"
+        ]
+      },
+      "inverse": null
+    },
+    {
+      "id": "four-member-invalid-session",
+      "proposal": "a0c87b896bdc11aa1ec49cc3d498934f1e78fd9f7cc66c0473292f5d17d05516",
+      "inventory": "90164b893cf7ba32aa7c7c305f72a65c03dc3e4851fb66703f6c21e2bf4e2790",
+      "batch": {
+        "status": "FAIL",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "UNMODELED_FIELD",
+          "TRANSACTION"
+        ]
+      },
+      "edit": {
+        "status": "FAIL",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "TRANSACTION"
+        ]
+      },
+      "inverse": null
+    },
+    {
+      "id": "four-member-invalid-state",
+      "proposal": "3a965f9ac37c84cd804881f20470b771836b39996f25bb68daf4ef2c956bfc14",
+      "inventory": "90164b893cf7ba32aa7c7c305f72a65c03dc3e4851fb66703f6c21e2bf4e2790",
+      "batch": {
+        "status": "FAIL",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "UNMODELED_FIELD",
+          "TRANSACTION"
+        ]
+      },
+      "edit": {
+        "status": "FAIL",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "TRANSACTION"
+        ]
+      },
+      "inverse": null
+    },
+    {
+      "id": "four-node-disable",
+      "proposal": "000ccfb7ffd7ce5c92e4404fc9983eeb6bdc21e7f51a4d4b203423c384696e1c",
+      "inventory": "90164b893cf7ba32aa7c7c305f72a65c03dc3e4851fb66703f6c21e2bf4e2790",
+      "batch": {
+        "status": "REVIEW",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "UNMODELED_FIELD",
+          "ROLLBACK_REQUIRED"
+        ]
+      },
+      "edit": {
+        "status": "REVIEW",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "STRICT_COVERAGE",
+          "ROLLBACK_REQUIRED"
+        ]
+      },
+      "inverse": null
+    },
+    {
+      "id": "four-node-down",
+      "proposal": "7e51cbce01da2fb4fb8bd266ae17a608c557c81957e77725d9ff19d5e550e2de",
+      "inventory": "90164b893cf7ba32aa7c7c305f72a65c03dc3e4851fb66703f6c21e2bf4e2790",
+      "batch": {
+        "status": "REVIEW",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "UNMODELED_FIELD",
+          "ROLLBACK_REQUIRED"
+        ]
+      },
+      "edit": {
+        "status": "REVIEW",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "STRICT_COVERAGE",
+          "ROLLBACK_REQUIRED"
+        ]
+      },
+      "inverse": null
+    },
+    {
+      "id": "four-node-offline",
+      "proposal": "33a6975d1f126b5102df9e019a368c8c2baa8302ffff6ef7b8bb6097e9b1905c",
+      "inventory": "90164b893cf7ba32aa7c7c305f72a65c03dc3e4851fb66703f6c21e2bf4e2790",
+      "batch": {
+        "status": "REVIEW",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "UNMODELED_FIELD",
+          "ROLLBACK_REQUIRED"
+        ]
+      },
+      "edit": {
+        "status": "REVIEW",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "STRICT_COVERAGE",
+          "ROLLBACK_REQUIRED"
+        ]
+      },
+      "inverse": null
+    },
+    {
+      "id": "four-node-inverse",
+      "proposal": "3f645bfe6bc2e84aec4653e101141f5b6c30f430210569b73b56902483850517",
+      "inventory": "90164b893cf7ba32aa7c7c305f72a65c03dc3e4851fb66703f6c21e2bf4e2790",
+      "batch": {
+        "status": "REVIEW",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "UNMODELED_FIELD",
+          "ROLLBACK_REQUIRED"
+        ]
+      },
+      "edit": {
+        "status": "REVIEW",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "UNMODELED_FIELD"
+        ]
+      },
+      "inverse": {
+        "status": "REVIEW",
+        "verified": false,
+        "codes": [
+          "STRICT_COVERAGE",
+          "UNMODELED_FIELD",
+          "ROLLBACK_REQUIRED"
+        ]
+      }
+    },
+    {
+      "id": "four-node-wrong",
+      "proposal": "b11b62ebbed370616c649c0c9241703d07bdc07592d5888fea8960a02eb9318f",
+      "inventory": "90164b893cf7ba32aa7c7c305f72a65c03dc3e4851fb66703f6c21e2bf4e2790",
+      "batch": {
+        "status": "REVIEW",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "UNMODELED_FIELD",
+          "ROLLBACK_REQUIRED"
+        ]
+      },
+      "edit": {
+        "status": "REVIEW",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "UNMODELED_FIELD",
+          "ROLLBACK_REQUIRED"
+        ]
+      },
+      "inverse": {
+        "status": "FAIL",
+        "verified": false,
+        "codes": [
+          "STRICT_COVERAGE",
+          "ROLLBACK_INCOMPLETE",
+          "UNMODELED_FIELD",
+          "ROLLBACK_REQUIRED"
+        ]
+      }
+    },
+    {
+      "id": "four-node-monitor",
+      "proposal": "115bc5f2d8c824d862e748528034166671892fe6b4b06c1f233075082fae9cce",
+      "inventory": "90164b893cf7ba32aa7c7c305f72a65c03dc3e4851fb66703f6c21e2bf4e2790",
+      "batch": {
+        "status": "REVIEW",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "UNMODELED_FIELD",
+          "ROLLBACK_REQUIRED"
+        ]
+      },
+      "edit": {
+        "status": "REVIEW",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "UNMODELED_FIELD",
+          "ROLLBACK_REQUIRED"
+        ]
+      },
+      "inverse": null
+    },
+    {
+      "id": "four-node-runtime",
+      "proposal": "86b7e4e9fc9c9991d52696f53f4452214dab273adc2600e1096111784048e321",
+      "inventory": "90164b893cf7ba32aa7c7c305f72a65c03dc3e4851fb66703f6c21e2bf4e2790",
+      "batch": {
+        "status": "REVIEW",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "UNMODELED_FIELD",
+          "ROLLBACK_REQUIRED"
+        ]
+      },
+      "edit": {
+        "status": "REVIEW",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "UNMODELED_FIELD",
+          "ROLLBACK_REQUIRED"
+        ]
+      },
+      "inverse": null
+    },
+    {
+      "id": "four-node-invalid-session",
+      "proposal": "fba2a30f0a1c201aa4dab61506e8a8daec9d98f9a57b82b089ee38f1f840a27c",
+      "inventory": "90164b893cf7ba32aa7c7c305f72a65c03dc3e4851fb66703f6c21e2bf4e2790",
+      "batch": {
+        "status": "REVIEW",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "UNMODELED_FIELD",
+          "ROLLBACK_REQUIRED"
+        ]
+      },
+      "edit": {
+        "status": "REVIEW",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "UNMODELED_FIELD",
+          "ROLLBACK_REQUIRED"
+        ]
+      },
+      "inverse": null
+    },
+    {
+      "id": "four-node-invalid-state",
+      "proposal": "cf7935ee5fc5743cbfd1f04752b504ebca84f9e150f29cc6ad4d0e6083e98fc4",
+      "inventory": "90164b893cf7ba32aa7c7c305f72a65c03dc3e4851fb66703f6c21e2bf4e2790",
+      "batch": {
+        "status": "REVIEW",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "UNMODELED_FIELD",
+          "ROLLBACK_REQUIRED"
+        ]
+      },
+      "edit": {
+        "status": "REVIEW",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "UNMODELED_FIELD",
+          "ROLLBACK_REQUIRED"
+        ]
+      },
+      "inverse": null
+    },
+    {
+      "id": "four-wrong-port",
+      "proposal": "3bd096230c161d4356d46d90a1bb511bd9d7e8c5e272fd1fe8ce2065f8d57b18",
+      "inventory": "90164b893cf7ba32aa7c7c305f72a65c03dc3e4851fb66703f6c21e2bf4e2790",
+      "batch": {
+        "status": "FAIL",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "UNMODELED_FIELD",
+          "TRANSACTION"
+        ]
+      },
+      "edit": {
+        "status": "FAIL",
+        "forecast": "REJECTION_RISK",
+        "codes": [
+          "TRANSACTION"
+        ]
+      },
+      "inverse": null
+    },
+    {
+      "id": "four-missing-node",
+      "proposal": "ccf4603654d8022aa3f58b322b5f0f008da259aecd9dca99ec146a8957320f13",
+      "inventory": "90164b893cf7ba32aa7c7c305f72a65c03dc3e4851fb66703f6c21e2bf4e2790",
+      "batch": {
+        "status": "FAIL",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "UNMODELED_FIELD",
+          "TRANSACTION"
+        ]
+      },
+      "edit": {
+        "status": "FAIL",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "TRANSACTION"
+        ]
+      },
+      "inverse": null
+    },
+    {
+      "id": "four-both-disabled",
+      "proposal": "a955427943fd4b2d99be4bcf66e0d40480fc61ca98c4f92e21989056b18a0877",
+      "inventory": "90164b893cf7ba32aa7c7c305f72a65c03dc3e4851fb66703f6c21e2bf4e2790",
+      "batch": {
+        "status": "REVIEW",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "UNMODELED_FIELD",
+          "ROLLBACK_REQUIRED"
+        ]
+      },
+      "edit": {
+        "status": "REVIEW",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "STRICT_COVERAGE",
+          "ROLLBACK_REQUIRED"
+        ]
+      },
+      "inverse": null
+    },
+    {
+      "id": "four-both-down",
+      "proposal": "0358489950322591f9a5215cfeef929a5eccf7dcf21c89a0040f8f82862c1a13",
+      "inventory": "90164b893cf7ba32aa7c7c305f72a65c03dc3e4851fb66703f6c21e2bf4e2790",
+      "batch": {
+        "status": "REVIEW",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "UNMODELED_FIELD",
+          "ROLLBACK_REQUIRED"
+        ]
+      },
+      "edit": {
+        "status": "REVIEW",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "STRICT_COVERAGE",
+          "ROLLBACK_REQUIRED"
+        ]
+      },
+      "inverse": null
+    },
+    {
+      "id": "four-mixed",
+      "proposal": "edd3678f9de26f84fc45e0972559e033e1d3e5691e8c8211a5fd79868b07859b",
+      "inventory": "90164b893cf7ba32aa7c7c305f72a65c03dc3e4851fb66703f6c21e2bf4e2790",
+      "batch": {
+        "status": "REVIEW",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "UNMODELED_FIELD",
+          "ROLLBACK_REQUIRED"
+        ]
+      },
+      "edit": {
+        "status": "REVIEW",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "STRICT_COVERAGE",
+          "ROLLBACK_REQUIRED"
+        ]
+      },
+      "inverse": null
+    },
+    {
+      "id": "four-parent",
+      "proposal": "e798ef90f9f6a6fab59e5094b3b90213dd7e78e233ee61c8d9010168790c062c",
+      "inventory": "90164b893cf7ba32aa7c7c305f72a65c03dc3e4851fb66703f6c21e2bf4e2790",
+      "batch": {
+        "status": "REVIEW",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "UNMODELED_FIELD",
+          "ROLLBACK_REQUIRED"
+        ]
+      },
+      "edit": {
+        "status": "REVIEW",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "STRICT_COVERAGE",
+          "ROLLBACK_REQUIRED"
+        ]
+      },
+      "inverse": null
+    },
+    {
+      "id": "four-child",
+      "proposal": "4f56e6811da4155076efaf32a2746cdc9c3d99cb68314bf7ab749edaf0d87452",
+      "inventory": "90164b893cf7ba32aa7c7c305f72a65c03dc3e4851fb66703f6c21e2bf4e2790",
+      "batch": {
+        "status": "REVIEW",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "UNMODELED_FIELD",
+          "ROLLBACK_REQUIRED"
+        ]
+      },
+      "edit": {
+        "status": "REVIEW",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "UNMODELED_FIELD",
+          "ROLLBACK_REQUIRED"
+        ]
+      },
+      "inverse": null
+    },
+    {
+      "id": "six-setup",
+      "proposal": "36f23141ab27fb329e2a47fde8bf19197748e01b8d6259c502d82fdcca275fc4",
+      "inventory": "5b52def4918d0d6ec5ea7599dc05843af7def6e2539e5186dbd5dfc908370902",
+      "batch": {
+        "status": "REVIEW",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "UNMODELED_FIELD",
+          "ROLLBACK_REQUIRED"
+        ]
+      },
+      "edit": null,
+      "inverse": null
+    },
+    {
+      "id": "six-member-disable",
+      "proposal": "62e46e1f18e6dcac63c9afc9c65e424b81dc0b0572cf14fcd5af67d11c76e399",
+      "inventory": "5b52def4918d0d6ec5ea7599dc05843af7def6e2539e5186dbd5dfc908370902",
+      "batch": {
+        "status": "REVIEW",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "UNMODELED_FIELD",
+          "ROLLBACK_REQUIRED"
+        ]
+      },
+      "edit": {
+        "status": "REVIEW",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "STRICT_COVERAGE",
+          "ROLLBACK_REQUIRED"
+        ]
+      },
+      "inverse": null
+    },
+    {
+      "id": "six-member-down",
+      "proposal": "bbc11944b02d5a69259536c6ce1bcbb5163bfc86042660584c34184f88f304ec",
+      "inventory": "5b52def4918d0d6ec5ea7599dc05843af7def6e2539e5186dbd5dfc908370902",
+      "batch": {
+        "status": "REVIEW",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "UNMODELED_FIELD",
+          "ROLLBACK_REQUIRED"
+        ]
+      },
+      "edit": {
+        "status": "REVIEW",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "STRICT_COVERAGE",
+          "ROLLBACK_REQUIRED"
+        ]
+      },
+      "inverse": null
+    },
+    {
+      "id": "six-member-offline",
+      "proposal": "7e20e99ecdcd2c5601a888da6932ca6931d641eac9e8b6121ff1020e8912aec3",
+      "inventory": "5b52def4918d0d6ec5ea7599dc05843af7def6e2539e5186dbd5dfc908370902",
+      "batch": {
+        "status": "REVIEW",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "UNMODELED_FIELD",
+          "ROLLBACK_REQUIRED"
+        ]
+      },
+      "edit": {
+        "status": "REVIEW",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "STRICT_COVERAGE",
+          "ROLLBACK_REQUIRED"
+        ]
+      },
+      "inverse": null
+    },
+    {
+      "id": "six-member-inverse",
+      "proposal": "533ad0d98210d64da457592b747b0bdac68dcea57ce3bc450fed0923b37fd277",
+      "inventory": "5b52def4918d0d6ec5ea7599dc05843af7def6e2539e5186dbd5dfc908370902",
+      "batch": {
+        "status": "REVIEW",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "UNMODELED_FIELD",
+          "ROLLBACK_REQUIRED"
+        ]
+      },
+      "edit": {
+        "status": "REVIEW",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "STRICT_COVERAGE"
+        ]
+      },
+      "inverse": {
+        "status": "REVIEW",
+        "verified": false,
+        "codes": [
+          "STRICT_COVERAGE",
+          "ROLLBACK_REQUIRED"
+        ]
+      }
+    },
+    {
+      "id": "six-member-wrong",
+      "proposal": "c1f4cb0903aa7665f9c7921a24bee131311a567fcde838873de9f004ab56c197",
+      "inventory": "5b52def4918d0d6ec5ea7599dc05843af7def6e2539e5186dbd5dfc908370902",
+      "batch": {
+        "status": "REVIEW",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "UNMODELED_FIELD",
+          "ROLLBACK_REQUIRED"
+        ]
+      },
+      "edit": {
+        "status": "REVIEW",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "STRICT_COVERAGE",
+          "ROLLBACK_REQUIRED"
+        ]
+      },
+      "inverse": {
+        "status": "FAIL",
+        "verified": false,
+        "codes": [
+          "STRICT_COVERAGE",
+          "ROLLBACK_INCOMPLETE",
+          "ROLLBACK_REQUIRED"
+        ]
+      }
+    },
+    {
+      "id": "six-member-monitor",
+      "proposal": "715ed7251cc694f1bccce34df160b652458da04e8d3162d30a1f416bace13e27",
+      "inventory": "5b52def4918d0d6ec5ea7599dc05843af7def6e2539e5186dbd5dfc908370902",
+      "batch": {
+        "status": "FAIL",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "UNMODELED_FIELD",
+          "TRANSACTION"
+        ]
+      },
+      "edit": {
+        "status": "FAIL",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "TRANSACTION"
+        ]
+      },
+      "inverse": null
+    },
+    {
+      "id": "six-member-runtime",
+      "proposal": "d817feb8ab4aefaefb986619388145ff61c03b403692a057833ab7ba7c0ceede",
+      "inventory": "5b52def4918d0d6ec5ea7599dc05843af7def6e2539e5186dbd5dfc908370902",
+      "batch": {
+        "status": "FAIL",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "UNMODELED_FIELD",
+          "TRANSACTION"
+        ]
+      },
+      "edit": {
+        "status": "FAIL",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "TRANSACTION"
+        ]
+      },
+      "inverse": null
+    },
+    {
+      "id": "six-member-invalid-session",
+      "proposal": "bcfb0c700cf516b672913724154985a2f96cfe1e3c24f8ee0e5510780ac12ffd",
+      "inventory": "5b52def4918d0d6ec5ea7599dc05843af7def6e2539e5186dbd5dfc908370902",
+      "batch": {
+        "status": "FAIL",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "UNMODELED_FIELD",
+          "TRANSACTION"
+        ]
+      },
+      "edit": {
+        "status": "FAIL",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "TRANSACTION"
+        ]
+      },
+      "inverse": null
+    },
+    {
+      "id": "six-member-invalid-state",
+      "proposal": "3ba0b40de45d36876f75b51ac1db5417c2c8876a81fb8dfbcdb531e8ddfb1c16",
+      "inventory": "5b52def4918d0d6ec5ea7599dc05843af7def6e2539e5186dbd5dfc908370902",
+      "batch": {
+        "status": "FAIL",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "UNMODELED_FIELD",
+          "TRANSACTION"
+        ]
+      },
+      "edit": {
+        "status": "FAIL",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "TRANSACTION"
+        ]
+      },
+      "inverse": null
+    },
+    {
+      "id": "six-node-disable",
+      "proposal": "6534284479cc36323ca135621d73244d6bdd192f36df1c089c1eb113cb736603",
+      "inventory": "5b52def4918d0d6ec5ea7599dc05843af7def6e2539e5186dbd5dfc908370902",
+      "batch": {
+        "status": "REVIEW",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "UNMODELED_FIELD",
+          "ROLLBACK_REQUIRED"
+        ]
+      },
+      "edit": {
+        "status": "REVIEW",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "STRICT_COVERAGE",
+          "ROLLBACK_REQUIRED"
+        ]
+      },
+      "inverse": null
+    },
+    {
+      "id": "six-node-down",
+      "proposal": "4bcff5c3fadbec9c89b5dd3e719e54fa868276daa396fe38539d1a33fad179ab",
+      "inventory": "5b52def4918d0d6ec5ea7599dc05843af7def6e2539e5186dbd5dfc908370902",
+      "batch": {
+        "status": "REVIEW",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "UNMODELED_FIELD",
+          "ROLLBACK_REQUIRED"
+        ]
+      },
+      "edit": {
+        "status": "REVIEW",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "STRICT_COVERAGE",
+          "ROLLBACK_REQUIRED"
+        ]
+      },
+      "inverse": null
+    },
+    {
+      "id": "six-node-offline",
+      "proposal": "95a0b098d3fc89b72fd56a0d65c1a76bedc4f04f69bd29b047b641cc01d6a7e6",
+      "inventory": "5b52def4918d0d6ec5ea7599dc05843af7def6e2539e5186dbd5dfc908370902",
+      "batch": {
+        "status": "REVIEW",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "UNMODELED_FIELD",
+          "ROLLBACK_REQUIRED"
+        ]
+      },
+      "edit": {
+        "status": "REVIEW",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "STRICT_COVERAGE",
+          "ROLLBACK_REQUIRED"
+        ]
+      },
+      "inverse": null
+    },
+    {
+      "id": "six-node-inverse",
+      "proposal": "46fed3f032025cd8c44fcd1e720095d790759991f4facaa447205974266b823a",
+      "inventory": "5b52def4918d0d6ec5ea7599dc05843af7def6e2539e5186dbd5dfc908370902",
+      "batch": {
+        "status": "REVIEW",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "UNMODELED_FIELD",
+          "ROLLBACK_REQUIRED"
+        ]
+      },
+      "edit": {
+        "status": "REVIEW",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "UNMODELED_FIELD"
+        ]
+      },
+      "inverse": {
+        "status": "REVIEW",
+        "verified": false,
+        "codes": [
+          "STRICT_COVERAGE",
+          "UNMODELED_FIELD",
+          "ROLLBACK_REQUIRED"
+        ]
+      }
+    },
+    {
+      "id": "six-node-wrong",
+      "proposal": "5dd9184bcb363045be77502dce71fb3cffe22b57f6a39276ce6fdb9155f72504",
+      "inventory": "5b52def4918d0d6ec5ea7599dc05843af7def6e2539e5186dbd5dfc908370902",
+      "batch": {
+        "status": "REVIEW",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "UNMODELED_FIELD",
+          "ROLLBACK_REQUIRED"
+        ]
+      },
+      "edit": {
+        "status": "REVIEW",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "UNMODELED_FIELD",
+          "ROLLBACK_REQUIRED"
+        ]
+      },
+      "inverse": {
+        "status": "FAIL",
+        "verified": false,
+        "codes": [
+          "STRICT_COVERAGE",
+          "ROLLBACK_INCOMPLETE",
+          "UNMODELED_FIELD",
+          "ROLLBACK_REQUIRED"
+        ]
+      }
+    },
+    {
+      "id": "six-node-monitor",
+      "proposal": "b2986d0096b766840bd546e05bc9cc559679c107c1ddf95ec0ce772c1053cd59",
+      "inventory": "5b52def4918d0d6ec5ea7599dc05843af7def6e2539e5186dbd5dfc908370902",
+      "batch": {
+        "status": "REVIEW",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "UNMODELED_FIELD",
+          "ROLLBACK_REQUIRED"
+        ]
+      },
+      "edit": {
+        "status": "REVIEW",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "UNMODELED_FIELD",
+          "ROLLBACK_REQUIRED"
+        ]
+      },
+      "inverse": null
+    },
+    {
+      "id": "six-node-runtime",
+      "proposal": "8a5b332d76b9c2550b8d655d0fa72e57ba042176e1fff44700d1306e64f43f22",
+      "inventory": "5b52def4918d0d6ec5ea7599dc05843af7def6e2539e5186dbd5dfc908370902",
+      "batch": {
+        "status": "REVIEW",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "UNMODELED_FIELD",
+          "ROLLBACK_REQUIRED"
+        ]
+      },
+      "edit": {
+        "status": "REVIEW",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "UNMODELED_FIELD",
+          "ROLLBACK_REQUIRED"
+        ]
+      },
+      "inverse": null
+    },
+    {
+      "id": "six-node-invalid-session",
+      "proposal": "626eb445426aac12e7babc6e96849631cfa76fc88b9f15e2b91af3d353a497ea",
+      "inventory": "5b52def4918d0d6ec5ea7599dc05843af7def6e2539e5186dbd5dfc908370902",
+      "batch": {
+        "status": "REVIEW",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "UNMODELED_FIELD",
+          "ROLLBACK_REQUIRED"
+        ]
+      },
+      "edit": {
+        "status": "REVIEW",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "UNMODELED_FIELD",
+          "ROLLBACK_REQUIRED"
+        ]
+      },
+      "inverse": null
+    },
+    {
+      "id": "six-node-invalid-state",
+      "proposal": "2e6d24031001b0c50c2db5ddf8862ddcef4d9c4f0b1d68bb6f53b540d20e18df",
+      "inventory": "5b52def4918d0d6ec5ea7599dc05843af7def6e2539e5186dbd5dfc908370902",
+      "batch": {
+        "status": "REVIEW",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "UNMODELED_FIELD",
+          "ROLLBACK_REQUIRED"
+        ]
+      },
+      "edit": {
+        "status": "REVIEW",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "UNMODELED_FIELD",
+          "ROLLBACK_REQUIRED"
+        ]
+      },
+      "inverse": null
+    },
+    {
+      "id": "six-wrong-port",
+      "proposal": "5555806738372e8c186d5d92564c8ce8a1d9c5195091259ec29306fd034ce62f",
+      "inventory": "5b52def4918d0d6ec5ea7599dc05843af7def6e2539e5186dbd5dfc908370902",
+      "batch": {
+        "status": "FAIL",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "UNMODELED_FIELD",
+          "TRANSACTION"
+        ]
+      },
+      "edit": {
+        "status": "FAIL",
+        "forecast": "REJECTION_RISK",
+        "codes": [
+          "TRANSACTION"
+        ]
+      },
+      "inverse": null
+    },
+    {
+      "id": "six-missing-node",
+      "proposal": "c6bb21d37cd7ff55b0bb8a26f3f0bd111f65c4845d475ae249210ac502e3d6f7",
+      "inventory": "5b52def4918d0d6ec5ea7599dc05843af7def6e2539e5186dbd5dfc908370902",
+      "batch": {
+        "status": "FAIL",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "UNMODELED_FIELD",
+          "TRANSACTION"
+        ]
+      },
+      "edit": {
+        "status": "FAIL",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "TRANSACTION"
+        ]
+      },
+      "inverse": null
+    },
+    {
+      "id": "six-both-disabled",
+      "proposal": "b14064a25db0f7ae4497fb8183d35e70b08d4acde233669b1baf0a509ca707ad",
+      "inventory": "5b52def4918d0d6ec5ea7599dc05843af7def6e2539e5186dbd5dfc908370902",
+      "batch": {
+        "status": "REVIEW",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "UNMODELED_FIELD",
+          "ROLLBACK_REQUIRED"
+        ]
+      },
+      "edit": {
+        "status": "REVIEW",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "STRICT_COVERAGE",
+          "ROLLBACK_REQUIRED"
+        ]
+      },
+      "inverse": null
+    },
+    {
+      "id": "six-both-down",
+      "proposal": "3624fbed48aa38ac59f3b5f44eae65fc19cc64c23ed6a2766efc6dde8c9a4ee9",
+      "inventory": "5b52def4918d0d6ec5ea7599dc05843af7def6e2539e5186dbd5dfc908370902",
+      "batch": {
+        "status": "REVIEW",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "UNMODELED_FIELD",
+          "ROLLBACK_REQUIRED"
+        ]
+      },
+      "edit": {
+        "status": "REVIEW",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "STRICT_COVERAGE",
+          "ROLLBACK_REQUIRED"
+        ]
+      },
+      "inverse": null
+    },
+    {
+      "id": "six-mixed",
+      "proposal": "a995f3e7f2479deaee446b82832a15128c6816012f2fb5e552bc6f4dc350c1e3",
+      "inventory": "5b52def4918d0d6ec5ea7599dc05843af7def6e2539e5186dbd5dfc908370902",
+      "batch": {
+        "status": "REVIEW",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "UNMODELED_FIELD",
+          "ROLLBACK_REQUIRED"
+        ]
+      },
+      "edit": {
+        "status": "REVIEW",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "STRICT_COVERAGE",
+          "ROLLBACK_REQUIRED"
+        ]
+      },
+      "inverse": null
+    },
+    {
+      "id": "six-parent",
+      "proposal": "925484db2ab92ae8863fec5005c358a546d31492d123752036f7bc325c526a5e",
+      "inventory": "5b52def4918d0d6ec5ea7599dc05843af7def6e2539e5186dbd5dfc908370902",
+      "batch": {
+        "status": "REVIEW",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "UNMODELED_FIELD",
+          "ROLLBACK_REQUIRED"
+        ]
+      },
+      "edit": {
+        "status": "REVIEW",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "STRICT_COVERAGE",
+          "ROLLBACK_REQUIRED"
+        ]
+      },
+      "inverse": null
+    },
+    {
+      "id": "six-child",
+      "proposal": "2482ee8ea3d47ddd8c98bf20634c0e985b29e0889d8567745dbe625fa35e50d6",
+      "inventory": "5b52def4918d0d6ec5ea7599dc05843af7def6e2539e5186dbd5dfc908370902",
+      "batch": {
+        "status": "REVIEW",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "UNMODELED_FIELD",
+          "ROLLBACK_REQUIRED"
+        ]
+      },
+      "edit": {
+        "status": "REVIEW",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "UNMODELED_FIELD",
+          "ROLLBACK_REQUIRED"
+        ]
+      },
+      "inverse": null
+    }
+  ]
+}

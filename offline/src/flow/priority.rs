@@ -46,7 +46,12 @@ pub(super) fn supported(opts: &Fields, parent: Option<&Obj>, addr: &str) -> bool
                 .is_none_or(|s| matches!(s.val(), Some("user-up" | "user-down" | "up")))
     };
     clear(opts)
-        && parent.is_none_or(|o| !o.repeated && clear(&o.fields))
+        && parent.is_none_or(|o| {
+            !o.repeated
+                && !o.fields.contains_key("disabled")
+                && !o.fields.contains_key("enabled")
+                && clear(&o.fields)
+        })
         && opts.iter().all(|(key, f)| match *key {
             "address" | "state" | "session" => true,
             "description" => f.val().is_some(),

@@ -19,7 +19,9 @@ export async function predictEdits(native=false,supplement=false){
 export async function predictDnat(native=false,words=false){
  return predictBatches(native,words?dnatwordsVectors():dnatVectors(),false);
 }
-export function editInspector(native=false){
+export function editInspector(native=false,mode='transaction'){
+ assert.ok(['merge','transaction'].includes(mode));
+ const merge=mode==='merge';
  const worker=source('public/offline-worker.js');
  const binary='offline/bin/linux-x86_64/bigip-offline';
  const ctx={atob,TextEncoder,TextDecoder,postMessage:r=>ctx.tx=r};
@@ -27,14 +29,14 @@ export function editInspector(native=false){
  const target='17.5.1.6';
  async function inspect(base,change,rollback,flow){
   ctx.tx=null;
-  await ctx.onmessage({data:{mode:rollback?8:7,base,change,target:rollback?target+'\n'+rollback:target,network:'',strict:true,flow}});
+  await ctx.onmessage({data:{mode:merge?(rollback?9:1):(rollback?8:7),base,change,target:rollback?target+'\n'+rollback:target,network:'',strict:true,flow}});
   const tx=structuredClone(ctx.tx);
   assert.ok(tx.strict&&!tx.error&&!tx.applied&&!tx.native_verified);
   assert.equal(tx.change_report.sha256.proposal,hash(change));
   assert.equal(tx.change_report.sha256.baseline,hash(base));
   if(rollback)assert.equal(tx.change_report.sha256.rollback,hash(rollback));
   if(native){
-   const job={operation:'verify',mode:'transaction',strict:true,target,base,change,rollback,flow};
+   const job={operation:'verify',mode,strict:true,target,base,change,rollback,flow};
    const p=spawnSync(binary,['review','-'],{env:{},input:JSON.stringify(job),timeout:10000,maxBuffer:4*1024*1024});
    if(p.error)throw p.error;
    assert.equal(p.status,{PASS:0,FAIL:1,REVIEW:2}[tx.status]);

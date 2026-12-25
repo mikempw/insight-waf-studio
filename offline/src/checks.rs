@@ -581,6 +581,14 @@ pub(crate) fn check_with_attachments(
                 false
             )
         }
+        if node && release == Some([17, 5, 1, 6])
+            && (o.fields.contains_key("enabled") || o.fields.contains_key("disabled"))
+            && (o.fields.contains_key("session") || o.fields.contains_key("state"))
+        {
+            issue!(o, "NODE_ADMINISTRATION",
+                "Separate the node's session and state from ambiguous enable or disable flags. Verify the explicit user settings.",
+                false)
+        }
         if node && !o.fields.contains_key("address") {
             issue!(
                 o,
@@ -623,7 +631,12 @@ pub(crate) fn check_with_attachments(
                 "session" | "state"
                     if node && release == Some([17, 5, 1, 6])
                         && val(o, "address").is_some_and(literal)
-                        && matches!((key, v), ("session", "user-disabled") | ("state", "user-down")) => {}
+                        && matches!((key, v), ("session", "user-disabled" | "user-enabled")
+                            | ("state", "user-down" | "user-up")) => {}
+                "session" if node && release == Some([17, 5, 1, 6])
+                    && f.source == "candidate" && v == "disabled" => {
+                    issue!(f, "ADMIN_SESSION", "Use session user-disabled to exclude new sessions on a node.", true)
+                }
                 "address" if node => {
                     if !literal(v) {
                         issue!(
@@ -664,6 +677,9 @@ pub(crate) fn check_with_attachments(
                                 let address = options.get("address").and_then(Field::val).map(String::from);
                                 let known = release == Some([17, 5, 1, 6]);
                                 let extra = edited && (repeated || unmodeled_member(&options, known));
+                                if known && f.source == "candidate" && options.get("session").and_then(Field::val) == Some("disabled") {
+                                    issue!(f, "ADMIN_SESSION", "Use session user-disabled to exclude new sessions on a pool member.", true)
+                                }
                                 if let Some(m) = options.get("monitor") {
                                     monitor_refs(m, known, true, &mut refs, |code, message, fail| {
                                         issue!(m, code, message, fail)

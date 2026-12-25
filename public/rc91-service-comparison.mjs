@@ -86,10 +86,12 @@ async function compare(base,proposal,profile,capacity){
   if(typeof proposal!=='string'||proposal.length>4096||!profiles.includes(profile)||
      base!==modeledBaseline(profile))return null;
   const row=capacity?tierDraftForText(proposal):null;
-  if(capacity&&(!row||(!row.id.startsWith('all-')&&row.group!=='minimum')))return null;
+  const admin=proposal.includes('ltm pool /Common/edge91_origin ')?
+   (await import('./rc91-availability-builder.mjs')).adminPair(proposal,capacity):null;
+  if(capacity&&!admin&&(!row||(!row.id.startsWith('all-')&&row.group!=='minimum')))return null;
   examples??=corrections();
   let probe=false;
-  let pair=examples.get(proposal)??minimalComparison(proposal)??selectionAlternative(proposal)??tierAlternative(proposal)??routingAlternative(proposal)??wafAlternative(proposal)??firewallAlternative(proposal);
+  let pair=admin??examples.get(proposal)??minimalComparison(proposal)??selectionAlternative(proposal)??tierAlternative(proposal)??routingAlternative(proposal)??wafAlternative(proposal)??firewallAlternative(proposal);
   if(!pair&&proposal.includes('/Common/stick91_service ')){
    const [{persistenceAlternative},{persistenceForText}]=await Promise.all([
     import('./rc91-persistence-alternatives.mjs'),import('./rc91-persistence-builder.mjs')
@@ -174,7 +176,7 @@ async function compare(base,proposal,profile,capacity){
     prior.warnings.includes('MONITOR_TIMING')&&!prior.conflict;
    if(capacity){
     if(prior?.native!=='ACCEPTED'||accepted?.strict!=='PASS')return null;
-    if(row.group==='minimum'?!prior.warnings.includes('POOL_PRIORITY_CAPACITY'):prior.strict!=='PASS')return null;
+   if(row?.group==='minimum'?!prior.warnings.includes('POOL_PRIORITY_CAPACITY'):prior.strict!=='PASS')return null;
    }else if(!timing&&!['MCPD_REJECTED','SYNTAX_REJECTED','INPUT_REJECTED'].includes(prior?.native))return null;
    if((!timing&&!prior?.exact)||!accepted?.exact||
       accepted.native!=='ACCEPTED'||!['PASS','REVIEW'].includes(accepted.strict)||

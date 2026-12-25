@@ -24,6 +24,7 @@ const scopes=[
  ['tlsorder-rc91','tlsorder_rc91','Validate and discard fixed TLS profile inheritance and removal sequences on both VEs.','tlsorder91'],
  ['transition-rc91','transition_rc91','Validate and discard fixed LTM queue and last-hop transitions on both VEs.','transition91'],
  ['dnatwords-rc91','dnatwords_rc91','Validate and discard fixed LTM translation syntax controls on both VEs.','dnatwords91'],
+ ['availability-rc91','availability_rc91','Validate and discard fixed LTM node and member availability settings on both VEs.','availability91'],
  ['priorityedit-rc91','priorityedit_rc91','Validate and discard fixed LTM priority service edits on both VEs.','priorityedit91'],
  ['dnat-rc91','dnat_rc91','Validate and discard fixed LTM address and port translation edits on both VEs.','dnat91'],
  ['backlog-rc91','backlog_rc91','Validate and discard fixed LTM pool queue and recovery edits on both VEs.','backlog91'],
@@ -38,7 +39,7 @@ const scopes=[
  ['protocol-rc91','protocol_rc91','Validate and discard fixed listener profile checks on both original VEs.','protocol91'],
  ['transient-rc91','transient_rc91','Validate and discard fixed transient dependency controls on both original VEs.','transient91'],
  ['ltm-rc91','ltm_rc91','Validate and discard 29 fixed LTM changes and their combined cleanup on both original VEs.','ltm91'],
- ...['pairs','controls','stacks','routes','waf','guards','firewall','persistence','derived','snat','translations','novel','holdout','repairs','sites','queries','access','accessfix','accessprobe','affinity','dual','edge','private','bindings','health','probes','cadence','limits','sni','tlsstack','tlsfix','hostnames','tlsparent','tlssequence','h2','h2mode','h2router','h2extra','dnswafcustom','iroutes','iroutecustom','gateways','gatewaycustom','vsix','vsixcustom','dnswaf','fastpath','fpcontrol','ceilings','aclmerge','filter','weights','tiers','selection','explicit','listeners','contexts','links','constraints','transport','remedies','state','triples',...coverageParts].map(part=>['full-rc88-'+part,'full_rc88_'+part,
+ ...['pairs','controls','stacks','routes','waf','guards','firewall','persistence','derived','snat','translations','novel','holdout','repairs','sites','queries','access','accessfix','accessprobe','affinity','dual','edge','private','bindings','health','probes','cadence','limits','sni','tlsstack','tlsfix','hostnames','tlsparent','tlssequence','h2','h2mode','h2router','h2extra','dnswafcustom','iroutes','iroutecustom','gateways','gatewaycustom','vsix','vsixcustom','adminflags','statuswords','dnswaf','fastpath','fpcontrol','ceilings','aclmerge','filter','weights','tiers','selection','explicit','listeners','contexts','links','constraints','transport','remedies','state','triples',...coverageParts].map(part=>['full-rc88-'+part,'full_rc88_'+part,
     'RC.91 fixed mixed-module '+part+' on both VEs using verify-merge only.','full88',part]),
  ['full-rc88-followup','full_rc88_followup','Validate a second fixed prefix and 28 additional reference controls on both VEs.','full88','followup'],
  ['full-rc88-variants','full_rc88_variants','Validate 100 fixed renamed declarations on both VE profiles without applying them.','full88','variants'],
@@ -230,6 +231,11 @@ async function probe(){
    if(process.argv.length!==10||account!=='root')throw Error();
    const {dnatwordsTrial}=await import('./rc91-protocol-trial.mjs');
    return dnatwordsTrial(host,pins,process.argv.slice(6,9),process.argv[9],args);
+ }
+ if(operation==='availability91'){
+   if(process.argv.length!==10||account!=='root')throw Error();
+   const {availabilityTrial}=await import('./rc91-protocol-trial.mjs');
+   return availabilityTrial(host,pins,process.argv.slice(6,9),process.argv[9],args);
  }
  if(operation==='priorityedit91'){
    if(process.argv.length!==10||account!=='root')throw Error();

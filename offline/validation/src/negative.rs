@@ -121,7 +121,7 @@ fn pool_issue(code: &str, tokens: &[&str]) -> Option<&'static str> {
                 Some("Use a connection limit from 0 through 4294967295")
             }
             ("MEMBER_FIELDS", ["members", _], "state")
-                if !matches!(value, "user-up" | "user-down" | "up" | "down") =>
+                if !matches!(value, "user-up" | "user-down" | "up" | "down" | "disabled" | "checking" | "unchecked") =>
             {
                 Some("Check the pool member state against the supported values")
             }

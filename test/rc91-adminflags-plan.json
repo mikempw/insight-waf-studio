@@ -1,0 +1,26 @@
+{
+  "strict": "1f2e52fc8adfe24a81e9a1b5b76d96060118652609d26c992b26522f9cfcee2c",
+  "worker": "5998ee5ec68e4873546b734f5ad094ebc5b0cfec2d4e5eadea6fafc8469a5066",
+  "profiles": [
+    "asm,ltm",
+    "apm,ltm"
+  ],
+  "results": [
+    {
+      "part": "adminflags",
+      "inputs": "5657c3d89944f9b0743405e371a826059be41a4edcb748d598b91aed6c3af00c",
+      "rows": [
+        {
+          "strict": "PRPRPPRPPPPPPPRPRPRPRPRRRRPRPRPPRPPPPPPPRPRPRPRPRRRR",
+          "forecast": "A?A?AA?AAAAAAA?A?A?A?A?R?RA?A?AA?AAAAAAA?A?A?A?A?R?R",
+          "digest": "99bff0818c38b84ada6e4667eaddc63a6068a777f7a5d3d31db3c49b5d9bbb02"
+        },
+        {
+          "strict": "PRPRPPRPPPPPPPRPRPRPRPRRRRPRPRPPRPPPPPPPRPRPRPRPRRRR",
+          "forecast": "A?A?AA?AAAAAAA?A?A?A?A?R?RA?A?AA?AAAAAAA?A?A?A?A?R?R",
+          "digest": "99bff0818c38b84ada6e4667eaddc63a6068a777f7a5d3d31db3c49b5d9bbb02"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,26 @@
+{
+  "strict": "1f2e52fc8adfe24a81e9a1b5b76d96060118652609d26c992b26522f9cfcee2c",
+  "worker": "5998ee5ec68e4873546b734f5ad094ebc5b0cfec2d4e5eadea6fafc8469a5066",
+  "profiles": [
+    "asm,ltm",
+    "apm,ltm"
+  ],
+  "results": [
+    {
+      "part": "statuswords",
+      "inputs": "94dc82f708328fc178882e3b7d771e768ff6ed556d3d43e722abfe1deae5c783",
+      "rows": [
+        {
+          "strict": "RRRRRRPPRRRRPRRRRRRRPRRRRRRRRRRRPPRRRRPRRRRRRRPRRRRR",
+          "forecast": "RRRRRRAARRRRA???????A?????RRRRRRAARRRRA???????A?????",
+          "digest": "9e879c0f46edd0abbffc483efd48bc25bb3471a4d5bb1d3ed9a77076469e1c9f"
+        },
+        {
+          "strict": "RRRRRRPPRRRRPRRRRRRRPRRRRRRRRRRRPPRRRRPRRRRRRRPRRRRR",
+          "forecast": "RRRRRRAARRRRA???????A?????RRRRRRAARRRRA???????A?????",
+          "digest": "9e879c0f46edd0abbffc483efd48bc25bb3471a4d5bb1d3ed9a77076469e1c9f"
+        }
+      ]
+    }
+  ]
+}

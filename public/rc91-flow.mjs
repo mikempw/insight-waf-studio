@@ -75,7 +75,8 @@ function priorityKnown({priority:p,members,member_count}){
 }
 function poolMembers(box,trace){
  const {members,priority:p,member_count:count}=trace;
- const known=priorityKnown(trace);
+ const unresolved=trace.availability?.status==='UNRESOLVED';
+ const known=!unresolved&&priorityKnown(trace);
  box.append(el('strong','Configured members · '+count));
  if(known){
   const ranked=p.status==='MODELED';
@@ -99,7 +100,7 @@ function poolMembers(box,trace){
    box.append(more);
   }
   const host=m.address?.includes(':')?'['+m.address+']':m.address;
-  const label=m.admin_disabled===true?'Disabled':!known?'Unknown':m.priority_active?'Eligible if healthy':'Standby';
+  const label=unresolved?'Unknown':m.admin_disabled===true?'Disabled':!known?'Unknown':m.priority_active?'Eligible if healthy':'Standby';
   const group=Number.isInteger(m.priority_group)?' · group '+m.priority_group:'';
   const row=el('li');
   const endpoint=trace.dnat?.status==='UNRESOLVED'?'Destination unresolved':host&&m.port?host+':'+m.port:'Address unresolved';
@@ -749,6 +750,44 @@ function destinationCard(trace,request,title='Destination translation'){
  return box;
 }
 
+function administrativeSettings(trace,title='Node and member settings'){
+ const data=trace.availability;
+ if(data?.health_verified!==false||data.traffic_verified!==false||data.native_verified!==false||
+    !['CONFIGURED','UNRESOLVED'].includes(data.status)||!Array.isArray(data.members)||
+    data.members.length>128||typeof data.reason!=='string')throw Error();
+ const card=el('details');
+ card.className='flowAvailability';
+ card.open=data.members.length<=3;
+ card.append(el('summary',title),el('p',data.reason));
+ if(data.status==='UNRESOLVED'||!priorityKnown(trace)){
+  card.append(el('p','Availability unresolved. Check the configured state of both the node and its pool member.'));
+  return card;
+ }
+ if(data.members.length!==trace.members.length)throw Error();
+ const list=el('div');
+ list.setAttribute('role','list');
+ for(const [i,row] of data.members.entries()){
+  const member=trace.members[i],entry=el('p');
+  entry.setAttribute('role','listitem');
+  const scope=(name,label)=>{
+   const session=row[name+'_session'],state=row[name+'_state'];
+   if(![null,'user-enabled','user-disabled','monitor-enabled'].includes(session)||
+      ![null,'user-up','user-down','up'].includes(state))throw Error();
+   entry.append(el('span',label+' · session '+(session??'omitted')+' · state '+(state??'omitted')));
+   return session==='user-disabled'||state==='user-down';
+  };
+  entry.append(el('strong',row.member));
+  const node=scope('node','Node'),local=scope('member','Member');
+  const source=node?(local?'BOTH':'NODE'):local?'MEMBER':null;
+  if(member.member!==row.member||row.disabled_by!==source||row.candidate!==!source||member.admin_disabled!==!!source)throw Error();
+  entry.append(el('span',({NODE:'Excluded by node',MEMBER:'Excluded by member',BOTH:'Excluded by both'})[source]||
+   (member.priority_active?'Eligible if healthy':'Standby')));
+  list.append(entry);
+ }
+ card.append(list,el('p','No live health, session or draining behavior was checked.'));
+ return card;
+}
+
 function path(id,title,trace,comparePersistence=false,expandSnat=false,expandHealth=false,requestName,request){
  const box=el('section');
  box.id=id;
@@ -783,6 +822,7 @@ function path(id,title,trace,comparePersistence=false,expandSnat=false,expandHea
  if(trace.egress)box.append(memberRoutes(trace,request));
  if(pool&&!trace.irule)box.append(el('p',(outcome==='UNRESOLVED_POOL'?'Missing pool':'Pool')+' · '+pool));
  if(Number.isSafeInteger(trace.member_count))poolMembers(box,trace);
+ if(trace.availability)box.append(administrativeSettings(trace));
  if(trace.health)box.append(healthSelection(trace,expandHealth));
  if(trace.limits)box.append(connectionLimits(trace.limits,expandHealth));
  for(const warning of trace.warnings){
@@ -888,6 +928,9 @@ export async function mountFlow(panel,{draft,original,current,inspectFlow,record
    if(draft.snatSample){
     sample=draft.snatSample;
     snatExample=true;
+   }else if(draft.proposal.includes('ltm pool /Common/edge91_origin ')){
+    const {adminForInputs}=await import('./rc91-availability-builder.mjs');
+    sample=adminForInputs(draft.baseline,draft.proposal,draft.profile)?.request;
    }else if(/ltm virtual \/Common\/(?:gw91|vsix91)_vip /.test(draft.proposal)){
     const {gatewayForInputs}=await import('./rc91-gateways-builder.mjs');
     gateway=gatewayForInputs(draft.baseline,draft.proposal,draft.profile);
@@ -1102,6 +1145,8 @@ export async function mountFlow(panel,{draft,original,current,inspectFlow,record
      output.append(detail);
     }
     const restored=f.rollback.trace;
+    if(restored?.availability&&f.changed_fields.includes('availability'))
+     output.append(administrativeSettings(restored,'Administrative settings after modeled rollback'));
     if(restored?.dnat)output.append(destinationCard(restored,f.request,'Destination translation after modeled rollback'));
     if(restored?.limits&&f.changed_fields.includes('limits')){
      const detail=el('details');

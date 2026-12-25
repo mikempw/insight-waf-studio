@@ -40,6 +40,7 @@ export function verification({$,work,api,secured,host,download}){
     $('vEditBuilder').hidden=planView||merging();
     $('vHttpBuilder').hidden=planView||merging();
     $('vPriorityBuilder').hidden=planView||merging();
+    $('vAvailabilityBuilder').hidden=planView||merging();
     $('vFaststackBuilder').hidden=planView||merging();
     $('vFaststackRollback').hidden=planView||merging()||!editSession?.faststack;
     $('vLoadedUndo').hidden=planView||merging()||!editSession?.undo||!!editSession?.faststack;
@@ -128,9 +129,11 @@ export function verification({$,work,api,secured,host,download}){
     $('vEditDrafts').inert=value;
     $('vHttpDrafts').inert=value;
     $('vPriorityDrafts').inert=value;
+    $('vAvailabilityDrafts').inert=value;
     $('vFaststackDrafts').inert=value;
     $('vFaststackUndo').disabled=value;
     $('vTierDrafts').inert=value;
+    $('vAdminDrafts').inert=value;
     $('vHealthDrafts').inert=value;
     $('vSniDrafts').inert=value;
     $('vH2Drafts').inert=value;
@@ -345,6 +348,10 @@ export function verification({$,work,api,secured,host,download}){
   function firewallCommands(batch){
     return /(?:^|\n)[ \t]*(?:create|modify|delete)\s+\/?security\s+firewall\b|(?:^|\s)fw-(?:enforced|staged)-policy(?:\s|$)/i.test(batch);
   }
+  async function availabilityExample(proposal){
+    if(!proposal.startsWith('create net vlan ')||!proposal.includes(' priority-group 10 session user-enabled state user-up '))return null;
+    return (await import('./rc91-availability-builder.mjs')).availabilityBatch(proposal);
+  }
   async function labCommands(text,emptyLab=false){
     if(emptyLab&&(text.includes('/Common/qa_origin ')||text.includes('/Common/qa_assets '))){
       const edit=await pairedEdit(text);
@@ -404,6 +411,7 @@ export function verification({$,work,api,secured,host,download}){
   }
   function showTransactionForecast(record,forecast,reference=false){
     const priority=record?.edit&&/^(four|six)-(http|tls)-/.test(record.id);
+    const administrative=record?.edit&&/^(four|six)-(member-|node-|missing-node|wrong-port)/.test(record.id);
     if(record?.acl)showFirewallTrials(record,reference);
     else if(record?.faststack&&record.bucket==='?')
       item('No paired MCPD verdict','The transaction has no confirmed decision on both lab VEs. Check the commands and target provisioning before retrying.');
@@ -413,6 +421,7 @@ export function verification({$,work,api,secured,host,download}){
         (/^(?:assets-(?:address|port)-|https?-(?:invalid|repair|repeated)-)/.test(record.id)?
           'Specify each translation setting once. Use lowercase enabled or disabled and confirm which behavior you need.':
           priority?'Choose a nonnegative '+(record.id.endsWith('-negative-min')?'minimum active member count.':'member priority group.'):
+          administrative?'Check the exact node or member path. Use user-enabled or user-disabled for session, and user-up or user-down for state.':
           'Check the pool setting and its allowed values.')+(record.alternative?' Compare the accepted example below.':''));
     else if(record?.edit&&record.syntaxRefused)
       item('TMSH syntax rejected','Both VEs refused command '+record.position+' before submission to MCPD. Check the minimum and use min N of { /Common/http /Common/tcp }.');
@@ -442,8 +451,12 @@ export function verification({$,work,api,secured,host,download}){
       item('Original settings omitted','The final command enables both settings explicitly. Check the supplied undo against the starting service in Edits only.');
     if(record?.edit&&record.bucket==='A'&&record.id.endsWith('-restored-pool'))
       item('Pool restored, translation disabled','The pool was absent at an intermediate step. Check that edit separately. Returning to the original pool leaves both translation settings changed.');
-    if(priority&&record.bucket==='R'&&record.id.endsWith('-wrong-port'))
-      item('Pool member port','The edit targets member B on port 8444. This pool defines it on port 8443.');
+    if((priority||administrative)&&record.bucket==='R'&&record.id.endsWith('-wrong-port'))
+      item('Pool member port','The edit targets member '+(priority?'B':'A')+' on port 8444. This pool defines it on port 8443.');
+    if(administrative&&record.bucket==='R'&&record.id.endsWith('-missing-node'))
+      item('Missing node','Check the missing node name and partition first. The example disables sessions on node A, a different target. Confirm that target before using the example.');
+    if(administrative&&record.commandRefused&&/-(runtime|monitor)$/.test(record.id))
+      item('Runtime value','The comparison keeps the starting service unchanged and omits the refused edit. Choose explicit administrative settings for a configuration change.');
     if(priority&&record.bucket==='R'&&record.id.endsWith('-missing-monitor'))
       item('Missing monitor','The service does not define /Common/qa_missing. The setup example retains the original HTTP monitor and omits the failed edit. Define the monitor first if you intend to replace it.');
     if(priority&&record.commandRefused&&record.id.endsWith('-negative-min'))
@@ -468,7 +481,10 @@ export function verification({$,work,api,secured,host,download}){
       const proposal=commands.value,token=generation;
       button.onclick=async()=>{
         if(token!==generation||base||busy||commands.value!==proposal)return;
-        if(!confirm('Replace this draft with the tested alternative and verify it offline?'))return;
+        const replace=administrative&&record.id.endsWith('-missing-node')?
+          'Replace this draft with an example that disables sessions on node A instead of the missing node, then verify it offline?':
+          'Replace this draft with the tested alternative and verify it offline?';
+        if(!confirm(replace))return;
         commands.value=record.alternative;invalidate();await run();
       };
       if(record.acl||record.edit){
@@ -506,12 +522,12 @@ export function verification({$,work,api,secured,host,download}){
     const rejectedMerge=merge&&r.preflight?.prediction==='REJECTION_RISK';
     const aclHold=r.ltm?.record?.acl&&r.ltm.record.bucket!=='A';
     const stackHold=r.faststack&&(r.ltm?.record?.bucket!=='A'||r.ltm.record.trafficReview);
-    const dependencyHold=r.traffic?.hold||stackHold||aclHold||['CLEANUP_ONLY','RESTORED_ONLY','REJECTION_RISK'].includes(r.ltm?.forecast);
+    const dependencyHold=r.traffic?.hold||r.availability?.hold||stackHold||aclHold||['CLEANUP_ONLY','RESTORED_ONLY','REJECTION_RISK'].includes(r.ltm?.forecast);
     const blocked=dependencyHold||rejectedMerge||(!modelOnly&&r.recordedMerge?.blocked)||failed(tx)||failed(waf)||!rollback||decision==='BLOCK';
     const constraint=combinedConstraint(tx);
     if(constraint){r.combinedConstraint=constraint;item("Separate rollback required",constraint.message)}
     const uncertain=r.ltm&&(r.ltm.forecast!=='ACCEPTANCE_POSSIBLE'||r.ltm.record?.bucket==='?');
-    const review=r.httpReplay||uncertain||modelOnly||constraint||(tx&&(tx.status!=='PASS'||decision!=='READY_FOR_REVIEW'))||(waf&&waf.status!=='PASS');
+    const review=r.httpReplay||r.availability||uncertain||modelOnly||constraint||(tx&&(tx.status!=='PASS'||decision!=='READY_FOR_REVIEW'))||(waf&&waf.status!=='PASS');
     mark('vState',blocked?'Change blocked':review?'Review needed':'Offline checks passed',blocked?'bad':review?'review':'good');
     const status=(id,x)=>{if(x)mark(id,x.status,x.status==='PASS'?'good':failed(x)?'bad':'review')};
     status('vTx',tx);status('vWaf',waf);
@@ -531,6 +547,9 @@ export function verification({$,work,api,secured,host,download}){
     if(uncertain){
       mark('vTx','Unverified','review');
       mark('vRisk','Review required','review');
+    }
+    if(r.availability){
+      mark('vRisk',r.availability.empty?'No candidates':blocked?'Check findings':'Health unknown',blocked?'bad':'review');
     }
     if(r.ltm?.forecast==='RESTORED_ONLY'){
       mark('vTx','Full batch only','review');
@@ -620,7 +639,7 @@ export function verification({$,work,api,secured,host,download}){
     }else text('vCheckpoint','No policy in this review.');
     for(const f of [...(tx?.findings||[]),...(waf?.findings||[]),...(recovery?.findings||[])].slice(0,60))item(f.code+(f.line?' · line '+f.line:''),[f.message,f.remediation].filter(Boolean).join(' '));
     item('Required rollback',[$('vReverse').textContent,$('vCheckpoint').textContent].join(' '));
-    r.sendable=!!(!r.httpReplay&&!r.faststack&&!merge&&!uncertain&&!constraint&&snapshot&&tx&&!blocked&&tx.status==='PASS'&&['READY_FOR_REVIEW','REVIEW'].includes(decision)&&(!waf||waf.status==='PASS'));
+    r.sendable=!!(!r.httpReplay&&!r.availability&&!r.faststack&&!merge&&!uncertain&&!constraint&&snapshot&&tx&&!blocked&&tx.status==='PASS'&&['READY_FOR_REVIEW','REVIEW'].includes(decision)&&(!waf||waf.status==='PASS'));
     if(snapshot&&!r.sendable)text('vResult','The offline review must clear the TMSH, rollback and policy checks before a native comparison. Resolve any blocked risk findings.');
     if(r.sendable){
       text('vPayload',commands.value+'\n\nGenerated inverse for the second check\n'+tx.generated_rollback.script);$('vSendBox').hidden=false;
@@ -693,6 +712,7 @@ export function verification({$,work,api,secured,host,download}){
           const gateway=/ltm virtual \/Common\/(?:gw91|vsix91)_vip /.test(proposal);
           const dnswaf=proposal.includes('ltm virtual /Common/waf91_vip ')&&proposal.includes('gtm wideip a ');
           const edge=proposal.includes('ltm virtual /Common/edge91_vip ')||proposal.includes('ltm virtual /Common/orders91_vip ');
+          const admin=edge&&proposal.includes('ltm pool /Common/edge91_origin ');
           const health=proposal.includes('ltm pool /Common/health91_pool ');
           const sni=proposal.includes('ltm virtual /Common/sni91_vip ')||proposal.includes('ltm virtual /Common/tls91_vip ');
           const h2=/ltm virtual \/Common\/(?:h2lab|h2r|fplab|fpcontrol|h2mode|h2extra)_vip /.test(proposal);
@@ -702,6 +722,7 @@ export function verification({$,work,api,secured,host,download}){
                 iroute?await import('./rc91-iroutes-builder.mjs'):
                 gateway?await import('./rc91-gateways-builder.mjs'):
                 dnswaf?await import('./rc91-dnswaf-builder.mjs'):
+                admin?await import('./rc91-availability-builder.mjs'):
                 edge?await import('./rc91-edge-builder.mjs'):
                 h2?await import('./rc91-h2-builder.mjs'):
                 sni?await import('./rc91-sni-builder.mjs'):
@@ -710,6 +731,7 @@ export function verification({$,work,api,secured,host,download}){
                 iroute?[ui.irouteForInputs,ui.irouteReview,ui.irouteComparison]:
                 gateway?[ui.gatewayForInputs,ui.gatewayReview,ui.gatewayComparison]:
                 dnswaf?[ui.dnswafForInputs,ui.dnswafReview,ui.dnswafComparison]:
+                admin?[ui.adminForInputs,ui.adminReview,null]:
                 edge?[ui.edgeForInputs,ui.edgeReview,ui.edgeComparison]:
                 h2?[ui.h2ForInputs,ui.h2Review,null]:
                 sni?[ui.sniForInputs,ui.sniReview,null]:
@@ -816,6 +838,7 @@ export function verification({$,work,api,secured,host,download}){
           await pairedEdit(proposal):null;
         const recorded=paired?null:archived;
         const ltm=paired??(recorded?null:await labCommands(proposal,true)),service=!!ltm||(!recorded&&tmshDraft(proposal));
+        const availability=await availabilityExample(proposal);
         const changes=recorded||service?null:ruleBatch(proposal);
         const original=recorded||service?labBase:ruleModel(changes);
         mark('vState','Checking offline');
@@ -840,7 +863,8 @@ export function verification({$,work,api,secured,host,download}){
         const rejected=recorded?.kind==='rejected'||ltm?.bucket==='R';
         if(service)showTransactionForecast(ltm,forecast);
         correction?.(draft,token);
-        if(editSession?.proposal===proposal&&!editSession.baseline)item('Service example',editSession.note);
+        if(availability)item('Administrative settings',availability.note+' No existing sessions, draining or live traffic were checked.');
+        else if(editSession?.proposal===proposal&&!editSession.baseline)item('Service example',editSession.note);
         if(compare&&emptyMergeEditor())compare($('vItems'),{
           current:()=>!busy&&!reading&&dialog.open&&token===generation&&emptyMergeEditor()&&sameInputs(draft),
           apply:async(profile,baseline,declaration)=>{
@@ -899,6 +923,12 @@ export function verification({$,work,api,secured,host,download}){
         }else if(ltm?.edit&&ltm.bucket==='A'&&/-(implicit-reverse|restored-pool)$/.test(ltm.id)&&!blocked){
           mark('vState','Review needed','review');mark('vRisk','Settings differ','review');
         }
+        if(availability?.unavailable){
+          item('No candidates for new connections','Both members are administratively excluded. Keep an eligible member and verify health before changing availability.');
+          mark('vState','Change blocked','bad');mark('vRisk','No candidates','bad');
+        }else if(availability?.disabled&&!blocked&&ltm?.bucket==='A'&&!ltm.id.endsWith('-wrong')){
+          mark('vState','Review needed','review');mark('vRisk','Health unknown','review');
+        }
         item('Temporary model',recorded||service?'The local replay starts with an empty lab inventory. No device was contacted.':'Studio assumed existing dependencies and starting values. Add a configuration for device-specific rollback. No device was contacted.');
         for(const message of findings)item('Review',message);
         item('Assumed configuration',original);pane('vReview');
@@ -931,10 +961,20 @@ export function verification({$,work,api,secured,host,download}){
       const undo=stack?draft.suppliedUndo:synthetic&&editSession.undo;
       const tx=undo?await inspect(8,originalBase,proposal,'17.5.1.6\n'+undo):
         base?await inspect(7,originalBase,proposal,snapshot?.version):null;
-      let supplied,editPanel,transport,traffic;
+      let supplied,editPanel,transport,traffic,availability;
       const http=synthetic&&editSession.http;
       const scenario=synthetic&&editSession.traffic;
-      if(scenario){
+      const serviceEdit=synthetic&&editSession.availability;
+      const pastedAvailability=!synthetic&&base&&await availabilityExample(proposal);
+      if(serviceEdit){
+        if(editSession.proposal===proposal&&tx.forward_status!=='FAIL'){
+          const {availabilityReview}=await import('./rc91-availability-builder.mjs');
+          availability=await availabilityReview(tx,serviceEdit,originalBase,proposal,undo,
+            (flow,script)=>inspect(8,originalBase,proposal,'17.5.1.6\n'+script,flow)).catch(()=>null);
+        }
+        supplied=availability?.verified===true;
+        if(availability?.panel)editPanel={panel:availability.panel};
+      }else if(scenario){
         const {trafficComparison}=await import('./rc91-traffic-builder.mjs');
         if(editSession.proposal===proposal&&editSession.undo===undo){
           traffic=await trafficComparison(scenario,tx,originalBase,proposal,undo,
@@ -1005,7 +1045,14 @@ export function verification({$,work,api,secured,host,download}){
       if(!sameInputs(draft))throw Error('The inputs changed. Rerun verification.');
       report={tx,waf,recovery,device:null,...(ltm?{ltm}: {})};
       if(undo)report.suppliedEdit={verified:supplied};
-      if(scenario){
+      if(serviceEdit){
+        const suppressed=ltm?.forecast==='REJECTION_RISK';
+        if(suppressed)editPanel=null;
+        report.availability={empty:!suppressed&&availability?.empty===true,hold:suppressed||availability?.hold!==false,
+          trafficVerified:false,deploymentEnabled:false};
+        report.syntheticEdit='Populated service model only. No recorded VE result applies. No live rollback was verified.'+
+          (editPanel?'':' Availability comparison unavailable. Check the commands or reload the exact example.');
+      }else if(scenario){
         report.httpReplay=true;
         report.traffic={source:editPanel?'RC.49':null,scenario:editPanel?scenario:null,
           failed:traffic?.failed??null,hold:traffic?.hold!==false,trafficVerified:false,deploymentEnabled:false};
@@ -1024,7 +1071,15 @@ export function verification({$,work,api,secured,host,download}){
       }else if(synthetic)report.syntheticEdit='Synthetic baseline only. No recorded VE result applies. Offline rollback does not prove live restoration.'+
         (editSession.proposal===proposal?' '+editSession.note:'');
       if(planView&&staged?.batch===commands.value)staged.result=report;
-      render(report,draft,null,editPanel);correction?.(draft,token);pane('vReview');
+      render(report,draft,null,editPanel);
+      if(pastedAvailability){
+        item('Administrative settings',pastedAvailability.note+' No recorded VE result applies to this baseline. No live health, draining or traffic was checked.');
+        if(pastedAvailability.incomplete){
+          item('Incorrect undo','The last command leaves state user-down. A separate generated rollback covers the entire batch including setup. Select Edits only to check the final command against the populated service.');
+          if(tx.rollback_gate?.verified)mark('vBack','Whole batch only','review');
+        }
+      }
+      correction?.(draft,token);pane('vReview');
     }catch(e){if(token===generation){mark('vState','Check inputs','bad');item('Verification stopped',e.message);pane('vReview')}}
     finally{lock(false)}
   }
@@ -1211,6 +1266,7 @@ export function verification({$,work,api,secured,host,download}){
   attachBuilder('Waf',async()=>(await import('./rc91-waf-builder.mjs')).mountWafBuilder,'WAF and LTM routing');
   attachBuilder('Firewall',async()=>(await import('./rc91-firewall-builder.mjs')).mountFirewallBuilder,'firewall policy');
   attachBuilder('Tier',async()=>(await import('./rc91-priority-builder.mjs')).mountTierBuilder,'pool availability');
+  attachBuilder('Admin',async()=>(await import('./rc91-availability-builder.mjs')).mountAdminBuilder,'node and member');
   attachBuilder('Health',async()=>(await import('./rc91-health-builder.mjs')).mountHealthBuilder,'pool health');
   attachBuilder('Persistence',async()=>(await import('./rc91-persistence-builder.mjs')).mountPersistenceBuilder,'session persistence');
   attachBuilder('Snat',async()=>(await import('./rc91-snat-builder.mjs')).mountSnatBuilder,'source address translation');
@@ -1404,6 +1460,26 @@ export function verification({$,work,api,secured,host,download}){
       }});
     }catch{root.textContent='Unable to load the traffic comparison. Reopen to retry.'}
     finally{loadingTraffic=false}
+  };
+  let loadingAvailability=false;
+  $('vAvailabilityBuilder').ontoggle=async()=>{
+    const root=$('vAvailabilityDrafts');
+    if(!$('vAvailabilityBuilder').open||loadingAvailability||root.querySelector('select'))return;
+    loadingAvailability=true;
+    try{
+      const {mountAvailabilityBuilder}=await import('./rc91-availability-builder.mjs');
+      mountAvailabilityBuilder(root,{pending:invalidate,apply:async row=>{
+        if(busy||reading||planView||merging()||!dialog.open)return;
+        if((base||commands.value||$('vMerge').value||$('vFile').files.length||$('vMergeFile').files.length)&&
+          !confirm('Replace the baseline, proposal and rollback with this availability example and verify offline?'))return;
+        reset();base=row.base;commands.value=row.proposal;
+        editSession={baseline:base,proposal:row.proposal,availability:row.id,undo:row.undo,note:row.note};
+        format();
+        text('vBaseline',base?'Synthetic HTTP priority pool · TMOS 17.5.1.6':'Whole availability batch · empty lab model');
+        await run();
+      }});
+    }catch{root.textContent='Unable to load the availability examples. Reopen to retry.'}
+    finally{loadingAvailability=false}
   };
   let loadingEdits=false;
   $('vEditBuilder').ontoggle=async()=>{

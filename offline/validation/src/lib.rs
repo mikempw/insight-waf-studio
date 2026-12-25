@@ -1,5 +1,6 @@
 //! Native forward predictions. Never issue a device verdict or a recovery receipt.
 use serde_json::{json, Value};
+mod administration;
 mod compatibility;
 mod deferred;
 mod dual;
@@ -70,6 +71,7 @@ pub fn predict(base: &str, change: &str) -> Option<Value> {
           .or_else(||waf::classify(&tx,base,change,&codes))
           .or_else(||iroutes::classify(&tx,base,change,&codes))
           .or_else(||routing::classify(&tx,base,change,&codes))
+          .or_else(||administration::classify(&tx,base,change,&codes))
           .or_else(||negative::classify(&tx,change))
           .or_else(||selection::classify(&tx,base,change,&codes))
           .or_else(||positive::monitor_alias(&tx,base,change,&codes))
