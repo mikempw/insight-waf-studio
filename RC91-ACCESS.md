@@ -4,6 +4,31 @@ Open **Configuration merge** and choose **Check access policies on an HTTPS serv
 
 The default example has exactly one fallback, to Deny. It has no login or Allow branch. A pool with available members cannot prove that a user can reach the application. **Trace a request offline** separates configured access branches from the listener, policy, pool and WAF attachment. An empty policy has no explicit path. Missing UI dependencies, unsupported graphs, ambiguous definitions and attached iRules leave the access result unresolved. Studio never executes Tcl, submits a login or queries an identity provider during this trace.
 
+## Deny and WAF replay
+
+The [paired repeat](test/rc91-ve-deny-waf.json) covers the original three groups below and 32 existing TLS controls. The files and their order are unchanged. On TMOS 17.5.1.6 build 0.0.25 both VEs returned the same results as before, including the rejection codes. The only allowed state difference was software update status. These checks validate merges without committing the declarations.
+
+| Outcome | ASM + LTM | APM + LTM |
+| --- | ---: | ---: |
+| Accepted | 56 | 56 |
+| Rejected by MCPD | 120 | 120 |
+| Access logging warning | 3 | 3 |
+| Total | 179 | 179 |
+
+All 120 refusals and three warnings have a separate, accepted comparison for the same service family. Three more inputs reference a missing logout group despite file acceptance. Their comparisons link the declared group and switch its source to standard. In the editor open **Compare a lab alternative** and choose **Check alternative offline**. Studio keeps the original draft and hold. The independent sample stays outside the editor lookup.
+
+The [comparison audit](scripts/rc91-deny-audit.mjs) maps those 126 inputs to eight distinct accepted configurations. It checks the full inverse for each, omits each of the 88 commands in turn and changes each target. Every faulty script was blocked. The comparisons retain the service block because the only configured access path ends in Deny. A valid application service needs a separately verified access decision. The comparisons may change TLS or policy behavior.
+
+For 19 accepted Deny declarations with WAF, both original profiles require review. The [combined checks](RC91-REVIEWS.md#deny-policies-with-waf-protection) observed modeled restoration on a separate synthetic inventory for 18. The remaining declaration names an absent customization group. The two VEs have different provisioning. This run cannot establish a committed rollback or traffic, login and WAF behavior with both modules enabled together.
+
+Run the offline checks on Node 24. The optional native command needs both matching Linux executables and writes only hashes, indices, counts, outcome codes and service labels to a new CSV.
+
+~~~sh
+node --test test/rc91-deny-{audit,waf}.test.mjs
+node scripts/rc91-deny-audit.mjs --native --csv comparisons.csv
+python test/rc91-deny-waf-browser.py
+~~~
+
 ## Paired validation
 
 The two VEs ran TMOS 17.5.1.6 build 0.0.25 on ASM + LTM and APM + LTM respectively. The controller compared scoped state before and after the validation-only merge trials. Neither appliance had both APM and ASM provisioned together.
