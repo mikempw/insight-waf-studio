@@ -2,6 +2,10 @@
 
 ## Current paired validation
 
+Use the six `-sites` files. The [DNS service checks](RC91-SITES.md) cover 102 configurations per VE. Each accepted 69 and rejected 33. The predictors match all 204 observations on replay. Neither VE has GTM provisioned. No live traffic, committed restoration or deployment is qualified by these results. Both recovery incidents remain open.
+
+## Earlier paired validation
+
 Use the [RC.91 module matrix](RC91-MCPD-MATRIX.md) for the latest comparison and limitations. Both VEs tested 1,989 merges each. The corrected Rust and browser forecasts matched 3,978 outcome classes. The `-matrix` assets include the forward validator and the browser safeguards. Live deployment remains disabled.
 
 ## Earlier checks

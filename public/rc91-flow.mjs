@@ -359,11 +359,15 @@ export async function mountFlow(panel,{draft,original,current,inspectFlow,record
  // Use this review's explicit generator endpoint or a byte-identical example.
  // Never infer defaults from a customer's object naming scheme.
  let sample=null,snatExample=false;
- if(draft.proposal.match(/^ltm virtual /gm)?.length===1){
+ const site=draft.proposal.includes('/Common/site91_vip ');
+ if(site||draft.proposal.match(/^ltm virtual /gm)?.length===1){
   try{
    if(draft.snatSample){
     sample=draft.snatSample;
     snatExample=true;
+   }else if(site){
+    const {sitesForInputs}=await import('./rc91-sites-builder.mjs');
+    sample=sitesForInputs(draft.baseline,draft.proposal,draft.profile)?.request;
    }else if(draft.proposal.includes('/Common/tier91_vip ')){
     const {tierDraftForText}=await import('./rc91-priority-builder.mjs');
     if(tierDraftForText(draft.proposal))sample={destination:'198.51.100.95',port:80};
