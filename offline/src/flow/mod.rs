@@ -4,6 +4,7 @@ mod access;
 mod affinity;
 mod dns_listener;
 mod firewall;
+mod health;
 mod listener;
 mod policy;
 pub(crate) use policy::literal_condition;
@@ -382,6 +383,7 @@ fn backends(db: &Db, p: &Obj, q: &Request, r: &mut Value) {
     let mut count = 0;
     let mut possible = 0;
     let mut issue = priority::pool_issue(p);
+    let mut monitor_override = false;
     let mut endpoints = Set::new();
     let mut addresses = Set::new();
     for (member, b) in checks::pairs(list(p, "members")) {
@@ -402,6 +404,8 @@ fn backends(db: &Db, p: &Obj, q: &Request, r: &mut Value) {
         };
         let (opts, dup) = fields(b.unwrap_or_default(), p.source);
         let parent = db.get(&format!("ltm node {node}"));
+        monitor_override |= opts.contains_key("monitor")
+            || parent.is_some_and(|o| o.fields.contains_key("monitor"));
         let get = |k: &str| opts.get(k).and_then(Field::val);
         let addr = get("address")
             .or_else(|| parent.and_then(|o| val(o, "address")))
@@ -466,6 +470,7 @@ fn backends(db: &Db, p: &Obj, q: &Request, r: &mut Value) {
     r["priority"] = activation;
     r["member_count"] = json!(count);
     r["members"] = json!(choices);
+    health::attach(db, p, r, monitor_override, q.down.is_none());
     r["load_balancing"] = json!(val(p, "load-balancing-mode").unwrap_or("round-robin"));
     if count == 0 {
         r["outcome"] = json!("EMPTY_POOL");
@@ -636,6 +641,22 @@ fn diff(a: &Value, b: &Value) -> Vec<&'static str> {
         })
     {
         changes.push("affinity");
+    }
+    // The hypothetical fallback group is derived from priority and members.
+    // Only the monitor expression and its referenced definitions are new
+    // independent inputs to the trace.
+    if [
+        "status",
+        "mode",
+        "monitors",
+        "required",
+        "definitions",
+        "reason",
+    ]
+    .iter()
+    .any(|k| a["health"][*k] != b["health"][*k])
+    {
+        changes.push("health");
     }
     changes
 }

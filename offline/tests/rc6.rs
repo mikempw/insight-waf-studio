@@ -49,12 +49,13 @@ fn member_list() {
 }
 #[test]
 fn quorum() {
+    // Both 17.5.1.6 VEs rejected "and" inside the braces (01070022).
     let src = BASE.replace(
         "monitor /Common/tcp",
-        "monitor min 1 of { /Common/http and /Common/tcp }",
+        "monitor min 1 of { /Common/http /Common/tcp }",
     );
     assert!(replay(&src, "modify ltm pool blue monitor http")
-        .contains("min 1 of { /Common/http and /Common/tcp }"))
+        .contains("min 1 of { /Common/http /Common/tcp }"))
 }
 #[test]
 fn no_op_and_repeated_edits() {

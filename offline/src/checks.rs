@@ -255,27 +255,79 @@ fn invalid_unsigned_limit(s: &str) -> bool {
     !digits.is_empty() && digits.bytes().all(|b| b.is_ascii_digit())
         && (digits.parse::<u32>().is_err() || (s.starts_with('-') && digits.bytes().any(|b| b != b'0')))
 }
-fn member_fields(s: &[Tok<'_>], source: &'static str, check: bool) -> (Option<String>, bool) {
-    let (f, repeated) = fields(s, source);
-    let unmodeled = check
-        && (repeated
-            || f.iter().any(|(k, v)| match (*k, v.val()) {
-                ("address" | "description", Some(_)) => false,
-                (
-                    "session",
-                    Some("user-enabled" | "user-disabled" | "monitor-enabled" | "monitor-disabled"),
-                ) => false,
-                ("state", Some("user-up" | "user-down" | "up" | "down")) => false,
-                ("connection-limit" | "priority-group" | "ratio", Some(n)) => {
-                    n.parse::<u32>().is_err()
-                }
-                _ => true,
-            }));
-    (
-        f.get("address").and_then(Field::val).map(String::from),
-        unmodeled,
-    )
+fn unmodeled_member(f: &Fields, monitor_supported: bool) -> bool {
+    f.iter().any(|(k, v)| match (*k, v.val()) {
+        ("monitor", _) if monitor_supported => false,
+        ("address" | "description", Some(_)) => false,
+        (
+            "session",
+            Some("user-enabled" | "user-disabled" | "monitor-enabled" | "monitor-disabled"),
+        ) => false,
+        ("state", Some("user-up" | "user-down" | "up" | "down")) => false,
+        ("connection-limit" | "priority-group" | "ratio", Some(n)) => n.parse::<u32>().is_err(),
+        _ => true,
+    })
 }
+
+// Pool, pool-member and node monitor expressions have common syntax. Collect
+// every reference (even optional checks) for graph impact and removal checks.
+fn monitor_refs<'a>(
+    f: &Field<'a>,
+    known: bool,
+    submitted: bool,
+    refs: &mut Vec<(&'static str, &'a str, usize)>,
+    mut issue: impl FnMut(&str, &str, bool),
+) {
+    if f.args.is_empty() {
+        issue("MONITOR", "Missing monitor expression.", true);
+    } else if f.args[0].word == "min" {
+        let [_, count, group] = f.args.as_slice() else {
+            issue(
+                "MONITOR_EXPR",
+                "Malformed minimum monitor expression.",
+                true,
+            );
+            return;
+        };
+        let list = group.group.as_deref().unwrap_or_default();
+        if known {
+            match f.monitor_syntax {
+                Some(MonitorSyntax::Bare) => issue("MONITOR_EXPR",
+                    "Use min N of { /Common/http /Common/tcp }. The minimum needs the of keyword.", true),
+                Some(MonitorSyntax::Conjunction) if submitted => issue("MONITOR_EXPR",
+                    "Separate monitor names with spaces inside a minimum list. The 17.5.1.6 configuration loader treated and as an unknown monitor (01070022).", true),
+                _ => {}
+            }
+        }
+        let n = count.word.parse::<usize>().unwrap_or(0);
+        if n == 0 || n > list.len() {
+            issue(
+                "MONITOR_QUORUM",
+                "Monitor minimum must be between one and the number listed.",
+                true,
+            );
+        }
+        for t in list {
+            refs.push(("ltm monitor", t.word, t.line));
+        }
+    } else {
+        for (index, t) in f.args.iter().enumerate() {
+            if index % 2 == 1 {
+                if t.word != "and" {
+                    issue("MONITOR_EXPR", "Expected and between monitor names.", true);
+                }
+            } else if !matches!(t.word, "none" | "default") {
+                refs.push(("ltm monitor", t.word, t.line));
+            } else if f.args.len() > 1 {
+                issue("MONITOR_EXPR", "Review compound defaults.", false);
+            }
+        }
+        if f.args.len() % 2 == 0 {
+            issue("MONITOR_EXPR", "Missing monitor after and.", true);
+        }
+    }
+}
+
 fn node_endpoint(address: &str) -> Option<(IpAddr, u16)> {
     let (ip, domain) = address.split_once('%').unwrap_or((address, "0"));
     Some((ip.parse().ok()?, domain.parse().ok()?))
@@ -284,7 +336,7 @@ fn val<'a>(o: &Obj<'a>, k: &str) -> Option<&'a str> {
     o.fields.get(k)?.val()
 }
 pub fn check(state: &Db, changed: &Set<String>, removed: &Set<String>, all: bool, release: Option<[u32; 4]>) -> Results {
-    check_with_attachments(state, changed, removed, all, release, state)
+    check_with_attachments(state, changed, removed, all, release, None)
 }
 
 // A command-local check inspects only the edited object. Its firewall and SNAT
@@ -296,8 +348,9 @@ pub(crate) fn check_with_attachments(
     removed: &Set<String>,
     all: bool,
     release: Option<[u32; 4]>,
-    attachments: &Db,
+    staging: Option<&Db>,
 ) -> Results {
+    let attachments = staging.unwrap_or(state);
     let mut r = Results {
         issues: vec![],
         total: 0,
@@ -307,6 +360,7 @@ pub(crate) fn check_with_attachments(
         evidence: Default::default(),
     };
     let mut lookup = Map::new();
+    let mut ambiguous_monitors = Set::new();
     let removed_types: Set<String> = removed
         .iter()
         .filter_map(|s| {
@@ -327,7 +381,15 @@ pub(crate) fn check_with_attachments(
     for (k, o) in state {
         for prefix in ["ltm profile", "ltm monitor", "ltm persistence"] {
             if o.kind.starts_with(&format!("{prefix} ")) {
-                lookup.insert(format!("{prefix} {}", o.name), k.as_str());
+                let prior = lookup.insert(format!("{prefix} {}", o.name), k.as_str());
+                if prefix == "ltm monitor" && release == Some([17, 5, 1, 6])
+                    && (prior.is_some() || stock(prefix, &o.name)) {
+                    ambiguous_monitors.insert(o.name.as_str());
+                    if all || changed.contains(k) || prior.is_some_and(|other| changed.contains(other)) {
+                        r.issue(k, o.source, o.line, "MONITOR_AMBIGUOUS",
+                            "Give each monitor a distinct name that does not overlap a built-in. The resolved type and recovery target are uncertain.", false);
+                    }
+                }
             }
         }
         if o.kind == "ltm node" {
@@ -357,8 +419,9 @@ pub(crate) fn check_with_attachments(
         if let Some(list) = o.fields.get("members").and_then(Field::list) {
             for (t, b) in pairs(list) {
                 if let Ok((n, _)) = endpoint(t.word) {
-                    if let Some(a) = member_fields(b.unwrap_or_default(), o.source, false).0 {
-                        nodes.entry(n.into()).or_insert(a);
+                    let (options, _) = fields(b.unwrap_or_default(), o.source);
+                    if let Some(a) = options.get("address").and_then(Field::val) {
+                        nodes.entry(n.into()).or_insert_with(|| a.to_string());
                     }
                 }
             }
@@ -486,10 +549,16 @@ pub(crate) fn check_with_attachments(
                                         true
                                     )
                                 }
-                                let (address, extra) =
-                                    member_fields(body.unwrap_or_default(), f.source, edited);
+                                let (options, repeated) = fields(body.unwrap_or_default(), f.source);
+                                let address = options.get("address").and_then(Field::val).map(String::from);
+                                let known = release == Some([17, 5, 1, 6]);
+                                let extra = edited && (repeated || unmodeled_member(&options, known));
+                                if let Some(m) = options.get("monitor") {
+                                    monitor_refs(m, known, true, &mut refs, |code, message, fail| {
+                                        issue!(m, code, message, fail)
+                                    });
+                                }
                                 if edited {
-                                    let (options, _) = fields(body.unwrap_or_default(), f.source);
                                     if release == Some([17, 5, 1, 6]) && options
                                         .get("connection-limit").and_then(Field::val)
                                         .is_some_and(invalid_unsigned_limit) {
@@ -568,56 +637,9 @@ pub(crate) fn check_with_attachments(
                     }
                 }
                 "monitor" if pool || node => {
-                    if f.args.is_empty() {
-                        issue!(f, "MONITOR", "Missing monitor expression.", true)
-                    }
-                    if let [m, count, group] = f.args.as_slice() {
-                        if m.word == "min" {
-                            let list = group.group.as_deref().unwrap_or_default();
-                            let n = count.word.parse::<usize>().unwrap_or(0);
-                            if n == 0 || n > list.len() {
-                                issue!(
-                                    f,
-                                    "MONITOR_QUORUM",
-                                    "Monitor minimum must be between one and the number listed.",
-                                    true
-                                )
-                            }
-                            for t in list {
-                                refs.push(("ltm monitor", t.word, t.line))
-                            }
-                        }
-                    }
-                    if f.args.first().is_some_and(|x| x.word == "min") {
-                        if f.args.len() != 3 {
-                            issue!(
-                                f,
-                                "MONITOR_EXPR",
-                                "Malformed minimum monitor expression.",
-                                true
-                            )
-                        }
-                    } else {
-                        for (index, t) in f.args.iter().enumerate() {
-                            if index % 2 == 1 {
-                                if t.word != "and" {
-                                    issue!(
-                                        f,
-                                        "MONITOR_EXPR",
-                                        "Expected and between monitor names.",
-                                        true
-                                    )
-                                }
-                            } else if !matches!(t.word, "none" | "default") {
-                                refs.push(("ltm monitor", t.word, t.line))
-                            } else if f.args.len() > 1 {
-                                issue!(f, "MONITOR_EXPR", "Review compound defaults.", false)
-                            }
-                        }
-                        if !f.args.is_empty() && f.args.len() % 2 == 0 {
-                            issue!(f, "MONITOR_EXPR", "Missing monitor after and.", true)
-                        }
-                    }
+                    monitor_refs(f, release == Some([17, 5, 1, 6]), staging.is_none(), &mut refs, |code, message, fail| {
+                        issue!(f, code, message, fail)
+                    });
                 }
                 "pool" | "last-hop-pool" if virtual_ && v == "none" => {}
                 "pool" | "last-hop-pool" if virtual_ => refs.push(("ltm pool", v, f.line)),
@@ -980,6 +1002,32 @@ pub(crate) fn check_with_attachments(
                 let mut refkey = format!("{kind} {name}");
                 if let Some(x) = lookup.get(&refkey) {
                     refkey = x.to_string()
+                }
+                if kind == "ltm monitor" && active && ambiguous_monitors.contains(name) {
+                    r.issue(k, f.source, line, "MONITOR_AMBIGUOUS",
+                        "Multiple checks share this path. Resolve the monitor type and use an unambiguous name before changing its consumers.", false);
+                }
+                if kind == "ltm monitor" && node && release == Some([17, 5, 1, 6])
+                    && (active || changed.contains(&refkey))
+                {
+                    if let Some(custom) = state.get(&refkey) {
+                        let service = matches!(custom.kind.as_str(),
+                            "ltm monitor tcp" | "ltm monitor http" | "ltm monitor https")
+                            && !custom.fields.contains_key("destination")
+                            && matches!(val(custom, "defaults-from"),
+                                Some("/Common/tcp" | "/Common/http" | "/Common/https"));
+                        let (code, message) = if service {
+                            ("NODE_MEMBER_MONITOR",
+                                "A service check without a fixed destination needs a member port (01070588). Assign the check to the pool or member.")
+                        } else {
+                            ("NODE_MONITOR_REVIEW",
+                                "Confirm the custom check's inherited destination and node compatibility on the target.")
+                        };
+                        r.issue(k, f.source, line, code, message, false);
+                    } else if stock(kind, name) && f.val().is_none() {
+                        r.issue(k, f.source, line, "NODE_MONITOR_REVIEW",
+                            "Check node monitor compatibility for every name in the expression.", false);
+                    }
                 }
                 if kind == "ltm profile" {
                     let access = format!("apm profile access {name}");

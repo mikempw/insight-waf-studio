@@ -10,6 +10,68 @@ fn advice(code: &str, action: &str) -> Value {
     json!({"prediction":"ACCEPTANCE_POSSIBLE","code":code,"action":action})
 }
 
+// The observed Common pool accepted short monitor names. Keep the original
+// path warning. Recheck both references and every other object using their
+// qualified spelling before offering advice for a single conjunction.
+pub(crate) fn monitor_alias(tx: &Value, base: &str, change: &str, codes: &[&str]) -> Option<Value> {
+    if !codes.contains(&"REFERENCE_PATH")
+        || codes
+            .iter()
+            .any(|c| !matches!(*c, "REFERENCE_PATH" | "ROLLBACK_REQUIRED"))
+        || !crate::paired::lab(base)
+        || change.len() > 16384
+    {
+        return None;
+    }
+    let mut pools = change.lines().filter(|line| line.starts_with("ltm pool "));
+    let original = pools.next()?;
+    if pools.next().is_some() || original.matches(" monitor ").count() != 1 {
+        return None;
+    }
+    let (before, names) = original.split_once(" monitor ")?;
+    let ["ltm", "pool", pool, "{", ..] = &before.split_ascii_whitespace().collect::<Vec<_>>()[..]
+    else {
+        return None;
+    };
+    if !pool.starts_with("/Common/")
+        || before.matches('{').count() != before.matches('}').count() + 1
+    {
+        return None;
+    }
+    let mut fields = names.splitn(4, ' ');
+    let first = fields.next()?;
+    if fields.next()? != "and" {
+        return None;
+    }
+    let second = fields.next()?;
+    let rest = fields.next()?;
+    let qualify = |value: &str| {
+        let short = value.strip_prefix("/Common/").unwrap_or(value);
+        (!short.is_empty()
+            && short.len() <= 63
+            && !matches!(short, "min" | "none" | "default" | "and" | "or")
+            && short
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || b"_-".contains(&b)))
+        .then(|| format!("/Common/{short}"))
+    };
+    let qualified = format!(
+        "{before} monitor {} and {} {rest}",
+        qualify(first)?,
+        qualify(second)?
+    );
+    let canonical = change.replacen(original, &qualified, 1);
+    let objects = tx["changes"]
+        .as_array()?
+        .iter()
+        .map(|item| item["object"].as_str())
+        .collect::<Option<BTreeSet<_>>>()?;
+    if canonical == change || !strict_example(base, &canonical, &objects) {
+        return None;
+    }
+    Some(advice("MONITOR_SHORT", "Use full /Common/ monitor names and recheck the proposal. A repeated reference is not an independent health check."))
+}
+
 pub(crate) fn strict_example(base: &str, example: &str, objects: &BTreeSet<&str>) -> bool {
     let check = bigip_offline::verify_config("merge", base, example, "", VERSION, 0, None, true);
     let undo = &check["generated_rollback"];

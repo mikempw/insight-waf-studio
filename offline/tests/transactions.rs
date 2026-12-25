@@ -146,7 +146,9 @@ fn collections() {
 #[test]
 fn replace_and_monitors() {
     pass(&tx(
-        "modify ltm pool blue monitor min 1 of { http and tcp }",
+        // Paired 17.5.1.6 trials accepted adjacent names. "and" is a
+        // separate monitor reference inside a minimum list (01070022).
+        "modify ltm pool blue monitor min 1 of { http tcp }",
     ));
     pass(&tx(
         "modify ltm pool blue monitor tcp and http members replace-all-with { app01:8080 { } }",

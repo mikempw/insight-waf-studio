@@ -148,6 +148,7 @@ pub(crate) fn create<'a>(
             source: obj.source,
             line: key.line,
             args: vec![key.clone(), value],
+            monitor_syntax: None,
         },
     );
     obj.afm_created = true;
