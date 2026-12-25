@@ -37,10 +37,7 @@ for(const [part,cases,pin] of parts){
    for(const {index,text,module} of cases){
     const accepted=report[index][1]==='ACCEPTED';
     assert.equal(current.rows[p].forecast[index],accepted?'A':'R',module);
-    if(!accepted)assert.notEqual(current.rows[p].strict[index],'P',module);
-    if(/-(network|broadcast|omit-front|omit-back|omit-both)$/.test(module)){
-     assert.equal(current.rows[p].strict[index],'R',module);
-    }
+    assert.equal(current.rows[p].strict[index],accepted?'P':'F',module);
     const pair=gatewaysPair(text);
     assert.equal(gatewaysPair(text+' '),null);
     if(!primary||accepted){assert.equal(pair,null);continue}
@@ -79,7 +76,7 @@ test('a gateway hint needs the current report and cannot promote a pass to live 
 
 test('all accepted services restore the modeled state and incomplete or unsafe removal fails',async()=>{
  const r=await gatewayAudit();
- assert.deepEqual([r.verified,r.structural,r.rejected],[96,20,108]);
+ assert.deepEqual([r.verified,r.structural,r.rejected,r.trafficBlocks],[116,0,108,20]);
  assert.deepEqual([r.omissions,r.early,r.gatewayOrder],[1048,632,120]);
  assert.equal(r.trafficVerified,false);
  assert.equal(r.committedRecovery,false);

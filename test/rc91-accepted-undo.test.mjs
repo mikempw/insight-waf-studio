@@ -53,6 +53,19 @@ test('every newly accepted profile has an exact replay and rejects every omitted
      const key=!change.includes('rules {')?'IRULE_DETACHED':
        /\/Common\/(udp|fastL4) \{/.test(change)?'IRULE_TRANSPORT':'IRULE_FALLBACK';
      assert.deepEqual(codes,[key,'SINGLE_BACKEND','UNTESTED']);
+    }else if(['LISTENER_MASK','POOL_ADDRESS_FAMILY','SELF_SERVICE_SCOPE','UNRESOLVED',
+      'UDP_CLIENTSSL_REVIEW','UDP_SERVERSSL_REVIEW','UDP_HTTP_REVIEW','FASTL4_CONFLICT',
+      'PERSIST_DEFAULT','PERSIST_DUPLICATE_COOKIE'].includes(codes[0])||
+      codes[0]==='LISTENER_OVERLAP'&&factors[0].points===80){
+     assert.equal(decision,'BLOCK',label);
+     assert.equal(factors[0].points,80,label);
+     assert.equal(record.blocked,true,label);
+     forward.result=null;
+     await forward.onmessage({data:{base,change,target:version}});
+     const binding=bindForward(tx,forward.result);
+     assert.equal(binding?.blocked,true,label);
+     assert.equal(binding.eligible,false,label);
+     assert.equal(binding.deploymentEnabled,false,label);
     }else if(['selection','cadence'].includes(part)){
      assert.equal(decision,'REVIEW');
      assert.equal(codes[0],part==='selection'?'LISTENER_OVERLAP':'MONITOR_CADENCE');
@@ -111,7 +124,7 @@ test('every newly accepted profile has an exact replay and rejects every omitted
   }
  }
  t.diagnostic(JSON.stringify({proposals:unique.size,restored,omissions}));
- assert.deepEqual(risk,{BLOCK:458,REVIEW:308,READY_FOR_REVIEW:162});
+ assert.deepEqual(risk,{BLOCK:570,REVIEW:308,READY_FOR_REVIEW:162});
  assert.equal(unserved.size,35);
- assert.deepEqual([unique.size,restored,omissions],[541,928,4682]);
+ assert.deepEqual([unique.size,restored,omissions],[598,1040,5298]);
 });

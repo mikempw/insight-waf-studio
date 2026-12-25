@@ -18,8 +18,8 @@ import {decision} from './rc88-ve-parity.mjs';
 import {serviceRisk,serviceBlocked} from '../public/rc88-recovery-review.mjs';
 
 const hash=x=>createHash('sha256').update(x).digest('hex');
-const currentWorker='2d9b2727d0a5627db9536eb912b8f527766f1dd47a38c7d0820514fea9d6bfd8';
-const engine='bc7ac2f2a1656f868126fc90c82c68d134d340d63a5fb7029834ccaccfad6cc9';
+const currentWorker='d182470b26216e23174988611788ca57404b5625cf7649645716a3c903bde0fa';
+const engine='9a5297a4b56b18a6a4db909e3324adf320c13f697d3439f305bab2ef0e5e9e70';
 
 // Preserve every byte of each top-level stanza, including multiline rules.
 // Reject unrecognized shapes, aliases, duplicates and unexpected operations.

@@ -604,6 +604,7 @@ impl Scan<'_, '_> {
         if self.release == Some([17, 5, 1, 6])
             && (i.active || val(o, "pool").is_some_and(|p| self.changed.contains(&format!("ltm pool {p}"))))
             && self.cross_family_priority(o)
+            && !(self.out.modeled_merge && crate::listeners::cross_family(self.state, self.release))
         {
             self.emit(i, "pool", "POOL_ADDRESS_FAMILY",
                 "A priority pool member uses a different address family from the listener. Check translation and return routing for every priority group, including standby members. Test connectivity under failover.", false);

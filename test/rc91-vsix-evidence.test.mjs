@@ -42,7 +42,7 @@ for(const [part,cases,pin] of groups){
      const standard=cases.find(c=>c.module===module.split('-').slice(0,primary?1:2).join('-')+'-standard');
      assert.equal(report[standard.index][1],'ACCEPTED');
      assert.equal(current.rows[p].strict[standard.index],'P');
-    }else assert.equal(strict,module.endsWith('-subnet')?'R':'P',module);
+    }else assert.equal(strict,'P',module);
    }
   }
  });
@@ -50,7 +50,7 @@ for(const [part,cases,pin] of groups){
 
 test('reject incomplete IPv6 inverses and require the gateway route to be removed first',async()=>{
  const r=await gatewayAudit(false,true);
- assert.deepEqual([r.verified,r.structural,r.rejected],[128,8,160]);
+ assert.deepEqual([r.verified,r.structural,r.rejected,r.trafficBlocks],[136,0,160,8]);
  assert.deepEqual([r.omissions,r.early,r.gatewayOrder],[1244,808,156]);
  assert.equal(r.trafficVerified,false);
  assert.equal(r.committedRecovery,false);

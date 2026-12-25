@@ -1,6 +1,22 @@
 // Compare literal listeners only. A source prefix can nest inside another
 // without conflicting. Only the bounded two-listener merge has modeled undo.
 mod paired;
+mod family;
+pub(crate) use family::cross_family;
+
+pub(crate) fn hazard(state: &Db, release: Option<[u32; 4]>) -> Option<(&'static str, &'static str)> {
+    if release != Some([17, 5, 1, 6]) {return None;}
+    if cross_family(state,release) {
+        return Some(("POOL_ADDRESS_FAMILY", "The priority pool includes a different address family from the listener. Verify translation, return routing and backend health for every priority under failover."));
+    }
+    let code = paired::hazard(state)?;
+    let reason = if code == "LISTENER_MASK" {
+        "A network or wildcard listener covers the specific address. Verify the intended selection on matching and adjacent destinations and ports before deployment."
+    } else {
+        "The listeners have overlapping protocol or VLAN scopes. Make the intended scope explicit and test each ingress VLAN and transport before deployment."
+    };
+    Some((code,reason))
+}
 pub(crate) use paired::reversible_pair;
 use crate::{
     checks::{absolute, endpoint, Results},
@@ -93,6 +109,7 @@ pub fn check(r: &mut Results, state: &Db, changed: &Set<String>, all: bool, rele
     let mut index: Map<(IpAddr, u16, u16), Vec<Binding>> = Map::new();
     let measured = release == Some([17, 5, 1, 6]);
     let nested_pair = measured && merge && reversible_pair(state);
+    let risk = (measured && merge).then(|| paired::hazard(state)).flatten();
     let mut budget = 250_000usize;
     for (key, o) in state {
         if o.kind != "ltm virtual" || o.fields.contains_key("internal") {
@@ -184,7 +201,7 @@ pub fn check(r: &mut Results, state: &Db, changed: &Set<String>, all: bool, rele
                 "The destination has host bits set outside its network mask.",
                 true,
             )
-        } else if !full_mask {
+        } else if !full_mask && risk != Some("LISTENER_MASK") {
             note(
                 "mask",
                 "LISTENER_MASK",
@@ -290,7 +307,7 @@ pub fn check(r: &mut Results, state: &Db, changed: &Set<String>, all: bool, rele
             .unwrap_or(&owner.o.fields["destination"]);
             if definite {
                 r.issue(owner.key,f.source,f.line,"LISTENER_CONFLICT",&format!("Listener conflicts with {}. Destination, route domain, service, protocol and source match on a shared VLAN scope.",other.key),true);
-            } else if !nested_pair {
+            } else if !nested_pair && risk != Some("LISTENER_OVERLAP") {
                 r.issue(owner.key,f.source,f.line,"LISTENER_OVERLAP",&format!("Listener may overlap {}. Check source precedence, partition defaults and VLAN scope.",other.key),false);
             }
         }

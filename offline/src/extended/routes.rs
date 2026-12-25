@@ -182,7 +182,16 @@ pub(super) fn check(
             )
         } else {
             budget -= state.len();
-            match resolve(o, state) {
+            let resolved = resolve(o, state).or_else(|reason| {
+                if reason == MISSING && out.modeled_merge {
+                    // Keep the removal dependency. This owner is evidence
+                    // only of a subnet, never a usable forwarding path.
+                    crate::gateway_recovery::subnet_owner(state).ok_or(reason)
+                } else {
+                    Err(reason)
+                }
+            });
+            match resolved {
                 Ok(owner) => {
                     out.edges
                         .entry(owner.to_owned())

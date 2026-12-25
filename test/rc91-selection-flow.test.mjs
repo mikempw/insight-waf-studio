@@ -293,22 +293,25 @@ test('a supplied rollback must restore the full baseline even when the chosen pa
 test('paired nested-source merges preserve an impact review and never establish TMM precedence',async()=>{
  const receipt=JSON.parse(readFileSync(new URL('./rc91-ve-matrix-selection.json',import.meta.url)));
  const modeled=[6,7,8,37,45,49,57,61,65,69,81,85];
- const held=[24,25,64,93,97];
+ const masks=[16,17,19,21],blocked=[...masks,24,25,64,93,97];
  for(const [n,{modules}] of receipt.profiles.entries()){
   const base=modeledBaseline(modules);
-  for(const i of [...modeled,...held]){
+  for(const i of [...modeled,...blocked]){
    const id=[...examples.keys()][i];
    assert.deepEqual(receipt.reports[n][i],[0,'ACCEPTED'],id);
    const r=await trace(id,null,{base});
-   if(held.includes(i)){
-    assert.equal(r.status,'REVIEW',id);
-    assert.equal(r.rollback_gate.verified,false,id);
-    assert.ok(r.findings.some(f=>f.code==='LISTENER_OVERLAP'),id);
-    continue;
-   }
    assert.equal(r.status,'PASS',id);
    assert.equal(r.rollback_gate.verified,true,id);
    assert.equal(r.generated_rollback.matches_baseline,true,id);
+   if(blocked.includes(i)){
+    const risk=masks.includes(i)?'LISTENER_MASK':'LISTENER_OVERLAP';
+    assert.equal(r.change_report.decision,'BLOCK',id);
+    assert.ok(r.change_report.factors.some(f=>f.code===risk&&f.points===80),id);
+    const request=await trace(id,{},{base});
+    assert.equal(request.change_report.decision,'BLOCK',id);
+    assert.equal(request.native_verified,false,id);
+    continue;
+   }
    assert.equal(r.change_report.decision,'REVIEW',id);
    assert.ok(r.change_report.factors.some(f=>f.code==='LISTENER_OVERLAP'&&f.points===30),id);
    const noIngress=await trace(id,{},{base});

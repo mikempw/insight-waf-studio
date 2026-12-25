@@ -52,12 +52,12 @@ test('audit every paired acceptance and rejection, correction, omitted step and 
  assert.equal(report.rejected,154);
  assert.equal(Object.keys(report.corrections).length,77);
  assert.ok(Object.values(report.corrections).every(n=>n===2));
- assert.equal(report.verified,78);
- assert.equal(report.rehearsals.total,56);
- assert.equal(report.persistenceStructure.held,56);
+ assert.equal(report.verified,88);
+ assert.equal(report.rehearsals.total,46);
+ assert.equal(report.persistenceStructure.held,46);
  assert.equal(report.persistenceStructure.premature,48);
- assert.equal(report.negativeControls,384);
- assert.equal(report.persistenceStructure.omissions,360);
+ assert.equal(report.negativeControls,428);
+ assert.equal(report.persistenceStructure.omissions,316);
  assert.equal(report.committedRecovery,false);
  assert.equal(report.trafficVerified,false);
  assert.equal(report.deploymentEnabled,false);

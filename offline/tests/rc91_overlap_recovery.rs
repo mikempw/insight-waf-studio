@@ -155,3 +155,66 @@ fn request_trace_keeps_a_provisional_candidate_and_never_certifies_tmm() {
     assert_eq!(result["flow"]["review"], true);
     assert_eq!(result["rollback_gate"]["verified"], false);
 }
+
+#[test]
+fn mask_and_protocol_pairs_keep_their_traffic_blocks() {
+    let base_pair = PAIR
+        .replace(":4433", ":443")
+        .replace(":8001", ":8443")
+        .replace(" source 203.0.113.0/24", "")
+        .replace(" source 203.0.113.0/25", "");
+    let wildcard = base_pair.replacen("198.51.100.19:443", "0.0.0.0:0 mask 0.0.0.0", 1);
+    let network = base_pair.replacen(
+        "198.51.100.19:443",
+        "198.51.100.0:443 mask 255.255.255.0",
+        1,
+    );
+    let protocol = base_pair.replace(
+        "ip-protocol tcp pool /Common/precise profiles { /Common/tcp { } }",
+        "ip-protocol any pool /Common/precise",
+    );
+    for base in [BASE.to_owned(), BASE.replace(" asm ", " apm ")] {
+        for (change, reason) in [
+            (&wildcard, "LISTENER_MASK"),
+            (&network, "LISTENER_MASK"),
+            (&protocol, "LISTENER_OVERLAP"),
+        ] {
+            let r = tx(&base, change, None);
+            assert_eq!(r["status"], "PASS", "{r}");
+            assert_eq!(r["change_report"]["decision"], "BLOCK");
+            assert_eq!(r["change_report"]["factors"][0]["code"], reason);
+            assert_eq!(r["change_report"]["factors"][0]["points"], 80);
+            assert_eq!(r["native_verified"], false);
+            let undo = r["generated_rollback"]["script"].as_str().unwrap();
+            for line in undo.lines() {
+                held(&tx(&base, change, Some(&undo.replace(line, ""))));
+            }
+            held(&tx(&base, &change.replace("black:8443", "red:8443"), None));
+            held(&tx(
+                &base,
+                &change.replace("black:8443", "black:8444"),
+                None,
+            ));
+            held(&tx(
+                &base,
+                &change.replace("/Common/broad profiles", "/Common/precise profiles"),
+                None,
+            ));
+        }
+        held(&tx(
+            &base,
+            &network.replace("198.51.100.0:443", "198.51.101.0:443"),
+            None,
+        ));
+        held(&tx(
+            &base,
+            &network.replace("255.255.255.0", "255.255.0.0"),
+            None,
+        ));
+        held(&tx(
+            &base,
+            &protocol.replace("ip-protocol any", "ip-protocol tcp"),
+            None,
+        ));
+    }
+}

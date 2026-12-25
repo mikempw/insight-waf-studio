@@ -204,3 +204,40 @@ modify ltm pool /Common/site_origin members add { /Common/site_c:8443 { priority
     assert!(finding(&control, "POOL_ADDRESS_FAMILY").is_none());
     assert_eq!(control["status"], "PASS", "{control}");
 }
+
+#[test]
+fn only_complete_new_priority_pairs_get_an_inverse_with_a_traffic_hold() {
+    let base = format!("{BASE}sys provision asm {{ level nominal }}\n");
+    for (vip, source, back) in [
+        ("192.0.2.3:80", NET4, [BACK4[0], BACK6[1]]),
+        ("2001:db8:2::3.80", NET6, BACK4),
+    ] {
+        let change = service("merge", vip, source, back);
+        let run = |c: &str, script: Option<&str>| {
+            verify_config("merge", &base, c, "", TARGET, 0, script, true)
+        };
+        let r = run(&change, None);
+        assert_eq!(r["status"], "PASS", "{r}");
+        assert_eq!(r["change_report"]["decision"], "BLOCK");
+        assert_eq!(
+            r["change_report"]["factors"][0]["code"],
+            "POOL_ADDRESS_FAMILY"
+        );
+        assert_eq!(r["rollback_gate"]["verified"], true);
+        assert_eq!(r["native_verified"], false);
+        for line in UNDO.lines() {
+            assert_eq!(
+                run(&change, Some(&UNDO.replace(line, "")))["rollback_gate"]["verified"],
+                false
+            );
+        }
+        for bad in [
+            change.replace("site_b:8443", "site_b:8444"),
+            change.replace("monitor /Common/http", "monitor /Common/tcp"),
+            change.replace("priority-group 5", "priority-group 0"),
+            change.replace("site_b:8443", "site_a:8443"),
+        ] {
+            assert_ne!(run(&bad, None)["status"], "PASS");
+        }
+    }
+}

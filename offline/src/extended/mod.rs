@@ -50,7 +50,11 @@ pub fn version(s: &str) -> Option<Version> {
     let mut v = [0; 4];
     let mut n = 0;
     for p in s.split('.') {
-        if n == 4 || p.is_empty() || p.len() > 5 || !p.bytes().all(|b| b.is_ascii_digit()) {
+        // Release-specific gates also bind the exact version spelling.
+        // Reject aliases so modeled recovery and traffic checks cannot diverge.
+        if n == 4 || p.is_empty() || p.len() > 5 || (p.len() > 1 && p.starts_with('0'))
+            || !p.bytes().all(|b| b.is_ascii_digit())
+        {
             return None;
         }
         v[n] = p.parse().ok()?;
@@ -289,7 +293,9 @@ pub fn check(
     // A new VLAN-scoped listener with omitted self-IP service settings has
     // no explicit administrative access decision. Keep the forward review
     // separate from the unavailable inverse rather than predicting refusal.
-    if release == Some([17,5,1,6]) && !audit && changed.iter().any(|key| {
+    if release == Some([17,5,1,6]) && !audit
+        && !(out.modeled_merge && crate::gateway_recovery::implicit(state))
+        && changed.iter().any(|key| {
         !base.contains_key(key) && state.get(key).is_some_and(|v|
             v.kind == "ltm virtual" && v.source=="candidate"
                 && !list(v,"vlans").is_empty() && val(v,"pool").is_some())

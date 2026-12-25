@@ -163,16 +163,26 @@ def exercise(browser, origin, width):
     load('https-cookie')
     trace('cookie')
     expect(persistence).to_contain_text('Cookie handling assumes successful TLS termination')
-    for name in ('http-same-name', 'tcp-same-name', 'http-duplicate'):
+    for name in ('http-same-name', 'tcp-same-name', 'http-duplicate', 'https-implicit', 'waf-duplicate'):
         load(name)
         assert name in accepted
-        expect(builder).to_contain_text('Profile selection is ambiguous')
-        expect(at('#vTx')).to_have_text('REVIEW')
+        if not name.endswith('-implicit'):
+            expect(builder).to_contain_text('Profile selection is ambiguous')
+        if name.endswith('-same-name') or (name.startswith('waf-') and profile == 'apm,ltm'):
+            expect(at('#vTx')).to_have_text('REVIEW')
+        else:
+            expect(at('#vTx')).to_have_text('PASS')
+            expect(at('#vRisk')).to_have_text('BLOCK')
+            expect(at('#vState')).to_have_text('Change blocked')
+            expect(at('#vReverse')).to_contain_text('restored the modeled configuration')
+            expect(at('#vScript')).to_contain_text('delete ltm virtual /Common/stick91_service')
+            expect(at('#vScript')).not_to_contain_text('delete ltm persistence')
+            expect(items).to_contain_text('Select one explicit default' if name.endswith('-implicit') else 'Keep one cookie attachment')
         expect(at('#vSaveUndo')).to_be_disabled()
         expect(at('#vDownloadConf')).to_be_disabled()
         open_trace()
         at('#vFlowRun').click()
-        expect(persistence).to_contain_text('Persistence settings unresolved')
+        expect(persistence).to_contain_text('No unambiguous explicit default' if name.endswith('-implicit') else 'Persistence settings unresolved')
         expect(persistence).not_to_contain_text('Explicit default')
     for service in ('waf', 'access', 'combined'):
         name = service + '-cookie'

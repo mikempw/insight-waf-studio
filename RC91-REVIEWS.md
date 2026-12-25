@@ -1,15 +1,31 @@
 # RC.91 offline review progress
 
-The six `-policies` prerelease files use the same 8,880 distinct configuration inputs as [the HTTP profile build](RC91-HTTP-PROFILES.md). The comparison covers 96 groups and 17,882 observations, including duplicates and both module profiles. Each SHA-256 input counts once in this table. An input remains under review if either profile still returns REVIEW.
+The six `-reachability` prerelease files use the same 8,880 distinct configuration inputs as [the HTTP profile build](RC91-HTTP-PROFILES.md). The comparison covers 96 groups and 17,882 observations, including duplicates and both module profiles. Each SHA-256 input counts once in this table. An input remains under review if either profile still returns REVIEW.
 
 | Recorded appliance outcome | At freeze | Still under review | Changed to FAIL | Passed on both profiles after review |
 | --- | ---: | ---: | ---: | ---: |
-| Accepted | 2,490 | 2,097 | 0 | 393 |
+| Accepted | 2,490 | 2,042 | 0 | 448 |
 | Rejected | 2,474 | 0 | 2,474 | 0 |
 | Warning | 26 | 26 | 0 | 0 |
-| Total | 4,990 | 2,123 | 2,474 | 393 |
+| Total | 4,990 | 2,068 | 2,474 | 448 |
 
-## Routing, TLS and WAF policies
+## Listener selection, reachability and persistence
+
+RC.91 now verifies 112 additional modeled inverses across 57 existing declarations. The traffic assessment blocks all 112 checks. Each case passed merge validation on both recorded VE profiles. None of these observations establishes which listener, translation, profile or persistence method TMM will use.
+
+| Configuration | Distinct inputs | Additional verified inverses | Remaining service check |
+| --- | ---: | ---: | --- |
+| FastL4 and UDP | 24 | 48 | Test HTTP processing, TLS handshakes and backend transport. |
+| Gateways and self IPs | 14 | 28 | Confirm a usable next hop and explicit service access. A subnet match alone cannot prove reachability. |
+| Overlapping listeners | 9 | 18 | Verify selection by destination mask, port, VLAN and protocol. |
+| IPv4 and IPv6 priority pools | 4 | 8 | Verify translation and the return path under failover. |
+| Persistence | 6 | 10 | Select an explicit default and remove duplicate cookie attachments. |
+
+The same 55 inputs passed modeled removal on both profiles. Two services with a WAF attachment still require ASM on the other profile. Every one of the 616 single-command omissions failed. The additional checks use recorded evidence only.
+
+Enter the release in canonical numeric form, such as `17.5.1.6`. Earlier versions of Studio could recognize a zero-padded version for rollback while omitting the matching traffic block. The parser rejects padded overrides and withholds version-specific recovery for a malformed header.
+
+## Earlier routing, TLS and WAF checks
 
 The same [paired observations](test/rc91-review-start.json) support 88 additional modeled rollback checks across 64 existing configurations. Each inverse removes newly created objects. All 502 trials that omitted one removal failed. The deployment decision remains **BLOCK** for each of the 88 checks.
 
@@ -40,9 +56,9 @@ The two original VEs accepted these 126 declarations in validation-only trials o
 
 ## Current totals
 
-Native Rust and WebAssembly agreed on all 17,760 distinct input and profile combinations, including the risk decision and rollback gate. Across 5,418 passing checks, all full scripts restored modeled state. All 27,760 omissions and 5,416 wrong-target controls failed. The independent risk assessment blocked 524 passes, sent 4,627 to review and classified 267 as ready for review. No pass authorizes deployment.
+Native Rust and WebAssembly agreed on all 17,760 distinct input and profile combinations, including the risk decision and rollback gate. Across 5,530 passing checks, all full scripts restored modeled state. All 28,376 omissions and 5,528 wrong-target controls failed. The independent risk assessment blocked 636 passes, sent 4,627 to review and classified 267 as ready for review. No pass authorizes deployment.
 
-Both engines block 4,141 recorded refusals. Of 4,713 accepted inputs, 2,616 now pass on both modeled profiles. The editor explains 2,070 of the 2,097 remaining accepted reviews. The other 27 remain separate prediction checks. All 26 original warnings stay under review.
+Both engines block 4,141 recorded refusals. Of 4,713 accepted inputs, 2,671 now pass on both modeled profiles. The editor explains 2,015 of the 2,042 remaining accepted reviews. The other 27 remain separate prediction checks. All 26 original warnings stay under review.
 
 Of the [73 committed recovery reviews](RC91-RECOVERY-REVIEWS.md), 31 now have verified modeled inverses and unresolved service risks. All 73 still lack proof of committed recovery. Neither device quarantine changed.
 

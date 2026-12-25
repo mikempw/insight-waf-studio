@@ -511,7 +511,8 @@ fn render(base: &Db, state: &Db, keys: &[String], release: Option<[u32;4]>) -> R
             "net route" if old.is_none() && release==Some([17,5,1,6])
                 && crate::extended::routes::fields_supported(obj)=>2,
             "net self" if old.is_none() && release==Some([17,5,1,6])
-                && obj.fields.get("allow-service").and_then(Field::val)==Some("none")
+                && (obj.fields.get("allow-service").and_then(Field::val)==Some("none")
+                    || !obj.fields.contains_key("allow-service") && crate::gateway_recovery::implicit(state))
                 && obj.fields.keys().all(|k|matches!(*k,"address"|"vlan"|"allow-service"))=>1,
             "net vlan"=>0,"ltm node"=>1,"ltm pool"=>2,"ltm virtual"=>3,
             "ltm profile http" if old.is_none() && aliases.contains(key.as_str())=>1,

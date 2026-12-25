@@ -46,6 +46,19 @@ fn second(network: &str, via: &str) -> String {
 }
 
 #[test]
+fn subnet_identifier_warning_survives_modeled_inverse() {
+    let proposal = SERVICE
+        .replace(".8443", ".443")
+        .replace(":8081", ":8080")
+        .replace(GW, "2001:db8:42::");
+    let forecast = check(BASE, &proposal, "MODELED_PASS", "STRICT_PASS");
+    assert!(forecast["result"]["action"]
+        .as_str()
+        .unwrap()
+        .contains("all interface bits clear"));
+}
+
+#[test]
 fn match_binary_prefixes_and_literal_host_routes() {
     for base in [BASE.to_owned(), BASE.replace(" asm ", " apm ")] {
         for (service, hint) in [

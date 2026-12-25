@@ -48,9 +48,10 @@ enum Filter<'a> {
     Include(&'a str),
     Exclude(&'a str),
     Both,
+    Implicit(&'a str),
 }
 
-fn listener<'a>(state: &Db, v: &Obj<'a>) -> Option<(Option<u32>, u8, Filter<'a>)> {
+fn listener<'a>(state: &Db, v: &Obj<'a>, implicit: bool) -> Option<(Option<u32>, u8, Filter<'a>)> {
     let [tcp, opts] = v.fields.get("profiles")?.list()? else {
         return None;
     };
@@ -95,17 +96,23 @@ fn listener<'a>(state: &Db, v: &Obj<'a>) -> Option<(Option<u32>, u8, Filter<'a>)
             (true, false, [one]) => Filter::Include(one.word),
             (true, false, [one, two]) if one.word != two.word => Filter::Both,
             (false, true, [one]) => Filter::Exclude(one.word),
+            (false, false, [one]) if implicit => Filter::Implicit(one.word),
             _ => return None,
         }
     } else {
         Filter::All
     };
     // Destination, pool, protocol, profiles, optional source and VLAN pair.
-    (v.fields.len() == 4 + usize::from(network.is_some()) + 2 * usize::from(filter != Filter::All))
+    let vlan_fields = match filter {
+        Filter::All => 0,
+        Filter::Implicit(_) => 1,
+        _ => 2,
+    };
+    (v.fields.len() == 4 + usize::from(network.is_some()) + vlan_fields)
         .then_some((network, width, filter))
 }
 
-fn supported(state: &Db) -> Option<()> {
+fn graph<'s, 'a>(state: &'s Db<'a>) -> Option<(&'s Obj<'a>, &'s Obj<'a>, usize)> {
     if !matches!(state.len(), 9 | 11) || !crate::dns::modeled_lab(state) {
         return None;
     }
@@ -133,6 +140,11 @@ fn supported(state: &Db) -> Option<()> {
         return None;
     }
     let [a, b] = vips.as_slice() else { return None };
+    Some((*a, *b, tags.len()))
+}
+
+fn supported(state: &Db) -> Option<()> {
+    let (a, b, tags) = graph(state)?;
     let dest = val(a, "destination")?;
     if dest != val(b, "destination")? {
         return None;
@@ -143,17 +155,17 @@ fn supported(state: &Db) -> Option<()> {
     if ip_a == ip_b || ip_a == vip || ip_b == vip || port_a != port_b {
         return None;
     }
-    let (wide, narrow) = match (listener(state, a)?, listener(state, b)?) {
+    let (wide, narrow) = match (listener(state, a, false)?, listener(state, b, false)?) {
         (x, y) if x.1 < y.1 => (x, y),
         (x, y) => (y, x),
     };
     // The wider listener has an explicit /24 with an aligned nested
     // /25, or an omitted source with an unrestricted VLAN pair.
-    if narrow.1 != 25 || !(wide.1 == 24 && wide.0 == narrow.0 || wide.1 == 0 && tags.is_empty()) {
+    if narrow.1 != 25 || !(wide.1 == 24 && wide.0 == narrow.0 || wide.1 == 0 && tags == 0) {
         return None;
     }
     use Filter::*;
-    match (tags.len(), wide.2, narrow.2) {
+    match (tags, wide.2, narrow.2) {
         (0, All, All) => Some(()),
         (2, All, Include(_) | Exclude(_)) => Some(()),
         (2, Include(a), Include(b)) if a == b => Some(()),
@@ -165,4 +177,74 @@ fn supported(state: &Db) -> Option<()> {
 
 pub(crate) fn reversible_pair(state: &Db) -> bool {
     supported(state).is_some()
+}
+
+// These pairs have a complete modeled removal order. Never infer which
+// listener wins from file order, the rollback, or an omitted VLAN mode.
+pub(super) fn hazard(state: &Db) -> Option<&'static str> {
+    let (a, b, tags) = graph(state)?;
+    if a.line == b.line {
+        return None;
+    }
+    let (a, b) = if a.line < b.line { (a, b) } else { (b, a) };
+    let (ip_a, port_a) = backend(state, a)?;
+    let (ip_b, port_b) = backend(state, b)?;
+    let (host_b, port) = endpoint(val(b, "destination")?)?;
+    let vip = host(host_b.strip_prefix("/Common/")?)?;
+    if port != 443
+        || port_a != 8443
+        || port_b != port_a
+        || ip_a == ip_b
+        || [ip_a, ip_b].contains(&vip)
+    {
+        return None;
+    }
+    use Filter::*;
+    if let Some(mask) = val(a, "mask") {
+        if tags != 0 {
+            return None;
+        }
+        let mut plain = a.clone();
+        plain.fields.remove("mask");
+        if listener(state, &plain, false)? != (None, 0, All) {
+            return None;
+        }
+        let (dest, service) = val(a, "destination")?
+            .strip_prefix("/Common/")?
+            .split_once(':')?;
+        let b_filter = listener(state, b, false)?;
+        let valid = match mask {
+            "0.0.0.0" => {
+                dest == "0.0.0.0" && matches!(service, "443" | "0") && b_filter == (None, 0, All)
+            }
+            "255.255.255.0" => {
+                let network = dest.parse::<Ipv4Addr>().ok()?;
+                u32::from(network) == (u32::from(vip) & 0xffffff00)
+                    && service == "443"
+                    && matches!(b_filter, (None, 0, All) | (Some(_), 25, All))
+            }
+            _ => false,
+        };
+        return valid.then_some("LISTENER_MASK");
+    }
+    if val(a, "destination")? != val(b, "destination")? {
+        return None;
+    }
+    let left = listener(state, a, true)?;
+    if tags == 0 {
+        if left != (None, 0, All) {
+            return None;
+        }
+        return (b.fields.len() == 2
+            || b.fields.len() == 3 && val(b, "ip-protocol") == Some("any"))
+        .then_some("LISTENER_OVERLAP");
+    }
+    let right = listener(state, b, false)?;
+    let measured = match (left, right) {
+        ((None, 0, Exclude(x)), (None, 0, Exclude(y))) => x != y,
+        ((Some(l), 24, Implicit(x)), (Some(r), 25, Include(y))) => l == r && x != y,
+        ((Some(l), 24, Implicit(x)), (Some(r), 25, Exclude(y))) => l == r && x == y,
+        _ => false,
+    };
+    measured.then_some("LISTENER_OVERLAP")
 }

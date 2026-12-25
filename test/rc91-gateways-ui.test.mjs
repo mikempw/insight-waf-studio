@@ -97,7 +97,7 @@ test('every refusal compares only with a separate paired acceptance in the same 
  t.diagnostic(JSON.stringify(counts));
 });
 
-test('implicit service access keeps the original hold even after removing the self IPs',async()=>{
+test('implicit self IP access blocks deployment even with a verified modeled inverse',async()=>{
  const ctx={TextEncoder,TextDecoder,atob,postMessage:r=>ctx.result=r};
  runInNewContext(readFileSync('public/offline-worker.js','utf8'),ctx);
  const inspect=async data=>{
@@ -110,14 +110,19 @@ test('implicit service access keeps the original hold even after removing the se
  for(const {text:change} of rows)for(const modules of profiles){
   const input={base:modeledBaseline(modules),modules,change,version:'17.5.1.6',build:'0.0.25'};
   const proof=await acceptedReview(input,inspect);
-  assert.equal(proof?.kind,'STRUCTURAL_ONLY');
-  assert.match(proof.message,/Self IP service access is implicit/);
-  assert.ok(proof.structuralMatch&&proof.blocked&&!proof.rollbackVerified&&!proof.deploymentEnabled);
-  assert.equal(proof.alternative,null);
-  assert.equal(await acceptedReview(input,async data=>{
-   const tx=await inspect(data);
-   if(data.mode===9)tx.rollback_gate.verified=true;
-   return tx;
-  }),null);
+  assert.equal(proof,null);
+  const args={mode:1,base:input.base,change,strict:true,target:input.version,network:''};
+  const tx=await inspect(args);
+  assert.equal(tx.status,'PASS');
+  assert.equal(tx.rollback_gate.verified,true);
+  assert.equal(tx.native_verified,false);
+  assert.equal(tx.change_report.decision,'BLOCK');
+  const hazard=tx.change_report.factors.find(f=>f.code==='SELF_SERVICE_SCOPE');
+  assert.equal(hazard.points,80);
+  assert.match(hazard.reason,/Self IP service access is implicit/);
+  const incomplete=tx.generated_rollback.script.split('\n').slice(1).join('\n');
+  const bad=await inspect({...args,mode:9,target:input.version+'\n'+incomplete});
+  assert.equal(bad.status,'FAIL');
+  assert.equal(bad.rollback_gate.verified,false);
  }
 });

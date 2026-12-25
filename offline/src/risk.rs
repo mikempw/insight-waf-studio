@@ -172,6 +172,21 @@ pub(super) fn inspect(r: &mut Value, base: &Db, state: &Db) {
     // Preserve operational holds even after every new object can be removed.
     if r["mode"] == "merge" && r["target_version"] == "17.5.1.6" && base.len() == 3 {
         let release = Some([17, 5, 1, 6]);
+        if let Some((code, reason)) = crate::gateway_recovery::risk(state) {
+            factor(&mut factors, code, 80, reason);
+        }
+        if let Some((code, reason)) = crate::listeners::hazard(state, release) {
+            factor(&mut factors, code, 80, reason);
+        }
+        if let Some(code) = crate::transport_recovery::risk(state, release) {
+            let reason = match code {
+                "FASTL4_CONFLICT" => "Confirm whether the listener needs FastL4 or application processing. Verify the effective transport and profile chain under traffic.",
+                "UDP_CLIENTSSL_REVIEW" => "Verify client TLS negotiation on the intended transport. A UDP listener with a Client SSL profile does not establish a working TLS endpoint.",
+                "UDP_SERVERSSL_REVIEW" => "Verify the backend transport and TLS handshake. Check whether this service requires a TCP listener before sending traffic.",
+                _ => "Confirm the application protocol and listener transport. Test request parsing and backend communication before relying on HTTP processing over UDP.",
+            };
+            factor(&mut factors, code, 80, reason);
+        }
         if let Some((code, reason)) = crate::asm_recovery::risk(state) {
             factor(&mut factors, code, 80, reason);
         }

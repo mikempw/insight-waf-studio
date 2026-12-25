@@ -41,6 +41,9 @@ fn setting(p: &Obj, http: bool, tls: bool) -> Option<Hold> {
 }
 
 pub(crate) fn risk(state: &Db, release: Option<[u32; 4]>) -> Option<Hold> {
+    if matches!(state.len(), 7 | 9) {
+        return stock_attachments(state, release);
+    }
     if state.len() != 8 || !modeled_lab(state) {
         return None;
     }
@@ -143,4 +146,120 @@ pub(crate) fn risk(state: &Db, release: Option<[u32; 4]>) -> Option<Hold> {
         }
     }
     setting(p, http, tls)
+}
+
+// A stock profile attached to a new listener is never mutated. Removing
+// that entire listener does not require knowing the stored multiplicity or
+// effective default. Keep both questions blocked in the traffic decision.
+fn stock_attachments(state: &Db, release: Option<[u32; 4]>) -> Option<Hold> {
+    let waf = state.len() == 9;
+    if !modeled_lab(state) || (waf && !state.contains_key("sys provision asm")) {
+        return None;
+    }
+    let mut names = Set::new();
+    let mut listener = None;
+    for o in state.values().filter(|o| o.source == "candidate") {
+        if !asm_recovery::declaration(o, release)
+            || !names.insert(o.name.to_ascii_lowercase())
+            || o.fields.values().any(|f| f.source != "candidate")
+        {
+            return None;
+        }
+        match o.kind.as_str() {
+            "ltm node" | "ltm pool" => (),
+            "ltm virtual" if listener.is_none() => listener = Some(o),
+            "asm policy"
+                if waf
+                    && o.fields.len() == 5
+                    && o.fields.contains_key("active")
+                    && val(o, "blocking-mode")? == "enabled"
+                    && val(o, "policy-builder")? == "disabled"
+                    && asm_recovery::policy(o, release) =>
+            {
+                ()
+            }
+            "ltm policy" if waf => (),
+            _ => return None,
+        }
+    }
+    let v = listener?;
+    let [k, mode] = v.fields.get("source-address-translation")?.list()? else {
+        return None;
+    };
+    if v.fields.len() != 6 + usize::from(waf)
+        || [k.word, mode.word] != ["type", "automap"]
+        || val(v, "ip-protocol")? != "tcp"
+    {
+        return None;
+    }
+    // Require distinct IPv4 endpoints, one pool and two explicit node links.
+    crate::snat_recovery::endpoints(v, state)?;
+    let pool = state.get(&format!("ltm pool {}", val(v, "pool")?))?;
+    if pool.line >= v.line
+        || state
+            .values()
+            .any(|o| o.kind == "ltm node" && o.line >= pool.line)
+        || !pool
+            .fields
+            .get("members")?
+            .list()?
+            .chunks_exact(2)
+            .all(|pair| pair[0].word.ends_with(":8080"))
+    {
+        return None;
+    }
+    let (_, port) = val(v, "destination")?.rsplit_once(':')?;
+    let [tcp, t, http, h, rest @ ..] = v.fields.get("profiles")?.list()? else {
+        return None;
+    };
+    if [tcp.word, http.word] != ["/Common/tcp", "/Common/http"]
+        || !t.group.as_deref()?.is_empty()
+        || !h.group.as_deref()?.is_empty()
+    {
+        return None;
+    }
+    match (port, rest) {
+        ("80", []) if !waf => (),
+        ("443", [ssl, opts, tail @ ..])
+            if ssl.word == "/Common/clientssl"
+                && matches!(opts.group.as_deref(), Some([key,side]) if key.word=="context" && side.word=="clientside") =>
+        {
+            if waf {
+                let [security, empty] = tail else { return None };
+                let [name, options] = v.fields.get("policies")?.list()? else {
+                    return None;
+                };
+                let binding = state.get(&format!("ltm policy {}", name.word))?;
+                if security.word != "/Common/websecurity"
+                    || !empty.group.as_deref()?.is_empty()
+                    || !options.group.as_deref()?.is_empty()
+                    || binding.line >= v.line
+                    || binding.fields.get("rules")?.list()?.len() != 2
+                    || !asm_recovery::routed_binding(binding, state, release)
+                    || !state
+                        .values()
+                        .any(|o| o.kind == "asm policy" && o.line < binding.line)
+                {
+                    return None;
+                }
+            } else if !tail.is_empty() {
+                return None;
+            }
+        }
+        _ => return None,
+    }
+    let entries = v.fields.get("persist")?.list()?;
+    if checks::duplicate_cookie(v, entries) {
+        return Some(("PERSIST_DUPLICATE_COOKIE","Keep one cookie attachment. Removing the new listener restores the model, but the stored multiplicity and effective persistence need verification."));
+    }
+    let [cookie, a, source, b] = entries else {
+        return None;
+    };
+    if [cookie.word, source.word] == ["/Common/cookie", "/Common/source_addr"]
+        && a.group.as_deref()?.is_empty()
+        && b.group.as_deref()?.is_empty()
+    {
+        return Some(("PERSIST_DEFAULT","Select one explicit default persistence profile and check affinity with traffic. The inverse removes the whole listener without predicting a default."));
+    }
+    None
 }
