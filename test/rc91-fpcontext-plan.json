@@ -1,0 +1,249 @@
+{
+  "worker": "56a15ae33a9a89f64b4dd062e47178d9c1b09e7e381435e604d0e728186c78a0",
+  "baseline": "bf804123fb98c644800f904fc8fd40f9c136a96704d60bad57832e0aeee8ac2f",
+  "rows": [
+    {
+      "id": "bridge-all-all",
+      "proposal": "0096d4123867527dcebc0fb93aae7b6880744bec58057771314e7f648d5cda28",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE"
+    },
+    {
+      "id": "bridge-all-empty",
+      "proposal": "f42716aec0ab11abc895acd0f7e5cf3da546b592f6664ce0390e57f5f321013c",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE"
+    },
+    {
+      "id": "bridge-all-bare",
+      "proposal": "fc39ffd94e07e52aa523c625dab07f973df25d9aa0313de001cc748b8601070d",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE"
+    },
+    {
+      "id": "bridge-empty-all",
+      "proposal": "b76357a695bda84bea3563b69924bebcdf22bdd82a90485672687eb40c81fa53",
+      "status": "REVIEW",
+      "findings": [
+        "TLS_TRANSPORT_CONTEXT",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "UNKNOWN"
+    },
+    {
+      "id": "bridge-empty-empty",
+      "proposal": "92c96b8f5d7b036693367ff671bcf7b4bf8178a30b697b73ac2c9905b0e96a52",
+      "status": "REVIEW",
+      "findings": [
+        "TLS_TRANSPORT_CONTEXT",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "UNKNOWN"
+    },
+    {
+      "id": "bridge-empty-bare",
+      "proposal": "9bf918acd7818657ddde6a4cbdaf86cf724dd8ec62b626d34740ffeb77f8ef07",
+      "status": "REVIEW",
+      "findings": [
+        "TLS_TRANSPORT_CONTEXT",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "UNKNOWN"
+    },
+    {
+      "id": "bridge-bare-all",
+      "proposal": "3b2dbbba07b8d02f4e8d128d8b0d511ab1ff94893f34e9fa0ece088a4fd7e832",
+      "status": "REVIEW",
+      "findings": [
+        "TLS_TRANSPORT_CONTEXT",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "UNKNOWN"
+    },
+    {
+      "id": "bridge-bare-empty",
+      "proposal": "805e1a7ffb1d8a191c5e9379a4d42cf60988a636f2a8148ff0b4223e9e2164a6",
+      "status": "REVIEW",
+      "findings": [
+        "TLS_TRANSPORT_CONTEXT",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "UNKNOWN"
+    },
+    {
+      "id": "bridge-bare-bare",
+      "proposal": "cc8ee7ac13b386ed5cabaef3ba343348e0941698d3e0c4bfd1b3ed93640ad830",
+      "status": "REVIEW",
+      "findings": [
+        "TLS_TRANSPORT_CONTEXT",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "UNKNOWN"
+    },
+    {
+      "id": "cookie-all-all",
+      "proposal": "0041389a6607a7242be1968e2e9b87b911e07821d7781ea1b8eee689ce5021e0",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE"
+    },
+    {
+      "id": "cookie-all-empty",
+      "proposal": "3099b6a689e11ce317728f59b4d52936cd4622f592e74e19744ce8a1ad3540f5",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE"
+    },
+    {
+      "id": "cookie-all-bare",
+      "proposal": "5536ad8d67b6efd25b1118088c9c5b094748ba45f6f7a52efd25f80daedcf606",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE"
+    },
+    {
+      "id": "cookie-empty-all",
+      "proposal": "61c9779eea338e7b45c009af28002a93b7609813087d5e0d7dc84e3e2e896a68",
+      "status": "REVIEW",
+      "findings": [
+        "TLS_TRANSPORT_CONTEXT",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "UNKNOWN"
+    },
+    {
+      "id": "cookie-empty-empty",
+      "proposal": "1a0315d012558b9a297fe1934bae4dc7ae9cee68966e67511ea0b4a5820497a7",
+      "status": "REVIEW",
+      "findings": [
+        "TLS_TRANSPORT_CONTEXT",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "UNKNOWN"
+    },
+    {
+      "id": "cookie-empty-bare",
+      "proposal": "2f89273503af0150d5f40a4bcb096f4b1f6dd57c146c25707fda16828bf161d5",
+      "status": "REVIEW",
+      "findings": [
+        "TLS_TRANSPORT_CONTEXT",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "UNKNOWN"
+    },
+    {
+      "id": "cookie-bare-all",
+      "proposal": "25c49cc70fadc9fafad0da5509c48fcc7a3e1066255320c6ea41b28721860463",
+      "status": "REVIEW",
+      "findings": [
+        "TLS_TRANSPORT_CONTEXT",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "UNKNOWN"
+    },
+    {
+      "id": "cookie-bare-empty",
+      "proposal": "890282b6388d92a84511aaeab764a9bfcbb8e2daf37a75b4c0e082de1b7febc0",
+      "status": "REVIEW",
+      "findings": [
+        "TLS_TRANSPORT_CONTEXT",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "UNKNOWN"
+    },
+    {
+      "id": "cookie-bare-bare",
+      "proposal": "f85226c6f045ff14d92b733c6a91d9d49a736ca331686060a68e71a4edc222ad",
+      "status": "REVIEW",
+      "findings": [
+        "TLS_TRANSPORT_CONTEXT",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "UNKNOWN"
+    },
+    {
+      "id": "plain-all-all",
+      "proposal": "1ca2daf606ff904efe08ad6400f35f3b0df674d81a5f1fb57e5dfedfd39430d7",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE"
+    },
+    {
+      "id": "plain-all-empty",
+      "proposal": "a5f2974d9dc91ead3db85c3664573c878108816daf5e092afd11601a62e62174",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE"
+    },
+    {
+      "id": "plain-all-bare",
+      "proposal": "22543c6969e2a7b755a173e09fa021350f316cf32071ef8e775bdfff2a0e6aaa",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE"
+    },
+    {
+      "id": "plain-empty-all",
+      "proposal": "756d13a26ea03066e588692a86700bbd6969f805a176345294eff70768647741",
+      "status": "REVIEW",
+      "findings": [
+        "TLS_TRANSPORT_CONTEXT",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "UNKNOWN"
+    },
+    {
+      "id": "plain-empty-empty",
+      "proposal": "5cda743c12fab220f4b2a23a2ab879b324cd7d48a8327aff2eb495eeedd59508",
+      "status": "REVIEW",
+      "findings": [
+        "TLS_TRANSPORT_CONTEXT",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "UNKNOWN"
+    },
+    {
+      "id": "plain-empty-bare",
+      "proposal": "a388902ce682dd880e54b1cfd568e535bf1678f672c48445b9fb2f340fab481d",
+      "status": "REVIEW",
+      "findings": [
+        "TLS_TRANSPORT_CONTEXT",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "UNKNOWN"
+    },
+    {
+      "id": "plain-bare-all",
+      "proposal": "f233b389d98329f42b105b9bbff348277bce409fe37c550dbd99c8bfa645ff91",
+      "status": "REVIEW",
+      "findings": [
+        "TLS_TRANSPORT_CONTEXT",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "UNKNOWN"
+    },
+    {
+      "id": "plain-bare-empty",
+      "proposal": "f2b5a512c56317ef02384482a830e2efa7a58feddbe1589c8184f31f7f21572a",
+      "status": "REVIEW",
+      "findings": [
+        "TLS_TRANSPORT_CONTEXT",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "UNKNOWN"
+    },
+    {
+      "id": "plain-bare-bare",
+      "proposal": "0df41ce56612000791c80596846aa6c71bef70c304bccf878a156a9d7e146c69",
+      "status": "REVIEW",
+      "findings": [
+        "TLS_TRANSPORT_CONTEXT",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "UNKNOWN"
+    }
+  ]
+}

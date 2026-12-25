@@ -1,0 +1,251 @@
+{
+  "worker": "56a15ae33a9a89f64b4dd062e47178d9c1b09e7e381435e604d0e728186c78a0",
+  "baseline": "bf804123fb98c644800f904fc8fd40f9c136a96704d60bad57832e0aeee8ac2f",
+  "rows": [
+    {
+      "id": "start",
+      "proposal": "0096d4123867527dcebc0fb93aae7b6880744bec58057771314e7f648d5cda28",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE"
+    },
+    {
+      "id": "same",
+      "proposal": "c184cf26b5b8b472ab3ef11139a5e13cc3fc010b05cdd57f149ab1ff0a161337",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE"
+    },
+    {
+      "id": "pool",
+      "proposal": "951c60f08dd57d7bd7c01ae028dc024ab3a7dbcac62308258efba7e4066d2464",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE"
+    },
+    {
+      "id": "empty-replace",
+      "proposal": "6354e32c7179a6de6d28c784417e0612abf6826e65b1caefdd80745a5afb2c5d",
+      "status": "REVIEW",
+      "findings": [
+        "TLS_TRANSPORT_CONTEXT",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "UNKNOWN"
+    },
+    {
+      "id": "empty-restore",
+      "proposal": "c776258575cdb88727c19cf5fddd411b63cdba0bb86d2d7a53d92f8c9457dec3",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE"
+    },
+    {
+      "id": "explicit-replace",
+      "proposal": "2035289899a22cb25d69143286326b980a2cb557e49ecc3994419e7be0383339",
+      "status": "REVIEW",
+      "findings": [
+        "TLS_TRANSPORT_CONTEXT",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "UNKNOWN"
+    },
+    {
+      "id": "explicit-restore",
+      "proposal": "3d9b84be25320e12db5c87197a7c8a8f9153ad6c888b6a8cfec948618f435994",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "UNKNOWN"
+    },
+    {
+      "id": "braced-replace",
+      "proposal": "e5649f7492476ef79ee2ec518302e64abb8b11373d4e8af097b5760f0b036c5b",
+      "status": "REVIEW",
+      "findings": [
+        "TLS_TRANSPORT_CONTEXT",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "UNKNOWN"
+    },
+    {
+      "id": "braced-restore",
+      "proposal": "2c475cc17b7b9346f240bb902a31d042d778f086b3110cbb6cef9dd1aaf55ee2",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "UNKNOWN"
+    },
+    {
+      "id": "all-bad",
+      "proposal": "ed5dcf78c68b6c550042bc59a79116bced10d253b116cebf9f406d3dc141a2b2",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE"
+    },
+    {
+      "id": "all-bad-pool",
+      "proposal": "7553e612711595ee5d523453e2c6654bb4e3104c180c0b02c1350ce5c5e127f1",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "UNKNOWN"
+    },
+    {
+      "id": "all-reset",
+      "proposal": "1cc2cf9da50c7d70068ac4b09141f60dc26649751bd4613990210177d099e93f",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "UNKNOWN"
+    },
+    {
+      "id": "all-repair",
+      "proposal": "0b8e712a6f42ae48f4a33c0e910fb10c43e32278318d24889724be0ace3e6e7d",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "UNKNOWN"
+    },
+    {
+      "id": "all-teardown",
+      "proposal": "c56fbf07f64998b90a0ddbfc9dcc040bd9567a4a6939ecced53b595e648d1fa9",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "UNKNOWN",
+      "inverse": {
+        "verified": true,
+        "status": "PASS"
+      }
+    },
+    {
+      "id": "empty-bad",
+      "proposal": "d103fec25bde0d37b0954ce9dbd16aa1b540b5b49e947304f0909664ad1823f9",
+      "status": "REVIEW",
+      "findings": [
+        "TLS_TRANSPORT_CONTEXT",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "UNKNOWN"
+    },
+    {
+      "id": "empty-bad-pool",
+      "proposal": "af77ca8107529fd17d315ac04f7f37b190550fd3fd8608ba9a350ae4ef08a34b",
+      "status": "REVIEW",
+      "findings": [
+        "TLS_TRANSPORT_CONTEXT",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "UNKNOWN"
+    },
+    {
+      "id": "empty-reset",
+      "proposal": "649f2089d9ae9ff2181d91dce7954e0bea62539f0eba8cd8f6f484ff21dbc06a",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "UNKNOWN"
+    },
+    {
+      "id": "empty-repair",
+      "proposal": "1e3cc77a9c0f1dd4b48d661b0c22ebbc18295d617cc6838c8bd93a9cb6398cbc",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "UNKNOWN"
+    },
+    {
+      "id": "empty-teardown",
+      "proposal": "62e2f21d2a5e591d81fc1c0657313deb7f1d7d3cdd7d2a9a9245f5ffcba5597c",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "UNKNOWN",
+      "inverse": {
+        "verified": false,
+        "status": "REVIEW"
+      }
+    },
+    {
+      "id": "bare-bad",
+      "proposal": "63a448a0f23d90162336d2decff179c81a78ee64cacc546c55ecb579ad285cb0",
+      "status": "REVIEW",
+      "findings": [
+        "TLS_TRANSPORT_CONTEXT",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "UNKNOWN"
+    },
+    {
+      "id": "bare-bad-pool",
+      "proposal": "bc79a669e57fcdbe9ca0d2b58dca07775d0e5a915aab934b1cdc68c8dda4751a",
+      "status": "REVIEW",
+      "findings": [
+        "TLS_TRANSPORT_CONTEXT",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "UNKNOWN"
+    },
+    {
+      "id": "bare-reset",
+      "proposal": "fa919cee7c5e6c89cfe2644379370464c8f1b78b700574f4d6e2a4292a45ebda",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "UNKNOWN"
+    },
+    {
+      "id": "bare-repair",
+      "proposal": "13a4d9fbebeac4e0a12b5c93b7dc123b0ee4c1ef8945bef820c17daf2a8a8522",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "UNKNOWN"
+    },
+    {
+      "id": "bare-teardown",
+      "proposal": "ba4a9f80b93c18c6dd7b42362c8d81357bee16ea9851a3c9b240b1970b904c5a",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "UNKNOWN",
+      "inverse": {
+        "verified": false,
+        "status": "REVIEW"
+      }
+    },
+    {
+      "id": "preserve-bare",
+      "proposal": "f46a2fad4ee072fc3314c28b1409c65dd499be083da1388b98b9e2609f9969f1",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "UNKNOWN"
+    },
+    {
+      "id": "empty-corrected",
+      "proposal": "390de59f37c2ecea19d96c97e5a7f3b926c11c7f8cf68101edd437e8ceaba446",
+      "status": "REVIEW",
+      "findings": [
+        "TLS_TRANSPORT_CONTEXT",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "UNKNOWN"
+    },
+    {
+      "id": "all-corrected-pool",
+      "proposal": "83c8494784f77362e920814de91cd13f55c4e8a81bb84f0d20f3884dc2817b00",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE"
+    },
+    {
+      "id": "empty-corrected-pool",
+      "proposal": "d252599fe48e9bd92d5ada5658f614a025719dc1b5b90a09605b6822a3525fa0",
+      "status": "REVIEW",
+      "findings": [
+        "TLS_TRANSPORT_CONTEXT",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "UNKNOWN"
+    },
+    {
+      "id": "bare-corrected-pool",
+      "proposal": "14f90874604a053b6a3dea8ee179557f7ad7fcd6abfcafd50e60518f41cd2338",
+      "status": "REVIEW",
+      "findings": [
+        "TLS_TRANSPORT_CONTEXT",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "UNKNOWN"
+    }
+  ]
+}

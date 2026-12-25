@@ -29,7 +29,7 @@ const risks=new Set(['POOL_PRIORITY_CAPACITY','MONITOR_ZERO','MONITOR_TIMING','R
  'UDP_CLIENTSSL_REVIEW','UDP_SERVERSSL_REVIEW']);
 const protocolFailures=new Map([
  ['ltm virtual',new Set(['UDP_TCP_PROFILE','TCP_UDP_PROFILE','UDP_HTTP_PROFILE',
-  'TCP_CONTEXT_INCOMPLETE','HTTP_CONTEXT_INCOMPLETE','SSL_CONTEXT','HTTP2_TLS_COMPATIBILITY',
+  'TCP_CONTEXT_INCOMPLETE','HTTP_CONTEXT_INCOMPLETE','SSL_CONTEXT','HTTP2_TLS_COMPATIBILITY','TLS_TRANSPORT_CONTEXT',
   'HTTP2_SERVER_ONLY','HTTP2_HTTP_REQUIRED','HTTP2_CLIENT_SSL','ONECONNECT_CONTEXT','FASTL4_CONFLICT','FASTL4_SPLIT_CONTEXT'])],
  ['ltm pool',new Set(['POOL_MEMBER_DUPLICATE','ADDRESS_CONFLICT'])]
 ]);
@@ -663,6 +663,199 @@ async function gatewayBatch(tx,batch,text,inspectPrefix){
  return 'ACCEPTANCE_POSSIBLE';
 }
 
+// Only the isolated service and its final listener are covered here. Compare
+// the complete profile list and the exact findings for that listener. A
+// configuration forecast cannot establish traffic handling or undo safety.
+function serviceProfiles(batch){
+ if(![3,4].includes(batch.length)||batch.some(c=>c.action!=='create')||
+    batch[0].kind!=='ltm node'||batch[1].kind!=='ltm pool'||batch.at(-1).kind!=='ltm virtual'||
+    (batch.length===4&&batch[2].kind!=='ltm profile client-ssl'))return null;
+ const [node,pool]=batch,listener=batch.at(-1),client=batch.length===4?batch[2]:null;
+ const name=step=>step.object.slice(step.kind.length+1);
+ const address=/^address ((?:[0-9]{1,3}\.){3}[0-9]{1,3})$/.exec(node.fields)?.[1];
+ const service=/^destination \/Common\/((?:[0-9]{1,3}\.){3}[0-9]{1,3}):443 ip-protocol (tcp|udp) pool (\/Common\/[\w.-]+) profiles add \{ (.+?) \}( persist replace-all-with \{ \/Common\/cookie \{ default yes \} \})? source-address-translation \{ type automap \}$/.exec(listener.fields);
+ const labIp=ip=>/^(?:192\.0\.2|198\.51\.100|203\.0\.113)\.(?:[1-9][0-9]?|1[0-9]{2}|2[0-4][0-9]|25[0-4])$/.test(ip);
+ if(!service||!labIp(address)||!labIp(service[1])||address===service[1]||
+    pool.fields!=='members add { '+name(node)+':443 }'||service[3]!==name(pool)||
+    client&&client.fields!=='defaults-from /Common/clientssl renegotiation disabled')return null;
+ const [,,protocol,,profiles,cookie]=service;
+ const fast='/Common/fastL4 { }',udp='/Common/udp { }',http=' /Common/http { context all }',
+       reuse=' /Common/oneconnect { context all }',router=' /Common/httprouter { context all }',
+       server=' /Common/serverssl { context serverside }',stock=' /Common/clientssl { context clientside }',
+       dedicated=client?' '+name(client)+' { context clientside }':'';
+ return {listener,client,protocol,profiles,cookie,fast,udp,http,reuse,router,server,stock,dedicated};
+}
+
+function transportService(tx,batch){
+ const spec=serviceProfiles(batch);
+ if(!spec)return null;
+ const {listener,client,protocol,profiles,cookie,fast,udp,http,reuse,router,server,stock,dedicated}=spec;
+ const validate=(verdict,...codes)=>{
+  const level=verdict==='REJECTION_RISK'?'FAIL':'REVIEW';
+  const n=batch.length,r=tx.change_report,g=tx.rollback_gate,c=tx.coverage,gap=c.gaps[0];
+  if(tx.status!==level||tx.forward_status!==level||r.decision!=='BLOCK'||r.net_changes!==n||
+     r.finding_codes.ROLLBACK_REQUIRED!==1||Object.keys(r.finding_codes).length!==codes.length+1||
+     tx.changes.length!==n||batch.some((step,i)=>!tx.changes.some(c=>c.object===step.object&&c.action===step.action&&c.line===i+1))||
+     g.verified!==false||g.status!=='BLOCKED'||g.required!==true||g.source!=='generated'||
+     r.rollback.gate.status!==g.status||r.rollback.gate.verified!==false||
+     r.rollback.gate.required!==true||r.rollback.gate.source!==g.source||r.sha256.rollback!==null||
+     c.gap_count!==1||c.in_scope!==n||c.clear!==n-1||gap.indexed_only!==false||
+     gap.removed!==false||gap.object!==listener.object||gap.kind!==listener.kind||
+     gap.line!==n||gap.source!=='candidate'||
+     gap.codes.length!==codes.length||!codes.every(code=>gap.codes.includes(code))||
+     tx.findings.length!==codes.length+1||tx.findings.some(f=>f.level!==level)||
+     !tx.findings.some(f=>f.source==='rollback'&&f.code==='ROLLBACK_REQUIRED'&&f.line===0)||
+     !codes.every(code=>r.finding_codes[code]===1&&tx.findings.some(f=>
+      f.code===code&&f.source==='candidate'&&f.line===n&&f.object===listener.object)))return 'UNKNOWN';
+  return verdict;
+ };
+ if(!client&&protocol==='tcp'&&profiles===fast+http)return validate('ACCEPTANCE_POSSIBLE','FASTL4_CONFLICT');
+ if(cookie)return null;
+ if(!client&&profiles===fast+reuse)return validate('REJECTION_RISK','FASTL4_HTTP_STACK');
+ if(protocol==='tcp'){
+  if(client&&[fast+dedicated+server,fast+reuse+dedicated+server].includes(profiles))return validate('REJECTION_RISK','FASTL4_TLS_BRIDGE');
+  return null;
+ }
+ if(!client&&profiles===udp+reuse)return validate('REJECTION_RISK','ONECONNECT_UDP');
+ if(!profiles.startsWith(udp+' '))return null;
+ let tail=profiles.slice(udp.length);
+ const upstream=tail.endsWith(server);
+ if(upstream)tail=tail.slice(0,-server.length);
+ const local=client?dedicated:stock,downstream=tail.endsWith(local);
+ if(!downstream&&(client||!upstream))return null;
+ if(downstream)tail=tail.slice(0,-local.length);
+ if(!['',http,reuse,http+reuse,http+router].includes(tail)||!client&&downstream&&tail!==reuse&&tail!=='')return null;
+ const codes=tail.startsWith(http)?['UDP_HTTP_REVIEW']:upstream?['UDP_SERVERSSL_REVIEW']:['UDP_CLIENTSSL_REVIEW'];
+ if(upstream&&downstream&&!client)codes.push('UDP_CLIENTSSL_REVIEW');
+ if(tail.endsWith(reuse))codes.push('HTTP_TRANSPORT_REVIEW');
+ if(tail.endsWith(router))codes.push('HTTP_ROUTER_SCOPE');
+ return validate('ACCEPTANCE_POSSIBLE',...codes);
+}
+
+// Check both raw prefixes locally before interpreting a replacement. No
+// subset of a transaction can prove a successful commit or a working undo.
+async function replacementForecast(tx,batch,text,inspectPrefix){
+ if(![5,6,8].includes(batch.length))return null;
+ const spec=serviceProfiles(batch.slice(0,4));
+ if(!spec||spec.protocol!=='tcp'||!spec.client||spec.cookie)return null;
+ const {http,fast,udp,server,dedicated,listener,profiles}=spec;
+ const tcp='/Common/tcp { }',h2=' /Common/http2 { context clientside }';
+ const standard=tcp+http+h2+dedicated+server;
+ const plain=tcp+http+dedicated+server;
+ const faults=new Map([
+  [standard.replace(dedicated,dedicated.replace('clientside','serverside')),'SSL_CONTEXT'],
+  [standard.replace(dedicated,''),'HTTP2_CLIENT_SSL'],
+  [standard.replace(http,''),'HTTP2_HTTP_REQUIRED'],
+  [standard.replace(tcp,udp),'TCP_UDP_PROFILE'],
+  [standard.replace(tcp,tcp+' '+fast),'FASTL4_CONFLICT']
+ ]);
+ const problem=body=>{
+  if(faults.has(body))return faults.get(body);
+  const left=tcp+http+h2+' ',right=' { context clientside }'+server;
+  if(body.startsWith(left)&&body.endsWith(right)){
+   const missing=body.slice(left.length,-right.length);
+   if(/^\/Common\/[A-Za-z][a-zA-Z0-9_]{0,60}$/.test(missing)&&missing.includes('_')&&
+      !batch.some(c=>c.object.endsWith(' '+missing)))return 'UNRESOLVED';
+  }
+  return null;
+ };
+ const changed=step=>step?.action==='modify'&&step.object===listener.object?
+  /^profiles replace-all-with \{ (.+) \}$/.exec(step.fields)?.[1]:null;
+ const cleanup=batch.length===8,reset=batch.length===6;
+ let fault=problem(profiles);
+ if(cleanup){
+  if(![3,1,0,2].every((target,i)=>batch[i+4].action==='delete'&&batch[i+4].object===batch[target].object)||
+     !fault&&profiles!==standard)return null;
+ }else if(reset){
+  const mid=changed(batch[4]);
+  if(profiles!==standard||!mid||changed(batch[5])!==standard)return null;
+  fault=problem(mid);
+  if(!fault&&mid!==plain)return null;
+ }else if(fault?changed(batch[4])!==standard:profiles!==standard||changed(batch[4])!==plain)return null;
+ const checks=reset?[[4,null],[5,fault]]:[[4,fault]];
+ return checkedReplacements(tx,batch,text,inspectPrefix,4,checks,cleanup);
+}
+
+// The braces on HTTP matter independently of the TCP context. A later
+// pool assignment does not replace any of the listener profiles.
+async function bridgeEdits(tx,batch,text,inspectPrefix){
+ if(![4,5,7].includes(batch.length))return null;
+ const spec=serviceProfiles(batch.slice(0,3));
+ if(!spec||spec.protocol!=='tcp'||spec.cookie)return null;
+ const {listener,profiles,stock,server}=spec;
+ const body=(tcp,http)=>'/Common/tcp'+tcp+' /Common/http'+http+stock+server;
+ const all=' { context all }',empty=' { }',good=body(all,all);
+ const safe=new Set([body(empty,empty),body('',all),body('',empty)]);
+ const bare=new Set([all,empty,''].map(tcp=>body(tcp,'')));
+ const replace=s=>s?.action==='modify'&&s.object===listener.object?
+  /^profiles replace-all-with \{ (.+) \}$/.exec(s.fields)?.[1]:null;
+ const fault='TLS_TRANSPORT_CONTEXT',changed=replace(batch[3]);
+ const initial=bare.has(profiles),invalid=bare.has(changed);
+ const last=batch.at(-1);
+ if(last.action==='modify'&&last.object===listener.object&&last.fields==='pool '+batch[1].object.slice(9)){
+  if(batch.length===5&&profiles===good&&[good,body(empty,all),body('',all)].includes(changed))
+   return checkedReplacements(tx,batch,text,inspectPrefix,3,[[3,null],[4,null]],false);
+  if(!(batch.length===4&&profiles===body(all,'')||batch.length===5&&profiles===good&&invalid))return null;
+  return profileFault(tx,listener,batch.length-1,fault)?'REJECTION_RISK':'UNKNOWN';
+ }
+ if(batch.length===4){
+  if(!initial||changed!==good)return null;
+  return checkedReplacements(tx,batch,text,inspectPrefix,3,[[3,fault]],false);
+ }
+ if(profiles!==good||!invalid&&!safe.has(changed))return null;
+ const cleanup=batch.length===7;
+ if(cleanup){
+  if(!invalid||![2,1,0].every((i,j)=>batch[j+4].action==='delete'&&batch[j+4].object===batch[i].object))return null;
+ }else if(replace(last)!==good)return null;
+ return checkedReplacements(tx,batch,text,inspectPrefix,3,[[3,null],[4,invalid?fault:null]],cleanup);
+}
+
+function profileFault(tx,listener,line,fault){
+ const codes=fault==='UNRESOLVED'?[fault,'HTTP2_CLIENT_SSL']:[fault];
+ return tx.status==='FAIL'&&tx.forward_status==='FAIL'&&
+   tx.change_report.decision==='BLOCK'&&unverifiedService(tx,true)&&
+   tx.findings.length===codes.length+1&&tx.findings.every(f=>f.level==='FAIL')&&
+   tx.findings.some(f=>f.code==='ROLLBACK_REQUIRED'&&f.source==='rollback')&&
+   codes.every(code=>tx.findings.some(f=>f.source==='candidate'&&
+     f.object===listener.object&&f.code===code&&f.line===line));
+}
+
+function unverifiedService(tx,changed){
+ return tx.change_report.sha256.rollback===null&&
+  [tx.rollback_gate,tx.change_report.rollback.gate].every(gate=>gate.verified===false&&
+   gate.required===changed&&gate.status===(changed?'BLOCKED':'NO_CHANGE')&&
+   gate.source===(changed?'generated':'none'));
+}
+
+async function checkedReplacements(tx,batch,text,inspectPrefix,created,checks,cleanup){
+ if(typeof inspectPrefix!=='function')return 'UNKNOWN';
+ const lines=text.split('\n'),listener=batch[created-1];
+ for(const [count,fault] of checks){
+  const prefix=lines.slice(0,count).join('\n').replace(/\r$/,'');
+  const before=await inspectPrefix(labBase,prefix);
+  if(!await boundBatch(before,labBase,prefix)||before.staged_count!==count||
+     before.coverage.indexed_only!==0||!before.steps.every((s,i)=>s.line===i+1&&s.step===i+1&&
+       s.status==='STAGED'&&s.object===batch[i].object&&s.action===batch[i].action))return 'UNKNOWN';
+  if(!fault){
+   if(before.status!=='PASS'||before.forward_status!=='PASS'||before.findings.length||
+      !before.rollback_gate.verified||before.change_report.sha256.rollback===null)return 'UNKNOWN';
+  }else{
+   const issueLine=fault==='TCP_UDP_PROFILE'?4:count;
+   if(!profileFault(before,listener,issueLine,fault))return 'UNKNOWN';
+  }
+ }
+ // This is a forecast for the complete submission only. A reset still
+ // creates the original objects. Only full cleanup leaves no service.
+ if(tx.status!=='PASS'||tx.forward_status!=='PASS'||tx.finding_count||tx.coverage.gap_count)return 'UNKNOWN';
+ if(cleanup){
+  if(tx.changes.length||tx.change_report.net_changes!==0||
+     tx.change_report.decision!=='NO_CHANGE'||!unverifiedService(tx,false))return 'UNKNOWN';
+  return checks.some(([,fault])=>fault)?'CLEANUP_ONLY':'ACCEPTANCE_POSSIBLE';
+ }
+ if(!tx.rollback_gate.verified||tx.change_report.sha256.rollback===null||tx.changes.length!==created)return 'UNKNOWN';
+ return 'ACCEPTANCE_POSSIBLE';
+}
+
 function httpProfileRisk(tx,batch){
  const last=batch.at(-1);
  if(batch.some(b=>b.action!=='create')||last?.kind!=='ltm virtual'||
@@ -746,20 +939,30 @@ async function profileBatch(tx,batch,text,inspectPrefix){
  return 'ACCEPTANCE_POSSIBLE';
 }
 
-export async function tmshForecast(tx,base,text,inspectPrefix){
- try{
+// Both prefix and complete reports must match the received bytes and strict
+// settings. A supplied undo cannot establish a generated recovery plan.
+async function boundBatch(tx,base,text){
   const r=tx.change_report,c=tx.coverage,batch=commands(text);
   if(typeof base!=='string'||!base.trim()||!batch||
     tx.mode!=='transaction'||tx.strict!==true||tx.native_verified!==false||tx.error||
     tx.target_version!=='17.5.1.6'||tx.cancelled!==false||tx.applied!==false||
     tx.steps.length!==batch.length||tx.network_objects!==0||
     r.schema!=='bigip-offline/change-review-v1'||r.target!==tx.target_version||
+    !['BLOCK','NO_CHANGE','REVIEW','READY_FOR_REVIEW'].includes(r.decision)||
     r.mode!==tx.mode||r.strict!==true||r.forward_status!==tx.forward_status||r.status!==tx.status||
     tx.finding_count!==tx.findings.length||r.finding_count!==tx.finding_count||
     c.scope!=='change_and_dependencies'||c.truncated!==false||
     c.gap_count!==c.gaps.length||c.gap_count!==r.coverage_gaps||
     r.sha256.network!==null||(r.sha256.rollback!==null&&!await boundRecovery(tx,base,text))||
-    r.sha256.proposal!==await sha(text)||r.sha256.baseline!==await sha(base))return 'UNKNOWN';
+    r.sha256.proposal!==await sha(text)||r.sha256.baseline!==await sha(base))return null;
+  return batch;
+}
+
+export async function tmshForecast(tx,base,text,inspectPrefix){
+ try{
+  const batch=await boundBatch(tx,base,text);
+  if(!batch)return 'UNKNOWN';
+  const r=tx.change_report,c=tx.coverage;
   const matches=(s,i)=>s.step===i+1&&s.line===i+1&&s.object===batch[i].object&&s.action===batch[i].action;
   if(batch.some(c=>c.kind.startsWith('security firewall ')||c.kind==='ltm virtual'&&/(?:^| )fw-(?:enforced|staged)-policy /.test(c.fields))){
    if(base!==labBase||!tmshDraft(text))return 'UNKNOWN';
@@ -809,12 +1012,18 @@ export async function tmshForecast(tx,base,text,inspectPrefix){
   }))return 'REJECTION_RISK';
   if(tx.staged_count!==batch.length||!tx.steps.every((s,i)=>s.status==='STAGED'&&matches(s,i)))return 'UNKNOWN';
   if(base===labBase&&tmshDraft(text)&&batch[2]?.kind?.endsWith('-ssl')){
+   const replacement=await replacementForecast(tx,batch,text,inspectPrefix);
+   if(replacement)return replacement;
    const result=await gatewayBatch(tx,batch,text,inspectPrefix);
    if(result)return result;
    const tls=await profileBatch(tx,batch,text,inspectPrefix);
    if(tls)return tls;
   }
   if(base===labBase&&tmshDraft(text)){
+   const bridge=await bridgeEdits(tx,batch,text,inspectPrefix);
+   if(bridge)return bridge;
+   const transport=transportService(tx,batch);
+   if(transport)return transport;
    const gateway=httpProfileRisk(tx,batch);
    if(gateway)return gateway;
   }

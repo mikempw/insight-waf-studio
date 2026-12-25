@@ -1,0 +1,234 @@
+//! TMSH can hide an invalid profile set by overwriting it or deleting the
+//! listener. Standalone rollback commands must work one step at a time.
+use super::*;
+
+// On both VEs the bare HTTP name on a stock TLS bridge failed. Empty
+// settings braces and explicit 'context all' worked for every TCP spelling.
+// Keep these findings local to the measured service and transaction grammar.
+fn stock_bridge(o: &Obj) -> bool {
+    let list = |name: &str| o.fields.get(name).and_then(Field::list);
+    if o.repeated
+        || o.fields.get("ip-protocol").and_then(Field::val) != Some("tcp")
+        || !o.fields.contains_key("destination")
+        || !o
+            .fields
+            .get("pool")
+            .and_then(Field::val)
+            .is_some_and(checks::absolute)
+        || o.fields.keys().any(|k| {
+            !matches!(
+                *k,
+                "destination"
+                    | "ip-protocol"
+                    | "pool"
+                    | "profiles"
+                    | "source-address-translation"
+                    | "persist"
+            )
+        })
+        || !matches!(list("source-address-translation"),Some([a,b]) if a.word=="type"&&b.word=="automap")
+    {
+        return false;
+    }
+    if o.fields.contains_key("persist")
+        && !matches!(list("persist"),Some([name,settings])
+        if name.word=="/Common/cookie"&&matches!(settings.group.as_deref(),Some([a,b])if a.word=="default"&&b.word=="yes"))
+    {
+        return false;
+    }
+    let Some(items) = list("profiles") else {
+        return false;
+    };
+    let mut seen = Set::new();
+    for (p, body) in checks::pairs(items) {
+        let context = match body {
+            Some([]) => "all",
+            Some([k, v]) if k.word == "context" => v.word,
+            _ => return false,
+        };
+        if !seen.insert(p.word)
+            || !matches!(
+                (p.word, context),
+                ("/Common/tcp" | "/Common/http", "all")
+                    | ("/Common/clientssl", "clientside")
+                    | ("/Common/serverssl", "serverside")
+            )
+        {
+            return false;
+        }
+    }
+    seen.len() == 4
+}
+
+pub(super) fn context(out: &mut checks::Results, key: &str, o: &Obj, bare: bool, new: bool) {
+    if o.kind != "ltm virtual" {
+        return;
+    }
+    let Some(field) = o.fields.get("profiles") else {
+        return;
+    };
+    let items = field.list().unwrap_or_default();
+    let attached = |name: &str| checks::pairs(items).any(|(p, _)| p.word == name);
+    if !attached("/Common/clientssl") || !attached("/Common/serverssl") {
+        return;
+    }
+    let known = stock_bridge(o)
+        && !out.evidence.get(key).is_some_and(|entry| {
+            entry.causes.contains("HTTP_PROFILE_IDENTITY")
+                || entry.causes.contains("SSL_PROFILE_IDENTITY")
+        });
+    let implicit = checks::pairs(items)
+        .any(|(p, opts)| p.word == "/Common/tcp" && opts.is_none_or(|args| args.is_empty()));
+    let message = if bare {
+        "Give /Common/http an explicit settings block, such as /Common/http { context all }. The tested dual TLS listener rejected the bare HTTP name."
+    } else if !known && new && implicit {
+        "Check the implicit transport context on this dual TLS listener. Use explicit context all for TCP and HTTP and verify the remaining profiles."
+    } else {
+        return;
+    };
+    let failed = bare && known && new;
+    let before = out.issues.len();
+    out.issue(
+        key,
+        field.source,
+        field.line,
+        "TLS_TRANSPORT_CONTEXT",
+        message,
+        failed,
+    );
+    if failed {
+        if let Some(f) = out.issues.get_mut(before) {
+            f["f5_reference"] = json!({"message_id":"01070734","target":"17.5.1.6","build":"0.0.25",
+              "mode":"transaction","basis":"Observed on paired synthetic validate-only TMSH transactions."});
+        }
+    }
+}
+
+fn relevant(code: &str) -> bool {
+    if code.starts_with("SNI_") || code.starts_with("SSL_") {
+        return true;
+    }
+    matches!(
+        code,
+        "PROFILE_CONTEXT"
+            | "TLS_TRANSPORT_CONTEXT"
+            | "PROFILE_OPTIONS"
+            | "UDP_TCP_PROFILE"
+            | "TCP_UDP_PROFILE"
+            | "UDP_HTTP_PROFILE"
+            | "UDP_HTTP_REVIEW"
+            | "UDP_SERVERSSL_REVIEW"
+            | "UDP_CLIENTSSL_REVIEW"
+            | "TCP_PROFILE_OVERLAP"
+            | "TCP_CONTEXT_INCOMPLETE"
+            | "HTTP_CONTEXT_INCOMPLETE"
+            | "HTTP_PROFILE_IDENTITY"
+            | "HTTP_TRANSPORT_REVIEW"
+            | "ONECONNECT_CONTEXT"
+            | "ONECONNECT_UDP"
+            | "FASTL4_CONFLICT"
+            | "FASTL4_TLS_BRIDGE"
+            | "FASTL4_HTTP_STACK"
+            | "FASTL4_SPLIT_CONTEXT"
+            | "HTTP2_UDP"
+            | "HTTP2_CLIENT_SSL"
+            | "HTTP2_HTTP_REQUIRED"
+            | "HTTP2_SERVER_ONLY"
+            | "HTTP2_TLS_COMPATIBILITY"
+            | "HTTP_ROUTER_SCOPE"
+            | "HTTP_ROUTER_ONECONNECT"
+            | "HTTP_ROUTER_HTTP2"
+            | "HTTP_ROUTER_CONTEXT"
+    )
+}
+
+// Reuse the regular profile checks. Only copy profile inventory and the
+// affected listener. Never infer an absent pool, route or policy from this view.
+pub(super) fn check_step(
+    state: &Db,
+    key: &str,
+    listener: &Obj,
+    source: &'static str,
+    bare_http: bool,
+    cost: &mut usize,
+) -> Result<Option<Value>, &'static str> {
+    if listener.kind != "ltm virtual"
+        || !["profiles", "ip-protocol"]
+            .iter()
+            .any(|k| listener.fields.get(k).is_some_and(|f| f.source == source))
+    {
+        return Ok(None);
+    }
+    let Some(profiles) = listener.fields.get("profiles").and_then(Field::list) else {
+        return Ok(None);
+    };
+    // A custom profile can be the sole attachment. Missing and cyclic
+    // dependencies still need a hold when no built-in name occurs here.
+    if profiles.is_empty() {
+        return Ok(None);
+    }
+    let names: Set<_> = checks::pairs(profiles).map(|(p, _)| p.word).collect();
+    let mut roots = Set::new();
+    let mut scope = Db::from([(key.to_owned(), listener.clone())]);
+    for prefix in ["ltm profile ", "apm profile access "] {
+        for (name, profile) in state
+            .range(prefix.to_owned()..)
+            .take_while(|(k, _)| k.starts_with(prefix))
+        {
+            *cost += 1 + profile
+                .fields
+                .values()
+                .map(|f| 1 + size(&f.args))
+                .sum::<usize>();
+            if *cost > 800_000 {
+                return Err("Profile history exceeds the local safety limit.");
+            }
+            if names.contains(profile.name.as_str()) {
+                roots.insert(name.clone());
+            }
+            scope.insert(name.clone(), profile.clone());
+        }
+    }
+    let changed = Set::from([key.to_owned()]);
+    let removed = Set::new();
+    let release = Some([17, 5, 1, 6]);
+    let mut r = checks::check(&scope, &changed, &removed, false, release);
+    extended::check(
+        &mut r, &scope, &scope, &changed, &removed, false, release, 0,
+    );
+    context(&mut r, key, listener, bare_http, false);
+    let issue = r
+        .issues
+        .into_iter()
+        .filter(|f| {
+            f["object"] == key
+                && (f["code"].as_str().is_some_and(relevant)
+                    || f["code"] == "UNRESOLVED"
+                        && f["message"]
+                            .as_str()
+                            .is_some_and(|s| s.starts_with("Cannot resolve ltm profile ")))
+        })
+        .max_by_key(|f| f["level"] == "FAIL");
+    if issue.is_some() || roots.is_empty() {
+        return Ok(issue);
+    }
+    // Missing parents and unsupported inherited settings can be visible
+    // only during a strict dependency audit. Scope that audit to the named
+    // profiles, excluding unrelated users and their pools.
+    scope.remove(key);
+    let mut details = json!({"status":"PASS","findings":[]});
+    coverage::attach(
+        &mut details,
+        &Db::new(),
+        &scope,
+        &roots,
+        false,
+        release,
+        0,
+        true,
+    );
+    Ok((details["status"]!="PASS").then(||json!({
+        "level":"REVIEW","object":key,"code":"INTERMEDIATE_PROFILE",
+        "message":"An intermediate rollback profile or parent is unresolved or outside strict coverage. Restore a fully modeled profile set at each step."
+    })))
+}

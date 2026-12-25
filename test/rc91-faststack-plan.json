@@ -1,0 +1,1574 @@
+{
+  "worker": "56a15ae33a9a89f64b4dd062e47178d9c1b09e7e381435e604d0e728186c78a0",
+  "baseline": "bf804123fb98c644800f904fc8fd40f9c136a96704d60bad57832e0aeee8ac2f",
+  "rows": [
+    {
+      "id": "clear-fp-tcp-plain",
+      "proposal": "46b208b4d0df11849cd1d62a63b33353b7c6a154892fb58ee75fa70b6d6be228",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE"
+    },
+    {
+      "id": "clear-fp-tcp-http",
+      "proposal": "d8c8ddbc081ab1a129ebfa75435061e959f6d0fb8db715674cd1ac5c1690e4c6",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE"
+    },
+    {
+      "id": "clear-fp-tcp-reuse",
+      "proposal": "145d677831ac12276956e5609fc976bbfe278e4940138c327807952638f8655d",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE"
+    },
+    {
+      "id": "clear-fp-tcp-shared",
+      "proposal": "f9450da599e712c1e32bbd67c5b8273249a3a752d88265a1c1074c71d63217ad",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE"
+    },
+    {
+      "id": "clear-fp-tcp-htwo",
+      "proposal": "83fcab3e1fe9f21423b86f130f901cf25bc02a3d7c23744f7408506dc611e877",
+      "status": "FAIL",
+      "findings": [
+        "HTTP2_CLIENT_SSL",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "REJECTION_RISK"
+    },
+    {
+      "id": "clear-fp-tcp-router",
+      "proposal": "ec11ff33032d861adcc9f4e3a7703e92cab5ed881ea83f4c41c75a6ae1082864",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE"
+    },
+    {
+      "id": "clear-fp-udp-plain",
+      "proposal": "7ac13083cfc495f2314cee8231b7c7d8c1851e2cb4dd2433ce77d72a315522bc",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE"
+    },
+    {
+      "id": "clear-fp-udp-http",
+      "proposal": "1e0f29f52d3167868a4bcecaaccbbd947cb729e6cd80fc1970f35c1e204fb7f2",
+      "status": "FAIL",
+      "findings": [
+        "UDP_HTTP_PROFILE",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "REJECTION_RISK"
+    },
+    {
+      "id": "clear-fp-udp-reuse",
+      "proposal": "9e16cc5c44687d7ec3397a6b8e65be76693fc6985d2fd5d948b6b13c0cdf66ec",
+      "status": "FAIL",
+      "findings": [
+        "ONECONNECT_UDP",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "UNKNOWN"
+    },
+    {
+      "id": "clear-fp-udp-shared",
+      "proposal": "bfce8d3e76f98b8f625564bf5b1145f744b0fb7287a80e84404f69df33d3ec01",
+      "status": "FAIL",
+      "findings": [
+        "UDP_HTTP_PROFILE",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "REJECTION_RISK"
+    },
+    {
+      "id": "clear-fp-udp-htwo",
+      "proposal": "0154bdd1e8aa744bd48abcc7419cfb47deb9e700dea9589ede7cdd3bb53911c8",
+      "status": "FAIL",
+      "findings": [
+        "UDP_HTTP_PROFILE",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "REJECTION_RISK"
+    },
+    {
+      "id": "clear-fp-udp-router",
+      "proposal": "d730c662f4534b47d57714aca9da0f3d83288d32a1f12ab9ce41184446747255",
+      "status": "FAIL",
+      "findings": [
+        "UDP_HTTP_PROFILE",
+        "HTTP_ROUTER_SCOPE",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "REJECTION_RISK"
+    },
+    {
+      "id": "clear-fp-fasttcp-plain",
+      "proposal": "265018da8c9232354e41d15c617935f3e80ffa7cdd0a392e51e7e1a1783e20a4",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE"
+    },
+    {
+      "id": "clear-fp-fasttcp-http",
+      "proposal": "007630ffdbbb4c095326288976551a1375f443e43a303335d737b2e339d04c1c",
+      "status": "REVIEW",
+      "findings": [
+        "FASTL4_CONFLICT",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "UNKNOWN"
+    },
+    {
+      "id": "clear-fp-fasttcp-reuse",
+      "proposal": "31bbc942fffd43647c252b643e3a295a4050ea76cc09dbe0bddfe75056ee92c8",
+      "status": "FAIL",
+      "findings": [
+        "FASTL4_HTTP_STACK",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "UNKNOWN"
+    },
+    {
+      "id": "clear-fp-fasttcp-shared",
+      "proposal": "58ccabf052fd519991f0bdf5ddb8590980ea40ddd7c800ba84327d8c0047e2f9",
+      "status": "FAIL",
+      "findings": [
+        "FASTL4_CONFLICT",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "REJECTION_RISK"
+    },
+    {
+      "id": "clear-fp-fasttcp-htwo",
+      "proposal": "cd4b5b3fde5ba039db3d886a9d28b6246328eb7be2ddff62a75d56d162961b7d",
+      "status": "FAIL",
+      "findings": [
+        "FASTL4_CONFLICT",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "REJECTION_RISK"
+    },
+    {
+      "id": "clear-fp-fasttcp-router",
+      "proposal": "07256624de642604c9e2201d2ba750be4f0ae5edf7ff73883c6d07c2105064f3",
+      "status": "FAIL",
+      "findings": [
+        "FASTL4_CONFLICT",
+        "HTTP_ROUTER_SCOPE",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "REJECTION_RISK"
+    },
+    {
+      "id": "clear-fp-fastudp-plain",
+      "proposal": "4ecd521724d841c6679f7a56e9ed3964a6621b9ad8b2bf400e410ecab30d5a93",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE"
+    },
+    {
+      "id": "clear-fp-fastudp-http",
+      "proposal": "0989aa2a11e64421f1d759eb879e99c3348efb2694f8c10683e27615cf11a078",
+      "status": "FAIL",
+      "findings": [
+        "FASTL4_CONFLICT",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "REJECTION_RISK"
+    },
+    {
+      "id": "clear-fp-fastudp-reuse",
+      "proposal": "108eabcc05134dae2828a6300f3e8ad5051b6c1a38c8d728fa30f1b5730640a7",
+      "status": "FAIL",
+      "findings": [
+        "FASTL4_HTTP_STACK",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "UNKNOWN"
+    },
+    {
+      "id": "clear-fp-fastudp-shared",
+      "proposal": "6337cbe74565f5f17368d6346392c58bb6ac6ba616332fde1bee2ca4364c1a4f",
+      "status": "FAIL",
+      "findings": [
+        "FASTL4_CONFLICT",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "REJECTION_RISK"
+    },
+    {
+      "id": "clear-fp-fastudp-htwo",
+      "proposal": "19f97cd15574042bbbbe211f8b6bccadf41c41d01da2b856d499bceb9abbb486",
+      "status": "FAIL",
+      "findings": [
+        "FASTL4_CONFLICT",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "REJECTION_RISK"
+    },
+    {
+      "id": "clear-fp-fastudp-router",
+      "proposal": "8b7a0c48f406175f25b19504045fbb6cef1c2b8f61d4b3248daf1ebfbb40265d",
+      "status": "FAIL",
+      "findings": [
+        "FASTL4_CONFLICT",
+        "HTTP_ROUTER_SCOPE",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "REJECTION_RISK"
+    },
+    {
+      "id": "terminating-fp-tcp-plain",
+      "proposal": "bc872094d9ddfdce9cd36800021a58386410420d0e58ef8a989335387c9e4cde",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE"
+    },
+    {
+      "id": "terminating-fp-tcp-http",
+      "proposal": "591496e7d2a8026960411a754ef174484f21af2f30a860b3900dfe966fc6c268",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE"
+    },
+    {
+      "id": "terminating-fp-tcp-reuse",
+      "proposal": "bfbab7615cded1a31a97ac087294005d0f4bf0002faabc806785b5c009e8675a",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE"
+    },
+    {
+      "id": "terminating-fp-tcp-shared",
+      "proposal": "54da0b6e9fb94a80cc33b69001926dcb03019ad5dd151d1ad9f11d7b6c999e1f",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE"
+    },
+    {
+      "id": "terminating-fp-tcp-htwo",
+      "proposal": "e942896e81c237f19973fe796ef872f99c0dacee885810d76d01c7d72e07502d",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE"
+    },
+    {
+      "id": "terminating-fp-tcp-router",
+      "proposal": "527f7a166a37e7ea0e169c49c152c0e3af53a8ea58a763cdf63c48cf64671ece",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE"
+    },
+    {
+      "id": "terminating-fp-udp-plain",
+      "proposal": "1a4d5cdcdb87b2054932195df348c6c05c013babc747e9b0e8ec2c456b5704c5",
+      "status": "REVIEW",
+      "findings": [
+        "UDP_CLIENTSSL_REVIEW",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "ACCEPTANCE_POSSIBLE"
+    },
+    {
+      "id": "terminating-fp-udp-http",
+      "proposal": "e06440cfef01d48f6b44123d54dea2f51c4a8c5d152c153183a91565c96996fc",
+      "status": "REVIEW",
+      "findings": [
+        "UDP_HTTP_REVIEW",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "UNKNOWN"
+    },
+    {
+      "id": "terminating-fp-udp-reuse",
+      "proposal": "0a994b0845ea1a4ca6a45682ea2c1503f5d83a90c832a21bcfe1a5c2408eccfc",
+      "status": "REVIEW",
+      "findings": [
+        "UDP_CLIENTSSL_REVIEW",
+        "HTTP_TRANSPORT_REVIEW",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "UNKNOWN"
+    },
+    {
+      "id": "terminating-fp-udp-shared",
+      "proposal": "330b9f0bca3f6269b3a23d63e051a76ffa7f0591744b75e0b13b2a30e932be3d",
+      "status": "REVIEW",
+      "findings": [
+        "UDP_HTTP_REVIEW",
+        "HTTP_TRANSPORT_REVIEW",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "UNKNOWN"
+    },
+    {
+      "id": "terminating-fp-udp-htwo",
+      "proposal": "51ebb752c2d80df00ed3b22302c7198a0ae90edfac929a1838e96e02ce746c88",
+      "status": "FAIL",
+      "findings": [
+        "UDP_HTTP_PROFILE",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "REJECTION_RISK"
+    },
+    {
+      "id": "terminating-fp-udp-router",
+      "proposal": "16e2f617e4b77356c60140972a02a22f804e11a74d8609f5c8fd0b4afc0b728b",
+      "status": "REVIEW",
+      "findings": [
+        "UDP_HTTP_REVIEW",
+        "HTTP_ROUTER_SCOPE",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "UNKNOWN"
+    },
+    {
+      "id": "terminating-fp-fasttcp-plain",
+      "proposal": "ac40048a13aeb6f3582c0e88512d011c3591040b36a347a3d870fdca864a82e5",
+      "status": "FAIL",
+      "findings": [
+        "FASTL4_CONFLICT",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "REJECTION_RISK"
+    },
+    {
+      "id": "terminating-fp-fasttcp-http",
+      "proposal": "1ef9b9e3ba9dd4533b80666ca9fba5b830351b4e37147242cf7d09cdfe920a7b",
+      "status": "FAIL",
+      "findings": [
+        "FASTL4_CONFLICT",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "REJECTION_RISK"
+    },
+    {
+      "id": "terminating-fp-fasttcp-reuse",
+      "proposal": "ed8646c9d7f9b29e0104f6d471422ee1fff795c9a94d3b19115fff91e64aa239",
+      "status": "FAIL",
+      "findings": [
+        "FASTL4_CONFLICT",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "REJECTION_RISK"
+    },
+    {
+      "id": "terminating-fp-fasttcp-shared",
+      "proposal": "e39fdfea872463277599d70bb39d38b4382ca09ca92347008ff5d33e8ebe14c1",
+      "status": "FAIL",
+      "findings": [
+        "FASTL4_CONFLICT",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "REJECTION_RISK"
+    },
+    {
+      "id": "terminating-fp-fasttcp-htwo",
+      "proposal": "59f8e7595634582090745aafdc5fc0a2602801082c1f576eb44ccc07c48b1d0c",
+      "status": "FAIL",
+      "findings": [
+        "FASTL4_CONFLICT",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "REJECTION_RISK"
+    },
+    {
+      "id": "terminating-fp-fasttcp-router",
+      "proposal": "17934bd5770bc9c034080d22d94c32870b65cf8a34b4ddf9e2cc6b91e8b9bed7",
+      "status": "FAIL",
+      "findings": [
+        "FASTL4_CONFLICT",
+        "HTTP_ROUTER_SCOPE",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "REJECTION_RISK"
+    },
+    {
+      "id": "terminating-fp-fastudp-plain",
+      "proposal": "b53016281735714a37fd2d7d27dd76b4a7bda69aaac9950708f2f6f2e4da2153",
+      "status": "FAIL",
+      "findings": [
+        "FASTL4_CONFLICT",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "REJECTION_RISK"
+    },
+    {
+      "id": "terminating-fp-fastudp-http",
+      "proposal": "cd8eae6c4b35d39a865ecee70861bc90676fff69d25316682be8388732a119d7",
+      "status": "FAIL",
+      "findings": [
+        "FASTL4_CONFLICT",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "REJECTION_RISK"
+    },
+    {
+      "id": "terminating-fp-fastudp-reuse",
+      "proposal": "0bd766dff247018f40b4090a5dac6c9a7287c08b53b9f8920c035accf66dc916",
+      "status": "FAIL",
+      "findings": [
+        "FASTL4_CONFLICT",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "REJECTION_RISK"
+    },
+    {
+      "id": "terminating-fp-fastudp-shared",
+      "proposal": "38b19b447fb60245946c9971eed879ba757e48c8146eaa817561397296b104b6",
+      "status": "FAIL",
+      "findings": [
+        "FASTL4_CONFLICT",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "REJECTION_RISK"
+    },
+    {
+      "id": "terminating-fp-fastudp-htwo",
+      "proposal": "f7b746044a4ba02f31137601c9b836af9bf0863d7c7b13815234f0f8cc2e64ff",
+      "status": "FAIL",
+      "findings": [
+        "FASTL4_CONFLICT",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "REJECTION_RISK"
+    },
+    {
+      "id": "terminating-fp-fastudp-router",
+      "proposal": "e725581f785c07a32086175e7493b98c8d923442d6a03d3434f59be73bc88593",
+      "status": "FAIL",
+      "findings": [
+        "FASTL4_CONFLICT",
+        "HTTP_ROUTER_SCOPE",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "REJECTION_RISK"
+    },
+    {
+      "id": "bridge-fp-tcp-plain",
+      "proposal": "8bc6a68312ab6661ef3885b21de73502db21a227f54fe9863a9dd37ba3f2820e",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE"
+    },
+    {
+      "id": "bridge-fp-tcp-http",
+      "proposal": "f478bbbc07cf6492b022fb51027deceb5e18164a5f7f9bd482cb0dcb0e725450",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE"
+    },
+    {
+      "id": "bridge-fp-tcp-reuse",
+      "proposal": "228da3e0f3ea7513ba36c019c1100fb0e106ed9eea5e07cd59c10635fae6beda",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE"
+    },
+    {
+      "id": "bridge-fp-tcp-shared",
+      "proposal": "9bf52ac1ef3686cd0f0f879eba237a4d4f54e1ebe216b20339f87bdbc0b49217",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE"
+    },
+    {
+      "id": "bridge-fp-tcp-htwo",
+      "proposal": "d500b5b6b6114c392d744247dde32483cc6077591e7e8e4ca66228e4329702e1",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE"
+    },
+    {
+      "id": "bridge-fp-tcp-router",
+      "proposal": "640bd4f1cb0e543e75be2d97b573db063d064a486a008022b0aa0a10b24e085f",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE"
+    },
+    {
+      "id": "bridge-fp-udp-plain",
+      "proposal": "e542d305702939e241e612a8abeac4fc002a295f6050800dbf2bf1c36c83f31c",
+      "status": "REVIEW",
+      "findings": [
+        "UDP_SERVERSSL_REVIEW",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "ACCEPTANCE_POSSIBLE"
+    },
+    {
+      "id": "bridge-fp-udp-http",
+      "proposal": "2e50c1c4dc5e5873644dfc789936d7d057af49f6dca132134d622cbb724de88f",
+      "status": "REVIEW",
+      "findings": [
+        "UDP_HTTP_REVIEW",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "UNKNOWN"
+    },
+    {
+      "id": "bridge-fp-udp-reuse",
+      "proposal": "7aceba38aa01455b1348a193eac2be154ac8fe37c2ef8bd9c183759051a7304b",
+      "status": "REVIEW",
+      "findings": [
+        "UDP_SERVERSSL_REVIEW",
+        "HTTP_TRANSPORT_REVIEW",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "UNKNOWN"
+    },
+    {
+      "id": "bridge-fp-udp-shared",
+      "proposal": "a24d9620f56f001244eae17d56c8ddfe8939c80db4b9d3bcfb39ae81da6e6852",
+      "status": "REVIEW",
+      "findings": [
+        "UDP_HTTP_REVIEW",
+        "HTTP_TRANSPORT_REVIEW",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "UNKNOWN"
+    },
+    {
+      "id": "bridge-fp-udp-htwo",
+      "proposal": "45154e50dbeb48dbc77cac15c5af483cae32664a41f7e397cfa07be70ffdee57",
+      "status": "FAIL",
+      "findings": [
+        "UDP_HTTP_PROFILE",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "REJECTION_RISK"
+    },
+    {
+      "id": "bridge-fp-udp-router",
+      "proposal": "624fcd1c0266e4d1e20cba196d95bd7d9fd95e5bdfae4b179a51cd8e3357fa8f",
+      "status": "REVIEW",
+      "findings": [
+        "UDP_HTTP_REVIEW",
+        "HTTP_ROUTER_SCOPE",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "UNKNOWN"
+    },
+    {
+      "id": "bridge-fp-fasttcp-plain",
+      "proposal": "ddfea4e6e90b1b2eb9bc01d11cf20930411dc7da145931f3088decf0b5f616fc",
+      "status": "FAIL",
+      "findings": [
+        "FASTL4_TLS_BRIDGE",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "UNKNOWN"
+    },
+    {
+      "id": "bridge-fp-fasttcp-http",
+      "proposal": "c820cf2b3fc11395080481a7b18904373d1f722344b7abc264982e2c54643b24",
+      "status": "FAIL",
+      "findings": [
+        "FASTL4_CONFLICT",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "REJECTION_RISK"
+    },
+    {
+      "id": "bridge-fp-fasttcp-reuse",
+      "proposal": "59298cd2364ba21d639e2ab58bbf861751d754c5ab1bad6e06cb4fadc8a7f0fa",
+      "status": "FAIL",
+      "findings": [
+        "FASTL4_TLS_BRIDGE",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "UNKNOWN"
+    },
+    {
+      "id": "bridge-fp-fasttcp-shared",
+      "proposal": "6eecc38e33a3aa7986cd7c7d2bb46ddfb995b98f7ec2c2d46b0d907a811e7e35",
+      "status": "FAIL",
+      "findings": [
+        "FASTL4_CONFLICT",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "REJECTION_RISK"
+    },
+    {
+      "id": "bridge-fp-fasttcp-htwo",
+      "proposal": "b4b7f39f0bb8f80d6bcd889d5ce1a708be9eaaaac1660e647d7da3b8af71bc3c",
+      "status": "FAIL",
+      "findings": [
+        "FASTL4_CONFLICT",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "REJECTION_RISK"
+    },
+    {
+      "id": "bridge-fp-fasttcp-router",
+      "proposal": "a0c833ade50869995b4effb98b87aca32d2d33c987b481174fbff5419a5abe50",
+      "status": "FAIL",
+      "findings": [
+        "FASTL4_CONFLICT",
+        "HTTP_ROUTER_SCOPE",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "REJECTION_RISK"
+    },
+    {
+      "id": "bridge-fp-fastudp-plain",
+      "proposal": "d76f4a69dce77d8ddc674ca1a86a083cca816a03020f8b8eb8c4c687e49048e6",
+      "status": "FAIL",
+      "findings": [
+        "FASTL4_CONFLICT",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "REJECTION_RISK"
+    },
+    {
+      "id": "bridge-fp-fastudp-http",
+      "proposal": "f063f8ecfbd201d6d968199dcc8e666574a6b11d759039cd1de2b6687ab0988a",
+      "status": "FAIL",
+      "findings": [
+        "FASTL4_CONFLICT",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "REJECTION_RISK"
+    },
+    {
+      "id": "bridge-fp-fastudp-reuse",
+      "proposal": "ff01ec075fbd9db5ce7f255de9d6f744eee7c2a8e59b4e9ef71a057bc2de674d",
+      "status": "FAIL",
+      "findings": [
+        "FASTL4_CONFLICT",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "REJECTION_RISK"
+    },
+    {
+      "id": "bridge-fp-fastudp-shared",
+      "proposal": "29f7a3b75bf624d10fc042f313f4d90840ccc59239220b77c09d5d758fd7868b",
+      "status": "FAIL",
+      "findings": [
+        "FASTL4_CONFLICT",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "REJECTION_RISK"
+    },
+    {
+      "id": "bridge-fp-fastudp-htwo",
+      "proposal": "782904af15042b4ab81372a5e6cb6c844aa08e6bb540c070a8150f06552fb89f",
+      "status": "FAIL",
+      "findings": [
+        "FASTL4_CONFLICT",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "REJECTION_RISK"
+    },
+    {
+      "id": "bridge-fp-fastudp-router",
+      "proposal": "3d0fc38dcc4803062e567b95436a19d4bf359377bcf50431fa9bc830f32fe6b4",
+      "status": "FAIL",
+      "findings": [
+        "FASTL4_CONFLICT",
+        "HTTP_ROUTER_SCOPE",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "REJECTION_RISK"
+    },
+    {
+      "id": "origin-fp-tcp-plain",
+      "proposal": "7a923965a6f60852ecf1dcc7e887129e895116e88bbca9db61ba30985b2247ef",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE"
+    },
+    {
+      "id": "origin-fp-tcp-http",
+      "proposal": "d6a7fee6e2684edfb84128bdc54adc0d618cb2a03a83f07fd26dd6826559b79e",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE"
+    },
+    {
+      "id": "origin-fp-tcp-reuse",
+      "proposal": "5eb32b8514abec584a92fd982d3bb3cda6471e6e924ff8debae4db3744beddaf",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE"
+    },
+    {
+      "id": "origin-fp-tcp-shared",
+      "proposal": "44402177b8aa6f3b204037efcdca6975af6ac5383918935eb7474b42953ee29f",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE"
+    },
+    {
+      "id": "origin-fp-tcp-htwo",
+      "proposal": "480214584f09af9ea6dc5271fcd9e6b3e8c519ae58d872809369fe4c43a8fd9d",
+      "status": "FAIL",
+      "findings": [
+        "HTTP2_CLIENT_SSL",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "REJECTION_RISK"
+    },
+    {
+      "id": "origin-fp-tcp-router",
+      "proposal": "c3cd550b5301c84ddba82515776e48db4d3e070a46495282ee478e4a6d63af1d",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE"
+    },
+    {
+      "id": "origin-fp-udp-plain",
+      "proposal": "9f8e7eedcc55b6dce06328d32d5eec1abbfa9d807b125e750c1e5c99b19dfdf3",
+      "status": "REVIEW",
+      "findings": [
+        "UDP_SERVERSSL_REVIEW",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "ACCEPTANCE_POSSIBLE"
+    },
+    {
+      "id": "origin-fp-udp-http",
+      "proposal": "d12e497316bb2b11a6d7a1a3997011eb1b8e46a5916db260adec5d8850bc2725",
+      "status": "REVIEW",
+      "findings": [
+        "UDP_HTTP_REVIEW",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "UNKNOWN"
+    },
+    {
+      "id": "origin-fp-udp-reuse",
+      "proposal": "c9788cd3dabb5961ba4046820553f79d803681e56201ac1ab62be4054501b3aa",
+      "status": "REVIEW",
+      "findings": [
+        "UDP_SERVERSSL_REVIEW",
+        "HTTP_TRANSPORT_REVIEW",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "UNKNOWN"
+    },
+    {
+      "id": "origin-fp-udp-shared",
+      "proposal": "9ede4b4f5c650bcdfd31d905a99df7d533c48a3e7fc3326bb9c2abab0c358b5b",
+      "status": "REVIEW",
+      "findings": [
+        "UDP_HTTP_REVIEW",
+        "HTTP_TRANSPORT_REVIEW",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "UNKNOWN"
+    },
+    {
+      "id": "origin-fp-udp-htwo",
+      "proposal": "7ae03ad646f16e891423db3f7f3462a2740dd5317020bfc13bf0a0d64e1faccc",
+      "status": "FAIL",
+      "findings": [
+        "UDP_HTTP_PROFILE",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "REJECTION_RISK"
+    },
+    {
+      "id": "origin-fp-udp-router",
+      "proposal": "0075c6ac90924b0001c3725ff686b8241429547e4f59e2c55eca2784976dd492",
+      "status": "REVIEW",
+      "findings": [
+        "UDP_HTTP_REVIEW",
+        "HTTP_ROUTER_SCOPE",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "UNKNOWN"
+    },
+    {
+      "id": "origin-fp-fasttcp-plain",
+      "proposal": "47baf9f95c6c71fa3b7689812688adc1cc86be02c92d0e4eccb90748b62dbda7",
+      "status": "FAIL",
+      "findings": [
+        "FASTL4_CONFLICT",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "REJECTION_RISK"
+    },
+    {
+      "id": "origin-fp-fasttcp-http",
+      "proposal": "0386a76a159b3cf3292bd3aeb7c6f2c03a1efd9efb6805254fa305f92249749e",
+      "status": "FAIL",
+      "findings": [
+        "FASTL4_CONFLICT",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "REJECTION_RISK"
+    },
+    {
+      "id": "origin-fp-fasttcp-reuse",
+      "proposal": "58a0006ce3fbea337b487989783315ff3578eaab4d80f4755119927b698635fe",
+      "status": "FAIL",
+      "findings": [
+        "FASTL4_CONFLICT",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "REJECTION_RISK"
+    },
+    {
+      "id": "origin-fp-fasttcp-shared",
+      "proposal": "da0d50b1eef8d2d28f3c468496d882696c624b77521eca79d7f97da36c463d7f",
+      "status": "FAIL",
+      "findings": [
+        "FASTL4_CONFLICT",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "REJECTION_RISK"
+    },
+    {
+      "id": "origin-fp-fasttcp-htwo",
+      "proposal": "4c8e2bc340b320166f98784f5438470c4aa87ae67b92d63e1a1a18220c314d78",
+      "status": "FAIL",
+      "findings": [
+        "FASTL4_CONFLICT",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "REJECTION_RISK"
+    },
+    {
+      "id": "origin-fp-fasttcp-router",
+      "proposal": "b200c24b6fc73d8f733eb8dcff31563e6b1c07e016a68fbaa4960f567ed30b48",
+      "status": "FAIL",
+      "findings": [
+        "FASTL4_CONFLICT",
+        "HTTP_ROUTER_SCOPE",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "REJECTION_RISK"
+    },
+    {
+      "id": "origin-fp-fastudp-plain",
+      "proposal": "866a028e0be62313e84e47ec3f59d96e231d1a96d8ffb024e80841afb95f9d56",
+      "status": "FAIL",
+      "findings": [
+        "FASTL4_CONFLICT",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "REJECTION_RISK"
+    },
+    {
+      "id": "origin-fp-fastudp-http",
+      "proposal": "674b7d99e1b3d12951197dfe8c5b504b7feea4082afbe07ad28b6d9f556ae6a1",
+      "status": "FAIL",
+      "findings": [
+        "FASTL4_CONFLICT",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "REJECTION_RISK"
+    },
+    {
+      "id": "origin-fp-fastudp-reuse",
+      "proposal": "db05ae54b0fbdc2911d865641c06552e0d8ddcdcef38a5462c6d00f78e33c282",
+      "status": "FAIL",
+      "findings": [
+        "FASTL4_CONFLICT",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "REJECTION_RISK"
+    },
+    {
+      "id": "origin-fp-fastudp-shared",
+      "proposal": "33e6adbe36af76e1c9e91bcd920837cf92be68ba1ffce5843a8625d59abab13f",
+      "status": "FAIL",
+      "findings": [
+        "FASTL4_CONFLICT",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "REJECTION_RISK"
+    },
+    {
+      "id": "origin-fp-fastudp-htwo",
+      "proposal": "c8b4aec5b320753c22b127b9f47b4114bf99558a1f2256a1a3b21b3713e57ca2",
+      "status": "FAIL",
+      "findings": [
+        "FASTL4_CONFLICT",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "REJECTION_RISK"
+    },
+    {
+      "id": "origin-fp-fastudp-router",
+      "proposal": "9158ef00add7f5861f1f1afe635f543a05f2202cb761a09af28ed57e6903e4b8",
+      "status": "FAIL",
+      "findings": [
+        "FASTL4_CONFLICT",
+        "HTTP_ROUTER_SCOPE",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "REJECTION_RISK"
+    },
+    {
+      "id": "clear-standard",
+      "proposal": "1910f6c06b5524cd6a994579739ba75f682e8536fe2292269828e15f9e42e9f5",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE"
+    },
+    {
+      "id": "clear-cookie",
+      "proposal": "8870960c47b305950f428a56e48bac2bf34f22c565b4e84b89201e574787fa86",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE"
+    },
+    {
+      "id": "clear-htwocookie",
+      "proposal": "cf485e4e6d5a9caf2675673cccf8877e9c4e558a3c6b95438f59636c1cded748",
+      "status": "FAIL",
+      "findings": [
+        "HTTP2_CLIENT_SSL",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "REJECTION_RISK"
+    },
+    {
+      "id": "clear-overlap",
+      "proposal": "e6bfad72594ee2a9472d348f77824bff6a8c08d3ba4b865179d853f5493e10ff",
+      "status": "FAIL",
+      "findings": [
+        "FASTL4_CONFLICT",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "REJECTION_RISK"
+    },
+    {
+      "id": "clear-reverse",
+      "proposal": "97ca566bce85a001d5af2f5ddc96ec19850e2092a28174401d20845b67d91d98",
+      "status": "FAIL",
+      "findings": [
+        "FASTL4_CONFLICT",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "REJECTION_RISK"
+    },
+    {
+      "id": "clear-http-overlap",
+      "proposal": "b1818aac8fccd4571798da94f7cf081dd46bb39730f539cf692f090913a8bcaf",
+      "status": "FAIL",
+      "findings": [
+        "FASTL4_CONFLICT",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "REJECTION_RISK"
+    },
+    {
+      "id": "clear-overlap-cookie",
+      "proposal": "322501227fc6d0cb2c8476d67e8380823371f7b722b92a11bbe89495a8204cc4",
+      "status": "FAIL",
+      "findings": [
+        "FASTL4_CONFLICT",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "REJECTION_RISK"
+    },
+    {
+      "id": "clear-fast-cookie",
+      "proposal": "a8051cecff06da5468b1921cf43d8a71a35bf16fa71d91eb0e57dc442adcebe9",
+      "status": "REVIEW",
+      "findings": [
+        "FASTL4_CONFLICT",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "UNKNOWN"
+    },
+    {
+      "id": "clear-http-back",
+      "proposal": "8f05c5a61fb7e87356f447d9b2113c6a0acad3210b586de8d85d6c2243f6c89c",
+      "status": "FAIL",
+      "findings": [
+        "HTTP_CONTEXT_INCOMPLETE",
+        "FASTL4_CONFLICT",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "REJECTION_RISK"
+    },
+    {
+      "id": "clear-http-front",
+      "proposal": "7f6e143fce6b529441c44140491fdd4decfc5c66d3dbfb61da0758de70b5ee67",
+      "status": "FAIL",
+      "findings": [
+        "HTTP_CONTEXT_INCOMPLETE",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "REJECTION_RISK"
+    },
+    {
+      "id": "clear-split-overlap",
+      "proposal": "a04ed64de592fcc0326630f0f6226af79c9a6942c2ee98139b8a5c457a2bc54e",
+      "status": "FAIL",
+      "findings": [
+        "FASTL4_SPLIT_CONTEXT",
+        "FASTL4_CONFLICT",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "REJECTION_RISK"
+    },
+    {
+      "id": "clear-udp-overlap",
+      "proposal": "900b90bc2e578770b142eabf50fcf14c3e69d9dc82daf008902ab04e7d246632",
+      "status": "FAIL",
+      "findings": [
+        "FASTL4_CONFLICT",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "REJECTION_RISK"
+    },
+    {
+      "id": "clear-udp-fast",
+      "proposal": "b9877b4dd36988935d196ff812257855f968ee00b42dce1600bb1676973db3e6",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE"
+    },
+    {
+      "id": "terminating-standard",
+      "proposal": "db60632c45b19e06e77483f30c203ec7086db51c691d5773e79465b6b11adda5",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE"
+    },
+    {
+      "id": "terminating-cookie",
+      "proposal": "e218ddab1a0bc20db653fcd7a3dc27000b39d95b4407fbd566731e75869587d3",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE"
+    },
+    {
+      "id": "terminating-htwocookie",
+      "proposal": "1480b8066e7c9a09153384d92694173f394739464c347c61eb0de4c24398f3e2",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE"
+    },
+    {
+      "id": "terminating-overlap",
+      "proposal": "6ba11d0e3a8fcda916b627aa2f61f066d5cdd0fd708905b8663cf763bda01217",
+      "status": "FAIL",
+      "findings": [
+        "FASTL4_CONFLICT",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "REJECTION_RISK"
+    },
+    {
+      "id": "terminating-reverse",
+      "proposal": "defeaa2a6439cc357124a09e2289821b4289570cf02150d83f39fd54191e67cb",
+      "status": "FAIL",
+      "findings": [
+        "FASTL4_CONFLICT",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "REJECTION_RISK"
+    },
+    {
+      "id": "terminating-http-overlap",
+      "proposal": "806c29e2f385a7d5986202053c644cb809653b6e8333fe5edb5a0dcd300bb813",
+      "status": "FAIL",
+      "findings": [
+        "FASTL4_CONFLICT",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "REJECTION_RISK"
+    },
+    {
+      "id": "terminating-overlap-cookie",
+      "proposal": "ac831f07e491d157c88df900bcb714fa9ee7b42f448e922cf53768e1060f00a4",
+      "status": "FAIL",
+      "findings": [
+        "FASTL4_CONFLICT",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "REJECTION_RISK"
+    },
+    {
+      "id": "terminating-fast-cookie",
+      "proposal": "bf24dac49a3d7b380691241aed23ba87500f1d1cb4364392d1b4d384cbaf27f9",
+      "status": "FAIL",
+      "findings": [
+        "FASTL4_CONFLICT",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "REJECTION_RISK"
+    },
+    {
+      "id": "terminating-http-back",
+      "proposal": "3e7ff80f43f8b1dd330ad957c8a57f31c56b87d9b597cb926c97c4af9f8a6a2c",
+      "status": "FAIL",
+      "findings": [
+        "HTTP_CONTEXT_INCOMPLETE",
+        "FASTL4_CONFLICT",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "REJECTION_RISK"
+    },
+    {
+      "id": "terminating-http-front",
+      "proposal": "cea78501e72269a230324fa431af9a5b9459038147a518c87bc470da409721cc",
+      "status": "FAIL",
+      "findings": [
+        "HTTP_CONTEXT_INCOMPLETE",
+        "HTTP_TRANSPORT_REVIEW",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "REJECTION_RISK"
+    },
+    {
+      "id": "terminating-split-overlap",
+      "proposal": "5a808446515ee09b1086048f1673954c58c733ff1b5e6ac73c985afbc76b6d76",
+      "status": "FAIL",
+      "findings": [
+        "FASTL4_SPLIT_CONTEXT",
+        "FASTL4_CONFLICT",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "REJECTION_RISK"
+    },
+    {
+      "id": "terminating-udp-overlap",
+      "proposal": "eb1f8a984ee7d83b2a73a0c592b19d7990191a57d73705de1b258166fd29dfd7",
+      "status": "FAIL",
+      "findings": [
+        "UDP_CLIENTSSL_REVIEW",
+        "FASTL4_CONFLICT",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "REJECTION_RISK"
+    },
+    {
+      "id": "terminating-udp-fast",
+      "proposal": "f0197a477c001efb18158e5c131897873f4155a416ea6fb6fec1bc1ee9812f42",
+      "status": "FAIL",
+      "findings": [
+        "FASTL4_CONFLICT",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "REJECTION_RISK"
+    },
+    {
+      "id": "terminating-stock",
+      "proposal": "ba0c1d1b40fc48086bf48b59d9bae6b967e87ddf4b6cb38f3a3454092f03d19c",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE"
+    },
+    {
+      "id": "terminating-stock-htwo",
+      "proposal": "bf388e3b963387b86d2717a89a1ad6989675281025ef8979d6481bb969f2ea36",
+      "status": "FAIL",
+      "findings": [
+        "HTTP2_TLS_COMPATIBILITY",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "REJECTION_RISK"
+    },
+    {
+      "id": "terminating-stock-htwocookie",
+      "proposal": "e2b57eb162bbbb36d6a656477abeeff34358f234fd2e3e7dd24290ee9b59bd96",
+      "status": "FAIL",
+      "findings": [
+        "HTTP2_TLS_COMPATIBILITY",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "REJECTION_RISK"
+    },
+    {
+      "id": "terminating-stock-fast",
+      "proposal": "300f532b559b6abcb2de57bf771c3f2ca57ab01701091a7ce202ccc5b515f38c",
+      "status": "FAIL",
+      "findings": [
+        "FASTL4_CONFLICT",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "REJECTION_RISK"
+    },
+    {
+      "id": "terminating-stock-http",
+      "proposal": "88a2f823b3637844a41ef311353d86139218e141da756810aa5b094b76be555d",
+      "status": "FAIL",
+      "findings": [
+        "FASTL4_CONFLICT",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "REJECTION_RISK"
+    },
+    {
+      "id": "terminating-stock-udp",
+      "proposal": "8fbc177459af97c90b93a8fe34ea3a1eb3530f247bb5b46c05aee31693da8fa6",
+      "status": "REVIEW",
+      "findings": [
+        "UDP_CLIENTSSL_REVIEW",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "ACCEPTANCE_POSSIBLE"
+    },
+    {
+      "id": "terminating-stock-reuse",
+      "proposal": "0a5545d91c14ba376b39cfc313b30f1cf6bf909bdfdb5c7a3714b9d5bb2092d7",
+      "status": "REVIEW",
+      "findings": [
+        "UDP_CLIENTSSL_REVIEW",
+        "HTTP_TRANSPORT_REVIEW",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "UNKNOWN"
+    },
+    {
+      "id": "terminating-stock-overlap",
+      "proposal": "de70cf0085b244cc813140eab06a77201bdfdd338c0341f332b8801516529975",
+      "status": "FAIL",
+      "findings": [
+        "FASTL4_CONFLICT",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "REJECTION_RISK"
+    },
+    {
+      "id": "bridge-standard",
+      "proposal": "2fab94712b73818209e60b5e7b3d737a4e6170057ceb9af5e26e28642927b067",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE"
+    },
+    {
+      "id": "bridge-cookie",
+      "proposal": "357a156bdfb3360f2bc8cd509dc29e36f5314b8a946897569d624d9672a99bf3",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE"
+    },
+    {
+      "id": "bridge-htwocookie",
+      "proposal": "2f05a769ab10bae781a8df00816e054257c93f7b00a59b8bc2e4bc7dc08dc5bd",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE"
+    },
+    {
+      "id": "bridge-overlap",
+      "proposal": "04df921ddf4fbf36663f55aa292a890f65f5cb86e6498ad6627e33604dcc620d",
+      "status": "FAIL",
+      "findings": [
+        "FASTL4_CONFLICT",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "REJECTION_RISK"
+    },
+    {
+      "id": "bridge-reverse",
+      "proposal": "161597b19dd251bb0da7bd2eb35aff1b5a91714fa4ad7fd113850bdc13b4eb7f",
+      "status": "FAIL",
+      "findings": [
+        "FASTL4_CONFLICT",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "REJECTION_RISK"
+    },
+    {
+      "id": "bridge-http-overlap",
+      "proposal": "dcef304540a42e1d6733116b4945e17a72a5f0c001329fb21dfbe384c7722ee6",
+      "status": "FAIL",
+      "findings": [
+        "FASTL4_CONFLICT",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "REJECTION_RISK"
+    },
+    {
+      "id": "bridge-overlap-cookie",
+      "proposal": "d6982268db54b2a1a83b68ca25ccc191757aa3a7744a00150d632621eb2dce20",
+      "status": "FAIL",
+      "findings": [
+        "FASTL4_CONFLICT",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "REJECTION_RISK"
+    },
+    {
+      "id": "bridge-fast-cookie",
+      "proposal": "c22d73ce58282c8a436a780ca6052cb194ede42aaaef2fdfb962fa90a835d566",
+      "status": "FAIL",
+      "findings": [
+        "FASTL4_CONFLICT",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "REJECTION_RISK"
+    },
+    {
+      "id": "bridge-http-back",
+      "proposal": "72c89921d4351e990b778f948b63be4417a97720cfb888bc6b0c39fa7ec7b076",
+      "status": "FAIL",
+      "findings": [
+        "HTTP_CONTEXT_INCOMPLETE",
+        "FASTL4_CONFLICT",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "REJECTION_RISK"
+    },
+    {
+      "id": "bridge-http-front",
+      "proposal": "6e05ce40af7c367f697311107042aab60787bfa35cd219421a2a77978faf58ac",
+      "status": "FAIL",
+      "findings": [
+        "HTTP_CONTEXT_INCOMPLETE",
+        "HTTP_TRANSPORT_REVIEW",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "REJECTION_RISK"
+    },
+    {
+      "id": "bridge-split-overlap",
+      "proposal": "ca43db0cc785d9d0538a0c23925aa272378d06e55b2da1733f7d0c653860df8c",
+      "status": "FAIL",
+      "findings": [
+        "FASTL4_SPLIT_CONTEXT",
+        "FASTL4_CONFLICT",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "REJECTION_RISK"
+    },
+    {
+      "id": "bridge-udp-overlap",
+      "proposal": "426a32f15900629546479134f51c4c4e985fefcaabceccaf28ecf88202f8b020",
+      "status": "FAIL",
+      "findings": [
+        "UDP_SERVERSSL_REVIEW",
+        "FASTL4_CONFLICT",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "REJECTION_RISK"
+    },
+    {
+      "id": "bridge-udp-fast",
+      "proposal": "a21665f77b8e4058f8ca80f5e0db270df5bc41435fc4e41406a039fe5907e7a6",
+      "status": "FAIL",
+      "findings": [
+        "FASTL4_CONFLICT",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "REJECTION_RISK"
+    },
+    {
+      "id": "bridge-stock",
+      "proposal": "b76357a695bda84bea3563b69924bebcdf22bdd82a90485672687eb40c81fa53",
+      "status": "REVIEW",
+      "findings": [
+        "TLS_TRANSPORT_CONTEXT",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "UNKNOWN"
+    },
+    {
+      "id": "bridge-stock-htwo",
+      "proposal": "3e69b9cf807e538f3d0c3e75f248dea13838f57996637768f4b171a2f8b62e5e",
+      "status": "FAIL",
+      "findings": [
+        "HTTP2_TLS_COMPATIBILITY",
+        "TLS_TRANSPORT_CONTEXT",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "REJECTION_RISK"
+    },
+    {
+      "id": "bridge-stock-htwocookie",
+      "proposal": "2a2893da6ed34dd7b9ecaf0a51895f88f22f710096dc9d6c5f74c6d70c1cf254",
+      "status": "FAIL",
+      "findings": [
+        "HTTP2_TLS_COMPATIBILITY",
+        "TLS_TRANSPORT_CONTEXT",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "REJECTION_RISK"
+    },
+    {
+      "id": "bridge-stock-fast",
+      "proposal": "c6821fce4274ef65999410cac375b4747f7bc7178e4901b0b611a6281c64eb63",
+      "status": "FAIL",
+      "findings": [
+        "FASTL4_CONFLICT",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "REJECTION_RISK"
+    },
+    {
+      "id": "bridge-stock-http",
+      "proposal": "c6436241225b5eb11c97790034d602ffb95e3e641653bf5dbc1beabf323e4628",
+      "status": "FAIL",
+      "findings": [
+        "FASTL4_CONFLICT",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "REJECTION_RISK"
+    },
+    {
+      "id": "bridge-stock-udp",
+      "proposal": "8ec18198d82a2c45243a3a23f238d36183d00f0ec4b1ac1f6368582a2c9d867d",
+      "status": "REVIEW",
+      "findings": [
+        "UDP_SERVERSSL_REVIEW",
+        "UDP_CLIENTSSL_REVIEW",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "ACCEPTANCE_POSSIBLE"
+    },
+    {
+      "id": "bridge-stock-reuse",
+      "proposal": "8e947b175efee24fde9104efa6b0d2a68253cbd0efb2cf61d8f9ab1007069df1",
+      "status": "REVIEW",
+      "findings": [
+        "UDP_SERVERSSL_REVIEW",
+        "UDP_CLIENTSSL_REVIEW",
+        "HTTP_TRANSPORT_REVIEW",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "UNKNOWN"
+    },
+    {
+      "id": "bridge-stock-overlap",
+      "proposal": "ed9fba3294cfac62c4e0f83ee2185c24ae3ead02db196dd672a03756a94bd4e9",
+      "status": "FAIL",
+      "findings": [
+        "FASTL4_CONFLICT",
+        "TLS_TRANSPORT_CONTEXT",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "REJECTION_RISK"
+    },
+    {
+      "id": "origin-standard",
+      "proposal": "dcee8e73e8e2c663d06a90c203d9ac98c77792be2515071b972978c56216b481",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE"
+    },
+    {
+      "id": "origin-cookie",
+      "proposal": "2287f008df3a9cfc1e3266873c12239310102a45afa626d8bdaadd4db461d91d",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE"
+    },
+    {
+      "id": "origin-htwocookie",
+      "proposal": "9cf2e7886c60a9aecf55ba588393c45d384b24c1456593ca6cab7d1f3bf350dc",
+      "status": "FAIL",
+      "findings": [
+        "HTTP2_CLIENT_SSL",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "REJECTION_RISK"
+    },
+    {
+      "id": "origin-overlap",
+      "proposal": "7d175761ed8131a2e55d20bd438eaa79bb5247e73c663e3f32c486d0ad3c90bb",
+      "status": "FAIL",
+      "findings": [
+        "FASTL4_CONFLICT",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "REJECTION_RISK"
+    },
+    {
+      "id": "origin-reverse",
+      "proposal": "09fc0324f12a62caa76096316bc47487b1db950a0d847900b077f2ae7c42f6ad",
+      "status": "FAIL",
+      "findings": [
+        "FASTL4_CONFLICT",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "REJECTION_RISK"
+    },
+    {
+      "id": "origin-http-overlap",
+      "proposal": "e1e809e4dc75d491f22c2040871f0038df36f493076552f023fd4312aed46f07",
+      "status": "FAIL",
+      "findings": [
+        "FASTL4_CONFLICT",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "REJECTION_RISK"
+    },
+    {
+      "id": "origin-overlap-cookie",
+      "proposal": "70e701d3ed4d17e1f9ca220a6946f30468719707b821d523210b8741338f2c9d",
+      "status": "FAIL",
+      "findings": [
+        "FASTL4_CONFLICT",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "REJECTION_RISK"
+    },
+    {
+      "id": "origin-fast-cookie",
+      "proposal": "2f603ee5b206fde73a4959b09c4b46b89b2c97b085223eb56a46b1aa2e349dfd",
+      "status": "FAIL",
+      "findings": [
+        "FASTL4_CONFLICT",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "REJECTION_RISK"
+    },
+    {
+      "id": "origin-http-back",
+      "proposal": "4705731f3cda72e964717f98ce614f7e638f926b4fc09845f0936f078760de80",
+      "status": "FAIL",
+      "findings": [
+        "HTTP_CONTEXT_INCOMPLETE",
+        "FASTL4_CONFLICT",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "REJECTION_RISK"
+    },
+    {
+      "id": "origin-http-front",
+      "proposal": "ccda6f955fdedab6913db5d32212ff0121d5fee3342e4f7f68f2a84ecccd2481",
+      "status": "FAIL",
+      "findings": [
+        "HTTP_CONTEXT_INCOMPLETE",
+        "HTTP_TRANSPORT_REVIEW",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "REJECTION_RISK"
+    },
+    {
+      "id": "origin-split-overlap",
+      "proposal": "963f90230ce9537cab94d980c0138f646e4f8c84ada26d1aa103fe80b42bed5f",
+      "status": "FAIL",
+      "findings": [
+        "FASTL4_SPLIT_CONTEXT",
+        "FASTL4_CONFLICT",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "REJECTION_RISK"
+    },
+    {
+      "id": "origin-udp-overlap",
+      "proposal": "f87ddaf627814cfc4506c4f0daac674044a147cfbce15440f73b1f6f187dd8ae",
+      "status": "FAIL",
+      "findings": [
+        "UDP_SERVERSSL_REVIEW",
+        "FASTL4_CONFLICT",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "REJECTION_RISK"
+    },
+    {
+      "id": "origin-udp-fast",
+      "proposal": "96253bce4b2816d82dff722a72cdb27004a32cc4d37cca237754f1bee1655be3",
+      "status": "FAIL",
+      "findings": [
+        "FASTL4_CONFLICT",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "REJECTION_RISK"
+    }
+  ]
+}

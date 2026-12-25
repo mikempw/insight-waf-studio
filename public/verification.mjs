@@ -39,7 +39,9 @@ export function verification({$,work,api,secured,host,download}){
     $('vAclBuilder').hidden=planView||merging();
     $('vEditBuilder').hidden=planView||merging();
     $('vHttpBuilder').hidden=planView||merging();
-    $('vLoadedUndo').hidden=planView||merging()||!editSession?.undo;
+    $('vFaststackBuilder').hidden=planView||merging();
+    $('vFaststackRollback').hidden=planView||merging()||!editSession?.faststack;
+    $('vLoadedUndo').hidden=planView||merging()||!editSession?.undo||!!editSession?.faststack;
     $('vLoadedUndoText').textContent=editSession?.undo||'';
     $('vMergeBox').hidden=!merging();
     $('vSuggestion').hidden=planView||merging()||!snapshot||!$('vPool').options.length;
@@ -102,6 +104,7 @@ export function verification({$,work,api,secured,host,download}){
     const merge=merging();
     return {merge,plan:planView,baseline:base,profile:labProfile,proposal:merge?$('vMerge').value:commands.value,
       httpChoice:!merge&&editSession?.http?httpChoice():null,
+      suppliedUndo:!merge&&editSession?.faststack?$('vFaststackUndo').value:null,
       doc,original,draftRaw:doc?.raw,originalRaw:original?.raw};
   }
   function sameInputs(saved){
@@ -122,6 +125,8 @@ export function verification({$,work,api,secured,host,download}){
     $('vAclDrafts').inert=value;
     $('vEditDrafts').inert=value;
     $('vHttpDrafts').inert=value;
+    $('vFaststackDrafts').inert=value;
+    $('vFaststackUndo').disabled=value;
     $('vTierDrafts').inert=value;
     $('vHealthDrafts').inert=value;
     $('vSniDrafts').inert=value;
@@ -182,6 +187,7 @@ export function verification({$,work,api,secured,host,download}){
   function reset(){
     pendingMerge(null);
     editSession=null;
+    $('vFaststackUndo').value='';
     partialLtm=false;
     labProfile=null;
     $('vFormat').value='tmsh';$('vMerge').value='';$('vMergeFile').value='';format();
@@ -392,6 +398,8 @@ export function verification({$,work,api,secured,host,download}){
   }
   function showTransactionForecast(record,forecast,reference=false){
     if(record?.acl)showFirewallTrials(record,reference);
+    else if(record?.faststack&&record.bucket==='?')
+      item('No paired MCPD verdict','The transaction has no confirmed decision on both lab VEs. Check the commands and target provisioning before retrying.');
     else if(record?.edit&&record.commandRefused)
       item(record.syntaxRefused?'TMSH syntax rejected':'TMSH command refused',
         'Both VEs refused command '+record.position+' before submission to MCPD. Check the pool setting and its allowed values. Compare the accepted example below.');
@@ -423,12 +431,12 @@ export function verification({$,work,api,secured,host,download}){
     if(corrected&&record.bucket==='A')
       item('Invalid intermediate change','Both VEs rejected the same setup and edit without the later correction. Acceptance covers the corrected transaction only. Do not apply the intermediate change separately or rely on the correction as a rollback.');
     if(!corrected&&((record?.cleanup&&!record.edit)||forecast==='CLEANUP_ONLY'))
-      item('Cleanup hides a missing dependency','This batch removes the affected objects. Test the forward change without cleanup and fix its reference before evaluating rollback.');
+      item('Cleanup can hide an invalid change','This batch removes the affected objects. Test the forward change without cleanup. Resolve missing references or conflicting profiles before checking rollback.');
     item('Offline prediction',forecast==='RESTORED_ONLY'?
       'A later command corrects an unsafe intermediate change. Only the combined batch may validate. Check the original edit and rollback separately.':
       forecast==='CLEANUP_ONLY'?
       (corrected?'The later correction may let the batch validate. Check the earlier edit separately.':
-      'The full transaction may validate with no net change. The forward change has an unresolved dependency.'):
+      'The full transaction may validate with no net change. The forward commands alone may fail validation.'):
       forecast==='ACCEPTANCE_POSSIBLE'?
       'The model predicts possible acceptance. Review traffic and recovery findings separately.':
       forecast==='REJECTION_RISK'?'The model predicts a rejection.':'The model cannot predict MCPD acceptance for this input.');
@@ -464,7 +472,8 @@ export function verification({$,work,api,secured,host,download}){
     const modelOnly=merge&&r.recordedMerge?.comparison?.source==='MODEL_ONLY';
     const rejectedMerge=merge&&r.preflight?.prediction==='REJECTION_RISK';
     const aclHold=r.ltm?.record?.acl&&r.ltm.record.bucket!=='A';
-    const dependencyHold=aclHold||['CLEANUP_ONLY','RESTORED_ONLY','REJECTION_RISK'].includes(r.ltm?.forecast);
+    const stackHold=r.faststack&&(r.ltm?.record?.bucket!=='A'||r.ltm.record.trafficReview);
+    const dependencyHold=stackHold||aclHold||['CLEANUP_ONLY','RESTORED_ONLY','REJECTION_RISK'].includes(r.ltm?.forecast);
     const blocked=dependencyHold||rejectedMerge||(!modelOnly&&r.recordedMerge?.blocked)||failed(tx)||failed(waf)||!rollback||decision==='BLOCK';
     const constraint=combinedConstraint(tx);
     if(constraint){r.combinedConstraint=constraint;item("Separate rollback required",constraint.message)}
@@ -479,7 +488,12 @@ export function verification({$,work,api,secured,host,download}){
       'Blocked. The supplied rollback did not establish restoration of the starting configuration.');
     mark('vRisk',constraint?'Separate rollback':tx?(decision==='READY_FOR_REVIEW'?'No block':decision||'Unknown'):'Policy only',decision==='BLOCK'?'bad':decision==='REVIEW'?'review':'');
     if(r.httpReplay&&!blocked)mark('vRisk','Separate rollback','review');
-    if(r.ltm)showTransactionForecast(r.ltm.record,r.ltm.forecast,true);
+    if(r.ltm)showTransactionForecast(r.ltm.record,r.ltm.forecast,!r.faststack);
+    if(r.faststack){
+      const result=r.ltm?.record;
+      item('Transport validation scope','Only an exact forward TMSH batch can match the recorded validation. A configuration merge uses different syntax. No traffic, TLS handshake or live rollback was tested.');
+      if(result?.trafficReview)item('Traffic review','The accepted commands still require a traffic test. Keep the service on hold until application behavior is confirmed.');
+    }
     if(uncertain){
       mark('vTx','Unverified','review');
       mark('vRisk','Review required','review');
@@ -491,6 +505,11 @@ export function verification({$,work,api,secured,host,download}){
     if(aclHold){
       mark('vTx',r.ltm.record.syntaxRefused?'TMSH syntax rejected':r.ltm.record.commandRefused?'TMSH command refused':'Check lab result','bad');
       mark('vRisk','Blocked','bad');
+    }
+    if(r.faststack){
+      const record=r.ltm?.record;
+      mark('vTx',record?.bucket==='A'?'Lab accepted':record?.bucket==='R'?'Rejected by MCPD':'Unverified',record?.bucket==='R'?'bad':'review');
+      if(blocked)mark('vRisk',record?.trafficReview?'Traffic review':'Blocked','bad');
     }
     if(rejectedMerge){
       mark('vTx','Rejection risk','bad');
@@ -567,7 +586,7 @@ export function verification({$,work,api,secured,host,download}){
     }else text('vCheckpoint','No policy in this review.');
     for(const f of [...(tx?.findings||[]),...(waf?.findings||[]),...(recovery?.findings||[])].slice(0,60))item(f.code+(f.line?' · line '+f.line:''),[f.message,f.remediation].filter(Boolean).join(' '));
     item('Required rollback',[$('vReverse').textContent,$('vCheckpoint').textContent].join(' '));
-    r.sendable=!!(!r.httpReplay&&!merge&&!uncertain&&!constraint&&snapshot&&tx&&!blocked&&tx.status==='PASS'&&['READY_FOR_REVIEW','REVIEW'].includes(decision)&&(!waf||waf.status==='PASS'));
+    r.sendable=!!(!r.httpReplay&&!r.faststack&&!merge&&!uncertain&&!constraint&&snapshot&&tx&&!blocked&&tx.status==='PASS'&&['READY_FOR_REVIEW','REVIEW'].includes(decision)&&(!waf||waf.status==='PASS'));
     if(snapshot&&!r.sendable)text('vResult','The offline review must clear the TMSH, rollback and policy checks before a native comparison. Resolve any blocked risk findings.');
     if(r.sendable){
       text('vPayload',commands.value+'\n\nGenerated inverse for the second check\n'+tx.generated_rollback.script);$('vSendBox').hidden=false;
@@ -721,6 +740,18 @@ export function verification({$,work,api,secured,host,download}){
       text('vInputError',(known?.code?'Both lab VEs rejected these exact commands on TMOS 17.5.1.6 build 0.0.25. ':'')+
         (monitorConflict?monitorRecoveryAdvice:accessRecoveryAdvice));commands.focus();return;
     }
+    if(!planView&&!base&&/^create ltm node \/Common\/qa_(fp|ctl)_node /.test(commands.value)&&emptyMergeEditor()){
+      const draft=captureInputs(),token=generation;
+      const module=await import('./rc91-faststack-builder.mjs').catch(()=>null);
+      if(token!==generation||busy||reading||!sameInputs(draft))return;
+      const row=module?.faststackForText(commands.value);
+      if(row)loadFaststack(row);
+    }
+    if(editSession?.faststack&&!$('vFaststackUndo').value.trim()){
+      invalidate();pane('vConfig');mark('vState','Input needed','bad');
+      text('vInputError','Enter separate rollback commands or reload the transport example.');
+      $('vFaststackUndo').focus();return;
+    }
     if(!base&&commands.value.trim()&&!planView){
       invalidate();const token=generation;lock(true);
       try{
@@ -834,12 +865,34 @@ export function verification({$,work,api,secured,host,download}){
       mark('vState','Checking locally…');
       const originalBase=base,proposal=commands.value;
       const synthetic=editSession?.baseline===originalBase&&!!originalBase;
-      const undo=synthetic&&editSession.undo;
+      const stack=synthetic&&editSession.faststack;
+      const undo=stack?draft.suppliedUndo:synthetic&&editSession.undo;
       const tx=undo?await inspect(8,originalBase,proposal,'17.5.1.6\n'+undo):
         base?await inspect(7,originalBase,proposal,snapshot?.version):null;
-      let supplied,editPanel;
+      let supplied,editPanel,transport;
       const http=synthetic&&editSession.http;
-      if(http){
+      if(stack){
+        const {boundFaststackUndo,faststackDraft,faststackEvidence,faststackComparison}=await import('./rc91-faststack-builder.mjs');
+        const forward=await inspectPrefix(originalBase,proposal);
+        const forecast=await tmshForecast(forward,originalBase,proposal,inspectPrefix);
+        const record=proposal===editSession.proposal&&undo===editSession.undo?
+          await faststackEvidence(originalBase,proposal).catch(()=>null):null;
+        transport={forecast,record};
+        supplied=forward.status==='PASS'&&forecast==='ACCEPTANCE_POSSIBLE'&&
+          (!record||(record.bucket==='A'&&!record.trafficReview))&&await boundFaststackUndo(tx,originalBase,proposal,undo);
+        const panel=document.createDocumentFragment();
+        if(record?.bucket==='A'&&record.id===stack){
+          try{
+            const {transportPath}=await import('./rc91-faststack-flow.mjs');
+            const path=await transportPath(faststackDraft(stack),tx,inspect);
+            if(path)panel.append(path);
+          }catch{/* Optional packet diagnostics never affect the transaction and rollback verdicts. */}
+        }
+        if(record?.comparison)panel.append(faststackComparison(record,{
+          current:()=>!busy&&!reading&&dialog.open&&token===generation&&sameInputs(draft),inspect,load:applyFaststack
+        }));
+        if(panel.childElementCount)editPanel={panel};
+      }else if(http){
         const {boundHttp,httpReview,httpFlowRequest}=await import('./rc91-http-builder.mjs');
         const check=await boundHttp(tx,originalBase,proposal,undo);
         supplied=check.id===http&&check.verified;
@@ -862,8 +915,8 @@ export function verification({$,work,api,secured,host,download}){
           }catch{/* A missing trace cannot change the supplied rollback verdict. */}
         }
       }
-      const ltm=!http&&tx&&(pairedLtm(proposal)||tmshDraft(proposal))?
-        {record:synthetic?null:await labCommands(proposal),forecast:await tmshForecast(tx,originalBase,proposal,inspectPrefix)}:null;
+      const ltm=transport??(!http&&tx&&(pairedLtm(proposal)||tmshDraft(proposal))?
+        {record:synthetic?null:await labCommands(proposal),forecast:await tmshForecast(tx,originalBase,proposal,inspectPrefix)}:null);
       if(generatedRecovery(tx)&&!await boundRecovery(tx,originalBase,proposal))
         throw Error('Rollback evidence does not match this configuration, change and inverse. Use localhost or HTTPS and rerun verification.');
       const {waf,recovery}=await checkPolicy(draft);
@@ -871,7 +924,11 @@ export function verification({$,work,api,secured,host,download}){
       if(!sameInputs(draft))throw Error('The inputs changed. Rerun verification.');
       report={tx,waf,recovery,device:null,...(ltm?{ltm}: {})};
       if(undo)report.suppliedEdit={verified:supplied};
-      if(http){
+      if(stack){
+        report.faststack=true;
+        report.syntheticEdit='Synthetic baseline only. '+(transport.record?'Recorded results cover the forward batch only.':
+          'No exact transaction record applies to this draft. Reload a fixed example to compare.');
+      }else if(http){
         report.httpReplay=true;
         report.syntheticEdit=(editPanel?'Synthetic baseline and request. Only exact command sequences can match the lab records.':
           'The HTTP example changed. No recorded result applies. Replay an unedited example to compare.')+
@@ -1173,6 +1230,32 @@ export function verification({$,work,api,secured,host,download}){
       if((base||commands.value||$('vMerge').value)&&!confirm('Replace the current baseline and proposal with the generated lab configuration?'))return;
       useLab(replayProfile,replayConfig,proposal);await run();
     }catch(e){text('vInputError',e.message)}
+  };
+  let syncFaststack,loadingFaststack=false;
+  function loadFaststack(row){
+    base=labBase;commands.value=row.text;$('vFaststackUndo').value=row.undo;
+    editSession={baseline:base,proposal:row.text,faststack:row.id,undo:row.undo};
+    syncFaststack?.(row);
+    text('vBaseline','Synthetic transport lab · TMOS 17.5.1.6');
+    format();invalidate();
+  }
+  async function applyFaststack(row){
+    if(busy||reading||planView||merging()||!dialog.open)return false;
+    if((base||commands.value||$('vMerge').value||$('vFile').files.length||$('vMergeFile').files.length)&&
+       !confirm('Replace the current baseline, proposal and rollback with this transport example and verify offline?'))return false;
+    reset();loadFaststack(row);await run();return true;
+  }
+  $('vFaststackUndo').oninput=invalidate;
+  $('vFaststackBuilder').ontoggle=async()=>{
+    const root=$('vFaststackDrafts');
+    if(!$('vFaststackBuilder').open||loadingFaststack||syncFaststack)return;
+    loadingFaststack=true;
+    try{
+      const {mountFaststackBuilder,faststackDraft}=await import('./rc91-faststack-builder.mjs');
+      syncFaststack=mountFaststackBuilder(root,{pending:invalidate,apply:applyFaststack});
+      if(editSession?.faststack)syncFaststack(faststackDraft(editSession.faststack));
+    }catch{root.textContent='Unable to load transport examples. Reopen to retry.'}
+    finally{loadingFaststack=false}
   };
   let loadingAcl=false;
   $('vAclBuilder').ontoggle=async()=>{

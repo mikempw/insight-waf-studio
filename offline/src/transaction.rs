@@ -1,6 +1,7 @@
 // All commands operate on an isolated database. There is no command interpreter.
 mod afm;
 mod plan;
+mod transport;
 pub(crate) use plan::{forwarding_policy, return_only_rule};
 pub(crate) mod recovery;
 use super::*;
@@ -366,7 +367,10 @@ fn edit<'a>(
     names: &'a Names,
     create: bool,
     release: Option<[u32; 4]>,
-) -> Result<(), &'static str> {
+) -> Result<Option<bool>, &'static str> {
+    // Collection normalization supplies empty settings for bare names. Retain
+    // whether this command actually supplied the HTTP settings block.
+    let mut bare_http = None;
     if tokens.is_empty() && !create {
         return Err("Modify requires at least one field.");
     }
@@ -445,11 +449,23 @@ fn edit<'a>(
                     if k == "persist" && op != "replace-all-with" {
                         return Err("Use persist replace-all-with or persist none.");
                     }
+                    if k == "profiles" {
+                        if op == "replace-all-with" {
+                            bare_http = Some(false);
+                        }
+                        for (name, options) in checks::pairs(v.group.as_deref().unwrap_or_default()) {
+                            if matches!(name.word, "http" | "/Common/http") {
+                                bare_http = Some(op != "delete" && options.is_none());
+                            }
+                        }
+                    }
                     if k == "origins" || o.kind == "ltm snatpool" {
                         address_list(o.fields.get(k), op, k, &mut v)?;
                     } else {
                         collection(o.fields.get(k), op, k, &mut v, names)?;
                     }
+                } else if k == "profiles" {
+                    bare_http = Some(false);
                 }
             } else if k == "source-address-translation" && o.kind == "ltm virtual" {
                 if let Some(body) = v.group.as_mut() {
@@ -537,7 +553,7 @@ fn edit<'a>(
             },
         );
     }
-    Ok(())
+    Ok(bare_http)
 }
 
 struct Undo<'a> {
@@ -549,6 +565,7 @@ struct Batch<'a> {
     journal: Vec<Undo<'a>>,
     // First command leaving each enabled queue without a usable limit.
     uncapped: Map<String, usize>,
+    bare_http: Set<String>,
     trace: Vec<Value>,
     issues: Vec<Value>,
     open: bool,
@@ -894,6 +911,7 @@ impl<'a> Batch<'a> {
                     }));
                 }
             }
+            self.bare_http.remove(&key);
             state.remove(&key)
         } else {
             let mut o = Obj {
@@ -922,7 +940,8 @@ impl<'a> Batch<'a> {
                 self.journal.push(Undo { key, old, step });
                 return Ok(());
             }
-            edit(&mut o, &words[i + 1..], names, action == "create", release)?;
+            let http_edit = edit(&mut o, &words[i + 1..], names, action == "create", release)?;
+            let bare_http = http_edit.unwrap_or_else(||self.bare_http.contains(&key));
             if o.kind == "net route" {
                 // A later deletion can hide an invalid intermediate route.
                 // Bound the total cost of looking up its staged next hop.
@@ -953,11 +972,25 @@ impl<'a> Batch<'a> {
             let mut local = checks::check_with_attachments(
                 &single, &Set::from([key.clone()]), &Set::new(), false, release, Some(state),
             );
-            // Standalone inverses take effect separately. Releasing the only
-            // cap before disabling the queue cannot be hidden by a later undo.
+            // Standalone inverses take effect separately. Do not hide a bad
+            // attachment or an uncapped queue behind a later command.
             if release == Some([17, 5, 1, 6]) {
                 let standalone = self.source == "rollback" && !self.open;
                 let next = &single[&key];
+                if standalone && step < script.parts.len() && next.kind == "ltm virtual"
+                    && (http_edit == Some(true) || ["profiles", "ip-protocol"].iter().any(|k|
+                        next.fields.get(k) != old.and_then(|o| o.fields.get(k))))
+                {
+                    if let Some(mut finding) = transport::check_step(state, &key, next, self.source, bare_http, &mut self.cost)? {
+                        finding["source"] = json!(self.source);
+                        finding["line"] = json!(line);
+                        let invalid = finding["level"] == "FAIL";
+                        self.issues.push(finding);
+                        if invalid {
+                            return Err("Correct the listener profiles before running the next standalone rollback command.");
+                        }
+                    }
+                }
                 if checks::queue_enabled(next) && !checks::queue_has_limit(next,state) {
                     if standalone {
                         local.issue(&key, self.source, line, "POOL_QUEUE_MEMBERS", checks::QUEUE_LIMIT_MESSAGE, true);
@@ -1030,6 +1063,10 @@ impl<'a> Batch<'a> {
                     self.issues.push(f)
                 }
             }
+            if let Some(bare) = http_edit {
+                if bare { self.bare_http.insert(key.clone()); }
+                else { self.bare_http.remove(&key); }
+            }
             state.insert(key.clone(), single.into_values().next().unwrap())
         };
         self.journal.push(Undo {
@@ -1047,6 +1084,7 @@ impl<'a> Batch<'a> {
         let mut b = Self {
             journal: vec![],
             uncapped: Map::new(),
+            bare_http: Set::new(),
             trace: vec![],
             issues: vec![],
             open: false,
@@ -1467,28 +1505,13 @@ impl<'a> Batch<'a> {
             }
         }
         extended::check(&mut r, base, state, &changed, &removed, false, release, now);
-        // TMSH collection defaults can differ from a file merge. The measured
-        // dual TLS transaction required explicit transport contexts.
+        // Apply TMSH-only grammar after building the net submitted graph.
         if release == Some([17, 5, 1, 6]) {
+            if self.source == "candidate" {
+                extended::transaction_ids(&mut r, state, base);
+            }
             for key in &changed {
-                let o = &state[key];
-                if o.kind != "ltm virtual" || base.contains_key(key) {
-                    continue;
-                }
-                let Some(field) = o.fields.get("profiles") else {
-                    continue;
-                };
-                let profiles = field.list().unwrap_or_default();
-                let attached = |name: &str| checks::pairs(profiles).any(|(p, _)| p.word == name);
-                if attached("/Common/clientssl")
-                    && attached("/Common/serverssl")
-                    && checks::pairs(profiles).any(|(p, opts)| {
-                        p.word == "/Common/tcp" && opts.is_none_or(|args| args.is_empty())
-                    })
-                {
-                    r.issue(key,field.source,field.line,"TLS_TRANSPORT_CONTEXT",
-                        "Specify TCP context all or provide transport profiles for both sides. Implicit contexts failed dual TLS transaction validation on the lab VE.",false);
-                }
+                transport::context(&mut r, key, &state[key], self.bare_http.contains(key), !base.contains_key(key));
             }
         }
         for f in &mut r.issues {

@@ -1,4 +1,5 @@
 mod fastpath;
+pub(crate) use fastpath::transaction_ids;
 mod logic;
 // Cross-object checks. Keep declaration lookup separate from native acceptance.
 mod network;
