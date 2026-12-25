@@ -119,7 +119,9 @@ pub(crate) fn calibrate(
     for key in changed {
         let Some(obj) = state.get(key) else { continue };
         if base.contains_key(key) && (crate::extra_recovery::kind(&obj.kind)
-            || crate::isolated_recovery::kind(&obj.kind)) {
+            || crate::isolated_recovery::kind(&obj.kind)
+            || (obj.kind == "security firewall rule-list"
+                && crate::firewall::detached(state, Some([17, 5, 1, 6])))) {
             result.issue(key, obj.source, obj.line, "EXISTING_DECLARATION",
                 "Only new declarations are covered here. Omit unchanged objects and verify edits against a complete prior state.", false);
         }

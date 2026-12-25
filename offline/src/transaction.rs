@@ -906,6 +906,11 @@ impl<'a> Batch<'a> {
                     && (raw_name != name || !script.resolver_undo.contains(&key)) {
                     return Err("Only a newly declared empty /Common DNS resolver linked to an explicit proxy can be removed in this structural check.");
                 }
+                if raw_name != name
+                    && matches!(kind.as_str(), "security firewall policy" | "security firewall rule-list")
+                    && crate::firewall::detached(state, release) {
+                    return Err("Use the full /Common path to remove a detached AFM declaration.");
+                }
                 if kind == crate::firewall::PORTS
                     && (raw_name != name || !script.port_undo.contains(&key)) {
                     return Err("A structural port-list removal requires a newly declared /Common list with literal numeric ports or ascending ranges.");

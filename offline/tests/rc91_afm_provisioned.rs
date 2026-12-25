@@ -23,6 +23,137 @@ fn hold(r: &Value) {
     assert_ne!(r["rollback_gate"]["verified"], true, "{r}");
 }
 
+const LITERAL: &str = "security firewall rule-list /Common/branches { rules { trusted { action accept ip-protocol tcp source { addresses { 10.91.0.11 } } } } }\n";
+const LINK: &str = "security firewall policy /Common/perimeter { rules { reference { rule-list /Common/branches } } }\n";
+const DROP_LIST: &str = "delete security firewall rule-list /Common/branches\n";
+const DROP_POLICY: &str = "delete security firewall policy /Common/perimeter\n";
+
+#[test]
+fn detached_literal_removal_preserves_the_operational_block() {
+    let direct = LITERAL.replace("rule-list /Common/branches", "policy /Common/perimeter");
+    let linked = format!("{LITERAL}{LINK}");
+    let inverse = format!("{DROP_POLICY}{DROP_LIST}");
+    for base in [BASE.to_owned(), BASE.replace("asm", "apm")] {
+        for (change, undo) in [
+            (LITERAL, DROP_LIST),
+            (&direct, DROP_POLICY),
+            (&linked, &inverse),
+        ] {
+            let generated = verify(&base, change, None);
+            assert_eq!(generated["generated_rollback"]["script"], undo);
+            let supplied = verify(&base, change, Some(undo));
+            assert_eq!(supplied["manual_rollback"]["matches_baseline"], true);
+            for tx in [generated, supplied] {
+                assert_eq!(tx["status"], "PASS");
+                assert_eq!(tx["native_verified"], false);
+                assert_eq!(tx["rollback_gate"]["verified"], true);
+                assert_eq!(tx["change_report"]["decision"], "BLOCK");
+                assert_eq!(tx["change_report"]["factors"][0]["code"], "AFM_DETACHED");
+                assert_eq!(tx["change_report"]["factors"][0]["points"], 80);
+                assert_eq!(tx["dependency_map"]["virtual_count"], 0);
+            }
+            let original = base.replace(AFM, "");
+            for supplied in [None, Some(undo)] {
+                let tx = verify(&original, change, supplied);
+                hold(&tx);
+                assert!(tx["findings"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .any(|f| f["code"] == "OPAQUE"));
+            }
+        }
+        for undo in [
+            DROP_POLICY.to_owned(),
+            DROP_LIST.to_owned(),
+            format!("{DROP_LIST}{DROP_POLICY}"),
+            inverse.replace("/Common/branches", "branches"),
+            inverse.replace("/Common/perimeter", "perimeter"),
+            inverse.replace("branches", "stale"),
+            inverse.replace("branches", "branches extra"),
+            format!("{inverse}{DROP_POLICY}"),
+            inverse.replace("delete", "modify"),
+        ] {
+            let tx = verify(&base, &linked, Some(&undo));
+            hold(&tx);
+            assert_eq!(tx["status"], "FAIL", "{undo}");
+            if undo.starts_with(DROP_LIST) {
+                assert!(tx["findings"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .any(|f| f["code"] == "AFM_DELETE_ORDER"));
+            }
+        }
+    }
+}
+
+#[test]
+fn detached_controls_require_unique_ids_complete_links_and_known_source_syntax() {
+    let linked = format!("{LITERAL}{LINK}");
+    let direct = LITERAL.replace("rule-list /Common/branches", "policy /Common/perimeter");
+    for change in [
+        LINK.to_owned(),
+        format!("{LINK}{LITERAL}"),
+        format!("{LITERAL}{direct}"),
+        format!("{LITERAL}{LITERAL}{LINK}"),
+        format!("{linked}{LINK}"),
+        linked.replace(
+            "rule-list /Common/branches }",
+            "rule-list /Common/missing }",
+        ),
+        linked.replace(
+            "reference {",
+            "reference { rule-list /Common/branches } reference {",
+        ),
+        linked.replace(
+            "trusted {",
+            "trusted { action accept ip-protocol tcp } trusted {",
+        ),
+        linked.replace("perimeter", "branches"),
+        linked.replace("reference", "TRUSTED"),
+        linked.replace("trusted", "branches"),
+        linked.replace("perimeter", "Default"),
+        linked.replace("trusted", "none"),
+        linked.replace("trusted", "\"trusted\""),
+        linked.replace("/Common/", "/Tenant/"),
+        linked.replace("10.91.0.11", "10.91.0.11 10.91.0.11"),
+        linked.replace("10.91.0.11", "10.91.0.11/32"),
+        linked.replace("10.91.0.11", "127.0.0.1"),
+        linked.replace("10.91.0.11", "2001:db8::17"),
+        linked.replace("action accept", "action drop"),
+        linked.replace("tcp", "udp"),
+        linked.replace("tcp", "tcp log yes"),
+        linked.replace("addresses", "address-lists"),
+    ] {
+        assert_ne!(change, linked);
+        hold(&verify(BASE, &change, None));
+    }
+    for base in [
+        BASE.replace(
+            "level nominal }\nsys provision asm",
+            "level minimum }\nsys provision asm",
+        ),
+        format!("{BASE}{AFM}"),
+        format!("{BASE}{LITERAL}"),
+        BASE.replace("ltm { level nominal", "ltm { level none"),
+        BASE.replace(".invalid", ".org"),
+    ] {
+        assert_ne!(base, BASE);
+        hold(&verify(&base, &linked, None));
+    }
+    hold(&verify(
+        &BASE.replace(AFM, ""),
+        &format!("{AFM}{linked}"),
+        None,
+    ));
+    for target in ["17.5.1.5", "17.5.1.7", "17.5.1.06"] {
+        hold(&verify_config(
+            "merge", BASE, &linked, "", target, 0, None, true,
+        ));
+    }
+}
+
 fn exercise(change: &str) {
     let result = verify(BASE, change, None);
     assert_eq!(result["status"], "PASS", "{result}");

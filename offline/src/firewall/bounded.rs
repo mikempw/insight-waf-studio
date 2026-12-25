@@ -88,7 +88,12 @@ pub(crate) fn supported(o: &Obj, state: &Db, release: Option<[u32; 4]>) -> bool 
     release == Some([17, 5, 1, 6])
         && super::command_kind(&o.kind)
         && super::provisioned(state)
-        && (o.afm_created || protocol(o, state).is_some() || super::literal::supported(o, state))
+        && (o.afm_created
+            || protocol(o, state).is_some()
+            || super::literal::supported(o, state)
+            || (o.source == "candidate"
+                && matches!(o.kind.as_str(), POLICY | RULES)
+                && super::detached(state, release)))
 }
 
 pub(crate) fn attachment(o: &Obj, name: &str, state: &Db, release: Option<[u32; 4]>) -> bool {
