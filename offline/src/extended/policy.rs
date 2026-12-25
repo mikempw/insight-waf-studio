@@ -200,8 +200,13 @@ impl Scan<'_, '_> {
                 }
                 let mut ids = Set::new();
                 for (id, entry) in pairs(entries) {
-                    if !id.word.parse::<u32>().is_ok_and(|v| ids.insert(v))
-                        || entry.is_none_or(|b| b.is_empty())
+                    let invalid_index = !id.word.parse::<u32>().is_ok_and(|v| ids.insert(v));
+                    if entry.is_none_or(|b| b.is_empty())
+                        || (invalid_index && !(self.out.modeled_merge && matches!(
+                            (field, crate::http_routing::route_hazard(self.state, self.release)),
+                            ("actions", Some("POLICY_ACTION_INDEX")) |
+                            ("conditions", Some("POLICY_CONDITION_INDEX"))
+                        )))
                     {
                         self.policy_line(
                             i,

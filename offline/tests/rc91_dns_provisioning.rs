@@ -97,3 +97,133 @@ fn alternate_ports_remain_unproven_even_with_nominal_gtm() {
         }
     }
 }
+
+fn isolated_listener(transport: &str, profile: &str) -> String {
+    format!("ltm virtual /Common/entry {{ destination /Common/198.51.100.123:443 ip-protocol {transport} profiles {{ /Common/{transport} {{ }} /Common/{profile} }} }}\n")
+}
+const STANDALONE: [(&str, &str, &str); 3] = [
+    ("tcp", "dns { }", "DNS_SCOPE"),
+    ("udp", "dns { }", "DNS_SCOPE"),
+    (
+        "udp",
+        "clientssl { context clientside }",
+        "UDP_CLIENTSSL_REVIEW",
+    ),
+];
+
+#[test]
+fn removing_one_accepted_listener_never_proves_tls_or_dns() {
+    let undo = "delete ltm virtual /Common/entry\n";
+    for module in ["asm", "apm"] {
+        let base = lab(module);
+        for (transport, profile, code) in STANDALONE {
+            let text = isolated_listener(transport, profile);
+            let generated = check(&base, &text, None);
+            assert_eq!(generated["generated_rollback"]["script"], undo);
+            let supplied = check(&base, &text, Some(undo));
+            assert_eq!(supplied["manual_rollback"]["matches_baseline"], true);
+            for r in [&generated, &supplied] {
+                assert_eq!(r["status"], "PASS");
+                assert_eq!(r["rollback_gate"]["verified"], true);
+                assert_eq!(r["change_report"]["decision"], "BLOCK");
+                assert_eq!(r["change_report"]["factors"][0]["code"], code);
+                assert_eq!(r["change_report"]["factors"][0]["points"], 80);
+            }
+            let failed = check(&base, &text, Some("delete ltm virtual /Common/other\n"));
+            assert_eq!(failed["status"], "FAIL");
+            assert_eq!(failed["rollback_gate"]["verified"], false);
+            assert_eq!(failed["manual_rollback"]["matches_baseline"], false);
+            assert_eq!(
+                failed["manual_rollback"]["residual_objects"][0],
+                "ltm virtual /Common/entry"
+            );
+            let request = serde_json::json!({"source":"203.0.113.25","destination":"198.51.100.123","protocol":transport,"port":443});
+            let traced = bigip_offline::verify_with_flow(
+                "merge",
+                &base,
+                &text,
+                "",
+                "17.5.1.6",
+                0,
+                None,
+                true,
+                Some(&request.to_string()),
+            );
+            assert_eq!(traced["flow"]["review"], true);
+            assert_eq!(traced["change_report"]["decision"], "BLOCK");
+            let after = &traced["flow"]["after"];
+            assert_eq!(after["virtual"], "/Common/entry");
+            assert!(after["pool"].is_null());
+            if code == "DNS_SCOPE" {
+                assert_eq!(after["dns"]["status"], "UNRESOLVED");
+                assert_eq!(after["dns"]["response_verified"], false);
+                assert_eq!(after["dns"]["traffic_verified"], false);
+            } else {
+                assert!(after["dns"].is_null());
+                assert_eq!(after["http_stack"]["status"], "UNRESOLVED");
+            }
+        }
+    }
+}
+
+#[test]
+fn no_standalone_listener_exemption_for_other_scopes() {
+    let base = lab("asm");
+    for (transport, profile, _) in STANDALONE {
+        let text = isolated_listener(transport, profile);
+        for other in [
+            text.replace(":443 ", ":8443 "),
+            text.replace("198.51.100.123:443", "2001:db8::1.443"),
+            text.replace("/Common/entry", "/App/entry"),
+            text.replace(" ip-protocol ", " disabled ip-protocol "),
+            text.replace(" profiles ", " pool /Common/missing profiles "),
+            text.replace(
+                " profiles ",
+                " source-address-translation { type automap } profiles ",
+            ),
+            format!("{text}{text}"),
+            format!("ltm node /Common/other {{ address 192.0.2.87 }}\n{text}"),
+        ] {
+            assert_ne!(text, other);
+            let r = check(&base, &other, None);
+            assert_ne!(r["status"], "PASS", "{other}");
+            assert_ne!(r["rollback_gate"]["verified"], true);
+        }
+        for inventory in [
+            base.replace("nominal", "none"),
+            format!("{base}ltm node /Common/other {{ address 192.0.2.87 }}\n"),
+            format!("{base}sys provision gtm {{ level nominal }}\n"),
+        ] {
+            assert_ne!(check(&inventory, &text, None)["status"], "PASS");
+        }
+        let r = verify_config("merge", &base, &text, "", "17.5.1.5", 0, None, true);
+        assert_ne!(r["status"], "PASS");
+    }
+}
+
+#[test]
+fn only_exact_merge_scope_can_model_standalone_removal() {
+    let base = lab("asm");
+    for (protocol, profile, _) in STANDALONE {
+        let text = isolated_listener(protocol, profile);
+        for version in [" 17.5.1.6", "17.5.1.6 ", "17.5.1.06", "017.5.1.6"] {
+            let tx = verify_config("merge", &base, &text, "", version, 0, None, true);
+            assert_eq!(tx["status"], "ERROR");
+            assert_eq!(tx["findings"][0]["source"], "target");
+        }
+        let full = format!("{base}{text}");
+        let tmsh=format!("create ltm virtual /Common/entry destination /Common/198.51.100.123:443 ip-protocol {protocol} profiles add {{ /Common/{protocol} {{ }} /Common/{profile} }}\n");
+        for (mode, b, c) in [
+            ("transaction", &base, tmsh.as_str()),
+            ("compare", &base, full.as_str()),
+            ("audit", &full, ""),
+        ] {
+            let tx = verify_config(mode, b, c, "", "17.5.1.6", 0, None, true);
+            assert_eq!(tx["status"], "REVIEW", "{mode}");
+            assert_ne!(tx["rollback_gate"]["verified"], true);
+        }
+        let unknown = verify_config("merge", &base, &text, "", "", 0, None, true);
+        assert_eq!(unknown["status"], "REVIEW");
+        assert_eq!(unknown["rollback_gate"]["verified"], false);
+    }
+}

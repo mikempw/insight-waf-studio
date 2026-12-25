@@ -170,6 +170,34 @@ fn hold_partial_inventory_unproven_stacks_unknown_parent_and_wrong_targets() {
    service(&[UDP,HTTP,REUSE,ROUTER,CLIENT],false,false),
    service(&[UDP,HTTP,CLIENT,CLIENT],false,false),
    service(&[UDP,HTTP,"/Common/http2 { context clientside }",CLIENT],false,false),
-   "ltm virtual /Common/shop { destination /Common/10.20.1.100:443 ip-protocol udp profiles { /Common/udp { } /Common/clientssl { context clientside } } }\n".to_owned(),
  ]{unverified(&check(BASE,&change,None));}
+}
+
+#[test]
+fn isolated_udp_clientssl_removal_requires_one_unambiguous_listener() {
+    let change = "ltm virtual /Common/shop { destination /Common/10.20.1.100:443 ip-protocol udp profiles { /Common/udp { } /Common/clientssl { context clientside } } }\n";
+    let undo = "delete ltm virtual /Common/shop\n";
+    for supplied in [None, Some(undo)] {
+        let r = check(BASE, change, supplied);
+        assert_eq!(r["status"], "PASS");
+        assert_eq!(r["rollback_gate"]["verified"], true);
+        assert_eq!(r["generated_rollback"]["script"], undo);
+        assert_eq!(r["change_report"]["decision"], "BLOCK");
+        assert_eq!(r["change_report"]["factors"][0]["code"], "UDP_CLIENTSSL_REVIEW");
+        assert_eq!(r["change_report"]["factors"][0]["points"], 80);
+        assert_eq!(r["native_verified"], false);
+    }
+    unverified(&check(BASE, change, Some("delete ltm virtual /Common/other\n")));
+    for other in [
+        change.replace(":443 ", ":444 "),
+        change.replace("context clientside", "context all"),
+        change.replace("context clientside", "context serverside"),
+        change.replace("context clientside", "context clientside context clientside"),
+        change.replace("/Common/udp { }", "/Common/udp { context all }"),
+        change.replace("/Common/shop", "/Common/sub/shop"),
+        change.replace("10.20.1.100", "224.1.2.3"),
+        format!("{change}{}", change.replace("/shop", "/other").replace(".100:", ".101:")),
+    ] {
+        unverified(&check(BASE, &other, None));
+    }
 }

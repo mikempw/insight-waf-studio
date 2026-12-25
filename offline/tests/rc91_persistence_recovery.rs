@@ -246,3 +246,144 @@ fn padded_release_cannot_qualify_the_inverse_without_its_traffic_block() {
         }
     }
 }
+
+const BOTH: &str = "ltm persistence cookie /Common/session { defaults-from /Common/cookie }
+ltm persistence source-addr /Common/session { defaults-from /Common/source_addr }
+";
+
+#[test]
+fn shared_path_keeps_both_dependencies_and_blocks_effective_binding() {
+    for base in [BASE.to_owned(), BASE.replace("asm", "apm")] {
+        for service in [SERVICE.to_owned(), SERVICE.replace(" /Common/http { }", "")] {
+            let change = format!("{BOTH}{service}");
+            let check =
+                |undo: Option<&str>| verify_config("merge", &base, &change, "", VER, 0, undo, true);
+            let tx = check(None);
+            let graph = &tx["dependency_map"];
+            let objects = graph["objects"].as_array().unwrap();
+            let listener = objects
+                .iter()
+                .position(|k| k == "ltm virtual /Common/front")
+                .unwrap();
+            let edges = graph["after"]["dependencies"][listener].as_array().unwrap();
+            assert_eq!(edges.len(), 3);
+            let undo = tx["generated_rollback"]["script"].as_str().unwrap();
+            let mut steps: Vec<_> = undo.lines().collect();
+            assert_eq!(steps[0], "delete ltm virtual /Common/front");
+            let mut typed = vec![];
+            for kind in ["cookie", "source-addr"] {
+                let key = format!("ltm persistence {kind} /Common/session");
+                let index = objects.iter().position(|k| k == &key).unwrap();
+                assert!(edges.iter().any(|k| k == index));
+                let position = steps
+                    .iter()
+                    .position(|s| *s == format!("delete {key}"))
+                    .unwrap();
+                typed.push(position);
+                let mut changed = steps.clone();
+                let step = changed.remove(position);
+                let omitted = check(Some(&changed.join("\n")));
+                assert_eq!(omitted["status"], "FAIL");
+                assert_eq!(omitted["rollback_gate"]["verified"], false);
+                changed.insert(0, step);
+                let early = check(Some(&changed.join("\n")));
+                assert_eq!(early["manual_rollback"]["steps"][0]["status"], "FAILED");
+                assert_eq!(early["rollback_gate"]["verified"], false);
+            }
+            steps.swap(typed[0], typed[1]);
+            let q = r#"{"source":"203.0.113.4","destination":"198.51.100.2","protocol":"tcp","port":80}"#;
+            let flow = verify_with_flow("merge", &base, &change, "", VER, 0, None, true, Some(q));
+            for component in ["source_group", "cookie_persistence"] {
+                assert_eq!(
+                    flow["flow"]["after"][component]["status"], "UNRESOLVED",
+                    "{component}"
+                );
+            }
+            for result in [
+                tx.clone(),
+                check(Some(undo)),
+                check(Some(&steps.join("\n"))),
+                flow,
+            ] {
+                assert_eq!(result["status"], "PASS");
+                assert_eq!(result["rollback_gate"]["verified"], true);
+                assert_eq!(result["change_report"]["decision"], "BLOCK");
+                let hold = &result["change_report"]["factors"][0];
+                assert_eq!(hold["code"], "PERSIST_AMBIGUOUS_TYPE");
+                assert_eq!(hold["points"], 80);
+                assert_eq!(result["native_verified"], false);
+            }
+        }
+    }
+}
+
+#[test]
+fn shared_path_never_promotes_other_versions_transactions_or_existing_objects() {
+    let text = format!("{BOTH}{SERVICE}");
+    let commands = text
+        .lines()
+        .map(|line| {
+            format!(
+                "create {}",
+                line.strip_suffix(" }").unwrap().replacen(" { ", " ", 1)
+            )
+        })
+        .collect::<Vec<_>>()
+        .join("\n");
+    let existing = format!("{BASE}{BOTH}");
+    let altered = BASE.replace("asm", "afm");
+    for (mode, base, version, change) in [
+        ("merge", BASE, "17.5.1.5", text.clone()),
+        ("merge", BASE, "17.5.1.7", text.clone()),
+        ("transaction", BASE, VER, commands),
+        ("merge", &existing, VER, SERVICE.to_owned()),
+        ("merge", &altered, VER, text.clone()),
+        (
+            "merge",
+            BASE,
+            VER,
+            text.replace("default yes", "default no"),
+        ),
+        (
+            "merge",
+            BASE,
+            VER,
+            text.replace("source_addr }", "source_addr timeout 60 }"),
+        ),
+        (
+            "merge",
+            BASE,
+            VER,
+            text.replace("cookie }", "cookie method insert }"),
+        ),
+        ("merge", BASE, VER, text.replace("8080", "8090")),
+        (
+            "merge",
+            BASE,
+            VER,
+            text.replace("type automap", "type none"),
+        ),
+        (
+            "merge",
+            BASE,
+            VER,
+            text.replace(
+                "persist { /Common/session { default yes } }",
+                "fallback-persistence /Common/session",
+            ),
+        ),
+    ] {
+        let tx = verify_config(mode, base, &change, "", version, 0, None, true);
+        assert_ne!(tx["status"], "PASS", "{change}");
+        assert_ne!(tx["rollback_gate"]["verified"], true, "{change}");
+        assert!(
+            tx["findings"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|f| f["code"] == "PERSIST_AMBIGUOUS_TYPE"),
+            "{change} {}",
+            tx["findings"]
+        );
+    }
+}

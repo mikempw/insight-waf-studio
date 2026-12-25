@@ -1,5 +1,5 @@
-//! Forward predictions for three bare-listener merge shapes. The replay
-//! must still hold recovery, and other inputs cannot inherit the advisory.
+//! One listener can be removed in the model. Keep service delivery blocked
+//! and never infer a working DNS resolver or TLS session from the inverse.
 use serde_json::json;
 use studio_validation::{predict, VERSION};
 
@@ -9,19 +9,20 @@ const TLS: &str = "ltm virtual /Common/flow91_listener { destination /Common/198
 
 fn assert_advisory(base: &str, change: &str, code: &str, check: &str) {
     let prediction = predict(base, change).unwrap();
-    assert_eq!(prediction["strict"], "REVIEW", "{prediction}");
-    assert_eq!(prediction["result"]["prediction"], "ACCEPTANCE_POSSIBLE");
-    assert_eq!(prediction["result"]["code"], code);
-    assert!(prediction["result"]["action"]
-        .as_str()
-        .unwrap()
-        .contains(check));
-    assert_eq!(prediction["findings"], json!([code, "ROLLBACK_REQUIRED"]));
+    assert_eq!(prediction["strict"], "PASS", "{prediction}");
+    assert_eq!(prediction["result"]["prediction"], "MODELED_PASS");
+    assert_eq!(prediction["result"]["code"], "STRICT_PASS");
+    assert_eq!(prediction["findings"], json!([]));
     for key in ["nativeVerified", "deploymentEnabled", "eligible"] {
         assert_eq!(prediction[key], false);
     }
     let tx = bigip_offline::verify_config("merge", base, change, "", VERSION, 0, None, true);
-    assert_eq!(tx["rollback_gate"]["verified"], false);
+    assert_eq!(tx["rollback_gate"]["verified"], true);
+    assert_eq!(tx["change_report"]["decision"], "BLOCK");
+    let risk = &tx["change_report"]["factors"][0];
+    assert_eq!(risk["code"], code);
+    assert_eq!(risk["points"], 80);
+    assert!(risk["reason"].as_str().unwrap().contains(check));
     assert_eq!(tx["native_verified"], false);
     for key in ["proposal", "baseline"] {
         assert_eq!(prediction[key], tx["change_report"]["sha256"][key]);
@@ -29,10 +30,10 @@ fn assert_advisory(base: &str, change: &str, code: &str, check: &str) {
 }
 
 #[test]
-fn modeled_dns_and_udp_client_tls_are_forward_only_on_both_lab_profiles() {
+fn modeled_dns_and_udp_client_tls_remain_blocked_on_both_lab_profiles() {
     for base in [LAB.to_owned(), LAB.replace("asm", "apm")] {
         for change in [DNS.to_owned(), DNS.replace("udp", "tcp")] {
-            assert_advisory(&base, &change, "DNS_SCOPE", "DNS query");
+            assert_advisory(&base, &change, "DNS_SCOPE", "Verify queries");
         }
         assert_advisory(&base, TLS, "UDP_CLIENTSSL_REVIEW", "handshake");
         let renamed = TLS
