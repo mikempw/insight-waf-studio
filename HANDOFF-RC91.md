@@ -2,6 +2,10 @@
 
 ## Current paired validation
 
+Use the six `-generalization` assets and [service variation report](RC91-GENERALIZATION.md). The first 72 configurations exposed 68 undecided observations across the two VEs. After the parser change, all 144 predictions on a separate 72-case set matched MCPD on first comparison. The [54 repairs](test/rc91-ve-matrix-repairs.json) have their own receipts. This measures forward acceptance of new endpoint combinations within known patterns. Both incident holds and all 73 committed recovery reviews remain open.
+
+## Earlier source translation checks
+
 Use the six `-snat` assets and [source address translation report](RC91-SNAT.md). Studio separates configured source translation from the backend pool and shows uncertainty when the effective mode or member address is unclear. The [persistence examples](RC91-PERSISTENCE.md) are included. Both incident holds remain active. No live session or committed rollback qualification follows from merge acceptance.
 
 ## Earlier session persistence checks
