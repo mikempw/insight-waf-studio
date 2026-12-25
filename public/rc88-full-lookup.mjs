@@ -38,6 +38,13 @@ function lookupRecorded(query,current){
    // A matching forward acceptance on the APM peer supplies no ASM rollback evidence.
    if(modules!=='asm,ltm'||peerStatus!=='REVIEW'||JSON.stringify(peerFindings)!==JSON.stringify(findings)||
       matrix.activeStrict?.[proposalSha256+'-'+(1-profile)])return null;
+  }else if(proposalSha256==='7b4a62440f0576db4258f4a736458543cf1fa613e287710f1793393476bf5c91'){
+   // RC.88 part 5, row 151. Only APM could validate the URL filter and
+   // its removal in a discarded batch. Preserve the original ASM review.
+   if(entry[0]!==5||modules!=='apm,ltm'||profiles[1-profile]!=='asm,ltm'||
+      peerStatus!=='REVIEW'||JSON.stringify(findings)!=='["OPAQUE","ROLLBACK_REQUIRED"]'||
+      JSON.stringify(peerFindings)!==JSON.stringify(findings)||
+      Object.hasOwn(matrix.activeStrict,proposalSha256+'-'+(1-profile)))return null;
   }else if(findings.includes('OPAQUE')){
    if(peerStatus!=='PASS')return null;
   }else{

@@ -59,7 +59,9 @@ test('new declarations are disjoint, finite, byte-bound and independently predic
   const changes=compareForecasts(original,active.results[index]);
   const passes=changes.filter(([i,p])=>active.results[index].rows[p].strict[i]==='P');
   if(original.part==='pairs'){
-   assert.equal(passes.length,60);
+   assert.equal(passes.length,68);
+   const filters=new Set([1,39,40,41,42,43,44,47]);
+   assert.deepEqual(passes.filter(([i,p])=>p===1&&filters.has(i)),[...filters].map(i=>[i,1]));
    const categories=new Set([16,124,131,137,142,146,149]);
    assert.deepEqual(passes.filter(([i,p])=>p===1&&categories.has(i)),[...categories].map(i=>[i,1]));
   }

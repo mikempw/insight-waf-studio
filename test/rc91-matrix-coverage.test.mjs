@@ -99,6 +99,12 @@ test('pair coverage keeps 21 extra TLS controls distinct from direct pair mutati
   assert.equal(matrix.pairControls['extra-tls'][p].planned,21);
   assert.equal(number(matrix.pairControls,p,'observed'),observed('controls')?153:0);
   assert.deepEqual(matrix.pairDetails['ltm+apm'].pairReference.outcomes[p].missingFlags,['swg']);
+  // Modeled deletion of a detached filter establishes neither SWG nor
+  // URLDB provisioning. Even a paired acceptance retains both missing flags.
+  assert.equal(matrix.byObjectFamily.SWG[p].missingProvisionFlags,matrix.byObjectFamily.SWG[p].observed);
+  const filter=matrix.pairDetails['apm+url-db'].pairReference.outcomes[p];
+  assert.deepEqual(filter.missingFlags,['swg','urldb']);
+  if(observed('pairs'))assert.equal(filter.status,'ACCEPTED');
   for(const name of names)assert.equal(matrix.pairDimensions[name][p].planned,34);
  }
 });

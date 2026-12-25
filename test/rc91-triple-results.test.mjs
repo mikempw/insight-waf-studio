@@ -28,7 +28,7 @@ test('all selected three-family references, controls and profiles have paired ob
  for(const [part,pin] of Object.entries(report.pins))assert.equal(pin,extended.receipts[part]);
  assert.deepEqual(report.results,{
   'asm,ltm':{accepted:816,mcpd:739,syntax:77,input:0,strictPass:120,strictReview:696},
-  'apm,ltm':{accepted:816,mcpd:739,syntax:77,input:0,strictPass:77,strictReview:739}
+  'apm,ltm':{accepted:816,mcpd:739,syntax:77,input:0,strictPass:105,strictReview:711}
  });
  for(const d of report.diagnostics){
   assert.equal(d.variant,'control');
@@ -40,7 +40,7 @@ test('all selected three-family references, controls and profiles have paired ob
 test('every builder selection is bound to a profile, declaration, version and strict status',async()=>{
  const ctx={TextEncoder,TextDecoder,atob,postMessage:r=>ctx.tx=r};
  runInNewContext(readFileSync('public/offline-worker.js','utf8'),ctx);
- let position=0,prior=0,categories=0;
+ let position=0,prior=0,categories=0,filters=0,both=0;
  const promoted=[0,0],riskHeld=[0,0],previous=[0,0];
  for(const part of parts){
   const record=await readObservation(part);
@@ -96,6 +96,16 @@ test('every builder selection is bound to a profile, declaration, version and st
       assert.match(tx.generated_rollback.script,/^delete sys url-db url-category \/Common\/rc91_category$/m);
       categories++;
      }
+     const filter=profile==='apm,ltm'&&/^apm url-filter /m.test(change);
+     const points=tx.change_report.factors.filter(f=>f.code==='URL_FILTER_UNTESTED').map(f=>f.points);
+     assert.deepEqual(points,filter?[80]:[]);
+     if(filter){
+      assert.equal(result.blocked,true);
+      assert.equal(tx.native_verified,false);
+      assert.match(tx.generated_rollback.script,/^delete apm url-filter \/Common\/rc91_filter$/m);
+      if(category)both++;
+      filters++;
+     }
      if(result.blocked)riskHeld[j]++;
     }
     if(variant==='control')assert.notEqual(tx.rollback_gate.verified,true);
@@ -105,16 +115,16 @@ test('every builder selection is bound to a profile, declaration, version and st
  assert.equal(position,1632);
  assert.equal(prior,6);
  assert.deepEqual(previous,[10,10]);
- assert.equal(categories,21);
- assert.deepEqual(promoted,[110,67]);
- assert.deepEqual(riskHeld,[36,42]);
+ assert.deepEqual([categories-both,both,filters],[21,7,28]);
+ assert.deepEqual(promoted,[110,95]);
+ assert.deepEqual(riskHeld,[36,70]);
 });
 
 test('first SSLO use and incomplete recovery still block every accepted three-family review',async()=>{
  const report=await rehearsalAudit(false,parts);
- assert.equal(report.total,1435);
- assert.deepEqual(report.counts,{FIRST_USE_BLOCKED:272,STRUCTURAL_ONLY:315,OTHER_PROFILE:848});
- assert.equal(report.structural,1163);
- assert.equal(report.alternatives,848);
+ assert.equal(report.total,1407);
+ assert.deepEqual(report.counts,{FIRST_USE_BLOCKED:272,STRUCTURAL_ONLY:308,OTHER_PROFILE:827});
+ assert.equal(report.structural,1135);
+ assert.equal(report.alternatives,827);
  assert.equal(report.deploymentEnabled,false);
 });

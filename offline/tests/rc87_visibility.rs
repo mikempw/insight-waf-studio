@@ -12,7 +12,7 @@ fn base(modules: &[&str]) -> String {
 }
 
 #[test]
-fn only_the_separately_provisioned_filter_control_recovers() {
+fn only_the_full_control_and_the_scoped_apm_lab_can_model_filter_removal() {
     let modules = ["apm", "asm", "ltm", "swg"];
     for bits in 0..16 {
         let provisioned = modules
@@ -24,16 +24,27 @@ fn only_the_separately_provisioned_filter_control_recovers() {
         for undo in [None, Some(UNDO)] {
             let r = verify_config("merge", &original, FILTER, "", RELEASE, 0, undo, true);
             assert_eq!(r["native_verified"], false);
+            // The earlier four-module restoration remains independent of the
+            // later APM/LTM validation-only rehearsal on the empty inventory.
+            let apm_lab = bits == 0b0101;
+            let recovered = bits == 0b1111 || apm_lab;
             assert_eq!(
-                r["rollback_gate"]["verified"],
-                bits == 15,
+                r["rollback_gate"]["verified"], recovered,
                 "{provisioned:?} {}",
                 r["findings"]
             );
-            if bits == 15 {
+            if recovered {
                 assert_eq!(r["status"], "PASS");
                 assert_eq!(r["generated_rollback"]["script"], UNDO);
                 assert_eq!(r["generated_rollback"]["matches_baseline"], true);
+                let factors = r["change_report"]["factors"].as_array().unwrap();
+                assert_eq!(
+                    factors.iter().any(|f| f["code"] == "URL_FILTER_UNTESTED"),
+                    apm_lab
+                );
+                if apm_lab {
+                    assert_eq!(r["change_report"]["decision"], "BLOCK");
+                }
                 if undo.is_some() {
                     assert_eq!(r["manual_rollback"]["matches_baseline"], true);
                 }

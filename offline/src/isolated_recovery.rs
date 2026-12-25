@@ -151,8 +151,9 @@ pub(super) fn detached(object: &Obj, state: &Db) -> bool {
                 && other.fields.get("defaults-from").and_then(crate::Field::val) == Some("/Common/clientssl"),
             "net vlan" => other.fields.len() == 1 && other.fields.contains_key("tag"),
             "security dos profile" | "sys url-db url-category" => true,
+            "apm url-filter" => extended || crate::extra_recovery::visible_filter(other, state),
             "ltm profile analytics" | "ltm lsn-pool" | "pem policy" | "security anti-fraud profile"
-            | "apm url-filter" | "security firewall rule-list" | "gtm datacenter" => extended,
+            | "security firewall rule-list" | "gtm datacenter" => extended,
             k => kind(k),
         };
         if !safe || (other.kind != "auth partition" && !other.name.starts_with("/Common/")) {

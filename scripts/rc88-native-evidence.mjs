@@ -52,10 +52,10 @@ export async function forecasts(native=false,current=false){
     const side=profiles.indexOf(modules);
     if(current&&onAcceptedProfile(part,j,side)){
      checkAccepted(part,j,side,tx);
-     if(part===5&&j===149){
+     if(part===5&&(j===149||j===151)){
       assert.equal(side,1);
       assert.equal(tx.change_report.decision,'BLOCK');
-      assert.deepEqual(Array.from(tx.change_report.factors,f=>[f.code,f.points]),[['URL_CATEGORY_UNTESTED',80]]);
+      assert.deepEqual(Array.from(tx.change_report.factors,f=>[f.code,f.points]),[[j===149?'URL_CATEGORY_UNTESTED':'URL_FILTER_UNTESTED',80]]);
      }else if(part===5)assert.equal(tx.change_report.decision,'READY_FOR_REVIEW');
      else{
       assert.equal(tx.change_report.decision,'BLOCK');
@@ -128,7 +128,7 @@ export function checkActiveForecast(active,frozen){
  assert.equal(count,82);
  // Pin the additional paired refusals separately from older adjustments.
  // Each position includes both profiles and the original risk explanation.
- const changed=[],additional=[],accepted=[],asm=[],category=[];
+ const changed=[],additional=[],accepted=[],asm=[],category=[],filter=[];
  for(const [group,{part,inputs,rows}] of expected.entries()){
   const receipt=readReceipt(part);
   assert.equal(receipt.inputs,inputs);
@@ -140,6 +140,7 @@ export function checkActiveForecast(active,frozen){
      assert.deepEqual(rows[1][i],row[i]);
      asm.push([part,i,side,row[i][2]]);
     }else if(part===5&&i===149)category.push([part,i,side,row[i][2]]);
+    else if(part===5&&i===151)filter.push([part,i,side,row[i][2]]);
     else accepted.push([part,i,side,row[i][2]]);
     for(const peer of receipt.reports)assert.deepEqual(peer[i],[0,'ACCEPTED']);
     row[i]=['PASS','MODELED_PASS','STRICT_PASS'];
@@ -162,8 +163,9 @@ export function checkActiveForecast(active,frozen){
  // The APM peer retains its strict review even when both merges were accepted.
  assert.equal(asm.length,22);
  assert.equal(hash(JSON.stringify(asm)),'6aa21a28655fcc6115725f1cd5ab6e0dadbe79302c705e1a78ab72fae3fb3cf9');
- // Keep the original 77-entry pin independent of the single new APM inverse.
+ // Keep the original 77-entry pin independent of both APM inverses.
  assert.deepEqual(category,[[5,149,1,'PROVISIONING_CONTEXT']]);
+ assert.deepEqual(filter,[[5,151,1,'PROVISIONING_CONTEXT']]);
  assert.equal(accepted.length,77);
  assert.deepEqual(accepted.filter(([part])=>part===5).map(row=>row.slice(0,3)),[[5,123,1],[5,125,1],[5,126,1]]);
  assert.equal(hash(JSON.stringify(accepted)),'c19ffa8b1eedb15da0f2ec7f3a3d1cc116a92eb86476273455fe2b755254f4c2');

@@ -15,7 +15,7 @@ import {boundMergeRecovery} from '../public/rollback-evidence.mjs';
 import matrix from '../public/rc91-matrix-data.mjs';
 
 const hash=text=>createHash('sha256').update(text).digest('hex');
-const worker='43bc7082d0839b4cdb2e5ec1e767eda1234d12f663b694ea3ced11a0e2af3ae7';
+const worker='2cb50fe53872fd1a260d4f36b7e03c45d37b832a7eb77ef60dff30b33e1f6314';
 export async function sweepCases(){
  assert.equal(arguments.length,0);
  await prepareFull();
@@ -62,7 +62,7 @@ export async function tripleSweep(native=false){
  assert.ok(arguments.length<=1&&typeof native==='boolean');
  const rows=await sweepCases();
  const strict=load('offline-worker.js',matrix.activeStrictWorker),predict=load('rc88-native-worker.js',worker);
- const profiles=[],summary=[],legacy=[],beforeCategory=[];
+ const profiles=[],summary=[],legacy=[],beforeCategory=[],beforeFilter=[];
  // Recheck the previous synthetic digest separately. Only undo the exact
  // transitions pinned by proposal and profile. Never score this projection.
  const transitions=new Map(Object.values(acceptedUndo).flatMap(entries=>
@@ -95,6 +95,7 @@ export async function tripleSweep(native=false){
     summary.push([modules,row.sha256,'INPUT_DUPLICATE']);
     legacy.push(summary.at(-1));
     beforeCategory.push(summary.at(-1));
+    beforeFilter.push(summary.at(-1));
     continue;
    }
    assert.ok(forecast,row.label);
@@ -125,19 +126,23 @@ export async function tripleSweep(native=false){
    if(promoted)assert.ok(!row.fault&&tx.status==='PASS');
    legacy.push(promoted||row.sha256===local?
     [modules,row.sha256,'REVIEW','BLOCK','ACCEPTANCE_POSSIBLE','INDEPENDENT_TRIPLE']:summary.at(-1));
-   // Retain the previous synthetic sweep separately. Only the pinned APM
-   // category transitions may differ, and each must retain the traffic hold.
+   // APM URL filters and categories were qualified separately. A triple
+   // with both first gained a modeled inverse with the filter change.
    const category=promoted&&modules==='apm,ltm'&&/^sys url-db url-category /m.test(row.change);
-   if(category){
+   const filter=promoted&&modules==='apm,ltm'&&/^apm url-filter /m.test(row.change);
+   for(const [present,code] of [[category,'URL_CATEGORY_UNTESTED'],[filter,'URL_FILTER_UNTESTED']]){
+    if(!present)continue;
     assert.equal(tx.change_report.decision,'BLOCK',row.label);
-    assert.ok(tx.change_report.factors.some(f=>f.code==='URL_CATEGORY_UNTESTED'&&f.points===80),row.label);
+    assert.deepEqual(tx.change_report.factors.filter(f=>f.code===code).map(f=>f.points),[80],row.label);
    }
-   beforeCategory.push(category?legacy.at(-1):summary.at(-1));
+   beforeFilter.push(filter?legacy.at(-1):summary.at(-1));
+   beforeCategory.push(category?legacy.at(-1):beforeFilter.at(-1));
   }
   profiles.push(counts);
  }
  assert.equal(hash(JSON.stringify(legacy)),'19fd4b1e8c4ce2f0156c9cbdb7b0e244b399668c3ee9d7fd7ccaf22fe89cb263');
  assert.equal(hash(JSON.stringify(beforeCategory)),'58ba8468b43ca911889ad514004b47145eb84df528eb69369c8e10cc36a1b766');
+ assert.equal(hash(JSON.stringify(beforeFilter)),'34ca043b1461f5a65c81e96cbc72218c44afdc6d0da9edb34e3389322ea90f1a');
  return {source:'SYNTHETIC_OFFLINE',version:matrix.version,build:matrix.build,worker,
   strictWorker:matrix.activeStrictWorker,plan,digest:hash(JSON.stringify(summary)),profiles,
   total:summary.length,nativeComparisons:comparisons,deviceObservations:0,blocked:true,
