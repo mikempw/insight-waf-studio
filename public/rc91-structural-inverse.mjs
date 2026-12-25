@@ -12,6 +12,9 @@ const tiers=[
  ['ltm virtual','gtm wideip a','gtm wideip aaaa','gtm wideip mx','gtm wideip srv','gtm wideip naptr','gtm wideip cname'],
  ['ltm rule','ltm policy','gtm link','security firewall policy','apm profile access'],
  ['ltm snatpool','gtm pool a','gtm pool aaaa','gtm pool mx','gtm pool srv','gtm pool naptr','gtm pool cname','ltm pool','asm policy','apm policy access-policy','security firewall rule-list'],
+ // Remove DNS pools before the servers supplying their virtual members.
+ // Server prerequisites (data centers and monitors) must outlive them.
+ ['gtm server'],
  ['ltm snat-translation','ltm persistence cookie','ltm persistence source-addr','security firewall address-list','ltm node','ltm profile http','ltm profile dns','ltm profile client-ssl','ltm profile server-ssl','net self','gtm datacenter'],
  ['apm resource webtop','apm url-filter','ltm lsn-pool','ltm profile analytics','pem policy',
   'security anti-fraud profile','security dos profile','sys url-db url-category','security log profile'],
@@ -57,9 +60,19 @@ async function known({base,change,modules,version:v=version,build:b=build}){
  const scope={modules,version,build,baselineSha256:await hash(base),proposalSha256:await hash(change)};
  const record=matrixLookup(scope);
  check(record?.exact&&record.native==='ACCEPTED'&&record.strict==='REVIEW'&&!record.template&&!record.rollback);
- return {scope,record};
+ const sites=/^gtm server /m.test(change);
+ if(sites){
+  // Keep new server support confined to these measured declarations.
+  // Names or a matching graph alone are insufficient for another proposal.
+  const {sitesExamples}=await import('./rc91-sites-examples.mjs');
+  if(!sitesExamples().some(row=>row.text===change)){
+   const {queriesExamples}=await import('./rc91-queries-examples.mjs');
+   check(queriesExamples().some(row=>row.text===change));
+  }
+ }
+ return {scope,record,sites};
 }
-function plan({base,change,tx},{scope,record}){
+function plan({base,change,tx},{scope,record,sites}){
  validReport(tx,scope,'REVIEW');
  check(tx.findings.every(f=>f.level==='REVIEW')&&same(record.warnings,[...new Set(tx.findings.map(f=>f.code))]));
  const state=stanzas(base),objects=stanzas(change);
@@ -78,6 +91,7 @@ function plan({base,change,tx},{scope,record}){
    /^([a-z0-9 -]+) \/Common\/[a-zA-Z0-9_.-]+$/.exec(name)?.[1];
   const rank=tiers.findIndex(t=>t.includes(kind));
   check(rank>=0&&!state.has(name));
+  if(kind==='gtm server')check(sites);
   // For these recorded custom profiles, delete a child before its
   // parent even when the original declaration listed the child first.
   let order=rank;

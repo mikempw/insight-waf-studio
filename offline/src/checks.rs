@@ -5,6 +5,7 @@ use std::{
     net::IpAddr,
 };
 pub type Graph = Map<String, Set<String>>;
+#[derive(Default)]
 pub struct Results {
     pub issues: Vec<Value>,
     pub total: usize,
@@ -36,6 +37,15 @@ impl Results {
         if self.issues.len() < 500 {
             let mut finding = json!({"level":if fail{"FAIL"}else{"REVIEW"},"object":k,"source":src,"line":line,"code":code,"message":msg});
             match code {
+                "DNS_SITE_DATACENTER" | "DNS_SITE_MONITOR" | "DNS_SITE_SERVER" | "DNS_SITE_VIRTUAL" => {
+                    let id = match code {
+                        "DNS_SITE_DATACENTER" => "01070189",
+                        "DNS_SITE_MONITOR" => "01070022",
+                        _ => "01070226",
+                    };
+                    finding["f5_reference"] = json!({"message_id":id,"source":"17.5.1.6 VE missing-reference example"});
+                    finding["remediation"] = json!("Load the referenced objects and verify the exact partition, server and virtual server names. An incomplete export can hide an existing dependency.");
+                }
                 "DUPLICATE_NODE_ADDRESS" => {
                     finding["f5_reference"] = json!({"message_id":"0107176c","source":"17.5.1.6 VE"});
                     finding["remediation"] = json!("Reuse the existing node for another pool or supply a distinct address in this route domain.");

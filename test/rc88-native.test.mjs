@@ -44,7 +44,7 @@ test('bind to the exact target and strict report without granting recovery',asyn
 
 test('RC.91 preserves the RC.88 forward predictions and strictly blocks eight rejected originals and their measured variants',async()=>{
  const active=await forecasts(false,true);
- assert.equal(active.worker,'1d4dc3ee6e72127f750ea7952604ba804b9e2372eb8d9c57462b7c4a0a9dbad2');
+ assert.equal(active.worker,'e58564319ada1eefc9ecafe13e8f708049c3b7560c71f206226e4c281fd7d5fc');
  checkActiveForecast(active,JSON.parse(readFileSync('test/rc88-native-forecast.json')));
  const {differences,unknown}=compare(active,true);
  assert.deepEqual([differences,unknown],[[],[]]);

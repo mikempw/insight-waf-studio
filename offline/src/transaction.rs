@@ -12,6 +12,7 @@ struct Script {
     text: String,
     parts: Vec<(usize, Range<usize>)>,
     names: Names,
+    site_undo: crate::dns::SiteUndo,
 }
 impl Script {
     fn new(input: &str) -> Result<Self, Error> {
@@ -92,7 +93,7 @@ impl Script {
                 names.insert(w.to_owned(), format!("/Common/{w}"));
             }
         }
-        Ok(Self { text, parts, names })
+        Ok(Self { text, parts, names, site_undo: Default::default() })
     }
 }
 fn path<'a>(s: &'a str, names: &'a Names) -> Result<&'a str, &'static str> {
@@ -697,7 +698,7 @@ impl<'a> Batch<'a> {
         if diagnostic && !afm && !(self.source == "rollback"
             && action == "delete"
             && release == Some([17, 5, 1, 6])
-            && (crate::dns::supported(&kind, release)
+            && (kind == "gtm server" || crate::dns::supported(&kind, release)
                 || crate::isolated_recovery::kind(&kind)
                 || matches!(kind.as_str(), "security firewall policy" | "security firewall rule-list"
                     | "security firewall address-list" | "apm policy access-policy"
@@ -801,6 +802,15 @@ impl<'a> Batch<'a> {
             if diagnostic {
                 if !old.is_some_and(|o| o.source == "candidate") {
                     return Err("Diagnostic undo requires a declaration in the candidate.");
+                }
+                if kind == "gtm server" && (raw_name != name || !script.site_undo.allowed(&key)) {
+                    return Err("Only a new GTM server with one modeled service or a BIG-IP prober can be removed in this structural check.");
+                }
+                if script.site_undo.referenced(&key, state) {
+                    let message = "Remove the Wide IP before its pool, then the GTM servers before their monitors and datacenters.";
+                    self.issues.push(json!({"level":"FAIL","code":"DNS_SITE_DELETE_ORDER",
+                        "source":self.source,"object":key,"line":line,"message":message}));
+                    return Err(message);
                 }
                 if !old.is_some_and(|o| return_only_rule(o, release)
                     || crate::firewall::supported(o, state, release)
@@ -1505,7 +1515,10 @@ pub(super) fn review(
                 out["status"] = json!("ERROR");
                 add_finding(out, error("rollback", l, m)["findings"][0].clone());
             }
-            Ok(undo) => {
+            Ok(mut undo) => {
+                if release == Some([17, 5, 1, 6]) {
+                    undo.site_undo = crate::dns::SiteUndo::inspect(base, state);
+                }
                 let mut copy = state.clone();
                 let reverse = Batch::play(&mut copy, &undo, "rollback", release);
                 // Distinguish newly created objects from edits to the original baseline.

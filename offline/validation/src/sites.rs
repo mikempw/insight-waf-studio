@@ -1,0 +1,356 @@
+//! Forward risk for self-contained A pools with named, static GTM servers.
+//! This is deliberately separate from strict restoration and TMM traffic.
+use crate::{
+    paired,
+    routing::{group, risk},
+    VERSION,
+};
+use serde_json::{json, Value};
+use std::collections::{BTreeMap, BTreeSet};
+use std::net::Ipv4Addr;
+
+fn simple(name: &str) -> bool {
+    name.len() <= 63
+        && name.starts_with(|c: char| c.is_ascii_alphabetic())
+        && name
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b"_-".contains(&b))
+}
+fn common(name: &str) -> bool {
+    name.strip_prefix("/Common/").is_some_and(simple)
+}
+fn address(s: &str) -> Option<Ipv4Addr> {
+    s.parse::<Ipv4Addr>()
+        .ok()
+        .filter(|a| !matches!(a.octets()[0], 0 | 127 | 224..=255))
+}
+fn port(s: &str) -> Option<u16> {
+    s.parse::<u16>()
+        .ok()
+        .filter(|n| *n > 0 && n.to_string() == s)
+}
+
+struct Host<'a> {
+    dc: &'a str,
+    device: &'a str,
+    address: Ipv4Addr,
+    service: Option<&'a str>,
+    monitor: Option<&'a str>,
+    port: Option<u16>,
+    bigip: bool,
+}
+
+fn server<'a>(args: &[&'a str]) -> Option<Host<'a>> {
+    let ["datacenter", dc, "product", product, tail @ ..] = args else {
+        return None;
+    };
+    if !common(dc) {
+        return None;
+    }
+    let mut tail = tail;
+    let [device, "{", "addresses", "{", addresses @ .., "}", "}"] = group(&mut tail, "devices")?
+    else {
+        return None;
+    };
+    if !simple(device) {
+        return None;
+    }
+    let ip = match addresses {
+        [ip] | [ip, "{", "}"] => *ip,
+        _ => return None,
+    };
+    let mut host = Host {
+        dc,
+        device,
+        address: address(ip)?,
+        service: None,
+        monitor: None,
+        port: None,
+        bigip: *product == "bigip",
+    };
+    if host.bigip {
+        return (tail == ["virtual-server-discovery", "disabled"]).then_some(host);
+    }
+    if *product != "generic-host" {
+        return None;
+    }
+    if !tail.is_empty() {
+        let [name, "{", "destination", destination, extra @ .., "}"] =
+            group(&mut tail, "virtual-servers")?
+        else {
+            return None;
+        };
+        let (ip, service_port) = destination.split_once(':')?;
+        if !simple(name) || address(ip)? != host.address || !tail.is_empty() {
+            return None;
+        }
+        host.service = Some(name);
+        host.port = Some(port(service_port)?);
+        host.monitor = match extra {
+            [] => None,
+            ["monitor", monitor] if common(monitor) => Some(monitor),
+            _ => return None,
+        };
+    }
+    Some(host)
+}
+
+struct Member<'a> {
+    server: &'a str,
+    service: &'a str,
+    order: u16,
+}
+fn pool<'a>(args: &[&'a str]) -> Option<Vec<Member<'a>>> {
+    let ["load-balancing-mode", "global-availability" | "round-robin", "alternate-mode", "none", "fallback-mode", "none", "ttl", ttl, "members", "{", members @ .., "}"] =
+        args
+    else {
+        return None;
+    };
+    port(ttl)?;
+    let mut entries = vec![];
+    let mut rest = members;
+    while let [key, "{", "member-order", order, "}", tail @ ..] = rest {
+        let (server, service) = key.split_once(':')?;
+        if !common(server) || !simple(service) || !matches!(*order, "0" | "1") {
+            return None;
+        }
+        entries.push(Member {
+            server,
+            service,
+            order: order.parse().ok()?,
+        });
+        rest = tail;
+    }
+    (rest.is_empty() && matches!(entries.len(), 1 | 2)).then_some(entries)
+}
+
+pub fn classify(tx: &Value, base: &str, change: &str, codes: &[&str]) -> Option<Value> {
+    if change.len() > 5000
+        || !change.contains("gtm server ")
+        || !change.is_ascii()
+        || !paired::lab(base)
+        || !change
+            .bytes()
+            .all(|c| c.is_ascii_alphanumeric() || b" {}_./:-\n\r\t".contains(&c))
+        || codes.iter().any(|c| {
+            !matches!(
+                *c,
+                "DNS_SCOPE"
+                    | "DNS_DEPENDENCY"
+                    | "DNS_PARENT"
+                    | "OPAQUE"
+                    | "ROLLBACK_REQUIRED"
+                    | "UNRESOLVED"
+                    | "DNS_SITE_COVERAGE"
+                    | "DNS_SITE_ORDER"
+                    | "DNS_SITE_DATACENTER"
+                    | "DNS_SITE_MONITOR"
+                    | "DNS_SITE_SERVER"
+                    | "DNS_SITE_SERVICES"
+                    | "DNS_SITE_VIRTUAL"
+                    | "WIDEIP_POOL_REFERENCE"
+                    | "DNS_SITE_DUPLICATE"
+                    | "DNS_SITE_MEMBER_ORDER"
+                    | "DNS_SITE_HEALTH"
+            )
+        })
+    {
+        return None;
+    }
+    let changes = tx["changes"].as_array()?;
+    if changes.len() != change.lines().count() || !changes.iter().all(|c| c["action"] == "create") {
+        return None;
+    }
+    let mut names = BTreeSet::new();
+    let mut dcs = BTreeSet::new();
+    let mut hosts = BTreeMap::new();
+    let mut monitor = None;
+    let mut members = None;
+    let mut wide = None;
+    let mut local = String::new();
+    let mut vip = None;
+    let mut query_profile = None;
+    let mut listeners = BTreeMap::new();
+    for line in change.lines() {
+        let t: Vec<_> = line.split_ascii_whitespace().collect();
+        match t.as_slice() {
+            ["gtm", "datacenter", name, "{", "}"] if common(name) && names.insert(*name) => {
+                dcs.insert(*name);
+            }
+            ["gtm", "server", name, "{", args @ .., "}"] if common(name) && names.insert(*name) => {
+                hosts.insert(*name, server(args)?);
+            }
+            ["gtm", "monitor", "tcp", name, "{", "defaults-from", "/Common/tcp", "interval", "5", "timeout", "16", "}"]
+                if common(name) && monitor.is_none() && names.insert(*name) =>
+            {
+                monitor = Some(*name)
+            }
+            ["gtm", "pool", "a", name, "{", args @ .., "}"]
+                if common(name) && members.is_none() && names.insert(*name) =>
+            {
+                members = Some((*name, pool(args)?))
+            }
+            ["gtm", "wideip", "a", name, "{", "pools", "{", reference, "{", "order", "0", "}", "}", "}"]
+                if common(reference) && wide.is_none() && names.insert(*name) =>
+            {
+                let fqdn = name.strip_prefix("/Common/")?;
+                if fqdn.len() > 253
+                    || !fqdn.contains('.')
+                    || !fqdn
+                        .split('.')
+                        .all(|label| simple(label) && !label.contains('_') && !label.ends_with('-'))
+                {
+                    return None;
+                }
+                wide = Some(*reference);
+            }
+            ["ltm", "profile", "dns", name, "{", "defaults-from", parent, "}"]
+                if common(name)
+                    && common(parent)
+                    && query_profile.is_none()
+                    && names.insert(*name)
+                    && *name != "/Common/dns" =>
+            {
+                query_profile = Some((*name, *parent));
+            }
+            ["ltm", "virtual", name, "{", "destination", destination, "ip-protocol", proto @ ("udp" | "tcp"), "profiles", "{", transport, "{", "}", dns, "{", "}", "}", "}"]
+                if common(name)
+                    && common(dns)
+                    && names.insert(*name)
+                    && transport.strip_prefix("/Common/") == Some(*proto) =>
+            {
+                let (ip, p) = destination.strip_prefix("/Common/")?.split_once(':')?;
+                if listeners
+                    .insert(*proto, (address(ip)?, port(p)?, *dns))
+                    .is_some()
+                {
+                    return None;
+                }
+            }
+            ["ltm", "virtual", _, "{", "destination", destination, ..] if vip.is_none() => {
+                let (ip, p) = destination.strip_prefix("/Common/")?.split_once(':')?;
+                vip = Some((address(ip)?, port(p)?));
+                local.push_str(line);
+                local.push('\n');
+            }
+            ["ltm", "node" | "pool" | "policy", ..] | ["asm", "policy", ..] => {
+                local.push_str(line);
+                local.push('\n');
+            }
+            _ => return None,
+        }
+    }
+    if let Some((name, parent)) = query_profile {
+        if !listeners.values().any(|(_, _, profile)| *profile == name) {
+            return None;
+        }
+        if parent != "/Common/dns" {
+            return risk(
+                "DNS_PARENT",
+                "Select the built-in DNS parent or supply its complete definition.",
+            );
+        }
+    }
+    for (_, _, profile) in listeners.values() {
+        if *profile != "/Common/dns" && query_profile.map(|p| p.0) != Some(*profile) {
+            return risk(
+                "DNS_PROFILE",
+                "Include the DNS profile attached to each query listener.",
+            );
+        }
+    }
+    if !local.is_empty() {
+        // A local service is a separate dependency graph. Do not authorize
+        // it by association with a syntactically valid DNS publication.
+        vip?;
+        let r = bigip_offline::verify_config("merge", base, &local, "", VERSION, 0, None, true);
+        if r["status"] != "PASS"
+            || r["rollback_gate"]["verified"] != true
+            || r["finding_count"] != 0
+        {
+            return None;
+        }
+    }
+    if !(1..=2).contains(&dcs.len()) || !(1..=3).contains(&hosts.len()) {
+        return None;
+    }
+    let reference = wide?;
+    let mut devices = BTreeSet::new();
+    let mut ips = BTreeSet::new();
+    for h in hosts.values() {
+        if !devices.insert(h.device) || !ips.insert(h.address) {
+            return None;
+        }
+    }
+    let Some((pool, entries)) = members else {
+        return risk(
+            "DNS_SITE_POOL",
+            "Include the referenced A pool before publishing the Wide IP.",
+        );
+    };
+    if reference != pool {
+        return risk(
+            "DNS_SITE_POOL",
+            "The Wide IP must reference a declared A pool.",
+        );
+    }
+    for host in hosts.values() {
+        if !dcs.contains(host.dc) {
+            return risk(
+                "DNS_SITE_DATACENTER",
+                "Declare the referenced data center or select a declared one on the server.",
+            );
+        }
+        if host.monitor.is_some() && host.monitor != monitor {
+            return risk(
+                "DNS_SITE_MONITOR",
+                "Declare the TCP monitor or select an existing monitor of the intended type.",
+            );
+        }
+    }
+    let mut keys = BTreeSet::new();
+    let mut orders = BTreeSet::new();
+    for m in &entries {
+        let Some(host) = hosts.get(m.server) else {
+            return risk(
+                "DNS_SITE_SERVER",
+                "Declare the GTM server before using it in an A pool.",
+            );
+        };
+        if host.service != Some(m.service) {
+            return risk("DNS_SITE_VIRTUAL","Choose the virtual server declared on this GTM server. A service on the other site cannot satisfy this reference.");
+        }
+        keys.insert((m.server, m.service));
+        orders.insert(m.order);
+    }
+    // MCPD accepted repeated members and tied orders. Preserve a warning
+    // about effective membership without predicting a transaction failure.
+    let action = if keys.len() != entries.len() {
+        "A member is repeated. Check the effective pool membership and ensure both sites can respond."
+    } else if orders.len() != entries.len() {
+        "Two members have equal order. Set distinct orders to specify a primary site."
+    } else if !listeners.is_empty()
+        && (listeners.len() != 2
+            || listeners
+                .values()
+                .any(|(ip, p, _)| *p != 53 || listeners.values().any(|(other, _, _)| other != ip)))
+    {
+        "Verify the intended DNS clients can use both UDP and TCP on the published query address and port."
+    } else if let Some((ip, _)) = vip.filter(|&(ip, port)| {
+        !entries.iter().any(|m| {
+            let host = &hosts[m.server];
+            host.address == ip && host.port == Some(port)
+        })
+    }) {
+        if entries.iter().any(|m| hosts[m.server].address == ip) {
+            "No listed service matches the local listener port. DNS A records carry an address only. Check the monitor target and intended application port."
+        } else {
+            "No listed service address matches this local listener. Check whether the published services are intentionally remote."
+        }
+    } else if hosts.values().any(|h| !h.bigip && h.monitor.is_none()) {
+        "Check how each site is monitored. Verify GTM provisioning, health, actual answers and failover before relying on this publication."
+    } else {
+        "Check GTM provisioning and site health. Test actual answers, failover and the application on every published address."
+    };
+    Some(json!({"prediction":"ACCEPTANCE_POSSIBLE","code":"DNS_SITE_SERVICE","action":action}))
+}

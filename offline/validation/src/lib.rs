@@ -10,6 +10,7 @@ mod positive;
 mod routing;
 mod selection;
 mod snat;
+mod sites;
 mod waf;
 pub const MAX: usize = 32 * 1024 * 1024;
 pub const VERSION: &str = "17.5.1.6";
@@ -51,6 +52,7 @@ pub fn predict(base: &str, change: &str) -> Option<Value> {
           .or_else(||compatibility::listener(base,change,&codes))
           .or_else(||compatibility::property(base,change))
           .or_else(||deferred::classify(base,change))
+          .or_else(||sites::classify(&tx,base,change,&codes))
           .or_else(||persistence::classify(&tx,base,change,&codes))
           .or_else(||firewall::classify(&tx,base,change,&codes))
           .or_else(||waf::classify(&tx,base,change,&codes))

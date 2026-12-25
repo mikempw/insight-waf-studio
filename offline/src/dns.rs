@@ -7,6 +7,9 @@ use std::collections::BTreeSet;
 
 #[path = "dns_recovery.rs"]
 mod recovery;
+#[path = "dns_sites.rs"]
+mod sites;
+pub(crate) use sites::SiteUndo;
 pub(crate) use recovery::{deletable, listener_supported, recovery_rank};
 
 fn typed(kind: &str, prefix: &str) -> bool {
@@ -56,6 +59,9 @@ pub(super) fn check(
     all: bool,
     release: Option<[u32; 4]>,
 ) {
+    if release == Some([17, 5, 1, 6]) {
+        sites::check(result, state, changed, removed, all);
+    }
     // Profile and monitor namespaces span protocol-specific object types.
     // Ambiguous lookups cannot prove which object would be removed.
     let mut names = BTreeSet::new();
@@ -142,7 +148,15 @@ pub(super) fn check(
                 return;
             }
             let target = format!("{kind} {name}");
-            if (kind.starts_with("gtm pool ") || kind == "gtm datacenter")
+            // Bound per-reference work even when many Wide IPs reuse a large pool.
+            let site_pool = state.get(&target).filter(|pool| kind.starts_with("gtm pool ") &&
+                pool.fields.get("<body>").is_some_and(|b| b.args.iter().take(32).any(|t| t.word=="members")));
+            if let Some(pool) = site_pool {
+                if pool.source == obj.source && pool.line > obj.line {
+                    note(r,"DNS_SITE_ORDER","Declare the GTM service pool before the Wide IP for ordered replay.");
+                }
+                note(r,"DNS_DEPENDENCY","The referenced pool has GTM service members. Verify their dependencies and native recovery separately.");
+            } else if (kind.starts_with("gtm pool ") || kind == "gtm datacenter")
                 && !state.get(&target).is_some_and(|other| {
                     recovery_rank(other, release).is_some()
                         && (other.source != obj.source || other.line < obj.line)
