@@ -423,7 +423,7 @@ export function parseCorpus(transcript,ltm=false){
    if(!match||match[1]!==sha256)throw Error('Invalid observation');
    const [rc,status,id]=match[2].split(' ');
    if(status==='MONITOR_WARNING'&&fullKey(ltm)&&
-     (ltm.endsWith('-cadence')?![3,17].includes(index%22):ltm.endsWith('-probes')?!timingWarningCandidate(index):(ltm.endsWith('-variants')||ltm.endsWith('-followup'))?index!==550:![44,45].some(n=>selectCases(true)[n].sha256===sha256)))throw Error('Unexpected monitor warning');
+     (ltm.endsWith('-cadence')?index%22!==17:ltm.endsWith('-probes')?!timingWarningCandidate(index):(ltm.endsWith('-variants')||ltm.endsWith('-followup'))?index!==550:![44,45].some(n=>selectCases(true)[n].sha256===sha256)))throw Error('Unexpected monitor warning');
    if(Number(rc)>255)throw Error('Invalid exit');
    if(status==='APM_LOG_WARNING'&&fullKey(ltm)&&
      !(ltm.endsWith('-accessprobe')&&/^accessprobe\/(access|hook|waf)-probe-no-log$/.test(module))&&

@@ -72,7 +72,7 @@ export function checkRecorded(observed,engine,offline){
    for(const [ordinal,row] of rows.entries()){
     check(Array.isArray(row));
     const [exit,status,code]=row;
-    if(full&&status==='MONITOR_WARNING')check(part==='cadence'?[3,17].includes(ordinal%22):part==='probes'?timingWarningCandidate(ordinal):part==='variants'||part==='followup'?ordinal===40:part===2&&[162,163].includes(ordinal));
+    if(full&&status==='MONITOR_WARNING')check(part==='cadence'?ordinal%22===17:part==='probes'?timingWarningCandidate(ordinal):part==='variants'||part==='followup'?ordinal===40:part===2&&[162,163].includes(ordinal));
     if(full&&status==='APM_LOG_WARNING')check(part==='accessprobe'?[19,39,59].includes(ordinal):part===5&&ordinal>=70&&ordinal<=73);
     check(row.length===2&&((exit===0&&(['ACCEPTED','MONITOR_WARNING'].includes(status)||full&&status==='APM_LOG_WARNING'))||
      (exit===1&&['INPUT_REJECTED','SYNTAX_REJECTED'].includes(status))||
