@@ -5,6 +5,7 @@ import {readFileSync,writeFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
 import {spawnSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
+import {dualVectors} from '../public/rc91-dual-vectors.mjs';
 import {affinityVectors} from '../public/rc91-affinity-vectors.mjs';
 import {autoVectors} from '../public/rc91-auto-vectors.mjs';
 import {dual,dualUndo,httpVectors} from '../public/rc91-http-vectors.mjs';
@@ -14,7 +15,8 @@ const sha=text=>createHash('sha256').update(text).digest('hex');
 const read=file=>readFileSync(file,'utf8').replaceAll('\r\n','\n');
 const target='17.5.1.6';
 export async function forecastHttp(native=false,automatic=false){
- const affinity=automatic==='affinity';
+ const cases=new Map([[false,httpVectors],[true,autoVectors],['affinity',affinityVectors],['dual',dualVectors]]);
+ const vectors=cases.get(automatic)();
  const source=read('public/offline-worker.js');
  const ctx={TextEncoder,TextDecoder,atob,postMessage:r=>ctx.report=structuredClone(r)};
  runInNewContext(source,ctx);
@@ -39,7 +41,7 @@ export async function forecastHttp(native=false,automatic=false){
   return r;
  }
  const rows=[];
- for(const {id,commands} of affinity?affinityVectors():automatic?autoVectors():httpVectors()){
+ for(const {id,commands} of vectors){
   const change=commands.join('\n');
   const tx=await inspect(base,change);
   const prediction=await tmshForecast(tx,base,change,inspect);
@@ -56,12 +58,12 @@ export async function forecastHttp(native=false,automatic=false){
   }
   rows.push(row);
  }
- return {worker:sha(source),baseline:sha(base),fixture:sha(JSON.stringify(affinity?affinityVectors():[dual,dualUndo])),rows,comparisons};
+ return {worker:sha(source),baseline:sha(base),fixture:sha(JSON.stringify(typeof automatic==='string'?vectors:[dual,dualUndo])),rows,comparisons};
 }
 if(import.meta.main){
- const automatic=process.argv.includes('--affinity')?'affinity':process.argv.includes('--auto');
+ const automatic=process.argv.includes('--dual')?'dual':process.argv.includes('--affinity')?'affinity':process.argv.includes('--auto');
  const model=await forecastHttp(process.argv.includes('--native'),automatic);
- if(process.argv.includes('--freeze'))writeFileSync(automatic==='affinity'?'test/rc91-affinity-plan.json':automatic?'test/rc91-auto-plan.json':'test/rc91-http-plan.json',JSON.stringify(model,null,2)+'\n',{flag:'wx'});
+ if(process.argv.includes('--freeze'))writeFileSync(automatic==='dual'?'test/rc91-dual-plan.json':automatic==='affinity'?'test/rc91-affinity-plan.json':automatic?'test/rc91-auto-plan.json':'test/rc91-http-plan.json',JSON.stringify(model,null,2)+'\n',{flag:'wx'});
  console.log(model.comparisons);
  for(const r of model.rows)console.log(r.id,r.status,r.prediction,r.findings.join(','));
 }
