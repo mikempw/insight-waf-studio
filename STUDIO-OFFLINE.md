@@ -94,7 +94,7 @@ Use [TLS profile comparison](RC91-SNI.md) to inspect client and server defaults 
 
 See [pool limits and service recovery](RC91-LIMITS.md) to compare member, node and listener limits and test incomplete rollback scripts.
 
-Use `Studio-Offline-RC91-sni.mjs` for the [paired configuration checks](RC91-SERVICE-CHECKS.md). The multi-module source bundle has SHA-256 `3875f621639af8785a654e655a6449069fb7f66a4561a8940753ccca8283eb65`. In configuration dry run, choose **Configuration merge**. Use **Build a two-module example** to check two declarations together or **Build an HTTPS service with policies** to test references on one virtual server. A missing dependency variation demonstrates the failure and a corrected draft. Both use synthetic baselines. A modeled module selection cannot provision a device.
+Use `Studio-Offline-RC91-sni.mjs` for the [paired configuration checks](RC91-SERVICE-CHECKS.md). The multi-module source bundle has SHA-256 `50318d6c161b5978435be64e7a94ee3e23033d2c71dc2e55eef12f21c53b05c1`. In configuration dry run, choose **Configuration merge**. Use **Build a two-module example** to check two declarations together or **Build an HTTPS service with policies** to test references on one virtual server. A missing dependency variation demonstrates the failure and a corrected draft. Both use synthetic baselines. A modeled module selection cannot provision a device.
 
 For a protocol mismatch, choose **Compare TCP and UDP**, then generate a UDP listener with a TCP profile. Use **Use TCP and verify offline** to compare the corrected version. This action changes the transport. Keep UDP if your service needs datagrams and choose compatible profiles instead.
 

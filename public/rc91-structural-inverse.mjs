@@ -40,7 +40,7 @@ function stanzas(text){
  check([...found.values()].join('')===text);
  return found;
 }
-function validReport(tx,scope,status,rollback=null){
+function validReport(tx,scope,status,rollback=null,manual=status){
  const {baselineSha256,proposalSha256}=scope;
  const r=tx.change_report,c=tx.coverage,s=r.sha256;
  check(tx.mode==='merge'&&tx.strict===true&&tx.target_version===version&&tx.native_verified===false&&
@@ -53,7 +53,7 @@ function validReport(tx,scope,status,rollback=null){
   c.truncated===false&&c.scope==='change_and_dependencies'&&r.coverage_gaps===c.gap_count&&
   c.gap_count===c.gaps.length&&c.gap_count>0&&
   tx.generated_rollback.status==='NOT_RUN'&&r.rollback.generated==='NOT_RUN'&&!tx.generated_rollback.script&&
-  tx.manual_rollback.status===(rollback?status:'NOT_REQUESTED')&&r.rollback.manual===tx.manual_rollback.status);
+  tx.manual_rollback.status===(rollback?manual:'NOT_REQUESTED')&&r.rollback.manual===tx.manual_rollback.status);
  for(const gate of [tx.rollback_gate,r.rollback.gate])
   check(gate.required===true&&gate.verified===false&&gate.status==='BLOCKED'&&gate.source===(rollback?'supplied':'generated'));
 }
@@ -190,9 +190,14 @@ export async function rehearseStructure(input,inspect){
   const {scope,state,lines,undo,missing}=plan({base,change,tx},binding);
   if(missing)return held('MISSING_PRIOR','The lab baseline lacks the original setting. Capture its effective value before rehearsing rollback.');
   const inverse=await hash(undo);
+  // Detachment is a forward-only finding. Deleting the exact new
+  // profile can restore the model without resolving that finding.
+  const detached=same(binding.record.warnings,['SNI_DETACHED','ROLLBACK_REQUIRED'])&&
+   tx.coverage.gap_count===1&&same(tx.coverage.gaps[0].codes,['SNI_DETACHED'])&&
+   lines.includes('delete '+tx.coverage.gaps[0].object);
   const verify=async (script,status,digest)=>{
    const report=await run(script);
-   validReport(report,scope,status,digest);
+   validReport(report,scope,status,digest,detached&&status==='REVIEW'?'PASS':status);
    check(same(report.changes,tx.changes)&&same(report.change_report.changes,tx.change_report.changes));
    const m=report.manual_rollback;
    const expected=script.split('\n');
@@ -203,8 +208,11 @@ export async function rehearseStructure(input,inspect){
    return {m,report};
   };
   const {m,report}=await verify(undo,'REVIEW',inverse);
-  check(m.matches_baseline===true&&!m.residual_objects.length&&m.coverage.in_scope===lines.length&&
-   m.coverage.gap_count===tx.coverage.gap_count&&report.findings.some(f=>f.phase==='rollback'&&
+  check(m.matches_baseline===true&&!m.residual_objects.length&&m.coverage.in_scope===lines.length);
+  if(detached){
+   check(m.coverage.gap_count===0&&m.coverage.clear===lines.length&&same(m.coverage.gaps,[])&&
+    same(report.coverage,tx.coverage)&&same(report.findings.map(f=>f.code),binding.record.warnings));
+  }else check(m.coverage.gap_count===tx.coverage.gap_count&&report.findings.some(f=>f.phase==='rollback'&&
     ['STRICT_COVERAGE','UNDO_STRUCTURE_ONLY'].includes(f.code)));
   for(const [i,s] of m.steps.entries()){
    check(s.action==='delete'&&s.status==='STAGED'&&lines[i]==='delete '+s.object&&state.delete(s.object));

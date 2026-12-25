@@ -189,3 +189,13 @@ for(const [part,expected] of Object.entries(expectations)){
   assert.deepEqual([restored,omissions],expected.replays);
  });
 }
+
+test('a complete modeled inverse leaves every accepted TLS review blocked',async()=>{
+ const {rehearsalAudit}=await import('../scripts/rc91-rehearsal-audit.mjs');
+ const audit=await rehearsalAudit(process.env.STUDIO_MONITOR_CLI==='1',
+  ['sni','tlsstack','tlsfix','hostnames','tlsparent','tlssequence']);
+ assert.equal(audit.total,40);
+ assert.deepEqual(audit.counts,{STRUCTURAL_ONLY:40});
+ assert.equal(audit.structural,40);
+ assert.equal(audit.deploymentEnabled,false);
+});
