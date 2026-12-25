@@ -679,23 +679,27 @@ dialog::backdrop{background:#06193299;backdrop-filter:blur(3px)}
 #vFlow :is(.flowMembers,.flowRules){list-style:none;margin:0;padding:0}
 #vFlow :is(.flowMembers,.flowRules) li{display:grid;gap:3px;border-top:1px solid var(--line);padding:8px 0;overflow-wrap:anywhere}
 #vFlow .flowRules span{font-size:13px;color:#52637a}
-#vFlow :is(.flowWaf,.flowFirewall,.flowPersistence,.flowSnat,.flowAccess){margin:12px 0;padding:10px 12px;background:#f2f6fa;border-left:3px solid var(--teal);border-radius:6px}
-#vFlow :is(.flowWaf,.flowFirewall,.flowPersistence,.flowSnat,.flowAccess) p:last-child{margin-bottom:0}
+#vFlow :is(.flowDns,.flowWaf,.flowFirewall,.flowPersistence,.flowSnat,.flowAccess){margin:12px 0;padding:10px 12px;background:#f2f6fa;border-left:3px solid var(--teal);border-radius:6px}
+#vFlow :is(.flowDns,.flowWaf,.flowFirewall,.flowPersistence,.flowSnat,.flowAccess) p:last-child{margin-bottom:0}
 #vFlow .flowEnforced+.flowStaged{border-top:1px solid var(--line);margin-top:10px;padding-top:10px}
 #vFlow .flowMembers span:last-child{color:#52637a}
 #vFlowStatus{font-weight:600}
+#vEdgeStandard{margin:6px 0}
+#vEdgeProbes{padding:12px;border:1px solid var(--line);border-radius:8px;background:white;margin:12px 0}
+#vEdgeProbes select{min-width:0;width:100%}
+#vEdgeProbes .flowFields{margin-top:8px;grid-template-columns:repeat(auto-fit,minmax(min(100%,11rem),1fr))}
 
 #verifyDialog .stackOptions{min-inline-size:0;border:1px solid var(--line);border-radius:8px;padding:12px 16px}
 #verifyDialog .stackOptions legend{padding:0 6px;font-weight:600}
 #verifyDialog .stackChoices,#verifyDialog .stackSettings{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,165px),1fr));gap:6px 16px}
 #verifyDialog label.stackToggle{display:flex;align-items:center;gap:8px;margin:6px 0;cursor:pointer}
 #verifyDialog label.stackToggle input[type=checkbox]{width:auto;min-width:1em;margin:0;accent-color:var(--teal)}
-#verifyDialog :is(#vRemedyDrafts,#vStackDrafts,#vSelectionDrafts,#vTierDrafts,#vPersistenceDrafts,#vSnatDrafts,#vSitesDrafts,#vAccessDrafts,#vRoutingDrafts,#vWafDrafts,#vFirewallDrafts,#vAclDrafts,#vTripleDrafts,#vPairDrafts){padding:0 16px 16px;border-left:3px solid var(--teal)}
-:is(#vSelectionDrafts,#vTierDrafts,#vPersistenceDrafts,#vSnatDrafts,#vSitesDrafts,#vAccessDrafts,#vRoutingDrafts,#vWafDrafts,#vFirewallDrafts,#vAclDrafts) :is(label,select){min-width:0;width:100%}
-:is(#vSelectionDrafts,#vTierDrafts,#vPersistenceDrafts,#vSnatDrafts,#vSitesDrafts,#vAccessDrafts,#vRoutingDrafts,#vWafDrafts,#vFirewallDrafts,#vAclDrafts) button{max-width:100%;white-space:normal;height:auto}
+#verifyDialog :is(#vRemedyDrafts,#vStackDrafts,#vSelectionDrafts,#vTierDrafts,#vPersistenceDrafts,#vSnatDrafts,#vSitesDrafts,#vEdgeDrafts,#vAccessDrafts,#vRoutingDrafts,#vWafDrafts,#vFirewallDrafts,#vAclDrafts,#vTripleDrafts,#vPairDrafts){padding:0 16px 16px;border-left:3px solid var(--teal)}
+:is(#vSelectionDrafts,#vTierDrafts,#vPersistenceDrafts,#vSnatDrafts,#vSitesDrafts,#vEdgeDrafts,#vAccessDrafts,#vRoutingDrafts,#vWafDrafts,#vFirewallDrafts,#vAclDrafts) :is(label,select){min-width:0;width:100%}
+:is(#vSelectionDrafts,#vTierDrafts,#vPersistenceDrafts,#vSnatDrafts,#vSitesDrafts,#vEdgeDrafts,#vAccessDrafts,#vRoutingDrafts,#vWafDrafts,#vFirewallDrafts,#vAclDrafts) button{max-width:100%;white-space:normal;height:auto}
 #verifyDialog :is(.siteDiagram,.accessDiagram){margin:12px 0;overflow-wrap:anywhere;font-size:14px}
-#verifyDialog :is(#vSitesDrafts,#vAccessDrafts) .stackSettings label{margin:6px 0}
-#verifyDialog :is(#vSitesDrafts,#vAccessDrafts) .stackSettings label:last-child{grid-column:1/-1}
+#verifyDialog :is(#vSitesDrafts,#vEdgeDrafts,#vAccessDrafts) .stackSettings label{margin:6px 0}
+#verifyDialog :is(#vSitesDrafts,#vEdgeDrafts,#vAccessDrafts) .stackSettings label:last-child{grid-column:1/-1}
 #verifyDialog :is(.siteDiagram,.accessDiagram) ul{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr));gap:10px;list-style:none;padding:0;margin:12px 0}
 #verifyDialog :is(.siteDiagram,.accessDiagram) :is(li,div){display:grid;align-content:start;gap:3px;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:#f2f6fa}
 #verifyDialog :is(.siteDiagram,.accessDiagram) b{color:var(--teal)}

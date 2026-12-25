@@ -2,6 +2,10 @@
 
 This build is for local configuration preparation and review on a trusted workstation. It has no HTTP API, device connector service, Git service, credential store or deployment endpoint. It serves only the bundled editor and verification assets over IPv4 loopback. It does not contact a BIG-IP, including during a dry run.
 
+## Check a published HTTPS service
+
+In **Configuration merge**, open **Follow DNS to HTTPS through firewall and WAF policies**. Choose a network, a module profile and a firewall attachment. Click **Verify edge service offline**. Trace the same source through both DNS transports and the web listener, then switch sources. A recorded acceptance can coexist with an enforced drop or an unresolved dependency. See the [paired service report](RC91-EDGE.md) for observed results and limitations.
+
 ## Compare priority groups on IPv4 and IPv6
 
 In TMSH mode, expand **Replay an HTTP service and a backend outage**. Select an IPv4 or IPv6 priority example and choose **Replay HTTP offline**. Check which candidate would handle a new request during an outage. The [priority report](RC91-DUAL.md) explains why the recorded IPv6 recovery times cannot predict when a customer service will return to the preferred backend.
@@ -82,7 +86,7 @@ Choose **Configuration merge** and **Compare a lab example with a correction**. 
 
 ## RC.91 multi-module examples
 
-Use `Studio-Offline-RC91-dual.mjs` for the [paired configuration checks](RC91-SERVICE-CHECKS.md). The multi-module source bundle has SHA-256 `63a3d16f3232bc820efa5c690ce1d98f27c789e2bfbe4b3bdc324167c89154eb`. In configuration dry run, choose **Configuration merge**. Use **Build a two-module example** to check two declarations together or **Build an HTTPS service with policies** to test references on one virtual server. A missing dependency variation demonstrates the failure and a corrected draft. Both use synthetic baselines. A modeled module selection cannot provision a device.
+Use `Studio-Offline-RC91-edge.mjs` for the [paired configuration checks](RC91-SERVICE-CHECKS.md). The multi-module source bundle has SHA-256 `bed7d7c7fae777589ff8e62383bdc918d1b5ae1e4701101c7a2284a472e453ce`. In configuration dry run, choose **Configuration merge**. Use **Build a two-module example** to check two declarations together or **Build an HTTPS service with policies** to test references on one virtual server. A missing dependency variation demonstrates the failure and a corrected draft. Both use synthetic baselines. A modeled module selection cannot provision a device.
 
 For a protocol mismatch, choose **Compare TCP and UDP**, then generate a UDP listener with a TCP profile. Use **Use TCP and verify offline** to compare the corrected version. This action changes the transport. Keep UDP if your service needs datagrams and choose compatible profiles instead.
 
@@ -97,7 +101,7 @@ Open change verification and select **Try LTM validation**. The example shows an
 Use Node.js 24. The standalone file needs no npm installation, registry access, Docker, WSL, administrative privileges or appliance credentials. Check its SHA-256 against the digest from a trusted build. Start it from a terminal.
 
 ~~~sh
-node Studio-Offline-RC91-dual.mjs
+node Studio-Offline-RC91-edge.mjs
 ~~~
 
 Open [Studio Offline](http://127.0.0.1:8081/). Leave the terminal open. Stop it with Ctrl+C. To use another port, pass the number as the last argument. Keep the same browser profile, host and port for browser-saved drafts. The connected Studio installation is separate. Its sessions and data do not migrate automatically.

@@ -67,11 +67,18 @@ async function known({base,change,modules,version:v=version,build:b=build}){
  if(sites){
   // Keep new server support confined to these measured declarations.
   // Names or a matching graph alone are insufficient for another proposal.
-  const {sitesExamples}=await import('./rc91-sites-examples.mjs');
-  if(!sitesExamples().some(row=>row.text===change)){
-   const {queriesExamples}=await import('./rc91-queries-examples.mjs');
-   check(queriesExamples().some(row=>row.text===change));
+  const catalogs=[
+   async()=>(await import('./rc91-sites-examples.mjs')).sitesExamples(),
+   async()=>(await import('./rc91-queries-examples.mjs')).queriesExamples(),
+   async()=>(await import('./rc91-edge-examples.mjs')).edgeExamples(),
+   async()=>(await import('./rc91-private-examples.mjs')).privateExamples(),
+   async()=>(await import('./rc91-bindings-examples.mjs')).bindingsExamples()
+  ];
+  let measured=false;
+  for(const load of catalogs){
+   if((await load()).some(row=>row.text===change)){measured=true;break}
   }
+  check(measured);
  }
  const access=/^apm policy (?:policy-item|agent ending-deny|customization-group) /m.test(change);
  if(access){

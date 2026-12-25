@@ -6,6 +6,9 @@ import {createHash} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
 import {sitesExamples} from '../public/rc91-sites-examples.mjs';
+import {privateExamples} from '../public/rc91-private-examples.mjs';
+import {bindingsExamples} from '../public/rc91-bindings-examples.mjs';
+import {edgeExamples} from '../public/rc91-edge-examples.mjs';
 import {queriesExamples} from '../public/rc91-queries-examples.mjs';
 import {modeledBaseline} from '../public/merge-generator.mjs';
 import {acceptedReview} from '../public/rc88-accepted-review.mjs';
@@ -62,6 +65,7 @@ function ordered(undo,tx){
   before('ltm pool','ltm node');
  }
  if(positions('ltm profile dns').length)before('ltm virtual','ltm profile dns');
+ if(positions('security firewall policy').length)before('ltm virtual','security firewall policy');
  if(positions('asm policy').length){
   before('ltm virtual','ltm policy');
   before('ltm policy','asm policy');
@@ -154,3 +158,26 @@ test('no rehearsal for unrecorded text, inventory drift or missing and reordered
  });
  assert.equal(proof,null);
 });
+
+test('edge services require every consumer to be removed before the referenced object',async()=>{
+ for(const {id,text} of [...edgeExamples(),...privateExamples(),...bindingsExamples()].filter(row=>row.repair===null)){
+  for(const modules of profiles){
+   const data=await fixture(text,modules);
+   const lines=ordered(await structuralCandidate(data),data.tx);
+   const dependencies=lines.filter(line=>!/^delete (?:ltm virtual|gtm wideip a) /.test(line));
+   assert.equal(dependencies.length,12);
+   for(const dependency of dependencies){
+    const tx=await replay(data,[dependency,...lines.filter(line=>line!==dependency)]);
+    assert.equal(tx.status,'FAIL',id+' '+dependency);
+    assert.equal(tx.manual_rollback.matches_baseline,false);
+    assert.equal(tx.manual_rollback.steps[0].status,'FAILED');
+    assert.ok(tx.manual_rollback.steps.slice(1).every(step=>step.status==='SKIPPED'));
+   }
+  }
+ }
+});
+
+for(const [part,examples,n] of [['edge',edgeExamples,38],['private',privateExamples,27],['bindings',bindingsExamples,22]]){
+ test(part+' preserves review on complete structural removal and blocks each missing delete',
+  ()=>catalog(part,examples(),n,n*16));
+}

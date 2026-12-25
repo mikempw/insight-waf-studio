@@ -126,6 +126,7 @@ export function verification({$,work,api,secured,host,download}){
     $('vPersistenceDrafts').inert=value;
     $('vSnatDrafts').inert=value;
     $('vSitesDrafts').inert=value;
+    $('vEdgeDrafts').inert=value;
     $('vAccessDrafts').inert=value;
     $('vRemedyDrafts').inert=value;
     for(const id of ['vInspect','vUseLab','vLabProfile','vExample','vTryExample','vTryFix','vGenerate','vKind','vPrefix','vFirst','vSecond','vVip','vFile','vBatch','vMergeFile','vMerge','vFormat','vSample','vRecorded','vLtmTrial','vRun','vClear','verifyClose','vReturn'])$(id).disabled=value;
@@ -626,10 +627,12 @@ export function verification({$,work,api,secured,host,download}){
           const {recordedMerge}=await import('./merge-generator.mjs');
           evidence=await recordedMerge(baseline,proposal,labProfile,'17.5.1.6',tx);
           const access=proposal.includes('ltm virtual /Common/path91_vip ');
-          if(access||proposal.includes('gtm wideip a /Common/site91.example.invalid ')){
+          const edge=proposal.includes('ltm virtual /Common/edge91_vip ')||proposal.includes('ltm virtual /Common/orders91_vip ');
+          if(access||edge||proposal.includes('gtm wideip a /Common/site91.example.invalid ')){
             try{
-              const ui=access?await import('./rc91-access-builder.mjs'):await import('./rc91-sites-builder.mjs');
+              const ui=access?await import('./rc91-access-builder.mjs'):edge?await import('./rc91-edge-builder.mjs'):await import('./rc91-sites-builder.mjs');
               const [lookup,panel,compare]=access?[ui.accessForInputs,ui.accessReview,ui.accessComparison]:
+                edge?[ui.edgeForInputs,ui.edgeReview,ui.edgeComparison]:
                 [ui.sitesForInputs,ui.sitesReview,ui.sitesComparison];
               const row=lookup(baseline,proposal,labProfile);
               if(row){
@@ -1030,6 +1033,7 @@ export function verification({$,work,api,secured,host,download}){
   attachBuilder('Persistence',async()=>(await import('./rc91-persistence-builder.mjs')).mountPersistenceBuilder,'session persistence');
   attachBuilder('Snat',async()=>(await import('./rc91-snat-builder.mjs')).mountSnatBuilder,'source address translation');
   attachBuilder('Sites',async()=>(await import('./rc91-sites-builder.mjs')).mountSitesBuilder,'DNS service');
+  attachBuilder('Edge',async()=>(await import('./rc91-edge-builder.mjs')).mountEdgeBuilder,'DNS and HTTPS firewall');
   attachBuilder('Access',async()=>(await import('./rc91-access-builder.mjs')).mountAccessBuilder,'access service');
   attachBuilder('Selection',async()=>(await import('./rc91-selection-builder.mjs')).mountSelectionBuilder,'listener selection');
   $('vLabBaseline').ontoggle=async()=>{
