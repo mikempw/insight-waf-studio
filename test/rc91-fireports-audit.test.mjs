@@ -16,13 +16,14 @@ test('Paired firewall files keep strict review independent of port matching and 
 });
 
 
-test('only literal, unambiguous AFM ports get a modeled inverse on a separate nominal inventory',async()=>{
+test('literal AFM port inverses retain traffic blocks for ambiguous selectors on a separate nominal inventory',async()=>{
  const {inspect}=editInspector(false,'merge');
  const lab=modeledBaseline('afm,asm,ltm');
  const supported={
   fireports:['exact','source-miss','destination-miss','range','range-low','range-high','range-miss','multiple','linked'],
   firefix:['range-destination','single-range','range-source','minimum','maximum','all-ports','no-source-port','other-mode','other-mode-miss']
  };
+ const hazards={fireports:['reverse','service','first-drop'],firefix:['duplicate','overlap','reverse-source']};
  let restored=0,omitted=0,premature=0;
  for(const [part,forms] of Object.entries(supported)){
   const {reports}=await readObservation(part);
@@ -30,8 +31,9 @@ test('only literal, unambiguous AFM ports get a modeled inverse on a separate no
    const key=module.split('/')[1].split('-').slice(1).join('-');
    const tx=await inspect(lab,text);
    assert.equal(tx.native_verified,false,module);
-   assert.equal(tx.rollback_gate.verified,forms.includes(key),module);
-   if(!forms.includes(key)){
+   const hazard=hazards[part].includes(key);
+   assert.equal(tx.rollback_gate.verified,forms.includes(key)||hazard,module);
+   if(!forms.includes(key)&&!hazard){
     assert.notEqual(tx.status,'PASS',module);
     continue;
    }
@@ -39,6 +41,8 @@ test('only literal, unambiguous AFM ports get a modeled inverse on a separate no
    // lacked AFM and their original rollback gates are tested separately.
    for(const rows of reports)assert.deepEqual(rows[index],[0,'ACCEPTED'],module);
    assert.equal(tx.status,'PASS',module);
+   assert.equal(tx.change_report.factors.some(f=>f.code==='AFM_ATTACHMENT_REVIEW'&&f.points===80),hazard,module);
+   if(hazard)assert.equal(tx.change_report.decision,'BLOCK',module);
    const undo=tx.generated_rollback.script.trimEnd();
    const steps=undo.split('\n');
    assert.deepEqual(steps.toSorted(),text.trimEnd().split('\n').map(s=>'delete '+s.split(' {')[0]).sort());
@@ -60,5 +64,5 @@ test('only literal, unambiguous AFM ports get a modeled inverse on a separate no
    }
   }
  }
- assert.deepEqual({restored,omitted,premature},{restored:72,omitted:328,premature:76});
+ assert.deepEqual({restored,omitted,premature},{restored:96,omitted:436,premature:100});
 });

@@ -18,7 +18,12 @@ import matrix from '../public/rc91-matrix-data.mjs';
 const hash=data=>createHash('sha256').update(data).digest('hex');
 const {version,build}=matrix;
 
-const inventoryParts=['pairs','triples','cover1','aclmerge','sites','queries','failover'];
+const inventoryParts=[
+ 'pairs','triples','cover1','aclmerge','sites','queries','failover',
+ 'firewall','firefix','fireports','filter',
+ 'access','constraints','contexts','explicit','holdout','httpchains','novel',
+ 'persistence','repairs','snat','stacks','transport'
+];
 export async function rehearsalAudit(native=false,selected=parts,output=null){
  await prepareFull();
  const source=readFileSync('public/offline-worker.js','utf8').replaceAll('\r\n','\n');
@@ -70,7 +75,7 @@ export async function rehearsalAudit(native=false,selected=parts,output=null){
  try{
   if(dir){
    const binary=readFileSync('offline/bin/linux-x86_64/bigip-offline');
-   assert.equal(hash(binary),'1f4cc95f9aebbd3ddeede5ddd949632ae795035a195f7bc18513d5ba160f67a8');
+   assert.equal(hash(binary),'25c4f50266b49db0abdb2810c6f19b73aa63f9901d12d2f553bfd7662ceaa978');
    writeFileSync(join(dir,'verify'),binary,{mode:0o500,flag:'wx'});
   }
   for(const part of selected)for(const [i,row] of selectCases('rc88-full-asm-'+part).entries())for(const modules of profiles){
@@ -112,12 +117,12 @@ export async function rehearsalAudit(native=false,selected=parts,output=null){
   if(selected===parts){
    // The 14 original groups contain 832 held checks. Two credential
    // templates never enter the engine. Of 79 additional modeled baselines,
-   // 63 remain on review and 16 pass removal but retain a service block.
+   // 50 remain on review and 29 pass removal but retain a service block.
    assert.equal(total,832);
-   assert.deepEqual(calls.forward,{REVIEW:830+63,PASS:703+16});
-   // Sixteen supplemental inventories with no usable backend each add
-   // a full replay, three omissions and a wrong-target control.
-   assert.deepEqual(calls.manual,{REVIEW:788,PASS:703+16,FAIL:788+703+16*4});
+   assert.deepEqual(calls.forward,{REVIEW:830+50,PASS:703+29});
+   // On the 14 original groups, 16 empty backend and 13 access
+   // inventories add full replay, every omission and a wrong target.
+   assert.deepEqual(calls.manual,{REVIEW:788,PASS:703+29,FAIL:788+703+29+48+113});
   }
   if(native){
    const reports=Object.values(calls).flatMap(group=>Object.values(group));
@@ -126,7 +131,7 @@ export async function rehearsalAudit(native=false,selected=parts,output=null){
   if(inventory){
    const inputs=new Set(rows.map(row=>row[2])).size;
    const omissions=rows.reduce((total,row)=>total+row[9],0);
-   assert.deepEqual([inputs,rows.length,omissions],[135,253,1394]);
+   assert.deepEqual([inputs,rows.length,omissions],[330,559,3426]);
    const header='group,index_zero_based,proposal_sha256,original_receipt_sha256,original_modules,original_status,synthetic_modules,synthetic_baseline_sha256,service_block,omissions_blocked,wrong_targets_blocked,deployment';
    const csv=[header,...rows.map(row=>row.join(','))].join('\n')+'\n';
    if(output)writeFileSync(output,csv,{mode:0o600,flag:'wx'});

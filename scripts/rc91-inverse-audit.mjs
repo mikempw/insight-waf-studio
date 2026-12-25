@@ -72,7 +72,7 @@ export async function warningControls(part,i,modules,tx,run){
  assert.deepEqual([tx.status,tx.forward_status,tx.strict,tx.native_verified,tx.rollback_gate.verified,
   tx.change_report.decision],['REVIEW','REVIEW',true,false,false,'BLOCK']);
  assert.ok(tx.findings.some(f=>f.code===code&&f.level==='REVIEW'));
- const objects=tx.changes.map(c=>c.object);
+ const objects=Array.from(tx.changes,c=>c.object);
  assert.ok(objects.length>1&&new Set(objects).size===objects.length);
  assert.ok(tx.changes.every(c=>c.action==='create'));
  assert.equal(tx.result_objects,tx.baseline_objects+objects.length);
@@ -95,8 +95,8 @@ export async function warningControls(part,i,modules,tx,run){
   assert.ok(report.findings.some(f=>f.code===code&&f.level==='REVIEW'));
   assert.equal(manual.steps.length,undo.trimEnd().split('\n').length);
   if(full){
-   assert.deepEqual(manual.residual_objects,[]);
-   assert.deepEqual(manual.steps.map(s=>[s.status,s.action,s.object]),order.map(o=>['STAGED','delete',o.name]));
+   assert.ok(Array.isArray(manual.residual_objects)&&manual.residual_objects.length===0);
+   assert.deepEqual(Array.from(manual.steps,s=>[s.status,s.action,s.object]),order.map(o=>['STAGED','delete',o.name]));
   }else{
    const remaining=order.find(o=>!undo.split('\n').includes('delete '+o.name));
    assert.ok(remaining&&manual.residual_objects.includes(remaining.name));

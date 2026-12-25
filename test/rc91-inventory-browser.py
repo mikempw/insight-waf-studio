@@ -34,14 +34,17 @@ def exercise(browser, origin, width):
     at('#vPairProfile').select_option(profile)
     at('#vPairGenerate').click()
     expect(at('#vReview')).to_be_visible()
-    pair, rule, late, udp, robin = page.evaluate("""async profile => {
+    pair, rule, late, udp, robin, firewall, access = page.evaluate("""async profile => {
         const {buildPair}=await import('./rc91-pair-builder.mjs');
         const {aclMergeExamples}=await import('./rc91-acl-merge.mjs');
+        const {firewallExamples}=await import('./rc91-firewall-examples.mjs');
+        const {httpchainsExamples}=await import('./rc91-httpchains-examples.mjs');
         const {sitesExamples}=await import('./rc91-sites-examples.mjs');
         const {queriesExamples}=await import('./rc91-queries-examples.mjs');
         const {failoverExamples}=await import('./rc91-failover-examples.mjs');
         return [buildPair({first:'ltm',second:'apm',profile}).proposal,aclMergeExamples()[3].text,
-                sitesExamples()[7].text,queriesExamples()[13].text,failoverExamples()[54].text];
+                sitesExamples()[7].text,queriesExamples()[13].text,failoverExamples()[54].text,
+                firewallExamples()[4].text,httpchainsExamples()[56].text];
     }""", profile)
     panel = at('#vSyntheticInventory')
     button = page.get_by_role('button', name='Rehearse rollback offline', exact=True)
@@ -62,6 +65,8 @@ def exercise(browser, origin, width):
     protected = ','.join(sorted({'asm', *gtm.split(',')}))
     for change, code, reason, modules, omissions in (
         (pair, 'NO_BACKEND', 'no administratively enabled backend address', 'apm,asm,ltm,swg', 3),
+        (firewall, 'AFM_ATTACHMENT_REVIEW', 'policy before its listener', 'afm,' + profile, 4),
+        (access, 'ACCESS_PROFILE_REVIEW', 'no configured decision path', 'apm,asm,ltm', 9),
         (rule, 'AFM_DETACHED', 'No listener uses this rule', 'afm,' + profile, 0),
         (late, 'DNS_SITE_ORDER', 'each prerequisite precedes its consumers', gtm, 7),
         (udp, 'DNS_QUERY_TRANSPORT', 'Configure both TCP and UDP', gtm, 12),

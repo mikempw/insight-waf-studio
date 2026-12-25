@@ -53,7 +53,7 @@ test('audit rejects a promoted structural replay, stale success and missing cont
 
 test('paired warnings retain original findings and require complete structural removal',async()=>{
  await prepareFull();
- const ctx={TextEncoder,TextDecoder,atob,postMessage:r=>ctx.result=structuredClone(r)};
+ const ctx={TextEncoder,TextDecoder,atob,postMessage:r=>ctx.result=r};
  runInNewContext(readFileSync('public/offline-worker.js','utf8'),ctx);
  const seen=new Set(),stats={};
  for(const {part} of start.results){
