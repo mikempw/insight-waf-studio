@@ -824,15 +824,16 @@ unset response reason
  check(head.includes('describe_namespace "$reply"'));
  return head+read+scopeVectors().map(({id,commands})=>'trial '+id+' '+commands.map(quote).join(' ')).join('\n')+full.slice(last);
 }
-function scopeCheck(r){
- check(r&&r.namespaces?.length===components.length&&r.rows?.length===scopeIds.length);
- const namespaces=components.map((name,i)=>{
+function scopeCheck(r,families=components,vectors=scopeVectors()){
+ check(r&&r.namespaces?.length===families.length&&r.rows?.length===vectors.length);
+ const namespaces=families.map((name,i)=>{
    const item=r.namespaces[i];
    check(statuses.includes(item[1]));
    return [name,item[1]];
  });
- const rows=scopeVectors().map(({id,commands},i)=>{
+ const rows=vectors.map(({id,commands},i)=>{
   const row=r.rows[i];
+  check(row[1]!=='INCONCLUSIVE');
   if(row[1]!=='UNCLASSIFIED')return checkedRow(id,row);
   const [position,kind]=row[2].split(':');
   check(statuses.includes(kind)&&kind!=='OK'&&/^[0-3]$/.test(position)&&Number(position)<=commands.length);
@@ -842,15 +843,19 @@ function scopeCheck(r){
  return r;
 }
 export function parseNamespace(stdout,snapshot){
+ return parseInspection(stdout,snapshot,components,scopeVectors());
+}
+function parseInspection(stdout,snapshot,families,vectors){
+ check(typeof stdout==='string'&&stdout.length<=8192);
  check(typeof snapshot==='string'&&/^17\.5\.1\.6 0\.0\.25 nominal Standalone( [a-f0-9]{64}){3}$/.test(snapshot));
  const lines=stdout.split('\n');
  check(lines.shift()==='PTY '+snapshot);
- const namespaces=components.map(name=>{
+ const namespaces=families.map(name=>{
   const [key,component,reason,...extra]=lines.shift().split(' ');
   check(key==='NAMESPACE'&&name===component&&extra.length===0);
   return [name,reason];
  });
- const rows=scopeIds.map(id=>{
+ const rows=vectors.map(({id})=>{
   const line=lines.shift();
   if(line==='DISCARDED '+id)return [id,'ACCEPTED',null];
   const match=/^DETAIL ([a-z-]+) ([0-3]) ([A-Z_]+)$/.exec(line);
@@ -860,13 +865,13 @@ export function parseNamespace(stdout,snapshot){
   return [id,'MCPD_REJECTED',rejected[2].toLowerCase()];
  });
  check(lines.join('\n')==='UNCHANGED\n');
- return scopeCheck({namespaces,rows});
+ return scopeCheck({namespaces,rows},families,vectors);
 }
 export function checkNamespaceReceipt(receipt){
  const {started,finished,evidence,reports}=receipt;
  check(Number.isSafeInteger(started)&&Number.isSafeInteger(finished)&&started>0&&started<finished&&finished<=Date.now()&&finished-started<=1800000);
  check(typeof evidence==='string'&&/^[a-f0-9]{64}$/.test(evidence)&&Array.isArray(reports)&&reports.length===2);
- reports.forEach(scopeCheck);
+ reports.forEach(report=>scopeCheck(report));
  check(isDeepStrictEqual(receipt,{...fixed,purpose:'namespace-discard',perProfile:scopeIds.length,vectorDigest:digest(scopeVectors()),
   profiles,started,finished,evidence,reports}));
  return receipt;
@@ -885,4 +890,61 @@ export async function namespaceTrial(host,pins,sockets,anchor,args){
  return checkNamespaceReceipt({...fixed,purpose:'namespace-discard',perProfile:scopeIds.length,vectorDigest:digest(scopeVectors()),
   profiles:profiles.slice(),started:samples[0].started,finished:samples[1].finished,
   reports,evidence:digest(['rc91/namespace',samples,hash(script),reports])});
+}
+
+// Reuse only existing standalone declarations. A same-batch deletion
+// checks TMSH validation, never committed removal or generated state.
+const sharedObjects=[
+ ['log','security log profile /Common/qa_log','description qa'],
+ ['dos','security dos profile /Common/qa_dos','description qa'],
+ ['category','sys url-db url-category /Common/qa_category','display-name qa'],
+ ['review-category','sys url-db url-category /Common/rc91_category','display-name qa']
+];
+const sharedFamilies=['security log profile','security dos profile','sys url-db url-category',
+ 'ltm profile analytics','ltm lsn-pool','pem policy','security anti-fraud profile',
+ 'apm url-filter','security firewall rule-list','security firewall policy','gtm datacenter',
+ 'gtm pool a','gtm wideip a','asm policy','apm profile access'];
+const sharedVectors=sharedObjects.flatMap(([id,path,body])=>{
+ const create='create '+path+' '+body;
+ return [{id,commands:[create]},{id:id+'-inverse',commands:[create,'delete '+path]}];
+});
+const sharedFixed=Object.freeze({...fixed,purpose:'shared-discard',perProfile:sharedVectors.length,
+ vectorDigest:'748b85fc21d1ff66ab69efbb256f9d3815136cbf180f37b3ebc4a56c2dd908ff'});
+const labels=sharedFamilies.map(f=>f.replaceAll(' ','-'));
+export function sharedScript(){
+ check(arguments.length===0&&digest([sharedFamilies,sharedVectors])===sharedFixed.vectorDigest);
+ const full=namespaceScript();
+ const start=full.indexOf('for component in address-list'),end=full.lastIndexOf('\nempty\n');
+ check(start>0&&end>start);
+ // Emit availability classes only. Never return object names, values or shell messages.
+ const reads=sharedFamilies.map((family,i)=>`if response=$({ tmsh -q list ${family} | awk -v family='${family} ' '
+  !inside && index($0,family)==1 && /[{]$/ { inside=1; next }
+  !inside && index($0,family)==1 && /[{] [}]$/ { next }
+  inside && /^}/ { inside=0; next }
+  inside && /^[[:space:]]/ { next }
+  { print; bad=1 }
+  END { if (inside || bad) exit 1 }
+'; } 2>&1) && [[ -z "$response" ]]; then reason=OK
+else describe_namespace "$response"; fi
+echo "NAMESPACE ${labels[i]} $reason"`);
+ const guarded=full.slice(0,start).replace('/qa_/ { used=1 }','/qa_|rc91_category/ { used=1 }');
+ check(guarded!==full.slice(0,start));
+ return guarded+reads.join('\n')+'\nunset response reason\n'+
+  sharedVectors.map(({id,commands})=>'trial '+id+' '+commands.map(quote).join(' ')).join('\n')+full.slice(end);
+}
+export function parseShared(stdout,snapshot){
+ return parseInspection(stdout,snapshot,labels,sharedVectors);
+}
+export function checkSharedReceipt(receipt){
+ const {started,finished,evidence,reports}=receipt;
+ check(Number.isSafeInteger(started)&&Number.isSafeInteger(finished)&&started>0&&started<finished&&finished<=Date.now()&&finished-started<=1800000);
+ check(typeof evidence==='string'&&/^[a-f0-9]{64}$/.test(evidence)&&Array.isArray(reports)&&reports.length===2);
+ reports.forEach(report=>scopeCheck(report,labels,sharedVectors));
+ check(isDeepStrictEqual(receipt,{...sharedFixed,profiles,started,finished,evidence,reports}));
+ return receipt;
+}
+export async function sharedTrial(host,pins,sockets,anchor,args){
+ check(arguments.length===5);
+ return pairedTrial(host,pins,sockets,anchor,args,
+  sharedScript(),sharedFixed,parseShared,checkSharedReceipt,'rc91/shared');
 }
