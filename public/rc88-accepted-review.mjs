@@ -295,6 +295,49 @@ export async function acceptedReview(input,inspect){
 
 // The RC.91 additions have their own observed profiles. Keep the initial
 // report separate from both a change in inventory and a service correction.
+// A nominal inventory can support a complete inverse and still have an
+// unsafe service. Keep both the original hold and the separate traffic block.
+// Do not expose a script for a baseline the operator did not supply.
+async function blockedInventory(original,before,example,generated,inspect){
+ check(example.change===original.change&&example.base!==original.base&&
+  example.proposalSha256===original.proposalSha256&&example.baselineSha256!==original.baselineSha256);
+ const factors=generated.change_report.factors;
+ const hazards=factors.filter(f=>f.points>=80);
+ check(hazards.length===1);
+ const {code,reason}=hazards[0];
+ const names=before.changes.map(c=>c.object);
+ const has=prefix=>names.some(name=>name.startsWith(prefix+' '));
+ const nominal=m=>example.modules.split(',').includes(m);
+ const dns=['DNS_SITE_ORDER','DNS_QUERY_TRANSPORT','DNS_SITE_METHOD'].includes(code);
+ check(code==='NO_BACKEND'&&has('ltm virtual')&&has('ltm pool')||
+  code==='AFM_DETACHED'&&nominal('afm')&&names.every(n=>n.startsWith('security firewall '))||
+  dns&&nominal('gtm')&&has('gtm wideip'));
+ const expected=JSON.stringify(factors);
+ const strict=await replay(example,async()=>generated,'PASS','PASS',null,code);
+ const undo=strict.generated_rollback.script,lines=undo.trimEnd().split('\n');
+ check(lines.length===strict.generated_rollback.command_count&&names.length===lines.length&&
+  before.changes.every(c=>c.action==='create'&&lines.includes('delete '+c.object))&&
+  strict.changes.length===names.length&&strict.changes.every(c=>c.action==='create'&&names.includes(c.object)));
+ const full=await replay(example,inspect,'PASS','PASS',undo,code);
+ check(JSON.stringify(full.change_report.factors)===expected);
+ // A one-line omission would request generation again. Test a different
+ // target instead. Multi-object checks also exercise every omission.
+ async function control(script,missing){
+  const failed=await replay(example,inspect,'PASS','FAIL',script,code);
+  check(failed.manual_rollback.residual_objects.includes(missing)&&
+   JSON.stringify(failed.change_report.factors.filter(f=>f.code!=='ROLLBACK_BLOCKED'))===expected);
+ }
+ if(lines.length>1)for(const [i,line] of lines.entries()){
+  await control(lines.filter((_,j)=>j!==i).join('\n')+'\n',line.slice(7));
+ }
+ const wrong=lines.with(0,lines[0]+'_absent').join('\n')+'\n';
+ await control(wrong,lines[0].slice(7));
+ return Object.freeze({...flags,base:example.base,modules:example.modules,
+  baselineSha256:example.baselineSha256,proposalSha256:example.proposalSha256,
+  modeledRestoration:true,negativeControlRejected:true,omissions:lines.length>1?lines.length:0,
+  serviceCode:code,serviceReason:reason});
+}
+
 async function pairedRehearsal(original,inspect,risk){
  const {rehearseStructure}=await import('./rc91-structural-inverse.mjs');
  const {adjustedExample}=await import('./rc91-remedies.mjs');
@@ -359,7 +402,14 @@ async function pairedRehearsal(original,inspect,risk){
  const basic=()=>held('STRUCTURAL_ONLY',structure.message+' '+actionFor(before),true);
  if(!example)return basic();
  const generated=await inspect({mode:1,strict:true,base:example.base,change:example.change,network:'',target:version});
- if(generated.status!=='PASS'||generated.change_report?.decision==='BLOCK'){
+ if(generated.status==='PASS'&&generated.change_report?.decision==='BLOCK'){
+  check(!suggestion&&!risk);
+  const inventory=await blockedInventory(original,before,example,generated,inspect);
+  return Object.freeze({...held('STRUCTURAL_ONLY',structure.message+
+   ' Only the synthetic inventory restored the model under strict verification. Deployment remains blocked. '+
+   inventory.serviceReason+' '+reason,true),inventory});
+ }
+ if(generated.status!=='PASS'){
   check(!suggestion);
   return basic();
  }

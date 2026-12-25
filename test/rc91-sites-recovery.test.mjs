@@ -26,7 +26,7 @@ const ctx={atob,TextEncoder,TextDecoder,postMessage:r=>ctx.tx=structuredClone(r)
 runInNewContext(readFileSync(new URL('../public/offline-worker.js',import.meta.url),'utf8'),ctx);
 const examples=sitesExamples();
 const version='17.5.1.6',build='0.0.25';
-async function inspect(data,modeled=false){
+async function inspect(data,modeled=false,serviceCode=null){
  ctx.tx=null;
  await ctx.onmessage({data});
  const tx=ctx.tx;
@@ -37,13 +37,16 @@ async function inspect(data,modeled=false){
  assert.equal(tx.rollback_gate.verified,modeled);
  const untestedListener=data.change.includes('ltm virtual ');
  const listener=data.change.split('\n').find(line=>line.startsWith('ltm virtual '));
- const risk=modeled&&data.change.includes('ltm rule ')&&listener&&(
+ const risk=serviceCode||modeled&&data.change.includes('ltm rule ')&&listener&&(
   !listener.includes(' rules {')?'IRULE_DETACHED':
   / rules \{ (\S+) \1 \}/.test(listener)?'DUPLICATE_REF':
   listener.includes('/Common/fastL4 { } /Common/http { }')?'FASTL4_CONFLICT':
   /\/Common\/(udp|fastL4) \{/.test(listener)?'IRULE_TRANSPORT':
   data.change.includes(' if { ')&&!listener.includes(' pool ')?'IRULE_FALLBACK':null);
- if(risk)assert.equal(tx.change_report.factors[0].code,risk);
+ if(serviceCode){
+  assert.deepEqual(tx.change_report.factors.filter(f=>f.points>=80&&f.code!=='ROLLBACK_BLOCKED')
+   .map(f=>[f.code,f.points]),[[serviceCode,80]]);
+ }else if(risk)assert.equal(tx.change_report.factors[0].code,risk);
  assert.equal(tx.change_report.decision,modeled&&!risk?(untestedListener?'REVIEW':'READY_FOR_REVIEW'):'BLOCK');
  if(modeled)assert.equal(tx.status,'PASS');
  return tx;
@@ -101,11 +104,13 @@ function modeledRule(part,{group,key}){
   group==='client'&&['no-http','tls-no-http','fast','udp'].includes(key)||
   ['no-default','detached','detached-tcp','fast-http','duplicate'].includes(key);
 }
+const provisioned=(modules,group)=>
+ [...new Set([...modules.split(','),'gtm',...(group==='waf'?['asm']:[])])].sort().join(',');
 function siteProfile(part,{id,group},modules){
  if(!(part==='sites'&&['standard','braced','prober','west-first','reverse-members'].includes(id.slice(group.length+1))
    ||part==='sites'&&id==='dns-mismatch-address'
    ||part==='queries'&&['query-both','query-builtins'].includes(id.slice(group.length+1))))return null;
- return [...new Set([...modules.split(','),'gtm',...(group==='waf'?['asm']:[])])].sort().join(',');
+ return provisioned(modules,group);
 }
 
 async function profileExercise(data,profile){
@@ -138,11 +143,71 @@ async function profileExercise(data,profile){
   assert.equal(missing.manual_rollback.matches_baseline,false);
  }
 }
+// Separate nominal GTM inventory only. Neither recorded VE profile contained
+// these provisioning entries. Do not offer a script for the selected inventory.
+const siteRisks={
+ 'round-robin':'DNS_SITE_METHOD','failover-round-robin':'DNS_SITE_METHOD',
+ 'late-dc':'DNS_SITE_ORDER','late-monitor':'DNS_SITE_ORDER','late-servers':'DNS_SITE_ORDER',
+ 'late-pool':'DNS_SITE_ORDER','query-late':'DNS_SITE_ORDER',
+ 'query-udp':'DNS_QUERY_TRANSPORT','query-tcp':'DNS_QUERY_TRANSPORT','query-alternate':'DNS_QUERY_TRANSPORT'
+};
+async function riskExercise(data,{id,group}){
+ const code=siteRisks[id.slice(group.length+1)];
+ const profile=provisioned(data.modules,group),base=modeledBaseline(profile);
+ assert.notEqual(base,data.base,id);
+ assert.equal(data.tx.status,'REVIEW',id);
+ assert.equal(data.tx.rollback_gate.verified,false,id);
+ assert.equal(data.tx.change_report.decision,'BLOCK',id);
+ const runs=[];
+ let script;
+ const proof=await acceptedReview(data,async request=>{
+  if(request.base===data.base)return inspect(request);
+  assert.equal(request.base,base,id);
+  assert.equal(request.change,data.change,id);
+  const success=request.mode===1||request.target===version+'\n'+script;
+  const tx=await inspect(request,success,code);
+  if(request.mode===1)script=tx.generated_rollback.script;
+  runs.push({target:request.target,tx});
+  return tx;
+ });
+ assert.equal(proof?.kind,'STRUCTURAL_ONLY',id);
+ blocked(proof);
+ const inv=proof.inventory;
+ assert.ok(inv&&Object.isFrozen(inv)&&inv.blocked&&inv.modeledRestoration&&inv.negativeControlRejected,id);
+ assert.ok(!('undo' in inv)&&!('script' in inv),id);
+ for(const flag of ['eligible','deploymentEnabled','nativeVerified','rollbackVerified'])assert.equal(inv[flag],false,id);
+ assert.equal(inv.modules,profile,id);
+ assert.equal(inv.base,base,id);
+ assert.equal(inv.baselineSha256,hash(base),id);
+ assert.equal(inv.proposalSha256,hash(data.change),id);
+ assert.equal(inv.serviceCode,code,id);
+ const [generated,full,...controls]=runs;
+ assert.equal(inv.serviceReason,generated.tx.change_report.factors.find(f=>f.code===code).reason,id);
+ assert.ok(proof.message.includes(inv.serviceReason),id);
+ const lines=ordered(script.trimEnd(),generated.tx);
+ assert.equal(full.target,version+'\n'+script,id);
+ assert.equal(full.tx.change_report.sha256.rollback,hash(script),id);
+ assert.ok(full.tx.manual_rollback.matches_baseline&&!generated.tx.generated_rollback.native_verified,id);
+ assert.equal(inv.omissions,lines.length,id);
+ assert.equal(controls.length,lines.length+1,id);
+ for(const [i,{tx,target}] of controls.entries()){
+  const wrong=i===lines.length;
+  const commands=wrong?lines.with(0,lines[0]+'_absent'):lines.toSpliced(i,1);
+  assert.equal(target,version+'\n'+commands.join('\n')+'\n',id);
+  assert.equal(tx.status,'FAIL',id);
+  assert.equal(tx.manual_rollback.matches_baseline,false,id);
+  assert.ok(tx.manual_rollback.residual_objects.includes(lines[wrong?0:i].slice(7)),id);
+ }
+ const original=await replay(data,lines);
+ assert.equal(original.status,'REVIEW',id);
+ assert.equal(original.manual_rollback.matches_baseline,true,id);
+ assert.equal(original.rollback_gate.verified,false,id);
+}
 async function catalog(part,rows,expected,expectedOmissions){
  const evidence=await readObservation(part);
  assert.equal(evidence.inputs,hash(JSON.stringify(rows.map(r=>hash(r.text)))));
  for(const [p,modules] of profiles.entries()){
-  let accepted=0,omissions=0;
+  let accepted=0,omissions=0,conditional=0;
   for(const [i,{id,text}] of rows.entries()){
    const modeled=modeledRule(part,rows[i]);
    const data=await fixture(text,modules,modeled);
@@ -175,10 +240,14 @@ async function catalog(part,rows,expected,expectedOmissions){
     assert.equal(proof.negativeControls,1);
     const other=siteProfile(part,rows[i],modules);
     if(other)await profileExercise(data,other);
-    else{
+    else if(['sites','queries'].includes(part)&&siteRisks[id.slice(rows[i].group.length+1)]){
+     await riskExercise(data,rows[i]);
+     conditional++;
+    }else{
      const review=await acceptedReview(data,inspect);
      assert.equal(review?.kind,'STRUCTURAL_ONLY',id);
      blocked(review);
+     assert.equal(review.inventory,undefined,id);
     }
    }
    for(const [j,omitted] of lines.entries()){
@@ -190,10 +259,22 @@ async function catalog(part,rows,expected,expectedOmissions){
     omissions++;
    }
   }
+  assert.equal(conditional,({sites:15,queries:12})[part]??0,modules);
   assert.equal(accepted,expected,modules);
   assert.equal(omissions,expectedOmissions,modules);
  }
 }
+
+test('round-robin prober services keep a deployment block after synthetic GTM removal',async()=>{
+ const rows=failoverExamples(),evidence=await readObservation('failover');
+ assert.equal(evidence.inputs,hash(JSON.stringify(rows.map(r=>hash(r.text)))));
+ for(const [p,modules] of profiles.entries())for(const i of [10,32,54]){
+  const row=rows[i];
+  assert.equal(row.id,row.group+'-failover-round-robin');
+  assert.deepEqual(evidence.reports[p][i],[0,'ACCEPTED']);
+  await riskExercise(await fixture(row.text,modules),row);
+ }
+});
 
 test('DNS listeners on port 53 never suggest changing the published service or VIP on port 443',async()=>{
  const rows=failoverExamples(),evidence=await readObservation('failover');

@@ -363,6 +363,25 @@ export function verification({$,work,api,secured,host,download}){
     note('No live rollback was performed. Do not change provisioning to reproduce a lab example.');
     return panel;
   }
+  function syntheticInventory({modules,base,serviceCode,serviceReason,omissions}){
+    const panel=document.createElement('details'),title=document.createElement('summary');
+    panel.id='vSyntheticInventory';
+    title.textContent='Synthetic inventory · Deployment blocked';
+    panel.append(title);
+    const line=(tag,value)=>{
+      const node=document.createElement(tag);
+      node.textContent=value;
+      panel.append(node);
+    };
+    line('strong',modules.toUpperCase().split(',').join(' + '));
+    line('p',serviceCode+' · '+serviceReason);
+    line('p','Studio blocked a rollback that targeted the wrong object.'+
+      (omissions?' It also blocked all '+omissions+' attempts with a missing step.':'')+
+      ' Your selected baseline and proposal are unchanged.');
+    line('p','This inventory is for offline comparison only. No device was provisioned, no traffic was tested and no live rollback was performed.');
+    line('pre',base);
+    return panel;
+  }
   function offerRehearsal(){
     const box=document.createElement('div'),button=document.createElement('button'),message=document.createElement('p');
     button.type='button';button.textContent='Rehearse rollback offline';
@@ -388,7 +407,9 @@ export function verification({$,work,api,secured,host,download}){
         if(!current())return;
         message.textContent=proof.message;
         if(other)box.append(profileComparison(other));
-        if(proof.alternative){
+        if(proof.inventory){
+          box.append(syntheticInventory(proof.inventory));
+        }else if(proof.alternative){
           const alt=proof.alternative;
           const details=document.createElement('details'),summary=document.createElement('summary');
           summary.textContent='Separate lab example · '+alt.modules.toUpperCase().split(',').join(' + ');

@@ -147,6 +147,9 @@ test('synthetic provisioning, structural restoration and missing prior settings 
  const basic=await acceptedReview(input(pairs[1].text),inspect);
  held(basic);
  assert.deepEqual([basic.kind,basic.structuralMatch,basic.alternative],['STRUCTURAL_ONLY',true,null]);
+ held(basic.inventory);
+ assert.equal(basic.inventory.serviceCode,'NO_BACKEND');
+ assert.equal(basic.inventory.omissions,3);
  const sslo=input(pairs[4].text),calls=[];
  assert.match(sslo.change,/sys provision sslo /);
  const missing=await acceptedReview(sslo,async request=>{calls.push(request.mode);return inspect(request)});
@@ -236,5 +239,57 @@ test('tampered inverses, fabricated gates and damaged negative controls cannot p
    return tx;
   });
   assert.equal(bad,null,'stage '+stage+' '+String(edit));
+ }
+});
+
+test('a blocked inventory must keep the same service risk through every replay and control',async()=>{
+ await prepareFull();
+ for(const [part,index,code,steps] of [['pairs',1,'NO_BACKEND',3],['aclmerge',3,'AFM_DETACHED',1],['aclmerge',5,'AFM_DETACHED',2]]){
+  const original=input(cases(part)[index].text);
+  const requests=[],reports=[];
+  const result=await acceptedReview(original,async data=>{
+   requests.push(data);
+   const tx=await inspect(data);
+   reports.push(structuredClone(tx));
+   return tx;
+  });
+  held(result);
+  held(result.inventory);
+  const {inventory}=result;
+  assert.equal(inventory.serviceCode,code);
+  assert.equal(result.alternative,null);
+  const omissions=steps===1?0:steps;
+  assert.equal(inventory.omissions,omissions);
+  assert.equal(reports.length,6+omissions);
+  assert.ok(requests.every(r=>r.change===original.change));
+  assert.ok(requests.slice(0,3).every(r=>r.base===original.base));
+  assert.ok(requests.slice(3).every(r=>r.base===inventory.base&&r.base!==original.base));
+  assert.deepEqual(reports.map(r=>r.status),['REVIEW','REVIEW','FAIL','PASS','PASS',...Array(omissions+1).fill('FAIL')]);
+  const lines=reports[3].generated_rollback.script.trimEnd().split('\n');
+  assert.equal(lines.length,steps);
+  for(let i=0;i<omissions;i++){
+   assert.equal(requests[i+5].target,original.version+'\n'+lines.filter((_,j)=>j!==i).join('\n')+'\n');
+  }
+  assert.ok(requests.at(-1).target.includes('_absent'));
+  for(let j=3;j<reports.length;j++){
+   for(const edit of [
+    tx=>tx.change_report.sha256.baseline=reports[0].change_report.sha256.baseline,
+    tx=>tx.change_report.factors.find(f=>f.code===code).points=0,
+    tx=>tx.change_report.factors.find(f=>f.code===code).reason='different',
+    tx=>tx.change_report.decision='REVIEW',
+    tx=>tx.native_verified=true,
+    tx=>tx.rollback_gate.verified=!tx.rollback_gate.verified
+   ]){
+    const copy=structuredClone(reports);
+    edit(copy[j]);
+    assert.equal(await acceptedReview(original,async()=>copy.shift()),null,part+' '+j+' '+String(edit));
+   }
+  }
+  const stale={...original};
+  const copy=structuredClone(reports);
+  assert.equal(await acceptedReview(stale,async()=>{
+   if(copy.length===1)stale.change+=' ';
+   return copy.shift();
+  }),null);
  }
 });
