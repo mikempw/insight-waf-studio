@@ -522,6 +522,11 @@ fn evaluate(
             if let Some(span) = sslo::omission(&db, &state, base, candidate) {
                 output["sslo_omission"] = span;
             }
+            if let Some(proof) = transaction::monitor_removal(&output, &db, &state, release, now) {
+                if [base, candidate].iter().all(|s| conflicting_platform_header(s, target_str).is_none()) {
+                    output["monitor_removal"] = proof;
+                }
+            }
         }
     } else if let Some(q) = flow.as_ref() {
         let valid = output["status"] != "FAIL";

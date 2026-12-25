@@ -1,6 +1,6 @@
 # RC.91 offline review progress
 
-The six `-combined-visibility` prerelease files use the same 8,880 distinct configuration inputs as [the HTTP profile build](RC91-HTTP-PROFILES.md). The comparison covers 96 groups and 17,882 observations, including duplicates and both module profiles. Each SHA-256 input counts once in this table. An input remains under review if either profile still returns REVIEW.
+The six `-monitor-recovery` prerelease files use the same 8,880 distinct configuration inputs as [the HTTP profile build](RC91-HTTP-PROFILES.md). The comparison covers 96 groups and 17,882 observations, including duplicates and both module profiles. Each SHA-256 input counts once in this table. An input remains under review if either profile still returns REVIEW.
 
 | Recorded appliance outcome | At freeze | Still under review | Changed to FAIL | Passed on both profiles after review |
 | --- | ---: | ---: | ---: | ---: |
@@ -8,6 +8,23 @@ The six `-combined-visibility` prerelease files use the same 8,880 distinct conf
 | Rejected | 2,474 | 0 | 2,474 | 0 |
 | Warning | 26 | 26 | 0 | 0 |
 | Total | 4,990 | 1,999 | 2,474 | 517 |
+
+## Monitor timing and removal
+
+On TMOS 17.5.1.6 build 0.0.25 we converted the same 19 HTTP, HTTPS and TCP monitor services and their existing timing corrections into TMSH transactions. Each of the two original VEs ran 76 validation-only batches. The 19 corrections contain 12 distinct drafts. Repeated drafts count toward comparisons, never toward catalogue size.
+
+| TMSH submitted | ASM + LTM | APM + LTM | Offline forecast on both profiles |
+| --- | --- | --- | --- |
+| Original creates | 19 warnings | 19 warnings | WARNING_RISK |
+| Corrected creates | 19 accepted | 19 accepted | ACCEPTANCE_POSSIBLE |
+| Original creates followed by reverse deletes | 19 rejected | 19 rejected | REJECTION_RISK |
+| Corrected creates followed by reverse deletes | 19 rejected | 19 rejected | REJECTION_RISK |
+
+The [original receipts](test/rc91-ve-monitorwarn.json) and [corrected receipts](test/rc91-ve-monitorfix.json) preserve all 152 results. A warning remains unclassified for acceptance. The earlier HTTPS service with interval 5 and timeout 0 remains a separate recorded acceptance under strict review. Both combined forms returned `01020036:3`. Correcting a timeout does not make that transaction valid. Submit the forward proposal for validation separately. Check the inverse against the resulting state before relying on it.
+
+The [previous forecasts](test/rc91-monitor-forecast.json) used A for possible acceptance, R for rejection risk and U for unknown, once per vector in order on each profile. The previous release left 80 outcomes unknown. The initial development build treated 40 combined HTTP and TCP observations as possible acceptances because an empty final diff hid the intermediate dependencies. Rust now checks the order in which a newly created listener, pool and monitor were linked and removed. The editor warns about the transaction boundary. A modeled return to baseline for a warning is diagnostic only and supplies no executable rollback.
+
+Run `RC91_NATIVE_REPLAY=1 node --test test/rc91-monitor-replay.test.mjs` with the Linux CLI installed and `python test/rc91-monitor-recovery-browser.py --installed` with both apps running. These checks leave the original 1,999 strict reviews unchanged. No committed restoration, TMM behavior or deployment qualification is inferred.
 
 ## Repeat of the original service configurations
 

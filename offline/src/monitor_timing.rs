@@ -106,8 +106,10 @@ fn service(state: &Db, release: Option<[u32; 4]>) -> Option<()> {
         return None;
     }
 
-    let bridge = state.len() == 8;
-    let https = kind == "https";
+    links(state, v, p, state.len() == 8, kind == "https").map(|_| ())
+}
+
+fn links(state: &Db, v: &Obj, p: &Obj, bridge: bool, https: bool) -> Option<u16> {
     if bridge && value(p, "load-balancing-mode")? != "round-robin"
         || !bridge && value(p, "min-active-members")? != "1"
     {
@@ -148,10 +150,85 @@ fn service(state: &Db, release: Option<[u32; 4]>) -> Option<()> {
             _ => return None,
         }
     }
-    Some(())
+    port
 }
 
 // Reuse precisely the same shape in the independent operational risk gate.
 pub(crate) fn timing(state: &Db, release: Option<[u32; 4]>) -> Option<&'static str> {
     service(state, release).map(|_| "MONITOR_ZERO")
+}
+
+// The timing warning stays on the forward proposal and on the removed
+// declaration during coverage review. Only the whole new service may be
+// rehearsed, never a change to an existing or implicitly shared monitor.
+pub(crate) fn warning_service(state: &Db, key: &str, release: Option<[u32; 4]>) -> Option<()> {
+    if !(8..=10).contains(&state.len()) || !modeled_lab(state) {
+        return None;
+    }
+    let mut names = std::collections::BTreeSet::new();
+    let (mut vip, mut pool, mut nodes, mut monitors) = (None, None, 0, 0);
+    for o in state.values().filter(|o| o.source == "candidate") {
+        if !asm_recovery::declaration(o, release)
+            || !partition(o.name.strip_prefix("/Common/")?)
+            || !names.insert(o.name.to_ascii_lowercase())
+            || o.duplicate_scalar.is_some()
+            || o.fields.values().any(|f| f.source != "candidate")
+        {
+            return None;
+        }
+        match o.kind.as_str() {
+            "ltm virtual" if vip.is_none() => vip = Some(o),
+            "ltm pool" if pool.is_none() => pool = Some(o),
+            "ltm node" if o.fields.len() == 1 => nodes += 1,
+            "ltm monitor http" | "ltm monitor https" | "ltm monitor tcp"
+                if !checks::stock("ltm monitor", &o.name) =>
+            {
+                monitors += 1
+            }
+            _ => return None,
+        }
+    }
+    let (v, p, m) = (vip?, pool?, state.get(key)?);
+    let kind = m.kind.strip_prefix("ltm monitor ")?;
+    let root = value(m, "defaults-from")?;
+    let bridge = nodes == 2;
+    if !matches!(nodes, 2 | 3)
+        || value(v, "pool")? != p.name
+        || value(p, "monitor")? != m.name
+        || p.fields.len() != 3
+        || m.line >= p.line
+        || p.line >= v.line
+        || links(state, v, p, bridge, kind == "https")? != if kind == "https" { 8443 } else { 8080 }
+    {
+        return None;
+    }
+    let interval = value(m, "interval");
+    let timeout = value(m, "timeout");
+    let valid = match monitors {
+        1 if m.fields.len() == 3 && root.strip_prefix("/Common/")? == kind => {
+            matches!(
+                (bridge, interval?, timeout?),
+                (true, "5", "4" | "5") | (false, "5" | "10", "5")
+            )
+        }
+        2 if !bridge && m.fields.len() == 2 => {
+            let parent = state.get(&format!("{} {root}", m.kind))?;
+            parent.line < m.line
+                && parent.fields.len() == 3
+                && value(parent, "defaults-from")?.strip_prefix("/Common/")? == kind
+                && matches!(
+                    (
+                        value(parent, "interval")?,
+                        value(parent, "timeout")?,
+                        interval,
+                        timeout
+                    ),
+                    ("5", "16", Some("20"), None)
+                        | ("5", "16", None, Some("3"))
+                        | ("6", "19", None, Some("6"))
+                )
+        }
+        _ => false,
+    };
+    valid.then_some(())
 }

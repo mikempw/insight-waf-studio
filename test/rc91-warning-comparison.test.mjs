@@ -107,7 +107,19 @@ test('each of the 26 paired warnings maps to an accepted change, with 23 availab
     assert.ok(reference.match&&!reference.eligible);
     assert.equal(reference.record.native,'ACCEPTED');
     assert.equal(alt.status,timing||modules==='apm,ltm'?'PASS':'REVIEW');
-    if(!timing){
+    if(timing){
+     // All 19 accepted monitor alternatives restore the model but leave
+     // the affected service without a matching request on either profile.
+     assert.equal(!!archived,part===2,label);
+     assert.deepEqual([reference.comparison.reviewRequired,reference.comparison.risk,
+      reference.comparison.rollbackVerified,reference.comparison.nativeVerified],
+      [true,'REVIEW',true,false],label);
+     const {impact,factors}=alt.change_report;
+     assert.deepEqual([impact.status,impact.virtual_count,impact.untested_virtuals],['COMPARED',1,1],label);
+     assert.deepEqual(impact.virtuals,alt.changes.map(c=>c.object).filter(s=>s.startsWith('ltm virtual ')),label);
+     assert.deepEqual(factors.map(f=>[f.code,f.points]),[['UNTESTED',10]],label);
+     assert.match(factors[0].reason,/no matching test request/,label);
+    }else{
      const apm=modules==='apm,ltm';
      assert.equal(alt.change_report.decision,apm?'REVIEW':'BLOCK');
      assert.equal(reference.blocked,!apm);
@@ -116,7 +128,8 @@ test('each of the 26 paired warnings maps to an accepted change, with 23 availab
     if(alt.status==='PASS'){
      const full=await inspect(base,fixed.text,alt.generated_rollback.script);
      assert.ok(full.manual_rollback.matches_baseline&&full.rollback_gate.verified&&!full.native_verified);
-     if(!timing)assert.equal(full.change_report.decision,'REVIEW');
+     assert.equal(full.change_report.decision,'REVIEW',label);
+     if(timing)assert.deepEqual(full.change_report.factors,alt.change_report.factors,label);
     }
    }
   }

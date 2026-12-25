@@ -20,6 +20,8 @@ const scopes=[
  ['shared-rc91','shared_rc91','Inspect fixed object families and validate and discard existing detached objects and their inverses.','shared91'],
  ['namespace-rc91','namespace_rc91','Read fixed AFM namespace availability and discard ACL controls.','namespace91'],
  ['restore-rc91','restore_rc91','Validate and discard fixed staged LTM inverse controls under paired inventory guards.','restore91'],
+ ['monitorwarn-rc91','monitorwarn_rc91','Validate and discard fixed monitor warning services and cleanup on both VEs.','monitorwarn91'],
+ ['monitorfix-rc91','monitorfix_rc91','Validate and discard the paired corrected monitor services and cleanup on both VEs.','monitorfix91'],
  ['quorum-rc91','quorum_rc91','Validate and discard fixed LTM pool monitor edits on both VEs.','quorum91'],
  ...transportScopes.map(key=>[key+'-rc91',key+'_rc91','Validate and discard fixed '+key.slice(2)+' transport batches on both VEs.',key+'91']),
  ['gateway-rc91','gateway_rc91','Validate and discard fixed HTTP protocol and transport sequences on both VEs.','gateway91'],
@@ -212,6 +214,11 @@ async function probe(){
    if(process.argv.length!==10||account!=='root')throw Error();
    const {restoreTrial}=await import('./rc91-protocol-trial.mjs');
    return restoreTrial(host,pins,process.argv.slice(6,9),process.argv[9],args);
+ }
+ if(operation==='monitorwarn91'||operation==='monitorfix91'){
+   if(process.argv.length!==10||account!=='root')throw Error();
+   const {monitorTrial}=await import('./rc91-protocol-trial.mjs');
+   return monitorTrial(operation.slice(0,-2),host,pins,process.argv.slice(6,9),process.argv[9],args);
  }
  if(operation==='quorum91'){
    if(process.argv.length!==10||account!=='root')throw Error();

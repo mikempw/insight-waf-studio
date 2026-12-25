@@ -1,5 +1,7 @@
 // All commands operate on an isolated database. There is no command interpreter.
 mod afm;
+mod monitor;
+pub(crate) use monitor::monitor_removal;
 mod plan;
 mod transport;
 pub(crate) use plan::{forwarding_policy, return_only_rule};
@@ -1483,8 +1485,19 @@ impl<'a> Batch<'a> {
         // Scope this to one parsed batch. A separately submitted inverse
         // starts with a fresh journal and must still be checked normally.
         if release == Some([17, 5, 1, 6]) {
+            let linked = self.removed_service_monitors();
             let mut created = Set::new();
             for u in &self.journal {
+                if linked.contains(&u.step) {
+                    let step = &self.trace[u.step - 1];
+                    r.issue(
+                        &u.key, self.source, step["line"].as_u64().unwrap_or_default() as usize,
+                        "MONITOR_BATCH_RECOVERY",
+                        "Both lab VEs rejected linked HTTP and TCP monitor creation and removal in one transaction (01020036:3). Check the forward service and rollback separately.",
+                        true,
+                    );
+                    continue;
+                }
                 if !u.key.starts_with("ltm monitor https ") {
                     continue;
                 }

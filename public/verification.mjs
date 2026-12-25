@@ -1,4 +1,4 @@
-import {pairedLtm,pairedCookie,pairedProtocol,pairedTransient,pairedOrder,pairedEdit,tmshForecast,tmshDraft,labBase,ltmExample} from './rc91-tmsh.mjs';
+import {pairedLtm,pairedCookie,pairedProtocol,pairedTransient,pairedOrder,pairedEdit,tmshForecast,tmshDraft,timedMonitorCleanup,timedMonitorDraft,labBase,ltmExample} from './rc91-tmsh.mjs';
 import {example,recordedBatch,editorRows,profileRows,routeRows} from './recorded-batches.mjs';
 import {ruleBatch,ruleModel,ruleResult} from './change-wizard.mjs';
 import {generatedRecovery,boundRecovery,mergeRecovery,boundMergeRecovery,combinedConstraint,combinedAccessWarning,accessRecoveryAdvice,combinedMonitorWarning,monitorRecoveryAdvice} from './rollback-evidence.mjs';
@@ -6,6 +6,26 @@ import {documentOf} from './document.mjs';
 import {modeledBaseline} from './merge-generator.mjs';
 const sample="#TMSH-VERSION: 17.5.1.6\nsys global-settings {\n    hostname lab.example.invalid\n}\nnet vlan /Common/frontend {\n    tag 101\n}\nltm profile http /Common/shop-http {\n    defaults-from /Common/http\n}\nltm node /Common/app01 {\n    address 192.0.2.11\n}\nltm pool /Common/blue {\n    members {\n        /Common/app01:8080 { address 192.0.2.11 }\n    }\n    monitor /Common/tcp\n}\nltm virtual /Common/shop {\n    destination /Common/198.51.100.10:443\n    ip-protocol tcp\n    pool /Common/blue\n    profiles {\n        /Common/tcp { }\n        /Common/shop-http { }\n    }\n    persist none\n    source-address-translation { type automap }\n}\n",batch="create /cli transaction\ncreate ltm node /Common/app02 address 192.0.2.12\ncreate ltm pool /Common/green monitor tcp members add {\n    /Common/app02:8080 { address 192.0.2.12 }\n}\nmodify ltm virtual /Common/shop pool /Common/green\nsubmit /cli transaction validate-only\n";
 const policyText=(doc,raw=doc.raw)=>doc.root===doc.policy?'{"policy":'+raw.replace(/^\uFEFF/,'')+'}':raw.replace(/^\uFEFF/,'');
+const serviceMonitorAdvice='Keep monitor creation and removal in separate transactions. In the TMOS 17.5.1.6 lab, MCPD rejected the combined HTTP and TCP service examples with 01020036. Check the forward change first, then verify removal against the resulting configuration.';
+function separateRollback(tx,proposal){
+  const constraint=combinedConstraint(tx);
+  if(constraint||tx?.mode!=='transaction'||tx.target_version!=='17.5.1.6'||
+     !timedMonitorDraft(proposal)||!generatedRecovery(tx))return constraint;
+  const objects=tx.changes.filter(c=>c.action==='create'&&/^ltm monitor (?:http|tcp) /.test(c.object)).map(c=>c.object);
+  return objects.length?{code:'MONITOR_BATCH_RECOVERY',nativeCode:'01020036',objects,
+    combinedAllowed:false,message:serviceMonitorAdvice}:null;
+}
+function modeledMonitorRemoval(tx){
+  const note=tx?.monitor_removal,gate=tx?.rollback_gate;
+  if(note?.status!=='MODELED_REMOVAL_ONLY'||note.matches_baseline!==true||note.native_verified!==false||
+     note.deployment_enabled!==false||tx.mode!=='merge'||!tx.strict||tx.native_verified!==false||
+     tx.status!=='REVIEW'||tx.change_report?.decision!=='BLOCK'||gate?.status!=='BLOCKED'||gate.verified!==false||
+     tx.generated_rollback?.status!=='NOT_RUN'||tx.generated_rollback.script||!Array.isArray(note.ordered_objects)||
+     !tx.findings.some(f=>f.code==='MONITOR_TIMING'&&f.source==='candidate'&&note.ordered_objects.includes(f.object)))return false;
+  const names=new Set(note.ordered_objects);
+  return names.size===note.ordered_objects.length&&names.size===tx.changes.length&&
+    tx.changes.every(c=>c.action==='create'&&names.has(c.object));
+}
 // Single contiguous, lossless undo for the full draft. No JSON normalization.
 export function restoreDraft(before,after){
   let start=0,end=0;
@@ -538,7 +558,7 @@ export function verification({$,work,api,secured,host,download}){
   }
   // Compare the lab alternative in a separate worker. Preserve the draft,
   // original results and all download and deployment gates.
-  function showAlternative(correction,label='Compare a lab alternative'){
+  function showAlternative(correction,{label='Compare a lab alternative',timing=false}={}){
     const box=document.createElement('details'),summary=document.createElement('summary');
     const code=document.createElement('pre'),action=document.createElement('button'),result=document.createElement('p');
     summary.textContent=label;
@@ -572,6 +592,19 @@ export function verification({$,work,api,secured,host,download}){
           (restored&&tx.change_report?.decision==='BLOCK'?' Deployment remains blocked. '+(holds||'Check service behavior before rollout.'):'')+
           (provisioning?' '+provisioning:'')+
           ' The original proposal is unchanged.';
+        // The alternative can restore the configuration and still leave
+        // the service untested. Use only the result of this second check.
+        if(timing&&restored&&lab.comparison.reviewRequired&&tx.change_report.decision==='REVIEW'){
+          const {factors,impact}=tx.change_report;
+          const risk=factors.find(f=>f.code==='UNTESTED');
+          if(risk){
+            const heading=document.createElement('strong');
+            heading.textContent='Service risk · REVIEW · '+risk.code;
+            const listener=impact?.untested_virtuals===1&&impact.virtuals?.length===1?impact.virtuals[0]:'';
+            result.append(document.createElement('br'),heading,document.createElement('br'),
+              (listener?listener+' · ':'')+risk.reason+' No probe ran. Verify failure detection and recovery on a matching sandbox.');
+          }
+        }
       }catch{
         result.textContent='Unable to confirm this example. Keep the original proposal blocked.';
       }finally{action.disabled=false}
@@ -900,7 +933,9 @@ export function verification({$,work,api,secured,host,download}){
       item('Invalid intermediate change','Both VEs rejected the same setup and edit without the later correction. Acceptance covers the corrected transaction only. Do not apply the intermediate change separately or rely on the correction as a rollback.');
     if(!corrected&&((record?.cleanup&&!record.edit)||forecast==='CLEANUP_ONLY'))
       item('Cleanup can hide an invalid change','This batch removes the affected objects. Test the forward change without cleanup. Resolve missing references or conflicting profiles before checking rollback.');
-    item('Offline prediction',forecast==='RESTORED_ONLY'?
+    item('Offline prediction',forecast==='WARNING_RISK'?
+      'Possible monitor timing warning. Acceptance is unconfirmed. Use a timeout longer than the check interval, including inherited settings. Validate the forward service and check removal in a separate transaction.':
+      forecast==='RESTORED_ONLY'?
       'A later command corrects an unsafe intermediate change. Only the combined batch may validate. Check the original edit and rollback separately.':
       forecast==='CLEANUP_ONLY'?
       (corrected?'The later correction may let the batch validate. Check the earlier edit separately.':
@@ -958,7 +993,7 @@ export function verification({$,work,api,secured,host,download}){
     const stackHold=r.faststack&&(r.ltm?.record?.bucket!=='A'||r.ltm.record.trafficReview);
     const dependencyHold=r.traffic?.hold||r.availability?.hold||stackHold||aclHold||['CLEANUP_ONLY','RESTORED_ONLY','REJECTION_RISK'].includes(r.ltm?.forecast);
     const blocked=dependencyHold||rejectedMerge||(!modelOnly&&r.recordedMerge?.blocked)||failed(tx)||failed(waf)||!rollback||decision==='BLOCK';
-    const constraint=combinedConstraint(tx);
+    const constraint=separateRollback(tx,draft.proposal);
     if(constraint){r.combinedConstraint=constraint;item("Separate rollback required",constraint.message)}
     const uncertain=r.ltm&&(r.ltm.forecast!=='ACCEPTANCE_POSSIBLE'||r.ltm.record?.bucket==='?');
     const review=r.httpReplay||r.availability||uncertain||modelOnly||constraint||(tx&&(tx.status!=='PASS'||decision!=='READY_FOR_REVIEW'))||(waf&&waf.status!=='PASS');
@@ -1038,9 +1073,13 @@ export function verification({$,work,api,secured,host,download}){
       if(r.recordedMerge.nameComparison)
         item('Similar lab example','Both VEs accepted an example with a different object prefix. Your names may conflict with existing objects. This proposal remains unverified.');
       const review=r.recordedMerge.comparison?.review;
+      const timing=r.recordedMerge.timingWarning===true&&r.recordedMerge.comparison?.reason==='RECORDED_WARNING'&&
+        r.recordedMerge.comparison.decision==='WARNING';
+      if(timing&&modeledMonitorRemoval(tx))
+        item('Modeled removal only','Studio could remove the new objects in dependency order offline. The timing warning still blocks rollback. No live removal was tested. Verify creation and removal in separate transactions.');
       if(review){
         item(review.title,review.action);
-        if(review.correction)showAlternative(review.correction);
+        if(review.correction)showAlternative(review.correction,{timing});
       }
       if(r.recordedMerge.comparisonGuidance)item('No validated replacement',r.recordedMerge.comparisonGuidance);
       if(r.recordedMerge.familyAlternatives){
@@ -1048,7 +1087,7 @@ export function verification({$,work,api,secured,host,download}){
         for(const alternative of r.recordedMerge.familyAlternatives){
           const remove=alternative.kind==='remove';
           item(remove?'Omit the extra profile':'Retain the TLS profile',alternative.advice);
-          showAlternative(alternative,remove?'Compare without the extra TLS profile':'Compare with the TLS profile retained');
+          showAlternative(alternative,{label:remove?'Compare without the extra TLS profile':'Compare with the TLS profile retained'});
         }
       }
       if(r.recordedMerge.serviceAlternative){
@@ -1058,7 +1097,7 @@ export function verification({$,work,api,secured,host,download}){
           alternative.logout?'Logout group comparison':alternative.clientSsl?'Client SSL inheritance comparison':
           alternative.trafficReview?'Traffic comparison':r.recordedMerge.timingWarning?'Monitor timing comparison':
           r.recordedMerge.record.native==='ACCEPTED'?'Capacity comparison':'Service correction',alternative.advice+' Both lab VEs accepted the alternative for configuration validation only.');
-        showAlternative(alternative);
+        showAlternative(alternative,{timing});
       }
       const peers=r.recordedMerge.comparison?.otherFindings;
       if(peers)item('Similar lab findings',
@@ -1272,13 +1311,14 @@ export function verification({$,work,api,secured,host,download}){
       text('vInputError','The inspected LTM export omits firewall objects. Load the original bigip.conf with its firewall policies and lists to verify this batch and its rollback.');
       $('vFile').focus();return;
     }
-    const monitorConflict=pairedLtm(commands.value)?.code==='01020036'||combinedMonitorWarning(commands.value);
+    const serviceCleanup=timedMonitorCleanup(commands.value);
+    const monitorConflict=serviceCleanup||pairedLtm(commands.value)?.code==='01020036'||combinedMonitorWarning(commands.value);
     if(monitorConflict||combinedAccessWarning(commands.value)){
       invalidate();pane('vConfig');mark('vState','Separate rollback required','bad');
       const known=monitorConflict&&pairedLtm(commands.value);
       if(known?.code)mark('vTx','Rejected by MCPD','bad');
       text('vInputError',(known?.code?'Both lab VEs rejected these exact commands on TMOS 17.5.1.6 build 0.0.25. ':'')+
-        (monitorConflict?monitorRecoveryAdvice:accessRecoveryAdvice));commands.focus();return;
+        (serviceCleanup?serviceMonitorAdvice:monitorConflict?monitorRecoveryAdvice:accessRecoveryAdvice));commands.focus();return;
     }
     if(!planView&&!base&&/^create ltm node \/Common\/qa_(fp|ctl)_node /.test(commands.value)&&emptyMergeEditor()){
       const draft=captureInputs(),token=generation;
@@ -1359,7 +1399,8 @@ export function verification({$,work,api,secured,host,download}){
             item(f.code,[f.message,f.remediation].filter(Boolean).join(' '));
         }
         text('vReverse','Temporary objects have no device rollback. Add the original configuration to generate rollback commands.');
-        const separate=combinedConstraint(tx);
+        const separate=separateRollback(tx,proposal);
+        if(separate?.code==='MONITOR_BATCH_RECOVERY')item('Separate rollback required',separate.message);
         mark('vState',!policyReady?'Policy needs review':rejected?'Known rejection':clean?'No net change':separate?'Separate rollback required':blocked?'Modeled risk blocks this change':passed?'Offline rules passed':'Check findings',blocked?'bad':passed&&!review&&!separate&&!rejected&&policyReady?'good':'review');
         mark('vTx',rejected?'Rejected by MCPD':clean?'Cleanup checked':passed?'Model passed':'Unverified');
         mark('vBack','Device unknown');mark('vRisk',blocked?'Blocked by model':review?'Review required':'Model only',blocked?'bad':review?'review':'');
@@ -1369,7 +1410,7 @@ export function verification({$,work,api,secured,host,download}){
         }
         if(service&&!ltm)mark('vTx','Model only','review');
         if((service||recorded)&&forecast!=='ACCEPTANCE_POSSIBLE'&&!rejected){
-          mark('vState',forecast==='REJECTION_RISK'?'Possible rejection':'Check dependencies','review');
+          mark('vState',forecast==='REJECTION_RISK'?'Possible rejection':forecast==='WARNING_RISK'?'Possible warning':'Check dependencies','review');
           mark('vRisk','Review required','review');
           if(!ltm)mark('vTx','Unverified','review');
         }
