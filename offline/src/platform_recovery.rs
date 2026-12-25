@@ -179,6 +179,54 @@ pub(crate) fn identify(key: &str, next: &Obj, base: &Db) -> Option<Transition> {
     Some(transition)
 }
 
+// Recognize only the six individual commands exercised in the paired
+// prior-discard trial. Check the original input before shell-style wrappers,
+// comments and transaction controls are normalized by the script parser.
+pub(crate) fn command_key(input: &str) -> Option<&'static str> {
+    let line = input
+        .strip_suffix("\r\n")
+        .or_else(|| input.strip_suffix('\n'))
+        .unwrap_or(input);
+    use Transition::*;
+    [
+        (NTP, Ntp),
+        (NTP, ClearNtp),
+        (SCHEDULE, Schedule),
+        (SCHEDULE, EnableSchedule),
+        (ANALYTICS, Analytics([0, 1, 2])),
+        (ANALYTICS, ClearAnalytics),
+    ]
+    .into_iter()
+    .find_map(|(key, command)| (line == command.inverse().trim_end()).then_some(key))
+}
+
+// Apply the command's tokens, never a value inferred from an absent stanza.
+// The same explicit before/after checks as a file merge determine the inverse.
+pub(crate) fn stage<'a>(state: &mut Db<'a>, key: &str, words: &[Tok<'a>]) -> Option<Obj<'a>> {
+    if state.contains_key("sys provision urldb") {
+        return None;
+    }
+    if let Some(global) = state.get("sys global-settings") {
+        if !matches!(body(global)?, [k, v] if k.word == "hostname" && server(v.word)) {
+            return None;
+        }
+    }
+    let mut candidate = state.get(key)?.clone();
+    let fields = words.get(1 + key.split_ascii_whitespace().count()..)?;
+    let f = candidate.fields.get_mut("<body>")?;
+    f.args = fields
+        .iter()
+        .filter(|t| t.word != "replace-all-with")
+        .cloned()
+        .collect();
+    f.source = "candidate";
+    f.line = words.first()?.line;
+    candidate.source = "candidate";
+    candidate.line = f.line;
+    candidate.platform_change = Some(identify(key, &candidate, state)?);
+    state.insert(key.to_owned(), candidate)
+}
+
 impl Transition {
     pub(crate) fn inverse(self) -> &'static str {
         match self {
