@@ -42,7 +42,7 @@ async function matches(draft,original,tx,request){
     [tx.flow.before,tx.flow.after,tx.flow.rollback?.trace].some(t=>t?.dns&&t.dns.transport!==q.protocol)||
     request.source_port!==(q.source_port??undefined)||
     (request.sni?.toLowerCase()??undefined)!==q.sni||
-    request.hostname!==q.hostname||request.uri.split('?')[0]!==q.path||
+    request.method!==q.method||request.hostname!==q.hostname||request.uri.split('?')[0]!==q.path||
     request.uri.includes('?')!==q.query_supplied)return false;
  // Flow warnings can change the diagnostic report's rollback gate. Bind
  // the two merge inputs, never transfer a rollback result between reports.
@@ -221,7 +221,7 @@ function healthSelection(trace,expand){
 }
 // Describe the Rust first-match trace. Do not render request text, policy
 // literals or arbitrary condition metadata (which could include a query).
-const fieldLabels={hostname:'HTTP hostname',path:'URI path',uri:'Full URI'};
+const fieldLabels={method:'HTTP method',hostname:'HTTP hostname',path:'URI path',uri:'Full URI'};
 const operatorLabels={equals:'exact match','starts-with':'prefix','ends-with':'suffix',contains:'substring'};
 function conditionLabel(c){
  if(!Object.hasOwn(fieldLabels,c.field)||!Object.hasOwn(operatorLabels,c.operator)||
@@ -849,7 +849,7 @@ async function boundEditFlow(original,base,proposal,undo,inspectFlow,port){
  const [tx,baseline,change,inverse]=await Promise.all([inspectFlow(JSON.stringify(request)),digest(base),digest(proposal),script?digest(script):null]);
  const f=tx?.flow,q=f?.request;
  if(!q||Object.entries(request).some(([key,value])=>q[key]!==value)||q.route_domain!==0||
-    q.sni!==undefined||q.source_port!==undefined||q.down!==undefined||q.vlan!==''||q.hostname!==''||q.path!==''||q.query_supplied!==false)return null;
+    q.method!==undefined||q.sni!==undefined||q.source_port!==undefined||q.down!==undefined||q.vlan!==''||q.hostname!==''||q.path!==''||q.query_supplied!==false)return null;
  for(const report of [original,tx]){
   const hashes=report?.change_report?.sha256;
   if(report?.strict!==true||report.mode!=='transaction'||report.applied!==false||report.native_verified!==false||
@@ -923,7 +923,7 @@ export async function editHealthPanel(original,base,proposal,undo,inspectFlow){
 export async function mountFlow(panel,{draft,original,current,inspectFlow,recordedRejection=false,rejectionRisk=false}){
  // Use this review's explicit generator endpoint or a byte-identical example.
  // Never infer defaults from a customer's object naming scheme.
- let sample=null,snatExample=false,edge=null,health=null,dnswaf=null,iroute=null,gateway=null,fireports=null;
+ let sample=null,snatExample=false,edge=null,health=null,dnswaf=null,iroute=null,gateway=null,fireports=null,methods=null;
  const webPublication=draft.proposal.includes('ltm virtual /Common/waf91_vip ')&&draft.proposal.includes('gtm wideip a ');
  const site=draft.proposal.includes('/Common/site91_vip ');
  const edgeService=draft.proposal.includes('/Common/edge91_vip ')||draft.proposal.includes('/Common/orders91_vip ');
@@ -970,6 +970,10 @@ export async function mountFlow(panel,{draft,original,current,inspectFlow,record
    }else if(draft.proposal.includes('/Common/tier91_vip ')){
     const {tierDraftForText}=await import('./rc91-priority-builder.mjs');
     if(tierDraftForText(draft.proposal))sample={destination:'198.51.100.95',port:80};
+   }else if(draft.proposal.includes('/Common/method91_vip ')){
+    const {methodsForInputs}=await import('./rc91-methods-builder.mjs');
+    methods=methodsForInputs(draft.baseline,draft.proposal,draft.profile);
+    sample=methods?.request;
    }else if(draft.proposal.includes('/Common/route91_vip ')){
     const {routeForText}=await import('./rc91-routing-builder.mjs');
     sample=routeForText(draft.proposal)?.request;
@@ -1018,18 +1022,25 @@ export async function mountFlow(panel,{draft,original,current,inspectFlow,record
  vlan.placeholder='/Common/frontend';
  const sni=field(optional,'Sni','TLS server name (SNI)',sample?.sni);
  sni.placeholder='shop.example.invalid';
+ const method=el('select');
+ method.add(new Option('Unspecified',''));
+ for(const verb of ['GET','POST','PUT','DELETE','PATCH','HEAD','OPTIONS','QATEST','REPORT'])method.add(new Option(verb,verb));
+ field(optional,'Method','HTTP method',sample?.method??'',method);
  const hostname=field(optional,'Hostname','HTTP hostname',sample?.hostname);
  hostname.placeholder='shop.example.invalid';
  const uri=field(optional,'Uri','Request URI',sample?.uri);
  uri.placeholder='/checkout';
- sni.disabled=hostname.disabled=uri.disabled=protocol.value!=='tcp';
+ sni.disabled=method.disabled=hostname.disabled=uri.disabled=protocol.value!=='tcp';
+ const extension=el('p','A match on an extension method does not establish acceptance by the WAF, HTTP profile or application.');
+ const updateExtension=()=>{extension.hidden=method.disabled||!['QATEST','REPORT'].includes(method.value)};
+ extension.id='vMethodCaution';updateExtension();
  const button=el('button','Trace request'),status=el('p'),output=el('div');
  button.id='vFlowRun';button.type='button';
  status.id='vFlowStatus';status.setAttribute('role','status');
  output.id='vFlowResult';
  panel.append(el('p','Compare a new connection before and after this merge. Replace the sample IPs as needed. For route domain 8, for example, append %8 to both IPs.'),
   fields,el('p','Optional fields · Include a source port when a firewall rule checks it. Use a full VLAN path for restricted listeners. Use synthetic HTTP values without secrets.'),
-  optional,el('p','No packets are sent. This model cannot verify live health, TLS, persistence, security enforcement or which member receives traffic. It does not run iRules. Your configuration review stays separate.'),
+  optional,extension,el('p','No packets are sent. This model cannot verify live health, TLS, persistence, security enforcement or which member receives traffic. It does not run iRules. Your configuration review stays separate.'),
   button,status,output);
  let revision=0;
  function request(){
@@ -1039,15 +1050,33 @@ export async function mountFlow(panel,{draft,original,current,inspectFlow,record
    ...(input?{source_port:/^[0-9]+$/.test(input)?Number(input):0}:{}),
    port:/^[0-9]+$/.test(port.value)?Number(port.value):0,protocol:protocol.value,vlan:vlan.value.trim(),
    ...(tcp&&sni.value.trim()?{sni:sni.value.trim()}:{}),
+   ...(tcp&&method.value?{method:method.value}:{}),
    hostname:tcp?hostname.value.trim():'',uri:tcp?uri.value:''};
  }
  function clear(){
   revision++;
-  sni.disabled=hostname.disabled=uri.disabled=protocol.value!=='tcp';
+  sni.disabled=method.disabled=hostname.disabled=uri.disabled=protocol.value!=='tcp';
+  updateExtension();
   output.replaceChildren();
   status.textContent='Request changed. Trace again to see the new path.';
  }
- for(const field of [source,sourcePort,destination,port,protocol,vlan,sni,hostname,uri])field.oninput=clear;
+ for(const field of [source,sourcePort,destination,port,protocol,vlan,sni,method,hostname,uri])field.oninput=clear;
+ if(methods){
+  const presets=el('div'),actions=el('div');
+  presets.id='vMethodsProbes';actions.className='flowFields';
+  presets.append(el('p','Compare methods on this path. Each button changes only the method and traces locally.'),actions);
+  for(const choice of ['POST','GET','']){
+   const run=el('button',choice?'Trace '+choice:'Omit method');
+   run.id='vMethodsTrace'+(choice||'Omit');run.type='button';
+   run.onclick=()=>{
+    if(button.disabled||!current()||method.disabled)return;
+    method.value=choice;clear();button.click();
+   };
+   actions.append(run);
+  }
+  protocol.addEventListener('input',()=>{presets.hidden=protocol.value!=='tcp'});
+  panel.insertBefore(presets,button);
+ }
  if(dnswaf||iroute||gateway||fireports){
   const name=fireports?'Fireports':gateway?'Gateway':iroute?'Iroute':'Dnswaf';
   const examples=(fireports??gateway??iroute??dnswaf).samples;
@@ -1065,7 +1094,7 @@ export async function mountFlow(panel,{draft,original,current,inspectFlow,record
    if(!q)return;
    sourcePort.value=q.source_port??'';sni.value='';vlan.value=q.vlan??'';
    source.value=q.source;destination.value=q.destination;port.value=q.port;
-   protocol.value=q.protocol;hostname.value=q.hostname;uri.value=q.uri;
+   protocol.value=q.protocol;method.value=q.method??'';hostname.value=q.hostname;uri.value=q.uri;
    clear();button.click();
   };
   target.onchange=()=>{clear();status.textContent='Choose Trace sample to use the selected request.'};
@@ -1081,7 +1110,7 @@ export async function mountFlow(panel,{draft,original,current,inspectFlow,record
   presets.append(el('p','Choose a source to replace the request fields and trace it. DNS sources represent resolvers, which may differ from the web client.'),actions);
   function selectEndpoint(){
    const endpoint=edge[target.value];
-   sourcePort.value=vlan.value='';
+   sourcePort.value=vlan.value=method.value='';
    destination.value=endpoint.destination;port.value=endpoint.port;protocol.value=endpoint.protocol;
    sni.value=target.value==='web'?sample.sni??'':'';
    hostname.value=target.value==='web'?sample.hostname:'';
