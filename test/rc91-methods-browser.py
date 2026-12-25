@@ -118,9 +118,15 @@ def exercise(browser, origin, width):
         expect(items).to_contain_text(labels[verdicts[name]])
         held = name.endswith(('-lower', '-first')) or '-disable-' in name
         if verdicts[name] == 'ACCEPTED':
-            expect(at('#vTx')).to_have_text('REVIEW' if held else 'PASS')
+            needs_asm = family in ('waf', 'secure') and width == 320
+            expect(at('#vTx')).to_have_text('REVIEW' if held and needs_asm else 'PASS')
             if held:
                 expect(at('#vSaveUndo')).to_be_disabled()
+                expect(at('#vState')).to_have_text('Change blocked')
+                if not needs_asm:
+                    expect(at('#vReverse')).to_contain_text('restored the modeled configuration')
+                    expect(items).to_contain_text('POLICY_METHOD_CASE' if name.endswith('-lower') else
+                                                  'POLICY_SHADOW' if name.endswith('-first') else 'ASM_DISABLED')
             else:
                 expect(at('#vSaveUndo')).to_be_enabled()
         else:
@@ -195,6 +201,9 @@ def exercise(browser, origin, width):
     expect(at('#vMethodCaution')).to_be_hidden()
     load('https-lower')
     trace('POST')
+    load('secure-guard-first')
+    trace('POST', 'main', 'WAF policy selected')
+    expect(waf).to_contain_text('rule otherwise')
     load('http-sensitive')
     trace('POST', 'main')
     load('http-insensitive')

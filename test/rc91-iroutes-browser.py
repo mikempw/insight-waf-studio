@@ -115,7 +115,7 @@ def exercise(browser, origin, width):
                 family in ('client','request') and key=='no-default')
 
     def risk_held(name):
-        return (name.endswith(('-detached', '-detached-tcp')) or
+        return (name.endswith(('-detached', '-detached-tcp', '-fast-http', '-duplicate')) or
                 name in ('client-udp','client-fast','path-no-default','host-no-default'))
 
     def shown(name):
@@ -129,7 +129,9 @@ def exercise(browser, origin, width):
             expect(at('#vTx')).to_have_text('PASS')
             expect(at('#vState')).to_have_text('Change blocked')
             expect(at('#vRisk')).to_have_text('BLOCK')
-            expect(items).to_contain_text('IRULE_')
+            code = 'DUPLICATE_REF' if name.endswith('-duplicate') else 'FASTL4_CONFLICT' if name.endswith('-fast-http') else 'IRULE_'
+            expect(items).to_contain_text(code)
+            expect(at('#vReverse')).to_contain_text('modeled configuration')
         expect(at('#vSend')).to_be_disabled()
         if modeled:
             expect(at('#vSaveUndo')).to_be_enabled()

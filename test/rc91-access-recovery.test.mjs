@@ -67,6 +67,24 @@ function order(undo,tx){
  return lines;
 }
 
+async function modeledDeny(data){
+ const {base,change,tx}=data;
+ const script=tx.generated_rollback.script;
+ assert.ok(script);
+ const replay=await inspect({base,change,mode:9,network:'',target:version+'\n'+script,strict:true});
+ for(const result of [tx,replay]){
+  assert.equal(result.status,'PASS');
+  assert.equal(result.rollback_gate.verified,true);
+  assert.equal(result.generated_rollback.native_verified,false);
+  assert.equal(result.change_report.decision,'BLOCK');
+  assert.ok(result.change_report.factors.some(f=>f.code==='APM_PAIR'&&f.points===80&&f.reason.includes('Deny')));
+ }
+ assert.equal(replay.manual_rollback.matches_baseline,true);
+ assert.equal(replay.change_report.sha256.rollback,hash(script));
+ assert.equal(await acceptedReview(data,inspect),null);
+ return script.trimEnd();
+}
+
 async function catalog(part,rows,expected,expectedOmissions){
  const record=await readObservation(part);
  assert.equal(record.inputs,hash(JSON.stringify(rows.map(r=>hash(r.text)))));
@@ -74,25 +92,30 @@ async function catalog(part,rows,expected,expectedOmissions){
   let accepted=0,omissions=0;
   for(const [i,{id,text}] of rows.entries()){
    const data=await fixture(text,modules);
-   const undo=await structuralCandidate(data);
+   let undo=await structuralCandidate(data);
    if(record.reports[p][i][1]!=='ACCEPTED'){
     assert.equal(undo,null,id);
     assert.equal(await rehearseStructure(data,inspect),null,id);
     continue;
    }
    accepted++;
-   assert.equal(data.tx.status,'REVIEW',id);
-   assert.equal(data.tx.rollback_gate.verified,false);
-   assert.ok(undo,id);
+   if(modules==='apm,ltm'&&/^(access|hook)-fix-(classic|classic-localized|full)$/.test(id)){
+    assert.equal(undo,null,id);
+    undo=await modeledDeny(data);
+   }else{
+    assert.equal(data.tx.status,'REVIEW',id);
+    assert.equal(data.tx.rollback_gate.verified,false);
+    assert.ok(undo,id);
+    const proof=await rehearseStructure(data,inspect);
+    assert.equal(proof?.outcome,'STRUCTURAL_ONLY',id);
+    assert.equal(proof.inverse,hash(undo));
+    assert.equal(proof.negativeControls,1);
+    held(proof);
+    const review=await acceptedReview(data,inspect);
+    assert.equal(review?.kind,'STRUCTURAL_ONLY',id);
+    held(review);
+   }
    const lines=order(undo,data.tx);
-   const proof=await rehearseStructure(data,inspect);
-   assert.equal(proof?.outcome,'STRUCTURAL_ONLY',id);
-   assert.equal(proof.inverse,hash(undo));
-   assert.equal(proof.negativeControls,1);
-   held(proof);
-   const review=await acceptedReview(data,inspect);
-   assert.equal(review?.kind,'STRUCTURAL_ONLY',id);
-   held(review);
    for(const [j,line] of lines.entries()){
     const bad=await incomplete(data,lines.toSpliced(j,1));
     assert.ok(bad.residual_objects.includes(line.slice(7)),id+' '+line);
@@ -107,23 +130,34 @@ async function catalog(part,rows,expected,expectedOmissions){
 test('exact paired access acceptances retain the strict gate through structural replay and every omission',
  ()=>catalog('access',examples,6,48));
 
-test('default, standard, and profile-specific customization controls remain structural exercises',
+test('only complete explicitly bound Deny services gain modeled undo on nominal APM',
  ()=>catalog('accessfix',accessfixExamples(),15,159));
 
 test('the independent prediction sample grants no catalog rehearsal',async()=>{
- for(const modules of profiles)for(const {id,text} of accessprobeExamples()){
+ const record=await readObservation('accessprobe');
+ let modeled=0;
+ for(const modules of profiles)for(const [i,{id,text}] of accessprobeExamples().entries()){
   const data=await fixture(text,modules);
   assert.equal(await structuralCandidate(data),null,id);
   let ran=false;
   assert.equal(await rehearseStructure(data,()=>{ran=true}),null,id);
   assert.equal(ran,false,id);
+  if(data.tx.status==='PASS'){
+   modeled++;
+   assert.equal(modules,'apm,ltm');
+   assert.ok(record.reports.every(rows=>rows[i][1]==='ACCEPTED'));
+   const lines=(await modeledDeny(data)).split('\n');
+   for(let j=0;j<lines.length;j++)await incomplete(data,lines.toSpliced(j,1));
+  }
  }
+ assert.equal(modeled,16);
 });
 
 test('listener, profile, policy, start, ending, agent and referenced customization groups cannot be removed early',async()=>{
- for(const group of ['access','hook','waf']){
-  const data=await fixture(accessfixExamples().find(r=>r.id===group+'-fix-full').text);
-  const lines=order(await structuralCandidate(data),data.tx);
+ for(const modules of profiles)for(const group of ['access','hook','waf']){
+  const data=await fixture(accessfixExamples().find(r=>r.id===group+'-fix-full').text,modules);
+  const modeled=modules==='apm,ltm'&&group!=='waf';
+  const lines=order(modeled?await modeledDeny(data):await structuralCandidate(data),data.tx);
   const steps=['ltm virtual /Common/path91_vip',...chain].map(name=>'delete '+name);
   for(let i=1;i<steps.length;i++){
    const early=lines.filter(s=>s!==steps[i]);

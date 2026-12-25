@@ -236,6 +236,11 @@ for(const [part,expected] of Object.entries(expectations)){
      assert.equal(tx.change_report.decision,pass?'REVIEW':'BLOCK',id);
      if(!pass)assert.ok(tx.findings.some(f=>f.code==='WAF_ATTACHMENT_SCOPE'),id);
     }
+    if(part==='tlsfix'){
+     assert.equal(pass,modules==='apm,ltm'&&[0,9,10,11].includes(i),id);
+     assert.equal(tx.change_report.decision,'BLOCK',id);
+     if(pass)assert.ok(tx.change_report.factors.some(f=>f.code==='APM_PAIR'&&f.points===80),id);
+    }
     assert.equal(tx.rollback_gate.verified,pass,id);
     if(pass)assert.ok(await boundMergeRecovery(tx,base,change),id);
     else assert.equal(tx.status,'REVIEW',id);
@@ -277,6 +282,10 @@ for(const [part,expected] of Object.entries(expectations)){
     assert.equal(replay.manual_rollback.matches_baseline,true,id);
     assert.equal(replay.rollback_gate.verified,pass,id);
     if(transportCode)assert.equal(replay.change_report.decision,'BLOCK',id);
+    if(part==='tlsfix'&&pass){
+     assert.equal(replay.change_report.decision,'BLOCK',id);
+     assert.ok(replay.change_report.factors.some(f=>f.code==='APM_PAIR'&&f.points===80),id);
+    }
     restored++;
     for(const [j,line] of lines.entries()){
      const bad=await run(lines.toSpliced(j,1).join('\n'));

@@ -30,7 +30,9 @@ for(const [part,hash,unknown,disagreements,counts] of trials){
    for(const [i,{id}] of cases.entries()){
     const decision=record.reports[p][i][1];
     assert.ok(['ACCEPTED','MCPD_REJECTED'].includes(decision));
-    assert.equal(row.strict[i],decision==='MCPD_REJECTED'?'F':'R',id);
+    const modeled=profiles[p]==='apm,ltm'&&/^(access|hook)-fix-(classic|classic-localized|full)$/.test(id);
+    if(modeled)assert.equal(decision,'ACCEPTED',id);
+    assert.equal(row.strict[i],decision==='MCPD_REJECTED'?'F':modeled?'P':'R',id);
    }
   }
  });
@@ -43,9 +45,10 @@ test('one setting repairs the declared logout group while preserving the fallbac
   const original=find(group+'-standard'),fixed=find(group+'-fix-classic');
   assert.equal(original.replace('source modern','source standard'),fixed);
   for(const modules of profiles){
-   const classify=async (change,refusal=false)=>{
+   const modeled=modules==='apm,ltm'&&group!=='waf';
+   const classify=async (change,refusal=false,pass=false)=>{
     const r=await predict({base:modeledBaseline(modules),change,target:'17.5.1.6'});
-    assert.equal(r.strict,refusal?'FAIL':'REVIEW');
+    assert.equal(r.strict,refusal?'FAIL':pass?'PASS':'REVIEW');
     assert.equal(r.deploymentEnabled,false);
     assert.equal(r.nativeVerified,false);
     assert.equal(r.eligible,false);
@@ -60,13 +63,15 @@ test('one setting repairs the declared logout group while preserving the fallbac
    assert.equal((await classify(find(group+'-no-log'),true)).code,'STRICT_FAILURE');
    assert.equal((await classify(find(group+'-wrong-ui'))).code,'ACCESS_UI_UNRESOLVED');
    for(const key of ['fix-classic','fix-full','fix-default']){
-    const r=await classify(find(group+'-'+key));
-    assert.equal(r.prediction,'ACCEPTANCE_POSSIBLE');
-    assert.match(r.action,/Deny/);
+    const pass=modeled&&key!=='fix-default';
+    const r=await classify(find(group+'-'+key),false,pass);
+    assert.equal(r.prediction,pass?'MODELED_PASS':'ACCEPTANCE_POSSIBLE');
+    if(pass)assert.equal(r.code,'STRICT_PASS');
+    else assert.match(r.action,/Deny/);
    }
    const custom=fixed.replaceAll('path91_','review_lab_').replaceAll('192.0.2.181','203.0.113.73')
     .replaceAll('198.51.100.181','192.0.2.63');
-   assert.equal((await classify(custom)).prediction,'ACCEPTANCE_POSSIBLE');
+   assert.equal((await classify(custom,false,modeled)).prediction,modeled?'MODELED_PASS':'ACCEPTANCE_POSSIBLE');
    const unmodeled=[
     custom.replace('caption Deny','caption Unsupported'),
     custom.replace('source standard','source future'),

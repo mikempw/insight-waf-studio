@@ -118,6 +118,11 @@ def exercise(browser, origin, width):
         pending()
         assert preview.text_content() == texts[name]
 
+    def modeled(name):
+        service, key = name.split('-', 1)
+        return (profile == 'apm,ltm' and service in ('access', 'hook')
+                and key in ('fix-classic', 'fix-classic-localized', 'fix-full'))
+
     def shown(name):
         expect(at('#vReview')).to_be_visible()
         expect(review).to_be_visible()
@@ -128,7 +133,13 @@ def exercise(browser, origin, width):
         expect(at('#vSend')).to_be_disabled()
         expect(at('#vSaveUndo')).to_be_disabled()
         expect(at('#vDownloadConf')).to_be_disabled()
-        expect(at('#vBack')).to_have_text('Blocked')
+        expect(at('#vBack')).to_have_text('Verified' if modeled(name) else 'Blocked')
+        if modeled(name):
+            expect(at('#vTx')).to_have_text('PASS')
+            expect(at('#vState')).to_have_text('Change blocked')
+            expect(at('#vRisk')).to_have_text('BLOCK')
+            expect(items).to_contain_text('The only configured access ending is Deny')
+            expect(at('#vScript')).to_contain_text('delete apm policy policy-item /Common/path91_start')
 
     def verify(name):
         select(name)
@@ -136,6 +147,7 @@ def exercise(browser, origin, width):
         shown(name)
 
     def run_trace():
+        before = at('#vBack').inner_text()
         at('#vFlow > summary').click()
         expect(at('#vFlowSource')).to_have_value('192.0.2.43')
         expect(at('#vFlowDestination')).to_have_value('198.51.100.181')
@@ -143,7 +155,7 @@ def exercise(browser, origin, width):
         at('#vFlowRun').click()
         expect(at('#vFlowAfter')).to_be_visible()
         expect(at('#vSend')).to_be_disabled()
-        expect(at('#vBack')).to_have_text('Blocked')
+        expect(at('#vBack')).to_have_text(before)
         assert at('#vFlow').evaluate('e=>e.scrollWidth<=e.clientWidth+1'), width
 
     select('access-fix-classic')
@@ -222,7 +234,7 @@ def exercise(browser, origin, width):
                         expect(trace).not_to_contain_text('ALLOW')
                         if service == 'waf':
                             expect(at('#vFlowAfter .flowWaf')).to_contain_text('WAF selection unresolved')
-            if key == 'fix-classic':
+            if key == 'fix-classic' and not modeled(name):
                 items.get_by_role('button', name='Rehearse rollback offline').click()
                 expect(items).to_contain_text('An incomplete inverse failed as expected', timeout=15000)
                 expect(items).to_contain_text('live rollback is unverified')

@@ -7,7 +7,7 @@ test('HTTP results bind to both VEs, paired alternatives and every undo omission
  const keys=['originalFalsePasses','originalUnknown','originalBlockedAccepts',
   'modeled','structural','strictRejected','reviewRejected','alternatives','omissions','premature','configured'];
  const expected={
-  httpoptions:[4,132,48,92,16,84,0,84,540,212,84],
+  httpoptions:[4,132,48,108,0,84,0,84,540,212,84],
   httpchains:[0,108,0,12,60,96,0,96,552,240,60],
   httpproxy:[0,60,0,0,20,40,0,40,152,76,0],
   httpmore:[4,76,20,76,0,20,0,20,380,152,76]
