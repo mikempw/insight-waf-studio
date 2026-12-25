@@ -14,7 +14,7 @@ const check=ok=>{if(!ok)throw Error('Recheck refused. Preserve both incident hol
 const digest=buf=>createHash('sha256').update(buf).digest('hex');
 const operations=new Map([['pair-rc88','result.json'],['settings-rc88','settings.json'],['access-rc88','access.json'],['reviews-rc88','reviews.json'],['baseline-rc88','candidate.json']]);
 const transactions=new Map([0,1,2].map(n=>['tmsh-rc88-'+n,'transactions.json']));
-const known=scope=>scope==='namespace-rc91'||scope==='restore-rc91'||scope==='dual-rc91'||scope==='affinity-rc91'||scope==='auto-rc91'||scope==='http-rc91'||scope==='edit-rc91'||scope==='acl-rc91'||scope==='order-rc91'||scope==='prior-rc91'||scope==='protocol-rc91'||scope==='transient-rc91'||scope==='ltm-rc91'||operations.has(scope)||transactions.has(scope);
+const known=scope=>scope==='namespace-rc91'||scope==='restore-rc91'||scope==='quorum-rc91'||scope==='dual-rc91'||scope==='affinity-rc91'||scope==='auto-rc91'||scope==='http-rc91'||scope==='edit-rc91'||scope==='acl-rc91'||scope==='order-rc91'||scope==='prior-rc91'||scope==='protocol-rc91'||scope==='transient-rc91'||scope==='ltm-rc91'||operations.has(scope)||transactions.has(scope);
 export function request88(scope){
  check(known(scope));
  const name='bigip_lab_'+scope.replaceAll('-','_');
@@ -34,7 +34,7 @@ export function response88(scope,output){
  const result=JSON.parse(call.content[0].text);
  check(result.result==='OBSERVED'&&result.validationOnly===true&&result.status==='HOLD'&&result.unchanged===true&&
   result.reentryAuthorized===false&&result.deploymentEnabled===false&&result.rollbackVerified===false&&
-  result.quarantines===2&&result.purpose===(scope==='namespace-rc91'?'namespace-discard':scope==='restore-rc91'?'restore-discard':scope==='dual-rc91'?'dual-discard':scope==='affinity-rc91'?'affinity-discard':scope==='auto-rc91'?'auto-discard':scope==='http-rc91'?'http-discard':scope==='edit-rc91'?'edit-discard':scope==='acl-rc91'?'acl-discard':scope==='order-rc91'?'order-discard':scope==='prior-rc91'?'prior-discard':scope==='protocol-rc91'?'protocol-discard':scope==='transient-rc91'?'transient-discard':scope==='ltm-rc91'?'ltm-discard':transactions.has(scope)?'ve-tmsh':scope==='baseline-rc88'?'paired-baseline':scope==='reviews-rc88'?'ve-merge':scope==='access-rc88'?'access-discard':scope==='pair-rc88'?'prospective-validation':'readback-and-discard'));
+  result.quarantines===2&&result.purpose===(scope==='namespace-rc91'?'namespace-discard':scope==='restore-rc91'?'restore-discard':scope==='quorum-rc91'?'quorum-discard':scope==='dual-rc91'?'dual-discard':scope==='affinity-rc91'?'affinity-discard':scope==='auto-rc91'?'auto-discard':scope==='http-rc91'?'http-discard':scope==='edit-rc91'?'edit-discard':scope==='acl-rc91'?'acl-discard':scope==='order-rc91'?'order-discard':scope==='prior-rc91'?'prior-discard':scope==='protocol-rc91'?'protocol-discard':scope==='transient-rc91'?'transient-discard':scope==='ltm-rc91'?'ltm-discard':transactions.has(scope)?'ve-tmsh':scope==='baseline-rc88'?'paired-baseline':scope==='reviews-rc88'?'ve-merge':scope==='access-rc88'?'access-discard':scope==='pair-rc88'?'prospective-validation':'readback-and-discard'));
  return result;
 }
 function publish(file,value){
@@ -71,10 +71,10 @@ export function baselineOutcome(summary,signals){
 async function run(){
  const transaction=/^--tmsh-[0-2]$/.test(process.argv[8])?'tmsh-rc88-'+process.argv[8].at(-1):null;
  const [anchor,pins,first,second,hypervisor,output]=process.argv.slice(2);
- const namespace=process.argv[8]==='--namespace',restore=process.argv[8]==='--restore',dual=process.argv[8]==='--dual',affinity=process.argv[8]==='--affinity',automatic=process.argv[8]==='--auto',http=process.argv[8]==='--http',edit=process.argv[8]==='--edit',acl=process.argv[8]==='--acl',order=process.argv[8]==='--order',settings=process.argv[8]==='--prior',protocol=process.argv[8]==='--protocol',ltm=process.argv[8]==='--ltm-recovery',transient=process.argv[8]==='--transient';
+ const namespace=process.argv[8]==='--namespace',restore=process.argv[8]==='--restore',quorum=process.argv[8]==='--quorum',dual=process.argv[8]==='--dual',affinity=process.argv[8]==='--affinity',automatic=process.argv[8]==='--auto',http=process.argv[8]==='--http',edit=process.argv[8]==='--edit',acl=process.argv[8]==='--acl',order=process.argv[8]==='--order',settings=process.argv[8]==='--prior',protocol=process.argv[8]==='--protocol',ltm=process.argv[8]==='--ltm-recovery',transient=process.argv[8]==='--transient';
  const capture=process.argv[8]==='--baseline',compare=process.argv[8]==='--compare-baseline';
  const access=process.argv[8]==='--access',reviews=process.argv[8]==='--ve-reviews';
- check(process.platform==='linux'&&process.getuid()!==0&&process.argv.length===(compare?11:capture||access||reviews||transaction||ltm||transient||protocol||order||restore||dual||affinity||automatic||http||edit||acl||namespace||settings?9:8)&&/^[a-f0-9]{64}$/.test(anchor));
+ check(process.platform==='linux'&&process.getuid()!==0&&process.argv.length===(compare?11:capture||access||reviews||transaction||ltm||transient||protocol||order||restore||quorum||dual||affinity||automatic||http||edit||acl||namespace||settings?9:8)&&/^[a-f0-9]{64}$/.test(anchor));
  const prior=compare?readCandidate(process.argv[9],process.argv[10]):null;
  const manifest=join(userInfo().homedir,'.local/state/insight-studio/rc57-incidents/expectations.json');
  const raw=readFileSync(manifest);
@@ -94,7 +94,7 @@ async function run(){
  const cwd=fileURLToPath(new URL('../',import.meta.url));
  const baseline=capture||compare;
  const candidates=[],signals=[];
- const plan=namespace?[['namespace-rc91','namespace.json']]:restore?[['restore-rc91','restore.json']]:dual?[['dual-rc91','dual.json']]:affinity?[['affinity-rc91','affinity.json']]:automatic?[['auto-rc91','auto.json']]:http?[['http-rc91','http.json']]:edit?[['edit-rc91','edit.json']]:acl?[['acl-rc91','acl.json']]:order?[['order-rc91','order.json']]:settings?[['prior-rc91','prior.json']]:protocol?[['protocol-rc91','protocol.json']]:transient?[['transient-rc91','transient.json']]:ltm?[['ltm-rc91','ltm.json']]:transaction?[[transaction,transactions.get(transaction)]]:baseline?[['baseline-rc88','candidate.json'],['baseline-rc88','repeat.json']]:operations;
+ const plan=namespace?[['namespace-rc91','namespace.json']]:restore?[['restore-rc91','restore.json']]:quorum?[['quorum-rc91','quorum.json']]:dual?[['dual-rc91','dual.json']]:affinity?[['affinity-rc91','affinity.json']]:automatic?[['auto-rc91','auto.json']]:http?[['http-rc91','http.json']]:edit?[['edit-rc91','edit.json']]:acl?[['acl-rc91','acl.json']]:order?[['order-rc91','order.json']]:settings?[['prior-rc91','prior.json']]:protocol?[['protocol-rc91','protocol.json']]:transient?[['transient-rc91','transient.json']]:ltm?[['ltm-rc91','ltm.json']]:transaction?[[transaction,transactions.get(transaction)]]:baseline?[['baseline-rc88','candidate.json'],['baseline-rc88','repeat.json']]:operations;
  for(const [scope,file] of plan){
   if((scope==='baseline-rc88')!==baseline)continue;
   if((scope==='access-rc88')!==access||(scope==='reviews-rc88')!==reviews)continue;
@@ -114,9 +114,9 @@ async function run(){
    console.log(JSON.stringify({result:receipt.result,status:receipt.status,unchanged:receipt.unchanged}));
    return;
   }
-  if(protocol||order||restore||dual||affinity||automatic||http||edit||acl||namespace){
-   const {checkProtocolReceipt,checkOrderReceipt,checkRestoreReceipt,checkDualReceipt,checkAffinityReceipt,checkAutoReceipt,checkHttpReceipt,checkEditReceipt,checkAclReceipt,checkNamespaceReceipt}=await import('../test/rc91-protocol-trial.mjs');
-   (namespace?checkNamespaceReceipt:restore?checkRestoreReceipt:dual?checkDualReceipt:affinity?checkAffinityReceipt:automatic?checkAutoReceipt:http?checkHttpReceipt:edit?checkEditReceipt:acl?checkAclReceipt:order?checkOrderReceipt:checkProtocolReceipt)(receipt);
+  if(protocol||order||restore||quorum||dual||affinity||automatic||http||edit||acl||namespace){
+   const {checkProtocolReceipt,checkOrderReceipt,checkRestoreReceipt,checkQuorumReceipt,checkDualReceipt,checkAffinityReceipt,checkAutoReceipt,checkHttpReceipt,checkEditReceipt,checkAclReceipt,checkNamespaceReceipt}=await import('../test/rc91-protocol-trial.mjs');
+   (namespace?checkNamespaceReceipt:restore?checkRestoreReceipt:quorum?checkQuorumReceipt:dual?checkDualReceipt:affinity?checkAffinityReceipt:automatic?checkAutoReceipt:http?checkHttpReceipt:edit?checkEditReceipt:acl?checkAclReceipt:order?checkOrderReceipt:checkProtocolReceipt)(receipt);
    publish(join(output,file),receipt);
    console.log(JSON.stringify({result:receipt.result,status:receipt.status,unchanged:receipt.unchanged}));
    return;
