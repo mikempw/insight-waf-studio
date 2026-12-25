@@ -22,13 +22,13 @@ test('explicit settings and narrower components preserve the original blind fore
 test('supplemental index contains only complete, paired results',async()=>{
  const r=await extendedIndex();
  assert.equal(r.source,source('rc91-extended-data.mjs'));
- assert.equal(r.unique,3707);
+ assert.equal(r.unique,3866);
 });
 test('every recorded result needs the original input, model profile and build',async()=>{
  await prepareFull();
  const ctx={TextDecoder,TextEncoder,atob,postMessage:r=>ctx.tx=r};
  runInNewContext(source('offline-worker.js'),ctx);
- for(const part of ['state','triples','novel','holdout','repairs','sites','queries','access','accessfix','affinity','dual']){
+ for(const part of ['state','triples','novel','holdout','repairs','sites','queries','access','accessfix','affinity','dual','edge','private','bindings']){
   const observation=await readObservation(part);
   for(const {text:change,index,sha256} of selectCases('rc88-full-asm-'+part)){
    for(const [p,modules] of profiles.entries()){
@@ -38,6 +38,10 @@ test('every recorded result needs the original input, model profile and build',a
     const [,native,...codes]=observation.reports[p][index];
     assert.equal(ref.native,native);
     assert.ok(ref.exact&&!ref.eligible);
+    if(['edge','private','bindings'].includes(part)){
+     assert.deepEqual(ref.codes,codes);
+     assert.deepEqual(ref.peerCodes,observation.reports[1-p][index].slice(2));
+    }
     if(part==='triples'){
      assert.deepEqual(ref.codes,codes);
      assert.equal(ref.native==='ACCEPTED',index%2===0);

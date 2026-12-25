@@ -39,6 +39,7 @@ async function matches(draft,original,tx,request){
     !addressMatches(request.source,q.source,q.route_domain)||
     !addressMatches(request.destination,q.destination,q.route_domain)||
     request.protocol!==q.protocol||request.port!==q.port||request.vlan!==q.vlan||
+    [tx.flow.before,tx.flow.after,tx.flow.rollback?.trace].some(t=>t?.dns&&t.dns.transport!==q.protocol)||
     request.source_port!==(q.source_port??undefined)||
     request.hostname!==q.hostname||request.uri.split('?')[0]!==q.path||
     request.uri.includes('?')!==q.query_supplied)return false;
@@ -228,6 +229,9 @@ function firewallSelection(trace){
    if(!checked||!policy||!rule||!['accept','accept-decisively','drop','reject'].includes(action))throw Error();
    if(rule_list)section.append(el('p','Rule list · '+rule_list));
    section.append(el('p','Matched rule · '+rule+' · '+action));
+   if(staged)section.append(el('p','This staged match does not stop the request.'));
+   else if(action==='accept'||action==='accept-decisively')
+    section.append(el('p','This rule permits the modeled path to continue. Other policies may still prevent delivery.'));
    if(!staged&&action==='drop')stop='AFM_DROP';
    if(!staged&&action==='reject')stop='AFM_REJECT';
   }else{
@@ -241,6 +245,23 @@ function firewallSelection(trace){
  }
  if(stop?(trace.outcome!==stop||trace.pool||trace.waf||trace.member_count):firewallStops.includes(trace.outcome))throw Error();
  detail.append(el('p','This hypothetical path assumes the virtual server configuration can be loaded. Live enforcement and traffic delivery remain unverified.'));
+ return detail;
+}
+function dnsSelection(trace){
+ const d=trace.dns,detail=el('div');
+ const labels={CANDIDATE:'Configured DNS listener',BLOCKED:'AFM stops DNS processing',UNRESOLVED:'DNS path unresolved'};
+ const stopped=['AFM_DROP','AFM_REJECT'].includes(trace.outcome);
+ if(d.native_verified!==false||d.traffic_verified!==false||d.response_verified!==false||
+    !Object.hasOwn(labels,d.status)||!['udp','tcp'].includes(d.transport)||
+    (d.status==='BLOCKED')!==stopped||typeof d.reason!=='string'||
+    (d.profile!==null&&(typeof d.profile!=='string'||!d.profile.startsWith('/')))||
+    (d.wide_ip_count!==null&&(!Number.isSafeInteger(d.wide_ip_count)||d.wide_ip_count<0||d.wide_ip_count>1024))||
+    (d.status==='CANDIDATE'&&(!d.profile||d.wide_ip_count===null||firewallStops.includes(trace.outcome))))throw Error();
+ detail.className='flowDns';
+ detail.append(el('strong',labels[d.status]+' · '+d.transport.toUpperCase()));
+ if(d.profile)detail.append(el('p','DNS profile · '+d.profile));
+ if(d.wide_ip_count!==null)detail.append(el('p','Wide IP declarations in inventory · '+d.wide_ip_count));
+ detail.append(el('p',d.reason),el('p','No DNS query was sent. Response and downstream delivery remain unverified.'));
  return detail;
 }
 // These are listener attachment names from the reviewed Rust trace. A
@@ -370,6 +391,7 @@ function path(id,title,trace,comparePersistence=false,expandSnat=false){
  }
  if(trace.firewall)box.append(firewallSelection(trace));
  else if(firewallStops.includes(outcome))throw Error();
+ if(trace.dns)box.append(dnsSelection(trace));
  if(trace.policy)policyRules(box,trace);
  if(trace.access)box.append(accessSelection(trace.access));
  if(trace.waf)box.append(wafSelection(trace.waf));
@@ -378,6 +400,7 @@ function path(id,title,trace,comparePersistence=false,expandSnat=false){
  if(pool)box.append(el('p',(outcome==='UNRESOLVED_POOL'?'Missing pool':'Pool')+' · '+pool));
  if(Number.isSafeInteger(trace.member_count))poolMembers(box,trace);
  for(const warning of trace.warnings){
+  if(trace.dns?.reason===warning)continue;
   if(trace.priority?.status==='UNKNOWN'&&trace.priority.reason===warning)continue;
   if(trace.waf?.status==='UNRESOLVED'&&trace.waf.reason===warning)continue;
   if(['EMPTY','UNRESOLVED'].includes(trace.access?.status)&&trace.access.reason===warning)continue;
@@ -389,13 +412,18 @@ function path(id,title,trace,comparePersistence=false,expandSnat=false){
 export async function mountFlow(panel,{draft,original,current,inspectFlow,recordedRejection=false,rejectionRisk=false}){
  // Use this review's explicit generator endpoint or a byte-identical example.
  // Never infer defaults from a customer's object naming scheme.
- let sample=null,snatExample=false;
+ let sample=null,snatExample=false,edge=null;
  const site=draft.proposal.includes('/Common/site91_vip ');
- if(site||draft.proposal.match(/^ltm virtual /gm)?.length===1){
+ const edgeService=draft.proposal.includes('/Common/edge91_vip ')||draft.proposal.includes('/Common/orders91_vip ');
+ if(edgeService||site||draft.proposal.match(/^ltm virtual /gm)?.length===1){
   try{
    if(draft.snatSample){
     sample=draft.snatSample;
     snatExample=true;
+   }else if(edgeService){
+    const {edgeForInputs}=await import('./rc91-edge-builder.mjs');
+    edge=edgeForInputs(draft.baseline,draft.proposal,draft.profile);
+    sample=edge?.request;
    }else if(site){
     const {sitesForInputs}=await import('./rc91-sites-builder.mjs');
     sample=sitesForInputs(draft.baseline,draft.proposal,draft.profile)?.request;
@@ -475,6 +503,34 @@ export async function mountFlow(panel,{draft,original,current,inspectFlow,record
   status.textContent='Request changed. Trace again to see the new path.';
  }
  for(const field of [source,sourcePort,destination,port,protocol,vlan,hostname,uri])field.oninput=clear;
+ if(edge){
+  const presets=el('div'),target=el('select'),actions=el('div');
+  presets.id='vEdgeProbes';
+  actions.className='flowFields';
+  for(const [key,name] of [['web','Web'],['udp','DNS over UDP'],['tcp','DNS over TCP']])
+   target.add(new Option(name+' · port '+edge[key].port,key));
+  field(presets,'EdgeTarget','Trace a configured listener','web',target);
+  presets.append(el('p','Choose a source to replace the request fields and trace it. DNS sources represent resolvers, which may differ from the web client.'),actions);
+  function selectEndpoint(){
+   const endpoint=edge[target.value];
+   sourcePort.value=vlan.value='';
+   destination.value=endpoint.destination;port.value=endpoint.port;protocol.value=endpoint.protocol;
+   hostname.value=target.value==='web'?sample.hostname:'';
+   uri.value=target.value==='web'?sample.uri:'';
+   clear();
+  }
+  for(const [index,ip] of edge.clients.entries()){
+   const probe=el('button','Trace '+ip);
+   probe.type='button';probe.id=index?'vEdgeSecond':'vEdgeFirst';
+   probe.onclick=()=>{
+    if(button.disabled||!current())return;
+    source.value=ip;selectEndpoint();button.click();
+   };
+   actions.append(probe);
+  }
+  target.onchange=()=>{selectEndpoint();status.textContent='Choose a source to trace this listener.'};
+  panel.insertBefore(presets,fields);
+ }
  button.onclick=async()=>{
   if(button.disabled)return;
   output.replaceChildren();
@@ -530,6 +586,11 @@ export async function mountFlow(panel,{draft,original,current,inspectFlow,record
      output.append(detail);
     }
     const restored=f.rollback.trace;
+    if(restored?.dns){
+     const detail=el('details');
+     detail.append(el('summary','DNS listener after modeled rollback'),dnsSelection(restored));
+     output.append(detail);
+    }
     if(restored?.access){
      const detail=el('details');
      detail.append(el('summary','Access policy after modeled rollback'),accessSelection(restored.access));

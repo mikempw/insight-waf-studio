@@ -49,6 +49,9 @@ const pins={
  access:'06c4b198387e4cadb62ef079ca6e4bc2397138bf9f2ac94c04d425434d7e010f',
  affinity:'8329d79fd0a97dc41d5442d583bee5b6a4d0a8ef1acdcd5daf9038302a27841d',
  dual:'971c53058235fbe75711a20b98d09cfcef8fffc7d5538ea08711cf3f72dd0e09',
+ edge:'0df00d5f1cf6367d5871d06f74b1fc51fe24541a3196327bb9f0f886ae0ced71',
+ private:'de94ad06a289e22e2c7b065a38a6ea5e1ead186cafe370c2cbec17f6c00e9792',
+ bindings:'f6c51ec52e96e13755a87882b2074b376ba51a2b82c33e896a2ab442ad164167',
  accessfix:'c530a85d5e7cefcd06b3104da3ba71c6355bc9d2f1b9d6683a3b5393f237c7a6'
 };
 export async function extendedIndex(native=false){

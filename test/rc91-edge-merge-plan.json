@@ -1,0 +1,26 @@
+{
+  "strict": "fecec58b90acd7629d2d342891552563281ddc6ad6d3e7650af1db32749e9f07",
+  "worker": "5e2d3a1ad1535edb19efddd190280a5e4e32b206f53ff0c98ba82836a2d6ff2e",
+  "profiles": [
+    "asm,ltm",
+    "apm,ltm"
+  ],
+  "results": [
+    {
+      "part": "edge",
+      "inputs": "842b9191623b81b54f4675eed527b65faecc17413c78e62d5054a0924d591ce9",
+      "rows": [
+        {
+          "strict": "RRRRRRRRRRRRRRFRRRRRFRRRRRRRRRRRRRRRRFRRRRRFRRRRRRRRRRRRRRRRFRRRRRFRRRRRRR",
+          "forecast": "????????R?RRR?RR??R?R?R????????R?RRR?RR??R?R?R????????R?RRR?RR??R?R?R???RR",
+          "digest": "02f33f8c5dc6eada2de55839f07e4fb68c3aa2426be9d269ae3c57f6d3cd26f4"
+        },
+        {
+          "strict": "RRRRRRRRRRRRRRFRRRRRFRRRRRRRRRRRRRRRRFRRRRRFRRRRRRRRRRRRRRRRFRRRRRFRRRRRRR",
+          "forecast": "????????R?RRR?RR??R?R?R????????R?RRR?RR??R?R?R????????R?RRR?RR??R?R?R???RR",
+          "digest": "02f33f8c5dc6eada2de55839f07e4fb68c3aa2426be9d269ae3c57f6d3cd26f4"
+        }
+      ]
+    }
+  ]
+}

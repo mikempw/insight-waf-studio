@@ -598,6 +598,7 @@ fn check_linked_delete(
         "ltm profile client-ssl" | "ltm profile server-ssl" => {
             &[("ltm virtual", "profiles"), (kind, "defaults-from")]
         }
+        "ltm profile dns" => &[("ltm virtual", "profiles"), (kind, "<body>")],
         "net vlan" => &[
             ("ltm virtual", "vlans"),
             ("ltm snat", "vlans"),
@@ -626,10 +627,17 @@ fn check_linked_delete(
             let field = obj.fields.get(key);
             let list = field.and_then(Field::list).unwrap_or_default();
             *cost += 1 + list.len();
+            if key == "<body>" {
+                *cost += field.map_or(0, |f| f.args.len());
+            }
             if *cost > 800_000 {
                 return Err("Rollback reference checks exceed the local safety limit.");
             }
             let linked = match key {
+                // DNS profiles are parsed as opaque stanzas. Inspect only
+                // their top-level parent, never arbitrary nested strings.
+                "<body>" => field.is_some_and(|f| f.args.windows(2).any(|pair|
+                    pair[0].word == "defaults-from" && matches(pair[1].word.trim_matches('"')))),
                 "source-address-translation" => list.windows(2).any(|pair|
                     pair[0].word == "pool" && matches(pair[1].word.trim_matches('"'))),
                 "translation" => field.and_then(Field::val).is_some_and(translation),
@@ -638,12 +646,15 @@ fn check_linked_delete(
                 "members" => checks::pairs(list).any(|(member, _)| {
                     checks::endpoint(member.word).is_ok_and(|(node, _)| matches(node))
                 }),
+                "profiles" if kind == "ltm profile dns" =>
+                    checks::pairs(list).any(|(t, _)| matches(t.word.trim_matches('"'))),
                 "profiles" | "vlans" | "persist" => checks::pairs(list).any(|(t, _)| matches(t.word)),
                 _ => field.and_then(Field::val).is_some_and(matches),
             };
             if linked {
                 return Err(match kind {
                     "ltm node" => "Remove pool members before deleting their node in a standalone rollback.",
+                    "ltm profile dns" => "Remove DNS listener attachments and derived profiles before deleting their DNS profile in a standalone rollback.",
                     "ltm snatpool" => "Remove listener and standalone SNAT bindings before deleting their SNAT pool.",
                     "ltm snat-translation" => "Remove SNAT pool members and standalone SNAT bindings before deleting their translation.",
                     "net vlan" => "Remove VLAN assignments before deleting the VLAN in a standalone rollback.",

@@ -2,6 +2,7 @@
 // No sockets, DNS, Tcl, packet replay or modeled health checks.
 mod access;
 mod affinity;
+mod dns_listener;
 mod firewall;
 mod listener;
 mod policy;
@@ -543,7 +544,9 @@ fn trace_with<'a, 'b: 'a>(
         r["outcome"] = json!("REJECT");
         return r;
     }
-    if !firewall::allows_path(db, v, q, &mut r) {
+    let allowed = firewall::allows_path(db, v, q, &mut r);
+    dns_listener::attach(db, v, q, &mut r);
+    if !allowed {
         return r;
     }
     translation(db, v, q, &mut r, standalone);
@@ -579,10 +582,12 @@ fn trace_with<'a, 'b: 'a>(
         }
         Ok(None) => {
             r["outcome"] = json!("NO_POOL");
-            warn(
-                &mut r,
-                "No static pool was selected. Check dynamic routing and local responses.",
-            )
+            if r.get("dns").is_none() {
+                warn(
+                    &mut r,
+                    "No static pool was selected. Check dynamic routing and local responses.",
+                )
+            }
         }
         Err(msg) => {
             r["outcome"] = json!("UNRESOLVED_POLICY");
@@ -600,6 +605,7 @@ const STEPS: &[&str] = &[
     "profiles",
     "irules",
     "firewall",
+    "dns",
     "policy",
     "waf",
     "access",

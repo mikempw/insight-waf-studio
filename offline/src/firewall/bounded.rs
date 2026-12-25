@@ -114,7 +114,12 @@ pub(crate) fn still_referenced(kind: &str, name: &str, state: &Db) -> bool {
             o.kind == "ltm virtual"
                 && ["fw-enforced-policy", "fw-staged-policy"]
                     .iter()
-                    .any(|k| o.fields.get(k).and_then(Field::val) == Some(name))
+                    .any(|k| o.fields.get(k).and_then(Field::val).is_some_and(|value| {
+                        // A held short or quoted attachment can still point to
+                        // this policy. Do not certify a dependency-first delete.
+                        let value = value.trim_matches('"');
+                        value == name || (!value.contains('/') && name.strip_prefix("/Common/") == Some(value))
+                    }))
         }),
         ADDRESSES => state.values().any(|o| {
             matches!(o.kind.as_str(), POLICY | RULES) && o.fields.get("<body>").is_some_and(|body| {

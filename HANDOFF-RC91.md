@@ -2,7 +2,11 @@
 
 ## Current paired validation
 
-Use the six `-dual` files. The [IPv4 and IPv6 priority report](RC91-DUAL.md) covers 44 TMSH batches and 58 file imports per VE. The corrected models match 204 observed results on replay. Both VEs rejected unaligned IPv6 source networks and bare IPv6 sources. The priority trace separates modeled outage candidates from the 160 earlier HTTP replies and the first failed IPv6 failback attempt. Both incident holds remain active. These checks did not verify committed rollback or live service recovery.
+Use the six `-edge` files. The [DNS, HTTPS and firewall report](RC91-EDGE.md) covers 159 declarations checked on both VEs. Both VEs sometimes accepted missing firewall policies on later listeners. Studio flags every missing attachment, regardless of order. Corrected forecasts match all 318 outcomes on replay. The 766 traffic probes were offline. The two incident holds remain active. No committed rollback was exercised.
+
+## Earlier IPv4 and IPv6 priority checks
+
+The [IPv4 and IPv6 priority report](RC91-DUAL.md) covers 44 TMSH batches and 58 file imports per VE. The corrected models match 204 observed results on replay. Both VEs rejected unaligned IPv6 source networks and bare IPv6 sources. The priority trace separates modeled outage candidates from the 160 earlier HTTP replies and the first failed IPv6 failback attempt. Both incident holds remain active. These checks did not verify committed rollback or live service recovery.
 
 ## Earlier source persistence and FastHTTP checks
 
