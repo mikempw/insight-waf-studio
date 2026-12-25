@@ -42,3 +42,10 @@ test('all generated inverses restore the right baseline and detect an omitted ob
  const result=await checkTranslationRollback();
  assert.deepEqual(result,{reports:298,create:32,edit:18,noChange:8,omissions:128,mutations:24,held:38});
 });
+
+test('both VEs refused noncanonical translation values before MCPD submission',async()=>{
+ const {wordAudit}=await import('../scripts/rc91-dnat-audit.mjs');
+ const r=await wordAudit();
+ assert.equal(r.pairedObservations,60);
+ assert.deepEqual(r.perProfile,{accepted:4,staging:26,originalUnknown:26,strictFalseRejections:0,held:0});
+});

@@ -170,6 +170,7 @@ const outcomes=new Map([['A','ACCEPTED'],['R','MCPD_REJECTED'],['?','INCONCLUSIV
 // the forward-only transaction, a different baseline, or committed recovery.
 const references={
  dnat:['f7135fb3c9c3f15602392c2a88a4c0a5cb0e8bf1828792730aa79e19a1e00ae3',48,()=>import('./rc91-dnat-data.mjs')],
+ dnatwords:['dbf44d55aacc22d2f160bf462b85eef58e6ec79a146f79708b24194fcfa41728',30,()=>import('./rc91-dnatwords-data.mjs')],
  backlog:['193aa8471d9a1ecaca843f8e5f6f0ba5772081ea0320a8700ca454ce3a986d18',37,()=>import('./rc91-backlog-data.mjs')],
  quorum:['93ca3945fdae070983a62176bfa1d0bac90ebd30dd62e9a89132ca4af6c9359e',29,()=>import('./rc91-quorum-data.mjs')],
  threshold:['500500500c0ac6aa4159ae31f5fc4fb7e7b46b16425569ecd83400b33b4dd370',16,()=>import('./rc91-threshold-data.mjs')],
@@ -182,14 +183,18 @@ const references={
 export const pairedTransient=text=>pairedEvidence(text,'transient');
 export const pairedProtocol=text=>pairedEvidence(text,'protocol');
 export const pairedOrder=text=>pairedEvidence(text,'order');
-export const pairedEdit=async text=>typeof text==='string'&&text.length<=32768&&/ translate-(address|port) /.test(text)?
- pairedEvidence(text,'dnat'):await pairedEvidence(text,'edit')??await pairedEvidence(text,'restore')??
- await pairedEvidence(text,'quorum')??await pairedEvidence(text,'threshold')??await pairedEvidence(text,'backlog');
+export async function pairedEdit(text){
+ if(typeof text!=='string'||text.length>32768)return null;
+ if(/ translate-(address|port) /.test(text))
+  return await pairedEvidence(text,'dnat')??await pairedEvidence(text,'dnatwords');
+ return await pairedEvidence(text,'edit')??await pairedEvidence(text,'restore')??
+  await pairedEvidence(text,'quorum')??await pairedEvidence(text,'threshold')??await pairedEvidence(text,'backlog');
+}
 async function pairedEvidence(text,kind){
  try{
   const batch=commands(text);
   const [binding,size,load]=references[kind];
-  const protocol=kind==='protocol',order=kind==='order',edit=['edit','restore','quorum','threshold','backlog','dnat'].includes(kind);
+  const protocol=kind==='protocol',order=kind==='order',edit=['edit','restore','quorum','threshold','backlog','dnat','dnatwords'].includes(kind);
   if(!batch||!/^[a-f0-9]{64}$/.test(binding))return null;
   const {default:data}=await load();
   // Snapshot before digesting. Do not return references to the shared module.
@@ -217,7 +222,7 @@ async function pairedEvidence(text,kind){
   if(bucket!==(agree?a.bucket:'?')||code!==(agree?a.code:null))return null;
   const outcome=agree?a.outcome:a.bucket==='?'||b.bucket==='?'?'INCONCLUSIVE':'PROFILE_DISAGREEMENT';
   let alternative=null;
-  const commandRefused=(kind==='backlog'&&count===5||kind==='dnat'&&[5,6].includes(count))&&
+  const commandRefused=(['backlog','dnatwords'].includes(kind)&&count===5||kind==='dnat'&&[5,6].includes(count))&&
    agree&&bucket==='?'&&['5:ERROR','5:SYNTAX'].includes(rows[digest][6]);
   const syntaxRefused=(kind==='quorum'&&count===5||commandRefused)&&bucket==='?'&&rows[digest][6]==='5:SYNTAX';
   if((protocol||order||edit)&&(bucket==='R'||syntaxRefused||commandRefused)){
@@ -517,7 +522,9 @@ async function translationEdit(tx,batch,base,text,inspectPrefix,matches){
  const edit=batch[start],last=batch.at(-1),line=start+1;
  if(edit.kind!=='ltm virtual'||!edit.fields?.startsWith('translate-')||
     last.object!==edit.object||last.action!=='modify')return null;
- const invalid=/^(translate-(?:address|port)) broken$/.exec(edit.fields);
+ // Case, abbreviated forms and boolean aliases were refused at staging.
+ // Require the corresponding strict syntax finding for any other literal.
+ const invalid=/^(translate-(?:address|port)) (?!enabled$|disabled$)[a-zA-Z0-9][a-zA-Z0-9_-]{0,62}$/.exec(edit.fields);
  const repeated=/^(translate-(?:address|port)) disabled \1 enabled$/.test(edit.fields);
  const pool=/^translate-address disabled translate-port disabled pool (\/Common\/[\w.-]+)$/.exec(edit.fields)?.[1];
  if((!invalid&&!repeated&&!pool)||(pool&&tx.status==='PASS'))return null;

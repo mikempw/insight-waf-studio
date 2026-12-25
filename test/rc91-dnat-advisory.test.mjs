@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {dnatVectors} from '../public/rc91-dnat-vectors.mjs';
+import {dnatwordsVectors} from './rc91-dnatwords-vectors.mjs';
 import {serviceBaseline} from '../public/rc91-edit-baseline.mjs';
 import {labBase,pairedEdit,tmshForecast} from '../public/rc91-tmsh.mjs';
 import {inspect,read,hash} from './rc91-transaction-replay.mjs';
@@ -143,6 +144,54 @@ test('a command refused at staging cannot be repaired by a skipped step',async()
    const other=structuredClone(tx);
    mutate(other);
    assert.equal(await tmshForecast(other,labBase,text,inspect),'UNKNOWN',id);
+  }
+ }
+});
+
+test('separate spelling trials bind both profiles and only apply to the exact staged edits',async()=>{
+ const raw=read('test/rc91-ve-dnatwords.json'),receipt=JSON.parse(raw);
+ const index=(await import('../public/rc91-dnatwords-data.mjs')).default;
+ assert.equal(index.receiptDigest,hash(raw));
+ assert.equal(index.vectorDigest,receipt.vectorDigest);
+ assert.equal(index.purpose,'paired-dnatwords-reference');
+ const vectors=dnatwordsVectors();
+ assert.equal(vectors.length,30);
+ for(const [i,{id,commands}] of vectors.entries()){
+  const text=commands.join('\n');
+  const proof=await pairedEdit(text);
+  assert.equal(proof?.id,id,id);
+  assert.ok(proof.edit&&proof.validationOnly&&proof.unchanged);
+  assert.deepEqual(proof.observations.map(o=>o.profile),['asm,ltm','apm,ltm']);
+  for(const flag of ['nativeVerified','eligible','deploymentEnabled','rollbackVerified','reentryAuthorized'])
+   assert.equal(proof[flag],false);
+  const [label,status,diagnostic]=receipt.reports[0][i];
+  assert.equal(id,label);
+  assert.deepEqual(receipt.reports[1][i],receipt.reports[0][i]);
+  const accepted=status==='ACCEPTED';
+  if(accepted){
+   assert.ok(proof.observations.every(o=>o.bucket==='A'&&o.outcome==='ACCEPTED'&&o.code===null));
+   assert.equal(proof.alternative,null);
+  }else{
+   assert.equal(status,'UNCLASSIFIED');
+   assert.equal(diagnostic,'5:SYNTAX');
+   assert.ok(proof.observations.every(o=>o.bucket==='?'&&o.outcome==='INCONCLUSIVE'&&o.code===null));
+   assert.ok(proof.commandRefused&&proof.syntaxRefused&&proof.position===5);
+   const fix=await pairedEdit(proof.alternative);
+   assert.equal(fix.bucket,'A');
+   assert.equal(proof.alternative.slice(0,proof.alternative.lastIndexOf(' ')),text.slice(0,text.lastIndexOf(' ')));
+  }
+  const edited=text.replaceAll('qa_','unseen_').replace('203.0.113.54:9443','203.0.113.222:4443');
+  const isolated=commands.at(-1);
+  assert.equal(await pairedEdit(edited),null);
+  assert.equal(await pairedEdit(isolated),null);
+  for(const [baseline,proposal] of [[labBase,text],[labBase,edited],[serviceBaseline(commands),isolated]]){
+   const tx=await inspect(baseline,proposal);
+   assert.equal(await tmshForecast(tx,baseline,proposal,inspect),accepted?'ACCEPTANCE_POSSIBLE':'REJECTION_RISK',id);
+   if(!accepted){
+    assert.equal(tx.status,'FAIL');
+    assert.equal(tx.rollback_gate.verified,false);
+   }
+   assert.equal(await tmshForecast(tx,baseline,proposal+' ',inspect),'UNKNOWN');
   }
  }
 });

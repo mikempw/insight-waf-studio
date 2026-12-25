@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {readFileSync,writeFileSync} from 'node:fs';
+import {dnatwordsVectors} from '../test/rc91-dnatwords-vectors.mjs';
 import {dnatVectors} from '../public/rc91-dnat-vectors.mjs';
 import {backlogVectors} from '../public/rc91-backlog-vectors.mjs';
 import {quorumVectors} from '../public/rc91-quorum-vectors.mjs';
@@ -9,7 +10,7 @@ import {thresholdVectors} from '../public/rc91-threshold-vectors.mjs';
 import {restoreVectors} from '../public/rc91-restore-vectors.mjs';
 import {editVectors} from '../public/rc91-edit-vectors.mjs';
 import {orderVectors} from '../test/rc91-order-vectors.mjs';
-import {checkDnatReceipt,checkBacklogReceipt,checkQuorumReceipt,checkThresholdReceipt,checkProtocolReceipt,protocolVectors,checkOrderReceipt,checkEditReceipt,checkRestoreReceipt} from '../test/rc91-protocol-trial.mjs';
+import {checkDnatwordsReceipt,checkDnatReceipt,checkBacklogReceipt,checkQuorumReceipt,checkThresholdReceipt,checkProtocolReceipt,protocolVectors,checkOrderReceipt,checkEditReceipt,checkRestoreReceipt} from '../test/rc91-protocol-trial.mjs';
 
 const sha=text=>createHash('sha256').update(text).digest('hex');
 const receiptDigest='e20fcc2e38e7661db4ad9f7dc978c1ce21b4e108d23528937bfb184eb677e89e';
@@ -47,7 +48,15 @@ const translationFixes=new Map([
  ['repeated-address','address-reverse'],['repeated-port','port-reverse'],
  ['missing-pool','both-forward']
 ]);
+// The two explicit alternatives use this same service, field and
+// address family. Never infer intent for a malformed value.
+function wordAlternative(id){
+ const [,field,value]=id.split('-');
+ const disable=['title','disable','short','no','falsehood','zero'].includes(value);
+ return 'assets-'+field+(disable?'-off':'-on');
+}
 const sources={
+ dnatwords:{pin:'c8ceb2a3799bf96146721f7c46db778be596e3bf7b055f6f6a1be216daa328b3',vectors:dnatwordsVectors,receipt:checkDnatwordsReceipt},
  dnat:{pin:'3fe1ec011e8f50c64b2df675629b7de30a67f5fa3aea9067c4ddd92a851462a3',vectors:dnatVectors,receipt:checkDnatReceipt},
  backlog:{pin:'475ee2a49cd9308103aaba1ce1da51dd52451cdb24d728e882005f6ec8e31546',vectors:backlogVectors,receipt:checkBacklogReceipt},
  quorum:{pin:'6bbf6569d4aea8c4db688a4a5ac0f8fb741c90329c3e8b14450fb68134f59f3d',vectors:quorumVectors,receipt:checkQuorumReceipt},
@@ -57,6 +66,7 @@ const sources={
  edit:{pin:editPin,vectors:editVectors,receipt:checkEditReceipt},
  restore:{pin:restorePin,vectors:restoreVectors,receipt:checkRestoreReceipt}
 };
+export function dnatwordsIndex(source){return makeIndex(source,'dnatwords')}
 export function dnatIndex(source){return makeIndex(source,'dnat')}
 export function backlogIndex(source){return makeIndex(source,'backlog')}
 export function protocolIndex(source){return makeIndex(source,'protocol')}
@@ -80,12 +90,14 @@ function makeIndex(source,kind){
   const [label,status,code]=reports[0][i];
   assert.equal(label,id);
   const fix=kind==='dnat'&&translationFixes.get(id.slice(id.indexOf('-')+1));
-  const refused=!!fix&&status==='UNCLASSIFIED'&&['5:SYNTAX','5:ERROR'].includes(code)||
+  const refused=kind==='dnatwords'&&status==='UNCLASSIFIED'&&code==='5:SYNTAX'||
+   !!fix&&status==='UNCLASSIFIED'&&['5:SYNTAX','5:ERROR'].includes(code)||
    kind==='backlog'&&backlogFixes.has(id)&&status==='UNCLASSIFIED'&&['5:SYNTAX','5:ERROR'].includes(code)||
    kind==='quorum'&&['zero','excess','bare'].includes(id)&&status==='UNCLASSIFIED'&&code==='5:SYNTAX';
   assert.ok(refused||['ACCEPTED','MCPD_REJECTED'].includes(status));
   const bucket=refused?'?':status==='ACCEPTED'?'A':'R';
   let target=null;
+  if(kind==='dnatwords'&&refused)target=wordAlternative(id);
   if(fix)target=id.split('-')[0]+'-'+fix;
   if(kind==='order'&&/-(?:leave-pool|referenced-pool|vlan-first)$/.test(id))target=id.split('-')[0]+'-canonical';
   if(kind==='protocol')target=alternatives.get(id)??null;
