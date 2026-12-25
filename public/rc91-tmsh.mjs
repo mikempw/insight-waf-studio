@@ -169,6 +169,7 @@ const outcomes=new Map([['A','ACCEPTED'],['R','MCPD_REJECTED'],['?','INCONCLUSIV
 // Separate evidence from prediction. A discarded cleanup says nothing about
 // the forward-only transaction, a different baseline, or committed recovery.
 const references={
+ availability:['553cc49670f18905ba567f53be73fe6518f7b8965ef57d4b19b89535b14f5b6e',52,()=>import('./rc91-availability-data.mjs')],
  priorityedit:['ba2c222e7e373bb8d8eebf3e587c395680db6f63535d48c6b3b2fb769a4d8482',56,()=>import('./rc91-priorityedit-data.mjs')],
  dnat:['f7135fb3c9c3f15602392c2a88a4c0a5cb0e8bf1828792730aa79e19a1e00ae3',48,()=>import('./rc91-dnat-data.mjs')],
  dnatwords:['dbf44d55aacc22d2f160bf462b85eef58e6ec79a146f79708b24194fcfa41728',30,()=>import('./rc91-dnatwords-data.mjs')],
@@ -187,7 +188,7 @@ export const pairedOrder=text=>pairedEvidence(text,'order');
 export async function pairedEdit(text){
  if(typeof text!=='string'||text.length>32768)return null;
  if(text.startsWith('create net vlan ')&&text.includes(' min-active-members '))
-  return pairedEvidence(text,'priorityedit');
+  return pairedEvidence(text,text.includes(' priority-group 10 session user-enabled state user-up ')?'availability':'priorityedit');
  if(/ translate-(address|port) /.test(text))
   return await pairedEvidence(text,'dnat')??await pairedEvidence(text,'dnatwords');
  return await pairedEvidence(text,'edit')??await pairedEvidence(text,'restore')??
@@ -197,7 +198,7 @@ async function pairedEvidence(text,kind){
  try{
   const batch=commands(text);
   const [binding,size,load]=references[kind];
-  const protocol=kind==='protocol',order=kind==='order',priority=kind==='priorityedit';
+  const protocol=kind==='protocol',order=kind==='order',priority=kind==='priorityedit'||kind==='availability';
   const edit=priority||['edit','restore','quorum','threshold','backlog','dnat','dnatwords'].includes(kind);
   if(!batch||!/^[a-f0-9]{64}$/.test(binding))return null;
   const {default:data}=await load();
@@ -438,7 +439,7 @@ function addressRisk(tx,batch,matches){
 
 // Recognize the same two-member service in either a staged setup or a
 // supplied inventory. This is a structural check, never a receipt lookup.
-function priorityService(base,batch,start){
+function priorityService(base,batch,start,availability=false){
  let lines;
  if(start===8){
   if(base!==labBase||batch.slice(0,8).some(c=>c.action!=='create'))return null;
@@ -448,6 +449,20 @@ function priorityService(base,batch,start){
   if(!base.startsWith(labBase)||base.length>8192)return null;
   lines=base.slice(labBase.length).replaceAll('\r\n','\n').replace(/\n$/,'').split('\n');
   if(lines.length!==8)return null;
+ }
+ if(availability){
+  // Both levels need configured values. Never substitute a monitor status
+  // or an assumed default for an omitted session or state.
+  const enabled=' session user-enabled state user-up';
+  for(const i of [4,5]){
+   if(!lines[i].endsWith(enabled+' }'))return null;
+   lines[i]=lines[i].slice(0,-enabled.length-2)+' }';
+  }
+  for(const priority of ['priority-group 10','priority-group 5']){
+   const explicit=priority+enabled+' }';
+   if(!lines[6].includes(explicit))return null;
+   lines[6]=lines[6].replace(explicit,priority+' }');
+  }
  }
  const nodes=[],vlans=[];
  for(let i=0;i<2;i++){
@@ -462,6 +477,75 @@ function priorityService(base,batch,start){
  if(!pool||nodes[0]===nodes[1]||nodes[0]!==pool[2]||nodes[1]!==pool[4]||pool[3]!==pool[5]||
     !listener||listener[1]!==pool[1]||vlans[0]===vlans[1]||listener[2]!==vlans[0])return null;
  return {pool:'ltm pool '+pool[1],nodes,port:pool[3]};
+}
+
+function availabilityMember(fields){
+ return /^members modify \{ (\/Common\/[\w.-]+):(\d{1,5}) \{ ([\w -]+) \} \}$/.exec(fields);
+}
+
+// Two pool edits can name members found in the supplied service instead of
+// nodes created earlier in this batch. Verify the exact pair and net effect
+// before allowing the ordinary prefix replay to evaluate that first edit.
+function priorMembersKnown(tx,batch,base){
+ if(tx.status!=='PASS'||batch.length!==2||!batch.every(c=>c.kind==='ltm pool'&&c.action==='modify'))return false;
+ const service=priorityService(base,batch,0,true);
+ if(!service)return false;
+ const members=new Map();
+ for(const {object,fields} of batch){
+  const item=availabilityMember(fields);
+  if(!item||object!==service.pool||!service.nodes.includes(item[1])||item[2]!==service.port)return false;
+  const match=/^(?:session (user-enabled|user-disabled)(?: state (user-up|user-down))?|state (user-up|user-down))$/.exec(item[3]);
+  if(!match)return false;
+  const before=members.get(item[1])??{session:'user-enabled',state:'user-up'};
+  members.set(item[1],{session:match[1]??before.session,state:match[2]??match[3]??before.state});
+ }
+ const r=tx.change_report;
+ const disabled=[...members.values()].filter(m=>m.session==='user-disabled'||m.state==='user-down').length;
+ // The configuration can be accepted despite leaving no usable backend.
+ // Keep the independent traffic block in the report.
+ if(disabled===2&&!(r.decision==='BLOCK'&&r.factors.some(f=>f.code==='NO_BACKEND')&&
+   r.pools.some(p=>'ltm pool '+p.pool===service.pool&&p.condition==='NO_BACKEND'&&p.after.addresses===0)))return false;
+ if(disabled)
+  return r.net_changes===1&&(disabled===2||r.decision==='REVIEW')&&r.sha256.rollback!==null&&
+   tx.changes[0]?.action==='update'&&tx.changes[0].object===service.pool;
+ return r.decision==='NO_CHANGE'&&r.net_changes===0&&!r.changes.length&&!tx.changes.length&&
+  [tx.rollback_gate,r.rollback.gate].every(g=>g.status==='NO_CHANGE'&&g.verified===false&&g.required===false);
+}
+
+// A named node may be absent even when the rest of this service was
+// created in the batch. That does not authorize a fileless draft.
+function availabilityFailure(tx,batch,base,matches){
+ if(tx.status!=='FAIL'||![1,9].includes(batch.length))return null;
+ const start=batch.length-1,last=batch[start];
+ if(last.action!=='modify'||!['ltm node','ltm pool'].includes(last.kind))return null;
+ const service=priorityService(base,batch,start,true);
+ if(!service)return null;
+ const member=last.kind==='ltm pool'?availabilityMember(last.fields):null;
+ if(last.kind==='ltm pool'&&(!member||last.object!==service.pool||!service.nodes.includes(member[1])))return null;
+ const field=member?member[3]:last.fields;
+ if(!/^(session|state) [\w-]+$/.test(field))return null;
+ const missing=!member&&!service.nodes.includes(last.object.slice(9));
+ const wrong=member&&member[2]!==service.port;
+ const line=start+1,r=tx.change_report,[gap]=tx.coverage.gaps;
+ if(tx.forward_status!=='FAIL'||tx.staged_count!==start||r.decision!=='BLOCK'||
+    tx.rollback_gate.verified!==false||r.rollback.gate.verified!==false||
+    !tx.steps.every((s,i)=>matches(s,i)&&s.status===(i===start?'FAILED':'STAGED'))||
+    !tx.findings.every(f=>f.object===last.object&&f.line===line&&f.level==='FAIL'&&f.source==='candidate'))return 'UNKNOWN';
+ if(missing?tx.coverage.gap_count!==0:tx.coverage.gap_count!==1||
+    gap.object!==last.object||gap.source!=='candidate'||gap.line!==line||gap.kind!==last.kind||
+    gap.removed!==false||gap.indexed_only!==false||gap.codes.length!==tx.findings.length||
+    !tx.findings.every(f=>gap.codes.includes(f.code)))return 'UNKNOWN';
+ const issue=tx.findings.find(f=>f.code==='TRANSACTION');
+ if(!issue)return 'UNKNOWN';
+ if(missing||wrong){
+  const message=missing?'Object does not exist at this step.':'Member modify requires an existing pool member.';
+  return field==='session user-disabled'&&issue.message===message&&tx.findings.length===1?'REJECTION_RISK':'UNKNOWN';
+ }
+ const invalid=!member?'Use session user-enabled or user-disabled and state user-up or user-down.':
+  field==='session monitor-enabled'||field==='state up'?'Do not replay monitor-owned member session or state.':
+  'Unsupported or invalid member edit.';
+ return /^(?:session (?:disabled|monitor-enabled)|state (?:disabled|up))$/.test(field)&&tx.findings.length===1&&
+  issue.message.startsWith(invalid)?'REJECTION_RISK':'UNKNOWN';
 }
 
 async function priorityForecast(tx,batch,base,text,inspectPrefix,matches){
@@ -1243,6 +1327,8 @@ export async function tmshForecast(tx,base,text,inspectPrefix){
      ['HTTP_MRF_ROUTING','TRANSACTION'].every(code=>tx.findings.some(f=>f.code===code&&
       f.level==='FAIL'&&f.source==='candidate'&&f.line===end+1&&f.object===last.object))&&
      tx.steps.every((step,i)=>matches(step,i)&&step.status===(i===end?'FAILED':'STAGED')))return 'REJECTION_RISK';
+  const availability=availabilityFailure(tx,batch,base,matches);
+  if(availability)return availability;
   const priority=await priorityForecast(tx,batch,base,text,inspectPrefix,matches);
   if(priority)return priority;
   const translation=await translationEdit(tx,batch,base,text,inspectPrefix,matches);
@@ -1293,7 +1379,7 @@ export async function tmshForecast(tx,base,text,inspectPrefix){
   if(tx.forward_status==='REVIEW'&&!tx.findings.some(warning))return 'UNKNOWN';
   if(tx.forward_status==='PASS'&&(tx.finding_count||c.gap_count||c.clear!==c.in_scope||
     (r.sha256.rollback===null&&(r.decision!=='NO_CHANGE'||r.net_changes!==0||tx.changes.length))))return 'UNKNOWN';
-  if(!transientReferencesKnown(batch)){
+  if(!transientReferencesKnown(batch)&&!(typeof inspectPrefix==='function'&&priorMembersKnown(tx,batch,base))){
    if(r.decision==='NO_CHANGE'&&tx.status==='PASS'&&await canceledDependency(batch,base,text,inspectPrefix))
     return 'CLEANUP_ONLY';
    return 'UNKNOWN';
