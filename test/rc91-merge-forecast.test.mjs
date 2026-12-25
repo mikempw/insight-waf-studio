@@ -5,6 +5,9 @@ import {runInNewContext} from 'node:vm';
 import {mergeForecast} from '../public/rc91-merge-forecast.mjs';
 import {modeledBaseline} from '../public/merge-generator.mjs';
 import {classify,mergeAudit} from '../scripts/rc91-merge-audit.mjs';
+import {profiles,readObservation} from '../scripts/rc91-matrix.mjs';
+import {prepareFull,selectCases} from './ve-corpus.mjs';
+import {coverageParts} from './rc91-triple-coverage.mjs';
 
 const profile='asm,ltm',base=modeledBaseline(profile);
 const node='ltm node /Common/modeled { address 192.0.2.20 }\n';
@@ -51,6 +54,47 @@ test('the merge display separates object families from lab provisioning',async()
  const local=await mergeForecast(await report(combined),base,combined);
  assert.deepEqual(local.missing,[]);
  assert.ok(local.message.includes('Check provisioning'));
+});
+
+test('mixed URL filter declarations explain the four-module rollback limit without changing provisioning',async()=>{
+ await prepareFull();
+ const covered=new Set(),marker='APM + ASM + LTM + SWG';
+ let paired=0,otherHolds=0;
+ for(const part of ['pairs','triples',...coverageParts]){
+  const recording=await readObservation(part);
+  for(const {index,text} of selectCases('rc88-full-asm-'+part)){
+   if(!/^apm url-filter /m.test(text)||
+    !/^(?:security firewall rule-list|ltm lsn-pool|pem policy|ltm profile analytics|security anti-fraud profile) /m.test(text))continue;
+   if(!recording.reports.every(rows=>rows[index][1]==='ACCEPTED'))continue;
+   for(const modules of profiles){
+    const inventory=modeledBaseline(modules);
+    const tx=await report(text,inventory);
+    assert.equal(tx.status,'REVIEW');
+    assert.equal(tx.change_report.decision,'BLOCK');
+    const r=await mergeForecast(tx,inventory,text,modules);
+    if(tx.findings.some(f=>['FIRST_USE_RESIDUE','DNS_SCOPE'].includes(f.code))){
+     assert.ok(!r.message.includes(marker));
+     otherHolds++;
+     continue;
+    }
+    covered.add(text);
+    assert.ok(r.message.includes(marker));
+    assert.match(r.message,/Rollback for this combination remains unverified/);
+    assert.match(r.message,/filter is visible/);
+    assert.ok(!r.missing.includes('swg')&&!r.kinds.includes('swg'));
+    assert.ok(!r.nativeVerified&&!r.rollbackVerified&&!r.eligible&&!r.deploymentEnabled);
+    paired++;
+   }
+  }
+ }
+ assert.equal(covered.size,65);
+ assert.equal(paired,130);
+ assert.equal(otherHolds,20);
+ const filter='apm url-filter /Common/clean { description clean }\n';
+ for(const text of [filter,filter+node,'pem policy /Common/standalone { description clean }\n']){
+  const context=await mergeForecast(await report(text),base,text,profile);
+  assert.ok(!context.message.includes(marker));
+ }
 });
 
 test('substituted inputs, contradictory gates and unknown targets do not get a merge context',async()=>{
