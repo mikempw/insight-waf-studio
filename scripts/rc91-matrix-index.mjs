@@ -1,4 +1,4 @@
-import {start,readReceipt} from './rc91-review-baseline.mjs';
+import {start,readReceipt,refusalCodes} from './rc91-review-baseline.mjs';
 // Publish only validated, complete, paired observations. Never infer an
 // appliance result for an edited fixture or a different inventory.
 import assert from 'node:assert/strict';
@@ -59,6 +59,19 @@ export function checkStrict(part,index,recorded,observation,tx){
  assert.equal(tx.status,'FAIL');
  const [exit,outcome,code]=observation;
  assert.equal(exit,1);
+ const proof=refusalCodes[part]?.[index];
+ if(proof){
+  const [proposal,,codes]=proof;
+  assert.equal(recorded,'REVIEW');
+  assert.equal(tx.change_report.sha256.proposal,proposal);
+  assert.ok(start.results.find(group=>group.part===part).rows.every(row=>
+    row.strict[index]==='R'&&row.forecast[index]==='R'));
+  for(const peer of readReceipt(part).reports)assert.deepEqual(peer[index],observation);
+  const failures=Array.from(tx.findings).filter(f=>f.level==='FAIL'&&f.code!=='ROLLBACK_REQUIRED');
+  assert.ok(failures.every(f=>f.scope?.startsWith('Modeled empty lab inventory only.')));
+  assert.deepEqual([...new Set(failures.map(f=>f.code))],codes);
+  return;
+ }
  if(outcome==='INPUT_REJECTED'){
   // Only the historical decimal limit underflow/overflow cases and their
   // renamed controls changed from advisory review to a strict failure.
@@ -172,12 +185,15 @@ export async function generate(native=false){
       for(const rows of record.reports)assert.deepEqual(rows[fix],[0,'ACCEPTED']);
       changes[sha256+'-'+p]=[codes[0],fixtures[fix].index];
      }
-     if(template){
+     if(template&&active!==status[0]){
+      assert.deepEqual([part,i,active,result,codes],[5,88,'F','MCPD_REJECTED',['01071381']]);
+      assert.ok(change.includes('@EPHEMERAL@'));
+     }else if(template){
       assert.equal(status[0],active);
       continue;
      }
     }
-    assert.ok(!change.includes('@EPHEMERAL@'));
+    if(part!==5||i!==88)assert.ok(!change.includes('@EPHEMERAL@'));
     const base=modeledBaseline(modules);
     ctx.tx=null;
     await ctx.onmessage({data:{mode:1,target:version,network:'',base,change,strict:true}});
@@ -214,7 +230,7 @@ export async function generate(native=false){
   }
  }
  assert.equal(lookup.size,748);
- assert.equal(Object.keys(activeStrict).length,324);
+ assert.equal(Object.keys(activeStrict).length,372);
  const data={version,build,worker,activeStrictWorker,activeStrict,profiles,baselines,times,changes,
   results:[...table.keys()].map(k=>JSON.parse(k)),lookup:Object.fromEntries(lookup)};
  return '// Generated from paired validation-only receipts by scripts/rc91-matrix-index.mjs.\nexport default '+JSON.stringify(data)+';\n';

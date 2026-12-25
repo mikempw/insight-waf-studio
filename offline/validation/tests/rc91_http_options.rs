@@ -59,7 +59,16 @@ fn dependencies_and_repeated_fields_are_distinct() {
             "insert-xforwarded-for enabled insert-xforwarded-for disabled",
         );
         let result = check(&repeated, "REJECTION_RISK");
-        assert_eq!(result["code"], "HTTP_OPTIONS_REPEAT");
+        assert_eq!(result["code"], "STRICT_FAILURE");
+        for profile in ["asm", "apm"] {
+            let checked = predict(&LAB.replace("asm", profile), &repeated).unwrap();
+            assert_eq!(checked["strict"], "FAIL");
+            assert!(checked["findings"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|f| f == "HTTP_OPTIONS_REPEAT"));
+        }
     }
 }
 

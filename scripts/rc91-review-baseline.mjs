@@ -16,6 +16,8 @@ function freeze(value){
  return value;
 }
 export const start=freeze(pinned('rc91-review-start','e0328aa3a2a34ac051e8acb37f133115039d7986b113e03336b0ce228804fe6f'));
+// Offline checks only. The runtime and both prediction engines never load this table.
+export const refusalCodes=freeze(pinned('rc91-refusal-codes','1bf0b8c2d0309cf8fb9caeb58c142520da667485b6e9720103825cc7b9175f95'));
 export function readReceipt(part){
  assert.ok(Object.hasOwn(start.receiptPins,part));
  return pinned('rc91-ve-matrix-'+part,start.receiptPins[part]);
@@ -46,8 +48,8 @@ export function compareForecasts(old,current,record){
    for(const reports of record.reports){
     const [exit,result]=reports[i];
     assert.equal(exit,1);
-    if(result==='SYNTAX_REJECTED'){
-     assert.ok([5,'variants','followup','filter','firewall','fireports','aclmerge'].includes(part));
+    if(result==='SYNTAX_REJECTED'||result==='INPUT_REJECTED'){
+     assert.equal(reports[i].length,2);
      assert.ok(record.reports.every(peer=>peer[i][1]===result));
     }else assert.equal(result,'MCPD_REJECTED');
    }

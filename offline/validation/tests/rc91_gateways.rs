@@ -186,17 +186,25 @@ fn accepted_unusable_next_hops_cannot_enable_recovery_or_deployment() {
 #[test]
 fn distinguish_route_geometry_and_vlan_failures() {
     check(BASE, SERVICE, "MODELED_PASS");
-    for (before,after,code) in [
-        ("tag 517","tag 515","GATEWAY_TAG"),
-        ("198.51.100.20","198.51.100.10","GATEWAY_SELF"),
-        ("198.51.100.20","192.0.2.22","GATEWAY_RECURSIVE"),
-        ("192.0.2.0/24","192.0.2.155/24","GATEWAY_PREFIX"),
-        ("192.0.2.0/24","203.0.113.0/24","GATEWAY_CONNECTED"),
-        ("ltm node /Common/primary","net route /Common/ambiguous { network 192.0.2.0/24 gw 198.51.100.22 }\nltm node /Common/primary","GATEWAY_DUPLICATE"),
+    // Previously these generated advisory-only GATEWAY_* results. Keep the
+    // specific cause and diagnostic when strict validation blocks earlier.
+    for (before,after,code,id,count) in [
+        ("tag 517","tag 515","SHARED_TAG","01070337",1),
+        ("198.51.100.20","198.51.100.10","UNRESOLVED","01070734",1),
+        ("198.51.100.20","192.0.2.22","ROUTE_SCOPE","01070330",1),
+        ("192.0.2.0/24","192.0.2.155/24","ROUTE_SCOPE","01070287",1),
+        ("192.0.2.0/24","203.0.113.0/24","ROUTE_SCOPE","01070353",1),
+        ("ltm node /Common/primary","net route /Common/ambiguous { network 192.0.2.0/24 gw 198.51.100.22 }\nltm node /Common/primary","ROUTE_SCOPE","01070734",2),
     ] {
         let change=SERVICE.replace(before,after);
         let result=check(BASE,&change,"REJECTION_RISK");
-        assert_eq!(result["result"]["code"],code);
+        assert_eq!(result["strict"],"FAIL");
+        assert_eq!(result["result"]["code"],"STRICT_FAILURE");
+        let tx=bigip_offline::verify_config("merge",BASE,&change,"","17.5.1.6",0,None,true);
+        assert_eq!(tx["rollback_gate"]["verified"],false);
+        let findings=tx["findings"].as_array().unwrap();
+        assert_eq!(findings.iter().filter(|f| f["level"]=="FAIL" && f["code"]==code
+            && f["message"].as_str().unwrap().contains(id)).count(),count);
         assert_ne!(change,SERVICE);
     }
 }

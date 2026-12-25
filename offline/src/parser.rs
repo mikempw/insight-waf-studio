@@ -53,6 +53,8 @@ pub struct Obj<'a> {
     pub source: &'static str,
     pub fields: Fields<'a>,
     pub repeated: bool,
+    // Exact duplicate simple keys only. General parser ambiguity stays on hold.
+    pub(crate) duplicate_scalar: Option<&'a str>,
     pub return_only_rule: bool,
     // Whole declaration for literal route recognition. Parsed tokens alone
     // cannot distinguish Tcl comments or command-delimiting newlines.
@@ -323,6 +325,14 @@ pub fn parse<'a>(s: &'a str, source: &'static str) -> Result<Db<'a>, Error> {
                     | " {\n    when CLIENT_ACCEPTED { return }\n}")
             );
         let obj = Obj {
+            duplicate_scalar: if repeated && body.len() <= 48 && body.len() % 2 == 0
+                && body.iter().all(|t|t.group.is_none())
+                && fields.values().all(|f|f.val().is_some())
+                && fields.len()+1==body.len()/2 {
+                let mut seen = std::collections::BTreeSet::new();
+                body.chunks_exact(2).map(|pair|pair[0].word)
+                    .find(|&name|fields.contains_key(name)&&!seen.insert(name))
+            } else {None},
             return_only_rule,
             rule_stanza: (kind == "ltm rule").then_some(tokens[i - 1].word),
             afm_created: false,

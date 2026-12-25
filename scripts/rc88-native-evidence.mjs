@@ -1,7 +1,7 @@
 // Generate predictions from raw declarations and modeled baselines. No verdict
 // lookup in the predictor. Only the comparator reads appliance results.
 import assert from 'node:assert/strict';
-import {readReceipt} from './rc91-review-baseline.mjs';
+import {readReceipt,refusalCodes} from './rc91-review-baseline.mjs';
 import {readFileSync,writeFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 import {spawnSync} from 'node:child_process';
@@ -89,7 +89,7 @@ export function checkActiveForecast(active,frozen){
  assert.equal(count,82);
  // Pin the additional paired refusals separately from older adjustments.
  // Each position includes both profiles and the original risk explanation.
- const changed=[];
+ const changed=[],additional=[];
  for(const [group,{part,inputs,rows}] of expected.entries()){
   const receipt=readReceipt(part);
   assert.equal(receipt.inputs,inputs);
@@ -98,12 +98,17 @@ export function checkActiveForecast(active,frozen){
    assert.deepEqual(row[i].slice(0,2),['REVIEW','REJECTION_RISK']);
    for(const peer of receipt.reports){
     assert.equal(peer[i][0],1);
-    assert.ok(['SYNTAX_REJECTED','MCPD_REJECTED'].includes(peer[i][1]));
+    assert.ok(['SYNTAX_REJECTED','MCPD_REJECTED','INPUT_REJECTED'].includes(peer[i][1]));
    }
-   changed.push([part,i,side,...row[i]]);
+   const next=refusalCodes[part]?.[i];
+   if(next){
+    assert.equal(row[i][2],next[1]);
+    additional.push([part,i,side]);
+   }else changed.push([part,i,side,...row[i]]);
    row[i]=['FAIL','REJECTION_RISK','STRICT_FAILURE'];
   }
  }
+ assert.equal(additional.length,100);
  assert.equal(changed.length,398);
  assert.equal(hash(JSON.stringify(changed)),'e4e02c09d2e1f262b661e2bd75ca456f1bb376d3dc26f23d30b129251e9cbd07');
  assert.deepEqual(active.results,expected);

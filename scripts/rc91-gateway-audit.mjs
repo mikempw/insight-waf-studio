@@ -31,7 +31,7 @@ export async function gatewayAudit(native=false,ipv6=false){
  const ctx={TextEncoder,TextDecoder,atob,postMessage:r=>ctx.result=structuredClone(r)};
  runInNewContext(source,ctx);
  const version='17.5.1.6';
- let verified=0,structural=0,rejected=0,omissions=0,early=0,gatewayOrder=0,comparisons=0;
+ let verified=0,structural=0,rejected=0,typed=0,omissions=0,early=0,gatewayOrder=0,comparisons=0;
  const services=ipv6?[['vsix',vsixCases()],['vsixcustom',vsixcustomCases()]]:
   [['gateways',gatewaysCases()],['gatewaycustom',gatewaycustomCases()]];
  for(const [part,rows] of services){
@@ -67,7 +67,25 @@ export async function gatewayAudit(native=false,ipv6=false){
     assert.deepEqual(ref.record.codes,codes);
     assert.equal(ref.record.strict,tx.status);
     if(outcome!=='ACCEPTED'){
-     assert.ok(ref.blocked&&!tx.rollback_gate.verified&&tx.status!=='PASS',module);
+     assert.ok(ref.blocked&&!tx.rollback_gate.verified,module);
+     assert.deepEqual([tx.status,tx.forward_status,tx.change_report.decision],['FAIL','FAIL','BLOCK'],module);
+     // Check the typed cause against the recorded VE ID, not merely a
+     // blocked status caused by an unverified inverse. Prefix syntax
+     // refusals did not produce MCPD IDs.
+     const failure=tx.findings.find(f=>f.level==='FAIL'&&
+      (['ROUTE_SCOPE','SOURCE_PREFIX','SHARED_TAG'].includes(f.code)||
+       f.code==='UNRESOLVED'&&f.object.startsWith('net route ')));
+     if(failure){
+      typed++;
+      assert.match(failure.scope,/^Modeled empty lab inventory only/);
+      if(module.endsWith('-prefix')){
+       assert.deepEqual([failure.code,outcome,codes],['ROUTE_SCOPE','SYNTAX_REJECTED',[]]);
+      }else{
+       assert.equal(outcome,'MCPD_REJECTED');
+       assert.equal(codes.length,1);
+       assert.ok(failure.message.includes('('+codes[0]+')'),module);
+      }
+     }
      rejected++;
      continue;
     }
@@ -127,6 +145,7 @@ export async function gatewayAudit(native=false,ipv6=false){
    }
   }
  }
+ assert.equal(typed,ipv6?108:60);
  return {verified,structural,rejected,omissions,early,gatewayOrder,comparisons,committedRecovery:false,trafficVerified:false};
 }
 if(import.meta.main)console.log(await gatewayAudit(process.argv.includes('--native'),process.argv.includes('--ipv6')));

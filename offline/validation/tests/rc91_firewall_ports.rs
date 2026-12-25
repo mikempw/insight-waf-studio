@@ -1,4 +1,4 @@
-use studio_validation::predict;
+use studio_validation::{predict, VERSION};
 
 const LAB: &str = "sys global-settings { hostname preview.example.invalid }
 sys provision asm { level nominal }
@@ -23,6 +23,33 @@ fn check(text: &str, expected: &str, hint: &str) {
         );
         for flag in ["nativeVerified", "eligible", "deploymentEnabled"] {
             assert_eq!(p[flag], false);
+        }
+    }
+}
+
+fn refused(text: &str, code: &str, hint: &str) {
+    for profile in ["asm", "apm"] {
+        let base = LAB.replace("provision asm", &format!("provision {profile}"));
+        let p = predict(&base, text).unwrap();
+        assert_eq!(p["strict"], "FAIL", "{text}");
+        assert_eq!(p["result"]["prediction"], "REJECTION_RISK");
+        assert_eq!(p["result"]["code"], "STRICT_FAILURE");
+        for flag in ["nativeVerified", "eligible", "deploymentEnabled"] {
+            assert_eq!(p[flag], false);
+        }
+        let tx = bigip_offline::verify_config("merge", &base, text, "", VERSION, 0, None, true);
+        assert_eq!(tx["rollback_gate"]["verified"], false);
+        let findings = tx["findings"].as_array().unwrap();
+        assert!(
+            findings.iter().any(|f| f["level"] == "FAIL"
+                && f["code"] == code
+                && f["message"].as_str().unwrap().contains(hint)),
+            "{findings:?}"
+        );
+        if text.contains("/Common/other_ports") {
+            assert!(findings
+                .iter()
+                .any(|f| f["code"] == "AFM_PORT_LIST_REFERENCE"));
         }
     }
 }
@@ -105,7 +132,7 @@ fn order_and_selector_scope_are_explicit_without_traffic_claims() {
         APP.replace("49000", "65536"),
         APP.replace("ports { 8088 }", "ports { 0 }"),
     ] {
-        check(&invalid, "REJECTION_RISK", "65535");
+        refused(&invalid, "AFM_PORT_NUMBER", "65535");
     }
 }
 
@@ -142,11 +169,11 @@ fn additional_range_forms_keep_their_own_warnings() {
         APP.replace("49000", "-1"),
         APP.replace("ports { 8088 }", "ports { 8088-65536 }"),
     ] {
-        check(&service, "REJECTION_RISK", "65535");
+        refused(&service, "AFM_PORT_NUMBER", "65535");
     }
-    check(
+    refused(
         &APP.replace("ports { 8088 }", "ports { any }"),
-        "REJECTION_RISK",
+        "AFM_PORT_WILDCARD",
         "numeric",
     );
 }
@@ -154,32 +181,32 @@ fn additional_range_forms_keep_their_own_warnings() {
 #[test]
 fn declaration_syntax_and_unresolved_reference_are_different() {
     let named = APP.replace("ports { 8088 }", "port-lists { /Common/help_ports }");
-    check(&named, "REJECTION_RISK", "01020036");
+    refused(&named, "AFM_PORT_LIST_REFERENCE", "missing");
     let prefix = "security firewall port-list /Common/help_ports { ports { 8088 } }\n";
     let declaration = named.replace(
         "security firewall policy",
         &(prefix.to_owned() + "security firewall policy"),
     );
-    check(&declaration, "REJECTION_RISK", "without AFM");
-    check(
+    refused(&declaration, "AFM_PORT_LIST_FORMAT", "provisioned AFM");
+    refused(
         &declaration.replace("8088 } }\nsecurity", "8080-8090 } }\nsecurity"),
-        "REJECTION_RISK",
-        "without AFM",
+        "AFM_PORT_LIST_FORMAT",
+        "provisioned AFM",
     );
-    check(
+    refused(
         &declaration.replace(
             "port-lists { /Common/help_ports",
             "port-lists { /Common/other_ports",
         ),
-        "REJECTION_RISK",
-        "different port lists",
+        "AFM_PORT_LIST_FORMAT",
+        "provisioned AFM",
     );
-    check(
+    refused(
         &declaration.replace(
             "port-lists { /Common/help_ports }",
             "port-lists { /Common/help_ports { } }",
         ),
-        "REJECTION_RISK",
-        "without AFM",
+        "AFM_PORT_LIST_FORMAT",
+        "provisioned AFM",
     );
 }

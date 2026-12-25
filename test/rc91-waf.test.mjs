@@ -235,6 +235,7 @@ test('synthetic renamed WAF services predict the paired class without inheriting
    const [,status,code]=outcomes[p];
    const expected=status==='ACCEPTED'?(model.strict==='PASS'?'MODELED_PASS':'ACCEPTANCE_POSSIBLE'):'REJECTION_RISK';
    assert.equal(model.result.prediction,expected,module);
+   if(status!=='ACCEPTED')assert.equal(model.strict,'FAIL',module);
    if(/-(missing-(?:policy|attachment|pool)|no-(?:websecurity|http|filters|asm-control))$/.test(module)){
     assert.equal(status,'MCPD_REJECTED',module);
     assert.equal(model.strict,'FAIL',module);
@@ -251,7 +252,7 @@ test('synthetic renamed WAF services predict the paired class without inheriting
    'conditional-default-enable','conditional-guard-https','conditional-guard-late-declaration',
    'global-standard','global-https','global-late-declaration'
   ].sort());
-  assert.deepEqual(counts,{PASS_MODELED_PASS:9,REVIEW_ACCEPTANCE_POSSIBLE:53,REVIEW_REJECTION_RISK:20,FAIL_REJECTION_RISK:98});
+  assert.deepEqual(counts,{PASS_MODELED_PASS:9,REVIEW_ACCEPTANCE_POSSIBLE:53,FAIL_REJECTION_RISK:118});
  }
 });
 

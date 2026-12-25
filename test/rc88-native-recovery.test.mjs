@@ -17,7 +17,7 @@ test('native CLI reproduces every WASM rehearsal, including damaged inverses and
  const ctx={TextEncoder,TextDecoder,atob,postMessage:r=>ctx.result=r};
  runInNewContext(readFileSync('public/offline-worker.js','utf8'),ctx);
  const bytes=readFileSync('offline/bin/linux-x86_64/bigip-offline');
- assert.equal(createHash('sha256').update(bytes).digest('hex'),'73be4765f42ed3693253d3cacdf3c46603d803239355afad9bd9fcc4c8878eee');
+ assert.equal(createHash('sha256').update(bytes).digest('hex'),'7ce861ea2f0009d6cd1fdff29f7edd5d667872d45b0f2aac5d79b15ed8b093b5');
  const cwd=mkdtempSync(join(tmpdir(),'rc88-undo-'));
  try{
   const bin=join(cwd,'verifier');

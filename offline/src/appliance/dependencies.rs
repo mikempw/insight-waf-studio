@@ -206,4 +206,39 @@ pub(super) fn refine(out: &mut checks::Results, base: &Db, state: &Db, changed: 
         f["scope"] = json!("Modeled empty lab inventory only. Recheck with a full target export before applying this result to an existing installation.");
         out.fail = true;
     }
+    if out.fail {
+        return;
+    }
+    for f in &mut out.issues {
+        let Some(key) = f["object"].as_str() else {
+            continue;
+        };
+        let Some(o) = state.get(key) else {
+            continue;
+        };
+        if f["level"] != "REVIEW" || !changed.contains(key) || o.source != "candidate" {
+            continue;
+        }
+        let code = f["code"].as_str().unwrap_or_default();
+        let message = f["message"].as_str().unwrap_or_default();
+        let problem = if o.repeated {
+            super::service::duplicate(o, code)
+        } else {
+            super::network::failure(o, state, code, message)
+                .or_else(|| super::rules::failure(o, state, code, message))
+                .or_else(|| super::security::failure(o, state, code, message))
+                .or_else(|| super::service::failure(o, state, code, message))
+        };
+        if let Some((reason, advice)) = problem {
+            if code != reason {
+                f["prior_code"] = json!(code);
+                f.as_object_mut().unwrap().remove("f5_reference");
+            }
+            f["code"] = json!(reason);
+            f["level"] = json!("FAIL");
+            f["message"] = json!(advice);
+            f["scope"] = json!("Modeled empty lab inventory only. Check this rule against the target configuration and provisioning.");
+            out.fail = true;
+        }
+    }
 }

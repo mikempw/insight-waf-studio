@@ -94,21 +94,73 @@ fn match_binary_prefixes_and_literal_host_routes() {
     }
 }
 
+// Structural failures now stop before the advisory classifier. Keep the
+// detailed diagnosis as well as the rejection forecast and rollback hold.
+fn rejected(proposal: &str, code: &str, diagnostic: &str, count: usize) {
+    let result = check(BASE, proposal, "REJECTION_RISK", "STRICT_FAILURE");
+    assert_eq!(result["strict"], "FAIL");
+    let tx = bigip_offline::verify_config("merge", BASE, proposal, "", "17.5.1.6", 0, None, true);
+    assert_eq!(tx["rollback_gate"]["verified"], false);
+    let findings = tx["findings"].as_array().unwrap();
+    assert_eq!(
+        findings
+            .iter()
+            .filter(|f| f["level"] == "FAIL"
+                && f["code"] == code
+                && f["message"].as_str().unwrap().contains(diagnostic))
+            .count(),
+        count
+    );
+}
+
 #[test]
 fn detect_duplicate_destinations_self_alias_and_mixed_next_hops() {
-    for (proposal, code) in [
+    for (proposal, code, diagnostic, count) in [
         (
             second("2001:0DB8:43:0:0:0:0:0/64", "2001:db8:42::12"),
-            "GATEWAY_DUPLICATE",
+            "ROUTE_SCOPE",
+            "01070734",
+            2,
         ),
-        (SERVICE.replace(GW, "2001:0db8:0042::0009"), "GATEWAY_SELF"),
-        (SERVICE.replace(GW, "198.51.100.1"), "GATEWAY_FAMILY"),
-        (SERVICE.replace(NET, "192.0.2.0/24"), "GATEWAY_FAMILY"),
-        (SERVICE.replace(NET, "2001:db8:43::/129"), "GATEWAY_PREFIX"),
-        (SERVICE.replace(NET, "2001:db8:43::12/64"), "GATEWAY_PREFIX"),
-        (SERVICE.replace(GW, "2001:db8:43::8"), "GATEWAY_RECURSIVE"),
+        (
+            SERVICE.replace(GW, "2001:0db8:0042::0009"),
+            "UNRESOLVED",
+            "01070734",
+            1,
+        ),
+        (
+            SERVICE.replace(GW, "198.51.100.1"),
+            "ROUTE_SCOPE",
+            "01070750",
+            1,
+        ),
+        (
+            SERVICE.replace(NET, "192.0.2.0/24"),
+            "ROUTE_SCOPE",
+            "01070750",
+            1,
+        ),
+        // Syntax refusals have no MCPD message ID.
+        (
+            SERVICE.replace(NET, "2001:db8:43::/129"),
+            "ROUTE_SCOPE",
+            "128 bits",
+            1,
+        ),
+        (
+            SERVICE.replace(NET, "2001:db8:43::12/64"),
+            "ROUTE_SCOPE",
+            "01070287",
+            1,
+        ),
+        (
+            SERVICE.replace(GW, "2001:db8:43::8"),
+            "ROUTE_SCOPE",
+            "01070330",
+            1,
+        ),
     ] {
-        check(BASE, &proposal, "REJECTION_RISK", code);
+        rejected(&proposal, code, diagnostic, count);
     }
 }
 
@@ -194,5 +246,5 @@ fn narrower_networks_compute_their_own_split_and_aliases() {
     let duplicate = second("2001:DB8:43:0:0::/72", "2001:db8:42::e")
         .replace("/64", "/72")
         .replace(":0:f000::d", ":0:dd::d");
-    check(BASE, &duplicate, "REJECTION_RISK", "GATEWAY_DUPLICATE");
+    rejected(&duplicate, "ROUTE_SCOPE", "01070734", 2);
 }

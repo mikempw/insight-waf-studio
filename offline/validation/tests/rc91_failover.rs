@@ -20,13 +20,35 @@ gtm wideip a /Common/portal.example.invalid { pools { /Common/endpoints { order 
 ltm virtual /Common/query_tcp { destination /Common/203.0.113.50:53 ip-protocol tcp profiles { /Common/tcp { } /Common/dns { } } }
 ltm virtual /Common/query_udp { destination /Common/203.0.113.50:53 ip-protocol udp profiles { /Common/udp { } /Common/dns { } } }
 ";
-fn checked(change: &str, expected: &str) -> Value {
+fn checked(change: &str, finding: Option<&str>) -> Value {
     let mut last = Value::Null;
     for profile in ["asm", "apm"] {
         let base = LAB.replace("provision asm", &format!("provision {profile}"));
         let p = predict(&base, change).unwrap();
-        assert_eq!(p["strict"], "REVIEW", "{p}\n{change}");
-        assert_eq!(p["result"]["prediction"], expected, "{p}\n{change}");
+        if let Some(code) = finding {
+            assert_eq!(p["result"]["prediction"], "REJECTION_RISK");
+            if code == "DNS_SITE_MONITOR" {
+                assert_eq!(p["strict"], "REVIEW");
+                assert_eq!(p["result"]["code"], code);
+            } else {
+                assert_eq!(p["strict"], "FAIL");
+                assert_eq!(p["result"]["code"], "STRICT_FAILURE");
+                assert!(
+                    p["findings"]
+                        .as_array()
+                        .unwrap()
+                        .iter()
+                        .any(|entry| entry == code),
+                    "{p}"
+                );
+            }
+        } else {
+            assert_eq!(p["strict"], "REVIEW", "{p}\n{change}");
+            assert_eq!(
+                p["result"]["prediction"], "ACCEPTANCE_POSSIBLE",
+                "{p}\n{change}"
+            );
+        }
         for field in ["nativeVerified", "eligible", "deploymentEnabled"] {
             assert_eq!(p[field], false);
         }
@@ -82,13 +104,13 @@ fn one_order_or_address_variation_at_a_time() {
    .replace("context clientside } } }","context clientside } } policies { /Common/inspection { } } }");
     for local in ["", SERVICE, secured.as_str()] {
         let standard = format!("{local}{DNS}");
-        let accepted = checked(&standard, "ACCEPTANCE_POSSIBLE");
+        let accepted = checked(&standard, None);
         assert!(accepted["action"]
             .as_str()
             .unwrap()
             .contains("does not prove site reachability"));
         let gap = standard.replace("member-order 1", "member-order 3");
-        let predicted = checked(&gap, "ACCEPTANCE_POSSIBLE");
+        let predicted = checked(&gap, None);
         assert!(predicted["action"].as_str().unwrap().contains("gap"));
         for (change, code) in [
             (
@@ -99,7 +121,7 @@ fn one_order_or_address_variation_at_a_time() {
                 standard.replace("member-order 1", "order 1"),
                 "DNS_SITE_ORDER_FIELD",
             ),
-            (standard.replace("198.51.100.40 ", ""), "DNS_PROBER_ADDRESS"),
+            (standard.replace("198.51.100.40 ", ""), "DNS_SITE_DEVICE"),
             (
                 standard.replace(
                     "datacenter /Common/one product bigip",
@@ -113,11 +135,11 @@ fn one_order_or_address_variation_at_a_time() {
             ),
             (
                 standard.replace("/Common/dns { }", "/Common/custom { }"),
-                "DNS_PROFILE",
+                "UNRESOLVED",
             ),
             (standard.replace("right:b", "right:a"), "DNS_SITE_VIRTUAL"),
         ] {
-            assert_eq!(checked(&change, "REJECTION_RISK")["code"], code);
+            checked(&change, Some(code));
         }
     }
 }
@@ -129,13 +151,13 @@ fn member_preference_is_separate_from_declaration_order() {
         .replace("member-order 1", "member-order 2")
         .replace("member-order 0", "member-order 1")
         .replace("member-order 2", "member-order 0");
-    let result = checked(&remote, "ACCEPTANCE_POSSIBLE");
+    let result = checked(&remote, None);
     assert!(result["action"]
         .as_str()
         .unwrap()
         .contains("preferred site is remote"));
     let balanced = service.replace("global-availability", "round-robin");
-    assert!(checked(&balanced, "ACCEPTANCE_POSSIBLE")["action"]
+    assert!(checked(&balanced, None)["action"]
         .as_str()
         .unwrap()
         .contains("Round robin"));
@@ -143,7 +165,7 @@ fn member_preference_is_separate_from_declaration_order() {
         "/Common/left:a { member-order 0 } /Common/right:b { member-order 1 }",
         "/Common/right:b { member-order 1 } /Common/left:a { member-order 0 }",
     );
-    assert!(!checked(&reversed, "ACCEPTANCE_POSSIBLE")["action"]
+    assert!(!checked(&reversed, None)["action"]
         .as_str()
         .unwrap()
         .contains("preferred site is remote"));

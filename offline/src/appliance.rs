@@ -6,6 +6,10 @@ mod http_required;
 mod limits;
 mod linked;
 mod references;
+mod network;
+mod rules;
+mod security;
+mod service;
 
 fn reference(code: &str) -> Value {
     json!({"message_id":code, "basis":"Observed on a synthetic verify-merge case, not a live verdict",

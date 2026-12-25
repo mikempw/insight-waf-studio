@@ -3,6 +3,7 @@ import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 import {comparePart,predict,profiles,readObservation} from './rc91-matrix.mjs';
 import {editInspector} from './rc91-edit-replay.mjs';
+import {compareForecasts} from './rc91-review-baseline.mjs';
 import {modeledBaseline,recordedMerge} from '../public/merge-generator.mjs';
 import {sourceMaskPair} from '../public/rc91-sourcemask-builder.mjs';
 import {sourcemaskExamples} from '../public/rc91-sourcemask-examples.mjs';
@@ -39,12 +40,16 @@ export async function auditSourceMasks(native=false){
   const stats=report[part]={counts:score.counts,originalErrors:baseline.disagreements.length,
    originalFalsePasses:baseline.strictConflicts.length,originalUnknown:baseline.unknown.length,
    modeled:0,structural:0,alternatives:0,omissions:0,premature:0,grouped:0};
+  const tightened=part==='sourcemore'?[10,11,12,17,33,34,35]:[];
   if(!first){
    const blind=frozen('sourcemore-candidate');
    const pre=comparePart(blind,receipt);
    stats.blindDisagreements=pre.disagreements.length;
    stats.blindUnknown=pre.unknown.length;
-   assert.deepEqual(blind,plan);
+   // Keep the pre-trial plan and both receipts pinned. Only these paired
+   // refusals moved from an advisory rejection to a strict failure.
+   assert.deepEqual(compareForecasts(blind,plan,receipt),
+    profiles.flatMap((_,p)=>tightened.map(i=>[i,p])));
   }
   for(const [side,modules] of profiles.entries()){
    const base=modeledBaseline(modules);
@@ -55,6 +60,11 @@ export async function auditSourceMasks(native=false){
     assert.ok(ref.match&&!ref.eligible,id);
     const status=results[i][1];
     assert.equal(ref.record.native,status,id);
+    if(tightened.includes(i)){
+     const code='PERSIST_MASK';
+     assert.deepEqual(results[i],[1,'SYNTAX_REJECTED'],id);
+     assert.deepEqual(tx.findings.filter(f=>f.level==='FAIL').map(f=>f.code),[code,'ROLLBACK_REQUIRED'],id);
+    }
     const [reason,replacement]=first?(sourceMaskPair(text)??[]):[fix,rows.find(r=>r.id===fix)?.text];
     const flow=JSON.stringify({source:'203.0.113.11',destination:first?'198.51.100.99':'198.51.100.101',
      protocol:'tcp',port:80,hostname:group==='http'?'shop.example.invalid':'',uri:group==='http'?'/shop':''});
@@ -65,7 +75,7 @@ export async function auditSourceMasks(native=false){
      stats.grouped++;
     }
     if(status!=='ACCEPTED'){
-     assert.ok(ref.blocked&&tx.status!=='PASS'&&!tx.rollback_gate.verified,id);
+     assert.ok(ref.blocked&&tx.status==='FAIL'&&!tx.rollback_gate.verified,id);
      const j=rows.findIndex(r=>r.text===replacement);
      assert.ok(reason&&j>=0&&j!==i&&rows[j].group===group,id);
      assert.equal(results[j][1],'ACCEPTED',id);

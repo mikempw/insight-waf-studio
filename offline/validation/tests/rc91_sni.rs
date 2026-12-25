@@ -336,11 +336,17 @@ fn the_waf_graph_and_access_deny_graph_are_checked_independently_from_tls() {
         )
     );
     check(&protected, "ACCEPTANCE_POSSIBLE", "ACCESS_SERVICE");
-    check(
-        &protected.replace("source standard", "source modern"),
-        "REJECTION_RISK",
-        "ACCESS_CUSTOMIZATION",
-    );
+    let modern = protected.replace("source standard", "source modern");
+    check(&modern, "REJECTION_RISK", "STRICT_FAILURE");
+    for base in [BASE.to_owned(), BASE.replace("asm", "apm")] {
+        let forecast = predict(&base, &modern).unwrap();
+        assert_eq!(forecast["strict"], "FAIL");
+        assert!(forecast["findings"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|f| f == "ACCESS_CUSTOMIZATION"));
+    }
     for invalid in [
         protected.replace("context clientside", "context serverside"),
         protected.replace("two.example.invalid", "one.example.invalid"),

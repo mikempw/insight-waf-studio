@@ -28,7 +28,7 @@ test('replay 364 rejected observations and 12 warnings, checking both VEs for ev
  try{await refresh(db,null,(id,text)=>fixtures.set(id.split('/').at(-1),text))}finally{db.close()}
  const ctx={TextEncoder,TextDecoder,atob,postMessage:r=>ctx.tx=r};
  runInNewContext(readFileSync('public/offline-worker.js','utf8'),ctx);
- let promoted=0,dependencies=0,syntax=0;
+ let promoted=0,dependencies=0,syntax=0,inputsRejected=0;
  const diagnosticChanges=[];
  const tally={REJECTED:0,WARNING:0,TEMPLATE:0,discarded:0,ldap:0,PASS:0,REVIEW:0};
  const distinct=new Set();
@@ -55,6 +55,8 @@ test('replay 364 rejected observations and 12 warnings, checking both VEs for ev
    const model=await forecast(query,tx);
    assert.deepEqual(model.review,review);
    assert.equal(model.strict,current.strict);
+   assert.equal(current.strict,ref.native.endsWith('_REJECTED')?'FAIL':'REVIEW');
+   assert.equal(model.rollbackVerified,false);
    if(current.strict==='FAIL'){
     // Locate the archived declaration by the exact ordered input digests.
     // A repeated code such as 01070734 alone cannot identify the rule.
@@ -65,11 +67,24 @@ test('replay 364 rejected observations and 12 warnings, checking both VEs for ev
     assert.equal(receipt.inputs,hash(JSON.stringify(inputs)));
     assert.equal(plan.inputs,receipt.inputs);
     assert.deepEqual(receipt.profiles.map(row=>row.modules),data.profiles);
-    assert.ok(ref.exact&&current.exact&&!current.rollback);
+    assert.equal(current.rollback,false);
+    assert.equal(current.exact,!ref.template);
+    assert.equal(ref.exact,!ref.template);
+    if(ref.template){
+     assert.deepEqual([part,index,ref.native,...ref.codes],[5,88,'MCPD_REJECTED','01071381']);
+     assert.ok(tx.findings.some(f=>f.code==='LDAP_POOL_SELECTION'&&f.level==='FAIL'));
+     assert.equal(model.match,false);
+     assert.equal(model.source,'TEMPLATE');
+     assert.equal(model.reason,'TEMPLATE_ONLY');
+    }
     for(const [p,reports] of receipt.reports.entries()){
      const profile={...query,modules:data.profiles[p],baselineSha256:data.baselines[p]};
      const archive=fullLookup(profile),latest=matrixLookup(profile);
-     assert.ok(archive.exact&&latest.exact&&!latest.rollback);
+     assert.equal(archive.template,ref.template);
+     assert.equal(latest.template,ref.template);
+     assert.equal(archive.exact,!ref.template);
+     assert.equal(latest.exact,!ref.template);
+     assert.equal(latest.rollback,false);
      assert.equal(archive.native,ref.native);
      assert.deepEqual(archive.codes,ref.codes);
      assert.deepEqual(reports[index],[1,archive.native,...latest.latestCheck.codes]);
@@ -84,14 +99,29 @@ test('replay 364 rejected observations and 12 warnings, checking both VEs for ev
     const limit=limits.find(x=>x.digest===proposalSha256);
     const dependency=plan.rows.every(row=>row.strict[index]==='R');
     if(dependency){
+     const failed=code=>tx.findings.some(f=>f.level==='FAIL'&&f.code===code);
      if(ref.native==='SYNTAX_REJECTED'){
-      assert.equal(part,5);
-      assert.ok([133,137].includes(index));
+      const expected={
+       '2/154':'POOL_BALANCE_MODE','3/22':'SOURCE_PREFIX','3/116':'SOURCE_PREFIX',
+       '3/131':'ADMIN_STATE_SYNTAX','3/136':'ADMIN_STATE_SYNTAX',
+       '4/30':'SSL_RENEGOTIATION','4/38':'SSL_RENEGOTIATION','4/148':'SELF_ADDRESS',
+       '5/85':'WEBTOP_PROPERTY','5/132':'ANALYTICS_TCP_ADDRESS','5/133':'AFM_LIST_FORMAT',
+       '5/137':'AFM_LIST_FORMAT','5/148':'URL_SCHEDULE_OBJECT'
+      }[part+'/'+index];
+      assert.ok(expected&&failed(expected));
       assert.deepEqual(ref.codes,[]);
-      assert.ok(tx.findings.some(f=>f.level==='FAIL'&&f.code==='AFM_LIST_FORMAT'));
       syntax++;
+     }else if(ref.native==='INPUT_REJECTED'){
+      assert.equal(part,5);
+      assert.ok([146,147].includes(index));
+      assert.ok(failed(index===146?'LINK_DATACENTER':'LINK_ROUTER_ADDRESSES'));
+      assert.deepEqual(ref.codes,[]);
+      inputsRejected++;
      }else assert.equal(ref.native,'MCPD_REJECTED');
-     assert.deepEqual(current.warnings,ref.warnings);
+     // A typed replacement must retain the exact prior finding. Duplicated
+     // edges in the worker are collapsed in both published indexes.
+     assert.deepEqual(current.warnings,[...new Set(tx.findings.map(f=>f.code))]);
+     assert.deepEqual(ref.warnings,[...new Set(tx.findings.map(f=>f.prior_code??f.code))]);
      assert.ok(tx.findings.some(f=>f.level==='FAIL'&&f.scope?.startsWith('Modeled empty lab inventory only.')));
      dependencies++;
     }else if(limit){
@@ -160,7 +190,8 @@ test('replay 364 rejected observations and 12 warnings, checking both VEs for ev
  assert.deepEqual(tally,{REJECTED:362,WARNING:12,TEMPLATE:2,discarded:6,ldap:4,PASS:269,REVIEW:97});
  assert.equal(distinct.size,104);
  assert.equal(promoted,24);
- assert.equal(dependencies,292);
- assert.equal(syntax,4);
+ assert.equal(dependencies,340);
+ assert.equal(syntax,26);
+ assert.equal(inputsRejected,4);
  assert.deepEqual(diagnosticChanges.sort(),[[1,73,1],[4,152,0]]);
 });

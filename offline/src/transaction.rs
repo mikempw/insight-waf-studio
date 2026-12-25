@@ -944,6 +944,7 @@ impl<'a> Batch<'a> {
                 source: self.source,
                 fields: old.map(|o| o.fields.clone()).unwrap_or_default(),
                 repeated: false,
+                duplicate_scalar: None,
                 return_only_rule: false,
                 rule_stanza: None,
                 afm_created: false,

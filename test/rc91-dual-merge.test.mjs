@@ -52,7 +52,9 @@ test('compare file forecasts directly to the two VE captures and check every pai
    const alt=tx?decisions.repairs[id].alternative:family+'-'+sourceRepair[kind.join('-')];
    assert.ok(rows.has(alt),id);
    assert.equal(rows.get(alt)[1],'ACCEPTED',id);
-   assert.notEqual(current.rows[p].strict[index],'P');
+   assert.equal(current.rows[p].strict[index],'F',id);
+   if(id.endsWith('-wide'))assert.deepEqual(report[index],[1,'SYNTAX_REJECTED']);
+   if(id.endsWith('-source-other'))assert.deepEqual(report[index],[1,'MCPD_REJECTED','0107028c']);
   }
  }
 });

@@ -38,11 +38,26 @@ fn require_an_unconditional_asm_action_on_new_attached_first_match_policy() {
 fn partial_or_unmeasured_rules_do_not_claim_the_specific_rejection() {
     for (text, version) in [
         (SERVICE.to_string(), "17.5.1.5"),
-        (SERVICE.split("ltm virtual").next().unwrap().to_string(), "17.5.1.6"),
-        (SERVICE.replace("first-match", "best-match"), "17.5.1.6"),
         (SERVICE.replace("http-uri", "unrecognized"), "17.5.1.6"),
         (SERVICE.replace("ordinal 0", "ordinal unknown"), "17.5.1.6"),
     ] {
         assert!(!failure(&verify(&text, version), "WAF_MISSING_FALLBACK"));
+    }
+}
+
+#[test]
+fn a_detached_or_best_match_policy_still_requires_a_waf_fallback_in_the_modeled_lab() {
+    for text in [
+        SERVICE.split("ltm virtual").next().unwrap().to_string(),
+        SERVICE.replace("first-match", "best-match"),
+    ] {
+        let tx = verify(&text, "17.5.1.6");
+        assert!(failure(&tx, "WAF_MISSING_FALLBACK"));
+        assert_eq!(tx["rollback_gate"]["verified"], false);
+        assert_eq!(tx["native_verified"], false);
+        let partial = format!("{BASE}ltm node /Common/existing {{ address 192.0.2.12 }}\n");
+        let held = verify_config("merge", &partial, &text, "", "17.5.1.6", 0, None, true);
+        assert!(!failure(&held, "WAF_MISSING_FALLBACK"));
+        assert_ne!(held["status"], "PASS");
     }
 }

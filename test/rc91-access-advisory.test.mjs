@@ -28,9 +28,9 @@ for(const [part,hash,unknown,disagreements,counts] of trials){
   for(const [p,row] of model.rows.entries()){
    assert.equal(row.strict.length,cases.length);
    for(const [i,{id}] of cases.entries()){
-    const missing=part==='access'&&/-(missing-policy|missing-access|missing-pool|missing-rule|missing-guard|wrong-log|no-http)$/.test(id);
-    if(missing)assert.equal(record.reports[p][i][1],'MCPD_REJECTED');
-    assert.equal(row.strict[i],missing?'F':'R',id);
+    const decision=record.reports[p][i][1];
+    assert.ok(['ACCEPTED','MCPD_REJECTED'].includes(decision));
+    assert.equal(row.strict[i],decision==='MCPD_REJECTED'?'F':'R',id);
    }
   }
  });
@@ -43,16 +43,21 @@ test('one setting repairs the declared logout group while preserving the fallbac
   const original=find(group+'-standard'),fixed=find(group+'-fix-classic');
   assert.equal(original.replace('source modern','source standard'),fixed);
   for(const modules of profiles){
-   const classify=async change=>{
+   const classify=async (change,refusal=false)=>{
     const r=await predict({base:modeledBaseline(modules),change,target:'17.5.1.6'});
-    assert.equal(r.strict,'REVIEW');
+    assert.equal(r.strict,refusal?'FAIL':'REVIEW');
     assert.equal(r.deploymentEnabled,false);
     assert.equal(r.nativeVerified,false);
     assert.equal(r.eligible,false);
+    if(refusal){
+     assert.ok(r.findings.includes('ACCESS_CUSTOMIZATION'));
+     assert.ok(r.findings.includes('ROLLBACK_REQUIRED'));
+     assert.equal(r.result.prediction,'REJECTION_RISK');
+    }
     return r.result;
    };
-   assert.equal((await classify(original)).code,'ACCESS_CUSTOMIZATION');
-   assert.equal((await classify(find(group+'-no-log'))).code,'ACCESS_CUSTOMIZATION');
+   assert.equal((await classify(original,true)).code,'STRICT_FAILURE');
+   assert.equal((await classify(find(group+'-no-log'),true)).code,'STRICT_FAILURE');
    assert.equal((await classify(find(group+'-wrong-ui'))).code,'ACCESS_UI_UNRESOLVED');
    for(const key of ['fix-classic','fix-full','fix-default']){
     const r=await classify(find(group+'-'+key));

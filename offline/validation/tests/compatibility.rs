@@ -5,7 +5,7 @@ const BASE: &str = "sys global-settings { hostname test.invalid }\nsys provision
 const POOL: &str = "ltm lsn-pool /Common/new_pool { mode napt members { 198.51.100.16/28 } translation-port-range 9000-8000 client-connection-limit 50 }";
 
 #[test]
-fn one_property_risks_are_advisory_on_both_profiles() {
+fn one_property_risks_preserve_only_the_event_advisory_on_both_profiles() {
     for (change,code) in [
         ("ltm profile analytics /Common/stats { defaults-from /Common/customer_parent }", "ANALYTICS_PARENT"),
         ("ltm lsn-pool /Common/nat { mode napt members { 192.0.2.0/28 } translation-port-range 4800-65536 client-connection-limit 100 }", "CGNAT_PORT_LIMIT"),
@@ -18,9 +18,15 @@ fn one_property_risks_are_advisory_on_both_profiles() {
     ] {
         for module in ["asm","apm"] {
             let tx = predict(&BASE.replace("asm",module),change).unwrap();
-            assert_eq!(tx["strict"], "REVIEW", "{change}");
             assert_eq!(tx["result"]["prediction"], "REJECTION_RISK", "{change}");
-            assert_eq!(tx["result"]["code"], code, "{change}");
+            if code == "IRULE_EVENT" {
+                assert_eq!(tx["strict"], "REVIEW", "{change}");
+                assert_eq!(tx["result"]["code"], code, "{change}");
+            } else {
+                assert_eq!(tx["strict"], "FAIL", "{change}");
+                assert_eq!(tx["result"]["code"], "STRICT_FAILURE");
+                assert!(tx["findings"].as_array().unwrap().iter().any(|entry| entry == code), "{tx}");
+            }
             assert!(tx["result"]["action"].as_str().unwrap().len() > 20);
             for flag in ["nativeVerified","deploymentEnabled","eligible"] {
                 assert_eq!(tx[flag], false);
@@ -109,7 +115,11 @@ fn compatibility_checks_precede_otherwise_positive_predictions() {
         let tx = predict(BASE, change).unwrap();
         assert_eq!(tx["strict"], "FAIL", "{tx}");
         assert_eq!(tx["result"]["prediction"], "REJECTION_RISK");
-        assert!(tx["findings"].as_array().unwrap().iter().any(|item| item == code));
+        assert!(tx["findings"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|item| item == code));
         assert_eq!(tx["deploymentEnabled"], false);
     }
 }

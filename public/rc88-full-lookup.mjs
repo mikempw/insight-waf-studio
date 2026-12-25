@@ -32,7 +32,12 @@ function lookupRecorded(query,current){
   const list=prior==='REVIEW'&&native==='SYNTAX_REJECTED'&&!codes.length&&
    Array.isArray(active[1])&&active[1].includes('AFM_LIST_FORMAT')&&active[1].includes('ROLLBACK_REQUIRED')&&
    JSON.stringify(active[1])===JSON.stringify(findings);
-  if(!['REVIEW','FAIL'].includes(prior)||active[0]!=='FAIL'||(!limit&&!list&&native!=='MCPD_REJECTED'))return null;
+  const diagnostic=prior==='REVIEW'&&!template&&!codes.length&&Array.isArray(active[1])&&
+   active[1].includes('ROLLBACK_REQUIRED')&&(
+    native==='INPUT_REJECTED'&&active[1].some(c=>['LINK_DATACENTER','LINK_ROUTER_ADDRESSES'].includes(c))||
+    native==='SYNTAX_REJECTED'&&active[1].some(c=>['POOL_BALANCE_MODE','SOURCE_PREFIX','ADMIN_STATE_SYNTAX',
+     'SSL_RENEGOTIATION','SELF_ADDRESS','WEBTOP_PROPERTY','ANALYTICS_TCP_ADDRESS','URL_SCHEDULE_OBJECT'].includes(c)));
+  if(!['REVIEW','FAIL'].includes(prior)||active[0]!=='FAIL'||(!limit&&!list&&!diagnostic&&native!=='MCPD_REJECTED'))return null;
  }
  const [strict,warnings]=active||[prior,findings];
  const decision=template?'TEMPLATE':native==='ACCEPTED'?'ACCEPTED':native.endsWith('_REJECTED')?'REJECTED':

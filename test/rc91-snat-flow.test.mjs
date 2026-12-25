@@ -323,6 +323,13 @@ async function compareRecorded(part,cases){
    assert.equal(status,'Proposed path unavailable',id);
    assert.match(result,/lab VE rejected this exact proposal/);
    assert.deepEqual(cards,[]);
+   if(key==='named-shared'||key==='named-domain'){
+    const [finding,code]=key==='named-shared'?['SNAT_TRANSLATION_DUPLICATE','0107176c']:['UNKNOWN_RD','01070973'];
+    assert.deepEqual(row,[1,'MCPD_REJECTED',code],id);
+    const tx=await inspect(fixture,null);
+    assert.deepEqual([tx.forward_status,tx.status,tx.rollback_gate.verified],['FAIL','FAIL',false],id);
+    assert.ok(tx.findings.some(f=>f.code===finding&&f.level==='FAIL'&&f.message.includes('('+code+')')),id);
+   }
    counts.blocked++;
    continue;
   }

@@ -91,6 +91,26 @@ fn profile_variants_cannot_mask_other_reviews() {
     }
 }
 
+fn blocked(change: &str, code: &str) {
+    for profile in ["asm", "apm"] {
+        let p = predict(&LAB.replace("asm", profile), change).unwrap();
+        assert_eq!(p["strict"], "FAIL", "{p}");
+        assert_eq!(p["result"]["prediction"], "REJECTION_RISK");
+        assert_eq!(p["result"]["code"], "STRICT_FAILURE");
+        assert!(
+            p["findings"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|entry| entry == code),
+            "{p}"
+        );
+        for key in ["nativeVerified", "deploymentEnabled", "eligible"] {
+            assert_eq!(p[key], false);
+        }
+    }
+}
+
 #[test]
 fn masked_client_group_and_expiration_require_separate_checks() {
     for http in [true, false] {
@@ -121,12 +141,10 @@ fn masked_client_group_and_expiration_require_separate_checks() {
         }
         for options in [
             "mask 255.255.252.0 timeout 75 timeout 60",
+            "mask 255.255.252.0 timeout 75 timeout 75",
             "mask 255.255.252.0 timeout 75 mask 255.255.255.0",
         ] {
-            assert_eq!(
-                checked(&service(http, options), "REJECTION_RISK")["code"],
-                "PERSIST_REPEAT"
-            );
+            blocked(&service(http, options), "PERSIST_REPEAT");
         }
     }
 }
@@ -140,6 +158,10 @@ fn mask_syntax_and_cookie_fallback_are_scoped_to_bound_profiles() {
             "/Common/cookie { default yes } } fallback-persistence /Common/demo_client",
         );
         for variant in [&text, &cookie] {
+            if mask != "group" {
+                blocked(variant, "PERSIST_MASK");
+                continue;
+            }
             let advice = checked(variant, "REJECTION_RISK");
             assert_eq!(advice["code"], "PERSIST_MASK");
             assert_eq!(
@@ -157,7 +179,6 @@ fn an_unmeasured_combination_keeps_its_review() {
         "mask 0.0.0.0 timeout indefinite",
         "mask 255.255.252.0 timeout 0075",
         "mask ffff:0:ffff:: timeout 75",
-        "mask 255.255.252.0 timeout 75 timeout 75",
     ] {
         let text = service(true, options);
         let p = predict(LAB, &text).unwrap();

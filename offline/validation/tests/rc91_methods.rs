@@ -27,12 +27,26 @@ fn guard(ending: &str) -> String {
     guarded.replace(FALLBACK,&format!(" other {{ ordinal 1 actions {{ 0 {{ {ending} }} 1 {{ forward select pool /Common/default_pool }} }} }}{FALLBACK}"))
 }
 
-fn check(app: &str, expected: &str) {
+fn check(app: &str, failure: Option<&str>) {
     for profile in ["asm", "apm"] {
         let base = LAB.replace("provision asm", &format!("provision {profile}"));
         let p = predict(&base, app).unwrap();
-        assert_eq!(p["strict"], "REVIEW", "{p}\n{app}");
-        assert_eq!(p["result"]["prediction"], expected, "{p}\n{app}");
+        if let Some(code) = failure {
+            assert_eq!(p["strict"], "FAIL", "{p}\n{app}");
+            assert_eq!(p["result"]["prediction"], "REJECTION_RISK");
+            assert_eq!(p["result"]["code"], "STRICT_FAILURE");
+            assert!(
+                p["findings"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .any(|entry| entry == code),
+                "{p}\n{app}"
+            );
+        } else {
+            assert_eq!(p["strict"], "REVIEW", "{p}\n{app}");
+            assert_eq!(p["result"]["prediction"], "ACCEPTANCE_POSSIBLE");
+        }
         for flag in ["nativeVerified", "eligible", "deploymentEnabled"] {
             assert_eq!(p[flag], false)
         }
@@ -103,25 +117,34 @@ fn method_conditions_preserve_strict_holds_and_require_a_complete_service() {
             "http-method all equals values { CUSTOM }",
             "http-method all equals values { POST } } 1 { http-host host equals values { api.example.invalid } } 2 { http-uri path starts-with values { /audit }",
         ]{
-           check(&service.replace(TEST,predicate),"ACCEPTANCE_POSSIBLE");
+           check(&service.replace(TEST,predicate), None);
         }
-        for predicate in [
-            "http-method proxy-request all equals values { POST }",
-            "http-method response all equals values { POST }",
-            "http-method all invalid values { POST }",
-            "http-method path equals values { POST }",
-            "http-method all equals values { }",
-            "http-method all equals",
+        for (predicate, finding) in [
+            (
+                "http-method proxy-request all equals values { POST }",
+                "POLICY_METHOD_PROXY",
+            ),
+            (
+                "http-method response all equals values { POST }",
+                "POLICY_METHOD_EVENT",
+            ),
+            ("http-method all invalid values { POST }", "POLICY_OPERATOR"),
+            ("http-method path equals values { POST }", "POLICY_SELECTOR"),
+            ("http-method all equals values { }", "POLICY_VALUES"),
+            ("http-method all equals", "POLICY_VALUES_REQUIRED"),
         ] {
-            check(&service.replace(TEST, predicate), "REJECTION_RISK");
+            check(&service.replace(TEST, predicate), Some(finding));
         }
-        check(&service.replace("/Common/http { } ", ""), "REJECTION_RISK");
+        check(
+            &service.replace("/Common/http { } ", ""),
+            Some("POLICY_HTTP_PROFILE"),
+        );
         check(
             &service.replace(
                 "select pool /Common/report_pool",
                 "select pool /Common/absent",
             ),
-            "REJECTION_RISK",
+            Some("UNRESOLVED"),
         );
     }
 }
@@ -130,7 +153,7 @@ fn method_conditions_preserve_strict_holds_and_require_a_complete_service() {
 fn explicit_waf_fallbacks_are_distinct_from_verified_protection() {
     for (choice, hint) in [(ATTACH, "Both branches"), ("asm disable", "disables WAF")] {
         let app = guard(choice);
-        check(&app, "ACCEPTANCE_POSSIBLE");
+        check(&app, None);
         let forecast = predict(LAB, &app).unwrap();
         assert!(forecast["result"]["action"]
             .as_str()
@@ -140,16 +163,16 @@ fn explicit_waf_fallbacks_are_distinct_from_verified_protection() {
             "/Common/websecurity { }",
             "/Common/websecurity { } /Common/clientssl { context clientside }",
         );
-        check(&tls, "ACCEPTANCE_POSSIBLE");
+        check(&tls, None);
         check(
             &tls.replace("all equals", "response all equals"),
-            "REJECTION_RISK",
+            Some("POLICY_METHOD_EVENT"),
         );
     }
     let first = guard(ATTACH)
         .replace("route { ordinal 0", "route { ordinal 1")
         .replace("other { ordinal 1", "other { ordinal 0");
-    check(&first, "ACCEPTANCE_POSSIBLE");
+    check(&first, None);
     let report = predict(LAB, &first).unwrap();
     assert!(report["result"]["action"]
         .as_str()
@@ -162,11 +185,9 @@ fn an_unconditional_rule_needs_an_explicit_asm_action() {
     let conditional = guard("");
     let forward=conditional.replace(FALLBACK,&format!(" other {{ ordinal 1 actions {{ 0 {{ forward select pool /Common/default_pool }} }} }}{FALLBACK}"));
     for (case, code) in [
-        (conditional, "METHOD_WAF_FALLBACK"),
-        (forward, "METHOD_WAF_ACTION"),
+        (conditional, "WAF_MISSING_FALLBACK"),
+        (forward, "WAF_FALLBACK_ACTION"),
     ] {
-        check(&case, "REJECTION_RISK");
-        let report = predict(LAB, &case).unwrap();
-        assert_eq!(report["result"]["code"], code);
+        check(&case, Some(code));
     }
 }

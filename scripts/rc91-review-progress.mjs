@@ -42,10 +42,24 @@ export async function reviewAudit(native=false){
   }
  }
  const before=tally(unique,'before'),after=tally(unique,'after');
+ const definitive={blocked:0,passed:0};
+ for(const {outcome,after:statuses} of unique.values()){
+  if(outcome==='R'){
+   assert.deepEqual(statuses,['F','F']);
+   definitive.blocked++;
+  }else if(outcome==='W'){
+   assert.deepEqual(statuses,['R','R']);
+  }else{
+   assert.equal(outcome,'A');
+   assert.ok(statuses.every(s=>s==='P'||s==='R'));
+   if(statuses.every(s=>s==='P'))definitive.passed++;
+  }
+ }
+ assert.equal(definitive.blocked+definitive.passed+after.total,unique.size);
  assert.equal(observations,17882);
  assert.equal(unique.size,8880);
  assert.deepEqual(before,{accepted:2490,refused:2474,warnings:26,total:4990});
- return {revision:start.revision,groups:current.results.length,observations,unique:unique.size,before,after,
+ return {revision:start.revision,groups:current.results.length,observations,unique:unique.size,before,after,definitive,
   resolved:before.total-after.total,resolvedObservations,byPart,resultDigest:hash(JSON.stringify(current.results)),changeDigest:hash(JSON.stringify(changes)),
   freshDeviceChecks:0,liveRecoveryVerified:false,deploymentEnabled:false};
 }
