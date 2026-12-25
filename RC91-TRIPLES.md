@@ -8,14 +8,17 @@ On 24 December 2026 Studio checked every unordered selection of three of its 18 
 | Control rejected by MCPD | 739 | 739 |
 | Control rejected by syntax validation | 77 | 77 |
 | Missing or mismatched decisions | 0 | 0 |
-| Accepted with strict model pass | 10 | 10 |
-| Accepted with strict model review | 806 | 806 |
+| Accepted with strict model pass | 120 | 56 |
+| Strict passes still blocked by risk checks | 36 | 21 |
+| Accepted with strict model review | 696 | 760 |
 
 ## What the results establish
 
 A match predicts the forward outcome for these files. In 70 missing-pool controls MCPD returned 01020036 on one VE and 01020056 on the other. The same choice of error code was not required. The UI retains both codes. Both VEs accepted the reference including a pool and its listener. The test does not establish that the backend is healthy.
 
-The rollback audit compared 5,598 native Rust and WebAssembly reports for all 1,612 accepted reviews across the two modeled profiles. In 1,340 cases deletion restored the modeled object list and an incomplete inverse failed. These cases remain under strict review. Of those, 32 had a separate passing example with different modeled provisioning. The other 272 accepted reviews involve SSLO provisioning. Deleting other objects would leave that change in place. The VEs were never reprovisioned. A strict model pass still requires a risk check. No test supplied committed appliance rollback or deployment approval.
+Each profile originally had 10 strict passes and 806 accepted reviews. The revised model verifies 110 additional inverses on ASM + LTM and 46 on APM + LTM. For each new pass the test checks the exact proposal and inverse hashes, modeled profile and both original VE acceptance records. The receipts cover forward validation only. The rollback runs inside Studio. Of the 176 strict passes, risk checks still block 57.
+
+The current rollback audit compared 5,051 native Rust and WebAssembly reports for all 1,456 remaining accepted reviews. In 1,184 cases deletion restored the modeled object list and an incomplete inverse failed. These cases remain under strict review. Of those, 32 had a separate passing example with different modeled provisioning. The other 272 accepted reviews involve SSLO provisioning. Deleting other objects would leave that change in place. The VEs were never reprovisioned. No test supplied committed appliance rollback or deployment approval.
 
 ## Scope of a family
 
@@ -59,6 +62,8 @@ The original [paired observations](test/rc91-ve-matrix-triples.json) and six fol
 
 Across the expanded RC.91 matrix, correction, setting and three-family suites there are 7,756 paired-profile observations including repeats. The lookup has 3,859 distinct declaration or template keys per profile. Three of the new negative files already existed as pair controls. The earlier credential templates remain ineligible for exact verification. The synthetic all-fault sweep has separate scope and no independent appliance credit.
 
+The synthetic sweep compared 4,694 native Rust and WebAssembly predictions. Each profile included 816 references and 1,531 fault variants. Strict validation failed 1,515 fault variants and the parser blocked the remaining 16 for duplicate virtual server declarations. The sweep checks the historical digest separately by projecting newly modeled passes back to the earlier advisory. The current digest uses the actual worker output.
+
 ## Reproduce offline
 
 Use the repository Node.js 24 and Rust toolchains with the Linux binaries described in [Studio Offline](STUDIO-OFFLINE.md). These commands use recorded results only.
@@ -66,6 +71,7 @@ Use the repository Node.js 24 and Rust toolchains with the Linux binaries descri
 ~~~sh
 bash offline/validation/build.sh
 node scripts/rc91-triple-audit.mjs --native
+node scripts/rc91-triple-sweep.mjs --native
 node scripts/rc91-extended-index.mjs --native
 node --test test/rc91-triple*.test.mjs
 node --input-type=module -e "import {coverageParts} from './test/rc91-triple-coverage.mjs'; import {rehearsalAudit} from './scripts/rc91-rehearsal-audit.mjs'; console.log(await rehearsalAudit(true,['triples',...coverageParts]))"

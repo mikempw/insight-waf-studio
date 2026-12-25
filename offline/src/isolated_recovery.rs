@@ -35,7 +35,7 @@ pub(crate) fn supported(o: &Obj, state: &Db, release: Option<[u32; 4]>) -> bool 
         || release != Some([17, 5, 1, 6])
         || o.source != "candidate"
         || o.repeated
-        || state.len() != 4
+        || !detached(o, state)
     {
         return false;
     }
@@ -63,21 +63,52 @@ pub(crate) fn supported(o: &Obj, state: &Db, release: Option<[u32; 4]>) -> bool 
         "sys application service" => common && k.word == "template" && v.word == "none",
         _ => false,
     };
-    // Only an isolated lab baseline with explicit matching provisioning.
-    let lab = state.get("sys global-settings").is_some_and(|s| {
-        s.source == "baseline" && s.fields.get("<body>").is_some_and(|b| {
-            matches!(b.args.as_slice(), [key, value] if key.word == "hostname" && value.word.ends_with(".invalid"))
-        })
-    });
     fresh
-        && lab
-        && ["sys provision asm", "sys provision ltm"]
-            .iter()
-            .all(|key| {
-                state.get(*key).is_some_and(|s| {
-                    s.source == "baseline" && s.fields.get("<body>").is_some_and(|b| {
-                matches!(b.args.as_slice(), [k, v] if k.word == "level" && v.word == "nominal")
-            })
-                })
-            })
+}
+
+// In an empty modeled lab, compose up to three independent declarations or
+// services. Never infer isolation from a partial export. Names must remain
+// disjoint, and every neighbor is subject to its own validation and inverse.
+pub(super) fn detached(object: &Obj, state: &Db) -> bool {
+    if !(4..=7).contains(&state.len()) || !crate::dns::modeled_lab(state) {
+        return false;
+    }
+    let short = object.name.strip_prefix("/Common/").unwrap_or(&object.name);
+    if !partition(short) {
+        return false;
+    }
+    let mut kinds = std::collections::BTreeSet::new();
+    for other in state.values().filter(|o| o.source == "candidate") {
+        if !kinds.insert(other.kind.as_str()) {
+            return false;
+        }
+        if std::ptr::eq(other, object) {
+            continue;
+        }
+        let name = other.name.strip_prefix("/Common/").unwrap_or(&other.name);
+        if !partition(name) || name.eq_ignore_ascii_case(short)
+            || other.fields.values().any(|f| crate::extra_recovery::references(&f.args, &object.name))
+        {
+            return false;
+        }
+        // No partition residents, template expansion, failover relationships,
+        // security attachments or inherited settings from a new object.
+        let safe = match other.kind.as_str() {
+            "ltm pool" | "asm policy" => other.fields.is_empty(),
+            "ltm virtual" => other.fields.len() == 2
+                && other.fields.contains_key("destination")
+                && other.fields.get("pool").and_then(crate::Field::val)
+                    .is_some_and(|pool| pool.starts_with("/Common/")),
+            "ltm rule" => other.return_only_rule,
+            "ltm profile client-ssl" => other.fields.len() == 1
+                && other.fields.get("defaults-from").and_then(crate::Field::val) == Some("/Common/clientssl"),
+            "net vlan" => other.fields.len() == 1 && other.fields.contains_key("tag"),
+            "security dos profile" | "sys url-db url-category" => true,
+            k => kind(k),
+        };
+        if !safe || (other.kind != "auth partition" && !other.name.starts_with("/Common/")) {
+            return false;
+        }
+    }
+    true
 }

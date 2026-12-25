@@ -5,7 +5,7 @@ import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 import {runInNewContext} from 'node:vm';
 import {report} from '../scripts/rc88-full-report.mjs';
-import {start,readReceipt,refusalCodes} from '../scripts/rc91-review-baseline.mjs';
+import {start,readReceipt,refusalCodes,checkAccepted,inverseProof} from '../scripts/rc91-review-baseline.mjs';
 import {selectCases} from './ve-corpus.mjs';
 import {workerBytes} from './rc88-cross-trial.mjs';
 import {fullLookup} from '../public/rc88-full-lookup.mjs';
@@ -158,7 +158,13 @@ test('replay every live declaration in the browser and verify the matching appli
     ['FAIL','BLOCK',false]);
    (refusal?further:closures).get(modules).push([index,sha256,scoped.map(f=>f.code),native,codes]);
   }
-  const expected=limit||corrected||dependency||resolved||[524,566].includes(index)?'FAIL':strict;
+  const profile=start.profiles.indexOf(modules),group=Math.floor(index/194),slot=index%194;
+  const verified=inverseProof(group,slot)?.[2]&(1<<profile);
+  if(verified){
+   assert.deepEqual([native,strict,template],['ACCEPTED','REVIEW',false]);
+   checkAccepted(group,slot,profile,ctx.result);
+  }
+  const expected=limit||corrected||dependency||resolved||[524,566].includes(index)?'FAIL':verified?'PASS':strict;
   assert.equal(ctx.result.status,expected);
   const result=await recordedMerge(base,change,modules,stored.version,ctx.result);
   if(index===284&&modules==='apm,ltm'){
@@ -169,7 +175,7 @@ test('replay every live declaration in the browser and verify the matching appli
   assert.equal(result.match,ref.exact);
   assert.equal(result.comparison.strict,expected);
   assert.equal(result.comparison.deploymentEnabled,false);
-  if(template||native!=='ACCEPTED'||strict!=='PASS')assert.equal(result.blocked,true);
+  if(template||native!=='ACCEPTED'||expected!=='PASS')assert.equal(result.blocked,true);
   if(native.endsWith('_REJECTED')){
    assert.equal(ctx.result.status,'FAIL',String(index));
    assert.equal(ctx.result.rollback_gate.verified,false);

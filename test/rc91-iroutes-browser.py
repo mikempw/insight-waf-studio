@@ -108,14 +108,29 @@ def exercise(browser, origin, width):
         pending()
         assert preview.text_content() == texts[name]
 
+    def modeled_inverse(name):
+        family, key = name.split('-', 1)
+        return (key in ('standard','https','explicit-http','same-pool') or
+                family=='client' and key in ('no-http','tls-no-http') or
+                family in ('client','request') and key=='no-default')
+
     def shown(name):
         expect(at('#vReview')).to_be_visible()
         expect(review).to_be_visible()
         expect(editor).to_have_value(texts[name])
-        expect(at('#vBack')).to_have_text('Blocked')
+        modeled = modeled_inverse(name)
+        expect(at('#vBack')).to_have_text('Verified' if modeled else 'Blocked')
         expect(at('#vSend')).to_be_disabled()
-        expect(at('#vSaveUndo')).to_be_disabled()
-        expect(at('#vDownloadConf')).to_be_disabled()
+        if modeled:
+            expect(at('#vSaveUndo')).to_be_enabled()
+            expect(at('#vDownloadConf')).to_be_enabled()
+            expect(at('#vTx')).to_have_text('PASS')
+            expect(at('#vReverse')).to_contain_text('modeled configuration')
+            script = at('#vScript').text_content().splitlines()
+            assert len(script)==6 and script[:2]==['delete ltm virtual /Common/ir91_vip','delete ltm rule /Common/ir91_choose']
+        else:
+            expect(at('#vSaveUndo')).to_be_disabled()
+            expect(at('#vDownloadConf')).to_be_disabled()
         assert diagram.text_content() == review.locator('section').text_content()
         assert review.evaluate('el=>el.scrollWidth<=el.clientWidth+1')
 
@@ -160,7 +175,7 @@ def exercise(browser, origin, width):
             expect(rule).to_contain_text('Candidate pool · /Common/ir91_'+pool)
             expect(rule).to_contain_text('Studio did not compile or execute Tcl')
             expect(after).to_contain_text('ir91_'+pool+'_node:8080')
-        expect(at('#vBack')).to_have_text('Blocked')
+        expect(at('#vBack')).to_have_text('Verified' if modeled_inverse(choice.input_value()) else 'Blocked')
         expect(at('#vSend')).to_be_disabled()
         assert at('#vFlow').evaluate('el=>el.scrollWidth<=el.clientWidth+1'),width
 
@@ -213,12 +228,14 @@ def exercise(browser, origin, width):
     assert record['inputs'] == hashlib.sha256(json.dumps(hashes,separators=(',', ':')).encode()).hexdigest()
     accepted = 0
     corrections = 0
+    modeled = 0
     for row, obs in zip(rows,record['reports'][p],strict=True):
         name, key, scope = row['id'],row['key'],row['group']
         verify(name)
         expect(review.locator('.siteWarning')).to_have_count(0 if key=='standard' else 1)
         if obs[1]=='ACCEPTED':
             accepted+=1
+            modeled+=int(modeled_inverse(name))
             expect(items).to_contain_text('Accepted by the lab VE')
             if key in ('standard','https'):
                 open_trace()
@@ -291,7 +308,7 @@ def exercise(browser, origin, width):
             open_trace()
             probe('shop',scope,rejected=True)
         corrections += 1
-    assert (accepted,corrections)==(40,56) and not errors, (accepted,corrections,errors)
+    assert (accepted,corrections,modeled)==(40,56,20) and not errors, (accepted,corrections,modeled,errors)
     page.close()
     print(width,'passed 96 examples,',accepted,'accepted,',corrections,'comparisons, static iRule paths',flush=True)
 

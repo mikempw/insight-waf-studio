@@ -4,6 +4,7 @@ import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 import {spawnSync} from 'node:child_process';
 import {acceptedInventory} from '../scripts/rc91-accepted-inventory.mjs';
+import {start,inverseProof} from '../scripts/rc91-review-baseline.mjs';
 import {parts,profiles} from '../scripts/rc91-matrix.mjs';
 import {modeledBaseline} from '../public/merge-generator.mjs';
 import {matrixLookup} from '../public/rc88-full-lookup.mjs';
@@ -18,18 +19,21 @@ test('all fourteen receipts bind each review to one exact profile and proposal o
  assert.equal(summary.parts,14);
  assert.equal(summary.scanned,4202);
  assert.equal(summary.accepted,2734);
- assert.equal(summary.observations,996);
- assert.equal(summary.distinctProposals,518);
+ assert.equal(summary.observations,939);
+ assert.equal(summary.distinctProposals,496);
  assert.equal(proposals.length,summary.distinctProposals);
  assert.equal(rows.length,summary.observations);
- assert.deepEqual(summary.byProfile,{'asm,ltm':508,'apm,ltm':488});
- assert.equal(sum(summary.byPart),996);
- assert.equal(proposals.filter(p=>p.observations.length===2).length,478);
+ assert.deepEqual(summary.byProfile,{'asm,ltm':473,'apm,ltm':466});
+ assert.equal(sum(summary.byPart),939);
+ assert.equal(proposals.filter(p=>p.observations.length===2).length,443);
  const bindings=new Map(proposals.map(p=>[p.proposalSha256,p]));
  assert.equal(bindings.size,proposals.length);
+ const original=[0,0],verified=[0,0];
  let count=0;
  for(const part of parts){
   const receipt=JSON.parse(readFileSync('test/rc91-ve-matrix-'+part+'.json'));
+  const frozen=start.results.find(r=>r.part===part);
+  assert.equal(receipt.inputs,frozen.inputs);
   for(const [ordinal,fixture] of selectCases('rc88-full-asm-'+part).entries()){
    const proposal=bindings.get(fixture.sha256);
    for(const [p,modules] of profiles.entries()){
@@ -37,7 +41,16 @@ test('all fourteen receipts bind each review to one exact profile and proposal o
     const ref=matrixLookup({version:receipt.version,build:receipt.build,modules,
      baselineSha256,proposalSha256:fixture.sha256});
     const hits=proposal?.observations.filter(o=>o.modules===modules)??[];
-    const expected=receipt.reports[p][ordinal][1]==='ACCEPTED'&&ref.strict==='REVIEW';
+    const previous=receipt.reports[p][ordinal][1]==='ACCEPTED'&&frozen.rows[p].strict[ordinal]==='R';
+    if(previous)original[p]++;
+    const replayed=Boolean(inverseProof(part,ordinal)?.[2]&(1<<p));
+    if(replayed){
+     assert.ok(previous&&ref.exact&&!ref.template&&!ref.eligible);
+     assert.deepEqual([ref.native,ref.strict,ref.rollback],['ACCEPTED','PASS',true]);
+     verified[p]++;
+    }
+    const expected=previous&&!replayed;
+    assert.equal(expected,ref.native==='ACCEPTED'&&ref.strict==='REVIEW');
     assert.equal(hits.length,Number(expected));
     if(!expected)continue;
     count++;
@@ -53,22 +66,25 @@ test('all fourteen receipts bind each review to one exact profile and proposal o
   }
  }
  assert.equal(count,rows.length);
+ assert.deepEqual(original,[508,488]);
+ assert.deepEqual(verified,[35,22]);
+ assert.equal(count+sum(verified),996);
 });
 
 test('overlapping findings and provision gaps remain distinct from review and object counts',()=>{
- assert.equal(summary.singleBlocker,641);
+ assert.equal(summary.singleBlocker,584);
  assert.equal(summary.multipleBlockers,355);
- assert.equal(sum(summary.blockerSets),996);
- assert.equal(summary.findingOccurrences,2301);
- assert.equal(summary.objects,4688);
- assert.equal(summary.objectGaps,2051);
+ assert.equal(sum(summary.blockerSets),939);
+ assert.equal(summary.findingOccurrences,2225);
+ assert.equal(summary.objects,4570);
+ assert.equal(summary.objectGaps,1975);
  assert.equal(sum(summary.byGapKind),summary.objectGaps);
- assert.equal(summary.indexedOnly,880);
- assert.equal(summary.withProvisionGaps,845);
+ assert.equal(summary.indexedOnly,804);
+ assert.equal(summary.withProvisionGaps,825);
  assert.equal(summary.missingProvisionFlags.gtm,354);
  assert.equal(summary.missingProvisionFlags.swg,36);
- assert.equal(summary.byBlocker.OPAQUE.observations,607);
- assert.equal(summary.byBlocker.OPAQUE.alone,312);
+ assert.equal(summary.byBlocker.OPAQUE.observations,550);
+ assert.equal(summary.byBlocker.OPAQUE.alone,255);
  assert.equal(summary.byBlocker.DNS_SCOPE.observations,358);
  assert.equal(summary.byBlocker.ROLLBACK_REQUIRED,undefined);
  for(const [code,group] of Object.entries(summary.byBlocker)){
@@ -90,10 +106,10 @@ test('overlapping findings and provision gaps remain distinct from review and ob
 test('a supplied inverse never turns structural restoration into a verified recovery',()=>{
  assert.equal(summary.templates,2);
  assert.equal(summary.templateProposals,1);
- assert.equal(summary.structuralMatches,952);
+ assert.equal(summary.structuralMatches,895);
  assert.equal(summary.missingInverseEvidence,44);
- assert.deepEqual(summary.byInverse,{STRUCTURAL_ONLY:952,MISSING_PRIOR:42,UNSUPPORTED:2});
- assert.ok(summary.negativeControls>=summary.structuralMatches);
+ assert.deepEqual(summary.byInverse,{STRUCTURAL_ONLY:895,MISSING_PRIOR:42,UNSUPPORTED:2});
+ assert.equal(summary.negativeControls,895);
  for(const item of [summary,...rows]){
   assert.equal(item.blocked,true);
   assert.equal(item.status,'HOLD');

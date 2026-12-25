@@ -10,10 +10,12 @@ import {prepareFull,selectCases} from '../test/ve-corpus.mjs';
 import {familyCases,plan} from '../test/rc91-triple-coverage.mjs';
 import {modeledBaseline} from '../public/merge-generator.mjs';
 import {bindForward} from '../public/rc88-native.mjs';
+import {acceptedUndo} from './rc91-review-baseline.mjs';
+import {boundMergeRecovery} from '../public/rollback-evidence.mjs';
 import matrix from '../public/rc91-matrix-data.mjs';
 
 const hash=text=>createHash('sha256').update(text).digest('hex');
-const worker='557b4182ea588ba77455d4ca22a47ae210d803897921fc2d84736cccd6374321';
+const worker='958a34ce76991b012f53c3ff4ecd2bfe46e866ff5d0a39cda5d692449ba7cf61';
 export async function sweepCases(){
  assert.equal(arguments.length,0);
  await prepareFull();
@@ -60,7 +62,17 @@ export async function tripleSweep(native=false){
  assert.ok(arguments.length<=1&&typeof native==='boolean');
  const rows=await sweepCases();
  const strict=load('offline-worker.js',matrix.activeStrictWorker),predict=load('rc88-native-worker.js',worker);
- const profiles=[],summary=[];
+ const profiles=[],summary=[],legacy=[];
+ // Recheck the previous synthetic digest separately. Only undo the exact
+ // transitions pinned by proposal and profile. Never score this projection.
+ const transitions=new Map(Object.values(acceptedUndo).flatMap(entries=>
+  Object.values(entries).map(([proposal,,mask])=>[proposal,mask])));
+ // The historical local sweep orders group before partition. Its distinct
+ // bytes have no appliance receipt. Only project its old synthetic verdict.
+ const local='61698ac72b3eae5fcadc25ab8c6fed590a6639cfce2d8650b514d6e6688f0a03';
+ const reordered=rows.find(r=>r.sha256===local);
+ assert.equal(reordered.group,'net+cm+auth');
+ assert.ok(!transitions.has(local));
  let comparisons=0;
  for(const modules of ['asm,ltm','apm,ltm']){
   const base=modeledBaseline(modules),baseline=hash(base);
@@ -81,6 +93,7 @@ export async function tripleSweep(native=false){
     assert.ok(duplicateBlocked(row,tx,forecast),row.label);
     counts.duplicateBlocked++;
     summary.push([modules,row.sha256,'INPUT_DUPLICATE']);
+    legacy.push(summary.at(-1));
     continue;
    }
    assert.ok(forecast,row.label);
@@ -99,6 +112,7 @@ export async function tripleSweep(native=false){
     if(tx.status==='FAIL')counts.strictFail++;
    }else if(tx.status==='PASS'){
     assert.equal(prediction,'MODELED_PASS',row.label);
+    assert.ok(await boundMergeRecovery(tx,base,row.change),row.label);
     counts.strictPass++;
     if(tx.change_report.decision==='BLOCK')counts.passWithRiskBlock++;
    }else{
@@ -106,9 +120,14 @@ export async function tripleSweep(native=false){
     counts.advisory++;
    }
    summary.push([modules,row.sha256,tx.status,tx.change_report.decision,prediction,code]);
+   const promoted=transitions.get(row.sha256)&(modules==='asm,ltm'?1:2);
+   if(promoted)assert.ok(!row.fault&&tx.status==='PASS');
+   legacy.push(promoted||row.sha256===local?
+    [modules,row.sha256,'REVIEW','BLOCK','ACCEPTANCE_POSSIBLE','INDEPENDENT_TRIPLE']:summary.at(-1));
   }
   profiles.push(counts);
  }
+ assert.equal(hash(JSON.stringify(legacy)),'19fd4b1e8c4ce2f0156c9cbdb7b0e244b399668c3ee9d7fd7ccaf22fe89cb263');
  return {source:'SYNTHETIC_OFFLINE',version:matrix.version,build:matrix.build,worker,
   strictWorker:matrix.activeStrictWorker,plan,digest:hash(JSON.stringify(summary)),profiles,
   total:summary.length,nativeComparisons:comparisons,deviceObservations:0,blocked:true,

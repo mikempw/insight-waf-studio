@@ -57,7 +57,9 @@ test('new declarations are disjoint, finite, byte-bound and independently predic
  const active=await predict(scopes);
  for(const [index,original] of plan.results.filter(r=>scopes.includes(r.part)).entries()){
   const changes=compareForecasts(original,active.results[index]);
-  assert.equal(changes.length,({controls:234,stacks:64})[original.part]??0);
+  const passes=changes.filter(([i,p])=>active.results[index].rows[p].strict[i]==='P');
+  assert.equal(passes.length,original.part==='pairs'?53:0);
+  assert.equal(changes.length-passes.length,({controls:234,stacks:64})[original.part]??0);
  }
  // Keep the pre-observation predictions independent of the updated model.
  for(const [frozen,misses,unknown,conflicts] of [[extra,12,22,4],[transport,12,10,48]]){

@@ -1,7 +1,7 @@
 // Generate predictions from raw declarations and modeled baselines. No verdict
 // lookup in the predictor. Only the comparator reads appliance results.
 import assert from 'node:assert/strict';
-import {readReceipt,refusalCodes} from './rc91-review-baseline.mjs';
+import {readReceipt,refusalCodes,checkAccepted,inverseProof} from './rc91-review-baseline.mjs';
 import {readFileSync,writeFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 import {spawnSync} from 'node:child_process';
@@ -49,6 +49,12 @@ export async function forecasts(native=false,current=false){
     assert.equal(result.baseline,hash(base));
     assert.equal(result.strict,tx.status);
     if(tx.status==='REVIEW')assert.ok(bindPrediction(tx,result));
+    const side=profiles.indexOf(modules);
+    if(current&&onAcceptedProfile(part,j,side)){
+     checkAccepted(part,j,side,tx);
+     assert.equal(tx.change_report.decision,'READY_FOR_REVIEW');
+     assert.notEqual(tx.applied,true);
+    }
     assert.ok(!result.eligible&&!result.deploymentEnabled&&!result.nativeVerified);
     values.push([result.strict,result.result.prediction,result.result.code]);
    }
@@ -57,6 +63,11 @@ export async function forecasts(native=false,current=false){
   results.push({part,inputs:hash(JSON.stringify(cases.map(c=>c.sha256))),rows});
  }
  return {worker:hash(worker),results};
+}
+// The original 1,353 declarations have just three measured positive
+// changes, all on the second lab profile. Keep the earlier profiles pinned.
+function onAcceptedProfile(part,index,side){
+ return Boolean(inverseProof(part,index)?.[2]&(1<<side));
 }
 // Reviewed dependencies and the earlier transport and limit controls
 // now fail strict verification. Their original forward risk must be preserved.
@@ -89,11 +100,18 @@ export function checkActiveForecast(active,frozen){
  assert.equal(count,82);
  // Pin the additional paired refusals separately from older adjustments.
  // Each position includes both profiles and the original risk explanation.
- const changed=[],additional=[];
+ const changed=[],additional=[],accepted=[];
  for(const [group,{part,inputs,rows}] of expected.entries()){
   const receipt=readReceipt(part);
   assert.equal(receipt.inputs,inputs);
   for(let i=0;i<rows[0].length;i++)for(const [side,row] of rows.entries()){
+   if(onAcceptedProfile(part,i,side)){
+    assert.deepEqual(row[i],['REVIEW','ACCEPTANCE_POSSIBLE','PROVISIONING_CONTEXT']);
+    for(const peer of receipt.reports)assert.deepEqual(peer[i],[0,'ACCEPTED']);
+    row[i]=['PASS','MODELED_PASS','STRICT_PASS'];
+    accepted.push([part,i,side]);
+    continue;
+   }
    if(row[i][0]===active.results[group].rows[side][i][0])continue;
    assert.deepEqual(row[i].slice(0,2),['REVIEW','REJECTION_RISK']);
    for(const peer of receipt.reports){
@@ -108,6 +126,7 @@ export function checkActiveForecast(active,frozen){
    row[i]=['FAIL','REJECTION_RISK','STRICT_FAILURE'];
   }
  }
+ assert.deepEqual(accepted,[[5,123,1],[5,125,1],[5,126,1]]);
  assert.equal(additional.length,100);
  assert.equal(changed.length,398);
  assert.equal(hash(JSON.stringify(changed)),'e4e02c09d2e1f262b661e2bd75ca456f1bb376d3dc26f23d30b129251e9cbd07');
@@ -150,6 +169,13 @@ export function compare(predictions,live=false){
        UNRESOLVED:part===5&&j===115?'01020056':part===5&&j===121?'01070341':'01020036'}[code];
       assert.ok(diagnostic);
       assert.deepEqual(r.reports[i][j],[1,'MCPD_REJECTED',diagnostic]);
+     }
+    }else if(strict==='PASS'&&r.predictions[i][j]==='REVIEW'){
+     assert.ok(onAcceptedProfile(part,j,i));
+     assert.deepEqual([prediction,code],['MODELED_PASS','STRICT_PASS']);
+     for(const evidence of [r,receipt]){
+      assert.equal(evidence.inputs,inputs);
+      for(const peer of evidence.reports)assert.deepEqual(peer[j],[0,'ACCEPTED']);
      }
     }else assert.equal(strict,r.predictions[i][j]);
     const status=r.reports[i][j][1];

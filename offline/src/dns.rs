@@ -43,6 +43,39 @@ fn nominal(state: &Db, key: &str) -> bool {
     })
 }
 
+/// Exact synthetic inventory used for the two modeled lab profiles. This
+/// describes a local file, never device provisioning. A staged state may add
+/// declarations but may not replace or supplement the baseline inventory.
+pub(crate) fn modeled_lab(state: &Db) -> bool {
+    if state.len() < 3 || state.len() > 64 {
+        return false;
+    }
+    let mut count = 0;
+    for obj in state.values() {
+        if obj.repeated {
+            return false;
+        }
+        match obj.source {
+            "baseline" => count += 1,
+            "candidate" if !obj.kind.starts_with("sys ")
+                || matches!(obj.kind.as_str(), "sys application service" | "sys url-db url-category") => (),
+            _ => return false,
+        }
+    }
+    count == 3
+        && nominal(state, "sys provision ltm")
+        && (nominal(state, "sys provision asm") || nominal(state, "sys provision apm"))
+        && state.get("sys global-settings").is_some_and(|o| {
+            o.fields.get("<body>").is_some_and(|f| {
+                matches!(f.args.as_slice(), [key,v] if key.word == "hostname"
+                    && v.word.len() <= 253 && v.word.ends_with(".invalid")
+                    && v.word.split('.').all(|label| !label.is_empty()
+                        && label.len() <= 63 && !label.starts_with('-') && !label.ends_with('-')
+                        && label.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-')))
+            })
+        })
+}
+
 // RC.46 live recovery also covered datacenter and link declarations with
 // Link Controller alone. It does not grant access to other GTM objects.
 fn available(state: &Db, kind: &str) -> bool {
@@ -109,14 +142,18 @@ pub(super) fn check(
             );
         }
         if recovery_rank(obj, release).is_none() {
-            note(result,"DNS_SCOPE","DNS checks cover selected fields and dependencies only. Verify GTM provisioning, monitor behavior and rollback on a trusted appliance.");
+            note(result,"DNS_SCOPE","This DNS declaration is outside the modeled recovery shapes. Check its fields and dependencies, then verify object readback and rollback on a matching sandbox.");
         } else if !available(state, &obj.kind) {
-            let why = if matches!(obj.kind.as_str(), "gtm datacenter" | "gtm link") {
-                "Include the original sys provision stanza showing nominal GTM or Link Controller provisioning before verifying recovery."
+            // See RC.46. A matching visible listing on a VE without the
+            // module did not prove that the proposed object was absent.
+            let requirement = if matches!(obj.kind.as_str(), "gtm datacenter" | "gtm link") {
+                "GTM or Link Controller"
             } else {
-                "Include the original sys provision gtm stanza showing nominal provisioning. A merge alone cannot prove that GTM objects can be read or removed."
+                "GTM"
             };
-            note(result, "DNS_SCOPE", why);
+            note(result, "DNS_SCOPE", &format!(
+                "The baseline does not confirm nominal {requirement} provisioning. An accepted merge can leave objects hidden from readback. Load the target's original sys provision settings and verify readback and removal on a matching sandbox."
+            ));
         }
         if !absolute(&obj.name) {
             note(

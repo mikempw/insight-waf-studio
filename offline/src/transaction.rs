@@ -15,6 +15,7 @@ struct Script {
     names: Names,
     site_undo: crate::dns::SiteUndo,
     access_undo: Set<String>,
+    rule_undo: Set<String>,
     port_undo: Set<String>,
     resolver_undo: Set<String>,
 }
@@ -97,7 +98,7 @@ impl Script {
                 names.insert(w.to_owned(), format!("/Common/{w}"));
             }
         }
-        Ok(Self { text, parts, names, site_undo: Default::default(), access_undo: Set::new(), port_undo: Set::new(), resolver_undo: Set::new() })
+        Ok(Self { text, parts, names, site_undo: Default::default(), access_undo: Set::new(), rule_undo: Set::new(), port_undo: Set::new(), resolver_undo: Set::new() })
     }
 }
 fn path<'a>(s: &'a str, names: &'a Names) -> Result<&'a str, &'static str> {
@@ -918,6 +919,7 @@ impl<'a> Batch<'a> {
                     return Err(message);
                 }
                 if !old.is_some_and(|o| return_only_rule(o, release)
+                    || (kind == "ltm rule" && raw_name == name && script.rule_undo.contains(&key))
                     || crate::firewall::supported(o, state, release)
                     || crate::extra_recovery::supported(o, state, release)
                     || crate::isolated_recovery::supported(o, state, release)
@@ -1734,6 +1736,7 @@ pub(super) fn review(
             Ok(mut undo) => {
                 if release == Some([17, 5, 1, 6]) {
                     undo.site_undo = crate::dns::SiteUndo::inspect(base, state);
+                    undo.rule_undo = crate::irule_selection::removals(base, state, release);
                     undo.access_undo = crate::apm_recovery::graph_removals(base, state, release);
                     // Empty, newly created DNS resolvers have no modeled DNS
                     // behavior. Compare structural removal only, never PASS.

@@ -4,6 +4,7 @@ import {createHash} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 import {ssloOmission} from '../scripts/rc91-sslo-omission.mjs';
 import {profiles} from '../scripts/rc91-matrix.mjs';
+import {start,inverseProof,readReceipt} from '../scripts/rc91-review-baseline.mjs';
 import {selectCases} from './ve-corpus.mjs';
 import {modeledBaseline} from '../public/merge-generator.mjs';
 import {matrixLookup} from '../public/rc88-full-lookup.mjs';
@@ -58,7 +59,8 @@ test('36 original SSLO results stay bound to their own baseline and recorded inp
 test('residual coverage depends on the original profile and presence of nominal SSLO',()=>{
  const shared=['LTM','ASM','iRules','SSL','Network'];
  const asmOnly=['DoS','URL database'];
- // Isolated recovery requires exactly the minimal ASM/LTM inventory.
+ // The isolated inverse needs a minimal lab baseline. An SSLO stanza,
+ // whether in the proposal or already in the baseline, changes that scope.
  const isolated=['Application service','HA group','Admin partition'];
  const alwaysReview=['SWG','AFM','DNS','CGNAT','PEM','AVR','FPS'];
  for(const profile of profiles){
@@ -68,7 +70,7 @@ test('residual coverage depends on the original profile and presence of nominal 
    const asm=profile==='asm,ltm';
    const pass=shared.includes(component)||(asm&&asmOnly.includes(component));
    assert.equal(nominal.strict,pass?'PASS':'REVIEW');
-   assert.equal(withoutSslo.strict,pass||(asm&&isolated.includes(component))?'PASS':'REVIEW');
+   assert.equal(withoutSslo.strict,pass||isolated.includes(component)?'PASS':'REVIEW');
    for(const row of [nominal,withoutSslo]){
     if(row.strict==='REVIEW'){
      assert.equal(row.risk,'BLOCK');
@@ -85,13 +87,51 @@ test('residual coverage depends on the original profile and presence of nominal 
    }
   }
  }
- assert.equal(summary.strictDifferences,3);
+ assert.equal(summary.strictDifferences,6);
+});
+
+test('only three APM components gain a modeled inverse, independently of the SSLO pair',()=>{
+ const prior=start.results.find(g=>g.part==='state');
+ const receipt=readReceipt('state');
+ const rows=selectCases('rc88-full-asm-state');
+ assert.equal(receipt.inputs,hash(JSON.stringify(rows.map(c=>hash(c.text)))));
+ assert.equal(receipt.rollbackVerified,false);
+ assert.equal(receipt.deploymentEnabled,false);
+ const promotions=[];
+ let earlierPasses=0;
+ for(const c of paired){
+  const p=profiles.indexOf(c.modules);
+  const i=rows.findIndex(row=>row.sha256===c.residualSha256);
+  assert.ok(i>=0);
+  const before=prior.rows[p].strict[i];
+  if(before==='P')earlierPasses++;
+  if(c.withoutSslo.strict[0]===before)continue;
+  assert.deepEqual([p,c.modules,before,c.withoutSslo.strict,c.nominal.strict,c.originalStrict],
+   [1,'apm,ltm','R','PASS','REVIEW','REVIEW']);
+  const residual=rows[i].text;
+  const original=selectCases('rc88-full-asm-'+c.part)[c.ordinal].text;
+  assert.equal(original.replace(provision,''),residual);
+  for(const profile of receipt.reports)assert.deepEqual(profile[i],[0,'ACCEPTED']);
+  const command='delete '+residual.split(' {')[0];
+  // The manual teardown omits the final newline of the generated inverse.
+  assert.equal(c.withoutSslo.inverseSha256,hash(command));
+  assert.deepEqual(inverseProof('state',i),[hash(residual),hash(command+'\n'),2]);
+  const query={version:c.version,build:c.build,modules:c.modules,
+   baselineSha256:c.baselineSha256,proposalSha256:c.residualSha256};
+  const record=matrixLookup(query);
+  assert.deepEqual([record.exact,record.native,record.strict,record.eligible],[true,'ACCEPTED','PASS',false]);
+  assert.equal(matrixLookup({...query,baselineSha256:c.nominalBaselineSha256}),null);
+  assert.equal(c.originalInverseRejected,true);
+  promotions.push([i,c.component]);
+ }
+ assert.equal(earlierPasses,15);
+ assert.deepEqual(promotions,[[22,'Application service'],[24,'HA group'],[26,'Admin partition']]);
 });
 
 test('residual inverses are tested separately and cannot restore original provisioning',()=>{
  assert.equal(summary.incompleteOriginals,34);
- assert.deepEqual(summary.withoutSslo,{residuals:34,strictPass:15,riskBlockedPass:2,
-  readyForReview:13,structuralOnly:19,omittedCommands:36,wrongTargets:34});
+ assert.deepEqual(summary.withoutSslo,{residuals:34,strictPass:18,riskBlockedPass:2,
+  readyForReview:16,structuralOnly:16,omittedCommands:36,wrongTargets:34});
  assert.deepEqual(summary.nominal,{residuals:34,strictPass:12,riskBlockedPass:2,
   readyForReview:10,structuralOnly:22,omittedCommands:36,wrongTargets:34});
  for(const c of paired){

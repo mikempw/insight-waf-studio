@@ -2,6 +2,9 @@
 //! Never use a route selected for one request to prune other pool dependencies.
 use crate::{asm_recovery, fields, flow, Db, Field, Obj, Tok};
 
+mod methods;
+pub(crate) use methods::method_service;
+
 fn identifier(name: &str) -> bool {
     name.len() <= 63
         && name.as_bytes().first().is_some_and(u8::is_ascii_alphabetic)
@@ -101,6 +104,9 @@ fn conditions(list: &[Tok], single: bool) -> bool {
 }
 
 pub(crate) fn supported(o: &Obj, state: &Db, release: Option<[u32; 4]>) -> bool {
+    if method_service(o, state, release) {
+        return true;
+    }
     if o.kind != "ltm policy"
         || !asm_recovery::declaration(o, release)
         || o.fields.get("strategy").and_then(Field::val) != Some("/Common/first-match")

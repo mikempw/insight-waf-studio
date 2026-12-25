@@ -53,6 +53,19 @@ fn check(app: &str, failure: Option<&str>) {
     }
 }
 
+fn modeled(app: &str) {
+    for profile in ["asm", "apm"] {
+        let base = LAB.replace("provision asm", &format!("provision {profile}"));
+        let p = predict(&base, app).unwrap();
+        assert_eq!(p["strict"], "PASS", "{p}\n{app}");
+        assert_eq!(p["result"]["prediction"], "MODELED_PASS");
+        assert_eq!(p["result"]["code"], "STRICT_PASS");
+        for flag in ["nativeVerified", "eligible", "deploymentEnabled"] {
+            assert_eq!(p[flag], false)
+        }
+    }
+}
+
 #[test]
 fn unsupported_predicates_or_services_never_receive_acceptance() {
     let invalid = [
@@ -92,10 +105,9 @@ fn unsupported_predicates_or_services_never_receive_acceptance() {
         }
     }
     let other = format!("{LAB}ltm node /Common/another {{ address 192.0.2.69 }}\n");
-    assert_ne!(
-        predict(&other, APP).unwrap()["result"]["prediction"],
-        "ACCEPTANCE_POSSIBLE"
-    );
+    let p = predict(&other, APP).unwrap();
+    assert_eq!(p["strict"], "REVIEW");
+    assert_eq!(p["result"]["prediction"], "UNKNOWN");
 }
 
 #[test]
@@ -114,10 +126,12 @@ fn method_conditions_preserve_strict_holds_and_require_a_complete_service() {
             "http-method all not equals values { GET HEAD }",
             "http-method all case-sensitive equals values { post }",
             "http-method all case-insensitive equals values { POST }",
-            "http-method all equals values { CUSTOM }",
             "http-method all equals values { POST } } 1 { http-host host equals values { api.example.invalid } } 2 { http-uri path starts-with values { /audit }",
         ]{
-           check(&service.replace(TEST,predicate), None);
+           modeled(&service.replace(TEST,predicate));
+        }
+        for name in ["CUSTOM", "post"] {
+            check(&service.replace("POST", name), None);
         }
         for (predicate, finding) in [
             (
@@ -151,19 +165,36 @@ fn method_conditions_preserve_strict_holds_and_require_a_complete_service() {
 
 #[test]
 fn explicit_waf_fallbacks_are_distinct_from_verified_protection() {
-    for (choice, hint) in [(ATTACH, "Both branches"), ("asm disable", "disables WAF")] {
+    for choice in [ATTACH, "asm disable"] {
         let app = guard(choice);
-        check(&app, None);
-        let forecast = predict(LAB, &app).unwrap();
-        assert!(forecast["result"]["action"]
-            .as_str()
-            .unwrap()
-            .contains(hint));
         let tls = app.replace(
             "/Common/websecurity { }",
             "/Common/websecurity { } /Common/clientssl { context clientside }",
         );
-        check(&tls, None);
+        for service in [&app, &tls] {
+            if choice == ATTACH {
+                modeled(service);
+            } else {
+                check(service, None);
+                let forecast = predict(LAB, service).unwrap();
+                assert!(forecast["result"]["action"]
+                    .as_str()
+                    .unwrap()
+                    .contains("disables WAF"));
+            }
+            // A held extension verb must retain the original branch caution.
+            let custom = service.replace("POST", "CUSTOM");
+            check(&custom, None);
+            let hint = if choice == ATTACH {
+                "Both branches"
+            } else {
+                "disables WAF"
+            };
+            assert!(predict(LAB, &custom).unwrap()["result"]["action"]
+                .as_str()
+                .unwrap()
+                .contains(hint));
+        }
         check(
             &tls.replace("all equals", "response all equals"),
             Some("POLICY_METHOD_EVENT"),

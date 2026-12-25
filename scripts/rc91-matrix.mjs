@@ -1,4 +1,4 @@
-import {compareForecasts} from './rc91-review-baseline.mjs';
+import {compareForecasts,checkAccepted,inverseProof} from './rc91-review-baseline.mjs';
 import {coverageParts} from '../test/rc91-triple-coverage.mjs';
 // Recompute forward predictions without accessing appliance results, then
 // compare to a separate set of dated, paired verify-merge observations.
@@ -55,6 +55,8 @@ export async function predict(partsToRun,native=false){
    }
    for(const [i,input] of inputs.entries()){
     const tx=await strict.run({...input,mode:1,strict:true,network:''});
+    const side=profiles.indexOf(modules);
+    if(inverseProof(part,i)?.[2]&(1<<side))checkAccepted(part,i,side,tx);
     const output=await forecast.run(input);
     if(cli)assert.deepEqual(output,cli[i]);
     assert.equal(output.baseline,digest(base));
@@ -91,8 +93,8 @@ export async function predict(partsToRun,native=false){
 // Existing forecasts were frozen before the linked rollback fix. Match
 // both engine identities independently and compare every original result.
 export function verifyTriplePlan(current,saved){
- assert.equal(current.strict,'d430b3314d9af315bb9eadcab70c37ee00d08a6c679153afab3818cd846a9351');
- assert.equal(current.worker,'557b4182ea588ba77455d4ca22a47ae210d803897921fc2d84736cccd6374321');
+ assert.equal(current.strict,'2067210383196126bb40cbeb1ea8a96559c8a788b81cbeaee447e072e36d37db');
+ assert.equal(current.worker,'958a34ce76991b012f53c3ff4ecd2bfe46e866ff5d0a39cda5d692449ba7cf61');
  assert.equal(saved.strict,'762f1569fa857ef60e1b7921b29b8113a7a4cdf68434df9fffdb058ca522a8e7');
  assert.equal(saved.worker,'cda229a77e3a646bea13654a1b275359ccce5d355dff5ba22974b6c0a4c7e63f');
  assert.deepEqual(current.profiles,saved.profiles);

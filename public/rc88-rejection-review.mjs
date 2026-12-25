@@ -41,8 +41,12 @@ export function rejectionReview(input){
   if(target===null){
    action+=' The AFM example was checked in a discarded transaction only. Verify the list and rule order in a provisioned sandbox.';
   }else{
-   const alternative=paired({...query,proposalSha256:target});
-   if(!alternative||alternative.native!=='ACCEPTED')return null;
+   const altQuery={...query,proposalSha256:target};
+   const evidence=paired(altQuery),alternative=matrixLookup(altQuery);
+   // The pair proves historical acceptance. The editor replays the current
+   // strict engine, so bind its verdict without inheriting rollback permission.
+   if(evidence?.native!=='ACCEPTED'||alternative?.native!==evidence.native||
+      alternative.template!==evidence.template||alternative.conflict)return null;
    if(alternative.template){
     action+=' Both VEs used temporary LDAP credentials. Bind the actual credential securely in a sandbox and check the final declaration again.';
    }else{

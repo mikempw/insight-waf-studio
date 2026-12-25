@@ -20,7 +20,13 @@ const RULES: &str = " rules { /Common/choice }";
 fn check(base: &str, change: &str, expected: &str) -> Value {
     let r = predict(base, change).unwrap();
     assert_eq!(r["result"]["prediction"], expected, "{change}\n{r}");
-    assert_ne!(r["strict"], "PASS");
+    if expected == "MODELED_PASS" {
+        assert_eq!(r["strict"], "PASS");
+        assert_eq!(r["result"]["code"], "STRICT_PASS");
+        assert!(r["findings"].as_array().unwrap().is_empty());
+    } else {
+        assert_ne!(r["strict"], "PASS");
+    }
     for key in ["eligible", "nativeVerified", "deploymentEnabled"] {
         assert_eq!(r[key], false);
     }
@@ -69,7 +75,19 @@ fn renamed_rules_remain_static_and_lab_bound() {
                 http.replace(RULES, ""),
                 http.replace(RULES, "").replace(HTTP, ""),
             ] {
-                check(&base, &supported, "ACCEPTANCE_POSSIBLE");
+                let held = supported.contains('\r')
+                    || !supported.contains(RULES)
+                    || (supported.contains(" if { ")
+                        && !supported.contains(" pool /Common/base_members profiles"));
+                check(
+                    &base,
+                    &supported,
+                    if held {
+                        "ACCEPTANCE_POSSIBLE"
+                    } else {
+                        "MODELED_PASS"
+                    },
+                );
             }
         }
     }
@@ -112,7 +130,9 @@ fn no_rule_execution_or_speculation_outside_the_grammar() {
         assert_ne!(proposal, SERVICE);
         let out = predict(BASE, &proposal);
         assert!(
-            !out.is_some_and(|v| v["result"]["prediction"] == "ACCEPTANCE_POSSIBLE"),
+            !out.is_some_and(
+                |v| v["result"]["prediction"] == "ACCEPTANCE_POSSIBLE" || v["strict"] == "PASS"
+            ),
             "{proposal}"
         );
     }
@@ -163,7 +183,11 @@ fn accepted_risky_forms_keep_their_review_and_detached_targets_still_matter() {
         check(
             BASE,
             &proposal.replace("pool /Common/absent }", "pool /Common/route_members }"),
-            "ACCEPTANCE_POSSIBLE",
+            if proposal.contains(RULES) {
+                "MODELED_PASS"
+            } else {
+                "ACCEPTANCE_POSSIBLE"
+            },
         );
     }
 }
@@ -183,7 +207,11 @@ fn client_event_and_http_event_have_different_profile_dependencies() {
         check(
             BASE,
             &proposal.replace("HTTP_REQUEST", "CLIENT_ACCEPTED"),
-            "ACCEPTANCE_POSSIBLE",
+            if proposal.contains("/Common/tcp { }") {
+                "MODELED_PASS"
+            } else {
+                "ACCEPTANCE_POSSIBLE"
+            },
         );
     }
 }

@@ -1,5 +1,5 @@
 // Legacy plan bytes and all source receipts remain immutable. A revised
-// rule may only turn REVIEW into FAIL on confirmed paired refusals.
+// rule may block a paired refusal or verify a reviewed, replayed inverse.
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {readFileSync} from 'node:fs';
@@ -18,6 +18,30 @@ function freeze(value){
 export const start=freeze(pinned('rc91-review-start','e0328aa3a2a34ac051e8acb37f133115039d7986b113e03336b0ce228804fe6f'));
 // Offline checks only. The runtime and both prediction engines never load this table.
 export const refusalCodes=freeze(pinned('rc91-refusal-codes','1bf0b8c2d0309cf8fb9caeb58c142520da667485b6e9720103825cc7b9175f95'));
+// Test-only proposal, inverse and profile mask. Runtime verdicts never
+// consult these hashes. Require literal acceptance on both original VEs.
+export const acceptedUndo=freeze(pinned('rc91-accepted-undo','51ef68b1d6936dd4e46933a663eb017e8daca2706b17cd8b75dd06c5ae2f42a8'));
+// The same partition declaration appears twice in the archive. Both records
+// must match the same proposal digest and inverse before counting it once.
+export function inverseProof(part,i){
+ return part==='state'&&i===26?acceptedUndo[5][125]:acceptedUndo[part]?.[i];
+}
+export function checkAccepted(part,i,p,tx){
+ const [proposal,inverse,mask]=inverseProof(part,i)??[];
+ assert.ok([0,1].includes(p)&&(mask&(1<<p))!==0,part+' #'+i+' profile '+p);
+ const initial=start.results.find(row=>row.part===part).rows[p];
+ assert.equal(initial.strict[i],'R');
+ assert.equal(initial.forecast[i],'A');
+ const record=readReceipt(part);
+ for(const peer of record.reports)assert.deepEqual(peer[i],[0,'ACCEPTED']);
+ assert.equal(tx.change_report.sha256.proposal,proposal);
+ assert.equal(tx.strict,true);
+ assert.deepEqual([tx.status,tx.forward_status,tx.native_verified,tx.findings.length],['PASS','PASS',false,0]);
+ assert.equal(tx.rollback_gate.verified,true);
+ const undo=tx.generated_rollback;
+ assert.deepEqual([undo.status,undo.matches_baseline,undo.native_verified],['PASS',true,false]);
+ assert.equal(createHash('sha256').update(undo.script).digest('hex'),inverse);
+}
 export function readReceipt(part){
  assert.ok(Object.hasOwn(start.receiptPins,part));
  return pinned('rc91-ve-matrix-'+part,start.receiptPins[part]);
@@ -44,6 +68,13 @@ export function compareForecasts(old,current,record){
   if(row.strict===prior.strict){assert.deepEqual(row,prior);continue}
   for(const [i,status] of [...row.strict].entries()){
    if(status===prior.strict[i])continue;
+   if(status==='P'){
+    assert.deepEqual([prior.strict[i],row.forecast[i]],['R','A']);
+    assert.ok(inverseProof(part,i)?.[2]&(1<<p),part+' #'+i);
+    for(const peer of record.reports)assert.deepEqual(peer[i],[0,'ACCEPTED']);
+    changed.push([i,p]);
+    continue;
+   }
    assert.deepEqual([prior.strict[i],status,row.forecast[i]],['R','F','R'],part+' #'+i);
    for(const reports of record.reports){
     const [exit,result]=reports[i];
