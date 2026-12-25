@@ -1,0 +1,198 @@
+{
+  "worker": "c4beae5ebf621d6d11c30fbf3fa61e76d4e1e834d62f2a2b16cde405bf571dfa",
+  "baseline": "bf804123fb98c644800f904fc8fd40f9c136a96704d60bad57832e0aeee8ac2f",
+  "rows": [
+    {
+      "id": "shop-tchs-implicit",
+      "proposal": "fd7761355031c190af12ce899769ca68fcc2dbc64ef33bed39f5b57152d9cdd8",
+      "status": "FAIL",
+      "findings": [
+        "TLS_TRANSPORT_CONTEXT",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "REJECTION_RISK"
+    },
+    {
+      "id": "shop-tchs-explicit",
+      "proposal": "90a128965f1398c951bf32dad20c19ce6dc2299cdb16138302a354998009d86b",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE"
+    },
+    {
+      "id": "shop-shct-implicit",
+      "proposal": "804df7b7297e441b2078ff93a74b2c63aa3f72fab66da35939f45a4213592ef2",
+      "status": "FAIL",
+      "findings": [
+        "TLS_TRANSPORT_CONTEXT",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "REJECTION_RISK"
+    },
+    {
+      "id": "shop-shct-explicit",
+      "proposal": "a4afb772cff042a32017958d5ad2fae9f6eb878f7c2c0abb60a5348eb23475c5",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE"
+    },
+    {
+      "id": "shop-sthc-implicit",
+      "proposal": "3de9d8815b45572f7bc45c3e1377a0c36dde488e1f5d1ea92bd5fcbb51c56c6a",
+      "status": "FAIL",
+      "findings": [
+        "TLS_TRANSPORT_CONTEXT",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "REJECTION_RISK"
+    },
+    {
+      "id": "shop-sthc-explicit",
+      "proposal": "c3f2bc91f74c85bcc2165498bf15ba5b4d8c5e7a8f9f1849cbaa53cf5ac907da",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE"
+    },
+    {
+      "id": "shop-ctsh-implicit",
+      "proposal": "e4b1f3b64577a3d30534263ca33e3b1aac0531c9084990aa64452698e8bddfd9",
+      "status": "FAIL",
+      "findings": [
+        "TLS_TRANSPORT_CONTEXT",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "REJECTION_RISK"
+    },
+    {
+      "id": "shop-ctsh-explicit",
+      "proposal": "6cf26b98c0bcac10e129904e251ca390595ad7d95b8006f26f417ff987bda3e7",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE"
+    },
+    {
+      "id": "shop-scht-implicit",
+      "proposal": "d566fde355ee9180a5a7c9f594ccdb9dbf83aa396167b1a4b4dbbf7f76a930ca",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE"
+    },
+    {
+      "id": "shop-scht-explicit",
+      "proposal": "065922d1ee0a23ec6b07b84078005b806ae5cd82a107744dd8160685c62f2102",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE"
+    },
+    {
+      "id": "shop-htsc-implicit",
+      "proposal": "26c8e8b130c2888daf5d546b031db2d2e88200ab5030d09d2cd28599630f2dc6",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE"
+    },
+    {
+      "id": "shop-htsc-explicit",
+      "proposal": "2c3a1909ff9cc1d4d809eba13bd2f430a63af528c56e92b4441aa86f5d4b1026",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE"
+    },
+    {
+      "id": "reports-tchs-implicit",
+      "proposal": "e2a9fa088f5e605b242d4338b6d01bdd37c395a978f321de14225034a82fbd02",
+      "status": "FAIL",
+      "findings": [
+        "TLS_TRANSPORT_CONTEXT",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "REJECTION_RISK"
+    },
+    {
+      "id": "reports-tchs-explicit",
+      "proposal": "a58c84fe10b432a068250348a2371266ada9efd8e943694f8daf1ff7c77d0010",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE"
+    },
+    {
+      "id": "reports-shct-implicit",
+      "proposal": "55f83fe4238b514d45305ab3ed04e43beb6b1fb296a730a103166584fa1ffac9",
+      "status": "FAIL",
+      "findings": [
+        "TLS_TRANSPORT_CONTEXT",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "REJECTION_RISK"
+    },
+    {
+      "id": "reports-shct-explicit",
+      "proposal": "42ef56bbe0354b714164777b6546ff8c86c5d882ffe9ad564c2ae543f3f4a32a",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE"
+    },
+    {
+      "id": "reports-sthc-implicit",
+      "proposal": "f32326492370e7578337f381300291bb52537ede2af57e360af224220ab94f17",
+      "status": "FAIL",
+      "findings": [
+        "TLS_TRANSPORT_CONTEXT",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "REJECTION_RISK"
+    },
+    {
+      "id": "reports-sthc-explicit",
+      "proposal": "76b8e66f3228788bae16190805e35631620657c7855745e9fa0bf8519840f6fc",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE"
+    },
+    {
+      "id": "reports-ctsh-implicit",
+      "proposal": "7ebf3157b892f52c81ed9fdc47cbc7df6ab874068f0c925258f8561b03828ad5",
+      "status": "FAIL",
+      "findings": [
+        "TLS_TRANSPORT_CONTEXT",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "REJECTION_RISK"
+    },
+    {
+      "id": "reports-ctsh-explicit",
+      "proposal": "37e1f270641ccddd3241a715b6a2b83c4538770cb172542343a6888b3910353d",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE"
+    },
+    {
+      "id": "reports-scht-implicit",
+      "proposal": "996f41cd10534ad3cc32af14af7077e0c7d4acfe05ae9d66b7d0103526dee2ce",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE"
+    },
+    {
+      "id": "reports-scht-explicit",
+      "proposal": "35d75ab9ef1a949bf3b3821bc48f6d42b266ec77cf9f56417f6c6bc4e68dc359",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE"
+    },
+    {
+      "id": "reports-htsc-implicit",
+      "proposal": "ed40643766c0b897a69e29e21c82bcf319224a906bf481429045f6fb239fa0ca",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE"
+    },
+    {
+      "id": "reports-htsc-explicit",
+      "proposal": "7c0a93a2e5772b304b8bee72a19bad173e0ecc7ea04dbef246c55ac730b45b9a",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE"
+    }
+  ]
+}

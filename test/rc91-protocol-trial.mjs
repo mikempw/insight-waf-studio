@@ -10,6 +10,7 @@ import {aclVectors,aclControlVectors} from '../public/rc91-acl-vectors.mjs';
 import {quorumVectors} from '../public/rc91-quorum-vectors.mjs';
 import {transportScopes} from './rc91-faststack-scopes.mjs';
 import {faststackVectors} from './rc91-faststack-vectors.mjs';
+import {fpcustomVectors} from './rc91-fpcustom-vectors.mjs';
 import {fpsideVectors} from './rc91-fpside-vectors.mjs';
 import {profileOrders} from './rc91-fporder-vectors.mjs';
 import {fpmodifyVectors} from './rc91-fpmodify-vectors.mjs';
@@ -278,6 +279,7 @@ export function confirmEdit(stdout,snapshot){
  return parseRows(stdout,snapshot,reviewedEdits(),true);
 }
 const stackPins={
+ fpcustom:[24,'355d0a8f9628a215d10b890f50dded2bfb5b8fce715e447f052072088b1e17c0'],
  fpside:[60,'234d8764d8d571cb09b19168250d3e26cd4d642d8e853b09130387d7fb1e6b5d'],
  fporder:[48,'b0010f27d061be253c8b61b1c7001ba924aa592bb18c0472bc2d5e6c57c333af'],
  fptcp:[48,'4f61d05b545556755a29d08343dd198c9a92087913d58dce930bcdf1d137ee78'],
@@ -293,6 +295,15 @@ const stackPins={
 function reviewedFaststack(key){
  check(transportScopes.includes(key));
  const [total,pin]=stackPins[key];
+ if(key==='fpcustom'){
+  const rows=fpcustomVectors();
+  check(rows.length===total&&digest(rows)===pin);
+  for(const {id,commands} of rows){
+   const owner='/Common/qa_'+id.split('-')[0]+'_';
+   check(['node','pool','virtual'].every((kind,i)=>commands[i].startsWith('create ltm '+kind+' '+owner)));
+  }
+  return checkProfileBatches(rows,/^(shop|reports)-[thcs]{4}-(implicit|explicit)$/,3,3);
+ }
  if(['fporder','fptcp','fpone','fpside'].includes(key)){
   const rows=key==='fpside'?fpsideVectors():profileOrders(key);
   check(rows.length===total&&digest(rows)===pin);

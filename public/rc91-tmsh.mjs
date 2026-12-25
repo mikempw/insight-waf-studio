@@ -939,6 +939,28 @@ async function profileBatch(tx,batch,text,inspectPrefix){
  return 'ACCEPTANCE_POSSIBLE';
 }
 
+// Bind a rejection to the command that wrote the profile list. A later pool
+// edit can preserve that finding, but another profile replacement cannot.
+function contextBound(tx,batch){
+ const code='TLS_TRANSPORT_CONTEXT';
+ const contexts=tx.findings.filter(f=>f.source==='candidate'&&f.level==='FAIL'&&f.code===code);
+ if(!contexts.length)return true;
+ if(contexts.length>batch.length||new Set(contexts.map(f=>f.object)).size!==contexts.length||
+    tx.status!=='FAIL'||tx.forward_status!=='FAIL'||tx.change_report.decision!=='BLOCK'||
+    !unverifiedService(tx,true)||tx.change_report.finding_codes[code]!==contexts.length)return false;
+ return contexts.every(({line,object,f5_reference:ref})=>{
+  const step=batch[line-1];
+  if(!Number.isInteger(line)||step?.kind!=='ltm virtual'||step.object!==object||!step.fields||
+     !/(?:^| )profiles (?:add|replace-all-with) \{ /.test(step.fields)||
+     batch.slice(line).some(c=>c.object===object&&/(?:^| )profiles /.test(c.fields))||
+     ref?.mode!=='transaction'||ref.target!==tx.target_version||ref.build!=='0.0.25'||
+     ref.message_id!=='01070734')return false;
+  return tx.coverage.gaps.some(g=>g.line===line&&g.source==='candidate'&&
+   g.object===object&&g.kind===step.kind&&g.indexed_only===false&&g.removed===false&&
+   g.fields_on_line.includes('profiles')&&g.codes.includes(code));
+ });
+}
+
 // Both prefix and complete reports must match the received bytes and strict
 // settings. A supplied undo cannot establish a generated recovery plan.
 async function boundBatch(tx,base,text){
@@ -952,7 +974,7 @@ async function boundBatch(tx,base,text){
     r.mode!==tx.mode||r.strict!==true||r.forward_status!==tx.forward_status||r.status!==tx.status||
     tx.finding_count!==tx.findings.length||r.finding_count!==tx.finding_count||
     c.scope!=='change_and_dependencies'||c.truncated!==false||
-    c.gap_count!==c.gaps.length||c.gap_count!==r.coverage_gaps||
+    c.gap_count!==c.gaps.length||c.gap_count!==r.coverage_gaps||!contextBound(tx,batch)||
     r.sha256.network!==null||(r.sha256.rollback!==null&&!await boundRecovery(tx,base,text))||
     r.sha256.proposal!==await sha(text)||r.sha256.baseline!==await sha(base))return null;
   return batch;

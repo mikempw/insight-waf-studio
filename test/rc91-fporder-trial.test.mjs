@@ -67,3 +67,28 @@ test('stock TLS side controls hold the HTTP and TCP settings fixed',async()=>{
    '{ /Common/tcp { context all } /Common/http { context all } '+body.join(' ')+' } source-address-translation { type automap }');
  }
 });
+
+test('custom names, separate ports and monitor holdouts use identical validation guards',async()=>{
+ const {fpcustomVectors}=await import('./rc91-fpcustom-vectors.mjs');
+ assert.throws(()=>fpcustomVectors([]));
+ const rows=fpcustomVectors(),script=faststackScript('fpcustom');
+ const plan=JSON.parse(read('test/rc91-fpcustom-plan.json'));
+ assert.equal(rows.length,24);
+ assert.equal(new Set(rows.map(r=>r.commands.join('\n'))).size,24);
+ assert.deepEqual(script.match(/submit cli transaction[^']*/g),['submit cli transaction validate-only']);
+ assert.doesNotMatch(script,/save sys|load sys|commit cli/);
+ assert.deepEqual(script.split('\n').filter(line=>line.startsWith('trial ')),
+  rows.map(r=>'trial '+r.id+" '"+r.commands.join("' '")+"'"));
+ for(const [i,{id,commands}] of rows.entries()){
+  assert.equal(plan.rows[i].id,id);
+  assert.equal(plan.rows[i].proposal,hash(commands.join('\n')));
+  const [service,order,form]=id.split('-');
+  assert.equal(form,i%2?'explicit':'implicit');
+  assert.equal(commands[1].includes('monitor /Common/tcp'),service==='reports');
+  assert.ok(commands[2].includes(':'+ (service==='shop'?8443:4443)+' ip-protocol tcp'));
+  const profiles=commands[2].split(' profiles add { ')[1];
+  assert.equal([...profiles.matchAll(/\/Common\/(\w)\w*/g)].map(m=>m[1]).join(''),order);
+  if(i%2)assert.deepEqual(commands,rows[i-1].commands.map(line=>
+    line.replace(/\/Common\/(tcp|http) (?=\/|\} source-address)/g,'/Common/$1 { context all } ')));
+ }
+});

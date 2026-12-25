@@ -2,9 +2,44 @@
 //! listener. Standalone rollback commands must work one step at a time.
 use super::*;
 
-// On both VEs the bare HTTP name on a stock TLS bridge failed. Empty
-// settings braces and explicit 'context all' worked for every TCP spelling.
-// Keep these findings local to the measured service and transaction grammar.
+// Collection expansion normalizes a bare name to an empty block. Preserve
+// both spellings independently of the modeled graph and its baseline.
+#[derive(Clone, Copy, Default)]
+pub(super) struct Syntax {
+    tcp: bool,
+    http: bool,
+    client_ssl: bool,
+    server_ssl: bool,
+    partial: bool,
+}
+
+impl Syntax {
+    pub(super) fn bare(self) -> bool {
+        self.tcp || self.http || self.client_ssl || self.server_ssl
+    }
+
+    pub(super) fn update(&mut self, op: &str, prior: Option<&Field>, items: &[Tok]) {
+        *self = match op {
+            "replace-all-with" | "none" => Self::default(),
+            _ => Self {
+                partial: prior.and_then(Field::list).is_some_and(|v| !v.is_empty()),
+                ..*self
+            },
+        };
+        for (name, body) in checks::pairs(items) {
+            let bare = op != "delete" && body.is_none();
+            match name.word {
+                "tcp" | "/Common/tcp" => self.tcp = bare,
+                "http" | "/Common/http" => self.http = bare,
+                "clientssl" | "/Common/clientssl" => self.client_ssl = bare,
+                "serverssl" | "/Common/serverssl" => self.server_ssl = bare,
+                _ => {}
+            }
+        }
+    }
+}
+
+// Limit ordering rules to the stock listener fields exercised on the VEs.
 fn stock_bridge(o: &Obj) -> bool {
     let list = |name: &str| o.fields.get(name).and_then(Field::list);
     if o.repeated
@@ -60,7 +95,7 @@ fn stock_bridge(o: &Obj) -> bool {
     seen.len() == 4
 }
 
-pub(super) fn context(out: &mut checks::Results, key: &str, o: &Obj, bare: bool, new: bool) {
+pub(super) fn context(out: &mut checks::Results, key: &str, o: &Obj, spelling: Syntax, new: bool) {
     if o.kind != "ltm virtual" {
         return;
     }
@@ -79,14 +114,34 @@ pub(super) fn context(out: &mut checks::Results, key: &str, o: &Obj, bare: bool,
         });
     let implicit = checks::pairs(items)
         .any(|(p, opts)| p.word == "/Common/tcp" && opts.is_none_or(|args| args.is_empty()));
-    let message = if bare {
-        "Give /Common/http an explicit settings block, such as /Common/http { context all }. The tested dual TLS listener rejected the bare HTTP name."
-    } else if !known && new && implicit {
-        "Check the implicit transport context on this dual TLS listener. Use explicit context all for TCP and HTTP and verify the remaining profiles."
+    let bare = spelling.http || spelling.tcp;
+    let message = if known && bare && !spelling.partial {
+        // The VEs accepted bare transport names at the end of the list.
+        // Inspect consecutive attachments, independent of which SSL side
+        // comes first. A collection assembled across commands has no single
+        // raw spelling and stays outside this rule.
+        let mut tcp = false;
+        let mut http = false;
+        for ((prior, _), (next, _)) in checks::pairs(items).zip(checks::pairs(items).skip(1)) {
+            if matches!(next.word, "/Common/clientssl" | "/Common/serverssl") {
+                tcp |= spelling.tcp && prior.word == "/Common/tcp";
+                http |= spelling.http && prior.word == "/Common/http";
+            }
+        }
+        match (tcp,http) {
+            (true,true)=>"Give both TCP and HTTP an explicit settings block before the directional SSL profiles. Use /Common/tcp { context all } and /Common/http { context all }.",
+            (true,false)=>"Give TCP an explicit settings block before the directional SSL profile. Use /Common/tcp { context all } and verify again.",
+            (false,true)=>"Give HTTP an explicit settings block before the directional SSL profile. Use /Common/http { context all } and verify again.",
+            (false,false)=>return,
+        }
+    } else if bare && spelling.partial {
+        "Profile order across separate collection edits needs review. Use one complete replacement with explicit settings blocks for TCP and HTTP."
+    } else if !known && (bare || new && implicit) {
+        "Check the implicit transport context on this TLS listener. Use explicit context all for TCP and HTTP and verify the remaining profiles."
     } else {
         return;
     };
-    let failed = bare && known && new;
+    let failed = bare && known && new && !spelling.partial;
     let before = out.issues.len();
     out.issue(
         key,
@@ -149,7 +204,7 @@ pub(super) fn check_step(
     key: &str,
     listener: &Obj,
     source: &'static str,
-    bare_http: bool,
+    spelling: Syntax,
     cost: &mut usize,
 ) -> Result<Option<Value>, &'static str> {
     if listener.kind != "ltm virtual"
@@ -196,7 +251,7 @@ pub(super) fn check_step(
     extended::check(
         &mut r, &scope, &scope, &changed, &removed, false, release, 0,
     );
-    context(&mut r, key, listener, bare_http, false);
+    context(&mut r, key, listener, spelling, false);
     let issue = r
         .issues
         .into_iter()
