@@ -75,6 +75,12 @@ test('each profile comparison retains the original hold and replays the other in
      assert.notEqual(base,input.base);
      assert.equal(detail.baselineSha256,hash(base));
      assert.deepEqual(calls.splice(0,3),[[base,'PASS',true],[base,'PASS',true],[base,'FAIL',false]]);
+     if(detail.modules==='apm,ltm'&&/^apm url-filter /m.test(text)){
+      assert.equal(detail.decision,'BLOCK');
+      assert.match(detail.risk,/^URL_FILTER_UNTESTED/);
+      assert.equal(detail.risk.includes('URL_CATEGORY_UNTESTED'),text.includes('sys url-db url-category '));
+      assert.equal(detail.risk.includes('NO_BACKEND'),text.includes('ltm pool /Common/rc91_pool { }'));
+     }
      if(detail.decision==='BLOCK'){
       assert.ok(detail.risk&&detail.reason);
       blocks++;
@@ -90,7 +96,7 @@ test('each profile comparison retains the original hold and replays the other in
    }
   }
  }
- assert.deepEqual([seen.size,compared.size,heldProfiles,peers,prior,blocks,omitted],[8880,481,669,293,385,199,6]);
+ assert.deepEqual([seen.size,compared.size,heldProfiles,peers,prior,blocks,omitted],[8880,519,707,331,385,237,6]);
 });
 
 test('reject stale inputs, substituted reports and attempts to reuse a successful inverse as a control',async()=>{
@@ -124,4 +130,25 @@ test('reject stale inputs, substituted reports and attempts to reuse a successfu
  }
  const changed={...input};
  assert.equal(await compareRecordedProfiles(changed,async data=>{changed.base+=' ';return inspect(data)}),null);
+});
+
+test('filter comparison requires every service block during generation, restoration and the negative control',async()=>{
+ await prepareFull();
+ const input=profile('asm,ltm',selectCases('rc88-full-asm-cover1')[56].text);
+ const calls=[];
+ const result=await compareRecordedProfiles(input,async request=>{
+  const tx=await inspect(request);
+  calls.push(tx);
+  return tx;
+ });
+ assert.equal(result.comparisons[0].risk,'URL_FILTER_UNTESTED + URL_CATEGORY_UNTESTED + NO_BACKEND');
+ assert.equal(calls.length,4);
+ for(const index of [1,2,3]){
+  for(const code of ['URL_FILTER_UNTESTED','URL_CATEGORY_UNTESTED','NO_BACKEND']){
+   const copy=structuredClone(calls);
+   const r=copy[index].change_report;
+   r.factors=r.factors.filter(f=>f.code!==code);
+   assert.equal(await compareRecordedProfiles(input,async()=>copy.shift()),null);
+  }
+ }
 });

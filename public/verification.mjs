@@ -48,8 +48,8 @@ export function accessGuidance(tx,scope){
   return rows;
 }
 // The two columns are fixed TMSH list probes on ASM + LTM and APM + LTM.
-// Their labels and the four separate command examples are checked against
-// test/rc91-ve-shared.json. They never contribute to a verification result.
+// Their labels and command examples are checked against the paired
+// shared and filter receipts. They never contribute to a verification result.
 const sharedNamespaces=new Map([
   ['security log profile',['WARNING','UNEXPECTED',
     'ASM + LTM accepted create and create with delete. APM + LTM stopped both at the first command.']],
@@ -61,7 +61,8 @@ const sharedNamespaces=new Map([
   ['ltm lsn-pool',['UNEXPECTED','UNEXPECTED']],
   ['pem policy',['UNEXPECTED','UNEXPECTED']],
   ['security anti-fraud profile',['UNEXPECTED','UNEXPECTED']],
-  ['apm url-filter',['UNEXPECTED','OK']],
+  ['apm url-filter',['UNEXPECTED','OK',
+    'APM + LTM validated the detached filters alone and with a URL category or a Client SSL profile, including removal. ASM + LTM stopped at the first command. Check APM availability and verify filtering with traffic.']],
   ['security firewall rule-list',['UNEXPECTED','UNEXPECTED']],
   ['security firewall policy',['UNEXPECTED','UNEXPECTED']],
   ['gtm datacenter',['UNEXPECTED','UNEXPECTED']],
@@ -779,7 +780,8 @@ export function verification({$,work,api,secured,host,download}){
       }
       if(r.recordedMerge.serviceAlternative){
         const alternative=r.recordedMerge.serviceAlternative;
-        item(alternative.trafficReview?'Traffic comparison':r.recordedMerge.timingWarning?'Monitor timing comparison':
+        item(alternative.clientSsl?'Client SSL inheritance comparison':
+          alternative.trafficReview?'Traffic comparison':r.recordedMerge.timingWarning?'Monitor timing comparison':
           r.recordedMerge.record.native==='ACCEPTED'?'Capacity comparison':'Service correction',alternative.advice+' Both lab VEs accepted the alternative for configuration validation only.');
         showAlternative(alternative);
       }
@@ -986,6 +988,14 @@ export function verification({$,work,api,secured,host,download}){
               const alternative=await (retainedPort?dnatComparison:trafficReview?transportReviewComparison:capacity?capacityComparison:serviceComparison)(baseline,proposal,labProfile);
               if(alternative)evidence.serviceAlternative=alternative;
             }catch{/* A missing comparison cannot change the original decision. */}
+          }
+          if(evidence?.match&&evidence.blocked&&evidence.comparison.reason==='STRICT_REVIEW'&&
+             tx.findings.some(f=>f.code==='SSL_PAIR')&&tx.findings.some(f=>f.code==='UNRESOLVED')){
+            try{
+              const {clientSslComparison}=await import('./rc91-service-comparison.mjs');
+              const alternative=await clientSslComparison(baseline,proposal,labProfile);
+              if(alternative)evidence.serviceAlternative=alternative;
+            }catch{/* Optional lab comparisons cannot change the original decision. */}
           }
           if(evidence?.match&&evidence.blocked&&evidence.comparison.reason==='STRICT_REVIEW'&&
              tx.findings.some(f=>f.code==='FIRST_USE_RESIDUE')){

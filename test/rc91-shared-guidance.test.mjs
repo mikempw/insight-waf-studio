@@ -51,8 +51,15 @@ test('the namespace display tracks fifteen fixed list observations and the four 
   assert.equal(row.reads,'ASM + LTM · '+labels[asm.namespaces[i][1]]+' / APM + LTM · '+labels[apm.namespaces[i][1]]);
   assert.equal(row.object,gaps[i].object);
   assert.equal(row.line,i+1);
-  if(i>=3)assert.equal(row.control,'');
+  if(i>=3&&i!==7)assert.equal(row.control,'');
  }
+ const filter=JSON.parse(readFileSync(new URL('rc91-ve-filter.json',import.meta.url),'utf8'));
+ assert.deepEqual(filter.profiles,receipt.profiles);
+ assert.deepEqual(filter.reports.map(r=>r.namespaces[0]),receipt.reports.map(r=>r.namespaces[7]));
+ assert.ok(filter.reports[0].rows.every(r=>r[1]==='UNCLASSIFIED'&&r[2]==='1:UNEXPECTED'));
+ assert.deepEqual(filter.reports[1].rows.slice(0,8).map(r=>r[1]),Array(8).fill('ACCEPTED'));
+ assert.match(rows[7].control,/APM \+ LTM validated the detached filters/);
+ assert.match(rows[7].control,/ASM \+ LTM stopped at the first command/);
  assert.equal(receipt.perProfile,8);
  assert.deepEqual(asm.rows.slice(0,4).map(r=>r[1]),['ACCEPTED','ACCEPTED','ACCEPTED','MCPD_REJECTED']);
  assert.deepEqual(apm.rows.slice(0,4).map(r=>r.slice(1)),Array.from({length:4},()=>['UNCLASSIFIED','1:UNEXPECTED']));

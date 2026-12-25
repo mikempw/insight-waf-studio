@@ -51,7 +51,7 @@ def exercise(browser, origin, width):
         expect(panel).to_contain_text('ASM + LTM · unexpected argument or token / APM + LTM · list command succeeded')
         expect(panel).to_contain_text('pem policy /Common/rc91_pem · line 2')
         expect(panel).to_contain_text('ASM + LTM · unexpected argument or token / APM + LTM · unexpected argument or token')
-        expect(panel).not_to_contain_text('Separate validation-only example')
+        expect(panel).to_contain_text('APM + LTM validated the detached filters')
         at('[data-v="vConfig"]').click()
         at('#vMerge').fill(at('#vMerge').input_value()+' ')
         expect(panel).to_have_count(0)

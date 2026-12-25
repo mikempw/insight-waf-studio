@@ -113,10 +113,10 @@ test('every recorded result needs the original input, model profile and build',a
 });
 test('accepted reviews have an offline explanation or rehearsal and stay blocked',async()=>{
  const result=await rehearsalAudit(false,['state','triples']);
- assert.equal(result.total,125);
- assert.equal(result.structural,95);
+ assert.equal(result.total,122);
+ assert.equal(result.structural,92);
  assert.equal(result.counts.CURRENT_SETTING,12);
- assert.equal(result.alternatives,86);
+ assert.equal(result.alternatives,83);
  assert.equal(result.counts.MISSING_PRIOR,undefined);
  assert.equal(result.counts.FIRST_USE_BLOCKED,18);
  assert.equal(result.deploymentEnabled,false);

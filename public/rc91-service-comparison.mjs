@@ -49,6 +49,29 @@ function minimalComparison(text){
 export function serviceComparison(base,proposal,profile){
  return compare(base,proposal,profile,false);
 }
+// Constraints 34 and 33 were separately validated. The latter inherits its
+// parent settings and cannot resolve a missing certificate on the former.
+export async function clientSslComparison(base,proposal,profile){
+ try{
+  if(!profiles.includes(profile)||base!==modeledBaseline(profile)||
+     proposal!=='ltm profile client-ssl /Common/edge91_ssl { cert /Common/edge91_absent.crt defaults-from /Common/clientssl }\n')return null;
+  const text='ltm profile client-ssl /Common/edge91_ssl { defaults-from /Common/clientssl }\n';
+  const [original,sha256]=await Promise.all([digest(proposal),digest(text)]);
+  for(const modules of profiles){
+   const scope={modules,version:'17.5.1.6',build:'0.0.25',baselineSha256:await digest(modeledBaseline(modules))};
+   const input=matrixLookup({...scope,proposalSha256:original});
+   const example=matrixLookup({...scope,proposalSha256:sha256});
+   if(![input,example].every(r=>r?.exact&&!r.template&&!r.conflict&&!r.eligible&&r.native==='ACCEPTED'&&r.codes.length===0)||
+      input.strict!=='REVIEW'||input.rollback||input.warnings.length!==3||
+      !['UNRESOLVED','SSL_PAIR','ROLLBACK_REQUIRED'].every(code=>input.warnings.includes(code))||
+      example.strict!=='PASS'||!example.rollback||example.warnings.length)return null;
+  }
+  const advice='This separate lab example omits the unresolved certificate and inherits settings from /Common/clientssl. '+
+   'Your original profile stays blocked. For your service, configure a valid certificate and its matching key on the target, then verify the TLS handshake and rollback.';
+  return Object.freeze({advice,text,sha256,strict:'PASS',clientSsl:true,eligible:false,
+   nativeVerified:false,deploymentEnabled:false,rollbackVerified:false});
+ }catch{return null}
+}
 // A valid declaration may disable every backend or have an unattainable
 // minimum. These comparisons preserve the original acceptance and risk.
 export function capacityComparison(base,proposal,profile){
