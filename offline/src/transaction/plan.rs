@@ -36,6 +36,9 @@ fn collection(k: &str, items: &[Tok]) -> ResultText<()> {
             return Err(UNSUPPORTED);
         }
         let body = body.unwrap_or_default();
+        if k == "members" && monitor_readback(body) {
+            return Err("A full member restore would replay monitor-owned session or state. Supply a targeted rollback using explicit user settings.");
+        }
         if body.len() % 2 != 0 {
             return Err(UNSUPPORTED);
         }
@@ -53,6 +56,8 @@ fn collection(k: &str, items: &[Tok]) -> ResultText<()> {
                 ) | ("profiles", "context")
                     | ("persist", "default")
             ) || pair[1].group.is_some()
+                || (k == "members" && pair[0].word != "address"
+                    && !writable_member_scalar(pair[0].word, pair[1].word))
             {
                 return Err(UNSUPPORTED);
             }
@@ -201,14 +206,38 @@ fn field(buf: &mut String, k: &str, f: &Field, creating: bool, kind: &str) -> Re
     }
     Ok(())
 }
-// Reproduce the exact member edit exercised on the VE. Replacing the
-// collection would also replay unrelated members and transient monitor state.
-fn priority_inverse(old: &Field, new: &Field) -> Option<String> {
+// Patch only explicit scalar differences. Replacing the collection would
+// also replay unrelated members and transient monitor state.
+fn member_inverse(old: &Field, new: &Field) -> Option<String> {
     let (before, after) = (old.list()?, new.list()?);
     if before.len() != after.len() {
+        // When the retained prefix contains monitor readback, replacing all
+        // members would be unsafe. Append or remove just the changed suffix.
+        if checks::pairs(before).any(|(_, b)| b.is_some_and(monitor_readback)) {
+            if let Some(extra) = after.strip_prefix(before) {
+                let mut out = String::from(" members delete {");
+                for (name, _) in checks::pairs(extra) {
+                    if !checks::absolute(name.word) {
+                        return None;
+                    }
+                    token(name, &mut out).ok()?;
+                }
+                out.push_str(" }");
+                return Some(out);
+            }
+            if let Some(missing) = before.strip_prefix(after) {
+                collection("members", missing).ok()?;
+                let mut out = String::from(" members add {");
+                for t in missing {
+                    token(t, &mut out).ok()?;
+                }
+                out.push_str(" }");
+                return Some(out);
+            }
+        }
         return None;
     }
-    let mut inverse = None;
+    let mut inverse = String::new();
     for ((name, left), (other, right)) in checks::pairs(before).zip(checks::pairs(after)) {
         if name != other || !literal(name.word) || !checks::absolute(name.word) {
             return None;
@@ -220,25 +249,24 @@ fn priority_inverse(old: &Field, new: &Field) -> Option<String> {
         if a.len() != b.len() || a.len() % 2 != 0 {
             return None;
         }
+        inverse.push_str(&format!(" {} {{", name.word));
         for (x, y) in a.chunks_exact(2).zip(b.chunks_exact(2)) {
             if x == y {
                 continue;
             }
-            if inverse.is_some() || x[0] != y[0] || x[0].word != "priority-group"
+            if x[0] != y[0]
                 || x.iter().chain(y).any(|t| t.group.is_some())
-                || ![x[1].word, y[1].word].iter().all(|v| {
-                    v.bytes().all(|c| c.is_ascii_digit()) && v.parse::<u16>().is_ok()
-                })
+                || !writable_member_scalar(x[0].word, x[1].word)
+                || !writable_member_scalar(y[0].word, y[1].word)
             {
                 return None;
             }
-            inverse = Some(format!(
-                " members modify {{ {} {{ priority-group {} }} }}",
-                name.word, x[1].word
-            ));
+            token(&x[0], &mut inverse).ok()?;
+            token(&x[1], &mut inverse).ok()?;
         }
+        inverse.push_str(" }");
     }
-    inverse
+    (!inverse.is_empty()).then(|| format!(" members modify {{{inverse} }}"))
 }
 fn can_reset(k: &str, before: &Obj) -> bool {
     let opposite = match k {
@@ -398,7 +426,7 @@ fn render(base: &Db, state: &Db, keys: &[String], release: Option<[u32;4]>) -> R
                 if new.and_then(|b| b.fields.get(k)) != Some(f) {
                     if k == "members" && obj.kind == "ltm pool" && release == Some([17, 5, 1, 6]) {
                         if let Some(patch) = new.and_then(|b| b.fields.get(k))
-                            .and_then(|after| priority_inverse(f, after))
+                            .and_then(|after| member_inverse(f, after))
                         {
                             text.push_str(&patch);
                             continue;

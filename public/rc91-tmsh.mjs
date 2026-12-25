@@ -121,7 +121,7 @@ function transientReferencesKnown(batch){
     for(const [j,word] of tokens.entries()){
      if(!word.startsWith('/Common/')||['destination','pool'].includes(tokens[j-1]))continue;
      if(tokens[j+1]==='{'){
-      if(!['/Common/tcp','/Common/http','/Common/clientssl','/Common/serverssl','/Common/cookie'].includes(word)&&
+      if(!['/Common/tcp','/Common/udp','/Common/http','/Common/clientssl','/Common/serverssl','/Common/cookie'].includes(word)&&
          !created.has('ltm profile client-ssl '+word)&&!created.has('ltm profile server-ssl '+word))return false;
      }else if(!created.has('net vlan '+word))return false;
     }
@@ -136,31 +136,42 @@ async function sha(text){
  return Array.from(new Uint8Array(bytes),n=>n.toString(16).padStart(2,'0')).join('');
 }
 
+const restoreBinding='5314cc8d463038527070a4fbfbe753100057feb325da0ad0ec171ce0284ee279';
+const editBinding='131e969647f70d4698712ff1393ea09619d3f376edf9038e6cf707fa69be744b';
 const orderBinding='a321716c85926ba5ee15ce380734de12adbacee406d298c52b2933733140f6cb';
 const transientBinding='9e982b563e6dd2d7aa8294db26b2dc2cf636af5d5306da1b5f89950bd2fd17af';
 const protocolBinding='9b3220ab698d3cdcce94ec39b830bbe4b2ce5dadd29dd090ed5981c66b70f771';
 const outcomes=new Map([['A','ACCEPTED'],['R','MCPD_REJECTED'],['?','INCONCLUSIVE']]);
 // Separate evidence from prediction. A discarded cleanup says nothing about
 // the forward-only transaction, a different baseline, or committed recovery.
-export const pairedTransient=text=>pairedEvidence(text,false);
-export const pairedProtocol=text=>pairedEvidence(text,true);
-export const pairedOrder=text=>pairedEvidence(text,false,true);
-async function pairedEvidence(text,protocol,order=false){
+const references={
+ transient:[transientBinding,20,()=>import('./rc91-transient-data.mjs')],
+ protocol:[protocolBinding,24,()=>import('./rc91-protocol-data.mjs')],
+ order:[orderBinding,20,()=>import('./rc91-order-data.mjs')],
+ edit:[editBinding,44,()=>import('./rc91-edit-data.mjs')],
+ restore:[restoreBinding,16,()=>import('./rc91-restore-data.mjs')]
+};
+export const pairedTransient=text=>pairedEvidence(text,'transient');
+export const pairedProtocol=text=>pairedEvidence(text,'protocol');
+export const pairedOrder=text=>pairedEvidence(text,'order');
+export const pairedEdit=async text=>await pairedEvidence(text,'edit')??await pairedEvidence(text,'restore');
+async function pairedEvidence(text,kind){
  try{
   const batch=commands(text);
-  const binding=order?orderBinding:protocol?protocolBinding:transientBinding;
+  const [binding,size,load]=references[kind];
+  const protocol=kind==='protocol',order=kind==='order',edit=kind==='edit'||kind==='restore';
   if(!batch||!/^[a-f0-9]{64}$/.test(binding))return null;
-  const {default:data}=order?await import('./rc91-order-data.mjs'):protocol?await import('./rc91-protocol-data.mjs'):await import('./rc91-transient-data.mjs');
+  const {default:data}=await load();
   // Snapshot before digesting. Do not return references to the shared module.
   const encoded=JSON.stringify(data);
-  if(encoded.length>16384||await sha(encoded)!==binding)return null;
+  if(encoded.length>(edit?32768:16384)||await sha(encoded)!==binding)return null;
   const index=JSON.parse(encoded);
   const {version,build,started,finished,recordedAt,profiles,rows}=index;
-  const purpose=order?'paired-order-reference':protocol?'paired-protocol-reference':'paired-transient-reference';
+  const purpose='paired-'+kind+'-reference';
   if(index.schema!==1||index.purpose!==purpose||index.status!=='HOLD'||
     version!=='17.5.1.6'||build!=='0.0.25'||!Number.isSafeInteger(started)||!Number.isSafeInteger(finished)||
     started<=0||started>=finished||finished-started>1800000||new Date(finished).toISOString()!==recordedAt||
-    JSON.stringify(profiles)!=='["asm,ltm","apm,ltm"]'||Object.keys(rows).length!==(protocol?24:20)||
+    JSON.stringify(profiles)!=='["asm,ltm","apm,ltm"]'||Object.keys(rows).length!==size||
     index.unchanged!==true||index.validationOnly!==true||
     ['nativeVerified','eligible','deploymentEnabled','rollbackVerified','reentryAuthorized'].some(k=>index[k]!==false))return null;
   const digest=await sha(text.replaceAll('\r\n','\n').replace(/\n$/,''));
@@ -176,15 +187,20 @@ async function pairedEvidence(text,protocol,order=false){
   if(bucket!==(agree?a.bucket:'?')||code!==(agree?a.code:null))return null;
   const outcome=agree?a.outcome:a.bucket==='?'||b.bucket==='?'?'INCONCLUSIVE':'PROFILE_DISAGREEMENT';
   let alternative=null;
-  if((protocol||order)&&bucket==='R'){
+  if((protocol||order||edit)&&bucket==='R'){
    if(!Object.hasOwn(index.examples,target))return null;
    alternative=index.examples[target];
-   const corrected=rows[await sha(alternative)];
-   if(!corrected||corrected[0]!==target||corrected[1]!==commands(alternative)?.length||
-      corrected[2]!=='A'||corrected[3]!==null||JSON.stringify(corrected[4])!=='[["A",null],["A",null]]')return null;
+   if(kind==='restore'){
+    const prior=await pairedEvidence(alternative,'edit');
+    if(!prior||prior.id!==target||prior.bucket!=='A')return null;
+   }else{
+    const corrected=rows[await sha(alternative)];
+    if(!corrected||corrected[0]!==target||corrected[1]!==commands(alternative)?.length||
+       corrected[2]!=='A'||corrected[3]!==null||JSON.stringify(corrected[4])!=='[["A",null],["A",null]]')return null;
+   }
   }
   return Object.freeze({id,count,bucket,code,outcome,observations:Object.freeze(observations),
-   ...(protocol?{alternative}:order?{order:true,alternative}:{}),
+   ...(edit?{edit:true,alternative}:protocol?{alternative}:order?{order:true,alternative}:{}),
    started,finished,recordedAt,version,build,validationOnly:true,unchanged:true,status:'HOLD',
    nativeVerified:false,eligible:false,rollbackVerified:false,reentryAuthorized:false,deploymentEnabled:false});
  }catch{return null}
@@ -302,6 +318,85 @@ async function canceledDependency(batch,base,text,inspectPrefix){
 
 // Predict from strict Rust/WASM reports. No result lookup or input substitution.
 // Only the separately displayed record can claim VE acceptance.
+// Classify only the final failing edit of an internally consistent service.
+// Earlier failures can be overwritten by a later instruction. Never infer
+// a device response from a malformed transaction, a prefix, or an undo.
+function serviceEditRisk(tx,batch,matches,empty){
+ const c=batch.at(-1),last=batch.length-1;
+ if(tx.change_report.decision!=='BLOCK'||tx.rollback_gate?.verified!==false||
+    !['FAIL','REVIEW'].includes(tx.status)||tx.status!==tx.forward_status||
+    !batch.every(b=>['ltm node','ltm pool','ltm virtual'].includes(b.kind))||
+    !batch.some(b=>b.action==='modify')||!tx.steps.every(matches)||
+    !tx.steps.slice(0,last).every(s=>s.status==='STAGED'))return false;
+ const findings=tx.findings.filter(f=>f.source==='candidate');
+ if(!findings.length||tx.findings.some(f=>f.source!=='candidate'&&
+   !(f.source==='rollback'&&f.code==='ROLLBACK_REQUIRED'&&f.level===tx.status)))return false;
+ const {fields='',kind,object,action}=c;
+ if(tx.steps[last].status==='FAILED'&&tx.staged_count===last){
+  if(action!=='modify'||!findings.every(f=>f.level==='FAIL'&&f.line===last+1&&f.object===object))return false;
+  const staging=findings.find(f=>f.code==='TRANSACTION');
+  if(!staging)return false;
+  if(kind==='ltm pool'&&findings.length===1){
+   return fields.startsWith('members modify { ')&&staging.message==='Member modify requires an existing pool member.'||
+    fields.startsWith('members add { ')&&staging.message==='Collection entry already exists.';
+  }
+  return kind==='ltm virtual'&&fields==='source-address-translation { type snat }'&&findings.length===2&&
+   findings.some(f=>f.code==='SNAT_POOL');
+ }
+ if(tx.steps[last].status!=='STAGED'||tx.staged_count!==batch.length||findings.length!==1)return false;
+ const [f]=findings;
+ if(action==='delete'){
+  const owner=batch[f.line-1];
+  return kind==='ltm pool'&&f.code==='REMOVED_DEPENDENCY'&&f.level==='FAIL'&&owner?.action==='modify'&&
+   owner.kind==='ltm virtual'&&owner.object===f.object&&owner.fields==='pool '+object.slice(9);
+ }
+ if(f.object!==object||action!=='modify')return false;
+ if(f.code==='UNRESOLVED'){
+  const ref=kind==='ltm pool'?/^monitor (\/Common\/[\w.-]+)$/.exec(fields):
+   kind==='ltm virtual'?/^(?:pool |source-address-translation \{ type snat pool )(\/Common\/[\w.-]+)(?: \})?$/.exec(fields):null;
+  return !!ref&&(empty||f.level==='FAIL')&&f.message.includes(' '+ref[1]+'.')&&!batch.some(b=>b.object.endsWith(' '+ref[1]));
+ }
+ if(f.level!=='FAIL')return false;
+ if(kind==='ltm pool')return f.code==='MEMBER_RATIO'&&fields.startsWith('members modify { ')&&fields.includes(' ratio 0 ');
+ return kind==='ltm virtual'&&protocolFailures.get(kind).has(f.code)&&
+   (fields.startsWith('ip-protocol ')||fields.startsWith('profiles replace-all-with { '));
+}
+
+// The VE can accept a replacement after a missing reference or protocol
+// mismatch. Confirm the exact failing prefix, then keep that prefix blocked.
+// A range error is different. Even a later correction cannot clear it.
+async function restoredEdit(tx,batch,base,text,inspectPrefix){
+ if(base!==labBase||batch.length!==6||typeof inspectPrefix!=='function'||
+    !tmshDraft(text)||tx.status!==tx.forward_status||tx.staged_count!==6||
+    !batch.slice(0,4).every(c=>c.action==='create')||
+    batch.slice(0,4).map(c=>c.kind).join()!=='ltm node,ltm node,ltm pool,ltm virtual')return false;
+ const [bad,reset]=batch.slice(4);
+ if(bad.action!=='modify'||reset.action!=='modify'||bad.object!==reset.object)return false;
+ const tcp='/Common/tcp { context all } /Common/http { context all }';
+ const expected=bad.kind==='ltm pool'&&/^monitor \/Common\/[\w.-]+$/.test(bad.fields)&&
+  reset.fields==='monitor /Common/http'?'UNRESOLVED':
+  bad.kind==='ltm virtual'&&reset.fields==='ip-protocol tcp profiles replace-all-with { '+tcp+' }'?
+   (bad.fields==='ip-protocol udp'?'UDP_TCP_PROFILE':
+    bad.fields==='profiles replace-all-with { /Common/udp { context all } }'?'TCP_UDP_PROFILE':null):
+  bad.kind==='ltm virtual'&&/^source-address-translation \{ type snat pool \/Common\/[\w.-]+ \}$/.test(bad.fields)&&
+   reset.fields==='source-address-translation { type automap }'?'UNRESOLVED':null;
+ if(!expected)return false;
+ if(tx.status==='PASS'){
+  if(tx.findings.length||!tx.rollback_gate.verified||tx.coverage.gap_count)return false;
+ }else if(tx.status!=='REVIEW'||tx.rollback_gate.verified||tx.findings.length!==2||
+   tx.findings[0].code!=='INTERMEDIATE_REFERENCE'||tx.findings[0].object!==bad.object||
+   tx.findings[1].code!=='ROLLBACK_REQUIRED')return false;
+ for(const count of [4,5]){
+  const prefix=text.split('\n').slice(0,count).join('\n').replace(/\r$/,'');
+  const report=await inspectPrefix(base,prefix);
+  const prediction=await tmshForecast(report,base,prefix);
+  if(count===4&&prediction!=='ACCEPTANCE_POSSIBLE')return false;
+  if(count===5&&(prediction!=='REJECTION_RISK'||!report.findings.some(f=>
+    f.source==='candidate'&&f.code===expected&&f.object===bad.object)))return false;
+ }
+ return true;
+}
+
 export async function tmshForecast(tx,base,text,inspectPrefix){
  try{
   const r=tx.change_report,c=tx.coverage,batch=commands(text);
@@ -322,6 +417,19 @@ export async function tmshForecast(tx,base,text,inspectPrefix){
    return forecastAcl(tx,batch,matches);
   }
   if(c.indexed_only!==0)return 'UNKNOWN';
+  // MCPD validates an explicitly written member ratio even if the
+  // transaction later overwrites it. Validate the entire stopped trace.
+  if(tx.status==='FAIL'&&tx.forward_status==='FAIL'&&r.decision==='BLOCK'&&
+    tx.rollback_gate?.verified===false&&tx.findings.some(f=>{
+     const i=f.line-1,s=tx.steps[i],cmd=batch[i];
+     return f.source==='candidate'&&f.level==='FAIL'&&f.code==='MEMBER_RATIO'&&
+      cmd?.kind==='ltm pool'&&s?.status==='FAILED'&&s.object===f.object&&matches(s,i)&&
+      cmd.fields?.startsWith('members modify { ')&&cmd.fields.includes(' ratio 0 ')&&
+      i<batch.length-1&&tx.staged_count===i&&tx.steps.every((step,j)=>
+       j<i?step.status==='STAGED'&&matches(step,j):j===i||
+       step.status==='SKIPPED'&&step.action==='command'&&step.object===''&&step.line===j+1&&step.step===j+1);
+    }))return 'REJECTION_RISK';
+  if(serviceEditRisk(tx,batch,matches,base===labBase&&tmshDraft(text)))return 'REJECTION_RISK';
   // A reserved VLAN name fails while staging. Subsequent steps are skipped.
   if(tx.status==='FAIL'&&tx.forward_status==='FAIL'&&tx.findings.some(f=>{
    const i=f.line-1,s=tx.steps[i];
@@ -331,6 +439,7 @@ export async function tmshForecast(tx,base,text,inspectPrefix){
     tx.staged_count===i&&tx.steps.every((step,j)=>j<i?step.status==='STAGED'&&matches(step,j):j===i||step.status==='SKIPPED');
   }))return 'REJECTION_RISK';
   if(tx.staged_count!==batch.length||!tx.steps.every((s,i)=>s.status==='STAGED'&&matches(s,i)))return 'UNKNOWN';
+  if(await restoredEdit(tx,batch,base,text,inspectPrefix))return 'RESTORED_ONLY';
   // Final candidate failures only. A rejected intermediate state does not
   // predict the outcome of a batch that later modifies or removes it.
   if(tx.forward_status==='FAIL'&&tx.status==='FAIL'&&r.decision==='BLOCK'&&

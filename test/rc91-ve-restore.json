@@ -1,0 +1,191 @@
+{
+  "result": "OBSERVED",
+  "purpose": "restore-discard",
+  "status": "HOLD",
+  "version": "17.5.1.6",
+  "build": "0.0.25",
+  "vectorDigest": "6782b0b2469a31812bc5d715fdc7165b91519251f1acb7e97f5b14fc4c3b8967",
+  "perProfile": 16,
+  "validationOnly": true,
+  "unchanged": true,
+  "quarantines": 2,
+  "rollbackVerified": false,
+  "serviceRecoveryVerified": false,
+  "historicalRecoveryVerified": false,
+  "exclusiveWriterProven": false,
+  "reentryAuthorized": false,
+  "deploymentEnabled": false,
+  "profiles": [
+    "asm,ltm",
+    "apm,ltm"
+  ],
+  "started": 1798159598749,
+  "finished": 1798159776139,
+  "reports": [
+    [
+      [
+        "add-generated",
+        "ACCEPTED",
+        null
+      ],
+      [
+        "remove-generated",
+        "ACCEPTED",
+        null
+      ],
+      [
+        "ratio-zero-restored",
+        "MCPD_REJECTED",
+        "01070712:3"
+      ],
+      [
+        "monitor-missing-restored",
+        "ACCEPTED",
+        null
+      ],
+      [
+        "protocol-only-restored",
+        "ACCEPTED",
+        null
+      ],
+      [
+        "profile-only-restored",
+        "ACCEPTED",
+        null
+      ],
+      [
+        "snat-missing-restored",
+        "ACCEPTED",
+        null
+      ],
+      [
+        "multi-forward",
+        "ACCEPTED",
+        null
+      ],
+      [
+        "multi-generated",
+        "ACCEPTED",
+        null
+      ],
+      [
+        "multi-wrong",
+        "ACCEPTED",
+        null
+      ],
+      [
+        "session-forward",
+        "ACCEPTED",
+        null
+      ],
+      [
+        "session-generated",
+        "ACCEPTED",
+        null
+      ],
+      [
+        "state-forward",
+        "ACCEPTED",
+        null
+      ],
+      [
+        "state-generated",
+        "ACCEPTED",
+        null
+      ],
+      [
+        "connection-limit-forward",
+        "ACCEPTED",
+        null
+      ],
+      [
+        "connection-limit-generated",
+        "ACCEPTED",
+        null
+      ]
+    ],
+    [
+      [
+        "add-generated",
+        "ACCEPTED",
+        null
+      ],
+      [
+        "remove-generated",
+        "ACCEPTED",
+        null
+      ],
+      [
+        "ratio-zero-restored",
+        "MCPD_REJECTED",
+        "01070712:3"
+      ],
+      [
+        "monitor-missing-restored",
+        "ACCEPTED",
+        null
+      ],
+      [
+        "protocol-only-restored",
+        "ACCEPTED",
+        null
+      ],
+      [
+        "profile-only-restored",
+        "ACCEPTED",
+        null
+      ],
+      [
+        "snat-missing-restored",
+        "ACCEPTED",
+        null
+      ],
+      [
+        "multi-forward",
+        "ACCEPTED",
+        null
+      ],
+      [
+        "multi-generated",
+        "ACCEPTED",
+        null
+      ],
+      [
+        "multi-wrong",
+        "ACCEPTED",
+        null
+      ],
+      [
+        "session-forward",
+        "ACCEPTED",
+        null
+      ],
+      [
+        "session-generated",
+        "ACCEPTED",
+        null
+      ],
+      [
+        "state-forward",
+        "ACCEPTED",
+        null
+      ],
+      [
+        "state-generated",
+        "ACCEPTED",
+        null
+      ],
+      [
+        "connection-limit-forward",
+        "ACCEPTED",
+        null
+      ],
+      [
+        "connection-limit-generated",
+        "ACCEPTED",
+        null
+      ]
+    ]
+  ],
+  "evidence": "0483b75d1835486ee1da10882df99627433c2c927adb8b483610a45ab5778195"
+}
