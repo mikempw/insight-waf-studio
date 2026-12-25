@@ -4,6 +4,7 @@
 import {createHash} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 import {dual,dualUndo} from '../test/rc29-network.mjs';
+import {httpIndex} from './rc91-http-index.mjs';
 
 const pinned={
  'rc29-traffic':'1bef37041e935a4af16715be939890114cdc9fa65098b7325fd57a4561aa9c75',
@@ -43,6 +44,20 @@ export function trafficCoverage(load=read){
 
  const network=receipts['rc29-traffic'];
  if(network.fixtureSHA256!==sha(JSON.stringify([dual,dualUndo])))throw Error('RC.29 command arrays changed');
+ const fixtureFile='test/rc29-traffic.json',receiptFile='test/rc91-ve-http.json';
+ const {index,binding}=httpIndex(load(receiptFile),load(fixtureFile));
+ const {history}=index;
+ // One fixture, two historic runs and two different validation transcripts.
+ // Neither abbreviations, subsets nor changed controls inherit these counters.
+ const transcripts=[history.forwardSha256,history.combinedSha256].map(sha256=>{
+  const [id,count,bucket,code,pair]=index.rows[sha256];
+  return {id,count,sha256,bucket,code,observations:pair.map(([result,diagnostic,detail],i)=>
+   ({profile:index.profiles[i],bucket:result,code:diagnostic,detail}))};
+ });
+ const links=[{fixtureFile,fixtureSha256:history.fixtureSha256,receiptFile,
+  receiptSha256:index.receiptDigest,indexSha256:binding,recordedAt:index.recordedAt,
+  profiles:history.runs.map(({profile},i)=>({profile,path:'runs.'+i})),transcripts,
+  validationOnly:true,unchanged:true,trafficVerified:false,rollbackVerified:false,baselineVerified:false}];
  network.runs.forEach((r,i)=>add('rc29-traffic','runs.'+i,'LTM standalone HTTP monitor outage','observed',{
   provisioned:r.provisioned,baseline:r.baseline,outage:r.outage,recovered:r.recovered,
   columns:['originA','originB','missed']
@@ -125,7 +140,8 @@ export function trafficCoverage(load=read){
    rc29FixtureSha256:network.fixtureSHA256,
    rc29Scope:'Digest of JSON forward and inverse command arrays only. No complete running baseline.',
    haScope:'RC.51 and RC.52 hash selected LTM service objects. Peer comparison omits vs-index.',
-   completeBaselineAndChangeBindings:0,pairedRc91ValidationLinks:0,
+   completeBaselineAndChangeBindings:0,pairedRc91ValidationLinks:links.length,
+   pairedCommandTranscripts:transcripts.length,matchedHistoricalRecords:history.runs.length,links,
    proposalVerified:false,rollbackVerifiedForCustomer:false,deploymentEnabled:false
   },
   limits:[
@@ -134,7 +150,8 @@ export function trafficCoverage(load=read){
    'Receipt hashes cover LF-normalized UTF-8 files. They do not authenticate a device or identify its configuration. Missing build metadata stays null.',
    'A and B count backend replies. X means HTTP 503 in RC.49 and RC.50, and a failed attempt during the RC.52 pause. Missing phases had no retained probes.',
    'The IPv6 diagnostic and final trial do not erase the earlier failure. HA recovery included lost requests and dual-active reports. Established sessions remain unqualified.',
-   'Verify-merge, validation-only transactions and synthetic runs cannot establish traffic behavior. No historical result transfers to RC.91 or to a customer plan.'
+   'RC.91 links the RC.29 HTTP creation batch and the combined creation and cleanup batch by exact command content. The cleanup was never tested alone on a committed service in this validation trial.',
+   'Verify-merge, validation-only transactions and synthetic runs cannot establish traffic behavior. No historical traffic result transfers to RC.91 or to a customer plan.'
   ],
   sources,records
  };

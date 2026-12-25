@@ -29,11 +29,25 @@ test('traffic totals track receipt entries, with a unique location for each obse
  assert.equal(locations.size,31);
 });
 
-test('historical digests and recorded recovery confer no paired or customer qualification',()=>{
+test('only one historical fixture links to the paired validation and no customer configuration is qualified',()=>{
  const b=report.binding;
  assert.equal(b.rc29FixtureSha256,'421161c7b732efc459d71ee0ef3356c44b7049f6455d45a91f98bff7ea0e2b31');
  assert.equal(b.completeBaselineAndChangeBindings,0);
- assert.equal(b.pairedRc91ValidationLinks,0);
+ assert.equal(b.pairedRc91ValidationLinks,1);
+ assert.equal(b.pairedCommandTranscripts,2);
+ assert.equal(b.matchedHistoricalRecords,2);
+ assert.equal(b.links.length,1);
+ const [link]=b.links;
+ assert.equal(link.fixtureFile,'test/rc29-traffic.json');
+ assert.equal(link.fixtureSha256,b.rc29FixtureSha256);
+ assert.equal(link.receiptFile,'test/rc91-ve-http.json');
+ assert.equal(link.receiptSha256,createHash('sha256').update(raw(link.receiptFile).replaceAll('\r\n','\n')).digest('hex'));
+ assert.deepEqual(link.profiles,[{profile:'asm,ltm',path:'runs.0'},{profile:'apm,ltm',path:'runs.1'}]);
+ assert.deepEqual(link.transcripts.map(({id,count})=>[id,count]),[['forward',8],['combined',16]]);
+ assert.deepEqual(link.transcripts.map(({bucket,code})=>[bucket,code]),[['A',null],['R','01070061:3']]);
+ assert.equal(link.validationOnly,true);
+ assert.equal(link.unchanged,true);
+ for(const flag of ['trafficVerified','rollbackVerified','baselineVerified'])assert.equal(link[flag],false);
  assert.equal(b.proposalVerified,false);
  assert.equal(b.rollbackVerifiedForCustomer,false);
  assert.equal(b.deploymentEnabled,false);
@@ -85,6 +99,8 @@ test('accept either checkout newline convention and refuse edited or swapped tra
  assert.throws(()=>trafficCoverage(f=>raw(f).replace('XXXXXBBBB','BBBBBBBBB')),/Unreviewed traffic receipt test\/rc52-live/);
  assert.throws(()=>trafficCoverage(f=>raw(f.replace('rc51-live','rc52-live'))),/Unreviewed traffic receipt test\/rc51-live/);
  assert.throws(()=>trafficCoverage(f=>raw(f).replace('"proposalVerified": false','"proposalVerified": true')),/Unreviewed traffic receipt/);
+ assert.throws(()=>trafficCoverage(f=>f==='test/rc91-ve-http.json'?raw(f)+' ':raw(f)));
+ assert.throws(()=>trafficCoverage(f=>raw(f.replace('rc91-ve-http','rc91-ve-order'))));
 });
 
 test('the read-only Qualification archive is bound to the full audited receipt set',()=>{
@@ -119,6 +135,12 @@ test('the read-only Qualification archive is bound to the full audited receipt s
  }
  const samples=observations;
  assert.ok(samples['rc29-traffic'].includes('all '+at('rc29-traffic','runs.0').outage[1]+' requests reached origin B'));
+ assert.match(samples['rc29-traffic'],/one HTTP fixture by command hash.*accepted the same 8 creation commands.*rejected the separate 16-command batch.*01070061:3/);
+ assert.match(samples['rc29-traffic'],/validation only.*lacks the full starting configuration.*sent no HTTP requests/);
+ assert.ok(samples['rc29-traffic'].includes(report.binding.links[0].receiptFile));
+ for(const [name,text] of Object.entries(samples)){
+  if(name!=='rc29-traffic')assert.ok(!text.includes(report.binding.links[0].receiptFile));
+ }
  for(const key of ['fast','source']){
   assert.ok(samples['rc30-ltm-traffic'].includes(at('rc30-ltm-traffic',key).requests+' requests'));
  }

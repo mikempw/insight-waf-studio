@@ -280,7 +280,7 @@ function verdictGuide(panel,results){
 export function trafficEvidence(){
  const panel=element('details','');
  panel.id='vTraffic';
- panel.setAttribute('data-traffic-sha256','664e866a62efa24dc43d6a188488ae64415f67bf2ee874fd5242cdd77ddb4011');
+ panel.setAttribute('data-traffic-sha256','11439e24acf3c12dd42e4163e4e5bb71d375d1b3d4cc3924e87555ba613bd879');
  panel.append(element('summary','Recorded TMM traffic · 31 lab records'),
   element('p','MCPD checks configuration. These separate lab probes measured traffic through TMM. No record links a complete starting configuration and change to a paired RC.91 check. These samples cannot verify your draft, rollback or deployment.'),
   element('p','12 files · 20 expected outcomes, 7 recoveries after faults, 1 failure, 1 diagnostic run, 1 interruption and 1 quarantine. Expected outcomes include intentional blocks. Repeat runs and individual fleet members count separately.'),
@@ -295,7 +295,9 @@ export function trafficEvidence(){
   panel.append(detail);
  }
  service('rc29-traffic',2,build,'LTM · HTTP monitor outage',
-  'In each standalone run, all 8 requests reached origin B while A was down. Both origins served traffic again after recovery. Provisioning ASM or APM alongside LTM did not exercise their policies.');
+  'In each standalone run, all 8 requests reached origin B while A was down. Both origins served traffic again after recovery. Provisioning ASM or APM alongside LTM did not exercise their policies.',
+  'RC.91 matched one HTTP fixture by command hash. Both VEs accepted the same 8 creation commands. Both rejected the separate 16-command batch combining setup and cleanup with MCPD code 01070061:3. These checks used validation only. No changes were committed.',
+  'The RC.29 file lacks the full starting configuration. RC.91 sent no HTTP requests and did not test removal from a committed service. See test/rc91-ve-http.json for the separate command results.');
  service('rc30-ltm-traffic',3,null,'LTM · FastHTTP and source persistence',
   'FastHTTP served 24 requests without persistence. In a separate persistence test both sources initially used one origin for 24 requests. The four-source repeat kept each source on one origin across 48 requests and used both origins.');
  service('rc32-traffic',4,null,'LTM · IPv4 and IPv6 priority, including a failed recovery',

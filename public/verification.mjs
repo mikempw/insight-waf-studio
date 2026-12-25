@@ -38,6 +38,7 @@ export function verification({$,work,api,secured,host,download}){
     $('vCommandsLabel').hidden=merging();
     $('vAclBuilder').hidden=planView||merging();
     $('vEditBuilder').hidden=planView||merging();
+    $('vHttpBuilder').hidden=planView||merging();
     $('vLoadedUndo').hidden=planView||merging()||!editSession?.undo;
     $('vLoadedUndoText').textContent=editSession?.undo||'';
     $('vMergeBox').hidden=!merging();
@@ -96,6 +97,7 @@ export function verification({$,work,api,secured,host,download}){
     const {doc,original}=planView?{}:state();
     const merge=merging();
     return {merge,plan:planView,baseline:base,profile:labProfile,proposal:merge?$('vMerge').value:commands.value,
+      httpChoice:!merge&&editSession?.http?$('vHttpCase')?.value:null,
       doc,original,draftRaw:doc?.raw,originalRaw:original?.raw};
   }
   function sameInputs(saved){
@@ -115,6 +117,7 @@ export function verification({$,work,api,secured,host,download}){
     $('vFirewallDrafts').inert=value;
     $('vAclDrafts').inert=value;
     $('vEditDrafts').inert=value;
+    $('vHttpDrafts').inert=value;
     $('vTierDrafts').inert=value;
     $('vPersistenceDrafts').inert=value;
     $('vSnatDrafts').inert=value;
@@ -453,7 +456,7 @@ export function verification({$,work,api,secured,host,download}){
     const constraint=combinedConstraint(tx);
     if(constraint){r.combinedConstraint=constraint;item("Separate rollback required",constraint.message)}
     const uncertain=r.ltm&&(r.ltm.forecast!=='ACCEPTANCE_POSSIBLE'||r.ltm.record?.bucket==='?');
-    const review=uncertain||modelOnly||constraint||(tx&&(tx.status!=='PASS'||decision!=='READY_FOR_REVIEW'))||(waf&&waf.status!=='PASS');
+    const review=r.httpReplay||uncertain||modelOnly||constraint||(tx&&(tx.status!=='PASS'||decision!=='READY_FOR_REVIEW'))||(waf&&waf.status!=='PASS');
     mark('vState',blocked?'Change blocked':review?'Review needed':'Offline checks passed',blocked?'bad':review?'review':'good');
     const status=(id,x)=>{if(x)mark(id,x.status,x.status==='PASS'?'good':failed(x)?'bad':'review')};
     status('vTx',tx);status('vWaf',waf);
@@ -462,6 +465,7 @@ export function verification({$,work,api,secured,host,download}){
     if(supplied)item('Supplied rollback',supplied.verified?'Verified against the synthetic configuration only.':
       'Blocked. The supplied rollback did not establish restoration of the starting configuration.');
     mark('vRisk',constraint?'Separate rollback':tx?(decision==='READY_FOR_REVIEW'?'No block':decision||'Unknown'):'Policy only',decision==='BLOCK'?'bad':decision==='REVIEW'?'review':'');
+    if(r.httpReplay&&!blocked)mark('vRisk','Separate rollback','review');
     if(r.ltm)showTransactionForecast(r.ltm.record,r.ltm.forecast,true);
     if(uncertain){
       mark('vTx','Unverified','review');
@@ -549,7 +553,7 @@ export function verification({$,work,api,secured,host,download}){
     }else text('vCheckpoint','No policy in this review.');
     for(const f of [...(tx?.findings||[]),...(waf?.findings||[]),...(recovery?.findings||[])].slice(0,60))item(f.code+(f.line?' · line '+f.line:''),[f.message,f.remediation].filter(Boolean).join(' '));
     item('Required rollback',[$('vReverse').textContent,$('vCheckpoint').textContent].join(' '));
-    r.sendable=!!(!merge&&!uncertain&&!constraint&&snapshot&&tx&&!blocked&&tx.status==='PASS'&&['READY_FOR_REVIEW','REVIEW'].includes(decision)&&(!waf||waf.status==='PASS'));
+    r.sendable=!!(!r.httpReplay&&!merge&&!uncertain&&!constraint&&snapshot&&tx&&!blocked&&tx.status==='PASS'&&['READY_FOR_REVIEW','REVIEW'].includes(decision)&&(!waf||waf.status==='PASS'));
     if(snapshot&&!r.sendable)text('vResult','The offline review must clear the TMSH, rollback and policy checks before a native comparison. Resolve any blocked risk findings.');
     if(r.sendable){
       text('vPayload',commands.value+'\n\nGenerated inverse for the second check\n'+tx.generated_rollback.script);$('vSendBox').hidden=false;
@@ -668,6 +672,11 @@ export function verification({$,work,api,secured,host,download}){
       }catch(e){if(token===generation){mark('vState','Check inputs','bad');item('Verification stopped',e.message);pane('vReview')}}
       finally{lock(false)}
       return;
+    }
+    if(editSession?.http&&editSession.http!==$('vHttpCase')?.value){
+      invalidate();pane('vConfig');mark('vState','Check rollback','review');
+      text('vInputError','The selected rollback differs from the editor. Replay the HTTP example or reselect the loaded rollback.');
+      $('vHttpBuilder').open=true;$('vHttpCase')?.focus();return;
     }
     if(partialLtm&&firewallCommands(commands.value)){
       invalidate();pane('vConfig');mark('vState','Full baseline needed','bad');
@@ -796,14 +805,24 @@ export function verification({$,work,api,secured,host,download}){
       const undo=synthetic&&editSession.undo;
       const tx=undo?await inspect(8,originalBase,proposal,'17.5.1.6\n'+undo):
         base?await inspect(7,originalBase,proposal,snapshot?.version):null;
-      let supplied;
-      if(undo){
+      let supplied,httpPanel;
+      const http=synthetic&&editSession.http;
+      if(http){
+        const {boundHttp,httpReview,httpRequest}=await import('./rc91-http-builder.mjs');
+        const check=await boundHttp(tx,originalBase,proposal,undo);
+        supplied=check.verified;
+        if(check.id===http){
+          // Keep this diagnostic out of the strict verdict and saved report.
+          const trace=await inspect(8,originalBase,proposal,'17.5.1.6\n'+undo,JSON.stringify(httpRequest)).catch(()=>null);
+          httpPanel={panel:httpReview(tx,trace,check)};
+        }
+      }else if(undo){
         const {boundEditUndo}=await import('./rc91-edit-builder.mjs');
         supplied=await boundEditUndo(tx,originalBase,proposal,undo);
         if(supplied&&editSession?.wrong&&editSession.proposal===proposal)
           throw Error('The model unexpectedly accepted a deliberately incorrect rollback. Keep this edit blocked.');
       }
-      const ltm=tx&&(pairedLtm(proposal)||tmshDraft(proposal))?
+      const ltm=!http&&tx&&(pairedLtm(proposal)||tmshDraft(proposal))?
         {record:synthetic?null:await labCommands(proposal),forecast:await tmshForecast(tx,originalBase,proposal,inspectPrefix)}:null;
       if(generatedRecovery(tx)&&!await boundRecovery(tx,originalBase,proposal))
         throw Error('Rollback evidence does not match this configuration, change and inverse. Use localhost or HTTPS and rerun verification.');
@@ -812,10 +831,15 @@ export function verification({$,work,api,secured,host,download}){
       if(!sameInputs(draft))throw Error('The inputs changed. Rerun verification.');
       report={tx,waf,recovery,device:null,...(ltm?{ltm}: {})};
       if(undo)report.suppliedEdit={verified:supplied};
-      if(synthetic)report.syntheticEdit='Synthetic baseline only. No recorded VE result applies. Offline rollback does not prove live restoration.'+
+      if(http){
+        report.httpReplay=true;
+        report.syntheticEdit=(httpPanel?'Synthetic baseline and request. Only exact command sequences can match the lab records.':
+          'The HTTP example changed. No recorded result applies. Replay an unedited example to compare.')+
+          ' Offline rollback does not prove live restoration.';
+      }else if(synthetic)report.syntheticEdit='Synthetic baseline only. No recorded VE result applies. Offline rollback does not prove live restoration.'+
         (editSession.proposal===proposal?' '+editSession.note:'');
       if(planView&&staged?.batch===commands.value)staged.result=report;
-      render(report,draft);pane('vReview');
+      render(report,draft,null,httpPanel);pane('vReview');
     }catch(e){if(token===generation){mark('vState','Check inputs','bad');item('Verification stopped',e.message);pane('vReview')}}
     finally{lock(false)}
   }
@@ -1122,6 +1146,26 @@ export function verification({$,work,api,secured,host,download}){
       }});
     }catch{root.textContent='Unable to load AFM transactions. Reopen to retry.'}
     finally{loadingAcl=false}
+  };
+  let loadingHttp=false;
+  $('vHttpBuilder').ontoggle=async()=>{
+    const root=$('vHttpDrafts');
+    if(!$('vHttpBuilder').open||loadingHttp||root.querySelector('select'))return;
+    loadingHttp=true;
+    try{
+      const {mountHttpBuilder}=await import('./rc91-http-builder.mjs');
+      mountHttpBuilder(root,{pending:invalidate,apply:async row=>{
+        if(busy||reading||planView||merging()||!dialog.open)return;
+        if((base||commands.value||$('vMerge').value||$('vFile').files.length||$('vMergeFile').files.length)&&
+          !confirm('Replace the baseline, proposal and rollback with this HTTP example and replay it offline?'))return;
+        reset();base=row.baseline;commands.value=row.proposal;
+        editSession={baseline:base,proposal:row.proposal,http:row.id,undo:row.undo};
+        format();
+        text('vBaseline','Synthetic HTTP lab · TMOS 17.5.1.6');
+        await run();
+      }});
+    }catch{root.textContent='Unable to load the HTTP lab. Reopen to retry.'}
+    finally{loadingHttp=false}
   };
   let loadingEdits=false;
   $('vEditBuilder').ontoggle=async()=>{

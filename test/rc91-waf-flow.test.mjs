@@ -96,7 +96,7 @@ test('historical RC.30 and RC.42 traffic distinguishes HTTP success from forward
  assert.equal(staged.proposalVerified,false);
  assert.deepEqual(checkEnforcement(staged.samples),{sample:'MATCHING_ENFORCEMENT',proposalVerified:false,deploymentEnabled:false});
  assert.deepEqual(summary.records.find(r=>r.source==='test/rc42-enforcement.json').measurements.phases,staged.samples);
- assert.equal(summary.binding.pairedRc91ValidationLinks,0);
+ assert.ok(summary.binding.links.every(l=>!['test/rc30-asm-traffic.json','test/rc42-enforcement.json'].includes(l.fixtureFile)));
  assert.equal(summary.binding.completeBaselineAndChangeBindings,0);
  assert.equal(summary.binding.proposalVerified,false);
 });

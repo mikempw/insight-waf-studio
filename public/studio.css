@@ -659,6 +659,15 @@ dialog::backdrop{background:#06193299;backdrop-filter:blur(3px)}
 #vItems details{margin:12px 0}
 #vItems summary{cursor:pointer;font-weight:600}
 #vAclMergeProfile{max-width:100%;min-width:0}
+#vHttpDrafts{padding:0 14px 12px;border-left:3px solid var(--teal)}
+#vHttpDrafts :is(label,select){min-width:0;width:100%}
+#vHttpDrafts button{max-width:100%;white-space:normal;height:auto}
+#vHttpReview section{background:#f6fafb;border:1px solid var(--line);border-radius:10px;padding:12px;margin:10px 0}
+#vHttpReview section p:last-child{margin-bottom:0}
+#vHttpReview table{width:100%;font-size:13px;border-collapse:collapse}
+#vHttpReview :is(th,td){padding:6px 2px;text-align:right;border-bottom:1px solid var(--line)}
+#vHttpReview th:first-child{text-align:left}
+#vHttpReview caption{padding:8px 0;text-align:left;font-weight:600}
 #vItems #vFlow{background:#f6fafb;border:1px solid var(--line);border-radius:10px;padding:14px;overflow-wrap:anywhere}
 #vFlow .flowFields,#vFlow .flowPaths{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr));gap:10px}
 #vFlow .flowOptional{grid-template-columns:repeat(auto-fit,minmax(min(100%,10rem),1fr))}

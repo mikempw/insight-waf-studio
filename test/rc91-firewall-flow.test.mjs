@@ -97,7 +97,7 @@ test('historical AFM probes capture the restricted-source change with no transfe
  assert.deepEqual(checkEnforcement(layered.samples),{sample:'MATCHING_ENFORCEMENT',proposalVerified:false,deploymentEnabled:false});
  assert.deepEqual(layered.samples.map(r=>[r.phase,r.restricted]),
   [['before',3],['staged',3],['enforced',0],['after',3]]);
- assert.equal(report.binding.pairedRc91ValidationLinks,0);
+ assert.ok(report.binding.links.every(l=>!['test/rc30-firewall-traffic.json','test/rc42-enforcement.json'].includes(l.fixtureFile)));
  assert.equal(report.binding.completeBaselineAndChangeBindings,0);
  assert.equal(report.binding.proposalVerified,false);
 });
