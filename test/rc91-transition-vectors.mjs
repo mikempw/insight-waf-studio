@@ -24,6 +24,13 @@ export function transitionVectors(){
  add('clear',setup,cap,enable,clear);
  add('disable-first',setup,cap,enable,disable,clear);
  add('disable-last',setup,cap,enable,clear,disable);
+ // The original service has an independent limit on the first node.
+ // Repeat every prefix without it so the last member limit matters.
+ for(const {id,commands} of rows.slice()){
+  const bare=commands.slice();
+  bare[0]=bare[0].replace(' connection-limit 100','');
+  add('bare-'+id,bare);
+ }
  const attached=original.slice();
  // Last-hop selection is independent of the primary service pool.
  attached[3]=attached[3].replace(' pool /Common/qa_origin ',' last-hop-pool /Common/qa_origin ');

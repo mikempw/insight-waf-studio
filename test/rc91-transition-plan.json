@@ -1,6 +1,6 @@
 {
   "worker": "2fbebd67b9b98caa77e41e013b18a19bc23b93e7b32cee4bd75f9edcd16cd845",
-  "forecast": "d323a628d7a4ad298c2aaab8bf47feea962d0d6413ae72e43c3e312cd9d81429",
+  "forecast": "07687160026825a8b539a2514ad0441d9a0b1e6fbea8693764b811a4de62c6e9",
   "base": "bf804123fb98c644800f904fc8fd40f9c136a96704d60bad57832e0aeee8ac2f",
   "rows": [
     [
@@ -164,6 +164,166 @@
       "REVIEW"
     ],
     [
+      "bare-setup",
+      "23a64db5f7a35acc4034d4592fe1f1727d346d4f728a424967798082bac0ba13",
+      "REVIEW",
+      "UNKNOWN",
+      [
+        "UNMODELED_FIELD",
+        "UNMODELED_FIELD",
+        "UNMODELED_FIELD",
+        "ROLLBACK_REQUIRED"
+      ],
+      "d78949d8250bf92b5a58561839ab1cfaee8429f7c2834e71bda0899b0b481a03",
+      null
+    ],
+    [
+      "bare-depth",
+      "e09fee6a8c7c2b3a9020980c531d04b308fb12ad3369a36531f447b61e4ef6ec",
+      "REVIEW",
+      "UNKNOWN",
+      [
+        "UNMODELED_FIELD",
+        "UNMODELED_FIELD",
+        "UNMODELED_FIELD",
+        "ROLLBACK_REQUIRED"
+      ],
+      "d78949d8250bf92b5a58561839ab1cfaee8429f7c2834e71bda0899b0b481a03",
+      "REVIEW"
+    ],
+    [
+      "bare-restore",
+      "56e8344cc533c7a520d172f317e337580e20c24c0753297cfa8843bb14e5d5dd",
+      "REVIEW",
+      "UNKNOWN",
+      [
+        "UNMODELED_FIELD",
+        "UNMODELED_FIELD",
+        "UNMODELED_FIELD",
+        "UNMODELED_FIELD",
+        "ROLLBACK_REQUIRED"
+      ],
+      "d78949d8250bf92b5a58561839ab1cfaee8429f7c2834e71bda0899b0b481a03",
+      "REVIEW"
+    ],
+    [
+      "bare-uncapped",
+      "9e297dca1c485644ecb7e4cb032c6b0eb4dd35e3a2f8af9dbcd6ee17f3890fb9",
+      "REVIEW",
+      "UNKNOWN",
+      [
+        "UNMODELED_FIELD",
+        "UNMODELED_FIELD",
+        "UNMODELED_FIELD",
+        "ROLLBACK_REQUIRED"
+      ],
+      "d78949d8250bf92b5a58561839ab1cfaee8429f7c2834e71bda0899b0b481a03",
+      "REVIEW"
+    ],
+    [
+      "bare-disable",
+      "c1df9ae55fd2104c5069d0bc78ea04e2377804e70a5cf1c7976774502f9f5104",
+      "REVIEW",
+      "UNKNOWN",
+      [
+        "UNMODELED_FIELD",
+        "UNMODELED_FIELD",
+        "UNMODELED_FIELD",
+        "UNMODELED_FIELD",
+        "ROLLBACK_REQUIRED"
+      ],
+      "d78949d8250bf92b5a58561839ab1cfaee8429f7c2834e71bda0899b0b481a03",
+      "REVIEW"
+    ],
+    [
+      "bare-hidden",
+      "8467c678ebff3e2f39e72b76c579745950ab5b306de740bf51e0167a74e8fcdc",
+      "REVIEW",
+      "UNKNOWN",
+      [
+        "UNMODELED_FIELD",
+        "UNMODELED_FIELD",
+        "UNMODELED_FIELD",
+        "UNMODELED_FIELD",
+        "UNMODELED_FIELD",
+        "ROLLBACK_REQUIRED"
+      ],
+      "d78949d8250bf92b5a58561839ab1cfaee8429f7c2834e71bda0899b0b481a03",
+      "REVIEW"
+    ],
+    [
+      "bare-cap-first",
+      "33c2b077352324557899cd0f02ea2f13972f93f89fa06cf19424f3db9263da7f",
+      "REVIEW",
+      "UNKNOWN",
+      [
+        "UNMODELED_FIELD",
+        "UNMODELED_FIELD",
+        "UNMODELED_FIELD",
+        "ROLLBACK_REQUIRED"
+      ],
+      "d78949d8250bf92b5a58561839ab1cfaee8429f7c2834e71bda0899b0b481a03",
+      "REVIEW"
+    ],
+    [
+      "bare-cap-last",
+      "4ccc7d4e95631056b0c6d1af50002bca53f77b58c7fc72bc0f7157e4bec54161",
+      "REVIEW",
+      "UNKNOWN",
+      [
+        "UNMODELED_FIELD",
+        "UNMODELED_FIELD",
+        "UNMODELED_FIELD",
+        "ROLLBACK_REQUIRED"
+      ],
+      "d78949d8250bf92b5a58561839ab1cfaee8429f7c2834e71bda0899b0b481a03",
+      "REVIEW"
+    ],
+    [
+      "bare-clear",
+      "8b4d342be9ff666ef46053ad6b0b7f8384720760801ba2b128660862163173df",
+      "REVIEW",
+      "UNKNOWN",
+      [
+        "UNMODELED_FIELD",
+        "UNMODELED_FIELD",
+        "UNMODELED_FIELD",
+        "ROLLBACK_REQUIRED"
+      ],
+      "d78949d8250bf92b5a58561839ab1cfaee8429f7c2834e71bda0899b0b481a03",
+      "REVIEW"
+    ],
+    [
+      "bare-disable-first",
+      "59e294416739d989248480c6d0cb68cd4c18c68d9c605a1c9e364e5b7903eb6e",
+      "REVIEW",
+      "UNKNOWN",
+      [
+        "UNMODELED_FIELD",
+        "UNMODELED_FIELD",
+        "UNMODELED_FIELD",
+        "UNMODELED_FIELD",
+        "ROLLBACK_REQUIRED"
+      ],
+      "d78949d8250bf92b5a58561839ab1cfaee8429f7c2834e71bda0899b0b481a03",
+      "REVIEW"
+    ],
+    [
+      "bare-disable-last",
+      "171b9dcb3b738130e0c294826189087e8a026c5a870a4c49e47583a07415e732",
+      "REVIEW",
+      "UNKNOWN",
+      [
+        "UNMODELED_FIELD",
+        "UNMODELED_FIELD",
+        "UNMODELED_FIELD",
+        "UNMODELED_FIELD",
+        "ROLLBACK_REQUIRED"
+      ],
+      "d78949d8250bf92b5a58561839ab1cfaee8429f7c2834e71bda0899b0b481a03",
+      "REVIEW"
+    ],
+    [
       "last-hop",
       "f6cb35ba6afd9354b8b9df1d6e38f926a75908a853c873d571e47d3b3d4988a4",
       "PASS",
@@ -176,7 +336,7 @@
       "pool-first",
       "6afd0baa6759afa968d6e84c819477c76a1c4b080f756009f403e244a2614bcf",
       "FAIL",
-      "UNKNOWN",
+      "REJECTION_RISK",
       [
         "REMOVED_DEPENDENCY",
         "ROLLBACK_REQUIRED"
@@ -188,7 +348,7 @@
       "listener-first",
       "a04dc2e0c870d9515af35a9fe73c655b43dcda690398105d1a537a2c53424e21",
       "PASS",
-      "UNKNOWN",
+      "ACCEPTANCE_POSSIBLE",
       [],
       "3e40d77ecdaeb15a864c1f512ffaeda38843cafd7b1b5a969f44c2b76aae67da",
       "PASS"

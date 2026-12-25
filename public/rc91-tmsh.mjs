@@ -140,10 +140,9 @@ function transientReferencesKnown(batch){
     }
    }
    if(kind==='ltm virtual'){
-    const pool=tokens.indexOf('pool');
-    if(pool>=0&&!created.has('ltm pool '+tokens[pool+1]))return false;
     for(const [j,word] of tokens.entries()){
-     if(!word.startsWith('/Common/')||['destination','pool'].includes(tokens[j-1]))continue;
+     if(['pool','last-hop-pool'].includes(word)&&!created.has('ltm pool '+tokens[j+1]))return false;
+     if(!word.startsWith('/Common/')||['destination','pool','last-hop-pool'].includes(tokens[j-1]))continue;
      if(tokens[j+1]==='{'){
       if(!['/Common/tcp','/Common/udp','/Common/http','/Common/clientssl','/Common/serverssl','/Common/cookie'].includes(word)&&
          !created.has('ltm profile client-ssl '+word)&&!created.has('ltm profile server-ssl '+word))return false;
@@ -169,6 +168,7 @@ const outcomes=new Map([['A','ACCEPTED'],['R','MCPD_REJECTED'],['?','INCONCLUSIV
 // Separate evidence from prediction. A discarded cleanup says nothing about
 // the forward-only transaction, a different baseline, or committed recovery.
 const references={
+ backlog:['193aa8471d9a1ecaca843f8e5f6f0ba5772081ea0320a8700ca454ce3a986d18',37,()=>import('./rc91-backlog-data.mjs')],
  quorum:['93ca3945fdae070983a62176bfa1d0bac90ebd30dd62e9a89132ca4af6c9359e',29,()=>import('./rc91-quorum-data.mjs')],
  threshold:['500500500c0ac6aa4159ae31f5fc4fb7e7b46b16425569ecd83400b33b4dd370',16,()=>import('./rc91-threshold-data.mjs')],
  transient:[transientBinding,20,()=>import('./rc91-transient-data.mjs')],
@@ -181,12 +181,12 @@ export const pairedTransient=text=>pairedEvidence(text,'transient');
 export const pairedProtocol=text=>pairedEvidence(text,'protocol');
 export const pairedOrder=text=>pairedEvidence(text,'order');
 export const pairedEdit=async text=>await pairedEvidence(text,'edit')??await pairedEvidence(text,'restore')??
- await pairedEvidence(text,'quorum')??await pairedEvidence(text,'threshold');
+ await pairedEvidence(text,'quorum')??await pairedEvidence(text,'threshold')??await pairedEvidence(text,'backlog');
 async function pairedEvidence(text,kind){
  try{
   const batch=commands(text);
   const [binding,size,load]=references[kind];
-  const protocol=kind==='protocol',order=kind==='order',edit=['edit','restore','quorum','threshold'].includes(kind);
+  const protocol=kind==='protocol',order=kind==='order',edit=['edit','restore','quorum','threshold','backlog'].includes(kind);
   if(!batch||!/^[a-f0-9]{64}$/.test(binding))return null;
   const {default:data}=await load();
   // Snapshot before digesting. Do not return references to the shared module.
@@ -214,8 +214,9 @@ async function pairedEvidence(text,kind){
   if(bucket!==(agree?a.bucket:'?')||code!==(agree?a.code:null))return null;
   const outcome=agree?a.outcome:a.bucket==='?'||b.bucket==='?'?'INCONCLUSIVE':'PROFILE_DISAGREEMENT';
   let alternative=null;
-  const syntaxRefused=kind==='quorum'&&bucket==='?'&&rows[digest][6]==='5:SYNTAX'&&count===5;
-  if((protocol||order||edit)&&(bucket==='R'||syntaxRefused)){
+  const commandRefused=kind==='backlog'&&bucket==='?'&&count===5&&['5:ERROR','5:SYNTAX'].includes(rows[digest][6]);
+  const syntaxRefused=(kind==='quorum'||commandRefused)&&bucket==='?'&&rows[digest][6]==='5:SYNTAX'&&count===5;
+  if((protocol||order||edit)&&(bucket==='R'||syntaxRefused||commandRefused)){
    if(!Object.hasOwn(index.examples,target))return null;
    alternative=index.examples[target];
    if(kind==='restore'||(kind==='threshold'&&id.endsWith('-prefix'))){
@@ -228,6 +229,7 @@ async function pairedEvidence(text,kind){
    }
   }
   return Object.freeze({id,count,bucket,code,outcome,observations:Object.freeze(observations),
+   ...(commandRefused?{commandRefused:true,position:5}:{}),
    ...(syntaxRefused?{syntaxRefused:true,position:5}:{}),
    ...(edit?{edit:true,alternative}:protocol?{alternative}:order?{order:true,alternative}:{}),
    started,finished,recordedAt,version,build,validationOnly:true,unchanged:true,status:'HOLD',
@@ -257,7 +259,7 @@ function removedLink(tx,batch){
    if(kind==='ltm node'&&owner.kind==='ltm pool')return owner.fields?.split(' ').some(w=>w.startsWith(name+':'));
    if(kind==='net vlan'&&owner.kind==='net self')return owner.fields?.endsWith(' vlan '+name+' allow-service none')&&f.message==='Cannot resolve net vlan '+name+' in the loaded files.';
    if(owner.kind!=='ltm virtual')return false;
-   if(kind==='ltm pool')return (' '+owner.fields+' ').includes(' pool '+name+' ');
+   if(kind==='ltm pool')return ['pool','last-hop-pool'].some(key=>(' '+owner.fields+' ').includes(' '+key+' '+name+' '));
    return kind==='ltm profile server-ssl'&&owner.fields?.includes(' '+name+' { context serverside }');
   });
  });

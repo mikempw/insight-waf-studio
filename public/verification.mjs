@@ -390,6 +390,9 @@ export function verification({$,work,api,secured,host,download}){
   }
   function showTransactionForecast(record,forecast,reference=false){
     if(record?.acl)showFirewallTrials(record,reference);
+    else if(record?.edit&&record.commandRefused)
+      item(record.syntaxRefused?'TMSH syntax rejected':'TMSH command refused',
+        'Both VEs refused command '+record.position+' before submission to MCPD. Check the pool setting and its allowed values. Compare the accepted example below.');
     else if(record?.edit&&record.syntaxRefused)
       item('TMSH syntax rejected','Both VEs refused command '+record.position+' before submission to MCPD. Check the minimum and use min N of { /Common/http /Common/tcp }.');
     else if(record?.edit&&!['A','R'].includes(record.bucket))
@@ -484,7 +487,7 @@ export function verification({$,work,api,secured,host,download}){
       mark('vRisk','Unsafe first edit','bad');
     }
     if(aclHold){
-      mark('vTx',r.ltm.record.syntaxRefused?'TMSH syntax rejected':'Check lab result','bad');
+      mark('vTx',r.ltm.record.syntaxRefused?'TMSH syntax rejected':r.ltm.record.commandRefused?'TMSH command refused':'Check lab result','bad');
       mark('vRisk','Blocked','bad');
     }
     if(rejectedMerge){
@@ -786,8 +789,8 @@ export function verification({$,work,api,secured,host,download}){
         }
         if(forecast==='RESTORED_ONLY'&&!rejected){
           mark('vState','Change blocked','bad');mark('vTx','Full batch only','review');mark('vRisk','Unsafe first edit','bad');
-        }else if(ltm?.edit&&ltm.syntaxRefused){
-          mark('vState','Change blocked','bad');mark('vTx','TMSH syntax rejected','bad');mark('vRisk','Cannot stage','bad');
+        }else if(ltm?.edit&&(ltm.syntaxRefused||ltm.commandRefused)){
+          mark('vState','Change blocked','bad');mark('vTx',ltm.syntaxRefused?'TMSH syntax rejected':'TMSH command refused','bad');mark('vRisk','Cannot stage','bad');
         }else if(ltm?.edit&&!['A','R'].includes(ltm.bucket)){
           mark('vState','Check findings','review');mark('vTx','Unverified','review');mark('vRisk','Review required','review');
         }else if(ltm?.edit&&ltm.bucket==='A'&&/-(wrong|partial)$/.test(ltm.id)&&!blocked){
