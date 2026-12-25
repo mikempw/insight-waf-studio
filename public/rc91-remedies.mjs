@@ -11,8 +11,11 @@ export function adjustedExample(text){
   for(const service of serviceExamples)if(rename(service.original)===text)
    return {change:rename(service.corrected),reason:service.reason};
  }
+ // Only the standalone DNS listener may change ports. A publication may
+ // contain a separate HTTPS endpoint and correctly configured DNS listeners.
+ if(/^ltm virtual \/Common\/[\w.-]+ \{ destination \/Common\/[\d.]+:443 ip-protocol (udp|tcp) profiles \{ \/Common\/\1 \{ \} \/Common\/dns \{ \} \} \}\n$/.test(text))
+  return {change:text.replace(':443 ',':53 '),reason:'Use the standard DNS port only for an ordinary DNS service. Check UDP and TCP queries against the selected listener.'};
  const edits=[
-  [' /Common/dns { }',':443 ',':53 ','Use the standard DNS port only for an ordinary DNS service. Check UDP and TCP queries against the selected listener.'],
   ['ip-protocol udp profiles { /Common/udp { } /Common/clientssl','ip-protocol udp profiles { /Common/udp','ip-protocol tcp profiles { /Common/tcp','Switch to TCP only for a stream TLS service. Confirm the TLS handshake. A datagram service needs a separate DTLS design.'],
   ['ltm lsn-pool ','5000-4000','4000-5000','Use an ascending translation range. Verify available ports and translated connections.'],
   ['ltm profile client-ssl ','cert /Common/edge91_absent.crt ','','This example inherits the parent certificate. Check the certificate, key binding and hostname before use.'],

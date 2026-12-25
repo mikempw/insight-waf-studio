@@ -88,7 +88,7 @@ pub(crate) fn supported(o: &Obj, state: &Db, release: Option<[u32; 4]>) -> bool 
     release == Some([17, 5, 1, 6])
         && super::command_kind(&o.kind)
         && super::provisioned(state)
-        && (o.afm_created || protocol(o, state).is_some())
+        && (o.afm_created || protocol(o, state).is_some() || super::literal::supported(o, state))
 }
 
 pub(crate) fn attachment(o: &Obj, name: &str, state: &Db, release: Option<[u32; 4]>) -> bool {
@@ -104,7 +104,7 @@ pub(crate) fn attachment(o: &Obj, name: &str, state: &Db, release: Option<[u32; 
         && if policy.afm_created {
             listener_protocol == Some("tcp")
         } else {
-            protocol(policy, state) == listener_protocol
+            protocol(policy, state) == listener_protocol || super::literal::supported(policy, state)
         }
 }
 

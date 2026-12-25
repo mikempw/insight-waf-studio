@@ -235,14 +235,19 @@ export async function rehearseStructure(input,inspect){
   const {scope,state,lines,undo,missing}=plan({base,change,tx},binding);
   if(missing)return held('MISSING_PRIOR','The lab baseline lacks the original setting. Capture its effective value before rehearsing rollback.');
   const inverse=await hash(undo);
-  // Detachment is a forward-only finding. Deleting the exact new
-  // profile can restore the model without resolving that finding.
+  // A missing attachment or implicit self IP service can affect the
+  // proposal even when deleting each new object restores the model.
   const detached=same(binding.record.warnings,['SNI_DETACHED','ROLLBACK_REQUIRED'])&&
    tx.coverage.gap_count===1&&same(tx.coverage.gaps[0].codes,['SNI_DETACHED'])&&
    lines.includes('delete '+tx.coverage.gaps[0].object);
+  const implicit=same(binding.record.warnings,['SELF_SERVICE_SCOPE','ROLLBACK_REQUIRED'])&&
+   [1,2].includes(tx.coverage.gap_count)&&tx.coverage.gaps.every(g=>
+    same(g.codes,['SELF_SERVICE_SCOPE'])&&g.object.startsWith('net self /Common/')&&
+    lines.includes('delete '+g.object));
+  const forwardOnly=detached||implicit;
   const verify=async (script,status,digest)=>{
    const report=await run(script);
-   validReport(report,scope,status,digest,detached&&status==='REVIEW'?'PASS':status);
+   validReport(report,scope,status,digest,forwardOnly&&status==='REVIEW'?'PASS':status);
    check(same(report.changes,tx.changes)&&same(report.change_report.changes,tx.change_report.changes));
    const m=report.manual_rollback;
    const expected=script.split('\n');
@@ -254,9 +259,10 @@ export async function rehearseStructure(input,inspect){
   };
   const {m,report}=await verify(undo,'REVIEW',inverse);
   check(m.matches_baseline===true&&!m.residual_objects.length&&m.coverage.in_scope===lines.length);
-  if(detached){
+  if(forwardOnly){
    check(m.coverage.gap_count===0&&m.coverage.clear===lines.length&&same(m.coverage.gaps,[])&&
-    same(report.coverage,tx.coverage)&&same(report.findings.map(f=>f.code),binding.record.warnings));
+    same(report.coverage,tx.coverage)&&same(report.findings.map(f=>[f.code,f.source,f.object,f.level]),
+     tx.findings.map(f=>[f.code,f.source,f.object,f.level])));
   }else check(m.coverage.gap_count===tx.coverage.gap_count&&report.findings.some(f=>f.phase==='rollback'&&
     ['STRICT_COVERAGE','UNDO_STRUCTURE_ONLY'].includes(f.code)));
   for(const [i,s] of m.steps.entries()){

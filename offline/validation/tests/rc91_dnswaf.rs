@@ -202,3 +202,29 @@ fn structural_matching_accepts_renamed_services_without_issuing_traffic_claims()
     let split = SERVICE.replacen("/shop", "/different", 1);
     check(BASE, &split, "UNKNOWN");
 }
+
+#[test]
+fn undo_for_a_standalone_http_host_rule_does_not_cover_dns_publication() {
+    let service = by_host().replace(" /Common/clientssl { context clientside }", "");
+    let (web, _) = service.split_once("gtm datacenter ").unwrap();
+    let local = predict(BASE, web).unwrap();
+    assert_eq!(local["strict"], "PASS");
+    assert_eq!(local["nativeVerified"], false);
+    let full = check(BASE, &service, "ACCEPTANCE_POSSIBLE");
+    assert_eq!(full["strict"], "REVIEW");
+    assert!(full["findings"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|c| c == "LTM_POLICY_SCOPE"));
+    assert!(full["result"]["action"]
+        .as_str()
+        .unwrap()
+        .contains("without client SSL"));
+    let extra = service.replace("monitor /Common/http", "monitor /Common/unknown");
+    let p = predict(BASE, &extra).unwrap();
+    assert!(!matches!(
+        p["result"]["prediction"].as_str(),
+        Some("MODELED_PASS" | "ACCEPTANCE_POSSIBLE")
+    ));
+}

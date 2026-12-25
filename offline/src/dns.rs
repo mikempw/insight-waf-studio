@@ -9,6 +9,9 @@ use std::collections::BTreeSet;
 pub(crate) mod recovery;
 #[path = "dns_sites.rs"]
 mod sites;
+#[path = "dns_service.rs"]
+mod service;
+pub(crate) use service::site_rank;
 pub(crate) use sites::SiteUndo;
 pub(crate) use recovery::{deletable, listener_supported, recovery_rank};
 
@@ -141,7 +144,7 @@ pub(super) fn check(
                 "Choose a distinct name for each profile or monitor in its namespace.",
             );
         }
-        if recovery_rank(obj, release).is_none() {
+        if recovery_rank(obj, release).is_none() && site_rank(obj, state, release).is_none() {
             note(result,"DNS_SCOPE","This DNS declaration is outside the modeled recovery shapes. Check its fields and dependencies, then verify object readback and rollback on a matching sandbox.");
         } else if !available(state, &obj.kind) {
             // See RC.46. A matching visible listing on a VE without the
@@ -192,7 +195,9 @@ pub(super) fn check(
                 if pool.source == obj.source && pool.line > obj.line {
                     note(r,"DNS_SITE_ORDER","Declare the GTM service pool before the Wide IP for ordered replay.");
                 }
-                note(r,"DNS_DEPENDENCY","The referenced pool has GTM service members. Verify their dependencies and native recovery separately.");
+                if site_rank(pool, state, release).is_none() {
+                    note(r,"DNS_DEPENDENCY","The referenced pool has GTM service members. Verify their dependencies and native recovery separately.");
+                }
             } else if (kind.starts_with("gtm pool ") || kind == "gtm datacenter")
                 && !state.get(&target).is_some_and(|other| {
                     recovery_rank(other, release).is_some()

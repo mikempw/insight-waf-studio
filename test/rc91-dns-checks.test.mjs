@@ -68,6 +68,23 @@ test('synthetic replay detects partial undo and retains the SSLO first-use gap',
  }
 });
 
+test('nominal-only pair recovery cannot qualify the populated DNS inventory',()=>{
+ const isolated=cases.filter(c=>c.synthetic.isolatedInverse);
+ assert.deepEqual(isolated.map(c=>[c.index,c.modules]),[
+  ...[69,70,71].flatMap(i=>[[i,'asm,ltm'],[i,'apm,ltm']]),[72,'asm,ltm'],[74,'asm,ltm']
+ ]);
+ for(const {part,synthetic:s} of isolated){
+  assert.equal(part,'pairs');
+  assert.notEqual(s.nominalSha256,s.populatedSha256);
+  assert.equal(s.outcome,'STRUCTURAL_ONLY');
+  assert.equal(s.strict,'REVIEW');
+  assert.equal(s.isolatedInverse.outcome,'MODELED_INVERSE');
+  assert.equal(s.isolatedInverse.negativeControls,2);
+  assert.deepEqual([...s.isolatedInverse.order].sort(),[...s.order].sort());
+  assert.match(s.isolatedInverse.inverseSha256,/^[a-f0-9]{64}$/);
+ }
+});
+
 test('the nominal GTM marker leaves both port 443 DNS listeners in review',()=>{
  assert.equal(totals.scopeRemaining,4);
  const remaining=cases.filter(r=>r.synthetic.scopeRemaining);

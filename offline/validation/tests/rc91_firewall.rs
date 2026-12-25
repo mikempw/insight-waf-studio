@@ -15,6 +15,24 @@ fn renamed_services_require_complete_links_and_retain_review() {
         for mode in ["fw-staged-policy", "fw-enforced-policy"] {
             let base = LAB.replace("asm", profile);
             let service = SERVICE.replace("fw-enforced-policy", mode);
+            // A strict replay on another inventory can support a forward
+            // advisory only. It cannot prove recovery on these two profiles.
+            for change in [
+                service.replace("192.0.2.8 }", "192.0.2.8 } ports { 100-200 }"),
+                service.replace("otherwise {", "unexpected {"),
+                service.replace("8080", "8090"),
+            ] {
+                let report = predict(&base, &change).unwrap();
+                assert_eq!(report["result"]["prediction"], "ACCEPTANCE_POSSIBLE");
+                assert_eq!(report["result"]["code"], "PROVISIONING_CONTEXT");
+                assert_eq!(report["strict"], "REVIEW");
+                for key in ["nativeVerified", "eligible", "deploymentEnabled"] {
+                    assert_eq!(report[key], false);
+                }
+                let findings = report["findings"].as_array().unwrap();
+                assert!(findings.iter().any(|f| f == "AFM_ATTACHMENT_REVIEW"));
+                assert!(findings.iter().any(|f| f == "ROLLBACK_REQUIRED"));
+            }
             for (change, class) in [
                 (service.clone(), "ACCEPTANCE_POSSIBLE"),
                 (
@@ -34,15 +52,15 @@ fn renamed_services_require_complete_links_and_retain_review() {
                     "REJECTION_RISK",
                 ),
                 (
-                    service.replace("192.0.2.8 }", "192.0.2.8 } ports { 100-200 }"),
+                    service.replace("192.0.2.8 }", "192.0.2.8 } ports { 200-100 }"),
                     "UNKNOWN",
                 ),
                 (
                     service.replace("source {", "source { not-a-selector extra "),
                     "UNKNOWN",
                 ),
-                (service.replace("otherwise {", "unexpected {"), "UNKNOWN"),
-                (service.replace("8080", "8090"), "UNKNOWN"),
+                (service.replace("otherwise {", "clients {"), "UNKNOWN"),
+                (service.replace("8080", "65536"), "REJECTION_RISK"),
             ] {
                 let report = predict(&base, &change).unwrap();
                 assert_eq!(report["result"]["prediction"], class, "{change}");
@@ -51,6 +69,8 @@ fn renamed_services_require_complete_links_and_retain_review() {
                     assert_eq!(report["result"]["code"], "STRICT_FAILURE");
                     let code = if change.contains("192.0.2.9/31") {
                         "AFM_NETWORK"
+                    } else if change.contains("65536") {
+                        "PORT"
                     } else if change.contains("absent_acl") {
                         "AFM_POLICY_REFERENCE"
                     } else {

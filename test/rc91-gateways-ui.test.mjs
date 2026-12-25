@@ -1,3 +1,6 @@
+import {runInNewContext} from 'node:vm';
+import {acceptedReview} from '../public/rc88-accepted-review.mjs';
+import {modeledBaseline} from '../public/merge-generator.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
@@ -92,4 +95,29 @@ test('every refusal compares only with a separate paired acceptance in the same 
  }
  assert.deepEqual(counts,{accepted:36,corrections:36});
  t.diagnostic(JSON.stringify(counts));
+});
+
+test('implicit service access keeps the original hold even after removing the self IPs',async()=>{
+ const ctx={TextEncoder,TextDecoder,atob,postMessage:r=>ctx.result=r};
+ runInNewContext(readFileSync('public/offline-worker.js','utf8'),ctx);
+ const inspect=async data=>{
+  ctx.result=null;
+  await ctx.onmessage({data});
+  return structuredClone(ctx.result);
+ };
+ const rows=gatewaycustomExamples().filter(r=>r.key.startsWith('omit-'));
+ assert.equal(rows.length,6);
+ for(const {text:change} of rows)for(const modules of profiles){
+  const input={base:modeledBaseline(modules),modules,change,version:'17.5.1.6',build:'0.0.25'};
+  const proof=await acceptedReview(input,inspect);
+  assert.equal(proof?.kind,'STRUCTURAL_ONLY');
+  assert.match(proof.message,/Self IP service access is implicit/);
+  assert.ok(proof.structuralMatch&&proof.blocked&&!proof.rollbackVerified&&!proof.deploymentEnabled);
+  assert.equal(proof.alternative,null);
+  assert.equal(await acceptedReview(input,async data=>{
+   const tx=await inspect(data);
+   if(data.mode===9)tx.rollback_gate.verified=true;
+   return tx;
+  }),null);
+ }
 });

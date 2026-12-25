@@ -1,26 +1,38 @@
 # RC.91 offline review progress
 
-The six `-inverses` prerelease files use the same 8,880 distinct configuration inputs as [the HTTP profile build](RC91-HTTP-PROFILES.md). The comparison covers 96 groups and 17,882 observations, including duplicates and both module profiles. Each SHA-256 input counts once in this table. An input remains under review if either profile still returns REVIEW.
+The six `-scoped` prerelease files use the same 8,880 distinct configuration inputs as [the HTTP profile build](RC91-HTTP-PROFILES.md). The comparison covers 96 groups and 17,882 observations, including duplicates and both module profiles. Each SHA-256 input counts once in this table. An input remains under review if either profile still returns REVIEW.
 
 | Recorded appliance outcome | At freeze | Still under review | Changed to FAIL | Passed on both profiles after review |
 | --- | ---: | ---: | ---: | ---: |
-| Accepted | 2,490 | 2,307 | 0 | 183 |
+| Accepted | 2,490 | 2,298 | 0 | 192 |
 | Rejected | 2,474 | 0 | 2,474 | 0 |
 | Warning | 26 | 26 | 0 | 0 |
-| Total | 4,990 | 2,333 | 2,474 | 183 |
+| Total | 4,990 | 2,324 | 2,474 | 192 |
+
+## What changed since the inverse checks
+
+Nine more accepted inputs now pass strict validation on both original profiles. Six use single-rule HTTP host or path routing and three use guarded forwarding. These 18 profile checks need further service review. No additional appliance observations were collected.
+
+Across the entire frozen set, native Rust and browser WebAssembly agreed on all 17,760 distinct input and profile pairs. All 4,949 passing profile checks restored the modeled baseline. Removing one inverse command at a time blocked 25,261 incomplete scripts. Substituting a nonexistent target blocked 4,947 scripts with a Common partition delete. The risk assessment independently blocks 103 passing profile checks.
+
+The editor now explains all 2,271 distinct accepted inputs still held in its existing lookup. Another 27 accepted APM inputs remain independent prediction tests. For 1,081 editor inputs, at least one different inventory or edited proposal passes strict offline rollback. The original still requires review. Run `node --test test/rc91-frozen-rehearsals.test.mjs` to check these counts and the original holds.
+
+* The three-family selection now has 863 separate inventory rehearsals, up from 32, across 1,456 held profile checks. Another 321 only restore the modeled object list and 272 involve unresolved first use.
+* With nominal GTM added to the synthetic inventory, 50 ASM and 34 APM profile checks for two monitored sites passed rollback. The verifier blocked all 940 single omissions. With nominal AFM, 114 ASM and 82 APM profile checks for firewall services passed. It blocked all 860 single omissions and 208 premature deletions. These counts overlap the inventory totals. Neither VE was reprovisioned.
+* Six DNS rehearsals now leave unrelated HTTPS ports alone. Twelve gateway checks explain implicit self IP service access even when deleting the new objects restores the model. A restored object list cannot establish access control, traffic behavior or committed recovery.
 
 ## Accepted configurations and offline recovery
 
-Compared with [the refusal checks](https://github.com/mikempw/insight-waf-studio/pull/89), another 183 distinct inputs pass on both modeled profiles. These cover 82 HTTP method policies, 31 literal iRule services and 70 combinations or standalone declarations involving isolated objects. Overall, 2,406 accepted inputs now have a strict pass on both profiles. All 4,141 refusals stay blocked.
+Compared with [the refusal checks](https://github.com/mikempw/insight-waf-studio/pull/89), another 192 distinct inputs pass on both modeled profiles. These cover 82 HTTP method policies, 31 literal iRule services, nine additional HTTP route policies and 70 combinations or standalone declarations involving isolated objects. Overall, 2,415 accepted inputs now have a strict pass on both profiles. All 4,141 refusals stay blocked.
 
-Across 264 distinct proposals, 441 individual profile checks gained a verified local inverse. Of these proposals, 81 still require review on the other profile. Replaying the generated scripts restored the exact modeled baseline 441 times. Removing one command at a time produced 2,069 incomplete scripts. Every incomplete script was blocked.
+Across 273 distinct proposals, 459 individual profile checks gained a verified local inverse. Of these proposals, 81 still require review on the other profile. Replaying the generated scripts restored the exact modeled baseline 459 times. Removing one command at a time produced 2,183 incomplete scripts. Every incomplete script was blocked.
 
-A strict pass covers the configuration and inverse in the model. The separate impact assessment still blocks 53 of these 441 profile checks across 35 unique inputs. Their virtual servers have no available backend. Of the other checks, 226 require further review and 162 are ready for review. None authorizes deployment.
+A strict pass covers the configuration and inverse in the model. The separate impact assessment still blocks 53 of these 459 profile checks across 35 unique inputs. Their virtual servers have no available backend. Of the other checks, 244 require further review and 162 are ready for review. None authorizes deployment.
 
 * HTTP method checks cover literal conditions, pool choices, fallback actions and a limited shared WAF policy. No live enforcement is inferred.
 * iRule checks cover a bounded literal pool selection with an attached TCP service. Dynamic Tcl, ambiguous fallbacks and unsupported transports remain under review.
 * The empty lab model permits independent new partitions, sync-only groups and template-free application services with disjoint names. The model requires the appropriate provisioning for module-specific declarations. It cannot predict device trust or synchronization.
-* The original lab inventories lack GTM. On an alternate synthetic inventory with GTM nominal, 141 DNS declarations have reversible models. They remain held on the original profiles. [Earlier lab evidence](RC46.md) shows why acceptance alone cannot establish readback or cleanup.
+* The original lab inventories lack GTM. In the previous inverse build, on an alternate synthetic inventory with GTM nominal, 141 DNS declarations have reversible models. They remain held on the original profiles. [Earlier lab evidence](RC46.md) shows why acceptance alone cannot establish readback or cleanup.
 
 ## Earlier refusal checks
 

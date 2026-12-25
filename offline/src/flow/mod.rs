@@ -18,7 +18,7 @@ mod observations;
 mod policy;
 pub(crate) use policy::literal_condition;
 mod priority;
-mod publication;
+pub(crate) mod publication;
 pub(crate) mod resilience;
 mod sni;
 mod suite;

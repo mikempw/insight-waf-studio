@@ -466,8 +466,9 @@ fn render(base: &Db, state: &Db, keys: &[String], release: Option<[u32;4]>) -> R
                     "security firewall address-list" => 0,
                     _ => 1,
                 },
-            kind if old.is_none() && crate::dns::supported(kind, release) =>
-                crate::dns::recovery_rank(obj, release).ok_or(UNSUPPORTED)?,
+            kind if old.is_none() && (kind == "gtm server" || crate::dns::supported(kind, release)) =>
+                crate::dns::site_rank(obj, state, release)
+                    .or_else(|| crate::dns::recovery_rank(obj, release)).ok_or(UNSUPPORTED)?,
             "ltm rule" if old.is_none() && (return_only_rule(obj,release)
                 || crate::irule_selection::supported(obj,state,release))=>2,
             "asm policy" if old.is_none() && crate::asm_recovery::policy(obj,release)=>1,
@@ -648,6 +649,9 @@ pub(super) fn generate(
         return json!({"status":"UNAVAILABLE","reason":LIMIT_MSG});
     };
     script.rule_undo = crate::irule_selection::removals(base, state, release);
+    if release == Some([17, 5, 1, 6]) {
+        script.site_undo = crate::dns::SiteUndo::inspect(base, state);
+    }
     let mut check = state.clone();
     let replay = Batch::play(&mut check, &script, "rollback", release);
     let mut verdict = replay.validate(state, &check, json!({}), release, now);

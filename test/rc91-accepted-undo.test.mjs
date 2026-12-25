@@ -69,7 +69,7 @@ test('every newly accepted profile has an exact replay and rejects every omitted
   }
  }
  t.diagnostic(JSON.stringify({proposals:unique.size,restored,omissions}));
- assert.deepEqual(risk,{BLOCK:53,REVIEW:226,READY_FOR_REVIEW:162});
+ assert.deepEqual(risk,{BLOCK:53,REVIEW:244,READY_FOR_REVIEW:162});
  assert.equal(unserved.size,35);
- assert.deepEqual([unique.size,restored,omissions],[264,441,2069]);
+ assert.deepEqual([unique.size,restored,omissions],[273,459,2183]);
 });

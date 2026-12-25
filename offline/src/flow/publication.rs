@@ -129,7 +129,7 @@ fn web(db: &Db, v: &Obj, q: &Request, r: &Value) -> Option<()> {
     fallback.then_some(())
 }
 
-pub(super) fn service<'a>(db: &Db<'a>, member: &str) -> Option<(&'a str, &'a str)> {
+pub(crate) fn service<'a>(db: &Db<'a>, member: &str) -> Option<(&'a str, &'a str)> {
     let (server, vs) = member.split_once(':')?;
     if !name(server) || !simple(vs) {
         return None;
@@ -200,7 +200,7 @@ pub(super) fn service<'a>(db: &Db<'a>, member: &str) -> Option<(&'a str, &'a str
 
 // The publication comparison and hypothetical failover share one
 // declaration grammar. The latter additionally requires both members.
-pub(super) fn ordered_members<'b, 'a>(pool: &'b Obj<'a>) -> Option<&'b [Tok<'a>]> {
+pub(crate) fn ordered_members<'b, 'a>(pool: &'b Obj<'a>) -> Option<&'b [Tok<'a>]> {
     let [mode, method, a, alt, f, fallback, ttl, t, m, block] = body(pool)? else {
         return None;
     };

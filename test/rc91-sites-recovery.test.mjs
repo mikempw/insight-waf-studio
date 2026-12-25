@@ -14,6 +14,8 @@ import {privateExamples} from '../public/rc91-private-examples.mjs';
 import {bindingsExamples} from '../public/rc91-bindings-examples.mjs';
 import {edgeExamples} from '../public/rc91-edge-examples.mjs';
 import {queriesExamples} from '../public/rc91-queries-examples.mjs';
+import {failoverExamples} from '../public/rc91-failover-examples.mjs';
+import {adjustedExample} from '../public/rc91-remedies.mjs';
 import {modeledBaseline} from '../public/merge-generator.mjs';
 import {acceptedReview} from '../public/rc88-accepted-review.mjs';
 import {rehearseStructure,structuralCandidate} from '../public/rc91-structural-inverse.mjs';
@@ -33,7 +35,8 @@ async function inspect(data,modeled=false){
  assert.equal(tx.native_verified,false);
  assert.notEqual(tx.applied,true);
  assert.equal(tx.rollback_gate.verified,modeled);
- assert.equal(tx.change_report.decision,modeled?'REVIEW':'BLOCK');
+ const untestedListener=data.change.includes('ltm virtual ');
+ assert.equal(tx.change_report.decision,modeled?(untestedListener?'REVIEW':'READY_FOR_REVIEW'):'BLOCK');
  if(modeled)assert.equal(tx.status,'PASS');
  return tx;
 }
@@ -90,6 +93,43 @@ function modeledRule(part,{group,key}){
   group==='client'&&['no-http','tls-no-http'].includes(key)||
   ['client','request'].includes(group)&&key==='no-default';
 }
+function siteProfile(part,{id,group},modules){
+ if(!(part==='sites'&&['standard','braced','prober','west-first','reverse-members'].includes(id.slice(group.length+1))
+   ||part==='sites'&&id==='dns-mismatch-address'
+   ||part==='queries'&&['query-both','query-builtins'].includes(id.slice(group.length+1))))return null;
+ return [...new Set([...modules.split(','),'gtm',...(group==='waf'?['asm']:[])])].sort().join(',');
+}
+
+async function profileExercise(data,profile){
+ const base=modeledBaseline(profile);
+ assert.notEqual(base,data.base);
+ const alternate=await fixture(data.change,profile,true);
+ const script=alternate.tx.generated_rollback.script;
+ const lines=ordered(script.trimEnd(),alternate.tx);
+ const review=await acceptedReview(data,request=>{
+  if(request.base===data.base)return inspect(request);
+  assert.equal(request.base,base);
+  assert.equal(request.change,data.change);
+  return inspect(request,request.mode===1||request.target===version+'\n'+script);
+ });
+ assert.equal(review?.kind,'OTHER_PROFILE');
+ assert.ok(review.blocked&&review.structuralMatch&&!review.eligible&&!review.rollbackVerified&&!review.deploymentEnabled);
+ const alt=review.alternative;
+ assert.equal(alt.modules,profile);
+ assert.equal(alt.base,base);
+ assert.equal(alt.change,data.change);
+ assert.equal(alt.undo,script);
+ assert.ok(alt.strict&&alt.negativeControlRejected&&alt.blocked&&!alt.eligible&&!alt.deploymentEnabled&&!alt.rollbackVerified);
+ assert.equal(alt.recordedAlternativeAt,null);
+ const original=await replay(data,lines);
+ assert.equal(original.status,'REVIEW');
+ assert.equal(original.manual_rollback.matches_baseline,true);
+ for(const i of lines.keys()){
+  const missing=await replay(alternate,lines.toSpliced(i,1));
+  assert.equal(missing.status,'FAIL');
+  assert.equal(missing.manual_rollback.matches_baseline,false);
+ }
+}
 async function catalog(part,rows,expected,expectedOmissions){
  const evidence=await readObservation(part);
  assert.equal(evidence.inputs,hash(JSON.stringify(rows.map(r=>hash(r.text)))));
@@ -125,9 +165,13 @@ async function catalog(part,rows,expected,expectedOmissions){
     blocked(proof);
     assert.equal(proof.inverse,hash(undo));
     assert.equal(proof.negativeControls,1);
-    const review=await acceptedReview(data,inspect);
-    assert.equal(review?.kind,'STRUCTURAL_ONLY',id);
-    blocked(review);
+    const other=siteProfile(part,rows[i],modules);
+    if(other)await profileExercise(data,other);
+    else{
+     const review=await acceptedReview(data,inspect);
+     assert.equal(review?.kind,'STRUCTURAL_ONLY',id);
+     blocked(review);
+    }
    }
    for(const [j,omitted] of lines.entries()){
     const bad=await replay(data,lines.toSpliced(j,1));
@@ -142,6 +186,23 @@ async function catalog(part,rows,expected,expectedOmissions){
   assert.equal(omissions,expectedOmissions,modules);
  }
 }
+
+test('DNS listeners on port 53 never suggest changing the published service or VIP on port 443',async()=>{
+ const rows=failoverExamples(),evidence=await readObservation('failover');
+ assert.equal(evidence.inputs,hash(JSON.stringify(rows.map(r=>hash(r.text)))));
+ for(const id of ['dns-failover-mismatch-port','ltm-failover-alternate-port','waf-failover-alternate-port']){
+  const index=rows.findIndex(row=>row.id===id),{text}=rows[index];
+  assert.match(text,/:443 /);
+  assert.equal(adjustedExample(text),null);
+  for(const [p,modules] of profiles.entries()){
+   assert.equal(evidence.reports[p][index][1],'ACCEPTED');
+   const data=await fixture(text,modules);
+   const review=await acceptedReview(data,inspect);
+   assert.equal(review?.kind,'STRUCTURAL_ONLY',id);
+   blocked(review);
+  }
+ }
+});
 
 test('every accepted iRule declaration needs its complete inverse',
  ()=>catalog('iroutes',iroutesExamples(),40,240));

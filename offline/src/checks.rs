@@ -588,6 +588,7 @@ pub(crate) fn check_with_attachments(
         }
         if !(virtual_ || pool || node) {
             if o.platform_change.is_some() || crate::extended::structured(&o.kind) || o.kind == "ltm rule" || crate::dns::supported(&o.kind, release)
+                || crate::dns::site_rank(o, state, release).is_some()
                 || crate::firewall::supported(o, state, release)
                 || crate::extra_recovery::supported(o, state, release)
                 || crate::isolated_recovery::supported(o, state, release)

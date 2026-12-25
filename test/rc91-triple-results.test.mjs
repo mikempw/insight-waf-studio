@@ -100,8 +100,8 @@ test('every builder selection is bound to a profile, declaration, version and st
 test('first SSLO use and incomplete recovery still block every accepted three-family review',async()=>{
  const report=await rehearsalAudit(false,parts);
  assert.equal(report.total,1456);
- assert.deepEqual(report.counts,{FIRST_USE_BLOCKED:272,STRUCTURAL_ONLY:1152,OTHER_PROFILE:32});
+ assert.deepEqual(report.counts,{FIRST_USE_BLOCKED:272,STRUCTURAL_ONLY:321,OTHER_PROFILE:863});
  assert.equal(report.structural,1184);
- assert.equal(report.alternatives,32);
+ assert.equal(report.alternatives,863);
  assert.equal(report.deploymentEnabled,false);
 });

@@ -188,6 +188,12 @@ def exercise(browser, origin, width):
     load('global-transparent')
     trace('WAF policy selected', 'main')
     expect(waf).to_contain_text('Configured blocking mode · disabled')
+    for selected in ('combined-guard-gap', 'combined-guard-pool-and-waf', 'combined-guard-by-host'):
+        load(selected)
+        expect(at('#vTx')).to_have_text('PASS')
+        expect(at('#vItems')).to_contain_text('Accepted by the lab VE')
+        expect(at('#vSaveUndo')).to_be_enabled()
+        trace('WAF policy selected', 'shop')
     load('combined-guard-https')
     expect(at('#vItems')).to_contain_text('Accepted by the lab VE')
     trace('WAF policy selected', 'shop')

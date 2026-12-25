@@ -211,7 +211,7 @@ fn query_transport_and_listener_must_match_independently() {
     }
 }
 #[test]
-fn no_rollback_or_acceptance_evidence_from_a_hypothetical_answer() {
+fn a_hypothetical_answer_cannot_change_the_modeled_inverse_or_prove_traffic() {
     let q = request("udp", "available", "offline");
     let mut plain = q.clone();
     plain.as_object_mut().unwrap().remove("dns_query");
@@ -239,7 +239,9 @@ fn no_rollback_or_acceptance_evidence_from_a_hypothetical_answer() {
     ] {
         assert_eq!(with[key], without[key], "{key}");
     }
-    assert_eq!(with["rollback_gate"]["verified"], false);
+    assert_eq!(with["status"], "REVIEW");
+    assert_eq!(with["native_verified"], false);
+    assert_eq!(with["rollback_gate"]["verified"], true);
     assert_eq!(with["manual_rollback"]["matches_baseline"], true);
     assert_eq!(site(&with, "after")["member"], EAST);
     let back = &with["flow"]["rollback"];

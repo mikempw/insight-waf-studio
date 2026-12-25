@@ -224,6 +224,10 @@ test('synthetic changes cannot provide their own AFM provisioning or reuse recor
   }
   const base=modeledBaseline('afm,asm,ltm');
   const tx=await verify({base,change:text,mode:1,strict:true,target,network:''});
+  const linkedAddressList=id==='enforced-nested';
+  assert.equal(tx.status,linkedAddressList?'REVIEW':'PASS',id);
+  assert.equal(tx.rollback_gate.verified,!linkedAddressList,id);
+  assert.equal(tx.native_verified,false,id);
   const record=await recordedMerge(base,text,profile,target,tx);
   assert.equal(record.match,false);
   assert.equal(record.eligible,false);
@@ -231,11 +235,22 @@ test('synthetic changes cannot provide their own AFM provisioning or reuse recor
  }
 });
 
+test('a literal source port interval can only suggest acceptance on the synthetic inventory',async()=>{
+ for(const profile of profiles){
+  const text=rename(firewallDraft('enforced-standard',profile).text.replace('192.0.2.8 }','192.0.2.8 } ports { 1000-2000 }'));
+  const model=await synthetic(profile,text);
+  assert.equal(model.strict,'REVIEW');
+  assert.equal(model.result.prediction,'ACCEPTANCE_POSSIBLE');
+  assert.equal(model.result.code,'PROVISIONING_CONTEXT');
+  for(const key of ['nativeVerified','eligible','deploymentEnabled'])assert.equal(model[key],false);
+ }
+});
+
 test('synthetic rule options outside the tested graph stay unknown and cannot clear strict checks',async()=>{
  for(const profile of profiles)for(const [id,from,to] of [
   ['staged-standard','action accept ','action accept schedule /Common/hours '],
   ['enforced-standard','ip-protocol tcp source','ip-protocol tcp log yes source'],
-  ['enforced-standard','192.0.2.8 }','192.0.2.8 } ports { 1000-2000 }'],
+  ['enforced-standard','192.0.2.8 }','192.0.2.8 } ports { 2000-1000 }'],
   ['staged-standard','/Common/http { }','/Common/http { context all }'],
   ['waf-standard','blocking-mode enabled','blocking-mode disabled']
  ]){
@@ -265,6 +280,6 @@ test('paired structural recovery and synthetic AFM-enabled strict rollback stay 
  assert.deepEqual(held,{restored:134,omissions:644,premature:{policy:138,'rule-list':12}});
  assert.equal(Object.keys(audit.corrections).length*2,audit.rejected);
  assert.ok(Object.values(audit.corrections).every(n=>n===2));
- assert.deepEqual(nominal,{profile:'afm,asm,ltm',recorded:false,restored:0,omissions:0,premature:{},strict:{REVIEW:168}});
+ assert.deepEqual(nominal,{profile:'afm,asm,ltm',recorded:false,restored:42,omissions:199,premature:{policy:42,'rule-list':3},strict:{PASS:42,REVIEW:126}});
  for(const key of ['freshDeviceCheck','committedRecovery','trafficVerified','deploymentEnabled'])assert.equal(audit[key],false);
 });
