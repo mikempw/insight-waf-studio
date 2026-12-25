@@ -169,6 +169,7 @@ const outcomes=new Map([['A','ACCEPTED'],['R','MCPD_REJECTED'],['?','INCONCLUSIV
 // Separate evidence from prediction. A discarded cleanup says nothing about
 // the forward-only transaction, a different baseline, or committed recovery.
 const references={
+ priorityedit:['ba2c222e7e373bb8d8eebf3e587c395680db6f63535d48c6b3b2fb769a4d8482',56,()=>import('./rc91-priorityedit-data.mjs')],
  dnat:['f7135fb3c9c3f15602392c2a88a4c0a5cb0e8bf1828792730aa79e19a1e00ae3',48,()=>import('./rc91-dnat-data.mjs')],
  dnatwords:['dbf44d55aacc22d2f160bf462b85eef58e6ec79a146f79708b24194fcfa41728',30,()=>import('./rc91-dnatwords-data.mjs')],
  backlog:['193aa8471d9a1ecaca843f8e5f6f0ba5772081ea0320a8700ca454ce3a986d18',37,()=>import('./rc91-backlog-data.mjs')],
@@ -185,6 +186,8 @@ export const pairedProtocol=text=>pairedEvidence(text,'protocol');
 export const pairedOrder=text=>pairedEvidence(text,'order');
 export async function pairedEdit(text){
  if(typeof text!=='string'||text.length>32768)return null;
+ if(text.startsWith('create net vlan ')&&text.includes(' min-active-members '))
+  return pairedEvidence(text,'priorityedit');
  if(/ translate-(address|port) /.test(text))
   return await pairedEvidence(text,'dnat')??await pairedEvidence(text,'dnatwords');
  return await pairedEvidence(text,'edit')??await pairedEvidence(text,'restore')??
@@ -194,7 +197,8 @@ async function pairedEvidence(text,kind){
  try{
   const batch=commands(text);
   const [binding,size,load]=references[kind];
-  const protocol=kind==='protocol',order=kind==='order',edit=['edit','restore','quorum','threshold','backlog','dnat','dnatwords'].includes(kind);
+  const protocol=kind==='protocol',order=kind==='order',priority=kind==='priorityedit';
+  const edit=priority||['edit','restore','quorum','threshold','backlog','dnat','dnatwords'].includes(kind);
   if(!batch||!/^[a-f0-9]{64}$/.test(binding))return null;
   const {default:data}=await load();
   // Snapshot before digesting. Do not return references to the shared module.
@@ -222,9 +226,10 @@ async function pairedEvidence(text,kind){
   if(bucket!==(agree?a.bucket:'?')||code!==(agree?a.code:null))return null;
   const outcome=agree?a.outcome:a.bucket==='?'||b.bucket==='?'?'INCONCLUSIVE':'PROFILE_DISAGREEMENT';
   let alternative=null;
-  const commandRefused=(['backlog','dnatwords'].includes(kind)&&count===5||kind==='dnat'&&[5,6].includes(count))&&
-   agree&&bucket==='?'&&['5:ERROR','5:SYNTAX'].includes(rows[digest][6]);
-  const syntaxRefused=(kind==='quorum'&&count===5||commandRefused)&&bucket==='?'&&rows[digest][6]==='5:SYNTAX';
+  const position=priority?9:5,detail=rows[digest][6];
+  const commandRefused=(['backlog','dnatwords'].includes(kind)&&count===5||kind==='dnat'&&[5,6].includes(count)||
+   priority&&count===9)&&agree&&bucket==='?'&&[position+':ERROR',position+':SYNTAX'].includes(detail);
+  const syntaxRefused=(kind==='quorum'&&count===5||commandRefused)&&bucket==='?'&&detail===position+':SYNTAX';
   if((protocol||order||edit)&&(bucket==='R'||syntaxRefused||commandRefused)){
    if(!Object.hasOwn(index.examples,target))return null;
    alternative=index.examples[target];
@@ -238,8 +243,8 @@ async function pairedEvidence(text,kind){
    }
   }
   return Object.freeze({id,count,bucket,code,outcome,observations:Object.freeze(observations),
-   ...(commandRefused?{commandRefused:true,position:5}:{}),
-   ...(syntaxRefused?{syntaxRefused:true,position:5}:{}),
+   ...(commandRefused?{commandRefused:true,position}:{}),
+   ...(syntaxRefused?{syntaxRefused:true,position}:{}),
    ...(edit?{edit:true,alternative}:protocol?{alternative}:order?{order:true,alternative}:{}),
    started,finished,recordedAt,version,build,validationOnly:true,unchanged:true,status:'HOLD',
    nativeVerified:false,eligible:false,rollbackVerified:false,reentryAuthorized:false,deploymentEnabled:false});
@@ -429,6 +434,107 @@ function addressRisk(tx,batch,matches){
  if(f.code==='DESTINATION_HOST_BITS')return / mask [\da-fA-F:.]+ /.test(vip.fields);
  if(f.code==='SOURCE_LENGTH')return !source[2];
  return f.code==='SOURCE_HOST_BITS'&&source[2]!==undefined&&Number(source[2])<(ipv6?128:32);
+}
+
+// Recognize the same two-member service in either a staged setup or a
+// supplied inventory. This is a structural check, never a receipt lookup.
+function priorityService(base,batch,start){
+ let lines;
+ if(start===8){
+  if(base!==labBase||batch.slice(0,8).some(c=>c.action!=='create'))return null;
+  lines=batch.slice(0,8).map(c=>c.object+' { '+c.fields.replace(/(interfaces|members|profiles|vlans) add \{/g,'$1 {')
+   .replace('persist replace-all-with {','persist {')+' }');
+ }else{
+  if(!base.startsWith(labBase)||base.length>8192)return null;
+  lines=base.slice(labBase.length).replaceAll('\r\n','\n').replace(/\n$/,'').split('\n');
+  if(lines.length!==8)return null;
+ }
+ const nodes=[],vlans=[];
+ for(let i=0;i<2;i++){
+  const vlan=/^net vlan (\/Common\/[\w.-]+) \{ interfaces \{ \d+\.\d+ \{ untagged \} \} \}$/.exec(lines[i]);
+  const self=/^net self \/Common\/[\w.-]+ \{ address [a-fA-F0-9.:]+\/\d+ vlan (\/Common\/[\w.-]+) allow-service none \}$/.exec(lines[i+2]);
+  const node=/^ltm node (\/Common\/[\w.-]+) \{ address [a-fA-F0-9.:]+ \}$/.exec(lines[i+4]);
+  if(!vlan||!self||self[1]!==vlan[1]||!node)return null;
+  vlans.push(vlan[1]);nodes.push(node[1]);
+ }
+ const pool=/^ltm pool (\/Common\/[\w.-]+) \{ min-active-members 1 members \{ (\/Common\/[\w.-]+):(\d{1,5}) \{ priority-group 10 \} (\/Common\/[\w.-]+):(\d{1,5}) \{ priority-group 5 \} \} monitor \/Common\/http \}$/.exec(lines[6]);
+ const listener=/^ltm virtual \/Common\/[\w.-]+ \{ destination \/Common\/[a-fA-F0-9.:]+ source [a-fA-F0-9.:]+\/\d+ ip-protocol tcp pool (\/Common\/[\w.-]+) profiles \{ \/Common\/tcp \{ context all \} \/Common\/http \{ context all \} (?:\/Common\/clientssl \{ context clientside \} \} persist \{ \/Common\/cookie \{ default yes \} )?\} source-address-translation \{ type automap \} vlans \{ (\/Common\/[\w.-]+) \} vlans-enabled \}$/.exec(lines[7]);
+ if(!pool||nodes[0]===nodes[1]||nodes[0]!==pool[2]||nodes[1]!==pool[4]||pool[3]!==pool[5]||
+    !listener||listener[1]!==pool[1]||vlans[0]===vlans[1]||listener[2]!==vlans[0])return null;
+ return {pool:'ltm pool '+pool[1],nodes,port:pool[3]};
+}
+
+async function priorityForecast(tx,batch,base,text,inspectPrefix,matches){
+ const start=batch.length>=9?8:0;
+ if(![1,2].includes(batch.length-start)||batch[start].kind!=='ltm pool'||batch[start].action!=='modify')return null;
+ if(start&&!tmshDraft(text))return null;
+ const service=priorityService(base,batch,start);
+ if(!service||batch.slice(start).some(c=>c.object!==service.pool||c.action!=='modify'))return null;
+ const count=batch.length-start,first=batch[start].fields,last=batch.at(-1).fields;
+ const member=/^members modify \{ (\/Common\/[\w.-]+):(\d{1,5}) \{ priority-group (-?\d+) \} \}$/;
+ const patch=member.exec(first);
+ const monitor=/^monitor (\/Common\/[\w.-]+)$/.exec(first)?.[1];
+ const unknown='UNKNOWN',risk='REJECTION_RISK',accepted='ACCEPTANCE_POSSIBLE';
+ const staged=(s,i)=>matches(s,i)&&s.status==='STAGED';
+ const r=tx.change_report;
+ const noChange=r.net_changes===0&&!tx.changes.length&&!r.changes.length&&
+  [tx.rollback_gate,r.rollback.gate].every(g=>g.status==='NO_CHANGE'&&g.verified===false&&g.required===false);
+ if(tx.status==='PASS'){
+  // The generic transient-reference check only sees members created within
+  // the batch. Two modifications can also reference a baseline member.
+  if(start||count!==2||!patch||typeof inspectPrefix!=='function')return null;
+  const next=member.exec(last);
+  if(!next||!service.nodes.includes(patch[1])||patch[2]!==service.port||next[1]!==patch[1]||next[2]!==patch[2]||
+     ![patch,next].every(m=>/^(0|[1-9]\d*)$/.test(m[3]))||
+     tx.forward_status!=='PASS'||tx.findings.length||tx.coverage.gap_count||tx.staged_count!==2||
+     tx.coverage.clear!==tx.coverage.in_scope||!tx.steps.every(staged))return unknown;
+  const original=patch[1]===service.nodes[0]?'10':'5';
+  if(next[3]===original){
+   if(!noChange||r.decision!=='NO_CHANGE')return unknown;
+  }else if(r.net_changes!==1||r.decision!=='REVIEW'||r.sha256.rollback===null||
+     tx.changes[0]?.action!=='update'||tx.changes[0].object!==service.pool)return unknown;
+  return await checkPrefixes(batch,base,text,inspectPrefix,false)?accepted:unknown;
+ }
+ const line=start+1,[gap]=tx.coverage.gaps;
+ if(tx.status!==tx.forward_status||tx.rollback_gate.verified!==false||tx.change_report.rollback.gate.verified!==false||
+    tx.coverage.gap_count!==1||gap.object!==service.pool||gap.kind!=='ltm pool'||gap.source!=='candidate'||
+    gap.indexed_only!==false||gap.removed!==false||gap.line!==line||!tx.steps.slice(0,start).every(staged))return unknown;
+ const findings=tx.findings.filter(f=>f.source==='candidate');
+ if(!findings.length||gap.codes.length!==findings.length||!findings.every(f=>
+   f.level===tx.status&&f.line===line&&f.object===service.pool&&gap.codes.includes(f.code)))return unknown;
+ if(tx.status==='FAIL'&&count===1&&tx.change_report.decision==='BLOCK'&&tx.staged_count===start&&
+    tx.findings.length===findings.length&&matches(tx.steps[start],start)&&tx.steps[start].status==='FAILED'){
+  const failure=findings.find(f=>f.code==='TRANSACTION');
+  if(!failure)return unknown;
+  if(/^min-active-members -[1-9]\d*$/.test(first)&&findings.length===2&&findings.some(f=>f.code==='POOL_NUMBER'))return risk;
+  if(patch&&service.nodes.includes(patch[1])&&findings.length===1){
+   if(patch[2]!==service.port&&failure.message==='Member modify requires an existing pool member.')return risk;
+   if(patch[2]===service.port&&Number(patch[3])<0&&failure.message.startsWith('Unsupported or invalid member edit.'))return risk;
+  }
+  return unknown;
+ }
+ if(!monitor||tx.status!=='REVIEW'||!tx.steps.every(staged)||tx.staged_count!==batch.length||findings.length!==1)return unknown;
+ const [f]=findings;
+ const blocked=tx.change_report.decision==='BLOCK'&&tx.findings.length===2&&tx.findings.some(x=>
+   x.source==='rollback'&&x.level==='REVIEW'&&x.code==='ROLLBACK_REQUIRED');
+ const pool=tx.changes.find(c=>c.object===service.pool);
+ if(count===1)return blocked&&f.code==='UNRESOLVED'&&f.message.startsWith('Cannot resolve ltm monitor '+monitor+'. ')&&
+   pool?.action===(start?'create':'update')&&pool.routing?.monitor?.after===monitor&&
+   pool.routing.monitor.before===(start?null:'/Common/http')?risk:unknown;
+ if(last!=='monitor /Common/http'||typeof inspectPrefix!=='function'||f.code!=='INTERMEDIATE_REFERENCE'||
+    !f.message.includes('ltm monitor '+monitor+','))return unknown;
+ if(start){
+  if(!blocked||r.net_changes!==8||pool?.action!=='create'||pool.routing?.monitor?.after!=='/Common/http')return unknown;
+ }else if(r.decision!=='REVIEW'||tx.findings.length!==1||!noChange)return unknown;
+ // Restoration of a monitor in the same batch never validates the broken prefix.
+ const lines=text.replaceAll('\r\n','\n').split('\n');
+ for(const n of start?[8,9]:[1]){
+  const prefix=lines.slice(0,n).join('\n');
+  const report=await inspectPrefix(base,prefix);
+  const verdict=await tmshForecast(report,base,prefix);
+  if(n===8?verdict!==accepted||report.status!=='PASS':verdict!==risk||!report.findings.some(x=>x.code==='UNRESOLVED'))return unknown;
+ }
+ return 'RESTORED_ONLY';
 }
 
 // These priority fixtures separate forward configuration acceptance
@@ -1137,6 +1243,8 @@ export async function tmshForecast(tx,base,text,inspectPrefix){
      ['HTTP_MRF_ROUTING','TRANSACTION'].every(code=>tx.findings.some(f=>f.code===code&&
       f.level==='FAIL'&&f.source==='candidate'&&f.line===end+1&&f.object===last.object))&&
      tx.steps.every((step,i)=>matches(step,i)&&step.status===(i===end?'FAILED':'STAGED')))return 'REJECTION_RISK';
+  const priority=await priorityForecast(tx,batch,base,text,inspectPrefix,matches);
+  if(priority)return priority;
   const translation=await translationEdit(tx,batch,base,text,inspectPrefix,matches);
   if(translation)return translation;
   if(serviceEditRisk(tx,batch,matches,base===labBase&&tmshDraft(text)))return 'REJECTION_RISK';
