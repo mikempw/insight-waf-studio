@@ -18,8 +18,8 @@ const pin='f001a47d384cacb6b8b54be262c62b3f4c39964b7acbff794494b222951e1131';
 const earlier='f2d6c4a5c1eb0ca88ecd7bd31384d9431eed46322d5221bb7584e98d433bcef5';
 const classifier='e614fafa431c860bf784dc5eb44a66f128f0da5835954ce8f2207a7f37e552fa';
 const pairedPin='499793d16387d93e3210bd19b8e0b1dae347e3f379b08b19069b26b83bf326fa';
-const binaryPin='25c4f50266b49db0abdb2810c6f19b73aa63f9901d12d2f553bfd7662ceaa978';
-const workerPin='6ac1a87de087f7af4622175cf443f8ac26c0b7abf8661ba28922ebc3b5245cd8';
+const binaryPin='08d463e56c24c7ac35471bbbdf639abff7762892cd2b53138becf0d152c344ed';
+const workerPin='aa2a1c70e5d6140b497c4b01ee059bcfe7487e542af4dc20f694526db25124fc';
 const profiles=['asm,ltm','apm,ltm'],kinds=['ntp','schedule','analytics'];
 const hold={status:'HOLD',blocked:true,eligible:false,rollbackVerified:false,nativeVerified:false,
  freshDeviceEvidence:false,reentryAuthorized:false,deploymentEnabled:false};
@@ -110,6 +110,40 @@ function rejected(tx,name,forward){
  assert.ok(tx.findings.some(f=>f.code==='ROLLBACK_REQUIRED'));
 }
 
+// Exercise both directions on separate, explicitly populated offline snapshots.
+// A discarded forward-plus-inverse transaction never proves a committed return.
+async function exercise(inspect,modules,kind,name,baseline,prior,change,inverse,wrong){
+ const base=baseline+prior;
+ const generated=await inspect(base,change);
+ assert.equal(generated.status,'PASS',modules+' '+kind+' needs explicit prior support');
+ assert.ok(await boundMergeRecovery(generated,base,change));
+ assert.equal(generated.generated_rollback.script,inverse);
+ const supplied=await inspect(base,change,inverse);
+ assert.deepEqual([supplied.status,supplied.forward_status,supplied.manual_rollback.status,
+  supplied.manual_rollback.matches_baseline,supplied.manual_rollback.residual_objects],['PASS','PASS','PASS',true,[]]);
+ assert.deepEqual(supplied.manual_rollback.steps,[{action:'modify',line:1,object:name,status:'STAGED',step:1}]);
+ assert.equal(supplied.coverage.gap_count,0);
+ assert.equal(supplied.manual_rollback.coverage.gap_count,0);
+ assert.equal(supplied.changes.length,1);
+ assert.equal(supplied.changes[0].action,'update');
+ assert.equal(supplied.changes[0].object,name);
+ // A forward command is not an inverse. An empty or absent stanza cannot
+ // supply the effective prior, even when it happens to match a default.
+ rejected(await inspect(base,change,wrong),name,'PASS');
+ const controls={};
+ for(const [label,original] of [['absent',baseline],['empty',baseline+name+' { }\n']]){
+  const held=await inspect(original,change);
+  assert.deepEqual([held.status,held.change_report.decision,held.generated_rollback.status],['REVIEW','BLOCK','NOT_RUN']);
+  assert.ok(held.findings.some(f=>f.code==='OPAQUE'));
+  if(kind==='analytics'&&label==='absent')assert.ok(held.findings.some(f=>f.code==='FIRST_USE_RESIDUE'));
+  const attempt=await inspect(original,change,inverse);
+  rejected(attempt,name,'REVIEW');
+  controls[label]={strict:held.status,inverse:attempt.status,restored:false};
+ }
+ return {synthetic:{baseline:hash(base),proposal:hash(change),inverse:hash(inverse),strict:supplied.status,
+  matchesBaseline:supplied.manual_rollback.matches_baseline,wrongInverse:'FAIL'},controls};
+}
+
 export async function priorReplay(native=false){
  assert.ok(arguments.length<=1&&typeof native==='boolean');
  const historical=validateReadback(source('test/rc91-ve-priority.json'));
@@ -127,39 +161,13 @@ export async function priorReplay(native=false){
    const {name,change,prior}=settingsRows.find(s=>s.modules==='asm,ltm'&&s.kind===kind);
    const [,effective,forward,undo]=singletons.get(change.trim());
    assert.equal(prior,name+' { '+effective+' }\n');
-   const base=baseline+prior,inverse=undo+'\n';
-   const generated=await inspect(base,change);
-   assert.equal(generated.status,'PASS',modules+' '+kind+' needs explicit prior support');
-   assert.ok(await boundMergeRecovery(generated,base,change));
-   assert.equal(generated.generated_rollback.script,inverse);
-   const supplied=await inspect(base,change,inverse);
-   assert.deepEqual([supplied.status,supplied.forward_status,supplied.manual_rollback.status,
-    supplied.manual_rollback.matches_baseline,supplied.manual_rollback.residual_objects],['PASS','PASS','PASS',true,[]]);
-   assert.deepEqual(supplied.manual_rollback.steps,[{action:'modify',line:1,object:name,status:'STAGED',step:1}]);
-   assert.equal(supplied.coverage.gap_count,0);
-   assert.equal(supplied.manual_rollback.coverage.gap_count,0);
-   assert.equal(supplied.changes.length,1);
-   assert.equal(supplied.changes[0].action,'update');
-   assert.equal(supplied.changes[0].object,name);
-   // A forward command is not an inverse. An empty or absent stanza cannot
-   // supply the effective prior, even when it happens to match a default.
-   rejected(await inspect(base,change,forward+'\n'),name,'PASS');
-   const controls={};
-   for(const [label,original] of [['absent',baseline],['empty',baseline+name+' { }\n']]){
-    const held=await inspect(original,change);
-    assert.deepEqual([held.status,held.change_report.decision,held.generated_rollback.status],['REVIEW','BLOCK','NOT_RUN']);
-    assert.ok(held.findings.some(f=>f.code==='OPAQUE'));
-    if(kind==='analytics'&&label==='absent')assert.ok(held.findings.some(f=>f.code==='FIRST_USE_RESIDUE'));
-    const attempt=await inspect(original,change,inverse);
-    rejected(attempt,name,'REVIEW');
-    controls[label]={strict:held.status,inverse:attempt.status,restored:false};
-   }
+   const original=await exercise(inspect,modules,kind,name,baseline,prior,change,undo+'\n',forward+'\n');
+   const reverse=await exercise(inspect,modules,kind,name,baseline,change,prior,forward+'\n',undo+'\n');
    const phases=accepted.filter(k=>k.startsWith(kind+'/')).map(k=>k.split('/')[1]);
    assert.deepEqual(phases,['forward','inverse','combined']);
    cases.push({...hold,modules,kind,observedStanza:stanza[kind],historicalStanza:older.stanza[kind],
     effective:observed.listings[i].effective[kind],discarded:phases,
-    synthetic:{baseline:hash(base),proposal:hash(change),inverse:hash(inverse),strict:supplied.status,
-     matchesBaseline:supplied.manual_rollback.matches_baseline,wrongInverse:'FAIL'},controls});
+    ...original,reverse});
   }
  }
  return {...hold,version,build,worker:workerPin,historical,observed,cases,

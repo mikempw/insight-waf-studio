@@ -46,6 +46,40 @@ export function accessGuidance(tx,scope){
     rows.push(['Verify APM recovery','Capture the current access objects first. For a new service, undo the listener attachment before removing the profile and policy. Check shared policy items and groups for other users before removal. Verify the full inverse against the original configuration.']);
   return rows;
 }
+// Explain one local merge using its parsed action. Missing stanzas, opaque
+// bodies and an unchanged setting need different recovery instructions.
+export function settingGuidance(tx){
+  if(tx?.mode!=='merge'||tx.strict!==true||tx.native_verified!==false||
+     !['PASS','REVIEW'].includes(tx.status)||tx.changes?.length!==1)return null;
+  const {object,action}=tx.changes[0];
+  const sslo=object==='sys provision sslo';
+  const fields=object==='sys ntp'?'the complete servers list':
+    object==='sys url-db download-schedule urldb'?'the current schedule status':
+    object==='analytics global-settings'?'offbox-protocol, offbox-tcp-addresses and offbox-tcp-port':
+    sslo?'the current SSLO provisioning level':null;
+  if(!fields)return null;
+  const gate=tx.rollback_gate,net=tx.change_report?.net_changes;
+  if(action==='unchanged'&&net===0&&gate?.status==='NO_CHANGE'&&gate.required===false&&gate.verified===false)
+    return {title:'Setting already matches',
+      detail:'Confirm '+fields+' on the target. If it still matches, omit this setting from the proposal.'+
+        (sslo?' Leave SSLO at its current level. Do not disable it as an undo step.':''),
+      rollback:'No change to reverse in this model. No rollback commands were verified.'};
+  if(net!==1||!['create','update'].includes(action))return null;
+  if(action==='update'&&!sslo&&tx.status==='PASS'&&mergeRecovery(tx))
+    return {title:'Setting restored in the model',
+      detail:'The inverse restored '+fields+' in the supplied baseline. A check on an excerpt covers only that excerpt. Confirm the full configuration and appliance recovery separately.'};
+  if(gate?.status!=='BLOCKED'||gate.verified!==false||tx.change_report?.decision!=='BLOCK')return null;
+  const missing=action==='create';
+  const version=tx.target_version==='17.5.1.6'?'':
+    'This check needs TMOS 17.5.1.6. Use the version header from the original device export. ';
+  const guidance=sslo?'First provisioning can interrupt service and leave an entry behind. Keep this change on hold until you have rehearsed full recovery on a matching sandbox.':
+    'For a separate check, load a local excerpt with the original version header, actual nominal sys provision entries (LTM with ASM or APM) and the complete current setting. Verify one setting at a time. An excerpt cannot clear the full file.';
+  return {title:missing?'Setting absent from the file':'Check the original setting',
+    detail:version+(missing?'An effective default cannot establish a prior stanza. ':'')+
+      'Read back '+fields+' from the target. Never substitute lab values. '+guidance,
+    rollback:sslo?'No verified inverse. Do not infer a disable command from the original level.':
+      'No verified inverse. A merge needs an explicit prior setting in a supported baseline. Check the original file and rerun verification.'};
+}
 function inspect(mode,base,change,target='',flow){
   return new Promise((resolve,reject)=>{
     const worker=new Worker('/offline-worker.js');
@@ -290,20 +324,24 @@ export function verification({$,work,api,secured,host,download}){
   }
   function offerComponent(component,review,draft){
     const token=generation;
-    item('Check a smaller change','If you only need the other component, you can omit the SSLO provisioning request from this lab draft. The original pair stays blocked.');
+    const triple=component.triple===true;
+    item('Check a smaller change',triple?
+      'Both lab VEs accepted the other two components together in a separate validation. Use that example only if SSLO provisioning is outside your change. The original stays blocked.'+
+      (component.reordered?' The recorded pair lists LTM before ASM. Review the order below.':''):
+      'If you only need the other component, you can omit the SSLO provisioning request from this lab draft. The original pair stays blocked.');
     const box=$('vItems').lastElementChild,details=document.createElement('details');
     const summary=document.createElement('summary'),code=document.createElement('pre'),button=document.createElement('button');
     summary.textContent='Preview the draft without SSLO provisioning';
     code.textContent=component.text;details.append(summary,code);
-    button.type='button';button.id='vCheckComponent';button.textContent='Check component only';
+    button.type='button';button.id='vCheckComponent';button.textContent=triple?'Check the two components only':'Check component only';
     box.append(details,button);
     const current=()=>!busy&&!reading&&token===generation&&report===review&&dialog.open&&
       box.isConnected&&merging()&&$('vPendingMerge').hidden&&sameInputs(draft);
     button.onclick=async()=>{
-      if(!current()||!confirm('Replace this lab draft and rerun offline checks without SSLO provisioning? The original pair stays blocked. No device will change.')||!current())return;
+      if(!current()||!confirm('Replace this lab draft and rerun offline checks without SSLO provisioning? The original stays blocked. No device will change.')||!current())return;
       $('vMerge').value=component.text;
       $('vMergeFile').value='';
-      await run(true);
+      await run(triple?'smallerPair':true);
     };
   }
   // A request diagnostic may change its own status to REVIEW. Never reuse
@@ -674,6 +712,8 @@ export function verification({$,work,api,secured,host,download}){
       item('Rust model · '+titles[prediction],action.replace(/[.]?$/,'.')+
         ' This prediction cannot verify recovery or authorize deployment.');
     }
+    const setting=merge&&!draft.profile&&settingGuidance(tx);
+    if(setting)item(setting.title,setting.detail);
     if(merge&&tx.change_report?.sha256&&(!diagram||diagram.local))offerFlow(r,draft);
     if(r.recordedMerge){
       item(modelOnly?'Offline comparison':'Recorded appliance result',r.recordedMerge.message);
@@ -724,7 +764,7 @@ export function verification({$,work,api,secured,host,download}){
       }
       for(const f of tx.change_report?.factors||[])item(f.code,f.reason);
       text('vReverse',supplied?(inverse?'The supplied rollback restored the modeled configuration.':'Supplied rollback blocked. Review the original values and dependency order.'):
-        inverse?'The generated reverse batch restored the modeled configuration.':'No verified reverse batch. Check the baseline and explicit original values.');
+        inverse?'The generated reverse batch restored the modeled configuration.':setting?.rollback||'No verified reverse batch. Check the baseline and explicit original values.');
       if(r.syntheticEdit)text('vReverse',$('vReverse').textContent+' '+r.syntheticEdit);
       if(inverse)text('vScript',supplied?editSession.undo:tx.generated_rollback.script);
       $('vSaveUndo').disabled=!!supplied||!inverse||blocked;
@@ -736,7 +776,10 @@ export function verification({$,work,api,secured,host,download}){
       text('vCheckpoint',restored?'Original JSON passed the reverse policy check. Save it before changing an existing policy. This covers draft recovery only.':'The original policy requires review. Recovery is unverified.');
       $('vSavePolicy').disabled=!restored;
     }else text('vCheckpoint','No policy in this review.');
-    for(const f of [...(tx?.findings||[]),...(waf?.findings||[]),...(recovery?.findings||[])].slice(0,60))item(f.code+(f.line?' · line '+f.line:''),[f.message,f.remediation].filter(Boolean).join(' '));
+    for(const f of [...(tx?.findings||[]),...(waf?.findings||[]),...(recovery?.findings||[])].slice(0,60)){
+      const settingRollback=setting?.rollback&&f.source==='rollback'&&f.code==='ROLLBACK_REQUIRED';
+      item(f.code+(f.line?' · line '+f.line:''),settingRollback?'The original setting could not be restored in the model.':[f.message,f.remediation].filter(Boolean).join(' '));
+    }
     item('Required rollback',[$('vReverse').textContent,$('vCheckpoint').textContent].join(' '));
     r.sendable=!!(!r.httpReplay&&!r.availability&&!r.faststack&&!merge&&!uncertain&&!constraint&&snapshot&&tx&&!blocked&&tx.status==='PASS'&&['READY_FOR_REVIEW','REVIEW'].includes(decision)&&(!waf||waf.status==='PASS'));
     if(snapshot&&!r.sendable)text('vResult','The offline review must clear the TMSH, rollback and policy checks before a native comparison. Resolve any blocked risk findings.');
@@ -895,6 +938,7 @@ export function verification({$,work,api,secured,host,download}){
         // its network caveat separate from both the verdict and the report.
         if(prediction?.prediction==='MODELED_PASS'&&prediction.scope==='GATEWAY_SERVICE')
           item('Routing checks before deployment',prediction.action);
+        if(componentOnly==='smallerPair')item('Two components only','These results cover the separate pair on the same modeled baseline. SSLO provisioning was omitted. The original three-component change stays blocked.');
         if(componentOnly===true)item('Component only','These results cover the smaller draft on the same modeled baseline. SSLO provisioning was omitted. The original pair remains blocked.');
         if(componentOnly==='acl')item('Separate merge only','These results cover the new configuration declaration. The TMSH batch remains blocked and its text is unchanged.');
         render(report,draft,component,diagram);pane('vReview');

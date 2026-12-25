@@ -115,7 +115,9 @@ test('accepted reviews have an offline explanation or rehearsal and stay blocked
  const result=await rehearsalAudit(false,['state','triples']);
  assert.equal(result.total,126);
  assert.equal(result.structural,96);
- assert.equal(result.counts.MISSING_PRIOR,6);
+ assert.equal(result.counts.CURRENT_SETTING,12);
+ assert.equal(result.alternatives,87);
+ assert.equal(result.counts.MISSING_PRIOR,undefined);
  assert.equal(result.counts.FIRST_USE_BLOCKED,18);
  assert.equal(result.deploymentEnabled,false);
 });

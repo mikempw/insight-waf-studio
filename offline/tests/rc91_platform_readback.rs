@@ -159,3 +159,50 @@ fn absent_partial_duplicate_or_observed_defaults_alone_never_prove_first_use_rec
         Some("modify sys provision sslo level none"),
     ));
 }
+
+#[test]
+fn reverse_edits_require_the_exact_populated_stanza_and_inverse() {
+    let active_ntp = "sys ntp { servers { time.example.invalid } }\n";
+    let inactive = "sys url-db download-schedule urldb { status false }\n";
+    let reset = "analytics global-settings { offbox-protocol none offbox-tcp-addresses none offbox-tcp-port 0 }\n";
+    for module in ["asm", "apm"] {
+        let lab = BASE.replace("asm", module);
+        for (stanza, change, undo, missing, wrong) in [
+            (active_ntp, NTP, "modify sys ntp servers replace-all-with { time.example.invalid }\n",
+             "time.example.invalid", "other.example.invalid"),
+            (inactive, SCHEDULE, "modify sys url-db download-schedule urldb status false\n",
+             "false", "true"),
+            (EDIT, reset, "modify analytics global-settings offbox-protocol tcp offbox-tcp-addresses replace-all-with { 192.0.2.18 } offbox-tcp-port 514\n",
+             "192.0.2.18", "192.0.2.19"),
+        ] {
+            let base = format!("{lab}{stanza}");
+            restored(&base, change, undo);
+            for script in [
+                undo.replace(missing, wrong),
+                undo.replace(missing, ""),
+                undo.replace(missing, &format!("{missing} {wrong}")),
+                undo.replace(missing, &format!("{{ {missing} }}")),
+                format!("{undo}{undo}"),
+                undo.replace("modify", "delete"),
+            ] {
+                held(check(&base, change, Some(&script)));
+            }
+            if undo.contains("replace-all-with") {
+                held(check(&base, change, Some(&undo.replace("replace-all-with", "add"))));
+            }
+            for prior in [
+                String::new(),
+                stanza.replace(missing, wrong),
+                stanza.replace(missing, ""),
+                stanza.replace(missing, &format!("{missing} {wrong}")),
+                format!("{stanza}{stanza}"),
+            ] {
+                let b = format!("{lab}{prior}");
+                held(check(&b, change, None));
+                held(check(&b, change, Some(undo)));
+            }
+            held(check(&base, &format!("{change}ltm pool /Common/other {{ }}"), None));
+            held(check(&base.replace("17.5.1.6", "17.5.1.5"), change, None));
+        }
+    }
+}

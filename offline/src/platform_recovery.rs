@@ -6,6 +6,9 @@ use crate::parser::{Db, Obj, Tok};
 pub(crate) enum Transition {
     Ntp,
     Schedule,
+    ClearNtp,
+    EnableSchedule,
+    ClearAnalytics,
     // Positions in the fixed reverse command, in the order seen in the
     // supplied baseline. Store no inferred values from the original object.
     Analytics([u8; 3]),
@@ -96,6 +99,36 @@ pub(crate) fn identify(key: &str, next: &Obj, base: &Db) -> Option<Transition> {
         {
             Transition::Schedule
         }
+        // The recorded forward modify commands also serve as inverses
+        // when the populated state is directly present in the input.
+        // Limit the reverse direction to the exact values in those commands.
+        (NTP, [k, list], [field, value])
+            if k.word == "servers"
+                && matches!(list.group.as_deref(), Some([host]) if host.word == "time.example.invalid")
+                && field.word == "servers"
+                && value.word == "none" =>
+        {
+            Transition::ClearNtp
+        }
+        (SCHEDULE, [k, v], [field, value])
+            if k.word == "status"
+                && v.word == "false"
+                && field.word == "status"
+                && value.word == "true" =>
+        {
+            Transition::EnableSchedule
+        }
+        (ANALYTICS, [protocol, tcp, addresses, list, port, number], after)
+            if protocol.word == "offbox-protocol"
+                && tcp.word == "tcp"
+                && addresses.word == "offbox-tcp-addresses"
+                && matches!(list.group.as_deref(), Some([host]) if host.word == "192.0.2.18")
+                && port.word == "offbox-tcp-port"
+                && number.word == "514"
+                && analytics_prior(after) == Some([0, 1, 2]) =>
+        {
+            Transition::ClearAnalytics
+        }
         // RC.47 tested this single documentation-address destination and
         // exact reverse modify command after confirming BOTH an existing
         // stanza and these effective fields. Neither omission nor an empty
@@ -130,7 +163,11 @@ pub(crate) fn identify(key: &str, next: &Obj, base: &Db) -> Option<Transition> {
             | "sys provision ltm"
             | "sys provision urldb" => {
                 if (name == "sys provision urldb"
-                    && (apm || !matches!(transition, Transition::Schedule)))
+                    && (apm
+                        || !matches!(
+                            transition,
+                            Transition::Schedule | Transition::EnableSchedule
+                        )))
                     || !matches!(body(obj)?,[level,nominal] if level.word=="level" && nominal.word=="nominal")
                 {
                     return None;
@@ -145,6 +182,9 @@ pub(crate) fn identify(key: &str, next: &Obj, base: &Db) -> Option<Transition> {
 impl Transition {
     pub(crate) fn inverse(self) -> &'static str {
         match self {
+            Self::ClearNtp => "modify sys ntp servers replace-all-with { time.example.invalid }\n",
+            Self::EnableSchedule => "modify sys url-db download-schedule urldb status false\n",
+            Self::ClearAnalytics => "modify analytics global-settings offbox-protocol tcp offbox-tcp-addresses replace-all-with { 192.0.2.18 } offbox-tcp-port 514\n",
             Self::Analytics(_) => "modify analytics global-settings offbox-protocol none offbox-tcp-addresses none offbox-tcp-port 0\n",
             Self::Ntp => "modify sys ntp servers none\n",
             Self::Schedule => "modify sys url-db download-schedule urldb status true\n",
@@ -153,9 +193,9 @@ impl Transition {
 
     pub(crate) fn scope(self) -> &'static str {
         match self {
-            Self::Analytics(_)=>"Offline rehearsal of explicit analytics fields only. Confirm the stanza already exists and read back all three effective settings. Log delivery and first use are unverified.",
-            Self::Ntp=>"Offline NTP setting and restoration only. Verify server reachability and time synchronization separately.",
-            Self::Schedule=>"Offline URL database schedule and restoration only. A VE reported ModuleNotLicensed. Confirm licensing and actual downloads separately.",
+            Self::Analytics(_) | Self::ClearAnalytics=>"Offline rehearsal of explicit analytics fields only. Confirm the stanza already exists and read back all three effective settings. Log delivery and first use are unverified.",
+            Self::Ntp | Self::ClearNtp=>"Offline NTP setting and restoration only. Verify server reachability and time synchronization separately.",
+            Self::Schedule | Self::EnableSchedule=>"Offline URL database schedule and restoration only. A VE reported ModuleNotLicensed. Confirm licensing and actual downloads separately.",
         }
     }
 }
@@ -171,10 +211,8 @@ pub(crate) fn restore<'a>(state: &mut Db<'a>, words: &[Tok<'a>]) -> Option<(Stri
             continue;
         };
         if current.source != "candidate"
-            || !words
-                .iter()
-                .map(|t| t.word)
-                .eq(transition.inverse().split_whitespace())
+            // Compare list members and nesting as well as scalar tokens.
+            || words != crate::parser::command_tokens(transition.inverse(), 1).ok()?
         {
             return None;
         }
@@ -194,7 +232,18 @@ pub(crate) fn restore<'a>(state: &mut Db<'a>, words: &[Tok<'a>]) -> Option<(Stri
                 }
                 reordered
             }
-            Transition::Ntp | Transition::Schedule => words[words.len() - 2..].to_vec(),
+            Transition::ClearNtp | Transition::ClearAnalytics => {
+                // Derive the restored stanza from the supplied modify command.
+                // Only the TMSH list operator is absent from stanza syntax.
+                words[3..]
+                    .iter()
+                    .filter(|t| t.word != "replace-all-with")
+                    .cloned()
+                    .collect()
+            }
+            Transition::Ntp | Transition::Schedule | Transition::EnableSchedule => {
+                words[words.len() - 2..].to_vec()
+            }
         };
         let before = state.insert(key.to_owned(), restored)?;
         return Some((key.to_owned(), before));

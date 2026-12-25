@@ -1,6 +1,6 @@
 # RC.91 offline review progress
 
-The six `-policyundo` prerelease files use the same 8,880 distinct configuration inputs as [the HTTP profile build](RC91-HTTP-PROFILES.md). The comparison covers 96 groups and 17,882 observations, including duplicates and both module profiles. Each SHA-256 input counts once in this table. An input remains under review if either profile still returns REVIEW.
+The six `-settings-rollback` prerelease files use the same 8,880 distinct configuration inputs as [the HTTP profile build](RC91-HTTP-PROFILES.md). The comparison covers 96 groups and 17,882 observations, including duplicates and both module profiles. Each SHA-256 input counts once in this table. An input remains under review if either profile still returns REVIEW.
 
 | Recorded appliance outcome | At freeze | Still under review | Changed to FAIL | Passed on both profiles after review |
 | --- | ---: | ---: | ---: | ---: |
@@ -8,6 +8,20 @@ The six `-policyundo` prerelease files use the same 8,880 distinct configuration
 | Rejected | 2,474 | 0 | 2,474 | 0 |
 | Warning | 26 | 26 | 0 | 0 |
 | Total | 4,990 | 2,029 | 2,474 | 487 |
+
+## Settings with an explicit prior
+
+The [paired setting records](RC91-STATE.md#prior-values-and-rollback) cover NTP, the URL database schedule and analytics. Both devices accepted the two directions in validation-only tests. The current model checks each direction against an explicit, isolated before-state on each profile. All 12 rehearsals restored that synthetic snapshot. The Rust executable and browser worker agreed on 84 reports, including missing and empty settings and incorrect inverses. The recorded readbacks lack the populated settings required by the model. All six original declarations still require review on both profiles.
+
+In the merge editor choose **Rehearse rollback offline** to view the example separately. A local configuration excerpt must have the actual release header and existing values. The model checks the contents of list arguments, including the server or destination being restored. Default values do not prove that the original stanza existed.
+
+## Smaller changes without SSLO provisioning
+
+All 136 three-family examples that request first SSLO provisioning now offer a separately recorded pair. If provisioning is outside the intended change, select **Check the two components only**. The preview calls out one declaration order change. The smaller draft goes through both offline checks after confirmation. This option applies only to unchanged examples. The original SSLO change remains on hold.
+
+The [comparison test](test/rc91-sslo-components.test.mjs) binds 1,088 observations to their own input and profile, including both sets of negative controls. The smaller pairs restored the modeled baseline in 45 of 136 ASM + LTM checks and 28 of 136 APM + LTM checks. Of those, nine and seven respectively still lacked a backend. No results transfer to a proposal containing SSLO provisioning.
+
+Run `node scripts/rc91-prior-replay.mjs --native` and `node --test test/rc91-sslo-components.test.mjs test/rc91-settings-readback.test.mjs test/rc91-setting-guidance.test.mjs` from the project root. The matching Chrome tests exercise the preview and local file workflows.
 
 ## Independent access checks
 
