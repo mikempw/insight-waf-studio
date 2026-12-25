@@ -52,11 +52,11 @@ test('SNAT service audits bind original forecasts, rejected controls and depende
  assert.equal(report.rejected,96);
  assert.equal(Object.keys(report.corrections).length,48);
  assert.ok(Object.values(report.corrections).every(n=>n===2));
- assert.equal(report.verified,147);
- assert.equal(report.rehearsals.total,53);
- assert.equal(report.snatStructure.held,53);
- assert.equal(report.negativeControls,809);
- assert.deepEqual(report.snatStructure,{held:53,omissions:407,prematurePools:164,prematureMembers:60});
+ assert.equal(report.verified,159);
+ assert.equal(report.rehearsals.total,41);
+ assert.equal(report.snatStructure.held,41);
+ assert.equal(report.negativeControls,890);
+ assert.deepEqual(report.snatStructure,{held:41,omissions:326,prematurePools:164,prematureMembers:60});
  assert.equal(report.deploymentEnabled,false);
  assert.equal(report.trafficVerified,false);
  assert.equal(report.committedRecovery,false);

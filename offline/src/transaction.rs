@@ -20,6 +20,7 @@ struct Script {
     port_undo: Set<String>,
     resolver_undo: Set<String>,
     modeled_resolver: Option<String>,
+    isolated_access: bool,
 }
 impl Script {
     fn new(input: &str) -> Result<Self, Error> {
@@ -100,12 +101,18 @@ impl Script {
                 names.insert(w.to_owned(), format!("/Common/{w}"));
             }
         }
-        Ok(Self { text, parts, names, site_undo: Default::default(), access_undo: Set::new(), deny_undo: Set::new(), rule_undo: Set::new(), port_undo: Set::new(), resolver_undo: Set::new(), modeled_resolver: None })
+        Ok(Self { text, parts, names, site_undo: Default::default(), access_undo: Set::new(), deny_undo: Set::new(), rule_undo: Set::new(), port_undo: Set::new(), resolver_undo: Set::new(), modeled_resolver: None, isolated_access: false })
     }
     // Retain proof of the original attachment after its consumer is gone.
     // The larger diagnostic set alone must never qualify a removal.
-    fn proxy_scope(&mut self, base: &Db, state: &Db, release: Option<[u32; 4]>) {
+    fn service_scope(&mut self, base: &Db, state: &Db, release: Option<[u32; 4]>) {
         if base.len() == 3 && crate::dns::modeled_lab(base) {
+            // Check the complete graph once. Later steps may have removed
+            // the listener, leaving no way to reconstruct its attachments.
+            self.isolated_access = crate::apm_listener::risk(state, release)
+                || crate::apm_recovery::deny_graph(state, release)
+                || state.values().any(|o| o.kind == "ltm virtual"
+                    && crate::snat_recovery::access_risk(o, state, release).is_some());
             if let Some(key) = crate::http_options::explicit_resolver(state, release) {
                 self.modeled_resolver = Some(key.to_owned());
                 self.resolver_undo.insert(key.to_owned());
@@ -836,9 +843,9 @@ impl<'a> Batch<'a> {
             return Err("MCPD 01070088 rejected /Common/vlan. Choose another VLAN name such as /Common/qa_client and update its references.");
         }
         let old = state.get(&key);
-        if script.modeled_resolver.is_some() {
+        if script.modeled_resolver.is_some() || script.isolated_access {
             if action != "delete" || raw_name != name || !old.is_some_and(|o| o.source == "candidate") {
-                return Err("Remove only new proxy service objects using their full /Common paths.");
+                return Err("Remove only newly created service objects using their full /Common paths.");
             }
             if matches!(kind.as_str(), "ltm profile http" | "ltm pool")
                 && state.values().any(|o| o.kind == "ltm virtual")
@@ -885,7 +892,7 @@ impl<'a> Batch<'a> {
             if words.len() != i + 1 {
                 return Err("Delete expects exactly one object name.");
             }
-            if self.source == "rollback" && (!self.open || kind == "net dns-resolver" || script.modeled_resolver.is_some()) {
+            if self.source == "rollback" && (!self.open || kind == "net dns-resolver" || script.modeled_resolver.is_some() || script.isolated_access) {
                 check_linked_delete(state, &kind, name, &mut self.cost)?;
             }
             if self.source == "rollback" && release == Some([17, 5, 1, 6]) && kind == "net self" {
@@ -1773,7 +1780,7 @@ pub(super) fn review(
                     undo.deny_undo = crate::apm_recovery::deny_removals(base, state, release);
                     // Other proxy shapes retain diagnostic-only resolver removal.
                     undo.resolver_undo = crate::http_options::resolver_removals(base, state);
-                    undo.proxy_scope(base, state, release);
+                    undo.service_scope(base, state, release);
                     undo.port_undo = state.iter().filter(|(key, o)| {
                         crate::firewall::diagnostic_ports(o) && !base.contains_key(*key)
                     }).map(|(key, _)| key.clone()).collect();

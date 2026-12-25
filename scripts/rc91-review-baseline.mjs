@@ -20,11 +20,15 @@ export const start=freeze(pinned('rc91-review-start','e0328aa3a2a34ac051e8acb37f
 export const refusalCodes=freeze(pinned('rc91-refusal-codes','1bf0b8c2d0309cf8fb9caeb58c142520da667485b6e9720103825cc7b9175f95'));
 // Test-only proposal, inverse and profile mask. Runtime verdicts never
 // consult these hashes. Require literal acceptance on both original VEs.
-export const acceptedUndo=freeze(pinned('rc91-accepted-undo','665b2400780804733e57e755c2af1a8d3c7d0bdfc0fbe993e4aec75335eea2f6'));
+export const acceptedUndo=freeze(pinned('rc91-accepted-undo','9d82b1a2dcdbcf157012052421b54cbd1323512c926f94e22866331046f74c1b'));
 // The same partition declaration appears twice in the archive. Both records
 // must match the same proposal digest and inverse before counting it once.
 export function inverseProof(part,i){
- return part==='state'&&i===26?acceptedUndo[5][125]:acceptedUndo[part]?.[i];
+ if(part==='state'&&i===26)return acceptedUndo[5][125];
+ // Both links observations repeat exact stack proposals. checkAccepted
+ // compares each repeat to its own paired receipt and both hashes.
+ if(part==='links'&&(i===10||i===124))return acceptedUndo.stacks[i===10?4:36];
+ return acceptedUndo[part]?.[i];
 }
 export function checkAccepted(part,i,p,tx){
  const [proposal,inverse,mask]=inverseProof(part,i)??[];

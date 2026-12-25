@@ -132,6 +132,13 @@ export async function auditHttpOptions(native=false){
      assert.equal(tx.change_report.factors[0].code,expected,id);
      assert.equal(trace?.status,'UNRESOLVED',id);
     }
+    if(part==='httpchains'&&(group==='access'||group==='combined')){
+     assert.equal(modeled,modules==='apm,ltm'&&group==='access',id);
+     assert.ok(ref.blocked&&!ref.eligible,id);
+     assert.equal(tx.change_report.decision,'BLOCK',id);
+     if(modeled)assert.ok(tx.change_report.factors.some(f=>f.code==='ACCESS_PROFILE_REVIEW'&&f.points===80),id);
+     else assert.ok(tx.findings.some(f=>f.code==='ACCESS_PROFILE_REVIEW'),id);
+    }
     if(part==='httpchains'&&group==='waf'){
      assert.equal(modeled,modules==='asm,ltm',id);
      assert.equal(tx.change_report.decision,modeled?'REVIEW':'BLOCK',id);

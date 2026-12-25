@@ -343,7 +343,8 @@ async function compareRecorded(part,cases){
    assert.doesNotMatch(card,/Configured addresses|Mode · Automap|Mode · None/);
    assert.ok(!card.includes(first)&&!card.includes(ipv6));
    const strict=await inspect(fixture,null);
-   const reversible=/^(?:http|tcp|https)-/.test(id)||id.startsWith('waf-')&&profile==='asm,ltm';
+   const reversible=/^(?:http|tcp|https)-/.test(id)||id.startsWith('waf-')&&profile==='asm,ltm'||
+    id.startsWith('access-')&&profile==='apm,ltm';
    assert.equal(strict.status,reversible?'PASS':'REVIEW',id);
    assert.equal(strict.rollback_gate.verified,reversible,id);
    assert.equal(strict.change_report.decision,'BLOCK',id);

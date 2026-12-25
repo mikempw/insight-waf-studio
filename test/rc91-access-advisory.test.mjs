@@ -30,7 +30,7 @@ for(const [part,hash,unknown,disagreements,counts] of trials){
    for(const [i,{id}] of cases.entries()){
     const decision=record.reports[p][i][1];
     assert.ok(['ACCEPTED','MCPD_REJECTED'].includes(decision));
-    const modeled=profiles[p]==='apm,ltm'&&/^(access|hook)-fix-(classic|classic-localized|full)$/.test(id);
+    const modeled=profiles[p]==='apm,ltm'&&/^(access|hook)-(empty|fix-(classic|classic-localized|default|localized-default|full))$/.test(id);
     if(modeled)assert.equal(decision,'ACCEPTED',id);
     assert.equal(row.strict[i],decision==='MCPD_REJECTED'?'F':modeled?'P':'R',id);
    }
@@ -62,11 +62,10 @@ test('one setting repairs the declared logout group while preserving the fallbac
    assert.equal((await classify(original,true)).code,'STRICT_FAILURE');
    assert.equal((await classify(find(group+'-no-log'),true)).code,'STRICT_FAILURE');
    assert.equal((await classify(find(group+'-wrong-ui'))).code,'ACCESS_UI_UNRESOLVED');
-   for(const key of ['fix-classic','fix-full','fix-default']){
-    const pass=modeled&&key!=='fix-default';
-    const r=await classify(find(group+'-'+key),false,pass);
-    assert.equal(r.prediction,pass?'MODELED_PASS':'ACCEPTANCE_POSSIBLE');
-    if(pass)assert.equal(r.code,'STRICT_PASS');
+   for(const key of ['fix-classic','fix-full','fix-default','fix-localized-default']){
+    const r=await classify(find(group+'-'+key),false,modeled);
+    assert.equal(r.prediction,modeled?'MODELED_PASS':'ACCEPTANCE_POSSIBLE');
+    if(modeled)assert.equal(r.code,'STRICT_PASS');
     else assert.match(r.action,/Deny/);
    }
    const custom=fixed.replaceAll('path91_','review_lab_').replaceAll('192.0.2.181','203.0.113.73')

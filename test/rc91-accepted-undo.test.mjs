@@ -64,13 +64,13 @@ test('every newly accepted profile has an exact replay and rejects every omitted
       'UDP_CLIENTSSL_REVIEW','UDP_SERVERSSL_REVIEW','UDP_HTTP_REVIEW','FASTL4_CONFLICT',
       'DNS_SCOPE','POLICY_URI_HOST','POLICY_MULTIPLE_FORWARD','POLICY_ACTION_INDEX','POLICY_CONDITION_INDEX',
       'PERSIST_AMBIGUOUS_TYPE','DUPLICATE_REF','HTTP_OPTIONS_PARENT','HTTP_OPTIONS_PROXY','HTTP_OPTIONS_TRANSPORT',
-      'REFERENCE_PATH','APM_PAIR','POLICY_METHOD_CASE','POLICY_STRATEGY','WAF_ORDER','WAF_COVERAGE',
+      'REFERENCE_PATH','ACCESS_PROFILE_REVIEW','APM_PAIR','POLICY_METHOD_CASE','POLICY_STRATEGY','WAF_ORDER','WAF_COVERAGE',
       'WAF_ATTACHMENT_SCOPE','WAF_CONFLICT','ASM_TRANSPARENT',
       'PERSIST_DEFAULT','PERSIST_DUPLICATE_COOKIE'].includes(codes[0])||
       codes[0]==='LISTENER_OVERLAP'&&factors[0].points===80){
      assert.equal(decision,'BLOCK',label);
      assert.equal(factors[0].points,80,label);
-     if(codes[0]==='APM_PAIR')assert.equal(modules,'apm,ltm',label);
+     if(['APM_PAIR','ACCESS_PROFILE_REVIEW'].includes(codes[0]))assert.equal(modules,'apm,ltm',label);
      if(/^(WAF_|ASM_)/.test(codes[0]))assert.equal(modules,'asm,ltm',label);
      if(part==='iroutes'){
       const expected=change.includes('/Common/fastL4 ')?'FASTL4_CONFLICT':'DUPLICATE_REF';
@@ -141,7 +141,7 @@ test('every newly accepted profile has an exact replay and rejects every omitted
   }
  }
  t.diagnostic(JSON.stringify({proposals:unique.size,restored,omissions}));
- assert.deepEqual(risk,{BLOCK:720,REVIEW:308,READY_FOR_REVIEW:162});
+ assert.deepEqual(risk,{BLOCK:791,REVIEW:308,READY_FOR_REVIEW:162});
  assert.equal(unserved.size,35);
- assert.deepEqual([unique.size,restored,omissions],[709,1190,6354]);
+ assert.deepEqual([unique.size,restored,omissions],[780,1261,6846]);
 });

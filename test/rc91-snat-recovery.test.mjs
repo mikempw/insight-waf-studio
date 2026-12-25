@@ -26,7 +26,8 @@ test('every isolated SNAT hazard retains a traffic block with or without an inta
   assert.equal(record.inputs,createHash('sha256').update(JSON.stringify(rows.map(r=>r.sha256))).digest('hex'));
   for(const {index,module,text} of rows){
    const [group,...suffix]=module.split('/')[1].split('-');
-   const code=expected[suffix.filter(key=>!['holdout','novel'].includes(key)).join('-')];
+   const option=suffix.filter(key=>!['holdout','novel'].includes(key)).join('-');
+   const code=group==='access'&&option==='mixed'?'SNAT_FAMILY':expected[option];
    if(!code)continue;
    for(const report of record.reports)assert.deepEqual(report[index],[0,'ACCEPTED'],module);
    for(const [side,profile] of profiles.entries()){
@@ -35,9 +36,10 @@ test('every isolated SNAT hazard retains a traffic block with or without an inta
     assert.ok(recorded.match&&!recorded.eligible&&recorded.blocked,module);
     assert.equal(recorded.record.native,'ACCEPTED',module);
     assert.equal(tx.change_report.decision,'BLOCK',module);
-    if(group==='access'||group==='combined'||(group==='waf'&&profile!=='asm,ltm')){
+    if(group==='access'&&profile!=='apm,ltm'||group==='combined'||group==='waf'&&profile!=='asm,ltm'){
      assert.equal(tx.status,'REVIEW',module);
-     assert.ok(!tx.rollback_gate.verified&&tx.findings.some(f=>f.code===code),module);
+     const hold=option==='mixed'?'APM_BASELINE':code;
+     assert.ok(!tx.rollback_gate.verified&&tx.findings.some(f=>f.code===hold),module);
      continue;
     }
     totals[part][side]++;
@@ -49,6 +51,7 @@ test('every isolated SNAT hazard retains a traffic block with or without an inta
     const full=await inspect(base,text,undo);
     assert.ok(full.rollback_gate.verified&&full.manual_rollback.matches_baseline,module);
     assert.equal(full.change_report.decision,'BLOCK',module);
+    assert.ok(full.change_report.factors.some(f=>f.code===code&&f.points===80),module);
     const lines=undo.trimEnd().split('\n');
     assert.deepEqual(lines.toSorted(),text.trimEnd().split('\n').map(line=>'delete '+line.split(' {')[0]).sort());
     assert.ok(lines[0].startsWith('delete ltm virtual '),module);
@@ -67,6 +70,6 @@ test('every isolated SNAT hazard retains a traffic block with or without an inta
    }
   }
  }
- assert.deepEqual(totals,{snat:[20,15],translations:[6,6],novel:[8,6],holdout:[16,12]});
- assert.deepEqual({missing,early},{missing:479,early:390});
+ assert.deepEqual(totals,{snat:[20,21],translations:[6,6],novel:[8,8],holdout:[16,17]});
+ assert.deepEqual({missing,early},{missing:570,early:468});
 });

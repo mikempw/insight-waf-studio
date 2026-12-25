@@ -1295,7 +1295,9 @@ fn check_inner(
                     let ambiguous = stock(kind, name) || state.contains_key(&refkey);
                     if state.contains_key(&access) && (active || changed.contains(&access))
                         && (ambiguous || !crate::apm_listener::supported(o, name, state, release)
-                            && !(merge && crate::apm_recovery::deny_graph(state, release))) {
+                            && !(merge && (crate::apm_recovery::deny_graph(state, release)
+                                || crate::apm_listener::risk(state, release)
+                                || crate::snat_recovery::access_risk(o, state, release).is_some()))) {
                         r.issue(k,f.source,line,"ACCESS_PROFILE_REVIEW","Access profile found. Verify its policy, logging, name conflicts and provisioning on the target.",false);
                     }
                     if !ambiguous && (state.contains_key(&access) || removed.contains(&access)) {

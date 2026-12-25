@@ -16,25 +16,31 @@ fn customization(state: &Db, name: &str, style: &str, kind: &str) -> Option<()> 
     tokens(body(group), &format!("source {style} type {kind}")).then_some(())
 }
 
-// Both customization forms are explicit. A default agent, an unbound logout
-// group, or a modern policy missing its separate profile UI stays unverified.
+// An empty ending agent has no declared customization to remove. Never
+// invent a default group or delete an unbound or missing customization.
 fn bindings(state: &Db, profile: &Obj, policy: &Obj, agent: &Obj) -> Option<bool> {
+    let count = state.values().filter(|o| o.kind == CUSTOMIZATION).count();
+    let log = format!("log-settings {{ {LOG} }}");
+    let language = "accept-languages { en } default-language en";
+    let access = format!("access-policy {}", policy.name);
+    if count <= 1 {
+        match (count, body(agent)) {
+            (0, []) => (),
+            (1, [key, group]) if key.word == "customization-group" && group.group.is_none() => {
+                customization(state, group.word, "standard", "logout")?;
+            }
+            _ => return None,
+        }
+        if tokens(body(profile), &format!("{access} {log}")) {
+            return Some(false);
+        }
+        return tokens(body(profile), &format!("{access} {language} {log}")).then_some(true);
+    }
     let [key, group] = body(agent) else {
         return None;
     };
     if key.word != "customization-group" || group.group.is_some() {
         return None;
-    }
-    let count = state.values().filter(|o| o.kind == CUSTOMIZATION).count();
-    let log = format!("log-settings {{ {LOG} }}");
-    let language = "accept-languages { en } default-language en";
-    let access = format!("access-policy {}", policy.name);
-    if count == 1 {
-        customization(state, group.word, "standard", "logout")?;
-        if tokens(body(profile), &format!("{access} {log}")) {
-            return Some(false);
-        }
-        return tokens(body(profile), &format!("{access} {language} {log}")).then_some(true);
     }
     if count != 6 {
         return None;
@@ -136,7 +142,7 @@ fn source(v: &Obj) -> bool {
 }
 fn inspect(state: &Db, release: Release) -> Option<()> {
     if release != Some([17, 5, 1, 6])
-        || !(12..=18).contains(&state.len())
+        || !(11..=18).contains(&state.len())
         || !available(state)
         || !dns::modeled_lab(state)
     {
@@ -204,6 +210,14 @@ fn inspect(state: &Db, release: Release) -> Option<()> {
         return None;
     }
     let extra_ui = bindings(state, profile, policy, agent)?;
+    // The paired default-ending controls used only stock TLS on these two
+    // listener shapes. Keep derived SSL and other port combinations held.
+    if body(agent).is_empty() {
+        let (_, port) = val(singleton(state, "ltm virtual")?, "destination")?.split_once(':')?;
+        if tls != 0 || !(port == "443" || port == "9443" && !extra_ui) {
+            return None;
+        }
+    }
     service(state, profile, extra_ui, tls)
 }
 

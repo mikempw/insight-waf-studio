@@ -69,6 +69,7 @@ function order(undo,tx){
 
 async function modeledDeny(data){
  const {base,change,tx}=data;
+ const empty=change.includes(' { type access-policy }');
  const script=tx.generated_rollback.script;
  assert.ok(script);
  const replay=await inspect({base,change,mode:9,network:'',target:version+'\n'+script,strict:true});
@@ -77,7 +78,8 @@ async function modeledDeny(data){
   assert.equal(result.rollback_gate.verified,true);
   assert.equal(result.generated_rollback.native_verified,false);
   assert.equal(result.change_report.decision,'BLOCK');
-  assert.ok(result.change_report.factors.some(f=>f.code==='APM_PAIR'&&f.points===80&&f.reason.includes('Deny')));
+  assert.ok(result.change_report.factors.some(f=>f.code===(empty?'ACCESS_PROFILE_REVIEW':'APM_PAIR')&&
+   f.points===80&&(empty||f.reason.includes('Deny'))));
  }
  assert.equal(replay.manual_rollback.matches_baseline,true);
  assert.equal(replay.change_report.sha256.rollback,hash(script));
@@ -99,7 +101,7 @@ async function catalog(part,rows,expected,expectedOmissions){
     continue;
    }
    accepted++;
-   if(modules==='apm,ltm'&&/^(access|hook)-fix-(classic|classic-localized|full)$/.test(id)){
+   if(modules==='apm,ltm'&&/^(access|hook)-(empty|fix-(classic|classic-localized|default|localized-default|full))$/.test(id)){
     assert.equal(undo,null,id);
     undo=await modeledDeny(data);
    }else{
@@ -116,6 +118,18 @@ async function catalog(part,rows,expected,expectedOmissions){
     held(review);
    }
    const lines=order(undo,data.tx);
+   if(id.endsWith('fix-default')||id.endsWith('fix-localized-default')){
+    // No custom logout page was declared. Never try to remove a built-in.
+    assert.ok(lines.every(line=>!line.includes('customization-group')),id);
+    if(data.tx.status==='PASS'){
+     const misplaced=lines.filter(line=>line!=='delete '+chain[1]);
+     const profile=misplaced.indexOf('delete '+chain[0]);
+     assert.ok(profile>0);
+     misplaced.splice(profile,0,'delete '+chain[1]);
+     const wrong=await incomplete(data,misplaced);
+     assert.equal(wrong.steps[profile].status,'FAILED',id);
+    }
+   }
    for(const [j,line] of lines.entries()){
     const bad=await incomplete(data,lines.toSpliced(j,1));
     assert.ok(bad.residual_objects.includes(line.slice(7)),id+' '+line);
@@ -130,7 +144,7 @@ async function catalog(part,rows,expected,expectedOmissions){
 test('exact paired access acceptances retain the strict gate through structural replay and every omission',
  ()=>catalog('access',examples,6,48));
 
-test('only complete explicitly bound Deny services gain modeled undo on nominal APM',
+test('Deny services with explicit or default logout settings gain modeled undo only on nominal APM',
  ()=>catalog('accessfix',accessfixExamples(),15,159));
 
 test('the independent prediction sample grants no catalog rehearsal',async()=>{
@@ -150,7 +164,7 @@ test('the independent prediction sample grants no catalog rehearsal',async()=>{
    for(let j=0;j<lines.length;j++)await incomplete(data,lines.toSpliced(j,1));
   }
  }
- assert.equal(modeled,16);
+ assert.equal(modeled,18);
 });
 
 test('listener, profile, policy, start, ending, agent and referenced customization groups cannot be removed early',async()=>{

@@ -194,6 +194,12 @@ def exercise(browser, origin, width):
         name = service + '-cookie'
         load(name)
         assert name in accepted
+        if service == 'access':
+            expect(at('#vState')).to_have_text('Change blocked')
+            expect(at('#vSaveUndo')).to_be_disabled()
+            expect(at('#vDownloadConf')).to_be_disabled()
+            expect(at('#vBack')).to_have_text('Verified' if profile == 'apm,ltm' else 'Blocked')
+            expect(items).to_contain_text('ACCESS_PROFILE_REVIEW')
         trace('cookie')
     for name, code, correction in [
         ('http-reverse', '01070397', 'http-source'),

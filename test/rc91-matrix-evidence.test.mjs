@@ -83,6 +83,11 @@ test('verify every recorded result, changed diagnostics, warning and baseline bi
      if(ref.strict!==recorded&&ref.strict==='PASS'){
       assert.equal(ref.rollback,true);
       assert.equal(native,'ACCEPTED');
+      if(p===1&&(['stacks','transport'].includes(part)&&[4,36].includes(i)||part==='constraints'&&i===8)){
+       assert.equal(ctx.tx.change_report.decision,'BLOCK');
+       const [hazard]=ctx.tx.change_report.factors;
+       assert.deepEqual([hazard.code,hazard.points],['ACCESS_PROFILE_REVIEW',80]);
+      }
       verified++;
      }else if(ref.strict!==recorded){
       tightened++;
@@ -107,7 +112,7 @@ test('verify every recorded result, changed diagnostics, warning and baseline bi
  assert.equal(unique.size,2101);
  assert.equal(tightened,1030);
  // The UDP and Client SSL record already predicted PASS before strict review.
- assert.equal(verified,157);
+ assert.equal(verified,162);
  assert.equal(archivedUpdates,451);
  assert.equal(udpTlsReview,0);
 });

@@ -122,6 +122,53 @@ pub(super) fn endpoints<'a>(v: &Obj<'a>, state: &Db<'a>) -> Option<Set<&'a str>>
     (ports.len() == 1).then_some(addresses)
 }
 
+// Only an isolated APM pair with the observed stock profile stack can
+// reuse the literal SNAT removal check. No access path is inferred.
+pub(crate) fn access_risk(v: &Obj, state: &Db, release: Option<[u32; 4]>) -> Option<Hazard> {
+    if release != RELEASE
+        || v.kind != "ltm virtual"
+        || state.len() != 10
+        || v.fields.len() != 7
+        || val(v, "ip-protocol")? != "tcp"
+    {
+        return None;
+    }
+    let [tcp, a, http, b, tls, context, apm, c] = list(v, "profiles")? else {
+        return None;
+    };
+    let [primary, opts] = list(v, "persist")? else {
+        return None;
+    };
+    if tcp.word != "/Common/tcp"
+        || http.word != "/Common/http"
+        || tls.word != "/Common/clientssl"
+        || [a, b, c].iter().any(|o| o.group.as_deref() != Some(&[]))
+        || !matches!(context.group.as_deref(), Some([k,s]) if k.word=="context" && s.word=="clientside")
+        || primary.word != "/Common/cookie"
+        || !matches!(opts.group.as_deref(),Some([k,s]) if k.word=="default"&&s.word=="yes")
+        || val(v, "fallback-persistence")? != "/Common/source_addr"
+    {
+        return None;
+    }
+    crate::apm_listener::access_pair(state, release)?;
+    let profile = state.get(&format!("apm profile access {}", apm.word))?;
+    if profile.source != "candidate"
+        || state
+            .values()
+            .any(|o| o.kind == "ltm snatpool" && o.line >= v.line)
+    {
+        return None;
+    }
+    let hazard = pool_hazard(v, state, Attachment::Access)?;
+    Some((hazard.0, match hazard.0 {
+        "SNAT" => "The pool has no translation type. Specify type snat or remove the pool. Verify access policy behavior and the return path.",
+        "SNAT_MODE_REVIEW" => "The mode conflicts with the translation pool. Choose type snat or remove the pool. Check the access policy and return path.",
+        "SNAT_DUPLICATE_REVIEW" => "Remove the duplicate translation. Verify pool capacity and test access and denial before rollout.",
+        "SNAT_FAMILY" => "The IPv6 translation does not match the IPv4 backends. Check address families, the return path and access policy behavior.",
+        _ => return None,
+    }))
+}
+
 fn classify(v: &Obj, state: &Db) -> Option<Hazard> {
     if v.kind != "ltm virtual" || !matches!(state.len(), 8..=10) || !dns::modeled_lab(state) {
         return None;
@@ -133,6 +180,25 @@ fn classify(v: &Obj, state: &Db) -> Option<Hazard> {
         }
     }
     let waf = listener(v, state)?;
+    pool_hazard(
+        v,
+        state,
+        if waf {
+            Attachment::Waf
+        } else {
+            Attachment::None
+        },
+    )
+}
+
+enum Attachment {
+    None,
+    Waf,
+    Access,
+}
+
+fn pool_hazard(v: &Obj, state: &Db, attachment: Attachment) -> Option<Hazard> {
+    let attached = !matches!(attachment, Attachment::None);
     let addresses = endpoints(v, state)?;
     let (mode, target) = match list(v, "source-address-translation")? {
         [k, t] if k.word == "pool" => (None, t.word),
@@ -150,7 +216,7 @@ fn classify(v: &Obj, state: &Db) -> Option<Hazard> {
     }
     // Count the fully resolved graph, excluding unrelated work and dangling
     // declarations. A parent in the imported file cannot supply a missing node.
-    if state.len() == if waf { 10 } else { 8 } {
+    if state.len() == if attached { 10 } else { 8 } {
         return match (mode, members) {
             (None | Some("none" | "automap"), [a, b])
                 if a.word != b.word && ipv4(a.word) && ipv4(b.word) =>
@@ -159,12 +225,19 @@ fn classify(v: &Obj, state: &Db) -> Option<Hazard> {
             }
             (Some("snat"), [a, b]) if a.word == b.word && ipv4(a.word) => Some(DUPLICATE),
             (Some("snat"), [a]) if dns::recovery::address(a.word, false) => Some(FAMILY),
+            (Some("snat"), [a, b])
+                if matches!(attachment, Attachment::Access)
+                    && ipv4(a.word)
+                    && dns::recovery::address(b.word, false) =>
+            {
+                Some(FAMILY)
+            }
             _ => None,
         };
     }
     // Named translation controls used an HTTP listener, optionally with
     // client SSL, and one translation with a literal address.
-    if waf
+    if attached
         || state.len() != 9
         || mode != Some("snat")
         || !matches!(list(v, "profiles")?.len(), 4 | 6)
@@ -190,7 +263,7 @@ fn classify(v: &Obj, state: &Db) -> Option<Hazard> {
 }
 
 pub(crate) fn risk(v: &Obj, state: &Db) -> Option<Hazard> {
-    classify(v, state)
+    classify(v, state).or_else(|| access_risk(v, state, RELEASE))
 }
 
 // This exemption is called only for a file merge with an isolated baseline.
