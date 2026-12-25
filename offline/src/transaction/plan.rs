@@ -484,7 +484,7 @@ fn render(base: &Db, state: &Db, keys: &[String], release: Option<[u32;4]>) -> R
                     && obj.fields.get("defaults-from").and_then(Field::val)==Some("/Common/clientssl")))
                 && obj.fields.get("cert").and_then(Field::val)==Some("/Common/default.crt")
                 && obj.fields.get("key").and_then(Field::val)==Some("/Common/default.key")=>1,
-            // Only newly created, ID-only non-default domains and simple IPv4
+            // Only newly created, ID-only non-default domains and simple IP
             // routes. Remove routes before their self IPs, and domains last.
             "net route-domain" if old.is_none() && release==Some([17,5,1,6])
                 && obj.name!="/Common/0" && obj.fields.len()==1

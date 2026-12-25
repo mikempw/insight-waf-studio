@@ -831,7 +831,7 @@ impl<'a> Batch<'a> {
             if release != Some([17, 5, 1, 6]) || !(action == "create"
                 || (action == "delete" && old.is_some_and(|o| o.source == "candidate")))
             {
-                return Err("Only new simple IPv4 routes and their cleanup are modeled on TMOS 17.5.1.6.");
+                return Err("Only new simple IPv4 and global IPv6 routes and their cleanup are modeled on TMOS 17.5.1.6.");
             }
         }
         if kind == "net route-domain" && action == "create" && name == "/Common/0" {

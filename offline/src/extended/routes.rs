@@ -1,31 +1,68 @@
-// One IPv4 gateway on an unambiguous directly connected /Common subnet.
+// A single gateway on a directly connected /Common subnet.
 // No inference about learned routes, next-hop availability or HA ownership.
 use super::*;
-use std::net::Ipv4Addr;
+use crate::listeners::{bits, width};
+use std::net::IpAddr;
 
-pub(crate) fn ipv4(text: &str) -> Option<u32> {
-    let ip = text.parse::<Ipv4Addr>().ok()?;
-    let first = ip.octets()[0];
-    (first > 0 && first < 224 && first != 127).then(|| u32::from(ip))
-}
-pub(crate) fn cidr(text: &str) -> Option<(u32, u32)> {
-    let (host, length) = text.split_once('/')?;
-    let prefix = length.parse::<u8>().ok()?;
-    if !(1..=30).contains(&prefix) || length != prefix.to_string() {
-        return None;
+// Use numeric addresses for identity, overlap and longest-prefix decisions.
+// Do not infer route domains, local scopes or IPv4-mapped IPv6 addresses.
+pub(crate) fn supported(ip: IpAddr) -> bool {
+    match ip {
+        IpAddr::V4(v) => matches!(v.octets()[0], 1..=126 | 128..=223),
+        IpAddr::V6(v) => v.segments()[0] >> 13 == 1,
     }
-    Some((ipv4(host)?, u32::MAX << (32 - prefix)))
 }
-pub(crate) fn host(ip: u32, mask: u32) -> bool {
-    ip & !mask != 0 && ip & !mask != !mask
+pub(crate) fn address(text: &str) -> Option<IpAddr> {
+    text.parse().ok().filter(|&ip| supported(ip))
 }
-fn route(o: &Obj) -> Option<(u32, u32, u32)> {
+
+#[derive(Clone, Copy, Eq, PartialEq)]
+pub(crate) struct Prefix {
+    pub(crate) ip: IpAddr,
+    pub(crate) length: u8,
+}
+impl Prefix {
+    fn host_mask(self) -> u128 {
+        (1u128 << (width(self.ip) - self.length)) - 1
+    }
+    pub(crate) fn aligned(self) -> bool {
+        bits(self.ip) & self.host_mask() == 0
+    }
+    pub(crate) fn contains(self, ip: IpAddr) -> bool {
+        self.ip.is_ipv4() == ip.is_ipv4() && (bits(self.ip) ^ bits(ip)) & !self.host_mask() == 0
+    }
+    pub(crate) fn host(self, ip: IpAddr) -> bool {
+        if !self.contains(ip) {
+            return false;
+        }
+        // IPv6 has no IPv4-style broadcast address. Keep an all-zero
+        // interface identifier and point-to-point links under review.
+        let mask = self.host_mask();
+        let tail = bits(ip) & mask;
+        tail != 0
+            && if ip.is_ipv4() {
+                tail != mask
+            } else {
+                self.length <= 126
+            }
+    }
+}
+
+pub(crate) fn cidr(text: &str) -> Option<Prefix> {
+    let (addr, n) = text.split_once('/')?;
+    let ip = address(addr)?;
+    let length = n.parse::<u8>().ok()?;
+    let range = if ip.is_ipv4() { 1..=30 } else { 3..=128 };
+    (range.contains(&length) && length.to_string() == n).then_some(Prefix { ip, length })
+}
+
+fn route(o: &Obj) -> Option<(Prefix, IpAddr)> {
     if o.repeated || o.fields.len() != 2 || !o.name.starts_with("/Common/") {
         return None;
     }
-    let (net, mask) = cidr(val(o, "network")?)?;
-    let gw = ipv4(val(o, "gw")?)?;
-    (net == net & mask && gw & mask != net).then_some((net, mask, gw))
+    let net = cidr(val(o, "network")?)?;
+    let gw = address(val(o, "gw")?)?;
+    (net.aligned() && net.ip.is_ipv4() == gw.is_ipv4() && !net.contains(gw)).then_some((net, gw))
 }
 pub(crate) fn fields_supported(o: &Obj) -> bool {
     route(o).is_some()
@@ -35,7 +72,7 @@ pub(crate) fn fields_supported(o: &Obj) -> bool {
 // the dependent route is still present. In an ambiguous subnet require
 // route-first ordering, without inferring which self IP TMOS would use.
 pub(crate) fn gateway_depends_on(state: &Db, local: &Obj) -> bool {
-    let Some((ip, mask)) = val(local, "address").and_then(cidr) else {
+    let Some(subnet) = val(local, "address").and_then(cidr) else {
         return false;
     };
     state
@@ -43,43 +80,66 @@ pub(crate) fn gateway_depends_on(state: &Db, local: &Obj) -> bool {
         .take_while(|(k, _)| k.starts_with("net route "))
         .any(|(_, other)| {
             val(other, "gw")
-                .and_then(ipv4)
-                .is_some_and(|gateway| gateway & mask == ip & mask)
+                .and_then(address)
+                .is_some_and(|gateway| subnet.contains(gateway))
         })
 }
 
-const SHAPE:&str = "Use a new /Common route with a canonical IPv4 network (/1 through /30) and a unicast gateway outside that destination.";
+const SHAPE:&str = "Use a new /Common route with an aligned IPv4 (/1 through /30) or global IPv6 network and a gateway in the same address family outside that destination.";
 const MISSING:&str = "Load or create one directly connected self IP and VLAN for the gateway. Verify the gateway is a distinct usable host.";
+const SCOPE6:&str="Check the IPv6 routing inventory. Automatic comparison requires global unicast self IPs on simple subnets in the default route domain.";
 const CONFLICT: &str =
     "An existing route or directly connected subnet already uses this destination.";
 fn resolve<'b>(o: &Obj, state: &'b Db) -> Result<&'b str, &'static str> {
-    let (net, mask, gw) = route(o).ok_or(SHAPE)?;
+    let (net, gw) = route(o).ok_or(SHAPE)?;
     let mut found = None;
     for (key, other) in state {
+        // A scoped self or alias elsewhere in the inventory may shadow a
+        // route or a connected subnet. Never infer its effective domain.
+        if net.ip.is_ipv6() {
+            match other.kind.as_str() {
+                "net route-domain" | "net vlan-group" => return Err(SCOPE6),
+                "net route"
+                    if other.name != o.name
+                        && val(other, "network")
+                            .is_some_and(|n| n.contains(':') && cidr(n).is_none()) =>
+                {
+                    return Err(SCOPE6)
+                }
+                "net self"
+                    if val(other, "address").is_none_or(|n| {
+                        n.contains(':') && !cidr(n).is_some_and(|s| s.length > 126 || s.host(s.ip))
+                    }) =>
+                {
+                    return Err(SCOPE6)
+                }
+                _ => {}
+            }
+        }
         if other.kind == "net route"
             && other.name != o.name
-            && val(other, "network") == val(o, "network")
+            && val(other, "network").and_then(cidr) == Some(net)
         {
             return Err(CONFLICT);
         }
         if other.kind != "net self" {
             continue;
         }
-        let Some((ip, m)) = val(other, "address").and_then(cidr) else {
+        let Some(local) = val(other, "address").and_then(cidr) else {
             continue;
         };
-        if m == mask && ip & m == net {
+        if local.length == net.length && net.contains(local.ip) {
             return Err(CONFLICT);
         }
-        if ip & m != gw & m {
+        if !local.contains(gw) {
             continue;
         }
         let vlan = val(other, "vlan").ok_or(MISSING)?;
         if other.repeated
             || found.is_some()
-            || ip == gw
-            || !host(ip, m)
-            || !host(gw, m)
+            || local.ip == gw
+            || !local.host(local.ip)
+            || !local.host(gw)
             || !other.name.starts_with("/Common/")
             || !vlan.starts_with("/Common/")
             || !state.contains_key(&format!("net vlan {vlan}"))
