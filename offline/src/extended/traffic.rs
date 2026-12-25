@@ -32,7 +32,8 @@ fn origin(s: &str) -> bool {
 }
 impl Scan<'_, '_> {
     fn isolated_snat(&self, code: &str) -> bool {
-        self.out.modeled_merge && crate::snat_recovery::modeled(self.state, self.release, code)
+        self.out.access_hazard == Some(code)
+            || self.out.modeled_merge && crate::snat_recovery::modeled(self.state, self.release, code)
     }
 
     fn snat_member_state(&mut self, i: &Item, key: &str) {

@@ -13,6 +13,7 @@ pub type Graph = Map<String, Set<String>>;
 #[derive(Default)]
 pub struct Results {
     pub(crate) modeled_merge: bool,
+    pub(crate) access_hazard: Option<&'static str>,
     pub issues: Vec<Value>,
     pub total: usize,
     pub fail: bool,
@@ -511,19 +512,23 @@ pub(crate) fn check_with_attachments(
 struct MergeScope {
     original: bool,
     sites: bool,
-    access: bool,
+    access: Option<crate::apm_listener::Service>,
     firewall: bool,
 }
 
 // Keep the supplemental model confined to new objects on the exact
 // inventory. A candidate replacing an existing object must not borrow it.
 pub(crate) fn combined_access(base: &Db, state: &Db, release: Option<[u32; 4]>) -> bool {
-    release == Some([17, 5, 1, 6])
+    access_service(base, state, release).is_some()
+}
+
+pub(crate) fn access_service(base: &Db, state: &Db, release: Option<[u32; 4]>) -> Option<crate::apm_listener::Service> {
+    (release == Some([17, 5, 1, 6])
         && base.len() == 4
         && ["sys global-settings", "sys provision apm", "sys provision asm", "sys provision ltm"]
             .iter().all(|key| base.contains_key(*key)
                 && state.get(*key).is_some_and(|o| o.source == "baseline"))
-        && crate::apm_listener::combined(state, release)
+    ).then(|| crate::apm_listener::service(state, release))?
 }
 
 // File loader evidence must not qualify TMSH edits, restore scripts,
@@ -540,7 +545,7 @@ pub(crate) fn check_merge(
         MergeScope {
             original: base.len() == 3 && crate::dns::modeled_lab(base),
             sites: crate::dns::supplemental_merge(base, state, release),
-            access: combined_access(base, state, release),
+            access: access_service(base, state, release),
             firewall: crate::firewall::service_merge(base, state, release),
         }
     } else {
@@ -559,6 +564,10 @@ fn check_inner(
     scope: MergeScope,
 ) -> Results {
     let merge = scope.original;
+    let access = scope.access.is_some();
+    let access_hazard = scope.access.as_ref().and_then(|s| s.hazard).map(|(code, _)| code);
+    let snat_hold = |code| access_hazard == Some(code)
+        || merge && crate::snat_recovery::modeled(state, release, code);
     let firewall = scope.firewall || crate::firewall::service_risk(state, release).is_none();
     let reported = merge && release == Some([17, 5, 1, 6]) && modeled_admin_flag(state);
     let capacity = if merge && release == Some([17, 5, 1, 6]) {
@@ -569,6 +578,7 @@ fn check_inner(
     let attachments = staging.unwrap_or(state);
     let mut r = Results {
         modeled_merge: merge,
+        access_hazard,
         issues: vec![],
         total: 0,
         fail: false,
@@ -593,7 +603,7 @@ fn check_inner(
     let mut addresses = Map::new();
     crate::provisioning::check(state, changed, all, &mut r);
     crate::listeners::check(&mut r, state, changed, all, release, merge);
-    crate::apm_recovery::check(&mut r, state, changed, removed, all, release, scope.access);
+    crate::apm_recovery::check(&mut r, state, changed, removed, all, release, access);
     crate::dns::check(&mut r, state, changed, removed, all, release, scope.sites);
     for (k, o) in state {
         for prefix in ["ltm profile", "ltm monitor", "ltm persistence"] {
@@ -664,7 +674,7 @@ fn check_inner(
                     && crate::http_options::explicit_resolver(state, release) == Some(k.as_str()))
                 || crate::extra_recovery::supported(o, state, release)
                 || crate::isolated_recovery::supported(o, state, release)
-                || (merge || scope.access) && crate::apm_recovery::deny_rank(o,state,release).is_some()
+                || (merge || access) && crate::apm_recovery::deny_rank(o,state,release).is_some()
                 || crate::apm_recovery::supported(o, state, release) {
                 continue;
             }
@@ -1017,7 +1027,7 @@ fn check_inner(
                     let stock_hold = if merge && f.list().unwrap().len() == 4 {
                         crate::persistence_recovery::risk(state, release).map(|(code, _)| code)
                     } else {
-                        None
+                        access_hazard
                     };
                     for (t, b) in pairs(f.list().unwrap()) {
                         if !seen.insert(t.word) {
@@ -1097,11 +1107,11 @@ fn check_inner(
                             && attachments.contains_key(&format!("ltm snatpool {n}"))
                     }) {
                         refs.push(("ltm snatpool", name, f.line));
-                        if !merge || !crate::snat_recovery::modeled(state, release, "SNAT_MODE_REVIEW") {
+                        if !snat_hold("SNAT_MODE_REVIEW") {
                             issue!(f, "SNAT_MODE_REVIEW",
                                 "The VE accepted an explicit non-SNAT mode with a pool. Remove the extra pool or explicitly choose type snat. Verify the effective setting before recovery.", false)
                         }
-                    } else if let Some(name) = target.filter(|_| merge && crate::snat_recovery::modeled(state, release, "SNAT")) {
+                    } else if let Some(name) = target.filter(|_| snat_hold("SNAT")) {
                         // A pool-only declaration has a removable dependency,
                         // but no verified effective source-translation type.
                         refs.push(("ltm snatpool", name, f.line));
@@ -1326,7 +1336,7 @@ fn check_inner(
                     let ambiguous = stock(kind, name) || state.contains_key(&refkey);
                     if state.contains_key(&access) && (active || changed.contains(&access))
                         && (ambiguous || !crate::apm_listener::supported(o, name, state, release)
-                            && !scope.access && !(merge && (crate::apm_recovery::deny_graph(state, release)
+                            && scope.access.is_none() && !(merge && (crate::apm_recovery::deny_graph(state, release)
                                 || crate::apm_listener::risk(state, release)
                                 || crate::http_options::explicit_resolver(state, release).is_some()
                                 || crate::persistence_recovery::access_hazard(state, release).is_some()

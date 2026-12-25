@@ -598,6 +598,7 @@ pub fn irule(input: &str, baseline: &str) -> Value {
     let changed = Set::from([key.clone()]);
     let mut r = checks::Results {
         modeled_merge: false,
+        access_hazard: None,
         issues: vec![],
         total: 0,
         fail: false,

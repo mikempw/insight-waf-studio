@@ -431,6 +431,7 @@ pub fn check(proposed: &str, previous: Option<&str>) -> Value {
     };
     let mut r = Results {
         modeled_merge: false,
+        access_hazard: None,
         issues: vec![],
         total: 0,
         fail: false,
