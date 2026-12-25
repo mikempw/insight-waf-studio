@@ -2,6 +2,10 @@
 
 ## Current paired validation
 
+Use the six `-access` files. The [access policy checks](RC91-ACCESS.md) cover 147 configurations per VE. Each accepted 48, rejected 96 and returned three logging warnings. The corrected predictors match all 294 observations on replay. No authentication, live traffic, recovery or deployment is qualified by these checks. Both incidents remain open.
+
+## Earlier DNS checks
+
 Use the six `-sites` files. The [DNS service checks](RC91-SITES.md) cover 102 configurations per VE. Each accepted 69 and rejected 33. The predictors match all 204 observations on replay. Neither VE has GTM provisioned. No live traffic, committed restoration or deployment is qualified by these results. Both recovery incidents remain open.
 
 ## Earlier paired validation

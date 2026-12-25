@@ -119,6 +119,7 @@ export function verification({$,work,api,secured,host,download}){
     $('vPersistenceDrafts').inert=value;
     $('vSnatDrafts').inert=value;
     $('vSitesDrafts').inert=value;
+    $('vAccessDrafts').inert=value;
     $('vRemedyDrafts').inert=value;
     for(const id of ['vInspect','vUseLab','vLabProfile','vExample','vTryExample','vTryFix','vGenerate','vKind','vPrefix','vFirst','vSecond','vVip','vFile','vBatch','vMergeFile','vMerge','vFormat','vSample','vRecorded','vLtmTrial','vRun','vClear','verifyClose','vReturn'])$(id).disabled=value;
     $('vIP').disabled=value;format();
@@ -434,7 +435,7 @@ export function verification({$,work,api,secured,host,download}){
       $('vItems').append(button);
     }
   }
-  function render(r,draft,component=null,site=null){
+  function render(r,draft,component=null,diagram=null){
     const {tx,waf,recovery}=r,decision=tx?.change_report?.decision;
     const merge=tx?.mode==='merge';
     const supplied=r.suppliedEdit;
@@ -486,7 +487,7 @@ export function verification({$,work,api,secured,host,download}){
       item('Rust model · '+titles[prediction],action.replace(/[.]?$/,'.')+
         ' This prediction cannot verify recovery or authorize deployment.');
     }
-    if(merge&&tx.change_report?.sha256&&(!site||site.local))offerFlow(r,draft);
+    if(merge&&tx.change_report?.sha256&&(!diagram||diagram.local))offerFlow(r,draft);
     if(r.recordedMerge){
       item('Recorded appliance result',r.recordedMerge.message);
       if(modelOnly)item('Appliance outcome unknown','Recorded acceptance is unavailable. The rollback check covers only the model. Verify the exact proposal and baseline on a trusted sandbox.');
@@ -515,10 +516,10 @@ export function verification({$,work,api,secured,host,download}){
         offerComponent(component,r,draft);
       if(r.recordedMerge.record?.codes.includes('01020056'))
         item('Missing pool','Include the referenced pool before the virtual server, or select one present in the original configuration.');
-      if(!site&&!review&&r.recordedMerge.record?.codes.includes('01020036'))
+      if(!diagram&&!review&&r.recordedMerge.record?.codes.includes('01020036'))
         item('Missing dependency','Verify the parent profile exists in the selected partition. For the lab example, generate the LTM DNS profile with /Common/dns as its parent.');
     }
-    if(site)$('vItems').append(site.panel);
+    if(diagram)$('vItems').append(diagram.panel);
     if(tx){
       item('Dry run scope',(merge?'Configuration merge':'TMSH transaction')+' · '+(tx.target_version||tx.version||'Version unknown')+' · '+(snapshot?'Inspected VE baseline':'Local baseline')+'. Device deployment disabled.');
       if(merge&&(tx.changes||[]).some(c=>c.object?.startsWith('apm ')))
@@ -612,22 +613,25 @@ export function verification({$,work,api,secured,host,download}){
         const context=await mergeForecast(tx,baseline,proposal,labProfile);
         if(['REVIEW','PASS'].includes(tx.status)&&tx.target_version==='17.5.1.6'&&!prediction)
           throw Error('Rust prediction unavailable or inconsistent. Keep the change blocked and repeat the check.');
-        let evidence=null,component=null,site=null;
+        let evidence=null,component=null,diagram=null;
         if(labProfile){
           const {recordedMerge}=await import('./merge-generator.mjs');
           evidence=await recordedMerge(baseline,proposal,labProfile,'17.5.1.6',tx);
-          if(proposal.includes('gtm wideip a /Common/site91.example.invalid ')){
+          const access=proposal.includes('ltm virtual /Common/path91_vip ');
+          if(access||proposal.includes('gtm wideip a /Common/site91.example.invalid ')){
             try{
-              const {sitesForInputs,sitesReview,sitesComparison}=await import('./rc91-sites-builder.mjs');
-              const row=sitesForInputs(baseline,proposal,labProfile);
+              const ui=access?await import('./rc91-access-builder.mjs'):await import('./rc91-sites-builder.mjs');
+              const [lookup,panel,compare]=access?[ui.accessForInputs,ui.accessReview,ui.accessComparison]:
+                [ui.sitesForInputs,ui.sitesReview,ui.sitesComparison];
+              const row=lookup(baseline,proposal,labProfile);
               if(row){
-                site={panel:sitesReview(row),local:!!row.request};
+                diagram={panel:panel(row),local:!!row.request};
                 if(evidence?.match&&evidence.blocked&&!evidence.comparison?.review?.correction){
-                  const alternative=await sitesComparison(baseline,proposal,labProfile);
+                  const alternative=await compare(baseline,proposal,labProfile);
                   if(alternative)evidence.serviceAlternative=alternative;
                 }
               }
-            }catch{/* The optional site diagram cannot change verification. */}
+            }catch{/* A missing service diagram cannot change verification. */}
           }
           const capacity=evidence?.match&&evidence.record.native==='ACCEPTED'&&
             (tx.findings.some(f=>f.code==='POOL_PRIORITY_CAPACITY')||
@@ -660,7 +664,7 @@ export function verification({$,work,api,secured,host,download}){
         report={tx,waf,recovery,device:null,sendable:false,preflight:prediction?.prediction==='MODELED_PASS'?null:prediction,recordedMerge:evidence,mergeForecast:context};
         if(componentOnly===true)item('Component only','These results cover the smaller draft on the same modeled baseline. SSLO provisioning was omitted. The original pair remains blocked.');
         if(componentOnly==='acl')item('Separate merge only','These results cover the new configuration declaration. The TMSH batch remains blocked and its text is unchanged.');
-        render(report,draft,component,site);pane('vReview');
+        render(report,draft,component,diagram);pane('vReview');
       }catch(e){if(token===generation){mark('vState','Check inputs','bad');item('Verification stopped',e.message);pane('vReview')}}
       finally{lock(false)}
       return;
@@ -998,6 +1002,7 @@ export function verification({$,work,api,secured,host,download}){
   attachBuilder('Persistence',async()=>(await import('./rc91-persistence-builder.mjs')).mountPersistenceBuilder,'session persistence');
   attachBuilder('Snat',async()=>(await import('./rc91-snat-builder.mjs')).mountSnatBuilder,'source address translation');
   attachBuilder('Sites',async()=>(await import('./rc91-sites-builder.mjs')).mountSitesBuilder,'DNS service');
+  attachBuilder('Access',async()=>(await import('./rc91-access-builder.mjs')).mountAccessBuilder,'access service');
   attachBuilder('Selection',async()=>(await import('./rc91-selection-builder.mjs')).mountSelectionBuilder,'listener selection');
   $('vLabBaseline').ontoggle=async()=>{
     if(!$('vLabBaseline').open||$('vLabProfile').options.length)return;
