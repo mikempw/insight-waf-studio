@@ -1,6 +1,6 @@
 # RC.91 offline review progress
 
-The six `-asm-gtm-recovery` prerelease files use the same 8,880 distinct configuration inputs as [the HTTP profile build](RC91-HTTP-PROFILES.md). The comparison covers 96 groups and 17,882 observations, including duplicates and both module profiles. Each SHA-256 input counts once in this table. An input remains under review if either profile still returns REVIEW.
+The six `-platform-transactions` prerelease files use the same 8,880 distinct configuration inputs as [the HTTP profile build](RC91-HTTP-PROFILES.md). The comparison covers 96 groups and 17,882 observations, including duplicates and both module profiles. Each SHA-256 input counts once in this table. An input remains under review if either profile still returns REVIEW.
 
 | Recorded appliance outcome | At freeze | Still under review | Changed to FAIL | Passed on both profiles after review |
 | --- | ---: | ---: | ---: | ---: |
@@ -8,6 +8,10 @@ The six `-asm-gtm-recovery` prerelease files use the same 8,880 distinct configu
 | Rejected | 2,474 | 0 | 2,474 | 0 |
 | Warning | 26 | 26 | 0 | 0 |
 | Total | 4,990 | 1,999 | 2,474 | 517 |
+
+## Prior settings in TMSH
+
+The [existing NTP, URL schedule and analytics commands](RC91-STATE.md#tmsh-setting-checks) now have a strict TMSH rehearsal in both directions. This checks a different input from a merge without prior values. All 161 configurations without an undo script in the original two-profile audit stay on hold.
 
 ## Inactive WAF policy rollback
 
