@@ -155,6 +155,7 @@ pub(crate) fn still_referenced(
             ("ltm policy", "ltm virtual") => "policies",
             ("ltm rule", "ltm virtual") => "rules",
             ("ltm profile http", "ltm virtual") => "profiles",
+            ("ltm profile http", "ltm profile http") => "defaults-from",
             ("ltm pool", "ltm virtual") => "pool",
             ("ltm pool", "ltm policy")
                 if crate::transaction::forwarding_policy(o, state, release)

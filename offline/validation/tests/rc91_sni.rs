@@ -65,6 +65,107 @@ fn no_acceptance(base: &str, change: &str) {
 }
 
 #[test]
+fn fastl4_http_exception_does_not_cover_other_profiles_or_traffic() {
+    let front = DUPLICATE.lines().take(2).collect::<Vec<_>>().join("\n");
+    let text=format!("{front}\nltm virtual /Common/shop_front {{ destination /Common/198.51.100.171:443 ip-protocol tcp pool /Common/store_pool profiles {{ /Common/fastL4 {{ }} /Common/http {{ context all }} }} source-address-translation {{ type automap }} }}\n");
+    check(&text, "ACCEPTANCE_POSSIBLE", "FASTL4_HTTP");
+    for extra in [
+        "/Common/clientssl { context clientside }",
+        "/Common/http2 { context clientside }",
+        "/Common/tcp { }",
+    ] {
+        no_acceptance(
+            BASE,
+            &text.replace(" profiles { ", &format!(" profiles {{ {extra} ")),
+        );
+    }
+    no_acceptance(
+        BASE,
+        &text.replace("store_pool profiles", "missing_pool profiles"),
+    );
+    no_acceptance(&BASE.replace("sni.invalid", "customer.example"), &text);
+}
+
+#[test]
+fn upstream_sni_advice_requires_exact_gateway_and_a_separate_strict_replay() {
+    for server in [true, false] {
+        let tls="ltm profile client-ssl /Common/public_gateway { defaults-from /Common/clientssl renegotiation disabled }\n";
+        let downstream = " /Common/public_gateway { context clientside }";
+        let upstream = if server {
+            " /Common/serverssl { context serverside }"
+        } else {
+            ""
+        };
+        let front = DUPLICATE.lines().take(2).collect::<Vec<_>>().join("\n");
+        let text=format!("{front}\n{tls}ltm virtual /Common/shop_front {{ destination /Common/198.51.100.171:443 ip-protocol tcp pool /Common/store_pool profiles {{ /Common/tcp {{ }} /Common/http {{ context all }} /Common/http2 {{ context clientside }}{downstream}{upstream} }} serverssl-use-sni enabled source-address-translation {{ type automap }} }}\n");
+        check(&text, "ACCEPTANCE_POSSIBLE", "VERSION_SNI_GATEWAY");
+        if server {
+            for context in ["all", "implicit"] {
+                let scope = if context == "all" {
+                    "/Common/http2 { context all }"
+                } else {
+                    "/Common/http2 { }"
+                };
+                check(
+                    &text.replace("/Common/http2 { context clientside }", scope),
+                    "ACCEPTANCE_POSSIBLE",
+                    "VERSION_SNI_GATEWAY",
+                );
+            }
+            for option in ["", " /Common/oneconnect { context all }"] {
+                let udp=text.replace("ip-protocol tcp","ip-protocol udp")
+                    .replace("/Common/tcp { } /Common/http { context all } /Common/http2 { context clientside }",&format!("/Common/udp {{ }}{option}"))
+                    .replace(" serverssl-use-sni enabled","");
+                check(&udp, "ACCEPTANCE_POSSIBLE", "UDP_SERVERSSL_REVIEW");
+                no_acceptance(
+                    BASE,
+                    &udp.replace(" /Common/public_gateway { context clientside }", ""),
+                );
+                no_acceptance(
+                    BASE,
+                    &udp.replace(
+                        "/Common/udp { }",
+                        "/Common/udp { } /Common/http2 { context all }",
+                    ),
+                );
+            }
+        }
+        let router = text.replace(
+            " profiles { ",
+            " profiles { /Common/httprouter { context all } ",
+        );
+        check(&router, "ACCEPTANCE_POSSIBLE", "VERSION_SNI_GATEWAY");
+        no_acceptance(
+            BASE,
+            &router.replace("/Common/tcp { }", "/Common/tcp { } /Common/oneconnect { }"),
+        );
+        no_acceptance(
+            BASE,
+            &router.replace(
+                "/Common/http2 { context clientside }",
+                "/Common/http2 { context all }",
+            ),
+        );
+        for unknown in [
+            text.replace("store_pool profiles", "missing_pool profiles"),
+            text.replace(
+                "serverssl-use-sni enabled",
+                "serverssl-use-sni enabled serverssl-use-sni enabled",
+            ),
+            text.replace("context all", "context all illegal unknown"),
+        ] {
+            no_acceptance(BASE, &unknown);
+        }
+        no_acceptance(&BASE.replace("sni.invalid", "customer.example"), &text);
+
+        no_acceptance(
+            BASE,
+            &text.replace("renegotiation disabled", "renegotiation enabled"),
+        );
+    }
+}
+
+#[test]
 fn a_detached_required_profile_is_checked_without_inventing_a_binding() {
     let server=DUPLICATE.lines().filter(|s| !s.starts_with("ltm profile server-ssl /Common/store_second ")).collect::<Vec<_>>().join("\n")
         .replace("sni-default true }", "sni-default true sni-require true }")

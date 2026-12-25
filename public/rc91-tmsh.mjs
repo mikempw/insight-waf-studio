@@ -29,7 +29,8 @@ const risks=new Set(['POOL_PRIORITY_CAPACITY','MONITOR_ZERO','MONITOR_TIMING','R
  'UDP_CLIENTSSL_REVIEW','UDP_SERVERSSL_REVIEW']);
 const protocolFailures=new Map([
  ['ltm virtual',new Set(['UDP_TCP_PROFILE','TCP_UDP_PROFILE','UDP_HTTP_PROFILE',
-  'TCP_CONTEXT_INCOMPLETE','HTTP_CONTEXT_INCOMPLETE','SSL_CONTEXT'])],
+  'TCP_CONTEXT_INCOMPLETE','HTTP_CONTEXT_INCOMPLETE','SSL_CONTEXT','HTTP2_TLS_COMPATIBILITY',
+  'HTTP2_SERVER_ONLY','HTTP2_HTTP_REQUIRED','HTTP2_CLIENT_SSL','ONECONNECT_CONTEXT'])],
  ['ltm pool',new Set(['POOL_MEMBER_DUPLICATE','ADDRESS_CONFLICT'])]
 ]);
 const command=/^(create|modify|delete) ((ltm (?:monitor https|pool|node|virtual|profile (?:client|server)-ssl)|net (?:vlan|self|route-domain|route)|security firewall (?:address-list|rule-list|policy)) \/Common\/[\w.-]+)(?: ([a-zA-Z0-9._:/{} -]{1,1024}))?$/;
@@ -624,6 +625,64 @@ async function correctedService(tx,batch,base,text,inspectPrefix){
 // Compare only an explicit, self-contained TLS service. Earlier deletions
 // can leave a child without its parent until submit. Never extend a combined
 // acceptance to an isolated delete or to a supplied rollback.
+// Forward advice is separate from the recovery decision. Restrict cleanup
+// advice to one new listener, one profile and an already validated prefix.
+async function gatewayBatch(tx,batch,text,inspectPrefix){
+ const [node,pool,client,listener,...removed]=batch;
+ if(!listener||node.kind!=='ltm node'||pool.kind!=='ltm pool'||
+    client.kind!=='ltm profile client-ssl'||listener.kind!=='ltm virtual'||
+    batch.slice(0,4).some(c=>c.action!=='create')||!removed.length||
+    removed.some(c=>c.action!=='delete')||
+    client.fields!=='defaults-from /Common/clientssl renegotiation disabled'||
+    !listener.fields?.includes(' /Common/http2 { context clientside } ')||
+    !listener.fields.includes(' '+client.object.split(' ').at(-1)+' { context clientside } '))return null;
+ const ids=removed.map(c=>c.object);
+ if(ids.length===1&&ids[0]===client.object&&tx.status==='FAIL'&&tx.forward_status==='FAIL'&&
+    tx.change_report.decision==='BLOCK'&&!tx.rollback_gate.verified&&
+    ['REMOVED_DEPENDENCY','HTTP2_CLIENT_SSL'].every(code=>tx.findings.some(f=>
+     f.code===code&&f.line===4&&f.object===listener.object&&f.source==='candidate'&&f.level==='FAIL')))return 'REJECTION_RISK';
+ if(![3,4].includes(ids.length)||tx.status!=='PASS'||tx.forward_status!=='PASS'||
+    tx.findings.length||tx.coverage.gap_count||typeof inspectPrefix!=='function')return null;
+ const whole=ids.length===4,early=ids[0]===client.object;
+ const remaining=ids.filter(id=>id!==client.object);
+ if(remaining.length!==3||remaining[0]!==listener.object||remaining[1]!==pool.object||remaining[2]!==node.object)return null;
+ if(whole){
+  if(ids[early?1:0]!==listener.object||!early&&ids[1]!==client.object||
+     tx.change_report.decision!=='NO_CHANGE'||tx.changes.length||tx.rollback_gate.required!==false||
+     tx.rollback_gate.status!=='NO_CHANGE')return null;
+ }else if(!tx.rollback_gate.verified||tx.changes.length!==1||tx.changes[0].object!==client.object||
+    tx.generated_rollback.script?.trim()!=='delete '+client.object)return null;
+ const lines=text.split(/\r?\n/),source=lines.slice(0,4).join('\n');
+ const prefix=await inspectPrefix(labBase,source);
+ if(prefix.status!=='PASS'||await tmshForecast(prefix,labBase,source)!=='ACCEPTANCE_POSSIBLE')return null;
+ if(early){
+  const first=lines.slice(0,5).join('\n');
+  if(await tmshForecast(await inspectPrefix(labBase,first),labBase,first)!=='REJECTION_RISK')return null;
+  return 'RESTORED_ONLY';
+ }
+ return 'ACCEPTANCE_POSSIBLE';
+}
+
+function httpProfileRisk(tx,batch){
+ const last=batch.at(-1);
+ if(batch.some(b=>b.action!=='create')||last?.kind!=='ltm virtual'||
+    !last.fields?.includes(' /Common/http2 { context ')||tx.status!=='REVIEW'||
+    tx.forward_status!=='REVIEW'||tx.change_report.decision!=='BLOCK'||tx.rollback_gate.verified!==false)return null;
+ const candidate=tx.findings.filter(f=>f.source==='candidate');
+ if(!candidate.length||candidate.some(f=>f.line!==batch.length||f.level!=='REVIEW'||f.object!==last.object)||
+    tx.findings.some(f=>f.source!=='candidate'&&!(f.source==='rollback'&&f.code==='ROLLBACK_REQUIRED')))return null;
+ const codes=candidate.map(f=>f.code);
+ if(codes.length===1&&codes[0]==='FASTL4_CONFLICT'&&last.fields.includes(' /Common/fastL4 { '))return 'REJECTION_RISK';
+ if(codes.includes('HTTP2_TLS_COMPATIBILITY')&&codes.every(c=>['TLS_TRANSPORT_CONTEXT','HTTP2_TLS_COMPATIBILITY'].includes(c)))
+  return 'REJECTION_RISK';
+ if(codes.length===1&&codes[0]==='VERSION_SNI_GATEWAY'&&last.fields.includes(' serverssl-use-sni enabled ')&&
+    batch.length===4&&batch[2].kind==='ltm profile client-ssl'&&
+    batch[2].fields==='defaults-from /Common/clientssl renegotiation disabled'&&
+    last.fields.includes(' '+batch[2].object.split(' ').at(-1)+' { context clientside } ')&&
+    last.fields.includes(' /Common/serverssl { context serverside } '))return 'ACCEPTANCE_POSSIBLE';
+ return null;
+}
+
 async function profileBatch(tx,batch,text,inspectPrefix){
  if(batch.length<6||batch.length>12||
     batch.slice(0,6).some(c=>c.action!=='create')||
@@ -732,6 +791,13 @@ export async function tmshForecast(tx,base,text,inspectPrefix){
       tx.steps.every((s,j)=>j<=i?matches(s,j)&&s.status===(j===i?'FAILED':'STAGED'):
        s.action==='command'&&s.status==='SKIPPED'&&s.object===''&&s.line===j+1&&s.step===j+1))return 'REJECTION_RISK';
   }
+  const end=batch.length-1,last=batch[end];
+  if(last?.kind==='ltm virtual'&&last.fields?.includes(' http-mrf-routing ')&&
+     batch.every(b=>b.action==='create')&&tx.staged_count===end&&tx.status==='FAIL'&&tx.forward_status==='FAIL'&&
+     tx.rollback_gate.verified===false&&r.decision==='BLOCK'&&tx.findings.length===2&&
+     ['HTTP_MRF_ROUTING','TRANSACTION'].every(code=>tx.findings.some(f=>f.code===code&&
+      f.level==='FAIL'&&f.source==='candidate'&&f.line===end+1&&f.object===last.object))&&
+     tx.steps.every((step,i)=>matches(step,i)&&step.status===(i===end?'FAILED':'STAGED')))return 'REJECTION_RISK';
   if(serviceEditRisk(tx,batch,matches,base===labBase&&tmshDraft(text)))return 'REJECTION_RISK';
   // A reserved VLAN name fails while staging. Subsequent steps are skipped.
   if(tx.status==='FAIL'&&tx.forward_status==='FAIL'&&tx.findings.some(f=>{
@@ -743,8 +809,14 @@ export async function tmshForecast(tx,base,text,inspectPrefix){
   }))return 'REJECTION_RISK';
   if(tx.staged_count!==batch.length||!tx.steps.every((s,i)=>s.status==='STAGED'&&matches(s,i)))return 'UNKNOWN';
   if(base===labBase&&tmshDraft(text)&&batch[2]?.kind?.endsWith('-ssl')){
+   const result=await gatewayBatch(tx,batch,text,inspectPrefix);
+   if(result)return result;
    const tls=await profileBatch(tx,batch,text,inspectPrefix);
    if(tls)return tls;
+  }
+  if(base===labBase&&tmshDraft(text)){
+   const gateway=httpProfileRisk(tx,batch);
+   if(gateway)return gateway;
   }
   if(base===labBase&&tmshDraft(text)&&crossFamilyPriority(tx,batch))return 'ACCEPTANCE_POSSIBLE';
   if(await restoredEdit(tx,batch,base,text,inspectPrefix)||

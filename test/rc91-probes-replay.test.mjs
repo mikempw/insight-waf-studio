@@ -4,6 +4,10 @@ import {createHash} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
 import {readObservation,predict,comparePart,profiles} from '../scripts/rc91-matrix.mjs';
+import {h2Cases} from './rc91-h2-cases.mjs';
+import {h2routerCases} from './rc91-h2router-cases.mjs';
+import {h2extraCases} from './rc91-h2extra-cases.mjs';
+import {h2modeCases} from './rc91-h2mode-cases.mjs';
 import {tlssequenceCases} from './rc91-tlssequence-cases.mjs';
 import {tlsparentCases} from './rc91-tlsparent-cases.mjs';
 import {hostnamesCases} from './rc91-hostnames-cases.mjs';
@@ -24,6 +28,14 @@ import {boundMergeRecovery} from '../public/rollback-evidence.mjs';
 const sha=s=>createHash('sha256').update(s).digest('hex');
 const read=name=>readFileSync(new URL(name,import.meta.url),'utf8').replaceAll('\r\n','\n');
 const expectations={
+ h2extra:{before:[24,46,46],counts:{ACCEPTED:38,MCPD_REJECTED:54},replays:[38,162],
+  cases:h2extraCases,missing:8,pin:'be565d66ca7825dbad27ae7c807c971984610687e7d339c0b9944c22455ce703'},
+ h2router:{before:[16,20,4],counts:{MCPD_REJECTED:88,ACCEPTED:40},replays:[40,160],
+  cases:h2routerCases,missing:8,pin:'32fb26d155431466872f3ae8c4153f390c0b46a0c545c92383df1fe5c27f579a'},
+ h2mode:{before:[40,34,32],counts:{ACCEPTED:30,MCPD_REJECTED:50,SYNTAX_REJECTED:48},replays:[30,106],
+  cases:h2modeCases,missing:0,pin:'7d18d902f1770515881fbf9ae0beac0be967bd7804d29f2c689f0b675837cfe1'},
+ h2:{before:[56,96,96],counts:{MCPD_REJECTED:132,ACCEPTED:56,SYNTAX_REJECTED:40},replays:[56,212],
+  cases:h2Cases,missing:4,pin:'1bc523e47670a4664b6b90297753bddab6caa2cdaef9de2d0573d73397405bf3'},
  tlssequence:{before:[40,0,0],counts:{ACCEPTED:32,MCPD_REJECTED:8},replays:[32,192],
   cases:tlssequenceCases,missing:20,pin:'1c3557255f89e6ac720b9399f524f28706899f9e67bd79d04c0d8ff249bca488'},
  tlsparent:{before:[48,0,0],counts:{ACCEPTED:34,MCPD_REJECTED:14},replays:[34,156],
@@ -69,8 +81,13 @@ for(const [part,expected] of Object.entries(expectations)){
   assert.deepEqual(differences,part==='tlsstack'?[[7,[1,'MCPD_REJECTED','01020036'],[1,'MCPD_REJECTED','01020056']]]:[]);
   const before=JSON.parse(raw).results[0];
   for(const row of before.rows){
-   assert.equal(row.nulls.length,expected.missing);
-   assert.ok(row.nulls.every(i=>row.forecast[i]==='?'));
+   // The original HTTP/2 plan has no nulls field. Four parent chains
+   // passed forward checking but could not produce an automatic inverse.
+   const missing=part==='h2'?[48,50,81,83]:part==='h2router'?[10,11,26,27,42,43,58,59]:
+    part==='h2extra'?[19,20,21,22,42,43,44,45]:part==='h2mode'?[]:row.nulls;
+   assert.equal(missing.length,expected.missing);
+   assert.ok(missing.every(i=>row.forecast[i]==='?'));
+   if(part.startsWith('h2'))assert.ok(missing.every(i=>row.strict[i]==='F'));
   }
   const prior=comparePart(before,record);
   assert.deepEqual([prior.unknown.length,prior.disagreements.length,prior.strictConflicts.length],expected.before);
@@ -125,7 +142,11 @@ for(const [part,expected] of Object.entries(expectations)){
      assert.ok(alternative,id);
      let destination=record;
      let target=expected.cases().find(row=>row.text===alternative.text);
-     if(part==='tlsstack'&&!target){
+     if(part==='h2'&&!target){
+      target=h2routerCases().find(row=>row.text===alternative.text);
+      destination=await readObservation('h2router');
+      assert.equal(target?.module.split('-')[0],id.split('-')[0].replace('h2/','h2router/'),id);
+     }else if(part==='tlsstack'&&!target){
       target=tlsfixCases().find(row=>row.text===alternative.text);
       destination=await readObservation('tlsfix');
       assert.equal(target?.module.split('-')[0],id.startsWith('tlsstack/access-')?'tlsfix/classic':'tlsfix/protected',id);
@@ -153,13 +174,20 @@ for(const [part,expected] of Object.entries(expectations)){
     const parent=lines.findIndex(l=>l.endsWith('_parent'));
     const child=lines.findIndex(l=>l.endsWith('_probe'));
     const pool=lines.findIndex(l=>l.startsWith('delete ltm pool '));
-    if(['tlssequence','tlsparent','hostnames','sni','tlsstack','tlsfix'].includes(part)){
+    if(['h2extra','h2router','h2','h2mode','tlssequence','tlsparent','hostnames','sni','tlsstack','tlsfix'].includes(part)){
      const vip=lines.findIndex(l=>l.startsWith('delete ltm virtual '));
      assert.ok(vip>=0&&pool>vip,id);
      for(const [j,line] of lines.entries()){
       if(line.startsWith('delete ltm profile '))assert.ok(j>vip,id);
       if(line.startsWith('delete ltm node '))assert.ok(j>pool,id);
-      if(line.endsWith('_parent')||line.endsWith('/qa_tls_base')){
+      if(part==='h2extra'&&line.endsWith('_root')){
+       const index=lines.indexOf(line.slice(0,-4)+'leaf');
+       assert.ok(index>vip&&index<j,id);
+      }
+      if(part==='h2'&&line.endsWith('_parent')){
+       const index=lines.indexOf(line.slice(0,-6)+'client');
+       assert.ok(index>vip&&index<j,id);
+      }else if(line.endsWith('_parent')||line.endsWith('/qa_tls_base')){
        const prefix=line.slice(0,line.endsWith('_parent')?-6:-4);
        for(const suffix of ['a','b']){
         const index=lines.indexOf(prefix+suffix);
@@ -198,4 +226,12 @@ test('a complete modeled inverse leaves every accepted TLS review blocked',async
  assert.deepEqual(audit.counts,{STRUCTURAL_ONLY:40});
  assert.equal(audit.structural,40);
  assert.equal(audit.deploymentEnabled,false);
+});
+
+test('HTTP profile reviews retain their original holds after a complete modeled inverse',async()=>{
+ const {rehearsalAudit}=await import('../scripts/rc91-rehearsal-audit.mjs');
+ const result=await rehearsalAudit(process.env.STUDIO_MONITOR_CLI==='1',['h2','h2mode','h2router','h2extra']);
+ assert.deepEqual(result.counts,{STRUCTURAL_ONLY:18});
+ assert.equal(result.structural,result.total);
+ assert.equal(result.deploymentEnabled,false);
 });

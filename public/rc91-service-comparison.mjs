@@ -95,6 +95,22 @@ async function compare(base,proposal,profile,capacity){
    const {ceilingPair}=await import('./rc91-ceilings-examples.mjs');
    pair=ceilingPair(proposal);
   }
+  if(!pair&&proposal.includes('ltm virtual /Common/h2r_vip ')){
+   const {h2routerPair}=await import('./rc91-h2router-examples.mjs');
+   pair=h2routerPair(proposal);
+  }
+  if(!pair&&proposal.includes('ltm virtual /Common/h2lab_vip ')){
+   const {h2Pair}=await import('./rc91-h2-examples.mjs');
+   pair=h2Pair(proposal);
+  }
+  if(!pair&&proposal.includes('ltm virtual /Common/h2extra_vip ')){
+   const {h2extraPair}=await import('./rc91-h2extra-examples.mjs');
+   pair=h2extraPair(proposal);
+  }
+  if(!pair&&proposal.includes('ltm virtual /Common/h2mode_vip ')){
+   const {h2modePair}=await import('./rc91-h2mode-examples.mjs');
+   pair=h2modePair(proposal);
+  }
   if(!pair&&proposal.includes('ltm virtual /Common/sni91_vip ')){
    const {sniPair}=await import('./rc91-sni-examples.mjs');
    pair=sniPair(proposal);

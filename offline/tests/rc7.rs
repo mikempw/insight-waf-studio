@@ -220,10 +220,14 @@ fn gateway_exact_versions() {
     for v in ["17.1.3.6", "17.5.1.10", "21.1.0"] {
         pass(version(GATEWAY, v))
     }
-    pass(tx(&GATEWAY.replace(
+    // 17.5.1.6 requires separate review of the custom HTTP gateway
+    // without Client SSL, even when upstream SNI is disabled.
+    let clear = tx(&GATEWAY.replace(
         "serverssl-use-sni enabled",
         "serverssl-use-sni disabled",
-    )));
+    ));
+    issue(&clear, "HTTP2_CLIENT_SSL");
+    assert_ne!(clear["status"], "PASS");
 }
 #[test]
 fn http_settings() {

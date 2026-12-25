@@ -1,0 +1,359 @@
+{
+  "worker": "c16c3fd3acb263c9b8a481b7895c58944e50d623da566475841b54d7e8fd7016",
+  "baseline": "bf804123fb98c644800f904fc8fd40f9c136a96704d60bad57832e0aeee8ac2f",
+  "rows": [
+    {
+      "id": "clear-standard",
+      "proposal": "7c652a0602fe0beab52d7f5a1a3e872528880a11e514706504b3f479eee2a70d",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE"
+    },
+    {
+      "id": "clear-http",
+      "proposal": "b9369d5637460c26f380680cf2d869ded4a48e831e21e1232784ff99342c6a2d",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE"
+    },
+    {
+      "id": "clear-nohttp",
+      "proposal": "30802b922a40bc0e02195f3d0ac7bb22e92e0a9a5491ffedede7887696d0519a",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE"
+    },
+    {
+      "id": "clear-gateway",
+      "proposal": "2088a6b48438e5b1d753050de1926cd8e86201b665b8423da1d823d006e25305",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE"
+    },
+    {
+      "id": "clear-front",
+      "proposal": "5817e98a1cf3d746fedf98ff476ae08fa1986f538f2d2686f617bc623da766a7",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE"
+    },
+    {
+      "id": "clear-both",
+      "proposal": "f04b64fde38254454709f62f7be3a014a05e7e7eae2b21d93d074bab65d4e7de",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE"
+    },
+    {
+      "id": "clear-server",
+      "proposal": "508aeae3d450bee2e45951907b16fd431f21f2584883ba9ab5d289a2c7fc82eb",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE"
+    },
+    {
+      "id": "clear-reuse",
+      "proposal": "9c4a7c2d0b47c1dc8a4261e568486d2283e313b2d24f2eda21ad195ac78c6447",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE"
+    },
+    {
+      "id": "clear-reusefront",
+      "proposal": "112ccc4a7551b5bea7baa898df897441daad81d961fb564120d4885af0467147",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE"
+    },
+    {
+      "id": "clear-reuseback",
+      "proposal": "74a12764228d85e9e5bb35bf8efee31e2dd63352b2a45ec575c7632e37085b9e",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE"
+    },
+    {
+      "id": "clear-mrf",
+      "proposal": "22a16f9988b1312eadaeda4d125bafe56535fb3505db83cb966d86526d801e25",
+      "status": "REVIEW",
+      "findings": [
+        "UNMODELED_FIELD",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "UNKNOWN"
+    },
+    {
+      "id": "clear-nomrf",
+      "proposal": "b0715970c47d7bf7d119f8d452d59cf48fec7628d6e64cb55bdea3540ee263d3",
+      "status": "REVIEW",
+      "findings": [
+        "UNMODELED_FIELD",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "UNKNOWN"
+    },
+    {
+      "id": "clear-mrfboth",
+      "proposal": "26613a4a4ceb5d30a5948106e2ee11efe02927264ccc031757a11e6dd827f742",
+      "status": "REVIEW",
+      "findings": [
+        "UNMODELED_FIELD",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "UNKNOWN"
+    },
+    {
+      "id": "clear-mrfreuse",
+      "proposal": "08d22cdf6ebbc0cfd4167e134897fe9ad993e53091aeb0444894868f3bf8771f",
+      "status": "REVIEW",
+      "findings": [
+        "UNMODELED_FIELD",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "UNKNOWN"
+    },
+    {
+      "id": "clear-sni",
+      "proposal": "22b468a2acffb35e120c701f7f27f09d3f64774175d5e2cd8827c55084830b87",
+      "status": "REVIEW",
+      "findings": [
+        "VERSION_SNI_GATEWAY",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "UNKNOWN"
+    },
+    {
+      "id": "clear-fast",
+      "proposal": "6365585dc02cc2c996b4c8f904bc5edcd97a8f82bfedc19e9dc3b01cc78150f8",
+      "status": "REVIEW",
+      "findings": [
+        "FASTL4_CONFLICT",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "UNKNOWN"
+    },
+    {
+      "id": "bridge-standard",
+      "proposal": "814d716870afa6b96abee8b4817ec4e431271760b0434c82fdf3d040eaf88ebf",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE"
+    },
+    {
+      "id": "bridge-http",
+      "proposal": "aa5b129be0ab8c17a1d1f77ebcb4185b65dd7bd9a439e7860ab3f2b73b415aeb",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE"
+    },
+    {
+      "id": "bridge-nohttp",
+      "proposal": "32dc0c1372b8f975667d92a7068fb9d756752c76cce15bf2e8d1db7b05f7665f",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE"
+    },
+    {
+      "id": "bridge-gateway",
+      "proposal": "24a0fc7aa59782724d8f9f218a1bf614b2833c216bf508e22fdf0205cdfea189",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE"
+    },
+    {
+      "id": "bridge-front",
+      "proposal": "552a010c56f2c4fa3ba7f824514979d20146665676cff8d44c96dabbb9b263be",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE"
+    },
+    {
+      "id": "bridge-both",
+      "proposal": "fcef452a64a31d7071d7f880b6e05b59477493e183ecade9a54650c4be243238",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE"
+    },
+    {
+      "id": "bridge-server",
+      "proposal": "a68660f3900e693819434a6ad5a164745701b420824736a4790f82cb4649f75e",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE"
+    },
+    {
+      "id": "bridge-reuse",
+      "proposal": "99a6df487d93851b125f3e03388ce509b181977aae2e0c238a4dd3daafc1bb5e",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE"
+    },
+    {
+      "id": "bridge-reusefront",
+      "proposal": "b4a03ccbe9320cd985dc0fc9e0aa185dc0b0721c26d77d32dc162d4e8f4f93d9",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE"
+    },
+    {
+      "id": "bridge-reuseback",
+      "proposal": "04d71d60a8958ebbfe3a8eebff0c76944700825cf5e740e0c61ef45d7b8bc0df",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE"
+    },
+    {
+      "id": "bridge-mrf",
+      "proposal": "b4d49f1c805179b66ff78655bfb60a7c777560abd6d1c8e474b10ec5d089f15e",
+      "status": "REVIEW",
+      "findings": [
+        "UNMODELED_FIELD",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "UNKNOWN"
+    },
+    {
+      "id": "bridge-nomrf",
+      "proposal": "b8fc6cf0cc4cc55d77b6706916a0c9a3e087e3e526f81496ea92bbcaad18e83e",
+      "status": "REVIEW",
+      "findings": [
+        "UNMODELED_FIELD",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "UNKNOWN"
+    },
+    {
+      "id": "bridge-mrfboth",
+      "proposal": "2e39ef91dc1810e86a2e8c87e1b5a52dcbd5f7a0e44bcbcb13da9dc545d4dcae",
+      "status": "REVIEW",
+      "findings": [
+        "UNMODELED_FIELD",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "UNKNOWN"
+    },
+    {
+      "id": "bridge-mrfreuse",
+      "proposal": "dfa7a9b4ffe499d27e88d343f1da1746395a2d4877a02cf04407d6f0c1c3d233",
+      "status": "REVIEW",
+      "findings": [
+        "UNMODELED_FIELD",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "UNKNOWN"
+    },
+    {
+      "id": "bridge-sni",
+      "proposal": "87423348ae9e11eabe49d1d1ede7ecfaebb2c3d6ad91e6244a6b193f866f6ef4",
+      "status": "REVIEW",
+      "findings": [
+        "VERSION_SNI_GATEWAY",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "UNKNOWN"
+    },
+    {
+      "id": "bridge-fast",
+      "proposal": "3d45525c295577b17f4affd977d3476ee20f174dfef3fbfd7d5ec5f221d745a1",
+      "status": "REVIEW",
+      "findings": [
+        "FASTL4_CONFLICT",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "UNKNOWN"
+    },
+    {
+      "id": "bridge-stock",
+      "proposal": "39b47ffac0cc02d7f8c11dc197b7e4cb8374d6d2e473b017929dcd11690ad596",
+      "status": "REVIEW",
+      "findings": [
+        "HTTP2_TLS_COMPATIBILITY",
+        "TLS_TRANSPORT_CONTEXT",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "UNKNOWN"
+    },
+    {
+      "id": "bridge-renegotiate",
+      "proposal": "b4bfa4f9b9e4f158f04f07cda196e73a3774fd9e91c11ea740979a839762e90a",
+      "status": "REVIEW",
+      "findings": [
+        "HTTP2_TLS_COMPATIBILITY",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "UNKNOWN"
+    },
+    {
+      "id": "bridge-parent",
+      "proposal": "aff8706c173fd33415914c1cbb3325669ee6d016fbd915c522be000dfa52746d",
+      "status": "FAIL",
+      "findings": [
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "UNKNOWN"
+    },
+    {
+      "id": "bridge-parentenabled",
+      "proposal": "f09599bb1deb354e85e7577bb15ef95a0025b3fdcb4baf4d72b5df1d4f1b684a",
+      "status": "FAIL",
+      "findings": [
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "UNKNOWN"
+    },
+    {
+      "id": "bridge-parentinherit",
+      "proposal": "bb3c15a196768993a0ce254174cce2eee29ecab2562579a05d203987141647aa",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE"
+    },
+    {
+      "id": "undo-complete",
+      "proposal": "439f16093ed0d10c30f0befc8abbc695dee979d3d201dd6e80c112bee87c71e5",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "UNKNOWN",
+      "inverse": {
+        "verified": true,
+        "status": "PASS"
+      }
+    },
+    {
+      "id": "undo-attached",
+      "proposal": "fd37f769adab0db500d63618f2bd94a5d07eb2979a9ee3c17103fbd791f99127",
+      "status": "FAIL",
+      "findings": [
+        "REMOVED_DEPENDENCY",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "UNKNOWN",
+      "inverse": {
+        "verified": false,
+        "status": "FAIL"
+      }
+    },
+    {
+      "id": "undo-wrong-order",
+      "proposal": "677e319dcab662fc50ceb820aa7aa30e41eab2dc155de5c3f89176a0a845eb70",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "UNKNOWN",
+      "inverse": {
+        "verified": false,
+        "status": "FAIL"
+      }
+    },
+    {
+      "id": "undo-no-profile",
+      "proposal": "f60f67c62493432c0dacd2260770a8de9ded77e4dd03984f3a30361a1ebd730a",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "UNKNOWN",
+      "inverse": {
+        "verified": false,
+        "status": "FAIL"
+      }
+    }
+  ]
+}

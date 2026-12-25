@@ -47,7 +47,7 @@ fn resolve(db: &Db, side: usize, profile: &str, client_override: &mut bool) -> O
             return None;
         }
         let p = db.get(&format!("{} {parent}", TYPES[side]))?;
-        if p.repeated || p.fields.len() > 4 {
+        if p.repeated || p.fields.len() > 5 {
             return None;
         }
         // A final field map cannot represent a child submitted before
@@ -63,6 +63,7 @@ fn resolve(db: &Db, side: usize, profile: &str, client_override: &mut bool) -> O
             let value = field.val()?;
             match key {
                 "defaults-from" => {}
+                "renegotiation" if side == 0 && matches!(value, "enabled" | "disabled") => {}
                 "server-name" => {
                     let host = value
                         .strip_prefix('"')
@@ -126,9 +127,16 @@ fn inspect(db: &Db, v: &Obj, rows: &mut [Vec<Value>; 2]) -> Result<bool, &'stati
             rows[side].push(resolve(db,side,name,&mut client_override).ok_or(
                 "Check SSL profile settings and resolve each parent chain to its stock profile within eight levels."
             )?);
+        } else if matches!(
+            name,
+            "/Common/http2" | "/Common/oneconnect" | "/Common/httprouter"
+        ) && matches!(context, "all" | "clientside" | "serverside")
+        {
+            continue;
         } else if context != "all"
             || !(matches!(name, "/Common/http" | "/Common/tcp" | "/Common/websecurity")
-                || db.contains_key(&format!("apm profile access {name}")))
+                || db.contains_key(&format!("apm profile access {name}"))
+                || http_stack::plain_http(db, name))
         {
             return Err(invalid);
         }
@@ -150,7 +158,8 @@ fn inspect(db: &Db, v: &Obj, rows: &mut [Vec<Value>; 2]) -> Result<bool, &'stati
         if names.contains(p.name.as_str())
             && (!unique.insert(&p.name)
                 || db.contains_key(&format!("apm profile access {}", p.name))
-                || !TYPES.contains(&p.kind.as_str()))
+                || !(TYPES.contains(&p.kind.as_str())
+                    || p.kind == "ltm profile http" && http_stack::plain_http(db, &p.name)))
         {
             return Err(invalid);
         }
@@ -187,6 +196,15 @@ fn ambiguity(rows: &[Value]) -> Option<&'static str> {
 
 pub(super) fn attach(db: &Db, v: &Obj, q: &Request, r: &mut Value) {
     let key = "serverssl-use-sni";
+    // A complete HTTP stack already describes SSL profiles restricted to
+    // inheritance and renegotiation. Omit an empty supplemental SNI card.
+    if q.sni.is_empty()
+        && !v.fields.contains_key(key)
+        && r.get("http_stack")
+            .is_some_and(|h| h["client"]["ssl"].is_string() || h["server"]["ssl"].is_string())
+    {
+        return;
+    }
     if q.sni.is_empty()
         && !v.fields.contains_key(key)
         && !checks::pairs(list(v, "profiles")).take(64).any(|(n, _)| {
@@ -207,6 +225,7 @@ pub(super) fn attach(db: &Db, v: &Obj, q: &Request, r: &mut Value) {
     };
     let issue = result
         .err()
+        .or_else(||(r["http_stack"]["status"]=="UNRESOLVED").then_some("Review the unresolved HTTP profile stack before relying on TLS profile names."))
         .or_else(|| rows.iter().find_map(|side| ambiguity(side)))
         .or_else(|| (result == Ok(true)).then_some("The order of inherited client SSL requirements is uncertain. Declare the parent before its children and verify the complete proposal."))
         .or_else(|| {
