@@ -3,7 +3,7 @@
 // modeled inverse for the original can never remove its traffic block.
 import {serviceRisk,serviceBlocked} from './rc88-recovery-review.mjs';
 import {fullLookup,matrixLookup} from './rc88-full-lookup.mjs';
-import archive from './rc88-mcpd-index.mjs';
+import archive,{candidatesMcpd,lookupMcpd} from './rc88-mcpd-index.mjs';
 import {modeledBaseline} from './merge-generator.mjs';
 import {boundMergeRecovery} from './rollback-evidence.mjs';
 import {settingsRows} from './rc88-settings-draft.mjs';
@@ -150,6 +150,76 @@ export function correctionRisk(change,modules){
  return {'ltm/Pool monitor':'MONITOR_ZERO','ltm/Create pool':'POOL_PRIORITY_CAPACITY',
   'ltm/Create virtual server':'RATE_MASK_SCOPE'}[fix?.task]??null;
 }
+// Match the declaration on a different recorded VE inventory, then
+// independently test removal on that inventory's modeled baseline. Never
+// return a script or propagate another inventory's result to the original.
+const labProfiles=['asm,ltm','apm,ltm'];
+function acceptedRecord(record){
+ return record?.native==='ACCEPTED'&&record.decision==='ACCEPTED'&&record.exact===true&&
+  record.template===false&&!record.conflict&&record.codes.length===0&&record.eligible===false;
+}
+export async function compareRecordedProfiles(input,inspect){
+ try{
+  const {modules,base,change}=input;
+  if(input.version!==version||input.build!==build||!labProfiles.includes(modules)||
+     base!==modeledBaseline(modules)||typeof change!=='string'||!change||change.length>65536||
+     change.includes('@EPHEMERAL@'))return null;
+  const original=await context(modules,base,change),current=matrixLookup(original);
+  if(!acceptedRecord(current)||current.strict!=='REVIEW'||current.rollback)return null;
+  const candidates=new Set(labProfiles);
+  for(const row of candidatesMcpd(original))if(row.native==='ACCEPTED'&&!row.template&&
+     row.strict==='PASS'&&row.rollback)candidates.add(row.modules);
+  candidates.delete(modules);
+  const matches=[];
+  for(const other of candidates){
+   const alternative=await context(other,modeledBaseline(other),change);
+   const ref=labProfiles.includes(other)?matrixLookup(alternative):lookupMcpd(alternative);
+   if(!acceptedRecord(ref)||ref.strict!=='PASS'||ref.rollback!==true||ref.warnings.length)continue;
+   check(ref.engine===current.engine&&ref.modules===other&&ref.baselineSha256===alternative.baselineSha256&&
+    alternative.base!==base&&alternative.proposalSha256===original.proposalSha256);
+   matches.push(alternative);
+  }
+  if(!matches.length)return null;
+  const unchanged=()=>check(input.modules===modules&&input.base===base&&input.change===change&&
+   input.version===version&&input.build===build);
+  const run=async request=>{
+   unchanged();
+   const result=structuredClone(await inspect(request));
+   unchanged();
+   return result;
+  };
+  const heldReport=await replay(original,run,'REVIEW','REVIEW');
+  check(JSON.stringify([...new Set(heldReport.findings.map(f=>f.code))])===JSON.stringify(current.warnings));
+  const comparisons=[];
+  for(const other of matches){
+   const checked=await run({mode:1,base:other.base,change,network:'',target:version,strict:true});
+   const {decision,factors}=checked.change_report;
+   const high=factors.filter(f=>f.points>=80);
+   check(decision==='BLOCK'?high.length===1&&high[0].code:!high.length);
+   const risk=high[0]?.code??null;
+   const generated=await replay(other,async()=>checked,'PASS','PASS',null,risk);
+   check(generated.changes.every(c=>c.action==='create')&&generated.changes.length===heldReport.changes.length&&
+    heldReport.changes.every(c=>c.action==='create'&&generated.changes.some(d=>d.object===c.object)));
+   const undo=generated.generated_rollback.script,lines=undo.trimEnd().split('\n');
+   check(lines.every(l=>l.startsWith('delete ')));
+   const complete=await replay(other,run,'PASS','PASS',undo,risk);
+   check(complete.change_report.decision===decision&&
+    JSON.stringify(complete.change_report.factors)===JSON.stringify(factors));
+   const missing=lines.at(-1).slice(7);
+   const broken=lines.length===1?lines[0]+'_absent\n':lines.slice(0,-1).join('\n')+'\n';
+   const control=await replay(other,run,'PASS','FAIL',broken,risk);
+   check(control.manual_rollback.residual_objects.length===1&&control.manual_rollback.residual_objects[0]===missing);
+   const omitted=other.modules.split(',').filter(m=>!other.base.includes('sys provision '+m+' {'));
+   comparisons.push(Object.freeze({modules:other.modules,baselineSha256:other.baselineSha256,
+    accepted:true,modeledRestoration:true,negativeControlRejected:true,decision,
+    risk,reason:high[0]?.reason??null,omitted:Object.freeze(omitted),...flags}));
+  }
+  unchanged();
+  return Object.freeze({modules,proposalSha256:original.proposalSha256,baselineSha256:original.baselineSha256,
+   comparisons:Object.freeze(comparisons),...flags});
+ }catch{return null}
+}
+
 export async function acceptedReview(input,inspect){
  try{
   const {modules,base,change}=input;

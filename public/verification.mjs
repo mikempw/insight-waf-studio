@@ -15,6 +15,37 @@ export function restoreDraft(before,after){
   if(restored!==before)throw Error('Policy restore mismatch.');
   return documentOf(restored);
 }
+// Display-only guidance for unrecorded access drafts. Use the object kinds
+// and diagnostics of the current bound merge, never names or sample IDs.
+export function accessGuidance(tx,scope){
+  if(scope?.source!=='STRICT_MODEL'||tx?.mode!=='merge'||tx.strict!==true||
+     tx.native_verified!==false||tx.change_report?.decision!=='BLOCK'||
+     !['PASS','REVIEW'].includes(tx.status)||!scope.kinds.includes('apm'))return [];
+  const changed=kind=>tx.changes.some(c=>c.object.startsWith(kind+' '));
+  if(!changed('apm profile access')||!changed('apm policy access-policy'))return [];
+  const rows=[],finding=code=>tx.findings.some(f=>f.code===code);
+  const waf=scope.kinds.includes('asm');
+  if(finding('ACCESS_LOG_DEFAULT'))
+    rows.push(['Choose an APM log setting','Set log-settings on the access profile. Use log-settings { /Common/default-log-setting } only if that setting exists on the target and matches your logging requirements. Run verification again.']);
+  if(scope.missing.includes('apm')||waf&&scope.missing.includes('asm')){
+    const profile=waf?'APM + ASM + LTM':'APM + LTM';
+    rows.push(['Check the modeled baseline','For an offline comparison, open Configuration → Use a modeled lab baseline, choose '+profile+' and click Use this baseline. Verify again. This keeps the proposal and changes only the simulation. Confirm actual provisioning separately.']);
+  }
+  if(changed('apm policy agent ending-deny')){
+    if(!changed('apm policy customization-group'))
+      rows.push(['Check the logout page','Confirm the Deny agent can use the intended logout customization group. Include that group and its reference if you need to model a custom page.']);
+    rows.push(['Check the access path','Follow the start item, fallback and default ending. If a user needs access, verify an explicit authenticated path to Allow before rollout. Test denial and logout separately.']);
+  }
+  if(changed('ltm rule'))
+    rows.push(['Test the iRule','Check which requests trigger the rule and test the access policy with the rule attached. The offline check does not run Tcl.']);
+  if(waf)
+    rows.push(['Check the WAF attachment','Confirm the listener uses the intended access profile and security policy. Verify authorized requests and WAF blocking together on a provisioned sandbox.']);
+  if(tx.status==='PASS'&&tx.rollback_gate.verified)
+    rows.push(['Modeled removal only','The inverse removed the new objects offline. Confirm the intended service is usable and test recovery on a sandbox before deployment.']);
+  else
+    rows.push(['Verify APM recovery','Capture the current access objects first. For a new service, undo the listener attachment before removing the profile and policy. Check shared policy items and groups for other users before removal. Verify the full inverse against the original configuration.']);
+  return rows;
+}
 function inspect(mode,base,change,target='',flow){
   return new Promise((resolve,reject)=>{
     const worker=new Worker('/offline-worker.js');
@@ -307,6 +338,30 @@ export function verification({$,work,api,secured,host,download}){
       }
     };
   }
+  function profileComparison(report){
+    const panel=document.createElement('details'),title=document.createElement('summary');
+    panel.id='vProfileComparison';
+    title.textContent='Same change on other VE profiles ('+report.comparisons.length+')';
+    panel.append(title);
+    const names=modules=>modules.toUpperCase().split(',').join(' + ');
+    const note=text=>{
+      const p=document.createElement('p');
+      p.textContent=text;
+      panel.append(p);
+    };
+    note('Your '+names(report.modules)+' change stays blocked. Recorded validation accepted the same declaration on each listed profile. Studio tested rollback locally on a separate modeled baseline for each profile.');
+    for(const record of report.comparisons){
+      const h=document.createElement('strong');
+      h.textContent=names(record.modules);
+      panel.append(h);
+      if(record.omitted.length)note('The local baseline excludes '+names(record.omitted.join(','))+'. No restoration result covers the omitted provisioning.');
+      note('The complete inverse restored the model. An incorrect inverse was blocked.');
+      if(record.risk)note('Deployment blocked · '+record.risk+' · '+record.reason);
+      else note('Review service behavior and dependencies on the intended device before relying on this result.');
+    }
+    note('No live rollback was performed. Do not change provisioning to reproduce a lab example.');
+    return panel;
+  }
   function offerRehearsal(){
     const box=document.createElement('div'),button=document.createElement('button'),message=document.createElement('p');
     button.type='button';button.textContent='Rehearse rollback offline';
@@ -319,15 +374,19 @@ export function verification({$,work,api,secured,host,download}){
       button.disabled=true;
       message.textContent='Testing the example and an incomplete inverse locally…';
       try{
-        const {acceptedReview}=await import('./rc88-accepted-review.mjs');
-        const proof=await acceptedReview({base:baseline,modules:profile,change,keepSettingProfile:true,version:'17.5.1.6',build:'0.0.25'},
-          data=>{
-            if(!current())throw Error();
-            return inspect(data.mode,data.base,data.change,data.target);
-          });
+        const {acceptedReview,compareRecordedProfiles}=await import('./rc88-accepted-review.mjs');
+        const request={base:baseline,modules:profile,change,keepSettingProfile:true,version:'17.5.1.6',build:'0.0.25'};
+        const verify=data=>{
+          if(!current())throw Error();
+          return inspect(data.mode,data.base,data.change,data.target);
+        };
+        const proof=await acceptedReview(request,verify);
         if(!current())return;
         if(!proof)throw Error();
+        const other=proof.structuralMatch&&await compareRecordedProfiles(request,verify);
+        if(!current())return;
         message.textContent=proof.message;
+        if(other)box.append(profileComparison(other));
         if(proof.alternative){
           const alt=proof.alternative;
           const details=document.createElement('details'),summary=document.createElement('summary');
@@ -595,7 +654,8 @@ export function verification({$,work,api,secured,host,download}){
     }
     if(merge&&tx.change_report?.sha256&&(!diagram||diagram.local))offerFlow(r,draft);
     if(r.recordedMerge){
-      item('Recorded appliance result',r.recordedMerge.message);
+      item(modelOnly?'Offline comparison':'Recorded appliance result',r.recordedMerge.message);
+      if(modelOnly)for(const [title,advice] of accessGuidance(tx,r.mergeForecast))item(title,advice);
       if(modelOnly)item('Appliance outcome unknown','Recorded acceptance is unavailable. The rollback check covers only the model. Verify the exact proposal and baseline on a trusted sandbox.');
       if(r.recordedMerge.nameComparison)
         item('Similar lab example','Both VEs accepted an example with a different object prefix. Your names may conflict with existing objects. This proposal remains unverified.');

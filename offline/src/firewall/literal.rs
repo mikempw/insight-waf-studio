@@ -1,4 +1,4 @@
-//! Creation-only, literal AFM selectors attached to one new LTM service.
+//! Creation-only, literal AFM selectors, detached or on one new LTM service.
 //! These checks establish references and reversibility in a synthetic
 //! inventory. They do not predict packet disposition or target provisioning.
 use super::{bounded::identifier, port_range, POLICY, RULES};
@@ -340,6 +340,76 @@ fn service(obj: &Obj, state: &Db) -> Option<()> {
                 "/Common/udp"
             })
     .then_some(())
+}
+
+// An unattached list or policy may only contain the one measured literal
+// rule. The linked form uses that list as the policy's sole rule. In
+// particular, an unresolved link must not be treated as two separate objects.
+fn detached_graph(state: &Db) -> Option<()> {
+    let mut names = std::collections::BTreeSet::new();
+    let mut unique = |name: &str| {
+        let name = name.to_ascii_lowercase();
+        identifier(&name) && name != "any" && names.insert(name)
+    };
+    let (mut policy, mut rules) = (None, None);
+    for o in state.values().filter(|o| o.source == "candidate") {
+        if !unique(o.name.strip_prefix("/Common/")?)
+            || o.fields.get("<body>")?.source != "candidate"
+        {
+            return None;
+        }
+        let [name, _] = list(o)? else {
+            return None;
+        };
+        if !unique(name.word) {
+            return None;
+        }
+        match o.kind.as_str() {
+            POLICY if policy.is_none() => policy = Some(o),
+            RULES if rules.is_none() => rules = Some(o),
+            _ => return None,
+        }
+    }
+    let selected = match (rules, policy) {
+        (Some(r), Some(p)) if r.line < p.line && reference(p)? == r.name => r,
+        (Some(o), None) | (None, Some(o)) => o,
+        _ => return None,
+    };
+    let [_, rule] = list(selected)? else {
+        return None;
+    };
+    let [action, verb, protocol, tcp, source, filter] = rule.group.as_deref()? else {
+        return None;
+    };
+    let [key, addresses] = filter.group.as_deref()? else {
+        return None;
+    };
+    let [host] = addresses.group.as_deref()? else {
+        return None;
+    };
+    ([
+        action.word,
+        verb.word,
+        protocol.word,
+        tcp.word,
+        source.word,
+        key.word,
+    ] == [
+        "action",
+        "accept",
+        "ip-protocol",
+        "tcp",
+        "source",
+        "addresses",
+    ] && ip(host.word)?.is_ipv4())
+    .then_some(())
+}
+
+pub(crate) fn detached(state: &Db, release: Option<[u32; 4]>) -> bool {
+    release == RELEASE
+        && matches!(state.len(), 5 | 6)
+        && inventory(state)
+        && detached_graph(state).is_some()
 }
 
 pub(super) fn supported(o: &Obj, state: &Db) -> bool {

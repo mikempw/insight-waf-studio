@@ -1,6 +1,6 @@
 # RC.91 offline review progress
 
-The six `-bindings` prerelease files use the same 8,880 distinct configuration inputs as [the HTTP profile build](RC91-HTTP-PROFILES.md). The comparison covers 96 groups and 17,882 observations, including duplicates and both module profiles. Each SHA-256 input counts once in this table. An input remains under review if either profile still returns REVIEW.
+The six `-readbacks` prerelease files use the same 8,880 distinct configuration inputs as [the HTTP profile build](RC91-HTTP-PROFILES.md). The comparison covers 96 groups and 17,882 observations, including duplicates and both module profiles. Each SHA-256 input counts once in this table. An input remains under review if either profile still returns REVIEW.
 
 | Recorded appliance outcome | At freeze | Still under review | Changed to FAIL | Passed on both profiles after review |
 | --- | ---: | ---: | ---: | ---: |
@@ -9,7 +9,15 @@ The six `-bindings` prerelease files use the same 8,880 distinct configuration i
 | Warning | 26 | 26 | 0 | 0 |
 | Total | 4,990 | 2,033 | 2,474 | 483 |
 
-## Routing, listener and persistence checks
+## Profile comparisons and readbacks
+
+Choose **Rehearse rollback offline** for a held proposal on its original modeled profile. When the same declaration has suitable evidence elsewhere, expand **Same change on other VE profiles**. For 432 distinct proposals, 620 held profile checks have 630 comparisons. Of those comparisons, 244 use the other original profile and 386 use earlier inventories. Each comparison requires an exact validation-only acceptance, local restoration and rejection of an incomplete or mistargeted inverse. The editor keeps 126 separate deployment blocks visible and flags six comparisons where the model omits SSLO provisioning. No comparison changes the original result or supplies a deployable script.
+
+An explicit analytics readback now supports all six orders of the three observed prior fields. The engine keeps other settings intact and holds edits with missing prior values. On a modeled baseline with AFM explicitly provisioned, Studio can remove a detached firewall policy, rule list or linked pair. It blocks deployment because no protected listener has been demonstrated. The original baselines lack that provisioning. The access editor now explains logging, denial paths, logout, iRules and WAF checks for independent access drafts.
+
+Run `node --test test/rc91-profile-comparison.test.mjs test/rc91-access-guidance.test.mjs` and the matching `-browser.py` files with Playwright and Chrome. The Rust regressions are in `offline/tests/rc91_platform_readback.rs` and `offline/tests/rc91_afm_provisioned.rs`. All evidence in this update comes from prior VE observations and local tests. The 2,033 reviews, 73 recovery cases and both device quarantines remain open.
+
+## Earlier routing, listener and persistence checks
 
 Nine more declarations now restore the exact modeled baseline on both original profiles. The 18 scripts contain 78 deletion steps in total. Every single omission and wrong-target check failed as required. All 18 retain a separate traffic block. Both VEs previously accepted these inputs in validation-only checks.
 
@@ -89,7 +97,7 @@ The two original VEs accepted these 126 declarations in validation-only trials o
 
 Native Rust and WebAssembly agreed on all 17,760 distinct input and profile combinations, including the risk decision and rollback gate. Across 5,672 passing checks, all full scripts restored modeled state. All 29,384 omissions and 5,670 wrong-target controls failed. The independent risk assessment blocked 778 passes, sent 4,627 to review and classified 267 as ready for review. No pass authorizes deployment.
 
-Both engines block 4,141 recorded refusals. Of 4,713 accepted inputs, 2,706 now pass on both modeled profiles. The editor explains 1,980 of the 2,007 remaining accepted reviews. The other 27 remain separate prediction checks. All 26 original warnings stay under review.
+Both engines block 4,141 recorded refusals. Of 4,713 accepted inputs, 2,706 now pass on both modeled profiles. The editor matches archive entries for 1,980 of the 2,007 remaining accepted reviews. The 27 independent APM prediction checks get model-based guidance without inserting their outcomes into the lookup. All 26 original warnings stay under review.
 
 Of the [73 committed recovery reviews](RC91-RECOVERY-REVIEWS.md), 31 now have verified modeled inverses and unresolved service risks. All 73 still lack proof of committed recovery. Neither device quarantine changed.
 

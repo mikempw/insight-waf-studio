@@ -68,6 +68,71 @@ test('literal sources preserve the pre-test misses and both paired validation re
  }
 });
 
+test('detached literal cleanup on a synthetic AFM inventory never transfers the two original VE receipts',async()=>{
+ const receipt=await readObservation('aclmerge');
+ const cases=aclmergeCases();
+ let restored=0;
+ for(const profile of profiles){
+  const synthetic='afm,'+profile,base=modeledBaseline(synthetic);
+  const inspect=(change,undo)=>verify({base,change,target:undo?target+'\n'+undo:target,strict:true,mode:undo?9:1,network:''});
+  for(const {index,module,text} of cases.slice(3,6)){
+   assert.equal(module,['aclmerge/literal-rule','aclmerge/literal-policy','aclmerge/literal-linked'][index-3]);
+   for(const rows of receipt.reports)assert.deepEqual(rows[index],[0,'ACCEPTED']);
+   const generated=await inspect(text);
+   const report=await recordedMerge(base,text,synthetic,target,generated);
+   assert.equal(report.match,false);
+   assert.equal(report.eligible,false);
+   const steps=text.trimEnd().split('\n').reverse().map(line=>'delete '+line.split(' {')[0]);
+   assert.deepEqual(generated.generated_rollback.script.trimEnd().split('\n'),steps);
+   const supplied=await inspect(text,steps.join('\n'));
+   assert.equal(supplied.manual_rollback.matches_baseline,true);
+   for(const tx of [generated,supplied]){
+    assert.equal(tx.status,'PASS',module);
+    assert.equal(tx.native_verified,false);
+    assert.equal(tx.rollback_gate.verified,true);
+    assert.equal(tx.change_report.decision,'BLOCK');
+    assert.ok(tx.change_report.factors.some(f=>f.code==='AFM_DETACHED'&&f.points===80));
+    assert.equal(tx.dependency_map.virtual_count,0);
+   }
+   const original=await verify({base:modeledBaseline(profile),change:text,mode:9,target:target+'\n'+steps.join('\n'),strict:true,network:''});
+   assert.equal(original.status,'REVIEW');
+   assert.equal(original.rollback_gate.verified,false);
+   assert.ok(original.findings.some(f=>f.code==='OPAQUE'));
+   for(const [i,line] of steps.entries()){
+    const short=steps.with(i,line.replace('/Common/','')).join('\n');
+    const invalid=await inspect(text,short);
+    assert.equal(invalid.status,'FAIL');
+    assert.equal(invalid.rollback_gate.verified,false);
+    if(steps.length===2){
+     const partial=await inspect(text,line);
+     assert.equal(partial.status,'FAIL');
+     assert.equal(partial.rollback_gate.verified,false);
+    }
+   }
+   if(steps.length===2){
+    const early=await inspect(text,steps.toReversed().join('\n'));
+    assert.ok(early.findings.some(f=>f.code==='AFM_DELETE_ORDER'));
+    assert.equal(early.rollback_gate.verified,false);
+   }
+   restored++;
+  }
+  const linked=cases[5].text;
+  for(const change of [cases[6].text,
+   linked.replace('qa_filter','qa_allow'),
+   linked.replace('qa_guard','qa_rules'),
+   linked.replace('action accept','action reject'),
+   linked.replace('192.0.2.17','192.0.2.17/24'),
+   linked.replace('source {','log yes source {')
+  ]){
+   assert.notEqual(change,linked);
+   const tx=await inspect(change);
+   assert.notEqual(tx.status,'PASS');
+   assert.equal(tx.rollback_gate.verified,false);
+  }
+ }
+ assert.equal(restored,6);
+});
+
 test('literal-source predictions exclude unmeasured sources, actions, profiles and duplicate names',async()=>{
  const {text}=aclmergeCases().find(r=>r.module==='aclmerge/literal-staged');
  for(const profile of profiles)for(const change of [
