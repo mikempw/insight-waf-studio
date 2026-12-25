@@ -85,13 +85,17 @@ export async function auditPorts(native=false){
     const key=module.split('/')[1].split('-').slice(1).join('-');
     const missing=key==='missing-list';
     const list=['list','source-list','list-range','list-block','ref-block','blocks','linked-list','late-list','broken-reference'].includes(key);
-    assert.equal(tx.status,missing||list?'FAIL':'REVIEW',module);
+    const port=['zero','overflow','beyond','from-zero','negative'].includes(key);
+    const wildcard=key==='wildcard';
+    const refused=missing||list||port||wildcard;
+    assert.equal(tx.status,refused?'FAIL':'REVIEW',module);
     assert.equal(tx.rollback_gate.verified,false,module);
-    if(missing||list){
+    if(refused){
      assert.equal(status,missing?'MCPD_REJECTED':'SYNTAX_REJECTED',module);
-     const code=missing?'AFM_PORT_LIST_REFERENCE':'AFM_PORT_LIST_FORMAT';
+     const code=missing?'AFM_PORT_LIST_REFERENCE':list?'AFM_PORT_LIST_FORMAT':
+      wildcard?'AFM_PORT_WILDCARD':'AFM_PORT_NUMBER';
      assert.ok(tx.findings.some(f=>f.code===code&&f.level==='FAIL'),module);
-    }
+    }else assert.equal(status,'ACCEPTED',module);
     assert.equal(ref.record.native,status,module);
     const undo=await structuralCandidate({base,change:text,modules,tx});
     if(status!=='ACCEPTED'){

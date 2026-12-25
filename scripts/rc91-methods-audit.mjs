@@ -39,12 +39,10 @@ async function trace(inspect,base,text,part,id,stats,rejected=false){
   const tx=await inspect(base,text,undefined,JSON.stringify({...req,...probe}));
   const a=tx.flow.after;
   if(rejected){
-   assert.ok(tx.status!=='PASS'&&!tx.rollback_gate.verified,label);
-   if(a){
-    assert.equal(a.outcome,'UNRESOLVED_POLICY',label);
-    assert.equal(a.pool,null,label);
-    if(a.waf)assert.equal(a.waf.status,'UNRESOLVED',label);
-   }else assert.equal(tx.flow.status,'NOT_RUN',label);
+   assert.equal(tx.status,'FAIL',label);
+   assert.equal(tx.rollback_gate.verified,false,label);
+   assert.equal(tx.flow.status,'NOT_RUN',label);
+   assert.equal(a,null,label);
    stats.held++;
    continue;
   }
@@ -148,6 +146,7 @@ export async function auditMethods(native=false){
     assert.equal(ref.record.native,status,module);
     const undo=await structuralCandidate({base,change:text,modules,tx});
     if(status!=='ACCEPTED'){
+     assert.equal(tx.status,'FAIL',module);
      assert.equal(undo,null,module);
      await trace(inspect,base,text,part,module.split('/')[1],result,true);
      continue;

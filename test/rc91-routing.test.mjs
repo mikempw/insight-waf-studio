@@ -158,6 +158,7 @@ test('synthetic renamed objects retain the expected forecast without inheriting 
    const accepted=reports[p][index][1]==='ACCEPTED';
    const expected=accepted?(model.strict==='PASS'?'MODELED_PASS':'ACCEPTANCE_POSSIBLE'):'REJECTION_RISK';
    assert.equal(model.result.prediction,expected,module);
+   if(!accepted)assert.equal(model.strict,'FAIL',module);
    if([16,19,36,39,56,59].includes(index)){
     const missingPool=index%20===16;
     assert.deepEqual(reports[p][index],[1,'MCPD_REJECTED',missingPool?'010716e5':'010716f2']);
@@ -167,7 +168,19 @@ test('synthetic renamed objects retain the expected forecast without inheriting 
    const key=model.strict+'_'+expected;
    counts[key]=(counts[key]??0)+1;
   }
-  assert.deepEqual(counts,{PASS_MODELED_PASS:52,REVIEW_ACCEPTANCE_POSSIBLE:20,REVIEW_REJECTION_RISK:38,FAIL_REJECTION_RISK:13});
+  assert.deepEqual(counts,{PASS_MODELED_PASS:52,REVIEW_ACCEPTANCE_POSSIBLE:20,FAIL_REJECTION_RISK:51});
+ }
+});
+
+test('a missing custom strategy in the modeled Common partition blocks a renamed service',async()=>{
+ for(const profile of profiles){
+  const original=rename(builder.routingDraft('path-standard',profile).text);
+  const change=original.replace('/Common/first-match','/Common/custom');
+  assert.notEqual(change,original);
+  const model=await synthetic(profile,change);
+  assert.equal(model.strict,'FAIL');
+  assert.equal(model.result.prediction,'REJECTION_RISK');
+  assert.ok(model.findings.includes('POLICY_STRATEGY_REFERENCE'));
  }
 });
 
@@ -178,7 +191,7 @@ test('synthetic policy combinations outside the advisory grammar stay unknown',a
   ['path-best','/Common/http { }','/Common/http { context all }'],
   ['path-draft','/shop','/store'],['path-standard','starts-with','unrecognized'],
   ['path-standard','forward select','forward request reset'],
-  ['path-standard','/Common/first-match','/Common/custom']
+  ['path-standard','/Common/first-match','/Tenant/custom']
  ]){
   const original=rename(builder.routingDraft(id,profile).text);
   const change=original.replace(from,to);

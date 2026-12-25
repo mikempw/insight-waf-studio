@@ -123,7 +123,16 @@ fn advice_is_limited_to_the_named_method_and_listener_stack() {
         }
         let text = service(tls, "method insert cookie-name Cat_42 method passive");
         let result = check(&text, "REJECTION_RISK");
-        assert_eq!(result["code"], "COOKIE_METHOD_REPEAT");
+        assert_eq!(result["code"], "STRICT_FAILURE");
+        for profile in ["asm", "apm"] {
+            let checked = predict(&LAB.replace("asm", profile), &text).unwrap();
+            assert_eq!(checked["strict"], "FAIL");
+            assert!(checked["findings"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|f| f == "COOKIE_METHOD_REPEAT"));
+        }
         assert!(!result.to_string().contains("Cat_42"));
     }
 }

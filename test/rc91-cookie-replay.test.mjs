@@ -8,7 +8,7 @@ import {pairedCookie,tmshForecast,labBase} from '../public/rc91-tmsh.mjs';
 import {editInspector} from '../scripts/rc91-edit-replay.mjs';
 
 test('the exact cookie transcripts require matching paired observations, command order and labels',async()=>{
- const raw=readFileSync('test/rc91-ve-fpcookie.json','utf8');
+ const raw=readFileSync('test/rc91-ve-fpcookie.json','utf8').replaceAll('\r\n','\n');
  const {source}=cookieIndex(raw);
  assert.equal(readFileSync('public/rc91-cookie-data.mjs','utf8').replaceAll('\r\n','\n'),source);
  assert.throws(()=>cookieIndex(raw.replace('MCPD_REJECTED','ACCEPTED')));

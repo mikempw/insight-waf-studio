@@ -1,4 +1,4 @@
-import {start,readReceipt} from '../scripts/rc91-review-baseline.mjs';
+import {start,readReceipt,refusalCodes} from '../scripts/rc91-review-baseline.mjs';
 import {checkStrict} from '../scripts/rc91-matrix-index.mjs';
 import {prepareFull,selectCases} from './ve-corpus.mjs';
 import {limits} from './rc91-limit-history.mjs';
@@ -77,11 +77,11 @@ async function pairedInputs(){
 }
 
 test('every VE record retains its outcome, rollback requirement, findings and separate risk decision',async()=>{
- assert.equal(hash(worker),'dcbbc82abffc4b4f86fc2fe0b618ebdd06442435754263bf143f65fe86bff1b1');
+ assert.equal(hash(worker),'d430b3314d9af315bb9eadcab70c37ee00d08a6c679153afab3818cd846a9351');
  const db=new DatabaseSync(':memory:'),inputs=new Map(),counts={};
  try{await refresh(db,undefined,(id,text)=>inputs.set(id,text))}finally{db.close()}
  let blocked=0,review=0,risk=0;
- const paired=await pairedInputs(),seen=new Set(),deltas=[];
+ const paired=await pairedInputs(),seen=new Set(),deltas=[],extra=[];
  for(const row of index.rows){
   const q=query(row),id=row.slice(0,4).join('/');
   const tx=q.baselineSha256?await replay(inputs.get(id),replayBase(id)):null;
@@ -112,6 +112,17 @@ test('every VE record retains its outcome, rollback requirement, findings and se
    assert.deepEqual([tx.status,r.strict,r.findings,r.blocked,r.risk,r.reason],
     ['FAIL','FAIL',current,true,'BLOCK','RECORDED_REJECTION']);
    seen.add(n);
+  }else if(r.strict!==strict && paired.has(q.proposalSha256) &&
+     refusalCodes[paired.get(q.proposalSha256).part]?.[paired.get(q.proposalSha256).i]){
+   const {part,i,observations}=paired.get(q.proposalSha256);
+   const profile=start.profiles.indexOf(q.modules);
+   checkStrict(part,i,strict,observations[profile],tx);
+   assert.equal(refusalCodes[part][i][0],q.proposalSha256);
+   assert.deepEqual([strict,r.strict,r.blocked,r.rollbackVerified,tx.rollback_gate.verified],['REVIEW','FAIL',true,false,false]);
+   assert.deepEqual(observations[profile],[1,native,...codes]);
+   assert.deepEqual(r.findings,[...new Set(tx.findings.map(f=>f.code))]);
+   assert.equal(r.reason,template?'TEMPLATE_ONLY':'RECORDED_REJECTION');
+   extra.push(n);
   }else if(r.strict!==strict){
    const profile=start.profiles.indexOf(q.modules);
    assert.notEqual(profile,-1);
@@ -163,6 +174,8 @@ test('every VE record retains its outcome, rollback requirement, findings and se
  }
  // Ordered archive rows before and after the stricter rule, including
  // duplicate findings, their levels and sources and the returned VE IDs.
+ assert.equal(extra.length,28);
+ assert.equal(new Set(extra).size,28);
  assert.equal(deltas.length,95);
  assert.equal(hash(JSON.stringify(deltas)),'98a10dda4364b0c11cce071f99af61a3cb91d54caa7687ee57a7d7555f8ec3d4');
  assert.deepEqual(seen,new Set([...changed.keys(),...limits.map(x=>x.row)]));

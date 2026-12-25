@@ -5,7 +5,7 @@ import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 import {runInNewContext} from 'node:vm';
 import {report} from '../scripts/rc88-full-report.mjs';
-import {start,readReceipt} from '../scripts/rc91-review-baseline.mjs';
+import {start,readReceipt,refusalCodes} from '../scripts/rc91-review-baseline.mjs';
 import {selectCases} from './ve-corpus.mjs';
 import {workerBytes} from './rc88-cross-trial.mjs';
 import {fullLookup} from '../public/rc88-full-lookup.mjs';
@@ -63,6 +63,8 @@ test('replay every live declaration in the browser and verify the matching appli
  const parts=stored.receipts.map(({part})=>selectCases('rc88-full-asm-'+part));
  const dependencyChecks=new Map(Object.keys(stored.profiles).map(modules=>[modules,[]]));
  const closures=new Map(start.profiles.map(modules=>[modules,[]]));
+ // Pin each further refusal separately to preserve the first replay digest.
+ const further=new Map(start.profiles.map(modules=>[modules,[]]));
  const paired=stored.receipts.map(({part})=>readReceipt(part));
  let checks=0,blockedRejections=0,transportChecks=0;
  for(const {index,modules,sha256,template,strict,native,codes,earlierCodes} of live.rows){
@@ -130,7 +132,21 @@ test('replay every live declaration in the browser and verify the matching appli
    const frozen=start.results.find(row=>row.part===part);
    assert.equal(frozen.inputs,paired[part].inputs);
    assert.ok(frozen.rows.every(row=>row.strict[ordinal]==='R'&&row.forecast[ordinal]==='R'));
-   if([1103,1107].includes(index)){
+   const refusal=refusalCodes[part]?.[ordinal];
+   if(refusal){
+    const [proposal,,findings]=refusal;
+    assert.equal(sha256,proposal);
+    assert.deepEqual([...new Set(scoped.map(f=>f.code))],findings);
+    assert.equal(template,index===1058);
+    if(template){
+     // Only pool selection is checked. The ephemeral LDAP credential never
+     // forms part of the evidence or establishes a working login.
+     assert.deepEqual(findings,['LDAP_POOL_SELECTION']);
+     assert.equal(ref.exact,false);
+     assert.ok(change.includes('@EPHEMERAL@'));
+    }
+    for(const rows of paired[part].reports)assert.deepEqual(rows[ordinal],[1,native,...codes]);
+   }else if([1103,1107].includes(index)){
     assert.deepEqual([native,codes,scoped.map(f=>f.code)],['SYNTAX_REJECTED',[],['AFM_LIST_FORMAT']]);
    }else assert.equal(native,'MCPD_REJECTED');
    assert.equal(digest(change),sha256);
@@ -140,7 +156,7 @@ test('replay every live declaration in the browser and verify the matching appli
    assert.ok(scoped.every(f=>f.source==='candidate'));
    assert.deepEqual([ctx.result.forward_status,ctx.result.change_report.decision,ctx.result.rollback_gate.verified],
     ['FAIL','BLOCK',false]);
-   closures.get(modules).push([index,sha256,scoped.map(f=>f.code),native,codes]);
+   (refusal?further:closures).get(modules).push([index,sha256,scoped.map(f=>f.code),native,codes]);
   }
   const expected=limit||corrected||dependency||resolved||[524,566].includes(index)?'FAIL':strict;
   assert.equal(ctx.result.status,expected);
@@ -154,7 +170,11 @@ test('replay every live declaration in the browser and verify the matching appli
   assert.equal(result.comparison.strict,expected);
   assert.equal(result.comparison.deploymentEnabled,false);
   if(template||native!=='ACCEPTED'||strict!=='PASS')assert.equal(result.blocked,true);
-  if(native.endsWith('_REJECTED'))blockedRejections++;
+  if(native.endsWith('_REJECTED')){
+   assert.equal(ctx.result.status,'FAIL',String(index));
+   assert.equal(ctx.result.rollback_gate.verified,false);
+   blockedRejections++;
+  }
   if(earlierCodes.length)assert.match(result.message,/01020056.*01020036/);
   checks++;
  }
@@ -164,6 +184,10 @@ test('replay every live declaration in the browser and verify the matching appli
  for(const rows of closures.values()){
   assert.equal(rows.length,135);
   assert.equal(digest(JSON.stringify(rows)),'45bd0dea78b63c7ca6f20e0f324851e363e3239d70a819fecf50642295997145');
+ }
+ for(const rows of further.values()){
+  assert.equal(rows.length,24);
+  assert.equal(digest(JSON.stringify(rows)),'09e06257b73abbc0284bce0268e3bd6b7da110f5215fcf6d5536f5a3e601fce1');
  }
  for(const rows of dependencyChecks.values()){
   assert.equal(rows.length,11);

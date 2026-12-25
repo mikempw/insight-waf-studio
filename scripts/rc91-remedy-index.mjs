@@ -27,7 +27,7 @@ export async function remedyIndex(native=false){
  assert.equal(saved.worker,'eac493868a6c72e0fbee33b9939137ddbd625a70b86bc54364f124bd41746ebf');
  assert.equal(current.strict,matrix.activeStrictWorker);
  assert.deepEqual(current.profiles,saved.profiles);
- assert.deepEqual(compareForecasts(saved.results[0],current.results[0],record),[0,1].flatMap(side=>[...Array.from({length:44},(_,i)=>2*i+1),97].map(i=>[i,side])));
+ assert.deepEqual(compareForecasts(saved.results[0],current.results[0],record),[0,1].flatMap(side=>[...Array.from({length:44},(_,i)=>2*i+1),95,97].map(i=>[i,side])));
  const {counts,unknown,disagreements,strictConflicts}=comparePart(current.results[0],record);
  assert.deepEqual([unknown,disagreements,strictConflicts],[[],[],[]]);
  assert.equal(counts.ACCEPTED,100);

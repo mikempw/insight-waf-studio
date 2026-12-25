@@ -55,6 +55,16 @@ function blocked(tx){
  noBindingDetails(tx);
 }
 
+// The missing pool remains invalid even when the bind value changes.
+// A strict failure must never acquire an advisory or an exact bind result.
+function assertPoolFailure(tx,pred,advisory){
+ assert.equal(tx.status,'FAIL');
+ assert.ok(tx.findings.some(f=>f.code==='LDAP_POOL_SELECTION'&&f.level==='FAIL'));
+ assert.equal(pred.result.prediction,'REJECTION_RISK');
+ assert.equal(pred.result.code,'STRICT_FAILURE');
+ assert.ok(advisory===null);
+}
+
 await prepareFull();
 const fixtures=[];
 for(const part of parts){
@@ -120,13 +130,15 @@ test('paired LDAP receipts separate temporary templates from literal rejected de
   assert.ok(!ref.exact&&!ref.eligible&&!ref.rollback);
   const tx=await run(base,change);
   blocked(tx);
-  assert.equal(tx.status,'REVIEW');
+  assert.equal(tx.status,direct?'REVIEW':'FAIL');
   assert.equal(tx.generated_rollback.status,'NOT_RUN');
   const candidate=await prediction({base,change,target:version});
   const advisory=bindForward(tx,candidate);
-  held(advisory);
-  assert.equal(advisory.prediction,direct?'ACCEPTANCE_POSSIBLE':'REJECTION_RISK');
-  assert.equal(advisory.code,direct?'LDAP_TEMPLATE':'LDAP_POOL_SELECTION');
+  if(direct){
+   held(advisory);
+   assert.equal(advisory.prediction,'ACCEPTANCE_POSSIBLE');
+   assert.equal(advisory.code,'LDAP_TEMPLATE');
+  }else assertPoolFailure(tx,candidate,advisory);
   const review=await recordedMerge(base,change,modules,version,tx);
   assert.ok(review.blocked&&!review.eligible&&!review.match&&!review.record);
   assert.match(review.message,/temporary credentials/);
@@ -163,9 +175,14 @@ test('deleting a placeholder object restores only modeled structure and cannot p
    const undo='delete '+object+(wrong?'_absent':'');
    const replay=await run(base,change,undo);
    blocked(replay);
-   assert.equal(replay.status,wrong?'FAIL':'REVIEW');
-   assert.equal(replay.manual_rollback.matches_baseline,!wrong);
-   assert.ok(replay.findings.some(f=>f.code===(wrong?'ROLLBACK_INCOMPLETE':'UNDO_STRUCTURE_ONLY')));
+   assert.equal(replay.status,wrong||part===5?'FAIL':'REVIEW');
+   if(part===5){
+    assert.ok(replay.findings.some(f=>f.code==='LDAP_POOL_SELECTION'));
+    assert.deepEqual(replay.manual_rollback,{status:'NOT_RUN'});
+   }else{
+    assert.equal(replay.manual_rollback.matches_baseline,!wrong);
+    assert.ok(replay.findings.some(f=>f.code===(wrong?'ROLLBACK_INCOMPLETE':'UNDO_STRUCTURE_ONLY')));
+   }
    assert.ok(!await boundMergeRecovery(replay,base,change));
   }
  }
@@ -189,7 +206,8 @@ test('changed placeholder, object, baseline and stale worker output cannot inher
    assert.ok(bindForward(tx,candidate)===null);
    const pred=await prediction({base:newBase,change:newChange,target:version});
    const advisory=bindForward(tx,pred);
-   held(advisory);
+   if(part===5)assertPoolFailure(tx,pred,advisory);
+   else held(advisory);
    if(part===0&&newChange.includes('[REDACTED]'))assert.equal(advisory.prediction,'UNKNOWN');
    const review=await recordedMerge(newBase,newChange,modules,version,tx);
    assert.equal(review.comparison.reason,'NO_MATCH');

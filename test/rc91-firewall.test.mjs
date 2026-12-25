@@ -200,6 +200,8 @@ test('synthetic object renames retain each expected class without inheriting app
  for(const [p,profile] of profiles.entries())for(const {module,text,outcomes} of all){
   const model=await synthetic(profile,rename(text));
   const accepted=outcomes[p][1]==='ACCEPTED';
+  assert.equal(model.strict,accepted?'REVIEW':'FAIL',module);
+  if(!accepted)assert.equal(model.result.code,'STRICT_FAILURE',module);
   assert.equal(model.result.prediction,accepted?'ACCEPTANCE_POSSIBLE':'REJECTION_RISK',module);
   assert.ok(model.result.action.trim());
  }

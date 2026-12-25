@@ -185,15 +185,28 @@ fn client_subnets_are_distinct_from_listener_source_prefixes() {
         ("0.0.0.0/0", "EDGE_SERVICE"),
     ] {
         let result = check("asm", &SERVICE.replace("192.0.2.18", source));
-        assert_eq!(result["result"]["code"], code, "{result}");
-        assert_eq!(result["strict"], "REVIEW");
+        if code == "EDGE_SERVICE" {
+            assert_eq!(result["result"]["code"], code, "{result}");
+            assert_eq!(result["strict"], "REVIEW");
+            assert_eq!(result["result"]["prediction"], "ACCEPTANCE_POSSIBLE");
+        } else {
+            assert_eq!(result["strict"], "FAIL");
+            assert_eq!(result["result"]["code"], "STRICT_FAILURE");
+            assert_eq!(result["result"]["prediction"], "REJECTION_RISK");
+            assert!(
+                result["findings"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .any(|entry| entry == code),
+                "{result}"
+            );
+        }
         if source == "0.0.0.0/0" {
             assert!(result["result"]["action"]
                 .as_str()
                 .unwrap()
                 .contains("every IPv4"));
-        } else if code != "EDGE_SERVICE" {
-            assert_eq!(result["result"]["prediction"], "REJECTION_RISK");
         }
     }
 }
@@ -230,7 +243,13 @@ fn order_dependent_merge_outcomes_never_attest_an_effective_firewall_binding() {
             for expected in [web_first, dns_first] {
                 let r = check("apm", &declarations.join("\n"));
                 assert_eq!(r["result"]["prediction"], expected, "{r}");
-                assert_eq!(r["strict"], "REVIEW");
+                if expected == "REJECTION_RISK" {
+                    assert_eq!(r["strict"], "FAIL");
+                    assert_eq!(r["result"]["code"], "STRICT_FAILURE");
+                } else {
+                    assert_eq!(r["strict"], "REVIEW");
+                    assert_eq!(r["result"]["code"], "EDGE_SERVICE");
+                }
                 assert!(r["findings"]
                     .as_array()
                     .unwrap()

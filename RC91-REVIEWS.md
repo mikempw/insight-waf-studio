@@ -1,15 +1,23 @@
 # RC.91 offline review progress
 
-The six `-frozen` prerelease files use the same 8,880 distinct configuration inputs as [the HTTP profile build](RC91-HTTP-PROFILES.md). The comparison covers 96 groups and 17,882 observations, including duplicates and both module profiles. Each SHA-256 input counts once in this table. An input remains under review if either profile still returns REVIEW.
+The six `-refusals` prerelease files use the same 8,880 distinct configuration inputs as [the HTTP profile build](RC91-HTTP-PROFILES.md). The comparison covers 96 groups and 17,882 observations, including duplicates and both module profiles. Each SHA-256 input counts once in this table. An input remains under review if either profile still returns REVIEW.
 
 | Recorded appliance outcome | At freeze | Still under review | Changed to FAIL |
 | --- | ---: | ---: | ---: |
 | Accepted | 2,490 | 2,490 | 0 |
-| Rejected | 2,474 | 489 | 1,985 |
+| Rejected | 2,474 | 0 | 2,474 |
 | Warning | 26 | 26 | 0 |
-| Total | 4,990 | 3,005 | 1,985 |
+| Total | 4,990 | 2,516 | 2,474 |
 
-## Latest replay
+## All recorded refusals are blocked
+
+The final 489 rejected inputs from [the earlier run](https://github.com/mikempw/insight-waf-studio/pull/88) now produce strict FAIL on both modeled profiles. These include 296 MCPD rejections, 179 syntax refusals and 14 input errors. Changes cover gateway reachability, IPv6 prefixes, APM and AFM dependencies, policy conditions, service settings, persistence and DNS. In the credential template, the missing LDAP pool selection is checked independently of the credential. Neither bind success nor an exact match to the substituted input is inferred.
+
+The fixed catalog now contains 4,141 distinct blocked inputs, 4,713 accepted inputs and 26 warnings. Of the accepted inputs, 2,223 have a strict modeled pass on both profiles and 2,490 still require review on at least one. This includes opaque object bodies, provisioning dependencies and unverified inverses. Both profiles must agree before an input leaves review. All 26 warning inputs remain held. No accepted input was promoted or rejected.
+
+The two lab inventories model LTM with ASM or APM. A partial export may omit dependencies, so the new rejections are limited to the modeled baseline. No new VE probes, production writes or traffic tests were performed.
+
+## Previous replay
 
 The [previous release](https://github.com/mikempw/insight-waf-studio/pull/87) left 4,155 inputs under review. This update closes 1,150 of them on both original VE profiles. All 1,044 MCPD rejections and 106 syntax refusals now block the merge. The syntax refusals were address-list and port-list formats on two non-AFM profiles. They do not establish behavior on an AFM-provisioned target.
 
@@ -27,7 +35,7 @@ Of 8,880 distinct inputs, 5,875 have a definitive local verdict on both profiles
 
 Use Node.js 24 and run `node scripts/rc91-review-progress.mjs`. Add `--native` with the matching release build of `studio-validation` in `$CARGO_TARGET_DIR/release` or `offline/validation/target/release`. Run `node --test test/rc91-review-progress.test.mjs` for the pinned results and evidence integrity checks.
 
-The [starting ledger](test/rc91-review-start.json) pins the prior worker values and receipt hashes. The comparison verifies both recorded outcomes, retains all forecasts, and allows only REVIEW to FAIL transitions on paired MCPD or syntax refusals. Repeated inputs and both profiles account for 3,986 changed observations.
+The [starting ledger](test/rc91-review-start.json) pins the prior worker values and receipt hashes. The comparison verifies both recorded outcomes, retains all forecasts, and allows only REVIEW to FAIL transitions on paired MCPD, syntax or input refusals. Repeated inputs and both profiles account for 4,966 changed observations.
 
 ## Release limits
 

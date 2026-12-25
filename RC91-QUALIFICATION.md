@@ -2,6 +2,10 @@
 
 ## Current paired validation
 
+Use the six `-refusals` files. [All 4,141 distinct refused inputs](RC91-REVIEWS.md) now fail strict verification across both modeled lab profiles. The catalog remains fixed at 8,880 inputs. The remaining 2,516 reviews include 2,490 accepted configurations and 26 warnings. Recorded results do not establish a live rollback. Both device holds and all 73 recovery reviews remain.
+
+## Earlier frozen catalog replay
+
 Use the six `-frozen` files. The [frozen catalog](RC91-REVIEWS.md) remains at 8,880 distinct inputs. Another 1,150 refusals now fail strict verification. Of 3,005 remaining reviews, 2,490 were accepted, 489 refused and 26 returned warnings. This is an offline replay. The 73 committed recovery reviews and both quarantines remain open.
 
 ## Earlier dependency checks

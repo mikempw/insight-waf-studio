@@ -46,7 +46,22 @@ fn renamed_services_require_complete_links_and_retain_review() {
             ] {
                 let report = predict(&base, &change).unwrap();
                 assert_eq!(report["result"]["prediction"], class, "{change}");
-                assert_eq!(report["strict"], "REVIEW");
+                if class == "REJECTION_RISK" {
+                    assert_eq!(report["strict"], "FAIL");
+                    assert_eq!(report["result"]["code"], "STRICT_FAILURE");
+                    let code = if change.contains("192.0.2.9/31") {
+                        "AFM_NETWORK"
+                    } else if change.contains("absent_acl") {
+                        "AFM_POLICY_REFERENCE"
+                    } else {
+                        "AFM_DECISION"
+                    };
+                    let findings = report["findings"].as_array().unwrap();
+                    assert!(findings.iter().any(|f| f == code));
+                    assert!(findings.iter().any(|f| f == "ROLLBACK_REQUIRED"));
+                } else {
+                    assert_eq!(report["strict"], "REVIEW");
+                }
                 for key in ["nativeVerified", "eligible", "deploymentEnabled"] {
                     assert_eq!(report[key], false);
                 }

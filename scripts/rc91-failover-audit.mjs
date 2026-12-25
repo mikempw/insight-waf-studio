@@ -40,9 +40,15 @@ async function trace(inspect,base,text,part,id,stats,observation){
    if(tx.status==='FAIL'){
     const ids={DNS_SITE_MONITOR:'01070022',DNS_SITE_DATACENTER:'01070189',UNRESOLVED:'01020036',
      DNS_SITE_SERVER:'01070226',DNS_SITE_VIRTUAL:'01070226',WIDEIP_POOL_REFERENCE:'01070233'};
-    assert.deepEqual(observation,[1,'MCPD_REJECTED',observation[2]],label);
-    assert.ok(tx.findings.some(f=>f.level==='FAIL'&&f.scope?.startsWith('Modeled empty lab inventory only.')&&
-     ids[f.code]===observation[2]),label);
+    const identified=tx.findings.filter(f=>f.level==='FAIL'&&f.scope?.startsWith('Modeled empty lab inventory only.'));
+    if(observation[1]==='MCPD_REJECTED'){
+     assert.equal(observation[0],1,label);
+     assert.ok(observation[2]&&identified.some(f=>ids[f.code]===observation[2]),label);
+    }else{
+     assert.equal(observation[0],1,label);
+     const reasons={SYNTAX_REJECTED:['DNS_SITE_ORDER_FIELD','DNS_SITE_DEVICE'],INPUT_REJECTED:['DNS_SITE_ORDER_RANGE']};
+     assert.ok(identified.some(f=>reasons[observation[1]]?.includes(f.code)),label);
+    }
     assert.equal(tx.rollback_gate.verified,false,label);
     assert.equal(tx.flow.after,null,label);
     assert.deepEqual(tx.flow.request.dns_query,dns_query,label);
@@ -91,7 +97,7 @@ export async function auditFailover(native=false){
    const candidate=JSON.parse(frozen);
    assert.deepEqual(candidate.profiles,profiles);
    const changed=compareForecasts(candidate.results[0],plan,record);
-   assert.deepEqual(changed,[0,1].flatMap(side=>[7,8,9,17,18,19,27,28,29].map(i=>[i,side])));
+   assert.deepEqual(changed,[0,1].flatMap(side=>[5,6,7,8,9,15,16,17,18,19,25,26,27,28,29].map(i=>[i,side])));
    const blind=comparePart(candidate.results[0],record);
    result.blindUnknown=blind.unknown.length;
    result.blindDisagreements=blind.disagreements.length;

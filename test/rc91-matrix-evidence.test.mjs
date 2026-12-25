@@ -1,3 +1,4 @@
+import {refusalCodes} from '../scripts/rc91-review-baseline.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -49,7 +50,12 @@ test('verify every recorded result, changed diagnostics, warning and baseline bi
       assert.deepEqual([ref.strict,ref.warnings],update);
       assert.notDeepEqual([historical.strict,historical.warnings],update);
       assert.equal(ref.strict,'FAIL');
-      if(update[1].includes('AFM_LIST_FORMAT')){
+      const scoped=refusalCodes[part]?.[i];
+      if(scoped){
+       assert.equal(scoped[0],sha256);
+       assert.ok(scoped[2].every(reason=>update[1].includes(reason)));
+       assert.ok(native.endsWith('_REJECTED'));
+      }else if(update[1].includes('AFM_LIST_FORMAT')){
        assert.equal(native,'SYNTAX_REJECTED');
        assert.deepEqual(codes,[]);
       }else assert.equal(native,update[1].some(code=>['MEMBER_CONNECTION_LIMIT','NODE_CONNECTION_LIMIT'].includes(code))?'INPUT_REJECTED':'MCPD_REJECTED');
@@ -87,8 +93,8 @@ test('verify every recorded result, changed diagnostics, warning and baseline bi
  }
  assert.equal(checked,4202);
  assert.equal(unique.size,2101);
- assert.equal(tightened,916);
- assert.equal(archivedUpdates,324);
+ assert.equal(tightened,1032);
+ assert.equal(archivedUpdates,372);
  assert.equal(udpTlsReview,2);
 });
 
