@@ -85,6 +85,7 @@ pub fn attach(
                 || crate::health_alias::scoped(base, release)
                 || crate::standalone_listener::hazard(base, release).is_some()
                 || crate::apm_recovery::deny_graph(base, release)
+                || crate::apm_listener::risk(base, release)
                 || crate::gateway_recovery::risk(base).is_some()
                 || checks::capacity_hold(base).is_some()
                 || crate::cadence::timing(base, release).is_some()

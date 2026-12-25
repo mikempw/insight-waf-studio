@@ -195,6 +195,9 @@ pub(super) fn inspect(r: &mut Value, base: &Db, state: &Db) {
         if let Some((code, reason)) = crate::irule_selection::hazard(state, release) {
             factor(&mut factors, code, 80, reason);
         }
+        if crate::apm_listener::risk(state, release) {
+            factor(&mut factors, "ACCESS_PROFILE_REVIEW", 80, "The access policy has no configured decision path. Configure and test authentication, session handling and traffic before using this listener.");
+        }
         if crate::apm_recovery::deny_graph(state, release) {
             factor(&mut factors, "APM_PAIR", 80, "The only configured access ending is Deny. Confirm the intended policy before use. Authentication, session behavior and service availability are unverified.");
         }

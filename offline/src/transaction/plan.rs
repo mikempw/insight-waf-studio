@@ -656,7 +656,7 @@ pub(super) fn generate(
         return json!({"status":"UNAVAILABLE","reason":LIMIT_MSG});
     };
     script.rule_undo = crate::irule_selection::removals(base, state, release);
-    script.proxy_scope(base, state, release);
+    script.service_scope(base, state, release);
     script.deny_undo = crate::apm_recovery::deny_removals(base, state, release);
     script.access_undo = script.deny_undo.clone();
     if release == Some([17, 5, 1, 6]) {

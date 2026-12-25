@@ -371,3 +371,112 @@ fn renamed_services_keep_typed_diagnostics_and_dependency_order() {
         }
     }
 }
+
+#[test]
+fn access_translation_risks_are_not_erased_by_an_exact_inverse() {
+    let base = "sys global-settings { hostname test.invalid }\nsys provision apm { level nominal }\nsys provision ltm { level nominal }\n";
+    let service = Service {
+        prefix: "Site37",
+        vip: "203.0.113.44",
+        backend: ["192.0.2.52", "192.0.2.67"],
+        translations: ["198.51.100.31", "198.51.100.44"],
+        listener_port: 8443,
+        member_port: 9000,
+    };
+    let [a, b] = service.translations;
+    for (mode, members, code) in [
+        ("pool @egress", format!("{a} {b}"), "SNAT"),
+        (
+            "type none pool @egress",
+            format!("{a} {b}"),
+            "SNAT_MODE_REVIEW",
+        ),
+        (
+            "type automap pool @egress",
+            format!("{b} {a}"),
+            "SNAT_MODE_REVIEW",
+        ),
+        (
+            "type snat pool @egress",
+            format!("{a} {a}"),
+            "SNAT_DUPLICATE_REVIEW",
+        ),
+        (
+            "type snat pool @egress",
+            "2001:db8::2".to_owned(),
+            "SNAT_FAMILY",
+        ),
+        (
+            "type snat pool @egress",
+            format!("{b} 2001:db8::2"),
+            "SNAT_FAMILY",
+        ),
+    ] {
+        let change = service.declaration("access", mode, Some(&members), false);
+        let tx = check(base, &change, None);
+        assert_eq!(tx["status"], "PASS", "{}", tx["findings"]);
+        let script = tx["generated_rollback"]["script"].as_str().unwrap();
+        let steps = script.lines().collect::<Vec<_>>();
+        assert_eq!(steps.len(), 7);
+        assert!(steps[0].starts_with("delete ltm virtual "));
+        let replay = check(base, &change, Some(script));
+        assert_eq!(replay["manual_rollback"]["matches_baseline"], true);
+        for result in [&tx, &replay] {
+            assert_eq!(result["rollback_gate"]["verified"], true);
+            assert_eq!(result["native_verified"], false);
+            assert_eq!(result["change_report"]["decision"], "BLOCK");
+            let factors = result["change_report"]["factors"].as_array().unwrap();
+            let hard = factors
+                .iter()
+                .filter(|f| f["points"].as_u64().unwrap() >= 80)
+                .collect::<Vec<_>>();
+            assert_eq!(hard.len(), 1);
+            assert_eq!(hard[0]["code"], code);
+        }
+        for (n, step) in steps.iter().enumerate() {
+            let mut other = steps.clone();
+            other.remove(n);
+            let remainder = other.join("\n");
+            let mut bad = vec![
+                remainder.clone(),
+                script.replacen(step, &step.replace("/Common/", ""), 1),
+            ];
+            if n > 0 {
+                let early = format!("{step}\n{remainder}");
+                bad.push(format!(
+                    "create cli transaction\n{early}\nsubmit cli transaction"
+                ));
+                bad.push(early);
+            }
+            for batch in bad {
+                let r = check(base, &change, Some(&batch));
+                assert_ne!(r["status"], "PASS", "{batch}");
+                assert_eq!(r["rollback_gate"]["verified"], false);
+            }
+        }
+        for stale in change.lines() {
+            let preexisting = format!("{base}{stale}\n");
+            let tx = check(&preexisting, &change, Some(script));
+            assert_ne!(tx["status"], "PASS", "{stale}");
+            assert_ne!(tx["rollback_gate"]["verified"], true);
+        }
+        for input in [
+            change.replace("type access-policy", "type access-policy unknown enabled"),
+            change.replace("Site37_access { }", "Site37_access { context serverside }"),
+            change.replace("Site37_access", "http"),
+            change.replace("Site37_egress", "Site37_app"),
+            change.replace("log-settings { /Common/default-log-setting }", ""),
+            change
+                .replace("192.0.2.52", a)
+                .replace(&members, "198.51.100.31 198.51.100.31"),
+        ] {
+            assert_ne!(check(base, &input, None)["status"], "PASS", "{input}");
+        }
+        for inv in [base.replace("apm", "asm"), base.replace("nominal", "none")] {
+            assert_ne!(
+                check(&inv, &change, Some(script))["rollback_gate"]["verified"],
+                true
+            );
+        }
+    }
+}

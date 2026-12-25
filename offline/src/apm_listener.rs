@@ -1,6 +1,6 @@
 // RC29 and RC38 established merge behavior for these HTTPS attachments.
 // No access-session, authentication, or traffic outcome is inferred.
-use crate::{apm_recovery, checks, transaction, Db, Field, Obj, Tok};
+use crate::{apm_recovery, checks, transaction, Db, Field, Obj, Set, Tok};
 
 fn pair(items: Option<&[Tok]>, key: &str, value: &str) -> bool {
     matches!(items, Some([a, b]) if a.word == key && b.word == value)
@@ -39,6 +39,294 @@ fn hook(o: &Obj, state: &Db, release: Option<[u32; 4]>) -> bool {
             .get("source")
             .and_then(Field::val)
             .is_some_and(source_network)
+}
+
+// The service graph is removable even though the policy only declares its
+// type. No start item, access decision, session or monitor result is inferred.
+pub(crate) fn risk(state: &Db, release: Option<[u32; 4]>) -> bool {
+    (8..=11).contains(&state.len())
+        && empty_policy_service(state, release).is_some()
+}
+
+fn val<'a>(o: &Obj<'a>, field: &str) -> Option<&'a str> {
+    o.fields.get(field)?.val()
+}
+
+fn list<'s, 'a>(o: &'s Obj<'a>, field: &str) -> Option<&'s [Tok<'a>]> {
+    o.fields.get(field)?.list()
+}
+
+fn ipv4(s: &str) -> bool {
+    crate::dns::recovery::address(s, true)
+        && s.parse::<std::net::Ipv4Addr>()
+            .is_ok_and(|ip| ip.octets()[0] < 224)
+}
+
+pub(crate) fn access_pair(state: &Db, release: Option<[u32; 4]>) -> Option<()> {
+    if !state.contains_key("sys provision apm") || !crate::dns::modeled_lab(state) {
+        return None;
+    }
+    let find = |kind: &str| state.values().find(|o| o.kind == kind);
+    let v = find("ltm virtual")?;
+    let pool = state.get(&format!("ltm pool {}", val(v, "pool")?))?;
+    let access = find("apm profile access")?;
+    let policy = find("apm policy access-policy")?;
+    if !apm_recovery::supported(access, state, release)
+        || !apm_recovery::supported(policy, state, release)
+        || !pair(
+            Some(&policy.fields.get("<body>")?.args),
+            "type",
+            "access-policy",
+        )
+        || policy.line >= access.line
+        || val(v, "ip-protocol")? != "tcp"
+    {
+        return None;
+    }
+    let mut names = Set::new();
+    for o in state.values().filter(|o| o.source == "candidate") {
+        let short = o.name.strip_prefix("/Common/")?.to_ascii_lowercase();
+        let folded = format!("/Common/{short}");
+        if !crate::asm_recovery::declaration(o, release)
+            || !crate::isolated_recovery::partition(&short)
+            || !names.insert(folded.clone())
+            || checks::stock("ltm profile", &folded)
+            || matches!(
+                short.as_str(),
+                "access"
+                    | "http"
+                    | "fastl4"
+                    | "dns"
+                    | "fasthttp"
+                    | "httprouter"
+                    | "websecurity"
+                    | "default-log-setting"
+                    | "cookie"
+                    | "source_addr"
+            )
+            || o.fields.values().any(|f| f.source != "candidate")
+            || o.kind == "ltm node" && o.line >= pool.line
+            || !matches!(o.kind.as_str(), "ltm virtual" | "ltm snatpool") && o.line >= v.line
+        {
+            return None;
+        }
+    }
+    Some(())
+}
+
+fn empty_policy_service(state: &Db, release: Option<[u32; 4]>) -> Option<()> {
+    access_pair(state, release)?;
+    let v = state.values().find(|o| o.kind == "ltm virtual")?;
+    let pool = state.get(&format!("ltm pool {}", val(v, "pool")?))?;
+    let access = state.values().find(|o| o.kind == "apm profile access")?;
+    let [tcp, t, http, h, client, c, rest @ .., attachment, a] = list(v, "profiles")? else {
+        return None;
+    };
+    if tcp.word != "/Common/tcp"
+        || client.word != "/Common/clientssl"
+        || attachment.word != access.name
+        || [t, h, a].iter().any(|o| o.group.as_deref() != Some(&[]))
+        || !pair(c.group.as_deref(), "context", "clientside")
+    {
+        return None;
+    }
+    let (vip, port) = val(v, "destination")?
+        .strip_prefix("/Common/")?
+        .split_once(':')?;
+    if !ipv4(vip) {
+        return None;
+    }
+    let cookie = matches!(list(v,"persist"),Some([n,opts]) if n.word=="/Common/cookie"&&pair(opts.group.as_deref(),"default","yes"));
+    let auto = pair(list(v, "source-address-translation"), "type", "automap");
+    if let [server, options] = rest {
+        if !auto
+            || !cookie
+            || http.word != "/Common/http"
+            || port != "443"
+            || !pair(options.group.as_deref(), "context", "serverside")
+        {
+            return None;
+        }
+        return bridge(v, pool, vip, server.word, state, release);
+    }
+    if !rest.is_empty() {
+        return None;
+    }
+    let endpoints = crate::snat_recovery::endpoints(v, state)?;
+    let ordinary = port == "443"
+        && list(pool, "members")?
+            .chunks_exact(2)
+            .all(|pair| pair[0].word.ends_with(":8080"));
+    let attached = v.fields.contains_key("persist");
+    let primary = 5 + usize::from(attached);
+    if http.word != "/Common/http" {
+        let profile = state.get(&format!("ltm profile http {}", http.word))?;
+        return (state.len() == 10
+            && v.fields.len() == primary
+            && ordinary
+            && auto
+            && (!attached || cookie)
+            && custom_http(profile, state))
+        .then_some(());
+    }
+    if v.fields.contains_key("fallback-persistence") {
+        if !cookie
+            || val(v, "fallback-persistence")? != "/Common/source_addr"
+            || v.fields.len()
+                != 6 + usize::from(v.fields.contains_key("source-address-translation"))
+        {
+            return None;
+        }
+        return translation(v, state, endpoints);
+    }
+    (state.len() == 9
+        && v.fields.len() == primary
+        && ordinary
+        && auto
+        && (!attached || primary_profiles(list(v, "persist")?)))
+    .then_some(())
+}
+
+fn primary_profiles(items: &[Tok]) -> bool {
+    match items {
+        [name, opts] if name.word == "/Common/cookie" => {
+            matches!(opts.group.as_deref(), Some([]))
+                || ["yes", "no"]
+                    .iter()
+                    .any(|s| pair(opts.group.as_deref(), "default", s))
+        }
+        [name, opts] if name.word == "/Common/source_addr" => {
+            pair(opts.group.as_deref(), "default", "yes")
+        }
+        [cookie, c, source, s]
+            if cookie.word == "/Common/cookie" && source.word == "/Common/source_addr" =>
+        {
+            [("yes", "no"), ("no", "yes")].iter().any(|(a, b)| {
+                pair(c.group.as_deref(), "default", a) && pair(s.group.as_deref(), "default", b)
+            })
+        }
+        _ => false,
+    }
+}
+
+fn translation<'a>(v: &Obj<'a>, state: &Db<'a>, mut endpoints: Set<&'a str>) -> Option<()> {
+    if state.len() == 9 {
+        return (!v.fields.contains_key("source-address-translation")
+            || matches!(list(v,"source-address-translation"),Some([k,t]) if k.word=="type"&&matches!(t.word,"automap"|"none"))).then_some(());
+    }
+    let [key, mode, p, name] = list(v, "source-address-translation")? else {
+        return None;
+    };
+    if state.len() != 10 || [key.word, mode.word, p.word] != ["type", "snat", "pool"] {
+        return None;
+    }
+    let pool = state.get(&format!("ltm snatpool {}", name.word))?;
+    let addresses = list(pool, "members")?;
+    (pool.fields.len() == 1
+        && matches!(addresses.len(), 1 | 2)
+        && (pool.line < v.line || addresses.len() == 2)
+        && addresses
+            .iter()
+            .all(|a| a.group.is_none() && ipv4(a.word) && endpoints.insert(a.word)))
+    .then_some(())
+}
+
+fn custom_http(p: &Obj, state: &Db) -> bool {
+    if !crate::http_options::identity(state, p) || val(p, "defaults-from") != Some("/Common/http") {
+        return false;
+    }
+    let exact = |attrs: &[(&str, &str)]| {
+        p.fields.len() == attrs.len() + 1 && attrs.iter().all(|(k, v)| val(p, k) == Some(*v))
+    };
+    exact(&[])
+        || exact(&[("insert-xforwarded-for", "enabled")])
+        || exact(&[("accept-xff", "enabled")])
+        || exact(&[
+            ("insert-xforwarded-for", "enabled"),
+            ("accept-xff", "enabled"),
+        ])
+        || exact(&[("response-chunking", "unchunk")])
+        || exact(&[
+            ("insert-xforwarded-for", "enabled"),
+            ("accept-xff", "disabled"),
+            ("oneconnect-transformations", "enabled"),
+            ("proxy-type", "reverse"),
+            ("redirect-rewrite", "matching"),
+            ("request-chunking", "rechunk"),
+            ("response-chunking", "rechunk"),
+        ])
+}
+
+fn bridge(
+    v: &Obj,
+    pool: &Obj,
+    vip: &str,
+    server: &str,
+    state: &Db,
+    release: Option<[u32; 4]>,
+) -> Option<()> {
+    let stock = server == "/Common/serverssl";
+    let members = list(pool, "members")?;
+    if val(pool, "monitor")? != "/Common/https" || members.len() != if stock { 2 } else { 4 } {
+        return None;
+    }
+    let mut ips = Set::from([vip]);
+    for member in members.chunks_exact(2) {
+        let node = state.get(&format!(
+            "ltm node {}",
+            member[0].word.strip_suffix(":8443")?
+        ))?;
+        let [field, addr] = member[1].group.as_deref()? else {
+            return None;
+        };
+        if field.word != "address"
+            || !ipv4(addr.word)
+            || !ips.insert(addr.word)
+            || node.fields.len() != 1
+            || val(node, "address")? != addr.word
+        {
+            return None;
+        }
+    }
+    if stock {
+        let linked = v.fields.contains_key("rules");
+        return (pool.fields.len() == 2
+            && state.len() == 8 + usize::from(linked)
+            && v.fields.len() == if linked { 8 } else { 6 }
+            && (!linked
+                || (hook(v, state, release)
+                    && val(v, "source")?.ends_with("/24")
+                    && state.values().any(|o| {
+                        o.kind == "ltm rule"
+                            && o.fields
+                                .get("<body>")
+                                .and_then(|b| b.args.get(1))
+                                .is_some_and(|e| e.word == "HTTP_REQUEST")
+                    }))))
+        .then_some(());
+    }
+    let tls = state.get(&format!("ltm profile server-ssl {server}"))?;
+    if pool.fields.len() != 3
+        || val(pool, "load-balancing-mode")? != "round-robin"
+        || tls.fields.len() != 1
+        || val(tls, "defaults-from")? != "/Common/serverssl"
+    {
+        return None;
+    }
+    if state.len() == 10 && v.fields.len() == 6 {
+        return Some(());
+    }
+    let [name] = list(v, "vlans")? else {
+        return None;
+    };
+    let vlan = state.get(&format!("net vlan {}", name.word))?;
+    (state.len() == 11
+        && v.fields.len() == 8
+        && v.fields.get("vlans-enabled")?.args.is_empty()
+        && vlan.fields.len() == 1
+        && val(vlan, "tag")? == "312"
+        && name.word != "/Common/vlan")
+        .then_some(())
 }
 
 pub(crate) fn supported(o: &Obj, name: &str, state: &Db, release: Option<[u32; 4]>) -> bool {
