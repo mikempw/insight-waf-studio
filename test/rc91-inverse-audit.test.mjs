@@ -1,6 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {inverseControls} from '../scripts/rc91-inverse-audit.mjs';
+import {createHash} from 'node:crypto';
+import {checkAuditIndexes,inverseControls} from '../scripts/rc91-inverse-audit.mjs';
+
+test('inverse audit refuses either stale index before writing a partial report',()=>{
+ const current={activeStrictWorker:createHash('sha256').update('worker').digest('hex')};
+ const stale={activeStrictWorker:'old'};
+ checkAuditIndexes('worker',current,current);
+ assert.throws(()=>checkAuditIndexes('worker',current,stale),/extended index/);
+ assert.throws(()=>checkAuditIndexes('worker',stale,current),/matrix index/);
+});
 
 const script='delete ltm virtual /Common/front\ndelete ltm pool /Common/back\n';
 const tx=(status,match)=>({

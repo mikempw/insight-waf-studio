@@ -1297,6 +1297,8 @@ fn check_inner(
                         && (ambiguous || !crate::apm_listener::supported(o, name, state, release)
                             && !(merge && (crate::apm_recovery::deny_graph(state, release)
                                 || crate::apm_listener::risk(state, release)
+                                || crate::http_options::explicit_resolver(state, release).is_some()
+                                || crate::persistence_recovery::access_hazard(state, release).is_some()
                                 || crate::snat_recovery::access_risk(o, state, release).is_some()))) {
                         r.issue(k,f.source,line,"ACCESS_PROFILE_REVIEW","Access profile found. Verify its policy, logging, name conflicts and provisioning on the target.",false);
                     }

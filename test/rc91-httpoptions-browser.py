@@ -101,7 +101,8 @@ def exercise(browser, origin, width):
     card, run = after.locator('.flowHttpOptions'), at('#vFlowRun')
     rows = previews(page)
     examples = {row['id']:row['text'] for row in rows}
-    at('#vHttpOptionsProfile').select_option('asm,ltm' if width == 1280 else 'apm,ltm')
+    profile = 'asm,ltm' if width == 1280 else 'apm,ltm'
+    at('#vHttpOptionsProfile').select_option(profile)
     editor.fill('ltm node /Common/customer { address 192.0.2.61 }')
     verdicts = {}
     for suite, subset in [('httpoptions',rows[:96]), ('httpchains',rows[96:180]), ('httpproxy',rows[180:])]:
@@ -208,12 +209,16 @@ def exercise(browser, origin, width):
     trace('Accept X-Forwarded-For · enabled')
     load('combined-cookie-configured')
     trace('Redirect rewriting · matching')
+    def resolver_modeled(name):
+        return name.startswith(('http-', 'https-', 'waf-' if profile == 'asm,ltm' else 'access-'))
+
     for name in ('http-proxy-type-explicit-linked', 'http-explicit-linked',
                  'https-proxy-type-explicit-linked', 'https-explicit-linked',
-                 'waf-plain-explicit-linked', 'access-plain-explicit-linked',
-                 'combined-cookie-explicit-linked'):
+                 'waf-plain-explicit-linked', 'waf-cookie-explicit-linked',
+                 'access-plain-explicit-linked', 'access-cookie-explicit-linked',
+                 'combined-plain-explicit-linked', 'combined-cookie-explicit-linked'):
         load(name)
-        modeled = name.startswith(('http-', 'https-'))
+        modeled = resolver_modeled(name)
         expect(at('#vHttpOptionsMap')).to_contain_text('empty DNS resolver')
         expect(at('#vHttpOptionsMap')).to_contain_text('Keep shared resolvers in place')
         expect(at('#vState')).to_have_text('Change blocked')
@@ -224,8 +229,16 @@ def exercise(browser, origin, width):
         expect(at('#vDownloadConf')).to_be_disabled()
         if modeled:
             expect(items).to_contain_text('HTTP_OPTIONS_PROXY')
+            if name.startswith('access-'):
+                expect(items).to_contain_text('access policy has no configured decision path')
+            if name.startswith('waf-'):
+                expect(items).to_contain_text('WAF enforcement')
             steps = at('#vScript').text_content().splitlines()
-            assert len(steps) == 6
+            assert len(steps) == (6 if name.startswith(('http-', 'https-')) else 8)
+            if name.startswith('waf-'):
+                assert steps.index('delete ltm policy /Common/stick91_enforce') < steps.index('delete asm policy /Common/stick91_guard')
+            if name.startswith('access-'):
+                assert steps.index('delete apm profile access /Common/stick91_access') < steps.index('delete apm policy access-policy /Common/stick91_ap')
             assert steps.index('delete ltm virtual /Common/stick91_service') < \
                 steps.index('delete ltm profile http /Common/stick91_front') < \
                 steps.index('delete net dns-resolver /Common/stick91_resolver')
@@ -242,6 +255,7 @@ def exercise(browser, origin, width):
                               ('http-proxy-type-explicit','proxy-type-explicit-linked'),
                               ('https-explicit-absent','explicit-linked'),
                               ('combined-cookie-explicit-unused','cookie-explicit-linked'),
+                              ('waf-cookie-explicit-absent','cookie-explicit-linked'),
                               ('access-plain-explicit','plain-explicit-linked')]:
         load(name)
         run.click()
@@ -256,7 +270,7 @@ def exercise(browser, origin, width):
         expect(items).to_contain_text('The original proposal is unchanged.')
         if alternative.endswith('-linked'):
             detail = items.locator('details').filter(has=page.get_by_role('button', name='Check alternative offline'))
-            if name.startswith(('http-', 'https-')):
+            if resolver_modeled(name):
                 expect(detail).to_contain_text('The inverse restored the modeled baseline.')
                 expect(detail).to_contain_text('Deployment remains blocked.')
             else:

@@ -154,6 +154,14 @@ pub(crate) enum Attachment<'a> {
 }
 
 pub(crate) fn qualified<'a>(v: &Obj, state: &'a Db, release: Release) -> Option<Attachment<'a>> {
+    // Only the complete resolver + HTTPS + policy graph is reversible.
+    if state.len() == 11 && state.contains_key("sys provision asm") && v.kind == "ltm virtual" {
+        http_options::explicit_resolver(state, release)?;
+        return state
+            .iter()
+            .find(|(_, o)| o.kind == "ltm profile http")
+            .map(|(key, _)| Attachment::Http(key));
+    }
     if !matches!(state.len(), 10 | 12 | 14)
         || !dns::modeled_lab(state)
         || !state.contains_key("sys provision asm")

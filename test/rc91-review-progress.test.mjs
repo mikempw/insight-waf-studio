@@ -30,8 +30,8 @@ test('RC.91 replay requires paired evidence for both accepted and refused change
  assert.deepEqual(report.before,{accepted:2490,refused:2474,warnings:26,total:4990});
  assert.deepEqual(report.after,{accepted:2003,refused:0,warnings:26,total:2029});
  assert.deepEqual(report.definitive,{blocked:4141,passed:2710});
- assert.deepEqual([report.resolved,report.resolvedObservations],[2961,6230]);
- assert.equal(report.resultDigest,'6968136085eb8988984c0cdb77cecb874b2b911d1847b8ad2f29ceb7e9026a62');
- assert.equal(report.changeDigest,'ac8100f1eb030a4259ac4ba790604596d40ca9eaffd8a3963e12b7905e8a6f2e');
+ assert.deepEqual([report.resolved,report.resolvedObservations],[2961,6236]);
+ assert.equal(report.resultDigest,'54591a6780cc821b06aa5373234641df18254305b1670b77f5afb3a7896582c1');
+ assert.equal(report.changeDigest,'3c3fc327413062de7dfddabb38252a02393b5d0a747c0a09dc8f0b1c97b08a96');
  assert.deepEqual([report.freshDeviceChecks,report.liveRecoveryVerified,report.deploymentEnabled],[0,false,false]);
 });

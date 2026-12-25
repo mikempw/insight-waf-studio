@@ -9,7 +9,7 @@ test('HTTP results bind to both VEs, paired alternatives and every undo omission
  const expected={
   httpoptions:[4,132,48,108,0,84,0,84,540,212,84],
   httpchains:[0,108,0,24,48,96,0,96,552,240,60],
-  httpproxy:[0,60,0,8,12,40,0,40,152,76,0],
+  httpproxy:[0,60,0,12,8,40,0,40,152,80,0],
   httpmore:[4,76,20,76,0,20,0,20,380,152,76]
  };
  assert.deepEqual(Object.keys(report),Object.keys(expected));
