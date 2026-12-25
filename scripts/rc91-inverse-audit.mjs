@@ -52,10 +52,18 @@ export function checkAuditIndexes(src,primary=matrix,supplement=extended){
  assert.equal(supplement.activeStrictWorker,digest,'Rebuild the extended index before the inverse audit');
 }
 
-// These pinned warning fixtures declare new objects in dependency order.
+// The pinned fixtures declare new objects. Several access probes declare dependencies late.
 // Reverse whole object identities, never body lines (one includes an iRule).
 // Do not offer a script to the editor or add holdouts to the runtime index.
 export async function warningControls(part,i,modules,tx,run){
+ return pinnedControls(part,i,modules,tx,run,false);
+}
+
+export async function accessProbeControls(i,modules,tx,run){
+ return pinnedControls('accessprobe',i,modules,tx,run,true);
+}
+
+async function pinnedControls(part,i,modules,tx,run,probe){
  const receipt=readReceipt(part);
  const inputs=selectCases('rc88-full-asm-'+part);
  assert.equal(hash(JSON.stringify(inputs.map(row=>row.sha256))),receipt.inputs);
@@ -64,14 +72,21 @@ export async function warningControls(part,i,modules,tx,run){
  assert.equal(tx.change_report.sha256.proposal,sha256);
  assert.ok(start.profiles.includes(modules));
  assert.equal(tx.change_report.sha256.baseline,hash(modeledBaseline(modules)));
- const warning=receipt.reports[0][i][1];
- const code={MONITOR_WARNING:'MONITOR_TIMING',APM_LOG_WARNING:'ACCESS_LOG_DEFAULT'}[warning];
- assert.ok(code);
- for(const peer of receipt.reports)assert.deepEqual(peer[i],[0,warning]);
+ const outcome=receipt.reports[0][i][1];
+ const code={MONITOR_WARNING:'MONITOR_TIMING',APM_LOG_WARNING:'ACCESS_LOG_DEFAULT'}[outcome];
+ const required=probe?['ACCESS_PROFILE_REVIEW',modules==='asm,ltm'?'APM_BASELINE':'APM_PAIR']:[code];
+ if(probe){
+  assert.equal(outcome,'ACCEPTED');
+  if(text.includes('asm policy '))required.push('WAF_ATTACHMENT_SCOPE');
+ }else assert.ok(code);
+ const assertHeld=report=>{
+  for(const key of required)assert.ok(report.findings.some(f=>f.code===key&&f.level==='REVIEW'));
+ };
+ for(const peer of receipt.reports)assert.deepEqual(peer[i],[0,outcome]);
  assert.deepEqual([receipt.validationOnly,receipt.unchanged,receipt.deploymentEnabled],[true,true,false]);
  assert.deepEqual([tx.status,tx.forward_status,tx.strict,tx.native_verified,tx.rollback_gate.verified,
   tx.change_report.decision],['REVIEW','REVIEW',true,false,false,'BLOCK']);
- assert.ok(tx.findings.some(f=>f.code===code&&f.level==='REVIEW'));
+ assertHeld(tx);
  const objects=Array.from(tx.changes,c=>c.object);
  assert.ok(objects.length>1&&new Set(objects).size===objects.length);
  assert.ok(tx.changes.every(c=>c.action==='create'));
@@ -83,6 +98,22 @@ export async function warningControls(part,i,modules,tx,run){
   assert.ok(index>=0&&source.lastIndexOf(token)===index);
   return {index,name};
  }).sort((a,b)=>b.index-a.index);
+ if(probe){
+  // All references in these pinned declarations are absolute paths. Order
+  // consumers before every referenced provider, including late definitions.
+  const pending=order.splice(0);
+  const path=o=>o.name.slice(o.name.indexOf('/Common/'));
+  assert.equal(new Set(pending.map(path)).size,pending.length);
+  for(const entry of pending){
+   const body=text.slice(entry.index+entry.name.length).split('\n',1)[0];
+   entry.refs=new Set(body.match(/\/Common\/[a-zA-Z0-9_.-]+/g));
+  }
+  while(pending.length){
+   const index=pending.findIndex(obj=>!pending.some(other=>other.refs.has(path(obj))));
+   assert.ok(index>=0,'Circular reference in pinned access service');
+   order.push(...pending.splice(index,1));
+  }
+ }
  const script=order.map(o=>'delete '+o.name+'\n').join('');
  const controls=await inverseControls(tx,script,async undo=>{
   const report=await run(undo);
@@ -92,7 +123,7 @@ export async function warningControls(part,i,modules,tx,run){
    report.change_report.sha256.rollback],[sha256,tx.change_report.sha256.baseline,hash(undo)]);
   assert.deepEqual([report.status,report.forward_status,report.strict,report.rollback_gate.source,
    report.change_report.decision,manual.matches_baseline],[full?'REVIEW':'FAIL','REVIEW',true,'supplied','BLOCK',full]);
-  assert.ok(report.findings.some(f=>f.code===code&&f.level==='REVIEW'));
+  assertHeld(report);
   assert.equal(manual.steps.length,undo.trimEnd().split('\n').length);
   if(full){
    assert.ok(Array.isArray(manual.residual_objects)&&manual.residual_objects.length===0);
@@ -115,7 +146,7 @@ export async function inverseAudit(csvPath){
  runInNewContext(src,ctx);
  const rows=[],seen=new Map();
  const controls=()=>({scripts:0,omissions:0,wrong:0});
- const stats={strict:controls(),structural:controls(),warnings:controls(),heldWithoutScript:0,refused:0};
+ const stats={strict:controls(),structural:controls(),warnings:controls(),probes:controls(),heldWithoutScript:0,refused:0};
  for(const {part} of start.results){
   const receipt=readReceipt(part);
   assert.deepEqual(receipt.profiles.map(x=>x.modules),start.profiles);
@@ -147,7 +178,7 @@ export async function inverseAudit(csvPath){
     const accepted=outcomes[side]==='ACCEPTED';
     assert.ok(['PASS','FAIL','REVIEW'].includes(tx.status));
     assert.equal(tx.rollback_gate.verified,tx.status==='PASS');
-    let script=null,warningInverse=null,replay='NONE',omissions=0,wrong=0;
+    let script=null,auditInverse=null,replay='NONE',omissions=0,wrong=0;
     if(tx.status==='PASS'){
      for(const peer of receipt.reports)assert.deepEqual(peer[i],[0,'ACCEPTED']);
      assert.ok(await boundMergeRecovery(tx,base,change));
@@ -158,15 +189,16 @@ export async function inverseAudit(csvPath){
      assert.ok(accepted||outcomes[side].endsWith('_WARNING'));
      if(accepted)script=await structuralCandidate({base,change,modules,tx});
      if(script)replay='STRUCTURAL_ONLY';
-     else if(!accepted){
-      const result=await warningControls(part,i,modules,tx,run);
-      replay='WARNING_STRUCTURAL_ONLY';
-      warningInverse=result.inverse;
+     else if(!accepted||part==='accessprobe'){
+      const result=accepted?await accessProbeControls(i,modules,tx,run):await warningControls(part,i,modules,tx,run);
+      replay=accepted?'PROBE_STRUCTURAL_ONLY':'WARNING_STRUCTURAL_ONLY';
+      auditInverse=result.inverse;
       omissions=result.omissions;
       wrong=result.wrong;
-      stats.warnings.scripts++;
-      stats.warnings.omissions+=omissions;
-      stats.warnings.wrong+=wrong;
+      const group=accepted?stats.probes:stats.warnings;
+      group.scripts++;
+      group.omissions+=omissions;
+      group.wrong+=wrong;
      }else stats.heldWithoutScript++;
     }else{
      assert.ok(outcomes[side].endsWith('_REJECTED'));
@@ -184,12 +216,13 @@ export async function inverseAudit(csvPath){
      group.wrong+=wrong;
     }
     rows.push([part,i,sha256,modules,hash(base),outcomes[side],tx.status,tx.change_report.decision,
-     [...new Set(tx.findings.map(f=>f.code))].join(' | '),replay,script?hash(script):warningInverse??'',omissions,wrong,start.receiptPins[part]]);
+     [...new Set(tx.findings.map(f=>f.code))].join(' | '),replay,script?hash(script):auditInverse??'',omissions,wrong,start.receiptPins[part]]);
    }
   }
  }
  assert.deepEqual([seen.size,rows.length],[8880,17760]);
  assert.deepEqual(stats.warnings,{scripts:52,omissions:346,wrong:52});
+ assert.deepEqual(stats.probes,{scripts:36,omissions:385,wrong:36});
  const encode=row=>row.map(v=>{
   assert.match(String(v),/^[a-zA-Z0-9_, |]*$/);
   return '"'+v+'"';
