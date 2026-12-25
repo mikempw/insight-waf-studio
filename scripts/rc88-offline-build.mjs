@@ -90,6 +90,8 @@ const files=[
 'rc91-access-examples.mjs',
 'rc91-gateways-examples.mjs',
 'rc91-gateways-alternatives.mjs',
+'rc91-vsix-examples.mjs',
+'rc91-vsix-alternatives.mjs',
 'rc91-gateways-builder.mjs',
 'rc91-iroutes-examples.mjs',
 'rc91-iroutes-alternatives.mjs',
