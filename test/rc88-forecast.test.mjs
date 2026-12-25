@@ -40,7 +40,7 @@ const changed=new Map([
 ]);
 
 test('every VE record retains its outcome, rollback requirement, findings and separate risk decision',async()=>{
- assert.equal(hash(worker),'da6813fe4f0891ecee1c6268ace99404f9cfc780ee095e68b55d201bd886ed9c');
+ assert.equal(hash(worker),'45b751926f8520e36ec72dbe0b6c232cd7edffd082487432b12cfa45ca1dfe0e');
  const db=new DatabaseSync(':memory:'),inputs=new Map(),counts={};
  try{await refresh(db,undefined,(id,text)=>inputs.set(id,text))}finally{db.close()}
  let blocked=0,review=0,risk=0;

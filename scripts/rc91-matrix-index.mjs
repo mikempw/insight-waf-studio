@@ -1,3 +1,4 @@
+import {start,readReceipt} from './rc91-review-baseline.mjs';
 // Publish only validated, complete, paired observations. Never infer an
 // appliance result for an edited fixture or a different inventory.
 import assert from 'node:assert/strict';
@@ -12,6 +13,25 @@ import previous from '../public/rc88-full-data.mjs';
 const hash=data=>createHash('sha256').update(data).digest('hex');
 export const receiptSum=()=>hash(parts.map(part=>readFileSync('test/rc91-ve-matrix-'+part+'.json','utf8').replaceAll('\r\n','\n')).join(''));
 export const reviewed='973cafd8e3f14584b5a8bbaad59826ad3f0cc957625e67da0e1aaa4a4ceebe22';
+
+const pairedErrors={
+ UNRESOLVED:['01020036','01020056','01070341'],
+ AFM_SOURCE_LIST:['01020036'],DEVICE_GROUP_MEMBER:['01020036'],
+ WIDEIP_POOL_REFERENCE:['01070233'],AVR_OFFBOX_TARGET:['01071af9'],URL_CATEGORY_DISPLAY_NAME:['01070734']
+};
+const receipts=new Map();
+function confirmedDependency(part,index,code,tx){
+ const previous=start.results.find(row=>row.part===part);
+ if(!previous?.rows.every(row=>row.strict[index]==='R'&&row.forecast[index]==='R'))return false;
+ const finding=tx.findings.find(f=>f.level==='FAIL'&&f.scope?.startsWith('Modeled empty lab inventory only.'));
+ if(!finding||!pairedErrors[finding.code]?.includes(code))return false;
+ if(!receipts.has(part))receipts.set(part,readReceipt(part));
+ const r=receipts.get(part);
+ return r.reports.some(rows=>rows[index][2]===code)&&r.reports.every(rows=>{
+  const [exit,status,id]=rows[index];
+  return exit===1&&status==='MCPD_REJECTED'&&pairedErrors[finding.code].includes(id);
+ });
+}
 
 // Receipts pin the original worker. Only the reviewed changes below may
 // tighten a status. They must keep the rollback gate closed.
@@ -45,6 +65,7 @@ export function checkStrict(part,index,recorded,observation,tx){
   return;
  }
  assert.equal(outcome,'MCPD_REJECTED');
+ if(recorded==='REVIEW'&&confirmedDependency(part,index,code,tx))return;
  let reason;
  const variant=['variants','followup'].includes(part);
  const h2=(part===2&&index===183)||(part===4&&[31,35].includes(index))||(variant&&index===47);
@@ -177,7 +198,7 @@ export async function generate(native=false){
   }
  }
  assert.equal(lookup.size,748);
- assert.equal(Object.keys(activeStrict).length,32);
+ assert.equal(Object.keys(activeStrict).length,54);
  const data={version,build,worker,activeStrictWorker,activeStrict,profiles,baselines,times,changes,
   results:[...table.keys()].map(k=>JSON.parse(k)),lookup:Object.fromEntries(lookup)};
  return '// Generated from paired validation-only receipts by scripts/rc91-matrix-index.mjs.\nexport default '+JSON.stringify(data)+';\n';

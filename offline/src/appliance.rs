@@ -1,6 +1,7 @@
 //! Diagnostic evidence from merge verification on the recorded standalone lab.
 //! A local prediction is never a current-device validation.
 use super::*;
+mod dependencies;
 
 fn reference(code: &str) -> Value {
     json!({"message_id":code, "basis":"Observed on a synthetic verify-merge case, not a live verdict",
@@ -426,4 +427,5 @@ pub(crate) fn calibrate(
             _ => {}
         }
     }
+    dependencies::refine(result, base, state, changed);
 }

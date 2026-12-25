@@ -101,9 +101,9 @@ test('both strict and prediction workers preserve blocks in the complete synthet
  for(const k of ['nativeVerified','eligible','rollbackVerified','deploymentEnabled'])assert.equal(result[k],false);
  assert.deepEqual(result.profiles,['asm,ltm','apm,ltm'].map(modules=>({
   modules,references:816,advisory:806,strictPass:10,passWithRiskBlock:6,
-  adverse:1531,rejectionRisk:1515,strictFail:408,duplicateBlocked:16
+  adverse:1531,rejectionRisk:1515,strictFail:1515,duplicateBlocked:16
  })));
- assert.equal(result.digest,'a7dbcbac63418032e933f9fc24458168099f48873376ade503d27947ea6cdd51');
+ assert.equal(result.digest,'19fd4b1e8c4ce2f0156c9cbdb7b0e244b399668c3ee9d7fd7ccaf22fe89cb263');
  assert.doesNotMatch(JSON.stringify(result),/\/Common\/|192\.0\.2\.|198\.51\.100\./);
  await assert.rejects(sweepCases([]));
  await assert.rejects(tripleSweep('custom'));

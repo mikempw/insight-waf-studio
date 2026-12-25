@@ -248,6 +248,29 @@ def exercise(browser, origin, width, recorded=True):
     at('[data-v=vConfig]').click()
     if recorded:
         expect(at('#vItems')).to_contain_text('Rejected by MCPD')
+        # Control 0 used to stop at REVIEW. The stricter missing-pool
+        # finding must still bind the original appliance rejection.
+        at('#vPairFirst').select_option('ltm')
+        at('#vPairSecond').select_option('asm')
+        expect(at('#vPairVariant')).to_have_value('controls')
+        expect(at('#vItems')).to_be_empty()
+        replace_draft(page, at('#vPairGenerate'), True)
+        expect(at('#vReview')).to_be_visible()
+        expect(at('#vState')).to_have_text('Change blocked')
+        expect(at('#vTx')).to_have_text('FAIL')
+        expect(at('#vBack')).to_have_text('Blocked')
+        expect(at('#vItems')).to_contain_text('Rejected by MCPD (01020056)')
+        expect(at('#vItems').get_by_role('button', name='Rehearse rollback offline')).to_have_count(0)
+        expect(at('#vSaveUndo')).to_be_disabled()
+        expect(at('#vSend')).to_be_disabled()
+        at('[data-v=vConfig]').click()
+        replace_draft(page, at('#vPairFix'), True)
+        expect(at('#vReview')).to_be_visible()
+        expect(at('#vTx')).to_have_text('PASS')
+        expect(at('#vItems')).to_contain_text('Accepted by the lab VE')
+        expect(at('#vItems')).not_to_contain_text('Rejected by MCPD')
+        expect(at('#vSend')).to_be_disabled()
+        at('[data-v=vConfig]').click()
         for vlan in ['vlan', 'edge91_vlan']:
             draft = 'asm policy /Common/edge91_waf { }\nnet vlan /Common/'+vlan+' { tag 301 }\n'
             at('#vMerge').fill(draft)

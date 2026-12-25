@@ -1,3 +1,4 @@
+import {compareForecasts} from './rc91-review-baseline.mjs';
 import {coverageParts} from '../test/rc91-triple-coverage.mjs';
 // Recompute forward predictions without accessing appliance results, then
 // compare to a separate set of dated, paired verify-merge observations.
@@ -87,11 +88,13 @@ export async function predict(partsToRun,native=false){
 // Existing forecasts were frozen before the linked rollback fix. Match
 // both engine identities independently and compare every original result.
 export function verifyTriplePlan(current,saved){
- assert.equal(current.strict,'da6813fe4f0891ecee1c6268ace99404f9cfc780ee095e68b55d201bd886ed9c');
- assert.equal(current.worker,'cd257341c4517b80cda0e5bc44309b14bffca0f6bfcbee5c7f8af26d05ce08b6');
+ assert.equal(current.strict,'45b751926f8520e36ec72dbe0b6c232cd7edffd082487432b12cfa45ca1dfe0e');
+ assert.equal(current.worker,'3902fe73a01f78fd7f8d48b2ef6598d74b91918958e25554a5facf8c3ab29e1b');
  assert.equal(saved.strict,'762f1569fa857ef60e1b7921b29b8113a7a4cdf68434df9fffdb058ca522a8e7');
  assert.equal(saved.worker,'cda229a77e3a646bea13654a1b275359ccce5d355dff5ba22974b6c0a4c7e63f');
- assert.deepEqual({...current,strict:saved.strict,worker:saved.worker},saved);
+ assert.deepEqual(current.profiles,saved.profiles);
+ assert.equal(current.results.length,saved.results.length);
+ for(const [i,previous] of saved.results.entries())compareForecasts(previous,current.results[i]);
 }
 
 export async function readObservation(part){

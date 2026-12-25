@@ -268,7 +268,24 @@ fn even_a_matching_method_needs_an_explicit_unconditional_asm_choice() {
         "",
         "common { ordinal 1 actions { 0 { forward select pool /Common/start } } }",
     ] {
-        let t = trace(&text.replace(fallback, variant), "POST");
+        let tx = candidate(&text.replace(fallback, variant), &request("POST"));
+        let code = if variant.is_empty() { "WAF_MISSING_FALLBACK" } else { "WAF_FALLBACK_ACTION" };
+        assert_eq!(tx["status"], "FAIL");
+        assert_eq!(tx["rollback_gate"]["verified"], false);
+        assert!(tx["findings"].as_array().unwrap().iter().any(|f|
+            f["code"] == code && f["level"] == "FAIL"));
+        assert_eq!(tx["flow"]["review"], true);
+        assert_eq!(tx["flow"]["request"]["method"], "POST");
+        assert!(!tx["flow"].to_string().contains("private-value"));
+        assert_eq!(tx["flow"]["status"], "NOT_RUN");
+        assert!(tx["flow"]["after"].is_null());
+        // The merge is blocked. Auditing an existing service still needs
+        // to describe why its request cannot establish protection.
+        let audit = verify_with_flow(
+            "audit", &text.replace(fallback, variant), "", "", VERSION, 0,
+            None, true, Some(&request("POST").to_string()),
+        );
+        let t = &audit["flow"]["before"];
         assert_eq!(t["waf"]["status"], "UNRESOLVED");
         assert!(t["pool"].is_null() && t["waf"]["candidate_pool"].is_null());
         assert_eq!(t["waf"]["enforcement_verified"], false);
