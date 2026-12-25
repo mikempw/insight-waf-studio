@@ -1,0 +1,325 @@
+//! Shared, bounded HTTP profile grammar for configured diagnostics and
+//! dependency-ordered cleanup. Header contents are never read or simulated.
+use crate::{checks, Db, Field, Obj, Set};
+use serde_json::{json, Value};
+const KIND: &str = "ltm profile http";
+const HTTP: &str = "/Common/http";
+const TCP: &str = "/Common/tcp";
+const TLS: &str = "/Common/clientssl";
+const REUSE: &str = "/Common/oneconnect";
+const WEB: &str = "/Common/websecurity";
+pub(crate) const FIELDS: &[&str] = &[
+    "defaults-from",
+    "insert-xforwarded-for",
+    "oneconnect-transformations",
+    "accept-xff",
+    "proxy-type",
+    "redirect-rewrite",
+    "request-chunking",
+    "response-chunking",
+];
+pub(crate) const CHUNK_REQUEST: &[&str] = &["rechunk", "sustain"];
+pub(crate) const CHUNK_RESPONSE: &[&str] = &["rechunk", "sustain", "unchunk"];
+
+pub(crate) fn option(k: &str, s: &str) -> bool {
+    match k {
+        "insert-xforwarded-for" | "oneconnect-transformations" | "accept-xff" => {
+            matches!(s, "enabled" | "disabled")
+        }
+        "proxy-type" => matches!(s, "reverse"),
+        "redirect-rewrite" => matches!(s, "all" | "matching" | "nodes" | "none"),
+        "request-chunking" => CHUNK_REQUEST.contains(&s),
+        "response-chunking" => CHUNK_RESPONSE.contains(&s),
+        _ => false,
+    }
+}
+
+pub(crate) fn explicit(p: &Obj) -> bool {
+    p.kind == KIND && FIELDS[1..].iter().any(|k| p.fields.contains_key(*k))
+}
+fn value<'a>(obj: &Obj<'a>, key: &str) -> Option<&'a str> {
+    obj.fields.get(key)?.val()
+}
+
+fn profile_shadow(db: &Db, name: &str, custom: bool) -> bool {
+    (custom
+        && (checks::stock("ltm profile", name)
+            || matches!(
+                name,
+                "/Common/fasthttp"
+                    | "/Common/dns"
+                    | "/Common/httprouter"
+                    | "/Common/serverssl-insecure-compatible"
+                    | "/Common/clientssl-insecure-compatible"
+            )))
+        || db.contains_key(&format!("apm profile access {name}"))
+        || [
+            "tcp",
+            "client-ssl",
+            "server-ssl",
+            "dns",
+            "http2",
+            "udp",
+            "oneconnect",
+            "http",
+            "http-router",
+            "fastl4",
+            "fasthttp",
+            "web-security",
+        ]
+        .iter()
+        .any(|kind| {
+            (!custom || *kind != "http") && db.contains_key(&format!("ltm profile {kind} {name}"))
+        })
+}
+pub(crate) fn identity(db: &Db, p: &Obj) -> bool {
+    checks::absolute(&p.name)
+        && !profile_shadow(db, &p.name, true)
+        && !profile_shadow(db, HTTP, false)
+}
+pub(crate) fn supported(p: &Obj) -> bool {
+    explicit(p)
+        && !p.repeated
+        && value(p, "defaults-from") == Some(HTTP)
+        && p.fields
+            .iter()
+            .all(|(k, f)| *k == "defaults-from" || f.val().is_some_and(|s| option(k, s)))
+}
+
+fn profiles<'a, 'b>(v: &'b Obj<'a>) -> &'b [crate::Tok<'a>] {
+    v.fields
+        .get("profiles")
+        .and_then(Field::list)
+        .unwrap_or_default()
+}
+
+// Permit a settings-only view alongside exact security attachments. Do
+// not infer policy publication, authentication, or any effective action.
+// These attachments are excluded from HTTP profile rollback eligibility.
+fn access(db: &Db, name: &str) -> bool {
+    if !checks::absolute(name) || checks::stock("ltm profile", name) {
+        return false;
+    }
+    let Some(p) = db.get(&format!("apm profile access {name}")) else {
+        return false;
+    };
+    if p.repeated || p.fields.len() != 1 {
+        return false;
+    }
+    let Some(body) = p.fields.get("<body>") else {
+        return false;
+    };
+    let [key, policy, logs, block] = body.args.as_slice() else {
+        return false;
+    };
+    key.word == "access-policy"
+        && checks::absolute(policy.word)
+        && db.contains_key(&format!("apm policy access-policy {}", policy.word))
+        && logs.word == "log-settings"
+        && matches!(block.group.as_deref(),Some([x]) if x.word=="/Common/default-log-setting")
+        && ![
+            "http",
+            "tcp",
+            "udp",
+            "client-ssl",
+            "server-ssl",
+            "http2",
+            "oneconnect",
+            "web-security",
+            "dns",
+        ]
+        .iter()
+        .any(|kind| db.contains_key(&format!("ltm profile {kind} {name}")))
+}
+
+fn simple_binding(db: &Db, v: &Obj, web: bool) -> bool {
+    if let Some(f) = v.fields.get("persist") {
+        if !matches!(f.list(),Some([name,opts]) if name.word=="/Common/cookie"
+            && matches!(opts.group.as_deref(),Some([k,s]) if k.word=="default" && s.word=="yes"))
+            || db.contains_key("ltm persistence cookie /Common/cookie")
+            || db.contains_key("ltm persistence source-addr /Common/cookie")
+        {
+            return false;
+        }
+    }
+    if !web {
+        return !v.fields.contains_key("policies");
+    }
+    let Some([name, opts]) = v.fields.get("policies").and_then(Field::list) else {
+        return false;
+    };
+    if !checks::absolute(name.word) || opts.group.as_deref() != Some(&[]) {
+        return false;
+    }
+    db.get(&format!("ltm policy {}",name.word)).is_some_and(|p| {
+        !p.repeated && matches!(p.fields.get("controls").and_then(Field::list),Some([x]) if x.word=="asm")
+    })
+}
+
+// Exclude alias chains, split profiles, extra policy hooks and traffic
+// overrides. A configured client SSL profile is not evidence of a handshake.
+fn resolve<'a>(db: &'a Db, v: &Obj, settings_only: bool) -> Option<(&'a str, &'a Obj<'a>, bool)> {
+    if v.repeated
+        || v.kind != "ltm virtual"
+        || value(v, "ip-protocol") != Some("tcp")
+        || !matches!(profiles(v).len(), 4 | 6 | 8 | 10)
+        || v.fields.keys().any(|k| {
+            !(settings_only && matches!(*k, "policies" | "persist"))
+                && !matches!(
+                    *k,
+                    "destination"
+                        | "pool"
+                        | "profiles"
+                        | "ip-protocol"
+                        | "source"
+                        | "source-address-translation"
+                        | "vlans"
+                        | "vlans-enabled"
+                        | "vlans-disabled"
+                )
+        })
+    {
+        return None;
+    }
+    let mut seen = Set::new();
+    let mut custom = None;
+    let mut access_seen = false;
+    for (name, opts) in checks::pairs(profiles(v)) {
+        if !seen.insert(name.word) {
+            return None;
+        }
+        let side = match opts? {
+            [] => "all",
+            [k, x] if k.word == "context" => x.word,
+            _ => return None,
+        };
+        if settings_only && side == "all" && access(db, name.word) {
+            if access_seen {
+                return None;
+            }
+            access_seen = true;
+            continue;
+        }
+        if matches!(name.word, TCP | TLS | REUSE) || (settings_only && name.word == WEB) {
+            let required = if name.word == TLS {
+                "clientside"
+            } else {
+                "all"
+            };
+            if side != required || profile_shadow(db, name.word, false) {
+                return None;
+            }
+            continue;
+        }
+        if side != "all" || custom.is_some() {
+            return None;
+        }
+        let (key, p) = db.get_key_value(&format!("{KIND} {}", name.word))?;
+        if !supported(p) || !identity(db, p) {
+            return None;
+        }
+        custom = Some((key.as_str(), p));
+    }
+    if !seen.contains(TCP) {
+        return None;
+    }
+    let protected = access_seen || seen.contains(WEB);
+    if protected || v.fields.contains_key("policies") || v.fields.contains_key("persist") {
+        if !settings_only
+            || !protected
+            || !seen.contains(TLS)
+            || seen.contains(REUSE)
+            || !simple_binding(db, v, seen.contains(WEB))
+        {
+            return None;
+        }
+    }
+    let (key, p) = custom?;
+    Some((key, p, seen.contains(TLS)))
+}
+
+// OneConnect traces can identify this direct HTTP profile without
+// treating it as an alias in other (e.g. HTTP/2) combinations.
+pub(crate) fn configured_profile<'a>(db: &'a Db, v: &Obj) -> Option<&'a str> {
+    let (_, p, _) = resolve(db, v, false)?;
+    Some(&p.name)
+}
+
+pub(crate) fn removable<'a>(db: &'a Db, v: &Obj, release: Option<[u32; 4]>) -> Option<&'a str> {
+    let (key, p, _) = resolve(db, v, false)?;
+    crate::asm_recovery::declaration(p, release).then_some(key)
+}
+
+pub(crate) fn attach(db: &Db, v: &Obj, r: &mut Value) {
+    if !checks::pairs(profiles(v)).take(64).any(|(name, _)| {
+        name.word != HTTP
+            && db
+                .get(&format!("{KIND} {}", name.word))
+                .is_some_and(|p| explicit(p))
+    }) {
+        return;
+    }
+    let resolved =
+        resolve(db, v, true).filter(|_| r["matching_listeners"] == 1 && r["unresolved_count"] == 0);
+    let setting = |k: &str| resolved.and_then(|(_, p, _)| value(p, k));
+    let flag = |k: &str| setting(k).map(|s| s == "enabled");
+    let reason = if resolved.is_none() {
+        "Check the exact TCP, HTTP and client SSL profiles. Use one unambiguous profile derived directly from /Common/http, with supported options and matching contexts."
+    } else if flag("accept-xff") == Some(true) {
+        "Accepting forwarded addresses is configured. Confirm which proxies supply them before relying on client identity. No supplied header was inspected."
+    } else {
+        "Only explicit profile settings are shown. Test headers, redirects, chunking and connection reuse with actual traffic."
+    };
+    r["http_options"] = json!({
+        "status":if resolved.is_some(){"CONFIGURED"}else{"UNRESOLVED"},
+        "profile":resolved.map(|(_,p,_)|&p.name),
+        "client_ssl":resolved.map(|(_,_,tls)|tls),
+        "insert_xforwarded_for":flag("insert-xforwarded-for"),
+        "accept_xff":flag("accept-xff"),
+        "oneconnect_transformations":flag("oneconnect-transformations"),
+        "proxy_type":setting("proxy-type"),
+        "redirect_rewrite":setting("redirect-rewrite"),
+        "request_chunking":setting("request-chunking"),
+        "response_chunking":setting("response-chunking"),
+        "reason":reason,
+        "traffic_verified":false,
+        "native_verified":false,
+        "headers_verified":false
+    });
+}
+
+pub(crate) fn resolver_removals(base: &Db, state: &Db) -> Set<String> {
+    state
+        .iter()
+        .filter_map(|(key, p)| {
+            if p.kind != KIND
+                || base.contains_key(key)
+                || p.repeated
+                || p.source != "candidate"
+                || value(p, "defaults-from") != Some(HTTP)
+                || value(p, "proxy-type") != Some("explicit")
+            {
+                return None;
+            }
+            let [k, v] = p.fields.get("explicit-proxy")?.list()? else {
+                return None;
+            };
+            if k.word != "dns-resolver"
+                || !v
+                    .word
+                    .strip_prefix("/Common/")
+                    .is_some_and(crate::isolated_recovery::partition)
+            {
+                return None;
+            }
+            let resolver = format!("net dns-resolver {}", v.word);
+            let r = state.get(&resolver)?;
+            (!base.contains_key(&resolver)
+                && r.source == "candidate"
+                && !r.repeated
+                && r.fields.len() == 1
+                && r.fields.get("<body>")?.args.is_empty())
+            .then_some(resolver)
+        })
+        .collect()
+}

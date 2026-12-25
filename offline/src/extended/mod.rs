@@ -348,7 +348,7 @@ pub fn check(
         self_ips: Map::new(),
         parents: Map::new(),
     };
-    // Check the effective persistence profile even if only the listener
+    // Check effective HTTP and persistence profiles even if only the listener
     // changed. An existing malformed mask can otherwise evade validation.
     // Continue checking previously declared TLS profiles on attachment.
     let mut linked_profiles = Set::new();
@@ -370,6 +370,12 @@ pub fn check(
             for (t, _) in pairs(list(o, "profiles")) {
                 for kind in ["ltm profile client-ssl", "ltm profile server-ssl"] {
                     linked_profiles.insert(format!("{kind} {}", t.word));
+                }
+                if release == Some([17, 5, 1, 6]) {
+                    let http = format!("ltm profile http {}", t.word);
+                    if state.get(&http).is_some_and(crate::http_options::explicit) {
+                        linked_profiles.insert(http);
+                    }
                 }
             }
         }

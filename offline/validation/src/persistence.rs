@@ -1,10 +1,11 @@
-//! Forward-only predictions for persistence and source translation on the paired two-member services.
+//! Forward-only predictions for persistence, HTTP profiles and source translation on two-member services.
 //! The strict engine owns rollback. No request, cookie or session data is used.
 use crate::{
     paired,
     routing::{common, group, risk},
 };
 use serde_json::{json, Value};
+mod http_options;
 
 const COOKIE: &str = "/Common/cookie";
 const SOURCE: &str = "/Common/source_addr";
@@ -29,11 +30,14 @@ fn setting_finding(code: &str) -> bool {
 }
 
 pub fn classify(tx: &Value, base: &str, change: &str, codes: &[&str]) -> Option<Value> {
+    if change.len() > 2600 || !change.contains("ltm virtual ") || !paired::lab(base) {
+        return None;
+    }
     let profile_first = change.starts_with("ltm persistence ");
-    if change.len() > 2600
-        || !paired::lab(base)
-        || !change.contains("ltm virtual ")
-        || !codes.iter().all(|c| {
+    let custom_http = change.starts_with("ltm profile http ")
+        || (change.starts_with("net dns-resolver ")
+            && change.lines().nth(1)?.starts_with("ltm profile http "));
+    if !custom_http && !codes.iter().all(|c| {
             matches!(
                 *c,
                 "ACCESS_PROFILE_REVIEW"
@@ -79,12 +83,24 @@ pub fn classify(tx: &Value, base: &str, change: &str, codes: &[&str]) -> Option<
     let mut virtual_server = None;
     let mut derived = Vec::new();
     let mut profile_options = None;
+    let mut http_options = None;
+    let mut resolver = None;
     let mut translation = crate::snat::Translation::default();
     for line in change.lines() {
         let row: Vec<&str> = line.split_ascii_whitespace().collect();
         let (kind, name, args) = match row.as_slice() {
+            ["net", "dns-resolver", name, "{", "}"] if custom_http && names.is_empty() => {
+                if !common(name) || !names.insert(*name) {
+                    return None;
+                }
+                resolver = Some(*name);
+                continue;
+            }
             [a, b, name, "{", args @ .., "}"] if matches!(*a, "ltm" | "asm") => {
                 ((*a, *b), *name, args)
+            }
+            ["ltm", "profile", "http", name, "{", args @ .., "}"] if custom_http => {
+                (("ltm", "profile http"), *name, args)
             }
             [a, b, ty, name, "{", args @ .., "}"]
                 if matches!(
@@ -107,6 +123,9 @@ pub fn classify(tx: &Value, base: &str, change: &str, codes: &[&str]) -> Option<
             return None;
         }
         match (kind, args) {
+            (("ltm", "profile http"), opts) if names.len() == 1 + usize::from(resolver.is_some()) => {
+                http_options = Some((name, opts.to_vec()));
+            }
             (("ltm", "snatpool"), _) => translation.set_pool(name, args)?,
             (("ltm", "snat-translation"), _) => translation.add(name, args)?,
             (("ltm", "node"), ["address", ip]) if nodes.len() < 2 => nodes.push((name, *ip)),
@@ -169,9 +188,10 @@ pub fn classify(tx: &Value, base: &str, change: &str, codes: &[&str]) -> Option<
     let mut rest = options.as_slice();
     let attached = group(&mut rest, "profiles")?;
     let mut expected = vec!["/Common/tcp", "{", "}"];
-    let http = attached.contains(&"/Common/http");
+    let http_name = http_options.as_ref().map_or("/Common/http", |(n, _)| *n);
+    let http = attached.contains(&http_name);
     if http {
-        expected.extend(["/Common/http", "{", "}"])
+        expected.extend([http_name, "{", "}"])
     }
     let (address, port) = vip.strip_prefix("/Common/")?.split_once(':')?;
     if !endpoint(address)
@@ -183,6 +203,24 @@ pub fn classify(tx: &Value, base: &str, change: &str, codes: &[&str]) -> Option<
         return None;
     }
     let tls = attached.contains(&"/Common/clientssl");
+    // Four service objects, one HTTP profile, an optional empty resolver
+    // and complete policy pairs only. Reject unrelated declarations.
+    if custom_http {
+        let (name, settings) = http_options.as_ref()?;
+        let pairs = usize::from(policy.is_some()) + usize::from(profile.is_some());
+        if changes.len() != 5 + 2 * pairs + usize::from(resolver.is_some()) {
+            return None;
+        }
+        if pairs == 0 {
+            if rest != ["source-address-translation", "{", "type", "automap", "}"] {
+                return None;
+            }
+            return http_options::classify(codes, name, settings, attached, resolver);
+        }
+        if !tls || !http {
+            return None;
+        }
+    }
     if tls && http && derived.is_empty() {
         expected.extend(["/Common/clientssl", "{", "context", "clientside", "}"]);
     } else if tls || profile.is_some() || policy.is_some() {
@@ -226,6 +264,15 @@ pub fn classify(tx: &Value, base: &str, change: &str, codes: &[&str]) -> Option<
         if group(&mut rest, "policies")? != [name, "{", "}"] {
             return None;
         }
+    }
+    if let Some((_, settings)) = http_options {
+        if !matches!(primary.as_slice(), [] | [(COOKIE, Some(true))])
+            || fallback.is_some()
+            || rest != ["source-address-translation", "{", "type", "automap", "}"]
+        {
+            return None;
+        }
+        return http_options::secured(codes, &settings, policy.is_some(), profile.is_some(), resolver);
     }
     // A custom profile with explicit settings is a separate service shape.
     // Do not let it inherit an unrelated stock persistence or SNAT result.

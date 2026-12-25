@@ -146,6 +146,8 @@ fn field(buf: &mut String, k: &str, f: &Field, creating: bool, kind: &str) -> Re
             && f.val().is_some_and(checks::cookie_name) => {}
         "hash-offset" | "hash-length" if kind == "ltm persistence cookie"
             && f.val().and_then(checks::cookie_hash_number).is_some() => {}
+        "accept-xff" | "response-chunking" if kind == "ltm profile http"
+            && f.val().is_some_and(|n| crate::http_options::option(k, n)) => {}
         "translate-address" | "translate-port"
             if kind == "ltm virtual" && matches!(f.val(), Some("enabled" | "disabled")) => {}
         "address"
@@ -414,6 +416,13 @@ fn http_aliases<'a>(
         let Some(listener) = state.get(key).filter(|o| o.kind == "ltm virtual") else {
             continue;
         };
+        // A newly attached profile with explicit options may be removed
+        // only after its listener. The alias-only rule below stays separate.
+        if let Some(profile) = crate::http_options::removable(state, listener, release) {
+            if !base.contains_key(profile) {
+                result.insert(profile);
+            }
+        }
         let Some(list) = listener.fields.get("profiles").and_then(Field::list) else {
             continue;
         };
