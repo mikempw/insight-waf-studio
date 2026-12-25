@@ -2,8 +2,9 @@
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {readFileSync,writeFileSync} from 'node:fs';
+import {editVectors} from '../public/rc91-edit-vectors.mjs';
 import {orderVectors} from '../test/rc91-order-vectors.mjs';
-import {checkProtocolReceipt,protocolVectors,checkOrderReceipt} from '../test/rc91-protocol-trial.mjs';
+import {checkProtocolReceipt,protocolVectors,checkOrderReceipt,checkEditReceipt} from '../test/rc91-protocol-trial.mjs';
 
 const sha=text=>createHash('sha256').update(text).digest('hex');
 const receiptDigest='e20fcc2e38e7661db4ad9f7dc978c1ce21b4e108d23528937bfb184eb677e89e';
@@ -18,15 +19,25 @@ const alternatives=new Map([
 const orderPin='fb9409b2376f05749ebbed2607a14b19c4ff291690bbccf94ec596452e8bd00f';
 export function protocolIndex(source){return makeIndex(source,false)}
 export function orderIndex(source){return makeIndex(source,true)}
-function makeIndex(source,order){
- const pin=order?orderPin:receiptDigest;
+const editPin='f9cf50752eaa8641a61d652537095fea386c71ddf518b20f7df59eff4fdf1c76';
+const corrections=new Map([
+ ['priority-missing-member','priority-forward'],['ratio-zero','ratio-forward'],
+ ['monitor-missing','monitor-forward'],['add-duplicate','add-forward'],
+ ['protocol-wrong','protocol-reverse'],['protocol-only','protocol-forward'],
+ ['profile-only','protocol-forward'],['profile-wrong','profile-reverse'],
+ ['snat-wrong','snat-reverse'],['snat-missing','snat-forward'],
+ ['switch-wrong','switch-reverse'],['switch-missing','switch-forward']
+]);
+export function editIndex(source){return makeIndex(source,false,true)}
+function makeIndex(source,order,edit=false){
+ const pin=edit?editPin:order?orderPin:receiptDigest;
  assert.ok(typeof source==='string'&&source.length<=16384);
  const normalized=source.replaceAll('\r\n','\n');
  assert.equal(sha(normalized),pin);
- const {version,build,profiles,started,finished,vectorDigest,evidence,reports}=(order?checkOrderReceipt:checkProtocolReceipt)(JSON.parse(normalized));
+ const {version,build,profiles,started,finished,vectorDigest,evidence,reports}=(edit?checkEditReceipt:order?checkOrderReceipt:checkProtocolReceipt)(JSON.parse(normalized));
  assert.deepEqual(reports[0],reports[1]);
  const rows={},examples={};
- const vectors=order?orderVectors():protocolVectors();
+ const vectors=edit?editVectors():order?orderVectors():protocolVectors();
  for(const [i,{id,commands}] of vectors.entries()){
   const key=sha(commands.join('\n'));
   assert.ok(!Object.hasOwn(rows,key));
@@ -34,9 +45,9 @@ function makeIndex(source,order){
   assert.equal(label,id);
   assert.ok(['ACCEPTED','MCPD_REJECTED'].includes(status));
   const bucket=status==='ACCEPTED'?'A':'R';
-  const rejected=order?/-(?:leave-pool|referenced-pool|vlan-first)$/.test(id):alternatives.has(id);
+  const rejected=edit?corrections.has(id):order?/-(?:leave-pool|referenced-pool|vlan-first)$/.test(id):alternatives.has(id);
   assert.equal(rejected,bucket==='R');
-  const target=order?(rejected?id.split('-')[0]+'-canonical':null):alternatives.get(id)??null;
+  const target=edit?corrections.get(id)??null:order?(rejected?id.split('-')[0]+'-canonical':null):alternatives.get(id)??null;
   if(target){
    const j=vectors.findIndex(r=>r.id===target);
    assert.deepEqual(reports[0][j],[target,'ACCEPTED',null]);
@@ -44,7 +55,7 @@ function makeIndex(source,order){
   }
   rows[key]=[id,commands.length,bucket,code,[[bucket,code],[bucket,code]],target];
  }
- const index={schema:1,purpose:order?'paired-order-reference':'paired-protocol-reference',version,build,profiles,
+ const index={schema:1,purpose:edit?'paired-edit-reference':order?'paired-order-reference':'paired-protocol-reference',version,build,profiles,
   started,finished,recordedAt:new Date(finished).toISOString(),vectorDigest,evidence,receiptDigest:pin,
   validationOnly:true,unchanged:true,status:'HOLD',nativeVerified:false,eligible:false,
   rollbackVerified:false,reentryAuthorized:false,deploymentEnabled:false,rows,examples};
@@ -56,10 +67,10 @@ function makeIndex(source,order){
 
 if(import.meta.main){
  const [mode]=process.argv.slice(2);
- const order=process.argv[3]==='--order';
- const path=order?new URL('../public/rc91-order-data.mjs',import.meta.url):output;
- assert.ok(process.argv.length===(order?4:3)&&['--write','--check'].includes(mode));
- const {module,binding}=(order?orderIndex:protocolIndex)(readFileSync(order?new URL('../test/rc91-ve-order.json',import.meta.url):input,'utf8'));
+ const order=process.argv[3]==='--order',edit=process.argv[3]==='--edit';
+ const path=edit?new URL('../public/rc91-edit-data.mjs',import.meta.url):order?new URL('../public/rc91-order-data.mjs',import.meta.url):output;
+ assert.ok(process.argv.length===(order||edit?4:3)&&['--write','--check'].includes(mode));
+ const {module,binding}=(edit?editIndex:order?orderIndex:protocolIndex)(readFileSync(edit?new URL('../test/rc91-ve-edit.json',import.meta.url):order?new URL('../test/rc91-ve-order.json',import.meta.url):input,'utf8'));
  if(mode==='--write')writeFileSync(path,module,{flag:'wx'});
  assert.equal(readFileSync(path,'utf8').replaceAll('\r\n','\n'),module);
  console.log(JSON.stringify({binding,status:'HOLD',deploymentEnabled:false}));
