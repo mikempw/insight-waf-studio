@@ -300,9 +300,25 @@ export async function serviceAudit(native=false,selected=['explicit','listeners'
      }
     }
     if(waf&&!held){
-     // Remove the listener, then try deleting a policy target while its
-     // LTM reference still exists. An unused shop pool is not a dependency.
-     const targets=[['policyFirst','asm policy /Common/waf91_guard']];
+     // An unconditional disable leaves the ASM object independent. Reordering
+     // that delete is reversible but must not lift the service block.
+     const targets=[];
+     if(change.includes('asm enable policy /Common/waf91_guard')){
+      targets.push(['policyFirst','asm policy /Common/waf91_guard']);
+     }else{
+      assert.equal(module,'waf/global-disable');
+      assert.match(change,/actions \{ 0 \{ asm disable \} \}/);
+      const reordered=lines.slice(),i=reordered.indexOf('delete asm policy /Common/waf91_guard');
+      assert.ok(i>1,module);
+      reordered.splice(1,0,...reordered.splice(i,1));
+      const early=await inspect(reordered.join('\n'));
+      assert.equal(early.status,'PASS');
+      assert.equal(early.manual_rollback.matches_baseline,true);
+      assert.equal(early.rollback_gate.verified,true);
+      assert.equal(early.native_verified,false);
+      assert.equal(early.change_report.decision,'BLOCK');
+      assert.ok(early.change_report.factors.some(f=>f.code==='ASM_DISABLED'&&f.points===80));
+     }
      if(change.includes('forward select pool /Common/waf91_shop'))
       targets.push(['poolFirst','ltm pool /Common/waf91_shop']);
      for(const [key,name] of targets){

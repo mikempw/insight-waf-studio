@@ -149,11 +149,11 @@ test('strict WAF recovery, held structural checks, premature deletions and origi
   priorUnknown:118,priorDisagreements:2,priorFalsePass:0});
  assert.deepEqual(r.comparisons.guards,{counts:{ACCEPTED:84,MCPD_REJECTED:72,SYNTAX_REJECTED:6},
   priorUnknown:94,priorDisagreements:6,priorFalsePass:0});
- assert.deepEqual([r.accepted,r.rejected,r.verified,r.negativeControls],[124,236,24,168]);
- assert.deepEqual(r.wafStructure,{held:100,omissions:734});
- assert.deepEqual(r.wafOrder,{policyFirst:24,poolFirst:12});
- assert.deepEqual([r.rehearsals.total,r.rehearsals.structural],[100,100]);
- assert.deepEqual(r.rehearsals.counts,{STRUCTURAL_ONLY:100});
+ assert.deepEqual([r.accepted,r.rejected,r.verified,r.negativeControls],[124,236,32,224]);
+ assert.deepEqual(r.wafStructure,{held:92,omissions:678});
+ assert.deepEqual(r.wafOrder,{policyFirst:31,poolFirst:15});
+ assert.deepEqual([r.rehearsals.total,r.rehearsals.structural],[92,92]);
+ assert.deepEqual(r.rehearsals.counts,{STRUCTURAL_ONLY:92});
  assert.equal(Object.keys(r.corrections).length,118);
  assert.ok(Object.values(r.corrections).every(n=>n===2));
  for(const key of ['freshDeviceCheck','committedRecovery','trafficVerified','deploymentEnabled'])assert.equal(r[key],false);
@@ -197,7 +197,7 @@ function worker(name){
  };
 }
 const strict=worker('offline-worker.js'),predict=worker('rc88-native-worker.js');
-async function synthetic(profile,change){
+async function synthetic(profile,change,risk=null){
  const base=modeledBaseline(profile),target='17.5.1.6';
  const tx=await strict({base,change,target,mode:1,strict:true,network:''});
  const model=await predict({base,change,target});
@@ -214,7 +214,17 @@ async function synthetic(profile,change){
  }else{
   assert.equal(bound.source,'RUST_MODEL');
   assert.equal(bound.prediction,model.result.prediction);
-  assert.equal(bound.blocked,tx.status!=='PASS');
+  assert.equal(bound.blocked,tx.status!=='PASS'||!!risk);
+  if(risk){
+   assert.equal(tx.change_report.decision,'BLOCK');
+   if(profile==='asm,ltm'){
+    assert.equal(tx.status,'PASS');
+    assert.ok(tx.change_report.factors.some(f=>f.code===risk&&f.points===80));
+   }else{
+    assert.equal(tx.status,'REVIEW');
+    assert.ok(tx.findings.some(f=>f.code===risk));
+   }
+  }
   assert.equal(bound.eligible,false);
  }
  assert.equal(wafForText(change),null);
@@ -228,10 +238,14 @@ async function synthetic(profile,change){
 
 test('synthetic renamed WAF services predict the paired class without inheriting a recorded outcome',async()=>{
  const rows=await observations();
+ const disabled=['combined-default-disable','combined-except-shop','conditional-default-disable','conditional-except-shop','global-disable'];
+ const inactive=['global-inactive','combined-guard-inactive','conditional-guard-inactive'];
  for(const [p,profile] of profiles.entries()){
   const passed=[],counts={};
   for(const {module,text,outcomes} of rows){
-   const model=await synthetic(profile,rename(text));
+   const id=module.split('/')[1];
+   const risk=disabled.includes(id)?'ASM_DISABLED':inactive.includes(id)?'ASM_ASSOCIATION':null;
+   const model=await synthetic(profile,rename(text),risk);
    const [,status,code]=outcomes[p];
    const expected=status==='ACCEPTED'?(model.strict==='PASS'?'MODELED_PASS':'ACCEPTANCE_POSSIBLE'):'REJECTION_RISK';
    assert.equal(model.result.prediction,expected,module);
@@ -248,12 +262,14 @@ test('synthetic renamed WAF services predict the paired class without inheriting
    counts[key]=(counts[key]??0)+1;
   }
   assert.deepEqual(passed.sort(),[
+   ...(profile==='asm,ltm'?[...disabled,...inactive]:[]),
    'combined-default-enable','combined-guard-https','combined-guard-late-declaration',
    'combined-guard-gap','combined-guard-pool-and-waf','combined-guard-by-host',
    'conditional-default-enable','conditional-guard-https','conditional-guard-late-declaration',
    'global-standard','global-https','global-late-declaration'
   ].sort());
-  assert.deepEqual(counts,{PASS_MODELED_PASS:12,REVIEW_ACCEPTANCE_POSSIBLE:50,FAIL_REJECTION_RISK:118});
+  assert.deepEqual(counts,{PASS_MODELED_PASS:profile==='asm,ltm'?20:12,
+   REVIEW_ACCEPTANCE_POSSIBLE:profile==='asm,ltm'?42:50,FAIL_REJECTION_RISK:118});
  }
 });
 
