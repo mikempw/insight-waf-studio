@@ -114,6 +114,11 @@ async function compare(base,proposal,profile,capacity){
     pair=cookiePair(proposal);
    }
   }
+  if(!pair&&(proposal.includes('ltm profile http /Common/stick91_front ')||
+    proposal.includes('ltm virtual /Common/stick91_shop_service '))){
+   const {httpOptionsPair}=await import('./rc91-httpoptions-builder.mjs');
+   pair=httpOptionsPair(proposal);
+  }
   if(!pair&&proposal.includes('/Common/snat91_service ')){
    const [{snatAlternative},{snatForText}]=await Promise.all([
     import('./rc91-snat-alternatives.mjs'),import('./rc91-snat-builder.mjs')

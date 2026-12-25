@@ -1,0 +1,132 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {createHash} from 'node:crypto';
+import {comparePart,predict,profiles,readObservation} from './rc91-matrix.mjs';
+import {editInspector} from './rc91-edit-replay.mjs';
+import {modeledBaseline,recordedMerge} from '../public/merge-generator.mjs';
+import {httpOptionsPair} from '../public/rc91-httpoptions-builder.mjs';
+import {httpoptionsExamples} from '../public/rc91-httpoptions-examples.mjs';
+import {httpchainsExamples} from '../public/rc91-httpchains-examples.mjs';
+import {httpproxyExamples} from '../public/rc91-httpproxy-examples.mjs';
+import {httpmoreExamples} from '../public/rc91-httpmore-examples.mjs';
+import {structuralCandidate,rehearseStructure} from '../public/rc91-structural-inverse.mjs';
+
+const cases={httpoptions:httpoptionsExamples,httpchains:httpchainsExamples,httpproxy:httpproxyExamples,httpmore:httpmoreExamples};
+const pins={
+ 'httpoptions-plan':'05f7ec0418f9120254384279e57d58d6d6993fcae2f05c50973d470cc3c9693b',
+ 'httpchains-plan':'0934318257bd039b0045307f06b0e4cfbff43773feec5afe3947301b7217c282',
+ 'httpproxy-plan':'2b3b719311a07d2f3dffdb2c2db4150afff6f8e513ac3dd8b334ac4610712167',
+ 'httpmore-plan':'0543a9cef908f0ff4d963e81cc7537bdb6f8ae7b4686a0a6825360b5bfdee6f0',
+ 'httpmore-candidate':'74806cf0805c54f26883f0840d42c5e9584e726b99ee6a04ea706e7f2ca2537d',
+};
+function frozen(name){
+ const raw=readFileSync('test/rc91-'+name+'.json','utf8').replaceAll('\r\n','\n');
+ assert.equal(createHash('sha256').update(raw).digest('hex'),pins[name]);
+ const {profiles:input,results}=JSON.parse(raw);
+ assert.deepEqual(input,profiles);
+ assert.equal(results.length,1);
+ return results[0];
+}
+export async function auditHttpOptions(native=false){
+ const {inspect,target}=editInspector(native,'merge');
+ const current=await predict(Object.keys(cases),native);
+ const report={},references=new Map(),receipts={};
+ for(const [part,make] of Object.entries(cases)){
+  receipts[part]=await readObservation(part);
+  for(const [index,row] of make().entries()){
+   assert.ok(!references.has(row.text),row.id);
+   references.set(row.text,{part,index,row});
+  }
+ }
+ for(const plan of current.results){
+  const {part}=plan,rows=cases[part]();
+  const receipt=receipts[part];
+  assert.deepEqual(receipt.reports[0],receipt.reports[1]);
+  assert.equal(receipt.reports[0].length,rows.length);
+  const prior=frozen(part+'-plan');
+  const baseline=comparePart(prior,receipt);
+  const score=comparePart(plan,receipt);
+  assert.deepEqual([score.disagreements,score.strictConflicts,score.unknown],[[],[],[]]);
+  const stats=report[part]={counts:score.counts,originalErrors:baseline.disagreements.length,
+   originalFalsePasses:baseline.strictConflicts.length,originalUnknown:baseline.unknown.length,
+   originalBlockedAccepts:0,strictRejected:0,reviewRejected:0,modeled:0,structural:0,alternatives:0,omissions:0,premature:0,configured:0};
+  if(part==='httpmore'){
+   const saved=frozen('httpmore-candidate');
+   const blind=comparePart(saved,receipt);
+   assert.deepEqual([blind.disagreements,blind.strictConflicts,blind.unknown],[[],[],[]]);
+   assert.deepEqual(saved,plan);
+  }
+  for(const [side,modules] of profiles.entries()){
+   const base=modeledBaseline(modules);
+   const results=receipt.reports[side];
+   for(const [i,{id,text,group,mode}] of rows.entries()){
+    const tx=await inspect(base,text);
+    const ref=await recordedMerge(base,text,modules,target,tx);
+    assert.ok(ref.match&&!ref.eligible,id);
+    const status=results[i][1];
+    assert.equal(ref.record.native,status,id);
+    if(status==='ACCEPTED'&&prior.rows[side].strict[i]==='F')stats.originalBlockedAccepts++;
+    const [reason,replacement]=httpOptionsPair(text)??[];
+    const flow=JSON.stringify({source:'203.0.113.11',destination:part==='httpmore'?'198.51.100.149':'198.51.100.99',
+     protocol:'tcp',port:group==='http'?80:443,hostname:'shop.example.invalid',uri:'/shop'});
+    const trace=(await inspect(base,text,undefined,flow)).flow.after?.http_options;
+    if(trace?.status==='CONFIGURED'){
+     assert.equal(status,'ACCEPTED',id);
+     assert.equal(trace.client_ssl,group!=='http',id);
+     assert.equal(trace.profile,part==='httpmore'?'/Common/stick91_shop_front':'/Common/stick91_front',id);
+     for(const field of ['native_verified','traffic_verified','headers_verified'])assert.equal(trace[field],false,id);
+     stats.configured++;
+    }
+    if(status!=='ACCEPTED'){
+     assert.ok(ref.blocked&&tx.status!=='PASS'&&!tx.rollback_gate.verified,id);
+     // Exact alternative may add a resolver while keeping the proxy type.
+     const alt=references.get(replacement);
+     assert.ok(reason&&alt&&replacement!==text,id);
+     assert.equal(alt.row.group,group,id);
+     assert.equal(alt.row.mode,mode,id);
+     assert.equal(receipts[alt.part].reports[side][alt.index][1],'ACCEPTED',id);
+     if(id.endsWith('-explicit')||part==='httpproxy'){
+      assert.equal(alt.part,'httpproxy',id);
+      assert.equal(alt.row.key,'linked',id);
+      assert.equal(alt.row.id,id.replace(/-(absent|unused)$/,'')+'-linked',id);
+     }
+     stats[tx.status==='FAIL'?'strictRejected':'reviewRejected']++;
+     stats.alternatives++;
+     continue;
+    }
+    assert.ok(!replacement,id);
+    const modeled=tx.status==='PASS';
+    assert.equal(tx.rollback_gate.verified,modeled,id);
+    const undo=modeled?tx.generated_rollback.script:await structuralCandidate({base,change:text,modules,tx});
+    assert.ok(undo,id);
+    if(!modeled){
+     const rehearsal=await rehearseStructure({base,change:text,modules,tx},req=>
+      inspect(base,text,req.target.split('\n').slice(1).join('\n')||undefined));
+     assert.equal(rehearsal?.outcome,'STRUCTURAL_ONLY',id);
+     assert.ok(rehearsal.blocked&&!rehearsal.rollbackVerified,id);
+    }
+    const lines=undo.replace(/\n$/,'').split('\n');
+    assert.deepEqual(lines.toSorted(),text.trimEnd().split('\n').map(line=>'delete '+line.split(' {')[0]).sort(),id);
+    const restored=await inspect(base,text,undo);
+    assert.equal(restored.manual_rollback.matches_baseline,true,id);
+    assert.equal(restored.rollback_gate.verified,modeled,id);
+    assert.equal(restored.status,modeled?'PASS':'REVIEW',id);
+    stats[modeled?'modeled':'structural']++;
+    for(const [j,line] of lines.entries()){
+     const rest=lines.filter((_,k)=>k!==j);
+     const partial=await inspect(base,text,rest.join('\n'));
+     assert.ok(!partial.rollback_gate.verified&&!partial.manual_rollback.matches_baseline,id);
+     stats.omissions++;
+     // A listener must be removed before any of its direct dependencies.
+     if(!line.startsWith('delete net dns-resolver ')&&!text.split('ltm virtual ').at(-1).includes(line.split(' ').at(-1)+' '))continue;
+     if(line.startsWith('delete ltm virtual '))continue;
+     const early=await inspect(base,text,[line,...rest].join('\n'));
+     assert.ok(!early.rollback_gate.verified&&!early.manual_rollback.matches_baseline,id);
+     stats.premature++;
+    }
+   }
+  }
+ }
+ return report;
+}
+if(import.meta.main)console.log(JSON.stringify(await auditHttpOptions(process.argv.includes('--native')),null,2));

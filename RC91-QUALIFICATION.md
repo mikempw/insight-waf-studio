@@ -2,6 +2,10 @@
 
 ## Current paired validation
 
+Use the six `-http-profiles` files. [HTTP profile checks](RC91-HTTP-PROFILES.md) cover header and body options, client SSL, WAF, access and persistence. These checks leave both recovery holds in place.
+
+## Earlier cookie persistence checks
+
 Use the six `-cookie` files. [Cookie persistence](RC91-COOKIE.md) covers custom profiles, validation-only TMSH edits, and incorrect rollback values. [Source address persistence](RC91-SOURCE-MASK.md) compares custom masks, timeouts and historical HTTP traffic. [DNS site failover](RC91-FAILOVER.md) covers the two-site health model, paired file observations and historical DNS replies. [HTTP method routing and WAF fallbacks](RC91-METHODS.md) covers method predicates, explicit protection for other requests and a separate prediction trial. [Firewall ports and service paths](RC91-FIREPORTS.md) covers 160 paired file comparisons, staged and enforced rules, and structural rollback. [Node and member availability](RC91-AVAILABILITY.md) covers TMSH and file validation, service capacity and incomplete undo. [LTM priority and HTTP responses](RC91-PRIORITY-TRAFFIC.md) covers 56 paired batches and a separate historical replay of 144 replies. [Destination translation](RC91-DNAT.md) compares staged transactions with edits to populated services and checks each backend endpoint. [IPv6 gateway checks](RC91-IPV6.md) cover host routes, equivalent address spellings and different paths to each backend. [Routed service checks](RC91-GATEWAYS.md) cover the client VLAN, self IPs, static routes, pool members and SNAT together. [iRule pool selection](RC91-IRULES.md) covers the paired validation of HTTP path, hostname, request and connection events. [DNS, HTTPS and WAF](RC91-DNS-WAF.md) covers 120 additional declarations per VE. These results apply to the recorded TMOS build and do not establish live traffic or committed recovery.
 
 ## Earlier pool health checks

@@ -21,7 +21,8 @@ const tiers=[
  ['apm policy agent ending-deny'],
  ['apm policy customization-group'],
  ['ltm snat-translation','ltm persistence cookie','ltm persistence source-addr','security firewall address-list','ltm node','ltm profile http','ltm profile dns','ltm profile client-ssl','ltm profile server-ssl','net self','gtm datacenter'],
- ['apm resource webtop','apm url-filter','ltm lsn-pool','ltm profile analytics','pem policy',
+ // Resolver references must outlive the HTTP profiles that use them.
+ ['net dns-resolver','apm resource webtop','apm url-filter','ltm lsn-pool','ltm profile analytics','pem policy',
   'security anti-fraud profile','security dos profile','sys url-db url-category','security log profile'],
  ['net vlan','ltm monitor https','ltm monitor http','ltm monitor tcp','gtm monitor tcp','gtm monitor http','gtm monitor https'],
  ['sys application service','cm device-group','auth partition']
@@ -104,6 +105,10 @@ async function known({base,change,modules,version:v=version,build:b=build}){
   const {sourcemoreExamples}=await import('./rc91-sourcemore-examples.mjs');
   measuredSource=[...sourcemaskExamples(),...sourcemoreExamples()].some(row=>row.text===change);
   check(measuredSource);
+ }
+ if(/^net dns-resolver /m.test(change)){
+  const {httpproxyExamples}=await import('./rc91-httpproxy-examples.mjs');
+  check(httpproxyExamples().some(row=>row.key==='linked'&&row.text===change));
  }
  let measuredCookie=false;
  if(/^ltm persistence cookie [^\n]+ method /m.test(change)){

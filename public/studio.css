@@ -666,11 +666,15 @@ dialog::backdrop{background:#06193299;backdrop-filter:blur(3px)}
 :is(#vHttpDrafts,#vFaststackDrafts,#vPriorityDrafts,#vAvailabilityDrafts) button{max-width:100%;white-space:normal;height:auto}
 #vAvailabilityReview .unavailable{background:#ffedf0;border-left:3px solid currentColor;color:#8d2130;padding:8px 10px}
 #vAvailabilityReview li p{margin:4px 0;padding-top:5px;border-top:1px solid var(--line)}
-:is(#vAdminBuilder,#vFireportsBuilder,#vMethodsBuilder){margin:10px 12px}
-:is(#vAdminDrafts,#vFireportsDrafts,#vMethodsDrafts){padding:0 12px 10px;border-left:3px solid var(--teal)}
-:is(#vAdminDrafts,#vFireportsDrafts,#vMethodsDrafts) :is(select,label){width:100%;min-width:0}
-:is(#vAdminDrafts,#vFireportsDrafts,#vMethodsDrafts) button{max-width:100%;height:auto;white-space:normal}
-:is(#vAdminDrafts,#vFireportsDrafts,#vMethodsDrafts) .stackSettings label:last-child,#vAvailabilityDrafts .stackSettings label:last-child{grid-column:1/-1}
+:is(#vAdminBuilder,#vFireportsBuilder,#vMethodsBuilder,#vHttpOptionsBuilder){margin:10px 12px}
+#vHttpOptionsBuilder[open]+#vH2Drafts{display:none}
+#verifyDialog #vHttpOptionsDrafts .stackSettings label{margin:3px 0;gap:3px}
+#vHttpOptionsMap{margin-top:12px;overflow-wrap:anywhere}
+#vHttpOptionsMap ul{padding-left:1.2em;margin:5px 0}
+:is(#vAdminDrafts,#vFireportsDrafts,#vMethodsDrafts,#vHttpOptionsDrafts){padding:0 12px 10px;border-left:3px solid var(--teal)}
+:is(#vAdminDrafts,#vFireportsDrafts,#vMethodsDrafts,#vHttpOptionsDrafts) :is(select,label){width:100%;min-width:0}
+:is(#vAdminDrafts,#vFireportsDrafts,#vMethodsDrafts,#vHttpOptionsDrafts) button{max-width:100%;height:auto;white-space:normal}
+:is(#vAdminDrafts,#vFireportsDrafts,#vMethodsDrafts,#vHttpOptionsDrafts) .stackSettings label:last-child,#vAvailabilityDrafts .stackSettings label:last-child{grid-column:1/-1}
 #vFlow .flowAvailability{padding:8px;border-left:3px solid var(--teal);background:#f2f6fa}
 #vFlow .flowAvailability [role=listitem]{display:grid;gap:3px;border-top:1px solid var(--line);padding-top:6px}
 #vPriorityReview .failed{color:#8d2130;background:#ffedf0;border-left:3px solid currentColor;padding:8px 10px}
@@ -696,8 +700,8 @@ dialog::backdrop{background:#06193299;backdrop-filter:blur(3px)}
 #vFlow :is(.flowMembers,.flowRules){list-style:none;margin:0;padding:0}
 #vFlow :is(.flowMembers,.flowRules) li{display:grid;gap:3px;border-top:1px solid var(--line);padding:8px 0;overflow-wrap:anywhere}
 #vFlow .flowRules span{font-size:13px;color:#52637a}
-#vFlow :is(.flowHealth,.flowDns,.flowDnsSite,.flowPublication,.flowIrule,.flowEgress,.flowWaf,.flowFirewall,.flowPersistence,.flowCookie,.flowSourceGroup,.flowSnat,.flowDnat,.flowHttpStack,.flowSni,.flowAccess){margin:12px 0;padding:10px 12px;background:#f2f6fa;border-left:3px solid var(--teal);border-radius:6px}
-#vFlow :is(.flowHealth,.flowDns,.flowDnsSite,.flowPublication,.flowIrule,.flowEgress,.flowWaf,.flowFirewall,.flowPersistence,.flowCookie,.flowSourceGroup,.flowSnat,.flowDnat,.flowHttpStack,.flowSni,.flowAccess) p:last-child{margin-bottom:0}
+#vFlow :is(.flowHealth,.flowDns,.flowDnsSite,.flowPublication,.flowIrule,.flowEgress,.flowWaf,.flowFirewall,.flowHttpOptions,.flowPersistence,.flowCookie,.flowSourceGroup,.flowSnat,.flowDnat,.flowHttpStack,.flowSni,.flowAccess){margin:12px 0;padding:10px 12px;background:#f2f6fa;border-left:3px solid var(--teal);border-radius:6px}
+#vFlow :is(.flowHealth,.flowDns,.flowDnsSite,.flowPublication,.flowIrule,.flowEgress,.flowWaf,.flowFirewall,.flowHttpOptions,.flowPersistence,.flowCookie,.flowSourceGroup,.flowSnat,.flowDnat,.flowHttpStack,.flowSni,.flowAccess) p:last-child{margin-bottom:0}
 #vFlow .flowEnforced+.flowStaged{border-top:1px solid var(--line);margin-top:10px;padding-top:10px}
 #vFlow .flowMembers span:last-child{color:#52637a}
 #vFlowStatus{font-weight:600}
