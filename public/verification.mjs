@@ -3,6 +3,7 @@ import {example,recordedBatch,editorRows,profileRows,routeRows} from './recorded
 import {ruleBatch,ruleModel,ruleResult} from './change-wizard.mjs';
 import {generatedRecovery,boundRecovery,mergeRecovery,boundMergeRecovery,combinedConstraint,combinedAccessWarning,accessRecoveryAdvice,combinedMonitorWarning,monitorRecoveryAdvice} from './rollback-evidence.mjs';
 import {documentOf} from './document.mjs';
+import {modeledBaseline} from './merge-generator.mjs';
 const sample="#TMSH-VERSION: 17.5.1.6\nsys global-settings {\n    hostname lab.example.invalid\n}\nnet vlan /Common/frontend {\n    tag 101\n}\nltm profile http /Common/shop-http {\n    defaults-from /Common/http\n}\nltm node /Common/app01 {\n    address 192.0.2.11\n}\nltm pool /Common/blue {\n    members {\n        /Common/app01:8080 { address 192.0.2.11 }\n    }\n    monitor /Common/tcp\n}\nltm virtual /Common/shop {\n    destination /Common/198.51.100.10:443\n    ip-protocol tcp\n    pool /Common/blue\n    profiles {\n        /Common/tcp { }\n        /Common/shop-http { }\n    }\n    persist none\n    source-address-translation { type automap }\n}\n",batch="create /cli transaction\ncreate ltm node /Common/app02 address 192.0.2.12\ncreate ltm pool /Common/green monitor tcp members add {\n    /Common/app02:8080 { address 192.0.2.12 }\n}\nmodify ltm virtual /Common/shop pool /Common/green\nsubmit /cli transaction validate-only\n";
 const policyText=(doc,raw=doc.raw)=>doc.root===doc.policy?'{"policy":'+raw.replace(/^\uFEFF/,'')+'}':raw.replace(/^\uFEFF/,'');
 // Single contiguous, lossless undo for the full draft. No JSON normalization.
@@ -907,12 +908,15 @@ export function verification({$,work,api,secured,host,download}){
              tx.change_report.factors.some(f=>f.code==='NO_BACKEND'||f.code==='POOL_PRIORITY_CAPACITY'));
           const trafficReview=evidence?.match&&evidence.blocked&&evidence.record.native==='ACCEPTED'&&
             ['STRICT_REVIEW','RISK_BLOCK'].includes(evidence.comparison?.reason)&&/ltm virtual \/Common\/(h2lab|h2r|h2extra|h2mode|fplab|fpcontrol)_vip /.test(proposal);
-          if(trafficReview||capacity||evidence?.blocked&&(evidence?.timingWarning||
+          const retainedPort=evidence?.match&&evidence.blocked&&evidence.record?.exact&&
+            evidence.record.native==='ACCEPTED'&&evidence.comparison?.reason==='RISK_BLOCK'&&
+            tx.change_report.factors.some(f=>f.code==='DNAT_PORT_MISMATCH'&&f.points===80);
+          if(retainedPort||trafficReview||capacity||evidence?.blocked&&(evidence?.timingWarning||
              evidence?.match&&['MCPD_REJECTED','SYNTAX_REJECTED','INPUT_REJECTED'].includes(evidence.record.native))&&
              !evidence.comparison?.review?.correction&&!evidence.serviceAlternative){
             try{
-              const {serviceComparison,capacityComparison,transportReviewComparison}=await import('./rc91-service-comparison.mjs');
-              const alternative=await (trafficReview?transportReviewComparison:capacity?capacityComparison:serviceComparison)(baseline,proposal,labProfile);
+              const {serviceComparison,capacityComparison,transportReviewComparison,dnatComparison}=await import('./rc91-service-comparison.mjs');
+              const alternative=await (retainedPort?dnatComparison:trafficReview?transportReviewComparison:capacity?capacityComparison:serviceComparison)(baseline,proposal,labProfile);
               if(alternative)evidence.serviceAlternative=alternative;
             }catch{/* A missing comparison cannot change the original decision. */}
           }
@@ -1445,12 +1449,11 @@ export function verification({$,work,api,secured,host,download}){
       if(labProfile)$('vLabProfile').value=labProfile;
     }catch{text('vInputError','Unable to load the local lab profiles.')}
   };
-  $('vUseLab').onclick=async()=>{
-    const token=generation;
+  // Apply before a paste can invalidate the pending baseline selection.
+  $('vUseLab').onclick=()=>{
     try{
-      const {modeledBaseline}=await import('./merge-generator.mjs');
       const profile=$('vLabProfile').value;
-      if(token!==generation||!profile||busy||reading||!merging())return;
+      if(!profile||busy||reading||!merging())return;
       if((base||commands.value)&&!confirm('Replace the baseline and clear any TMSH commands? The proposed merge stays in the editor.'))return;
       useLab(profile,modeledBaseline(profile),$('vMerge').value);
       $('vMerge').focus();

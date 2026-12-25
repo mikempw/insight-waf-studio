@@ -1,6 +1,6 @@
 # RC.91 offline review progress
 
-The six `-settings-rollback` prerelease files use the same 8,880 distinct configuration inputs as [the HTTP profile build](RC91-HTTP-PROFILES.md). The comparison covers 96 groups and 17,882 observations, including duplicates and both module profiles. Each SHA-256 input counts once in this table. An input remains under review if either profile still returns REVIEW.
+The six `-traffic-risks` prerelease files use the same 8,880 distinct configuration inputs as [the HTTP profile build](RC91-HTTP-PROFILES.md). The comparison covers 96 groups and 17,882 observations, including duplicates and both module profiles. Each SHA-256 input counts once in this table. An input remains under review if either profile still returns REVIEW.
 
 | Recorded appliance outcome | At freeze | Still under review | Changed to FAIL | Passed on both profiles after review |
 | --- | ---: | ---: | ---: | ---: |
@@ -8,6 +8,18 @@ The six `-settings-rollback` prerelease files use the same 8,880 distinct config
 | Rejected | 2,474 | 0 | 2,474 | 0 |
 | Warning | 26 | 26 | 0 | 0 |
 | Total | 4,990 | 2,029 | 2,474 | 487 |
+
+## Traffic checks on existing configurations
+
+A verified inverse can coexist with a service block. On both profiles, 109 proposals retain port 443 while members specify 8443. Another 26 lack a matching exported route or self IP subnet for one or more members. All 270 checks moved from REVIEW to BLOCK. These are offline risk findings. The [service tests](test/rc91-service-traffic-risks.test.mjs) cover IPv4 and IPv6, static checks and simulated requests. Check the actual backend listeners and routing table before relying on the predicted path.
+
+In the merge editor, **Compare a lab alternative** shows an existing accepted control for each of the 109 exact proposals. Of those controls, 108 enable port translation alone. Group 3, input 138 also requires an address translation change to match control 137. The comparison leaves the editor unchanged. A missing route requires the real route inventory.
+
+Four APM + LTM checks now restore a stock Web Security attachment in the strict model (contexts 19 and 131, explicit 0 and 16, zero-based). All 30 omissions and four wrong targets failed. Access behavior stays blocked, and ASM + LTM still requires review for each. The unique review count is unchanged.
+
+### Paired recheck on 25 December 2026 UTC
+
+The [settings](test/rc91-ve-prior-recheck.json) and [destination translation](test/rc91-ve-dnat-recheck.json) discard suites matched their earlier reports on TMOS 17.5.1.6 build 0.0.25. Each VE accepted nine settings transactions and 34 translation transactions. MCPD refused two missing-pool transactions per VE with code `01020036:3`. Another 12 per VE stopped at TMSH syntax validation. Both before and after checks matched. The [receipt test](test/rc91-live-recheck.test.mjs) compares both runs. These 114 observations repeat existing tests and add no catalogue entries. The 135 traffic findings use archived merge evidence and offline simulation. No traffic or committed recovery was tested in this recheck.
 
 ## Settings with an explicit prior
 
@@ -27,7 +39,7 @@ Run `node scripts/rc91-prior-replay.mjs --native` and `node --test test/rc91-ssl
 
 The [inverse audit](scripts/rc91-inverse-audit.mjs) now covers all 36 held checks across the 27 accepted independent access inputs. All 36 restored the modeled object list. All 385 omissions and 36 wrong targets failed. Four checks had a profile declared after its virtual server. The audit follows references so it removes the listener first. The [regression test](test/rc91-inverse-audit.test.mjs) also confirms that reversing that order fails. These checks stay outside the editor lookup. They leave both the access and deployment holds intact.
 
-Of 17,760 profile checks, 8,282 were refused and 5,757 restored the strict model. Another 3,399 restored only the object list (3,311 original, 52 warning and 36 independent access checks). The remaining 322 checks cover 161 configurations on both profiles.
+Of 17,760 profile checks, 8,282 were refused and 5,761 restored the strict model. Another 3,395 restored only the object list (3,307 original, 52 warning and 36 independent access checks). The remaining 322 checks cover 161 configurations on both profiles.
 
 | Configurations without a removal test | Evidence needed |
 | --- | --- |
@@ -77,7 +89,7 @@ Six existing changes now pass strict rollback on one of the two modeled profiles
 | [Explicit proxy 18 and 21](test/rc91-ve-matrix-httpproxy.json) | APM and LTM | Empty resolver and no decision path. Test forwarding and authentication. |
 | [Persistence 84 and 87](test/rc91-ve-matrix-persistence.json) | APM and LTM | Select a single default or remove the duplicate cookie attachment. Configure and test the access policy and session affinity. |
 
-All 44 single-step omissions and six mistargeted removals failed. The two combined proxy declarations requiring both security modules remain held on both profiles. The 2,003 accepted inputs still under review consist of 337 with verified removal on one profile and 1,666 with neither. Recorded acceptance does not establish TMM behavior or committed rollback.
+All 44 single-step omissions and six mistargeted removals failed. The two combined proxy declarations requiring both security modules remain held on both profiles. The 2,003 accepted inputs still under review consist of 341 with verified removal on one profile and 1,662 with neither. Recorded acceptance does not establish TMM behavior or committed rollback.
 
 ## Access policy attachments
 
@@ -99,7 +111,7 @@ The protected proxy checks above cover four of the six examples with security at
 
 ## Profile comparisons and readbacks
 
-Choose **Rehearse rollback offline** for a held proposal on its original modeled profile. When the same declaration has suitable evidence elsewhere, expand **Same change on other VE profiles**. For 507 distinct proposals, 695 held profile checks have 705 comparisons. Of those comparisons, 319 use the other original profile and 386 use earlier inventories. Each comparison requires an exact validation-only acceptance, local restoration and rejection of an incomplete or mistargeted inverse. The editor keeps 201 separate deployment blocks visible and flags six comparisons where the model omits SSLO provisioning. No comparison changes the original result or supplies a deployable script.
+Choose **Rehearse rollback offline** for a held proposal on its original modeled profile. When the same declaration has suitable evidence elsewhere, expand **Same change on other VE profiles**. For 511 distinct proposals, 699 held profile checks have 709 comparisons. Of those comparisons, 323 use the other original profile and 386 use earlier inventories. Each comparison requires an exact validation-only acceptance, local restoration and rejection of an incomplete or mistargeted inverse. The editor keeps 205 separate deployment blocks visible and flags six comparisons where the model omits SSLO provisioning. No comparison changes the original result or supplies a deployable script.
 
 An explicit analytics readback now supports all six orders of the three observed prior fields. The engine keeps other settings intact and holds edits with missing prior values. On a modeled baseline with AFM explicitly provisioned, Studio can remove a detached firewall policy, rule list or linked pair. It blocks deployment because no protected listener has been demonstrated. The original baselines lack that provisioning. The access editor now explains logging, denial paths, logout, iRules and WAF checks for independent access drafts.
 
@@ -119,7 +131,7 @@ The tests keep unsupported versions and ambiguous inputs on review. They never i
 
 ### Reproduce the inverse checks
 
-Run `node scripts/rc91-inverse-audit.mjs --csv checks.csv` from the repository root with Node 24. Use a new file name. The command reads the frozen inputs and pinned observations, then tests the complete script, each omission and a changed target where available. It writes only identifiers, hashes, statuses, finding codes and counts. A structural match leaves the rollback gate blocked. This build checked 3,311 structural matches, blocked all 20,637 omissions from those scripts and blocked all 3,311 wrong targets. The report has 17,760 rows with SHA-256 `7183df9a5878dcf82fe300e332fbf629d71d6fe09475fd3bbbd5a1b761324145`. The 52 warning replays and 36 independent access replays are counted separately.
+Run `node scripts/rc91-inverse-audit.mjs --csv checks.csv` from the repository root with Node 24. Use a new file name. The command reads the frozen inputs and pinned observations, then tests the complete script, each omission and a changed target where available. It writes only identifiers, hashes, statuses, finding codes and counts. A structural match leaves the rollback gate blocked. This build checked 3,307 structural matches, blocked all 20,607 omissions from those scripts and blocked all 3,307 wrong targets. The report has 17,760 rows with SHA-256 `2dccca7ba83a57d9daca7b124050d86b72e5ed05223c306036c7be1938fab8d7`. The 52 warning replays and 36 independent access replays are counted separately.
 
 ## Earlier HTTP, iRule, health monitor and policy checks
 
@@ -183,7 +195,7 @@ The two original VEs accepted these 126 declarations in validation-only trials o
 
 ## Current totals
 
-Native Rust and WebAssembly agreed on all 17,760 distinct input and profile combinations, including the risk decision and rollback gate. Across 5,757 passing checks, all full scripts restored modeled state. All 29,968 omissions and 5,755 wrong-target controls failed. The independent risk assessment blocked 863 passes, sent 4,627 to review and classified 267 as ready for review. No pass authorizes deployment.
+Native Rust and WebAssembly agreed on all 17,760 distinct input and profile combinations, including the risk decision and rollback gate. Across 5,761 passing checks, all full scripts restored modeled state. All 29,998 omissions and 5,759 wrong-target controls failed. The independent risk assessment blocked 1,137 passes, sent 4,357 to review and classified 267 as ready for review. No pass authorizes deployment.
 
 Both engines block 4,141 recorded refusals. Of 4,713 accepted inputs, 2,710 now pass on both modeled profiles. The editor matches archive entries for 1,976 of the 2,003 remaining accepted reviews. The 27 independent APM prediction checks get model-based guidance without inserting their outcomes into the lookup. All 26 original warnings stay under review.
 

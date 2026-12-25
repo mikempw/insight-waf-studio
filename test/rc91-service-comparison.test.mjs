@@ -44,8 +44,8 @@ test('all four paired service trials preserve independent acceptance and rollbac
  const audit=await serviceAudit();
  assert.deepEqual([audit.accepted,audit.rejected],[244,800]);
  assert.deepEqual(Object.values(audit.corrections).reduce((sum,n)=>sum+n,0),800);
- assert.deepEqual([audit.verified,audit.negativeControls,audit.rehearsals.structural],[48,206,196]);
- assert.equal(audit.rehearsals.total,196);
+ assert.deepEqual([audit.verified,audit.negativeControls,audit.rehearsals.structural],[52,236,192]);
+ assert.equal(audit.rehearsals.total,192);
  assert.deepEqual(Object.fromEntries(Object.entries(audit.comparisons).map(([part,r])=>
   [part,[r.priorFalsePass,r.priorDisagreements,r.priorUnknown]])),
   {explicit:[0,0,32],listeners:[8,8,0],links:[0,0,0],contexts:[56,292,32]});

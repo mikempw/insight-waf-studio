@@ -7,6 +7,7 @@ mod dnat;
 mod dns_listener;
 mod dns_site;
 mod egress;
+pub(super) use egress::destination_risks;
 mod firewall;
 mod health;
 mod http_stack;

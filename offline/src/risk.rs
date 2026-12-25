@@ -210,7 +210,14 @@ pub(super) fn inspect(r: &mut Value, base: &Db, state: &Db) {
             factor(&mut factors, code, 80, reason);
         }
         if crate::apm_listener::risk(state, release) {
-            factor(&mut factors, "ACCESS_PROFILE_REVIEW", 80, "The access policy has no configured decision path. Configure and test authentication, session handling and traffic before using this listener.");
+            let reason = if state.values().any(|o| o.kind == "ltm virtual"
+                && o.fields.get("profiles").and_then(Field::list).is_some_and(|profiles|
+                    profiles.iter().any(|p| p.word == "/Common/websecurity"))) {
+                "The access policy has no configured decision path. The Web Security profile has no attached WAF policy. Check authentication, session behavior and WAF enforcement before deployment."
+            } else {
+                "The access policy has no configured decision path. Configure and test authentication, session handling and traffic before using this listener."
+            };
+            factor(&mut factors, "ACCESS_PROFILE_REVIEW", 80, reason);
         }
         if crate::apm_recovery::deny_graph(state, release) {
             factor(&mut factors, "APM_PAIR", 80, "The only configured access ending is Deny. Confirm the intended policy before use. Authentication, session behavior and service availability are unverified.");
@@ -386,11 +393,25 @@ pub(super) fn inspect(r: &mut Value, base: &Db, state: &Db) {
     changes.sort_by_key(|c| std::cmp::Reverse(number(&c["points"])));
     changes.truncate(100);
     factor(&mut factors, routing.1, routing.0, routing.2);
+    let affected: Set<_> = rows(&m["affected_virtuals"])
+        .filter_map(|id| m["objects"][number(id)].as_str())
+        .collect();
+    let mut selected = Set::new();
     let mut matched = Set::new();
     let mut lost = false;
     for case in rows(&r["suite"]["cases"]).chain(r.get("flow")) {
         if !case["after"].is_object() {
             continue;
+        }
+        // A policy can select a different pool from the default. Check the
+        // projected destination for each matched request independently.
+        let after = &case["after"];
+        if after["outcome"] == "POOL" {
+            if let (Some(v), Some(pool)) = (after["virtual"].as_str(), after["pool"].as_str()) {
+                if let Some(id) = affected.get(format!("ltm virtual {v}").as_str()) {
+                    selected.insert((*id, pool));
+                }
+            }
         }
         if case["before"]["outcome"] == "POOL" && case["after"]["outcome"] != "POOL" {
             lost = true
@@ -411,6 +432,17 @@ pub(super) fn inspect(r: &mut Value, base: &Db, state: &Db) {
         if names.len() < 100 {
             names.push(v)
         }
+    }
+    // Suite summaries retain listener and pool identity even when they omit
+    // individual endpoints. Evaluate the complete selected pool from state.
+    let defaults = affected.iter().filter_map(|key| state.get(*key).map(|v| (v, None)));
+    let paths = selected.iter().filter_map(|(key, pool)| state.get(*key).map(|v| (v, Some(*pool))));
+    let (port_mismatch, route_missing) = flow::destination_risks(state, defaults.chain(paths));
+    if port_mismatch {
+        factor(&mut factors,"DNAT_PORT_MISMATCH",80,"Port translation is disabled. The listener keeps the client destination port, which differs from a configured member port. Confirm the backend listens on the retained port or enable port translation and recheck.");
+    }
+    if route_missing {
+        factor(&mut factors,"EGRESS_ROUTE_MISSING",80,"No exported route or self IP subnet covers at least one pool member. Check the complete routing table, including learned routes, and verify reachability before deployment.");
     }
     if lost {
         factor(&mut factors,"PATH_LOSS",80,"A tested route previously reaching a pool no longer does. Confirm intent even for an expected rejection.")

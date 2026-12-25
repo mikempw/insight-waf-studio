@@ -77,10 +77,11 @@ async function pairedInputs(){
 }
 
 test('every VE record retains its outcome, rollback requirement, findings and separate risk decision',async()=>{
- assert.equal(hash(worker),'aa2a1c70e5d6140b497c4b01ee059bcfe7487e542af4dc20f694526db25124fc');
+ assert.equal(hash(worker),'f035e44dc82de289de2ba12c1500fd61c72e690aa99ac97a49383a46db3fb855');
  const db=new DatabaseSync(':memory:'),inputs=new Map(),counts={};
  try{await refresh(db,undefined,(id,text)=>inputs.set(id,text))}finally{db.close()}
  let blocked=0,review=0,risk=0;
+ const retainedPorts=new Set();
  const holds={MONITOR_ZERO:0,POOL_PRIORITY_CAPACITY:0,RATE_MASK_SCOPE:0,ASM_ASSOCIATION:0,ASM_DISABLED:0};
  const paired=await pairedInputs(),seen=new Set(),deltas=[],extra=[];
  for(const row of index.rows){
@@ -186,6 +187,12 @@ test('every VE record retains its outcome, rollback requirement, findings and se
   if(r.reason==='STRICT_REVIEW')review++;
   if(r.reason==='RISK_BLOCK'){
    risk++;
+   if(tx.change_report.factors.some(f=>f.code==='DNAT_PORT_MISMATCH'&&f.points===80)){
+    assert.deepEqual(pair?.observations,[[0,'ACCEPTED'],[0,'ACCEPTED']]);
+    assert.match(inputs.get(id),/translate-port disabled/);
+    assert.match(inputs.get(id),/:8443 /);
+    retainedPorts.add(q.proposalSha256);
+   }
    assert.equal(r.decision,'ACCEPTED');
    assert.ok(r.rollbackVerified&&r.blocked&&r.reviewRequired);
    tx.change_report.decision='READY_FOR_REVIEW';
@@ -202,7 +209,8 @@ test('every VE record retains its outcome, rollback requirement, findings and se
  assert.deepEqual(seen,new Set([...changed.keys(),...limits.map(x=>x.row)]));
  assert.deepEqual(counts,{ACCEPTED:1063,REJECTED:336,UNKNOWN:5,WARNING:6});
  assert.deepEqual(holds,{MONITOR_ZERO:2,POOL_PRIORITY_CAPACITY:9,RATE_MASK_SCOPE:18,ASM_ASSOCIATION:1,ASM_DISABLED:1});
- assert.deepEqual({blocked,review,risk},{blocked:421,review:39,risk:35});
+ assert.equal(retainedPorts.size,109);
+ assert.deepEqual({blocked,review,risk},{blocked:530,review:39,risk:144});
 });
 
 test('changed inputs, unsupported builds and substitute identities cannot inherit recorded acceptance',async()=>{

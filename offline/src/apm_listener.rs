@@ -46,7 +46,51 @@ fn hook(o: &Obj, state: &Db, release: Option<[u32; 4]>) -> bool {
 // The service graph is removable even though the policy only declares its
 // type. No start item, access decision, session or monitor result is inferred.
 pub(crate) fn risk(state: &Db, release: Option<[u32; 4]>) -> bool {
-    (8..=11).contains(&state.len()) && empty_policy_service(state, release, false).is_some()
+    (8..=11).contains(&state.len())
+        && (empty_policy_service(state, release, false).is_some()
+            || stock_web_bridge(state, release).is_some())
+}
+
+// This stock profile is only an attachment on the listener. There is no
+// ASM policy to remove or infer. Keep the entire graph for undo and flow.
+fn stock_web_bridge(state: &Db, release: Option<[u32; 4]>) -> Option<()> {
+    if release != Some([17, 5, 1, 6]) || !matches!(state.len(), 10 | 11) {
+        return None;
+    }
+    access_pair(state, release)?;
+    let v = state.values().find(|o| o.kind == "ltm virtual")?;
+    let pool = state.get(&format!("ltm pool {}", val(v, "pool")?))?;
+    let access = state.values().find(|o| o.kind == "apm profile access")?;
+    let [web, w, tcp, t, http, h, client, c, server, s, attachment, a] = list(v, "profiles")?
+    else {
+        return None;
+    };
+    let both_sides = match (t.group.as_deref(), h.group.as_deref()) {
+        (Some([]), Some([])) => true,
+        (tcp, http) => pair(tcp, "context", "all") && pair(http, "context", "all"),
+    };
+    let vip = val(v, "destination")?
+        .strip_prefix("/Common/")?
+        .strip_suffix(":443")?;
+    if web.word != "/Common/websecurity"
+        || w.group.as_deref() != Some(&[])
+        || tcp.word != "/Common/tcp"
+        || http.word != "/Common/http"
+        || !both_sides
+        || client.word != "/Common/clientssl"
+        || !pair(c.group.as_deref(), "context", "clientside")
+        || server.word == "/Common/serverssl"
+        || !pair(s.group.as_deref(), "context", "serverside")
+        || attachment.word != access.name
+        || a.group.as_deref() != Some(&[])
+        || !ipv4(vip)
+        || !pair(list(v, "source-address-translation"), "type", "automap")
+        || v.fields.contains_key("policies")
+        || v.fields.contains_key("persist")
+    {
+        return None;
+    }
+    bridge(v, pool, vip, server.word, state, release, true)
 }
 
 fn val<'a>(o: &Obj<'a>, field: &str) -> Option<&'a str> {

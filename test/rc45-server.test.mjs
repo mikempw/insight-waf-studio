@@ -5,12 +5,21 @@ import {once} from 'node:events';
 import {spawn} from 'node:child_process';
 import {createServer} from 'node:http';
 import {tmpdir} from 'node:os';
-import {mkdtempSync,writeFileSync,rmSync} from 'node:fs';
+import {closeSync,fsyncSync,mkdtempSync,openSync,writeFileSync,rmSync} from 'node:fs';
 import {defaults,compile} from '../public/policy.mjs';
 
 async function launch(t,demo){
  const dir=mkdtempSync(tmpdir()+'/rc45-');
- t.after(()=>rmSync(dir,{recursive:true,force:true}));
+ let child;
+ t.after(async()=>{
+   // Close SQLite handles before Windows removes the test directory.
+   if(child?.pid&&child.exitCode===null&&child.signalCode===null){
+     const exited=once(child,'exit');
+     child.kill();
+     await exited;
+   }
+   rmSync(dir,{recursive:true,force:true,maxRetries:3});
+ });
  const probe=createServer().listen(0,'127.0.0.1');
  await once(probe,'listening');
  const port=probe.address().port;
@@ -18,12 +27,11 @@ async function launch(t,demo){
  const operator=randomBytes(32).toString('hex');
  writeFileSync(dir+'/operator',operator);
  writeFileSync(dir+'/targets',JSON.stringify([{id:'one',host:'device.invalid',site:'qa',ca:'missing',tokenFile:'missing'}]));
- const child=spawn(process.execPath,['server.mjs'],{stdio:['ignore','pipe','inherit'],env:{
+ child=spawn(process.execPath,['server.mjs'],{stdio:['ignore','pipe','inherit'],env:{
    PORT:String(port),BIND:'127.0.0.1',TOKEN_FILE:dir+'/operator',STUDIO_DATA:dir,
    INVENTORY:demo?'':dir+'/targets',ALLOW_STAGE:'yes',ALLOW_WORKSPACE_STAGE:'yes',
    ALLOW_INACTIVE_CREATE:'yes',ALLOW_INACTIVE_UPDATE:'yes',REQUIRE_SANDBOX_PASS:'no'
  }});
- t.after(async()=>{if(child.exitCode===null){child.kill();await once(child,'exit')}});
  await Promise.race([once(child.stdout,'data'),once(child,'exit').then(()=>{throw Error('Server exited')})]);
  let session;
  async function post(path,payload={},status=200){
@@ -35,7 +43,19 @@ async function launch(t,demo){
    return result;
  }
  session=(await post('session')).session;
- return Object.assign(post,{origin:'http://127.0.0.1:'+port});
+ return Object.assign(post,{origin:'http://127.0.0.1:'+port,dir});
+}
+
+// Native Windows Node can refuse directory sync. Probe the test filesystem
+// independently so an unexpected write failure still fails the test.
+function syncDenied(dir){
+ if(process.platform!=='win32')return false;
+ const fd=openSync(dir,'r');
+ try{fsyncSync(fd);return false}
+ catch(e){
+   if(e.code==='EPERM'&&e.syscall==='fsync')return true;
+   throw e;
+ }finally{closeSync(fd)}
 }
 
 test('only the two offline workers receive WebAssembly compilation permission and neither can connect',async t=>{
@@ -80,6 +100,13 @@ for(const demo of [false,true])test('legacy writes stay blocked with admin flags
    const plan=await post('work-plan',{raw,ids});
    assert.equal(plan.demo,true);
    const body={raw,ids,ticket:plan.ticket,confirm:plan.name};
+   if(syncDenied(post.dir)){
+     assert.match((await post('work-stage',body,503)).error,/Storage failure/);
+     assert.match((await post('work-stage',body,503)).error,/storage requires attention/);
+     assert.equal((await fetch(post.origin+'/healthz')).status,503);
+     assert.equal((await fetch(post.origin+'/readyz')).status,200);
+     return;
+   }
    const result=await post('work-stage',body);
    assert.deepEqual(result.results,[{device:'lab-1',status:'Simulated'}]);
    assert.match((await post('work-stage',body,400)).error,/Review the plan/);

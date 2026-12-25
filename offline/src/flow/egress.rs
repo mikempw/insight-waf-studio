@@ -102,6 +102,97 @@ fn inspect<'a>(db: &'a Db) -> Option<Inventory<'a>> {
     Some(net)
 }
 
+// A request can hit a listener without reaching its backend. Evaluate
+// affected default pools even when the caller supplies no test request.
+// Keep disabled translation separate from absent exported route coverage.
+pub(crate) fn destination_risks<'a>(
+    db: &'a Db,
+    affected: impl Iterator<Item = (&'a Obj<'a>, Option<&'a str>)>,
+) -> (bool, bool) {
+    let mut mismatch = false;
+    let mut missing = false;
+    let mut inventory = None;
+    let mut checked = Set::new();
+    for (v, selected) in affected {
+        if v.kind != "ltm virtual"
+            || v.repeated
+            || v.fields.contains_key("ip-forward")
+            || (selected.is_none()
+                && (!list(v, "rules").is_empty() || !list(v, "policies").is_empty()))
+        {
+            continue;
+        }
+        let Some((listener, port)) = val(v, "destination").and_then(|s| checks::endpoint(s).ok())
+        else {
+            continue;
+        };
+        let Some(name) = selected.or_else(|| val(v, "pool")) else {
+            continue;
+        };
+        let Some(pool) = db.get(&format!("ltm pool {name}")) else {
+            continue;
+        };
+        if pool.repeated {
+            continue;
+        }
+        let retain = val(v, "translate-port") == Some("disabled") && port != 0;
+        let dest = listener.rsplit('/').next().and_then(address);
+        let check_route = dest.is_some()
+            && val(v, "translate-address") != Some("disabled")
+            && (!list(v, "vlans").is_empty()
+                || db
+                    .range("net route ".to_owned()..)
+                    .next()
+                    .is_some_and(|(k, _)| k.starts_with("net route ")));
+        if !(retain || check_route) {
+            continue;
+        }
+        if !checked.insert((
+            name,
+            retain.then_some(port),
+            dest.filter(|_| check_route).map(|ip| ip.is_ipv4()),
+        )) {
+            continue;
+        }
+        let net = if check_route {
+            inventory.get_or_insert_with(|| inspect(db)).as_ref()
+        } else {
+            None
+        };
+        for (member, body) in checks::pairs(list(pool, "members")) {
+            let Ok((host, service)) = checks::endpoint(member.word) else {
+                continue;
+            };
+            mismatch |= retain && service != 0 && service != port;
+            let Some(net) = net else { continue };
+            if missing || net.paths.is_empty() {
+                continue;
+            }
+            let (opts, dup) = fields(body.unwrap_or_default(), pool.source);
+            if dup {
+                continue;
+            }
+            let addr = opts
+                .get("address")
+                .and_then(Field::val)
+                .or_else(|| {
+                    db.get(&format!("ltm node {host}"))
+                        .and_then(|n| val(n, "address"))
+                })
+                .or_else(|| host.rsplit('/').next())
+                .and_then(address);
+            if let Some(ip) = addr {
+                missing = dest.is_some_and(|d| d.is_ipv4() == ip.is_ipv4())
+                    && !net.paths.iter().any(|p| p.net.contains(ip));
+            }
+        }
+        if mismatch && missing {
+            break;
+        }
+    }
+    (mismatch, missing)
+}
+
 fn assess(
     net: &Inventory,
     dest: IpAddr,
