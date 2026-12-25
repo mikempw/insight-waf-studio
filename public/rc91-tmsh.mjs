@@ -89,6 +89,31 @@ function rejectedPair(batch,f){
 // A later delete or modify can hide a missing reference from the final-state
 // graph. In that case, forecast only the reference forms the lab exercised.
 // Unknown here does not mean MCPD rejected the intermediate state.
+// Only canonical stock names qualify an overwritten monitor list as
+// self-contained. Do not treat the first entry as the entire dependency set.
+function knownMonitorPrefix(tokens,index,created){
+ const stock=name=>['/Common/http','/Common/tcp','/Common/https'].includes(name);
+ const known=name=>stock(name)||created.has('ltm monitor https '+name);
+ const first=tokens[index+1];
+ if(first!=='min'){
+  if(!known(first))return false;
+  for(let i=index+2;tokens[i]==='and';i+=2)if(!known(tokens[i+1]))return false;
+  return true;
+ }
+ const end=tokens.indexOf('}',index+5),n=tokens[index+2];
+ if(tokens[index+3]!=='of'||tokens[index+4]!=='{'||end<0||!/^[1-9][0-9]*$/.test(n))return false;
+ const names=tokens.slice(index+5,end);
+ return Number(n)<=names.length&&names.every(stock)&&new Set(names).size===names.length;
+}
+
+function missingPoolCheck(fields){
+ const match=/^monitor (?:min [1-9][0-9]* of \{ \/Common\/http (\/Common\/[\w.-]+) \}|\/Common\/http and (\/Common\/[\w.-]+))$/.exec(fields);
+ return match?.[1]??match?.[2];
+}
+function conjunctionInList(fields){
+ return /^monitor min [12] of \{ \/Common\/http and \/Common\/tcp \}$/.test(fields);
+}
+
 function transientReferencesKnown(batch){
  const last=new Map(batch.map(({object},i)=>[object,i]));
  const created=new Set();
@@ -106,9 +131,8 @@ function transientReferencesKnown(batch){
     if(vlan<0||!created.has('net vlan '+tokens[vlan+1]))return false;
    }
    if(kind==='ltm pool'){
-    const monitor=tokens.indexOf('monitor'),name=tokens[monitor+1];
-    if(monitor>=0&&!['/Common/tcp','/Common/http','/Common/https'].includes(name)&&
-       !created.has('ltm monitor https '+name))return false;
+    const monitor=tokens.indexOf('monitor');
+    if(monitor>=0&&!knownMonitorPrefix(tokens,monitor,created))return false;
     for(const word of tokens){
      if(!word.includes(':'))continue;
      const member=/^(\/Common\/[\w.-]+):\d+$/.exec(word);
@@ -145,6 +169,8 @@ const outcomes=new Map([['A','ACCEPTED'],['R','MCPD_REJECTED'],['?','INCONCLUSIV
 // Separate evidence from prediction. A discarded cleanup says nothing about
 // the forward-only transaction, a different baseline, or committed recovery.
 const references={
+ quorum:['93ca3945fdae070983a62176bfa1d0bac90ebd30dd62e9a89132ca4af6c9359e',29,()=>import('./rc91-quorum-data.mjs')],
+ threshold:['500500500c0ac6aa4159ae31f5fc4fb7e7b46b16425569ecd83400b33b4dd370',16,()=>import('./rc91-threshold-data.mjs')],
  transient:[transientBinding,20,()=>import('./rc91-transient-data.mjs')],
  protocol:[protocolBinding,24,()=>import('./rc91-protocol-data.mjs')],
  order:[orderBinding,20,()=>import('./rc91-order-data.mjs')],
@@ -154,12 +180,13 @@ const references={
 export const pairedTransient=text=>pairedEvidence(text,'transient');
 export const pairedProtocol=text=>pairedEvidence(text,'protocol');
 export const pairedOrder=text=>pairedEvidence(text,'order');
-export const pairedEdit=async text=>await pairedEvidence(text,'edit')??await pairedEvidence(text,'restore');
+export const pairedEdit=async text=>await pairedEvidence(text,'edit')??await pairedEvidence(text,'restore')??
+ await pairedEvidence(text,'quorum')??await pairedEvidence(text,'threshold');
 async function pairedEvidence(text,kind){
  try{
   const batch=commands(text);
   const [binding,size,load]=references[kind];
-  const protocol=kind==='protocol',order=kind==='order',edit=kind==='edit'||kind==='restore';
+  const protocol=kind==='protocol',order=kind==='order',edit=['edit','restore','quorum','threshold'].includes(kind);
   if(!batch||!/^[a-f0-9]{64}$/.test(binding))return null;
   const {default:data}=await load();
   // Snapshot before digesting. Do not return references to the shared module.
@@ -187,11 +214,12 @@ async function pairedEvidence(text,kind){
   if(bucket!==(agree?a.bucket:'?')||code!==(agree?a.code:null))return null;
   const outcome=agree?a.outcome:a.bucket==='?'||b.bucket==='?'?'INCONCLUSIVE':'PROFILE_DISAGREEMENT';
   let alternative=null;
-  if((protocol||order||edit)&&bucket==='R'){
+  const syntaxRefused=kind==='quorum'&&bucket==='?'&&rows[digest][6]==='5:SYNTAX'&&count===5;
+  if((protocol||order||edit)&&(bucket==='R'||syntaxRefused)){
    if(!Object.hasOwn(index.examples,target))return null;
    alternative=index.examples[target];
-   if(kind==='restore'){
-    const prior=await pairedEvidence(alternative,'edit');
+   if(kind==='restore'||(kind==='threshold'&&id.endsWith('-prefix'))){
+    const prior=await pairedEvidence(alternative,kind==='restore'?'edit':'quorum');
     if(!prior||prior.id!==target||prior.bucket!=='A')return null;
    }else{
     const corrected=rows[await sha(alternative)];
@@ -200,6 +228,7 @@ async function pairedEvidence(text,kind){
    }
   }
   return Object.freeze({id,count,bucket,code,outcome,observations:Object.freeze(observations),
+   ...(syntaxRefused?{syntaxRefused:true,position:5}:{}),
    ...(edit?{edit:true,alternative}:protocol?{alternative}:order?{order:true,alternative}:{}),
    started,finished,recordedAt,version,build,validationOnly:true,unchanged:true,status:'HOLD',
    nativeVerified:false,eligible:false,rollbackVerified:false,reentryAuthorized:false,deploymentEnabled:false});
@@ -471,6 +500,8 @@ function serviceEditRisk(tx,batch,matches,empty){
   if(action!=='modify'||!findings.every(f=>f.level==='FAIL'&&f.line===last+1&&f.object===object))return false;
   const staging=findings.find(f=>f.code==='TRANSACTION');
   if(!staging)return false;
+  if(kind==='ltm pool'&&fields.startsWith('monitor min ')&&findings.length===2&&
+    findings.some(f=>['MONITOR_QUORUM','MONITOR_EXPR'].includes(f.code)))return true;
   if(kind==='ltm pool'&&findings.length===1){
    return fields.startsWith('members modify { ')&&staging.message==='Member modify requires an existing pool member.'||
     fields.startsWith('members add { ')&&staging.message==='Collection entry already exists.';
@@ -486,6 +517,12 @@ function serviceEditRisk(tx,batch,matches,empty){
    owner.kind==='ltm virtual'&&owner.object===f.object&&owner.fields==='pool '+object.slice(9);
  }
  if(f.object!==object||action!=='modify')return false;
+ if(kind==='ltm pool'&&f.line===last+1){
+  if(f.code==='MONITOR_EXPR'&&f.level==='FAIL'&&conjunctionInList(fields))return true;
+  const missing=missingPoolCheck(fields);
+  if(empty&&missing&&f.code==='UNRESOLVED'&&f.message.includes('ltm monitor '+missing+'.')&&
+     !batch.some(b=>b.object.endsWith(' '+missing)))return true;
+ }
  if(f.code==='UNRESOLVED'){
   const ref=kind==='ltm pool'?/^monitor (\/Common\/[\w.-]+)$/.exec(fields):
    kind==='ltm virtual'?/^(?:pool |source-address-translation \{ type snat pool )(\/Common\/[\w.-]+)(?: \})?$/.exec(fields):null;
@@ -508,7 +545,10 @@ async function restoredEdit(tx,batch,base,text,inspectPrefix){
  const [bad,reset]=batch.slice(4);
  if(bad.action!=='modify'||reset.action!=='modify'||bad.object!==reset.object)return false;
  const tcp='/Common/tcp { context all } /Common/http { context all }';
- const expected=bad.kind==='ltm pool'&&/^monitor \/Common\/[\w.-]+$/.test(bad.fields)&&
+ const replaced=bad.kind==='ltm pool'&&['monitor /Common/http','monitor /Common/tcp'].includes(reset.fields);
+ const expected=replaced&&conjunctionInList(bad.fields)?'MONITOR_EXPR':
+  replaced&&missingPoolCheck(bad.fields)?'UNRESOLVED':
+  bad.kind==='ltm pool'&&/^monitor \/Common\/[\w.-]+$/.test(bad.fields)&&
   reset.fields==='monitor /Common/http'?'UNRESOLVED':
   bad.kind==='ltm virtual'&&reset.fields==='ip-protocol tcp profiles replace-all-with { '+tcp+' }'?
    (bad.fields==='ip-protocol udp'?'UDP_TCP_PROFILE':

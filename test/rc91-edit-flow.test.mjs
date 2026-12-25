@@ -81,10 +81,17 @@ test('all eleven correct explicit reversals restore the modeled service and all 
   assert.equal(wrong.status,'FAIL',name);
   assert.equal(wrong.rollback_gate.verified,false,name);
   assert.ok(wrong.findings.some(f=>f.code==='ROLLBACK_INCOMPLETE'),name);
-  if(['ratio','monitor','limit'].includes(name)){
+  if(name==='monitor'){
+   assert.equal(wrong.flow.status,'CHANGED');
+   assert.deepEqual(wrong.flow.changed_fields,['health']);
+   assert.equal(wrong.flow.rollback.matches_modeled_path,false);
+   assert.deepEqual(wrong.flow.before.health.monitors,['/Common/http']);
+   assert.deepEqual(wrong.flow.after.health.monitors,['/Common/tcp']);
+   assert.deepEqual(wrong.flow.rollback.trace.health.monitors,['/Common/https']);
+  }else if(['ratio','limit'].includes(name)){
    // These settings are outside the request trace. The configuration diff
    // and rollback gate must still catch the unintended residual settings.
-   const field={ratio:'members',monitor:'monitor',limit:'connection-limit'}[name];
+   const field={ratio:'members',limit:'connection-limit'}[name];
    assert.ok(wrong.changes.some(c=>c.fields.includes(field)));
    assert.equal(wrong.flow.status,'UNCHANGED');
    assert.equal(wrong.flow.rollback.matches_modeled_path,true);

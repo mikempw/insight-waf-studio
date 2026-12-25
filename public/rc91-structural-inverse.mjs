@@ -120,6 +120,17 @@ function plan({base,change,tx},{scope,record,sites,access}){
    if(kind==='apm policy policy-item'&&objects.get(name).startsWith(name+' { caption Start rules { '))
     order-=0.5;
   }
+  if(kind==='ltm monitor http'||kind==='ltm monitor tcp'){
+   // The measured HTTP subtypes may depend on another custom monitor.
+   // A parent must survive every child. Reject cycles and unmeasured depth.
+   const parentOf=key=>/ defaults-from (\/Common\/[a-zA-Z0-9_-]+) /.exec(objects.get(key))?.[1];
+   const parent=parentOf(name);
+   if(parent&&objects.has(kind+' '+parent)){
+    const ancestor=parentOf(kind+' '+parent);
+    check(ancestor==='/Common/'+kind.slice('ltm monitor '.length)&&!objects.has(kind+' '+ancestor));
+    order-=0.5;
+   }
+  }
   if(kind.startsWith('ltm persistence ')){
    const builtin=kind==='ltm persistence cookie'?'/Common/cookie':'/Common/source_addr';
    const parentOf=key=>{

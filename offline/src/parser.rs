@@ -12,15 +12,23 @@ impl PartialEq for Tok<'_> {
     }
 }
 pub type Fields<'a> = BTreeMap<&'a str, Field<'a>>;
+// Keep raw quorum spelling for syntax validation, even though comparison
+// and replay normalize the list of monitor references.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum MonitorSyntax {
+    Bare,
+    Conjunction,
+}
 #[derive(Clone, Debug)]
 pub struct Field<'a> {
     pub line: usize,
     pub source: &'static str,
     pub args: Vec<Tok<'a>>,
+    pub(crate) monitor_syntax: Option<MonitorSyntax>,
 }
 impl PartialEq for Field<'_> {
     fn eq(&self, o: &Self) -> bool {
-        self.args == o.args
+        self.args == o.args && self.monitor_syntax == o.monitor_syntax
     }
 }
 impl<'a> Field<'a> {
@@ -188,8 +196,8 @@ pub fn fields<'a>(tokens: &[Tok<'a>], source: &'static str) -> (Fields<'a>, bool
             if t.word == "monitor" {
                 i += 1;
                 while i < tokens.len()
-                    && (tokens[i].word == "and"
-                        || tokens[i - 1].word == "and"
+                    && (matches!(tokens[i].word, "and" | "or")
+                        || matches!(tokens[i - 1].word, "and" | "or")
                         || (tokens[start].word == "min" && i - start < 3))
                 {
                     i += 1
@@ -199,6 +207,9 @@ pub fn fields<'a>(tokens: &[Tok<'a>], source: &'static str) -> (Fields<'a>, bool
             }
         }
         let mut args = tokens[start..i].to_vec();
+        let mut monitor_syntax = (t.word == "monitor" && args.len() == 3
+            && args[0].word == "min" && args[2].group.is_some())
+            .then_some(MonitorSyntax::Bare);
         if t.word == "monitor"
             && args.len() == 3
             && args[0].word == "min"
@@ -208,12 +219,13 @@ pub fn fields<'a>(tokens: &[Tok<'a>], source: &'static str) -> (Fields<'a>, bool
             args[2] = tokens[i].clone();
             i += 1;
             if let Some(group) = &mut args[2].group {
-                if group.len() % 2 == 1
+                if group.len() > 1 && group.len() % 2 == 1
                     && group
                         .iter()
                         .enumerate()
                         .all(|(j, t)| (j % 2 == 1) == (t.word == "and"))
                 {
+                    monitor_syntax = Some(MonitorSyntax::Conjunction);
                     group.retain(|t| t.word != "and")
                 }
             }
@@ -222,6 +234,7 @@ pub fn fields<'a>(tokens: &[Tok<'a>], source: &'static str) -> (Fields<'a>, bool
             line: t.line,
             source,
             args,
+            monitor_syntax,
         };
         if f.insert(t.word, field).is_some() || t.group.is_some() {
             repeated = true
@@ -288,6 +301,7 @@ pub fn parse<'a>(s: &'a str, source: &'static str) -> Result<Db<'a>, Error> {
                         line,
                         source,
                         args: body.to_vec(),
+                        monitor_syntax: None,
                     },
                 )]),
                 false,

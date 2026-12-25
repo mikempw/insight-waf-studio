@@ -181,24 +181,14 @@ pub(super) fn configured(db: &Db, t: &Value, names: &[String], q: &Request) -> V
             "Use only members of this request's selected pool or that pool alone.",
         );
     }
-    if let Some(monitor) = db
-        .get(&format!("ltm pool {pool}"))
-        .and_then(|p| p.fields.get("monitor"))
-    {
-        // A reference can be checked without simulating the monitor itself.
-        let resolved = monitor.val().is_some_and(|name| {
-            matches!(name, "default" | "none")
-                || checks::stock("ltm monitor", name)
-                || (checks::absolute(name)
-                    && ["http", "https", "tcp"]
-                        .iter()
-                        .filter(|kind| db.contains_key(&format!("ltm monitor {kind} {name}")))
-                        .count()
-                        == 1)
-        });
-        if !resolved {
-            return hold("UNRESOLVED", "Resolve the selected pool's monitor reference or review compound monitor settings.");
-        }
+    if !matches!(
+        get(&t["health"], "status"),
+        "MODELED" | "OMITTED" | "DISABLED"
+    ) {
+        return hold(
+            "UNRESOLVED",
+            "Resolve the selected pool's monitor expression and member settings.",
+        );
     }
     assess(db, t, &down, true, q)
 }

@@ -26,7 +26,7 @@ test('a recorded staged batch cannot verify a customer edit or a supplied rollba
 test('score forward forecasts and supplied reverses separately',async()=>{
  const audit=await editAudit();
  assert.deepEqual(audit.perProfile.edit,{accepted:32,rejected:12,initialUnknown:13,initialMismatch:0,initialFalsePass:0,correct:44,held:2,restored:11,blocked:11,acceptedWrong:7});
- assert.deepEqual(audit.perProfile.restore,{accepted:15,rejected:1,initialUnknown:5,initialMismatch:0,initialFalsePass:1,correct:16,held:1,restored:6,blocked:1,acceptedWrong:1});
+ assert.deepEqual(audit.perProfile.restore,{accepted:15,rejected:1,initialUnknown:5,initialMismatch:0,initialFalsePass:1,correct:16,held:2,restored:6,blocked:1,acceptedWrong:1});
  assert.equal(audit.trafficVerified,false);
  assert.equal(audit.committedRecovery,false);
  assert.equal(audit.deploymentEnabled,false);
@@ -51,6 +51,11 @@ test('overwritten settings need an exact failing prefix and never cover a range 
    assert.equal(await tmshForecast(tx,labBase,text,inspect),'REJECTION_RISK');
    tx.steps[4].object='ltm pool /Common/different';
   }else{
+   if(['monitor-missing-restored','snat-missing-restored'].includes(id)){
+    assert.equal(tx.status,'REVIEW',id);
+    assert.ok(tx.findings.some(f=>f.code==='INTERMEDIATE_REFERENCE'),id);
+    assert.equal(tx.rollback_gate.verified,false,id);
+   }
    assert.equal(await tmshForecast(tx,labBase,text,inspect),'RESTORED_ONLY');
    assert.equal(await tmshForecast(tx,labBase,text,async()=>tx),'UNKNOWN');
    assert.equal(await tmshForecast(tx,labBase,text,async(b,c)=>inspect(b,c+' ')),'UNKNOWN');

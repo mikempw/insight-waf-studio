@@ -1,0 +1,60 @@
+{
+  "strict": "5522344905b492f8782b52e24c3f147ee7c00349988122678354b2a44b0f8074",
+  "worker": "cb2b3b2b8c899da4e3ab472ab3a36d0485f577971aec3a5a112a7bdc6ced9034",
+  "profiles": [
+    "asm,ltm",
+    "apm,ltm"
+  ],
+  "results": [
+    {
+      "part": "health",
+      "inputs": "0723c36c7c6d4295087336b6b3f63c82ff1f7727b94827cb7c3d5f6bc15f3d62",
+      "rows": [
+        {
+          "strict": "PPPPPPPFFFPPPPPPRRRRRRRRRRPPPFRPPPPPPPFFFPPPPPPRRRRRRRRPRPRRFFFFFFFFFFFFFFFFFRRRRRRRRFRFRRF",
+          "forecast": "AAAAAAARRRAAAAAARR??????RRAAAR?AAAAAAARRRAAAAAARR??????ARARRR???????RRR??????RR???????R?RRR",
+          "digest": "b2bc6a9e40589671c330517ce5310862e8f842440754a3e6540bbec61b89d42d",
+          "nulls": [
+            61,
+            62,
+            63,
+            64,
+            65,
+            66,
+            67,
+            71,
+            72,
+            73,
+            74,
+            75,
+            76,
+            85,
+            87
+          ]
+        },
+        {
+          "strict": "PPPPPPPFFFPPPPPPRRRRRRRRRRPPPFRPPPPPPPFFFPPPPPPRRRRRRRRPRPRRFFFFFFFFFFFFFFFFFRRRRRRRRFRFRRF",
+          "forecast": "AAAAAAARRRAAAAAARR??????RRAAAR?AAAAAAARRRAAAAAARR??????ARARRR???????RRR??????RR???????R?RRR",
+          "digest": "b2bc6a9e40589671c330517ce5310862e8f842440754a3e6540bbec61b89d42d",
+          "nulls": [
+            61,
+            62,
+            63,
+            64,
+            65,
+            66,
+            67,
+            71,
+            72,
+            73,
+            74,
+            75,
+            76,
+            85,
+            87
+          ]
+        }
+      ]
+    }
+  ]
+}

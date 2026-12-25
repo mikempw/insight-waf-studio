@@ -22,7 +22,7 @@ Both VEs ran TMOS 17.5.1.6 build 0.0.25 under the original controller reservatio
 | Original advisory undecided | 13 | 5 |
 | Original strict passes contradicted by MCPD | 0 | 1 |
 | Updated forward results matching MCPD | 44 | 16 |
-| Updated strict reviews | 2 | 1 |
+| Updated strict reviews | 2 | 2 |
 
 Across the two VEs, all 120 **updated** forward classifications match the recorded outcomes. This is replay after correction. The initial advisory abstained on 36 observations. The original strict engine falsely passed the zero-ratio sequence once per VE. The 13 distinct rejected transactions have alternatives accepted by both VEs. An alternative can change the proposed behavior. Review transport and policy intent before using it.
 
@@ -30,7 +30,7 @@ Across the two VEs, all 120 **updated** forward classifications match the record
 
 A pool member ratio of zero followed by a valid ratio was rejected on both VEs with `01070712:3`. The simulator had inspected the final pool, where the later command hid the zero. The Rust engine now checks explicitly written member ratios at the affected step, stops the transaction and leaves later commands unexecuted. It keeps unrelated inherited fields separate.
 
-By contrast, both VEs accepted four complete examples after a later replacement resolved a missing monitor, a missing translation pool or an incompatible protocol or profile. Studio verifies the prefix independently and warns that the first edit is unsafe on its own. It keeps the deployment hold. The two missing references without a correction are strict reviews because a missing companion file could change the outcome. The overwritten SNAT reference also remains a strict review.
+By contrast, both VEs accepted four complete examples after a later replacement resolved a missing monitor, a missing translation pool or an incompatible protocol or profile. Studio verifies the prefix independently and warns that the first edit is unsafe on its own. It keeps the deployment hold. The two missing references without a correction are strict reviews because a missing companion file could change the outcome. The overwritten monitor and SNAT references also remain strict reviews. In both cases a replacement fixes the final batch without making the intermediate reference valid.
 
 | Observed rejection | Example correction verified in a separate transaction |
 | --- | --- |

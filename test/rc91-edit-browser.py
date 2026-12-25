@@ -43,18 +43,22 @@ def exercise(browser, origin, width):
     catalogs, inventories = page.evaluate("""async () => {
         const {serviceBaseline}=await import('./rc91-edit-baseline.mjs');
         const rows={
+            threshold:(await import('./rc91-threshold-vectors.mjs')).thresholdVectors(),
+            quorum:(await import('./rc91-quorum-vectors.mjs')).quorumVectors(),
             edit:(await import('./rc91-edit-vectors.mjs')).editVectors(),
             restore:(await import('./rc91-restore-vectors.mjs')).restoreVectors()
         };
         return [Object.entries(rows).map(([part,data])=>[part,JSON.stringify(data)]),
-            Object.fromEntries([...rows.edit,...rows.restore].map(row=>[row.id,serviceBaseline(row.commands)]))];
+            Object.fromEntries([...rows.edit,...rows.restore,...rows.threshold.map(r=>({...r,id:'threshold-'+r.id})),...rows.quorum.map(r=>({...r,id:'quorum-'+r.id}))].map(row=>[row.id,serviceBaseline(row.commands)]))];
     }""")
-    vectors = {row['id']: row['commands'] for _, raw in catalogs for row in json.loads(raw)}
-    assert len(vectors) == 60 and len(vectors['service-forward']) == 4
-    assert len(set(inventories.values())) == 4
+    vectors = {(part+'-' if part in ('quorum','threshold') else '')+row['id']: row['commands'] for part, raw in catalogs for row in json.loads(raw)}
+    assert len(vectors) == 105 and len(vectors['service-forward']) == 4
+    assert len(set(inventories.values())) == 7
 
     def split(name):
-        return (6 if name.startswith('switch-') else 5) if name.endswith(('-reverse', '-wrong', '-generated')) else len(vectors[name])
+        if name.startswith('threshold-') and len(vectors[name]) == 6:
+            return 5
+        return (6 if name.startswith('switch-') else 5) if name.endswith(('-reverse', '-wrong', '-generated', '-restore')) else len(vectors[name])
 
     rendered = builder.evaluate("""el=>{
         const group=el.querySelector('#vEditGroup'), choice=el.querySelector('#vEditCase');
@@ -78,7 +82,7 @@ def exercise(browser, origin, width):
         }
         return list;
     }""")
-    assert len(rendered) == 120 == len({(row[0], row[1]) for row in rendered})
+    assert len(rendered) == 210 == len({(row[0], row[1]) for row in rendered})
     for name, view, setup, edits, disabled, undo, fits in rendered:
         row = vectors[name]
         assert setup == (inventories[name] if view == 'edit' else '\n'.join(row[:4]))
@@ -139,7 +143,7 @@ def exercise(browser, origin, width):
     expect(editor).to_have_value(vectors['priority-forward'][4])
     expect(at('#vBaseline')).to_contain_text('Synthetic pool service')
     supplied = [name for name in vectors if split(name) < len(vectors[name])]
-    assert len(supplied) == 29
+    assert len(supplied) == 45
     for name in supplied:
         verify(name, 'edit')
         correction = '\n'.join(vectors[name][split(name):]) + '\n'
@@ -148,14 +152,21 @@ def exercise(browser, origin, width):
         at('#vSave').click()
         report = page.evaluate('JSON.parse(window.downloads.at(-1).body)')
         gate = report['tx']['rollback_gate']
-        ok = not name.endswith('-wrong')
+        unsafe = name.startswith(('quorum-two-', 'quorum-optional-'))
+        malformed = name.endswith('-conjunction')
+        ok = not (unsafe or malformed or name.endswith(('-wrong','-partial')))
         assert gate['source'] == 'supplied' and gate['required'] and gate['verified'] is ok
         assert report['suppliedEdit']['verified'] is ok and not report['sendable']
         assert report['tx']['strict'] and not report['tx']['applied'] and not report['tx']['native_verified']
         hashes = report['tx']['change_report']['sha256']
         for key, value in [('baseline', inventories[name]), ('proposal', editor.input_value()), ('rollback', correction)]:
             assert hashes[key] == hashlib.sha256(value.encode()).hexdigest()
-        if name.endswith('-wrong'):
+        if unsafe or malformed:
+            expect(at('#vBack')).to_have_text('Blocked')
+            expect(at('#vScript')).to_be_empty()
+            expect(at('#vReverse')).to_contain_text('Supplied rollback blocked')
+            expect(items).to_contain_text('UNRESOLVED' if name.startswith('quorum-optional') else 'MONITOR_EXPR')
+        elif name.endswith(('-wrong','-partial')):
             expect(items).to_contain_text('Deliberately incorrect undo')
             expect(items).to_contain_text('ROLLBACK_INCOMPLETE')
             expect(at('#vState')).to_have_text('Change blocked')
@@ -199,7 +210,11 @@ def exercise(browser, origin, width):
         assert receipt['validationOnly'] and receipt['unchanged'] and not receipt['rollbackVerified']
         assert receipt['profiles'] == ['asm,ltm', 'apm,ltm']
         first, second = receipt['reports']
-        names = [row['id'] for row in json.loads(raw)]
+        if part in ('quorum','threshold'):
+            for batch in (first,second):
+                for item in batch:
+                    item[0] = part+'-'+item[0]
+        names = [(part+'-' if part in ('quorum','threshold') else '')+row['id'] for row in json.loads(raw)]
         results.extend(zip(names, first, second, strict=True))
     assert len(results) == len(vectors)
     for name, left, right in results:
@@ -218,7 +233,10 @@ def exercise(browser, origin, width):
                 expect(at('#vTx')).to_have_text('Full batch only')
                 expect(at('#vState')).to_have_text('Change blocked')
                 expect(at('#vRisk')).to_have_text('Unsafe first edit')
-            if name.endswith('-wrong'):
+            if name.startswith(('quorum-two-','quorum-optional-')):
+                expect(at('#vTx')).to_have_text('Full batch only')
+                expect(at('#vState')).to_have_text('Change blocked')
+            if name.endswith(('-wrong','-partial')):
                 expect(items).to_contain_text('Deliberately incorrect undo')
                 expect(items).to_contain_text('the undo leaves the service changed')
         elif verdict == 'MCPD_REJECTED':
@@ -240,6 +258,12 @@ def exercise(browser, origin, width):
                 expect(items).to_contain_text('Both lab VEs accepted these commands')
                 expect(at('#vSaveUndo')).to_be_disabled()
                 expect(at('#vSend')).to_be_disabled()
+        elif left == right and left[2] == '5:SYNTAX':
+            expect(at('#vState')).to_have_text('Change blocked')
+            expect(at('#vTx')).to_have_text('TMSH syntax rejected')
+            expect(items).to_contain_text('refused command 5')
+            expect(items).not_to_contain_text('Recorded MCPD result')
+            expect(items).to_contain_text('Alternative accepted by both VEs')
         else:
             expect(at('#vTx')).to_have_text('Unverified')
             expect(items).to_contain_text('No paired MCPD verdict')
@@ -253,7 +277,7 @@ def exercise(browser, origin, width):
     expect(items).to_contain_text('MCPD result unknown')
     assert not errors, errors
     page.close()
-    print(width, 'passed 60 service previews, 29 supplied inverses and', len(results), 'whole batches', flush=True)
+    print(width, 'passed 105 service previews, 45 supplied inverses and', len(results), 'whole batches', flush=True)
 
 
 if __name__ == '__main__':

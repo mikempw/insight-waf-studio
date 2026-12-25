@@ -104,18 +104,15 @@ fn field(buf: &mut String, k: &str, f: &Field, creating: bool, kind: &str) -> Re
                     token(min, buf)?;
                     token(n, buf)?;
                     buf.push_str(" of {");
-                    for (idx, name) in group
+                    // Minimum lists use adjacent names. The 17.5.1.6 VEs
+                    // resolved an intervening "and" as a monitor reference.
+                    for name in group
                         .group
                         .as_deref()
                         .ok_or(UNSUPPORTED)?
-                        .iter()
-                        .enumerate()
                     {
                         if !checks::absolute(name.word) {
                             return Err(UNSUPPORTED);
-                        }
-                        if idx != 0 {
-                            buf.push_str(" and")
                         }
                         token(name, buf)?;
                     }
@@ -301,7 +298,7 @@ pub(crate) fn forwarding_policy(obj: &Obj, state: &Db, release: Option<[u32; 4]>
 
 // Remove derived persistence profiles before their newly created parents.
 // Keep the traversal bounded even for cyclic or untrusted input.
-fn persistence_depth(obj: &Obj, state: &Db, base: &Db) -> ResultText<usize> {
+fn inheritance_depth(obj: &Obj, state: &Db, base: &Db) -> ResultText<usize> {
     let mut parent = obj.fields.get("defaults-from").and_then(Field::val);
     let mut depth = 0;
     while let Some(name) = parent {
@@ -311,12 +308,53 @@ fn persistence_depth(obj: &Obj, state: &Db, base: &Db) -> ResultText<usize> {
             break;
         }
         if depth >= 64 {
-            return Err("Check persistence inheritance for a cycle or a chain deeper than 64 parents.");
+            return Err("Check inheritance for a cycle or a chain deeper than 64 parents.");
         }
         depth += 1;
         parent = next.fields.get("defaults-from").and_then(Field::val);
     }
     Ok(depth)
+}
+
+// Never generate a delete for a stock monitor or infer a parent type from
+// a name alone. Follow only the small, typed monitor grammar we can check.
+fn removable_monitor<'a>(
+    mut obj: &'a Obj<'a>,
+    state: &'a Db<'a>,
+    release: Option<[u32; 4]>,
+) -> bool {
+    let known = release == Some([17, 5, 1, 6]);
+    let stock = match obj.kind.as_str() {
+        "ltm monitor http" if known => "/Common/http",
+        "ltm monitor tcp" if known => "/Common/tcp",
+        "ltm monitor https" => "/Common/https",
+        _ => return false,
+    };
+    for _ in 0..=64 {
+        if obj.repeated
+            || checks::stock("ltm monitor", &obj.name)
+            || !obj
+                .fields
+                .keys()
+                .all(|k| matches!(*k, "defaults-from" | "interval" | "timeout"))
+        {
+            return false;
+        }
+        let Some(parent) = obj.fields.get("defaults-from").and_then(Field::val) else {
+            return false;
+        };
+        if parent == stock {
+            return true;
+        }
+        if !known || !checks::absolute(parent) {
+            return false;
+        }
+        let Some(next) = state.get(&format!("{} {parent}", obj.kind)) else {
+            return false;
+        };
+        obj = next;
+    }
+    false
 }
 
 fn render(base: &Db, state: &Db, keys: &[String], release: Option<[u32;4]>) -> ResultText<String> {
@@ -355,12 +393,7 @@ fn render(base: &Db, state: &Db, keys: &[String], release: Option<[u32;4]>) -> R
             // Delete a newly created monitor after its referring pools and nodes.
             // Do not infer how to recreate or edit an existing monitor.
             "ltm monitor https" | "ltm monitor http" | "ltm monitor tcp" if old.is_none()
-                && (obj.kind=="ltm monitor https" || release==Some([17,5,1,6]))
-                && matches!((obj.kind.as_str(),obj.fields.get("defaults-from").and_then(Field::val)),
-                    ("ltm monitor https",Some("/Common/https")) |
-                    ("ltm monitor http",Some("/Common/http")) |
-                    ("ltm monitor tcp",Some("/Common/tcp")))
-                && obj.fields.keys().all(|k| matches!(*k,"defaults-from"|"interval"|"timeout"))=>0,
+                && removable_monitor(obj,state,release)=>0,
             // The listener must be removed before its dedicated TLS profile.
             "ltm profile client-ssl" if old.is_none() && release==Some([17,5,1,6])
                 && !matches!(obj.name.as_str(),"/Common/clientssl"|"/Common/clientssl-insecure-compatible")
@@ -455,8 +488,9 @@ fn render(base: &Db, state: &Db, keys: &[String], release: Option<[u32;4]>) -> R
         }
         // In the pool tier, remove newly created policies before their pools.
         let depth = if action == "delete" && matches!(obj.kind.as_str(),
-            "ltm persistence cookie" | "ltm persistence source-addr") {
-            persistence_depth(obj, state, base)?
+            "ltm persistence cookie" | "ltm persistence source-addr" |
+            "ltm monitor http" | "ltm monitor https" | "ltm monitor tcp") {
+            inheritance_depth(obj, state, base)?
         } else { 0 };
         commands.push((order, obj.kind != "ltm policy", std::cmp::Reverse(depth), text))
     }

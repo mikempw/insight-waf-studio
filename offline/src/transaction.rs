@@ -400,6 +400,7 @@ fn edit<'a>(
             o.fields.remove(inverse);
         }
         let mut args = vec![];
+        let mut monitor_syntax = None;
         if !flag(k) {
             let mut v = tokens.get(i).ok_or("Field requires a value.")?.clone();
             i += 1;
@@ -470,6 +471,8 @@ fn edit<'a>(
                     args.push(tokens.get(i).ok_or("Missing monitor quorum.")?.clone());
                     if tokens.get(i + 1).is_some_and(|t| t.word == "of") {
                         i += 1
+                    } else {
+                        monitor_syntax = Some(MonitorSyntax::Bare);
                     }
                     v = tokens.get(i + 1).ok_or("Missing monitor list.")?.clone();
                     i += 2;
@@ -483,6 +486,7 @@ fn edit<'a>(
                         {
                             return Err("Malformed monitor list.");
                         }
+                        monitor_syntax.get_or_insert(MonitorSyntax::Conjunction);
                         list.retain(|a| a.word != "and");
                     }
                     for a in list {
@@ -529,6 +533,7 @@ fn edit<'a>(
                 args,
                 source: o.source,
                 line: t.line,
+                monitor_syntax,
             },
         );
     }
@@ -582,6 +587,12 @@ fn check_linked_delete(
 ) -> Result<(), &'static str> {
     let links: &[(&str, &str)] = match kind {
         "ltm node" => &[("ltm pool", "members")],
+        "ltm monitor tcp" | "ltm monitor http" | "ltm monitor https" => &[
+            ("ltm pool", "monitor"),
+            ("ltm pool", "members"),
+            ("ltm node", "monitor"),
+            (kind, "defaults-from"),
+        ],
         "ltm snatpool" => &[
             ("ltm virtual", "source-address-translation"),
             ("ltm snat", "snatpool"),
@@ -610,6 +621,13 @@ fn check_linked_delete(
     let matches = |value: &str| {
         value == name || !value.contains('/') && name.strip_prefix("/Common/") == Some(value)
     };
+    let monitor = |f: &Field| {
+        let tokens = match f.args.as_slice() {
+            [m, _, group] if m.word == "min" => group.group.as_deref().unwrap_or_default(),
+            list => list,
+        };
+        tokens.iter().any(|t| matches(t.word.trim_matches('"')))
+    };
     // A pool member can reference a translation by path or by the same
     // effective IP and route domain, including an explicit %0.
     let address = if kind == "ltm snat-translation" {
@@ -630,10 +648,20 @@ fn check_linked_delete(
             if key == "<body>" {
                 *cost += field.map_or(0, |f| f.args.len());
             }
+            if kind.starts_with("ltm monitor ") {
+                *cost += field.map_or(0, |f| size(&f.args));
+            }
             if *cost > 800_000 {
                 return Err("Rollback reference checks exceed the local safety limit.");
             }
             let linked = match key {
+                "monitor" => field.is_some_and(monitor),
+                "defaults-from" if kind.starts_with("ltm monitor ") => field.is_some_and(monitor),
+                "members" if kind.starts_with("ltm monitor ") =>
+                    checks::pairs(list).any(|(_, body)| body.is_some_and(|items| {
+                        let (options, repeated) = fields(items, obj.source);
+                        options.get("monitor").is_some_and(|f| repeated || monitor(f))
+                    })),
                 // DNS profiles are parsed as opaque stanzas. Inspect only
                 // their top-level parent, never arbitrary nested strings.
                 "<body>" => field.is_some_and(|f| f.args.windows(2).any(|pair|
@@ -654,6 +682,8 @@ fn check_linked_delete(
             if linked {
                 return Err(match kind {
                     "ltm node" => "Remove pool members before deleting their node in a standalone rollback.",
+                    "ltm monitor tcp" | "ltm monitor http" | "ltm monitor https" =>
+                        "Detach pool, member and node checks and remove child monitors before deleting their monitor in a standalone rollback.",
                     "ltm profile dns" => "Remove DNS listener attachments and derived profiles before deleting their DNS profile in a standalone rollback.",
                     "ltm snatpool" => "Remove listener and standalone SNAT bindings before deleting their SNAT pool.",
                     "ltm snat-translation" => "Remove SNAT pool members and standalone SNAT bindings before deleting their translation.",
@@ -906,7 +936,7 @@ impl<'a> Batch<'a> {
             // Reference and listener checks require the whole proposed graph.
             let single = Db::from([(key.clone(), o)]);
             let mut local = checks::check_with_attachments(
-                &single, &Set::from([key.clone()]), &Set::new(), false, release, state,
+                &single, &Set::from([key.clone()]), &Set::new(), false, release, Some(state),
             );
             // A later correction can hide an invalid ratio from the final
             // graph. Both VEs rejected a zero even when restored in-batch.
@@ -1286,6 +1316,8 @@ impl<'a> Batch<'a> {
             .map(|key| {
                 if key.starts_with("ltm persistence ") {
                     format!("ltm persistence {}", key.rsplit_once(' ').unwrap().1)
+                } else if key.starts_with("ltm monitor ") {
+                    format!("ltm monitor {}", key.rsplit_once(' ').unwrap().1)
                 } else {
                     key.to_owned()
                 }
@@ -1293,16 +1325,21 @@ impl<'a> Batch<'a> {
             .collect();
         let mut reported = Set::new();
         for u in &self.journal {
-            let Some(o) = u.old.as_ref().filter(|o| o.kind == "ltm virtual") else {
+            let Some(o) = u.old.as_ref() else {
                 continue;
             };
-            for k in [
+            let keys: &[&str] = match o.kind.as_str() {
+                "ltm pool" | "ltm node" if release == Some([17, 5, 1, 6]) => &["monitor"],
+                "ltm virtual" => &[
                 "pool",
                 "last-hop-pool",
                 "fallback-persistence",
                 "persist",
                 "source-address-translation",
-            ] {
+                ],
+                _ => continue,
+            };
+            for &k in keys {
                 let Some(f) = o.fields.get(k).filter(|f| f.source == self.source) else {
                     continue;
                 };
@@ -1328,6 +1365,24 @@ impl<'a> Batch<'a> {
                     r.issue(&u.key,self.source,f.line,code,&format!("An earlier command referenced {dep}, which is absent from this batch and the loaded configuration."),false)
                 };
                 match k {
+                    "monitor" => {
+                        // MCPD resolves minimum-list names on submission. A later
+                        // edit can hide the invalid reference, so preserve a hold.
+                        if f.monitor_syntax == Some(MonitorSyntax::Conjunction) {
+                            record("ltm monitor", "and");
+                        }
+                        if let [min, _, group] = f.args.as_slice() {
+                            if min.word == "min" {
+                                for item in group.group.as_deref().unwrap_or_default() {
+                                    record("ltm monitor", item.word);
+                                }
+                                continue;
+                            }
+                        }
+                        for item in f.args.iter().step_by(2).filter(|item| item.word != "default") {
+                            record("ltm monitor", item.word);
+                        }
+                    }
                     "source-address-translation" => {
                         for p in f.list().unwrap_or_default().chunks_exact(2) {
                             if p[0].word == "pool" {
@@ -1597,7 +1652,12 @@ pub(super) fn review(
     } else {
         &out["generated_rollback"]
     };
-    let mut proven = plan["status"] == "PASS" && plan["matches_baseline"] == true;
+    // An inverse can restore the parsed objects even when the original
+    // proposal depends on an unresolved object. Keep that structural result
+    // on the manual replay, but never certify it under strict review.
+    let restored = plan["status"] == "PASS" && plan["matches_baseline"] == true;
+    let review_hold = strict && restored && out["forward_status"] != "PASS";
+    let mut proven = restored && !review_hold;
     if complete && release == Some([17, 5, 1, 6]) {
         for (key, warning) in FIRST_USE {
             if let Some(obj) = state.get(key).filter(|_| !base.contains_key(key)) {
@@ -1627,7 +1687,7 @@ pub(super) fn review(
         }
         add_finding(
             out,
-            json!({"code":"ROLLBACK_REQUIRED","level":if out["status"]=="REVIEW"{"REVIEW"}else{"FAIL"},"object":"","source":"rollback","line":0,"message":"Change blocked. A clean rollback replay must restore the modeled baseline. Supply or correct the rollback commands and rerun verification."}),
+            json!({"code":"ROLLBACK_REQUIRED","level":if out["status"]=="REVIEW"{"REVIEW"}else{"FAIL"},"object":"","source":"rollback","line":0,"message":if review_hold {"The inverse restored the modeled objects, but the forward change still requires review. Resolve its findings and repeat both checks."} else {"Change blocked. A clean rollback replay must restore the modeled baseline. Supply or correct the rollback commands and rerun verification."}}),
         );
     }
     if complete && out["_capture"] == true {
