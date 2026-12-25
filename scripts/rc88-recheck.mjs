@@ -74,6 +74,10 @@ async function run(){
  const transaction=/^--tmsh-[0-2]$/.test(process.argv[8])?'tmsh-rc88-'+process.argv[8].at(-1):null;
  const [anchor,pins,first,second,hypervisor,output]=process.argv.slice(2);
  const transport=transportScopes.find(key=>process.argv[8]==='--'+key);
+ // Bind both ends of a long trial before connecting. Do not load a newer
+ // receipt parser midway through an attended inspection.
+ const parser=transport?await import('../test/rc91-protocol-trial.mjs'):null;
+ if(transport)parser.faststackScript(transport);
  const namespace=process.argv[8]==='--namespace',restore=process.argv[8]==='--restore',quorum=process.argv[8]==='--quorum',gateway=process.argv[8]==='--gateway',tlsorder=process.argv[8]==='--tlsorder',transition=process.argv[8]==='--transition',backlog=process.argv[8]==='--backlog',threshold=process.argv[8]==='--threshold',dual=process.argv[8]==='--dual',affinity=process.argv[8]==='--affinity',automatic=process.argv[8]==='--auto',http=process.argv[8]==='--http',edit=process.argv[8]==='--edit',acl=process.argv[8]==='--acl',order=process.argv[8]==='--order',settings=process.argv[8]==='--prior',protocol=process.argv[8]==='--protocol',ltm=process.argv[8]==='--ltm-recovery',transient=process.argv[8]==='--transient';
  const capture=process.argv[8]==='--baseline',compare=process.argv[8]==='--compare-baseline';
  const access=process.argv[8]==='--access',reviews=process.argv[8]==='--ve-reviews';
@@ -108,6 +112,7 @@ async function run(){
   if(ltm)for(const failure of r.stderr?.match(/^(?:asm|apm),ltm FAILED (?:original|alternative)-[0-9]+-[a-z]+ [A-Z0-9_]+$/gm)??[])
    console.error(failure);
   check(!r.error&&r.status===0);
+  if(transport)console.error('Transport inspection ended. Checking paired MCP evidence.');
   const receipt=response88(scope,r.stdout);
   check(receipt.started>=started&&receipt.finished<=Date.now());
   if(settings){
@@ -118,7 +123,7 @@ async function run(){
    return;
   }
   if(protocol||order||restore||quorum||transport||gateway||tlsorder||transition||backlog||threshold||dual||affinity||automatic||http||edit||acl||namespace){
-   const {checkProtocolReceipt,checkOrderReceipt,checkRestoreReceipt,checkQuorumReceipt,checkFaststackReceipt,checkGatewayReceipt,checkTlsorderReceipt,checkTransitionReceipt,checkBacklogReceipt,checkThresholdReceipt,checkDualReceipt,checkAffinityReceipt,checkAutoReceipt,checkHttpReceipt,checkEditReceipt,checkAclReceipt,checkNamespaceReceipt}=await import('../test/rc91-protocol-trial.mjs');
+   const {checkProtocolReceipt,checkOrderReceipt,checkRestoreReceipt,checkQuorumReceipt,checkFaststackReceipt,checkGatewayReceipt,checkTlsorderReceipt,checkTransitionReceipt,checkBacklogReceipt,checkThresholdReceipt,checkDualReceipt,checkAffinityReceipt,checkAutoReceipt,checkHttpReceipt,checkEditReceipt,checkAclReceipt,checkNamespaceReceipt}=parser??await import('../test/rc91-protocol-trial.mjs');
    (transport?r=>checkFaststackReceipt(transport,r):namespace?checkNamespaceReceipt:restore?checkRestoreReceipt:quorum?checkQuorumReceipt:gateway?checkGatewayReceipt:tlsorder?checkTlsorderReceipt:transition?checkTransitionReceipt:backlog?checkBacklogReceipt:threshold?checkThresholdReceipt:dual?checkDualReceipt:affinity?checkAffinityReceipt:automatic?checkAutoReceipt:http?checkHttpReceipt:edit?checkEditReceipt:acl?checkAclReceipt:order?checkOrderReceipt:checkProtocolReceipt)(receipt);
    publish(join(output,file),receipt);
    console.log(JSON.stringify({result:receipt.result,status:receipt.status,unchanged:receipt.unchanged}));
