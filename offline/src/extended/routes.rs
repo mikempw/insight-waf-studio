@@ -3,12 +3,12 @@
 use super::*;
 use std::net::Ipv4Addr;
 
-fn ipv4(text: &str) -> Option<u32> {
+pub(crate) fn ipv4(text: &str) -> Option<u32> {
     let ip = text.parse::<Ipv4Addr>().ok()?;
     let first = ip.octets()[0];
     (first > 0 && first < 224 && first != 127).then(|| u32::from(ip))
 }
-fn cidr(text: &str) -> Option<(u32, u32)> {
+pub(crate) fn cidr(text: &str) -> Option<(u32, u32)> {
     let (host, length) = text.split_once('/')?;
     let prefix = length.parse::<u8>().ok()?;
     if !(1..=30).contains(&prefix) || length != prefix.to_string() {
@@ -16,7 +16,7 @@ fn cidr(text: &str) -> Option<(u32, u32)> {
     }
     Some((ipv4(host)?, u32::MAX << (32 - prefix)))
 }
-fn host(ip: u32, mask: u32) -> bool {
+pub(crate) fn host(ip: u32, mask: u32) -> bool {
     ip & !mask != 0 && ip & !mask != !mask
 }
 fn route(o: &Obj) -> Option<(u32, u32, u32)> {
@@ -29,6 +29,23 @@ fn route(o: &Obj) -> Option<(u32, u32, u32)> {
 }
 pub(crate) fn fields_supported(o: &Obj) -> bool {
     route(o).is_some()
+}
+
+// A planned inverse must not remove the configured path to a gateway while
+// the dependent route is still present. In an ambiguous subnet require
+// route-first ordering, without inferring which self IP TMOS would use.
+pub(crate) fn gateway_depends_on(state: &Db, local: &Obj) -> bool {
+    let Some((ip, mask)) = val(local, "address").and_then(cidr) else {
+        return false;
+    };
+    state
+        .range("net route ".to_owned()..)
+        .take_while(|(k, _)| k.starts_with("net route "))
+        .any(|(_, other)| {
+            val(other, "gw")
+                .and_then(ipv4)
+                .is_some_and(|gateway| gateway & mask == ip & mask)
+        })
 }
 
 const SHAPE:&str = "Use a new /Common route with a canonical IPv4 network (/1 through /30) and a unicast gateway outside that destination.";

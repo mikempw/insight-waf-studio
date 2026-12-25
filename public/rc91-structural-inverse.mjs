@@ -14,7 +14,9 @@ const tiers=[
  ['ltm snatpool','gtm pool a','gtm pool aaaa','gtm pool mx','gtm pool srv','gtm pool naptr','gtm pool cname','ltm pool','asm policy','apm policy access-policy','security firewall rule-list'],
  // Remove DNS pools before the servers supplying their virtual members.
  // Server prerequisites (data centers and monitors) must outlive them.
- ['gtm server'],
+ // Delete imported gateway routes before withdrawing the self IPs
+ // that make their next hops directly connected.
+ ['gtm server','net route'],
  ['apm policy policy-item'],
  ['apm policy agent ending-deny'],
  ['apm policy customization-group'],
@@ -115,6 +117,10 @@ function plan({base,change,tx},{scope,record,sites,access}){
   const rank=tiers.findIndex(t=>t.includes(kind));
   check(rank>=0&&!state.has(name));
   if(kind==='gtm server')check(sites);
+  if(kind==='net route'){
+   check(/^net route \/Common\/[a-zA-Z0-9_-]+ \{ network [0-9.]+\/2[45] gw [0-9.]+ \}\n$/.test(objects.get(name)));
+   check(names.some(s=>s.startsWith('net self '))&&names.some(s=>s.startsWith('ltm virtual ')));
+  }
   // For these recorded custom profiles, delete a child before its
   // parent even when the original declaration listed the child first.
   let order=rank;

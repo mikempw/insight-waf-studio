@@ -1,0 +1,96 @@
+// Inspect the modeled transactions and undo scripts. Never connect to a VE.
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {spawnSync} from 'node:child_process';
+import {runInNewContext} from 'node:vm';
+import {createHash} from 'node:crypto';
+import {profiles,readObservation} from './rc91-matrix.mjs';
+import {gatewaysCases} from '../test/rc91-gateways-cases.mjs';
+import {gatewaycustomCases} from '../test/rc91-gatewaycustom-cases.mjs';
+import {modeledBaseline,recordedMerge} from '../public/merge-generator.mjs';
+import {structuralCandidate} from '../public/rc91-structural-inverse.mjs';
+import matrix from '../public/rc91-matrix-data.mjs';
+
+const sha=s=>createHash('sha256').update(s).digest('hex');
+export async function gatewayAudit(native=false){
+ const source=readFileSync('public/offline-worker.js','utf8').replaceAll('\r\n','\n');
+ assert.equal(sha(source),matrix.activeStrictWorker);
+ const ctx={TextEncoder,TextDecoder,atob,postMessage:r=>ctx.result=structuredClone(r)};
+ runInNewContext(source,ctx);
+ const version='17.5.1.6';
+ let verified=0,structural=0,rejected=0,omissions=0,early=0,comparisons=0;
+ for(const [part,rows] of [['gateways',gatewaysCases()],['gatewaycustom',gatewaycustomCases()]]){
+  const record=await readObservation(part);
+  for(const [p,modules] of profiles.entries()){
+   const base=modeledBaseline(modules);
+   for(const {index,text:change,module} of rows){
+    async function inspect(rollback){
+     ctx.result=null;
+     await ctx.onmessage({data:{mode:rollback?9:1,base,change,strict:true,network:'',
+      target:version+(rollback?'\n'+rollback:'')}});
+     const tx=ctx.result;
+     assert.ok(tx&&!tx.error&&!tx.applied&&!tx.native_verified,module);
+     const hashes=tx.change_report.sha256;
+     assert.equal(hashes.baseline,sha(base));
+     assert.equal(hashes.proposal,sha(change));
+     if(rollback)assert.equal(hashes.rollback,sha(rollback));
+     if(native){
+      const input=JSON.stringify({operation:'verify',mode:'merge',base,change,target:version,strict:true,rollback});
+      const cli=spawnSync('offline/bin/linux-x86_64/bigip-offline',['review','-'],{input,env:{},encoding:'utf8',timeout:10000});
+      assert.equal(cli.status,{PASS:0,FAIL:1,REVIEW:2}[tx.status]);
+      assert.deepEqual(JSON.parse(cli.stdout),tx,module);
+      comparisons++;
+     }
+     return tx;
+    }
+    const tx=await inspect();
+    const ref=await recordedMerge(base,change,modules,version,tx);
+    assert.ok(ref.match&&!ref.eligible,module);
+    const [,outcome,...codes]=record.reports[p][index];
+    assert.equal(ref.record.native,outcome);
+    assert.deepEqual(ref.record.codes,codes);
+    assert.equal(ref.record.strict,tx.status);
+    if(outcome!=='ACCEPTED'){
+     assert.ok(ref.blocked&&!tx.rollback_gate.verified&&tx.status!=='PASS',module);
+     rejected++;
+     continue;
+    }
+    const pass=tx.status==='PASS';
+    assert.equal(tx.rollback_gate.verified,pass,module);
+    assert.equal(tx.status,pass?'PASS':'REVIEW',module);
+    const script=pass?tx.generated_rollback.script.trimEnd():await structuralCandidate({base,change,modules,tx});
+    assert.ok(script,module);
+    const lines=script.split('\n');
+    const restored=await inspect(script);
+    assert.equal(restored.status,tx.status,module);
+    assert.equal(restored.manual_rollback.matches_baseline,true,module);
+    assert.equal(restored.rollback_gate.verified,pass,module);
+    assert.deepEqual(restored.manual_rollback.residual_objects,[]);
+    assert.deepEqual(lines.toSorted(),change.trimEnd().split('\n').map(l=>'delete '+l.split(' {')[0]).sort(),module);
+    if(pass)verified++;else structural++;
+    for(const [j,line] of lines.entries()){
+     const rest=lines.toSpliced(j,1);
+     const missed=await inspect(rest.join('\n'));
+     assert.equal(missed.status,'FAIL',module+' without '+line);
+     assert.equal(missed.manual_rollback.matches_baseline,false);
+     assert.ok(missed.manual_rollback.residual_objects.includes(line.slice(7)));
+     assert.equal(missed.rollback_gate.verified,false);
+     omissions++;
+     // An unused VLAN has no dependent to protect. The back-client
+     // control deliberately places both self IPs on the same VLAN.
+     if(line.startsWith('delete net vlan ')&&change.split(line.slice('delete net vlan '.length)+' ').length<3)continue;
+     if(!/^delete (?:net vlan|ltm (?:pool|node)) /.test(line)&&
+        !(line.endsWith('_back')&&/-(?:standard|specific|split|lower|upper|mixed|omit-(?:front|back|both))$/.test(module)))continue;
+     const bad=await inspect([line,...rest].join('\n'));
+     assert.equal(bad.status,'FAIL',module+' first '+line);
+     assert.equal(bad.manual_rollback.matches_baseline,false,module);
+     assert.equal(bad.manual_rollback.steps[0].status,'FAILED',module+' first '+line);
+     assert.equal(bad.rollback_gate.verified,false);
+     early++;
+    }
+   }
+  }
+ }
+ return {verified,structural,rejected,omissions,early,comparisons,committedRecovery:false,trafficVerified:false};
+}
+if(import.meta.main)console.log(await gatewayAudit(process.argv.includes('--native')));

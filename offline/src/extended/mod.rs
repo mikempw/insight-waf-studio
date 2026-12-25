@@ -286,6 +286,26 @@ pub fn check(
     now: u64,
 ) {
     routes::check(out, state, changed, removed, audit, release);
+    // A new VLAN-scoped listener with omitted self-IP service settings has
+    // no explicit administrative access decision. Keep the forward review
+    // separate from the unavailable inverse rather than predicting refusal.
+    if release == Some([17,5,1,6]) && !audit && changed.iter().any(|key| {
+        !base.contains_key(key) && state.get(key).is_some_and(|v|
+            v.kind == "ltm virtual" && v.source=="candidate"
+                && !list(v,"vlans").is_empty() && val(v,"pool").is_some())
+    }) {
+        for key in changed {
+            let Some(local)=state.get(key) else {continue};
+            if local.kind=="net self" && local.source=="candidate" && !base.contains_key(key)
+                && local.name.starts_with("/Common/") && local.fields.len()==2
+                && val(local,"address").and_then(routes::cidr).is_some()
+                && val(local,"vlan").is_some_and(|v|v.starts_with("/Common/"))
+            {
+                out.issue(key,local.source,local.line,"SELF_SERVICE_SCOPE",
+                    "Self IP service access is implicit. Review the required services and use allow-service none when inbound self-IP services are not needed. Automatic recovery requires an explicit supported setting.",false);
+            }
+        }
+    }
     let new_attachments = state.iter()
         .filter(|(k,v)| v.kind == "ltm virtual" && v.source == "candidate" && (audit || !base.contains_key(*k)))
         .flat_map(|(_,v)| pairs(list(v, "policies")).map(|(n,_)| n.word.to_owned()))

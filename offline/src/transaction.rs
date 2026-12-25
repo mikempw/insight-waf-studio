@@ -852,6 +852,18 @@ impl<'a> Batch<'a> {
             if self.source == "rollback" && !self.open {
                 check_linked_delete(state, &kind, name, &mut self.cost)?;
             }
+            if self.source == "rollback" && release == Some([17, 5, 1, 6]) && kind == "net self" {
+                self.cost += state.len();
+                if self.cost > 800_000 {
+                    return Err("Route rollback checks exceed the local safety limit.");
+                }
+                if old.is_some_and(|o| extended::routes::gateway_depends_on(state, o)) {
+                    let message = "Remove the dependent gateway route before deleting its connected self IP. Recheck both the route and VLAN order.";
+                    self.issues.push(json!({"level":"FAIL","code":"ROUTE_DELETE_ORDER",
+                        "source":self.source,"object":key,"line":line,"message":message}));
+                    return Err(message);
+                }
+            }
             if afm || self.source == "rollback" && (graph || crate::dns::supported(&kind, release) || matches!(kind.as_str(),
                 "apm profile access" | "apm policy access-policy" | "apm resource webtop"
                 | "asm policy" | "ltm policy" | "ltm rule" | "ltm pool" | "ltm profile http" | "security firewall policy" | "security firewall rule-list" | "security firewall address-list")) {
