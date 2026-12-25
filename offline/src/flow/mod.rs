@@ -2,6 +2,7 @@
 // No sockets, DNS, Tcl, packet replay or modeled health checks.
 mod access;
 mod affinity;
+mod availability;
 mod dnat;
 mod dns_listener;
 mod egress;
@@ -401,6 +402,7 @@ fn translation(db: &Db, v: &Obj, q: &Request, r: &mut Value, standalone: bool) {
 fn backends(db: &Db, p: &Obj, v: &Obj, q: &Request, r: &mut Value) {
     let mut choices = vec![];
     let mut destinations = vec![];
+    let mut availability = availability::Availability::default();
     let explicit = dnat::explicit(v);
     let mut count = 0;
     let mut possible = 0;
@@ -428,6 +430,7 @@ fn backends(db: &Db, p: &Obj, v: &Obj, q: &Request, r: &mut Value) {
         let (opts, dup) = fields(b.unwrap_or_default(), p.source);
         let parent = db.get(&format!("ltm node {node}"));
         caps.record(member.word, &opts, parent);
+        availability.add(member.word, &opts, dup, parent);
         monitor_override |= opts.contains_key("monitor")
             || parent.is_some_and(|o| o.fields.contains_key("monitor"));
         let get = |k: &str| opts.get(k).and_then(Field::val);
@@ -457,7 +460,7 @@ fn backends(db: &Db, p: &Obj, v: &Obj, q: &Request, r: &mut Value) {
             warn(r, "A member address or its settings could not be resolved.")
         }
         let disabled =
-            |s: Option<&str>| matches!(s, Some("user-disabled" | "user-down" | "disabled"));
+            |s: Option<&str>| matches!(s, Some("user-disabled" | "user-down"));
         let off = disabled(get("session"))
             || disabled(get("state"))
             || parent.is_some_and(|o| {
@@ -499,6 +502,7 @@ fn backends(db: &Db, p: &Obj, v: &Obj, q: &Request, r: &mut Value) {
     r["member_count"] = json!(count);
     r["members"] = json!(choices);
     dnat::attach(v, q, r, destinations);
+    availability.attach(r);
     caps.attach(p, v, r);
     health::attach(db, p, r, monitor_override, q.down.is_none());
     egress::attach(db, v, q, r);
@@ -658,6 +662,7 @@ const STEPS: &[&str] = &[
     "pool",
     "load_balancing",
     "priority",
+    "availability",
     "limits",
     "resilience",
     "members",
@@ -757,6 +762,12 @@ pub(super) fn attach(
     if before.get("limits").is_some() || risk.get("limits").is_some() {
         result["review"] = json!(true);
     }
+    if before["availability"]["status"] == "UNRESOLVED"
+        || risk["availability"]["status"] == "UNRESOLVED"
+        || before["availability"] != risk["availability"]
+    {
+        result["review"] = json!(true);
+    }
     if dnat::review(&before) || dnat::review(risk) {
         result["review"] = json!(true);
     }
@@ -773,6 +784,7 @@ pub(super) fn attach(
     }
     if let Some(back) = restored.map(|db| trace(db, q)) {
         let matches = diff(&result["before"], &back).is_empty()
+            && back["availability"]["status"] != "UNRESOLVED"
             && back["dnat"]["status"] != "UNRESOLVED"
             && back["limits"]["status"] != "UNRESOLVED"
             && back["sni"]["status"] != "UNRESOLVED"

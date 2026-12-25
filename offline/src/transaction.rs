@@ -406,6 +406,13 @@ fn edit<'a>(
         if !flag(k) {
             let mut v = tokens.get(i).ok_or("Field requires a value.")?.clone();
             i += 1;
+            // Validate only the flags submitted here. A separate edit must
+            // neither replay nor reclassify monitor-owned readback.
+            if o.kind == "ltm node" && release == Some([17, 5, 1, 6]) && matches!(k, "session" | "state")
+                && !writable_member_scalar(k, v.word)
+            {
+                return Err("Use session user-enabled or user-disabled and state user-up or user-down. Do not replay monitor-owned status.");
+            }
             if k == "interfaces" && o.kind == "net vlan" && v.word == "add" {
                 if !create || release != Some([17, 5, 1, 6]) {
                     return Err("Only new VLAN attachments on TMOS 17.5.1.6 are modeled.");
@@ -1108,6 +1115,7 @@ impl<'a> Batch<'a> {
             let mut row =
                 json!({"step":n,"line":line,"action":"command","object":"","status":"SKIPPED"});
             if !b.stopped {
+                let mut wrong_member_port = false;
                 let result = (|| -> Result<&str, Error> {
                     if closed {
                         return Err((
@@ -1173,14 +1181,27 @@ impl<'a> Batch<'a> {
                         return Ok("CONTROL");
                     }
                     b.stage(state, words, script, n, &mut row, release)
-                        .map_err(|m| (*line, m))?;
+                        .map_err(|m| {
+                            if source == "candidate" && release == Some([17, 5, 1, 6])
+                                && m == "Member modify requires an existing pool member."
+                            {
+                                wrong_member_port = unavailable_member_port(state, words);
+                            }
+                            (*line, m)
+                        })?;
                     Ok("STAGED")
                 })();
                 match result {
                     Ok(status) => row["status"] = json!(status),
                     Err((l, msg)) => {
                         row["status"] = json!("FAILED");
-                        b.stop(l, row["object"].as_str().unwrap_or(""), msg)
+                        b.stop(l, row["object"].as_str().unwrap_or(""), msg);
+                        if wrong_member_port {
+                            b.issues.last_mut().unwrap()["f5_reference"] = json!({
+                                "message_id":"01020036","document":"TMOS 17.5.1.6 validation-only trials",
+                                "basis":"same node with a different member service port"
+                            });
+                        }
                     }
                 }
             }
@@ -1202,6 +1223,24 @@ impl<'a> Batch<'a> {
         }
         b
     }
+}
+
+// Bind the observed diagnostic only to a disable edit targeting a
+// different port on an existing node. Other collection errors stay generic.
+fn unavailable_member_port(state: &Db, words: &[Tok]) -> bool {
+    let [verb, module, kind, pool, key, op, entries] = words else { return false };
+    if (verb.word, module.word, kind.word, key.word, op.word) != ("modify", "ltm", "pool", "members", "modify") {
+        return false;
+    }
+    let Some([target, options]) = entries.group.as_deref() else { return false };
+    let Some([flag, value]) = options.group.as_deref() else { return false };
+    if (flag.word, value.word) != ("session", "user-disabled") {
+        return false;
+    }
+    let Ok((node, port)) = checks::endpoint(target.word) else { return false };
+    let Some(current) = state.get(&format!("ltm pool {}", pool.word)) else { return false };
+    port > 0 && checks::pairs(current.fields.get("members").and_then(Field::list).unwrap_or_default()).any(|(t, _)|
+        checks::endpoint(t.word).is_ok_and(|(name, old)| name == node && old > 0 && old != port))
 }
 
 fn same(a: &Obj, b: &Obj) -> bool {

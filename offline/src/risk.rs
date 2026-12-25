@@ -60,7 +60,7 @@ fn capacity(db: &Db, p: &Obj) -> Capacity {
                 || ["session", "state"].iter().any(|k| {
                     matches!(
                         x.get(k).and_then(Field::val),
-                        Some("user-disabled" | "user-down" | "disabled")
+                        Some("user-disabled" | "user-down")
                     )
                 })
         };
@@ -80,7 +80,6 @@ fn capacity(db: &Db, p: &Obj) -> Capacity {
                                     | "user-up"
                                     | "up"
                                     | "monitor-enabled"
-                                    | "checking"
                             )
                         )
                     })

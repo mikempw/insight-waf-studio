@@ -538,6 +538,19 @@ fn render(base: &Db, state: &Db, keys: &[String], release: Option<[u32;4]>) -> R
         if let Some(a) = old {
             for (&k, f) in &a.fields {
                 if new.and_then(|b| b.fields.get(k)) != Some(f) {
+                    // Restore only explicit user configuration on a static
+                    // node. Session or state readback is never an inverse.
+                    if obj.kind == "ltm node" && matches!(k, "session" | "state") {
+                        if new.is_none() || release != Some([17, 5, 1, 6])
+                            || !f.val().is_some_and(|v| writable_member_scalar(k, v))
+                        {
+                            return Err(UNSUPPORTED);
+                        }
+                        text.push(' ');
+                        text.push_str(k);
+                        token(&f.args[0], &mut text)?;
+                        continue;
+                    }
                     if matches!(k, "queue-on-connection-limit" | "queue-depth-limit" | "queue-time-limit")
                         && release != Some([17, 5, 1, 6])
                     {
