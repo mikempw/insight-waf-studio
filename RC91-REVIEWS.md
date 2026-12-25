@@ -153,7 +153,7 @@ In the merge editor choose **Rehearse rollback offline** to view the example sep
 
 When the imported file and the proposed merge both declare `sys provision sslo { level nominal }`, Studio can offer **Preview remaining changes**. Confirm **Check remaining changes offline** only if you intend to leave SSLO alone. Studio checks the file and both drafts by SHA-256, preserves the order of every other declaration, and replays the new draft from the same file. This action replaces the draft in the editor. A missing, different, ambiguous or first-use setting cannot trigger it. The original change stays blocked.
 
-The [paired offline test](test/rc91-sslo-baseline.test.mjs) uses the same 154 accepted SSLO examples per profile. One has no other changes. The remaining 153 yield 306 checks on two **synthetic** inventories with SSLO already nominal. Strict restoration increased from 32 to 108, matching the result for the same edits without SSLO in the inventory. Of those 108, 42 still have a separate operational block. The other 198 lack a verified inverse. These counts do not reduce the original first-use holds. Neither VE currently provides this nominal inventory.
+The [paired offline test](test/rc91-sslo-baseline.test.mjs) uses the same 154 accepted SSLO examples per profile. One has no other changes. The remaining 153 yield 306 checks on two **synthetic** inventories with SSLO already nominal. Strict restoration increased from 32 to 108, matching the result for the same edits without SSLO in the inventory. Of those 108, 42 still have a separate operational block. The other 198 lack a verified inverse. These counts do not reduce the original first-use holds. The [paired provisioning readback](test/rc91-ve-prior-transactions.json) showed neither VE had nominal SSLO.
 
 The [repeat receipt](test/rc91-ve-sslo-triples-repeat.json) covers 108 existing three-family inputs on each VE, including nine accepted SSLO examples and nine SSLO controls. Each VE accepted 54 inputs and rejected 54. All 216 decisions matched the earlier run. The [comparison](test/rc91-sslo-repeat.test.mjs) preserves three diagnostic changes between `01020036` and `01020056` for two missing-pool controls. Both VEs accepted the paired corrections that supply the pool. No configuration was committed. This comparison cannot establish live recovery or traffic behavior.
 
@@ -332,7 +332,7 @@ Native Rust and WebAssembly agreed on all 17,760 distinct input and profile comb
 
 Both engines block 4,141 recorded refusals. Of 4,713 accepted inputs, 2,740 now pass on both modeled profiles. The editor matches archive entries for 1,946 of the 1,973 remaining accepted reviews. The 27 independent APM prediction checks get model-based guidance without inserting their outcomes into the lookup. All 26 original warnings stay under review.
 
-Of the [73 committed recovery reviews](RC91-RECOVERY-REVIEWS.md), 31 now have verified modeled inverses and unresolved service risks. All 73 still lack proof of committed recovery. Neither device quarantine changed.
+Of the [73 committed recovery reviews](RC91-RECOVERY-REVIEWS.md), 47 have verified modeled inverses and unresolved service risks, including the 16 inactive WAF cases. All 73 still lack proof of committed recovery. Neither device quarantine changed.
 
 ## Previous service impact and recovery
 
