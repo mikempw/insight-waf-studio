@@ -165,6 +165,31 @@ fn factor(items: &mut Vec<Value>, code: &str, points: usize, why: &str) {
         items.push(json!({"code":code,"points":points,"reason":why}))
     }
 }
+// Verify-merge can accept an ASM policy when the target does not even
+// expose "list asm policy". The inverse can still restore the local model.
+// Provisioning is an independent prerequisite for a usable recovery path.
+fn needs_asm_readback(base: &Db, state: &Db) -> bool {
+    let policy_change = state.values().any(|o| o.source == "candidate" && o.kind == "asm policy");
+    // A declaration-only rehearsal has no target inventory. Its sandbox
+    // assumptions are independent of an explicit provisioning comparison.
+    let inventory = base.values().any(|o| o.kind == "sys provision");
+    if !policy_change || !inventory {
+        return false;
+    }
+    let active = |db: &Db| {
+        db.get("sys provision asm").is_some_and(|o| {
+            o.source == "baseline"
+                && !o.repeated
+                && o.fields.get("<body>").is_some_and(|body| {
+                    matches!(body.args.as_slice(), [k, v] if k.word == "level"
+                        && k.group.is_none() && v.group.is_none()
+                        && matches!(v.word, "nominal" | "dedicated" | "minimum"))
+                })
+        })
+    };
+    !active(base) || !active(state)
+}
+
 pub(super) fn inspect(r: &mut Value, base: &Db, state: &Db) {
     let m = &r["dependency_map"];
     let mut factors = vec![];
@@ -505,6 +530,14 @@ pub(super) fn inspect(r: &mut Value, base: &Db, state: &Db) {
             15,
             "Some relevant objects have unmodeled settings. Review the coverage findings.",
         )
+    }
+    if r["mode"] == "merge"
+        && r["target_version"] == "17.5.1.6"
+        && r["forward_status"] == "PASS"
+        && needs_asm_readback(base, state)
+    {
+        factor(&mut factors, "ASM_PROVISIONING", 80,
+            "Active ASM provisioning is unconfirmed. Check the target's existing module levels and confirm that it can list ASM policies. Verify policy removal and enforcement there before deployment.");
     }
     r["change_report"] = json!({"factors":factors,"net_changes":total,"changes":changes,"pools":pools,"pools_checked":if m["status"]=="COMPARED"{Some(count)}else{None},
  "impact":{"status":m["status"],"virtual_count":m["virtual_count"],"application_count":m["application_count"],"virtuals":names,"untested_virtuals":if m["status"]=="COMPARED"{Some(untested)}else{None}}});
