@@ -2,6 +2,10 @@
 
 ## Current paired validation
 
+Use the six `-edits` files. [Populated LTM service edits](RC91-EDITS.md) cover 60 validation-only transactions per VE, including a corrected intermediate ratio check. Both VEs accepted 47 and rejected 13. The independent synthetic rollback check verified 17 correct scripts and blocked all 12 incorrect scripts. A legal configuration can still leave the wrong service state. Both incident holds and the production gate remain in force.
+
+## Earlier endpoint variations
+
 Use the six `-generalization` assets and [service variation report](RC91-GENERALIZATION.md). The first 72 configurations exposed 68 undecided observations across the two VEs. After the parser change, all 144 predictions on a separate 72-case set matched MCPD on first comparison. The [54 repairs](test/rc91-ve-matrix-repairs.json) have their own receipts. This measures forward acceptance of new endpoint combinations within known patterns. Both incident holds and all 73 committed recovery reviews remain open.
 
 ## Earlier source translation checks

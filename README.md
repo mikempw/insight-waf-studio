@@ -1,8 +1,8 @@
 # Insight BIG-IP Studio RC.91
 
-[Download RC.91](https://github.com/mikempw/insight-waf-studio/releases/tag/v1.0.0-rc.91) for the offline editor or the local Docker evaluation. See the [service variation report](RC91-GENERALIZATION.md) for the latest paired VE results and limits.
+[Download RC.91](https://github.com/mikempw/insight-waf-studio/releases/tag/v1.0.0-rc.91) for the offline editor or the local Docker evaluation. See the [populated service report](RC91-EDITS.md) for the latest paired VE results and limits.
 
-Use the `-generalization` downloads and `SHA256SUMS-generalization.txt` for both RC.91 apps, the Rust merge predictor and the strict verifier. The [73 recovery cases](RC91-RECOVERY-REVIEWS.md) list the remaining evidence needed for each original proposal.
+Use the `-edits` downloads and `SHA256SUMS-edits.txt` for both RC.91 apps, the Rust merge predictor and the strict verifier. The [73 recovery cases](RC91-RECOVERY-REVIEWS.md) list the remaining evidence needed for each original proposal.
 
 [RC.91 release notes and handoff](HANDOFF-RC91.md) cover the connected and standalone builds. The [RC.91 MCPD rerun](test/rc91-ve-reviews.json) matched the 95 RC.88 validation-only merges. Live deployment remains disabled.
 
