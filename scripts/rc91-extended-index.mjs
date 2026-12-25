@@ -79,7 +79,9 @@ const pins={
  vsix:'45790c6d091af9d489fa90bf924820f85e6c0090944cf45d40a914607318159c',
  vsixcustom:'abae6b015dd543cc1fae6b7c072c6a2eabca0514f1a67c6848c6bfe429b64064',
  adminflags:'b59aa9f5a728ad88801fb19f01d7436c143f385a7c7c05e994f4950497a32a44',
- statuswords:'041ddc97735cd9e79a700985ff203bd82889e3c0efa6c4cd61a21e055ef1530d'
+ statuswords:'041ddc97735cd9e79a700985ff203bd82889e3c0efa6c4cd61a21e055ef1530d',
+ fireports:'703e362e76f4f1433499e6b35c06aa26af9b5c4a7a4ae48b96d332c871f4904c',
+ firefix:'4ea651d7355dc7b1599ecc4529412d41e57ea294312e1ebd78e9b48187322e9b'
 };
 export async function extendedIndex(native=false){
  const worker=read('public/offline-worker.js');

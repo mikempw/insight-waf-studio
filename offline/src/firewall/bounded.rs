@@ -121,6 +121,7 @@ pub(crate) fn still_referenced(kind: &str, name: &str, state: &Db) -> bool {
                         value == name || (!value.contains('/') && name.strip_prefix("/Common/") == Some(value))
                     }))
         }),
+        super::PORTS => super::ports::referenced(state, name),
         ADDRESSES => state.values().any(|o| {
             matches!(o.kind.as_str(), POLICY | RULES) && o.fields.get("<body>").is_some_and(|body| {
                 fn mentions(tokens: &[crate::parser::Tok], name: &str) -> bool {

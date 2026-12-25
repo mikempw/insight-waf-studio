@@ -47,6 +47,11 @@ fn collection<'s, 'a>(
     let obj = db
         .get(&format!("security firewall {kind} {name}"))
         .ok_or(REF)?;
+    // The static trace can inspect a simple exported list. It cannot
+    // establish a proposed list from merge syntax refused by the lab.
+    if kind == "port-list" && obj.source == "candidate" {
+        return Err("The proposed port-list declaration is unverified. Use literal ports or supply a confirmed AFM export.");
+    }
     let body = &obj.fields.get("<body>").ok_or(SHAPE)?.args;
     let [key, values] = body.as_slice() else {
         return Err(SHAPE);
@@ -95,12 +100,7 @@ fn address(text: &str, probe: IpAddr, domain: u16) -> Decision<bool> {
 }
 
 fn port(text: &str, n: Option<u16>) -> Decision<bool> {
-    let (a, b) = text.split_once('-').unwrap_or((text, text));
-    let first = decimal(a).ok_or(PORT)?;
-    let last = decimal(b).ok_or(PORT)?;
-    if first == 0 || first > last {
-        return Err(PORT);
-    }
+    let (first, last) = crate::firewall::port_range(text).ok_or(PORT)?;
     Ok(n.is_some_and(|v| (first..=last).contains(&v)))
 }
 
@@ -333,6 +333,8 @@ fn entry(db: &Db, v: &Obj, q: &Request, key: &str) -> Value {
     };
     let decision = if external {
         Err(GLOBAL)
+    } else if v.repeated {
+        Err(SHAPE)
     } else {
         name.ok_or(REF).and_then(|n| scan.rules(n, false))
     };

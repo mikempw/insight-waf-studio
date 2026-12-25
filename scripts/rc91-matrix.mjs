@@ -17,7 +17,7 @@ const digest=s=>createHash('sha256').update(s).digest('hex');
 const hash=v=>digest(JSON.stringify(v));
 export const profiles=['asm,ltm','apm,ltm'];
 export const parts=[0,1,2,3,4,5,6,'pairs','controls','stacks','constraints','variants','followup','transport'];
-export const supportedParts=[...parts,'remedies','state','triples','links','contexts','listeners','explicit','selection','tiers','weights','routes','waf','guards','firewall','persistence','derived','snat','translations','novel','holdout','repairs','sites','queries','access','accessfix','accessprobe','affinity','dual','edge','private','bindings','health','probes','cadence','limits','sni','tlsstack','tlsfix','hostnames','tlsparent','tlssequence','h2','h2mode','h2router','h2extra','dnswafcustom','iroutes','iroutecustom','gateways','gatewaycustom','vsix','vsixcustom','adminflags','statuswords','dnswaf','fastpath','fpcontrol','ceilings','aclmerge','filter',...coverageParts];
+export const supportedParts=[...parts,'remedies','state','triples','links','contexts','listeners','explicit','selection','tiers','weights','routes','waf','guards','firewall','persistence','derived','snat','translations','novel','holdout','repairs','sites','queries','access','accessfix','accessprobe','affinity','dual','edge','private','bindings','health','probes','cadence','limits','sni','tlsstack','tlsfix','hostnames','tlsparent','tlssequence','h2','h2mode','h2router','h2extra','dnswafcustom','iroutes','iroutecustom','gateways','gatewaycustom','vsix','vsixcustom','adminflags','statuswords','firefix','fireports','dnswaf','fastpath','fpcontrol','ceilings','aclmerge','filter',...coverageParts];
 const load=name=>JSON.parse(readFileSync(name,'utf8'));
 function worker(name){
  const source=readFileSync('public/'+name,'utf8').replaceAll('\r\n','\n');
@@ -87,8 +87,8 @@ export async function predict(partsToRun,native=false){
 // Existing forecasts were frozen before the linked rollback fix. Match
 // both engine identities independently and compare every original result.
 export function verifyTriplePlan(current,saved){
- assert.equal(current.strict,'0c6e2e5753aaefbedfe8f01dfbffadbe83d0fca2ef6000c241f17f3bffa41efa');
- assert.equal(current.worker,'866a3bee2cf9d00f52bd5ec1b7ac1325719ebb8f35cf47eea306653200c1defb');
+ assert.equal(current.strict,'5753ac47255010abf1e944c58b3fd6214c798068ce782c56f08d25e1af671d64');
+ assert.equal(current.worker,'770fd078ddea8d66908b2f8d64bf7ed88cd6a0247b0943517a31b0e9b7c21644');
  assert.equal(saved.strict,'762f1569fa857ef60e1b7921b29b8113a7a4cdf68434df9fffdb058ca522a8e7');
  assert.equal(saved.worker,'cda229a77e3a646bea13654a1b275359ccce5d355dff5ba22974b6c0a4c7e63f');
  assert.deepEqual({...current,strict:saved.strict,worker:saved.worker},saved);

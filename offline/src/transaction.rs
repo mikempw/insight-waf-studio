@@ -15,6 +15,7 @@ struct Script {
     names: Names,
     site_undo: crate::dns::SiteUndo,
     access_undo: Set<String>,
+    port_undo: Set<String>,
 }
 impl Script {
     fn new(input: &str) -> Result<Self, Error> {
@@ -95,7 +96,7 @@ impl Script {
                 names.insert(w.to_owned(), format!("/Common/{w}"));
             }
         }
-        Ok(Self { text, parts, names, site_undo: Default::default(), access_undo: Set::new() })
+        Ok(Self { text, parts, names, site_undo: Default::default(), access_undo: Set::new(), port_undo: Set::new() })
     }
 }
 fn path<'a>(s: &'a str, names: &'a Names) -> Result<&'a str, &'static str> {
@@ -778,7 +779,7 @@ impl<'a> Batch<'a> {
             && (graph || kind == "gtm server" || crate::dns::supported(&kind, release)
                 || crate::isolated_recovery::kind(&kind)
                 || matches!(kind.as_str(), "security firewall policy" | "security firewall rule-list"
-                    | "security firewall address-list" | "apm policy access-policy"
+                    | "security firewall address-list" | crate::firewall::PORTS | "apm policy access-policy"
                     | "apm profile access" | "ltm rule" | "apm resource webtop"
                     | "apm aaa ldap" | "apm url-filter" | "ltm lsn-pool"
                     | "ltm profile analytics" | "pem policy" | "security anti-fraud profile"
@@ -873,27 +874,30 @@ impl<'a> Batch<'a> {
             }
             if afm || self.source == "rollback" && (graph || crate::dns::supported(&kind, release) || matches!(kind.as_str(),
                 "apm profile access" | "apm policy access-policy" | "apm resource webtop"
-                | "asm policy" | "ltm policy" | "ltm rule" | "ltm pool" | "ltm profile http" | "security firewall policy" | "security firewall rule-list" | "security firewall address-list")) {
+                | "asm policy" | "ltm policy" | "ltm rule" | "ltm pool" | "ltm profile http" | "security firewall policy" | "security firewall rule-list" | "security firewall address-list" | crate::firewall::PORTS)) {
                 self.cost += state.len();
                 if self.cost > 800_000 {
                     return Err("Transaction history exceeds the local safety limit.");
                 }
                 let firewall_reference = crate::firewall::still_referenced(&kind, name, state);
-                if old.is_some_and(|o| o.afm_created) && firewall_reference {
+                if firewall_reference {
                     let message = "Remove the virtual attachment, policy and rule list before their AFM dependencies.";
                     self.issues.push(json!({"level":"FAIL","code":"AFM_DELETE_ORDER",
                         "source":self.source,"object":key,"line":line,"message":message}));
                     return Err(message);
                 }
                 if crate::asm_recovery::still_referenced(&kind, name, state, release)
-                    || crate::apm_recovery::still_referenced(&kind, name, state)
-                    || firewall_reference {
+                    || crate::apm_recovery::still_referenced(&kind, name, state) {
                     return Err("Remove policy attachments before deleting their policy, or split a large recovery batch.");
                 }
             }
             if diagnostic {
                 if !old.is_some_and(|o| o.source == "candidate") {
                     return Err("Diagnostic undo requires a declaration in the candidate.");
+                }
+                if kind == crate::firewall::PORTS
+                    && (raw_name != name || !script.port_undo.contains(&key)) {
+                    return Err("A structural port-list removal requires a newly declared /Common list with literal numeric ports or ascending ranges.");
                 }
                 if kind == "gtm server" && (raw_name != name || !script.site_undo.allowed(&key)) {
                     return Err("Only a new GTM server with one modeled service or a BIG-IP prober can be removed in this structural check.");
@@ -1721,6 +1725,9 @@ pub(super) fn review(
                 if release == Some([17, 5, 1, 6]) {
                     undo.site_undo = crate::dns::SiteUndo::inspect(base, state);
                     undo.access_undo = crate::apm_recovery::graph_removals(base, state, release);
+                    undo.port_undo = state.iter().filter(|(key, o)| {
+                        crate::firewall::diagnostic_ports(o) && !base.contains_key(*key)
+                    }).map(|(key, _)| key.clone()).collect();
                 }
                 let mut copy = state.clone();
                 let reverse = Batch::play(&mut copy, &undo, "rollback", release);
