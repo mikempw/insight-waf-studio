@@ -129,7 +129,7 @@ async function declarations(){
    texts.set(digest,text);
   });
   assert.equal(engine,index.engine);
-  assert.equal(hash(worker),'54eca8d7e4d7b1b010ba1c947b7b5702ea72018fdb1b1f10d66d25854510640b');
+  assert.equal(hash(worker),'93e4733c61606b283113e7b988d29a728506f43a3b33c7de638a026ae17d8a1c');
   assert.deepEqual([...excluded],['cf06c17b230bebe6c0737cd8c96b2ff81faf815a09a7efb8df008fd818bc8182']);
   assert.equal(texts.size,1353);
   assert.equal([...texts.values()].filter(t=>t.includes('@EPHEMERAL@')).length,2);
@@ -142,7 +142,7 @@ async function declarations(){
 test('both VE profiles replay all 1,353 unique declarations without passing any matching archived rejection',
  {timeout:180000},async t=>{
  const entries=await declarations(),{dependencies,paired}=await dependencyChanges();
- assert.equal(hash(binary),'292d4a364c8ff9ed83a3cc3c02f24a55c403ac07294610ce7e232fcbbd3c17a9');
+ assert.equal(hash(binary),'39decdc7552d61900e18330dc0cd18b98c0174c83c8cf31e41d5211736b36f58');
  // Same-batch TMSH validation was discarded. Preserve both the original
  // merge receipts and the different result for deleting DoS in that batch.
  const sharedText=readFileSync(new URL('./rc91-ve-shared.json',import.meta.url),'utf8').replaceAll('\r\n','\n');
@@ -157,6 +157,13 @@ test('both VE profiles replay all 1,353 unique declarations without passing any 
  }
  assert.deepEqual(shared.reports[0].rows.slice(2,4),[['dos','ACCEPTED',null],['dos-inverse','MCPD_REJECTED','01070295:3']]);
  assert.deepEqual(shared.reports[1].rows.slice(2,4),[['dos','UNCLASSIFIED','1:UNEXPECTED'],['dos-inverse','UNCLASSIFIED','1:UNEXPECTED']]);
+ const filterText=readFileSync(new URL('./rc91-ve-filter.json',import.meta.url),'utf8').replaceAll('\r\n','\n');
+ assert.equal(hash(filterText),'cd2372b496f698950d9f1f942b021b081783ca8945bb848c2c34bda541a4d0f0');
+ const filterReceipt=JSON.parse(filterText);
+ assert.deepEqual([filterReceipt.profiles,filterReceipt.validationOnly,filterReceipt.unchanged,filterReceipt.rollbackVerified,filterReceipt.deploymentEnabled],
+  [['asm,ltm','apm,ltm'],true,true,false,false]);
+ assert.deepEqual(filterReceipt.reports[0].rows.slice(0,2),[['filter','UNCLASSIFIED','1:UNEXPECTED'],['filter-inverse','UNCLASSIFIED','1:UNEXPECTED']]);
+ assert.deepEqual(filterReceipt.reports[1].rows.slice(0,2),[['filter','ACCEPTED',null],['filter-inverse','ACCEPTED',null]]);
  const browser={TextEncoder,TextDecoder,atob,postMessage:r=>browser.result=r};
  runInNewContext(worker,browser);
  const dir=native?mkdtempSync(join(tmpdir(),'studio-rc88-parity-')):null;
@@ -212,8 +219,9 @@ test('both VE profiles replay all 1,353 unique declarations without passing any 
     const promoted=Boolean(proof&&(proof[2]&(1<<profileIndex)));
     const asm=promoted&&proof[2]===1;
     const category=profileIndex===1&&part===5&&ordinal===149;
+    const filter=profileIndex===1&&part===5&&ordinal===151;
     const operational=asm||promoted&&proof[2]===3;
-    beforeRisk.push(operational||category?previous:status);
+    beforeRisk.push(operational||category||filter?previous:status);
     const stricter=previous!==status;
     prePass.push(promoted?previous:status);
     const field=refusalCodes[part]?.[ordinal];
@@ -270,12 +278,15 @@ test('both VE profiles replay all 1,353 unique declarations without passing any 
     }else if(promoted){
      // The RC.88 archive has only ASM evidence for these objects. Keep
      // that history unchanged and bind APM to the later paired receipts.
-     // APM category removal is modeled only. Classification remains blocked.
+     // APM category and filter removal are modeled only. Classification remains blocked.
      assert.deepEqual([profile,part,previous,status,row,report.decision,r.native_verified],
-      ['apm,ltm',5,'REVIEW','PASS',undefined,category?'BLOCK':'READY_FOR_REVIEW',false],ref);
+      ['apm,ltm',5,'REVIEW','PASS',undefined,category||filter?'BLOCK':'READY_FOR_REVIEW',false],ref);
      if(category){
       assert.deepEqual(report.factors.map(f=>[f.code,f.points]),[['URL_CATEGORY_UNTESTED',80]],ref);
       assert.equal(r.generated_rollback.script,'delete sys url-db url-category /Common/qa_category\n',ref);
+     }else if(filter){
+      assert.deepEqual(report.factors.map(f=>[f.code,f.points]),[['URL_FILTER_UNTESTED',80]],ref);
+      assert.equal(r.generated_rollback.script,'delete apm url-filter /Common/qa_filter\n',ref);
      }
      checkStrict(part,ordinal,original,observations[profileIndex],r);
      assert.deepEqual([proof[0],proof[1],proof[2]],[digest,hash(r.generated_rollback.script),2],ref);
@@ -372,12 +383,12 @@ test('both VE profiles replay all 1,353 unique declarations without passing any 
    assert.equal(deltas.length,135);
    fieldDeltas.sort((a,b)=>a[0]-b[0]||a[1]-b[1]);
    assert.equal(fieldDeltas.length,24);
-   assert.deepEqual(passes.sort((a,b)=>a-b),profileIndex===1?[123,125,126,149]:[]);
+   assert.deepEqual(passes.sort((a,b)=>a-b),profileIndex===1?[123,125,126,149,151]:[]);
    assert.deepEqual(holds,{MONITOR_ZERO:2,POOL_PRIORITY_CAPACITY:9,RATE_MASK_SCOPE:18});
    const expectedAsm=[125,126,127,128,130,131,132,133,135,136,137,138,140,141,142,143].map(i=>[1,i]);
    expectedAsm.push([3,142],[3,181]);
    assert.deepEqual(asmRecovered.sort(([p,i],[q,j])=>p-q||i-j),profileIndex===1?[]:expectedAsm);
-   assert.deepEqual(counts(statuses),profileIndex===1?[820,313,220]:[817,313,223]);
+   assert.deepEqual(counts(statuses),profileIndex===1?[821,313,219]:[817,313,223]);
    assert.deepEqual([counts(beforeRisk),hash(JSON.stringify(beforeRisk))],profileIndex===1?
     [[790,313,250],'598fdc76b1fe4cb06d4dd85be8cb683126f36d626872f30745634687215dda5c']:tightened.get(profile).slice(0,2));
    assert.deepEqual([counts(prePass),hash(JSON.stringify(prePass)),hash(JSON.stringify(fieldDeltas))],tightened.get(profile));

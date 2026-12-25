@@ -2,9 +2,11 @@
 
 ## Current paired validation
 
-Use the six `-shared-readbacks` files from RC.91. [Current results](RC91-REVIEWS.md) cover the same 8,880 unique inputs on the original two profiles. Both offline engines block 4,141 refused inputs and verify 2,740 accepted inputs with exact modeled restoration. Another 1,973 accepted inputs and 26 warnings still require review. The archive contains validation-only observations. Keep the 73 live recovery reviews and both quarantines open.
+Use the six `-filter-visibility` files from RC.91. [Current results](RC91-REVIEWS.md) cover the same 8,880 unique inputs on the original two profiles. Both offline engines block 4,141 refused inputs and verify 2,740 accepted inputs with exact modeled restoration. Another 1,973 accepted inputs and 26 warnings still require review. The archive contains validation-only observations. Keep the 73 live recovery reviews and both quarantines open.
 
-The rollback rehearsal compares exact archived profiles for 481 held declarations. A separate [synthetic inventory audit](RC91-REVIEWS.md#rollback-on-a-synthetic-inventory) covers 578 checks on 336 existing proposals. These groups overlap. A different module inventory cannot clear the original review. See [profile comparisons and readbacks](RC91-REVIEWS.md#profile-comparisons-and-readbacks) for reproduction steps and limits.
+The rollback rehearsal compares exact archived profiles for 519 held declarations. A separate [synthetic inventory audit](RC91-REVIEWS.md#rollback-on-a-synthetic-inventory) covers 570 checks on 336 existing proposals. These groups overlap. A different module inventory cannot clear the original review. See [profile comparisons and readbacks](RC91-REVIEWS.md#profile-comparisons-and-readbacks) for reproduction steps and limits.
+
+The [URL filter checks](RC91-REVIEWS.md#detached-url-filter-checks) verify removal on the APM model for 38 existing inputs. ASM could not stage the command. All 38 retain the ASM review and a deployment block. The Client SSL comparison shows a separate inheritance example and preserves the original certificate hold.
 
 A [fresh paired check](RC91-REVIEWS.md#shared-profile-and-url-category-checks) confirmed that both URL category names validated alone and with deletion in the same discarded batch. Thirty existing cases now restore the offline model on both original profiles. All retain a service block. The ASM VE refused the same-batch DoS removal. The APM VE could not stage either DoS or logging. Keep both quarantines and require separate recovery validation.
 

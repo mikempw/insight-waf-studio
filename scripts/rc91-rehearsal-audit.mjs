@@ -75,7 +75,7 @@ export async function rehearsalAudit(native=false,selected=parts,output=null){
  try{
   if(dir){
    const binary=readFileSync('offline/bin/linux-x86_64/bigip-offline');
-   assert.equal(hash(binary),'292d4a364c8ff9ed83a3cc3c02f24a55c403ac07294610ce7e232fcbbd3c17a9');
+   assert.equal(hash(binary),'39decdc7552d61900e18330dc0cd18b98c0174c83c8cf31e41d5211736b36f58');
    writeFileSync(join(dir,'verify'),binary,{mode:0o500,flag:'wx'});
   }
   for(const part of selected)for(const [i,row] of selectCases('rc88-full-asm-'+part).entries())for(const modules of profiles){
@@ -115,14 +115,14 @@ export async function rehearsalAudit(native=false,selected=parts,output=null){
    if(alt.recordedAlternativeAt)pairedCorrections++;
   }
   if(selected===parts){
-   // The 14 original groups contain 824 held checks. Two credential
-   // templates never enter the engine. Of 78 additional modeled baselines,
-   // 50 remain on review and 28 pass removal but retain a service block.
-   assert.equal(total,824);
-   assert.deepEqual(calls.forward,{REVIEW:822+50,PASS:696+28});
-   // On the 14 original groups, 15 empty backend and 13 access
+   // The 14 original groups contain 815 held checks. Two credential
+   // templates never enter the engine. Of 77 additional modeled baselines,
+   // 50 remain on review and 27 pass removal but retain a service block.
+   assert.equal(total,815);
+   assert.deepEqual(calls.forward,{REVIEW:813+50,PASS:688+27});
+   // On the 14 original groups, 14 empty backend and 13 access
    // inventories add full replay, every omission and a wrong target.
-   assert.deepEqual(calls.manual,{REVIEW:780,PASS:696+28,FAIL:780+696+28+45+113});
+   assert.deepEqual(calls.manual,{REVIEW:771,PASS:688+27,FAIL:771+688+27+42+113});
   }
   if(native){
    const reports=Object.values(calls).flatMap(group=>Object.values(group));
@@ -131,7 +131,7 @@ export async function rehearsalAudit(native=false,selected=parts,output=null){
   if(inventory){
    const inputs=new Set(rows.map(row=>row[2])).size;
    const omissions=rows.reduce((total,row)=>total+row[9],0);
-   assert.deepEqual([inputs,rows.length,omissions],[336,578,3851]);
+   assert.deepEqual([inputs,rows.length,omissions],[336,570,3820]);
    const header='group,index_zero_based,proposal_sha256,original_receipt_sha256,original_modules,original_status,synthetic_modules,synthetic_baseline_sha256,service_block,omissions_blocked,wrong_targets_blocked,deployment';
    const csv=[header,...rows.map(row=>row.join(','))].join('\n')+'\n';
    if(output)writeFileSync(output,csv,{mode:0o600,flag:'wx'});

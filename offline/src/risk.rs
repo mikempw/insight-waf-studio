@@ -201,7 +201,14 @@ pub(super) fn inspect(r: &mut Value, base: &Db, state: &Db) {
             factor(&mut factors, "DOS_COMBINED_DELETE", 80,
                 "On the ASM lab VE, the DoS profile create validated alone. MCPD rejected creation and deletion together (01070295:3). Keep rollback separate and verify removal against the resulting state.");
         }
-        if state.values().any(|o| crate::extra_recovery::apm_category(o, state, release)) {
+        let modeled = |kind: &str| state.values().any(|o| {
+            o.kind == kind && crate::extra_recovery::apm_detached(o, state, release)
+        });
+        if modeled("apm url-filter") {
+            factor(&mut factors, "URL_FILTER_UNTESTED", 80,
+                "The APM lab VE accepted detached URL filter creation and removal in a discarded batch. Check committed recovery, policy attachment and enforcement before deployment.");
+        }
+        if modeled("sys url-db url-category") {
             factor(&mut factors, "URL_CATEGORY_UNTESTED", 80,
                 "Both lab VEs accepted a detached URL category and a same-batch removal in validation only. Verify committed removal, URL database availability and filtering behavior before deployment.");
         }

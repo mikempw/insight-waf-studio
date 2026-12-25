@@ -8,6 +8,7 @@ import {buildRejectionIndex} from '../scripts/rc88-rejection-index.mjs';
 import {readReceipt,start} from '../scripts/rc91-review-baseline.mjs';
 import {checkStrict} from '../scripts/rc91-matrix-index.mjs';
 import data from '../public/rc88-full-data.mjs';
+import matrix from '../public/rc91-matrix-data.mjs';
 import {fullLookup,matrixLookup} from '../public/rc88-full-lookup.mjs';
 import {rejectionReview} from '../public/rc88-rejection-review.mjs';
 import {modeledBaseline} from '../public/merge-generator.mjs';
@@ -16,6 +17,30 @@ import {refresh} from './rc30-coverage.mjs';
 import {DatabaseSync} from 'node:sqlite';
 
 const hash=text=>createHash('sha256').update(text).digest('hex');
+const filterSha='7b4a62440f0576db4258f4a736458543cf1fa613e287710f1793393476bf5c91';
+test('the historical filter replay is confined to its APM inventory and cannot elevate another opaque declaration',()=>{
+ const query=(modules,proposalSha256=filterSha)=>({version:data.version,build:data.build,modules,
+  proposalSha256,baselineSha256:hash(modeledBaseline(modules))});
+ const asm=query('asm,ltm'),apm=query('apm,ltm');
+ const active=matrix.activeStrict;
+ const filterProof=active[filterSha+'-1'];
+ assert.deepEqual(filterProof,['PASS',[]]);
+ assert.equal(matrixLookup(apm).strict,'PASS');
+ assert.equal(matrixLookup(asm).strict,'REVIEW');
+ assert.equal(matrixLookup({...apm,baselineSha256:asm.baselineSha256}),null);
+ const other=Object.keys(data.lookup).find(sha=>sha!==filterSha&&
+  JSON.stringify(data.lookup[sha])===JSON.stringify(data.lookup[filterSha]));
+ assert.ok(other);
+ assert.equal(matrixLookup(query('apm,ltm',other)).strict,'REVIEW');
+ // Simulate corrupted overlay data in this process only.
+ try{
+  matrix.activeStrict={...active,[filterSha+'-0']:filterProof,[other+'-1']:filterProof};
+  assert.equal(matrixLookup(asm),null);
+  assert.equal(matrixLookup(apm),null);
+  assert.equal(matrixLookup(query('apm,ltm',other)),null);
+  assert.equal(fullLookup(apm).strict,'REVIEW');
+ }finally{matrix.activeStrict=active}
+});
 test('regenerate all paired rejection remedies from the reviewed fixture links',async()=>{
  const source=await buildRejectionIndex();
  assert.equal(source,readFileSync('public/rc88-rejection-data.mjs','utf8').replaceAll('\r\n','\n'));
@@ -43,6 +68,19 @@ test('replay 364 rejected observations and 12 warnings, checking both VEs for ev
    const query={version:data.version,build:data.build,modules,proposalSha256,baselineSha256:hash(base)};
    const ref=fullLookup(query);
    const current=matrixLookup(query);
+   assert.ok(current,modules+' '+proposalSha256);
+   if(proposalSha256===filterSha){
+    // The filter remains an archived acceptance on both profiles. Only APM can model its removal.
+    assert.deepEqual([ref.native,ref.strict,ref.warnings],['ACCEPTED','REVIEW',['OPAQUE','ROLLBACK_REQUIRED']]);
+    assert.deepEqual([current.strict,current.warnings],modules==='apm,ltm'?['PASS',[]]:['REVIEW',ref.warnings]);
+    const tx=await run(fixtures.get(proposalSha256));
+    const result=await forecast(query,tx);
+    assert.deepEqual([result.strict,result.blocked,result.eligible],[current.strict,true,false]);
+    if(modules==='apm,ltm'){
+     assert.equal(result.reason,'RISK_BLOCK');
+     assert.deepEqual(Array.from(tx.change_report.factors,f=>[f.code,f.points]),[['URL_FILTER_UNTESTED',80]]);
+    }else assert.equal(tx.rollback_gate.verified,false);
+   }
    const input={...query,status:current.strict,findings:current.warnings};
    const review=rejectionReview(input);
    if(ref.strict!=='REVIEW'||ref.native==='ACCEPTED'){

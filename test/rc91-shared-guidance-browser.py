@@ -24,12 +24,17 @@ def exercise(browser, origin, width):
     at('#vPairBuilder > summary').click()
     panel = at('#vNamespaceComparison')
 
-    def check(profile, first, second, opaque):
+    def generate(profile, first, second):
         at('#vPairProfile').select_option(profile)
         at('#vPairFirst').select_option(first)
         at('#vPairSecond').select_option(second)
         at('#vPairGenerate').click()
         expect(at('#vReview')).to_be_visible()
+        expect(at('#vState')).to_have_text('Change blocked')
+        expect(at('#vSendBox')).to_be_hidden()
+
+    def check(profile, first, second, opaque):
+        generate(profile, first, second)
         expect(at('#vItems')).to_contain_text('Rollback still required')
         expect(at('#vItems')).to_contain_text('with '+profile.upper())
         expect(at('#vState')).to_have_text('Change blocked')
@@ -51,7 +56,7 @@ def exercise(browser, origin, width):
         expect(panel).to_contain_text('ASM + LTM · unexpected argument or token / APM + LTM · list command succeeded')
         expect(panel).to_contain_text('pem policy /Common/rc91_pem · line 2')
         expect(panel).to_contain_text('ASM + LTM · unexpected argument or token / APM + LTM · unexpected argument or token')
-        expect(panel).not_to_contain_text('Separate validation-only example')
+        expect(panel).to_contain_text('APM + LTM validated the detached filters')
         at('[data-v="vConfig"]').click()
         at('#vMerge').fill(at('#vMerge').input_value()+' ')
         expect(panel).to_have_count(0)
@@ -60,6 +65,27 @@ def exercise(browser, origin, width):
         expect(at('#vItems')).to_contain_text('Appliance outcome unknown')
         expect(panel).to_have_count(0)
         expect(at('#vSaveUndo')).to_be_disabled()
+        at('[data-v="vConfig"]').click()
+
+    # Verify all eight existing filter pairs and their held ASM peers.
+    pairs = [('ltm', 'apm')] + [('apm', m) for m in ('irules', 'tls', 'net', 'sys', 'cm', 'auth', 'url-db')]
+    for first, second in pairs:
+        generate('apm,ltm', first, second)
+        expect(at('#vBack')).to_have_text('Verified')
+        expect(at('#vRisk')).to_have_text('BLOCK')
+        expect(panel).to_have_count(0)
+        at('[data-v="vConfig"]').click()
+        generate('asm,ltm', first, second)
+        expect(at('#vItems')).to_contain_text('Rollback still required')
+        expect(at('#vSaveUndo')).to_be_disabled()
+        expect(panel).to_contain_text('APM + LTM validated the detached filters')
+        at('[data-v="vConfig"]').click()
+
+    for first, second in [('asm', 'apm'), ('apm', 'dos')]:
+        generate('apm,ltm', first, second)
+        expect(at('#vItems')).to_contain_text('Rollback still required')
+        expect(at('#vSaveUndo')).to_be_disabled()
+        expect(panel).to_have_count(1)
         at('[data-v="vConfig"]').click()
 
     check('apm,ltm', 'dos', 'url-db', 1)

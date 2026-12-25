@@ -113,7 +113,8 @@ test('each original, reduction and negative control binds to its own paired obse
    return {status,tx};
   }
   const counts={pass:0,review:0,passBlocked:0,reviewNoBackend:0,tripleSyntax:0,pairSyntax:0};
-  const categoryPairs=new Set(['ltm','irules','tls','net','sys','cm','auth','dos'].map(f=>f+'+url-db'));
+  const categoryPairs=new Set(['ltm','irules','tls','net','sys','cm','auth','dos','apm'].map(f=>f+'+url-db'));
+  const filterPairs=new Set(['ltm+apm',...['irules','tls','net','sys','cm','auth','dos','url-db'].map(f=>'apm+'+f)]);
   for(const {part,i,j,triple,pair,tripleControl,pairControl} of examples()){
    const {tx:full}=await verify(part,i,triple.proposal,false);
    assert.equal(full.status,'REVIEW');
@@ -128,14 +129,19 @@ test('each original, reduction and negative control binds to its own paired obse
    const emptyPool=pair.key.split('+').includes('ltm');
    assert.equal(risks.includes('NO_BACKEND'),emptyPool,pair.key);
    const category=modules==='apm,ltm'&&categoryPairs.has(pair.key);
+   const filter=modules==='apm,ltm'&&filterPairs.has(pair.key);
+   const filterPoints=tx.change_report.factors.filter(f=>f.code==='URL_FILTER_UNTESTED').map(f=>f.points);
+   assert.deepEqual(filterPoints,filter?[80]:[],pair.key);
+   if(filter)assert.equal(tx.status,pair.key==='apm+dos'?'REVIEW':'PASS',pair.key);
    const points=tx.change_report.factors.filter(f=>f.code==='URL_CATEGORY_UNTESTED').map(f=>f.points);
    assert.deepEqual(points,category?[80]:[],pair.key);
    if(category)assert.equal(tx.status,pair.key==='dos+url-db'?'REVIEW':'PASS',pair.key);
    if(tx.status==='PASS'){
     counts.pass++;
-    if(emptyPool||category)counts.passBlocked++;
-    assert.equal(tx.change_report.decision,emptyPool||category?'BLOCK':'READY_FOR_REVIEW');
-    assert.deepEqual(risks,[...(category?['URL_CATEGORY_UNTESTED']:[]),...(emptyPool?['NO_BACKEND','UNTESTED']:[])]);
+    if(emptyPool||category||filter)counts.passBlocked++;
+    assert.equal(tx.change_report.decision,emptyPool||category||filter?'BLOCK':'READY_FOR_REVIEW');
+    assert.deepEqual(risks,[...(filter?['URL_FILTER_UNTESTED']:[]),...(category?['URL_CATEGORY_UNTESTED']:[]),
+     ...(emptyPool?['NO_BACKEND','UNTESTED']:[])]);
    }else{
     assert.equal(tx.status,'REVIEW');
     assert.equal(tx.change_report.decision,'BLOCK');
@@ -147,6 +153,6 @@ test('each original, reduction and negative control binds to its own paired obse
   assert.equal(refs.size,136*4);
   assert.deepEqual(counts,p===0?
    {pass:45,review:91,passBlocked:9,reviewNoBackend:7,tripleSyntax:12,pairSyntax:13}:
-   {pass:35,review:101,passBlocked:14,reviewNoBackend:8,tripleSyntax:12,pairSyntax:13});
+   {pass:43,review:93,passBlocked:22,reviewNoBackend:7,tripleSyntax:12,pairSyntax:13});
  }
 });

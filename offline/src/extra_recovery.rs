@@ -130,16 +130,18 @@ pub(super) fn references(items: &[Tok], name: &str) -> bool {
     })
 }
 
-// The paired RC.91 inspection could list the URL category family on both
-// original VEs. Each accepted the detached create and the same batch with
-// deletion. This is evidence for local object removal only, never for URL
-// filtering, registration, or a committed change on the APM appliance.
-pub(crate) fn apm_category(o: &Obj, state: &Db, release: Option<[u32; 4]>) -> bool {
-    o.kind == CATEGORY
-        && asm_recovery::declaration(o, release)
-        && matches!(o.name.as_str(), "/Common/qa_category" | "/Common/rc91_category")
+// RC.91 validated and discarded the category on both VEs. Only APM + LTM
+// accepted the filter. Require the exact local inventory and the detached
+// forms. The separate RC.46 four-module control above is unchanged.
+fn apm_visible(o: &Obj, state: &Db) -> bool {
+    let field = match (o.kind.as_str(), o.name.as_str()) {
+        (CATEGORY, "/Common/qa_category" | "/Common/rc91_category") => "display-name",
+        (FILTER, "/Common/qa_filter" | "/Common/rc91_filter") => "description",
+        _ => return false,
+    };
+    o.source == "candidate" && !o.repeated
         && o.fields.get("<body>").is_some_and(|f| {
-            matches!(f.args.as_slice(), [key, value] if key.word == "display-name"
+            matches!(f.args.as_slice(), [key, value] if key.word == field
                 && value.word == "qa" && key.group.is_none() && value.group.is_none())
         })
         && state.get("sys provision apm").is_some_and(nominal)
@@ -153,13 +155,23 @@ pub(crate) fn apm_category(o: &Obj, state: &Db, release: Option<[u32; 4]>) -> bo
         // The APM VE did not expose the ASM namespace. Even an empty
         // neighboring policy has no matching readback on this inventory.
         && !state.values().any(|other| other.kind == "asm policy")
+}
+
+// Check the shape of a neighboring filter without recursively validating
+// the graph. Its own coverage and rollback must still pass independently.
+pub(crate) fn visible_filter(o: &Obj, state: &Db) -> bool {
+    o.kind == FILTER && apm_visible(o, state)
+}
+
+pub(crate) fn apm_detached(o: &Obj, state: &Db, release: Option<[u32; 4]>) -> bool {
+    asm_recovery::declaration(o, release) && apm_visible(o, state)
         && crate::isolated_recovery::detached(o, state)
 }
 
 pub(crate) fn supported(o: &Obj, state: &Db, release: Option<[u32; 4]>) -> bool {
     if !kind(&o.kind)
         || !asm_recovery::declaration(o, release)
-        || !(provisioned(state, &o.kind) || apm_category(o, state, release))
+        || !(provisioned(state, &o.kind) || apm_detached(o, state, release))
         || (o.kind == FILTER && !o.name.strip_prefix("/Common/").is_some_and(crate::isolated_recovery::partition))
         || state
             .get("sys provision ltm")

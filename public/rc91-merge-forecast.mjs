@@ -71,7 +71,7 @@ export async function mergeForecast(tx,base,proposal,profile=null){
   const filterLimit=tx.status==='REVIEW'&&tx.findings.every(f=>['OPAQUE','ROLLBACK_REQUIRED'].includes(f.code))&&
    kinds.some(k=>['afm','avr','cgnat','fps','pem'].includes(k))&&
    tx.changes.some(c=>c.object.startsWith('apm url-filter '));
-  const caution=filterLimit?' The URL filter rollback test covered only APM + ASM + LTM + SWG. '+
+  const caution=filterLimit?' The committed URL filter recovery test used APM + ASM + LTM + SWG. The separate APM + LTM check discarded the commands. '+
     'Rollback for this combination remains unverified. Confirm the filter is visible and test restoration on a sandbox with the same modules.':'';
   return Object.freeze({title:'Offline merge'+(kinds.length?' · '+display(kinds):''),
    message:summary+' '+scope+caution,kinds:Object.freeze(kinds),missing:Object.freeze(missing),

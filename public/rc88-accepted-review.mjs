@@ -80,7 +80,16 @@ async function replay(input,inspect,forward,status,undo,risk=null){
   check(gate.required===true&&gate.source===(undo?'supplied':'generated')&&
    gate.verified===pass&&gate.status===(pass?'VERIFIED':'BLOCKED'));
  }
- if(risk)check(serviceBlocked(tx,risk));
+ if(Array.isArray(risk)){
+  // The paired APM filter examples can carry both an empty backend
+  // and a detached category. Require every block on each replay.
+  const severe=r.factors.filter(f=>f.points>=80);
+  const expected=status==='FAIL'?[...risk,'ROLLBACK_BLOCKED']:risk;
+  check(forward==='PASS'&&r.decision==='BLOCK'&&severe.length===expected.length&&
+   expected.every(code=>severe.filter(f=>f.code===code&&f.points===80&&typeof f.reason==='string'&&f.reason.trim()).length===1)&&
+   r.factors.every(f=>Number.isSafeInteger(f.points)&&f.points>=0)&&
+   r.score===Math.min(100,r.factors.reduce((n,f)=>n+f.points,0)));
+ }else if(risk)check(serviceBlocked(tx,risk));
  check(pass?(risk||['REVIEW','READY_FOR_REVIEW'].includes(r.decision))&&!tx.findings.length:r.decision==='BLOCK');
  if(!undo){
   check(tx.manual_rollback.status==='NOT_REQUESTED'&&r.rollback.manual==='NOT_REQUESTED'&&
@@ -195,8 +204,12 @@ export async function compareRecordedProfiles(input,inspect){
    const checked=await run({mode:1,base:other.base,change,network:'',target:version,strict:true});
    const {decision,factors}=checked.change_report;
    const high=factors.filter(f=>f.points>=80);
-   check(decision==='BLOCK'?high.length===1&&high[0].code:!high.length);
-   const risk=high[0]?.code??null;
+   let risk=high[0]?.code??null;
+   if(other.modules==='apm,ltm'&&/^apm url-filter /m.test(change)){
+    risk=['URL_FILTER_UNTESTED'];
+    if(/^sys url-db url-category /m.test(change))risk.push('URL_CATEGORY_UNTESTED');
+    if(/^ltm pool \/Common\/rc91_pool \{ \}$/m.test(change))risk.push('NO_BACKEND');
+   }else check(decision==='BLOCK'?high.length===1&&risk:!high.length);
    const generated=await replay(other,async()=>checked,'PASS','PASS',null,risk);
    check(generated.changes.every(c=>c.action==='create')&&generated.changes.length===heldReport.changes.length&&
     heldReport.changes.every(c=>c.action==='create'&&generated.changes.some(d=>d.object===c.object)));
@@ -212,7 +225,8 @@ export async function compareRecordedProfiles(input,inspect){
    const omitted=other.modules.split(',').filter(m=>!other.base.includes('sys provision '+m+' {'));
    comparisons.push(Object.freeze({modules:other.modules,baselineSha256:other.baselineSha256,
     accepted:true,modeledRestoration:true,negativeControlRejected:true,decision,
-    risk,reason:high[0]?.reason??null,omitted:Object.freeze(omitted),...flags}));
+    risk:Array.isArray(risk)?risk.join(' + '):risk,
+    reason:high.map(f=>f.reason).join(' ')||null,omitted:Object.freeze(omitted),...flags}));
   }
   unchanged();
   return Object.freeze({modules,proposalSha256:original.proposalSha256,baselineSha256:original.baselineSha256,

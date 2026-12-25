@@ -7,7 +7,7 @@ import {forecasts,compare,checkActiveForecast} from '../scripts/rc88-native-evid
 import {bindPrediction} from '../public/rc88-native.mjs';
 import {modeledBaseline} from '../public/merge-generator.mjs';
 import {readReceipt} from '../scripts/rc91-review-baseline.mjs';
-import {checkSharedReceipt} from './rc91-protocol-trial.mjs';
+import {checkFilterReceipt,checkSharedReceipt} from './rc91-protocol-trial.mjs';
 
 test('native worker reproduces the frozen raw-input forecasts without archive lookups',async()=>{
  const frozen=JSON.parse(readFileSync('test/rc88-native-forecast.json'));
@@ -57,14 +57,14 @@ test('bind to the exact target and strict report without granting recovery',asyn
 
 test('RC.91 preserves the RC.88 forward predictions and strictly blocks 182 rejected originals and their measured variants',async()=>{
  const active=await forecasts(false,true);
- assert.equal(active.worker,'43bc7082d0839b4cdb2e5ec1e767eda1234d12f663b694ea3ced11a0e2af3ae7');
+ assert.equal(active.worker,'2cb50fe53872fd1a260d4f36b7e03c45d37b832a7eb77ef60dff30b33e1f6314');
  const frozen=JSON.parse(readFileSync('test/rc88-native-forecast.json'));
  checkActiveForecast(active,frozen);
  // Every newly accepted APM forecast is exact and profile-bound.
  const currentAPM=active.results.find(g=>g.part===5).rows;
  const priorAPM=frozen.results.find(g=>g.part===5).rows;
  const changed=currentAPM[1].flatMap((v,i)=>v[0]==='PASS'&&priorAPM[1][i][0]!=='PASS'?[i]:[]);
- assert.deepEqual(changed,[123,125,126,149]);
+ assert.deepEqual(changed,[123,125,126,149,151]);
  for(const i of changed){
   assert.deepEqual(currentAPM[0][i],priorAPM[0][i]);
   assert.deepEqual(currentAPM[1][i],['PASS','MODELED_PASS','STRICT_PASS']);
@@ -76,7 +76,7 @@ test('RC.91 preserves the RC.88 forward predictions and strictly blocks 182 reje
  const shared=checkSharedReceipt(JSON.parse(sharedText));
  assert.equal(shared.rollbackVerified,false);
  for(const report of readReceipt(5).reports){
-  for(const i of [145,149])assert.deepEqual(report[i],[0,'ACCEPTED']);
+  for(const i of [145,149,151])assert.deepEqual(report[i],[0,'ACCEPTED']);
  }
  for(const [side,report] of shared.reports.entries()){
   assert.deepEqual(report.rows.filter(([name])=>name.startsWith('category')),
@@ -86,6 +86,20 @@ test('RC.91 preserves the RC.88 forward predictions and strictly blocks 182 reje
    [['dos','UNCLASSIFIED','1:UNEXPECTED'],['dos-inverse','UNCLASSIFIED','1:UNEXPECTED']]);
   assert.deepEqual(currentAPM[side][145],priorAPM[side][145]);
  }
+ const filterText=readFileSync('test/rc91-ve-filter.json','utf8').replaceAll('\r\n','\n');
+ assert.equal(createHash('sha256').update(filterText).digest('hex'),'cd2372b496f698950d9f1f942b021b081783ca8945bb848c2c34bda541a4d0f0');
+ const filter=checkFilterReceipt(JSON.parse(filterText));
+ assert.deepEqual(filter.profiles,['asm,ltm','apm,ltm']);
+ assert.equal(filter.rollbackVerified,false);
+ for(const [side,report] of filter.reports.entries()){
+  assert.deepEqual(report.namespaces[0],['apm-url-filter',side?'OK':'UNEXPECTED']);
+  assert.deepEqual(report.rows.slice(0,2),['filter','filter-inverse'].map(id=>side?
+   [id,'ACCEPTED',null]:[id,'UNCLASSIFIED','1:UNEXPECTED']));
+ }
+ const wrongFilter=structuredClone(active);
+ wrongFilter.results.find(g=>g.part===5).rows[0][151]=currentAPM[1][151];
+ assert.throws(()=>checkActiveForecast(wrongFilter,frozen));
+ assert.throws(()=>compare(wrongFilter,true));
  const misplaced=structuredClone(active);
  misplaced.results.find(g=>g.part===5).rows[1][145]=currentAPM[1][149];
  assert.throws(()=>checkActiveForecast(misplaced,frozen));

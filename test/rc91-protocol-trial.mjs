@@ -836,7 +836,7 @@ function scopeCheck(r,families=components,vectors=scopeVectors()){
   check(row[1]!=='INCONCLUSIVE');
   if(row[1]!=='UNCLASSIFIED')return checkedRow(id,row);
   const [position,kind]=row[2].split(':');
-  check(statuses.includes(kind)&&kind!=='OK'&&/^[0-3]$/.test(position)&&Number(position)<=commands.length);
+  check(statuses.includes(kind)&&kind!=='OK'&&/^[0-4]$/.test(position)&&Number(position)<=commands.length);
   return [id,'UNCLASSIFIED',position+':'+kind];
  });
  check(isDeepStrictEqual(r,{namespaces,rows}));
@@ -858,7 +858,7 @@ function parseInspection(stdout,snapshot,families,vectors){
  const rows=vectors.map(({id})=>{
   const line=lines.shift();
   if(line==='DISCARDED '+id)return [id,'ACCEPTED',null];
-  const match=/^DETAIL ([a-z-]+) ([0-3]) ([A-Z_]+)$/.exec(line);
+  const match=/^DETAIL ([a-z-]+) ([0-4]) ([A-Z_]+)$/.exec(line);
   if(match&&match[1]===id)return [id,'UNCLASSIFIED',match[2]+':'+match[3]];
   const rejected=/^REJECTED ([a-z-]+) (01[0-9a-fA-F]{6}:3)$/.exec(line);
   check(rejected&&rejected[1]===id);
@@ -913,11 +913,15 @@ const sharedFixed=Object.freeze({...fixed,purpose:'shared-discard',perProfile:sh
 const labels=sharedFamilies.map(f=>f.replaceAll(' ','-'));
 export function sharedScript(){
  check(arguments.length===0&&digest([sharedFamilies,sharedVectors])===sharedFixed.vectorDigest);
+ return inspectionScript(sharedFamilies,sharedVectors,'qa_|rc91_category');
+}
+function inspectionScript(families,vectors,collision){
+ const ids=families.map(f=>f.replaceAll(' ','-'));
  const full=namespaceScript();
  const start=full.indexOf('for component in address-list'),end=full.lastIndexOf('\nempty\n');
  check(start>0&&end>start);
  // Emit availability classes only. Never return object names, values or shell messages.
- const reads=sharedFamilies.map((family,i)=>`if response=$({ tmsh -q list ${family} | awk -v family='${family} ' '
+ const reads=families.map((family,i)=>`if response=$({ tmsh -q list ${family} | awk -v family='${family} ' '
   !inside && index($0,family)==1 && /[{]$/ { inside=1; next }
   !inside && index($0,family)==1 && /[{] [}]$/ { next }
   inside && /^}/ { inside=0; next }
@@ -926,25 +930,63 @@ export function sharedScript(){
   END { if (inside || bad) exit 1 }
 '; } 2>&1) && [[ -z "$response" ]]; then reason=OK
 else describe_namespace "$response"; fi
-echo "NAMESPACE ${labels[i]} $reason"`);
- const guarded=full.slice(0,start).replace('/qa_/ { used=1 }','/qa_|rc91_category/ { used=1 }');
+echo "NAMESPACE ${ids[i]} $reason"`);
+ const guarded=full.slice(0,start).replace('/qa_/ { used=1 }',`/${collision}/ { used=1 }`);
  check(guarded!==full.slice(0,start));
  return guarded+reads.join('\n')+'\nunset response reason\n'+
-  sharedVectors.map(({id,commands})=>'trial '+id+' '+commands.map(quote).join(' ')).join('\n')+full.slice(end);
+  vectors.map(({id,commands})=>'trial '+id+' '+commands.map(quote).join(' ')).join('\n')+full.slice(end);
 }
 export function parseShared(stdout,snapshot){
  return parseInspection(stdout,snapshot,labels,sharedVectors);
 }
 export function checkSharedReceipt(receipt){
+ return inspectReceipt(receipt,sharedFixed,labels,sharedVectors);
+}
+function inspectReceipt(receipt,scope,names,vectors){
  const {started,finished,evidence,reports}=receipt;
  check(Number.isSafeInteger(started)&&Number.isSafeInteger(finished)&&started>0&&started<finished&&finished<=Date.now()&&finished-started<=1800000);
  check(typeof evidence==='string'&&/^[a-f0-9]{64}$/.test(evidence)&&Array.isArray(reports)&&reports.length===2);
- reports.forEach(report=>scopeCheck(report,labels,sharedVectors));
- check(isDeepStrictEqual(receipt,{...sharedFixed,profiles,started,finished,evidence,reports}));
+ reports.forEach(report=>scopeCheck(report,names,vectors));
+ check(isDeepStrictEqual(receipt,{...scope,profiles,started,finished,evidence,reports}));
  return receipt;
 }
 export async function sharedTrial(host,pins,sockets,anchor,args){
  check(arguments.length===5);
  return pairedTrial(host,pins,sockets,anchor,args,
   sharedScript(),sharedFixed,parseShared,checkSharedReceipt,'rc91/shared');
+}
+
+// Fixed projections of existing cases 5/151, state/4, pairs/47,
+// pairs/40 and controls/40. These are discarded TMSH transactions.
+// The independent merge archive stays unchanged.
+const filterFamilies=['apm url-filter','sys url-db url-category','ltm profile client-ssl'];
+const qaFilter='create apm url-filter /Common/qa_filter description qa';
+const reviewFilter='create apm url-filter /Common/rc91_filter description qa';
+const reviewCategory='create sys url-db url-category /Common/rc91_category display-name qa';
+const reviewSSL='create ltm profile client-ssl /Common/rc91_ssl defaults-from /Common/clientssl';
+const filterVectors=[];
+for(const [id,commands] of [['filter',[qaFilter]],['review-filter',[reviewFilter]],
+ ['filter-category',[reviewFilter,reviewCategory]],['filter-ssl',[reviewFilter,reviewSSL]]]){
+ const inverse=commands.map(c=>'delete '+c.slice(7).split(/ (?:description|display-name|defaults-from) /)[0]).reverse();
+ filterVectors.push({id,commands},{id:id+'-inverse',commands:[...commands,...inverse]});
+}
+filterVectors.push({id:'missing-parent',commands:[reviewFilter,reviewSSL.replace('/Common/clientssl','/Common/rc91_missing')]});
+
+const filterLabels=filterFamilies.map(f=>f.replaceAll(' ','-'));
+const filterFixed=Object.freeze({...fixed,purpose:'filter-discard',perProfile:filterVectors.length,
+ vectorDigest:'4ac1da3b580a192f6b6b42554f013329cca8e090910e6ee2e3b18cf30aacc855'});
+export function filterScript(){
+ check(arguments.length===0&&digest([filterFamilies,filterVectors])===filterFixed.vectorDigest);
+ return inspectionScript(filterFamilies,filterVectors,'qa_|rc91_(category|filter|ssl|missing)');
+}
+export function parseFilter(stdout,snapshot){
+ return parseInspection(stdout,snapshot,filterLabels,filterVectors);
+}
+export function checkFilterReceipt(receipt){
+ return inspectReceipt(receipt,filterFixed,filterLabels,filterVectors);
+}
+export async function filterTrial(host,pins,sockets,anchor,args){
+ check(arguments.length===5);
+ return pairedTrial(host,pins,sockets,anchor,args,
+  filterScript(),filterFixed,parseFilter,checkFilterReceipt,'rc91/filter');
 }
