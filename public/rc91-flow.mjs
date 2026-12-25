@@ -512,6 +512,62 @@ function snatSelection(trace,expand,rollback=false){
 function hasSnat(trace){
  return Boolean(trace?.virtual&&trace.snat&&(servicePaths.has(trace.outcome)||trace.outcome==='FORWARD'));
 }
+// A configured next hop does not prove that a packet would reach the server.
+// Keep the export, SNAT settings and any hypothetical member path separate.
+function memberRoutes(trace){
+ const {status,snat,reason,members}=trace.egress;
+ const labels={GATEWAY:'Static route',CONNECTED:'Directly connected',NO_EXPORTED_ROUTE:'No matching route in export',
+  UNSUPPORTED:'Unsupported route information',MISSING_NEXT_HOP:'Next hop unresolved',AMBIGUOUS:'Multiple possible paths',
+  VLAN_MISSING:'VLAN missing',INGRESS_VLAN:'Path uses ingress VLAN'};
+ const translations={AUTOMAP:'Automap',NONE:'No listener translation',POOL:'SNAT pool',UNRESOLVED:'Translation unresolved'};
+ const path=s=>typeof s==='string'&&s.length<=512&&/^\/[\w./:-]+$/.test(s);
+ const ip=s=>typeof s==='string'&&/^\d+(?:\.\d+){3}$/.test(s)&&translationLiteral(s);
+ const box=el('details');box.className='flowEgress';box.open=true;
+ box.append(el('summary','Routes to pool members'));
+ const unavailable=()=>{
+  box.append(el('p','Route comparison unavailable. Check the export and repeat the trace.'));
+  return box;
+ };
+ if(trace.egress.native_verified!==false||trace.egress.traffic_verified!==false||
+    trace.egress.reachability_verified!==false||typeof reason!=='string'||
+    typeof snat!=='string'||!Object.hasOwn(translations,snat)||
+    snat!=='UNRESOLVED'&&trace.snat?.type!==({AUTOMAP:'automap',POOL:'snat',NONE:'none'})[snat]||
+    snat==='POOL'&&(!Array.isArray(trace.snat.configured_addresses)||!trace.snat.configured_addresses.length||
+     !trace.snat.configured_addresses.every(ip))||
+    !trace.pool||!Array.isArray(members)||!members.length||members.length>128||
+    members.length!==trace.members?.length||members.length!==trace.member_count)return unavailable();
+ const rows=[];
+ let ready=(snat==='AUTOMAP'||snat==='POOL')&&trace.health?.status!=='UNRESOLVED';
+ for(const [i,m] of members.entries()){
+  const configured=trace.members[i];
+  if(!m||typeof m.status!=='string'||!Object.hasOwn(labels,m.status)||typeof m.reason!=='string'||
+     m.member!==configured.member||m.address!==configured.address||!ip(m.address)||
+     ![m.route,m.vlan,m.self_ip].every(s=>s===null||path(s))||m.gateway!==null&&!ip(m.gateway)||
+     m.prefix!==null&&(!Number.isInteger(m.prefix)||m.prefix<0||m.prefix>32))return unavailable();
+  if(m.status==='GATEWAY'||m.status==='CONNECTED'){
+   if(!m.vlan||!m.self_ip||m.prefix===null||
+      (m.status==='GATEWAY'?(!m.route||!m.gateway):(m.route!==null||m.gateway!==null)))return unavailable();
+  }else ready=false;
+  const row=el('li');
+  row.append(el('strong',m.address+' · '+labels[m.status]),el('span',m.member));
+  if(m.route)row.append(el('span','Route · '+m.route));
+  if(m.prefix!==null)row.append(el('span','Prefix length · /'+m.prefix));
+  if(m.gateway)row.append(el('span','Next hop · '+m.gateway));
+  if(m.vlan)row.append(el('span','VLAN · '+m.vlan));
+  if(m.self_ip)row.append(el('span','Self IP · '+m.self_ip));
+  row.append(el('span',m.reason));
+  rows.push(row);
+ }
+ if(status!==(ready?'CONFIGURED':'REVIEW'))return unavailable();
+ box.append(el('strong',ready?'Configured paths':'Review required'),el('p','SNAT · '+translations[snat]),el('p',reason));
+ const list=el('ul');list.className='flowMembers';list.append(...rows.slice(0,4));box.append(list);
+ if(rows.length>4){
+  const more=el('details'),rest=el('ul');rest.className='flowMembers';rest.append(...rows.slice(4));
+  more.append(el('summary','Remaining routes · '+(rows.length-4)),rest);box.append(more);
+ }
+ box.append(el('p','Missing export data does not prove traffic failure. No translation address was selected. Reachability and return traffic remain untested.'));
+ return box;
+}
 function httpStack(stack){
  const invalid=()=>{throw Error('Invalid HTTP profile trace')};
  const complete=stack.status==='CONFIGURED';
@@ -679,12 +735,13 @@ function path(id,title,trace,comparePersistence=false,expandSnat=false,expandHea
  if(trace.waf)box.append(wafSelection(trace.waf));
  if(comparePersistence&&virtual&&servicePaths.has(outcome))box.append(persistenceSelection(trace));
  if(hasSnat(trace))box.append(snatSelection(trace,expandSnat));
+ if(trace.egress)box.append(memberRoutes(trace));
  if(pool&&!trace.irule)box.append(el('p',(outcome==='UNRESOLVED_POOL'?'Missing pool':'Pool')+' · '+pool));
  if(Number.isSafeInteger(trace.member_count))poolMembers(box,trace);
  if(trace.health)box.append(healthSelection(trace,expandHealth));
  if(trace.limits)box.append(connectionLimits(trace.limits,expandHealth));
  for(const warning of trace.warnings){
-  if(trace.irule?.reason===warning)continue;
+  if(trace.irule?.reason===warning||trace.egress?.reason===warning)continue;
   if(trace.health?.reason===warning||trace.limits?.reason===warning)continue;
   if(trace.dns?.reason===warning||trace.publication?.reason===warning||trace.sni?.reason===warning||trace.http_stack?.reason===warning)continue;
   if(trace.priority?.status==='UNKNOWN'&&trace.priority.reason===warning)continue;
@@ -737,7 +794,7 @@ export async function editHealthPanel(original,base,proposal,undo,inspectFlow){
 export async function mountFlow(panel,{draft,original,current,inspectFlow,recordedRejection=false,rejectionRisk=false}){
  // Use this review's explicit generator endpoint or a byte-identical example.
  // Never infer defaults from a customer's object naming scheme.
- let sample=null,snatExample=false,edge=null,health=null,dnswaf=null,iroute=null;
+ let sample=null,snatExample=false,edge=null,health=null,dnswaf=null,iroute=null,gateway=null;
  const webPublication=draft.proposal.includes('ltm virtual /Common/waf91_vip ')&&draft.proposal.includes('gtm wideip a ');
  const site=draft.proposal.includes('/Common/site91_vip ');
  const edgeService=draft.proposal.includes('/Common/edge91_vip ')||draft.proposal.includes('/Common/orders91_vip ');
@@ -746,6 +803,10 @@ export async function mountFlow(panel,{draft,original,current,inspectFlow,record
    if(draft.snatSample){
     sample=draft.snatSample;
     snatExample=true;
+   }else if(draft.proposal.includes('ltm virtual /Common/gw91_vip ')){
+    const {gatewayForInputs}=await import('./rc91-gateways-builder.mjs');
+    gateway=gatewayForInputs(draft.baseline,draft.proposal,draft.profile);
+    sample=gateway?.request;
    }else if(draft.proposal.includes('ltm virtual /Common/ir91_vip ')){
     const {irouteForInputs}=await import('./rc91-iroutes-builder.mjs');
     iroute=irouteForInputs(draft.baseline,draft.proposal,draft.profile);
@@ -817,7 +878,7 @@ export async function mountFlow(panel,{draft,original,current,inspectFlow,record
  const sourcePort=field(optional,'SourcePort','Source port');
  sourcePort.inputMode='numeric';
  sourcePort.placeholder='1–65535';
- const vlan=field(optional,'Vlan','Ingress VLAN');
+ const vlan=field(optional,'Vlan','Ingress VLAN',gateway?.request.vlan);
  vlan.placeholder='/Common/frontend';
  const sni=field(optional,'Sni','TLS server name (SNI)',sample?.sni);
  sni.placeholder='shop.example.invalid';
@@ -851,19 +912,20 @@ export async function mountFlow(panel,{draft,original,current,inspectFlow,record
   status.textContent='Request changed. Trace again to see the new path.';
  }
  for(const field of [source,sourcePort,destination,port,protocol,vlan,sni,hostname,uri])field.oninput=clear;
- if(dnswaf||iroute){
-  const name=iroute?'Iroute':'Dnswaf',examples=(iroute??dnswaf).samples;
+ if(dnswaf||iroute||gateway){
+  const name=gateway?'Gateway':iroute?'Iroute':'Dnswaf',examples=(gateway??iroute??dnswaf).samples;
   const presets=el('div'),target=el('select'),load=el('button','Trace sample');
   presets.id='v'+name+'Probes';load.type='button';load.id='v'+name+'Probe';
   for(const row of examples)target.add(new Option(row.label,row.id));
   field(presets,name+'Target','Sample request',examples[0].id,target);
-  presets.append(el('p',iroute?'Trace sample replaces the request fields. Studio compares literal configuration only. No Tcl is compiled or executed.':
+  presets.append(el('p',gateway?'Trace sample resets the fields. Compare the same client on each ingress VLAN, then check the routes to both pool members.':
+   iroute?'Trace sample replaces the request fields. Studio compares literal configuration only. No Tcl is compiled or executed.':
    'Trace sample replaces the request fields. Web samples target the local listener directly. DNS samples check only the resolver connection to each listener.'),load);
   load.onclick=()=>{
    if(button.disabled||!current())return;
    const q=examples.find(row=>row.id===target.value)?.request;
    if(!q)return;
-   sourcePort.value=vlan.value=sni.value='';
+   sourcePort.value=sni.value='';vlan.value=q.vlan??'';
    source.value=q.source;destination.value=q.destination;port.value=q.port;
    protocol.value=q.protocol;hostname.value=q.hostname;uri.value=q.uri;
    clear();button.click();

@@ -3,6 +3,7 @@
 mod access;
 mod affinity;
 mod dns_listener;
+mod egress;
 mod firewall;
 mod health;
 mod http_stack;
@@ -487,6 +488,7 @@ fn backends(db: &Db, p: &Obj, v: &Obj, q: &Request, r: &mut Value) {
     r["members"] = json!(choices);
     caps.attach(p, v, r);
     health::attach(db, p, r, monitor_override, q.down.is_none());
+    egress::attach(db, v, q, r);
     r["load_balancing"] = json!(val(p, "load-balancing-mode").unwrap_or("round-robin"));
     if count == 0 {
         r["outcome"] = json!("EMPTY_POOL");
@@ -646,6 +648,7 @@ const STEPS: &[&str] = &[
     "limits",
     "resilience",
     "members",
+    "egress",
     "member_count",
     "snat",
     "translate_address",
@@ -738,6 +741,9 @@ pub(super) fn attach(
     // Comparing configured limits is possible without live connection counters.
     // Leave actual admission and the fate of existing connections under review.
     if before.get("limits").is_some() || risk.get("limits").is_some() {
+        result["review"] = json!(true);
+    }
+    if before["egress"]["status"] == "REVIEW" || risk["egress"]["status"] == "REVIEW" {
         result["review"] = json!(true);
     }
     if let Some(down) = &q.down {

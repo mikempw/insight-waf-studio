@@ -5,6 +5,7 @@ mod deferred;
 mod dual;
 mod edge;
 mod firewall;
+mod gateways;
 mod iroutes;
 mod negative;
 mod paired;
@@ -51,7 +52,8 @@ pub fn predict(base: &str, change: &str) -> Option<Value> {
     let reviewed=match tx["status"].as_str()? {
         "FAIL"=>json!({"prediction":"REJECTION_RISK","code":"STRICT_FAILURE","action":"Resolve the blocking findings and verify the complete change again."}),
         "PASS" if tx["rollback_gate"]["verified"]==true && findings.is_empty()=>
-          compatibility::risk(change).unwrap_or_else(||json!({"prediction":"MODELED_PASS","code":"STRICT_PASS","action":"Check deployment dependencies and service behavior separately."})),
+          compatibility::risk(change).or_else(||gateways::classify(&tx,base,change,&codes))
+          .unwrap_or_else(||json!({"prediction":"MODELED_PASS","code":"STRICT_PASS","action":"Check deployment dependencies and service behavior separately."})),
         "REVIEW" if tx["rollback_gate"]["verified"]==false =>compatibility::risk(change)
           .or_else(||compatibility::setting(base,change,&codes))
           .or_else(||compatibility::listener(base,change,&codes))
@@ -64,6 +66,7 @@ pub fn predict(base: &str, change: &str) -> Option<Value> {
           .or_else(||persistence::classify(&tx,base,change,&codes))
           .or_else(||dual::classify(&tx,base,change,&codes))
           .or_else(||firewall::classify(&tx,base,change,&codes))
+          .or_else(||gateways::classify(&tx,base,change,&codes))
           .or_else(||waf::classify(&tx,base,change,&codes))
           .or_else(||iroutes::classify(&tx,base,change,&codes))
           .or_else(||routing::classify(&tx,base,change,&codes))

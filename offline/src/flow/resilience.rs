@@ -292,7 +292,9 @@ fn assess(db: &Db, t: &Value, down: &Set<&str>, configured: bool, q: &Request) -
                 "UNRESOLVED",
                 "Check address translation and route domains. The model requires member addresses in the listener's address family and known route domain.",
             )
-        } else if unresolved || unsupported > 0 {
+        } else if unresolved || unsupported > 0 || t["egress"]["members"].as_array().is_some_and(|rows| {
+            rows.iter().any(|row| !matches!(get(row,"status"),"GATEWAY"|"CONNECTED"))
+        }) {
             (
                 "UNRESOLVED",
                 "Review missing, ambiguous or unsupported routes to candidates before and during the outage.",

@@ -1,0 +1,26 @@
+{
+  "strict": "2769ff924d9bda45833c0712f83f361f8400affca14c035caa4747653020d041",
+  "worker": "79832633ecc5786b9b668ea8e9a3510d48d95332e3fd151c4b69cf246d0d1ce2",
+  "profiles": [
+    "asm,ltm",
+    "apm,ltm"
+  ],
+  "results": [
+    {
+      "part": "gatewaycustom",
+      "inputs": "aa92d53d86057eb08235c1c97a4dacdd8058a22f1b182d0547eba78321850795",
+      "rows": [
+        {
+          "strict": "PRRRPPPPPPPRRRRRRFFRPRRRPPPPPPPRRRRRRFFR",
+          "forecast": "A???AAAAAAARRRRRRRRRA???AAAAAAARRRRRRRRR",
+          "digest": "d0fbc8e60e1ad288f33b57f3edb9a49ec825d5176af4eb9fc2c6bb3cdbdeb881"
+        },
+        {
+          "strict": "PRRRPPPPPPPRRRRRRFFRPRRRPPPPPPPRRRRRRFFR",
+          "forecast": "A???AAAAAAARRRRRRRRRA???AAAAAAARRRRRRRRR",
+          "digest": "d0fbc8e60e1ad288f33b57f3edb9a49ec825d5176af4eb9fc2c6bb3cdbdeb881"
+        }
+      ]
+    }
+  ]
+}
