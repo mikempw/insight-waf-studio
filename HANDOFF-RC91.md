@@ -2,7 +2,11 @@
 
 ## Current paired validation
 
-Use the six `-health` files. The [pool health report](RC91-HEALTH.md) covers 182 fresh file checks and 90 validation-only transaction observations across both VEs. Studio now checks monitor inheritance and rollback order. The corrected predictions match the recorded outcomes, including three TMSH refusals before MCPD submission per device. An accepted later command can hide an invalid first edit. Both incident holds remain active and committed recovery is unverified.
+Use the six `-probes` files. See [monitor settings](RC91-PROBES.md) for 348 paired validation observations, including 30 timing warnings and 90 rejections. Both original recovery holds remain. Use the original controller for any further paired trials.
+
+## Earlier monitor rules
+
+The [pool health report](RC91-HEALTH.md) covers 182 fresh file checks and 90 validation-only transaction observations across both VEs. Studio now checks monitor inheritance and rollback order. The corrected predictions match the recorded outcomes, including three TMSH refusals before MCPD submission per device. An accepted later command can hide an invalid first edit. Both incident holds remain active and committed recovery is unverified.
 
 ## Earlier DNS and HTTPS checks
 

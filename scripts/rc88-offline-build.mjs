@@ -43,6 +43,7 @@ const files=[
 'rc91-accessfix-examples.mjs',
 'rc91-health-builder.mjs',
 'rc91-health-examples.mjs',
+'rc91-probes-examples.mjs',
 'rc91-threshold-vectors.mjs',
 'rc91-threshold-data.mjs',
 'rc91-quorum-data.mjs',

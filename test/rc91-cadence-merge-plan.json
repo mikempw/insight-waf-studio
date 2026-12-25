@@ -1,0 +1,88 @@
+{
+  "strict": "b8bc446e56cf1bcc49bc8bbca3aafb3a97335d463bc3f16942a38399ef9a93f0",
+  "worker": "78b55acee0d01d499ef924ba2d56948e6dd615b5379cb9ff5b8fd97bbc04e48b",
+  "profiles": [
+    "asm,ltm",
+    "apm,ltm"
+  ],
+  "results": [
+    {
+      "part": "cadence",
+      "inputs": "e546e1bbffd97c5bb3e49f9a2b95334da73d9975785a1474ad65a1f1f10e7161",
+      "rows": [
+        {
+          "strict": "PRRRFFFRRFFRRRRRFPPFPFPRRRFFFRRFFRRRRRFPPFPFPRRRFFFFFFFFFFFFFPPFPF",
+          "forecast": "A?????????R??????AA?A?A?????????R??????AA?A?A????????????????AA?A?",
+          "digest": "fc2176a809956d27aca30fd810d743a658d8c62d8267793eae0d5fc8141726c9",
+          "nulls": [
+            4,
+            5,
+            6,
+            9,
+            16,
+            19,
+            21,
+            26,
+            27,
+            28,
+            31,
+            38,
+            41,
+            43,
+            48,
+            49,
+            50,
+            51,
+            52,
+            53,
+            54,
+            55,
+            56,
+            57,
+            58,
+            59,
+            60,
+            63,
+            65
+          ]
+        },
+        {
+          "strict": "PRRRFFFRRFFRRRRRFPPFPFPRRRFFFRRFFRRRRRFPPFPFPRRRFFFFFFFFFFFFFPPFPF",
+          "forecast": "A?????????R??????AA?A?A?????????R??????AA?A?A????????????????AA?A?",
+          "digest": "fc2176a809956d27aca30fd810d743a658d8c62d8267793eae0d5fc8141726c9",
+          "nulls": [
+            4,
+            5,
+            6,
+            9,
+            16,
+            19,
+            21,
+            26,
+            27,
+            28,
+            31,
+            38,
+            41,
+            43,
+            48,
+            49,
+            50,
+            51,
+            52,
+            53,
+            54,
+            55,
+            56,
+            57,
+            58,
+            59,
+            60,
+            63,
+            65
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -67,6 +67,7 @@ async function compare(base,proposal,profile,capacity){
   const row=capacity?tierDraftForText(proposal):null;
   if(capacity&&(!row||(!row.id.startsWith('all-')&&row.group!=='minimum')))return null;
   examples??=corrections();
+  let probe=false;
   let pair=examples.get(proposal)??minimalComparison(proposal)??selectionAlternative(proposal)??tierAlternative(proposal)??routingAlternative(proposal)??wafAlternative(proposal)??firewallAlternative(proposal);
   if(!pair&&proposal.includes('/Common/stick91_service ')){
    const [{persistenceAlternative},{persistenceForText}]=await Promise.all([
@@ -83,6 +84,12 @@ async function compare(base,proposal,profile,capacity){
   if(!pair&&proposal.includes('ltm pool /Common/health91_pool ')){
    const {healthPair}=await import('./rc91-health-builder.mjs');
    pair=healthPair(base,proposal,profile);
+   probe=!!pair&&proposal.includes(' /Common/health91_probe {');
+  }
+  if(!pair&&proposal.includes(' /Common/inspect91_probe {')){
+   const {cadencePair}=await import('./rc91-probes-examples.mjs');
+   pair=cadencePair(proposal);
+   probe=!!pair;
   }
   if(!pair)return null;
   const [advice,text]=pair;
@@ -92,11 +99,15 @@ async function compare(base,proposal,profile,capacity){
    const scope={modules,version:'17.5.1.6',build:'0.0.25',baselineSha256:await digest(modeledBaseline(modules))};
    const prior=matrixLookup({...scope,proposalSha256:original});
    const accepted=matrixLookup({...scope,proposalSha256:sha256});
+   // A timing warning cannot count as acceptance or rejection. An exact
+   // preset can still illustrate how to remove that warning on both VEs.
+   const timing=probe&&prior?.native==='MONITOR_WARNING'&&prior.strict==='REVIEW'&&
+    prior.warnings.includes('MONITOR_TIMING')&&!prior.conflict;
    if(capacity){
     if(prior?.native!=='ACCEPTED'||accepted?.strict!=='PASS')return null;
     if(row.group==='minimum'?!prior.warnings.includes('POOL_PRIORITY_CAPACITY'):prior.strict!=='PASS')return null;
-   }else if(!['MCPD_REJECTED','SYNTAX_REJECTED','INPUT_REJECTED'].includes(prior?.native))return null;
-   if(!prior?.exact||!accepted?.exact||
+   }else if(!timing&&!['MCPD_REJECTED','SYNTAX_REJECTED','INPUT_REJECTED'].includes(prior?.native))return null;
+   if((!timing&&!prior?.exact)||!accepted?.exact||
       accepted.native!=='ACCEPTED'||!['PASS','REVIEW'].includes(accepted.strict)||
       prior.eligible||accepted.eligible||prior.template||accepted.template)return null;
    if(modules===profile)strict=accepted.strict;

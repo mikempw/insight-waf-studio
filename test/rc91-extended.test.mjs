@@ -22,13 +22,15 @@ test('explicit settings and narrower components preserve the original blind fore
 test('supplemental index contains only complete, paired results',async()=>{
  const r=await extendedIndex();
  assert.equal(r.source,source('rc91-extended-data.mjs'));
- assert.equal(r.unique,3957);
+ assert.equal(r.unique,3957+108+66);
+ assert.deepEqual(r.counts.probes,{ACCEPTED:144,MONITOR_WARNING:24,INPUT_REJECTED:24,SYNTAX_REJECTED:6,MCPD_REJECTED:18});
+ assert.deepEqual(r.counts.cadence,{ACCEPTED:84,MONITOR_WARNING:6,MCPD_REJECTED:42});
 });
 test('every recorded result needs the original input, model profile and build',async()=>{
  await prepareFull();
  const ctx={TextDecoder,TextEncoder,atob,postMessage:r=>ctx.tx=r};
  runInNewContext(source('offline-worker.js'),ctx);
- for(const part of ['state','triples','novel','holdout','repairs','sites','queries','access','accessfix','affinity','dual','edge','private','bindings','health']){
+ for(const part of ['state','triples','novel','holdout','repairs','sites','queries','access','accessfix','affinity','dual','edge','private','bindings','health','probes','cadence']){
   const observation=await readObservation(part);
   for(const {text:change,index,sha256} of selectCases('rc88-full-asm-'+part)){
    for(const [p,modules] of profiles.entries()){
@@ -37,8 +39,10 @@ test('every recorded result needs the original input, model profile and build',a
     const ref=matrixLookup(query);
     const [,native,...codes]=observation.reports[p][index];
     assert.equal(ref.native,native);
-    assert.ok(ref.exact&&!ref.eligible);
-    if(['edge','private','bindings','health'].includes(part)){
+    const timing=['probes','cadence'].includes(part)&&native==='MONITOR_WARNING';
+    assert.equal(ref.exact,!timing);
+    assert.equal(ref.eligible,false);
+    if(['edge','private','bindings','health','probes','cadence'].includes(part)){
      assert.deepEqual(ref.codes,codes);
      assert.deepEqual(ref.peerCodes,observation.reports[1-p][index].slice(2));
     }
@@ -55,8 +59,13 @@ test('every recorded result needs the original input, model profile and build',a
     ctx.tx=null;
     await ctx.onmessage({data:{mode:1,strict:true,target:version,change,base,network:''}});
     const report=await recordedMerge(base,change,modules,version,structuredClone(ctx.tx));
-    assert.ok(report.match&&!report.eligible,[part,index,p,report.message].join(' '));
-    assert.equal(report.record.native,native);
+    assert.equal(report.match,!timing,[part,index,p,report.message].join(' '));
+    assert.equal(report.eligible,false);
+    if(timing){
+     assert.equal(report.timingWarning,true);
+     assert.equal(report.comparison.reason,'RECORDED_WARNING');
+     assert.equal(report.record,undefined);
+    }else assert.equal(report.record.native,native);
     if(native!=='ACCEPTED'||ref.strict!=='PASS')assert.ok(report.blocked);
    }
   }

@@ -66,6 +66,7 @@ pub fn predict(base: &str, change: &str) -> Option<Value> {
           .or_else(||negative::classify(&tx,change))
           .or_else(||selection::classify(&tx,base,change,&codes))
           .or_else(||positive::monitor_alias(&tx,base,change,&codes))
+          .or_else(||positive::monitor_cadence(&tx,base,change,&codes))
           .or_else(||positive::classify(&tx,change))
           .or_else(||paired::classify(&tx,base,change)).unwrap_or_else(||json!({"prediction":"UNKNOWN","code":"INCOMPLETE_COVERAGE","action":"Check unsupported properties and the complete baseline in a sandbox."})),
         _=>return None

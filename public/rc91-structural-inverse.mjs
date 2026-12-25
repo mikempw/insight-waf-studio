@@ -120,8 +120,8 @@ function plan({base,change,tx},{scope,record,sites,access}){
    if(kind==='apm policy policy-item'&&objects.get(name).startsWith(name+' { caption Start rules { '))
     order-=0.5;
   }
-  if(kind==='ltm monitor http'||kind==='ltm monitor tcp'){
-   // The measured HTTP subtypes may depend on another custom monitor.
+  if(kind==='ltm monitor http'||kind==='ltm monitor https'||kind==='ltm monitor tcp'){
+   // The measured monitor types may depend on another custom monitor.
    // A parent must survive every child. Reject cycles and unmeasured depth.
    const parentOf=key=>/ defaults-from (\/Common\/[a-zA-Z0-9_-]+) /.exec(objects.get(key))?.[1];
    const parent=parentOf(name);

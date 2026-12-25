@@ -89,10 +89,29 @@ fn definitions(db: &Db, names: &[&str]) -> Result<Value, &'static str> {
             if !matches!(actual, "http" | "https" | "tcp")
                 || kind.is_some_and(|k| k != actual)
                 || o.repeated
-                || !o
-                    .fields
-                    .keys()
-                    .all(|k| matches!(*k, "defaults-from" | "interval" | "timeout"))
+            {
+                return Err(REF);
+            }
+            // Configuration acceptance cannot predict the application's reply,
+            // the selected path, or the actions needed for a disabled member.
+            // Keep the trace closed and never interpolate monitor content.
+            let has = |key: &str| o.fields.contains_key(key);
+            if has("recv-disable") || has("reverse") {
+                return Err("Check how the monitor interprets responses that disable or reverse a member. Verify the member state with real responses before relying on failover.");
+            }
+            if has("destination") || has("transparent") {
+                return Err("Confirm which endpoint the monitor reaches from each member. A fixed address can stay healthy while a member fails.");
+            }
+            if has("manual-resume") || has("time-until-up") || has("up-interval") {
+                return Err("Check the healthy interval, recovery delay and manual recovery settings. Test how a member rejoins after an outage.");
+            }
+            if has("send") || has("recv") {
+                return Err("Confirm the application responds to the configured request and that an error response cannot pass the monitor.");
+            }
+            if !o
+                .fields
+                .keys()
+                .all(|k| matches!(*k, "defaults-from" | "interval" | "timeout"))
             {
                 return Err(REF);
             }
