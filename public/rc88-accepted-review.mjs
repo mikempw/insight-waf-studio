@@ -214,13 +214,20 @@ async function pairedRehearsal(original,inspect){
   receipt=data.finished;
   reason=suggestion.reason+' Both VEs accepted this different declaration during validation only.'+
     (example.base!==base?' The rollback example also adds a synthetic CGNAT provisioning level.':'');
- }else if(scope.missing.length){
-  const other=[...new Set([...scope.missing,...modules.split(',')])].sort().join(',');
-  const synthetic=modeledBaseline(other);
-  if(synthetic!==base){
-   example=await context(other,synthetic,change);
-   reason='This separate example adds modeled provisioning for '+scope.missing.join(', ').toUpperCase()+
-    '. Neither appliance was reconfigured or tested with this synthetic baseline.';
+ }else{
+  // RC.46 could restore an APM URL filter only with this four-module
+  // inventory. Do not offer a combined rehearsal with additional modules.
+  const filter=before.changes.some(c=>c.object.startsWith('apm url-filter '));
+  const required=filter?['apm','asm','swg','ltm',...scope.missing.filter(k=>!['dos','urldb'].includes(k))]:scope.missing;
+  const provided=modules.split(',');
+  const other=[...new Set([...required,...provided])].sort();
+  const missing=other.filter(k=>!provided.includes(k));
+  const synthetic=modeledBaseline(other.join(','));
+  if(missing.length&&synthetic!==base&&(!filter||other.length===4)){
+   example=await context(other.join(','),synthetic,change);
+   reason='This separate example adds modeled provisioning for '+missing.join(', ').toUpperCase()+
+    '. Neither appliance was reconfigured or tested with this synthetic baseline.'+
+    ' Confirm module availability and read back every affected object on the intended target before relying on the inverse.';
   }
  }
  const basic=()=>held('STRUCTURAL_ONLY',structure.message+' '+actionFor(before),true);
@@ -244,6 +251,7 @@ async function pairedRehearsal(original,inspect){
 }
 function actionFor(tx){
  const has=code=>tx.findings.some(f=>f.code===code);
+ if(has('SELF_SERVICE_SCOPE'))return 'Self IP service access is implicit. Confirm which inbound services are required. Set allow-service none only where none are needed, then verify again.';
  if(has('SNI_DETACHED'))return 'Attach the SSL profile to the intended listener or remove it from the proposal, then verify again.';
  if(has('ACCESS_PROFILE_REVIEW'))return 'Test allowed and denied sessions on a provisioned APM sandbox and check policy detachment.';
  if(has('AFM_ATTACHMENT_REVIEW'))return 'Verify rule order, counters and allowed and denied traffic on an AFM sandbox.';

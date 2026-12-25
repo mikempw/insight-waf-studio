@@ -223,6 +223,23 @@ def check_group_alternative(browser, origin, width):
     expect(at('#vBack')).to_have_text('Blocked')
     expect(at('#vSaveUndo')).to_be_disabled()
     expect(at('#vSend')).to_be_disabled()
+    # Frozen triples #86. The original profile cannot establish a safe inverse.
+    at('[data-v=vConfig]').click()
+    change = ('pem policy /Common/rc91_pem { description qa }\n'
+              'ltm lsn-pool /Common/rc91_lsn { members { 192.0.2.0/28 } }\n'
+              'ltm profile analytics /Common/rc91_avr { defaults-from /Common/analytics }\n')
+    at('#vMerge').fill(change)
+    at('#vRun').click()
+    expect(at('#vTx')).to_have_text('REVIEW')
+    page.get_by_role('button', name='Rehearse rollback offline', exact=True).click()
+    expect(at('#vItems')).to_contain_text('AVR, CGNAT, PEM')
+    expect(at('#vItems')).to_contain_text('Neither appliance was reconfigured')
+    page.get_by_text('Separate lab example · APM + AVR + CGNAT + LTM + PEM', exact=True).click()
+    expect(at('#vItems')).to_contain_text('delete ltm lsn-pool /Common/rc91_lsn')
+    expect(at('#vMerge')).to_have_value(change)
+    expect(at('#vBack')).to_have_text('Blocked')
+    expect(at('#vSaveUndo')).to_be_disabled()
+    expect(at('#vSend')).to_be_disabled()
     page.close()
 
 

@@ -35,10 +35,10 @@ function held(proof){
 test('the remaining 431 expanded and 508 archived reviews keep all recovery gates closed',{timeout:180000},async()=>{
  const audit=await rehearsalAudit();
  assert.deepEqual(audit,{
-  total:939,counts:{OTHER_PROFILE:516,CREDENTIAL_REQUIRED:2,SERVICE_CORRECTION:130,CURRENT_SETTING:6,
-   FIRST_USE_BLOCKED:36,STRUCTURAL_ONLY:249},
-  expanded:{STRUCTURAL_ONLY:249,FIRST_USE_BLOCKED:34,OTHER_PROFILE:112,SERVICE_CORRECTION:36},
-  structural:895,alternatives:652,pairedCorrections:36,comparisons:0,deploymentEnabled:false
+  total:939,counts:{OTHER_PROFILE:669,CREDENTIAL_REQUIRED:2,SERVICE_CORRECTION:130,CURRENT_SETTING:6,
+   FIRST_USE_BLOCKED:36,STRUCTURAL_ONLY:96},
+  expanded:{STRUCTURAL_ONLY:96,FIRST_USE_BLOCKED:34,OTHER_PROFILE:265,SERVICE_CORRECTION:36},
+  structural:895,alternatives:805,pairedCorrections:36,comparisons:0,deploymentEnabled:false
  });
  assert.equal(Object.values(audit.expanded).reduce((a,b)=>a+b),431);
 });
