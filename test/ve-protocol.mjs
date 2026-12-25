@@ -18,6 +18,7 @@ const scopes=[
  ['namespace-rc91','namespace_rc91','Read fixed AFM namespace availability and discard ACL controls.','namespace91'],
  ['restore-rc91','restore_rc91','Validate and discard fixed staged LTM inverse controls under paired inventory guards.','restore91'],
  ['quorum-rc91','quorum_rc91','Validate and discard fixed LTM pool monitor edits on both VEs.','quorum91'],
+ ['threshold-rc91','threshold_rc91','Validate and discard fixed LTM pool monitor edits on both VEs.','threshold91'],
  ['dual-rc91','dual_rc91','Validate and discard fixed IPv4 and IPv6 priority pools on both VEs.','dual91'],
  ['affinity-rc91','affinity_rc91','Validate and discard fixed source persistence and FastHTTP trials on both VEs.','affinity91'],
  ['auto-rc91','auto_rc91','Validate and discard fixed automatic VLAN tag comparisons on both VEs.','auto91'],
@@ -194,6 +195,11 @@ async function probe(){
    if(process.argv.length!==10||account!=='root')throw Error();
    const {quorumTrial}=await import('./rc91-protocol-trial.mjs');
    return quorumTrial(host,pins,process.argv.slice(6,9),process.argv[9],args);
+ }
+ if(operation==='threshold91'){
+   if(process.argv.length!==10||account!=='root')throw Error();
+   const {thresholdTrial}=await import('./rc91-protocol-trial.mjs');
+   return thresholdTrial(host,pins,process.argv.slice(6,9),process.argv[9],args);
  }
  if(operation==='dual91'){
    if(process.argv.length!==10||account!=='root')throw Error();
