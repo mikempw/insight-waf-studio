@@ -62,3 +62,34 @@ export function tlsfixExamples(){
    text:r.text.replace('source modern type logout','source standard type logout')});
  }));
 }
+
+// Keep the same policy families and preserve TLS settings when the only
+// required correction is the logout customization. Never edit customer text.
+export function tlsstackPair(text){
+ const rows=[...tlsstackExamples(),...tlsfixExamples()];
+ const source=rows.find(row=>row.text===text);
+ if(!source)return null;
+ const {group,id}=source,key=id.slice(group.length+1);
+ const target={access:'classic',combined:'protected'}[group]??group;
+ const alternate=target!==group;
+ const issues={
+  collision:'Use different object paths for client and server SSL profiles.',
+  parent:'Restore the client SSL parent.',
+  backend:'Restore the server SSL parent.',
+  opposite:'Reference a client SSL parent from client SSL.',
+  node:'Use the same node name and address in the pool. Do not assign the same address to a second node.',
+  pool:'Restore the referenced pool.',
+  optional:'Clear the SNI requirement on the non-default profile.',
+  duplicate:'Give the two client profiles distinct names.',
+  nochoice:'Select a default on each TLS side.',
+  two:'Leave exactly one default per TLS side.',
+  wrong:'Attach client SSL on the client side and server SSL on the server side.'
+ };
+ if(key==='nohttp'&&target!=='https')issues.nohttp='Restore HTTP processing for the attached policy.';
+ const issue=issues[key];
+ if(!issue&&!alternate)return null;
+ const destination=rows.find(row=>row.id===target+'-'+(issue?'standard':key));
+ if(!destination)return null;
+ const customization=alternate?'Use the standard logout customization for the Deny policy.':'';
+ return [[customization,issue].filter(Boolean).join(' '),destination.text];
+}

@@ -72,3 +72,29 @@ export function sniExamples(){
  }
  return Object.freeze(rows);
 }
+
+// Both declarations still have to match the recorded pair in serviceComparison.
+export function sniPair(text){
+ const rows=sniExamples(),source=rows.find(r=>r.text===text);
+ if(!source)return null;
+ const {group,id}=source,key=id.slice(group.length+1);
+ if(group==='server'&&['same','case','anonymous','shared'].includes(key))return null;
+ const advice={
+  implicit:'Designate one default profile on this connection.',
+  neither:'Designate one default profile on this connection.',
+  both:'Keep exactly one default on each side of the listener.',
+  inherit:'Override the default on one child so that only one profile inherits it.',
+  shared:'Give each client profile a distinct server name and check the default inherited from its parent.',
+  same:'Use distinct server names for the client profiles.',
+  case:'Use names that differ by more than letter case.',
+  anonymous:'Give the client profiles distinct server names.',
+  dot:'Remove the trailing dot and compare the name without it.',
+  missing:'Declare the missing SSL profile before attaching it.',
+  swapped:'Use clientside for Client SSL and serverside for Server SSL.'
+ };
+ const require=['require','mixed','require-last','require-all'].includes(key);
+ const reason=require?'Require SNI only on the designated default. Review the effect on clients without a name.':advice[key];
+ if(!reason)return null;
+ const suffix=require?'require-first':['inherit','shared'].includes(key)?'override':'standard';
+ return [reason,rows.find(r=>r.id===group+'-'+suffix).text];
+}
