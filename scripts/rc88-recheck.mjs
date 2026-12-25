@@ -1,4 +1,4 @@
-import {faststackScopes} from '../test/rc91-faststack-scopes.mjs';
+import {transportScopes} from '../test/rc91-faststack-scopes.mjs';
 // Attended WSL/Linux recheck. Only the original pinned pair, without a
 // deployment path, controller override, password prompt or replacement journal.
 import {spawnSync} from 'node:child_process';
@@ -15,7 +15,7 @@ const check=ok=>{if(!ok)throw Error('Recheck refused. Preserve both incident hol
 const digest=buf=>createHash('sha256').update(buf).digest('hex');
 const operations=new Map([['pair-rc88','result.json'],['settings-rc88','settings.json'],['access-rc88','access.json'],['reviews-rc88','reviews.json'],['baseline-rc88','candidate.json']]);
 const transactions=new Map([0,1,2].map(n=>['tmsh-rc88-'+n,'transactions.json']));
-const transportKey=scope=>faststackScopes.find(key=>scope===key+'-rc91');
+const transportKey=scope=>transportScopes.find(key=>scope===key+'-rc91');
 const known=scope=>!!transportKey(scope)||scope==='namespace-rc91'||scope==='restore-rc91'||scope==='quorum-rc91'||scope==='gateway-rc91'||scope==='tlsorder-rc91'||scope==='transition-rc91'||scope==='backlog-rc91'||scope==='threshold-rc91'||scope==='dual-rc91'||scope==='affinity-rc91'||scope==='auto-rc91'||scope==='http-rc91'||scope==='edit-rc91'||scope==='acl-rc91'||scope==='order-rc91'||scope==='prior-rc91'||scope==='protocol-rc91'||scope==='transient-rc91'||scope==='ltm-rc91'||operations.has(scope)||transactions.has(scope);
 export function request88(scope){
  check(known(scope));
@@ -73,7 +73,7 @@ export function baselineOutcome(summary,signals){
 async function run(){
  const transaction=/^--tmsh-[0-2]$/.test(process.argv[8])?'tmsh-rc88-'+process.argv[8].at(-1):null;
  const [anchor,pins,first,second,hypervisor,output]=process.argv.slice(2);
- const transport=faststackScopes.find(key=>process.argv[8]==='--'+key);
+ const transport=transportScopes.find(key=>process.argv[8]==='--'+key);
  const namespace=process.argv[8]==='--namespace',restore=process.argv[8]==='--restore',quorum=process.argv[8]==='--quorum',gateway=process.argv[8]==='--gateway',tlsorder=process.argv[8]==='--tlsorder',transition=process.argv[8]==='--transition',backlog=process.argv[8]==='--backlog',threshold=process.argv[8]==='--threshold',dual=process.argv[8]==='--dual',affinity=process.argv[8]==='--affinity',automatic=process.argv[8]==='--auto',http=process.argv[8]==='--http',edit=process.argv[8]==='--edit',acl=process.argv[8]==='--acl',order=process.argv[8]==='--order',settings=process.argv[8]==='--prior',protocol=process.argv[8]==='--protocol',ltm=process.argv[8]==='--ltm-recovery',transient=process.argv[8]==='--transient';
  const capture=process.argv[8]==='--baseline',compare=process.argv[8]==='--compare-baseline';
  const access=process.argv[8]==='--access',reviews=process.argv[8]==='--ve-reviews';

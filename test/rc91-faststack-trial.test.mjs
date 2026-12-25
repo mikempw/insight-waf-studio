@@ -37,3 +37,31 @@ test('fixed transport trial has no arbitrary input or commit route',()=>{
   assert.throws(()=>request88(key+'-rc91'));
  }
 });
+
+test('fixed repair batches only reset or remove their own listener and dependencies',async()=>{
+ const {fprepairVectors}=await import('./rc91-fprepair-vectors.mjs');
+ const script=faststackScript('fprepair');
+ const rows=fprepairVectors();
+ assert.ok(isInspection('fprepair91'));
+ assert.equal(isInspection('fprepair91-commit'),false);
+ assert.throws(()=>fprepairVectors({}));
+ assert.equal(new Set(rows.map(r=>r.commands.join('\n'))).size,28);
+ assert.deepEqual(script.match(/submit cli transaction[^']*/g),['submit cli transaction validate-only']);
+ assert.doesNotMatch(script,/save sys|load sys|commit cli/);
+ assert.deepEqual(script.split('\n').filter(l=>l.startsWith('trial ')),
+  rows.map(r=>'trial '+r.id+" '"+r.commands.join("' '")+"'"));
+ for(const {commands,id} of rows){
+  const objects=new Set();
+  for(const line of commands){
+   const [,method,name]=/^(create|delete|modify) (ltm (?:node|pool|virtual|profile client-ssl) \/Common\/qa_fp_[a-z]+)(?: |$)/.exec(line);
+   if(method==='create'){
+    assert.ok(!objects.has(name));
+    objects.add(name);
+   }else if(method==='modify'){
+    assert.ok(objects.has(name));
+    assert.ok(line.startsWith('modify ltm virtual /Common/qa_fp_vip profiles replace-all-with { '));
+   }else assert.ok(objects.delete(name));
+  }
+  assert.equal(objects.size,id.endsWith('cleanup')?0:4);
+ }
+});

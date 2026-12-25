@@ -1,0 +1,249 @@
+{
+  "worker": "56a15ae33a9a89f64b4dd062e47178d9c1b09e7e381435e604d0e728186c78a0",
+  "baseline": "bf804123fb98c644800f904fc8fd40f9c136a96704d60bad57832e0aeee8ac2f",
+  "rows": [
+    {
+      "id": "standard",
+      "proposal": "d500b5b6b6114c392d744247dde32483cc6077591e7e8e4ca66228e4329702e1",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE"
+    },
+    {
+      "id": "replace",
+      "proposal": "23d40b6ee319e6975d9506a2cbb9bb5baa154a28bfaf267d69568ee646fac278",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "UNKNOWN"
+    },
+    {
+      "id": "reset",
+      "proposal": "3ea252f09a4859a786e53d889218444794637bfb523b6f1058456e8a85d29b8f",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "UNKNOWN"
+    },
+    {
+      "id": "cleanup",
+      "proposal": "74bc910f4e3666f4b759bc323c76119482a0ee65ea3ca097c95ef900fdbd85ee",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "UNKNOWN",
+      "inverse": {
+        "verified": true,
+        "status": "PASS"
+      }
+    },
+    {
+      "id": "missing-alone",
+      "proposal": "2a50fc40e7f5acb6569be547392de7d5b34a3bac321af256f1e2415292e2a652",
+      "status": "FAIL",
+      "findings": [
+        "UNRESOLVED",
+        "HTTP2_CLIENT_SSL",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "REJECTION_RISK"
+    },
+    {
+      "id": "missing-repair",
+      "proposal": "3f65b93b97b39998f68b92efe5fd7d5ea5837d113cf5f2bb5dcfc3be45272906",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "UNKNOWN"
+    },
+    {
+      "id": "missing-reset",
+      "proposal": "5f8b85a4155f47fc7bddcf81694936fbf396313a0f28a2bef3f42b11197c44fd",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "UNKNOWN"
+    },
+    {
+      "id": "missing-cleanup",
+      "proposal": "82f78bebc351e307845acc6de87ccf469b6b30aa646c8855cd95469a083a0ca8",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "UNKNOWN",
+      "inverse": {
+        "verified": false,
+        "status": "FAIL"
+      }
+    },
+    {
+      "id": "side-alone",
+      "proposal": "799a7d3498fbd4b821121c505eaff339df2a1ceead8f2a074a72951b59f1bb80",
+      "status": "FAIL",
+      "findings": [
+        "SSL_CONTEXT",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "REJECTION_RISK"
+    },
+    {
+      "id": "side-repair",
+      "proposal": "b7b0584032de63c4a8ae93bf0fe36747b179e3052cb6d65331eadc4876870f07",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "UNKNOWN"
+    },
+    {
+      "id": "side-reset",
+      "proposal": "9c5663f9c2ab65c85d5171e5baca2a8e5d7108b8315375f72c1dc0477aba8cbc",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "UNKNOWN"
+    },
+    {
+      "id": "side-cleanup",
+      "proposal": "a75dcb30ef904c965b470da2b141a68c3438626b5b80bef56c038777d58e5c49",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "UNKNOWN",
+      "inverse": {
+        "verified": false,
+        "status": "FAIL"
+      }
+    },
+    {
+      "id": "notls-alone",
+      "proposal": "6ecb93b1882405a7d5131784ca296a7c8428cc5d6ae083cdbe4ae8b19dddcd79",
+      "status": "FAIL",
+      "findings": [
+        "HTTP2_CLIENT_SSL",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "REJECTION_RISK"
+    },
+    {
+      "id": "notls-repair",
+      "proposal": "97cce97464d78da283fd207166476a969a3d282b3f267822ff2e3390c0c7fa86",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "UNKNOWN"
+    },
+    {
+      "id": "notls-reset",
+      "proposal": "cb7fc09b54438e45e6c4cfcdc7347d27a8e3fda06f227bd9c9e1f0da7daac7cf",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "UNKNOWN"
+    },
+    {
+      "id": "notls-cleanup",
+      "proposal": "efd673f62af8342f02a3c105e8201f09cd763efe6ca31467aa6cdf31e51f1666",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "UNKNOWN",
+      "inverse": {
+        "verified": false,
+        "status": "FAIL"
+      }
+    },
+    {
+      "id": "nohttp-alone",
+      "proposal": "9dbd54892ceead5508456fcc256f0e2440e2adc8f946d8b052bb5758aea82d58",
+      "status": "FAIL",
+      "findings": [
+        "HTTP2_HTTP_REQUIRED",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "REJECTION_RISK"
+    },
+    {
+      "id": "nohttp-repair",
+      "proposal": "108d19f7521d85057527ecce6a5fc1ae9782e6c25f211dddcbbf8b522f4add14",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "UNKNOWN"
+    },
+    {
+      "id": "nohttp-reset",
+      "proposal": "a773a876126e58965409998fc9b18b10330192701c7f59255dbb73a2c7a9ecdd",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "UNKNOWN"
+    },
+    {
+      "id": "nohttp-cleanup",
+      "proposal": "f557987d17438a8dd02196bd1a35c052998fe712b9f248f5e33c251e856a10c2",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "UNKNOWN",
+      "inverse": {
+        "verified": false,
+        "status": "FAIL"
+      }
+    },
+    {
+      "id": "transport-alone",
+      "proposal": "598c24a468425c76b78038261f0eaf654ec94bd9d593471c82744c11cec0c704",
+      "status": "FAIL",
+      "findings": [
+        "TCP_UDP_PROFILE",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "REJECTION_RISK"
+    },
+    {
+      "id": "transport-repair",
+      "proposal": "bafbcf7cc4f6912a8d3e9d5694d916eeb11e0734a03d72a6f5bef54adfed025d",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "UNKNOWN"
+    },
+    {
+      "id": "transport-reset",
+      "proposal": "421c6d849cffb6e232e23f978a04a1e79deff675f9dcd50eb377f1b6d890bbb9",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "UNKNOWN"
+    },
+    {
+      "id": "transport-cleanup",
+      "proposal": "72853ff53c12d2a9996c83e96b5a61be83ccd45f4b11fcf855030d1fa08ab379",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "UNKNOWN",
+      "inverse": {
+        "verified": false,
+        "status": "FAIL"
+      }
+    },
+    {
+      "id": "overlap-alone",
+      "proposal": "18d6db94b65aa4dbadd49e7e148346b0c3d46b3f2eb50baf2dc412333d20c4eb",
+      "status": "REVIEW",
+      "findings": [
+        "FASTL4_CONFLICT",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "REJECTION_RISK"
+    },
+    {
+      "id": "overlap-repair",
+      "proposal": "4acf7dce8e1c261fb3f46ac16713e781ea7c80693670a3437e83f27e05a1b37d",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "UNKNOWN"
+    },
+    {
+      "id": "overlap-reset",
+      "proposal": "a2cf015d3a74f68fecb695e4fc3fce37aaca5572614099e39484450730efc912",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "UNKNOWN"
+    },
+    {
+      "id": "overlap-cleanup",
+      "proposal": "168be35ffad142809d270352a7911685bbc10a396cc44306ebea77c69af4b777",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "UNKNOWN",
+      "inverse": {
+        "verified": false,
+        "status": "REVIEW"
+      }
+    }
+  ]
+}
