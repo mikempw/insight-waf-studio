@@ -73,6 +73,8 @@ async function known({base,change,modules,version:v=version,build:b=build}){
    async()=>(await import('./rc91-dnswaf-examples.mjs')).dnswafExamples(),
    async()=>(await import('./rc91-dnswafcustom-examples.mjs')).dnswafcustomExamples(),
    async()=>(await import('./rc91-sites-examples.mjs')).sitesExamples(),
+   async()=>(await import('./rc91-failover-examples.mjs')).failoverExamples(),
+   async()=>(await import('./rc91-failmore-examples.mjs')).failmoreExamples(),
    async()=>(await import('./rc91-queries-examples.mjs')).queriesExamples(),
    async()=>(await import('./rc91-edge-examples.mjs')).edgeExamples(),
    async()=>(await import('./rc91-private-examples.mjs')).privateExamples(),

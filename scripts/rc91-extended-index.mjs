@@ -84,7 +84,9 @@ const pins={
  firefix:'4ea651d7355dc7b1599ecc4529412d41e57ea294312e1ebd78e9b48187322e9b',
  methods:'37bf099b9643ab6e79c5917e3a299ba470ec9cd7c48ae4d10730c3ca48011423',
  methodguard:'f9b9883a0ebad7f11876a23f47128b4ca558b3a2fa9aaaf125fd6580e50e3fdd',
- methodmore:'de138d43fa48ba677965b2c4b0360cc7813bd709d6757a45d4441c03e4e7ce86'
+ methodmore:'de138d43fa48ba677965b2c4b0360cc7813bd709d6757a45d4441c03e4e7ce86',
+ failover:'9a3f3ffa31f67c4c1439c2ab800277c3e79f1d6135811679fdf32ce722438d4f',
+ failmore:'70964a54882325eb9a0697ab00406db7287d80aa8449200fab54950774ac19b0'
 };
 export async function extendedIndex(native=false){
  const worker=read('public/offline-worker.js');

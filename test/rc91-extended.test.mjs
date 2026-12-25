@@ -44,12 +44,14 @@ test('supplemental index contains only complete, paired results',async()=>{
  assert.deepEqual(r.counts.methods,{ACCEPTED:64,MCPD_REJECTED:120,SYNTAX_REJECTED:8});
  assert.deepEqual(r.counts.methodguard,{ACCEPTED:80,MCPD_REJECTED:28,SYNTAX_REJECTED:4});
  assert.deepEqual(r.counts.methodmore,{ACCEPTED:56,SYNTAX_REJECTED:8,MCPD_REJECTED:16});
+ assert.deepEqual(r.counts.failover,{ACCEPTED:72,MCPD_REJECTED:42,SYNTAX_REJECTED:12,INPUT_REJECTED:6});
+ assert.deepEqual(r.counts.failmore,{ACCEPTED:30,SYNTAX_REJECTED:12,MCPD_REJECTED:18});
  assert.deepEqual(r.counts.fireports,{ACCEPTED:96,SYNTAX_REJECTED:88,MCPD_REJECTED:8});
  assert.deepEqual(r.counts.firefix,{ACCEPTED:96,SYNTAX_REJECTED:32});
  assert.deepEqual(r.counts.adminflags,{ACCEPTED:96,SYNTAX_REJECTED:8});
  assert.deepEqual(r.counts.statuswords,{ACCEPTED:48,SYNTAX_REJECTED:56});
  assert.deepEqual(r.counts.vsixcustom,{ACCEPTED:52,MCPD_REJECTED:52});
- assert.equal(r.unique,96+56+40+96+64+52+52+96+52+72+40+96+32+96+24+68+96+46+64+64+114+20+24+52+32+64+96+3957+108+66+97+32);
+ assert.equal(r.unique,66+30+96+56+40+96+64+52+52+96+52+72+40+96+32+96+24+68+96+46+64+64+114+20+24+52+32+64+96+3957+108+66+97+32);
  assert.deepEqual(r.counts.limits,{ACCEPTED:134,MCPD_REJECTED:2,SYNTAX_REJECTED:32,INPUT_REJECTED:26});
  assert.deepEqual(r.counts.ceilings,{ACCEPTED:54,MCPD_REJECTED:10});
  assert.deepEqual(r.counts.probes,{ACCEPTED:144,MONITOR_WARNING:24,INPUT_REJECTED:24,SYNTAX_REJECTED:6,MCPD_REJECTED:18});
@@ -59,7 +61,7 @@ test('every recorded result needs the original input, model profile and build',a
  await prepareFull();
  const ctx={TextDecoder,TextEncoder,atob,postMessage:r=>ctx.tx=r};
  runInNewContext(source('offline-worker.js'),ctx);
- for(const part of ['state','triples','novel','holdout','repairs','sites','queries','access','accessfix','affinity','dual','edge','private','bindings','health','probes','cadence','sni','tlsstack','tlsfix','hostnames','tlsparent','tlssequence','h2','h2mode','h2router','h2extra','fastpath','fpcontrol','gateways','gatewaycustom','vsix','vsixcustom','adminflags','statuswords','fireports','firefix','methods','methodguard','methodmore','iroutes','iroutecustom','dnswaf','dnswafcustom','limits','ceilings']){
+ for(const part of ['state','triples','novel','holdout','repairs','sites','queries','access','accessfix','affinity','dual','edge','private','bindings','health','probes','cadence','sni','tlsstack','tlsfix','hostnames','tlsparent','tlssequence','h2','h2mode','h2router','h2extra','fastpath','fpcontrol','gateways','gatewaycustom','vsix','vsixcustom','adminflags','statuswords','fireports','firefix','methods','methodguard','methodmore','failover','failmore','iroutes','iroutecustom','dnswaf','dnswafcustom','limits','ceilings']){
   const observation=await readObservation(part);
   for(const {text:change,index,sha256} of selectCases('rc88-full-asm-'+part)){
    for(const [p,modules] of profiles.entries()){
@@ -71,7 +73,7 @@ test('every recorded result needs the original input, model profile and build',a
     const timing=['probes','cadence'].includes(part)&&native==='MONITOR_WARNING';
     assert.equal(ref.exact,!timing);
     assert.equal(ref.eligible,false);
-    if(['edge','private','bindings','health','probes','cadence','sni','tlsstack','tlsfix','hostnames','tlsparent','tlssequence','h2','h2mode','h2router','h2extra','fastpath','fpcontrol','gateways','gatewaycustom','vsix','vsixcustom','adminflags','statuswords','fireports','firefix','methods','methodguard','methodmore','iroutes','iroutecustom','dnswaf','dnswafcustom','limits','ceilings'].includes(part)){
+    if(['edge','private','bindings','health','probes','cadence','sni','tlsstack','tlsfix','hostnames','tlsparent','tlssequence','h2','h2mode','h2router','h2extra','fastpath','fpcontrol','gateways','gatewaycustom','vsix','vsixcustom','adminflags','statuswords','fireports','firefix','methods','methodguard','methodmore','failover','failmore','iroutes','iroutecustom','dnswaf','dnswafcustom','limits','ceilings'].includes(part)){
      assert.deepEqual(ref.codes,codes);
      assert.deepEqual(ref.peerCodes,observation.reports[1-p][index].slice(2));
     }
