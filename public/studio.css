@@ -661,9 +661,13 @@ dialog::backdrop{background:#06193299;backdrop-filter:blur(3px)}
 #vItems :is(#vFaststackPath,#vFaststackComparison){margin:14px 0;overflow-wrap:anywhere}
 #vFaststackPath li{margin:6px 0}
 #vAclMergeProfile{max-width:100%;min-width:0}
-:is(#vHttpDrafts,#vFaststackDrafts){padding:0 14px 12px;border-left:3px solid var(--teal)}
-:is(#vHttpDrafts,#vFaststackDrafts) :is(label,select){min-width:0;width:100%}
-:is(#vHttpDrafts,#vFaststackDrafts) button{max-width:100%;white-space:normal;height:auto}
+:is(#vHttpDrafts,#vFaststackDrafts,#vPriorityDrafts){padding:0 14px 12px;border-left:3px solid var(--teal)}
+:is(#vHttpDrafts,#vFaststackDrafts,#vPriorityDrafts) :is(label,select){min-width:0;width:100%}
+:is(#vHttpDrafts,#vFaststackDrafts,#vPriorityDrafts) button{max-width:100%;white-space:normal;height:auto}
+#vPriorityReview .failed{color:#8d2130;background:#ffedf0;border-left:3px solid currentColor;padding:8px 10px}
+#vPriorityReview :is(p,li) {margin-block:5px}
+#vPriorityReview details ol{padding-left:20px}
+#vPriorityReview li strong{color:var(--teal)}
 #vFaststackDrafts .stackSettings label:last-child{grid-column:span 2}
 @media(max-width:800px){#vFaststackDrafts .stackSettings label:last-child{grid-column:1/-1}}
 #vHttpReview section{background:#f6fafb;border:1px solid var(--line);border-radius:10px;padding:12px;margin:10px 0}

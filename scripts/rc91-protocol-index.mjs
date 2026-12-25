@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {readFileSync,writeFileSync} from 'node:fs';
+import {priorityVectors} from '../public/rc91-priority-vectors.mjs';
 import {dnatwordsVectors} from '../test/rc91-dnatwords-vectors.mjs';
 import {dnatVectors} from '../public/rc91-dnat-vectors.mjs';
 import {backlogVectors} from '../public/rc91-backlog-vectors.mjs';
@@ -10,7 +11,7 @@ import {thresholdVectors} from '../public/rc91-threshold-vectors.mjs';
 import {restoreVectors} from '../public/rc91-restore-vectors.mjs';
 import {editVectors} from '../public/rc91-edit-vectors.mjs';
 import {orderVectors} from '../test/rc91-order-vectors.mjs';
-import {checkDnatwordsReceipt,checkDnatReceipt,checkBacklogReceipt,checkQuorumReceipt,checkThresholdReceipt,checkProtocolReceipt,protocolVectors,checkOrderReceipt,checkEditReceipt,checkRestoreReceipt} from '../test/rc91-protocol-trial.mjs';
+import {checkPriorityeditReceipt,checkDnatwordsReceipt,checkDnatReceipt,checkBacklogReceipt,checkQuorumReceipt,checkThresholdReceipt,checkProtocolReceipt,protocolVectors,checkOrderReceipt,checkEditReceipt,checkRestoreReceipt} from '../test/rc91-protocol-trial.mjs';
 
 const sha=text=>createHash('sha256').update(text).digest('hex');
 const receiptDigest='e20fcc2e38e7661db4ad9f7dc978c1ce21b4e108d23528937bfb184eb677e89e';
@@ -56,6 +57,7 @@ function wordAlternative(id){
  return 'assets-'+field+(disable?'-off':'-on');
 }
 const sources={
+ priorityedit:{pin:'5176a7b0ebd8e5010eca4906dd6966f4a6809d010d74981077c48c6953946c97',vectors:priorityVectors,receipt:checkPriorityeditReceipt},
  dnatwords:{pin:'c8ceb2a3799bf96146721f7c46db778be596e3bf7b055f6f6a1be216daa328b3',vectors:dnatwordsVectors,receipt:checkDnatwordsReceipt},
  dnat:{pin:'3fe1ec011e8f50c64b2df675629b7de30a67f5fa3aea9067c4ddd92a851462a3',vectors:dnatVectors,receipt:checkDnatReceipt},
  backlog:{pin:'475ee2a49cd9308103aaba1ce1da51dd52451cdb24d728e882005f6ec8e31546',vectors:backlogVectors,receipt:checkBacklogReceipt},
@@ -66,6 +68,7 @@ const sources={
  edit:{pin:editPin,vectors:editVectors,receipt:checkEditReceipt},
  restore:{pin:restorePin,vectors:restoreVectors,receipt:checkRestoreReceipt}
 };
+export function priorityeditIndex(source){return makeIndex(source,'priorityedit')}
 export function dnatwordsIndex(source){return makeIndex(source,'dnatwords')}
 export function dnatIndex(source){return makeIndex(source,'dnat')}
 export function backlogIndex(source){return makeIndex(source,'backlog')}
@@ -90,13 +93,18 @@ function makeIndex(source,kind){
   const [label,status,code]=reports[0][i];
   assert.equal(label,id);
   const fix=kind==='dnat'&&translationFixes.get(id.slice(id.indexOf('-')+1));
-  const refused=kind==='dnatwords'&&status==='UNCLASSIFIED'&&code==='5:SYNTAX'||
+  const refused=kind==='priorityedit'&&/-negative(-min)?$/.test(id)&&status==='UNCLASSIFIED'&&code==='9:ERROR'||
+   kind==='dnatwords'&&status==='UNCLASSIFIED'&&code==='5:SYNTAX'||
    !!fix&&status==='UNCLASSIFIED'&&['5:SYNTAX','5:ERROR'].includes(code)||
    kind==='backlog'&&backlogFixes.has(id)&&status==='UNCLASSIFIED'&&['5:SYNTAX','5:ERROR'].includes(code)||
    kind==='quorum'&&['zero','excess','bare'].includes(id)&&status==='UNCLASSIFIED'&&code==='5:SYNTAX';
   assert.ok(refused||['ACCEPTED','MCPD_REJECTED'].includes(status));
   const bucket=refused?'?':status==='ACCEPTED'?'A':'R';
   let target=null;
+  if(kind==='priorityedit'&&/-(negative(-min)?|wrong-port|missing-monitor)$/.test(id)){
+   const option=id.endsWith('-negative-min')?'two':id.endsWith('-missing-monitor')?'setup':'edit';
+   target=id.split('-').slice(0,2).join('-')+'-'+option;
+  }
   if(kind==='dnatwords'&&refused)target=wordAlternative(id);
   if(fix)target=id.split('-')[0]+'-'+fix;
   if(kind==='order'&&/-(?:leave-pool|referenced-pool|vlan-first)$/.test(id))target=id.split('-')[0]+'-canonical';

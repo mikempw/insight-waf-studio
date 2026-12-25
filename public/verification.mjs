@@ -39,6 +39,7 @@ export function verification({$,work,api,secured,host,download}){
     $('vAclBuilder').hidden=planView||merging();
     $('vEditBuilder').hidden=planView||merging();
     $('vHttpBuilder').hidden=planView||merging();
+    $('vPriorityBuilder').hidden=planView||merging();
     $('vFaststackBuilder').hidden=planView||merging();
     $('vFaststackRollback').hidden=planView||merging()||!editSession?.faststack;
     $('vLoadedUndo').hidden=planView||merging()||!editSession?.undo||!!editSession?.faststack;
@@ -104,6 +105,7 @@ export function verification({$,work,api,secured,host,download}){
     const merge=merging();
     return {merge,plan:planView,baseline:base,profile:labProfile,proposal:merge?$('vMerge').value:commands.value,
       httpChoice:!merge&&editSession?.http?httpChoice():null,
+      trafficScenario:!merge&&editSession?.traffic?$('vPriorityScenario')?.value:null,
       suppliedUndo:!merge&&editSession?.faststack?$('vFaststackUndo').value:null,
       doc,original,draftRaw:doc?.raw,originalRaw:original?.raw};
   }
@@ -125,6 +127,7 @@ export function verification({$,work,api,secured,host,download}){
     $('vAclDrafts').inert=value;
     $('vEditDrafts').inert=value;
     $('vHttpDrafts').inert=value;
+    $('vPriorityDrafts').inert=value;
     $('vFaststackDrafts').inert=value;
     $('vFaststackUndo').disabled=value;
     $('vTierDrafts').inert=value;
@@ -400,6 +403,7 @@ export function verification({$,work,api,secured,host,download}){
       'The proposed batch must pass validation before it can establish a recovery plan.')+' No live rollback was verified.');
   }
   function showTransactionForecast(record,forecast,reference=false){
+    const priority=record?.edit&&/^(four|six)-(http|tls)-/.test(record.id);
     if(record?.acl)showFirewallTrials(record,reference);
     else if(record?.faststack&&record.bucket==='?')
       item('No paired MCPD verdict','The transaction has no confirmed decision on both lab VEs. Check the commands and target provisioning before retrying.');
@@ -408,6 +412,7 @@ export function verification({$,work,api,secured,host,download}){
         'Both VEs refused command '+record.position+' before submission to MCPD. '+
         (/^(?:assets-(?:address|port)-|https?-(?:invalid|repair|repeated)-)/.test(record.id)?
           'Specify each translation setting once. Use lowercase enabled or disabled and confirm which behavior you need.':
+          priority?'Choose a nonnegative '+(record.id.endsWith('-negative-min')?'minimum active member count.':'member priority group.'):
           'Check the pool setting and its allowed values.')+(record.alternative?' Compare the accepted example below.':''));
     else if(record?.edit&&record.syntaxRefused)
       item('TMSH syntax rejected','Both VEs refused command '+record.position+' before submission to MCPD. Check the minimum and use min N of { /Common/http /Common/tcp }.');
@@ -437,7 +442,13 @@ export function verification({$,work,api,secured,host,download}){
       item('Original settings omitted','The final command enables both settings explicitly. Check the supplied undo against the starting service in Edits only.');
     if(record?.edit&&record.bucket==='A'&&record.id.endsWith('-restored-pool'))
       item('Pool restored, translation disabled','The pool was absent at an intermediate step. Check that edit separately. Returning to the original pool leaves both translation settings changed.');
-    const corrected=record?.edit&&record.id.endsWith('-restored');
+    if(priority&&record.bucket==='R'&&record.id.endsWith('-wrong-port'))
+      item('Pool member port','The edit targets member B on port 8444. This pool defines it on port 8443.');
+    if(priority&&record.bucket==='R'&&record.id.endsWith('-missing-monitor'))
+      item('Missing monitor','The service does not define /Common/qa_missing. The setup example retains the original HTTP monitor and omits the failed edit. Define the monitor first if you intend to replace it.');
+    if(priority&&record.commandRefused&&record.id.endsWith('-negative-min'))
+      item('Minimum active members','The comparison changes the minimum from one to two. Both priority groups can become active. Check the intended failover behavior.');
+    const corrected=record?.edit&&(record.id.endsWith('-restored')||priority&&record.id.endsWith('-fixed-monitor'));
     if(corrected&&record.bucket==='A')
       item('Invalid intermediate change','Both VEs rejected the same setup and edit without the later correction. Acceptance covers the corrected transaction only. Do not apply the intermediate change separately or rely on the correction as a rollback.');
     if(!corrected&&((record?.cleanup&&!record.edit)||forecast==='CLEANUP_ONLY'))
@@ -495,7 +506,7 @@ export function verification({$,work,api,secured,host,download}){
     const rejectedMerge=merge&&r.preflight?.prediction==='REJECTION_RISK';
     const aclHold=r.ltm?.record?.acl&&r.ltm.record.bucket!=='A';
     const stackHold=r.faststack&&(r.ltm?.record?.bucket!=='A'||r.ltm.record.trafficReview);
-    const dependencyHold=stackHold||aclHold||['CLEANUP_ONLY','RESTORED_ONLY','REJECTION_RISK'].includes(r.ltm?.forecast);
+    const dependencyHold=r.traffic?.hold||stackHold||aclHold||['CLEANUP_ONLY','RESTORED_ONLY','REJECTION_RISK'].includes(r.ltm?.forecast);
     const blocked=dependencyHold||rejectedMerge||(!modelOnly&&r.recordedMerge?.blocked)||failed(tx)||failed(waf)||!rollback||decision==='BLOCK';
     const constraint=combinedConstraint(tx);
     if(constraint){r.combinedConstraint=constraint;item("Separate rollback required",constraint.message)}
@@ -510,6 +521,7 @@ export function verification({$,work,api,secured,host,download}){
       'Blocked. The supplied rollback did not establish restoration of the starting configuration.');
     mark('vRisk',constraint?'Separate rollback':tx?(decision==='READY_FOR_REVIEW'?'No block':decision||'Unknown'):'Policy only',decision==='BLOCK'?'bad':decision==='REVIEW'?'review':'');
     if(r.httpReplay&&!blocked)mark('vRisk','Separate rollback','review');
+    if(r.traffic)mark('vRisk',r.traffic.failed?'Recorded HTTP 503':blocked?'Comparison held':'Traffic review',blocked?'bad':'review');
     if(r.ltm)showTransactionForecast(r.ltm.record,r.ltm.forecast,!r.faststack);
     if(r.faststack){
       const result=r.ltm?.record;
@@ -757,6 +769,11 @@ export function verification({$,work,api,secured,host,download}){
       finally{lock(false)}
       return;
     }
+    if(editSession?.traffic&&editSession.traffic!==$('vPriorityScenario')?.value){
+      invalidate();pane('vConfig');mark('vState','Choose a recording','review');
+      text('vInputError','The recording changed. Run the selected comparison or reselect the loaded recording.');
+      $('vPriorityBuilder').open=true;$('vPriorityScenario')?.focus();return;
+    }
     if(editSession?.http&&editSession.http!==httpChoice()){
       invalidate();pane('vConfig');mark('vState','Check rollback','review');
       text('vInputError','The selected HTTP example differs from the editor. Replay the example or reselect the loaded listener and rollback.');
@@ -792,8 +809,13 @@ export function verification({$,work,api,secured,host,download}){
       try{
         const draft=captureInputs(),proposal=commands.value;
         if(draft.doc&&!draft.doc.policy)throw Error('XML is outside this verifier. Use a JSON policy or clear the XML draft first.');
-        const recorded=recordedBatch(proposal);
-        const ltm=recorded?null:await labCommands(proposal,true),service=!!ltm||(!recorded&&tmshDraft(proposal));
+        // Twelve priority batches also appear in the older command archive.
+        // Show the exact paired validation once, including its recovery scope.
+        const archived=recordedBatch(proposal);
+        const paired=archived&&proposal.startsWith('create net vlan ')&&proposal.includes(' min-active-members ')?
+          await pairedEdit(proposal):null;
+        const recorded=paired?null:archived;
+        const ltm=paired??(recorded?null:await labCommands(proposal,true)),service=!!ltm||(!recorded&&tmshDraft(proposal));
         const changes=recorded||service?null:ruleBatch(proposal);
         const original=recorded||service?labBase:ruleModel(changes);
         mark('vState','Checking offline');
@@ -909,9 +931,18 @@ export function verification({$,work,api,secured,host,download}){
       const undo=stack?draft.suppliedUndo:synthetic&&editSession.undo;
       const tx=undo?await inspect(8,originalBase,proposal,'17.5.1.6\n'+undo):
         base?await inspect(7,originalBase,proposal,snapshot?.version):null;
-      let supplied,editPanel,transport;
+      let supplied,editPanel,transport,traffic;
       const http=synthetic&&editSession.http;
-      if(stack){
+      const scenario=synthetic&&editSession.traffic;
+      if(scenario){
+        const {trafficComparison}=await import('./rc91-traffic-builder.mjs');
+        if(editSession.proposal===proposal&&editSession.undo===undo){
+          traffic=await trafficComparison(scenario,tx,originalBase,proposal,undo,
+            flow=>inspect(8,originalBase,proposal,'17.5.1.6\n'+undo,flow)).catch(()=>null);
+        }
+        supplied=traffic?.verified===true;
+        if(traffic?.panel)editPanel={panel:traffic.panel};
+      }else if(stack){
         const {boundFaststackUndo,faststackDraft,faststackEvidence,faststackComparison}=await import('./rc91-faststack-builder.mjs');
         const forward=await inspectPrefix(originalBase,proposal);
         const forecast=await tmshForecast(forward,originalBase,proposal,inspectPrefix);
@@ -963,7 +994,7 @@ export function verification({$,work,api,secured,host,download}){
           if(panel)editPanel={panel};
         }catch{/* No packet diagnostic can change the rollback gate. */}
       }
-      const ltm=transport??(!http&&tx&&(pairedLtm(proposal)||tmshDraft(proposal))?
+      const ltm=transport??(!scenario&&!http&&tx&&(pairedLtm(proposal)||tmshDraft(proposal))?
         {record:synthetic?null:await labCommands(proposal),forecast:await tmshForecast(tx,originalBase,proposal,inspectPrefix)}:null);
       const correction=!planView&&!synthetic&&!undo&&!ltm?.record&&ltm?.forecast==='REJECTION_RISK'?
         await profileCorrection(tx,originalBase,proposal):null;
@@ -974,7 +1005,14 @@ export function verification({$,work,api,secured,host,download}){
       if(!sameInputs(draft))throw Error('The inputs changed. Rerun verification.');
       report={tx,waf,recovery,device:null,...(ltm?{ltm}: {})};
       if(undo)report.suppliedEdit={verified:supplied};
-      if(stack){
+      if(scenario){
+        report.httpReplay=true;
+        report.traffic={source:editPanel?'RC.49':null,scenario:editPanel?scenario:null,
+          failed:traffic?.failed??null,hold:traffic?.hold!==false,trafficVerified:false,deploymentEnabled:false};
+        report.syntheticEdit=(editPanel?'RC.49 historical comparison on a synthetic starting configuration. ':
+          'No matching comparison. Reload the original example and recording to compare. ')+
+          'No current traffic or live rollback was verified.';
+      }else if(stack){
         report.faststack=true;
         report.syntheticEdit='Synthetic baseline only. '+(transport.record?'Recorded results cover the forward batch only.':
           'No exact transaction record applies to this draft. Reload a fixed example to compare.');
@@ -1346,6 +1384,26 @@ export function verification({$,work,api,secured,host,download}){
       }});
     }catch{root.textContent='Unable to load the HTTP lab. Reopen to retry.'}
     finally{loadingHttp=false}
+  };
+  let loadingTraffic=false;
+  $('vPriorityBuilder').ontoggle=async()=>{
+    const root=$('vPriorityDrafts');
+    if(!$('vPriorityBuilder').open||loadingTraffic||root.querySelector('select'))return;
+    loadingTraffic=true;
+    try{
+      const {mountTrafficBuilder}=await import('./rc91-traffic-builder.mjs');
+      mountTrafficBuilder(root,{pending:invalidate,apply:async(row,scenario)=>{
+        if(busy||reading||planView||merging()||!dialog.open)return;
+        if((base||commands.value||$('vMerge').value||$('vFile').files.length||$('vMergeFile').files.length)&&
+          !confirm('Replace the baseline, proposal and rollback with the priority example and compare the selected recording offline?'))return;
+        reset();base=row.base;commands.value=row.change;
+        editSession={baseline:base,proposal:row.change,traffic:scenario,undo:row.rollback};
+        format();
+        text('vBaseline','Synthetic HTTP priority service · TMOS 17.5.1.6');
+        await run();
+      }});
+    }catch{root.textContent='Unable to load the traffic comparison. Reopen to retry.'}
+    finally{loadingTraffic=false}
   };
   let loadingEdits=false;
   $('vEditBuilder').ontoggle=async()=>{

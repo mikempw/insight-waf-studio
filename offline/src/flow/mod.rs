@@ -12,6 +12,7 @@ mod irule;
 pub(crate) use irule::references_pool;
 mod limits;
 mod listener;
+mod observations;
 mod policy;
 pub(crate) use policy::literal_condition;
 mod priority;
@@ -55,7 +56,7 @@ impl Probe {
                 state,
                 q,
                 valid,
-                restored.map(|db| trace(db, q)),
+                restored,
             ),
             Self::Many(cases) => suite::evaluate(report, base, state, cases, valid, restored),
         }
@@ -77,6 +78,7 @@ pub(super) struct Request {
     uri: String,
     vlan: String,
     down: Option<Vec<String>>,
+    observations: Option<observations::Observations>,
 }
 impl Request {
     pub fn parse(raw: &str) -> Result<Self, &'static str> {
@@ -106,7 +108,7 @@ impl Request {
             .0;
         let map = doc.as_object().ok_or("Expected a JSON request object.")?;
         if map.keys().any(|k| {
-            !(scenario && k == "down")
+            !(scenario && matches!(k.as_str(),"down" | "observations"))
                 && !matches!(
                     k.as_str(),
                     "source"
@@ -123,6 +125,9 @@ impl Request {
             return Err("Unknown flow field. Use source, source_port, destination, port, protocol, hostname, sni, uri and vlan.");
         }
         let down = map.get("down").map(Self::outages).transpose()?;
+        let observations = map.get("observations")
+            .map(observations::Observations::parse)
+            .transpose()?;
         let string = |k: &str| {
             map.get(k).map_or(Ok(""), |s| {
                 s.as_str()
@@ -213,6 +218,7 @@ impl Request {
             uri,
             vlan,
             down,
+            observations,
         })
     }
 }
@@ -703,7 +709,7 @@ pub(super) fn attach(
     state: &Db,
     q: &Request,
     valid: bool,
-    restored: Option<Value>,
+    restored: Option<&Db>,
 ) {
     let before = trace(base, q);
     let audit = report["mode"] == "audit";
@@ -765,7 +771,7 @@ pub(super) fn attach(
             result["review"] = json!(true);
         }
     }
-    if let Some(back) = restored {
+    if let Some(back) = restored.map(|db| trace(db, q)) {
         let matches = diff(&result["before"], &back).is_empty()
             && back["dnat"]["status"] != "UNRESOLVED"
             && back["limits"]["status"] != "UNRESOLVED"
@@ -775,6 +781,12 @@ pub(super) fn attach(
             && result["before"]["warnings"] == back["warnings"]
             && result["before"]["top_candidates"] == back["top_candidates"];
         result["rollback"] = json!({"matches_modeled_path":matches,"trace":back});
+    }
+    if let Some(samples) = &q.observations {
+        // This caller-supplied diagnostic must never change the independent
+        // verdict, its findings, change identity, or the rollback gate.
+        result["observations"] = samples.compare(q, base, state, restored, &result);
+        result["review"] = json!(true);
     }
     report["flow"] = result;
     if valid && review && report["status"] == "PASS" {

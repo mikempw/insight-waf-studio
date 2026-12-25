@@ -342,7 +342,7 @@ pub(crate) const QUEUE_LIMIT_MESSAGE: &str = "Set a positive connection limit on
 
 // The HTTP control was observed with a TCP listener, an explicit pool,
 // and both stock profiles in the default (both sides) context.
-fn simple_http_listener(o: &Obj) -> bool {
+pub(crate) fn simple_http_listener(o: &Obj) -> bool {
     if val(o, "ip-protocol") != Some("tcp") || !val(o, "pool").is_some_and(absolute) {
         return false;
     }

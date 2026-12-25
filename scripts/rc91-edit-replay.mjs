@@ -25,16 +25,16 @@ export function editInspector(native=false){
  const ctx={atob,TextEncoder,TextDecoder,postMessage:r=>ctx.tx=r};
  runInNewContext(worker,ctx);
  const target='17.5.1.6';
- async function inspect(base,change,rollback){
+ async function inspect(base,change,rollback,flow){
   ctx.tx=null;
-  await ctx.onmessage({data:{mode:rollback?8:7,base,change,target:rollback?target+'\n'+rollback:target,network:'',strict:true}});
+  await ctx.onmessage({data:{mode:rollback?8:7,base,change,target:rollback?target+'\n'+rollback:target,network:'',strict:true,flow}});
   const tx=structuredClone(ctx.tx);
   assert.ok(tx.strict&&!tx.error&&!tx.applied&&!tx.native_verified);
   assert.equal(tx.change_report.sha256.proposal,hash(change));
   assert.equal(tx.change_report.sha256.baseline,hash(base));
   if(rollback)assert.equal(tx.change_report.sha256.rollback,hash(rollback));
   if(native){
-   const job={operation:'verify',mode:'transaction',strict:true,target,base,change,rollback};
+   const job={operation:'verify',mode:'transaction',strict:true,target,base,change,rollback,flow};
    const p=spawnSync(binary,['review','-'],{env:{},input:JSON.stringify(job),timeout:10000,maxBuffer:4*1024*1024});
    if(p.error)throw p.error;
    assert.equal(p.status,{PASS:0,FAIL:1,REVIEW:2}[tx.status]);

@@ -38,7 +38,11 @@ async function trial(t,scenario){
  service.listen(0,'127.0.0.1');
  await once(service,'listening');
  t.after(()=>service.close());
- const dial=()=>connect({host:'127.0.0.1',port:service.address().port,autoSelectFamily:false});
+ // On Linux, a loopback source port can be reassigned within this
+ // 16-second trial. Give each synthetic client its own loopback address
+ // so the positive fixture cannot accidentally reuse a TCP tuple.
+ const dial=(index=0)=>connect({host:'127.0.0.1',port:service.address().port,autoSelectFamily:false,
+  ...(index&&process.platform==='linux'?{localAddress:'127.0.0.'+(index+1)}:{})});
  const original=dial();
  await once(original,'connect');
  let context,fresh,dials=0,reads=0;
@@ -49,7 +53,7 @@ async function trial(t,scenario){
  const established=await measureSessions({plan,runId,sockets:[original],
   onEnroll(enrollment){
    context={plan,runId,...enrollment,observerKey:observer.publicKey,peerKey:peer.publicKey};
-   fresh=measureFresh({...context,connectFresh(){dials++;return dial()},
+   fresh=measureFresh({...context,connectFresh(){return dial(++dials)},
     async telemetry(){
      const n=++reads;
      const roles=n===17&&scenario==='dual'?['active','active']:
@@ -69,7 +73,7 @@ async function trial(t,scenario){
   assert.equal(assessPair(context,sessions,null).status,'HOLD');
   return;
  }
- assert.equal(result.status,'COLLECTED',JSON.stringify({scenario,failed:result.failedSequence,dials,reads}));
+ assert.equal(result.status,'COLLECTED',JSON.stringify({scenario,fault:result.fault,failed:result.failedSequence,dials,reads}));
  assert.equal(dials,80);
  assert.equal(reads,80);
  assert.equal(new Set(result.samples.map(r=>r.connection)).size,80);
@@ -100,6 +104,8 @@ test('reject stale telemetry, a pending callback, expired slots and a repeated s
     dials++;
     if(mode==='reuse'&&previous)return previous;
     previous=dial();
+    // Two distinct real sockets reporting one synthetic connection tuple.
+    if(mode==='tuple')Object.defineProperty(previous,'localPort',{value:44001});
     return previous;
    },
    telemetry({signal}){
@@ -114,10 +120,11 @@ test('reject stale telemetry, a pending callback, expired slots and a repeated s
   }
   const result=await measureFresh(options);
   assert.equal(result.status,'HOLD');
-  assert.equal(dials,mode==='reuse'?2:1);
+  assert.equal(dials,['reuse','tuple'].includes(mode)?2:1);
   assert.equal(result.failedSequence,dials);
+  assert.equal(result.fault,mode==='reuse'?'REUSED_SOCKET':mode==='tuple'?'REUSED_CONNECTION':'REPLY_OR_TELEMETRY');
   assert.equal(aborted,true);
   assert.equal(previous.destroyed,true);
  }
- await Promise.all(['stale','delay','expired','reuse'].map(run));
+ await Promise.all(['stale','delay','expired','reuse','tuple'].map(run));
 });
