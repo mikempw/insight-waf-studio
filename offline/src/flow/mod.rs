@@ -5,6 +5,7 @@ mod affinity;
 mod availability;
 mod dnat;
 mod dns_listener;
+mod dns_site;
 mod egress;
 mod firewall;
 mod health;
@@ -81,6 +82,7 @@ pub(super) struct Request {
     vlan: String,
     down: Option<Vec<String>>,
     observations: Option<observations::Observations>,
+    dns_query: Option<dns_site::Query>,
 }
 impl Request {
     pub fn parse(raw: &str) -> Result<Self, &'static str> {
@@ -110,7 +112,7 @@ impl Request {
             .0;
         let map = doc.as_object().ok_or("Expected a JSON request object.")?;
         if map.keys().any(|k| {
-            !(scenario && matches!(k.as_str(),"down" | "observations"))
+            !(scenario && matches!(k.as_str(),"down" | "observations" | "dns_query"))
                 && !matches!(
                     k.as_str(),
                     "source"
@@ -216,6 +218,13 @@ impl Request {
         if protocol != "tcp" && (!uri.is_empty() || !hostname.is_empty()) {
             return Err("Clear HTTP fields for UDP or SCTP.");
         }
+        let dns_query = map.get("dns_query").map(dns_site::Query::parse).transpose()?;
+        if dns_query.is_some() && (port != 53 || !matches!(protocol.as_str(), "tcp" | "udp")
+            || !hostname.is_empty() || !sni.is_empty() || !uri.is_empty() || method.is_some()
+            || down.is_some() || observations.is_some())
+        {
+            return Err("Supply a DNS query on TCP or UDP port 53 without HTTP, SNI, outage or observation fields.");
+        }
         Ok(Self {
             src,
             dst,
@@ -230,6 +239,7 @@ impl Request {
             vlan,
             down,
             observations,
+            dns_query,
         })
     }
 }
@@ -535,6 +545,9 @@ fn trace(db: &Db, q: &Request) -> Value {
         db.values().filter(|o| o.kind == "ltm virtual"),
         db.values().any(|o| o.kind == "ltm snat"),
     );
+    if let Some(query) = &q.dns_query {
+        query.attach(db, q, &mut path);
+    }
     if let Some(down) = &q.down {
         path["resilience"] = resilience::configured(db, &path, down, q);
     }
@@ -664,6 +677,7 @@ const STEPS: &[&str] = &[
     "irule",
     "firewall",
     "dns",
+    "dns_site",
     "policy",
     "waf",
     "publication",
@@ -758,6 +772,10 @@ pub(super) fn attach(
     let mut result = json!({"status":status,"review":review,"changed_fields":changes,"pool_changed":pool_changed,"before":before,"after":after,
         "request":{"source":q.src,"destination":q.dst,"route_domain":q.rd,"port":q.port,"protocol":q.protocol,"vlan":q.vlan,"hostname":q.hostname,"path":q.uri.split('?').next(),"query_supplied":q.uri.contains('?')},
         "scope":"Configured new-connection path only. No packets sent. Live health, persistence records, TLS, iRules, and individual member selection are not simulated."});
+    if let Some(query) = &q.dns_query {
+        result["request"]["dns_query"] = query.echo();
+        result["review"] = json!(true);
+    }
     if let Some(method) = &q.method {
         result["request"]["method"] = json!(method);
         result["review"] = json!(true);
@@ -799,6 +817,7 @@ pub(super) fn attach(
     if let Some(back) = restored.map(|db| trace(db, q)) {
         let matches = diff(&result["before"], &back).is_empty()
             && back["availability"]["status"] != "UNRESOLVED"
+            && back["dns_site"]["status"] != "UNRESOLVED"
             && back["dnat"]["status"] != "UNRESOLVED"
             && back["limits"]["status"] != "UNRESOLVED"
             && back["sni"]["status"] != "UNRESOLVED"

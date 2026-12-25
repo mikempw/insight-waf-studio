@@ -34,7 +34,7 @@ pub(super) fn port(s: &str) -> Option<u16> {
 struct Host<'a> {
     dc: &'a str,
     device: &'a str,
-    address: Ipv4Addr,
+    address: Option<Ipv4Addr>,
     service: Option<&'a str>,
     monitor: Option<&'a str>,
     port: Option<u16>,
@@ -57,13 +57,14 @@ fn server<'a>(args: &[&'a str]) -> Option<Host<'a>> {
         return None;
     }
     let ip = match addresses {
-        [ip] | [ip, "{", "}"] => *ip,
+        [ip] | [ip, "{", "}"] => Some(address(ip)?),
+        [] if *product == "bigip" => None,
         _ => return None,
     };
     let mut host = Host {
         dc,
         device,
-        address: address(ip)?,
+        address: ip,
         service: None,
         monitor: None,
         port: None,
@@ -82,7 +83,7 @@ fn server<'a>(args: &[&'a str]) -> Option<Host<'a>> {
             return None;
         };
         let (ip, service_port) = destination.split_once(':')?;
-        if !simple(name) || address(ip)? != host.address || !tail.is_empty() {
+        if !simple(name) || Some(address(ip)?) != host.address || !tail.is_empty() {
             return None;
         }
         host.service = Some(name);
@@ -96,10 +97,17 @@ fn server<'a>(args: &[&'a str]) -> Option<Host<'a>> {
     Some(host)
 }
 
+#[derive(Clone, Copy, Eq, Ord, PartialEq, PartialOrd)]
+enum Order {
+    Rank(u16),
+    Legacy,
+    Negative,
+}
+
 struct Member<'a> {
     server: &'a str,
     service: &'a str,
-    order: u16,
+    order: Order,
 }
 fn pool<'a>(args: &[&'a str]) -> Option<Vec<Member<'a>>> {
     let ["load-balancing-mode", "global-availability" | "round-robin", "alternate-mode", "none", "fallback-mode", "none", "ttl", ttl, "members", "{", members @ .., "}"] =
@@ -110,15 +118,21 @@ fn pool<'a>(args: &[&'a str]) -> Option<Vec<Member<'a>>> {
     port(ttl)?;
     let mut entries = vec![];
     let mut rest = members;
-    while let [key, "{", "member-order", order, "}", tail @ ..] = rest {
+    while let [key, "{", field, value, "}", tail @ ..] = rest {
         let (server, service) = key.split_once(':')?;
-        if !common(server) || !simple(service) || !matches!(*order, "0" | "1") {
+        if !common(server) || !simple(service) {
             return None;
         }
         entries.push(Member {
             server,
             service,
-            order: order.parse().ok()?,
+            order: match (*field, *value) {
+                ("member-order", "-1") => Order::Negative,
+                ("member-order", "0") => Order::Rank(0),
+                ("member-order", n) if n.len() == 1 => Order::Rank(port(n)?),
+                ("order", "1") => Order::Legacy,
+                _ => return None,
+            },
         });
         rest = tail;
     }
@@ -159,6 +173,7 @@ pub fn classify(tx: &Value, base: &str, change: &str, codes: &[&str]) -> Option<
                     | "DNS_SITE_COVERAGE"
                     | "DNS_SITE_ORDER"
                     | "DNS_SITE_DATACENTER"
+                    | "DNS_SITE_DEVICE"
                     | "DNS_SITE_MONITOR"
                     | "DNS_SITE_SERVER"
                     | "DNS_SITE_SERVICES"
@@ -181,6 +196,7 @@ pub fn classify(tx: &Value, base: &str, change: &str, codes: &[&str]) -> Option<
     let mut hosts = BTreeMap::new();
     let mut monitor = None;
     let mut members = None;
+    let mut round_robin = false;
     let mut wide = None;
     let mut local = String::new();
     let mut vip = None;
@@ -203,6 +219,7 @@ pub fn classify(tx: &Value, base: &str, change: &str, codes: &[&str]) -> Option<
             ["gtm", "pool", "a", name, "{", args @ .., "}"]
                 if common(name) && members.is_none() && names.insert(*name) =>
             {
+                round_robin = args.get(1) == Some(&"round-robin");
                 members = Some((*name, pool(args)?))
             }
             ["gtm", "wideip", "a", name, "{", "pools", "{", reference, "{", "order", "0", "}", "}", "}"]
@@ -253,6 +270,69 @@ pub fn classify(tx: &Value, base: &str, change: &str, codes: &[&str]) -> Option<
                 local.push('\n');
             }
             _ => return None,
+        }
+    }
+    let mut probers = hosts.values().filter(|h| h.bigip);
+    let prober = probers.next();
+    if probers.next().is_some() {
+        return None;
+    }
+    let probing = prober.is_some() && !listeners.is_empty();
+    let empty = prober.is_some_and(|p| p.address.is_none());
+    let unusual = members.as_ref().and_then(|(_, entries)| {
+        entries
+            .iter()
+            .map(|m| m.order)
+            .find(|o| !matches!(o, Order::Rank(0 | 1)))
+    });
+    if codes.contains(&"DNS_SITE_DEVICE") != empty {
+        return None;
+    }
+    if empty || unusual.is_some() {
+        // Only a single variation of a linked two-site publication. Never
+        // infer a missing address, member order or listener from the others.
+        let (_, entries) = members.as_ref()?;
+        let endpoint = listeners.get("tcp")?;
+        let primary = hosts.get(entries.first()?.server)?;
+        let secondary = hosts.get(entries.get(1)?.server)?;
+        let local_shape = local
+            .lines()
+            .map(|line| line.split_once(" /Common/").map(|p| p.0))
+            .collect::<Option<Vec<_>>>()?;
+        if !matches!(
+            local_shape.as_slice(),
+            [] | ["ltm node", "ltm pool", "ltm virtual"]
+                | [
+                    "ltm node",
+                    "ltm pool",
+                    "asm policy",
+                    "ltm policy",
+                    "ltm virtual"
+                ]
+        ) {
+            return None;
+        }
+        if !probing
+            || published_waf
+            || round_robin
+            || dcs.len() != 2
+            || hosts.len() != 3
+            || monitor.is_none()
+            || primary.dc == secondary.dc
+            || prober?.dc != primary.dc
+            || hosts.values().any(|h| h.address == Some(endpoint.0))
+            || entries.len() != 2
+            || entries[0].order != Order::Rank(0)
+            || entries[1].order != unusual.unwrap_or(Order::Rank(1))
+            || empty && unusual.is_some()
+            || entries[0].server == entries[1].server
+            || listeners.get("udp") != Some(endpoint)
+            || endpoint.1 != 53
+            || endpoint.2 != "/Common/dns"
+            || query_profile.is_some()
+            || hosts.values().any(|h| !h.bigip && h.monitor != monitor)
+        {
+            return None;
         }
     }
     if let Some((name, parent)) = query_profile {
@@ -372,6 +452,14 @@ pub fn classify(tx: &Value, base: &str, change: &str, codes: &[&str]) -> Option<
         keys.insert((m.server, m.service));
         orders.insert(m.order);
     }
+    if empty {
+        return risk("DNS_PROBER_ADDRESS", "Specify a valid address for the BIG-IP prober and verify that it can reach the monitored sites.");
+    }
+    match unusual {
+      Some(Order::Negative)=>return risk("DNS_SITE_ORDER_RANGE","Choose a nonnegative member-order value. Use distinct values to express site preference."),
+      Some(Order::Legacy)=>return risk("DNS_SITE_ORDER_FIELD","Use member-order on each A pool member. The order field in a Wide IP pool binding is a different setting."),
+      _=>()
+    }
     // MCPD accepted repeated members and tied orders. Preserve a warning
     // about effective membership without predicting a transaction failure.
     let action = if keys.len() != entries.len() {
@@ -388,28 +476,47 @@ pub fn classify(tx: &Value, base: &str, change: &str, codes: &[&str]) -> Option<
     } else if let Some((ip, _)) = vip.filter(|&(ip, port)| {
         !entries.iter().any(|m| {
             let host = &hosts[m.server];
-            host.address == ip && host.port == Some(port)
+            host.address == Some(ip) && host.port == Some(port)
         })
     }) {
-        if entries.iter().any(|m| hosts[m.server].address == ip) {
+        if entries.iter().any(|m| hosts[m.server].address == Some(ip)) {
             "No listed service matches the local listener port. DNS A records carry an address only. Check the monitor target and intended application port."
         } else {
             "No listed service address matches this local listener. Check whether the published services are intentionally remote."
         }
+    } else if unusual.is_some() {
+        "Member order has a gap. Check the effective site preference and confirm the intended behavior when the preferred site goes down."
+    } else if probing && round_robin {
+        "Round robin can use either site. Member order alone does not make one site a standby."
+    } else if probing
+        && vip.is_some()
+        && !entries
+            .iter()
+            .any(|m| m.order == Order::Rank(0) && hosts[m.server].address == vip.map(|v| v.0))
+    {
+        "The preferred site is remote. Check its own listener, TLS configuration and any WAF protection."
     } else if published_waf && entries.len() == 1 {
         "Only one service is in the published pool. Check the intended fallback if that service becomes unavailable."
     } else if published_waf
         && !entries.iter().any(|m| {
             let h = &hosts[m.server];
-            m.order == 0 && Some(h.address) == vip.map(|(ip, _)| ip)
+            m.order == Order::Rank(0) && h.address == vip.map(|(ip, _)| ip)
         })
     {
         "The preferred site is remote. Verify its own TLS settings, routing and WAF policy independently."
     } else if hosts.values().any(|h| !h.bigip && h.monitor.is_none()) {
         "Check how each site is monitored. Verify GTM provisioning, health, actual answers and failover before relying on this publication."
+    } else if probing {
+        "Check GTM provisioning, monitor results and the application on both published addresses."
     } else {
         "Check GTM provisioning and site health. Test actual answers, failover and the application on every published address."
     };
+    if probing {
+        let action=format!("{action} A declared prober does not prove site reachability. Verify DNS answers on both transports and test failover.");
+        return Some(
+            json!({"prediction":"ACCEPTANCE_POSSIBLE","code":"DNS_SITE_SERVICE","action":action}),
+        );
+    }
     if let Some(web) = web_advice {
         let action = format!("{} {action}", web["action"].as_str()?);
         return Some(
