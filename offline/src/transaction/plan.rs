@@ -188,6 +188,9 @@ fn field(buf: &mut String, k: &str, f: &Field, creating: bool, kind: &str) -> Re
         | "rate-limit-src-mask"
         | "rate-limit-dst-mask"
         | "slow-ramp-time"
+        | "queue-on-connection-limit"
+        | "queue-depth-limit"
+        | "queue-time-limit"
         | "min-active-members"
         | "reselect-tries"
         | "service-down-action"
@@ -372,6 +375,7 @@ fn removable_monitor<'a>(
 fn render(base: &Db, state: &Db, keys: &[String], release: Option<[u32;4]>) -> ResultText<String> {
     let mut commands = vec![];
     let mut length = 0;
+    let queued = release == Some([17,5,1,6]) && state.values().any(checks::queue_enabled);
     for key in keys {
         let old = base.get(key);
         let new = state.get(key);
@@ -457,7 +461,10 @@ fn render(base: &Db, state: &Db, keys: &[String], release: Option<[u32;4]>) -> R
                 {
                     return Err(DEFAULT);
                 }
-                (4 + rank, "modify")
+                // Restore positive node limits before the pools. Clear a
+                // temporary limit only after restoring or removing queues.
+                let order = if queued && checks::removing_node_limit(b, a) { 10 } else { 4 + rank };
+                (order, "modify")
             }
             // Match the ACL recovery sequence. Remove new virtuals, pools
             // and nodes before their firewall policy, rules and addresses.
@@ -469,6 +476,16 @@ fn render(base: &Db, state: &Db, keys: &[String], release: Option<[u32;4]>) -> R
         if let Some(a) = old {
             for (&k, f) in &a.fields {
                 if new.and_then(|b| b.fields.get(k)) != Some(f) {
+                    if matches!(k, "queue-on-connection-limit" | "queue-depth-limit" | "queue-time-limit")
+                        && release != Some([17, 5, 1, 6])
+                    {
+                        return Err(UNSUPPORTED);
+                    }
+                    if (checks::pool_control(k) || k == "service-down-immediate-action")
+                        && !f.val().is_some_and(|v| checks::control_value(&obj.kind,k,v))
+                    {
+                        return Err(UNSUPPORTED);
+                    }
                     if k == "members" && obj.kind == "ltm pool" && release == Some([17, 5, 1, 6]) {
                         if let Some(patch) = new.and_then(|b| b.fields.get(k))
                             .and_then(|after| member_inverse(f, after))

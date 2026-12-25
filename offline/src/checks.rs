@@ -255,6 +255,103 @@ fn invalid_unsigned_limit(s: &str) -> bool {
     !digits.is_empty() && digits.bytes().all(|b| b.is_ascii_digit())
         && (digits.parse::<u32>().is_err() || (s.starts_with('-') && digits.bytes().any(|b| b != b'0')))
 }
+
+// Only these typed scalars can enter a pool edit preview or a generated
+// inverse. Never propagate arbitrary values from an untrusted baseline.
+pub(crate) fn pool_control(field: &str) -> bool {
+    matches!(
+        field,
+        "queue-on-connection-limit"
+            | "queue-depth-limit"
+            | "queue-time-limit"
+            | "slow-ramp-time"
+            | "reselect-tries"
+            | "service-down-action"
+    )
+}
+pub(crate) fn control_value(kind: &str, field: &str, value: &str) -> bool {
+    if field == "service-down-immediate-action" {
+        return kind == "ltm virtual" && matches!(value, "none" | "drop" | "reset");
+    }
+    kind == "ltm pool"
+        && match field {
+            "queue-on-connection-limit" => matches!(value, "enabled" | "disabled"),
+            "service-down-action" => matches!(value, "none" | "drop" | "reset" | "reselect"),
+            "queue-depth-limit" | "queue-time-limit" | "slow-ramp-time" | "reselect-tries" => {
+                value.bytes().all(|b| b.is_ascii_digit())
+                    && value
+                        .parse::<u32>()
+                        .is_ok_and(|n| field != "reselect-tries" || n <= u16::MAX as u32)
+            }
+            _ => false,
+        }
+}
+
+// A listener cap cannot satisfy this pool prerequisite. Every member and
+// its own node are separate possible sources of a positive limit.
+pub(crate) fn queue_has_limit(pool: &Obj, state: &Db) -> bool {
+    queue_has_limit_except(pool, state, "")
+}
+pub(crate) fn queue_has_limit_except(pool: &Obj, state: &Db, except: &str) -> bool {
+    let positive = |value: &Field| {
+        value.val().is_some_and(|s| {
+            s.bytes().all(|b| b.is_ascii_digit()) && s.parse::<u32>().is_ok_and(|n| n > 0)
+        })
+    };
+    let members = pool
+        .fields
+        .get("members")
+        .and_then(Field::list)
+        .unwrap_or_default();
+    pairs(members).any(|(endpoint_token, body)| {
+        let (options, repeated) = fields(body.unwrap_or_default(), pool.source);
+        if !repeated && options.get("connection-limit").is_some_and(positive) {
+            return true;
+        }
+        let Ok((name, _)) = endpoint(endpoint_token.word) else {
+            return false;
+        };
+        name != except && state.get(&format!("ltm node {name}")).is_some_and(|node| {
+            !node.repeated && node.fields.get("connection-limit").is_some_and(positive)
+        })
+    })
+}
+pub(crate) fn queue_enabled(pool: &Obj) -> bool {
+    pool.kind == "ltm pool" && val(pool, "queue-on-connection-limit")==Some("enabled")
+}
+pub(crate) fn removing_node_limit(before:&Obj,after:&Obj)->bool {
+    before.kind=="ltm node" && val(before,"connection-limit")
+        .and_then(|s|s.parse::<u32>().ok()).is_some_and(|n|n>0)
+        && val(after,"connection-limit").and_then(|s|s.parse::<u32>().ok())==Some(0)
+}
+pub(crate) const QUEUE_LIMIT_MESSAGE: &str = "Set a positive connection limit on at least one member or its node before enabling queuing. A virtual server limit alone does not qualify (0107006b).";
+
+// The HTTP control was observed with a TCP listener, an explicit pool,
+// and both stock profiles in the default (both sides) context.
+fn simple_http_listener(o: &Obj) -> bool {
+    if val(o, "ip-protocol") != Some("tcp") || !val(o, "pool").is_some_and(absolute) {
+        return false;
+    }
+    let Some(items) = o.fields.get("profiles").and_then(Field::list) else {
+        return false;
+    };
+    let (mut http, mut tcp) = (false, false);
+    for (p, context) in pairs(items) {
+        if !context.is_some_and(|args| {
+            args.is_empty()
+                || matches!(args,[key,value] if key.word=="context" && value.word=="all")
+        }) {
+            return false;
+        }
+        match p.word {
+            "/Common/http" if !http => http = true,
+            "/Common/tcp" if !tcp => tcp = true,
+            _ => return false,
+        }
+    }
+    http && tcp
+}
+
 fn unmodeled_member(f: &Fields, monitor_supported: bool) -> bool {
     f.iter().any(|(k, v)| match (*k, v.val()) {
         ("monitor", _) if monitor_supported => false,
@@ -927,12 +1024,24 @@ pub(crate) fn check_with_attachments(
                     if release == Some([17, 5, 1, 6]) && !choices.contains(&v) {
                         let message = format!("For {key}, select one of {}.", choices.join(", "));
                         issue!(f, "VIRTUAL_OPTION_SYNTAX", &message, true)
-                    } else if !choices.contains(&v) || (key != "translate-port" && (release != Some([17, 5, 1, 6]) || !https)) {
+                    } else if !choices.contains(&v) || (key != "translate-port" && (release != Some([17, 5, 1, 6])
+                        || !(https || key == "service-down-immediate-action" && simple_http_listener(o)))) {
                         issue!(f, "HTTPS_OPTION_REVIEW", "Check virtual server options against TMOS 17.5.1.6 with TCP, HTTP and both SSL profiles.", false)
                     }
                 }
                 "translate-address"
                     if virtual_ && matches!(v, "enabled" | "disabled") => {}
+                "queue-on-connection-limit" | "queue-depth-limit" | "queue-time-limit" if pool => {
+                    if release != Some([17, 5, 1, 6]) {
+                        issue!(f,"POOL_QUEUE_SCOPE","Queue controls require a verified target version and an explicit baseline for rollback.",false)
+                    } else if !control_value(&o.kind,key,v) {
+                        if key == "queue-on-connection-limit" {
+                            issue!(f,"POOL_QUEUE_TOGGLE","Set queue-on-connection-limit to enabled or disabled.",true)
+                        } else {
+                            issue!(f,"POOL_QUEUE_LIMIT",&format!("Use unsigned decimal digits from 0 through 4294967295 for {key}."),invalid_unsigned_limit(v))
+                        }
+                    }
+                }
                 "min-active-members" | "slow-ramp-time" | "reselect-tries" if pool => {
                     if !v.parse::<u32>().is_ok() {
                         issue!(f, "POOL_NUMBER", "Expected a nonnegative integer.", true)
@@ -943,6 +1052,8 @@ pub(crate) fn check_with_attachments(
                             "Use 0 through 65535 for reselect-tries. Larger values were rejected on TMOS 17.5.1.6. Verify other releases separately.",
                             release == Some([17, 5, 1, 6])
                         )
+                    } else if key != "min-active-members" && !v.bytes().all(|b| b.is_ascii_digit()) {
+                        issue!(f,"POOL_NUMBER","Use unsigned decimal digits for this pool value.",false)
                     } else if key == "min-active-members" {
                         let configured = pairs(o.fields.get("members").and_then(Field::list)
                             .unwrap_or_default()).count();

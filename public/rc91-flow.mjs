@@ -125,6 +125,47 @@ function consistentOutage(trace,outage){
   active.filter(m=>m.priority_group!==last).length<min&&
   remaining.every(m=>groups.includes(m.priority_group)||(outage.threshold_met&&m.priority_group<last));
 }
+// Limits describe configured values. Preserve omission and zero separately.
+// Queue occupancy, retry counts and recovery require observations from TMM.
+function connectionLimits(policy,expand){
+ const details=el('details');
+ details.className='flowLimits';details.open=expand;
+ details.append(el('summary','Connection limits and recovery'));
+ if(policy.native_verified!==false||policy.traffic_verified!==false||
+    typeof policy.reason!=='string'||!Array.isArray(policy.member_limits)||
+    policy.member_limits.length>128)throw Error();
+ const value=n=>{
+  if(n===null)return 'not set';
+  if(!Number.isSafeInteger(n)||n<0||n>4294967295)throw Error();
+  return String(n);
+ };
+ if(policy.status==='CONFIGURED'){
+  const toggle=policy.queue_on_connection_limit;
+  if(toggle!==null){
+   if(typeof toggle!=='boolean')throw Error();
+   details.append(el('p','Queue on limit · '+(toggle?'enabled':'disabled')));
+  }
+  for(const [key,title] of [['virtual_connection_limit','Virtual server limit'],['queue_depth_limit','Queue depth'],['queue_time_limit','Queue time'],
+    ['slow_ramp_time','Slow ramp'],['reselect_tries','Reselection attempts']]){
+   if(key==='reselect_tries'&&policy[key]>65535)throw Error();
+   if(policy[key]!==null)details.append(el('p',title+' · '+value(policy[key])));
+  }
+  for(const [key,title] of [['service_down_action','Pool action'],['service_down_immediate_action','Virtual server action']]){
+   const action=policy[key];
+   if(action===null)continue;
+   if(!['drop','none','reset','reselect'].includes(action)||
+      key==='service_down_immediate_action'&&action==='reselect')throw Error();
+   details.append(el('p',title+' · '+action));
+  }
+  for(const m of policy.member_limits){
+   if(typeof m.member!=='string'||!m.member||m.member.length>512)throw Error();
+   details.append(el('p',m.member+' · Member limit '+value(m.connection_limit)+' · Node limit '+value(m.node_connection_limit)));
+  }
+ }else if(policy.status==='UNRESOLVED')details.append(el('p','Connection settings unresolved'));
+ else throw Error();
+ details.append(el('p',policy.reason),el('p','No live counters or connection outcomes were measured.'));
+ return details;
+}
 function healthSelection(trace,expand){
  const {status,mode,monitors,required,tolerated_failures:loss,failover,reason}=trace.health;
  const detail=el('details');
@@ -470,8 +511,9 @@ function path(id,title,trace,comparePersistence=false,expandSnat=false,expandHea
  if(pool)box.append(el('p',(outcome==='UNRESOLVED_POOL'?'Missing pool':'Pool')+' · '+pool));
  if(Number.isSafeInteger(trace.member_count))poolMembers(box,trace);
  if(trace.health)box.append(healthSelection(trace,expandHealth));
+ if(trace.limits)box.append(connectionLimits(trace.limits,expandHealth));
  for(const warning of trace.warnings){
-  if(trace.health?.reason===warning)continue;
+  if(trace.health?.reason===warning||trace.limits?.reason===warning)continue;
   if(trace.dns?.reason===warning)continue;
   if(trace.priority?.status==='UNKNOWN'&&trace.priority.reason===warning)continue;
   if(trace.waf?.status==='UNRESOLVED'&&trace.waf.reason===warning)continue;
@@ -701,6 +743,11 @@ export async function mountFlow(panel,{draft,original,current,inspectFlow,record
      output.append(detail);
     }
     const restored=f.rollback.trace;
+    if(restored?.limits&&f.changed_fields.includes('limits')){
+     const detail=el('details');
+     detail.append(el('summary','Connection settings after modeled rollback'),connectionLimits(restored.limits,true));
+     output.append(detail);
+    }
     if(restored?.health&&f.changed_fields.includes('health')){
      const detail=el('details');
      detail.append(el('summary','Pool checks after modeled rollback'),healthSelection(restored,true));

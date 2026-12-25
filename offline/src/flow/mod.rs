@@ -5,6 +5,7 @@ mod affinity;
 mod dns_listener;
 mod firewall;
 mod health;
+mod limits;
 mod listener;
 mod policy;
 pub(crate) use policy::literal_condition;
@@ -378,12 +379,13 @@ fn translation(db: &Db, v: &Obj, q: &Request, r: &mut Value, standalone: bool) {
     r["translate_address"] = json!(val(v, "translate-address") != Some("disabled"));
     r["translate_port"] = json!(val(v, "translate-port") != Some("disabled"));
 }
-fn backends(db: &Db, p: &Obj, q: &Request, r: &mut Value) {
+fn backends(db: &Db, p: &Obj, v: &Obj, q: &Request, r: &mut Value) {
     let mut choices = vec![];
     let mut count = 0;
     let mut possible = 0;
     let mut issue = priority::pool_issue(p);
     let mut monitor_override = false;
+    let mut caps = limits::Members::default();
     let mut endpoints = Set::new();
     let mut addresses = Set::new();
     for (member, b) in checks::pairs(list(p, "members")) {
@@ -404,6 +406,7 @@ fn backends(db: &Db, p: &Obj, q: &Request, r: &mut Value) {
         };
         let (opts, dup) = fields(b.unwrap_or_default(), p.source);
         let parent = db.get(&format!("ltm node {node}"));
+        caps.record(member.word, &opts, parent);
         monitor_override |= opts.contains_key("monitor")
             || parent.is_some_and(|o| o.fields.contains_key("monitor"));
         let get = |k: &str| opts.get(k).and_then(Field::val);
@@ -470,6 +473,7 @@ fn backends(db: &Db, p: &Obj, q: &Request, r: &mut Value) {
     r["priority"] = activation;
     r["member_count"] = json!(count);
     r["members"] = json!(choices);
+    caps.attach(p, v, r);
     health::attach(db, p, r, monitor_override, q.down.is_none());
     r["load_balancing"] = json!(val(p, "load-balancing-mode").unwrap_or("round-robin"));
     if count == 0 {
@@ -576,7 +580,7 @@ fn trace_with<'a, 'b: 'a>(
             r["pool"] = json!(name);
             if let Some(p) = db.get(&format!("ltm pool {name}")) {
                 r["outcome"] = json!("POOL");
-                backends(db, p, q, &mut r);
+                backends(db, p, v, q, &mut r);
             } else {
                 r["outcome"] = json!("UNRESOLVED_POOL");
                 warn(
@@ -618,6 +622,7 @@ const STEPS: &[&str] = &[
     "pool",
     "load_balancing",
     "priority",
+    "limits",
     "resilience",
     "members",
     "member_count",
@@ -703,6 +708,11 @@ pub(super) fn attach(
     if let Some(port) = q.source_port {
         result["request"]["source_port"] = json!(port);
     }
+    // Comparing configured limits is possible without live connection counters.
+    // Leave actual admission and the fate of existing connections under review.
+    if before.get("limits").is_some() || risk.get("limits").is_some() {
+        result["review"] = json!(true);
+    }
     if let Some(down) = &q.down {
         result["request"]["down"] = json!(down);
         // A hypothetical outage may warrant review, but must not change
@@ -713,6 +723,7 @@ pub(super) fn attach(
     }
     if let Some(back) = restored {
         let matches = diff(&result["before"], &back).is_empty()
+            && back["limits"]["status"] != "UNRESOLVED"
             && result["before"]["warnings"] == back["warnings"]
             && result["before"]["top_candidates"] == back["top_candidates"];
         result["rollback"] = json!({"matches_modeled_path":matches,"trace":back});
