@@ -31,8 +31,19 @@ test('DNS replays cover only paired literal acceptances with DNS_SCOPE on the or
    assert.equal(new Set([offline.baselineSha256,synthetic.nominalSha256,synthetic.populatedSha256]).size,3);
    const query={version:report.target,build:report.build,modules,proposalSha256:hash};
    const original=matrixLookup({...query,baselineSha256:offline.baselineSha256});
-   assert.equal(original.strict,'REVIEW');
-   assert.ok(original.warnings.includes('DNS_SCOPE')&&!original.rollback);
+   if(part==='transport'&&[73,74].includes(index)){
+    assert.equal(original.strict,'PASS');
+    assert.equal(original.rollback,true);
+    assert.equal(offline.isolatedListener.outcome,'MODELED_INVERSE');
+    assert.equal(offline.isolatedListener.negativeControls,1);
+    assert.deepEqual(offline.isolatedListener.order,['ltm virtual /Common/flow91_listener']);
+    assert.equal(synthetic.strict,'REVIEW');
+    assert.equal(synthetic.outcome,'STRUCTURAL_ONLY');
+   }else{
+    assert.equal(original.strict,'REVIEW');
+    assert.ok(original.warnings.includes('DNS_SCOPE')&&!original.rollback);
+    assert.equal(offline.isolatedListener,undefined);
+   }
    for(const baselineSha256 of [synthetic.nominalSha256,synthetic.populatedSha256]){
     assert.equal(matrixLookup({...query,baselineSha256}),null);
    }

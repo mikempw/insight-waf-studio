@@ -142,7 +142,8 @@ test('all 18 held examples point to separately tested alternatives and matching 
   for(const modules of profiles){
    const source=matrixLookup(query(original,modules));
    assert.equal(source.native,'ACCEPTED');
-   const replayed=['variants','followup'].includes(part)&&
+   const replayed=part==='transport'&&[73,74,91].includes(index)||
+    ['variants','followup'].includes(part)&&
     ([552,553,609,895].includes(index)||modules==='asm,ltm'&&[319,320].includes(index));
    assert.equal(source.strict,replayed?'PASS':'REVIEW');
    assert.equal(source.rollback,replayed);

@@ -105,10 +105,11 @@ test('verify every recorded result, changed diagnostics, warning and baseline bi
  }
  assert.equal(checked,4202);
  assert.equal(unique.size,2101);
- assert.equal(tightened,1032);
- assert.equal(verified,153);
+ assert.equal(tightened,1030);
+ // The UDP and Client SSL record already predicted PASS before strict review.
+ assert.equal(verified,157);
  assert.equal(archivedUpdates,451);
- assert.equal(udpTlsReview,2);
+ assert.equal(udpTlsReview,0);
 });
 
 test('publication refuses any unreviewed strict change or release of rollback',()=>{
@@ -126,7 +127,10 @@ test('publication refuses any unreviewed strict change or release of rollback',(
  assert.throws(()=>checkStrict('variants',48,'REVIEW',accept,profileFailure));
  checkStrict('constraints',7,'PASS',observed,reject);
  checkStrict('transport',1,'REVIEW',observed,reject);
- checkStrict('transport',91,'PASS',accept,review);
+ assert.throws(()=>checkStrict('transport',91,'PASS',accept,review));
+ // A matching historical status alone must never validate the listener.
+ const unbound={...review,status:'PASS',rollback_gate:{verified:true}};
+ assert.throws(()=>checkStrict('transport',91,'PASS',accept,unbound));
  const limit={...reject,findings:[{level:'FAIL',code:'MEMBER_CONNECTION_LIMIT'},reject.findings[1]]};
  checkStrict(3,4,'REVIEW',[1,'INPUT_REJECTED'],limit);
  for(const args of [

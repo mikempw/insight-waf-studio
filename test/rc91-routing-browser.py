@@ -133,6 +133,28 @@ def exercise(browser, origin, width):
         expect(at('#vBack')).to_have_text('Verified')
         expect(at('#vRisk')).to_have_text('BLOCK')
         config.click()
+        for selected, code in (
+            ('fields-bad-path', 'POLICY_URI_HOST'),
+            ('rule-duplicate-actions', 'POLICY_MULTIPLE_FORWARD'),
+            ('rule-duplicate-action-id', 'POLICY_ACTION_INDEX'),
+            ('rule-duplicate-condition-id', 'POLICY_CONDITION_INDEX')
+        ):
+            at('#vRoutingGroup').select_option(selected.split('-')[0])
+            pair.select_option(selected)
+            replace_draft(page, generate, True)
+            open_trace()
+            expect(at('#vItems')).to_contain_text('Accepted by the lab VE')
+            expect(at('#vTx')).to_have_text('PASS')
+            expect(at('#vBack')).to_have_text('Verified')
+            expect(at('#vState')).to_have_text('Change blocked')
+            expect(at('#vRisk')).to_have_text('BLOCK')
+            expect(at('#vItems')).to_contain_text(code)
+            expect(at('#vSaveUndo')).to_be_disabled()
+            trace()
+            expect(after).to_contain_text('Policy routing unresolved')
+            expect(after).not_to_contain_text('Pool · /Common/')
+            config.click()
+        at('#vRoutingGroup').select_option('path')
         pair.select_option('path-no-http')
         replace_draft(page, generate, True)
         expect(at('#vReview')).to_be_visible()

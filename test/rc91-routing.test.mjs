@@ -98,10 +98,10 @@ test('routing replay preserves original misses and checks six inverse omissions 
   counts:{ACCEPTED:144,MCPD_REJECTED:76,SYNTAX_REJECTED:22,INPUT_REJECTED:4},
   priorUnknown:210,priorDisagreements:6,priorFalsePass:0
  });
- assert.deepEqual([r.accepted,r.rejected,r.verified,r.negativeControls],[144,102,136,816]);
+ assert.deepEqual([r.accepted,r.rejected,r.verified,r.negativeControls],[144,102,144,864]);
  assert.equal(Object.keys(r.corrections).length,51);
  assert.ok(Object.values(r.corrections).every(n=>n===2));
- assert.deepEqual([r.rehearsals.total,r.rehearsals.structural],[8,8]);
+ assert.deepEqual([r.rehearsals.total,r.rehearsals.structural],[0,0]);
  for(const flag of ['freshDeviceCheck','committedRecovery','trafficVerified','deploymentEnabled'])assert.equal(r[flag],false);
 });
 
@@ -161,7 +161,10 @@ test('synthetic renamed objects retain the expected forecast without inheriting 
   for(const {index,text,module} of cases){
    const change=rename(text);
    const risk=[3,23,43].includes(index)?'POLICY_DRAFT':[86,95,96].includes(index)?'POLICY_SHADOW':
-    [88,89,90].includes(index)?'POLICY_ORDINAL':index===118?'POLICY_SELECT':null;
+    [88,89,90].includes(index)?'POLICY_ORDINAL':({
+     110:'POLICY_URI_HOST',114:'POLICY_MULTIPLE_FORWARD',115:'POLICY_ACTION_INDEX',
+     116:'POLICY_CONDITION_INDEX',118:'POLICY_SELECT'
+    })[index]??null;
    const model=await synthetic(profile,change,risk);
    const accepted=reports[p][index][1]==='ACCEPTED';
    const expected=accepted?(model.strict==='PASS'?'MODELED_PASS':'ACCEPTANCE_POSSIBLE'):'REJECTION_RISK';
@@ -176,7 +179,7 @@ test('synthetic renamed objects retain the expected forecast without inheriting 
    const key=model.strict+'_'+expected;
    counts[key]=(counts[key]??0)+1;
   }
-  assert.deepEqual(counts,{PASS_MODELED_PASS:68,REVIEW_ACCEPTANCE_POSSIBLE:4,FAIL_REJECTION_RISK:51});
+  assert.deepEqual(counts,{PASS_MODELED_PASS:72,FAIL_REJECTION_RISK:51});
  }
 });
 
@@ -222,6 +225,10 @@ test('synthetic policy combinations outside the advisory grammar stay unknown',a
   ['path-best','/Common/http { }','/Common/http { context all }'],
   ['path-draft','/shop','/store /outlet'],['path-standard','starts-with','unrecognized'],
   ['path-standard','forward select','forward request reset'],
+  ['fields-bad-path','host equals','host starts-with'],
+  ['rule-duplicate-actions','1 { forward select','2 { forward select'],
+  ['rule-duplicate-action-id','forward select pool /Common/example_main','forward select pool /Common/example_shop'],
+  ['rule-duplicate-condition-id','http-host host equals','http-host host contains'],
   ['path-standard','/Common/first-match','/Tenant/custom']
  ]){
   const original=rename(builder.routingDraft(id,profile).text);

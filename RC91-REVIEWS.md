@@ -1,17 +1,33 @@
 # RC.91 offline review progress
 
-The six `-attachments` prerelease files use the same 8,880 distinct configuration inputs as [the HTTP profile build](RC91-HTTP-PROFILES.md). The comparison covers 96 groups and 17,882 observations, including duplicates and both module profiles. Each SHA-256 input counts once in this table. An input remains under review if either profile still returns REVIEW.
+The six `-bindings` prerelease files use the same 8,880 distinct configuration inputs as [the HTTP profile build](RC91-HTTP-PROFILES.md). The comparison covers 96 groups and 17,882 observations, including duplicates and both module profiles. Each SHA-256 input counts once in this table. An input remains under review if either profile still returns REVIEW.
 
 | Recorded appliance outcome | At freeze | Still under review | Changed to FAIL | Passed on both profiles after review |
 | --- | ---: | ---: | ---: | ---: |
-| Accepted | 2,490 | 2,016 | 0 | 474 |
+| Accepted | 2,490 | 2,007 | 0 | 483 |
 | Rejected | 2,474 | 0 | 2,474 | 0 |
 | Warning | 26 | 26 | 0 | 0 |
-| Total | 4,990 | 2,042 | 2,474 | 474 |
+| Total | 4,990 | 2,033 | 2,474 | 483 |
 
-## HTTP, iRules, health monitors and policy attachments
+## Routing, listener and persistence checks
 
-The latest RC.91 build verifies 124 more modeled rollback scripts across 98 existing inputs. Studio blocks all 124 in its separate traffic assessment. Both original VEs accepted each forward declaration during validation. The tests replay those records offline. They do not measure TMM traffic or issue any device commands.
+Nine more declarations now restore the exact modeled baseline on both original profiles. The 18 scripts contain 78 deletion steps in total. Every single omission and wrong-target check failed as required. All 18 retain a separate traffic block. Both VEs previously accepted these inputs in validation-only checks.
+
+| Inputs | Verified removal | Why the change stays blocked |
+| --- | --- | --- |
+| Four forwarding policies | Remove the listener, policy, pools and nodes in dependency order. | URI host conditions, duplicate indices and competing actions can change the destination. The flow trace leaves pool selection unresolved. |
+| Two DNS listeners and one UDP listener with Client SSL | Delete the single new virtual server. | A port number cannot prove encrypted DNS or a TLS handshake. Changing to DNS on port 53 or TLS on TCP changes the service. |
+| Two shared persistence paths | Remove the listener before deleting each fully typed profile. | The cookie and source address profiles share a name. Use distinct names and check which binding carries traffic. |
+
+The tests keep unsupported versions and ambiguous inputs on review. They never infer a working TLS endpoint or active persistence profile from successful removal.
+
+### Reproduce the inverse checks
+
+Run `node scripts/rc91-inverse-audit.mjs --csv checks.csv` from the repository root with Node 24. Use a new file name. The command reads the frozen inputs and pinned observations, then tests the complete script, each omission and a changed target where available. It writes only identifiers, hashes, statuses, finding codes and counts. A structural match leaves the rollback gate blocked. This build checked 3,394 structural matches, blocked all 21,204 omissions from those scripts and blocked all 3,394 wrong targets. The report has 17,760 rows with SHA-256 `0c1b0e59989829fe33bb222e55d1904132dab3a5ec4c805387a87eaa10770f97`. The 412 held observations without a script include first-use residue, missing prior settings, templates, warnings and independent probes.
+
+## Earlier HTTP, iRule, health monitor and policy checks
+
+The previous RC.91 build verified 124 more modeled rollback scripts across 98 existing inputs. Studio blocks all 124 in its separate traffic assessment. Both original VEs accepted each forward declaration during validation. The tests replay those records offline. They do not measure TMM traffic or issue any device commands.
 
 | Configuration | Inputs | Additional verified inverses | Remaining service check |
 | --- | ---: | ---: | --- |
@@ -71,9 +87,9 @@ The two original VEs accepted these 126 declarations in validation-only trials o
 
 ## Current totals
 
-Native Rust and WebAssembly agreed on all 17,760 distinct input and profile combinations, including the risk decision and rollback gate. Across 5,654 passing checks, all full scripts restored modeled state. All 29,306 omissions and 5,652 wrong-target controls failed. The independent risk assessment blocked 760 passes, sent 4,627 to review and classified 267 as ready for review. No pass authorizes deployment.
+Native Rust and WebAssembly agreed on all 17,760 distinct input and profile combinations, including the risk decision and rollback gate. Across 5,672 passing checks, all full scripts restored modeled state. All 29,384 omissions and 5,670 wrong-target controls failed. The independent risk assessment blocked 778 passes, sent 4,627 to review and classified 267 as ready for review. No pass authorizes deployment.
 
-Both engines block 4,141 recorded refusals. Of 4,713 accepted inputs, 2,697 now pass on both modeled profiles. The editor explains 1,989 of the 2,016 remaining accepted reviews. The other 27 remain separate prediction checks. All 26 original warnings stay under review.
+Both engines block 4,141 recorded refusals. Of 4,713 accepted inputs, 2,706 now pass on both modeled profiles. The editor explains 1,980 of the 2,007 remaining accepted reviews. The other 27 remain separate prediction checks. All 26 original warnings stay under review.
 
 Of the [73 committed recovery reviews](RC91-RECOVERY-REVIEWS.md), 31 now have verified modeled inverses and unresolved service risks. All 73 still lack proof of committed recovery. Neither device quarantine changed.
 
