@@ -459,6 +459,18 @@ export function verification({$,work,api,secured,host,download}){
       $('vItems').append(button);
     }
   }
+  async function profileCorrection(tx,original,proposal){
+    if(!tx?.findings?.some(f=>f.level==='FAIL'&&['TLS_TRANSPORT_CONTEXT','SSL_CONTEXT'].includes(f.code)))return null;
+    try{
+      const {profileFix,offerProfileFix}=await import('./rc91-profile-fix.mjs');
+      const fix=await profileFix(tx,original,proposal,inspectPrefix);
+      if(!fix)return null;
+      return (draft,token)=>offerProfileFix($('vItems'),fix,{
+        current:()=>!busy&&!reading&&dialog.open&&token===generation&&sameInputs(draft)&&commands.value===proposal,
+        apply:async text=>{commands.value=text;invalidate();await run()}
+      });
+    }catch{return null}
+  }
   function render(r,draft,component=null,diagram=null){
     const {tx,waf,recovery}=r,decision=tx?.change_report?.decision;
     const merge=tx?.mode==='merge';
@@ -765,6 +777,8 @@ export function verification({$,work,api,secured,host,download}){
         const {tx}=await checkPlan(new File([original],'temporary-model.conf'),proposal);
         const forecast=service||recorded?await tmshForecast(tx,original,proposal,inspectPrefix):null;
         const {waf,recovery}=await checkPolicy(draft);
+        const correction=!ltm&&service&&forecast==='REJECTION_RISK'?
+          await profileCorrection(tx,original,proposal):null;
         let compare=null;
         if(ltm?.acl&&ltm.bucket!=='A'&&!ltm.transient&&emptyMergeEditor()){
           try{
@@ -780,6 +794,7 @@ export function verification({$,work,api,secured,host,download}){
           tx.change_report?.decision==='NO_CHANGE'&&tx.rollback_gate?.verified===false;
         const rejected=recorded?.kind==='rejected'||ltm?.bucket==='R';
         if(service)showTransactionForecast(ltm,forecast);
+        correction?.(draft,token);
         if(editSession?.proposal===proposal&&!editSession.baseline)item('Service example',editSession.note);
         if(compare&&emptyMergeEditor())compare($('vItems'),{
           current:()=>!busy&&!reading&&dialog.open&&token===generation&&emptyMergeEditor()&&sameInputs(draft),
@@ -917,6 +932,8 @@ export function verification({$,work,api,secured,host,download}){
       }
       const ltm=transport??(!http&&tx&&(pairedLtm(proposal)||tmshDraft(proposal))?
         {record:synthetic?null:await labCommands(proposal),forecast:await tmshForecast(tx,originalBase,proposal,inspectPrefix)}:null);
+      const correction=!planView&&!synthetic&&!undo&&!ltm?.record&&ltm?.forecast==='REJECTION_RISK'?
+        await profileCorrection(tx,originalBase,proposal):null;
       if(generatedRecovery(tx)&&!await boundRecovery(tx,originalBase,proposal))
         throw Error('Rollback evidence does not match this configuration, change and inverse. Use localhost or HTTPS and rerun verification.');
       const {waf,recovery}=await checkPolicy(draft);
@@ -936,7 +953,7 @@ export function verification({$,work,api,secured,host,download}){
       }else if(synthetic)report.syntheticEdit='Synthetic baseline only. No recorded VE result applies. Offline rollback does not prove live restoration.'+
         (editSession.proposal===proposal?' '+editSession.note:'');
       if(planView&&staged?.batch===commands.value)staged.result=report;
-      render(report,draft,null,editPanel);pane('vReview');
+      render(report,draft,null,editPanel);correction?.(draft,token);pane('vReview');
     }catch(e){if(token===generation){mark('vState','Check inputs','bad');item('Verification stopped',e.message);pane('vReview')}}
     finally{lock(false)}
   }

@@ -1,0 +1,414 @@
+{
+  "worker": "d5d94a4da02ae0f21c6e49e3c880bb07bd973022b609c8dcb1e4bf688cd18fec",
+  "baseline": "bf804123fb98c644800f904fc8fd40f9c136a96704d60bad57832e0aeee8ac2f",
+  "rows": [
+    {
+      "id": "thcs-all",
+      "proposal": "0096d4123867527dcebc0fb93aae7b6880744bec58057771314e7f648d5cda28",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE"
+    },
+    {
+      "id": "thcs-http",
+      "proposal": "fc39ffd94e07e52aa523c625dab07f973df25d9aa0313de001cc748b8601070d",
+      "status": "FAIL",
+      "findings": [
+        "TLS_TRANSPORT_CONTEXT",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "REJECTION_RISK"
+    },
+    {
+      "id": "thsc-all",
+      "proposal": "59de41206773a31d93b3c627a5fab68ad5d5a6ca288cb9fcd47bab74d132c702",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE"
+    },
+    {
+      "id": "thsc-http",
+      "proposal": "ee3c19784a9b1bf020c9b389993687b640e37303799e32d8934b10e6829fe4da",
+      "status": "FAIL",
+      "findings": [
+        "TLS_TRANSPORT_CONTEXT",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "REJECTION_RISK"
+    },
+    {
+      "id": "tchs-all",
+      "proposal": "183307d7d3d5b242608d62f6a28cf265551c592e590cc383c17a455f01049572",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE"
+    },
+    {
+      "id": "tchs-http",
+      "proposal": "b1da9121c07aaebf3ae196af16eb99342e8e6b262ea2574efbfe4052c1a1bdd1",
+      "status": "FAIL",
+      "findings": [
+        "TLS_TRANSPORT_CONTEXT",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "REJECTION_RISK"
+    },
+    {
+      "id": "tcsh-all",
+      "proposal": "ac1dd19d342d818bf855da87fdc95d387c1a754a3ee5342fe69427b18e167f35",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE"
+    },
+    {
+      "id": "tcsh-http",
+      "proposal": "a72401f1a1ce97adc7aee313eb93cbd4743ad92950dabb696bcea3f4df6a1c7e",
+      "status": "FAIL",
+      "findings": [
+        "TLS_TRANSPORT_CONTEXT",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "REJECTION_RISK"
+    },
+    {
+      "id": "tshc-all",
+      "proposal": "6b233b8e6e354f154b8031eae265e562c81259253d7fa820241ff36e3648f113",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE"
+    },
+    {
+      "id": "tshc-http",
+      "proposal": "4801b9dbea03015d6b306619c8d0a86d31e77ebf1ec3ac8527f68eb2a5fca640",
+      "status": "FAIL",
+      "findings": [
+        "TLS_TRANSPORT_CONTEXT",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "REJECTION_RISK"
+    },
+    {
+      "id": "tsch-all",
+      "proposal": "c88174fa2c819850a1b8e2ed1ba4dc35bbe37052b0707eeabfb3abd1118ac457",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE"
+    },
+    {
+      "id": "tsch-http",
+      "proposal": "7070b7f61af18a127c06ff5e0c2fab43de474f7be1c1b90aa54710c16d13e364",
+      "status": "FAIL",
+      "findings": [
+        "TLS_TRANSPORT_CONTEXT",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "REJECTION_RISK"
+    },
+    {
+      "id": "htcs-all",
+      "proposal": "eb295ec7f4d23875ff79db43291ab435b3dc7fd7675ce45b1e47398db4956121",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE"
+    },
+    {
+      "id": "htcs-http",
+      "proposal": "c729502033eccfc83a79059983478570f007380c106c53fdf696f29cd0f346ae",
+      "status": "FAIL",
+      "findings": [
+        "TLS_TRANSPORT_CONTEXT",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "REJECTION_RISK"
+    },
+    {
+      "id": "htsc-all",
+      "proposal": "881811e11d500da468322c3e0849ccec40cded082d2dfb490d43a30d4090ddd7",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE"
+    },
+    {
+      "id": "htsc-http",
+      "proposal": "c7fdf0a95098d2663a2b3abf1697263df92540711ea513f53c683ff4aa9596c8",
+      "status": "FAIL",
+      "findings": [
+        "TLS_TRANSPORT_CONTEXT",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "REJECTION_RISK"
+    },
+    {
+      "id": "hcts-all",
+      "proposal": "ffc167cde22d4abba2da4a29f7a394c8c78aa7d46c2195b427a5a412f5c8dfc5",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE"
+    },
+    {
+      "id": "hcts-http",
+      "proposal": "569841bfe8795570ea175707ffec0265fab49ec8bd5eedcab23d171f3bea4935",
+      "status": "FAIL",
+      "findings": [
+        "TLS_TRANSPORT_CONTEXT",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "REJECTION_RISK"
+    },
+    {
+      "id": "hcst-all",
+      "proposal": "baa9aab889dc8478a73bb0ae43256d7452782cd7624c93f8deab3bb5c200f3ef",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE"
+    },
+    {
+      "id": "hcst-http",
+      "proposal": "7f00038618d5660dbc38a6bf6b898924bacc419e9274bd2718cddbb24a393ad3",
+      "status": "FAIL",
+      "findings": [
+        "TLS_TRANSPORT_CONTEXT",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "REJECTION_RISK"
+    },
+    {
+      "id": "hstc-all",
+      "proposal": "46b5923b4183d932f84f0d2f0e61159f5b72c5703d8e76c5460dd3effd26f320",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE"
+    },
+    {
+      "id": "hstc-http",
+      "proposal": "5d8d7d16075079298373348d044449450a28951235518516770294f6f258fc4b",
+      "status": "FAIL",
+      "findings": [
+        "TLS_TRANSPORT_CONTEXT",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "REJECTION_RISK"
+    },
+    {
+      "id": "hsct-all",
+      "proposal": "ba2e4954158ea331c4414e5db637b8bfdfd6d9608938bc3dc883b8a4c96fd548",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE"
+    },
+    {
+      "id": "hsct-http",
+      "proposal": "ad6d5e05648d6fc9aa86699a7b5002228649887a4048630a327f7e9d46761e14",
+      "status": "FAIL",
+      "findings": [
+        "TLS_TRANSPORT_CONTEXT",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "REJECTION_RISK"
+    },
+    {
+      "id": "cths-all",
+      "proposal": "018ce9e4e4627f1db9de80fec628f9f4ba311ff93d6bf1996c046dbaa6f1a28c",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE"
+    },
+    {
+      "id": "cths-http",
+      "proposal": "2bcc13f08c4901facff7ae18821df25e82913a30f2d2fe8b304d8244f3a47950",
+      "status": "FAIL",
+      "findings": [
+        "TLS_TRANSPORT_CONTEXT",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "REJECTION_RISK"
+    },
+    {
+      "id": "ctsh-all",
+      "proposal": "b42b8ef93de9d76080194db0c99401b40b2ed7af62e2921c2c29d6b1e383df74",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE"
+    },
+    {
+      "id": "ctsh-http",
+      "proposal": "0657614e296a26c0da3bfd76d52359cc6b22e48247879a07bb13f3ab0d2f44d1",
+      "status": "FAIL",
+      "findings": [
+        "TLS_TRANSPORT_CONTEXT",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "REJECTION_RISK"
+    },
+    {
+      "id": "chts-all",
+      "proposal": "0164118943f82f93bfdd931a54cbe7b20114ba063c76cce851ecb560306498fa",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE"
+    },
+    {
+      "id": "chts-http",
+      "proposal": "2710f0c20dea1e3ff5795ffe45cd08943475345aa3526d95d0f495908b11f44c",
+      "status": "FAIL",
+      "findings": [
+        "TLS_TRANSPORT_CONTEXT",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "REJECTION_RISK"
+    },
+    {
+      "id": "chst-all",
+      "proposal": "b760c855ddffce1bec5217898f52886489c857f03e97ae6b5f0a38881141d3f8",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE"
+    },
+    {
+      "id": "chst-http",
+      "proposal": "4ea59e91c05da796fa543a721d918077e9f8515e1aa814468f65d82d70f9beab",
+      "status": "FAIL",
+      "findings": [
+        "TLS_TRANSPORT_CONTEXT",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "REJECTION_RISK"
+    },
+    {
+      "id": "csth-all",
+      "proposal": "1ff65c9f1096f3b1970153b8dc7bcc09e9523aa6c348132f8a6fcd414058c575",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE"
+    },
+    {
+      "id": "csth-http",
+      "proposal": "9c96a753fe046b5f59cacf84091dd97f3ef619c50b6b0c2c68c225376d91aebf",
+      "status": "FAIL",
+      "findings": [
+        "TLS_TRANSPORT_CONTEXT",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "REJECTION_RISK"
+    },
+    {
+      "id": "csht-all",
+      "proposal": "cab2c969ea5d3986a384edb8356dd03b7a57db03546e01560193c4e38f573c54",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE"
+    },
+    {
+      "id": "csht-http",
+      "proposal": "d2f72bad9688528b2ac47cf626fd26563ce4cdcd6aaa52666bedf733878fc7aa",
+      "status": "FAIL",
+      "findings": [
+        "TLS_TRANSPORT_CONTEXT",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "REJECTION_RISK"
+    },
+    {
+      "id": "sthc-all",
+      "proposal": "0e835ec3789fe62e98a5092c4b83ff587ec52033606cefceab76e31bd7fad523",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE"
+    },
+    {
+      "id": "sthc-http",
+      "proposal": "6c3f4ad9b41b53dc28713d9beaf45601514cda420f1289ca7fc0668dc8fe9e12",
+      "status": "FAIL",
+      "findings": [
+        "TLS_TRANSPORT_CONTEXT",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "REJECTION_RISK"
+    },
+    {
+      "id": "stch-all",
+      "proposal": "07671455a23d32498b5057f4f2cd1edff003028561d84600de8223da17358c6a",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE"
+    },
+    {
+      "id": "stch-http",
+      "proposal": "c68fc87b129a3a2b8cf5ad0f140e87ff7761716cd60602b8d9f803512e2f7572",
+      "status": "FAIL",
+      "findings": [
+        "TLS_TRANSPORT_CONTEXT",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "REJECTION_RISK"
+    },
+    {
+      "id": "shtc-all",
+      "proposal": "cb2d4b21b024049c485ff5b89e377fee15c7078291eaf8e8fbf3d90ce5356d94",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE"
+    },
+    {
+      "id": "shtc-http",
+      "proposal": "3d9cf0889df22a63dc1a8ae8bb6959eadcdef1c06a7e9c8c5ff351dedb625e8e",
+      "status": "FAIL",
+      "findings": [
+        "TLS_TRANSPORT_CONTEXT",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "REJECTION_RISK"
+    },
+    {
+      "id": "shct-all",
+      "proposal": "6a67d1b03a1f0abb05b49e383faeef42c479029c5c70959bc25113a695b4b8a3",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE"
+    },
+    {
+      "id": "shct-http",
+      "proposal": "b6ea8d9866db36af4cc34d290652a074f88cb6a2658998a9536e985248b49515",
+      "status": "FAIL",
+      "findings": [
+        "TLS_TRANSPORT_CONTEXT",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "REJECTION_RISK"
+    },
+    {
+      "id": "scth-all",
+      "proposal": "25d5ef7f70cf1f45da87b1427f5b1ca250ff95473aa0054f62def8d3192b9c73",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE"
+    },
+    {
+      "id": "scth-http",
+      "proposal": "e9398153400be5ef8fbe12b340c3e39045225f6e279225ec91bd423794a4b25e",
+      "status": "FAIL",
+      "findings": [
+        "TLS_TRANSPORT_CONTEXT",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "REJECTION_RISK"
+    },
+    {
+      "id": "scht-all",
+      "proposal": "b90097ab6e2bd2bf499ed50ceba781eda6a987f569fdda8801774ee13a13ea89",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE"
+    },
+    {
+      "id": "scht-http",
+      "proposal": "ac27cdb937efd235c1718d7e9e2558cfe3afa8093b111fc2522c792bcb75413d",
+      "status": "FAIL",
+      "findings": [
+        "TLS_TRANSPORT_CONTEXT",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "REJECTION_RISK"
+    }
+  ]
+}

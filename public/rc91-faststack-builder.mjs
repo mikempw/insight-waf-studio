@@ -1,5 +1,6 @@
 // Only the fixed command vectors can match a TMSH receipt. A configuration
 // merge is a different input, even when it describes the same listener.
+import {orderVectors,mountOrderPicker} from './rc91-profile-orders.mjs';
 import {faststackVectors} from './rc91-faststack-vectors.mjs';
 import {fastpathExamples} from './rc91-fastpath-examples.mjs';
 import {labBase,tmshForecast} from './rc91-tmsh.mjs';
@@ -17,10 +18,10 @@ const controls={
  'stock-http':'Built-in client SSL, FastL4 and HTTP','stock-udp':'Built-in client SSL and UDP',
  'stock-reuse':'Built-in client SSL, UDP and OneConnect','stock-overlap':'Built-in client SSL, TCP, FastL4 and cookies'
 };
-const drafts=faststackVectors().map(row=>{
+const drafts=[...faststackVectors(),...orderVectors].map(row=>{
  const {group,key,commands}=row;
- const kind=key.slice(group.length+1);
- const label=labels.get(key)?.replace('Transport only',group==='clear'?'Transport only':'TLS without HTTP')??controls[kind];
+ const kind=row.kind??key.slice(group.length+1);
+ const label=row.label??labels.get(key)?.replace('Transport only',group==='clear'?'Transport only':'TLS without HTTP')??controls[kind];
  const text=commands.join('\n');
  const undo=commands.slice().reverse().map(line=>{
   const match=/^create (ltm (?:profile client-ssl|node|pool|virtual) \/Common\/qa_[a-z_]+) /.exec(line);
@@ -44,8 +45,8 @@ function attachmentSummary(row,title){
  const entries=vip.split(' profiles add { ')[1].split(' } source-address-translation ')[0].split(' } persist ')[0];
  const names={clientside:'Client',serverside:'Server',all:'Both sides'};
  card.append(el('strong',title+' · '+(vip.includes(' ip-protocol udp ')?'UDP':'TCP')));
- for(const [,profile,context] of entries.matchAll(/\/Common\/(\w+) \{ (?:context (\w+) )?\}/g))
-  card.append(el('span',(names[context]??'Implicit')+' · '+profile));
+ for(const [token,profile,context] of entries.matchAll(/\/Common\/(\w+)(?: \{ (?:context (\w+) )?\})?/g))
+  card.append(el('span',(names[context]??(token.includes('{')?'Empty settings':'Bare name'))+' · '+profile));
  if(vip.includes(' persist replace-all-with '))card.append(el('span','Persistence · cookie'));
  if(row.text.includes(' renegotiation disabled'))card.append(el('span','Client TLS renegotiation disabled'));
  return card;
@@ -79,8 +80,9 @@ export function mountFaststackBuilder(root,{pending,apply}){
   el('strong','Separate rollback'),undo);
  const check=el('button','Verify example offline');
  check.type='button';check.id='vFaststackGenerate';
+ const picker=mountOrderPicker({pending,apply,get:faststackDraft,diagram});
  root.replaceChildren(el('p','Start with a synthetic pool and one backend. Check a listener and its rollback separately. Some examples contain deliberate errors.'),
-  settings,map,hint,details,check,note,error);
+  settings,map,hint,details,check,note,error,picker.section);
  function display(){
   const row=faststackDraft(choice.value);
   batch.textContent=row.text;undo.textContent=row.undo;
@@ -91,7 +93,7 @@ export function mountFaststackBuilder(root,{pending,apply}){
    (udp?'Port 443 alone does not establish HTTP or TLS support. ':'')+
    'No monitor or traffic check is included.';
   if(row.id==='bridge-stock'){
-   hint.textContent+=' With built-in TLS on both sides, keep the HTTP braces. Compare /Common/http { context all } with /Common/http { }. Removing the braces entirely changes the result. Edit the loaded commands and verify again.';
+   hint.textContent+=' For this profile order, keep the HTTP braces. Both /Common/http { } and /Common/http { context all } worked on both VEs. Open Compare profile order and settings to check what happens when you omit braces or move a profile.';
   }
   note.textContent=error.textContent='';
  }
@@ -120,7 +122,10 @@ export function mountFaststackBuilder(root,{pending,apply}){
   finally{check.disabled=false}
  };
  populate('fp-tcp-http');
- return row=>{group.value=row.group;populate(row.kind)};
+ return row=>{
+  if(row.source==='order')return picker.sync(row);
+  picker.section.open=false;group.value=row.group;populate(row.kind);
+ };
 }
 
 const sha=async text=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(text))),
