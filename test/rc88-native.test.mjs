@@ -42,9 +42,9 @@ test('bind to the exact target and strict report without granting recovery',asyn
  }
 });
 
-test('RC.91 preserves the RC.88 forward predictions and strictly blocks twelve rejected originals and their measured variants',async()=>{
+test('RC.91 preserves the RC.88 forward predictions and strictly blocks 23 rejected originals and their measured variants',async()=>{
  const active=await forecasts(false,true);
- assert.equal(active.worker,'cd257341c4517b80cda0e5bc44309b14bffca0f6bfcbee5c7f8af26d05ce08b6');
+ assert.equal(active.worker,'3902fe73a01f78fd7f8d48b2ef6598d74b91918958e25554a5facf8c3ab29e1b');
  const frozen=JSON.parse(readFileSync('test/rc88-native-forecast.json'));
  checkActiveForecast(active,frozen);
  for(const live of [false,true]){

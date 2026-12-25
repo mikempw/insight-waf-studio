@@ -1,3 +1,4 @@
+import {compareForecasts} from '../scripts/rc91-review-baseline.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
@@ -54,7 +55,10 @@ test('new declarations are disjoint, finite, byte-bound and independently predic
  assert.equal(added.size,520);
  assert.deepEqual([...plan.results,...extra.results,...names.results,...transport.results].map(r=>r.part),parts);
  const active=await predict(scopes);
- assert.deepEqual(active.results.slice(0,3),plan.results.filter(r=>scopes.includes(r.part)));
+ for(const [index,original] of plan.results.filter(r=>scopes.includes(r.part)).entries()){
+  const changes=compareForecasts(original,active.results[index]);
+  assert.equal(changes.length,original.part==='controls'?234:0);
+ }
  // Keep the pre-observation predictions independent of the updated model.
  for(const [frozen,misses,unknown,conflicts] of [[extra,12,22,4],[transport,12,10,48]]){
   const before=frozen.results[0],after=active.results.find(r=>r.part===before.part);

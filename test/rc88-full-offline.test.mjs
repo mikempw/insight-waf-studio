@@ -1,3 +1,5 @@
+import {start,readReceipt} from '../scripts/rc91-review-baseline.mjs';
+import {prepareFull,selectCases} from './ve-corpus.mjs';
 import {limits} from './rc91-limit-history.mjs';
 // Node 24 on Linux x86-64 (including WSL) checks the complete native result
 // against WASM. On other hosts still run the browser and archive assertions.
@@ -45,6 +47,51 @@ const transport=new Map([
  ['f564934714f541739309ce59d253b0836209f8d99ba907bcc8b380b2d567aa17','HTTP2_TLS_COMPATIBILITY'],
  ['505cd37abc17864da9f999754e7b006bd2ac4a5dd8cacd227d83e09062eca440','HTTP2_TLS_COMPATIBILITY']
 ]);
+// Bind each stricter dependency outcome to the pinned input order and
+// both pinned VE receipts. Ordinals are local to the corresponding part.
+const active=new Map([
+ ['asm,ltm',[[770,154,429],'80d6dbd76a31ac287983f3e0bf0e5580ffd7ca21d25199602d505580634b220f']],
+ ['apm,ltm',[[787,154,412],'fc8bdb34ef58149251417d8ed7746179716e1b7a6f4cb3a42b221936ac01df6c']]
+]);
+async function dependencyChanges(){
+ await prepareFull();
+ const changes=new Map();
+ const coupled=[
+  [1,72,'01070233','WIDEIP_POOL_REFERENCE',['DNS_SCOPE','DNS_SCOPE','DNS_DEPENDENCY']],
+  [4,28,'01020036','UNRESOLVED',[],['SSL_INHERITANCE']],
+  [4,36,'01020036','UNRESOLVED',[],['SSL_INHERITANCE']],
+  [5,91,'01070233','WIDEIP_POOL_REFERENCE',['DNS_SCOPE','DNS_DEPENDENCY']],
+  [5,115,'01020056','UNRESOLVED'],
+  [5,119,'01020036','UNRESOLVED'],
+  [5,121,'01070341','UNRESOLVED'],
+  [5,124,'01020036','DEVICE_GROUP_MEMBER',['OPAQUE']],
+  [5,130,'01071af9','AVR_OFFBOX_TARGET',['OPAQUE'],['FIRST_USE_RESIDUE']],
+  [5,134,'01020036','AFM_SOURCE_LIST',['OPAQUE']],
+  [5,150,'01070734','URL_CATEGORY_DISPLAY_NAME',['OPAQUE']]
+ ];
+ for(const part of [1,4,5]){
+  const record=readReceipt(part),plan=start.results.find(r=>r.part===part);
+  const inputs=selectCases('rc88-full-asm-'+part);
+  assert.deepEqual(inputs,selectCases('rc88-full-apm-'+part));
+  assert.equal(hash(JSON.stringify(inputs.map(c=>hash(c.text)))),record.inputs);
+  assert.equal(record.inputs,plan.inputs);
+  assert.deepEqual([record.part,record.version,record.build,record.unchanged,record.validationOnly,record.deploymentEnabled],
+   [part,version,build,true,true,false]);
+  assert.deepEqual(record.profiles.map(p=>p.modules),profiles.map(([name])=>name));
+  for(const [,i,id,code,before=[],after=[]] of coupled.filter(([p])=>p===part)){
+   const digest=hash(inputs[i].text);
+   assert.equal(digest,inputs[i].sha256);
+   for(const p of [0,1]){
+    assert.equal(plan.rows[p].strict[i],'R');
+    assert.deepEqual(record.reports[p][i],[1,'MCPD_REJECTED',id]);
+   }
+   changes.set(digest,{id,code,before,after,archivedOnAsm:part!==1});
+  }
+ }
+ assert.equal(changes.size,11);
+ return changes;
+}
+
 async function declarations(){
  const db=new DatabaseSync(':memory:');
  try{
@@ -57,7 +104,7 @@ async function declarations(){
    texts.set(digest,text);
   });
   assert.equal(engine,index.engine);
-  assert.equal(hash(worker),'da6813fe4f0891ecee1c6268ace99404f9cfc780ee095e68b55d201bd886ed9c');
+  assert.equal(hash(worker),'45b751926f8520e36ec72dbe0b6c232cd7edffd082487432b12cfa45ca1dfe0e');
   assert.deepEqual([...excluded],['cf06c17b230bebe6c0737cd8c96b2ff81faf815a09a7efb8df008fd818bc8182']);
   assert.equal(texts.size,1353);
   assert.equal([...texts.values()].filter(t=>t.includes('@EPHEMERAL@')).length,2);
@@ -69,8 +116,8 @@ async function declarations(){
 
 test('both VE profiles replay all 1,353 unique declarations without passing any matching archived rejection',
  {timeout:180000},async t=>{
- const entries=await declarations();
- assert.equal(hash(binary),'b6a3f266f0c886bd043ced2b88f6620304fae00d9db0aaee9ddde8b084e7de4d');
+ const entries=await declarations(),dependencies=await dependencyChanges();
+ assert.equal(hash(binary),'b9d661b5acfcea12f0c33cd9fb05cb6d5b883134d72cef927234217287ba5666');
  const browser={TextEncoder,TextDecoder,atob,postMessage:r=>browser.result=r};
  runInNewContext(worker,browser);
  const dir=native?mkdtempSync(join(tmpdir(),'studio-rc88-parity-')):null;
@@ -87,7 +134,7 @@ test('both VE profiles replay all 1,353 unique declarations without passing any 
    assert.equal(known.size,historical.length);
    const base=replayBase([version,build,profile].join('/')),baseline=hash(base);
    if(native)writeFileSync(join(dir,'base'),base,{mode:0o600});
-   const statuses=[],preTransport=[],prior=[];
+   const statuses=[],preClosure=[],preTransport=[],prior=[],seen=new Set();
    for(const [digest,change] of entries){
     const ref=profile+'/'+digest;
     browser.result=null;
@@ -115,10 +162,30 @@ test('both VE profiles replay all 1,353 unique declarations without passing any 
     const row=known.get(digest);
     const limit=limits.find(x=>x.digest===digest);
     const transportCode=transport.get(digest);
-    const changeInRules=limit||strengthened.get(digest)||(transportCode&&[transportCode,'01070734',[]]);
-    preTransport.push(transportCode?'REVIEW':status);
+    const dependency=dependencies.get(digest);
+    const changeInRules=dependency||limit||strengthened.get(digest)||(transportCode&&[transportCode,'01070734',[]]);
+    preClosure.push(dependency?'REVIEW':status);
+    preTransport.push(dependency||transportCode?'REVIEW':status);
     prior.push(changeInRules?'REVIEW':status);
-    if(limit){
+    if(dependency){
+     const {id,code,before,after,archivedOnAsm}=dependency;
+     seen.add(digest);
+     assert.deepEqual([status,report.decision,r.rollback_gate.verified],['FAIL','BLOCK',false],ref);
+     const warning=k=>[k,'REVIEW','candidate'];
+     assert.deepEqual(r.findings.map(f=>[f.code,f.level,f.source]),[
+      ...before.map(warning),[code,'FAIL','candidate'],...after.map(warning),['ROLLBACK_REQUIRED','FAIL','rollback']
+     ],ref);
+     const diagnostic=r.findings[before.length].f5_reference;
+     if(id==='01020056'){
+      // This exact input returned 01020056, while related missing-pool
+      // declarations yielded either diagnostic on these same appliances.
+      assert.equal(diagnostic.message_id,undefined);
+      assert.deepEqual(diagnostic.observed_ids,['01020036','01020056']);
+     }else assert.equal(diagnostic.message_id,id,ref);
+     if(archivedOnAsm&&profile==='asm,ltm'){
+      assert.deepEqual(row.slice(6,11),['MCPD_REJECTED','REVIEW',false,[...before,code,...after,'ROLLBACK_REQUIRED'],[id]],ref);
+     }else assert.equal(row,undefined,ref);
+    }else if(limit){
      assert.deepEqual([status,report.decision,r.rollback_gate.verified],['FAIL','BLOCK',false],ref);
      assert.deepEqual(r.findings.map(f=>[f.code,f.level,f.source]),[
       [limit.failure,'FAIL','candidate'],...limit.reviews.map(k=>[k,'REVIEW','candidate']),['ROLLBACK_REQUIRED','FAIL','rollback']
@@ -159,12 +226,15 @@ test('both VE profiles replay all 1,353 unique declarations without passing any 
     }
    }
    assert.equal(known.size,0);
-   assert.deepEqual(['PASS','FAIL','REVIEW'].map(k=>statuses.filter(s=>s===k).length),expected);
-   assert.equal(hash(JSON.stringify(statuses)),pin);
+   assert.equal(seen.size,dependencies.size);
+   const counts=values=>['PASS','FAIL','REVIEW'].map(k=>values.filter(s=>s===k).length);
+   assert.deepEqual([counts(statuses),hash(JSON.stringify(statuses))],active.get(profile));
+   assert.deepEqual(counts(preClosure),expected);
+   assert.equal(hash(JSON.stringify(preClosure)),pin);
    assert.equal(hash(JSON.stringify(preTransport)),preTransportPin);
    assert.equal(hash(JSON.stringify(prior)),priorPin);
   }
-  assert.deepEqual(tally,{acceptedPass:748,acceptedHeld:50,rejectedFail:139,rejectedHeld:132,
+  assert.deepEqual(tally,{acceptedPass:748,acceptedHeld:50,rejectedFail:149,rejectedHeld:122,
    falsePass:0,warnings:6,templates:3,noObservation:1628});
   assert.equal(compared,native?2706:0);
   t.diagnostic('Pinned historical outcomes per declaration and profile '+JSON.stringify(tally));

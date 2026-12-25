@@ -2,6 +2,10 @@
 
 ## Current paired validation
 
+Use the six `-reviews` files. The [offline replay](RC91-REVIEWS.md) resolves 835 paired refusals and leaves 4,155 distinct inputs under review. The 73 live recovery cases remain blocked.
+
+## Earlier HTTP profile checks
+
 Use the six `-http-profiles` files. [HTTP profile checks](RC91-HTTP-PROFILES.md) cover header and body options, client SSL, WAF, access and persistence. These checks leave both recovery holds in place.
 
 ## Earlier cookie persistence checks

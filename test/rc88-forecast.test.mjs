@@ -28,9 +28,18 @@ function offline(r){
  if(!r.blocked)assert.ok(r.match&&r.strict==='PASS'&&r.rollbackVerified&&r.decision==='ACCEPTED');
 }
 
-// RC.91 strengthened six archived MCPD rejections and adds an HTTP dependency
+// RC.91 strengthened sixteen archived MCPD rejections and adds an HTTP dependency
 // finding on four already-failing declarations. The appliance facts stay fixed.
 const changed=new Map([
+ ...[573,581].map(n=>[n,['01020036','REVIEW',['UNRESOLVED','SSL_INHERITANCE'],null]]),
+ [1353,['01020056','REVIEW',['UNRESOLVED'],null]],
+ [1357,['01020036','REVIEW',['UNRESOLVED'],null]],
+ [1359,['01070341','REVIEW',['UNRESOLVED'],null]],
+ [1364,['01020036','REVIEW',['OPAQUE','DEVICE_GROUP_MEMBER'],null,'DEVICE_GROUP_MEMBER']],
+ [1374,['01071af9','REVIEW',['OPAQUE','AVR_OFFBOX_TARGET','FIRST_USE_RESIDUE'],null,'AVR_OFFBOX_TARGET']],
+ [1378,['01020036','REVIEW',['OPAQUE','AFM_SOURCE_LIST'],null,'AFM_SOURCE_LIST']],
+ [1391,['01070233','REVIEW',['DNS_SCOPE','DNS_DEPENDENCY','WIDEIP_POOL_REFERENCE'],null,'WIDEIP_POOL_REFERENCE']],
+ [1407,['01070734','REVIEW',['OPAQUE','URL_CATEGORY_DISPLAY_NAME'],null,'URL_CATEGORY_DISPLAY_NAME']],
  ...[211,576,580].map(n=>[n,['01070734','REVIEW',['HTTP2_TLS_COMPATIBILITY'],null]]),
  [212,['01070734','REVIEW',['FASTL4_CONFLICT'],null]],
  [168,['0107003b','REVIEW',['ADDRESS_CONFLICT'],null]],
@@ -40,7 +49,7 @@ const changed=new Map([
 ]);
 
 test('every VE record retains its outcome, rollback requirement, findings and separate risk decision',async()=>{
- assert.equal(hash(worker),'da6813fe4f0891ecee1c6268ace99404f9cfc780ee095e68b55d201bd886ed9c');
+ assert.equal(hash(worker),'45b751926f8520e36ec72dbe0b6c232cd7edffd082487432b12cfa45ca1dfe0e');
  const db=new DatabaseSync(':memory:'),inputs=new Map(),counts={};
  try{await refresh(db,undefined,(id,text)=>inputs.set(id,text))}finally{db.close()}
  let blocked=0,review=0,risk=0;
@@ -66,12 +75,12 @@ test('every VE record retains its outcome, rollback requirement, findings and se
     ['FAIL','FAIL',current,true,'BLOCK','RECORDED_REJECTION']);
    seen.add(n);
   }else if(changed.has(n)){
-   const [diagnostic,previous,prior,added]=changed.get(n);
+   const [diagnostic,previous,prior,added,failure=added??prior[0]]=changed.get(n);
    assert.deepEqual([q.modules,template,native,strict,rollback,codes,findings],
     ['asm,ltm',false,'MCPD_REJECTED',previous,false,[diagnostic],[...prior,'ROLLBACK_REQUIRED']]);
    const current=[...prior,...(added?[added]:[]),'ROLLBACK_REQUIRED'];
    assert.deepEqual(tx.findings.map(f=>f.code),current);
-   assert.ok(tx.findings.some(f=>f.source==='candidate'&&f.level==='FAIL'&&f.code===(added??prior[0])));
+   assert.ok(tx.findings.some(f=>f.source==='candidate'&&f.level==='FAIL'&&f.code===failure));
    assert.deepEqual([tx.status,r.strict,r.findings,r.blocked,r.risk,r.reason],
     ['FAIL','FAIL',current,true,'BLOCK','RECORDED_REJECTION']);
    seen.add(n);

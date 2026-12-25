@@ -5,6 +5,8 @@ import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 import {runInNewContext} from 'node:vm';
 import {buildRejectionIndex} from '../scripts/rc88-rejection-index.mjs';
+import {readReceipt,start} from '../scripts/rc91-review-baseline.mjs';
+import {checkStrict} from '../scripts/rc91-matrix-index.mjs';
 import data from '../public/rc88-full-data.mjs';
 import {fullLookup,matrixLookup} from '../public/rc88-full-lookup.mjs';
 import {rejectionReview} from '../public/rc88-rejection-review.mjs';
@@ -26,7 +28,7 @@ test('replay 364 rejected observations and 12 warnings, checking both VEs for ev
  try{await refresh(db,null,(id,text)=>fixtures.set(id.split('/').at(-1),text))}finally{db.close()}
  const ctx={TextEncoder,TextDecoder,atob,postMessage:r=>ctx.tx=r};
  runInNewContext(readFileSync('public/offline-worker.js','utf8'),ctx);
- let promoted=0;
+ let promoted=0,dependencies=0;
  const tally={REJECTED:0,WARNING:0,TEMPLATE:0,discarded:0,ldap:0,PASS:0,REVIEW:0};
  const distinct=new Set();
  for(const modules of data.profiles){
@@ -48,12 +50,31 @@ test('replay 364 rejected observations and 12 warnings, checking both VEs for ev
    }
    const source=fixtures.get(proposalSha256);
    assert.equal(hash(source),proposalSha256);
-   const model=await forecast(query,await run(source));
+   const tx=await run(source);
+   const model=await forecast(query,tx);
    assert.deepEqual(model.review,review);
    assert.equal(model.strict,current.strict);
    if(current.strict==='FAIL'){
+    // Locate the archived declaration by the exact ordered input digests.
+    // A repeated code such as 01070734 alone cannot identify the rule.
+    const part=data.lookup[proposalSha256][0];
+    const inputs=Object.keys(data.lookup).filter(key=>data.lookup[key][0]===part);
+    const index=inputs.indexOf(proposalSha256);
+    const receipt=readReceipt(part),plan=start.results.find(row=>row.part===part);
+    assert.equal(receipt.inputs,hash(JSON.stringify(inputs)));
+    assert.equal(plan.inputs,receipt.inputs);
+    assert.deepEqual(receipt.profiles.map(row=>row.modules),data.profiles);
+    assert.ok(ref.exact&&current.exact&&!current.rollback);
+    for(const reports of receipt.reports)assert.deepEqual(reports[index],[1,ref.native,...ref.codes]);
+    checkStrict(part,index,ref.strict,receipt.reports[data.profiles.indexOf(modules)][index],tx);
     const limit=limits.find(x=>x.digest===proposalSha256);
-    if(limit){
+    const dependency=plan.rows.every(row=>row.strict[index]==='R');
+    if(dependency){
+     assert.equal(ref.native,'MCPD_REJECTED');
+     assert.deepEqual(current.warnings,ref.warnings);
+     assert.ok(tx.findings.some(f=>f.level==='FAIL'&&f.scope?.startsWith('Modeled empty lab inventory only.')));
+     dependencies++;
+    }else if(limit){
      assert.equal(ref.native,'INPUT_REJECTED');
      assert.deepEqual(ref.codes,[]);
      assert.deepEqual(current.warnings,[limit.failure,...limit.reviews,'ROLLBACK_REQUIRED']);
@@ -67,7 +88,10 @@ test('replay 364 rejected observations and 12 warnings, checking both VEs for ev
      }else assert.ok(['0107003b','01070096'].includes(ref.codes[0]));
     }
     assert.equal(rejectionReview({...input,status:ref.strict,findings:ref.warnings}),null);
-    promoted++;
+    if(!dependency){
+     assert.ok(plan.rows.every(row=>row.strict[index]==='F'));
+     promoted++;
+    }
    }
    assert.equal(model.blocked,true);
    assert.equal(model.match,review.kind==='REJECTED');
@@ -116,4 +140,5 @@ test('replay 364 rejected observations and 12 warnings, checking both VEs for ev
  assert.deepEqual(tally,{REJECTED:362,WARNING:12,TEMPLATE:2,discarded:6,ldap:4,PASS:269,REVIEW:97});
  assert.equal(distinct.size,104);
  assert.equal(promoted,24);
+ assert.equal(dependencies,22);
 });

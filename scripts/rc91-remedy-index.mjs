@@ -1,3 +1,4 @@
+import {compareForecasts} from './rc91-review-baseline.mjs';
 // Exact links to validate-only alternatives. The amended example has a
 // different service design. A recorded result cannot establish live rollback.
 import {readFileSync,writeFileSync} from 'node:fs';
@@ -25,7 +26,8 @@ export async function remedyIndex(native=false){
  assert.equal(saved.strict,'cea270f66610392fb6f3cbad05d1cfaf64cb3981e902c5766504b0568a866593');
  assert.equal(saved.worker,'eac493868a6c72e0fbee33b9939137ddbd625a70b86bc54364f124bd41746ebf');
  assert.equal(current.strict,matrix.activeStrictWorker);
- assert.deepEqual({...current,strict:saved.strict,worker:saved.worker},saved);
+ assert.deepEqual(current.profiles,saved.profiles);
+ assert.deepEqual(compareForecasts(saved.results[0],current.results[0],record),[[97,0],[97,1]]);
  const {counts,unknown,disagreements,strictConflicts}=comparePart(current.results[0],record);
  assert.deepEqual([unknown,disagreements,strictConflicts],[[],[],[]]);
  assert.equal(counts.ACCEPTED,100);

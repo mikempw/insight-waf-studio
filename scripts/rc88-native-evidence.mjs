@@ -57,9 +57,15 @@ export async function forecasts(native=false,current=false){
  }
  return {worker:hash(worker),results};
 }
-// Twelve rejected declarations per profile and the reviewed renamed controls
+// Reviewed dependencies and the earlier transport and limit controls
 // now fail strict verification. Their original forward risk must be preserved.
 function promotion(part, index){
+ if(part===1&&index===72)return 'WIDEIP_POOL_REFERENCE';
+ if(part===4&&[28,36].includes(index))return 'UNRESOLVED';
+ if(part===5)return {91:'WIDEIP_POOL_REFERENCE',115:'UNRESOLVED',119:'UNRESOLVED',121:'UNRESOLVED',
+  124:'DEVICE_GROUP_MEMBER',130:'AVR_OFFBOX_TARGET',134:'AFM_SOURCE_LIST',150:'URL_CATEGORY_DISPLAY_NAME'}[index];
+ if(['variants','followup'].includes(part)&&[73,94].includes(index))
+  return index===73?'UNRESOLVED':'AFM_SOURCE_LIST';
  if(part===4&&[31,35].includes(index))return 'HTTP2_TLS_COMPATIBILITY';
  if(part===3&&[4,6].includes(index))return 'MEMBER_FIELDS';
  if(part===4&&[11,12].includes(index))return 'WEIGHTED_MEMBER_LIMIT';
@@ -79,7 +85,7 @@ export function checkActiveForecast(active,frozen){
   row[i]=['FAIL','REJECTION_RISK','STRICT_FAILURE'];
   count++;
  }
- assert.equal(count,52);
+ assert.equal(count,82);
  assert.deepEqual(active.results,expected);
 }
 export function compare(predictions,live=false){
@@ -104,7 +110,10 @@ export function compare(predictions,live=false){
       assert.deepEqual(r.reports[i][j],[1,'INPUT_REJECTED']);
      else{
       const diagnostic={ADDRESS_CONFLICT:'0107003b',COOKIE_HTTP:'01070096',
-       HTTP2_TLS_COMPATIBILITY:'01070734',FASTL4_CONFLICT:'01070734'}[code];
+       HTTP2_TLS_COMPATIBILITY:'01070734',FASTL4_CONFLICT:'01070734',
+       AFM_SOURCE_LIST:'01020036',DEVICE_GROUP_MEMBER:'01020036',URL_CATEGORY_DISPLAY_NAME:'01070734',
+       WIDEIP_POOL_REFERENCE:'01070233',AVR_OFFBOX_TARGET:'01071af9',
+       UNRESOLVED:part===5&&j===115?'01020056':part===5&&j===121?'01070341':'01020036'}[code];
       assert.ok(diagnostic);
       assert.deepEqual(r.reports[i][j],[1,'MCPD_REJECTED',diagnostic]);
      }

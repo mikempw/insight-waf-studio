@@ -247,11 +247,11 @@ test('synthetic renamed WAF services predict the paired class without inheriting
    'conditional-default-enable','conditional-guard-https','conditional-guard-late-declaration',
    'global-standard','global-https','global-late-declaration'
   ].sort());
-  assert.deepEqual(counts,{PASS_MODELED_PASS:9,REVIEW_ACCEPTANCE_POSSIBLE:53,REVIEW_REJECTION_RISK:108,FAIL_REJECTION_RISK:10});
+  assert.deepEqual(counts,{PASS_MODELED_PASS:9,REVIEW_ACCEPTANCE_POSSIBLE:53,REVIEW_REJECTION_RISK:58,FAIL_REJECTION_RISK:60});
  }
 });
 
-test('synthetic combined variations outside the measured WAF grammar remain unknown and cannot clear rollback',async()=>{
+test('new hosts and paths still require a fallback while unsupported WAF grammar stays unknown',async()=>{
  for(const profile of profiles)for(const [id,from,to] of [
   ['combined-standard','/shop','/other'],['conditional-standard','starts-with','unrecognized'],
   ['combined-standard','198.51.100.97','198.51.100.98'],
@@ -264,7 +264,13 @@ test('synthetic combined variations outside the measured WAF grammar remain unkn
   const change=original.replace(from,to);
   assert.notEqual(change,original);
   const model=await synthetic(profile,change);
-  assert.equal(model.strict,'REVIEW',id);
-  assert.equal(model.result.prediction,'UNKNOWN',id);
+  if(to==='unrecognized'||to==='all-match'){
+   assert.equal(model.strict,'REVIEW',id);
+   assert.equal(model.result.prediction,'UNKNOWN',id);
+  }else{
+   assert.equal(model.strict,'FAIL',id);
+   assert.equal(model.result.prediction,'REJECTION_RISK',id);
+   assert.ok(model.findings.includes('WAF_MISSING_FALLBACK'),id);
+  }
  }
 });

@@ -103,6 +103,17 @@ impl Scan<'_, '_> {
         let mut ordinals = Set::new();
         let check_fallback = self.release == Some([17, 5, 1, 6])
             && list(o, "controls").iter().any(|t| t.word == "asm");
+        // Require a complete, newly attached first-match policy. In a partial
+        // edit an unobserved default rule may already provide ASM coverage.
+        let mut complete_asm = check_fallback
+            && o.source == "candidate"
+            && !o.repeated
+            && !self.base.contains_key(i.key)
+            && self.new_attachments.contains(&o.name)
+            && val(o, "strategy") == Some("/Common/first-match")
+            && list(o, "requires").iter().any(|v| v.word == "http")
+            && !o.fields.contains_key("status");
+        let mut asm_action = false;
         let mut has_condition = false;
         let mut fallback = None;
         for (name, rule) in pairs(list(o, "rules")) {
@@ -144,7 +155,23 @@ impl Scan<'_, '_> {
                 }
             }
             if check_fallback && fields.contains_key("ordinal") {
+                let actions = fields.get("actions").and_then(Field::list).unwrap_or_default();
+                complete_asm &= !repeated && !actions.is_empty() && pairs(actions).all(|(_, b)| b.is_some());
                 if fields.contains_key("conditions") {
+                    let conditions = fields.get("conditions").and_then(Field::list).unwrap_or_default();
+                    complete_asm &= !conditions.is_empty() && pairs(conditions).all(|(_, b)| {
+                        b.is_some_and(|body| {
+                            let Some((field, terms)) = body.split_first() else { return false };
+                            let Some((values, flags)) = terms.split_last() else { return false };
+                            matches!(field.word, "http-uri" | "http-host" | "http-method")
+                                && flags.last().is_some_and(|v| v.word == "values")
+                                && values.group.as_ref().is_some_and(|items| !items.is_empty())
+                                && flags.iter().all(|v| matches!(v.word, "all" | "request"
+                                    | "equals" | "starts-with" | "case-sensitive" | "case-insensitive"
+                                    | "not" | "values") || matches!((field.word, v.word),
+                                        ("http-uri", "path") | ("http-host", "host")))
+                        })
+                    });
                     has_condition = true;
                 } else {
                     let actions = fields.get("actions").and_then(Field::list).unwrap_or_default();
@@ -202,6 +229,8 @@ impl Scan<'_, '_> {
                 for (_, b) in pairs(actions) {
                     let action = b.unwrap_or_default();
                     if action.iter().any(|a| a.word == "asm") {
+                        asm_action |= action.first().is_some_and(|t| t.word == "asm")
+                            && action.get(1).is_some_and(|t| matches!(t.word, "enable" | "disable"));
                         if self.release == Some([17, 5, 1, 6])
                             && !list(o, "controls").iter().any(|v| v.word == "asm")
                         {
@@ -253,9 +282,10 @@ impl Scan<'_, '_> {
             }
         }
         if has_condition && names.len() == ordinals.len() {
+            let missing = complete_asm && asm_action;
             match fallback {
-                None => self.note(i, "rules", "WAF_MISSING_FALLBACK", "Every ASM rule is conditional. Add an unconditional ASM action for other requests. Both lab VEs rejected conditional-only examples with 0107172c.", false),
-                Some(false) => self.note(i, "rules", "WAF_FALLBACK_ACTION", "The unconditional rule needs an explicit ASM action. A pool action alone was rejected by both lab VEs with 0107172b.", false),
+                None => self.note(i, "rules", "WAF_MISSING_FALLBACK", "Every ASM rule is conditional. Add an unconditional ASM action for other requests. Both lab VEs rejected conditional-only examples with 0107172c.", missing),
+                Some(false) => self.note(i, "rules", "WAF_FALLBACK_ACTION", "The unconditional rule needs an explicit ASM action. A pool action alone was rejected by both lab VEs with 0107172b.", missing),
                 Some(true) => (),
             }
         }
