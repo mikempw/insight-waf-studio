@@ -47,6 +47,56 @@ export function accessGuidance(tx,scope){
     rows.push(['Verify APM recovery','Capture the current access objects first. For a new service, undo the listener attachment before removing the profile and policy. Check shared policy items and groups for other users before removal. Verify the full inverse against the original configuration.']);
   return rows;
 }
+// The two columns are fixed TMSH list probes on ASM + LTM and APM + LTM.
+// Their labels and the four separate command examples are checked against
+// test/rc91-ve-shared.json. They never contribute to a verification result.
+const sharedNamespaces=new Map([
+  ['security log profile',['WARNING','UNEXPECTED',
+    'ASM + LTM accepted create and create with delete. APM + LTM stopped both at the first command.']],
+  ['security dos profile',['OK','UNEXPECTED',
+    'ASM + LTM accepted create, but MCPD rejected create with delete (01070295:3). APM + LTM stopped both at the first command.']],
+  ['sys url-db url-category',['OK','OK',
+    'Both VEs accepted create and create with delete for two example categories.']],
+  ['ltm profile analytics',['UNEXPECTED','UNEXPECTED']],
+  ['ltm lsn-pool',['UNEXPECTED','UNEXPECTED']],
+  ['pem policy',['UNEXPECTED','UNEXPECTED']],
+  ['security anti-fraud profile',['UNEXPECTED','UNEXPECTED']],
+  ['apm url-filter',['UNEXPECTED','OK']],
+  ['security firewall rule-list',['UNEXPECTED','UNEXPECTED']],
+  ['security firewall policy',['UNEXPECTED','UNEXPECTED']],
+  ['gtm datacenter',['UNEXPECTED','UNEXPECTED']],
+  ['gtm pool a',['UNEXPECTED','UNEXPECTED']],
+  ['gtm wideip a',['UNEXPECTED','UNEXPECTED']],
+  ['asm policy',['OK','UNEXPECTED']],
+  ['apm profile access',['UNEXPECTED','OK']]
+]);
+const listResult={OK:'list command succeeded',WARNING:'warning',UNEXPECTED:'unexpected argument or token'};
+export function sharedGuidance(tx,evidence,profile){
+  const record=evidence?.record,comparison=evidence?.comparison;
+  if(!['asm,ltm','apm,ltm'].includes(profile)||record?.modules!==profile||
+     record.version!=='17.5.1.6'||record.build!=='0.0.25'||record.exact!==true||
+     record.native!=='ACCEPTED'||record.template||record.conflict||record.strict!=='REVIEW'||
+     evidence.match!==true||evidence.blocked!==true||comparison?.source!=='RECORDED_VE'||
+     comparison.reason!=='STRICT_REVIEW'||tx?.mode!=='merge'||tx.strict!==true||
+     tx.target_version!==record.version||tx.status!=='REVIEW'||tx.native_verified!==false||
+     tx.rollback_gate?.verified!==false||tx.change_report?.decision!=='BLOCK'||
+     !record.proposalSha256||!record.baselineSha256||
+     tx.change_report.sha256?.proposal!==record.proposalSha256||
+     tx.change_report.sha256.baseline!==record.baselineSha256||
+     !Array.isArray(tx.coverage?.gaps)||!Array.isArray(tx.findings))return [];
+  const rows=new Map();
+  for(const gap of tx.coverage.gaps){
+    const {kind,source,object,line}=gap;
+    if(!sharedNamespaces.has(kind)||rows.has(kind)||source!=='candidate'||gap.removed!==false||
+       gap.indexed_only!==true||!gap.codes?.includes('OPAQUE')||!Number.isSafeInteger(line)||line<1||
+       typeof object!=='string'||!object.startsWith(kind+' ')||
+       !tx.findings.some(f=>f.code==='OPAQUE'&&f.level==='REVIEW'&&f.source===source&&f.line===line&&f.object===object))continue;
+    const [asm,apm,control]=sharedNamespaces.get(kind);
+    rows.set(kind,{object,line,reads:'ASM + LTM · '+listResult[asm]+' / APM + LTM · '+listResult[apm],
+      control:control?'Separate validation-only example. '+control:''});
+  }
+  return [...rows.values()];
+}
 // Explain one local merge using its parsed action. Missing stanzas, opaque
 // bodies and an unchanged setting need different recovery instructions.
 export function settingGuidance(tx){
@@ -740,6 +790,23 @@ export function verification({$,work,api,secured,host,download}){
         ' These are examples only. The VE did not check this input.');
       if(r.recordedMerge.comparison?.reason==='STRICT_REVIEW')
         item('Rollback still required','The VE accepted the declaration. Studio cannot prove that the inverse restores the original state. Keep this change on hold.');
+      const probes=sharedGuidance(tx,r.recordedMerge,draft.profile);
+      if(probes.length){
+        const panel=document.createElement('details');
+        panel.id='vNamespaceComparison';
+        const line=(tag,value)=>{
+          const node=document.createElement(tag);node.textContent=value;panel.append(node);
+        };
+        line('summary','Compare TMSH visibility on both lab VEs');
+        line('p','TMOS 17.5.1.6 build 0.0.25 · Studio indexed these object types but could not fully check their contents.');
+        for(const {object,line:number,reads,control} of probes){
+          line('strong',object+' · line '+number);
+          line('p',reads);
+          if(control)line('p',control);
+        }
+        line('p','These checks covered object types only. A successful list can be empty. The lab discarded all command trials. Confirm provisioning, read back the exact objects and test rollback on a matching sandbox. This change stays blocked.');
+        const row=document.createElement('div');row.append(panel);$('vItems').append(row);
+      }
       if((r.recordedMerge.comparison?.reason==='STRICT_REVIEW'||r.recordedMerge.trafficCorrection)&&r.recordedMerge.record?.recordedAt)
         offerRehearsal();
       if(component?.accepted&&component.controlRejected&&component.pair===r.recordedMerge.record?.proposalSha256)
