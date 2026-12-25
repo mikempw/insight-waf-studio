@@ -136,6 +136,7 @@ export function verification({$,work,api,secured,host,download}){
     $('vSitesDrafts').inert=value;
     $('vDnswafDrafts').inert=value;
     $('vIrouteDrafts').inert=value;
+    $('vGatewayDrafts').inert=value;
     $('vEdgeDrafts').inert=value;
     $('vAccessDrafts').inert=value;
     $('vRemedyDrafts').inert=value;
@@ -670,15 +671,17 @@ export function verification({$,work,api,secured,host,download}){
           evidence=await recordedMerge(baseline,proposal,labProfile,'17.5.1.6',tx);
           const access=proposal.includes('ltm virtual /Common/path91_vip ');
           const iroute=proposal.includes('ltm virtual /Common/ir91_vip ');
+          const gateway=proposal.includes('ltm virtual /Common/gw91_vip ');
           const dnswaf=proposal.includes('ltm virtual /Common/waf91_vip ')&&proposal.includes('gtm wideip a ');
           const edge=proposal.includes('ltm virtual /Common/edge91_vip ')||proposal.includes('ltm virtual /Common/orders91_vip ');
           const health=proposal.includes('ltm pool /Common/health91_pool ');
           const sni=proposal.includes('ltm virtual /Common/sni91_vip ')||proposal.includes('ltm virtual /Common/tls91_vip ');
           const h2=/ltm virtual \/Common\/(?:h2lab|h2r|fplab|fpcontrol|h2mode|h2extra)_vip /.test(proposal);
-          if(access||iroute||dnswaf||edge||health||sni||h2||proposal.includes('gtm wideip a /Common/site91.example.invalid ')){
+          if(access||iroute||gateway||dnswaf||edge||health||sni||h2||proposal.includes('gtm wideip a /Common/site91.example.invalid ')){
             try{
               const ui=access?await import('./rc91-access-builder.mjs'):
                 iroute?await import('./rc91-iroutes-builder.mjs'):
+                gateway?await import('./rc91-gateways-builder.mjs'):
                 dnswaf?await import('./rc91-dnswaf-builder.mjs'):
                 edge?await import('./rc91-edge-builder.mjs'):
                 h2?await import('./rc91-h2-builder.mjs'):
@@ -686,6 +689,7 @@ export function verification({$,work,api,secured,host,download}){
                 health?await import('./rc91-health-builder.mjs'):await import('./rc91-sites-builder.mjs');
               const [lookup,panel,compare]=access?[ui.accessForInputs,ui.accessReview,ui.accessComparison]:
                 iroute?[ui.irouteForInputs,ui.irouteReview,ui.irouteComparison]:
+                gateway?[ui.gatewayForInputs,ui.gatewayReview,ui.gatewayComparison]:
                 dnswaf?[ui.dnswafForInputs,ui.dnswafReview,ui.dnswafComparison]:
                 edge?[ui.edgeForInputs,ui.edgeReview,ui.edgeComparison]:
                 h2?[ui.h2ForInputs,ui.h2Review,null]:
@@ -735,6 +739,10 @@ export function verification({$,work,api,secured,host,download}){
         if(token!==generation)return;
         if(!sameInputs(draft))throw Error('The inputs changed. Rerun verification.');
         report={tx,waf,recovery,device:null,sendable:false,preflight:prediction?.prediction==='MODELED_PASS'?null:prediction,recordedMerge:evidence,mergeForecast:context};
+        // The strict forward advisory is bound to the same input hashes. Keep
+        // its network caveat separate from both the verdict and the report.
+        if(prediction?.prediction==='MODELED_PASS'&&prediction.scope==='GATEWAY_SERVICE')
+          item('Routing checks before deployment',prediction.action);
         if(componentOnly===true)item('Component only','These results cover the smaller draft on the same modeled baseline. SSLO provisioning was omitted. The original pair remains blocked.');
         if(componentOnly==='acl')item('Separate merge only','These results cover the new configuration declaration. The TMSH batch remains blocked and its text is unchanged.');
         render(report,draft,component,diagram);pane('vReview');
@@ -1151,6 +1159,7 @@ export function verification({$,work,api,secured,host,download}){
   attachBuilder('Health',async()=>(await import('./rc91-health-builder.mjs')).mountHealthBuilder,'pool health');
   attachBuilder('Persistence',async()=>(await import('./rc91-persistence-builder.mjs')).mountPersistenceBuilder,'session persistence');
   attachBuilder('Snat',async()=>(await import('./rc91-snat-builder.mjs')).mountSnatBuilder,'source address translation');
+  attachBuilder('Gateway',async()=>(await import('./rc91-gateways-builder.mjs')).mountGatewayBuilder,'routed service');
   attachBuilder('Sites',async()=>(await import('./rc91-sites-builder.mjs')).mountSitesBuilder,'DNS service');
   attachBuilder('Dnswaf',async()=>(await import('./rc91-dnswaf-builder.mjs')).mountDnswafBuilder,'DNS and WAF routing');
   attachBuilder('Edge',async()=>(await import('./rc91-edge-builder.mjs')).mountEdgeBuilder,'DNS and HTTPS firewall');

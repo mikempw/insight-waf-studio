@@ -88,7 +88,7 @@ export async function predict(partsToRun,native=false){
 // both engine identities independently and compare every original result.
 export function verifyTriplePlan(current,saved){
  assert.equal(current.strict,'2769ff924d9bda45833c0712f83f361f8400affca14c035caa4747653020d041');
- assert.equal(current.worker,'79832633ecc5786b9b668ea8e9a3510d48d95332e3fd151c4b69cf246d0d1ce2');
+ assert.equal(current.worker,'cfddafdebac9c8a0886cda3749a834de35f44e5576875adafe0a045b3e715cff');
  assert.equal(saved.strict,'762f1569fa857ef60e1b7921b29b8113a7a4cdf68434df9fffdb058ca522a8e7');
  assert.equal(saved.worker,'cda229a77e3a646bea13654a1b275359ccce5d355dff5ba22974b6c0a4c7e63f');
  assert.deepEqual({...current,strict:saved.strict,worker:saved.worker},saved);

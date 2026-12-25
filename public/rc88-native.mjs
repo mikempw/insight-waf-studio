@@ -21,6 +21,7 @@ export function bindForward(tx,candidate){
   if(tx.forward_status!=='PASS'||report.status!=='PASS'||tx.findings.length!==0||
      report.rollback?.gate?.verified!==true||typeof action!=='string'||!action.trim())return null;
   if(prediction==='MODELED_PASS'&&code==='STRICT_PASS')return Object.freeze({prediction,code,action,
+   ...(candidate.result.scope==='GATEWAY_SERVICE'?{scope:'GATEWAY_SERVICE'}:{}),
    source:'RUST_MODEL',blocked:false,eligible:false,nativeVerified:false,rollbackVerified:false,deploymentEnabled:false});
   if(prediction!=='REJECTION_RISK')return null;
  }

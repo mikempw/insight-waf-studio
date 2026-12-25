@@ -321,7 +321,7 @@ fn pass(path: Path) -> Option<Value> {
         NoSnat=>"Source translation is absent or disabled. Confirm a return path through BIG-IP for both members.",
         _=>return None,
     };
-    Some(json!({"prediction":"MODELED_PASS","code":"STRICT_PASS",
+    Some(json!({"prediction":"MODELED_PASS","code":"STRICT_PASS","scope":"GATEWAY_SERVICE",
         "action":format!("{hint} No VLAN ports are bound in this proposal. Traffic and return paths are unverified.")}))
 }
 
@@ -352,6 +352,9 @@ pub(super) fn classify(tx: &Value, base: &str, change: &str, codes: &[&str]) -> 
         codes.len() == count + 1 && codes.iter().filter(|v| **v == code).count() == count
     };
     let note=match path {
+        Omitted(count) if only("SELF_SERVICE_SCOPE",count)=>{
+            "Review implicit self IP service access. Set allow-service none if no inbound services are required."
+        }
         Network|Broadcast if only("UNRESOLVED",1)=>{
             "The gateway is the subnet network or broadcast address. Replace it with a distinct unicast host before relying on this route."
         }

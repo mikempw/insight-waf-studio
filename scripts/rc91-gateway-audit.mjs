@@ -18,7 +18,7 @@ export async function gatewayAudit(native=false){
  const ctx={TextEncoder,TextDecoder,atob,postMessage:r=>ctx.result=structuredClone(r)};
  runInNewContext(source,ctx);
  const version='17.5.1.6';
- let verified=0,structural=0,rejected=0,omissions=0,early=0,comparisons=0;
+ let verified=0,structural=0,rejected=0,omissions=0,early=0,gatewayOrder=0,comparisons=0;
  for(const [part,rows] of [['gateways',gatewaysCases()],['gatewaycustom',gatewaycustomCases()]]){
   const record=await readObservation(part);
   for(const [p,modules] of profiles.entries()){
@@ -68,6 +68,26 @@ export async function gatewayAudit(native=false){
     assert.deepEqual(restored.manual_rollback.residual_objects,[]);
     assert.deepEqual(lines.toSorted(),change.trimEnd().split('\n').map(l=>'delete '+l.split(' {')[0]).sort(),module);
     if(pass)verified++;else structural++;
+    // Every accepted service in these two fixed suites uses /24 self
+    // networks. Find dependencies from the submitted addresses without
+    // consulting the verifier. Try removing each self IP immediately
+    // before each dependent route, including a second, narrower route.
+    const locals=Array.from(change.matchAll(/^(net self \S+) \{ address ([0-9.]+)\.\d+\/24 /gm));
+    assert.equal(locals.length,2,module);
+    for(const [,name,subnet] of change.matchAll(/^(net route \S+) .* gw ([0-9.]+)\.\d+ \}/gm)){
+     const owners=locals.filter(m=>m[2]===subnet);
+     assert.equal(owners.length,1,module);
+     const drop='delete '+owners[0][1],at=lines.indexOf('delete '+name);
+     assert.ok(at>=0&&lines.indexOf(drop)>at,module);
+     const wrong=lines.filter(s=>s!==drop).toSpliced(at,0,drop);
+     const tx=await inspect(wrong.join('\n'));
+     assert.equal(tx.status,'FAIL',module);
+     assert.equal(tx.manual_rollback.matches_baseline,false);
+     assert.equal(tx.manual_rollback.steps[at].status,'FAILED');
+     assert.equal(tx.rollback_gate.verified,false);
+     assert.ok(tx.findings.some(f=>f.code==='ROUTE_DELETE_ORDER'&&f.line===at+1),module);
+     gatewayOrder++;
+    }
     for(const [j,line] of lines.entries()){
      const rest=lines.toSpliced(j,1);
      const missed=await inspect(rest.join('\n'));
@@ -91,6 +111,6 @@ export async function gatewayAudit(native=false){
    }
   }
  }
- return {verified,structural,rejected,omissions,early,comparisons,committedRecovery:false,trafficVerified:false};
+ return {verified,structural,rejected,omissions,early,gatewayOrder,comparisons,committedRecovery:false,trafficVerified:false};
 }
 if(import.meta.main)console.log(await gatewayAudit(process.argv.includes('--native')));

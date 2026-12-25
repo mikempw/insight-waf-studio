@@ -25,6 +25,7 @@ fn check(base: &str, change: &str, expected: &str) -> Value {
     if expected == "MODELED_PASS" {
         assert_eq!(r["strict"], "PASS");
         assert_eq!(r["result"]["code"], "STRICT_PASS");
+        assert_eq!(r["result"]["scope"], "GATEWAY_SERVICE");
         assert!(r["result"]["action"]
             .as_str()
             .unwrap()
@@ -103,6 +104,7 @@ fn unsupported_graphs_do_not_borrow_advice() {
         ),
     ] {
         let v = predict(&base, &change).unwrap();
+        assert!(v["result"]["scope"].is_null());
         assert_ne!(v["result"]["prediction"], "ACCEPTANCE_POSSIBLE", "{v}");
         assert!(
             !v["result"]["action"]
@@ -111,6 +113,33 @@ fn unsupported_graphs_do_not_borrow_advice() {
                 .contains("No VLAN ports are bound"),
             "{v}"
         );
+    }
+}
+
+#[test]
+fn implicit_self_access_retains_the_review_for_each_omission() {
+    for (proposal, count) in [
+        (SERVICE.replacen(" allow-service none", "", 1), 1),
+        (SERVICE.replace("/border allow-service none", "/border"), 1),
+        (SERVICE.replace(" allow-service none", ""), 2),
+    ] {
+        let r = check(BASE, &proposal, "ACCEPTANCE_POSSIBLE");
+        assert_eq!(r["strict"], "REVIEW");
+        assert_eq!(r["result"]["code"], "GATEWAY_SERVICE");
+        assert_eq!(
+            r["findings"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .filter(|c| **c == "SELF_SERVICE_SCOPE")
+                .count(),
+            count
+        );
+        assert!(r["result"]["action"]
+            .as_str()
+            .unwrap()
+            .contains("implicit self IP"));
+        check(BASE, &proposal.replace("tag 517", "tag 515"), "UNKNOWN");
     }
 }
 
