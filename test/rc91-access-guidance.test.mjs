@@ -57,6 +57,7 @@ test('independent APM validation never creates an editor receipt or upgrades a s
    assert.equal(modules,'apm,ltm');
    assert.equal(decision,'ACCEPTED');
    assert.ok(tx.rollback_gate.verified&&titles.includes('Modeled removal only'));
+   assert.ok(tx.change_report.factors.some(f=>f.code==='APM_PAIR'&&f.points===80));
    modeled++;
   }else{
    assert.equal(tx.status,'REVIEW');
@@ -64,7 +65,7 @@ test('independent APM validation never creates an editor receipt or upgrades a s
   }
  }
  assert.deepEqual(observed,{ACCEPTED:54,APM_LOG_WARNING:6,MCPD_REJECTED:60});
- assert.equal(modeled,16);
+ assert.equal(modeled,18);
 });
 
 test('access guidance follows model findings on unseen object names without reusing stale advice',async()=>{

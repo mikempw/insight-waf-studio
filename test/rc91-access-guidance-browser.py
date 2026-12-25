@@ -71,7 +71,7 @@ def exercise(browser, origin, width, profile, rows):
             assert ('choose APM + ASM + LTM' if i >= 40 else 'choose APM + LTM') in shown
         else:
             assert 'Check the modeled baseline' not in shown
-        modeled = profile == 'apm,ltm' and i < 40 and i % 20 not in (4, 19)
+        modeled = profile == 'apm,ltm' and i < 40 and i % 20 != 19
         passes += modeled
         expect(at('#vTx')).to_have_text('PASS' if modeled else 'REVIEW')
         expect(at('#vBack')).to_have_text('Verified' if modeled else 'Blocked')
@@ -88,7 +88,7 @@ def exercise(browser, origin, width, profile, rows):
         assert proof['comparison']['nativeVerified'] is False
         assert proof['comparison']['deploymentEnabled'] is False
         at('[data-v=vConfig]').click()
-    assert len(rows) == 30 and warnings == 3 and passes == (16 if profile == 'apm,ltm' else 0)
+    assert len(rows) == 30 and warnings == 3 and passes == (18 if profile == 'apm,ltm' else 0)
     assert not errors, errors
     page.close()
     print(width, profile, 'passed 27 independent drafts and 3 logging warnings', flush=True)

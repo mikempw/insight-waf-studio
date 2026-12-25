@@ -49,7 +49,7 @@ export async function rehearsalAudit(native=false,selected=parts){
  try{
   if(dir){
    const binary=readFileSync('offline/bin/linux-x86_64/bigip-offline');
-   assert.equal(hash(binary),'12de1a8a29d16c950659cd08976ebc25f32bbde9820c81762a47652f84263346');
+   assert.equal(hash(binary),'f4bc0e53ea7526b39af0e70d894405ad89b9f679af3c49b560f6afe6161f93f0');
    writeFileSync(join(dir,'verify'),binary,{mode:0o500,flag:'wx'});
   }
   for(const part of selected)for(const row of selectCases('rc88-full-asm-'+part))for(const modules of profiles){
@@ -76,7 +76,7 @@ export async function rehearsalAudit(native=false,selected=parts){
   }
   // The full audit includes only outstanding reviews. Subset audits
   // (including later matrix additions) have independent reference counts.
-  if(native&&selected===parts)assert.equal(comparisons,4645);
+  if(native&&selected===parts)assert.equal(comparisons,4630);
   return {total,counts,expanded,structural,alternatives,pairedCorrections,comparisons,deploymentEnabled:false};
  }finally{if(dir)rmSync(dir,{recursive:true,force:true})}
 }

@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
-import {modeledBaseline} from '../public/merge-generator.mjs';
+import {modeledBaseline,recordedMerge} from '../public/merge-generator.mjs';
+import {profiles,readObservation} from '../scripts/rc91-matrix.mjs';
 import {prepareFull,selectCases} from './ve-corpus.mjs';
 
 await prepareFull();
@@ -134,4 +135,74 @@ test('all 32 linked service masks keep premature deletions and unsupported acces
   }
  }
  assert.deepEqual(counts,{withheld:16,valid:24,blocked:104});
+});
+
+// Exact accepted services with an empty APM policy. The profile and policy
+// are new objects, so the model can remove them without evaluating access.
+// The links trial repeated two stack declarations under their original names.
+test('an empty access policy keeps the operational block on both modeled baselines',async()=>{
+ const cases={
+  access:[1,21],constraints:[8],contexts:[14,126],transport:[4,36],stacks:[4,36],links:[10,124],
+  persistence:[72,73,74,75,85,86,88,89],snat:[72,73,74,75,76,77],
+  novel:[48,49,50,51,52],holdout:[48,49,50],repairs:[20,21,22,23,24,46,47,48,49],
+  httpchains:[28,29,30,31,32,35,42,43,44,45,46,49]
+ };
+ const seen=new Set();
+ for(const [part,indices] of Object.entries(cases)){
+  const rows=selectCases('rc88-full-asm-'+part),record=await readObservation(part);
+  assert.equal(record.inputs,sha(JSON.stringify(rows.map(row=>row.sha256))));
+  assert.ok(record.validationOnly&&record.unchanged&&!record.rollbackVerified&&!record.deploymentEnabled);
+  for(const i of indices){
+   const row=rows[i],label=part+' #'+i;
+   assert.equal(sha(row.text),row.sha256);
+   assert.equal(seen.has(row.sha256),part==='links',label);
+   seen.add(row.sha256);
+   for(const report of record.reports)assert.deepEqual(report[i],[0,'ACCEPTED'],label);
+   for(const modules of profiles){
+    const modeled=modules==='apm,ltm';
+    const tx=await replay(null,modules,row);
+    const ref=await recordedMerge(modeledBaseline(modules),row.text,modules,'17.5.1.6',tx);
+    assert.ok(ref.match&&ref.blocked&&!ref.eligible,label);
+    assert.equal(ref.record.native,'ACCEPTED',label);
+    assert.equal(ref.comparison.reason,modeled?'RISK_BLOCK':'STRICT_REVIEW',label);
+    assert.equal(tx.change_report.decision,'BLOCK',label);
+    assert.equal(tx.rollback_gate.verified,modeled,label);
+    if(!modeled){
+     assert.equal(tx.status,'REVIEW',label);
+     assert.ok(tx.findings.some(f=>f.code==='APM_BASELINE'),label);
+     continue;
+    }
+    const undo=tx.generated_rollback.script;
+    const supplied=await replay(undo,modules,row);
+    for(const result of [tx,supplied]){
+     assert.equal(result.status,'PASS',label);
+     assert.equal(result.generated_rollback.native_verified,false,label);
+     assert.equal(result.change_report.decision,'BLOCK',label);
+     assert.ok(result.change_report.factors.some(f=>f.code==='ACCESS_PROFILE_REVIEW'&&f.points===80),label);
+    }
+    assert.ok(supplied.manual_rollback.matches_baseline,label);
+    const lines=undo.trimEnd().split('\n');
+    assert.deepEqual(lines.toSorted(),tx.changes.map(c=>'delete '+c.object).sort(),label);
+    const positions=['ltm virtual','apm profile access','apm policy access-policy'].map(kind=>
+     lines.findIndex(s=>s.startsWith('delete '+kind+' ')));
+    const [vip,profile,policy]=positions;
+    assert.ok(vip>=0&&vip<profile&&profile<policy,label);
+    for(const [user,provider] of [[vip,profile],[profile,policy]]){
+     const bad=lines.toSpliced(provider,1);
+     bad.splice(user,0,lines[provider]);
+     const broken=await replay(bad.join('\n'),modules,row);
+     assert.equal(broken.status,'FAIL',label);
+     assert.equal(broken.rollback_gate.verified,false,label);
+     assert.equal(broken.manual_rollback.steps[user].status,'FAILED',label);
+    }
+    for(const [j,step] of lines.entries()){
+     const partial=await replay(lines.toSpliced(j,1).join('\n'),modules,row);
+     assert.equal(partial.status,'FAIL',label);
+     assert.equal(partial.rollback_gate.verified,false,label);
+     assert.ok(partial.manual_rollback.residual_objects.includes(step.slice(7)),label);
+    }
+   }
+  }
+ }
+ assert.equal(seen.size,52);
 });

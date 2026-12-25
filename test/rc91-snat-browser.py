@@ -200,6 +200,12 @@ def exercise(browser, origin, width):
         name = service + '-pool'
         load(name)
         assert name in accepted
+        if service == 'access':
+            if profile == 'apm,ltm':
+                reversible_but_blocked('ACCESS_PROFILE_REVIEW')
+                expect(at('#vScript')).to_contain_text('delete apm profile access')
+            else:
+                expect(at('#vBack')).to_have_text('Blocked')
         trace('Mode · SNAT pool')
     for name, code, target in [
         ('http-missing', '0107163f', 'http-pool'),

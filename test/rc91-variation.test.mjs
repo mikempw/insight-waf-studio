@@ -11,7 +11,7 @@ test('each service forecast is scored against the original paired observations b
  assert.equal(distinct,198);
  assert.deepEqual([trafficVerified,committedRecovery,deploymentEnabled],[false,false,false]);
  assert.deepEqual(report.novel.first,{total:144,accepted:84,rejected:60,correct:76,unknown:68,disagreements:0,falsePasses:0,falseFailures:0,verified:40,review:44});
- assert.equal(report.novel.now.correct,144);
+ assert.deepEqual(report.novel.now,{...report.novel.first,verified:61,review:23,unknown:0,correct:144});
  for(const [part,total,accepted] of [['holdout',144,96],['repairs',108,108]]){
   const {first,now}=report[part];
   assert.equal(first.total,total);
@@ -19,8 +19,11 @@ test('each service forecast is scored against the original paired observations b
   assert.equal(first.correct,total);
   if(part==='holdout'){
    assert.equal(first.verified,32);
-   assert.deepEqual(now,{...first,verified:60,review:36});
-  }else assert.deepEqual(first,now);
+   assert.deepEqual(now,{...first,verified:68,review:28});
+  }else{
+   assert.deepEqual([first.verified,first.review],[72,36]);
+   assert.deepEqual(now,{...first,verified:81,review:27});
+  }
  }
 });
 

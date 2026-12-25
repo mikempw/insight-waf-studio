@@ -32,18 +32,18 @@ function held(proof){
   assert.equal(proof[field],false);
 }
 
-test('the remaining 405 expanded and 432 archived reviews keep all recovery gates closed',{timeout:180000},async()=>{
+test('the remaining 400 expanded and 432 archived reviews keep all recovery gates closed',{timeout:180000},async()=>{
  const audit=await rehearsalAudit();
  assert.deepEqual(audit,{
-  total:837,counts:{OTHER_PROFILE:669,CREDENTIAL_REQUIRED:2,SERVICE_CORRECTION:28,CURRENT_SETTING:6,
-   FIRST_USE_BLOCKED:36,STRUCTURAL_ONLY:96},
-  expanded:{STRUCTURAL_ONLY:96,FIRST_USE_BLOCKED:34,OTHER_PROFILE:265,SERVICE_CORRECTION:10},
-  structural:793,alternatives:703,pairedCorrections:10,comparisons:0,deploymentEnabled:false
+  total:832,counts:{OTHER_PROFILE:669,CREDENTIAL_REQUIRED:2,SERVICE_CORRECTION:28,CURRENT_SETTING:6,
+   FIRST_USE_BLOCKED:36,STRUCTURAL_ONLY:91},
+  expanded:{STRUCTURAL_ONLY:91,FIRST_USE_BLOCKED:34,OTHER_PROFILE:265,SERVICE_CORRECTION:10},
+  structural:788,alternatives:703,pairedCorrections:10,comparisons:0,deploymentEnabled:false
  });
- assert.equal(Object.values(audit.expanded).reduce((a,b)=>a+b),405);
+ assert.equal(Object.values(audit.expanded).reduce((a,b)=>a+b),400);
 });
 
-test('159 promoted observations keep traffic blocks separate from structural holds',async()=>{
+test('164 promoted observations keep traffic blocks separate from structural holds',async()=>{
  await prepareFull();
  let archived=0,expanded=0;
  for(const part of parts)for(const [i,row] of cases(part).entries()){
@@ -59,7 +59,7 @@ test('159 promoted observations keep traffic blocks separate from structural hol
     requests.push([request.mode,tx.status,tx.rollback_gate.verified]);
     return tx;
    });
-   if([1,2,3,4,'variants','followup','transport'].includes(part)){
+   if([1,2,3,4,'variants','followup','transport'].includes(part)&&!(part==='transport'&&[4,36].includes(i))){
     held(proof);
     assert.equal(proof.kind,'SERVICE_CORRECTION');
     assert.match(proof.message,part==='transport'?/original change remains blocked/i:/blocked for traffic risk/);
@@ -72,7 +72,7 @@ test('159 promoted observations keep traffic blocks separate from structural hol
    if(Number.isInteger(part))archived++;else expanded++;
   }
  }
- assert.deepEqual([archived,expanded],[79,80]);
+ assert.deepEqual([archived,expanded],[79,85]);
 });
 
 test('all 18 paired remedies bind to two profiles, preserve the original holds and check both negative controls',async()=>{

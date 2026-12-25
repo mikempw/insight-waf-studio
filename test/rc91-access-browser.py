@@ -121,7 +121,7 @@ def exercise(browser, origin, width):
     def modeled(name):
         service, key = name.split('-', 1)
         return (profile == 'apm,ltm' and service in ('access', 'hook')
-                and key in ('fix-classic', 'fix-classic-localized', 'fix-full'))
+                and key in ('empty', 'fix-classic', 'fix-classic-localized', 'fix-full', 'fix-default', 'fix-localized-default'))
 
     def shown(name):
         expect(at('#vReview')).to_be_visible()
@@ -138,8 +138,15 @@ def exercise(browser, origin, width):
             expect(at('#vTx')).to_have_text('PASS')
             expect(at('#vState')).to_have_text('Change blocked')
             expect(at('#vRisk')).to_have_text('BLOCK')
-            expect(items).to_contain_text('The only configured access ending is Deny')
-            expect(at('#vScript')).to_contain_text('delete apm policy policy-item /Common/path91_start')
+            if name.endswith('-empty'):
+                expect(items).to_contain_text('ACCESS_PROFILE_REVIEW')
+                expect(at('#vScript')).to_contain_text('delete apm profile access /Common/path91_access')
+                expect(at('#vScript')).not_to_contain_text('delete apm policy policy-item')
+            else:
+                expect(items).to_contain_text('The only configured access ending is Deny')
+                expect(at('#vScript')).to_contain_text('delete apm policy policy-item /Common/path91_start')
+            if name.endswith('-default'):
+                expect(at('#vScript')).not_to_contain_text('customization-group')
 
     def verify(name):
         select(name)
