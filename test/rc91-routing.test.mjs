@@ -98,10 +98,10 @@ test('routing replay preserves original misses and checks six inverse omissions 
   counts:{ACCEPTED:144,MCPD_REJECTED:76,SYNTAX_REJECTED:22,INPUT_REJECTED:4},
   priorUnknown:210,priorDisagreements:6,priorFalsePass:0
  });
- assert.deepEqual([r.accepted,r.rejected,r.verified,r.negativeControls],[144,102,116,696]);
+ assert.deepEqual([r.accepted,r.rejected,r.verified,r.negativeControls],[144,102,136,816]);
  assert.equal(Object.keys(r.corrections).length,51);
  assert.ok(Object.values(r.corrections).every(n=>n===2));
- assert.deepEqual([r.rehearsals.total,r.rehearsals.structural],[28,28]);
+ assert.deepEqual([r.rehearsals.total,r.rehearsals.structural],[8,8]);
  for(const flag of ['freshDeviceCheck','committedRecovery','trafficVerified','deploymentEnabled'])assert.equal(r[flag],false);
 });
 
@@ -119,7 +119,7 @@ function worker(name){
  };
 }
 const strict=worker('offline-worker.js'),predict=worker('rc88-native-worker.js');
-async function synthetic(profile,change){
+async function synthetic(profile,change,risk=null){
  const base=modeledBaseline(profile),target='17.5.1.6';
  const tx=await strict({base,change,target,mode:1,strict:true,network:''});
  const model=await predict({base,change,target});
@@ -136,7 +136,13 @@ async function synthetic(profile,change){
  }else{
   assert.equal(bound.source,'RUST_MODEL');
   assert.equal(bound.prediction,model.result.prediction);
-  assert.equal(bound.blocked,tx.status!=='PASS');
+  assert.equal(bound.blocked,tx.status!=='PASS'||!!risk);
+  if(risk){
+   assert.equal(tx.status,'PASS');
+   assert.equal(tx.change_report.decision,'BLOCK');
+   assert.equal(tx.change_report.factors[0].code,risk);
+   assert.equal(tx.change_report.factors[0].points,80);
+  }
   assert.equal(bound.eligible,false);
  }
  assert.equal(builder.routeForText(change),null);
@@ -154,7 +160,9 @@ test('synthetic renamed objects retain the expected forecast without inheriting 
   const counts={};
   for(const {index,text,module} of cases){
    const change=rename(text);
-   const model=await synthetic(profile,change);
+   const risk=[3,23,43].includes(index)?'POLICY_DRAFT':[86,95,96].includes(index)?'POLICY_SHADOW':
+    [88,89,90].includes(index)?'POLICY_ORDINAL':index===118?'POLICY_SELECT':null;
+   const model=await synthetic(profile,change,risk);
    const accepted=reports[p][index][1]==='ACCEPTED';
    const expected=accepted?(model.strict==='PASS'?'MODELED_PASS':'ACCEPTANCE_POSSIBLE'):'REJECTION_RISK';
    assert.equal(model.result.prediction,expected,module);
@@ -168,7 +176,7 @@ test('synthetic renamed objects retain the expected forecast without inheriting 
    const key=model.strict+'_'+expected;
    counts[key]=(counts[key]??0)+1;
   }
-  assert.deepEqual(counts,{PASS_MODELED_PASS:58,REVIEW_ACCEPTANCE_POSSIBLE:14,FAIL_REJECTION_RISK:51});
+  assert.deepEqual(counts,{PASS_MODELED_PASS:68,REVIEW_ACCEPTANCE_POSSIBLE:4,FAIL_REJECTION_RISK:51});
  }
 });
 
@@ -197,11 +205,22 @@ test('single literal best and all matches retain an inverse when hosts, paths an
  }
 });
 
+test('renamed draft conditions retain a verified removal and a publication block',async()=>{
+ for(const profile of profiles){
+  const draft=rename(builder.routingDraft('path-draft',profile).text);
+  const model=await synthetic(profile,draft.replace('/shop','/store'),'POLICY_DRAFT');
+  assert.equal(model.result.prediction,'MODELED_PASS');
+  const ambiguous=await synthetic(profile,draft.replace('/shop','/store/../shop'));
+  assert.equal(ambiguous.strict,'FAIL');
+  assert.equal(ambiguous.result.prediction,'REJECTION_RISK');
+ }
+});
+
 test('synthetic policy combinations outside the advisory grammar stay unknown',async()=>{
  for(const profile of profiles)for(const [id,from,to] of [
   ['path-best','http-uri path','http-uri all'],
   ['path-best','/Common/http { }','/Common/http { context all }'],
-  ['path-draft','/shop','/store'],['path-standard','starts-with','unrecognized'],
+  ['path-draft','/shop','/store /outlet'],['path-standard','starts-with','unrecognized'],
   ['path-standard','forward select','forward request reset'],
   ['path-standard','/Common/first-match','/Tenant/custom']
  ]){

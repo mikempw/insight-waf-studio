@@ -774,14 +774,14 @@ export function verification({$,work,api,secured,host,download}){
           }
           if(evidence?.match&&evidence.comparison?.reason==='RISK_BLOCK'&&evidence.record.native==='ACCEPTED'){
             const {correctionRisk}=await import('./rc88-accepted-review.mjs');
-            const code=correctionRisk(proposal);
+            const code=correctionRisk(proposal,labProfile);
             if(code&&tx.change_report.factors.some(f=>f.code===code&&f.points===80))evidence.trafficCorrection=true;
           }
           const capacity=evidence?.match&&evidence.record.native==='ACCEPTED'&&
             (tx.findings.some(f=>f.code==='POOL_PRIORITY_CAPACITY')||
              tx.change_report.factors.some(f=>f.code==='NO_BACKEND'||f.code==='POOL_PRIORITY_CAPACITY'));
           const trafficReview=evidence?.match&&evidence.blocked&&evidence.record.native==='ACCEPTED'&&
-            evidence.comparison?.reason==='STRICT_REVIEW'&&/ltm virtual \/Common\/(h2lab|h2r|h2extra|h2mode|fplab|fpcontrol)_vip /.test(proposal);
+            ['STRICT_REVIEW','RISK_BLOCK'].includes(evidence.comparison?.reason)&&/ltm virtual \/Common\/(h2lab|h2r|h2extra|h2mode|fplab|fpcontrol)_vip /.test(proposal);
           if(trafficReview||capacity||evidence?.blocked&&(evidence?.timingWarning||
              evidence?.match&&['MCPD_REJECTED','SYNTAX_REJECTED','INPUT_REJECTED'].includes(evidence.record.native))&&
              !evidence.comparison?.review?.correction&&!evidence.serviceAlternative){

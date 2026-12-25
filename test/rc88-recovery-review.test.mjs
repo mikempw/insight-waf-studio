@@ -38,7 +38,7 @@ test('all original historical cases stay held, while complete and interrupted ex
   assert.equal(e.row.verdict,'REVIEW');
   assert.equal(e.row.rollback,0);
   const code=e.row.findings[0];
-  if(e.service&&['MONITOR_ZERO','POOL_PRIORITY_CAPACITY','RATE_MASK_SCOPE'].includes(code)){
+  if(e.service&&e.profile==='asm,ltm'&&['MONITOR_ZERO','POOL_PRIORITY_CAPACITY','RATE_MASK_SCOPE','ASM_ASSOCIATION','ASM_DISABLED'].includes(code)){
    assert.equal(r.held.strict,'PASS');
    assert.equal(r.held.risk,code);
    assert.equal(r.held.decision,'BLOCK');
@@ -57,7 +57,7 @@ test('all original historical cases stay held, while complete and interrupted ex
   controls+=r.held.interrupted+r.alternate.interrupted;
  }
  assert.equal(controls,402);
- assert.deepEqual(risks,{MONITOR_ZERO:2,POOL_PRIORITY_CAPACITY:9,RATE_MASK_SCOPE:18});
+ assert.deepEqual(risks,{MONITOR_ZERO:2,POOL_PRIORITY_CAPACITY:9,RATE_MASK_SCOPE:18,ASM_ASSOCIATION:1,ASM_DISABLED:1});
  assert.deepEqual(tally,{ALTERNATIVE:63,CREDENTIAL_REQUIRED:3,BASELINE_REQUIRED:6,RESIDUAL_STATE:1});
 });
 
@@ -124,7 +124,8 @@ test('misbound reports, incomplete undo, wrong residuals and false passes never 
 });
 
 test('all phases reject corrupt coverage, generated receipts and contradictory assessment fields',async()=>{
- const service=entries.find(e=>e.source==='ltm-web #3');
+ const service=entries.find(e=>e.source==='rc30-asm-services #31');
+ const inactive=entries.find(e=>e.source==='ltm-web #3');
  const monitor=entries.find(e=>e.source==='ltm-verdicts #46');
  const blockedComplete=(t,d)=>d.mode===9&&t.status==='PASS'&&t.change_report.decision==='BLOCK';
  const generated=(t,d)=>d.mode===1;
@@ -134,6 +135,8 @@ test('all phases reject corrupt coverage, generated receipts and contradictory a
  const single=entries.find(e=>e.module&&!e.template&&e.row.recoveryControl.undo.trim().split('\n').length===1);
  const setting=entries.find(e=>e.setting?.kind==='ntp');
  for(const [entry,when,corrupt] of [
+  [inactive,blockedComplete,t=>t.change_report.decision='REVIEW'],
+  [inactive,blockedComplete,t=>t.change_report.factors.find(f=>f.points===80).code='ASM_DISABLED'],
   [monitor,blockedComplete,t=>t.change_report.decision='REVIEW'],
   [monitor,blockedComplete,t=>t.change_report.factors.find(f=>f.points===80).code='RATE_MASK_SCOPE'],
   [monitor,blockedComplete,t=>t.change_report.factors.find(f=>f.points===80).points--],

@@ -68,6 +68,11 @@ export async function transportReviewComparison(base,proposal,profile){
   const pair=transportReviewPair(proposal);
   if(!pair)return null;
   const [advice,text]=pair;
+  // Only these exact catalog pairs have an independent SNI traffic block
+  // despite a removable input graph. Require the alternative to drop SNI.
+  const gateway=proposal.includes(' serverssl-use-sni enabled ')&&
+   proposal.includes(' /Common/http2 { ')&&text.includes(' /Common/http2 { ')&&
+   !text.includes(' serverssl-use-sni ');
   const [original,sha256]=await Promise.all([digest(proposal),digest(text)]);
   if(original===sha256)return null;
   for(const modules of profiles){
@@ -75,7 +80,7 @@ export async function transportReviewComparison(base,proposal,profile){
    const input=matrixLookup({...scope,proposalSha256:original});
    const alternative=matrixLookup({...scope,proposalSha256:sha256});
    if(![input,alternative].every(r=>r?.exact&&!r.conflict&&!r.template&&!r.eligible&&r.native==='ACCEPTED')||
-      input.strict!=='REVIEW'||alternative.strict!=='PASS')return null;
+      input.strict!==(gateway?'PASS':'REVIEW')||alternative.strict!=='PASS')return null;
   }
   return Object.freeze({advice,text,sha256,strict:'PASS',trafficReview:true,eligible:false,
    nativeVerified:false,deploymentEnabled:false,rollbackVerified:false});

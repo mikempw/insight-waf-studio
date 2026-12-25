@@ -10,6 +10,7 @@ import {selectCases} from '../test/ve-corpus.mjs';
 import {modeledBaseline} from '../public/merge-generator.mjs';
 import {rehearseStructure} from '../public/rc91-structural-inverse.mjs';
 import matrix from '../public/rc91-matrix-data.mjs';
+import {checkAccepted,inverseProof,start} from './rc91-review-baseline.mjs';
 
 const hash=x=>createHash('sha256').update(x).digest('hex');
 const held={status:'HOLD',blocked:true,eligible:false,rollbackVerified:false,
@@ -37,8 +38,11 @@ export async function acceptedInverses(){
   return structuredClone(ctx.result);
  }
  const cases=[],evidence=new Set(),seen=new Set();
+ const asmBlocks=new Map();
  for(const part of parts){
   const record=await readObservation(part);
+  const prior=start.results.find(row=>row.part===part);
+  assert.equal(prior.inputs,record.inputs);
   assert.ok(!evidence.has(record.evidence));
   evidence.add(record.evidence);
   assert.deepEqual(record.profiles.map(r=>r.modules),profiles);
@@ -54,7 +58,25 @@ export async function acceptedInverses(){
     assert.equal(hash(change),proposal);
     const tx=await inspect({base,change,strict:true,target:matrix.version,mode:1,network:''});
     assert.deepEqual([tx.change_report.sha256.baseline,tx.change_report.sha256.proposal],[baseline,proposal]);
-    if(tx.status==='PASS')continue;
+    if(tx.status==='PASS'){
+     if(prior.rows[p].strict[i]==='R')checkAccepted(part,i,p,tx);
+     const factor=tx.change_report.factors.find(f=>['ASM_ASSOCIATION','ASM_DISABLED'].includes(f.code));
+     if(factor){
+      assert.equal(modules,'asm,ltm');
+      assert.equal(inverseProof(part,i)?.[2],1);
+      assert.equal(factor.points,80);
+      assert.equal(tx.change_report.decision,'BLOCK');
+      asmBlocks.set(proposal,factor.code);
+     }
+     continue;
+    }
+    assert.equal(prior.rows[p].strict[i],'R');
+    assert.ok(!(inverseProof(part,i)?.[2]&(1<<p)));
+    // The same declaration still lacks ASM on the APM inventory.
+    if(asmBlocks.has(proposal)){
+     assert.equal(modules,'apm,ltm');
+     assert.ok(tx.findings.some(f=>f.code===asmBlocks.get(proposal)));
+    }
     assert.deepEqual([tx.forward_status,tx.status,tx.change_report.decision,tx.rollback_gate.verified],
      ['REVIEW','REVIEW','BLOCK',false]);
     assert.ok(!seen.has(modules+'/'+proposal));
@@ -66,6 +88,8 @@ export async function acceptedInverses(){
    }
   }
  }
+ assert.equal(asmBlocks.size,22);
+ assert.equal(cases.filter(c=>c.modules==='apm,ltm'&&asmBlocks.has(c.proposal)).length,22);
  const count=rows=>({reviews:rows.length,structural:rows.filter(r=>r.structuralMatch).length,
   missingPrior:rows.filter(r=>r.outcome==='MISSING_PRIOR').length,
   templates:rows.filter(r=>r.outcome==='UNSUPPORTED').length,

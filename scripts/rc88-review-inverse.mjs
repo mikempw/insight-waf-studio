@@ -13,12 +13,13 @@ import {refresh,replayBase} from '../test/rc30-coverage.mjs';
 import {teardown} from '../test/qualification-recovery.mjs';
 import {singletons} from '../test/rc46-platform.mjs';
 import {reviewReplay} from './rc88-review-replay.mjs';
+import {checkAccepted} from './rc91-review-baseline.mjs';
 import {decision} from './rc88-ve-parity.mjs';
 import {serviceRisk,serviceBlocked} from '../public/rc88-recovery-review.mjs';
 
 const hash=x=>createHash('sha256').update(x).digest('hex');
-const currentWorker='bdfc981c78f8af985ae59f83221438c7e54030c08d2962708335b42759edf8e2';
-const engine='cd51c829a27cc72b63866e0beb1bdd29d0103850f7802e1014a482a87f8751bd';
+const currentWorker='2d9b2727d0a5627db9536eb912b8f527766f1dd47a38c7d0820514fea9d6bfd8';
+const engine='bc7ac2f2a1656f868126fc90c82c68d134d340d63a5fb7029834ccaccfad6cc9';
 
 // Preserve every byte of each top-level stanza, including multiline rules.
 // Reject unrecognized shapes, aliases, duplicates and unexpected operations.
@@ -77,7 +78,18 @@ function targets(root,worker){
    if(risk){
     assert.ok(serviceBlocked(r,risk));
     if(r.status==='PASS'){
-     assert.equal(r.generated_rollback.script,undo+'\n');
+     if(risk==='ASM_ASSOCIATION'||risk==='ASM_DISABLED'){
+      // The archived teardown keeps the pool until after the iRule and
+      // policy. The current generator removes it once the listener is gone.
+      // Pin the generated order separately and retain the supplied script
+      // unchanged for the historical byte reconstruction and all omissions.
+      checkAccepted(3,risk==='ASM_ASSOCIATION'?142:181,0,r);
+      const steps=undo.split('\n');
+      assert.equal(steps.length,7);
+      assert.match(steps[4],/^delete ltm pool /);
+      steps.splice(2,0,steps.splice(4,1)[0]);
+      assert.equal(r.generated_rollback.script,steps.join('\n')+'\n');
+     }else assert.equal(r.generated_rollback.script,undo+'\n');
      assert.equal(r.generated_rollback.native_verified,false);
      assert.equal(r.generated_rollback.matches_baseline,true);
      assert.deepEqual(r.findings,[]);
@@ -120,7 +132,7 @@ export async function inverseAudit(){
     continue;
    }
    assert.equal(hash(undo),row.structuralInverseSha256);
-   const risk=serviceRisk(row.findings);
+   const risk=serviceRisk(row.findings,row.modules);
    for(const r of await compare(base,change,undo,row.version,risk)){
     assert.equal(r.status,risk?'PASS':'REVIEW');
     assert.equal(r.manual_rollback.matches_baseline,true);

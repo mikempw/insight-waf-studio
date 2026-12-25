@@ -32,18 +32,18 @@ function held(proof){
   assert.equal(proof[field],false);
 }
 
-test('the remaining 415 expanded and 450 archived reviews keep all recovery gates closed',{timeout:180000},async()=>{
+test('the remaining 411 expanded and 432 archived reviews keep all recovery gates closed',{timeout:180000},async()=>{
  const audit=await rehearsalAudit();
  assert.deepEqual(audit,{
-  total:865,counts:{OTHER_PROFILE:669,CREDENTIAL_REQUIRED:2,SERVICE_CORRECTION:56,CURRENT_SETTING:6,
+  total:843,counts:{OTHER_PROFILE:669,CREDENTIAL_REQUIRED:2,SERVICE_CORRECTION:34,CURRENT_SETTING:6,
    FIRST_USE_BLOCKED:36,STRUCTURAL_ONLY:96},
-  expanded:{STRUCTURAL_ONLY:96,FIRST_USE_BLOCKED:34,OTHER_PROFILE:265,SERVICE_CORRECTION:20},
-  structural:821,alternatives:731,pairedCorrections:20,comparisons:0,deploymentEnabled:false
+  expanded:{STRUCTURAL_ONLY:96,FIRST_USE_BLOCKED:34,OTHER_PROFILE:265,SERVICE_CORRECTION:16},
+  structural:799,alternatives:709,pairedCorrections:16,comparisons:0,deploymentEnabled:false
  });
- assert.equal(Object.values(audit.expanded).reduce((a,b)=>a+b),415);
+ assert.equal(Object.values(audit.expanded).reduce((a,b)=>a+b),411);
 });
 
-test('131 promoted observations keep traffic blocks separate from structural holds',async()=>{
+test('153 promoted observations keep traffic blocks separate from structural holds',async()=>{
  await prepareFull();
  let archived=0,expanded=0;
  for(const part of parts)for(const [i,row] of cases(part).entries()){
@@ -59,7 +59,7 @@ test('131 promoted observations keep traffic blocks separate from structural hol
     requests.push([request.mode,tx.status,tx.rollback_gate.verified]);
     return tx;
    });
-   if([2,3,4,'variants','followup'].includes(part)){
+   if([1,2,3,4,'variants','followup'].includes(part)){
     held(proof);
     assert.equal(proof.kind,'SERVICE_CORRECTION');
     assert.match(proof.message,/blocked for traffic risk/);
@@ -72,7 +72,7 @@ test('131 promoted observations keep traffic blocks separate from structural hol
    if(Number.isInteger(part))archived++;else expanded++;
   }
  }
- assert.deepEqual([archived,expanded],[61,70]);
+ assert.deepEqual([archived,expanded],[79,74]);
 });
 
 test('all 18 paired remedies bind to two profiles, preserve the original holds and check both negative controls',async()=>{
@@ -104,7 +104,7 @@ test('all 18 paired remedies bind to two profiles, preserve the original holds a
    assert.equal(alt.modules,text.startsWith('ltm lsn-pool ')?'cgnat,'+modules:modules);
    assert.equal(alt.negativeControlRejected,true);
    assert.equal(alt.strict,true);
-   const pass=['variants','followup'].includes(part)&&[41,42,57,77].some(i=>cases(part)[i].text===text);
+   const pass=['variants','followup'].includes(part)&&(modules==='asm,ltm'?[21,22,41,42,57,77]:[41,42,57,77]).some(i=>cases(part)[i].text===text);
    if(pass)for(const {tx} of calls.slice(0,3))assert.equal(tx.change_report.decision,'BLOCK');
    assert.deepEqual(calls.map(c=>[c.data.mode,c.tx.status,c.tx.rollback_gate.verified]),[
     [1,pass?'PASS':'REVIEW',pass],[9,pass?'PASS':'REVIEW',pass],[9,'FAIL',false],

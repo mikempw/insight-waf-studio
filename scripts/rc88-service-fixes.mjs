@@ -12,14 +12,14 @@ import {boundMergeRecovery} from '../public/rollback-evidence.mjs';
 import {modeledBaseline} from '../public/merge-generator.mjs';
 import {lookupMcpd} from '../public/rc88-mcpd-index.mjs';
 import {cases86} from '../test/rc86-cases.mjs';
-import {operationalRisk} from '../test/rc85-operational.mjs';
+import {serviceRisk} from '../public/rc88-recovery-review.mjs';
 import {expectedReviews} from '../test/rc88-review-trial.mjs';
 import paired from '../test/rc88-ve-forecast.json' with {type:'json'};
 import {projectReviews88} from './rc88-evidence.mjs';
 import {restoredBytes} from './rc88-review-inverse.mjs';
 import {decision} from './rc88-ve-parity.mjs';
 import snapshot from '../public/qualification-data.mjs';
-const currentWorker='bdfc981c78f8af985ae59f83221438c7e54030c08d2962708335b42759edf8e2';
+const currentWorker='2d9b2727d0a5627db9536eb912b8f527766f1dd47a38c7d0820514fea9d6bfd8';
 
 const hash=s=>createHash('sha256').update(s).digest('hex');
 const version='17.5.1.6',build='0.0.25';
@@ -32,7 +32,7 @@ function verifier(path){
  runInNewContext(worker,ctx);
  if(path){
   const bytes=readFileSync(new URL('../offline/bin/linux-x86_64/bigip-offline',import.meta.url));
-  assert.equal(hash(bytes),'cd51c829a27cc72b63866e0beb1bdd29d0103850f7802e1014a482a87f8751bd');
+  assert.equal(hash(bytes),'bc7ac2f2a1656f868126fc90c82c68d134d340d63a5fb7029834ccaccfad6cc9');
   writeFileSync(join(path,'verify'),bytes,{mode:0o500,flag:'wx'});
  }
  const cache=new Map();
@@ -83,7 +83,7 @@ async function audit(verify){
   const alt=confirm(corrected,base,modules,'PASS');
   assert.equal(held.correction.reference,alt.sources[0][1]);
   assert.equal(original.replace(held.correction.before,()=>held.correction.after),corrected);
-  const counts=[],risk=operationalRisk(original);
+  const counts=[],risk=serviceRisk(held.findings,modules);
   for(const custom of [undefined,renamed]){
    const draft=generateServiceFix(index,custom);
    const before=await verify(base,draft.original);

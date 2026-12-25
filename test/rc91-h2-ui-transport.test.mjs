@@ -65,6 +65,8 @@ test('FastL4 transport, IP protocol and earlier IDs remain distinct and exactly 
 
 async function checkComparison(row,receipts){
  const {text,id}=row;
+ const gateway=['terminating-sni','bridge-sni','terminating-routerssl','bridge-routerssl',
+  'bridge-review-sni-both','bridge-review-sni-implicit'].includes(id);
  const statuses=receipts.get(text);
  assert.ok(statuses);
  const pair=transportReviewPair(text);
@@ -79,11 +81,15 @@ async function checkComparison(row,receipts){
   const comparison=await transportReviewComparison(base,text,modules);
   assert.equal(!!correction,refused,id);
   assert.equal(!!comparison,!!pair,id);
-  assert.equal(!!comparison,original.native==='ACCEPTED'&&original.strict==='REVIEW',id);
+  assert.equal(!!comparison,original.native==='ACCEPTED'&&(original.strict==='REVIEW'||gateway),id);
   if(!correction&&!comparison)continue;
   if(comparison){
    assert.equal(original.native,'ACCEPTED');
-   assert.equal(original.strict,'REVIEW');
+   assert.equal(original.strict,gateway?'PASS':'REVIEW');
+   if(gateway){
+    assert.ok(text.includes(' serverssl-use-sni enabled '),id);
+    assert.ok(!comparison.text.includes(' serverssl-use-sni '),id);
+   }
    assert.deepEqual([comparison.advice,comparison.text],pair);
    assert.equal(comparison.strict,'PASS');
    assert.equal(comparison.trafficReview,true);

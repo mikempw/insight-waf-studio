@@ -54,7 +54,7 @@ test('bind to the exact target and strict report without granting recovery',asyn
 
 test('RC.91 preserves the RC.88 forward predictions and strictly blocks 182 rejected originals and their measured variants',async()=>{
  const active=await forecasts(false,true);
- assert.equal(active.worker,'0ea0d10b97f7e3a4283a4931006d5574f00043f33603e3295d4633960bceca41');
+ assert.equal(active.worker,'af5da6af9b3e49833ffcb70fb5359ed75fc175de5c66ce19d9d7fcb42fde575b');
  const frozen=JSON.parse(readFileSync('test/rc88-native-forecast.json'));
  checkActiveForecast(active,frozen);
  // Every newly accepted APM forecast is exact and profile-bound.
@@ -66,6 +66,23 @@ test('RC.91 preserves the RC.88 forward predictions and strictly blocks 182 reje
   assert.deepEqual(currentAPM[0][i],priorAPM[0][i]);
   assert.deepEqual(currentAPM[1][i],['PASS','MODELED_PASS','STRICT_PASS']);
  }
+ // Both VEs accepted the inactive/disabled policies. Only the ASM
+ // inventory supports the modeled inverse. Never transfer it to APM.
+ let asm=0;
+ for(const [p,{rows}] of frozen.results.entries())for(const [i,r] of rows[0].entries()){
+  if(!['ASM_INACTIVE','ASM_DISABLED'].includes(r[2]))continue;
+  const current=active.results[p].rows;
+  assert.deepEqual(current[0][i],['PASS','MODELED_PASS','STRICT_PASS']);
+  assert.deepEqual(current[1][i],rows[1][i]);
+  assert.equal(current[1][i][0],'REVIEW');
+  asm++;
+ }
+ assert.equal(asm,22);
+ const wrongProfile=structuredClone(active);
+ const {rows}=wrongProfile.results.find(g=>g.part===3);
+ rows[1][142]=rows[0][142];
+ assert.throws(()=>checkActiveForecast(wrongProfile,frozen));
+ assert.throws(()=>compare(wrongProfile,true));
  // A neighboring undeclared group member must not inherit the new inverse.
  const tampered=structuredClone(active);
  tampered.results.find(g=>g.part===5).rows[1][124]=currentAPM[1][123];

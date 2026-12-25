@@ -55,7 +55,12 @@ export async function forecasts(native=false,current=false){
      if(part===5)assert.equal(tx.change_report.decision,'READY_FOR_REVIEW');
      else{
       assert.equal(tx.change_report.decision,'BLOCK');
-      assert.ok(['MONITOR_ZERO','POOL_PRIORITY_CAPACITY','RATE_MASK_SCOPE'].includes(tx.change_report.factors[0].code));
+      const factor=tx.change_report.factors[0];
+      assert.equal(factor.points,80);
+      if(inverseProof(part,j)[2]===1){
+       assert.equal(side,0);
+       assert.equal(factor.code,part===3&&j===181?'ASM_DISABLED':'ASM_ASSOCIATION');
+      }else assert.ok(['MONITOR_ZERO','POOL_PRIORITY_CAPACITY','RATE_MASK_SCOPE'].includes(factor.code));
      }
      assert.notEqual(tx.applied,true);
     }
@@ -104,14 +109,18 @@ export function checkActiveForecast(active,frozen){
  assert.equal(count,82);
  // Pin the additional paired refusals separately from older adjustments.
  // Each position includes both profiles and the original risk explanation.
- const changed=[],additional=[],accepted=[];
+ const changed=[],additional=[],accepted=[],asm=[];
  for(const [group,{part,inputs,rows}] of expected.entries()){
   const receipt=readReceipt(part);
   assert.equal(receipt.inputs,inputs);
   for(let i=0;i<rows[0].length;i++)for(const [side,row] of rows.entries()){
    if(onAcceptedProfile(part,i,side)){
     assert.deepEqual(row[i].slice(0,2),['REVIEW','ACCEPTANCE_POSSIBLE']);
-    accepted.push([part,i,side,row[i][2]]);
+    if(inverseProof(part,i)[2]===1){
+     assert.equal(side,0);
+     assert.deepEqual(rows[1][i],row[i]);
+     asm.push([part,i,side,row[i][2]]);
+    }else accepted.push([part,i,side,row[i][2]]);
     for(const peer of receipt.reports)assert.deepEqual(peer[i],[0,'ACCEPTED']);
     row[i]=['PASS','MODELED_PASS','STRICT_PASS'];
     continue;
@@ -130,6 +139,9 @@ export function checkActiveForecast(active,frozen){
    row[i]=['FAIL','REJECTION_RISK','STRICT_FAILURE'];
   }
  }
+ // The APM peer retains its strict review even when both merges were accepted.
+ assert.equal(asm.length,22);
+ assert.equal(hash(JSON.stringify(asm)),'6aa21a28655fcc6115725f1cd5ab6e0dadbe79302c705e1a78ab72fae3fb3cf9');
  assert.equal(accepted.length,77);
  assert.deepEqual(accepted.filter(([part])=>part===5).map(row=>row.slice(0,3)),[[5,123,1],[5,125,1],[5,126,1]]);
  assert.equal(hash(JSON.stringify(accepted)),'c19ffa8b1eedb15da0f2ec7f3a3d1cc116a92eb86476273455fe2b755254f4c2');
