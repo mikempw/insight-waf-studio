@@ -20,7 +20,15 @@ fn endpoint(s: &str) -> bool {
         .is_ok_and(|a| !matches!(a.octets()[0], 0 | 127 | 224..=255))
 }
 
+fn source_finding(code: &str) -> bool {
+    matches!(
+        code,
+        "PERSIST_MASK" | "PERSIST_MASK_SCOPE" | "PERSIST_TIMEOUT_SCOPE" | "FIELD_REPEAT"
+    )
+}
+
 pub fn classify(tx: &Value, base: &str, change: &str, codes: &[&str]) -> Option<Value> {
+    let source_first = change.starts_with("ltm persistence source-addr ");
     if change.len() > 2600
         || !paired::lab(base)
         || !change.contains("ltm virtual ")
@@ -50,7 +58,7 @@ pub fn classify(tx: &Value, base: &str, change: &str, codes: &[&str]) -> Option<
                     | "SNAT_TRANSLATION_DUPLICATE"
                     | "UNKNOWN_RD"
                     | "UNRESOLVED"
-            )
+            ) || (source_first && source_finding(c))
         })
     {
         return None;
@@ -69,6 +77,7 @@ pub fn classify(tx: &Value, base: &str, change: &str, codes: &[&str]) -> Option<
     let mut nodes = Vec::new();
     let mut virtual_server = None;
     let mut derived = Vec::new();
+    let mut source_options = None;
     let mut translation = crate::snat::Translation::default();
     for line in change.lines() {
         let row: Vec<&str> = line.split_ascii_whitespace().collect();
@@ -137,6 +146,11 @@ pub fn classify(tx: &Value, base: &str, change: &str, codes: &[&str]) -> Option<
                 if derived.len() < 2 =>
             {
                 derived.push((ty, name, *parent))
+            }
+            (("ltm", "source-addr"), opts)
+                if source_first && names.len() == 1 && changes.len() == 5 =>
+            {
+                source_options = Some((name, opts.to_vec()));
             }
             (
                 ("ltm", "virtual"),
@@ -212,6 +226,23 @@ pub fn classify(tx: &Value, base: &str, change: &str, codes: &[&str]) -> Option<
             return None;
         }
     }
+    // A source profile with explicit settings is a separate service shape.
+    // Do not let it inherit an unrelated stock persistence or SNAT result.
+    if let Some((name, options)) = source_options {
+        let default = primary == [(name, Some(true))] && fallback.is_none();
+        let backup = http && primary == [(COOKIE, Some(true))] && fallback == Some(name);
+        if tls
+            || !(default || backup)
+            || !translation.empty()
+            || rest != ["source-address-translation", "{", "type", "automap", "}"]
+        {
+            return None;
+        }
+        return source_settings(&options, codes, backup);
+    }
+    if codes.iter().any(|c| source_finding(c)) {
+        return None;
+    }
     // The measured SNAT shapes all have the same persistence settings.
     // Do not infer behavior for a simultaneous persistence variation.
     if derived.is_empty()
@@ -233,6 +264,57 @@ pub fn classify(tx: &Value, base: &str, change: &str, codes: &[&str]) -> Option<
         return None;
     }
     decide(http, &primary, fallback, &derived)
+}
+
+fn source_settings(settings: &[&str], codes: &[&str], backup: bool) -> Option<Value> {
+    let ["defaults-from", SOURCE, options @ ..] = settings else {
+        return None;
+    };
+    let [issue, "ROLLBACK_REQUIRED"] = codes else {
+        return None;
+    };
+    let positive = |s: &str| s.parse::<u32>().is_ok_and(|n| n > 0 && n.to_string() == s);
+    let contiguous = |s: &str| {
+        s.parse::<std::net::Ipv4Addr>().is_ok_and(|ip| {
+            let bits = u32::from(ip);
+            bits > 0 && bits.leading_ones() == bits.count_ones()
+        })
+    };
+    let ["mask", mask, "timeout", seconds, extra @ ..] = options else {
+        return None;
+    };
+    // The literal value must account for the entire review. An accepted
+    // exceptional setting covers neither a second ambiguity nor a fallback.
+    let hint = match (*issue, *mask, *seconds, extra) {
+        ("PERSIST_MASK", m, t, []) if positive(t) && m.len() <= 32
+            && m.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || matches!(b, b'.' | b'/'))
+            && !contiguous(m) => {
+            return risk("PERSIST_MASK", if backup {
+                "Use a dotted IPv4 mask on the source address fallback. Recheck the cookie primary and fallback as a pair."
+            } else {
+                "Use a dotted IPv4 mask on the source address profile. Check which clients share a persistence group."
+            });
+        }
+        _ if backup => return None,
+        ("FIELD_REPEAT", m, t, [key, other]) if contiguous(m) && positive(t)
+            && match *key {
+                "mask" => *other != m && contiguous(other),
+                "timeout" => *other != t && positive(other),
+                _ => false,
+            } => return risk("PERSIST_REPEAT","Set the source address mask and timeout once each. Recheck the profile with the intended values."),
+        ("PERSIST_TIMEOUT_SCOPE", m, "indefinite", []) if contiguous(m) =>
+            "Review the indefinite timeout and plan for persistence table capacity.",
+        ("PERSIST_MASK_SCOPE", "0.0.0.0" | "none", t, []) if positive(t) =>
+            "Use an explicit nonzero IPv4 mask to compare client groups.",
+        ("PERSIST_MASK_SCOPE", m, t, []) if positive(t) && m.parse::<std::net::Ipv6Addr>()
+            .is_ok_and(|ip| {
+                let bits = u128::from(ip);
+                bits > 0 && bits.leading_ones() == bits.count_ones()
+            }) => "This IPv4 listener has an IPv6 mask. Confirm the intended client family before relying on grouping.",
+        _ => return None,
+    };
+    Some(json!({"prediction":"ACCEPTANCE_POSSIBLE","code":issue,
+        "action":format!("{hint} Verify the effective profile and rollback separately. Merge acceptance cannot establish session affinity.")}))
 }
 
 fn possible() -> Option<Value> {

@@ -50,6 +50,10 @@ impl Results {
                     finding["f5_reference"] = json!({"message_id":"0107176c","source":"17.5.1.6 VE"});
                     finding["remediation"] = json!("Reuse the existing node for another pool or supply a distinct address in this route domain.");
                 }
+                "PERSIST_TIMEOUT_ZERO" | "PERSIST_MASK_NONCONTIGUOUS" => {
+                    let id = if code == "PERSIST_TIMEOUT_ZERO" { "01070695" } else { "01071329" };
+                    finding["f5_reference"] = json!({"message_id":id,"source":"17.5.1.6 VE source-address persistence example"});
+                }
                 "FASTHTTP_SOURCE_PERSISTENCE" => {
                     finding["f5_reference"] = json!({"message_id":"01070650","source":"17.5.1.6 VE FastHTTP and source-address example"});
                     finding["remediation"] = json!("To keep source-address persistence use TCP and HTTP profiles. To keep FastHTTP remove persistence if the service allows it. Recheck the entire change and its rollback.");
@@ -158,6 +162,18 @@ pub(crate) fn pairs<'s, 'a>(
         Some((t, nested))
     })
 }
+// Shared by the configuration and flow checks. A literal IP address
+// alone does not establish a supported IPv4 persistence mask.
+pub(crate) fn source_mask(input: &str) -> Option<std::net::Ipv4Addr> {
+    let mask = input.parse::<std::net::Ipv4Addr>().ok()?;
+    let bits = u32::from(mask);
+    (bits != 0 && bits.leading_ones() == bits.count_ones()).then_some(mask)
+}
+
+pub(crate) fn source_timeout(input: &str) -> Option<u32> {
+    input.parse::<u32>().ok().filter(|n| *n > 0 && n.to_string() == input)
+}
+
 // Some stock names are known only as primary attachments in a qualified
 // listener. Protect their identity without making them universal fallbacks.
 pub(crate) fn reserved_persistence(name: &str) -> bool {

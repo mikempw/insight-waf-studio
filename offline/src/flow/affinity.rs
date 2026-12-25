@@ -1,6 +1,8 @@
-//! Describe explicit stock profile attachments only. Source addresses in
-//! requests never become lookup keys and the candidate set is never narrowed.
+//! Describe stock profile roles and, separately, explicit custom IPv4 masks.
+//! No persistence records are looked up or candidate members filtered.
 use super::*;
+#[path = "source_group.rs"]
+mod source_group;
 
 const SOURCE: &str = "/Common/source_addr";
 const COOKIE: &str = "/Common/cookie";
@@ -99,7 +101,8 @@ fn configured(db: &Db, v: &Obj, fast: bool) -> Result<(&'static str, &'static st
     }
 }
 
-pub(super) fn attach(db: &Db, v: &Obj, r: &mut Value) {
+pub(super) fn attach(db: &Db, v: &Obj, q: &Request, r: &mut Value) {
+    source_group::attach(db, v, q, r);
     let fast = checks::pairs(list(v, "profiles")).any(|(n, _)| n.word == FAST);
     if !fast
         && val(v, "fallback-persistence") != Some(SOURCE)

@@ -626,7 +626,7 @@ fn trace_with<'a, 'b: 'a>(
         return r;
     }
     r["default_pool"] = json!(val(v, "pool").filter(|s| *s != "none"));
-    affinity::attach(db, v, &mut r);
+    affinity::attach(db, v, q, &mut r);
     http_stack::attach(db, v, &mut r);
     sni::attach(db, v, q, &mut r);
     waf::attach(db, v, q, &mut r);
@@ -697,6 +697,7 @@ const STEPS: &[&str] = &[
     "translate_address",
     "translate_port",
     "persistence",
+    "source_group",
     "fallback_persistence",
     "default_persistence",
 ];
@@ -786,7 +787,7 @@ pub(super) fn attach(
     if !q.sni.is_empty() {
         result["request"]["sni"] = json!(q.sni);
     }
-    if ["sni","http_stack"].iter().any(|k|before.get(*k).is_some()||risk.get(*k).is_some()) {
+    if ["sni","http_stack","source_group"].iter().any(|k|before.get(*k).is_some()||risk.get(*k).is_some()) {
         result["review"] = json!(true);
     }
     // Comparing configured limits is possible without live connection counters.
@@ -820,6 +821,7 @@ pub(super) fn attach(
             && back["dns_site"]["status"] != "UNRESOLVED"
             && back["dnat"]["status"] != "UNRESOLVED"
             && back["limits"]["status"] != "UNRESOLVED"
+            && back["source_group"]["status"] != "UNRESOLVED"
             && back["sni"]["status"] != "UNRESOLVED"
             && back["http_stack"]["status"] != "UNRESOLVED"
             && back["irule"]["status"] != "UNRESOLVED"
