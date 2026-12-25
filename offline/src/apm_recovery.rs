@@ -8,6 +8,9 @@ use crate::{
 const POLICY: &str = "apm policy access-policy";
 const PROFILE: &str = "apm profile access";
 const WEBTOP: &str = "apm resource webtop";
+const ITEM: &str = "apm policy policy-item";
+const DENY: &str = "apm policy agent ending-deny";
+const CUSTOMIZATION: &str = "apm policy customization-group";
 const LOG: &str = "/Common/default-log-setting";
 type Release = Option<[u32; 4]>;
 
@@ -17,6 +20,112 @@ pub(crate) fn modeled_kind(kind: &str) -> bool {
 
 fn body<'a>(o: &'a Obj) -> &'a [Tok<'a>] {
     o.fields.get("<body>").map_or(&[], |b| b.args.as_slice())
+}
+
+// Manual structural replay only. Do not include graph objects in modeled_kind
+// or deletable: deleting declarations cannot verify session behavior.
+pub(crate) fn graph_kind(kind: &str) -> bool {
+    matches!(kind, ITEM | DENY | CUSTOMIZATION)
+}
+
+enum GraphPart<'a> {
+    Start(&'a str),
+    Ending(&'a str),
+    Agent,
+    Customization,
+}
+
+fn graph_part<'a>(o: &'a Obj<'a>) -> Option<GraphPart<'a>> {
+    match (o.kind.as_str(), body(o)) {
+        (CUSTOMIZATION, [source, style, kind, value]) => (source.word == "source"
+            && kind.word == "type"
+            && matches!(
+                (style.word, value.word),
+                ("modern" | "standard", "logout")
+                    | (
+                        "modern",
+                        "eps" | "errormap" | "framework-installation" | "general-ui"
+                    )
+            ))
+        .then_some(GraphPart::Customization),
+        (DENY, []) => Some(GraphPart::Agent),
+        (DENY, [key, group])
+            if key.word == "customization-group"
+                && group.word != o.name
+                && checks::absolute(group.word)
+                && group.word.strip_prefix("/Common/").is_some_and(|n| {
+                    n.len() <= 63
+                        && n.bytes()
+                            .all(|c| c.is_ascii_alphanumeric() || b"_-".contains(&c))
+                }) =>
+        {
+            Some(GraphPart::Agent)
+        }
+        (ITEM, [caption, start, rules, values]) => {
+            let [rule] = values.group.as_deref()? else {
+                return None;
+            };
+            let [a, b, c, next] = rule.group.as_deref()? else {
+                return None;
+            };
+            ([caption.word, start.word, rules.word] == ["caption", "Start", "rules"]
+                && [a.word, b.word, c.word] == ["caption", "fallback", "next-item"])
+            .then_some(GraphPart::Start(next.word))
+        }
+        (ITEM, [agents, values, caption, deny, kind, ending]) => {
+            let [agent, opts] = values.group.as_deref()? else {
+                return None;
+            };
+            let [key, value] = opts.group.as_deref()? else {
+                return None;
+            };
+            ([agents.word, caption.word, deny.word, kind.word, ending.word]
+                == ["agents", "caption", "Deny", "item-type", "ending"]
+                && key.word == "type"
+                && value.word == "ending-deny")
+                .then_some(GraphPart::Ending(agent.word))
+        }
+        _ => None,
+    }
+}
+
+pub(crate) fn graph_removals(base: &Db, state: &Db, release: Release) -> Set<String> {
+    let mut keys = Set::new();
+    let (mut start, mut end, mut agent) = (None, None, None);
+    for (key, o) in state {
+        if !graph_kind(&o.kind) || o.source != "candidate" {
+            continue;
+        }
+        // At most two items, one agent and six customization declarations.
+        if keys.len() >= 9
+            || base.contains_key(key)
+            || !crate::asm_recovery::declaration(o, release)
+        {
+            return Set::new();
+        }
+        match graph_part(o) {
+            Some(GraphPart::Customization) => (),
+            Some(GraphPart::Agent) if agent.is_none() => agent = Some(o),
+            Some(GraphPart::Start(target)) if start.is_none() => start = Some(target),
+            Some(GraphPart::Ending(target)) if end.is_none() => end = Some((o, target)),
+            _ => return Set::new(),
+        }
+        keys.insert(key.clone());
+    }
+    // Require the actual Start -> Deny -> ending-agent chain. A separate
+    // logout group may be unreferenced. A missing reference never authorizes
+    // creating or deleting the referenced object outside this candidate.
+    match (start, end, agent) {
+        (Some(next), Some((end, target)), Some(agent))
+            if next == end.name
+                && target == agent.name
+                && unique_candidate(state, POLICY)
+                && unique_candidate(state, PROFILE) =>
+        {
+            keys
+        }
+        _ => Set::new(),
+    }
 }
 
 fn nominal(o: &Obj) -> bool {
@@ -190,7 +299,7 @@ pub(crate) fn supported(o: &Obj, state: &Db, release: Release) -> bool {
 }
 
 pub(crate) fn still_referenced(kind: &str, name: &str, state: &Db) -> bool {
-    modeled_kind(kind)
+    (modeled_kind(kind) || graph_kind(kind))
         && state
             .values()
             .any(|o| (o.kind != kind || o.name != name) && uses(o, name))
