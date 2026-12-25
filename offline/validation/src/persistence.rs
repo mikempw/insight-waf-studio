@@ -9,6 +9,17 @@ use serde_json::{json, Value};
 const COOKIE: &str = "/Common/cookie";
 const SOURCE: &str = "/Common/source_addr";
 
+// Compare canonical endpoints, without treating service port numbers as
+// evidence of an HTTP or TLS profile. Restrict this inference to a minimal
+// modeled inventory and to the two explicitly declared backend members.
+fn port_number(s: &str) -> bool {
+    s.parse::<u16>().is_ok_and(|n| n != 0 && n.to_string() == s)
+}
+fn endpoint(s: &str) -> bool {
+    s.parse::<std::net::Ipv4Addr>()
+        .is_ok_and(|a| !matches!(a.octets()[0], 0 | 127 | 224..=255))
+}
+
 pub fn classify(tx: &Value, base: &str, change: &str, codes: &[&str]) -> Option<Value> {
     if change.len() > 2600
         || !paired::lab(base)
@@ -54,6 +65,7 @@ pub fn classify(tx: &Value, base: &str, change: &str, codes: &[&str]) -> Option<
     let mut policy = None;
     let mut profile = None;
     let mut pool = None;
+    let mut backend_port = None;
     let mut nodes = Vec::new();
     let mut virtual_server = None;
     let mut derived = Vec::new();
@@ -92,16 +104,19 @@ pub fn classify(tx: &Value, base: &str, change: &str, codes: &[&str]) -> Option<
                 ("ltm", "pool"),
                 ["members", "{", m, "{", "address", addr, "}", n, "{", "address", addr2, "}", "}", "monitor", "/Common/http", "load-balancing-mode", "round-robin"],
             ) if pool.is_none() => {
-                if nodes
-                    != [
-                        (m.strip_suffix(":8080")?, *addr),
-                        (n.strip_suffix(":8080")?, *addr2),
-                    ]
-                    || (*addr, *addr2) != ("192.0.2.81", "192.0.2.82")
+                let (first, port) = m.split_once(':')?;
+                let (second, other) = n.split_once(':')?;
+                if nodes != [(first, *addr), (second, *addr2)]
+                    || !port_number(port)
+                    || port != other
+                    || !endpoint(addr)
+                    || !endpoint(addr2)
+                    || addr == addr2
                 {
                     return None;
                 }
                 pool = Some(name);
+                backend_port = Some(port);
             }
             (
                 ("asm", "policy"),
@@ -144,19 +159,19 @@ pub fn classify(tx: &Value, base: &str, change: &str, codes: &[&str]) -> Option<
         expected.extend(["/Common/http", "{", "}"])
     }
     let (address, port) = vip.strip_prefix("/Common/")?.split_once(':')?;
-    if !address
-        .parse::<std::net::Ipv4Addr>()
-        .ok()?
-        .is_documentation()
+    if !endpoint(address)
+        || !port_number(port)
+        || nodes.len() != 2
+        || nodes.iter().any(|(_, ip)| *ip == address)
+        || translation.overlaps(&[address, nodes[0].1, nodes[1].1])
     {
         return None;
     }
-    match port {
-        "443" if http && derived.is_empty() => {
-            expected.extend(["/Common/clientssl", "{", "context", "clientside", "}"])
-        }
-        "80" if profile.is_none() && policy.is_none() => {}
-        _ => return None,
+    let tls = attached.contains(&"/Common/clientssl");
+    if tls && http && derived.is_empty() {
+        expected.extend(["/Common/clientssl", "{", "context", "clientside", "}"]);
+    } else if tls || profile.is_some() || policy.is_some() {
+        return None;
     }
     if policy.is_some() {
         expected.extend(["/Common/websecurity", "{", "}"])
@@ -210,6 +225,10 @@ pub fn classify(tx: &Value, base: &str, change: &str, codes: &[&str]) -> Option<
     if !translation.empty()
         || rest != ["source-address-translation", "{", "type", "automap", "}"]
         || address != "198.51.100.99"
+        || port != if tls { "443" } else { "80" }
+        || nodes[0].1 != "192.0.2.81"
+        || nodes[1].1 != "192.0.2.82"
+        || backend_port != Some("8080")
     {
         return None;
     }

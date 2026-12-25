@@ -1,0 +1,26 @@
+{
+  "strict": "a4760534045b799d8c1e534045338d7e3922f7b4765dd59ce1a2ccd1911ee2b3",
+  "worker": "1b640593331f1d0c214ef16a34eea751557caf46cb0f37ba31f0411caacc4791",
+  "profiles": [
+    "asm,ltm",
+    "apm,ltm"
+  ],
+  "results": [
+    {
+      "part": "repairs",
+      "inputs": "db5c7f309570ac00171290aca3811eb4d98bfe2b73c879f8e98f125acf637e94",
+      "rows": [
+        {
+          "strict": "PPPPPPPPPPPPPPPPPPPPRRRRRRRRRRPPPPPPPPPPPPPPPPRRRRRRRR",
+          "forecast": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+          "digest": "16f01955b0aa63a5af439aec91585613a251bc583ec8e945307d8de8b92b8129"
+        },
+        {
+          "strict": "PPPPPPPPPPPPPPPPPPPPRRRRRRRRRRPPPPPPPPPPPPPPPPRRRRRRRR",
+          "forecast": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+          "digest": "16f01955b0aa63a5af439aec91585613a251bc583ec8e945307d8de8b92b8129"
+        }
+      ]
+    }
+  ]
+}

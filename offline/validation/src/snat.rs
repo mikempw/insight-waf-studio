@@ -13,6 +13,16 @@ impl<'a> Translation<'a> {
     pub(super) fn empty(&self) -> bool {
         self.pool.is_none() && self.entries.is_empty()
     }
+    pub(super) fn overlaps(&self, service: &[&str]) -> bool {
+        self.pool.as_ref().is_some_and(|(_, members)| {
+            members
+                .iter()
+                .any(|m| service.contains(&m.split('%').next().unwrap_or_default()))
+        }) || self
+            .entries
+            .iter()
+            .any(|(_, ip, _)| service.contains(&ip.split('%').next().unwrap_or_default()))
+    }
     pub(super) fn set_pool(&mut self, name: &'a str, args: &[&'a str]) -> Option<()> {
         if self.pool.is_some() {
             return None;
@@ -87,7 +97,8 @@ impl<'a> Translation<'a> {
                 if a==b { possible("An identical address was repeated. Use one entry and inspect effective pool membership before relying on this translation.") }
                 else {pool_advice()}
             }
-            (Some("snat"), ["2001:db8:2::25"]|["192.0.2.25","2001:db8:2::25"])=>family_advice(),
+            (Some("snat"), ["2001:db8:2::25"])=>family_advice(),
+            (Some("snat"), [ip,"2001:db8:2::25"]) if v4(ip) => family_advice(),
             _ => None,
         }
     }
