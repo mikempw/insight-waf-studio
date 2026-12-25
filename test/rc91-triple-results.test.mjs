@@ -6,6 +6,7 @@ import {createHash} from 'node:crypto';
 import {tripleAudit} from '../scripts/rc91-triple-audit.mjs';
 import {rehearsalAudit} from '../scripts/rc91-rehearsal-audit.mjs';
 import {profiles,readObservation} from '../scripts/rc91-matrix.mjs';
+import {checkAccepted,inverseProof,start} from '../scripts/rc91-review-baseline.mjs';
 import {coverageParts} from './rc91-triple-coverage.mjs';
 import extended from '../public/rc91-extended-data.mjs';
 import {buildTriple} from '../public/rc91-triple-builder.mjs';
@@ -25,12 +26,10 @@ test('all selected three-family references, controls and profiles have paired ob
  assert.equal(report.serviceTested,false);
  assert.equal(report.deploymentEnabled,false);
  for(const [part,pin] of Object.entries(report.pins))assert.equal(pin,extended.receipts[part]);
- for(const row of Object.values(report.results)){
-  assert.equal(row.accepted,816);
-  assert.equal(row.strictPass,10);
-  assert.equal(row.strictReview,806);
-  assert.equal(row.mcpd+row.input+row.syntax,816);
- }
+ assert.deepEqual(report.results,{
+  'asm,ltm':{accepted:816,mcpd:739,syntax:77,input:0,strictPass:120,strictReview:696},
+  'apm,ltm':{accepted:816,mcpd:739,syntax:77,input:0,strictPass:56,strictReview:760}
+ });
  for(const d of report.diagnostics){
   assert.equal(d.variant,'control');
   assert.ok(buildTriple({index:d.index,variant:d.variant}).proposal.includes('pool /Common/rc91_missing'));
@@ -42,8 +41,10 @@ test('every builder selection is bound to a profile, declaration, version and st
  const ctx={TextEncoder,TextDecoder,atob,postMessage:r=>ctx.tx=r};
  runInNewContext(readFileSync('public/offline-worker.js','utf8'),ctx);
  let position=0,prior=0;
+ const promoted=[0,0],riskHeld=[0,0],previous=[0,0];
  for(const part of parts){
   const record=await readObservation(part);
+  const saved=start.results.find(r=>r.part===part);
   for(const [i,first] of record.reports[0].entries()){
    const index=Math.floor(position++/2),variant=i%2?'control':'standard';
    for(const [j,profile] of profiles.entries()){
@@ -66,23 +67,41 @@ test('every builder selection is bound to a profile, declaration, version and st
     await ctx.onmessage({data:{mode:1,strict:true,target:version,base,change,network:''}});
     const tx=structuredClone(ctx.tx);
     assert.equal(tx.status,ref.strict);
+    if(variant==='standard'){
+     const before=saved.rows[j].strict[i];
+     const newlyModeled=Boolean(inverseProof(part,i)?.[2]&(1<<j));
+     if(before==='P')previous[j]++;
+     if(newlyModeled){
+      checkAccepted(part,i,j,tx);
+      promoted[j]++;
+     }else assert.equal(tx.status,before==='P'?'PASS':'REVIEW');
+    }
     const result=await recordedMerge(base,change,profile,version,tx);
     assert.ok(result.match&&!result.eligible);
     assert.equal(result.record.native,status);
     assert.equal(status==='ACCEPTED',first[0]===0);
     if(variant==='control'||tx.status!=='PASS')assert.equal(result.blocked,true);
+    if(tx.status==='PASS'){
+     assert.equal(variant,'standard');
+     assert.equal(result.blocked,tx.change_report.decision==='BLOCK');
+     if(result.blocked)riskHeld[j]++;
+    }
     if(variant==='control')assert.notEqual(tx.rollback_gate.verified,true);
    }
   }
  }
  assert.equal(position,1632);
  assert.equal(prior,6);
+ assert.deepEqual(previous,[10,10]);
+ assert.deepEqual(promoted,[110,46]);
+ assert.deepEqual(riskHeld,[36,21]);
 });
 
 test('first SSLO use and incomplete recovery still block every accepted three-family review',async()=>{
  const report=await rehearsalAudit(false,parts);
- assert.equal(report.total,1612);
- assert.equal(report.counts.FIRST_USE_BLOCKED,272);
- assert.equal(report.structural,1340);
+ assert.equal(report.total,1456);
+ assert.deepEqual(report.counts,{FIRST_USE_BLOCKED:272,STRUCTURAL_ONLY:1152,OTHER_PROFILE:32});
+ assert.equal(report.structural,1184);
+ assert.equal(report.alternatives,32);
  assert.equal(report.deploymentEnabled,false);
 });

@@ -99,11 +99,12 @@ test('both strict and prediction workers preserve blocks in the complete synthet
  assert.equal(result.total,4694);
  assert.equal(result.blocked,true);
  for(const k of ['nativeVerified','eligible','rollbackVerified','deploymentEnabled'])assert.equal(result[k],false);
- assert.deepEqual(result.profiles,['asm,ltm','apm,ltm'].map(modules=>({
-  modules,references:816,advisory:806,strictPass:10,passWithRiskBlock:6,
-  adverse:1531,rejectionRisk:1515,strictFail:1515,duplicateBlocked:16
- })));
- assert.equal(result.digest,'19fd4b1e8c4ce2f0156c9cbdb7b0e244b399668c3ee9d7fd7ccaf22fe89cb263');
+ const totals={references:816,adverse:1531,rejectionRisk:1515,strictFail:1515,duplicateBlocked:16};
+ assert.deepEqual(result.profiles,[
+  {...totals,modules:'asm,ltm',advisory:696,strictPass:120,passWithRiskBlock:36},
+  {...totals,modules:'apm,ltm',advisory:760,strictPass:56,passWithRiskBlock:21}
+ ]);
+ assert.equal(result.digest,'58ba8468b43ca911889ad514004b47145eb84df528eb69369c8e10cc36a1b766');
  assert.doesNotMatch(JSON.stringify(result),/\/Common\/|192\.0\.2\.|198\.51\.100\./);
  await assert.rejects(sweepCases([]));
  await assert.rejects(tripleSweep('custom'));
