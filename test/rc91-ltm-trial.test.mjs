@@ -125,7 +125,7 @@ test('truncated, reordered and unknown VE results cannot produce a clean report'
 test('direct Rust and WASM reports reproduce the monitor decisions without Studio guards',async()=>{
  const ctx={TextEncoder,TextDecoder,atob,postMessage:r=>ctx.result=r};
  const worker=readFileSync('public/offline-worker.js','utf8').replaceAll('\r\n','\n');
- assert.equal(sha(worker),'bac699f38d0f6db91b916e5d1ad87bc02e4a3db9592c5bb9e427b100d17200cc');
+ assert.equal(sha(worker),'f7d980f2ef2b2541ecdcc5ae75822d4fafec4e3386df3b5e5e38a16f249eccf6');
  runInNewContext(worker,ctx);
  const base='sys global-settings { hostname lab.example.invalid }\n',target='17.5.1.6';
  const native=process.platform==='linux'&&process.arch==='x64';

@@ -123,3 +123,52 @@ fn monitor_owned_settings_cannot_be_submitted_as_user_changes() {
         }
     }
 }
+
+#[test]
+fn a_later_correction_cannot_hide_an_invalid_member_ratio() {
+    for invalid in ["ratio 0", "ratio 65536"] {
+        let batch = format!("{}\n{}", edit(invalid), edit("ratio 1"));
+        let r = review(BASE, &batch, None);
+        assert_eq!(r["forward_status"], "FAIL");
+        assert_eq!(r["steps"][0]["status"], "FAILED");
+        assert_eq!(r["steps"][1]["status"], "SKIPPED");
+        assert_eq!(r["rollback_gate"]["verified"], false);
+        assert!(r["findings"].as_array().unwrap().iter().any(|f| {
+            f["code"] == "MEMBER_RATIO" && f["line"] == 1 && f["source"] == "candidate"
+        }));
+        let rollback = review(BASE, &edit("ratio 3"), Some(&batch));
+        assert_eq!(rollback["forward_status"], "PASS");
+        assert_eq!(rollback["manual_rollback"]["status"], "FAIL");
+        assert_eq!(rollback["manual_rollback"]["steps"][1]["status"], "SKIPPED");
+        assert_eq!(rollback["rollback_gate"]["verified"], false);
+        assert!(rollback["findings"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|f| { f["code"] == "MEMBER_RATIO" && f["source"] == "rollback" }));
+    }
+    let explicit = format!(
+        "create cli transaction\n{}\n{}\nsubmit cli transaction",
+        edit("ratio 0"),
+        edit("ratio 1")
+    );
+    let wrapped = review(BASE, &explicit, None);
+    assert_eq!(wrapped["steps"][1]["status"], "FAILED");
+    assert_eq!(wrapped["steps"][3]["status"], "SKIPPED");
+}
+
+#[test]
+fn ratio_staging_is_scoped_to_supplied_values_and_final_check_is_unchanged() {
+    let invalid_base = BASE.replace("ratio 2", "ratio 0");
+    let corrected = format!("{}\n{}", edit("ratio 3"), edit("ratio 2").replace(B, A));
+    let r = review(&invalid_base, &corrected, None);
+    assert_eq!(r["steps"][0]["status"], "STAGED");
+    assert_eq!(r["forward_status"], "PASS");
+    // Reintroducing an invalid baseline ratio must still block recovery.
+    assert_eq!(r["rollback_gate"]["verified"], false);
+    let single = review(BASE, &edit("ratio 0"), None);
+    assert_eq!(single["steps"][0]["status"], "STAGED");
+    assert_eq!(single["forward_status"], "FAIL");
+    let valid = format!("{}\n{}", edit("ratio 65535"), edit("ratio 1"));
+    assert_eq!(review(BASE, &valid, None)["status"], "PASS");
+}

@@ -107,7 +107,7 @@ export async function serviceAudit(native=false,selected=['explicit','listeners'
  const syntheticAfm={profile:'afm,asm,ltm',recorded:false,restored:0,omissions:0,premature:{},strict:{}};
  let accepted=0,rejected=0,verified=0,negativeControls=0,strictComparisons=0,observations=0;
  const binary='offline/bin/linux-x86_64/bigip-offline';
- if(native)assert.equal(sha(readFileSync(binary)),'5d1493faf35d98e65487b165b6b928372c564ad46a7e2c1694a4d27e2537cb8a');
+ if(native)assert.equal(sha(readFileSync(binary)),'cd9f46551864579fefd63629cac5fb6d413f0fbdae5afa6d2d863ca5766f3a8b');
  for(const part of selected){
   const waf=wafParts.includes(part),persistence=persistenceParts.includes(part);
   const firewall=firewallParts.includes(part),snat=snatParts.includes(part);

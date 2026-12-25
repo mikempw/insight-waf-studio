@@ -134,6 +134,26 @@ fn writable_member_scalar(key: &str, value: &str) -> bool {
     }
 }
 
+// Inspect only the member settings supplied in this command. Rechecking
+// the whole staged pool would also flag unrelated inherited readback.
+fn invalid_step_ratio(args: &[Tok], source: &'static str) -> bool {
+    let Some(index) = args.windows(2).position(|p| p[0].word == "members"
+        && (p[1].group.is_some() || matches!(p[1].word, "add" | "modify" | "replace-all-with"))) else {
+        return false;
+    };
+    let group = match &args[index + 1..] {
+        [op, values, ..] if matches!(op.word, "add" | "modify" | "replace-all-with") => values,
+        [values, ..] => values,
+        [] => return false,
+    };
+    checks::pairs(group.group.as_deref().unwrap_or_default()).any(|(_, body)| {
+        let (attrs, _) = fields(body.unwrap_or_default(), source);
+        attrs.get("ratio").and_then(Field::val)
+            .and_then(|v| v.parse::<u32>().ok())
+            .is_some_and(|n| !(1..=65535).contains(&n))
+    })
+}
+
 // Patch only scalar member settings whose boundaries are unambiguous.
 // Leave untouched pairs in their original order for restoration comparisons.
 fn modify_member<'a>(before: &[Tok<'a>], patch: &[Tok<'a>]) -> Result<Vec<Tok<'a>>, &'static str> {
@@ -640,11 +660,12 @@ impl<'a> Batch<'a> {
         &mut self,
         state: &mut Db<'a>,
         words: &[Tok<'a>],
-        names: &'a Names,
+        script: &'a Script,
         step: usize,
         row: &mut Value,
         release: Option<[u32;4]>,
     ) -> Result<(), &'static str> {
+        let names = &script.names;
         let action = words[0].word;
         if !matches!(action, "create" | "modify" | "delete") {
             return Err("Only create, modify and delete are supported in a batch.");
@@ -857,6 +878,16 @@ impl<'a> Batch<'a> {
             let mut local = checks::check_with_attachments(
                 &single, &Set::from([key.clone()]), &Set::new(), false, release, state,
             );
+            // A later correction can hide an invalid ratio from the final
+            // graph. Both VEs rejected a zero even when restored in-batch.
+            // The final step is checked by extended::pool_limits as before.
+            if step < script.parts.len() && release == Some([17, 5, 1, 6])
+                && single[&key].kind == "ltm pool"
+                && invalid_step_ratio(&words[i + 1..], self.source)
+            {
+                local.issue(&key, self.source, line, "MEMBER_RATIO",
+                    "Set the pool member ratio between 1 and 65535 at each step. A later correction cannot repair the invalid command.", true);
+            }
             if !matches!(
                 single[&key].kind.as_str(),
                 "ltm node" | "ltm pool" | "ltm virtual"
@@ -988,7 +1019,7 @@ impl<'a> Batch<'a> {
                         });
                         return Ok("CONTROL");
                     }
-                    b.stage(state, words, &script.names, n, &mut row, release)
+                    b.stage(state, words, script, n, &mut row, release)
                         .map_err(|m| (*line, m))?;
                     Ok("STAGED")
                 })();
