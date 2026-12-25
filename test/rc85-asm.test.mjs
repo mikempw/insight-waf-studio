@@ -36,7 +36,7 @@ test('18 ASM holds retain the original verdict and link only to replayable activ
  assert.equal(links.size,18);
  assert.equal(new Set(links.values()).size,17);
  const originals=structuredClone(cases);
- let modeled=0;
+ const modeled={'asm,ltm':0,'asm,gtm,ltm':0};
  assert.equal(asmCorrections(cases,inputs),18);
  const ctx={TextEncoder,TextDecoder,atob,postMessage:r=>ctx.result=r};
  runInNewContext(readFileSync('public/offline-worker.js','utf8'),ctx);
@@ -44,12 +44,13 @@ test('18 ASM holds retain the original verdict and link only to replayable activ
    const change=inputs.get(id);
    await ctx.onmessage({data:{mode:1,strict:true,target:item.version,base:replayBase(id),network:'',change}});
    assert.equal(ctx.result.native_verified,false);
-   const exact=links.has(id)&&item.modules==='asm,ltm';
-   const held=links.has(id)&&!exact;
-   assert.equal(ctx.result.status,held?'REVIEW':'PASS');
-   assert.equal(ctx.result.rollback_gate.verified,!held);
-   if(exact){
-     modeled++;
+   assert.equal(ctx.result.status,'PASS');
+   assert.equal(ctx.result.rollback_gate.verified,true);
+   if(links.has(id)){
+     assert.equal(item.verdict,'REVIEW');
+     assert.equal(item.rollback,0);
+     assert.ok(Object.hasOwn(modeled,item.modules));
+     modeled[item.modules]++;
      assert.equal(ctx.result.generated_rollback.matches_baseline,true);
      assert.equal(ctx.result.change_report.decision,'BLOCK');
      const risk=ctx.result.change_report.factors[0];
@@ -72,7 +73,7 @@ test('18 ASM holds retain the original verdict and link only to replayable activ
    assert.match(correction.reason,change.includes('blocking-mode disabled')?/remains disabled/:
       change.includes('blocking-mode enabled')?/Blocking is enabled/:/Confirm the intended blocking mode/);
  }
- assert.equal(modeled,2);
+ assert.deepEqual(modeled,{'asm,ltm':2,'asm,gtm,ltm':16});
 });
 
 test('incomplete, stale or mismatched evidence cannot produce ASM corrections',()=>{
