@@ -552,7 +552,7 @@ export function verification({$,work,api,secured,host,download}){
     return !base&&!snapshot&&!labProfile&&!$('vFile').files.length&&!$('vMerge').value&&
       !$('vMergeFile').files.length&&$('vPendingMerge').hidden;
   }
-  async function run(componentOnly=false){
+  async function run(componentOnly=false,snatSample=null){
     if(merging()){
       if(!$('vPendingMerge').hidden){
         pane('vConfig');mark('vState','Input needed','bad');
@@ -560,6 +560,9 @@ export function verification({$,work,api,secured,host,download}){
       }
       invalidate();
       const token=generation,baseline=base,proposal=$('vMerge').value,draft=captureInputs();
+      // A generator sample is scoped to this single review. It never enters
+      // the verifier or evidence lookup and is discarded on editor changes.
+      if(snatSample)draft.snatSample=snatSample;
       if(!baseline||!proposal.trim()||partialLtm){
         pane('vConfig');mark('vState','Input needed','bad');
         text('vInputError',partialLtm?'Choose the original bigip.conf for a merge. The inspected LTM export is partial.':!baseline?'Choose the original bigip.conf above.':'Enter the proposed configuration.');
@@ -902,11 +905,12 @@ export function verification({$,work,api,secured,host,download}){
       loading=true;
       try{
         const mount=await load();
-        mount(root,{pending:()=>pendingMerge(id==='Remedy'?'comparison':'generator'),apply:async(profile,baseline,proposal)=>{
+        mount(root,{pending:()=>pendingMerge(id==='Remedy'?'comparison':'generator'),apply:async(profile,baseline,proposal,sample)=>{
           if(busy||reading||!merging()||!dialog.open)return;
-          if((base||commands.value||$('vMerge').value)&&!confirm('Replace the current inputs with this '+subject+' example?'))return;
+          const custom=id==='Snat'&&sample;
+          if((base||commands.value||$('vMerge').value)&&!confirm('Replace the current inputs with this '+subject+(custom?' draft?':' example?')))return;
           useLab(profile,baseline,proposal);
-          await run();
+          await run(false,custom||null);
           return true;
         }});
       }catch{root.textContent='Unable to load '+subject+' examples. Reopen to retry.'}

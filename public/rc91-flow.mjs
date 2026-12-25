@@ -356,12 +356,15 @@ function path(id,title,trace,comparePersistence=false,expandSnat=false){
 }
 
 export async function mountFlow(panel,{draft,original,current,inspectFlow,recordedRejection=false,rejectionRisk=false}){
- // Only a byte-identical, single-listener example can change the sample
- // endpoint. Never infer defaults from a customer's object naming scheme.
+ // Use this review's explicit generator endpoint or a byte-identical example.
+ // Never infer defaults from a customer's object naming scheme.
  let sample=null,snatExample=false;
  if(draft.proposal.match(/^ltm virtual /gm)?.length===1){
   try{
-   if(draft.proposal.includes('/Common/tier91_vip ')){
+   if(draft.snatSample){
+    sample=draft.snatSample;
+    snatExample=true;
+   }else if(draft.proposal.includes('/Common/tier91_vip ')){
     const {tierDraftForText}=await import('./rc91-priority-builder.mjs');
     if(tierDraftForText(draft.proposal))sample={destination:'198.51.100.95',port:80};
    }else if(draft.proposal.includes('/Common/route91_vip ')){
