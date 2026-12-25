@@ -123,6 +123,7 @@ export function verification({$,work,api,secured,host,download}){
     $('vEditDrafts').inert=value;
     $('vHttpDrafts').inert=value;
     $('vTierDrafts').inert=value;
+    $('vHealthDrafts').inert=value;
     $('vPersistenceDrafts').inert=value;
     $('vSnatDrafts').inert=value;
     $('vSitesDrafts').inert=value;
@@ -389,6 +390,8 @@ export function verification({$,work,api,secured,host,download}){
   }
   function showTransactionForecast(record,forecast,reference=false){
     if(record?.acl)showFirewallTrials(record,reference);
+    else if(record?.edit&&record.syntaxRefused)
+      item('TMSH syntax rejected','Both VEs refused command '+record.position+' before submission to MCPD. Check the minimum and use min N of { /Common/http /Common/tcp }.');
     else if(record?.edit&&!['A','R'].includes(record.bucket))
       item('No paired MCPD verdict','The whole service batch has no conclusive result on both VEs. Keep it unverified.');
     else if(record){
@@ -409,7 +412,7 @@ export function verification({$,work,api,secured,host,download}){
     }
     if(record?.edit)
       item('Whole batch only','The recording covers a single transaction including setup. It cannot verify edits against existing objects, a separate rollback or live traffic.');
-    if(record?.edit&&record.bucket==='A'&&record.id.endsWith('-wrong'))
+    if(record?.edit&&record.bucket==='A'&&/-(wrong|partial)$/.test(record.id))
       item('Incorrect undo','MCPD accepted the final configuration, but the undo leaves the service changed. Select Edits only to check restoration against the synthetic starting service.');
     const corrected=record?.edit&&record.id.endsWith('-restored');
     if(corrected&&record.bucket==='A')
@@ -628,11 +631,15 @@ export function verification({$,work,api,secured,host,download}){
           evidence=await recordedMerge(baseline,proposal,labProfile,'17.5.1.6',tx);
           const access=proposal.includes('ltm virtual /Common/path91_vip ');
           const edge=proposal.includes('ltm virtual /Common/edge91_vip ')||proposal.includes('ltm virtual /Common/orders91_vip ');
-          if(access||edge||proposal.includes('gtm wideip a /Common/site91.example.invalid ')){
+          const health=proposal.includes('ltm pool /Common/health91_pool ');
+          if(access||edge||health||proposal.includes('gtm wideip a /Common/site91.example.invalid ')){
             try{
-              const ui=access?await import('./rc91-access-builder.mjs'):edge?await import('./rc91-edge-builder.mjs'):await import('./rc91-sites-builder.mjs');
+              const ui=access?await import('./rc91-access-builder.mjs'):
+                edge?await import('./rc91-edge-builder.mjs'):
+                health?await import('./rc91-health-builder.mjs'):await import('./rc91-sites-builder.mjs');
               const [lookup,panel,compare]=access?[ui.accessForInputs,ui.accessReview,ui.accessComparison]:
                 edge?[ui.edgeForInputs,ui.edgeReview,ui.edgeComparison]:
+                health?[ui.healthForInputs,ui.healthReview,ui.healthComparison]:
                 [ui.sitesForInputs,ui.sitesReview,ui.sitesComparison];
               const row=lookup(baseline,proposal,labProfile);
               if(row){
@@ -776,9 +783,11 @@ export function verification({$,work,api,secured,host,download}){
         }
         if(forecast==='RESTORED_ONLY'&&!rejected){
           mark('vState','Change blocked','bad');mark('vTx','Full batch only','review');mark('vRisk','Unsafe first edit','bad');
+        }else if(ltm?.edit&&ltm.syntaxRefused){
+          mark('vState','Change blocked','bad');mark('vTx','TMSH syntax rejected','bad');mark('vRisk','Cannot stage','bad');
         }else if(ltm?.edit&&!['A','R'].includes(ltm.bucket)){
           mark('vState','Check findings','review');mark('vTx','Unverified','review');mark('vRisk','Review required','review');
-        }else if(ltm?.edit&&ltm.bucket==='A'&&ltm.id.endsWith('-wrong')&&!blocked){
+        }else if(ltm?.edit&&ltm.bucket==='A'&&/-(wrong|partial)$/.test(ltm.id)&&!blocked){
           mark('vState','Review needed','review');mark('vRisk','Incorrect undo','review');
         }
         item('Temporary model',recorded||service?'The local replay starts with an empty lab inventory. No device was contacted.':'Studio assumed existing dependencies and starting values. Add a configuration for device-specific rollback. No device was contacted.');
@@ -812,7 +821,7 @@ export function verification({$,work,api,secured,host,download}){
       const undo=synthetic&&editSession.undo;
       const tx=undo?await inspect(8,originalBase,proposal,'17.5.1.6\n'+undo):
         base?await inspect(7,originalBase,proposal,snapshot?.version):null;
-      let supplied,httpPanel;
+      let supplied,editPanel;
       const http=synthetic&&editSession.http;
       if(http){
         const {boundHttp,httpReview,httpFlowRequest}=await import('./rc91-http-builder.mjs');
@@ -821,13 +830,21 @@ export function verification({$,work,api,secured,host,download}){
         if(check.id===http){
           // Keep this diagnostic out of the strict verdict and saved report.
           const trace=await inspect(8,originalBase,proposal,'17.5.1.6\n'+undo,JSON.stringify(httpFlowRequest(http))).catch(()=>null);
-          httpPanel={panel:httpReview(tx,trace,check)};
+          editPanel={panel:httpReview(tx,trace,check)};
         }
       }else if(undo){
         const {boundEditUndo}=await import('./rc91-edit-builder.mjs');
         supplied=await boundEditUndo(tx,originalBase,proposal,undo);
         if(supplied&&editSession?.wrong&&editSession.proposal===proposal)
           throw Error('The model unexpectedly accepted a deliberately incorrect rollback. Keep this edit blocked.');
+        if(editSession?.proposal===proposal&&proposal.startsWith('modify ltm pool /Common/qa_origin monitor ')&&tx.forward_status==='PASS'){
+          try{
+            const {editHealthPanel}=await import('./rc91-flow.mjs');
+            const panel=await editHealthPanel(tx,originalBase,proposal,undo,
+              flow=>inspect(8,originalBase,proposal,'17.5.1.6\n'+undo,flow));
+            if(panel)editPanel={panel};
+          }catch{/* A missing trace cannot change the supplied rollback verdict. */}
+        }
       }
       const ltm=!http&&tx&&(pairedLtm(proposal)||tmshDraft(proposal))?
         {record:synthetic?null:await labCommands(proposal),forecast:await tmshForecast(tx,originalBase,proposal,inspectPrefix)}:null;
@@ -840,13 +857,13 @@ export function verification({$,work,api,secured,host,download}){
       if(undo)report.suppliedEdit={verified:supplied};
       if(http){
         report.httpReplay=true;
-        report.syntheticEdit=(httpPanel?'Synthetic baseline and request. Only exact command sequences can match the lab records.':
+        report.syntheticEdit=(editPanel?'Synthetic baseline and request. Only exact command sequences can match the lab records.':
           'The HTTP example changed. No recorded result applies. Replay an unedited example to compare.')+
           ' Offline rollback does not prove live restoration.';
       }else if(synthetic)report.syntheticEdit='Synthetic baseline only. No recorded VE result applies. Offline rollback does not prove live restoration.'+
         (editSession.proposal===proposal?' '+editSession.note:'');
       if(planView&&staged?.batch===commands.value)staged.result=report;
-      render(report,draft,null,httpPanel);pane('vReview');
+      render(report,draft,null,editPanel);pane('vReview');
     }catch(e){if(token===generation){mark('vState','Check inputs','bad');item('Verification stopped',e.message);pane('vReview')}}
     finally{lock(false)}
   }
@@ -1030,6 +1047,7 @@ export function verification({$,work,api,secured,host,download}){
   attachBuilder('Waf',async()=>(await import('./rc91-waf-builder.mjs')).mountWafBuilder,'WAF and LTM routing');
   attachBuilder('Firewall',async()=>(await import('./rc91-firewall-builder.mjs')).mountFirewallBuilder,'firewall policy');
   attachBuilder('Tier',async()=>(await import('./rc91-priority-builder.mjs')).mountTierBuilder,'pool availability');
+  attachBuilder('Health',async()=>(await import('./rc91-health-builder.mjs')).mountHealthBuilder,'pool health');
   attachBuilder('Persistence',async()=>(await import('./rc91-persistence-builder.mjs')).mountPersistenceBuilder,'session persistence');
   attachBuilder('Snat',async()=>(await import('./rc91-snat-builder.mjs')).mountSnatBuilder,'source address translation');
   attachBuilder('Sites',async()=>(await import('./rc91-sites-builder.mjs')).mountSitesBuilder,'DNS service');

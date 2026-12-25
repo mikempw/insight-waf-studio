@@ -2,7 +2,11 @@
 
 ## Current paired validation
 
-Use the six `-edge` files. The [DNS, HTTPS and firewall report](RC91-EDGE.md) covers 159 declarations checked on both VEs. Both VEs sometimes accepted missing firewall policies on later listeners. Studio flags every missing attachment, regardless of order. Corrected forecasts match all 318 outcomes on replay. The 766 traffic probes were offline. The two incident holds remain active. No committed rollback was exercised.
+Use the six `-health` files. The [pool health report](RC91-HEALTH.md) covers 182 fresh file checks and 90 validation-only transaction observations across both VEs. Studio now checks monitor inheritance and rollback order. The corrected predictions match the recorded outcomes, including three TMSH refusals before MCPD submission per device. An accepted later command can hide an invalid first edit. Both incident holds remain active and committed recovery is unverified.
+
+## Earlier DNS and HTTPS checks
+
+The [DNS, HTTPS and firewall report](RC91-EDGE.md) covers 159 declarations checked on both VEs. Both VEs sometimes accepted missing firewall policies on later listeners. Studio flags every missing attachment, regardless of order. Corrected forecasts match all 318 outcomes on replay. The 766 traffic probes were offline. The two incident holds remain active. No committed rollback was exercised.
 
 ## Earlier IPv4 and IPv6 priority checks
 

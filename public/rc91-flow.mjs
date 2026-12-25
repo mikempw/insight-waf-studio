@@ -105,6 +105,59 @@ function poolMembers(box,trace){
   list.append(row);
  }
 }
+// A modeled pool rule is separate from monitored state. Only display the
+// hypothetical outage when its members agree with the priority inventory.
+function consistentOutage(trace,outage){
+ const {priority,members}=trace;
+ if(!priorityKnown(trace)||priority.threshold_met!==true||members.length>128||
+    !Number.isInteger(outage.failed_group)||outage.failed_group!==priority.active_groups[0])return false;
+ const down=members.filter(m=>m.priority_active&&m.priority_group===outage.failed_group);
+ const remaining=members.filter(m=>!m.admin_disabled&&m.priority_group!==outage.failed_group);
+ const groups=outage.active_groups;
+ if(!down.length||!Array.isArray(groups)||groups.length>remaining.length||
+    groups.some((g,i)=>!Number.isInteger(g)||i&&groups[i-1]<=g||!remaining.some(m=>m.priority_group===g)))return false;
+ const active=remaining.filter(m=>groups.includes(m.priority_group));
+ const same=(list,rows)=>Array.isArray(list)&&list.length===rows.length&&
+  rows.every((m,i)=>m.member===list[i]);
+ const min=priority.min_active_members,last=groups.at(-1);
+ return same(outage.down_members,down)&&same(outage.active_members,active)&&
+  outage.status===(active.length?'MODELED':'NO_CANDIDATES')&&outage.threshold_met===(active.length>=min)&&
+  active.filter(m=>m.priority_group!==last).length<min&&
+  remaining.every(m=>groups.includes(m.priority_group)||(outage.threshold_met&&m.priority_group<last));
+}
+function healthSelection(trace,expand){
+ const {status,mode,monitors,required,tolerated_failures:loss,failover,reason}=trace.health;
+ const detail=el('details');
+ detail.className='flowHealth';detail.open=expand;
+ detail.append(el('summary','Pool health checks'));
+ if(!['native_verified','health_verified','traffic_verified'].every(key=>trace.health[key]===false)||
+    !Array.isArray(monitors)||monitors.length>32||!trace.pool)throw Error();
+ if(status==='MODELED'){
+  const n=monitors.length;
+  if(!Number.isInteger(required)||required<1||required>n||loss!==n-required||
+     new Set(monitors).size!==n||monitors.some(name=>typeof name!=='string'||!name||name.length>256)||
+     !['MIN','AND','SINGLE'].includes(mode)||mode==='SINGLE'&&n!==1||mode==='AND'&&n<2||
+     mode!=='MIN'&&required!==n)throw Error();
+  detail.append(el('p','Required per member · '+required+' of '+n),
+   el('p',monitors.join(', ')),el('p','Checks that can fail per member · '+loss));
+  if(failover&&consistentOutage(trace,failover)){
+   const down=failover.down_members,active=failover.active_members;
+   const lost=loss+1;
+   detail.append(el('strong','Hypothetical loss of group '+failover.failed_group),
+    el('p','Assume '+lost+' failed '+(lost===1?'check':'checks')+' on each of these members and healthy survivors.'),
+    el('p','Unavailable · '+down.join(', ')),
+    el('p',active.length?'Then eligible · '+active.join(', '):'No eligible members remain.'));
+   if(!failover.threshold_met)detail.append(el('p','The remaining members cannot meet the priority minimum.'));
+  }else detail.append(el('p','Group outage unavailable. Check the priority settings and member inventory.'));
+ }else{
+  const labels={OMITTED:'Pool monitor omitted',DISABLED:'Pool checks disabled',UNRESOLVED:'Monitor rule unresolved'};
+  if(!Object.hasOwn(labels,status)||mode!==null||monitors.length||required!==null||loss!==null||failover!==null)throw Error();
+  detail.append(el('p',labels[status]));
+ }
+ if(reason)detail.append(el('p',reason));
+ detail.append(el('p','No live health, failover time or traffic delivery was measured.'));
+ return detail;
+}
 // Describe the Rust first-match trace. Do not render request text, policy
 // literals or arbitrary condition metadata (which could include a query).
 const fieldLabels={hostname:'HTTP hostname',path:'URI path',uri:'Full URI'};
@@ -371,7 +424,7 @@ function snatSelection(trace,expand,rollback=false){
 function hasSnat(trace){
  return Boolean(trace?.virtual&&trace.snat&&(servicePaths.has(trace.outcome)||trace.outcome==='FORWARD'));
 }
-function path(id,title,trace,comparePersistence=false,expandSnat=false){
+function path(id,title,trace,comparePersistence=false,expandSnat=false,expandHealth=false){
  const box=el('section');
  box.id=id;
  box.append(el('strong',title));
@@ -399,7 +452,9 @@ function path(id,title,trace,comparePersistence=false,expandSnat=false){
  if(hasSnat(trace))box.append(snatSelection(trace,expandSnat));
  if(pool)box.append(el('p',(outcome==='UNRESOLVED_POOL'?'Missing pool':'Pool')+' · '+pool));
  if(Number.isSafeInteger(trace.member_count))poolMembers(box,trace);
+ if(trace.health)box.append(healthSelection(trace,expandHealth));
  for(const warning of trace.warnings){
+  if(trace.health?.reason===warning)continue;
   if(trace.dns?.reason===warning)continue;
   if(trace.priority?.status==='UNKNOWN'&&trace.priority.reason===warning)continue;
   if(trace.waf?.status==='UNRESOLVED'&&trace.waf.reason===warning)continue;
@@ -409,10 +464,49 @@ function path(id,title,trace,comparePersistence=false,expandSnat=false){
  return box;
 }
 
+// Supplied undo on the synthetic HTTP service gets a separate, read-only
+// trace. The original strict report alone controls rollback and exports.
+export async function editHealthPanel(original,base,proposal,undo,inspectFlow){
+ const request={source:'192.0.2.8',destination:'198.51.100.101',port:80,protocol:'tcp'};
+ const [tx,baseline,change,inverse]=await Promise.all([inspectFlow(JSON.stringify(request)),digest(base),digest(proposal),digest(undo)]);
+ const f=tx?.flow,q=f?.request;
+ if(!q||Object.entries(request).some(([key,value])=>q[key]!==value)||q.route_domain!==0||
+    q.source_port!==undefined||q.down!==undefined||q.vlan!==''||q.hostname!==''||q.path!==''||q.query_supplied!==false)return null;
+ for(const report of [original,tx]){
+  const hashes=report?.change_report?.sha256;
+  if(report?.strict!==true||report.mode!=='transaction'||report.applied!==false||report.native_verified!==false||
+     report.target_version!=='17.5.1.6'||report.forward_status!=='PASS'||report.rollback_gate?.source!=='supplied'||
+     hashes?.network!==null||hashes.baseline!==baseline||hashes.proposal!==change||hashes.rollback!==inverse)return null;
+ }
+ const paths=[f.before,f.after,f.rollback?.trace];
+ if(paths.some(p=>p?.pool!=='/Common/qa_origin'||p.virtual!=='/Common/qa_vip'||!p.health)||
+    f.before.health.mode!=='SINGLE'||f.before.health.monitors[0]!=='/Common/http')return null;
+ const back=f.rollback.trace.health;
+ const differs=back.status==='DISABLED'||back.status==='OMITTED'||
+  back.status==='MODELED'&&(back.mode!=='SINGLE'||back.monitors[0]!=='/Common/http');
+ if(differs&&(f.rollback.matches_modeled_path!==false||original.rollback_gate.verified!==false))return null;
+ const box=el('details'),list=el('ul');
+ box.id='vEditHealth';box.open=true;box.className='siteDiagram';
+ box.append(el('summary','Monitor settings through the supplied undo'),
+  el('p','Synthetic request to 198.51.100.101:80. No check ran against a live member.'));
+ for(const [index,path] of paths.entries()){
+  const row=el('li'),h=path.health;
+  const label=h.status==='MODELED'?h.required+' of '+h.monitors.length+' · '+h.monitors.join(', '):
+   {UNRESOLVED:'Rule unresolved',OMITTED:'Monitor omitted',DISABLED:'Checks disabled'}[h.status];
+  row.append(el('strong',['Before','Proposed','After supplied undo'][index]),el('span',label),healthSelection(path,false));
+  list.append(row);
+ }
+ box.append(list);
+ const note=el('p',differs?'The undo did not restore the original HTTP monitor. Restore /Common/http and verify the full change again.':
+  'Compare the original and final rules. Only the full rollback check can establish modeled restoration.');
+ if(differs)note.className='siteWarning';
+ box.append(note);
+ return box;
+}
 export async function mountFlow(panel,{draft,original,current,inspectFlow,recordedRejection=false,rejectionRisk=false}){
  // Use this review's explicit generator endpoint or a byte-identical example.
  // Never infer defaults from a customer's object naming scheme.
- let sample=null,snatExample=false,edge=null;
+ let sample=null,snatExample=false,edge=null,health=null;
  const site=draft.proposal.includes('/Common/site91_vip ');
  const edgeService=draft.proposal.includes('/Common/edge91_vip ')||draft.proposal.includes('/Common/orders91_vip ');
  if(edgeService||site||draft.proposal.match(/^ltm virtual /gm)?.length===1){
@@ -430,6 +524,10 @@ export async function mountFlow(panel,{draft,original,current,inspectFlow,record
    }else if(draft.proposal.includes('/Common/path91_vip ')){
     const {accessForInputs}=await import('./rc91-access-builder.mjs');
     sample=accessForInputs(draft.baseline,draft.proposal,draft.profile)?.request;
+   }else if(draft.proposal.includes('/Common/health91_vip ')){
+    const {healthForInputs}=await import('./rc91-health-builder.mjs');
+    health=healthForInputs(draft.baseline,draft.proposal,draft.profile);
+    sample=health?.request;
    }else if(draft.proposal.includes('/Common/tier91_vip ')){
     const {tierDraftForText}=await import('./rc91-priority-builder.mjs');
     if(tierDraftForText(draft.proposal))sample={destination:'198.51.100.95',port:80};
@@ -569,7 +667,7 @@ export async function mountFlow(panel,{draft,original,current,inspectFlow,record
     status.textContent=states.NOT_RUN;
     return;
    }
-   cards.append(path('vFlowAfter','Proposed',f.after,comparePersistence,expandSnat));
+   cards.append(path('vFlowAfter','Proposed',f.after,comparePersistence,expandSnat,Boolean(health)));
    output.append(cards);
    if(f.after&&typeof f.rollback?.matches_modeled_path==='boolean'){
     output.append(el('p',f.rollback.matches_modeled_path?
@@ -586,6 +684,11 @@ export async function mountFlow(panel,{draft,original,current,inspectFlow,record
      output.append(detail);
     }
     const restored=f.rollback.trace;
+    if(restored?.health&&f.changed_fields.includes('health')){
+     const detail=el('details');
+     detail.append(el('summary','Pool checks after modeled rollback'),healthSelection(restored,true));
+     output.append(detail);
+    }
     if(restored?.dns){
      const detail=el('details');
      detail.append(el('summary','DNS listener after modeled rollback'),dnsSelection(restored));

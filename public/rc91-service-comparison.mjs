@@ -80,6 +80,10 @@ async function compare(base,proposal,profile,capacity){
    ]);
    pair=fixedPair(proposal,snatForText,snatAlternative);
   }
+  if(!pair&&proposal.includes('ltm pool /Common/health91_pool ')){
+   const {healthPair}=await import('./rc91-health-builder.mjs');
+   pair=healthPair(base,proposal,profile);
+  }
   if(!pair)return null;
   const [advice,text]=pair;
   const [original,sha256]=await Promise.all([digest(proposal),digest(text)]);

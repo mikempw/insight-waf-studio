@@ -1,5 +1,7 @@
 // Setup and edit previews are fixed strings. Verification alone looks up
 // recorded whole transactions and binds any local inverse to the editor.
+import {thresholdVectors} from './rc91-threshold-vectors.mjs';
+import {quorumVectors} from './rc91-quorum-vectors.mjs';
 import {editVectors} from './rc91-edit-vectors.mjs';
 import {restoreVectors} from './rc91-restore-vectors.mjs';
 import {serviceBaseline} from './rc91-edit-baseline.mjs';
@@ -56,6 +58,52 @@ const cases=new Map(rows.map(({id,commands})=>{
  const forward=undo?commands.slice(4,split).join('\n'):edits;
  return [id,{group,label,diff,edits,note,batch:commands.join('\n'),forward,undo,setup,baseline}];
 }));
+
+
+// Keep the original HTTP monitor in the synthetic baseline. A second
+// command is an inverse only when the example explicitly designates it.
+groups.quorum=['Monitor combinations'];
+const monitorLabels={
+ both:'Require HTTP and TCP',opposite:'Require TCP and HTTP',any:'One of two',every:'Two of two',
+ majority:'Two of three',conjunction:'List with and',bare:'Omit of',one:'One listed check',
+ single:'HTTP only',short:'Short names',none:'Disable checks',default:'Use default',
+ repeated:'Repeated check',mixed:'Qualified and short names',duplicate:'Duplicate checks in a list',
+ missing:'Missing monitor','missing-list':'Missing monitor in a list',zero:'Minimum of zero',
+ excess:'Three of two','strict-to-loose':'All checks to one check','loose-to-strict':'One check to all checks'
+};
+const reversals={all:'HTTP and TCP',minimum:'One of two',two:'Two with and',optional:'Missing list entry'};
+for(const {id,commands} of quorumVectors()){
+ const [key,kind]=id.split('-');
+ const inverse=Object.hasOwn(reversals,key),correct=kind==='restore';
+ const setup=commands.slice(0,4).join('\n'),edits=commands.slice(4).join('\n');
+ const label=inverse?reversals[key]+(correct?' · restore HTTP':' · incorrect undo'):monitorLabels[id];
+ if(!label||commands.length<5)throw Error('Unexpected pool monitor edit');
+ const forward=inverse?commands[4]:edits,undo=inverse?commands[5]+'\n':'';
+ const diff='Starting monitor · HTTP. '+label+'.';
+ const note=inverse?(correct?'The last command restores the original monitor name. Verify the edit separately before relying on its undo.':
+  'Deliberately incorrect undo · the last command leaves TCP instead of HTTP. Check Edits only to see the residual change.'):
+  'Check the required successes and the service on the member port. A TCP connection alone cannot prove a valid HTTP response.';
+ cases.set('quorum-'+id,{group:'quorum',label,diff,edits,note,batch:commands.join('\n'),forward,undo,setup,
+  baseline:serviceBaseline(commands)});
+}
+
+groups.threshold=['Restore a monitor rule'];
+const originalRules={one:'One of two',both:'Two of two',all:'HTTP and TCP'};
+const stages={setup:'Setup only',edit:'Change to TCP',inverse:'Restore original',
+ partial:'Incorrect undo',conjunction:'Malformed undo',prefix:'Invalid first edit'};
+for(const {id,commands} of thresholdVectors()){
+ const [key,stage]=id.split('-');
+ const family=originalRules[key]??(key==='two'?'List containing and':'Missing list entry');
+ const label=family+' · '+stages[stage];
+ const setup=commands.slice(0,4).join('\n'),edits=commands.slice(4).join('\n');
+ const diff='Monitor rule · '+label+'.';
+ const note=stage==='partial'?'Deliberately incorrect undo · HTTP alone cannot restore the previous rule.':
+  stage==='conjunction'?'Invalid undo · separate names with spaces inside a minimum list.':
+  stage==='prefix'?'Check the first edit on its own. A later replacement might hide the missing reference.':
+  'Compare the starting monitor rule with the last command. A matching transaction result does not prove rollback.';
+ cases.set('threshold-'+id,{group:'threshold',label,diff,edits,note,batch:commands.join('\n'),
+  forward:commands[4]??'',undo:commands[5]?commands[5]+'\n':'',setup,baseline:serviceBaseline(commands)});
+}
 
 // Only the explicit supplied-undo check can verify these examples. Neither
 // accepting the combined batch nor generating another inverse is sufficient.
@@ -135,7 +183,7 @@ export function mountEditBuilder(root,{pending,apply}){
   const row=render(),edit=mode.value==='edit';
   if(button.disabled)return;
   button.disabled=true;
-  try{await apply(edit?row.baseline:'',edit?row.forward:row.batch,row.note,choice.value.endsWith('-wrong'),edit?row.undo:'')}
+  try{await apply(edit?row.baseline:'',edit?row.forward:row.batch,row.note,choice.value.endsWith('-wrong')||choice.value.endsWith('-partial'),edit?row.undo:'')}
   catch{error.textContent='Unable to check this service edit. Review the commands and retry.'}
   finally{button.disabled=false}
  };
