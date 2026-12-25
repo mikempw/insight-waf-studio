@@ -323,9 +323,11 @@ The Dockerfile builds the locked Rust project from source, then copies the relea
 ```sh
 (cd replay && cargo build --locked --release)
 export REPLAY_BIN="$PWD/replay/target/release/insight-replay"
-node --test test/*.test.mjs
+node scripts/rc91-regression.mjs
 sh test/smoke.sh
 ```
+
+The Node regression runner includes every `test/*.test.mjs` file. It runs the approval, crash recovery and real TCP probe suites serially before the other tests. Keep this run separate from heavy builds. The probe uses real timing deadlines even with synthetic roles.
 
 The device connection tests use Node and the OpenSSL command line to run a local HTTPS fixture. The XML unit tests use Python 3 minidom as a test adapter for the browser DOM. The application requires no Python. The smoke test uses an empty temporary data directory on port 8080. Stop any existing service on that port first.
 
