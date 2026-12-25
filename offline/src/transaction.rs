@@ -113,6 +113,27 @@ fn size(items: &[Tok]) -> usize {
         .map(|t| 1 + t.group.as_deref().map_or(0, size))
         .sum()
 }
+// Monitor readback describes transient availability. It is safe to retain on
+// an untouched member, but never to submit as a configured session or state.
+fn monitor_readback(body: &[Tok]) -> bool {
+    body.windows(2).any(|pair| match pair[0].word {
+        "session" => pair[1].word.starts_with("monitor-"),
+        "state" => matches!(pair[1].word, "up" | "down" | "checking" | "unchecked"),
+        _ => false,
+    })
+}
+
+fn writable_member_scalar(key: &str, value: &str) -> bool {
+    match key {
+        "session" => matches!(value, "user-enabled" | "user-disabled"),
+        "state" => matches!(value, "user-up" | "user-down"),
+        "connection-limit" | "priority-group" | "ratio" => {
+            value.bytes().all(|c| c.is_ascii_digit()) && value.parse::<u32>().is_ok()
+        }
+        _ => false,
+    }
+}
+
 // Patch only scalar member settings whose boundaries are unambiguous.
 // Leave untouched pairs in their original order for restoration comparisons.
 fn modify_member<'a>(before: &[Tok<'a>], patch: &[Tok<'a>]) -> Result<Vec<Tok<'a>>, &'static str> {
@@ -144,13 +165,8 @@ fn modify_member<'a>(before: &[Tok<'a>], patch: &[Tok<'a>]) -> Result<Vec<Tok<'a
         let k = pair[0].word;
         let v = pair[1].word;
         if !edited.insert(k)
-            || !match k {
-                "session" => matches!(v, "user-enabled" | "user-disabled"),
-                "state" => matches!(v, "user-up" | "user-down"),
-                "connection-limit" | "priority-group" | "ratio" => v.parse::<u32>().is_ok(),
-                "description" => !v.is_empty(),
-                _ => false,
-            }
+            || pair[1].group.is_some()
+            || !(writable_member_scalar(k, v) || (k == "description" && !v.is_empty()))
         {
             return Err("Unsupported or invalid member edit. Check session, state, description, ratio, priority-group or connection-limit.");
         }
@@ -270,6 +286,9 @@ fn collection<'a>(
         qualify(&mut t, names)?;
         if !edits.insert(t.word) {
             return Err("Duplicate entry in collection operation.");
+        }
+        if key == "members" && sub.is_some_and(monitor_readback) {
+            return Err("Do not replay monitor-owned member session or state. Supply explicit user settings.");
         }
         if op == "modify" {
             if key != "members" || !seen.contains(t.word) {
