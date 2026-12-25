@@ -1,0 +1,156 @@
+// VE evidence covers forward verification only. Every removal below is a
+// synthetic structural rehearsal with the real strict and deployment holds.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
+import {readFileSync} from 'node:fs';
+import {runInNewContext} from 'node:vm';
+import {sitesExamples} from '../public/rc91-sites-examples.mjs';
+import {queriesExamples} from '../public/rc91-queries-examples.mjs';
+import {modeledBaseline} from '../public/merge-generator.mjs';
+import {acceptedReview} from '../public/rc88-accepted-review.mjs';
+import {rehearseStructure,structuralCandidate} from '../public/rc91-structural-inverse.mjs';
+import {profiles,readObservation} from '../scripts/rc91-matrix.mjs';
+
+const hash=s=>createHash('sha256').update(s).digest('hex');
+const ctx={atob,TextEncoder,TextDecoder,postMessage:r=>ctx.tx=structuredClone(r)};
+runInNewContext(readFileSync(new URL('../public/offline-worker.js',import.meta.url),'utf8'),ctx);
+const examples=sitesExamples();
+const version='17.5.1.6',build='0.0.25';
+async function inspect(data){
+ ctx.tx=null;
+ await ctx.onmessage({data});
+ const tx=ctx.tx;
+ assert.ok(tx&&!tx.error,tx?.error);
+ assert.equal(tx.strict,true);
+ assert.equal(tx.native_verified,false);
+ assert.notEqual(tx.applied,true);
+ assert.equal(tx.rollback_gate.verified,false);
+ assert.equal(tx.change_report.decision,'BLOCK');
+ return tx;
+}
+async function fixture(change,modules=profiles[0]){
+ const base=modeledBaseline(modules);
+ const tx=await inspect({mode:1,target:version,base,change,network:'',strict:true});
+ return {modules,base,change,version,build,tx};
+}
+async function replay({base,change},lines){
+ const undo=lines.join('\n');
+ const tx=await inspect({mode:9,target:version+'\n'+undo,base,change,network:'',strict:true});
+ assert.equal(tx.change_report.sha256.rollback,hash(undo));
+ return tx;
+}
+function blocked(proof){
+ assert.ok(Object.isFrozen(proof)&&proof.blocked&&proof.structuralMatch);
+ assert.equal(proof.alternative,null);
+ for(const flag of ['eligible','deploymentEnabled','nativeVerified','rollbackVerified'])assert.equal(proof[flag],false);
+}
+function ordered(undo,tx){
+ const lines=undo.split('\n');
+ assert.deepEqual(lines.toSorted(),tx.changes.map(c=>'delete '+c.object).toSorted());
+ const positions=kind=>lines.flatMap((line,i)=>line.startsWith('delete '+kind+' ')?[i]:[]);
+ const before=(consumer,dependency)=>{
+  const left=positions(consumer),right=positions(dependency);
+  assert.ok(left.length&&right.length&&Math.max(...left)<Math.min(...right),consumer+' before '+dependency);
+ };
+ before('gtm wideip a','gtm pool a');
+ before('gtm pool a','gtm server');
+ before('gtm server','gtm datacenter');
+ before('gtm server','gtm monitor tcp');
+ if(positions('ltm pool').length){
+  before('ltm virtual','ltm pool');
+  before('ltm pool','ltm node');
+ }
+ if(positions('ltm profile dns').length)before('ltm virtual','ltm profile dns');
+ if(positions('asm policy').length){
+  before('ltm virtual','ltm policy');
+  before('ltm policy','asm policy');
+ }
+ return lines;
+}
+
+async function catalog(part,rows,expected,expectedOmissions){
+ const evidence=await readObservation(part);
+ assert.equal(evidence.inputs,hash(JSON.stringify(rows.map(r=>hash(r.text)))));
+ for(const [p,modules] of profiles.entries()){
+  let accepted=0,omissions=0;
+  for(const [i,{id,text}] of rows.entries()){
+   const data=await fixture(text,modules);
+   const undo=await structuralCandidate(data);
+   if(evidence.reports[p][i][1]!=='ACCEPTED'){
+    assert.equal(undo,null,id);
+    assert.equal(await rehearseStructure(data,inspect),null,id);
+    continue;
+   }
+   accepted++;
+   assert.equal(data.tx.status,'REVIEW',id);
+   assert.ok(undo,id);
+   const lines=ordered(undo,data.tx);
+   const proof=await rehearseStructure(data,inspect);
+   assert.equal(proof?.outcome,'STRUCTURAL_ONLY',id);
+   blocked(proof);
+   assert.equal(proof.inverse,hash(undo));
+   assert.equal(proof.negativeControls,1);
+   const review=await acceptedReview(data,inspect);
+   assert.equal(review?.kind,'STRUCTURAL_ONLY',id);
+   blocked(review);
+   for(const [j,omitted] of lines.entries()){
+    const bad=await replay(data,lines.toSpliced(j,1));
+    assert.equal(bad.status,'FAIL',id);
+    assert.equal(bad.manual_rollback.matches_baseline,false);
+    assert.ok(bad.manual_rollback.residual_objects.includes(omitted.slice(7)),omitted);
+    assert.ok(bad.findings.some(f=>f.code==='ROLLBACK_INCOMPLETE'),id);
+    omissions++;
+   }
+  }
+  assert.equal(accepted,expected,modules);
+  assert.equal(omissions,expectedOmissions,modules);
+ }
+}
+
+test('only exact accepted sites can rehearse and each omitted removal leaves the rollback blocked',
+ ()=>catalog('sites',examples,48,467));
+
+test('recorded site and query listener declarations never gain strict recovery from a structural match',
+ ()=>catalog('queries',queriesExamples(),21,257));
+
+test('premature deletion of a DNS dependency cannot count as restoration',async()=>{
+ for(const group of ['dns','ltm','waf']){
+  const data=await fixture(examples.find(r=>r.id===group+'-standard').text);
+  const lines=ordered(await structuralCandidate(data),data.tx);
+  for(const kind of ['gtm pool a','gtm server','gtm datacenter','gtm monitor tcp']){
+   const premature=lines.find(s=>s.startsWith('delete '+kind+' '));
+   const tx=await replay(data,[premature,...lines.filter(s=>s!==premature)]);
+   assert.equal(tx.status,'FAIL',kind);
+   assert.equal(tx.manual_rollback.matches_baseline,false);
+   assert.ok(tx.findings.some(f=>f.level==='FAIL'&&f.code==='DNS_SITE_DELETE_ORDER'),kind);
+  }
+ }
+});
+
+test('no rehearsal for unrecorded text, inventory drift or missing and reordered evidence',async()=>{
+ const valid=await fixture(examples[0].text);
+ for(const change of [valid.change.replaceAll('site91_','custom_'),valid.change+' ',
+  valid.change.replaceAll('198.51.100.111','198.51.100.150')]){
+  const external=await fixture(change);
+  assert.equal(await structuralCandidate(external),null);
+  let ran=false;
+  assert.equal(await rehearseStructure(external,()=>{ran=true}),null);
+  assert.equal(ran,false);
+ }
+ for(const alter of [
+  x=>x.base+='gtm datacenter /Common/site91_east { }\n',
+  x=>x.modules='gtm,asm,ltm',x=>x.build='0.0.26',x=>x.tx.changes.pop(),
+  x=>x.tx.change_report.changes[0].action='modify',x=>x.tx.rollback_gate.verified=true
+ ]){
+  const data=structuredClone(valid);
+  alter(data);
+  assert.equal(await structuralCandidate(data),null);
+ }
+ const proof=await rehearseStructure(valid,async data=>{
+  const tx=await inspect(data);
+  tx.manual_rollback.steps.reverse();
+  return tx;
+ });
+ assert.equal(proof,null);
+});

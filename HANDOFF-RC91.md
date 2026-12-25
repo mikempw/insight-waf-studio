@@ -2,6 +2,10 @@
 
 ## Current paired validation
 
+Use the six `-sites` files. The [DNS service checks](RC91-SITES.md) cover 102 configurations per VE. Each accepted 69 and rejected 33. The predictors match all 204 observations on replay. Neither VE has GTM provisioned. No live traffic, committed restoration or deployment is qualified by these results. Both recovery incidents remain open.
+
+## Earlier paired validation
+
 Use the six `-edits` files. [Populated LTM service edits](RC91-EDITS.md) cover 60 validation-only transactions per VE, including a corrected intermediate ratio check. Both VEs accepted 47 and rejected 13. The independent synthetic rollback check verified 17 correct scripts and blocked all 12 incorrect scripts. A legal configuration can still leave the wrong service state. Both incident holds and the production gate remain in force.
 
 ## Earlier endpoint variations

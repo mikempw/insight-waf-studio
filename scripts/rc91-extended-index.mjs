@@ -43,7 +43,9 @@ const pins={
  translations:'22f6a023993bacbbf5567fb39474a2daf825d9e7e8ee717f5f08fd9b5036410e',
  novel:'e9e9f452ad6cfee040e779454a40d14ef32144146507c84d2f739bdb594c4ebe',
  holdout:'27bcfda0905ee5ccbcabaf943f6d6ca29fafbf8abfb979cd301096580588c05d',
- repairs:'bc0b7618ecc78b28f7123cf24ce081c414f1662570e62913cfbd2997371adb03'
+ repairs:'bc0b7618ecc78b28f7123cf24ce081c414f1662570e62913cfbd2997371adb03',
+ sites:'85a3e0457437abbe65a5960c3421b44d2fcc0ae03fd3a9de47ee7d5aff4fbc95',
+ queries:'d6580026870dd64b374054080f26c3a0a1344ffd75db46e88e71dc810f4bd45f'
 };
 export async function extendedIndex(native=false){
  const worker=read('public/offline-worker.js');

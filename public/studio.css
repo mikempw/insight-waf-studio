@@ -678,9 +678,17 @@ dialog::backdrop{background:#06193299;backdrop-filter:blur(3px)}
 #verifyDialog .stackChoices,#verifyDialog .stackSettings{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,165px),1fr));gap:6px 16px}
 #verifyDialog label.stackToggle{display:flex;align-items:center;gap:8px;margin:6px 0;cursor:pointer}
 #verifyDialog label.stackToggle input[type=checkbox]{width:auto;min-width:1em;margin:0;accent-color:var(--teal)}
-#verifyDialog :is(#vRemedyDrafts,#vStackDrafts,#vSelectionDrafts,#vTierDrafts,#vPersistenceDrafts,#vSnatDrafts,#vRoutingDrafts,#vWafDrafts,#vFirewallDrafts,#vAclDrafts,#vTripleDrafts,#vPairDrafts){padding:0 16px 16px;border-left:3px solid var(--teal)}
-:is(#vSelectionDrafts,#vTierDrafts,#vPersistenceDrafts,#vSnatDrafts,#vRoutingDrafts,#vWafDrafts,#vFirewallDrafts,#vAclDrafts) :is(label,select){min-width:0;width:100%}
-:is(#vSelectionDrafts,#vTierDrafts,#vPersistenceDrafts,#vSnatDrafts,#vRoutingDrafts,#vWafDrafts,#vFirewallDrafts,#vAclDrafts) button{max-width:100%;white-space:normal;height:auto}
+#verifyDialog :is(#vRemedyDrafts,#vStackDrafts,#vSelectionDrafts,#vTierDrafts,#vPersistenceDrafts,#vSnatDrafts,#vSitesDrafts,#vRoutingDrafts,#vWafDrafts,#vFirewallDrafts,#vAclDrafts,#vTripleDrafts,#vPairDrafts){padding:0 16px 16px;border-left:3px solid var(--teal)}
+:is(#vSelectionDrafts,#vTierDrafts,#vPersistenceDrafts,#vSnatDrafts,#vSitesDrafts,#vRoutingDrafts,#vWafDrafts,#vFirewallDrafts,#vAclDrafts) :is(label,select){min-width:0;width:100%}
+:is(#vSelectionDrafts,#vTierDrafts,#vPersistenceDrafts,#vSnatDrafts,#vSitesDrafts,#vRoutingDrafts,#vWafDrafts,#vFirewallDrafts,#vAclDrafts) button{max-width:100%;white-space:normal;height:auto}
+#verifyDialog .siteDiagram{margin:12px 0;overflow-wrap:anywhere;font-size:14px}
+#verifyDialog #vSitesDrafts .stackSettings label{margin:6px 0}
+#verifyDialog #vSitesDrafts .stackSettings label:last-child{grid-column:1/-1}
+#verifyDialog .siteDiagram ul{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr));gap:10px;list-style:none;padding:0;margin:12px 0}
+#verifyDialog .siteDiagram :is(li,div){display:grid;gap:3px;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:#f2f6fa}
+#verifyDialog .siteDiagram b{color:var(--teal)}
+#verifyDialog .siteDiagram .siteQueries{margin-bottom:12px}
+#verifyDialog .siteDiagram .siteWarning{background:#fff7e9;color:#734605;border-left:3px solid #b16d00;border-radius:6px;padding:10px 12px}
 
 #verifyDialog #vRemedyDrafts label{min-width:0}
 #verifyDialog #vRemedyDrafts select{min-width:0;width:100%;max-width:100%}
