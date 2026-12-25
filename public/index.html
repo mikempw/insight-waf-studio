@@ -489,11 +489,20 @@
           <label>Proposed configuration file<input id="vMergeFile" type="file"></label>
           <label>Proposed configuration<textarea id="vMerge" rows="10" spellcheck="false" autocapitalize="off" autocomplete="off" placeholder="ltm node /Common/shop { address 192.0.2.10 connection-limit 200 }"></textarea></label>
         </div>
+        <details id="vEditBuilder">
+          <summary>Edit an existing pool service</summary>
+          <div id="vEditDrafts"></div>
+        </details>
         <details id="vAclBuilder">
           <summary>Compare AFM firewall transactions</summary>
           <div id="vAclDrafts"></div>
         </details>
         <label id="vCommandsLabel">Proposed commands<textarea id="vBatch" rows="9" spellcheck="false" autocapitalize="off" autocomplete="off" placeholder="modify ltm pool /Common/blue monitor /Common/http"></textarea></label>
+        <div id="vLoadedUndo" hidden>
+          <strong>Supplied rollback for this editor</strong>
+          <pre id="vLoadedUndoText"></pre>
+          <p>Editing the forward commands keeps this rollback for the next check. Clear the configuration or verify another example to replace it.</p>
+        </div>
         <div class="actions"><button id="vClear">Clear configuration</button><span>Kept in this tab until cleared or reloaded.</span></div>
       </div>
       <div id="vPolicy" hidden>
