@@ -22,7 +22,7 @@ export function serviceDraft(text){
  if(typeof text!=='string'||text.length>32768)return false;
  const batch=text.replaceAll('\r\n','\n').replace(/\n$/,'').split('\n');
  return batch.length>=2&&batch.length<=64&&batch.every(line=>
-  /^create ltm (?:monitor https|pool|node|virtual) \/Common\/[\w.-]+ [a-zA-Z0-9._:/{} -]{1,1024}$/.test(line))&&
+  /^create ltm (?:monitor (?:https?|tcp)|pool|node|virtual) \/Common\/[\w.-]+ [a-zA-Z0-9._:/{} -]{1,1024}$/.test(line))&&
   batch.some(line=>line.startsWith('create ltm pool '))&&batch.some(line=>line.startsWith('create ltm virtual '));
 }
 const risks=new Set(['POOL_PRIORITY_CAPACITY','MONITOR_ZERO','MONITOR_TIMING','RATE_MASK_SCOPE',
@@ -33,7 +33,48 @@ const protocolFailures=new Map([
   'HTTP2_SERVER_ONLY','HTTP2_HTTP_REQUIRED','HTTP2_CLIENT_SSL','ONECONNECT_CONTEXT','FASTL4_CONFLICT','FASTL4_SPLIT_CONTEXT'])],
  ['ltm pool',new Set(['POOL_MEMBER_DUPLICATE','ADDRESS_CONFLICT'])]
 ]);
-const command=/^(create|modify|delete) ((ltm (?:monitor https|pool|node|virtual|persistence cookie|profile (?:client|server)-ssl)|net (?:vlan|self|route-domain|route)|security firewall (?:address-list|rule-list|policy)) \/Common\/[\w.-]+)(?: ([a-zA-Z0-9._:/{} -]{1,1024}))?$/;
+// Keep the newly recognized HTTP/TCP declarations within the measured
+// three-node service. A later deletion cannot hide a different parent,
+// a mistyped pool member or an unsupported intermediate listener.
+function timedService(batch){
+ const [root,second]=batch;
+ const family=root?.kind.slice('ltm monitor '.length);
+ if(!['http','tcp'].includes(family)||root.kind!=='ltm monitor '+family)return false;
+ const inherited=second?.kind===root.kind;
+ const count=inherited?7:6;
+ if(batch.length<count||batch.length>2*count)return false;
+ const created=batch.slice(0,count);
+ if(!created.every(c=>c.action==='create'))return false;
+ const names=created.map(c=>c.object.slice(c.kind.length+1));
+ if(names.some(n=>!/^\/Common\/[a-zA-Z][\w.-]{0,62}$/.test(n)||
+    ['/Common/http','/Common/tcp','/Common/https'].includes(n))||new Set(names).size!==count)return false;
+ const rootField='defaults-from /Common/'+family+' ';
+ if(!root.fields?.startsWith(rootField))return false;
+ const timing=root.fields.slice(rootField.length),i=inherited?2:1;
+ if(inherited){
+  const parent='defaults-from '+names[0];
+  const options=timing==='interval 5 timeout 16'?['',' interval 20',' timeout 3']:
+   timing==='interval 6 timeout 19'?[' timeout 6',' interval 8 timeout 25']:[];
+  if(!options.some(s=>second.fields===parent+s))return false;
+ }else if(!['interval 5 timeout 16','interval 5 timeout 5','interval 10 timeout 5'].includes(timing))return false;
+ const addresses=[],members=[];
+ for(let j=0;j<3;j++){
+  const node=batch[i+j];
+  if(node.kind!=='ltm node'||!/^address (?:[0-9]{1,3}\.){3}[0-9]{1,3}$/.test(node.fields))return false;
+  const ip=node.fields.slice(8);
+  addresses.push(ip);
+  members.push(names[i+j]+':8080 { address '+ip+' priority-group '+(j===2?5:10)+' }');
+ }
+ const pool=batch[i+3],vip=batch[i+4];
+ if(new Set(addresses).size!==3||pool.kind!=='ltm pool'||vip.kind!=='ltm virtual'||
+    pool.fields!=='members add { '+members.join(' ')+' } min-active-members 1 monitor '+names[i-1])return false;
+ const dest=/^destination \/Common\/((?:[0-9]{1,3}\.){3}[0-9]{1,3}):80 /.exec(vip.fields);
+ if(!dest||addresses.includes(dest[1])||vip.fields.slice(dest[0].length)!==
+    'ip-protocol tcp pool '+names[i+3]+' profiles add { /Common/tcp { } /Common/http { } }')return false;
+ return batch.slice(count).every((c,j)=>c.action==='delete'&&c.object===created[count-j-1].object);
+}
+
+const command=/^(create|modify|delete) ((ltm (?:monitor (?:https?|tcp)|pool|node|virtual|persistence cookie|profile (?:client|server)-ssl)|net (?:vlan|self|route-domain|route)|security firewall (?:address-list|rule-list|policy)) \/Common\/[\w.-]+)(?: ([a-zA-Z0-9._:/{} -]{1,1024}))?$/;
 function commands(text){
  if(typeof text!=='string'||!text||text.length>32768)return null;
  const lines=text.replaceAll('\r\n','\n').replace(/\n$/,'').split('\n');
@@ -46,6 +87,7 @@ function commands(text){
   if(action==='delete'&&fields!==undefined)return null;
   batch.push({action,object,kind,fields});
  }
+ if(batch.some(c=>['ltm monitor http','ltm monitor tcp'].includes(c.kind))&&!timedService(batch))return null;
  return batch;
 }
 
@@ -117,7 +159,7 @@ function rejectedPair(batch,f){
 // self-contained. Do not treat the first entry as the entire dependency set.
 function knownMonitorPrefix(tokens,index,created){
  const stock=name=>['/Common/http','/Common/tcp','/Common/https'].includes(name);
- const known=name=>stock(name)||created.has('ltm monitor https '+name);
+ const known=name=>stock(name)||['http','https','tcp'].some(kind=>created.has('ltm monitor '+kind+' '+name));
  const first=tokens[index+1];
  if(first!=='min'){
   if(!known(first))return false;
