@@ -117,7 +117,7 @@ pub(super) fn detached(object: &Obj, state: &Db) -> bool {
         return false;
     }
     let extended = provisioned_lab(state);
-    if !extended && (state.len() > 7 || !crate::dns::modeled_lab(state)) {
+    if !extended && !crate::sslo::detached_lab(state) && (state.len() > 7 || !crate::dns::modeled_lab(state)) {
         return false;
     }
     let short = object.name.strip_prefix("/Common/").unwrap_or(&object.name);

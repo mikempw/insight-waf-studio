@@ -40,6 +40,7 @@ mod readback;
 pub mod rehearsal;
 mod risk;
 mod sni;
+mod sslo;
 mod topology;
 mod transaction;
 mod transport_recovery;
@@ -511,6 +512,17 @@ fn evaluate(
             true,
         );
         risk::finish(&mut output, base, candidate, network, rollback);
+        if mode == "merge" && strict && target_str == "17.5.1.6" && rollback.is_none()
+            && network.is_empty() && flow.is_none() && output["status"] == "REVIEW"
+            && output["change_report"]["decision"] == "BLOCK"
+            && output["rollback_gate"]["required"] == true
+            && output["rollback_gate"]["verified"] == false
+            && output["rollback_gate"]["status"] == "BLOCKED"
+        {
+            if let Some(span) = sslo::omission(&db, &state, base, candidate) {
+                output["sslo_omission"] = span;
+            }
+        }
     } else if let Some(q) = flow.as_ref() {
         let valid = output["status"] != "FAIL";
         q.attach(&mut output, &db, &state, valid, None);

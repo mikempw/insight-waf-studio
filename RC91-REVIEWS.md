@@ -1,6 +1,6 @@
 # RC.91 offline review progress
 
-The six `-platform-transactions` prerelease files use the same 8,880 distinct configuration inputs as [the HTTP profile build](RC91-HTTP-PROFILES.md). The comparison covers 96 groups and 17,882 observations, including duplicates and both module profiles. Each SHA-256 input counts once in this table. An input remains under review if either profile still returns REVIEW.
+The six `-sslo-baseline` prerelease files use the same 8,880 distinct configuration inputs as [the HTTP profile build](RC91-HTTP-PROFILES.md). The comparison covers 96 groups and 17,882 observations, including duplicates and both module profiles. Each SHA-256 input counts once in this table. An input remains under review if either profile still returns REVIEW.
 
 | Recorded appliance outcome | At freeze | Still under review | Changed to FAIL | Passed on both profiles after review |
 | --- | ---: | ---: | ---: | ---: |
@@ -8,6 +8,32 @@ The six `-platform-transactions` prerelease files use the same 8,880 distinct co
 | Rejected | 2,474 | 0 | 2,474 | 0 |
 | Warning | 26 | 26 | 0 | 0 |
 | Total | 4,990 | 1,999 | 2,474 | 517 |
+
+## Remaining accepted inputs
+
+Run `node scripts/rc91-review-progress.mjs --native --details` with the matching Linux binaries. The [audit](scripts/rc91-review-progress.mjs) checks both original receipts and replays the frozen inputs. For each accepted input still under review it reports the group, zero-based position, proposal hash, affected profiles and investigation topics. No device connection or deployment is involved.
+
+Of the 1,973 accepted inputs still held, 1,624 need work on both profiles. Another 173 are held only on ASM + LTM and 176 only on APM + LTM. A total of 957 inputs touch multiple investigation topics. Each row below counts only the first matching topic for each input. A topic is a place to start investigating. It does not prove a root cause or imply that provisioning a module would clear a hold.
+
+| First check | Both | ASM + LTM only | APM + LTM only |
+| --- | ---: | ---: | ---: |
+| DNS references and readback | 595 | 0 | 0 |
+| Firewall policy, rules and attachment | 398 | 0 | 0 |
+| Access and URL filtering dependencies | 108 | 173 | 0 |
+| First use and generated state | 156 | 0 | 0 |
+| WAF policy visibility and enforcement | 0 | 0 | 125 |
+| Fraud profile | 109 | 0 | 0 |
+| Analytics profile | 95 | 0 | 0 |
+| CGNAT pool | 83 | 0 | 0 |
+| PEM policy | 70 | 0 | 0 |
+| DoS and logging profiles | 0 | 0 | 51 |
+| Prior settings | 4 | 0 | 0 |
+| Missing logout group | 3 | 0 | 0 |
+| Directory binding template | 1 | 0 | 0 |
+| Missing TLS certificate | 1 | 0 | 0 |
+| WAF encoding | 1 | 0 | 0 |
+
+The [paired namespace checks](test/rc91-ve-shared.json) document which commands were visible on each VE. The 26 warnings and 73 committed recovery cases are tracked separately. Do not add the recovery cases to the input count.
 
 ## Prior settings in TMSH
 
@@ -148,6 +174,14 @@ The [settings](test/rc91-ve-prior-recheck.json) and [destination translation](te
 The [paired setting records](RC91-STATE.md#prior-values-and-rollback) cover NTP, the URL database schedule and analytics. Both devices accepted the two directions in validation-only tests. The current model checks each direction against an explicit, isolated before-state on each profile. All 12 rehearsals restored that synthetic snapshot. The Rust executable and browser worker agreed on 84 reports, including missing and empty settings and incorrect inverses. The recorded readbacks lack the populated settings required by the model. All six original declarations still require review on both profiles.
 
 In the merge editor choose **Rehearse rollback offline** to view the example separately. A local configuration excerpt must have the actual release header and existing values. The model checks the contents of list arguments, including the server or destination being restored. Default values do not prove that the original stanza existed.
+
+## Files with SSLO already nominal
+
+When the imported file and the proposed merge both declare `sys provision sslo { level nominal }`, Studio can offer **Preview remaining changes**. Confirm **Check remaining changes offline** only if you intend to leave SSLO alone. Studio checks the file and both drafts by SHA-256, preserves the order of every other declaration, and replays the new draft from the same file. This action replaces the draft in the editor. A missing, different, ambiguous or first-use setting cannot trigger it. The original change stays blocked.
+
+The [paired offline test](test/rc91-sslo-baseline.test.mjs) uses the same 154 accepted SSLO examples per profile. One has no other changes. The remaining 153 yield 306 checks on two **synthetic** inventories with SSLO already nominal. Strict restoration increased from 32 to 108, matching the result for the same edits without SSLO in the inventory. Of those 108, 42 still have a separate operational block. The other 198 lack a verified inverse. These counts do not reduce the original first-use holds. The [paired provisioning readback](test/rc91-ve-prior-transactions.json) showed neither VE had nominal SSLO.
+
+The [repeat receipt](test/rc91-ve-sslo-triples-repeat.json) covers 108 existing three-family inputs on each VE, including nine accepted SSLO examples and nine SSLO controls. Each VE accepted 54 inputs and rejected 54. All 216 decisions matched the earlier run. The [comparison](test/rc91-sslo-repeat.test.mjs) preserves three diagnostic changes between `01020036` and `01020056` for two missing-pool controls. Both VEs accepted the paired corrections that supply the pool. No configuration was committed. This comparison cannot establish live recovery or traffic behavior.
 
 ## Smaller changes without SSLO provisioning
 
@@ -324,7 +358,7 @@ Native Rust and WebAssembly agreed on all 17,760 distinct input and profile comb
 
 Both engines block 4,141 recorded refusals. Of 4,713 accepted inputs, 2,740 now pass on both modeled profiles. The editor matches archive entries for 1,946 of the 1,973 remaining accepted reviews. The 27 independent APM prediction checks get model-based guidance without inserting their outcomes into the lookup. All 26 original warnings stay under review.
 
-Of the [73 committed recovery reviews](RC91-RECOVERY-REVIEWS.md), 31 now have verified modeled inverses and unresolved service risks. All 73 still lack proof of committed recovery. Neither device quarantine changed.
+Of the [73 committed recovery reviews](RC91-RECOVERY-REVIEWS.md), 47 have verified modeled inverses and unresolved service risks, including the 16 inactive WAF cases. All 73 still lack proof of committed recovery. Neither device quarantine changed.
 
 ## Previous service impact and recovery
 
