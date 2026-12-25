@@ -2,6 +2,10 @@
 
 ## Current paired validation
 
+Use the six `-dual` files. The [IPv4 and IPv6 priority report](RC91-DUAL.md) covers 44 TMSH batches and 58 file imports per VE. The corrected models match 204 observed results on replay. Both VEs rejected unaligned IPv6 source networks and bare IPv6 sources. The priority trace separates modeled outage candidates from the 160 earlier HTTP replies and the first failed IPv6 failback attempt. Both incident holds remain active. These checks did not verify committed rollback or live service recovery.
+
+## Earlier source persistence and FastHTTP checks
+
 Use the six `-affinity` files. The [source persistence and FastHTTP report](RC91-AFFINITY.md) covers 40 TMSH batches and 38 file imports per VE. The corrected engines match all 156 observed outcomes on replay. Both VEs rejected one-sided FastHTTP attachments and accepted FastHTTP with a cookie primary. The UI separates 96 older replies from the new validation-only runs. No traffic or committed rollback was tested in these runs. Both incident holds remain active.
 
 ## Earlier HTTP replay

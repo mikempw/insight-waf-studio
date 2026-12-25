@@ -668,9 +668,9 @@ dialog::backdrop{background:#06193299;backdrop-filter:blur(3px)}
 #vHttpReview :is(th,td){padding:6px 2px;text-align:right;border-bottom:1px solid var(--line)}
 #vHttpReview th:first-child{text-align:left}
 #vHttpReview caption{padding:8px 0;text-align:left;font-weight:600}
-#vAffinityComparisons :is(label,select){min-width:0;width:100%}
-#vAffinityComparisons mark{color:inherit;background:#ffebc2}
-#vAffinityAlternative mark{background:#c6f1dc}
+:is(#vAffinityComparisons,#vDualComparisons) :is(label,select){min-width:0;width:100%}
+:is(#vAffinityComparisons,#vDualComparisons) mark{color:inherit;background:#ffebc2}
+:is(#vAffinityAlternative,#vDualAlternative) mark{background:#c6f1dc}
 #vItems #vFlow{background:#f6fafb;border:1px solid var(--line);border-radius:10px;padding:14px;overflow-wrap:anywhere}
 #vFlow .flowFields,#vFlow .flowPaths{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr));gap:10px}
 #vFlow .flowOptional{grid-template-columns:repeat(auto-fit,minmax(min(100%,10rem),1fr))}
