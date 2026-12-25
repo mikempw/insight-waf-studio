@@ -1,0 +1,53 @@
+// Compare the same two TLS sides with independent access and WAF attachments.
+// The access policy always ends in Deny. There are no credentials or AAA calls.
+import {sniExamples} from './rc91-sni-examples.mjs';
+import {accessExamples} from './rc91-access-examples.mjs';
+export function tlsstackExamples(){
+ if(arguments.length)throw Error('Fixed examples only');
+ const service=accessExamples().find(r=>r.id==='waf-standard').text.trimEnd().split('\n');
+ const tls=sniExamples();
+ const rows=[];
+ for(const group of ['https','access','waf','combined']){
+  const access=['access','combined'].includes(group),waf=['waf','combined'].includes(group);
+  function add(key,label,shape='standard'){
+   const stacks=tls.find(r=>r.id==='bridge-'+shape).text.trimEnd().split('\n');
+   const parts=stacks.filter(line=>line.startsWith('ltm profile '));
+   const lines=service.filter(line=>line.startsWith('apm ')?access:
+    line.startsWith('asm ')||line.startsWith('ltm policy ')?waf:!line.startsWith('ltm virtual '));
+   let vip=stacks.find(line=>line.startsWith('ltm virtual ')).replaceAll('sni91_','path91_')
+    .replace('198.51.100.184:443','198.51.100.181:443');
+   if(access)vip=vip.replace('profiles { ','profiles { /Common/path91_access { } ');
+   if(waf)vip=vip.replace('profiles { ','policies { /Common/path91_front } profiles { /Common/websecurity { } ');
+   if(key==='collision')vip=vip.replace(' /Common/path91_server_a { context serverside }','');
+   let text=[...lines,...parts,vip].join('\n').replaceAll('path91_','tls91_').replaceAll('sni91_','tls91_')+'\n';
+   if(key==='collision')text=text.replace('server-ssl /Common/tls91_server_a ','server-ssl /Common/tls91_client_a ');
+   if(key==='parent')text=text.replace('defaults-from /Common/clientssl','defaults-from /Common/tls91_absent');
+   if(key==='backend')text=text.replace('defaults-from /Common/serverssl','defaults-from /Common/tls91_absent');
+   if(key==='opposite')text=text.replace('defaults-from /Common/clientssl','defaults-from /Common/tls91_server_b');
+   if(key==='nohttp')text=text.replace(' /Common/http { }','');
+   if(key==='node')text=text.replace('ltm node /Common/tls91_node ','ltm node /Common/tls91_other ');
+   if(key==='pool')text=text.replace(' pool /Common/tls91_pool profiles ',' pool /Common/tls91_absent profiles ')
+     .replace(' pool /Common/tls91_pool policies ',' pool /Common/tls91_absent policies ');
+   if(key==='optional')text=text.replace('server-name api.example.invalid sni-default false','server-name api.example.invalid sni-require true');
+   if(key==='source')text=text.replace(' ip-protocol tcp ',' source 192.0.2.0/24 ip-protocol tcp ');
+   rows.push(Object.freeze({id:group+'-'+key,group,label,text}));
+  }
+  add('standard','Distinct names and one default on each side');
+  add('collision','Same profile path on both sides');
+  add('parent','Missing client SSL parent');
+  add('backend','Missing server SSL parent');
+  add('opposite','Reference a server SSL parent from client SSL');
+  add('nohttp','Remove the HTTP profile');
+  add('node','Rely on the inline pool member address');
+  add('pool','Reference a missing pool');
+  add('optional','Require SNI for the second client profile');
+  add('source','Limit clients to one source network');
+  add('forward','Enable server-side SNI selection','forward');
+  add('inherit','Override one inherited default per side','override');
+  add('duplicate','Repeat the default name','same');
+  add('nochoice','Omit the default on both sides','implicit');
+  add('two','Configure two defaults per side','both');
+  add('wrong','Reverse the contexts','swapped');
+ }
+ return Object.freeze(rows);
+}
