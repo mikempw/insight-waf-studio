@@ -304,11 +304,11 @@ test('a complete modeled inverse leaves every accepted TLS review blocked',async
  const {rehearsalAudit}=await import('../scripts/rc91-rehearsal-audit.mjs');
  const audit=await rehearsalAudit(process.env.STUDIO_MONITOR_CLI==='1',
   ['sni','tlsstack','tlsfix','hostnames','tlsparent','tlssequence']);
- // Eight per profile moved to the modeled removal checks above, with
- // independent traffic blocks. The remaining ten have no verified inverse.
- assert.equal(audit.total,20);
- assert.deepEqual(audit.counts,{STRUCTURAL_ONLY:20});
- assert.equal(audit.structural,20);
+ // Four TLS bridges now restore only on APM+LTM. Their ASM+LTM
+ // counterparts stay held, alongside six other cases per profile.
+ assert.equal(audit.total,16);
+ assert.deepEqual(audit.counts,{STRUCTURAL_ONLY:16});
+ assert.equal(audit.structural,16);
  assert.equal(audit.deploymentEnabled,false);
 });
 
