@@ -634,7 +634,11 @@ export function verification({$,work,api,secured,host,download}){
         'The example uses different names, addresses and ports. Apply only the setting guidance.')+
         ' Both VEs accepted the separate example. The model still blocks it because the access policy is empty.');
     }
-    if(serviceCode==='APM_PAIR'||secondaryCode)
+    if(serviceCode==='ACCESS_PROFILE_REVIEW'&&secondaryCode==='ACCESS_DEPENDENCIES')
+      line('p','Both lab VEs accepted the declaration for validation on their original profiles. The additional modules belong to this offline model only. Test the intended access decisions and each linked service on a matching sandbox. Confirm WAF enforcement separately if required.');
+    else if(serviceCode==='AFM_ATTACHMENT_REVIEW'&&secondaryCode==='DNS_FIREWALL_SITE')
+      line('p','Both lab VEs accepted the declaration for validation on their original profiles. Only the offline model combined the firewall, DNS and web security modules. Test both DNS transports and verify firewall behavior, site failover and WAF enforcement on a matching sandbox.');
+    else if(serviceCode==='APM_PAIR'||secondaryCode)
       line('p','Both lab VEs accepted this declaration during validation with their original profiles. Only the separate model included both APM and ASM. Check the intended access paths and WAF protection on a matching sandbox.');
     line('p','Studio blocked a rollback that targeted the wrong object.'+
       (omissions?' It also blocked all '+omissions+' attempts with a missing step.':'')+
@@ -668,7 +672,30 @@ export function verification({$,work,api,secured,host,download}){
         if(!current())return;
         message.textContent=proof.message;
         if(other)box.append(profileComparison(other));
-        if(proof.inventory){
+        if(proof.repair){
+          const {text,changes,inventory,proposalSha256}=proof.repair;
+          if(!text||text===change||!changes?.length||!proposalSha256||proposalSha256!==inventory?.proposalSha256||
+             !inventory.modeledRestoration||!inventory.negativeControlRejected||!inventory.blocked||
+             inventory.eligible!==false||inventory.deploymentEnabled!==false||inventory.nativeVerified!==false||
+             inventory.serviceCode!=='AFM_ATTACHMENT_REVIEW'||inventory.secondaryCode!=='DNS_FIREWALL_SITE')
+            throw Error('Unverified example');
+          const panel=document.createElement('details');
+          panel.id='vBindingRepair';
+          const line=(tag,value)=>{
+            const node=document.createElement(tag);
+            node.textContent=value;panel.append(node);
+          };
+          line('summary','Compare repaired firewall references');
+          line('p','Your draft is unchanged and remains blocked. Confirm the intended policy on each listener before changing its reference.');
+          for(const {listener,from,to} of changes)line('strong',listener+' · '+from+' → '+to);
+          line('p','Both lab VEs accepted this separate example for validation only. The inverse restored a separate synthetic inventory ('+
+            inventory.modules.toUpperCase().split(',').join(' + ')+'). Deployment remains blocked. No live rollback or traffic was tested.');
+          line('p',inventory.serviceCode+' · '+inventory.serviceReason);
+          line('p',inventory.secondaryCode+' · '+inventory.secondaryReason);
+          line('strong','Separate proposal');
+          line('pre',text);
+          box.append(panel);
+        }else if(proof.inventory){
           box.append(syntheticInventory(proof.inventory));
         }else if(proof.alternative){
           const alt=proof.alternative;
@@ -938,6 +965,21 @@ export function verification({$,work,api,secured,host,download}){
     const setting=merge?!draft.profile&&settingGuidance(tx):tx&&transactionSetting(draft.proposal,tx);
     if(setting)item(setting.title,setting.detail);
     if(setting?.observation)item('Recorded commands only',setting.observation);
+    // An imported inventory can establish a structural inverse. Keep the
+    // service checks visible without attaching an archived appliance result.
+    const highlighted=new Set();
+    if(merge&&!draft.profile&&!r.recordedMerge&&inverse&&decision==='BLOCK'&&r.mergeForecast?.source==='STRICT_MODEL'){
+      const factor=code=>tx.change_report.factors.find(f=>f.code===code&&f.points===80);
+      if(factor('ACCESS_PROFILE_REVIEW')&&factor('ACCESS_DEPENDENCIES'))
+        for(const [title,advice] of accessGuidance(tx,r.mergeForecast))item(title,advice);
+      const site=[factor('AFM_ATTACHMENT_REVIEW'),factor('DNS_FIREWALL_SITE')];
+      if(site.every(Boolean)){
+        item('Site removal modeled · Deployment blocked',
+          'The inverse restored the imported baseline offline. On a matching sandbox, test the web listener and both DNS transports, then verify failover and recovery. No device or traffic was tested.');
+        // Show the actual attachment and endpoint hazards before the object list.
+        for(const f of site){item(f.code,f.reason);highlighted.add(f)}
+      }
+    }
     if(merge&&tx.change_report?.sha256&&(!diagram||diagram.local))offerFlow(r,draft);
     if(r.recordedMerge){
       item(modelOnly?'Offline comparison':'Recorded appliance result',r.recordedMerge.message);
@@ -1020,7 +1062,7 @@ export function verification({$,work,api,secured,host,download}){
           item(c.object+' · '+key,String(diff?.before??'unset')+' → '+String(diff?.after??'unset'));
         }
       }
-      for(const f of tx.change_report?.factors||[])item(f.code,f.reason);
+      for(const f of tx.change_report?.factors||[])if(!highlighted.has(f))item(f.code,f.reason);
       text('vReverse',supplied?(inverse?'The supplied rollback restored the modeled configuration.':'Supplied rollback blocked. Review the original values and dependency order.'):
         inverse?'The generated reverse batch restored the modeled configuration.':setting?.rollback||'No verified reverse batch. Check the baseline and explicit original values.');
       if(r.syntheticEdit)text('vReverse',$('vReverse').textContent+' '+r.syntheticEdit);
