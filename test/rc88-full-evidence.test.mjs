@@ -20,6 +20,21 @@ const transport=new Map([
  [4*194+31,['f564934714f541739309ce59d253b0836209f8d99ba907bcc8b380b2d567aa17','HTTP2_TLS_COMPATIBILITY']],
  [4*194+35,['505cd37abc17864da9f999754e7b006bd2ac4a5dd8cacd227d83e09062eca440','HTTP2_TLS_COMPATIBILITY']]
 ]);
+// Only these original REVIEWs have a stronger missing-dependency finding
+// in the modeled empty inventory. Preserve the original appliance codes.
+const dependencies=new Map([
+ [266,['WIDEIP_POOL_REFERENCE','01070233']],
+ [804,['UNRESOLVED','01020036']],
+ [812,['UNRESOLVED','01020036']],
+ [1061,['WIDEIP_POOL_REFERENCE','01070233']],
+ [1085,['UNRESOLVED','01020056']],
+ [1089,['UNRESOLVED','01020036']],
+ [1091,['UNRESOLVED','01070341']],
+ [1094,['DEVICE_GROUP_MEMBER','01020036']],
+ [1100,['AVR_OFFBOX_TARGET','01071af9']],
+ [1104,['AFM_SOURCE_LIST','01020036']],
+ [1120,['URL_CATEGORY_DISPLAY_NAME','01070734']]
+]);
 const live=await report();
 test('all seven paired receipts reproduce the full catalog results and rejection codes',()=>{
  assert.deepEqual(live.report,stored);
@@ -45,6 +60,7 @@ test('replay every live declaration in the browser and verify the matching appli
  runInNewContext(workerBytes(),archived);
  runInNewContext(readFileSync('public/offline-worker.js','utf8'),ctx);
  const parts=stored.receipts.map(({part})=>selectCases('rc88-full-asm-'+part));
+ const dependencyChecks=new Map(Object.keys(stored.profiles).map(modules=>[modules,[]]));
  let checks=0,blockedRejections=0,transportChecks=0;
  for(const {index,modules,sha256,template,strict,native,codes,earlierCodes} of live.rows){
   const base=modeledBaseline(modules),change=parts[Math.floor(index/194)][index%194].text;
@@ -83,7 +99,25 @@ test('replay every live declaration in the browser and verify the matching appli
     ['FAIL','BLOCK',false]);
    transportChecks++;
   }
-  const expected=limit||corrected||[524,566].includes(index)?'FAIL':strict;
+  const dependency=dependencies.get(index);
+  if(dependency){
+   const [code,id]=dependency;
+   assert.deepEqual([native,strict,codes],['MCPD_REJECTED','REVIEW',[id]]);
+   assert.deepEqual(Array.from(ctx.result.findings,f=>f.code),Array.from(archived.result.findings,f=>f.code));
+   assert.deepEqual(Array.from(ctx.result.findings).filter(f=>f.level==='FAIL').map(f=>[f.code,f.source]),
+    [[code,'candidate'],['ROLLBACK_REQUIRED','rollback']]);
+   const issue=ctx.result.findings.find(f=>f.code===code);
+   assert.match(issue.scope,/^Modeled empty lab inventory only\./);
+   const evidence=issue.f5_reference;
+   if(index===1085){
+    assert.deepEqual(Array.from(evidence.observed_ids),['01020036','01020056']);
+    assert.equal(evidence.message_id,undefined);
+   }else assert.equal(evidence.message_id,id);
+   assert.deepEqual([ctx.result.forward_status,ctx.result.change_report.decision,ctx.result.rollback_gate.verified],
+    ['FAIL','BLOCK',false]);
+   dependencyChecks.get(modules).push([index,sha256,code,id]);
+  }
+  const expected=limit||corrected||dependency||[524,566].includes(index)?'FAIL':strict;
   assert.equal(ctx.result.status,expected);
   const result=await recordedMerge(base,change,modules,stored.version,ctx.result);
   if(index===284&&modules==='apm,ltm'){
@@ -102,4 +136,8 @@ test('replay every live declaration in the browser and verify the matching appli
  assert.equal(checks,2706);
  assert.equal(blockedRejections,626);
  assert.equal(transportChecks,8);
+ for(const rows of dependencyChecks.values()){
+  assert.equal(rows.length,11);
+  assert.equal(digest(JSON.stringify(rows)),'ff2aba4c098784a72ca4de2cbd53209de4d809f23f4a8d9ed84aafb5ec65f9e4');
+ }
 });

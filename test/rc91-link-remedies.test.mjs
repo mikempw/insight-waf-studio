@@ -118,6 +118,7 @@ test('the pinned verify-merge receipt pairs 208 missing links with 32 accepted s
 test('unseen names retain offline rejection and one-link repairs without any exact VE evidence',async()=>{
  for(const profile of profiles){
   const references=new Map(),risks=new Set();
+  let strictFailures=0;
   for(const row of rows){
    const {draft,name,link,repaired}=generate(row,profile,'East-Case_29');
    assert.notEqual(hash(draft.proposal),row.sha256);
@@ -127,16 +128,30 @@ test('unseen names retain offline rejection and one-link repairs without any exa
    assert.equal(report.record,undefined);
    assert.equal(report.comparison.source,'MODEL_ONLY');
    assert.deepEqual(report.comparison.codes,[]);
-   const result=bindForward(tx,await predict(input));
-   assert.equal(result.source,'RUST_MODEL');
-   for(const flag of ['eligible','nativeVerified','deploymentEnabled','rollbackVerified'])assert.equal(result[flag],false);
+   const model=await predict(input);
+   const result=bindForward(tx,model);
+   if(link==='dns-pool'){
+    // A hard failure has no advisory binding, even with a new prefix.
+    assert.equal(result,null);
+    assert.deepEqual([tx.status,model.strict,model.result.prediction,model.result.code],
+     ['FAIL','FAIL','REJECTION_RISK','STRICT_FAILURE']);
+    assert.deepEqual(tx.findings.filter(f=>f.level==='FAIL').map(f=>f.code),
+     ['WIDEIP_POOL_REFERENCE','ROLLBACK_REQUIRED']);
+    assert.deepEqual([model.eligible,model.nativeVerified,model.deploymentEnabled],[false,false,false]);
+    strictFailures++;
+   }else{
+    assert.equal(result.source,'RUST_MODEL');
+    for(const flag of ['eligible','nativeVerified','deploymentEnabled','rollbackVerified'])assert.equal(result[flag],false);
+   }
    if(!link){
     assert.ok(['ACCEPTANCE_POSSIBLE','MODELED_PASS'].includes(result.prediction));
     references.set(name,draft.proposal);
     continue;
    }
-   assert.equal(result.prediction,'REJECTION_RISK',row.module);
-   assert.equal(result.blocked,true);
+   if(link!=='dns-pool'){
+    assert.equal(result.prediction,'REJECTION_RISK',row.module);
+    assert.equal(result.blocked,true);
+   }
    assert.equal(report.blocked,true);
    assert.equal(tx.rollback_gate.verified,false);
    assert.equal(repaired,references.get(name));
@@ -144,5 +159,6 @@ test('unseen names retain offline rejection and one-link repairs without any exa
   }
   assert.equal(references.size,32);
   assert.equal(risks.size,208);
+  assert.equal(strictFailures,16);
  }
 });
