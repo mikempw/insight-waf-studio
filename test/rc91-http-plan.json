@@ -1,0 +1,432 @@
+{
+  "worker": "857ca4f63559252268965e19492e27c2fa80ddb547f72ae0e0dbcd558f3c5049",
+  "baseline": "bf804123fb98c644800f904fc8fd40f9c136a96704d60bad57832e0aeee8ac2f",
+  "fixture": "421161c7b732efc459d71ee0ef3356c44b7049f6455d45a91f98bff7ea0e2b31",
+  "rows": [
+    {
+      "id": "forward",
+      "proposal": "25768e793f3b091e168fdb5113a5ace7aa7b1a98260748b0af0fb5609ccd276b",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE"
+    },
+    {
+      "id": "combined",
+      "proposal": "d232555ce6195beeeb65285224b2058a672b272d026717c0240c8a501590e2fa",
+      "status": "REVIEW",
+      "findings": [
+        "VLAN_BATCH_RECOVERY",
+        "VLAN_BATCH_RECOVERY"
+      ],
+      "prediction": "REJECTION_RISK",
+      "inverse": {
+        "verified": true,
+        "status": "PASS"
+      }
+    },
+    {
+      "id": "prefix-one",
+      "proposal": "49be0ec518503221b14143eaf35b2c65644ee23fcafcd563b53c4068c4e939c7",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE"
+    },
+    {
+      "id": "undo-one",
+      "proposal": "47573ec6b5af5146a3c15a9a5db5b94f352a250e17fc4c63a8a6265bd43f6368",
+      "status": "REVIEW",
+      "findings": [
+        "VLAN_BATCH_RECOVERY"
+      ],
+      "prediction": "REJECTION_RISK",
+      "inverse": {
+        "verified": true,
+        "status": "PASS"
+      }
+    },
+    {
+      "id": "prefix-two",
+      "proposal": "5b88dd2113cf33cd493e7f8a51feec9b800dfad28be3eb2b976ddd7536289b64",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE"
+    },
+    {
+      "id": "undo-two",
+      "proposal": "15459e95089991b6eb667782e575ebb7382ce2d7ff8e2616d51818932d2d1ebe",
+      "status": "REVIEW",
+      "findings": [
+        "VLAN_BATCH_RECOVERY",
+        "VLAN_BATCH_RECOVERY"
+      ],
+      "prediction": "REJECTION_RISK",
+      "inverse": {
+        "verified": true,
+        "status": "PASS"
+      }
+    },
+    {
+      "id": "prefix-three",
+      "proposal": "5101bc326cbb90b891d349d2f99f6a0d89e8be671ff5155ae990d7500ec3a91b",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE"
+    },
+    {
+      "id": "undo-three",
+      "proposal": "b818251319d435d58d98b17e883f37c72e39ad84114bdfd57225e6b2c5c955f1",
+      "status": "REVIEW",
+      "findings": [
+        "VLAN_BATCH_RECOVERY",
+        "VLAN_BATCH_RECOVERY"
+      ],
+      "prediction": "REJECTION_RISK",
+      "inverse": {
+        "verified": true,
+        "status": "PASS"
+      }
+    },
+    {
+      "id": "prefix-four",
+      "proposal": "27c6aed34cf1c1cae89243727e8a41c0d60a4e2f95c88a8688461f4ab47d7ace",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE"
+    },
+    {
+      "id": "undo-four",
+      "proposal": "eaa4b012951014cbb8cc56d73ddd2e4e5efa8448b50620bf2475d4e78b3cf841",
+      "status": "REVIEW",
+      "findings": [
+        "VLAN_BATCH_RECOVERY",
+        "VLAN_BATCH_RECOVERY"
+      ],
+      "prediction": "REJECTION_RISK",
+      "inverse": {
+        "verified": true,
+        "status": "PASS"
+      }
+    },
+    {
+      "id": "prefix-five",
+      "proposal": "f48f65b6f51c5767a6ea58e4009805a7d4844d63aabbda456eac69054ad736c6",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE"
+    },
+    {
+      "id": "undo-five",
+      "proposal": "b42cebfc25cc824dd801629dbd7c14fa3a13d4f5ea6633fb4ece9f892cef5502",
+      "status": "REVIEW",
+      "findings": [
+        "VLAN_BATCH_RECOVERY",
+        "VLAN_BATCH_RECOVERY"
+      ],
+      "prediction": "REJECTION_RISK",
+      "inverse": {
+        "verified": true,
+        "status": "PASS"
+      }
+    },
+    {
+      "id": "prefix-six",
+      "proposal": "c448a82eeb84ec6975c48d9f01cf53a902d918772d42f5b9ebe8cac9f263d792",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE"
+    },
+    {
+      "id": "undo-six",
+      "proposal": "5d247aa7b41959cc822692d8f7383f34b1b52a82861056ea82ad75f89aeaa226",
+      "status": "REVIEW",
+      "findings": [
+        "VLAN_BATCH_RECOVERY",
+        "VLAN_BATCH_RECOVERY"
+      ],
+      "prediction": "REJECTION_RISK",
+      "inverse": {
+        "verified": true,
+        "status": "PASS"
+      }
+    },
+    {
+      "id": "prefix-seven",
+      "proposal": "56ad50fbbddab4e6bdae1b6239e6f90d5d1a2c8a75870c4d344a61123c61e74b",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE"
+    },
+    {
+      "id": "undo-seven",
+      "proposal": "79ba806fd28af1027a5d2f227190b74e06b15c6c014e8939779bcdcfd50391fc",
+      "status": "REVIEW",
+      "findings": [
+        "VLAN_BATCH_RECOVERY",
+        "VLAN_BATCH_RECOVERY"
+      ],
+      "prediction": "REJECTION_RISK",
+      "inverse": {
+        "verified": true,
+        "status": "PASS"
+      }
+    },
+    {
+      "id": "omit-virtual",
+      "proposal": "97a5c100a6569c0ddad123657b19ffbe34bc7a164b43f89a3598f94bf582c579",
+      "status": "FAIL",
+      "findings": [
+        "REMOVED_DEPENDENCY",
+        "REMOVED_DEPENDENCY",
+        "VLAN_BATCH_RECOVERY",
+        "VLAN_BATCH_RECOVERY",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "REJECTION_RISK",
+      "inverse": {
+        "verified": false,
+        "status": "FAIL"
+      }
+    },
+    {
+      "id": "omit-pool",
+      "proposal": "80679e4b2d1f40e9f3274fd7fcf1af5f39a974f0f85f146962f45d3fe5660369",
+      "status": "FAIL",
+      "findings": [
+        "REMOVED_DEPENDENCY",
+        "REMOVED_DEPENDENCY",
+        "VLAN_BATCH_RECOVERY",
+        "VLAN_BATCH_RECOVERY",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "REJECTION_RISK",
+      "inverse": {
+        "verified": false,
+        "status": "FAIL"
+      }
+    },
+    {
+      "id": "omit-node-a",
+      "proposal": "7d253566aa1c23e45be2fb8fabba3981cea5b63501380c2f5e2644e3953e55f6",
+      "status": "REVIEW",
+      "findings": [
+        "VLAN_BATCH_RECOVERY",
+        "VLAN_BATCH_RECOVERY",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "REJECTION_RISK",
+      "inverse": {
+        "verified": false,
+        "status": "FAIL"
+      }
+    },
+    {
+      "id": "omit-node-b",
+      "proposal": "ba0acb7592238e9971aad7995f35942718b8412d473dd032f0673766d76efc28",
+      "status": "REVIEW",
+      "findings": [
+        "VLAN_BATCH_RECOVERY",
+        "VLAN_BATCH_RECOVERY",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "REJECTION_RISK",
+      "inverse": {
+        "verified": false,
+        "status": "FAIL"
+      }
+    },
+    {
+      "id": "omit-back",
+      "proposal": "86cd3749e361461bcbbd5a7771265d8a61786ea082f694a5496e1dbc3a22c8a6",
+      "status": "FAIL",
+      "findings": [
+        "VLAN_BATCH_RECOVERY",
+        "VLAN_BATCH_RECOVERY",
+        "REMOVED_DEPENDENCY",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "REJECTION_RISK",
+      "inverse": {
+        "verified": false,
+        "status": "FAIL"
+      }
+    },
+    {
+      "id": "omit-front",
+      "proposal": "dd2dda7f829066a2b7433e3691119435cd8f2319c771f3d8463bfa08fc62be94",
+      "status": "FAIL",
+      "findings": [
+        "VLAN_BATCH_RECOVERY",
+        "VLAN_BATCH_RECOVERY",
+        "REMOVED_DEPENDENCY",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "REJECTION_RISK",
+      "inverse": {
+        "verified": false,
+        "status": "FAIL"
+      }
+    },
+    {
+      "id": "omit-client",
+      "proposal": "79e2bebb0e4ad3e3bf87a7da8f60c315681440d2be329301da8e7f4aa3222b91",
+      "status": "REVIEW",
+      "findings": [
+        "VLAN_BATCH_RECOVERY",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "REJECTION_RISK",
+      "inverse": {
+        "verified": false,
+        "status": "FAIL"
+      }
+    },
+    {
+      "id": "omit-server",
+      "proposal": "55de24a6643c478a17a914c1990448175a3b8f14bef330508fab8946bf977071",
+      "status": "REVIEW",
+      "findings": [
+        "VLAN_BATCH_RECOVERY",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "REJECTION_RISK",
+      "inverse": {
+        "verified": false,
+        "status": "FAIL"
+      }
+    },
+    {
+      "id": "single-a",
+      "proposal": "3cb00f401aba8ed4c2fbb6003b0301dfc44f8387c35a756fbf79d21e3bff858c",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE"
+    },
+    {
+      "id": "single-b",
+      "proposal": "6f9ed568a96575bb6860fd202d10a1ac03d39e3adb3bd5d3ba0f6e613ae65060",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE"
+    },
+    {
+      "id": "absent-monitor",
+      "proposal": "c5d5f69fd97518b536a67d349ca6098dc41aab21a091b53ed908d2498efa4bf1",
+      "status": "REVIEW",
+      "findings": [
+        "UNRESOLVED",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "UNKNOWN"
+    },
+    {
+      "id": "absent-pool",
+      "proposal": "f0976a86e0eeed301825126ff6237d8e0dda3b4f551cca4d4559418f0569897a",
+      "status": "FAIL",
+      "findings": [
+        "UNRESOLVED",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "UNKNOWN"
+    },
+    {
+      "id": "absent-listener-vlan",
+      "proposal": "1fad7a82b436e32327a6405da11990213cfd943e39a960132a30a144252c7042",
+      "status": "REVIEW",
+      "findings": [
+        "UNRESOLVED",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "UNKNOWN"
+    },
+    {
+      "id": "absent-self-vlan",
+      "proposal": "ca00624a009e75576ed8e6da31328311bf9d67200eb724809e2de4b6e441ca76",
+      "status": "REVIEW",
+      "findings": [
+        "UNRESOLVED",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "UNKNOWN"
+    },
+    {
+      "id": "server-only",
+      "proposal": "d80e57bee6dfc11c2d5cde84105e079770939038d733ed12b6fc7bcb38723e4c",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE"
+    },
+    {
+      "id": "exclude-client",
+      "proposal": "2fa78eab886edccb4779a61e844a34ecd9d6a2f00bc649e29a9fce05e63081fb",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE"
+    },
+    {
+      "id": "other-source",
+      "proposal": "a4c345e89a080f3d380f57465ca685d2f578dbb1f93390dcd9354c9360b5828f",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE"
+    },
+    {
+      "id": "other-port",
+      "proposal": "6ea1eb5802a675886daed146f38befcf4766622b28462e1b1b8595637e636df3",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE"
+    },
+    {
+      "id": "protocol-mismatch",
+      "proposal": "1f7008a687abb18e4b0d00b815117d4842a7a1a97a8e3bde53e38806bf1468f2",
+      "status": "FAIL",
+      "findings": [
+        "UDP_TCP_PROFILE",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "REJECTION_RISK"
+    },
+    {
+      "id": "other-listener",
+      "proposal": "32c6ebce60790e739b9fc6221848e602e71c225dc0a53387c4c8082124b334fd",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE"
+    },
+    {
+      "id": "duplicate-self",
+      "proposal": "21cbf36c41aa020dbf6312c6dfbbee9c424f22a921e3151bea458b2ef1d2f8d9",
+      "status": "FAIL",
+      "findings": [
+        "DUPLICATE_SELF_IP",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "UNKNOWN"
+    },
+    {
+      "id": "duplicate-address",
+      "proposal": "58a70ca9e5ac4a8cd9158a62ec9e93ac62c9e2498a222362fe789f9cecffb3bd",
+      "status": "FAIL",
+      "findings": [
+        "DUPLICATE_NODE_ADDRESS",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "UNKNOWN"
+    },
+    {
+      "id": "disable-a",
+      "proposal": "14f217dd66b9eecdc327f9d1b44f11ded2bd5a3574ff3736f170e78a8e8d0b67",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE"
+    },
+    {
+      "id": "disable-b",
+      "proposal": "070db7a351da4e8314bc01003cd2547d36746f422bdb460165c8593bec8ebf3e",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE"
+    }
+  ],
+  "comparisons": 56
+}

@@ -2,6 +2,10 @@
 
 ## Current paired validation
 
+Use the six `-http` files. The [HTTP service replay](RC91-HTTP.md) covers 68 transactions per VE. Each accepted 39 and rejected 29. The updated forecast matches all 136 outcomes on replay. The editor compares modeled origins with 48 earlier replies and blocks all eight supplied rollback omissions. No new traffic, committed restoration or deployment was verified. Both recovery incidents remain open.
+
+## Earlier access policy checks
+
 Use the six `-access` files. The [access policy checks](RC91-ACCESS.md) cover 147 configurations per VE. Each accepted 48, rejected 96 and returned three logging warnings. The corrected predictors match all 294 observations on replay. No authentication, live traffic, recovery or deployment is qualified by these checks. Both incidents remain open.
 
 ## Earlier DNS checks

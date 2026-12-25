@@ -18,7 +18,7 @@ impl Probe {
     pub fn parse(one: Option<&str>, many: Option<&str>) -> Result<Option<Self>, Value> {
         match (one, many) {
             (None, None) => Ok(None),
-            (Some(s), None) => Request::parse(s)
+            (Some(s), None) => Request::parse_request(s, true)
                 .map(|q| Some(Self::One(q)))
                 .map_err(|e| error("flow", 0, e)),
             (None, Some(s)) => suite::parse(s).map(|cases| Some(Self::Many(cases))),
@@ -64,9 +64,28 @@ pub(super) struct Request {
     hostname: String,
     uri: String,
     vlan: String,
+    down: Option<Vec<String>>,
 }
 impl Request {
     pub fn parse(raw: &str) -> Result<Self, &'static str> {
+        Self::parse_request(raw, false)
+    }
+    fn outages(value: &Value) -> Result<Vec<String>, &'static str> {
+        const BAD: &str = "Supply down as an array of up to 128 distinct partition-qualified members or one pool. Use [] for no outage.";
+        let items = value.as_array().filter(|v| v.len() <= 128).ok_or(BAD)?;
+        let mut names = Set::new();
+        items
+            .iter()
+            .map(|name| {
+                let s = name.as_str().ok_or(BAD)?;
+                if !checks::absolute(s) || !names.insert(s) {
+                    return Err(BAD);
+                }
+                Ok(s.to_owned())
+            })
+            .collect()
+    }
+    fn parse_request(raw: &str, scenario: bool) -> Result<Self, &'static str> {
         if raw.len() > 16384 {
             return Err("Flow input exceeds 16 KiB.");
         }
@@ -75,20 +94,22 @@ impl Request {
             .0;
         let map = doc.as_object().ok_or("Expected a JSON request object.")?;
         if map.keys().any(|k| {
-            !matches!(
-                k.as_str(),
-                "source"
-                    | "source_port"
-                    | "destination"
-                    | "port"
-                    | "protocol"
-                    | "hostname"
-                    | "uri"
-                    | "vlan"
-            )
+            !(scenario && k == "down")
+                && !matches!(
+                    k.as_str(),
+                    "source"
+                        | "source_port"
+                        | "destination"
+                        | "port"
+                        | "protocol"
+                        | "hostname"
+                        | "uri"
+                        | "vlan"
+                )
         }) {
             return Err("Unknown flow field. Use source, source_port, destination, port, protocol, hostname, uri and vlan.");
         }
+        let down = map.get("down").map(Self::outages).transpose()?;
         let string = |k: &str| {
             map.get(k).map_or(Ok(""), |s| {
                 s.as_str()
@@ -173,6 +194,7 @@ impl Request {
             hostname,
             uri,
             vlan,
+            down,
         })
     }
 }
@@ -455,12 +477,16 @@ fn backends(db: &Db, p: &Obj, q: &Request, r: &mut Value) {
     }
 }
 fn trace(db: &Db, q: &Request) -> Value {
-    trace_with(
+    let mut path = trace_with(
         db,
         q,
         db.values().filter(|o| o.kind == "ltm virtual"),
         db.values().any(|o| o.kind == "ltm snat"),
-    )
+    );
+    if let Some(down) = &q.down {
+        path["resilience"] = resilience::configured(db, &path, down);
+    }
+    path
 }
 fn trace_with<'a, 'b: 'a>(
     db: &Db,
@@ -579,6 +605,7 @@ const STEPS: &[&str] = &[
     "pool",
     "load_balancing",
     "priority",
+    "resilience",
     "members",
     "member_count",
     "snat",
@@ -633,6 +660,14 @@ pub(super) fn attach(
         "scope":"Configured new-connection path only. No packets sent. Live health, persistence records, TLS, iRules, and individual member selection are not simulated."});
     if let Some(port) = q.source_port {
         result["request"]["source_port"] = json!(port);
+    }
+    if let Some(down) = &q.down {
+        result["request"]["down"] = json!(down);
+        // A hypothetical outage may warrant review, but must not change
+        // the configuration or rollback verdict below.
+        if !down.is_empty() || risk["resilience"]["status"] != "MODELED" {
+            result["review"] = json!(true);
+        }
     }
     if let Some(back) = restored {
         let matches = diff(&result["before"], &back).is_empty()

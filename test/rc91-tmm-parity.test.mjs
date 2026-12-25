@@ -50,7 +50,13 @@ test('RC.29 command-bound HTTP observations agree with the strict worker candida
  assert.equal(receipt.fixtureSHA256,sha(JSON.stringify([dual,dualUndo])));
  assert.deepEqual(receipt.runs.map(run=>run.provisioned),[['ltm','asm'],['ltm','apm']]);
  assert.equal(audit.binding.completeBaselineAndChangeBindings,0);
- assert.equal(audit.binding.pairedRc91ValidationLinks,0);
+ assert.equal(audit.binding.pairedRc91ValidationLinks,1);
+ const [link]=audit.binding.links;
+ assert.equal(link.fixtureFile,source);
+ assert.equal(link.fixtureSha256,receipt.fixtureSHA256);
+ assert.deepEqual(link.transcripts.map(t=>t.sha256),[sha(dual.join('\n')),sha([...dual,...dualUndo].join('\n'))]);
+ assert.equal(link.trafficVerified,false);
+ assert.equal(link.rollbackVerified,false);
  const r=await replay();
  assert.equal(r.status,'PASS');
  assert.equal(r.flow.before.outcome,'NO_MATCH');

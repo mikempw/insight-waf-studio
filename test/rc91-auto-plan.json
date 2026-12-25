@@ -1,0 +1,294 @@
+{
+  "worker": "857ca4f63559252268965e19492e27c2fa80ddb547f72ae0e0dbcd558f3c5049",
+  "baseline": "bf804123fb98c644800f904fc8fd40f9c136a96704d60bad57832e0aeee8ac2f",
+  "fixture": "421161c7b732efc459d71ee0ef3356c44b7049f6455d45a91f98bff7ea0e2b31",
+  "rows": [
+    {
+      "id": "auto-forward",
+      "proposal": "56559169b57c815b89d616c5bf1c709ddf78b4372dbed94543ed5d20e762fbed",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE"
+    },
+    {
+      "id": "auto-combined",
+      "proposal": "7b19bb8ebec43b7bba6dc3b65c3c485ccdd66247f30c2ec0bc2c06f2688ede32",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE",
+      "inverse": {
+        "verified": true,
+        "status": "PASS"
+      }
+    },
+    {
+      "id": "auto-prefix-one",
+      "proposal": "a94e9e2c47100deded6c96b467af011ce33e44b497e6bcda2c578385fd6af63f",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE"
+    },
+    {
+      "id": "auto-undo-one",
+      "proposal": "ab5980c87f349ab17a199cd934229655a56b6db3aa2ae31bbf709255d603411e",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE",
+      "inverse": {
+        "verified": true,
+        "status": "PASS"
+      }
+    },
+    {
+      "id": "auto-prefix-two",
+      "proposal": "e9140ed3a93efb89f937de2efd6bdeedb105aa969c5b49385db9cbbcc3420d45",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE"
+    },
+    {
+      "id": "auto-undo-two",
+      "proposal": "c52be08a0c04d098a5d992a0940ae9e633c0b3b13dfd13481c58bc761a2c4701",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE",
+      "inverse": {
+        "verified": true,
+        "status": "PASS"
+      }
+    },
+    {
+      "id": "auto-prefix-three",
+      "proposal": "fc6729c0fc58f08d21020b3231fa94221d9983f3359651325f09e8144c186eed",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE"
+    },
+    {
+      "id": "auto-undo-three",
+      "proposal": "2d66d654b2a4aeda3e1fc19f2ebeffe48eb01877087e5f03bbe955400765d546",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE",
+      "inverse": {
+        "verified": true,
+        "status": "PASS"
+      }
+    },
+    {
+      "id": "auto-prefix-four",
+      "proposal": "8ef0c60f0bf2047d57c76f4ce7900aa27403b4be18a9bf35486deef4c4d87d36",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE"
+    },
+    {
+      "id": "auto-undo-four",
+      "proposal": "80910363c0a58271cbf53c4bdb58c82c55af0e7f5dfed2bd2c67867beb4c431b",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE",
+      "inverse": {
+        "verified": true,
+        "status": "PASS"
+      }
+    },
+    {
+      "id": "auto-prefix-five",
+      "proposal": "3046cc06eb9bae2322960a10ed7a22c5b1985ff26115f2c459f1e348606cb41c",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE"
+    },
+    {
+      "id": "auto-undo-five",
+      "proposal": "8bf64f0e4bf2eb507c8b32b843c31424e7bbb6374b3c504140ae0ee0f24f4a16",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE",
+      "inverse": {
+        "verified": true,
+        "status": "PASS"
+      }
+    },
+    {
+      "id": "auto-prefix-six",
+      "proposal": "4d1d5d4766ff4205c7223d1677285d068768e3e529d00da4c13910bc87666d2d",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE"
+    },
+    {
+      "id": "auto-undo-six",
+      "proposal": "73ac80060630bb8e0c2b682347872124c6fd7652036c54bbcac36cf1a3cf4058",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE",
+      "inverse": {
+        "verified": true,
+        "status": "PASS"
+      }
+    },
+    {
+      "id": "auto-prefix-seven",
+      "proposal": "e961dde562610a2af85d3ea6096a9dec4881ec14c713565987ffec1a854de329",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE"
+    },
+    {
+      "id": "auto-undo-seven",
+      "proposal": "77f85fe7c8ed6489058a15101e22039bb05a52849d9f944d34adb1be1a432bec",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE",
+      "inverse": {
+        "verified": true,
+        "status": "PASS"
+      }
+    },
+    {
+      "id": "auto-omit-virtual",
+      "proposal": "dfc5a4cbb1370219f3ceec1f32906f95a23a15a8b0ee77e8fdcfbd3da102b31c",
+      "status": "FAIL",
+      "findings": [
+        "REMOVED_DEPENDENCY",
+        "REMOVED_DEPENDENCY",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "REJECTION_RISK",
+      "inverse": {
+        "verified": false,
+        "status": "FAIL"
+      }
+    },
+    {
+      "id": "auto-omit-pool",
+      "proposal": "af95a24f0d7fe0b6f2a3d27e468b80fcc346c13dbe905d835d5f875609c659ea",
+      "status": "FAIL",
+      "findings": [
+        "REMOVED_DEPENDENCY",
+        "REMOVED_DEPENDENCY",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "REJECTION_RISK",
+      "inverse": {
+        "verified": false,
+        "status": "FAIL"
+      }
+    },
+    {
+      "id": "auto-omit-node-a",
+      "proposal": "ab8b57038c3aef38ba543825fcf2335455954a0405a481acd50ee6d39fbe575f",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE",
+      "inverse": {
+        "verified": false,
+        "status": "FAIL"
+      }
+    },
+    {
+      "id": "auto-omit-node-b",
+      "proposal": "c0c13f88292e24f8613c3c14067845cba86a8e6d244bed052556f3085b8b9dab",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE",
+      "inverse": {
+        "verified": false,
+        "status": "FAIL"
+      }
+    },
+    {
+      "id": "auto-omit-back",
+      "proposal": "abeecb6e38beccd3223d51f096e8f41d453375c05423bab73320ed37a15f7273",
+      "status": "FAIL",
+      "findings": [
+        "REMOVED_DEPENDENCY",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "UNKNOWN",
+      "inverse": {
+        "verified": false,
+        "status": "FAIL"
+      }
+    },
+    {
+      "id": "auto-omit-front",
+      "proposal": "4c907d344e9058cf31614de7e90a39bb03c090afad74b88ec1a9656fe95d5740",
+      "status": "FAIL",
+      "findings": [
+        "REMOVED_DEPENDENCY",
+        "ROLLBACK_REQUIRED"
+      ],
+      "prediction": "UNKNOWN",
+      "inverse": {
+        "verified": false,
+        "status": "FAIL"
+      }
+    },
+    {
+      "id": "auto-omit-client",
+      "proposal": "55db4e939ffbbf0d805efc7f1ced79ea93cad68a58e95f308b2125ff42b48504",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE",
+      "inverse": {
+        "verified": false,
+        "status": "FAIL"
+      }
+    },
+    {
+      "id": "auto-omit-server",
+      "proposal": "d59ade458c0dbb41c137f410d6ccca1d11b2fdf060ef1d6c3fab840a11577395",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE",
+      "inverse": {
+        "verified": false,
+        "status": "FAIL"
+      }
+    },
+    {
+      "id": "explicit-client",
+      "proposal": "f3e9fb4a8dce55a8b1b45954f8a4590af6a64587cc312dac48c41902f85befba",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE"
+    },
+    {
+      "id": "explicit-client-combined",
+      "proposal": "f216d2a7185ffbb2f160548a19143ef47da2a8a19797707b5a24723f4e5189b9",
+      "status": "REVIEW",
+      "findings": [
+        "VLAN_BATCH_RECOVERY"
+      ],
+      "prediction": "REJECTION_RISK",
+      "inverse": {
+        "verified": true,
+        "status": "PASS"
+      }
+    },
+    {
+      "id": "explicit-server",
+      "proposal": "f2124984ac298f40224db67816ea3ae6e8b321e0bb51225ffd537bf92d1cd50c",
+      "status": "PASS",
+      "findings": [],
+      "prediction": "ACCEPTANCE_POSSIBLE"
+    },
+    {
+      "id": "explicit-server-combined",
+      "proposal": "f6b31537a4789cca49ebab02a83d8714a1aab3b1f8cc611ad13091654656f045",
+      "status": "REVIEW",
+      "findings": [
+        "VLAN_BATCH_RECOVERY"
+      ],
+      "prediction": "REJECTION_RISK",
+      "inverse": {
+        "verified": true,
+        "status": "PASS"
+      }
+    }
+  ],
+  "comparisons": 110
+}
