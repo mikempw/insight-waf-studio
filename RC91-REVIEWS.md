@@ -9,6 +9,20 @@ The six `-policyundo` prerelease files use the same 8,880 distinct configuration
 | Warning | 26 | 26 | 0 | 0 |
 | Total | 4,990 | 2,029 | 2,474 | 487 |
 
+## Independent access checks
+
+The [inverse audit](scripts/rc91-inverse-audit.mjs) now covers all 36 held checks across the 27 accepted independent access inputs. All 36 restored the modeled object list. All 385 omissions and 36 wrong targets failed. Four checks had a profile declared after its virtual server. The audit follows references so it removes the listener first. The [regression test](test/rc91-inverse-audit.test.mjs) also confirms that reversing that order fails. These checks stay outside the editor lookup. They leave both the access and deployment holds intact.
+
+Of 17,760 profile checks, 8,282 were refused and 5,757 restored the strict model. Another 3,399 restored only the object list (3,311 original, 52 warning and 36 independent access checks). The remaining 322 checks cover 161 configurations on both profiles.
+
+| Configurations without a removal test | Evidence needed |
+| --- | --- |
+| 156 with first-use state | Confirm whether the entry existed in the actual baseline. For new entries, prove removal of generated state through full recovery. Resetting values to defaults can leave an entry behind. |
+| Four NTP server or URL database schedule changes | Read back the original setting before preparing the inverse. |
+| One authentication template | Verify the local binding and its recovery without exporting the secret. |
+
+Both recorded appliances validated the forward inputs only. The audit used no live device and changed no runtime files.
+
 ## Warnings and corrected proposals
 
 All 26 warnings have a separate correction accepted by both VEs in the original validation-only trials. These corrections use existing declarations. The 19 monitor corrections adjust health check timing. The seven access profile corrections set logging explicitly. The editor offers 23 comparisons. Three independent APM probes remain outside the editor lookup.
@@ -91,7 +105,7 @@ The tests keep unsupported versions and ambiguous inputs on review. They never i
 
 ### Reproduce the inverse checks
 
-Run `node scripts/rc91-inverse-audit.mjs --csv checks.csv` from the repository root with Node 24. Use a new file name. The command reads the frozen inputs and pinned observations, then tests the complete script, each omission and a changed target where available. It writes only identifiers, hashes, statuses, finding codes and counts. A structural match leaves the rollback gate blocked. This build checked 3,311 structural matches, blocked all 20,637 omissions from those scripts and blocked all 3,311 wrong targets. The report has 17,760 rows with SHA-256 `57ecdac49df733ee7a94b23536e0712ff546c8ca85a7cb45ba6dc31118f6ddd0`. The 52 warning replays are counted separately. The 358 held observations without a script include first-use residue, missing prior settings, templates and independent probes.
+Run `node scripts/rc91-inverse-audit.mjs --csv checks.csv` from the repository root with Node 24. Use a new file name. The command reads the frozen inputs and pinned observations, then tests the complete script, each omission and a changed target where available. It writes only identifiers, hashes, statuses, finding codes and counts. A structural match leaves the rollback gate blocked. This build checked 3,311 structural matches, blocked all 20,637 omissions from those scripts and blocked all 3,311 wrong targets. The report has 17,760 rows with SHA-256 `7183df9a5878dcf82fe300e332fbf629d71d6fe09475fd3bbbd5a1b761324145`. The 52 warning replays and 36 independent access replays are counted separately.
 
 ## Earlier HTTP, iRule, health monitor and policy checks
 
