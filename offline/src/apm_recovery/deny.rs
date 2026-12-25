@@ -240,10 +240,22 @@ pub(crate) fn deny_rank(o: &Obj, state: &Db, release: Release) -> Option<u8> {
         CUSTOMIZATION => 0,
         _ => return None,
     };
-    (o.source == "candidate" && deny_graph(state, release)).then_some(rank)
+    (o.source == "candidate"
+        && (deny_graph(state, release) || combined_deny(state, release)))
+        .then_some(rank)
+}
+
+pub(crate) fn combined_deny(state: &Db, release: Release) -> bool {
+    state.len() <= 21
+        && state.values().any(|o| o.kind == DENY)
+        && crate::apm_listener::combined(state, release)
 }
 pub(crate) fn deny_removals(base: &Db, state: &Db, release: Release) -> Set<String> {
-    if base.len() != 3 || !deny_graph(state, release) {
+    if !(base.len() == 3 && deny_graph(state, release)
+        || base.len() == 4
+            && state.values().any(|o| o.kind == DENY)
+            && checks::combined_access(base, state, release))
+    {
         return Set::new();
     }
     state

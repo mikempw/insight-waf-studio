@@ -593,7 +593,7 @@ fn check_inner(
     let mut addresses = Map::new();
     crate::provisioning::check(state, changed, all, &mut r);
     crate::listeners::check(&mut r, state, changed, all, release, merge);
-    crate::apm_recovery::check(&mut r, state, changed, removed, all, release);
+    crate::apm_recovery::check(&mut r, state, changed, removed, all, release, scope.access);
     crate::dns::check(&mut r, state, changed, removed, all, release, scope.sites);
     for (k, o) in state {
         for prefix in ["ltm profile", "ltm monitor", "ltm persistence"] {
@@ -664,7 +664,7 @@ fn check_inner(
                     && crate::http_options::explicit_resolver(state, release) == Some(k.as_str()))
                 || crate::extra_recovery::supported(o, state, release)
                 || crate::isolated_recovery::supported(o, state, release)
-                || merge && crate::apm_recovery::deny_rank(o,state,release).is_some()
+                || (merge || scope.access) && crate::apm_recovery::deny_rank(o,state,release).is_some()
                 || crate::apm_recovery::supported(o, state, release) {
                 continue;
             }
