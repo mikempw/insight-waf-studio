@@ -67,6 +67,12 @@ export async function tripleSweep(native=false){
  // transitions pinned by proposal and profile. Never score this projection.
  const transitions=new Map(Object.values(acceptedUndo).flatMap(entries=>
   Object.values(entries).map(([proposal,,mask])=>[proposal,mask])));
+ // The historical local sweep orders group before partition. Its distinct
+ // bytes have no appliance receipt. Only project its old synthetic verdict.
+ const local='61698ac72b3eae5fcadc25ab8c6fed590a6639cfce2d8650b514d6e6688f0a03';
+ const reordered=rows.find(r=>r.sha256===local);
+ assert.equal(reordered.group,'net+cm+auth');
+ assert.ok(!transitions.has(local));
  let comparisons=0;
  for(const modules of ['asm,ltm','apm,ltm']){
   const base=modeledBaseline(modules),baseline=hash(base);
@@ -116,7 +122,7 @@ export async function tripleSweep(native=false){
    summary.push([modules,row.sha256,tx.status,tx.change_report.decision,prediction,code]);
    const promoted=transitions.get(row.sha256)&(modules==='asm,ltm'?1:2);
    if(promoted)assert.ok(!row.fault&&tx.status==='PASS');
-   legacy.push(promoted?
+   legacy.push(promoted||row.sha256===local?
     [modules,row.sha256,'REVIEW','BLOCK','ACCEPTANCE_POSSIBLE','INDEPENDENT_TRIPLE']:summary.at(-1));
   }
   profiles.push(counts);
