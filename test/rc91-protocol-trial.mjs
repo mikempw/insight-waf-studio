@@ -7,6 +7,7 @@ import {isDeepStrictEqual} from 'node:util';
 import {pairedTransport} from './rc88-singletons.mjs';
 import {pairObserver} from './rc88-trial.mjs';
 import {aclVectors,aclControlVectors} from '../public/rc91-acl-vectors.mjs';
+import {dual,dualUndo,httpVectors} from '../public/rc91-http-vectors.mjs';
 import {restoreVectors} from '../public/rc91-restore-vectors.mjs';
 import {editVectors} from '../public/rc91-edit-vectors.mjs';
 import {orderVectors} from './rc91-order-vectors.mjs';
@@ -124,6 +125,36 @@ const orderPin='82bf31dd0c35f09be0682f1d6fcd28725bedfeac12c61c3c864da4d19a259d5e
 const aclPin='7b7762ac222c97b88c0b137571bc641da8b0b4afa9f6fbb772fdb77c00dd2193';
 const editPin='41d33daecd397c1707f54b79ad408790f827ed1247bc543e58dd99bb436d4704';
 const restorePin='6782b0b2469a31812bc5d715fdc7165b91519251f1acb7e97f5b14fc4c3b8967';
+// Exact two-VLAN HTTP fixture, prefixes, omission probes and negative controls.
+// A delete must match an earlier create in the very same discarded batch.
+const httpPin='b21809a00fa27376c57449e62d8e762d7b4736c7566dd942e41b99c8e29c9d64';
+function reviewedHttp(){
+ const rows=httpVectors();
+ check(rows.length===40&&digest(rows)===httpPin);
+ check(digest([dual,dualUndo])==='421161c7b732efc459d71ee0ef3356c44b7049f6455d45a91f98bff7ea0e2b31');
+ check(isDeepStrictEqual(rows[0],{id:'forward',commands:dual}));
+ check(isDeepStrictEqual(rows[1],{id:'combined',commands:[...dual,...dualUndo]}));
+ for(const {id,commands} of rows){
+  check(/^[a-z-]+$/.test(id)&&commands.length>=1&&commands.length<=16);
+  const created=new Set();
+  for(const command of commands){
+   const m=/^(create|delete) ((?:ltm (?:virtual|node|pool)|net (?:vlan|self)) \/Common\/qa_[a-z_]+)(?: [a-zA-Z0-9._:/{} -]{1,700})?$/.exec(command);
+   check(m);
+   if(m[1]==='create'){
+    check(!created.has(m[2]));
+    created.add(m[2]);
+   }else check(command==='delete '+m[2]&&created.delete(m[2]));
+  }
+ }
+ return rows;
+}
+export function httpScript(){
+ check(arguments.length===0);
+ return aclDiagnostics(scopedScript(false,'http'));
+}
+export function confirmHttp(stdout,snapshot){
+ return parseRows(stdout,snapshot,reviewedHttp(),true);
+}
 function reviewedEdits(supplement=false){
  const rows=supplement?restoreVectors():editVectors();
  check(rows.length===(supplement?16:44)&&digest(rows)===(supplement?restorePin:editPin));
@@ -227,11 +258,11 @@ function scopedScript(acl,edit=false){
  check(hash(script)==='4ad6776fe18e66193ebf66ab3bf477d1c5c47f1ca9e3ee9fd0a7a4a313842392');
  const start=script.indexOf('\ntrial '),end=script.lastIndexOf('\nempty\n');
  check(start>0&&end>start);
- return script.slice(0,start)+'\n'+(edit?reviewedEdits(edit==='restore'):reviewedOrders(acl)).map(({id,commands})=>
+ return script.slice(0,start)+'\n'+(edit==='http'?reviewedHttp():edit?reviewedEdits(edit==='restore'):reviewedOrders(acl)).map(({id,commands})=>
   'trial '+id+' '+commands.map(quote).join(' ')).join('\n')+script.slice(end);
 }
 
-const detailPattern=/^(?:0|[1-9]|1[0-2]):(?:SYNTAX(?:_ADDRESS|_RULE|_POLICY|_FIREWALL)?|WARNING|UNAVAILABLE|AMBIGUOUS|ERROR|UNKNOWN)$/;
+const detailPattern=/^(?:0|[1-9]|1[0-6]):(?:SYNTAX(?:_ADDRESS|_RULE|_POLICY|_FIREWALL)?|WARNING|UNAVAILABLE|AMBIGUOUS|ERROR|UNKNOWN)$/;
 function checkedRow(id,row,limit=0){
  check(Array.isArray(row)&&row.length===3&&row[0]===id);
  const [,outcome,code]=row;
@@ -274,6 +305,8 @@ const orderFixed=Object.freeze({...fixed,purpose:'order-discard',vectorDigest:or
 export function checkProtocolReceipt(receipt){return validateReceipt(receipt,fixed,protocolVectors())}
 const restoreFixed=Object.freeze({...fixed,purpose:'restore-discard',vectorDigest:restorePin,perProfile:16});
 export function checkRestoreReceipt(receipt){return validateReceipt(receipt,restoreFixed,reviewedEdits(true))}
+const httpFixed=Object.freeze({...fixed,purpose:'http-discard',vectorDigest:httpPin,perProfile:40});
+export function checkHttpReceipt(receipt){return validateReceipt(receipt,httpFixed,reviewedHttp())}
 const editFixed=Object.freeze({...fixed,purpose:'edit-discard',vectorDigest:editPin,perProfile:44});
 export function checkEditReceipt(receipt){return validateReceipt(receipt,editFixed,reviewedEdits())}
 const aclFixed=Object.freeze({...fixed,purpose:'acl-discard',vectorDigest:aclPin,perProfile:40});
@@ -287,7 +320,7 @@ function validateReceipt(receipt,scope,vectors){
  check(Array.isArray(reports)&&reports.length===2);
  for(const rows of reports){
   check(Array.isArray(rows)&&rows.length===vectors.length);
-  vectors.forEach(({id,commands},i)=>checkedRow(id,rows[i],[aclFixed,editFixed,restoreFixed].includes(scope)?commands.length:0));
+  vectors.forEach(({id,commands},i)=>checkedRow(id,rows[i],[aclFixed,editFixed,restoreFixed,httpFixed].includes(scope)?commands.length:0));
  }
  check(isDeepStrictEqual(receipt,{...scope,profiles,started,finished,evidence,reports}));
  return receipt;
@@ -321,6 +354,11 @@ export async function aclTrial(host,pins,sockets,anchor,args){
  check(arguments.length===5);
  return pairedTrial(host,pins,sockets,anchor,args,
   aclScript(),aclFixed,confirmAcl,checkAclReceipt,'rc91/acl');
+}
+export async function httpTrial(host,pins,sockets,anchor,args){
+ check(arguments.length===5);
+ return pairedTrial(host,pins,sockets,anchor,args,
+  httpScript(),httpFixed,confirmHttp,checkHttpReceipt,'rc91/http');
 }
 export async function editTrial(host,pins,sockets,anchor,args){
  check(arguments.length===5);
