@@ -2,6 +2,8 @@
 
 ## Current paired validation
 
+The [paired repeat](RC91-REVIEWS.md#repeat-of-the-original-service-configurations) covers 645 existing inputs per VE. Each accepted 272 and refused 373. Twenty diagnostic codes varied, with no decision changes. The interrupted private-network attempt is excluded. A fresh run passed the full drift checks after a read-only investigation of the software update counter. Run `node --test test/rc91-combined-repeat.test.mjs test/rc88-update-status.test.mjs`.
+
 The merge editor now [explains 1,945 existing proposals](RC91-REVIEWS.md#paired-acceptance-and-rollback) across 3,559 held profile selections. Run `node --test test/rc91-held.test.mjs` and `python test/rc91-held-browser.py --installed` with the two local apps. The panel must disappear on edits and stay hidden for imported baselines.
 
 [Remaining accepted inputs](RC91-REVIEWS.md#remaining-accepted-inputs) groups all 1,973 open accepted inputs by the first check to make. Use `node scripts/rc91-review-progress.mjs --native --details` to locate each input by hash and review every applicable topic.
