@@ -5,6 +5,7 @@ import {readFileSync,writeFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
 import {spawnSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
+import {dnatVectors} from '../public/rc91-dnat-vectors.mjs';
 import {editVectors} from '../public/rc91-edit-vectors.mjs';
 import {restoreVectors} from '../public/rc91-restore-vectors.mjs';
 import {editBaseline,serviceBaseline} from '../public/rc91-edit-baseline.mjs';
@@ -12,6 +13,12 @@ import {labBase,tmshForecast} from '../public/rc91-tmsh.mjs';
 const hash=x=>createHash('sha256').update(x).digest('hex');
 const source=file=>readFileSync(file,'utf8').replaceAll('\r\n','\n');
 export async function predictEdits(native=false,supplement=false){
+ return predictBatches(native,supplement?restoreVectors():editVectors(),!supplement);
+}
+export async function predictDnat(native=false){
+ return predictBatches(native,dnatVectors(),false);
+}
+async function predictBatches(native,vectors,shared){
  const worker=source('public/offline-worker.js');
  const binary='offline/bin/linux-x86_64/bigip-offline';
  const ctx={atob,TextEncoder,TextDecoder,postMessage:r=>ctx.tx=r};
@@ -38,7 +45,7 @@ export async function predictEdits(native=false,supplement=false){
   const forecast=await tmshForecast(tx,base,change,inspect);
   return {status:tx.status,forecast,codes:[...new Set(tx.findings.map(f=>f.code))]};
  }
- for(const {id,commands} of (supplement?restoreVectors():editVectors())){
+ for(const {id,commands} of vectors){
   const base=serviceBaseline(commands);
   const change=commands.join('\n');
   const batch=await result(labBase,change);
@@ -56,11 +63,12 @@ export async function predictEdits(native=false,supplement=false){
   }
   rows.push({id,proposal:hash(change),batch,edit,inverse});
  }
- return {version:target,worker:hash(worker),baseline:hash(labBase),...(supplement?{inventories:restoreVectors().map(({commands})=>hash(serviceBaseline(commands)))}:{populated:hash(editBaseline)}),rows};
+ return {version:target,worker:hash(worker),baseline:hash(labBase),...(!shared?{inventories:vectors.map(({commands})=>hash(serviceBaseline(commands)))}:{populated:hash(editBaseline)}),rows};
 }
 if(import.meta.main){
  const supplement=process.argv.includes('--supplement');
- const plan=await predictEdits(process.argv.includes('--native'),supplement);
- if(process.argv.includes('--freeze'))writeFileSync(supplement?'test/rc91-restore-plan.json':'test/rc91-edit-plan.json',JSON.stringify(plan,null,2)+'\n',{flag:'wx'});
+ const dnat=process.argv.includes('--dnat');
+ const plan=dnat?await predictDnat(process.argv.includes('--native')):await predictEdits(process.argv.includes('--native'),supplement);
+ if(process.argv.includes('--freeze'))writeFileSync(dnat?'test/rc91-dnat-plan.json':supplement?'test/rc91-restore-plan.json':'test/rc91-edit-plan.json',JSON.stringify(plan,null,2)+'\n',{flag:'wx'});
  for(const {id,batch,edit,inverse} of plan.rows)console.log(id,batch.status,batch.forecast,batch.codes.join(','),edit?.status,inverse?.verified);
 }

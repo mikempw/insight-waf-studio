@@ -1,0 +1,977 @@
+{
+  "version": "17.5.1.6",
+  "worker": "8d60457521a48aecef93b0fd8b87252f74ae7a1778cd11432b14ed4b46b528b1",
+  "baseline": "bf804123fb98c644800f904fc8fd40f9c136a96704d60bad57832e0aeee8ac2f",
+  "inventories": [
+    "05176d40be9c8e6a4010b8333c518f975e847d76244ec72293801781933d0f99",
+    "05176d40be9c8e6a4010b8333c518f975e847d76244ec72293801781933d0f99",
+    "05176d40be9c8e6a4010b8333c518f975e847d76244ec72293801781933d0f99",
+    "05176d40be9c8e6a4010b8333c518f975e847d76244ec72293801781933d0f99",
+    "05176d40be9c8e6a4010b8333c518f975e847d76244ec72293801781933d0f99",
+    "05176d40be9c8e6a4010b8333c518f975e847d76244ec72293801781933d0f99",
+    "05176d40be9c8e6a4010b8333c518f975e847d76244ec72293801781933d0f99",
+    "05176d40be9c8e6a4010b8333c518f975e847d76244ec72293801781933d0f99",
+    "05176d40be9c8e6a4010b8333c518f975e847d76244ec72293801781933d0f99",
+    "653153f0cce00f2bb3ad478bea9705ed45459c2add1fa022ca0d6cebecd0485b",
+    "653153f0cce00f2bb3ad478bea9705ed45459c2add1fa022ca0d6cebecd0485b",
+    "653153f0cce00f2bb3ad478bea9705ed45459c2add1fa022ca0d6cebecd0485b",
+    "3c38720ca460d8ad15b8c669cc2c39b1627047a2e150e6559248d5e87b931496",
+    "3c38720ca460d8ad15b8c669cc2c39b1627047a2e150e6559248d5e87b931496",
+    "f5f3f0205a4a1cbce042603dbf7418e237c8fd31b2d1f9915a8eacd6e3c6727e",
+    "05176d40be9c8e6a4010b8333c518f975e847d76244ec72293801781933d0f99",
+    "05176d40be9c8e6a4010b8333c518f975e847d76244ec72293801781933d0f99",
+    "05176d40be9c8e6a4010b8333c518f975e847d76244ec72293801781933d0f99",
+    "05176d40be9c8e6a4010b8333c518f975e847d76244ec72293801781933d0f99",
+    "05176d40be9c8e6a4010b8333c518f975e847d76244ec72293801781933d0f99",
+    "05176d40be9c8e6a4010b8333c518f975e847d76244ec72293801781933d0f99",
+    "05176d40be9c8e6a4010b8333c518f975e847d76244ec72293801781933d0f99",
+    "05176d40be9c8e6a4010b8333c518f975e847d76244ec72293801781933d0f99",
+    "05176d40be9c8e6a4010b8333c518f975e847d76244ec72293801781933d0f99",
+    "1e86fb3884bc6f994eb06681d7e4349acef6e4d91880818be51809e32b83bb27",
+    "1e86fb3884bc6f994eb06681d7e4349acef6e4d91880818be51809e32b83bb27",
+    "1e86fb3884bc6f994eb06681d7e4349acef6e4d91880818be51809e32b83bb27",
+    "1e86fb3884bc6f994eb06681d7e4349acef6e4d91880818be51809e32b83bb27",
+    "1e86fb3884bc6f994eb06681d7e4349acef6e4d91880818be51809e32b83bb27",
+    "1e86fb3884bc6f994eb06681d7e4349acef6e4d91880818be51809e32b83bb27",
+    "1e86fb3884bc6f994eb06681d7e4349acef6e4d91880818be51809e32b83bb27",
+    "1e86fb3884bc6f994eb06681d7e4349acef6e4d91880818be51809e32b83bb27",
+    "1e86fb3884bc6f994eb06681d7e4349acef6e4d91880818be51809e32b83bb27",
+    "62af978685d073e56aa0e859aeff89b2bc28cbec416611ed97bdcc3beab2eec8",
+    "62af978685d073e56aa0e859aeff89b2bc28cbec416611ed97bdcc3beab2eec8",
+    "62af978685d073e56aa0e859aeff89b2bc28cbec416611ed97bdcc3beab2eec8",
+    "0971831f10da2db0c2eb0e159debf4ecb39b762446e3d21b20d5545ca7f1c4c5",
+    "0971831f10da2db0c2eb0e159debf4ecb39b762446e3d21b20d5545ca7f1c4c5",
+    "dcdd7bf605d796cd9676f08acd93b48e884498faca94f251806fc18ec099afde",
+    "1e86fb3884bc6f994eb06681d7e4349acef6e4d91880818be51809e32b83bb27",
+    "1e86fb3884bc6f994eb06681d7e4349acef6e4d91880818be51809e32b83bb27",
+    "1e86fb3884bc6f994eb06681d7e4349acef6e4d91880818be51809e32b83bb27",
+    "1e86fb3884bc6f994eb06681d7e4349acef6e4d91880818be51809e32b83bb27",
+    "1e86fb3884bc6f994eb06681d7e4349acef6e4d91880818be51809e32b83bb27",
+    "1e86fb3884bc6f994eb06681d7e4349acef6e4d91880818be51809e32b83bb27",
+    "1e86fb3884bc6f994eb06681d7e4349acef6e4d91880818be51809e32b83bb27",
+    "1e86fb3884bc6f994eb06681d7e4349acef6e4d91880818be51809e32b83bb27",
+    "1e86fb3884bc6f994eb06681d7e4349acef6e4d91880818be51809e32b83bb27"
+  ],
+  "rows": [
+    {
+      "id": "http-address-forward",
+      "proposal": "a5d2b6bdf077bd98e1169653b3aa28bc2944a8e18ed7b0430f00bfbc95f18716",
+      "batch": {
+        "status": "PASS",
+        "forecast": "ACCEPTANCE_POSSIBLE",
+        "codes": []
+      },
+      "edit": {
+        "status": "PASS",
+        "forecast": "ACCEPTANCE_POSSIBLE",
+        "codes": []
+      },
+      "inverse": null
+    },
+    {
+      "id": "http-address-reverse",
+      "proposal": "f388b8a7a5feb1f24e5fa5c80499a042f3529a7b0c161846cb7f9bfcad984470",
+      "batch": {
+        "status": "PASS",
+        "forecast": "ACCEPTANCE_POSSIBLE",
+        "codes": []
+      },
+      "edit": {
+        "status": "PASS",
+        "forecast": "ACCEPTANCE_POSSIBLE",
+        "codes": []
+      },
+      "inverse": {
+        "status": "PASS",
+        "verified": true,
+        "codes": []
+      }
+    },
+    {
+      "id": "http-address-wrong",
+      "proposal": "3bedf5025dcc33f83cdfafb8655e0a96b1fe3eb153d198ddaa7879a1c7930bda",
+      "batch": {
+        "status": "PASS",
+        "forecast": "ACCEPTANCE_POSSIBLE",
+        "codes": []
+      },
+      "edit": {
+        "status": "PASS",
+        "forecast": "ACCEPTANCE_POSSIBLE",
+        "codes": []
+      },
+      "inverse": {
+        "status": "FAIL",
+        "verified": false,
+        "codes": [
+          "ROLLBACK_INCOMPLETE",
+          "ROLLBACK_REQUIRED"
+        ]
+      }
+    },
+    {
+      "id": "http-port-forward",
+      "proposal": "093fb9ce1a3f3484d439cefde9828eadc1254d3dbc09513210b079bce6474619",
+      "batch": {
+        "status": "PASS",
+        "forecast": "ACCEPTANCE_POSSIBLE",
+        "codes": []
+      },
+      "edit": {
+        "status": "PASS",
+        "forecast": "ACCEPTANCE_POSSIBLE",
+        "codes": []
+      },
+      "inverse": null
+    },
+    {
+      "id": "http-port-reverse",
+      "proposal": "70fbaa1440b82750bd7a9ce90f618f094be934e9a65ffa3f0df3cfebcdd391e9",
+      "batch": {
+        "status": "PASS",
+        "forecast": "ACCEPTANCE_POSSIBLE",
+        "codes": []
+      },
+      "edit": {
+        "status": "PASS",
+        "forecast": "ACCEPTANCE_POSSIBLE",
+        "codes": []
+      },
+      "inverse": {
+        "status": "PASS",
+        "verified": true,
+        "codes": []
+      }
+    },
+    {
+      "id": "http-port-wrong",
+      "proposal": "f81f06ab3e7579f88c34818c0c63cb0c1d48f7419da2ccc659d3de03adb1fdfb",
+      "batch": {
+        "status": "PASS",
+        "forecast": "ACCEPTANCE_POSSIBLE",
+        "codes": []
+      },
+      "edit": {
+        "status": "PASS",
+        "forecast": "ACCEPTANCE_POSSIBLE",
+        "codes": []
+      },
+      "inverse": {
+        "status": "FAIL",
+        "verified": false,
+        "codes": [
+          "ROLLBACK_INCOMPLETE",
+          "ROLLBACK_REQUIRED"
+        ]
+      }
+    },
+    {
+      "id": "http-both-forward",
+      "proposal": "3f5c6059cbb51ea009218cd2e5221f4bf48757d520d9a5a9c678964a29831c00",
+      "batch": {
+        "status": "PASS",
+        "forecast": "ACCEPTANCE_POSSIBLE",
+        "codes": []
+      },
+      "edit": {
+        "status": "PASS",
+        "forecast": "ACCEPTANCE_POSSIBLE",
+        "codes": []
+      },
+      "inverse": null
+    },
+    {
+      "id": "http-both-reverse",
+      "proposal": "4bccf4ddea467cecbc687f11944f87da1d89eb4a16a930a7fbb826534dcc04f5",
+      "batch": {
+        "status": "PASS",
+        "forecast": "ACCEPTANCE_POSSIBLE",
+        "codes": []
+      },
+      "edit": {
+        "status": "PASS",
+        "forecast": "ACCEPTANCE_POSSIBLE",
+        "codes": []
+      },
+      "inverse": {
+        "status": "PASS",
+        "verified": true,
+        "codes": []
+      }
+    },
+    {
+      "id": "http-both-wrong",
+      "proposal": "55e5ae85919bc950b7781fdf66f4992f1ae86294118120035e394fcebd768060",
+      "batch": {
+        "status": "PASS",
+        "forecast": "ACCEPTANCE_POSSIBLE",
+        "codes": []
+      },
+      "edit": {
+        "status": "PASS",
+        "forecast": "ACCEPTANCE_POSSIBLE",
+        "codes": []
+      },
+      "inverse": {
+        "status": "FAIL",
+        "verified": false,
+        "codes": [
+          "ROLLBACK_INCOMPLETE",
+          "ROLLBACK_REQUIRED"
+        ]
+      }
+    },
+    {
+      "id": "http-enable-forward",
+      "proposal": "dbe175d48f48b4a0462bf2ffb2ac16ab696b0d25d32255ef0be4f34248bf396d",
+      "batch": {
+        "status": "PASS",
+        "forecast": "ACCEPTANCE_POSSIBLE",
+        "codes": []
+      },
+      "edit": {
+        "status": "PASS",
+        "forecast": "ACCEPTANCE_POSSIBLE",
+        "codes": []
+      },
+      "inverse": null
+    },
+    {
+      "id": "http-enable-reverse",
+      "proposal": "489fb27451cff080f2c1b7ec7089eeb41618b2f4d9a95fbd24f7d8099f1d2ba2",
+      "batch": {
+        "status": "PASS",
+        "forecast": "ACCEPTANCE_POSSIBLE",
+        "codes": []
+      },
+      "edit": {
+        "status": "PASS",
+        "forecast": "ACCEPTANCE_POSSIBLE",
+        "codes": []
+      },
+      "inverse": {
+        "status": "PASS",
+        "verified": true,
+        "codes": []
+      }
+    },
+    {
+      "id": "http-enable-wrong",
+      "proposal": "4033994a75e14515a5cc4c7e36033dacb8bf8fc7ac81967d2eea89c2b749180a",
+      "batch": {
+        "status": "PASS",
+        "forecast": "ACCEPTANCE_POSSIBLE",
+        "codes": []
+      },
+      "edit": {
+        "status": "PASS",
+        "forecast": "ACCEPTANCE_POSSIBLE",
+        "codes": []
+      },
+      "inverse": {
+        "status": "FAIL",
+        "verified": false,
+        "codes": [
+          "ROLLBACK_INCOMPLETE",
+          "ROLLBACK_REQUIRED"
+        ]
+      }
+    },
+    {
+      "id": "http-implicit-forward",
+      "proposal": "357f4694078c38c059c70d71e77f313b10486be354af0698023f3e5a40853ab4",
+      "batch": {
+        "status": "PASS",
+        "forecast": "ACCEPTANCE_POSSIBLE",
+        "codes": []
+      },
+      "edit": {
+        "status": "FAIL",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "ROLLBACK_REQUIRED"
+        ]
+      },
+      "inverse": null
+    },
+    {
+      "id": "http-implicit-reverse",
+      "proposal": "d9c53506b1caa01e38f82c3cb8e81d4dfc9090dab2f7de27d9c11b2750ce031b",
+      "batch": {
+        "status": "PASS",
+        "forecast": "ACCEPTANCE_POSSIBLE",
+        "codes": []
+      },
+      "edit": {
+        "status": "FAIL",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "ROLLBACK_REQUIRED"
+        ]
+      },
+      "inverse": {
+        "status": "FAIL",
+        "verified": false,
+        "codes": [
+          "ROLLBACK_INCOMPLETE",
+          "ROLLBACK_REQUIRED"
+        ]
+      }
+    },
+    {
+      "id": "http-partial-forward",
+      "proposal": "b1aebe4a5f4d591217c09bec8c333c1e8d6a6db59eab95f0c0fd508320f68f26",
+      "batch": {
+        "status": "PASS",
+        "forecast": "ACCEPTANCE_POSSIBLE",
+        "codes": []
+      },
+      "edit": {
+        "status": "FAIL",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "ROLLBACK_REQUIRED"
+        ]
+      },
+      "inverse": null
+    },
+    {
+      "id": "http-separate-forward",
+      "proposal": "6e20a7a4c1744f66afe59b207fe8aa03b1cf502e605027e7b154affa92fd3e07",
+      "batch": {
+        "status": "PASS",
+        "forecast": "ACCEPTANCE_POSSIBLE",
+        "codes": []
+      },
+      "edit": {
+        "status": "PASS",
+        "forecast": "ACCEPTANCE_POSSIBLE",
+        "codes": []
+      },
+      "inverse": null
+    },
+    {
+      "id": "http-invalid-address",
+      "proposal": "6aa93f254df6764af4376d6e9515c5b680c2a54f29b58854bc05ecb1de25adcf",
+      "batch": {
+        "status": "REVIEW",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "UNMODELED_FIELD",
+          "ROLLBACK_REQUIRED"
+        ]
+      },
+      "edit": {
+        "status": "REVIEW",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "UNMODELED_FIELD",
+          "ROLLBACK_REQUIRED"
+        ]
+      },
+      "inverse": null
+    },
+    {
+      "id": "http-invalid-port",
+      "proposal": "9ceeaf82c87c173143a2806bc8723981714652139535d623e1dcf60291c19ae7",
+      "batch": {
+        "status": "FAIL",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "VIRTUAL_OPTION_SYNTAX",
+          "TRANSACTION"
+        ]
+      },
+      "edit": {
+        "status": "FAIL",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "VIRTUAL_OPTION_SYNTAX",
+          "TRANSACTION"
+        ]
+      },
+      "inverse": null
+    },
+    {
+      "id": "http-repair-address",
+      "proposal": "6ab00d822caee81771b601c36b3d94ed474f6718d08292d510df31d2ba0e3aa6",
+      "batch": {
+        "status": "REVIEW",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "UNMODELED_FIELD",
+          "ROLLBACK_REQUIRED"
+        ]
+      },
+      "edit": {
+        "status": "REVIEW",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "UNMODELED_FIELD"
+        ]
+      },
+      "inverse": null
+    },
+    {
+      "id": "http-repair-port",
+      "proposal": "b277d77737c248e3de00585bf79c81f4d6dc8dd3afdf670db451cb56375c4864",
+      "batch": {
+        "status": "FAIL",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "VIRTUAL_OPTION_SYNTAX",
+          "TRANSACTION"
+        ]
+      },
+      "edit": {
+        "status": "FAIL",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "VIRTUAL_OPTION_SYNTAX",
+          "TRANSACTION"
+        ]
+      },
+      "inverse": null
+    },
+    {
+      "id": "http-repeated-address",
+      "proposal": "7be4ed3f83cd33e9cb2e005e82381d6ddb9aa7e6f02f42eb2ada0466f205fb37",
+      "batch": {
+        "status": "FAIL",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "TRANSACTION"
+        ]
+      },
+      "edit": {
+        "status": "FAIL",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "TRANSACTION"
+        ]
+      },
+      "inverse": null
+    },
+    {
+      "id": "http-repeated-port",
+      "proposal": "cc96f8acd07ab0345d3740f2102445a04bf5f38590f11256982bc24d4f384c21",
+      "batch": {
+        "status": "FAIL",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "TRANSACTION"
+        ]
+      },
+      "edit": {
+        "status": "FAIL",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "TRANSACTION"
+        ]
+      },
+      "inverse": null
+    },
+    {
+      "id": "http-missing-pool",
+      "proposal": "7e7323b37646d4579a4987fcfa229d827031677c4fbedae7502cb8d7af6edbec",
+      "batch": {
+        "status": "FAIL",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "UNRESOLVED",
+          "ROLLBACK_REQUIRED"
+        ]
+      },
+      "edit": {
+        "status": "FAIL",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "UNRESOLVED",
+          "ROLLBACK_REQUIRED"
+        ]
+      },
+      "inverse": null
+    },
+    {
+      "id": "http-restored-pool",
+      "proposal": "cb93b52cb5ecbcba4c43ad825fa2cc83e01f8cf1de04e257cddd89e67c4a0661",
+      "batch": {
+        "status": "REVIEW",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "INTERMEDIATE_POOL",
+          "ROLLBACK_REQUIRED"
+        ]
+      },
+      "edit": {
+        "status": "REVIEW",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "INTERMEDIATE_POOL",
+          "ROLLBACK_REQUIRED"
+        ]
+      },
+      "inverse": null
+    },
+    {
+      "id": "https-address-forward",
+      "proposal": "4d39a1494669ef6f0d12b20cc485f580ae9a9e78826f52ad22788d653650451b",
+      "batch": {
+        "status": "PASS",
+        "forecast": "ACCEPTANCE_POSSIBLE",
+        "codes": []
+      },
+      "edit": {
+        "status": "PASS",
+        "forecast": "ACCEPTANCE_POSSIBLE",
+        "codes": []
+      },
+      "inverse": null
+    },
+    {
+      "id": "https-address-reverse",
+      "proposal": "91dfab6ba5a236a967d89cffdad37b51ba4fe60b55c0b3c3d5680994dbb8c4d6",
+      "batch": {
+        "status": "PASS",
+        "forecast": "ACCEPTANCE_POSSIBLE",
+        "codes": []
+      },
+      "edit": {
+        "status": "PASS",
+        "forecast": "ACCEPTANCE_POSSIBLE",
+        "codes": []
+      },
+      "inverse": {
+        "status": "PASS",
+        "verified": true,
+        "codes": []
+      }
+    },
+    {
+      "id": "https-address-wrong",
+      "proposal": "8c2990f4466859c65d07c6dcb00f59c57bd2a0c6d6c80ef9348a690cfc0f1b52",
+      "batch": {
+        "status": "PASS",
+        "forecast": "ACCEPTANCE_POSSIBLE",
+        "codes": []
+      },
+      "edit": {
+        "status": "PASS",
+        "forecast": "ACCEPTANCE_POSSIBLE",
+        "codes": []
+      },
+      "inverse": {
+        "status": "FAIL",
+        "verified": false,
+        "codes": [
+          "ROLLBACK_INCOMPLETE",
+          "ROLLBACK_REQUIRED"
+        ]
+      }
+    },
+    {
+      "id": "https-port-forward",
+      "proposal": "bdebe43ea7927680c169e406b1f888a96049704f3b839d9548d398e28587c907",
+      "batch": {
+        "status": "PASS",
+        "forecast": "ACCEPTANCE_POSSIBLE",
+        "codes": []
+      },
+      "edit": {
+        "status": "PASS",
+        "forecast": "ACCEPTANCE_POSSIBLE",
+        "codes": []
+      },
+      "inverse": null
+    },
+    {
+      "id": "https-port-reverse",
+      "proposal": "fdfa48439551d9dbc4be926644def3771d0ecdd5e6e13ff68dd76bc26ad302a3",
+      "batch": {
+        "status": "PASS",
+        "forecast": "ACCEPTANCE_POSSIBLE",
+        "codes": []
+      },
+      "edit": {
+        "status": "PASS",
+        "forecast": "ACCEPTANCE_POSSIBLE",
+        "codes": []
+      },
+      "inverse": {
+        "status": "PASS",
+        "verified": true,
+        "codes": []
+      }
+    },
+    {
+      "id": "https-port-wrong",
+      "proposal": "6d909fd86f20b47b534bb37bc9702e7259308a87b769c0163db07cbebab482ef",
+      "batch": {
+        "status": "PASS",
+        "forecast": "ACCEPTANCE_POSSIBLE",
+        "codes": []
+      },
+      "edit": {
+        "status": "PASS",
+        "forecast": "ACCEPTANCE_POSSIBLE",
+        "codes": []
+      },
+      "inverse": {
+        "status": "FAIL",
+        "verified": false,
+        "codes": [
+          "ROLLBACK_INCOMPLETE",
+          "ROLLBACK_REQUIRED"
+        ]
+      }
+    },
+    {
+      "id": "https-both-forward",
+      "proposal": "4fc1ea3a91d22fdc7888a528ef5c275a11970e59e1008a1dc6e719a1612a9c46",
+      "batch": {
+        "status": "PASS",
+        "forecast": "ACCEPTANCE_POSSIBLE",
+        "codes": []
+      },
+      "edit": {
+        "status": "PASS",
+        "forecast": "ACCEPTANCE_POSSIBLE",
+        "codes": []
+      },
+      "inverse": null
+    },
+    {
+      "id": "https-both-reverse",
+      "proposal": "67fdc91b2d2027f88081f2ae05e8c3b1322ebfca1efe3e57c499b68500ba52ab",
+      "batch": {
+        "status": "PASS",
+        "forecast": "ACCEPTANCE_POSSIBLE",
+        "codes": []
+      },
+      "edit": {
+        "status": "PASS",
+        "forecast": "ACCEPTANCE_POSSIBLE",
+        "codes": []
+      },
+      "inverse": {
+        "status": "PASS",
+        "verified": true,
+        "codes": []
+      }
+    },
+    {
+      "id": "https-both-wrong",
+      "proposal": "2b026634774f59926a250242b2dfb561bae972950dc027e027ac5307ed431835",
+      "batch": {
+        "status": "PASS",
+        "forecast": "ACCEPTANCE_POSSIBLE",
+        "codes": []
+      },
+      "edit": {
+        "status": "PASS",
+        "forecast": "ACCEPTANCE_POSSIBLE",
+        "codes": []
+      },
+      "inverse": {
+        "status": "FAIL",
+        "verified": false,
+        "codes": [
+          "ROLLBACK_INCOMPLETE",
+          "ROLLBACK_REQUIRED"
+        ]
+      }
+    },
+    {
+      "id": "https-enable-forward",
+      "proposal": "72ae7a11e1a9ba26c7d42e86e10bbc78eb7f070b0f38a3221e8cff933d57a397",
+      "batch": {
+        "status": "PASS",
+        "forecast": "ACCEPTANCE_POSSIBLE",
+        "codes": []
+      },
+      "edit": {
+        "status": "PASS",
+        "forecast": "ACCEPTANCE_POSSIBLE",
+        "codes": []
+      },
+      "inverse": null
+    },
+    {
+      "id": "https-enable-reverse",
+      "proposal": "c0c6927c90a158fcbb6a35620f9e129519396f318f039e43516bbcea3d0c6a60",
+      "batch": {
+        "status": "PASS",
+        "forecast": "ACCEPTANCE_POSSIBLE",
+        "codes": []
+      },
+      "edit": {
+        "status": "PASS",
+        "forecast": "ACCEPTANCE_POSSIBLE",
+        "codes": []
+      },
+      "inverse": {
+        "status": "PASS",
+        "verified": true,
+        "codes": []
+      }
+    },
+    {
+      "id": "https-enable-wrong",
+      "proposal": "f810a344838233a1807431fd4eef2d84744e88606bc7f96a1fa705ade2ea049a",
+      "batch": {
+        "status": "PASS",
+        "forecast": "ACCEPTANCE_POSSIBLE",
+        "codes": []
+      },
+      "edit": {
+        "status": "PASS",
+        "forecast": "ACCEPTANCE_POSSIBLE",
+        "codes": []
+      },
+      "inverse": {
+        "status": "FAIL",
+        "verified": false,
+        "codes": [
+          "ROLLBACK_INCOMPLETE",
+          "ROLLBACK_REQUIRED"
+        ]
+      }
+    },
+    {
+      "id": "https-implicit-forward",
+      "proposal": "507e3d7949de29f07c719b5070ff56789170d16128e89f7a169ea865f2bf3c20",
+      "batch": {
+        "status": "PASS",
+        "forecast": "ACCEPTANCE_POSSIBLE",
+        "codes": []
+      },
+      "edit": {
+        "status": "FAIL",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "ROLLBACK_REQUIRED"
+        ]
+      },
+      "inverse": null
+    },
+    {
+      "id": "https-implicit-reverse",
+      "proposal": "8c5568f5a0019b1cea373dfc225fadaf51409327ac15b6ec42e34459f3496f5d",
+      "batch": {
+        "status": "PASS",
+        "forecast": "ACCEPTANCE_POSSIBLE",
+        "codes": []
+      },
+      "edit": {
+        "status": "FAIL",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "ROLLBACK_REQUIRED"
+        ]
+      },
+      "inverse": {
+        "status": "FAIL",
+        "verified": false,
+        "codes": [
+          "ROLLBACK_INCOMPLETE",
+          "ROLLBACK_REQUIRED"
+        ]
+      }
+    },
+    {
+      "id": "https-partial-forward",
+      "proposal": "5bce87504967eb2f272769a955910916542a04d770855897a6fd2fad82b6f209",
+      "batch": {
+        "status": "PASS",
+        "forecast": "ACCEPTANCE_POSSIBLE",
+        "codes": []
+      },
+      "edit": {
+        "status": "FAIL",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "ROLLBACK_REQUIRED"
+        ]
+      },
+      "inverse": null
+    },
+    {
+      "id": "https-separate-forward",
+      "proposal": "9db26c7822e82b9d0fb85216ce0a6d992d4227a35b8970ecd82e91ad80e81373",
+      "batch": {
+        "status": "PASS",
+        "forecast": "ACCEPTANCE_POSSIBLE",
+        "codes": []
+      },
+      "edit": {
+        "status": "PASS",
+        "forecast": "ACCEPTANCE_POSSIBLE",
+        "codes": []
+      },
+      "inverse": null
+    },
+    {
+      "id": "https-invalid-address",
+      "proposal": "855f12d34b07f4cb578992d3d580634852fc8ad29703ab3239a44dc894d420b6",
+      "batch": {
+        "status": "REVIEW",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "UNMODELED_FIELD",
+          "ROLLBACK_REQUIRED"
+        ]
+      },
+      "edit": {
+        "status": "REVIEW",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "UNMODELED_FIELD",
+          "ROLLBACK_REQUIRED"
+        ]
+      },
+      "inverse": null
+    },
+    {
+      "id": "https-invalid-port",
+      "proposal": "57392c100ec52c3aec4ec4c8ef88ec2fa8156ceb07a3950cee40bd5d22b8f545",
+      "batch": {
+        "status": "FAIL",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "VIRTUAL_OPTION_SYNTAX",
+          "TRANSACTION"
+        ]
+      },
+      "edit": {
+        "status": "FAIL",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "VIRTUAL_OPTION_SYNTAX",
+          "TRANSACTION"
+        ]
+      },
+      "inverse": null
+    },
+    {
+      "id": "https-repair-address",
+      "proposal": "644fa154a44cad81918da57b94f4d6750edb0b0df74d123ec2941c822dcffef4",
+      "batch": {
+        "status": "REVIEW",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "UNMODELED_FIELD",
+          "ROLLBACK_REQUIRED"
+        ]
+      },
+      "edit": {
+        "status": "REVIEW",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "UNMODELED_FIELD"
+        ]
+      },
+      "inverse": null
+    },
+    {
+      "id": "https-repair-port",
+      "proposal": "a728a8d69bd216764acf07fadfc97cc6991e0b8357e9dbbc766719869cafd249",
+      "batch": {
+        "status": "FAIL",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "VIRTUAL_OPTION_SYNTAX",
+          "TRANSACTION"
+        ]
+      },
+      "edit": {
+        "status": "FAIL",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "VIRTUAL_OPTION_SYNTAX",
+          "TRANSACTION"
+        ]
+      },
+      "inverse": null
+    },
+    {
+      "id": "https-repeated-address",
+      "proposal": "bc90ad599b7079bf79a7b30afd18b16646c6a49b185a2808297ecde3838bf17b",
+      "batch": {
+        "status": "FAIL",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "TRANSACTION"
+        ]
+      },
+      "edit": {
+        "status": "FAIL",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "TRANSACTION"
+        ]
+      },
+      "inverse": null
+    },
+    {
+      "id": "https-repeated-port",
+      "proposal": "815e6f20a7bad135baf8263ada2b4244c59c692036012a15955251686116fbd8",
+      "batch": {
+        "status": "FAIL",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "TRANSACTION"
+        ]
+      },
+      "edit": {
+        "status": "FAIL",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "TRANSACTION"
+        ]
+      },
+      "inverse": null
+    },
+    {
+      "id": "https-missing-pool",
+      "proposal": "4e69f9c25bc424fa741dd3b246a5e177ec6d6f6ba42d7346358556d037f88876",
+      "batch": {
+        "status": "FAIL",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "UNRESOLVED",
+          "ROLLBACK_REQUIRED"
+        ]
+      },
+      "edit": {
+        "status": "FAIL",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "UNRESOLVED",
+          "ROLLBACK_REQUIRED"
+        ]
+      },
+      "inverse": null
+    },
+    {
+      "id": "https-restored-pool",
+      "proposal": "4f577867b7a0670960cdca72eaba723c735a709f69d8335e9a651fe09cf2d5d0",
+      "batch": {
+        "status": "REVIEW",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "INTERMEDIATE_POOL",
+          "ROLLBACK_REQUIRED"
+        ]
+      },
+      "edit": {
+        "status": "REVIEW",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "INTERMEDIATE_POOL",
+          "ROLLBACK_REQUIRED"
+        ]
+      },
+      "inverse": null
+    }
+  ]
+}
