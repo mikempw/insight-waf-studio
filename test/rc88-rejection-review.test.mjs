@@ -59,7 +59,12 @@ test('replay 364 rejected observations and 12 warnings, checking both VEs for ev
      assert.deepEqual(current.warnings,[limit.failure,...limit.reviews,'ROLLBACK_REQUIRED']);
     }else{
      assert.equal(ref.native,'MCPD_REJECTED');
-     assert.ok(['0107003b','01070096'].includes(ref.codes[0]));
+     if(ref.codes[0]==='01070734'){
+      assert.ok(['FASTL4_CONFLICT','HTTP2_TLS_COMPATIBILITY'].includes(ref.warnings[0]));
+      assert.deepEqual(current.warnings,[ref.warnings[0],'ROLLBACK_REQUIRED']);
+      assert.deepEqual(current.warnings,ref.warnings);
+      assert.deepEqual(ref.codes,['01070734']);
+     }else assert.ok(['0107003b','01070096'].includes(ref.codes[0]));
     }
     assert.equal(rejectionReview({...input,status:ref.strict,findings:ref.warnings}),null);
     promoted++;
@@ -110,5 +115,5 @@ test('replay 364 rejected observations and 12 warnings, checking both VEs for ev
  }
  assert.deepEqual(tally,{REJECTED:362,WARNING:12,TEMPLATE:2,discarded:6,ldap:4,PASS:269,REVIEW:97});
  assert.equal(distinct.size,104);
- assert.equal(promoted,16);
+ assert.equal(promoted,24);
 });

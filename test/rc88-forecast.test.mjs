@@ -28,9 +28,11 @@ function offline(r){
  if(!r.blocked)assert.ok(r.match&&r.strict==='PASS'&&r.rollbackVerified&&r.decision==='ACCEPTED');
 }
 
-// RC.91 strengthened two archived rejections and adds an HTTP dependency
+// RC.91 strengthened six archived MCPD rejections and adds an HTTP dependency
 // finding on four already-failing declarations. The appliance facts stay fixed.
 const changed=new Map([
+ ...[211,576,580].map(n=>[n,['01070734','REVIEW',['HTTP2_TLS_COMPATIBILITY'],null]]),
+ [212,['01070734','REVIEW',['FASTL4_CONFLICT'],null]],
  [168,['0107003b','REVIEW',['ADDRESS_CONFLICT'],null]],
  [206,['01070096','REVIEW',['COOKIE_HTTP'],'TCP_UDP_PROFILE']],
  ...[250,258].map(n=>[n,['01070734','FAIL',['ASM_BINDING_HTTP','ASM_HTTP_REQUIRED'],'WEBSECURITY_HTTP_PROFILE']]),
@@ -69,7 +71,7 @@ test('every VE record retains its outcome, rollback requirement, findings and se
     ['asm,ltm',false,'MCPD_REJECTED',previous,false,[diagnostic],[...prior,'ROLLBACK_REQUIRED']]);
    const current=[...prior,...(added?[added]:[]),'ROLLBACK_REQUIRED'];
    assert.deepEqual(tx.findings.map(f=>f.code),current);
-   assert.ok(tx.findings.some(f=>f.source==='candidate'&&f.level==='FAIL'&&f.code===(added??'ADDRESS_CONFLICT')));
+   assert.ok(tx.findings.some(f=>f.source==='candidate'&&f.level==='FAIL'&&f.code===(added??prior[0])));
    assert.deepEqual([tx.status,r.strict,r.findings,r.blocked,r.risk,r.reason],
     ['FAIL','FAIL',current,true,'BLOCK','RECORDED_REJECTION']);
    seen.add(n);

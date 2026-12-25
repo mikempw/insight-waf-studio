@@ -21,9 +21,11 @@ const native=process.platform==='linux'&&process.arch==='x64';
 const binary=readFileSync(new URL('../offline/bin/linux-x86_64/bigip-offline',import.meta.url));
 const worker=readFileSync(new URL('../public/offline-worker.js',import.meta.url),'utf8').replaceAll('\r\n','\n');
 const profiles=[
- ['asm,ltm',[770,139,444],'29e5fff853ef13297dff9fb9140ce31ab769c493170c7f091e40f165e32a41f8',
+ ['asm,ltm',[770,143,440],'565c57de22dd4c19a53f146baca11d957f562583b9535c8d93a134287e38b4af',
+  '29e5fff853ef13297dff9fb9140ce31ab769c493170c7f091e40f165e32a41f8',
   'e4ebfa551ae5fab84a0b0cf9a115364b531be4eadf310571539de64c8b4688d9'],
- ['apm,ltm',[787,139,427],'cc069bfd83d33863a7413c43a0ae1cd2bcf79502c7d1e0772d0442a859b7e88b',
+ ['apm,ltm',[787,143,423],'fed05421c7ac0616cf37a5e618b7b7b614a9c9279d8867d959e6c8d12649909f',
+  'cc069bfd83d33863a7413c43a0ae1cd2bcf79502c7d1e0772d0442a859b7e88b',
   '9d516a16c4dae216e9dc9aa89b33fd2697714ef097d4dc657f57d252c7ab1f89']
 ];
 // These two declarations now fail under both modeled baselines. Only ASM has
@@ -35,6 +37,14 @@ const strengthened=new Map([
   ['TCP_UDP_PROFILE','01070096',['COOKIE_HTTP']]]
 ]);
 
+// Later paired observations confirm 01070734 on both profiles. The original
+// single-appliance archive contains these four inputs only on ASM.
+const transport=new Map([
+ ['27e214c17f0a7224d6a2534366b7398082ff5ba87791f3a15a3cf381f7664149','HTTP2_TLS_COMPATIBILITY'],
+ ['bc2c72d5ca2dae38f913f65970cf2c68f223bc0a21070ad281e056bc83d39fd3','FASTL4_CONFLICT'],
+ ['f564934714f541739309ce59d253b0836209f8d99ba907bcc8b380b2d567aa17','HTTP2_TLS_COMPATIBILITY'],
+ ['505cd37abc17864da9f999754e7b006bd2ac4a5dd8cacd227d83e09062eca440','HTTP2_TLS_COMPATIBILITY']
+]);
 async function declarations(){
  const db=new DatabaseSync(':memory:');
  try{
@@ -71,13 +81,13 @@ test('both VE profiles replay all 1,353 unique declarations without passing any 
   // interpolation. Keep all data files inside the private temporary directory.
   const executable=dir&&join(dir,'offline');
   if(native)writeFileSync(executable,binary,{mode:0o500,flag:'wx'});
-  for(const [profile,expected,pin,priorPin] of profiles){
+  for(const [profile,expected,pin,preTransportPin,priorPin] of profiles){
    const historical=index.rows.filter(r=>r[2]===profile);
    const known=new Map(historical.map(row=>[row[3],row]));
    assert.equal(known.size,historical.length);
    const base=replayBase([version,build,profile].join('/')),baseline=hash(base);
    if(native)writeFileSync(join(dir,'base'),base,{mode:0o600});
-   const statuses=[],prior=[];
+   const statuses=[],preTransport=[],prior=[];
    for(const [digest,change] of entries){
     const ref=profile+'/'+digest;
     browser.result=null;
@@ -104,7 +114,9 @@ test('both VE profiles replay all 1,353 unique declarations without passing any 
     }
     const row=known.get(digest);
     const limit=limits.find(x=>x.digest===digest);
-    const changeInRules=limit||strengthened.get(digest);
+    const transportCode=transport.get(digest);
+    const changeInRules=limit||strengthened.get(digest)||(transportCode&&[transportCode,'01070734',[]]);
+    preTransport.push(transportCode?'REVIEW':status);
     prior.push(changeInRules?'REVIEW':status);
     if(limit){
      assert.deepEqual([status,report.decision,r.rollback_gate.verified],['FAIL','BLOCK',false],ref);
@@ -116,6 +128,10 @@ test('both VE profiles replay all 1,353 unique declarations without passing any 
      }else assert.equal(row,undefined,ref);
     }else if(changeInRules){
      const [code,diagnostic,warnings]=changeInRules;
+     if(transportCode){
+      assert.equal(r.findings[0].f5_reference.message_id,diagnostic,ref);
+      if(row)assert.deepEqual(row[9],[code,'ROLLBACK_REQUIRED'],ref);
+     }
      assert.deepEqual([status,report.decision,r.rollback_gate.verified],['FAIL','BLOCK',false],ref);
      assert.deepEqual(r.findings.map(f=>[f.code,f.level,f.source]),[
       ...warnings.map(k=>[k,'REVIEW','candidate']),[code,'FAIL','candidate'],['ROLLBACK_REQUIRED','FAIL','rollback']
@@ -145,9 +161,10 @@ test('both VE profiles replay all 1,353 unique declarations without passing any 
    assert.equal(known.size,0);
    assert.deepEqual(['PASS','FAIL','REVIEW'].map(k=>statuses.filter(s=>s===k).length),expected);
    assert.equal(hash(JSON.stringify(statuses)),pin);
+   assert.equal(hash(JSON.stringify(preTransport)),preTransportPin);
    assert.equal(hash(JSON.stringify(prior)),priorPin);
   }
-  assert.deepEqual(tally,{acceptedPass:748,acceptedHeld:50,rejectedFail:135,rejectedHeld:136,
+  assert.deepEqual(tally,{acceptedPass:748,acceptedHeld:50,rejectedFail:139,rejectedHeld:132,
    falsePass:0,warnings:6,templates:3,noObservation:1628});
   assert.equal(compared,native?2706:0);
   t.diagnostic('Pinned historical outcomes per declaration and profile '+JSON.stringify(tally));

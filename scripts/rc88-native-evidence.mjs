@@ -57,16 +57,17 @@ export async function forecasts(native=false,current=false){
  }
  return {worker:hash(worker),results};
 }
-// Eight rejected declarations per profile and the reviewed renamed controls
+// Twelve rejected declarations per profile and the reviewed renamed controls
 // now fail strict verification. Their original forward risk must be preserved.
 function promotion(part, index){
+ if(part===4&&[31,35].includes(index))return 'HTTP2_TLS_COMPATIBILITY';
  if(part===3&&[4,6].includes(index))return 'MEMBER_FIELDS';
  if(part===4&&[11,12].includes(index))return 'WEIGHTED_MEMBER_LIMIT';
  if(part===4&&[20,21].includes(index))return 'WEIGHTED_NODE_LIMIT';
  if(['variants','followup'].includes(part)&&[52,70,71].includes(index))
   return {52:'MEMBER_FIELDS',70:'WEIGHTED_MEMBER_LIMIT',71:'WEIGHTED_NODE_LIMIT'}[index];
- const positions=part===2?[136,178]:['variants','followup'].includes(part)?[36,45]:[];
- return ['ADDRESS_CONFLICT','COOKIE_HTTP'][positions.indexOf(index)];
+ const positions=part===2?[136,178,183,184]:['variants','followup'].includes(part)?[36,45,47,48]:[];
+ return ['ADDRESS_CONFLICT','COOKIE_HTTP','HTTP2_TLS_COMPATIBILITY','FASTL4_CONFLICT'][positions.indexOf(index)];
 }
 export function checkActiveForecast(active,frozen){
  const expected=structuredClone(frozen.results);
@@ -78,7 +79,7 @@ export function checkActiveForecast(active,frozen){
   row[i]=['FAIL','REJECTION_RISK','STRICT_FAILURE'];
   count++;
  }
- assert.equal(count,36);
+ assert.equal(count,52);
  assert.deepEqual(active.results,expected);
 }
 export function compare(predictions,live=false){
@@ -101,7 +102,12 @@ export function compare(predictions,live=false){
      assert.ok(code);
      if(['MEMBER_FIELDS','WEIGHTED_MEMBER_LIMIT','WEIGHTED_NODE_LIMIT'].includes(code))
       assert.deepEqual(r.reports[i][j],[1,'INPUT_REJECTED']);
-     else assert.deepEqual(r.reports[i][j],[1,'MCPD_REJECTED',code==='ADDRESS_CONFLICT'?'0107003b':'01070096']);
+     else{
+      const diagnostic={ADDRESS_CONFLICT:'0107003b',COOKIE_HTTP:'01070096',
+       HTTP2_TLS_COMPATIBILITY:'01070734',FASTL4_CONFLICT:'01070734'}[code];
+      assert.ok(diagnostic);
+      assert.deepEqual(r.reports[i][j],[1,'MCPD_REJECTED',diagnostic]);
+     }
     }else assert.equal(strict,r.predictions[i][j]);
     const status=r.reports[i][j][1];
     const expected=status==='ACCEPTED'?['MODELED_PASS','ACCEPTANCE_POSSIBLE']:status.endsWith('_WARNING')?['WARNING_RISK']:
