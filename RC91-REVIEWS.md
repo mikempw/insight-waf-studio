@@ -1,6 +1,6 @@
 # RC.91 offline review progress
 
-The six `-deny-waf` prerelease files use the same 8,880 distinct configuration inputs as [the HTTP profile build](RC91-HTTP-PROFILES.md). The comparison covers 96 groups and 17,882 observations, including duplicates and both module profiles. Each SHA-256 input counts once in this table. An input remains under review if either profile still returns REVIEW.
+The six `-access-hazards` prerelease files use the same 8,880 distinct configuration inputs as [the HTTP profile build](RC91-HTTP-PROFILES.md). The comparison covers 96 groups and 17,882 observations, including duplicates and both module profiles. Each SHA-256 input counts once in this table. An input remains under review if either profile still returns REVIEW.
 
 | Recorded appliance outcome | At freeze | Still under review | Changed to FAIL | Passed on both profiles after review |
 | --- | ---: | ---: | ---: | ---: |
@@ -8,6 +8,36 @@ The six `-deny-waf` prerelease files use the same 8,880 distinct configuration i
 | Rejected | 2,474 | 0 | 2,474 | 0 |
 | Warning | 26 | 26 | 0 | 0 |
 | Total | 4,990 | 1,999 | 2,474 | 517 |
+
+## Translation and persistence comparisons
+
+Both original lab VEs repeated all four groups on TMOS 17.5.1.6 build 0.0.25. The [saved results](test/rc91-ve-access-hazards.json) match the earlier input hashes and MCPD results. The [comparison test](test/rc91-ve-access-hazards.test.mjs) checks the current predictions against all 720 observed outcomes. Both devices reported unchanged state after validation. No changes were committed. The table gives counts **per VE**.
+
+| Existing group | Files | Accepted | MCPD rejected |
+| --- | ---: | ---: | ---: |
+| SNAT | 108 | 72 | 36 |
+| Persistence | 108 | 52 | 56 |
+| Holdout services | 72 | 48 | 24 |
+| Renamed services | 72 | 42 | 30 |
+| Total | 360 | 214 | 146 |
+
+The 54 [separate SNAT repair observations](test/rc91-ve-matrix-repairs.json) come from a prior paired trial. Those repairs were compared locally against that evidence. They are outside this four-group rerun.
+
+In Change verification, open **Compare a lab alternative** after a recorded refusal. **Check alternative offline** verifies that separate declaration and leaves the original draft and rollback gate intact. The lab advice concerns only the recorded service. For example, switching from automap to an explicit translation pool changes the return path. Check address ownership and available ports before using it.
+
+The [comparison audit](scripts/rc91-translation-audit.mjs) covers all 146 refusals in four frozen groups. The editor already offered 92 comparisons. It now also links the 30 renamed and 24 holdout services to their own archived repairs. The 146 refusals map to 87 distinct accepted alternatives. A reused alternative counts once per modeled inventory.
+
+| Rollback of the alternative | Refused inputs |
+| --- | ---: |
+| Verified offline on both original profile models | 100 |
+| Verified offline on APM + LTM only among the original models | 23 |
+| Requires the separate APM + ASM + LTM model on both sides | 23 |
+
+Across 292 profile checks, 223 comparisons restored the selected model. All 69 others retained REVIEW there. The audit rehearsed their alternatives separately on a three-module model. Across all 159 distinct inverse and inventory pairs, both engines rejected 937 single-command omissions and 937 incorrect targets. All original refusals remain blocked. No comparison tested a committed change or a traffic session.
+
+Fifteen accepted APM and WAF declarations have two independent service risks. **Rehearse rollback offline** shows the empty access policy alongside the translation or persistence issue. Two examples mix IPv4 and IPv6 translation addresses. A comparison shows a separate accepted setting and identifies changes to names, addresses and ports. Even with that setting, the access policy has no decision path. Both original profiles remain held. The synthetic model alone restored all 15 and blocked 133 omissions and 133 wrong targets.
+
+Run `node scripts/rc91-translation-audit.mjs --native` with the matching Linux verifier. The [hazard tests](test/rc91-access-waf-hazards.test.mjs) cover the combined and access-only controls. Run `test/rc91-snat-comparisons-browser.py` and `test/rc91-mixed-access-browser.py` with Chrome and Playwright to check both editor paths.
 
 ## Deny policies with WAF protection
 
@@ -105,7 +135,7 @@ The [warning mappings](test/rc91-warning-comparison.test.mjs) check the exact te
 
 In the configuration merge editor, choose **Rehearse rollback offline**. When a separate inventory restores the model but has a service risk, open **Synthetic inventory · Deployment blocked**. The panel explains the risk, shows the modeled provisioning and keeps the original proposal and baseline intact. It supplies no rollback script for the selected profile.
 
-Both VEs accepted these 345 existing declarations in validation-only trials on the **original** inventories. The 588 comparisons below reran those declarations with additional nominal provisioning in an empty model. Both engines verified complete removal there. They refused 4,060 omissions and 588 wrong targets. A one-command rollback uses only a wrong target because an empty script would request generation.
+Both VEs accepted these 360 existing declarations in validation-only trials on the **original** inventories. The 618 comparisons below reran those declarations with additional nominal provisioning in an empty model. Both engines verified complete removal there. They refused 4,326 omissions and 618 wrong targets. A one-command rollback uses only a wrong target because an empty script would request generation.
 
 | Service risk in the separate model | Profile checks | Missing steps blocked |
 | --- | ---: | ---: |
@@ -113,6 +143,7 @@ Both VEs accepted these 345 existing declarations in validation-only trials on t
 | Firewall rule has no listener | 6 | 4 |
 | Firewall attachment or rule ordering needs verification | 146 | 732 |
 | WAF listener with a single access path ending in Deny | 18 | 240 |
+| Empty access policy with a separate SNAT or persistence risk | 30 | 266 |
 | Access profile has no decision path | 160 | 1,300 |
 | DNS dependencies appear after their consumers | 30 | 308 |
 | DNS uses one transport or different TCP and UDP addresses | 18 | 216 |

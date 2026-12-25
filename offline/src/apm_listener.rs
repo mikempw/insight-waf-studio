@@ -2,7 +2,7 @@
 // No access-session, authentication, or traffic outcome is inferred.
 use crate::{apm_recovery, checks, transaction, Db, Field, Obj, Set, Tok};
 mod combined;
-pub(crate) use combined::combined;
+pub(crate) use combined::{combined, service, Service};
 
 fn pair(items: Option<&[Tok]>, key: &str, value: &str) -> bool {
     matches!(items, Some([a, b]) if a.word == key && b.word == value)

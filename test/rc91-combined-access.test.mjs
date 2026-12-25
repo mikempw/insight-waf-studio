@@ -109,10 +109,10 @@ test('paired HTTPS access examples rehearse on an isolated APM + ASM inventory a
  assert.equal(heldReports,160);
 });
 
-test('detached Web Security and ambiguous translation and persistence remain unresolved on the combined inventory',async()=>{
+test('detached Web Security and separate access hazards stay unresolved on this combined inventory',async()=>{
  await prepareFull();
  for(const [part,indices] of Object.entries({
-  contexts:[19,131],explicit:[0,16],snat:[87,105],holdout:[58,70],persistence:[102,105]
+  contexts:[19,131],explicit:[0,16],snat:[87],holdout:[58]
  })){
   const rows=selectCases('rc88-full-asm-'+part);
   const receipt=await readObservation(part);
@@ -125,6 +125,125 @@ test('detached Web Security and ambiguous translation and persistence remain unr
    assert.equal(tx.rollback_gate.verified,false);
    assert.ok(tx.findings.some(f=>f.code==='ACCESS_PROFILE_REVIEW'),tag);
   }
+ }
+});
+
+const hazards={
+ snat:{98:'SNAT',99:'SNAT_MODE_REVIEW',100:'SNAT_MODE_REVIEW',102:'SNAT_DUPLICATE_REVIEW',
+  104:'SNAT_FAMILY',105:'SNAT_FAMILY'},
+ novel:{68:'SNAT_DUPLICATE_REVIEW',70:'SNAT_FAMILY'},
+ holdout:{65:'SNAT',66:'SNAT_MODE_REVIEW',67:'SNAT_MODE_REVIEW',69:'SNAT_FAMILY',70:'SNAT_FAMILY'},
+ persistence:{102:'PERSIST_DEFAULT',105:'PERSIST_DUPLICATE_COOKIE'}
+};
+test('the synthetic inventory keeps both the access block and the exact service hazard',async()=>{
+ await prepareFull();
+ const seen=new Set();
+ for(const [part,expected] of Object.entries(hazards)){
+  const rows=selectCases('rc88-full-asm-'+part);
+  const receipt=await readObservation(part);
+  assert.equal(receipt.inputs,digest(JSON.stringify(rows.map(row=>digest(row.text)))));
+  for(const [index,code] of Object.entries(expected)){
+   const tag=part+'/'+index,change=rows[index].text;
+   assert.ok(receipt.reports.length===2&&receipt.reports.every(r=>r[index][1]==='ACCEPTED'),tag);
+   seen.add(change);
+   const tx=await run(synthetic,change);
+   assert.equal(tx.status,'PASS',tag);
+   assert.equal(tx.rollback_gate.verified,true,tag);
+   assert.equal(tx.change_report.decision,'BLOCK');
+   const blocks=tx.change_report.factors.filter(f=>f.points>=80);
+   assert.deepEqual(blocks.map(f=>[f.code,f.points]).sort(),[['ACCESS_PROFILE_REVIEW',80],[code,80]],tag);
+   const access=blocks.find(f=>f.code==='ACCESS_PROFILE_REVIEW').reason;
+   const additional=blocks.find(f=>f.code===code).reason;
+   assert.match(access,/no configured decision path.*WAF/);
+   assert.match(additional,part==='persistence'?/cookie|persist/i:/IPv6|translat|pool/i);
+   const undo=tx.generated_rollback.script.trimEnd().split('\n');
+   assert.equal(undo.length,tx.changes.length);
+   assert.ok(undo[0].startsWith('delete ltm virtual '),tag);
+   for(const modules of profiles){
+    const base=modeledBaseline(modules),original=await run(base,change);
+    assert.equal(original.status,'REVIEW',tag);
+    assert.equal(original.rollback_gate.verified,false);
+    assert.equal(original.change_report.decision,'BLOCK');
+    const proof=await acceptedReview({version,build,base,modules,change},inspect);
+    assert.equal(proof?.kind,'STRUCTURAL_ONLY',tag+'/'+modules);
+    assert.equal(proof.alternative,null);
+    const inv=proof.inventory;
+    assert.ok(inv&&inv.modeledRestoration&&inv.negativeControlRejected,tag);
+    for(const p of [proof,inv]){held(p);assert.ok(Object.isFrozen(p))}
+    assert.equal(inv.modules,supplement);
+    assert.equal(inv.baselineSha256,digest(synthetic));
+    assert.equal(inv.proposalSha256,digest(change));
+    assert.equal(inv.omissions,undo.length);
+    assert.equal(inv.serviceCode,'ACCESS_PROFILE_REVIEW');
+    assert.equal(inv.serviceReason,access);
+    assert.equal(inv.secondaryCode,code);
+    const setting=inv.setting;
+    const stock=code.startsWith('PERSIST')?'persistence':'snat';
+    const target={SNAT:90,SNAT_MODE_REVIEW:90,SNAT_DUPLICATE_REVIEW:94,SNAT_FAMILY:94,
+     PERSIST_DEFAULT:103,PERSIST_DUPLICATE_COOKIE:90}[code];
+    const sample=selectCases('rc88-full-asm-'+stock)[target];
+    assert.ok(Object.isFrozen(setting)&&setting.blocked&&!setting.eligible&&!setting.nativeVerified&&
+     !setting.rollbackVerified&&!setting.deploymentEnabled&&!setting.undo&&!setting.change);
+    assert.equal(setting.sameService,stock===part);
+    assert.equal(setting.proposalSha256,sample.sha256);
+    assert.ok(setting.advice.length>20);
+    for(const reports of (await readObservation(stock)).reports)assert.deepEqual(reports[target],[0,'ACCEPTED']);
+    assert.equal(inv.secondaryReason,additional);
+    assert.ok(proof.message.includes(access)&&proof.message.includes(additional));
+   }
+  }
+ }
+ assert.equal(seen.size,15);
+});
+
+test('missing, substituted or downgraded service blocks withhold the rehearsal at every stage',async()=>{
+ await prepareFull();
+ const modules='asm,ltm',base=modeledBaseline(modules);
+ for(const [part,index] of [['snat',98],['holdout',70],['persistence',105]]){
+  const change=selectCases('rc88-full-asm-'+part)[index].text;
+  const input={modules,base,version,build,change};
+  const code=hazards[part][index];
+  for(const [stage,mutate] of [
+   ['generated',r=>r.factors=r.factors.filter(f=>f.code!==code)],
+   ['generated',r=>r.factors=r.factors.filter(f=>f.code!=='ACCESS_PROFILE_REVIEW')],
+   ['generated',r=>r.factors.find(f=>f.code===code).code='SNAT_MODE_REVIEW'],
+   ['generated',r=>{r.factors=[];r.decision='READY_FOR_REVIEW';r.score=0}],
+   ['generated',r=>r.factors.push({...r.factors.find(f=>f.code===code)})],
+   ['generated',r=>r.factors.push({...r.factors.find(f=>f.code===code),points:1})],
+   ['supplied',r=>r.factors.find(f=>f.code===code).points=79],
+   ['supplied',r=>r.factors.find(f=>f.code===code).reason=''],
+   ['omitted',r=>r.factors=r.factors.filter(f=>f.code!==code)],
+   ['wrong',r=>r.factors.find(f=>f.code===code).reason='Different reason']
+  ]){
+   let altered=false;
+   const proof=await acceptedReview(input,async data=>{
+    const t=await inspect(data);
+    if(data.change===change&&data.base===synthetic&&!altered&&stage===(data.mode===1?'generated':
+     t.status==='PASS'?'supplied':data.target.includes('_absent')?'wrong':'omitted')){
+     mutate(t.change_report);
+     altered=true;
+    }
+    return t;
+   });
+   assert.ok(altered,part+'/'+stage);
+   assert.equal(proof,null,part+'/'+stage);
+  }
+  // A comparison is a separate input with its own access block.
+  for(const mode of [1,9]){
+   let altered=false;
+   const proof=await acceptedReview(input,async data=>{
+    const t=await inspect(data);
+    if(data.base===synthetic&&data.change!==change&&data.mode===mode){
+     t.change_report.factors=t.change_report.factors.filter(f=>f.code!=='ACCESS_PROFILE_REVIEW');
+     altered=true;
+    }
+    return t;
+   });
+   assert.ok(altered,part+'/comparison/'+mode);
+   assert.equal(proof,null);
+  }
+  for(const altered of [{change:change+' '},{base:base+' '},{version:'17.5.1.5'},{build:'0.0.26'}])
+   assert.equal(await acceptedReview({...input,...altered},inspect),null);
  }
 });
 

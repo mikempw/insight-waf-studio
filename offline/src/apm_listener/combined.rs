@@ -6,12 +6,23 @@ use super::{empty_policy_service, list, pair, val};
 use crate::{asm_recovery, Db, Set, Tok};
 
 pub(crate) fn combined(state: &Db, release: Option<[u32; 4]>) -> bool {
-    release == Some([17, 5, 1, 6])
+    service(state, release).is_some()
+}
+
+// An additional hazard describes a removable setting, never a working
+// service. Keep it attached to the proof used by both checks and impact.
+#[derive(Default)]
+pub(crate) struct Service {
+    pub(crate) hazard: Option<(&'static str, &'static str)>,
+}
+
+pub(crate) fn service(state: &Db, release: Option<[u32; 4]>) -> Option<Service> {
+    (release == Some([17, 5, 1, 6])
         && (9..=21).contains(&state.len())
         && state.contains_key("sys provision asm")
         && state.contains_key("sys provision apm")
         && state.contains_key("sys provision ltm")
-        && graph(state, release).is_some()
+    ).then(|| graph(state, release))?
 }
 
 fn bounded(items: &[Tok], left: &mut usize) -> Option<()> {
@@ -24,7 +35,7 @@ fn bounded(items: &[Tok], left: &mut usize) -> Option<()> {
     Some(())
 }
 
-fn graph(state: &Db, release: Option<[u32; 4]>) -> Option<()> {
+fn graph(state: &Db, release: Option<[u32; 4]>) -> Option<Service> {
     let asm = state.get("sys provision asm")?;
     if asm.source != "baseline"
         || asm.repeated
@@ -66,7 +77,7 @@ fn graph(state: &Db, release: Option<[u32; 4]>) -> Option<()> {
         {
             return None;
         }
-        return empty_policy_service(&view, release, false);
+        return empty_policy_service(&view, release, false).map(|_| Service::default());
     }
     let [control, opts @ ..] = list(v, "policies")? else {
         return None;
@@ -145,7 +156,7 @@ fn graph(state: &Db, release: Option<[u32; 4]>) -> Option<()> {
     if deny {
         // Keep the original graph for all deletions. The reduced view
         // must independently satisfy the complete single-path Deny checks.
-        return crate::apm_recovery::deny_graph(&view, release).then_some(());
+        return crate::apm_recovery::deny_graph(&view, release).then(Service::default);
     }
     if no_cookie_bridge
         && pair(stack[1].group.as_deref(), "context", "all")
@@ -155,5 +166,16 @@ fn graph(state: &Db, release: Option<[u32; 4]>) -> Option<()> {
         stack[1].group.as_mut()?.clear();
         stack[3].group.as_mut()?.clear();
     }
-    empty_policy_service(&view, release, no_cookie_bridge)
+    // Only the stock client TLS form with an unconditional ASM binding
+    // was observed with these pool and cookie settings. Validate the
+    // complete reduced service before moving any warning into impact.
+    if web == 6 {
+        let listener = view.get(key)?;
+        let hazard = crate::snat_recovery::access_risk(listener, &view, release)
+            .or_else(|| crate::persistence_recovery::access_hazard(&view, release));
+        if hazard.is_some() {
+            return Some(Service { hazard });
+        }
+    }
+    empty_policy_service(&view, release, no_cookie_bridge).map(|_| Service::default())
 }

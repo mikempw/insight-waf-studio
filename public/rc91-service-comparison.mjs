@@ -177,6 +177,10 @@ async function compare(base,proposal,profile,capacity){
    ]);
    pair=fixedPair(proposal,snatForText,snatAlternative);
   }
+  if(!pair&&proposal.includes('source-address-translation')&&proposal.includes('_service ')){
+   const {variedSnatPair}=await import('./rc91-snat-alternatives.mjs');
+   pair=await variedSnatPair(proposal);
+  }
   if(!pair&&proposal.includes('ltm pool /Common/health91_pool ')){
    const {healthPair}=await import('./rc91-health-builder.mjs');
    pair=healthPair(base,proposal,profile);
@@ -259,7 +263,7 @@ async function compare(base,proposal,profile,capacity){
     // an unattainable activation minimum safe for traffic.
     if(row?.group==='minimum'&&!(Number(row.id.slice('minimum-'.length))>3))return null;
    }else if(!timing&&!['MCPD_REJECTED','SYNTAX_REJECTED','INPUT_REJECTED'].includes(prior?.native))return null;
-   if((!timing&&!prior?.exact)||!accepted?.exact||
+   if((!timing&&!prior?.exact)||!accepted?.exact||prior.conflict||accepted.conflict||
       accepted.native!=='ACCEPTED'||!['PASS','REVIEW'].includes(accepted.strict)||
       prior.eligible||accepted.eligible||prior.template||accepted.template)return null;
    if(modules===profile)strict=accepted.strict;
