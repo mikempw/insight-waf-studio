@@ -56,7 +56,8 @@ def exercise(browser, origin):
       const {reviewOptions}=await import('/rc88-review-editor.mjs');
       return (await reviewOptions()).map(e=>({
         source:e.source,profile:e.profile,hash:e.hash,template:e.template,
-        service:!!e.service,code:e.row.findings[0],change:e.setting?.change||e.row.recoveryControl?.example?.change
+        service:!!e.service,code:e.row.findings.includes('ASM_ASSOCIATION')?'ASM_ASSOCIATION':e.row.findings[0],
+        change:e.setting?.change||e.row.recoveryControl?.example?.change
       }));
     }""")
     service = next(r for r in records if r['service'])
@@ -126,7 +127,7 @@ def exercise(browser, origin):
     config.click()
     at('#vLabBaseline > summary').click()
     expect(at('#vLabProfile option')).to_have_count(18)
-    checks, credentials, risk_holds = 0, 0, 0
+    checks, credentials, risk_holds, inactive = 0, 0, 0, 0
     for row in records:
         choose(row)
         if row['template']:
@@ -145,7 +146,11 @@ def exercise(browser, origin):
             editor.fill(row['change'])
             at('#vRun').click()
         expect(at('#vState')).to_have_text('Change blocked')
-        modeled = row['service'] and row['profile'] == 'asm,ltm'
+        historical = row['service'] and row['profile'] == 'asm,gtm,ltm'
+        modeled = row['service'] and (row['profile'] == 'asm,ltm' or historical)
+        if historical:
+            assert row['code'] == 'ASM_ASSOCIATION' and row['source'].startswith('rc30-asm-services #')
+            inactive += 1
         expect(at('#vTx')).to_have_text('PASS' if modeled else 'REVIEW')
         expect(at('#vBack')).to_have_text('Verified' if modeled else 'Blocked')
         if modeled:
@@ -154,13 +159,24 @@ def exercise(browser, origin):
             risk_holds += 1
         no_exports(modeled)
         # Check handlers directly too. Disabled buttons alone are insufficient.
-        assert page.evaluate("""async ([hash,risk])=>{
+        assert page.evaluate("""async ([hash,risk,historical])=>{
           const before=downloads.length;
           await vSaveUndo.onclick();
           await vDownloadConf.onclick();
           if(downloads.length!==before)return false;
           await vSave.onclick();
           const r=JSON.parse(downloads.at(-1).body);
+          if(historical){
+            const {record,comparison}=r.recordedMerge;
+            if(!record?.exact||record.modules!=='asm,gtm,ltm'||record.proposalSha256!==hash||
+               record.baselineSha256!==r.tx.change_report.sha256.baseline||
+               record.native!=='ACCEPTED'||record.strict!=='REVIEW'||record.rollback!==false||
+               !record.warnings.includes('ASM_ASSOCIATION')||!record.warnings.includes('ROLLBACK_REQUIRED')||
+               comparison.source!=='RECORDED_VE'||comparison.decision!=='ACCEPTED'||
+               comparison.strict!=='PASS'||comparison.reason!=='RISK_BLOCK'||
+               comparison.eligible!==false||comparison.nativeVerified!==false||comparison.deploymentEnabled!==false||
+               r.tx.generated_rollback.command_count!==6||r.tx.generated_rollback.matches_baseline!==true)return false;
+          }
           return downloads.length===before+1&&r.tx.change_report.sha256.proposal===hash&&
             r.recordedMerge.blocked===true&&r.sendable===false&&r.tx.change_report.decision==='BLOCK'&&
             (risk?r.preflight===null&&r.tx.generated_rollback.status==='PASS'&&r.tx.rollback_gate.verified===true&&
@@ -169,9 +185,9 @@ def exercise(browser, origin):
              r.preflight.source==='RUST_MODEL'&&r.preflight.blocked===true&&
              r.tx.generated_rollback.status==='NOT_RUN'&&!r.tx.generated_rollback.script&&
              r.tx.rollback_gate.verified===false);
-        }""", [row['hash'], row['code'] if modeled else None]), row['source']
+        }""", [row['hash'], row['code'] if modeled else None, historical]), row['source']
         checks += 1
-    assert (checks, credentials, risk_holds) == (70, 3, 31)
+    assert (checks, credentials, risk_holds, inactive) == (70, 3, 47, 16)
     assert page.evaluate("testWorkers.filter(path=>path==='/rc88-native-worker.js').length") >= 71
     # The verifier shares these export controls with TMSH transactions.
     config.click()

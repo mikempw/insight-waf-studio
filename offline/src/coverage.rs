@@ -100,6 +100,7 @@ pub fn attach(
         // original explicit provisioning. Never borrow it for public audit.
         let restored = restored.or_else(|| {
             (!public && (crate::dns::supplemental_merge(state, base, release)
+                || crate::asm_recovery::historical_merge(state, base, release)
                 || checks::combined_access(state, base, release)
                 || crate::firewall::service_merge(state, base, release))).then_some(state)
         });

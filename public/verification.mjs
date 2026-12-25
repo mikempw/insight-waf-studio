@@ -117,6 +117,27 @@ function asmProvisioning(tx,evidence,profile){
   const probe=exact?'The APM + LTM lab VE accepted this merge for validation. A separate TMSH list check for ASM policies on TMOS 17.5.1.6 build 0.0.25 reported an '+listResult[sharedNamespaces.get('asm policy')[1]]+'. ':'';
   return probe+'Confirm ASM provisioning on the intended target. Read back the policy and test WAF enforcement on a matching sandbox before deployment. Modeled removal alone cannot establish policy availability.';
 }
+// Keep the archived RC.30 forward decision and the present inverse replay
+// distinct. Neither can establish WAF enforcement on the target.
+function inactiveWafHistory(tx,evidence,draft){
+  const {record,comparison}=evidence||{};
+  const report=tx?.change_report;
+  if(draft.profile!=='asm,gtm,ltm'||record?.modules!==draft.profile||record.version!=='17.5.1.6'||
+     record.build!=='0.0.25'||!record.exact||record.template||record.conflict||record.eligible!==false||
+     record.native!=='ACCEPTED'||record.strict!=='REVIEW'||record.rollback!==false||
+     !record.warnings?.includes('ASM_ASSOCIATION')||!record.warnings.includes('ROLLBACK_REQUIRED')||
+     evidence.match!==true||evidence.blocked!==true||comparison?.source!=='RECORDED_VE'||
+     comparison.decision!=='ACCEPTED'||comparison.reason!=='RISK_BLOCK'||comparison.strict!=='PASS'||
+     tx?.mode!=='merge'||tx.native_verified!==false||tx.target_version!==record.version||
+     tx.status!=='PASS'||tx.strict!==true||!mergeRecovery(tx)||report?.decision!=='BLOCK'||
+     !report.factors.some(f=>f.code==='ASM_ASSOCIATION'&&f.points===80)||
+     !record.proposalSha256||!record.baselineSha256||report.sha256?.proposal!==record.proposalSha256||
+     report.sha256.baseline!==record.baselineSha256)return '';
+  return 'The archived offline check left rollback under review. This run generated an inverse and restored the modeled baseline. The ASM policy is inactive, so deployment stays blocked.'+
+    (draft.proposal.includes(' blocking-mode disabled ')?' Activating the policy alone still leaves blocking disabled.':'')+
+    (record.warnings.includes('ASM_LOG_REVIEW')?' Verify log delivery separately.':'')+
+    ' This check did not test traffic or live rollback.';
+}
 // Explain one local merge using its parsed action. Missing stanzas, opaque
 // bodies and an unchanged setting need different recovery instructions.
 export function settingGuidance(tx){
@@ -881,6 +902,8 @@ export function verification({$,work,api,secured,host,download}){
     if(merge&&tx.change_report?.sha256&&(!diagram||diagram.local))offerFlow(r,draft);
     if(r.recordedMerge){
       item(modelOnly?'Offline comparison':'Recorded appliance result',r.recordedMerge.message);
+      const history=inactiveWafHistory(tx,r.recordedMerge,draft);
+      if(history)item('Inactive WAF policy · Rollback history',history);
       if(modelOnly)for(const [title,advice] of accessGuidance(tx,r.mergeForecast))item(title,advice);
       if(modelOnly)item('Appliance outcome unknown','Recorded acceptance is unavailable. The rollback check covers only the model. Verify the exact proposal and baseline on a trusted sandbox.');
       if(r.recordedMerge.nameComparison)

@@ -64,7 +64,8 @@ def exercise(browser, origin, width):
       for(const e of await reviewOptions()){
         const fix=e.service?generateServiceFix(e.service.index):null;
         result[e.source]={group:e.group,profile:e.profile,template:e.template,
-          fix,code:e.row.findings[0],setting:e.setting,base:e.row.platformExample?.base,
+          fix,code:e.row.findings[0],findings:e.row.findings,undo:e.row.correction?.undo,
+          prior:[e.row.status,e.row.verdict,e.row.rollback],setting:e.setting,base:e.row.platformExample?.base,
           control:e.row.recoveryControl?.example,modules:e.row.recoveryControl?.modules};
       }
       return result;
@@ -74,6 +75,12 @@ def exercise(browser, origin, width):
     assert Counter(r['code'] for r in records.values() if r['fix'] and r['profile'] == 'asm,ltm') == {
         'MONITOR_ZERO': 2, 'POOL_PRIORITY_CAPACITY': 9, 'RATE_MASK_SCOPE': 18,
         'ASM_ASSOCIATION': 1, 'ASM_DISABLED': 1}
+    inactive = {f'rc30-asm-services #{n}' for n in range(31, 50) if n % 5}
+    assert {s for s, r in records.items() if r['fix'] and r['profile'] == 'asm,gtm,ltm'} == inactive
+    assert all(records[s]['prior'] == ['ACCEPTED', 'REVIEW', 0] for s in inactive)
+    assert all('ASM_ASSOCIATION' in records[s]['findings'] for s in inactive)
+    assert sum('ASM_LOG_REVIEW' in records[s]['findings'] for s in inactive) == 8
+    history = items.get_by_text('Inactive WAF policy · Rollback history', exact=True)
     counts = Counter()
 
     def button(label):
@@ -89,12 +96,26 @@ def exercise(browser, origin, width):
         expect(at('#vBaseline')).to_contain_text(profile.upper().replace(',', ' + '))
         expect(at('#vSend')).to_be_disabled()
         expect(at('#vNative')).to_have_text('Not run')
-        modeled = held and profile == 'asm,ltm'
+        modeled = held and (profile == 'asm,ltm' or source in inactive)
         expect(at('#vTx')).to_have_text('REVIEW' if held and not modeled else 'PASS')
         expect(at('#vBack')).to_have_text('Blocked' if held and not modeled else 'Verified')
         if modeled:
             expect(at('#vRisk')).to_have_text('BLOCK')
-            expect(items).to_contain_text(record['code'])
+            expect(items).to_contain_text('ASM_ASSOCIATION' if source in inactive else record['code'])
+        if held and archived and source in inactive:
+            expect(history).to_have_count(1)
+            note = history.locator('..')
+            expect(note).to_contain_text('archived offline check left rollback under review')
+            expect(note).to_contain_text('restored the modeled baseline')
+            expect(note).to_contain_text('ASM policy is inactive')
+            expect(note).to_contain_text('did not test traffic or live rollback')
+            assert ('Verify log delivery' in note.text_content()) == ('ASM_LOG_REVIEW' in record['findings'])
+            assert ('blocking disabled' in note.text_content()) == (' blocking-mode disabled ' in proposal)
+            assert note.evaluate('el=>el.scrollWidth<=el.clientWidth+1'), source
+            assert at('#vScript').text_content() == record['undo']
+            expect(items).not_to_contain_text('Rollback still required')
+        else:
+            expect(history).to_have_count(0)
         if archived:
             expect(items).to_contain_text('Accepted by the lab VE')
         else:
@@ -109,7 +130,8 @@ def exercise(browser, origin, width):
         config.click()
         expect(menu).to_have_value(source)
 
-    mobile = {'ltm-web #3', 'ltm-web #42', sources[0], sources[46], sources[47], sources[62], sources[63],
+    historical = {'rc30-asm-services #31', 'rc30-asm-services #49'}
+    mobile = historical | {'ltm-web #3', 'ltm-web #42', sources[0], sources[46], sources[47], sources[62], sources[63],
               've-verdicts #10', 've-verdicts #57', 've-enabled #25'}
     for source in sources:
         if width < 600 and source not in mobile:
@@ -127,7 +149,7 @@ def exercise(browser, origin, width):
         paired.locator('summary').click()
         assert panel.evaluate('d=>d.scrollWidth<=d.clientWidth+1'), (width, source)
         counts[record['group']] += 1
-        if source in {'ltm-web #3', 'ltm-web #42', sources[0], sources[46], sources[47], sources[62]}:
+        if source in historical or source in {'ltm-web #3', 'ltm-web #42', sources[0], sources[46], sources[47], sources[62]}:
             before = len(workers)
             previous = editor.input_value()
             summary = root.get_by_text('Compare rollback for the two examples', exact=True)
@@ -135,10 +157,12 @@ def exercise(browser, origin, width):
             button('Rehearse example rollback').click()
             expect(root).to_contain_text('The original example remains blocked.')
             expect(root).to_contain_text('incomplete or incorrect undo attempts')
-            if record['fix'] and record['profile'] == 'asm,ltm':
-                expect(root).to_contain_text('traffic risk (' + record['code'] + ')')
+            if record['fix']:
+                risk = 'ASM_ASSOCIATION' if source in inactive else record['code']
+                expect(root).to_contain_text('traffic risk (' + risk + ')')
+                expect(root).to_contain_text('Live rollback is unverified.')
             else:
-                expect(root).to_contain_text('changed service example' if record['fix'] else 'separate')
+                expect(root).to_contain_text('separate')
             assert len(workers) >= before + 5, (source, workers[before:])
             expect(editor).to_have_value(previous)
             assert panel.evaluate('d=>d.scrollWidth<=d.clientWidth+1'), (width, source)
@@ -147,6 +171,16 @@ def exercise(browser, origin, width):
             fix = record['fix']
             expect(root).to_contain_text(fix['reason'])
             verify(button('Check original'), fix['original'], record['profile'], held=True)
+            if source == 'rc30-asm-services #49':
+                editor.fill(fix['original'] + ' ')
+                expect(history).to_have_count(0)
+                at('#vRun').click()
+                expect(at('#vReview')).to_be_visible()
+                expect(history).to_have_count(0)
+                expect(items).not_to_contain_text('Accepted by the lab VE')
+                expect(at('#vState')).to_have_text('Change blocked')
+                expect(at('#vSaveUndo')).to_be_disabled()
+                config.click()
             verify(button('Check alternative'), fix['corrected'], record['profile'])
         elif record.get('setting'):
             row = record['setting']

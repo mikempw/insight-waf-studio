@@ -77,7 +77,7 @@ async function pairedInputs(){
 }
 
 test('every VE record retains its outcome, rollback requirement, findings and separate risk decision',async()=>{
- assert.equal(hash(worker),'bafc4f902db1b36ecf8aae5002d5fcccef16fa622e8fa87309032ec259b89153');
+ assert.equal(hash(worker),'a6ef25d76c47d481ca175f016d8ec79c427b0f83c18ae55d93434bcedeff69b5');
  const db=new DatabaseSync(':memory:'),inputs=new Map(),counts={};
  try{await refresh(db,undefined,(id,text)=>inputs.set(id,text))}finally{db.close()}
  let blocked=0,review=0,risk=0;
@@ -96,10 +96,27 @@ test('every VE record retains its outcome, rollback requirement, findings and se
   const pair=paired.get(q.proposalSha256);
   const mask=pair&&inverseProof(pair.part,pair.i)?.[2];
   const asm=mask===1&&q.modules==='asm,ltm';
-  const operational=asm||mask===3;
+  const historical=q.modules==='asm,gtm,ltm'&&n>=650&&n<670&&n%5!==4;
+  const operational=historical||asm||mask===3;
   assert.equal(r.rollbackVerified,operational?true:rollback);
   const limit=limits.find(x=>x.row===n);
-  if(operational){
+  if(historical){
+   const prior=['ASM_ASSOCIATION','LTM_POLICY_SCOPE','ROLLBACK_REQUIRED'];
+   if([1,3].includes(n%5))prior.unshift('ASM_LOG_REVIEW');
+   assert.deepEqual([template,native,strict,rollback,codes,findings],[false,'ACCEPTED','REVIEW',false,[],prior]);
+   assert.deepEqual(pair?.observations,[[0,'ACCEPTED'],[0,'ACCEPTED']]);
+   assert.deepEqual([tx.status,r.strict,r.findings,r.blocked,r.risk,r.reason,r.source],
+    ['PASS','PASS',[],true,'BLOCK','RISK_BLOCK','RECORDED_VE']);
+   assert.deepEqual(tx.change_report.factors.map(f=>f.code),['ASM_ASSOCIATION','UNTESTED']);
+   const wrong=structuredClone(tx);
+   wrong.change_report.factors[0].code='ASM_DISABLED';
+   assert.equal((await forecast(q,wrong)).reason,'DISAGREEMENT');
+   const altered=structuredClone(tx);
+   altered.generated_rollback.script=altered.generated_rollback.script.replace('qa_pool','other');
+   altered.change_report.sha256.rollback=hash(altered.generated_rollback.script);
+   assert.equal((await forecast(q,altered)).match,false);
+   holds.ASM_ASSOCIATION++;
+  }else if(operational){
    // The original ASM observation was accepted but had no modeled undo.
    // Retain its historical warning and require both later receipts to agree.
    const {part,i,observations}=pair;
@@ -214,10 +231,10 @@ test('every VE record retains its outcome, rollback requirement, findings and se
  assert.equal(hash(JSON.stringify(deltas)),'98a10dda4364b0c11cce071f99af61a3cb91d54caa7687ee57a7d7555f8ec3d4');
  assert.deepEqual(seen,new Set([...changed.keys(),...limits.map(x=>x.row)]));
  assert.deepEqual(counts,{ACCEPTED:1063,REJECTED:336,UNKNOWN:5,WARNING:6});
- assert.deepEqual(holds,{MONITOR_ZERO:2,POOL_PRIORITY_CAPACITY:9,RATE_MASK_SCOPE:18,ASM_ASSOCIATION:1,ASM_DISABLED:1});
+ assert.deepEqual(holds,{MONITOR_ZERO:2,POOL_PRIORITY_CAPACITY:9,RATE_MASK_SCOPE:18,ASM_ASSOCIATION:17,ASM_DISABLED:1});
  assert.equal(retainedPorts.size,109);
  assert.equal(combinedDos.length,1);
- assert.deepEqual({blocked,review,risk},{blocked:531,review:39,risk:145});
+ assert.deepEqual({blocked,review,risk},{blocked:531,review:23,risk:161});
 });
 
 test('changed inputs, unsupported builds and substitute identities cannot inherit recorded acceptance',async()=>{

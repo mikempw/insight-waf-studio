@@ -1,11 +1,11 @@
 // Join exact review identities to the paired MCPD suites and the current
 // native/WASM inverse replay. This process has no device or journal access.
 import assert from 'node:assert/strict';
-import {inverseAudit} from './rc88-review-inverse.mjs';
+import {historicalWaf,inverseAudit} from './rc88-review-inverse.mjs';
 import {recoveryDispositions} from './rc88-recovery-dispositions.mjs';
 import {projectReviews88} from './rc88-evidence.mjs';
 import {expectedReviews} from '../test/rc88-review-trial.mjs';
-import receipt from '../test/rc91-ve-reviews.json' with {type:'json'};
+import receipt from '../test/rc91-ve-reviews-repeat.json' with {type:'json'};
 
 export function matchReviews(inverses,history){
  const reports=expectedReviews();
@@ -15,6 +15,8 @@ export function matchReviews(inverses,history){
  assert.equal(inverses.version,receipt.version);
  assert.equal(inverses.build,receipt.build);
  assert.equal(inverses.cases.length,73);
+ assert.equal(inverses.status,'HOLD');
+ assert.equal(inverses.freshDeviceEvidence,false);
  assert.equal(history.rows.length,73);
  assert.equal(inverses.rollbackVerified,false);
  assert.equal(history.rollbackVerified,false);
@@ -35,13 +37,34 @@ export function matchReviews(inverses,history){
   )).map(report=>report.provisioned.join(','));
   assert.ok(profiles.length);
   const same=profiles.includes(r.modules);
+  const original=historicalWaf(r);
+  if(original){
+   assert.deepEqual(r.observation,original);
+   assert.equal(archived.source,original.source);
+   assert.equal(same,false);
+   assert.equal(r.risk,'ASM_ASSOCIATION');
+   assert.equal(r.generatedInverse,'b99cc509bc5a5feb210fb16c5cd1202d71a1fa67206882912693ecad4ba413f9');
+  }else{
+   assert.equal(r.observation,undefined);
+   assert.equal(r.generatedInverse,undefined);
+  }
+  if(archived.reason==='SERVICE_BEHAVIOR'){
+   assert.ok(same||original);
+   assert.deepEqual([r.outcome,r.historicalStrict,r.currentStrict,r.decision],
+    ['MODELED_INVERSE','REVIEW','PASS','BLOCK']);
+   assert.ok(['MONITOR_ZERO','POOL_PRIORITY_CAPACITY','RATE_MASK_SCOPE','ASM_ASSOCIATION','ASM_DISABLED'].includes(r.risk));
+  }else if(r.outcome==='STRUCTURAL_ONLY'){
+   assert.deepEqual([r.historicalStrict,r.currentStrict,r.decision,r.risk],['REVIEW','REVIEW','BLOCK',null]);
+  }else assert.equal(r.outcome,'MISSING_PRIOR');
   return {...r,source:archived.source,reason:archived.reason,control:archived.control,
    mergeProfiles:profiles,matchingProfile:same,matchingLiteral:same&&!r.template,
-   committedRollback:false,decision:'HOLD'};
+   modelDecision:r.decision??null,committedRollback:false,decision:'HOLD'};
  });
  assert.equal(remaining.size,0);
- const {engine,worker,structural,missingPrior,omissions,wrongTargets}=inverses;
- assert.equal(structural,cases.filter(r=>r.outcome==='STRUCTURAL_ONLY').length);
+ const {engine,worker,structural,modeled,structuralOnly,missingPrior,omissions,wrongTargets}=inverses;
+ assert.equal(modeled,cases.filter(r=>r.outcome==='MODELED_INVERSE').length);
+ assert.equal(structuralOnly,cases.filter(r=>r.outcome==='STRUCTURAL_ONLY').length);
+ assert.equal(structural,modeled+structuralOnly);
  assert.equal(missingPrior,cases.filter(r=>r.outcome==='MISSING_PRIOR').length);
  assert.equal(structural+missingPrior,73);
  assert.equal(omissions,cases.reduce((n,r)=>n+r.omissions,0));
@@ -55,7 +78,8 @@ export function matchReviews(inverses,history){
   matchingProfile:cases.filter(c=>c.matchingProfile).length,
   matchingLiteral:cases.filter(c=>c.matchingLiteral).length,
   templates:cases.filter(c=>c.template).length,
-  structural,missingPrior,omissions,wrongTargets,
+  structural,modeled,structuralOnly,missingPrior,omissions,wrongTargets,
+  originalWafMatches:cases.filter(c=>c.observation).length,
   reasons,committedRestorations:0,deploymentEnabled:false,cases};
 }
 
@@ -70,20 +94,22 @@ export function markdown(report){
  };
  const lines=[
   '# RC.91 recovery review results','',
-  '**All '+report.reviews+' original changes remain on hold for committed recovery.** The [paired VE run](test/rc91-ve-reviews.json) finished at '+report.recordedAt+' on TMOS '+report.version+' build '+report.build+'. MCPD accepted all '+report.batches+' validation-only merge checks, including controls. Neither VE committed a change.','',
-  'The '+report.distinctInputs+' distinct inputs include profile variants. '+report.matchingProfile+' cases matched the original module profile, including '+(report.matchingProfile-report.matchingLiteral)+' credential templates. A different profile cannot establish behavior on the original profile.','',
+  '**All '+report.reviews+' original changes remain on hold for committed recovery.** The [paired VE rerun](test/rc91-ve-reviews-repeat.json) finished at '+report.recordedAt+' on TMOS '+report.version+' build '+report.build+'. MCPD accepted all '+report.batches+' validation-only merge checks, including controls. Neither VE committed a change.','',
+  'The paired run covered '+report.distinctInputs+' distinct inputs. '+report.matchingProfile+' cases matched the original module profile, including '+(report.matchingProfile-report.matchingLiteral)+' credential templates. A different profile cannot establish behavior on the original profile.','',
   'Rust and WASM restored the modeled stanza list in '+report.structural+' cases. '+report.missingPrior+' lacked prior settings. Both engines blocked '+report.omissions+' omitted commands and '+report.wrongTargets+' wrong targets. Structural restoration does not prove effective settings, service continuity or an appliance rollback.','',
   '| Required check | Cases | Evidence still needed |','| --- | ---: | --- |',
   ...Object.entries(tasks).map(([key,[name,note]])=>'| '+name+' | '+report.reasons[key]+' | '+note+' |'),
   '',
-  'The RC.91 policies build verifies modeled rollback for 31 of these cases, including the two WAF attachments on ASM with LTM. Each still has an operational block. The other 35 structural restorations remain under review. The 16 historical WAF cases on ASM with GTM and LTM cannot inherit results from a different module inventory.',
+  'The strict model verified '+report.modeled+' inverses on their original modeled inventories. Each change still has an operational block. The other '+report.structuralOnly+' structural restorations remain under review.',
+  '',
+  'Cases 32–47 use the [original RC.30 receipt](test/rc30-asm-services.json) for all '+report.originalWafMatches+' ASM + GTM + LTM services. It records the exact proposals, successful merge validation and unchanged configuration. The later paired run used different module inventories. The local replay used nominal levels for the original three modules and checked both the generated and historical removal orders. The attached ASM policies are inactive. Neither validation nor modeled removal demonstrates WAF enforcement.',
   '','## Individual cases','',
-  'The merge column describes the match to the tested profile and input. The inverse column describes local replay. Every case also needs a controlled commit, independent readback, rollback and service check before release.','',
+  'The merge column shows the paired run unless it names RC.30. The inverse column describes local replay. Every case also needs a controlled commit, independent readback, rollback and service check before release.','',
   '| Case | Source | Original modules | Merge | Inverse | Required check |','| ---: | --- | --- | --- | --- |'
  ];
  for(const r of report.cases){
-  const match=(r.matchingProfile?'Same':'Other')+' profile'+(r.template?', template':'');
-  const inverse=r.outcome==='STRUCTURAL_ONLY'?'Structural only':'Missing prior';
+  const match=r.observation?'RC.30 same profile':(r.matchingProfile?'Same':'Other')+' profile'+(r.template?', template':'');
+  const inverse=r.outcome==='MODELED_INVERSE'?'Modeled, blocked':r.outcome==='STRUCTURAL_ONLY'?'Structural only':'Missing prior';
   lines.push('| '+[r.case,r.source,r.modules,match,inverse,tasks[r.reason][0]].join(' | ')+' |');
  }
  lines.push('','Run `node scripts/rc91-review-audit.mjs --json` for the baseline, proposal and inverse digests. Use `--markdown` to regenerate this document from the recorded observations and installed engines. Neither command contacts a device.','');

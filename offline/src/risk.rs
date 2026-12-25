@@ -205,6 +205,11 @@ pub(super) fn inspect(r: &mut Value, base: &Db, state: &Db) {
                 factor(&mut factors, code, 80, reason);
             }
         }
+        if base.len() == 3 || crate::asm_recovery::historical_merge(base, state, release) {
+            if let Some((code, reason)) = crate::asm_recovery::risk(state) {
+                factor(&mut factors, code, 80, reason);
+            }
+        }
         if crate::firewall::service_merge(base, state, release) {
             if let Some((code, reason)) = crate::firewall::service_risk(state, release) {
                 factor(&mut factors, code, 80, reason);
@@ -282,9 +287,6 @@ pub(super) fn inspect(r: &mut Value, base: &Db, state: &Db) {
                 "UDP_SERVERSSL_REVIEW" => "Verify the backend transport and TLS handshake. Check whether this service requires a TCP listener before sending traffic.",
                 _ => "Confirm the application protocol and listener transport. Test request parsing and backend communication before relying on HTTP processing over UDP.",
             };
-            factor(&mut factors, code, 80, reason);
-        }
-        if let Some((code, reason)) = crate::asm_recovery::risk(state) {
             factor(&mut factors, code, 80, reason);
         }
         if let Some(code) = crate::http_routing::route_hazard(state, release) {

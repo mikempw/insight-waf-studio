@@ -10,6 +10,7 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {runInNewContext} from 'node:vm';
 import {refresh,replayBase} from '../test/rc30-coverage.mjs';
+import {asmMatrix} from '../test/rc30-asm-services.mjs';
 import {teardown} from '../test/qualification-recovery.mjs';
 import {singletons} from '../test/rc46-platform.mjs';
 import {reviewReplay} from './rc88-review-replay.mjs';
@@ -18,8 +19,37 @@ import {decision} from './rc88-ve-parity.mjs';
 import {serviceRisk,serviceBlocked} from '../public/rc88-recovery-review.mjs';
 
 const hash=x=>createHash('sha256').update(x).digest('hex');
-const currentWorker='bafc4f902db1b36ecf8aae5002d5fcccef16fa622e8fa87309032ec259b89153';
-const engine='b4ee0615db147ff37cf81eb4c9e0013a2ecf9e4ea788eeb6bdf87d4ecdf35353';
+const original=readFileSync(new URL('../test/rc30-asm-services.json',import.meta.url),'utf8').replaceAll('\r\n','\n');
+const originalDigest='6915d3818178d9a80a29ee967a40af1dd0a99cdb17e5e46272af2adb09e01dbc';
+const originalInventory='asm,gtm,ltm';
+const historicalIndices=[31,32,33,34,36,37,38,39,41,42,43,44,46,47,48,49];
+const generatedDigest='b99cc509bc5a5feb210fb16c5cd1202d71a1fa67206882912693ecad4ba413f9';
+
+// These 16 services have a different inventory from both RC.91 profiles.
+// Bind the original verify-merge observation and modeled inventory separately.
+export function historicalWaf(row){
+ const index=historicalIndices[row.case-32];
+ if(index===undefined){
+  assert.notEqual(row.modules,originalInventory);
+  return null;
+ }
+ assert.equal(hash(original),originalDigest);
+ const {rows,...meta}=JSON.parse(original);
+ assert.deepEqual(meta,{result:'OBSERVED',proposalVerified:false,unchanged:true,version:'17.5.1.6',
+  build:'0.0.25',mode:'verify-merge',provisioned:['asm','gtm','ltm']});
+ assert.equal(rows.length,50);
+ const {module,text}=asmMatrix[index],sha256=hash(text);
+ assert.deepEqual(rows[index],{module,index,sha256,exit:0,status:'ACCEPTED',codes:[]});
+ const modules=meta.provisioned.join(','),base=replayBase([meta.version,meta.build,modules,sha256].join('/'));
+ assert.equal(hash(base),'9dbb089b44713b9c1d3b06d2127ee5d7a1ccb8b405d4448aaee69bd452ef3179');
+ assert.deepEqual([row.template,row.modules,row.baseline,row.proposal,row.inverse],
+  [false,modules,hash(base),sha256,hash(teardown(text))]);
+ return {source:'rc30-asm-services #'+index,receiptSha256:originalDigest,
+  version:meta.version,build:meta.build,modules,proposalSha256:sha256,
+  mode:meta.mode,unchanged:true,accepted:true,proposalVerified:false};
+}
+const currentWorker='a6ef25d76c47d481ca175f016d8ec79c427b0f83c18ae55d93434bcedeff69b5';
+const engine='4d5b23c05879607ca6ad07b8fcf11b150a175be8583c8c0eeb48dbd1164fbca2';
 
 // Preserve every byte of each top-level stanza, including multiline rules.
 // Reject unrecognized shapes, aliases, duplicates and unexpected operations.
@@ -60,25 +90,32 @@ function targets(root,worker){
  writeFileSync(bin,bytes,{flag:'wx',mode:0o500});
  const ctx={TextEncoder,TextDecoder,atob,postMessage:r=>ctx.result=r};
  runInNewContext(source,ctx);
- return async function compare(base,change,undo,version,risk=null){
-  for(const [name,text] of Object.entries({base,change,undo}))writeFileSync(join(root,name),text,{mode:0o600});
-  const p=spawnSync(bin,['merge','base','change','--rollback','undo','--strict','--target',version],
+ return async function compare(base,change,undo,version,risk=null,originalWaf=false){
+  const supplied=undo!==null;
+  for(const [name,text] of Object.entries(supplied?{base,change,undo}:{base,change}))writeFileSync(join(root,name),text,{mode:0o600});
+  const p=spawnSync(bin,['merge','base','change',...(supplied?['--rollback','undo']:[]),'--strict','--target',version],
    {cwd:root,encoding:'utf8',timeout:10000,maxBuffer:4194304});
   assert.ok(!p.error&&!p.signal&&(risk?[0,1]:[1,2]).includes(p.status));
   const cli=JSON.parse(p.stdout);
   ctx.result=null;
-  await ctx.onmessage({data:{strict:true,mode:9,base,change,network:'',target:version+'\n'+undo}});
+  await ctx.onmessage({data:{strict:true,mode:supplied?9:1,base,change,network:'',target:supplied?version+'\n'+undo:version}});
   const wasm=structuredClone(ctx.result);
   assert.deepEqual(decision(cli),decision(wasm));
   assert.deepEqual(cli.manual_rollback,wasm.manual_rollback);
   assert.equal(p.status,{PASS:0,FAIL:1,REVIEW:2}[cli.status]);
   for(const r of [cli,wasm]){
    assert.deepEqual([r.forward_status,r.rollback_gate.source,r.rollback_gate.verified,r.change_report.decision],
-    [risk?'PASS':'REVIEW','supplied',!!risk&&r.status==='PASS','BLOCK']);
+    [risk?'PASS':'REVIEW',supplied?'supplied':'generated',!!risk&&r.status==='PASS','BLOCK']);
    if(risk){
     assert.ok(serviceBlocked(r,risk));
     if(r.status==='PASS'){
-     if(risk==='ASM_ASSOCIATION'||risk==='ASM_DISABLED'){
+     if(originalWaf){
+      assert.equal(risk,'ASM_ASSOCIATION');
+      assert.equal(r.generated_rollback.command_count,6);
+      assert.equal(hash(r.generated_rollback.script),generatedDigest);
+      assert.deepEqual([r.generated_rollback.status,r.native_verified,r.target_version,r.strict],
+       ['PASS',false,version,true]);
+     }else if(risk==='ASM_ASSOCIATION'||risk==='ASM_DISABLED'){
       // The archived teardown keeps the pool until after the iRule and
       // policy. The current generator removes it once the listener is gone.
       // Pin the generated order separately and retain the supplied script
@@ -93,11 +130,12 @@ function targets(root,worker){
      assert.equal(r.generated_rollback.native_verified,false);
      assert.equal(r.generated_rollback.matches_baseline,true);
      assert.deepEqual(r.findings,[]);
-     assert.equal(r.manual_rollback.coverage.gap_count,0);
+     if(supplied)assert.equal(r.manual_rollback.coverage.gap_count,0);
+     else assert.equal(r.manual_rollback.status,'NOT_REQUESTED');
     }
    }
    const sums=r.change_report.sha256;
-   assert.deepEqual([sums.baseline,sums.proposal,sums.rollback],[hash(base),hash(change),hash(undo)]);
+   assert.deepEqual([sums.baseline,sums.proposal,sums.rollback],[hash(base),hash(change),hash(undo??r.generated_rollback.script)]);
   }
   return [cli,wasm];
  };
@@ -133,7 +171,25 @@ export async function inverseAudit(){
    }
    assert.equal(hash(undo),row.structuralInverseSha256);
    const risk=serviceRisk(row.findings,row.modules);
-   for(const r of await compare(base,change,undo,row.version,risk)){
+   const observation=historicalWaf({...result,inverse:hash(undo)});
+   if(observation){
+    assert.deepEqual([row.version,row.build,row.historical,row.references,risk],
+     [observation.version,observation.build,'ACCEPTED',[observation.source],'ASM_ASSOCIATION']);
+    // Generate without any supplied commands. Re-submit the independent
+    // generated order as well as the different historical teardown below.
+    const generated=await compare(base,change,null,row.version,risk,true);
+    for(const r of generated)assert.equal(r.status,'PASS');
+    const generatedUndo=generated[0].generated_rollback.script;
+    assert.notEqual(generatedUndo,undo+'\n');
+    for(const r of await compare(base,change,generatedUndo,row.version,risk,true)){
+     assert.equal(r.status,'PASS');
+     assert.equal(r.manual_rollback.matches_baseline,true);
+     assert.deepEqual(r.manual_rollback.residual_objects,[]);
+     // The generated script includes a final LF, unlike teardown().
+     assert.ok(restoredBytes(base,change,generatedUndo.slice(0,-1),r).equals(Buffer.from(base)));
+    }
+   }
+   for(const r of await compare(base,change,undo,row.version,risk,!!observation)){
     assert.equal(r.status,risk?'PASS':'REVIEW');
     assert.equal(r.manual_rollback.matches_baseline,true);
     assert.deepEqual(r.manual_rollback.residual_objects,[]);
@@ -144,14 +200,15 @@ export async function inverseAudit(){
     // A single missing delete would leave no command. Use a wrong target
     // instead, so both engines still exercise the supplied rollback path.
     const bad=commands.length===1?line+'_missing':commands.filter((_,j)=>j!==i).join('\n');
-    for(const r of await compare(base,change,bad,row.version,risk)){
+    for(const r of await compare(base,change,bad,row.version,risk,!!observation)){
      assert.equal(r.status,'FAIL');
      assert.equal(r.manual_rollback.matches_baseline,false);
      assert.ok(r.manual_rollback.residual_objects.includes(line.slice(7)));
      assert.ok(r.findings.some(f=>f.code==='ROLLBACK_INCOMPLETE'));
     }
    }
-   cases.push({...result,inverse:hash(undo),outcome:'STRUCTURAL_ONLY',
+   cases.push({...result,inverse:hash(undo),outcome:risk?'MODELED_INVERSE':'STRUCTURAL_ONLY',
+    ...(observation?{observation,generatedInverse:generatedDigest}:{}),
     historicalStrict:row.strict,currentStrict:risk?'PASS':'REVIEW',decision:'BLOCK',risk,
     omissions:commands.length===1?0:commands.length,wrongTarget:commands.length===1});
   }
@@ -159,7 +216,9 @@ export async function inverseAudit(){
    deploymentEnabled:false,rollbackVerified:false,freshDeviceEvidence:false,
    limitations:['Both builds share the Rust model. Byte equality covers the synthetic stanza reconstruction only.',
     'No effective defaults, secrets, service state or appliance restoration were verified.'],
-   structural:cases.filter(r=>r.outcome==='STRUCTURAL_ONLY').length,
+   structural:cases.filter(r=>r.outcome!=='MISSING_PRIOR').length,
+   structuralOnly:cases.filter(r=>r.outcome==='STRUCTURAL_ONLY').length,
+   modeled:cases.filter(r=>r.outcome==='MODELED_INVERSE').length,
    missingPrior:cases.filter(r=>r.outcome==='MISSING_PRIOR').length,
    omissions:cases.reduce((n,r)=>n+r.omissions,0),wrongTargets:cases.filter(r=>r.wrongTarget).length,cases};
  }finally{rmSync(root,{recursive:true,force:true})}
