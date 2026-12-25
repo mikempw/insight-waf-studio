@@ -54,6 +54,7 @@ fn simple(db: &Db, v: &Obj, q: &Request, name: &str) -> bool {
         _ => return false,
     };
     if q.port != 53
+        || q.method.is_some()
         || !q.uri.is_empty()
         || !q.hostname.is_empty()
         || !val(v, "destination")

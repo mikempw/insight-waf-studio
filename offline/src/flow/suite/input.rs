@@ -6,6 +6,7 @@ const COLUMNS: &[&str] = &[
     "protocol",
     "port",
     "hostname",
+    "method",
     "sni",
     "uri",
     "vlan",

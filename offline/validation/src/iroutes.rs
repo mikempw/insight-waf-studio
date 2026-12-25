@@ -11,7 +11,10 @@ fn words(line: &str) -> Vec<&str> {
     line.split_ascii_whitespace().collect()
 }
 
-fn backend<'a>(node_line: &'a str, pool_line: &'a str) -> Option<(&'a str, &'a str, &'a str)> {
+pub(super) fn backend<'a>(
+    node_line: &'a str,
+    pool_line: &'a str,
+) -> Option<(&'a str, &'a str, &'a str)> {
     let node_fields = words(node_line);
     let ["ltm", "node", node, "{", "address", ip, "}"] = node_fields.as_slice() else {
         return None;
@@ -32,7 +35,7 @@ fn quoted(s: &str) -> Option<&str> {
     s.strip_prefix('"')?.strip_suffix('"')
 }
 
-fn hostname(s: &str) -> bool {
+pub(super) fn hostname(s: &str) -> bool {
     s.ends_with(".invalid")
         && s.len() <= 253
         && s.split('.')

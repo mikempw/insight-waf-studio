@@ -9,6 +9,7 @@ mod firewall;
 mod firewall_ports;
 mod gateways;
 mod iroutes;
+mod methods;
 mod negative;
 mod paired;
 mod persistence;
@@ -72,6 +73,7 @@ pub fn predict(base: &str, change: &str) -> Option<Value> {
           .or_else(||gateways::classify(&tx,base,change,&codes))
           .or_else(||waf::classify(&tx,base,change,&codes))
           .or_else(||iroutes::classify(&tx,base,change,&codes))
+          .or_else(||methods::classify(&tx,base,change,&codes))
           .or_else(||routing::classify(&tx,base,change,&codes))
           .or_else(||administration::classify(&tx,base,change,&codes))
           .or_else(||negative::classify(&tx,change))
