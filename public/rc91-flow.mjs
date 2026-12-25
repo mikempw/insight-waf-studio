@@ -616,6 +616,39 @@ function sniSelection(sni,requestName){
  return detail;
 }
 
+// Show only the bounded comparison from the worker. Never evaluate rule text
+// or infer a pool from the listener default when the rule is unresolved.
+function iruleSelection(trace){
+ const data=trace.irule;
+ const {status,rule,event,matched,condition,candidate_pool:pool,client_ssl:ssl}=data;
+ const named=s=>typeof s==='string'&&s.length<=512&&/^\/[\w./:-]+$/.test(s);
+ const conditions={ALWAYS:'Unconditional',HOST_EQUALS:'Exact HTTP host',PATH_PREFIX:'HTTP path prefix'};
+ if(data.compiled!==false||data.executed!==false||data.native_verified!==false||data.traffic_verified!==false||
+    typeof data.reason!=='string'||typeof ssl!=='boolean'||!trace.virtual||pool!==trace.pool||
+    (rule!==null&&!named(rule)))throw Error();
+ const detail=el('div');
+ detail.className='flowIrule';
+ if(status==='UNRESOLVED'){
+  if(event!==null||condition!==null||matched!==null||pool!==null)throw Error();
+  detail.append(el('strong','iRule routing unresolved'));
+ }else{
+  if(!['SELECTED','FALLTHROUGH'].includes(status)||matched!==(status==='SELECTED')||
+     !['CLIENT_ACCEPTED','HTTP_REQUEST'].includes(event)||!named(rule)||!named(pool)||
+     typeof condition!=='string'||!Object.hasOwn(conditions,condition)||
+     (event==='CLIENT_ACCEPTED'&&condition!=='ALWAYS')||(condition==='ALWAYS'&&!matched)||
+     !['POOL','NO_CANDIDATES','EMPTY_POOL'].includes(trace.outcome)||
+     trace.irules?.length!==1||trace.irules[0]!==rule)throw Error();
+  detail.append(el('strong',condition==='ALWAYS'?'Unconditional iRule pool action':
+   matched?'iRule condition matched':'iRule condition missed · default pool'),
+   el('p',event+' · '+conditions[condition]),el('p','Candidate pool · '+pool));
+ }
+ if(rule)detail.append(el('p','iRule · '+rule));
+ detail.append(el('p',data.reason));
+ if(ssl)detail.append(el('p','Client SSL is configured. No handshake was tested.'));
+ detail.append(el('p','Static comparison only. Studio did not compile or execute Tcl, select a live member or send traffic.'));
+ return detail;
+}
+
 function path(id,title,trace,comparePersistence=false,expandSnat=false,expandHealth=false,requestName,request){
  const box=el('section');
  box.id=id;
@@ -639,17 +672,19 @@ function path(id,title,trace,comparePersistence=false,expandSnat=false,expandHea
  if(trace.http_stack)box.append(httpStack(trace.http_stack));
  if(trace.sni)box.append(sniSelection(trace.sni,requestName));
  if(trace.dns)box.append(dnsSelection(trace));
+ if(trace.irule)box.append(iruleSelection(trace));
  if(trace.publication&&request)box.append(publicationSelection(trace,request));
  if(trace.policy)policyRules(box,trace);
  if(trace.access)box.append(accessSelection(trace.access));
  if(trace.waf)box.append(wafSelection(trace.waf));
  if(comparePersistence&&virtual&&servicePaths.has(outcome))box.append(persistenceSelection(trace));
  if(hasSnat(trace))box.append(snatSelection(trace,expandSnat));
- if(pool)box.append(el('p',(outcome==='UNRESOLVED_POOL'?'Missing pool':'Pool')+' · '+pool));
+ if(pool&&!trace.irule)box.append(el('p',(outcome==='UNRESOLVED_POOL'?'Missing pool':'Pool')+' · '+pool));
  if(Number.isSafeInteger(trace.member_count))poolMembers(box,trace);
  if(trace.health)box.append(healthSelection(trace,expandHealth));
  if(trace.limits)box.append(connectionLimits(trace.limits,expandHealth));
  for(const warning of trace.warnings){
+  if(trace.irule?.reason===warning)continue;
   if(trace.health?.reason===warning||trace.limits?.reason===warning)continue;
   if(trace.dns?.reason===warning||trace.publication?.reason===warning||trace.sni?.reason===warning||trace.http_stack?.reason===warning)continue;
   if(trace.priority?.status==='UNKNOWN'&&trace.priority.reason===warning)continue;
@@ -702,7 +737,7 @@ export async function editHealthPanel(original,base,proposal,undo,inspectFlow){
 export async function mountFlow(panel,{draft,original,current,inspectFlow,recordedRejection=false,rejectionRisk=false}){
  // Use this review's explicit generator endpoint or a byte-identical example.
  // Never infer defaults from a customer's object naming scheme.
- let sample=null,snatExample=false,edge=null,health=null,dnswaf=null;
+ let sample=null,snatExample=false,edge=null,health=null,dnswaf=null,iroute=null;
  const webPublication=draft.proposal.includes('ltm virtual /Common/waf91_vip ')&&draft.proposal.includes('gtm wideip a ');
  const site=draft.proposal.includes('/Common/site91_vip ');
  const edgeService=draft.proposal.includes('/Common/edge91_vip ')||draft.proposal.includes('/Common/orders91_vip ');
@@ -711,6 +746,10 @@ export async function mountFlow(panel,{draft,original,current,inspectFlow,record
    if(draft.snatSample){
     sample=draft.snatSample;
     snatExample=true;
+   }else if(draft.proposal.includes('ltm virtual /Common/ir91_vip ')){
+    const {irouteForInputs}=await import('./rc91-iroutes-builder.mjs');
+    iroute=irouteForInputs(draft.baseline,draft.proposal,draft.profile);
+    sample=iroute?.request;
    }else if(webPublication){
     const {dnswafForInputs}=await import('./rc91-dnswaf-builder.mjs');
     dnswaf=dnswafForInputs(draft.baseline,draft.proposal,draft.profile);
@@ -812,15 +851,17 @@ export async function mountFlow(panel,{draft,original,current,inspectFlow,record
   status.textContent='Request changed. Trace again to see the new path.';
  }
  for(const field of [source,sourcePort,destination,port,protocol,vlan,sni,hostname,uri])field.oninput=clear;
- if(dnswaf){
+ if(dnswaf||iroute){
+  const name=iroute?'Iroute':'Dnswaf',examples=(iroute??dnswaf).samples;
   const presets=el('div'),target=el('select'),load=el('button','Trace sample');
-  presets.id='vDnswafProbes';load.type='button';load.id='vDnswafProbe';
-  for(const row of dnswaf.samples)target.add(new Option(row.label,row.id));
-  field(presets,'DnswafTarget','Sample request','shop',target);
-  presets.append(el('p','Trace sample replaces the request fields. Web samples target the local listener directly. DNS samples check only the resolver connection to each listener.'),load);
+  presets.id='v'+name+'Probes';load.type='button';load.id='v'+name+'Probe';
+  for(const row of examples)target.add(new Option(row.label,row.id));
+  field(presets,name+'Target','Sample request',examples[0].id,target);
+  presets.append(el('p',iroute?'Trace sample replaces the request fields. Studio compares literal configuration only. No Tcl is compiled or executed.':
+   'Trace sample replaces the request fields. Web samples target the local listener directly. DNS samples check only the resolver connection to each listener.'),load);
   load.onclick=()=>{
    if(button.disabled||!current())return;
-   const q=dnswaf.samples.find(row=>row.id===target.value)?.request;
+   const q=examples.find(row=>row.id===target.value)?.request;
    if(!q)return;
    sourcePort.value=vlan.value=sni.value='';
    source.value=q.source;destination.value=q.destination;port.value=q.port;

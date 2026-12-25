@@ -7,6 +7,8 @@ import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
 import {dnswafExamples} from '../public/rc91-dnswaf-examples.mjs';
 import {dnswafcustomExamples} from '../public/rc91-dnswafcustom-examples.mjs';
+import {iroutesExamples} from '../public/rc91-iroutes-examples.mjs';
+import {iroutecustomExamples} from './rc91-iroutecustom-examples.mjs';
 import {sitesExamples} from '../public/rc91-sites-examples.mjs';
 import {privateExamples} from '../public/rc91-private-examples.mjs';
 import {bindingsExamples} from '../public/rc91-bindings-examples.mjs';
@@ -58,13 +60,19 @@ function ordered(undo,tx){
   const left=positions(consumer),right=positions(dependency);
   assert.ok(left.length&&right.length&&Math.max(...left)<Math.min(...right),consumer+' before '+dependency);
  };
- before('gtm wideip a','gtm pool a');
- before('gtm pool a','gtm server');
- before('gtm server','gtm datacenter');
- before('gtm server','gtm monitor tcp');
+ if(!positions('ltm rule').length||lines.some(s=>s.startsWith('delete gtm '))){
+  before('gtm wideip a','gtm pool a');
+  before('gtm pool a','gtm server');
+  before('gtm server','gtm datacenter');
+  before('gtm server','gtm monitor tcp');
+ }
  if(positions('ltm pool').length){
   before('ltm virtual','ltm pool');
   before('ltm pool','ltm node');
+ }
+ if(positions('ltm rule').length){
+  before('ltm virtual','ltm rule');
+  before('ltm rule','ltm pool');
  }
  if(positions('ltm profile dns').length)before('ltm virtual','ltm profile dns');
  if(positions('security firewall policy').length)before('ltm virtual','security firewall policy');
@@ -113,6 +121,46 @@ async function catalog(part,rows,expected,expectedOmissions){
   assert.equal(omissions,expectedOmissions,modules);
  }
 }
+
+test('every accepted iRule declaration needs its complete inverse',
+ ()=>catalog('iroutes',iroutesExamples(),40,240));
+
+test('changed iRule configurations still require complete recovery',
+ ()=>catalog('iroutecustom',iroutecustomExamples(),13,78));
+
+test('each iRule service dependency must outlive its consumer',async()=>{
+ let checks=0;
+ for(const [part,examples] of [['iroutes',iroutesExamples()],['iroutecustom',iroutecustomExamples()]]){
+  const evidence=await readObservation(part);
+  for(const [i,{id,text,key}] of examples.entries()){
+   for(const [p,profile] of profiles.entries()){
+    if(evidence.reports[p][i][1]!=='ACCEPTED')continue;
+    const data=await fixture(text,profile);
+    const lines=ordered(await structuralCandidate(data),data.tx);
+    const [vip,rule,main,shop,node1,node2]=lines;
+    assert.equal(lines.length,6);
+    // The default pool can mask another consumer. When checking the rule,
+    // remove the listener first so the rule is the only remaining consumer.
+    const edges=[[main,node1],[shop,node2],[rule,key==='same-pool'?main:shop]];
+    if(!key.startsWith('detached'))edges.push([vip,rule]);
+    if(key!=='no-default')edges.push([vip,main]);
+    for(const [consumer,dependency] of edges){
+     const index=lines.indexOf(consumer);
+     const bad=lines.filter(s=>s!==dependency).toSpliced(index,0,dependency);
+     const tx=await replay(data,bad);
+     assert.equal(tx.status,'FAIL',id+' '+dependency+' before '+consumer);
+     assert.equal(tx.manual_rollback.matches_baseline,false);
+     assert.equal(tx.manual_rollback.steps[index].status,'FAILED');
+     checks++;
+    }
+    if(key==='standard')for(const changed of [text+' ',text.replace('when ','when  ')]){
+     assert.equal(await structuralCandidate(await fixture(changed,profile)),null);
+    }
+   }
+  }
+ }
+ assert.equal(checks,498);
+});
 
 test('only exact accepted sites can rehearse and each omitted removal leaves the rollback blocked',
  ()=>catalog('sites',examples,48,467));

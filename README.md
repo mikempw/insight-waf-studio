@@ -1,8 +1,8 @@
 # Insight BIG-IP Studio RC.91
 
-[Download RC.91](https://github.com/mikempw/insight-waf-studio/releases/tag/v1.0.0-rc.91) for the offline editor or the local Docker evaluation. See [DNS, HTTPS and WAF together](RC91-DNS-WAF.md), [profile order and TLS settings](RC91-PROFILE-ORDER.md), [staged transport transactions](RC91-TRANSPORT-TRANSACTIONS.md), [FastL4, UDP and TLS](RC91-TRANSPORT-PROFILES.md), [HTTP/2 and connection reuse](RC91-HTTP2.md), [TLS profile selection](RC91-SNI.md), [pool limits and service recovery](RC91-LIMITS.md), [monitor settings](RC91-PROBES.md) and [pool monitor rollback](RC91-HEALTH.md) for the latest paired VE results and limits.
+[Download RC.91](https://github.com/mikempw/insight-waf-studio/releases/tag/v1.0.0-rc.91) for the offline editor or the local Docker evaluation. See [iRule pool selection](RC91-IRULES.md), [DNS, HTTPS and WAF together](RC91-DNS-WAF.md), [profile order and TLS settings](RC91-PROFILE-ORDER.md), [staged transport transactions](RC91-TRANSPORT-TRANSACTIONS.md), [FastL4, UDP and TLS](RC91-TRANSPORT-PROFILES.md), [HTTP/2 and connection reuse](RC91-HTTP2.md), [TLS profile selection](RC91-SNI.md), [pool limits and service recovery](RC91-LIMITS.md), [monitor settings](RC91-PROBES.md) and [pool monitor rollback](RC91-HEALTH.md) for the latest paired VE results and limits.
 
-Use the `-dns-waf` downloads and `SHA256SUMS-dns-waf.txt` for both RC.91 apps, the Rust merge predictor and the strict verifier. The [73 recovery cases](RC91-RECOVERY-REVIEWS.md) list the remaining evidence needed for each original proposal.
+Use the `-irules` downloads and `SHA256SUMS-irules.txt` for both RC.91 apps, the Rust merge predictor and the strict verifier. The [73 recovery cases](RC91-RECOVERY-REVIEWS.md) list the remaining evidence needed for each original proposal.
 
 [RC.91 release notes and handoff](HANDOFF-RC91.md) cover the connected and standalone builds. The [RC.91 MCPD rerun](test/rc91-ve-reviews.json) matched the 95 RC.88 validation-only merges. Live deployment remains disabled.
 

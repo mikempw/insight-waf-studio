@@ -71,7 +71,9 @@ const pins={
  health:'287d85562399e5ca931070fc12e2256c784c555b2b441654e78b1ae4aa100ffc',
  accessfix:'c530a85d5e7cefcd06b3104da3ba71c6355bc9d2f1b9d6683a3b5393f237c7a6',
  dnswaf:'d5a75c96afc60ad4d585443bb7439b7d73b3decb39ed1cd84d47944bc5732686',
- dnswafcustom:'61e10a67878f0d2e92cc9bc45bcdac40952af51775d88c3543c0f86b08cc43c9'
+ dnswafcustom:'61e10a67878f0d2e92cc9bc45bcdac40952af51775d88c3543c0f86b08cc43c9',
+ iroutes:'5aef9906a2de8ddfc1ffc0558399906f9a5a5e94ceaf6c7c1e898f2f6cf66bd8',
+ iroutecustom:'97c2c07410c5e5329d8982062426c606f535ff926fead1d2d2d9e429826c734c'
 };
 export async function extendedIndex(native=false){
  const worker=read('public/offline-worker.js');
