@@ -77,6 +77,35 @@ export async function auditHttpOptions(native=false){
      for(const field of ['native_verified','traffic_verified','headers_verified'])assert.equal(trace[field],false,id);
      stats.configured++;
     }
+    const linked=part==='httpproxy'&&status==='ACCEPTED';
+    const removable=part==='httpproxy'&&[0,3,6,9].includes(i);
+    if(part==='httpproxy'){
+     // The VEs validated these declarations only. Neither a referenced but
+     // absent resolver nor an unused declaration satisfies the proxy.
+     assert.deepEqual(results[i],id.endsWith('-linked')?[0,'ACCEPTED']:[1,'MCPD_REJECTED','010717e8'],id);
+     assert.equal(modules,receipt.profiles[side].modules);
+     assert.ok(receipt.validationOnly&&receipt.unchanged&&!receipt.rollbackVerified);
+     assert.ok(ref.blocked&&!ref.comparison.eligible&&!ref.comparison.deploymentEnabled,id);
+     assert.equal(tx.change_report.decision,'BLOCK',id);
+     if(linked){
+      assert.equal(removable,['http','https'].includes(group),id);
+      assert.equal(tx.status,removable?'PASS':'REVIEW',id);
+      assert.equal(ref.comparison.reason,removable?'RISK_BLOCK':'STRICT_REVIEW',id);
+      assert.equal(trace?.status,'UNRESOLVED',id);
+      for(const field of ['native_verified','traffic_verified','headers_verified'])assert.equal(trace[field],false,id);
+      if(removable){
+       assert.equal(tx.changes.length,6,id);
+       assert.ok(tx.changes.every(change=>change.action==='create'),id);
+       assert.ok(tx.change_report.factors.some(f=>f.code==='HTTP_OPTIONS_PROXY'&&f.points===80),id);
+       assert.ok(tx.generated_rollback.matches_baseline&&!tx.generated_rollback.native_verified,id);
+      }else{
+       const issues=new Set(tx.findings.map(f=>f.code));
+       if(group!=='access')assert.ok(issues.has('WAF_ATTACHMENT_SCOPE'),id);
+       if(group!=='waf')assert.ok(issues.has('ACCESS_PROFILE_REVIEW'),id);
+       assert.ok(issues.has('ROLLBACK_REQUIRED'),id);
+      }
+     }else assert.equal(tx.status,'FAIL',id);
+    }
     if(status!=='ACCEPTED'){
      assert.ok(ref.blocked&&tx.status!=='PASS'&&!tx.rollback_gate.verified,id);
      // Exact alternative may add a resolver while keeping the proxy type.
@@ -119,7 +148,26 @@ export async function auditHttpOptions(native=false){
     }
     const lines=undo.replace(/\n$/,'').split('\n');
     assert.deepEqual(lines.toSorted(),text.trimEnd().split('\n').map(line=>'delete '+line.split(' {')[0]).sort(),id);
-    const restored=await inspect(base,text,undo);
+    if(linked){
+     const listener=lines.indexOf('delete ltm virtual /Common/stick91_service');
+     const profile=lines.indexOf('delete ltm profile http /Common/stick91_front');
+     const resolver=lines.indexOf('delete net dns-resolver /Common/stick91_resolver');
+     assert.ok(listener>=0&&listener<profile&&profile<resolver,id);
+    }
+    const restored=await inspect(base,text,undo,removable?flow:undefined);
+    if(linked){
+     assert.equal(restored.change_report.decision,'BLOCK',id);
+     assert.deepEqual(restored.manual_rollback.residual_objects,[],id);
+     if(removable){
+      assert.ok(restored.change_report.factors.some(f=>f.code==='HTTP_OPTIONS_PROXY'&&f.points===80),id);
+      assert.equal(restored.flow.review,true,id);
+      assert.equal(restored.flow.rollback.matches_modeled_path,true,id);
+      assert.equal(restored.flow.before.outcome,'NO_MATCH',id);
+      assert.equal(restored.flow.rollback.trace.outcome,'NO_MATCH',id);
+      assert.deepEqual(restored.flow.after.http_options,trace,id);
+      assert.equal(trace.proxy_type,null,id);
+     }
+    }
     assert.equal(restored.manual_rollback.matches_baseline,true,id);
     assert.equal(restored.rollback_gate.verified,modeled,id);
     assert.equal(restored.status,modeled?'PASS':'REVIEW',id);
@@ -128,12 +176,21 @@ export async function auditHttpOptions(native=false){
      const rest=lines.filter((_,k)=>k!==j);
      const partial=await inspect(base,text,rest.join('\n'));
      assert.ok(!partial.rollback_gate.verified&&!partial.manual_rollback.matches_baseline,id);
+     if(linked&&line.startsWith('delete net dns-resolver ')){
+      assert.equal(partial.status,'FAIL',id);
+      assert.deepEqual(partial.manual_rollback.residual_objects,[line.slice(7)],id);
+     }
      stats.omissions++;
      // A listener must be removed before any of its direct dependencies.
      if(!line.startsWith('delete net dns-resolver ')&&!text.split('ltm virtual ').at(-1).includes(line.split(' ').at(-1)+' '))continue;
      if(line.startsWith('delete ltm virtual '))continue;
      const early=await inspect(base,text,[line,...rest].join('\n'));
      assert.ok(!early.rollback_gate.verified&&!early.manual_rollback.matches_baseline,id);
+     if(linked&&line.startsWith('delete net dns-resolver ')){
+      assert.equal(early.status,'FAIL',id);
+      assert.equal(early.manual_rollback.steps[0].status,'FAILED',id);
+      assert.equal(early.manual_rollback.steps[0].object,line.slice(7),id);
+     }
      stats.premature++;
     }
    }

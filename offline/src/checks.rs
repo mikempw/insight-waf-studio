@@ -630,6 +630,8 @@ fn check_inner(
             if o.platform_change.is_some() || crate::extended::structured(&o.kind) || o.kind == "ltm rule" || crate::dns::supported(&o.kind, release)
                 || crate::dns::site_rank(o, state, release).is_some()
                 || crate::firewall::supported(o, state, release)
+                || (merge && o.kind == "net dns-resolver"
+                    && crate::http_options::explicit_resolver(state, release) == Some(k.as_str()))
                 || crate::extra_recovery::supported(o, state, release)
                 || crate::isolated_recovery::supported(o, state, release)
                 || merge && crate::apm_recovery::deny_rank(o,state,release).is_some()

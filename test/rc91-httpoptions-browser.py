@@ -203,9 +203,31 @@ def exercise(browser, origin, width):
     trace('Accept X-Forwarded-For · enabled')
     load('combined-cookie-configured')
     trace('Redirect rewriting · matching')
-    load('combined-cookie-explicit-linked')
-    expect(at('#vHttpOptionsMap')).to_contain_text('empty DNS resolver')
-    trace('HTTP settings unresolved')
+    for name in ('http-proxy-type-explicit-linked', 'http-explicit-linked',
+                 'https-proxy-type-explicit-linked', 'https-explicit-linked',
+                 'waf-plain-explicit-linked', 'access-plain-explicit-linked',
+                 'combined-cookie-explicit-linked'):
+        load(name)
+        modeled = name.startswith(('http-', 'https-'))
+        expect(at('#vHttpOptionsMap')).to_contain_text('empty DNS resolver')
+        expect(at('#vHttpOptionsMap')).to_contain_text('Keep shared resolvers in place')
+        expect(at('#vState')).to_have_text('Change blocked')
+        expect(at('#vRisk')).to_have_text('BLOCK')
+        expect(at('#vTx')).to_have_text('PASS' if modeled else 'REVIEW')
+        expect(at('#vBack')).to_have_text('Verified' if modeled else 'Blocked')
+        expect(at('#vSaveUndo')).to_be_disabled()
+        expect(at('#vDownloadConf')).to_be_disabled()
+        if modeled:
+            expect(items).to_contain_text('HTTP_OPTIONS_PROXY')
+            steps = at('#vScript').text_content().splitlines()
+            assert len(steps) == 6
+            assert steps.index('delete ltm virtual /Common/stick91_service') < \
+                steps.index('delete ltm profile http /Common/stick91_front') < \
+                steps.index('delete net dns-resolver /Common/stick91_resolver')
+        else:
+            expect(at('#vScript')).to_be_empty()
+        trace('HTTP settings unresolved')
+        expect(card).not_to_contain_text('Proxy type ·')
     for name, alternative in [('http-missing','insert-xforwarded-for-enabled'),
                               ('https-redirect-rewrite-invalid','redirect-rewrite-none'),
                               ('http-response-chunking-selective','response-chunking-rechunk'),
@@ -227,6 +249,15 @@ def exercise(browser, origin, width):
         before = snapshot()
         items.get_by_role('button', name='Check alternative offline').click()
         expect(items).to_contain_text('The original proposal is unchanged.')
+        if alternative.endswith('-linked'):
+            detail = items.locator('details').filter(has=page.get_by_role('button', name='Check alternative offline'))
+            if name.startswith(('http-', 'https-')):
+                expect(detail).to_contain_text('The inverse restored the modeled baseline.')
+                expect(detail).to_contain_text('Deployment remains blocked.')
+            else:
+                expect(detail).to_contain_text('Rollback still needs verification.')
+            expect(at('#vSaveUndo')).to_be_disabled()
+            expect(at('#vDownloadConf')).to_be_disabled()
         assert before == snapshot()
         expect(at('#vSend')).to_be_disabled()
 

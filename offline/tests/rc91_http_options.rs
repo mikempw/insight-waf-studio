@@ -522,3 +522,203 @@ fn removable_http_declarations_keep_operational_holds() {
         assert_eq!(explicit["forward_status"], "FAIL");
     }
 }
+
+const RESOLVER: &str = "net dns-resolver /Common/public_dns { }\n";
+const BINDING: &str = "proxy-type explicit explicit-proxy { dns-resolver /Common/public_dns }";
+fn explicit_service(tls: bool, full: bool) -> String {
+    let options = if full {
+        SETTINGS.replace("proxy-type reverse", BINDING)
+    } else {
+        BINDING.to_owned()
+    };
+    let mut change = format!("{RESOLVER}{}", service(false, &options))
+        .replace(
+            "monitor /Common/http",
+            "monitor /Common/http load-balancing-mode round-robin",
+        )
+        .replace("242:8081", "242:80");
+    if tls {
+        change = change.replace("242:80 ", "242:443 ").replace(
+            "edge_http { } }",
+            "edge_http { } /Common/clientssl { context clientside } }",
+        );
+    }
+    change
+}
+fn inventory(module: &str) -> String {
+    format!("sys global-settings {{ hostname renamed.example.invalid }}\nsys provision {module} {{ level nominal }}\n{BASE}")
+}
+
+#[test]
+fn explicit_proxy_inverse_keeps_resolution_and_traffic_unproven() {
+    for base in [inventory("asm"), inventory("apm")] {
+        for (tls, full) in [(false, false), (false, true), (true, false), (true, true)] {
+            let change = explicit_service(tls, full);
+            let request=json!({"source":"203.0.113.11","destination":"198.51.100.242","port":if tls {443} else {80},"protocol":"tcp","uri":"/"}).to_string();
+            let generated = verify_with_flow(
+                "merge",
+                &base,
+                &change,
+                "",
+                RELEASE,
+                0,
+                None,
+                true,
+                Some(&request),
+            );
+            let undo = generated["generated_rollback"]["script"].as_str().unwrap();
+            let steps: Vec<_> = undo.lines().collect();
+            assert_eq!(steps.len(), 6);
+            assert_eq!(steps[0], "delete ltm virtual /Common/shop");
+            assert!(steps[1..5].contains(&"delete ltm profile http /Common/edge_http"));
+            assert_eq!(steps[5], "delete net dns-resolver /Common/public_dns");
+            let graph = &generated["dependency_map"];
+            let id = |kind: &str| {
+                graph["objects"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .position(|k| k == kind)
+                    .unwrap()
+            };
+            let resolver = id("net dns-resolver /Common/public_dns");
+            let profile = id("ltm profile http /Common/edge_http");
+            let vip = id("ltm virtual /Common/shop");
+            for (owner, dependency) in [(vip, profile), (profile, resolver)] {
+                assert!(graph["after"]["dependencies"][owner]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .any(|k| k == dependency));
+            }
+            let supplied = verify_with_flow(
+                "merge",
+                &base,
+                &change,
+                "",
+                RELEASE,
+                0,
+                Some(undo),
+                true,
+                Some(&request),
+            );
+            assert_eq!(supplied["manual_rollback"]["matches_baseline"], true);
+            for result in [&generated, &supplied] {
+                assert_eq!(result["status"], "PASS", "{result}");
+                assert_eq!(result["rollback_gate"]["verified"], true);
+                assert_eq!(result["native_verified"], false);
+                assert_eq!(result["change_report"]["decision"], "BLOCK");
+                let risk = &result["change_report"]["factors"][0];
+                assert_eq!(risk["code"], "HTTP_OPTIONS_PROXY");
+                assert_eq!(risk["points"], 80);
+                assert!(risk["reason"]
+                    .as_str()
+                    .unwrap()
+                    .contains("resolver is empty"));
+                let options = settings(&result["flow"]["after"]);
+                assert_eq!(options["status"], "UNRESOLVED");
+                assert_eq!(options["traffic_verified"], false);
+                assert_eq!(options["headers_verified"], false);
+                assert!(options["proxy_type"].is_null());
+            }
+        }
+    }
+}
+
+#[test]
+fn proxy_undo_requires_all_new_objects_and_dependency_order() {
+    let base = inventory("asm");
+    let change = explicit_service(true, true);
+    let check = |base: &str, script: Option<&str>| {
+        verify_with_flow("merge", base, &change, "", RELEASE, 0, script, true, None)
+    };
+    let generated = check(&base, None);
+    let undo = generated["generated_rollback"]["script"].as_str().unwrap();
+    let steps: Vec<_> = undo.lines().collect();
+    let blocked = |script: &str| {
+        let r = check(&base, Some(script));
+        assert_eq!(r["status"], "FAIL", "{script}");
+        assert_ne!(r["rollback_gate"]["verified"], true);
+    };
+    for declaration in change.lines() {
+        let populated = format!("{base}{declaration}\n");
+        for supplied in [None, Some(undo)] {
+            let r = check(&populated, supplied);
+            assert_ne!(r["status"], "PASS", "{declaration}");
+            assert_ne!(r["rollback_gate"]["verified"], true);
+        }
+    }
+    for i in 0..steps.len() {
+        let mut edited = steps.clone();
+        let removed = edited.remove(i);
+        blocked(&edited.join("\n"));
+        blocked(&undo.replace(removed, &removed.replace("/Common/", "")));
+        if i > 0 {
+            edited.insert(0, removed);
+            let early = edited.join("\n");
+            blocked(&early);
+            blocked(&format!(
+                "create cli transaction\n{early}\nsubmit cli transaction"
+            ));
+        }
+    }
+    blocked(&undo.replace("public_dns", "stale"));
+    blocked(&format!(
+        "modify ltm virtual /Common/shop pool none\n{undo}"
+    ));
+    blocked(&format!("{undo}{undo}"));
+}
+
+#[test]
+fn proxy_resolution_scope_does_not_transfer_to_other_services_or_versions() {
+    let base = inventory("apm");
+    let text = explicit_service(false, true);
+    let check = |base: &str, change: &str, target: &str| {
+        let tx = verify_with_flow("merge", base, change, "", target, 0, None, true, None);
+        assert_ne!(tx["status"], "PASS", "{change}");
+        assert_ne!(tx["rollback_gate"]["verified"], true);
+    };
+    for change in [
+        text.replace(RESOLVER, ""),
+        text.replace(BINDING, "proxy-type explicit"),
+        text.replace("public_dns { }", "public_dns { cache-size 1234 }"),
+        text.replace(
+            "public_dns }",
+            "public_dns dns-resolver /Common/duplicate }",
+        ),
+        text.replace("public_dns }", "public_dns { } }"),
+        text.replace("public_dns }", "absent }"),
+        text.replace("public_dns", "edge_http"),
+        text.replace("edge_http", "HTTP"),
+        text.replace("accept-xff disabled", "accept-xff enabled"),
+        text.replace(
+            "accept-xff disabled",
+            "accept-xff disabled accept-xff disabled",
+        ),
+        text.replace("response-chunking rechunk", "response-chunking unchunk"),
+        text.replace("proxy-type explicit", "proxy-type transparent"),
+        text.replace("242:80 ", "242:443 "),
+        text.replace("/Common/tcp { } ", ""),
+        text.replace("type automap", "type none"),
+        text.replace("8080", "8000"),
+        text.replace("round-robin", "least-connections-member"),
+        text.replace("edge_http { }", "edge_http { } /Common/websecurity { }"),
+        format!("{}{RESOLVER}", text.replace(RESOLVER, "")),
+        format!("{text}{RESOLVER}"),
+        format!("{text}asm policy /Common/extra {{ }}\n"),
+    ] {
+        assert_ne!(change, text);
+        check(&base, &change, RELEASE);
+    }
+    for input in [
+        BASE.to_owned(),
+        inventory("afm"),
+        base.replace(".invalid", ".org"),
+        base.replace("apm { level nominal", "apm { level none"),
+    ] {
+        check(&input, &text, RELEASE);
+    }
+    for target in ["17.5.1.5", "17.5.1.7", "17.5.1.06"] {
+        check(&base, &text, target);
+    }
+}

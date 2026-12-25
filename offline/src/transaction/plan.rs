@@ -518,6 +518,8 @@ fn render(base: &Db, state: &Db, keys: &[String], release: Option<[u32;4]>) -> R
                     || !obj.fields.contains_key("allow-service") && crate::gateway_recovery::implicit(state))
                 && obj.fields.keys().all(|k|matches!(*k,"address"|"vlan"|"allow-service"))=>1,
             "net vlan"=>0,"ltm node"=>1,"ltm pool"=>2,"ltm virtual"=>3,
+            "net dns-resolver" if old.is_none() && base.len() == 3
+                && crate::http_options::explicit_resolver(state, release) == Some(key.as_str()) => 0,
             "ltm profile http" if old.is_none() && aliases.contains(key.as_str())=>1,
             "ltm profile http" if old.is_none() && crate::asm_recovery::declaration(obj,release)
                 && obj.name != "/Common/http"
@@ -654,6 +656,7 @@ pub(super) fn generate(
         return json!({"status":"UNAVAILABLE","reason":LIMIT_MSG});
     };
     script.rule_undo = crate::irule_selection::removals(base, state, release);
+    script.proxy_scope(base, state, release);
     script.deny_undo = crate::apm_recovery::deny_removals(base, state, release);
     script.access_undo = script.deny_undo.clone();
     if release == Some([17, 5, 1, 6]) {

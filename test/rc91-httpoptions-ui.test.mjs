@@ -145,6 +145,8 @@ test(suite+' compares refusals while keeping the same service and persistence mo
    if(id.includes('-explicit')){
     assert.equal(fixed.id,id.replace(/-(?:absent|unused)$/,'')+'-linked');
     assert.match(fix.advice,/empty resolver/);
+    assert.match(fix.advice,/access controls/);
+    assert.equal(fix.strict,['http','https'].includes(group)?'PASS':'REVIEW',id);
     assert.ok(fixed.text.includes('proxy-type explicit explicit-proxy { dns-resolver /Common/stick91_resolver }'));
    }
    if(id.endsWith('-transparent'))assert.match(fix.advice,/transparent to reverse/);
