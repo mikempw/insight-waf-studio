@@ -929,6 +929,13 @@ impl<'a> Batch<'a> {
                 if self.cost > 800_000 {
                     return Err("Transaction history exceeds the local safety limit.");
                 }
+                if script.isolated_access && kind == "gtm pool a"
+                    && old.is_some_and(|pool| state.values().any(|o| crate::dns::recovery::references(o, pool))) {
+                    let message = "Remove the Wide IP before its DNS fallback pool.";
+                    self.issues.push(json!({"level":"FAIL","code":"DNS_POOL_DELETE_ORDER",
+                        "source":self.source,"object":key,"line":line,"message":message}));
+                    return Err(message);
+                }
                 let firewall_reference = crate::firewall::still_referenced(&kind, name, state);
                 if firewall_reference {
                     let message = "Remove the virtual attachment, policy and rule list before their AFM dependencies.";

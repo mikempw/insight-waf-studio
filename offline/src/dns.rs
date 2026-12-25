@@ -11,12 +11,12 @@ pub(crate) mod recovery;
 mod sites;
 #[path = "dns_service.rs"]
 mod service;
-pub(crate) use service::{site_hazard, site_rank, waf_site};
+pub(crate) use service::{firewall_site, site_hazard, site_rank, waf_site};
 
 // Only a fresh merge against the separate nominal GTM inventory can
 // qualify a supplemental rehearsal. No existing declaration was replaced.
 pub(crate) fn supplemental_merge(base: &Db, state: &Db, release: Option<[u32;4]>) -> bool {
-    matches!(base.len(),4|5)
+    (matches!(base.len(),4|5) || base.len()==6 && base.contains_key("sys provision afm"))
         && site_hazard(state,release).is_some()
         && base.keys().all(|k| state.get(k).is_some_and(|o| o.source=="baseline"))
 }
@@ -128,6 +128,7 @@ pub(super) fn check(
                     if let Some(profile) = state.get(&format!("ltm profile dns {}", token.word)) {
                         if recovery_rank(profile, release).is_none()
                             || !recovery::custom_listener(obj, profile)
+                                && !(supplemental && firewall_site(state, release).is_some())
                         {
                             result.issue(key,obj.source,obj.line,"DNS_SCOPE","Use a TCP or UDP listener on port 53 with the matching transport profile and a simple DNS profile.",false)
                         }

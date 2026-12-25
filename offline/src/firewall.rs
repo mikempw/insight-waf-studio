@@ -2,6 +2,8 @@
 //! Keep the opaque-object and attachment reviews. Missing export entries
 //! alone are not evidence of a deletion or a failed native validation.
 mod bounded;
+mod publication;
+pub(crate) use publication::publication_policy;
 mod commands;
 mod literal;
 pub(crate) use literal::{detached, removable};

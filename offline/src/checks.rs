@@ -523,6 +523,9 @@ pub(crate) fn combined_access(base: &Db, state: &Db, release: Option<[u32; 4]>) 
 }
 
 pub(crate) fn access_service(base: &Db, state: &Db, release: Option<[u32; 4]>) -> Option<crate::apm_listener::Service> {
+    if base.contains_key("sys provision afm") || base.contains_key("sys provision gtm") {
+        return crate::apm_listener::supplemental(base, state, release);
+    }
     (release == Some([17, 5, 1, 6])
         && base.len() == 4
         && ["sys global-settings", "sys provision apm", "sys provision asm", "sys provision ltm"]
@@ -552,7 +555,24 @@ pub(crate) fn check_merge(
     } else {
         MergeScope::default()
     };
-    check_inner(state, changed, removed, all, release, None, scope)
+    let mut result = check_inner(state, changed, removed, all, release, None, scope);
+    // Detached declarations do not establish the service-to-policy binding.
+    if release == Some([17,5,1,6]) && removed.is_empty()
+        && base.contains_key("sys provision apm")
+        && (base.contains_key("sys provision afm") || base.contains_key("sys provision gtm"))
+        && ["apm profile access", "ltm pool", "ltm profile server-ssl"].iter()
+            .all(|kind| state.values().any(|o| o.source == "candidate" && o.kind == *kind))
+        && state.values().any(|o| o.source == "candidate"
+            && matches!(o.kind.as_str(),"gtm wideip a" | "security firewall policy"))
+        && !state.values().any(|o| o.kind == "ltm virtual" && o.source == "candidate"
+            && o.fields.get("profiles").and_then(Field::list).is_some_and(|profiles|
+                profiles.iter().any(|p| state.get(&format!("apm profile access {}", p.word))
+                    .is_some_and(|a| a.source == "candidate"))))
+    {
+        result.issue("", "candidate", 0, "ACCESS_LISTENER_MISSING",
+            "No new virtual server uses the proposed access profile. Verify the listener and its access policy attachment.", false);
+    }
+    result
 }
 
 fn check_inner(
