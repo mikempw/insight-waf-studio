@@ -178,6 +178,18 @@ pub(super) fn inspect(r: &mut Value, base: &Db, state: &Db) {
         if let Some((code, reason)) = crate::listeners::hazard(state, release) {
             factor(&mut factors, code, 80, reason);
         }
+        if let Some((code, reason)) = crate::http_options::risk(state, release) {
+            factor(&mut factors, code, 80, reason);
+        }
+        if crate::health_alias::scoped(state, release) {
+            factor(&mut factors, "REFERENCE_PATH", 80, "Use explicit /Common paths and distinct monitor names. Verify health and priority failover before deployment. The modeled inverse cannot establish independent checks.");
+        }
+        if let Some((code, reason)) = crate::irule_selection::hazard(state, release) {
+            factor(&mut factors, code, 80, reason);
+        }
+        if crate::apm_recovery::deny_graph(state, release) {
+            factor(&mut factors, "APM_PAIR", 80, "The only configured access ending is Deny. Confirm the intended policy before use. Authentication, session behavior and service availability are unverified.");
+        }
         if let Some(code) = crate::transport_recovery::risk(state, release) {
             let reason = match code {
                 "FASTL4_CONFLICT" => "Confirm whether the listener needs FastL4 or application processing. Verify the effective transport and profile chain under traffic.",

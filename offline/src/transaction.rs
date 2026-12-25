@@ -15,6 +15,7 @@ struct Script {
     names: Names,
     site_undo: crate::dns::SiteUndo,
     access_undo: Set<String>,
+    deny_undo: Set<String>,
     rule_undo: Set<String>,
     port_undo: Set<String>,
     resolver_undo: Set<String>,
@@ -98,7 +99,7 @@ impl Script {
                 names.insert(w.to_owned(), format!("/Common/{w}"));
             }
         }
-        Ok(Self { text, parts, names, site_undo: Default::default(), access_undo: Set::new(), rule_undo: Set::new(), port_undo: Set::new(), resolver_undo: Set::new() })
+        Ok(Self { text, parts, names, site_undo: Default::default(), access_undo: Set::new(), deny_undo: Set::new(), rule_undo: Set::new(), port_undo: Set::new(), resolver_undo: Set::new() })
     }
 }
 fn path<'a>(s: &'a str, names: &'a Names) -> Result<&'a str, &'static str> {
@@ -928,6 +929,7 @@ impl<'a> Batch<'a> {
                     || crate::apm_recovery::deletable(
                         o, release, state, self.journal.iter().filter_map(|u| u.old.as_ref()),
                     )
+                    || raw_name == name && script.deny_undo.contains(&key)
                     || raw_name == name && script.site_undo.modeled(&key, state, release)
                     || crate::dns::deletable(
                     o, release, state, self.journal.iter().filter_map(|u| u.old.as_ref()),
@@ -1741,6 +1743,7 @@ pub(super) fn review(
                     undo.site_undo = crate::dns::SiteUndo::inspect(base, state);
                     undo.rule_undo = crate::irule_selection::removals(base, state, release);
                     undo.access_undo = crate::apm_recovery::graph_removals(base, state, release);
+                    undo.deny_undo = crate::apm_recovery::deny_removals(base, state, release);
                     // Empty, newly created DNS resolvers have no modeled DNS
                     // behavior. Compare structural removal only, never PASS.
                     undo.resolver_undo = crate::http_options::resolver_removals(base, state);

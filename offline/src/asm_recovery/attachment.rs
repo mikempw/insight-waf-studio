@@ -55,7 +55,7 @@ fn backend(state: &Db, v: &Obj, bridge: bool) -> Option<()> {
         .then_some(())
 }
 
-fn sni_names<'a>(
+pub(crate) fn sni_names<'a>(
     state: &Db<'a>,
     items: &[Tok],
     side: &str,

@@ -147,7 +147,9 @@ impl Scan<'_, '_> {
                     .and_then(|v| v.parse::<u32>().ok())
                     .is_some_and(|n| ordinals.insert(n))
                     && !(self.out.modeled_merge
-                        && crate::http_routing::route_hazard(self.state, self.release) == Some("POLICY_ORDINAL"))
+                        && (crate::http_routing::route_hazard(self.state, self.release) == Some("POLICY_ORDINAL")
+                            || crate::asm_recovery::guard_risk(self.state, self.release)
+                                .is_some_and(|r| r.0 == "POLICY_ORDINAL")))
                 {
                     self.policy_line(
                         i,
@@ -298,6 +300,8 @@ impl Scan<'_, '_> {
         }
         if crate::asm_recovery::routed_binding(o, self.state, self.release)
             && !self.new_attachments.contains(&o.name)
+            && !(self.out.modeled_merge && crate::asm_recovery::guard_risk(self.state, self.release)
+                .is_some_and(|r| r.0 == "WAF_COVERAGE"))
         {
             self.note(i, "rules", "WAF_COVERAGE", "No new virtual server uses this WAF rule. Verify the policy attachment before relying on protection.", false);
         }

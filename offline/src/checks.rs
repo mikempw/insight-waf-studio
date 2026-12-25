@@ -632,6 +632,7 @@ fn check_inner(
                 || crate::firewall::supported(o, state, release)
                 || crate::extra_recovery::supported(o, state, release)
                 || crate::isolated_recovery::supported(o, state, release)
+                || merge && crate::apm_recovery::deny_rank(o,state,release).is_some()
                 || crate::apm_recovery::supported(o, state, release) {
                 continue;
             }
@@ -916,7 +917,10 @@ fn check_inner(
                     };
                     let mut seen = Set::new();
                     for (t, sub) in pairs(f.list().unwrap()) {
-                        if !seen.insert(t.word) {
+                        if !seen.insert(t.word)
+                            && !(merge && key == "rules" && crate::irule_selection::hazard(state, release)
+                                .is_some_and(|(code, _)| code == "DUPLICATE_REF"))
+                        {
                             issue!(f, "DUPLICATE_REF", "Repeated attachment.", false)
                         }
                         refs.push((dep, t.word, t.line));
@@ -1246,6 +1250,14 @@ fn check_inner(
                 _ => {}
             }
             for (kind, name, line) in refs {
+                let qualified;
+                let name = if merge && pool && key == "monitor" && kind == "ltm monitor"
+                    && !name.contains('/') && crate::health_alias::scoped(state, release) {
+                    qualified = format!("/Common/{name}");
+                    qualified.as_str()
+                } else {
+                    name
+                };
                 let mut refkey = format!("{kind} {name}");
                 if let Some(x) = lookup.get(&refkey) {
                     refkey = x.to_string()
@@ -1280,7 +1292,8 @@ fn check_inner(
                     let access = format!("apm profile access {name}");
                     let ambiguous = stock(kind, name) || state.contains_key(&refkey);
                     if state.contains_key(&access) && (active || changed.contains(&access))
-                        && (ambiguous || !crate::apm_listener::supported(o, name, state, release)) {
+                        && (ambiguous || !crate::apm_listener::supported(o, name, state, release)
+                            && !(merge && crate::apm_recovery::deny_graph(state, release))) {
                         r.issue(k,f.source,line,"ACCESS_PROFILE_REVIEW","Access profile found. Verify its policy, logging, name conflicts and provisioning on the target.",false);
                     }
                     if !ambiguous && (state.contains_key(&access) || removed.contains(&access)) {

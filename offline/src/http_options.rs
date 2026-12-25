@@ -245,11 +245,105 @@ pub(crate) fn configured_profile<'a>(db: &'a Db, v: &Obj) -> Option<&'a str> {
     Some(&p.name)
 }
 
+// These declarations can be removed in full. Never turn an implied parent,
+// transport, or proxy mode into an inferred flow setting.
+type Hold = (&'static str, &'static str);
+pub(crate) fn risk(db: &Db, release: Option<[u32; 4]>) -> Option<Hold> {
+    if db.len() != 8 || !crate::dns::modeled_lab(db) {
+        return None;
+    }
+    let mut names = Set::new();
+    for obj in db.values().filter(|o| o.source == "candidate") {
+        if !crate::asm_recovery::declaration(obj, release)
+            || !names.insert(obj.name.to_ascii_lowercase())
+        {
+            return None;
+        }
+    }
+    let profile = db.values().find(|p| p.kind == KIND)?;
+    let v = db.values().find(|o| o.kind == "ltm virtual")?;
+    crate::snat_recovery::endpoints(v, db)?;
+    let pool = db.get(&format!("ltm pool {}", value(v, "pool")?))?;
+    if !identity(db, profile)
+        || checks::stock("ltm profile", &profile.name.to_ascii_lowercase())
+        || v.fields.len() != 5
+        || value(v, "ip-protocol")? != "tcp"
+        || !matches!(v.fields.get("source-address-translation")?.list()?, [k,m] if k.word=="type" && m.word=="automap")
+        || !pool
+            .fields
+            .get("members")?
+            .list()?
+            .iter()
+            .step_by(2)
+            .all(|m| m.word.ends_with(":8080"))
+    {
+        return None;
+    }
+    let mut stack = profiles(v);
+    match value(v, "destination")?.rsplit_once(':')?.1 {
+        "80" => (),
+        "443" => {
+            let [rest @ .., client, context] = stack else {
+                return None;
+            };
+            if client.word != TLS
+                || !matches!(context.group.as_deref(), Some([k,side]) if k.word=="context" && side.word=="clientside")
+            {
+                return None;
+            }
+            stack = rest;
+        }
+        _ => return None,
+    }
+    let tcp = match stack {
+        [base, opts, name, empty]
+            if base.word == TCP
+                && opts.group.as_deref() == Some(&[])
+                && name.word == profile.name
+                && empty.group.as_deref() == Some(&[]) =>
+        {
+            true
+        }
+        [name, empty] if name.word == profile.name && empty.group.as_deref() == Some(&[]) => false,
+        _ => return None,
+    };
+    if tcp && profile.fields.len() == 1 && value(profile, "insert-xforwarded-for")? == "enabled" {
+        return Some(("HTTP_OPTIONS_PARENT", "Confirm the inherited HTTP settings and trusted proxy boundary before relying on forwarded client addresses."));
+    }
+    if value(profile, "defaults-from")? != HTTP {
+        return None;
+    }
+    let full = profile.fields.len() == FIELDS.len()
+        && [
+            ("insert-xforwarded-for", "enabled"),
+            ("accept-xff", "disabled"),
+            ("oneconnect-transformations", "enabled"),
+            ("redirect-rewrite", "matching"),
+            ("request-chunking", "rechunk"),
+            ("response-chunking", "rechunk"),
+        ]
+        .iter()
+        .all(|(key, expected)| value(profile, key) == Some(*expected));
+    match value(profile, "proxy-type")? {
+        "transparent" if tcp && (profile.fields.len() == 2 || full) =>
+            Some(("HTTP_OPTIONS_PROXY", "Confirm transparent proxy routing, header handling and the return path under traffic.")),
+        "reverse" if !tcp && full =>
+            Some(("HTTP_OPTIONS_TRANSPORT", "Confirm the effective TCP profile and verify client and backend connections under traffic.")),
+        _ => None,
+    }
+}
+
 pub(crate) fn removable<'a>(db: &'a Db, v: &Obj, release: Option<[u32; 4]>) -> Option<&'a str> {
     if let Some(crate::asm_recovery::attachment::Attachment::Http(key)) =
         crate::asm_recovery::attachment::qualified(v, db, release)
     {
         return Some(key);
+    }
+    if v.kind == "ltm virtual" && risk(db, release).is_some() {
+        return db
+            .iter()
+            .find(|(_, p)| p.kind == KIND)
+            .map(|(k, _)| k.as_str());
     }
     let (key, p, _) = resolve(db, v, false)?;
     crate::asm_recovery::declaration(p, release).then_some(key)

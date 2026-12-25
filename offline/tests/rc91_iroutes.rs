@@ -339,13 +339,28 @@ fn remove_listener_then_rule_then_pool_even_when_predicate_misses() {
 fn static_removal_does_not_clear_detachment_transport_or_missing_default() {
     let base = format!("sys global-settings {{ hostname lab.example.invalid }}\nsys provision asm {{ level nominal }}\n{BASE}");
     let plain = text("HTTP_REQUEST", PATH).replace(" /Common/clientssl { context clientside }", "");
-    let tcp = text("CLIENT_ACCEPTED", ALWAYS)
-        .replace(" /Common/http { } /Common/clientssl { context clientside }", "");
+    let tcp = text("CLIENT_ACCEPTED", ALWAYS).replace(
+        " /Common/http { } /Common/clientssl { context clientside }",
+        "",
+    );
     for (change, risk) in [
-        (plain.replace(" rules { /Common/pick }", ""), "IRULE_DETACHED"),
-        (plain.replace(" pool /Common/standard profiles", " profiles"), "IRULE_FALLBACK"),
-        (tcp.replace("ip-protocol tcp", "ip-protocol udp").replace("/Common/tcp", "/Common/udp"), "IRULE_TRANSPORT"),
-        (tcp.replace("/Common/tcp", "/Common/fastL4"), "IRULE_TRANSPORT"),
+        (
+            plain.replace(" rules { /Common/pick }", ""),
+            "IRULE_DETACHED",
+        ),
+        (
+            plain.replace(" pool /Common/standard profiles", " profiles"),
+            "IRULE_FALLBACK",
+        ),
+        (
+            tcp.replace("ip-protocol tcp", "ip-protocol udp")
+                .replace("/Common/tcp", "/Common/udp"),
+            "IRULE_TRANSPORT",
+        ),
+        (
+            tcp.replace("/Common/tcp", "/Common/fastL4"),
+            "IRULE_TRANSPORT",
+        ),
     ] {
         for script in [None, Some(UNDO)] {
             let tx = verify_config("merge", &base, &change, "", "17.5.1.6", 0, script, true);
@@ -360,10 +375,152 @@ fn static_removal_does_not_clear_detachment_transport_or_missing_default() {
             change.replace("pool /Common/special }", "pool $chosen }"),
             change.replace("pool /Common/special }", "pool /Common/special ; return }"),
         ] {
-            assert_ne!(change,unsafe_change);
-            let tx = verify_config("merge",&base,&unsafe_change,"","17.5.1.6",0,None,true);
-            assert_ne!(tx["status"],"PASS");
-            assert_ne!(tx["rollback_gate"]["verified"],true);
+            assert_ne!(change, unsafe_change);
+            let tx = verify_config(
+                "merge",
+                &base,
+                &unsafe_change,
+                "",
+                "17.5.1.6",
+                0,
+                None,
+                true,
+            );
+            assert_ne!(tx["status"], "PASS");
+            assert_ne!(tx["rollback_gate"]["verified"], true);
+        }
+    }
+}
+
+fn held_listener(event: &str, command: &str, duplicate: bool) -> String {
+    let plain = text(event, command)
+        .replace(" /Common/clientssl { context clientside }", "")
+        .replace(":8443 ", ":80 ")
+        .replace(":8181 ", ":8080 ")
+        .replace(":9181 ", ":8080 ");
+    if duplicate {
+        plain.replace(
+            "rules { /Common/pick }",
+            "rules { /Common/pick /Common/pick }",
+        )
+    } else {
+        plain.replace("/Common/tcp", "/Common/fastL4")
+    }
+}
+
+#[test]
+fn duplicate_attachment_and_fastl4_http_removal_preserve_traffic_block() {
+    for (event, command) in [
+        ("CLIENT_ACCEPTED", ALWAYS),
+        ("HTTP_REQUEST", ALWAYS),
+        ("HTTP_REQUEST", PATH),
+        ("HTTP_REQUEST", HOST),
+    ] {
+        for (duplicate, code) in [(true, "DUPLICATE_REF"), (false, "FASTL4_CONFLICT")] {
+            let change = held_listener(event, command, duplicate);
+            for module in ["asm", "apm"] {
+                let base = format!("sys global-settings {{ hostname example.invalid }}\nsys provision {module} {{ level nominal }}\n{BASE}");
+                let check = |undo: Option<&str>| {
+                    verify_config("merge", &base, &change, "", "17.5.1.6", 0, undo, true)
+                };
+                let generated = check(None);
+                assert_eq!(
+                    generated["generated_rollback"]["script"],
+                    format!("{UNDO}\n"),
+                    "{}",
+                    generated["findings"]
+                );
+                let supplied = check(Some(UNDO));
+                assert_eq!(supplied["manual_rollback"]["matches_baseline"], true);
+                for tx in [&generated, &supplied] {
+                    assert_eq!(tx["status"], "PASS");
+                    assert_eq!(tx["rollback_gate"]["verified"], true);
+                    assert_eq!(tx["native_verified"], false);
+                    assert_eq!(tx["change_report"]["decision"], "BLOCK");
+                    assert_eq!(tx["change_report"]["factors"][0]["code"], code);
+                    assert_eq!(tx["change_report"]["factors"][0]["points"], 80);
+                }
+                for index in 0..6 {
+                    let mut lines: Vec<_> = UNDO.lines().collect();
+                    lines.remove(index);
+                    let missing = check(Some(&lines.join("\n")));
+                    assert_eq!(missing["status"], "FAIL");
+                    assert_eq!(missing["rollback_gate"]["verified"], false);
+                }
+                for (owner, dependency) in [(0, 1), (0, 3), (1, 2), (2, 4), (3, 5)] {
+                    let mut lines: Vec<_> = UNDO.lines().collect();
+                    lines.swap(owner, dependency);
+                    let early = check(Some(&lines.join("\n")));
+                    assert_eq!(early["manual_rollback"]["steps"][owner]["status"], "FAILED");
+                    assert_eq!(early["rollback_gate"]["verified"], false);
+                }
+                let request = json!({"protocol":"tcp", "source":"203.0.113.75", "destination":"192.0.2.45", "port":80, "hostname":HOSTNAME, "uri":URI});
+                let traced = verify_with_flow(
+                    "merge",
+                    &base,
+                    &change,
+                    "",
+                    "17.5.1.6",
+                    0,
+                    None,
+                    true,
+                    Some(&request.to_string()),
+                );
+                assert_eq!(traced["flow"]["review"], true);
+                assert_eq!(traced["change_report"]["decision"], "BLOCK");
+                let trace = &traced["flow"]["after"]["irule"];
+                assert_eq!(trace["status"], "UNRESOLVED");
+                assert!(trace["candidate_pool"].is_null());
+                for flag in [
+                    "compiled",
+                    "executed",
+                    "native_verified",
+                    "traffic_verified",
+                ] {
+                    assert_eq!(trace[flag], false);
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn exceptional_listener_scope_is_not_transferable_to_other_rules_or_profiles() {
+    let base = format!("sys global-settings {{ hostname example.invalid }}\nsys provision asm {{ level nominal }}\n{BASE}");
+    let held = |inventory: &str, change: &str, version: &str| {
+        let tx = verify_config("merge", inventory, change, "", version, 0, None, true);
+        assert_ne!(tx["status"], "PASS", "{change}");
+        assert_ne!(tx["rollback_gate"]["verified"], true);
+    };
+    for duplicate in [false, true] {
+        let change = held_listener("HTTP_REQUEST", PATH, duplicate);
+        held(&base, &change, "17.5.1.5");
+        let (head, tail) = change.split_once("ltm rule ").unwrap();
+        held(
+            &format!("{base}{head}"),
+            &format!("ltm rule {tail}"),
+            "17.5.1.6",
+        );
+        for other in [
+            change.replace("pool /Common/special }", "pool $target }"),
+            change.replace("pool /Common/special }", "pool /Common/special; return }"),
+            change.replace("pool /Common/special }", "pool /Common/standard }"),
+            change.replace("pool /Common/standard profiles", "profiles"),
+            change.replace("HTTP_REQUEST", "HTTP_RESPONSE"),
+            change.replace("starts_with", "contains"),
+            change.replace(":8080 ", ":9090 "),
+            change.replace(":80 ", ":443 "),
+            change.replace("ip-protocol tcp", "ip-protocol udp"),
+            change.replace("/Common/http { }", "/Common/http { context clientside }"),
+            change.replace(
+                "/Common/http { }",
+                "/Common/http { } /Common/clientssl { context clientside }",
+            ),
+            change.replace("rules { ", "rules { /Common/other "),
+            change.replace("rules { ", "rules { /Common/pick "),
+        ] {
+            assert_ne!(other, change);
+            held(&base, &other, "17.5.1.6");
         }
     }
 }

@@ -529,7 +529,8 @@ impl Scan<'_, '_> {
                 continue;
             };
             let asm = list(o, "controls").iter().any(|t| t.word == "asm");
-            if crate::transaction::forwarding_policy(o, self.state, self.release)
+            let held_guard = self.out.modeled_merge && crate::asm_recovery::guard_risk(self.state, self.release).is_some();
+            if !held_guard && crate::transaction::forwarding_policy(o, self.state, self.release)
                 && (!self.has_http_profile(i.o)
                     || val(i.o, "ip-protocol") != Some("tcp")
                     || pairs(list(i.o, "policies")).count() != 1
@@ -551,6 +552,7 @@ impl Scan<'_, '_> {
                 // Coverage audits inspect the resulting state on both sides.
                 && ((!self.audit && self.base.len() != 3)
                     || crate::asm_recovery::attachment::qualified(i.o, self.state, self.release).is_none())
+                && !held_guard
                 && (val(i.o, "ip-protocol") != Some("tcp")
                     || crate::bindings::stock_profiles(i.o) != Some((true, true))
                     || !matches!(list(i.o, "policies"), [_, opts] if opts.group.as_deref() == Some(&[]))
@@ -674,8 +676,8 @@ impl Scan<'_, '_> {
                                         &candidate, self.state, self.release,
                                     ))
                         });
-                    if (review || self.audit) && self.out.modeled_merge
-                        && crate::http_routing::route_hazard(self.state, self.release) == Some("POLICY_DRAFT")
+                    if self.out.modeled_merge && (crate::asm_recovery::guard_risk(self.state, self.release).is_some()
+                        || (review || self.audit) && crate::http_routing::route_hazard(self.state, self.release) == Some("POLICY_DRAFT"))
                     {
                         continue;
                     }

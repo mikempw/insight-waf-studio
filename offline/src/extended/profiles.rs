@@ -118,11 +118,12 @@ impl Scan<'_, '_> {
                 self.enums(i, &["response-chunking"], crate::http_options::CHUNK_RESPONSE);
                 self.enums(i, &["request-chunking"], crate::http_options::CHUNK_REQUEST);
                 if crate::http_options::explicit(i.o) {
+                    let held = self.out.modeled_merge && crate::http_options::risk(self.state, self.release).is_some();
                     if !crate::http_options::identity(self.state, i.o) {
                         self.note(i, "defaults-from", "HTTP_OPTIONS_IDENTITY",
                             "The HTTP profile or its parent shares a path with another profile. Confirm their identities before reuse or removal.", false);
                     }
-                    if !i.o.fields.contains_key("defaults-from") {
+                    if !held && !i.o.fields.contains_key("defaults-from") {
                         self.note(i, "defaults-from", "HTTP_OPTIONS_PARENT",
                             "Supply the parent profile before relying on inherited HTTP settings.", false);
                     }
@@ -145,7 +146,9 @@ impl Scan<'_, '_> {
                         } else {
                             "Verify the target proxy mode and its dependencies before relying on this HTTP service."
                         };
-                        self.note(i, "proxy-type", "HTTP_OPTIONS_PROXY", message, missing);
+                        if missing || !held {
+                            self.note(i, "proxy-type", "HTTP_OPTIONS_PROXY", message, missing);
+                        }
                     }
                 }
             } else {
@@ -352,7 +355,8 @@ impl Scan<'_, '_> {
                             "Choose one HTTP profile for each side. Do not attach both the base profile and its custom child to the same context.",
                             measured_options && attached("/Common/http") && http_sides == [2, 2]);
                     }
-                    if !attached("/Common/tcp") && tcp_sides == [0, 0] {
+                    if !attached("/Common/tcp") && tcp_sides == [0, 0]
+                        && !(self.out.modeled_merge && crate::http_options::risk(self.state, self.release).is_some()) {
                         self.emit(i, "profiles", "HTTP_OPTIONS_TRANSPORT",
                             "Check the effective transport. The HTTP options trace requires an explicit TCP profile.", false);
                     }
@@ -438,6 +442,8 @@ impl Scan<'_, '_> {
                 }
                 let fast_conflict = || matches!(proto, Some("tcp" | "udp")) && stack.as_ref().is_some_and(|s| s.rejects_fast(proto == Some("udp")));
                 if attached("/Common/fastL4") && (!removable || fast_conflict())
+                    && (fast_conflict() || !self.out.modeled_merge
+                        || !crate::irule_selection::hazard(self.state, self.release).is_some_and(|(code, _)| code == "FASTL4_CONFLICT"))
                     && (http || attached("/Common/udp") || tcp_sides.iter().any(|n| *n > 0)) {
                     let rejected = fast_conflict();
                     self.emit(i, "profiles", "FASTL4_CONFLICT",

@@ -51,6 +51,28 @@ pub(crate) enum Route {
     Detached,
     MissingDefault,
     Transport,
+    RepeatedRule,
+    FastWithHttp,
+}
+
+// Only the two observed attachment shapes can use whole-listener removal
+// instead of relying on the runtime profile stack or stored rule multiplicity.
+pub(crate) fn hazard(state: &Db, release: Release) -> Option<(&'static str, &'static str)> {
+    if state.len() != 9 {
+        return None;
+    }
+    let rule = state.values().find(|o| o.kind == "ltm rule")?;
+    match service(rule, state, release)? {
+        Route::RepeatedRule => Some((
+            "DUPLICATE_REF",
+            "Keep one rule attachment and test event handling. Removing the listener does not establish how many times the rule would run.",
+        )),
+        Route::FastWithHttp => Some((
+            "FASTL4_CONFLICT",
+            "Check FastL4 with HTTP and this rule under traffic. Prefer an explicit TCP full proxy for HTTP processing. The inverse cannot establish event delivery or pool selection.",
+        )),
+        _ => None,
+    }
 }
 
 fn listener(o: &Obj, state: &Db, rule: &Obj) -> Option<Route> {
@@ -63,16 +85,21 @@ fn listener(o: &Obj, state: &Db, rule: &Obj) -> Option<Route> {
     {
         return None;
     }
-    let attached = if let Some(rules) = o.fields.get("rules") {
-        let [attachment] = rules.list()? else {
-            return None;
-        };
-        if attachment.word != rule.name {
-            return None;
+    let (attached, repeated) = if let Some(rules) = o.fields.get("rules") {
+        match rules.list()? {
+            [one] if one.word == rule.name => (true, false),
+            [one, two]
+                if one.word == rule.name
+                    && two.word == rule.name
+                    && one.group.is_none()
+                    && two.group.is_none() =>
+            {
+                (true, true)
+            }
+            _ => return None,
         }
-        true
     } else {
-        false
+        (false, false)
     };
     let selected = flow::literal_irule_pool(rule)?;
     if !state.contains_key(&format!("ltm pool {selected}")) {
@@ -93,6 +120,40 @@ fn listener(o: &Obj, state: &Db, rule: &Obj) -> Option<Route> {
     }
     let stanza = rule.rule_stanza?;
     let profiles = o.fields.get("profiles")?.list()?;
+    let stock_http = |name| {
+        matches!(profiles, [p, transport, h, http] if p.word == name
+        && h.word == "/Common/http" && transport.group.as_deref() == Some(&[])
+        && http.group.as_deref() == Some(&[]))
+    };
+    let fast_http = stock_http("/Common/fastL4");
+    if repeated || fast_http {
+        // Require a literal rule, two different pool targets and precisely
+        // the clear HTTP topology from the paired merge checks. Do not
+        // combine the repeated-attachment and FastL4 variants.
+        if !attached
+            || transport != "tcp"
+            || repeated && !stock_http("/Common/tcp")
+            || fallback? == selected
+            || !o.fields.get("destination")?.val()?.ends_with(":80")
+            || rule.line >= o.line
+        {
+            return None;
+        }
+        for pool in state.values().filter(|p| p.kind == "ltm pool") {
+            let [member, _] = pool.fields.get("members")?.list()? else {
+                return None;
+            };
+            let node = state.get(&format!("ltm node {}", endpoint(member.word)?))?;
+            if !member.word.ends_with(":8080") || node.line >= pool.line || pool.line >= rule.line {
+                return None;
+            }
+        }
+        return Some(if repeated {
+            Route::RepeatedRule
+        } else {
+            Route::FastWithHttp
+        });
+    }
     let bare = |name| matches!(profiles, [p, body] if p.word == name && body.group.as_deref() == Some(&[]));
     // CLIENT_ACCEPTED only. Neither this nor the inverse models UDP flows
     // or FastL4 event execution.
@@ -101,7 +162,7 @@ fn listener(o: &Obj, state: &Db, rule: &Obj) -> Option<Route> {
         return (attached
             && stanza.contains("when CLIENT_ACCEPTED ")
             && fallback.is_some_and(|pool| pool != selected))
-            .then_some(Route::Transport);
+        .then_some(Route::Transport);
     }
     if transport != "tcp" || !matches!(profiles.len(), 2 | 4 | 6) {
         return None;
@@ -122,12 +183,11 @@ fn listener(o: &Obj, state: &Db, rule: &Obj) -> Option<Route> {
     if !seen.contains("/Common/tcp") {
         return None;
     }
-    let plain_http = matches!(profiles,[tcp,t,http,h] if tcp.word == "/Common/tcp"
-        && http.word == "/Common/http" && t.group.as_deref() == Some(&[]) && h.group.as_deref() == Some(&[]));
+    let plain_http = stock_http("/Common/tcp");
     if !attached {
         return ((bare("/Common/tcp") || plain_http)
             && fallback.is_some_and(|pool| pool != selected))
-            .then_some(Route::Detached);
+        .then_some(Route::Detached);
     }
     if stanza.contains("when HTTP_REQUEST ") && !seen.contains("/Common/http") {
         return None;

@@ -20,6 +20,7 @@ mod firewall;
 mod flow;
 mod gateway_recovery;
 mod ha;
+mod health_alias;
 mod http_routing;
 mod http_options;
 mod impact;

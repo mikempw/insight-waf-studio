@@ -228,3 +228,24 @@ fn undo_for_a_standalone_http_host_rule_does_not_cover_dns_publication() {
         Some("MODELED_PASS" | "ACCEPTANCE_POSSIBLE")
     ));
 }
+
+#[test]
+fn separate_web_policy_undo_cannot_authorize_a_dns_publication() {
+    let (web, _) = SERVICE.split_once("gtm datacenter ").unwrap();
+    let local = bigip_offline::verify_config("merge", BASE, web, "", "17.5.1.6", 0, None, true);
+    assert_eq!(local["rollback_gate"]["verified"], true);
+    assert_eq!(local["change_report"]["decision"], "BLOCK");
+    assert_eq!(
+        local["change_report"]["factors"][0]["code"],
+        "WAF_ATTACHMENT_SCOPE"
+    );
+    let full = check(BASE, SERVICE, "ACCEPTANCE_POSSIBLE");
+    for code in ["WAF_ATTACHMENT_SCOPE", "FORWARD_POLICY_SCOPE", "DNS_SCOPE"] {
+        assert!(full["findings"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|f| f == code));
+    }
+    assert_eq!(full["strict"], "REVIEW");
+}

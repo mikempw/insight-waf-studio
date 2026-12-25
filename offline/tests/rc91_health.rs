@@ -270,3 +270,104 @@ fn supplied_restore_cannot_certify_an_unresolved_monitor() {
     assert_eq!(r["change_report"]["decision"], "BLOCK");
     assert!(has(&r, "UNRESOLVED") && has(&r, "ROLLBACK_REQUIRED"));
 }
+
+const ALIAS_SERVICE:&str="ltm node /Common/web1 { address 192.0.2.21 }
+ltm node /Common/web2 { address 192.0.2.22 }
+ltm node /Common/web3 { address 192.0.2.23 }
+ltm pool /Common/p { members { /Common/web1:8080 { address 192.0.2.21 priority-group 10 } /Common/web2:8080 { address 192.0.2.22 priority-group 10 } /Common/web3:8080 { address 192.0.2.23 priority-group 5 } } min-active-members 1 monitor z_child and b_tcp }
+ltm virtual /Common/entry { destination /Common/198.51.100.99:80 ip-protocol tcp pool /Common/p profiles { /Common/tcp { } /Common/http { } } }
+";
+
+#[test]
+fn short_monitor_names_preserve_typed_edges_without_proving_effective_health() {
+    for module in ["asm", "apm"] {
+        let base = format!("{BASE}sys provision {module} {{ level nominal }}\n");
+        for expr in ["z_child and b_tcp", "/Common/z_child and z_child"] {
+            let service = ALIAS_SERVICE.replace("z_child and b_tcp", expr);
+            let text = format!("{HTTP}{TCP}{CHILD}{service}");
+            let tx = review(&base, &text, None);
+            passed(&tx);
+            let undo = tx["generated_rollback"]["script"].as_str().unwrap();
+            let manual = review(&base, &text, Some(undo));
+            passed(&manual);
+            for r in [&tx, &manual] {
+                assert_eq!(r["change_report"]["decision"], "BLOCK");
+                assert_eq!(r["change_report"]["factors"][0]["code"], "REFERENCE_PATH");
+                assert_eq!(r["change_report"]["factors"][0]["points"], 80);
+            }
+            let map = &tx["dependency_map"];
+            let id = |name: &str| {
+                map["objects"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .position(|obj| obj == name)
+                    .unwrap()
+            };
+            let deps = |name: &str| map["after"]["dependencies"][id(name)].as_array().unwrap();
+            let pool = deps("ltm pool /Common/p");
+            let monitor = |cmd: &str| Value::from(id(cmd.trim().strip_prefix("delete ").unwrap()));
+            assert!(pool.contains(&monitor(DROP_CHILD)));
+            assert_eq!(pool.contains(&monitor(DROP_TCP)), expr.contains("b_tcp"));
+            assert!(deps("ltm monitor http /Common/z_child").contains(&monitor(DROP_HTTP)));
+            for cmd in [DROP_CHILD, DROP_TCP, DROP_HTTP] {
+                if cmd == DROP_TCP && !expr.contains("b_tcp") {
+                    continue;
+                }
+                let early = format!("{cmd}{}", undo.replace(cmd, ""));
+                bad_inverse(&base, &text, &early);
+            }
+            let query = r#"{"protocol":"tcp","source":"203.0.113.6","destination":"198.51.100.99","port":80}"#;
+            let flow = bigip_offline::verify_with_flow(
+                "merge",
+                &base,
+                &text,
+                "",
+                TARGET,
+                0,
+                None,
+                true,
+                Some(query),
+            );
+            assert_eq!(flow["flow"]["after"]["health"]["status"], "UNRESOLVED");
+            assert_eq!(flow["change_report"]["decision"], "BLOCK");
+        }
+    }
+}
+
+#[test]
+fn monitor_aliases_do_not_cover_other_partitions_or_uncertain_bindings() {
+    let base = format!("{BASE}sys provision asm {{ level nominal }}\n");
+    let text = format!("{HTTP}{TCP}{CHILD}{ALIAS_SERVICE}");
+    for other in [
+        text.replace("z_child and b_tcp", "z_child and absent"),
+        text.replace("z_child and b_tcp", "z_child and z_child"),
+        text.replace("z_child and b_tcp", "min 1 of { z_child b_tcp }"),
+        text.replace("z_child and b_tcp", "z_child and /Common/b_tcp"),
+        text.replace("z_child and b_tcp", "Z_CHILD and b_tcp"),
+        text.replace("/Common/z_child", "/Other/z_child"),
+        text.replace("/Common/p ", "/Other/p "),
+        text.replace("b_tcp", "z_child"),
+        text.replace("b_tcp", "http"),
+        text.replace("z_child", "and"),
+        text.replace("interval 10", "interval 8"),
+        text.replace("priority-group 5", "priority-group 6"),
+        text.replace(
+            "pool /Common/p profiles",
+            "pool /Common/p disabled profiles",
+        ),
+    ] {
+        assert_ne!(text, other);
+        let rejected = review(&base, &other, None);
+        assert_ne!(rejected["status"], "PASS", "{other}");
+        assert_ne!(rejected["rollback_gate"]["verified"], true);
+    }
+    for (inventory, change, release) in [
+        (&base, &*text, "17.5.1.5"),
+        (&format!("{base}{HTTP}{TCP}{CHILD}"), ALIAS_SERVICE, TARGET),
+    ] {
+        let r = verify_config("merge", inventory, change, "", release, 0, None, true);
+        assert_ne!(r["status"], "PASS");
+        assert_ne!(r["rollback_gate"]["verified"], true);
+    }
+}
