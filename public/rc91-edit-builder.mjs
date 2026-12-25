@@ -6,6 +6,7 @@ import {quorumVectors} from './rc91-quorum-vectors.mjs';
 import {editVectors} from './rc91-edit-vectors.mjs';
 import {restoreVectors} from './rc91-restore-vectors.mjs';
 import {serviceBaseline} from './rc91-edit-baseline.mjs';
+import {dnatVectors} from './rc91-dnat-vectors.mjs';
 
 const groups={
  priority:['Member priority','Member B priority group · 5 → 15','10 instead of 5'],
@@ -124,6 +125,40 @@ for(const {id,commands} of backlogVectors()){
   forward:commands[4]??'',undo:commands[5]?commands[5]+'\n':'',setup,baseline:serviceBaseline(commands)});
 }
 
+// Only the reverse and wrong controls supply an independent undo. A second
+// edit can also be a second forward step or an attempted in-batch correction.
+const translations={
+ address:['Keep the listener address','The port still changes to 8080. Check that the backend handles the listener address.'],
+ port:['Keep the listener port','The address changes to the member IP. Check the service on the original port.'],
+ both:['Keep address and port','Both candidates retain the same listener destination. Verify backend bindings and return routing.'],
+ enable:['Translate both fields','Start with translation off and switch to each member address and port.'],
+ implicit:['Both settings omitted','Explicitly enabling an omitted setting can reproduce the destination without restoring the original configuration.'],
+ partial:['Port setting omitted','The starting service specifies address translation only. Check whether rollback restores that distinction.'],
+ separate:['Disable in two steps','Disable port translation first and address translation second. Both edits are forward steps.'],
+ 'invalid-address':['Invalid address setting','Use enabled or disabled for address translation.'],
+ 'invalid-port':['Invalid port setting','Use enabled or disabled for port translation.'],
+ 'repair-address':['Correct an invalid address setting','A later command cannot repair a syntax error that stopped staging.'],
+ 'repair-port':['Correct an invalid port setting','Check the first command before relying on the final value.'],
+ 'repeated-address':['Repeat the address setting','Choose one address setting per command.'],
+ 'repeated-port':['Repeat the port setting','Choose one port setting per command.'],
+ 'missing-pool':['Missing pool','Check the pool reference separately from the translation settings.'],
+ 'restored-pool':['Restore only the pool','Both translation settings remain disabled. Restoring the pool reference alone is not a complete undo.']
+};
+for(const {id,commands} of dnatVectors()){
+ const [,family,key,action]=/^(https?)-(.+?)(?:-(forward|reverse|wrong))?$/.exec(id);
+ const [title,guidance]=translations[key],port=family==='https'?443:80;
+ const group='dnat-'+family,cut=action==='reverse'||action==='wrong'?5:commands.length;
+ groups[group]=['Destination translation · '+family.toUpperCase()];
+ const label=title+(action?' · '+variants[action]:'');
+ const diff='Listener 198.51.100.101:'+port+' → pool members 192.0.2.81 and 192.0.2.82 on port 8080. '+guidance;
+ const note=action==='wrong'?'Deliberately incorrect undo. Compare the remaining settings with the initial virtual server.':
+  action==='reverse'?'A valid combined batch can still leave a different configuration. Use Edits only to test the supplied undo.':
+  'Use Edits only to inspect the modeled destinations when the forward change passes. No connection or TLS handshake is tested.';
+ cases.set('dnat-'+id,{group,label,diff,note,port,setup:commands.slice(0,4).join('\n'),baseline:serviceBaseline(commands),
+  batch:commands.join('\n'),edits:commands.slice(4).join('\n'),forward:commands.slice(4,cut).join('\n'),
+  undo:cut<commands.length?commands[cut]+'\n':''});
+}
+
 // Only the explicit supplied-undo check can verify these examples. Neither
 // accepting the combined batch nor generating another inverse is sufficient.
 export async function boundEditUndo(tx,baseline,forward,undo){
@@ -202,7 +237,7 @@ export function mountEditBuilder(root,{pending,apply}){
   const row=render(),edit=mode.value==='edit';
   if(button.disabled)return;
   button.disabled=true;
-  try{await apply(edit?row.baseline:'',edit?row.forward:row.batch,row.note,choice.value.endsWith('-wrong')||choice.value.endsWith('-partial'),edit?row.undo:'')}
+  try{await apply(edit?row.baseline:'',edit?row.forward:row.batch,row.note,choice.value.endsWith('-wrong')||choice.value.endsWith('-partial'),edit?row.undo:'',edit?row.port:undefined)}
   catch{error.textContent='Unable to check this service edit. Review the commands and retry.'}
   finally{button.disabled=false}
  };
