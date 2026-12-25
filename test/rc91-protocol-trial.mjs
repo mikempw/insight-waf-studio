@@ -7,6 +7,7 @@ import {isDeepStrictEqual} from 'node:util';
 import {pairedTransport} from './rc88-singletons.mjs';
 import {pairObserver} from './rc88-trial.mjs';
 import {aclVectors,aclControlVectors} from '../public/rc91-acl-vectors.mjs';
+import {affinityVectors} from '../public/rc91-affinity-vectors.mjs';
 import {autoVectors} from '../public/rc91-auto-vectors.mjs';
 import {dual,dualUndo,httpVectors} from '../public/rc91-http-vectors.mjs';
 import {restoreVectors} from '../public/rc91-restore-vectors.mjs';
@@ -130,12 +131,15 @@ const restorePin='6782b0b2469a31812bc5d715fdc7165b91519251f1acb7e97f5b14fc4c3b89
 // A delete must match an earlier create in the very same discarded batch.
 const httpPin='b21809a00fa27376c57449e62d8e762d7b4736c7566dd942e41b99c8e29c9d64';
 const autoPin='914249fcce6f512fec53088ffbe2b1abd133bad9a9be544a8304340724822975';
-function reviewedHttp(auto=false){
- const rows=auto?autoVectors():httpVectors();
- check(auto?rows.length===28&&digest(rows)===autoPin:rows.length===40&&digest(rows)===httpPin);
+const affinityPin='26d0112916f4ccfd884154b843359b646caa6d722ef67c5c9c6744478a88d3ce';
+function reviewedHttp(mode='http'){
+ const spec=new Map([['http',[httpVectors,40,httpPin]],['auto',[autoVectors,28,autoPin]],['affinity',[affinityVectors,40,affinityPin]]]);
+ const [make,count,pin]=spec.get(mode);
+ const rows=make();
+ check(rows.length===count&&digest(rows)===pin);
  check(digest([dual,dualUndo])==='421161c7b732efc459d71ee0ef3356c44b7049f6455d45a91f98bff7ea0e2b31');
- if(!auto)check(isDeepStrictEqual(rows[0],{id:'forward',commands:dual}));
- if(!auto)check(isDeepStrictEqual(rows[1],{id:'combined',commands:[...dual,...dualUndo]}));
+ if(mode==='http')check(isDeepStrictEqual(rows[0],{id:'forward',commands:dual}));
+ if(mode==='http')check(isDeepStrictEqual(rows[1],{id:'combined',commands:[...dual,...dualUndo]}));
  for(const {id,commands} of rows){
   check(/^[a-z-]+$/.test(id)&&commands.length>=1&&commands.length<=16);
   const created=new Set();
@@ -150,12 +154,19 @@ function reviewedHttp(auto=false){
  }
  return rows;
 }
+export function affinityScript(){
+ check(arguments.length===0);
+ return aclDiagnostics(scopedScript(false,'affinity'));
+}
+export function confirmAffinity(stdout,snapshot){
+ return parseRows(stdout,snapshot,reviewedHttp('affinity'),true);
+}
 export function autoScript(){
  check(arguments.length===0);
  return aclDiagnostics(scopedScript(false,'auto'));
 }
 export function confirmAuto(stdout,snapshot){
- return parseRows(stdout,snapshot,reviewedHttp(true),true);
+ return parseRows(stdout,snapshot,reviewedHttp('auto'),true);
 }
 export function httpScript(){
  check(arguments.length===0);
@@ -267,7 +278,7 @@ function scopedScript(acl,edit=false){
  check(hash(script)==='4ad6776fe18e66193ebf66ab3bf477d1c5c47f1ca9e3ee9fd0a7a4a313842392');
  const start=script.indexOf('\ntrial '),end=script.lastIndexOf('\nempty\n');
  check(start>0&&end>start);
- return script.slice(0,start)+'\n'+(edit==='auto'||edit==='http'?reviewedHttp(edit==='auto'):edit?reviewedEdits(edit==='restore'):reviewedOrders(acl)).map(({id,commands})=>
+ return script.slice(0,start)+'\n'+(['auto','http','affinity'].includes(edit)?reviewedHttp(edit):edit?reviewedEdits(edit==='restore'):reviewedOrders(acl)).map(({id,commands})=>
   'trial '+id+' '+commands.map(quote).join(' ')).join('\n')+script.slice(end);
 }
 
@@ -314,8 +325,10 @@ const orderFixed=Object.freeze({...fixed,purpose:'order-discard',vectorDigest:or
 export function checkProtocolReceipt(receipt){return validateReceipt(receipt,fixed,protocolVectors())}
 const restoreFixed=Object.freeze({...fixed,purpose:'restore-discard',vectorDigest:restorePin,perProfile:16});
 export function checkRestoreReceipt(receipt){return validateReceipt(receipt,restoreFixed,reviewedEdits(true))}
+const affinityFixed=Object.freeze({...fixed,purpose:'affinity-discard',vectorDigest:affinityPin,perProfile:40});
+export function checkAffinityReceipt(receipt){return validateReceipt(receipt,affinityFixed,reviewedHttp('affinity'))}
 const autoFixed=Object.freeze({...fixed,purpose:'auto-discard',vectorDigest:autoPin,perProfile:28});
-export function checkAutoReceipt(receipt){return validateReceipt(receipt,autoFixed,reviewedHttp(true))}
+export function checkAutoReceipt(receipt){return validateReceipt(receipt,autoFixed,reviewedHttp('auto'))}
 const httpFixed=Object.freeze({...fixed,purpose:'http-discard',vectorDigest:httpPin,perProfile:40});
 export function checkHttpReceipt(receipt){return validateReceipt(receipt,httpFixed,reviewedHttp())}
 const editFixed=Object.freeze({...fixed,purpose:'edit-discard',vectorDigest:editPin,perProfile:44});
@@ -331,7 +344,7 @@ function validateReceipt(receipt,scope,vectors){
  check(Array.isArray(reports)&&reports.length===2);
  for(const rows of reports){
   check(Array.isArray(rows)&&rows.length===vectors.length);
-  vectors.forEach(({id,commands},i)=>checkedRow(id,rows[i],[aclFixed,editFixed,restoreFixed,httpFixed,autoFixed].includes(scope)?commands.length:0));
+  vectors.forEach(({id,commands},i)=>checkedRow(id,rows[i],[aclFixed,editFixed,restoreFixed,httpFixed,autoFixed,affinityFixed].includes(scope)?commands.length:0));
  }
  check(isDeepStrictEqual(receipt,{...scope,profiles,started,finished,evidence,reports}));
  return receipt;
@@ -365,6 +378,11 @@ export async function aclTrial(host,pins,sockets,anchor,args){
  check(arguments.length===5);
  return pairedTrial(host,pins,sockets,anchor,args,
   aclScript(),aclFixed,confirmAcl,checkAclReceipt,'rc91/acl');
+}
+export async function affinityTrial(host,pins,sockets,anchor,args){
+ check(arguments.length===5);
+ return pairedTrial(host,pins,sockets,anchor,args,
+  affinityScript(),affinityFixed,confirmAffinity,checkAffinityReceipt,'rc91/affinity');
 }
 export async function autoTrial(host,pins,sockets,anchor,args){
  check(arguments.length===5);

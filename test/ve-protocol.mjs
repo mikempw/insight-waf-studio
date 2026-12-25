@@ -17,6 +17,7 @@ const observe='Observe fixed synthetic verify-merge outcomes on a standalone bas
 const scopes=[
  ['namespace-rc91','namespace_rc91','Read fixed AFM namespace availability and discard ACL controls.','namespace91'],
  ['restore-rc91','restore_rc91','Validate and discard fixed staged LTM inverse controls under paired inventory guards.','restore91'],
+ ['affinity-rc91','affinity_rc91','Validate and discard fixed source persistence and FastHTTP trials on both VEs.','affinity91'],
  ['auto-rc91','auto_rc91','Validate and discard fixed automatic VLAN tag comparisons on both VEs.','auto91'],
  ['http-rc91','http_rc91','Validate and discard fixed HTTP service controls under paired inventory guards.','http91'],
  ['edit-rc91','edit_rc91','Validate and discard fixed edits to staged LTM objects under paired inventory guards.','edit91'],
@@ -186,6 +187,11 @@ async function probe(){
    if(process.argv.length!==10||account!=='root')throw Error();
    const {restoreTrial}=await import('./rc91-protocol-trial.mjs');
    return restoreTrial(host,pins,process.argv.slice(6,9),process.argv[9],args);
+ }
+ if(operation==='affinity91'){
+   if(process.argv.length!==10||account!=='root')throw Error();
+   const {affinityTrial}=await import('./rc91-protocol-trial.mjs');
+   return affinityTrial(host,pins,process.argv.slice(6,9),process.argv[9],args);
  }
  if(operation==='auto91'){
    if(process.argv.length!==10||account!=='root')throw Error();

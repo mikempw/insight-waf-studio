@@ -26,7 +26,7 @@ export function labJournal(){
 
 // Both VEs belong to one isolated lab. Older HA tools can affect the
 // partner without naming it, so an incident blocks the whole write surface.
-const nonMutating=new Set(['namespace91','restore91','auto91','http91','edit91','acl91','order91','protocol91','transient91','ltm91','preserve88','baseline88','tmsh88','full88','cross88','predictions88','reviews88','access88','settings88','pair88','additions82','network82','merge82','profiles81','editor80','updates74','drift73','checkpoint72','resume72','inverse70','review65','review64','services63','baseline61','prefix60','contention59','review58','current54','visibility46','platform46','inventory','readiness',
+const nonMutating=new Set(['namespace91','restore91','affinity91','auto91','http91','edit91','acl91','order91','protocol91','transient91','ltm91','preserve88','baseline88','tmsh88','full88','cross88','predictions88','reviews88','access88','settings88','pair88','additions82','network82','merge82','profiles81','editor80','updates74','drift73','checkpoint72','resume72','inverse70','review65','review64','services63','baseline61','prefix60','contention59','review58','current54','visibility46','platform46','inventory','readiness',
  'capture','transaction','empty','catalog','dns-transaction','history-transaction','ilx-empty']);
 export const isInspection=operation=>nonMutating.has(operation);
 export function requireLabClear(operation){
