@@ -2,9 +2,11 @@
 
 ## Current paired validation
 
-Use the six `-verified-comparisons` files from RC.91. [Current results](RC91-REVIEWS.md) cover the same 8,880 unique inputs on the original two profiles. Both offline engines block 4,141 refused inputs and verify 2,740 accepted inputs with exact modeled restoration. Another 1,973 accepted inputs and 26 warnings still require review. The archive contains validation-only observations. Keep the 73 live recovery reviews and both quarantines open.
+Use the six `-asm-provisioning` files from RC.91. [Current results](RC91-REVIEWS.md) cover the same 8,880 unique inputs on the original two profiles. Both offline engines block 4,141 refused inputs and verify 2,740 accepted inputs with exact modeled restoration. Another 1,973 accepted inputs and 26 warnings still require review. The archive contains validation-only observations. Keep the 73 live recovery reviews and both quarantines open.
 
-The latest [component rerun](test/rc91-ve-components-repeat.json) covers 134 existing proposals per appliance. Run `node --test test/rc91-ve-components-repeat.test.mjs test/rc91-comparison-index.test.mjs` for the paired outcomes and [refusal coverage](RC91-REVIEWS.md#reviewing-rejected-drafts). The editor keeps the original failure visible even when a separate comparison passes.
+Start with the [ASM provisioning check](RC91-REVIEWS.md#asm-policy-visibility). The same merge can pass modeled removal and still require a deployment block. The [new receipts](test/rc91-ve-asm-provisioning-repeat.json) repeat the original namespace and method checks. Reproduce them locally with `node --test test/rc91-ve-asm-provisioning-repeat.test.mjs test/rc91-asm-provisioning-audit.test.mjs`. The current comparison audits retain the old result hashes as independent checks.
+
+The [component rerun](test/rc91-ve-components-repeat.json) covers 134 existing proposals per appliance. Run `node --test test/rc91-ve-components-repeat.test.mjs test/rc91-comparison-index.test.mjs` for the paired outcomes and [refusal coverage](RC91-REVIEWS.md#reviewing-rejected-drafts). The editor keeps the original failure visible even when a separate comparison passes.
 
 The earlier [paired rerun](test/rc91-ve-access-hazards.json) matched all 360 existing files on each original VE. Run `node --test test/rc91-ve-access-hazards.test.mjs` to compare saved outcomes locally. Set `RC91_COMPARE_NATIVE=yes` and point `CARGO_TARGET_DIR` at the matching validation build to compare the native predictor as well. Neither command contacts a device.
 

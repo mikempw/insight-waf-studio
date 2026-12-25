@@ -6,7 +6,7 @@ test('every paired translation and persistence refusal has its own recorded comp
  const {summary}=await translationAudit();
  assert.deepEqual(summary,{
   rejected:146,profiles:{PASS:223,REVIEW:69},distinctInverses:159,steps:937,
-  digest:'cdb3b95d5ccfec725af2626b4a07d84801a4e964ac2f0651caba9b1f8c7a1668',
+  digest:'fd5d60954cb4484e5ea1d0c4e9c501fdc3d5a6bedfa0ae098c0149dcb31ec1a1',
   committedRecovery:false,deploymentEnabled:false
  });
 });

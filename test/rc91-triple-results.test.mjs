@@ -106,6 +106,10 @@ test('every builder selection is bound to a profile, declaration, version and st
       if(category)both++;
       filters++;
      }
+     const missingAsm=profile==='apm,ltm'&&/^asm policy /m.test(change);
+     assert.deepEqual(tx.change_report.factors.filter(f=>f.code==='ASM_PROVISIONING').map(f=>f.points),
+      missingAsm?[80]:[]);
+     if(missingAsm)assert.equal(result.blocked,true);
      if(result.blocked)riskHeld[j]++;
     }
     if(variant==='control')assert.notEqual(tx.rollback_gate.verified,true);
@@ -117,7 +121,7 @@ test('every builder selection is bound to a profile, declaration, version and st
  assert.deepEqual(previous,[10,10]);
  assert.deepEqual([categories-both,both,filters],[21,7,28]);
  assert.deepEqual(promoted,[110,95]);
- assert.deepEqual(riskHeld,[36,70]);
+ assert.deepEqual(riskHeld,[36,85]);
 });
 
 test('first SSLO use and incomplete recovery still block every accepted three-family review',async()=>{

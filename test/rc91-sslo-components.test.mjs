@@ -138,10 +138,11 @@ test('each original, reduction and negative control binds to its own paired obse
    if(category)assert.equal(tx.status,pair.key==='dos+url-db'?'REVIEW':'PASS',pair.key);
    if(tx.status==='PASS'){
     counts.pass++;
-    if(emptyPool||category||filter)counts.passBlocked++;
-    assert.equal(tx.change_report.decision,emptyPool||category||filter?'BLOCK':'READY_FOR_REVIEW');
+    const missingAsm=modules==='apm,ltm'&&/^asm policy /m.test(pair.proposal);
+    if(emptyPool||category||filter||missingAsm)counts.passBlocked++;
+    assert.equal(tx.change_report.decision,emptyPool||category||filter||missingAsm?'BLOCK':'READY_FOR_REVIEW');
     assert.deepEqual(risks,[...(filter?['URL_FILTER_UNTESTED']:[]),...(category?['URL_CATEGORY_UNTESTED']:[]),
-     ...(emptyPool?['NO_BACKEND','UNTESTED']:[])]);
+     ...(emptyPool?['NO_BACKEND']:[]),...(missingAsm?['ASM_PROVISIONING']:[]),...(emptyPool?['UNTESTED']:[])]);
    }else{
     assert.equal(tx.status,'REVIEW');
     assert.equal(tx.change_report.decision,'BLOCK');
@@ -153,6 +154,6 @@ test('each original, reduction and negative control binds to its own paired obse
   assert.equal(refs.size,136*4);
   assert.deepEqual(counts,p===0?
    {pass:45,review:91,passBlocked:9,reviewNoBackend:7,tripleSyntax:12,pairSyntax:13}:
-   {pass:43,review:93,passBlocked:22,reviewNoBackend:7,tripleSyntax:12,pairSyntax:13});
+   {pass:43,review:93,passBlocked:28,reviewNoBackend:7,tripleSyntax:12,pairSyntax:13});
  }
 });

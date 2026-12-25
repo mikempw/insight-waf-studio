@@ -1,6 +1,6 @@
 # RC.91 offline review progress
 
-The six `-verified-comparisons` prerelease files use the same 8,880 distinct configuration inputs as [the HTTP profile build](RC91-HTTP-PROFILES.md). The comparison covers 96 groups and 17,882 observations, including duplicates and both module profiles. Each SHA-256 input counts once in this table. An input remains under review if either profile still returns REVIEW.
+The six `-asm-provisioning` prerelease files use the same 8,880 distinct configuration inputs as [the HTTP profile build](RC91-HTTP-PROFILES.md). The comparison covers 96 groups and 17,882 observations, including duplicates and both module profiles. Each SHA-256 input counts once in this table. An input remains under review if either profile still returns REVIEW.
 
 | Recorded appliance outcome | At freeze | Still under review | Changed to FAIL | Passed on both profiles after review |
 | --- | ---: | ---: | ---: | ---: |
@@ -8,6 +8,22 @@ The six `-verified-comparisons` prerelease files use the same 8,880 distinct con
 | Rejected | 2,474 | 0 | 2,474 | 0 |
 | Warning | 26 | 26 | 0 | 0 |
 | Total | 4,990 | 1,999 | 2,474 | 517 |
+
+## ASM policy visibility
+
+A successful configuration merge can leave the operator unable to list the policy. On TMOS 17.5.1.6 build 0.0.25, the ASM + LTM VE recognized the ASM policy list command. The APM + LTM VE returned an unexpected argument or token. The [fresh receipts](test/rc91-ve-asm-provisioning-repeat.json) matched all 15 list probes, eight discarded transaction checks and 96 HTTP method and WAF merges per appliance. Each appliance accepted 68 merges, rejected 22 through MCPD and rejected six at syntax validation. Neither appliance changed configuration.
+
+The [audit](scripts/rc91-asm-provisioning-audit.mjs) separately replays 285 distinct proposals in the frozen archive. Both original appliances accepted all 285 by verify-merge. Both offline profiles restored the modeled object list. With an explicit inventory, the Rust verifier now checks for active ASM provisioning in the original baseline before treating a passing policy merge as a deployment candidate. The proposal cannot supply that evidence. Declaration-only examples without provisioning information remain exercises without a target.
+
+| Deployment decision for those 285 merges | ASM + LTM | APM + LTM before | APM + LTM now |
+| --- | ---: | ---: | ---: |
+| Ready for review | 37 | 37 | 0 |
+| Review | 241 | 241 | 0 |
+| Block | 7 | 7 | 285 |
+
+The new block leaves the existing seven empty-pool warnings visible. A separate correction may show the ASM + LTM example. The selected APM + LTM draft retains its own outcome and cannot inherit that profile's availability. Confirm actual provisioning, read back the policy and verify deletion and enforcement before deploying. The 1,999 strict reviews, both quarantines and 73 live recovery cases remain open.
+
+Run `node scripts/rc91-asm-provisioning-audit.mjs --native --csv asm.csv` with the matching Linux validation binary and a new output filename. The audit covers 570 profile checks, 286 policy declarations per profile and 1,742 inverse steps per profile. It checks every omitted and mistargeted removal. Run `test/rc91-asm-provisioning-browser.py` with Chrome for the warning, edited proposals and separate comparisons. The tests use synthetic drafts and recorded outcomes. They establish neither committed rollback nor TMM enforcement.
 
 ## Reviewing rejected drafts
 
