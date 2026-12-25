@@ -230,7 +230,7 @@ def exercise(browser, origin, width):
             if name.endswith('-restored'):
                 assert any(key == name[:-9] and a == b and a[1] == 'MCPD_REJECTED' for key, a, b in results)
                 expect(items).to_contain_text('Do not apply the intermediate change separately')
-                expect(items).not_to_contain_text('Cleanup hides a missing dependency')
+                expect(items).not_to_contain_text('Cleanup can hide an invalid change')
                 expect(at('#vTx')).to_have_text('Full batch only')
                 expect(at('#vState')).to_have_text('Change blocked')
                 expect(at('#vRisk')).to_have_text('Unsafe first edit')

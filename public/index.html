@@ -517,6 +517,10 @@
           <summary>Replay HTTP, persistence and backend outages</summary>
           <div id="vHttpDrafts"></div>
         </details>
+        <details id="vFaststackBuilder">
+          <summary>Check TCP, UDP and FastL4 transactions</summary>
+          <div id="vFaststackDrafts"></div>
+        </details>
         <details id="vEditBuilder">
           <summary>Edit an existing pool service</summary>
           <div id="vEditDrafts"></div>
@@ -530,6 +534,10 @@
           <strong>Supplied rollback for this editor</strong>
           <pre id="vLoadedUndoText"></pre>
           <p>Editing the forward commands keeps this rollback for the next check. Clear the configuration or verify another example to replace it.</p>
+        </div>
+        <div id="vFaststackRollback" hidden>
+          <label>Separate rollback commands<textarea id="vFaststackUndo" rows="5" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea></label>
+          <p>Studio checks this rollback against the synthetic starting configuration. Editing the proposed commands keeps this rollback. Verify both again after any edit.</p>
         </div>
         <div class="actions"><button id="vClear">Clear configuration</button><span>Kept in this tab until cleared or reloaded.</span></div>
       </div>

@@ -91,9 +91,22 @@ test('native HTTPS transaction contexts and offline rollback',async()=>{
  assert.equal(r.status,'PASS');
  assert.equal(r.rollback_gate.verified,true);
  assert.equal(r.generated_rollback.command_count,4);
- const implicit=await verify(transaction.replaceAll(' { context all }',''),undefined,7);
- assert.notEqual(implicit.status,'PASS');
- assert.ok(implicit.findings.some(f=>f.code==='TLS_TRANSPORT_CONTEXT'));
+ // Both 17.5.1.6 VEs isolated the bare HTTP name as the cause of the
+ // historical failure. Empty HTTP braces work even if TCP is also bare.
+ const bare=transaction.replaceAll(' { context all }','');
+ for(const script of [bare,transaction.replace('/Common/http { context all }','/Common/http')]){
+   const invalid=await verify(script,undefined,7);
+   assert.equal(invalid.status,'FAIL');
+   assert.equal(invalid.rollback_gate.verified,false);
+   const f=invalid.findings.find(f=>f.code==='TLS_TRANSPORT_CONTEXT');
+   assert.equal(f.level,'FAIL');
+   assert.equal(f.f5_reference.message_id,'01070734');
+   assert.equal(f.f5_reference.mode,'transaction');
+ }
+ const braced=await verify(bare.replace('/Common/http ','/Common/http { } '),undefined,7);
+ assert.equal(braced.status,'PASS');
+ assert.equal(braced.rollback_gate.verified,true);
+ assert.equal(braced.generated_rollback.script,r.generated_rollback.script);
  for(let i=1;i<=commands.length;i++){
    const failed=await verify([...commands.slice(0,i),'modify ltm pool /Common/absent monitor /Common/http'].join('\n'),undefined,7);
    assert.equal(failed.status,'FAIL');

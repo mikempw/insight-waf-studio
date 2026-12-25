@@ -2,6 +2,10 @@
 
 This build is for local configuration preparation and review on a trusted workstation. It has no HTTP API, device connector service, Git service, credential store or deployment endpoint. It serves only the bundled editor and verification assets over IPv4 loopback. It does not contact a BIG-IP, including during a dry run.
 
+## Verify a TMSH transaction
+
+In **Change verification**, choose TMSH and expand **Check TCP, UDP and FastL4 transactions**. Select where TLS terminates, choose a service and preview both scripts. **Verify example offline** checks the proposed change and its separate rollback against the built-in lab configuration. Edit the rollback to test your own undo steps. A changed draft loses its exact [appliance comparison](RC91-TRANSPORT-TRANSACTIONS.md).
+
 ## Check HTTP and TLS profiles
 
 In **Configuration merge**, open **Compare HTTP/2, OneConnect, FastL4 and TLS profiles**. Choose the TLS direction and a transport. When the appliance accepted a combination but traffic still needs review, use **Traffic comparison** to inspect a separate example. Switching UDP to TCP changes the service. Read [the transport results](RC91-TRANSPORT-PROFILES.md) before using the alternative.
@@ -100,7 +104,7 @@ Use [TLS profile comparison](RC91-SNI.md) to inspect client and server defaults 
 
 See [pool limits and service recovery](RC91-LIMITS.md) to compare member, node and listener limits and test incomplete rollback scripts.
 
-Use `Studio-Offline-RC91-fastpath.mjs` for the [paired configuration checks](RC91-SERVICE-CHECKS.md). The multi-module source bundle has SHA-256 `ef2a43a1dc04ea5979d99302d3371336aabea1442e34261e7eb3e7befb280b67`. In configuration dry run, choose **Configuration merge**. Use **Build a two-module example** to check two declarations together or **Build an HTTPS service with policies** to test references on one virtual server. A missing dependency variation demonstrates the failure and a corrected draft. Both use synthetic baselines. A modeled module selection cannot provision a device.
+Use `Studio-Offline-RC91-transactions.mjs` for the [paired configuration checks](RC91-SERVICE-CHECKS.md). The multi-module source bundle has SHA-256 `5f849b4db43403049b7ce77ee4d501891bbcf598e1f218778250d452ef958721`. In configuration dry run, choose **Configuration merge**. Use **Build a two-module example** to check two declarations together or **Build an HTTPS service with policies** to test references on one virtual server. A missing dependency variation demonstrates the failure and a corrected draft. Both use synthetic baselines. A modeled module selection cannot provision a device.
 
 For a protocol mismatch, choose **Compare TCP and UDP**, then generate a UDP listener with a TCP profile. Use **Use TCP and verify offline** to compare the corrected version. This action changes the transport. Keep UDP if your service needs datagrams and choose compatible profiles instead.
 
@@ -115,7 +119,7 @@ Open change verification and select **Try LTM validation**. The example shows an
 Use Node.js 24. The standalone file needs no npm installation, registry access, Docker, WSL, administrative privileges or appliance credentials. Check its SHA-256 against the digest from a trusted build. Start it from a terminal.
 
 ~~~sh
-node Studio-Offline-RC91-fastpath.mjs
+node Studio-Offline-RC91-transactions.mjs
 ~~~
 
 Open [Studio Offline](http://127.0.0.1:8081/). Leave the terminal open. Stop it with Ctrl+C. To use another port, pass the number as the last argument. Keep the same browser profile, host and port for browser-saved drafts. The connected Studio installation is separate. Its sessions and data do not migrate automatically.

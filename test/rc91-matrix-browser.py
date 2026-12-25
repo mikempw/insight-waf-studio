@@ -321,7 +321,8 @@ def exercise(browser, origin, width, recorded=True):
             expect(at('#vReview')).to_be_visible()
             expect(at('#vSend')).to_be_disabled()
             if cleanup:
-                expect(at('#vItems')).to_contain_text('Cleanup hides a missing dependency')
+                expect(at('#vItems')).to_contain_text('Cleanup can hide an invalid change')
+                expect(at('#vItems')).to_contain_text('missing references or conflicting profiles')
                 expect(at('#vTx')).to_have_text('Cleanup only')
             else:
                 expect(at('#vState')).to_have_text('Change blocked')
