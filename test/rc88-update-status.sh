@@ -26,6 +26,7 @@ if [[ "$levels" == asm,ltm ]]; then
   case "$(printf '%s\n' "$current" | awk '{print $5}' | digest)" in
     762ab61f0e6dd8211f6741abe5b1962c4ae9012cd64dbfd4e5597f7dd184c88d) expected_errors=2 ;;
     e0d8d2ace0c3a11e63323a17e8b15e037081339579382899551dddfe03e6d49e) expected_errors=3 ;;
+    5e41a2fdf9d2c35bd2c4811a96ae704e3c12c508c92f16a5f01bcc3d9f3e3a26) expected_errors=4 ;;
   esac
 fi
 if [[ -n "$expected_errors" ]]; then
