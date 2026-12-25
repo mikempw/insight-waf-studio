@@ -34,7 +34,7 @@ for(const [part,cases,pin,accepted] of parts){
     const [,result,...codes]=receipt.reports[p][index];
     const ok=result==='ACCEPTED';
     assert.equal(current.rows[p].forecast[index],ok?'A':'R');
-    assert.ok(ok?current.rows[p].strict[index]==='R':['F','R'].includes(current.rows[p].strict[index]));
+    assert.equal(current.rows[p].strict[index],ok?'R':'F',part+'/'+index);
     assert.equal(codes.length===0,ok);
     const pair=dnswafPair(text);
     assert.equal(dnswafPair(text+' '),null);

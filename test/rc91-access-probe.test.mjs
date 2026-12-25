@@ -41,5 +41,12 @@ test('independent service sample retains the first APM profile blind spots and r
    if(key==='wrong-ending')assert.deepEqual(row,[1,'MCPD_REJECTED','01071925']);
   }
  }
- for(const row of current.rows)assert.match(row.strict,/^R{60}$/);
+ for(const [p,row] of current.rows.entries()){
+  assert.equal(row.strict.length,60);
+  for(const {index,module} of accessprobeCases()){
+   const missing=/-probe-(missing-pool|missing-access|wrong-log)$/.test(module);
+   if(missing)assert.equal(record.reports[p][index][1],'MCPD_REJECTED');
+   assert.equal(row.strict[index],missing?'F':'R',module);
+  }
+ }
 });

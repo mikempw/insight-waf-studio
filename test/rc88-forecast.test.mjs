@@ -1,3 +1,6 @@
+import {start,readReceipt} from '../scripts/rc91-review-baseline.mjs';
+import {checkStrict} from '../scripts/rc91-matrix-index.mjs';
+import {prepareFull,selectCases} from './ve-corpus.mjs';
 import {limits} from './rc91-limit-history.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -7,6 +10,7 @@ import {runInNewContext} from 'node:vm';
 import {readFileSync} from 'node:fs';
 import index from '../public/rc88-mcpd-index.mjs';
 import {forecast} from '../public/rc88-forecast.mjs';
+import {matrixLookup} from '../public/rc88-full-lookup.mjs';
 import {generateMerge,replayConfig} from '../public/merge-generator.mjs';
 import {refresh,replayBase} from './rc30-coverage.mjs';
 
@@ -28,7 +32,7 @@ function offline(r){
  if(!r.blocked)assert.ok(r.match&&r.strict==='PASS'&&r.rollbackVerified&&r.decision==='ACCEPTED');
 }
 
-// RC.91 strengthened sixteen archived MCPD rejections and adds an HTTP dependency
+// Earlier RC.91 checks strengthened sixteen archived rejections and added an HTTP dependency
 // finding on four already-failing declarations. The appliance facts stay fixed.
 const changed=new Map([
  ...[573,581].map(n=>[n,['01020036','REVIEW',['UNRESOLVED','SSL_INHERITANCE'],null]]),
@@ -48,12 +52,36 @@ const changed=new Map([
  ...[254,262].map(n=>[n,['01070309','FAIL',['ASM_BINDING_HTTP','ASM_HTTP_REQUIRED','COOKIE_HTTP'],'WEBSECURITY_HTTP_PROFILE']])
 ]);
 
+// The original archive and the later, paired receipts have different row
+// numbers. Bind by the proposal digest and verify the entire input order.
+async function pairedInputs(){
+ await prepareFull();
+ const paired=new Map();
+ for(const part of [0,1,2,3,4,5,6]){
+  const receipt=readReceipt(part),plan=start.results.find(x=>x.part===part);
+  const cases=selectCases('rc88-full-asm-'+part);
+  assert.deepEqual(cases,selectCases('rc88-full-apm-'+part));
+  assert.equal(hash(JSON.stringify(cases.map(c=>hash(c.text)))),receipt.inputs);
+  assert.equal(receipt.inputs,plan.inputs);
+  assert.deepEqual(receipt.profiles.map(p=>p.modules),start.profiles);
+  assert.deepEqual([receipt.part,receipt.version,receipt.build,receipt.unchanged,receipt.validationOnly,receipt.deploymentEnabled],
+   [part,'17.5.1.6','0.0.25',true,true,false]);
+  for(const [i,c] of cases.entries()){
+   assert.equal(c.sha256,hash(c.text));
+   assert.ok(!paired.has(c.sha256));
+   paired.set(c.sha256,{part,i,plan,observations:receipt.reports.map(rows=>rows[i])});
+  }
+ }
+ assert.equal(paired.size,1353);
+ return paired;
+}
+
 test('every VE record retains its outcome, rollback requirement, findings and separate risk decision',async()=>{
- assert.equal(hash(worker),'45b751926f8520e36ec72dbe0b6c232cd7edffd082487432b12cfa45ca1dfe0e');
+ assert.equal(hash(worker),'dcbbc82abffc4b4f86fc2fe0b618ebdd06442435754263bf143f65fe86bff1b1');
  const db=new DatabaseSync(':memory:'),inputs=new Map(),counts={};
  try{await refresh(db,undefined,(id,text)=>inputs.set(id,text))}finally{db.close()}
  let blocked=0,review=0,risk=0;
- const seen=new Set();
+ const paired=await pairedInputs(),seen=new Set(),deltas=[];
  for(const row of index.rows){
   const q=query(row),id=row.slice(0,4).join('/');
   const tx=q.baselineSha256?await replay(inputs.get(id),replayBase(id)):null;
@@ -84,6 +112,32 @@ test('every VE record retains its outcome, rollback requirement, findings and se
    assert.deepEqual([tx.status,r.strict,r.findings,r.blocked,r.risk,r.reason],
     ['FAIL','FAIL',current,true,'BLOCK','RECORDED_REJECTION']);
    seen.add(n);
+  }else if(r.strict!==strict){
+   const profile=start.profiles.indexOf(q.modules);
+   assert.notEqual(profile,-1);
+   const {part,i,plan,observations}=paired.get(q.proposalSha256);
+   assert.deepEqual([template,strict,rollback,tx.status,tx.forward_status,r.strict],
+    [false,'REVIEW',false,'FAIL','FAIL','FAIL']);
+   for(const [j,obs] of observations.entries()){
+    assert.deepEqual([plan.rows[j].strict[i],plan.rows[j].forecast[i]],['R','R']);
+    assert.equal(obs[0],1);
+    assert.ok(['MCPD_REJECTED','SYNTAX_REJECTED'].includes(obs[1]));
+   }
+   checkStrict(part,i,strict,observations[profile],tx);
+   const record=matrixLookup(q);
+   assert.deepEqual(observations[profile],[1,native,...record.latestCheck.codes]);
+   assert.deepEqual(record.codes,r.codes);
+   assert.deepEqual([tx.rollback_gate.required,tx.rollback_gate.verified,r.blocked,r.rollbackVerified,
+    r.reviewRequired,r.risk,r.reason,r.source],[true,false,true,false,true,'BLOCK','RECORDED_REJECTION','RECORDED_VE']);
+   assert.deepEqual(r.findings,[...new Set(tx.findings.map(f=>f.code))]);
+   // Two proposals had multiple missing references. Preserve the original
+   // diagnostic and the paired forecast. Row 443 changed back on the ASM VE.
+   if(n===164||n===443){
+    assert.deepEqual([q.modules,r.earlierCodes,r.codes],['asm,ltm',['01020036'],['01020056']]);
+    assert.deepEqual(observations,[[1,native,n===443?'01020036':'01020056'],[1,native,'01020056']]);
+   }else assert.deepEqual(r.codes,codes);
+   deltas.push([n,q.modules,q.proposalSha256,native,strict,findings,codes,tx.status,
+    tx.findings.map(f=>[f.code,f.level,f.source]),r.strict,r.reason,r.findings,r.codes]);
   }else{
    assert.equal(r.strict,strict,'row '+n+' '+r.reason);
    assert.deepEqual(r.findings,findings);
@@ -107,6 +161,10 @@ test('every VE record retains its outcome, rollback requirement, findings and se
   }
   counts[r.decision]=(counts[r.decision]??0)+1;
  }
+ // Ordered archive rows before and after the stricter rule, including
+ // duplicate findings, their levels and sources and the returned VE IDs.
+ assert.equal(deltas.length,95);
+ assert.equal(hash(JSON.stringify(deltas)),'98a10dda4364b0c11cce071f99af61a3cb91d54caa7687ee57a7d7555f8ec3d4');
  assert.deepEqual(seen,new Set([...changed.keys(),...limits.map(x=>x.row)]));
  assert.deepEqual(counts,{ACCEPTED:1063,REJECTED:336,UNKNOWN:5,WARNING:6});
  assert.deepEqual({blocked,review,risk},{blocked:421,review:70,risk:4});

@@ -1,15 +1,23 @@
 # RC.91 offline review progress
 
-The six `-reviews` prerelease files use the same 8,880 distinct configuration inputs as [the HTTP profile build](RC91-HTTP-PROFILES.md). The comparison covers 96 groups and 17,882 observations, including duplicates and both module profiles. Each SHA-256 input counts once in this table. An input remains under review if either profile still returns REVIEW.
+The six `-frozen` prerelease files use the same 8,880 distinct configuration inputs as [the HTTP profile build](RC91-HTTP-PROFILES.md). The comparison covers 96 groups and 17,882 observations, including duplicates and both module profiles. Each SHA-256 input counts once in this table. An input remains under review if either profile still returns REVIEW.
 
-| Recorded appliance outcome | Previously under review | Still under review | Changed to FAIL |
+| Recorded appliance outcome | At freeze | Still under review | Changed to FAIL |
 | --- | ---: | ---: | ---: |
 | Accepted | 2,490 | 2,490 | 0 |
-| Rejected | 2,474 | 1,639 | 835 |
+| Rejected | 2,474 | 489 | 1,985 |
 | Warning | 26 | 26 | 0 |
-| Total | 4,990 | 4,155 | 835 |
+| Total | 4,990 | 3,005 | 1,985 |
 
-## What changed
+## Latest replay
+
+The [previous release](https://github.com/mikempw/insight-waf-studio/pull/87) left 4,155 inputs under review. This update closes 1,150 of them on both original VE profiles. All 1,044 MCPD rejections and 106 syntax refusals now block the merge. The syntax refusals were address-list and port-list formats on two non-AFM profiles. They do not establish behavior on an AFM-provisioned target.
+
+The new checks cover missing LTM, DNS, ASM, APM and AFM references, listeners missing required HTTP processing, weighted connection limits, monitor attachment, SNAT pools and route domains. They are limited to the modeled lab inventory. Repaired or renamed inputs must be evaluated again. Neither a repair nor a synthetic test inherits the original appliance result.
+
+Of 8,880 distinct inputs, 5,875 have a definitive local verdict on both profiles. A forecast can match the recorded outcome while strict verification remains under review. The 489 refused inputs still under review include access customization, method conditions, gateway reachability, persistence and other unsupported forms. The 2,490 accepted inputs still need complete validation or a verified offline inverse on at least one profile. The 26 warnings cover 19 monitor and seven access logging cases.
+
+## Earlier replay
 
 - The strict verifier detects missing typed object dependencies on the isolated TMOS 17.5.1.6 fixture. This accounts for 744 distinct rejections. A virtual server that depends on a missing pool is one example. The fixture deliberately starts with only a hostname, LTM and either ASM or APM. A partial customer export may omit existing objects, so the fixture rule does not apply to arbitrary exports.
 - For 91 more inputs, an attached first-match policy has conditional ASM actions and no unconditional fallback. A matching test request cannot establish coverage of other traffic. The strict check rejects these modeled policies before request simulation.
@@ -19,7 +27,7 @@ The six `-reviews` prerelease files use the same 8,880 distinct configuration in
 
 Use Node.js 24 and run `node scripts/rc91-review-progress.mjs`. Add `--native` with the matching release build of `studio-validation` in `$CARGO_TARGET_DIR/release` or `offline/validation/target/release`. Run `node --test test/rc91-review-progress.test.mjs` for the pinned results and evidence integrity checks.
 
-The [starting ledger](test/rc91-review-start.json) pins the prior worker values and receipt hashes. The comparison verifies both recorded outcomes, retains all forecasts, and allows only REVIEW to FAIL transitions on paired MCPD refusals. Repeated inputs and both profiles account for 1,682 changed observations.
+The [starting ledger](test/rc91-review-start.json) pins the prior worker values and receipt hashes. The comparison verifies both recorded outcomes, retains all forecasts, and allows only REVIEW to FAIL transitions on paired MCPD or syntax refusals. Repeated inputs and both profiles account for 3,986 changed observations.
 
 ## Release limits
 

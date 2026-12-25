@@ -25,10 +25,20 @@ test('bind to the exact target and strict report without granting recovery',asyn
    change:'ltm profile dns /Common/warehouse { defaults-from /Common/absent_parent }\n'};
  runInNewContext(readFileSync('public/offline-worker.js','utf8'),ctx);
  await ctx.onmessage({data});
- const tx=structuredClone(ctx.output);
+ const lab=structuredClone(ctx.output);
  const native={...ctx,output:null,postMessage:v=>native.output=v};
  runInNewContext(readFileSync('public/rc88-native-worker.js','utf8'),native);
  await native.onmessage({data});
+ assert.equal(lab.status,'FAIL');
+ assert.equal(lab.rollback_gate.verified,false);
+ assert.equal(native.output.result.code,'STRICT_FAILURE');
+ assert.equal(bindPrediction(lab,structuredClone(native.output)),null);
+ // The same unresolved parent in a partial export remains an advisory.
+ data.base+='ltm node /Common/existing { address 192.0.2.57 }\n';
+ await ctx.onmessage({data});
+ await native.onmessage({data});
+ const tx=structuredClone(ctx.output);
+ assert.equal(tx.status,'REVIEW');
  const candidate=structuredClone(native.output);
  const result=bindPrediction(tx,candidate);
  assert.equal(result.prediction,'REJECTION_RISK');

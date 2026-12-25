@@ -74,7 +74,10 @@ export async function predict(partsToRun,native=false){
      assert.ok(verdict);
      if(tx.status==='PASS')assert.equal(verdict.prediction,'MODELED_PASS','A strict pass cannot rely on a rejection override');
      else assert.equal(verdict.blocked,true);
-    }else assert.equal(output.result.prediction,'REJECTION_RISK');
+    }else{
+     assert.equal(output.result.prediction,'REJECTION_RISK');
+     assert.equal(bindForward(tx,output),null);
+    }
     assert.ok(classes.has(output.result.prediction));
     full.push([output.strict,classes.get(output.result.prediction),output.result.code]);
    }

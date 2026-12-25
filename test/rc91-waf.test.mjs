@@ -235,6 +235,10 @@ test('synthetic renamed WAF services predict the paired class without inheriting
    const [,status,code]=outcomes[p];
    const expected=status==='ACCEPTED'?(model.strict==='PASS'?'MODELED_PASS':'ACCEPTANCE_POSSIBLE'):'REJECTION_RISK';
    assert.equal(model.result.prediction,expected,module);
+   if(/-(missing-(?:policy|attachment|pool)|no-(?:websecurity|http|filters|asm-control))$/.test(module)){
+    assert.equal(status,'MCPD_REJECTED',module);
+    assert.equal(model.strict,'FAIL',module);
+   }
    assert.ok(model.result.action.trim());
    if(model.strict==='PASS')passed.push(module.split('/')[1]);
    if(code==='0107172c')assert.ok(model.findings.includes('WAF_MISSING_FALLBACK'),module);
@@ -247,7 +251,7 @@ test('synthetic renamed WAF services predict the paired class without inheriting
    'conditional-default-enable','conditional-guard-https','conditional-guard-late-declaration',
    'global-standard','global-https','global-late-declaration'
   ].sort());
-  assert.deepEqual(counts,{PASS_MODELED_PASS:9,REVIEW_ACCEPTANCE_POSSIBLE:53,REVIEW_REJECTION_RISK:58,FAIL_REJECTION_RISK:60});
+  assert.deepEqual(counts,{PASS_MODELED_PASS:9,REVIEW_ACCEPTANCE_POSSIBLE:53,REVIEW_REJECTION_RISK:20,FAIL_REJECTION_RISK:98});
  }
 });
 

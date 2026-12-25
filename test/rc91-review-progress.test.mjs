@@ -28,9 +28,9 @@ test('RC.91 replay reduces review only for paired refusals on the frozen inputs'
  const report=await reviewAudit();
  assert.deepEqual([report.groups,report.unique,report.observations],[96,8880,17882]);
  assert.deepEqual(report.before,{accepted:2490,refused:2474,warnings:26,total:4990});
- assert.deepEqual(report.after,{accepted:2490,refused:1639,warnings:26,total:4155});
- assert.deepEqual([report.resolved,report.resolvedObservations],[835,1682]);
- assert.equal(report.resultDigest,'bf6b45fd06dee1226e9db21b0771b2f934bd25df5a65f8f1281a6fac09daf69c');
- assert.equal(report.changeDigest,'93266e0a77cf2cab32966a62adc4f2a9cfc1d85189045b7cec88646fe63be813');
+ assert.deepEqual(report.after,{accepted:2490,refused:489,warnings:26,total:3005});
+ assert.deepEqual([report.resolved,report.resolvedObservations],[1985,3986]);
+ assert.equal(report.resultDigest,'e00df842c5f47ee2e91cfbe804e44afd31159f03939e2f06a0e05c68371c1caa');
+ assert.equal(report.changeDigest,'45d0efa8b1ce9238837ef1b7166bea4d20208c4e360188fbff8f54e69cba0a6e');
  assert.deepEqual([report.freshDeviceChecks,report.liveRecoveryVerified,report.deploymentEnabled],[0,false,false]);
 });
