@@ -1,0 +1,301 @@
+{
+  "version": "17.5.1.6",
+  "worker": "bac699f38d0f6db91b916e5d1ad87bc02e4a3db9592c5bb9e427b100d17200cc",
+  "baseline": "bf804123fb98c644800f904fc8fd40f9c136a96704d60bad57832e0aeee8ac2f",
+  "inventories": [
+    "3c38720ca460d8ad15b8c669cc2c39b1627047a2e150e6559248d5e87b931496",
+    "3c38720ca460d8ad15b8c669cc2c39b1627047a2e150e6559248d5e87b931496",
+    "3c38720ca460d8ad15b8c669cc2c39b1627047a2e150e6559248d5e87b931496",
+    "3c38720ca460d8ad15b8c669cc2c39b1627047a2e150e6559248d5e87b931496",
+    "3c38720ca460d8ad15b8c669cc2c39b1627047a2e150e6559248d5e87b931496",
+    "3c38720ca460d8ad15b8c669cc2c39b1627047a2e150e6559248d5e87b931496",
+    "3c38720ca460d8ad15b8c669cc2c39b1627047a2e150e6559248d5e87b931496",
+    "3c38720ca460d8ad15b8c669cc2c39b1627047a2e150e6559248d5e87b931496",
+    "3c38720ca460d8ad15b8c669cc2c39b1627047a2e150e6559248d5e87b931496",
+    "3c38720ca460d8ad15b8c669cc2c39b1627047a2e150e6559248d5e87b931496",
+    "132f8b418054f6953c538e1447ee95b10d3f2d8439f1cd97cc912a51827133bb",
+    "132f8b418054f6953c538e1447ee95b10d3f2d8439f1cd97cc912a51827133bb",
+    "c40c80747b7a485d819b4b9b735d9358eba33c99f9a5ecde0dd339899be8a758",
+    "c40c80747b7a485d819b4b9b735d9358eba33c99f9a5ecde0dd339899be8a758",
+    "12d14438b30edfc3b6efa3395868f1c52beefdc1389f472c41bb9eb2b5f8cc04",
+    "12d14438b30edfc3b6efa3395868f1c52beefdc1389f472c41bb9eb2b5f8cc04"
+  ],
+  "rows": [
+    {
+      "id": "add-generated",
+      "proposal": "245ecdfc13929cbf6abdf3760bfa7129506e0929fba74719b2d6c25d0d9d5d6e",
+      "batch": {
+        "status": "PASS",
+        "forecast": "ACCEPTANCE_POSSIBLE",
+        "codes": []
+      },
+      "edit": {
+        "status": "PASS",
+        "forecast": "UNKNOWN",
+        "codes": []
+      },
+      "inverse": {
+        "status": "PASS",
+        "verified": true,
+        "codes": []
+      }
+    },
+    {
+      "id": "remove-generated",
+      "proposal": "9ef93668b87c54d61a09b7a7ddf09818d80e807f97300b85fd43cfb428fadda4",
+      "batch": {
+        "status": "PASS",
+        "forecast": "ACCEPTANCE_POSSIBLE",
+        "codes": []
+      },
+      "edit": {
+        "status": "PASS",
+        "forecast": "UNKNOWN",
+        "codes": []
+      },
+      "inverse": {
+        "status": "PASS",
+        "verified": true,
+        "codes": []
+      }
+    },
+    {
+      "id": "ratio-zero-restored",
+      "proposal": "914a98e53c4e5f2983c12701ab0d9021bc2435744a77c038bff6c7b715c10015",
+      "batch": {
+        "status": "PASS",
+        "forecast": "UNKNOWN",
+        "codes": []
+      },
+      "edit": {
+        "status": "PASS",
+        "forecast": "UNKNOWN",
+        "codes": []
+      },
+      "inverse": null
+    },
+    {
+      "id": "monitor-missing-restored",
+      "proposal": "6aeafbaf2e26e4b5c38b69b32b54b1c30a9b4cdb4b8484a431fbaccffe40eb54",
+      "batch": {
+        "status": "PASS",
+        "forecast": "UNKNOWN",
+        "codes": []
+      },
+      "edit": {
+        "status": "PASS",
+        "forecast": "UNKNOWN",
+        "codes": []
+      },
+      "inverse": null
+    },
+    {
+      "id": "protocol-only-restored",
+      "proposal": "e424dcb554ac148980bb8db9db5919355cf9254b6612caa0306d45b8ea5b2ffa",
+      "batch": {
+        "status": "PASS",
+        "forecast": "UNKNOWN",
+        "codes": []
+      },
+      "edit": {
+        "status": "PASS",
+        "forecast": "UNKNOWN",
+        "codes": []
+      },
+      "inverse": null
+    },
+    {
+      "id": "profile-only-restored",
+      "proposal": "33bb3121f83348f084d76c9fcfa60bf2cbbce923ad1f80b2b20918f0e8e4155d",
+      "batch": {
+        "status": "PASS",
+        "forecast": "UNKNOWN",
+        "codes": []
+      },
+      "edit": {
+        "status": "PASS",
+        "forecast": "UNKNOWN",
+        "codes": []
+      },
+      "inverse": null
+    },
+    {
+      "id": "snat-missing-restored",
+      "proposal": "f9c6c1252031a64a169e7bd7d25e172d4b74e6f1d75046225d4682adcc96dcdb",
+      "batch": {
+        "status": "REVIEW",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "INTERMEDIATE_REFERENCE",
+          "ROLLBACK_REQUIRED"
+        ]
+      },
+      "edit": {
+        "status": "REVIEW",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "INTERMEDIATE_REFERENCE"
+        ]
+      },
+      "inverse": null
+    },
+    {
+      "id": "multi-forward",
+      "proposal": "ec3db804af4ca27661116529ff3a56c84a7c38f78807369896425bc0f26e41c5",
+      "batch": {
+        "status": "PASS",
+        "forecast": "ACCEPTANCE_POSSIBLE",
+        "codes": []
+      },
+      "edit": {
+        "status": "PASS",
+        "forecast": "ACCEPTANCE_POSSIBLE",
+        "codes": []
+      },
+      "inverse": null
+    },
+    {
+      "id": "multi-generated",
+      "proposal": "e47c8ddedf6fda44b8aa788310f277d140bf955cbeaba122394e98bdf669d82d",
+      "batch": {
+        "status": "PASS",
+        "forecast": "ACCEPTANCE_POSSIBLE",
+        "codes": []
+      },
+      "edit": {
+        "status": "PASS",
+        "forecast": "UNKNOWN",
+        "codes": []
+      },
+      "inverse": {
+        "status": "PASS",
+        "verified": true,
+        "codes": []
+      }
+    },
+    {
+      "id": "multi-wrong",
+      "proposal": "6b77fb609766fb1c42785ee06ce42c5b480093d925f7c0b7e579d37ccb309a6c",
+      "batch": {
+        "status": "PASS",
+        "forecast": "ACCEPTANCE_POSSIBLE",
+        "codes": []
+      },
+      "edit": {
+        "status": "PASS",
+        "forecast": "UNKNOWN",
+        "codes": []
+      },
+      "inverse": {
+        "status": "FAIL",
+        "verified": false,
+        "codes": [
+          "ROLLBACK_INCOMPLETE",
+          "ROLLBACK_REQUIRED"
+        ]
+      }
+    },
+    {
+      "id": "session-forward",
+      "proposal": "01871ca2c4ced202293ca65d6b670af821fe74630c54a87804384f446b5f1aca",
+      "batch": {
+        "status": "PASS",
+        "forecast": "ACCEPTANCE_POSSIBLE",
+        "codes": []
+      },
+      "edit": {
+        "status": "PASS",
+        "forecast": "ACCEPTANCE_POSSIBLE",
+        "codes": []
+      },
+      "inverse": null
+    },
+    {
+      "id": "session-generated",
+      "proposal": "290a01c80d5b24a371b9f6fc4a1aaafb4bfdd3e229dc7208ae53651540c6bcbf",
+      "batch": {
+        "status": "PASS",
+        "forecast": "ACCEPTANCE_POSSIBLE",
+        "codes": []
+      },
+      "edit": {
+        "status": "PASS",
+        "forecast": "UNKNOWN",
+        "codes": []
+      },
+      "inverse": {
+        "status": "PASS",
+        "verified": true,
+        "codes": []
+      }
+    },
+    {
+      "id": "state-forward",
+      "proposal": "58b0e3dd72e9a341bf2b539a2726c9f6787803c7bb3dd6a654aa54b3ba1803cf",
+      "batch": {
+        "status": "PASS",
+        "forecast": "ACCEPTANCE_POSSIBLE",
+        "codes": []
+      },
+      "edit": {
+        "status": "PASS",
+        "forecast": "ACCEPTANCE_POSSIBLE",
+        "codes": []
+      },
+      "inverse": null
+    },
+    {
+      "id": "state-generated",
+      "proposal": "73b5d8c1b099b2273b97d9a2fbb51a70e5aed1ede33e0ffd479eb0a83e4646c3",
+      "batch": {
+        "status": "PASS",
+        "forecast": "ACCEPTANCE_POSSIBLE",
+        "codes": []
+      },
+      "edit": {
+        "status": "PASS",
+        "forecast": "UNKNOWN",
+        "codes": []
+      },
+      "inverse": {
+        "status": "PASS",
+        "verified": true,
+        "codes": []
+      }
+    },
+    {
+      "id": "connection-limit-forward",
+      "proposal": "7153dbae78ff8f8152c8b4ab4ad868cd876ad774d54e374e43476de87c12e6a2",
+      "batch": {
+        "status": "PASS",
+        "forecast": "ACCEPTANCE_POSSIBLE",
+        "codes": []
+      },
+      "edit": {
+        "status": "PASS",
+        "forecast": "ACCEPTANCE_POSSIBLE",
+        "codes": []
+      },
+      "inverse": null
+    },
+    {
+      "id": "connection-limit-generated",
+      "proposal": "c3e4a23f27438673d37e7216d713474a826ac40509bc81088d9bdfedb4304f5c",
+      "batch": {
+        "status": "PASS",
+        "forecast": "ACCEPTANCE_POSSIBLE",
+        "codes": []
+      },
+      "edit": {
+        "status": "PASS",
+        "forecast": "UNKNOWN",
+        "codes": []
+      },
+      "inverse": {
+        "status": "PASS",
+        "verified": true,
+        "codes": []
+      }
+    }
+  ]
+}

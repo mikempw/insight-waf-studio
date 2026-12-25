@@ -16,6 +16,7 @@ const [account,host,pins,confirm]=process.argv.slice(2);
 const observe='Observe fixed synthetic verify-merge outcomes on a standalone baseline.';
 const scopes=[
  ['namespace-rc91','namespace_rc91','Read fixed AFM namespace availability and discard ACL controls.','namespace91'],
+ ['restore-rc91','restore_rc91','Validate and discard fixed staged LTM inverse controls under paired inventory guards.','restore91'],
  ['edit-rc91','edit_rc91','Validate and discard fixed edits to staged LTM objects under paired inventory guards.','edit91'],
  ['acl-rc91','acl_rc91','Validate and discard fixed AFM transactions under paired inventory guards.','acl91'],
  ['order-rc91','order_rc91','Validate and discard fixed linked LTM recovery batches under paired inventory guards.','order91'],
@@ -178,6 +179,11 @@ async function probe(){
    if(process.argv.length!==10||account!=='root')throw Error();
    const {namespaceTrial}=await import('./rc91-protocol-trial.mjs');
    return namespaceTrial(host,pins,process.argv.slice(6,9),process.argv[9],args);
+ }
+ if(operation==='restore91'){
+   if(process.argv.length!==10||account!=='root')throw Error();
+   const {restoreTrial}=await import('./rc91-protocol-trial.mjs');
+   return restoreTrial(host,pins,process.argv.slice(6,9),process.argv[9],args);
  }
  if(operation==='edit91'){
    if(process.argv.length!==10||account!=='root')throw Error();
