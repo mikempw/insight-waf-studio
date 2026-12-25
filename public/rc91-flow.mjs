@@ -1,5 +1,6 @@
 // Read-only diagnostics on a fresh copy of a reviewed configuration merge.
 // No trace or request fields are added to the review or its downloads.
+import {mountDnsQuery,dnsQueryMatches,dnsSiteSelection} from './rc91-failover-builder.mjs';
 const el=(tag,text='')=>{
  const node=document.createElement(tag);
  node.textContent=text;
@@ -39,6 +40,7 @@ async function matches(draft,original,tx,request){
     !addressMatches(request.source,q.source,q.route_domain)||
     !addressMatches(request.destination,q.destination,q.route_domain)||
     request.protocol!==q.protocol||request.port!==q.port||request.vlan!==q.vlan||
+    !dnsQueryMatches(request.dns_query,q.dns_query)||
     [tx.flow.before,tx.flow.after,tx.flow.rollback?.trace].some(t=>t?.dns&&t.dns.transport!==q.protocol)||
     request.source_port!==(q.source_port??undefined)||
     (request.sni?.toLowerCase()??undefined)!==q.sni||
@@ -815,6 +817,7 @@ function path(id,title,trace,comparePersistence=false,expandSnat=false,expandHea
  if(trace.http_stack)box.append(httpStack(trace.http_stack));
  if(trace.sni)box.append(sniSelection(trace.sni,requestName));
  if(trace.dns)box.append(dnsSelection(trace));
+ if(request?.dns_query||trace.dns_site)box.append(dnsSiteSelection(trace,request?.dns_query));
  if(trace.irule)box.append(iruleSelection(trace));
  if(trace.publication&&request)box.append(publicationSelection(trace,request));
  if(trace.policy)policyRules(box,trace);
@@ -925,14 +928,15 @@ export async function mountFlow(panel,{draft,original,current,inspectFlow,record
  // Never infer defaults from a customer's object naming scheme.
  let sample=null,snatExample=false,edge=null,health=null,dnswaf=null,iroute=null,gateway=null,fireports=null,methods=null;
  const webPublication=draft.proposal.includes('ltm virtual /Common/waf91_vip ')&&draft.proposal.includes('gtm wideip a ');
- const site=draft.proposal.includes('/Common/site91_vip ');
+ const site=draft.proposal.includes('/Common/site91_vip ')||draft.proposal.includes('/Common/site91_listener_');
+ let sites;
  const edgeService=draft.proposal.includes('/Common/edge91_vip ')||draft.proposal.includes('/Common/orders91_vip ');
  if(webPublication||edgeService||site||draft.proposal.match(/^ltm virtual /gm)?.length===1){
   try{
    if(draft.snatSample){
     sample=draft.snatSample;
     snatExample=true;
-   }else if(draft.proposal.includes('ltm pool /Common/edge91_origin ')){
+   }else if(draft.proposal.includes('ltm node /Common/edge91_a ')){
     const {adminForInputs}=await import('./rc91-availability-builder.mjs');
     sample=adminForInputs(draft.baseline,draft.proposal,draft.profile)?.request;
    }else if(/ltm virtual \/Common\/(?:gw91|vsix91)_vip /.test(draft.proposal)){
@@ -953,7 +957,8 @@ export async function mountFlow(panel,{draft,original,current,inspectFlow,record
     sample=edge?.request;
    }else if(site){
     const {sitesForInputs}=await import('./rc91-sites-builder.mjs');
-    sample=sitesForInputs(draft.baseline,draft.proposal,draft.profile)?.request;
+    sites=sitesForInputs(draft.baseline,draft.proposal,draft.profile);
+    sample=sites?.request;
    }else if(/ltm virtual \/Common\/(h2lab|h2r|h2extra|h2mode|fplab)_vip /.test(draft.proposal)){
     const {h2ForInputs}=await import('./rc91-h2-builder.mjs');
     sample=h2ForInputs(draft.baseline,draft.proposal,draft.profile)?.request;
@@ -1043,10 +1048,19 @@ export async function mountFlow(panel,{draft,original,current,inspectFlow,record
   optional,extension,el('p','No packets are sent. This model cannot verify live health, TLS, persistence, security enforcement or which member receives traffic. It does not run iRules. Your configuration review stays separate.'),
   button,status,output);
  let revision=0;
+ const dns=[draft.proposal,draft.baseline].some(text=>/\bgtm\s+wideip\s+a\s+/.test(text))?
+  mountDnsQuery({panel,button,sample,https:sites?.https,clear,run(q){
+   if(!current())return;
+   sourcePort.value=vlan.value=sni.value=method.value='';
+   source.value=q.source;destination.value=q.destination;port.value=q.port;
+   protocol.value=q.protocol;hostname.value=q.hostname;uri.value=q.uri;
+   clear();button.click();
+  }}):null;
  function request(){
   const tcp=protocol.value==='tcp';
   const input=sourcePort.value.trim();
   return {source:source.value.trim(),destination:destination.value.trim(),
+   ...dns?.read(),
    ...(input?{source_port:/^[0-9]+$/.test(input)?Number(input):0}:{}),
    port:/^[0-9]+$/.test(port.value)?Number(port.value):0,protocol:protocol.value,vlan:vlan.value.trim(),
    ...(tcp&&sni.value.trim()?{sni:sni.value.trim()}:{}),
@@ -1092,6 +1106,7 @@ export async function mountFlow(panel,{draft,original,current,inspectFlow,record
    if(button.disabled||!current())return;
    const q=examples.find(row=>row.id===target.value)?.request;
    if(!q)return;
+   dns?.reset();
    sourcePort.value=q.source_port??'';sni.value='';vlan.value=q.vlan??'';
    source.value=q.source;destination.value=q.destination;port.value=q.port;
    protocol.value=q.protocol;method.value=q.method??'';hostname.value=q.hostname;uri.value=q.uri;
@@ -1110,6 +1125,7 @@ export async function mountFlow(panel,{draft,original,current,inspectFlow,record
   presets.append(el('p','Choose a source to replace the request fields and trace it. DNS sources represent resolvers, which may differ from the web client.'),actions);
   function selectEndpoint(){
    const endpoint=edge[target.value];
+   dns?.reset();
    sourcePort.value=vlan.value=method.value='';
    destination.value=endpoint.destination;port.value=endpoint.port;protocol.value=endpoint.protocol;
    sni.value=target.value==='web'?sample.sni??'':'';
@@ -1132,8 +1148,14 @@ export async function mountFlow(panel,{draft,original,current,inspectFlow,record
  button.onclick=async()=>{
   if(button.disabled)return;
   output.replaceChildren();
-  const token=++revision,q=request(),raw=JSON.stringify(q);
-  const fresh=()=>token===revision&&current()&&JSON.stringify(request())===raw;
+  const token=++revision;
+  let q;
+  try{q=request()}catch(error){status.textContent=error.message;return}
+  const raw=JSON.stringify(q);
+  const fresh=()=>{
+   try{return token===revision&&current()&&JSON.stringify(request())===raw}
+   catch{return false}
+  };
   if(!current()){
    status.textContent='The merge changed. Verify it again before tracing.';
    return;
@@ -1200,6 +1222,7 @@ export async function mountFlow(panel,{draft,original,current,inspectFlow,record
     if(restored?.dns){
      const detail=el('details');
      detail.append(el('summary','DNS listener after modeled rollback'),dnsSelection(restored));
+     if(f.request.dns_query)detail.append(dnsSiteSelection(restored,f.request.dns_query));
      output.append(detail);
     }
     if(restored?.access){

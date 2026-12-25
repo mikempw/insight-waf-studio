@@ -6,7 +6,7 @@ use crate::dns::recovery::{address, custom_listener, name, recovery_rank, simple
 const RELEASE: Option<[u32; 4]> = Some([17, 5, 1, 6]);
 const INCOMPLETE:&str="Check the HTTPS listener, WAF selection and backend references, both DNS transports on port 53, and every published site, datacenter and monitor. Only simple literal A records are compared.";
 
-fn body<'b, 'a>(o: &'b Obj<'a>) -> Option<&'b [Tok<'a>]> {
+pub(super) fn body<'b, 'a>(o: &'b Obj<'a>) -> Option<&'b [Tok<'a>]> {
     if o.repeated || o.fields.len() != 1 {
         return None;
     }
@@ -129,7 +129,7 @@ fn web(db: &Db, v: &Obj, q: &Request, r: &Value) -> Option<()> {
     fallback.then_some(())
 }
 
-fn service<'a>(db: &Db<'a>, member: &str) -> Option<(&'a str, &'a str)> {
+pub(super) fn service<'a>(db: &Db<'a>, member: &str) -> Option<(&'a str, &'a str)> {
     let (server, vs) = member.split_once(':')?;
     if !name(server) || !simple(vs) {
         return None;
@@ -198,6 +198,37 @@ fn service<'a>(db: &Db<'a>, member: &str) -> Option<(&'a str, &'a str)> {
     Some((host, end.word))
 }
 
+// The publication comparison and hypothetical failover share one
+// declaration grammar. The latter additionally requires both members.
+pub(super) fn ordered_members<'b, 'a>(pool: &'b Obj<'a>) -> Option<&'b [Tok<'a>]> {
+    let [mode, method, a, alt, f, fallback, ttl, t, m, block] = body(pool)? else {
+        return None;
+    };
+    if (
+        mode.word,
+        method.word,
+        a.word,
+        alt.word,
+        f.word,
+        fallback.word,
+        ttl.word,
+        m.word,
+    ) != (
+        "load-balancing-mode",
+        "global-availability",
+        "alternate-mode",
+        "none",
+        "fallback-mode",
+        "none",
+        "ttl",
+        "members",
+    ) || t.word.parse::<u16>().is_err()
+    {
+        return None;
+    }
+    block.group.as_deref()
+}
+
 fn compare(db: &Db, v: &Obj, q: &Request, r: &Value) -> Option<Value> {
     let host = q.hostname.trim_end_matches('.');
     if !sni::literal(host) {
@@ -239,32 +270,7 @@ fn compare(db: &Db, v: &Obj, q: &Request, r: &Value) -> Option<Value> {
         return (!names.is_empty()).then(||json!({"status":"HOST_UNLISTED","reason":"The supplied HTTP hostname has no matching literal A Wide IP in this configuration. Check aliases and other DNS providers separately."}));
     };
     let pool = db.get(&format!("gtm pool a {pool_name}"))?;
-    let [mode, method, a, alt, f, fallback, ttl, t, m, block] = body(pool)? else {
-        return None;
-    };
-    if (
-        mode.word,
-        method.word,
-        a.word,
-        alt.word,
-        f.word,
-        fallback.word,
-        ttl.word,
-        m.word,
-    ) != (
-        "load-balancing-mode",
-        "global-availability",
-        "alternate-mode",
-        "none",
-        "fallback-mode",
-        "none",
-        "ttl",
-        "members",
-    ) || t.word.parse::<u16>().is_err()
-    {
-        return None;
-    }
-    let members = block.group.as_deref()?;
+    let members = ordered_members(pool)?;
     if !matches!(members.len(), 2 | 4) {
         return None;
     }

@@ -1,0 +1,26 @@
+{
+  "strict": "23a8c77b03370b470b53a0549bf155eff070afed33aa3c9ff31979b72420a128",
+  "worker": "73eba5c21a7966193cf6435db0c6fe2f0de712d1c08e607555d83bbdd0e888d1",
+  "profiles": [
+    "asm,ltm",
+    "apm,ltm"
+  ],
+  "results": [
+    {
+      "part": "failmore",
+      "inputs": "043ab2623b9e3eb5c96ca38120acc34a7a7806f5e2c61f5912f3773d3c476f21",
+      "rows": [
+        {
+          "strict": "RRRRRRRRRRRRRRRRRRRRRRRRRRRRRR",
+          "forecast": "AAA?A??RRRAAA?A??RRRAAA?A??RRR",
+          "digest": "05f943bb9b822071abf899bf028e445db1d8ab86622b8820f65213bacaa9628a"
+        },
+        {
+          "strict": "RRRRRRRRRRRRRRRRRRRRRRRRRRRRRR",
+          "forecast": "AAA?A??RRRAAA?A??RRRAAA?A??RRR",
+          "digest": "05f943bb9b822071abf899bf028e445db1d8ab86622b8820f65213bacaa9628a"
+        }
+      ]
+    }
+  ]
+}
