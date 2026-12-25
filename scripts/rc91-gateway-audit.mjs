@@ -1,4 +1,7 @@
 // Inspect the modeled transactions and undo scripts. Never connect to a VE.
+import {BlockList,isIP} from 'node:net';
+import {vsixCases} from '../test/rc91-vsix-cases.mjs';
+import {vsixcustomCases} from '../test/rc91-vsixcustom-cases.mjs';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {spawnSync} from 'node:child_process';
@@ -12,14 +15,26 @@ import {structuralCandidate} from '../public/rc91-structural-inverse.mjs';
 import matrix from '../public/rc91-matrix-data.mjs';
 
 const sha=s=>createHash('sha256').update(s).digest('hex');
-export async function gatewayAudit(native=false){
+// Independent of the Rust route parser and its generated dependency graph.
+function connectedNetwork(address){
+ const [host,prefix]=address.split('/');
+ const family=isIP(host);
+ assert.ok(family);
+ const block=new BlockList();
+ block.addSubnet(host,Number(prefix),'ipv'+family);
+ return gateway=>isIP(gateway)===family&&block.check(gateway,'ipv'+family);
+}
+
+export async function gatewayAudit(native=false,ipv6=false){
  const source=readFileSync('public/offline-worker.js','utf8').replaceAll('\r\n','\n');
  assert.equal(sha(source),matrix.activeStrictWorker);
  const ctx={TextEncoder,TextDecoder,atob,postMessage:r=>ctx.result=structuredClone(r)};
  runInNewContext(source,ctx);
  const version='17.5.1.6';
  let verified=0,structural=0,rejected=0,omissions=0,early=0,gatewayOrder=0,comparisons=0;
- for(const [part,rows] of [['gateways',gatewaysCases()],['gatewaycustom',gatewaycustomCases()]]){
+ const services=ipv6?[['vsix',vsixCases()],['vsixcustom',vsixcustomCases()]]:
+  [['gateways',gatewaysCases()],['gatewaycustom',gatewaycustomCases()]];
+ for(const [part,rows] of services){
   const record=await readObservation(part);
   for(const [p,modules] of profiles.entries()){
    const base=modeledBaseline(modules);
@@ -37,7 +52,8 @@ export async function gatewayAudit(native=false){
      if(native){
       const input=JSON.stringify({operation:'verify',mode:'merge',base,change,target:version,strict:true,rollback});
       const cli=spawnSync('offline/bin/linux-x86_64/bigip-offline',['review','-'],{input,env:{},encoding:'utf8',timeout:10000});
-      assert.equal(cli.status,{PASS:0,FAIL:1,REVIEW:2}[tx.status]);
+      if(cli.error)throw cli.error;
+      assert.equal(cli.status,{PASS:0,FAIL:1,REVIEW:2}[tx.status],module);
       assert.deepEqual(JSON.parse(cli.stdout),tx,module);
       comparisons++;
      }
@@ -68,14 +84,12 @@ export async function gatewayAudit(native=false){
     assert.deepEqual(restored.manual_rollback.residual_objects,[]);
     assert.deepEqual(lines.toSorted(),change.trimEnd().split('\n').map(l=>'delete '+l.split(' {')[0]).sort(),module);
     if(pass)verified++;else structural++;
-    // Every accepted service in these two fixed suites uses /24 self
-    // networks. Find dependencies from the submitted addresses without
-    // consulting the verifier. Try removing each self IP immediately
-    // before each dependent route, including a second, narrower route.
-    const locals=Array.from(change.matchAll(/^(net self \S+) \{ address ([0-9.]+)\.\d+\/24 /gm));
+    // Try removing each self IP immediately before its dependent
+    // route, including narrower prefixes and single-host overrides.
+    const locals=Array.from(change.matchAll(/^(net self \S+) \{ address (\S+) /gm));
     assert.equal(locals.length,2,module);
-    for(const [,name,subnet] of change.matchAll(/^(net route \S+) .* gw ([0-9.]+)\.\d+ \}/gm)){
-     const owners=locals.filter(m=>m[2]===subnet);
+    for(const [,name,gateway] of change.matchAll(/^(net route \S+) .* gw (\S+) \}/gm)){
+     const owners=locals.filter(m=>connectedNetwork(m[2])(gateway));
      assert.equal(owners.length,1,module);
      const drop='delete '+owners[0][1],at=lines.indexOf('delete '+name);
      assert.ok(at>=0&&lines.indexOf(drop)>at,module);
@@ -113,4 +127,4 @@ export async function gatewayAudit(native=false){
  }
  return {verified,structural,rejected,omissions,early,gatewayOrder,comparisons,committedRecovery:false,trafficVerified:false};
 }
-if(import.meta.main)console.log(await gatewayAudit(process.argv.includes('--native')));
+if(import.meta.main)console.log(await gatewayAudit(process.argv.includes('--native'),process.argv.includes('--ipv6')));
