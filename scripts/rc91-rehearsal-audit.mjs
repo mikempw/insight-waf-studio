@@ -75,7 +75,7 @@ export async function rehearsalAudit(native=false,selected=parts,output=null){
  try{
   if(dir){
    const binary=readFileSync('offline/bin/linux-x86_64/bigip-offline');
-   assert.equal(hash(binary),'8560760eebd858c1a495cfdcec8778e1d98f3b608e12bc6277b5f611a4855a96');
+   assert.equal(hash(binary),'12a9d4350fafa9a41c795601fc3e6fedffc32a35a877e6eaefe9586a89c397a5');
    writeFileSync(join(dir,'verify'),binary,{mode:0o500,flag:'wx'});
   }
   for(const part of selected)for(const [i,row] of selectCases('rc88-full-asm-'+part).entries())for(const modules of profiles){
@@ -99,7 +99,7 @@ export async function rehearsalAudit(native=false,selected=parts,output=null){
     if(!seen.has(key)){
      seen.add(key);
      rows.push([part,i,hash(change),start.receiptPins[part],modules.replaceAll(',','+'),ref.strict,
-      inv.modules.replaceAll(',','+'),inv.baselineSha256,inv.serviceCode,inv.omissions,1,'BLOCK']);
+      inv.modules.replaceAll(',','+'),inv.baselineSha256,[inv.serviceCode,inv.secondaryCode].filter(Boolean).join("+"),inv.omissions,1,'BLOCK']);
     }
    }
    total++;
@@ -131,7 +131,7 @@ export async function rehearsalAudit(native=false,selected=parts,output=null){
   if(inventory){
    const inputs=new Set(rows.map(row=>row[2])).size;
    const omissions=rows.reduce((total,row)=>total+row[9],0);
-   assert.deepEqual([inputs,rows.length,omissions],[345,588,4060]);
+   assert.deepEqual([inputs,rows.length,omissions],[360,618,4326]);
    const header='group,index_zero_based,proposal_sha256,original_receipt_sha256,original_modules,original_status,synthetic_modules,synthetic_baseline_sha256,service_block,omissions_blocked,wrong_targets_blocked,deployment';
    const csv=[header,...rows.map(row=>row.join(','))].join('\n')+'\n';
    if(output)writeFileSync(output,csv,{mode:0o600,flag:'wx'});

@@ -453,7 +453,7 @@ export function verification({$,work,api,secured,host,download}){
     note('No live rollback was performed. Do not change provisioning to reproduce a lab example.');
     return panel;
   }
-  function syntheticInventory({modules,base,serviceCode,serviceReason,omissions}){
+  function syntheticInventory({modules,base,serviceCode,serviceReason,secondaryCode,secondaryReason,setting,omissions}){
     const panel=document.createElement('details'),title=document.createElement('summary');
     panel.id='vSyntheticInventory';
     title.textContent='Synthetic inventory · Deployment blocked';
@@ -465,7 +465,14 @@ export function verification({$,work,api,secured,host,download}){
     };
     line('strong',modules.toUpperCase().split(',').join(' + '));
     line('p',serviceCode+' · '+serviceReason);
-    if(serviceCode==='APM_PAIR')
+    if(secondaryCode)line('p',secondaryCode+' · '+secondaryReason);
+    if(setting){
+      line('p','Compare the setting · '+setting.advice);
+      line('p',(setting.sameService?'The example keeps the service names and endpoints.':
+        'The example uses different names, addresses and ports. Apply only the setting guidance.')+
+        ' Both VEs accepted the separate example. The model still blocks it because the access policy is empty.');
+    }
+    if(serviceCode==='APM_PAIR'||secondaryCode)
       line('p','Both lab VEs accepted this declaration during validation with their original profiles. Only the separate model included both APM and ASM. Check the intended access paths and WAF protection on a matching sandbox.');
     line('p','Studio blocked a rollback that targeted the wrong object.'+
       (omissions?' It also blocked all '+omissions+' attempts with a missing step.':'')+

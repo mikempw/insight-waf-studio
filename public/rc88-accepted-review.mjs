@@ -81,8 +81,8 @@ async function replay(input,inspect,forward,status,undo,risk=null){
    gate.verified===pass&&gate.status===(pass?'VERIFIED':'BLOCKED'));
  }
  if(Array.isArray(risk)){
-  // The paired APM filter examples can carry both an empty backend
-  // and a detached category. Require every block on each replay.
+  // APM filters and combined access services can carry several hazards.
+  // Require every block on each replay, including failed controls.
   const severe=r.factors.filter(f=>f.points>=80);
   const expected=status==='FAIL'?[...risk,'ROLLBACK_BLOCKED']:risk;
   check(forward==='PASS'&&r.decision==='BLOCK'&&severe.length===expected.length&&
@@ -318,15 +318,65 @@ async function denyService(original,example){
   tlsfixExamples().some(r=>r.text===original.change&&
    ['protected-standard','protected-source','protected-forward','protected-inherit'].includes(r.id));
  check(fixed);
- for(const modules of ['asm,ltm','apm,ltm']){
+ await pairedAccessHold(original);
+}
+
+// Determine the second hold from the original indexed declaration, never
+// from the synthetic result whose two independent factors we must verify.
+function accessHazard(original){
+ const ref=matrixLookup(original);
+ if(!ref?.warnings.includes('ACCESS_PROFILE_REVIEW')||!ref.warnings.includes('WAF_ATTACHMENT_SCOPE'))return null;
+ const hazards=ref.warnings.filter(code=>['SNAT','SNAT_MODE_REVIEW','SNAT_DUPLICATE_REVIEW',
+  'SNAT_FAMILY','PERSIST_DEFAULT','PERSIST_DUPLICATE_COOKIE'].includes(code));
+ check(hazards.length<=1);
+ // Only these two mixed IPv4 + IPv6 pools (SNAT 105 and holdout 70)
+ // lack a family warning in the original, less provisioned inventory.
+ if(['ddd56bfb49be81b6c918efc73c23c636c7522da89471987344401e4e843130fd',
+     '8dd148a4bd82f59142555cd644797171e01c5e339d8194ac453fd4e72d06e617'].includes(original.proposalSha256)){
+  check(!hazards.length||hazards[0]==='SNAT_FAMILY');
+  return 'SNAT_FAMILY';
+ }
+ return hazards[0]??null;
+}
+
+async function pairedAccessHold(original,secondary=null){
+ for(const modules of labProfiles){
   const query=await context(modules,modeledBaseline(modules),original.change);
   const ref=matrixLookup(query);
-  check(ref?.exact&&!ref.conflict&&!ref.template&&ref.eligible===false&&
+  check(acceptedRecord(ref)&&
    ref.version===version&&ref.build===build&&ref.modules===modules&&
    ref.proposalSha256===original.proposalSha256&&ref.baselineSha256===query.baselineSha256&&
-   ref.native==='ACCEPTED'&&!ref.codes.length&&ref.strict==='REVIEW'&&ref.rollback===false&&
+   ref.strict==='REVIEW'&&ref.rollback===false&&accessHazard(query)===secondary&&
    ['ACCESS_PROFILE_REVIEW','WAF_ATTACHMENT_SCOPE','ROLLBACK_REQUIRED'].every(k=>ref.warnings.includes(k)));
  }
+}
+
+// Compare a complete, separately recorded service. Never substitute
+// addresses or policy names into a declaration and reuse its receipt.
+async function accessSetting(original,example,code,inspect){
+ const persistence=code.startsWith('PERSIST');
+ const rows=persistence?(await import('./rc91-persistence-examples.mjs')).persistenceExamples():
+  (await import('./rc91-snat-examples.mjs')).snatExamples();
+ const sameService=rows.some(row=>row.group==='combined'&&row.text===original.change);
+ const choices={
+  SNAT:['pool','Specify type snat and reference the two-address pool.'],
+  SNAT_MODE_REVIEW:['pool','Use type snat if the pool is intended. Confirm the return path before changing modes.'],
+  SNAT_DUPLICATE_REVIEW:['single','List one translation address once. Confirm translation capacity.'],
+  SNAT_FAMILY:['single','Use a single IPv4 translation for the IPv4 backends. Verify address ownership and routing.'],
+  PERSIST_DEFAULT:['first','Set cookie as the default and explicitly mark source address as secondary.'],
+  PERSIST_DUPLICATE_COOKIE:['cookie','Keep one default cookie profile. Confirm session affinity with the application.']
+ };
+ const [suffix,advice]=choices[code];
+ const row=rows.find(r=>r.id==='combined-'+suffix);
+ check(row&&row.text!==original.change);
+ const comparison=await context(example.modules,example.base,row.text);
+ await pairedAccessHold(comparison);
+ const risk=['ACCESS_PROFILE_REVIEW'];
+ const checkSetting=await replay(comparison,inspect,'PASS','PASS',null,risk);
+ const undo=checkSetting.generated_rollback.script;
+ const manual=await replay(comparison,inspect,'PASS','PASS',undo,risk);
+ check(JSON.stringify(checkSetting.change_report.factors)===JSON.stringify(manual.change_report.factors));
+ return Object.freeze({...flags,advice,sameService,proposalSha256:comparison.proposalSha256});
 }
 
 // The RC.91 additions have their own observed profiles. Keep the initial
@@ -334,18 +384,33 @@ async function denyService(original,example){
 // A nominal inventory can support a complete inverse and still have an
 // unsafe service. Keep both the original hold and the separate traffic block.
 // Do not expose a script for a baseline the operator did not supply.
-async function blockedInventory(original,before,example,generated,inspect){
+async function blockedInventory(original,before,example,generated,inspect,secondary){
  check(example.change===original.change&&example.base!==original.base&&
   example.proposalSha256===original.proposalSha256&&example.baselineSha256!==original.baselineSha256);
  const factors=generated.change_report.factors;
  const hazards=factors.filter(f=>f.points>=80);
- check(hazards.length===1);
- const {code,reason}=hazards[0];
+ check(hazards.length===(secondary?2:1));
+ const primary=secondary?hazards.find(f=>f.code==='ACCESS_PROFILE_REVIEW'):hazards[0];
+ check(primary);
+ const {code,reason}=primary;
  const names=before.changes.map(c=>c.object);
  const has=prefix=>names.some(name=>name.startsWith(prefix+' '));
  const nominal=m=>example.modules.split(',').includes(m);
  const dns=['DNS_SITE_ORDER','DNS_QUERY_TRANSPORT','DNS_SITE_METHOD'].includes(code);
  const deny=has('apm policy agent ending-deny');
+ let extra;
+ if(secondary){
+  check(!deny&&example.modules==='apm,asm,ltm'&&example.base===modeledBaseline(example.modules)&&
+   has('asm policy')&&has('ltm policy')&&has('ltm pool')&&has('ltm node')&&
+   (secondary.startsWith('SNAT')?has('ltm snatpool'):!has('ltm snatpool'))&&
+   reason.includes('no configured decision path')&&reason.includes('WAF'));
+  const second=hazards.find(f=>f.code===secondary);
+  check(second&&second.reason!==reason&&
+   factors.filter(f=>f.code===code||f.code===secondary).length===2);
+  extra={secondaryCode:secondary,secondaryReason:second.reason};
+  await pairedAccessHold(original,secondary);
+  extra.setting=await accessSetting(original,example,secondary,inspect);
+ }
  if(deny){
   check(code==='APM_PAIR'&&hazards[0].points===80&&reason.includes('Deny')&&reason.includes('WAF')&&
    has('apm profile access')&&has('apm policy access-policy')&&has('apm policy policy-item')&&
@@ -362,17 +427,18 @@ async function blockedInventory(original,before,example,generated,inspect){
    has('gtm server')&&has('asm policy')&&has('ltm policy')&&has('ltm virtual')&&has('ltm pool')||
   dns&&nominal('gtm')&&has('gtm wideip'));
  const expected=JSON.stringify(factors);
- const strict=await replay(example,async()=>generated,'PASS','PASS',null,code);
+ const risk=secondary?[code,secondary]:code;
+ const strict=await replay(example,async()=>generated,'PASS','PASS',null,risk);
  const undo=strict.generated_rollback.script,lines=undo.trimEnd().split('\n');
  check(lines.length===strict.generated_rollback.command_count&&names.length===lines.length&&
   before.changes.every(c=>c.action==='create'&&lines.includes('delete '+c.object))&&
   strict.changes.length===names.length&&strict.changes.every(c=>c.action==='create'&&names.includes(c.object)));
- const full=await replay(example,inspect,'PASS','PASS',undo,code);
+ const full=await replay(example,inspect,'PASS','PASS',undo,risk);
  check(JSON.stringify(full.change_report.factors)===expected);
  // A one-line omission would request generation again. Test a different
  // target instead. Multi-object checks also exercise every omission.
  async function control(script,missing){
-  const failed=await replay(example,inspect,'PASS','FAIL',script,code);
+  const failed=await replay(example,inspect,'PASS','FAIL',script,risk);
   check(failed.manual_rollback.residual_objects.includes(missing)&&
    JSON.stringify(failed.change_report.factors.filter(f=>f.code!=='ROLLBACK_BLOCKED'))===expected);
  }
@@ -384,7 +450,7 @@ async function blockedInventory(original,before,example,generated,inspect){
  return Object.freeze({...flags,base:example.base,modules:example.modules,
   baselineSha256:example.baselineSha256,proposalSha256:example.proposalSha256,
   modeledRestoration:true,negativeControlRejected:true,omissions:lines.length>1?lines.length:0,
-  serviceCode:code,serviceReason:reason});
+  serviceCode:code,serviceReason:reason,...extra});
 }
 
 async function pairedRehearsal(original,inspect,risk){
@@ -466,14 +532,15 @@ async function pairedRehearsal(original,inspect,risk){
  const basic=()=>held('STRUCTURAL_ONLY',structure.message+' '+actionFor(before),true);
  if(!example)return basic();
  const generated=await inspect({mode:1,strict:true,base:example.base,change:example.change,network:'',target:version});
- if(generated.status==='PASS'&&before.changes.some(c=>c.object.startsWith('apm policy agent ending-deny ')))
+ const secondary=generated.status==='PASS'?accessHazard(original):null;
+ if(generated.status==='PASS'&&(secondary||before.changes.some(c=>c.object.startsWith('apm policy agent ending-deny '))))
   check(generated.change_report?.decision==='BLOCK');
  if(generated.status==='PASS'&&generated.change_report?.decision==='BLOCK'){
   check(!suggestion&&!risk);
-  const inventory=await blockedInventory(original,before,example,generated,inspect);
+  const inventory=await blockedInventory(original,before,example,generated,inspect,secondary);
   return Object.freeze({...held('STRUCTURAL_ONLY',structure.message+
    ' Only the synthetic inventory restored the model under strict verification. Deployment remains blocked. '+
-   inventory.serviceReason+' '+reason,true),inventory});
+   [inventory.serviceReason,inventory.secondaryReason,reason].filter(Boolean).join(' '),true),inventory});
  }
  if(generated.status!=='PASS'){
   check(!suggestion);

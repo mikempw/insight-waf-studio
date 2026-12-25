@@ -28,3 +28,28 @@ export function snatAlternative(text){
  if(!candidate||candidate.text===text)return null;
  return Object.freeze({id:candidate.id,text:candidate.text,advice:fix[1]});
 }
+
+// The varied services have different ports, declarations and addresses.
+// Never apply the parent template's repair text to one of these services.
+// The caller also checks the full proposal and repair on both lab profiles.
+let comparisons;
+export async function variedSnatPair(text){
+ if(!comparisons){
+  const [{novelExamples},{holdoutExamples},{repairsExamples}]=await Promise.all([
+   import('./rc91-novel-examples.mjs'),import('./rc91-holdout-examples.mjs'),import('./rc91-repairs-examples.mjs')
+  ]);
+  const targets=new Map(repairsExamples().map(row=>[row.id,row]));
+  const paired=new Map();
+  for(const row of [...novelExamples(),...holdoutExamples()]){
+   const target=targets.get(row.id+'-repair');
+   if(!target||target.group!==row.group||target.text===row.text)continue;
+   const key=row.id.split('-').slice(2).join('-');
+   if(!fixes.has(key)||paired.has(row.text))throw Error('Unexpected translation comparison');
+   const advice=key==='no-pool'?'Declare and attach a translation pool. Verify its address, port capacity and return route.':fixes.get(key)[1];
+   paired.set(row.text,Object.freeze([advice,target.text]));
+  }
+  if(paired.size!==54||paired.size!==targets.size)throw Error('Incomplete translation comparisons');
+  comparisons=paired;
+ }
+ return comparisons.get(text)??null;
+}
