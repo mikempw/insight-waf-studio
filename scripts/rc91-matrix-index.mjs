@@ -242,7 +242,7 @@ export async function generate(native=false){
   }
  }
  assert.equal(lookup.size,748);
- assert.equal(Object.keys(activeStrict).length,451);
+ assert.equal(Object.keys(activeStrict).length,452);
  const data={version,build,worker,activeStrictWorker,activeStrict,profiles,baselines,times,changes,
   results:[...table.keys()].map(k=>JSON.parse(k)),lookup:Object.fromEntries(lookup)};
  return '// Generated from paired validation-only receipts by scripts/rc91-matrix-index.mjs.\nexport default '+JSON.stringify(data)+';\n';

@@ -1,10 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
 import {forecasts,compare,checkActiveForecast} from '../scripts/rc88-native-evidence.mjs';
 import {bindPrediction} from '../public/rc88-native.mjs';
 import {modeledBaseline} from '../public/merge-generator.mjs';
+import {readReceipt} from '../scripts/rc91-review-baseline.mjs';
+import {checkSharedReceipt} from './rc91-protocol-trial.mjs';
 
 test('native worker reproduces the frozen raw-input forecasts without archive lookups',async()=>{
  const frozen=JSON.parse(readFileSync('test/rc88-native-forecast.json'));
@@ -54,18 +57,39 @@ test('bind to the exact target and strict report without granting recovery',asyn
 
 test('RC.91 preserves the RC.88 forward predictions and strictly blocks 182 rejected originals and their measured variants',async()=>{
  const active=await forecasts(false,true);
- assert.equal(active.worker,'c98ebee4186750b304a1dbe57de7eb9fdfde197b2d45bc76c21e14e512f910bd');
+ assert.equal(active.worker,'43bc7082d0839b4cdb2e5ec1e767eda1234d12f663b694ea3ced11a0e2af3ae7');
  const frozen=JSON.parse(readFileSync('test/rc88-native-forecast.json'));
  checkActiveForecast(active,frozen);
  // Every newly accepted APM forecast is exact and profile-bound.
  const currentAPM=active.results.find(g=>g.part===5).rows;
  const priorAPM=frozen.results.find(g=>g.part===5).rows;
  const changed=currentAPM[1].flatMap((v,i)=>v[0]==='PASS'&&priorAPM[1][i][0]!=='PASS'?[i]:[]);
- assert.deepEqual(changed,[123,125,126]);
+ assert.deepEqual(changed,[123,125,126,149]);
  for(const i of changed){
   assert.deepEqual(currentAPM[0][i],priorAPM[0][i]);
   assert.deepEqual(currentAPM[1][i],['PASS','MODELED_PASS','STRICT_PASS']);
  }
+ // The separate validation-only readback cannot prove a committed undo.
+ // Keep both recorded acceptances distinct from the refused DoS batch.
+ const sharedText=readFileSync('test/rc91-ve-shared.json','utf8').replaceAll('\r\n','\n');
+ assert.equal(createHash('sha256').update(sharedText).digest('hex'),'a6609bb7973cad16f9eece94c34e10de8c0de8df66d5c0b42613770b646e4bdd');
+ const shared=checkSharedReceipt(JSON.parse(sharedText));
+ assert.equal(shared.rollbackVerified,false);
+ for(const report of readReceipt(5).reports){
+  for(const i of [145,149])assert.deepEqual(report[i],[0,'ACCEPTED']);
+ }
+ for(const [side,report] of shared.reports.entries()){
+  assert.deepEqual(report.rows.filter(([name])=>name.startsWith('category')),
+   [['category','ACCEPTED',null],['category-inverse','ACCEPTED',null]]);
+  assert.deepEqual(report.rows.filter(([name])=>name.startsWith('dos')),side===0?
+   [['dos','ACCEPTED',null],['dos-inverse','MCPD_REJECTED','01070295:3']]:
+   [['dos','UNCLASSIFIED','1:UNEXPECTED'],['dos-inverse','UNCLASSIFIED','1:UNEXPECTED']]);
+  assert.deepEqual(currentAPM[side][145],priorAPM[side][145]);
+ }
+ const misplaced=structuredClone(active);
+ misplaced.results.find(g=>g.part===5).rows[1][145]=currentAPM[1][149];
+ assert.throws(()=>checkActiveForecast(misplaced,frozen));
+ assert.throws(()=>compare(misplaced,true));
  // Both VEs accepted the inactive/disabled policies. Only the ASM
  // inventory supports the modeled inverse. Never transfer it to APM.
  let asm=0;

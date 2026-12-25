@@ -130,10 +130,36 @@ pub(super) fn references(items: &[Tok], name: &str) -> bool {
     })
 }
 
+// The paired RC.91 inspection could list the URL category family on both
+// original VEs. Each accepted the detached create and the same batch with
+// deletion. This is evidence for local object removal only, never for URL
+// filtering, registration, or a committed change on the APM appliance.
+pub(crate) fn apm_category(o: &Obj, state: &Db, release: Option<[u32; 4]>) -> bool {
+    o.kind == CATEGORY
+        && asm_recovery::declaration(o, release)
+        && matches!(o.name.as_str(), "/Common/qa_category" | "/Common/rc91_category")
+        && o.fields.get("<body>").is_some_and(|f| {
+            matches!(f.args.as_slice(), [key, value] if key.word == "display-name"
+                && value.word == "qa" && key.group.is_none() && value.group.is_none())
+        })
+        && state.get("sys provision apm").is_some_and(nominal)
+        && state.get("sys global-settings").is_some_and(|g| {
+            g.source == "baseline" && g.fields.get("<body>").is_some_and(|f| {
+                matches!(f.args.as_slice(), [key, host] if key.word == "hostname"
+                    && host.word == "lab.example.invalid")
+            })
+        })
+        && crate::dns::modeled_lab(state)
+        // The APM VE did not expose the ASM namespace. Even an empty
+        // neighboring policy has no matching readback on this inventory.
+        && !state.values().any(|other| other.kind == "asm policy")
+        && crate::isolated_recovery::detached(o, state)
+}
+
 pub(crate) fn supported(o: &Obj, state: &Db, release: Option<[u32; 4]>) -> bool {
     if !kind(&o.kind)
         || !asm_recovery::declaration(o, release)
-        || !provisioned(state, &o.kind)
+        || !(provisioned(state, &o.kind) || apm_category(o, state, release))
         || (o.kind == FILTER && !o.name.strip_prefix("/Common/").is_some_and(crate::isolated_recovery::partition))
         || state
             .get("sys provision ltm")

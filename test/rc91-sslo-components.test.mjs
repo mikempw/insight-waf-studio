@@ -113,6 +113,7 @@ test('each original, reduction and negative control binds to its own paired obse
    return {status,tx};
   }
   const counts={pass:0,review:0,passBlocked:0,reviewNoBackend:0,tripleSyntax:0,pairSyntax:0};
+  const categoryPairs=new Set(['ltm','irules','tls','net','sys','cm','auth','dos'].map(f=>f+'+url-db'));
   for(const {part,i,j,triple,pair,tripleControl,pairControl} of examples()){
    const {tx:full}=await verify(part,i,triple.proposal,false);
    assert.equal(full.status,'REVIEW');
@@ -124,12 +125,17 @@ test('each original, reduction and negative control binds to its own paired obse
    if(badPair==='SYNTAX_REJECTED')counts.pairSyntax++;
    const {tx}=await verify('pairs',j,pair.proposal,false);
    const risks=tx.change_report.factors.map(f=>f.code);
-   const emptyPool=risks.includes('NO_BACKEND');
+   const emptyPool=pair.key.split('+').includes('ltm');
+   assert.equal(risks.includes('NO_BACKEND'),emptyPool,pair.key);
+   const category=modules==='apm,ltm'&&categoryPairs.has(pair.key);
+   const points=tx.change_report.factors.filter(f=>f.code==='URL_CATEGORY_UNTESTED').map(f=>f.points);
+   assert.deepEqual(points,category?[80]:[],pair.key);
+   if(category)assert.equal(tx.status,pair.key==='dos+url-db'?'REVIEW':'PASS',pair.key);
    if(tx.status==='PASS'){
     counts.pass++;
-    if(emptyPool)counts.passBlocked++;
-    assert.equal(tx.change_report.decision,emptyPool?'BLOCK':'READY_FOR_REVIEW');
-    assert.deepEqual(risks,emptyPool?['NO_BACKEND','UNTESTED']:[]);
+    if(emptyPool||category)counts.passBlocked++;
+    assert.equal(tx.change_report.decision,emptyPool||category?'BLOCK':'READY_FOR_REVIEW');
+    assert.deepEqual(risks,[...(category?['URL_CATEGORY_UNTESTED']:[]),...(emptyPool?['NO_BACKEND','UNTESTED']:[])]);
    }else{
     assert.equal(tx.status,'REVIEW');
     assert.equal(tx.change_report.decision,'BLOCK');
@@ -141,6 +147,6 @@ test('each original, reduction and negative control binds to its own paired obse
   assert.equal(refs.size,136*4);
   assert.deepEqual(counts,p===0?
    {pass:45,review:91,passBlocked:9,reviewNoBackend:7,tripleSyntax:12,pairSyntax:13}:
-   {pass:28,review:108,passBlocked:7,reviewNoBackend:9,tripleSyntax:12,pairSyntax:13});
+   {pass:35,review:101,passBlocked:14,reviewNoBackend:8,tripleSyntax:12,pairSyntax:13});
  }
 });

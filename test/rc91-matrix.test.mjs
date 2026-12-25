@@ -58,7 +58,11 @@ test('new declarations are disjoint, finite, byte-bound and independently predic
  for(const [index,original] of plan.results.filter(r=>scopes.includes(r.part)).entries()){
   const changes=compareForecasts(original,active.results[index]);
   const passes=changes.filter(([i,p])=>active.results[index].rows[p].strict[i]==='P');
-  if(original.part==='pairs')assert.equal(passes.length,53);
+  if(original.part==='pairs'){
+   assert.equal(passes.length,60);
+   const categories=new Set([16,124,131,137,142,146,149]);
+   assert.deepEqual(passes.filter(([i,p])=>p===1&&categories.has(i)),[...categories].map(i=>[i,1]));
+  }
   else assert.deepEqual(passes,({stacks:[[4,1],[36,1]],constraints:[[8,1]]})[original.part]??[]);
   assert.equal(changes.length-passes.length,({controls:234,stacks:64})[original.part]??0);
  }

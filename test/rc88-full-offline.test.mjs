@@ -129,7 +129,7 @@ async function declarations(){
    texts.set(digest,text);
   });
   assert.equal(engine,index.engine);
-  assert.equal(hash(worker),'9339190ca4a5682eaee50e29c22c415133e213fd282a80419099b00fe09f4e67');
+  assert.equal(hash(worker),'54eca8d7e4d7b1b010ba1c947b7b5702ea72018fdb1b1f10d66d25854510640b');
   assert.deepEqual([...excluded],['cf06c17b230bebe6c0737cd8c96b2ff81faf815a09a7efb8df008fd818bc8182']);
   assert.equal(texts.size,1353);
   assert.equal([...texts.values()].filter(t=>t.includes('@EPHEMERAL@')).length,2);
@@ -142,7 +142,21 @@ async function declarations(){
 test('both VE profiles replay all 1,353 unique declarations without passing any matching archived rejection',
  {timeout:180000},async t=>{
  const entries=await declarations(),{dependencies,paired}=await dependencyChanges();
- assert.equal(hash(binary),'a624cb5f852e92f94b38e7b3cbc6faddf55c1d0bebabb27740db8fb5f645ba14');
+ assert.equal(hash(binary),'292d4a364c8ff9ed83a3cc3c02f24a55c403ac07294610ce7e232fcbbd3c17a9');
+ // Same-batch TMSH validation was discarded. Preserve both the original
+ // merge receipts and the different result for deleting DoS in that batch.
+ const sharedText=readFileSync(new URL('./rc91-ve-shared.json',import.meta.url),'utf8').replaceAll('\r\n','\n');
+ assert.equal(hash(sharedText),'a6609bb7973cad16f9eece94c34e10de8c0de8df66d5c0b42613770b646e4bdd');
+ const shared=JSON.parse(sharedText);
+ assert.deepEqual([shared.profiles,shared.validationOnly,shared.unchanged,shared.rollbackVerified,shared.deploymentEnabled],
+  [start.profiles,true,true,false,false]);
+ for(const report of shared.reports){
+  assert.deepEqual(report.rows.slice(4),['category','category-inverse','review-category','review-category-inverse']
+   .map(id=>[id,'ACCEPTED',null]));
+  assert.ok(report.namespaces.some(([name,result])=>name==='sys-url-db-url-category'&&result==='OK'));
+ }
+ assert.deepEqual(shared.reports[0].rows.slice(2,4),[['dos','ACCEPTED',null],['dos-inverse','MCPD_REJECTED','01070295:3']]);
+ assert.deepEqual(shared.reports[1].rows.slice(2,4),[['dos','UNCLASSIFIED','1:UNEXPECTED'],['dos-inverse','UNCLASSIFIED','1:UNEXPECTED']]);
  const browser={TextEncoder,TextDecoder,atob,postMessage:r=>browser.result=r};
  runInNewContext(worker,browser);
  const dir=native?mkdtempSync(join(tmpdir(),'studio-rc88-parity-')):null;
@@ -197,8 +211,9 @@ test('both VE profiles replay all 1,353 unique declarations without passing any 
     const proof=inverseProof(part,ordinal);
     const promoted=Boolean(proof&&(proof[2]&(1<<profileIndex)));
     const asm=promoted&&proof[2]===1;
+    const category=profileIndex===1&&part===5&&ordinal===149;
     const operational=asm||promoted&&proof[2]===3;
-    beforeRisk.push(operational?previous:status);
+    beforeRisk.push(operational||category?previous:status);
     const stricter=previous!==status;
     prePass.push(promoted?previous:status);
     const field=refusalCodes[part]?.[ordinal];
@@ -209,7 +224,16 @@ test('both VE profiles replay all 1,353 unique declarations without passing any 
     preClosure.push(original);
     preTransport.push(dependency||stricter||transportCode?'REVIEW':status);
     prior.push(changeInRules?'REVIEW':status);
-    if(proof?.[2]===1){
+    if(part===5&&ordinal===145){
+     assert.deepEqual(observations,[[0,'ACCEPTED'],[0,'ACCEPTED']],ref);
+     assert.equal(report.decision,'BLOCK',ref);
+     assert.equal(status,original,ref);
+     if(profileIndex===0){
+      assert.deepEqual(row.slice(6,11),['ACCEPTED','PASS',true,[],[]],ref);
+      assert.equal(r.generated_rollback.script,'delete security dos profile /Common/qa_dos\n',ref);
+      assert.deepEqual(report.factors.map(f=>[f.code,f.points]),[['DOS_COMBINED_DELETE',80]],ref);
+     }else assert.deepEqual([status,r.rollback_gate.verified,row],['REVIEW',false,undefined],ref);
+    }else if(proof?.[2]===1){
      const disabled=part===3&&ordinal===181;
      const code=disabled?'ASM_DISABLED':'ASM_ASSOCIATION';
      assert.deepEqual(observations,[[0,'ACCEPTED'],[0,'ACCEPTED']],ref);
@@ -246,8 +270,13 @@ test('both VE profiles replay all 1,353 unique declarations without passing any 
     }else if(promoted){
      // The RC.88 archive has only ASM evidence for these objects. Keep
      // that history unchanged and bind APM to the later paired receipts.
+     // APM category removal is modeled only. Classification remains blocked.
      assert.deepEqual([profile,part,previous,status,row,report.decision,r.native_verified],
-      ['apm,ltm',5,'REVIEW','PASS',undefined,'READY_FOR_REVIEW',false],ref);
+      ['apm,ltm',5,'REVIEW','PASS',undefined,category?'BLOCK':'READY_FOR_REVIEW',false],ref);
+     if(category){
+      assert.deepEqual(report.factors.map(f=>[f.code,f.points]),[['URL_CATEGORY_UNTESTED',80]],ref);
+      assert.equal(r.generated_rollback.script,'delete sys url-db url-category /Common/qa_category\n',ref);
+     }
      checkStrict(part,ordinal,original,observations[profileIndex],r);
      assert.deepEqual([proof[0],proof[1],proof[2]],[digest,hash(r.generated_rollback.script),2],ref);
      assert.equal(r.generated_rollback.command_count,1);
@@ -343,12 +372,12 @@ test('both VE profiles replay all 1,353 unique declarations without passing any 
    assert.equal(deltas.length,135);
    fieldDeltas.sort((a,b)=>a[0]-b[0]||a[1]-b[1]);
    assert.equal(fieldDeltas.length,24);
-   assert.deepEqual(passes.sort((a,b)=>a-b),profileIndex===1?[123,125,126]:[]);
+   assert.deepEqual(passes.sort((a,b)=>a-b),profileIndex===1?[123,125,126,149]:[]);
    assert.deepEqual(holds,{MONITOR_ZERO:2,POOL_PRIORITY_CAPACITY:9,RATE_MASK_SCOPE:18});
    const expectedAsm=[125,126,127,128,130,131,132,133,135,136,137,138,140,141,142,143].map(i=>[1,i]);
    expectedAsm.push([3,142],[3,181]);
    assert.deepEqual(asmRecovered.sort(([p,i],[q,j])=>p-q||i-j),profileIndex===1?[]:expectedAsm);
-   assert.deepEqual(counts(statuses),profileIndex===1?[819,313,221]:[817,313,223]);
+   assert.deepEqual(counts(statuses),profileIndex===1?[820,313,220]:[817,313,223]);
    assert.deepEqual([counts(beforeRisk),hash(JSON.stringify(beforeRisk))],profileIndex===1?
     [[790,313,250],'598fdc76b1fe4cb06d4dd85be8cb683126f36d626872f30745634687215dda5c']:tightened.get(profile).slice(0,2));
    assert.deepEqual([counts(prePass),hash(JSON.stringify(prePass)),hash(JSON.stringify(fieldDeltas))],tightened.get(profile));

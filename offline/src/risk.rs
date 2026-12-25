@@ -191,6 +191,20 @@ pub(super) fn inspect(r: &mut Value, base: &Db, state: &Db) {
     // Preserve operational holds even after every new object can be removed.
     if r["mode"] == "merge" && r["target_version"] == "17.5.1.6" && base.len() == 3 {
         let release = Some([17, 5, 1, 6]);
+        if crate::dns::modeled_lab(state) && state.contains_key("sys provision asm")
+            && state.get("security dos profile /Common/qa_dos").is_some_and(|o| {
+                o.source == "candidate" && o.fields.get("<body>").is_some_and(|f| {
+                    matches!(f.args.as_slice(), [k,v] if k.word == "description" && v.word == "qa")
+                })
+            })
+        {
+            factor(&mut factors, "DOS_COMBINED_DELETE", 80,
+                "On the ASM lab VE, the DoS profile create validated alone. MCPD rejected creation and deletion together (01070295:3). Keep rollback separate and verify removal against the resulting state.");
+        }
+        if state.values().any(|o| crate::extra_recovery::apm_category(o, state, release)) {
+            factor(&mut factors, "URL_CATEGORY_UNTESTED", 80,
+                "Both lab VEs accepted a detached URL category and a same-batch removal in validation only. Verify committed removal, URL database availability and filtering behavior before deployment.");
+        }
         if let Some((code, reason)) = crate::gateway_recovery::risk(state) {
             factor(&mut factors, code, 80, reason);
         }

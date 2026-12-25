@@ -183,6 +183,13 @@ test('replay 364 rejected observations and 12 warnings, checking both VEs for ev
    if(fullLookup(q).strict!==check.strict){
     assert.equal(replay.generated_rollback.matches_baseline,true);
     assert.equal(replay.rollback_gate.verified,true);
+    if(alt.text.startsWith('sys url-db url-category ')){
+     assert.equal(modules,'apm,ltm');
+     assert.deepEqual([fullLookup(q).strict,check.strict,check.reason,check.blocked],
+      ['REVIEW','PASS','RISK_BLOCK',true]);
+     assert.deepEqual(Array.from(replay.change_report.factors,f=>[f.code,f.points]),[['URL_CATEGORY_UNTESTED',80]]);
+     for(const report of readReceipt(5).reports)assert.deepEqual(report[149],[0,'ACCEPTED']);
+    }
     newInverses.push([modules,alt.text.trim(),replay.generated_rollback.script.trim()]);
    }
    assert.equal(check.decision,'ACCEPTED');
@@ -193,9 +200,11 @@ test('replay 364 rejected observations and 12 warnings, checking both VEs for ev
    tally[alt.strict]++;
   }
  }
- assert.deepEqual(tally,{REJECTED:362,WARNING:12,TEMPLATE:2,discarded:6,ldap:4,PASS:270,REVIEW:96});
- assert.deepEqual(newInverses,[['apm,ltm','cm device-group /Common/qa_group { type sync-only }',
-  'delete cm device-group /Common/qa_group']]);
+ assert.deepEqual(tally,{REJECTED:362,WARNING:12,TEMPLATE:2,discarded:6,ldap:4,PASS:271,REVIEW:95});
+ assert.deepEqual(newInverses.sort(),[
+  ['apm,ltm','cm device-group /Common/qa_group { type sync-only }','delete cm device-group /Common/qa_group'],
+  ['apm,ltm','sys url-db url-category /Common/qa_category { display-name qa }','delete sys url-db url-category /Common/qa_category']
+ ]);
  assert.equal(distinct.size,104);
  assert.equal(promoted,24);
  assert.equal(dependencies,340);

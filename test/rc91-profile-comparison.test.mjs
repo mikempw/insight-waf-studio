@@ -90,7 +90,7 @@ test('each profile comparison retains the original hold and replays the other in
    }
   }
  }
- assert.deepEqual([seen.size,compared.size,heldProfiles,peers,prior,blocks,omitted],[8880,511,699,323,386,205,6]);
+ assert.deepEqual([seen.size,compared.size,heldProfiles,peers,prior,blocks,omitted],[8880,481,669,293,385,199,6]);
 });
 
 test('reject stale inputs, substituted reports and attempts to reuse a successful inverse as a control',async()=>{
