@@ -151,3 +151,16 @@ test('RC.30 source persistence and FastHTTP traces retain every observed origin 
   assert.equal(result.manual_rollback.matches_baseline,true);
  }
 });
+
+test('changing only source translation invalidates the recorded HTTP fixture even with identical eligible origins',async()=>{
+ const original=await replay();
+ assert.equal(receipt.fixtureSHA256,sha(JSON.stringify([dual,dualUndo])));
+ assert.deepEqual(original.flow.after.snat,{type:'automap'});
+ const commands=dual.map(line=>line.replace('source-address-translation { type automap }','source-address-translation { type none }'));
+ assert.notEqual(receipt.fixtureSHA256,sha(JSON.stringify([commands,dualUndo])));
+ const changed=await replay({commands});
+ assert.deepEqual(changed.flow.after.snat,{type:'none'});
+ assert.deepEqual(eligible(changed),eligible(original));
+ assert.equal(changed.flow.rollback.matches_modeled_path,true);
+ assert.equal(changed.native_verified,false);
+});
