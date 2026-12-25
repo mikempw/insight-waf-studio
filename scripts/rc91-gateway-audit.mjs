@@ -86,12 +86,14 @@ export async function gatewayAudit(native=false,ipv6=false){
     if(pass)verified++;else structural++;
     // Try removing each self IP immediately before its dependent
     // route, including narrower prefixes and single-host overrides.
+    const usedSelf=new Set();
     const locals=Array.from(change.matchAll(/^(net self \S+) \{ address (\S+) /gm));
     assert.equal(locals.length,2,module);
     for(const [,name,gateway] of change.matchAll(/^(net route \S+) .* gw (\S+) \}/gm)){
      const owners=locals.filter(m=>connectedNetwork(m[2])(gateway));
      assert.equal(owners.length,1,module);
      const drop='delete '+owners[0][1],at=lines.indexOf('delete '+name);
+     usedSelf.add(drop);
      assert.ok(at>=0&&lines.indexOf(drop)>at,module);
      const wrong=lines.filter(s=>s!==drop).toSpliced(at,0,drop);
      const tx=await inspect(wrong.join('\n'));
@@ -114,7 +116,7 @@ export async function gatewayAudit(native=false,ipv6=false){
      // control deliberately places both self IPs on the same VLAN.
      if(line.startsWith('delete net vlan ')&&change.split(line.slice('delete net vlan '.length)+' ').length<3)continue;
      if(!/^delete (?:net vlan|ltm (?:pool|node)) /.test(line)&&
-        !(line.endsWith('_back')&&/-(?:standard|specific|split|lower|upper|mixed|omit-(?:front|back|both))$/.test(module)))continue;
+        !(ipv6?usedSelf.has(line):line.endsWith('_back')&&/-(?:standard|specific|split|lower|upper|mixed|omit-(?:front|back|both))$/.test(module)))continue;
      const bad=await inspect([line,...rest].join('\n'));
      assert.equal(bad.status,'FAIL',module+' first '+line);
      assert.equal(bad.manual_rollback.matches_baseline,false,module);

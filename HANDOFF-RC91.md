@@ -2,7 +2,7 @@
 
 ## Current paired validation
 
-Use the six `-gateways` files. Start with [static routes and backend paths](RC91-GATEWAYS.md) and [iRules and pool selection](RC91-IRULES.md) for the latest appliance comparisons. See the [DNS, HTTPS and WAF comparisons](RC91-DNS-WAF.md) for complete declarations, accepted alternatives and holdout tests. [Profile order and TLS settings](RC91-PROFILE-ORDER.md) describes the new listener comparisons. [Transport transactions](RC91-TRANSPORT-TRANSACTIONS.md) covers the paired TMSH trials, corrective examples and step-by-step rollback checks. Compare the earlier [FastL4, UDP and TLS file trials](RC91-TRANSPORT-PROFILES.md) and [HTTP/2 and connection reuse trials](RC91-HTTP2.md). These exercises verify configuration and modeled recovery. Production dispatch remains disabled.
+Use the six `-ipv6` files. [IPv6 gateway checks](RC91-IPV6.md) cover host routes, equivalent address spellings and different paths to each backend. Start with [static routes and backend paths](RC91-GATEWAYS.md) and [iRules and pool selection](RC91-IRULES.md) for the latest appliance comparisons. See the [DNS, HTTPS and WAF comparisons](RC91-DNS-WAF.md) for complete declarations, accepted alternatives and holdout tests. [Profile order and TLS settings](RC91-PROFILE-ORDER.md) describes the new listener comparisons. [Transport transactions](RC91-TRANSPORT-TRANSACTIONS.md) covers the paired TMSH trials, corrective examples and step-by-step rollback checks. Compare the earlier [FastL4, UDP and TLS file trials](RC91-TRANSPORT-PROFILES.md) and [HTTP/2 and connection reuse trials](RC91-HTTP2.md). These exercises verify configuration and modeled recovery. Production dispatch remains disabled.
 
 ## Earlier SNI cases
 

@@ -118,7 +118,11 @@ function plan({base,change,tx},{scope,record,sites,access}){
   check(rank>=0&&!state.has(name));
   if(kind==='gtm server')check(sites);
   if(kind==='net route'){
-   check(/^net route \/Common\/[a-zA-Z0-9_-]+ \{ network [0-9.]+\/2[45] gw [0-9.]+ \}\n$/.test(objects.get(name)));
+   // These exact recorded subnet-ID cases can be removed structurally.
+   // Keep REVIEW and the blocked rollback gate after the exercise.
+   const route=objects.get(name);
+   check(/^net route \/Common\/[a-zA-Z0-9_-]+ \{ network [0-9.]+\/2[45] gw [0-9.]+ \}\n$/.test(route)||
+    /^net route \/Common\/[a-zA-Z0-9_-]+ \{ network 2001:db8:[0-9a-f]+::\/(?:64|72) gw 2001:db8:[0-9a-f]+:: \}\n$/.test(route));
    check(names.some(s=>s.startsWith('net self '))&&names.some(s=>s.startsWith('ltm virtual ')));
   }
   // For these recorded custom profiles, delete a child before its

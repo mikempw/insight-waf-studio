@@ -76,7 +76,8 @@ const pins={
  iroutecustom:'97c2c07410c5e5329d8982062426c606f535ff926fead1d2d2d9e429826c734c',
  gateways:'7e5c6639c5715fbf1ca90ace99a9f223b53ece585e7441cf02ce54714249f598',
  gatewaycustom:'22c7700c2ef099f9a28eec6096d5a46b9a57d6c82255b1fefbaf1122ca432034',
- vsix:'45790c6d091af9d489fa90bf924820f85e6c0090944cf45d40a914607318159c'
+ vsix:'45790c6d091af9d489fa90bf924820f85e6c0090944cf45d40a914607318159c',
+ vsixcustom:'abae6b015dd543cc1fae6b7c072c6a2eabca0514f1a67c6848c6bfe429b64064'
 };
 export async function extendedIndex(native=false){
  const worker=read('public/offline-worker.js');
