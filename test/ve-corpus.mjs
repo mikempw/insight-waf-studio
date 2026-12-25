@@ -50,7 +50,7 @@ const dnsPins={
 };
 const usesApm=selection=>selection==='rc38-apm'||selection==='access'||selection==='apm-controls';
 const provisioned=key=>{
- if(/^rc88-full-apm-([0-6]|variants|followup|pairs|controls|stacks|constraints|transport|remedies|state|triples|links|contexts|listeners|explicit|selection|tiers|weights|routes|waf|guards|firewall|filter|persistence|derived|snat|translations|novel|holdout|repairs|sites|queries|access|accessfix|accessprobe|affinity|dual|edge|private|bindings|health|probes|cadence|limits|sni|tlsstack|tlsfix|hostnames|tlsparent|tlssequence|h2|h2mode|h2router|h2extra|dnswafcustom|iroutes|iroutecustom|gateways|gatewaycustom|vsix|vsixcustom|adminflags|statuswords|fireports|dnswaf|fastpath|fpcontrol|ceilings|aclmerge|cover[1-6])$/.test(key)||key==='rc88-cross-apm'||key==='rc82-apm'||key==='rc87-apm'||key==='rc88-predict-apm')return ['apm','ltm'];
+ if(/^rc88-full-apm-([0-6]|variants|followup|pairs|controls|stacks|constraints|transport|remedies|state|triples|links|contexts|listeners|explicit|selection|tiers|weights|routes|waf|guards|firewall|filter|persistence|derived|snat|translations|novel|holdout|repairs|sites|queries|access|accessfix|accessprobe|affinity|dual|edge|private|bindings|health|probes|cadence|limits|sni|tlsstack|tlsfix|hostnames|tlsparent|tlssequence|h2|h2mode|h2router|h2extra|dnswafcustom|iroutes|iroutecustom|gateways|gatewaycustom|vsix|vsixcustom|adminflags|statuswords|firefix|fireports|dnswaf|fastpath|fpcontrol|ceilings|aclmerge|cover[1-6])$/.test(key)||key==='rc88-cross-apm'||key==='rc82-apm'||key==='rc87-apm'||key==='rc88-predict-apm')return ['apm','ltm'];
  if(key==='rc41-mixed')return ['apm','asm','ltm'];
  if(key==='rc41-link')return ['asm','lc','ltm'];
  if(needsAfm(key))return ['afm','asm','gtm','ltm'];
@@ -107,6 +107,7 @@ import {gatewaysCases} from './rc91-gateways-cases.mjs';
 import {gatewaycustomCases} from './rc91-gatewaycustom-cases.mjs';
 import {vsixCases} from './rc91-vsix-cases.mjs';
 import {fireportsCases} from './rc91-fireports-cases.mjs';
+import {firefixCases} from './rc91-firefix-cases.mjs';
 import {statuswordsCases} from './rc91-statuswords-cases.mjs';
 import {adminflagsCases} from './rc91-adminflags-cases.mjs';
 import {vsixcustomCases} from './rc91-vsixcustom-cases.mjs';
@@ -138,7 +139,7 @@ import {contextCases} from './rc91-contexts.mjs';
 import {linkCases} from './rc91-links.mjs';
 import {stacks} from './rc91-stacks.mjs';
 import {combinations} from './rc91-combinations.mjs';
-const fullKey=key=>typeof key==='string'&&/^rc88-full-(asm|apm)-([0-6]|variants|followup|pairs|controls|stacks|constraints|transport|remedies|state|triples|links|contexts|listeners|explicit|selection|tiers|weights|routes|waf|guards|firewall|filter|persistence|derived|snat|translations|novel|holdout|repairs|sites|queries|access|accessfix|accessprobe|affinity|dual|edge|private|bindings|health|probes|cadence|limits|sni|tlsstack|tlsfix|hostnames|tlsparent|tlssequence|h2|h2mode|h2router|h2extra|dnswafcustom|iroutes|iroutecustom|gateways|gatewaycustom|vsix|vsixcustom|adminflags|statuswords|fireports|dnswaf|fastpath|fpcontrol|ceilings|aclmerge|cover[1-6])$/.test(key);
+const fullKey=key=>typeof key==='string'&&/^rc88-full-(asm|apm)-([0-6]|variants|followup|pairs|controls|stacks|constraints|transport|remedies|state|triples|links|contexts|listeners|explicit|selection|tiers|weights|routes|waf|guards|firewall|filter|persistence|derived|snat|translations|novel|holdout|repairs|sites|queries|access|accessfix|accessprobe|affinity|dual|edge|private|bindings|health|probes|cadence|limits|sni|tlsstack|tlsfix|hostnames|tlsparent|tlssequence|h2|h2mode|h2router|h2extra|dnswafcustom|iroutes|iroutecustom|gateways|gatewaycustom|vsix|vsixcustom|adminflags|statuswords|firefix|fireports|dnswaf|fastpath|fpcontrol|ceilings|aclmerge|cover[1-6])$/.test(key);
 let complete;
 export async function prepareFull(){
  if(complete)return;
@@ -217,6 +218,7 @@ export function selectCases(ltm){
   if(ltm.endsWith('-gatewaycustom'))return gatewaycustomCases();
   if(ltm.endsWith('-vsix'))return vsixCases();
   if(ltm.endsWith('-fireports'))return fireportsCases();
+  if(ltm.endsWith('-firefix'))return firefixCases();
   if(ltm.endsWith('-statuswords'))return statuswordsCases();
   if(ltm.endsWith('-adminflags'))return adminflagsCases();
   if(ltm.endsWith('-vsixcustom'))return vsixcustomCases();
