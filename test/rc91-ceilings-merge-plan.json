@@ -1,0 +1,28 @@
+{
+  "strict": "2fbebd67b9b98caa77e41e013b18a19bc23b93e7b32cee4bd75f9edcd16cd845",
+  "worker": "c43c325e5dac88cbd6db2717ac107f22448554d0043bca4523ccef26f4c991c6",
+  "profiles": [
+    "asm,ltm",
+    "apm,ltm"
+  ],
+  "results": [
+    {
+      "part": "ceilings",
+      "inputs": "f2c30756ac3c5cefdef67ac3ba1ed03897e59447f315173ad675f4e9abf6213d",
+      "rows": [
+        {
+          "strict": "RRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRR",
+          "forecast": "????????????????????????????????",
+          "digest": "86328198d0f7fc546961edd248fe74a553bc16836fcf7afe97e55b6250d8f494",
+          "nulls": []
+        },
+        {
+          "strict": "RRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRR",
+          "forecast": "????????????????????????????????",
+          "digest": "86328198d0f7fc546961edd248fe74a553bc16836fcf7afe97e55b6250d8f494",
+          "nulls": []
+        }
+      ]
+    }
+  ]
+}

@@ -2,12 +2,13 @@
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {readFileSync,writeFileSync} from 'node:fs';
+import {backlogVectors} from '../public/rc91-backlog-vectors.mjs';
 import {quorumVectors} from '../public/rc91-quorum-vectors.mjs';
 import {thresholdVectors} from '../public/rc91-threshold-vectors.mjs';
 import {restoreVectors} from '../public/rc91-restore-vectors.mjs';
 import {editVectors} from '../public/rc91-edit-vectors.mjs';
 import {orderVectors} from '../test/rc91-order-vectors.mjs';
-import {checkQuorumReceipt,checkThresholdReceipt,checkProtocolReceipt,protocolVectors,checkOrderReceipt,checkEditReceipt,checkRestoreReceipt} from '../test/rc91-protocol-trial.mjs';
+import {checkBacklogReceipt,checkQuorumReceipt,checkThresholdReceipt,checkProtocolReceipt,protocolVectors,checkOrderReceipt,checkEditReceipt,checkRestoreReceipt} from '../test/rc91-protocol-trial.mjs';
 
 const sha=text=>createHash('sha256').update(text).digest('hex');
 const receiptDigest='e20fcc2e38e7661db4ad9f7dc978c1ce21b4e108d23528937bfb184eb677e89e';
@@ -33,7 +34,12 @@ const monitorFixes=new Map([
  ['two-prefix','every'],['optional-prefix','any'],
  ['one-conjunction','one-inverse'],['both-conjunction','both-inverse']
 ]);
+const backlogFixes=new Map([
+ ['invalid-toggle','toggle-edit'],['invalid-action','down-edit'],['negative-depth','depth-edit'],
+ ['negative-time','time-edit'],['negative-ramp','ramp-edit'],['excess-retries','maximum-retries']
+]);
 const sources={
+ backlog:{pin:'475ee2a49cd9308103aaba1ce1da51dd52451cdb24d728e882005f6ec8e31546',vectors:backlogVectors,receipt:checkBacklogReceipt},
  quorum:{pin:'6bbf6569d4aea8c4db688a4a5ac0f8fb741c90329c3e8b14450fb68134f59f3d',vectors:quorumVectors,receipt:checkQuorumReceipt},
  threshold:{pin:'1e53557010dafb62be3537d0f126f2352826ee19c6cedb2c328cedc7921c206c',vectors:thresholdVectors,receipt:checkThresholdReceipt},
  protocol:{pin:receiptDigest,vectors:protocolVectors,receipt:checkProtocolReceipt},
@@ -41,6 +47,7 @@ const sources={
  edit:{pin:editPin,vectors:editVectors,receipt:checkEditReceipt},
  restore:{pin:restorePin,vectors:restoreVectors,receipt:checkRestoreReceipt}
 };
+export function backlogIndex(source){return makeIndex(source,'backlog')}
 export function protocolIndex(source){return makeIndex(source,'protocol')}
 export function orderIndex(source){return makeIndex(source,'order')}
 export function quorumIndex(source){return makeIndex(source,'quorum')}
@@ -61,12 +68,14 @@ function makeIndex(source,kind){
   assert.ok(!Object.hasOwn(rows,key));
   const [label,status,code]=reports[0][i];
   assert.equal(label,id);
-  const refused=kind==='quorum'&&['zero','excess','bare'].includes(id)&&status==='UNCLASSIFIED'&&code==='5:SYNTAX';
+  const refused=kind==='backlog'&&backlogFixes.has(id)&&status==='UNCLASSIFIED'&&['5:SYNTAX','5:ERROR'].includes(code)||
+   kind==='quorum'&&['zero','excess','bare'].includes(id)&&status==='UNCLASSIFIED'&&code==='5:SYNTAX';
   assert.ok(refused||['ACCEPTED','MCPD_REJECTED'].includes(status));
   const bucket=refused?'?':status==='ACCEPTED'?'A':'R';
   let target=null;
   if(kind==='order'&&/-(?:leave-pool|referenced-pool|vlan-first)$/.test(id))target=id.split('-')[0]+'-canonical';
   if(kind==='protocol')target=alternatives.get(id)??null;
+  if(kind==='backlog')target=backlogFixes.get(id)??null;
   if(kind==='edit')target=corrections.get(id)??null;
   if(kind==='restore'&&id==='ratio-zero-restored')target='ratio-reverse';
   if(kind==='quorum'||kind==='threshold')target=monitorFixes.get(id)??null;

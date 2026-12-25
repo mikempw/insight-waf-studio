@@ -43,20 +43,21 @@ def exercise(browser, origin, width):
     catalogs, inventories = page.evaluate("""async () => {
         const {serviceBaseline}=await import('./rc91-edit-baseline.mjs');
         const rows={
+            backlog:(await import('./rc91-backlog-vectors.mjs')).backlogVectors(),
             threshold:(await import('./rc91-threshold-vectors.mjs')).thresholdVectors(),
             quorum:(await import('./rc91-quorum-vectors.mjs')).quorumVectors(),
             edit:(await import('./rc91-edit-vectors.mjs')).editVectors(),
             restore:(await import('./rc91-restore-vectors.mjs')).restoreVectors()
         };
         return [Object.entries(rows).map(([part,data])=>[part,JSON.stringify(data)]),
-            Object.fromEntries([...rows.edit,...rows.restore,...rows.threshold.map(r=>({...r,id:'threshold-'+r.id})),...rows.quorum.map(r=>({...r,id:'quorum-'+r.id}))].map(row=>[row.id,serviceBaseline(row.commands)]))];
+            Object.fromEntries([...rows.edit,...rows.restore,...rows.backlog.map(r=>({...r,id:'backlog-'+r.id})),...rows.threshold.map(r=>({...r,id:'threshold-'+r.id})),...rows.quorum.map(r=>({...r,id:'quorum-'+r.id}))].map(row=>[row.id,serviceBaseline(row.commands)]))];
     }""")
-    vectors = {(part+'-' if part in ('quorum','threshold') else '')+row['id']: row['commands'] for part, raw in catalogs for row in json.loads(raw)}
-    assert len(vectors) == 105 and len(vectors['service-forward']) == 4
-    assert len(set(inventories.values())) == 7
+    vectors = {(part+'-' if part in ('quorum','threshold','backlog') else '')+row['id']: row['commands'] for part, raw in catalogs for row in json.loads(raw)}
+    assert len(vectors) == 142 and len(vectors['service-forward']) == 4
+    assert len(set(inventories.values())) == 8
 
     def split(name):
-        if name.startswith('threshold-') and len(vectors[name]) == 6:
+        if name.startswith(('threshold-','backlog-')) and len(vectors[name]) == 6:
             return 5
         return (6 if name.startswith('switch-') else 5) if name.endswith(('-reverse', '-wrong', '-generated', '-restore')) else len(vectors[name])
 
@@ -82,7 +83,7 @@ def exercise(browser, origin, width):
         }
         return list;
     }""")
-    assert len(rendered) == 210 == len({(row[0], row[1]) for row in rendered})
+    assert len(rendered) == 284 == len({(row[0], row[1]) for row in rendered})
     for name, view, setup, edits, disabled, undo, fits in rendered:
         row = vectors[name]
         assert setup == (inventories[name] if view == 'edit' else '\n'.join(row[:4]))
@@ -143,7 +144,7 @@ def exercise(browser, origin, width):
     expect(editor).to_have_value(vectors['priority-forward'][4])
     expect(at('#vBaseline')).to_contain_text('Synthetic pool service')
     supplied = [name for name in vectors if split(name) < len(vectors[name])]
-    assert len(supplied) == 45
+    assert len(supplied) == 57
     for name in supplied:
         verify(name, 'edit')
         correction = '\n'.join(vectors[name][split(name):]) + '\n'
@@ -210,11 +211,11 @@ def exercise(browser, origin, width):
         assert receipt['validationOnly'] and receipt['unchanged'] and not receipt['rollbackVerified']
         assert receipt['profiles'] == ['asm,ltm', 'apm,ltm']
         first, second = receipt['reports']
-        if part in ('quorum','threshold'):
+        if part in ('quorum','threshold','backlog'):
             for batch in (first,second):
                 for item in batch:
                     item[0] = part+'-'+item[0]
-        names = [(part+'-' if part in ('quorum','threshold') else '')+row['id'] for row in json.loads(raw)]
+        names = [(part+'-' if part in ('quorum','threshold','backlog') else '')+row['id'] for row in json.loads(raw)]
         results.extend(zip(names, first, second, strict=True))
     assert len(results) == len(vectors)
     for name, left, right in results:
@@ -258,9 +259,9 @@ def exercise(browser, origin, width):
                 expect(items).to_contain_text('Both lab VEs accepted these commands')
                 expect(at('#vSaveUndo')).to_be_disabled()
                 expect(at('#vSend')).to_be_disabled()
-        elif left == right and left[2] == '5:SYNTAX':
+        elif left == right and (left[2] == '5:SYNTAX' or name.startswith('backlog-') and left[2] == '5:ERROR'):
             expect(at('#vState')).to_have_text('Change blocked')
-            expect(at('#vTx')).to_have_text('TMSH syntax rejected')
+            expect(at('#vTx')).to_have_text('TMSH syntax rejected' if left[2]=='5:SYNTAX' else 'TMSH command refused')
             expect(items).to_contain_text('refused command 5')
             expect(items).not_to_contain_text('Recorded MCPD result')
             expect(items).to_contain_text('Alternative accepted by both VEs')
@@ -277,7 +278,7 @@ def exercise(browser, origin, width):
     expect(items).to_contain_text('MCPD result unknown')
     assert not errors, errors
     page.close()
-    print(width, 'passed 105 service previews, 45 supplied inverses and', len(results), 'whole batches', flush=True)
+    print(width, 'passed 142 service previews, 57 supplied inverses and', len(results), 'whole batches', flush=True)
 
 
 if __name__ == '__main__':

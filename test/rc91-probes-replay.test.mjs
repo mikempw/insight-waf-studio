@@ -4,6 +4,8 @@ import {createHash} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
 import {readObservation,predict,comparePart,profiles} from '../scripts/rc91-matrix.mjs';
+import {limitsCases} from './rc91-limits-cases.mjs';
+import {ceilingsCases} from './rc91-ceilings-cases.mjs';
 import {probesCases} from './rc91-probes-cases.mjs';
 import {cadenceCases} from './rc91-cadence-cases.mjs';
 import {parseCorpus,prepareFull} from './ve-corpus.mjs';
@@ -16,6 +18,10 @@ import {boundMergeRecovery} from '../public/rollback-evidence.mjs';
 const sha=s=>createHash('sha256').update(s).digest('hex');
 const read=name=>readFileSync(new URL(name,import.meta.url),'utf8').replaceAll('\r\n','\n');
 const expectations={
+ ceilings:{before:[64,0,0],counts:{ACCEPTED:54,MCPD_REJECTED:10},replays:[54,270],
+  cases:ceilingsCases,missing:0,pin:'86d50b6dd3019b1c098dc27b26928dfd0199b0ff78a497639cb0d73a762b49ea'},
+ limits:{before:[98,0,0],counts:{ACCEPTED:134,MCPD_REJECTED:2,SYNTAX_REJECTED:32,INPUT_REJECTED:26},replays:[134,670],
+  cases:limitsCases,missing:0,pin:'de81aa71fa22c64d32bf8ea6194d5961c2a73055654be69c950bae7512100445'},
  probes:{before:[132,12,12],counts:{"ACCEPTED":144,"MONITOR_WARNING":24,"INPUT_REJECTED":24,"SYNTAX_REJECTED":6,"MCPD_REJECTED":18},replays:[144,876],
   cases:probesCases,missing:59,pin:'846bb91de3443fa7ba4e9f4d4aec8684786ad9e4bab7c7f07e9525673e7e3466'},
  cadence:{before:[104,6,6],counts:{"ACCEPTED":84,"MCPD_REJECTED":42,"MONITOR_WARNING":6},replays:[84,528],
@@ -97,7 +103,8 @@ for(const [part,expected] of Object.entries(expectations)){
      const alternative=await serviceComparison(base,change,modules);
      assert.ok(alternative,id);
      const target=expected.cases().find(row=>row.text===alternative.text);
-     assert.equal(target?.module.split('-')[0],id.split('-')[0],id);
+     if(part==='ceilings')assert.equal(target?.module,id.replace('enabled-','disabled-'),id);
+     else assert.equal(target?.module.split('-')[0],id.split('-')[0],id);
      assert.equal(alternative.sha256,target.sha256);
      assert.equal(alternative.eligible,false);
      assert.equal(alternative.deploymentEnabled,false);
@@ -118,7 +125,12 @@ for(const [part,expected] of Object.entries(expectations)){
     assert.deepEqual(lines.toSorted(),tx.changes.map(c=>'delete '+c.object).toSorted(),id);
     const parent=lines.findIndex(l=>l.endsWith('_parent'));
     const child=lines.findIndex(l=>l.endsWith('_probe'));
-    assert.ok(child>lines.findIndex(l=>l.startsWith('delete ltm pool ')),id);
+    const pool=lines.findIndex(l=>l.startsWith('delete ltm pool '));
+    if(['limits','ceilings'].includes(part)){
+     const vip=lines.findIndex(l=>l.startsWith('delete ltm virtual '));
+     assert.ok(vip>=0&&pool>vip,id);
+     assert.equal(lines.filter((l,i)=>i>pool&&l.startsWith('delete ltm node ')).length,3,id);
+    }else assert.ok(child>pool,id);
     if(parent>=0)assert.ok(parent>child,id);
     const replay=await run(lines.join('\n'));
     assert.equal(replay.manual_rollback.matches_baseline,true,id);

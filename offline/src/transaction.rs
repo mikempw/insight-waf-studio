@@ -547,6 +547,8 @@ struct Undo<'a> {
 }
 struct Batch<'a> {
     journal: Vec<Undo<'a>>,
+    // First command leaving each enabled queue without a usable limit.
+    uncapped: Map<String, usize>,
     trace: Vec<Value>,
     issues: Vec<Value>,
     open: bool,
@@ -587,6 +589,9 @@ fn check_linked_delete(
 ) -> Result<(), &'static str> {
     let links: &[(&str, &str)] = match kind {
         "ltm node" => &[("ltm pool", "members")],
+        // Direct pool and policy attachments are checked separately. A
+        // virtual can also retain a pool only for its last-hop decision.
+        "ltm pool" => &[("ltm virtual", "last-hop-pool")],
         "ltm monitor tcp" | "ltm monitor http" | "ltm monitor https" => &[
             ("ltm pool", "monitor"),
             ("ltm pool", "members"),
@@ -656,6 +661,8 @@ fn check_linked_delete(
             }
             let linked = match key {
                 "monitor" => field.is_some_and(monitor),
+                "last-hop-pool" => field.and_then(Field::val)
+                    .is_some_and(|value| value != "none" && matches(value.trim_matches('"'))),
                 "defaults-from" if kind.starts_with("ltm monitor ") => field.is_some_and(monitor),
                 "members" if kind.starts_with("ltm monitor ") =>
                     checks::pairs(list).any(|(_, body)| body.is_some_and(|items| {
@@ -682,6 +689,7 @@ fn check_linked_delete(
             if linked {
                 return Err(match kind {
                     "ltm node" => "Remove pool members before deleting their node in a standalone rollback.",
+                    "ltm pool" => "Clear the last-hop pool or restore its virtual server before deleting that pool in a standalone rollback.",
                     "ltm monitor tcp" | "ltm monitor http" | "ltm monitor https" =>
                         "Detach pool, member and node checks and remove child monitors before deleting their monitor in a standalone rollback.",
                     "ltm profile dns" => "Remove DNS listener attachments and derived profiles before deleting their DNS profile in a standalone rollback.",
@@ -938,6 +946,40 @@ impl<'a> Batch<'a> {
             let mut local = checks::check_with_attachments(
                 &single, &Set::from([key.clone()]), &Set::new(), false, release, Some(state),
             );
+            // Standalone inverses take effect separately. Releasing the only
+            // cap before disabling the queue cannot be hidden by a later undo.
+            if release == Some([17, 5, 1, 6]) {
+                let standalone = self.source == "rollback" && !self.open;
+                let next = &single[&key];
+                if checks::queue_enabled(next) && !checks::queue_has_limit(next,state) {
+                    if standalone {
+                        local.issue(&key, self.source, line, "POOL_QUEUE_MEMBERS", checks::QUEUE_LIMIT_MESSAGE, true);
+                    } else {
+                        self.uncapped.entry(key.clone()).or_insert(line);
+                    }
+                }
+                if old.is_some_and(|prior| checks::removing_node_limit(prior, next)) {
+                    for (pool_key,pool) in state.range("ltm pool ".to_owned()..)
+                        .take_while(|(k,_)| k.starts_with("ltm pool "))
+                    {
+                        self.cost += 1 + pool.fields.get("members").map_or(0,|f| size(&f.args));
+                        if self.cost > 800_000 {
+                            return Err("Rollback reference checks exceed the local safety limit.");
+                        }
+                        if checks::queue_enabled(pool)
+                            && !checks::queue_has_limit_except(pool,state,name)
+                            && checks::queue_has_limit(pool,state)
+                        {
+                            if standalone {
+                                local.issue(pool_key, self.source, line, "POOL_QUEUE_MEMBERS",
+                                    "Disable queuing or restore another member or node limit before removing the last connection limit.", true);
+                                break;
+                            }
+                            self.uncapped.entry(pool_key.clone()).or_insert(line);
+                        }
+                    }
+                }
+            }
             // A later correction can hide an invalid ratio from the final
             // graph. Both VEs rejected a zero even when restored in-batch.
             // The final step is checked by extended::pool_limits as before.
@@ -997,6 +1039,7 @@ impl<'a> Batch<'a> {
     fn play(state: &mut Db<'a>, script: &'a Script, source: &'static str, release: Option<[u32;4]>) -> Self {
         let mut b = Self {
             journal: vec![],
+            uncapped: Map::new(),
             trace: vec![],
             issues: vec![],
             open: false,
@@ -1157,7 +1200,7 @@ fn change(key: &str, old: Option<&Obj>, new: Option<&Obj>, line: usize) -> Optio
                         | "rate-limit-mode"
                         | "rate-limit-src-mask"
                         | "rate-limit-dst-mask"
-                ) {
+                ) || checks::pool_control(k) {
                     routing.insert(
                         k,
                         json!({"before":routing_value(old,k),"after":routing_value(new,k)}),
@@ -1254,6 +1297,14 @@ impl<'a> Batch<'a> {
         }
         let mut r = checks::check(state, &changed, &removed, false, release);
         if release == Some([17, 5, 1, 6]) && !self.cancelled && !self.stopped {
+            for (key, &line) in &self.uncapped {
+                if state.get(key).is_none_or(|pool|
+                    !checks::queue_enabled(pool) || checks::queue_has_limit(pool,state))
+                {
+                    r.issue(key, self.source, line, "INTERMEDIATE_QUEUE",
+                        "An earlier step enabled queuing without a positive member or node limit. A later step changed that state. Restore capacity first or disable queuing before clearing the last limit.", false);
+                }
+            }
             self.vlan_delete_order(original, &mut r);
         }
         // Both 17.5.1.6 VEs rejected even an isolated HTTPS monitor pair.

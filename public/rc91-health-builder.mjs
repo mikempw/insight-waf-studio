@@ -2,11 +2,13 @@
 // computes monitor thresholds and hypothetical member eligibility separately.
 import {healthExamples} from './rc91-health-examples.mjs';
 import {probesExamples} from './rc91-probes-examples.mjs';
+import {limitsExamples} from './rc91-limits-examples.mjs';
 import {modeledBaseline} from './merge-generator.mjs';
 
 const profiles=['asm,ltm','apm,ltm'];
 const groups={builtin:'Built-in checks',custom:'Custom checks',chain:'Inherited HTTP check'};
 const protocols={http:'HTTP',https:'HTTPS',tcp:'TCP'};
+const handling={queue:'Connection queue',ramp:'Slow ramp',actions:'Actions and retries'};
 const labels={
  standard:'HTTP and TCP',single:'HTTP only',opposite:'TCP and HTTP',any:'1 of 2 checks',every:'2 of 2 checks',
  majority:'2 of 3 checks',all:'All 3 checks',zero:'0 of 2 checks',excess:'3 of 2 checks',negative:'−1 of 2 checks',
@@ -18,7 +20,7 @@ const labels={
  'wrong-kind':'TCP parent for HTTP',self:'Self as parent',omit:'No rule specified',none:'Checks disabled',
  default:'Use default',incomplete:'Unfinished and',either:'HTTP or TCP'
 };
-const rows=[...healthExamples(),...probesExamples()];
+const rows=[...healthExamples(),...probesExamples(),...limitsExamples()];
 const byText=new Map(rows.map(row=>[row.text,row]));
 const byId=new Map(rows.map(row=>[row.id,row]));
 const el=(tag,text='')=>Object.assign(document.createElement(tag),{textContent:text});
@@ -173,14 +175,125 @@ function probeDifference(row,other){
  return [row.advice,'Compare the '+row.probe.protocol+' settings.',changed.join(' • ')+'.',
   'Verify that the new settings preserve the intended service check.'].join(' ');
 }
+// Show only explicitly declared values. A member limit isn't a pool limit,
+// and two action fields need not mean the same thing for existing flows.
+function limitSettings(row,pool){
+ const [,rule,tail]=pool.match(/ min-active-members 1 monitor (\S+) (.+) \}$/);
+ const fields=Object.freeze(Object.fromEntries([...tail.matchAll(/([\w-]+) (\S+)/g)].map(([,key,value])=>[key,value])));
+ const memberLimit=pool.match(/ connection-limit (\d+) /)?.[1];
+ const immediate=row.text.match(/ service-down-immediate-action (\w+) /)?.[1];
+ const key=row.id.slice(row.group.length+1);
+ const action=fields['service-down-action'];
+ const queue=fields['queue-on-connection-limit'];
+ const explicit=parts=>parts.map(k=>fields[k]).filter(value=>value!==undefined);
+ const values=explicit(['queue-depth-limit','queue-time-limit','slow-ramp-time','reselect-tries']);
+ const caution=values.some(n=>Number(n)<0||Number(n)>=65535)||[queue,action,immediate].includes('invalid')||
+  immediate==='reselect'||(queue==='enabled'&&!memberLimit);
+ let advice;
+ if(row.group==='queue'){
+  const notes={
+   off:'The limits are still declared, but queuing is disabled. Review the toggle before relying on them.',
+   toggle:'No explicit queue depth or time limit is set. Inspect the effective settings on the target.',
+   none:'This queue has no explicit member or node connection limit. In the lab checks, one positive member or node limit was enough, even with zero on a member of a capped node. A virtual server limit alone was insufficient. Compare 20 connections per member. Node limits have separate scope and may affect other services.',
+   empty:'Both queue limits are zero. Check how the target interprets zero before relying on a bound.',
+   bad:'Choose enabled or disabled. Enabling the queue changes how new connections are handled.',
+   'depth-only':'A depth alone does not enable queuing. Review the toggle and the wait limit.',
+   'time-only':'A time limit alone does not enable queuing. Review the toggle and the depth limit.'
+  };
+  advice=notes[key]??'Check how many requests can wait and for how long. Confirm queue time units and align the limit with client timeouts.';
+ }else if(row.group==='ramp'){
+  const notes={
+   queue:'Compare limits during recovery. The queue, ramp and reselection settings affect different parts of a connection.',
+   disabled:'Both ramp time and reselection attempts are zero. Confirm whether recovered members should take traffic immediately.',
+   'ramp-only':'Only the ramp is explicit. Confirm the pool method and the service’s capacity after recovery.',
+   'retry-only':'Retries are explicit without an explicit service-down action. Review both settings independently.'
+  };
+  advice=notes[key]??'Slow ramp controls the return to service. Review the retry budget separately and check whether clients can repeat requests safely.';
+ }else{
+  const meanings={none:'Confirm the desired behavior when a member becomes unavailable.',drop:'Check how clients handle dropped traffic and retries.',
+   reset:'Check whether clients can recover from a connection reset.',reselect:'Confirm that another member can safely handle the request.',
+   invalid:'Choose a supported pool action. Review what should happen to established connections.'};
+  const detail=immediate==='invalid'?'Check the virtual server action against the supported choices.':
+   immediate==='reselect'?'Configure reselection on the pool. Compare none as the immediate action on the virtual server.':
+   immediate?'Compare both action fields separately. Check their interaction on established connections.':
+   queue?'Queuing new connections does not demonstrate recovery of existing connections.':'Review how zero retries affects this action.';
+  advice=meanings[action]+' '+(key==='standard'?'Review the retry budget.':detail);
+ }
+ if(values.some(n=>Number(n)<0))advice='Choose a nonnegative value. '+advice;
+ else if(Number(fields['reselect-tries'])>65535)advice='Reselection attempts exceed 65535. Choose a smaller retry budget. '+advice;
+ else if(values.some(n=>Number(n)>4294967295))advice='The value exceeds 4294967295. Choose a smaller limit. '+advice;
+ else if(values.some(n=>Number(n)>=65535))advice='This is a boundary test. Choose a practical value for your service. '+advice;
+ return Object.freeze({rule,fields,memberLimit,immediate,advice,caution});
+}
+function limitCards(row,card){
+ const {fields:f,memberLimit,immediate}=row.limits;
+ const show=(key,suffix='')=>f[key]===undefined?'Not explicit':f[key]+suffix;
+ card('HTTP service · 198.51.100.95:80','A and B · priority 10','C · priority 5','Monitor · '+row.rule,
+  'Connection limit per member · '+(memberLimit??'Not explicit'),'Node limit · Not explicit');
+ if(row.group==='queue'||f['queue-on-connection-limit'])
+  card('Connection queue','Queue on limit · '+show('queue-on-connection-limit'),
+   'Depth limit · '+show('queue-depth-limit'),'Time limit · '+show('queue-time-limit'));
+ if(row.group!=='queue')
+  card('Recovery settings','Slow ramp · '+show('slow-ramp-time',' s'),
+   'Reselection attempts · '+show('reselect-tries'),'Pool action · '+show('service-down-action'),
+   'Virtual server immediate action · '+(immediate??'Not explicit'));
+}
+function limitOptions(choice,options){
+ const titles={queue:'Connection queue',ramp:'Recovery settings',depth:'Queue depth limit',time:'Queue time limit',
+  slow:'Slow ramp time',retry:'Reselection attempts',actions:'Actions'};
+ const names={queue:{standard:'Depth 40 · Time 500',off:'Queuing off',toggle:'Toggle only',none:'No member limit',
+  empty:'Both limits zero',bad:'Unknown toggle','depth-only':'Depth only','time-only':'Time only'},
+  ramp:{standard:'30 s · 2 attempts',queue:'Ramp with queue',disabled:'Both values zero','retry-only':'Retries only','ramp-only':'Slow ramp only'},
+  actions:{standard:'Reselect · 2 attempts'}};
+ const section=new Map();
+ choice.replaceChildren();
+ for(const row of options){
+  const key=row.id.slice(row.group.length+1);
+  let title=titles[row.group],name=names[row.group][key];
+  if(!name&&row.group==='actions'){
+   const [pool,vip]=key.split('-');
+   title='Pool action · '+pool;
+   name=pool[0].toUpperCase()+pool.slice(1)+' · '+(vip==='queue'?'with queue':vip==='zero'?'zero retries':'VIP '+vip);
+  }else if(!name){
+   const [,kind,value]=key.match(/^(depth|time|slow|retry)-(-?\d+)$/);
+   title=titles[kind];name={depth:'Depth',time:'Time',slow:'Ramp',retry:'Retries'}[kind]+' · '+value;
+  }
+  if(!section.has(title)){
+   const group=el('optgroup');group.label=title;
+   section.set(title,group);choice.append(group);
+  }
+  section.get(title).append(new Option(name,row.id));
+ }
+}
+function limitCandidate(row){
+ // Keep the queue, retry count and independently valid virtual action.
+ // Reselect belongs only on the pool in this example family.
+ const key=row.id.match(/^actions-invalid-(none|drop|reset|queue|zero|invalid|reselect)$/)?.[1];
+ const vip=key==='invalid'||key==='reselect'?'none':key;
+ const other=byId.get(vip?'actions-reselect-'+vip:row.repair);
+ return other?.group===row.group?other:null;
+}
+function limitDifference(row,other){
+ const explicit=({fields,memberLimit,immediate})=>({...fields,'connection-limit':memberLimit,'service-down-immediate-action':immediate});
+ const before=explicit(row.limits),after=explicit(healthDraft(other.id,row.profile).limits);
+ const changes=[...new Set([...Object.keys(before),...Object.keys(after)])]
+  .filter(key=>before[key]!==after[key])
+  .map(key=>key+' · '+(before[key]??'not explicit')+' → '+(after[key]??'not explicit'));
+ return [row.advice,changes.join(' • ')+'.','Check the alternative offline. Configuration acceptance alone cannot verify rollback or traffic behavior.'].join(' ');
+}
 export function healthDraft(id,profile){
  const row=byId.get(id);
- if(!row||!profiles.includes(profile))throw Error('Select a monitor example and modeled profile.');
+ if(!row||!profiles.includes(profile))throw Error('Select a pool example and modeled profile.');
  const key=id.slice(row.group.length+1);
  const lines=row.text.split('\n');
  const pool=lines.find(line=>line.startsWith('ltm pool /Common/health91_pool '));
  const rule=pool.match(/ min-active-members 1 monitor (.+) \}$/)?.[1]??'Omitted';
  const request=Object.freeze({source:'192.0.2.8',destination:'198.51.100.95',port:80});
+ if(Object.hasOwn(handling,row.group)){
+  const limits=limitSettings(row,pool);
+  return Object.freeze({...row,profile,base:modeledBaseline(profile),request,limits,
+   rule:limits.rule,advice:limits.advice,deploymentEnabled:false});
+ }
  if(Object.hasOwn(protocols,row.group)){
   const probe=probeSettings(row);
   return Object.freeze({...row,profile,base:modeledBaseline(profile),request,rule,probe,
@@ -203,6 +316,7 @@ export function healthForInputs(base,text,profile){
 }
 function candidate(row){
  if(!row?.repair)return null;
+ if(row.limits)return limitCandidate(row);
  if(row.probe)return probeCandidate(row);
  const key=row.id.slice(row.group.length+1);
  const alternatives={conjunction:'any',bare:'any',either:'any','missing-list':'any',zero:'any',
@@ -214,6 +328,7 @@ function candidate(row){
 export function healthPair(base,text,profile){
  const row=healthForInputs(base,text,profile),other=candidate(row);
  if(!other||other.text===text)return null;
+ if(row.limits)return [limitDifference(row,other),other.text];
  if(row.probe)return [probeDifference(row,other),other.text];
  const key=row.id.slice(row.group.length+1);
  const difference={
@@ -237,11 +352,18 @@ export async function healthComparison(base,text,profile){
 function describe(row){
  const box=el('section'),list=el('ul');
  box.className='siteDiagram';
- box.setAttribute('aria-label','Declared monitor settings');
+ box.setAttribute('aria-label',row.limits?'Declared connection handling':'Declared monitor settings');
  function card(label,...lines){
   const item=el('li');
   item.append(el('strong',label),...lines.map(line=>el('span',line)));
   list.append(item);
+ }
+ if(row.limits){
+  limitCards(row,card);
+  const advice=el('p',row.advice);
+  if(row.limits.caution)advice.className='siteWarning';
+  box.append(list,advice,el('p','Recorded results cover configuration validation only. Trace a new connection to inspect the configured path. Queue behavior, recovery time and existing connections were not tested under load.'));
+  return box;
  }
  if(row.probe){
   probeCards(row,card);
@@ -262,7 +384,7 @@ function describe(row){
 export function healthReview(row){
  const review=el('details');
  review.id='vHealthReview';review.open=true;
- review.append(el('summary','Configured pool health checks'),describe(row));
+ review.append(el('summary',row.limits?'Configured connection handling':'Configured pool health checks'),describe(row));
  return review;
 }
 export function mountHealthBuilder(root,{pending,apply}){
@@ -276,8 +398,12 @@ export function mountHealthBuilder(root,{pending,apply}){
  }
  const focus=field('Focus','Compare'),profile=field('Profile','Modeled profile');
  const group=field('Group','Monitor family'),choice=field('Case','Health check rule');
- focus.add(new Option('Pool rules','rules'));
- focus.add(new Option('Monitor settings','settings'));
+ const views={
+  rules:['Pool rules',groups,'Monitor family','Health check rule'],
+  settings:['Monitor settings',protocols,'Monitor protocol','Monitor configuration'],
+  limits:['Connection handling',handling,'Pool setting','Configuration']
+ };
+ for(const [key,[title]] of Object.entries(views))focus.add(new Option(title,key));
  for(const key of profiles)profile.add(new Option(key.toUpperCase().replace(',',' + '),key));
  const preview=el('details'),code=el('pre'),map=el('div'),error=el('p'),note=el('p');
  map.id='vHealthMap';code.id='vHealthPreview';
@@ -286,7 +412,7 @@ export function mountHealthBuilder(root,{pending,apply}){
  const check=el('button','Verify monitors offline'),reset=el('button','Preview alternative rule');
  check.type=reset.type='button';
  check.id='vHealthGenerate';reset.id='vHealthStandard';
- root.replaceChildren(el('p','Compare pool rules or inspect monitor settings for three members. Some examples contain deliberate errors.'),
+ root.replaceChildren(el('p','Compare health checks and connection handling for three pool members. Some examples contain deliberate errors.'),
   settings,note,map,preview,check,reset,error);
  const current=()=>healthDraft(choice.value,profile.value);
  function render(){
@@ -299,6 +425,7 @@ export function mountHealthBuilder(root,{pending,apply}){
  function populate(key='standard'){
   const options=rows.filter(r=>r.group===group.value);
   if(focus.value==='settings')probeOptions(choice,options);
+  else if(focus.value==='limits')limitOptions(choice,options);
   else choice.replaceChildren(...options.map(r=>new Option(labels[r.id.slice(r.group.length+1)]??r.label,r.id)));
   const next=group.value+'-'+key;
   choice.value=byId.has(next)?next:group.value+'-standard';
@@ -307,13 +434,17 @@ export function mountHealthBuilder(root,{pending,apply}){
  }
  const previousChoices=new Map();
  function setFocus(){
-  const probes=focus.value==='settings';
   const previous=byId.get(choice.value);
-  if(previous)previousChoices.set(Object.hasOwn(protocols,previous.group)?'settings':'rules',previous);
-  group.parentElement.firstChild.textContent=probes?'Monitor protocol':'Monitor family';
-  choice.parentElement.firstChild.textContent=probes?'Monitor configuration':'Health check rule';
-  reset.textContent=probes?'Preview alternative settings':'Preview alternative rule';
-  group.replaceChildren(...Object.entries(probes?protocols:groups).map(([key,title])=>new Option(title,key)));
+  if(previous){
+   const key=Object.keys(views).find(name=>Object.hasOwn(views[name][1],previous.group));
+   previousChoices.set(key,previous);
+  }
+  const [,options,family,heading]=views[focus.value];
+  group.parentElement.firstChild.textContent=family;
+  choice.parentElement.firstChild.textContent=heading;
+  check.textContent=focus.value==='limits'?'Verify pool offline':'Verify monitors offline';
+  reset.textContent=focus.value==='rules'?'Preview alternative rule':'Preview alternative settings';
+  group.replaceChildren(...Object.entries(options).map(([key,title])=>new Option(title,key)));
   const remembered=previousChoices.get(focus.value);
   if(remembered)group.value=remembered.group;
   populate(remembered?.id.slice(remembered.group.length+1));
@@ -335,7 +466,7 @@ export function mountHealthBuilder(root,{pending,apply}){
   if(check.disabled)return;
   const row=current();check.disabled=true;
   try{await apply(row.profile,row.base,row.text)}
-  catch{error.textContent='Unable to verify these monitor settings. Check the draft and retry.'}
+  catch{error.textContent='Unable to verify these pool settings. Check the draft and retry.'}
   finally{check.disabled=false}
  };
  setFocus();

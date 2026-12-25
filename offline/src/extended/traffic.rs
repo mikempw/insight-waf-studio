@@ -358,12 +358,18 @@ impl Scan<'_, '_> {
     // in a partial export need review, even if a standalone create was rejected.
     pub(super) fn pool_limits(&mut self, i: &Item) {
         let mode = val(i.o, "load-balancing-mode");
+        let queuing = crate::checks::queue_enabled(i.o);
+        let mut affected = i.active;
         if matches!(mode,Some("weighted-least-connections-member"|"weighted-least-connections-node"))
             && list(i.o,"members").is_empty() {
             self.note(i,"members","WEIGHTED_MEMBERS","Include the members and their connection limits to verify this pool.",false);
         }
         for (member, body) in pairs(list(i.o, "members")) {
             let (attrs, _) = fields(body.unwrap_or_default(), i.o.source);
+            if queuing && !affected {
+                affected = crate::checks::endpoint(member.word).is_ok_and(|(name, _)|
+                    self.changed.contains(&format!("ltm node {name}")));
+            }
             if i.active
                 && attrs
                     .get("ratio")
@@ -412,6 +418,9 @@ impl Scan<'_, '_> {
                 };
                 self.emit(i, "members", code, message, false);
             }
+        }
+        if queuing && affected && !crate::checks::queue_has_limit(i.o, self.state) {
+            self.emit(i,"members","POOL_QUEUE_MEMBERS",crate::checks::QUEUE_LIMIT_MESSAGE,true);
         }
     }
     pub(super) fn service_dependencies(&mut self, i: &Item) {

@@ -45,7 +45,12 @@ pub fn error(source: &str, line: usize, message: &str) -> Value {
 }
 // Only show selected routing values. Never serialize arbitrary configuration bodies.
 fn routing_value(obj: Option<&Obj>, field: &str) -> Option<String> {
-    let value = obj?.fields.get(field)?.val()?;
+    let obj = obj?;
+    let value = obj.fields.get(field)?.val()?;
+    if (checks::pool_control(field) || field == "service-down-immediate-action")
+        && !checks::control_value(&obj.kind, field, value) {
+        return None;
+    }
     if value.len() <= 512
         && value
             .bytes()
@@ -410,7 +415,7 @@ fn evaluate(
                         | "rate-limit-mode"
                         | "rate-limit-src-mask"
                         | "rate-limit-dst-mask"
-                ) {
+                ) || checks::pool_control(name) {
                     let before = routing_value(old, name);
                     let after = routing_value(Some(&o), name);
                     if before != after {

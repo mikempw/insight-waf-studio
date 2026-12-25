@@ -132,6 +132,14 @@ fn classify(
             "The selected pool changed without an expected pool.",
         );
     }
+    // A pool or listener assertion cannot cover a change to its limits.
+    if changes.contains(&"limits") {
+        return (
+            "REVIEW",
+            "CHANGED",
+            "Connection handling changed. Inspect the individual request trace and verify admission under load.",
+        );
+    }
     if !e.is_empty() {
         return ("PASS", "EXPECTED", "The supplied assertions match.");
     }

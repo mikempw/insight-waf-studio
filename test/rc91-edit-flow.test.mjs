@@ -88,11 +88,21 @@ test('all eleven correct explicit reversals restore the modeled service and all 
    assert.deepEqual(wrong.flow.before.health.monitors,['/Common/http']);
    assert.deepEqual(wrong.flow.after.health.monitors,['/Common/tcp']);
    assert.deepEqual(wrong.flow.rollback.trace.health.monitors,['/Common/https']);
-  }else if(['ratio','limit'].includes(name)){
-   // These settings are outside the request trace. The configuration diff
-   // and rollback gate must still catch the unintended residual settings.
-   const field={ratio:'members',limit:'connection-limit'}[name];
-   assert.ok(wrong.changes.some(c=>c.fields.includes(field)));
+  }else if(name==='limit'){
+   assert.ok(wrong.changes.some(c=>c.fields.includes('connection-limit')));
+   assert.equal(wrong.flow.status,'CHANGED');
+   assert.equal(wrong.flow.review,true);
+   assert.deepEqual(wrong.flow.changed_fields,['limits']);
+   assert.equal(wrong.flow.rollback.matches_modeled_path,false);
+   for(const [trace,cap] of [[wrong.flow.before,100],[wrong.flow.after,200],[wrong.flow.rollback.trace,150]]){
+    assert.equal(trace.limits.status,'CONFIGURED');
+    assert.equal(trace.limits.traffic_verified,false);
+    assert.deepEqual(trace.limits.member_limits,[{member:a,connection_limit:null,node_connection_limit:cap}]);
+   }
+  }else if(name==='ratio'){
+   // Distribution is outside the request trace. The configuration diff
+   // and rollback gate must still catch the unintended residual ratio.
+   assert.ok(wrong.changes.some(c=>c.fields.includes('members')));
    assert.equal(wrong.flow.status,'UNCHANGED');
    assert.equal(wrong.flow.rollback.matches_modeled_path,true);
   }else if(['protocol','profile','snat','switch'].includes(name)){
