@@ -1,0 +1,28 @@
+{
+  "strict": "af6f8189508dd6677c7264c1afcc1b73789581a72d08850433937684ec07a1a0",
+  "worker": "02880cfe5cc39dc149e9e62c12f3c3fde31f6ae388847dc5ba9a9ef38d0cbd3f",
+  "profiles": [
+    "asm,ltm",
+    "apm,ltm"
+  ],
+  "results": [
+    {
+      "part": "tlsfix",
+      "inputs": "2399bee5b68ed1b3356bc993980abdffb87eb1e407a96d02e68fc623185f9d04",
+      "rows": [
+        {
+          "strict": "RFRRRRFRRRRRRFFFRFRRRRFRRRRRRFFF",
+          "forecast": "?RRRRRRR?????RRR?RRRRRRR?????RRR",
+          "digest": "365c5300345f14618b39c906ad1355efee783727206ac029f1156e463af2e10c",
+          "nulls": []
+        },
+        {
+          "strict": "RFRRRRFRRRRRRFFFRFRRRRFRRRRRRFFF",
+          "forecast": "?RRRRRRR?????RRR?RRRRRRR?????RRR",
+          "digest": "365c5300345f14618b39c906ad1355efee783727206ac029f1156e463af2e10c",
+          "nulls": []
+        }
+      ]
+    }
+  ]
+}

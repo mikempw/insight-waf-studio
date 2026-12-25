@@ -1,0 +1,74 @@
+{
+  "strict": "af6f8189508dd6677c7264c1afcc1b73789581a72d08850433937684ec07a1a0",
+  "worker": "02880cfe5cc39dc149e9e62c12f3c3fde31f6ae388847dc5ba9a9ef38d0cbd3f",
+  "profiles": [
+    "asm,ltm",
+    "apm,ltm"
+  ],
+  "results": [
+    {
+      "part": "tlsparent",
+      "inputs": "1028ea3e10fedd16cd7f80b51d7cedd88fe2d56031ff6b89aa8cb93008a9806b",
+      "rows": [
+        {
+          "strict": "FFFFFFFFFFFRFFFFFFFFFFFR",
+          "forecast": "????????????????????????",
+          "digest": "d59b03babab5d2920b4a4bc0cc79334da06dd2b4944a9fa5df5cbc8c78527b9e",
+          "nulls": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            12,
+            13,
+            14,
+            15,
+            16,
+            17,
+            18,
+            19,
+            20,
+            21,
+            22
+          ]
+        },
+        {
+          "strict": "FFFFFFFFFFFRFFFFFFFFFFFR",
+          "forecast": "????????????????????????",
+          "digest": "d59b03babab5d2920b4a4bc0cc79334da06dd2b4944a9fa5df5cbc8c78527b9e",
+          "nulls": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            12,
+            13,
+            14,
+            15,
+            16,
+            17,
+            18,
+            19,
+            20,
+            21,
+            22
+          ]
+        }
+      ]
+    }
+  ]
+}

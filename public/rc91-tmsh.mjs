@@ -621,6 +621,72 @@ async function correctedService(tx,batch,base,text,inspectPrefix){
  return hidden;
 }
 
+// Compare only an explicit, self-contained TLS service. Earlier deletions
+// can leave a child without its parent until submit. Never extend a combined
+// acceptance to an isolated delete or to a supplied rollback.
+async function profileBatch(tx,batch,text,inspectPrefix){
+ if(batch.length<6||batch.length>12||
+    batch.slice(0,6).some(c=>c.action!=='create')||
+    batch.slice(6).some(c=>c.action!=='delete'))return null;
+ const [node,pool,parent,a,b,listener,...deletes]=batch;
+ const side=parent.kind==='ltm profile client-ssl'?'client':parent.kind==='ltm profile server-ssl'?'server':null;
+ if(!side||node.kind!=='ltm node'||pool.kind!=='ltm pool'||listener.kind!=='ltm virtual'||
+    a.kind!==parent.kind||b.kind!==parent.kind)return null;
+ const stock='/Common/'+side+'ssl',name=cmd=>cmd.object.slice(cmd.kind.length+1);
+ if(!parent.fields?.startsWith('defaults-from '+stock+' sni-default ')||
+    ![a,b].every(c=>c.fields?.startsWith('defaults-from '+name(parent)+' server-name ')&&
+     listener.fields?.includes(' '+name(c)+' { context '+side+'side } ')))return null;
+ const candidate=tx.findings.filter(f=>f.source==='candidate');
+ if(tx.findings.some(f=>f.source!=='candidate'&&!(f.source==='rollback'&&f.code==='ROLLBACK_REQUIRED')))return null;
+ if(!deletes.length){
+  if(candidate.length!==1||tx.change_report.decision!=='BLOCK'||tx.rollback_gate.verified!==false)return null;
+  const [f]=candidate;
+  const owner=batch[f.line-1];
+  if(!owner||owner.object!==f.object)return null;
+  if(tx.status==='FAIL'&&tx.forward_status==='FAIL'&&f.level==='FAIL'&&
+     ['SNI_DUPLICATE_NAME','SNI_MULTIPLE_DEFAULTS','SNI_MISSING_DEFAULT','SNI_SERVER_MISSING_DEFAULT',
+      'SNI_REQUIRE_DEFAULT','SNI_NAME_REQUIRED','SNI_NAME_SYNTAX'].includes(f.code))return 'REJECTION_RISK';
+  if(side==='server'&&owner===listener&&f.code==='SNI_DUPLICATE_NAME'&&f.level==='REVIEW'&&
+     tx.status==='REVIEW'&&tx.forward_status==='REVIEW')return 'ACCEPTANCE_POSSIBLE';
+  return null;
+ }
+ const removed=new Set(deletes.map(c=>c.object));
+ if(removed.size!==deletes.length||!deletes.every(d=>batch.slice(0,6).some(c=>c.object===d.object)))return null;
+ if(tx.status==='FAIL'&&tx.forward_status==='FAIL'&&tx.rollback_gate.verified===false&&
+    tx.change_report.decision==='BLOCK'&&candidate.some(f=>f.code==='REMOVED_DEPENDENCY'&&f.level==='FAIL')&&
+    candidate.every(f=>{
+     const owner=batch[f.line-1];
+     if(!owner||f.object!==owner.object||removed.has(owner.object))return false;
+     if(f.code==='SSL_INHERITANCE')return owner===listener&&removed.has(parent.object);
+     return f.code==='REMOVED_DEPENDENCY'&&((owner===a||owner===b)&&removed.has(parent.object)||
+      owner===listener&&(removed.has(a.object)||removed.has(b.object)));
+    }))return 'REJECTION_RISK';
+ if(candidate.length||typeof inspectPrefix!=='function'||tx.forward_status!=='PASS'||
+    !['PASS','FAIL'].includes(tx.status))return null;
+ const complete=removed.size===6;
+ const leftParent=removed.size===5&&!removed.has(parent.object);
+ if(!complete&&!leftParent)return null;
+ if(complete&&(tx.status!=='PASS'||tx.change_report.decision!=='NO_CHANGE'||tx.changes.length||
+    tx.findings.length||tx.coverage.gap_count||tx.rollback_gate.required!==false||tx.rollback_gate.status!=='NO_CHANGE'))return null;
+ if(leftParent&&(tx.changes.length!==1||tx.changes[0].object!==parent.object||
+    tx.changes[0].action!=='create'))return null;
+ const lines=text.split('\n');
+ const prefix=lines.slice(0,6).join('\n').replace(/\r$/,'');
+ const forward=await inspectPrefix(labBase,prefix);
+ if(forward.status!=='PASS'||await tmshForecast(forward,labBase,prefix)!=='ACCEPTANCE_POSSIBLE')return null;
+ const early=deletes[0].object===parent.object;
+ const rest=early?deletes.slice(1):deletes;
+ if(rest[0].object!==listener.object||deletes.findIndex(d=>d.object===pool.object)>deletes.findIndex(d=>d.object===node.object))return null;
+ if(early){
+  const first=lines.slice(0,7).join('\n').replace(/\r$/,'');
+  const one=await inspectPrefix(labBase,first);
+  if(await tmshForecast(one,labBase,first)!=='REJECTION_RISK')return null;
+  return 'RESTORED_ONLY';
+ }
+ if(complete&&[a,b].some(c=>deletes.findIndex(d=>d.object===c.object)>deletes.findIndex(d=>d.object===parent.object)))return null;
+ return 'ACCEPTANCE_POSSIBLE';
+}
+
 export async function tmshForecast(tx,base,text,inspectPrefix){
  try{
   const r=tx.change_report,c=tx.coverage,batch=commands(text);
@@ -654,6 +720,18 @@ export async function tmshForecast(tx,base,text,inspectPrefix){
        step.status==='SKIPPED'&&step.action==='command'&&step.object===''&&step.line===j+1&&step.step===j+1);
     }))return 'REJECTION_RISK';
   if(base===labBase&&tmshDraft(text)&&(affinityRisk(tx,batch,matches)||addressRisk(tx,batch,matches)))return 'REJECTION_RISK';
+  // A required non-default profile is invalid at staging, including
+  // a parent which later commands would otherwise have overridden.
+  if(base===labBase&&tmshDraft(text)&&tx.status==='FAIL'&&tx.forward_status==='FAIL'&&
+     r.decision==='BLOCK'&&tx.rollback_gate.verified===false&&tx.findings.length===2&&
+     tx.findings.some(f=>f.code==='TRANSACTION')&&tx.findings.some(f=>f.code==='SNI_REQUIRE_DEFAULT')){
+   const i=tx.staged_count,step=batch[i];
+   if(step?.action==='create'&&['ltm profile client-ssl','ltm profile server-ssl'].includes(step.kind)&&
+      step.fields?.includes(' sni-default false sni-require true')&&
+      tx.findings.every(f=>f.source==='candidate'&&f.level==='FAIL'&&f.line===i+1&&f.object===step.object)&&
+      tx.steps.every((s,j)=>j<=i?matches(s,j)&&s.status===(j===i?'FAILED':'STAGED'):
+       s.action==='command'&&s.status==='SKIPPED'&&s.object===''&&s.line===j+1&&s.step===j+1))return 'REJECTION_RISK';
+  }
   if(serviceEditRisk(tx,batch,matches,base===labBase&&tmshDraft(text)))return 'REJECTION_RISK';
   // A reserved VLAN name fails while staging. Subsequent steps are skipped.
   if(tx.status==='FAIL'&&tx.forward_status==='FAIL'&&tx.findings.some(f=>{
@@ -664,6 +742,10 @@ export async function tmshForecast(tx,base,text,inspectPrefix){
     tx.staged_count===i&&tx.steps.every((step,j)=>j<i?step.status==='STAGED'&&matches(step,j):j===i||step.status==='SKIPPED');
   }))return 'REJECTION_RISK';
   if(tx.staged_count!==batch.length||!tx.steps.every((s,i)=>s.status==='STAGED'&&matches(s,i)))return 'UNKNOWN';
+  if(base===labBase&&tmshDraft(text)&&batch[2]?.kind?.endsWith('-ssl')){
+   const tls=await profileBatch(tx,batch,text,inspectPrefix);
+   if(tls)return tls;
+  }
   if(base===labBase&&tmshDraft(text)&&crossFamilyPriority(tx,batch))return 'ACCEPTANCE_POSSIBLE';
   if(await restoredEdit(tx,batch,base,text,inspectPrefix)||
      await correctedService(tx,batch,base,text,inspectPrefix))return 'RESTORED_ONLY';

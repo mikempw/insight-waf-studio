@@ -8,6 +8,7 @@ import {pairedTransport} from './rc88-singletons.mjs';
 import {pairObserver} from './rc88-trial.mjs';
 import {aclVectors,aclControlVectors} from '../public/rc91-acl-vectors.mjs';
 import {quorumVectors} from '../public/rc91-quorum-vectors.mjs';
+import {tlsorderVectors} from './rc91-tlsorder-vectors.mjs';
 import {transitionVectors} from './rc91-transition-vectors.mjs';
 import {backlogVectors} from '../public/rc91-backlog-vectors.mjs';
 import {thresholdVectors} from '../public/rc91-threshold-vectors.mjs';
@@ -132,6 +133,7 @@ const orderPin='82bf31dd0c35f09be0682f1d6fcd28725bedfeac12c61c3c864da4d19a259d5e
 const aclPin='7b7762ac222c97b88c0b137571bc641da8b0b4afa9f6fbb772fdb77c00dd2193';
 const editPin='41d33daecd397c1707f54b79ad408790f827ed1247bc543e58dd99bb436d4704';
 const quorumPin='04f2f3ef1bdfb6a258df5c851d218c3cb0337aa317ab2ce2f0bc5268dee14a7f';
+const tlsorderPin='db75e98fc4163a1d22dce2803d58d44415376c5cff67afd918213cee7f55ecd4';
 const transitionPin='39a3aa6a2a3e5ab8ee3decd2ab470251b2016fd314bc34cc452f5c1a62cf586c';
 const backlogPin='277fb55e662d7c0a9181347a6047a3e773f79f1b1f64d69db2d0df49607d3bed';
 const thresholdPin='5aade9481077a1664987643c87f6354641c8c6f74f18feba9b6250a263c1a6ee';
@@ -170,6 +172,13 @@ export function quorumScript(){
 }
 export function confirmQuorum(stdout,snapshot){
  return parseRows(stdout,snapshot,reviewedEdits('quorum'),true);
+}
+export function tlsorderScript(){
+ check(arguments.length===0);
+ return aclDiagnostics(scopedScript(false,'tlsorder'));
+}
+export function confirmTlsorder(stdout,snapshot){
+ return parseRows(stdout,snapshot,reviewedTlsOrder(),true);
 }
 export function transitionScript(){
  check(arguments.length===0);
@@ -252,6 +261,23 @@ export function editScript(){
 export function confirmEdit(stdout,snapshot){
  return parseRows(stdout,snapshot,reviewedEdits(),true);
 }
+function reviewedTlsOrder(){
+ const vectors=tlsorderVectors();
+ check(digest(vectors)===tlsorderPin&&vectors.length===28);
+ for(const {id,commands} of vectors){
+  check(/^(client|server)-[a-z-]+$/.test(id)&&commands.length>=6&&commands.length<=12);
+  const created=new Set();
+  for(const cmd of commands){
+   const m=/^(create|delete) (ltm (?:virtual|node|pool|profile (?:client|server)-ssl) \/Common\/qa_[a-z_]+)(?: [a-zA-Z0-9._:/{} -]{1,700})?$/.exec(cmd);
+   check(m);
+   if(m[1]==='create'){
+    check(!created.has(m[2]));
+    created.add(m[2]);
+   }else check(cmd==='delete '+m[2]&&created.delete(m[2]));
+  }
+ }
+ return vectors;
+}
 function reviewedOrders(acl=false){
  const vectors=acl?[...aclVectors(),...aclControlVectors()]:orderVectors();
  check(digest(vectors)===(acl?aclPin:orderPin)&&vectors.length===(acl?40:20));
@@ -323,7 +349,7 @@ function scopedScript(acl,edit=false){
  check(hash(script)==='4ad6776fe18e66193ebf66ab3bf477d1c5c47f1ca9e3ee9fd0a7a4a313842392');
  const start=script.indexOf('\ntrial '),end=script.lastIndexOf('\nempty\n');
  check(start>0&&end>start);
- return script.slice(0,start)+'\n'+(['auto','http','affinity','dual'].includes(edit)?reviewedHttp(edit):edit?reviewedEdits(edit==='transition'?'transition':edit==='backlog'?'backlog':edit==='threshold'?'threshold':edit==='quorum'?'quorum':edit==='restore'):reviewedOrders(acl)).map(({id,commands})=>
+ return script.slice(0,start)+'\n'+(edit==='tlsorder'?reviewedTlsOrder():['auto','http','affinity','dual'].includes(edit)?reviewedHttp(edit):edit?reviewedEdits(edit==='transition'?'transition':edit==='backlog'?'backlog':edit==='threshold'?'threshold':edit==='quorum'?'quorum':edit==='restore'):reviewedOrders(acl)).map(({id,commands})=>
   'trial '+id+' '+commands.map(quote).join(' ')).join('\n')+script.slice(end);
 }
 
@@ -372,6 +398,8 @@ const restoreFixed=Object.freeze({...fixed,purpose:'restore-discard',vectorDiges
 export function checkRestoreReceipt(receipt){return validateReceipt(receipt,restoreFixed,reviewedEdits(true))}
 const quorumFixed=Object.freeze({...fixed,purpose:'quorum-discard',vectorDigest:quorumPin,perProfile:29});
 export function checkQuorumReceipt(receipt){return validateReceipt(receipt,quorumFixed,reviewedEdits('quorum'))}
+const tlsorderFixed=Object.freeze({...fixed,purpose:'tlsorder-discard',vectorDigest:tlsorderPin,perProfile:28});
+export function checkTlsorderReceipt(receipt){return validateReceipt(receipt,tlsorderFixed,reviewedTlsOrder())}
 const transitionFixed=Object.freeze({...fixed,purpose:'transition-discard',vectorDigest:transitionPin,perProfile:26});
 export function checkTransitionReceipt(receipt){return validateReceipt(receipt,transitionFixed,reviewedEdits('transition'))}
 const backlogFixed=Object.freeze({...fixed,purpose:'backlog-discard',vectorDigest:backlogPin,perProfile:37});
@@ -399,7 +427,7 @@ function validateReceipt(receipt,scope,vectors){
  check(Array.isArray(reports)&&reports.length===2);
  for(const rows of reports){
   check(Array.isArray(rows)&&rows.length===vectors.length);
-  vectors.forEach(({id,commands},i)=>checkedRow(id,rows[i],[aclFixed,editFixed,restoreFixed,httpFixed,autoFixed,affinityFixed,dualFixed,quorumFixed,thresholdFixed,backlogFixed,transitionFixed].includes(scope)?commands.length:0));
+  vectors.forEach(({id,commands},i)=>checkedRow(id,rows[i],[aclFixed,editFixed,restoreFixed,httpFixed,autoFixed,affinityFixed,dualFixed,quorumFixed,thresholdFixed,backlogFixed,tlsorderFixed,transitionFixed].includes(scope)?commands.length:0));
  }
  check(isDeepStrictEqual(receipt,{...scope,profiles,started,finished,evidence,reports}));
  return receipt;
@@ -438,6 +466,11 @@ export async function quorumTrial(host,pins,sockets,anchor,args){
  check(arguments.length===5);
  return pairedTrial(host,pins,sockets,anchor,args,
   quorumScript(),quorumFixed,confirmQuorum,checkQuorumReceipt,'rc91/quorum');
+}
+export async function tlsorderTrial(host,pins,sockets,anchor,args){
+ check(arguments.length===5);
+ return pairedTrial(host,pins,sockets,anchor,args,
+  tlsorderScript(),tlsorderFixed,confirmTlsorder,checkTlsorderReceipt,'rc91/tlsorder');
 }
 export async function transitionTrial(host,pins,sockets,anchor,args){
  check(arguments.length===5);

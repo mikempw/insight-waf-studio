@@ -12,6 +12,7 @@ mod positive;
 mod routing;
 mod selection;
 mod snat;
+mod sni;
 mod sites;
 mod access;
 mod waf;
@@ -55,6 +56,7 @@ pub fn predict(base: &str, change: &str) -> Option<Value> {
           .or_else(||compatibility::listener(base,change,&codes))
           .or_else(||compatibility::property(base,change))
           .or_else(||deferred::classify(base,change))
+          .or_else(||sni::classify(&tx,base,change,&codes))
           .or_else(||access::classify(&tx,base,change,&codes))
           .or_else(||edge::classify(&tx,base,change,&codes))
           .or_else(||sites::classify(&tx,base,change,&codes))

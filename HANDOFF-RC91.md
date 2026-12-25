@@ -2,6 +2,10 @@
 
 ## Current paired validation
 
+Use the six `-sni` files. See [TLS profiles and server names](RC91-SNI.md) for the declaration and transaction runs, the reported profile differences and replay instructions. All comparisons are validation-only. Both original incident holds remain open.
+
+## Earlier queue and recovery settings
+
 Use the six `-limits` files. The [pool limits report](RC91-LIMITS.md) covers connection queues, retries, service actions and dependency order. Both controller incidents remain open. These experiments used validation and discard only.
 
 ## Earlier monitor settings

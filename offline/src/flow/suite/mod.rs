@@ -65,6 +65,13 @@ fn summary(t: &Value) -> Value {
     if let Some(access) = t.get("access") {
         report["access"] = access.clone();
     }
+    if let Some(sni) = t.get("sni") {
+        // Keep each case compact even when many profiles are attached.
+        report["sni"] = json!({
+            "status":sni["status"], "client_name_match":sni["client_name_match"],
+            "tls_verified":false, "native_verified":false, "traffic_verified":false
+        });
+    }
     report
 }
 fn certain(t: &Value) -> bool {
@@ -138,6 +145,13 @@ fn classify(
             "REVIEW",
             "CHANGED",
             "Connection handling changed. Inspect the individual request trace and verify admission under load.",
+        );
+    }
+    if changes.contains(&"sni") || !c.q.sni.is_empty() {
+        return (
+            "REVIEW",
+            "TLS_REVIEW",
+            "Inspect the SSL profile settings separately. Matching the route cannot confirm a TLS handshake.",
         );
     }
     if !e.is_empty() {
@@ -219,6 +233,9 @@ pub(super) fn evaluate(
             "rollback":undo,"rollback_differences":rollback_diff,"restored":back});
         if let Some(port) = c.q.source_port {
             row["request"]["source_port"] = json!(port);
+        }
+        if !c.q.sni.is_empty() {
+            row["request"]["sni"] = json!(c.q.sni);
         }
         rows.push(row);
     }

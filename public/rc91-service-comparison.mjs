@@ -95,6 +95,26 @@ async function compare(base,proposal,profile,capacity){
    const {ceilingPair}=await import('./rc91-ceilings-examples.mjs');
    pair=ceilingPair(proposal);
   }
+  if(!pair&&proposal.includes('ltm virtual /Common/sni91_vip ')){
+   const {sniPair}=await import('./rc91-sni-examples.mjs');
+   pair=sniPair(proposal);
+  }
+  if(!pair&&proposal.includes('ltm virtual /Common/tls91_vip ')){
+   const {tlsstackPair}=await import('./rc91-tlsstack-examples.mjs');
+   pair=tlsstackPair(proposal);
+  }
+  if(!pair&&proposal.includes('ltm virtual /Common/host91_vip ')){
+   const {hostnamesPair}=await import('./rc91-hostnames-examples.mjs');
+   pair=hostnamesPair(proposal);
+  }
+  if(!pair&&proposal.includes('ltm virtual /Common/base91_vip ')){
+   const {tlsparentPair}=await import('./rc91-tlsparent-examples.mjs');
+   pair=tlsparentPair(proposal);
+  }
+  if(!pair&&(proposal.includes('ltm virtual /Common/seq91_vip ')||proposal.includes('ltm virtual /Common/qa_vip '))){
+   const {tlssequencePair}=await import('./rc91-tlssequence-examples.mjs');
+   pair=tlssequencePair(proposal);
+  }
   if(!pair)return null;
   const [advice,text]=pair;
   const [original,sha256]=await Promise.all([digest(proposal),digest(text)]);

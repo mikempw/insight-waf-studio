@@ -1,0 +1,172 @@
+//! Renamed lab declarations test the grammar independently from the exact
+//! evidence index. No advisory can authorize the original service or undo.
+use studio_validation::{predict, VERSION};
+
+const BASE:&str="sys global-settings { hostname sni.invalid }\nsys provision ltm { level nominal }\nsys provision asm { level nominal }\n";
+const DUPLICATE:&str="ltm node /Common/store_a { address 192.0.2.71 }
+ltm pool /Common/store_pool { members { /Common/store_a:8443 { } } monitor /Common/tcp }
+ltm profile server-ssl /Common/store_first { defaults-from /Common/serverssl server-name one.example.invalid sni-default true }
+ltm profile server-ssl /Common/store_second { defaults-from /Common/serverssl server-name ONE.example.invalid sni-default false }
+ltm virtual /Common/store_vip { destination /Common/198.51.100.171:443 ip-protocol tcp pool /Common/store_pool profiles { /Common/tcp { } /Common/http { } /Common/clientssl { context clientside } /Common/store_first { context serverside } /Common/store_second { context serverside } } source-address-translation { type automap } }
+";
+const TLS:&str="ltm node /Common/store_node { address 192.0.2.71 }
+ltm pool /Common/store_pool { members { /Common/store_node:8443 { address 192.0.2.71 } } monitor /Common/https }
+asm policy /Common/store_guard { active policy-type security blocking-mode enabled policy-builder disabled encoding utf-8 }
+ltm policy /Common/store_front { controls { asm } requires { http } rules { protect { ordinal 0 actions { 0 { asm enable policy /Common/store_guard } } } } strategy /Common/first-match }
+ltm profile client-ssl /Common/store_public_a { defaults-from /Common/clientssl server-name one.example.invalid sni-default true }
+ltm profile client-ssl /Common/store_public_b { defaults-from /Common/clientssl server-name two.example.invalid sni-default false }
+ltm profile server-ssl /Common/store_origin_a { defaults-from /Common/serverssl server-name one.example.invalid sni-default true }
+ltm profile server-ssl /Common/store_origin_b { defaults-from /Common/serverssl server-name two.example.invalid sni-default false }
+ltm virtual /Common/store_vip { destination /Common/198.51.100.171:443 ip-protocol tcp pool /Common/store_pool policies { /Common/store_front } profiles { /Common/websecurity { } /Common/tcp { } /Common/http { } /Common/store_public_a { context clientside } /Common/store_public_b { context clientside } /Common/store_origin_a { context serverside } /Common/store_origin_b { context serverside } } source-address-translation { type automap } }
+";
+const ACCESS:&str="apm policy customization-group /Common/store_ui { source standard type logout }
+apm policy agent ending-deny /Common/store_agent { customization-group /Common/store_ui }
+apm policy policy-item /Common/store_deny { agents { /Common/store_agent { type ending-deny } } caption Deny item-type ending }
+apm policy policy-item /Common/store_start { caption Start rules { { caption fallback next-item /Common/store_deny } } }
+apm policy access-policy /Common/store_policy { default-ending /Common/store_deny items { /Common/store_start { } /Common/store_deny { } } start-item /Common/store_start }
+apm profile access /Common/store_access { access-policy /Common/store_policy log-settings { /Common/default-log-setting } }
+";
+
+fn check(change: &str, prediction: &str, expected_code: &str) {
+    for base in [BASE.to_owned(), BASE.replace("asm", "apm")] {
+        let tx = bigip_offline::verify_config("merge", &base, change, "", VERSION, 0, None, true);
+        let forecast = predict(&base, change).unwrap();
+        assert_eq!(forecast["result"]["prediction"], prediction, "{forecast}");
+        assert_eq!(forecast["result"]["code"], expected_code);
+        assert_eq!(forecast["strict"], tx["forward_status"]);
+        assert_eq!(
+            forecast["proposal"],
+            tx["change_report"]["sha256"]["proposal"]
+        );
+        assert_eq!(
+            forecast["baseline"],
+            tx["change_report"]["sha256"]["baseline"]
+        );
+        for key in ["nativeVerified", "eligible", "deploymentEnabled"] {
+            assert_eq!(forecast[key], false);
+        }
+        assert_eq!(tx["rollback_gate"]["verified"], false);
+        if prediction == "ACCEPTANCE_POSSIBLE" {
+            assert_eq!(forecast["strict"], "REVIEW");
+        }
+    }
+}
+
+fn no_acceptance(base: &str, change: &str) {
+    if let Some(advisory) = predict(base, change) {
+        assert!(
+            !matches!(
+                advisory["result"]["prediction"].as_str(),
+                Some("MODELED_PASS" | "ACCEPTANCE_POSSIBLE")
+            ),
+            "{advisory}"
+        );
+    }
+}
+
+#[test]
+fn a_detached_required_profile_is_checked_without_inventing_a_binding() {
+    let server=DUPLICATE.lines().filter(|s| !s.starts_with("ltm profile server-ssl /Common/store_second ")).collect::<Vec<_>>().join("\n")
+        .replace("sni-default true }", "sni-default true sni-require true }")
+        .replace(" /Common/store_first { context serverside } /Common/store_second { context serverside }","");
+    let client = server
+        .replace("server-ssl", "client-ssl")
+        .replace("/Common/serverssl", "/Common/clientssl")
+        .replace(" /Common/clientssl { context clientside }", "");
+    for example in [&server, &client] {
+        check(example, "ACCEPTANCE_POSSIBLE", "SNI_DETACHED");
+        no_acceptance(
+            BASE,
+            &example.replace("store_pool profiles", "other_pool profiles"),
+        );
+        no_acceptance(
+            BASE,
+            &example.replace("sni-default true", "sni-default false"),
+        );
+        no_acceptance(BASE, example.lines().nth(2).unwrap());
+        no_acceptance(&BASE.replace("sni.invalid", "customer.example"), example);
+    }
+    check(
+        &server.replace("server-name one.example.invalid ", ""),
+        "ACCEPTANCE_POSSIBLE",
+        "SNI_DETACHED",
+    );
+    check(
+        &client.replace("server-name one.example.invalid ", ""),
+        "ACCEPTANCE_POSSIBLE",
+        "SNI_DETACHED",
+    );
+}
+
+#[test]
+fn duplicate_server_names_need_an_independent_service_replay() {
+    check(DUPLICATE, "ACCEPTANCE_POSSIBLE", "SNI_DUPLICATE_NAME");
+    let wildcard = DUPLICATE
+        .replace("one.example.invalid", "*.example.invalid")
+        .replace("ONE.example.invalid", "*.example.invalid");
+    check(&wildcard, "ACCEPTANCE_POSSIBLE", "SNI_DUPLICATE_NAME");
+    no_acceptance(BASE, &wildcard.replace("*.example", "app*.example"));
+    no_acceptance(BASE, &wildcard.replace("*.example", "*.*.example"));
+    let shared=DUPLICATE.replace("ltm profile server-ssl /Common/store_first { defaults-from /Common/serverssl server-name one.example.invalid",
+    "ltm profile server-ssl /Common/store_parent { defaults-from /Common/serverssl server-name one.example.invalid }\nltm profile server-ssl /Common/store_first { defaults-from /Common/store_parent")
+        .replace("defaults-from /Common/serverssl server-name ONE.example.invalid","defaults-from /Common/store_parent");
+    check(&shared, "ACCEPTANCE_POSSIBLE", "SNI_DUPLICATE_NAME");
+    no_acceptance(
+        BASE,
+        &DUPLICATE
+            .replace("server-ssl", "client-ssl")
+            .replace("serverssl", "clientssl")
+            .replace("serverside", "clientside"),
+    );
+    no_acceptance(
+        BASE,
+        &DUPLICATE.replace("ONE.example.invalid", "one.example.invalid."),
+    );
+    no_acceptance(
+        BASE,
+        &DUPLICATE.replace("sni-default false", "sni-default false sni-require true"),
+    );
+    no_acceptance(
+        BASE,
+        &DUPLICATE.replace("context serverside", "context all"),
+    );
+    no_acceptance(&BASE.replace("sni.invalid", "customer.example"), DUPLICATE);
+    no_acceptance(BASE, DUPLICATE.lines().nth(2).unwrap());
+}
+
+#[test]
+fn the_waf_graph_and_access_deny_graph_are_checked_independently_from_tls() {
+    check(TLS, "ACCEPTANCE_POSSIBLE", "SNI_WAF_SERVICE");
+    let protected = format!(
+        "{ACCESS}{}",
+        TLS.replace(
+            "/Common/tcp { }",
+            "/Common/store_access { } /Common/tcp { }"
+        )
+    );
+    check(&protected, "ACCEPTANCE_POSSIBLE", "ACCESS_SERVICE");
+    check(
+        &protected.replace("source standard", "source modern"),
+        "REJECTION_RISK",
+        "ACCESS_CUSTOMIZATION",
+    );
+    for invalid in [
+        protected.replace("context clientside", "context serverside"),
+        protected.replace("two.example.invalid", "one.example.invalid"),
+        protected.replace("source standard", "source unknown"),
+        protected.replace(
+            "next-item /Common/store_deny",
+            "next-item /Common/store_start",
+        ),
+        protected.replace(
+            "policy /Common/store_guard }",
+            "policy /Common/missing_guard }",
+        ),
+        protected.replace("blocking-mode enabled", "blocking-mode disabled"),
+        protected.replace("type ending-deny", "type ending-allow"),
+        protected.replace("sni-default false", "sni-default false sni-require true"),
+    ] {
+        no_acceptance(BASE, &invalid);
+    }
+    no_acceptance(&BASE.replace("sni.invalid", "customer.example"), &protected);
+}

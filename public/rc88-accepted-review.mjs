@@ -244,6 +244,7 @@ async function pairedRehearsal(original,inspect){
 }
 function actionFor(tx){
  const has=code=>tx.findings.some(f=>f.code===code);
+ if(has('SNI_DETACHED'))return 'Attach the SSL profile to the intended listener or remove it from the proposal, then verify again.';
  if(has('ACCESS_PROFILE_REVIEW'))return 'Test allowed and denied sessions on a provisioned APM sandbox and check policy detachment.';
  if(has('AFM_ATTACHMENT_REVIEW'))return 'Verify rule order, counters and allowed and denied traffic on an AFM sandbox.';
  if(has('DNS_SCOPE'))return 'Check pool membership and DNS responses before and after restoration on a provisioned sandbox.';

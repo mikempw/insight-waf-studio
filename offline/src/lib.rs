@@ -31,6 +31,7 @@ mod provisioning;
 mod readback;
 pub mod rehearsal;
 mod risk;
+mod sni;
 mod topology;
 mod transaction;
 mod unique;
@@ -448,6 +449,7 @@ fn evaluate(
         now,
     );
     if mode == "merge" && target_str == "17.5.1.6" {
+        sni::merge_bindings(&mut result, &db, &state, &changed);
         appliance::calibrate(&mut result, &db, &state, &changed);
     }
     let mut extra = |key: &str, line: usize, code: &str, msg: &str| {

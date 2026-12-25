@@ -385,6 +385,57 @@ impl<'a> Service<'a> {
     }
 }
 
+// Reuse the same linked Deny graph, ASM guard, node and pool checks when
+// the TLS listener itself has been validated in a separate projection.
+pub(super) fn tls_overlay<'a>(
+    rows: &'a str,
+    access: Option<&'a str>,
+    front: Option<&'a str>,
+    pool: &'a str,
+    address: &'a str,
+) -> Option<Value> {
+    let mut service = Service::parse(rows, rows.lines().count())?;
+    let vip = endpoint(address)?;
+    let (node_pool, node, ip) = service.pool?;
+    if pool != node_pool
+        || service.node != Some((node, ip))
+        || vip == ip
+        || service.listener.is_some()
+        || service.rule.is_some()
+        || front != service.front.map(|p| p.0)
+        || service.waf != service.front.map(|p| p.1)
+    {
+        return None;
+    }
+    if let Some(profile) = access {
+        if service.graph.is_none()
+            || service.groups.len() != 1
+            || service.typed
+            || service.english
+            || service.log_default
+            || !service.profile_ui.is_empty()
+        {
+            return None;
+        }
+        service.attached = Some(profile);
+        service.binding = front;
+        service.listener = Some((pool, vip));
+        let advice = service.predict()?;
+        return matches!(
+            advice["code"].as_str(),
+            Some("ACCESS_CUSTOMIZATION" | "ACCESS_SERVICE")
+        )
+        .then_some(advice);
+    }
+    if front.is_none() || rows.lines().any(|line| line.starts_with("apm ")) {
+        return None;
+    }
+    Some(
+        json!({"prediction":"ACCEPTANCE_POSSIBLE","code":"SNI_WAF_SERVICE",
+        "action":"Only the isolated TLS service passed strict checks. Test certificate selection and verify that the active WAF policy inspects the intended traffic."}),
+    )
+}
+
 pub fn classify(tx: &Value, base: &str, change: &str, codes: &[&str]) -> Option<Value> {
     if !change.contains("apm profile access ")
         || change.len() > 4096

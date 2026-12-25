@@ -82,6 +82,20 @@ impl Results {
                     finding["f5_reference"] =
                         json!({"message_id":"0107149c","document":"BIG-IP Log Messages Reference"})
                 }
+                "SNI_CLIENT_INHERITANCE" | "SSL_PROFILE_IDENTITY" | "SNI_SERVER_MISSING_DEFAULT" | "SNI_MULTIPLE_DEFAULTS" | "SNI_REQUIRE_DEFAULT"
+                | "SNI_NAME_SYNTAX" | "SNI_DUPLICATE_NAME" if fail => {
+                    let (id, remedy) = match code {
+                        "SNI_CLIENT_INHERITANCE" => ("010717e2", "Move the Client SSL parent before both child declarations and rerun the same verification without changing the SNI settings."),
+                        "SSL_PROFILE_IDENTITY" => ("01070293", "Use different names for client SSL and server SSL profiles, then update the corresponding listener references."),
+                        "SNI_REQUIRE_DEFAULT" => ("0107150a", "Keep sni-require true only on the designated default. Override any conflicting inherited value on the other profiles."),
+                        "SNI_NAME_SYNTAX" => ("0107149f", "Use a valid host name without a trailing dot. Limit wildcards to an entire leftmost label and recheck client-side uniqueness."),
+                        "SNI_DUPLICATE_NAME" => ("0107149e", "Give client SSL profiles distinct effective names. Check inherited and missing names as well as case-insensitive duplicates."),
+                        "SNI_SERVER_MISSING_DEFAULT" => ("0107180b", "Choose one default server SSL profile for the listener."),
+                        _ => ("01071809", "Keep one SNI default per side. Explicitly override inherited defaults on other profiles."),
+                    };
+                    finding["f5_reference"] = json!({"message_id":id,"source":"17.5.1.6 VE SNI example"});
+                    finding["remediation"] = json!(remedy);
+                }
                 "VERSION_SNI_GATEWAY" => finding["f5_reference"] = json!({"bug_id":"2199469"}),
                 _ => {}
             }

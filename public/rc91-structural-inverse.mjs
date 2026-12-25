@@ -40,7 +40,7 @@ function stanzas(text){
  check([...found.values()].join('')===text);
  return found;
 }
-function validReport(tx,scope,status,rollback=null){
+function validReport(tx,scope,status,rollback=null,manual=status){
  const {baselineSha256,proposalSha256}=scope;
  const r=tx.change_report,c=tx.coverage,s=r.sha256;
  check(tx.mode==='merge'&&tx.strict===true&&tx.target_version===version&&tx.native_verified===false&&
@@ -53,7 +53,7 @@ function validReport(tx,scope,status,rollback=null){
   c.truncated===false&&c.scope==='change_and_dependencies'&&r.coverage_gaps===c.gap_count&&
   c.gap_count===c.gaps.length&&c.gap_count>0&&
   tx.generated_rollback.status==='NOT_RUN'&&r.rollback.generated==='NOT_RUN'&&!tx.generated_rollback.script&&
-  tx.manual_rollback.status===(rollback?status:'NOT_REQUESTED')&&r.rollback.manual===tx.manual_rollback.status);
+  tx.manual_rollback.status===(rollback?manual:'NOT_REQUESTED')&&r.rollback.manual===tx.manual_rollback.status);
  for(const gate of [tx.rollback_gate,r.rollback.gate])
   check(gate.required===true&&gate.verified===false&&gate.status==='BLOCKED'&&gate.source===(rollback?'supplied':'generated'));
 }
@@ -85,7 +85,10 @@ async function known({base,change,modules,version:v=version,build:b=build}){
   const {accessExamples}=await import('./rc91-access-examples.mjs');
   if(!accessExamples().some(row=>row.text===change)){
    const {accessfixExamples}=await import('./rc91-accessfix-examples.mjs');
-   check(accessfixExamples().some(row=>row.text===change));
+   if(!accessfixExamples().some(row=>row.text===change)){
+    const {tlsstackExamples,tlsfixExamples}=await import('./rc91-tlsstack-examples.mjs');
+    check([...tlsstackExamples(),...tlsfixExamples()].some(row=>row.text===change));
+   }
   }
  }
  return {scope,record,sites,access};
@@ -131,6 +134,19 @@ function plan({base,change,tx},{scope,record,sites,access}){
     order-=0.5;
    }
   }
+  if(kind==='ltm profile client-ssl'||kind==='ltm profile server-ssl'){
+   // Remove a child before its custom parent even when the parent was
+   // declared first. Never infer references across TLS sides.
+   const parentOf=key=>/ defaults-from (\/Common\/[a-zA-Z0-9_-]+) /.exec(objects.get(key))?.[1];
+   let key=name;
+   const seen=new Set();
+   while(parentOf(key)&&objects.has(kind+' '+parentOf(key))){
+    check(!seen.has(key)&&seen.size<8);
+    seen.add(key);
+    key=kind+' '+parentOf(key);
+    order-=0.05;
+   }
+  }
   if(kind.startsWith('ltm persistence ')){
    const builtin=kind==='ltm persistence cookie'?'/Common/cookie':'/Common/source_addr';
    const parentOf=key=>{
@@ -174,9 +190,14 @@ export async function rehearseStructure(input,inspect){
   const {scope,state,lines,undo,missing}=plan({base,change,tx},binding);
   if(missing)return held('MISSING_PRIOR','The lab baseline lacks the original setting. Capture its effective value before rehearsing rollback.');
   const inverse=await hash(undo);
+  // Detachment is a forward-only finding. Deleting the exact new
+  // profile can restore the model without resolving that finding.
+  const detached=same(binding.record.warnings,['SNI_DETACHED','ROLLBACK_REQUIRED'])&&
+   tx.coverage.gap_count===1&&same(tx.coverage.gaps[0].codes,['SNI_DETACHED'])&&
+   lines.includes('delete '+tx.coverage.gaps[0].object);
   const verify=async (script,status,digest)=>{
    const report=await run(script);
-   validReport(report,scope,status,digest);
+   validReport(report,scope,status,digest,detached&&status==='REVIEW'?'PASS':status);
    check(same(report.changes,tx.changes)&&same(report.change_report.changes,tx.change_report.changes));
    const m=report.manual_rollback;
    const expected=script.split('\n');
@@ -187,8 +208,11 @@ export async function rehearseStructure(input,inspect){
    return {m,report};
   };
   const {m,report}=await verify(undo,'REVIEW',inverse);
-  check(m.matches_baseline===true&&!m.residual_objects.length&&m.coverage.in_scope===lines.length&&
-   m.coverage.gap_count===tx.coverage.gap_count&&report.findings.some(f=>f.phase==='rollback'&&
+  check(m.matches_baseline===true&&!m.residual_objects.length&&m.coverage.in_scope===lines.length);
+  if(detached){
+   check(m.coverage.gap_count===0&&m.coverage.clear===lines.length&&same(m.coverage.gaps,[])&&
+    same(report.coverage,tx.coverage)&&same(report.findings.map(f=>f.code),binding.record.warnings));
+  }else check(m.coverage.gap_count===tx.coverage.gap_count&&report.findings.some(f=>f.phase==='rollback'&&
     ['STRICT_COVERAGE','UNDO_STRUCTURE_ONLY'].includes(f.code)));
   for(const [i,s] of m.steps.entries()){
    check(s.action==='delete'&&s.status==='STAGED'&&lines[i]==='delete '+s.object&&state.delete(s.object));

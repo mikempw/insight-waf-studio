@@ -204,6 +204,15 @@ impl Scan<'_, '_> {
     }
     pub(super) fn ssl_context(&mut self, i: &Item) {
         for (t, sub) in pairs(list(i.o, "profiles")) {
+            if self.release == Some([17, 5, 1, 6]) && crate::sni::ambiguous(self.state, t.word) {
+                let identities = [CLIENT, SERVER].map(|kind| format!("{kind} {}", t.word));
+                if i.active || identities.iter().any(|key| self.changed.contains(key)) {
+                    self.emit(i, "profiles", "SSL_PROFILE_IDENTITY",
+                        "A TLS profile path also identifies another profile. Use distinct paths and verify each attachment context.",
+                        identities.iter().all(|key| self.state.contains_key(key)));
+                }
+                continue;
+            }
             let context = sub
                 .unwrap_or_default()
                 .windows(2)
@@ -285,6 +294,28 @@ impl Scan<'_, '_> {
             }
         }
         self.enums(i, &["sni-default", "sni-require"], &["true", "false"]);
+        if self.release == Some([17, 5, 1, 6]) {
+            if self.changed.contains(i.key) && crate::sni::ambiguous(self.state, &o.name) {
+                // The listener handles the measured dual-type conflict.
+                // Standalone and stock collisions still need review.
+                let attached = [CLIENT, SERVER].iter().any(|kind| {
+                    self.out.edges.get(&format!("{kind} {}", o.name))
+                        .is_some_and(|refs| refs.iter().any(|k| k.starts_with("ltm virtual ")))
+                });
+                if !attached {
+                    self.note(i, "", "SSL_PROFILE_IDENTITY",
+                        "A TLS profile path also identifies another profile. Give each profile a unique path and confirm its parent.", false);
+                }
+            }
+            if let Some(f) = o.fields.get("server-name") {
+                if let Some(problem) = f.val().and_then(crate::sni::name_problem) {
+                    self.note(i, "server-name", "SNI_NAME_SYNTAX", problem, true);
+                } else if !f.val().is_some_and(crate::sni::name_supported) {
+                    self.note(i, "server-name", "SNI_NAME_REVIEW",
+                        "Use a literal DNS name or confirm the exact server-name pattern separately on the target.", false);
+                }
+            }
+        }
         self.enums(i, &["peer-cert-mode"], &["ignore", "request", "require"]);
         for (field, kind) in [
             ("cert", CERT),
