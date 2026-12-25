@@ -11,7 +11,15 @@ pub(crate) mod recovery;
 mod sites;
 #[path = "dns_service.rs"]
 mod service;
-pub(crate) use service::site_rank;
+pub(crate) use service::{site_hazard, site_rank};
+
+// Only a fresh merge against the separate nominal GTM inventory can
+// qualify a supplemental rehearsal. No existing declaration was replaced.
+pub(crate) fn supplemental_merge(base: &Db, state: &Db, release: Option<[u32;4]>) -> bool {
+    matches!(base.len(),4|5)
+        && site_hazard(state,release).is_some()
+        && base.keys().all(|k| state.get(k).is_some_and(|o| o.source=="baseline"))
+}
 pub(crate) use sites::SiteUndo;
 pub(crate) use recovery::{deletable, listener_supported, recovery_rank};
 
@@ -94,9 +102,10 @@ pub(super) fn check(
     removed: &BTreeSet<String>,
     all: bool,
     release: Option<[u32; 4]>,
+    supplemental: bool,
 ) {
     if release == Some([17, 5, 1, 6]) {
-        sites::check(result, state, changed, removed, all);
+        sites::check(result, state, changed, removed, all, release, supplemental);
     }
     // Profile and monitor namespaces span protocol-specific object types.
     // Ambiguous lookups cannot prove which object would be removed.
@@ -192,7 +201,7 @@ pub(super) fn check(
             let site_pool = state.get(&target).filter(|pool| kind.starts_with("gtm pool ") &&
                 pool.fields.get("<body>").is_some_and(|b| b.args.iter().take(32).any(|t| t.word=="members")));
             if let Some(pool) = site_pool {
-                if pool.source == obj.source && pool.line > obj.line {
+                if pool.source == obj.source && pool.line > obj.line && !supplemental {
                     note(r,"DNS_SITE_ORDER","Declare the GTM service pool before the Wide IP for ordered replay.");
                 }
                 if site_rank(pool, state, release).is_none() {

@@ -11,6 +11,29 @@ use crate::{
 
 const TMOS: Option<[u32; 4]> = Some([17, 5, 1, 6]);
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Scope {
+    Standard,
+    Late,
+    Transport,
+    RoundRobin,
+}
+
+pub(crate) fn site_hazard(
+    state: &Db,
+    release: Option<[u32; 4]>,
+) -> Option<(&'static str, &'static str)> {
+    if release != TMOS {
+        return None;
+    }
+    match service_graph(state)? {
+        Scope::Standard => None,
+        Scope::Late => Some(("DNS_SITE_ORDER", "Reorder declarations so each prerequisite precedes its consumers. Only removal of this complete merged graph was modeled. Verify DNS resolution and failover separately.")),
+        Scope::Transport => Some(("DNS_QUERY_TRANSPORT", "Configure both TCP and UDP on the same DNS endpoint. Test both transports and failover before using this publication.")),
+        Scope::RoundRobin => Some(("DNS_SITE_METHOD", "Round-robin does not establish ordered site failover. Confirm the intended selection method and verify monitored DNS answers before using this publication.")),
+    }
+}
+
 fn body<'b, 'a>(o: &'b Obj<'a>) -> Option<&'b [Tok<'a>]> {
     if o.fields.len() != 1 || o.repeated {
         return None;
@@ -43,7 +66,54 @@ fn device<'a>(block: &Tok<'a>) -> Option<(&'a str, &'a str)> {
     (simple(name.word) && addresses.word == "addresses" && safe_ip(ip)).then_some((name.word, ip))
 }
 
-fn service_graph(db: &Db) -> Option<()> {
+fn supplemental(db: &Db, app: Option<&Obj>, waf: bool) -> Option<()> {
+    let settings = db.get("sys global-settings")?;
+    if !matches!(body(settings)?, [key, host] if key.word == "hostname"
+        && host.word.len()<=253 && host.word.ends_with(".invalid")
+        && host.word.split('.').all(|s| simple(s) && !s.contains('_') && !s.ends_with('-')))
+        || !(nominal(db, "sys provision asm") || nominal(db, "sys provision apm"))
+    {
+        return None;
+    }
+    let Some(v) = app else { return Some(()) };
+    let profiles = v.fields.get("profiles")?.list()?;
+    let expected = if waf {
+        let [policy, opts] = v.fields.get("policies")?.list()? else {
+            return None;
+        };
+        let binding = db.get(&format!("ltm policy {}", policy.word))?;
+        if opts.group.as_deref() != Some(&[])
+            || binding.line >= v.line
+            || !crate::asm_recovery::binding(binding, db, TMOS)
+            || binding.fields.get("rules")?.list()?.len() != 2
+        {
+            return None;
+        }
+        "/Common/tcp { } /Common/http { } /Common/websecurity { } /Common/clientssl { context clientside }"
+    } else {
+        "/Common/tcp { } /Common/http { } /Common/clientssl { context clientside }"
+    };
+    let pool = db.get(&format!("ltm pool {}", v.fields.get("pool")?.val()?))?;
+    let [member, opts] = pool.fields.get("members")?.list()? else {
+        return None;
+    };
+    let node = db.get(&format!("ltm node {}", member.word.strip_suffix(":8080")?))?;
+    let [k, ip] = opts.group.as_deref()? else {
+        return None;
+    };
+    (profiles == crate::parser::command_tokens(expected, 1).ok()?.as_slice()
+        && node.line < pool.line
+        && pool.line < v.line
+        && pool.fields.len() == 2
+        && pool.fields.get("monitor")?.val()? == "/Common/http"
+        && k.word == "address"
+        && safe_ip(ip.word)
+        && node.fields.len() == 1
+        && node.fields.get("address")?.val()? == ip.word)
+        .then_some(())
+}
+
+fn service_graph(db: &Db) -> Option<Scope> {
     if !(10..=20).contains(&db.len())
         || !nominal(db, "sys provision gtm")
         || !nominal(db, "sys provision ltm")
@@ -63,6 +133,7 @@ fn service_graph(db: &Db) -> Option<()> {
     let mut profile = None;
     let mut listeners = Vec::new();
     let mut app = None;
+    let mut late_dc = 0;
     let (mut nodes, mut origins, mut policies, mut guards) = (0, 0, 0, 0);
     for (key, o) in db {
         if o.repeated {
@@ -98,11 +169,10 @@ fn service_graph(db: &Db) -> Option<()> {
                     return None;
                 };
                 let site = db.get(&format!("gtm datacenter {}", region.word))?;
-                if (dc.word, product.word, dev.word) != ("datacenter", "product", "devices")
-                    || site.line >= o.line
-                {
+                if (dc.word, product.word, dev.word) != ("datacenter", "product", "devices") {
                     return None;
                 }
+                late_dc += usize::from(site.line >= o.line);
                 let (label, ip) = device(block)?;
                 if !devices.insert(label.to_ascii_lowercase()) || !ips.insert(ip) {
                     return None;
@@ -158,21 +228,53 @@ fn service_graph(db: &Db) -> Option<()> {
     let [target, settings] = list.group.as_deref()? else {
         return None;
     };
-    if pool.line >= wide.line
-        || pools.word != "pools"
+    if pools.word != "pools"
         || target.word != pool.name
         || !matches!(settings.group.as_deref(),Some([k,v]) if k.word=="order" && v.word=="0")
         || !matches!(body(pool)?.get(7)?.word, "5" | "15" | "300")
     {
         return None;
     }
-    let members = ordered_members(pool)?;
+    // Do not change the global-availability grammar shared by the traffic
+    // simulator. The round-robin alternative is for deletion only.
+    let (members, round_robin) = if let Some(members) = ordered_members(pool) {
+        (members, false)
+    } else {
+        let [m, mode, a, alt, f, fallback, t, ttl, key, block] = body(pool)? else {
+            return None;
+        };
+        if [
+            m.word,
+            mode.word,
+            a.word,
+            alt.word,
+            f.word,
+            fallback.word,
+            t.word,
+            ttl.word,
+            key.word,
+        ] != [
+            "load-balancing-mode",
+            "round-robin",
+            "alternate-mode",
+            "none",
+            "fallback-mode",
+            "none",
+            "ttl",
+            "5",
+            "members",
+        ] {
+            return None;
+        }
+        (block.group.as_deref()?, true)
+    };
     if members.len() != 4 {
         return None;
     }
     let mut orders = Set::new();
     let mut endpoints = Set::new();
     let mut port = None;
+    let (mut late_monitor, mut late_hosts) = (0, 0);
     for pair in members.chunks_exact(2) {
         let [k, v] = pair[1].group.as_deref()? else {
             return None;
@@ -181,14 +283,14 @@ fn service_graph(db: &Db) -> Option<()> {
         let (name, _) = member.split_once(':')?;
         let server = db.get(&format!("gtm server {name}"))?;
         if !servers.remove(name)
-            || monitor.line >= server.line
-            || server.line >= pool.line
             || k.word != "member-order"
             || !matches!(v.word, "0" | "1")
             || !orders.insert(v.word)
         {
             return None;
         }
+        late_monitor += usize::from(monitor.line >= server.line);
+        late_hosts += usize::from(server.line >= pool.line);
         let (_, endpoint) = service(db, member)?;
         let (_, number) = endpoint.rsplit_once(':')?;
         if port.replace(number).is_some_and(|prior| prior != number) {
@@ -216,27 +318,68 @@ fn service_graph(db: &Db) -> Option<()> {
             return None;
         }
     }
-    // A publication without local listeners can be checked as configuration
-    // only. If present, require both TCP and UDP on the same DNS endpoint.
-    if listeners.is_empty() {
-        return profile.is_none().then_some(());
-    }
-    let [a, b] = listeners.as_slice() else {
-        return None;
+    let split = match listeners.as_slice() {
+        [] if profile.is_none() => false,
+        [_] if profile.is_some() => true,
+        [a, b] if a.fields.get("ip-protocol")?.val()? != b.fields.get("ip-protocol")?.val()? => {
+            a.fields.get("destination")?.val()? != b.fields.get("destination")?.val()?
+        }
+        _ => return None,
     };
-    if a.fields.get("destination")?.val()? != b.fields.get("destination")?.val()?
-        || a.fields.get("ip-protocol")?.val()? == b.fields.get("ip-protocol")?.val()?
-    {
-        return None;
-    }
-    for listener in listeners {
+    let mut late_profile = 0;
+    for listener in &listeners {
         match profile {
-            Some(p) if p.line < listener.line && custom_listener(listener, p) => (),
+            Some(p) if custom_listener(listener, p) => {
+                late_profile += usize::from(p.line >= listener.line);
+            }
             None if listener_supported(listener, TMOS) => (),
             _ => return None,
         }
     }
-    Some(())
+    let order = (
+        late_dc,
+        late_monitor,
+        late_hosts,
+        pool.line >= wide.line,
+        late_profile,
+    );
+    let normal = (0, 0, 0, false, 0);
+    if order == normal && !split && !round_robin {
+        return Some(Scope::Standard);
+    }
+    // The supplemental controls use a complete, empty inventory with GTM
+    // explicitly provisioned. A configuration proposal cannot supply it.
+    supplemental(db, app, waf)?;
+    if port != Some("443")
+        || body(pool)?[7].word != "5"
+        || !matches!(body(monitor)?, [_,_,_,interval,_,timeout] if interval.word=="5" && timeout.word=="16")
+        || !matches!(members[1].group.as_deref()?, [_,n] if n.word=="0")
+    {
+        return None;
+    }
+    match (
+        order,
+        round_robin,
+        split,
+        listeners.len(),
+        prober,
+        profile.is_some(),
+    ) {
+        (
+            (1, 0, 0, false, 0) | (0, 2, 0, false, 0) | (0, 0, 2, false, 0) | (0, 0, 0, true, 0),
+            false,
+            false,
+            0,
+            false,
+            false,
+        )
+        | ((0, 0, 0, false, 2), false, false, 2, false, true) => Some(Scope::Late),
+        (o, false, true, 1 | 2, false, true) if o == normal => Some(Scope::Transport),
+        (o, true, false, 0, false, false) | (o, true, false, 2, true, false) if o == normal => {
+            Some(Scope::RoundRobin)
+        }
+        _ => None,
+    }
 }
 
 pub(crate) fn site_rank(o: &Obj, state: &Db, release: Option<[u32; 4]>) -> Option<u8> {

@@ -168,6 +168,11 @@ fn factor(items: &mut Vec<Value>, code: &str, points: usize, why: &str) {
 pub(super) fn inspect(r: &mut Value, base: &Db, state: &Db) {
     let m = &r["dependency_map"];
     let mut factors = vec![];
+    if r["mode"] == "merge" && r["target_version"] == "17.5.1.6" {
+        if let Some((code, reason)) = crate::dns::site_hazard(state, Some([17, 5, 1, 6])) {
+            factor(&mut factors, code, 80, reason);
+        }
+    }
     if r["mode"] == "merge" && r["target_version"] == "17.5.1.6" && base.len() == 4
         && crate::firewall::detached(state, Some([17, 5, 1, 6])) {
         factor(&mut factors, "AFM_DETACHED", 80,
