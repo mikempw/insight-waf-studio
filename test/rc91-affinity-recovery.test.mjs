@@ -5,6 +5,7 @@ import test from 'node:test';
 import {createHash} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
+import {dualCases} from './rc91-dual-cases.mjs';
 import {affinityCases} from './rc91-affinity-cases.mjs';
 import {profiles,readObservation} from '../scripts/rc91-matrix.mjs';
 import {modeledBaseline} from '../public/merge-generator.mjs';
@@ -16,9 +17,14 @@ const hash=text=>createHash('sha256').update(text).digest('hex');
 const worker={atob,TextDecoder,TextEncoder,postMessage:tx=>worker.tx=structuredClone(tx)};
 runInNewContext(readFileSync(new URL('../public/offline-worker.js',import.meta.url),'utf8'),worker);
 const version='17.5.1.6',build='0.0.25';
-const objects=['ltm virtual /Common/aff91_vip','ltm pool /Common/aff91_pool',
- 'ltm node /Common/aff91_a','ltm node /Common/aff91_b'];
-
+// Run these independently. Each fixture has its own object names, observation
+// and initial inventory. Only the dependency graph and negative checks coincide.
+for(const [part,cases,count,acceptedCount,objects] of [
+ ['affinity',affinityCases,38,10,['ltm virtual /Common/aff91_vip','ltm pool /Common/aff91_pool',
+  'ltm node /Common/aff91_a','ltm node /Common/aff91_b']],
+ ['dual',dualCases,58,32,['ltm virtual /Common/dual91_vip','ltm pool /Common/dual91_origin',
+  'ltm node /Common/dual91_backend_a','ltm node /Common/dual91_backend_b']]
+]){
 async function inspect(base,change,order){
  const inverse=order?.map(i=>'delete '+objects[i]).join('\n');
  worker.tx=null;
@@ -57,9 +63,9 @@ async function incomplete(base,change,order,left,reason){
  }
 }
 
-test('both affinity merge inventories reject each missing or prematurely removed dependency',async t=>{
- const rows=affinityCases(),result=await readObservation('affinity');
- assert.equal(rows.length,38);
+test('both '+part+' merge inventories reject each missing or prematurely removed dependency',async t=>{
+ const rows=cases(),result=await readObservation(part);
+ assert.equal(rows.length,count);
  assert.equal(result.inputs,hash(JSON.stringify(rows.map(row=>hash(row.text)))));
  assert.deepEqual(result.profiles.map(p=>p.modules),profiles);
  assert.equal(result.validationOnly,true);
@@ -116,10 +122,11 @@ test('both affinity merge inventories reject each missing or prematurely removed
     early++;
    }
   }
-  assert.equal(accepted,10,modules);
+  assert.equal(accepted,acceptedCount,modules);
   assert.equal(omitted,accepted*4);
   assert.equal(early,accepted*3);
   t.diagnostic(modules+' · '+accepted+' accepted, '+strict+' strict offline, '+omitted+' omissions and '+early+' order violations blocked');
  }
  assert.deepEqual(falsePasses,[],'An appliance rejection must not pass the offline recovery gate');
 });
+}
