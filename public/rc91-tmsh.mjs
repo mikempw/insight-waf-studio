@@ -315,6 +315,53 @@ function serviceDependencyRisk(tx,batch){
  })??false;
 }
 
+// The ending virtual server can fail in the staging parser or during
+// dependency checking. Do not transfer this diagnosis to a later edit,
+// an unresolved customer inventory or an unrelated parser error.
+function affinityRisk(tx,batch,matches){
+ const last=batch.length-1,listener=batch[last],s=tx.steps[last];
+ if(listener.kind!=='ltm virtual'||!listener.fields||!['FAIL','REVIEW'].includes(tx.forward_status)||
+    tx.status!==tx.forward_status||tx.change_report.decision!=='BLOCK'||tx.rollback_gate?.verified!==false||
+    !batch.every(c=>c.action==='create')||!matches(s,last)||
+    !tx.steps.slice(0,last).every((step,i)=>step.status==='STAGED'&&matches(step,i)))return false;
+ const rejected=s.status==='FAILED';
+ if(rejected?tx.staged_count!==last:s.status!=='STAGED'||tx.staged_count!==batch.length)return false;
+ const fields=listener.fields;
+ const list=/ profiles add \{ (.+?) \} (?=persist |fallback-persistence |source-address-translation )/.exec(fields)?.[1];
+ if(!list)return false;
+ const fast=list.includes('/Common/fasthttp {');
+ const main=/ persist replace-all-with \{ (.+?) \} (?=fallback-persistence |source-address-translation )/.exec(fields)?.[1]??'';
+ const fallback=/ fallback-persistence (\/Common\/[\w.-]+) /.exec(fields)?.[1];
+ const source=main.includes('/Common/source_addr {');
+ const cookie=main.includes('/Common/cookie {');
+ const findings=tx.findings.filter(f=>f.source==='candidate');
+ if(!findings.length||!findings.every(f=>f.line===batch.length&&f.object===listener.object&&f.level===tx.status))return false;
+ if(rejected){
+  if(tx.findings.length!==findings.length||tx.status!=='FAIL'||findings.at(-1).code!=='TRANSACTION')return false;
+ }else if(tx.findings.length!==findings.length+1||
+  !tx.findings.some(f=>f.source==='rollback'&&f.code==='ROLLBACK_REQUIRED'))return false;
+ const first=findings[0];
+ switch(first.code){
+  case 'PERSIST_PRIMARY_REQUIRED':return !main&&fallback==='/Common/source_addr';
+  case 'PERSIST_COOKIE_FALLBACK':return source&&fallback==='/Common/cookie';
+  case 'PERSIST_DEFAULT':return source&&cookie&&main.split('default yes').length===3;
+  case 'PERSIST_FALLBACK':return source&&fallback==='/Common/source_addr';
+  case 'FASTHTTP_SOURCE_PERSISTENCE':return fast&&source;
+  case 'FASTHTTP_CONTEXT':return /^\/Common\/fasthttp \{ context (?:client|server)side \}$/.test(list);
+  case 'FASTHTTP_PROTOCOL':return fast&&fields.includes(' ip-protocol udp ');
+  case 'FASTHTTP_CONFLICT':return fast&&list.split('/Common/').length===3&&/\/Common\/(tcp|http|udp) \{ context all \}/.test(list);
+  case 'FASTHTTP_FALLBACK':return fast&&cookie&&fallback==='/Common/source_addr';
+  case 'TRANSACTION':return rejected&&first.message==='Duplicate entry in collection operation.'&&
+   list==='/Common/fasthttp { context clientside } /Common/fasthttp { context serverside }';
+  case 'COOKIE_HTTP':return cookie&&!list.includes('/Common/http {');
+  case 'UNRESOLVED':{
+   const name=/^Cannot resolve ltm persistence (\/Common\/[\w.-]+)\. Check spelling, partition and companion files\.$/.exec(first.message)?.[1];
+   return !!name&&main.startsWith(name+' {')&&!batch.some(c=>c.object.endsWith(' '+name));
+  }
+  default:return false;
+ }
+}
+
 function unresolvedDraft(tx,batch){
  if(tx.forward_status!=='REVIEW'||tx.status!=='REVIEW'||tx.rollback_gate?.verified!==false||
     tx.findings.length!==2||tx.change_report.decision!=='BLOCK')return false;
@@ -466,6 +513,7 @@ export async function tmshForecast(tx,base,text,inspectPrefix){
        j<i?step.status==='STAGED'&&matches(step,j):j===i||
        step.status==='SKIPPED'&&step.action==='command'&&step.object===''&&step.line===j+1&&step.step===j+1);
     }))return 'REJECTION_RISK';
+  if(base===labBase&&tmshDraft(text)&&affinityRisk(tx,batch,matches))return 'REJECTION_RISK';
   if(serviceEditRisk(tx,batch,matches,base===labBase&&tmshDraft(text)))return 'REJECTION_RISK';
   // A reserved VLAN name fails while staging. Subsequent steps are skipped.
   if(tx.status==='FAIL'&&tx.forward_status==='FAIL'&&tx.findings.some(f=>{

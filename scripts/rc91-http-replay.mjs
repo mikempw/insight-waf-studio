@@ -49,11 +49,9 @@ export async function forecastHttp(native=false,automatic=false){
    const forward=commands.slice(0,split).join('\n'),undo=commands.slice(split).join('\n');
    const r=await inspect(base,forward,undo);
    const complete=!id.includes('omit-');
-   if(!affinity){
    assert.equal(r.rollback_gate.source,'supplied');
    assert.equal(r.rollback_gate.verified,complete,id);
    assert.equal(r.manual_rollback.matches_baseline,complete,id);
-   }
    row.inverse={verified:r.rollback_gate.verified,status:r.status};
   }
   rows.push(row);
