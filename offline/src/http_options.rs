@@ -248,8 +248,8 @@ pub(crate) fn configured_profile<'a>(db: &'a Db, v: &Obj) -> Option<&'a str> {
 // These declarations can be removed in full. Never turn an implied parent,
 // transport, or proxy mode into an inferred flow setting.
 type Hold = (&'static str, &'static str);
-pub(crate) fn risk(db: &Db, release: Option<[u32; 4]>) -> Option<Hold> {
-    if db.len() != 8 || !crate::dns::modeled_lab(db) {
+fn service<'a>(db: &'a Db, release: Option<[u32; 4]>) -> Option<(&'a Obj<'a>, bool)> {
+    if !crate::dns::modeled_lab(db) {
         return None;
     }
     let mut names = Set::new();
@@ -307,23 +307,80 @@ pub(crate) fn risk(db: &Db, release: Option<[u32; 4]>) -> Option<Hold> {
         [name, empty] if name.word == profile.name && empty.group.as_deref() == Some(&[]) => false,
         _ => return None,
     };
+    Some((profile, tcp))
+}
+
+fn full_settings(profile: &Obj) -> bool {
+    [
+        ("insert-xforwarded-for", "enabled"),
+        ("accept-xff", "disabled"),
+        ("oneconnect-transformations", "enabled"),
+        ("redirect-rewrite", "matching"),
+        ("request-chunking", "rechunk"),
+        ("response-chunking", "rechunk"),
+    ]
+    .iter()
+    .all(|(key, expected)| value(profile, key) == Some(*expected))
+}
+
+// A newly declared empty resolver and its only consumer can be deleted
+// together. This says nothing about name resolution or proxy behavior.
+pub(crate) fn explicit_resolver<'a>(db: &'a Db, release: Option<[u32; 4]>) -> Option<&'a str> {
+    if db.len() != 9 {
+        return None;
+    }
+    let (p, tcp) = service(db, release)?;
+    let [field, name] = p.fields.get("explicit-proxy")?.list()? else {
+        return None;
+    };
+    if !tcp
+        || value(p, "defaults-from")? != HTTP
+        || value(p, "proxy-type")? != "explicit"
+        || field.word != "dns-resolver"
+        || name.group.is_some()
+        || !(p.fields.len() == 3 || p.fields.len() == 9 && full_settings(p))
+    {
+        return None;
+    }
+    let (key, resolver) = db.get_key_value(&format!("net dns-resolver {}", name.word))?;
+    let listener = db.values().find(|o| o.kind == "ltm virtual")?;
+    let pool = db.values().find(|o| o.kind == "ltm pool")?;
+    if resolver.fields.len() != 1
+        || !resolver.fields.get("<body>")?.args.is_empty()
+        || resolver.line >= p.line
+        || p.line >= listener.line
+        || pool.line >= listener.line
+    {
+        return None;
+    }
+    for o in db.values().filter(|o| o.source == "candidate") {
+        let short = o.name.strip_prefix("/Common/")?;
+        if !crate::isolated_recovery::partition(short)
+            || o.fields.values().any(|f| f.source != "candidate")
+            || (o.kind == "ltm node" && o.line >= pool.line)
+            || profile_shadow(db, &format!("/Common/{}", short.to_ascii_lowercase()), true)
+        {
+            return None;
+        }
+    }
+    Some(key)
+}
+
+pub(crate) fn risk(db: &Db, release: Option<[u32; 4]>) -> Option<Hold> {
+    if explicit_resolver(db, release).is_some() {
+        return Some(("HTTP_OPTIONS_PROXY", "The DNS resolver is empty. Confirm DNS resolution, proxy forwarding and header handling on the target before relying on this service."));
+    }
+    if db.len() != 8 {
+        return None;
+    }
+    let (profile, tcp) = service(db, release)?;
     if tcp && profile.fields.len() == 1 && value(profile, "insert-xforwarded-for")? == "enabled" {
         return Some(("HTTP_OPTIONS_PARENT", "Confirm the inherited HTTP settings and trusted proxy boundary before relying on forwarded client addresses."));
     }
     if value(profile, "defaults-from")? != HTTP {
         return None;
     }
-    let full = profile.fields.len() == FIELDS.len()
-        && [
-            ("insert-xforwarded-for", "enabled"),
-            ("accept-xff", "disabled"),
-            ("oneconnect-transformations", "enabled"),
-            ("redirect-rewrite", "matching"),
-            ("request-chunking", "rechunk"),
-            ("response-chunking", "rechunk"),
-        ]
-        .iter()
-        .all(|(key, expected)| value(profile, key) == Some(*expected));
+    let full = profile.fields.len() == FIELDS.len() && full_settings(profile);
     match value(profile, "proxy-type")? {
         "transparent" if tcp && (profile.fields.len() == 2 || full) =>
             Some(("HTTP_OPTIONS_PROXY", "Confirm transparent proxy routing, header handling and the return path under traffic.")),

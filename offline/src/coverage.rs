@@ -161,7 +161,9 @@ pub fn attach(
             && !crate::isolated_recovery::supported(o, context, release)
             && !crate::apm_recovery::supported(o, context, release)
             && crate::apm_recovery::deny_rank(o,context,release).is_none()
-            && !crate::firewall::supported(o, context, release);
+            && !crate::firewall::supported(o, context, release)
+            && !(o.kind == "net dns-resolver"
+                && crate::http_options::explicit_resolver(context, release) == Some(key.as_str()));
         let mut ev = evidence.remove(&key).unwrap_or_default();
         if opaque {
             indexed += 1;

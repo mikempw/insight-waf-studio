@@ -19,6 +19,7 @@ struct Script {
     rule_undo: Set<String>,
     port_undo: Set<String>,
     resolver_undo: Set<String>,
+    modeled_resolver: Option<String>,
 }
 impl Script {
     fn new(input: &str) -> Result<Self, Error> {
@@ -99,7 +100,17 @@ impl Script {
                 names.insert(w.to_owned(), format!("/Common/{w}"));
             }
         }
-        Ok(Self { text, parts, names, site_undo: Default::default(), access_undo: Set::new(), deny_undo: Set::new(), rule_undo: Set::new(), port_undo: Set::new(), resolver_undo: Set::new() })
+        Ok(Self { text, parts, names, site_undo: Default::default(), access_undo: Set::new(), deny_undo: Set::new(), rule_undo: Set::new(), port_undo: Set::new(), resolver_undo: Set::new(), modeled_resolver: None })
+    }
+    // Retain proof of the original attachment after its consumer is gone.
+    // The larger diagnostic set alone must never qualify a removal.
+    fn proxy_scope(&mut self, base: &Db, state: &Db, release: Option<[u32; 4]>) {
+        if base.len() == 3 && crate::dns::modeled_lab(base) {
+            if let Some(key) = crate::http_options::explicit_resolver(state, release) {
+                self.modeled_resolver = Some(key.to_owned());
+                self.resolver_undo.insert(key.to_owned());
+            }
+        }
     }
 }
 fn path<'a>(s: &'a str, names: &'a Names) -> Result<&'a str, &'static str> {
@@ -825,6 +836,16 @@ impl<'a> Batch<'a> {
             return Err("MCPD 01070088 rejected /Common/vlan. Choose another VLAN name such as /Common/qa_client and update its references.");
         }
         let old = state.get(&key);
+        if script.modeled_resolver.is_some() {
+            if action != "delete" || raw_name != name || !old.is_some_and(|o| o.source == "candidate") {
+                return Err("Remove only new proxy service objects using their full /Common paths.");
+            }
+            if matches!(kind.as_str(), "ltm profile http" | "ltm pool")
+                && state.values().any(|o| o.kind == "ltm virtual")
+            {
+                return Err("Remove the listener before its HTTP profile or pool.");
+            }
+        }
         if matches!(kind.as_str(), "ltm persistence cookie" | "ltm persistence source-addr")
             && matches!(action, "create" | "delete") && checks::reserved_persistence(name)
         {
@@ -864,7 +885,7 @@ impl<'a> Batch<'a> {
             if words.len() != i + 1 {
                 return Err("Delete expects exactly one object name.");
             }
-            if self.source == "rollback" && (!self.open || kind == "net dns-resolver") {
+            if self.source == "rollback" && (!self.open || kind == "net dns-resolver" || script.modeled_resolver.is_some()) {
                 check_linked_delete(state, &kind, name, &mut self.cost)?;
             }
             if self.source == "rollback" && release == Some([17, 5, 1, 6]) && kind == "net self" {
@@ -925,6 +946,7 @@ impl<'a> Batch<'a> {
                     return Err(message);
                 }
                 if !old.is_some_and(|o| return_only_rule(o, release)
+                    || script.modeled_resolver.as_deref() == Some(key.as_str())
                     || (kind == "ltm rule" && raw_name == name && script.rule_undo.contains(&key))
                     || crate::firewall::removable(
                         o, state, release, self.journal.iter().filter_map(|u| u.old.as_ref()),
@@ -1749,9 +1771,9 @@ pub(super) fn review(
                     undo.rule_undo = crate::irule_selection::removals(base, state, release);
                     undo.access_undo = crate::apm_recovery::graph_removals(base, state, release);
                     undo.deny_undo = crate::apm_recovery::deny_removals(base, state, release);
-                    // Empty, newly created DNS resolvers have no modeled DNS
-                    // behavior. Compare structural removal only, never PASS.
+                    // Other proxy shapes retain diagnostic-only resolver removal.
                     undo.resolver_undo = crate::http_options::resolver_removals(base, state);
+                    undo.proxy_scope(base, state, release);
                     undo.port_undo = state.iter().filter(|(key, o)| {
                         crate::firewall::diagnostic_ports(o) && !base.contains_key(*key)
                     }).map(|(key, _)| key.clone()).collect();

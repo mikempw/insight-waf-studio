@@ -113,7 +113,16 @@ impl Scan<'_, '_> {
             let measured = self.release == Some([17, 5, 1, 6]);
             let fields = crate::http_options::FIELDS;
             if measured {
-                self.supported(i, fields);
+                // Only the complete, reversible graph permits this nested
+                // field. Keep it out of the ordinary HTTP option grammar.
+                if self.out.modeled_merge && i.o.fields.contains_key("explicit-proxy")
+                    && crate::http_options::explicit_resolver(self.state, self.release).is_some() {
+                    let mut allowed = fields.to_vec();
+                    allowed.push("explicit-proxy");
+                    self.supported(i, &allowed);
+                } else {
+                    self.supported(i, fields);
+                }
                 self.enums(i, &["accept-xff"], &["enabled", "disabled"]);
                 self.enums(i, &["response-chunking"], crate::http_options::CHUNK_RESPONSE);
                 self.enums(i, &["request-chunking"], crate::http_options::CHUNK_REQUEST);
