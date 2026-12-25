@@ -85,3 +85,33 @@ test('the stock TLS context matrix changes only profiles on new lab objects',asy
   assert.ok(Object.isFrozen(batch)&&batch.every(c=>/^create ltm (node|virtual|pool) \/Common\/qa_[a-z_]+ /.test(c)));
  }
 });
+
+test('stock dual TLS context edits can only target the newly staged listener',async()=>{
+ const {fpmodifyVectors}=await import('./rc91-fpmodify-vectors.mjs');
+ const rows=fpmodifyVectors();
+ assert.throws(()=>fpmodifyVectors({}));
+ assert.equal(rows.length,29);
+ assert.equal(new Set(rows.map(r=>r.commands.join('\n'))).size,29);
+ assert.equal(isInspection('fpmodify91'),true);
+ assert.equal(isInspection('fpmodify91-commit'),false);
+ const script=faststackScript('fpmodify');
+ assert.deepEqual(script.match(/submit cli transaction[^']*/g),['submit cli transaction validate-only']);
+ assert.doesNotMatch(script,/save sys|load sys|commit cli/);
+ assert.deepEqual(script.split('\n').filter(l=>l.startsWith('trial ')),
+  rows.map(r=>'trial '+r.id+" '"+r.commands.join("' '")+"'"));
+ for(const {id,commands} of rows){
+  assert.ok(Object.isFrozen(commands));
+  const objects=new Set();
+  for(const cmd of commands){
+   const [,operation,object]=/^(create|modify|delete) (ltm (?:node|pool|virtual) \/Common\/qa_ctl_[a-z]+)(?: |$)/.exec(cmd);
+   if(operation==='create'){
+    assert.ok(!objects.has(object),id);
+    objects.add(object);
+   }else if(operation==='modify'){
+    assert.equal(object,'ltm virtual /Common/qa_ctl_vip');
+    assert.ok(objects.has(object),id);
+   }else assert.ok(objects.delete(object),id);
+  }
+  assert.equal(objects.size,id.endsWith('-teardown')?0:3,id);
+ }
+});

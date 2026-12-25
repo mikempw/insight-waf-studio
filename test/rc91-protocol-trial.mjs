@@ -10,6 +10,7 @@ import {aclVectors,aclControlVectors} from '../public/rc91-acl-vectors.mjs';
 import {quorumVectors} from '../public/rc91-quorum-vectors.mjs';
 import {transportScopes} from './rc91-faststack-scopes.mjs';
 import {faststackVectors} from './rc91-faststack-vectors.mjs';
+import {fpmodifyVectors} from './rc91-fpmodify-vectors.mjs';
 import {fpcontextVectors} from './rc91-fpcontext-vectors.mjs';
 import {fprepairVectors} from './rc91-fprepair-vectors.mjs';
 import {gatewayVectors} from './rc91-gateway-vectors.mjs';
@@ -275,6 +276,7 @@ export function confirmEdit(stdout,snapshot){
  return parseRows(stdout,snapshot,reviewedEdits(),true);
 }
 const stackPins={
+ fpmodify:[29,'adfc3d9f508b2a88ed77d0b0e900c3e6151848cf654e5cb57ed2a70edfa6583f'],
  fpcontext:[27,'84cf9c5c763e79125ce9dfc8c6fedc82536f2c4a6d230a8aa8ec1403ecb2860f'],
  fprepair:[28,'374c53d4c81e5700f60ee2f9d7ed12a9be0d52428a41220e36d0ff03ec180c9f'],
  fpclear:[37,'fa62848ef85dfbf6def5e2c289b996a23c22c2b229b142d4d0a988d9b3941c51'],
@@ -285,6 +287,25 @@ const stackPins={
 function reviewedFaststack(key){
  check(transportScopes.includes(key));
  const [total,pin]=stackPins[key];
+ if(key==='fpmodify'){
+  const rows=fpmodifyVectors();
+  check(rows.length===total&&digest(rows)===pin);
+  const starts=reviewedFaststack('fpcontext').filter(r=>r.id.startsWith('bridge-')).map(r=>r.commands);
+  const edits=new Set(starts.map(commands=>{
+   const profiles=commands[2].split(' profiles add ')[1].split(' source-address-translation ')[0];
+   return 'modify ltm virtual /Common/qa_ctl_vip profiles replace-all-with '+profiles;
+  }));
+  edits.add('modify ltm virtual /Common/qa_ctl_vip pool /Common/qa_ctl_pool');
+  const cleanup=['delete ltm virtual /Common/qa_ctl_vip','delete ltm pool /Common/qa_ctl_pool','delete ltm node /Common/qa_ctl_node'];
+  for(const {id,commands} of rows){
+   check(/^[a-z-]+$/.test(id)&&commands.length>=3&&commands.length<=7);
+   check(starts.some(group=>isDeepStrictEqual(commands.slice(0,3),group)));
+   const remove=id.endsWith('-teardown');
+   if(remove)check(isDeepStrictEqual(commands.slice(-3),cleanup));
+   check(commands.slice(3,remove?-3:undefined).every(cmd=>edits.has(cmd)));
+  }
+  return rows;
+ }
  if(key==='fpcontext'){
   const rows=fpcontextVectors();
   check(rows.length===total&&digest(rows)===pin);
