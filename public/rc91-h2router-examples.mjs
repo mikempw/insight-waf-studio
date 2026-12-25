@@ -33,3 +33,25 @@ export function h2routerExamples(){
  }
  return Object.freeze(rows);
 }
+
+export function h2routerPair(text){
+ const rows=h2routerExamples(),row=rows.find(r=>r.text===text);
+ if(!row)return null;
+ const {group,id}=row,key=id.slice(group.length+'-router'.length);
+ const tls=group==='terminating'||group==='bridge';
+ if(['http','customhttp','plain'].includes(key)||tls&&['standard','custom','client','ssl'].includes(key))return null;
+ const use=key==='httpreuse'||!tls?'http':'standard';
+ const custom=key==='custom'||key==='customboth';
+ const target=custom?(key==='custom'||!tls?'customhttp':'custom'):
+  key==='client'?'plain':use;
+ const advice=[
+  ['front','back'].includes(key)?'Apply the HTTP router to both sides.':'',
+  ['reuse','httpreuse'].includes(key)?'Remove OneConnect when using this HTTP router.':'',
+  custom&&key==='customboth'?'This comparison keeps the custom HTTP profile and omits the router.':'',
+  ['nohttp','gateway'].includes(key)?'Attach HTTP on both sides.':'',
+  ['http','customhttp','plain'].includes(target)?
+   (key==='httpreuse'?'':'Use HTTP without HTTP/2 on this listener.'):'Use HTTP/2 on the client side only.',
+  key==='ssl'?'This comparison also removes upstream SNI selection.':''
+ ].filter(Boolean).join(' ');
+ return [advice,rows.find(r=>r.id===group+'-router'+target).text];
+}

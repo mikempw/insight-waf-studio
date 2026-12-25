@@ -1,3 +1,5 @@
+import {h2routerExamples} from './rc91-h2router-examples.mjs';
+
 // Fixed synthetic controls. No credentials, application data or device exports.
 export function h2Examples(){
  if(arguments.length)throw Error('Fixed examples only');
@@ -68,4 +70,49 @@ export function h2Examples(){
   }
  }
  return Object.freeze(rows);
+}
+
+export function h2Pair(text){
+ const rows=h2Examples(),row=rows.find(r=>r.text===text);
+ if(!row)return null;
+ const {group,id}=row,key=id.slice(group.length+1);
+ const encrypted=group==='terminating'||group==='bridge';
+ const same=name=>rows.find(r=>r.id===group+'-'+name).text;
+ if(['reusefront','reuseback'].includes(key)){
+  return encrypted?['Apply OneConnect on both sides of the listener.',same('reuse')]:
+   ['Use OneConnect on both sides. This example also removes HTTP/2 because there is no client TLS profile.',same('reusehttp')];
+ }
+ if(['mrf','nomrf','mrfboth','mrfserver','mrfreuse'].includes(key)){
+  const intro='Remove the unsupported virtual server property. ';
+  if(key==='nomrf')return [intro+(encrypted?'Keep the working client HTTP/2 and TLS settings.':'Use HTTP without HTTP/2 on this non-terminating listener.'),same(encrypted?'standard':'http')];
+  const router=h2routerExamples().find(r=>r.id===group+(encrypted?'-routerstandard':'-routerhttp'));
+  const reuse=key==='mrfreuse'?' Remove OneConnect.':'';
+  return [intro+'Attach /Common/httprouter on both sides.'+reuse+
+   (encrypted?' Use HTTP/2 on the client side only.':' This comparison keeps HTTP and removes HTTP/2 because there is no client SSL profile.'),router.text];
+ }
+ if(!encrypted){
+  if(['http','reusehttp','reuseonly'].includes(key))return null;
+  const advice=key==='udp'||key==='fast'?'Use a standard TCP transport. ':'';
+  return [advice+'This comparison keeps the TLS direction and uses HTTP without HTTP/2. For client HTTP/2 compare a dedicated client SSL profile with renegotiation disabled.',
+   same(key==='reuse'?'reusehttp':'http')];
+ }
+ const advice={
+  nohttp:'Attach HTTP on both sides alongside the client HTTP/2 profile.',
+  gateway:'Extend HTTP processing to the client side too.',
+  front:'Extend HTTP processing to the server side too.',
+  server:'Move HTTP/2 to the client side. Verify the origin protocol separately.',
+  back:'Attach HTTP on both sides and move HTTP/2 to the client side.',
+  plain:'Include HTTP on both sides alongside the HTTP/2 profile.',
+  udp:'Use TCP on the virtual server and attach the TCP profile.',
+  fast:'Replace FastL4 with TCP for this HTTP/2 example.',
+  parentinherit:'Disable renegotiation on the parent that supplies the TLS settings.',
+  parentenabled:'Disable renegotiation on the parent that supplies the TLS settings.',
+  stock:'Use a dedicated client SSL profile with renegotiation disabled.',
+  inherit:'Set renegotiation to disabled on the client SSL profile.',
+  renegotiate:'Disable TLS renegotiation on the client SSL profile.',
+  stockboth:'Use a dedicated client SSL profile with renegotiation disabled.',
+  stockserver:'Use a dedicated client SSL profile with renegotiation disabled and move HTTP/2 to the client side.'
+ };
+ if(!Object.hasOwn(advice,key))return null;
+ return [advice[key],same(key.startsWith('parent')?'parent':['stockboth','plain'].includes(key)?'both':'standard')];
 }

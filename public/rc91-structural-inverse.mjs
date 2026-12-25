@@ -134,9 +134,9 @@ function plan({base,change,tx},{scope,record,sites,access}){
     order-=0.5;
    }
   }
-  if(kind==='ltm profile client-ssl'||kind==='ltm profile server-ssl'){
+  if(kind==='ltm profile client-ssl'||kind==='ltm profile server-ssl'||kind==='ltm profile http'){
    // Remove a child before its custom parent even when the parent was
-   // declared first. Never infer references across TLS sides.
+   // declared first. Resolve only within the same profile type.
    const parentOf=key=>/ defaults-from (\/Common\/[a-zA-Z0-9_-]+) /.exec(objects.get(key))?.[1];
    let key=name;
    const seen=new Set();
