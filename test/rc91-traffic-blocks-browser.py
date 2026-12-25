@@ -43,14 +43,22 @@ def exercise(browser, origin, width, profile, rows):
     at('#vFormat').select_option('merge')
     at('#vLabBaseline > summary').click()
     at('#vLabProfile').select_option(profile)
-    at('#vUseLab').click()
+    # Simulate a paste before a deferred module import could complete.
+    page.evaluate('''text => {
+        document.querySelector('#vUseLab').click();
+        const editor = document.querySelector('#vMerge');
+        editor.value = text;
+        editor.dispatchEvent(new Event('input', {bubbles: true}));
+    }''', rows[0][1])
+    expect(at('#vMerge')).to_have_value(rows[0][1])
     expect(at('#vBaseline')).to_contain_text(profile.upper().replace(',', ' + '))
     items = at('#vItems')
     compare = items.get_by_text('Compare a lab alternative', exact=True)
-    for part, change in rows:
+    for index, (part, change) in enumerate(rows):
         if part == 'contexts' and profile != 'apm,ltm':
             continue
-        at('#vMerge').fill(change)
+        if index:
+            at('#vMerge').fill(change)
         expect(items).to_be_empty()
         at('#vRun').click()
         expect(at('#vReview')).to_be_visible()

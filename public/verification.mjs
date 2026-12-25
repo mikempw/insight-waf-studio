@@ -3,6 +3,7 @@ import {example,recordedBatch,editorRows,profileRows,routeRows} from './recorded
 import {ruleBatch,ruleModel,ruleResult} from './change-wizard.mjs';
 import {generatedRecovery,boundRecovery,mergeRecovery,boundMergeRecovery,combinedConstraint,combinedAccessWarning,accessRecoveryAdvice,combinedMonitorWarning,monitorRecoveryAdvice} from './rollback-evidence.mjs';
 import {documentOf} from './document.mjs';
+import {modeledBaseline} from './merge-generator.mjs';
 const sample="#TMSH-VERSION: 17.5.1.6\nsys global-settings {\n    hostname lab.example.invalid\n}\nnet vlan /Common/frontend {\n    tag 101\n}\nltm profile http /Common/shop-http {\n    defaults-from /Common/http\n}\nltm node /Common/app01 {\n    address 192.0.2.11\n}\nltm pool /Common/blue {\n    members {\n        /Common/app01:8080 { address 192.0.2.11 }\n    }\n    monitor /Common/tcp\n}\nltm virtual /Common/shop {\n    destination /Common/198.51.100.10:443\n    ip-protocol tcp\n    pool /Common/blue\n    profiles {\n        /Common/tcp { }\n        /Common/shop-http { }\n    }\n    persist none\n    source-address-translation { type automap }\n}\n",batch="create /cli transaction\ncreate ltm node /Common/app02 address 192.0.2.12\ncreate ltm pool /Common/green monitor tcp members add {\n    /Common/app02:8080 { address 192.0.2.12 }\n}\nmodify ltm virtual /Common/shop pool /Common/green\nsubmit /cli transaction validate-only\n";
 const policyText=(doc,raw=doc.raw)=>doc.root===doc.policy?'{"policy":'+raw.replace(/^\uFEFF/,'')+'}':raw.replace(/^\uFEFF/,'');
 // Single contiguous, lossless undo for the full draft. No JSON normalization.
@@ -1448,12 +1449,11 @@ export function verification({$,work,api,secured,host,download}){
       if(labProfile)$('vLabProfile').value=labProfile;
     }catch{text('vInputError','Unable to load the local lab profiles.')}
   };
-  $('vUseLab').onclick=async()=>{
-    const token=generation;
+  // Apply before a paste can invalidate the pending baseline selection.
+  $('vUseLab').onclick=()=>{
     try{
-      const {modeledBaseline}=await import('./merge-generator.mjs');
       const profile=$('vLabProfile').value;
-      if(token!==generation||!profile||busy||reading||!merging())return;
+      if(!profile||busy||reading||!merging())return;
       if((base||commands.value)&&!confirm('Replace the baseline and clear any TMSH commands? The proposed merge stays in the editor.'))return;
       useLab(profile,modeledBaseline(profile),$('vMerge').value);
       $('vMerge').focus();
