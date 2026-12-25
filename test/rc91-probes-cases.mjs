@@ -18,4 +18,4 @@ export function probesCases(){
 }
 
 export const timingWarningCandidate=index=>Number.isInteger(index)&&index>=0&&index<108&&
- [3,4,5,6,7,8,12,13,33,34].includes(index%36);
+ [3,4,33,34].includes(index%36);
