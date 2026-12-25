@@ -1,0 +1,26 @@
+{
+  "strict": "5753ac47255010abf1e944c58b3fd6214c798068ce782c56f08d25e1af671d64",
+  "worker": "770fd078ddea8d66908b2f8d64bf7ed88cd6a0247b0943517a31b0e9b7c21644",
+  "profiles": [
+    "asm,ltm",
+    "apm,ltm"
+  ],
+  "results": [
+    {
+      "part": "methodmore",
+      "inputs": "69d7afce9d2ff9cf98eed3c269607ea37f3be9e14ed3cb4cf4aed81734ba7958",
+      "rows": [
+        {
+          "strict": "RRRRRRRRRRRRRRRRRRRRRRRRRRRRRFRRRRRRRRRR",
+          "forecast": "????????R?????????R?????????RR????????RR",
+          "digest": "f93090fce990bf2a576818b579ed486d7b61378f1db773090e32a20a476596ee"
+        },
+        {
+          "strict": "RRRRRRRRRRRRRRRRRRRRRRRRRRRRRFRRRRRRRRRR",
+          "forecast": "????????R?????????R?????????RR????????RR",
+          "digest": "f93090fce990bf2a576818b579ed486d7b61378f1db773090e32a20a476596ee"
+        }
+      ]
+    }
+  ]
+}
