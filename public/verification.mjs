@@ -531,24 +531,31 @@ export function verification({$,work,api,secured,host,download}){
   }
   function offerComponent(component,review,draft){
     const token=generation;
-    const triple=component.triple===true;
-    item('Check a smaller change',triple?
+    const local=!draft.profile,triple=component.triple===true;
+    if(local)item('SSLO is already nominal in this file',
+      'The original merge stays blocked. If you intend to leave SSLO unchanged, review the remaining edits in their original order. This check uses your file only. It cannot verify provisioning rollback or authorize deployment.');
+    else item('Check a smaller change',triple?
       'Both lab VEs accepted the other two components together in a separate validation. Use that example only if SSLO provisioning is outside your change. The original stays blocked.'+
       (component.reordered?' The recorded pair lists LTM before ASM. Review the order below.':''):
       'If you only need the other component, you can omit the SSLO provisioning request from this lab draft. The original pair stays blocked.');
     const box=$('vItems').lastElementChild,details=document.createElement('details');
     const summary=document.createElement('summary'),code=document.createElement('pre'),button=document.createElement('button');
-    summary.textContent='Preview the draft without SSLO provisioning';
+    summary.textContent=local?'Preview remaining changes':'Preview the draft without SSLO provisioning';
     code.textContent=component.text;details.append(summary,code);
-    button.type='button';button.id='vCheckComponent';button.textContent=triple?'Check the two components only':'Check component only';
-    box.append(details,button);
+    button.type='button';button.id=local?'vCheckRemaining':'vCheckComponent';
+    button.textContent=local?'Check remaining changes offline':triple?'Check the two components only':'Check component only';
+    box.append(details);
+    (local?details:box).append(button);
     const current=()=>!busy&&!reading&&token===generation&&report===review&&dialog.open&&
-      box.isConnected&&merging()&&$('vPendingMerge').hidden&&sameInputs(draft);
+      box.isConnected&&merging()&&$('vPendingMerge').hidden&&sameInputs(draft)&&
+      (!local||details.open&&code.textContent===component.text);
     button.onclick=async()=>{
-      if(!current()||!confirm('Replace this lab draft and rerun offline checks without SSLO provisioning? The original stays blocked. No device will change.')||!current())return;
+      const prompt=local?'Replace the draft with the remaining changes and verify them against the same file? SSLO stays nominal in the model. The original remains blocked. No device will change.':
+        'Replace this lab draft and rerun offline checks without SSLO provisioning? The original stays blocked. No device will change.';
+      if(!current()||!confirm(prompt)||!current())return;
       $('vMerge').value=component.text;
       $('vMergeFile').value='';
-      await run(triple?'smallerPair':true);
+      await run(local?{remaining:component.proposalSha256,baseline:review.tx.change_report.sha256.baseline}:triple?'smallerPair':true);
     };
   }
   // A request diagnostic may change its own status to REVIEW. Never reuse
@@ -996,6 +1003,7 @@ export function verification({$,work,api,secured,host,download}){
       if(!diagram&&!review&&r.recordedMerge.record?.codes.includes('01020036'))
         item('Missing dependency','Verify the parent profile exists in the selected partition. For the lab example, generate the LTM DNS profile with /Common/dns as its parent.');
     }
+    if(component&&!draft.profile&&!r.recordedMerge)offerComponent(component,r,draft);
     const provisioning=asmProvisioning(tx,r.recordedMerge,draft.profile);
     if(provisioning)item('Check ASM provisioning',provisioning);
     if(diagram)$('vItems').append(diagram.panel);
@@ -1090,6 +1098,9 @@ export function verification({$,work,api,secured,host,download}){
         if(draft.doc&&!draft.doc.policy)throw Error('Open a JSON WAF policy or clear the XML draft.');
         if(new Blob([proposal]).size>33554432)throw Error('Keep the proposed configuration under 32 MiB.');
         const tx=await inspect(1,baseline,proposal,labProfile?'17.5.1.6':'');
+        if(componentOnly?.remaining&&(labProfile||tx.change_report?.sha256?.proposal!==componentOnly.remaining||
+          tx.change_report.sha256.baseline!==componentOnly.baseline))
+          throw Error('The remaining edits could not be matched to the preview. Review the draft and verify it again.');
         const {nativePrediction}=await import('./rc88-native.mjs');
         const prediction=await nativePrediction(tx,baseline,proposal);
         const {mergeForecast}=await import('./rc91-merge-forecast.mjs');
@@ -1120,6 +1131,12 @@ export function verification({$,work,api,secured,host,download}){
             const {compareNames}=await import('./rc88-name-comparison.mjs');
             evidence.nameComparison=await compareNames(baseline,proposal,labProfile,tx);
           }
+        }else if(tx.sslo_omission&&tx.status==='REVIEW'&&tx.change_report?.decision==='BLOCK'){
+          try{
+            const {nominalOmission}=await import('./rc91-component.mjs');
+            const remaining=await nominalOmission(baseline,proposal,tx);
+            if(remaining?.text&&/^[0-9a-f]{64}$/.test(remaining.proposalSha256))component=remaining;
+          }catch{/* A missing preview leaves the original hold in place. */}
         }
         if(tx.mode!=='merge'&&tx.status!=='FAIL')throw Error('The merge could not be parsed. Review the configuration format.');
         if(mergeRecovery(tx)&&!await boundMergeRecovery(tx,baseline,proposal))throw Error('The merge rollback is not bound to these inputs. Verify using localhost or HTTPS.');
@@ -1132,6 +1149,7 @@ export function verification({$,work,api,secured,host,download}){
         if(prediction?.prediction==='MODELED_PASS'&&prediction.scope==='GATEWAY_SERVICE')
           item('Routing checks before deployment',prediction.action);
         if(componentOnly==='smallerPair')item('Two components only','These results cover the separate pair on the same modeled baseline. SSLO provisioning was omitted. The original three-component change stays blocked.');
+        if(componentOnly?.remaining)item('Remaining changes only','This fresh offline check uses the same imported file with SSLO still nominal. The original merge stays blocked. No lab evidence or deployment approval applies.');
         if(componentOnly===true)item('Component only','These results cover the smaller draft on the same modeled baseline. SSLO provisioning was omitted. The original pair remains blocked.');
         if(componentOnly==='acl')item('Separate merge only','These results cover the new configuration declaration. The TMSH batch remains blocked and its text is unchanged.');
         render(report,draft,component,diagram);pane('vReview');

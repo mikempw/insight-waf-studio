@@ -2,7 +2,9 @@
 
 ## Current paired validation
 
-Use the six `-platform-transactions` files from RC.91. [Current results](RC91-REVIEWS.md) cover the same 8,880 unique inputs on the original two profiles. Both offline engines block 4,141 refused inputs and verify 2,740 accepted inputs with exact modeled restoration. Another 1,973 accepted inputs and 26 warnings still require review. The archive contains validation-only observations. Keep the 73 live recovery reviews and both quarantines open.
+[Imported SSLO baselines](RC91-REVIEWS.md#files-with-sslo-already-nominal) now support a separately verified draft. Run `node --test test/rc91-sslo-*.test.mjs` and `python test/rc91-sslo-baseline-browser.py --installed` for regression checks. The two VEs repeated 216 validation-only observations. Nominal SSLO recovery tests use synthetic inventories.
+
+Use the six `-sslo-baseline` files from RC.91. [Current results](RC91-REVIEWS.md) cover the same 8,880 unique inputs on the original two profiles. Both offline engines block 4,141 refused inputs and verify 2,740 accepted inputs with exact modeled restoration. Another 1,973 accepted inputs and 26 warnings still require review. The archive contains validation-only observations. Keep the 73 live recovery reviews and both quarantines open.
 
 [TMSH setting checks](RC91-STATE.md#tmsh-setting-checks) cover six existing commands, each on the two original profiles. Both VEs accepted the [18 discarded transactions](test/rc91-ve-prior-transactions.json). Neither had a complete prior stanza for these settings. The offline tests supply explicit values to exercise both directions. An operator must obtain those values from the actual configuration. Do not infer them from a lab example.
 

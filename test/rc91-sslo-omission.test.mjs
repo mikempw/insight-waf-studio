@@ -56,12 +56,11 @@ test('36 original SSLO results stay bound to their own baseline and recorded inp
  }
 });
 
-test('residual coverage depends on the original profile and presence of nominal SSLO',()=>{
+test('an unchanged nominal SSLO baseline preserves the residual profile checks',()=>{
  const shared=['LTM','ASM','iRules','SSL','Network'];
  const asmOnly=['DoS'];
  const category='URL database';
- // The isolated inverse needs a minimal lab baseline. An SSLO stanza,
- // whether in the proposal or already in the baseline, changes that scope.
+ // The original request is blocked. Only its separate smaller draft can use the inverse.
  const isolated=['Application service','HA group','Admin partition'];
  const filter='SWG';
  const alwaysReview=['AFM','DNS','CGNAT','PEM','AVR','FPS'];
@@ -71,7 +70,7 @@ test('residual coverage depends on the original profile and presence of nominal 
   for(const {component,nominal,withoutSslo} of components){
    const asm=profile==='asm,ltm';
    const pass=shared.includes(component)||(asm&&(asmOnly.includes(component)||component===category));
-   assert.equal(nominal.strict,pass?'PASS':'REVIEW');
+   assert.equal(nominal.strict,withoutSslo.strict);
    const apmFilter=!asm&&component===filter;
    assert.equal(withoutSslo.strict,pass||isolated.includes(component)||component===category||apmFilter?'PASS':'REVIEW');
    for(const row of [nominal,withoutSslo]){
@@ -91,7 +90,6 @@ test('residual coverage depends on the original profile and presence of nominal 
       assert.equal(row.risk,'BLOCK');
       assert.deepEqual(row.reasons,['ASM_PROVISIONING']);
      }else if(apmFilter||(!asm&&component===category)){
-      assert.equal(row,withoutSslo);
       assert.equal(row.risk,'BLOCK');
       assert.deepEqual(row.reasons,[apmFilter?'URL_FILTER_UNTESTED':'URL_CATEGORY_UNTESTED']);
      }else assert.equal(row.risk,'READY_FOR_REVIEW');
@@ -99,7 +97,7 @@ test('residual coverage depends on the original profile and presence of nominal 
    }
   }
  }
- assert.equal(summary.strictDifferences,8);
+ assert.equal(summary.strictDifferences,0);
 });
 
 test('only five APM components gain a modeled inverse, independently of the SSLO pair',()=>{
@@ -119,7 +117,7 @@ test('only five APM components gain a modeled inverse, independently of the SSLO
   if(before==='P')earlierPasses++;
   if(c.withoutSslo.strict[0]===before)continue;
   assert.deepEqual([p,c.modules,before,c.withoutSslo.strict,c.nominal.strict,c.originalStrict],
-   [1,'apm,ltm','R','PASS','REVIEW','REVIEW']);
+   [1,'apm,ltm','R','PASS','PASS','REVIEW']);
   const residual=rows[i].text;
   const original=selectCases('rc88-full-asm-'+c.part)[c.ordinal].text;
   assert.equal(original.replace(provision,''),residual);
@@ -144,8 +142,7 @@ test('residual inverses are tested separately and cannot restore original provis
  assert.equal(summary.incompleteOriginals,34);
  assert.deepEqual(summary.withoutSslo,{residuals:34,strictPass:20,riskBlockedPass:5,
   readyForReview:15,structuralOnly:14,omittedCommands:36,wrongTargets:34});
- assert.deepEqual(summary.nominal,{residuals:34,strictPass:12,riskBlockedPass:3,
-  readyForReview:9,structuralOnly:22,omittedCommands:36,wrongTargets:34});
+ assert.deepEqual(summary.nominal,summary.withoutSslo);
  for(const c of paired){
   assert.equal(c.originalInverseRejected,true);
   assert.equal(c.nominal.inverseSha256,c.withoutSslo.inverseSha256);
