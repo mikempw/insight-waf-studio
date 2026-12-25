@@ -84,6 +84,15 @@
       null
     ],
     [
+      "client-generated",
+      "23f53a88eb58933f912d9806c8915298a91d22d684ba45a684e0e538edf2d00a",
+      "PASS",
+      "UNKNOWN",
+      [],
+      "bf804123fb98c644800f904fc8fd40f9c136a96704d60bad57832e0aeee8ac2f",
+      null
+    ],
+    [
       "client-complete",
       "45461ed52591f07b115bea7786433ad01c76b61327061fe077774e0c54c48e0c",
       "PASS",
@@ -227,6 +236,15 @@
       [
         "ROLLBACK_REQUIRED"
       ],
+      "bf804123fb98c644800f904fc8fd40f9c136a96704d60bad57832e0aeee8ac2f",
+      null
+    ],
+    [
+      "server-generated",
+      "8c3c9815cc910e1e204bbf86e1a7c32b5d3d83728a93cf17c822da79c7e62f3a",
+      "PASS",
+      "UNKNOWN",
+      [],
       "bf804123fb98c644800f904fc8fd40f9c136a96704d60bad57832e0aeee8ac2f",
       null
     ],

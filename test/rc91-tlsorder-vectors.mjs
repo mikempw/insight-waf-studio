@@ -30,6 +30,9 @@ export function tlsorderVectors(){
   add('require',family('true sni-require true',b+' sni-default false sni-require false'));
   add('duplicate',family('true',child('b','shop')+' sni-default false'));
   add('last',family('false',b+' sni-default true'));
+  // Freeze the candidate emitted by strict Rust separately from the
+  // hand-supplied sequence, which removes both children in reverse order.
+  add('generated',[...good,...[0,4,2,1,5,3].map(i=>undo[i])]);
   add('complete',[...good,...undo]);
   add('parent-first',[...good,undo[3],undo[0],undo[1],undo[2],undo[4],undo[5]]);
   add('attached',[...good,undo[1]]);

@@ -133,7 +133,7 @@ const orderPin='82bf31dd0c35f09be0682f1d6fcd28725bedfeac12c61c3c864da4d19a259d5e
 const aclPin='7b7762ac222c97b88c0b137571bc641da8b0b4afa9f6fbb772fdb77c00dd2193';
 const editPin='41d33daecd397c1707f54b79ad408790f827ed1247bc543e58dd99bb436d4704';
 const quorumPin='04f2f3ef1bdfb6a258df5c851d218c3cb0337aa317ab2ce2f0bc5268dee14a7f';
-const tlsorderPin='c307af8c7f24dc308204c18e7deba379d126ea4a1981428b0cf0f9c52abc930b';
+const tlsorderPin='db75e98fc4163a1d22dce2803d58d44415376c5cff67afd918213cee7f55ecd4';
 const transitionPin='39a3aa6a2a3e5ab8ee3decd2ab470251b2016fd314bc34cc452f5c1a62cf586c';
 const backlogPin='277fb55e662d7c0a9181347a6047a3e773f79f1b1f64d69db2d0df49607d3bed';
 const thresholdPin='5aade9481077a1664987643c87f6354641c8c6f74f18feba9b6250a263c1a6ee';
@@ -263,7 +263,7 @@ export function confirmEdit(stdout,snapshot){
 }
 function reviewedTlsOrder(){
  const vectors=tlsorderVectors();
- check(digest(vectors)===tlsorderPin&&vectors.length===26);
+ check(digest(vectors)===tlsorderPin&&vectors.length===28);
  for(const {id,commands} of vectors){
   check(/^(client|server)-[a-z-]+$/.test(id)&&commands.length>=6&&commands.length<=12);
   const created=new Set();
@@ -398,7 +398,7 @@ const restoreFixed=Object.freeze({...fixed,purpose:'restore-discard',vectorDiges
 export function checkRestoreReceipt(receipt){return validateReceipt(receipt,restoreFixed,reviewedEdits(true))}
 const quorumFixed=Object.freeze({...fixed,purpose:'quorum-discard',vectorDigest:quorumPin,perProfile:29});
 export function checkQuorumReceipt(receipt){return validateReceipt(receipt,quorumFixed,reviewedEdits('quorum'))}
-const tlsorderFixed=Object.freeze({...fixed,purpose:'tlsorder-discard',vectorDigest:tlsorderPin,perProfile:26});
+const tlsorderFixed=Object.freeze({...fixed,purpose:'tlsorder-discard',vectorDigest:tlsorderPin,perProfile:28});
 export function checkTlsorderReceipt(receipt){return validateReceipt(receipt,tlsorderFixed,reviewedTlsOrder())}
 const transitionFixed=Object.freeze({...fixed,purpose:'transition-discard',vectorDigest:transitionPin,perProfile:26});
 export function checkTransitionReceipt(receipt){return validateReceipt(receipt,transitionFixed,reviewedEdits('transition'))}
