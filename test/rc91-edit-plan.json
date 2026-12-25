@@ -1,0 +1,858 @@
+{
+  "version": "17.5.1.6",
+  "worker": "a4760534045b799d8c1e534045338d7e3922f7b4765dd59ce1a2ccd1911ee2b3",
+  "baseline": "bf804123fb98c644800f904fc8fd40f9c136a96704d60bad57832e0aeee8ac2f",
+  "populated": "3c38720ca460d8ad15b8c669cc2c39b1627047a2e150e6559248d5e87b931496",
+  "rows": [
+    {
+      "id": "service-forward",
+      "proposal": "80ff295321803ed283f4c20387ae612197a71a8b53df27cd668a8a0009672943",
+      "batch": {
+        "status": "PASS",
+        "forecast": "ACCEPTANCE_POSSIBLE",
+        "codes": []
+      },
+      "edit": null,
+      "inverse": null
+    },
+    {
+      "id": "service-cleanup",
+      "proposal": "76cc1d946ba8bf2d03dcd80cb42fc0131a3602f310341411e1f39908d11dd9b7",
+      "batch": {
+        "status": "PASS",
+        "forecast": "ACCEPTANCE_POSSIBLE",
+        "codes": []
+      },
+      "edit": {
+        "status": "PASS",
+        "forecast": "ACCEPTANCE_POSSIBLE",
+        "codes": []
+      },
+      "inverse": null
+    },
+    {
+      "id": "priority-forward",
+      "proposal": "313020498c871826c7fbd67f8f857754b697f9a2b5eba0430c739d567f638c80",
+      "batch": {
+        "status": "PASS",
+        "forecast": "ACCEPTANCE_POSSIBLE",
+        "codes": []
+      },
+      "edit": {
+        "status": "PASS",
+        "forecast": "ACCEPTANCE_POSSIBLE",
+        "codes": []
+      },
+      "inverse": null
+    },
+    {
+      "id": "priority-reverse",
+      "proposal": "e7ef257347895e08c1ea66f23b3697e5ba4540f7da9956d0c1346efb549b5817",
+      "batch": {
+        "status": "PASS",
+        "forecast": "ACCEPTANCE_POSSIBLE",
+        "codes": []
+      },
+      "edit": {
+        "status": "PASS",
+        "forecast": "UNKNOWN",
+        "codes": []
+      },
+      "inverse": {
+        "status": "PASS",
+        "verified": true,
+        "codes": []
+      }
+    },
+    {
+      "id": "priority-wrong",
+      "proposal": "2803d8e2dfc4b0e5728dda2bbe5fc20841aeccfbfb4ba8b421a08ed187acfaaf",
+      "batch": {
+        "status": "PASS",
+        "forecast": "ACCEPTANCE_POSSIBLE",
+        "codes": []
+      },
+      "edit": {
+        "status": "PASS",
+        "forecast": "UNKNOWN",
+        "codes": []
+      },
+      "inverse": {
+        "status": "FAIL",
+        "verified": false,
+        "codes": [
+          "ROLLBACK_INCOMPLETE",
+          "ROLLBACK_REQUIRED"
+        ]
+      }
+    },
+    {
+      "id": "priority-cleanup",
+      "proposal": "6cc24a2defb29c5fd13684b4adef5d26864aba94d810056a9d91dcbe5e89eb57",
+      "batch": {
+        "status": "PASS",
+        "forecast": "ACCEPTANCE_POSSIBLE",
+        "codes": []
+      },
+      "edit": {
+        "status": "PASS",
+        "forecast": "UNKNOWN",
+        "codes": []
+      },
+      "inverse": null
+    },
+    {
+      "id": "priority-missing-member",
+      "proposal": "f01d9f6d3771a5e3b612c12f7d329400deb39f737a3ebe7df16dd19f8d432279",
+      "batch": {
+        "status": "FAIL",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "TRANSACTION"
+        ]
+      },
+      "edit": {
+        "status": "FAIL",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "TRANSACTION"
+        ]
+      },
+      "inverse": null
+    },
+    {
+      "id": "ratio-forward",
+      "proposal": "1e2ba007349e80b3cc70aa6862fb5db12ae4fd1ddc695eda6c164e6515e320a5",
+      "batch": {
+        "status": "PASS",
+        "forecast": "ACCEPTANCE_POSSIBLE",
+        "codes": []
+      },
+      "edit": {
+        "status": "PASS",
+        "forecast": "ACCEPTANCE_POSSIBLE",
+        "codes": []
+      },
+      "inverse": null
+    },
+    {
+      "id": "ratio-reverse",
+      "proposal": "acb1cb665bc58256b83d7d23a4d5483b2a1a29a5c27dda985f4fc4c61ed1b7d8",
+      "batch": {
+        "status": "PASS",
+        "forecast": "ACCEPTANCE_POSSIBLE",
+        "codes": []
+      },
+      "edit": {
+        "status": "PASS",
+        "forecast": "UNKNOWN",
+        "codes": []
+      },
+      "inverse": {
+        "status": "PASS",
+        "verified": true,
+        "codes": []
+      }
+    },
+    {
+      "id": "ratio-wrong",
+      "proposal": "e2ae7e467f63d46ba795f13a2a2628950d60522397175a7f31cc3a931e156f90",
+      "batch": {
+        "status": "PASS",
+        "forecast": "ACCEPTANCE_POSSIBLE",
+        "codes": []
+      },
+      "edit": {
+        "status": "PASS",
+        "forecast": "UNKNOWN",
+        "codes": []
+      },
+      "inverse": {
+        "status": "FAIL",
+        "verified": false,
+        "codes": [
+          "ROLLBACK_INCOMPLETE",
+          "ROLLBACK_REQUIRED"
+        ]
+      }
+    },
+    {
+      "id": "ratio-zero",
+      "proposal": "58be58cf19ff4859e663848d2b8d367245e240cbf6b75eb4f710641791228fd7",
+      "batch": {
+        "status": "FAIL",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "MEMBER_RATIO",
+          "ROLLBACK_REQUIRED"
+        ]
+      },
+      "edit": {
+        "status": "FAIL",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "MEMBER_RATIO",
+          "ROLLBACK_REQUIRED"
+        ]
+      },
+      "inverse": null
+    },
+    {
+      "id": "monitor-forward",
+      "proposal": "97ee5c114def927334f7ee0e65cc87dcf988af9610bad35321e31da005c1968b",
+      "batch": {
+        "status": "PASS",
+        "forecast": "ACCEPTANCE_POSSIBLE",
+        "codes": []
+      },
+      "edit": {
+        "status": "PASS",
+        "forecast": "ACCEPTANCE_POSSIBLE",
+        "codes": []
+      },
+      "inverse": null
+    },
+    {
+      "id": "monitor-reverse",
+      "proposal": "fe3e54e5a3a0ae1d8fc0662ffd3e667de3e6bc0b68c10aca12f913ab48ad2385",
+      "batch": {
+        "status": "PASS",
+        "forecast": "ACCEPTANCE_POSSIBLE",
+        "codes": []
+      },
+      "edit": {
+        "status": "PASS",
+        "forecast": "ACCEPTANCE_POSSIBLE",
+        "codes": []
+      },
+      "inverse": {
+        "status": "PASS",
+        "verified": true,
+        "codes": []
+      }
+    },
+    {
+      "id": "monitor-wrong",
+      "proposal": "2cb6869bdc94f6a52ab5438f50d6eb941deda39e73f3f722a22450d8c6cc7f52",
+      "batch": {
+        "status": "PASS",
+        "forecast": "ACCEPTANCE_POSSIBLE",
+        "codes": []
+      },
+      "edit": {
+        "status": "PASS",
+        "forecast": "ACCEPTANCE_POSSIBLE",
+        "codes": []
+      },
+      "inverse": {
+        "status": "FAIL",
+        "verified": false,
+        "codes": [
+          "ROLLBACK_INCOMPLETE",
+          "ROLLBACK_REQUIRED"
+        ]
+      }
+    },
+    {
+      "id": "monitor-missing",
+      "proposal": "8a70296ef804704832ef0215412e1d2ba1c7b0a6095a11d5fd4083a8fee51982",
+      "batch": {
+        "status": "REVIEW",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "UNRESOLVED",
+          "ROLLBACK_REQUIRED"
+        ]
+      },
+      "edit": {
+        "status": "REVIEW",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "UNRESOLVED",
+          "ROLLBACK_REQUIRED"
+        ]
+      },
+      "inverse": null
+    },
+    {
+      "id": "limit-forward",
+      "proposal": "729d6c38de52750b3ee585610cb92b6136fa68d1b9fdae53d84cf380e41aa475",
+      "batch": {
+        "status": "PASS",
+        "forecast": "ACCEPTANCE_POSSIBLE",
+        "codes": []
+      },
+      "edit": {
+        "status": "PASS",
+        "forecast": "ACCEPTANCE_POSSIBLE",
+        "codes": []
+      },
+      "inverse": null
+    },
+    {
+      "id": "limit-reverse",
+      "proposal": "49b6cbaac39da27ff55b45638962491dbaf4251a0807fd0da5f09ba4db3efcea",
+      "batch": {
+        "status": "PASS",
+        "forecast": "ACCEPTANCE_POSSIBLE",
+        "codes": []
+      },
+      "edit": {
+        "status": "PASS",
+        "forecast": "ACCEPTANCE_POSSIBLE",
+        "codes": []
+      },
+      "inverse": {
+        "status": "PASS",
+        "verified": true,
+        "codes": []
+      }
+    },
+    {
+      "id": "limit-wrong",
+      "proposal": "da82ffbe4e8bc4f0f370c8ad33bef25834ac8b6a616a15eabba141a97bd6968a",
+      "batch": {
+        "status": "PASS",
+        "forecast": "ACCEPTANCE_POSSIBLE",
+        "codes": []
+      },
+      "edit": {
+        "status": "PASS",
+        "forecast": "ACCEPTANCE_POSSIBLE",
+        "codes": []
+      },
+      "inverse": {
+        "status": "FAIL",
+        "verified": false,
+        "codes": [
+          "ROLLBACK_INCOMPLETE",
+          "ROLLBACK_REQUIRED"
+        ]
+      }
+    },
+    {
+      "id": "add-forward",
+      "proposal": "1d34a771380de8cc342bf858126fb1f96589df5f810da797866c01f30560d0eb",
+      "batch": {
+        "status": "PASS",
+        "forecast": "ACCEPTANCE_POSSIBLE",
+        "codes": []
+      },
+      "edit": {
+        "status": "PASS",
+        "forecast": "ACCEPTANCE_POSSIBLE",
+        "codes": []
+      },
+      "inverse": null
+    },
+    {
+      "id": "add-reverse",
+      "proposal": "4108d84c454813a2ca2dc3f7cac6a4030e344e12446c2ab47d7405455b128bec",
+      "batch": {
+        "status": "PASS",
+        "forecast": "ACCEPTANCE_POSSIBLE",
+        "codes": []
+      },
+      "edit": {
+        "status": "PASS",
+        "forecast": "UNKNOWN",
+        "codes": []
+      },
+      "inverse": {
+        "status": "PASS",
+        "verified": true,
+        "codes": []
+      }
+    },
+    {
+      "id": "add-wrong",
+      "proposal": "1f3c6dd7727e98db1fe6be8bd4e5c507dd6ca1bd7fdde0014f3f320ba2542b13",
+      "batch": {
+        "status": "PASS",
+        "forecast": "ACCEPTANCE_POSSIBLE",
+        "codes": []
+      },
+      "edit": {
+        "status": "PASS",
+        "forecast": "UNKNOWN",
+        "codes": []
+      },
+      "inverse": {
+        "status": "FAIL",
+        "verified": false,
+        "codes": [
+          "ROLLBACK_INCOMPLETE",
+          "ROLLBACK_REQUIRED"
+        ]
+      }
+    },
+    {
+      "id": "add-duplicate",
+      "proposal": "3d6b581b794ea2c751b3d1e8b403bad6ce41885c21242be2837e30075e81b392",
+      "batch": {
+        "status": "FAIL",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "TRANSACTION"
+        ]
+      },
+      "edit": {
+        "status": "FAIL",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "TRANSACTION"
+        ]
+      },
+      "inverse": null
+    },
+    {
+      "id": "remove-forward",
+      "proposal": "bfb6238783dea5348d6d4cd4a3d24ba939c5461797906061e4b92a7dcba9b50b",
+      "batch": {
+        "status": "PASS",
+        "forecast": "ACCEPTANCE_POSSIBLE",
+        "codes": []
+      },
+      "edit": {
+        "status": "PASS",
+        "forecast": "ACCEPTANCE_POSSIBLE",
+        "codes": []
+      },
+      "inverse": null
+    },
+    {
+      "id": "remove-reverse",
+      "proposal": "619cca091b09058d700380f3885f6cf636a24affa769abdfb0f4ea9142e426af",
+      "batch": {
+        "status": "PASS",
+        "forecast": "ACCEPTANCE_POSSIBLE",
+        "codes": []
+      },
+      "edit": {
+        "status": "PASS",
+        "forecast": "UNKNOWN",
+        "codes": []
+      },
+      "inverse": {
+        "status": "PASS",
+        "verified": true,
+        "codes": []
+      }
+    },
+    {
+      "id": "remove-wrong",
+      "proposal": "9b5e794f8d9bad227a66198492c84bfcb2ee389aaca76159075f295c15fa78ae",
+      "batch": {
+        "status": "PASS",
+        "forecast": "ACCEPTANCE_POSSIBLE",
+        "codes": []
+      },
+      "edit": {
+        "status": "PASS",
+        "forecast": "UNKNOWN",
+        "codes": []
+      },
+      "inverse": {
+        "status": "FAIL",
+        "verified": false,
+        "codes": [
+          "ROLLBACK_INCOMPLETE",
+          "ROLLBACK_REQUIRED"
+        ]
+      }
+    },
+    {
+      "id": "replace-forward",
+      "proposal": "63fac868523394c0c8f625b13bbefbb7f30d1dd8c8f179fe118be593db4bb56f",
+      "batch": {
+        "status": "PASS",
+        "forecast": "ACCEPTANCE_POSSIBLE",
+        "codes": []
+      },
+      "edit": {
+        "status": "PASS",
+        "forecast": "ACCEPTANCE_POSSIBLE",
+        "codes": []
+      },
+      "inverse": null
+    },
+    {
+      "id": "replace-reverse",
+      "proposal": "e3611275897efc58a9e4f065870e9024268bffefb2cf8bd9ccc6d62c41d4b1af",
+      "batch": {
+        "status": "PASS",
+        "forecast": "ACCEPTANCE_POSSIBLE",
+        "codes": []
+      },
+      "edit": {
+        "status": "PASS",
+        "forecast": "UNKNOWN",
+        "codes": []
+      },
+      "inverse": {
+        "status": "PASS",
+        "verified": true,
+        "codes": []
+      }
+    },
+    {
+      "id": "replace-wrong",
+      "proposal": "9c74b7474e578f5bc126c9ab2f0751ef46819e942862dc963160bc3db3b31cb4",
+      "batch": {
+        "status": "PASS",
+        "forecast": "ACCEPTANCE_POSSIBLE",
+        "codes": []
+      },
+      "edit": {
+        "status": "PASS",
+        "forecast": "UNKNOWN",
+        "codes": []
+      },
+      "inverse": {
+        "status": "FAIL",
+        "verified": false,
+        "codes": [
+          "ROLLBACK_INCOMPLETE",
+          "ROLLBACK_REQUIRED"
+        ]
+      }
+    },
+    {
+      "id": "protocol-forward",
+      "proposal": "6eb46de941be0a88b4bf986add603967e45b275580284942dc431ecd53afadc9",
+      "batch": {
+        "status": "PASS",
+        "forecast": "ACCEPTANCE_POSSIBLE",
+        "codes": []
+      },
+      "edit": {
+        "status": "PASS",
+        "forecast": "ACCEPTANCE_POSSIBLE",
+        "codes": []
+      },
+      "inverse": null
+    },
+    {
+      "id": "protocol-reverse",
+      "proposal": "ff089570e44ffb2aee5e27d39881b95041b667627ab93ec7cfab15a8e4c8f4ed",
+      "batch": {
+        "status": "PASS",
+        "forecast": "UNKNOWN",
+        "codes": []
+      },
+      "edit": {
+        "status": "PASS",
+        "forecast": "UNKNOWN",
+        "codes": []
+      },
+      "inverse": {
+        "status": "PASS",
+        "verified": true,
+        "codes": []
+      }
+    },
+    {
+      "id": "protocol-wrong",
+      "proposal": "df7aae631e1af3b0721fff23a06f4e64528e174e3b1642ac01f6e9f6a30012bb",
+      "batch": {
+        "status": "FAIL",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "TCP_UDP_PROFILE",
+          "ROLLBACK_REQUIRED"
+        ]
+      },
+      "edit": {
+        "status": "FAIL",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "TCP_UDP_PROFILE",
+          "ROLLBACK_REQUIRED"
+        ]
+      },
+      "inverse": {
+        "status": "FAIL",
+        "verified": false,
+        "codes": [
+          "ROLLBACK_INCOMPLETE",
+          "TCP_UDP_PROFILE",
+          "ROLLBACK_REQUIRED"
+        ]
+      }
+    },
+    {
+      "id": "protocol-only",
+      "proposal": "eb1706df122c994f1abfe1801e1ca0b001703fa43eaeadc80641f0f798e4f3b3",
+      "batch": {
+        "status": "FAIL",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "UDP_TCP_PROFILE",
+          "ROLLBACK_REQUIRED"
+        ]
+      },
+      "edit": {
+        "status": "FAIL",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "UDP_TCP_PROFILE",
+          "ROLLBACK_REQUIRED"
+        ]
+      },
+      "inverse": null
+    },
+    {
+      "id": "profile-only",
+      "proposal": "5517e1a623693c3114b88690c366414c4e7bf4222442a96879fe7437fe47d3a5",
+      "batch": {
+        "status": "FAIL",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "TCP_UDP_PROFILE",
+          "ROLLBACK_REQUIRED"
+        ]
+      },
+      "edit": {
+        "status": "FAIL",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "TCP_UDP_PROFILE",
+          "ROLLBACK_REQUIRED"
+        ]
+      },
+      "inverse": null
+    },
+    {
+      "id": "profile-forward",
+      "proposal": "df202a81d2eadd28dd5b5642a260545169f3e4c7445a693d1150086ae0a35e99",
+      "batch": {
+        "status": "PASS",
+        "forecast": "ACCEPTANCE_POSSIBLE",
+        "codes": []
+      },
+      "edit": {
+        "status": "PASS",
+        "forecast": "ACCEPTANCE_POSSIBLE",
+        "codes": []
+      },
+      "inverse": null
+    },
+    {
+      "id": "profile-reverse",
+      "proposal": "873dfd6dc9c90fdff598c645943755ab966cd7a366cc636e33e8d4227096a35e",
+      "batch": {
+        "status": "PASS",
+        "forecast": "ACCEPTANCE_POSSIBLE",
+        "codes": []
+      },
+      "edit": {
+        "status": "PASS",
+        "forecast": "ACCEPTANCE_POSSIBLE",
+        "codes": []
+      },
+      "inverse": {
+        "status": "PASS",
+        "verified": true,
+        "codes": []
+      }
+    },
+    {
+      "id": "profile-wrong",
+      "proposal": "b00ef195075a85593970cf6e853cf2fdf7e9bb1ed1bc8685953ae55ab72d9ab6",
+      "batch": {
+        "status": "FAIL",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "HTTP_CONTEXT_INCOMPLETE",
+          "ROLLBACK_REQUIRED"
+        ]
+      },
+      "edit": {
+        "status": "FAIL",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "HTTP_CONTEXT_INCOMPLETE",
+          "ROLLBACK_REQUIRED"
+        ]
+      },
+      "inverse": {
+        "status": "FAIL",
+        "verified": false,
+        "codes": [
+          "ROLLBACK_INCOMPLETE",
+          "HTTP_CONTEXT_INCOMPLETE",
+          "ROLLBACK_REQUIRED"
+        ]
+      }
+    },
+    {
+      "id": "snat-forward",
+      "proposal": "c05c818891f7259cf49c7d6c4ee6e1d3ff085a4ad4f70aa56d4d7cf8ef96a4f8",
+      "batch": {
+        "status": "PASS",
+        "forecast": "ACCEPTANCE_POSSIBLE",
+        "codes": []
+      },
+      "edit": {
+        "status": "PASS",
+        "forecast": "ACCEPTANCE_POSSIBLE",
+        "codes": []
+      },
+      "inverse": null
+    },
+    {
+      "id": "snat-reverse",
+      "proposal": "9b4cfa3e8ff2f565be70f6597b616accd1257d918e0c0cae4c8312f723c65b5c",
+      "batch": {
+        "status": "PASS",
+        "forecast": "ACCEPTANCE_POSSIBLE",
+        "codes": []
+      },
+      "edit": {
+        "status": "PASS",
+        "forecast": "ACCEPTANCE_POSSIBLE",
+        "codes": []
+      },
+      "inverse": {
+        "status": "PASS",
+        "verified": true,
+        "codes": []
+      }
+    },
+    {
+      "id": "snat-wrong",
+      "proposal": "0cbfcda11b27b7310d0da18e721c120514e37bfc99982dab9872319481e74609",
+      "batch": {
+        "status": "FAIL",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "SNAT_POOL",
+          "TRANSACTION"
+        ]
+      },
+      "edit": {
+        "status": "FAIL",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "SNAT_POOL",
+          "TRANSACTION"
+        ]
+      },
+      "inverse": {
+        "status": "FAIL",
+        "verified": false,
+        "codes": [
+          "ROLLBACK_INCOMPLETE",
+          "SNAT_POOL",
+          "TRANSACTION",
+          "ROLLBACK_REQUIRED"
+        ]
+      }
+    },
+    {
+      "id": "snat-missing",
+      "proposal": "58ac80fa59bbac180816f97b02c3da34797a86848a93edf0589c5a4e46a4515b",
+      "batch": {
+        "status": "REVIEW",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "UNRESOLVED",
+          "ROLLBACK_REQUIRED"
+        ]
+      },
+      "edit": {
+        "status": "REVIEW",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "UNRESOLVED",
+          "ROLLBACK_REQUIRED"
+        ]
+      },
+      "inverse": null
+    },
+    {
+      "id": "switch-forward",
+      "proposal": "a5e84f4c2dfb827e4e6d9835f46115befc430558223e209f67da48e45e8cc8db",
+      "batch": {
+        "status": "PASS",
+        "forecast": "ACCEPTANCE_POSSIBLE",
+        "codes": []
+      },
+      "edit": {
+        "status": "PASS",
+        "forecast": "ACCEPTANCE_POSSIBLE",
+        "codes": []
+      },
+      "inverse": null
+    },
+    {
+      "id": "switch-reverse",
+      "proposal": "f4f4c36039335ac3845a561548de35d66dd6473a344716634376ea89b0ea99ab",
+      "batch": {
+        "status": "PASS",
+        "forecast": "ACCEPTANCE_POSSIBLE",
+        "codes": []
+      },
+      "edit": {
+        "status": "PASS",
+        "forecast": "UNKNOWN",
+        "codes": []
+      },
+      "inverse": {
+        "status": "PASS",
+        "verified": true,
+        "codes": []
+      }
+    },
+    {
+      "id": "switch-wrong",
+      "proposal": "60e49b1a090ea03aae75efa6c872a1b48f0b6c9cf199c08b21cf0e1e756f3adb",
+      "batch": {
+        "status": "FAIL",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "REMOVED_DEPENDENCY",
+          "ROLLBACK_REQUIRED"
+        ]
+      },
+      "edit": {
+        "status": "FAIL",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "REMOVED_DEPENDENCY",
+          "ROLLBACK_REQUIRED"
+        ]
+      },
+      "inverse": {
+        "status": "FAIL",
+        "verified": false,
+        "codes": [
+          "ROLLBACK_INCOMPLETE",
+          "TRANSACTION",
+          "ROLLBACK_REQUIRED"
+        ]
+      }
+    },
+    {
+      "id": "switch-missing",
+      "proposal": "e502295b1ba920268b40944a67638838b8a5e98b8cd54754af6c174d754b13ce",
+      "batch": {
+        "status": "FAIL",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "UNRESOLVED",
+          "ROLLBACK_REQUIRED"
+        ]
+      },
+      "edit": {
+        "status": "FAIL",
+        "forecast": "UNKNOWN",
+        "codes": [
+          "UNRESOLVED",
+          "ROLLBACK_REQUIRED"
+        ]
+      },
+      "inverse": null
+    }
+  ]
+}

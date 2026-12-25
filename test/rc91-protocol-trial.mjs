@@ -7,6 +7,7 @@ import {isDeepStrictEqual} from 'node:util';
 import {pairedTransport} from './rc88-singletons.mjs';
 import {pairObserver} from './rc88-trial.mjs';
 import {aclVectors,aclControlVectors} from '../public/rc91-acl-vectors.mjs';
+import {editVectors} from '../public/rc91-edit-vectors.mjs';
 import {orderVectors} from './rc91-order-vectors.mjs';
 import {transientScript} from './rc91-transient-trial.mjs';
 
@@ -120,6 +121,32 @@ export function protocolScript(){
 // in-batch creates and deletes are eligible. No supplied command text.
 const orderPin='82bf31dd0c35f09be0682f1d6fcd28725bedfeac12c61c3c864da4d19a259d5e';
 const aclPin='7b7762ac222c97b88c0b137571bc641da8b0b4afa9f6fbb772fdb77c00dd2193';
+const editPin='41d33daecd397c1707f54b79ad408790f827ed1247bc543e58dd99bb436d4704';
+function reviewedEdits(){
+ const rows=editVectors();
+ check(rows.length===44&&digest(rows)===editPin);
+ for(const {id,commands} of rows){
+  const created=new Set();
+  check(/^[a-z-]+$/.test(id)&&commands.length>=4&&commands.length<=10);
+  for(const command of commands){
+   const m=/^(create|modify|delete) (ltm (?:virtual|pool|node) \/Common\/qa_[a-z_]+)(?: [a-zA-Z0-9._:/{} -]{1,700})?$/.exec(command);
+   check(m);
+   if(m[1]==='create'){
+    check(!created.has(m[2]));
+    created.add(m[2]);
+   }else if(m[1]==='modify')check(created.has(m[2]));
+   else check(command==='delete '+m[2]&&created.delete(m[2]));
+  }
+ }
+ return rows;
+}
+export function editScript(){
+ check(arguments.length===0);
+ return aclDiagnostics(scopedScript(false,true));
+}
+export function confirmEdit(stdout,snapshot){
+ return parseRows(stdout,snapshot,reviewedEdits(),true);
+}
 function reviewedOrders(acl=false){
  const vectors=acl?[...aclVectors(),...aclControlVectors()]:orderVectors();
  check(digest(vectors)===(acl?aclPin:orderPin)&&vectors.length===(acl?40:20));
@@ -186,12 +213,12 @@ function aclDiagnostics(script){
    END { if(!NR || used) exit 1 }`);
  return script;
 }
-function scopedScript(acl){
+function scopedScript(acl,edit=false){
  const script=protocolScript();
  check(hash(script)==='4ad6776fe18e66193ebf66ab3bf477d1c5c47f1ca9e3ee9fd0a7a4a313842392');
  const start=script.indexOf('\ntrial '),end=script.lastIndexOf('\nempty\n');
  check(start>0&&end>start);
- return script.slice(0,start)+'\n'+reviewedOrders(acl).map(({id,commands})=>
+ return script.slice(0,start)+'\n'+(edit?reviewedEdits():reviewedOrders(acl)).map(({id,commands})=>
   'trial '+id+' '+commands.map(quote).join(' ')).join('\n')+script.slice(end);
 }
 
@@ -236,6 +263,8 @@ const fixed=Object.freeze({result:'OBSERVED',purpose:'protocol-discard',status:'
 const profiles=['asm,ltm','apm,ltm'];
 const orderFixed=Object.freeze({...fixed,purpose:'order-discard',vectorDigest:orderPin,perProfile:20});
 export function checkProtocolReceipt(receipt){return validateReceipt(receipt,fixed,protocolVectors())}
+const editFixed=Object.freeze({...fixed,purpose:'edit-discard',vectorDigest:editPin,perProfile:44});
+export function checkEditReceipt(receipt){return validateReceipt(receipt,editFixed,reviewedEdits())}
 const aclFixed=Object.freeze({...fixed,purpose:'acl-discard',vectorDigest:aclPin,perProfile:40});
 export function checkAclReceipt(receipt){return validateReceipt(receipt,aclFixed,reviewedOrders(true))}
 export function checkOrderReceipt(receipt){return validateReceipt(receipt,orderFixed,reviewedOrders())}
@@ -247,7 +276,7 @@ function validateReceipt(receipt,scope,vectors){
  check(Array.isArray(reports)&&reports.length===2);
  for(const rows of reports){
   check(Array.isArray(rows)&&rows.length===vectors.length);
-  vectors.forEach(({id,commands},i)=>checkedRow(id,rows[i],scope===aclFixed?commands.length:0));
+  vectors.forEach(({id,commands},i)=>checkedRow(id,rows[i],scope===aclFixed||scope===editFixed?commands.length:0));
  }
  check(isDeepStrictEqual(receipt,{...scope,profiles,started,finished,evidence,reports}));
  return receipt;
@@ -279,20 +308,24 @@ export async function aclTrial(host,pins,sockets,anchor,args){
  check(arguments.length===5);
  return pairedTrial(host,pins,sockets,anchor,args,false,true);
 }
-async function pairedTrial(host,pins,sockets,anchor,args,orders,acl=false){
- const script=acl?aclScript():orders?orderScript():protocolScript();
- const scope=acl?aclFixed:orders?orderFixed:fixed;
- const validate=acl?checkAclReceipt:orders?checkOrderReceipt:checkProtocolReceipt;
+export async function editTrial(host,pins,sockets,anchor,args){
+ check(arguments.length===5);
+ return pairedTrial(host,pins,sockets,anchor,args,false,false,true);
+}
+async function pairedTrial(host,pins,sockets,anchor,args,orders,acl=false,edit=false){
+ const script=edit?editScript():acl?aclScript():orders?orderScript():protocolScript();
+ const scope=edit?editFixed:acl?aclFixed:orders?orderFixed:fixed;
+ const validate=edit?checkEditReceipt:acl?checkAclReceipt:orders?checkOrderReceipt:checkProtocolReceipt;
  const {observe,bind,samples}=pairObserver(host,pins,sockets,anchor,args,true);
  observe();
  const inputs=[bind(0),bind(1)];
  check(isDeepStrictEqual(inputs.map(([,b])=>b.modules),profiles));
- const results=await Promise.allSettled(inputs.map(async pair=>runOne(...pair,script,acl?confirmAcl:orders?confirmOrder:confirmProtocol)));
+ const results=await Promise.allSettled(inputs.map(async pair=>runOne(...pair,script,edit?confirmEdit:acl?confirmAcl:orders?confirmOrder:confirmProtocol)));
  observe();
  check(results.every(r=>r.status==='fulfilled'));
  const reports=results.map(r=>r.value);
  return validate({...scope,profiles:profiles.slice(),started:samples[0].started,finished:samples[1].finished,
-  reports,evidence:digest([acl?'rc91/acl':orders?'rc91/order':'rc91/protocol',samples,scope.vectorDigest,hash(script),reports])});
+  reports,evidence:digest([edit?'rc91/edit':acl?'rc91/acl':orders?'rc91/order':'rc91/protocol',samples,scope.vectorDigest,hash(script),reports])});
 }
 
 // Diagnostic replay of pinned controls. Accept no output text from the VM
