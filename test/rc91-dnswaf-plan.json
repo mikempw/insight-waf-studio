@@ -1,0 +1,26 @@
+{
+  "strict": "0374e0c1ff663cd948fbc8f8b085a36a371a6f650d06ef16801235688349f948",
+  "worker": "0f4f5fa19ab2302619261f03e85abf84ab9d6640ab21240c178bd361cf0f4e9e",
+  "profiles": [
+    "asm,ltm",
+    "apm,ltm"
+  ],
+  "results": [
+    {
+      "part": "dnswaf",
+      "inputs": "b986abde6b7fec0be88de3fbdde25ede8e48b97fd21934851469e73bdc046d57",
+      "rows": [
+        {
+          "strict": "RRRRRRRRRRRRRRFFFRRRRRRRRRRRRFFRRRRRRRRRRRRRRRFFFRRRRRRRRRRRRFFRRRRRRRRRRRRRRRFFFRRRRRRRRRRFRFFR",
+          "forecast": "AAAAAARRRRRRRRRRRAA?RRRRR???ARRA???????????RRRRRR???RRRRR????RR????????????RRRRRR???RRRRR??R?RR?",
+          "digest": "75460e48a8c96eb207342b6a19044e203259312b6a553df2bb2189be6f3bfb43"
+        },
+        {
+          "strict": "RRRRRRRRRRRRRRFFFRRRRRRRRRRRRFFRRRRRRRRRRRRRRRFFFRRRRRRRRRRRRFFRRRRRRRRRRRRRRRFFFRRRRRRRRRRFRFFR",
+          "forecast": "AAAAAARRRRRRRRRRRAA?RRRRR???ARRA???????????RRRRRR???RRRRR????RR????????????RRRRRR???RRRRR??R?RR?",
+          "digest": "75460e48a8c96eb207342b6a19044e203259312b6a553df2bb2189be6f3bfb43"
+        }
+      ]
+    }
+  ]
+}
