@@ -1,6 +1,7 @@
 // Pure, read-only simulation on the exact graph used by the verifier.
 // No sockets, DNS, Tcl, packet replay or modeled health checks.
 mod access;
+mod affinity;
 mod firewall;
 mod listener;
 mod policy;
@@ -559,6 +560,7 @@ fn trace_with<'a, 'b: 'a>(
         return r;
     }
     r["default_pool"] = json!(val(v, "pool").filter(|s| *s != "none"));
+    affinity::attach(db, v, &mut r);
     waf::attach(db, v, q, &mut r);
     access::attach(db, v, &mut r);
     match policy::route(db, v, q, &mut r) {
@@ -616,7 +618,20 @@ const STEPS: &[&str] = &[
     "default_persistence",
 ];
 fn diff(a: &Value, b: &Value) -> Vec<&'static str> {
-    STEPS.iter().copied().filter(|k| a[*k] != b[*k]).collect()
+    let mut changes: Vec<_> = STEPS.iter().copied().filter(|k| a[*k] != b[*k]).collect();
+    // Changed attachment names already explain a change in the derived role.
+    // Catch changes of context or definition under otherwise identical names.
+    if a["affinity"] != b["affinity"]
+        && !changes.iter().any(|k| {
+            matches!(
+                *k,
+                "profiles" | "persistence" | "fallback_persistence" | "default_persistence"
+            )
+        })
+    {
+        changes.push("affinity");
+    }
+    changes
 }
 pub(super) fn attach(
     report: &mut Value,
