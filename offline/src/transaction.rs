@@ -13,6 +13,7 @@ struct Script {
     parts: Vec<(usize, Range<usize>)>,
     names: Names,
     site_undo: crate::dns::SiteUndo,
+    access_undo: Set<String>,
 }
 impl Script {
     fn new(input: &str) -> Result<Self, Error> {
@@ -93,7 +94,7 @@ impl Script {
                 names.insert(w.to_owned(), format!("/Common/{w}"));
             }
         }
-        Ok(Self { text, parts, names, site_undo: Default::default() })
+        Ok(Self { text, parts, names, site_undo: Default::default(), access_undo: Set::new() })
     }
 }
 fn path<'a>(s: &'a str, names: &'a Names) -> Result<&'a str, &'static str> {
@@ -689,6 +690,11 @@ impl<'a> Batch<'a> {
             kind.push_str(words[i].word);
             i += 1;
         }
+        if kind == "apm policy agent" && words.get(i).is_some_and(|w| w.word == "ending-deny") {
+            kind.push_str(" ending-deny");
+            i += 1;
+        }
+        let graph = crate::apm_recovery::graph_kind(&kind);
         // The AFM create grammar is separate from diagnostic removal of
         // opaque declarations. Only objects created by this grammar may be
         // removed in a forward batch, never a pre-existing policy.
@@ -698,7 +704,7 @@ impl<'a> Batch<'a> {
         if diagnostic && !afm && !(self.source == "rollback"
             && action == "delete"
             && release == Some([17, 5, 1, 6])
-            && (kind == "gtm server" || crate::dns::supported(&kind, release)
+            && (graph || kind == "gtm server" || crate::dns::supported(&kind, release)
                 || crate::isolated_recovery::kind(&kind)
                 || matches!(kind.as_str(), "security firewall policy" | "security firewall rule-list"
                     | "security firewall address-list" | "apm policy access-policy"
@@ -733,6 +739,9 @@ impl<'a> Batch<'a> {
         };
         let key = format!("{kind} {name}");
         row["object"] = json!(key);
+        if graph && (name != raw_name || !script.access_undo.contains(&key)) {
+            return Err("Only new, explicitly named APM fallback-to-Deny objects can be removed in this structural check.");
+        }
         if action == "create" && kind == "net vlan" && name == "/Common/vlan" {
             return Err("MCPD 01070088 rejected /Common/vlan. Choose another VLAN name such as /Common/qa_client and update its references.");
         }
@@ -779,7 +788,7 @@ impl<'a> Batch<'a> {
             if self.source == "rollback" && !self.open {
                 check_linked_delete(state, &kind, name, &mut self.cost)?;
             }
-            if afm || self.source == "rollback" && (crate::dns::supported(&kind, release) || matches!(kind.as_str(),
+            if afm || self.source == "rollback" && (graph || crate::dns::supported(&kind, release) || matches!(kind.as_str(),
                 "apm profile access" | "apm policy access-policy" | "apm resource webtop"
                 | "asm policy" | "ltm policy" | "ltm rule" | "ltm pool" | "ltm profile http" | "security firewall policy" | "security firewall rule-list" | "security firewall address-list")) {
                 self.cost += state.len();
@@ -1518,6 +1527,7 @@ pub(super) fn review(
             Ok(mut undo) => {
                 if release == Some([17, 5, 1, 6]) {
                     undo.site_undo = crate::dns::SiteUndo::inspect(base, state);
+                    undo.access_undo = crate::apm_recovery::graph_removals(base, state, release);
                 }
                 let mut copy = state.clone();
                 let reverse = Batch::play(&mut copy, &undo, "rollback", release);

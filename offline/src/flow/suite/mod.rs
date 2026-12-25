@@ -62,6 +62,9 @@ fn summary(t: &Value) -> Value {
     if let Some(firewall) = t.get("firewall") {
         report["firewall"] = firewall.clone();
     }
+    if let Some(access) = t.get("access") {
+        report["access"] = access.clone();
+    }
     report
 }
 fn certain(t: &Value) -> bool {

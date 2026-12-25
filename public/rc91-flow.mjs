@@ -177,6 +177,35 @@ function wafSelection(waf){
  detail.append(el('p','Check ASM provisioning. No WAF enforcement, HTTP allow or block decision, or traffic delivery was verified.'));
  return detail;
 }
+// An APM ending is a configured node in a policy graph. It does not
+// establish a decision for this request, or prove access to a backend.
+function accessSelection(access){
+ const detail=el('div');
+ detail.className='flowAccess';
+ const {status,profile,policy,start_item,default_ending,endings}=access;
+ const path=name=>typeof name==='string'&&name.startsWith('/');
+ const ending=name=>name==='ALLOW'||name==='DENY';
+ const graph=status==='BRANCHES';
+ const known=access.native_verified===false&&access.authentication_verified===false&&
+  (profile===null||path(profile))&&(policy===null||path(policy))&&Array.isArray(endings)&&
+  (graph?path(profile)&&path(policy)&&typeof start_item==='string'&&start_item.length>0&&
+    endings.includes(default_ending)&&endings.length<=2&&endings.every(ending)&&
+    new Set(endings).size===endings.length:
+    (status==='UNRESOLVED'||status==='EMPTY'&&path(profile)&&path(policy))&&
+    !endings.length&&start_item===null&&default_ending===null);
+ detail.append(el('strong',known&&graph?'Configured access branches':
+  known&&status==='EMPTY'?'Empty access policy':'Access policy unresolved'));
+ if(known){
+  if(profile)detail.append(el('p','Access profile · '+profile));
+  if(policy)detail.append(el('p','Access policy · '+policy));
+  if(graph){
+   detail.append(el('p','Start item · '+start_item),el('p','Reachable endings · '+endings.join(' or ')),
+    el('p','Configured default · '+default_ending));
+  }else if(typeof access.reason==='string'&&access.reason)detail.append(el('p',access.reason));
+ }
+ detail.append(el('p','No branch was evaluated. Authentication, session state and traffic delivery remain unverified.'));
+ return detail;
+}
 // A staged rule is a comparison. Only an enforced action can stop the
 // modeled path. Reject contradictory diagnostics before drawing a route.
 const firewallStops=['AFM_DROP','AFM_REJECT','UNRESOLVED_FIREWALL'];
@@ -342,6 +371,7 @@ function path(id,title,trace,comparePersistence=false,expandSnat=false){
  if(trace.firewall)box.append(firewallSelection(trace));
  else if(firewallStops.includes(outcome))throw Error();
  if(trace.policy)policyRules(box,trace);
+ if(trace.access)box.append(accessSelection(trace.access));
  if(trace.waf)box.append(wafSelection(trace.waf));
  if(comparePersistence&&virtual&&servicePaths.has(outcome))box.append(persistenceSelection(trace));
  if(hasSnat(trace))box.append(snatSelection(trace,expandSnat));
@@ -350,6 +380,7 @@ function path(id,title,trace,comparePersistence=false,expandSnat=false){
  for(const warning of trace.warnings){
   if(trace.priority?.status==='UNKNOWN'&&trace.priority.reason===warning)continue;
   if(trace.waf?.status==='UNRESOLVED'&&trace.waf.reason===warning)continue;
+  if(['EMPTY','UNRESOLVED'].includes(trace.access?.status)&&trace.access.reason===warning)continue;
   box.append(el('p',warning));
  }
  return box;
@@ -368,6 +399,9 @@ export async function mountFlow(panel,{draft,original,current,inspectFlow,record
    }else if(site){
     const {sitesForInputs}=await import('./rc91-sites-builder.mjs');
     sample=sitesForInputs(draft.baseline,draft.proposal,draft.profile)?.request;
+   }else if(draft.proposal.includes('/Common/path91_vip ')){
+    const {accessForInputs}=await import('./rc91-access-builder.mjs');
+    sample=accessForInputs(draft.baseline,draft.proposal,draft.profile)?.request;
    }else if(draft.proposal.includes('/Common/tier91_vip ')){
     const {tierDraftForText}=await import('./rc91-priority-builder.mjs');
     if(tierDraftForText(draft.proposal))sample={destination:'198.51.100.95',port:80};
@@ -496,6 +530,11 @@ export async function mountFlow(panel,{draft,original,current,inspectFlow,record
      output.append(detail);
     }
     const restored=f.rollback.trace;
+    if(restored?.access){
+     const detail=el('details');
+     detail.append(el('summary','Access policy after modeled rollback'),accessSelection(restored.access));
+     output.append(detail);
+    }
     if(hasSnat(restored)&&expandSnat)output.append(snatSelection(restored,false,true));
     if(restored?.virtual&&servicePaths.has(restored.outcome)&&(comparePersistence||hasPersistence(restored))){
      const detail=el('details');

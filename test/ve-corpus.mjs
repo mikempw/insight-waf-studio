@@ -50,7 +50,7 @@ const dnsPins={
 };
 const usesApm=selection=>selection==='rc38-apm'||selection==='access'||selection==='apm-controls';
 const provisioned=key=>{
- if(/^rc88-full-apm-([0-6]|variants|followup|pairs|controls|stacks|constraints|transport|remedies|state|triples|links|contexts|listeners|explicit|selection|tiers|weights|routes|waf|guards|firewall|filter|persistence|derived|snat|translations|novel|holdout|repairs|sites|queries|aclmerge|cover[1-6])$/.test(key)||key==='rc88-cross-apm'||key==='rc82-apm'||key==='rc87-apm'||key==='rc88-predict-apm')return ['apm','ltm'];
+ if(/^rc88-full-apm-([0-6]|variants|followup|pairs|controls|stacks|constraints|transport|remedies|state|triples|links|contexts|listeners|explicit|selection|tiers|weights|routes|waf|guards|firewall|filter|persistence|derived|snat|translations|novel|holdout|repairs|sites|queries|access|accessfix|accessprobe|aclmerge|cover[1-6])$/.test(key)||key==='rc88-cross-apm'||key==='rc82-apm'||key==='rc87-apm'||key==='rc88-predict-apm')return ['apm','ltm'];
  if(key==='rc41-mixed')return ['apm','asm','ltm'];
  if(key==='rc41-link')return ['asm','lc','ltm'];
  if(needsAfm(key))return ['afm','asm','gtm','ltm'];
@@ -88,6 +88,9 @@ import {holdoutCases} from './rc91-holdout-cases.mjs';
 import {repairsCases} from './rc91-repairs-cases.mjs';
 import {sitesCases} from './rc91-sites-cases.mjs';
 import {queriesCases} from './rc91-queries-cases.mjs';
+import {accessCases} from './rc91-access-cases.mjs';
+import {accessfixCases} from './rc91-accessfix-cases.mjs';
+import {accessprobeCases} from './rc91-accessprobe-cases.mjs';
 import {aclmergeCases} from './rc91-aclmerge-cases.mjs';
 import {firewallCases} from './rc91-firewall-cases.mjs';
 import {guardsCases} from './rc91-guards-cases.mjs';
@@ -102,7 +105,7 @@ import {contextCases} from './rc91-contexts.mjs';
 import {linkCases} from './rc91-links.mjs';
 import {stacks} from './rc91-stacks.mjs';
 import {combinations} from './rc91-combinations.mjs';
-const fullKey=key=>typeof key==='string'&&/^rc88-full-(asm|apm)-([0-6]|variants|followup|pairs|controls|stacks|constraints|transport|remedies|state|triples|links|contexts|listeners|explicit|selection|tiers|weights|routes|waf|guards|firewall|filter|persistence|derived|snat|translations|novel|holdout|repairs|sites|queries|aclmerge|cover[1-6])$/.test(key);
+const fullKey=key=>typeof key==='string'&&/^rc88-full-(asm|apm)-([0-6]|variants|followup|pairs|controls|stacks|constraints|transport|remedies|state|triples|links|contexts|listeners|explicit|selection|tiers|weights|routes|waf|guards|firewall|filter|persistence|derived|snat|translations|novel|holdout|repairs|sites|queries|access|accessfix|accessprobe|aclmerge|cover[1-6])$/.test(key);
 let complete;
 export async function prepareFull(){
  if(complete)return;
@@ -162,6 +165,9 @@ export function selectCases(ltm){
   if(ltm.endsWith('-repairs'))return repairsCases();
   if(ltm.endsWith('-sites'))return sitesCases();
   if(ltm.endsWith('-queries'))return queriesCases();
+  if(ltm.endsWith('-access'))return accessCases();
+  if(ltm.endsWith('-accessfix'))return accessfixCases();
+  if(ltm.endsWith('-accessprobe'))return accessprobeCases();
   if(ltm.endsWith('-aclmerge'))return aclmergeCases();
   if(ltm.endsWith('-firewall'))return firewallCases();
   if(ltm.endsWith('-guards'))return guardsCases();
@@ -403,7 +409,9 @@ export function parseCorpus(transcript,ltm=false){
    if(status==='MONITOR_WARNING'&&fullKey(ltm)&&
      ((ltm.endsWith('-variants')||ltm.endsWith('-followup'))?index!==550:![44,45].some(n=>selectCases(true)[n].sha256===sha256)))throw Error('Unexpected monitor warning');
    if(Number(rc)>255)throw Error('Invalid exit');
-   if(status==='APM_LOG_WARNING'&&fullKey(ltm)&&!selectCases('access').some(r=>r.sha256===sha256&&r.module.startsWith('apm/absent-log/')))throw Error('Unexpected access warning');
+   if(status==='APM_LOG_WARNING'&&fullKey(ltm)&&
+     !(ltm.endsWith('-accessprobe')&&/^accessprobe\/(access|hook|waf)-probe-no-log$/.test(module))&&
+     !selectCases('access').some(r=>r.sha256===sha256&&r.module.startsWith('apm/absent-log/')))throw Error('Unexpected access warning');
    if(status==='APM_LOG_WARNING'&&!fullKey(ltm)&&(ltm!=='access'||!module.startsWith('apm/absent-log/')))throw Error('Unexpected APM warning');
    const hash=text.includes('@EPHEMERAL@')?{templateSha256:sha256}:{sha256};
    return {module,index,...hash,exit:Number(rc),status,codes:id?[id]:[]};
@@ -454,7 +462,7 @@ check_case() {
    result=ACCEPTED
  elif [[ $rc == 0 && "$msg" == *'There were warnings:'*'interval is larger than timeout. It is adjusted accordingly.'* ]]; then
    result=MONITOR_WARNING
- elif [[ $rc == 0 && "$msg" == "Validating configuration..."$'\\n  '"$f"$'\\nThere were warnings:\\napm log-setting (/Common/default-log-setting) is attached to apm profile access (/Common/qa_access). You may replace this log setting with your own setting.' ]]; then
+ elif [[ $rc == 0 && "$msg" == "Validating configuration..."$'\\n  '"$f"$'\\nThere were warnings:\\napm log-setting (/Common/default-log-setting) is attached to apm profile access (/Common/${fullKey(ltm)&&ltm.endsWith('-accessprobe')?'path91_access':'qa_access'}). You may replace this log setting with your own setting.' ]]; then
    result=APM_LOG_WARNING
  elif [[ $rc == 1 ]]; then
    ids=$(printf '%s\\n' "$msg" | grep -Eo '^[0-9a-f]{8}:3:' | cut -d: -f1)

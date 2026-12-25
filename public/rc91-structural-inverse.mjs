@@ -15,6 +15,9 @@ const tiers=[
  // Remove DNS pools before the servers supplying their virtual members.
  // Server prerequisites (data centers and monitors) must outlive them.
  ['gtm server'],
+ ['apm policy policy-item'],
+ ['apm policy agent ending-deny'],
+ ['apm policy customization-group'],
  ['ltm snat-translation','ltm persistence cookie','ltm persistence source-addr','security firewall address-list','ltm node','ltm profile http','ltm profile dns','ltm profile client-ssl','ltm profile server-ssl','net self','gtm datacenter'],
  ['apm resource webtop','apm url-filter','ltm lsn-pool','ltm profile analytics','pem policy',
   'security anti-fraud profile','security dos profile','sys url-db url-category','security log profile'],
@@ -70,9 +73,17 @@ async function known({base,change,modules,version:v=version,build:b=build}){
    check(queriesExamples().some(row=>row.text===change));
   }
  }
- return {scope,record,sites};
+ const access=/^apm policy (?:policy-item|agent ending-deny|customization-group) /m.test(change);
+ if(access){
+  const {accessExamples}=await import('./rc91-access-examples.mjs');
+  if(!accessExamples().some(row=>row.text===change)){
+   const {accessfixExamples}=await import('./rc91-accessfix-examples.mjs');
+   check(accessfixExamples().some(row=>row.text===change));
+  }
+ }
+ return {scope,record,sites,access};
 }
-function plan({base,change,tx},{scope,record,sites}){
+function plan({base,change,tx},{scope,record,sites,access}){
  validReport(tx,scope,'REVIEW');
  check(tx.findings.every(f=>f.level==='REVIEW')&&same(record.warnings,[...new Set(tx.findings.map(f=>f.code))]));
  const state=stanzas(base),objects=stanzas(change);
@@ -95,6 +106,13 @@ function plan({base,change,tx},{scope,record,sites}){
   // For these recorded custom profiles, delete a child before its
   // parent even when the original declaration listed the child first.
   let order=rank;
+  if(kind.startsWith('apm policy ')&&kind!=='apm policy access-policy'){
+   check(access);
+   // The start item references the ending item even when the ending
+   // declaration appears first or the policy is declared last.
+   if(kind==='apm policy policy-item'&&objects.get(name).startsWith(name+' { caption Start rules { '))
+    order-=0.5;
+  }
   if(kind.startsWith('ltm persistence ')){
    const builtin=kind==='ltm persistence cookie'?'/Common/cookie':'/Common/source_addr';
    const parentOf=key=>{

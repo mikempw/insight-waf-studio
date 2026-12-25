@@ -1,0 +1,26 @@
+{
+  "strict": "2533bff94791dbc327739e4906e3d5962cd2d5a70e685745be6cc5ae1798e689",
+  "worker": "e58564319ada1eefc9ecafe13e8f708049c3b7560c71f206226e4c281fd7d5fc",
+  "profiles": [
+    "asm,ltm",
+    "apm,ltm"
+  ],
+  "results": [
+    {
+      "part": "accessfix",
+      "inputs": "6b3df869f5beae86942f877c59e25226f30469cc4c6bc0d24fd854f1c7eba404",
+      "rows": [
+        {
+          "strict": "RRRRRRRRRRRRRRRRRRRRRRRR",
+          "forecast": "????????????????????????",
+          "digest": "8039cfb26e9bc9dd3812df68aca0f623af1f186fe53e231743edbd4f6507ab02"
+        },
+        {
+          "strict": "RRRRRRRRRRRRRRRRRRRRRRRR",
+          "forecast": "????????????????????????",
+          "digest": "8039cfb26e9bc9dd3812df68aca0f623af1f186fe53e231743edbd4f6507ab02"
+        }
+      ]
+    }
+  ]
+}

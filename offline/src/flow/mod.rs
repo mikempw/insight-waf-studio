@@ -1,5 +1,6 @@
 // Pure, read-only simulation on the exact graph used by the verifier.
 // No sockets, DNS, Tcl, packet replay or modeled health checks.
+mod access;
 mod firewall;
 mod listener;
 mod policy;
@@ -533,6 +534,7 @@ fn trace_with<'a, 'b: 'a>(
     }
     r["default_pool"] = json!(val(v, "pool").filter(|s| *s != "none"));
     waf::attach(db, v, q, &mut r);
+    access::attach(db, v, &mut r);
     match policy::route(db, v, q, &mut r) {
         Ok(Some(name)) => {
             r["pool"] = json!(name);
@@ -572,6 +574,7 @@ const STEPS: &[&str] = &[
     "firewall",
     "policy",
     "waf",
+    "access",
     "rule",
     "pool",
     "load_balancing",
