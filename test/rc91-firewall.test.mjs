@@ -280,6 +280,6 @@ test('paired structural recovery and synthetic AFM-enabled strict rollback stay 
  assert.deepEqual(held,{restored:134,omissions:644,premature:{policy:138,'rule-list':12}});
  assert.equal(Object.keys(audit.corrections).length*2,audit.rejected);
  assert.ok(Object.values(audit.corrections).every(n=>n===2));
- assert.deepEqual(nominal,{profile:'afm,asm,ltm',recorded:false,restored:42,omissions:199,premature:{policy:42,'rule-list':3},strict:{PASS:42,REVIEW:126}});
+ assert.deepEqual(nominal,{profile:'afm,asm,ltm',recorded:false,restored:67,omissions:322,premature:{policy:69,'rule-list':6},strict:{PASS:67,REVIEW:101}});
  for(const key of ['freshDeviceCheck','committedRecovery','trafficVerified','deploymentEnabled'])assert.equal(audit[key],false);
 });

@@ -191,6 +191,11 @@ async function compare(base,proposal,profile,capacity){
    const {tlssequencePair}=await import('./rc91-tlssequence-examples.mjs');
    pair=tlssequencePair(proposal);
   }
+  // The original monitor has an archived comparison. Its two renamed
+  // declarations need their own warning and accepted hashes on both VEs.
+  const renamed=!pair&&/^ltm monitor https \/Common\/(?:vx|shopwest)_health \{ defaults-from \/Common\/https interval 5 timeout 5 \}$/m.test(proposal);
+  if(renamed)pair=['Keep the five-second interval and compare a 16-second timeout. Check the expected time to detect a failed member.',
+   proposal.replace('interval 5 timeout 5 }','interval 5 timeout 16 }')];
   if(!pair)return null;
   const [advice,text]=pair;
   const [original,sha256]=await Promise.all([digest(proposal),digest(text)]);
@@ -201,8 +206,9 @@ async function compare(base,proposal,profile,capacity){
    const accepted=matrixLookup({...scope,proposalSha256:sha256});
    // A timing warning cannot count as acceptance or rejection. An exact
    // preset can still illustrate how to remove that warning on both VEs.
-   const timing=probe&&prior?.native==='MONITOR_WARNING'&&prior.strict==='REVIEW'&&
+   const timing=(probe||renamed)&&prior?.native==='MONITOR_WARNING'&&prior.strict==='REVIEW'&&
     prior.warnings.includes('MONITOR_TIMING')&&!prior.conflict;
+   if(renamed&&!timing)return null;
    if(capacity){
     if(prior?.native!=='ACCEPTED'||prior.strict!=='PASS'||accepted?.strict!=='PASS'||prior.conflict||accepted.conflict)return null;
     // Exact three-member presets only. A modeled inverse does not make

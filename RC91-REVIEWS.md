@@ -1,6 +1,6 @@
 # RC.91 offline review progress
 
-The six `-inventory` prerelease files use the same 8,880 distinct configuration inputs as [the HTTP profile build](RC91-HTTP-PROFILES.md). The comparison covers 96 groups and 17,882 observations, including duplicates and both module profiles. Each SHA-256 input counts once in this table. An input remains under review if either profile still returns REVIEW.
+The six `-policyundo` prerelease files use the same 8,880 distinct configuration inputs as [the HTTP profile build](RC91-HTTP-PROFILES.md). The comparison covers 96 groups and 17,882 observations, including duplicates and both module profiles. Each SHA-256 input counts once in this table. An input remains under review if either profile still returns REVIEW.
 
 | Recorded appliance outcome | At freeze | Still under review | Changed to FAIL | Passed on both profiles after review |
 | --- | ---: | ---: | ---: | ---: |
@@ -9,25 +9,35 @@ The six `-inventory` prerelease files use the same 8,880 distinct configuration 
 | Warning | 26 | 26 | 0 | 0 |
 | Total | 4,990 | 2,029 | 2,474 | 487 |
 
+## Warnings and corrected proposals
+
+All 26 warnings have a separate correction accepted by both VEs in the original validation-only trials. These corrections use existing declarations. The 19 monitor corrections adjust health check timing. The seven access profile corrections set logging explicitly. The editor offers 23 comparisons. Three independent APM probes remain outside the editor lookup.
+
+The [warning mappings](test/rc91-warning-comparison.test.mjs) check the exact text, device outcomes and profile-specific rollback result. The [audit](scripts/rc91-inverse-audit.mjs) now also tests the original 26 declarations on both profiles. All 52 object lists were restored structurally. All 346 single-step omissions and 52 wrong targets were blocked. Rust and WebAssembly agreed on 502 reports including these controls. The original warnings and rollback holds remain. This exercise cannot confirm monitor behavior, access decisions, actual logging or a committed recovery.
+
 ## Rollback on a synthetic inventory
 
 In the configuration merge editor, choose **Rehearse rollback offline**. When a separate inventory restores the model but has a service risk, open **Synthetic inventory · Deployment blocked**. The panel explains the risk, shows the modeled provisioning and keeps the original proposal and baseline intact. It supplies no rollback script for the selected profile.
 
-Both VEs accepted these 135 existing declarations in validation-only trials on the **original** inventories. The 253 comparisons below reran those declarations with additional nominal provisioning in an empty model. Both engines verified complete removal there. They refused 1,394 omissions and 253 wrong targets. A one-command rollback uses only a wrong target because an empty script would request generation.
+Both VEs accepted these 330 existing declarations in validation-only trials on the **original** inventories. The 559 comparisons below reran those declarations with additional nominal provisioning in an empty model. Both engines verified complete removal there. They refused 3,426 omissions and 559 wrong targets. A one-command rollback uses only a wrong target because an empty script would request generation.
 
 | Service risk in the separate model | Profile checks | Missing steps blocked |
 | --- | ---: | ---: |
 | Pool has no enabled backend | 187 | 732 |
 | Firewall rule has no listener | 6 | 4 |
+| Firewall attachment or rule ordering needs verification | 146 | 732 |
+| Access profile has no decision path | 160 | 1,300 |
 | DNS dependencies appear after their consumers | 30 | 308 |
 | DNS uses one transport or different TCP and UDP addresses | 18 | 216 |
 | Round-robin pool cannot establish ordered site failover | 12 | 134 |
+
+The access and firewall checks require the original module inventory plus explicit modeled provisioning for the missing modules. The engine checks the complete graph before generating removals. It refuses a wrong path, an existing object or an early dependency deletion. Confirm authentication and any WAF enforcement independently. A modeled firewall rollback does not decide what a packet will do when a selector is unresolved.
 
 The DNS checks require an explicit GTM inventory and a complete set of linked objects. The engine checks the rollback order even inside a transaction. No DNS answer, TMM path or live removal was tested on the synthetic inventory. The original profile checks keep their holds. These comparisons add no inputs to the catalogue.
 
 The separate URL-filter recovery control covered APM, ASM, LTM and SWG together. Studio explains the missing evidence for 65 existing declarations that also need AFM, AVR, CGNAT, Fraud Protection or PEM. Neither original inventory established recovery for those combinations.
 
-Run `node scripts/rc91-rehearsal-audit.mjs --inventory --native --csv inventory.csv` on Linux with Node 24 and the matching native verifier. Choose a new file. Omit `--native` to run WebAssembly alone. The CSV contains identifiers, hashes and outcomes. The native comparison checked 5,296 full reports across these seven groups. Its CSV has SHA-256 `b3ceaf504d16120f2654a06aca587acd741d2b8ce2a74f1a3172dd1d0e356b49`. The earlier service checks below use the original inventories unless otherwise indicated.
+Run `node scripts/rc91-rehearsal-audit.mjs --inventory --native --csv inventory.csv` on Linux with Node 24 and the matching native verifier. Choose a new file. Omit `--native` to run WebAssembly alone. The CSV contains identifiers, hashes and outcomes. The native comparison checked 11,784 full reports across the selected groups. Its CSV has SHA-256 `f9cf995017525a778c59b95e71a71829863acc23d5cc04974c263301d906223a`. The earlier service checks below use the original inventories unless otherwise indicated.
 
 ## Protected proxies and persistence
 
@@ -81,7 +91,7 @@ The tests keep unsupported versions and ambiguous inputs on review. They never i
 
 ### Reproduce the inverse checks
 
-Run `node scripts/rc91-inverse-audit.mjs --csv checks.csv` from the repository root with Node 24. Use a new file name. The command reads the frozen inputs and pinned observations, then tests the complete script, each omission and a changed target where available. It writes only identifiers, hashes, statuses, finding codes and counts. A structural match leaves the rollback gate blocked. This build checked 3,311 structural matches, blocked all 20,637 omissions from those scripts and blocked all 3,311 wrong targets. The report has 17,760 rows with SHA-256 `9c513f0b703b34616eba827f3b2b100dd0b293625df73225069b5daf7640e94d`. The 410 held observations without a script include first-use residue, missing prior settings, templates, warnings and independent probes.
+Run `node scripts/rc91-inverse-audit.mjs --csv checks.csv` from the repository root with Node 24. Use a new file name. The command reads the frozen inputs and pinned observations, then tests the complete script, each omission and a changed target where available. It writes only identifiers, hashes, statuses, finding codes and counts. A structural match leaves the rollback gate blocked. This build checked 3,311 structural matches, blocked all 20,637 omissions from those scripts and blocked all 3,311 wrong targets. The report has 17,760 rows with SHA-256 `57ecdac49df733ee7a94b23536e0712ff546c8ca85a7cb45ba6dc31118f6ddd0`. The 52 warning replays are counted separately. The 358 held observations without a script include first-use residue, missing prior settings, templates and independent probes.
 
 ## Earlier HTTP, iRule, health monitor and policy checks
 

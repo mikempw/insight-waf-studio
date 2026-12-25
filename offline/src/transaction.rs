@@ -21,6 +21,7 @@ struct Script {
     resolver_undo: Set<String>,
     modeled_resolver: Option<String>,
     isolated_access: bool,
+    supplemental_firewall: bool,
 }
 impl Script {
     fn new(input: &str) -> Result<Self, Error> {
@@ -101,11 +102,13 @@ impl Script {
                 names.insert(w.to_owned(), format!("/Common/{w}"));
             }
         }
-        Ok(Self { text, parts, names, site_undo: Default::default(), access_undo: Set::new(), deny_undo: Set::new(), rule_undo: Set::new(), port_undo: Set::new(), resolver_undo: Set::new(), modeled_resolver: None, isolated_access: false })
+        Ok(Self { text, parts, names, site_undo: Default::default(), access_undo: Set::new(), deny_undo: Set::new(), rule_undo: Set::new(), port_undo: Set::new(), resolver_undo: Set::new(), modeled_resolver: None, isolated_access: false, supplemental_firewall: false })
     }
     // Retain proof of the original attachment after its consumer is gone.
     // The larger diagnostic set alone must never qualify a removal.
     fn service_scope(&mut self, base: &Db, state: &Db, release: Option<[u32; 4]>) {
+        self.supplemental_firewall = crate::firewall::service_merge(base, state, release);
+        self.isolated_access = checks::combined_access(base, state, release);
         if base.len() == 3 && crate::dns::modeled_lab(base) {
             // Check the complete graph once. Later steps may have removed
             // the listener, leaving no way to reconstruct its attachments.
@@ -844,7 +847,9 @@ impl<'a> Batch<'a> {
             return Err("MCPD 01070088 rejected /Common/vlan. Choose another VLAN name such as /Common/qa_client and update its references.");
         }
         let old = state.get(&key);
-        if script.modeled_resolver.is_some() || script.isolated_access || script.site_undo.supplemental {
+        let scoped_delete = script.modeled_resolver.is_some() || script.isolated_access
+            || script.site_undo.supplemental || script.supplemental_firewall;
+        if scoped_delete {
             if action != "delete" || raw_name != name || !old.is_some_and(|o| o.source == "candidate") {
                 return Err("Remove only newly created service objects using their full /Common paths.");
             }
@@ -893,8 +898,7 @@ impl<'a> Batch<'a> {
             if words.len() != i + 1 {
                 return Err("Delete expects exactly one object name.");
             }
-            if self.source == "rollback" && (!self.open || kind == "net dns-resolver"
-                || script.modeled_resolver.is_some() || script.isolated_access || script.site_undo.supplemental) {
+            if self.source == "rollback" && (!self.open || kind == "net dns-resolver" || scoped_delete) {
                 check_linked_delete(state, &kind, name, &mut self.cost)?;
             }
             if self.source == "rollback" && release == Some([17, 5, 1, 6]) && kind == "net self" {
@@ -957,6 +961,8 @@ impl<'a> Batch<'a> {
                 if !old.is_some_and(|o| return_only_rule(o, release)
                     || script.modeled_resolver.as_deref() == Some(key.as_str())
                     || (kind == "ltm rule" && raw_name == name && script.rule_undo.contains(&key))
+                    || script.supplemental_firewall && raw_name == name
+                        && matches!(kind.as_str(), "security firewall policy" | "security firewall rule-list")
                     || crate::firewall::removable(
                         o, state, release, self.journal.iter().filter_map(|u| u.old.as_ref()),
                     )

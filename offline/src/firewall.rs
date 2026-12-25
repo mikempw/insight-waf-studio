@@ -5,6 +5,7 @@ mod bounded;
 mod commands;
 mod literal;
 pub(crate) use literal::{detached, removable};
+pub(crate) use literal::supplemental::{service_merge, service_risk};
 mod ports;
 pub(crate) use ports::{port_range, diagnostic_ports};
 pub(crate) use commands::{command_kind, create, provisioned};
