@@ -96,7 +96,9 @@ export function mountWafBuilder(root,{pending,apply}){
     'No fallback is defined for this conditional ASM rule. Compare with an example that covers other paths.');
    guide.append(el('p',fallback));
   }
-  if(profile.value==='apm,ltm')guide.append(el('p','This profile does not list ASM. Check provisioning before relying on WAF behavior.'));
+  if(profile.value==='apm,ltm')guide.append(el('p',
+   'APM + LTM omits ASM. You can check the configuration and trace a request, but deployment stays blocked even if the model can undo the change. '+
+   'Choose ASM + LTM to compare the same draft with ASM provisioned in the model. Check provisioning and policy visibility on the target before use.'));
   source.textContent=text;
   error.textContent='';
  }

@@ -508,11 +508,16 @@ async function pairedRehearsal(original,inspect,risk){
   const binding=data.links[original.proposalSha256];
   check(binding&&binding===await hash(suggestion.change)&&data.version===version&&data.build===build&&
    data.profiles.includes(modules)&&data.validationOnly===true&&data.unchanged===true&&data.deploymentEnabled===false);
-  const profile=suggestion.change.startsWith('ltm lsn-pool ')?'cgnat,'+modules:modules;
+  // A corrected WAF declaration still requires the ASM namespace.
+  // Use the separately observed ASM inventory for the alternative only.
+  const needsAsm=modules==='apm,ltm'&&/^asm policy /m.test(suggestion.change);
+  const profile=needsAsm?'asm,ltm':suggestion.change.startsWith('ltm lsn-pool ')?'cgnat,'+modules:modules;
+  check(data.profiles.includes('asm,ltm'));
   example=await context(profile,modeledBaseline(profile),suggestion.change);
   receipt=data.finished;
   reason=suggestion.reason+' Both VEs accepted this different declaration during validation only.'+
-    (example.base!==base?' The rollback example also adds a synthetic CGNAT provisioning level.':'');
+    (needsAsm?' The separate rollback uses the ASM + LTM lab profile. The selected APM + LTM inventory cannot confirm ASM policy access.':
+      example.base!==base?' The rollback example also adds a synthetic CGNAT provisioning level.':'');
  }else{
   // RC.46 could restore an APM URL filter only with this four-module
   // inventory. Do not offer a combined rehearsal with additional modules.

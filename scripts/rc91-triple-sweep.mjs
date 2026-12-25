@@ -15,7 +15,7 @@ import {boundMergeRecovery} from '../public/rollback-evidence.mjs';
 import matrix from '../public/rc91-matrix-data.mjs';
 
 const hash=text=>createHash('sha256').update(text).digest('hex');
-const worker='1a5322654c9c7ed00f1753d1a98a8b41e15459feff74ff7b16be1b1c08267df5';
+const worker='043772c1527862e2d5d5cc07d31de5dad2968e10e74ec5ba99fb016719dc6de3';
 export async function sweepCases(){
  assert.equal(arguments.length,0);
  await prepareFull();
@@ -62,7 +62,7 @@ export async function tripleSweep(native=false){
  assert.ok(arguments.length<=1&&typeof native==='boolean');
  const rows=await sweepCases();
  const strict=load('offline-worker.js',matrix.activeStrictWorker),predict=load('rc88-native-worker.js',worker);
- const profiles=[],summary=[],legacy=[],beforeCategory=[],beforeFilter=[];
+ const profiles=[],summary=[],beforeAsm=[],asmResults=new Map(),legacy=[],beforeCategory=[],beforeFilter=[];
  // Recheck the previous synthetic digest separately. Only undo the exact
  // transitions pinned by proposal and profile. Never score this projection.
  const transitions=new Map(Object.values(acceptedUndo).flatMap(entries=>
@@ -93,6 +93,7 @@ export async function tripleSweep(native=false){
     assert.ok(duplicateBlocked(row,tx,forecast),row.label);
     counts.duplicateBlocked++;
     summary.push([modules,row.sha256,'INPUT_DUPLICATE']);
+    beforeAsm.push(summary.at(-1));
     legacy.push(summary.at(-1));
     beforeCategory.push(summary.at(-1));
     beforeFilter.push(summary.at(-1));
@@ -122,10 +123,23 @@ export async function tripleSweep(native=false){
     counts.advisory++;
    }
    summary.push([modules,row.sha256,tx.status,tx.change_report.decision,prediction,code]);
+   // In the earlier model a detached policy received the same risk
+   // decision on both inventories. Preserve that digest independently.
+   const unavailable=modules==='apm,ltm'&&tx.status==='PASS'&&/^asm policy /m.test(row.change);
+   const hazards=tx.change_report.factors.filter(f=>f.code==='ASM_PROVISIONING');
+   assert.equal(hazards.length,unavailable?1:0,row.label);
+   if(modules==='asm,ltm')asmResults.set(row.sha256,summary.at(-1));
+   if(unavailable){
+    assert.equal(tx.change_report.decision,'BLOCK',row.label);
+    assert.equal(hazards[0].points,80,row.label);
+    const prior=asmResults.get(row.sha256);
+    assert.equal(prior[2],'PASS',row.label);
+    beforeAsm.push([modules,row.sha256,tx.status,prior[3],prediction,code]);
+   }else beforeAsm.push(summary.at(-1));
    const promoted=transitions.get(row.sha256)&(modules==='asm,ltm'?1:2);
    if(promoted)assert.ok(!row.fault&&tx.status==='PASS');
    legacy.push(promoted||row.sha256===local?
-    [modules,row.sha256,'REVIEW','BLOCK','ACCEPTANCE_POSSIBLE','INDEPENDENT_TRIPLE']:summary.at(-1));
+    [modules,row.sha256,'REVIEW','BLOCK','ACCEPTANCE_POSSIBLE','INDEPENDENT_TRIPLE']:beforeAsm.at(-1));
    // APM URL filters and categories were qualified separately. A triple
    // with both first gained a modeled inverse with the filter change.
    const category=promoted&&modules==='apm,ltm'&&/^sys url-db url-category /m.test(row.change);
@@ -135,11 +149,12 @@ export async function tripleSweep(native=false){
     assert.equal(tx.change_report.decision,'BLOCK',row.label);
     assert.deepEqual(tx.change_report.factors.filter(f=>f.code===code).map(f=>f.points),[80],row.label);
    }
-   beforeFilter.push(filter?legacy.at(-1):summary.at(-1));
+   beforeFilter.push(filter?legacy.at(-1):beforeAsm.at(-1));
    beforeCategory.push(category?legacy.at(-1):beforeFilter.at(-1));
   }
   profiles.push(counts);
  }
+ assert.equal(hash(JSON.stringify(beforeAsm)),'5f09c20be32d251f46fb2a9cc85bbc0d9879885eb252fdbeaa4164738312f136');
  assert.equal(hash(JSON.stringify(legacy)),'19fd4b1e8c4ce2f0156c9cbdb7b0e244b399668c3ee9d7fd7ccaf22fe89cb263');
  assert.equal(hash(JSON.stringify(beforeCategory)),'58ba8468b43ca911889ad514004b47145eb84df528eb69369c8e10cc36a1b766');
  assert.equal(hash(JSON.stringify(beforeFilter)),'34ca043b1461f5a65c81e96cbc72218c44afdc6d0da9edb34e3389322ea90f1a');

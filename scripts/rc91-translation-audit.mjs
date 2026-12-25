@@ -46,6 +46,12 @@ export async function translationAudit(native=false){
   assert.ok(tx.rollback_gate.verified&&full.rollback_gate.verified&&full.manual_rollback.matches_baseline);
   const risk=tx.change_report.decision;
   assert.equal(risk,full.change_report.decision);
+  const missingAsm=modules==='apm,ltm'&&/^asm policy /m.test(fixed.text);
+  for(const checked of [tx,full]){
+   assert.deepEqual(checked.change_report.factors.filter(f=>f.code==='ASM_PROVISIONING').map(f=>f.points),
+    missingAsm?[80]:[]);
+   if(missingAsm)assert.equal(checked.change_report.decision,'BLOCK');
+  }
   if(modules==='apm,asm,ltm'){
    assert.equal(risk,'BLOCK');
    assert.ok(full.change_report.factors.some(f=>f.code==='ACCESS_PROFILE_REVIEW'&&f.points===80));

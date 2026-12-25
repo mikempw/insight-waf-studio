@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import test from 'node:test';
 import {linkedComparisonAudit} from '../scripts/rc91-linked-comparison-audit.mjs';
+import {verifyProvisioningDelta} from '../scripts/rc91-asm-provisioning-audit.mjs';
 
 test('linked comparisons require two recorded acceptances and keep all original refusals blocked',async()=>{
  const {summary,csv}=await linkedComparisonAudit();
@@ -9,11 +10,13 @@ test('linked comparisons require two recorded acceptances and keep all original 
   proposals:691,observations:1382,alternatives:388,diagnosticDifferences:29,
   refusals:{MCPD_REJECTED:1076,SYNTAX_REJECTED:212,INPUT_REJECTED:94},
   statuses:{PASS:1083,REVIEW:299},
-  risks:{REVIEW:974,BLOCK:353,READY_FOR_REVIEW:55},
+  risks:{REVIEW:834,BLOCK:496,READY_FOR_REVIEW:52},
   inverses:579,steps:2759,
-  digest:'ea8f73bcbc31b823dc22d538ad4dd1f053791e216bdcfa5ec31a6ee1be4b9353',
+  digest:'4d5869cad887dde03190a2868a58042bdf373a5d3de4ba5d6f93e1d7a103f7b9',
   committedRecovery:false,deploymentEnabled:false
  });
+ assert.deepEqual(await verifyProvisioningDelta(csv,'ea8f73bcbc31b823dc22d538ad4dd1f053791e216bdcfa5ec31a6ee1be4b9353'),
+  {REVIEW:140,READY_FOR_REVIEW:3});
  assert.equal(createHash('sha256').update(csv).digest('hex'),summary.digest);
  const [header,...lines]=csv.trimEnd().split('\n');
  assert.equal(header.split(',').length,19);

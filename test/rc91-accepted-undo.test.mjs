@@ -19,6 +19,7 @@ test('every newly accepted profile has an exact replay and rejects every omitted
  const unique=new Set();
  let restored=0,omissions=0;
  const risk={},unserved=new Set();
+ let unavailable=0;
  for(const {part} of start.results){
   if(!Object.hasOwn(acceptedUndo,part))continue;
   const entries=selectCases('rc88-full-asm-'+part);
@@ -52,7 +53,17 @@ test('every newly accepted profile has an exact replay and rejects every omitted
     }else assert.equal(record.match,true,label);
     const {decision,factors}=tx.change_report;
     risk[decision]=(risk[decision]??0)+1;
-    const codes=factors.map(f=>f.code);
+    const missingAsm=modules==='apm,ltm'&&/^asm policy /m.test(change);
+    const guard=factors.filter(f=>f.code==='ASM_PROVISIONING');
+    assert.equal(guard.length,missingAsm?1:0,label);
+    if(missingAsm){
+     unavailable++;
+     assert.equal(guard[0].points,80,label);
+     assert.equal(decision,'BLOCK',label);
+     assert.equal(record.blocked,true,label);
+    }
+    // Preserve every earlier hazard assertion independently of provisioning.
+    const codes=factors.filter(f=>f.code!=='ASM_PROVISIONING').map(f=>f.code);
     if(['adminflags','statuswords'].includes(part)){
      assert.equal(decision,'BLOCK');
      assert.equal(codes[0],'RUNTIME_STATUS');
@@ -114,7 +125,7 @@ test('every newly accepted profile has an exact replay and rejects every omitted
      const missing=structuredClone(tx);
      delete missing.change_report.decision;
      assert.notEqual(bindForward(missing,forward.result)?.blocked,false,label);
-    }else if(decision==='BLOCK'){
+    }else if(decision==='BLOCK'&&(!missingAsm||codes.includes('NO_BACKEND'))){
      assert.deepEqual(codes,['NO_BACKEND','UNTESTED']);
      unserved.add(proposal);
     }
@@ -141,7 +152,8 @@ test('every newly accepted profile has an exact replay and rejects every omitted
   }
  }
  t.diagnostic(JSON.stringify({proposals:unique.size,restored,omissions}));
- assert.deepEqual(risk,{BLOCK:869,REVIEW:308,READY_FOR_REVIEW:162});
+ assert.equal(unavailable,61);
+ assert.deepEqual(risk,{BLOCK:927,REVIEW:265,READY_FOR_REVIEW:147});
  assert.equal(unserved.size,35);
  assert.deepEqual([unique.size,restored,omissions],[830,1339,7116]);
 });
