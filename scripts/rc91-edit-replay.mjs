@@ -39,7 +39,9 @@ export function editInspector(native=false,mode='transaction'){
    const job={operation:'verify',mode,strict:true,target,base,change,rollback,flow};
    const p=spawnSync(binary,['review','-'],{env:{},input:JSON.stringify(job),timeout:10000,maxBuffer:4*1024*1024});
    if(p.error)throw p.error;
-   assert.equal(p.status,{PASS:0,FAIL:1,REVIEW:2}[tx.status]);
+   // Omitting the only undo command leaves an explicitly empty rollback.
+   // The CLI returns 3 for this error. Its full report must still match WASM.
+   assert.equal(p.status,{PASS:0,FAIL:1,REVIEW:2,ERROR:3}[tx.status]);
    assert.deepEqual(JSON.parse(p.stdout),tx);
   }
   return tx;

@@ -138,11 +138,7 @@ export async function transportReviewComparison(base,proposal,profile){
      base!==modeledBaseline(profile))return null;
   const {transportReviewPair}=await import('./rc91-transport-review.mjs');
   const pair=transportReviewPair(proposal);
-  if(!pair){
-   if(capacity)return null;
-   const choices=await familyComparisons(base,proposal,profile);
-   return choices.length===1?choices[0]:null;
-  }
+  if(!pair)return null;
   const [advice,text]=pair;
   // The exact pairs have a traffic block even with a removable graph.
   // Keep the SNI and full-proxy alternatives separate from any new pairs.
@@ -186,6 +182,23 @@ async function trafficPair(proposal,advice,text){
  return Object.freeze({advice,text,sha256,strict:'PASS',trafficReview:true,eligible:false,
   nativeVerified:false,deploymentEnabled:false,rollbackVerified:false});
 }
+export async function comparisonGuidance(base,proposal,profile){
+ try{
+  if(!profiles.includes(profile)||base!==modeledBaseline(profile)||
+     typeof proposal!=='string'||proposal.length>4096)return null;
+  const {guidance}=await import('./rc91-comparison-data.mjs');
+  const proposalSha256=await digest(proposal);
+  if(!guidance[proposalSha256])return null;
+  for(const modules of profiles){
+   const r=matrixLookup({modules,version:'17.5.1.6',build:'0.0.25',proposalSha256,
+    baselineSha256:await digest(modeledBaseline(modules))});
+   if(!r?.exact||r.template||r.conflict||r.eligible||r.strict!=='FAIL'||
+      !['INPUT_REJECTED','SYNTAX_REJECTED','MCPD_REJECTED'].includes(r.native))return null;
+  }
+  return guidance[proposalSha256];
+ }catch{return null}
+}
+
 async function compare(base,proposal,profile,capacity){
  try{
   if(typeof proposal!=='string'||proposal.length>4096||!profiles.includes(profile)||
@@ -195,7 +208,7 @@ async function compare(base,proposal,profile,capacity){
    (await import('./rc91-availability-builder.mjs')).adminPair(proposal,capacity):null;
   if(capacity&&!admin&&(!row||(!row.id.startsWith('all-')&&row.group!=='minimum')))return null;
   examples??=corrections();
-  let probe=false;
+  let probe=false,linked=false;
   let pair=admin??examples.get(proposal)??minimalComparison(proposal)??selectionAlternative(proposal)??tierAlternative(proposal)??routingAlternative(proposal)??wafAlternative(proposal)??firewallAlternative(proposal);
   if(!pair&&proposal.includes('ltm virtual /Common/ports91_vip ')){
    const {fireportsPair}=await import('./rc91-fireports-builder.mjs');
@@ -300,7 +313,15 @@ async function compare(base,proposal,profile,capacity){
   if(!pair){
    if(capacity)return null;
    const choices=await familyComparisons(base,proposal,profile);
-   return choices.length===1?choices[0]:null;
+   if(choices.length)return choices.length===1?choices[0]:null;
+   const {links,targets}=await import('./rc91-comparison-data.mjs');
+   const link=links[await digest(proposal)];
+   if(!link)return null;
+   const [target,advice]=link;
+   const text=targets[target];
+   if(typeof text!=='string'||await digest(text)!==target)return null;
+   pair=[advice,text];
+   linked=true;
   }
   const [advice,text]=pair;
   const [original,sha256]=await Promise.all([digest(proposal),digest(text)]);
@@ -313,7 +334,7 @@ async function compare(base,proposal,profile,capacity){
    // preset can still illustrate how to remove that warning on both VEs.
    const timing=(probe||renamed)&&prior?.native==='MONITOR_WARNING'&&prior.strict==='REVIEW'&&
     prior.warnings.includes('MONITOR_TIMING')&&!prior.conflict;
-   if(renamed&&!timing)return null;
+   if(renamed&&!timing||linked&&prior?.strict!=='FAIL')return null;
    if(capacity){
     if(prior?.native!=='ACCEPTED'||prior.strict!=='PASS'||accepted?.strict!=='PASS'||prior.conflict||accepted.conflict)return null;
     // Exact three-member presets only. A modeled inverse does not make
@@ -325,6 +346,6 @@ async function compare(base,proposal,profile,capacity){
       prior.eligible||accepted.eligible||prior.template||accepted.template)return null;
    if(modules===profile)strict=accepted.strict;
   }
-  return Object.freeze({advice,text,sha256,strict,eligible:false,deploymentEnabled:false,rollbackVerified:false});
+  return Object.freeze({advice,text,sha256,strict,...(linked?{linked:true,nativeVerified:false}:{}),eligible:false,deploymentEnabled:false,rollbackVerified:false});
  }catch{return null}
 }

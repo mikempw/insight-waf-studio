@@ -146,6 +146,87 @@ function inspect(mode,base,change,target='',flow){
   });
 }
 const inspectPrefix=(base,change)=>inspect(7,base,change,"17.5.1.6");
+// The audit exercises the same routing as the editor with DOM rendering omitted.
+// A comparison can annotate a refusal, never change the transaction decision.
+export async function reviewComparisons(baseline,proposal,labProfile,tx,evidence,render=(panel,row)=>panel(row)){
+  let diagram=null;
+  const access=proposal.includes('ltm virtual /Common/path91_vip ');
+  const iroute=proposal.includes('ltm virtual /Common/ir91_vip ');
+  const gateway=/ltm virtual \/Common\/(?:gw91|vsix91)_vip /.test(proposal);
+  const dnswaf=proposal.includes('ltm virtual /Common/waf91_vip ')&&proposal.includes('gtm wideip a ');
+  const edge=proposal.includes('ltm virtual /Common/edge91_vip ')||proposal.includes('ltm virtual /Common/orders91_vip ');
+  const admin=edge&&proposal.includes('ltm node /Common/edge91_a ');
+  const fireports=proposal.includes('ltm virtual /Common/ports91_vip ');
+  const methods=proposal.includes('ltm virtual /Common/method91_vip ');
+  const health=proposal.includes('ltm pool /Common/health91_pool ');
+  const sni=proposal.includes('ltm virtual /Common/sni91_vip ')||proposal.includes('ltm virtual /Common/tls91_vip ');
+  const h2=/ltm virtual \/Common\/(?:h2lab|h2r|fplab|fpcontrol|h2mode|h2extra)_vip /.test(proposal);
+  if(access||iroute||gateway||dnswaf||edge||health||sni||h2||fireports||methods||proposal.includes('gtm wideip a /Common/site91.example.invalid ')){
+    try{
+      const ui=access?await import('./rc91-access-builder.mjs'):
+        iroute?await import('./rc91-iroutes-builder.mjs'):
+        gateway?await import('./rc91-gateways-builder.mjs'):
+        dnswaf?await import('./rc91-dnswaf-builder.mjs'):
+        admin?await import('./rc91-availability-builder.mjs'):
+        edge?await import('./rc91-edge-builder.mjs'):
+        fireports?await import('./rc91-fireports-builder.mjs'):
+        methods?await import('./rc91-methods-builder.mjs'):
+        h2?await import('./rc91-h2-builder.mjs'):
+        sni?await import('./rc91-sni-builder.mjs'):
+        health?await import('./rc91-health-builder.mjs'):await import('./rc91-sites-builder.mjs');
+      const [lookup,panel,compare]=access?[ui.accessForInputs,ui.accessReview,ui.accessComparison]:
+        iroute?[ui.irouteForInputs,ui.irouteReview,ui.irouteComparison]:
+        gateway?[ui.gatewayForInputs,ui.gatewayReview,ui.gatewayComparison]:
+        dnswaf?[ui.dnswafForInputs,ui.dnswafReview,ui.dnswafComparison]:
+        admin?[ui.adminForInputs,ui.adminReview,null]:
+        edge?[ui.edgeForInputs,ui.edgeReview,ui.edgeComparison]:
+        fireports?[ui.fireportsForInputs,ui.fireportsReview,null]:
+        methods?[ui.methodsForInputs,ui.methodsReview,null]:
+        h2?[ui.h2ForInputs,ui.h2Review,null]:
+        sni?[ui.sniForInputs,ui.sniReview,null]:
+        health?[ui.healthForInputs,ui.healthReview,ui.healthComparison]:
+        [ui.sitesForInputs,ui.sitesReview,ui.sitesComparison];
+      const row=lookup(baseline,proposal,labProfile);
+      if(row){
+        diagram={panel:render(panel,row),local:!!row.request};
+        if(compare&&(evidence?.match||health&&row.probe&&evidence?.timingWarning)&&
+           evidence.blocked&&!evidence.comparison?.review?.correction){
+          const alternative=await compare(baseline,proposal,labProfile);
+          if(alternative)evidence.serviceAlternative=alternative;
+        }
+      }
+    }catch{/* A missing service diagram cannot change verification. */}
+  }
+  if(evidence?.match&&evidence.comparison?.reason==='RISK_BLOCK'&&evidence.record.native==='ACCEPTED'){
+    const {correctionRisk}=await import('./rc88-accepted-review.mjs');
+    const code=correctionRisk(proposal,labProfile);
+    if(code&&tx.change_report.factors.some(f=>f.code===code&&f.points===80))evidence.trafficCorrection=true;
+  }
+  const capacity=evidence?.match&&evidence.record.native==='ACCEPTED'&&
+    (tx.findings.some(f=>f.code==='POOL_PRIORITY_CAPACITY')||
+     tx.change_report.factors.some(f=>f.code==='NO_BACKEND'||f.code==='POOL_PRIORITY_CAPACITY'));
+  const trafficReview=evidence?.match&&evidence.blocked&&evidence.record.native==='ACCEPTED'&&
+    ['STRICT_REVIEW','RISK_BLOCK'].includes(evidence.comparison?.reason)&&/ltm virtual \/Common\/(h2lab|h2r|h2extra|h2mode|fplab|fpcontrol)_vip /.test(proposal);
+  const retainedPort=evidence?.match&&evidence.blocked&&evidence.record?.exact&&
+    evidence.record.native==='ACCEPTED'&&evidence.comparison?.reason==='RISK_BLOCK'&&
+    tx.change_report.factors.some(f=>f.code==='DNAT_PORT_MISMATCH'&&f.points===80);
+  if(retainedPort||trafficReview||capacity||evidence?.blocked&&(evidence?.timingWarning||
+     evidence?.match&&['MCPD_REJECTED','SYNTAX_REJECTED','INPUT_REJECTED'].includes(evidence.record.native))&&
+     !evidence.comparison?.review?.correction&&!evidence.serviceAlternative){
+    try{
+      const {serviceComparison,familyComparisons,comparisonGuidance,capacityComparison,transportReviewComparison,dnatComparison}=await import('./rc91-service-comparison.mjs');
+      const alternative=await (retainedPort?dnatComparison:trafficReview?transportReviewComparison:capacity?capacityComparison:serviceComparison)(baseline,proposal,labProfile);
+      if(alternative)evidence.serviceAlternative=alternative;
+      else if(evidence.match&&evidence.comparison.reason==='RECORDED_REJECTION'){
+        const choices=await familyComparisons(baseline,proposal,labProfile);
+        if(choices.length===2)evidence.familyAlternatives=choices;
+        else evidence.comparisonGuidance=await comparisonGuidance(baseline,proposal,labProfile);
+      }
+    }catch{/* A missing comparison cannot change the original decision. */}
+  }
+  return diagram;
+}
+
 export function verification({$,work,api,secured,host,download}){
   const dialog=$('verifyDialog'),commands=$('vBatch');
   let staged=null,planView=false,labProfile=null,exportInputs=null,editSession=null;
@@ -787,6 +868,7 @@ export function verification({$,work,api,secured,host,download}){
         item(review.title,review.action);
         if(review.correction)showAlternative(review.correction);
       }
+      if(r.recordedMerge.comparisonGuidance)item('No validated replacement',r.recordedMerge.comparisonGuidance);
       if(r.recordedMerge.familyAlternatives){
         item('Two lab examples match this draft','Decide whether the client TLS profile belongs in the change. Each proposal below was accepted by both lab VEs for configuration validation only. Your draft stays blocked.');
         for(const alternative of r.recordedMerge.familyAlternatives){
@@ -797,7 +879,7 @@ export function verification({$,work,api,secured,host,download}){
       }
       if(r.recordedMerge.serviceAlternative){
         const alternative=r.recordedMerge.serviceAlternative;
-        item(alternative.family&&alternative.kind==='example'?'Different configuration example':
+        item(alternative.linked?'Separate lab comparison':alternative.family&&alternative.kind==='example'?'Different configuration example':
           alternative.family&&alternative.kind==='remove'?'Remove the extra declaration':
           alternative.logout?'Logout group comparison':alternative.clientSsl?'Client SSL inheritance comparison':
           alternative.trafficReview?'Traffic comparison':r.recordedMerge.timingWarning?'Monitor timing comparison':
@@ -939,79 +1021,7 @@ export function verification({$,work,api,secured,host,download}){
         if(labProfile){
           const {recordedMerge}=await import('./merge-generator.mjs');
           evidence=await recordedMerge(baseline,proposal,labProfile,'17.5.1.6',tx);
-          const access=proposal.includes('ltm virtual /Common/path91_vip ');
-          const iroute=proposal.includes('ltm virtual /Common/ir91_vip ');
-          const gateway=/ltm virtual \/Common\/(?:gw91|vsix91)_vip /.test(proposal);
-          const dnswaf=proposal.includes('ltm virtual /Common/waf91_vip ')&&proposal.includes('gtm wideip a ');
-          const edge=proposal.includes('ltm virtual /Common/edge91_vip ')||proposal.includes('ltm virtual /Common/orders91_vip ');
-          const admin=edge&&proposal.includes('ltm node /Common/edge91_a ');
-          const fireports=proposal.includes('ltm virtual /Common/ports91_vip ');
-          const methods=proposal.includes('ltm virtual /Common/method91_vip ');
-          const health=proposal.includes('ltm pool /Common/health91_pool ');
-          const sni=proposal.includes('ltm virtual /Common/sni91_vip ')||proposal.includes('ltm virtual /Common/tls91_vip ');
-          const h2=/ltm virtual \/Common\/(?:h2lab|h2r|fplab|fpcontrol|h2mode|h2extra)_vip /.test(proposal);
-          if(access||iroute||gateway||dnswaf||edge||health||sni||h2||fireports||methods||proposal.includes('gtm wideip a /Common/site91.example.invalid ')){
-            try{
-              const ui=access?await import('./rc91-access-builder.mjs'):
-                iroute?await import('./rc91-iroutes-builder.mjs'):
-                gateway?await import('./rc91-gateways-builder.mjs'):
-                dnswaf?await import('./rc91-dnswaf-builder.mjs'):
-                admin?await import('./rc91-availability-builder.mjs'):
-                edge?await import('./rc91-edge-builder.mjs'):
-                fireports?await import('./rc91-fireports-builder.mjs'):
-                methods?await import('./rc91-methods-builder.mjs'):
-                h2?await import('./rc91-h2-builder.mjs'):
-                sni?await import('./rc91-sni-builder.mjs'):
-                health?await import('./rc91-health-builder.mjs'):await import('./rc91-sites-builder.mjs');
-              const [lookup,panel,compare]=access?[ui.accessForInputs,ui.accessReview,ui.accessComparison]:
-                iroute?[ui.irouteForInputs,ui.irouteReview,ui.irouteComparison]:
-                gateway?[ui.gatewayForInputs,ui.gatewayReview,ui.gatewayComparison]:
-                dnswaf?[ui.dnswafForInputs,ui.dnswafReview,ui.dnswafComparison]:
-                admin?[ui.adminForInputs,ui.adminReview,null]:
-                edge?[ui.edgeForInputs,ui.edgeReview,ui.edgeComparison]:
-                fireports?[ui.fireportsForInputs,ui.fireportsReview,null]:
-                methods?[ui.methodsForInputs,ui.methodsReview,null]:
-                h2?[ui.h2ForInputs,ui.h2Review,null]:
-                sni?[ui.sniForInputs,ui.sniReview,null]:
-                health?[ui.healthForInputs,ui.healthReview,ui.healthComparison]:
-                [ui.sitesForInputs,ui.sitesReview,ui.sitesComparison];
-              const row=lookup(baseline,proposal,labProfile);
-              if(row){
-                diagram={panel:panel(row),local:!!row.request};
-                if(compare&&(evidence?.match||health&&row.probe&&evidence?.timingWarning)&&
-                   evidence.blocked&&!evidence.comparison?.review?.correction){
-                  const alternative=await compare(baseline,proposal,labProfile);
-                  if(alternative)evidence.serviceAlternative=alternative;
-                }
-              }
-            }catch{/* A missing service diagram cannot change verification. */}
-          }
-          if(evidence?.match&&evidence.comparison?.reason==='RISK_BLOCK'&&evidence.record.native==='ACCEPTED'){
-            const {correctionRisk}=await import('./rc88-accepted-review.mjs');
-            const code=correctionRisk(proposal,labProfile);
-            if(code&&tx.change_report.factors.some(f=>f.code===code&&f.points===80))evidence.trafficCorrection=true;
-          }
-          const capacity=evidence?.match&&evidence.record.native==='ACCEPTED'&&
-            (tx.findings.some(f=>f.code==='POOL_PRIORITY_CAPACITY')||
-             tx.change_report.factors.some(f=>f.code==='NO_BACKEND'||f.code==='POOL_PRIORITY_CAPACITY'));
-          const trafficReview=evidence?.match&&evidence.blocked&&evidence.record.native==='ACCEPTED'&&
-            ['STRICT_REVIEW','RISK_BLOCK'].includes(evidence.comparison?.reason)&&/ltm virtual \/Common\/(h2lab|h2r|h2extra|h2mode|fplab|fpcontrol)_vip /.test(proposal);
-          const retainedPort=evidence?.match&&evidence.blocked&&evidence.record?.exact&&
-            evidence.record.native==='ACCEPTED'&&evidence.comparison?.reason==='RISK_BLOCK'&&
-            tx.change_report.factors.some(f=>f.code==='DNAT_PORT_MISMATCH'&&f.points===80);
-          if(retainedPort||trafficReview||capacity||evidence?.blocked&&(evidence?.timingWarning||
-             evidence?.match&&['MCPD_REJECTED','SYNTAX_REJECTED','INPUT_REJECTED'].includes(evidence.record.native))&&
-             !evidence.comparison?.review?.correction&&!evidence.serviceAlternative){
-            try{
-              const {serviceComparison,familyComparisons,capacityComparison,transportReviewComparison,dnatComparison}=await import('./rc91-service-comparison.mjs');
-              const alternative=await (retainedPort?dnatComparison:trafficReview?transportReviewComparison:capacity?capacityComparison:serviceComparison)(baseline,proposal,labProfile);
-              if(alternative)evidence.serviceAlternative=alternative;
-              else if(evidence.match&&evidence.comparison.reason==='RECORDED_REJECTION'){
-                const choices=await familyComparisons(baseline,proposal,labProfile);
-                if(choices.length===2)evidence.familyAlternatives=choices;
-              }
-            }catch{/* A missing comparison cannot change the original decision. */}
-          }
+          diagram=await reviewComparisons(baseline,proposal,labProfile,tx,evidence);
           if(evidence?.match&&evidence.blocked&&evidence.comparison.reason==='STRICT_REVIEW'&&
              tx.findings.some(f=>f.code==='SSL_PAIR')&&tx.findings.some(f=>f.code==='UNRESOLVED')){
             try{
