@@ -1,5 +1,7 @@
-// Compare literal listeners only. Different source prefix lengths can be valid
-// precedence rules. Keep those advisory even when the networks intersect.
+// Compare literal listeners only. A source prefix can nest inside another
+// without conflicting. Only the bounded two-listener merge has modeled undo.
+mod paired;
+pub(crate) use paired::reversible_pair;
 use crate::{
     checks::{absolute, endpoint, Results},
     parser::*,
@@ -84,12 +86,13 @@ impl Binding<'_> {
         }
     }
 }
-pub fn check(r: &mut Results, state: &Db, changed: &Set<String>, all: bool, release: Option<[u32; 4]>) {
+pub fn check(r: &mut Results, state: &Db, changed: &Set<String>, all: bool, release: Option<[u32; 4]>, merge: bool) {
     if !all && !changed.iter().any(|k| k.starts_with("ltm virtual ")) {
         return;
     }
     let mut index: Map<(IpAddr, u16, u16), Vec<Binding>> = Map::new();
     let measured = release == Some([17, 5, 1, 6]);
+    let nested_pair = measured && merge && reversible_pair(state);
     let mut budget = 250_000usize;
     for (key, o) in state {
         if o.kind != "ltm virtual" || o.fields.contains_key("internal") {
@@ -287,7 +290,7 @@ pub fn check(r: &mut Results, state: &Db, changed: &Set<String>, all: bool, rele
             .unwrap_or(&owner.o.fields["destination"]);
             if definite {
                 r.issue(owner.key,f.source,f.line,"LISTENER_CONFLICT",&format!("Listener conflicts with {}. Destination, route domain, service, protocol and source match on a shared VLAN scope.",other.key),true);
-            } else {
+            } else if !nested_pair {
                 r.issue(owner.key,f.source,f.line,"LISTENER_OVERLAP",&format!("Listener may overlap {}. Check source precedence, partition defaults and VLAN scope.",other.key),false);
             }
         }

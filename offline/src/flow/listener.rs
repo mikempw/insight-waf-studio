@@ -153,6 +153,12 @@ pub(super) fn select<'d, 's: 'd>(
     }
     let (d, s, p) = best?;
     let selected = hits[0];
+    if count > 1 && crate::listeners::reversible_pair(db) {
+        warn(
+            r,
+            "Two listeners match. The model prefers the narrower source prefix. Verify TMM selection with traffic on the intended ingress VLAN.",
+        );
+    }
     // Only matched candidates at the winning destination prefix compete.
     // Keep the modeled path while flagging a source-versus-port tie-break.
     if !p && best_exact_port.is_some_and(|(dest, src, _)| dest == d && src < s) {

@@ -14,6 +14,7 @@ pub mod checkpoint;
 mod bindings;
 mod dns;
 mod coverage;
+mod cadence;
 mod extended;
 mod firewall;
 mod flow;
@@ -445,7 +446,11 @@ fn evaluate(
             }
         }
     }
-    let mut result = checks::check(&state, &changed, &removed, mode == "audit", release);
+    let mut result = if mode == "merge" {
+        checks::check_merge(&db, &state, &changed, &removed, false, release)
+    } else {
+        checks::check(&state, &changed, &removed, mode == "audit", release)
+    };
     extended::check(
         &mut result,
         &db,

@@ -334,3 +334,36 @@ fn remove_listener_then_rule_then_pool_even_when_predicate_misses() {
         }
     }
 }
+
+#[test]
+fn static_removal_does_not_clear_detachment_transport_or_missing_default() {
+    let base = format!("sys global-settings {{ hostname lab.example.invalid }}\nsys provision asm {{ level nominal }}\n{BASE}");
+    let plain = text("HTTP_REQUEST", PATH).replace(" /Common/clientssl { context clientside }", "");
+    let tcp = text("CLIENT_ACCEPTED", ALWAYS)
+        .replace(" /Common/http { } /Common/clientssl { context clientside }", "");
+    for (change, risk) in [
+        (plain.replace(" rules { /Common/pick }", ""), "IRULE_DETACHED"),
+        (plain.replace(" pool /Common/standard profiles", " profiles"), "IRULE_FALLBACK"),
+        (tcp.replace("ip-protocol tcp", "ip-protocol udp").replace("/Common/tcp", "/Common/udp"), "IRULE_TRANSPORT"),
+        (tcp.replace("/Common/tcp", "/Common/fastL4"), "IRULE_TRANSPORT"),
+    ] {
+        for script in [None, Some(UNDO)] {
+            let tx = verify_config("merge", &base, &change, "", "17.5.1.6", 0, script, true);
+            assert_eq!(tx["status"], "PASS", "{}", tx["findings"]);
+            assert_eq!(tx["rollback_gate"]["verified"], true);
+            assert_eq!(tx["change_report"]["decision"], "BLOCK");
+            assert_eq!(tx["change_report"]["factors"][0]["code"], risk);
+            assert_eq!(tx["native_verified"], false);
+        }
+        for unsafe_change in [
+            change.replace("pool /Common/special }", "pool /Common/absent }"),
+            change.replace("pool /Common/special }", "pool $chosen }"),
+            change.replace("pool /Common/special }", "pool /Common/special ; return }"),
+        ] {
+            assert_ne!(change,unsafe_change);
+            let tx = verify_config("merge",&base,&unsafe_change,"","17.5.1.6",0,None,true);
+            assert_ne!(tx["status"],"PASS");
+            assert_ne!(tx["rollback_gate"]["verified"],true);
+        }
+    }
+}

@@ -5,7 +5,6 @@ import {editInspector} from './rc91-edit-replay.mjs';
 import {comparePart,readObservation,predict,profiles} from './rc91-matrix.mjs';
 import {selectCases} from '../test/ve-corpus.mjs';
 import {modeledBaseline,recordedMerge} from '../public/merge-generator.mjs';
-import {structuralCandidate} from '../public/rc91-structural-inverse.mjs';
 import {availabilityEdit} from '../public/rc91-availability-vectors.mjs';
 const pins={
  adminflags:'6f8839a20bc288c032089dff5bde263417f67af23b3e8f37ca5302f106939c43',
@@ -25,7 +24,7 @@ export async function auditFlags(native=false){
   assert.deepEqual(record.reports[0],record.reports[1]);
   assert.deepEqual([score.unknown,score.disagreements,score.strictConflicts],[[],[],[]]);
   const result=results[part]={counts:score.counts,priorDisagreements:original.disagreements.length,
-   priorUnknown:original.unknown.length,restored:0,structural:0,omissions:0,noCandidates:0};
+   priorUnknown:original.unknown.length,restored:0,runtimeBlocks:0,omissions:0,noCandidates:0};
   for(const [p,modules] of profiles.entries()){
    const base=modeledBaseline(modules);
    for(const {index,module,text} of selectCases('rc88-full-asm-'+part)){
@@ -38,16 +37,26 @@ export async function auditFlags(native=false){
      assert.ok(ref.blocked&&tx.status!=='PASS'&&!tx.rollback_gate.verified,module);
      continue;
     }
-    const strict=tx.status==='PASS';
-    assert.equal(tx.rollback_gate.verified,strict,module);
-    const undo=strict?tx.generated_rollback.script.trimEnd():await structuralCandidate({base,change:text,modules,tx});
+    assert.equal(tx.status,'PASS',module);
+    assert.equal(tx.rollback_gate.verified,true,module);
+    assert.equal(tx.native_verified,false,module);
+    // Only the file and its creation-only inverse are known. Health and
+    // session state need separate confirmation even after exact rollback.
+    const runtime=/ (?:session monitor-(?:enabled|disabled)|state (?:disabled|checking|unchecked|up|down)) /.test(text);
+    assert.equal(tx.change_report.factors.some(f=>f.code==='RUNTIME_STATUS'),runtime,module);
+    if(runtime){
+     assert.equal(tx.change_report.decision,'BLOCK',module);
+     result.runtimeBlocks++;
+    }
+    const undo=tx.generated_rollback.script.trimEnd();
     assert.ok(undo,module);
     const lines=undo.split('\n');
     assert.deepEqual(lines.toSorted(),text.trimEnd().split('\n').map(line=>'delete '+line.split(' {')[0]).sort());
     const restored=await inspect(base,text,undo);
     assert.equal(restored.manual_rollback.matches_baseline,true,module);
-    assert.equal(restored.rollback_gate.verified,strict,module);
-    if(strict)result.restored++;else result.structural++;
+    assert.equal(restored.rollback_gate.verified,true,module);
+    if(runtime)assert.equal(restored.change_report.decision,'BLOCK',module);
+    result.restored++;
     for(const [i] of lines.entries()){
      const partial=await inspect(base,text,lines.filter((_,j)=>i!==j).join('\n'));
      assert.equal(partial.rollback_gate.verified,false,module);
@@ -69,7 +78,11 @@ export async function auditFlags(native=false){
     }
     if(id.endsWith('-invalid-state')){
      assert.equal(traced.flow.after.availability.status,'UNRESOLVED',id);
-     assert.equal(strict,false,id);
+     assert.equal(traced.forward_status,'PASS',id);
+     assert.equal(traced.status,'REVIEW',id);
+     assert.equal(traced.rollback_gate.verified,false,id);
+     assert.equal(traced.change_report.decision,'BLOCK',id);
+     assert.equal(traced.flow.after.availability.health_verified,false,id);
     }
    }
   }

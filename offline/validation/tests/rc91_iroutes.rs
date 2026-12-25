@@ -75,10 +75,7 @@ fn renamed_rules_remain_static_and_lab_bound() {
                 http.replace(RULES, ""),
                 http.replace(RULES, "").replace(HTTP, ""),
             ] {
-                let held = supported.contains('\r')
-                    || !supported.contains(RULES)
-                    || (supported.contains(" if { ")
-                        && !supported.contains(" pool /Common/base_members profiles"));
+                let held = supported.contains('\r');
                 check(
                     &base,
                     &supported,
@@ -183,11 +180,7 @@ fn accepted_risky_forms_keep_their_review_and_detached_targets_still_matter() {
         check(
             BASE,
             &proposal.replace("pool /Common/absent }", "pool /Common/route_members }"),
-            if proposal.contains(RULES) {
-                "MODELED_PASS"
-            } else {
-                "ACCEPTANCE_POSSIBLE"
-            },
+            "MODELED_PASS",
         );
     }
 }
@@ -207,11 +200,7 @@ fn client_event_and_http_event_have_different_profile_dependencies() {
         check(
             BASE,
             &proposal.replace("HTTP_REQUEST", "CLIENT_ACCEPTED"),
-            if proposal.contains("/Common/tcp { }") {
-                "MODELED_PASS"
-            } else {
-                "ACCEPTANCE_POSSIBLE"
-            },
+            "MODELED_PASS",
         );
     }
 }

@@ -37,9 +37,13 @@ fn related(graph: &Graph, roots: &Set<String>) -> Set<String> {
     }
     closure(&deps, &users)
 }
-fn inspect(state: &Db, release: Option<[u32; 4]>, now: u64) -> Results {
+fn inspect(state: &Db, release: Option<[u32; 4]>, now: u64, merge_base: Option<&Db>) -> Results {
     let empty = Set::new();
-    let mut result = checks::check(state, &empty, &empty, true, release);
+    let mut result = if let Some(base) = merge_base {
+        checks::check_merge(base, state, &empty, &empty, true, release)
+    } else {
+        checks::check(state, &empty, &empty, true, release)
+    };
     extended::check(
         &mut result,
         state,
@@ -67,7 +71,14 @@ pub fn attach(
     let public = report["mode"].is_string();
     let mut original = None;
     if !all && !roots.is_empty() {
-        let before = inspect(base, release, now);
+        // During inverse replay the starting snapshot is the newly created
+        // graph. Recheck that graph in its original merge scope only when the
+        // rollback returned to the complete three-object modeled baseline.
+        let restored = (!public
+            && state.len() == 3
+            && (checks::modeled_admin_flag(base) || listeners::reversible_pair(base)))
+            .then_some(state);
+        let before = inspect(base, release, now, restored);
         scope = related(&before.edges, roots);
         if public {
             original = Some(before.edges);
@@ -79,7 +90,8 @@ pub fn attach(
         }
     }
     if all || !roots.is_empty() || public {
-        let after = inspect(state, release, now);
+        let merge_base = (report["mode"] == "merge").then_some(base);
+        let after = inspect(state, release, now, merge_base);
         if public {
             if all {
                 topology::attach(report, state, &after.edges, None)

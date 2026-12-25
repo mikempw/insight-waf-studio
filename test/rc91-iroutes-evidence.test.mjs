@@ -36,12 +36,12 @@ for(const [part,cases,pin,accepted] of parts){
   });
   assert.equal(receipt.inputs,hash(JSON.stringify(cases.map(r=>hash(r.text)))));
   for(const [p] of profiles.entries()){
-   assert.equal([...current.rows[p].strict].filter(c=>c==='P').length,primary?20:11);
+   assert.equal([...current.rows[p].strict].filter(c=>c==='P').length,primary?32:13);
    for(const {index,text} of cases){
     const [,result,...codes]=receipt.reports[p][index];
     const ok=result==='ACCEPTED';
     assert.equal(current.rows[p].forecast[index],ok?'A':'R');
-    const modeled=/-(standard|https|explicit-http|same-pool|client-(tls-)?no-http|(request|client)-no-default)$/.test('-'+cases[index].module.split('/')[1]);
+    const modeled=/-(standard|https|explicit-http|same-pool|client-(tls-)?no-http|no-default|detached(-tcp)?|client-(udp|fast))$/.test('-'+cases[index].module.split('/')[1]);
     assert.equal(current.rows[p].strict[index],modeled?'P':ok?'R':'F',cases[index].module);
     assert.equal(codes.length===0,ok);
     const pair=iroutesPair(text);

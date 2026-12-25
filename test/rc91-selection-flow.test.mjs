@@ -289,3 +289,37 @@ test('a supplied rollback must restore the full baseline even when the chosen pa
  assert.equal(bad.rollback_gate.verified,false);
  assert.deepEqual(bad.manual_rollback.residual_objects,['ltm node '+prefix+'b']);
 });
+
+test('paired nested-source merges preserve an impact review and never establish TMM precedence',async()=>{
+ const receipt=JSON.parse(readFileSync(new URL('./rc91-ve-matrix-selection.json',import.meta.url)));
+ const modeled=[6,7,8,37,45,49,57,61,65,69,81,85];
+ const held=[24,25,64,93,97];
+ for(const [n,{modules}] of receipt.profiles.entries()){
+  const base=modeledBaseline(modules);
+  for(const i of [...modeled,...held]){
+   const id=[...examples.keys()][i];
+   assert.deepEqual(receipt.reports[n][i],[0,'ACCEPTED'],id);
+   const r=await trace(id,null,{base});
+   if(held.includes(i)){
+    assert.equal(r.status,'REVIEW',id);
+    assert.equal(r.rollback_gate.verified,false,id);
+    assert.ok(r.findings.some(f=>f.code==='LISTENER_OVERLAP'),id);
+    continue;
+   }
+   assert.equal(r.status,'PASS',id);
+   assert.equal(r.rollback_gate.verified,true,id);
+   assert.equal(r.generated_rollback.matches_baseline,true,id);
+   assert.equal(r.change_report.decision,'REVIEW',id);
+   assert.ok(r.change_report.factors.some(f=>f.code==='LISTENER_OVERLAP'&&f.points===30),id);
+   const noIngress=await trace(id,{},{base});
+   if(id.startsWith('vlan-'))ambiguous(noIngress,id);
+   else{
+    assert.equal(noIngress.flow.after.match.source_prefix,25,id);
+    assert.equal(noIngress.flow.after.matching_listeners,2,id);
+    assert.ok(noIngress.flow.after.warnings.some(w=>w.includes('Verify TMM selection')),id);
+    assert.equal(noIngress.status,'REVIEW',id);
+    assert.equal(noIngress.rollback_gate.verified,false,id);
+   }
+  }
+ }
+});

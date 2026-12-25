@@ -257,6 +257,14 @@ def exercise(browser, origin, width):
         before=verdict()
         if obs[1]=='ACCEPTED':
             accepted+=1
+            if name.startswith('waf-'):
+                if modules == 'asm,ltm':
+                    expect(at('#vReverse')).to_contain_text('restored the modeled configuration')
+                    expect(at('#vScript')).to_contain_text('delete asm policy /Common/tls91_guard')
+                    expect(at('#vRisk')).to_have_text('REVIEW')
+                else:
+                    expect(at('#vReverse')).to_contain_text('No verified reverse batch')
+                    expect(at('#vSaveUndo')).to_be_disabled()
             trace(name)
             expect(card).to_contain_text('TLS profile names (SNI)')
             expect(card).to_contain_text('No handshake was performed.')

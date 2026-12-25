@@ -11,7 +11,22 @@ ltm virtual /Common/lab_region { destination /Common/198.51.100.91:443 source 19
 #[test]
 fn listener_advisory_does_not_authorize_recovery_or_deployment() {
     for provision in ["asm", "apm"] {
-        let result = predict(&BASE.replace("asm", provision), CHANGE).unwrap();
+        let base = BASE.replace("asm", provision);
+        for service in [
+            CHANGE.to_owned(),
+            CHANGE.replace("192.0.2.81", "192.0.2.84"),
+        ] {
+            let model = predict(&base, &service).unwrap();
+            assert_eq!(model["strict"], "PASS");
+            assert_eq!(model["result"]["prediction"], "MODELED_PASS");
+            for key in ["nativeVerified", "deploymentEnabled", "eligible"] {
+                assert_eq!(model[key], false);
+            }
+        }
+        // Same source and port with overlapping protocols cannot establish an
+        // unambiguous listener, even though the declaration was accepted.
+        let overlap=CHANGE.replace("source 192.0.2.0/25 ip-protocol tcp pool /Common/lab_pool2 profiles { /Common/tcp { } }","ip-protocol any pool /Common/lab_pool2");
+        let result = predict(&base, &overlap).unwrap();
         assert_eq!(result["strict"], "REVIEW");
         assert_eq!(result["result"]["code"], "LISTENER_SELECTION");
         assert_eq!(result["result"]["prediction"], "ACCEPTANCE_POSSIBLE");
@@ -26,7 +41,6 @@ fn outside_the_tested_service_shape_the_advisory_does_not_apply() {
     for change in [
         CHANGE.replace("192.0.2.0/25", "192.0.2.0/26"),
         CHANGE.replace("192.0.2.0/25", "192.0.2.3%0/24"),
-        CHANGE.replace("192.0.2.81", "192.0.2.84"),
         CHANGE.replace(
             "pool /Common/lab_pool2 profiles",
             "pool /Common/lab_pool1 profiles",
@@ -37,6 +51,7 @@ fn outside_the_tested_service_shape_the_advisory_does_not_apply() {
     ] {
         let result = predict(BASE, &change).unwrap();
         assert_ne!(result["result"]["code"], "LISTENER_SELECTION");
+        assert_ne!(result["strict"], "PASS", "{change}");
     }
     let base = format!("{BASE}ltm pool /Common/unrelated {{ }}\n");
     let result = predict(&base, CHANGE).unwrap();

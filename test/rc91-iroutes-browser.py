@@ -114,12 +114,22 @@ def exercise(browser, origin, width):
                 family=='client' and key in ('no-http','tls-no-http') or
                 family in ('client','request') and key=='no-default')
 
+    def risk_held(name):
+        return (name.endswith(('-detached', '-detached-tcp')) or
+                name in ('client-udp','client-fast','path-no-default','host-no-default'))
+
     def shown(name):
         expect(at('#vReview')).to_be_visible()
         expect(review).to_be_visible()
         expect(editor).to_have_value(texts[name])
         modeled = modeled_inverse(name)
-        expect(at('#vBack')).to_have_text('Verified' if modeled else 'Blocked')
+        held = risk_held(name)
+        expect(at('#vBack')).to_have_text('Verified' if modeled or held else 'Blocked')
+        if held:
+            expect(at('#vTx')).to_have_text('PASS')
+            expect(at('#vState')).to_have_text('Change blocked')
+            expect(at('#vRisk')).to_have_text('BLOCK')
+            expect(items).to_contain_text('IRULE_')
         expect(at('#vSend')).to_be_disabled()
         if modeled:
             expect(at('#vSaveUndo')).to_be_enabled()
@@ -175,7 +185,7 @@ def exercise(browser, origin, width):
             expect(rule).to_contain_text('Candidate pool · /Common/ir91_'+pool)
             expect(rule).to_contain_text('Studio did not compile or execute Tcl')
             expect(after).to_contain_text('ir91_'+pool+'_node:8080')
-        expect(at('#vBack')).to_have_text('Verified' if modeled_inverse(choice.input_value()) else 'Blocked')
+        expect(at('#vBack')).to_have_text('Verified' if modeled_inverse(choice.input_value()) or risk_held(choice.input_value()) else 'Blocked')
         expect(at('#vSend')).to_be_disabled()
         assert at('#vFlow').evaluate('el=>el.scrollWidth<=el.clientWidth+1'),width
 

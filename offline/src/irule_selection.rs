@@ -44,24 +44,66 @@ fn backend<'a>(pool: &Obj<'a>, state: &Db) -> Option<&'a str> {
         .then_some(ip.word)
 }
 
-fn listener(o: &Obj, state: &Db, rule: &Obj) -> Option<()> {
+// Only plain listeners with two monitored pools can use the additional
+// inverse forms. Their service risks survive a clean declaration replay.
+pub(crate) enum Route {
+    Attached,
+    Detached,
+    MissingDefault,
+    Transport,
+}
+
+fn listener(o: &Obj, state: &Db, rule: &Obj) -> Option<Route> {
     let vip = endpoint(o.fields.get("destination")?.val()?)?.strip_prefix("/Common/")?;
-    if o.fields.get("ip-protocol")?.val()? != "tcp"
-        || !ipv4(vip)
+    let transport = o.fields.get("ip-protocol")?.val()?;
+    if !ipv4(vip)
         || state.values().any(|obj| {
             obj.kind == "ltm node" && obj.fields.get("address").and_then(Field::val) == Some(vip)
         })
     {
         return None;
     }
-    let [attachment] = o.fields.get("rules")?.list()? else {
-        return None;
+    let attached = if let Some(rules) = o.fields.get("rules") {
+        let [attachment] = rules.list()? else {
+            return None;
+        };
+        if attachment.word != rule.name {
+            return None;
+        }
+        true
+    } else {
+        false
     };
-    if attachment.word != rule.name {
+    let selected = flow::literal_irule_pool(rule)?;
+    if !state.contains_key(&format!("ltm pool {selected}")) {
         return None;
     }
+    let fallback = o.fields.get("pool").and_then(Field::val);
+    if let Some(pool) = fallback {
+        let first = state.get(&format!("ltm pool {pool}"))?;
+        if state
+            .values()
+            .any(|p| p.kind == "ltm pool" && p.line < first.line)
+        {
+            return None;
+        }
+    }
+    if o.fields.len() != 3 + usize::from(attached) + usize::from(fallback.is_some()) {
+        return None;
+    }
+    let stanza = rule.rule_stanza?;
     let profiles = o.fields.get("profiles")?.list()?;
-    if !matches!(profiles.len(), 2 | 4 | 6) {
+    let bare = |name| matches!(profiles, [p, body] if p.word == name && body.group.as_deref() == Some(&[]));
+    // CLIENT_ACCEPTED only. Neither this nor the inverse models UDP flows
+    // or FastL4 event execution.
+    if (transport == "udp" && bare("/Common/udp")) || (transport == "tcp" && bare("/Common/fastL4"))
+    {
+        return (attached
+            && stanza.contains("when CLIENT_ACCEPTED ")
+            && fallback.is_some_and(|pool| pool != selected))
+            .then_some(Route::Transport);
+    }
+    if transport != "tcp" || !matches!(profiles.len(), 2 | 4 | 6) {
         return None;
     }
     let mut seen = Set::new();
@@ -77,38 +119,32 @@ fn listener(o: &Obj, state: &Db, rule: &Obj) -> Option<()> {
             _ => return None,
         }
     }
-    // Reuse the whole-stanza parser used for the flow diagnostic. Additional
-    // commands, substitutions, unsupported expressions or events stay held.
-    let selected = flow::literal_irule_pool(rule)?;
-    if !seen.contains("/Common/tcp") || !state.contains_key(&format!("ltm pool {selected}")) {
+    if !seen.contains("/Common/tcp") {
         return None;
     }
-    let stanza = rule.rule_stanza?;
+    let plain_http = matches!(profiles,[tcp,t,http,h] if tcp.word == "/Common/tcp"
+        && http.word == "/Common/http" && t.group.as_deref() == Some(&[]) && h.group.as_deref() == Some(&[]));
+    if !attached {
+        return ((bare("/Common/tcp") || plain_http)
+            && fallback.is_some_and(|pool| pool != selected))
+            .then_some(Route::Detached);
+    }
     if stanza.contains("when HTTP_REQUEST ") && !seen.contains("/Common/http") {
         return None;
     }
-    match o.fields.get("pool").and_then(Field::val) {
-        Some(pool) if o.fields.len() == 5 => {
-            // The qualified template declares its default pool first.
-            let fallback = state.get(&format!("ltm pool {pool}"))?;
-            state
-                .values()
-                .filter(|p| p.kind == "ltm pool" && p.name != pool)
-                .all(|p| p.line > fallback.line)
-                .then_some(())
-        }
-        None if o.fields.len() == 4 && !stanza.contains(" if { ") => Some(()),
-        _ => None,
+    if fallback.is_none() && stanza.contains(" if { ") {
+        return plain_http.then_some(Route::MissingDefault);
     }
+    Some(Route::Attached)
 }
 
-fn service(rule: &Obj, state: &Db, release: Release) -> Option<()> {
+pub(crate) fn service(rule: &Obj, state: &Db, release: Release) -> Option<Route> {
     if release != Some([17, 5, 1, 6]) || rule.kind != "ltm rule" || !lab(state) {
         return None;
     }
     let mut nodes = 0;
     let mut pools = Set::new();
-    let mut attached = false;
+    let mut route = None;
     let mut names = Set::new();
     for o in state.values().filter(|o| o.source != "baseline") {
         if !asm_recovery::declaration(o, release)
@@ -123,14 +159,13 @@ fn service(rule: &Obj, state: &Db, release: Release) -> Option<()> {
                 pools.insert(backend(o, state)?);
             }
             "ltm rule" if o.name == rule.name => (),
-            "ltm virtual" if !attached => {
-                listener(o, state, rule)?;
-                attached = true;
+            "ltm virtual" if route.is_none() => {
+                route = Some(listener(o, state, rule)?);
             }
             _ => return None,
         }
     }
-    (nodes == 2 && pools.len() == 2 && attached && names.len() == 6).then_some(())
+    (nodes == 2 && pools.len() == 2 && names.len() == 6).then_some(route?)
 }
 
 pub(crate) fn supported(rule: &Obj, state: &Db, release: Release) -> bool {

@@ -187,6 +187,14 @@ def exercise(browser, origin, width):
     load('http-response-chunking-unchunk')
     trace('Response chunking · unchunk')
     load('waf-plain-configured')
+    if width == 1280:
+        expect(at('#vReverse')).to_contain_text('restored the modeled configuration')
+        expect(at('#vScript')).to_contain_text('delete ltm profile http /Common/stick91_front')
+        expect(at('#vScript')).to_contain_text('delete asm policy /Common/stick91_guard')
+        expect(at('#vRisk')).to_have_text('REVIEW')
+    else:
+        expect(at('#vReverse')).to_contain_text('No verified reverse batch')
+        expect(at('#vSaveUndo')).to_be_disabled()
     trace('Proxy type · reverse')
     load('access-cookie-forward')
     trace('Accept X-Forwarded-For · enabled')

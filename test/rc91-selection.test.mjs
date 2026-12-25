@@ -33,10 +33,10 @@ test('listener forecast replay preserves original errors, strict rollback holds 
  const r=await serviceAudit(false,['selection']);
  assert.deepEqual(r.comparisons.selection,{counts:{MCPD_REJECTED:52,SYNTAX_REJECTED:2,ACCEPTED:146},
   priorFalsePass:2,priorDisagreements:2,priorUnknown:54});
- assert.deepEqual([r.accepted,r.rejected,r.verified,r.negativeControls],[146,54,104,800]);
+ assert.deepEqual([r.accepted,r.rejected,r.verified,r.negativeControls],[146,54,128,980]);
  assert.equal(Object.keys(r.corrections).length,27);
  assert.ok(Object.values(r.corrections).every(n=>n===2));
- assert.deepEqual(r.rehearsals.counts,{STRUCTURAL_ONLY:42});
- assert.equal(r.rehearsals.structural,42);
+ assert.deepEqual(r.rehearsals.counts,{STRUCTURAL_ONLY:18});
+ assert.equal(r.rehearsals.structural,18);
  for(const flag of ['freshDeviceCheck','committedRecovery','trafficVerified','deploymentEnabled'])assert.equal(r[flag],false);
 });
