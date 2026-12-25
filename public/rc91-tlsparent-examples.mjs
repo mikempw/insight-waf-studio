@@ -27,3 +27,15 @@ export function tlsparentExamples(){
  }
  return Object.freeze(rows);
 }
+
+export function tlsparentPair(text){
+ const rows=tlsparentExamples(),row=rows.find(r=>r.text===text);
+ if(!row)return null;
+ const disabled=row.id.endsWith('-parent-disabled');
+ if(!disabled&&!row.id.startsWith('client-parent'))return null;
+ if(row.group==='server')return ['Make the parent a default when it requires SNI.',
+  rows.find(r=>r.id==='server-parent-named').text];
+ return [(disabled?'Make a profile requiring SNI the default. ':'Declare the parent before its children. ')+
+  'This comparison simplifies the example to one named default without the custom parent.',
+  rows.find(r=>r.id==='client-standard').text];
+}

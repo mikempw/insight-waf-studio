@@ -4,6 +4,12 @@ import {createHash} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
 import {readObservation,predict,comparePart,profiles} from '../scripts/rc91-matrix.mjs';
+import {tlssequenceCases} from './rc91-tlssequence-cases.mjs';
+import {tlsparentCases} from './rc91-tlsparent-cases.mjs';
+import {hostnamesCases} from './rc91-hostnames-cases.mjs';
+import {sniCases} from './rc91-sni-cases.mjs';
+import {tlsstackCases} from './rc91-tlsstack-cases.mjs';
+import {tlsfixCases} from './rc91-tlsfix-cases.mjs';
 import {limitsCases} from './rc91-limits-cases.mjs';
 import {ceilingsCases} from './rc91-ceilings-cases.mjs';
 import {probesCases} from './rc91-probes-cases.mjs';
@@ -18,6 +24,18 @@ import {boundMergeRecovery} from '../public/rollback-evidence.mjs';
 const sha=s=>createHash('sha256').update(s).digest('hex');
 const read=name=>readFileSync(new URL(name,import.meta.url),'utf8').replaceAll('\r\n','\n');
 const expectations={
+ tlssequence:{before:[40,0,0],counts:{ACCEPTED:32,MCPD_REJECTED:8},replays:[32,192],
+  cases:tlssequenceCases,missing:20,pin:'1c3557255f89e6ac720b9399f524f28706899f9e67bd79d04c0d8ff249bca488'},
+ tlsparent:{before:[48,0,0],counts:{ACCEPTED:34,MCPD_REJECTED:14},replays:[34,156],
+  cases:tlsparentCases,missing:22,pin:'d5bedd93dd20f097886c58bcd99127b7ec447d91becdbfcac39785652a91d844'},
+ hostnames:{before:[100,0,0],counts:{ACCEPTED:38,MCPD_REJECTED:66},replays:[38,180],
+  cases:hostnamesCases,missing:48,pin:'b21d0d8f1393656b04d92a5d962d88e2948506acfd5f0c76cced7d234f01c7e8'},
+ tlsfix:{before:[24,0,0],counts:{ACCEPTED:16,MCPD_REJECTED:48},replays:[16,232],
+  cases:tlsfixCases,missing:0,pin:'e1e67de8140895bca74749dbccf9ad94d97f74be3e85dc1ee4a822adbfc29ff8'},
+ tlsstack:{before:[50,0,0],counts:{ACCEPTED:18,MCPD_REJECTED:110},replays:[18,150],
+  cases:tlsstackCases,missing:6,pin:'31bd9deb1ce1a67690c963ac9f36394261b6d03b123532ce600e920178863693'},
+ sni:{before:[150,0,0],counts:{ACCEPTED:110,MCPD_REJECTED:82},replays:[110,620],
+  cases:sniCases,missing:60,pin:'6113993a3e2e923cf8b81df92124824350263566162617bb44c3d2f47321eef0'},
  ceilings:{before:[64,0,0],counts:{ACCEPTED:54,MCPD_REJECTED:10},replays:[54,270],
   cases:ceilingsCases,missing:0,pin:'86d50b6dd3019b1c098dc27b26928dfd0199b0ff78a497639cb0d73a762b49ea'},
  limits:{before:[98,0,0],counts:{ACCEPTED:134,MCPD_REJECTED:2,SYNTAX_REJECTED:32,INPUT_REJECTED:26},replays:[134,670],
@@ -45,7 +63,10 @@ for(const [part,expected] of Object.entries(expectations)){
  test(part+' compares initial and corrected predictions with both VEs',async()=>{
   const record=await readObservation(part),raw=read('rc91-'+part+'-merge-plan.json');
   assert.equal(sha(raw),expected.pin);
-  assert.deepEqual(record.reports[0],record.reports[1]);
+  const [a,b]=record.reports;
+  const differences=a.flatMap((entry,i)=>JSON.stringify(entry)===JSON.stringify(b[i])?[]:[[i,entry,b[i]]]);
+  // Both VEs reject the dangling pool but return different diagnostics.
+  assert.deepEqual(differences,part==='tlsstack'?[[7,[1,'MCPD_REJECTED','01020036'],[1,'MCPD_REJECTED','01020056']]]:[]);
   const before=JSON.parse(raw).results[0];
   for(const row of before.rows){
    assert.equal(row.nulls.length,expected.missing);
@@ -102,14 +123,20 @@ for(const [part,expected] of Object.entries(expectations)){
     if(native!=='ACCEPTED'){
      const alternative=await serviceComparison(base,change,modules);
      assert.ok(alternative,id);
-     const target=expected.cases().find(row=>row.text===alternative.text);
-     if(part==='ceilings')assert.equal(target?.module,id.replace('enabled-','disabled-'),id);
+     let destination=record;
+     let target=expected.cases().find(row=>row.text===alternative.text);
+     if(part==='tlsstack'&&!target){
+      target=tlsfixCases().find(row=>row.text===alternative.text);
+      destination=await readObservation('tlsfix');
+      assert.equal(target?.module.split('-')[0],id.startsWith('tlsstack/access-')?'tlsfix/classic':'tlsfix/protected',id);
+     }
+     else if(part==='ceilings')assert.equal(target?.module,id.replace('enabled-','disabled-'),id);
      else assert.equal(target?.module.split('-')[0],id.split('-')[0],id);
      assert.equal(alternative.sha256,target.sha256);
      assert.equal(alternative.eligible,false);
      assert.equal(alternative.deploymentEnabled,false);
      assert.equal(alternative.rollbackVerified,false);
-     for(const report of record.reports)assert.deepEqual(report[target.index],[0,'ACCEPTED']);
+     for(const report of destination.reports)assert.deepEqual(report[target.index],[0,'ACCEPTED']);
      assert.equal(await serviceComparison(base,change+' ',modules),null,id);
      assert.notEqual(tx.status,'PASS',id);
      assert.equal(tx.rollback_gate.verified,false,id);
@@ -126,7 +153,21 @@ for(const [part,expected] of Object.entries(expectations)){
     const parent=lines.findIndex(l=>l.endsWith('_parent'));
     const child=lines.findIndex(l=>l.endsWith('_probe'));
     const pool=lines.findIndex(l=>l.startsWith('delete ltm pool '));
-    if(['limits','ceilings'].includes(part)){
+    if(['tlssequence','tlsparent','hostnames','sni','tlsstack','tlsfix'].includes(part)){
+     const vip=lines.findIndex(l=>l.startsWith('delete ltm virtual '));
+     assert.ok(vip>=0&&pool>vip,id);
+     for(const [j,line] of lines.entries()){
+      if(line.startsWith('delete ltm profile '))assert.ok(j>vip,id);
+      if(line.startsWith('delete ltm node '))assert.ok(j>pool,id);
+      if(line.endsWith('_parent')||line.endsWith('/qa_tls_base')){
+       const prefix=line.slice(0,line.endsWith('_parent')?-6:-4);
+       for(const suffix of ['a','b']){
+        const index=lines.indexOf(prefix+suffix);
+        assert.ok(index>=0&&index<j,id+' '+line);
+       }
+      }
+     }
+    }else if(['limits','ceilings'].includes(part)){
      const vip=lines.findIndex(l=>l.startsWith('delete ltm virtual '));
      assert.ok(vip>=0&&pool>vip,id);
      assert.equal(lines.filter((l,i)=>i>pool&&l.startsWith('delete ltm node ')).length,3,id);

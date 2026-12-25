@@ -52,3 +52,20 @@ export function hostnamesExamples(){
  }
  return Object.freeze(rows);
 }
+
+export function hostnamesPair(text){
+ const rows=hostnamesExamples(),row=rows.find(r=>r.text===text);
+ if(!row)return null;
+ const key=row.id.slice(row.group.length+1);
+ const invalid=['prefix-wildcard','inner-wildcard','underscore','leading-hyphen','empty-label','trailing-dot','detached-dot'].includes(key);
+ const single=['single-require','single-explicit','single-unnamed'].includes(key);
+ const shared=['both-none','same-wildcard'].includes(key)&&row.group==='client';
+ const required=['detached-require','inherited','override-default','parent-require','both-inherited'].includes(key)||
+  row.group==='client'&&key==='override-require';
+ if(!invalid&&!single&&!shared&&!required)return null;
+ const advice=invalid?'Use a literal domain name with valid labels and no trailing dot. Check detached profiles too.':
+  shared?'Set distinct server names for the two client profiles.':
+  'Set a name for the default profile. Clear the SNI requirement on other profiles, including inherited settings.';
+ const target=single?'single-both':'standard';
+ return [advice,rows.find(r=>r.id===row.group+'-'+target).text];
+}

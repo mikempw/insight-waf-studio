@@ -31,3 +31,10 @@ export function tlssequenceExamples(){
  }
  return Object.freeze(rows);
 }
+
+export function tlssequencePair(text){
+ const rows=tlssequenceExamples(),row=rows.find(r=>r.text===text);
+ if(!row?.id.startsWith('client-late-'))return null;
+ return ['Declare the client SSL parent before its children. Keep the HTTP and source translation settings unchanged.',
+  rows.find(r=>r.id===row.id.replace('-late-','-early-')).text];
+}
