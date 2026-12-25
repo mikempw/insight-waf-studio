@@ -844,7 +844,7 @@ impl<'a> Batch<'a> {
             return Err("MCPD 01070088 rejected /Common/vlan. Choose another VLAN name such as /Common/qa_client and update its references.");
         }
         let old = state.get(&key);
-        if script.modeled_resolver.is_some() || script.isolated_access {
+        if script.modeled_resolver.is_some() || script.isolated_access || script.site_undo.supplemental {
             if action != "delete" || raw_name != name || !old.is_some_and(|o| o.source == "candidate") {
                 return Err("Remove only newly created service objects using their full /Common paths.");
             }
@@ -893,7 +893,8 @@ impl<'a> Batch<'a> {
             if words.len() != i + 1 {
                 return Err("Delete expects exactly one object name.");
             }
-            if self.source == "rollback" && (!self.open || kind == "net dns-resolver" || script.modeled_resolver.is_some() || script.isolated_access) {
+            if self.source == "rollback" && (!self.open || kind == "net dns-resolver"
+                || script.modeled_resolver.is_some() || script.isolated_access || script.site_undo.supplemental) {
                 check_linked_delete(state, &kind, name, &mut self.cost)?;
             }
             if self.source == "rollback" && release == Some([17, 5, 1, 6]) && kind == "net self" {

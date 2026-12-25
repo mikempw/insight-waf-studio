@@ -1,6 +1,6 @@
 # RC.91 offline review progress
 
-The six `-protected` prerelease files use the same 8,880 distinct configuration inputs as [the HTTP profile build](RC91-HTTP-PROFILES.md). The comparison covers 96 groups and 17,882 observations, including duplicates and both module profiles. Each SHA-256 input counts once in this table. An input remains under review if either profile still returns REVIEW.
+The six `-inventory` prerelease files use the same 8,880 distinct configuration inputs as [the HTTP profile build](RC91-HTTP-PROFILES.md). The comparison covers 96 groups and 17,882 observations, including duplicates and both module profiles. Each SHA-256 input counts once in this table. An input remains under review if either profile still returns REVIEW.
 
 | Recorded appliance outcome | At freeze | Still under review | Changed to FAIL | Passed on both profiles after review |
 | --- | ---: | ---: | ---: | ---: |
@@ -8,6 +8,26 @@ The six `-protected` prerelease files use the same 8,880 distinct configuration 
 | Rejected | 2,474 | 0 | 2,474 | 0 |
 | Warning | 26 | 26 | 0 | 0 |
 | Total | 4,990 | 2,029 | 2,474 | 487 |
+
+## Rollback on a synthetic inventory
+
+In the configuration merge editor, choose **Rehearse rollback offline**. When a separate inventory restores the model but has a service risk, open **Synthetic inventory · Deployment blocked**. The panel explains the risk, shows the modeled provisioning and keeps the original proposal and baseline intact. It supplies no rollback script for the selected profile.
+
+Both VEs accepted these 135 existing declarations in validation-only trials on the **original** inventories. The 253 comparisons below reran those declarations with additional nominal provisioning in an empty model. Both engines verified complete removal there. They refused 1,394 omissions and 253 wrong targets. A one-command rollback uses only a wrong target because an empty script would request generation.
+
+| Service risk in the separate model | Profile checks | Missing steps blocked |
+| --- | ---: | ---: |
+| Pool has no enabled backend | 187 | 732 |
+| Firewall rule has no listener | 6 | 4 |
+| DNS dependencies appear after their consumers | 30 | 308 |
+| DNS uses one transport or different TCP and UDP addresses | 18 | 216 |
+| Round-robin pool cannot establish ordered site failover | 12 | 134 |
+
+The DNS checks require an explicit GTM inventory and a complete set of linked objects. The engine checks the rollback order even inside a transaction. No DNS answer, TMM path or live removal was tested on the synthetic inventory. The original profile checks keep their holds. These comparisons add no inputs to the catalogue.
+
+The separate URL-filter recovery control covered APM, ASM, LTM and SWG together. Studio explains the missing evidence for 65 existing declarations that also need AFM, AVR, CGNAT, Fraud Protection or PEM. Neither original inventory established recovery for those combinations.
+
+Run `node scripts/rc91-rehearsal-audit.mjs --inventory --native --csv inventory.csv` on Linux with Node 24 and the matching native verifier. Choose a new file. Omit `--native` to run WebAssembly alone. The CSV contains identifiers, hashes and outcomes. The native comparison checked 5,296 full reports across these seven groups. Its CSV has SHA-256 `b3ceaf504d16120f2654a06aca587acd741d2b8ce2a74f1a3172dd1d0e356b49`. The earlier service checks below use the original inventories unless otherwise indicated.
 
 ## Protected proxies and persistence
 

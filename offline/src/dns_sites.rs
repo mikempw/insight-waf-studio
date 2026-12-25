@@ -16,6 +16,7 @@ type Monitors<'a> = Map<&'a str, Option<&'a str>>;
 // Keep the ordered dependency check separate from recovery qualification.
 #[derive(Default)]
 pub(crate) struct SiteUndo {
+    pub(crate) supplemental: bool,
     allowed: Set<String>,
     modeled: Set<String>,
     edges: crate::checks::Graph,
@@ -34,6 +35,7 @@ impl SiteUndo {
             &Set::new(),
             false,
             Some([17, 5, 1, 6]),
+            false,
         );
         let allowed = state
             .iter()
@@ -69,6 +71,7 @@ impl SiteUndo {
             .map(|(k, _)| k.clone())
             .collect();
         Self {
+            supplemental: super::supplemental_merge(base, state, Some([17, 5, 1, 6])),
             allowed,
             modeled,
             edges: result.edges,
@@ -176,6 +179,8 @@ struct Site<'s, 'a> {
     key: &'s str,
     obj: &'s Obj<'a>,
     active: bool,
+    supplemental: bool,
+    release: Option<[u32; 4]>,
     state: &'s Db<'a>,
     removed: &'s Set<String>,
 }
@@ -220,7 +225,7 @@ impl<'s, 'a> Site<'s, 'a> {
         let target = format!("{kind} {name}");
         let found = self.state.get(&target);
         if let Some(other) = found {
-            if self.obj.source == other.source && other.line > self.obj.line {
+            if self.obj.source == other.source && other.line > self.obj.line && !self.supplemental {
                 self.note(r,"DNS_SITE_ORDER","This service references an object declared later in the same file. Place prerequisites first for ordered replay.");
             }
         } else if self.removed.contains(&target) {
@@ -462,7 +467,8 @@ impl<'s, 'a> Site<'s, 'a> {
         if ambiguous {
             self.note(r,"DNS_SITE_MEMBER_ORDER","Use distinct numeric member-order values for global availability. Declaration order alone cannot establish failover preference.");
         }
-        if super::site_rank(self.obj, self.state, Some([17, 5, 1, 6])).is_none() {
+        if super::site_rank(self.obj, self.state, self.release).is_none()
+            || (!self.supplemental && super::site_hazard(self.state, self.release).is_some()) {
             self.note(r,"DNS_SITE_COVERAGE","Static DNS links do not verify prober reachability, monitored availability, answer selection or service recovery. Test these separately.");
         }
     }
@@ -474,6 +480,8 @@ pub(super) fn check(
     changed: &Set<String>,
     removed: &Set<String>,
     all: bool,
+    release: Option<[u32; 4]>,
+    supplemental: bool,
 ) {
     let mut monitors = Map::new();
     for o in state
@@ -498,6 +506,8 @@ pub(super) fn check(
                 state,
                 removed,
                 active: all || changed.contains(key),
+                release,
+                supplemental,
             };
             if kind == "gtm server" {
                 if repeated {

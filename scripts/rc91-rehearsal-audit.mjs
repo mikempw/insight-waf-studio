@@ -9,6 +9,7 @@ import {mkdtempSync,readFileSync,writeFileSync,rmSync} from 'node:fs';
 import {join} from 'node:path';
 import {tmpdir} from 'node:os';
 import {prepareFull,selectCases} from '../test/ve-corpus.mjs';
+import {start,readReceipt} from './rc91-review-baseline.mjs';
 import {parts,profiles} from './rc91-matrix.mjs';
 import {matrixLookup} from '../public/rc88-full-lookup.mjs';
 import {modeledBaseline} from '../public/merge-generator.mjs';
@@ -17,7 +18,8 @@ import matrix from '../public/rc91-matrix-data.mjs';
 const hash=data=>createHash('sha256').update(data).digest('hex');
 const {version,build}=matrix;
 
-export async function rehearsalAudit(native=false,selected=parts){
+const inventoryParts=['pairs','triples','cover1','aclmerge','sites','queries','failover'];
+export async function rehearsalAudit(native=false,selected=parts,output=null){
  await prepareFull();
  const source=readFileSync('public/offline-worker.js','utf8').replaceAll('\r\n','\n');
  assert.equal(hash(source),matrix.activeStrictWorker);
@@ -52,14 +54,26 @@ export async function rehearsalAudit(native=false,selected=parts){
   return tx;
  }
  const counts={},expanded={};
+ const inventory=selected===inventoryParts;
+ const rows=[],seen=new Set(),checked=new Set();
+ if(inventory)for(const part of selected){
+  const receipt=readReceipt(part),inputs=selectCases('rc88-full-asm-'+part);
+  assert.deepEqual(inputs,selectCases('rc88-full-apm-'+part));
+  assert.deepEqual(receipt.profiles.map(r=>r.modules),profiles);
+  assert.deepEqual([receipt.validationOnly,receipt.unchanged,receipt.deploymentEnabled],[true,true,false]);
+  assert.equal(receipt.inputs,hash(JSON.stringify(inputs.map(r=>hash(r.text)))));
+  for(const [i,row] of inputs.entries()){
+   if(receipt.reports.every(peer=>peer[i][0]===0&&peer[i][1]==='ACCEPTED'))checked.add(part+'/'+i);
+  }
+ }
  let total=0,structural=0,alternatives=0,pairedCorrections=0;
  try{
   if(dir){
    const binary=readFileSync('offline/bin/linux-x86_64/bigip-offline');
-   assert.equal(hash(binary),'a3a0b7f0e2181ded26585790f95d8be62d528611a191820f942f6e0d8cc8378f');
+   assert.equal(hash(binary),'1f4cc95f9aebbd3ddeede5ddd949632ae795035a195f7bc18513d5ba160f67a8');
    writeFileSync(join(dir,'verify'),binary,{mode:0o500,flag:'wx'});
   }
-  for(const part of selected)for(const row of selectCases('rc88-full-asm-'+part))for(const modules of profiles){
+  for(const part of selected)for(const [i,row] of selectCases('rc88-full-asm-'+part).entries())for(const modules of profiles){
    const change=row.text,base=modeledBaseline(modules);
    const ref=matrixLookup({version,build,modules,proposalSha256:hash(change),baselineSha256:hash(base)});
    assert.ok(ref);
@@ -69,6 +83,20 @@ export async function rehearsalAudit(native=false,selected=parts){
    assert.ok(proof.blocked&&!proof.eligible&&!proof.deploymentEnabled&&!proof.nativeVerified&&!proof.rollbackVerified);
    counts[proof.kind]=(counts[proof.kind]??0)+1;
    if(!Number.isInteger(part))expanded[proof.kind]=(expanded[proof.kind]??0)+1;
+   if(inventory&&proof.inventory){
+    assert.ok(checked.has(part+'/'+i));
+    const inv=proof.inventory;
+    assert.equal(inv.proposalSha256,hash(change));
+    assert.equal(inv.baselineSha256,hash(modeledBaseline(inv.modules)));
+    assert.ok(inv.base!==base&&inv.blocked&&inv.modeledRestoration&&inv.negativeControlRejected);
+    assert.ok(!inv.rollbackVerified&&!inv.deploymentEnabled&&!inv.nativeVerified&&!proof.alternative);
+    const key=hash(change)+'/'+modules;
+    if(!seen.has(key)){
+     seen.add(key);
+     rows.push([part,i,hash(change),start.receiptPins[part],modules.replaceAll(',','+'),ref.strict,
+      inv.modules.replaceAll(',','+'),inv.baselineSha256,inv.serviceCode,inv.omissions,1,'BLOCK']);
+    }
+   }
    total++;
    if(proof.structuralMatch)structural++;
    const alt=proof.alternative;
@@ -87,14 +115,30 @@ export async function rehearsalAudit(native=false,selected=parts){
    // 63 remain on review and 16 pass removal but retain a service block.
    assert.equal(total,832);
    assert.deepEqual(calls.forward,{REVIEW:830+63,PASS:703+16});
-   // One failed control for every structural or strict restoration.
-   assert.deepEqual(calls.manual,{REVIEW:788,PASS:703,FAIL:788+703});
+   // Sixteen supplemental inventories with no usable backend each add
+   // a full replay, three omissions and a wrong-target control.
+   assert.deepEqual(calls.manual,{REVIEW:788,PASS:703+16,FAIL:788+703+16*4});
   }
   if(native){
    const reports=Object.values(calls).flatMap(group=>Object.values(group));
    assert.equal(comparisons,reports.reduce((sum,n)=>sum+n,0));
   }
+  if(inventory){
+   const inputs=new Set(rows.map(row=>row[2])).size;
+   const omissions=rows.reduce((total,row)=>total+row[9],0);
+   assert.deepEqual([inputs,rows.length,omissions],[135,253,1394]);
+   const header='group,index_zero_based,proposal_sha256,original_receipt_sha256,original_modules,original_status,synthetic_modules,synthetic_baseline_sha256,service_block,omissions_blocked,wrong_targets_blocked,deployment';
+   const csv=[header,...rows.map(row=>row.join(','))].join('\n')+'\n';
+   if(output)writeFileSync(output,csv,{mode:0o600,flag:'wx'});
+   return {inputs,checks:rows.length,omissions,wrongTargets:rows.length,digest:hash(csv),comparisons,
+    freshDeviceChecks:0,deploymentEnabled:false};
+  }
   return {total,counts,expanded,structural,alternatives,pairedCorrections,comparisons,deploymentEnabled:false};
  }finally{if(dir)rmSync(dir,{recursive:true,force:true})}
 }
-if(import.meta.main)console.log(JSON.stringify(await rehearsalAudit(process.argv.includes('--native')),null,2));
+if(import.meta.main){
+ const args=process.argv.slice(2),native=args.includes('--native'),inventory=args.includes('--inventory');
+ const extra=args.filter(arg=>!['--native','--inventory'].includes(arg));
+ assert.ok(!extra.length||inventory&&extra.length===2&&extra[0]==='--csv'&&extra[1]);
+ console.log(JSON.stringify(await rehearsalAudit(native,inventory?inventoryParts:parts,extra[1]),null,2));
+}

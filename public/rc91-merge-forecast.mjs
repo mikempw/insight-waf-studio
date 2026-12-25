@@ -68,8 +68,13 @@ export async function mergeForecast(tx,base,proposal,profile=null){
   const scope=missing.length?'The selected lab profile does not list '+display(missing)+
     '. Validate on a sandbox with the required modules provisioned before relying on this combination.':
     'Check provisioning and service behavior on the target separately.';
+  const filterLimit=tx.status==='REVIEW'&&tx.findings.every(f=>['OPAQUE','ROLLBACK_REQUIRED'].includes(f.code))&&
+   kinds.some(k=>['afm','avr','cgnat','fps','pem'].includes(k))&&
+   tx.changes.some(c=>c.object.startsWith('apm url-filter '));
+  const caution=filterLimit?' The URL filter rollback test covered only APM + ASM + LTM + SWG. '+
+    'Rollback for this combination remains unverified. Confirm the filter is visible and test restoration on a sandbox with the same modules.':'';
   return Object.freeze({title:'Offline merge'+(kinds.length?' · '+display(kinds):''),
-   message:summary+' '+scope,kinds:Object.freeze(kinds),missing:Object.freeze(missing),
+   message:summary+' '+scope+caution,kinds:Object.freeze(kinds),missing:Object.freeze(missing),
    source:'STRICT_MODEL',nativeVerified:false,rollbackVerified:false,eligible:false,deploymentEnabled:false});
  }catch{return null}
 }

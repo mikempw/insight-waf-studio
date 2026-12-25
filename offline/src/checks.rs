@@ -504,7 +504,7 @@ pub(crate) fn check_with_attachments(
     release: Option<[u32; 4]>,
     staging: Option<&Db>,
 ) -> Results {
-    check_inner(state, changed, removed, all, release, staging, false)
+    check_inner(state, changed, removed, all, release, staging, false, false)
 }
 
 // File loader evidence must not qualify TMSH edits, restore scripts,
@@ -518,7 +518,8 @@ pub(crate) fn check_merge(
     release: Option<[u32; 4]>,
 ) -> Results {
     let merge = base.len() == 3 && removed.is_empty() && crate::dns::modeled_lab(base);
-    check_inner(state, changed, removed, all, release, None, merge)
+    let sites = removed.is_empty() && crate::dns::supplemental_merge(base, state, release);
+    check_inner(state, changed, removed, all, release, None, merge, sites)
 }
 
 fn check_inner(
@@ -529,6 +530,7 @@ fn check_inner(
     release: Option<[u32; 4]>,
     staging: Option<&Db>,
     merge: bool,
+    supplemental_sites: bool,
 ) -> Results {
     let reported = merge && release == Some([17, 5, 1, 6]) && modeled_admin_flag(state);
     let capacity = if merge && release == Some([17, 5, 1, 6]) {
@@ -564,7 +566,7 @@ fn check_inner(
     crate::provisioning::check(state, changed, all, &mut r);
     crate::listeners::check(&mut r, state, changed, all, release, merge);
     crate::apm_recovery::check(&mut r, state, changed, removed, all, release);
-    crate::dns::check(&mut r, state, changed, removed, all, release);
+    crate::dns::check(&mut r, state, changed, removed, all, release, supplemental_sites);
     for (k, o) in state {
         for prefix in ["ltm profile", "ltm monitor", "ltm persistence"] {
             if o.kind.starts_with(&format!("{prefix} ")) {

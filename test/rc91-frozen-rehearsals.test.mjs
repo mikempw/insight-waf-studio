@@ -21,6 +21,7 @@ test('all frozen accepted editor reviews explain the hold without granting deplo
   return structuredClone(ctx.result);
  };
  await prepareFull();
+ const inventoryCounts={},inventoryInputs=new Set();
  const seen=new Set(),held=new Set(),alternatives=new Set(),counts={};
  const version='17.5.1.6',build='0.0.25';
  let independent=0;
@@ -49,6 +50,24 @@ test('all frozen accepted editor reviews explain the hold without granting deplo
     }
     held.add(sha256);
     counts[proof.kind]=(counts[proof.kind]??0)+1;
+    if(proof.inventory){
+     const inv=proof.inventory;
+     assert.equal(proof.kind,'STRUCTURAL_ONLY');
+     assert.ok(!proof.alternative&&proof.structuralMatch&&Object.isFrozen(inv));
+     assert.ok(inv.modeledRestoration&&inv.negativeControlRejected&&inv.blocked&&inv.serviceReason);
+     for(const name of ['eligible','deploymentEnabled','nativeVerified','rollbackVerified'])assert.equal(inv[name],false);
+     assert.ok(!('undo' in inv)&&!('script' in inv)&&!('change' in inv));
+     assert.equal(inv.proposalSha256,sha256);
+     assert.equal(inv.base,modeledBaseline(inv.modules));
+     assert.notEqual(inv.base,base);
+     assert.equal(inv.baselineSha256,hash(inv.base));
+     assert.ok(modules.split(',').every(m=>inv.modules.split(',').includes(m)));
+     assert.match(proof.message,/Deployment remains blocked/);
+     const counts=inventoryCounts[inv.serviceCode]??=[0,0];
+     counts[0]++;
+     counts[1]+=inv.omissions;
+     inventoryInputs.add(sha256);
+    }
     const alt=proof.alternative;
     if(!alt)continue;
     assert.ok(alt.strict&&alt.negativeControlRejected&&alt.undo);
@@ -59,6 +78,9 @@ test('all frozen accepted editor reviews explain the hold without granting deplo
    }
   }
  }
+ assert.equal(inventoryInputs.size,135);
+ assert.deepEqual(inventoryCounts,{NO_BACKEND:[187,732],AFM_DETACHED:[6,4],
+  DNS_SITE_ORDER:[30,308],DNS_SITE_METHOD:[12,134],DNS_QUERY_TRANSPORT:[18,216]});
  assert.deepEqual([seen.size,independent,held.size,alternatives.size],[8880,54,1976,1041]);
  assert.deepEqual(counts,{OTHER_PROFILE:1890,CREDENTIAL_REQUIRED:2,SERVICE_CORRECTION:28,
   CURRENT_SETTING:6,FIRST_USE_BLOCKED:308,STRUCTURAL_ONLY:1393,MISSING_PRIOR:6});
