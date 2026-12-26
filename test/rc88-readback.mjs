@@ -24,7 +24,21 @@ function validate(binding){
   /^17\.5\.1\.6 0\.0\.25 nominal Standalone(?: [0-9a-f]{64}){3}$/.test(binding.snapshot));
 }
 
-export function readbackScript88(binding){
+// These are the additional named families in the existing 1,999 reviews.
+// Singleton fields are checked by the four fixed prior queries below.
+export const reviewFamilies=Object.freeze([...namespaces88,
+ 'apm policy access-policy','apm policy agent ending-deny','apm policy customization-group','apm policy policy-item',
+ 'asm policy','auth partition','cm device-group','gtm monitor http','gtm monitor https','gtm monitor tcp','gtm server',
+ ...['aaaa','cname','mx','naptr','srv'].flatMap(t=>['gtm pool '+t,'gtm wideip '+t]),
+ 'ltm monitor http','ltm monitor https','ltm monitor tcp','ltm node','ltm policy','ltm pool',
+ 'ltm profile client-ssl','ltm profile dns','ltm profile http','ltm profile server-ssl','ltm rule',
+ 'ltm snatpool','ltm virtual','net dns-resolver','net self','net vlan','security dos profile',
+ 'security log profile','sys application service','sys url-db url-category'
+].sort());
+
+export function readbackScript88(binding){return listingScript(binding,namespaces88)}
+export function reviewListingScript(binding){return listingScript(binding,reviewFamilies)}
+function listingScript(binding,families){
  validate(binding);
  const probe=readFileSync(new URL('../offline/src/probe.sh',import.meta.url),'utf8').replaceAll('\r\n','\n');
  return probe+`
@@ -67,7 +81,7 @@ analytics_stanza(){
     }'); then echo "$result"; else echo UNKNOWN; fi
 }
 bound
-${namespaces88.map((kind,i)=>"printf 'namespace-"+i+" '; namespace '"+kind+"'").join('\n')}
+${families.map((kind,i)=>"printf 'namespace-"+i+" '; namespace '"+kind+"'").join('\n')}
 ${settings.map(([name,head,fields,before])=>"printf '"+name+" '; prior '"+head+"' '"+fields+"' '"+before+"'").join('\n')}
 printf 'analyticsStanza '; analytics_stanza
 bound
@@ -75,18 +89,20 @@ echo UNCHANGED
 `;
 }
 
-export function parseReadback88(output,binding){
+export function parseReadback88(output,binding){return parseListing(output,binding,namespaces88)}
+export function parseReviewListing(output,binding){return parseListing(output,binding,reviewFamilies)}
+function parseListing(output,binding,families){
  validate(binding);
  check(typeof output==='string');
  const lines=output.split('\n');
- check(lines.length===namespaces88.length+settings.length+3&&lines.pop()===''&&lines.pop()==='UNCHANGED');
+ check(lines.length===families.length+settings.length+3&&lines.pop()===''&&lines.pop()==='UNCHANGED');
  const take=(expected,allowed)=>{
   const [key,status,...extra]=lines.shift().split(' ');
   check(!extra.length&&key===expected&&allowed.includes(status));
   return status;
  };
  const result={modules:binding.modules,unchanged:true,namespaces:{},settings:{}};
- for(const [i,kind] of namespaces88.entries())result.namespaces[kind]=take('namespace-'+i,['READABLE','HIDDEN','UNKNOWN']);
+ for(const [i,kind] of families.entries())result.namespaces[kind]=take('namespace-'+i,['READABLE','HIDDEN','UNKNOWN']);
  for(const [name] of settings)result.settings[name]=take(name,['MATCH','DIFFERENT','UNKNOWN']);
  result.settings.analyticsStanza=take('analyticsStanza',['EMPTY','NONEMPTY','ABSENT','UNKNOWN']);
  return result;
@@ -95,7 +111,10 @@ export function parseReadback88(output,binding){
 export function readback(args,binding){
  return parseReadback88(runBound(args,binding,readbackScript88(binding)),binding);
 }
-function runBound(args,binding,input){
+export function reviewListing(args,binding){
+ return parseReviewListing(runBound(args,binding,reviewListingScript(binding),240000),binding);
+}
+function runBound(args,binding,input,timeout=90000){
  check(Array.isArray(args)&&args.length===15&&args.every(v=>typeof v==='string'));
  const expected=['-S',args[1],'-oBatchMode=yes','-oProxyCommand=false','-T','-F','/dev/null',
   '-oGlobalKnownHostsFile=/dev/null','-oStrictHostKeyChecking=yes','-oUpdateHostKeys=no',args[10],
@@ -105,7 +124,7 @@ function runBound(args,binding,input){
  try{
   const socket=lstatSync(args[1]);
   check(socket.isSocket()&&socket.uid===process.getuid()&&!(socket.mode&0o077));
-  const r=spawnSync('/usr/bin/ssh',[...args,'bash -s'],{input,encoding:'utf8',timeout:90000,
+  const r=spawnSync('/usr/bin/ssh',[...args,'bash -s'],{input,encoding:'utf8',timeout,
    maxBuffer:4096,stdio:['pipe','pipe','ignore']});
   check(r.status===0);
   return r.stdout;

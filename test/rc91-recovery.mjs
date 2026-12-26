@@ -50,11 +50,11 @@ export function stableDiagnostic(a,b,now){
   unresolvedDrift:a.drift.includes('UNEXPLAINED_DRIFT')};
 }
 export async function recoverPair(host,pins,sockets,anchor,args,receipt,mode='inspect'){
- check(['inspect','capture','compare','requalify','diskcheck'].includes(mode));
+ check(['inspect','capture','compare','requalify','diskcheck','reviewlist'].includes(mode));
  const before=original(),parent=userInfo().homedir+'/.local/state/insight-studio';
  const key=readBackupKey();
  let m,localKey,archives;
- const trial=mode==='requalify'||mode==='diskcheck';
+ const trial=mode==='requalify'||mode==='diskcheck'||mode==='reviewlist';
  try{
   m=openRecovery(parent,receipt,key,before.binding);
   if(mode==='diskcheck'){
@@ -77,6 +77,10 @@ export async function recoverPair(host,pins,sockets,anchor,args,receipt,mode='in
  try{
   const sample=()=>inspect(host,pins,sockets,anchor,args,parent,before,m,trial?'compare':mode,localKey);
   if(!trial)return sample().result;
+  if(mode==='reviewlist'){
+   const {readReviewPair}=await import('./rc91-local-admission.mjs');
+   return readReviewPair(sample);
+  }
   const {requalifyLocal}=await import('./rc91-local-admission.mjs');
   const {runChecklist}=await import('../lib/rc88-sandbox-progress.mjs');
   return await runChecklist(()=>requalifyLocal(sample),archives);

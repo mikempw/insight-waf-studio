@@ -124,3 +124,22 @@ test('namespace success requires empty output or complete expected-family listin
   assert.equal(parseReadback88(stdout,binding).namespaces[kind],expected,reply);
  }
 });
+
+test('all frozen review family queries are fixed reads with ordered, bounded output',async()=>{
+ const {reviewFamilies,reviewListingScript,parseReviewListing}=await import('./rc88-readback.mjs');
+ assert.equal(reviewFamilies.length,55);
+ assert.equal(new Set(reviewFamilies).size,55);
+ const script=reviewListingScript(bind());
+ assert.doesNotMatch(script,/\b(modify|create|delete|save|load|merge|validate|submit|transaction|mktemp|tee|scp)\b/);
+ assert.equal((script.match(/; namespace '/g)??[]).length,55);
+ const text=reviewFamilies.map((k,i)=>{
+  assert.match(k,/^[a-z0-9-]+(?: [a-z0-9-]+)+$/);
+  assert.ok(script.includes("namespace '"+k+"'"));
+  return 'namespace-'+i+' '+(i===1?'UNKNOWN':i===2?'HIDDEN':'READABLE')+'\n';
+ }).join('')+'ntp MATCH\nanalytics MATCH\nschedule MATCH\nsslo MATCH\nanalyticsStanza ABSENT\nUNCHANGED\n';
+ const parsed=parseReviewListing(text,bind());
+ assert.deepEqual(Object.keys(parsed.namespaces),reviewFamilies);
+ assert.equal(parsed.namespaces[reviewFamilies[1]],'UNKNOWN');
+ for(const bad of [text.replace('namespace-53','namespace-52'),text+'private',text.replace('UNKNOWN','ACCEPTED'),
+  text.replace('namespace-12 READABLE\n',''),text.trim()])assert.throws(()=>parseReviewListing(bad,bind()));
+});

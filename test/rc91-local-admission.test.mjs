@@ -49,3 +49,25 @@ test('the enrolled Studio operator completed nine discard checks on each origina
  assert.equal(r.quarantines,2);
  assert.equal(r.unresolvedDrift,true);
 });
+
+test('extended controller checks accept no custom commands or scope substitutions',async()=>{
+ for(const name of ['diskcheck','reviewlist']){
+  assert.ok(isInspection(name+'91'));
+  assert.ok(!isInspection(name+'91-write'));
+  assert.deepEqual(JSON.parse(request88(name+'-rc91').trim().split('\n').at(-1)).params,
+   {name:'bigip_lab_'+name+'_rc91',arguments:{}});
+ }
+ const {reviewFamilies}=await import('./rc88-readback.mjs');
+ const {verifyReviewListing}=await import('./rc91-local-admission.mjs');
+ const {result}=sample();
+ const listings=result.profiles.map(({modules,settings,namespaces})=>({modules,settings,unchanged:true,
+  namespaces:Object.fromEntries(reviewFamilies.map(k=>[k,namespaces[k]??'UNKNOWN']))}));
+ const value={...result,purpose:'review-listing',deviceWritesEnabled:false,authorization:'STUDIO_OPERATOR',
+  independentApprovalRequired:false,listings};
+ verifyReviewListing(value);
+ for(const edit of [x=>x.listings.reverse(),x=>delete x.listings[0].namespaces['asm policy'],
+  x=>x.listings[0].namespaces['apm profile access']='READABLE',x=>x.listings[1].namespaces['gtm server']='PASS',
+  x=>x.deviceWritesEnabled=true,x=>x.listings[1].unchanged=false,x=>x.listings[0].settings.ntp='DIFFERENT']){
+  const bad=structuredClone(value);edit(bad);assert.throws(()=>verifyReviewListing(bad));
+ }
+});
