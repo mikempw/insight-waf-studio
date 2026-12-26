@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {randomBytes,randomUUID} from 'node:crypto';
 import {tmpdir} from 'node:os';
+import {sha} from '../lib/rc88-saved-config.mjs';
 import {mkdtempSync,readFileSync,writeFileSync,symlinkSync,rmSync,unlinkSync} from 'node:fs';
 import {makeCheckpoint,checkpoint,checkpointFile,deriveCheckpointKey} from '../lib/rc91-paired-checkpoint.mjs';
 import {request88} from '../scripts/rc88-recheck.mjs';
@@ -91,4 +92,20 @@ test('refuse substituted files, scopes, credentials, stale data and replayed evi
  symlinkSync(root+'/missing',path);
  assert.throws(compare);
  assert.throws(()=>checkpoint(root,'capture',key,b,b.finished));
+});
+
+test('recorded comparison keeps both full matches separate from the historical SSL key difference',()=>{
+ const raw=readFileSync(new URL('./rc91-ve-checkpoint.json',import.meta.url),'utf8').replaceAll('\r\n','\n');
+ assert.equal(sha(raw),'8643323965fad26971a73c91d08ea97bd762447c4eccff8d96ea8e7cefcd8048');
+ const {capture,compare,source,...hold}=JSON.parse(raw);
+ assert.equal(source,'rc91-saved-recovery.json');
+ assert.ok(capture.started>reference.finished&&capture.finished>capture.started&&
+  compare.started>capture.finished&&compare.finished>compare.started);
+ assert.equal(capture.purpose,'checkpoint-capture');
+ assert.equal(compare.purpose,'checkpoint-compare');
+ assert.deepEqual(capture.checkpoint,{action:'CAPTURED',capturedAt:capture.finished,comparison:'PENDING'});
+ assert.deepEqual(compare.checkpoint,{action:'COMPARED',capturedAt:capture.finished,comparison:'MATCH',
+  compared:reference.profiles.map(({modules})=>({modules,runningMatched:true,readbackMatched:true}))});
+ assert.deepEqual(hold,{status:'HOLD',quarantines:2,unresolvedDrift:true,rollbackVerified:false,deploymentEnabled:false});
+ assert.deepEqual(reference.profiles.map(p=>p.drift),['RAW_MATCH','UNEXPLAINED_DRIFT']);
 });

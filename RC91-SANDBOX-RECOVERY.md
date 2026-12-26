@@ -21,6 +21,31 @@ backup_key Open | node scripts/rc91-sandbox-recovery.mjs \
 
 Exit 1 with a complete OBSERVED response means the inspection finished under HOLD. Check both saved.matched fields. Missing, partial or malformed output, key failure or exit 2 means the inspection is incomplete. Neither outcome authorizes writes. The controller operation selects only bigip_lab_recovery_rc91 with empty arguments. Keep using the separate [full VM backup procedure](RC88-VM-BACKUP.md) for disks and the [incident procedure](RC88-INCIDENTS.md) for historical recovery.
 
+## Capture and compare a new baseline
+
+Use the same original controller, capture receipt and authenticated sessions as above. The two commands run separate live inspections. Each operation checks both VEs before and after reading the saved files and module settings. The capture creates one local, encrypted comparison reference for this pair. The compare operation requires a later observation with new challenges.
+
+```bash
+# The inspected HOLD uses exit 1. Stop on any other status or missing receipt.
+run_checkpoint() {
+  local mode="$1" output="$2" codes
+  backup_key Open | node scripts/rc91-sandbox-recovery.mjs "$mode" \
+    "$receipt" "$anchor" "$pins" "$first" "$second" "$hypervisor" \
+    3<&0 </dev/null > "$output" && return 1
+  codes=("${PIPESTATUS[@]}")
+  [[ ${codes[0]} == 0 && ${codes[1]} == 1 && -s "$output" ]]
+}
+# Capture once only when there is no existing checkpoint.
+run_checkpoint --capture "$work/captured.json" || exit 1
+run_checkpoint --compare "$work/compared.json" || exit 1
+```
+
+Repeat only `--compare` on an enrolled controller. Keep the original receipt and key available. Studio derives a separate encryption key in memory and publishes `~/.local/state/insight-studio/rc91-paired-checkpoint.enc` with owner-only access and no overwrite. The reference is bound to the inventory, original incident trace, two protected plan drafts and authenticated saved-file manifest. A missing, substituted or damaged reference stops comparison. Keep it in place for investigation.
+
+Read `checkpoint.comparison` alongside the original drift fields. PENDING means the first capture completed. MATCH means both complete running fingerprints, module observations and resolver states match this reference. DRIFT identifies changes per profile in `runningMatched` and `readbackMatched`. Historical mismatches remain visible even if the new reference matches. An inspection that fails before comparison cannot be counted as a match.
+
+The checkpoint belongs to the controller. It cannot attest independent custody, issue an incident decision, change the original journal, fence outside writers or qualify a transaction. The deployment and historical requalification paths do not read this file.
+
 ## Why the inspection is passive
 
 During development, full saved configuration verification on the two original appliances left the last load status at `config-load-in-progress`. Both still reported a running MCPD and active failover. The controller refused the incomplete postcheck. This matches [F5 bug 1352445](https://cdn.f5.com/product/bugtracker/ID1352445.html). A successful exit from that verification cannot establish a clean recovery baseline. The final implementation omits the operation altogether. It never runs a load, save, provisioning change or restart. The original successful-load requirement stays in place.
@@ -36,6 +61,12 @@ The operator took separate Proxmox memory and disk snapshots for F5BIGIP1 and F5
 On F5BIGIP2 the first before and after comparison found five software update status records and a changed encrypted passphrase field in one SSL key object. The stored file and the running object had different encrypted representations even before the restart. A separate diagnostic comparing the remaining configuration across the second restart matched. The underlying passphrase was never retrieved or compared. The difference remains unresolved. The diagnostic does not alter a fingerprint or make either appliance eligible for writes.
 
 Do not overwrite or remove the original key, change its passphrase, save the running state over the backup or use a broader exception to force a match. Establish the original key binding and demonstrate operation through the supported service that uses it. Recheck the exact target pair before any configuration trial.
+
+### Checkpoint result on the original Studio controller
+
+On 26 December 2026 the [two live inspections](test/rc91-ve-checkpoint.json) ran from 14:36:36 to 14:39:19 UTC. Both full running fingerprints and both module readbacks matched the new checkpoint. A competing Studio reservation returned BUSY during comparison. The original controller verified release afterward. All fields other than purpose, timestamps and checkpoint details matched the [earlier inspection](test/rc91-saved-recovery.json).
+
+Use `--compare` on this controller. It already has a checkpoint. The new match establishes stability across these observations only. F5BIGIP2 still differs from the original historical state. The controller preflight returned TRUST_POLICY_MISSING and the incident check still found two quarantines and zero dispositions. Studio cannot establish independent authorization or exclusive management access from this local reference. No provisioning or configuration change was attempted.
 
 ## What the paired inspection found
 
