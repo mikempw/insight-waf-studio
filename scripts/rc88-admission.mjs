@@ -96,10 +96,26 @@ export function diagnoseAdmission(readOriginal,openBroker,clock=Date.now){
  }catch{return hold(reason)}
 }
 
+export async function inspectStudioPair(){
+ const {withStudioReservation}=await import('../lib/rc91-studio-policy.mjs');
+ return withStudioReservation('local-check',()=>{
+  const {quarantined,dispositions,recovery}=original().summary;
+  return {...hold('COMMITTED_RECOVERY_UNVERIFIED'),quarantined,dispositions,missingPlans:recovery.missingPlans,
+   authorization:'STUDIO_OPERATOR',independentApprovalRequired:false,localLock:'SAMPLED_AND_RELEASED'};
+ });
+}
+
 if(import.meta.main){
- const result=process.platform==='linux'&&process.argv.length===2?
-  diagnoseAdmission(original,installedBroker):hold('ORIGINAL_CONTROLLER_ONLY');
+ const args=process.argv.slice(2);
+ let result=hold('ORIGINAL_CONTROLLER_ONLY');
+ if(process.platform==='linux'){
+  if(args.length===1&&args[0]==='--enterprise')result=diagnoseAdmission(original,installedBroker);
+  else if(!args.length){
+   try{result=await inspectStudioPair()}
+   catch(error){result=hold(error.code==='STUDIO_CONTROLLER_BUSY'?'CONTROLLER_HELD':'ORIGINAL_CONTROLLER_UNCONFIRMED')}
+  }
+ }
  console.log(JSON.stringify(result));
  process.exitCode=['ARCHIVE_MATCH_ONLY_FRESH_REVIEW_REQUIRED','ARCHIVE_WITHOUT_LOCAL_DISPOSITION',
-  'CONTROLLER_HELD'].includes(result.reason)?1:2;
+  'CONTROLLER_HELD','COMMITTED_RECOVERY_UNVERIFIED'].includes(result.reason)?1:2;
 }

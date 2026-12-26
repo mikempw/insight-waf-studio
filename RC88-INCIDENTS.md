@@ -10,6 +10,12 @@ node scripts/rc88-incidents.mjs check
 
 Exit 1 reports an inspected hold. Exit 2 means the result is incomplete. No exit status grants deployment permission.
 
+RC.91 uses the enrolled Studio operator by default. The check reads the protected controller records and releases the local reservation. Run the [paired sandbox trial](RC91-SANDBOX-RECOVERY.md#requalify-with-one-studio-operator) without a second reviewer.
+
+## Optional enterprise incident disposition
+
+For a separately managed archive, run `node scripts/rc88-incidents.mjs check --enterprise` or `node scripts/rc88-admission.mjs --enterprise`. Only this workflow uses the following broker results and retirement procedure.
+
 | Result | Meaning and response |
 | --- | --- |
 | CONTROLLER_BUSY | Another process owns the local lock. Let the current operation finish and repeat the read-only check. |

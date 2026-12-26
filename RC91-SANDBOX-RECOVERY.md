@@ -2,6 +2,24 @@
 
 Run this from Studio's attended Linux or WSL controller. It uses the existing enrolled pair, journal, local reservation and original encrypted saved files. The Docker browser process has no access to those secrets.
 
+## Requalify with one Studio operator
+
+The default sandbox workflow uses the original controller owner, enrolled Studio pair and local reservation. No second account, signature, approval host or broker is required. Run `node scripts/rc82-preflight.mjs` and `node scripts/rc88-incidents.mjs check` to read the current deployment holds. Exit 1 means the check completed and holds remain. Resolve an unavailable controller or busy reservation before starting the trial.
+
+Use the session setup and private paths below. First confirm the existing checkpoint with `--compare`. Never recapture a checkpoint to make drift disappear. With the matching pair, run the fixed MCP operation as the same operator.
+
+```bash
+umask 077
+set -o pipefail
+backup_key Open | node scripts/rc91-sandbox-recovery.mjs --requalify \
+  "$receipt" "$anchor" "$pins" "$first" "$second" "$hypervisor" \
+  3<&0 </dev/null > "$work/requalification.json"
+```
+
+Only `--requalify` returns exit 0 for a completed trial. It requires both observations to match the encrypted checkpoint, saved files, pinned sessions and device profiles before and after. An incomplete result requires inspection before another attempt. The output qualifies only `prior-settings-discard`. The HOLD field covers committed changes.
+
+On 26 December 2026 [the enrolled operator's run](test/rc91-ve-local-admission.json) on TMOS 17.5.1.6 build 0.0.25 completed all 18 batches. Both ASM + LTM and APM + LTM accepted forward, inverse and combined batches for NTP, analytics and URL database scheduling. Studio discarded each transaction and both VEs matched their current checkpoint afterward. The APM + LTM historical baseline difference remains visible. This repeat adds no catalogue entries. Neither service restoration nor committed rollback was tested.
+
 ## What the check does
 
 1. Verify the separately retained capture receipt against the private manifest. Check the inventory and incident bindings. Restore the four encrypted files to memory, check their authenticated contents and erase the temporary plaintext buffers.
@@ -66,7 +84,7 @@ Do not overwrite or remove the original key, change its passphrase, save the run
 
 On 26 December 2026 the [two live inspections](test/rc91-ve-checkpoint.json) ran from 14:36:36 to 14:39:19 UTC. Both full running fingerprints and both module readbacks matched the new checkpoint. A competing Studio reservation returned BUSY during comparison. The original controller verified release afterward. All fields other than purpose, timestamps and checkpoint details matched the [earlier inspection](test/rc91-saved-recovery.json).
 
-Use `--compare` on this controller. It already has a checkpoint. The new match establishes stability across these observations only. F5BIGIP2 still differs from the original historical state. The controller preflight returned TRUST_POLICY_MISSING and the incident check still found two quarantines and zero dispositions. Studio cannot establish independent authorization or exclusive management access from this local reference. No provisioning or configuration change was attempted.
+Use `--compare` on this controller. It already has a checkpoint. The new match establishes stability across these observations only. F5BIGIP2 still differs from the original historical state. The earlier broker diagnostic returned TRUST_POLICY_MISSING. That diagnostic is now optional via --enterprise. The original journal contains two quarantines and zero dispositions. Studio cannot establish independent authorization or exclusive management access from this local reference. No provisioning or configuration change was attempted.
 
 ## What the paired inspection found
 
