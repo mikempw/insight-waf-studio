@@ -18,7 +18,7 @@ const transactions=new Map([0,1,2].map(n=>['tmsh-rc88-'+n,'transactions.json']))
 const transportKey=scope=>transportScopes.find(key=>scope===key+'-rc91');
 const monitorScopes=['monitorwarn','monitorfix'];
 const monitorKey=scope=>monitorScopes.find(key=>scope===key+'-rc91');
-const recoveryScopes=new Map([['reviewlist-rc91','review-listing'],['diskcheck-rc91','local-requalification'],['requalify-rc91','local-requalification'],['capture-rc91','checkpoint-capture'],['compare-rc91','checkpoint-compare'],['recovery-rc91','saved-recovery']]);
+const recoveryScopes=new Map([['provisioncheck-rc91','provision-check'],['reviewlist-rc91','review-listing'],['diskcheck-rc91','local-requalification'],['requalify-rc91','local-requalification'],['capture-rc91','checkpoint-capture'],['compare-rc91','checkpoint-compare'],['recovery-rc91','saved-recovery']]);
 const known=scope=>recoveryScopes.has(scope)||!!monitorKey(scope)||!!transportKey(scope)||scope==='filter-rc91'||scope==='dnsanswer-rc91'||scope==='shared-rc91'||scope==='namespace-rc91'||scope==='restore-rc91'||scope==='quorum-rc91'||scope==='gateway-rc91'||scope==='tlsorder-rc91'||scope==='transition-rc91'||scope==='dnatwords-rc91'||scope==='availability-rc91'||scope==='priorityedit-rc91'||scope==='dnat-rc91'||scope==='backlog-rc91'||scope==='threshold-rc91'||scope==='dual-rc91'||scope==='affinity-rc91'||scope==='auto-rc91'||scope==='http-rc91'||scope==='edit-rc91'||scope==='acl-rc91'||scope==='order-rc91'||scope==='prior-rc91'||scope==='protocol-rc91'||scope==='transient-rc91'||scope==='ltm-rc91'||operations.has(scope)||transactions.has(scope);
 export function request88(scope){
  check(known(scope));

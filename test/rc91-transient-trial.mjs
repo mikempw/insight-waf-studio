@@ -43,7 +43,7 @@ export function transientVectors(){
 
 // Retain the pinned PTY and echo checks. A validation error must return
 // to batch mode and complete the same explicit discard as a success.
-function validatedProbe(){
+export function validatedProbe(){
  const source=['probe.sh','interactive.sh','transport-probe.sh'].map(file=>
   readFileSync(new URL('../offline/src/'+file,import.meta.url),'utf8').replaceAll('\r\n','\n')).join('\n');
  check(hash(source)===probePin);

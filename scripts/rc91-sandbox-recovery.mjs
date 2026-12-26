@@ -13,7 +13,7 @@ const check=ok=>{if(!ok)throw Error('Recovery inspection incomplete')};
 
 if(import.meta.main)try{
  const args=process.argv.slice(2);
- const scope=args[0]==='--read-reviews'?'reviewlist-rc91':args[0]==='--verify-recovery'?'diskcheck-rc91':args[0]==='--requalify'?'requalify-rc91':args[0]==='--capture'?'capture-rc91':args[0]==='--compare'?'compare-rc91':'recovery-rc91';
+ const scope=args[0]==='--check-provision'?'provisioncheck-rc91':args[0]==='--read-reviews'?'reviewlist-rc91':args[0]==='--verify-recovery'?'diskcheck-rc91':args[0]==='--requalify'?'requalify-rc91':args[0]==='--capture'?'capture-rc91':args[0]==='--compare'?'compare-rc91':'recovery-rc91';
  if(scope!=='recovery-rc91')args.shift();
  const trial=scope==='requalify-rc91'||scope==='diskcheck-rc91';
  const [receipt,anchor,pins,...sockets]=args;
@@ -26,13 +26,17 @@ if(import.meta.main)try{
  const started=Date.now();
  const run=spawnSync(process.execPath,['test/ve-protocol.mjs','root',host,pins,scope+'@'+host,...sockets,anchor,receipt],
   {cwd:fileURLToPath(new URL('../',import.meta.url)),input:request88(scope),encoding:'utf8',
-   stdio:['pipe','pipe','inherit',3,...(scope==='diskcheck-rc91'?[4]:[])],maxBuffer:32768,timeout:scope==='diskcheck-rc91'?2400000:trial||scope==='reviewlist-rc91'?1200000:540000});
+   stdio:['pipe','pipe','inherit',3,...(scope==='diskcheck-rc91'?[4]:[])],maxBuffer:32768,timeout:['provisioncheck-rc91','diskcheck-rc91'].includes(scope)?2400000:trial||scope==='reviewlist-rc91'?1200000:540000});
  check(!run.error&&run.status===0);
  const result=response88(scope,run.stdout);
  check(result.started>=started&&result.finished<=Date.now()&&result.byteRestoreChecked===true&&
   result.profiles.map(p=>p.modules).join('/')==='asm,ltm/apm,ltm');
  if(scope==='capture-rc91')check(result.checkpoint?.action==='CAPTURED'&&result.checkpoint.comparison==='PENDING');
  if(scope==='compare-rc91')check(result.checkpoint?.action==='COMPARED'&&['MATCH','DRIFT'].includes(result.checkpoint.comparison));
+ if(scope==='provisioncheck-rc91'){
+  const {verifyProvisionResult}=await import('../test/rc91-provision-check.mjs');
+  verifyProvisionResult(result);
+ }
  if(scope==='reviewlist-rc91'){
   const {verifyReviewListing}=await import('../test/rc91-local-admission.mjs');
   verifyReviewListing(result);
