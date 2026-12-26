@@ -29,12 +29,16 @@ export function editInspector(native=false,mode='transaction'){
  const target='17.5.1.6';
  async function inspect(base,change,rollback,flow){
   ctx.tx=null;
-  await ctx.onmessage({data:{mode:merge?(rollback?9:1):(rollback?8:7),base,change,target:rollback?target+'\n'+rollback:target,network:'',strict:true,flow}});
+  // Omitting every line of a supplied inverse must test an empty script.
+  // Only a missing argument requests automatic generation.
+  const manual=rollback!=null;
+  if(manual)assert.equal(typeof rollback,'string');
+  await ctx.onmessage({data:{mode:merge?(manual?9:1):(manual?8:7),base,change,target:manual?target+'\n'+rollback:target,network:'',strict:true,flow}});
   const tx=structuredClone(ctx.tx);
   assert.ok(tx.strict&&!tx.error&&!tx.applied&&!tx.native_verified);
   assert.equal(tx.change_report.sha256.proposal,hash(change));
   assert.equal(tx.change_report.sha256.baseline,hash(base));
-  if(rollback)assert.equal(tx.change_report.sha256.rollback,hash(rollback));
+  if(manual)assert.equal(tx.change_report.sha256.rollback,hash(rollback));
   if(native){
    const job={operation:'verify',mode,strict:true,target,base,change,rollback,flow};
    const p=spawnSync(binary,['review','-'],{env:{},input:JSON.stringify(job),timeout:10000,maxBuffer:4*1024*1024});

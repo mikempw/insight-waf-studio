@@ -27,6 +27,8 @@ The 144 unresolved policy routes expose only a configured WAF action and candida
 
 Run `RC91_NATIVE_REPLAY=1 node --test test/rc91-firewall-visibility.test.mjs` with the Linux CLI and `python test/rc91-firewall-visibility-browser.py --installed` with both apps running. The 1,826 reports include 796 initial checks, 1,000 request traces and 30 malformed controls. The original 398 reviews remain held. No TMM packets were sent.
 
+The [supplemental rollback audit](test/rc91-firewall-supplement.test.mjs) replays the same 398 declarations on separate synthetic inventories with AFM and the relevant additional modules. Of those, 383 restored the modeled baseline using generated and supplied commands. The other 15 also require URL filtering, where the original recovery evidence does not cover the module combination. All 1,646 single omissions and 1,646 wrong targets were blocked. The omitted cases include 19 empty supplied scripts. The test harness now explicitly selects supplied rollback for an empty string. Previously it requested a new generated inverse. These checks cannot establish committed recovery on either original VE.
+
 ## DNS answer risks
 
 The same 595 DNS reviews correspond to 1,190 accepted file validations on the original two VEs. The [paired TMSH check](test/rc91-ve-dnsanswer.json) separately tested the visibility of each DNS object type used by these files on TMOS 17.5.1.6 build 0.0.25. Neither lab had GTM provisioned.
