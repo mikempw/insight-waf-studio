@@ -77,7 +77,7 @@ async function pairedInputs(){
 }
 
 test('every VE record retains its outcome, rollback requirement, findings and separate risk decision',async()=>{
- assert.equal(hash(worker),'309f56aa35d8433a7b81cd0c0b039fa994f41ad09946c8a662e2bff8c828ae76');
+ assert.equal(hash(worker),'ff0865fb81f254cc3f8f56a242b257c2ce2b14207e057ba5a5205b5e76b81792');
  const db=new DatabaseSync(':memory:'),inputs=new Map(),counts={};
  try{await refresh(db,undefined,(id,text)=>inputs.set(id,text))}finally{db.close()}
  let blocked=0,review=0,risk=0;

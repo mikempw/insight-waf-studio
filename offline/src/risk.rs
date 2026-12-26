@@ -2,6 +2,7 @@
 // Only copy allowlisted evidence. Never include object bodies or rollback text.
 use super::*;
 use ring::digest::{digest, SHA256};
+mod dns;
 
 pub(super) fn sha(text: &str) -> String {
     digest(&SHA256, text.as_bytes())
@@ -232,6 +233,7 @@ pub(super) fn inspect(r: &mut Value, base: &Db, state: &Db) {
         if let Some((code, reason)) = crate::dns::site_hazard(state, release) {
             factor(&mut factors, code, 80, reason);
         }
+        dns::answer_factors(&mut factors, state, &r["changes"], release);
     }
     if r["mode"] == "merge" && r["target_version"] == "17.5.1.6" && base.len() == 4
         && crate::firewall::detached(state, Some([17, 5, 1, 6])) {
