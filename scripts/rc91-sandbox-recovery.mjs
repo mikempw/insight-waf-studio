@@ -12,14 +12,17 @@ import {studioEnrolled} from '../lib/rc91-studio-policy.mjs';
 const check=ok=>{if(!ok)throw Error('Recovery inspection incomplete')};
 
 if(import.meta.main)try{
- const [receipt,anchor,pins,...sockets]=process.argv.slice(2);
+ const args=process.argv.slice(2);
+ const scope=args[0]==='--capture'?'capture-rc91':args[0]==='--compare'?'compare-rc91':'recovery-rc91';
+ if(scope!=='recovery-rc91')args.shift();
+ const [receipt,anchor,pins,...sockets]=args;
  check(process.platform==='linux'&&process.getuid()>0&&sockets.length===3&&studioEnrolled()&&
   fstatSync(3).isFIFO()&&original().binding.inventory===anchor);
  const raw=readFileSync(userInfo().homedir+'/.local/state/insight-studio/rc57-incidents/expectations.json');
  check(sha(raw)===anchor);
  const {targets,pins:expected}=JSON.parse(raw),host=targets[0].host;
  check(isIPv4(host)&&sha(readFileSync(pins))===expected);
- const started=Date.now(),scope='recovery-rc91';
+ const started=Date.now();
  const run=spawnSync(process.execPath,['test/ve-protocol.mjs','root',host,pins,scope+'@'+host,...sockets,anchor,receipt],
   {cwd:fileURLToPath(new URL('../',import.meta.url)),input:request88(scope),encoding:'utf8',
    stdio:['pipe','pipe','inherit',3],maxBuffer:32768,timeout:540000});
@@ -27,6 +30,8 @@ if(import.meta.main)try{
  const result=response88(scope,run.stdout);
  check(result.started>=started&&result.finished<=Date.now()&&result.byteRestoreChecked===true&&
   result.profiles.map(p=>p.modules).join('/')==='asm,ltm/apm,ltm');
+ if(scope==='capture-rc91')check(result.checkpoint?.action==='CAPTURED'&&result.checkpoint.comparison==='PENDING');
+ if(scope==='compare-rc91')check(result.checkpoint?.action==='COMPARED'&&['MATCH','DRIFT'].includes(result.checkpoint.comparison));
  console.log(JSON.stringify(result));
  process.exitCode=1;
 }catch{
