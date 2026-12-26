@@ -2,9 +2,15 @@
 
 ## Current paired validation
 
+Use the six `-firewall-visibility` files and `SHA256SUMS-firewall-visibility.txt` from RC.91. The [strict replay](RC91-REVIEWS.md) covers 8,880 distinct files on the two original inventories. Both engines block all 4,141 refused files. Of the accepted files, 2,740 pass with modeled restoration on both profiles and 1,973 still require review. Another 26 produced warnings. The [firewall checks](RC91-REVIEWS.md#firewall-attachment-and-access) improve diagnosis without reducing the 1,999 open reviews. Supplemental module profiles do not establish recovery on the original VEs.
+
+The [73 live recovery reviews](RC91-RECOVERY-REVIEWS.md) track separate requirements for committed restoration and service checks. Both VEs remain quarantined for writes. No deployment is qualified.
+
+## Earlier DNS and WAF rollback checks
+
 Use the six `-dns-waf-rollback` files from RC.91. [Current results](RC91-REVIEWS.md) cover the same 8,880 unique inputs on the original two profiles. Both offline engines block 4,141 refused inputs and verify 2,710 accepted inputs with exact modeled restoration. Another 2,003 accepted inputs and 26 warnings still require review. The archive contains validation-only observations. Keep the 73 live recovery reviews and both quarantines open.
 
-The rollback rehearsal compares exact archived profiles for 511 held declarations. A separate [synthetic inventory audit](RC91-REVIEWS.md#rollback-on-a-synthetic-inventory) covers 585 checks on 343 existing proposals. These groups overlap. A different module inventory cannot clear the original review. See [profile comparisons and readbacks](RC91-REVIEWS.md#profile-comparisons-and-readbacks) for reproduction steps and limits.
+The rollback rehearsal compares exact archived profiles for 511 held declarations. A separate [synthetic inventory audit](RC91-REVIEWS.md#rollback-on-a-synthetic-inventory) covers 585 checks on 343 existing proposals. These groups overlap. A different module inventory cannot clear the original review. See [paired acceptance and rollback](RC91-REVIEWS.md#paired-acceptance-and-rollback) for reproduction steps and limits.
 
 ## Earlier refusal checks
 

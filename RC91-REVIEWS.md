@@ -11,6 +11,8 @@ The six `-firewall-visibility` prerelease files use the same 8,880 distinct conf
 
 ## Firewall attachment and access
 
+On 26 December 2026 UTC, each original VE repeated the same 499 existing files on TMOS 17.5.1.6 build 0.0.25. Each accepted 398, rejected 14 through MCPD and refused 87 during syntax checking. All 998 outcomes matched the offline predictions. The [paired receipts](test/rc91-ve-firewall-repeat.json) show unchanged configuration after both validation-only batches. These repeats add no new cases to the catalogue. Run `RC91_NATIVE_REPLAY=1 node --test test/rc91-firewall-repeat.test.mjs` to compare against the previous records.
+
 The [firewall audit](test/rc91-firewall-visibility.test.mjs) covers 398 existing files validated on both original VEs. Neither inventory had nominal AFM. Studio now distinguishes 173 enforced-only attachments, 73 staged-only attachments, four with both modes and 148 with no resolved listener attachment. A detached policy may have other consumers. Review global and route-domain references before removing it.
 
 Use **Open request trace** on an attached service. Compare matching and nonmatching clients and inspect both modes. A staged rule does not deny a request. If an enforced decision cannot be established, Studio withholds the downstream path. Read the blocking rule and check the intended address, protocol, port and range before retrying. Actual filtering still requires a provisioned sandbox and traffic.
@@ -293,7 +295,7 @@ The [warning mappings](test/rc91-warning-comparison.test.mjs) check the exact te
 
 In the configuration merge editor, choose **Rehearse rollback offline**. When a separate inventory restores the model but has a service risk, open **Synthetic inventory · Deployment blocked**. The panel explains the risk, shows the modeled provisioning and keeps the original proposal and baseline intact. It supplies no rollback script for the selected profile.
 
-Both VEs accepted these 489 existing declarations in validation-only trials on the **original** inventories. The 876 comparisons below reran those declarations with additional nominal provisioning in an empty model. Both engines verified complete removal there. They refused 7,788 omissions and 876 wrong targets. A one-command rollback uses only a wrong target because an empty script would request generation.
+Both VEs accepted these 489 existing declarations in validation-only trials on the **original** inventories. The 876 comparisons below reran those declarations with additional nominal provisioning in an empty model. Both engines verified complete removal there. They refused 7,788 omissions and 876 wrong targets. That earlier audit used only a wrong target for a one-command rollback. The firewall audit above also tests empty supplied scripts.
 
 | Service risk in the separate model | Profile checks | Missing steps blocked |
 | --- | ---: | ---: |
