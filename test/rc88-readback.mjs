@@ -269,11 +269,26 @@ export function partitionProbe(){
  fi
  echo UNKNOWN
 }
+tcp_fields(){
+ local marker
+ if marker=$(tmsh -q -c 'list ltm monitor tcp /Common/tcp interval timeout' </dev/null 2>&1 | awk '
+   NR==1 && /^ltm monitor tcp (\/Common\/)?tcp [{][[:space:]]*$/ {header=1;next}
+   header && !end && /^[[:space:]]+interval[[:space:]]+[0-9]+[[:space:]]*$/ {interval++;next}
+   header && !end && /^[[:space:]]+timeout[[:space:]]+[0-9]+[[:space:]]*$/ {seconds++;next}
+   NR==4 && /^[}][[:space:]]*$/ {end=1;next}
+   {bad=1}
+   END{if(!bad && header && end && interval==1 && seconds==1) print "READABLE"}
+ ');then
+  if [ "$marker" = READABLE ];then echo READABLE;return;fi
+ fi
+ echo UNKNOWN
+}
 review_namespace(){
  local marker
  marker=$(namespace "$1")
  case "$1:$marker" in
-  "ltm monitor tcp:UNKNOWN"|"ltm rule:UNKNOWN"|"security log profile:UNKNOWN") partition_only "$1";;
+  "ltm monitor tcp:UNKNOWN") tcp_fields;;
+  "ltm rule:UNKNOWN"|"security log profile:UNKNOWN") partition_only "$1";;
   *) echo "$marker";;
  esac
 }`;

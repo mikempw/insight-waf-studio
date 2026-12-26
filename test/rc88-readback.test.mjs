@@ -178,3 +178,22 @@ test('narrow reads accept only complete partition rows for the three ambiguous f
  for(const text of ['',valid.slice(0,-2),valid+'warning',valid.replace('partition','private'),valid.replace('ltm rule','ltm pool')])
   assert.equal(run('UNKNOWN',text),'UNKNOWN');
 });
+
+test('the built-in TCP monitor accepts only an exact interval and timeout response',
+ {skip:process.platform!=='linux'},async()=>{
+ const {partitionProbe}=await import('./rc88-readback.mjs');
+ const text='ltm monitor tcp /Common/tcp {\n    interval 5\n    timeout 16\n}\n';
+ const run=answer=>{
+  const r=spawnSync('/bin/bash',['-c',`set -eo pipefail
+   namespace(){ echo UNKNOWN; }
+   tmsh(){ [[ "$3" = 'list ltm monitor tcp /Common/tcp interval timeout' ]] || exit 1;printf '%s' "$ANSWER"; }
+   ${partitionProbe()}
+   review_namespace 'ltm monitor tcp'
+  `],{env:{ANSWER:answer},encoding:'utf8'});
+  assert.equal(r.status,0);
+  return r.stdout.trim();
+ };
+ assert.equal(run(text),'READABLE');
+ for(const bad of ['',text.replace('timeout','interval'),text+'warning',text.replace('/Common/tcp','other'),text.replace('5','x')])
+  assert.equal(run(bad),'UNKNOWN');
+});
