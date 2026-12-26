@@ -9,6 +9,10 @@ The six `-disabled-modules` prerelease files use the same 8,880 distinct configu
 | Warning | 26 | 26 | 0 | 0 |
 | Total | 4,990 | 1,999 | 2,474 | 517 |
 
+## Sandbox recovery and module readback
+
+The [paired inspection](RC91-SANDBOX-RECOVERY.md#what-the-paired-inspection-found) matched four encrypted files and found hidden declarations in 1,667 of the 1,973 accepted reviews. Run `node scripts/rc91-review-readback.mjs --details` for the per-input evidence. The inspection leaves the catalogue and strict counts unchanged.
+
 ## Disabled module rollback
 
 If a target export explicitly disables LTM or has an ambiguous LTM provisioning entry, Studio now blocks rollback verification for the affected LTM changes. A virtual server using the websecurity profile also needs ASM availability. Look for `MODULE_DISABLED` in the findings. Confirm the actual target provisioning and read back the affected objects. Load the current inventory and rerun the change. Editing the provisioning text to force a pass would describe a different target.

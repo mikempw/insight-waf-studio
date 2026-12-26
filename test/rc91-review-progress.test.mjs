@@ -1,10 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {crossCheck,readbackGaps} from '../scripts/rc91-review-readback.mjs';
 import {reviewAudit,assignReview} from '../scripts/rc91-review-progress.mjs';
 import {start,readReceipt,compareForecasts} from '../scripts/rc91-review-baseline.mjs';
 
 
 test('triage preserves overlap and stops on an unknown review',()=>{
+ const kinds={'gtm pool a':'HIDDEN','gtm wideip a':'UNKNOWN'};
+ assert.deepEqual(readbackGaps('gtm pool aaaa /Common/v6 { }\ngtm wideip a /Common/a { }',
+  ['asm,ltm'],[{modules:'asm,ltm',namespaces:kinds},{modules:'apm,ltm',namespaces:kinds}]),
+  [{modules:'asm,ltm',hidden:[],unknown:['gtm wideip a']}]);
  assert.deepEqual(assignReview('gtm pool a /Common/example { }\nsecurity firewall policy /Common/test { }\n',true),
   ['firstUse','dns','firewall']);
  assert.deepEqual(assignReview('apm aaa ldap /Common/qa { password @EPHEMERAL@ }',false),['credential','access']);
@@ -37,6 +42,17 @@ test('RC.91 replay requires paired evidence for both accepted and refused change
  const {summary,digest,rows}=report.acceptedReviews;
  assert.equal(digest,'f405d07302bb1ec4d780de39646f3c0956750a3531db3537af0d7b0930c8c399');
  assert.equal(rows.length,1973);
+ const observation=await crossCheck(report,true);
+ assert.deepEqual(observation.summary,{bothHidden:1371,asmOnlyHidden:296,apmOnlyHidden:0,
+  noHiddenDeclaration:306,monitorWarnings:19,accessWarnings:7});
+ assert.equal(observation.reviewed,1999);
+ assert.equal(observation.freshDeviceChecks,0);
+ assert.equal(observation.deploymentEnabled,false);
+ assert.equal(observation.rollbackVerified,false);
+ assert.doesNotMatch(JSON.stringify(observation),/\/Common\/|@EPHEMERAL@|password|private.?key/i);
+ const altered=structuredClone(report);
+ altered.acceptedReviews.rows[0].sha256='0'.repeat(64);
+ await assert.rejects(crossCheck(altered),assert.AssertionError);
  assert.equal(rows.filter(r=>r.topics.length>1).length,957);
  assert.deepEqual(Object.fromEntries(Object.entries(summary).map(([name,g])=>{
   assert.equal(g.inputs,g.both+g.asmLtmOnly+g.apmLtmOnly);

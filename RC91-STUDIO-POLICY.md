@@ -1,5 +1,7 @@
 # RC.91 Studio management reservation
 
+See the [RC.91 sandbox recovery inspection](RC91-SANDBOX-RECOVERY.md) to compare the four encrypted files with both running VEs.
+
 ## Result on the original controller
 
 The controller enrolled the original sandbox pair on 24 December 2026. The [two-pass observation](test/rc91-ve-policy-observation.json) ran from 16:15:35 to 16:18:07 UTC on TMOS 17.5.1.6 build 0.0.25. Both the ASM + LTM and APM + LTM scopes matched across the two passes. Both differ from the historical baseline in software update status. This record is a diagnostic, outside the frozen qualification counts.
