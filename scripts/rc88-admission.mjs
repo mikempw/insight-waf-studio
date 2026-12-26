@@ -1,54 +1,19 @@
 // Read-only split-commit diagnostic. The independent archive can acknowledge
 // a retirement before the SQLite transaction commits. A zero local count
 // alone cannot tell an operator whether another decision can be requested.
-import {createHash,verify} from 'node:crypto';
-import {lstatSync,readFileSync,realpathSync} from 'node:fs';
-import {userInfo} from 'node:os';
-import {DatabaseSync} from 'node:sqlite';
+import {original,readSnapshot} from '../lib/rc91-original-journal.mjs';
+import {withStudioReservation} from '../lib/rc91-studio-policy.mjs';
+export {original};
+import {verify} from 'node:crypto';
 import {isDeepStrictEqual} from 'node:util';
 import {broker,compareCandidate,installedBroker} from '../lib/disposition-broker.mjs';
 import {auditDisposition} from '../lib/incident-audit.mjs';
 import {exactFields} from '../lib/incident-review.mjs';
 import {retirementPayload} from '../lib/incident-retirement.mjs';
-import {inspectJournal} from '../lib/journal-integrity.mjs';
-import {labJournal} from '../test/rc57-authority.mjs';
-import {compareIncidents} from '../test/rc58-review.mjs';
 
 const check=ok=>{if(!ok)throw Error('Unconfirmed admission evidence')};
-const hash=bytes=>createHash('sha256').update(bytes).digest('hex');
 const hold=reason=>({status:'HOLD',reason,historicalRecoveryVerified:false,
  exclusiveWriterProven:false,reentryAuthorized:false,deploymentEnabled:false});
-
-function identity(path){
- const st=lstatSync(path,{bigint:true});
- check(st.isFile()&&st.uid===BigInt(process.getuid())&&st.nlink===1n&&
-  (st.mode&0o7777n)===0o600n&&realpathSync(path)===path);
- return [st.dev,st.ino,st.size,st.ctimeNs,st.mtimeNs];
-}
-function read(path,work){
- const db=new DatabaseSync(path,{readOnly:true});
- try{
-  db.exec('PRAGMA trusted_schema=OFF; PRAGMA query_only=ON; BEGIN');
-  return work(db);
- }finally{db.close()}
-}
-export function original(){
- const base=userInfo().homedir+'/.local/state/insight-studio/rc57-incidents/';
- const manifest=base+'expectations.json',backup=base+'rc50.sqlite',path=labJournal();
- const files=()=>[path,manifest,backup].map(identity);
- const ids=files(),bytes=readFileSync(manifest),{targets,archive}=JSON.parse(bytes);
- check(hash(readFileSync(backup))===archive);
- const result=read(path,db=>read(backup,prior=>{
-  const summary=inspectJournal(db,{includeRecovery:true});
-  check(prior.prepare('PRAGMA integrity_check').get().integrity_check==='ok');
-  const journalDigest=compareIncidents(prior,db,targets);
-  const pair=db.prepare("SELECT target,scope FROM rehearsals WHERE state='QUARANTINED' ORDER BY scope")
-   .all().map(r=>[r.target,r.scope]);
-  return {path,ids,summary,binding:{inventory:hash(bytes),journalDigest,pair}};
- }));
- check(isDeepStrictEqual(ids,files()));
- return result;
-}
 
 // The only remote action is a signed read from the installed local broker.
 // No prepare, window, review, archive write or device inspection is requested.
@@ -85,7 +50,7 @@ export function diagnoseAdmission(readOriginal,openBroker,clock=Date.now){
   }else{
    // Check the signed bytes against the two original scopes and trace even
    // when no local retirement exists. Never replay or insert the receipt.
-   const payload=read(path,db=>retirementPayload(db,request,trust,recordedAt));
+   const payload=readSnapshot(path,db=>retirementPayload(db,request,trust,recordedAt));
    check(verify(null,Buffer.from(payload),keys.disposition,Buffer.from(request.signature,'hex')));
   }
   reason='CONTROLLER_CHANGED_OR_STALE';
@@ -97,7 +62,6 @@ export function diagnoseAdmission(readOriginal,openBroker,clock=Date.now){
 }
 
 export async function inspectStudioPair(){
- const {withStudioReservation}=await import('../lib/rc91-studio-policy.mjs');
  return withStudioReservation('local-check',()=>{
   const {quarantined,dispositions,recovery}=original().summary;
   return {...hold('COMMITTED_RECOVERY_UNVERIFIED'),quarantined,dispositions,missingPlans:recovery.missingPlans,
