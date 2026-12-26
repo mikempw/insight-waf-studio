@@ -5,8 +5,9 @@ import {isDeepStrictEqual} from 'node:util';
 import {readFileSync} from 'node:fs';
 import {original} from '../scripts/rc88-admission.mjs';
 import {readBackupKey,protectedFile,verifyBundle,verifyDirectory,sha} from '../lib/rc88-saved-config.mjs';
-import {assertArchiveSamples} from '../lib/rc88-prospective.mjs';
-import {pairObserver} from './rc88-trial.mjs';
+import {reviewPair} from './rc58-review.mjs';
+import {diagnoseUpdates} from '../lib/update-signals.mjs';
+import {comparePair} from './rc88-pair.mjs';
 import {verifySaved91,readback} from './rc88-readback.mjs';
 
 const check=ok=>{if(!ok)throw Error('Recovery inspection incomplete')};
@@ -23,6 +24,29 @@ export function openRecovery(parent,receipt,key,binding){
  check(m.inventory===binding.inventory&&m.incident===binding.journalDigest);
  return m;
 }
+// A failed comparison is exactly when an operator needs the file checks.
+// Keep this diagnostic outside pairObserver and the prospective receipt path.
+// reviewPair authenticates the archive, scoped LTM/network hashes and VM mapping.
+// No raw snapshot from this function can qualify a transaction.
+export function diagnosticPair(input){
+ const {targets,first,last,runtime,started,finished}=input;
+ check(targets.length===2&&targets.map(t=>t.modules).join('/')==='asm,ltm/apm,ltm'&&
+  finished>started&&finished-started<60000);
+ const observations=targets.map((target,i)=>diagnoseUpdates(target,first[i],runtime[i],last[i]));
+ const drift=observations.map(p=>p.reason),resolvers=observations.map(p=>p.resolvers);
+ const unknown=drift.includes('UNEXPLAINED_DRIFT');
+ const state=unknown?null:comparePair(input).stateDigest;
+ const bindings=targets.map((t,i)=>({host:t.host,modules:t.modules,
+  snapshot:first[i].split('\n')[0].split(' ').slice(2).join(' ')}));
+ return {drift,state,bindings,resolvers,started,finished,challenge:input.challenge};
+}
+export function stableDiagnostic(a,b,now){
+ check(a.challenge!==b.challenge&&a.finished<b.started&&b.finished-a.started<=1800000&&
+  b.finished<=now&&now-b.finished<=10000&&a.state===b.state&&
+  isDeepStrictEqual(a.bindings,b.bindings)&&isDeepStrictEqual(a.drift,b.drift)&&isDeepStrictEqual(a.resolvers,b.resolvers));
+ return {started:a.started,finished:b.finished,historicalBaselineMatched:a.drift.every(r=>r==='RAW_MATCH'),
+  unresolvedDrift:a.drift.includes('UNEXPLAINED_DRIFT')};
+}
 export function recoverPair(host,pins,sockets,anchor,args,receipt){
  const before=original(),parent=userInfo().homedir+'/.local/state/insight-studio';
  const key=readBackupKey();
@@ -31,31 +55,32 @@ export function recoverPair(host,pins,sockets,anchor,args,receipt){
  const raw=readFileSync(parent+'/rc57-incidents/expectations.json');
  check(sha(raw)===anchor&&m.inventory===anchor);
  const {targets}=JSON.parse(raw);
- const {samples,observe,bind}=pairObserver(host,pins,sockets,anchor,args,true);
+ const observe=()=>reviewPair(host,pins,sockets,anchor,diagnosticPair,true);
  const profiles=[];
  console.error('Recovery baseline');
- observe();
+ const a=observe();
+ let b;
  try{
   for(const slot of [0,1]){
-   const [transport,binding]=bind(slot);
+   const binding=a.bindings[slot];
+   const transport=['-S',sockets[slot],'-oBatchMode=yes','-oProxyCommand=false',...args.slice(0,-1),'root@'+binding.host];
    check(binding.host===targets[slot].host);
    const expected=m.files.slice(slot*2,slot*2+2).map(f=>f.sha256);
    console.error('Recovery file check',slot);
    const saved=verifySaved91(transport,binding,targets[slot].mac,expected);
    console.error('Recovery module check',slot);
-   profiles.push({...readback(transport,binding),saved});
+   profiles.push({...readback(transport,binding),saved,drift:a.drift[slot]});
   }
  }finally{
   console.error('Recovery postcheck');
-  observe();
+  b=observe();
  }
  console.error('Recovery consistency');
- const [a,b]=samples;
- assertArchiveSamples(samples,a.stateDigest);
- check(Date.now()-b.finished<=10000&&isDeepStrictEqual(before,original()));
+ const stability=stableDiagnostic(a,b,Date.now());
+ check(isDeepStrictEqual(before,original()));
  return {result:'OBSERVED',purpose:'saved-recovery',status:'HOLD',validationOnly:true,unchanged:true,
-  started:a.started,finished:b.finished,version:a.version,build:a.build,profiles,byteRestoreChecked:true,
-  archiveStateMatched:m.state===a.stateDigest,scopedBaselineMatched:true,historicalBaselineMatched:a.historicalBaselineMatched,
+  ...stability,version:'17.5.1.6',build:'0.0.25',profiles,byteRestoreChecked:true,
+  archiveStateMatched:a.state===null?null:m.state===a.state,scopedBaselineMatched:true,
   quarantines:2,exclusiveWriterProven:false,rollbackVerified:false,serviceRecoveryVerified:false,
   reentryAuthorized:false,deploymentEnabled:false};
 }

@@ -53,3 +53,19 @@ test('shell checks bound MAC, scope, files and snapshot on both sides and reject
  assert.ok(savedResult91(good.stdout,expected).matched);
  assert.notEqual(run(mac.replace(/1$/,'2')).status,0);
 });
+
+test('a stable unexplained difference remains visible only to passive recovery diagnostics',async()=>{
+ const {diagnosticPair,stableDiagnostic}=await import('./rc91-recovery.mjs');
+ const targets=['asm,ltm','apm,ltm'].map((modules,i)=>({mac:mac.slice(0,-1)+(i+1),modules,
+  host:'192.0.2.'+(i+1),running:sha('history')}));
+ const first=targets.map(t=>t.mac+' '+t.modules+' '+binding.snapshot+'\nUNCLASSIFIED NONE\nSIGNALS 1 0 0 0 0');
+ const input={targets,first,last:first.slice(),runtime:targets.map(t=>'EMPTY '+t.mac),started:1,finished:2,challenge:'a'};
+ const a=diagnosticPair(input),b=diagnosticPair({...input,challenge:'b',started:3,finished:4});
+ assert.equal(a.state,null);
+ assert.deepEqual(stableDiagnostic(a,b,5),{started:1,finished:4,historicalBaselineMatched:false,unresolvedDrift:true});
+ assert.throws(()=>stableDiagnostic(a,a,5));
+ assert.throws(()=>stableDiagnostic(a,b,10005));
+ assert.throws(()=>stableDiagnostic(a,{...b,bindings:b.bindings.toReversed()},5));
+ assert.throws(()=>diagnosticPair({...input,last:[first[0],first[1]+'extra']}));
+ assert.throws(()=>diagnosticPair({...input,runtime:['NONEMPTY',input.runtime[1]]}));
+});
