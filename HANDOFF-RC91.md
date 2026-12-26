@@ -1,5 +1,13 @@
 # Insight BIG-IP Studio RC.91
 
+## 26 December 2026 · Paired recovery and open reviews
+
+One enrolled Studio operator ran [the combined check](RC91-SANDBOX-RECOVERY.md#check-both-disks-and-the-live-pair-together). Both protected VM disks authenticated, both VEs matched the current checkpoint and MCPD accepted nine validation-only batches per device. No guest or device configuration was changed. Read the returned `progress` for that invocation. Standalone status checks cannot inherit a previous device observation.
+
+The earlier isolated guests reported invalid licenses. A licensed guest restore, a controlled committed trial, exact rollback and service checks remain outstanding. Both historical write holds remain, including the older APM + LTM baseline difference. Enterprise incident processing is optional for sandbox validation.
+
+See [the paired visibility results](RC91-REVIEWS.md#paired-readback-for-the-frozen-reviews) and run `node scripts/rc91-review-readback.mjs --csv` for per-proposal next checks. These readbacks classify gaps in the existing review set. They do not constitute 1,999 new MCPD submissions. Use the current source build for these commands. Earlier download artifacts retain their published checksums.
+
 ## Current paired validation
 
 [Disabled module rollback](RC91-REVIEWS.md#disabled-module-rollback) fixes 4,790 incorrect rollback passes affecting 2,389 distinct existing proposals on altered inventories. Test both a clean import and a change of inventory after an earlier pass. A disabled module must clear the previous undo option. The real VE observations come from the original inventories. Neither VE was reprovisioned for this test.

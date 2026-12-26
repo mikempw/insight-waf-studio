@@ -13,6 +13,24 @@ The six `-disabled-modules` prerelease files use the same 8,880 distinct configu
 
 The [paired inspection](RC91-SANDBOX-RECOVERY.md#what-the-paired-inspection-found) matched four encrypted files and found hidden declarations in 1,667 of the 1,973 accepted reviews. Run `node scripts/rc91-review-readback.mjs --details` for the per-input evidence. The inspection leaves the catalogue and strict counts unchanged.
 
+## Paired readback for the frozen reviews
+
+On 26 December 2026 the controller queried 55 named object families and four prior settings on both original VEs. The [first result](test/rc91-ve-review-listing.json) used the full listing format. The [repeat](test/rc91-ve-review-repeat.json) used a partition-only query for ambiguous responses. Both matched the encrypted checkpoint. The earlier 14-family comparison above remains reproducible.
+
+| Accepted proposal with strict rollback still under review | Count |
+| --- | ---: |
+| Hidden declaration on both affected profiles | 1,548 |
+| Hidden declaration on the ASM + LTM profile only | 185 |
+| Hidden declaration on the APM + LTM profile only | 196 |
+| No hidden or unknown declaration on the affected profiles | 44 |
+| Total | 1,973 |
+
+The broader readback identified 262 additional accepted proposals with at least one hidden family. Visibility is evaluated for the profiles that still require strict review. Some plans include more than one module. A hidden family does not overturn a recorded acceptance.
+
+Of the 44 remaining proposals, 37 include SSLO provisioning, six concern NTP, analytics or URL database settings and one names an absent TLS certificate. Confirm the prior persisted stanza and side effects before claiming exact restoration. For the TLS case, supply a valid binding and test the changed proposal separately. Another 19 proposals have monitor warnings and seven have APM log warnings. Those 26 warnings remain separate from the 1,973 accepted cases.
+
+Run `node scripts/rc91-review-readback.mjs --paired --details` for the paired mapping or `node scripts/rc91-review-readback.mjs --csv > reviews.csv` for a spreadsheet. Add `--native` in the prepared Rust checkout to compare the two engines. The command reads recorded results and contacts no device. It emits proposal digests and remediation guidance, with no raw configurations. The original audit is still available without these flags.
+
 ## Disabled module rollback
 
 If a target export explicitly disables LTM or has an ambiguous LTM provisioning entry, Studio now blocks rollback verification for the affected LTM changes. A virtual server using the websecurity profile also needs ASM availability. Look for `MODULE_DISABLED` in the findings. Confirm the actual target provisioning and read back the affected objects. Load the current inventory and rerun the change. Editing the provisioning text to force a pass would describe a different target.
