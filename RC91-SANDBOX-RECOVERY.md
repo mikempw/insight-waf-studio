@@ -291,3 +291,21 @@ The [recorded comparison](test/rc91-ve-maintenance-ssl.json) covers one specific
 The first attempt to collect both responses failed in the controller because its parser used literal backslash characters between lines. It contributes no evidence. After fixing the parser, the successful paired measurement completed at 18:32 UTC on 26 December 2026. The current `--postssl` operation tests the two protected settings. The earlier omission remains a recorded negative control only.
 
 This resolves the effect of the representation difference on MCPD acceptance for the tested binding. It does not recover any old secret, certify other keys, establish historical byte equality or prove a live TLS handshake. Studio never receives the protected values. Run `node --test test/rc91-maintenance.test.mjs` to verify the evidence, negative controls and tamper cases offline.
+
+## Repeat the frozen application inputs
+
+The paired run on 26 December 2026 took 76 minutes. Use the attended session setup above, the enrolled controller and the existing encrypted post-maintenance reference. Keep all three authenticated control sessions available through the final paired reads. Do not recapture a reference to handle drift. Confirm known device identities, build, module profiles and the retained 114 GiB configuration before starting.
+
+```bash
+umask 077
+set -o pipefail
+backup_key Open | node scripts/rc91-sandbox-recovery.mjs --postheld \
+  "$receipt" "$anchor" "$pins" "$first" "$second" "$hypervisor" \
+  3<&0 </dev/null > "$work/paired-application-repeat.json"
+```
+
+This fixed MCP operation accepts no caller commands, file bodies or indexes. It checks all 1,999 existing input digests for both profiles before submitting files. Both devices process one file at a time, in parallel with each other. Each request verifies a temporary file, removes it and compares the running, network and LTM fingerprints. A changed snapshot, unrecognized response, rejection or missing result stops the batch without publishing a complete comparison. The controller verifies the encrypted pair before and after the run. The three-hour time allowance is specific to the whole paired report. The normal half-hour limit remains for individual inspections.
+
+As with the other post-maintenance checks, exit 1 with a complete, verified HOLD record means the read finished with deployment blocked. Exit 2 indicates an incomplete inspection. Check the receipt and error output before retrying. Only outcome codes, input bindings and the original sanitized comparison fields belong in evidence. Keep private sessions and recovery material outside Git.
+
+The live operation started at commit `63c0056`. The controller's final receipt reader used the batch duration limit in `16ad694`. The device requests and per-file comparisons were unchanged. Both final states matched the separate post-maintenance reference. The original historical drift and both quarantine records remain. See [paired comparison](RC91-REVIEWS.md#fresh-paired-mcpd-results-on-26-december-2026) to reproduce the results.

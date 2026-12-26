@@ -1,5 +1,21 @@
 # RC.91 offline review progress
 
+## Fresh paired MCPD results on 26 December 2026
+
+Both enrolled VEs repeated every frozen review using `load sys config verify merge` on TMOS 17.5.1.6 build 0.0.25. The [paired receipt](test/rc91-ve-held-repeat.json) covers 3,998 observations. The 1,999 proposals comprise 1,998 literal files and the existing part 0 index 2 template, which the VE populates with a temporary value. Its digest binds the template. The generated values are never recorded.
+
+| MCPD outcome | ASM + LTM | APM + LTM | Disagreements with earlier observations |
+| --- | ---: | ---: | ---: |
+| Accepted without warnings | 1,973 | 1,973 | 0 |
+| Monitor timing warning | 19 | 19 | 0 |
+| Access logging warning | 7 | 7 | 0 |
+
+Use `node scripts/rc91-held-results.mjs --native --csv > paired-reviews.csv` in the prepared Linux checkout. Without `--csv` it prints the comparison totals. This offline command reproduces the paired comparison, checks the two prediction engines and joins the receipt after prediction. The last four columns distinguish the literal input or template, each VE's later result and the comparison. The older readback fields still describe the initial inspection after restart. See **Next checks** for the previously tested remedies to all 26 warnings. This run used the original inputs.
+
+The [ordered positions](test/rc91-held-positions.json) resolve against the existing fixture generators. Exactly one outcome character per position per profile represents clean acceptance (`A`), monitor warning (`M`) or access logging warning (`L`). The importer checks the order, file digest sequence and paired reference. It rejects missing rows and counts outcome differences separately. The [live procedure](RC91-SANDBOX-RECOVERY.md#repeat-the-frozen-application-inputs) is separate from this offline export.
+
+**Forward comparison is complete for this set.** No application file was committed. The 1,999 strict reviews still require rollback or other operational evidence. Hidden declarations affect 1,936 of these inputs. The other 63 have missing prior-state or provisioning proof, a missing certificate binding or monitor warnings. The three earlier resource refusals affect six proposals. Acceptance with the existing module profiles supplies no evidence of module activation, TMM behavior or recovery.
+
 The six `-disabled-modules` prerelease files use the same 8,880 distinct configuration inputs as [the HTTP profile build](RC91-HTTP-PROFILES.md). The comparison covers 96 groups and 17,882 observations, including duplicates and both module profiles. Each SHA-256 input counts once in this table. An input remains under review if either profile still returns REVIEW.
 
 | Recorded appliance outcome | At freeze | Still under review | Changed to FAIL | Passed on both profiles after review |

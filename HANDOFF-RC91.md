@@ -1,5 +1,11 @@
 # Insight BIG-IP Studio RC.91
 
+## 26 December 2026 · 3,998 paired application checks complete
+
+Both real VEs repeated all 1,999 held proposals through MCPD verify-merge. Each returned 1,973 clean acceptances and the same 26 warnings. All decisions matched the original receipts. Both post-maintenance references matched. The previous entries below describe earlier stages. Read the [paired results and CSV procedure](RC91-REVIEWS.md#fresh-paired-mcpd-results-on-26-december-2026) first.
+
+The remaining work concerns recovery and service behavior. Both original incident plans are missing. The controller has no exclusive management fence or verified committed inverse. Preserve the incident records, both reference generations and the disk snapshots. Leave F5BIGIP2 at 114 GiB. The three refusal groups still affect six proposals. No catalogue expansion, new module activation, quarantine clearance or production release occurred.
+
 ## 26 December 2026 · Post-maintenance baseline, SSL and module results
 
 Read the [full post-maintenance reference procedure](RC91-SANDBOX-RECOVERY.md#full-post-maintenance-reference-on-both-ves) and [the latest paired resource results](RC91-REVIEWS.md#resource-checks-at-114-gib) first. Both current full states matched the separate encrypted reference. The original checkpoint still reports DRIFT. Do not repeat the capture. MCPD rejected the SSL omission and accepted both existing encrypted settings separately on the APM + LTM appliance. No passphrase or key file was exported.
