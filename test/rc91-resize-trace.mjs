@@ -9,7 +9,10 @@ function check(ok){if(!ok)throw Error('Resize evidence incomplete')}
 // Python 2 on this VE, Python 3 for fixture tests. Hash bytes as received.
 // Only the historical layout comparison omits a line. Unlike its older
 // collector, refuse software update stanzas instead of skipping them.
-export const projection=String.raw`
+const oldDisk={size:115712,free:39132};
+const currentDisk={size:116736,free:40156};
+function deviceProgram(source,target){
+ return String.raw`
 import sys,hashlib,re
 def require(ok):
  if not ok: sys.exit(1)
@@ -41,19 +44,25 @@ for line in stream:
   once("protected")
   omit=True
  if section=="disk" and line.split()[:1] in ([b"size"],[b"vg-free"],[b"vg-in-use"]):
-  if line==b"    size 116736\n":
+  if line==b"    size ${source.size}\n":
    once("size")
-   line=b"    size 115712\n"
-  elif line==b"    vg-free 40156\n": once("free")
+   line=b"    size ${target.size}\n"
+  elif line==b"    vg-free ${source.free}\n": once("free")
   elif line==b"    vg-in-use 76360\n": once("used")
   else: sys.exit(1)
  if not omit: partial.update(line)
- if section=="disk" and line==b"    vg-free 40156\n": line=b"    vg-free 39132\n"
+ if section=="disk" and line==b"    vg-free ${source.free}\n": line=b"    vg-free ${target.free}\n"
  full.update(line)
  if not omit: layout.update(line)
 require(section is None and len(seen)==5)
 for h in (raw,full,partial,layout): print(h.hexdigest())
 `;
+}
+// Keep the same field constraints on both boots. The unadjusted copy
+// comparison also supplies a control for the protected-line omission.
+export const projection=deviceProgram(currentDisk,oldDisk);
+export const restoredLayout=deviceProgram(oldDisk,oldDisk);
+export const restoredAt114=deviceProgram(oldDisk,currentDisk);
 export function resizeScript(){
  return `set -eo pipefail
 export LC_ALL=C

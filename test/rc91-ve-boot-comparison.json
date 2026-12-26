@@ -1,0 +1,67 @@
+{
+  "purpose": "licensed-snapshot-boot",
+  "status": "HOLD",
+  "version": "17.5.1.6",
+  "build": "0.0.25",
+  "modules": "apm,ltm",
+  "source": "powered-off snapshot",
+  "temporaryCopy": {
+    "completedAt": [
+      "2026-12-26T17:44:56.028Z",
+      "2026-12-26T17:46:16.896Z"
+    ],
+    "purpose": "temporary-restore",
+    "status": "HOLD",
+    "loadSucceeded": true,
+    "active": true,
+    "licenseReady": true,
+    "provisionReady": true,
+    "diskGiB": 113,
+    "configGiB": 6,
+    "secondRawMatched": false,
+    "earlierLayoutMatched": true,
+    "rollbackVerified": false,
+    "deploymentEnabled": false,
+    "savedFilesMatched": 4,
+    "firstRawMatched": true,
+    "bothStable": true
+  },
+  "returnDisk": {
+    "completedAt": [
+      "2026-12-26T17:49:02.128Z",
+      "2026-12-26T17:49:42.417Z"
+    ],
+    "purpose": "resize-trace",
+    "status": "HOLD",
+    "modules": "apm,ltm",
+    "rawMatched": false,
+    "fullAfterDiskAdjustmentMatched": false,
+    "historicalLayouts": 2,
+    "sizeOnlyLayoutMatched": false,
+    "bothFieldsLayoutMatched": true,
+    "omittedProtectedLinesInLayout": 1,
+    "softwareUpdateStanzas": 0,
+    "keyUsabilityVerified": false,
+    "rollbackVerified": false,
+    "reentryAuthorized": false,
+    "deploymentEnabled": false,
+    "restoredCopyFullAfterDiskAdjustmentMatched": false,
+    "savedFilesMatched": 4,
+    "firstRawMatched": true,
+    "bothStable": true
+  },
+  "returnSnapshotCreated": true,
+  "originalBytesWrittenWhileDetached": 0,
+  "temporaryDiskRemoved": true,
+  "vmConfigurationMatchedExceptSnapshotParent": true,
+  "archiveRestoreVerified": false,
+  "serviceRecoveryVerified": false,
+  "rollbackVerified": false,
+  "reentryAuthorized": false,
+  "deploymentEnabled": false,
+  "readback": {
+    "started": 1798307409643,
+    "finished": 1798307627527,
+    "sha256": "83a8bb104a4bec636b82861fbd51b7facaec5647f074c3a3bbaa84a71837e923"
+  }
+}

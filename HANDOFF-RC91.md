@@ -1,5 +1,11 @@
 # Insight BIG-IP Studio RC.91
 
+## 26 December 2026 · F5BIGIP2 licensed snapshot test and return
+
+Read the [snapshot test record](RC91-SANDBOX-RECOVERY.md#licensed-boot-of-the-113-gib-snapshot). The 113 GiB snapshot booted with a working license in a temporary disk copy on F5BIGIP2. The full checkpoint still differed at 113 GiB. The operator returned the VM to its original 114 GiB disk, verified the 6 GiB /config volume and removed the temporary copy. The fresh return snapshot is now the parent. Keep it and the two earlier snapshots protected. Preserve the existing unused disk.
+
+A successful snapshot boot does not verify restoration of a customer change. Both quarantines, both missing incident plans and all 1,999 review holds remain. Do not repeat the disk expansion, normalize a protected field for admission or capture a replacement reference over the mismatch.
+
 ## 26 December 2026 · Paired comparison after expansion
 
 Start with the [repeat inspection](RC91-SANDBOX-RECOVERY.md#two-field-comparison) and [updated review counts](RC91-REVIEWS.md#visibility-across-all-outcomes). Two runs confirmed that size and free space account for the layout change on F5BIGIP2. The layout omits a protected SSL line. The full reference still differs even after accounting for both disk fields. Neither the layout nor a repeated observation can replace the full reference.
