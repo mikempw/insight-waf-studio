@@ -66,9 +66,12 @@ function run(pair,script){
  const fixed=pairedTransport(...pair);
  const st=lstatSync(fixed[1]);
  check(st.isSocket()&&st.uid===process.getuid()&&(st.mode&0o077)===0);
- const r=spawnSync('/usr/bin/ssh',[...fixed,'bash -s'],{
-  input:script,stdio:['pipe','pipe','ignore'],encoding:'utf8',timeout:90000,maxBuffer:2048
+ // Keep the fixed command stream separate from TMSH standard input.
+ const command="/bin/bash -c '"+script.replaceAll("'","'\\''")+"'";
+ const r=spawnSync('/usr/bin/ssh',[...fixed,command],{
+  input:pair[1].snapshot+'\n',stdio:['pipe','pipe','ignore'],encoding:'utf8',timeout:90000,maxBuffer:2048
  });
+ if(r.status!==0||r.error)console.error('Maintenance probe stopped',r.status??'transport');
  check(r.status===0&&!r.error);
  return r.stdout;
 }
@@ -81,17 +84,17 @@ printf '%s\\n' "\${meta%%$'\\n'*}"
 }
 export function bindingScript(expected){
  check(/^17\.5\.1\.6 0\.0\.25 nominal Standalone(?: [0-9a-f]{64}){3}$/.test(expected));
- return validatedProbe()+`
+ return 'IFS= read -r -t 10 expected || exit 69\n'+validatedProbe()+`
 set -eo pipefail
 unset LC_ALL
-[[ "$mode" = PTY && "$first" = '${expected}' ]] || exit 75
+[[ "$mode" = PTY && "$first" = "$expected" ]] || exit 75
 meta=$( ${inventory}
 ) || exit 79
 key=\${meta#*$'\\n'}
 [[ "$key" =~ ^/Common/[A-Za-z0-9_][A-Za-z0-9._-]{0,99}\\.key$ ]] || exit 80
 cert=\${key%.key}.crt
 [[ "$(snapshot)" = "$first" ]] || exit 78
-result=$(interactive_check "create ltm profile client-ssl /Common/studio91_check_binding defaults-from /Common/clientssl cert-key-chain { studio91 { cert $cert key $key } }") || exit 79
+result=$(interactive_check "create ltm profile client-ssl /Common/studio91_check_binding defaults-from /Common/clientssl cert-key-chain { studio91 { cert $cert key $key } }") || { case "$result" in STAGE) exit 81;; SUBMIT) exit 82;; DISCARD) exit 83;; *) exit 84;; esac; }
 [[ "$(snapshot)" = "$first" ]] || exit 78
 echo "$result"
 `;
@@ -130,15 +133,20 @@ export async function maintenancePair(inspect,root,key,mode,layout){
   try{
    if(mode==='postssl'){
     const pair=first.inputs[1],snapshot=pair[1].snapshot;
-    ssl=parseSSL(run(pair,bindingScript(snapshot)),snapshot);
+    console.error('Checking the resident SSL binding');
+    const out=run(pair,bindingScript(snapshot));
+    ssl=parseSSL(out,snapshot);
+    console.error('SSL transaction discarded');
    }else{
     reports=await maintenanceRequests(first.inputs,mode==='postcapacity');
    }
   }finally{
    last=inspect();
+   console.error('Comparing both reference files');
    const next=measure(last,null,root,key,false);
    requireStable(first,last);
    check(same(ref,next));
+   console.error('Paired reference stable');
   }
  }
  return {...last.result,started:first.result.started,purpose:mode,authorization:'STUDIO_OPERATOR',
