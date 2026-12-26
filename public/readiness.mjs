@@ -54,6 +54,14 @@ export const run={
     "runtimeRestorations": 0
   }
 };
+// Checked against both pinned verify-merge receipts. Keep the older
+// transaction totals and controller state separate from file validation.
+export const pairedValidation=Object.freeze({
+ checkedAt:1798315951159,correctedAt:1798317140083,devices:2,inputs:1999,
+ cleanPerDevice:1973,monitorWarnings:19,loggingWarnings:7,correctionsPerDevice:26,
+ rollbackVerified:false,deploymentEnabled:false
+});
+
 export const snapshot={
  release:'RC.91',status:'BLOCKED',deploymentEnabled:false,version:'17.5.1.6',build:'0.0.25',
  quarantines:2,dispositions:0,acceptedBatches:96,currentRuntimeRestorations:0,
@@ -158,7 +166,23 @@ function render(dialog){
   recoveryStatus(state);
  }
  const results=element('section',null,'rr-results');
- results.append(element('h3','VE comparison baseline'),
+ const v=pairedValidation;
+ const count=n=>n.toLocaleString('en-US');
+ const recent=element('section',null,'rr-paired');
+ recent.setAttribute('aria-label','Latest paired MCPD results');
+ recent.append(element('h3','MCPD results · '+new Date(v.correctedAt).toISOString().slice(0,10)+' UTC'),
+  element('p','Both VEs checked the same '+count(v.inputs)+' proposals, including one template. All '+
+   count(v.inputs*v.devices)+' responses matched the earlier results.'));
+ const totals=element('div',null,'rr-paired-counts');
+ for(const [value,label] of [[v.cleanPerDevice,'Clean per VE'],[v.monitorWarnings,'Monitor warnings per VE'],[v.loggingWarnings,'Access warnings per VE']]){
+  const metric=element('div');
+  metric.append(element('strong',count(value)),element('span',label));
+  totals.append(metric);
+ }
+ recent.append(totals,
+  element('p','Both VEs accepted all '+v.correctionsPerDevice+' corrections without warnings. Each correction was tested separately from the original file.'),
+  element('p','All '+count(v.inputs)+' original reviews remain open. The checks verified files without committing changes. They did not test live traffic or rollback.'));
+ results.append(recent,element('h3','Earlier VE comparison baseline'),
   element('p','Recorded '+new Date(baselineObservedAt).toLocaleString()+'. Four paired inventory checks agreed. Studio can compare future observations with this baseline to detect drift.'),
   element('p','The new baseline contains comparison data only. It cannot restore device configuration, prove recovery of the earlier changes or release either quarantine.'),
   element('h3','Isolated recovery checks'),

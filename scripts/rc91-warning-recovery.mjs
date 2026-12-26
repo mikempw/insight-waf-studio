@@ -12,6 +12,7 @@ import {modeledBaseline} from '../public/merge-generator.mjs';
 import {editInspector} from './rc91-edit-replay.mjs';
 import {sslObservations} from './rc91-maintenance-review.mjs';
 import {recordedRun} from './rc91-held-results.mjs';
+import {pairedValidation} from '../public/readiness.mjs';
 
 const hash=x=>createHash('sha256').update(x).digest('hex');
 const profiles=['asm,ltm','apm,ltm'];
@@ -97,6 +98,29 @@ export function fixReceipt(){
  assert.equal(hash(JSON.stringify(sample)),sha256);
  assert.ok(sample.started>recordedRun().finished);
  return verifyMaintenance(sample,'postfixes');
+}
+
+// Do not fold file outcomes into the older transaction-only release totals.
+export function checkPairedSummary(original,corrected,now=Date.now()){
+ verifyMaintenance(original,'postheld');
+ verifyMaintenance(corrected,'postfixes');
+ assert.ok(original.finished<corrected.started&&corrected.finished<=now);
+ assert.deepEqual(original.maintenance,corrected.maintenance);
+ const [first,second]=original.repeat.streams;
+ assert.equal(first,second);
+ const count=code=>first.split(code).length-1;
+ const warnings=count('L')+count('M');
+ for(const stream of corrected.repeat.streams)assert.equal(stream,'A'.repeat(warnings));
+ const summary={checkedAt:original.finished,correctedAt:corrected.finished,
+  devices:original.repeat.streams.length,inputs:first.length,cleanPerDevice:count('A'),
+  monitorWarnings:count('M'),loggingWarnings:count('L'),correctionsPerDevice:warnings,
+  rollbackVerified:false,deploymentEnabled:false};
+ assert.deepEqual(summary,pairedValidation);
+ return summary;
+}
+
+export function recordedPairedSummary(){
+ return checkPairedSummary(recordedRun(),fixReceipt());
 }
 
 export async function auditCorrections(native=false){

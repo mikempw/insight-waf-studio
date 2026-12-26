@@ -182,6 +182,9 @@ if(import.meta.main){
   const {studioStatus}=await import('./rc91-studio-policy.mjs');
   const reservation=await studioStatus();
   const report=enterprise?assessEnterprise({release,summary,...metadata}):assessLocal({release,summary},reservation);
+  stage='PAIRED_FILE_EVIDENCE';
+  const {recordedPairedSummary}=await import('./rc91-warning-recovery.mjs');
+  report.recordedPairedFiles=recordedPairedSummary();
   report.studioReservation=reservation;
   console.log(JSON.stringify(report,null,2));
   process.exitCode=1;

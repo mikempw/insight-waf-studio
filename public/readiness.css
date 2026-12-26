@@ -42,15 +42,18 @@
 }
 @media(max-height:360px){#readinessDialog .rr-top{position:static}}
 
-#readinessDialog .rr-totals{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border:1px solid #d5e4ec;border-radius:12px;background:#f6f9fb}
-#readinessDialog .rr-totals div{padding:14px 16px}
-#readinessDialog .rr-totals div+div{border-left:1px solid #d5e4ec}
-#readinessDialog .rr-totals strong{font:650 26px/1.2 system-ui;display:block}
-#readinessDialog .rr-totals span{font-size:13px;color:#41566d}
+#readinessDialog :is(.rr-totals,.rr-paired-counts){display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border:1px solid #d5e4ec;border-radius:12px;background:#f6f9fb}
+#readinessDialog :is(.rr-totals,.rr-paired-counts) div{padding:14px 16px}
+#readinessDialog :is(.rr-totals,.rr-paired-counts) div+div{border-left:1px solid #d5e4ec}
+#readinessDialog :is(.rr-totals,.rr-paired-counts) strong{font:650 26px/1.2 system-ui;display:block}
+#readinessDialog :is(.rr-totals,.rr-paired-counts) span{font-size:13px;color:#41566d}
 #readinessDialog .rr-results p{color:#41566d;margin-top:10px}
 @media(max-width:480px){
- #readinessDialog .rr-totals{grid-template-columns:1fr}
- #readinessDialog .rr-totals div{display:flex;align-items:center;gap:12px;padding:8px 12px}
- #readinessDialog .rr-totals div+div{border-left:0;border-top:1px solid #d5e4ec}
- #readinessDialog .rr-totals strong{min-width:45px;font-size:21px}
+ #readinessDialog :is(.rr-totals,.rr-paired-counts){grid-template-columns:1fr}
+ #readinessDialog :is(.rr-totals,.rr-paired-counts) div{display:flex;align-items:center;gap:12px;padding:8px 12px}
+ #readinessDialog :is(.rr-totals,.rr-paired-counts) div+div{border-left:0;border-top:1px solid #d5e4ec}
+ #readinessDialog :is(.rr-totals,.rr-paired-counts) strong{min-width:45px;font-size:21px}
 }
+
+#readinessDialog .rr-paired-counts{margin-top:12px}
+#readinessDialog .rr-paired{padding-bottom:16px;border-bottom:1px solid #d5e4ec}

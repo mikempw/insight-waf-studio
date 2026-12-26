@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {auditCorrections,fixReceipt} from '../scripts/rc91-warning-recovery.mjs';
+import {auditCorrections,fixReceipt,recordedPairedSummary,checkPairedSummary} from '../scripts/rc91-warning-recovery.mjs';
 import {verifyMaintenance} from './rc91-maintenance.mjs';
 import {recordedRun} from '../scripts/rc91-held-results.mjs';
 import {heldPlan} from './rc91-held-repeat.mjs';
@@ -30,6 +30,21 @@ test('warning corrections retain both receipts, explicit undo and separate simul
  }
  assert.doesNotMatch(JSON.stringify(result),/\/Common\/|password|private.?key/i);
 });
+test('readiness reports only the pinned pair and separates the corrections from original outcomes',()=>{
+ const known=recordedPairedSummary();
+ assert.equal(known.cleanPerDevice+known.monitorWarnings+known.loggingWarnings,known.inputs);
+ assert.equal(known.devices*known.inputs,3998);
+ assert.equal(known.devices*known.correctionsPerDevice,52);
+ assert.ok(!known.rollbackVerified&&!known.deploymentEnabled);
+ const first=recordedRun(),second=fixReceipt();
+ assert.throws(()=>checkPairedSummary(first,second,second.finished-1));
+ for(const receipt of [first,second]){
+  const altered=structuredClone(receipt);
+  altered.repeat.streams[1]='M'+altered.repeat.streams[1].slice(1);
+  assert.throws(()=>receipt===first?checkPairedSummary(altered,second):checkPairedSummary(first,altered));
+ }
+});
+
 test('correction receipts reject substituted scopes, truncated streams, unknown codes and rollback claims',async()=>{
  const receipt=fixReceipt();
  const original=recordedRun();
