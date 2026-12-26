@@ -50,6 +50,9 @@ def exercise(browser, width):
     expect(incident).to_contain_text('One Studio operator can run the sandbox checks')
     expect(incident).to_contain_text('MCPD accepted all 18')
     expect(incident).to_contain_text('No transaction was committed')
+    expect(incident).to_contain_text('55 object families and four settings')
+    expect(incident).to_contain_text('Step 3 still needs a licensed restore')
+    expect(incident).to_contain_text('both encrypted disk images')
     expect(incident).not_to_contain_text('Require independent approval')
     expect(incident.locator('code')).to_have_text([
         'node scripts/rc88-requalify.mjs check', 'node scripts/rc88-incidents.mjs check',
