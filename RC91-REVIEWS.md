@@ -1,6 +1,6 @@
 # RC.91 offline review progress
 
-The six `-dns-answers` prerelease files use the same 8,880 distinct configuration inputs as [the HTTP profile build](RC91-HTTP-PROFILES.md). The comparison covers 96 groups and 17,882 observations, including duplicates and both module profiles. Each SHA-256 input counts once in this table. An input remains under review if either profile still returns REVIEW.
+The six `-firewall-visibility` prerelease files use the same 8,880 distinct configuration inputs as [the HTTP profile build](RC91-HTTP-PROFILES.md). The comparison covers 96 groups and 17,882 observations, including duplicates and both module profiles. Each SHA-256 input counts once in this table. An input remains under review if either profile still returns REVIEW.
 
 | Recorded appliance outcome | At freeze | Still under review | Changed to FAIL | Passed on both profiles after review |
 | --- | ---: | ---: | ---: | ---: |
@@ -8,6 +8,28 @@ The six `-dns-answers` prerelease files use the same 8,880 distinct configuratio
 | Rejected | 2,474 | 0 | 2,474 | 0 |
 | Warning | 26 | 26 | 0 | 0 |
 | Total | 4,990 | 1,999 | 2,474 | 517 |
+
+## Firewall attachment and access
+
+On 26 December 2026 UTC, each original VE repeated the same 499 existing files on TMOS 17.5.1.6 build 0.0.25. Each accepted 398, rejected 14 through MCPD and refused 87 during syntax checking. All 998 outcomes matched the offline predictions. The [paired receipts](test/rc91-ve-firewall-repeat.json) show unchanged configuration after both validation-only batches. These repeats add no new cases to the catalogue. Run `RC91_NATIVE_REPLAY=1 node --test test/rc91-firewall-repeat.test.mjs` to compare against the previous records.
+
+The [firewall audit](test/rc91-firewall-visibility.test.mjs) covers 398 existing files validated on both original VEs. Neither inventory had nominal AFM. Studio now distinguishes 173 enforced-only attachments, 73 staged-only attachments, four with both modes and 148 with no resolved listener attachment. A detached policy may have other consumers. Review global and route-domain references before removing it.
+
+Use **Open request trace** on an attached service. Compare matching and nonmatching clients and inspect both modes. A staged rule does not deny a request. If an enforced decision cannot be established, Studio withholds the downstream path. Read the blocking rule and check the intended address, protocol, port and range before retrying. Actual filtering still requires a provisioned sandbox and traffic.
+
+| Two client requests on each of two offline profiles | Traces |
+| --- | ---: |
+| Configured pool | 546 |
+| Drop | 250 |
+| Reject | 4 |
+| Unresolved firewall | 56 |
+| Unresolved policy routing | 144 |
+
+The 144 unresolved policy routes expose only a configured WAF action and candidate pool. In 40 of these traces the access policy has no explicit decision path. The model now follows the unambiguous server SSL profile derived from the default, identifies the empty access policy and explains that reaching the WAF action depends on access. It never selects a backend in these 40 cases. An incomplete binding, stock profile collision or missing WAF action cannot supply that result.
+
+Run `RC91_NATIVE_REPLAY=1 node --test test/rc91-firewall-visibility.test.mjs` with the Linux CLI and `python test/rc91-firewall-visibility-browser.py --installed` with both apps running. The 1,826 reports include 796 initial checks, 1,000 request traces and 30 malformed controls. The original 398 reviews remain held. No TMM packets were sent.
+
+The [supplemental rollback audit](test/rc91-firewall-supplement.test.mjs) replays the same 398 declarations on separate synthetic inventories with AFM and the relevant additional modules. Of those, 383 restored the modeled baseline using generated and supplied commands. The other 15 also require URL filtering, where the original recovery evidence does not cover the module combination. All 1,646 single omissions and 1,646 wrong targets were blocked. The omitted cases include 19 empty supplied scripts. The test harness now explicitly selects supplied rollback for an empty string. Previously it requested a new generated inverse. These checks cannot establish committed recovery on either original VE.
 
 ## DNS answer risks
 
@@ -273,7 +295,7 @@ The [warning mappings](test/rc91-warning-comparison.test.mjs) check the exact te
 
 In the configuration merge editor, choose **Rehearse rollback offline**. When a separate inventory restores the model but has a service risk, open **Synthetic inventory · Deployment blocked**. The panel explains the risk, shows the modeled provisioning and keeps the original proposal and baseline intact. It supplies no rollback script for the selected profile.
 
-Both VEs accepted these 489 existing declarations in validation-only trials on the **original** inventories. The 876 comparisons below reran those declarations with additional nominal provisioning in an empty model. Both engines verified complete removal there. They refused 7,788 omissions and 876 wrong targets. A one-command rollback uses only a wrong target because an empty script would request generation.
+Both VEs accepted these 489 existing declarations in validation-only trials on the **original** inventories. The 876 comparisons below reran those declarations with additional nominal provisioning in an empty model. Both engines verified complete removal there. They refused 7,788 omissions and 876 wrong targets. That earlier audit used only a wrong target for a one-command rollback. The firewall audit above also tests empty supplied scripts.
 
 | Service risk in the separate model | Profile checks | Missing steps blocked |
 | --- | ---: | ---: |

@@ -31,7 +31,20 @@ fn relevant(db: &Db, v: &Obj) -> bool {
         })
 }
 
-fn profiles(db: &Db, v: &Obj) -> Decision<bool> {
+pub(super) fn simple_server_ssl(db: &Db, path: &str) -> bool {
+    common(path) && !checks::stock("ltm profile", path)
+        && !db.contains_key("apm profile access /Common/serverssl")
+        && !db.contains_key(&format!("apm profile access {path}"))
+        && db.get(&format!("ltm profile server-ssl {path}")).is_some_and(|o| {
+            !o.repeated && o.fields.len() == 1 && val(o, "defaults-from") == Some("/Common/serverssl")
+        })
+        && !db.range("ltm profile ".to_owned()..)
+            .take_while(|(key, _)| key.starts_with("ltm profile "))
+            .enumerate().any(|(i, (_, o))| i >= 1024 || o.name == "/Common/serverssl"
+                || o.name == path && o.kind != "ltm profile server-ssl")
+}
+
+fn profiles(db: &Db, v: &Obj) -> Decision<(bool, bool)> {
     let mut seen = Set::new();
     for (name, opts) in checks::pairs(list(v, "profiles")) {
         let context = match opts {
@@ -43,18 +56,8 @@ fn profiles(db: &Db, v: &Obj) -> Decision<bool> {
             ("/Common/tcp" | "/Common/http" | "/Common/websecurity", "all")
             | ("/Common/clientssl", "clientside")
             | ("/Common/serverssl", "serverside") => name.word,
-            (path, "serverside")
-                if common(path)
-                    && db
-                        .get(&format!("ltm profile server-ssl {path}"))
-                        .is_some_and(|o| {
-                            !o.repeated
-                                && o.fields.len() == 1
-                                && val(o, "defaults-from") == Some("/Common/serverssl")
-                        }) =>
-            {
-                "/Common/serverssl"
-            }
+            (path, "serverside") if simple_server_ssl(db, path) => "/Common/serverssl",
+            (path, "all") if common(path) && super::access::empty_attachment(db, v, path) => "access",
             _ => return Err(PROFILES),
         };
         if !seen.insert(slot) {
@@ -67,7 +70,7 @@ fn profiles(db: &Db, v: &Obj) -> Decision<bool> {
     {
         return Err(PROFILES);
     }
-    Ok(seen.contains("/Common/clientssl"))
+    Ok((seen.contains("/Common/clientssl"), seen.contains("access")))
 }
 
 fn common(path: &str) -> bool {
@@ -162,7 +165,7 @@ fn evaluate(db: &Db, v: &Obj, q: &Request) -> Decision<Value> {
     if q.protocol != "tcp" || val(v, "ip-protocol") != Some("tcp") {
         return Err(PROFILES);
     }
-    let ssl = profiles(db, v)?;
+    let (ssl, access) = profiles(db, v)?;
     if v.fields.contains_key("rules") && val(v, "rules") != Some("none") {
         return Err("Attached iRules may override ASM or routing decisions. Review the request on a sandbox.");
     }
@@ -273,11 +276,18 @@ fn evaluate(db: &Db, v: &Obj, q: &Request) -> Decision<Value> {
             "No matching ASM action was found. Check attachments, rule order and fallback coverage.",
         ),
     };
-    Ok(
-        json!({"status":status,"policy":target,"ltm_policy":owner,"rule":rule,
+    // A bare websecurity profile or an unmatched rule cannot establish
+    // a conditional WAF binding on a listener with an access policy.
+    if access && status != "SELECTED" {
+        return Err(ATTACHMENT);
+    }
+    let mut result = json!({"status":status,"policy":target,"ltm_policy":owner,"rule":rule,
         "blocking":blocking,"candidate_pool":pool,"client_ssl":ssl,"reason":reason,
-        "native_verified":false,"enforcement_verified":false}),
-    )
+        "native_verified":false,"enforcement_verified":false});
+    if access {
+        result["conditional_on_access"] = json!(true);
+    }
+    Ok(result)
 }
 
 pub(super) fn attach(db: &Db, v: &Obj, q: &Request, r: &mut Value) {
@@ -289,6 +299,9 @@ pub(super) fn attach(db: &Db, v: &Obj, q: &Request, r: &mut Value) {
         "candidate_pool":null,"client_ssl":checks::pairs(list(v,"profiles")).any(|(n,_)|n.word=="/Common/clientssl"),
         "reason":reason,"native_verified":false,"enforcement_verified":false
     }));
+    if diagnostic["conditional_on_access"] == true {
+        warn(r, "The WAF action is conditional on access. The attached APM policy has no explicit decision path. Do not infer forwarding.");
+    }
     if diagnostic["status"] != "SELECTED" || (q.port == 443 && diagnostic["client_ssl"] == false) {
         warn(r, diagnostic["reason"].as_str().unwrap());
     }

@@ -39,7 +39,9 @@ export async function predict(partsToRun,native=false){
  const forecast=worker('rc88-native-worker.js'),strict=worker('offline-worker.js');
  const results=[];
  for(const part of partsToRun){
-  assert.ok(supportedParts.includes(part));
+  // These two pinned projections reuse existing inputs. They must never be
+  // counted as new catalogue groups by the index or progress audit.
+  assert.ok(supportedParts.includes(part)||part==='fwattached'||part==='fwother');
   const fixtures=selectCases('rc88-full-asm-'+part);
   assert.deepEqual(fixtures,selectCases('rc88-full-apm-'+part));
   const rows=[];
@@ -93,8 +95,8 @@ export async function predict(partsToRun,native=false){
 // Existing forecasts were frozen before the linked rollback fix. Match
 // both engine identities independently and compare every original result.
 export function verifyTriplePlan(current,saved){
- assert.equal(current.strict,'ff0865fb81f254cc3f8f56a242b257c2ce2b14207e057ba5a5205b5e76b81792');
- assert.equal(current.worker,'262322f970e8921717bdbf55eacd88b9d5a3f17df75e85839d6ad4c4f244afaf');
+ assert.equal(current.strict,'e702b6c1e91e5fe83de10a5f340ea7dddad8160e349c386a14b8177abe7fcb6b');
+ assert.equal(current.worker,'7caf8db403a0883d54d4bdaa7876a78a11582cf5adad21948ab33a67f62a3277');
  assert.equal(saved.strict,'762f1569fa857ef60e1b7921b29b8113a7a4cdf68434df9fffdb058ca522a8e7');
  assert.equal(saved.worker,'cda229a77e3a646bea13654a1b275359ccce5d355dff5ba22974b6c0a4c7e63f');
  assert.deepEqual(current.profiles,saved.profiles);

@@ -263,6 +263,7 @@ fn evaluate(
     v: &Obj,
     profile: &str,
     result: &mut Value,
+    conditional_waf: bool,
 ) -> Result<&'static str, &'static str> {
     let p = object(db, PROFILE, profile)
         .ok_or("Review the APM profile and remove duplicate settings.")?;
@@ -280,6 +281,7 @@ fn evaluate(
         return Err("An attached iRule can change access behavior. Studio did not execute Tcl or evaluate an access session.");
     }
     let mut seen = Set::new();
+    let mut server_ssl = false;
     for (name, opts) in checks::pairs(list(v, "profiles")) {
         let valid = match (name.word, opts) {
             ("/Common/clientssl", Some([k, c]))
@@ -287,11 +289,16 @@ fn evaluate(
             {
                 true
             }
-            ("/Common/serverssl", Some([k, c]))
-                if k.word == "context" && c.word == "serverside" =>
+            (name, Some([k, c]))
+                if k.word == "context" && c.word == "serverside"
+                    && !server_ssl && (name == "/Common/serverssl"
+                        || conditional_waf && super::waf::simple_server_ssl(db, name)) =>
             {
+                server_ssl = true;
                 true
             }
+            ("/Common/tcp" | "/Common/http" | "/Common/websecurity", Some([k, c]))
+                if conditional_waf && k.word == "context" && c.word == "all" => true,
             (s, Some([]))
                 if s == profile
                     || matches!(s, "/Common/tcp" | "/Common/http" | "/Common/websecurity") =>
@@ -348,6 +355,30 @@ fn ambiguous(db: &Db, profile: &str) -> bool {
         .any(|(i, (_, o))| i >= 1024 || o.name == profile)
 }
 
+// An attached, empty access policy supplies no admission path. Its exact
+// static shape can still be recognized when inspecting the WAF binding.
+pub(super) fn empty_attachment(db: &Db, v: &Obj, profile: &str) -> bool {
+    if v.repeated || list(v, "profiles").len() > 64 || ambiguous(db, profile)
+        || !object(db, PROFILE, profile).is_some_and(|p| p.len() == 2)
+    {
+        return false;
+    }
+    // A local definition can shadow the stock semantics assumed by the
+    // conditional trace. Do not guess which profile the listener resolves.
+    let stock = |s: &str| matches!(s, "/Common/tcp" | "/Common/http" | "/Common/websecurity"
+        | "/Common/clientssl" | "/Common/serverssl");
+    if checks::pairs(list(v, "profiles")).any(|(p, _)| {
+        p.word != profile && db.contains_key(&format!("{PROFILE} {}", p.word))
+    }) || db.range("ltm profile ".to_owned()..)
+        .take_while(|(k, _)| k.starts_with("ltm profile "))
+        .enumerate().any(|(i, (_, o))| i >= 1024 || stock(&o.name))
+    {
+        return false;
+    }
+    let mut diagnostic = json!({});
+    evaluate(db, v, profile, &mut diagnostic, true).is_ok() && diagnostic["status"] == "EMPTY"
+}
+
 pub(super) fn attach(db: &Db, v: &Obj, r: &mut Value) {
     let profile_count = count(db, PROFILE);
     if profile_count == 0 {
@@ -371,7 +402,8 @@ pub(super) fn attach(db: &Db, v: &Obj, r: &mut Value) {
         "Check repeated attachment fields and select one unambiguous access profile."
     } else {
         result["profile"] = json!(profile);
-        evaluate(db, v, profile, &mut result).unwrap_or_else(|err| err)
+        let conditional = r.get("waf").is_some_and(|w| w["conditional_on_access"] == true);
+        evaluate(db, v, profile, &mut result, conditional).unwrap_or_else(|err| err)
     };
     result["reason"] = json!(reason);
     warn(r, reason);

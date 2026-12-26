@@ -478,6 +478,32 @@ export function verification({$,work,api,secured,host,download}){
       highlighted.add(factor);
     }
   }
+  function firewallVisibility({tx,mergeForecast,recordedMerge,preflight},profile,highlighted,openTrace){
+    if(mergeForecast?.source!=='STRICT_MODEL'||tx.status!=='REVIEW')return;
+    const guidance={
+      AFM_STAGE_ONLY:['Staged policy only','Compare staged matches with the intended policy before enabling enforcement.'],
+      AFM_ENFORCEMENT_UNVERIFIED:['Enforced policy requested','Check rule order, exceptions and the default action on the intended listener.'],
+      AFM_BOTH_MODES:['Enforced and staged policies','Compare the same request against both policies. A staged match does not override the enforced policy.'],
+      AFM_NO_LISTENER:['No listener reference found','Confirm whether these objects are shared before changing or removing them.']
+    };
+    const factors=tx.change_report.factors.filter(f=>Object.hasOwn(guidance,f.code));
+    if(factors.length!==1)return;
+    const [risk]=factors,[title,advice]=guidance[risk.code];
+    const row=item('AFM · '+title,risk.code+' · '+risk.reason);
+    row.id='vFirewallVisibility';
+    highlighted.add(risk);
+    const limits=document.createElement('p');
+    const scope=exactReview(tx,recordedMerge,profile)?'The lab merge validated configuration only. ':'Offline model only. ';
+    limits.textContent=advice+' '+scope+'TMM enforcement and traffic delivery remain unverified.';
+    row.append(limits);
+    if(openTrace&&risk.code!=='AFM_NO_LISTENER'&&preflight?.prediction!=='REJECTION_RISK'){
+      const button=document.createElement('button');
+      button.type='button';button.textContent='Open request trace';
+      button.setAttribute('aria-controls','vFlow');
+      button.onclick=openTrace;
+      row.append(button);
+    }
+  }
   const state=()=>work.state();
   function httpChoice(){
     const kind=$('vHttpService')?.value;
@@ -717,6 +743,12 @@ export function verification({$,work,api,secured,host,download}){
         warning.textContent='Request tracing is unavailable. Your configuration review is unchanged.';
         panel.replaceChildren(title,warning);
       }
+    };
+    return ()=>{
+      if(busy||reading||!current())return;
+      panel.open=true;
+      title.focus();
+      title.scrollIntoView({block:'center'});
     };
   }
   function profileComparison(report){
@@ -1110,9 +1142,12 @@ export function verification({$,work,api,secured,host,download}){
         for(const f of site){item(f.code,f.reason);highlighted.add(f)}
       }
     }
-    if(merge&&tx.change_report?.sha256&&(!diagram||diagram.local))offerFlow(r,draft);
+    const openTrace=merge&&tx.change_report?.sha256&&(!diagram||diagram.local)?offerFlow(r,draft):null;
     if(r.recordedMerge)item(modelOnly?'Offline comparison':'Recorded appliance result',r.recordedMerge.message);
-    if(merge)dnsAnswerRisk(r,draft.profile,highlighted);
+    if(merge){
+      dnsAnswerRisk(r,draft.profile,highlighted);
+      firewallVisibility(r,draft.profile,highlighted,openTrace);
+    }
     if(r.recordedMerge){
       const history=inactiveWafHistory(tx,r.recordedMerge,draft);
       if(history)item('Inactive WAF policy · Rollback history',history);

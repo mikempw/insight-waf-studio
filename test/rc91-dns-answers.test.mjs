@@ -72,11 +72,18 @@ function shape(change,id){
  return [...kinds][0];
 }
 
-function checkFactors(tx,kind,id){
+function checkFactors(tx,kind,id,text){
  const all=tx.change_report.factors.map(f=>[f.code,f.points]);
  const isAnswer=([code])=>Object.values(factors).includes(code);
  assert.deepEqual(all.filter(isAnswer),factors[kind]?[[factors[kind],30]]:[],id);
- return all.filter(f=>!isAnswer(f));
+ // An AFM overlay is independent of the DNS pool contents. Check the
+ // attachment against the submitted text before comparing the old digest.
+ const enforced=/^ltm virtual .* fw-enforced-policy \/Common\//m.test(text);
+ const staged=/^ltm virtual .* fw-staged-policy \/Common\//m.test(text);
+ const visibility=['AFM_BOTH_MODES','AFM_ENFORCEMENT_UNVERIFIED','AFM_STAGE_ONLY','AFM_NO_LISTENER'];
+ const expected=enforced?(staged?0:1):staged?2:/^security firewall (?:rule-list|policy) /m.test(text)?3:-1;
+ assert.deepEqual(all.filter(([c])=>visibility.includes(c)),expected<0?[]:[[visibility[expected],30]],id);
+ return all.filter(f=>!isAnswer(f)&&!visibility.includes(f[0]));
 }
 
 test('595 paired forward acceptances preserve their DNS holds and distinguish empty from fallback-only answers',async()=>{
@@ -91,10 +98,10 @@ test('595 paired forward acceptances preserve their DNS holds and distinguish em
    assert.deepEqual([tx.status,tx.forward_status,tx.rollback_gate.verified,tx.change_report.decision],
     ['REVIEW','REVIEW',false,'BLOCK'],id);
    checks.push([part,i,h,m,tx.status,tx.forward_status,tx.rollback_gate.verified,
-    tx.findings.map(f=>f.code),tx.change_report.decision,checkFactors(tx,kind,id)]);
+    tx.findings.map(f=>f.code),tx.change_report.decision,checkFactors(tx,kind,id,text)]);
    if(!factors[kind])continue;
    const base=modeledBaseline([...m.split(','),'gtm'].sort().join(','));
-   const sx=await inspect(base,text),prior=checkFactors(sx,kind,id+' nominal GTM');
+   const sx=await inspect(base,text),prior=checkFactors(sx,kind,id+' nominal GTM',text);
    extras.push([part,i,h,m,sx.status,sx.rollback_gate.verified,sx.findings.map(f=>f.code),sx.generated_rollback.script??null]);
    assert.equal(sx.rollback_gate.verified,sx.status==='PASS',id);
    if(sx.status==='PASS'){

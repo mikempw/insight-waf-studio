@@ -283,6 +283,8 @@ function wafSelection(waf){
   Object.hasOwn(labels,waf.status)&&(selected?path(waf.policy)&&(waf.blocking===null||typeof waf.blocking==='boolean'):
    waf.policy===null&&waf.blocking===null);
  detail.append(el('strong',known?labels[waf.status]:'WAF selection unresolved'));
+ if(known&&waf.conditional_on_access===true)
+  detail.append(el('p','Conditional on access. The APM policy has no explicit decision path. The request may never reach this WAF action or pool.'));
  if(known){
   if(waf.ltm_policy)detail.append(el('p','LTM policy · '+waf.ltm_policy+(waf.rule?' · rule '+waf.rule:'')));
   if(selected){

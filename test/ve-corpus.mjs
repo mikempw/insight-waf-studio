@@ -50,7 +50,7 @@ const dnsPins={
 };
 const usesApm=selection=>selection==='rc38-apm'||selection==='access'||selection==='apm-controls';
 const provisioned=key=>{
- if(/^rc88-full-apm-([0-6]|variants|followup|pairs|controls|stacks|constraints|transport|remedies|state|triples|links|contexts|listeners|explicit|selection|tiers|weights|routes|waf|guards|firewall|filter|persistence|derived|snat|translations|novel|holdout|repairs|sites|queries|access|accessfix|accessprobe|affinity|dual|edge|private|bindings|health|probes|cadence|limits|sni|tlsstack|tlsfix|hostnames|tlsparent|tlssequence|h2|h2mode|h2router|h2extra|dnswafcustom|iroutes|iroutecustom|gateways|gatewaycustom|vsix|vsixcustom|adminflags|statuswords|httpproxy|httpmore|httpchains|httpoptions|cookiemore|cookielimits|cookieprofile|sourcemore|sourcemask|failmore|failover|methodmore|methodguard|methods|firefix|fireports|dnswaf|fastpath|fpcontrol|ceilings|aclmerge|cover[1-6])$/.test(key)||key==='rc88-cross-apm'||key==='rc82-apm'||key==='rc87-apm'||key==='rc88-predict-apm')return ['apm','ltm'];
+ if(/^rc88-full-apm-([0-6]|variants|followup|pairs|controls|stacks|constraints|transport|remedies|state|triples|links|contexts|listeners|explicit|selection|tiers|weights|routes|waf|guards|firewall|fwattached|fwother|filter|persistence|derived|snat|translations|novel|holdout|repairs|sites|queries|access|accessfix|accessprobe|affinity|dual|edge|private|bindings|health|probes|cadence|limits|sni|tlsstack|tlsfix|hostnames|tlsparent|tlssequence|h2|h2mode|h2router|h2extra|dnswafcustom|iroutes|iroutecustom|gateways|gatewaycustom|vsix|vsixcustom|adminflags|statuswords|httpproxy|httpmore|httpchains|httpoptions|cookiemore|cookielimits|cookieprofile|sourcemore|sourcemask|failmore|failover|methodmore|methodguard|methods|firefix|fireports|dnswaf|fastpath|fpcontrol|ceilings|aclmerge|cover[1-6])$/.test(key)||key==='rc88-cross-apm'||key==='rc82-apm'||key==='rc87-apm'||key==='rc88-predict-apm')return ['apm','ltm'];
  if(key==='rc41-mixed')return ['apm','asm','ltm'];
  if(key==='rc41-link')return ['asm','lc','ltm'];
  if(needsAfm(key))return ['afm','asm','gtm','ltm'];
@@ -153,7 +153,7 @@ import {contextCases} from './rc91-contexts.mjs';
 import {linkCases} from './rc91-links.mjs';
 import {stacks} from './rc91-stacks.mjs';
 import {combinations} from './rc91-combinations.mjs';
-const fullKey=key=>typeof key==='string'&&/^rc88-full-(asm|apm)-([0-6]|variants|followup|pairs|controls|stacks|constraints|transport|remedies|state|triples|links|contexts|listeners|explicit|selection|tiers|weights|routes|waf|guards|firewall|filter|persistence|derived|snat|translations|novel|holdout|repairs|sites|queries|access|accessfix|accessprobe|affinity|dual|edge|private|bindings|health|probes|cadence|limits|sni|tlsstack|tlsfix|hostnames|tlsparent|tlssequence|h2|h2mode|h2router|h2extra|dnswafcustom|iroutes|iroutecustom|gateways|gatewaycustom|vsix|vsixcustom|adminflags|statuswords|httpproxy|httpmore|httpchains|httpoptions|cookiemore|cookielimits|cookieprofile|sourcemore|sourcemask|failmore|failover|methodmore|methodguard|methods|firefix|fireports|dnswaf|fastpath|fpcontrol|ceilings|aclmerge|cover[1-6])$/.test(key);
+const fullKey=key=>typeof key==='string'&&/^rc88-full-(asm|apm)-([0-6]|variants|followup|pairs|controls|stacks|constraints|transport|remedies|state|triples|links|contexts|listeners|explicit|selection|tiers|weights|routes|waf|guards|firewall|fwattached|fwother|filter|persistence|derived|snat|translations|novel|holdout|repairs|sites|queries|access|accessfix|accessprobe|affinity|dual|edge|private|bindings|health|probes|cadence|limits|sni|tlsstack|tlsfix|hostnames|tlsparent|tlssequence|h2|h2mode|h2router|h2extra|dnswafcustom|iroutes|iroutecustom|gateways|gatewaycustom|vsix|vsixcustom|adminflags|statuswords|httpproxy|httpmore|httpchains|httpoptions|cookiemore|cookielimits|cookieprofile|sourcemore|sourcemask|failmore|failover|methodmore|methodguard|methods|firefix|fireports|dnswaf|fastpath|fpcontrol|ceilings|aclmerge|cover[1-6])$/.test(key);
 let complete;
 export async function prepareFull(){
  if(complete)return;
@@ -192,9 +192,11 @@ function variants(followup){
  return rows;
 }
 
+import {firewallRepeat} from './rc91-firewall-repeat.mjs';
 export function selectCases(ltm){
  if(fullKey(ltm)){
   if(!complete)throw Error('Missing full scope');
+  if(/-(fwattached|fwother)$/.test(ltm))return firewallRepeat(ltm,selectCases);
   const batch=coverageParts.indexOf(ltm.split('-').at(-1));
   if(batch>=0)return coverageCases(complete).slice(batch*254,(batch+1)*254)
     .map((row,index)=>Object.freeze({...row,index}));
