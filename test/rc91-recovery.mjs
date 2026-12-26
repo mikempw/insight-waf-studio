@@ -50,11 +50,12 @@ export function stableDiagnostic(a,b,now){
   unresolvedDrift:a.drift.includes('UNEXPLAINED_DRIFT')};
 }
 export async function recoverPair(host,pins,sockets,anchor,args,receipt,mode='inspect'){
- check(['inspect','capture','compare','requalify','diskcheck','diskread','capacitycheck','provisioncheck','reviewlist'].includes(mode));
+ const maintenance=['postcapture','postcompare','postssl','postcapacity'].includes(mode);
+ check(maintenance||['inspect','capture','compare','requalify','diskcheck','diskread','capacitycheck','provisioncheck','reviewlist'].includes(mode));
  const before=original(),parent=userInfo().homedir+'/.local/state/insight-studio';
  const key=readBackupKey();
  let m,localKey,archives;
- const trial=mode==='requalify'||mode==='diskcheck'||mode==='reviewlist'||mode==='provisioncheck'||mode==='capacitycheck'||mode==='diskread';
+ const trial=maintenance||mode==='requalify'||mode==='diskcheck'||mode==='reviewlist'||mode==='provisioncheck'||mode==='capacitycheck'||mode==='diskread';
  try{
   m=openRecovery(parent,receipt,key,before.binding);
   if(mode==='diskcheck'){
@@ -77,6 +78,11 @@ export async function recoverPair(host,pins,sockets,anchor,args,receipt,mode='in
  return withCheckpointKey(localKey,async()=>{
   const sample=()=>inspect(host,pins,sockets,anchor,args,parent,before,m,trial?'compare':mode,localKey);
   if(!trial)return sample().result;
+  if(maintenance){
+   const {maintenancePair}=await import('./rc91-maintenance.mjs');
+   const layout=mode==='postcapture'?readDiskKey().toString('hex'):null;
+   return maintenancePair(sample,parent,localKey,mode,layout);
+  }
   if(mode==='provisioncheck'||mode==='capacitycheck'){
    const {checkProvisionPair}=await import('./rc91-provision-check.mjs');
    return checkProvisionPair(sample,mode==='capacitycheck');
@@ -133,11 +139,12 @@ function inspect(host,pins,sockets,anchor,args,parent,before,m,mode,localKey){
   archiveStateMatched:a.state===null?null:m.state===a.state,scopedBaselineMatched:true,
   quarantines:2,exclusiveWriterProven:false,rollbackVerified:false,serviceRecoveryVerified:false,
   reentryAuthorized:false,deploymentEnabled:false};
+ let current;
  if(mode!=='inspect'){
   const binding=sha(JSON.stringify([before.binding,sha(protectedFile(parent+'/'+planFile,32768)),sha(JSON.stringify(m))]));
-  const current=makeCheckpoint(binding,a,b,result);
+  current=makeCheckpoint(binding,a,b,result);
   result.checkpoint=checkpoint(parent,mode,localKey,current);
   result.purpose='checkpoint-'+mode;
  }
- return {result,inputs,checkpointDigest:mode==='compare'?sha(protectedFile(parent+'/'+checkpointFile,8192)):null};
+ return {result,inputs,current,checkpointDigest:mode==='compare'?sha(protectedFile(parent+'/'+checkpointFile,8192)):null};
 }

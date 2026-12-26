@@ -1,0 +1,75 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {mkdtempSync,rmSync,readFileSync,writeFileSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {randomUUID,randomBytes} from 'node:crypto';
+import {spawnSync} from 'node:child_process';
+import {sha,writePrivate} from '../lib/rc88-saved-config.mjs';
+import {checkpointFile} from '../lib/rc91-paired-checkpoint.mjs';
+import {maintenanceReference,maintenanceFile} from '../lib/rc91-maintenance.mjs';
+import {bindingScript,metadataScript,parseSSL,verifyMaintenance} from './rc91-maintenance.mjs';
+import {request88} from '../scripts/rc88-recheck.mjs';
+import {isInspection} from './rc57-authority.mjs';
+import {requireMatch} from './rc91-local-admission.mjs';
+
+test('maintenance references require the unchanged predecessor, both raw targets, layout and metadata',{skip:process.platform!=='linux'},()=>{
+ const dir=mkdtempSync(tmpdir()+'/rc91-maintenance-');
+ try{
+  const parent=dir+'/'+checkpointFile,child=dir+'/'+maintenanceFile;
+  const prior=randomBytes(64),key=randomBytes(32),metadata=sha('ssl'),layout=sha('layout');
+  writePrivate(parent,prior);
+  function sample(t){
+   const result={started:t,finished:t+100};
+   return {result,checkpointDigest:sha(prior),current:{...result,binding:sha('pair'),
+    challenges:[randomUUID(),randomUUID()],targets:[0,1].map(i=>({
+     identity:sha('host'+i),snapshot:sha('full'+i),readback:sha('listing'+i)}))}};
+  }
+  const initial=sample(1),next=sample(500);
+  const compare=(x=next,l=layout,m=metadata,k=key)=>maintenanceReference(dir,k,x,l,m,false,1000);
+  assert.throws(()=>compare());
+  const ref=maintenanceReference(dir,key,initial,layout,metadata,true,1000);
+  assert.deepEqual(compare(),ref);
+  assert.throws(()=>maintenanceReference(dir,key,next,layout,metadata,true,1000));
+  assert.throws(()=>compare(initial));
+  assert.throws(()=>compare(next,sha('new')));
+  assert.throws(()=>compare(next,layout,sha('new')));
+  assert.throws(()=>compare(next,layout,metadata,randomBytes(32)));
+  for(const i of [0,1])for(const field of ['identity','snapshot','readback']){
+   const x=sample(500);x.current.targets[i][field]=sha('changed');
+   assert.throws(()=>compare(x));
+  }
+  assert.ok(readFileSync(parent).equals(prior));
+  writeFileSync(parent,randomBytes(64));assert.throws(()=>compare());
+  writeFileSync(parent,prior);assert.deepEqual(compare(),ref);
+  const raw=readFileSync(child);
+  assert.ok(!raw.includes(metadata));
+  raw[raw.length-1]^=1;writeFileSync(child,raw);assert.throws(()=>compare());
+ }finally{rmSync(dir,{recursive:true,force:true})}
+});
+test('closed validation tools cannot commit, accept supplied commands, or report live recovery',()=>{
+ const snapshot='17.5.1.6 0.0.25 nominal Standalone'+(' '+'a'.repeat(64)).repeat(3);
+ for(const mode of ['postcapture','postcompare','postssl','postcapacity']){
+  const request=JSON.parse(request88(mode+'-rc91').trim().split('\n').at(-1));
+  assert.deepEqual(request.params,{name:'bigip_lab_'+mode+'_rc91',arguments:{}});
+  assert.ok(isInspection(mode+'91'));
+ }
+ const script=bindingScript(snapshot);
+ assert.deepEqual(script.match(/submit cli transaction[^']*/g),['submit cli transaction validate-only']);
+ assert.match(script,/send_line 'delete cli transaction'/);
+ assert.doesNotMatch(script,/save sys|load sys|commit cli/);
+ assert.doesNotMatch(metadataScript(),/transaction/);
+ assert.throws(()=>bindingScript(snapshot+"';exit"));
+ if(process.platform==='linux')for(const input of [script,metadataScript()])assert.equal(spawnSync('bash',['-n'],{input}).status,0);
+ const start='PTY '+snapshot+'\n';
+ assert.equal(parseSSL(start+'CLEAN\n',snapshot),'VALIDATED_DISCARDED');
+ assert.equal(parseSSL(start+'REJECTED 01020036:3\n',snapshot),'REJECTED 01020036:3');
+ for(const bad of ['CLEAN','CLEAN\nextra\n','UNKNOWN\n','CLEAN\nCLEAN\n'])
+  assert.throws(()=>parseSSL(start+bad,snapshot));
+ const report=JSON.parse(readFileSync(new URL('rc91-ve-disk-readback.json',import.meta.url)));
+ Object.assign(report,{purpose:'postcompare',maintenance:{capturedAt:report.started-1,comparison:'MATCH',
+  layoutMatched:true,metadataMatched:true,passphraseRepresentationDifferent:true,sslBinding:null,serviceVerified:false}});
+ verifyMaintenance(report,'postcompare');
+ assert.throws(()=>requireMatch({result:report}));
+ for(const k of ['deploymentEnabled','reentryAuthorized','rollbackVerified','deviceWritesEnabled'])
+  assert.throws(()=>verifyMaintenance({...report,[k]:true},'postcompare'));
+});

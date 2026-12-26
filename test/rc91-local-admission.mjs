@@ -109,7 +109,7 @@ export function readReviewPair(inspect){
 
 // Distinct read-only diagnostic. No operation that stages a transaction
 // accepts this result, and the original reference is never superseded.
-function diskObservation(r){
+export function diskObservation(r){
  stableInspection(r);
  const c=r.checkpoint;
  check(c.comparison==='DRIFT'&&same(c.compared,[

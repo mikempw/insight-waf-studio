@@ -1,0 +1,163 @@
+import {verifyProvisionReports,maintenanceCapacity} from './rc91-provision-check.mjs';
+import {spawnSync} from 'node:child_process';
+import {lstatSync} from 'node:fs';
+import {isDeepStrictEqual as same} from 'node:util';
+import {pairedTransport} from './rc88-singletons.mjs';
+import {resizeScript} from './rc91-resize-trace.mjs';
+import {diskListing} from './rc91-disk-readback.mjs';
+import {diskObservation,requireStable} from './rc91-local-admission.mjs';
+import {validatedProbe} from './rc91-transient-trial.mjs';
+import {maintenanceReference} from '../lib/rc91-maintenance.mjs';
+
+const check=x=>{if(!x)throw Error('Maintenance observation incomplete')};
+// No private key file is opened. Only metadata and the literal inventory
+// name are used on the VE. Do not return the name to the operator.
+const inventory=String.raw`/usr/bin/python - <<'PY'
+from __future__ import print_function
+import subprocess, re, os
+def listing(scope):
+ return subprocess.check_output(["tmsh","-q","-c","cd /; list "+scope],stderr=open("/dev/null","wb")).splitlines()
+def canonical(n):
+ return n if n.startswith("/") else ("/" if "/" in n else "/Common/")+n
+def select(lines):
+ out=[]
+ active=False
+ for l in lines:
+  if l.startswith("sys file ssl-key "):
+   active=True
+   obj=[canonical(l.split()[3]),{}]
+   out.append(obj)
+  elif not l.startswith(" "):active=False
+  elif active and len(l.split())>1:
+   k,v=l.strip().split(None,1)
+   if k in obj[1]:sys.exit(1)
+   obj[1][k]=v
+ result=[(n,a) for n,a in out if a.get("passphrase","").startswith("$M$")]
+ if len(result)!=1:sys.exit(2)
+ return result[0]
+import sys
+s=open("/config/bigip.conf").read().splitlines()+open("/config/bigip_base.conf").read().splitlines()
+live=listing("recursive")
+n,a=select(s)
+m,b=select(live)
+o,c=select(listing("sys file ssl-key recursive all-properties"))
+leaf=n.split("/")[-1]
+certs=[canonical(l.split()[3]) for l in listing("sys file ssl-cert recursive") if l.startswith("sys file ssl-cert ")]
+import hashlib
+def need(ok):
+ if not ok:sys.exit(3)
+need(n==m==o and re.match(r"^/Common/[A-Za-z0-9_][A-Za-z0-9._-]{0,99}\.key$",n))
+need(certs.count(n[:-4]+".crt")==1 and c["security-type"]=="password")
+need(c["key-type"]=="rsa-private" and int(c["key-size"])>=2048)
+need(re.match(r"^[A-Za-z0-9]+:[0-9]+:[0-9a-f]+$",c["checksum"]))
+need(a["revision"]==b["revision"]==c["revision"] and a["source-path"]==b["source-path"]==c["source-path"])
+need(a["passphrase"]!=b["passphrase"] and b["passphrase"]==c["passphrase"])
+path=a["cache-path"]
+need(path.startswith("/config/filestore/") and os.path.realpath(path)==path and os.path.isfile(path))
+need(os.path.getsize(path)==int(c["size"])>0)
+hits=[l for l in live if leaf in l]
+need(len(hits)==3 and sum(l.startswith("sys crypto key ") for l in hits)==1 and sum(l.startswith("sys file ssl-key ") for l in hits)==1 and sum(l.startswith("    source-path ") for l in hits)==1)
+need(not any("studio91_check_binding" in l for l in live))
+meta=[n,path]+[c[k] for k in ("checksum","revision","source-path","size","security-type","key-size","key-type")]
+print(hashlib.sha256("\n".join(meta).encode("utf8")).hexdigest())
+print(n)
+PY`;
+function run(pair,script){
+ const fixed=pairedTransport(...pair);
+ const st=lstatSync(fixed[1]);
+ check(st.isSocket()&&st.uid===process.getuid()&&(st.mode&0o077)===0);
+ const r=spawnSync('/usr/bin/ssh',[...fixed,'bash -s'],{
+  input:script,stdio:['pipe','pipe','ignore'],encoding:'utf8',timeout:90000,maxBuffer:2048
+ });
+ check(r.status===0&&!r.error);
+ return r.stdout;
+}
+export function metadataScript(){
+ return resizeScript()+`
+meta=$( ${inventory}
+) || exit 79
+printf '%s\\n' "\${meta%%$'\\n'*}"
+`;
+}
+export function bindingScript(expected){
+ check(/^17\.5\.1\.6 0\.0\.25 nominal Standalone(?: [0-9a-f]{64}){3}$/.test(expected));
+ return validatedProbe()+`
+set -eo pipefail
+unset LC_ALL
+[[ "$mode" = PTY && "$first" = '${expected}' ]] || exit 75
+meta=$( ${inventory}
+) || exit 79
+key=\${meta#*$'\\n'}
+[[ "$key" =~ ^/Common/[A-Za-z0-9_][A-Za-z0-9._-]{0,99}\\.key$ ]] || exit 80
+cert=\${key%.key}.crt
+[[ "$(snapshot)" = "$first" ]] || exit 78
+result=$(interactive_check "create ltm profile client-ssl /Common/studio91_check_binding defaults-from /Common/clientssl cert-key-chain { studio91 { cert $cert key $key } }") || exit 79
+[[ "$(snapshot)" = "$first" ]] || exit 78
+echo "$result"
+`;
+}
+export function parseSSL(stdout,snapshot){
+ const lines=stdout.split('\n');
+ check(lines.length===3&&lines[0]==='PTY '+snapshot&&lines[2]===''&&
+   /^(CLEAN|INCONCLUSIVE|REJECTED 01[0-9a-fA-F]{6}:3)$/.test(lines[1]));
+ return lines[1]==='CLEAN'?'VALIDATED_DISCARDED':lines[1];
+}
+function measure(sample,layout,root,key,capture){
+ const {result,inputs,current}=sample;
+ diskObservation(result);
+ check(result.purpose==='checkpoint-compare'&&result.checkpoint.capturedAt===1798295876219&&
+   Date.now()-result.finished<10000&&inputs.length===2&&inputs[0][1].host!==inputs[1][1].host&&
+   inputs.every(([,b],i)=>b.modules===result.profiles[i].modules));
+ const disks=inputs.map(pair=>diskListing(...pair));
+ check(same(disks.map(d=>[d.sizeMiB,d.freeMiB,d.usedMiB,d.configKiB]),
+  [[125952,12020,113712,2273280],[116736,40156,76360,6291456]]));
+ const values=run(inputs[1],metadataScript()).split('\n');
+ check(values.length===6&&values.pop()===''&&values.every(s=>/^[0-9a-f]{64}$/.test(s))&&
+  values[0]===inputs[1][1].snapshot.split(' ')[4]&&new Set(values).size===5);
+ const observed=values[3];
+ if(capture)check(observed===layout);
+ const ref=maintenanceReference(root,key,sample,observed,values[4],capture);
+ check(current.finished===result.finished);
+ return ref;
+}
+export async function maintenancePair(inspect,root,key,mode,layout){
+ const capture=mode==='postcapture';
+ check(capture||['postcompare','postssl','postcapacity'].includes(mode));
+ const first=inspect();
+ const ref=measure(first,layout,root,key,capture);
+ let last=first,ssl=null,reports;
+ if(mode==='postssl'||mode==='postcapacity'){
+  try{
+   if(mode==='postssl'){
+    const pair=first.inputs[1],snapshot=pair[1].snapshot;
+    ssl=parseSSL(run(pair,bindingScript(snapshot)),snapshot);
+   }else{
+    reports=await maintenanceCapacity(first.inputs);
+   }
+  }finally{
+   last=inspect();
+   const next=measure(last,null,root,key,false);
+   requireStable(first,last);
+   check(same(ref,next));
+  }
+ }
+ return {...last.result,started:first.result.started,purpose:mode,authorization:'STUDIO_OPERATOR',
+  deviceWritesEnabled:false,maintenance:{capturedAt:ref.at,comparison:capture?'PENDING':'MATCH',
+   layoutMatched:true,metadataMatched:true,passphraseRepresentationDifferent:true,
+   sslBinding:ssl,serviceVerified:false},...(reports?{reports,provisioned:false,licenseVerified:false}:{})};
+}
+
+export function verifyMaintenance(result,mode){
+ diskObservation(result);
+ check(['postcapture','postcompare','postssl','postcapacity'].includes(mode)&&result.purpose===mode&&
+  result.authorization==='STUDIO_OPERATOR'&&result.deviceWritesEnabled===false);
+ const {capturedAt,sslBinding}=result.maintenance,capture=mode==='postcapture';
+ check(Number.isSafeInteger(capturedAt)&&capturedAt>result.checkpoint.capturedAt&&
+  (capture?capturedAt===result.finished:capturedAt<result.started)&&
+  (mode==='postssl'?/^(VALIDATED_DISCARDED|INCONCLUSIVE|REJECTED 01[0-9a-fA-F]{6}:3)$/.test(sslBinding):sslBinding===null));
+ check(same(result.maintenance,{capturedAt,comparison:capture?'PENDING':'MATCH',
+  layoutMatched:true,metadataMatched:true,passphraseRepresentationDifferent:true,sslBinding,serviceVerified:false}));
+ if(mode==='postcapacity')verifyProvisionReports(result,true);
+ else check(result.reports===undefined);
+ return result;
+}
