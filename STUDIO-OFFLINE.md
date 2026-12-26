@@ -4,9 +4,13 @@ This build is for local configuration preparation and review on a trusted workst
 
 ## Module checks on the recorded lab pair
 
-Run `node Studio-Offline-RC91-maintenance-62708eb.mjs 8081` and open http://127.0.0.1:8081. Windows and WSL with Node 24.18.0 reproduced SHA-256 `f5a467f0355515441fc208aef9a7b4542ec067eb30fd0a0f15c10b24e07b9068`. The generic build command below produces the same file under the name `Studio-Offline-RC91.mjs`.
+Run `node Studio-Offline-RC91-warnings-5296fd9.mjs 8081` and open http://127.0.0.1:8081. Windows and WSL with Node 24.18.0 reproduced SHA-256 `a95a7690d967ab1f91c1157359d51c105e0008ccf1a9b876f39874d63014ff80`. The generic build command below produces the same file under the name `Studio-Offline-RC91.mjs`.
 
 Under **Change verification**, look for **Recorded module dry run** on exact held lab examples. A resource request can fail even when the file passed validation. The [paired capacity results](RC91-REVIEWS.md#resource-checks-at-114-gib) explain why three module combinations failed on the APM + LTM profile at both 113 and 114 GiB. The [SSL comparison](RC91-SANDBOX-RECOVERY.md#result-of-the-ssl-binding-check) explains how the appliance handled a protected key. Keep credentials out of the offline editor. Editing a proposal or importing a baseline removes these lab observations.
+
+## Check a proposed correction
+
+On an exact lab warning with a suggested alternative, open **Compare a lab alternative**, select **Check alternative offline**, then **Simulate a client request**. The original draft stays blocked. The [paired warning comparison](RC91-REVIEWS.md#paired-warning-corrections-and-synthetic-client-checks) covers what the lab accepted and why access checks still need service verification.
 
 ## Review a blocked merge
 

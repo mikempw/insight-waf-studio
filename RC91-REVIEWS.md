@@ -1,5 +1,24 @@
 # RC.91 offline review progress
 
+## Paired warning corrections and synthetic client checks
+
+The [paired correction receipt](test/rc91-ve-warning-fixes.json) records 26 verify-merge submissions on each VE after the original 1,999-file run. Each warning retains its own comparison. Seven monitor corrections share a destination file with another correction, leaving 19 distinct corrected files across the set. All came from the frozen catalogue. All 52 appliance responses were clean acceptances. The comparison preserved the original warning records and both maintenance references.
+
+| Corrected input | Original warnings | Clean VE responses | Modeled path and inverse passed | Still blocked with a client request |
+| --- | ---: | ---: | ---: | ---: |
+| Monitor timing | 19 | 38 | 38 | 0 |
+| Explicit access logging | 7 | 14 | 0 | 14 |
+
+Run `node scripts/rc91-warning-recovery.mjs --native --details` on the prepared Linux checkout. This command compares the native Rust and WebAssembly results before joining the recorded appliance outcomes. The output includes proposal and correction digests, grouped by the original archive part and zero-based index. All requests use synthetic addresses. No network traffic reaches a device.
+
+Each corrected monitor example takes a matching simulated client from no listener to a pool. Replaying the full supplied inverse restores the original modeled path. Removing one command at a time produced 238 blocked incomplete inverses. This establishes modeled recovery for these edits only. The original warnings stay under review. Confirm actual monitor state, failure detection, traffic and committed rollback separately.
+
+The default log setting resolves the seven access logging warnings. Four examples have no explicit start item or branches. Three independent probes contain only a Deny ending, including one that also attaches a WAF policy. A pool selection alone cannot show that a session reaches it. Confirm the intended published policy, access outcome, logging destination and WAF behavior before relying on those changes. The independent probes stay outside the editor lookup.
+
+In Change verification, select the matching lab baseline and verify an exact monitor or access logging example. Expand **Compare a lab alternative**, choose **Check alternative offline**, then **Simulate a client request**. The comparison preserves the original proposal, verdict and deployment controls.
+
+On the enrolled controller, the [paired procedure](RC91-SANDBOX-RECOVERY.md#repeat-the-frozen-application-inputs) also supports `--postfixes` in place of `--postheld`. Use a new output path. This operation accepts no proposal or index arguments. It repeats only the 26 corrected files in the order of the original warnings, including repeated files, and compares both current references after the run.
+
 ## Fresh paired MCPD results on 26 December 2026
 
 Both enrolled VEs repeated every frozen review using `load sys config verify merge` on TMOS 17.5.1.6 build 0.0.25. The [paired receipt](test/rc91-ve-held-repeat.json) covers 3,998 observations. The 1,999 proposals comprise 1,998 literal files and the existing part 0 index 2 template, which the VE populates with a temporary value. Its digest binds the template. The generated values are never recorded.
