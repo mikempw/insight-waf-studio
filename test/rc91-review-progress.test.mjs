@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {crossCheck,readbackGaps} from '../scripts/rc91-review-readback.mjs';
+import {crossCheck,readbackGaps,declaredFamilies,reviewCsv} from '../scripts/rc91-review-readback.mjs';
 import {reviewAudit,assignReview} from '../scripts/rc91-review-progress.mjs';
 import {start,readReceipt,compareForecasts} from '../scripts/rc91-review-baseline.mjs';
 
@@ -50,6 +50,23 @@ test('RC.91 replay requires paired evidence for both accepted and refused change
  assert.equal(observation.deploymentEnabled,false);
  assert.equal(observation.rollbackVerified,false);
  assert.doesNotMatch(JSON.stringify(observation),/\/Common\/|@EPHEMERAL@|password|private.?key/i);
+ const expanded=await crossCheck(report,true,true);
+ assert.equal(expanded.namedFamilies,55);
+ assert.equal(expanded.priorSettings,4);
+ assert.deepEqual(expanded.rows.map(r=>r.sha256),observation.rows.map(r=>r.sha256));
+ assert.equal(expanded.committedTrials,0);
+ assert.equal(expanded.unresolvedDrift,true);
+ assert.equal(expanded.rollbackVerified,false);
+ assert.equal(expanded.deploymentEnabled,false);
+ const visible=expanded.rows.filter(r=>r.outcome==='ACCEPTED'&&r.gaps.every(g=>!g.hidden.length));
+ assert.equal(visible.length,44);
+ assert.equal(visible.filter(r=>r.priorSettings.length).length,43);
+ assert.deepEqual(visible.filter(r=>!r.priorSettings.length).map(r=>r.declared),[['ltm profile client-ssl']]);
+ const csv=reviewCsv(expanded,report);
+ assert.equal(csv.trimEnd().split('\r\n').length,2000);
+ assert.doesNotMatch(csv,/\/Common\/|@EPHEMERAL@|password|private.?key/i);
+ assert.throws(()=>reviewCsv({...expanded,rows:[{...expanded.rows[0],part:'=1'}],reviewed:1},report));
+ assert.throws(()=>declaredFamilies('unexpected declaration /Common/x { }'));
  const altered=structuredClone(report);
  altered.acceptedReviews.rows[0].sha256='0'.repeat(64);
  await assert.rejects(crossCheck(altered),assert.AssertionError);
