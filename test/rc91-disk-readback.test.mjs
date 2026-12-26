@@ -37,3 +37,25 @@ test('diagnostic cannot promote a changed disk into transaction admission',()=>{
  r.checkpoint.compared[1].readbackMatched=false;
  assert.throws(()=>verifyDiskListing(r));
 });
+
+test('the pre-maintenance comparison matched and both later observations retained the same drift',async()=>{
+ const {createHash}=await import('node:crypto');
+ const {diskReadback}=await import('../scripts/rc91-review-readback.mjs');
+ const sha=v=>createHash('sha256').update(v).digest('hex');
+ const raw=readFileSync(new URL('rc91-disk-comparison.json',import.meta.url),'utf8').replaceAll('\r\n','\n');
+ assert.equal(sha(raw),'ed06eb524d2c41d58dcbc00d364a293f53adf4dd6f3d01839e2ba478ce487ca5');
+ const {before,after,source}=JSON.parse(raw);
+ assert.equal(source,'rc91-ve-disk-readback.json');
+ const first=diskReadback();
+ assert.ok(before.finished<first.started&&first.finished<after.started);
+ assert.equal(before.checkpoint.capturedAt,first.checkpoint.capturedAt);
+ const initial={...first};
+ for(const k of ['authorization','independentApprovalRequired','deviceWritesEnabled','transactions','capacityValidated','disks','listings'])delete initial[k];
+ for(const k of ['started','finished','purpose','checkpoint'])initial[k]=before[k];
+ assert.equal(sha(JSON.stringify(initial)),before.sha256);
+ matched(initial);
+ const repeat={...first,started:after.started,finished:after.finished};
+ assert.equal(sha(JSON.stringify(repeat)),after.sha256);
+ verifyDiskListing(repeat);
+ assert.throws(()=>matched(repeat));
+});
