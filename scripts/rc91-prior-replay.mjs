@@ -37,7 +37,7 @@ export function validateReadback(text){
  // The expanded listing shares the transport and parser. Keep the source
  // pinned here. rc88-readback.test.mjs pins the original scripts separately.
  const readback=source('test/rc88-readback.mjs');
- assert.equal(hash(readback),'e8f392f0e1099ae0bfca3115eb8a1bad8514de94df1a7bc585f72d5443f57d04');
+ assert.equal(hash(readback),'7ff151543bebaea0f2247366e2331bb532d22ef255b804a1bf0bfd6e5f0d92f9');
  assert.equal(hash(readback.split('\n// The two digests stay inside the controller process.')[0]),classifier);
  const receipt=JSON.parse(normalized),{pair,settings}=receipt;
  assert.deepEqual(project88(pair,settings,settings.finished),receipt);

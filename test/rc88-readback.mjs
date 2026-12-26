@@ -273,11 +273,12 @@ tcp_fields(){
  local marker
  if marker=$(tmsh -q -c 'list ltm monitor tcp /Common/tcp interval timeout' </dev/null 2>&1 | awk '
    NR==1 && /^ltm monitor tcp (\/Common\/)?tcp [{][[:space:]]*$/ {header=1;next}
+   header && !end && /^[[:space:]]+adaptive[[:space:]]+disabled[[:space:]]*$/ {adaptive++;next}
    header && !end && /^[[:space:]]+interval[[:space:]]+[0-9]+[[:space:]]*$/ {interval++;next}
    header && !end && /^[[:space:]]+timeout[[:space:]]+[0-9]+[[:space:]]*$/ {seconds++;next}
-   NR==4 && /^[}][[:space:]]*$/ {end=1;next}
+   NR==4+adaptive && /^[}][[:space:]]*$/ {end=1;next}
    {bad=1}
-   END{if(!bad && header && end && interval==1 && seconds==1) print "READABLE"}
+   END{if(!bad && header && end && adaptive<=1 && interval==1 && seconds==1) print "READABLE"}
  ');then
   if [ "$marker" = READABLE ];then echo READABLE;return;fi
  fi

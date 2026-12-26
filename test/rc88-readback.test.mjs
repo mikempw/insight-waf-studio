@@ -193,7 +193,10 @@ test('the built-in TCP monitor accepts only an exact interval and timeout respon
   assert.equal(r.status,0);
   return r.stdout.trim();
  };
+ const observed=text.replace('/Common/tcp','tcp').replace('    interval','    adaptive disabled\n    interval');
  assert.equal(run(text),'READABLE');
- for(const bad of ['',text.replace('timeout','interval'),text+'warning',text.replace('/Common/tcp','other'),text.replace('5','x')])
+ assert.equal(run(observed),'READABLE');
+ for(const bad of [observed.replace('disabled','other'),observed.replace('disabled','disabled\n    adaptive disabled'),
+  '',text.replace('timeout','interval'),text+'warning',text.replace('/Common/tcp','other'),text.replace('5','x')])
   assert.equal(run(bad),'UNKNOWN');
 });
