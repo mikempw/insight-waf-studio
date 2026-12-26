@@ -120,6 +120,43 @@ test('RC.91 replay requires paired evidence for both accepted and refused change
  assert.deepEqual(current.restart,{diskGiB:114,configGiB:6,checkpoint:'DRIFT',capacityValidated:false,transactions:0});
  assert.equal(current.rollbackVerified,false);
  assert.equal(current.deploymentEnabled,false);
+ const {observations,annotate,maintenanceCsv}=await import('../scripts/rc91-maintenance-review.mjs');
+ const recent=observations();
+ const annotated=annotate(current,simulation,recent);
+ assert.deepEqual(annotated.totals,{unchanged:1973,changed:0,noRequest:26,declined:6,unconfirmed:0});
+ assert.equal(annotated.rows.filter(s=>s.includes('01071008:3')).length,6);
+ const updated=maintenanceCsv(report,current,simulation,recent);
+ assert.equal(updated.trimEnd().split('\r\n').length,2000);
+ assert.equal(updated.match(/"114","DRIFT","Unverified","Not submitted"/g).length,1999);
+ assert.doesNotMatch(updated,/\/Common\/|@EPHEMERAL@|password|private.?key|\$M\$/i);
+ const {recordedRun,compareHeld,exportHeld}=await import('../scripts/rc91-held-results.mjs');
+ const repeat=recordedRun();
+ const {observed,matched,totals}=compareHeld(current,repeat);
+ assert.equal(matched,1999);
+ assert.deepEqual(totals,{ACCEPTED:1973,MONITOR_WARNING:19,APM_LOG_WARNING:7});
+ const verified=exportHeld(updated,observed);
+ assert.equal(verified.match(/"Literal file"/g).length,1998);
+ assert.equal(verified.match(/"Generated value in template"/g).length,1);
+ const records=verified.trimEnd().split('\r\n').slice(1);
+ assert.equal(records.length,current.rows.length);
+ for(const [i,{part,index,sha256,outcome}] of current.rows.entries()){
+  // Synthetic profile columns can also say REVIEW. Bind the strict
+  // verdict to the input and the two recorded outcomes on this row.
+  assert.ok(records[i].startsWith(`"${part}","${index}","${sha256}","${outcome}","REVIEW",`));
+  assert.ok(records[i].endsWith(`,"${outcome}","${outcome}","Matched"`));
+ }
+ assert.equal(verified.match(/"Unverified","114"/g).length,1999);
+ assert.throws(()=>compareHeld({...current,rows:current.rows.toReversed()},repeat));
+ assert.throws(()=>compareHeld({...current,rows:current.rows.map((r,i)=>i?r:{...r,sha256:'f'.repeat(64)})},repeat));
+ const changedOutcome=structuredClone(repeat);
+ changedOutcome.repeat.streams[1]='M'+changedOutcome.repeat.streams[1].slice(1);
+ assert.equal(compareHeld(current,changedOutcome).matched,1998);
+ const switched=structuredClone(simulation);
+ switched.rows[0].sides[0].group='not-a-candidate';
+ assert.throws(()=>annotate(current,switched,recent));
+ const drift=structuredClone(recent);
+ drift.postprovision.reports[1].rows[0][0]='unrecognized';
+ assert.throws(()=>annotate(current,simulation,drift));
  const attended=reviewCsv(current,report);
  assert.equal(attended.match(/Both rejected combined create and remove validation \(01020036:3\)/g).length,19);
  assert.equal(attended.match(/default log setting attached/g).length,7);

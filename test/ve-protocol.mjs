@@ -56,6 +56,12 @@ const scopes=[
  ['updates-rc74','updates_rc74','Read paired inventory and redacted software update log signals.','updates74'],
  ['archive-rc88','archive_rc88','Administrator-attended encrypted export of the two reserved VM disks. No guest edits.','archive88'],
  ['preserve-rc88','preserve_rc88','Encrypt two existing saved files per pinned VE locally. No change or reentry.','preserve88'],
+ ['postcapture-rc91','postcapture_rc91','Capture a separate encrypted reference for the restored 114 GiB lab. Preserve the original.','postcapture91'],
+ ['postcompare-rc91','postcompare_rc91','Compare the full paired inventory against both immutable references.','postcompare91'],
+ ['postssl-rc91','postssl_rc91','Validate and discard the fixed SSL binding against the post-maintenance pair.','postssl91'],
+ ['postheld-rc91','postheld_rc91','Repeat verify-merge for the frozen review files on both maintenance profiles.','postheld91'],
+ ['postprovision-rc91','postprovision_rc91','Validate and discard all fixed module combinations against the post-maintenance pair.','postprovision91'],
+ ['postcapacity-rc91','postcapacity_rc91','Validate and discard the original six resource checks against the post-maintenance pair.','postcapacity91'],
  ['diskread-rc91','diskread_rc91','Inspect storage and list the frozen review families on the original VE pair. No transaction or checkpoint capture.','diskread91'],
  ['capacitycheck-rc91','capacitycheck_rc91','Validate and discard resource settings for the six existing RC.91 capacity reviews on the original VE pair.','capacitycheck91'],
  ['provisioncheck-rc91','provisioncheck_rc91','Validate and discard the fixed module level combinations from the RC.91 reviews on the original VE pair.','provisioncheck91'],
@@ -189,10 +195,11 @@ async function probe(){
    const {preserve}=await import('./rc88-preserve.mjs');
    return preserve(host,pins,process.argv.slice(6,9),process.argv[9],args);
  }
- if(['capture91','compare91','recovery91','requalify91','diskcheck91','diskread91','capacitycheck91','provisioncheck91','reviewlist91'].includes(operation)){
+ if(['capture91','compare91','recovery91','requalify91','diskcheck91','postcapture91','postcompare91','postssl91','postcapacity91','postprovision91','postheld91','diskread91','capacitycheck91','provisioncheck91','reviewlist91'].includes(operation)){
    if(process.argv.length!==11||account!=='root'||!studioEnrolled())throw Error();
    const {recoverPair}=await import('./rc91-recovery.mjs');
    return recoverPair(host,pins,process.argv.slice(6,9),process.argv[9],args,process.argv[10],
+    ['postcapture91','postcompare91','postssl91','postcapacity91','postprovision91','postheld91'].includes(operation)?operation.slice(0,-2):
     operation==='diskread91'?'diskread':operation==='capacitycheck91'?'capacitycheck':operation==='provisioncheck91'?'provisioncheck':operation==='reviewlist91'?'reviewlist':operation==='diskcheck91'?'diskcheck':operation==='requalify91'?'requalify':operation==='capture91'?'capture':operation==='compare91'?'compare':'inspect');
  }
  if(operation==='baseline88'){

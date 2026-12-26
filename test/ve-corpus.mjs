@@ -497,7 +497,9 @@ export function selectCases(ltm){
 }
 
 export function parseCorpus(transcript,ltm=false){
- const cases=selectCases(ltm);
+ return parseSelection(transcript,ltm,selectCases(ltm));
+}
+function parseSelection(transcript,ltm,cases){
  const lines=transcript.trimEnd().split('\n');
  if(lines.length!==cases.length+1||lines.pop()!=='UNCHANGED')throw Error('Incomplete capture');
  const rows=cases.map(({sha256,module,index,text},i)=>{
@@ -519,12 +521,24 @@ export function parseCorpus(transcript,ltm=false){
 }
 
 export function recheck(args,ltm=false,binding){
+ return runCorpus(args,ltm,binding);
+}
+// Resolve positions against the fixed fixture generator. Never accept file
+// contents from the controller, even for the validation-only operation.
+export function recheckHeld(args,ltm,binding,positions){
+ if(!fullKey(ltm)||!Array.isArray(positions)||positions.length<1||positions.length>127||
+    positions.some(i=>!Number.isSafeInteger(i)||i<0))throw Error('Unexpected held positions');
+ return runCorpus(args,ltm,binding,positions);
+}
+function runCorpus(args,ltm,binding,positions){
  const predict=fullKey(ltm)||ltm==='rc88-cross-asm'||ltm==='rc88-cross-apm'||ltm==='rc88-predict-asm'||ltm==='rc88-predict-apm';
  if(predict&&!binding)throw Error('Missing prediction binding');
  if(binding!==undefined&&(!predict&&!['rc86-asm','rc88-ve','rc87-apm'].includes(ltm)||
   binding.modules!==provisioned(ltm).join(',')||args.at(-1)!=='root@'+binding.host||
   !/^17\.5\.1\.6 0\.0\.25 nominal Standalone( [0-9a-f]{64}){3}$/.test(binding.snapshot)))throw Error('Invalid binding');
- const cases=selectCases(ltm);
+ const group=selectCases(ltm);
+ const cases=positions?positions.map(i=>group[i]):group;
+ if(positions&&cases.some(c=>!c||digest(c.text)!==c.sha256||/['\r\0]/.test(c.text)))throw Error('Unexpected held fixture');
  const probe=readFileSync(new URL('../offline/src/probe.sh',import.meta.url),'utf8').replaceAll('\r\n','\n');
  const input=probe.replace("export LC_ALL=C","")+`
 before=$(snapshot) || exit 71
@@ -580,7 +594,7 @@ check_case() {
      const rows=stdout.trimEnd().split('\n').filter(line=>/^[a-f0-9]{64} /.test(line));
      const count=Math.min(rows.length,cases.length);
      if(error)return reject(Error('SSH_'+(Number.isInteger(error.code)?error.code:'OTHER')+'_'+count));
-     try{resolve(parseCorpus(stdout,ltm))}catch{
+     try{resolve(parseSelection(stdout,ltm,cases))}catch{
       const bad=rows.findIndex((line,i)=>!line.startsWith(cases[i]?.sha256+' ')||
        !/^[a-f0-9]{64} (0 (ACCEPTED|MONITOR_WARNING|APM_LOG_WARNING)|1 (INPUT_REJECTED|SYNTAX_REJECTED|MCPD_REJECTED [a-f0-9]{8})|[0-9]{1,3} INCONCLUSIVE)$/.test(line));
       reject(Error('PARSE_'+count+'_'+(bad<0?'ORDER':bad)));

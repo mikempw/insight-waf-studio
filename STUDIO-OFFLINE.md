@@ -4,9 +4,9 @@ This build is for local configuration preparation and review on a trusted workst
 
 ## Module checks on the recorded lab pair
 
-Run `node Studio-Offline-RC91-disk-review.mjs 8081` and open http://127.0.0.1:8081. Windows and WSL with Node 24.18.0 reproduced SHA-256 `0186eebc3065dc56be278d5fe708bf8eac026b30f8b0dbbc919e090cb54a5bbe`. The generic build command below produces the same file under the name `Studio-Offline-RC91.mjs`.
+Run `node Studio-Offline-RC91-maintenance-62708eb.mjs 8081` and open http://127.0.0.1:8081. Windows and WSL with Node 24.18.0 reproduced SHA-256 `f5a467f0355515441fc208aef9a7b4542ec067eb30fd0a0f15c10b24e07b9068`. The generic build command below produces the same file under the name `Studio-Offline-RC91.mjs`.
 
-Under **Change verification**, look for **Recorded module dry run** on exact held lab examples. A resource request can fail even when the file passed validation. The [paired capacity results](RC91-REVIEWS.md#module-checks-for-the-frozen-reviews) explain the disk limit on the APM + LTM profile. The 113 GiB result predates the increase to 114 GiB. A changed checkpoint stopped the new capacity test before submission. Editing a proposal or importing a baseline removes these lab observations.
+Under **Change verification**, look for **Recorded module dry run** on exact held lab examples. A resource request can fail even when the file passed validation. The [paired capacity results](RC91-REVIEWS.md#resource-checks-at-114-gib) explain why three module combinations failed on the APM + LTM profile at both 113 and 114 GiB. The [SSL comparison](RC91-SANDBOX-RECOVERY.md#result-of-the-ssl-binding-check) explains how the appliance handled a protected key. Keep credentials out of the offline editor. Editing a proposal or importing a baseline removes these lab observations.
 
 ## Review a blocked merge
 

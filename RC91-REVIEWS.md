@@ -1,5 +1,21 @@
 # RC.91 offline review progress
 
+## Fresh paired MCPD results on 26 December 2026
+
+Both enrolled VEs repeated every frozen review using `load sys config verify merge` on TMOS 17.5.1.6 build 0.0.25. The [paired receipt](test/rc91-ve-held-repeat.json) covers 3,998 observations. The 1,999 proposals comprise 1,998 literal files and the existing part 0 index 2 template, which the VE populates with a temporary value. Its digest binds the template. The generated values are never recorded.
+
+| MCPD outcome | ASM + LTM | APM + LTM | Disagreements with earlier observations |
+| --- | ---: | ---: | ---: |
+| Accepted without warnings | 1,973 | 1,973 | 0 |
+| Monitor timing warning | 19 | 19 | 0 |
+| Access logging warning | 7 | 7 | 0 |
+
+Use `node scripts/rc91-held-results.mjs --native --csv > paired-reviews.csv` in the prepared Linux checkout. Without `--csv` it prints the comparison totals. This offline command reproduces the paired comparison, checks the two prediction engines and joins the receipt after prediction. The last four columns distinguish the literal input or template, each VE's later result and the comparison. The older readback fields still describe the initial inspection after restart. See **Next checks** for the previously tested remedies to all 26 warnings. This run used the original inputs.
+
+The [ordered positions](test/rc91-held-positions.json) resolve against the existing fixture generators. Exactly one outcome character per position per profile represents clean acceptance (`A`), monitor warning (`M`) or access logging warning (`L`). The importer checks the order, file digest sequence and paired reference. It rejects missing rows and counts outcome differences separately. The [live procedure](RC91-SANDBOX-RECOVERY.md#repeat-the-frozen-application-inputs) is separate from this offline export.
+
+**Forward comparison is complete for this set.** No application file was committed. The 1,999 strict reviews still require rollback or other operational evidence. Hidden declarations affect 1,936 of these inputs. The other 63 have missing prior-state or provisioning proof, a missing certificate binding or monitor warnings. The three earlier resource refusals affect six proposals. Acceptance with the existing module profiles supplies no evidence of module activation, TMM behavior or recovery.
+
 The six `-disabled-modules` prerelease files use the same 8,880 distinct configuration inputs as [the HTTP profile build](RC91-HTTP-PROFILES.md). The comparison covers 96 groups and 17,882 observations, including duplicates and both module profiles. Each SHA-256 input counts once in this table. An input remains under review if either profile still returns REVIEW.
 
 | Recorded appliance outcome | At freeze | Still under review | Changed to FAIL | Passed on both profiles after review |
@@ -595,3 +611,19 @@ For all 26 warnings, the CSV’s **Next checks** column identifies an edit accep
 Run `node scripts/rc91-review-readback.mjs --after-resize --native --csv > post-resize-reviews.csv` in the prepared checkout. This works offline with the [paired disk readback](test/rc91-ve-disk-readback.json). The original 1,999 proposal checksums and MCPD outcomes stay bound to their recorded input files. The post-restart data covers 55 named families and four prior settings per profile. Both profiles retained exactly the earlier visibility and settings. ASM + LTM could list 23 families and APM + LTM could list 28.
 
 The export flags the changed checkpoint and keeps all 1,999 original reviews open. A list query cannot verify the acceptance of a new proposal or its rollback. No post-restart provisioning request or proposal was submitted. See [maintenance and diagnostics](RC91-SANDBOX-RECOVERY.md#f5bigip2-maintenance-and-passive-review).
+
+## Resource checks at 114 GiB
+
+Run `node scripts/rc91-maintenance-review.mjs --native --csv > maintenance-reviews.csv` in the prepared Linux checkout. Omit `--csv` for the totals. This replays the recorded [paired resource checks](test/rc91-ve-maintenance.json) locally. The two rightmost columns map the proposal’s candidate module request to the 114 GiB maintenance run. They keep the earlier 113 GiB observations and strict verdicts intact. The earlier post-restart proposal column concerns resubmission of the application change itself. No such application changes were submitted in this resource test.
+
+| Result by proposal | ASM + LTM | APM + LTM |
+| --- | ---: | ---: |
+| Candidate module request accepted and discarded | 1,796 | 1,785 |
+| Module request rejected | 0 | 6 |
+| No additional module request | 203 | 208 |
+
+The 26 proposals with no request on either profile and the 1,973 with at least one request account for the same 1,999 proposal identities. The 1,973 include six with a refusal. The six affected archive positions are cover2 #32, #34 and #106, cover3 #232 and #250, and cover5 #102. The archive uses zero-based indexes. All 1,999 remain under review.
+
+On 26 December 2026 both profiles repeated 92 nominal resource requests and eight no-change controls. The first VE accepted all 100. The second accepted 97 and refused the same three triples as before. The 18 targeted retries also repeated the earlier decisions. All accepted transactions were discarded. No new result supersedes the original application-level MCPD acceptance or warning. An unchanged module check cannot establish successful provisioning, traffic or recovery.
+
+After the trials, a read-only diagnostic on the second VE identified exactly 15 matching refusals in the preceding 20 minutes. Twelve came from the targeted comparison and three from the full run. All reported 28,138 MB required and a provisioning limit of 25,115 MB. The post-restart disk size was 116,736 MiB and VG free space was 40,156 MiB. The two figures for capacity in the log did not change from the 113 GiB test. Disk size and free space alone are insufficient to determine the module limit. The log is an operator observation separate from the transaction evidence. See [F5's disk capacity guidance](https://cdn.f5.com/product/bugtracker/ID2459237.html).

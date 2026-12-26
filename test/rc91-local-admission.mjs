@@ -16,7 +16,9 @@ function stableInspection(r){
   r.reentryAuthorized===false&&r.deploymentEnabled===false&&r.rollbackVerified===false&&
   r.exclusiveWriterProven===false&&r.serviceRecoveryVerified===false&&r.quarantines===2&&
   Number.isSafeInteger(r.started)&&Number.isSafeInteger(r.finished)&&r.started>0&&r.started<r.finished&&
-  r.finished-r.started<=1800000&&r.finished<=Date.now()&&r.profiles.length===2);
+  // The 1,999-file verify-merge receipt spans the whole paired run.
+  // Individual inspections and every other operation keep the 30 min cap.
+  r.finished-r.started<=(r.purpose==='postheld'?10800000:1800000)&&r.finished<=Date.now()&&r.profiles.length===2);
  const saved=r.checkpoint;
  check(saved.action==='COMPARED'&&Number.isSafeInteger(saved.capturedAt)&&
   saved.capturedAt>0&&saved.capturedAt<r.started);
@@ -109,7 +111,7 @@ export function readReviewPair(inspect){
 
 // Distinct read-only diagnostic. No operation that stages a transaction
 // accepts this result, and the original reference is never superseded.
-function diskObservation(r){
+export function diskObservation(r){
  stableInspection(r);
  const c=r.checkpoint;
  check(c.comparison==='DRIFT'&&same(c.compared,[

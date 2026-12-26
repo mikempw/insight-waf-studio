@@ -150,9 +150,19 @@ function trial(args,binding,capacity){
   child.stdin.end(binding.snapshot+'\n');
  });
 }
+export async function maintenanceRequests(inputs,capacity){
+ check(typeof capacity==='boolean'&&inputs.length===2&&inputs.every(([,b],i)=>b.modules===profiles[i]));
+ const all=await Promise.allSettled(inputs.map(async pair=>trial(...pair,capacity)));
+ check(all.length===2&&all.every(r=>r.status==='fulfilled'));
+ return all.map(r=>r.value);
+}
 export function verifyProvisionResult(result,capacity=false){
  matched(result);
- check(result.purpose===(capacity?'capacity-check':'provision-check')&&result.reports.length===2&&result.deviceWritesEnabled===false&&
+ check(result.purpose===(capacity?'capacity-check':'provision-check'));
+ return verifyProvisionReports(result,capacity);
+}
+export function verifyProvisionReports(result,capacity){
+ check(result.reports.length===2&&result.deviceWritesEnabled===false&&
   result.authorization==='STUDIO_OPERATOR'&&result.independentApprovalRequired===false&&
   result.provisioned===false&&result.licenseVerified===false);
  for(const [i,modules] of profiles.entries()){

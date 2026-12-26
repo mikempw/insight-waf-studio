@@ -124,14 +124,24 @@ def exercise(browser, origin, width):
         expect(capacity).to_contain_text('25,115 MB')
         expect(capacity).to_contain_text('113 GiB')
         expect(capacity).to_contain_text('114 GiB')
-        expect(capacity).to_contain_text('Capacity unverified after restart')
+        expect(capacity).to_contain_text('Resource check failed again at 114 GiB')
+        expect(capacity).to_contain_text('even with APM removed from the dry run')
+        expect(capacity).to_contain_text('No module was enabled or disabled')
         lab('asm,ltm')
         verify(sample)
         expect(capacity).to_contain_text('discarded')
         expect(capacity).not_to_contain_text('01071008:3')
-        expect(capacity).not_to_contain_text('Capacity unverified after restart')
+        expect(capacity).not_to_contain_text('Resource check failed again at 114 GiB')
         verify(sample + ' ', False)
         expect(capacity).to_have_count(0)
+
+        verify('ltm profile client-ssl /Common/qa_check { defaults-from /Common/clientssl '
+               'cert-key-chain { example { cert /Common/demo.crt key none } } }\n', False)
+        expect(items).to_contain_text('Check the certificate and key')
+        expect(items).to_contain_text('01070313:3')
+        expect(items).to_contain_text('Keep private keys and passphrases out of Studio')
+        expect(at('#vBack')).to_have_text('Blocked')
+        lab('asm,ltm')
 
         # A file is never a selected lab profile, even with the same bytes.
         at('[data-v=vConfig]').click()

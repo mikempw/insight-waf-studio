@@ -1,5 +1,17 @@
 # Insight BIG-IP Studio RC.91
 
+## 26 December 2026 · 3,998 paired application checks complete
+
+Both real VEs repeated all 1,999 held proposals through MCPD verify-merge. Each returned 1,973 clean acceptances and the same 26 warnings. All decisions matched the original receipts. Both post-maintenance references matched. The previous entries below describe earlier stages. Read the [paired results and CSV procedure](RC91-REVIEWS.md#fresh-paired-mcpd-results-on-26-december-2026) first.
+
+The remaining work concerns recovery and service behavior. Both original incident plans are missing. The controller has no exclusive management fence or verified committed inverse. Preserve the incident records, both reference generations and the disk snapshots. Leave F5BIGIP2 at 114 GiB. The three refusal groups still affect six proposals. No catalogue expansion, new module activation, quarantine clearance or production release occurred.
+
+## 26 December 2026 · Post-maintenance baseline, SSL and module results
+
+Read the [full post-maintenance reference procedure](RC91-SANDBOX-RECOVERY.md#full-post-maintenance-reference-on-both-ves) and [the latest paired resource results](RC91-REVIEWS.md#resource-checks-at-114-gib) first. Both current full states matched the separate encrypted reference. The original checkpoint still reports DRIFT. Do not repeat the capture. MCPD rejected the SSL omission and accepted both existing encrypted settings separately on the APM + LTM appliance. No passphrase or key file was exported.
+
+The retry of the three refused module combinations at 114 GiB left the 3,023 MB gap unchanged. All 218 validation-only resource requests at 114 GiB have recorded outcomes. No modules were provisioned. The 1,999 application reviews, both historical incidents and the production block remain. The next live application tests need licensed modules, fenced management and working rollback. Snapshot boot alone is insufficient. The installed WSL app on 8080 includes the current resource result and protected-key guidance.
+
 ## 26 December 2026 · F5BIGIP2 licensed snapshot test and return
 
 Read the [snapshot test record](RC91-SANDBOX-RECOVERY.md#licensed-boot-of-the-113-gib-snapshot). The 113 GiB snapshot booted with a working license in a temporary disk copy on F5BIGIP2. The full checkpoint still differed at 113 GiB. The operator returned the VM to its original 114 GiB disk, verified the 6 GiB /config volume and removed the temporary copy. The fresh return snapshot is now the parent. Keep it and the two earlier snapshots protected. Preserve the existing unused disk.
