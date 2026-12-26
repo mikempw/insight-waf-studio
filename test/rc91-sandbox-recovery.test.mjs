@@ -69,3 +69,23 @@ test('a stable unexplained difference remains visible only to passive recovery d
  assert.throws(()=>diagnosticPair({...input,last:[first[0],first[1]+'extra']}));
  assert.throws(()=>diagnosticPair({...input,runtime:['NONEMPTY',input.runtime[1]]}));
 });
+
+test('disk and configuration readers use separate pipes and refuse a regular disk key file',
+ {skip:process.platform!=='linux'},t=>{
+ const root=mkdtempSync(tmpdir()+'/studio-private-fds-');
+ t.after(()=>rmSync(root,{recursive:true,force:true}));
+ const run=(mode)=>{
+  const stub=`
+  import {readBackupKey,readDiskKey} from './lib/rc88-saved-config.mjs';
+  import assert from 'node:assert/strict';
+  assert.equal(readBackupKey()[0],1);
+  assert.equal(readDiskKey()[0],2);
+  `;
+  const key=n=>'node -e "process.stdout.write(Buffer.from(Array.from({length:32},(_,i)=>i+'+n+')))"';
+  return spawnSync('/bin/bash',['-c',`node --input-type=module -e "${stub}" 3< <(${key(1)}) ${mode==='ok'?'4< <('+key(2)+')':'4< '+root+'/file'}`],
+   {timeout:5000,encoding:'utf8'});
+ };
+ writeFileSync(root+'/file',Buffer.from(Array.from({length:32},(_,i)=>i+2)),{mode:0o600});
+ assert.equal(run('ok').status,0);
+ assert.notEqual(run('file').status,0);
+});

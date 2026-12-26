@@ -122,3 +122,37 @@ Run `node scripts/rc91-review-readback.mjs --details` in the prepared validation
 | Total | 1,999 |
 
 The 306 include cases outside the fixed list queries. Visibility alone cannot establish prior state, service behavior or safe removal. The 26 [warning alternatives](RC91-REVIEWS.md#warnings-and-corrected-proposals) change the original text. No original review was closed by substituting a correction. The strict validator and write restrictions are unchanged. There was no fresh 1,999-case submission, guest provisioning change, committed inverse or service qualification.
+
+## Check both disks and the live pair together
+
+Use the attended controller setup above. The controller owner supplies the original configuration backup key on descriptor 3 and the distinct virtual disk backup key on descriptor 4. In the Bash example below, `backup_key Open` and `disk_key Open` represent the two local secret readers. Each must write exactly 32 binary bytes to its own anonymous pipe. Never put a key in an argument, report or file in this repository.
+
+```bash
+umask 077
+set -o pipefail -C
+backup_key Open | node scripts/rc91-sandbox-recovery.mjs --verify-recovery \
+  "$receipt" "$anchor" "$pins" "$first" "$second" "$hypervisor" \
+  3<&0 4< <(disk_key Open </dev/null 3<&-) </dev/null > "$work/checked.json"
+```
+
+The fixed MCP operation reads the two archive references from the enrolled plans, checks the original manifest and authenticates each disk stream. It decompresses each archive and checks the VM identity, disk coverage and boot signature in memory. It never boots or replaces a VM. If either archive fails, the operation stops before inspecting the live pair.
+
+A complete check also runs the 18 discarded transactions with a fresh paired comparison on both sides of the trial. Read `progress.steps` in the returned report. Only the current run can establish steps 1 and 2. A standalone check still asks for a new baseline because an old result cannot establish current device state. A successful disk check leaves step 3 at `LICENSED_GUEST_RESTORE_UNVERIFIED` until the recovered services have been tested in a licensed environment. A failure or unknown outcome requires inspection before another attempt. No result authorizes a device write.
+
+## Read the existing review families
+
+The following command uses the configuration backup key only. It checks the same identities and checkpoint before and after the read-only listing. Exit 1 with a complete report means that the observation finished and the deployment hold remains. Exit 2 means the observation is incomplete.
+
+```bash
+backup_key Open | node scripts/rc91-sandbox-recovery.mjs --read-reviews \
+  "$receipt" "$anchor" "$pins" "$first" "$second" "$hypervisor" \
+  3<&0 </dev/null > "$work/listings.json"
+```
+
+The 55 fixed object families and four prior settings come entirely from the original 1,999 open reviews. Device output stays on the VE. An empty but valid listing is readable. A hidden namespace and an unrecognized response are recorded separately. A readable namespace does not establish that the proposed object exists, functions or can be removed. This operation submits no configurations.
+
+### Results from 26 December 2026
+
+The [combined disk and VE check](test/rc91-ve-disk-check.json) authenticated both encrypted disk streams and confirmed the expected VM identities and boot signatures. The original VEs then accepted nine discarded transactions each on TMOS 17.5.1.6 build 0.0.25. The paired running state, readback and four saved files matched the current checkpoint again. The older APM + LTM difference remains unresolved.
+
+The report records the original history and current paired baseline as evidenced. The next required result is a licensed guest restore. [Earlier isolated boot checks](RC88-VM-BACKUP.md#isolated-disk-reconstruction) reported invalid licenses on both copies. The disk check did not start either copy, commit an inverse, measure TMM traffic, modify provisioning or clear a quarantine.

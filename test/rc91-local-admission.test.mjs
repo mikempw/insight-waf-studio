@@ -71,3 +71,16 @@ test('extended controller checks accept no custom commands or scope substitution
   const bad=structuredClone(value);edit(bad);assert.throws(()=>verifyReviewListing(bad));
  }
 });
+
+test('both VM disks authenticated before the repeat trial, without proving licensed recovery',async()=>{
+ const {verifyChecklist}=await import('../lib/rc88-sandbox-progress.mjs');
+ const r=verifyLocalResult(fixture('rc91-ve-disk-check.json'));
+ verifyChecklist(r,true);
+ assert.equal(r.progress.steps[2].reason,'LICENSED_GUEST_RESTORE_UNVERIFIED');
+ assert.equal(r.progress.next,'backups');
+ assert.equal(r.archives.guestRestoreTested,false);
+ assert.equal(r.unresolvedDrift,true);
+ const previous=fixture('rc91-ve-local-admission.json');
+ assert.ok(r.started>previous.finished);
+ for(const key of ['reports','profiles','checkpoint'])assert.deepEqual(r[key],previous[key]);
+});
