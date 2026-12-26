@@ -37,7 +37,11 @@ export const reviewFamilies=Object.freeze([...namespaces88,
 ].sort());
 
 export function readbackScript88(binding){return listingScript(binding,namespaces88)}
-export function reviewListingScript(binding){return listingScript(binding,reviewFamilies)}
+export function reviewListingScript(binding){
+ return listingScript(binding,reviewFamilies)
+  .replace('\nprior(){','\n'+partitionProbe()+'\nprior(){')
+  .replaceAll("; namespace '","; review_namespace '");
+}
 function listingScript(binding,families){
  validate(binding);
  const probe=readFileSync(new URL('../offline/src/probe.sh',import.meta.url),'utf8').replaceAll('\r\n','\n');
@@ -235,4 +239,42 @@ export function savedResult91(output,expected){
 }
 export function verifySaved91(args,binding,mac,expected){
  return savedResult91(runBound(args,binding,savedScript91(binding,mac)),expected);
+}
+
+// Some default iRules and monitors contain multiline values. When the full
+// listing cannot be parsed, request only the partition column. A failed
+// field query must never be interpreted as a hidden module.
+export function partitionProbe(){
+ return String.raw`partition_only(){
+ local marker
+ if marker=$(tmsh -q -c "list $1 partition" </dev/null 2>&1 | awk -v family="$1" '
+  /^[[:space:]]*$/ {next}
+  {
+    if(!open){
+      if(index($0,family " ")!=1){bad=1;next}
+      name=substr($0,length(family)+2)
+      if(name!~/^([-a-zA-Z0-9_.:%~\/]+|"[-a-zA-Z0-9_.:%~\/ ]+")[[:space:]]+[{][[:space:]]*$/){bad=1;next}
+      open=1;field=0;next
+    }
+    if(/^[[:space:]]*[}][[:space:]]*$/){
+      if(field!=1)bad=1
+      n++;open=0;next
+    }
+    if(!/^[[:space:]]+partition[[:space:]]+[-a-zA-Z0-9_.]+[[:space:]]*$/)bad=1
+    field++
+  }
+  END {if(!open && !bad && n>0)print "READABLE"}
+ ');then
+  if [ "$marker" = READABLE ];then echo READABLE;return;fi
+ fi
+ echo UNKNOWN
+}
+review_namespace(){
+ local marker
+ marker=$(namespace "$1")
+ case "$1:$marker" in
+  "ltm monitor tcp:UNKNOWN"|"ltm rule:UNKNOWN"|"security log profile:UNKNOWN") partition_only "$1";;
+  *) echo "$marker";;
+ esac
+}`;
 }
