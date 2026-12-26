@@ -2,7 +2,7 @@
 
 ## RC.91 release check
 
-Open the readiness report in the app or run `node scripts/rc82-preflight.mjs` on the enrolled WSL controller. The `recordedPairedFiles` section checks the two pinned file verification receipts separately from earlier transaction totals. The two VE responses for each proposal count as two observations of one proposal. The 52 correction checks do not replace the original 26 warnings. No recorded result authorizes deployment.
+Select **Deployment blocked** in Studio or **Offline validation** in the standalone editor. For a controller check, run `node scripts/rc82-preflight.mjs` on the enrolled WSL controller. The `recordedPairedFiles` section checks the two pinned file verification receipts separately from earlier transaction totals. The two VE responses for each proposal count as two observations of one proposal. The 52 correction checks do not replace the original 26 warnings. No recorded result authorizes deployment.
 
 Use the [standalone build instructions](STUDIO-OFFLINE.md) to verify the local package. The main Studio service uses port 8080. A separate offline package can run on 8081. Look for **Latest paired MCPD results** in the accessibility tree or **MCPD results** in the visible report to distinguish this build from older RC.91 copies.
 
