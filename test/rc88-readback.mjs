@@ -176,3 +176,53 @@ export function licenseSignal(args,binding){
  check(/^(INVALID|MODULE_LIST_ONLY|UNKNOWN)\n$/.test(output));
  return output.trim();
 }
+
+// The two digests stay inside the controller process. Neither file contents
+// nor diagnostic strings from the appliance may reach an MCP response.
+export function savedScript91(binding,mac){
+ validate(binding);
+ check(typeof mac==='string'&&/^(?:[0-9a-f]{2}:){5}[0-9a-f]{2}$/.test(mac));
+ const probe=readFileSync(new URL('../offline/src/probe.sh',import.meta.url),'utf8').replaceAll('\r\n','\n');
+ return probe+`
+set -eo pipefail
+exec 2>/dev/null
+saved(){
+ local file
+ [ "$(cat /sys/class/net/eth0/address)" = '${mac}' ]
+ [ "$(tmsh -q list sys provision level </dev/null | awk '$1=="sys"{m=$3} $1=="level" && $2!="none"{print m, $2}' | sort | paste -sd, -)" = '${binding.modules.split(',').map(m=>m+' nominal').join(',')}' ]
+ [ "$(snapshot </dev/null)" = '${binding.snapshot}' ]
+ for file in /config/bigip.conf /config/bigip_base.conf; do
+  [ -f "$file" ] && [ ! -L "$file" ] && [ "$(readlink -f "$file")" = "$file" ] || exit 72
+  stat -c '%d:%i:%s:%y:%z' "$file"
+  digest < "$file"
+ done
+}
+start=$(set -e; saved)
+# Explicit verify only. Classify the entire transcript on the appliance.
+if report=$(tmsh -q load sys config verify </dev/null 2>&1 | awk '
+  /^Validating configuration[.]*[[:space:]]*$/ {banner++;next}
+  /^[[:space:]]*\\/config\\/bigip[.]conf[[:space:]]*$/ {main++;next}
+  /^[[:space:]]*\\/config\\/bigip_base[.]conf[[:space:]]*$/ {base++;next}
+  /^[[:space:]]*\\/(config|defaults)\\/[a-zA-Z0-9_./-]+[.]conf[[:space:]]*$/ {next}
+  NF {other++}
+  END{print banner+0,main+0,base+0,other+0}'); then echo EXIT_ZERO; else echo VERIFY_FAILED; fi
+echo "$report"
+end=$(set -e; saved)
+[ "$start" = "$end" ] || exit 75
+printf '%s\\n' "$end" | awk 'NR%2==0'
+echo UNCHANGED
+`;
+}
+export function savedResult91(output,expected){
+ const match=/^(EXIT_ZERO|VERIFY_FAILED)\n(\d{1,5}) (\d{1,5}) (\d{1,5}) (\d{1,5})\n([0-9a-f]{64})\n([0-9a-f]{64})\nUNCHANGED\n$/.exec(output);
+ check(typeof output==='string'&&match&&match[0]===output&&Array.isArray(expected)&&expected.length===2&&
+  expected.every(v=>typeof v==='string'&&/^[a-f0-9]{64}$/.test(v)));
+ const [,exit,banner,main,base,other,a,b]=match;
+ const files=[a===expected[0],b===expected[1]];
+ const verify=exit==='VERIFY_FAILED'?'FAILED':banner==='1'&&main==='1'&&base==='1'&&other==='0'?'ACCEPTED':'INCONCLUSIVE';
+ return {files,verify,matchedAndAccepted:verify==='ACCEPTED'&&files.every(Boolean),
+  lines:{banner:+banner,main:+main,base:+base,other:+other}};
+}
+export function verifySaved91(args,binding,mac,expected){
+ return savedResult91(runBound(args,binding,savedScript91(binding,mac)),expected);
+}
