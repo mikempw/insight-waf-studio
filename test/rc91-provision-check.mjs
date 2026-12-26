@@ -150,8 +150,9 @@ function trial(args,binding,capacity){
   child.stdin.end(binding.snapshot+'\n');
  });
 }
-export async function maintenanceCapacity(inputs){
- const all=await Promise.allSettled(inputs.map(async pair=>trial(...pair,true)));
+export async function maintenanceRequests(inputs,capacity){
+ check(typeof capacity==='boolean'&&inputs.length===2&&inputs.every(([,b],i)=>b.modules===profiles[i]));
+ const all=await Promise.allSettled(inputs.map(async pair=>trial(...pair,capacity)));
  check(all.length===2&&all.every(r=>r.status==='fulfilled'));
  return all.map(r=>r.value);
 }

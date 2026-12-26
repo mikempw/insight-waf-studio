@@ -1,4 +1,4 @@
-import {verifyProvisionReports,maintenanceCapacity} from './rc91-provision-check.mjs';
+import {verifyProvisionReports,maintenanceRequests} from './rc91-provision-check.mjs';
 import {spawnSync} from 'node:child_process';
 import {lstatSync} from 'node:fs';
 import {isDeepStrictEqual as same} from 'node:util';
@@ -109,8 +109,8 @@ function measure(sample,layout,root,key,capture){
    Date.now()-result.finished<10000&&inputs.length===2&&inputs[0][1].host!==inputs[1][1].host&&
    inputs.every(([,b],i)=>b.modules===result.profiles[i].modules));
  const disks=inputs.map(pair=>diskListing(...pair));
- check(same(disks.map(d=>[d.sizeMiB,d.freeMiB,d.usedMiB,d.configKiB]),
-  [[125952,12020,113712,2273280],[116736,40156,76360,6291456]]));
+ check(same(disks.map(d=>[d.sizeMiB,d.freeMiB,d.usedMiB,d.reservedMiB,d.configKiB]),
+  [[125952,12020,113712,0,2273280],[116736,40156,76360,0,6291456]]));
  const values=run(inputs[1],metadataScript()).split('\n');
  check(values.length===6&&values.pop()===''&&values.every(s=>/^[0-9a-f]{64}$/.test(s))&&
   values[0]===inputs[1][1].snapshot.split(' ')[4]&&new Set(values).size===5);
@@ -122,17 +122,17 @@ function measure(sample,layout,root,key,capture){
 }
 export async function maintenancePair(inspect,root,key,mode,layout){
  const capture=mode==='postcapture';
- check(capture||['postcompare','postssl','postcapacity'].includes(mode));
+ check(capture||['postcompare','postssl','postcapacity','postprovision'].includes(mode));
  const first=inspect();
  const ref=measure(first,layout,root,key,capture);
  let last=first,ssl=null,reports;
- if(mode==='postssl'||mode==='postcapacity'){
+ if(mode==='postssl'||mode==='postcapacity'||mode==='postprovision'){
   try{
    if(mode==='postssl'){
     const pair=first.inputs[1],snapshot=pair[1].snapshot;
     ssl=parseSSL(run(pair,bindingScript(snapshot)),snapshot);
    }else{
-    reports=await maintenanceCapacity(first.inputs);
+    reports=await maintenanceRequests(first.inputs,mode==='postcapacity');
    }
   }finally{
    last=inspect();
@@ -149,7 +149,7 @@ export async function maintenancePair(inspect,root,key,mode,layout){
 
 export function verifyMaintenance(result,mode){
  diskObservation(result);
- check(['postcapture','postcompare','postssl','postcapacity'].includes(mode)&&result.purpose===mode&&
+ check(['postcapture','postcompare','postssl','postcapacity','postprovision'].includes(mode)&&result.purpose===mode&&
   result.authorization==='STUDIO_OPERATOR'&&result.independentApprovalRequired===false&&result.deviceWritesEnabled===false);
  const {capturedAt,sslBinding}=result.maintenance,capture=mode==='postcapture';
  check(Number.isSafeInteger(capturedAt)&&capturedAt>result.checkpoint.capturedAt&&
@@ -157,7 +157,7 @@ export function verifyMaintenance(result,mode){
   (mode==='postssl'?/^(VALIDATED_DISCARDED|INCONCLUSIVE|REJECTED 01[0-9a-fA-F]{6}:3)$/.test(sslBinding):sslBinding===null));
  check(same(result.maintenance,{capturedAt,comparison:capture?'PENDING':'MATCH',
   layoutMatched:true,metadataMatched:true,passphraseRepresentationDifferent:true,sslBinding,serviceVerified:false}));
- if(mode==='postcapacity')verifyProvisionReports(result,true);
+ if(mode==='postcapacity'||mode==='postprovision')verifyProvisionReports(result,mode==='postcapacity');
  else check(result.reports===undefined);
  return result;
 }

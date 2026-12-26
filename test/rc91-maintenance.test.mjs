@@ -48,7 +48,7 @@ test('maintenance references require the unchanged predecessor, both raw targets
 });
 test('closed validation tools cannot commit, accept supplied commands, or report live recovery',()=>{
  const snapshot='17.5.1.6 0.0.25 nominal Standalone'+(' '+'a'.repeat(64)).repeat(3);
- for(const mode of ['postcapture','postcompare','postssl','postcapacity']){
+ for(const mode of ['postcapture','postcompare','postssl','postcapacity','postprovision']){
   const request=JSON.parse(request88(mode+'-rc91').trim().split('\n').at(-1));
   assert.deepEqual(request.params,{name:'bigip_lab_'+mode+'_rc91',arguments:{}});
   assert.ok(isInspection(mode+'91'));
@@ -70,6 +70,9 @@ test('closed validation tools cannot commit, accept supplied commands, or report
   layoutMatched:true,metadataMatched:true,passphraseRepresentationDifferent:true,sslBinding:null,serviceVerified:false}});
  verifyMaintenance(report,'postcompare');
  assert.throws(()=>verifyMaintenance({...report,independentApprovalRequired:undefined},'postcompare'));
+ const full=JSON.parse(readFileSync(new URL('rc91-ve-provision-check.json',import.meta.url)));
+ verifyMaintenance({...report,purpose:'postprovision',reports:full.reports,provisioned:false,licenseVerified:false},'postprovision');
+ assert.throws(()=>verifyMaintenance({...report,purpose:'postcapacity',reports:full.reports,provisioned:false,licenseVerified:false},'postcapacity'));
  const capacity=JSON.parse(readFileSync(new URL('rc91-ve-capacity-check.json',import.meta.url)));
  verifyMaintenance({...report,purpose:'postcapacity',reports:capacity.reports,provisioned:false,licenseVerified:false},'postcapacity');
  assert.throws(()=>requireMatch({result:report}));
