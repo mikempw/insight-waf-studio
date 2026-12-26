@@ -3,7 +3,7 @@ import {readFileSync} from 'node:fs';
 import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
-import {compareResize,projection,resizeScript} from './rc91-resize-trace.mjs';
+import {compareResize,projection,resizeScript,restoredLayout,restoredAt114} from './rc91-resize-trace.mjs';
 import {requireMatch} from './rc91-local-admission.mjs';
 const sha=s=>createHash('sha256').update(s).digest('hex');
 const disk=`sys disk logical-disk TEST {
@@ -58,6 +58,19 @@ test('device comparison retains unrelated bytes and refuses unexpected protected
  assert.doesNotMatch(resizeScript(),/\b(modify|create|delete|load|save|submit|transaction|reboot)\b/);
  assert.equal(spawnSync('bash',['-n'],{input:resizeScript()}).status,0);
  const run=input=>spawnSync('python3',['-c',projection],{input,encoding:'utf8'});
+ const onCopy=(program,input)=>spawnSync('python3',['-c',program],{input,encoding:'utf8'});
+ const control=onCopy(restoredLayout,adjusted);
+ assert.equal(control.status,0);
+ assert.deepEqual(control.stdout.trim().split('\n'),[sha(adjusted),sha(adjusted),layout,layout]);
+ const copy=onCopy(restoredAt114,adjusted);
+ assert.equal(copy.status,0);
+ const projected=copy.stdout.trim().split('\n');
+ assert.equal(projected[1],sha(sample));
+ assert.equal(projected[3],sha(sample.replace(protectedLine,'')));
+ const other=onCopy(restoredAt114,adjusted.replace('$fixture','$changed')).stdout.trim().split('\n');
+ assert.notEqual(other[1],projected[1]);
+ assert.equal(other[3],projected[3]);
+ for(const p of [restoredAt114,restoredLayout])assert.equal(onCopy(p,sample).status,1);
  const ok=run(sample);
  assert.equal(ok.status,0);
  assert.equal(ok.stdout,fixture().output+'\n');
