@@ -47,6 +47,10 @@ def exercise(browser, width):
     expect(incident).to_contain_text('Recorded in RC.88')
     expect(incident).to_contain_text('Current status unknown')
     expect(incident).to_contain_text('Studio verified four encrypted file copies')
+    expect(incident).to_contain_text('One Studio operator can run the sandbox checks')
+    expect(incident).to_contain_text('MCPD accepted all 18')
+    expect(incident).to_contain_text('No transaction was committed')
+    expect(incident).not_to_contain_text('Require independent approval')
     expect(incident.locator('code')).to_have_text([
         'node scripts/rc88-requalify.mjs check', 'node scripts/rc88-incidents.mjs check',
         'node scripts/rc88-requalify.mjs drill'
@@ -59,7 +63,7 @@ def exercise(browser, width):
         ('Preserve both unresolved records', 'preserves the history and both holds'),
         ('Capture a fresh baseline for both VEs', 'investigate any drift'),
         ('Protect and test both device backups', 'journal backup alone cannot restore a device'),
-        ('Run a controlled sandbox change', 'broker preflight cannot prove exclusion'),
+        ('Run a controlled sandbox change', 'Use the enrolled Studio operator'),
         ('Verify rollback with real MCPD', 'verify-merge cannot prove rollback'),
         ('Match configuration and service to the baseline', 'Repeat the original traffic and service tests'),
         ('Confirm sandbox eligibility', 'cannot authorize production deployment')

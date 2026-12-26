@@ -11,8 +11,8 @@ import {checks} from '../public/readiness.mjs';
 const denied={productionReady:false,deploymentEnabled:false,reentryAuthorized:false};
 const remedies={
  controller:'An active or interrupted writer reservation exists. Reconcile ownership before taking any action.',
- disposition:'Obtain one independently signed disposition covering both incidents under an exclusive writer reservation.',
- archive:'Compare the recorded disposition with the independent archive and obtain a fresh review.',
+ disposition:'Preserve both lost-key records. Use the local Studio operator and the original encrypted checkpoint for sandbox qualification.',
+ archive:'Preserve the recorded disposition and check the current pair against its protected checkpoint.',
  pending:'Reconcile both pending scopes through the original journal. Preserve the incident history.'
 };
 
@@ -58,7 +58,7 @@ function readDiagnostic(name,args,expected){
  return JSON.parse(result.stdout);
 }
 
-export function assessLocal({release,summary,policy,endpoint,policyDirectory,endpointDirectory,defaultNode,relayUnit,relayScript},now=Date.now()){
+function assessCore({release,summary},now){
  const {at,pending,quarantined,busy,dispositions}=pairedSummary(summary,now);
  assert.equal(release.schema,1);
  assert.equal(release.status,'BLOCKED');
@@ -72,12 +72,6 @@ export function assessLocal({release,summary,policy,endpoint,policyDirectory,end
   [pending,quarantined,dispositions,busy]);
  for(const n of [journal.total,journal.queued])assert.ok(Number.isSafeInteger(n)&&n>=0);
  assert.ok(journal.total>=pending+journal.queued);
- const authority=[policy,endpoint,policyDirectory,endpointDirectory];
- const relay=[defaultNode,relayUnit,relayScript];
- for(const state of [...authority,...relay])assert.ok(['ABSENT','INVALID_METADATA','PRESENT_UNVERIFIED'].includes(state));
- for(const [directory,entry] of [[policyDirectory,policy],[endpointDirectory,endpoint]]){
-  if(directory!=='PRESENT_UNVERIFIED')assert.equal(entry,directory);
- }
  const actions=new Map(checks.filter(([id])=>id!=='inventory').map(([id,,action])=>[id,action]));
  if(busy)actions.set('controller',remedies.controller);
  const disposition=dispositions?'archive':'disposition';
@@ -113,18 +107,8 @@ export function assessLocal({release,summary,policy,endpoint,policyDirectory,end
   validation.push({id,recordedAt:row.recordedAt,accepted:row.batches});
  }
  assert.ok(validation.some(r=>r.id==='rc81'));
- const installationIssue=busy?'CONTROLLER_HELD':
-  authority.includes('INVALID_METADATA')?'INVALID_INSTALLATION':
-  policy==='ABSENT'?'TRUST_POLICY_MISSING':endpoint==='ABSENT'?'BROKER_ENDPOINT_MISSING':'INDEPENDENT_BINDING_UNVERIFIED';
- const firstAction={
-  CONTROLLER_HELD:remedies.controller,
-  TRUST_POLICY_MISSING:'Locate the independently managed public policy bound to the original archive and incident pair. Do not generate replacement identities.',
-  BROKER_ENDPOINT_MISSING:'Restore the independent approval service connection for this controller.',
-  INVALID_INSTALLATION:'Check ownership, type and permissions on both parent directories, the policy and the broker socket.',
-  INDEPENDENT_BINDING_UNVERIFIED:'Run the separate authenticated disposition check with the original broker. This local check cannot authenticate it.'
- }[installationIssue];
  const context={
-  recovery:'Both original records match the archive. Signer custody and recovery are unverified.',
+  recovery:'Both original records match the archive. Committed recovery remains unverified.',
   continuity:'Recorded HA run lost '+ha.failedAttempts+' of '+ha.attempts+' attempts. Existing sessions were unverified.',
   rollback:'Recorded validation-only transactions cannot prove restoration after a commit.',
   historical_drift:'The recorded ASM/LTM update-status difference remains unresolved.',
@@ -135,20 +119,57 @@ export function assessLocal({release,summary,policy,endpoint,policyDirectory,end
  };
  return {schema:1,status:'HOLD',...denied,checkedAt:new Date(at).toISOString(),
   controller:{archiveMatches:true,total:journal.total,queued:journal.queued,pending,quarantined,dispositions,busy},
+  recordedValidationOnly:validation.sort((a,b)=>b.recordedAt.localeCompare(a.recordedAt)),
+  outstanding:[...actions].map(([id,action])=>({id,observation:context[id]||'No qualifying evidence in the release diagnostic.',action}))};
+}
+
+export function assessEnterprise({release,summary,policy,endpoint,policyDirectory,endpointDirectory,defaultNode,relayUnit,relayScript},now=Date.now()){
+ const report=assessCore({release,summary},now);
+ const {busy}=report.controller;
+ const authority=[policy,endpoint,policyDirectory,endpointDirectory];
+ const relay=[defaultNode,relayUnit,relayScript];
+ for(const state of [...authority,...relay])assert.ok(['ABSENT','INVALID_METADATA','PRESENT_UNVERIFIED'].includes(state));
+ for(const [directory,entry] of [[policyDirectory,policy],[endpointDirectory,endpoint]]){
+  if(directory!=='PRESENT_UNVERIFIED')assert.equal(entry,directory);
+ }
+ const installationIssue=busy?'CONTROLLER_HELD':
+  authority.includes('INVALID_METADATA')?'INVALID_INSTALLATION':
+  policy==='ABSENT'?'TRUST_POLICY_MISSING':endpoint==='ABSENT'?'BROKER_ENDPOINT_MISSING':'INDEPENDENT_BINDING_UNVERIFIED';
+ const firstAction={
+  CONTROLLER_HELD:remedies.controller,
+  TRUST_POLICY_MISSING:'Locate the independently managed public policy bound to the original archive and incident pair. Do not generate replacement identities.',
+  BROKER_ENDPOINT_MISSING:'Restore the independent approval service connection for this controller.',
+  INVALID_INSTALLATION:'Check ownership, type and permissions on both parent directories, the policy and the broker socket.',
+  INDEPENDENT_BINDING_UNVERIFIED:'Run the separate authenticated disposition check with the original broker. This local check cannot authenticate it.'
+ }[installationIssue];
+ return {...report,
   localInstallation:{policyDirectory,policy,endpointDirectory,endpoint,authenticated:false,
    relayDefaults:{defaultNode,relayUnit,relayScript,
     action:relay.every(s=>s==='PRESENT_UNVERIFIED')?
      'Check the installed Node version, service state and approved relay identity separately.':
      'Compare the default Node executable, unit and script paths with RC75-PROXY.md. Confirm any custom installation separately.'}},
-  firstBlocker:installationIssue,firstAction,
-  recordedValidationOnly:validation.sort((a,b)=>b.recordedAt.localeCompare(a.recordedAt)),
-  outstanding:[...actions].map(([id,action])=>({id,observation:context[id]||'No qualifying evidence in the release diagnostic.',action}))};
+  firstBlocker:installationIssue,firstAction};
 }
 
+// Local qualification uses the enrolled operator, never a remote signing
+// service. Keep the separately deployed broker diagnostic opt-in.
+export function assessLocal({release,summary},reservation,now=Date.now()){
+ const report=assessCore({release,summary},now);
+ assert.ok(['BUSY','UNAVAILABLE','VERIFIED_AND_RELEASED'].includes(reservation.localPolicy));
+ const blocker=report.controller.busy||reservation.localPolicy==='BUSY'?'CONTROLLER_HELD':
+  reservation.localPolicy==='UNAVAILABLE'?'STUDIO_PAIR_UNAVAILABLE':'COMMITTED_RECOVERY_UNVERIFIED';
+ return {...report,authorization:'STUDIO_OPERATOR',independentApprovalRequired:false,
+  firstBlocker:blocker,firstAction:{
+   CONTROLLER_HELD:remedies.controller,
+   STUDIO_PAIR_UNAVAILABLE:'Check the original Studio enrollment, journal owner and protected pair drafts.',
+   COMMITTED_RECOVERY_UNVERIFIED:'Use the enrolled Studio operator for the checkpoint-bound sandbox checks. Before deployment verify an actual change, inverse and restored service.'
+  }[blocker]};
+}
 if(import.meta.main){
  let stage='USAGE';
  try{
-  assert.ok(process.platform==='linux'&&process.argv.length===2);
+  const enterprise=process.argv.length===3&&process.argv[2]==='--enterprise';
+  assert.ok(process.platform==='linux'&&(process.argv.length===2||enterprise));
   stage='ORIGINAL_JOURNAL';
   const path=labJournal();
   stage='ARCHIVE_AND_PAIR';
@@ -156,11 +177,12 @@ if(import.meta.main){
   stage='RELEASE_EVIDENCE';
   const release=readDiagnostic('release-readiness.mjs',['--journal',path],1);
   stage='INSTALLATION_METADATA';
-  const metadata=installationMetadata();
+  const metadata=enterprise?installationMetadata():null;
   stage='INCONSISTENT_OR_STALE_EVIDENCE';
-  const report=assessLocal({release,summary,...metadata});
   const {studioStatus}=await import('./rc91-studio-policy.mjs');
-  report.studioReservation=await studioStatus();
+  const reservation=await studioStatus();
+  const report=enterprise?assessEnterprise({release,summary,...metadata}):assessLocal({release,summary},reservation);
+  report.studioReservation=reservation;
   console.log(JSON.stringify(report,null,2));
   process.exitCode=1;
  }catch{

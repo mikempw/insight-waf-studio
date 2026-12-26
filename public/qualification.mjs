@@ -219,7 +219,9 @@ function journalRecovery(reviews){
  actions.append(inspect);
  incidents.append(
   element('h3','Requalify the sandbox pair'),
-  element('p','Studio keeps a separate recovery draft for each VE when you prepare the pair. Open Release readiness in the connected app to check for both drafts. A draft describes how to undo a future change. It cannot prove an earlier rollback, independently approve itself or block other management sessions.'),
+  element('p','26 December 2026 · One Studio operator ran nine validation-only transactions on each VE. MCPD accepted all 18. Both current checkpoints matched afterward. No transaction was committed. The older APM + LTM baseline still differs.'),
+  element('p','One Studio operator can run the sandbox checks. Use --requalify with the enrolled pair and its encrypted checkpoint. The enterprise approval service is optional. A successful dry run covers only the tested commands.'),
+  element('p','Studio keeps a separate recovery draft for each VE when you prepare the pair. Open Release readiness in the connected app to check for both drafts. A draft describes how to undo a future change. A recovery draft cannot prove an earlier rollback or block other management sessions.'),
   element('p','Recorded in RC.88 on 23 December 2026 at 21:08 UTC. Both VE baselines stayed stable. Studio verified four encrypted file copies. Both incidents remain open.'),
   element('p','24 December 2026 · Both isolated copies booted and MCPD loaded the ASM + LTM and APM + LTM configurations. Both copies reported invalid licenses. Keep both holds until licensed recovery, service and rollback checks pass.'),
   element('p','Current status unknown — This browser cannot inspect the controller or the VEs. On the original Linux or WSL controller, run the status check from the Studio folder as the journal owner.'),
@@ -227,21 +229,21 @@ function journalRecovery(reviews){
   element('p','Check the evidence for each step in order. Stop at the first missing or conflicting result. Opening a step does not complete it.'));
  const steps=[
   ['Preserve both unresolved records',
-   'Keep the original journal, archive and both quarantines. Run the incident check and compare the local records with the signed archive. NOT_CHECKED means the comparison is incomplete. RETIRED_UNVERIFIED preserves the history and both holds.',
+   'Keep the original journal, archive and both quarantines. Run the local incident check on the original controller. The operator workflow preserves the history and both holds.',
    'node scripts/rc88-incidents.mjs check'],
   ['Capture a fresh baseline for both VEs',
-   'Confirm both device identities, TMOS build and provisioned modules. Repeat the paired configuration and service checks under independent management control. Retain matching observations and investigate any drift. A new baseline cannot fill gaps in either incident.'],
+   'Confirm both device identities, TMOS build and provisioned modules. Use the local Studio reservation to compare both VEs with the encrypted checkpoint. Retain matching observations and investigate any drift. A new baseline cannot fill gaps in either incident.'],
   ['Protect and test both device backups',
    'Studio reopened bigip.conf and bigip_base.conf for both VEs and checked the bytes. The copies omit keys, external files and unsaved changes. Obtain full protected backups and prove restoration in isolation. A journal backup alone cannot restore a device.'],
   ['Run a controlled sandbox change',
-   'Require independent approval, exclusive management access and a validated recovery plan for the exact trial. SAMPLED_AND_RELEASED describes a local lock that has ended. A broker preflight cannot prove exclusion. Use only an authorized MCP trial and capture the actual change and service response. The drill below uses simulated responses in memory and contacts no device.',
+   'Use the enrolled Studio operator, exclusive management access and a validated recovery plan for the exact trial. The local lock ends after the check. Capture the actual change and service response through MCP. The drill below uses simulated responses in memory and contacts no device.',
    'node scripts/rc88-requalify.mjs drill'],
   ['Verify rollback with real MCPD',
    'During the approved trial, verify that MCPD applies the inverse on each affected VE. Record the result for every operation. A dry run or verify-merge cannot prove rollback. Stop and preserve evidence on partial failure.'],
   ['Match configuration and service to the baseline',
    'Read back both configurations, compare all affected objects and check for residual changes. Repeat the original traffic and service tests on both VEs. Require matching results and resolve every discrepancy.'],
   ['Confirm sandbox eligibility',
-   'Require an independent assessment of the complete trial and a current eligibility decision for this exact pair and profile. Until confirmed, keep the sandbox on hold. Sandbox eligibility cannot authorize production deployment.']
+   'Check the completed trial and current eligibility for the exact pair and profile. Until confirmed, keep the sandbox on hold. Sandbox eligibility cannot authorize production deployment.']
  ];
  for(const [index,[title,description,command]] of steps.entries()){
   const detail=element('details','');
@@ -356,6 +358,7 @@ export function dashboard(root,data,openReview){
  const stats=element('div','');
  stats.className='qStats';
  const list=element('div','');
+ list.setAttribute('data-qualification-results','');
  const info=element('p','');
  info.setAttribute('role','status');
  const guide=element('details','');

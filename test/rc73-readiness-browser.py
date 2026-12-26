@@ -94,7 +94,7 @@ with sync_playwright() as pw:
     page.evaluate("document.documentElement.dataset.localSummary='yes'")
     for count, expected in [
         (0, "No incident decision is recorded"),
-        (1, "awaits independent audit"),
+        (1, "One record covers both incidents"),
         (2, "could not be checked")
     ]:
         local = dict(pending=2, quarantined=2, dispositions=count, busy=False)

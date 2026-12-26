@@ -8,7 +8,7 @@ import {readBackupKey,protectedFile,verifyBundle,verifyDirectory,sha} from '../l
 import {reviewPair} from './rc58-review.mjs';
 import {diagnoseUpdates} from '../lib/update-signals.mjs';
 import {comparePair} from './rc88-pair.mjs';
-import {checkpoint,deriveCheckpointKey,makeCheckpoint} from '../lib/rc91-paired-checkpoint.mjs';
+import {checkpoint,checkpointFile,deriveCheckpointKey,makeCheckpoint} from '../lib/rc91-paired-checkpoint.mjs';
 import {planFile} from '../lib/rc91-recovery-plans.mjs';
 import {verifySaved91,readback} from './rc88-readback.mjs';
 
@@ -49,8 +49,8 @@ export function stableDiagnostic(a,b,now){
  return {started:a.started,finished:b.finished,historicalBaselineMatched:a.drift.every(r=>r==='RAW_MATCH'),
   unresolvedDrift:a.drift.includes('UNEXPLAINED_DRIFT')};
 }
-export function recoverPair(host,pins,sockets,anchor,args,receipt,mode='inspect'){
- check(['inspect','capture','compare'].includes(mode));
+export async function recoverPair(host,pins,sockets,anchor,args,receipt,mode='inspect'){
+ check(['inspect','capture','compare','requalify'].includes(mode));
  const before=original(),parent=userInfo().homedir+'/.local/state/insight-studio';
  const key=readBackupKey();
  let m,localKey;
@@ -58,7 +58,12 @@ export function recoverPair(host,pins,sockets,anchor,args,receipt,mode='inspect'
   m=openRecovery(parent,receipt,key,before.binding);
   if(mode!=='inspect')localKey=deriveCheckpointKey(key);
  }finally{key.fill(0)}
- try{return inspect(host,pins,sockets,anchor,args,parent,before,m,mode,localKey)}
+ try{
+  const sample=()=>inspect(host,pins,sockets,anchor,args,parent,before,m,mode==='requalify'?'compare':mode,localKey);
+  if(mode!=='requalify')return sample().result;
+  const {requalifyLocal}=await import('./rc91-local-admission.mjs');
+  return await requalifyLocal(sample);
+ }
  finally{localKey?.fill(0)}
 }
 function inspect(host,pins,sockets,anchor,args,parent,before,m,mode,localKey){
@@ -66,7 +71,7 @@ function inspect(host,pins,sockets,anchor,args,parent,before,m,mode,localKey){
  check(sha(raw)===anchor&&m.inventory===anchor);
  const {targets}=JSON.parse(raw);
  const observe=()=>reviewPair(host,pins,sockets,anchor,diagnosticPair,true);
- const profiles=[];
+ const profiles=[],inputs=[];
  console.error('Recovery baseline');
  const a=observe();
  let b;
@@ -75,6 +80,7 @@ function inspect(host,pins,sockets,anchor,args,parent,before,m,mode,localKey){
    const binding=a.bindings[slot];
    const transport=['-S',sockets[slot],'-oBatchMode=yes','-oProxyCommand=false',...args.slice(0,-1),'root@'+binding.host];
    check(binding.host===targets[slot].host);
+   inputs.push([transport,binding]);
    const expected=m.files.slice(slot*2,slot*2+2).map(f=>f.sha256);
    console.error('Recovery file check',slot);
    const saved=verifySaved91(transport,binding,targets[slot].mac,expected);
@@ -99,5 +105,5 @@ function inspect(host,pins,sockets,anchor,args,parent,before,m,mode,localKey){
   result.checkpoint=checkpoint(parent,mode,localKey,current);
   result.purpose='checkpoint-'+mode;
  }
- return result;
+ return {result,inputs,checkpointDigest:mode==='compare'?sha(protectedFile(parent+'/'+checkpointFile,8192)):null};
 }

@@ -7,7 +7,7 @@ import {isIPv4} from 'node:net';
 import {createHash} from 'node:crypto';
 import {fileURLToPath} from 'node:url';
 import {isDeepStrictEqual} from 'node:util';
-import {original,diagnoseAdmission} from './rc88-admission.mjs';
+import {original,diagnoseAdmission,inspectStudioPair} from './rc88-admission.mjs';
 import {withControllerLock} from '../lib/rc88-controller-lock.mjs';
 import {assessManagementAccess} from '../lib/rc88-management-access.mjs';
 import {installedBroker} from '../lib/disposition-broker.mjs';
@@ -73,8 +73,11 @@ if(import.meta.main){
  const [action,...params]=process.argv.slice(2);
  try{
   check(process.platform==='linux');
-  check(action==='check'&&!params.length||action==='retire-unverified'&&params.length===5);
-  console.log(JSON.stringify(action==='check'?await inspectIncidents():await retire(params)));
+  const enterprise=params.length===1&&params[0]==='--enterprise';
+  check(action==='check'&&(!params.length||enterprise)||action==='retire-unverified'&&params.length===5);
+  if(action==='check'&&!enterprise){
+   console.log(JSON.stringify(await inspectStudioPair()));
+  }else console.log(JSON.stringify(enterprise?await inspectIncidents():await retire(params)));
   process.exitCode=1; // Both outcomes retain the write hold.
  }catch(error){
   const reason=action==='check'?(error.code==='STUDIO_CONTROLLER_BUSY'?'CONTROLLER_BUSY':'ORIGINAL_CONTROLLER_UNCONFIRMED'):

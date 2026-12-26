@@ -18,7 +18,7 @@ Build `9a31431` passed 1,208 tests under the controller account. The six privile
 
 On the original Linux controller, Studio binds a fixed local policy to the journal owner, journal inode, enrolled request, original archive and inventory, ordered scopes, SSH pin set and two prospective plans. The attended MCP transport takes an exclusive lock on the root-owned policy inode and then on the controller directory. It checks the bindings before and after each call. A missing or changed policy on an enrolled controller fails closed. The kernel releases the descriptors on exit.
 
-The reservation serializes participating Studio calls on this controller. It expires when the call ends. It cannot exclude direct SSH, iControl, console access, HA peers or a second controller. It does not authorize device writes, sign incident decisions or release a hold. An independent disposition still requires its own authority. A preflight result of `TRUST_POLICY_MISSING` refers to the disposition policy, separate from `studioReservation.localPolicy`.
+The reservation serializes participating Studio calls on this controller. It expires when the call ends. It cannot exclude direct SSH, iControl, console access, HA peers or a second controller. It does not authorize device writes, sign incident decisions or release a hold. One enrolled Studio operator can run [checkpoint-bound sandbox qualification](RC91-SANDBOX-RECOVERY.md#requalify-with-one-studio-operator). Organizations using a separate broker can explicitly run `node scripts/rc82-preflight.mjs --enterprise`. Only this optional diagnostic checks for the external trust policy.
 
 ## Reproduce the local check
 

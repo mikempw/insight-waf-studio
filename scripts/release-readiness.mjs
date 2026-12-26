@@ -68,15 +68,15 @@ function summary(path) {
 
 // These are outstanding release requirements, separate from device history.
 const requirements = {
-  recovery:'Demonstrate independent signer custody, lost-key handling and live signed recovery after controller loss.',
+  recovery:'Verify lost-key handling and live recovery after controller loss.',
   continuity:'Prove uninterrupted HA service and established sessions during loss and rejoin.',
   rollback:'Test full restoration per operation, including first-use Analytics and SSLO.',
-  adapter:'Obtain independent qualification of the production MCP adapter and exclusive lock ownership.',
-  identities:'Verify customer authentication, authorization, independent approvals and audit controls.',
+  adapter:'Verify the production MCP adapter and exclusive lock ownership.',
+  identities:'Verify customer authentication, authorization, configured review rules and audit controls.',
   fleet:'Demonstrate recovery across multiple hosts and shared storage failure.',
   git:'Qualify customer Git approvals, drift detection and recovery references.',
   operations:'Verify installation, upgrades, backups and disaster recovery.',
-  security:'Obtain independent security review for the candidate release.'
+  security:'Verify the security controls of the candidate release.'
 };
 const report = {
   schema:1, status:'BLOCKED', deploymentEnabled:false, productionReady:false,
@@ -207,9 +207,9 @@ if (args.length===2 && args[0]==='--journal') {
     report.journal=summary(args[1]);
     if (report.journal.controllerHeld) report.blockers.push({id:'controller',action:'Inspect the active or interrupted lab controller before retrying.'});
     if(report.journal.quarantined&&report.journal.dispositions===0){
-      report.blockers.push({id:'disposition',action:'Obtain a signed incident disposition under an independent writer reservation. Keep historical failures and both locks.'});
+      report.blockers.push({id:'disposition',action:'Preserve the historical failures. Use the enrolled operator to qualify sandbox checks and verify live recovery before writes.'});
     }else if(report.journal.dispositions){
-      report.blockers.push({id:'archive',action:'Verify the signed disposition against independently retained evidence and obtain a fresh maintenance window. No write authority follows from a stored record.'});
+      report.blockers.push({id:'archive',action:'Verify the existing disposition against retained evidence and obtain a fresh maintenance window. No write authority follows from a stored record.'});
     }
     if (report.journal.pending) report.blockers.push({id:'pending',action:'Reconcile pending scopes through the approved recovery process.'});
   } catch {

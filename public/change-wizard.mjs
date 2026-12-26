@@ -989,7 +989,7 @@ export function changeWizard({$,el,work,verifier,download}){
        note('No deployment performed. You can keep the plan and its verified rollback for review.');
        content.append(saveProof(true),
          saveProof(false));
-       note('Deployment disabled. Independent approval, fresh device drift checks, verified restore and post-change readback are unavailable. No post-change checks ran.');
+       note('Deployment disabled. Verify the target state, live rollback and post-change readback before deploying. No post-change checks ran.');
        const execute=btn('Execute changes',()=>{});execute.disabled=true;buttons.append(execute,btn('Finish',()=>dialog.close(),true));
      }
    }

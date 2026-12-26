@@ -11,13 +11,16 @@ verification({$:id=>document.getElementById(id),work:{state:()=>({})}});
 document.getElementById('openVerify').click();"""
 
 def route(request):
-    path = urlparse(request.request.url).path
+    parsed = urlparse(request.request.url)
+    if parsed.netloc != "studio.invalid" or request.request.method != "GET":
+        return request.abort()
+    path = parsed.path
     if path == "/":
         request.fulfill(content_type="text/html", body=html)
     elif path == "/test.mjs":
         request.fulfill(content_type="text/javascript", body=bootstrap)
-    elif path in ["/catalog.mjs", "/policy.mjs", "/document.mjs", "/verification.mjs", "/change-wizard.mjs", "/recorded-batches.mjs", "/declaration-review.mjs", "/task-evidence.mjs", "/merge-examples.mjs", "/rollback-evidence.mjs", "/qualification.mjs",
-                  "/rc88-review.mjs", "/qualification-data.mjs", "/offline-worker.js", "/studio.css"]:
+    elif ("/" not in path[1:] and path.endswith((".mjs", ".js", ".css"))
+          and (public / path[1:]).is_file()):
         request.fulfill(content_type="text/css" if path.endswith("css") else "text/javascript",
                         body=(public / path[1:]).read_bytes())
     else:
@@ -34,7 +37,9 @@ with sync_playwright() as pw:
     page.locator("#vBatch").fill("sample draft")
     page.locator("[data-v=vQualification]").click()
     panel = page.locator("#vQualification")
-    count = panel.get_by_role("status")
+    count = panel.locator(":scope > [role=status]")
+    empty = ("0 of 0 cases shown · No matching records in this platform scope. Clear the filters or change the platform. "
+             "An empty search gives no appliance verdict.")
     expect(count).to_have_text("25 of 1410 cases shown")
     expect(panel).to_contain_text("993 of 1066")
     panel.get_by_role("button",name="Show VE reviews").click()
@@ -51,13 +56,15 @@ with sync_playwright() as pw:
                          ("empty sys provision sslo entry", "Recovery requires review")]:
         panel.get_by_label("Search evidence").fill(query)
         expect(count).to_have_text("1 of 1 cases shown")
-        panel.locator("summary").nth(2).click()
+        panel.locator("[data-qualification-results] > details > summary").first.click()
         expect(panel).to_contain_text(label)
         expect(panel).to_contain_text("Deployment is blocked.")
     panel.get_by_label("Search evidence").fill("")
-    panel.locator("summary").nth(1).click()
-    expect(panel.get_by_text("16 HTTP 503 responses", exact=False)).to_be_visible()
-    panel.locator("summary").nth(1).click()
+    panel.locator(":scope > details > summary").filter(has_text="Recorded TMM traffic").click()
+    panel.get_by_text("LTM · Standalone and canary recovery", exact=True).click()
+    expect(panel.get_by_text("The normal standalone, canary and follower", exact=False)).to_be_visible()
+    expect(panel.get_by_text("16 HTTP 503 responses", exact=False)).to_have_count(2)
+    panel.locator(":scope > details > summary").filter(has_text="Recorded TMM traffic").click()
     methods = page.evaluate("""async () => {
       const {rows}=(await import('/qualification-data.mjs')).default;
       return ['live','transaction','unchanged','verify-only'].map(method=>rows.filter(row=>(row.platformExercise?.outcome??row.nativeRecovery?.method)===method).length)
@@ -65,18 +72,18 @@ with sync_playwright() as pw:
     }""")
     for label, total in zip(["Live recovery", "Validate and discard", "Already configured", "Verify-merge only", "Readback unavailable", "Restored setting", "Residual configuration"], methods):
         panel.get_by_label("VE recovery").select_option(label)
-        expect(count).to_have_text(f"{min(25,total)} of {total} cases shown")
+        expect(count).to_have_text(f"{min(25,total)} of {total} cases shown" if total else empty)
         panel.get_by_label("Outcome").select_option("Verified rollback")
         if label == "Live recovery":
             expect(count).to_have_text("25 of 369 cases shown")
-            panel.locator("summary").nth(2).click()
+            panel.locator("[data-qualification-results] > details > summary").first.click()
             expect(panel).to_contain_text("The generated inverse also restored the offline baseline")
         else:
-            expect(count).to_have_text("0 of 0 cases shown")
+            expect(count).to_have_text(empty)
         panel.get_by_label("Outcome").select_option("All cases")
     if methods[4]:
         panel.get_by_label("VE recovery").select_option("Readback unavailable")
-        panel.locator("summary").nth(2).click()
+        panel.locator("[data-qualification-results] > details > summary").first.click()
         panel.get_by_role("button", name="View provisioned recovery").first.click()
         expect(panel).to_contain_text("This result applies only to that provisioning.")
     panel.get_by_label("VE recovery").select_option("All methods")
@@ -93,18 +100,18 @@ with sync_playwright() as pw:
         actions.select_option(label)
         expect(count).to_have_text(f"{min(total,25)} of {total} cases shown")
         if label == "Verified alternative":
-            panel.locator("summary").nth(2).click()
+            panel.locator("[data-qualification-results] > details > summary").first.click()
             expect(panel).to_contain_text("The original remains under review.")
             panel.get_by_text("View alternative rollback",exact=True).first.click()
             expect(panel.locator("pre").first).to_contain_text("delete ")
             panel.get_by_label("Outcome").select_option("Verified rollback")
-            expect(count).to_have_text("0 of 0 cases shown")
+            expect(count).to_have_text(empty)
             panel.get_by_label("Outcome").select_option("All cases")
     actions.select_option("All actions")
     panel.get_by_label("Outcome").select_option("Checkpoint under review")
     expect(count).to_have_text("25 of 73 cases shown")
     panel.get_by_label("Platform").select_option("Hardware only")
-    expect(count).to_have_text("0 of 0 cases shown")
+    expect(count).to_have_text(empty)
     panel.get_by_label("Platform").select_option("All evidence")
     panel.get_by_label("Outcome").select_option("Accepted under review")
     expect(count).to_have_text("25 of 74 cases shown")
@@ -131,11 +138,11 @@ with sync_playwright() as pw:
     expect(count).to_have_text("8 of 8 cases shown")
     panel.get_by_label("Outcome").select_option("Accepted under review")
     panel.get_by_label("Workflow").select_option("AFM + LTM")
-    expect(count).to_have_text("0 of 0 cases shown")
+    expect(count).to_have_text(empty)
     panel.get_by_label("Outcome").select_option("Rejected")
     panel.get_by_role("searchbox").fill("01070712")
     expect(count).to_have_text("8 of 8 cases shown")
-    panel.locator("summary").nth(2).click()
+    panel.locator("[data-qualification-results] > details > summary").first.click()
     assert "rc30-firewall-retests" in panel.inner_text()
     assert "Correction accepted under matching conditions" in panel.inner_text()
     panel.get_by_role("button",name="View corrected case").first.click()
@@ -164,7 +171,11 @@ with sync_playwright() as pw:
     page.locator("[data-v=vConfig]").click()
     page.locator("#vBatch").fill(batch[:-1] + "2")
     page.locator("#vRun").click()
-    expect(page.locator("#vState")).to_have_text("Offline checks passed")
+    # The modeled correction restores the baseline. An unrecorded batch
+    # must still report an unknown MCPD verdict.
+    expect(page.locator("#vState")).to_have_text("Review needed")
+    expect(page.locator("#vReview")).to_contain_text("MCPD result unknown")
+    expect(page.locator("#vReview")).to_contain_text("The generated reverse batch restored the modeled configuration")
     expect(page.locator("#vSaveUndo")).to_be_enabled()
     expect(page.locator("#vScript")).to_contain_text("delete ltm node /Common/rc45_duplicate")
     results = page.evaluate(r"""async () => {
@@ -204,7 +215,7 @@ with sync_playwright() as pw:
                            ("Validate and discard", "1 object together in one transaction")]:
         panel.get_by_label("VE recovery").select_option(label)
         expect(count).to_have_text("1 of 1 cases shown")
-        panel.locator("summary").nth(2).click()
+        panel.locator("[data-qualification-results] > details > summary").first.click()
         expect(panel).to_contain_text(outcome)
         expect(panel).to_contain_text("Strict offline rollback still requires review. Deployment remains blocked.")
     expect(panel).to_contain_text("Live restoration remains untested.")

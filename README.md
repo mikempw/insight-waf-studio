@@ -6,9 +6,9 @@ Use the `-disabled-modules` downloads and `SHA256SUMS-disabled-modules.txt` for 
 
 [RC.91 release notes and handoff](HANDOFF-RC91.md) cover the connected and standalone builds. The [RC.91 MCPD rerun](test/rc91-ve-reviews-repeat.json) matched all 95 validation-only merges. Studio now verifies modeled rollback for 47 of the 73 original changes. All 47 still carry operational risks. Live deployment remains disabled.
 
-Current work focuses on offline prediction against paired VE observations. [Connected deployment](RC88-LIVE-DEPLOYMENT.md) has separate safety gates. The first scoped LTM pool protocol has synthetic tests. Live writes remain disabled pending independent qualification.
+Current work focuses on offline prediction against paired VE observations. [Connected deployment](RC88-LIVE-DEPLOYMENT.md) has separate safety gates. The first scoped LTM pool protocol has synthetic tests. The [single-operator sandbox check](RC91-SANDBOX-RECOVERY.md#requalify-with-one-studio-operator) completed 18 validation-only batches across both original VEs. Live writes remain disabled while committed rollback and service recovery are unverified.
 
-[Studio Offline](STUDIO-OFFLINE.md) packages the editor and verifier in one Node.js 24 file. It runs on [port 8081](http://127.0.0.1:8081/) without device or controller APIs. The connected application retains its independent recovery holds.
+[Studio Offline](STUDIO-OFFLINE.md) packages the editor and verifier in one Node.js 24 file. It runs on [port 8081](http://127.0.0.1:8081/) without device or controller APIs. The connected application retains both historical write holds.
 
 [Native Rust validation and paired VE results](RC88-NATIVE.md) cover 3,162 fresh forward checks and 633 offline recovery checks.
 

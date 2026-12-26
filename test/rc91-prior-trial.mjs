@@ -75,7 +75,7 @@ export function confirmPrior(output,expected){
  check(isDeepStrictEqual(rest,[...ids.flatMap(id=>['CLEAN','CLEAN','CLEAN','DISCARDED '+id]),'UNCHANGED','']));
  return Object.fromEntries([...ids,'sslo'].map((id,i)=>[id,line.split(' ')[i+1]]));
 }
-function one(args,binding){
+export function discardPriorBatches(args,binding){
  const transport=pairedTransport(args,binding),st=lstatSync(transport[1]);
  check(st.isSocket()&&st.uid===process.getuid()&&(st.mode&0o077)===0);
  const script=priorScript(binding.modules);
@@ -111,7 +111,7 @@ export async function priorTrial(host,pins,sockets,anchor,args){
  const inputs=[bind(0),bind(1)];
  const before=inputs.map(pair=>readback(...pair));
  before.forEach((r,i)=>check(validateListing(r,profiles[i])));
- const outcomes=await Promise.allSettled(inputs.map(pair=>one(...pair)));
+ const outcomes=await Promise.allSettled(inputs.map(pair=>discardPriorBatches(...pair)));
  const after=inputs.map(pair=>readback(...pair));
  observe();
  check(isDeepStrictEqual(before,after)&&outcomes.every(r=>r.status==='fulfilled'));
