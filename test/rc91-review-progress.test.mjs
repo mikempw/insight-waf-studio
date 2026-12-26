@@ -103,7 +103,13 @@ test('RC.91 replay requires paired evidence for both accepted and refused change
    shown++;
    const {group,provisioning}=simulation.rows[n].sides[modules==='asm,ltm'?0:1];
    assert.deepEqual(pair.provisioning,group?{group,decision:provisioning}:null);
-   if(pair.provisioning?.decision==='01071008:3')declined++;
+   if(pair.provisioning?.decision==='01071008:3'){
+    declined++;
+    assert.equal(modules,'apm,ltm');
+    const peer=simulation.rows[n].sides[0];
+    assert.equal(peer.group,group.split('+').filter(m=>m!=='asm').join('+'));
+    assert.equal(peer.provisioning,'VALIDATED_DISCARDED');
+   }
   }
  }
  assert.deepEqual([shown,declined],[3559,6]);

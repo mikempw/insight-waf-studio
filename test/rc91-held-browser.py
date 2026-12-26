@@ -1,5 +1,7 @@
 """Exact paired acceptance explains a strict hold without clearing it."""
+import json
 import os
+import subprocess
 import sys
 from http.server import ThreadingHTTPServer
 from pathlib import Path
@@ -114,26 +116,37 @@ def exercise(browser, origin, width):
             verify(data['bad'] + ' ', False)
             expect(items).not_to_contain_text('Accepted by the lab VE')
 
-        sample = ('asm policy /Common/rc91_waf { }\n'
-                  'security firewall rule-list /Common/rc91_rules { rules { qa_allow { action accept ip-protocol tcp } } }\n'
-                  'ltm lsn-pool /Common/rc91_lsn { members { 192.0.2.0/28 } }\n')
-        lab('apm,ltm')
-        verify(sample)
-        capacity = at('#vModuleCheck')
-        expect(capacity).to_contain_text('01071008:3')
-        expect(capacity).to_contain_text('25,115 MB')
-        expect(capacity).to_contain_text('113 GiB')
-        expect(capacity).to_contain_text('114 GiB')
-        expect(capacity).to_contain_text('Resource check failed again at 114 GiB')
-        expect(capacity).to_contain_text('even with APM removed from the dry run')
-        expect(capacity).to_contain_text('No module was enabled or disabled')
-        lab('asm,ltm')
-        verify(sample)
-        expect(capacity).to_contain_text('discarded')
-        expect(capacity).not_to_contain_text('01071008:3')
-        expect(capacity).not_to_contain_text('Resource check failed again at 114 GiB')
-        verify(sample + ' ', False)
-        expect(capacity).to_have_count(0)
+        samples = json.loads(subprocess.check_output(['node', '--input-type=module', '-e', """
+          import {prepareFull, selectCases} from './test/ve-corpus.mjs';
+          await prepareFull();
+          const rows=[[2,32],[2,34],[2,106],[3,232],[3,250],[5,102]];
+          console.log(JSON.stringify(rows.map(([n,i])=>selectCases('rc88-full-asm-cover'+n)[i].text)));
+        """], cwd=Path(__file__).resolve().parent.parent))
+        groups = ['AFM + CGNAT', 'AFM + PEM', 'CGNAT + PEM'] * 2
+        assert len(samples) == len(set(samples)) == len(groups)
+        for sample, peer in zip(samples, groups):
+            lab('apm,ltm')
+            verify(sample)
+            capacity = at('#vModuleCheck')
+            expect(capacity).to_contain_text('01071008:3')
+            expect(capacity).to_contain_text('25,115 MB')
+            expect(capacity).to_contain_text('113 GiB')
+            expect(capacity).to_contain_text('114 GiB')
+            expect(capacity).to_contain_text('Resource check failed again at 114 GiB')
+            expect(capacity).to_contain_text('even with APM removed from the dry run')
+            expect(capacity).to_contain_text('No module was enabled or disabled')
+            expect(capacity).to_contain_text('3,023 MB short')
+            expect(capacity).to_contain_text('Compare the ASM + LTM lab')
+            expect(capacity).to_contain_text(peer + ' resource request')
+            lab('asm,ltm')
+            verify(sample)
+            expect(capacity).to_contain_text('discarded')
+            expect(capacity).to_contain_text(peer)
+            expect(capacity).not_to_contain_text('01071008:3')
+            expect(capacity).not_to_contain_text('Compare the ASM + LTM lab')
+            expect(capacity).not_to_contain_text('Resource check failed again at 114 GiB')
+            verify(sample + ' ', False)
+            expect(capacity).to_have_count(0)
 
         verify('ltm profile client-ssl /Common/qa_check { defaults-from /Common/clientssl '
                'cert-key-chain { example { cert /Common/demo.crt key none } } }\n', False)

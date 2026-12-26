@@ -48,7 +48,7 @@ test('maintenance references require the unchanged predecessor, both raw targets
 });
 test('closed validation tools cannot commit, accept supplied commands, or report live recovery',()=>{
  const snapshot='17.5.1.6 0.0.25 nominal Standalone'+(' '+'a'.repeat(64)).repeat(3);
- for(const mode of ['postcapture','postcompare','postssl','postcapacity','postprovision','postheld']){
+ for(const mode of ['postcapture','postcompare','postssl','postcapacity','postprovision','postheld','postfixes']){
   const request=JSON.parse(request88(mode+'-rc91').trim().split('\n').at(-1));
   assert.deepEqual(request.params,{name:'bigip_lab_'+mode+'_rc91',arguments:{}});
   assert.ok(isInspection(mode+'91'));

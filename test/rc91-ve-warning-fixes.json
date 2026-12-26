@@ -1,0 +1,20 @@
+{
+  "purpose": "postfixes",
+  "started": 1798316881551,
+  "finished": 1798317140083,
+  "repeat": {
+    "inputs": "06bc5d23b91bb00bceb9d15b5f0e3da80ddee2b62aa5ac0b94fe521e94889111",
+    "order": "5d702316285743f5e322b7e0efdd7f8d35c6e92f67041396e0766fb0143d7188",
+    "profiles": [
+      "asm,ltm",
+      "apm,ltm"
+    ],
+    "streams": [
+      "AAAAAAAAAAAAAAAAAAAAAAAAAA",
+      "AAAAAAAAAAAAAAAAAAAAAAAAAA"
+    ],
+    "mode": "verify-merge",
+    "rollbackVerified": false
+  },
+  "sha256": "e3d34ecac7a384f701ba8693adfe3c2e5443e6837a35f337fabfe13e6e4276a5"
+}

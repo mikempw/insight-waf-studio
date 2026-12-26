@@ -145,14 +145,14 @@ function measure(sample,layout,root,key,capture){
 }
 export async function maintenancePair(inspect,root,key,mode,layout){
  const capture=mode==='postcapture';
- check(capture||['postheld','postcompare','postssl','postcapacity','postprovision'].includes(mode));
+ check(capture||['postfixes','postheld','postcompare','postssl','postcapacity','postprovision'].includes(mode));
  const first=inspect();
  const ref=measure(first,layout,root,key,capture);
  let last=first,ssl=null,reports,settings,repeat;
- if(mode==='postheld'||mode==='postssl'||mode==='postcapacity'||mode==='postprovision'){
+ if(mode==='postheld'||mode==='postfixes'||mode==='postssl'||mode==='postcapacity'||mode==='postprovision'){
   try{
-   if(mode==='postheld'){
-    repeat=await repeatHeld(first.inputs);
+   if(mode==='postheld'||mode==='postfixes'){
+    repeat=await repeatHeld(first.inputs,mode);
    }else if(mode==='postssl'){
     const pair=first.inputs[1],snapshot=pair[1].snapshot;
     console.error('Checking the resident SSL binding');
@@ -180,7 +180,7 @@ export async function maintenancePair(inspect,root,key,mode,layout){
 
 export function verifyMaintenance(result,mode){
  diskObservation(result);
- check(['postheld','postcapture','postcompare','postssl','postcapacity','postprovision'].includes(mode)&&result.purpose===mode&&
+ check(['postfixes','postheld','postcapture','postcompare','postssl','postcapacity','postprovision'].includes(mode)&&result.purpose===mode&&
   result.authorization==='STUDIO_OPERATOR'&&result.independentApprovalRequired===false&&result.deviceWritesEnabled===false);
  const {capturedAt,sslBinding}=result.maintenance,capture=mode==='postcapture';
  check(result.checkpoint.capturedAt===originalCapture&&Number.isSafeInteger(capturedAt)&&capturedAt>result.checkpoint.capturedAt&&
@@ -195,7 +195,7 @@ export function verifyMaintenance(result,mode){
   layoutMatched:true,metadataMatched:true,passphraseRepresentationDifferent:true,sslBinding,...(mode==='postssl'?{savedAndRunning:settings}:{}),serviceVerified:false}));
  if(mode==='postcapacity'||mode==='postprovision')verifyProvisionReports(result,mode==='postcapacity');
  else check(result.reports===undefined);
- if(mode==='postheld')checkHeld(result.repeat);
+ if(mode==='postheld'||mode==='postfixes')checkHeld(result.repeat,mode);
  else check(result.repeat===undefined);
  return result;
 }

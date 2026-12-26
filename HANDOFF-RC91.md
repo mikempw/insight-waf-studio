@@ -1,5 +1,11 @@
 # Insight BIG-IP Studio RC.91
 
+## 26 December 2026 · Corrections for all 26 original warnings
+
+Both appliances accepted the 26 existing corrections without warnings. See the [per-correction results and replay](RC91-REVIEWS.md#paired-warning-corrections-and-synthetic-client-checks). With a simulated client request, all 38 monitor checks restored the modeled route and all 238 partial inverses were blocked. All 14 access checks still require service and policy review. Studio can now simulate the alternative from the verifier without editing the proposal.
+
+For the six proposals affected by resource refusals on the APM + LTM lab, the verifier now identifies the corresponding successful resource dry run on the ASM + LTM lab. The trial discarded the resource requests. Neither VE was reprovisioned. Both quarantines and all strict reviews of the original inputs remain active.
+
 ## 26 December 2026 · 3,998 paired application checks complete
 
 Both real VEs repeated all 1,999 held proposals through MCPD verify-merge. Each returned 1,973 clean acceptances and the same 26 warnings. All decisions matched the original receipts. Both post-maintenance references matched. The previous entries below describe earlier stages. Read the [paired results and CSV procedure](RC91-REVIEWS.md#fresh-paired-mcpd-results-on-26-december-2026) first.
