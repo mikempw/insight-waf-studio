@@ -48,8 +48,8 @@ export function historicalWaf(row){
   version:meta.version,build:meta.build,modules,proposalSha256:sha256,
   mode:meta.mode,unchanged:true,accepted:true,proposalVerified:false};
 }
-const currentWorker='e702b6c1e91e5fe83de10a5f340ea7dddad8160e349c386a14b8177abe7fcb6b';
-const engine='b2a679b236a23f0c1f335c9477f9dce97a63ad0b8aae0e8b3219303ce197ecad';
+const currentWorker='d217d2c27c106a884d8602011edc3c22ae07c46f6583da7292e48bc2b7bfc98e';
+const engine='2cf2cd85772bd705adcbbe7843516baab97ca6d2dcccf3d0ade7beccf8448489';
 
 // Preserve every byte of each top-level stanza, including multiline rules.
 // Reject unrecognized shapes, aliases, duplicates and unexpected operations.

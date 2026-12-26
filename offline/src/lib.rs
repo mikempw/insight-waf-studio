@@ -458,6 +458,12 @@ fn evaluate(
     } else {
         checks::check(&state, &changed, &removed, mode == "audit", release)
     };
+    if matches!(mode, "compare" | "merge") {
+        crate::provisioning::history(&state, changed.iter().chain(&removed).filter_map(|key| {
+            let old = db.get(key)?;
+            Some((key.as_str(), old, old.line))
+        }), "baseline", &mut result);
+    }
     extended::check(
         &mut result,
         &db,
@@ -555,6 +561,10 @@ fn finish(
                 }
             }
         }
+    }
+    // Never let the display limit on findings erase an inventory hold.
+    if result.evidence.values().any(|ev| ev.causes.contains("MODULE_DISABLED")) {
+        report["module_hold"] = json!(true);
     }
     report["ssl_profiles"] = json!(result.ssl_profiles);
     report["status"] = json!(if result.fail {
