@@ -55,6 +55,8 @@ test('closed validation tools cannot commit, accept supplied commands, or report
  }
  const script=bindingScript(snapshot);
  assert.deepEqual(script.match(/submit cli transaction[^']*/g),['submit cli transaction validate-only']);
+ assert.ok(script.includes('cert-key-chain replace-all-with { studio91 { cert $cert key $key } }'));
+ assert.ok(!script.includes(snapshot));
  assert.match(script,/send_line 'delete cli transaction'/);
  assert.doesNotMatch(script,/save sys|load sys|commit cli/);
  assert.doesNotMatch(metadataScript(),/transaction/);

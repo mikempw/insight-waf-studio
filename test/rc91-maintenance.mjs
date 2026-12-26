@@ -94,7 +94,7 @@ key=\${meta#*$'\\n'}
 [[ "$key" =~ ^/Common/[A-Za-z0-9_][A-Za-z0-9._-]{0,99}\\.key$ ]] || exit 80
 cert=\${key%.key}.crt
 [[ "$(snapshot)" = "$first" ]] || exit 78
-result=$(interactive_check "create ltm profile client-ssl /Common/studio91_check_binding defaults-from /Common/clientssl cert-key-chain { studio91 { cert $cert key $key } }") || { case "$result" in STAGE) exit 81;; SUBMIT) exit 82;; DISCARD) exit 83;; *) exit 84;; esac; }
+result=$(interactive_check "create ltm profile client-ssl /Common/studio91_check_binding defaults-from /Common/clientssl cert-key-chain replace-all-with { studio91 { cert $cert key $key } }") || { case "$result" in STAGE) exit 81;; SUBMIT) exit 82;; DISCARD) exit 83;; *) exit 84;; esac; }
 [[ "$(snapshot)" = "$first" ]] || exit 78
 echo "$result"
 `;
