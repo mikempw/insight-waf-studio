@@ -116,11 +116,13 @@ done
 unset fields
 `;
 }
-export function parseSSL(stdout,snapshot){
+export function parseSSLPair(stdout,snapshot){
  const lines=stdout.split('\n');
- check(lines.length===3&&lines[0]==='PTY '+snapshot&&lines[2]===''&&
-   /^(CLEAN|INCONCLUSIVE|REJECTED 01[0-9a-fA-F]{6}:3)$/.test(lines[1]));
- return lines[1]==='CLEAN'?'VALIDATED_DISCARDED':lines[1];
+ check(lines.length===4&&lines[0]==='PTY '+snapshot&&lines[3]==='');
+ return lines.slice(1,3).map(s=>{
+  check(/^(CLEAN|INCONCLUSIVE|REJECTED 01[0-9a-fA-F]{6}:3)$/.test(s));
+  return s==='CLEAN'?'VALIDATED_DISCARDED':s;
+ });
 }
 function measure(sample,layout,root,key,capture){
  const {result,inputs,current}=sample;
@@ -152,9 +154,7 @@ export async function maintenancePair(inspect,root,key,mode,layout){
     const pair=first.inputs[1],snapshot=pair[1].snapshot;
     console.error('Checking the resident SSL binding');
     const out=run(pair,bindingScript(snapshot));
-    const lines=out.split('\n');
-    check(lines.length===4&&lines[3]==='');
-    settings=lines.slice(1,3).map(s=>parseSSL(lines[0]+'\\n'+s+'\\n',snapshot));
+    settings=parseSSLPair(out,snapshot);
     ssl=settings[0]===settings[1]?settings[0]:'INCONCLUSIVE';
     console.error('Both SSL transactions discarded');
    }else{

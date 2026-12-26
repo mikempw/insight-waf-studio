@@ -7,7 +7,7 @@ import {spawnSync} from 'node:child_process';
 import {sha,writePrivate} from '../lib/rc88-saved-config.mjs';
 import {checkpointFile} from '../lib/rc91-paired-checkpoint.mjs';
 import {maintenanceReference,maintenanceFile} from '../lib/rc91-maintenance.mjs';
-import {bindingScript,metadataScript,parseSSL,verifyMaintenance} from './rc91-maintenance.mjs';
+import {bindingScript,metadataScript,parseSSLPair,verifyMaintenance} from './rc91-maintenance.mjs';
 import {request88} from '../scripts/rc88-recheck.mjs';
 import {isInspection} from './rc57-authority.mjs';
 import {requireMatch} from './rc91-local-admission.mjs';
@@ -66,10 +66,10 @@ test('closed validation tools cannot commit, accept supplied commands, or report
  assert.throws(()=>bindingScript(snapshot+"';exit"));
  if(process.platform==='linux')for(const input of [script,metadataScript()])assert.equal(spawnSync('bash',['-n'],{input}).status,0);
  const start='PTY '+snapshot+'\n';
- assert.equal(parseSSL(start+'CLEAN\n',snapshot),'VALIDATED_DISCARDED');
- assert.equal(parseSSL(start+'REJECTED 01020036:3\n',snapshot),'REJECTED 01020036:3');
- for(const bad of ['CLEAN','CLEAN\nextra\n','UNKNOWN\n','CLEAN\nCLEAN\n'])
-  assert.throws(()=>parseSSL(start+bad,snapshot));
+ assert.deepEqual(parseSSLPair(start+'CLEAN\nCLEAN\n',snapshot),['VALIDATED_DISCARDED','VALIDATED_DISCARDED']);
+ assert.deepEqual(parseSSLPair(start+'REJECTED 01070313:3\nCLEAN\n',snapshot),['REJECTED 01070313:3','VALIDATED_DISCARDED']);
+ for(const bad of ['CLEAN','CLEAN\n','CLEAN\nextra\n','UNKNOWN\n','CLEAN\nCLEAN\nCLEAN\n','CLEAN\\nCLEAN\\n'])
+  assert.throws(()=>parseSSLPair(start+bad,snapshot));
  const report=JSON.parse(readFileSync(new URL('rc91-ve-disk-readback.json',import.meta.url)));
  Object.assign(report,{purpose:'postcompare',maintenance:{capturedAt:report.started-1,comparison:'MATCH',
   layoutMatched:true,metadataMatched:true,passphraseRepresentationDifferent:true,sslBinding:null,serviceVerified:false}});
@@ -87,4 +87,17 @@ test('closed validation tools cannot commit, accept supplied commands, or report
  assert.throws(()=>verifyMaintenance({...report,checkpoint:{...report.checkpoint,capturedAt:report.checkpoint.capturedAt+1}},'postcompare'));
  for(const k of ['deploymentEnabled','reentryAuthorized','rollbackVerified','deviceWritesEnabled'])
   assert.throws(()=>verifyMaintenance({...report,[k]:true},'postcompare'));
+});
+
+test('a missing or rejected encrypted binding cannot become a paired SSL pass',()=>{
+ const report=JSON.parse(readFileSync(new URL('rc91-ve-disk-readback.json',import.meta.url)));
+ const accepted='VALIDATED_DISCARDED',declined='REJECTED 01070313:3';
+ const inspect=(savedAndRunning,sslBinding)=>verifyMaintenance({...report,purpose:'postssl',
+  maintenance:{capturedAt:report.started-1,comparison:'MATCH',layoutMatched:true,metadataMatched:true,
+   passphraseRepresentationDifferent:true,sslBinding,savedAndRunning,serviceVerified:false}},'postssl');
+ assert.equal(inspect([accepted,accepted],accepted).deploymentEnabled,false);
+ assert.equal(inspect([declined,declined],declined).rollbackVerified,false);
+ assert.equal(inspect([declined,accepted],'INCONCLUSIVE').status,'HOLD');
+ for(const invalid of [[],[accepted],[accepted,declined],[declined,accepted],['unknown','unknown'],
+  [accepted,accepted,accepted],[accepted,accepted+' ']])assert.throws(()=>inspect(invalid,accepted));
 });
