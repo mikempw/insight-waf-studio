@@ -1,0 +1,23 @@
+{
+  "observedAt": [
+    "2026-12-26T17:31:18.461Z",
+    "2026-12-26T17:34:51.498Z"
+  ],
+  "purpose": "resize-trace",
+  "status": "HOLD",
+  "modules": "apm,ltm",
+  "rawMatched": false,
+  "fullAfterDiskAdjustmentMatched": false,
+  "historicalLayouts": 2,
+  "sizeOnlyLayoutMatched": false,
+  "bothFieldsLayoutMatched": true,
+  "omittedProtectedLinesInLayout": 1,
+  "softwareUpdateStanzas": 0,
+  "keyUsabilityVerified": false,
+  "rollbackVerified": false,
+  "reentryAuthorized": false,
+  "deploymentEnabled": false,
+  "savedFilesMatched": 4,
+  "firstRawMatched": true,
+  "bothStable": true
+}

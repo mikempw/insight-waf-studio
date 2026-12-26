@@ -208,3 +208,22 @@ The command expects the recorded drift pattern. It can list disk metadata, objec
 Investigate the remaining difference against trusted pre-maintenance running state before repeating any module request. Neither free space nor the earlier nominal and minimum responses prove the new limit. A committed recovery test also needs working recovery material and successful licensed service restoration. A boot of the original VE is insufficient to prove either.
 
 Two separate observations finished at 17:06:06 and 17:13:52 UTC. Their reports were identical except for timestamps. The [comparison record](test/rc91-disk-comparison.json) preserves the timestamps and hashes of the matching pre-maintenance comparison and the repeated passive inspection. Run `node --test test/rc91-disk-readback.test.mjs` to reconstruct both records from the shared fields and verify them. These are historical observations only.
+
+### Two-field comparison
+
+On 26 December 2026 at 17:31:18 and 17:34:51 UTC the enrolled controller repeated a pinned, read-only comparison. The [sanitized observations](test/rc91-ve-resize-trace.json) agree. Both running states were stable within each inspection and all four saved files matched. F5BIGIP1 matched its full reference.
+
+F5BIGIP2 reported a successful configuration load. Two fields inside the running logical disk stanza changed by exactly 1,024 MiB each. Disk size went from 115,712 to 116,736 MiB and volume group free space from 39,132 to 40,156 MiB. Volume group usage stayed at 76,360 MiB. The [diagnostic](test/rc91-resize-trace.mjs) compared the recursive listing in memory with the old values substituted only in that stanza. It made no writes.
+
+| Comparison on F5BIGIP2 | Matched |
+| --- | --- |
+| Unmodified full checkpoint | No |
+| Earlier layout with only size accounted for | No |
+| Earlier layout with size and free space accounted for | Yes |
+| Full checkpoint with both fields accounted for | No |
+
+The two earlier boot observations agreed on a layout digest that excluded passphrase lines and software update status. The live diagnostic required exactly one protected passphrase line under an SSL key, no update status stanzas and one measured disk. It retained the protected line for the full comparison. The historical layout is a separate observation and cannot establish what the original encrypted field contained, whether the underlying key changed, or whether it is usable. No secret, raw listing or private fingerprint is in the published observation.
+
+Run `node --test test/rc91-resize-trace.test.mjs` on Linux for the fixture checks, unrelated-change controls and recorded result. A live comparison needs the original protected controller inputs. The operator used the disk inspection reservation with pinned sessions, verified both saved file pairs and stable snapshots, and passed the device digest output and both earlier layout observations to `compareResize` inside the controller. The published report alone cannot reproduce those private measurements. The standard `--inspect-disk` operation and transaction admission checks are unchanged.
+
+The original fingerprint covers the old storage geometry. Even a verified SSL key alone cannot make that fingerprint match a larger disk. Preserve the original evidence. Do not normalize disk or secret fields in transaction admission. The next recovery decision needs a trusted full comparison across the maintenance event, or verified restoration of the original licensed state. No new module resource request, committed change or recovery trial ran in either inspection.
