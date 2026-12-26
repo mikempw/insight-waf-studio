@@ -142,7 +142,7 @@ export async function maintenancePair(inspect,root,key,mode,layout){
   }
  }
  return {...last.result,started:first.result.started,purpose:mode,authorization:'STUDIO_OPERATOR',
-  deviceWritesEnabled:false,maintenance:{capturedAt:ref.at,comparison:capture?'PENDING':'MATCH',
+  deviceWritesEnabled:false,independentApprovalRequired:false,maintenance:{capturedAt:ref.at,comparison:capture?'PENDING':'MATCH',
    layoutMatched:true,metadataMatched:true,passphraseRepresentationDifferent:true,
    sslBinding:ssl,serviceVerified:false},...(reports?{reports,provisioned:false,licenseVerified:false}:{})};
 }
@@ -150,7 +150,7 @@ export async function maintenancePair(inspect,root,key,mode,layout){
 export function verifyMaintenance(result,mode){
  diskObservation(result);
  check(['postcapture','postcompare','postssl','postcapacity'].includes(mode)&&result.purpose===mode&&
-  result.authorization==='STUDIO_OPERATOR'&&result.deviceWritesEnabled===false);
+  result.authorization==='STUDIO_OPERATOR'&&result.independentApprovalRequired===false&&result.deviceWritesEnabled===false);
  const {capturedAt,sslBinding}=result.maintenance,capture=mode==='postcapture';
  check(Number.isSafeInteger(capturedAt)&&capturedAt>result.checkpoint.capturedAt&&
   (capture?capturedAt===result.finished:capturedAt<result.started)&&

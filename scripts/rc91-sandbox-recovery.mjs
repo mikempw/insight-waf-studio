@@ -28,7 +28,7 @@ if(import.meta.main)try{
  const started=Date.now();
  const run=spawnSync(process.execPath,['test/ve-protocol.mjs','root',host,pins,scope+'@'+host,...sockets,anchor,receipt],
   {cwd:fileURLToPath(new URL('../',import.meta.url)),input:request88(scope),encoding:'utf8',
-   stdio:['pipe','pipe','inherit',3,...(extra?[4]:[])],maxBuffer:32768,timeout:['capacitycheck-rc91','provisioncheck-rc91','diskcheck-rc91'].includes(scope)?2400000:trial||scope==='reviewlist-rc91'?1200000:540000});
+   stdio:['pipe','pipe','inherit',3,...(extra?[4]:[])],maxBuffer:32768,timeout:['postcapacity-rc91','capacitycheck-rc91','provisioncheck-rc91','diskcheck-rc91'].includes(scope)?2400000:trial||scope==='reviewlist-rc91'?1200000:540000});
  check(!run.error&&run.status===0);
  const result=response88(scope,run.stdout);
  check(result.started>=started&&result.finished<=Date.now()&&result.byteRestoreChecked===true&&

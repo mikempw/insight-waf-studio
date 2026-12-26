@@ -69,6 +69,9 @@ test('closed validation tools cannot commit, accept supplied commands, or report
  Object.assign(report,{purpose:'postcompare',maintenance:{capturedAt:report.started-1,comparison:'MATCH',
   layoutMatched:true,metadataMatched:true,passphraseRepresentationDifferent:true,sslBinding:null,serviceVerified:false}});
  verifyMaintenance(report,'postcompare');
+ assert.throws(()=>verifyMaintenance({...report,independentApprovalRequired:undefined},'postcompare'));
+ const capacity=JSON.parse(readFileSync(new URL('rc91-ve-capacity-check.json',import.meta.url)));
+ verifyMaintenance({...report,purpose:'postcapacity',reports:capacity.reports,provisioned:false,licenseVerified:false},'postcapacity');
  assert.throws(()=>requireMatch({result:report}));
  for(const k of ['deploymentEnabled','reentryAuthorized','rollbackVerified','deviceWritesEnabled'])
   assert.throws(()=>verifyMaintenance({...report,[k]:true},'postcompare'));
