@@ -227,3 +227,29 @@ The two earlier boot observations agreed on a layout digest that excluded passph
 Run `node --test test/rc91-resize-trace.test.mjs` on Linux for the fixture checks, unrelated-change controls and recorded result. A live comparison needs the original protected controller inputs. The operator used the disk inspection reservation with pinned sessions, verified both saved file pairs and stable snapshots, and passed the device digest output and both earlier layout observations to `compareResize` inside the controller. The published report alone cannot reproduce those private measurements. The standard `--inspect-disk` operation and transaction admission checks are unchanged.
 
 The original fingerprint covers the old storage geometry. Even a verified SSL key alone cannot make that fingerprint match a larger disk. Preserve the original evidence. Do not normalize disk or secret fields in transaction admission. The next recovery decision needs a trusted full comparison across the maintenance event, or verified restoration of the original licensed state. No new module resource request, committed change or recovery trial ran in either inspection.
+
+### Licensed boot of the 113 GiB snapshot
+
+On 26 December 2026 the operator approved a temporary restore of F5BIGIP2 followed by a return to 114 GiB. F5BIGIP1 remained running. No other VM was modified. The test used the existing VM identity, boot slot, management adapter and licensed hypervisor environment.
+
+The operator shut down F5BIGIP2 normally and created a return snapshot of the 114 GiB disk. A [writable ZFS clone](https://openzfs.github.io/openzfs-docs/man/master/8/zfs-clone.8.html) of the powered-off 113 GiB snapshot was temporarily attached to the same VM. This kept both source disks separate. [Rolling the active dataset back](https://openzfs.github.io/openzfs-docs/man/master/8/zfs-rollback.8.html) could have destroyed a newer return point. The host verified the clone origin, exact volume sizes and unchanged non-storage configuration. The original disk remained detached throughout the test boot.
+
+| Check | 113 GiB copy | Original 114 GiB disk on return |
+| --- | --- | --- |
+| MCPD full load, configuration, license, provisioning and active status | Ready | Ready |
+| APM and LTM | Nominal | Nominal |
+| /config | 6 GiB | 6 GiB |
+| Four saved configuration files across both VEs | Matched | Matched |
+| F5BIGIP1 full comparison | Matched | Matched |
+| F5BIGIP2 full comparison | Different | Different |
+| Earlier layout, accounting for disk size and free space when needed | Matched | Matched |
+
+Readiness took longer than management connectivity. The copy initially reported offline failover status even after a successful full configuration load. The original disk had an unstable observation during startup. Only complete, stable observations count. The [record](test/rc91-ve-boot-comparison.json) gives two completion times per boot. The second check in each pair includes the subsequent host operation in its completion time.
+
+After another normal shutdown the host measured zero bytes written to the detached return volume since its snapshot. It reattached that volume and started the VM. The operator verified the running disk identity and size, then removed only the temporary clone. The original VM settings matched except for the new snapshot parent. The existing unused disk remained intact. The earlier recovery snapshot, powered-off pre-expansion snapshot and fresh return snapshot remain on the protected host. Treat them as sensitive.
+
+Even the direct comparison of the two test boots differed with both storage fields accounted for. The layout check excludes one protected SSL line and the full comparison includes separate scoped fingerprints. A layout match cannot establish encrypted-field equivalence, SSL service behavior or the original running state. The original checkpoint was kept intact.
+
+This demonstrates a licensed boot of one local snapshot on the original virtualization platform. The encrypted export restore path, missing incident plans, live application rollback and traffic continuity remain unverified. The two incident holds remain in force. No module change or deployment occurred.
+
+After cleanup the paired `--inspect-disk` MCP check ran from 17:50:09 to 17:53:47 UTC. All fields matched the earlier 114 GiB readback except its timestamps. All 55 object families and four prior settings on each device retained their previous visibility. The check recorded zero transactions. Run `node --test test/rc91-resize-trace.test.mjs test/rc91-disk-readback.test.mjs` on Linux to reconstruct the repeated report, verify its digest and exercise the two disk sizes. These tests do not repeat any hypervisor operations.

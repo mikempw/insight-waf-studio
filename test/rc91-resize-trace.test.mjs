@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
 import {compareResize,projection,resizeScript,restoredLayout,restoredAt114} from './rc91-resize-trace.mjs';
-import {requireMatch} from './rc91-local-admission.mjs';
+import {requireMatch,verifyDiskListing} from './rc91-local-admission.mjs';
 const sha=s=>createHash('sha256').update(s).digest('hex');
 const disk=`sys disk logical-disk TEST {
     size 116736
@@ -87,4 +87,46 @@ test('device comparison retains unrelated bytes and refuses unexpected protected
   assert.equal(r.status,1);
   assert.equal(r.stdout+r.stderr,'');
  }
+});
+
+test('licensed snapshot and original disk have stable readings but no committed rollback',()=>{
+ const raw=readFileSync(new URL('rc91-ve-boot-comparison.json',import.meta.url),'utf8').replaceAll('\r\n','\n');
+ assert.equal(sha(raw),'a7a3213830d2dd3b799933328f757c57b36151a65dbaad560c70fe8f43ce968b');
+ const r=JSON.parse(raw);
+ const {temporaryCopy:copy,returnDisk:original,readback}=r;
+ assert.equal(r.purpose,'licensed-snapshot-boot');
+ assert.equal(r.status,'HOLD');
+ assert.deepEqual([r.version,r.build,r.modules],['17.5.1.6','0.0.25','apm,ltm']);
+ for(const flag of ['returnSnapshotCreated','temporaryDiskRemoved','vmConfigurationMatchedExceptSnapshotParent'])
+  assert.equal(r[flag],true);
+ assert.equal(r.originalBytesWrittenWhileDetached,0);
+ for(const state of [copy,original]){
+  assert.equal(state.status,'HOLD');
+  assert.equal(state.completedAt.length,2);
+  assert.equal(state.firstRawMatched,true);
+  assert.equal(state.savedFilesMatched,4);
+  assert.equal(state.bothStable,true);
+  assert.equal(state.rollbackVerified,false);
+  assert.equal(state.deploymentEnabled,false);
+  assert.throws(()=>requireMatch({result:state}));
+ }
+ for(const flag of ['loadSucceeded','active','licenseReady','provisionReady','earlierLayoutMatched'])
+  assert.equal(copy[flag],true);
+ assert.deepEqual([copy.diskGiB,copy.configGiB,copy.secondRawMatched],[113,6,false]);
+ const {observedAt,...prior}=JSON.parse(readFileSync(new URL('rc91-ve-resize-trace.json',import.meta.url)));
+ const {completedAt,restoredCopyFullAfterDiskAdjustmentMatched,...returned}=original;
+ assert.deepEqual(returned,prior);
+ assert.equal(restoredCopyFullAfterDiskAdjustmentMatched,false);
+ for(const flag of ['archiveRestoreVerified','serviceRecoveryVerified','rollbackVerified','reentryAuthorized','deploymentEnabled'])
+  assert.equal(r[flag],false);
+ const dates=[...observedAt,...copy.completedAt,...completedAt].map(Date.parse).concat(readback.started,readback.finished);
+ assert.ok(dates.every((t,i)=>Number.isSafeInteger(t)&&(!i||t>dates[i-1])));
+ const listing=JSON.parse(readFileSync(new URL('rc91-ve-disk-readback.json',import.meta.url)));
+ const repeat={...listing,started:readback.started,finished:readback.finished};
+ assert.equal(sha(JSON.stringify(repeat)),readback.sha256);
+ verifyDiskListing(repeat);
+ assert.equal(repeat.disks[1].sizeMiB,114*1024);
+ assert.equal(repeat.disks[1].configKiB,6*1024*1024);
+ assert.equal(repeat.checkpoint.comparison,'DRIFT');
+ assert.throws(()=>requireMatch({result:repeat}));
 });
