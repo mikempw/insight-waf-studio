@@ -50,3 +50,26 @@ test('both checkpoint comparisons can use the same key and all exit paths erase 
   assert.deepEqual(key,Buffer.alloc(32));
  }
 });
+
+test('recorded paired provisioning cannot establish a commit, license or recovery',async()=>{
+ const {recordedModuleChecks}=await import('../scripts/rc91-provision-audit.mjs');
+ const {verifyProvisionResult}=await import('./rc91-provision-check.mjs');
+ const r=recordedModuleChecks();
+ assert.equal(r.reports.length,2);
+ for(const p of r.reports){
+  assert.equal(p.rows.filter(([,level])=>level==='nominal').length,92);
+  assert.equal(p.rows.filter(([,level])=>level==='none').length,8);
+ }
+ for(const key of ['licenseVerified','provisioned','deviceWritesEnabled','rollbackVerified','deploymentEnabled'])
+  assert.throws(()=>verifyProvisionResult({...r,[key]:true}));
+ for(const edit of [
+  a=>a.reports.reverse(),a=>a.reports[0].rows.pop(),
+  a=>a.reports[1].rows[0][2]='PASS',a=>a.reports[0].rows[0][0]='ltm',
+  a=>a.reports[1].script='0'.repeat(64),a=>a.reports[0].words.push('unknown'),
+  a=>a.checkpoint.comparison='DRIFT',a=>a.profiles[1].saved.matched=false
+ ]){
+  const copy=structuredClone(r);
+  edit(copy);
+  assert.throws(()=>verifyProvisionResult(copy));
+ }
+});

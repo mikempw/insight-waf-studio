@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {moduleAudit,moduleCsv,mapCandidates} from '../scripts/rc91-provision-audit.mjs';
 import {crossCheck,readbackGaps,declaredFamilies,reviewCsv} from '../scripts/rc91-review-readback.mjs';
 import {reviewAudit,assignReview} from '../scripts/rc91-review-progress.mjs';
 import {start,readReceipt,compareForecasts} from '../scripts/rc91-review-baseline.mjs';
@@ -65,6 +66,25 @@ test('RC.91 replay requires paired evidence for both accepted and refused change
  assert.equal(visible.length,44);
  assert.equal(visible.filter(r=>r.priorSettings.length).length,43);
  assert.deepEqual(visible.filter(r=>!r.priorSettings.length).map(r=>r.declared),[['ltm profile client-ssl']]);
+ const simulation=await moduleAudit(expanded);
+ assert.equal(simulation.modeledBoth,1322);
+ assert.deepEqual(simulation.devices.map(d=>d.modeled),[
+  {PASS:1516,REVIEW:482,CREDENTIAL_REQUIRED:1},{PASS:1413,REVIEW:585,CREDENTIAL_REQUIRED:1}
+ ]);
+ assert.equal(simulation.combinations.length,131);
+ assert.equal(simulation.combinations.reduce((a,b)=>a+b.inputs,0),1999);
+ assert.equal(simulation.combinations.reduce((a,b)=>a+b.modeledBoth,0),1322);
+ assert.ok(simulation.combinations.every(g=>g.modeledBothWithCleanModuleChecks<=g.modeledBoth));
+ assert.equal(simulation.closed,0);
+ assert.equal(simulation.rollbackVerified,false);
+ assert.equal(simulation.deploymentEnabled,false);
+ assert.ok(simulation.rows.every(row=>row.sides.every(s=>Boolean(s.inverse)===(s.status==='PASS'))));
+ const overlay=moduleCsv(report,expanded,simulation);
+ assert.equal(overlay.trimEnd().split('\r\n').length,2000);
+ assert.doesNotMatch(overlay,/\/Common\/|@EPHEMERAL@|password|private.?key/i);
+ const missing=structuredClone(expanded);
+ missing.rows[0].bothProfiles[0].hidden.push('unrecognized');
+ assert.throws(()=>mapCandidates(missing));
  const csv=reviewCsv(expanded,report);
  assert.equal(csv.trimEnd().split('\r\n').length,2000);
  assert.doesNotMatch(csv,/\/Common\/|@EPHEMERAL@|password|private.?key/i);
