@@ -28,7 +28,8 @@ def examples():
         id:part+'/'+index,change,alt:corrected,
         commands:vectors.slice(i*4,i*4+4).map(row=>row.commands.join('\\n'))
       }));
-      process.stdout.write(JSON.stringify({rows,negative:selectCases('rc88-full-asm-probes')[6].text}));
+      const logging=selectCases('rc88-full-asm-5').slice(70,74).map(row=>row.text);
+      process.stdout.write(JSON.stringify({rows,logging,negative:selectCases('rc88-full-asm-probes')[6].text}));
     """], cwd=TEST.parent))
 
 
@@ -174,6 +175,21 @@ def exercise(browser, origin, width):
             assert risk['code'] == 'UNTESTED' and risk['points'] == 10
             expect(box).to_contain_text(risk['reason'])
             expect(box).to_contain_text(report['impact']['virtuals'][0])
+            simulate=box.get_by_role('button', name='Simulate a client request')
+            simulate.click()
+            expect(box).to_contain_text('After the modeled rollback, no listener matched')
+            expect(box).to_contain_text('Verify monitor health')
+            replay, = page.evaluate('merges.splice(0)')
+            assert replay['rollback_gate']['source'] == 'supplied'
+            assert replay['flow']['after']['outcome'] == 'POOL'
+            assert replay['flow']['rollback']['trace'] == replay['flow']['before']
+            expect(box).to_contain_text(replay['flow']['after']['pool'])
+            if label == '2/162':
+                editor.evaluate("el=>el.value+=' '")
+                simulate.click()
+                expect(box).to_contain_text('Verify the current proposal again')
+                assert page.evaluate('merges.length') == 0
+                editor.evaluate('el=>el.value=el.value.slice(0,-1)')
             assert box.evaluate('el=>el.scrollWidth<=el.clientWidth+1'), label
             expect(editor).to_have_value(change)
             expect(at('#vLabProfile')).to_have_value(profile)
@@ -186,6 +202,18 @@ def exercise(browser, origin, width):
             for control in ('#vSend', '#vDownloadConf', '#vSaveUndo'):
                 expect(at(control)).to_be_disabled()
 
+        for change in data['logging']:
+            verify(change)
+            compare.click()
+            action.click()
+            box.get_by_role('button', name='Simulate a client request').click()
+            expect(box).to_contain_text('Access behavior is unresolved')
+            expect(box).not_to_contain_text('After the modeled rollback')
+            expect(at('#vSend')).to_be_disabled()
+            expect(at('#vSaveUndo')).to_be_disabled()
+            expect(editor).to_have_value(change)
+            page.evaluate('merges.splice(0)')
+
         # A rejected declaration can use the same accepted alternative. It
         # must not inherit the original timing warning or its specific panel.
         verify(data['negative'])
@@ -195,6 +223,7 @@ def exercise(browser, origin, width):
         expect(items).not_to_contain_text('Monitor timing warning')
         expect(items).not_to_contain_text('Modeled removal only')
         expect(box).not_to_contain_text(HEADING)
+        expect(box.get_by_role('button', name='Simulate a client request')).to_have_count(0)
         verify(data['rows'][0]['change'] + ' ')
         expect(compare).to_have_count(0)
         expect(items).not_to_contain_text('Monitor timing warning')

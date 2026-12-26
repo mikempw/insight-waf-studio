@@ -158,7 +158,10 @@ async function holdPanel(tx,evidence,draft){
     if(decision==='01071008:3'){
       line('strong','Resource check failed again at 114 GiB',context);
       line('p','MCPD rejected this module combination (01071008:3) on the APM + LTM lab. At 113 GiB it needed 28,138 MB and had 25,115 MB for provisioning. At 114 GiB it still refused nominal and minimum settings, even with APM removed from the dry run.',context);
-      line('p','Check the provisioning limit on the target before making changes. The accepted configuration alone cannot establish capacity. No module was enabled or disabled.',context);
+      const peer=group.split('+').filter(m=>m!=='asm').join(' + ').toUpperCase();
+      line('p','The provisioning limit was still 3,023 MB short after expansion. No module was enabled or disabled.',context);
+      line('strong','Compare the ASM + LTM lab',context);
+      line('p','ASM was already provisioned there. MCPD accepted the '+peer+' resource request and Studio discarded it. Select the ASM + LTM lab baseline and verify again to compare the same proposal. Confirm licensing, object visibility and rollback before use.',context);
     }else{
       line('p','The lab accepted the request for nominal resources and discarded it. Check licensing and available capacity before provisioning. Verify the objects and their removal on a matching sandbox.',context);
     }
@@ -646,7 +649,54 @@ export function verification({$,work,api,secured,host,download}){
   }
   // Compare the lab alternative in a separate worker. Preserve the draft,
   // original results and all download and deployment gates.
-  function showAlternative(correction,{label='Compare a lab alternative',timing=false}={}){
+  // Keep the simulated request out of the draft, original worker and
+  // rollback downloads. The comparison belongs to one accepted correction.
+  function offerCorrectionRequest(box,current,baseline,correction,tx,timing){
+    const listeners=[...correction.text.matchAll(/^ltm virtual (\/Common\/\w+) \{ destination \/Common\/([0-9.]+):(\d+) /gm)];
+    if(listeners.length!==1)return;
+    const [,name,destination,port]=listeners[0];
+    const request=JSON.stringify({source:'192.0.2.17',destination,port:Number(port),protocol:'tcp',
+      hostname:'shop.example.invalid',uri:'/shop'});
+    const button=document.createElement('button'),detail=document.createElement('p');
+    button.type='button';
+    button.textContent='Simulate a client request';
+    detail.textContent='Test the alternative on '+destination+':'+port+' offline. No traffic leaves this browser.';
+    box.append(button,detail);
+    button.onclick=async()=>{
+      if(!current()||busy||reading){
+        detail.textContent='Verify the current proposal again before testing this request.';
+        return;
+      }
+      button.disabled=true;
+      const undo=tx.rollback_gate?.verified&&tx.generated_rollback?.script;
+      try{
+        const trial=await inspect(undo?9:1,baseline,correction.text,undo?'17.5.1.6\n'+undo:'17.5.1.6',request);
+        if(!current()||!detail.isConnected||trial.native_verified!==false||trial.applied||
+           trial.mode!=='merge'||trial.strict!==true||
+           trial.change_report?.sha256?.proposal!==correction.sha256||
+           trial.change_report.sha256.baseline!==tx.change_report.sha256.baseline||
+           trial.flow?.after?.virtual!==name||trial.flow.before?.outcome!=='NO_MATCH')throw Error();
+        const {after,rollback,status}=trial.flow;
+        const matched=timing&&undo&&trial.status==='PASS'&&trial.rollback_gate.verified&&
+          trial.manual_rollback?.matches_baseline&&status==='CHANGED'&&after.outcome==='POOL'&&
+          after.pool&&rollback?.matches_modeled_path&&rollback.trace?.outcome==='NO_MATCH';
+        const path='Simulated request · '+destination+':'+port+' · ';
+        if(matched){
+          detail.textContent=path+'The request matched '+name+' and selected '+after.pool+
+            '. After the modeled rollback, no listener matched, as before the change. Verify monitor health and recovery with real traffic.';
+        }else{
+          detail.textContent=path+(timing?'Service recovery is unconfirmed. Check the listener and pool.':
+            'Access behavior is unresolved. Verify the published access policy, login, logging destination and session behavior.')+
+            ' Deployment stays blocked.';
+        }
+      }catch{
+        detail.textContent='Unable to confirm this request. Verify the current proposal again.';
+      }finally{button.disabled=false}
+    };
+    return ()=>{button.remove();detail.remove()};
+  }
+  function showAlternative(correction,{label='Compare a lab alternative',timing=false,logging=false}={}){
+    let removeRequest;
     const box=document.createElement('details'),summary=document.createElement('summary');
     const code=document.createElement('pre'),action=document.createElement('button'),result=document.createElement('p');
     summary.textContent=label;
@@ -659,6 +709,7 @@ export function verification({$,work,api,secured,host,download}){
     const current=()=>token===generation&&box.isConnected&&dialog.open&&
       merging()&&$('vPendingMerge').hidden&&sameInputs(draft);
     action.onclick=async()=>{
+      removeRequest?.();
       if(busy||reading||!profile||!current()){
         result.textContent='The review changed. Verify the current proposal before comparing alternatives.';
         return;
@@ -680,6 +731,7 @@ export function verification({$,work,api,secured,host,download}){
           (restored&&tx.change_report?.decision==='BLOCK'?' Deployment remains blocked. '+(holds||'Check service behavior before rollout.'):'')+
           (provisioning?' '+provisioning:'')+
           ' The original proposal is unchanged.';
+        if(timing||logging)removeRequest=offerCorrectionRequest(box,current,baseline,correction,tx,timing);
         // The alternative can restore the configuration and still leave
         // the service untested. Use only the result of this second check.
         if(timing&&restored&&lab.comparison.reviewRequired&&tx.change_report.decision==='REVIEW'){
@@ -1177,11 +1229,13 @@ export function verification({$,work,api,secured,host,download}){
       const review=r.recordedMerge.comparison?.review;
       const timing=r.recordedMerge.timingWarning===true&&r.recordedMerge.comparison?.reason==='RECORDED_WARNING'&&
         r.recordedMerge.comparison.decision==='WARNING';
+      const logging=r.recordedMerge.comparison?.reason==='RECORDED_WARNING'&&
+        r.recordedMerge.comparison.decision==='WARNING'&&tx.findings.some(f=>f.code==='ACCESS_LOG_DEFAULT');
       if(timing&&modeledMonitorRemoval(tx))
         item('Modeled removal only','Studio could remove the new objects in dependency order offline. The timing warning still blocks rollback. No live removal was tested. Verify creation and removal in separate transactions.');
       if(review){
         item(review.title,review.action);
-        if(review.correction)showAlternative(review.correction,{timing});
+        if(review.correction)showAlternative(review.correction,{timing,logging});
       }
       if(r.recordedMerge.comparisonGuidance)item('No validated replacement',r.recordedMerge.comparisonGuidance);
       if(r.recordedMerge.familyAlternatives){
@@ -1199,7 +1253,7 @@ export function verification({$,work,api,secured,host,download}){
           alternative.logout?'Logout group comparison':alternative.clientSsl?'Client SSL inheritance comparison':
           alternative.trafficReview?'Traffic comparison':r.recordedMerge.timingWarning?'Monitor timing comparison':
           r.recordedMerge.record.native==='ACCEPTED'?'Capacity comparison':'Service correction',alternative.advice+' Both lab VEs accepted the alternative for configuration validation only.');
-        showAlternative(alternative,{timing});
+        showAlternative(alternative,{timing,logging});
       }
       const peers=r.recordedMerge.comparison?.otherFindings;
       if(peers)item('Similar lab findings',
