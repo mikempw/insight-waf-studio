@@ -122,6 +122,15 @@ export function sharedGuidance(tx,evidence,profile){
   }
   return [...rows.values()];
 }
+// Paired TMSH list observations in rc91-ve-dnsanswer.json. These refer to
+// namespaces on the original labs, never the result of a customer's query.
+const gtmReads=new Set(['gtm datacenter','gtm link','gtm server',
+ ...['a','aaaa','cname','mx','naptr','srv'].flatMap(k=>['gtm pool '+k,'gtm wideip '+k]),
+ ...['tcp','http','https'].map(k=>'gtm monitor '+k)]);
+export function hiddenDnsKinds(findings){
+  return [...new Set(findings.filter(f=>f.code==='DNS_SCOPE'||f.code==='OPAQUE')
+    .map(f=>f.object.split(' /')[0]).filter(k=>gtmReads.has(k)))];
+}
 // Display only. Keep the second profile outside the verdict, report and
 // recovery controls. The caller rechecks the draft after the async lookup.
 async function holdPanel(tx,evidence,draft){
@@ -149,6 +158,14 @@ async function holdPanel(tx,evidence,draft){
   if(first){
     line('strong',first.object+' · line '+first.line+' · '+first.code);
     line('p',[first.message,first.remediation].filter(Boolean).join(' '));
+  }
+  const dns=hiddenDnsKinds(current);
+  if(dns.length){
+    const readback=document.createElement('div');
+    readback.id='vDnsVisibility';
+    line('strong','GTM readback unavailable',readback);
+    line('p','Both lab VEs stopped at the TMSH list command for '+dns.join(', ')+'. A valid file does not establish that GTM can serve it. Check provisioning, read back each reference and verify removal on a matching GTM sandbox.',readback);
+    row.append(readback);
   }
   const common=selected.findings.filter(c=>c!=='ROLLBACK_REQUIRED'&&pair.profiles.every(p=>p.findings.includes(c)));
   line('summary','Compare strict checks by lab profile',details);
@@ -430,6 +447,36 @@ export function verification({$,work,api,secured,host,download}){
   function item(title,value){
     const row=document.createElement('div'),h=document.createElement('strong'),p=document.createElement('p');
     h.textContent=title;p.textContent=value;row.append(h,p);$('vItems').append(row);
+    return row;
+  }
+  // Present the worker's DNS advisory even when an imported inventory
+  // allows modeled removal. Only an exact lab review carries a receipt.
+  function dnsAnswerRisk({tx,mergeForecast,recordedMerge},profile,highlighted){
+    if(mergeForecast?.source!=='STRICT_MODEL'||!mergeForecast.kinds.includes('gtm')||
+       !['PASS','REVIEW'].includes(tx.status))return;
+    const risks=tx.change_report.factors.filter(f=>['DNS_EMPTY_ANSWER','DNS_FALLBACK_ONLY'].includes(f.code));
+    if(!risks.length)return;
+    const {record,comparison}=recordedMerge||{};
+    const validated=recordedMerge?.match&&record?.exact&&record.native==='ACCEPTED'&&record.modules===profile&&
+      comparison?.source==='RECORDED_VE'&&comparison.decision==='ACCEPTED'&&
+      record.baselineSha256===tx.change_report.sha256.baseline&&record.proposalSha256===tx.change_report.sha256.proposal;
+    const scope=validated?'The lab merge validated configuration only. ':'Offline model only. ';
+    // A pool edit can affect an existing Wide IP outside the change list.
+    // Only name a single owner in a recorded, fresh lab configuration.
+    const wide=tx.changes.filter(c=>c.object.startsWith('gtm wideip '));
+    const subject=validated&&wide.length===1&&risks.length===1?' · '+wide[0].object:'';
+    const row=item('DNS answer risk'+subject,scope+'No DNS query was sent. TMM responses and failover remain unverified.');
+    row.id='vDnsAnswers';
+    for(const factor of risks){
+      const fallback=factor.code==='DNS_FALLBACK_ONLY';
+      const heading=document.createElement('strong'),next=document.createElement('p');
+      heading.textContent=(fallback?'Fixed fallback only':'Empty pools')+' · '+factor.code;
+      next.textContent=factor.reason+(fallback?
+        ' For health-based failover, configure monitored members and test outage and recovery.':
+        ' Add the intended members, check their health and query the configured record type over UDP and TCP.');
+      row.append(heading,next);
+      highlighted.add(factor);
+    }
   }
   const state=()=>work.state();
   function httpChoice(){
@@ -1064,8 +1111,9 @@ export function verification({$,work,api,secured,host,download}){
       }
     }
     if(merge&&tx.change_report?.sha256&&(!diagram||diagram.local))offerFlow(r,draft);
+    if(r.recordedMerge)item(modelOnly?'Offline comparison':'Recorded appliance result',r.recordedMerge.message);
+    if(merge)dnsAnswerRisk(r,draft.profile,highlighted);
     if(r.recordedMerge){
-      item(modelOnly?'Offline comparison':'Recorded appliance result',r.recordedMerge.message);
       const history=inactiveWafHistory(tx,r.recordedMerge,draft);
       if(history)item('Inactive WAF policy · Rollback history',history);
       if(modelOnly)for(const [title,advice] of accessGuidance(tx,r.mergeForecast))item(title,advice);

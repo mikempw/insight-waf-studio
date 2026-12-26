@@ -935,6 +935,41 @@ export async function namespaceTrial(host,pins,sockets,anchor,args){
 
 // Reuse only existing standalone declarations. A same-batch deletion
 // checks TMSH validation, never committed removal or generated state.
+// Existing declarations only. Probe visibility separately from validation of
+// the forward merge. Discard each staged command sequence unconditionally.
+const rr=['a','aaaa','cname','mx','naptr','srv'];
+const dnsFamilies=['gtm datacenter','gtm link','gtm server',...rr.flatMap(k=>['gtm pool '+k,'gtm wideip '+k]),
+ ...['tcp','http','https'].map(k=>'gtm monitor '+k),'ltm profile dns','ltm virtual'];
+const dnsPaths=[
+ ['dc','gtm datacenter /Common/qa_dc','description qa'],
+ ...rr.map(k=>['pool-'+k,'gtm pool '+k+' /Common/qa_east','ttl 30'+
+   (k==='a'||k==='aaaa'?' load-balancing-mode fallback-ip fallback-ip '+(k==='a'?'198.51.100.90':'2001:db8:10::90'):'')]),
+ ...['tcp','http','https'].map(k=>['probe-'+k,'gtm monitor '+k+' /Common/qa_probe','defaults-from /Common/'+k+' interval 5 timeout 16']),
+ ['profile','ltm profile dns /Common/qa_dns','defaults-from /Common/dns']
+];
+const dnsTransactions=dnsPaths.flatMap(([id,path,body])=>{
+ const cmd='create '+path+' '+body;
+ return [{id,commands:[cmd]},{id:id+'-inverse',commands:[cmd,'delete '+path]}];
+});
+const dnsLabels=dnsFamilies.map(f=>f.replaceAll(' ','-'));
+const dnsFixed=Object.freeze({...fixed,purpose:'dnsanswer-discard',perProfile:dnsTransactions.length,
+ vectorDigest:'3526fb9650d70b806126997407ddd8cdda58c51edcb12f6038ad6a0ffcd6bc90'});
+export function dnsAnswerScript(){
+ check(arguments.length===0&&digest([dnsFamilies,dnsTransactions])===dnsFixed.vectorDigest);
+ return inspectionScript(dnsFamilies,dnsTransactions,'qa_|qa_dns');
+}
+export function parseDnsAnswer(stdout,snapshot){
+ return parseInspection(stdout,snapshot,dnsLabels,dnsTransactions);
+}
+export function checkDnsAnswerReceipt(receipt){
+ return inspectReceipt(receipt,dnsFixed,dnsLabels,dnsTransactions);
+}
+export async function dnsAnswerTrial(host,pins,sockets,anchor,args){
+ check(arguments.length===5);
+ return pairedTrial(host,pins,sockets,anchor,args,
+  dnsAnswerScript(),dnsFixed,parseDnsAnswer,checkDnsAnswerReceipt,'rc91/dnsanswer');
+}
+
 const sharedObjects=[
  ['log','security log profile /Common/qa_log','description qa'],
  ['dos','security dos profile /Common/qa_dos','description qa'],

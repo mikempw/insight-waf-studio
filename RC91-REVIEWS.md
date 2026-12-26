@@ -1,6 +1,6 @@
 # RC.91 offline review progress
 
-The six `-monitor-recovery` prerelease files use the same 8,880 distinct configuration inputs as [the HTTP profile build](RC91-HTTP-PROFILES.md). The comparison covers 96 groups and 17,882 observations, including duplicates and both module profiles. Each SHA-256 input counts once in this table. An input remains under review if either profile still returns REVIEW.
+The six `-dns-answers` prerelease files use the same 8,880 distinct configuration inputs as [the HTTP profile build](RC91-HTTP-PROFILES.md). The comparison covers 96 groups and 17,882 observations, including duplicates and both module profiles. Each SHA-256 input counts once in this table. An input remains under review if either profile still returns REVIEW.
 
 | Recorded appliance outcome | At freeze | Still under review | Changed to FAIL | Passed on both profiles after review |
 | --- | ---: | ---: | ---: | ---: |
@@ -8,6 +8,25 @@ The six `-monitor-recovery` prerelease files use the same 8,880 distinct configu
 | Rejected | 2,474 | 0 | 2,474 | 0 |
 | Warning | 26 | 26 | 0 | 0 |
 | Total | 4,990 | 1,999 | 2,474 | 517 |
+
+## DNS answer risks
+
+The same 595 DNS reviews correspond to 1,190 accepted file validations on the original two VEs. The [paired TMSH check](test/rc91-ve-dnsanswer.json) separately tested the visibility of each DNS object type used by these files on TMOS 17.5.1.6 build 0.0.25. Neither lab had GTM provisioned.
+
+| Result on each VE | Count | Interpretation |
+| --- | ---: | --- |
+| GTM list checks stopped at an unexpected argument or token | 18 | No readback of any GTM family tested |
+| GTM component trials stopped at the first command | 20 | No MCPD decision for these TMSH batches |
+| LTM list checks succeeded | 2 | DNS profile and virtual server namespaces visible |
+| LTM DNS profile validation succeeded | 2 | Create alone and create with removal validated and discarded |
+
+Both state fingerprints stayed unchanged. The TMSH trials used only components already present in accepted files. File acceptance cannot establish that an object is visible or that it can serve requests.
+
+The [Rust check](offline/src/risk/dns.rs) follows same-type pool references on new or changed wide IPs and on edits to their referenced pools. It identifies 71 files containing only empty referenced pools and 117 containing only fallback addresses without members. The other 258 member-backed files and 149 files without a wide IP produced neither advisory. An unmodeled pool, missing reference, mixed pool shape or absent advisory cannot establish a working service.
+
+The [paired replay](test/rc91-dns-answers.test.mjs) also covers those 188 advisories on two separate synthetic GTM inventories. Of 376 profile comparisons, 232 retained verified modeled removal and 144 remained held. The traffic advisories remain visible after a modeled rollback pass. All 595 original holds remain. No DNS query, failover or committed rollback was tested.
+
+Run `RC91_NATIVE_REPLAY=1 node --test test/rc91-dns-{answers,visibility}.test.mjs` with the Linux CLI and `python test/rc91-dns-answers-browser.py --installed` with both local apps running. Keep the namespace receipt separate from the original merge evidence.
 
 ## Monitor timing and removal
 
