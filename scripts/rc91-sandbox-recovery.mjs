@@ -13,7 +13,7 @@ const check=ok=>{if(!ok)throw Error('Recovery inspection incomplete')};
 
 if(import.meta.main)try{
  const args=process.argv.slice(2);
- const scope=args[0]==='--check-capacity'?'capacitycheck-rc91':args[0]==='--check-provision'?'provisioncheck-rc91':args[0]==='--read-reviews'?'reviewlist-rc91':args[0]==='--verify-recovery'?'diskcheck-rc91':args[0]==='--requalify'?'requalify-rc91':args[0]==='--capture'?'capture-rc91':args[0]==='--compare'?'compare-rc91':'recovery-rc91';
+ const scope=args[0]==='--inspect-disk'?'diskread-rc91':args[0]==='--check-capacity'?'capacitycheck-rc91':args[0]==='--check-provision'?'provisioncheck-rc91':args[0]==='--read-reviews'?'reviewlist-rc91':args[0]==='--verify-recovery'?'diskcheck-rc91':args[0]==='--requalify'?'requalify-rc91':args[0]==='--capture'?'capture-rc91':args[0]==='--compare'?'compare-rc91':'recovery-rc91';
  if(scope!=='recovery-rc91')args.shift();
  const trial=scope==='requalify-rc91'||scope==='diskcheck-rc91';
  const [receipt,anchor,pins,...sockets]=args;
@@ -36,6 +36,10 @@ if(import.meta.main)try{
  if(['capacitycheck-rc91','provisioncheck-rc91'].includes(scope)){
   const {verifyProvisionResult}=await import('../test/rc91-provision-check.mjs');
   verifyProvisionResult(result,scope==='capacitycheck-rc91');
+ }
+ if(scope==='diskread-rc91'){
+  const {verifyDiskListing}=await import('../test/rc91-local-admission.mjs');
+  verifyDiskListing(result);
  }
  if(scope==='reviewlist-rc91'){
   const {verifyReviewListing}=await import('../test/rc91-local-admission.mjs');
