@@ -42,3 +42,10 @@ test('local admission qualifies only the fixed validation batches and cannot aut
   const a=structuredClone(r);alter(a);assert.throws(()=>verifyLocalResult(a));
  }
 });
+test('the enrolled Studio operator completed nine discard checks on each original VE',()=>{
+ const r=verifyLocalResult(fixture('rc91-ve-local-admission.json'));
+ assert.equal(r.reports.flatMap(row=>row.accepted).length,18);
+ assert.equal(r.rollbackVerified,false);
+ assert.equal(r.quarantines,2);
+ assert.equal(r.unresolvedDrift,true);
+});

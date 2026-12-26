@@ -68,15 +68,15 @@ export const snapshot={
 export const checks=[
  ['historical_drift','Inventory drift','Keep the original baseline. Check the intended DNS policy, update logs and access to approved update services before repeating the inventory comparison.'],
  ['inventory','Controller journal','Run the release diagnostic on the trusted controller with the original journal. Check for interrupted work and active reservations.'],
- ['recovery','Incident recovery','Obtain an independently signed decision on both lost-key incidents. Preserve both records and demonstrate signed recovery after controller loss.'],
+ ['recovery','Incident recovery','Preserve both lost-key records. Run sandbox checks as the Studio operator and verify recovery after controller loss.'],
  ['rollback','Rollback','Prove that each operation restores configuration and service, including first use of Analytics and SSLO.'],
  ['continuity','High availability','Track new requests and established connections through peer loss and rejoin. Confirm that exactly one peer is active.'],
- ['adapter','MCP execution','Independently verify the production adapter and confirm that all other writers are excluded throughout execution and rollback.'],
- ['identities','Access and approvals','Test customer sign-in, role revocation, independent approvals and audit history against the customer identity provider.'],
+ ['adapter','MCP execution','Verify the production adapter and confirm that all other writers are excluded throughout execution and rollback.'],
+ ['identities','Access and approvals','Test customer sign-in, role revocation, configured approval rules and audit history against the customer identity provider.'],
  ['git','Customer Git','Verify branch protections, reviewer requirements, drift detection and rollback references with the hosted provider.'],
  ['fleet','Fleet recovery','Exercise recovery across separate hosts and confirm safe behavior when shared storage fails.'],
  ['operations','Installation and recovery','Verify installation and upgrade, then restore the backup on a separate host and compare the audit history.'],
- ['security','Security review','Obtain an independent security review of the exact release candidate.']
+ ['security','Security review','Verify security controls on the exact release candidate.']
 ];
 
 function element(tag,text,style){
@@ -94,7 +94,7 @@ async function recoveryStatus(node){
   if(!response.ok||r?.pending!==2||r.quarantined!==2||![0,1].includes(r.dispositions))throw Error();
   node.textContent='Checked '+new Date(r.at).toLocaleString()+'. The archive matches. '+
    r.pending+' changes remain unresolved, including '+r.quarantined+' devices on hold. '+
-   (r.dispositions?'One record covers both incidents and awaits independent audit. ':'No incident decision is recorded. ')+
+   (r.dispositions?'One record covers both incidents. ':'No incident decision is recorded. ')+
    (r.busy?'The controller has a reservation. ':'')+
    (r.drafts===2&&Number.isSafeInteger(r.preparedAt)&&r.preparedAt>0&&r.preparedAt<=r.at?
     'Studio has two recovery drafts for future trials, prepared '+new Date(r.preparedAt).toLocaleString()+
@@ -221,7 +221,7 @@ function render(dialog){
   element('h4','VE 2 · APM + LTM'),
   element('p','The restart check counted both pending incidents instead of checking the interrupted change. Cleanup restored the configuration before the service check ran. The temporary signing identities were lost. The restart check now uses the specific target and change.'),
   element('p','The quarantine blocks writes on both devices because a change can affect a peer. Inspection and fixed validation-only checks remain available. A matching configuration today cannot establish past service continuity.'),
-  element('p','Recovery requires independent review of the original records and a separately controlled management lock. Recording an unverified retirement preserves the holds.'));
+  element('p','A single Studio operator can run sandbox qualification with the encrypted checkpoint. An external approval service is optional. Live changes still need a verified recovery plan and an exclusive management reservation.'));
  results.append(incidents);
  const profiles=element('div',null,'rr-profiles');
  s.profiles.forEach((profile,i)=>{
@@ -237,12 +237,12 @@ function render(dialog){
  });
  const evidence=element('ul',null,'rr-evidence');
  for(const [name,detail] of [
-  ['1. Recovery',s.quarantines+' quarantines and '+s.dispositions+' signed dispositions were recorded. Independent approval and a live recovery drill are outstanding.'],
+  ['1. Recovery',s.quarantines+' quarantines and '+s.dispositions+' signed dispositions were recorded. Use Studio’s local operator workflow. A live recovery drill is outstanding.'],
   ['2. Rollback',(run?run.cleanup:s.acceptedBatches)+' cleanup batches passed validation. Restoring an applied configuration and its traffic remains unproven.'],
   ['3. Failover',s.failedAttempts+' of '+s.attempts+' requests failed in RC.52. The first five requests failed. The heartbeat gap was 9.5 seconds and the timeout was 3.1 seconds. Both peers briefly reported active. Established connections were unverified.'],
   ['4. Modules',run?'The tests covered IPv4 and IPv6 HTTP and TLS services. These results do not qualify every object in the catalog.':'No current service run is attached.'],
   ['5. Access and Git','Session revocation and Git drift checks were exercised locally. Customer identity and hosted branch protections require separate tests.'],
-  ['6. Release','No operation is approved for production. Independent execution and security reviews are still required.']
+  ['6. Release','No operation is approved for production. Verify execution, rollback and security controls before release.']
  ]){
   const item=element('li');
   item.append(element('strong',name),element('span',detail));

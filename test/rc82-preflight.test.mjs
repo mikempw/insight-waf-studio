@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import {tmpdir} from 'node:os';
-import {assessLocal,installationMetadata} from '../scripts/rc82-preflight.mjs';
+import {assessEnterprise,assessLocal,installationMetadata} from '../scripts/rc82-preflight.mjs';
 import {checks} from '../public/readiness.mjs';
 
 // No original controller, approval service, device, private archive or keys required.
@@ -26,11 +26,23 @@ function sample({busy=false,dispositions=0}={}){
  };
 }
 
-test('paired preflight identifies absent authority and missing proofs without exposing raw data',()=>{
+test('default Studio operator needs no broker, signing policy or second identity',()=>{
+ for(const [localPolicy,why] of [['VERIFIED_AND_RELEASED','COMMITTED_RECOVERY_UNVERIFIED'],
+  ['BUSY','CONTROLLER_HELD'],['UNAVAILABLE','STUDIO_PAIR_UNAVAILABLE']]){
+  const r=assessLocal(sample(),{localPolicy},now);
+  assert.equal(r.firstBlocker,why);
+  assert.equal(r.authorization,'STUDIO_OPERATOR');
+  assert.equal(r.independentApprovalRequired,false);
+  assert.equal(r.deploymentEnabled,false);
+  assert.ok(!Object.hasOwn(r,'localInstallation'));
+ }
+});
+
+test('enterprise preflight identifies absent authority and missing proofs without exposing raw data',()=>{
  const data=sample();
  data.release.journal.extra='private';
  data.summary.extra='private';
- const report=assessLocal(data,now);
+ const report=assessEnterprise(data,now);
  assert.equal(report.firstBlocker,'TRUST_POLICY_MISSING');
  assert.equal(report.controller.archiveMatches,true);
  assert.equal(report.controller.dispositions,0);
@@ -48,7 +60,7 @@ test('installed files and a recorded decision cannot release a reservation or a 
   ['PRESENT_UNVERIFIED','PRESENT_UNVERIFIED',false,'INDEPENDENT_BINDING_UNVERIFIED'],
   ['ABSENT','ABSENT',true,'CONTROLLER_HELD']
  ]){
-  const report=assessLocal({...sample({busy,dispositions:1}),policy,endpoint},now);
+  const report=assessEnterprise({...sample({busy,dispositions:1}),policy,endpoint},now);
   assert.equal(report.firstBlocker,reason);
   assert.equal(report.status,'HOLD');
   assert.equal(report.reentryAuthorized,false);
@@ -73,7 +85,7 @@ test('stale, contradictory, incomplete or unsupported observations fail closed',
  ]){
   const data=sample();
   alter(data);
-  assert.throws(()=>assessLocal(data,now));
+  assert.throws(()=>assessEnterprise(data,now));
  }
 });
 
@@ -100,7 +112,7 @@ function inspect(overrides={}){
   },
   real:path=>overrides[path]?.resolved??path
  });
- return {paths,data,report:assessLocal({...sample(),...data},now)};
+ return {paths,data,report:assessEnterprise({...sample(),...data},now)};
 }
 
 test('unsafe installation parents block inspection of their children',()=>{
@@ -165,15 +177,15 @@ test('controller preflight includes repeated and access observations and rejects
  assert.equal(cli.status,1);
  const {historical,evidence,veEvidence}=JSON.parse(cli.stdout);
  Object.assign(data.release,{historical,evidence,veEvidence});
- const result=assessLocal(data,now);
+ const result=assessEnterprise(data,now);
  const rows=result.recordedValidationOnly.filter(row=>/^rc(88|91)/.test(row.id));
  assert.deepEqual(rows.map(r=>r.id),['rc91reviews','rc91ltm','rc91priority','rc91merge','rc88rollback','rc88veRepeat','rc88ve','rc88access','rc88repeat','rc88']);
  assert.equal(rows.reduce((n,r)=>n+r.accepted,0),veEvidence.acceptedExecutions);
  assert.equal(result.deploymentEnabled,false);
  const ref=evidence.find(r=>r.source==='test/rc88-ve-repeat.json');
  evidence.push(ref);
- assert.throws(()=>assessLocal(data,now));
+ assert.throws(()=>assessEnterprise(data,now));
  evidence.pop();
  evidence.splice(evidence.indexOf(ref),1);
- assert.throws(()=>assessLocal(data,now));
+ assert.throws(()=>assessEnterprise(data,now));
 });

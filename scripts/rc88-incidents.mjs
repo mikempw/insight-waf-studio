@@ -73,8 +73,17 @@ if(import.meta.main){
  const [action,...params]=process.argv.slice(2);
  try{
   check(process.platform==='linux');
-  check(action==='check'&&!params.length||action==='retire-unverified'&&params.length===5);
-  console.log(JSON.stringify(action==='check'?await inspectIncidents():await retire(params)));
+  const enterprise=params.length===1&&params[0]==='--enterprise';
+  check(action==='check'&&(!params.length||enterprise)||action==='retire-unverified'&&params.length===5);
+  if(action==='check'&&!enterprise){
+   const {withStudioReservation}=await import('../lib/rc91-studio-policy.mjs');
+   const result=await withStudioReservation('local-check',()=>{
+    const {quarantined,dispositions,recovery}=original().summary;
+    return {...hold,quarantined,dispositions,missingPlans:recovery.missingPlans,
+     authorization:'STUDIO_OPERATOR',independentApprovalRequired:false,localLock:'SAMPLED_AND_RELEASED'};
+   });
+   console.log(JSON.stringify(result));
+  }else console.log(JSON.stringify(enterprise?await inspectIncidents():await retire(params)));
   process.exitCode=1; // Both outcomes retain the write hold.
  }catch(error){
   const reason=action==='check'?(error.code==='STUDIO_CONTROLLER_BUSY'?'CONTROLLER_BUSY':'ORIGINAL_CONTROLLER_UNCONFIRMED'):
