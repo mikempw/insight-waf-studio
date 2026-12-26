@@ -2,9 +2,11 @@
 
 This build is for local configuration preparation and review on a trusted workstation. It has no HTTP API, device connector service, Git service, credential store or deployment endpoint. It serves only the bundled editor and verification assets over IPv4 loopback. It does not contact a BIG-IP, including during a dry run.
 
-## Module checks on the recorded lab pair
+## Start the offline editor
 
-Run `node Studio-Offline-RC91-warnings-5296fd9.mjs 8081` and open http://127.0.0.1:8081. Windows and WSL with Node 24.18.0 reproduced SHA-256 `a95a7690d967ab1f91c1157359d51c105e0008ccf1a9b876f39874d63014ff80`. The generic build command below produces the same file under the name `Studio-Offline-RC91.mjs`.
+Run `node Studio-Offline-RC91-paired-b2d48ef.mjs 8081` and open http://127.0.0.1:8081. Windows and WSL with Node 24.18.0 reproduced SHA-256 `4c7d5c597557f8d8dd2ebd3a1c25071e122bb5489f870ef436e6ae3aeb7117c5`. The generic build command below produces the same file under the name `Studio-Offline-RC91.mjs`.
+
+Open **Release readiness** for the paired MCPD results and the separate warning corrections. These are recorded observations. The standalone editor has no connection to the controller or to the appliances.
 
 Under **Change verification**, look for **Recorded module dry run** on exact held lab examples. A resource request can fail even when the file passed validation. The [paired capacity results](RC91-REVIEWS.md#resource-checks-at-114-gib) explain why three module combinations failed on the APM + LTM profile at both 113 and 114 GiB. The [SSL comparison](RC91-SANDBOX-RECOVERY.md#result-of-the-ssl-binding-check) explains how the appliance handled a protected key. Keep credentials out of the offline editor. Editing a proposal or importing a baseline removes these lab observations.
 

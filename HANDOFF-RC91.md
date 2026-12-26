@@ -1,5 +1,13 @@
 # Insight BIG-IP Studio RC.91
 
+## RC.91 release check
+
+Open the readiness report in the app or run `node scripts/rc82-preflight.mjs` on the enrolled WSL controller. The `recordedPairedFiles` section checks the two pinned file verification receipts separately from earlier transaction totals. The two VE responses for each proposal count as two observations of one proposal. The 52 correction checks do not replace the original 26 warnings. No recorded result authorizes deployment.
+
+Use the [standalone build instructions](STUDIO-OFFLINE.md) to verify the local package. The main Studio service uses port 8080. A separate offline package can run on 8081. Look for **Latest paired MCPD results** in the accessibility tree or **MCPD results** in the visible report to distinguish this build from older RC.91 copies.
+
+The last controller check reported two unresolved incidents with both original plans missing. The enrolled reservation covers Studio operations only. Outside writers, committed recovery and service restoration remain unverified. Preserve the original journal and both reference generations.
+
 ## 26 December 2026 · Corrections for all 26 original warnings
 
 Both appliances accepted the 26 existing corrections without warnings. See the [per-correction results and replay](RC91-REVIEWS.md#paired-warning-corrections-and-synthetic-client-checks). With a simulated client request, all 38 monitor checks restored the modeled route and all 238 partial inverses were blocked. All 14 access checks still require service and policy review. Studio can now simulate the alternative from the verifier without editing the proposal.
