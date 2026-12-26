@@ -1,7 +1,8 @@
 // Called inside the enrolled Studio reservation and original journal lock.
 // Only fixed validate-only and discard batches can use this local admission.
 import {isDeepStrictEqual as same} from 'node:util';
-import {reviewFamilies,reviewListing,diskListing,checkDiskFields} from './rc88-readback.mjs';
+import {reviewFamilies,reviewListing} from './rc88-readback.mjs';
+import {diskListing,checkDiskFields} from './rc91-disk-readback.mjs';
 import {validateListing} from './rc88-settings.mjs';
 import {discardPriorBatches} from './rc91-prior-trial.mjs';
 const check=ok=>{if(!ok)throw Error('Local sandbox qualification incomplete')};

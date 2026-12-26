@@ -1,5 +1,11 @@
 # Insight BIG-IP Studio RC.91
 
+## 26 December 2026 · F5BIGIP2 restarted with a 114 GiB disk
+
+Start with [the maintenance record](RC91-SANDBOX-RECOVERY.md#f5bigip2-maintenance-and-passive-review). The operator grew the primary disk by 1 GiB and kept /config at 6 GiB. The original checkpoint matched before shutdown. The second VE's running fingerprint differs after restart. The saved files and visibility checks matched. A changed disk size alone did not explain the difference. Preserve the original encrypted reference and both snapshots. Neither quarantine was cleared.
+
+The new `--inspect-disk` MCP operation is passive and cannot authorize a transaction. [Reproduce the 1,999-row report](RC91-REVIEWS.md#readback-after-the-114-gib-restart). The earlier 113 GiB rejection predates maintenance. Capacity at 114 GiB remains unverified. The installed application includes a warning on the affected lab drafts.
+
 ## 26 December 2026 · Module provisioning and capacity
 
 Read the [module results](RC91-REVIEWS.md#module-checks-for-the-frozen-reviews) and [paired device procedure](RC91-SANDBOX-RECOVERY.md#check-proposed-module-levels-on-the-enrolled-pair). There were 197 clean validation-only transactions and three refusals. The three groups affect six proposals. F5BIGIP2 reported a 3,023 MB disk shortfall. A further 18 resource checks confirmed the difference between profiles. Both current checkpoints matched. No modules were enabled, no disk was resized, and neither a committed inverse nor live TMM recovery was tested. Both quarantines remain in effect. The CSV can be reproduced with the native audit command in the review notes.

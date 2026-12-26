@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
 import {readFileSync} from 'node:fs';
-import {diskListingScript,parseDisk} from './rc88-readback.mjs';
+import {diskListingScript,parseDisk} from './rc91-disk-readback.mjs';
 import {verifyDiskListing,verifyReviewListing,matched,requireMatch,readDiskPair} from './rc91-local-admission.mjs';
 import {request88} from '../scripts/rc88-recheck.mjs';
 import {isInspection} from './rc57-authority.mjs';

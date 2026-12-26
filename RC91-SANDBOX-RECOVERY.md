@@ -184,3 +184,25 @@ Both devices matched the current checkpoint after both completed runs. The [modu
 The affected triples were AFM + ASM + CGNAT, AFM + ASM + PEM and ASM + CGNAT + PEM. Replacing `--check-provision` with `--check-capacity` runs the fixed [follow-up](test/rc91-ve-capacity-check.json). The first VE already runs ASM and accepted each corresponding pair at nominal and minimum. The second VE rejected all three triples at both levels, including a second set of dry runs staging APM at none. No live level changed.
 
 A separate read-only diagnostic filtered the last 15 matching MCPD log records on F5BIGIP2. The disk limit was 25,115 MB with 28,138 MB required, a shortfall of 3,023 MB. The log values are an operator observation outside the transaction receipt. Available provisioning space differs from free space inside /config or /shared. See [F5's guidance on volume group capacity](https://cdn.f5.com/product/bugtracker/ID2459237.html). The host reported a 113 GiB primary disk and one existing recovery snapshot. No disk was resized. Preserve the historical snapshot and current protected files.
+
+## F5BIGIP2 maintenance and passive review
+
+On 26 December 2026 the operator checked the original encrypted reference and four saved files. Proxmox reported a 113 GiB primary disk, no pending changes and the earlier recovery snapshot. After a normal shutdown the operator took a second snapshot with the guest stopped, resized only F5BIGIP2's primary disk to 114 GiB and started the same VM. Keep both snapshots protected pending incident recovery. The previous encrypted VM backup predates the expansion. Restoring an earlier snapshot may discard newer state.
+
+The guest and Proxmox agreed on 114 GiB. The guest reported 122,406,567,936 bytes, /config at 6,291,456 KiB, a successful full configuration load and active failover. APM and LTM remained nominal. Volume group free space grew from 39,132 to 40,156 MiB. This value cannot establish MCPD provisioning capacity. The earlier 3,023 MB shortfall was recorded before the resize.
+
+The original checkpoint matched both devices before shutdown. After startup the running fingerprint on F5BIGIP2 changed, while the two saved files on each guest and the observed module settings matched. The fixed capacity check stopped **before** it staged any transaction. A separate diagnostic checked the expected change in the reported logical disk size from 115,712 to 116,736 MiB. Accounting for that field alone did not reproduce the earlier fingerprint. A structural comparison also still differed after omitting the known passphrase and update status fields. No encrypted checkpoint, guest configuration or journal entry was replaced. The exact remaining difference is unknown. Do not assume a passphrase change or assume that the disk fully explains the drift.
+
+Use this restricted readback with the original controller and attended sessions described above.
+
+```bash
+umask 077
+set -o pipefail -C
+backup_key Open | node scripts/rc91-sandbox-recovery.mjs --inspect-disk \
+  "$receipt" "$anchor" "$pins" "$first" "$second" "$hypervisor" \
+  3<&0 </dev/null > "$work/disk-readback.json"
+```
+
+The command expects the recorded drift pattern. It can list disk metadata, object families and selected settings. It checks raw stability, saved files and resource measurements again before returning. The [recorded report](test/rc91-ve-disk-readback.json) applies to that interval only. The unchanged flag means the listing did not alter either observed state. The historical comparison remains DRIFT. Exit 1 with a complete report is a held observation. Exit 2 indicates an incomplete inspection. No staged transaction, disk resize or recovery authorization is available through this command.
+
+Investigate the remaining difference against trusted pre-maintenance running state before repeating any module request. Neither free space nor the earlier nominal and minimum responses prove the new limit. A committed recovery test also needs working recovery material and successful licensed service restoration. A boot of the original VE is insufficient to prove either.
