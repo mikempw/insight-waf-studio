@@ -4,6 +4,8 @@ This build is for local configuration preparation and review on a trusted workst
 
 ## Review a blocked merge
 
+If the findings include `MODULE_DISABLED`, confirm provisioning on the target and import its current configuration. A previous rollback download covers only the inventory used to generate it. [Check module dependencies](RC91-REVIEWS.md#disabled-module-rollback) before relying on the inverse.
+
 In **Change verification → Configuration merge**, check the missing object and policy diagnostics before editing the input. The [review results](RC91-REVIEWS.md) explain the isolated baseline and recorded appliance evidence.
 
 ## Check HTTP settings
@@ -160,7 +162,7 @@ Use [TLS profile comparison](RC91-SNI.md) to inspect client and server defaults 
 
 See [pool limits and service recovery](RC91-LIMITS.md) to compare member, node and listener limits and test incomplete rollback scripts.
 
-Use `Studio-Offline-RC91-firewall-visibility.mjs` for the [paired configuration checks](RC91-SERVICE-CHECKS.md). The multi-module source bundle has SHA-256 `02d772eedf91701c258f20f2482610c18bc758532f853574197c9d18aae83763`. In configuration dry run, choose **Configuration merge**. Use **Build a two-module example** to check two declarations together or **Build an HTTPS service with policies** to test references on one virtual server. A missing dependency variation demonstrates the failure and a corrected draft. Both use synthetic baselines. A modeled module selection cannot provision a device.
+Use `Studio-Offline-RC91-disabled-modules.mjs` for the [paired configuration checks](RC91-SERVICE-CHECKS.md). The multi-module source bundle has SHA-256 `524f7fb90a0e13411ae8d3f8505bebac3ec0de95f3dfe0dad15c6dccd59780b0`. In configuration dry run, choose **Configuration merge**. Use **Build a two-module example** to check two declarations together or **Build an HTTPS service with policies** to test references on one virtual server. A missing dependency variation demonstrates the failure and a corrected draft. Both use synthetic baselines. A modeled module selection cannot provision a device.
 
 For a three-family SSLO example, preview the smaller pair only when you intend to omit provisioning. Choose **Check the two components only** and confirm to replace the lab draft. The results apply to that pair. Never use its rollback to undo provisioning.
 
@@ -189,7 +191,7 @@ For a recorded SNAT or persistence refusal, open **Compare a lab alternative** a
 Use Node.js 24. The standalone file needs no npm installation, registry access, Docker, WSL, administrative privileges or appliance credentials. Check its SHA-256 against the digest from a trusted build. Start it from a terminal.
 
 ~~~sh
-node Studio-Offline-RC91-firewall-visibility.mjs
+node Studio-Offline-RC91-disabled-modules.mjs
 ~~~
 
 Open [Studio Offline](http://127.0.0.1:8081/). Leave the terminal open. Stop it with Ctrl+C. To use another port, pass the number as the last argument. Keep the same browser profile, host and port for browser-saved drafts. The connected Studio installation is separate. Its sessions and data do not migrate automatically.

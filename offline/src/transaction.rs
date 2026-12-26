@@ -1470,6 +1470,13 @@ impl<'a> Batch<'a> {
             }
         }
         let mut r = checks::check(state, &changed, &removed, false, release);
+        if !self.cancelled && !self.stopped {
+            crate::provisioning::history(state, self.journal.iter().filter_map(|step| {
+                let previous = step.old.as_ref()?;
+                let line = self.trace[step.step - 1]["line"].as_u64().unwrap_or_default() as usize;
+                Some((step.key.as_str(), previous, line))
+            }), self.source, &mut r);
+        }
         if release == Some([17, 5, 1, 6]) && !self.cancelled && !self.stopped {
             for (key, &line) in &self.uncapped {
                 if state.get(key).is_none_or(|pool|
@@ -1908,7 +1915,8 @@ pub(super) fn review(
     // proposal depends on an unresolved object. Keep that structural result
     // on the manual replay, but never certify it under strict review.
     let restored = plan["status"] == "PASS" && plan["matches_baseline"] == true;
-    let review_hold = strict && restored && out["forward_status"] != "PASS";
+    let review_hold = (strict || out["module_hold"] == true)
+        && restored && out["forward_status"] != "PASS";
     let mut proven = restored && !review_hold;
     if complete && release == Some([17, 5, 1, 6]) {
         for (key, warning) in FIRST_USE {

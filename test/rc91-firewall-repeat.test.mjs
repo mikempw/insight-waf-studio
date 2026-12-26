@@ -16,7 +16,14 @@ const parts=['fwattached','fwother'];
 
 test('firewall recheck compares only the existing accepted files and refused controls',async()=>{
  const plan=await predict(parts,process.env.RC91_NATIVE_REPLAY==='1');
- assert.equal(hash(JSON.stringify(plan)),'239f96e66950b8d484c163838fcfbadd0d130cf7d0632ad563bbf25c2749a84c');
+ const frozen=JSON.parse(readFileSync(new URL('rc91-firewall-repeat-plan.json',import.meta.url),'utf8'));
+ assert.equal(hash(JSON.stringify(frozen)),'239f96e66950b8d484c163838fcfbadd0d130cf7d0632ad563bbf25c2749a84c');
+ // Keep the exact forecast from before the appliance run. Both new workers
+ // must reproduce every row without borrowing the archived worker identity.
+ assert.equal(plan.strict,'d217d2c27c106a884d8602011edc3c22ae07c46f6583da7292e48bc2b7bfc98e');
+ assert.equal(plan.worker,'8375b838efb5707de7a2d491b1fd912faaf18f4baf93aa0c21016c3153889b12');
+ assert.deepEqual(plan.profiles,frozen.profiles);
+ assert.deepEqual(plan.results,frozen.results);
  const raw=readFileSync(new URL('rc91-ve-firewall-repeat.json',import.meta.url),'utf8').replaceAll('\r\n','\n');
  assert.equal(hash(raw),'88e2941288da6db75c136b3cfe64ba985d9e507dd1a8e3a9d3cb051bec95943f');
  const records=JSON.parse(raw);

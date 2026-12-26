@@ -2,7 +2,7 @@
 
 ## Current paired validation
 
-Use the six `-firewall-visibility` files and `SHA256SUMS-firewall-visibility.txt` from RC.91. The [strict replay](RC91-REVIEWS.md) covers 8,880 distinct files on the two original inventories. Both engines block all 4,141 refused files. Of the accepted files, 2,740 pass with modeled restoration on both profiles and 1,973 still require review. Another 26 produced warnings. The [firewall checks](RC91-REVIEWS.md#firewall-attachment-and-access) improve diagnosis without reducing the 1,999 open reviews. Supplemental module profiles do not establish recovery on the original VEs.
+Use the six `-disabled-modules` files and `SHA256SUMS-disabled-modules.txt` from RC.91. The [disabled inventory regression](RC91-REVIEWS.md#disabled-module-rollback) now blocks all 7,027 affected offline checks. The [strict replay](RC91-REVIEWS.md) covers 8,880 distinct files on the two original inventories. Both engines block all 4,141 refused files. Of the accepted files, 2,740 pass with modeled restoration on both profiles and 1,973 still require review. Another 26 produced warnings. The [firewall checks](RC91-REVIEWS.md#firewall-attachment-and-access) improve diagnosis without reducing the 1,999 open reviews. Supplemental module profiles do not establish recovery on the original VEs.
 
 The [73 live recovery reviews](RC91-RECOVERY-REVIEWS.md) track separate requirements for committed restoration and service checks. Both VEs remain quarantined for writes. No deployment is qualified.
 

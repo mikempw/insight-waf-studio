@@ -1,6 +1,6 @@
 # RC.91 offline review progress
 
-The six `-firewall-visibility` prerelease files use the same 8,880 distinct configuration inputs as [the HTTP profile build](RC91-HTTP-PROFILES.md). The comparison covers 96 groups and 17,882 observations, including duplicates and both module profiles. Each SHA-256 input counts once in this table. An input remains under review if either profile still returns REVIEW.
+The six `-disabled-modules` prerelease files use the same 8,880 distinct configuration inputs as [the HTTP profile build](RC91-HTTP-PROFILES.md). The comparison covers 96 groups and 17,882 observations, including duplicates and both module profiles. Each SHA-256 input counts once in this table. An input remains under review if either profile still returns REVIEW.
 
 | Recorded appliance outcome | At freeze | Still under review | Changed to FAIL | Passed on both profiles after review |
 | --- | ---: | ---: | ---: | ---: |
@@ -8,6 +8,25 @@ The six `-firewall-visibility` prerelease files use the same 8,880 distinct conf
 | Rejected | 2,474 | 0 | 2,474 | 0 |
 | Warning | 26 | 26 | 0 | 0 |
 | Total | 4,990 | 1,999 | 2,474 | 517 |
+
+## Disabled module rollback
+
+If a target export explicitly disables LTM or has an ambiguous LTM provisioning entry, Studio now blocks rollback verification for the affected LTM changes. A virtual server using the websecurity profile also needs ASM availability. Look for `MODULE_DISABLED` in the findings. Confirm the actual target provisioning and read back the affected objects. Load the current inventory and rerun the change. Editing the provisioning text to force a pass would describe a different target.
+
+The previous engine checked objects that survived the transaction. It could miss a dependency when an intermediate object was removed or a listener lost its last reference to websecurity. Studio now checks the transaction history in both directions, including an operator-supplied rollback. Deleting a temporary policy can restore the modeled object list while leaving the rollback unverified. Unrelated changes remain scoped to their own dependencies.
+
+The [regression](test/rc91-disabled-modules.test.mjs) selects existing proposals accepted on both VEs and uses **synthetic** disabled inventories. The previous result comes from [the earlier build](https://github.com/mikempw/insight-waf-studio/tree/0d2c0f17845bc4ff9e7f0f4400653b36b6aee757). Counts are checks, with repeated profiles and separate inverse modes.
+
+| Altered baseline | Checks | Previously verified incorrectly | Now verified incorrectly |
+| --- | ---: | ---: | ---: |
+| LTM disabled on a copy of each eligible original profile | 5,655 | 4,402 | 0 |
+| LTM disabled on supplemental DNS or firewall inventories, generated and supplied rollback | 1,336 | 376 | 0 |
+| ASM disabled on supplemental services using websecurity, generated and supplied rollback | 36 | 12 | 0 |
+| Total | 7,027 | 4,790 | 0 |
+
+The 4,790 incorrect passes cover **2,389 distinct proposals**. None of the altered inventories was applied to a device. Both original VEs had LTM provisioned. The [paired observations](scripts/rc91-review-progress.mjs) and the original 1,999 open reviews are unchanged. The new hold signals insufficient recovery evidence, with no claim about a native refusal or live traffic.
+
+Run `RC91_NATIVE_REPLAY=1 node --test test/rc91-disabled-modules.test.mjs` with the matching Linux binary and `python test/rc91-disabled-modules-browser.py --installed` against both installations. [Rust tests](offline/tests/rc91_disabled.rs) cover transient commands, removals, malformed inventory and manual rollback.
 
 ## Firewall attachment and access
 
