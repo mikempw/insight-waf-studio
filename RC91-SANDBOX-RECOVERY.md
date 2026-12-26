@@ -51,6 +51,16 @@ The [final inspection](test/rc91-saved-recovery.json) ran from 13:48:05 through 
 
 The second VE’s SSL key name appeared in crypto and file records only. No active service using that name was identified in the listing. F5BIGIP1’s temporary snapshot was removed. The pre-restart memory and disk snapshot of F5BIGIP2 was retained on the original hypervisor while the encrypted field difference remains unresolved. Treat this snapshot as sensitive. The full encrypted disk archives remain protected separately.
 
+### Follow-up on F5BIGIP2 at 14:02 UTC
+
+Both appliances again reported a successful full load and active status. All four saved files matched their authenticated capture. The second VE's default root-folder SSL key query returned no rows. Explicitly listing the Common partition and recursively listing the root both identified the protected key. The absolute saved name and relative running name resolved to the same object. Its revision and source path matched. Both running views omitted the stored cache path. The saved path resolved to a regular file whose size matched the full object's reported size. File size alone cannot prove content or key identity.
+
+The encrypted passphrase representation still differed. Neither the recursive nor Common-partition client or server SSL profile listings contained a literal reference to the key name. These checks cannot establish passphrase equivalence or rule out indirect use. No key contents or passphrase values were exported. No service, provisioning level, device configuration or recovery decision changed during this check.
+
+The controller reported two quarantined changes, two missing original plans, zero dispositions and no authenticated management authority. Its local reservation was released. Validating the SSL key separately would still leave those incident and management requirements outstanding.
+
+### Reproduce the review mapping
+
 Run `node scripts/rc91-review-readback.mjs --details` in the prepared validation checkout. This compares each reviewed declaration with its exact paired device receipts and the recorded list queries. The command contacts no appliance. It returns case identifiers, affected profiles, hidden or unknown object families and the recorded outcome. It does not print configuration text. A declaration is counted once even if multiple object families were hidden.
 
 | Existing review group | Distinct inputs |
