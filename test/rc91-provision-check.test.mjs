@@ -33,3 +33,20 @@ test('never promote missing, ambiguous, stale or mixed validation results',()=>{
  for(const bad of [raw.trim(),raw+'extra',raw.replace('99 CLEAN','98 CLEAN'),raw.replace('sample','other'),raw.replace('best','other'),raw.replace('INCONCLUSIVE','PASS'),raw.replace(':3',':4')])
   assert.throws(()=>confirmProvision(bad,binding));
 });
+
+test('both checkpoint comparisons can use the same key and all exit paths erase it',async()=>{
+ const {withCheckpointKey}=await import('./rc91-recovery.mjs');
+ for(const failure of [false,true]){
+  const key=Buffer.alloc(32,7);
+  const job=withCheckpointKey(key,async()=>{
+   assert.equal(key[0],7);
+   await new Promise(resolve=>setImmediate(resolve));
+   assert.deepEqual(key,Buffer.alloc(32,7));
+   if(failure)throw Error('incomplete');
+   return 2;
+  });
+  if(failure)await assert.rejects(job,/incomplete/);
+  else assert.equal(await job,2);
+  assert.deepEqual(key,Buffer.alloc(32));
+ }
+});

@@ -74,7 +74,7 @@ export async function recoverPair(host,pins,sockets,anchor,args,receipt,mode='in
   }
   if(mode!=='inspect')localKey=deriveCheckpointKey(key);
  }finally{key.fill(0)}
- try{
+ return withCheckpointKey(localKey,async()=>{
   const sample=()=>inspect(host,pins,sockets,anchor,args,parent,before,m,trial?'compare':mode,localKey);
   if(!trial)return sample().result;
   if(mode==='provisioncheck'){
@@ -88,7 +88,12 @@ export async function recoverPair(host,pins,sockets,anchor,args,receipt,mode='in
   const {requalifyLocal}=await import('./rc91-local-admission.mjs');
   const {runChecklist}=await import('../lib/rc88-sandbox-progress.mjs');
   return await runChecklist(()=>requalifyLocal(sample),archives);
- }
+ });
+}
+// Keep the derived key available through the second observation even when
+// the operation returns a promise. Erase it on every exit, including errors.
+export async function withCheckpointKey(localKey,operation){
+ try{return await operation()}
  finally{localKey?.fill(0)}
 }
 function inspect(host,pins,sockets,anchor,args,parent,before,m,mode,localKey){
