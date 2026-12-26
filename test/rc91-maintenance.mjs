@@ -7,6 +7,7 @@ import {resizeScript} from './rc91-resize-trace.mjs';
 import {diskListing} from './rc91-disk-readback.mjs';
 import {diskObservation,requireStable} from './rc91-local-admission.mjs';
 import {validatedProbe} from './rc91-transient-trial.mjs';
+import {repeatHeld,checkHeld} from './rc91-held-repeat.mjs';
 import {maintenanceReference} from '../lib/rc91-maintenance.mjs';
 
 const originalCapture=1798295876219;
@@ -144,13 +145,15 @@ function measure(sample,layout,root,key,capture){
 }
 export async function maintenancePair(inspect,root,key,mode,layout){
  const capture=mode==='postcapture';
- check(capture||['postcompare','postssl','postcapacity','postprovision'].includes(mode));
+ check(capture||['postheld','postcompare','postssl','postcapacity','postprovision'].includes(mode));
  const first=inspect();
  const ref=measure(first,layout,root,key,capture);
- let last=first,ssl=null,reports,settings;
- if(mode==='postssl'||mode==='postcapacity'||mode==='postprovision'){
+ let last=first,ssl=null,reports,settings,repeat;
+ if(mode==='postheld'||mode==='postssl'||mode==='postcapacity'||mode==='postprovision'){
   try{
-   if(mode==='postssl'){
+   if(mode==='postheld'){
+    repeat=await repeatHeld(first.inputs);
+   }else if(mode==='postssl'){
     const pair=first.inputs[1],snapshot=pair[1].snapshot;
     console.error('Checking the resident SSL binding');
     const out=run(pair,bindingScript(snapshot));
@@ -172,12 +175,12 @@ export async function maintenancePair(inspect,root,key,mode,layout){
  return {...last.result,started:first.result.started,purpose:mode,authorization:'STUDIO_OPERATOR',
   deviceWritesEnabled:false,independentApprovalRequired:false,maintenance:{capturedAt:ref.at,comparison:capture?'PENDING':'MATCH',
    layoutMatched:true,metadataMatched:true,passphraseRepresentationDifferent:true,
-   sslBinding:ssl,...(settings?{savedAndRunning:settings}:{}),serviceVerified:false},...(reports?{reports,provisioned:false,licenseVerified:false}:{})};
+   sslBinding:ssl,...(settings?{savedAndRunning:settings}:{}),serviceVerified:false},...(repeat?{repeat}:{}),...(reports?{reports,provisioned:false,licenseVerified:false}:{})};
 }
 
 export function verifyMaintenance(result,mode){
  diskObservation(result);
- check(['postcapture','postcompare','postssl','postcapacity','postprovision'].includes(mode)&&result.purpose===mode&&
+ check(['postheld','postcapture','postcompare','postssl','postcapacity','postprovision'].includes(mode)&&result.purpose===mode&&
   result.authorization==='STUDIO_OPERATOR'&&result.independentApprovalRequired===false&&result.deviceWritesEnabled===false);
  const {capturedAt,sslBinding}=result.maintenance,capture=mode==='postcapture';
  check(result.checkpoint.capturedAt===originalCapture&&Number.isSafeInteger(capturedAt)&&capturedAt>result.checkpoint.capturedAt&&
@@ -192,5 +195,7 @@ export function verifyMaintenance(result,mode){
   layoutMatched:true,metadataMatched:true,passphraseRepresentationDifferent:true,sslBinding,...(mode==='postssl'?{savedAndRunning:settings}:{}),serviceVerified:false}));
  if(mode==='postcapacity'||mode==='postprovision')verifyProvisionReports(result,mode==='postcapacity');
  else check(result.reports===undefined);
+ if(mode==='postheld')checkHeld(result.repeat);
+ else check(result.repeat===undefined);
  return result;
 }
