@@ -7,6 +7,7 @@ import {reviewAudit} from './rc91-review-progress.mjs';
 import {start,readReceipt} from './rc91-review-baseline.mjs';
 import {selectCases,prepareFull} from '../test/ve-corpus.mjs';
 import {verifyDiskListing,verifyReviewListing} from '../test/rc91-local-admission.mjs';
+import {monitorInputs} from '../test/rc91-monitor-vectors.mjs';
 import {reviewFamilies} from '../test/rc88-readback.mjs';
 import {validateListing} from '../test/rc88-settings.mjs';
 
@@ -100,6 +101,46 @@ export function diskReadback(){
  assert.deepEqual(next.profiles,previous.profiles);
  return next;
 }
+// Attach advice only to a byte-identical warning. Never return declaration
+// text, object identifiers or holdout inputs in an offline review report.
+async function warningAdvice(entries){
+ const fixes=new Map();
+ const raw=readFileSync(new URL('../test/rc91-ve-monitorfix.json',import.meta.url),'utf8').replaceAll('\r\n','\n');
+ assert.equal(hash(raw),'8494664770dd112b274703bf4160fb0e08e044a6c6e79e0ae60c85cad51cdcfb');
+ const trial=JSON.parse(raw);
+ assert.deepEqual(trial.profiles,profiles);
+ assert.ok(trial.validationOnly&&trial.unchanged&&!trial.rollbackVerified&&!trial.deploymentEnabled);
+ const pairs=await monitorInputs();
+ const timing=line=>(line.match(/(?:interval|timeout) \d+/g)??[]).join(', ')||'inherit timing';
+ for(const [i,{change,corrected}] of pairs.entries()){
+  const id='m'+String.fromCharCode(97+i)+'-corrected';
+  for(const report of trial.reports){
+   assert.deepEqual(report[2*i],[id,'ACCEPTED',null]);
+   assert.deepEqual(report[2*i+1],[id+'-remove','MCPD_REJECTED','01020036:3']);
+  }
+  // monitorInputs verifies the only edit is timing on this one line.
+  const a=change.split('\n'),b=corrected.split('\n'),k=a.findIndex((line,j)=>line!==b[j]);
+  fixes.set(hash(change),'Monitor on line '+(k+1)+'. Change '+timing(a[k])+' to '+timing(b[k])+
+   '. Both VEs accepted the revised input. Both rejected combined create and remove validation (01020036:3). Verify separate rollback.');
+ }
+ for(const [part,{group,reports}] of entries){
+  for(const [index,[,kind]] of reports[0].entries()){
+   if(kind!=='APM_LOG_WARNING')continue;
+   assert.ok(part===5||part==='accessprobe');
+   const next=part===5&&index===70?entries.get(4):entries.get(part);
+   const j=part===5?(index===70?0:index-12):index-19;
+   const before=group[index].text,after=next.group[j].text;
+   assert.equal(hash(after),next.group[j].sha256);
+   assert.notEqual(after,before);
+   assert.equal(after.replace(' log-settings { /Common/default-log-setting }',''),before);
+   for(const report of next.reports)assert.deepEqual(report[j],[0,'ACCEPTED']);
+   fixes.set(hash(before),'Both VEs accepted this input with the default log setting attached. Verify the logging destination and rollback.');
+  }
+ }
+ assert.equal(fixes.size,26);
+ return fixes;
+}
+
 function visibilityBucket(gaps){
  const blocked=gaps.filter(p=>p.hidden.length);
  if(blocked.length===2)return 'bothHidden';
@@ -119,6 +160,7 @@ export async function crossCheck(audit,details=false,paired=false,afterResize=fa
   assert.equal(hash(JSON.stringify(group.map(c=>c.sha256))),record.inputs);
   entries.set(part,{group,reports:record.reports});
  }
+ const advice=paired?await warningAdvice(entries):null;
  if(paired)summary.unknownDeclaration=0;
  // Count each proposal once across both VEs, including warnings. The older
  // summary partitions accepted proposals by the sides still under review.
@@ -134,6 +176,10 @@ export async function crossCheck(audit,details=false,paired=false,afterResize=fa
   if(paired){
    const declared=declaredFamilies(text);
    for(const family of declared)inventory.add(family);
+   if(outcome!=='ACCEPTED'){
+    assert.ok(advice.has(sha256));
+    extra.nextCheck=advice.get(sha256);
+   }
    extra.declared=declared;
    extra.bothProfiles=readbackGaps(text,profiles,observations);
    pairedVisibility[visibilityBucket(extra.bothProfiles)]++;
@@ -175,8 +221,7 @@ export function reviewCsv(report,audit){
  for(const row of report.rows){
   const {part,index,sha256,outcome,gaps,declared,bothProfiles,priorSettings}=row;
   assert.deepEqual(bothProfiles.map(r=>r.modules),profiles);
-  const action=outcome==='MONITOR_WARNING'?'Correct monitor interval and timeout, then validate the revised proposal.':
-   outcome==='APM_LOG_WARNING'?'Correct the access logging configuration and verify its destination.':
+  const action=outcome!=='ACCEPTED'?row.nextCheck:
    topics.get(sha256).map(t=>audit.acceptedReviews.summary[t]?.action).filter(Boolean).join(' ');
   assert.ok(action);
   lines.push([part,index,sha256,outcome,'REVIEW',gaps.map(g=>g.modules).join(' | '),declared.join(' | '),

@@ -121,6 +121,12 @@ test('RC.91 replay requires paired evidence for both accepted and refused change
  assert.equal(current.rollbackVerified,false);
  assert.equal(current.deploymentEnabled,false);
  const attended=reviewCsv(current,report);
+ assert.equal(attended.match(/Both rejected combined create and remove validation \(01020036:3\)/g).length,19);
+ assert.equal(attended.match(/default log setting attached/g).length,7);
+ assert.match(attended,/Change interval 5, timeout 4 to interval 5, timeout 16/);
+ assert.match(attended,/to inherit timing\./);
+ assert.match(attended,/to interval 8, timeout 25/);
+ assert.equal(current.rows.filter(r=>r.nextCheck).length,26);
  assert.equal(attended.trimEnd().split('\r\n').length,2000);
  assert.equal(attended.match(/"114","DRIFT","Unverified","Not submitted"/g).length,1999);
  await assert.rejects(crossCheck(report,true,false,true));

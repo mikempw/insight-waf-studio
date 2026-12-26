@@ -1,4 +1,5 @@
 import test from 'node:test';
+import {readFileSync} from 'node:fs';
 import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
@@ -21,6 +22,20 @@ function fixture(text=sample){
  return {before,after:before,checkpoint:sha(snapshot(adjusted.replace('$fixture','$prior'))),layouts:[layout,layout],
   output:[sha(text),sha(adjusted),sha(sample.replace('116736','115712').replace(protectedLine,'')),layout].join('\n')};
 }
+test('both paired observations preserve the full mismatch despite the structural match',()=>{
+ const raw=readFileSync(new URL('rc91-ve-resize-trace.json',import.meta.url),'utf8').replaceAll('\r\n','\n');
+ assert.equal(sha(raw),'6dd0c573a2ea815873f23f9f4fc866e7c8b82bfca9ee8ac0937c29fa1ee4ee66');
+ const {observedAt,savedFilesMatched,firstRawMatched,bothStable,...report}=JSON.parse(raw);
+ const diskRead=JSON.parse(readFileSync(new URL('rc91-ve-disk-readback.json',import.meta.url)));
+ assert.equal(observedAt.length,2);
+ assert.ok(diskRead.finished<Date.parse(observedAt[0])&&Date.parse(observedAt[0])<Date.parse(observedAt[1]));
+ assert.equal(diskRead.checkpoint.comparison,'DRIFT');
+ assert.deepEqual([savedFilesMatched,firstRawMatched,bothStable],[4,true,true]);
+ assert.deepEqual(report,compareResize(fixture()));
+ assert.equal(report.rawMatched,false);
+ assert.equal(report.fullAfterDiskAdjustmentMatched,false);
+ assert.equal(report.bothFieldsLayoutMatched,true);
+});
 test('resize observations are never admissible even with a full projected match',()=>{
  const x=fixture();
  for(const checkpoint of [x.checkpoint,sha(snapshot(adjusted)),sha(x.before)]){
