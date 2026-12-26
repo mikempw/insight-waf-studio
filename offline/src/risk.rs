@@ -3,6 +3,7 @@
 use super::*;
 use ring::digest::{digest, SHA256};
 mod dns;
+mod firewall;
 
 pub(super) fn sha(text: &str) -> String {
     digest(&SHA256, text.as_bytes())
@@ -368,6 +369,9 @@ pub(super) fn inspect(r: &mut Value, base: &Db, state: &Db) {
                 _ => (),
             }
         }
+    }
+    if r["mode"] == "merge" && r["target_version"] == "17.5.1.6" {
+        firewall::visibility(&mut factors, base, state, m);
     }
     let mut pools = vec![];
     let mut worst = (0, "", "");

@@ -2,6 +2,8 @@
 
 ## Current paired validation
 
+[Firewall attachment and access](RC91-REVIEWS.md#firewall-attachment-and-access) distinguishes staged, enforced and detached rules. Of 1,000 modeled client traces, 40 now expose a WAF target conditional on access. None of these traces proves live enforcement.
+
 [DNS answer risks](RC91-REVIEWS.md#dns-answer-risks) explains 188 accepted files with empty or fallback-only pools. The paired check could list LTM but could not read back the 18 GTM families. Both original profiles stay blocked.
 
 [Monitor timing and removal](RC91-REVIEWS.md#monitor-timing-and-removal) covers 152 validation-only observations on the two VEs. Use the corrected timeout and keep service creation and removal separate. Studio warns when an apparently empty final diff conceals a rejected transaction.
@@ -14,7 +16,7 @@ The merge editor now [explains 1,945 existing proposals](RC91-REVIEWS.md#paired-
 
 [Imported SSLO baselines](RC91-REVIEWS.md#files-with-sslo-already-nominal) now support a separately verified draft. Run `node --test test/rc91-sslo-*.test.mjs` and `python test/rc91-sslo-baseline-browser.py --installed` for regression checks. The two VEs repeated 216 validation-only observations. Nominal SSLO recovery tests use synthetic inventories.
 
-Use the six `-dns-answers` files from RC.91. [Current results](RC91-REVIEWS.md) cover the same 8,880 unique inputs on the original two profiles. Both offline engines block 4,141 refused inputs and verify 2,740 accepted inputs with exact modeled restoration. Another 1,973 accepted inputs and 26 warnings still require review. The archive contains validation-only observations. Keep the 73 live recovery reviews and both quarantines open.
+Use the six `-firewall-visibility` files from RC.91. [Current results](RC91-REVIEWS.md) cover the same 8,880 unique inputs on the original two profiles. Both offline engines block 4,141 refused inputs and verify 2,740 accepted inputs with exact modeled restoration. Another 1,973 accepted inputs and 26 warnings still require review. The archive contains validation-only observations. Keep the 73 live recovery reviews and both quarantines open.
 
 [TMSH setting checks](RC91-STATE.md#tmsh-setting-checks) cover six existing commands, each on the two original profiles. Both VEs accepted the [18 discarded transactions](test/rc91-ve-prior-transactions.json). Neither had a complete prior stanza for these settings. The offline tests supply explicit values to exercise both directions. An operator must obtain those values from the actual configuration. Do not infer them from a lab example.
 

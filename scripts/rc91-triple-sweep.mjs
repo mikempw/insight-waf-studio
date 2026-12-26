@@ -15,7 +15,7 @@ import {boundMergeRecovery} from '../public/rollback-evidence.mjs';
 import matrix from '../public/rc91-matrix-data.mjs';
 
 const hash=text=>createHash('sha256').update(text).digest('hex');
-const worker='262322f970e8921717bdbf55eacd88b9d5a3f17df75e85839d6ad4c4f244afaf';
+const worker='7caf8db403a0883d54d4bdaa7876a78a11582cf5adad21948ab33a67f62a3277';
 export async function sweepCases(){
  assert.equal(arguments.length,0);
  await prepareFull();

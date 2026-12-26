@@ -1,6 +1,6 @@
 # RC.91 offline review progress
 
-The six `-dns-answers` prerelease files use the same 8,880 distinct configuration inputs as [the HTTP profile build](RC91-HTTP-PROFILES.md). The comparison covers 96 groups and 17,882 observations, including duplicates and both module profiles. Each SHA-256 input counts once in this table. An input remains under review if either profile still returns REVIEW.
+The six `-firewall-visibility` prerelease files use the same 8,880 distinct configuration inputs as [the HTTP profile build](RC91-HTTP-PROFILES.md). The comparison covers 96 groups and 17,882 observations, including duplicates and both module profiles. Each SHA-256 input counts once in this table. An input remains under review if either profile still returns REVIEW.
 
 | Recorded appliance outcome | At freeze | Still under review | Changed to FAIL | Passed on both profiles after review |
 | --- | ---: | ---: | ---: | ---: |
@@ -8,6 +8,24 @@ The six `-dns-answers` prerelease files use the same 8,880 distinct configuratio
 | Rejected | 2,474 | 0 | 2,474 | 0 |
 | Warning | 26 | 26 | 0 | 0 |
 | Total | 4,990 | 1,999 | 2,474 | 517 |
+
+## Firewall attachment and access
+
+The [firewall audit](test/rc91-firewall-visibility.test.mjs) covers 398 existing files validated on both original VEs. Neither inventory had nominal AFM. Studio now distinguishes 173 enforced-only attachments, 73 staged-only attachments, four with both modes and 148 with no resolved listener attachment. A detached policy may have other consumers. Review global and route-domain references before removing it.
+
+Use **Open request trace** on an attached service. Compare matching and nonmatching clients and inspect both modes. A staged rule does not deny a request. If an enforced decision cannot be established, Studio withholds the downstream path. Read the blocking rule and check the intended address, protocol, port and range before retrying. Actual filtering still requires a provisioned sandbox and traffic.
+
+| Two client requests on each of two offline profiles | Traces |
+| --- | ---: |
+| Configured pool | 546 |
+| Drop | 250 |
+| Reject | 4 |
+| Unresolved firewall | 56 |
+| Unresolved policy routing | 144 |
+
+The 144 unresolved policy routes expose only a configured WAF action and candidate pool. In 40 of these traces the access policy has no explicit decision path. The model now follows the unambiguous server SSL profile derived from the default, identifies the empty access policy and explains that reaching the WAF action depends on access. It never selects a backend in these 40 cases. An incomplete binding, stock profile collision or missing WAF action cannot supply that result.
+
+Run `RC91_NATIVE_REPLAY=1 node --test test/rc91-firewall-visibility.test.mjs` with the Linux CLI and `python test/rc91-firewall-visibility-browser.py --installed` with both apps running. The 1,826 reports include 796 initial checks, 1,000 request traces and 30 malformed controls. The original 398 reviews remain held. No TMM packets were sent.
 
 ## DNS answer risks
 
