@@ -1,5 +1,11 @@
 # Insight BIG-IP Studio RC.91
 
+## 26 December 2026 · Paired comparison after expansion
+
+Start with the [repeat inspection](RC91-SANDBOX-RECOVERY.md#two-field-comparison) and [updated review counts](RC91-REVIEWS.md#visibility-across-all-outcomes). Two runs confirmed that size and free space account for the layout change on F5BIGIP2. The layout omits a protected SSL line. The full reference still differs even after accounting for both disk fields. Neither the layout nor a repeated observation can replace the full reference.
+
+Preserve both original snapshots and the encrypted reference. Resuming transaction checks requires a trusted recovery path that accounts for both the expected storage changes and remaining protected difference. Neither device has demonstrated committed rollback. The CSV now includes the recorded corrections for all 26 warnings. All 1,999 reviews remain open.
+
 ## 26 December 2026 · F5BIGIP2 restarted with a 114 GiB disk
 
 Start with [the maintenance record](RC91-SANDBOX-RECOVERY.md#f5bigip2-maintenance-and-passive-review). The operator grew the primary disk by 1 GiB and kept /config at 6 GiB. The original checkpoint matched before shutdown. The second VE's running fingerprint differs after restart. The saved files and visibility checks matched. A changed disk size alone did not explain the difference. Preserve the original encrypted reference and both snapshots. Neither quarantine was cleared.

@@ -574,6 +574,22 @@ Of 1,999 proposals, 1,322 had the same modeled inverse on both candidate invento
 
 The verification screen reports resource observations only for exact held lab proposals. A changed proposal or imported baseline loses that observation. The recorded application and provisioning decisions are separate because acceptance of the original file can coexist with a module resource rejection.
 
+## Visibility across all outcomes
+
+Use `node scripts/rc91-review-readback.mjs --after-resize` and read `pairedVisibility` to count each proposal across both profiles, including warnings. The older `summary` groups accepted proposals by the profiles still under review and counts warnings separately.
+
+| Hidden declarations | Accepted | Monitor warning | Access logging warning | Total |
+| --- | ---: | ---: | ---: | ---: |
+| Both VEs | 1,548 | 0 | 1 | 1,549 |
+| ASM + LTM only | 185 | 0 | 6 | 191 |
+| APM + LTM only | 196 | 0 | 0 | 196 |
+| Neither VE | 44 | 19 | 0 | 63 |
+| Total | 1,973 | 19 | 7 | 1,999 |
+
+The 1,929 accepted proposals with hidden declarations and seven access logging warnings account for 1,936 proposals. There are no unknown declarations in these listings. Of the 63 with visible declarations, 43 still require prior-state or provisioning proof, one lacks a certificate binding and 19 have monitor timing warnings.
+
+For all 26 warnings, the CSV’s **Next checks** column identifies an edit accepted by both VEs in recorded validation. Each monitor entry names the one-based line in the original proposal and its tested timing change. Inheriting timing means removing the specified override. The [corrected monitor trials](test/rc91-ve-monitorfix.json) accepted creation but rejected every combined creation and removal validation with `01020036:3`. A combined transaction cannot establish whether undo after a separate commit works. Access logging comparisons added the default log setting. Verify the intended destination before using that change. A revised proposal has a different identity and needs its own rollback evidence. None of these edits is applied automatically.
+
 ## Readback after the 114 GiB restart
 
 Run `node scripts/rc91-review-readback.mjs --after-resize --native --csv > post-resize-reviews.csv` in the prepared checkout. This works offline with the [paired disk readback](test/rc91-ve-disk-readback.json). The original 1,999 proposal checksums and MCPD outcomes stay bound to their recorded input files. The post-restart data covers 55 named families and four prior settings per profile. Both profiles retained exactly the earlier visibility and settings. ASM + LTM could list 23 families and APM + LTM could list 28.
