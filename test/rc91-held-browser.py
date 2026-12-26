@@ -133,6 +133,14 @@ def exercise(browser, origin, width):
         verify(sample + ' ', False)
         expect(capacity).to_have_count(0)
 
+        verify('ltm profile client-ssl /Common/qa_check { defaults-from /Common/clientssl '
+               'cert-key-chain { example { cert /Common/demo.crt key none } } }\n', False)
+        expect(items).to_contain_text('Check the certificate and key')
+        expect(items).to_contain_text('01070313:3')
+        expect(items).to_contain_text('Keep private keys and passphrases out of Studio')
+        expect(at('#vBack')).to_have_text('Blocked')
+        lab('asm,ltm')
+
         # A file is never a selected lab profile, even with the same bytes.
         at('[data-v=vConfig]').click()
         at('#vClear').click()

@@ -101,3 +101,20 @@ test('a missing or rejected encrypted binding cannot become a paired SSL pass',(
  for(const invalid of [[],[accepted],[accepted,declined],[declined,accepted],['unknown','unknown'],
   [accepted,accepted,accepted],[accepted,accepted+' ']])assert.throws(()=>inspect(invalid,accepted));
 });
+
+test('the installed VE rejected the omission and accepted both encrypted settings only for validation',async()=>{
+ const {sslObservations}=await import('../scripts/rc91-maintenance-review.mjs');
+ const {base,negative,paired}=sslObservations();
+ for(const r of [base,negative,paired]){
+  assert.equal(r.maintenance.comparison,'MATCH');
+  assert.equal(r.checkpoint.comparison,'DRIFT');
+  assert.equal(r.maintenance.serviceVerified,false);
+  assert.equal(r.quarantines,2);
+  assert.equal(r.deploymentEnabled,false);
+  assert.equal(r.rollbackVerified,false);
+  assert.throws(()=>requireMatch({result:r}));
+  assert.doesNotMatch(JSON.stringify(r),/\$M\$|\/Common\/|[0-9a-f]{64}/);
+ }
+ assert.equal(negative.maintenance.sslBinding,'REJECTED 01070313:3');
+ assert.deepEqual(paired.maintenance.savedAndRunning,['VALIDATED_DISCARDED','VALIDATED_DISCARDED']);
+});

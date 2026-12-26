@@ -253,3 +253,41 @@ Even the direct comparison of the two test boots differed with both storage fiel
 This demonstrates a licensed boot of one local snapshot on the original virtualization platform. The encrypted export restore path, missing incident plans, live application rollback and traffic continuity remain unverified. The two incident holds remain in force. No module change or deployment occurred.
 
 After cleanup the paired `--inspect-disk` MCP check ran from 17:50:09 to 17:53:47 UTC. All fields matched the earlier 114 GiB readback except its timestamps. All 55 object families and four prior settings on each device retained their previous visibility. The check recorded zero transactions. Run `node --test test/rc91-resize-trace.test.mjs test/rc91-disk-readback.test.mjs` on Linux to reconstruct the repeated report, verify its digest and exercise the two disk sizes. These tests do not repeat any hypervisor operations.
+
+### Full post-maintenance reference on both VEs
+
+The original encrypted checkpoint still describes the old 113 GiB configuration. Studio keeps it intact and records a second reference, `rc91-maintenance-114.enc`, in the same protected directory. Both files are required. The new reference is specific to this enrolled lab and its maintenance event. It cannot clear an incident, approve a write or substitute for the original comparison.
+
+During the one-time capture the operator compared two separately retained, owner-only pre-resize layout observations and supplied their identical 32-byte digest through a private pipe on descriptor 4. That historical layout input comes from the operator. It has no independent signature. The capture checks both saved file pairs, inventory, version, module state, original checkpoint identity and the two disk geometries. It checks the live structural projection against that layout. The stored targets include the full, unmodified running fingerprints on both appliances. The only substitution of old storage values occurs in the diagnostic layout comparison. Changes to an encrypted passphrase line invalidate the full reference, even if the layout still matches.
+
+The additional evidence covers the protected SSL object's canonical name, its source, revision, certificate name, regular file metadata and device-reported checksum. The appliance checks the file size without reading the private key file. It checks that the saved passphrase representation differs from the running one, and that the two running views agree. No secret, private digest, device name or key name is exported in the MCP report.
+
+Use the existing pinned sessions and key pipe described above. Run each operation separately. The first response to check is the comparison.
+
+```bash
+umask 077
+set -o pipefail -C
+backup_key Open | node scripts/rc91-sandbox-recovery.mjs --postcompare \
+  "$receipt" "$anchor" "$pins" "$first" "$second" "$hypervisor" \
+  3<&0 </dev/null > "$work/maintenance-comparison.json"
+```
+
+On this controller do not repeat `--postcapture`. The reference is create-only. The original capture wrote the encrypted file, but the client was updated while it ran and rejected the response. Only a subsequent, fresh full comparison established a match. A complete held observation exits 1. Exit 2 or incomplete output requires a fresh state check. Inspect `checkpoint.comparison` and `maintenance.comparison` separately. The expected values are DRIFT for the pre-expansion state and MATCH for the post-maintenance state. Times refer to the paired configuration samples. Metadata checks can finish later.
+
+The following fixed MCP operations take no operator-supplied object, command or key. Change only the operation flag and choose a fresh output file. Each trial checks the full paired state before and after. Unknown or interrupted operations remain unverified.
+
+| Flag | Scope |
+| --- | --- |
+| `--postssl` | Check the second VE's existing certificate and encrypted key in a temporary client SSL profile. Validate and discard. |
+| `--postcapacity` | Repeat the 18 fixed resource checks for the six affected proposals. |
+| `--postprovision` | Repeat the 184 nominal requests and 16 no-change controls from the frozen reviews. |
+
+The SSL test uses the [client SSL profile certificate list](https://docs.f5.com/cli/tmsh-reference/17.0.0/modules/ltm/ltm_profile_client-ssl/). The first attempt was unconfirmed. The next isolated the failure at staging. Specifying `cert-key-chain replace-all-with` allowed the fixed command to stage. A clean MCPD response can demonstrate configuration acceptance of this particular pairing. It cannot establish equivalence of historical passphrases, a successful live handshake, or TMM traffic behavior.
+
+### Result of the SSL binding check
+
+The [recorded comparison](test/rc91-ve-maintenance-ssl.json) covers one specific encrypted key on the APM + LTM appliance and its existing certificate. MCPD rejected the profile without a passphrase setting with `01070313:3`. The saved and running encrypted values differed. The corrected test supplied each value unchanged to a separate validation-only transaction on that same VE. Both were accepted and discarded. Both VEs matched the full post-maintenance reference before and after the test.
+
+The first attempt to collect both responses failed in the controller because its parser used literal backslash characters between lines. It contributes no evidence. After fixing the parser, the successful paired measurement completed at 18:32 UTC on 26 December 2026. The current `--postssl` operation tests the two protected settings. The earlier omission remains a recorded negative control only.
+
+This resolves the effect of the representation difference on MCPD acceptance for the tested binding. It does not recover any old secret, certify other keys, establish historical byte equality or prove a live TLS handshake. Studio never receives the protected values. Run `node --test test/rc91-maintenance.test.mjs` to verify the evidence, negative controls and tamper cases offline.

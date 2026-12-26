@@ -1133,6 +1133,10 @@ export function verification({$,work,api,secured,host,download}){
       mark('vTx','Rejection risk','bad');
       mark('vRisk','Blocked','bad');
     }
+    if(tx?.findings?.some(f=>['FILE_CONTENT','CHAIN_PAIR','SSL_FILE'].includes(f.code))&&
+       tx.changes?.some(c=>c.object.startsWith('ltm profile client-ssl '))){
+      item('Check the certificate and key','For a protected key, configure its passphrase on the matching certificate chain entry through the target’s secure credential workflow. Omitting it caused MCPD error 01070313:3 in the lab. Keep private keys and passphrases out of Studio and Git. Confirm the binding on the target and test a TLS handshake.');
+    }
     if(!rejectedMerge&&r.mergeForecast)item(r.mergeForecast.title,r.mergeForecast.message);
     if(r.preflight){
       const {prediction,action}=r.preflight;

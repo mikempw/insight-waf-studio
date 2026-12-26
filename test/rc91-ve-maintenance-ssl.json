@@ -1,0 +1,161 @@
+{
+  "base": {
+    "result": "OBSERVED",
+    "purpose": "postcompare",
+    "status": "HOLD",
+    "validationOnly": true,
+    "unchanged": true,
+    "started": 1798308666327,
+    "finished": 1798308754444,
+    "historicalBaselineMatched": false,
+    "unresolvedDrift": true,
+    "version": "17.5.1.6",
+    "build": "0.0.25",
+    "profiles": [
+      {
+        "modules": "asm,ltm",
+        "unchanged": true,
+        "namespaces": {
+          "apm profile access": "HIDDEN",
+          "apm aaa ldap": "HIDDEN",
+          "security firewall policy": "HIDDEN",
+          "security firewall rule-list": "HIDDEN",
+          "apm resource webtop": "HIDDEN",
+          "gtm datacenter": "HIDDEN",
+          "gtm pool a": "HIDDEN",
+          "gtm wideip a": "HIDDEN",
+          "ltm profile analytics": "HIDDEN",
+          "ltm lsn-pool": "HIDDEN",
+          "pem policy": "HIDDEN",
+          "security anti-fraud profile": "HIDDEN",
+          "gtm link": "HIDDEN",
+          "apm url-filter": "HIDDEN"
+        },
+        "settings": {
+          "ntp": "MATCH",
+          "analytics": "MATCH",
+          "schedule": "MATCH",
+          "sslo": "MATCH",
+          "analyticsStanza": "ABSENT"
+        },
+        "saved": {
+          "files": [
+            true,
+            true
+          ],
+          "matched": true
+        },
+        "drift": "RAW_MATCH"
+      },
+      {
+        "modules": "apm,ltm",
+        "unchanged": true,
+        "namespaces": {
+          "apm profile access": "READABLE",
+          "apm aaa ldap": "READABLE",
+          "security firewall policy": "HIDDEN",
+          "security firewall rule-list": "HIDDEN",
+          "apm resource webtop": "READABLE",
+          "gtm datacenter": "HIDDEN",
+          "gtm pool a": "HIDDEN",
+          "gtm wideip a": "HIDDEN",
+          "ltm profile analytics": "HIDDEN",
+          "ltm lsn-pool": "HIDDEN",
+          "pem policy": "HIDDEN",
+          "security anti-fraud profile": "HIDDEN",
+          "gtm link": "HIDDEN",
+          "apm url-filter": "READABLE"
+        },
+        "settings": {
+          "ntp": "MATCH",
+          "analytics": "MATCH",
+          "schedule": "MATCH",
+          "sslo": "MATCH",
+          "analyticsStanza": "ABSENT"
+        },
+        "saved": {
+          "files": [
+            true,
+            true
+          ],
+          "matched": true
+        },
+        "drift": "UNEXPLAINED_DRIFT"
+      }
+    ],
+    "byteRestoreChecked": true,
+    "archiveStateMatched": null,
+    "scopedBaselineMatched": true,
+    "quarantines": 2,
+    "exclusiveWriterProven": false,
+    "rollbackVerified": false,
+    "serviceRecoveryVerified": false,
+    "reentryAuthorized": false,
+    "deploymentEnabled": false,
+    "checkpoint": {
+      "action": "COMPARED",
+      "capturedAt": 1798295876219,
+      "comparison": "DRIFT",
+      "compared": [
+        {
+          "modules": "asm,ltm",
+          "runningMatched": true,
+          "readbackMatched": true
+        },
+        {
+          "modules": "apm,ltm",
+          "runningMatched": false,
+          "readbackMatched": true
+        }
+      ]
+    },
+    "authorization": "STUDIO_OPERATOR",
+    "deviceWritesEnabled": false,
+    "independentApprovalRequired": false,
+    "maintenance": {
+      "capturedAt": 1798308640522,
+      "comparison": "MATCH",
+      "layoutMatched": true,
+      "metadataMatched": true,
+      "passphraseRepresentationDifferent": true,
+      "sslBinding": null,
+      "serviceVerified": false
+    }
+  },
+  "repeats": {
+    "postssl": {
+      "purpose": "postssl",
+      "started": 1798309750638,
+      "finished": 1798309952135,
+      "maintenance": {
+        "capturedAt": 1798308640522,
+        "comparison": "MATCH",
+        "layoutMatched": true,
+        "metadataMatched": true,
+        "passphraseRepresentationDifferent": true,
+        "sslBinding": "VALIDATED_DISCARDED",
+        "savedAndRunning": [
+          "VALIDATED_DISCARDED",
+          "VALIDATED_DISCARDED"
+        ],
+        "serviceVerified": false
+      },
+      "sha256": "a03b2c3b63b0ce61d59da7def8dfb08f071caa6c90b92032b571dd020417a400"
+    }
+  },
+  "omission": {
+    "purpose": "postssl",
+    "started": 1798309223873,
+    "finished": 1798309416352,
+    "maintenance": {
+      "capturedAt": 1798308640522,
+      "comparison": "MATCH",
+      "layoutMatched": true,
+      "metadataMatched": true,
+      "passphraseRepresentationDifferent": true,
+      "sslBinding": "REJECTED 01070313:3",
+      "serviceVerified": false
+    },
+    "sha256": "e93da4d907563d885d5ce0235721844fada162895b342c06d7b3f7cdc0878acd"
+  }
+}
