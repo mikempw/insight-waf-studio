@@ -1,0 +1,65 @@
+# RC.91 sandbox recovery inspection
+
+Run this from Studio's attended Linux or WSL controller. It uses the existing enrolled pair, journal, local reservation and original encrypted saved files. The Docker browser process has no access to those secrets.
+
+## What the check does
+
+1. Verify the separately retained capture receipt against the private manifest. Check the inventory and incident bindings. Restore the four encrypted files to memory, check their authenticated contents and erase the temporary plaintext buffers.
+2. Check both VM mappings, pinned SSH sessions, module levels, configuration and runtime scope through Studio. Stop on instability, an unavailable device, changed VM identity, or an LTM or network scope mismatch. A stable difference elsewhere is reported for investigation.
+3. Compare the saved files against the authenticated copies. Check file identity, metadata, size and content stability. Query the existing fourteen object families and the effective settings. Repeat the paired observation even if an individual inspection fails.
+4. Return file comparisons and visibility results. The report omits configuration text, device addresses, key material and private file hashes. Keep it private. A different raw archive state remains visible even when the scoped comparison succeeds. If either full configuration has unexplained drift, unresolvedDrift is true and archiveStateMatched is null. Check each profile’s drift field. The passive check cannot authorize a new validation baseline.
+
+Follow [session setup](RC58.md) and the [backup key procedure](RC88-REQUALIFY.md). Use the original receipt produced by the preserve command. Do not regenerate a receipt from the manifest. Set `receipt` to a protected absolute file path and `work` to a new private directory.
+
+```bash
+umask 077
+set -o pipefail
+backup_key Open | node scripts/rc91-sandbox-recovery.mjs \
+  "$receipt" "$anchor" "$pins" "$first" "$second" "$hypervisor" \
+  3<&0 </dev/null > "$work/inspection.json"
+```
+
+Exit 1 with a complete OBSERVED response means the inspection finished under HOLD. Check both saved.matched fields. Missing, partial or malformed output, key failure or exit 2 means the inspection is incomplete. Neither outcome authorizes writes. The controller operation selects only bigip_lab_recovery_rc91 with empty arguments. Keep using the separate [full VM backup procedure](RC88-VM-BACKUP.md) for disks and the [incident procedure](RC88-INCIDENTS.md) for historical recovery.
+
+## Why the inspection is passive
+
+During development, full saved configuration verification on the two original appliances left the last load status at `config-load-in-progress`. Both still reported a running MCPD and active failover. The controller refused the incomplete postcheck. This matches [F5 bug 1352445](https://cdn.f5.com/product/bugtracker/ID1352445.html). A successful exit from that verification cannot establish a clean recovery baseline. The final implementation omits the operation altogether. It never runs a load, save, provisioning change or restart. The original successful-load requirement stays in place.
+
+A match covers the two saved files per VE and the observed scope only. It cannot prove restoration of unsaved edits, external dependencies, traffic behavior, a committed inverse, the two historical incidents or a licensed guest from an encrypted disk archive.
+
+## Controller exercise on 26 December 2026 UTC
+
+The owner reopened both full encrypted VM streams and all four saved configuration files. Both VEs initially matched the scoped LTM and network baselines. Both initially differed from the historical full configuration in software update status. The first development check triggered the load-status issue described above. Studio rejected the incomplete result.
+
+The operator took separate Proxmox memory and disk snapshots for F5BIGIP1 and F5BIGIP2. Each restarted separately. F5BIGIP1 returned to active status with a successful full configuration load before F5BIGIP2 restarted. The second VE reported a different full configuration after startup. The operator restored its snapshot, confirmed that it returned to the pre-restart state including the stale load marker, and restarted it again. Both VEs returned to active status with successful full loads. These host maintenance operations were separate from the passive Studio command.
+
+On F5BIGIP2 the first before and after comparison found five software update status records and a changed encrypted passphrase field in one SSL key object. The stored file and the running object had different encrypted representations even before the restart. A separate diagnostic comparing the remaining configuration across the second restart matched. The underlying passphrase was never retrieved or compared. The difference remains unresolved. The diagnostic does not alter a fingerprint or make either appliance eligible for writes.
+
+Do not overwrite or remove the original key, change its passphrase, save the running state over the backup or use a broader exception to force a match. Establish the original key binding and demonstrate operation through the supported service that uses it. Recheck the exact target pair before any configuration trial.
+
+## What the paired inspection found
+
+The [final inspection](test/rc91-saved-recovery.json) ran from 13:48:05 through 13:49:21 UTC. The VM mapping, saved files, scoped LTM and network observations, and individual configuration fingerprints were stable throughout the call. The results apply to the original 17.5.1.6 build 0.0.25 pair.
+
+| Observation | F5BIGIP1 | F5BIGIP2 |
+| --- | --- | --- |
+| Provisioned | ASM and LTM | APM and LTM |
+| Encrypted copies matching current files | 2 of 2 | 2 of 2 |
+| Full historical running baseline | Exact match | Unresolved drift |
+| Readable object families in the 14 fixed queries | 0 | 4 APM families |
+| Quarantine | Retained | Retained |
+
+The second VE’s SSL key name appeared in crypto and file records only. No active service using that name was identified in the listing. F5BIGIP1’s temporary snapshot was removed. The pre-restart memory and disk snapshot of F5BIGIP2 was retained on the original hypervisor while the encrypted field difference remains unresolved. Treat this snapshot as sensitive. The full encrypted disk archives remain protected separately.
+
+Run `node scripts/rc91-review-readback.mjs --details` in the prepared validation checkout. This compares each reviewed declaration with its exact paired device receipts and the recorded list queries. The command contacts no appliance. It returns case identifiers, affected profiles, hidden or unknown object families and the recorded outcome. It does not print configuration text. A declaration is counted once even if multiple object families were hidden.
+
+| Existing review group | Distinct inputs |
+| --- | ---: |
+| A declared family was hidden on both affected VEs | 1,371 |
+| A declared family was hidden on the ASM and LTM VE only | 296 |
+| Accepted without a detected hidden declaration | 306 |
+| Monitor timing warning | 19 |
+| APM logging warning | 7 |
+| Total | 1,999 |
+
+The 306 include cases outside the fixed list queries. Visibility alone cannot establish prior state, service behavior or safe removal. The 26 [warning alternatives](RC91-REVIEWS.md#warnings-and-corrected-proposals) change the original text. No original review was closed by substituting a correction. The strict validator and write restrictions are unchanged. There was no fresh 1,999-case submission, guest provisioning change, committed inverse or service qualification.

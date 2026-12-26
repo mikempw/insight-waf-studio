@@ -1,0 +1,35 @@
+// Attended controller command. No saved files, key bytes or private hashes
+// cross the MCP interface. The fixed operation has no tool arguments.
+import {spawnSync} from 'node:child_process';
+import {fileURLToPath} from 'node:url';
+import {userInfo} from 'node:os';
+import {readFileSync,fstatSync} from 'node:fs';
+import {isIPv4} from 'node:net';
+import {original} from './rc88-admission.mjs';
+import {sha} from '../lib/rc88-saved-config.mjs';
+import {request88,response88} from './rc88-recheck.mjs';
+import {studioEnrolled} from '../lib/rc91-studio-policy.mjs';
+const check=ok=>{if(!ok)throw Error('Recovery inspection incomplete')};
+
+if(import.meta.main)try{
+ const [receipt,anchor,pins,...sockets]=process.argv.slice(2);
+ check(process.platform==='linux'&&process.getuid()>0&&sockets.length===3&&studioEnrolled()&&
+  fstatSync(3).isFIFO()&&original().binding.inventory===anchor);
+ const raw=readFileSync(userInfo().homedir+'/.local/state/insight-studio/rc57-incidents/expectations.json');
+ check(sha(raw)===anchor);
+ const {targets,pins:expected}=JSON.parse(raw),host=targets[0].host;
+ check(isIPv4(host)&&sha(readFileSync(pins))===expected);
+ const started=Date.now(),scope='recovery-rc91';
+ const run=spawnSync(process.execPath,['test/ve-protocol.mjs','root',host,pins,scope+'@'+host,...sockets,anchor,receipt],
+  {cwd:fileURLToPath(new URL('../',import.meta.url)),input:request88(scope),encoding:'utf8',
+   stdio:['pipe','pipe','inherit',3],maxBuffer:32768,timeout:540000});
+ check(!run.error&&run.status===0);
+ const result=response88(scope,run.stdout);
+ check(result.started>=started&&result.finished<=Date.now()&&result.byteRestoreChecked===true&&
+  result.profiles.map(p=>p.modules).join('/')==='asm,ltm/apm,ltm');
+ console.log(JSON.stringify(result));
+ process.exitCode=1;
+}catch{
+ console.error('HOLD. Recovery inspection incomplete. Retain both quarantines and the original backups.');
+ process.exitCode=2;
+}

@@ -56,6 +56,7 @@ const scopes=[
  ['updates-rc74','updates_rc74','Read paired inventory and redacted software update log signals.','updates74'],
  ['archive-rc88','archive_rc88','Administrator-attended encrypted export of the two reserved VM disks. No guest edits.','archive88'],
  ['preserve-rc88','preserve_rc88','Encrypt two existing saved files per pinned VE locally. No change or reentry.','preserve88'],
+ ['recovery-rc91','recovery_rc91','Check the original saved pair against pinned encrypted copies and inspect module visibility without loading configuration.','recovery91'],
  ['baseline-rc88','baseline_rc88','Observe the pinned original pair twice for prospective drift comparison only.','baseline88'],
  ['cross-rc88','cross_rc88','Validate the same 100 fixed declarations on each VE without applying changes.','cross88'],
  ['predictions-rc88','predictions_rc88','Compare fixed offline forecasts with both VEs using validation only.','predictions88'],
@@ -179,6 +180,11 @@ async function probe(){
    if(process.argv.length!==10||account!=='root')throw Error();
    const {preserve}=await import('./rc88-preserve.mjs');
    return preserve(host,pins,process.argv.slice(6,9),process.argv[9],args);
+ }
+ if(operation==='recovery91'){
+   if(process.argv.length!==11||account!=='root'||!studioEnrolled())throw Error();
+   const {recoverPair}=await import('./rc91-recovery.mjs');
+   return recoverPair(host,pins,process.argv.slice(6,9),process.argv[9],args,process.argv[10]);
  }
  if(operation==='baseline88'){
    if(process.argv.length!==10||account!=='root')throw Error();

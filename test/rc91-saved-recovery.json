@@ -1,0 +1,94 @@
+{
+  "result": "OBSERVED",
+  "purpose": "saved-recovery",
+  "status": "HOLD",
+  "validationOnly": true,
+  "unchanged": true,
+  "started": 1798292885576,
+  "finished": 1798292961712,
+  "historicalBaselineMatched": false,
+  "unresolvedDrift": true,
+  "version": "17.5.1.6",
+  "build": "0.0.25",
+  "profiles": [
+    {
+      "modules": "asm,ltm",
+      "unchanged": true,
+      "namespaces": {
+        "apm profile access": "HIDDEN",
+        "apm aaa ldap": "HIDDEN",
+        "security firewall policy": "HIDDEN",
+        "security firewall rule-list": "HIDDEN",
+        "apm resource webtop": "HIDDEN",
+        "gtm datacenter": "HIDDEN",
+        "gtm pool a": "HIDDEN",
+        "gtm wideip a": "HIDDEN",
+        "ltm profile analytics": "HIDDEN",
+        "ltm lsn-pool": "HIDDEN",
+        "pem policy": "HIDDEN",
+        "security anti-fraud profile": "HIDDEN",
+        "gtm link": "HIDDEN",
+        "apm url-filter": "HIDDEN"
+      },
+      "settings": {
+        "ntp": "MATCH",
+        "analytics": "MATCH",
+        "schedule": "MATCH",
+        "sslo": "MATCH",
+        "analyticsStanza": "ABSENT"
+      },
+      "saved": {
+        "files": [
+          true,
+          true
+        ],
+        "matched": true
+      },
+      "drift": "RAW_MATCH"
+    },
+    {
+      "modules": "apm,ltm",
+      "unchanged": true,
+      "namespaces": {
+        "apm profile access": "READABLE",
+        "apm aaa ldap": "READABLE",
+        "security firewall policy": "HIDDEN",
+        "security firewall rule-list": "HIDDEN",
+        "apm resource webtop": "READABLE",
+        "gtm datacenter": "HIDDEN",
+        "gtm pool a": "HIDDEN",
+        "gtm wideip a": "HIDDEN",
+        "ltm profile analytics": "HIDDEN",
+        "ltm lsn-pool": "HIDDEN",
+        "pem policy": "HIDDEN",
+        "security anti-fraud profile": "HIDDEN",
+        "gtm link": "HIDDEN",
+        "apm url-filter": "READABLE"
+      },
+      "settings": {
+        "ntp": "MATCH",
+        "analytics": "MATCH",
+        "schedule": "MATCH",
+        "sslo": "MATCH",
+        "analyticsStanza": "ABSENT"
+      },
+      "saved": {
+        "files": [
+          true,
+          true
+        ],
+        "matched": true
+      },
+      "drift": "UNEXPLAINED_DRIFT"
+    }
+  ],
+  "byteRestoreChecked": true,
+  "archiveStateMatched": null,
+  "scopedBaselineMatched": true,
+  "quarantines": 2,
+  "exclusiveWriterProven": false,
+  "rollbackVerified": false,
+  "serviceRecoveryVerified": false,
+  "reentryAuthorized": false,
+  "deploymentEnabled": false
+}
