@@ -100,3 +100,36 @@ test('stale, future or regressing time and changed original history invalidate p
  writeFileSync(backup,'private');
  check('history',first,last);
 });
+
+test('an attended paired check proves the current baseline only for this invocation',linux,async t=>{
+ const {clock,check,retire}=fixture(t);
+ const {runChecklist,verifyChecklist}=await import('../lib/rc88-sandbox-progress.mjs');
+ const archived=JSON.parse(readFileSync(new URL('rc91-ve-local-admission.json',import.meta.url)));
+ const disks={verifiedStreams:2,bootSignatures:2,vmIdentitiesMatched:2,guestRestoreTested:false};
+ const observe=async()=>{
+  const r=structuredClone(archived);
+  r.started=Date.now()+1;
+  r.finished=r.started+100;
+  r.checkpoint.capturedAt=r.started-5000;
+  clock.mock.mockImplementation(()=>r.finished+10);
+  return r;
+ };
+ const r=await runChecklist(observe,disks);
+ verifyChecklist(r,true);
+ assert.equal(r.progress.next,'backups');
+ assert.equal(r.progress.steps[2].reason,'LICENSED_GUEST_RESTORE_UNVERIFIED');
+ assert.equal(r.progress.steps[1].state,'EVIDENCED');
+ assert.equal(r.unresolvedDrift,true);
+ check('baseline',r);
+ check('baseline');
+ const plain=await runChecklist(observe);
+ verifyChecklist(plain,false);
+ assert.throws(()=>verifyChecklist(plain,true));
+ for(const change of [a=>a.archives.verifiedStreams--,a=>a.archives.guestRestoreTested=true,
+  a=>a.progress.next='changes',a=>a.progress.deploymentEnabled=true,a=>a.progress.steps[2].state='EVIDENCED']){
+  const bad=structuredClone(r);change(bad);assert.throws(()=>verifyChecklist(bad,true));
+ }
+ await assert.rejects(runChecklist(async()=>r,disks));
+ await assert.rejects(runChecklist(observe,{...disks,vmIdentitiesMatched:1}));
+ await assert.rejects(runChecklist(async()=>{const current=await observe();retire();return current},disks));
+});

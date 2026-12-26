@@ -240,8 +240,8 @@ Do not create and delete the same HTTPS monitor in one transaction. The Studio e
 88b29e4cf51905e43d8eee6fa87e1ba8dd13e54b06a5ff7331e2d7c4e5f24edd
 ~~~
 
-The current source build shows the single-operator sandbox workflow and the recorded 18 validation-only checks. The offline edition still has no controller connection. Its SHA-256 is
+The current source build shows the single-operator sandbox workflow, the recorded 18 validation-only checks and the scope of the paired disk and family checks. The offline edition still has no controller connection. Its SHA-256 is
 
 ~~~text
-f57693cb488f5e96702a284523c966e050c43e5bd490b4ae76e69a676578065a
+85fd580749ea3219d0504268aba8e8843957fb9ca07698edec3484626dfb580b
 ~~~

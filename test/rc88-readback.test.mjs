@@ -124,3 +124,79 @@ test('namespace success requires empty output or complete expected-family listin
   assert.equal(parseReadback88(stdout,binding).namespaces[kind],expected,reply);
  }
 });
+
+test('all frozen review family queries are fixed reads with ordered, bounded output',async()=>{
+ const {reviewFamilies,reviewListingScript,parseReviewListing}=await import('./rc88-readback.mjs');
+ assert.equal(reviewFamilies.length,55);
+ assert.equal(new Set(reviewFamilies).size,55);
+ const script=reviewListingScript(bind());
+ assert.doesNotMatch(script,/\b(modify|create|delete|save|load|merge|validate|submit|transaction|mktemp|tee|scp)\b/);
+ assert.equal((script.match(/; review_namespace '/g)??[]).length,55);
+ const text=reviewFamilies.map((k,i)=>{
+  assert.match(k,/^[a-z0-9-]+(?: [a-z0-9-]+)+$/);
+  assert.ok(script.includes("namespace '"+k+"'"));
+  return 'namespace-'+i+' '+(i===1?'UNKNOWN':i===2?'HIDDEN':'READABLE')+'\n';
+ }).join('')+'ntp MATCH\nanalytics MATCH\nschedule MATCH\nsslo MATCH\nanalyticsStanza ABSENT\nUNCHANGED\n';
+ const parsed=parseReviewListing(text,bind());
+ assert.deepEqual(Object.keys(parsed.namespaces),reviewFamilies);
+ assert.equal(parsed.namespaces[reviewFamilies[1]],'UNKNOWN');
+ for(const bad of [text.replace('namespace-53','namespace-52'),text+'private',text.replace('UNKNOWN','ACCEPTED'),
+  text.replace('namespace-12 READABLE\n',''),text.trim()])assert.throws(()=>parseReviewListing(bad,bind()));
+});
+
+test('expanded visibility leaves both original RC.88 scripts byte-identical to 21c7d6e',()=>{
+ for(const [modules,digest] of [
+  ['asm,ltm','72f4b765f499804f4eb649260dd9ddb61c0c8440a0e08d6170a26ed598a2dffa'],
+  ['apm,ltm','6a3560167b90a49ea01c74a2ab1e0205c58b2531bfde55ac26835aae979aaa68']
+ ]){
+  const snapshot='17.5.1.6 0.0.25 nominal Standalone'+(' '+'a'.repeat(64)).repeat(3);
+  assert.equal(hash(readbackScript88({host:'192.0.2.5',modules,snapshot})),digest);
+ }
+});
+
+test('narrow reads accept only complete partition rows for the three ambiguous families',
+ {skip:process.platform!=='linux'},async()=>{
+ const {partitionProbe,reviewListingScript}=await import('./rc88-readback.mjs');
+ assert.ok(reviewListingScript(bind()).includes(partitionProbe()));
+ const run=(mode,answer,exit=0,kind='ltm rule')=>{
+  const r=spawnSync('/bin/bash',['-c',`
+   set -eo pipefail
+   namespace(){ echo "${mode}"; }
+   tmsh(){ [[ "$3" = "list ${kind} partition" ]] || exit 1;printf '%s' "$ANSWER";return ${exit}; }
+   ${partitionProbe()}
+   review_namespace '${kind}'
+  `],{env:{ANSWER:answer},encoding:'utf8'});
+  assert.equal(r.status,0);
+  return r.stdout.trim();
+ };
+ const valid='ltm rule _sys_sample {\n    partition Common\n}\n';
+ assert.equal(run('UNKNOWN',valid),'READABLE');
+ assert.equal(run('HIDDEN',valid),'HIDDEN');
+ assert.equal(run('UNKNOWN',valid,1),'UNKNOWN');
+ assert.equal(run('UNKNOWN',valid.replace('ltm rule _sys_sample','security log profile "Log all requests"'),0,'security log profile'),'READABLE');
+ assert.equal(run('UNKNOWN',valid.replace('ltm rule','gtm pool a'),0,'gtm pool a'),'UNKNOWN');
+ for(const text of ['',valid.slice(0,-2),valid+'warning',valid.replace('partition','private'),valid.replace('ltm rule','ltm pool')])
+  assert.equal(run('UNKNOWN',text),'UNKNOWN');
+});
+
+test('the built-in TCP monitor accepts only an exact interval and timeout response',
+ {skip:process.platform!=='linux'},async()=>{
+ const {partitionProbe}=await import('./rc88-readback.mjs');
+ const text='ltm monitor tcp /Common/tcp {\n    interval 5\n    timeout 16\n}\n';
+ const run=answer=>{
+  const r=spawnSync('/bin/bash',['-c',`set -eo pipefail
+   namespace(){ echo UNKNOWN; }
+   tmsh(){ [[ "$3" = 'list ltm monitor tcp /Common/tcp interval timeout' ]] || exit 1;printf '%s' "$ANSWER"; }
+   ${partitionProbe()}
+   review_namespace 'ltm monitor tcp'
+  `],{env:{ANSWER:answer},encoding:'utf8'});
+  assert.equal(r.status,0);
+  return r.stdout.trim();
+ };
+ const observed=text.replace('/Common/tcp','tcp').replace('    interval','    adaptive disabled\n    interval');
+ assert.equal(run(text),'READABLE');
+ assert.equal(run(observed),'READABLE');
+ for(const bad of [observed.replace('disabled','other'),observed.replace('disabled','disabled\n    adaptive disabled'),
+  '',text.replace('timeout','interval'),text+'warning',text.replace('/Common/tcp','other'),text.replace('5','x')])
+  assert.equal(run(bad),'UNKNOWN');
+});

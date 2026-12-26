@@ -1,6 +1,7 @@
 // Called inside the enrolled Studio reservation and original journal lock.
 // Only fixed validate-only and discard batches can use this local admission.
 import {isDeepStrictEqual as same} from 'node:util';
+import {reviewFamilies,reviewListing} from './rc88-readback.mjs';
 import {validateListing} from './rc88-settings.mjs';
 import {discardPriorBatches} from './rc91-prior-trial.mjs';
 const check=ok=>{if(!ok)throw Error('Local sandbox qualification incomplete')};
@@ -55,10 +56,45 @@ export async function requalifyLocal(inspect){
  const results=await Promise.allSettled(first.inputs.map(async pair=>discardPriorBatches(...pair)));
  const last=inspect();
  requireMatch(last);
- check(first.result.finished<last.result.started&&first.checkpointDigest===last.checkpointDigest&&
-  same(first.result.checkpoint,last.result.checkpoint)&&same(first.result.profiles,last.result.profiles)&&
-  same(first.inputs,last.inputs)&&results.every(s=>s.status==='fulfilled'));
+ requireStable(first,last);
+ check(results.every(s=>s.status==='fulfilled'));
  return verifyLocalResult({...last.result,started:first.result.started,purpose:'local-requalification',
   authorization:'STUDIO_OPERATOR',independentApprovalRequired:false,qualifiedScope:scope,deviceWritesEnabled:false,
   reports:results.map(({value},i)=>({modules:modules[i],stanzas:value,accepted:batches}))});
+}
+
+function requireStable(first,last){
+ check(first.result.finished<last.result.started&&first.checkpointDigest===last.checkpointDigest&&
+  same(first.result.checkpoint,last.result.checkpoint)&&same(first.result.profiles,last.result.profiles)&&
+  same(first.inputs,last.inputs));
+}
+export function verifyReviewListing(result){
+ matched(result);
+ check(result.purpose==='review-listing'&&result.listings.length===2&&result.deviceWritesEnabled===false&&
+  result.authorization==='STUDIO_OPERATOR'&&result.independentApprovalRequired===false);
+ for(const [i,listing] of result.listings.entries()){
+  const original=result.profiles[i];
+  check(listing.modules===original.modules&&listing.unchanged===true&&
+   same(Object.keys(listing.namespaces),reviewFamilies)&&same(listing.settings,original.settings)&&
+   Object.entries(original.namespaces).every(([k,v])=>listing.namespaces[k]===v)&&
+   Object.values(listing.namespaces).every(v=>['READABLE','HIDDEN','UNKNOWN'].includes(v)));
+ }
+ return result;
+}
+export function readReviewPair(inspect){
+ const first=inspect();
+ requireMatch(first);
+ let listings,last;
+ try{
+  listings=first.inputs.map((pair,i)=>{
+   console.error('Review family check',i);
+   return reviewListing(...pair);
+  });
+ }finally{
+  last=inspect();
+  requireMatch(last);
+  requireStable(first,last);
+ }
+ return verifyReviewListing({...last.result,started:first.result.started,purpose:'review-listing',
+  authorization:'STUDIO_OPERATOR',independentApprovalRequired:false,deviceWritesEnabled:false,listings});
 }

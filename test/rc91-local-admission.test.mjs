@@ -49,3 +49,38 @@ test('the enrolled Studio operator completed nine discard checks on each origina
  assert.equal(r.quarantines,2);
  assert.equal(r.unresolvedDrift,true);
 });
+
+test('extended controller checks accept no custom commands or scope substitutions',async()=>{
+ for(const name of ['diskcheck','reviewlist']){
+  assert.ok(isInspection(name+'91'));
+  assert.ok(!isInspection(name+'91-write'));
+  assert.deepEqual(JSON.parse(request88(name+'-rc91').trim().split('\n').at(-1)).params,
+   {name:'bigip_lab_'+name+'_rc91',arguments:{}});
+ }
+ const {reviewFamilies}=await import('./rc88-readback.mjs');
+ const {verifyReviewListing}=await import('./rc91-local-admission.mjs');
+ const {result}=sample();
+ const listings=result.profiles.map(({modules,settings,namespaces})=>({modules,settings,unchanged:true,
+  namespaces:Object.fromEntries(reviewFamilies.map(k=>[k,namespaces[k]??'UNKNOWN']))}));
+ const value={...result,purpose:'review-listing',deviceWritesEnabled:false,authorization:'STUDIO_OPERATOR',
+  independentApprovalRequired:false,listings};
+ verifyReviewListing(value);
+ for(const edit of [x=>x.listings.reverse(),x=>delete x.listings[0].namespaces['asm policy'],
+  x=>x.listings[0].namespaces['apm profile access']='READABLE',x=>x.listings[1].namespaces['gtm server']='PASS',
+  x=>x.deviceWritesEnabled=true,x=>x.listings[1].unchanged=false,x=>x.listings[0].settings.ntp='DIFFERENT']){
+  const bad=structuredClone(value);edit(bad);assert.throws(()=>verifyReviewListing(bad));
+ }
+});
+
+test('both VM disks authenticated before the repeat trial, without proving licensed recovery',async()=>{
+ const {verifyChecklist}=await import('../lib/rc88-sandbox-progress.mjs');
+ const r=verifyLocalResult(fixture('rc91-ve-disk-check.json'));
+ verifyChecklist(r,true);
+ assert.equal(r.progress.steps[2].reason,'LICENSED_GUEST_RESTORE_UNVERIFIED');
+ assert.equal(r.progress.next,'backups');
+ assert.equal(r.archives.guestRestoreTested,false);
+ assert.equal(r.unresolvedDrift,true);
+ const previous=fixture('rc91-ve-local-admission.json');
+ assert.ok(r.started>previous.finished);
+ for(const key of ['reports','profiles','checkpoint'])assert.deepEqual(r[key],previous[key]);
+});

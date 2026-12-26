@@ -6,6 +6,8 @@ import assert from 'node:assert/strict';
 import {reviewAudit} from './rc91-review-progress.mjs';
 import {start,readReceipt} from './rc91-review-baseline.mjs';
 import {selectCases,prepareFull} from '../test/ve-corpus.mjs';
+import {verifyReviewListing} from '../test/rc91-local-admission.mjs';
+import {reviewFamilies} from '../test/rc88-readback.mjs';
 import {validateListing} from '../test/rc88-settings.mjs';
 
 const hash=data=>createHash('sha256').update(data).digest('hex');
@@ -45,9 +47,51 @@ export function readbackGaps(text,sides,observations){
  });
 }
 
-export async function crossCheck(audit,details=false){
+const singletons=['sys ntp','sys provision sslo','analytics global-settings','sys url-db download-schedule urldb'];
+const families=[...reviewFamilies,...singletons];
+export function declaredFamilies(text){
+ const declared=new Set();
+ for(const line of text.split('\n')){
+  if(!/^[a-z]/.test(line))continue;
+  const found=families.filter(k=>line.startsWith(k+' '));
+  assert.equal(found.length,1,'Unmapped or ambiguous declaration');
+  declared.add(found[0]);
+ }
+ assert.ok(declared.size);
+ return [...declared].sort();
+}
+
+function observedListings(){
+ const receipts=[
+  ['listing','445667147c9c5e2ea51160717c60e6183115b30283bf300d12079d1561b1186e'],
+  ['repeat','147071c0dc2ece73ee74b93ee96f786641232be08cdfcecdd23de0e64e82699e'],
+  ['tcp','7ddfbf5e8f8b930b5c90abdc16605c11d9e7a17f922c4a848053bf6a0a1f463d'],
+  ['final','7e0ffe10a1e08bd9f2628134d8abd19875b96d95b673aab16c738ff871cce362']
+ ];
+ let previous;
+ for(const [name,pin] of receipts){
+  const raw=readFileSync(new URL('../test/rc91-ve-review-'+name+'.json',import.meta.url),'utf8').replaceAll('\r\n','\n');
+  assert.equal(hash(raw),pin);
+  const current=verifyReviewListing(JSON.parse(raw));
+  if(previous){
+   assert.ok(current.started>previous.finished);
+   for(const key of ['profiles','checkpoint'])assert.deepEqual(current[key],previous[key]);
+   for(const [i,row] of previous.listings.entries()){
+    for(const [key,prior] of Object.entries(row.namespaces)){
+     const value=current.listings[i].namespaces[key];
+     assert.ok(value===prior||prior==='UNKNOWN'&&value==='READABLE','Conflicting family observation');
+    }
+   }
+  }
+  previous=current;
+ }
+ return previous;
+}
+
+export async function crossCheck(audit,details=false,paired=false){
  await prepareFull();
- const r=observedRecovery(),entries=new Map(),rows=[];
+ const r=paired?observedListings():observedRecovery(),entries=new Map(),rows=[];
+ const inventory=new Set();
  const summary={bothHidden:0,asmOnlyHidden:0,apmOnlyHidden:0,noHiddenDeclaration:0,monitorWarnings:0,accessWarnings:0};
  for(const {part} of start.results){
   const group=selectCases('rc88-full-asm-'+part);
@@ -55,19 +99,30 @@ export async function crossCheck(audit,details=false){
   assert.equal(hash(JSON.stringify(group.map(c=>c.sha256))),record.inputs);
   entries.set(part,{group,reports:record.reports});
  }
+ if(paired)summary.unknownDeclaration=0;
  const add=(part,index,sha256,sides,outcome)=>{
   const {group,reports}=entries.get(part);
   const {text}=group[index];
   assert.equal(hash(text),sha256);
   for(const report of reports)assert.deepEqual(report[index],[0,outcome]);
-  const gaps=readbackGaps(text,sides,r.profiles);
+  const observations=paired?r.listings:r.profiles;
+  const gaps=readbackGaps(text,sides,observations);
+  const extra={};
+  if(paired){
+   const declared=declaredFamilies(text);
+   for(const family of declared)inventory.add(family);
+   extra.declared=declared;
+   extra.bothProfiles=readbackGaps(text,profiles,observations);
+   extra.priorSettings=declared.filter(k=>singletons.includes(k));
+  }
   if(outcome==='ACCEPTED'){
    const blocked=gaps.filter(p=>p.hidden.length);
-   summary[blocked.length===2?'bothHidden':!blocked.length?'noHiddenDeclaration':
+   summary[blocked.length===2?'bothHidden':!blocked.length?
+    (paired&&gaps.some(g=>g.unknown.length)?'unknownDeclaration':'noHiddenDeclaration'):
     blocked[0].modules===profiles[0]?'asmOnlyHidden':'apmOnlyHidden']++;
   }else if(outcome==='MONITOR_WARNING')summary.monitorWarnings++;
   else{assert.equal(outcome,'APM_LOG_WARNING');summary.accessWarnings++}
-  rows.push({part,index,sha256,outcome,gaps});
+  rows.push({part,index,sha256,outcome,gaps,...extra});
  };
  for(const {part,index,sha256,profiles:sides} of audit.acceptedReviews.rows)add(part,index,sha256,sides,'ACCEPTED');
  for(const [part,{group,reports}] of entries)
@@ -76,10 +131,42 @@ export async function crossCheck(audit,details=false){
   });
  assert.equal(rows.length,audit.after.total);
  assert.equal(new Set(rows.map(o=>o.sha256)).size,rows.length);
+ if(paired)assert.deepEqual([...inventory].sort(),families.toSorted());
  return {status:'HOLD',source:'recorded',observedAt:r.finished,reviewed:rows.length,summary,
+  ...(paired?{namedFamilies:reviewFamilies.length,priorSettings:singletons.length,
+   reviewedProfiles:profiles,committedTrials:0,unresolvedDrift:r.unresolvedDrift}:{}),
   freshDeviceChecks:0,rollbackVerified:false,deploymentEnabled:false,...(details?{rows}:{})};
 }
+// Only frozen identifiers, observation labels and remediation text enter the
+// export. Do not include configuration text, customer names or device data.
+export function reviewCsv(report,audit){
+ assert.equal(report.namedFamilies,55);
+ assert.equal(report.rows.length,report.reviewed);
+ const topics=new Map(audit.acceptedReviews.rows.map(r=>[r.sha256,r.topics]));
+ const columns=['Part','Index','Proposal SHA256','Recorded MCPD','Strict result','Profiles needing review',
+  'Named or singleton declarations','ASM + LTM hidden','ASM + LTM unknown','APM + LTM hidden','APM + LTM unknown',
+  'Prior fields required','Next checks','Committed rollback'];
+ const lines=[columns];
+ for(const row of report.rows){
+  const {part,index,sha256,outcome,gaps,declared,bothProfiles,priorSettings}=row;
+  assert.deepEqual(bothProfiles.map(r=>r.modules),profiles);
+  const action=outcome==='MONITOR_WARNING'?'Correct monitor interval and timeout, then validate the revised proposal.':
+   outcome==='APM_LOG_WARNING'?'Correct the access logging configuration and verify its destination.':
+   topics.get(sha256).map(t=>audit.acceptedReviews.summary[t]?.action).filter(Boolean).join(' ');
+  assert.ok(action);
+  lines.push([part,index,sha256,outcome,'REVIEW',gaps.map(g=>g.modules).join(' | '),declared.join(' | '),
+   ...bothProfiles.flatMap(g=>[g.hidden.join(' | '),g.unknown.join(' | ')]),priorSettings.join(' | '),action,'Unverified']);
+ }
+ return lines.map(line=>line.map(value=>{
+  const text=String(value);
+  assert.ok(!/^[=+@-]|[\r\n]/.test(text));
+  return '"'+text.replaceAll('"','""')+'"';
+ }).join(',')).join('\r\n')+'\r\n';
+}
 if(import.meta.main){
- const report=await crossCheck(await reviewAudit(process.argv.includes('--native'),true),process.argv.includes('--details'));
- console.log(JSON.stringify(report,null,2));
+ const csv=process.argv.includes('--csv');
+ const audit=await reviewAudit(process.argv.includes('--native'),true);
+ const report=await crossCheck(audit,csv||process.argv.includes('--details'),csv||process.argv.includes('--paired'));
+ if(csv)process.stdout.write(reviewCsv(report,audit));
+ else console.log(JSON.stringify(report,null,2));
 }

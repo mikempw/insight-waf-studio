@@ -1,0 +1,211 @@
+{
+  "result": "OBSERVED",
+  "purpose": "local-requalification",
+  "status": "HOLD",
+  "validationOnly": true,
+  "unchanged": true,
+  "started": 1798299013701,
+  "finished": 1798299241115,
+  "historicalBaselineMatched": false,
+  "unresolvedDrift": true,
+  "version": "17.5.1.6",
+  "build": "0.0.25",
+  "profiles": [
+    {
+      "modules": "asm,ltm",
+      "unchanged": true,
+      "namespaces": {
+        "apm profile access": "HIDDEN",
+        "apm aaa ldap": "HIDDEN",
+        "security firewall policy": "HIDDEN",
+        "security firewall rule-list": "HIDDEN",
+        "apm resource webtop": "HIDDEN",
+        "gtm datacenter": "HIDDEN",
+        "gtm pool a": "HIDDEN",
+        "gtm wideip a": "HIDDEN",
+        "ltm profile analytics": "HIDDEN",
+        "ltm lsn-pool": "HIDDEN",
+        "pem policy": "HIDDEN",
+        "security anti-fraud profile": "HIDDEN",
+        "gtm link": "HIDDEN",
+        "apm url-filter": "HIDDEN"
+      },
+      "settings": {
+        "ntp": "MATCH",
+        "analytics": "MATCH",
+        "schedule": "MATCH",
+        "sslo": "MATCH",
+        "analyticsStanza": "ABSENT"
+      },
+      "saved": {
+        "files": [
+          true,
+          true
+        ],
+        "matched": true
+      },
+      "drift": "RAW_MATCH"
+    },
+    {
+      "modules": "apm,ltm",
+      "unchanged": true,
+      "namespaces": {
+        "apm profile access": "READABLE",
+        "apm aaa ldap": "READABLE",
+        "security firewall policy": "HIDDEN",
+        "security firewall rule-list": "HIDDEN",
+        "apm resource webtop": "READABLE",
+        "gtm datacenter": "HIDDEN",
+        "gtm pool a": "HIDDEN",
+        "gtm wideip a": "HIDDEN",
+        "ltm profile analytics": "HIDDEN",
+        "ltm lsn-pool": "HIDDEN",
+        "pem policy": "HIDDEN",
+        "security anti-fraud profile": "HIDDEN",
+        "gtm link": "HIDDEN",
+        "apm url-filter": "READABLE"
+      },
+      "settings": {
+        "ntp": "MATCH",
+        "analytics": "MATCH",
+        "schedule": "MATCH",
+        "sslo": "MATCH",
+        "analyticsStanza": "ABSENT"
+      },
+      "saved": {
+        "files": [
+          true,
+          true
+        ],
+        "matched": true
+      },
+      "drift": "UNEXPLAINED_DRIFT"
+    }
+  ],
+  "byteRestoreChecked": true,
+  "archiveStateMatched": null,
+  "scopedBaselineMatched": true,
+  "quarantines": 2,
+  "exclusiveWriterProven": false,
+  "rollbackVerified": false,
+  "serviceRecoveryVerified": false,
+  "reentryAuthorized": false,
+  "deploymentEnabled": false,
+  "checkpoint": {
+    "action": "COMPARED",
+    "capturedAt": 1798295876219,
+    "comparison": "MATCH",
+    "compared": [
+      {
+        "modules": "asm,ltm",
+        "runningMatched": true,
+        "readbackMatched": true
+      },
+      {
+        "modules": "apm,ltm",
+        "runningMatched": true,
+        "readbackMatched": true
+      }
+    ]
+  },
+  "authorization": "STUDIO_OPERATOR",
+  "independentApprovalRequired": false,
+  "qualifiedScope": "prior-settings-discard",
+  "deviceWritesEnabled": false,
+  "reports": [
+    {
+      "modules": "asm,ltm",
+      "stanzas": {
+        "ntp": "EMPTY",
+        "analytics": "ABSENT",
+        "schedule": "ABSENT",
+        "sslo": "ABSENT"
+      },
+      "accepted": [
+        "ntp/forward",
+        "ntp/inverse",
+        "ntp/combined",
+        "analytics/forward",
+        "analytics/inverse",
+        "analytics/combined",
+        "schedule/forward",
+        "schedule/inverse",
+        "schedule/combined"
+      ]
+    },
+    {
+      "modules": "apm,ltm",
+      "stanzas": {
+        "ntp": "EMPTY",
+        "analytics": "ABSENT",
+        "schedule": "ABSENT",
+        "sslo": "ABSENT"
+      },
+      "accepted": [
+        "ntp/forward",
+        "ntp/inverse",
+        "ntp/combined",
+        "analytics/forward",
+        "analytics/inverse",
+        "analytics/combined",
+        "schedule/forward",
+        "schedule/inverse",
+        "schedule/combined"
+      ]
+    }
+  ],
+  "archives": {
+    "verifiedStreams": 2,
+    "bootSignatures": 2,
+    "vmIdentitiesMatched": 2,
+    "guestRestoreTested": false
+  },
+  "progress": {
+    "schema": 1,
+    "status": "HOLD",
+    "steps": [
+      {
+        "id": "history",
+        "state": "EVIDENCED",
+        "reason": "BOTH_ORIGINAL_QUARANTINES_PRESERVED"
+      },
+      {
+        "id": "baseline",
+        "state": "EVIDENCED",
+        "reason": "CURRENT_ENCRYPTED_PAIR_MATCHED"
+      },
+      {
+        "id": "backups",
+        "state": "REQUIRED",
+        "reason": "LICENSED_GUEST_RESTORE_UNVERIFIED"
+      },
+      {
+        "id": "changes",
+        "state": "WAITING",
+        "reason": "OPERATOR_RESERVATION_AND_CONTROLLED_CHANGE_REQUIRED"
+      },
+      {
+        "id": "rollback",
+        "state": "WAITING",
+        "reason": "COMMITTED_MCPD_ROLLBACK_REQUIRED"
+      },
+      {
+        "id": "restoration",
+        "state": "WAITING",
+        "reason": "EXACT_CONFIGURATION_AND_SERVICE_RESTORATION_REQUIRED"
+      },
+      {
+        "id": "eligibility",
+        "state": "WAITING",
+        "reason": "SANDBOX_REQUALIFICATION_REQUIRED"
+      }
+    ],
+    "next": "backups",
+    "historicalRecoveryVerified": false,
+    "exclusiveWriterProven": false,
+    "rollbackVerified": false,
+    "serviceRecoveryVerified": false,
+    "reentryAuthorized": false,
+    "deploymentEnabled": false
+  }
+}

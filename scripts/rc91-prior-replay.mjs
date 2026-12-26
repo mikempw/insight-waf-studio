@@ -16,7 +16,7 @@ const hash=x=>createHash('sha256').update(x).digest('hex');
 const source=file=>readFileSync(new URL('../'+file,import.meta.url),'utf8').replaceAll('\r\n','\n');
 const pin='f001a47d384cacb6b8b54be262c62b3f4c39964b7acbff794494b222951e1131';
 const earlier='f2d6c4a5c1eb0ca88ecd7bd31384d9431eed46322d5221bb7584e98d433bcef5';
-const classifier='e614fafa431c860bf784dc5eb44a66f128f0da5835954ce8f2207a7f37e552fa';
+const classifier='b7ccacc830e09588892d00f54e32ab1a99f2a2f9b062fd7e4e7588623250c912';
 const pairedPin='499793d16387d93e3210bd19b8e0b1dae347e3f379b08b19069b26b83bf326fa';
 const binaryPin='2cf2cd85772bd705adcbbe7843516baab97ca6d2dcccf3d0ade7beccf8448489';
 const workerPin='d217d2c27c106a884d8602011edc3c22ae07c46f6583da7292e48bc2b7bfc98e';
@@ -34,10 +34,10 @@ export function validateReadback(text){
  assert.equal(hash(normalized),pin);
  const old=source('test/rc88-transactions-live-3.json');
  assert.equal(hash(old),earlier);
- // RC.91 appends a separate saved-file inspection to share the bound
- // transport. Pin the whole module and retain the exact historical classifier.
+ // The expanded listing shares the transport and parser. Keep the source
+ // pinned here. rc88-readback.test.mjs pins the original scripts separately.
  const readback=source('test/rc88-readback.mjs');
- assert.equal(hash(readback),'2e90a6842d49410ce88120144ccde3382ba6d237f4df8dd1fb8499d3506fc6db');
+ assert.equal(hash(readback),'7ff151543bebaea0f2247366e2331bb532d22ef255b804a1bf0bfd6e5f0d92f9');
  assert.equal(hash(readback.split('\n// The two digests stay inside the controller process.')[0]),classifier);
  const receipt=JSON.parse(normalized),{pair,settings}=receipt;
  assert.deepEqual(project88(pair,settings,settings.finished),receipt);
