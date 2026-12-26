@@ -33,15 +33,23 @@ export function recoverPair(host,pins,sockets,anchor,args,receipt){
  const {targets}=JSON.parse(raw);
  const {samples,observe,bind}=pairObserver(host,pins,sockets,anchor,args,true);
  const profiles=[];
+ console.error('Recovery baseline');
  observe();
- for(const slot of [0,1]){
-  const [transport,binding]=bind(slot);
-  check(binding.host===targets[slot].host);
-  const expected=m.files.slice(slot*2,slot*2+2).map(f=>f.sha256);
-  const saved=verifySaved91(transport,binding,targets[slot].mac,expected);
-  profiles.push({...readback(transport,binding),saved});
+ try{
+  for(const slot of [0,1]){
+   const [transport,binding]=bind(slot);
+   check(binding.host===targets[slot].host);
+   const expected=m.files.slice(slot*2,slot*2+2).map(f=>f.sha256);
+   console.error('Recovery file check',slot);
+   const saved=verifySaved91(transport,binding,targets[slot].mac,expected);
+   console.error('Recovery module check',slot);
+   profiles.push({...readback(transport,binding),saved});
+  }
+ }finally{
+  console.error('Recovery postcheck');
+  observe();
  }
- observe();
+ console.error('Recovery consistency');
  const [a,b]=samples;
  assertArchiveSamples(samples,a.stateDigest);
  check(Date.now()-b.finished<=10000&&isDeepStrictEqual(before,original()));

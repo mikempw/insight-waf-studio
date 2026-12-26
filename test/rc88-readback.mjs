@@ -198,15 +198,8 @@ saved(){
  done
 }
 start=$(set -e; saved)
-# Explicit verify only. Classify the entire transcript on the appliance.
-if report=$(tmsh -q load sys config verify </dev/null 2>&1 | awk '
-  /^Validating configuration[.]*[[:space:]]*$/ {banner++;next}
-  /^[[:space:]]*\\/config\\/bigip[.]conf[[:space:]]*$/ {main++;next}
-  /^[[:space:]]*\\/config\\/bigip_base[.]conf[[:space:]]*$/ {base++;next}
-  /^[[:space:]]*\\/(config|defaults)\\/[a-zA-Z0-9_./-]+[.]conf[[:space:]]*$/ {next}
-  NF {other++}
-  END{print banner+0,main+0,base+0,other+0}'); then echo EXIT_ZERO; else echo VERIFY_FAILED; fi
-echo "$report"
+# Avoid full configuration verification. F5 ID1352445 leaves the appliance
+# reporting config-load-in-progress even when the command succeeds.
 end=$(set -e; saved)
 [ "$start" = "$end" ] || exit 75
 printf '%s\\n' "$end" | awk 'NR%2==0'
@@ -214,14 +207,12 @@ echo UNCHANGED
 `;
 }
 export function savedResult91(output,expected){
- const match=/^(EXIT_ZERO|VERIFY_FAILED)\n(\d{1,5}) (\d{1,5}) (\d{1,5}) (\d{1,5})\n([0-9a-f]{64})\n([0-9a-f]{64})\nUNCHANGED\n$/.exec(output);
- check(typeof output==='string'&&match&&match[0]===output&&Array.isArray(expected)&&expected.length===2&&
+ check(typeof output==='string');
+ const match=/^([0-9a-f]{64})\n([0-9a-f]{64})\nUNCHANGED\n$/.exec(output);
+ check(match&&match[0]===output&&Array.isArray(expected)&&expected.length===2&&
   expected.every(v=>typeof v==='string'&&/^[a-f0-9]{64}$/.test(v)));
- const [,exit,banner,main,base,other,a,b]=match;
- const files=[a===expected[0],b===expected[1]];
- const verify=exit==='VERIFY_FAILED'?'FAILED':banner==='1'&&main==='1'&&base==='1'&&other==='0'?'ACCEPTED':'INCONCLUSIVE';
- return {files,verify,matchedAndAccepted:verify==='ACCEPTED'&&files.every(Boolean),
-  lines:{banner:+banner,main:+main,base:+base,other:+other}};
+ const files=[match[1]===expected[0],match[2]===expected[1]];
+ return {files,matched:files.every(Boolean)};
 }
 export function verifySaved91(args,binding,mac,expected){
  return savedResult91(runBound(args,binding,savedScript91(binding,mac)),expected);

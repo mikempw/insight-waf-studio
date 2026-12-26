@@ -17,25 +17,21 @@ test('only fixed inspection with empty MCP arguments is available',()=>{
   {name:'bigip_lab_recovery_rc91',arguments:{}});
  assert.throws(()=>savedScript91(binding,mac+';id'));
  assert.throws(()=>savedScript91({...binding,modules:'ltm'},mac));
- assert.equal(script.match(/tmsh .*load .*$/gm)?.length,1);
- assert.match(script,/tmsh -q load sys config verify <\/dev\/null/);
+ assert.doesNotMatch(script,/\b(?:load|save|modify|create|delete|reboot)\s+(?:sys|ltm)/);
 });
 test('unknown, noisy, reordered and incomplete results cannot prove recovery',()=>{
  const expected=[sha('one'),sha('two')];
- const out='EXIT_ZERO\n1 1 1 0\n'+expected.join('\n')+'\nUNCHANGED\n';
- for(const bad of [out+'x',out.trim(),out.replace('UNCHANGED',''),out.replace('EXIT_ZERO','OK')])
+ const out=expected.join('\n')+'\nUNCHANGED\n';
+ for(const bad of [out+'x',out.trim(),out.replace('UNCHANGED',''),'warning\n'+out])
   assert.throws(()=>savedResult91(bad,expected));
- for(const counts of ['1 1 0 0','1 2 1 0','1 1 1 1','0 0 0 0'])
-  assert.equal(savedResult91(out.replace('1 1 1 0',counts),expected).verify,'INCONCLUSIVE');
- assert.equal(savedResult91(out,expected.toReversed()).matchedAndAccepted,false);
- assert.equal(savedResult91(out.replace('EXIT_ZERO','VERIFY_FAILED'),expected).verify,'FAILED');
+ assert.equal(savedResult91(out,expected.toReversed()).matched,false);
 });
-test('shell checks bound MAC, scope, files and snapshot on both sides and reduces private diagnostics',
+test('shell checks bound MAC, scope, files and snapshot on both sides and rejects drift',
  {skip:process.platform!=='linux'},t=>{
  const dir=mkdtempSync(tmpdir()+'/studio-recovery-');
  t.after(()=>rmSync(dir,{recursive:true,force:true}));
  const expected=[sha('one'),sha('two')];
- const run=(action='',address=mac)=>{
+ const run=(address=mac)=>{
   writeFileSync(dir+'/bigip.conf','one');
   writeFileSync(dir+'/bigip_base.conf','two');
   const input=script.slice(script.indexOf('set -eo pipefail')).replace('/sys/class/net/eth0/address',dir+'/mac')
@@ -47,7 +43,6 @@ test('shell checks bound MAC, scope, files and snapshot on both sides and reduce
    tmsh(){
     case "$*" in
     '-q list sys provision level') printf 'sys provision asm {\\n level nominal\\n}\\nsys provision ltm {\\n level nominal\\n}\\n';;
-    '-q load sys config verify') printf 'Validating configuration...\\n  /config/bigip.conf\\n  /config/bigip_base.conf\\n'; ${action||'true'};;
     *) exit 1;;
     esac
    }
@@ -55,11 +50,6 @@ test('shell checks bound MAC, scope, files and snapshot on both sides and reduce
  };
  const good=run();
  assert.equal(good.status,0);
- assert.ok(savedResult91(good.stdout,expected).matchedAndAccepted);
- const noisy=run('echo private-warning >&2');
- assert.ok(!noisy.stdout.includes('private'));
- assert.equal(savedResult91(noisy.stdout,expected).verify,'INCONCLUSIVE');
- assert.equal(savedResult91(run('return 1').stdout,expected).verify,'FAILED');
- assert.notEqual(run('',mac.replace(/1$/,'2')).status,0);
- assert.notEqual(run('echo changed >> '+dir+'/bigip.conf').status,0);
+ assert.ok(savedResult91(good.stdout,expected).matched);
+ assert.notEqual(run(mac.replace(/1$/,'2')).status,0);
 });
