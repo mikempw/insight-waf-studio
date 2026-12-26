@@ -34,7 +34,11 @@ export function validateReadback(text){
  assert.equal(hash(normalized),pin);
  const old=source('test/rc88-transactions-live-3.json');
  assert.equal(hash(old),earlier);
- assert.equal(hash(source('test/rc88-readback.mjs')),classifier);
+ // RC.91 appends a separate saved-file inspection to share the bound
+ // transport. Pin the whole module and retain the exact historical classifier.
+ const readback=source('test/rc88-readback.mjs');
+ assert.equal(hash(readback),'2e90a6842d49410ce88120144ccde3382ba6d237f4df8dd1fb8499d3506fc6db');
+ assert.equal(hash(readback.split('\n// The two digests stay inside the controller process.')[0]),classifier);
  const receipt=JSON.parse(normalized),{pair,settings}=receipt;
  assert.deepEqual(project88(pair,settings,settings.finished),receipt);
  assert.equal(compare88(JSON.parse(old),receipt).observations,2);

@@ -4,15 +4,19 @@ import {randomBytes,randomUUID} from 'node:crypto';
 import {spawnSync} from 'node:child_process';
 import {mkdtempSync,rmSync,writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
+import {openRecovery} from './rc91-recovery.mjs';
+import {mkdirSync} from 'node:fs';
 import {captureScript} from './rc88-preserve.mjs';
 import {filenames,sealSaved,openSaved,validateSaved,sha,writePrivate,verifyBundle} from '../lib/rc88-saved-config.mjs';
 import {isInspection} from './rc57-authority.mjs';
 
 const linux={skip:process.platform!=='linux'};
 test('four saved files restore to exact bytes with only the original slot, tag, key and manifest',linux,t=>{
- const dir=mkdtempSync(tmpdir()+'/rc88-saved-');
- t.after(()=>rmSync(dir,{recursive:true,force:true}));
+ const parent=mkdtempSync(tmpdir()+'/rc88-saved-');
+ t.after(()=>rmSync(parent,{recursive:true,force:true}));
  const base={schema:1,id:randomUUID(),inventory:sha('pair'),incident:sha('incident'),state:sha('state')};
+ const dir=parent+'/saved-'+base.id;
+ mkdirSync(dir,{mode:0o700});
  const files=[],key=randomBytes(32);
  for(const slot of [0,1])for(const name of filenames){
   const data=randomBytes(512),binding={...base,slot,name};
@@ -31,6 +35,16 @@ test('four saved files restore to exact bytes with only the original slot, tag, 
  const manifest=Buffer.from(JSON.stringify({...base,files}));
  writePrivate(dir+'/manifest.json',manifest);
  const pin=sha(manifest);
+ const proof=parent+'/proof.json',binding={inventory:base.inventory,journalDigest:base.incident};
+ const receipt={id:base.id,pin,result:'OBSERVED',purpose:'saved-pair',savedFiles:4,byteRestoreChecked:true};
+ writePrivate(proof,Buffer.from(JSON.stringify(receipt)));
+ assert.deepEqual(openRecovery(parent,proof,key,binding).files,files);
+ for(const field of ['inventory','journalDigest'])
+  assert.throws(()=>openRecovery(parent,proof,key,{...binding,[field]:sha('other')}));
+ for(const patch of [{pin:sha('other')},{savedFiles:3},{byteRestoreChecked:false},{id:'../elsewhere'}]){
+  writeFileSync(proof,JSON.stringify({...receipt,...patch}));
+  assert.throws(()=>openRecovery(parent,proof,key,binding));
+ }
  assert.equal(verifyBundle(dir,key,pin,base.id).completeApplianceBackup,false);
  assert.throws(()=>verifyBundle(dir,randomBytes(32),pin,base.id));
  assert.throws(()=>verifyBundle(dir,key,sha('wrong'),base.id));
