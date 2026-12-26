@@ -114,6 +114,21 @@ def exercise(browser, origin, width):
             verify(data['bad'] + ' ', False)
             expect(items).not_to_contain_text('Accepted by the lab VE')
 
+        sample = ('asm policy /Common/rc91_waf { }\n'
+                  'security firewall rule-list /Common/rc91_rules { rules { qa_allow { action accept ip-protocol tcp } } }\n'
+                  'ltm lsn-pool /Common/rc91_lsn { members { 192.0.2.0/28 } }\n')
+        lab('apm,ltm')
+        verify(sample)
+        capacity = at('#vModuleCheck')
+        expect(capacity).to_contain_text('01071008:3')
+        expect(capacity).to_contain_text('25,115 MB')
+        lab('asm,ltm')
+        verify(sample)
+        expect(capacity).to_contain_text('discarded')
+        expect(capacity).not_to_contain_text('01071008:3')
+        verify(sample + ' ', False)
+        expect(capacity).to_have_count(0)
+
         # A file is never a selected lab profile, even with the same bytes.
         at('[data-v=vConfig]').click()
         at('#vClear').click()

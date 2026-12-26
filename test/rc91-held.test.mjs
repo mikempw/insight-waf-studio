@@ -94,7 +94,9 @@ test('only the held side of an exact paired acceptance receives the two fresh st
      assert.equal(selected,null,id+' '+modules);
      continue;
     }
-    assert.deepEqual(selected,{native:'ACCEPTED',profiles:expected,eligible:false,
+    const {provisioning,...hold}=selected;
+    if(provisioning)assert.ok(Object.isFrozen(provisioning));
+    assert.deepEqual(hold,{native:'ACCEPTED',profiles:expected,eligible:false,
      nativeVerified:false,rollbackVerified:false,deploymentEnabled:false},id+' '+modules);
     assert.ok(Object.isFrozen(selected)&&Object.isFrozen(selected.profiles));
     assert.ok(selected.profiles.every(p=>Object.isFrozen(p)&&Object.isFrozen(p.findings)));

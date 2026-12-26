@@ -101,18 +101,38 @@ export function recordedModuleChecks(){
  assert.equal(sha(raw),'2933866cbf4949651dad714c13bb5da48db0bd83b3e991bf4b879f558f893f80');
  return verifyProvisionResult(JSON.parse(raw));
 }
+export function recordedCapacity(){
+ const raw=readFileSync(new URL('../test/rc91-ve-capacity-check.json',import.meta.url),'utf8').replaceAll('\r\n','\n');
+ assert.equal(sha(raw),'861b314afbc2bffd884ac8d48ac10de9698f4fbda060676504aafc71e0f3afab');
+ const result=verifyProvisionResult(JSON.parse(raw),true);
+ const first=recordedModuleChecks();
+ assert.deepEqual(result.checkpoint,first.checkpoint);
+ assert.ok(result.started>first.finished);
+ return result;
+}
 export async function moduleAudit(report,native=false){
  const receipt=recordedModuleChecks();
+ const followup=recordedCapacity();
  const sim=await simulateCandidates(report,native);
  const devices=receipt.reports.map(({modules,words,rows},i)=>({
   modules,licenseKeywords:words,forward:tally(rows.filter(r=>r[1]==='nominal').map(r=>r[2])),
   noneControls:tally(rows.filter(r=>r[1]==='none').map(r=>r[2])),modeled:sim.counts[i]
  }));
  const checks=receipt.reports.map(p=>new Map(p.rows.filter(r=>r[1]==='nominal').map(([id,,outcome])=>[id,outcome])));
- const rows=sim.rows.map(({sha256,sides})=>{
+ const rows=sim.rows.map(({sha256,sides},n)=>{
+  const followups=[];
+  if(checks[1].get(sides[1].group)==='01071008:3'){
+   assert.ok(!report.rows[n].declared.some(name=>name.startsWith('apm ')));
+   for(const [slot,side] of sides.entries()){
+    const entries=followup.reports[slot].rows.filter(([key])=>key===side.group);
+    assert.equal(entries.length,slot?4:2);
+    assert.equal(entries[0][2],checks[slot].get(side.group));
+    followups.push(...entries.map(([,mode,result])=>profiles[slot].slice(0,3)+' '+mode.replaceAll('-',' ')+' '+result));
+   }
+  }
   const bothPass=sides.every(s=>s.status==='PASS');
   if(bothPass)assert.equal(sides[0].inverse,sides[1].inverse);
-  return {sha256,bothPass,sides:sides.map((s,i)=>{
+  return {sha256,bothPass,followups,sides:sides.map((s,i)=>{
    const provisioning=s.group?checks[i].get(s.group):'NO_REQUEST';
    assert.ok(provisioning);
    return {...s,provisioning};
@@ -135,10 +155,10 @@ export function moduleCsv(audit,report,results){
  const base=reviewCsv(report,audit).trimEnd().split('\r\n');
  assert.equal(base.length,2000);
  assert.equal(results.rows.length,report.rows.length);
- const extras=[['ASM + LTM','APM + LTM'].flatMap(name=>['candidate additions','module dry run','synthetic result','synthetic findings','synthetic inverse SHA256'].map(k=>name+' '+k))];
+ const extras=[['ASM + LTM','APM + LTM'].flatMap(name=>['candidate additions','module dry run','synthetic result','synthetic findings','synthetic inverse SHA256'].map(k=>name+' '+k)).concat('Module retry by lab profile')];
  for(const [i,row] of results.rows.entries()){
   assert.equal(row.sha256,report.rows[i].sha256);
-  extras.push(row.sides.flatMap(s=>[s.group||'None',s.provisioning,s.status,(s.codes??[]).join(' | '),s.inverse??'']));
+  extras.push(row.sides.flatMap(s=>[s.group||'None',s.provisioning,s.status,(s.codes??[]).join(' | '),s.inverse??'']).concat(row.followups.join(' | ')));
  }
  return base.map((line,i)=>line+','+extras[i].map(text=>{
   assert.match(text,/^(?:[a-zA-Z0-9][a-zA-Z0-9 +_:|]*)?$/);

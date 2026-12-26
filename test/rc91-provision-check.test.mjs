@@ -91,3 +91,17 @@ test('capacity diagnostics only compare the three refused groups inside discarde
   assert.throws(()=>confirmProvision(raw.replace('1008','1009'),{modules,snapshot:'x'},true));
  }
 });
+
+test('minimum resources and a staged APM removal failed on the same three groups',async()=>{
+ const {recordedCapacity}=await import('../scripts/rc91-provision-audit.mjs');
+ const {verifyProvisionResult}=await import('./rc91-provision-check.mjs');
+ const result=recordedCapacity(),[asm,apm]=result.reports;
+ assert.equal(asm.rows.length,6);
+ assert.ok(asm.rows.every(r=>r[2]==='VALIDATED_DISCARDED'));
+ assert.equal(apm.rows.length,12);
+ assert.ok(apm.rows.every(r=>r[2]==='01071008:3'));
+ assert.throws(()=>verifyProvisionResult(result));
+ assert.equal(result.licenseVerified,false);
+ assert.equal(result.provisioned,false);
+ assert.equal(result.unchanged,true);
+});

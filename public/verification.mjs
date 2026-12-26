@@ -149,6 +149,19 @@ async function holdPanel(tx,evidence,draft){
   };
   line('strong','Rollback still required');
   line('p','MCPD accepted this proposal on both lab VEs for validation only. The selected model could not prove rollback. Deployment stays blocked.');
+  if(pair.provisioning){
+    const {group,decision}=pair.provisioning;
+    const names=group.toUpperCase().replaceAll('+',' + ');
+    const context=document.createElement('div');
+    context.id='vModuleCheck';
+    line('strong','Recorded module dry run · '+names,context);
+    if(decision==='01071008:3'){
+      line('p','The APM + LTM lab rejected this module mix (01071008:3). It needed 28,138 MB of provisioning space and had 25,115 MB. Minimum settings also failed. Check available disk capacity or use a qualifying ASM + LTM sandbox.',context);
+    }else{
+      line('p','The lab accepted the request for nominal resources and discarded it. Check licensing and available capacity before provisioning. Verify the objects and their removal on a matching sandbox.',context);
+    }
+    row.append(context);
+  }
   // Highlight one concrete next step. Keep the full diagnostics below.
   const current=tx.findings.filter(f=>f.source==='candidate'&&f.level==='REVIEW'&&
     f.object&&Number.isSafeInteger(f.line)&&f.line>0&&selected.findings.includes(f.code));

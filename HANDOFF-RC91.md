@@ -1,5 +1,9 @@
 # Insight BIG-IP Studio RC.91
 
+## 26 December 2026 · Module provisioning and capacity
+
+Read the [module results](RC91-REVIEWS.md#module-checks-for-the-frozen-reviews) and [paired device procedure](RC91-SANDBOX-RECOVERY.md#check-proposed-module-levels-on-the-enrolled-pair). There were 197 clean validation-only transactions and three refusals. The three groups affect six proposals. F5BIGIP2 reported a 3,023 MB disk shortfall. A further 18 resource checks confirmed the difference between profiles. Both current checkpoints matched. No modules were enabled, no disk was resized, and neither a committed inverse nor live TMM recovery was tested. Both quarantines remain in effect. The CSV can be reproduced with the native audit command in the review notes.
+
 ## 26 December 2026 · Paired recovery and open reviews
 
 One enrolled Studio operator ran [the combined check](RC91-SANDBOX-RECOVERY.md#check-both-disks-and-the-live-pair-together). Both protected VM disks authenticated, both VEs matched the current checkpoint and MCPD accepted nine validation-only batches per device. No guest or device configuration was changed. Read the returned `progress` for that invocation. Standalone status checks cannot inherit a previous device observation.

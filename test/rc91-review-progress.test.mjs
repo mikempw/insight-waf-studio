@@ -1,5 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {pairedHold} from '../public/rc91-held.mjs';
+import {modeledBaseline} from '../public/merge-generator.mjs';
+import {selectCases} from './ve-corpus.mjs';
 import {moduleAudit,moduleCsv,mapCandidates} from '../scripts/rc91-provision-audit.mjs';
 import {crossCheck,readbackGaps,declaredFamilies,reviewCsv} from '../scripts/rc91-review-readback.mjs';
 import {reviewAudit,assignReview} from '../scripts/rc91-review-progress.mjs';
@@ -75,10 +78,27 @@ test('RC.91 replay requires paired evidence for both accepted and refused change
  assert.equal(simulation.combinations.reduce((a,b)=>a+b.inputs,0),1999);
  assert.equal(simulation.combinations.reduce((a,b)=>a+b.modeledBoth,0),1322);
  assert.ok(simulation.combinations.every(g=>g.modeledBothWithCleanModuleChecks<=g.modeledBoth));
+ assert.equal(simulation.rows.filter(row=>row.followups.length===6).length,6);
+ assert.equal(simulation.combinations.reduce((a,b)=>a+b.modeledBothWithCleanModuleChecks,0),1316);
  assert.equal(simulation.closed,0);
  assert.equal(simulation.rollbackVerified,false);
  assert.equal(simulation.deploymentEnabled,false);
  assert.ok(simulation.rows.every(row=>row.sides.every(s=>Boolean(s.inverse)===(s.status==='PASS'))));
+ let shown=0,declined=0;
+ const corpus=new Map();
+ for(const [n,{part,index,gaps}] of expanded.rows.entries()){
+  if(!corpus.has(part))corpus.set(part,selectCases('rc88-full-asm-'+part));
+  const change=corpus.get(part)[index].text;
+  for(const {modules} of gaps){
+   const pair=await pairedHold({modules,change,base:modeledBaseline(modules),version:'17.5.1.6',build:'0.0.25'});
+   if(!pair)continue;
+   shown++;
+   const {group,provisioning}=simulation.rows[n].sides[modules==='asm,ltm'?0:1];
+   assert.deepEqual(pair.provisioning,group?{group,decision:provisioning}:null);
+   if(pair.provisioning?.decision==='01071008:3')declined++;
+  }
+ }
+ assert.deepEqual([shown,declined],[3559,6]);
  const overlay=moduleCsv(report,expanded,simulation);
  assert.equal(overlay.trimEnd().split('\r\n').length,2000);
  assert.doesNotMatch(overlay,/\/Common\/|@EPHEMERAL@|password|private.?key/i);
