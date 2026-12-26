@@ -595,3 +595,19 @@ For all 26 warnings, the CSV’s **Next checks** column identifies an edit accep
 Run `node scripts/rc91-review-readback.mjs --after-resize --native --csv > post-resize-reviews.csv` in the prepared checkout. This works offline with the [paired disk readback](test/rc91-ve-disk-readback.json). The original 1,999 proposal checksums and MCPD outcomes stay bound to their recorded input files. The post-restart data covers 55 named families and four prior settings per profile. Both profiles retained exactly the earlier visibility and settings. ASM + LTM could list 23 families and APM + LTM could list 28.
 
 The export flags the changed checkpoint and keeps all 1,999 original reviews open. A list query cannot verify the acceptance of a new proposal or its rollback. No post-restart provisioning request or proposal was submitted. See [maintenance and diagnostics](RC91-SANDBOX-RECOVERY.md#f5bigip2-maintenance-and-passive-review).
+
+## Resource checks at 114 GiB
+
+Run `node scripts/rc91-maintenance-review.mjs --native --csv > maintenance-reviews.csv` in the prepared Linux checkout. Omit `--csv` for the totals. This replays the recorded [paired resource checks](test/rc91-ve-maintenance.json) locally. The two rightmost columns map the proposal’s candidate module request to the 114 GiB maintenance run. They keep the earlier 113 GiB observations and strict verdicts intact. The earlier post-restart proposal column concerns resubmission of the application change itself. No such application changes were submitted in this resource test.
+
+| Result by proposal | ASM + LTM | APM + LTM |
+| --- | ---: | ---: |
+| Candidate module request accepted and discarded | 1,796 | 1,785 |
+| Module request rejected | 0 | 6 |
+| No additional module request | 203 | 208 |
+
+The 26 proposals with no request on either profile and the 1,973 with at least one request account for the same 1,999 proposal identities. The 1,973 include six with a refusal. The six affected archive positions are cover2 #32, #34 and #106, cover3 #232 and #250, and cover5 #102. The archive uses zero-based indexes. All 1,999 remain under review.
+
+On 26 December 2026 both profiles repeated 92 nominal resource requests and eight no-change controls. The first VE accepted all 100. The second accepted 97 and refused the same three triples as before. The 18 targeted retries also repeated the earlier decisions. All accepted transactions were discarded. No new result supersedes the original application-level MCPD acceptance or warning. An unchanged module check cannot establish successful provisioning, traffic or recovery.
+
+After the trials, a read-only diagnostic on the second VE identified exactly 15 matching refusals in the preceding 20 minutes. Twelve came from the targeted comparison and three from the full run. All reported 28,138 MB required and a provisioning limit of 25,115 MB. The post-restart disk size was 116,736 MiB and VG free space was 40,156 MiB. The two figures for capacity in the log did not change from the 113 GiB test. Disk size and free space alone are insufficient to determine the module limit. The log is an operator observation separate from the transaction evidence. See [F5's disk capacity guidance](https://cdn.f5.com/product/bugtracker/ID2459237.html).
