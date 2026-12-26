@@ -55,6 +55,9 @@ test('RC.91 replay requires paired evidence for both accepted and refused change
  assert.equal(expanded.priorSettings,4);
  assert.deepEqual(expanded.rows.map(r=>r.sha256),observation.rows.map(r=>r.sha256));
  assert.equal(expanded.committedTrials,0);
+ assert.deepEqual(expanded.summary,{bothHidden:1548,asmOnlyHidden:185,apmOnlyHidden:196,
+  noHiddenDeclaration:44,monitorWarnings:19,accessWarnings:7,unknownDeclaration:0});
+ assert.ok(expanded.rows.every(row=>row.bothProfiles.every(side=>side.unknown.length===0)));
  assert.equal(expanded.unresolvedDrift,true);
  assert.equal(expanded.rollbackVerified,false);
  assert.equal(expanded.deploymentEnabled,false);

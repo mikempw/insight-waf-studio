@@ -64,7 +64,9 @@ export function declaredFamilies(text){
 function observedListings(){
  const receipts=[
   ['listing','445667147c9c5e2ea51160717c60e6183115b30283bf300d12079d1561b1186e'],
-  ['repeat','147071c0dc2ece73ee74b93ee96f786641232be08cdfcecdd23de0e64e82699e']
+  ['repeat','147071c0dc2ece73ee74b93ee96f786641232be08cdfcecdd23de0e64e82699e'],
+  ['tcp','7ddfbf5e8f8b930b5c90abdc16605c11d9e7a17f922c4a848053bf6a0a1f463d'],
+  ['final','7e0ffe10a1e08bd9f2628134d8abd19875b96d95b673aab16c738ff871cce362']
  ];
  let previous;
  for(const [name,pin] of receipts){

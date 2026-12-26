@@ -15,7 +15,7 @@ The [paired inspection](RC91-SANDBOX-RECOVERY.md#what-the-paired-inspection-foun
 
 ## Paired readback for the frozen reviews
 
-On 26 December 2026 the controller queried 55 named object families and four prior settings on both original VEs. The [first result](test/rc91-ve-review-listing.json) used the full listing format. The [repeat](test/rc91-ve-review-repeat.json) used a partition-only query for ambiguous responses. Both matched the encrypted checkpoint. The earlier 14-family comparison above remains reproducible.
+On 26 December 2026 the controller queried 55 named object families and four prior settings on both original VEs. The [first result](test/rc91-ve-review-listing.json) used the full listing format. The [repeat](test/rc91-ve-review-repeat.json) used a partition-only query for ambiguous responses. The [TCP probe](test/rc91-ve-review-tcp.json) initially left both monitor listings unknown. TMOS returned an extra `adaptive disabled` field even when Studio requested only interval and timeout. After the parser accepted this specific field and rejected duplicates, the [final run](test/rc91-ve-review-final.json) identified 23 readable and 32 hidden named families on ASM + LTM and 28 readable and 27 hidden on APM + LTM. No family remained unknown. All four runs matched the current encrypted checkpoint. The earlier 14-family comparison above remains reproducible.
 
 | Accepted proposal with strict rollback still under review | Count |
 | --- | ---: |
