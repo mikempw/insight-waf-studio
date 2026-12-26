@@ -73,3 +73,21 @@ test('recorded paired provisioning cannot establish a commit, license or recover
   assert.throws(()=>verifyProvisionResult(copy));
  }
 });
+
+test('capacity diagnostics only compare the three refused groups inside discarded batches',async()=>{
+ const {capacityScript}=await import('./rc91-provision-check.mjs');
+ assert.ok(isInspection('capacitycheck91'));
+ assert.equal(JSON.parse(request88('capacitycheck-rc91').trim().split('\n').at(-1)).params.name,'bigip_lab_capacitycheck_rc91');
+ assert.throws(()=>capacityScript('asm,ltm','args'));
+ for(const [modules,n] of [['asm,ltm',6],['apm,ltm',12]]){
+  const script=capacityScript(modules);
+  assert.equal(script.match(/^try_batch /gm).length,n);
+  assert.equal(script.match(/modify sys provision apm level none/g)?.length??0,n===6?0:6);
+  assert.doesNotMatch(script,/save sys|load sys|reboot|restart|submit cli transaction(?! validate-only)/);
+  assert.match(script,/delete cli transaction/);
+  if(process.platform==='linux')assert.equal(spawnSync('bash',['-n'],{input:script}).status,0);
+  const raw='PTY x\nWORDS best\n'+Array.from({length:n},(_,i)=>i+(i?' CLEAN':' REJECTED 01071008:3 MEMORY')).join('\n')+'\nUNCHANGED\n';
+  assert.equal(confirmProvision(raw,{modules,snapshot:'x'},true).rows[0][2],'01071008:3 MEMORY');
+  assert.throws(()=>confirmProvision(raw.replace('1008','1009'),{modules,snapshot:'x'},true));
+ }
+});

@@ -50,11 +50,11 @@ export function stableDiagnostic(a,b,now){
   unresolvedDrift:a.drift.includes('UNEXPLAINED_DRIFT')};
 }
 export async function recoverPair(host,pins,sockets,anchor,args,receipt,mode='inspect'){
- check(['inspect','capture','compare','requalify','diskcheck','provisioncheck','reviewlist'].includes(mode));
+ check(['inspect','capture','compare','requalify','diskcheck','capacitycheck','provisioncheck','reviewlist'].includes(mode));
  const before=original(),parent=userInfo().homedir+'/.local/state/insight-studio';
  const key=readBackupKey();
  let m,localKey,archives;
- const trial=mode==='requalify'||mode==='diskcheck'||mode==='reviewlist'||mode==='provisioncheck';
+ const trial=mode==='requalify'||mode==='diskcheck'||mode==='reviewlist'||mode==='provisioncheck'||mode==='capacitycheck';
  try{
   m=openRecovery(parent,receipt,key,before.binding);
   if(mode==='diskcheck'){
@@ -77,9 +77,9 @@ export async function recoverPair(host,pins,sockets,anchor,args,receipt,mode='in
  return withCheckpointKey(localKey,async()=>{
   const sample=()=>inspect(host,pins,sockets,anchor,args,parent,before,m,trial?'compare':mode,localKey);
   if(!trial)return sample().result;
-  if(mode==='provisioncheck'){
+  if(mode==='provisioncheck'||mode==='capacitycheck'){
    const {checkProvisionPair}=await import('./rc91-provision-check.mjs');
-   return checkProvisionPair(sample);
+   return checkProvisionPair(sample,mode==='capacitycheck');
   }
   if(mode==='reviewlist'){
    const {readReviewPair}=await import('./rc91-local-admission.mjs');

@@ -56,6 +56,7 @@ const scopes=[
  ['updates-rc74','updates_rc74','Read paired inventory and redacted software update log signals.','updates74'],
  ['archive-rc88','archive_rc88','Administrator-attended encrypted export of the two reserved VM disks. No guest edits.','archive88'],
  ['preserve-rc88','preserve_rc88','Encrypt two existing saved files per pinned VE locally. No change or reentry.','preserve88'],
+ ['capacitycheck-rc91','capacitycheck_rc91','Validate and discard resource settings for the six existing RC.91 capacity reviews on the original VE pair.','capacitycheck91'],
  ['provisioncheck-rc91','provisioncheck_rc91','Validate and discard the fixed module level combinations from the RC.91 reviews on the original VE pair.','provisioncheck91'],
  ['reviewlist-rc91','reviewlist_rc91','Read only the declaration families and prior settings already present in the RC.91 reviews on both enrolled VEs.','reviewlist91'],
  ['diskcheck-rc91','diskcheck_rc91','Check both enrolled encrypted disk images, then repeat checkpoint-bound validation and discard.','diskcheck91'],
@@ -187,11 +188,11 @@ async function probe(){
    const {preserve}=await import('./rc88-preserve.mjs');
    return preserve(host,pins,process.argv.slice(6,9),process.argv[9],args);
  }
- if(['capture91','compare91','recovery91','requalify91','diskcheck91','provisioncheck91','reviewlist91'].includes(operation)){
+ if(['capture91','compare91','recovery91','requalify91','diskcheck91','capacitycheck91','provisioncheck91','reviewlist91'].includes(operation)){
    if(process.argv.length!==11||account!=='root'||!studioEnrolled())throw Error();
    const {recoverPair}=await import('./rc91-recovery.mjs');
    return recoverPair(host,pins,process.argv.slice(6,9),process.argv[9],args,process.argv[10],
-    operation==='provisioncheck91'?'provisioncheck':operation==='reviewlist91'?'reviewlist':operation==='diskcheck91'?'diskcheck':operation==='requalify91'?'requalify':operation==='capture91'?'capture':operation==='compare91'?'compare':'inspect');
+    operation==='capacitycheck91'?'capacitycheck':operation==='provisioncheck91'?'provisioncheck':operation==='reviewlist91'?'reviewlist':operation==='diskcheck91'?'diskcheck':operation==='requalify91'?'requalify':operation==='capture91'?'capture':operation==='compare91'?'compare':'inspect');
  }
  if(operation==='baseline88'){
    if(process.argv.length!==10||account!=='root')throw Error();
