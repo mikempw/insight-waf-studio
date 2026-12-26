@@ -50,7 +50,7 @@ export function stableDiagnostic(a,b,now){
   unresolvedDrift:a.drift.includes('UNEXPLAINED_DRIFT')};
 }
 export async function recoverPair(host,pins,sockets,anchor,args,receipt,mode='inspect'){
- const maintenance=['postcapture','postcompare','postssl','postcapacity','postprovision','postheld'].includes(mode);
+ const maintenance=['postcapture','postcompare','postssl','postcapacity','postprovision','postheld','postfixes'].includes(mode);
  check(maintenance||['inspect','capture','compare','requalify','diskcheck','diskread','capacitycheck','provisioncheck','reviewlist'].includes(mode));
  const before=original(),parent=userInfo().homedir+'/.local/state/insight-studio';
  const key=readBackupKey();
