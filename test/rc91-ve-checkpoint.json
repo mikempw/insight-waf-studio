@@ -1,0 +1,40 @@
+{
+  "capture": {
+    "started": 1798295796805,
+    "finished": 1798295876219,
+    "purpose": "checkpoint-capture",
+    "checkpoint": {
+      "action": "CAPTURED",
+      "capturedAt": 1798295876219,
+      "comparison": "PENDING"
+    }
+  },
+  "compare": {
+    "started": 1798295876938,
+    "finished": 1798295959584,
+    "purpose": "checkpoint-compare",
+    "checkpoint": {
+      "action": "COMPARED",
+      "capturedAt": 1798295876219,
+      "comparison": "MATCH",
+      "compared": [
+        {
+          "modules": "asm,ltm",
+          "runningMatched": true,
+          "readbackMatched": true
+        },
+        {
+          "modules": "apm,ltm",
+          "runningMatched": true,
+          "readbackMatched": true
+        }
+      ]
+    }
+  },
+  "source": "rc91-saved-recovery.json",
+  "status": "HOLD",
+  "quarantines": 2,
+  "unresolvedDrift": true,
+  "rollbackVerified": false,
+  "deploymentEnabled": false
+}

@@ -8,6 +8,8 @@ import {readBackupKey,protectedFile,verifyBundle,verifyDirectory,sha} from '../l
 import {reviewPair} from './rc58-review.mjs';
 import {diagnoseUpdates} from '../lib/update-signals.mjs';
 import {comparePair} from './rc88-pair.mjs';
+import {checkpoint,deriveCheckpointKey,makeCheckpoint} from '../lib/rc91-paired-checkpoint.mjs';
+import {planFile} from '../lib/rc91-recovery-plans.mjs';
 import {verifySaved91,readback} from './rc88-readback.mjs';
 
 const check=ok=>{if(!ok)throw Error('Recovery inspection incomplete')};
@@ -47,11 +49,19 @@ export function stableDiagnostic(a,b,now){
  return {started:a.started,finished:b.finished,historicalBaselineMatched:a.drift.every(r=>r==='RAW_MATCH'),
   unresolvedDrift:a.drift.includes('UNEXPLAINED_DRIFT')};
 }
-export function recoverPair(host,pins,sockets,anchor,args,receipt){
+export function recoverPair(host,pins,sockets,anchor,args,receipt,mode='inspect'){
+ check(['inspect','capture','compare'].includes(mode));
  const before=original(),parent=userInfo().homedir+'/.local/state/insight-studio';
  const key=readBackupKey();
- let m;
- try{m=openRecovery(parent,receipt,key,before.binding)}finally{key.fill(0)}
+ let m,localKey;
+ try{
+  m=openRecovery(parent,receipt,key,before.binding);
+  if(mode!=='inspect')localKey=deriveCheckpointKey(key);
+ }finally{key.fill(0)}
+ try{return inspect(host,pins,sockets,anchor,args,parent,before,m,mode,localKey)}
+ finally{localKey?.fill(0)}
+}
+function inspect(host,pins,sockets,anchor,args,parent,before,m,mode,localKey){
  const raw=readFileSync(parent+'/rc57-incidents/expectations.json');
  check(sha(raw)===anchor&&m.inventory===anchor);
  const {targets}=JSON.parse(raw);
@@ -78,9 +88,16 @@ export function recoverPair(host,pins,sockets,anchor,args,receipt){
  console.error('Recovery consistency');
  const stability=stableDiagnostic(a,b,Date.now());
  check(isDeepStrictEqual(before,original()));
- return {result:'OBSERVED',purpose:'saved-recovery',status:'HOLD',validationOnly:true,unchanged:true,
+ const result={result:'OBSERVED',purpose:'saved-recovery',status:'HOLD',validationOnly:true,unchanged:true,
   ...stability,version:'17.5.1.6',build:'0.0.25',profiles,byteRestoreChecked:true,
   archiveStateMatched:a.state===null?null:m.state===a.state,scopedBaselineMatched:true,
   quarantines:2,exclusiveWriterProven:false,rollbackVerified:false,serviceRecoveryVerified:false,
   reentryAuthorized:false,deploymentEnabled:false};
+ if(mode!=='inspect'){
+  const binding=sha(JSON.stringify([before.binding,sha(protectedFile(parent+'/'+planFile,32768)),sha(JSON.stringify(m))]));
+  const current=makeCheckpoint(binding,a,b,result);
+  result.checkpoint=checkpoint(parent,mode,localKey,current);
+  result.purpose='checkpoint-'+mode;
+ }
+ return result;
 }
