@@ -38,9 +38,8 @@ function readManifest(id,pin,capture){
  check(base.inventory===binding.inventory&&base.history===binding.journalDigest);
  return {dir,files,base};
 }
-async function verify([id,pin]){
- const key=readBackupKey();
- try{
+export async function verifyDiskPair(id,pin,key){
+  check(Buffer.isBuffer(key)&&key.length===32);
   const {dir,files,base}=readManifest(id,pin);
   const manifest=readFileSync(parent+'/rc57-incidents/expectations.json');
   check(sha(manifest)===base.inventory);
@@ -53,7 +52,11 @@ async function verify([id,pin]){
   check(isDeepStrictEqual(readManifest(id,pin),{dir,files,base}));
   return {status:'HOLD',verifiedStreams:2,disks,guestRestoreTested:false,rollbackVerified:false,
    reentryAuthorized:false,deploymentEnabled:false};
- }finally{key.fill(0)}
+}
+async function verify([id,pin]){
+ const key=readBackupKey();
+ try{return await verifyDiskPair(id,pin,key)}
+ finally{key.fill(0)}
 }
 function backup([anchor,pins,...sockets]){
  const before=original();

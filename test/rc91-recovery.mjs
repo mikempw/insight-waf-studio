@@ -50,19 +50,31 @@ export function stableDiagnostic(a,b,now){
   unresolvedDrift:a.drift.includes('UNEXPLAINED_DRIFT')};
 }
 export async function recoverPair(host,pins,sockets,anchor,args,receipt,mode='inspect'){
- check(['inspect','capture','compare','requalify'].includes(mode));
+ check(['inspect','capture','compare','requalify','diskcheck'].includes(mode));
  const before=original(),parent=userInfo().homedir+'/.local/state/insight-studio';
  const key=readBackupKey();
- let m,localKey;
+ let m,localKey,archives;
+ const trial=mode==='requalify'||mode==='diskcheck';
  try{
   m=openRecovery(parent,receipt,key,before.binding);
+  if(mode==='diskcheck'){
+   console.error('Authenticating both encrypted VM disks');
+   const {verifyDiskPair}=await import('../scripts/rc88-vm-backup.mjs');
+   const {archive}=JSON.parse(protectedFile(parent+'/'+planFile,32768));
+   const disks=await verifyDiskPair(archive.id,archive.pin,key);
+   check(disks.verifiedStreams===2&&disks.disks.length===2&&disks.disks.every(d=>
+    d.vmIdentityMatched===true&&d.attachedDisks===1&&d.bootSignature===true&&d.guestRestoreTested===false));
+   check(isDeepStrictEqual(before,original()));
+   archives={verifiedStreams:2,bootSignatures:2,vmIdentitiesMatched:2,guestRestoreTested:false};
+  }
   if(mode!=='inspect')localKey=deriveCheckpointKey(key);
  }finally{key.fill(0)}
  try{
-  const sample=()=>inspect(host,pins,sockets,anchor,args,parent,before,m,mode==='requalify'?'compare':mode,localKey);
-  if(mode!=='requalify')return sample().result;
+  const sample=()=>inspect(host,pins,sockets,anchor,args,parent,before,m,trial?'compare':mode,localKey);
+  if(!trial)return sample().result;
   const {requalifyLocal}=await import('./rc91-local-admission.mjs');
-  return await requalifyLocal(sample);
+  const {runChecklist}=await import('../lib/rc88-sandbox-progress.mjs');
+  return await runChecklist(()=>requalifyLocal(sample),archives);
  }
  finally{localKey?.fill(0)}
 }

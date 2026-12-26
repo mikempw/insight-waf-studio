@@ -13,8 +13,9 @@ const check=ok=>{if(!ok)throw Error('Recovery inspection incomplete')};
 
 if(import.meta.main)try{
  const args=process.argv.slice(2);
- const scope=args[0]==='--requalify'?'requalify-rc91':args[0]==='--capture'?'capture-rc91':args[0]==='--compare'?'compare-rc91':'recovery-rc91';
+ const scope=args[0]==='--verify-recovery'?'diskcheck-rc91':args[0]==='--requalify'?'requalify-rc91':args[0]==='--capture'?'capture-rc91':args[0]==='--compare'?'compare-rc91':'recovery-rc91';
  if(scope!=='recovery-rc91')args.shift();
+ const trial=scope==='requalify-rc91'||scope==='diskcheck-rc91';
  const [receipt,anchor,pins,...sockets]=args;
  check(process.platform==='linux'&&process.getuid()>0&&sockets.length===3&&studioEnrolled()&&
   fstatSync(3).isFIFO()&&original().binding.inventory===anchor);
@@ -25,19 +26,21 @@ if(import.meta.main)try{
  const started=Date.now();
  const run=spawnSync(process.execPath,['test/ve-protocol.mjs','root',host,pins,scope+'@'+host,...sockets,anchor,receipt],
   {cwd:fileURLToPath(new URL('../',import.meta.url)),input:request88(scope),encoding:'utf8',
-   stdio:['pipe','pipe','inherit',3],maxBuffer:32768,timeout:scope==='requalify-rc91'?900000:540000});
+   stdio:['pipe','pipe','inherit',3],maxBuffer:32768,timeout:scope==='diskcheck-rc91'?2400000:trial?900000:540000});
  check(!run.error&&run.status===0);
  const result=response88(scope,run.stdout);
  check(result.started>=started&&result.finished<=Date.now()&&result.byteRestoreChecked===true&&
   result.profiles.map(p=>p.modules).join('/')==='asm,ltm/apm,ltm');
  if(scope==='capture-rc91')check(result.checkpoint?.action==='CAPTURED'&&result.checkpoint.comparison==='PENDING');
  if(scope==='compare-rc91')check(result.checkpoint?.action==='COMPARED'&&['MATCH','DRIFT'].includes(result.checkpoint.comparison));
- if(scope==='requalify-rc91'){
+ if(trial){
   const {verifyLocalResult}=await import('../test/rc91-local-admission.mjs');
   verifyLocalResult(result);
+  const {verifyChecklist}=await import('../lib/rc88-sandbox-progress.mjs');
+  verifyChecklist(result,scope==='diskcheck-rc91');
  }
  console.log(JSON.stringify(result));
- process.exitCode=scope==='requalify-rc91'?0:1;
+ process.exitCode=trial?0:1;
 }catch{
  console.error('HOLD. Recovery inspection incomplete. Retain both quarantines and the original backups.');
  process.exitCode=2;
