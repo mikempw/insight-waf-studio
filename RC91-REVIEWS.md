@@ -573,3 +573,9 @@ Every row retains the original outcome and strict hold. The columns for each lab
 Of 1,999 proposals, 1,322 had the same modeled inverse on both candidate inventories. Each modeled pass includes explicit inverse replay and a negative check omitting the first inverse command. The six proposals affected by the three disk refusals are in that set. Only 1,316 passed the two modeled checks without a rejected resource request. The 676 other noncredential proposals still need review on one or both candidate inventories. No synthetic inventory or resource check replaces a committed inverse and a service test. All 1,999 original reviews remain open.
 
 The verification screen reports resource observations only for exact held lab proposals. A changed proposal or imported baseline loses that observation. The recorded application and provisioning decisions are separate because acceptance of the original file can coexist with a module resource rejection.
+
+## Readback after the 114 GiB restart
+
+Run `node scripts/rc91-review-readback.mjs --after-resize --native --csv > post-resize-reviews.csv` in the prepared checkout. This works offline with the [paired disk readback](test/rc91-ve-disk-readback.json). The original 1,999 proposal checksums and MCPD outcomes stay bound to their recorded input files. The post-restart data covers 55 named families and four prior settings per profile. Both profiles retained exactly the earlier visibility and settings. ASM + LTM could list 23 families and APM + LTM could list 28.
+
+The export flags the changed checkpoint and keeps all 1,999 original reviews open. A list query cannot verify the acceptance of a new proposal or its rollback. No post-restart provisioning request or proposal was submitted. See [maintenance and diagnostics](RC91-SANDBOX-RECOVERY.md#f5bigip2-maintenance-and-passive-review).

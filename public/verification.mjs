@@ -156,9 +156,13 @@ async function holdPanel(tx,evidence,draft){
     context.id='vModuleCheck';
     line('strong','Recorded module dry run · '+names,context);
     if(decision==='01071008:3'){
-      line('p','The APM + LTM lab rejected this module mix (01071008:3). It needed 28,138 MB of provisioning space and had 25,115 MB. Minimum settings also failed. Check available disk capacity or use a qualifying ASM + LTM sandbox.',context);
+      line('p','The APM + LTM lab rejected this mix at 113 GiB (01071008:3). It needed 28,138 MB and had 25,115 MB for provisioning. Minimum settings also failed.',context);
     }else{
       line('p','The lab accepted the request for nominal resources and discarded it. Check licensing and available capacity before provisioning. Verify the objects and their removal on a matching sandbox.',context);
+    }
+    if(draft.profile==='apm,ltm'){
+      line('strong','Capacity unverified after restart',context);
+      line('p','The lab disk grew to 114 GiB. Its running configuration differs from the saved checkpoint. Resolve the difference and repeat the module dry run before relying on this result.',context);
     }
     row.append(context);
   }

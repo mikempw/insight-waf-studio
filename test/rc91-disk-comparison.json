@@ -1,0 +1,31 @@
+{
+  "before": {
+    "started": 1798303621228,
+    "finished": 1798303704221,
+    "purpose": "checkpoint-compare",
+    "checkpoint": {
+      "action": "COMPARED",
+      "capturedAt": 1798295876219,
+      "comparison": "MATCH",
+      "compared": [
+        {
+          "modules": "asm,ltm",
+          "runningMatched": true,
+          "readbackMatched": true
+        },
+        {
+          "modules": "apm,ltm",
+          "runningMatched": true,
+          "readbackMatched": true
+        }
+      ]
+    },
+    "sha256": "7093b8bfc2fd2c734e624264c30c89f9e3bc86ee313880d5d5cdfd71740f806d"
+  },
+  "after": {
+    "started": 1798305032872,
+    "finished": 1798305232288,
+    "sha256": "eea79ec4c5880f568ee716786cfd85c0371d4bbb8336c6057e76ddbc294dd9ed"
+  },
+  "source": "rc91-ve-disk-readback.json"
+}

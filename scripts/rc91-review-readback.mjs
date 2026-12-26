@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import {reviewAudit} from './rc91-review-progress.mjs';
 import {start,readReceipt} from './rc91-review-baseline.mjs';
 import {selectCases,prepareFull} from '../test/ve-corpus.mjs';
-import {verifyReviewListing} from '../test/rc91-local-admission.mjs';
+import {verifyDiskListing,verifyReviewListing} from '../test/rc91-local-admission.mjs';
 import {reviewFamilies} from '../test/rc88-readback.mjs';
 import {validateListing} from '../test/rc88-settings.mjs';
 
@@ -88,9 +88,22 @@ function observedListings(){
  return previous;
 }
 
-export async function crossCheck(audit,details=false,paired=false){
+// Only the object and setting visibility comes from the post-restart listing.
+// Configuration decisions remain tied to the original proposal receipts.
+export function diskReadback(){
+ const raw=readFileSync(new URL('../test/rc91-ve-disk-readback.json',import.meta.url),'utf8').replaceAll('\r\n','\n');
+ assert.equal(hash(raw),'9813021106b334ae228f3f7b09b4c96b29909a7c8b867eebf50e2df82743ae4f');
+ const next=verifyDiskListing(JSON.parse(raw));
+ const previous=observedListings();
+ assert.ok(next.started>previous.finished);
+ assert.equal(next.checkpoint.capturedAt,previous.checkpoint.capturedAt);
+ assert.deepEqual(next.profiles,previous.profiles);
+ return next;
+}
+export async function crossCheck(audit,details=false,paired=false,afterResize=false){
+ assert.ok(!afterResize||paired);
  await prepareFull();
- const r=paired?observedListings():observedRecovery(),entries=new Map(),rows=[];
+ const r=afterResize?diskReadback():paired?observedListings():observedRecovery(),entries=new Map(),rows=[];
  const inventory=new Set();
  const summary={bothHidden:0,asmOnlyHidden:0,apmOnlyHidden:0,noHiddenDeclaration:0,monitorWarnings:0,accessWarnings:0};
  for(const {part} of start.results){
@@ -135,6 +148,8 @@ export async function crossCheck(audit,details=false,paired=false){
  return {status:'HOLD',source:'recorded',observedAt:r.finished,reviewed:rows.length,summary,
   ...(paired?{namedFamilies:reviewFamilies.length,priorSettings:singletons.length,
    reviewedProfiles:profiles,committedTrials:0,unresolvedDrift:r.unresolvedDrift}:{}),
+  ...(afterResize?{restart:{diskGiB:r.disks[1].sizeMiB/1024,configGiB:r.disks[1].configKiB/1048576,
+    checkpoint:r.checkpoint.comparison,capacityValidated:r.capacityValidated,transactions:r.transactions}}:{}),
   freshDeviceChecks:0,rollbackVerified:false,deploymentEnabled:false,...(details?{rows}:{})};
 }
 // Only frozen identifiers, observation labels and remediation text enter the
@@ -146,6 +161,7 @@ export function reviewCsv(report,audit){
  const columns=['Part','Index','Proposal SHA256','Recorded MCPD','Strict result','Profiles needing review',
   'Named or singleton declarations','ASM + LTM hidden','ASM + LTM unknown','APM + LTM hidden','APM + LTM unknown',
   'Prior fields required','Next checks','Committed rollback'];
+ if(report.restart)columns.push('APM + LTM disk GiB','Paired checkpoint','Post-restart capacity','Post-restart proposal');
  const lines=[columns];
  for(const row of report.rows){
   const {part,index,sha256,outcome,gaps,declared,bothProfiles,priorSettings}=row;
@@ -155,7 +171,8 @@ export function reviewCsv(report,audit){
    topics.get(sha256).map(t=>audit.acceptedReviews.summary[t]?.action).filter(Boolean).join(' ');
   assert.ok(action);
   lines.push([part,index,sha256,outcome,'REVIEW',gaps.map(g=>g.modules).join(' | '),declared.join(' | '),
-   ...bothProfiles.flatMap(g=>[g.hidden.join(' | '),g.unknown.join(' | ')]),priorSettings.join(' | '),action,'Unverified']);
+   ...bothProfiles.flatMap(g=>[g.hidden.join(' | '),g.unknown.join(' | ')]),priorSettings.join(' | '),action,'Unverified',
+    ...(report.restart?[report.restart.diskGiB,report.restart.checkpoint,'Unverified','Not submitted']:[])]);
  }
  return lines.map(line=>line.map(value=>{
   const text=String(value);
@@ -166,7 +183,8 @@ export function reviewCsv(report,audit){
 if(import.meta.main){
  const csv=process.argv.includes('--csv');
  const audit=await reviewAudit(process.argv.includes('--native'),true);
- const report=await crossCheck(audit,csv||process.argv.includes('--details'),csv||process.argv.includes('--paired'));
+ const restart=process.argv.includes('--after-resize');
+ const report=await crossCheck(audit,csv||process.argv.includes('--details'),csv||restart||process.argv.includes('--paired'),restart);
  if(csv)process.stdout.write(reviewCsv(report,audit));
  else console.log(JSON.stringify(report,null,2));
 }

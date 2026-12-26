@@ -105,6 +105,16 @@ test('RC.91 replay requires paired evidence for both accepted and refused change
  const missing=structuredClone(expanded);
  missing.rows[0].bothProfiles[0].hidden.push('unrecognized');
  assert.throws(()=>mapCandidates(missing));
+ const current=await crossCheck(report,true,true,true);
+ assert.deepEqual(current.rows,expanded.rows);
+ assert.ok(current.observedAt>expanded.observedAt);
+ assert.deepEqual(current.restart,{diskGiB:114,configGiB:6,checkpoint:'DRIFT',capacityValidated:false,transactions:0});
+ assert.equal(current.rollbackVerified,false);
+ assert.equal(current.deploymentEnabled,false);
+ const attended=reviewCsv(current,report);
+ assert.equal(attended.trimEnd().split('\r\n').length,2000);
+ assert.equal(attended.match(/"114","DRIFT","Unverified","Not submitted"/g).length,1999);
+ await assert.rejects(crossCheck(report,true,false,true));
  const csv=reviewCsv(expanded,report);
  assert.equal(csv.trimEnd().split('\r\n').length,2000);
  assert.doesNotMatch(csv,/\/Common\/|@EPHEMERAL@|password|private.?key/i);

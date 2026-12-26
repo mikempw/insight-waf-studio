@@ -50,11 +50,11 @@ export function stableDiagnostic(a,b,now){
   unresolvedDrift:a.drift.includes('UNEXPLAINED_DRIFT')};
 }
 export async function recoverPair(host,pins,sockets,anchor,args,receipt,mode='inspect'){
- check(['inspect','capture','compare','requalify','diskcheck','capacitycheck','provisioncheck','reviewlist'].includes(mode));
+ check(['inspect','capture','compare','requalify','diskcheck','diskread','capacitycheck','provisioncheck','reviewlist'].includes(mode));
  const before=original(),parent=userInfo().homedir+'/.local/state/insight-studio';
  const key=readBackupKey();
  let m,localKey,archives;
- const trial=mode==='requalify'||mode==='diskcheck'||mode==='reviewlist'||mode==='provisioncheck'||mode==='capacitycheck';
+ const trial=mode==='requalify'||mode==='diskcheck'||mode==='reviewlist'||mode==='provisioncheck'||mode==='capacitycheck'||mode==='diskread';
  try{
   m=openRecovery(parent,receipt,key,before.binding);
   if(mode==='diskcheck'){
@@ -80,6 +80,10 @@ export async function recoverPair(host,pins,sockets,anchor,args,receipt,mode='in
   if(mode==='provisioncheck'||mode==='capacitycheck'){
    const {checkProvisionPair}=await import('./rc91-provision-check.mjs');
    return checkProvisionPair(sample,mode==='capacitycheck');
+  }
+  if(mode==='diskread'){
+   const {readDiskPair}=await import('./rc91-local-admission.mjs');
+   return readDiskPair(sample);
   }
   if(mode==='reviewlist'){
    const {readReviewPair}=await import('./rc91-local-admission.mjs');
