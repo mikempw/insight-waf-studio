@@ -50,11 +50,11 @@ export function stableDiagnostic(a,b,now){
   unresolvedDrift:a.drift.includes('UNEXPLAINED_DRIFT')};
 }
 export async function recoverPair(host,pins,sockets,anchor,args,receipt,mode='inspect'){
- check(['inspect','capture','compare','requalify','diskcheck','reviewlist'].includes(mode));
+ check(['inspect','capture','compare','requalify','diskcheck','capacitycheck','provisioncheck','reviewlist'].includes(mode));
  const before=original(),parent=userInfo().homedir+'/.local/state/insight-studio';
  const key=readBackupKey();
  let m,localKey,archives;
- const trial=mode==='requalify'||mode==='diskcheck'||mode==='reviewlist';
+ const trial=mode==='requalify'||mode==='diskcheck'||mode==='reviewlist'||mode==='provisioncheck'||mode==='capacitycheck';
  try{
   m=openRecovery(parent,receipt,key,before.binding);
   if(mode==='diskcheck'){
@@ -74,9 +74,13 @@ export async function recoverPair(host,pins,sockets,anchor,args,receipt,mode='in
   }
   if(mode!=='inspect')localKey=deriveCheckpointKey(key);
  }finally{key.fill(0)}
- try{
+ return withCheckpointKey(localKey,async()=>{
   const sample=()=>inspect(host,pins,sockets,anchor,args,parent,before,m,trial?'compare':mode,localKey);
   if(!trial)return sample().result;
+  if(mode==='provisioncheck'||mode==='capacitycheck'){
+   const {checkProvisionPair}=await import('./rc91-provision-check.mjs');
+   return checkProvisionPair(sample,mode==='capacitycheck');
+  }
   if(mode==='reviewlist'){
    const {readReviewPair}=await import('./rc91-local-admission.mjs');
    return readReviewPair(sample);
@@ -84,7 +88,12 @@ export async function recoverPair(host,pins,sockets,anchor,args,receipt,mode='in
   const {requalifyLocal}=await import('./rc91-local-admission.mjs');
   const {runChecklist}=await import('../lib/rc88-sandbox-progress.mjs');
   return await runChecklist(()=>requalifyLocal(sample),archives);
- }
+ });
+}
+// Keep the derived key available through the second observation even when
+// the operation returns a promise. Erase it on every exit, including errors.
+export async function withCheckpointKey(localKey,operation){
+ try{return await operation()}
  finally{localKey?.fill(0)}
 }
 function inspect(host,pins,sockets,anchor,args,parent,before,m,mode,localKey){

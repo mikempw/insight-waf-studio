@@ -1,0 +1,232 @@
+{
+  "result": "OBSERVED",
+  "purpose": "capacity-check",
+  "status": "HOLD",
+  "validationOnly": true,
+  "unchanged": true,
+  "started": 1798302044891,
+  "finished": 1798302245724,
+  "historicalBaselineMatched": false,
+  "unresolvedDrift": true,
+  "version": "17.5.1.6",
+  "build": "0.0.25",
+  "profiles": [
+    {
+      "modules": "asm,ltm",
+      "unchanged": true,
+      "namespaces": {
+        "apm profile access": "HIDDEN",
+        "apm aaa ldap": "HIDDEN",
+        "security firewall policy": "HIDDEN",
+        "security firewall rule-list": "HIDDEN",
+        "apm resource webtop": "HIDDEN",
+        "gtm datacenter": "HIDDEN",
+        "gtm pool a": "HIDDEN",
+        "gtm wideip a": "HIDDEN",
+        "ltm profile analytics": "HIDDEN",
+        "ltm lsn-pool": "HIDDEN",
+        "pem policy": "HIDDEN",
+        "security anti-fraud profile": "HIDDEN",
+        "gtm link": "HIDDEN",
+        "apm url-filter": "HIDDEN"
+      },
+      "settings": {
+        "ntp": "MATCH",
+        "analytics": "MATCH",
+        "schedule": "MATCH",
+        "sslo": "MATCH",
+        "analyticsStanza": "ABSENT"
+      },
+      "saved": {
+        "files": [
+          true,
+          true
+        ],
+        "matched": true
+      },
+      "drift": "RAW_MATCH"
+    },
+    {
+      "modules": "apm,ltm",
+      "unchanged": true,
+      "namespaces": {
+        "apm profile access": "READABLE",
+        "apm aaa ldap": "READABLE",
+        "security firewall policy": "HIDDEN",
+        "security firewall rule-list": "HIDDEN",
+        "apm resource webtop": "READABLE",
+        "gtm datacenter": "HIDDEN",
+        "gtm pool a": "HIDDEN",
+        "gtm wideip a": "HIDDEN",
+        "ltm profile analytics": "HIDDEN",
+        "ltm lsn-pool": "HIDDEN",
+        "pem policy": "HIDDEN",
+        "security anti-fraud profile": "HIDDEN",
+        "gtm link": "HIDDEN",
+        "apm url-filter": "READABLE"
+      },
+      "settings": {
+        "ntp": "MATCH",
+        "analytics": "MATCH",
+        "schedule": "MATCH",
+        "sslo": "MATCH",
+        "analyticsStanza": "ABSENT"
+      },
+      "saved": {
+        "files": [
+          true,
+          true
+        ],
+        "matched": true
+      },
+      "drift": "UNEXPLAINED_DRIFT"
+    }
+  ],
+  "byteRestoreChecked": true,
+  "archiveStateMatched": null,
+  "scopedBaselineMatched": true,
+  "quarantines": 2,
+  "exclusiveWriterProven": false,
+  "rollbackVerified": false,
+  "serviceRecoveryVerified": false,
+  "reentryAuthorized": false,
+  "deploymentEnabled": false,
+  "checkpoint": {
+    "action": "COMPARED",
+    "capturedAt": 1798295876219,
+    "comparison": "MATCH",
+    "compared": [
+      {
+        "modules": "asm,ltm",
+        "runningMatched": true,
+        "readbackMatched": true
+      },
+      {
+        "modules": "apm,ltm",
+        "runningMatched": true,
+        "readbackMatched": true
+      }
+    ]
+  },
+  "deviceWritesEnabled": false,
+  "authorization": "STUDIO_OPERATOR",
+  "independentApprovalRequired": false,
+  "provisioned": false,
+  "licenseVerified": false,
+  "reports": [
+    {
+      "modules": "asm,ltm",
+      "words": [
+        "afm",
+        "apm",
+        "best",
+        "gtm"
+      ],
+      "script": "6f8fd09468c7344384df667d528d4b2be3f6bd5fcacbc4434dabca2311179b76",
+      "rows": [
+        [
+          "afm+cgnat",
+          "nominal",
+          "VALIDATED_DISCARDED"
+        ],
+        [
+          "afm+cgnat",
+          "minimum",
+          "VALIDATED_DISCARDED"
+        ],
+        [
+          "afm+pem",
+          "nominal",
+          "VALIDATED_DISCARDED"
+        ],
+        [
+          "afm+pem",
+          "minimum",
+          "VALIDATED_DISCARDED"
+        ],
+        [
+          "cgnat+pem",
+          "nominal",
+          "VALIDATED_DISCARDED"
+        ],
+        [
+          "cgnat+pem",
+          "minimum",
+          "VALIDATED_DISCARDED"
+        ]
+      ]
+    },
+    {
+      "modules": "apm,ltm",
+      "words": [
+        "afm",
+        "apm",
+        "best",
+        "gtm"
+      ],
+      "script": "e9cf9e5ab2a00c1e006295a3e0015dfc0718a6f219e6af3d19ad49281f9393f1",
+      "rows": [
+        [
+          "afm+asm+cgnat",
+          "nominal",
+          "01071008:3"
+        ],
+        [
+          "afm+asm+cgnat",
+          "without-apm-nominal",
+          "01071008:3"
+        ],
+        [
+          "afm+asm+cgnat",
+          "minimum",
+          "01071008:3"
+        ],
+        [
+          "afm+asm+cgnat",
+          "without-apm-minimum",
+          "01071008:3"
+        ],
+        [
+          "afm+asm+pem",
+          "nominal",
+          "01071008:3"
+        ],
+        [
+          "afm+asm+pem",
+          "without-apm-nominal",
+          "01071008:3"
+        ],
+        [
+          "afm+asm+pem",
+          "minimum",
+          "01071008:3"
+        ],
+        [
+          "afm+asm+pem",
+          "without-apm-minimum",
+          "01071008:3"
+        ],
+        [
+          "asm+cgnat+pem",
+          "nominal",
+          "01071008:3"
+        ],
+        [
+          "asm+cgnat+pem",
+          "without-apm-nominal",
+          "01071008:3"
+        ],
+        [
+          "asm+cgnat+pem",
+          "minimum",
+          "01071008:3"
+        ],
+        [
+          "asm+cgnat+pem",
+          "without-apm-minimum",
+          "01071008:3"
+        ]
+      ]
+    }
+  ]
+}

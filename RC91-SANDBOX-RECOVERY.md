@@ -156,3 +156,31 @@ The 55 fixed object families and four prior settings come entirely from the orig
 The [combined disk and VE check](test/rc91-ve-disk-check.json) authenticated both encrypted disk streams and confirmed the expected VM identities and boot signatures. The original VEs then accepted nine discarded transactions each on TMOS 17.5.1.6 build 0.0.25. The paired running state, readback and four saved files matched the current checkpoint again. The older APM + LTM difference remains unresolved.
 
 The report records the original history and current paired baseline as evidenced. The next required result is a licensed guest restore. [Earlier isolated boot checks](RC88-VM-BACKUP.md#isolated-disk-reconstruction) reported invalid licenses on both copies. The disk check did not start either copy, commit an inverse, measure TMM traffic, modify provisioning or clear a quarantine.
+
+## Check proposed module levels on the enrolled pair
+
+Use the same private session and backup key reader as for `--compare`.
+
+```bash
+umask 077
+set -o pipefail -C
+backup_key Open | node scripts/rc91-sandbox-recovery.mjs --check-provision \
+  "$receipt" "$anchor" "$pins" "$first" "$second" "$hypervisor" \
+  3<&0 </dev/null > "$work/provisioning.json"
+```
+
+The Studio operator must hold the original local reservation. The scope accepts no custom commands. Both profiles must match the saved checkpoint before and after. The first profile has ASM and LTM enabled. The second has APM and LTM enabled. The operation reads the current levels on each device, requires the Best keyword under active modules and rejects explicit invalid license signals. Only a short list of matching words is retained. License keys and device output stay on the appliance. A missing keyword does not prove an entitlement is absent.
+
+For each profile the fixed requests come from the hidden declarations and SSLO settings of the existing reviews. There are eight single requests, 28 pairs and 56 triples per VE. Each request asks for nominal resources. Eight additional controls per VE request the prior level of none for each candidate individually. All transactions use [TMSH validation only](https://docs.f5.com/cli/tmsh-reference/17.0.0/modules/cli/cli_transaction/) followed by explicit discard. After every discard Studio rechecks all 15 module levels. It also compares the running configuration every ten transactions and at both ends. A control that requests the current level cannot verify deprovisioning after an actual change.
+
+A complete observation exits 1 while the deployment hold remains. Exit 2 means the operation is incomplete. Inspect the pair before repeating. A clean response applies only to the exact request for [module resources](https://docs.f5.com/cli/tmsh-reference/17.0.0/modules/sys/sys_provision/). It cannot establish runtime capacity, licensed operation, visibility after provisioning, acceptance of an application configuration or successful recovery. Never use this report to clear a write hold.
+
+The first development run failed the final checkpoint comparison because the controller erased its temporary comparison key while the paired operation was still awaiting device responses. The fix awaits the entire operation and erases that key on either exit. The initial attempt contributes no evidence. The retry used the original checkpoint.
+
+### Results on 26 December 2026 UTC
+
+Both devices matched the current checkpoint after both completed runs. The [module receipt](test/rc91-ve-provision-check.json) contains 92 accepted resource requests on ASM + LTM and 89 on APM + LTM. All 16 prior-level controls were accepted. All 197 accepted requests were discarded. The remaining three requests returned `01071008:3` on APM + LTM. Both active license listings contained Best, AFM, APM and GTM. The license report is a limited keyword check.
+
+The affected triples were AFM + ASM + CGNAT, AFM + ASM + PEM and ASM + CGNAT + PEM. Replacing `--check-provision` with `--check-capacity` runs the fixed [follow-up](test/rc91-ve-capacity-check.json). The first VE already runs ASM and accepted each corresponding pair at nominal and minimum. The second VE rejected all three triples at both levels, including a second set of dry runs staging APM at none. No live level changed.
+
+A separate read-only diagnostic filtered the last 15 matching MCPD log records on F5BIGIP2. The disk limit was 25,115 MB with 28,138 MB required, a shortfall of 3,023 MB. The log values are an operator observation outside the transaction receipt. Available provisioning space differs from free space inside /config or /shared. See [F5's guidance on volume group capacity](https://cdn.f5.com/product/bugtracker/ID2459237.html). The host reported a 113 GiB primary disk and one existing recovery snapshot. No disk was resized. Preserve the historical snapshot and current protected files.

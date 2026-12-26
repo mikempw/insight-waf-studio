@@ -2,6 +2,12 @@
 
 This build is for local configuration preparation and review on a trusted workstation. It has no HTTP API, device connector service, Git service, credential store or deployment endpoint. It serves only the bundled editor and verification assets over IPv4 loopback. It does not contact a BIG-IP, including during a dry run.
 
+## Module checks on the recorded lab pair
+
+Run `node Studio-Offline-RC91-module-checks.mjs 8081` and open http://127.0.0.1:8081. Windows and WSL with Node 24.18.0 reproduced SHA-256 `883ff5cd1b666266e1240e8e3fd345dccae26f1344872e20e65a828de869cf23`. The generic build command below produces the same file under the name `Studio-Offline-RC91.mjs`.
+
+Under **Change verification**, look for **Recorded module dry run** on exact held lab examples. A resource request can fail even when the file passed validation. The [paired capacity results](RC91-REVIEWS.md#module-checks-for-the-frozen-reviews) explain the disk limit on the APM + LTM profile. Editing a proposal or importing a baseline removes these lab observations.
+
 ## Review a blocked merge
 
 If the findings include `MODULE_DISABLED`, confirm provisioning on the target and import its current configuration. A previous rollback download covers only the inventory used to generate it. [Check module dependencies](RC91-REVIEWS.md#disabled-module-rollback) before relying on the inverse.
@@ -162,7 +168,7 @@ Use [TLS profile comparison](RC91-SNI.md) to inspect client and server defaults 
 
 See [pool limits and service recovery](RC91-LIMITS.md) to compare member, node and listener limits and test incomplete rollback scripts.
 
-Use `Studio-Offline-RC91-disabled-modules.mjs` for the [paired configuration checks](RC91-SERVICE-CHECKS.md). The multi-module source bundle has SHA-256 `524f7fb90a0e13411ae8d3f8505bebac3ec0de95f3dfe0dad15c6dccd59780b0`. In configuration dry run, choose **Configuration merge**. Use **Build a two-module example** to check two declarations together or **Build an HTTPS service with policies** to test references on one virtual server. A missing dependency variation demonstrates the failure and a corrected draft. Both use synthetic baselines. A modeled module selection cannot provision a device.
+The earlier `Studio-Offline-RC91-disabled-modules.mjs` build introduced the [paired configuration checks](RC91-SERVICE-CHECKS.md). The multi-module source bundle has SHA-256 `524f7fb90a0e13411ae8d3f8505bebac3ec0de95f3dfe0dad15c6dccd59780b0`. In configuration dry run, choose **Configuration merge**. Use **Build a two-module example** to check two declarations together or **Build an HTTPS service with policies** to test references on one virtual server. A missing dependency variation demonstrates the failure and a corrected draft. Both use synthetic baselines. A modeled module selection cannot provision a device.
 
 For a three-family SSLO example, preview the smaller pair only when you intend to omit provisioning. Choose **Check the two components only** and confirm to replace the lab draft. The results apply to that pair. Never use its rollback to undo provisioning.
 

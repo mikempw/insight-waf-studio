@@ -557,3 +557,19 @@ The [starting ledger](test/rc91-review-start.json) pins the prior worker values 
 ## Release limits
 
 The catalog measures exact merge inputs. It cannot establish coverage of every possible module combination, successful TMM traffic handling, or recovery from a committed change. The [73 recovery reviews](RC91-RECOVERY-REVIEWS.md) are tracked separately. Both device holds and the production deployment block remain in effect.
+
+## Module checks for the frozen reviews
+
+Use Node 24 in the prepared validation checkout. Run `node scripts/rc91-provision-audit.mjs --groups` for the group counts or `node scripts/rc91-provision-audit.mjs --native --csv > module-checks.csv` for the comparison. The native option requires the locked release classifier in the validation target directory and the current Linux review binary. The command reads the [paired provisioning results](RC91-SANDBOX-RECOVERY.md#results-on-26-december-2026-utc) locally.
+
+Every row retains the original outcome and strict hold. The columns for each lab give the candidate additions, the recorded module transaction, findings on a synthetic inventory and the hash of any modeled inverse. The final column gives the resource retries on the six affected inputs. An empty request means this mapping has no addition to try. A hidden object family suggests a candidate module but does not establish its complete dependencies. The SSLO provisioning statement remains part of the proposal to preserve first-use behavior.
+
+| Result | ASM + LTM | APM + LTM |
+| --- | ---: | ---: |
+| Modeled pass on the candidate inventory | 1,516 | 1,413 |
+| Still needs review | 482 | 585 |
+| Needs a temporary credential | 1 | 1 |
+
+Of 1,999 proposals, 1,322 had the same modeled inverse on both candidate inventories. Each modeled pass includes explicit inverse replay and a negative check omitting the first inverse command. The six proposals affected by the three disk refusals are in that set. Only 1,316 passed the two modeled checks without a rejected resource request. The 676 other noncredential proposals still need review on one or both candidate inventories. No synthetic inventory or resource check replaces a committed inverse and a service test. All 1,999 original reviews remain open.
+
+The verification screen reports resource observations only for exact held lab proposals. A changed proposal or imported baseline loses that observation. The recorded application and provisioning decisions are separate because acceptance of the original file can coexist with a module resource rejection.
