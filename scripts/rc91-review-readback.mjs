@@ -100,6 +100,13 @@ export function diskReadback(){
  assert.deepEqual(next.profiles,previous.profiles);
  return next;
 }
+function visibilityBucket(gaps){
+ const blocked=gaps.filter(p=>p.hidden.length);
+ if(blocked.length===2)return 'bothHidden';
+ if(blocked.length)return blocked[0].modules===profiles[0]?'asmOnlyHidden':'apmOnlyHidden';
+ return gaps.some(g=>g.unknown.length)?'unknownDeclaration':'noHiddenDeclaration';
+}
+
 export async function crossCheck(audit,details=false,paired=false,afterResize=false){
  assert.ok(!afterResize||paired);
  await prepareFull();
@@ -113,6 +120,9 @@ export async function crossCheck(audit,details=false,paired=false,afterResize=fa
   entries.set(part,{group,reports:record.reports});
  }
  if(paired)summary.unknownDeclaration=0;
+ // Count each proposal once across both VEs, including warnings. The older
+ // summary partitions accepted proposals by the sides still under review.
+ const pairedVisibility={bothHidden:0,asmOnlyHidden:0,apmOnlyHidden:0,unknownDeclaration:0,noHiddenDeclaration:0};
  const add=(part,index,sha256,sides,outcome)=>{
   const {group,reports}=entries.get(part);
   const {text}=group[index];
@@ -126,13 +136,12 @@ export async function crossCheck(audit,details=false,paired=false,afterResize=fa
    for(const family of declared)inventory.add(family);
    extra.declared=declared;
    extra.bothProfiles=readbackGaps(text,profiles,observations);
+   pairedVisibility[visibilityBucket(extra.bothProfiles)]++;
    extra.priorSettings=declared.filter(k=>singletons.includes(k));
   }
   if(outcome==='ACCEPTED'){
-   const blocked=gaps.filter(p=>p.hidden.length);
-   summary[blocked.length===2?'bothHidden':!blocked.length?
-    (paired&&gaps.some(g=>g.unknown.length)?'unknownDeclaration':'noHiddenDeclaration'):
-    blocked[0].modules===profiles[0]?'asmOnlyHidden':'apmOnlyHidden']++;
+   const bucket=visibilityBucket(gaps);
+   summary[!paired&&bucket==='unknownDeclaration'?'noHiddenDeclaration':bucket]++;
   }else if(outcome==='MONITOR_WARNING')summary.monitorWarnings++;
   else{assert.equal(outcome,'APM_LOG_WARNING');summary.accessWarnings++}
   rows.push({part,index,sha256,outcome,gaps,...extra});
@@ -146,7 +155,7 @@ export async function crossCheck(audit,details=false,paired=false,afterResize=fa
  assert.equal(new Set(rows.map(o=>o.sha256)).size,rows.length);
  if(paired)assert.deepEqual([...inventory].sort(),families.toSorted());
  return {status:'HOLD',source:'recorded',observedAt:r.finished,reviewed:rows.length,summary,
-  ...(paired?{namedFamilies:reviewFamilies.length,priorSettings:singletons.length,
+  ...(paired?{pairedVisibility,namedFamilies:reviewFamilies.length,priorSettings:singletons.length,
    reviewedProfiles:profiles,committedTrials:0,unresolvedDrift:r.unresolvedDrift}:{}),
   ...(afterResize?{restart:{diskGiB:r.disks[1].sizeMiB/1024,configGiB:r.disks[1].configKiB/1048576,
     checkpoint:r.checkpoint.comparison,capacityValidated:r.capacityValidated,transactions:r.transactions}}:{}),

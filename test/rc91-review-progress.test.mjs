@@ -51,6 +51,7 @@ test('RC.91 replay requires paired evidence for both accepted and refused change
   noHiddenDeclaration:306,monitorWarnings:19,accessWarnings:7});
  assert.equal(observation.reviewed,1999);
  assert.equal(observation.freshDeviceChecks,0);
+ assert.ok(!('pairedVisibility' in observation));
  assert.equal(observation.deploymentEnabled,false);
  assert.equal(observation.rollbackVerified,false);
  assert.doesNotMatch(JSON.stringify(observation),/\/Common\/|@EPHEMERAL@|password|private.?key/i);
@@ -61,6 +62,13 @@ test('RC.91 replay requires paired evidence for both accepted and refused change
  assert.equal(expanded.committedTrials,0);
  assert.deepEqual(expanded.summary,{bothHidden:1548,asmOnlyHidden:185,apmOnlyHidden:196,
   noHiddenDeclaration:44,monitorWarnings:19,accessWarnings:7,unknownDeclaration:0});
+ assert.deepEqual(expanded.pairedVisibility,{bothHidden:1549,asmOnlyHidden:191,apmOnlyHidden:196,
+  unknownDeclaration:0,noHiddenDeclaration:63});
+ assert.equal(Object.values(expanded.pairedVisibility).reduce((a,b)=>a+b,0),expanded.reviewed);
+ const readable=expanded.rows.filter(r=>r.bothProfiles.every(g=>!g.hidden.length&&!g.unknown.length));
+ assert.equal(readable.length,expanded.pairedVisibility.noHiddenDeclaration);
+ assert.equal(readable.filter(r=>r.outcome==='MONITOR_WARNING').length,19);
+ assert.ok(!readable.some(r=>r.outcome==='APM_LOG_WARNING'));
  assert.ok(expanded.rows.every(row=>row.bothProfiles.every(side=>side.unknown.length===0)));
  assert.equal(expanded.unresolvedDrift,true);
  assert.equal(expanded.rollbackVerified,false);
@@ -107,6 +115,7 @@ test('RC.91 replay requires paired evidence for both accepted and refused change
  assert.throws(()=>mapCandidates(missing));
  const current=await crossCheck(report,true,true,true);
  assert.deepEqual(current.rows,expanded.rows);
+ assert.deepEqual(current.pairedVisibility,expanded.pairedVisibility);
  assert.ok(current.observedAt>expanded.observedAt);
  assert.deepEqual(current.restart,{diskGiB:114,configGiB:6,checkpoint:'DRIFT',capacityValidated:false,transactions:0});
  assert.equal(current.rollbackVerified,false);
