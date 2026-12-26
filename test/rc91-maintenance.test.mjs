@@ -55,7 +55,10 @@ test('closed validation tools cannot commit, accept supplied commands, or report
  }
  const script=bindingScript(snapshot);
  assert.deepEqual(script.match(/submit cli transaction[^']*/g),['submit cli transaction validate-only']);
- assert.ok(script.includes('cert-key-chain replace-all-with { studio91 { cert $cert key $key } }'));
+ assert.ok(script.includes('cert-key-chain replace-all-with { studio91 { cert $cert key $key passphrase ${fields[$index]} } }'));
+ assert.match(script,/for index in 2 3/);
+ assert.ok(script.includes('for value in (a["passphrase"],b["passphrase"])'));
+ assert.ok(!metadataScript().includes('print(value)'));
  assert.ok(!script.includes(snapshot));
  assert.match(script,/send_line 'delete cli transaction'/);
  assert.doesNotMatch(script,/save sys|load sys|commit cli/);
@@ -78,6 +81,10 @@ test('closed validation tools cannot commit, accept supplied commands, or report
  const capacity=JSON.parse(readFileSync(new URL('rc91-ve-capacity-check.json',import.meta.url)));
  verifyMaintenance({...report,purpose:'postcapacity',reports:capacity.reports,provisioned:false,licenseVerified:false},'postcapacity');
  assert.throws(()=>requireMatch({result:report}));
+ for(const patch of [{metadataMatched:false},{serviceVerified:true},{layoutMatched:false},{comparison:'PENDING'},
+  {capturedAt:report.started},{sslBinding:'VALIDATED_DISCARDED'},{passphraseRepresentationDifferent:false}])
+  assert.throws(()=>verifyMaintenance({...report,maintenance:{...report.maintenance,...patch}},'postcompare'));
+ assert.throws(()=>verifyMaintenance({...report,checkpoint:{...report.checkpoint,capturedAt:report.checkpoint.capturedAt+1}},'postcompare'));
  for(const k of ['deploymentEnabled','reentryAuthorized','rollbackVerified','deviceWritesEnabled'])
   assert.throws(()=>verifyMaintenance({...report,[k]:true},'postcompare'));
 });

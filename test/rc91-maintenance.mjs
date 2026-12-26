@@ -9,6 +9,7 @@ import {diskObservation,requireStable} from './rc91-local-admission.mjs';
 import {validatedProbe} from './rc91-transient-trial.mjs';
 import {maintenanceReference} from '../lib/rc91-maintenance.mjs';
 
+const originalCapture=1798295876219;
 const check=x=>{if(!x)throw Error('Maintenance observation incomplete')};
 // No private key file is opened. Only metadata and the literal inventory
 // name are used on the VE. Do not return the name to the operator.
@@ -82,21 +83,37 @@ meta=$( ${inventory}
 printf '%s\\n' "\${meta%%$'\\n'*}"
 `;
 }
+// The two encrypted references stay in the guest shell. They are sent
+// verbatim to the local TMSH PTY only, never to a subprocess command line,
+// device output, the controller, Git or a browser. Do not decrypt them.
+const protectedInventory=inventory.replace('print(n)\nPY',String.raw`print(n)
+for value in (a["passphrase"],b["passphrase"]):
+ need(re.match(r"^\$M\$[A-Za-z0-9+/=._$-]{10,320}$",value))
+ print(value)
+PY`);
 export function bindingScript(expected){
  check(/^17\.5\.1\.6 0\.0\.25 nominal Standalone(?: [0-9a-f]{64}){3}$/.test(expected));
  return 'IFS= read -r -t 10 expected || exit 69\n'+validatedProbe()+`
 set -eo pipefail
 unset LC_ALL
 [[ "$mode" = PTY && "$first" = "$expected" ]] || exit 75
-meta=$( ${inventory}
+set +x
+ulimit -c 0
+meta=$( ${protectedInventory}
 ) || exit 79
-key=\${meta#*$'\\n'}
+mapfile -t fields <<< "$meta"
+unset meta
+[[ "\${#fields[@]}" = 4 ]] || exit 80
+key=\${fields[1]}
 [[ "$key" =~ ^/Common/[A-Za-z0-9_][A-Za-z0-9._-]{0,99}\\.key$ ]] || exit 80
 cert=\${key%.key}.crt
 [[ "$(snapshot)" = "$first" ]] || exit 78
-result=$(interactive_check "create ltm profile client-ssl /Common/studio91_check_binding defaults-from /Common/clientssl cert-key-chain replace-all-with { studio91 { cert $cert key $key } }") || { case "$result" in STAGE) exit 81;; SUBMIT) exit 82;; DISCARD) exit 83;; *) exit 84;; esac; }
-[[ "$(snapshot)" = "$first" ]] || exit 78
-echo "$result"
+for index in 2 3; do
+ result=$(interactive_check "create ltm profile client-ssl /Common/studio91_check_binding defaults-from /Common/clientssl cert-key-chain replace-all-with { studio91 { cert $cert key $key passphrase \${fields[$index]} } }") || { case "$result" in STAGE) exit 81;; SUBMIT) exit 82;; DISCARD) exit 83;; *) exit 84;; esac; }
+ [[ "$(snapshot)" = "$first" ]] || exit 78
+ case "$result" in CLEAN|INCONCLUSIVE|"REJECTED "01??????:3) echo "$result";; *) exit 85;; esac
+done
+unset fields
 `;
 }
 export function parseSSL(stdout,snapshot){
@@ -108,7 +125,7 @@ export function parseSSL(stdout,snapshot){
 function measure(sample,layout,root,key,capture){
  const {result,inputs,current}=sample;
  diskObservation(result);
- check(result.purpose==='checkpoint-compare'&&result.checkpoint.capturedAt===1798295876219&&
+ check(result.purpose==='checkpoint-compare'&&result.checkpoint.capturedAt===originalCapture&&
    Date.now()-result.finished<10000&&inputs.length===2&&inputs[0][1].host!==inputs[1][1].host&&
    inputs.every(([,b],i)=>b.modules===result.profiles[i].modules));
  const disks=inputs.map(pair=>diskListing(...pair));
@@ -128,15 +145,18 @@ export async function maintenancePair(inspect,root,key,mode,layout){
  check(capture||['postcompare','postssl','postcapacity','postprovision'].includes(mode));
  const first=inspect();
  const ref=measure(first,layout,root,key,capture);
- let last=first,ssl=null,reports;
+ let last=first,ssl=null,reports,settings;
  if(mode==='postssl'||mode==='postcapacity'||mode==='postprovision'){
   try{
    if(mode==='postssl'){
     const pair=first.inputs[1],snapshot=pair[1].snapshot;
     console.error('Checking the resident SSL binding');
     const out=run(pair,bindingScript(snapshot));
-    ssl=parseSSL(out,snapshot);
-    console.error('SSL transaction discarded');
+    const lines=out.split('\n');
+    check(lines.length===4&&lines[3]==='');
+    settings=lines.slice(1,3).map(s=>parseSSL(lines[0]+'\\n'+s+'\\n',snapshot));
+    ssl=settings[0]===settings[1]?settings[0]:'INCONCLUSIVE';
+    console.error('Both SSL transactions discarded');
    }else{
     reports=await maintenanceRequests(first.inputs,mode==='postcapacity');
    }
@@ -152,7 +172,7 @@ export async function maintenancePair(inspect,root,key,mode,layout){
  return {...last.result,started:first.result.started,purpose:mode,authorization:'STUDIO_OPERATOR',
   deviceWritesEnabled:false,independentApprovalRequired:false,maintenance:{capturedAt:ref.at,comparison:capture?'PENDING':'MATCH',
    layoutMatched:true,metadataMatched:true,passphraseRepresentationDifferent:true,
-   sslBinding:ssl,serviceVerified:false},...(reports?{reports,provisioned:false,licenseVerified:false}:{})};
+   sslBinding:ssl,...(settings?{savedAndRunning:settings}:{}),serviceVerified:false},...(reports?{reports,provisioned:false,licenseVerified:false}:{})};
 }
 
 export function verifyMaintenance(result,mode){
@@ -160,11 +180,16 @@ export function verifyMaintenance(result,mode){
  check(['postcapture','postcompare','postssl','postcapacity','postprovision'].includes(mode)&&result.purpose===mode&&
   result.authorization==='STUDIO_OPERATOR'&&result.independentApprovalRequired===false&&result.deviceWritesEnabled===false);
  const {capturedAt,sslBinding}=result.maintenance,capture=mode==='postcapture';
- check(Number.isSafeInteger(capturedAt)&&capturedAt>result.checkpoint.capturedAt&&
+ check(result.checkpoint.capturedAt===originalCapture&&Number.isSafeInteger(capturedAt)&&capturedAt>result.checkpoint.capturedAt&&
   (capture?capturedAt===result.finished:capturedAt<result.started)&&
   (mode==='postssl'?/^(VALIDATED_DISCARDED|INCONCLUSIVE|REJECTED 01[0-9a-fA-F]{6}:3)$/.test(sslBinding):sslBinding===null));
+ const settings=result.maintenance.savedAndRunning;
+ if(mode==='postssl'){
+  check(Array.isArray(settings)&&settings.length===2&&settings.every(s=>typeof s==='string'&&/^(VALIDATED_DISCARDED|INCONCLUSIVE|REJECTED 01[0-9a-fA-F]{6}:3)$/.test(s)));
+  check(sslBinding===(settings[0]===settings[1]?settings[0]:'INCONCLUSIVE'));
+ }
  check(same(result.maintenance,{capturedAt,comparison:capture?'PENDING':'MATCH',
-  layoutMatched:true,metadataMatched:true,passphraseRepresentationDifferent:true,sslBinding,serviceVerified:false}));
+  layoutMatched:true,metadataMatched:true,passphraseRepresentationDifferent:true,sslBinding,...(mode==='postssl'?{savedAndRunning:settings}:{}),serviceVerified:false}));
  if(mode==='postcapacity'||mode==='postprovision')verifyProvisionReports(result,mode==='postcapacity');
  else check(result.reports===undefined);
  return result;
