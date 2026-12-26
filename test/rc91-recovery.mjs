@@ -4,7 +4,7 @@ import {userInfo} from 'node:os';
 import {isDeepStrictEqual} from 'node:util';
 import {readFileSync} from 'node:fs';
 import {original} from '../scripts/rc88-admission.mjs';
-import {readBackupKey,protectedFile,verifyBundle,verifyDirectory,sha} from '../lib/rc88-saved-config.mjs';
+import {readBackupKey,readDiskKey,protectedFile,verifyBundle,verifyDirectory,sha} from '../lib/rc88-saved-config.mjs';
 import {reviewPair} from './rc58-review.mjs';
 import {diagnoseUpdates} from '../lib/update-signals.mjs';
 import {comparePair} from './rc88-pair.mjs';
@@ -61,7 +61,12 @@ export async function recoverPair(host,pins,sockets,anchor,args,receipt,mode='in
    console.error('Authenticating both encrypted VM disks');
    const {verifyDiskPair}=await import('../scripts/rc88-vm-backup.mjs');
    const {archive}=JSON.parse(protectedFile(parent+'/'+planFile,32768));
-   const disks=await verifyDiskPair(archive.id,archive.pin,key);
+   const diskKey=readDiskKey();
+   let disks;
+   try{
+    check(!diskKey.equals(key));
+    disks=await verifyDiskPair(archive.id,archive.pin,diskKey);
+   }finally{diskKey.fill(0)}
    check(disks.verifiedStreams===2&&disks.disks.length===2&&disks.disks.every(d=>
     d.vmIdentityMatched===true&&d.attachedDisks===1&&d.bootSignature===true&&d.guestRestoreTested===false));
    check(isDeepStrictEqual(before,original()));

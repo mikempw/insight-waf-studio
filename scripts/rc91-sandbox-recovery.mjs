@@ -18,7 +18,7 @@ if(import.meta.main)try{
  const trial=scope==='requalify-rc91'||scope==='diskcheck-rc91';
  const [receipt,anchor,pins,...sockets]=args;
  check(process.platform==='linux'&&process.getuid()>0&&sockets.length===3&&studioEnrolled()&&
-  fstatSync(3).isFIFO()&&original().binding.inventory===anchor);
+  fstatSync(3).isFIFO()&&(scope!=='diskcheck-rc91'||fstatSync(4).isFIFO())&&original().binding.inventory===anchor);
  const raw=readFileSync(userInfo().homedir+'/.local/state/insight-studio/rc57-incidents/expectations.json');
  check(sha(raw)===anchor);
  const {targets,pins:expected}=JSON.parse(raw),host=targets[0].host;
@@ -26,7 +26,7 @@ if(import.meta.main)try{
  const started=Date.now();
  const run=spawnSync(process.execPath,['test/ve-protocol.mjs','root',host,pins,scope+'@'+host,...sockets,anchor,receipt],
   {cwd:fileURLToPath(new URL('../',import.meta.url)),input:request88(scope),encoding:'utf8',
-   stdio:['pipe','pipe','inherit',3],maxBuffer:32768,timeout:scope==='diskcheck-rc91'?2400000:trial?900000:540000});
+   stdio:['pipe','pipe','inherit',3,...(scope==='diskcheck-rc91'?[4]:[])],maxBuffer:32768,timeout:scope==='diskcheck-rc91'?2400000:trial?900000:540000});
  check(!run.error&&run.status===0);
  const result=response88(scope,run.stdout);
  check(result.started>=started&&result.finished<=Date.now()&&result.byteRestoreChecked===true&&
