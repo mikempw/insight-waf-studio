@@ -15,7 +15,7 @@ const reasons={
  EXPIRED:'The five-minute review expired. Check the target again.',
  BUSY:'Another operator request is running. Check deployment status shortly.'
 };
-export function planActions(parent,api,change,current=()=>true){
+export function planActions(parent,api,change,current=()=>true,target=null){
  const panel=document.createElement('section');
  panel.className='planVerify';
  parent.append(panel);
@@ -59,7 +59,9 @@ export function planActions(parent,api,change,current=()=>true){
   if(status==='REVIEWED'||status==='RETAINED'){
    add('strong','Change');add('pre',r.change);
    add('strong','Rollback');add('pre',r.undo);
-   if(status==='REVIEWED'&&r.change===change){
+   if(status==='REVIEWED'&&target&&target!==r.management){
+    add('p','This controller is enrolled for a different BIG-IP. Return to Targets and check the management address.');
+   }else if(status==='REVIEWED'&&r.change===change){
     add('p','Strict Rust and WebAssembly checks passed. MCPD validated the change and combined rollback. The service is healthy.');
     for(const risk of r.risks)add('p',risk.reason);
     add('p','Approval expires in five minutes. This changes the running configuration only. Confirm the target, maintenance window and '+(r.probeChanges?'expected service response change.':'expected service response.'));

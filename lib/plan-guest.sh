@@ -6,8 +6,9 @@ same(){ local now; now=$(snapshot) && [[ $now = "$1" ]]; }
 batch(){ local r; r=$(interactive_check "$@") && [[ $r = CLEAN ]]; }
 inventory(){
  scoped_ltm || return 1
+ tmsh -q -c 'cd /; list net vlan recursive' || return 1
  if [[ $network_plan = yes ]]; then
-  tmsh -q -c 'cd /; list net vlan recursive; list net route-domain recursive; list net self recursive; list net route recursive' || return 1
+  tmsh -q -c 'cd /; list net route-domain recursive; list net self recursive; list net route recursive' || return 1
  fi
  if [[ $profiles = yes ]]; then
   tmsh -q -c 'cd /; list ltm profile client-ssl recursive; list ltm profile server-ssl recursive' || return 1
@@ -21,7 +22,7 @@ other(){
  /^[^[:space:]}]/ {
   key=$0
   sub(/ \{.*$/,"",key)
-  sub(/ Common\//," /Common/",key)
+  if(match(key,/ [a-zA-Z0-9_-][a-zA-Z0-9_.-]*\//)) key=substr(key,1,RSTART) "/" substr(key,RSTART+1)
   skip=(key in touched)
  }
  !skip {print}
