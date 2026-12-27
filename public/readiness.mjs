@@ -155,11 +155,17 @@ function render(dialog){
  summary.id='readinessSummary';
  intro.append(label,summary);
  if(!offline){
-  intro.append(element('h3','Recorded standalone example · Pool priority'),
+  intro.append(element('h3','Check a transaction'),
+   element('p','Choose Configure a BIG-IP and verify a guided task or a single-device plan. Select Check on enrolled BIG-IP, then review the device, commands and rollback before approving.'),
+   element('p','The connected operator checks typed LTM, TLS and network edits on standalone TMOS 17.5.1.6 build 0.0.25. WAF publication, HA, fleet deployment and saving across restarts are unavailable.'),
+   element('p','If the control is missing, sign in on the Linux or WSL operator with live plans enabled. The evaluation container supports simulation only.'));
+  const example=element('details');
+  example.append(element('summary','Original command-line example for pool priority'),
    element('p','TMOS 17.5.1.6 build 0.0.25 · ASM + LTM or APM + LTM. The tested service moves qa_backend_b on qa_origin from priority 5 to 15. Rollback restores 5.'),
    element('p','From the enrolled Linux controller, run the review command first. Check the target and traffic impact before approving.'),
    element('code','node scripts/studio-live.mjs review'),
-   element('p','The command shown here is for this example. For other supported plans, use Check on enrolled BIG-IP at Approval. Offline results alone cannot authorize deployment.'));
+   element('p','This command applies only to this example. Offline results alone cannot authorize deployment.'));
+  intro.append(example);
  }
  const local=document.documentElement.dataset.localSummary==='yes';
  if(local){

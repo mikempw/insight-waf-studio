@@ -24,11 +24,16 @@ with tempfile.TemporaryDirectory() as directory, sync_playwright() as pw:
                 time.sleep(.1)
         assert proc.poll() is None
         browser = pw.chromium.launch(executable_path=os.getenv("BROWSER"))
-        page = browser.new_page(service_workers='block')
+        page = browser.new_page(service_workers='block',viewport={'width':int(os.getenv('TEST_WIDTH','1280')),'height':820})
         page.set_default_timeout(6000)
         errors, calls = [], []
         page.on("pageerror", lambda e: errors.append(str(e)))
         page.goto(url)
+        # These requests cannot reach the controller without a Studio session.
+        assert page.evaluate("""async()=> (await fetch('/api/deployment/status',{
+          method:'POST',headers:{'Content-Type':'application/json'},body:'{}'})).status""")==401
+        assert page.evaluate("""async()=> (await fetch('/api/deployment/status',{
+          method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer wrong'},body:'{}'})).status""")==403
         page.click('#access')
         page.fill('#token',token)
         page.click('#connect')
@@ -57,12 +62,27 @@ with tempfile.TemporaryDirectory() as directory, sync_playwright() as pw:
         assert calls == []
         click('Check on enrolled BIG-IP')
         expect(flow).to_contain_text('Ready for live approval')
+        assert flow.evaluate('d=>d.scrollWidth<=d.clientWidth')
         assert set(calls[0][1])=={'change'} and calls[0][1]['change'].splitlines()[0]==change
         click('Approve and deploy to 192.0.2.5')
         expect(flow).to_contain_text('Running configuration changed')
         click('Roll back on 192.0.2.5')
         expect(flow).to_contain_text('Configuration and service restored')
         assert calls[1:]==[(v,{'receipt':receipt}) for v in ['deploy','rollback']]
+        page.keyboard.press('Escape')
+        page.click('#openVerify')
+        page.locator('#vFile').set_input_files({'name':'shop.conf','mimeType':'text/plain',
+            'buffer':b'#TMSH-VERSION: 17.5.1.6\nsys global-settings { hostname shop.invalid }\n'})
+        expect(page.locator('#vBaseline')).to_contain_text('shop.conf')
+        page.locator('#vBatch').fill(change)
+        page.click('#vRun')
+        live=page.locator('#vItems').get_by_role('button',name='Check on enrolled BIG-IP')
+        expect(live).to_be_visible()
+        live.click()
+        expect(page.locator('#vItems')).to_contain_text('Proposal changed')
+        # A receipt for another proposal must never create a deploy control.
+        assert calls[-1]==('review',{'change':change})
+        expect(page.locator('#vItems').get_by_role('button',name='Approve and deploy to 192.0.2.5')).to_have_count(0)
         assert not errors,errors
         browser.close()
         print('PASS Chrome wizard, real WASM, authenticated session and simulated MCP response sequence')

@@ -1,12 +1,14 @@
 # Insight BIG-IP Studio 1.0 operator guide
 
+For the current connected application, see [Deploy a verified transaction in Studio](STUDIO-DEPLOYMENT.md). The fixed command below remains available for the original 1.0.0 example.
+
 ## Choose the right workflow
 
 Use the offline editor for configuration review, modeled TMSH transactions, WAF authoring, configuration differences and inverse generation. An offline pass applies to modeled behavior. A native validation result reports what MCPD accepted on a particular build and baseline. Neither predicts every TMM traffic outcome.
 
 The web app supports optional trusted VE checks and customer Git workflows. Browser simulation approval cannot authorize a live write. Git commits and pull requests cannot authorize one either. The Linux operator package owns the live MCP tools, SSH connection, local approval and private journal. It needs no LLM or external signing server.
 
-## Live deployment scope
+## Fixed command scope
 
 Only one operation is qualified in 1.0. It changes the running priority of member B from 5 to 15. Use a maintenance window with no other writers. The change moves new requests from A to B. The inverse restores priority 5. It does not save to startup configuration, synchronize an HA group or promise preservation of existing sessions.
 

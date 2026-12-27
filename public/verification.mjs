@@ -1336,6 +1336,8 @@ export function verification({$,work,api,secured,host,download,livePlans}){
         const token=generation,proposal=commands.value;
         planActions($('vItems'),api,proposal.trim(),()=>dialog.open&&token===generation&&commands.value===proposal&&sameInputs(draft)&&livePlans());
       }
+      if(!livePlans?.()&&document.documentElement?.dataset?.edition!=='offline'&&!merge&&!waf&&!blocked&&!constraint&&generatedRecovery(tx))
+        item('Check on an enrolled BIG-IP','Sign in on the live Studio operator to check this transaction against the actual running configuration. A fresh review and verified inverse are required before deployment.');
       const priority='modify ltm pool /Common/qa_origin members modify { /Common/qa_backend_b:8443 { priority-group 15 } }';
       if(!livePlans?.()&&document.documentElement?.dataset?.edition!=='offline'&&!merge&&!waf&&!blocked&&!uncertain&&
           tx.status==='PASS'&&tx.rollback_gate?.verified&&commands.value.trim()===priority&&

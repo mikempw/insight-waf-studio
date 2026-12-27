@@ -238,6 +238,23 @@ const args=process.argv.slice(2);
 if(args.length===0){
  const {productReport}=await import('../lib/live-qualification.mjs');
  const product=productReport();
+ const {catalog,contract}=await import('../public/change-wizard.mjs');
+ const {planQualification}=await import('../lib/plan-qualification.mjs');
+ product.studioTransactions={
+  installationVerified:planQualification(),targetAuthorized:false,
+  scope:'Typed standalone transactions on TMOS 17.5.1.6 build 0.0.25',
+  tasks:catalog.flatMap(([id,,...tasks])=>tasks.filter(task=>contract(id,task).validation!=='intent only')
+   .map(task=>({module:id,task}))).concat({module:'ltm',task:'Pool member priority'}),
+  workflow:'Sign in on the enrolled controller and select Check on enrolled BIG-IP. See STUDIO-DEPLOYMENT.md.',
+  exclusions:['Arbitrary TMSH','Merges','Policy publication','HA or fleet','Startup configuration']
+ };
+ product.scope.operator='Original fixed command only. See studioTransactions for the connected application.';
+ if(!product.studioTransactions.installationVerified){
+  product.blockers.push('Verify the Studio transaction adapter, paired service evidence and Rust engine.');
+  product.deploymentEnabled=false;
+  product.productionReady=false;
+  product.status='HOLD';
+ }
  // The paired model corpus must be intact. Historical incidents and the
  // quality of an optional HA handoff remain separate from this scope.
  const required=Object.keys(snapshots).filter(s=>/^test\/rc(88|91)-/.test(s));

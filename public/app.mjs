@@ -77,7 +77,7 @@ async function api(path,obj={},operator=''){
 }
 async function refresh(){
   state=await api('state');
-  $('status').textContent=state.demo?'Signed in':'Review only';
+  $('status').textContent=state.livePlans?'Live operator':state.demo?'Signed in':'Review only';
   $('access').textContent='Sign out';
   const identity=state.identity;
   inbox.identify(identity);

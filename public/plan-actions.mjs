@@ -1,5 +1,9 @@
 // Browser requests review only. No transport details or device credentials.
 const reasons={
+ ENGINE:'Use the tested operator package, paired evidence and executable Rust engine.',
+ UNCONFIRMED:'Check target.json, known_hosts, plan-service.json and the private journal on the operator.',
+ CONNECT:'Check the enrolled host key, controller SSH agent and BIG-IP readiness.',
+ READINESS:'Check TMOS version, standalone role, provisioning and the device lock.',
  UNSUPPORTED_TASK:'This command has no typed live adapter. Use the supported wizard tasks.',
  UNSUPPORTED_SYNTAX:'Use a bounded wizard transaction without CLI control lines.',
  REPEATED_OBJECT:'Combine edits to the same object into one supported task.',
@@ -17,7 +21,9 @@ const reasons={
 };
 export function planActions(parent,api,change,current=()=>true,target=null){
  const panel=document.createElement('section');
- panel.className='planVerify';
+ panel.className='planVerify livePlan';
+ panel.setAttribute('aria-label','Live deployment');
+ panel.setAttribute('aria-live','polite');
  parent.append(panel);
  const add=(tag,text)=>{
   const e=document.createElement(tag);
@@ -25,6 +31,7 @@ export function planActions(parent,api,change,current=()=>true,target=null){
  };
  function action(label,op,args){
   const button=add('button',label);button.type='button';
+  if(op==='deploy'||op==='rollback')button.className='primary';
   button.onclick=async()=>{
    if(!panel.isConnected||!current())return;
    panel.replaceChildren();
@@ -38,7 +45,8 @@ export function planActions(parent,api,change,current=()=>true,target=null){
     show(result);
    }catch(e){
     panel.replaceChildren();
-    const reason=reasons[/\(([A-Z_]+)\)/.exec(e.message)?.[1]];
+    const code=/\(([A-Z_]+)\)/.exec(e.message)?.[1];
+    const reason=reasons[code]||(code?.startsWith('RUST_')?reasons.RUST_REJECTED:null);
     add('h3','Deployment needs attention');
     add('p',e.message+' '+(reason||'Check controller enrollment, connectivity and the last recorded state.'));
     if(op==='deploy'||op==='rollback')add('p','Do not retry an uncertain write. Check the journal first.');
@@ -52,6 +60,10 @@ export function planActions(parent,api,change,current=()=>true,target=null){
    add('p','No pending deployment on '+r.management+'.');
    if(change)action('Check on enrolled BIG-IP','review',{change});
    return;
+  }
+  if(status==='REVIEWED'&&r.change!==change){
+   add('h3','Proposal changed');
+   add('p','The reviewed transaction does not match this revision. Recheck the original plan.');return;
   }
   add('h3',({REVIEWED:'Ready for live approval',RETAINED:'Running configuration changed',RESTORED:'Configuration and service restored',
    RECOVERED_FAILURE:'Deployment failed and was rolled back'})[status]||'Unconfirmed deployment');

@@ -6,7 +6,7 @@ import {DatabaseSync} from 'node:sqlite';
 import {get} from 'node:http';
 import {settings} from './studio-live.mjs';
 import {hash} from '../lib/live-verify.mjs';
-import {qualification} from '../lib/live-qualification.mjs';
+import {planQualification} from '../lib/plan-qualification.mjs';
 import {requirePlan as check} from '../lib/verified-plan.mjs';
 import {callPlan} from '../lib/plan-mcp.mjs';
 
@@ -36,7 +36,7 @@ export async function runPlan(action,args,user,valid){
  busy=true;
  try{
   const {uid,homedir}=userInfo();
-  check(process.platform==='linux'&&process.arch==='x64'&&uid>0&&qualification().ready,'ENGINE');
+  check(process.platform==='linux'&&process.arch==='x64'&&uid>0&&planQualification(),'ENGINE');
   const dir=homedir+'/.insight-studio-live';
   check(/^\/[A-Za-z0-9_./-]+$/.test(dir),'ENROLLMENT');
   function safe(name){
