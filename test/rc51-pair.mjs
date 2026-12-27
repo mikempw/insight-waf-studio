@@ -31,8 +31,8 @@ tmsh -q show cm sync-status |grep -Eq '^Status +Standalone$'
 [ "$(tmsh -q list cm device one-line | wc -l)" = 1 ]
 [ -z "$(tmsh -q -c 'cd /;list ltm node recursive;list ltm pool recursive;list ltm virtual recursive;list net vlan recursive;list net self recursive')" ]
 `;
-export async function paired(a,b,action,which,secret){
- assert.ok(commands.includes(action)&&['1','2'].includes(which));
+export async function paired(a,b,action,which,secret,disposable=false){
+ assert.ok((commands.includes(action)||(disposable===true&&['mirror','mirrored'].includes(action)))&&['1','2'].includes(which));
  const i=Number(which),args=i===1?a:b;
  const hosts=[a,b].map(x=>x.at(-1).split('@').at(-1));
  assert.ok(hosts.every(isIPv4)&&hosts[0]!==hosts[1]);
@@ -116,6 +116,15 @@ tmsh -q show sys failover |awk '$1=="Failover"{print $2}'`);
  const roles=[status(a),status(b)];
  assert.deepEqual([...roles].sort(),['active','standby']);
  const inventory=`tmsh -q -c 'cd /; list ltm node recursive; list ltm pool recursive; list ltm virtual recursive; list ltm virtual-address recursive'`;
+ if(action==='mirror'){
+  for(const x of [a,b])assert.equal(ssh(x,inventory),'');
+  ssh(args,`
+tmsh -q show cm sync-status|grep -Eq '^Status +In Sync$'
+tmsh -q list cm device "$me" mirror-ip|grep -Eq 'mirror-ip (any6|any|::|0.0.0.0)$'
+tmsh -q modify cm device "$me" mirror-ip 198.18.78.${i} </dev/null
+tmsh -q list cm device "$me" mirror-ip|grep -Fq 'mirror-ip 198.18.78.${i}'`);
+  return {...result,requested:true};
+ }
  const hash=(x,peer=false)=>ssh(x,inventory+(peer?" |sed -E '/^    vs-index [0-9]+$/d'":"")+" |sha256sum |cut -d' ' -f1");
  if(action==='inspect'){
   const digests=[hash(a,true),hash(b,true)];
@@ -133,9 +142,16 @@ tmsh -q show sys failover|grep -q '^Failover active'
 test "$(${inventory}|sha256sum|cut -d' ' -f1)" = '${expected}'
 `;
  const before=ssh(args,inventory);
- if(action==='service'){
+ if(action==='service'||action==='mirrored'){
   assert.equal(before,'');
   const add=priority.slice(4).map(c=>c.replace('qa_client','qa_ha_client'));
+  if(action==='mirrored'){
+   for(const [n,x] of [a,b].entries())ssh(x,
+    'tmsh -q list cm device "$me" mirror-ip|grep -Fq "mirror-ip 198.18.78.'+(n+1)+'"');
+   // The return path must follow the active unit across a handoff.
+   add.unshift('create net self /Common/qa_ha_float address 198.18.78.6/29 vlan /Common/qa_ha_back allow-service none traffic-group /Common/traffic-group-1');
+   add[add.length-1]+=' mirror enabled';
+  }
   ssh(args,guardActive+add.map(c=>"tmsh -q -c '"+c+"' </dev/null").join('\n'));
   return {...result,requested:true};
  }
@@ -157,6 +173,11 @@ test "$(${inventory}|sha256sum|cut -d' ' -f1)" = '${expected}'
  }
  assert.equal(action,'remove');
  assert.equal(before,normalized(before));
- ssh(args,guardActive+['virtual qa_vip','pool qa_origin','node qa_backend_b','node qa_backend_a'].map(item=>"tmsh -q delete ltm "+item+" </dev/null").join('\n'));
+ const remove=['virtual qa_vip','pool qa_origin','node qa_backend_b','node qa_backend_a'].map(item=>"tmsh -q delete ltm "+item+" </dev/null");
+ if(disposable===true&&/\n    mirror enabled\n/.test(before)){
+  ssh(args,"tmsh -q list net self qa_ha_float|grep -Fq 'address 198.18.78.6/29'");
+  remove.push('tmsh -q delete net self qa_ha_float </dev/null');
+ }
+ ssh(args,guardActive+remove.join('\n'));
  return {...result,requested:true};
 }

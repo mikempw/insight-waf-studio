@@ -7,6 +7,7 @@ import live from './rc51-live.json' with {type:'json'};
 test('HA tool rejects arbitrary operations, duplicate targets and invalid selectors before SSH',async()=>{
  const a=['root@192.0.2.1'],b=['root@192.0.2.2'];
  await assert.rejects(paired(a,b,'execute','1'));
+ for(const step of ['mirror','mirrored'])await assert.rejects(paired(a,b,step,'1'));
  await assert.rejects(paired(a,a,'inspect','1'));
  await assert.rejects(paired(a,b,'service','0'));
 });
