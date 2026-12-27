@@ -22,6 +22,8 @@ test('synthetic paired wizard record requires both real profiles, full event cou
  for(const [group,lines] of Object.entries(batches)){
   synthetic[group]=['asm,ltm','apm,ltm'].map(modules=>({
    result:'OBSERVED',status:'OBSERVED',build:'0.0.25',version:'17.5.1.6',modules,cleanup:true,replayRejected:true,productionApproved:false,
+   ...(group==='service'?{idle:{status:'OBSERVED',modules,productionApproved:false,intervals:[15,20,25,35],
+    samples:Array(8).fill('A'.repeat(16)),elapsedMs:[15000,20000,25000,35000]}}:{}),
    events:[...lines.flatMap(()=>['REVIEWED','RETAINED','RETAINED']),...lines.map(()=>'RESTORED'),'AVAILABLE'],
    proposals:lines.map(hash),tasks:lines.flatMap(line=>compileProposal(line).map(r=>r.task)),
    ...(group==='interface'?{managementChecks:['before','before','after','before'],samples:[]}:{samples:Array(lines.length*4).fill('A'.repeat(16))})
@@ -29,6 +31,7 @@ test('synthetic paired wizard record requires both real profiles, full event cou
  }
  matchBatches(synthetic);
  for(const change of [
+  e=>e.service[1].idle.samples.pop(),e=>e.service[0].idle.elapsedMs[2]=1000,e=>delete e.service[0].idle,
   e=>delete e.interface, e=>e.ssl.reverse(),e=>e.interface[1].managementChecks.pop(),e=>e.service[0].events.pop(),
   e=>e.network[0].samples.splice(0,1,'B'.repeat(16)), e=>e.service[1].samples.pop(), e=>e.network[0].tasks.pop(),
   e=>e.ssl[1].proposals.splice(0,1,'0'.repeat(64)),e=>e.ssl[1].cleanup=false,e=>e.service[1].productionApproved=true,

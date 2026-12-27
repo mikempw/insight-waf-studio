@@ -11,6 +11,7 @@ import {sandboxClosure} from '../scripts/rc94-audit.mjs';
 import {poolImplementation} from '../lib/rc94-admission.mjs';
 import {deploymentJournal} from '../lib/rc88-deployment-journal.mjs';
 import {connect,isolated,observe} from './rc94-isolated.mjs';
+import {matrixScope,matrixTrial} from './attended-matrix.mjs';
 import {wizardScope,wizardTrial} from './attended-wizard.mjs';
 import {qualifyLive} from './live-priority-ve.mjs';
 import {workflow} from './rc94-workflow.mjs';
@@ -21,7 +22,7 @@ const check=ok=>{if(!ok)throw Error('Attended exercise unconfirmed')};
 const root=userInfo().homedir+'/.local/state/insight-studio';
 export function trialCode(){
  return sha(JSON.stringify([recoveryCode(),poolImplementation(),...['rc94-attended.mjs','rc51-pair.mjs',
-  'attended-wizard.mjs','attended-service-recovery.mjs','attended-self.mjs','attended-http.mjs','interface-recovery.mjs','wizard-ltm-qualification.mjs','wizard-profile-qualification.mjs','wizard-network-qualification.mjs',
+  'attended-matrix.mjs','ve-corpus.mjs','../offline/src/probe.sh','attended-wizard.mjs','attended-service-recovery.mjs','attended-self.mjs','attended-http.mjs','attended-idle.mjs','interface-recovery.mjs','wizard-ltm-qualification.mjs','wizard-profile-qualification.mjs','wizard-network-qualification.mjs',
   'live-priority-ve.mjs','../lib/verified-plan.mjs','../lib/plan-runtime.mjs','../lib/plan-journal.mjs','../lib/plan-mcp.mjs','../package-lock.json','../lib/studio-mcp.mjs','../lib/plan-tools.mjs','../lib/plan-guest.sh','../lib/plan-times.sh','../lib/plan-profiles.sh','../lib/plan-defaults.sh','../lib/plan-domain.sh','../lib/plan-monitor.sh',
   '../public/change-wizard.mjs','../public/rollback-evidence.mjs','../lib/live-qualification.mjs','../evidence/live-1.0.json','../lib/live-priority.mjs','../lib/live-guest.sh','../lib/live-guard.sh','../lib/live-verify.mjs',
   'plan-cleanup.mjs','rc94-isolated.mjs','rc94-workflow.mjs','rc94-guard.sh','rc50-channel.sh','rc50-journal.mjs','rc91-transaction-replay.mjs',
@@ -85,6 +86,15 @@ export async function exercise(scope,host,sockets,anchor,step,side){
   const result=await paired(links[0].guest,links[1].guest,step,side,step==='trust'?'tty':undefined,true);
   check(current());
   record(action+'-result',result);
+  return result;
+ }
+ const matrix=matrixScope(step);
+ if(matrix){
+  check(scope==='workflow94'&&index===0&&grant.wizardFixture===matrix&&grant.expires>Date.now()+1860000);
+  record(step+'-intent',{step,paired:true,validationOnly:true});
+  const result=await matrixTrial(step,links,grant,async()=>{check(current())});
+  check(current());
+  record(step+'-result',result);
   return result;
  }
  const wizard=wizardScope(step);

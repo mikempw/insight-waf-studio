@@ -8,6 +8,7 @@ import {callPlan} from '../lib/plan-mcp.mjs';
 import {hash} from '../lib/live-verify.mjs';
 import {compileProposal} from '../lib/verified-plan.mjs';
 import {selfFacts} from './attended-self.mjs';
+import {idleTrial} from './attended-idle.mjs';
 import {wizardHttp} from './attended-http.mjs';
 import {serviceBatch,editBatch} from './wizard-ltm-qualification.mjs';
 import {networkBatches,interfaceBatch} from './wizard-network-qualification.mjs';
@@ -18,6 +19,7 @@ const suites={
  'wizard-preflight':[],
  'wizard-dependencies':[profileBatch,...networkBatches],
  'wizard-service':[serviceBatch,editBatch,attachBatch],
+ 'wizard-control':[serviceBatch,editBatch,attachBatch],
  'wizard-ssl':[profileBatch],
  'wizard-network':networkBatches,
  'wizard-interface':[interfaceBatch]
@@ -44,6 +46,11 @@ tmsh -q -c 'cd /; list net route-domain recursive;list ltm node recursive connec
 }
 export async function wizardTrial(step,guest,client,confirm,ref,path,stage,linkProbe){
  assert.ok(wizardScope(step));
+ if(step==='wizard-control'){
+  const idle=await idleTrial(guest,client,confirm,ref,stage);
+  const result=await wizardTrial('wizard-service',guest,client,confirm,ref,path,stage);
+  return {...result,idle};
+ }
  if(step==='wizard-dependencies'){
   await confirm();
   selfFacts(guest,stage);
