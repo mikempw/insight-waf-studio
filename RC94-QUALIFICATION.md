@@ -72,6 +72,14 @@ The controller created a temporary IPv4 HTTP service and read back its pool and 
 
 The clean path checked 16 A, 16 B and 16 A responses on each VE. In the fault path, the device adapter deliberately withheld a successful response from the MCP service after a real guest commit. Both sides reconciled by inspection, issued one inverse, checked 16 restored responses and recorded recovery. No B sample is claimed during this fault. This test does not simulate loss of the host, a TCP interruption or a destroyed journal. See [workflow results](test/rc94-ve-workflows.json).
 
+### Guarded transaction repeat
+
+After the repeat HA tests, the host verified the original disks had received no writes during testing, restored the original VM configurations and removed the temporary disks, test networks and trial snapshots. The original module sets and TMM counts returned. F5BIGIP2 again had a different running digest across restart. Two post-boot reads matched. All 28 recorded fields matched the new baseline after the standalone trials.
+
+The [guarded repeats](test/rc94-ve-transactions.json) ran on both original VEs. The separate Studio writer lock checks contention, directory identity and guest boot. The service validates each fixed edit in a native interactive TMSH transaction, checks readiness, active role, lock and expected configuration immediately before submit, then verifies readback. Each guest completed one clean trial and one lost acknowledgement. Each trial recorded one commit and one inverse. Both journals ended in RECOVERED and passed SQLite quick checks.
+
+The lock coordinates Studio processes. It cannot prevent a separate administrator or internal process from writing between the state check and submission. The trials also do not establish recovery after a controller crash. No independent customer operation, retained production change or live traffic on a customer network was tested.
+
 ### Release decision
 
 Keep general production deployment and HA rollout disabled. The planned handoff passed with connected mirrors. Automatic takeover still has a session timeout and an uncertain election. The production backend must also exclude competing writers through commit and recovery. The sandbox path verifies an isolated operation with a mandatory return to baseline. It never retains a live production change. No customer target was contacted, and no 1.0 tag was issued.

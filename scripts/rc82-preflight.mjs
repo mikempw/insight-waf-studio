@@ -181,7 +181,9 @@ export function assessLocal({release,summary},reservation,now=Date.now(),sandbox
    update('continuity','Planned without mirroring '+observation('planned')+
     '. Planned with connected mirrors '+observation('aligned')+'. Automatic with connected mirrors '+observation('takeover')+'.',
     'Allow for reconnects without mirroring. Require an unambiguous active peer before writing and verify mirrored sessions during automatic takeover.');
-   update('adapter','Both VEs completed the mandatory inverse and lost-acknowledgement exercises using the isolated transport.',
+   update('adapter',release.historical.transactions94?
+    'Both VEs completed native transactions and lost-acknowledgement recovery under the Studio writer lock.':
+    'Both VEs completed the mandatory inverse and lost-acknowledgement exercises using the isolated transport.',
     'Verify atomic state and writer checks with the production backend. No operation is certified for retention yet.');
   }
   update('pending','Two historical records remain quarantined in the original journal.',

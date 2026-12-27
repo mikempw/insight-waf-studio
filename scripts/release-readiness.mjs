@@ -13,6 +13,7 @@ import {DatabaseSync} from 'node:sqlite';
 // Pin the historical inputs to the reviewed tree. These checks catch changed
 // fixtures, but do not authenticate an observer or replace independent review.
 const snapshots = {
+  'test/rc94-ve-transactions.json':'2a26de558c7db8c1914d23b90c72940299f346278926b2adc8485807649971f6',
   'test/rc94-ve-ha-repeat.json':'81c04741df05edfa686c76cda60ece827e50ba6f99c03c6de2d1ab37339c6fe3',
   'test/rc94-ve-handoffs.json':'28d8f6d5c8be281bdfbe3859155802e5efe23571ea998e5983df0c38c7289405',
   'test/rc94-ve-workflows.json':'f885a198047bc6442a371c0887812452ca997900ef037a164c5929c69ee17ea8',
@@ -95,7 +96,11 @@ for (const [source,sha256] of Object.entries(snapshots)) {
   try {
     const raw=readFileSync(new URL('../'+source,import.meta.url),'utf8').replaceAll('\r\n','\n');
     if (createHash('sha256').update(raw).digest('hex')!==sha256) throw Error();
-    if(source==='test/rc94-ve-ha-repeat.json'){
+    if(source==='test/rc94-ve-transactions.json'){
+      const rows=JSON.parse(raw);
+      if(!rows.every(r=>r.transaction==='TMSH_PTY'&&r.writerLock==='STUDIO'))throw Error();
+      report.historical.transactions94=checkWorkflows(rows);
+    }else if(source==='test/rc94-ve-ha-repeat.json'){
       const runs=JSON.parse(raw);
       if(runs.map(r=>r.name).join(',')!=='planned,aligned,takeover'||
         !runs.every(r=>Array.isArray(r.faults))||!runs[2].patientConnection)throw Error();

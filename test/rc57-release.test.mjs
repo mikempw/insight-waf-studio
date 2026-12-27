@@ -32,7 +32,8 @@ function run(args=[],status=1,base=root){
 
 test('release report separates historical outages, fixture recovery and validation-only evidence',()=>{
   const {evidence,historical,journal,blockers}=run();
-  assert.equal(evidence.length,40);
+  assert.equal(evidence.length,41);
+  assert.deepEqual(historical.transactions94,historical.workflows94);
   const repeat=historical.haRepeat94;
   assert.deepEqual(repeat.map(r=>r.status),['WARNING','PASS','HOLD']);
   assert.deepEqual(repeat.map(r=>r.establishedOutcome),['CONNECTION_ERROR','SURVIVED','TIMEOUT']);
@@ -182,7 +183,7 @@ test('a changed observation and missing reports cannot masquerade as evidence',t
   writeFileSync(join(base,file),readFileSync(join(root,file),'utf8').replace('XXXXX','BBBBB'));
   const report=run([],2,base);
   assert.deepEqual(report.historical,{});
-  assert.equal(report.errors.length,40);
+  assert.equal(report.errors.length,41);
 });
 
 test('controller incidents are visible even without a pending rehearsal',t=>{
