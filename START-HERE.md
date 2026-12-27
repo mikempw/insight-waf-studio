@@ -1,6 +1,6 @@
-# Insight BIG-IP Studio RC.92 · WSL lab
+# Insight BIG-IP Studio RC.93 · WSL lab
 
-[RC.92 handoff](HANDOFF-RC92.md) covers the paired sandbox checks. This candidate supports offline review. Production deployment remains disabled.
+[RC.93 handoff](HANDOFF-RC93.md) covers the paired sandbox checks. This candidate supports offline review. Production deployment remains disabled.
 
 [RC.91 release notes and handoff](HANDOFF-RC91.md) cover the connected and standalone builds. The [RC.91 MCPD rerun](test/rc91-ve-merge.json) matched the 95 RC.88 validation-only merges. Live deployment remains disabled.
 

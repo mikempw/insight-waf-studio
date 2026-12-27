@@ -245,7 +245,7 @@ export function copyObservation(result){
   ]));
  return true;
 }
-function diagnosticFields(result,fields){
+export function diagnosticFields(result,fields){
  check(exactFields(result,['result','purpose','status','validationOnly','unchanged','started','finished',
   'historicalBaselineMatched','unresolvedDrift','version','build','profiles','byteRestoreChecked',
   'archiveStateMatched','scopedBaselineMatched','quarantines','exclusiveWriterProven','rollbackVerified',
@@ -264,11 +264,15 @@ export function verifyCopy(result){
 
 // A reboot can change a protected representation. Compare the encrypted
 // reference diagnostically, never as a raw match or a new checkpoint.
+export function measureReturn(sample,root,key,socket,anchor){
+ const ref=measure(sample,null,root,key,false,'return114');
+ guardCopy(root,socket,anchor,true);
+ return ref;
+}
 export async function returnPair(inspect,root,key,socket,anchor){
  const observe=()=>{
   const sample=inspect();
-  const ref=measure(sample,null,root,key,false,'return114');
-  guardCopy(root,socket,anchor,true);
+  const ref=measureReturn(sample,root,key,socket,anchor);
   return {sample,ref};
  };
  const first=observe();
