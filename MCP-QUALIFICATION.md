@@ -52,3 +52,24 @@ The three service-related groups each used an independent HTTP listener. Across 
 Earlier TLS rehearsals exposed an unrecognized inherited CA setting, followed by intermittent first-request failures. One timeout occurred while waiting for the HTTP response before a commit. The controller refused to proceed or verified restoration. With the temporary schema observer removed, both paired reruns and the no-change idle controls passed. The underlying cause of the intermittent timeouts was not conclusively identified. Every probe has a 2.5 second total deadline and failed probes remain failures.
 
 The first port exercise revealed that a new assignment implicitly activates media and that a recursive listing abbreviates untagged membership. A subsequent attempt on the other VE required emergency rollback before the link settled. The final trial required explicit detailed membership, matching negotiated speed observations, normal receipt restoration and unchanged original running and saved configuration on each device. The helper for emergency cleanup cannot qualify an interrupted run.
+
+## WAF declarations and applied state
+
+The [WAF](evidence/paired-waf.json) and [guard](evidence/paired-guards.json) comparisons covered 180 existing declarations on each original VE. Each VE accepted 62 and rejected 118. Strict native and browser verification rejected all 118 on each. F5BIGIP1 passed all 62 accepted declarations. On the APM and LTM profile, 12 passed and 50 stayed in review. A validation-only result cannot establish that an unprovisioned module can run.
+
+The [first VE](evidence/waf-lifecycle-first.json) and the [second VE on a temporary ASM disk](evidence/waf-lifecycle-second.json) each exercised the following sequence. The second VM used a copy of its own 114 GiB disk. Studio checked the parent snapshot and absence of writes to the original, validated the provisioning commands and inverse, and checked the new module state. The original remained detached throughout the trial.
+
+| Input on a fresh ASM and LTM baseline | TMSH after commit | JSON enforcementMode | Disposition |
+|---|---|---|---|
+| RC.46 fixture 32 with virtual server and LTM binding | enabled | blocking | Readback matched, seven objects removed |
+| RC.46 fixture 44 with the same binding | enabled | blocking | **Mismatch**. The declaration requested disabled. Block this proposal. |
+| Explicit creation of a new detached policy requesting disabled | disabled | transparent | Readback matched, new policy removed |
+| Fixture 32 again | enabled | blocking | Readback matched, seven objects removed |
+
+Each row had a separate inverse and return to the empty baseline. The engine and MCPD both accepted fixture 44 for validation. Applying and reading it revealed the mismatch. The exact proposal now carries a blocking warning. Edited declarations requesting disabled mode receive a caution. Creating a detached policy does not fix an attached service, prove in-place editing, or demonstrate traffic enforcement. The export checks cover identity and mode. A populated JSON import, publication and complete field comparison with live traffic remain outside the verified controller operations. Offline browser tests include a synthetic populated policy, seven weakened controls, and byte-for-byte JSON restoration.
+
+Earlier attempts exposed a generated Bot Defense profile during the precheck for standalone ASM creation. It was the sole delta from the protected baseline. An isolated recovery linked the interrupted intent and used the verified parent policy lifecycle to restore the exact configuration. The new test verifies the equivalent declaration without staging the create interactively. Product verification already restricts interactive staging to supported LTM commands.
+
+On this build a synthetic TMSH JSON export used the basename under /var/tmp despite the supplied subdirectory. The test now uses an exclusively created random filename, checks identity and mode on the guest, and removes it. The initial synthetic file was matched to its creation time and policy before removal. Neither guest retained a fixture export. The spool can briefly expose mode 0644, so this attended helper must never handle customer data. Subsequent synthetic tests strengthened timeout cleanup without changing the TMSH request.
+
+After the copy trial F5BIGIP2 booted its unchanged original disk with APM and LTM. Studio verified both saved configuration files, readiness, full configuration load, empty service scope, restored host layout and connectivity. The boot identity and recursive running digest changed across the restart. As in the earlier RC.94 restart, the exact cause of the running digest change is unknown. Repeated observations agreed before and after removal of the disposable disk and snapshot. Subsequent comparisons use that fresh baseline.

@@ -295,17 +295,27 @@ function asmProvisioning(tx,evidence,profile){
   const probe=exact?'The APM + LTM lab VE accepted this merge for validation. A separate TMSH list check for ASM policies on TMOS 17.5.1.6 build 0.0.25 reported an '+listResult[sharedNamespaces.get('asm policy')[1]]+'. ':'';
   return probe+'Confirm ASM provisioning on the intended target. Read back the policy and test WAF enforcement on a matching sandbox before deployment. Modeled removal alone cannot establish policy availability.';
 }
-// The RC.34 disabled HTTP/cookie declaration passed validation. A separate
-// applied trial disagreed with its requested setting. Keep that observation
-// distinct from the model and from other policies, including the enabled twin.
+// Applied trials of the RC.34 HTTP/cookie declaration disagreed with the
+// requested setting. Never normalize the bytes used for evidence matching.
+const detachedWaf='In a separate lab test, creating a detached policy produced disabled mode. Check the policy attachment separately and test allowed and violating requests to verify enforcement.';
 function wafReadbackHold(tx){
   const proposal='7f79c00b46c9c71c5bda55c85d7c90b06652edced49b90aee77aa56f7631bcbb';
   if(tx?.mode!=='merge'||tx.target_version!=='17.5.1.6'||tx.native_verified!==false||
      tx.strict!==true||tx.change_report?.sha256?.proposal!==proposal)return null;
   return {proposal,version:'17.5.1.6',build:'0.0.25',modules:'asm,ltm',source:'RECORDED_VE',
-    requested:'disabled',observed:'enabled',readings:4,blocked:true,deploymentEnabled:false,
-    message:'An ASM + LTM lab VE on TMOS 17.5.1.6 build 0.0.25 accepted this merge with blocking-mode disabled. All four checks after applying it showed enabled. '+
-      'Keep the change blocked. On a matching sandbox, check the effective mode with tmsh list asm policy /Common/qa_guard blocking-mode and test both allowed and violating requests.'};
+    requested:'disabled',observed:'enabled',readings:4,targets:2,exportModeCompared:true,enforcementMode:'blocking',
+    blocked:true,deploymentEnabled:false,trafficVerified:false,
+    message:'Both ASM + LTM lab VEs on TMOS 17.5.1.6 build 0.0.25 accepted this merge requesting blocking-mode disabled. After application, both reported enabled in TMSH and enforcementMode set to blocking in the full JSON policy export. '+
+      'Keep the change blocked. On a matching sandbox, run tmsh list asm policy /Common/qa_guard blocking-mode and compare it with the exported policy. '+detachedWaf};
+}
+// An edited declaration can merit a warning even if only its whitespace
+// changed. It cannot inherit another proposal's recorded readback.
+function disabledWafDraft(tx,proposal){
+  if(tx?.mode!=='merge'||!tx.changes?.some(c=>c.object?.startsWith('asm policy ')&&c.fields?.includes('blocking-mode')))return false;
+  for(const [,body] of proposal.matchAll(/^[ \t]*asm[ \t]+policy[ \t]+[^\s{}]+[ \t]*\{([^{}]*)\}/gm)){
+    if(/(?:^|\s)blocking-mode[ \t]+disabled(?=\s|$)/.test(body.replace(/#[^\n]*/g,'')))return true;
+  }
+  return false;
 }
 // Keep the archived RC.30 forward decision and the present inverse replay
 // distinct. Neither can establish WAF enforcement on the target.
@@ -324,7 +334,7 @@ function inactiveWafHistory(tx,evidence,draft){
      !record.proposalSha256||!record.baselineSha256||report.sha256?.proposal!==record.proposalSha256||
      report.sha256.baseline!==record.baselineSha256)return '';
   return 'The archived offline check left rollback under review. This run generated an inverse and restored the modeled baseline. The ASM policy is inactive, so deployment stays blocked.'+
-    (draft.proposal.includes(' blocking-mode disabled ')?' The draft requests blocking disabled. Confirm the effective mode after activation.':'')+
+    (disabledWafDraft(tx,draft.proposal)?' The draft requests blocking disabled. Confirm the effective mode after activation.':'')+
     (record.warnings.includes('ASM_LOG_REVIEW')?' Verify log delivery separately.':'')+
     ' This check did not test traffic or live rollback.';
 }
@@ -1234,11 +1244,13 @@ export function verification({$,work,api,secured,host,download,livePlans}){
     const dependencyHold=r.traffic?.hold||r.availability?.hold||stackHold||aclHold||['CLEANUP_ONLY','RESTORED_ONLY','REJECTION_RISK'].includes(r.ltm?.forecast);
     const readback=wafReadbackHold(tx);
     if(readback)r.wafReadback=readback;
+    else if(disabledWafDraft(tx,draft.proposal))
+      r.wafModeCaution='This draft requests blocking-mode disabled. Merge acceptance alone cannot confirm the applied setting. Check TMSH and enforcementMode in the exported policy on a matching sandbox. '+detachedWaf;
     const blocked=readback?.blocked||dependencyHold||rejectedMerge||(!modelOnly&&r.recordedMerge?.blocked)||failed(tx)||failed(waf)||!rollback||decision==='BLOCK';
     const constraint=separateRollback(tx,draft.proposal);
     if(constraint){r.combinedConstraint=constraint;item("Separate rollback required",constraint.message)}
     const uncertain=r.ltm&&(r.ltm.forecast!=='ACCEPTANCE_POSSIBLE'||r.ltm.record?.bucket==='?');
-    const review=r.httpReplay||r.availability||uncertain||modelOnly||constraint||(tx&&(tx.status!=='PASS'||decision!=='READY_FOR_REVIEW'))||(waf&&waf.status!=='PASS');
+    const review=r.wafModeCaution||r.httpReplay||r.availability||uncertain||modelOnly||constraint||(tx&&(tx.status!=='PASS'||decision!=='READY_FOR_REVIEW'))||(waf&&waf.status!=='PASS');
     mark('vState',blocked?'Change blocked':review?'Review needed':'Offline checks passed',blocked?'bad':review?'review':'good');
     const status=(id,x)=>{if(x)mark(id,x.status,x.status==='PASS'?'good':failed(x)?'bad':'review')};
     status('vTx',tx);status('vWaf',waf);
@@ -1282,6 +1294,9 @@ export function verification({$,work,api,secured,host,download,livePlans}){
     if(readback){
       mark('vRisk','WAF mode mismatch','bad');
       item('WAF blocking mode differs on readback',readback.message);
+    }else if(r.wafModeCaution){
+      if(!blocked&&!constraint)mark('vRisk','Check WAF mode','review');
+      item('Confirm WAF blocking mode',r.wafModeCaution);
     }
     if(tx?.findings?.some(f=>['FILE_CONTENT','CHAIN_PAIR','SSL_FILE'].includes(f.code))&&
        tx.changes?.some(c=>c.object.startsWith('ltm profile client-ssl '))){

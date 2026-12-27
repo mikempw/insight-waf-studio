@@ -1,4 +1,9 @@
 {
+  "slot": 1,
+  "disposableCopy": false,
+  "started": 1798407965473,
+  "finished": 1798408166142,
+  "grantDigest": "d14f5856524f75ec872e3dbdf1fb80ea4acc63399b29506ac1b3411b283925ee",
   "revision": "923a3ba669671303873bafd54dd23fc31db6f8a4",
   "result": "OBSERVED",
   "status": "OBSERVED",

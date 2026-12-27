@@ -1,6 +1,7 @@
 """Exercise the recorded ASM readback hold with Chrome and the bundled worker."""
 import json
 import os
+from hashlib import sha256
 from http.server import ThreadingHTTPServer
 from pathlib import Path
 from runpy import run_path
@@ -32,47 +33,74 @@ def exercise(browser, origin, width, rows):
     at('#vLabBaseline summary').first.click()
     at('#vLabProfile').select_option('asm,ltm')
     at('#vUseLab').click()
-    for index in (0, 12, 13):
-        # Enabled twin, observed mismatch, then another disabled proposal.
-        row = rows[index]
-        at('#vMerge').fill(row['text'])
+    disabled = rows[12]['text']
+    cases = [
+        (rows[0]['text'], 'none'),
+        (disabled, 'hold'),
+        (rows[13]['text'], 'caution'),
+        (disabled.rstrip(), 'caution'),
+        (disabled.replace('blocking-mode disabled', '\n    blocking-mode\t  disabled\n   '), 'caution'),
+        (rows[0]['text'].replace('blocking-mode enabled', 'blocking-mode enabled # blocking-mode disabled\n   '), 'none'),
+    ]
+    for i, (proposal, outcome) in enumerate(cases):
+        at('#vMerge').fill(proposal)
         expect(at('#vSave')).to_be_disabled()
         at('#vRun').click()
         expect(at('#vReview')).to_be_visible()
         expect(at('#vRun')).to_be_enabled()
-        expect(at('#vItems')).to_contain_text('Accepted by the lab VE')
+        if i < 3:
+            expect(at('#vItems')).to_contain_text('Accepted by the lab VE')
         expect(at('#vTx')).to_have_text('PASS')
         expect(at('#vNative')).to_have_text('Not run')
         expect(at('#vSend')).to_be_disabled()
         at('#vSave').click()
         report = page.evaluate('JSON.parse(window.downloads.at(-1).body)')
-        assert report['tx']['change_report']['sha256']['proposal'] == row['sha256']
+        digest = sha256(proposal.encode()).hexdigest()
+        assert report['tx']['change_report']['sha256']['proposal'] == digest
         assert report['tx']['rollback_gate']['verified'] and not report['sendable']
         note = at('#vItems').get_by_text('WAF blocking mode differs on readback', exact=True)
-        if index == 12:
+        caution = at('#vItems').get_by_text('Confirm WAF blocking mode', exact=True)
+        if outcome == 'hold':
+            expect(caution).to_have_count(0)
             expect(at('#vState')).to_have_text('Change blocked')
             expect(at('#vRisk')).to_have_text('WAF mode mismatch')
             expect(at('#vBack')).to_have_text('Model only')
             expect(note).to_be_visible()
-            expect(note.locator('..')).to_contain_text('All four checks after applying it showed enabled')
+            expect(note.locator('..')).to_contain_text('Both ASM + LTM lab VEs')
+            expect(note.locator('..')).to_contain_text('enabled in TMSH and enforcementMode set to blocking in the full JSON policy export')
             expect(note.locator('..')).to_contain_text('tmsh list asm policy /Common/qa_guard blocking-mode')
             assert note.locator('..').evaluate('el=>el.scrollWidth<=el.clientWidth+1')
             hold = report['wafReadback']
-            assert hold['proposal'] == row['sha256'] and hold['blocked'] and not hold['deploymentEnabled']
+            assert hold['proposal'] == digest == rows[12]['sha256'] and hold['blocked'] and not hold['deploymentEnabled']
             assert (hold['requested'], hold['observed'], hold['readings']) == ('disabled', 'enabled', 4)
+            assert hold['targets'] == 2 and hold['exportModeCompared'] and hold['enforcementMode'] == 'blocking'
+            assert not hold['trafficVerified'] and 'wafModeCaution' not in report
             for selector in ['#vSaveUndo', '#vDownloadConf']:
                 expect(at(selector)).to_be_disabled()
                 at(selector).evaluate('button=>button.onclick()')
-            assert page.evaluate('window.downloads.length') == 2
+            assert page.evaluate('window.downloads.length') == i + 1
         else:
             expect(note).to_have_count(0)
             expect(at('#vSaveUndo')).to_be_enabled()
             expect(at('#vDownloadConf')).to_be_enabled()
             assert 'wafReadback' not in report
+            if outcome == 'caution':
+                expect(caution).to_be_visible()
+                expect(at('#vState')).to_have_text('Review needed')
+                expect(at('#vRisk')).to_have_text('Check WAF mode')
+                assert 'Merge acceptance alone cannot confirm' in report['wafModeCaution']
+                expect(at('#vItems')).not_to_contain_text('both reported enabled')
+            else:
+                expect(caution).to_have_count(0)
+                assert 'wafModeCaution' not in report
+        if outcome != 'none':
+            expect(at('#vItems')).to_contain_text('creating a detached policy produced disabled mode')
+            expect(at('#vItems')).to_contain_text('Check the policy attachment separately')
+            expect(at('#vItems')).to_contain_text('test allowed and violating requests')
         at('[data-v=vConfig]').click()
     assert not errors, errors
     page.close()
-    print(f'{width}px ASM readback hold, review export and both adjacent controls passed')
+    print(f'{width}px ASM paired readback hold, export, adjacent proposals and whitespace cases passed')
 
 
 if __name__ == '__main__':

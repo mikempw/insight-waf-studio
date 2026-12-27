@@ -1,11 +1,12 @@
 # Source in the isolated WAF fixture only. Inspect the single synthetic
 # policy on the guest. No JSON, device messages or directory names leave it.
-# 40 selector, 41 private directory, 42 save request, 43 interpreter,
+# 40 selector, 41 spool or reservation, 42 save request, 43 interpreter,
 # 44 unexpected blocking, 45 unexpected transparent, 46 cleanup, 47 signal,
 # 48 save timeout, 49 no file, 50 type/link, 51 owner, 52 permissions,
 # 53 size, 54 I/O or drift, 55 JSON encoding/syntax, 56 policy wrapper,
 # 57 name, 58 missing mode, 59 unknown mode, 60 duplicate key,
-# 61 parser timeout, 62 wrong path or partition.
+# 61 parser timeout, 62 wrong path or partition, 63 permission, 64 missing,
+# 65 busy, 66 file, 67 syntax, 68 other policy error.
 check_export() (
  set +x
  umask 077
@@ -14,15 +15,30 @@ check_export() (
  # This build writes to /var/tmp by basename even with a directory.
  # Pre-create a private file in the sticky spool. Never use a policy
  # name as a filename, or export anything besides this synthetic fixture.
- local file rc marker
+ local file rc marker pending=no
  case "$(stat -Lc %u:%a /var/tmp)" in 0:1777|"$EUID:700") :;; *) exit 41;; esac
  file=$(mktemp /var/tmp/studio-guard-XXXXXXXXXXXX.json) || exit 41
  [[ "$file" =~ ^/var/tmp/studio-guard-[a-zA-Z0-9]{12}\.json$ ]] || exit 41
+ unlink_export(){
+  # Check the directory entry's owner without dereferencing a link.
+  if [[ -e "$file" || -L "$file" ]]; then
+   [[ "$(stat -c %u -- "$file")" = "$EUID" ]] && rm -f -- "$file" || return 1
+  fi
+  [[ ! -e "$file" && ! -L "$file" ]]
+ }
  clear_export(){
-  local status=$?
+  local status=$? i
   trap - EXIT
   trap '' HUP INT TERM
-  rm -f -- "$file" && [[ ! -e "$file" && ! -L "$file" ]] || status=46
+  unlink_export || exit 46
+  # A delegated save can outlive its client. On an unconfirmed write
+  # watch only this basename for three seconds. Never retry the save
+  # or turn a timeout into a verified result.
+  if [[ "$pending" = yes ]]; then
+   for i in 1 2 3 4 5 6; do
+    sleep 0.5 && unlink_export || exit 46
+   done
+  fi
   exit "$status"
  }
  trap clear_export EXIT
@@ -32,19 +48,14 @@ check_export() (
  # size again in case TMOS delegated the actual write to another process.
  rc=0
  local response
- response=$(ulimit -f 16384 && timeout -k 2 20 tmsh -q save asm policy /Common/qa_guard json-file "$file" overwrite </dev/null 2>&1) || rc=$?
- case "$rc" in 0) :;; 124|137) exit 48;; 153) exit 42;; *)
-  if declare -F shape >/dev/null;then
-   # Fixed vocabulary only, never include paths or the raw device response.
-   awk 'NR<4{line="SHAPE ASM"
-    for(i=1;i<=NF && i<16;i++){
-     word=tolower($i)
-     gsub(/[^a-z-]/,"",word)
-     if(word~/^(the|save|policy|file|filename|json|json-file|directory|path|cannot|can|could|not|write|to|read|internal|failed|validation|error|create|does|exist|export|such|no|or|open|invalid|found|available|illegal|a|is|valid|should|must|only|be|in|under|permission|exists|already|unable|for|maximum|length|name|format|allowed|use|accessible|location|access|denied|properly|specified|while|configuration|timeout|expected|operation|system|not-found|timeout|module|enforcement|parameter|disabled|syntax|unexpected|asm|running|request|unable|another|same|extension|input|before|security|violation|overwrite|changes|first|parameter|loading|process|destination|generated|incorrect|writing|opening|argument)$/)line=line" "word
-     else line=line" _"
-    }
-    print substr(line,1,125)}' <<< "$response"
-  fi
+ pending=yes
+ # Retain at most 8 KiB for classification. Drain the rest to avoid
+ # sending a broken pipe to TMSH. Never forward any response text.
+ response=$(set -o pipefail
+  (ulimit -f 16384 && timeout -k 2 20 tmsh -q save asm policy /Common/qa_guard json-file "$file" overwrite </dev/null) 2>&1 |
+   { head -c 8192 && cat >/dev/null; }
+ ) || rc=$?
+ case "$rc" in 0) if [[ -s "$file" ]];then pending=no;fi;; 124|137) exit 48;; 153) exit 42;; *)
   case "${response,,}" in
    *permission*|*denied*) exit 63;;
    *"not found"*|*"does not exist"*|*"cannot find"*) exit 64;;
