@@ -1,0 +1,54 @@
+{
+  "revision": "923a3ba669671303873bafd54dd23fc31db6f8a4",
+  "result": "OBSERVED",
+  "status": "OBSERVED",
+  "cleanup": true,
+  "productionApproved": false,
+  "deploymentEnabled": false,
+  "version": "17.5.1.6",
+  "build": "0.0.25",
+  "modules": "asm,ltm",
+  "scope": "f08a9cd181ce5d2f41fc7fa13940f97bfc8b7ce0d957b0abc79081a01466672d",
+  "fixtures": [
+    32,
+    44,
+    "create",
+    32
+  ],
+  "proposals": [
+    "812cfb5d59a4510e758468b1792752bfdb59bc63db0b630e942faf6956150509",
+    "7f79c00b46c9c71c5bda55c85d7c90b06652edced49b90aee77aa56f7631bcbb"
+  ],
+  "blockingModes": [
+    "enabled",
+    "enabled",
+    "disabled",
+    "enabled"
+  ],
+  "events": [
+    "VERIFIED 32",
+    "READBACK enabled",
+    "RESTORED 32",
+    "VERIFIED 44",
+    "MISMATCH disabled enabled",
+    "RESTORED 44",
+    "VERIFIED create",
+    "READBACK disabled",
+    "RESTORED create",
+    "VERIFIED 32",
+    "READBACK enabled",
+    "RESTORED 32"
+  ],
+  "inPlaceEdit": false,
+  "policyContentVerified": false,
+  "trafficVerified": false,
+  "explicitScope": "e33f5d9291aacc015a18df9fdca69dc47c4e1591b4c1803758c9a88209955f25",
+  "detachedCreate": "9428286631d0d8df255bf28b8a2544a8287ddeefede8320dd9fe47c7661db33f",
+  "detachedDelete": "2746f662a19d706d4ddaffe05e1b8c434e1251b31df896510413157710e10c49",
+  "exportModeCompared": true,
+  "rejectedForDeployment": {
+    "fixture": 44,
+    "requested": "disabled",
+    "observed": "enabled"
+  }
+}
