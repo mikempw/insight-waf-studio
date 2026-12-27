@@ -238,6 +238,20 @@ const args=process.argv.slice(2);
 if(args.length===0){
  const {productReport}=await import('../lib/live-qualification.mjs');
  const product=productReport();
+ // The paired model corpus must be intact. Historical incidents and the
+ // quality of an optional HA handoff remain separate from this scope.
+ const required=Object.keys(snapshots).filter(s=>/^test\/rc(88|91)-/.test(s));
+ const valid=required.every(s=>report.evidence.some(e=>e.source===s));
+ if(!valid||report.errors.some(e=>e.id==='inconsistent_ve_evidence')){
+  product.productionReady=false;
+  product.deploymentEnabled=false;
+  product.status='HOLD';
+  product.blockers.push('Paired model comparison evidence is missing or inconsistent.');
+ }
+ if(report.veEvidence){
+  const {acceptedExecutions,expectedRejections,offlineReplayed,offlineReview,invalidInverseBlocked}=report.veEvidence;
+  product.recordedComparisons={acceptedExecutions,expectedRejections,offlineReplayed,offlineReview,invalidInverseBlocked};
+ }
  console.log(JSON.stringify(product,null,2));
  process.exitCode=product.productionReady?0:1;
 }else{

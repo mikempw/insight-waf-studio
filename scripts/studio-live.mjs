@@ -11,7 +11,7 @@ import {ledger,request,serveLocal} from '../lib/live-priority.mjs';
 
 const hash=data=>createHash('sha256').update(data).digest('hex');
 const check=(ok,message='ENROLLMENT')=>{if(!ok)throw Error(message)};
-function sample(address){
+export function sample(address){
  return new Promise(resolve=>{
   let settled=false,body='';
   function finish(value){if(!settled){settled=true;clearTimeout(timer);resolve(value)}}
@@ -41,7 +41,7 @@ export function settings(data){
  check(typeof cfg.user==='string'&&/^[a-zA-Z_][a-zA-Z0-9_.-]{0,31}$/.test(cfg.user));
  return cfg;
 }
-async function run(params){
+export async function run(params){
  const {uid,homedir}=userInfo();
  check(process.platform==='linux'&&process.arch==='x64'&&uid>0&&Number(process.versions.node.split('.')[0])>=24,'PLATFORM');
  process.umask(0o077);

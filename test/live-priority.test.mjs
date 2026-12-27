@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
 import {spawnSync} from 'node:child_process';
-import {input,settings} from '../scripts/studio-live.mjs';
+import {input,settings,sample,run} from '../scripts/studio-live.mjs';
 import {guestProgram,ledger,localServer,request,serveLocal,shape} from '../lib/live-priority.mjs';
 import {pairedProfiles,qualification,productReport} from '../lib/live-qualification.mjs';
 import observations from '../evidence/live-1.0.json' with {type:'json'};
@@ -83,5 +83,56 @@ test('the guest channel has no save, arbitrary or HA verb and keeps an emergency
   assert.match(body,/trap recover EXIT/);
   assert.match(body,/batch "\$change" && batch "\$change" "\$undo"/);
   if(process.platform==='linux')assert.equal(spawnSync('/bin/bash',['-n'],{input:body}).status,0);
+ }
+});
+
+// Exercise the production response parser on real loopback sockets.
+// Only redirect the port so the test does not need a privileged listener.
+test('the HTTP probe checks status, one-byte content and completion on a fresh connection',async t=>{
+ const http=(await import('node:http')).default;
+ const {syncBuiltinESMExports}=await import('node:module');
+ const cases=[[200,'A'],[200,'B'],[500,'B'],[200,'Bextra'],[200,''],[200,'X']];
+ const ports=new Set();
+ const server=http.createServer((req,res)=>{
+  ports.add(req.socket.remotePort);
+  const [code,body]=cases.shift();res.writeHead(code);res.end(body);
+ });
+ await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+ const get=http.get;
+ t.mock.method(http,'get',(options,callback)=>{
+  assert.equal(options.host,'127.0.0.1');assert.equal(options.port,80);
+  return get({...options,port:server.address().port},callback);
+ });
+ syncBuiltinESMExports();
+ try{
+  for(const expected of 'AB????')assert.equal(await sample('127.0.0.1'),expected);
+  assert.equal(ports.size,6);
+ }finally{
+  t.mock.restoreAll();syncBuiltinESMExports();
+  await new Promise(resolve=>server.close(resolve));
+ }
+});
+
+test('operator initialization requires protected settings and refuses to replace a journal',
+ {skip:process.platform!=='linux'||process.arch!=='x64'||process.getuid?.()===0},async t=>{
+ const {mkdtempSync,mkdirSync,writeFileSync,chmodSync,rmSync}=await import('node:fs');
+ const {syncBuiltinESMExports}=await import('node:module');
+ const os=(await import('node:os')).default;
+ const homedir=mkdtempSync(os.tmpdir()+'/studio-enrollment-');
+ const dir=homedir+'/.insight-studio-live',user=os.userInfo(),mask=process.umask();
+ t.mock.method(os,'userInfo',()=>({...user,homedir}));
+ syncBuiltinESMExports();
+ try{
+  mkdirSync(dir,{mode:0o700});
+  writeFileSync(dir+'/target.json',JSON.stringify({management:'192.0.2.17',service:'192.0.2.21',user:'operator'}),{mode:0o600});
+  writeFileSync(dir+'/known_hosts','192.0.2.17 ssh-ed25519 TEST-ONLY',{mode:0o600});
+  chmodSync(dir+'/target.json',0o644);
+  await assert.rejects(run(null),/ENROLLMENT/);
+  chmodSync(dir+'/target.json',0o600);
+  assert.equal((await run(null)).status,'ENROLLED');
+  await assert.rejects(run(null),/EEXIST/);
+ }finally{
+  t.mock.restoreAll();syncBuiltinESMExports();process.umask(mask);
+  rmSync(homedir,{recursive:true,force:true});
  }
 });

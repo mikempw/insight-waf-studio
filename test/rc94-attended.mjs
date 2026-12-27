@@ -84,17 +84,17 @@ export async function exercise(scope,host,sockets,anchor,step,side){
   record(action+'-result',result);
   return result;
  }
- check(scope==='workflow94'&&['clean','lost-ack','qualify','calibrate'].includes(step));
+ check(scope==='workflow94'&&['clean','lost-ack','qualify'].includes(step));
  const ref=grant.references[index],key=step+side;
  const requestId='trial-'+intent.slice(0,24)+'-'+key;
  const epoch=sha(requestId+ref.boot);
  check(grant.expires>Date.now()+540000);
  record(key+'-intent',{requestId,epoch,step,side});
- if(step==='qualify'||step==='calibrate'){
+ if(step==='qualify'){
   let seq=0;
   const stage=name=>record(key+'-stage-'+(++seq),name);
   const result=await isolated(links[index],index,ref,(guest,client,confirm)=>
-   qualifyLive(guest,client,async()=>{check(current());await confirm()},ref,prefix+key+(step==='calibrate'?'-calibrate':'')+'.sqlite',stage));
+   qualifyLive(guest,client,async()=>{check(current());await confirm()},ref,prefix+key+'.sqlite',stage));
   check(current());
   record(key+'-result',result);
   return {result:'OBSERVED',...result};
