@@ -41,11 +41,31 @@ The transaction sequence is cumulative. Each transaction starts from the clean l
 
 Run `STUDIO_LIMITS_CLI=1 node --test test/rc94-service-check.test.mjs` from the Linux build with the pinned native engine to compare native Rust and browser WASM. The local fixture uses the same service commands. Both engines generated the inverse to priority 5. Both rejected an inverse to 10 and a stale inverse to 5 when the baseline was 7.
 
-## What remains on hold
+## Committed rollback on the original VEs
 
-Both original journal entries reached APPLYING and then QUARANTINED. The attended check found two missing historical plans, one missing authority pair and one missing challenge. No plan was substituted, no new journal was enrolled and no disposition was recorded. The four saved files matched their protected copies. The raw historical comparison still reports a software update status difference on F5BIGIP1 and drift on F5BIGIP2. Matching scope and stable before/after observations are narrower checks.
+On 27 December 2026, both real VEs committed the existing IPv4 HTTP pool edit under the attended MCP tool. The two [recorded results](test/rc94-ve-committed.json) retain every client round. The tested source was [1b88e56](https://github.com/mikempw/insight-waf-studio/commit/1b88e5668ac32c2b5abe98297f1fcc6a9e8129c6). The tests ran sequentially, with the VM on its own original system disk.
 
-A controller reservation excludes other Studio runs. It cannot exclude a second writer on another management path. A fresh sandbox admission needs a documented disposition for the old incidents, verified current restore points for both guests and exclusive management during the test. A new admission must preserve the distinction between historical recovery and a new baseline. Committed rollback requires observing the changed priority, applying the inverse, matching the restored configuration and confirming live client responses from A, B and A again. The service check made no committed changes and generated no live client traffic. The app keeps deployment disabled.
+| Slot | Provisioned modules | UTC | Before | Priority increased | Inverse applied |
+| --- | --- | --- | --- | --- | --- |
+| F5BIGIP1 | ASM + LTM | 13:27:11–13:28:37 | 16 A | 16 B | 16 A |
+| F5BIGIP2 | APM + LTM | 13:28:52–13:30:17 | 16 A | 16 B | 16 A |
+
+Each cell shows the final two consecutive rounds of eight independent HTTP requests. Each VE also served three mixed rounds during initial pool convergence. The receipts therefore contain 144 requests, including 48 setup responses before the stable windows. Do not assume instantaneous priority enforcement. No established connections, failover, TLS traffic, WAF enforcement or other service configurations were tested by this exercise.
+
+1. After a clean shutdown the host took a ZFS snapshot named `studio94service` on each enrolled system disk. Each temporary copy booted on its original VM. MCPD loaded the full configuration and the config, license and provisioning readiness fields all returned yes. The four saved files matched the originals. The readiness field is the meaning of `licensedRestore` in this record. The separate license query on the originals returned active modules only. It does not independently certify entitlements.
+2. The host verified that the original disks had not been written during the trials, returned the originals and removed the temporary disks. Both snapshots remain local. The earlier F5BIGIP2 pre-resize snapshot is also retained. No persistent VM hardware or bridge settings were changed.
+3. Running hashes changed across restart even though the saved files matched. F5BIGIP2's first running hash also changed after boot. The comparison stopped before any service writes. No software update status stanza explained that observation. Its cause remains undetermined. A fresh full read then held steady through isolation, the test, cleanup and two further comparisons. The new baseline is scoped to this clean service area.
+4. Each enrolled VM had a temporary filter on its management tap permitting ARP and its pinned Studio SSH flow. Its data taps joined private bridges. The temporary client and two HTTP origins used network namespaces on the host. Studio checked the topology during the exercise and confirmed it was removed afterward. This arrangement assumes a trusted hypervisor administrator. It is not a general production management lock.
+5. Before commit, Studio checked an empty LTM and network scope, the entire running fingerprint and the fixed setup and inverse transactions. It changed member B in `/Common/qa_origin` from priority 5 to 15, verified the single expected change, validated the inverse against the changed state, committed the inverse and compared the full state. The restored client responses came from A. Cleanup removed all eight temporary objects in reverse dependency order and compared each prior state.
+6. After reconnecting over normal management, the controller saw matching running, saved, boot, snapshot and VM evidence, both TMM processes running and no remaining test objects. A repeat after closure matched again. One temporary postcheck log name was reused by the regression runner. The protected closure digest and individual phase receipts were preserved, and the repeated comparison used a separate log.
+
+## Recovery status and limits
+
+The original journal contains two interrupted APPLYING entries. Neither historical plan survives, and one entry lacks the original authority pair and challenge. Their original outcomes remain unverified. No history was replaced. Studio's local administrator decision records a new sandbox baseline for the fixed priority exercise. It does not sign either earlier incident as recovered.
+
+Run `node scripts/rc88-incidents.mjs check` on the enrolled WSL controller. Exit 1 with `PRODUCTION_ADMISSION_REQUIRED` is the expected production hold. The nested `sandbox` section reports zero active holds **for this exercise only**, with committed rollback and live service recovery verified. The two top-level quarantine records are the original journal entries. The audit reconstructs the administrator-bound evidence from both targets, six records per target and the final comparison. A missing or altered record prevents a positive result. The administrator closure prevents reusing the grant. The raw journal still blocks general writes.
+
+For offline replay, use `node --test test/rc94-live.test.mjs test/rc94-service-check.test.mjs test/rc94-storage.test.mjs`. Replay never opens an appliance session. The recorded results do not qualify arbitrary customer changes, the 1,999 file reviews, the general production adapter or HA service continuity. The app keeps production deployment disabled.
 
 ## Local checks
 
