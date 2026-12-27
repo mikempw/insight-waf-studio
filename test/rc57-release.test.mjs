@@ -17,7 +17,7 @@ function dir(t){
   return path;
 }
 function run(args=[],status=1,base=root){
-  const proc=spawnSync(process.execPath,[join(base,'scripts/release-readiness.mjs'),...args],{
+  const proc=spawnSync(process.execPath,[join(base,'scripts/release-readiness.mjs'),...(args.length?args:['--general'])],{
     cwd:tmpdir(),encoding:'utf8',timeout:10000
   });
   assert.equal(proc.status,status,proc.stderr);

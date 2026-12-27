@@ -233,6 +233,15 @@ if(!report.errors.length){
   catch{report.errors.push({id:'inconsistent_ve_evidence'})}
 }
 const args=process.argv.slice(2);
+// Keep the RC diagnostics for fleets and historical journal consumers.
+// A single-device decision never inherits a fleet or HA continuity gate.
+if(args.length===0){
+ const {productReport}=await import('../lib/live-qualification.mjs');
+ const product=productReport();
+ console.log(JSON.stringify(product,null,2));
+ process.exitCode=product.productionReady?0:1;
+}else{
+if(args.length===1&&args[0]==='--general')args.pop();
 if (args.length===2 && args[0]==='--journal') {
   try {
     report.journal=summary(args[1]);
@@ -255,3 +264,4 @@ for(const blocker of report.blockers){
 }
 process.exitCode=report.errors.length ? 2 : 1;
 console.log(JSON.stringify(report,null,2));
+}

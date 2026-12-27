@@ -1,6 +1,6 @@
 // The fixture supervisor is a separate SSH channel. It owns only temporary
 // lab objects. Each Studio operation starts a new guest shell and journal handle.
-import {spawn} from 'node:child_process';
+import {spawn,spawnSync} from 'node:child_process';
 import {once} from 'node:events';
 import {createInterface} from 'node:readline';
 import {readFileSync,writeFileSync} from 'node:fs';
@@ -8,6 +8,7 @@ import {DatabaseSync} from 'node:sqlite';
 import assert from 'node:assert/strict';
 import {recoveryProgram} from './rc49-service.mjs';
 import {trialHttp} from './rc50-journal.mjs';
+import {qualification} from '../lib/live-qualification.mjs';
 import {ledger,request,serveLocal} from '../lib/live-priority.mjs';
 
 const read=f=>readFileSync(new URL(f,import.meta.url),'utf8').replaceAll('\r\n','\n');
@@ -32,7 +33,15 @@ export async function qualifyLive(guest,client,confirm,ref,path,stage){
   assert.equal(await next(),'STARTED');
   writeFileSync(path,'',{flag:'wx',mode:0o600,flush:true});
   const phases=[],samples=[];
-  let profile;
+  const release=qualification();
+  assert.ok(release.ready);
+  // Restrict diagnostics to field names from the isolated synthetic service.
+  const inventory=spawnSync('/usr/bin/ssh',[...guest,
+   "tmsh -q -c 'cd /; list ltm node recursive; list ltm pool recursive; list ltm virtual recursive' | awk '$1 ~ /^[a-z][-a-z]+$/ {print $1}' |sort -u|paste -sd, -"],
+   {encoding:'utf8',timeout:15000});
+  assert.equal(inventory.status,0);
+  console.error('Fixture fields',inventory.stdout.trim().slice(0,500));
+  const profile=release.profiles[ref.modules];
   async function action(name,id,failProbe=false){
    stage(name);
    const db=new DatabaseSync(path);
@@ -40,7 +49,6 @@ export async function qualifyLive(guest,client,confirm,ref,path,stage){
     const result=await serveLocal(request(name,id),{guest,target:ref.target,address:'198.18.77.3',confirm,
      journal:ledger(db),profile:(modules,pin)=>{
       assert.equal(modules,ref.modules);
-      profile??=pin;
       return pin===profile;
      },probe(){
       const s=trialHttp(client);

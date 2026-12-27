@@ -173,7 +173,7 @@ test('malformed policy and socket metadata are invalid and unexpected I/O errors
 test('controller preflight includes repeated and access observations and rejects missing or duplicate records',()=>{
  const data=sample();
  const script=fileURLToPath(new URL('../scripts/release-readiness.mjs',import.meta.url));
- const cli=spawnSync(process.execPath,[script],{encoding:'utf8',timeout:10000});
+ const cli=spawnSync(process.execPath,[script,'--general'],{encoding:'utf8',timeout:10000});
  assert.equal(cli.status,1);
  const {historical,evidence,veEvidence}=JSON.parse(cli.stdout);
  Object.assign(data.release,{historical,evidence,veEvidence});

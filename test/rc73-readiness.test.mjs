@@ -6,7 +6,7 @@ import {snapshot,checks,run} from '../public/readiness.mjs';
 
 test('public readiness snapshot matches pinned appliance evidence and offline release blockers',()=>{
  const script=fileURLToPath(new URL('../scripts/release-readiness.mjs',import.meta.url));
- const proc=spawnSync(process.execPath,[script],{encoding:'utf8',timeout:10000});
+ const proc=spawnSync(process.execPath,[script,'--general'],{encoding:'utf8',timeout:10000});
  assert.equal(proc.status,1,proc.stderr);
  const report=JSON.parse(proc.stdout);
  const {rc52,rc65,rc72,rc73}=report.historical;
