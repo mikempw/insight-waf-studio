@@ -1,6 +1,6 @@
-# Insight BIG-IP Studio RC.93
+# Insight BIG-IP Studio RC.94
 
-[RC.93 handoff](HANDOFF-RC93.md) covers the paired sandbox checks. This candidate supports offline review. Production deployment remains disabled.
+[RC.94 handoff](HANDOFF-RC94.md) covers the paired sandbox checks. This candidate supports offline review. Production deployment remains disabled.
 
 Earlier builds and evidence
 

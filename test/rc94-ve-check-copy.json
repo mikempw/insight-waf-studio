@@ -1,0 +1,134 @@
+{
+  "delta": {
+    "purpose": "checkcopy",
+    "started": 1798341607286,
+    "finished": 1798341797764,
+    "volume": {
+      "directoryKiB": 33554432,
+      "filesystemKiB": 33028976,
+      "blockBytes": 4096,
+      "blocks": 8257244,
+      "wholeMiB": 32254
+    },
+    "restarted": true,
+    "provisioned": false,
+    "licenseVerified": false,
+    "reports": [
+      {
+        "modules": "asm,ltm",
+        "words": [
+          "afm",
+          "apm",
+          "best",
+          "gtm"
+        ],
+        "script": "6f8fd09468c7344384df667d528d4b2be3f6bd5fcacbc4434dabca2311179b76",
+        "rows": [
+          [
+            "afm+cgnat",
+            "nominal",
+            "VALIDATED_DISCARDED"
+          ],
+          [
+            "afm+cgnat",
+            "minimum",
+            "VALIDATED_DISCARDED"
+          ],
+          [
+            "afm+pem",
+            "nominal",
+            "VALIDATED_DISCARDED"
+          ],
+          [
+            "afm+pem",
+            "minimum",
+            "VALIDATED_DISCARDED"
+          ],
+          [
+            "cgnat+pem",
+            "nominal",
+            "VALIDATED_DISCARDED"
+          ],
+          [
+            "cgnat+pem",
+            "minimum",
+            "VALIDATED_DISCARDED"
+          ]
+        ]
+      },
+      {
+        "modules": "apm,ltm",
+        "words": [
+          "afm",
+          "apm",
+          "best",
+          "gtm"
+        ],
+        "script": "e9cf9e5ab2a00c1e006295a3e0015dfc0718a6f219e6af3d19ad49281f9393f1",
+        "rows": [
+          [
+            "afm+asm+cgnat",
+            "nominal",
+            "VALIDATED_DISCARDED"
+          ],
+          [
+            "afm+asm+cgnat",
+            "without-apm-nominal",
+            "VALIDATED_DISCARDED"
+          ],
+          [
+            "afm+asm+cgnat",
+            "minimum",
+            "VALIDATED_DISCARDED"
+          ],
+          [
+            "afm+asm+cgnat",
+            "without-apm-minimum",
+            "VALIDATED_DISCARDED"
+          ],
+          [
+            "afm+asm+pem",
+            "nominal",
+            "VALIDATED_DISCARDED"
+          ],
+          [
+            "afm+asm+pem",
+            "without-apm-nominal",
+            "VALIDATED_DISCARDED"
+          ],
+          [
+            "afm+asm+pem",
+            "minimum",
+            "VALIDATED_DISCARDED"
+          ],
+          [
+            "afm+asm+pem",
+            "without-apm-minimum",
+            "VALIDATED_DISCARDED"
+          ],
+          [
+            "asm+cgnat+pem",
+            "nominal",
+            "VALIDATED_DISCARDED"
+          ],
+          [
+            "asm+cgnat+pem",
+            "without-apm-nominal",
+            "VALIDATED_DISCARDED"
+          ],
+          [
+            "asm+cgnat+pem",
+            "minimum",
+            "VALIDATED_DISCARDED"
+          ],
+          [
+            "asm+cgnat+pem",
+            "without-apm-minimum",
+            "VALIDATED_DISCARDED"
+          ]
+        ]
+      }
+    ]
+  },
+  "sha256": "21231da54ed9c6ece0aeb7e573fa85490183eb6925ee91641c7e09dc59b49632"
+}

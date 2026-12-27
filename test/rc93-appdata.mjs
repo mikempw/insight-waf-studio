@@ -24,7 +24,7 @@ export function parseVolume(text){
   blockBytes===4096&&blockBytes*blocks===filesystemKiB*1024&&filesystemKiB<directoryKiB);
  return {directoryKiB,filesystemKiB,blockBytes,blocks,wholeMiB:Math.floor(filesystemKiB/1024)};
 }
-function read(pair){
+export function readVolume(pair){
  const fixed=pairedTransport(...pair);
  const st=lstatSync(fixed[1]);
  check(st.isSocket()&&st.uid===process.getuid()&&(st.mode&0o077)===0);
@@ -37,7 +37,7 @@ export async function appdataPair(inspect,root,key,socket,anchor){
  const observe=()=>{
   const sample=inspect();
   const ref=measureReturn(sample,root,key,socket,anchor);
-  const volumes=sample.inputs.map(read);
+  const volumes=sample.inputs.map(readVolume);
   return {sample,ref,volumes};
  };
  const first=observe();

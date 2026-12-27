@@ -5,7 +5,7 @@ import {isDeepStrictEqual as same} from 'node:util';
 import {pairedTransport} from './rc88-singletons.mjs';
 import {resizeScript} from './rc91-resize-trace.mjs';
 import {diskListing} from './rc91-disk-readback.mjs';
-import {diskObservation,requireStable,stableInspection} from './rc91-local-admission.mjs';
+import {diskObservation,requireStable,stableInspection,checkHeldProfile,checkDiskMismatch} from './rc91-local-admission.mjs';
 import {validatedProbe} from './rc91-transient-trial.mjs';
 import {repeatHeld,checkHeld} from './rc91-held-repeat.mjs';
 import {exactFields} from '../lib/incident-review.mjs';
@@ -79,6 +79,16 @@ function run(pair,script){
  check(r.status===0&&!r.error);
  return r.stdout;
 }
+export async function serviceProbe(pair,ssl){
+ const {serviceScript}=await import('./rc94-service-check.mjs');
+ const script=serviceScript();
+ const {sha}=await import('../lib/rc88-saved-config.mjs');
+ check(sha(script)==='efbfa960ae38e58c1f70a3c66f550a8a9a150790098c87354b4f1d00409599a8');
+ const stdout=run(pair,script);
+ if(!ssl)return {stdout};
+ const snapshot=pair[1].snapshot;
+ return {stdout,ssl:parseSSLPair(run(pair,bindingScript(snapshot)),snapshot)};
+}
 export function metadataScript(copy=false){
  return resizeScript(copy)+`
 meta=$( ${inventory}
@@ -128,10 +138,10 @@ export function parseSSLPair(stdout,snapshot){
  });
 }
 function measure(sample,layout,root,key,capture,diagnostic=null){
- const copy=diagnostic==='trial124';
+ const copy=diagnostic==='trial124',expanded=diagnostic==='expanded';
  const {result,inputs,current}=sample;
  if(diagnostic){
-  check(!capture&&(copy||diagnostic==='return114'));
+  check(!capture&&(copy||expanded||diagnostic==='return114'));
   check(copyObservation(result)===Boolean(sample.peerBeforeStatus));
  }else diskObservation(result);
  check(result.purpose==='checkpoint-compare'&&result.checkpoint.capturedAt===originalCapture&&
@@ -139,8 +149,8 @@ function measure(sample,layout,root,key,capture,diagnostic=null){
    inputs.every(([,b],i)=>b.modules===result.profiles[i].modules));
  const disks=inputs.map(pair=>diskListing(...pair));
  check(same(disks.map(d=>[d.sizeMiB,d.freeMiB,d.usedMiB,d.reservedMiB,d.configKiB]),
-  [[125952,12020,113712,0,2273280],copy?[126976,50396,76360,0,6291456]:[116736,40156,76360,0,6291456]]));
- const values=run(inputs[1],metadataScript(copy)).split('\n');
+  [[125952,12020,113712,0,2273280],expanded?[116736,32904,83612,0,6291456]:copy?[126976,50396,76360,0,6291456]:[116736,40156,76360,0,6291456]]));
+ const values=run(inputs[1],metadataScript(expanded?'expanded':copy)).split('\n');
  check(values.length===6&&values.pop()===''&&values.every(s=>/^[0-9a-f]{64}$/.test(s))&&
   values[0]===inputs[1][1].snapshot.split(' ')[4]&&new Set(values).size===5);
  const observed=values[3];
@@ -232,11 +242,14 @@ export async function copyPair(inspect,root,key,socket,anchor){
   provisioned:false,licenseVerified:false,reports,copy:{...trialDisk}});
 }
 export function copyObservation(result){
+ stableInspection(result);
+ return checkCopyMismatch(result);
+}
+function checkCopyMismatch(result){
  if(result.profiles[0].drift==='RAW_MATCH'){
-  diskObservation(result);
+  checkDiskMismatch(result);
   return false;
  }
- stableInspection(result);
  check(result.checkpoint.comparison==='DRIFT'&&result.archiveStateMatched===null&&
   same(result.profiles.map(p=>p.drift),['SOFTWARE_UPDATE_STATUS_ONLY','UNEXPLAINED_DRIFT'])&&
   same(result.checkpoint.compared,[
@@ -252,7 +265,11 @@ export function diagnosticFields(result,fields){
   'serviceRecoveryVerified','reentryAuthorized','deploymentEnabled','checkpoint','authorization',
   'independentApprovalRequired','deviceWritesEnabled',...fields]));
  check(exactFields(result.checkpoint,['action','capturedAt','comparison','compared']));
- copyObservation(result);
+ if(result.purpose==='growcopy'||result.purpose==='groworiginal'){
+  check(result.result==='SCHEDULED'&&result.validationOnly===false&&result.unchanged===false);
+  checkHeldProfile(result);
+  checkCopyMismatch(result);
+ }else copyObservation(result);
 }
 export function verifyCopy(result){
  diagnosticFields(result,['provisioned','licenseVerified','reports','copy']);
@@ -264,6 +281,9 @@ export function verifyCopy(result){
 
 // A reboot can change a protected representation. Compare the encrypted
 // reference diagnostically, never as a raw match or a new checkpoint.
+export function storageReference(sample,root,key,expanded){
+ return measure(sample,null,root,key,false,expanded?'expanded':'return114');
+}
 export function measureReturn(sample,root,key,socket,anchor){
  const ref=measure(sample,null,root,key,false,'return114');
  guardCopy(root,socket,anchor,true);
