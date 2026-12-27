@@ -128,10 +128,10 @@ export function parseSSLPair(stdout,snapshot){
  });
 }
 function measure(sample,layout,root,key,capture,diagnostic=null){
- const copy=diagnostic==='trial124';
+ const copy=diagnostic==='trial124',expanded=diagnostic==='expanded';
  const {result,inputs,current}=sample;
  if(diagnostic){
-  check(!capture&&(copy||diagnostic==='return114'));
+  check(!capture&&(copy||expanded||diagnostic==='return114'));
   check(copyObservation(result)===Boolean(sample.peerBeforeStatus));
  }else diskObservation(result);
  check(result.purpose==='checkpoint-compare'&&result.checkpoint.capturedAt===originalCapture&&
@@ -139,8 +139,8 @@ function measure(sample,layout,root,key,capture,diagnostic=null){
    inputs.every(([,b],i)=>b.modules===result.profiles[i].modules));
  const disks=inputs.map(pair=>diskListing(...pair));
  check(same(disks.map(d=>[d.sizeMiB,d.freeMiB,d.usedMiB,d.reservedMiB,d.configKiB]),
-  [[125952,12020,113712,0,2273280],copy?[126976,50396,76360,0,6291456]:[116736,40156,76360,0,6291456]]));
- const values=run(inputs[1],metadataScript(copy)).split('\n');
+  [[125952,12020,113712,0,2273280],expanded?[116736,32904,83612,0,6291456]:copy?[126976,50396,76360,0,6291456]:[116736,40156,76360,0,6291456]]));
+ const values=run(inputs[1],metadataScript(expanded?'expanded':copy)).split('\n');
  check(values.length===6&&values.pop()===''&&values.every(s=>/^[0-9a-f]{64}$/.test(s))&&
   values[0]===inputs[1][1].snapshot.split(' ')[4]&&new Set(values).size===5);
  const observed=values[3];
@@ -264,6 +264,9 @@ export function verifyCopy(result){
 
 // A reboot can change a protected representation. Compare the encrypted
 // reference diagnostically, never as a raw match or a new checkpoint.
+export function storageReference(sample,root,key,expanded){
+ return measure(sample,null,root,key,false,expanded?'expanded':'return114');
+}
 export function measureReturn(sample,root,key,socket,anchor){
  const ref=measure(sample,null,root,key,false,'return114');
  guardCopy(root,socket,anchor,true);

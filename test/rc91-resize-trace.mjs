@@ -48,7 +48,9 @@ for line in stream:
    once("size")
    line=b"    size ${target.size}\n"
   elif line==b"    vg-free ${source.free}\n": once("free")
-  elif line==b"    vg-in-use 76360\n": once("used")
+  elif line==b"    vg-in-use ${source.used??76360}\n":
+   once("used")
+   line=b"    vg-in-use 76360\n"
   else: sys.exit(1)
  if not omit: partial.update(line)
  if section=="disk" and line==b"    vg-free ${source.free}\n": line=b"    vg-free ${target.free}\n"
@@ -64,10 +66,11 @@ export const projection=deviceProgram(currentDisk,oldDisk);
 export const restoredLayout=deviceProgram(oldDisk,oldDisk);
 export const restoredAt114=deviceProgram(oldDisk,currentDisk);
 const trialProjection=deviceProgram({size:126976,free:50396},oldDisk);
+const expandedProjection=deviceProgram({size:116736,free:32904,used:83612},oldDisk);
 export function resizeScript(copy=false){
  return `set -eo pipefail
 export LC_ALL=C
-tmsh -q -c 'cd /; list recursive' </dev/null 2>/dev/null | /usr/bin/python -c '${copy?trialProjection:projection}'
+tmsh -q -c 'cd /; list recursive' </dev/null 2>/dev/null | /usr/bin/python -c '${copy==='expanded'?expandedProjection:copy?trialProjection:projection}'
 `;
 }
 

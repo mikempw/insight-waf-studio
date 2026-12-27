@@ -62,6 +62,10 @@ const scopes=[
  ['postfixes-rc91','postfixes_rc91','Repeat verify-merge for the 26 existing warning corrections on both maintenance profiles.','postfixes91'],
  ['postheld-rc91','postheld_rc91','Repeat verify-merge for the frozen review files on both maintenance profiles.','postheld91'],
  ['postprovision-rc91','postprovision_rc91','Validate and discard all fixed module combinations against the post-maintenance pair.','postprovision91'],
+ ['growcopy-rc94','growcopy_rc94','Schedule the approved 32 GiB /appdata allocation on the guarded second VE copy.','growcopy94'],
+ ['groworiginal-rc94','groworiginal_rc94','Schedule the approved allocation on the second original VE after a successful copy trial.','groworiginal94'],
+ ['checkcopy-rc94','checkcopy_rc94','Measure the restarted copy and validate the fixed resource requests.','checkcopy94'],
+ ['checkoriginal-rc94','checkoriginal_rc94','Measure the restarted original and validate the fixed resource requests.','checkoriginal94'],
  ['appdata-rc93','appdata_rc93','Inspect the paired /appdata filesystems and repeat the fixed validation-only resource checks.','appdata93'],
  ['return114-rc92','return114_rc92','Validate and discard the saved and running SSL bindings on the returned 114 GiB disk.','return11492'],
  ['trial124-rc92','trial124_rc92','Validate and discard fixed resource checks on a temporary 124 GiB copy and its peer.','trial12492'],
@@ -199,11 +203,11 @@ async function probe(){
    const {preserve}=await import('./rc88-preserve.mjs');
    return preserve(host,pins,process.argv.slice(6,9),process.argv[9],args);
  }
- if(['capture91','compare91','recovery91','requalify91','diskcheck91','appdata93','return11492','trial12492','postcapture91','postcompare91','postssl91','postcapacity91','postprovision91','postheld91','postfixes91','diskread91','capacitycheck91','provisioncheck91','reviewlist91'].includes(operation)){
+ if(['capture91','compare91','recovery91','requalify91','diskcheck91','growcopy94','groworiginal94','checkcopy94','checkoriginal94','appdata93','return11492','trial12492','postcapture91','postcompare91','postssl91','postcapacity91','postprovision91','postheld91','postfixes91','diskread91','capacitycheck91','provisioncheck91','reviewlist91'].includes(operation)){
    if(process.argv.length!==11||account!=='root'||!studioEnrolled())throw Error();
    const {recoverPair}=await import('./rc91-recovery.mjs');
    return recoverPair(host,pins,process.argv.slice(6,9),process.argv[9],args,process.argv[10],
-    ['appdata93','return11492','trial12492','postcapture91','postcompare91','postssl91','postcapacity91','postprovision91','postheld91','postfixes91'].includes(operation)?operation.slice(0,-2):
+    ['growcopy94','groworiginal94','checkcopy94','checkoriginal94','appdata93','return11492','trial12492','postcapture91','postcompare91','postssl91','postcapacity91','postprovision91','postheld91','postfixes91'].includes(operation)?operation.slice(0,-2):
     operation==='diskread91'?'diskread':operation==='capacitycheck91'?'capacitycheck':operation==='provisioncheck91'?'provisioncheck':operation==='reviewlist91'?'reviewlist':operation==='diskcheck91'?'diskcheck':operation==='requalify91'?'requalify':operation==='capture91'?'capture':operation==='compare91'?'compare':'inspect');
  }
  if(operation==='baseline88'){
@@ -570,10 +574,12 @@ for await(const line of createInterface({input:process.stdin})){
      const perform=async()=>operation==='disposition65'?
        await (await import('./rc65-ceremony.mjs')).collectDisposition(probe,process.argv[9]):
        operation==='review65'||operation==='archive88'?await probe():runLabOperation(operation,probe);
-     const data=await (studioEnrolled()?withStudioReservation(operation,perform,{host,pins}):
+     const storage=operation==='growcopy94'||operation==='groworiginal94';
+     const data=storage?await (await import('../lib/rc91-studio-policy.mjs')).withStorageReservation(operation,probe,{host,pins}):
+      await (studioEnrolled()?withStudioReservation(operation,perform,{host,pins}):
        withControllerLock(controllerJournal(),perform));
      console.error(new Date().toISOString(),tool.name,data.result);
-     reply({content:[{type:'text',text:JSON.stringify(data)}],isError:fixture?!data.proposalVerified:!['BATCH','PTY','INSPECTED','OBSERVED'].includes(data.result)});
+     reply({content:[{type:'text',text:JSON.stringify(data)}],isError:fixture?!data.proposalVerified:!['BATCH','PTY','INSPECTED','OBSERVED'].includes(data.result)&&!(storage&&data.result==='SCHEDULED')});
    }catch(error){
      if(operation==='access88'){
        console.error(new Date().toISOString(),tool.name,'unconfirmed');
