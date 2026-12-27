@@ -19,7 +19,7 @@ const check=ok=>{if(!ok)throw Error('Attended exercise unconfirmed')};
 const root=userInfo().homedir+'/.local/state/insight-studio';
 export function trialCode(){
  return sha(JSON.stringify([recoveryCode(),poolImplementation(),...['rc94-attended.mjs','rc51-pair.mjs',
-  'rc94-workflow.mjs','rc50-channel.sh','rc50-journal.mjs','rc91-transaction-replay.mjs',
+  'rc94-workflow.mjs','rc94-guard.sh','rc50-channel.sh','rc50-journal.mjs','rc91-transaction-replay.mjs',
   '../offline/bin/linux-x86_64/bigip-offline','../scripts/rc94-audit.mjs']
   .map(f=>sha(readFileSync(new URL(f,import.meta.url))))]));
 }
