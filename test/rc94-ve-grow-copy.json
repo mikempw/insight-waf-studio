@@ -1,0 +1,15 @@
+{
+  "delta": {
+    "result": "SCHEDULED",
+    "purpose": "growcopy",
+    "validationOnly": false,
+    "unchanged": false,
+    "started": 1798341302706,
+    "finished": 1798341399758,
+    "storage": {
+      "scheduledKiB": 33554432,
+      "applied": false
+    }
+  },
+  "sha256": "6d4bc6bbac2d48e8a65058ce526f1486a47628d409bb7ca0ad7680e6d8e7595e"
+}

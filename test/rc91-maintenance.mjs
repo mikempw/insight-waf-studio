@@ -5,7 +5,7 @@ import {isDeepStrictEqual as same} from 'node:util';
 import {pairedTransport} from './rc88-singletons.mjs';
 import {resizeScript} from './rc91-resize-trace.mjs';
 import {diskListing} from './rc91-disk-readback.mjs';
-import {diskObservation,requireStable,stableInspection} from './rc91-local-admission.mjs';
+import {diskObservation,requireStable,stableInspection,checkHeldProfile,checkDiskMismatch} from './rc91-local-admission.mjs';
 import {validatedProbe} from './rc91-transient-trial.mjs';
 import {repeatHeld,checkHeld} from './rc91-held-repeat.mjs';
 import {exactFields} from '../lib/incident-review.mjs';
@@ -232,11 +232,14 @@ export async function copyPair(inspect,root,key,socket,anchor){
   provisioned:false,licenseVerified:false,reports,copy:{...trialDisk}});
 }
 export function copyObservation(result){
+ stableInspection(result);
+ return checkCopyMismatch(result);
+}
+function checkCopyMismatch(result){
  if(result.profiles[0].drift==='RAW_MATCH'){
-  diskObservation(result);
+  checkDiskMismatch(result);
   return false;
  }
- stableInspection(result);
  check(result.checkpoint.comparison==='DRIFT'&&result.archiveStateMatched===null&&
   same(result.profiles.map(p=>p.drift),['SOFTWARE_UPDATE_STATUS_ONLY','UNEXPLAINED_DRIFT'])&&
   same(result.checkpoint.compared,[
@@ -252,7 +255,11 @@ export function diagnosticFields(result,fields){
   'serviceRecoveryVerified','reentryAuthorized','deploymentEnabled','checkpoint','authorization',
   'independentApprovalRequired','deviceWritesEnabled',...fields]));
  check(exactFields(result.checkpoint,['action','capturedAt','comparison','compared']));
- copyObservation(result);
+ if(result.purpose==='growcopy'||result.purpose==='groworiginal'){
+  check(result.result==='SCHEDULED'&&result.validationOnly===false&&result.unchanged===false);
+  checkHeldProfile(result);
+  checkCopyMismatch(result);
+ }else copyObservation(result);
 }
 export function verifyCopy(result){
  diagnosticFields(result,['provisioned','licenseVerified','reports','copy']);

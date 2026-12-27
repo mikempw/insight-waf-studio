@@ -11,8 +11,12 @@ const settings=['ntp','analytics','schedule','sslo'];
 const batches=settings.slice(0,3).flatMap(setting=>['forward','inverse','combined'].map(action=>setting+'/'+action));
 const scope='prior-settings-discard';
 export function stableInspection(r){
- check(r.version==='17.5.1.6'&&r.build==='0.0.25'&&r.result==='OBSERVED'&&r.status==='HOLD'&&
-  r.byteRestoreChecked===true&&r.scopedBaselineMatched===true&&r.validationOnly===true&&r.unchanged===true&&
+ check(r.result==='OBSERVED'&&r.validationOnly===true&&r.unchanged===true);
+ checkHeldProfile(r);
+}
+export function checkHeldProfile(r){
+ check(r.version==='17.5.1.6'&&r.build==='0.0.25'&&r.status==='HOLD'&&
+  r.byteRestoreChecked===true&&r.scopedBaselineMatched===true&&
   r.reentryAuthorized===false&&r.deploymentEnabled===false&&r.rollbackVerified===false&&
   r.exclusiveWriterProven===false&&r.serviceRecoveryVerified===false&&r.quarantines===2&&
   Number.isSafeInteger(r.started)&&Number.isSafeInteger(r.finished)&&r.started>0&&r.started<r.finished&&
@@ -113,6 +117,9 @@ export function readReviewPair(inspect){
 // accepts this result, and the original reference is never superseded.
 export function diskObservation(r){
  stableInspection(r);
+ checkDiskMismatch(r);
+}
+export function checkDiskMismatch(r){
  const c=r.checkpoint;
  check(c.comparison==='DRIFT'&&same(c.compared,[
   {modules:modules[0],runningMatched:true,readbackMatched:true},

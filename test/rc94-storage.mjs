@@ -7,7 +7,6 @@ import {isDeepStrictEqual as same} from 'node:util';
 import {checkStorageGrant} from '../lib/rc91-studio-policy.mjs';
 import {sha,protectedFile,writePrivate,syncDir} from '../lib/rc88-saved-config.mjs';
 import {pairedTransport} from './rc88-singletons.mjs';
-import {copyScript} from './rc92-copy.mjs';
 import {storageReference,diagnosticFields} from './rc91-maintenance.mjs';
 import {readVolume,parseVolume} from './rc93-appdata.mjs';
 import {requireStable} from './rc91-local-admission.mjs';
@@ -16,9 +15,34 @@ const check=x=>{if(!x)throw Error('Storage maintenance unconfirmed')};
 const modes=['growcopy','groworiginal','checkcopy','checkoriginal'];
 export function hostProof(id,copy){
  check(typeof copy==='boolean');
- const header=copyScript(id).split('echo "$cfg"|grep -Fxq "virtio0: $tmpid,')[0];
- check(header.endsWith('133143986176\n'));
- return header.replaceAll('studio92trial124','studio94appdata').replaceAll('9292','9494').replace('133143986176','122406567936')+
+ check(Number.isSafeInteger(id)&&id>0);
+ return 'id='+id+'\n'+`set -euo pipefail
+export LC_ALL=C
+test -z "$(qm pending "$id"|grep -E '^[+-]'||true)"
+test "$(qm listsnapshot "$id" |wc -l)" -eq 4
+parent=studio91return114
+tmpdisk="vm-$id-disk-9494"
+cfg=$(qm config "$id" --current)
+echo "$cfg"|grep -Fxq "parent: $parent"
+snap=$(qm config "$id" --snapshot "$parent")
+disk=$(echo "$snap"|sed -n 's/^virtio0: //p')
+src=$(echo "$disk"|cut -d, -f1)
+pool=$(echo "$src"|cut -d: -f1)
+path=$(pvesm path "$src")
+[[ "$path" == /dev/zvol/* ]]
+vol=\${path#/dev/zvol/}
+[[ "$vol" == */vm-"$id"-disk-* ]]
+ref="$vol@studio94appdata"
+tmpvol="\${vol%/*}/$tmpdisk"
+tmpid="$pool:$tmpdisk"
+test "$(pvesm path "$tmpid")" = "/dev/zvol/$tmpvol"
+test "$disk" = "$src,iothread=1,size=114G"
+test "$(blockdev --getsize64 "$path")" = 122406567936
+test "$(zfs get -Hpo value volsize "$vol@$parent")" = 122406567936
+
+test "$(zfs get -Hpo value origin "$tmpvol")" = "$ref"
+test "$(blockdev --getsize64 "/dev/zvol/$tmpvol")" = 122406567936
+`+
  (copy?`echo "$cfg"|grep -Fxq "virtio0: $tmpid,iothread=1,size=114G"
 echo "$cfg"|grep -Fxq "unused1: $src"
 test "$(zfs get -Hpo value written@studio94appdata "$vol")" = 0
@@ -142,7 +166,7 @@ export function verifyStorage(r,mode){
  if(mode.startsWith('grow')){
   check(r.result==='SCHEDULED'&&r.validationOnly===false&&r.unchanged===false&&
    same(r.storage,{scheduledKiB:33554432,applied:false}));
-  diagnosticFields({...r,result:'OBSERVED',validationOnly:true,unchanged:true},['storage']);
+  diagnosticFields(r,['storage']);
  }else{
   diagnosticFields(r,['provisioned','licenseVerified','reports','volume','restarted']);
   const v=r.volume;
