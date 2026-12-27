@@ -8,19 +8,21 @@ import {DatabaseSync} from 'node:sqlite';
 import assert from 'node:assert/strict';
 import {recoveryProgram} from './rc49-service.mjs';
 import {trialHttp} from './rc50-journal.mjs';
+import {callPlan} from '../lib/plan-mcp.mjs';
+import {change,hash} from '../lib/live-verify.mjs';
 import {qualification} from '../lib/live-qualification.mjs';
 import {ledger,request,serveLocal} from '../lib/live-priority.mjs';
 
 const read=f=>readFileSync(new URL(f,import.meta.url),'utf8').replaceAll('\r\n','\n');
 const quote=s=>"'"+s.replaceAll("'","'\\''")+"'";
-export async function qualifyLive(guest,client,confirm,ref,path,stage){
+export async function qualifyLive(guest,client,confirm,ref,path,stage,plans=false){
  const fixture=recoveryProgram(ref.modules,ref.running);
  const suffix=read('rc49-service.sh');
  assert.ok(fixture.endsWith(suffix));
  // The supervisor never receives a forward edit. Its emergency inverse is
  // armed only for a verified exact post-image on this disposable service.
  const script=fixture.slice(0,-suffix.length)+read('rc50-channel.sh').split('echo "PLAN')[0]+
-  'pending=yes\necho STARTED\nread -r -t 375 -u 3 ack && [[ "$ack" = CLOSE ]] && same "$old" || exit 90\n';
+  'pending=yes\necho STARTED\nread -r -t 425 -u 3 ack && [[ "$ack" = CLOSE ]] && same "$old" || exit 90\n';
  await confirm();
  stage('setup');
  const child=spawn('/usr/bin/ssh',[...guest,'/bin/bash -c '+quote(script)],{stdio:['pipe','pipe','ignore'],timeout:480000});
@@ -54,6 +56,45 @@ export async function qualifyLive(guest,client,confirm,ref,path,stage){
     return result;
    }finally{db.close()}
   }
+  if(plans){
+   const batch='create ltm node /Common/studio_trial_node address 192.0.2.167\ncreate ltm pool /Common/studio_trial_pool members add { /Common/studio_trial_node:18081 { } }';
+   for(const [index,proposal] of [batch,change].entries()){
+    async function tool(verb,args,fail=false){
+     stage('plan-'+index+'-'+verb);
+     const db=new DatabaseSync(path);
+     try{
+      const r=await callPlan(verb,args,{guest,db,confirm,target:ref.target,actor:hash('attended'),
+       probe(phase){
+        const s=trialHttp(client);
+        samples.push(s);
+        return s===(index&&phase==='after'?'B':'A').repeat(16)&&!(fail&&phase==='after');
+       }});
+      phases.push(r.status);
+      return r;
+     }finally{db.close()}
+    }
+    const {receipt,status}=await tool('review',{change:proposal});
+    assert.equal(status,'REVIEWED');
+    const commit=await tool('deploy',{receipt});
+    stage(commit.status+'-'+(commit.reason||'OK'));
+    assert.equal(commit.status,'RETAINED');
+    assert.equal((await tool('status',{})).receipt,receipt);
+    await assert.rejects(tool('deploy',{receipt}),/CONSUMED/);
+    assert.equal((await tool('rollback',{receipt})).status,'RESTORED');
+    if(index===0){
+     const again=await tool('review',{change:proposal});
+     const failed=await tool('deploy',{receipt:again.receipt},true);
+     assert.equal(failed.status,'RECOVERED_FAILURE');
+     assert.equal(failed.reason,'SERVICE');
+    }
+   }
+   stage('closing');
+   child.stdin.end('CLOSE\n');
+   assert.equal(await next(),'RESTORED');
+   assert.equal((await closed)[0],0);
+   return {version:'17.5.1.6',build:'0.0.25',modules:ref.modules,proposals:[hash(batch),hash(change)],
+    phases,samples,replayRejected:true,cleanup:true,productionApproved:false,status:'OBSERVED'};
+  }
   const review=await action('review');
   assert.equal(review.status,'REVIEWED');
   const applied=await action('deploy',review.receipt);
@@ -77,7 +118,7 @@ export async function qualifyLive(guest,client,confirm,ref,path,stage){
   return {version:'17.5.1.6',build:'0.0.25',modules:ref.modules,profile,offline:review.offline,
    phases,retained,samples,replayRejected:true,cleanup:true,productionApproved:false,status:'QUALIFIED'};
  }catch(err){
-  if(/^[A-Z_]{2,40}$/.test(err.message))console.error('Qualification step',err.message);
+  if(/^[A-Z_]{2,40}$/.test(err.message)){stage('failure-'+err.message);console.error('Qualification step',err.message)}
   throw err;
  }finally{child.stdin.end();await closed}
 }
