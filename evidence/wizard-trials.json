@@ -1,0 +1,111 @@
+{
+  "implementation": "a209a6f755a2b318fd1b5b405e784ed6ff0fcb8ed4704ea4265fd48d752c2668",
+  "service": [
+    {
+      "result": "OBSERVED",
+      "version": "17.5.1.6",
+      "build": "0.0.25",
+      "modules": "asm,ltm",
+      "proposals": [
+        "17e88f88faead401eacc490243b7c2502c1b9bb3063dd3398a5b84a54ab54ce9",
+        "071df3f86c6379fc5c4bc1af39af0c099b3c56e313e505c0bfe9cdba2249f73c",
+        "a5753ac9ddd6e66bced7dae38fe7c4e0caeecb4dd081140a0b4161c8b28f7420"
+      ],
+      "tasks": [
+        "Create node",
+        "Create pool",
+        "Create virtual server",
+        "Pool monitor",
+        "Node connection limit",
+        "Virtual server pool",
+        "TLS profile"
+      ],
+      "events": [
+        "REVIEWED",
+        "RETAINED",
+        "RETAINED",
+        "REVIEWED",
+        "RETAINED",
+        "RETAINED",
+        "REVIEWED",
+        "RETAINED",
+        "RETAINED",
+        "RESTORED",
+        "RESTORED",
+        "RESTORED",
+        "AVAILABLE"
+      ],
+      "samples": [
+        "AAAAAAAAAAAAAAAA",
+        "AAAAAAAAAAAAAAAA",
+        "AAAAAAAAAAAAAAAA",
+        "AAAAAAAAAAAAAAAA",
+        "AAAAAAAAAAAAAAAA",
+        "AAAAAAAAAAAAAAAA",
+        "AAAAAAAAAAAAAAAA",
+        "AAAAAAAAAAAAAAAA",
+        "AAAAAAAAAAAAAAAA",
+        "AAAAAAAAAAAAAAAA",
+        "AAAAAAAAAAAAAAAA",
+        "AAAAAAAAAAAAAAAA"
+      ],
+      "replayRejected": true,
+      "productionApproved": false,
+      "status": "OBSERVED",
+      "cleanup": true
+    },
+    {
+      "result": "OBSERVED",
+      "version": "17.5.1.6",
+      "build": "0.0.25",
+      "modules": "apm,ltm",
+      "proposals": [
+        "17e88f88faead401eacc490243b7c2502c1b9bb3063dd3398a5b84a54ab54ce9",
+        "071df3f86c6379fc5c4bc1af39af0c099b3c56e313e505c0bfe9cdba2249f73c",
+        "a5753ac9ddd6e66bced7dae38fe7c4e0caeecb4dd081140a0b4161c8b28f7420"
+      ],
+      "tasks": [
+        "Create node",
+        "Create pool",
+        "Create virtual server",
+        "Pool monitor",
+        "Node connection limit",
+        "Virtual server pool",
+        "TLS profile"
+      ],
+      "events": [
+        "REVIEWED",
+        "RETAINED",
+        "RETAINED",
+        "REVIEWED",
+        "RETAINED",
+        "RETAINED",
+        "REVIEWED",
+        "RETAINED",
+        "RETAINED",
+        "RESTORED",
+        "RESTORED",
+        "RESTORED",
+        "AVAILABLE"
+      ],
+      "samples": [
+        "AAAAAAAAAAAAAAAA",
+        "AAAAAAAAAAAAAAAA",
+        "AAAAAAAAAAAAAAAA",
+        "AAAAAAAAAAAAAAAA",
+        "AAAAAAAAAAAAAAAA",
+        "AAAAAAAAAAAAAAAA",
+        "AAAAAAAAAAAAAAAA",
+        "AAAAAAAAAAAAAAAA",
+        "AAAAAAAAAAAAAAAA",
+        "AAAAAAAAAAAAAAAA",
+        "AAAAAAAAAAAAAAAA",
+        "AAAAAAAAAAAAAAAA"
+      ],
+      "replayRejected": true,
+      "productionApproved": false,
+      "status": "OBSERVED",
+      "cleanup": true
+    }
+  ]
+}
