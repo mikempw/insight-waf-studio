@@ -32,6 +32,17 @@ check_export() (
  local response
  response=$(ulimit -f 16384 && timeout -k 2 20 tmsh -q save asm policy /Common/qa_guard json-file "$file" </dev/null 2>&1) || rc=$?
  case "$rc" in 0) :;; 124|137) exit 48;; 153) exit 42;; *)
+  if declare -F shape >/dev/null;then
+   # Fixed vocabulary only, never include paths or the raw device response.
+   awk 'NR<4{line="SHAPE ASM"
+    for(i=1;i<=NF && i<16;i++){
+     word=tolower($i)
+     gsub(/[^a-z-]/,"",word)
+     if(word~/^(the|save|policy|file|filename|json|json-file|directory|path|cannot|can|could|not|write|to|read|internal|failed|validation|error|create|does|exist|export|such|no|or|open|invalid|found|available|illegal|a|is|valid|should|must|only|be|in|under|permission|exists|already|unable|for|maximum|length|name|format|allowed|use|accessible|location|access|denied|properly|specified|while|configuration|timeout|expected|operation|system|not-found|timeout|module|enforcement|parameter|disabled|syntax|unexpected|asm|running|request|unable|another|same|extension|input|before|security|violation|overwrite|changes|first|parameter|loading|process|destination|generated|incorrect|writing|opening|argument)$/)line=line" "word
+     else line=line" _"
+    }
+    print substr(line,1,125)}' <<< "$response"
+  fi
   case "${response,,}" in
    *permission*|*denied*) exit 63;;
    *"not found"*|*"does not exist"*|*"cannot find"*) exit 64;;
