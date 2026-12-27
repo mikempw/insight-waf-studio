@@ -21,6 +21,10 @@ for dir in "$stage" "$stage/delivery";do
  npm ci --prefix "$dir" --omit=dev --ignore-scripts --no-audit --no-fund
 done
 set -o noclobber
-tar --format=gnu --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner --mode='u+rwX,go+rX,go-w' \
+# BuildKit can reuse an earlier context file when size and timestamp match.
+# Keep rebuilds deterministic without marking every release as January 1970.
+epoch=${SOURCE_DATE_EPOCH:-$(git log -1 --format=%ct)}
+[[ "$epoch" =~ ^[0-9]+$ ]] || { echo 'Provide the source commit timestamp as SOURCE_DATE_EPOCH.' >&2;exit 2; }
+tar --format=gnu --sort=name --mtime="@$epoch" --owner=0 --group=0 --numeric-owner --mode='u+rwX,go+rX,go-w' \
  --transform='flags=r;s,^,Studio-Operator-1.0/,' -cf - "${files[@]}" -C "$stage" node_modules delivery/node_modules | gzip -n >"$1"
 sha256sum "$1"
