@@ -1,5 +1,7 @@
 # Insight BIG-IP Studio 1.0
 
+Start with [the application workspace](APPLICATIONS.md) to publish a service, add backends, compare local configurations and check the proposed route and rollback in Guided, Technical or Expert view.
+
 Use **Configure a BIG-IP** to plan changes and verify modeled configuration and rollback offline. A trusted sandbox VE can provide additional MCPD evidence. The WAF builder, comparison, Git workflows and simulations do not issue live deployment approvals.
 
 **Live deployment from Studio** is available on the [connected Windows, Linux or Docker controller](STUDIO-DEPLOYMENT.md). Use **Check on enrolled BIG-IP** for a fresh review of a typed transaction on standalone TMOS 17.5.1.6 build 0.0.25. Studio shows the target, risk and inverse before you approve. Only the local MCP operator can submit the change. The [original 1.0.0 command](OPERATOR-1.0.md) remains limited to the measured priority shift. Unsupported configurations, WAF publication, HA and fleet execution remain unavailable.

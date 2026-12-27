@@ -28,7 +28,7 @@ with sync_playwright() as pw:
             request.fulfill(content_type="text/html", body=page_html)
         elif u.netloc == "offline.invalid" and u.path == "/app.mjs":
             request.fulfill(content_type="text/javascript", body=bootstrap)
-        elif u.netloc == "offline.invalid" and u.path in ["/studio.css", "/readiness.css", "/readiness.mjs"]:
+        elif u.netloc == "offline.invalid" and u.path in ["/studio.css", "/applications.css", "/readiness.css", "/readiness.mjs"]:
             mime = "text/css" if u.path.endswith("css") else "text/javascript"
             request.fulfill(content_type=mime, body=(public / u.path[1:]).read_bytes())
         else:

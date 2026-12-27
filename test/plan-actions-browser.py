@@ -106,6 +106,27 @@ with tempfile.TemporaryDirectory() as directory, sync_playwright() as pw:
         # A receipt for another proposal must never create a deploy control.
         assert calls[-1]==('review',{'change':change})
         expect(page.locator('#vItems').get_by_role('button',name='Approve and deploy to 192.0.2.5')).to_have_count(0)
+        page.click('#verifyClose')
+        page.click('#startApp')
+        app=page.locator('#applicationDialog')
+        def app_click(label):
+            app.get_by_role('button',name=label,exact=True).click()
+        app.get_by_label('Application name',exact=True).fill('shop')
+        app.get_by_label('Application type',exact=True).select_option('TCP')
+        app_click('Continue to connectivity')
+        app.get_by_label('Virtual server IPv4',exact=True).fill('192.0.2.10')
+        app.get_by_label('Backend 1 IPv4',exact=True).fill('192.0.2.20')
+        app.get_by_label('Health monitor',exact=True).select_option('none')
+        app_click('Continue to security')
+        app_click('Continue to delivery')
+        app.get_by_label('Strategy',exact=True).select_option('Single device')
+        app.get_by_label('Management IPv4',exact=True).fill('192.0.2.6')
+        app_click('Continue to verify')
+        app_click('Verify offline')
+        app_click('Check on enrolled BIG-IP')
+        expect(app).to_contain_text('different BIG-IP')
+        expect(app.get_by_role('button',name='Approve and deploy to 192.0.2.5')).to_have_count(0)
+        assert calls[-1]==calls[0]
         assert not errors,errors
         browser.close()
         print('PASS Chrome wizard, real WASM, authenticated session and simulated MCP response sequence')

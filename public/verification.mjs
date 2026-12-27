@@ -2289,7 +2289,7 @@ export function verification({$,work,api,secured,host,download,livePlans}){
       throw Error('Could not confirm the exact rollback for this file. Use localhost or HTTPS and retry.');
     return {tx,waf:null,recovery:null,device:null};
   }
-  reset();return {invalidate,clear,checkPlan,checkDeclaration:(text,access=false)=>inspect(1,
+  reset();return {invalidate,clear,inspect,checkPlan,checkDeclaration:(text,access=false)=>inspect(1,
     'sys global-settings { hostname lab.example.invalid }\n'+(access?'sys provision apm { level nominal }\n':''),text,'17.5.1.6'),openPlan:()=>open(true),detachPlan(){staged=null},
   async bindPlan(current,batch,revision){
     const saved=exportInputs;
