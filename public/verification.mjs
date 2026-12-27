@@ -2,8 +2,53 @@ import {pairedLtm,pairedCookie,pairedProtocol,pairedTransient,pairedOrder,paired
 import {example,recordedBatch,editorRows,profileRows,routeRows} from './recorded-batches.mjs';
 import {ruleBatch,ruleModel,ruleResult} from './change-wizard.mjs';
 import {generatedRecovery,boundRecovery,mergeRecovery,boundMergeRecovery,combinedConstraint,combinedAccessWarning,accessRecoveryAdvice,combinedMonitorWarning,monitorRecoveryAdvice} from './rollback-evidence.mjs';
-import {documentOf} from './document.mjs';
+import {documentOf,inspect as inspectPolicy} from './document.mjs';
 import {modeledBaseline} from './merge-generator.mjs';
+// Display only. The reverse check swaps the two documents. Leave both
+// worker reports and all approval, recovery and download decisions intact.
+export function policyReviewFindings(waf,recovery,original,draft){
+  const rows=[],seen=new Set(),checks=new Map();
+  for(const [report,reverse] of [[waf,false],[recovery,true]]){
+    for(const f of report?.findings||[]){
+      if(f.code!=='WAF_SCOPE'||f.level!=='REVIEW'||!['candidate','previous'].includes(f.source)){
+        rows.push(f);continue;
+      }
+      const proposed=(f.source==='candidate')!==reverse;
+      const policy=proposed?draft:original;
+      const url=/^\/policy\/urls\/(0|[1-9]\d*)$/.exec(f.object);
+      const fields=[],advice=[];
+      if(f.object==='/policy'&&policy){
+        if(Object.hasOwn(policy,'methods')){
+          fields.push('methods');
+          advice.push('Check the allowed HTTP methods against the application requirements.');
+        }
+        if(Object.hasOwn(policy,'json-profiles')){
+          fields.push('json-profiles');
+          advice.push('Review JSON profile names, parsing options and limits.');
+        }
+      }else if(url&&Object.hasOwn(policy?.urls?.[url[1]]??{},'urlContentProfiles')){
+        fields.push('urlContentProfiles');
+        advice.push('Check the header rule order and confirm each JSON rule points to the intended profile.');
+      }
+      if(!fields.length){rows.push(f);continue}
+      const label=(proposed?'Draft':'Original')+' · '+f.object;
+      if(seen.has(label))continue;
+      seen.add(label);
+      if(!checks.has(policy)){
+        try{checks.set(policy,inspectPolicy(policy))}
+        catch{checks.set(policy,[])}
+      }
+      const specific=checks.get(policy).filter(({path})=>url?
+        path[0]==='urls'&&path[1]===Number(url[1])&&path[2]==='urlContentProfiles':fields.includes(path[0]));
+      const hints=[...new Set(specific.map(row=>row.text))].slice(0,3);
+      rows.push({...f,scopeLabel:label,message:[
+        'The offline WAF check does not cover '+fields.join(' or ')+'.',
+        ...hints,...advice,'Keep these settings in the policy and verify them on a sandbox BIG-IP.'
+      ].join(' ')});
+    }
+  }
+  return rows;
+}
 // RC.88 recorded this capacity finding before structural inverse support.
 // Preserve the frozen comparison code and link only the paired example.
 // The edited draft keeps its own risk verdict, native status and rollback.
@@ -1371,9 +1416,10 @@ export function verification({$,work,api,secured,host,download,livePlans}){
       text('vCheckpoint',restored?'Original JSON passed the reverse policy check. Save it before changing an existing policy. This covers draft recovery only.':'The original policy requires review. Recovery is unverified.');
       $('vSavePolicy').disabled=!restored;
     }else text('vCheckpoint','No policy in this review.');
-    for(const f of [...(tx?.findings||[]),...(waf?.findings||[]),...(recovery?.findings||[])].slice(0,60)){
+    const policyFindings=waf?policyReviewFindings(waf,recovery,state().original.policy,state().doc.policy):[];
+    for(const f of [...(tx?.findings||[]),...policyFindings].slice(0,60)){
       const settingRollback=setting?.rollback&&f.source==='rollback'&&f.code==='ROLLBACK_REQUIRED';
-      item(f.code+(f.line?' · line '+f.line:''),settingRollback?'The original setting could not be restored in the model.':[f.message,f.remediation].filter(Boolean).join(' '));
+      item(f.code+(f.scopeLabel?' · '+f.scopeLabel:'')+(f.line?' · line '+f.line:''),settingRollback?'The original setting could not be restored in the model.':[f.message,f.remediation].filter(Boolean).join(' '));
     }
     item('Required rollback',[$('vReverse').textContent,$('vCheckpoint').textContent].join(' '));
     r.sendable=!!(!r.httpReplay&&!r.availability&&!r.faststack&&!merge&&!uncertain&&!constraint&&snapshot&&tx&&!blocked&&tx.status==='PASS'&&['READY_FOR_REVIEW','REVIEW'].includes(decision)&&(!waf||waf.status==='PASS'));
