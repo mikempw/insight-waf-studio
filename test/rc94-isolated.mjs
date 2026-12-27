@@ -12,6 +12,7 @@ import {sha,protectedFile} from '../lib/rc88-saved-config.mjs';
 const check=x=>{if(!x)throw Error('Recovery rehearsal unconfirmed')};
 const root=userInfo().homedir+'/.local/state/insight-studio';
 const helper=readFileSync(new URL('rc94-isolate.py',import.meta.url),'utf8').replaceAll('\r\n','\n');
+const secondaryLinks=new WeakMap();
 const quote=s=>"'"+s.replaceAll("'","'\\''")+"'";
 export function connect(host,sockets,anchor,index){
  const {binding}=original();
@@ -27,9 +28,14 @@ export function connect(host,sockets,anchor,index){
  };
  const target=targets[index];
  check(target.name==='F5BIGIP'+(index+1)&&/^[0-9a-f:]{17}$/.test(target.mac));
- return {target,hypervisor:link(2,controller),guest:link(index,target.host)};
+ const result={target,hypervisor:link(2,controller),guest:link(index,target.host)};
+ if(index===1)secondaryLinks.set(result,structuredClone(result));
+ return result;
 }
-export function observe({guest,target},index,expectedFixture){
+export function observe(link,index,expectedFixture){
+ return observeGuest(link,['asm,ltm','apm,ltm'][index],expectedFixture);
+}
+function observeGuest({guest,target},expectedModules,expectedFixture){
  const command=`set -eo pipefail
 export LC_ALL=C
 test "$(cat /sys/class/net/eth0/address)" = '${target.mac}'
@@ -48,18 +54,35 @@ tmsh -q list sys provision level </dev/null|awk '$1=="sys"{m=$3} $1=="level"&&$2
  const [conn,running,saved,boot,count,modules,...extra]=r.stdout.trimEnd().split('\n');
  const [src,port,dst,dport,...rest]=conn.split(' ');
  check(extra.length===0&&rest.length===0&&isIPv4(src)&&/^\d+$/.test(port)&&dst===target.host&&dport==='22');
- check((count==='0'||(expectedFixture===running&&/^[1-9][0-9]*$/.test(count)))&&modules===['asm,ltm','apm,ltm'][index]&&[running,saved,boot].every(s=>/^[a-f0-9]{64}$/.test(s)));
+ check((count==='0'||(expectedFixture===running&&/^[1-9][0-9]*$/.test(count)))&&modules===expectedModules&&[running,saved,boot].every(s=>/^[a-f0-9]{64}$/.test(s)));
  return {running,saved,boot,modules,src,port:Number(port),dst};
 }
 
 export async function isolated(link,index,reference,work,fixture){
+ return runIsolated(link,index,reference,work,fixture);
+}
+
+// Only the second enrolled link and its explicitly disposable copy can
+// request a change of provisioned modules. The ordinary path cannot opt in.
+export async function isolatedCopy(link,reference,stage,work){
+ const pinned=secondaryLinks.get(link);
+ check(arguments.length===4&&pinned&&same(pinned,link)&&typeof work==='function'&&
+  ['provision','guard'].includes(stage)&&reference?.disposableCopy===true&&
+  Object.hasOwn(reference,'disposableCopy')&&reference.name==='F5BIGIP2'&&
+  reference.target===sha(pinned.target.host)&&reference.modules===(stage==='provision'?'apm,ltm':'asm,ltm')&&
+  [reference.config,reference.point,reference.running,reference.saved,reference.boot].every(s=>typeof s==='string'&&/^[0-9a-f]{64}$/.test(s)));
+ return runIsolated(structuredClone(pinned),1,structuredClone(reference),work,undefined,stage);
+}
+
+async function runIsolated(link,index,reference,work,fixture,stage){
  const {guest,hypervisor,target:{id,mac}}=link;
- const before=observe(link,index,fixture);
+ const readGuest=expected=>stage?observeGuest(link,reference.modules):observe(link,index,expected);
+ const before=readGuest(fixture);
  const restored=fixture?{...before,running:reference.running}:before;
  const {config,point,running,saved,boot}=reference;
  check(same({running:fixture||running,saved,boot},{running:before.running,saved:before.saved,boot:before.boot}));
  const {src,port,dst}=before;
- const child=spawn('/usr/bin/ssh',[...hypervisor,'python3 -c '+quote(helper)],
+ const child=spawn('/usr/bin/ssh',[...hypervisor,'python3 -c '+quote(helper)+(stage?' disposable-copy':'')],
   {stdio:['pipe','pipe','pipe'],timeout:600000});
  const closed=once(child,'close');
  child.stdin.on('error',()=>{});
@@ -72,15 +95,19 @@ export async function isolated(link,index,reference,work,fixture){
  const stream=createInterface({input:child.stdout,crlfDelay:Infinity})[Symbol.asyncIterator]();
  const expect=async word=>check((await stream.next()).value===word);
  const confirm=async()=>{child.stdin.write('confirm\n');await expect('ISOLATED')};
- child.stdin.write(JSON.stringify({id,mac,slot:index+1,config,point,src,port,dst})+'\n');
+ const copy=stage?{disposableCopy:true,stage}:{};
+ child.stdin.write(JSON.stringify({id,mac,slot:index+1,config,point,src,port,dst,...copy})+'\n');
  let result;
  try{
   await expect('ISOLATED');
-  check(same(before,observe(link,index,fixture)));
+  check(same(before,readGuest(fixture)));
   await confirm();
   result=await work(guest,hypervisor,confirm);
   await confirm();
-  check(same(restored,observe(link,index)));
+  if(stage==='provision'){
+   check(result?.result==='REQUESTED'&&
+    ['restored','provisioningVerified','rollbackVerified','productionApproved','deploymentEnabled'].every(k=>!Object.hasOwn(result,k)||result[k]===false));
+  }else check(same(restored,readGuest()));
  }finally{
   child.stdin.end('release\n');
   const final=await stream.next();
@@ -88,6 +115,6 @@ export async function isolated(link,index,reference,work,fixture){
   check(code===0&&final.value==='RESTORED');
   console.error('Host connections restored');
  }
- check(same(restored,observe(link,index)));
+ if(stage!=='provision')check(same(restored,readGuest()));
  return result;
 }

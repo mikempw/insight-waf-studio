@@ -60,7 +60,8 @@ function program({boot,running,saved}){
   rc46.slice(start,end),read('attended-waf.sh'),')'].join('\n');
 }
 export async function guard(guest,client,confirm,reference){
- check(reference.name==='F5BIGIP1'&&reference.modules==='asm,ltm'&&
+ check((reference.name==='F5BIGIP1'&&!Object.hasOwn(reference,'disposableCopy')||
+  reference.name==='F5BIGIP2'&&reference.disposableCopy===true)&&reference.modules==='asm,ltm'&&
   [reference.boot,reference.saved,reference.running].every(h=>typeof h==='string'&&/^[a-f0-9]{64}$/.test(h)));
  const address=guest.at(-1)?.slice(5),socket=guest[4];
  check(isIPv4(address)&&hash(address)===reference.target&&

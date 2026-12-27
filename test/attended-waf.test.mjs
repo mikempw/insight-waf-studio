@@ -117,7 +117,9 @@ test('synthetic replacement restores all three baselines including an owned gene
  const output=[32,44,32].map(id=>'VERIFIED '+id+'\nREADBACK '+(id===44?'disabled':'enabled')+'\nRESTORED '+id+'\n').join('');
  for(const fault of ['clean','bot']){
   const events=('load\nremove\n'+(fault==='bot'?'create\npublish\ndelete\n':'')).repeat(3);
-  assert.deepEqual(run(fault),{status:0,output,events,dirty:false});
+  const r=run(fault);
+  r.output=r.output.replace(/^SHAPE ASM [a-zA-Z0-9_ /{}-]{1,140}\n/gm,'');
+  assert.deepEqual(r,{status:0,output,events,dirty:false});
  }
 });
 test('synthetic missing bindings, wrong policy, mode and inverse failures trigger cleanup without success',{skip},()=>{

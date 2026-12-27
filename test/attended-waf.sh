@@ -159,6 +159,13 @@ for id in 32 44 32;do
  [[ ! "${response,,}" =~ warning|error|invalid:|denied|fail: ]] || exit 86
  # Let the background publisher and unreachable fixture monitors settle.
  sleep 4
+ if [[ $id = 44 ]];then
+  # Capture two spaced observations without dispatching a second change.
+  for delay in 0 10 15; do
+   sleep "$delay"
+   tmsh -q list asm policy /Common/qa_guard blocking-mode | shape ASM
+  done
+ fi
  readback "$mode" || exit 87
  expected=$(snapshot) && unchanged_files && guard_submission || exit 88
  validation=$(interactive_check "${reverse[@]}") && [[ $validation = CLEAN ]] || exit 89

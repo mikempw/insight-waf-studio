@@ -10,7 +10,7 @@ import {sha,verifyDirectory,writePrivate,syncDir} from '../lib/rc88-saved-config
 import {sandboxClosure} from '../scripts/rc94-audit.mjs';
 import {poolImplementation} from '../lib/rc94-admission.mjs';
 import {deploymentJournal} from '../lib/rc88-deployment-journal.mjs';
-import {connect,isolated,observe} from './rc94-isolated.mjs';
+import {connect,isolated,isolatedCopy,observe} from './rc94-isolated.mjs';
 import {matrixScope,matrixTrial} from './attended-matrix.mjs';
 import {wizardScope,wizardTrial} from './attended-wizard.mjs';
 import {qualifyLive} from './live-priority-ve.mjs';
@@ -22,7 +22,7 @@ const check=ok=>{if(!ok)throw Error('Attended exercise unconfirmed')};
 const root=userInfo().homedir+'/.local/state/insight-studio';
 export function trialCode(){
  return sha(JSON.stringify([recoveryCode(),poolImplementation(),...['rc94-attended.mjs','rc51-pair.mjs',
-  'attended-waf.mjs','attended-waf.sh','rc46-lab.sh','rc34-asm.mjs','rc30-asm-services.mjs',
+  'attended-waf-copy.mjs','attended-waf.mjs','attended-waf.sh','rc46-lab.sh','rc34-asm.mjs','rc30-asm-services.mjs',
   'attended-matrix.mjs','ve-corpus.mjs','../offline/src/probe.sh','attended-wizard.mjs','attended-service-recovery.mjs','attended-self.mjs','attended-http.mjs','attended-idle.mjs','interface-recovery.mjs','wizard-ltm-qualification.mjs','wizard-profile-qualification.mjs','wizard-network-qualification.mjs',
   'live-priority-ve.mjs','../lib/verified-plan.mjs','../lib/plan-runtime.mjs','../lib/plan-journal.mjs','../lib/plan-mcp.mjs','../package-lock.json','../lib/studio-mcp.mjs','../lib/plan-tools.mjs','../lib/plan-guest.sh','../lib/plan-times.sh','../lib/plan-profiles.sh','../lib/plan-defaults.sh','../lib/plan-domain.sh','../lib/plan-interface.sh','../lib/plan-media.sh','../lib/plan-monitor.sh',
   '../public/change-wizard.mjs','../public/rollback-evidence.mjs','../lib/live-qualification.mjs','../evidence/live-1.0.json','../lib/live-priority.mjs','../lib/live-guest.sh','../lib/live-guard.sh','../lib/live-verify.mjs',
@@ -87,6 +87,27 @@ export async function exercise(scope,host,sockets,anchor,step,side){
   const result=await paired(links[0].guest,links[1].guest,step,side,step==='trust'?'tty':undefined,true);
   check(current());
   record(action+'-result',result);
+  return result;
+ }
+ if(scope==='wafcopy94'){
+  const {guard,wafScope}=await import('./attended-waf.mjs');
+  const {provision}=await import('./attended-waf-copy.mjs');
+  const ref=grant.references[index];
+  check(index===1&&step===(ref.modules==='apm,ltm'?'provision':'guard')&&
+   grant.wizardFixture===wafScope&&grant.expires>Date.now()+660000&&
+   ref.disposableCopy===true&&grant.disposableCopies===true&&current());
+  record(step+'-copy-intent',{step,fixture:wafScope,side});
+  const result=await isolatedCopy(links[index],ref,step,(guest,client,confirm)=>{
+   const reserved=async()=>{check(current());await confirm();check(current());return true};
+   return step==='provision'?provision(guest,reserved,ref):guard(guest,client,reserved,ref);
+  });
+  check(current()&&result.productionApproved===false&&result.deploymentEnabled===false);
+  record(step+'-copy-result',result);
+  if(step==='provision'){
+   check(result.result==='REQUESTED'&&!result.provisioningVerified&&!result.rollbackVerified);
+   return {...result,result:'OBSERVED',status:'REQUESTED'};
+  }
+  check(result.result==='OBSERVED'&&result.cleanup===true);
   return result;
  }
  if(scope==='waf94'){
