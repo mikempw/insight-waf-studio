@@ -1,0 +1,62 @@
+{
+  "implementation": "e84ecaf93ff3498290d9ecd59fab9dadcfa522974d7eda5c282b64d8dc9e1b5e",
+  "previous": "fddc502c2f788dd7985d736a47af544a3894a08bf62964de84422f88258adf47",
+  "service": [
+    {
+      "result": "OBSERVED",
+      "version": "17.5.1.6",
+      "build": "0.0.25",
+      "modules": "asm,ltm",
+      "proposals": [
+        "65827aa50c495e428d85b4d591dea2cfac8de5f6190ada50eb2540ae77a47d3d",
+        "05a028a9a4df3b293264383bc350d8549185a91bc20101a67f317c4ce5c8198b"
+      ],
+      "phases": [
+        "REVIEWED",
+        "REVIEWED",
+        "RETAINED",
+        "RETAINED",
+        "RESTORED"
+      ],
+      "samples": [
+        "AAAAAAAAAAAAAAAA",
+        "AAAAAAAAAAAAAAAA",
+        "AAAAAAAAAAAAAAAA",
+        "AAAAAAAAAAAAAAAA",
+        "AAAAAAAAAAAAAAAA"
+      ],
+      "replayRejected": true,
+      "cleanup": true,
+      "productionApproved": false,
+      "status": "OBSERVED"
+    },
+    {
+      "result": "OBSERVED",
+      "version": "17.5.1.6",
+      "build": "0.0.25",
+      "modules": "apm,ltm",
+      "proposals": [
+        "65827aa50c495e428d85b4d591dea2cfac8de5f6190ada50eb2540ae77a47d3d",
+        "05a028a9a4df3b293264383bc350d8549185a91bc20101a67f317c4ce5c8198b"
+      ],
+      "phases": [
+        "REVIEWED",
+        "REVIEWED",
+        "RETAINED",
+        "RETAINED",
+        "RESTORED"
+      ],
+      "samples": [
+        "AAAAAAAAAAAAAAAA",
+        "AAAAAAAAAAAAAAAA",
+        "AAAAAAAAAAAAAAAA",
+        "AAAAAAAAAAAAAAAA",
+        "AAAAAAAAAAAAAAAA"
+      ],
+      "replayRejected": true,
+      "cleanup": true,
+      "productionApproved": false,
+      "status": "OBSERVED"
+    }
+  ]
+}

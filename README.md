@@ -2,9 +2,9 @@
 
 Use **Configure a BIG-IP** to plan changes and verify modeled configuration and rollback offline. A trusted sandbox VE can provide additional MCPD evidence. The WAF builder, comparison, Git workflows and simulations do not issue live deployment approvals.
 
-**Live deployment from Studio** is available on the [enrolled Linux or WSL controller](STUDIO-DEPLOYMENT.md). Use **Check on enrolled BIG-IP** for a fresh review of a typed transaction on standalone TMOS 17.5.1.6 build 0.0.25. Studio shows the target, risk and inverse before you approve. Only the local MCP operator can submit the change. The [original 1.0.0 command](OPERATOR-1.0.md) remains limited to the measured priority shift. Unsupported configurations, WAF publication, HA and fleet execution remain unavailable.
+**Live deployment from Studio** is available on the [connected Windows, Linux or Docker controller](STUDIO-DEPLOYMENT.md). Use **Check on enrolled BIG-IP** for a fresh review of a typed transaction on standalone TMOS 17.5.1.6 build 0.0.25. Studio shows the target, risk and inverse before you approve. Only the local MCP operator can submit the change. The [original 1.0.0 command](OPERATOR-1.0.md) remains limited to the measured priority shift. Unsupported configurations, WAF publication, HA and fleet execution remain unavailable.
 
-Run `node scripts/release-readiness.mjs` from a built Linux checkout for the 1.0 report. A ready release still needs a fresh target review. Use `--general` for historical incident and wider deployment checks. See the [1.0 handoff](HANDOFF-1.0.md) and [earlier HA measurements](RC94-QUALIFICATION.md).
+Run `node scripts/release-readiness.mjs` from a built Linux or Windows checkout for the 1.0 report. A ready release still needs a fresh target review. Use `--general` for historical incident and wider deployment checks. See the [1.0 handoff](HANDOFF-1.0.md) and [earlier HA measurements](RC94-QUALIFICATION.md).
 
 Earlier builds and evidence
 

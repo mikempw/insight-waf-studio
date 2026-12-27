@@ -1,7 +1,8 @@
 // Opt-in, server-side operator for a single enrolled standalone BIG-IP.
 // The browser never selects a transport, credentials, probe, or inverse.
-import {userInfo} from 'node:os';
-import {lstatSync,realpathSync,readFileSync} from 'node:fs';
+import {join} from 'node:path';
+import {enrollmentDir,present,initializeEnrollment,readEnrollment} from '../lib/controller-store.mjs';
+import {sshArguments} from '../lib/plan-runtime.mjs';
 import {DatabaseSync} from 'node:sqlite';
 import {get} from 'node:http';
 import {settings} from './studio-live.mjs';
@@ -35,31 +36,27 @@ export async function runPlan(action,args,user,valid){
  check(!busy,'BUSY');
  busy=true;
  try{
-  const {uid,homedir}=userInfo();
-  check(process.platform==='linux'&&process.arch==='x64'&&uid>0&&planQualification(),'ENGINE');
-  const dir=homedir+'/.insight-studio-live';
-  check(/^\/[A-Za-z0-9_./-]+$/.test(dir),'ENROLLMENT');
-  function safe(name){
-   const path=name?dir+'/'+name:dir;
-   const s=lstatSync(path);
-   check(s.uid===uid&&realpathSync(path)===path&&(s.mode&0o7777)===(name?0o600:0o700)&&
-    (name?s.isFile()&&s.nlink===1:s.isDirectory()),'ENROLLMENT');
-   return [s.dev,s.ino].join('/');
+  check(planQualification(),'ENGINE');
+  check(valid(),'SESSION');
+  if(action==='enroll'){
+   initializeEnrollment(args);
+   return {status:'ENROLLED',management:args.management};
   }
-  const read=name=>{safe(name);return readFileSync(dir+'/'+name,'utf8')};
+  if(!present(enrollmentDir)){
+   check(action==='status'||action==='review','ENROLLMENT');
+   return {status:'SETUP'};
+  }
+  const dir=enrollmentDir;
   function enroll(){
-   safe();
-   const cfg=settings(read('target.json'));
-   const hosts=read('known_hosts').trim(),policy=servicePolicy(read('plan-service.json'));
+   const {config,hosts,identity,policy:bytes}=readEnrollment(dir);
+   const cfg=settings(config),policy=servicePolicy(bytes);
    check(hosts.startsWith(cfg.management+' ')&&!/[\r\n]/.test(hosts),'HOST');
-   return {...cfg,policy,file:safe('live.sqlite'),target:hash(JSON.stringify([cfg,hosts]))};
+   return {...cfg,policy,identity,target:hash(JSON.stringify([cfg,hosts]))};
   }
   const current=enroll(),{target,management,service,policy}=current;
   const actor=hash(JSON.stringify([user,policy]));
-  const guest=['-T','-F','/dev/null','-oBatchMode=yes','-oStrictHostKeyChecking=yes',
-   '-oUserKnownHostsFile='+dir+'/known_hosts','-oGlobalKnownHostsFile=/dev/null','-oUpdateHostKeys=no',
-   '-oForwardAgent=no','-oClearAllForwardings=yes','-oConnectTimeout=10','--',current.user+'@'+management];
-  const db=new DatabaseSync(dir+'/live.sqlite');
+  const guest=sshArguments(current,join(dir,'known_hosts'));
+  const db=new DatabaseSync(join(dir,'live.sqlite'));
   try{
    const result=await callPlan(action,args,{guest,db,actor,target,
     confirm(){check(valid()&&JSON.stringify(current)===JSON.stringify(enroll()),'ENROLLMENT_CHANGED')},

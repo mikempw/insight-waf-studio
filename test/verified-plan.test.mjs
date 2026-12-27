@@ -1,6 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
+import {existsSync} from 'node:fs';
+import {nativePath} from '../lib/plan-runtime.mjs';
+const lacksEngine=!existsSync(nativePath);
 import {editorRows,profileRows,routeRows} from '../public/recorded-batches.mjs';
 import {ruleBatch,ruleModel,catalog,contract} from '../public/change-wizard.mjs';
 import {compileProposal,inverseLines,modelListing,qualifyTransaction} from '../lib/verified-plan.mjs';
@@ -38,7 +41,7 @@ test('all modeled wizard task forms enter the same typed review boundary',()=>{
  assert.equal(covered.size,17);
 });
 test('each editor task has a populated strict rollback case, with fixed tags blocked separately',
- {skip:process.platform!=='linux'||process.arch!=='x64'},async()=>{
+ {skip:lacksEngine},async()=>{
  const passed=new Set();
  for(const r of [...editorRows,...profileRows,...routeRows].filter(x=>x.kind==='change')){
   const cmd=r.commands.at(-1),task=compileProposal(cmd)[0].task;
@@ -75,7 +78,7 @@ test('the original ordered TLS profile list cannot inject additional commands or
   assert.throws(()=>inverseLines(rows,bad));
 });
 test('strict generated and explicit inverse replay against native Rust and WebAssembly',
- {skip:process.platform!=='linux'||process.arch!=='x64'},async()=>{
+ {skip:lacksEngine},async()=>{
  const tests=[
   [base,service,rollback.join('\n')],
   [base,'create net vlan /Common/front\ncreate net self /Common/test address 192.0.2.33/24 vlan /Common/front allow-service none','delete net self /Common/test\ndelete net vlan /Common/front'],

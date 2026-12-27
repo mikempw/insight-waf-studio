@@ -1,32 +1,36 @@
 # Deploy a verified transaction in Studio
 
-Use the connected Linux or WSL controller for live review. The offline file and the evaluation container remain simulation environments. The original 1.0.0 release archive contains only the fixed priority command. Build the updated controller from this checkout.
+Choose one controller for each target and keep its journal with it. Windows x64, Linux x86-64 and a Linux amd64 container can run the connected wizard. WSL is optional. The standalone HTML file and evaluation container remain offline planning tools. The original 1.0.0 archive predates this wizard.
+
+## Start Studio
+
+- **Windows** — Extract the entire Windows ZIP to a trusted local directory and open **Launch Studio.cmd**. The ZIP includes Node and the native verifier. Windows OpenSSH Client, Windows PowerShell and a private NTFS profile are required. Leave the console open while working. Use a standard account with an ASCII profile path.
+- **Linux** — Extract the Linux operator archive. As a non-root user with Node 24, OpenSSH and a private home directory, run `npm ci --omit=dev --ignore-scripts --no-audit --no-fund` in `Studio-Operator-1.0`, then `node studio.mjs`.
+- **Docker on Linux** — From the clean extracted Linux operator directory, build and run the following commands with an existing SSH agent accessible to UID 1000. Use a dedicated persistent volume and keep its contents private. The controller binds only to loopback in the host network namespace. Ordinary port publishing cannot reach a container's loopback.
+
+```sh
+docker build -f Dockerfile.controller -t insight-studio-controller .
+docker run --name insight-controller --network host --cap-drop ALL \
+  --security-opt no-new-privileges -v studio-controller-home:/home/node \
+  -e SSH_AUTH_SOCK=/run/agent -v "$SSH_AUTH_SOCK:/run/agent:ro" insight-studio-controller
+```
+
+Open [Studio on this computer](http://127.0.0.1:8090/). Sign in with the local token stored in `.insight-studio-controller/operator.token` under your home directory. For Docker the home is `/home/node` inside the container. Read the file privately. Keep it out of logs and source control. Only an authenticated local administrator session can call the deployment tools. The local token is separate from BIG-IP authentication.
 
 ## Enroll one standalone BIG-IP
 
-Use Node 24 on Linux x86-64, OpenSSH and a private Linux filesystem. The current transaction adapter checks TMOS 17.5.1.6 build 0.0.25, active standalone state and provisioned LTM. Reserve a maintenance window without competing administrators or automation. The appliance lock coordinates Studio clients only.
+The adapter checks TMOS 17.5.1.6 build 0.0.25, active standalone state and provisioned LTM. Reserve a maintenance window without competing administrators or automation. The appliance lock coordinates Studio clients only.
 
-1. Build and install the [pinned Rust CLI](README.md#build-and-verification) from this checkout. Package it with `bash scripts/package-operator.sh /path/to/new-operator.tar.gz` from the repository. Extract into a new directory. In `Studio-Operator-1.0`, run `npm ci --omit=dev --ignore-scripts --no-audit --no-fund`. Keep the controller account and its home private. Use an approved SSH agent with a key for an account authorized for Bash, TMSH and the root-owned guest lock.
-2. Follow [operator enrollment](OPERATOR-1.0.md#install-the-operator) for `target.json`, `known_hosts` and one-time `node scripts/studio-live.mjs init`. An existing enrollment uses the same journal. Do not replace a missing or damaged journal. The management address and service address must be different. The browser cannot supply them to the execution service.
-3. Add `~/.insight-studio-live/plan-service.json` with mode 0600. Define the expected SHA-256 of a known good HTTP response body before and after the plan. Use the same digest for both when service should remain unchanged. Use the approved response from the affected service. Never use a generic health page unrelated to the change.
+1. Make an approved key available to OpenSSH for an account authorized for Bash, TMSH and the root-owned guest lock. Use an SSH agent dedicated to this controller. Confirm the public host key through a trusted channel.
+2. In **Configure a BIG-IP** choose **Check deployment status**. Enter the management IPv4 address, SSH username, public host key type and base64 key without a comment, and a different service IPv4 address. Keep private keys and passwords out of the form.
+3. Enter the expected SHA-256 digests of known good HTTP response bodies before and after the change. Use the same digest for both when service should remain unchanged. Choose a response from the affected service.
+4. Review the settings before choosing **Enroll this BIG-IP**. Enrollment stores the pin, service policy and rollback journal under `.insight-studio-live` in the controller home. It makes no device change. The first target review checks connectivity and current state. Existing enrollments cannot be overwritten. For the original Linux operator, retain its journal and add the following `plan-service.json` alongside it with mode 0600 if missing. Never initialize a second controller for a target with unresolved history.
 
 ```json
 {"before":"<64 lowercase hex digits>","after":"<64 lowercase hex digits>"}
 ```
 
 The operator makes 16 independent GET requests to the enrolled service IPv4 address on port 80, path `/`. Each response must be HTTP 200, complete, nonempty, at most 1 MiB and match the corresponding digest. This probe works for a stable HTTP response. It does not establish TLS handshake behavior, DNS correctness, WAF enforcement or long-lived connection continuity.
-
-4. Use a separate Studio operator token file with at least 32 random non-whitespace characters and mode 0600. Keep the token, SSH agent and data outside the source tree. From the controller directory start the authenticated application.
-
-```sh
-umask 077
-export STUDIO_DATA="$HOME/.insight-studio-live/studio"
-export TOKEN_FILE="$HOME/.insight-studio-live/operator.token"
-export STUDIO_LIVE_PLANS=yes BIND=127.0.0.1 PORT=8090
-node server.mjs
-```
-
-Use [Studio on the controller](http://127.0.0.1:8090/) and sign in. Only an authenticated local administrator session can call the deployment tools. Named administrators can also use the existing enterprise authentication setup. Live controls are opt-in. Never expose this process on a public interface. A Studio operator token is separate from BIG-IP credentials.
 
 ## Review, deploy and recover
 
@@ -53,3 +57,22 @@ The browser session requests a local MCP tool through Studio's authenticated API
 - The [local tests](test/verified-plan.test.mjs) exercise all 17 modeled wizard task forms with populated synthetic baselines, the additional priority grammar, unsupported controls, and reverse-order receipt handling. These tests do not turn an untested object or feature into an appliance observation.
 
 After a partial or uncertain transaction, a failed restoration, or an unexpected state change, the operator leaves the target on hold. Check the enrolled controller's journal and compare the actual running configuration to the reviewed plan. Never clear a hold by deleting files. A maintenance window is required because an unrelated writer or a monitor state transition can invalidate a readback.
+
+## Rebuild the packages
+
+For Linux, build the [pinned Rust CLI](README.md#build-and-verification), then run `bash scripts/package-operator.sh /path/to/new-operator.tar.gz` with Node 24.18.0 and GNU tar.
+
+For Windows x64 use a clean LF checkout, MSVC, Rust 1.92.0, Node 24.18.0 x64 and its matching upstream LICENSE. Use a private build directory with Cargo and rustup homes under it. From the repository root set `$f` to that directory. The packager checks the hashes of the runtime, license, native verifier and paired evidence. Use a new ZIP filename.
+
+```powershell
+$env:CARGO_HOME = "$f\cargo"
+$env:RUSTUP_HOME = "$f\rust"
+$env:CARGO_TARGET_DIR = "$f\build"
+$env:RUSTFLAGS = "-C link-arg=/Brepro --remap-path-prefix=$($PWD.Path)=/studio --remap-path-prefix=$f=/toolchain"
+cargo +1.92.0 build --release --locked --manifest-path offline/Cargo.toml --example studio-review
+New-Item -ItemType Directory -Path offline/bin/windows-x86_64 -Force
+Copy-Item "$f\build\release\examples\studio-review.exe" offline/bin/windows-x86_64/
+.\scripts\package-windows.ps1 -Output "$f\Studio.zip" -NodeLicense "$f\node-license.txt"
+```
+
+The [portable transport exercise](evidence/portable-controller.json) repeated the discarded TLS review and committed three-object rollback on both sandbox VEs from Linux. Native Windows tests covered Rust and WASM, the OpenSSH configuration, permissions and browser setup. A network-isolated Docker test exercised authenticated enrollment, journal access and invalid request refusal. Neither packaged environment has separately repeated the live appliance exercise.
