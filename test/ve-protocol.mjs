@@ -62,6 +62,7 @@ const scopes=[
  ['postfixes-rc91','postfixes_rc91','Repeat verify-merge for the 26 existing warning corrections on both maintenance profiles.','postfixes91'],
  ['postheld-rc91','postheld_rc91','Repeat verify-merge for the frozen review files on both maintenance profiles.','postheld91'],
  ['postprovision-rc91','postprovision_rc91','Validate and discard all fixed module combinations against the post-maintenance pair.','postprovision91'],
+ ['appdata-rc93','appdata_rc93','Inspect the paired /appdata filesystems and repeat the fixed validation-only resource checks.','appdata93'],
  ['return114-rc92','return114_rc92','Validate and discard the saved and running SSL bindings on the returned 114 GiB disk.','return11492'],
  ['trial124-rc92','trial124_rc92','Validate and discard fixed resource checks on a temporary 124 GiB copy and its peer.','trial12492'],
  ['postcapacity-rc91','postcapacity_rc91','Validate and discard the original six resource checks against the post-maintenance pair.','postcapacity91'],
@@ -198,11 +199,11 @@ async function probe(){
    const {preserve}=await import('./rc88-preserve.mjs');
    return preserve(host,pins,process.argv.slice(6,9),process.argv[9],args);
  }
- if(['capture91','compare91','recovery91','requalify91','diskcheck91','return11492','trial12492','postcapture91','postcompare91','postssl91','postcapacity91','postprovision91','postheld91','postfixes91','diskread91','capacitycheck91','provisioncheck91','reviewlist91'].includes(operation)){
+ if(['capture91','compare91','recovery91','requalify91','diskcheck91','appdata93','return11492','trial12492','postcapture91','postcompare91','postssl91','postcapacity91','postprovision91','postheld91','postfixes91','diskread91','capacitycheck91','provisioncheck91','reviewlist91'].includes(operation)){
    if(process.argv.length!==11||account!=='root'||!studioEnrolled())throw Error();
    const {recoverPair}=await import('./rc91-recovery.mjs');
    return recoverPair(host,pins,process.argv.slice(6,9),process.argv[9],args,process.argv[10],
-    ['return11492','trial12492','postcapture91','postcompare91','postssl91','postcapacity91','postprovision91','postheld91','postfixes91'].includes(operation)?operation.slice(0,-2):
+    ['appdata93','return11492','trial12492','postcapture91','postcompare91','postssl91','postcapacity91','postprovision91','postheld91','postfixes91'].includes(operation)?operation.slice(0,-2):
     operation==='diskread91'?'diskread':operation==='capacitycheck91'?'capacitycheck':operation==='provisioncheck91'?'provisioncheck':operation==='reviewlist91'?'reviewlist':operation==='diskcheck91'?'diskcheck':operation==='requalify91'?'requalify':operation==='capture91'?'capture':operation==='compare91'?'compare':'inspect');
  }
  if(operation==='baseline88'){

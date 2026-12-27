@@ -1,10 +1,10 @@
-# Insight BIG-IP Studio Offline · RC.92
+# Insight BIG-IP Studio Offline · RC.93
 
 This build is for local configuration preparation and review on a trusted workstation. It has no HTTP API, device connector service, Git service, credential store or deployment endpoint. It serves only the bundled editor and verification assets over IPv4 loopback. It does not contact a BIG-IP, including during a dry run.
 
 ## Start the offline editor
 
-Run `node Studio-Offline-RC92.mjs 8081` and open http://127.0.0.1:8081. Windows and WSL with Node 24.18.0 reproduced SHA-256 `4a2b470ec9599a2d31fd5e165838feae7afc82b244d503e3ee070519d1e9d2e6`. The generic build command below reproduces this file.
+Run `node Studio-Offline-RC93.mjs 8081` and open http://127.0.0.1:8081. Windows and WSL with Node 24.18.0 reproduced SHA-256 `77af83f46870dba2ef3d77ad0d890d7e1f5d0412cf735fb82a2a2d9326b6c9e2`. The generic build command below reproduces this file.
 
 Select **Offline validation** to see the paired MCPD results and the separate warning corrections. These are recorded observations. The standalone editor has no connection to the controller or to the appliances.
 
@@ -229,7 +229,7 @@ The [native evidence](RC88-NATIVE.md) compares 3,162 forward observations agains
 Run at the repository root with Node 24.18.0. Use a new output path. Store the artifact outside the repository. The builder checks an explicit asset list and normalizes line endings. The startup digest checks asset integrity. It does not authenticate the publisher.
 
 ~~~sh
-node scripts/rc88-offline-build.mjs ../Studio-Offline-RC92.mjs
+node scripts/rc88-offline-build.mjs ../Studio-Offline-RC93.mjs
 node --test test/rc88-offline-distribution.test.mjs test/rc88-unseen-offline.test.mjs
 ~~~
 
@@ -242,7 +242,7 @@ python test/rc78-walkthrough.py
 python test/rc88-waf-offline-browser.py
 ~~~
 
-Windows and WSL reproduced the same SHA-256 for the earlier RC.91 build with the Rust and WebAssembly monitor check. It is distributed as `Studio-Offline-RC91-engine.mjs`. When using this filename, pass it to Node in place of `Studio-Offline-RC92.mjs`. The original release files retain their separate checksums.
+Windows and WSL reproduced the same SHA-256 for the earlier RC.91 build with the Rust and WebAssembly monitor check. It is distributed as `Studio-Offline-RC91-engine.mjs`. When using this filename, pass it to Node in place of `Studio-Offline-RC93.mjs`. The original release files retain their separate checksums.
 
 In **Change verification** choose **Qualification** then **Show VE reviews**. Open one of the LTM service cases and expand **Check an alternative TMSH batch**. The local worker generates the inverse for the fixed example only. Customizing a name or address hides the sample result. The built-in HTTPS monitor option changes health check behavior. Confirm that its settings fit the service.
 
