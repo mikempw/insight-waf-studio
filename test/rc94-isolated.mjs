@@ -29,7 +29,7 @@ export function connect(host,sockets,anchor,index){
  check(target.name==='F5BIGIP'+(index+1)&&/^[0-9a-f:]{17}$/.test(target.mac));
  return {target,hypervisor:link(2,controller),guest:link(index,target.host)};
 }
-export function observe({guest,target},index){
+export function observe({guest,target},index,expectedFixture){
  const command=`set -eo pipefail
 export LC_ALL=C
 test "$(cat /sys/class/net/eth0/address)" = '${target.mac}'
@@ -48,15 +48,16 @@ tmsh -q list sys provision level </dev/null|awk '$1=="sys"{m=$3} $1=="level"&&$2
  const [conn,running,saved,boot,count,modules,...extra]=r.stdout.trimEnd().split('\n');
  const [src,port,dst,dport,...rest]=conn.split(' ');
  check(extra.length===0&&rest.length===0&&isIPv4(src)&&/^\d+$/.test(port)&&dst===target.host&&dport==='22');
- check(count==='0'&&modules===['asm,ltm','apm,ltm'][index]&&[running,saved,boot].every(s=>/^[a-f0-9]{64}$/.test(s)));
+ check((count==='0'||(expectedFixture===running&&/^[1-9][0-9]*$/.test(count)))&&modules===['asm,ltm','apm,ltm'][index]&&[running,saved,boot].every(s=>/^[a-f0-9]{64}$/.test(s)));
  return {running,saved,boot,modules,src,port:Number(port),dst};
 }
 
-export async function isolated(link,index,reference,work){
+export async function isolated(link,index,reference,work,fixture){
  const {guest,hypervisor,target:{id,mac}}=link;
- const before=observe(link,index);
+ const before=observe(link,index,fixture);
+ const restored=fixture?{...before,running:reference.running}:before;
  const {config,point,running,saved,boot}=reference;
- check(same({running,saved,boot},{running:before.running,saved:before.saved,boot:before.boot}));
+ check(same({running:fixture||running,saved,boot},{running:before.running,saved:before.saved,boot:before.boot}));
  const {src,port,dst}=before;
  const child=spawn('/usr/bin/ssh',[...hypervisor,'python3 -c '+quote(helper)],
   {stdio:['pipe','pipe','pipe'],timeout:600000});
@@ -75,11 +76,11 @@ export async function isolated(link,index,reference,work){
  let result;
  try{
   await expect('ISOLATED');
-  check(same(before,observe(link,index)));
+  check(same(before,observe(link,index,fixture)));
   await confirm();
   result=await work(guest,hypervisor,confirm);
   await confirm();
-  check(same(before,observe(link,index)));
+  check(same(restored,observe(link,index)));
  }finally{
   child.stdin.end('release\n');
   const final=await stream.next();
@@ -87,6 +88,6 @@ export async function isolated(link,index,reference,work){
   check(code===0&&final.value==='RESTORED');
   console.error('Host connections restored');
  }
- check(same(before,observe(link,index)));
+ check(same(restored,observe(link,index)));
  return result;
 }

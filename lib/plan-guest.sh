@@ -21,6 +21,7 @@ other(){
  /^[^[:space:]}]/ {
   key=$0
   sub(/ \{.*$/,"",key)
+  sub(/ Common\//," /Common/",key)
   skip=(key in touched)
  }
  !skip {print}
