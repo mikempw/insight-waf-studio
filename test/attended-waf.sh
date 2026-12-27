@@ -177,15 +177,28 @@ for id in 32 44 create 32;do
  fi
  [[ ! "${response,,}" =~ warning|error|invalid:|denied|fail: ]] || exit 86
  # Let the background publisher and unreachable fixture monitors settle.
- sleep 4
+ sleep 6
  if [[ $id = 44 ]];then
-  sleep 10
+  sleep 5
  fi
  readback "$mode" || exit 87
  # Allow the ASM writer to complete before requesting a full JSON export.
  sleep 8
  check_export "$mode" || { rc=$?; echo "SHAPE ASM EXPORT_$rc"; exit 93; }
- expected=$(snapshot) && unchanged_files && guard_submission || exit 88
+ # Wait for initial state changes inside the owned fixture only. Every
+ # surrounding object, both saved files and the boot must remain identical.
+ # Once stable, no subsequent drift is permitted.
+ unchanged_files || exit 101
+ prior=$(snapshot) || exit 102
+ stable=no
+ for poll in 1 2 3 4 5;do
+  sleep 2
+  owned && unchanged_files || exit 103
+  expected=$(snapshot) || exit 104
+  if [[ "$expected" = "$prior" ]];then stable=yes;break;fi
+  prior=$expected
+ done
+ [[ $stable = yes ]] && guard_submission || exit 88
  validation=$(interactive_check "${reverse[@]}") && [[ $validation = CLEAN ]] || exit 89
  guard_submission && readback "$mode" || exit 90
  if [[ $id = 44 ]];then echo "MISMATCH disabled enabled";else echo "READBACK $mode";fi

@@ -87,6 +87,7 @@ export async function guard(guest,client,confirm,reference){
        }
        check(!done&&value===want,'WAF_'+want.split(' ')[0]+'_'+id);
        events.push(value);
+       console.error("WAF event",value);
        await confirm();
        if(answer)child.stdin.write(answer+'\n');
      }
