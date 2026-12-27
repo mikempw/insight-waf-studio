@@ -22,14 +22,18 @@ with sync_playwright() as pw:
  p.click("#openVerify")
  p.click("#vRecorded")
  p.click("#vRun")
- expect(p.locator("#vItems")).to_contain_text("Both VEs accepted the batch for validation only")
- expect(p.locator("#vTx")).to_have_text("Model passed")
+ expect(p.locator("#vItems")).to_contain_text("Both lab VEs accepted these commands in validation-only transactions")
+ expect(p.locator("#vItems")).to_contain_text("No change was committed")
+ expect(p.locator("#vTx")).to_have_text("Lab accepted")
  expect(p.locator("#vSaveUndo")).to_be_disabled()
  p.click('[data-v="vConfig"]')
  p.fill("#vBatch",p.input_value("#vBatch").replace("qa_client","changed"))
  p.click("#vRun")
- expect(p.locator("#vInputError")).not_to_be_empty()
+ expect(p.locator("#vTx")).to_have_text("Model only")
+ expect(p.locator("#vItems")).to_contain_text("MCPD result unknown")
  expect(p.locator("#vItems")).not_to_contain_text("Recorded MCPD result")
+ expect(p.locator("#vSaveUndo")).to_be_disabled()
+ p.click('[data-v="vConfig"]')
  examples=p.evaluate('''async()=> {const m=await import('/recorded-batches.mjs');return [...m.editorRows,...m.profileRows,...m.routeRows]}''')
  assert len(examples)==39
  for case in examples:
@@ -59,7 +63,10 @@ with sync_playwright() as pw:
   fixed=commands[7] in cmd
   if fixed:expect(p.locator("#vItems")).to_contain_text("01070061")
   blocked=cmd in (commands[0],commands[1],commands[5],commands[6],commands[6].replace('myssl','clientssl'))
-  if p.inner_text("#vState")!=("Separate rollback required" if fixed else "Modeled risk blocks this change" if blocked else "Offline rules passed"):
+  if cmd==commands[8]:
+   expect(p.locator("#vState")).to_have_text("Possible rejection")
+   expect(p.locator("#vItems")).to_contain_text("Cannot resolve net vlan /Common/qa_client")
+  elif p.inner_text("#vState")!=("Separate rollback required" if fixed else "Modeled risk blocks this change" if blocked else "Offline rules passed"):
    failures.append((cmd,p.inner_text("#vItems")[:400],p.inner_text("#vInputError")))
   if cmd in extra:expect(p.locator("#vItems")).not_to_contain_text("Recorded MCPD result")
   if cmd==commands[0]:
@@ -72,7 +79,14 @@ with sync_playwright() as pw:
  for cmd in ["create net vlan /Common/vlan",commands[8].replace("qa_client","vlan"),commands[0]+" unexpected",commands[7][:-3]+"4095","delete sys config",commands[0]+"; "+commands[1]]:
   p.fill("#vBatch",cmd)
   p.click("#vRun")
-  expect(p.locator("#vInputError")).not_to_be_empty()
+  expect(p.locator("#vRun")).to_be_enabled()
+  if "/Common/vlan" in cmd or "4095" in cmd:
+   expect(p.locator("#vState")).to_have_text("Check dependencies" if "4095" in cmd else "Possible rejection")
+   expect(p.locator("#vItems")).to_contain_text("VLAN_TAG" if "4095" in cmd else "/Common/vlan")
+   expect(p.locator("#vTx")).to_have_text("Unverified")
+   p.click('[data-v="vConfig"]')
+  else:
+   expect(p.locator("#vInputError")).not_to_be_empty()
   expect(p.locator("#vSaveUndo")).to_be_disabled()
  p.click("#verifyClose")
  for width in (1280,375):

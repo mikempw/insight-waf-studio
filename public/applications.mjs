@@ -255,6 +255,12 @@ export function applications({$,el,download,verifier,api,livePlans,offlineEditio
   const deploy=group('Delivery strategy','Every plan starts with offline verification. Live changes require a qualified operation and a fresh target review.');
   field(deploy,'strategy','Strategy',{values:strategies,change:draw});
   if(strategies.indexOf(d.strategy)>=3)field(deploy,'targets',d.strategy==='Single device'?'Management IPv4':'Targets in order, separated by commas');
+  if(d.strategy==='Single device'){
+   try{
+    if(!applicationPlan({...d,strategy:'Offline simulation',useGit:false}).typed)
+     deploy.append(note('This application uses operations outside the live adapter. You can simulate and export it.','appWarn'));
+   }catch{ /* Full validation runs before leaving Delivery. */ }
+  }
   if(strategies.indexOf(d.strategy)>3)deploy.append(note('Planning only. This controller cannot execute group deployments.','appWarn'));
   if(d.strategy==='Trusted sandbox VE')deploy.append(note('A supported batch can be opened in Change verification for a separate validation-only check. Sign in to the connected edition to contact the sandbox.'));
   toggle(body,'useGit','Prepare a Git review','Include repository settings in the plan export. Pushing and merging happen in your Git workflow.');
@@ -299,7 +305,7 @@ export function applications({$,el,download,verifier,api,livePlans,offlineEditio
   const line=(title,ok,detail)=>{
    const row=box('appCheck');row.append(el('strong',title),element('span',detail,ok?'appGood':'appIssue'));findings.append(row);
   };
-  line('Configuration',tx.forward_status==='PASS',tx.forward_status||tx.status);
+  line(plan.intents.length?'Service commands only':'Configuration',tx.forward_status==='PASS',tx.forward_status||tx.status);
   line('Client request',route,route?'Reached '+plan.pool:'Route unconfirmed');
   line('Rollback',rollback,rollback?'Restored in model':'Unverified');
   if(d.app?.shared>1)findings.append(note('This update affects a shared pool. Only the selected listener has a traffic case.'));
@@ -353,10 +359,16 @@ export function applications({$,el,download,verifier,api,livePlans,offlineEditio
    return;
   }
   if(d.strategy==='Trusted sandbox VE'){
-   if(offlineEdition||!plan.typed||plan.intents.length||!result.rollback)
+   if(offlineEdition||!plan.typed||plan.intents.length||!result.rollback||!result.route)
     body.append(note('Trusted review requires a supported transaction with verified recovery in the connected edition.','appWarn'));
    else body.append(button('Open trusted verification',()=>{
-    if(verifier.stage(plan.batch,JSON.stringify(plan))){leave();verifier.openPlan()}
+    if(verifier.stage(plan.batch,JSON.stringify(plan))){
+     const revision=epoch;
+     leave();verifier.openPlan();
+     $('verifyDialog').addEventListener('close',()=>{
+      if(d&&step===4&&epoch===revision+1&&!dialog.open)show('editor');
+     },{once:true});
+    }
    }));
   }
   if(d.strategy==='Single device'){
@@ -380,6 +392,11 @@ export function applications({$,el,download,verifier,api,livePlans,offlineEditio
   back.append(el('pre',result.tx.generated_rollback.script));
   if(!complete)foot.append(button('Approve simulation',()=>{complete=true;draw()},'primary'));
   else foot.append(button('Finish',leave,'primary'));
+ }
+ function reviewDraft(){
+  if(!d){show('inventory');return}
+  try{applicationPlan(d);step=4;show('editor')}
+  catch(e){step=e.step??0;show('editor');fail(e)}
  }
  function editor(){
   const stepsRow=box('appSteps');stepsRow.setAttribute('aria-label','Application progress');
@@ -427,7 +444,7 @@ export function applications({$,el,download,verifier,api,livePlans,offlineEditio
  $('newService').onclick=$('importApp').onclick=()=>show('inventory');
  const links=$('appLinks');
  links.append(button('Compare configurations',()=>show('compare')),button('Protect an application',()=>$('chooseNew').click()),
-  button(offlineEdition?'Review application':'Review and deploy',resume));
+  button(offlineEdition?'Review application':'Review and deploy',reviewDraft));
  if(!offlineEdition)links.append(button('Deployment status',()=>show('status')));
  window.addEventListener('beforeunload',e=>{if(d&&!complete){e.preventDefault();e.returnValue=true}});
  return {clear};

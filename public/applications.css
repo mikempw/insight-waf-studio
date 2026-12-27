@@ -34,7 +34,7 @@
 .appBody .appSuccess{background:#edf9f6;border-color:#70cabb}
 .appGrid,.appMember,.appPath{display:grid;gap:14px;grid-template-columns:repeat(2,minmax(0,1fr));margin:16px 0;align-items:end}
 .appMember{grid-template-columns:2fr 1fr auto}
-.appField{display:grid;gap:6px;min-width:0;font-weight:600;font-size:14px}
+.appField{display:grid;gap:6px;margin:0;min-width:0;font-weight:600;font-size:14px}
 .appField :is(input,select),.appBody input[type=search]{width:100%;min-width:0;padding:10px 12px;color:#132f4e;background:white;border:1px solid #b3c6d8;font-weight:400!important}
 .appField [aria-invalid=true]{border-color:#c72646}
 .appOption{display:flex;gap:11px;align-items:center;background:white;border:1px solid #ccdce7;border-radius:10px;padding:10px 14px;margin:10px 0;cursor:pointer}

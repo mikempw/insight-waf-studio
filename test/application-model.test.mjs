@@ -1,7 +1,9 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {runInNewContext} from 'node:vm';
-import {readFileSync} from 'node:fs';
+import {readFileSync,existsSync} from 'node:fs';
+import {spawnSync} from 'node:child_process';
+import {nativePath} from '../lib/plan-runtime.mjs';
 import {draft,sampleConfig,inventory,applicationPlan,assess,emptyBase,compareApps} from '../public/application-model.mjs';
 
 const shop=()=>({...draft(),name:'shop',hostname:'shop.example.com',vip:'192.0.2.10',
@@ -10,6 +12,12 @@ async function inspect(mode,base,change,target,flow){
  const ctx={TextEncoder,TextDecoder,atob,postMessage:r=>ctx.result=r};
  runInNewContext(readFileSync(new URL('../public/offline-worker.js',import.meta.url),'utf8'),ctx);
  await ctx.onmessage({data:{mode,base,change,target,network:'',strict:true,flow}});
+ if(['linux','win32'].includes(process.platform)&&existsSync(nativePath)){
+  const request={operation:'verify',mode:'transaction',base,change,target,strict:true,flow};
+  const cli=spawnSync(nativePath,['review','-'],{input:JSON.stringify(request),timeout:20000,windowsHide:true});
+  assert.ok([0,1,2].includes(cli.status));
+  assert.deepEqual(JSON.parse(cli.stdout),structuredClone(ctx.result));
+ }
  return ctx.result;
 }
 test('multiple backends and traffic tests reach the actual strict WASM rollback gate',async()=>{
