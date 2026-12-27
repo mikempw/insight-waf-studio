@@ -158,7 +158,7 @@ function render(dialog){
   intro.append(element('h3','Check a transaction'),
    element('p','Choose Configure a BIG-IP and verify a guided task or a single-device plan. Select Check on enrolled BIG-IP, then review the device, commands and rollback before approving.'),
    element('p','The connected operator checks typed LTM, TLS and network edits on standalone TMOS 17.5.1.6 build 0.0.25. WAF publication, HA, fleet deployment and saving across restarts are unavailable.'),
-   element('p','If the control is missing, sign in on the Linux or WSL operator with live plans enabled. The evaluation container supports simulation only.'));
+   element('p','If the control is missing, sign in on the Windows, Linux or Docker controller with live plans enabled. The evaluation container supports simulation only.'));
   const example=element('details');
   example.append(element('summary','Original command-line example for pool priority'),
    element('p','TMOS 17.5.1.6 build 0.0.25 · ASM + LTM or APM + LTM. The tested service moves qa_backend_b on qa_origin from priority 5 to 15. Rollback restores 5.'),

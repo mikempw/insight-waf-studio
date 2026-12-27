@@ -440,6 +440,6 @@ server.maxConnections=64;
 server.maxRequestsPerSocket=250;
 server.keepAliveTimeout=5000;
 server.listen(port,env.BIND||'127.0.0.1',()=>{
-  console.log('Insight BIG-IP Studio • http://localhost:'+port+' • '+(demo?'simulated fleet':'review only'));
+  console.log('Insight BIG-IP Studio • http://localhost:'+port+' • '+(livePlans?'connected operator':demo?'simulated fleet':'review only'));
   if(access.temporary) console.log('Temporary operator token: '+access.temporary);
 });

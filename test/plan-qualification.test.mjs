@@ -1,11 +1,16 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {planBuild,pairedTransactions,planQualification} from '../lib/plan-qualification.mjs';
+import {existsSync} from 'node:fs';
+import {nativePath} from '../lib/plan-runtime.mjs';
+import latest from '../evidence/portable-controller.json' with {type:'json'};
 import record from '../evidence/live-plans.json' with {type:'json'};
 
 test('both enrolled VE results and the tested build are required for the Studio adapter',()=>{
- assert.equal(planBuild(),record.implementation);
- assert.equal(planQualification(),process.platform==='linux'&&process.arch==='x64');
+ assert.equal(planBuild(),latest.implementation);
+ assert.equal(latest.previous,record.implementation);
+ assert.ok(pairedTransactions(latest.service,true));
+ assert.equal(planQualification(),['linux','win32'].includes(process.platform)&&process.arch==='x64'&&existsSync(nativePath));
  for(const service of [false,true]){
   const pair=service?record.service:record.results;
   assert.ok(pairedTransactions(pair,service));

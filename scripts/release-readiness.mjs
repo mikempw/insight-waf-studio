@@ -237,18 +237,25 @@ const args=process.argv.slice(2);
 // A single-device decision never inherits a fleet or HA continuity gate.
 if(args.length===0){
  const {productReport}=await import('../lib/live-qualification.mjs');
- const product=productReport();
- const {catalog,contract}=await import('../public/change-wizard.mjs');
+ const fixed=productReport();
  const {planQualification}=await import('../lib/plan-qualification.mjs');
+ const verified=planQualification();
+ const product=process.platform==='win32'?{
+  version:fixed.version,status:verified?'READY':'HOLD',productionReady:verified,deploymentEnabled:verified,
+  scope:{version:'17.5.1.6',build:'0.0.25',ha:'Standalone',qualifiedOperations:[]},
+  blockers:[],targetAuthorized:false,operatorCommand:'Launch Studio.cmd'
+ }:fixed;
+ const {catalog,contract}=await import('../public/change-wizard.mjs');
  product.studioTransactions={
-  installationVerified:planQualification(),targetAuthorized:false,
+  installationVerified:verified,targetAuthorized:false,
   scope:'Typed standalone transactions on TMOS 17.5.1.6 build 0.0.25',
   tasks:catalog.flatMap(([id,,...tasks])=>tasks.filter(task=>contract(id,task).validation!=='intent only')
    .map(task=>({module:id,task}))).concat({module:'ltm',task:'Pool member priority'}),
   workflow:'Sign in on the enrolled controller and select Check on enrolled BIG-IP. See STUDIO-DEPLOYMENT.md.',
   exclusions:['Arbitrary TMSH','Merges','Policy publication','HA or fleet','Startup configuration']
  };
- product.scope.operator='Original fixed command only. See studioTransactions for the connected application.';
+ product.scope.operator=process.platform==='win32'?'Windows controller. See studioTransactions for supported tasks.':
+  'Original fixed command only. See studioTransactions for the connected application.';
  if(!product.studioTransactions.installationVerified){
   product.blockers.push('Verify the Studio transaction adapter, paired service evidence and Rust engine.');
   product.deploymentEnabled=false;

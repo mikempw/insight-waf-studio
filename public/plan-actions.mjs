@@ -1,6 +1,8 @@
-// Browser requests review only. No transport details or device credentials.
+// An authenticated administrator can enroll one target. Deployment requests
+// never carry SSH credentials, device addresses or a client-provided inverse.
 const reasons={
  ENGINE:'Use the tested operator package, paired evidence and executable Rust engine.',
+ ENROLLMENT:'Check the public host key, service response hashes and local permissions. Studio cannot replace an existing enrollment.',
  UNCONFIRMED:'Check target.json, known_hosts, plan-service.json and the private journal on the operator.',
  CONNECT:'Check the enrolled host key, controller SSH agent and BIG-IP readiness.',
  READINESS:'Check TMOS version, standalone role, provisioning and the device lock.',
@@ -54,8 +56,57 @@ export function planActions(parent,api,change,current=()=>true,target=null){
    }
   };
  }
+ function setup(){
+  add('h3','Set up live deployment');
+  add('p','Enroll one standalone BIG-IP on this computer. Confirm its public host key from a trusted source. Studio uses the local SSH agent. Never enter a password or a private key here.');
+  const form=add('form','');
+  const fields={};
+  function field(name,title,example){
+   const label=document.createElement('label'),input=document.createElement('input');
+   label.textContent=title;input.placeholder=example;input.required=true;
+   input.autocomplete='off';input.spellcheck=false;input.type='text';
+   input.maxLength=name==='hostKey'?4096:128;
+   fields[name]=input;label.append(input);form.append(label);
+  }
+  field('management','Management IPv4 address','192.0.2.10');
+  field('user','SSH account','Account with Bash and TMSH access');
+  field('hostKey','OpenSSH public host key','ssh-ed25519 AAAA…');
+  field('service','Service IPv4 address','192.0.2.20');
+  const hint=document.createElement('p');
+  hint.textContent='Studio checks HTTP GET / on port 80. Provide the expected response body SHA-256 for each state. Use the same hash if the response should stay the same.';
+  form.append(hint);
+  field('before','Expected SHA-256 before deployment','64 hexadecimal characters');
+  field('after','Expected SHA-256 after deployment','64 hexadecimal characters');
+  const submit=document.createElement('button');submit.textContent='Enroll this BIG-IP';
+  submit.type='submit';form.append(submit);
+  const error=add('p','');error.setAttribute('role','alert');
+  form.onsubmit=async event=>{
+   event.preventDefault();
+   if(!panel.isConnected||!current()||submit.disabled)return;
+   const args=Object.fromEntries(Object.entries(fields).map(([name,input])=>[name,input.value.trim()]));
+   if(!/^(?:ssh-ed25519|ssh-rsa|ecdsa-sha2-nistp(?:256|384|521)) [A-Za-z0-9+/]+=*$/.test(args.hostKey)){
+    error.textContent='Paste the public host key type and base64 key only.';return;
+   }
+   if(![args.before,args.after].every(x=>/^[a-f0-9]{64}$/i.test(x))){
+    error.textContent='Use two SHA-256 values, each with 64 hexadecimal characters.';return;
+   }
+   args.before=args.before.toLowerCase();args.after=args.after.toLowerCase();
+   submit.disabled=true;
+   try{
+    const result=await api('deployment/enroll',args);
+    if(!panel.isConnected||!current())return;
+    if(result.status!=='ENROLLED'||result.management!==args.management)throw Error();
+    panel.replaceChildren();
+    add('h3','Enrolled '+result.management);
+    add('p','Studio saved the public settings. The device has not been contacted.');
+    if(change)action('Check on enrolled BIG-IP','review',{change});
+    else action('Check deployment status','status',{});
+   }catch{submit.disabled=false;error.textContent=reasons.ENROLLMENT}
+  };
+ }
  function show(r){
   const {receipt,status}=r;
+  if(status==='SETUP'){setup();return}
   if(status==='AVAILABLE'){
    add('p','No pending deployment on '+r.management+'.');
    if(change)action('Check on enrolled BIG-IP','review',{change});

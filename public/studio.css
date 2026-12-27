@@ -615,6 +615,10 @@ dialog::backdrop{background:#06193299;backdrop-filter:blur(3px)}
 /* Keep the original configuration beside the plan being verified. */
 #flowContent .planVerify{margin:18px 0 6px;padding:18px;border:1px solid #b9d7dc;border-radius:12px;background:#f5fafb;overflow-wrap:anywhere}
 #vItems .livePlan{display:block;padding:16px;background:#f5fafb;border:1px solid #b9d7dc;border-radius:12px}
+.livePlan form{display:grid;gap:12px;min-width:0}
+.livePlan form label,.livePlan form input{display:block;width:100%;min-width:0}
+.livePlan form input{margin-top:5px}
+.livePlan form button{justify-self:start}
 .livePlan pre{white-space:pre-wrap;overflow-wrap:anywhere}
 .livePlan button{max-width:100%;white-space:normal;overflow-wrap:anywhere}
 .livePlan h3{margin:0 0 8px}
