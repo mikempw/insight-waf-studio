@@ -211,8 +211,6 @@ async function action(path,b,owner,who) {
     check(!access.enterprise||!['connect','probe'].includes(op)||env.MANAGEMENT_FILE,'Configure the approved management inventory before connecting.');
     const updating=['history','checkpoint','update-preview'].includes(op);
     if(updating||op==='create-preview'){
-      if(updating)check(revisions,'Update previews are disabled. Set ALLOW_INACTIVE_UPDATE=yes and recreate Studio.');
-      else check(allowCreate,'Creation previews are disabled. Set ALLOW_INACTIVE_CREATE=yes and recreate Studio.');
       check(sessions.get(owner)===who&&who.role==='admin','Sign in with an administrator session.');
       check(!staging&&!testing,'Wait for the current operation to finish.');
       const valid=()=>validSession(owner)&&!storageFailed&&audit.healthy();
@@ -420,8 +418,13 @@ const server=http.createServer(async(req,res)=>{
     if(!['state','audit/report','sandbox/status','sandbox/guided-status','sandbox/ve-status','bigip/devices'].includes(op))
       logAction('started');
     let output;
-    try{output=await runAction(op,body,input=>action(req.url,input,owner,who))}
-    catch(e){
+    try{
+      // Report a disabled feature before asking for policy data.
+      if(op==='bigip/create-preview')check(allowCreate,'Creation previews are disabled. Set ALLOW_INACTIVE_CREATE=yes and recreate Studio.');
+      if(['bigip/history','bigip/checkpoint','bigip/update-preview'].includes(op))
+        check(revisions,'Update previews are disabled. Set ALLOW_INACTIVE_UPDATE=yes and recreate Studio.');
+      output=await runAction(op,body,input=>action(req.url,input,owner,who));
+    }catch(e){
       logAction('failed');
       if(storageFailed&&!emergency)return send(503,{error:'Storage failure. Verify the last change before retrying.'});
       const step=['bigip/probe','bigip/connect'].includes(op)&&['host','tcp','tls','auth','policies'].includes(e.step)?e.step:undefined;

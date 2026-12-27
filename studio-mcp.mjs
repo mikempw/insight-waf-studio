@@ -3,6 +3,8 @@
 import {StdioServerTransport} from '@modelcontextprotocol/sdk/server/stdio.js';
 import {readFileSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
+import {absoluteSecretPath,readSecret} from './access.mjs';
+import {outcome} from './audit.mjs';
 import {actions} from './lib/action-tools.mjs';
 import {tool,toolServer} from './lib/studio-mcp.mjs';
 import {qualifyTransaction} from './lib/verified-plan.mjs';
@@ -31,14 +33,15 @@ const port=env.STUDIO_MCP_PORT??'8090';
 check(/^[1-9]\d{0,4}$/.test(port)&&Number(port)<=65535);
 const origin='http://127.0.0.1:'+port;
 let session,active,closing=false;
-function secret(path){
+function deviceToken(path){
+ check(absoluteSecretPath(path));
  const value=readFileSync(path,'utf8').trim();
- check(value&&!/[\r\n]/.test(value));
+ check(/^[!-~]{1,4096}$/.test(value));
  return value;
 }
 async function post(op,body){
  const headers={origin,'content-type':'application/json'};
- if(op==='session')headers.authorization='Bearer '+secret(env.STUDIO_MCP_TOKEN_FILE);
+ if(op==='session')headers.authorization='Bearer '+readSecret(env.STUDIO_MCP_TOKEN_FILE);
  else {check(session);headers['x-studio-session']=session}
  // Never redirect credentials or automatically repeat an interrupted call.
  const res=await fetch(origin+'/api/'+op,{method:'POST',headers,body:JSON.stringify(body),redirect:'error'});
@@ -55,12 +58,12 @@ async function run(name,args){
  if(op==='deployment/deploy'||op==='deployment/rollback')check(pin&&args.receipt===pin);
  if(op==='bigip/connect'){
   check(args.id===device&&Object.keys(args).length===1);
-  args={id:device,token:secret(env.STUDIO_MCP_DEVICE_TOKEN_FILE)};
+  args={id:device,token:deviceToken(env.STUDIO_MCP_DEVICE_TOKEN_FILE)};
  }
  const result=await post(op,args);
  if(result.status==='RECOVERED_FAILURE')throw Error('RECOVERED_FAILURE');
  if(result.status==='SETUP'&&op!=='deployment/status')throw Error('ENROLLMENT');
- if(result.state==='blocked')throw Error('BLOCKED');
+ if(['blocked','partial','failed'].includes(outcome(result)))throw Error('BLOCKED');
  return result;
 }
 const server=toolServer('insight-studio',tools,(name,args)=>{

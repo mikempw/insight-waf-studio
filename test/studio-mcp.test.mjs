@@ -68,14 +68,14 @@ test('stdio lab discovery and bad parameters fail before accessing a VE',async t
 test('stdio forwards only allowed operations to a loopback controller and pins writes to a reviewed receipt',async t=>{
  const dir=mkdtempSync(join(tmpdir(),'mcp-test-')),file=join(dir,'token');
  t.after(()=>rmSync(dir,{recursive:true,force:true}));
- writeFileSync(file,'test-token',{mode:0o600});
+ writeFileSync(file,'test-token'.repeat(4),{mode:0o600});
  const calls=[],session='d'.repeat(64);
  const controller=createServer(async(req,res)=>{
   let body='';
   for await(const chunk of req)body+=chunk;
   const op=req.url.slice(5);
   assert.equal(req.headers.origin,'http://'+req.headers.host);
-  assert.equal(req.headers.authorization,op==='session'?'Bearer test-token':undefined);
+  assert.equal(req.headers.authorization,op==='session'?'Bearer '+'test-token'.repeat(4):undefined);
   assert.equal(req.headers['x-studio-session'],op==='session'?undefined:session);
   calls.push([op,JSON.parse(body)]);
   if(op==='deployment/review'){res.writeHead(400);return res.end('sensitive failure')}
