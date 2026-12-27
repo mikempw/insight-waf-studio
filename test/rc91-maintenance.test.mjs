@@ -6,7 +6,8 @@ import {randomUUID,randomBytes} from 'node:crypto';
 import {spawnSync} from 'node:child_process';
 import {sha,writePrivate} from '../lib/rc88-saved-config.mjs';
 import {checkpointFile} from '../lib/rc91-paired-checkpoint.mjs';
-import {maintenanceReference,maintenanceFile} from '../lib/rc91-maintenance.mjs';
+import {copyScript} from './rc92-copy.mjs';
+import {checkCopyReference,maintenanceReference,maintenanceFile} from '../lib/rc91-maintenance.mjs';
 import {bindingScript,metadataScript,parseSSLPair,verifyMaintenance} from './rc91-maintenance.mjs';
 import {request88} from '../scripts/rc88-recheck.mjs';
 import {isInspection} from './rc57-authority.mjs';
@@ -30,6 +31,19 @@ test('maintenance references require the unchanged predecessor, both raw targets
   const ref=maintenanceReference(dir,key,initial,layout,metadata,true,1000);
   assert.deepEqual(compare(),ref);
   assert.throws(()=>maintenanceReference(dir,key,next,layout,metadata,true,1000));
+  const clone=sample(500);
+  clone.current.targets[1].snapshot=sha('copy');
+  const probe=(x=clone,l=layout,m=metadata)=>checkCopyReference(dir,key,x,l,m,1000);
+  assert.deepEqual(probe(),{...ref,copyOnly:true});
+  assert.throws(()=>compare(clone));
+  assert.throws(()=>probe(next));
+  assert.throws(()=>probe(clone,sha('other')));
+  assert.throws(()=>probe(clone,layout,sha('other')));
+  for(const i of [0,1])for(const k of ['identity','readback',...(i?[]:['snapshot'])]){
+   const bad=structuredClone(clone);
+   bad.current.targets[i][k]=sha('other');
+   assert.throws(()=>probe(bad));
+  }
   assert.throws(()=>compare(initial));
   assert.throws(()=>compare(next,sha('new')));
   assert.throws(()=>compare(next,layout,sha('new')));
@@ -117,4 +131,17 @@ test('the installed VE rejected the omission and accepted both encrypted setting
  }
  assert.equal(negative.maintenance.sslBinding,'REJECTED 01070313:3');
  assert.deepEqual(paired.maintenance.savedAndRunning,['VALIDATED_DISCARDED','VALIDATED_DISCARDED']);
+});
+
+test('temporary disk scope is fixed and read-only',()=>{
+ const cmd=copyScript(123);
+ assert.throws(()=>copyScript('123; false'));
+ assert.match(cmd,/written@studio92trial124/);
+ assert.doesNotMatch(cmd,/qm (set|stop|shutdown)|zfs (destroy|set|clone)/);
+ if(process.platform==='linux')assert.equal(spawnSync('bash',['-n'],{input:cmd}).status,0);
+ assert.ok(isInspection('trial12492'));
+ const call=JSON.parse(request88('trial124-rc92').trim().split('\n').at(-1));
+ assert.deepEqual(call.params,{name:'bigip_lab_trial124_rc92',arguments:{}});
+ assert.match(metadataScript(true),/126976/);
+ assert.doesNotMatch(metadataScript(),/126976/);
 });
