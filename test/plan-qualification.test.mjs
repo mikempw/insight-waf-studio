@@ -11,6 +11,7 @@ test('both enrolled VE results and the tested build are required for the Studio 
  assert.equal(planBuild(),current.implementation);
  assert.equal(current.previous,latest.implementation);
  assert.deepEqual(current.service,latest.service);
+ assert.deepEqual(current.results,record.results);
  assert.equal(latest.previous,record.implementation);
  assert.ok(pairedTransactions(latest.service,true));
  assert.equal(planQualification(),['linux','win32'].includes(process.platform)&&process.arch==='x64'&&existsSync(nativePath));
