@@ -4,6 +4,32 @@ import {ruleBatch,ruleModel,ruleResult} from './change-wizard.mjs';
 import {generatedRecovery,boundRecovery,mergeRecovery,boundMergeRecovery,combinedConstraint,combinedAccessWarning,accessRecoveryAdvice,combinedMonitorWarning,monitorRecoveryAdvice} from './rollback-evidence.mjs';
 import {documentOf} from './document.mjs';
 import {modeledBaseline} from './merge-generator.mjs';
+// RC.88 recorded this capacity finding before structural inverse support.
+// Preserve the frozen comparison code and link only the paired example.
+// The edited draft keeps its own risk verdict, native status and rollback.
+export async function capacityExample(base,change,modules,tx){
+  if(!['asm,ltm','apm,ltm'].includes(modules)||base!==modeledBaseline(modules)||
+     tx?.strict!==true||tx.target_version!=='17.5.1.6'||tx.mode!=='merge'||tx.status!=='PASS'||
+     tx.rollback_gate?.verified!==true||tx.native_verified!==false||tx.network_objects!==0||
+     tx.change_report?.decision!=='BLOCK'||tx.findings?.length!==0||
+     !tx.change_report.factors?.some(f=>f.code==='POOL_PRIORITY_CAPACITY'&&f.points===80)||
+     typeof change!=='string'||change.length>65536||change.includes('/Common/qa_'))return false;
+  const prefix=change.match(/^ltm node \/Common\/([a-zA-Z][a-zA-Z0-9-]{0,24})_/);
+  if(!prefix)return false;
+  const digest=async text=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(text))),
+    x=>x.toString(16).padStart(2,'0')).join('');
+  const candidate=change.replaceAll('/Common/'+prefix[1]+'_','/Common/qa_');
+  const reference='76c486e72aa86c6d22df92ada58d8f45fe07a5443081f6639c250275a6987cd0';
+  if(await digest(candidate)!==reference||await digest(change)!==tx.change_report.sha256?.proposal||
+     await digest(base)!==tx.change_report.sha256?.baseline)return false;
+  const {fullLookup}=await import('./rc88-full-lookup.mjs');
+  for(const profile of ['asm,ltm','apm,ltm']){
+    const r=fullLookup({version:'17.5.1.6',build:'0.0.25',modules:profile,
+     baselineSha256:await digest(modeledBaseline(profile)),proposalSha256:reference});
+    if(!r?.exact||r.template||r.native!=='ACCEPTED')return false;
+  }
+  return true;
+}
 const sample="#TMSH-VERSION: 17.5.1.6\nsys global-settings {\n    hostname lab.example.invalid\n}\nnet vlan /Common/frontend {\n    tag 101\n}\nltm profile http /Common/shop-http {\n    defaults-from /Common/http\n}\nltm node /Common/app01 {\n    address 192.0.2.11\n}\nltm pool /Common/blue {\n    members {\n        /Common/app01:8080 { address 192.0.2.11 }\n    }\n    monitor /Common/tcp\n}\nltm virtual /Common/shop {\n    destination /Common/198.51.100.10:443\n    ip-protocol tcp\n    pool /Common/blue\n    profiles {\n        /Common/tcp { }\n        /Common/shop-http { }\n    }\n    persist none\n    source-address-translation { type automap }\n}\n",batch="create /cli transaction\ncreate ltm node /Common/app02 address 192.0.2.12\ncreate ltm pool /Common/green monitor tcp members add {\n    /Common/app02:8080 { address 192.0.2.12 }\n}\nmodify ltm virtual /Common/shop pool /Common/green\nsubmit /cli transaction validate-only\n";
 const policyText=(doc,raw=doc.raw)=>doc.root===doc.policy?'{"policy":'+raw.replace(/^\uFEFF/,'')+'}':raw.replace(/^\uFEFF/,'');
 const serviceMonitorAdvice='Keep monitor creation and removal in separate transactions. In the TMOS 17.5.1.6 lab, MCPD rejected the combined HTTP and TCP service examples with 01020036. Check the forward change first, then verify removal against the resulting configuration.';
@@ -1304,7 +1330,12 @@ export function verification({$,work,api,secured,host,download}){
     if(provisioning)item('Check ASM provisioning',provisioning);
     if(diagram)$('vItems').append(diagram.panel);
     if(tx){
-      item('Dry run scope',(merge?'Configuration merge':'TMSH transaction')+' · '+(tx.target_version||tx.version||'Version unknown')+' · '+(snapshot?'Inspected VE baseline':'Local baseline')+'. Device deployment disabled.');
+      item('Dry run scope',(merge?'Configuration merge':'TMSH transaction')+' · '+(tx.target_version||tx.version||'Version unknown')+' · '+(snapshot?'Inspected VE baseline':'Local baseline')+'. This check makes no changes.');
+      const priority='modify ltm pool /Common/qa_origin members modify { /Common/qa_backend_b:8443 { priority-group 15 } }';
+      if(document.documentElement?.dataset?.edition!=='offline'&&!merge&&!waf&&!blocked&&!uncertain&&
+          tx.status==='PASS'&&tx.rollback_gate?.verified&&commands.value.trim()===priority&&
+          tx.generated_rollback?.script?.trim()===priority.replace('group 15','group 5'))
+        item('Review on the operator controller','This edit moves traffic to B. Run node scripts/studio-live.mjs review on the enrolled controller. Studio checks the actual running state, service and inverse before allowing deployment. This file cannot authorize a change.');
       if(!merge&&localTarget())item('Selected TMOS version','You selected 17.5.1.6 for this local file. Studio has not checked the target device.');
       if(!merge&&!tx.target_version&&tx.generated_rollback?.script?.includes('members replace-all-with'))
         item('Rollback affects the full pool','Check every member before using this rollback. If your target is TMOS 17.5.1.6, select that version under Configuration and verify again.');
@@ -1428,9 +1459,10 @@ export function verification({$,work,api,secured,host,download}){
               component=await componentFor(proposal);
             }catch{/* The optional example cannot affect the original verdict. */}
           }
-          if(['ACCEPTANCE_POSSIBLE','UNKNOWN'].includes(prediction?.prediction)&&evidence?.comparison?.reason==='NO_MATCH'){
+          if(evidence?.comparison?.reason==='NO_MATCH'&&(['ACCEPTANCE_POSSIBLE','UNKNOWN'].includes(prediction?.prediction)||
+             (tx.status==='PASS'&&tx.change_report?.decision==='BLOCK'&&tx.change_report.factors.some(f=>f.code==='POOL_PRIORITY_CAPACITY')))){
             const {compareNames}=await import('./rc88-name-comparison.mjs');
-            evidence.nameComparison=await compareNames(baseline,proposal,labProfile,tx);
+            evidence.nameComparison=await compareNames(baseline,proposal,labProfile,tx)||await capacityExample(baseline,proposal,labProfile,tx);
           }
         }else if(tx.sslo_omission&&tx.status==='REVIEW'&&tx.change_report?.decision==='BLOCK'){
           try{

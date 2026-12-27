@@ -22,7 +22,7 @@ with sync_playwright() as pw:
         expect(page.locator("#stepTitle")).to_have_text("BIG-IP workspace")
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
         page.click("#openReadiness")
-        expect(page.locator("#readinessDialog")).to_contain_text("Production deployment blocked")
+        expect(page.locator("#readinessDialog")).to_contain_text("Live deployment by operation")
         page.keyboard.press("Escape")
         page.click("#allModules")
         expect(page.locator("#flowSteps [aria-current=step]")).to_have_text("1 Modules")

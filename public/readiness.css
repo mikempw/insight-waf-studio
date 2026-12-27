@@ -17,7 +17,7 @@
 #readinessDialog button:hover{background:#edf6f6}
 #readinessDialog :focus-visible{outline:3px solid #00766f;outline-offset:2px}
 #readinessDialog .rr-body{padding:20px 24px 24px}
-#readinessDialog .rr-hold{padding:14px 16px;border-radius:10px;background:#fff6df;border:1px solid #f3d697;color:#744300}
+#readinessDialog .rr-hold{padding:14px 16px;border-radius:10px;background:#edf8f7;border:1px solid #b9dfda;color:#134941}
 #readinessDialog .rr-hold strong{font-size:16px}
 #readinessDialog p{font:inherit;margin:4px 0 0;color:inherit}
 #readinessDialog h3{font-size:16px;margin:20px 0 10px;color:#10243f}

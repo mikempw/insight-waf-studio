@@ -1,6 +1,10 @@
-# Insight BIG-IP Studio RC.94
+# Insight BIG-IP Studio 1.0
 
-[RC.94 handoff](HANDOFF-RC94.md) covers both enrolled VEs. [Deployment qualification](RC94-QUALIFICATION.md) documents the fixed pool edit, rollback, HA interruption measurements and production gate. This candidate supports offline review. No customer operation is certified for live deployment.
+Use **Configure a BIG-IP** to plan changes and verify modeled configuration and rollback offline. A trusted sandbox VE can provide additional MCPD evidence. The WAF builder, comparison, Git workflows and simulations do not issue live deployment approvals.
+
+**Live deployment is limited to one operation.** The [Linux and WSL operator](OPERATOR-1.0.md) can shift traffic on the measured standalone LTM priority service and restore the previous configuration. The qualified target is TMOS 17.5.1.6 build 0.0.25 with ASM + LTM or APM + LTM. The browser never writes to a device. Other edits and HA or fleet deployment remain outside the release's live scope.
+
+Run `node scripts/release-readiness.mjs` from a built Linux checkout for the 1.0 report. A ready release still needs a fresh target review. Use `--general` for historical incident and wider deployment checks. See the [1.0 handoff](HANDOFF-1.0.md) and [earlier HA measurements](RC94-QUALIFICATION.md).
 
 Earlier builds and evidence
 
@@ -71,13 +75,13 @@ Select **Customize in advanced mode** to edit the generated objects, add modules
 
 [RC.61 qualification](RC61.md) compares both VEs with the archived baseline, checks controller and recovery evidence and reports HA continuity gaps. **Production writes remain blocked.**
 
-[RC.60 release evidence](RC60.md) covers dual review, session revocation, audit recovery, Git receipts and HTTP/TLS validation on TMOS 17.5.1.6. **Production writes remain blocked.** Run `node scripts/release-readiness.mjs` with Node 24 for the outstanding gates.
+[RC.60 release evidence](RC60.md) covers dual review, session revocation, audit recovery, Git receipts and HTTP/TLS validation on TMOS 17.5.1.6. That historical workflow remains blocked. Run `node scripts/release-readiness.mjs --general` with Node 24 for its wider requirements.
 
 [RC.59](RC59.md) serializes controller operations in one journal and blocks live Replay changes outside emergency recovery. Production remains disabled.
 
 [RC.58](RC58.md) compares the current device pair to the archived incidents and the expected empty service inventory. The live decision is HOLD.
 
-[RC.57](RC57.md) adds durable lab recovery plans and signer storage. Both historic incident holds remain. Run `node scripts/release-readiness.mjs` for release blockers.
+[RC.57](RC57.md) adds durable lab recovery plans and signer storage. Both historic incident holds remain. Run `node scripts/release-readiness.mjs --general` for historical blockers.
 
 [RC.56](RC56.md) tightens approval, HA observation and crash recovery checks for isolated rehearsals. Production deployment remains disabled. Start with the [WSL setup](START-HERE.md) and [qualification limits](RC52.md).
 

@@ -63,7 +63,7 @@ export const pairedValidation=Object.freeze({
 });
 
 export const snapshot={
- release:'RC.94',status:'BLOCKED',deploymentEnabled:false,version:'17.5.1.6',build:'0.0.25',
+ release:'1.0',status:'BLOCKED',deploymentEnabled:false,version:'17.5.1.6',build:'0.0.25',
  quarantines:2,dispositions:0,acceptedBatches:96,currentRuntimeRestorations:0,
  failedAttempts:5,attempts:32,establishedSessionsVerified:false,
  profiles:[
@@ -101,7 +101,7 @@ async function recoveryStatus(node){
   const {summary:r}=await response.json();
   if(!response.ok||r?.pending!==2||r.quarantined!==2||![0,1].includes(r.dispositions))throw Error();
   node.textContent='Checked '+new Date(r.at).toLocaleString()+'. The archive matches. '+
-   r.pending+' historical changes remain unresolved, with '+r.quarantined+' devices on hold for production. '+
+   r.pending+' historical changes remain unresolved, with '+r.quarantined+' devices on hold in the historical workflow. '+
    (r.dispositions?'One record covers both incidents. ':'No historical recovery decision is recorded. ')+
    (r.busy?'The controller has a reservation. ':'')+
    (r.drafts===2&&Number.isSafeInteger(r.preparedAt)&&r.preparedAt>0&&r.preparedAt<=r.at?
@@ -148,11 +148,19 @@ function render(dialog){
  top.append(title,close);
  const body=element('div',null,'rr-body');
  const intro=element('div',null,'rr-hold');
- const label=element('strong',document.documentElement.dataset.edition==='offline'?'Offline validation only':'Production deployment blocked');
- const summary=element('p','You can plan and verify changes offline. Device writes remain disabled. '+s.release+
-  ' shows recorded results for TMOS '+s.version+' build '+s.build+'. This report does not contact either VE.');
+ const label=element('strong',document.documentElement.dataset.edition==='offline'?'Offline validation only':'Live deployment by operation');
+ const offline=document.documentElement.dataset.edition==='offline';
+ const summary=element('p',offline?'Plan and verify changes on this computer. The offline edition cannot contact a device.':
+  'Studio 1.0 supports one standalone LTM change through the local operator command. Your browser cannot write to a device. Each deployment requires fresh target verification and a tested inverse.');
  summary.id='readinessSummary';
  intro.append(label,summary);
+ if(!offline){
+  intro.append(element('h3','Standalone LTM · Pool priority'),
+   element('p','TMOS 17.5.1.6 build 0.0.25 · ASM + LTM or APM + LTM. The tested service moves qa_backend_b on qa_origin from priority 5 to 15. Rollback restores 5.'),
+   element('p','From the enrolled Linux controller, run the review command first. Check the target and traffic impact before approving.'),
+   element('code','node scripts/studio-live.mjs review'),
+   element('p','Other configurations stay in review. Historical lab incidents and HA results below apply to their own tests. They cannot authorize this change.'));
+ }
  const local=document.documentElement.dataset.localSummary==='yes';
  if(local){
   const state=element('p','');
@@ -282,14 +290,14 @@ function render(dialog){
   ['3. Failover',s.failedAttempts+' of '+s.attempts+' requests failed in RC.52. The first five requests failed. The heartbeat gap was 9.5 seconds and the timeout was 3.1 seconds. Both peers briefly reported active. Established connections were unverified.'],
   ['4. Modules',run?'The tests covered IPv4 and IPv6 HTTP and TLS services. These results do not qualify every object in the catalog.':'No current service run is attached.'],
   ['5. Access and Git','Session revocation and Git drift checks were exercised locally. Customer identity and hosted branch protections require separate tests.'],
-  ['6. Release','No operation is approved for production. Verify execution, rollback and security controls before release.']
+  ['6. Release','General and HA writes remain unavailable. Use a fresh target review for the qualified standalone operation.']
  ]){
   const item=element('li');
   item.append(element('strong',name),element('span',detail));
   evidence.append(item);
  }
  const details=element('details');
- details.append(element('summary','How to resolve the '+checks.length+' release blockers'));
+ details.append(element('summary','Additional requirements for other deployment modes'));
  const list=element('ol');
  for(const [id,name,action] of checks){
   const item=element('li');
@@ -300,7 +308,7 @@ function render(dialog){
  }
  details.append(list);
  body.append(intro,results,element('h3','Recorded lab inventory'),profiles,
-  element('h3','Evidence behind the hold'),evidence,details);
+  element('h3','Historical checks and scope limits'),evidence,details);
  dialog.setAttribute('aria-labelledby',title.id);
  dialog.setAttribute('aria-describedby',summary.id);
  dialog.replaceChildren(top,body);

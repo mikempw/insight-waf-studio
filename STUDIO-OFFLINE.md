@@ -1,10 +1,10 @@
-# Insight BIG-IP Studio Offline · RC.94
+# Insight BIG-IP Studio Offline · 1.0
 
 This build is for local configuration preparation and review on a trusted workstation. It has no HTTP API, device connector service, Git service, credential store or deployment endpoint. It serves only the bundled editor and verification assets over IPv4 loopback. It does not contact a BIG-IP, including during a dry run.
 
 ## Start the offline editor
 
-Run `node Studio-Offline-RC94-HA.mjs 8081` and open http://127.0.0.1:8081. Windows and WSL with Node 24.18.0 reproduced SHA-256 `ffae99668ab707a3f3ea4c1242bf1a26e00580403e19607e98071bf89bcb6c1a`. The generic build command below reproduces this file.
+Run `node Studio-Offline-1.0.mjs 8081` and open http://127.0.0.1:8081. Windows and WSL with Node 24.18.0 reproduced SHA-256 `b15903a72c546210bd146d8cc14929b8b0b2dd557c984c1ba71d3079fdd8f4c0`. The generic build command below reproduces this file.
 
 Select **Offline validation** to see the paired MCPD results and the separate warning corrections. These are recorded observations. The standalone editor has no connection to the controller or to the appliances.
 

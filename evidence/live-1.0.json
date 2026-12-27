@@ -1,0 +1,74 @@
+[
+  {
+    "result": "OBSERVED",
+    "version": "17.5.1.6",
+    "build": "0.0.25",
+    "modules": "asm,ltm",
+    "profile": "4938572df979e82e25eab1337b7b5b99926963d0abcee15a04e4f003a14677f5",
+    "offline": {
+      "rust": "PASS",
+      "wasm": "PASS",
+      "wrongInverse": "FAIL",
+      "decision": "REVIEW",
+      "reason": "PRIORITY_EDIT"
+    },
+    "phases": [
+      "REVIEWED",
+      "RETAINED",
+      "RESTORED",
+      "REVIEWED",
+      "RECOVERED_FAILURE"
+    ],
+    "retained": "BBBBBBBBBBBBBBBB",
+    "samples": [
+      "AAAAAAAAAAAAAAAA",
+      "AAAAAAAAAAAAAAAA",
+      "BBBBBBBBBBBBBBBB",
+      "AAAAAAAAAAAAAAAA",
+      "AAAAAAAAAAAAAAAA",
+      "AAAAAAAAAAAAAAAA",
+      "BBBBBBBBBBBBBBBB",
+      "AAAAAAAAAAAAAAAA"
+    ],
+    "replayRejected": true,
+    "cleanup": true,
+    "productionApproved": false,
+    "status": "QUALIFIED"
+  },
+  {
+    "result": "OBSERVED",
+    "version": "17.5.1.6",
+    "build": "0.0.25",
+    "modules": "apm,ltm",
+    "profile": "4938572df979e82e25eab1337b7b5b99926963d0abcee15a04e4f003a14677f5",
+    "offline": {
+      "rust": "PASS",
+      "wasm": "PASS",
+      "wrongInverse": "FAIL",
+      "decision": "REVIEW",
+      "reason": "PRIORITY_EDIT"
+    },
+    "phases": [
+      "REVIEWED",
+      "RETAINED",
+      "RESTORED",
+      "REVIEWED",
+      "RECOVERED_FAILURE"
+    ],
+    "retained": "BBBBBBBBBBBBBBBB",
+    "samples": [
+      "AAAAAAAAAAAAAAAA",
+      "AAAAAAAAAAAAAAAA",
+      "BBBBBBBBBBBBBBBB",
+      "AAAAAAAAAAAAAAAA",
+      "AAAAAAAAAAAAAAAA",
+      "AAAAAAAAAAAAAAAA",
+      "BBBBBBBBBBBBBBBB",
+      "AAAAAAAAAAAAAAAA"
+    ],
+    "replayRejected": true,
+    "cleanup": true,
+    "productionApproved": false,
+    "status": "QUALIFIED"
+  }
+]

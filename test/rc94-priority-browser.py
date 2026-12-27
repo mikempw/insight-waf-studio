@@ -37,6 +37,8 @@ ltm pool /Common/qa_origin { min-active-members 1 members { /Common/qa_backend_a
     expect(page.locator('#vItems')).to_contain_text('You selected 17.5.1.6')
     expect(page.locator('#vScript')).to_have_text(command.replace('group 15','group 5'),timeout=15000)
     expect(page.locator('#vRisk')).to_have_text('REVIEW')
+    if page.locator('html').get_attribute('data-edition') != 'offline':
+        expect(page.locator('#vItems')).to_contain_text('node scripts/studio-live.mjs review')
     expect(page.locator('#vBack')).to_have_text('Verified')
     expect(page.locator('#vNative')).to_have_text('Not run')
     page.locator('[data-v="vUndo"]').click()

@@ -1,0 +1,83 @@
+// The fixture supervisor is a separate SSH channel. It owns only temporary
+// lab objects. Each Studio operation starts a new guest shell and journal handle.
+import {spawn} from 'node:child_process';
+import {once} from 'node:events';
+import {createInterface} from 'node:readline';
+import {readFileSync,writeFileSync} from 'node:fs';
+import {DatabaseSync} from 'node:sqlite';
+import assert from 'node:assert/strict';
+import {recoveryProgram} from './rc49-service.mjs';
+import {trialHttp} from './rc50-journal.mjs';
+import {qualification} from '../lib/live-qualification.mjs';
+import {ledger,request,serveLocal} from '../lib/live-priority.mjs';
+
+const read=f=>readFileSync(new URL(f,import.meta.url),'utf8').replaceAll('\r\n','\n');
+const quote=s=>"'"+s.replaceAll("'","'\\''")+"'";
+export async function qualifyLive(guest,client,confirm,ref,path,stage){
+ const fixture=recoveryProgram(ref.modules,ref.running);
+ const suffix=read('rc49-service.sh');
+ assert.ok(fixture.endsWith(suffix));
+ // The supervisor never receives a forward edit. Its emergency inverse is
+ // armed only for a verified exact post-image on this disposable service.
+ const script=fixture.slice(0,-suffix.length)+read('rc50-channel.sh').split('echo "PLAN')[0]+
+  'pending=yes\necho STARTED\nread -r -t 375 -u 3 ack && [[ "$ack" = CLOSE ]] && same "$old" || exit 90\n';
+ await confirm();
+ stage('setup');
+ const child=spawn('/usr/bin/ssh',[...guest,'/bin/bash -c '+quote(script)],{stdio:['pipe','pipe','ignore'],timeout:480000});
+ child.stdin.on('error',()=>{});
+ const closed=once(child,'close');
+ const lines=createInterface({input:child.stdout})[Symbol.asyncIterator]();
+ const next=async()=> (await lines.next()).value;
+ try{
+  assert.equal((await next())?.split(' ')[5]===ref.running,true);
+  assert.equal(await next(),'STARTED');
+  writeFileSync(path,'',{flag:'wx',mode:0o600,flush:true});
+  const phases=[],samples=[];
+  const release=qualification();
+  assert.ok(release.ready);
+  const profile=release.profiles[ref.modules];
+  async function action(name,id,failProbe=false){
+   stage(name);
+   const db=new DatabaseSync(path);
+   try{
+    const result=await serveLocal(request(name,id),{guest,target:ref.target,address:'198.18.77.3',confirm,
+     journal:ledger(db),profile:(modules,pin)=>{
+      assert.equal(modules,ref.modules);
+      return pin===profile;
+     },probe(){
+      const s=trialHttp(client);
+      samples.push(s);
+      if(failProbe&&s==='B'.repeat(16))throw Error('Injected probe loss');
+      return s;
+     }});
+    phases.push(result.status);
+    return result;
+   }finally{db.close()}
+  }
+  const review=await action('review');
+  assert.equal(review.status,'REVIEWED');
+  const applied=await action('deploy',review.receipt);
+  assert.equal(applied.status,'RETAINED');
+  await confirm();
+  const retained=trialHttp(client);
+  assert.equal(retained,'B'.repeat(16));
+  await assert.rejects(action('deploy',review.receipt),/CONSUMED/);
+  assert.equal((await action('rollback',review.receipt)).status,'RESTORED');
+  const again=await action('review');
+  assert.equal((await action('deploy',again.receipt,true)).status,'RECOVERED_FAILURE');
+  const db=new DatabaseSync(path,{readOnly:true});
+  try{
+   const events=db.prepare('select stage from history order by rowid').all().map(r=>r.stage);
+   assert.equal(events.join(','),'REVIEWED,DISPATCHING,RETAINED,RESTORING,RESTORED,REVIEWED,DISPATCHING,RESTORING,RESTORED');
+  }finally{db.close()}
+  stage('closing');
+  child.stdin.end('CLOSE\n');
+  assert.equal(await next(),'RESTORED');
+  assert.equal((await closed)[0],0);
+  return {version:'17.5.1.6',build:'0.0.25',modules:ref.modules,profile,offline:review.offline,
+   phases,retained,samples,replayRejected:true,cleanup:true,productionApproved:false,status:'QUALIFIED'};
+ }catch(err){
+  if(/^[A-Z_]{2,40}$/.test(err.message))console.error('Qualification step',err.message);
+  throw err;
+ }finally{child.stdin.end();await closed}
+}

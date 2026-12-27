@@ -239,7 +239,7 @@ export function offlineBundle(){
   if(f==='index.html'){
    data=data.replace('<html lang="en">','<html lang="en" data-edition="offline">')
     .replace('Insight · BIG-IP Studio','Insight · BIG-IP Studio Offline')
-    .replace('Deployment blocked','Offline validation')
+    .replace('Release readiness <span','Offline validation <span')
     .replace('Local editor','Offline')
     .replace('Replay saved traffic against two policies or test a draft on a sandbox VE.','Compare two policies using saved traffic in this browser.');
    ok(data.includes('data-edition="offline"'));
