@@ -33,12 +33,5 @@ for i in range(120):
 t.join()
 print(''.join(new),''.join(keep),int(c.sock is sock))`;
 
-export function transition(line){
- const match=/^([ABX]{120}) ([ABX]{1,122}) ([01])$/.exec(line);
- if(!match||line!==match[0])throw Error('Invalid traffic measurement');
- const [,fresh,existing,same]=match;
- const newFailures=[...fresh].filter(x=>x!=='B').length;
- const established=existing==='B'.repeat(122)&&same==='1';
- return {fresh,existing,same,newFailures,established,
-  uninterrupted:newFailures===0&&established};
-}
+
+export {transition,assessPairedRun} from '../lib/rc94-results.mjs';

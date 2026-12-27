@@ -1,0 +1,120 @@
+[
+  {
+    "name": "planned",
+    "verified": {
+      "empty": {
+        "active": 2,
+        "responses": ""
+      },
+      "before": {
+        "active": 2,
+        "responses": "AAAAAAAAAAAAAAAA"
+      },
+      "changed": {
+        "active": 2,
+        "responses": "BBBBBBBBBBBBBBBB"
+      },
+      "switched": {
+        "active": 1,
+        "responses": "BBBBBBBBBBBBBBBB"
+      },
+      "restored": {
+        "active": 1,
+        "responses": "AAAAAAAAAAAAAAAA"
+      },
+      "clean": {
+        "active": 1,
+        "responses": ""
+      }
+    },
+    "localConfigurationRestored": true,
+    "serviceRemoved": true,
+    "mirrored": false,
+    "phase": "transition",
+    "fresh": "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBXBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB",
+    "existing": "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBX",
+    "same": "0"
+  },
+  {
+    "name": "mirrored",
+    "verified": {
+      "empty": {
+        "active": 1,
+        "responses": ""
+      },
+      "before": {
+        "active": 1,
+        "responses": "AAAAAAAAAAAAAAAA"
+      },
+      "changed": {
+        "active": 1,
+        "responses": "BBBBBBBBBBBBBBBB"
+      },
+      "switched": {
+        "active": 2,
+        "responses": "BBBBBBBBBBBBBBBB"
+      },
+      "restored": {
+        "active": 2,
+        "responses": "AAAAAAAAAAAAAAAA"
+      },
+      "clean": {
+        "active": 2,
+        "responses": ""
+      }
+    },
+    "localConfigurationRestored": true,
+    "serviceRemoved": true,
+    "mirrored": true,
+    "phase": "transition",
+    "fresh": "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBXBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB",
+    "existing": "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBX",
+    "same": "0"
+  },
+  {
+    "name": "automatic",
+    "verified": {
+      "empty": {
+        "active": 2,
+        "responses": ""
+      },
+      "before": {
+        "active": 2,
+        "responses": "AAAAAAAAAAAAAAAA"
+      },
+      "changed": {
+        "active": 2,
+        "responses": "BBBBBBBBBBBBBBBB"
+      },
+      "switched": {
+        "active": 1,
+        "responses": "BBBBBBBBBBBBBBBB"
+      },
+      "restored": {
+        "active": 1,
+        "responses": "AAAAAAAAAAAAAAAA"
+      },
+      "clean": {
+        "active": 1,
+        "responses": ""
+      },
+      "rejoin": {
+        "active": 2,
+        "responses": "BBBBBBBBBBBBBBBB"
+      }
+    },
+    "localConfigurationRestored": true,
+    "serviceRemoved": true,
+    "mirrored": true,
+    "resume": [
+      "active",
+      "active"
+    ],
+    "peerDuringPause": "active",
+    "longConnection": "ConnectionResetError 7 2",
+    "phase": "transition",
+    "fresh": "BBBBBBBXXXXXBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBXBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB",
+    "existing": "BBBBBBBX",
+    "same": "1"
+  }
+]

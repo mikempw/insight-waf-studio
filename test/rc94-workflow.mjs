@@ -40,9 +40,10 @@ export async function strictPair(base){
  return {rust:'PASS',wasm:'PASS',wrongInverse:'FAIL',decision:'REVIEW',reason:'PRIORITY_EDIT'};
 }
 
-export async function workflow({guest,client,ref,confirm,requestId,epoch,adapter,journal,serviceJournal,authorize,scenario}){
+export async function workflow({guest,client,ref,confirm,requestId,epoch,adapter,journal,serviceJournal,authorize,scenario,stage=()=>{}}){
  check(['clean','lost-ack'].includes(scenario));
  await confirm();
+ stage('setup');
  const proc=spawn('/usr/bin/ssh',[...guest,'/bin/bash -c '+quote(channel(ref))],
   {stdio:['pipe','pipe','ignore'],timeout:430000});
  const closed=once(proc,'close');
@@ -54,12 +55,15 @@ export async function workflow({guest,client,ref,confirm,requestId,epoch,adapter
  try{
   const initial=await next();
   check(/^PTY 17\.5\.1\.6 0\.0\.25 nominal Standalone( [a-f0-9]{64}){3}$/.test(initial)&&initial.split(' ')[5]===ref.running);
+  stage('baseline');
   const header=await next();
   check(/^PLAN 17\.5\.1\.6 0\.0\.25 nominal Standalone( [a-f0-9]{64}){5}$/.test(header));
   const [,version,build,level,ha,baseline,ltm,network,expected,after]=header.split(' ');
   const exportHash=await next(),base=Buffer.from(await next(),'base64').toString('utf8');
   check(sha(base)===exportHash&&await next()==='READY');
+  stage('native');
   const offline=await strictPair(base);
+  stage('offline');
   const {target,modules}=ref;
   const profile=(full,scope)=>sha(JSON.stringify([target,version,build,level,ha,modules,full,scope,network]));
   const plan={requestId,target,author:'studio-operator',operation:'ltm.pool.modify',version,build,ha,baseline,expected,
@@ -73,6 +77,7 @@ export async function workflow({guest,client,ref,confirm,requestId,epoch,adapter
   const device={
    async inspect(q){
     await confirm();
+    stage(q.op);
     calls.push(q.op);
     const actual=await ask('INSPECT');
     const before=actual==='STATE '+[version,build,level,ha,baseline,ltm,network].join(' ');
@@ -82,6 +87,7 @@ export async function workflow({guest,client,ref,confirm,requestId,epoch,adapter
    },
    async probe(q){
     await confirm();
+    stage(q.phase);
     calls.push(q.phase);
     const responses=trialHttp(client);
     samples[q.phase]=responses;
@@ -93,20 +99,24 @@ export async function workflow({guest,client,ref,confirm,requestId,epoch,adapter
     const forward=tx.op==='apply';
     check(tx.epoch===epoch&&tx.scope===scope&&tx.expires>Date.now()&&command===(forward?change:undo)&&sha(command)===digest);
     check(authority.checkOriginal(target,scope,epoch,tx.op)&&!calls.includes(tx.op));
+    stage(tx.op);
     calls.push(tx.op);
     const response=await ask(forward?'APPLY':'INVERSE');
     check(response===(forward?'APPLIED':'REVERTED'));
+    stage(forward?'commitConfirmed':'inverseConfirmed');
     if(forward&&scenario==='lost-ack')throw Error('Injected lost acknowledgement after real commit');
     return {...binding,exclusive:true,serialized:true,settled:true,before,after,profile,postProfile,digest,status:'CONFIRMED'};
    }
   };
   const result=await runIsolatedPool(plan,epoch,expires,{authority,journal,serviceJournal,device});
+  stage(result.status);
   check(result.state==='RECOVERED'&&result.status===(scenario==='clean'?'REHEARSED':'RECOVERED_FAILURE'));
   check(calls.filter(x=>x==='apply').length===1&&calls.filter(x=>x==='inverse').length===1);
   check(await ask('CLOSE')==='RESTORED');
   proc.stdin.end();
   const [status]=await closed;
   check(status===0);
+  stage('cleanup');
   finished=true;
   return {scenario,modules,version,build,offline,status:result.status,journals:result.state,
    calls,samples,cleanup:true,productionApproved:false};

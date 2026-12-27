@@ -32,7 +32,7 @@ tmsh -q show cm sync-status |grep -Eq '^Status +Standalone$'
 [ -z "$(tmsh -q -c 'cd /;list ltm node recursive;list ltm pool recursive;list ltm virtual recursive;list net vlan recursive;list net self recursive')" ]
 `;
 export async function paired(a,b,action,which,secret,disposable=false){
- assert.ok((commands.includes(action)||(disposable===true&&['mirror','mirrored'].includes(action)))&&['1','2'].includes(which));
+ assert.ok((commands.includes(action)||(disposable===true&&['mirror','mirrored','match','restart'].includes(action)))&&['1','2'].includes(which));
  const i=Number(which),args=i===1?a:b;
  const hosts=[a,b].map(x=>x.at(-1).split('@').at(-1));
  assert.ok(hosts.every(isIPv4)&&hosts[0]!==hosts[1]);
@@ -116,6 +116,18 @@ tmsh -q show sys failover |awk '$1=="Failover"{print $2}'`);
  const roles=[status(a),status(b)];
  assert.deepEqual([...roles].sort(),['active','standby']);
  const inventory=`tmsh -q -c 'cd /; list ltm node recursive; list ltm pool recursive; list ltm virtual recursive; list ltm virtual-address recursive'`;
+ if(action==='match'||action==='restart'){
+  assert.equal(i,1);
+  for(const x of [a,b])assert.equal(ssh(x,inventory),'');
+  const count=x=>ssh(x,`tmsh -q list sys db provision.tmmcountactual value |awk '$1=="value" {gsub(/"/,"",$2);print $2}'`);
+  assert.equal(count(a),'6');
+  assert.equal(count(b),'2');
+  for(const x of [a,b])ssh(x,`tmsh -q show sys ha-mirror|awk '$1=="traffic-group-1" {if($3!="closed"||$4!="closed")exit 1;n++}END{if(!n)exit 1}'`);
+  ssh(a,`
+tmsh -q list sys db provision.tmmcount value |grep -Fq 'value "${action==='match'?0:2}"'
+${action==='match'?'tmsh -q modify sys db provision.tmmcount value 2 </dev/null':'bigstart restart tmm </dev/null'}`,180000);
+  return {...result,requested:true};
+ }
  if(action==='mirror'){
   for(const x of [a,b])assert.equal(ssh(x,inventory),'');
   ssh(args,`

@@ -65,7 +65,7 @@ export async function exercise(scope,host,sockets,anchor,step,side){
  };
  const current=()=>same(grant,trialGrant(scope));
  if(scope==='ha94'){
-  check(['ltm','interfaces','trust','group','bootstrap','sync','service','mirror','mirrored','priority','inverse','handoff','remove','inspect'].includes(step));
+  check(['ltm','interfaces','trust','group','bootstrap','sync','service','mirror','mirrored','match','restart','priority','inverse','handoff','remove','inspect'].includes(step));
   for(const [i,link] of links.entries()){
    const r=grant.references[i];
    checkCopy(link,r,i,step!=='ltm');
@@ -121,9 +121,14 @@ export async function exercise(scope,host,sockets,anchor,step,side){
     }
    };
   }
+  let seq=0;
+  function stage(name){
+   check(/^[A-Za-z_]{1,32}$/.test(name));
+   record(key+'-stage-'+(++seq),name);
+  }
   const result=await isolated(links[index],index,ref,(guest,client,confirm)=>
    workflow({guest,client,ref,confirm,requestId,epoch,adapter:grant.code,journal:a.journal,
-    serviceJournal:b.journal,authorize,scenario:step}));
+    serviceJournal:b.journal,authorize,scenario:step,stage}));
   check(current()&&a.valid()&&b.valid());
   record(key+'-result',result);
   return {result:'OBSERVED',...result};
