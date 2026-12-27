@@ -8,6 +8,7 @@ import {diskListing} from './rc91-disk-readback.mjs';
 import {diskObservation,requireStable,stableInspection} from './rc91-local-admission.mjs';
 import {validatedProbe} from './rc91-transient-trial.mjs';
 import {repeatHeld,checkHeld} from './rc91-held-repeat.mjs';
+import {exactFields} from '../lib/incident-review.mjs';
 import {guardCopy} from './rc92-copy.mjs';
 import {maintenanceReference,checkCopyReference} from '../lib/rc91-maintenance.mjs';
 
@@ -244,8 +245,17 @@ export function copyObservation(result){
   ]));
  return true;
 }
-export function verifyCopy(result){
+function diagnosticFields(result,fields){
+ check(exactFields(result,['result','purpose','status','validationOnly','unchanged','started','finished',
+  'historicalBaselineMatched','unresolvedDrift','version','build','profiles','byteRestoreChecked',
+  'archiveStateMatched','scopedBaselineMatched','quarantines','exclusiveWriterProven','rollbackVerified',
+  'serviceRecoveryVerified','reentryAuthorized','deploymentEnabled','checkpoint','authorization',
+  'independentApprovalRequired','deviceWritesEnabled',...fields]));
+ check(exactFields(result.checkpoint,['action','capturedAt','comparison','compared']));
  copyObservation(result);
+}
+export function verifyCopy(result){
+ diagnosticFields(result,['provisioned','licenseVerified','reports','copy']);
  check(result.purpose==='trial124'&&result.checkpoint.capturedAt===originalCapture&&
   result.maintenance===undefined&&same(result.copy,trialDisk));
  verifyProvisionReports(result,true);
@@ -278,7 +288,7 @@ export async function returnPair(inspect,root,key,socket,anchor){
    maintenanceMatched:false,serviceVerified:false,bindings}});
 }
 export function verifyReturn(result){
- copyObservation(result);
+ diagnosticFields(result,['returned']);
  const {bindings}=result.returned;
  check(result.purpose==='return114'&&result.checkpoint.capturedAt===originalCapture&&
   result.authorization==='STUDIO_OPERATOR'&&result.independentApprovalRequired===false&&result.deviceWritesEnabled===false&&

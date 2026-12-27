@@ -23,6 +23,7 @@ test('RC.92 paired copy checks retain the actual disposition of every fixed prov
  for(const copy of [{originalUnwritten:false},{temporaryGiB:114},{maintenanceMatched:true}])
   assert.throws(()=>verifyCopy({...sample,copy:{...sample.copy,...copy}}));
  for(const mutate of [
+  r=>r.returned={serviceVerified:true},
   r=>r.profiles[0].drift='UNEXPLAINED_DRIFT',
   r=>r.checkpoint.compared[0].runningMatched=true,
   r=>r.reports[1].rows.pop(),
@@ -48,4 +49,19 @@ test('returned disk observation cannot substitute for provisioning or rollback',
  assert.deepEqual(call.params,{name:'bigip_lab_return114_rc92',arguments:{}});
  const sample=JSON.parse(readFileSync(new URL('rc92-ve-copy.json',import.meta.url)));
  assert.throws(()=>verifyReturn(sample));
+ const raw=readFileSync(new URL('rc92-ve-return.json',import.meta.url),'utf8').replaceAll('\r\n','\n');
+ const hash=s=>createHash('sha256').update(s).digest('hex');
+ assert.equal(hash(raw),'ff8e0631a9b50cfed9451eabbabee42b5fa7bd3562bee9ef6f4ee8d858fb7d76');
+ const {sha256,...delta}=JSON.parse(raw);
+ const {reports,provisioned,licenseVerified,copy,...base}=sample;
+ const observed=verifyReturn({...base,...delta});
+ assert.ok(observed.started>sample.finished);
+ assert.equal(hash(JSON.stringify(observed)),sha256);
+ assert.deepEqual(observed.returned.bindings,['VALIDATED_DISCARDED','VALIDATED_DISCARDED']);
+ for(const returned of [{diskGiB:124},{serviceVerified:true},{temporaryAttached:true},
+    {maintenanceMatched:true},{bindings:['COMMITTED','VALIDATED_DISCARDED']}]){
+  assert.throws(()=>verifyReturn({...observed,returned:{...observed.returned,...returned}}));
+ }
+ assert.throws(()=>verifyCopy(observed));
+ assert.throws(()=>verifyMaintenance(observed,'postssl'));
 });

@@ -327,6 +327,10 @@ The Dockerfile builds the locked Rust project from source, then copies the relea
 ```sh
 (cd replay && cargo build --locked --release)
 export REPLAY_BIN="$PWD/replay/target/release/insight-replay"
+# Linux x86-64 or WSL, full Git history, Rust 1.92.0 and cached Cargo dependencies
+bash scripts/build-recorded-cli.sh
+cargo build --locked --offline --release --manifest-path offline/Cargo.toml --bin bigip-offline
+install -Dm755 "${CARGO_TARGET_DIR:-offline/target}/release/bigip-offline" offline/bin/linux-x86_64/bigip-offline
 node scripts/rc91-regression.mjs
 sh test/smoke.sh
 ```
