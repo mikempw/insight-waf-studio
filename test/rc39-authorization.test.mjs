@@ -1,7 +1,8 @@
 import {transactionEvidence} from './rc72-evidence.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {execFileSync} from 'node:child_process';
+import {createInterface} from 'node:readline';
+import {execFileSync,spawn} from 'node:child_process';
 import {createHash} from 'node:crypto';
 import {mkdtempSync,rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
@@ -46,15 +47,21 @@ test('Git receipt binds a fresh tracking ref and includes only digest metadata',
  assert.throws(()=>receipt('inspect',raw,cwd),/Origin must match/);
 });
 
-test('MCP stdio requires initialization and exposes only scoped lab tools',()=>{
- const requests=[
-   [1,'tools/list'],[2,'initialize',{protocolVersion:'2025-11-25'}],[3,'tools/list'],
+test('MCP stdio requires initialization and exposes only scoped lab tools',async t=>{
+ const child=spawn(process.execPath,[fileURLToPath(new URL('../lab-mcp.mjs',import.meta.url))],
+  {env:{STUDIO_VERIFY_VE:'no'}});
+ t.after(()=>child.kill());
+ const lines=createInterface({input:child.stdout})[Symbol.asyncIterator]();
+ const result=[];
+ for(const [id,method,params] of [
+   [1,'tools/list'],[2,'initialize',{protocolVersion:'2025-11-25',clientInfo:{name:'test',version:'1'},capabilities:{}}],[3,'tools/list'],
    [undefined,'notifications/initialized'],[4,'tools/list'],[5,'tools/call',{name:'bigip_apply'}],
    [6,'tools/call',{name:'bigip_lab_inspect',arguments:{}}]
- ];
- const input=requests.map(([id,method,params])=>JSON.stringify({jsonrpc:'2.0',id,method,params})).join('\n')+'\n';
- const result=execFileSync(process.execPath,[fileURLToPath(new URL('../lab-mcp.mjs',import.meta.url))],
-   {input,encoding:'utf8',env:{STUDIO_VERIFY_VE:'no'}}).trim().split('\n').map(line=>JSON.parse(line));
+ ]){
+  child.stdin.write(JSON.stringify({jsonrpc:'2.0',id,method,params})+'\n');
+  if(id)result.push(JSON.parse((await lines.next()).value));
+ }
+ child.stdin.end();
  assert.deepEqual(result.map(r=>r.id),[1,2,3,4,5,6]);
  assert.equal(result[0].error.code,-32002);
  assert.equal(result[2].error.code,-32002);

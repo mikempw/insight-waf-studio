@@ -135,3 +135,36 @@ test('diagnostics separate DNS, TCP, TLS, sign-in and WAF failures and omit upst
   }
   assert.equal(requests,2);
 });
+
+test('a confirmed unprovisioned ASM permits inspection only, never policy work',async()=>{
+ const requests=[];
+ const f=fixture(async(p,ip,path)=>{
+  requests.push(path);
+  if(path.startsWith('/mgmt/tm/asm/policies?'))throw Object.assign(Error('HTTP 400'),{policyUnavailable:true});
+  assert.equal(path,'/mgmt/tm/sys/provision/asm');
+  return {name:'asm',level:'none'};
+ });
+ const {id,rows,waf}=await f.run('connect',address);
+ assert.equal(waf,'unprovisioned');
+ assert.deepEqual(rows,[]);
+ assert.equal(f.c.summaries('first')[0].waf,waf);
+ assert.deepEqual(await f.run('list',{id}),{rows,waf});
+ for(const op of ['export','coverage','history','checkpoint','create-preview','update-preview'])
+  await assert.rejects(f.run(op,{id}),/ASM is not provisioned/);
+ assert.equal(requests.length,2);
+ await f.run('disconnect',{id});
+ assert.equal(f.c.summaries('first')[0].waf,undefined);
+});
+test('denied, broken and ambiguous policy inventory never imply unprovisioned ASM',async()=>{
+ for(const status of [null,{name:'asm',level:'nominal'},{name:'apm',level:'none'},{}]){
+  let probes=0;
+  const f=fixture(async(p,ip,path)=>{
+   if(path.startsWith('/mgmt/tm/asm/policies?'))throw Object.assign(Error('Unable to list'),{policyUnavailable:!!status});
+   probes++;
+   return status;
+  });
+  await assert.rejects(f.run('connect',address),/Unable to list/);
+  assert.equal(probes,status?1:0);
+  assert.deepEqual(f.saved(),[]);
+ }
+});

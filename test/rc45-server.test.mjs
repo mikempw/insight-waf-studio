@@ -92,7 +92,10 @@ for(const demo of [false,true])test('legacy writes stay blocked with admin flags
  const log=await post('audit/report',{status:'denied'});
  assert.deepEqual(log.items.map(e=>e.op).sort(),blocked.sort());
  for(const op of ['create-preview','update-preview','history','checkpoint']){
-   const result=await post('bigip/'+op,{id:'one'},400);
+   const incomplete=await post('bigip/'+op,{id:'one'},400);
+   assert.match(incomplete.error,/Invalid fields/);
+   const args=op==='create-preview'?{raw:'{}'}:op==='update-preview'?{policy:'example',version:'revision'}:{policy:'example'};
+   const result=await post('bigip/'+op,{id:'one',...args},400);
    assert.match(result.error,/Device no longer saved/);
  }
  if(demo){

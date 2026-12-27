@@ -1,5 +1,6 @@
 // Run inside a disposable, network-isolated container with an empty home.
 import assert from 'node:assert/strict';
+import {createRequire} from 'node:module';
 import {homedir} from 'node:os';
 import {readFileSync,existsSync} from 'node:fs';
 import {spawn} from 'node:child_process';
@@ -34,6 +35,23 @@ try{
  await post('deployment/enroll',data,400);
  assert.equal((await post('deployment/status')).status,'AVAILABLE');
  await post('deployment/deploy',{receipt:'a'.repeat(64)},400);
+ await post('deployment/rollback',{receipt:'a'.repeat(64)},400);
+ await post('deployment/status',{approved:true},400);
+ const require=createRequire(process.cwd()+'/studio.mjs');
+ const {Client}=require('@modelcontextprotocol/sdk/client/index.js');
+ const {StdioClientTransport}=require('@modelcontextprotocol/sdk/client/stdio.js');
+ const client=new Client({name:'smoke',version:'1'});
+ try{
+  await client.connect(new StdioClientTransport({command:process.execPath,args:['studio-mcp.mjs'],
+   env:{STUDIO_MCP_TOKEN_FILE:homedir()+'/.insight-studio-controller/operator.token',
+    STUDIO_MCP_TOOLS:'studio_plan_status,bigip_devices,studio_setup_status'}}));
+  assert.equal((await client.listTools()).tools.length,4);
+  const call=name=>client.callTool({name,arguments:{}});
+  assert.equal((await call('studio_plan_status')).structuredContent.status,'AVAILABLE');
+  assert.deepEqual((await call('bigip_devices')).structuredContent.sources,[]);
+  assert.equal((await call('studio_setup_status')).structuredContent.healthy,true);
+  await assert.rejects(call('studio_plan_rollback'),{code:-32602});
+ }finally{await client.close()}
  await post('deployment/review',{change:'create cli transaction'},400);
  console.log('PASS authenticated enrollment, journal status, re-enrollment refusal, invalid receipt and invalid tool input');
 }finally{app.kill();await closed}
