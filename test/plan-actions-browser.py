@@ -43,8 +43,15 @@ with tempfile.TemporaryDirectory() as directory, sync_playwright() as pw:
         change = 'create ltm node /Common/shop-node address 192.0.2.20'
         def mock(route):
             verb = route.request.url.split('/')[-1]
-            calls.append((verb,route.request.post_data_json))
             assert route.request.headers.get('x-studio-session')
+            if verb=='status':
+                route.fulfill(json=dict(status='SETUP'))
+                return
+            if verb=='enroll':
+                assert route.request.post_data_json==enrollment
+                route.fulfill(json=dict(status='ENROLLED', management=enrollment['management']))
+                return
+            calls.append((verb,route.request.post_data_json))
             route.fulfill(json=dict(status={'review':'REVIEWED','deploy':'RETAINED','rollback':'RESTORED'}[verb],
                                     management='192.0.2.5',service='192.0.2.10',risks=[],receipt=receipt,
                                     change=calls[0][1]['change'],undo='delete ltm node /Common/shop-node'))
@@ -53,6 +60,22 @@ with tempfile.TemporaryDirectory() as directory, sync_playwright() as pw:
         flow = page.locator('#changeFlow')
         def click(name):
             flow.get_by_role('button',name=name,exact=True).click()
+        click('Check deployment status')
+        expect(flow).to_contain_text('Set up live deployment')
+        enrollment=dict(management='192.0.2.5', user='operator', service='192.0.2.10',
+                        hostKey='ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIE1NTU1NTU1NTU1NTU1NTU1NTU1NTU1NTU1NTU1NTU1N',
+                        before='a'*64,after='b'*64)
+        for label,key in [('Management IPv4 address','management'),('SSH account','user'),
+                          ('Service IPv4 address','service'),('OpenSSH public host key','hostKey'),
+                          ('Expected SHA-256 before deployment','before'),('Expected SHA-256 after deployment','after')]:
+            flow.get_by_label(label,exact=True).fill(enrollment[key])
+        assert flow.evaluate('d=>d.scrollWidth<=d.clientWidth')
+        flow.get_by_label('OpenSSH public host key').fill('invalid')
+        click('Enroll this BIG-IP')
+        expect(flow).to_contain_text('Paste the public host key')
+        flow.get_by_label('OpenSSH public host key').fill(enrollment['hostKey'])
+        click('Enroll this BIG-IP')
+        expect(flow).to_contain_text('Enrolled 192.0.2.5')
         flow.locator('.taskChoices button').filter(has_text='Publish an application').click()
         for k,v in [('Application name','shop'),('Virtual server IPv4','192.0.2.10'),('Backend IPv4','192.0.2.20')]:
             flow.get_by_label(k,exact=True).fill(v)

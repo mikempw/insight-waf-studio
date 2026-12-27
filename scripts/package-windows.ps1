@@ -5,7 +5,7 @@ $license = (Resolve-Path -LiteralPath $NodeLicense).Path
 if ((Test-Path -LiteralPath $destination) -or !$destination.EndsWith('.zip')) { throw 'Choose a new ZIP file.' }
 Push-Location (Join-Path $PSScriptRoot '..')
 try {
-  $node = (Get-Command node.exe -CommandType Application).Source
+  $node = (Get-Command node.exe -CommandType Application | Select-Object -First 1).Source
   if ((Get-FileHash $node).Hash -ne '9A4EB5F1C29C6A2E93852EAD46B999E284A6A5CA8BAB4D4E241D587D025A52DE' -or
       (Get-FileHash $license).Hash -ne '148EACF7863EF4329224A29398623077200A27194AA075569FAF4A0A85566CA5') {
     throw 'Use the pinned Windows x64 Node 24.18.0 executable and corresponding upstream LICENSE.'

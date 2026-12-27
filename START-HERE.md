@@ -1,4 +1,6 @@
-# Insight BIG-IP Studio 1.0 · WSL
+# Insight BIG-IP Studio 1.0
+
+For the connected wizard, [start Studio on Windows, Linux or Docker](STUDIO-DEPLOYMENT.md#start-studio). Windows users can extract the Windows ZIP and open **Launch Studio.cmd**. WSL is optional.
 
 Start with the [1.0 handoff](HANDOFF-1.0.md). The offline editor verifies modeled changes. To review and deploy a supported transaction in the wizard, install the [connected operator](STUDIO-DEPLOYMENT.md). The original [fixed priority command](OPERATOR-1.0.md) is also available. See the [RC.94 handoff](HANDOFF-RC94.md) for the paired sandbox checks.
 

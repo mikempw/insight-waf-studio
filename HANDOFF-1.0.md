@@ -2,7 +2,7 @@
 
 ## Changes after the 1.0.0 tag
 
-The connected operator now checks typed wizard transactions against the enrolled target. See [Studio deployment](STUDIO-DEPLOYMENT.md) for the setup, supported forms, evidence and limitations. The published tag and its original archive have not changed.
+The connected wizard runs on Windows x64, Linux x86-64 and Linux amd64 Docker. Use `studio.mjs` or the bundled Windows launcher. The connected operator now checks typed wizard transactions against the enrolled target. See [Studio deployment](STUDIO-DEPLOYMENT.md) for the setup, supported forms, evidence and limitations. The published tag and its original archive have not changed.
 
 ## Original operating boundary
 
