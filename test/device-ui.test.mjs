@@ -69,3 +69,21 @@ test('in-app form, error recovery, policy filter and opening a device copy',asyn
   handlers.clear();
   assert.equal($('sourceRows').children.length,0);
 });
+
+test('an inspection-only device cannot be selected as a WAF target',async()=>{
+ const elements=new Map([...readFileSync('public/index.html','utf8').matchAll(/ id="([\w-]+)"/g)].map(m=>[m[1],new Element('input')]));
+ const $=id=>elements.get(id);
+ const d={id:'two',host:'app.example.test',name:'Lab',connected:true,waf:'unprovisioned'};
+ const handlers=devices({$,el:(tag,text)=>new Element(tag,text),create:assert.fail,
+  api:async path=>path==='bigip/probe'?{sources:[],certificate:{trusted:true}}:{id:d.id,sources:[d],rows:[],waf:d.waf}});
+ $('addSource').onclick();
+ $('sourceHost').value=d.host;
+ $('sourceUser').value='user';
+ $('sourcePassword').value='test';
+ await $('sourceConnect').onclick();
+ assert.match($('sourceInfo').textContent,/inspection only/i);
+ assert.match($('sourceNewTitle').textContent,/not provisioned/);
+ assert.equal($('sourceNew').hidden,true);
+ $('sourceNew').onclick();
+ assert.deepEqual(handlers.connected(),[]);
+});

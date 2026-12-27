@@ -42,7 +42,7 @@ Start Studio first. Set environment variables on the MCP process only. Use a tru
 | `STUDIO_MCP_RECEIPT` | Required to expose deploy or rollback. Set it to the specific reviewed receipt. The tool argument must match it. |
 | `STUDIO_MCP_DEVICE_ID`, `STUDIO_MCP_DEVICE_TOKEN_FILE` | Required for `bigip_connect`. Select one device previously saved through the Studio UI and an absolute path to its iControl token. Call with only `id`. |
 
-The bridge signs in to 127.0.0.1, holds one Studio session, refuses redirects and logs out on close. It never accepts an arbitrary API path, actor, device password or access token in tool arguments. Each call passes through Studio role, session, audit and feature checks. Select only tools needed for the current task. An allowlisted tool can still be unavailable on a given controller. Use the Studio UI for interactive TLS trust and initial credential entry.
+The bridge signs in to 127.0.0.1, holds one Studio session, refuses redirects and logs out on close. It never accepts an arbitrary API path, actor, device password or access token in tool arguments. Each call passes through Studio role, session, audit and feature checks. Select only tools needed for the current task. An allowlisted tool can still be unavailable on a given controller. Use the Studio UI for interactive TLS trust and initial credential entry. When the VE explicitly reports ASM provisioning level none, Studio supports device inspection only. It distinguishes unavailable WAF inventory from a successful empty policy list.
 
 ## Review, apply and restore
 

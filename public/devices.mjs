@@ -98,7 +98,7 @@ export function devices({$,el,api,download,openCopy,canReplace,create,revisions,
       actions.className='actions';
       const badge=el('p',d.host+' · '+(d.connected?'Connected':'Signed out'));
       if(d.connected)badge.className='live';
-      actions.append(button(d.connected?'View policies':'Reconnect',()=>d.connected?list(d):form(d)));
+      actions.append(button(d.connected?(d.waf?'View device':'View policies'):'Reconnect',()=>d.connected?list(d):form(d)));
       if(d.connected)actions.append(button('Disconnect',()=>remove(d,false)));
       actions.append(button('Forget',()=>remove(d,true)));
       row.append(el('b',d.name),badge,actions);$('sourceList').append(row);
@@ -111,8 +111,8 @@ export function devices({$,el,api,download,openCopy,canReplace,create,revisions,
     resetReport();
     work(async request=>{
       const {summary:s}=await request('compatibility',{id:selected});
-      const schema=s.schema?(s.schema.length===64?'Mounted schema '+s.schema.slice(0,12):s.schema):s.creation?s.creation+' · Wizard policies and limited inactive edits.':'No matching schema. Review only.';
-      const hint=s.standalone?'Standalone source detected. Run the complete readiness checks before capture.':
+      const schema=s.waf?'ASM is not provisioned':s.schema?(s.schema.length===64?'Mounted schema '+s.schema.slice(0,12):s.schema):s.creation?s.creation+' · Wizard policies and limited inactive edits.':'No matching schema. Review only.';
+      const hint=s.waf?'WAF policy actions are unavailable.':s.standalone?'Standalone source detected. Run the complete readiness checks before capture.':
         s.role==='STANDBY'?'Standby member. Connect to the active member for capture.':
         s.automatic||s.state!=='In Sync'||s.clustered!==1?'Check role, device groups and sync state before capture.':
         'Register both members in Live traffic replay setup. Replay verifies both peers before capture.';
@@ -143,6 +143,12 @@ export function devices({$,el,api,download,openCopy,canReplace,create,revisions,
     renderList();
   }
   function creationOptions(d){
+    $('sourceNew').hidden=!!d.waf;
+    if(d.waf){
+      $('sourceNewTitle').textContent='ASM is not provisioned';
+      $('sourceNewHint').textContent='You can inspect this BIG-IP. To work with WAF policies, connect to a device running ASM or Advanced WAF.';
+      return;
+    }
     $('sourceNewTitle').textContent=pickDraftTarget?'Return to your draft':rows.length?'Add an inactive policy':'No policies visible to this account';
     $('sourceNew').textContent=pickDraftTarget?'Use this BIG-IP':rows.length?'Create a policy':'Create your first policy';
     $('sourceNewHint').textContent=!creation()?'Draft locally. Device writes are disabled. Creation preview requires a Studio administrator and ALLOW_INACTIVE_CREATE=yes.':
@@ -154,7 +160,7 @@ export function devices({$,el,api,download,openCopy,canReplace,create,revisions,
     $('sourceForm').hidden=true;$('policyPanel').hidden=false;
     $('sourceHeading').textContent=d.name;
     creationOptions(d);
-    $('sourceInfo').textContent=d.host+' · '+items.length+' policies'+(d.fingerprint?' · Pinned SHA-256 '+d.fingerprint:'');
+    $('sourceInfo').textContent=d.host+' · '+(d.waf?'Device inspection only':items.length+' policies')+(d.fingerprint?' · Pinned SHA-256 '+d.fingerprint:'');
     renderRows();feedback('');
   }
   function renderRows(){
@@ -274,9 +280,9 @@ export function devices({$,el,api,download,openCopy,canReplace,create,revisions,
       throw e;
     }
     show(saved.find(d=>d.id===result.id),result.rows);
-    feedback('Connection verified.');
+    feedback(result.waf?'Connection verified. Device inspection is available without WAF.':'Connection verified.');
   });
-  $('sourceNew').onclick=()=>{if(!busy&&current()?.connected)(pickDraftTarget||create)(current())};
+  $('sourceNew').onclick=()=>{if(!busy&&current()?.connected&&!current().waf)(pickDraftTarget||create)(current())};
   $('sourceRefresh').onclick=()=>list(current());
   $('addSource').onclick=()=>{form();$('sourceHost').focus()};
   $('sourceCancel').onclick=()=>{form();$('sourceForm').hidden=true};
@@ -292,7 +298,7 @@ export function devices({$,el,api,download,openCopy,canReplace,create,revisions,
       return saved.find(d=>d.id===id);
     },
     selectForDraft(callback){pickDraftTarget=callback},
-    connected:()=>saved.filter(d=>d.connected),
+    connected:()=>saved.filter(d=>d.connected&&!d.waf),
     inspectAfterWrite(id){inspectAfterWrite=id},
     created(result,updated=false){
       saved=result.sources;

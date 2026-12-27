@@ -61,6 +61,7 @@ async function run(name,args){
   args={id:device,token:deviceToken(env.STUDIO_MCP_DEVICE_TOKEN_FILE)};
  }
  const result=await post(op,args);
+ if(op==='bigip/list'&&result.waf==='unprovisioned')throw Error('ASM_UNPROVISIONED');
  if(result.status==='RECOVERED_FAILURE')throw Error('RECOVERED_FAILURE');
  if(result.status==='SETUP'&&op!=='deployment/status')throw Error('ENROLLMENT');
  if(['blocked','partial','failed'].includes(outcome(result)))throw Error('BLOCKED');
@@ -70,7 +71,7 @@ const server=toolServer('insight-studio',tools,(name,args)=>{
  check(!closing);
  return active=run(name,args);
 },e=>{
- const code=/^(?:RECOVERED_FAILURE|ENROLLMENT|BLOCKED|ENGINE|ROLLBACK_BLOCK|ENGINE_DISAGREEMENT|UNSUPPORTED_TASK|UNSUPPORTED_SYNTAX|RUST_[A-Z_]+|CONTROLLER_REFUSED)$/.test(e.message)?e.message:'UNCONFIRMED';
+ const code=/^(?:ASM_UNPROVISIONED|RECOVERED_FAILURE|ENROLLMENT|BLOCKED|ENGINE|ROLLBACK_BLOCK|ENGINE_DISAGREEMENT|UNSUPPORTED_TASK|UNSUPPORTED_SYNTAX|RUST_[A-Z_]+|CONTROLLER_REFUSED)$/.test(e.message)?e.message:'UNCONFIRMED';
  return code+'. Check Studio status before retrying.';
 });
 async function close(){

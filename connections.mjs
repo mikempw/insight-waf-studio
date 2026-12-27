@@ -137,7 +137,8 @@ function request(p,address,path,auth,body,range){
         if(status===403&&(range||path.includes('/tasks/import-policy')))
           return reject(Error('BIG-IP denied policy creation. Check ASM import permissions in Common.'));
         if(status===403)return reject(Error('BIG-IP denied access. Verify ASM policy, export and signature read permissions.'));
-        if(status<200||status>=300)return reject(Error('BIG-IP returned HTTP '+status+'. Check iControl REST and ASM provisioning.'));
+        if(status<200||status>=300)return reject(Object.assign(Error('BIG-IP returned HTTP '+status+'. Check iControl REST and ASM provisioning.'),
+          {policyUnavailable:status===400&&path.startsWith(policies+'?')&&path.endsWith('&$skip=0')}));
         try{resolve(JSON.parse(Buffer.concat(chunks).toString()||(range?'{}':'')))}
         catch{reject(Error('Expected a JSON response from the BIG-IP management interface.'))}
       });
@@ -268,7 +269,7 @@ export function connector({read,write,resolve=resolveHost,send=request,inspect=i
   function summaries(owner){
     prune();
     return read().map(({id,name,host,tlsName,ca,fingerprint})=>({id,name,host,tlsName,customCA:!!ca&&!fingerprint,fingerprint,
-      connected:active.has(keyOf(owner,id))}));
+      ...(active.get(keyOf(owner,id))?.waf?{waf:'unprovisioned'}:{}),connected:active.has(keyOf(owner,id))}));
   }
   function logout(owner){
     previews.delete(owner);
@@ -332,13 +333,23 @@ export function connector({read,write,resolve=resolveHost,send=request,inspect=i
         const until=Date.now()+Math.max(1,Math.min(36000,ttl))*1000;
         const call=(path,body,range)=>send(p,address,path,token,body,range);
         step='policies';
-        const rows=await list(call);
+        let rows,waf;
+        try{rows=await list(call)}
+        catch(e){
+          // A 400 alone cannot distinguish an unprovisioned module from a
+          // broken inventory request. Require a fresh positive device answer.
+          if(!e.policyUnavailable||!valid()||until<=Date.now())throw e;
+          const asm=await call('/mgmt/tm/sys/provision/asm');
+          if(asm?.name!=='asm'||asm.level!=='none')throw e;
+          waf='unprovisioned';
+          rows=[];
+        }
         check(valid() && until>Date.now(),'Session expired. Sign in again.');
         const id=saved?.id||randomUUID();
         if(!saved)write([...read(),{id,...p}]);
         key=keyOf(owner,id);
-        active.set(key,{id,owner,until,call,rows,address});
-        return {id,rows};
+        active.set(key,{id,owner,until,call,rows,address,waf});
+        return {id,rows,...(waf?{waf}:{})};
       }
       pinned=!!saved?.fingerprint;
       check(saved,'Device no longer saved. Refresh the page.');
@@ -350,6 +361,10 @@ export function connector({read,write,resolve=resolveHost,send=request,inspect=i
       if(op==='disconnect'){active.delete(key);return {ok:true}}
       const session=active.get(key);
       check(session,'Reconnect to the BIG-IP to read policies.');
+      if(session.waf){
+        if(op==='list')return {rows:[],waf:session.waf};
+        check(op==='compatibility','ASM is not provisioned. Reconnect after provisioning to use WAF policies.');
+      }
       if(['create-preview','create-inactive','history','checkpoint','update-preview','update-inactive'].includes(op)){
         check(typeof scope==='function','Inactive policy creation is disabled.');
         const live=()=>valid()&&active.get(key)===session&&session.until>Date.now();
@@ -374,7 +389,8 @@ export function connector({read,write,resolve=resolveHost,send=request,inspect=i
           return session.call(path);
         });
         check(valid()&&active.get(key)===session&&Date.now()<session.until,'Session expired. Reconnect.');
-        return {summary:{...summary,policies:session.rows.length,checkedAt:Date.now()}};
+        return {summary:{...summary,checkedAt:Date.now(),...(session.waf?
+          {waf:session.waf,policies:null,creation:null,schema:null,singleCandidate:false}:{policies:session.rows.length})}};
       }
       if(op==='coverage'){
         const policy=session.rows.find(x=>x.id===b.policy);
