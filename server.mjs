@@ -1,6 +1,7 @@
 import {controllerAccess,controllerSummary} from './lib/controller-summary.mjs';
 import {createApprovalInbox} from './lib/approval-inbox.mjs';
 import {openJournal} from './lib/execution-journal.mjs';
+import {runAction} from './lib/action-tools.mjs';
 import {labClient} from './lab-client.mjs';
 import {openRevisions,manageInactive} from './revisions.mjs';
 import {createInactive} from './inactive.mjs';
@@ -419,7 +420,7 @@ const server=http.createServer(async(req,res)=>{
     if(!['state','audit/report','sandbox/status','sandbox/guided-status','sandbox/ve-status','bigip/devices'].includes(op))
       logAction('started');
     let output;
-    try{output=await action(req.url,body,owner,who)}
+    try{output=await runAction(op,body,input=>action(req.url,input,owner,who))}
     catch(e){
       logAction('failed');
       if(storageFailed&&!emergency)return send(503,{error:'Storage failure. Verify the last change before retrying.'});
