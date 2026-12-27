@@ -20,7 +20,30 @@ export function channel(ref){
  const guarded=recoveryProgram(ref.modules,ref.running);
  const suffix=read('rc49-service.sh');
  check(guarded.endsWith(suffix));
- return guarded.slice(0,-suffix.length)+read('rc50-channel.sh');
+ check(typeof ref.boot==='string'&&/^[a-f0-9]{64}$/.test(ref.boot));
+ // Reuse the same exact PTY prompt and echo checks as validate-only.
+ // Only the isolated channel can submit after rechecking the expected image.
+ const stage=read('../offline/src/interactive.sh');
+ const validate=stage.indexOf("    send_line 'submit cli transaction validate-only'");
+ check(validate>0);
+ const begin=stage.indexOf("    send_line 'delete cli transaction'",validate);
+ const end=stage.indexOf('  read_prompt && [[ "$prompt" = "$normal" ]]',begin);
+ check(begin>validate&&end>begin);
+ const submit=stage.slice(0,begin)
+  .replace('interactive_check() (','commit_priority() (\n  (( $# == 1 )) || exit 1')
+  .replace('coproc LAB { /bin/script','coproc LAB { timeout -k 2 35 /bin/script')
+  .replace('stty cols 2048; tmsh -q','stty cols 2048; timeout --foreground -k 1 30 tmsh -q')+
+  "    guard_submission && send_line 'submit cli transaction' || exit 1\n  fi\n"+stage.slice(end);
+ check(submit.includes('commit_priority()')&&submit.includes('timeout --foreground')&&submit.includes('timeout -k 2 35'));
+ const session=(guarded.slice(0,-suffix.length)+read('rc50-channel.sh'))
+  .replace('  ARM)\n   same "$old" || exit 93\n   pending=yes\n   echo ARMED;;\n','')
+  .replace('echo READY\nwhile','expected="$new"; if guard_submission; then exit 89; fi\necho READY\nphase=start\nwhile')
+  .replace('  APPLY)\n','  APPLY)\n   [[ "$phase" = start ]] || exit 93\n   phase=applied\n')
+  .replace('  INVERSE)\n','  INVERSE)\n   [[ "$phase" = applied ]] || exit 95\n   phase=finished\n')
+  .replace('tmsh -q -c "$change"','commit_current "$old" "$change"')
+  .replaceAll('tmsh -q -c "$undo"','commit_current "$new" "$undo"');
+ check(session.split('commit_current').length===4&&!session.includes('  ARM)')&&session.includes('phase=start'));
+ return ['boot='+ref.boot,read('rc94-guard.sh'),submit,'(',session,')'].join('\n');
 }
 export async function strictPair(base){
  const verify=async rollback=>{
@@ -119,7 +142,7 @@ export async function workflow({guest,client,ref,confirm,requestId,epoch,adapter
   stage('cleanup');
   finished=true;
   return {scenario,modules,version,build,offline,status:result.status,journals:result.state,
-   calls,samples,cleanup:true,productionApproved:false};
+   calls,samples,cleanup:true,transaction:'TMSH_PTY',writerLock:'STUDIO',productionApproved:false};
  }finally{
   if(!finished){proc.stdin.end();await closed}
  }

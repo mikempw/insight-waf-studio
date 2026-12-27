@@ -2,7 +2,21 @@
 from playwright.sync_api import expect
 
 
+def ha_check(page):
+    page.locator('#openReadiness').click(timeout=6000)
+    panel = page.locator('#readinessDialog [aria-label="HA service continuity"]')
+    expect(panel).to_be_visible()
+    expect(panel).to_contain_text('Warning · In the latest unmirrored handoff')
+    expect(panel).to_contain_text('Passed · Planned handoff with connected mirrors served 120 of 120')
+    expect(panel).to_contain_text('Hold · Automatic takeover with connected mirrors timed out on 6 of 120')
+    expect(panel).to_contain_text('1, 10 and 32 seconds')
+    expect(panel).to_contain_text('HA deployment remains unavailable')
+    page.keyboard.press('Escape')
+    expect(page.locator('#readinessDialog')).not_to_be_visible()
+
+
 def priority_check(page):
+    ha_check(page)
     base = b"""ltm node /Common/qa_backend_a { address 198.18.78.4 }
 ltm node /Common/qa_backend_b { address 198.18.78.5 }
 ltm pool /Common/qa_origin { min-active-members 1 members { /Common/qa_backend_a:8443 { priority-group 10 } /Common/qa_backend_b:8443 { priority-group 5 } } monitor /Common/http }

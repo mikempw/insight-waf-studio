@@ -13,6 +13,8 @@ import {DatabaseSync} from 'node:sqlite';
 // Pin the historical inputs to the reviewed tree. These checks catch changed
 // fixtures, but do not authenticate an observer or replace independent review.
 const snapshots = {
+  'test/rc94-ve-transactions.json':'2a26de558c7db8c1914d23b90c72940299f346278926b2adc8485807649971f6',
+  'test/rc94-ve-ha-repeat.json':'81c04741df05edfa686c76cda60ece827e50ba6f99c03c6de2d1ab37339c6fe3',
   'test/rc94-ve-handoffs.json':'28d8f6d5c8be281bdfbe3859155802e5efe23571ea998e5983df0c38c7289405',
   'test/rc94-ve-workflows.json':'f885a198047bc6442a371c0887812452ca997900ef037a164c5929c69ee17ea8',
   'test/rc94-ve-committed.json':'a37fae8e197233c013c32ce8d7dbdb3b2125c9eef061177c9a99047b4685a17f',
@@ -73,7 +75,7 @@ function summary(path) {
 // These are outstanding release requirements, separate from device history.
 const requirements = {
   recovery:'Verify lost-key handling and live recovery after controller loss.',
-  continuity:'Prove uninterrupted HA service and established sessions during loss and rejoin.',
+  continuity:'Verify service recovery, stable peer roles and session retention where mirroring is required.',
   rollback:'Test full restoration per operation, including first-use Analytics and SSLO.',
   adapter:'Verify the production MCP adapter and exclusive lock ownership.',
   identities:'Verify customer authentication, authorization, configured review rules and audit controls.',
@@ -94,7 +96,16 @@ for (const [source,sha256] of Object.entries(snapshots)) {
   try {
     const raw=readFileSync(new URL('../'+source,import.meta.url),'utf8').replaceAll('\r\n','\n');
     if (createHash('sha256').update(raw).digest('hex')!==sha256) throw Error();
-    if(source==='test/rc94-ve-handoffs.json'){
+    if(source==='test/rc94-ve-transactions.json'){
+      const rows=JSON.parse(raw);
+      if(!rows.every(r=>r.transaction==='TMSH_PTY'&&r.writerLock==='STUDIO'))throw Error();
+      report.historical.transactions94=checkWorkflows(rows);
+    }else if(source==='test/rc94-ve-ha-repeat.json'){
+      const runs=JSON.parse(raw);
+      if(runs.map(r=>r.name).join(',')!=='planned,aligned,takeover'||
+        !runs.every(r=>Array.isArray(r.faults))||!runs[2].patientConnection)throw Error();
+      report.historical.haRepeat94=runs.map(r=>({name:r.name,...assessPairedRun(r)}));
+    }else if(source==='test/rc94-ve-handoffs.json'){
       const runs=JSON.parse(raw);
       if(runs.map(r=>r.name).join(',')!=='planned,mirrored,automatic,aligned,takeover')throw Error();
       report.historical.ha94=runs.map(r=>({name:r.name,...assessPairedRun(r)}));

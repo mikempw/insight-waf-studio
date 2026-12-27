@@ -1,0 +1,176 @@
+[
+  {
+    "name": "planned",
+    "verified": {
+      "empty": {
+        "active": 2,
+        "responses": ""
+      },
+      "before": {
+        "active": 2,
+        "responses": "AAAAAAAAAAAAAAAA"
+      },
+      "changed": {
+        "active": 2,
+        "responses": "BBBBBBBBBBBBBBBB"
+      },
+      "switched": {
+        "active": 1,
+        "responses": "BBBBBBBBBBBBBBBB"
+      },
+      "restored": {
+        "active": 1,
+        "responses": "AAAAAAAAAAAAAAAA"
+      },
+      "clean": {
+        "active": 1,
+        "responses": ""
+      }
+    },
+    "localConfigurationRestored": true,
+    "serviceRemoved": true,
+    "mirrored": false,
+    "phase": "transition",
+    "fresh": "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBXBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB",
+    "existing": "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBX",
+    "same": "0",
+    "faults": [
+      [
+        "existing",
+        "connection_error",
+        11689
+      ],
+      [
+        "fresh",
+        "timeout",
+        11957
+      ]
+    ]
+  },
+  {
+    "name": "aligned",
+    "tmmCount": 2,
+    "connectedChannels": 4,
+    "longConnection": "survived 115 201",
+    "verified": {
+      "empty": {
+        "active": 1,
+        "responses": ""
+      },
+      "before": {
+        "active": 1,
+        "responses": "AAAAAAAAAAAAAAAA"
+      },
+      "changed": {
+        "active": 1,
+        "responses": "BBBBBBBBBBBBBBBB"
+      },
+      "switched": {
+        "active": 2,
+        "responses": "BBBBBBBBBBBBBBBB"
+      },
+      "restored": {
+        "active": 2,
+        "responses": "AAAAAAAAAAAAAAAA"
+      },
+      "clean": {
+        "active": 2,
+        "responses": ""
+      }
+    },
+    "localConfigurationRestored": true,
+    "serviceRemoved": true,
+    "mirrored": true,
+    "phase": "transition",
+    "fresh": "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB",
+    "existing": "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB",
+    "same": "1",
+    "faults": []
+  },
+  {
+    "name": "takeover",
+    "tmmCount": 2,
+    "connectedChannels": 4,
+    "longConnection": "TimeoutError 52 3296",
+    "verified": {
+      "empty": {
+        "active": 2,
+        "responses": ""
+      },
+      "before": {
+        "active": 2,
+        "responses": "AAAAAAAAAAAAAAAA"
+      },
+      "changed": {
+        "active": 2,
+        "responses": "BBBBBBBBBBBBBBBB"
+      },
+      "switched": {
+        "active": 1,
+        "responses": "BBBBBBBBBBBBBBBB"
+      },
+      "restored": {
+        "active": 1,
+        "responses": "AAAAAAAAAAAAAAAA"
+      },
+      "clean": {
+        "active": 1,
+        "responses": ""
+      },
+      "rejoin": {
+        "active": 2,
+        "responses": "BBBBBBBBBBBBBBBB"
+      }
+    },
+    "localConfigurationRestored": true,
+    "serviceRemoved": true,
+    "mirrored": true,
+    "resume": [
+      "active",
+      "active"
+    ],
+    "peerDuringPause": "active",
+    "patientConnection": "TimeoutError 52 3323",
+    "phase": "transition",
+    "fresh": "BBBBBBBXXXXXBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBXBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB",
+    "existing": "BBBBBBBX",
+    "same": "1",
+    "faults": [
+      [
+        "fresh",
+        "timeout",
+        1862
+      ],
+      [
+        "existing",
+        "timeout",
+        2409
+      ],
+      [
+        "fresh",
+        "timeout",
+        2513
+      ],
+      [
+        "fresh",
+        "timeout",
+        3164
+      ],
+      [
+        "fresh",
+        "timeout",
+        3814
+      ],
+      [
+        "fresh",
+        "timeout",
+        4465
+      ],
+      [
+        "fresh",
+        "timeout",
+        13973
+      ]
+    ]
+  }
+]

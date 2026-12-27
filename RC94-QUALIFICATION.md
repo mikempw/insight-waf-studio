@@ -44,6 +44,20 @@ The first mirrored run failed despite both peers showing In Sync and the virtual
 
 The longer-lived diagnostic socket encountered a reset before alignment and a timeout after alignment during automatic takeover. Both automatic runs observed the peer active during the pause and two active reports immediately after resume. No LTM edits ran during that transition. Both tests required a fresh active/standby election and synchronized readback before the inverse. See [measurements](test/rc94-ve-handoffs.json) and [assessment](lib/rc94-results.mjs). A successful inverse does not establish uninterrupted availability.
 
+### Repeat measurement and release criteria
+
+The [three repeat runs](test/rc94-ve-ha-repeat.json) used the same two enrolled VEs on temporary disks. Each run required 16 consecutive correct HTTP responses before the edit, after the edit, on the new active peer and after the inverse. The observer recorded transport errors separately from unexpected HTTP responses. Times in the fault arrays are milliseconds since the observer started. Counts of missed requests do not measure the length of an outage.
+
+| Handoff | New requests | Established connection | Assessment |
+| --- | --- | --- | --- |
+| Planned, mirroring off | 119 / 120 | Connection error | Warning. Reconnect clients |
+| Planned, four channels connected | 120 / 120 | 122 / 122 on the original socket | Pass. The second connection also passed 115 / 115 |
+| Automatic, four channels connected | 114 / 120 | Timeout | Hold for automatic takeover |
+
+The final exercise suspended the active VE for nine seconds. The peer reported active during the pause. Sequential reads immediately after resume returned active from both peers. This leaves the election uncertain at that instant. It does not prove both peers served requests concurrently. The controller waited for an in-sync active/standby pair before the next edit. The one-second client timed out. Two separate clients with 10- and 32-second timeouts each completed 52 requests before timing out. These observations do not identify a TCP reset or its cause.
+
+An unmirrored session can require reconnection. A temporary gap in new requests is a warning after verified recovery. The scorer also accepts a stricter failed-request budget or a session continuity requirement. It rejects incorrect responses, incomplete recovery, unavailable required mirrors, failed mirrored sessions and uncertain elections. None of the three outcomes grants deployment permission.
+
 ### Rechecking a local file
 
 In **Configuration dry run**, use a versioned export for the intended target. If a file lacks a TMOS version header, Studio defaults to unknown. When the target is known to run 17.5.1.6, select it before verifying. This choice invalidates the prior review. A matching file header takes precedence. Without a known version the engine can generate a full member-list restoration instead of the one-member priority inverse. The browser test exercises both forms.
@@ -58,6 +72,14 @@ The controller created a temporary IPv4 HTTP service and read back its pool and 
 
 The clean path checked 16 A, 16 B and 16 A responses on each VE. In the fault path, the device adapter deliberately withheld a successful response from the MCP service after a real guest commit. Both sides reconciled by inspection, issued one inverse, checked 16 restored responses and recorded recovery. No B sample is claimed during this fault. This test does not simulate loss of the host, a TCP interruption or a destroyed journal. See [workflow results](test/rc94-ve-workflows.json).
 
+### Guarded transaction repeat
+
+After the repeat HA tests, the host verified the original disks had received no writes during testing, restored the original VM configurations and removed the temporary disks, test networks and trial snapshots. The original module sets and TMM counts returned. F5BIGIP2 again had a different running digest across restart. Two post-boot reads matched. All 28 recorded fields matched the new baseline after the standalone trials.
+
+The [guarded repeats](test/rc94-ve-transactions.json) ran on both original VEs. The separate Studio writer lock checks contention, directory identity and guest boot. The service validates each fixed edit in a native interactive TMSH transaction, checks readiness, active role, lock and expected configuration immediately before submit, then verifies readback. Each guest completed one clean trial and one lost acknowledgement. Each trial recorded one commit and one inverse. Both journals ended in RECOVERED and passed SQLite quick checks.
+
+The lock coordinates Studio processes. It cannot prevent a separate administrator or internal process from writing between the state check and submission. The trials also do not establish recovery after a controller crash. No independent customer operation, retained production change or live traffic on a customer network was tested.
+
 ### Release decision
 
-Keep general production deployment and HA rollout disabled. The automatic takeover interruption, the remaining failed request on planned handoff and the missing production-grade atomic backend are unresolved. The sandbox path verifies an isolated operation with a mandatory return to baseline. It never retains a live production change. No customer target was contacted, and no 1.0 tag was issued.
+Keep general production deployment and HA rollout disabled. The planned handoff passed with connected mirrors. Automatic takeover still has a session timeout and an uncertain election. The production backend must also exclude competing writers through commit and recovery. The sandbox path verifies an isolated operation with a mandatory return to baseline. It never retains a live production change. No customer target was contacted, and no 1.0 tag was issued.

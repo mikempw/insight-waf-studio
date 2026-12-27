@@ -4,7 +4,7 @@ TMOS 17.5.1.6 build 0.0.25, 27 December 2026 UTC. This release replays the [RC.9
 
 ## Latest qualification
 
-Read [RC94-QUALIFICATION.md](RC94-QUALIFICATION.md) first. The latest run adds the transactional controller, exact per-request admission checks, two-journal sandbox exercises and five two-device HA trials. Four healthy primary mirror channels preserved a connection during planned handoff. Automatic takeover interrupted that connection and six of 120 new requests failed. The HA trial did not qualify uninterrupted deployment.
+Read [RC94-QUALIFICATION.md](RC94-QUALIFICATION.md) first. The latest three repeat trials supplement five earlier HA trials. With mirroring off, reconnecting was expected. With four connected mirror channels, planned handoff passed all 120 new and 122 persistent requests. Automatic takeover still missed six new requests, timed out on all three persistent clients and produced two active role reports on rejoin. All three repeat runs restored service and removed the temporary objects.
 
 The connected app on port 8080 and the [offline package](STUDIO-OFFLINE.md) now show the difference between HA recovery and continuity. For an unversioned file in **Configuration dry run**, select the actual TMOS version before relying on a version-specific rollback.
 
