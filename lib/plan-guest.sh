@@ -95,9 +95,10 @@ if [[ $action = deploy && $verb = APPLY ]];then
  pending=yes
  guard_submission || exit 90
  echo "APPLIED $changed"
- inventory | base64 -w0 || exit 91
+ inventory | base64 -w0 || readiness=INVENTORY_FAILED
  echo
- batch "${reverse[@]}" && guard_submission || exit 92
+ batch "${reverse[@]}" || { echo POST_INVERSE; exit 92; }
+ guard_submission || { echo POST_DRIFT; exit 92; }
  echo "$readiness"
  read_verb && guard_submission || exit 93
  if [[ $verb = RETAIN && $readiness = REVERSIBLE ]];then pending=no; echo RETAINED; exit 0; fi
