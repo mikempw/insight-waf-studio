@@ -41,3 +41,43 @@ test('scheduling is never a successful deployment, restart or completed resize',
  assert.throws(()=>verifyStorage(scheduled,'checkcopy'));
  assert.throws(()=>verifyStorage({...scheduled,storage:{...scheduled.storage,applied:true}},'growcopy'));
 });
+
+import {readFileSync} from 'node:fs';
+import {createHash} from 'node:crypto';
+import {measured} from '../scripts/rc93-volume-review.mjs';
+
+const digest=bytes=>createHash('sha256').update(bytes).digest('hex');
+const sequence=[
+ ['grow-copy','1d69458b38a5f68e450584db29390b17346464e540244b0d7b36bfb026f9f68a'],
+ ['check-copy','f6145949b4a2a18d63bb22e26e54ac801d844992a67c6264ef8b45e7fa03974d'],
+ ['grow-original','0f98914e0ed3f7f5d0f9efa5da899b9cc42dffe04acb5ba01132cc12d78677e7'],
+];
+test('replay the storage receipts in order against the frozen paired requests',()=>{
+ const {volumes,reports,provisioned,licenseVerified,...base}=measured();
+ let end=base.finished;
+ assert.equal(volumes[1].wholeMiB,25115);
+ assert.deepEqual(reports[1].rows.map(r=>r[2]),Array(12).fill('01071008:3'));
+ for(const [file,pin] of sequence){
+  const raw=readFileSync(new URL('rc94-ve-'+file+'.json',import.meta.url),'utf8').replaceAll('\r\n','\n');
+  assert.equal(digest(raw),pin);
+  const {delta,sha256}=JSON.parse(raw);
+  const mode=file.replace('-','');
+  const receipt=verifyStorage({...base,...delta},mode);
+  assert.equal(digest(JSON.stringify(receipt)),sha256);
+  assert.ok(receipt.started>end);
+  end=receipt.finished;
+  assert.deepEqual(receipt.checkpoint,base.checkpoint);
+  assert.deepEqual(receipt.profiles,base.profiles);
+  for(const field of ['rollbackVerified','serviceRecoveryVerified','deploymentEnabled','reentryAuthorized'])
+   assert.equal(receipt[field],false);
+  if(mode.startsWith('grow'))continue;
+  assert.deepEqual(receipt.volume,{directoryKiB:33554432,filesystemKiB:33028976,
+   blockBytes:4096,blocks:8257244,wholeMiB:32254});
+  assert.deepEqual(receipt.reports,reports.map(batch=>({...batch,
+   rows:batch.rows.map(([group,setting])=>[group,setting,'VALIDATED_DISCARDED'])})));
+  assert.deepEqual(receipt.reports.map(b=>b.rows.length),[6,12]);
+  for(const patch of [{restarted:false},{provisioned:true},{licenseVerified:true},
+   {volume:volumes[1]},{volume:{...receipt.volume,wholeMiB:32768}},{reports:receipt.reports.slice(1)}])
+   assert.throws(()=>verifyStorage({...receipt,...patch},mode));
+ }
+});

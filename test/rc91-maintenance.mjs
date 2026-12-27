@@ -79,6 +79,16 @@ function run(pair,script){
  check(r.status===0&&!r.error);
  return r.stdout;
 }
+export async function serviceProbe(pair,ssl){
+ const {serviceScript}=await import('./rc94-service-check.mjs');
+ const script=serviceScript();
+ const {sha}=await import('../lib/rc88-saved-config.mjs');
+ check(sha(script)==='efbfa960ae38e58c1f70a3c66f550a8a9a150790098c87354b4f1d00409599a8');
+ const stdout=run(pair,script);
+ if(!ssl)return {stdout};
+ const snapshot=pair[1].snapshot;
+ return {stdout,ssl:parseSSLPair(run(pair,bindingScript(snapshot)),snapshot)};
+}
 export function metadataScript(copy=false){
  return resizeScript(copy)+`
 meta=$( ${inventory}
