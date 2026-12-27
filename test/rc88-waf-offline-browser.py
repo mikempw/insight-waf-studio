@@ -9,12 +9,92 @@ from playwright.sync_api import expect, sync_playwright
 PUBLIC = Path(__file__).resolve().parents[1] / "public"
 PACKAGED = os.getenv("STUDIO_OFFLINE_TEST") == "1"
 ORIGIN = "http://127.0.0.1:8081/" if PACKAGED else "https://studio.invalid/"
-MIME = {".mjs": "text/javascript", ".css": "text/css", ".html": "text/html",
+MIME = {".js": "text/javascript", ".mjs": "text/javascript", ".css": "text/css", ".html": "text/html",
         ".xml": "application/xml", ".json": "application/json", ".wasm": "application/wasm", ".svg": "image/svg+xml"}
 
 
 def attachment(name, raw):
     return {"name": name, "mimeType": MIME[Path(name).suffix], "buffer": raw}
+
+
+def compare_policies(page, download, compiled):
+    # The guided policy-only flow should never need an appliance listing.
+    # Include a policy override and an endpoint override with different IDs.
+    before = {
+        "name": "qa-checkout", "enforcementMode": "blocking",
+        "template": {"name": "POLICY_TEMPLATE_FUNDAMENTAL"},
+        "blocking-settings": {"violations": [
+            {"name": "VIOL_ATTACK_SIGNATURE", "alarm": True, "block": True},
+            {"name": "VIOL_HTTP_PROTOCOL", "alarm": True, "block": True},
+        ]},
+        "signatures": [{"signatureId": 928, "enabled": True}],
+        "urls": [
+            {"name": "/checkout", "type": "explicit", "protocol": "https", "performStaging": False,
+             "signatureOverrides": [{"signatureId": 6, "enabled": True}]},
+            {"name": "/staff", "isAllowed": False},
+        ],
+    }
+    original = (json.dumps({"policy": before}, indent=2) + "\n").encode()
+    weakened = {
+        **before, "enforcementMode": "transparent",
+        "blocking-settings": {"violations": [{"name": "VIOL_ATTACK_SIGNATURE", "alarm": True, "block": False}]},
+        "urls": [{"name": "/checkout", "type": "explicit", "protocol": "https", "performStaging": True}],
+    }
+    del weakened["signatures"]
+    # Keep the actual builder's methods. Bind a local JSON profile to the
+    # first URL and check that the reverse pass labels the same two documents.
+    bound = json.loads(compiled)["policy"]
+    assert bound["methods"]
+    bound["json-profiles"] = [{"name": "body", "defenseAttributes": {"maximumArrayLength": 20}}]
+    bound["urls"][0]["urlContentProfiles"] = [{
+        "headerName": "Content-Type", "headerValue": "*json*", "headerOrder": 1,
+        "type": "json", "contentProfile": {"name": "body"},
+    }]
+    for case, source, draft in [("safe", original, {**before, "description": "Clarify endpoint use"}),
+                                ("weakened", original, weakened), ("binding", compiled, bound)]:
+        page.goto(ORIGIN)
+        page.click("#chooseTest")
+        files = page.locator("#guideBody input[type=file]")
+        files.nth(0).set_input_files(attachment("before.json", source))
+        files.nth(1).set_input_files(attachment("after.json", json.dumps({"policy": draft}).encode()))
+        page.click("#guideActions .primary")
+        expect(page.locator("#lab")).to_be_visible()
+        page.click("#guideActions .primary")
+        page.locator("#guideBody").get_by_role("button", name="Verify changes", exact=True).click()
+        expect(page.locator("#vBatch")).to_have_value("")
+        page.click("#vRun")
+        expect(page.locator("#vSave")).to_be_enabled(timeout=10000)
+        expect(page.locator("#vSend")).to_be_disabled()
+        report = json.loads(download("#vSave"))
+        assert report["tx"] is None and report["device"] is None
+        for section in (report["waf"], report["recovery"]):
+            assert section["compared"] and section["compiled"] is False and section["native_verified"] is False
+            assert section["status"] == ("PASS" if case == "safe" else "REVIEW")
+        if case == "binding":
+            page.click("[data-v=vReview]")
+            panel = page.locator("#vItems")
+            for label, fields in [("Draft · /policy", ["methods", "json-profiles"]),
+                                  ("Original · /policy", ["methods"]),
+                                  ("Draft · /policy/urls/0", ["urlContentProfiles", "header rule order"])]:
+                heading = panel.get_by_text("WAF_SCOPE · " + label, exact=True)
+                expect(heading).to_have_count(1)
+                expect(heading).to_be_visible()
+                for field in fields:
+                    expect(heading.locator("..")).to_contain_text(field)
+            assert panel.evaluate("el => el.scrollWidth <= el.clientWidth + 1")
+        page.click("[data-v=vUndo]")
+        if case == "safe":
+            assert download("#vSavePolicy") == original
+        else:
+            expect(page.locator("#vSavePolicy")).to_be_disabled()
+        if case == "weakened":
+            codes = {item["code"] for item in report["waf"]["findings"]}
+            assert {"WAF_MODE_CHANGE", "WAF_SIGNATURE_OMITTED", "WAF_URL_DENY_REMOVED",
+                    "WAF_BLOCK_DISABLED", "WAF_OVERRIDE_REMOVED", "WAF_TRANSPARENT", "WAF_STAGING"} <= codes
+            assert report["waf"]["signature_changes"]["omitted"] == 2
+            assert report["waf"]["url_denials_removed"] == 1
+        assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth + 1")
+        page.click("#verifyClose")
 
 
 def exercise(browser, width):
@@ -136,9 +216,10 @@ def exercise(browser, width):
     page.set_input_files("#docFile", attachment("unsafe.xml", b'<!DOCTYPE policy><policy name="invalid"/>'))
     expect(loc("#notice.error")).to_be_visible()
     assert download("#exportDoc") == changed_xml
+    compare_policies(page, download, compiled)
     assert not errors, errors
     context.close()
-    print(f"PASS {width}px offline WAF builder, JSON/XML import/export, diff, undo/redo and invalid files")
+    print(f"PASS {width}px offline WAF builder, JSON/XML import/export, diff, undo/redo, invalid files, scope guidance and policy recovery")
 
 
 if __name__ == "__main__":

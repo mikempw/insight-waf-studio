@@ -90,9 +90,11 @@ def exercise(browser, origin, width, profile):
 
     def held(broken=False):
         expect(at('#vReview')).to_be_visible()
-        expect(results).to_contain_text('Possible rejection' if broken else 'Offline merge')
+        expect(results).to_contain_text('Offline merge')
         if broken:
-            expect(at('#vTx')).to_have_text('Rejection risk')
+            expect(results).to_contain_text('The model predicts a rejection. Resolve the blocking findings before retrying.')
+            expect(at('#vTx')).to_have_text('FAIL')
+            expect(at('#vRisk')).to_have_text('BLOCK')
         expect(at('#vState')).to_have_text('Change blocked')
         expect(at('#vBack')).to_have_text('Blocked')
         expect(at('#vSend')).to_be_disabled()

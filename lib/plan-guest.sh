@@ -5,19 +5,26 @@ unset LC_ALL
 same(){ local now; now=$(snapshot) && [[ $now = "$1" ]]; }
 batch(){ local r; r=$(interactive_check "$@") && [[ $r = CLEAN ]]; }
 inventory(){
- scoped_ltm || return 1
- tmsh -q -c 'cd /; list net vlan recursive' || return 1
+ if [[ $format = 2 ]]; then scoped_defaults || return 1; else scoped_ltm || return 1; fi
+ if [[ $format = 2 && -n ${interface_refs:-} ]]; then scoped_vlans || return 1
+ else tmsh -q -c 'cd /; list net vlan recursive' || return 1
+ fi
  if [[ $network_plan = yes ]]; then
   tmsh -q -c 'cd /; list net route-domain recursive; list net self recursive; list net route recursive' || return 1
  fi
  if [[ $profiles = yes ]]; then
-  tmsh -q -c 'cd /; list ltm profile client-ssl recursive; list ltm profile server-ssl recursive' || return 1
+  if [[ $format = 2 ]]; then scoped_profiles || return 1
+  else tmsh -q -c 'cd /; list ltm profile client-ssl recursive; list ltm profile server-ssl recursive' || return 1
+  fi
  fi
  return 0
 }
 # Bind all other objects even for creates with appliance-assigned defaults.
 other(){
- tmsh -q -c 'cd /; list recursive' | awk -v keys="$keys" '
+ local result media=${2:-raw}
+ result=$(tmsh -q -c 'cd /; list recursive' |
+ { if [[ $format = 2 ]]; then studio_domain_listing "$1" "$keys" | stable_virtual_time; else cat; fi; } |
+ { if [[ $media = active ]]; then studio_media_listing "$interface_refs"; else cat; fi; } | awk -v keys="$keys" '
  BEGIN {n=split(keys,k,"|"); for(i=1;i<=n;i++) touched[k[i]]=1}
  /^[^[:space:]}]/ {
   key=$0
@@ -26,11 +33,27 @@ other(){
   skip=(key in touched)
  }
  !skip {print}
- /^}/ {skip=0}' | digest
+ /^}/ {skip=0}' | digest) || return 1
+ printf '%s\n' "$result"
+}
+untouched_after(){
+ local value
+ value=$(other changed) || return 1
+ [[ $value = "$untouched" ]] && return 0
+ # A newly bound interface can acquire a negotiated speed. Accept the
+ # alternative only if every other byte matches the original projection.
+ [[ $format = 2 && -n ${interface_refs:-} ]] &&
+ value=$(other changed active) && [[ $value = "$untouched" ]]
 }
 expected=$first
 guard_submission || exit 81
-rest=$(other) || exit 82
+phase=original
+if [[ $action = rollback ]]; then phase=changed; fi
+rest=$(other "$phase") || exit 82
+if [[ $phase = changed && $rest != "$untouched" ]]; then
+ untouched_after || exit 82
+ rest=$untouched
+fi
 echo "INFO $boot $rest"
 inventory | base64 -w0 || exit 83
 echo
@@ -38,8 +61,9 @@ echo
 if [[ $action = rollback ]]; then
  [[ $first = "$changed" && $rest = "$untouched" ]] && batch "${reverse[@]}" || exit 84
 else
- [[ $first = "$original" && $rest = "$untouched" ]] &&
- batch "${forward[@]}" && batch "${forward[@]}" "${reverse[@]}" || exit 85
+ [[ $first = "$original" && $rest = "$untouched" ]] || { echo DRIFT; exit 85; }
+ batch "${forward[@]}" || { echo FORWARD; exit 85; }
+ batch "${forward[@]}" "${reverse[@]}" || { echo INVERSE; exit 85; }
 fi
 guard_submission || exit 86
 echo READY
@@ -50,9 +74,13 @@ commit(){
 }
 restore(){
  [[ $expected = "$changed" && $changed != "$original" ]] &&
- guard_submission && [[ $(other) = "$untouched" ]] && batch "${reverse[@]}" || return 1
+ guard_submission && untouched_after && batch "${reverse[@]}" || return 1
  pending=no
- commit "${reverse[@]}" && same "$original" || return 1
+ commit "${reverse[@]}" || return 1
+ if [[ $format = 2 && -n $monitor_keys$reverse_monitor_keys${interface_refs:-} ]]; then
+  monitor_keys="$reverse_monitor_keys" wait_monitors "$original" || return 1
+ else same "$original" || return 1
+ fi
  expected=$original
  guard_submission
 }
@@ -69,17 +97,26 @@ read_verb && guard_submission || exit 87
 if [[ $action = review && $verb = CLOSE ]];then echo CLOSED; exit 0; fi
 if [[ $action = deploy && $verb = APPLY ]];then
  commit "${forward[@]}" || exit 88
- changed=$(snapshot) && [[ $changed != "$original" && $(other) = "$untouched" ]] || exit 89
+ # A monitor can report "checking" during its first interval. Do not
+ # retain that transient state. A settled failure still needs the exact
+ # changed snapshot, guarded inverse and controller restoration receipt.
+ readiness=REVERSIBLE
+ if [[ $format = 2 ]]; then
+  wait_monitors || readiness=MONITOR_FAILED
+  if [[ -n ${interface_refs:-} ]]; then wait_interfaces || readiness=INVENTORY_FAILED; fi
+ fi
+ changed=$(snapshot) && [[ $changed != "$original" ]] && untouched_after || exit 89
  expected=$changed
  pending=yes
  guard_submission || exit 90
  echo "APPLIED $changed"
- inventory | base64 -w0 || exit 91
+ inventory | base64 -w0 || readiness=INVENTORY_FAILED
  echo
- batch "${reverse[@]}" && guard_submission || exit 92
- echo REVERSIBLE
+ batch "${reverse[@]}" || { echo POST_INVERSE; exit 92; }
+ guard_submission || { echo POST_DRIFT; exit 92; }
+ echo "$readiness"
  read_verb && guard_submission || exit 93
- if [[ $verb = RETAIN ]];then pending=no; echo RETAINED; exit 0; fi
+ if [[ $verb = RETAIN && $readiness = REVERSIBLE ]];then pending=no; echo RETAINED; exit 0; fi
 fi
 [[ $verb = RESTORE && ( $action = rollback || $pending = yes ) ]] && restore || exit 94
 echo RESTORED

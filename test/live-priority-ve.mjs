@@ -7,10 +7,11 @@ import {readFileSync,writeFileSync} from 'node:fs';
 import {DatabaseSync} from 'node:sqlite';
 import assert from 'node:assert/strict';
 import {recoveryProgram} from './rc49-service.mjs';
+import {wizardScope,wizardTrial} from './attended-wizard.mjs';
 import {trialHttp} from './rc50-journal.mjs';
 import {callPlan} from '../lib/plan-mcp.mjs';
 import {change,hash} from '../lib/live-verify.mjs';
-import {qualification} from '../lib/live-qualification.mjs';
+import {pairedProfiles} from '../lib/live-qualification.mjs';
 import {ledger,request,serveLocal} from '../lib/live-priority.mjs';
 
 const read=f=>readFileSync(new URL(f,import.meta.url),'utf8').replaceAll('\r\n','\n');
@@ -35,9 +36,15 @@ export async function qualifyLive(guest,client,confirm,ref,path,stage,plans=fals
   assert.equal(await next(),'STARTED');
   writeFileSync(path,'',{flag:'wx',mode:0o600,flush:true});
   const phases=[],samples=[];
-  const release=qualification();
-  assert.ok(release.ready);
-  const profile=release.profiles[ref.modules];
+  // The sandbox measures a new adapter before it can receive production
+  // qualification. Require the already paired fixture and native executable.
+  // The enclosing controller separately pins the candidate and both guests.
+  const previous=read('../evidence/live-1.0.json');
+  assert.equal(hash(previous),'b0c40b431c7d7a058c7a1d314bfc6c21278ca24e292e3d5803f429f5a9eb163e');
+  assert.equal(hash(readFileSync(new URL('../offline/bin/linux-x86_64/bigip-offline',import.meta.url))),
+   '2cf2cd85772bd705adcbbe7843516baab97ca6d2dcccf3d0ade7beccf8448489');
+  const profile=pairedProfiles(JSON.parse(previous))[ref.modules];
+  assert.ok(profile);
   async function action(name,id,failProbe=false){
    stage(name);
    const db=new DatabaseSync(path);
@@ -55,6 +62,15 @@ export async function qualifyLive(guest,client,confirm,ref,path,stage,plans=fals
     phases.push(result.status);
     return result;
    }finally{db.close()}
+  }
+  if(wizardScope(plans)){
+   const r=await wizardTrial(plans,guest,client,confirm,ref,path,stage);
+   stage('closing');
+   child.stdin.end('CLOSE\n');
+   assert.equal(await next(),'RESTORED');
+   assert.equal((await closed)[0],0);
+   if(r.groups)for(const group of Object.values(r.groups))group.cleanup=true;
+   return {...r,cleanup:true};
   }
   if(plans==='inventory'){
    // The supervisor has proved the fixture began with zero LTM or network

@@ -64,6 +64,7 @@ export async function runPlan(action,args,user,valid){
      for(let i=0;i<16;i++)if(!await sample(service,policy[phase]))return false;
      return true;
     }});
+   if(action==='rollback'&&result.status==='RESTORED')result.receipt=args.receipt;
    return {...result,management,service,probeChanges:policy.before!==policy.after};
   }finally{db.close()}
  }finally{busy=false}

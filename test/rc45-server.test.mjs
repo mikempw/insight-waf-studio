@@ -5,7 +5,7 @@ import {once} from 'node:events';
 import {spawn} from 'node:child_process';
 import {createServer} from 'node:http';
 import {tmpdir} from 'node:os';
-import {closeSync,fsyncSync,mkdtempSync,openSync,writeFileSync,rmSync} from 'node:fs';
+import {mkdtempSync,readFileSync,writeFileSync,rmSync} from 'node:fs';
 import {defaults,compile} from '../public/policy.mjs';
 
 async function launch(t,demo){
@@ -44,18 +44,6 @@ async function launch(t,demo){
  }
  session=(await post('session')).session;
  return Object.assign(post,{origin:'http://127.0.0.1:'+port,dir});
-}
-
-// Native Windows Node can refuse directory sync. Probe the test filesystem
-// independently so an unexpected write failure still fails the test.
-function syncDenied(dir){
- if(process.platform!=='win32')return false;
- const fd=openSync(dir,'r');
- try{fsyncSync(fd);return false}
- catch(e){
-   if(e.code==='EPERM'&&e.syscall==='fsync')return true;
-   throw e;
- }finally{closeSync(fd)}
 }
 
 test('only the two offline workers receive WebAssembly compilation permission and neither can connect',async t=>{
@@ -103,14 +91,9 @@ for(const demo of [false,true])test('legacy writes stay blocked with admin flags
    const plan=await post('work-plan',{raw,ids});
    assert.equal(plan.demo,true);
    const body={raw,ids,ticket:plan.ticket,confirm:plan.name};
-   if(syncDenied(post.dir)){
-     assert.match((await post('work-stage',body,503)).error,/Storage failure/);
-     assert.match((await post('work-stage',body,503)).error,/storage requires attention/);
-     assert.equal((await fetch(post.origin+'/healthz')).status,503);
-     assert.equal((await fetch(post.origin+'/readyz')).status,200);
-     return;
-   }
    const result=await post('work-stage',body);
+   assert.equal((await fetch(post.origin+'/healthz')).status,200);
+   assert.ok(JSON.parse(readFileSync(post.dir+'/studio.json','utf8')).activity.length);
    assert.deepEqual(result.results,[{device:'lab-1',status:'Simulated'}]);
    assert.match((await post('work-stage',body,400)).error,/Review the plan/);
  }

@@ -1,14 +1,27 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {planBuild,pairedTransactions,planQualification} from '../lib/plan-qualification.mjs';
-import {existsSync} from 'node:fs';
+import {controllerMatches,planBuild,pairedTransactions,planQualification} from '../lib/plan-qualification.mjs';
+import {existsSync,readFileSync} from 'node:fs';
 import {nativePath} from '../lib/plan-runtime.mjs';
+import qualified from '../evidence/wizard-controller.json' with {type:'json'};
 import current from '../evidence/mcp-controller.json' with {type:'json'};
 import latest from '../evidence/portable-controller.json' with {type:'json'};
 import record from '../evidence/live-plans.json' with {type:'json'};
 
+test('an altered controller launcher or receipt handler invalidates the packaged build',()=>{
+ assert.ok(controllerMatches());
+ for(const file of ['studio.mjs','studio-mcp.mjs','scripts/studio-plans.mjs','scripts/studio-live.mjs',
+  'lib/controller-store.mjs','lib/action-tools.mjs']){
+  assert.equal(controllerMatches(path=>path===file?'changed':
+   readFileSync(new URL('../'+path,import.meta.url),'utf8').replaceAll('\r\n','\n')),false);
+ }
+});
+
 test('both enrolled VE results and the tested build are required for the Studio adapter',()=>{
- assert.equal(planBuild(),current.implementation);
+ assert.equal(planBuild(),qualified.implementation);
+ assert.equal(qualified.previous,current.implementation);
+ assert.deepEqual(qualified.results,current.results);
+ assert.deepEqual(qualified.service,current.service);
  assert.equal(current.previous,latest.implementation);
  assert.deepEqual(current.service,latest.service);
  assert.deepEqual(current.results,record.results);

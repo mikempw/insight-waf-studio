@@ -14,8 +14,13 @@ def run(*args):
 def master(port):
     return os.path.basename(os.readlink('/sys/class/net/'+port+'/master'))
 
-def permitted_request(x):
-    require(type(x) is dict and set(x)=={'id','slot','mac','src','port','dst','config','point'})
+def permitted_request(x,copy=False):
+    fields={'id','slot','mac','src','port','dst','config','point'}
+    if copy:
+        fields.update(('disposableCopy','stage'))
+    require(type(x) is dict and set(x)==fields)
+    if copy:
+        require(x['disposableCopy'] is True and x['stage'] in ('provision','guard') and x['slot']==2)
     require(type(x['id']) is int and 100 <= x['id'] <= 999999)
     require(type(x['slot']) is int and x['slot'] in (1,2))
     require(type(x['port']) is int and 1024 <= x['port'] <= 65535)
@@ -24,7 +29,7 @@ def permitted_request(x):
     require(x['src'] != x['dst'] and re.fullmatch('(?:[0-9a-f]{2}:){5}[0-9a-f]{2}',x['mac']))
     require(all(re.fullmatch('[a-f0-9]{64}',x[k]) for k in ['point','config']))
 
-def validate_host(x):
+def validate_host(x,copy=False):
     vm=str(x['id'])
     config=run('qm','config',vm,'--current')+'\n'
     require(hashlib.sha256(config.encode()).hexdigest()==x['config'])
@@ -36,9 +41,26 @@ def validate_host(x):
     n=5 if x['slot']==1 else 3
     require(sorted(k for k in fields if re.fullmatch('net[0-9]+',k))==['net'+str(i) for i in range(n)])
     require(all('bridge=vmbr0' in fields['net'+str(i)].split(',') for i in range(n)))
-    vol=run('pvesm','path',fields['virtio0'].split(',')[0])
-    require(vol.startswith('/dev/zvol/') and vol.endswith('/vm-'+vm+'-disk-0'))
-    point=vol[len('/dev/zvol/'):]+'@studio94service'
+    drive=fields['virtio0'].split(',')[0]
+    vol=run('pvesm','path',drive)
+    require(vol.startswith('/dev/zvol/'))
+    if copy:
+        require(x['slot']==2 and fields['name']=='F5BIGIP2')
+        require(len(fields)==sum(': ' in line for line in config.splitlines()))
+        require(re.fullmatch(r'[a-zA-Z0-9_.-]+:vm-'+vm+'-disk-9497',drive))
+        require(vol.endswith('/vm-'+vm+'-disk-9497'))
+        source=drive.rsplit('-',1)[0]+'-0'
+        require(fields.get('unused1')==source)
+        require(sum(value.split(',')[0]==source for value in fields.values())==1)
+        original=run('pvesm','path',source)
+        require(original==vol.rsplit('-',1)[0]+'-0')
+        dataset=original[len('/dev/zvol/'):]
+        point=dataset+'@studio10waf'
+        require(run('zfs','get','-Hpo','value','origin',vol[len('/dev/zvol/'):])==point)
+        require(run('zfs','get','-Hpo','value','written@studio10waf',dataset)=='0')
+    else:
+        require(vol.endswith('/vm-'+vm+'-disk-0'))
+        point=vol[len('/dev/zvol/'):]+'@studio94service'
     require(hashlib.sha256(run('zfs','get','-Hpo','value','guid',point).encode()).hexdigest()==x['point'])
     return ['tap'+vm+'i'+str(i) for i in range(n)]
 
@@ -110,9 +132,9 @@ def stop(proc):
         proc.kill()
         proc.wait(timeout=3)
 
-def protect(x):
-    permitted_request(x)
-    ports=validate_host(x)
+def protect(x,copy=False):
+    permitted_request(x,copy)
+    ports=validate_host(x,copy)
     require(all(master(p)=='vmbr0' for p in ports))
     require(not any(os.path.exists('/run/netns/st94'+s) for s in ['client','backend']))
     before=run('tc','qdisc','show','dev',ports[0])
@@ -126,6 +148,8 @@ def protect(x):
         time.sleep(0.6)
         until=time.monotonic()+540
         while True:
+            if copy:
+                require(validate_host(x,True)==ports)
             require(server.poll() is None and master(ports[0])=='vmbr0')
             require(filters(ports[0])==saved)
             for i,p in enumerate(ports[1:],1):
@@ -142,7 +166,7 @@ def protect(x):
             if cmd=='release\n':
                 break
             require(cmd=='confirm\n')
-    require(validate_host(x)==ports and all(master(p)=='vmbr0' for p in ports))
+    require(validate_host(x,copy)==ports and all(master(p)=='vmbr0' for p in ports))
     require(run('tc','qdisc','show','dev',ports[0])==before)
     require(not any(os.path.exists('/run/netns/st94'+s) for s in ['client','backend']))
     print('RESTORED',flush=True)
@@ -152,4 +176,5 @@ if __name__=='__main__':
         raise InterruptedError()
     for sig in (signal.SIGHUP,signal.SIGTERM):
         signal.signal(sig,interrupt)
-    protect(json.loads(sys.stdin.readline(1024)))
+    require(sys.argv[1:] in ([],['disposable-copy']))
+    protect(json.loads(sys.stdin.readline(1024)),sys.argv[1:]==['disposable-copy'])

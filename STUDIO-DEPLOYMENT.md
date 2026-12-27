@@ -54,13 +54,13 @@ The browser session requests a local MCP tool through Studio's authenticated API
 
 - The first exercise creates a node and pool together, reads the retained state from a new journal handle, rejects receipt reuse and rolls back. It repeats the transaction with an injected service failure. An independent priority transaction moves the HTTP response from A to B and restores A.
 - The follow-up validates the TLS attachment and exact original profile list in discarded transactions. It then creates a node, pool and virtual server together and verifies readback and rollback. HTTP checks exercise the existing lab service. No backend response or TLS handshake on the new listener is claimed.
-- The [local tests](test/verified-plan.test.mjs) exercise all 17 modeled wizard task forms with populated synthetic baselines, the additional priority grammar, unsupported controls, and reverse-order receipt handling. These tests do not turn an untested object or feature into an appliance observation.
+- The [local tests in the source repository](https://github.com/mikempw/insight-waf-studio/blob/db5a5d28a02326ecd237d3daa0110ae4fc7dd21c/test/verified-plan.test.mjs) exercise all 17 modeled wizard task forms with populated synthetic baselines, the additional priority grammar, unsupported controls, and reverse-order receipt handling. These tests do not turn an untested object or feature into an appliance observation.
 
 After a partial or uncertain transaction, a failed restoration, or an unexpected state change, the operator leaves the target on hold. Check the enrolled controller's journal and compare the actual running configuration to the reviewed plan. Never clear a hold by deleting files. A maintenance window is required because an unrelated writer or a monitor state transition can invalidate a readback.
 
 ## Rebuild the packages
 
-For Linux, build the [pinned Rust CLI](README.md#build-and-verification), then run `bash scripts/package-operator.sh /path/to/new-operator.tar.gz` with Node 24.18.0 and GNU tar.
+Rebuild from a source checkout. For Linux, build the [pinned Rust CLI](https://github.com/mikempw/insight-waf-studio/blob/db5a5d28a02326ecd237d3daa0110ae4fc7dd21c/README.md#build-and-verification), then run `bash scripts/package-operator.sh /path/to/new-operator.tar.gz` with Node 24.18.0 and GNU tar.
 
 For Windows x64 use a clean LF checkout, MSVC, Rust 1.92.0, Node 24.18.0 x64 and its matching upstream LICENSE. Use a private build directory with Cargo and rustup homes under it. From the repository root set `$f` to that directory. The packager checks the hashes of the runtime, license, native verifier and paired evidence. Use a new ZIP filename.
 
@@ -76,3 +76,14 @@ Copy-Item "$f\build\release\examples\studio-review.exe" offline/bin/windows-x86_
 ```
 
 The [portable transport exercise](evidence/portable-controller.json) repeated the discarded TLS review and committed three-object rollback on both sandbox VEs from Linux. Native Windows tests covered Rust and WASM, the OpenSSH configuration, permissions and browser setup. A network-isolated Docker test exercised authenticated enrollment, journal access and invalid request refusal. Neither packaged environment has separately repeated the live appliance exercise.
+
+## What the 1.0 controller checks
+
+The [paired wizard record](evidence/wizard-controller.json) binds the adapter to both live test profiles. See [qualification notes](MCP-QUALIFICATION.md) for the exercised inputs, actual service probes and earlier recovery incidents. The operator checks the evidence digest and the installed verifier before it accepts a review. It still requires a new review on the enrolled target.
+
+- The controller checks omitted connection limits and pool monitor defaults with a second appliance query. It waits for two stable healthy readings when adding a monitor. An unhealthy pool stops retention and requires verified restoration.
+- TLS readback distinguishes an inherited chain from an explicit certificate reference. It checks each listener profile and its context. The service probe remains HTTP. This does not check certificate expiry, client trust or a handshake on a newly created listener.
+- The tested port binding is an isolated, previously unused 10 Gb/s VE port in Common. Studio checks the detailed tag mode and negotiated media. Do not assume other speeds or hardware ports qualify. A local-only self IP traffic group can be projected only for the tested standalone version.
+- On rollback, TMOS can advance a virtual server's last-modified timestamp. The recovery comparison excludes that exact metadata field. At review and deployment the original inventory remains bound. Existing receipts issued by an earlier build may need a fresh review. Retain the previous controller package and original journal until outstanding receipts are settled.
+
+A successful review cannot predict every condition on a running device. A pending receipt means the controller lacks confirmation. Keep the journal and check the current state before any subsequent change.

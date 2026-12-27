@@ -14,7 +14,12 @@ const reasons={
  ENGINE_DISAGREEMENT:'The Rust and browser engines disagree. Check the installed build.',
  ROLLBACK_BLOCK:'The full inverse could not be verified. Check the rollback details.',
  UNSUPPORTED_INVERSE:'The generated rollback is outside the live adapter.',
+ MCPD_FORWARD_UNCONFIRMED:'The BIG-IP did not validate the proposed batch. Check object names and dependencies before retrying.',
+ MCPD_INVERSE_UNCONFIRMED:'The forward check passed, but the BIG-IP could not validate the batch together with its inverse. Review the rollback and split unrelated objects into separate changes.',
+ MCPD_UNCONFIRMED:'The controller did not receive a complete validation response. Check device health and the last recorded state before retrying.',
  MCPD_REJECTED:'MCPD did not confirm the transaction and its reversal. Check dependencies on the device.',
+ POST_INVERSE:'The BIG-IP applied the change, but Studio could not validate the rollback commands against the new configuration. Compare the affected objects with the reviewed rollback and check service health.',
+ POST_DRIFT:'The BIG-IP applied the change, but Studio could not confirm that the configuration stayed stable. Check device readiness and service health, then compare the running configuration with the deployment journal.',
  SERVICE:'The enrolled service failed its health check.',
  DRIFT:'The device changed. Verify the new state before approving again.',
  PENDING:'Check the last deployment and restore it before making another change.',
@@ -49,9 +54,11 @@ export function planActions(parent,api,change,current=()=>true,target=null){
     panel.replaceChildren();
     const code=/\(([A-Z_]+)\)/.exec(e.message)?.[1];
     const reason=reasons[code]||(code?.startsWith('RUST_')?reasons.RUST_REJECTED:null);
-    add('h3','Deployment needs attention');
+    const postCommit=code==='POST_INVERSE'||code==='POST_DRIFT';
+    add('h3',postCommit?'Rollback unconfirmed after deployment':'Deployment needs attention');
     add('p',e.message+' '+(reason||'Check controller enrollment, connectivity and the last recorded state.'));
-    if(op==='deploy'||op==='rollback')add('p','Do not retry an uncertain write. Check the journal first.');
+    if(postCommit)add('p','Do not retry deployment or rollback. Check deployment status and preserve the journal until you confirm the current state.');
+    else if(op==='deploy'||op==='rollback')add('p','Do not retry an uncertain write. Check the journal first.');
     action('Check deployment status','status',{});
    }
   };

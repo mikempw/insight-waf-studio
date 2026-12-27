@@ -4,7 +4,7 @@ This build is for local configuration preparation and review on a trusted workst
 
 ## Start the offline editor
 
-Run `node Studio-Offline-1.0.mjs 8081` and open http://127.0.0.1:8081. Windows and WSL with Node 24.18.0 reproduced SHA-256 `3bb2eb7b5593e2fe1b38893fbb2116487b08d662c553f9105f8b925132e1f38a`. The generic build command below reproduces this file.
+Run `node Studio-Offline-1.0.mjs 8081` and open http://127.0.0.1:8081. Windows and WSL with Node 24.18.0 reproduced SHA-256 `d53476e58a675c2307c0eb957ce81771d67fd50c00770a1c4626f74f84a8b91e`. The generic build command below reproduces this file.
 
 Select **Offline validation** to see the paired MCPD results and the separate warning corrections. These are recorded observations. The standalone editor has no connection to the controller or to the appliances.
 
@@ -203,7 +203,7 @@ For a recorded SNAT or persistence refusal, open **Compare a lab alternative** a
 Use Node.js 24. The standalone file needs no npm installation, registry access, Docker, WSL, administrative privileges or appliance credentials. Check its SHA-256 against the digest from a trusted build. Start it from a terminal.
 
 ~~~sh
-node Studio-Offline-RC91-disabled-modules.mjs
+node Studio-Offline-1.0.mjs 8081
 ~~~
 
 Open [Studio Offline](http://127.0.0.1:8081/). Leave the terminal open. Stop it with Ctrl+C. To use another port, pass the number as the last argument. Keep the same browser profile, host and port for browser-saved drafts. The connected Studio installation is separate. Its sessions and data do not migrate automatically.
@@ -229,9 +229,11 @@ The [native evidence](RC88-NATIVE.md) compares 3,162 forward observations agains
 Run at the repository root with Node 24.18.0. Use a new output path. Store the artifact outside the repository. The builder checks an explicit asset list and normalizes line endings. The startup digest checks asset integrity. It does not authenticate the publisher.
 
 ~~~sh
-node scripts/rc88-offline-build.mjs ../Studio-Offline-RC94.mjs
+node scripts/rc88-offline-build.mjs ../Studio-Offline-1.0.mjs
 node --test test/rc88-offline-distribution.test.mjs test/rc88-unseen-offline.test.mjs
 ~~~
+
+Compare the builder's SHA-256 with the [Studio 1.0 digest](#start-the-offline-editor). From the repository root, run `node ../Studio-Offline-1.0.mjs 8081` and open another terminal for the checks.
 
 With the package running on port 8081, Python Playwright installed and BROWSER pointing to Chrome, run the three browser suites below. In PowerShell set `$env:STUDIO_OFFLINE_TEST='1'` instead of the export command.
 
@@ -242,18 +244,15 @@ python test/rc78-walkthrough.py
 python test/rc88-waf-offline-browser.py
 ~~~
 
-Windows and WSL reproduced the same SHA-256 for the earlier RC.91 build with the Rust and WebAssembly monitor check. It is distributed as `Studio-Offline-RC91-engine.mjs`. When using this filename, pass it to Node in place of `Studio-Offline-RC94.mjs`. The original release files retain their separate checksums.
+Run `python test/waf-readback-browser.py` to check the WAF mode warning at desktop and mobile widths. This separate regression starts its own local server from the source checkout and uses recorded VE evidence.
 
 In **Change verification** choose **Qualification** then **Show VE reviews**. Open one of the LTM service cases and expand **Check an alternative TMSH batch**. The local worker generates the inverse for the fixed example only. Customizing a name or address hides the sample result. The built-in HTTPS monitor option changes health check behavior. Confirm that its settings fit the service.
 
 Do not create and delete the same HTTPS monitor in one transaction. The Studio editor and trusted comparison service warn on this pattern. The rebuilt Rust CLI and browser verifier check forward and rollback transactions individually on TMOS 17.5.1.6. The archived binaries predate this check.
 
-~~~text
-88b29e4cf51905e43d8eee6fa87e1ba8dd13e54b06a5ff7331e2d7c4e5f24edd
-~~~
+## Historical RC.91 checksums
 
-The current source build shows the single-operator sandbox workflow, the recorded 18 validation-only checks and the scope of the paired disk and family checks. The offline edition still has no controller connection. Its SHA-256 is
-
-~~~text
-85fd580749ea3219d0504268aba8e8843957fb9ca07698edec3484626dfb580b
-~~~
+| Archived build | SHA-256 |
+| --- | --- |
+| `Studio-Offline-RC91-engine.mjs` with the monitor checks | `88b29e4cf51905e43d8eee6fa87e1ba8dd13e54b06a5ff7331e2d7c4e5f24edd` |
+| RC.91 sandbox workflow with 18 recorded validation checks | `85fd580749ea3219d0504268aba8e8843957fb9ca07698edec3484626dfb580b` |

@@ -1,0 +1,45 @@
+{
+  "result": "OBSERVED",
+  "status": "MATCH",
+  "version": "17.5.1.6",
+  "build": "0.0.25",
+  "mode": "verify-merge",
+  "part": "failover",
+  "inputs": "60763ccc70187a51d0b91deff2ec403f14e095cf1907c02ab34a7235ae583bbb",
+  "started": 1798410585348,
+  "finished": 1798410701564,
+  "profiles": [
+    "asm,ltm",
+    "apm,ltm"
+  ],
+  "validationOnly": true,
+  "unchanged": true,
+  "rollbackVerified": false,
+  "deploymentEnabled": false,
+  "summaries": [
+    {
+      "modules": "asm,ltm",
+      "counts": {
+        "ACCEPTED": 36,
+        "MCPD_REJECTED": 21,
+        "SYNTAX_REJECTED": 6,
+        "INPUT_REJECTED": 3
+      },
+      "observations": 66,
+      "digest": "d567e93b78ce5a26d6eb806e0227def3bad078507a0f94ffa360e7b44bced280"
+    },
+    {
+      "modules": "apm,ltm",
+      "counts": {
+        "ACCEPTED": 36,
+        "MCPD_REJECTED": 21,
+        "SYNTAX_REJECTED": 6,
+        "INPUT_REJECTED": 3
+      },
+      "observations": 66,
+      "digest": "d567e93b78ce5a26d6eb806e0227def3bad078507a0f94ffa360e7b44bced280"
+    }
+  ],
+  "mismatches": [],
+  "evidence": "84ee28ba2405baff19f94112d3526a086ef317ea678acb42c386c3780e4dad30"
+}

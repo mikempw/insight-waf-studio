@@ -114,7 +114,7 @@ test('malformed proposals, raw control commands and client assertions cannot rea
  assert.equal(outcome({status:'RECOVERED_FAILURE'}),'failed');
 });
 test('recursive listings use relative partition paths and named ports',()=>{
- const state='ltm node Common/shop-node {\n    address 192.0.2.12\n}\nltm pool Common/shop {\n    members {\n        Common/shop-node:webcache {\n        }\n    }\n}\nltm virtual Common/web {\n    destination Common/192.0.2.11:http\n    ip-protocol tcp\n    pool Common/shop\n}\n';
+ const state='ltm node Common/shop-node {\n    address 192.0.2.12\n}\nltm pool Common/shop {\n    members {\n        Common/shop-node:webcache {\n        }\n    }\n}\nltm virtual Common/web {\n    destination Common/192.0.2.11:http\n    ip-protocol tcp\n    pool Common/shop\n    profiles {\n        Common/tcp { }\n    }\n}\n';
  readback(compileProposal(service),state);
  for(const bad of [state.replace('shop-node:webcache','other:webcache'),state.replace('tcp','udp'),state.replace('192.0.2.12','192.0.2.13'),state+state])
   assert.throws(()=>readback(compileProposal(service),bad),/READBACK/);

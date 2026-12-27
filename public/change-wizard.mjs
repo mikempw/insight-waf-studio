@@ -321,6 +321,25 @@ export function ruleResult(t,count){
     ...(t.change_report?.factors||[]).map(f=>guidance.get(f.code||f)||'Review the modeled risk of '+String(f.code||f).toLowerCase().replaceAll('_',' '))]};
 }
 
+// Only the file-free check uses placeholder objects. Never infer target state
+// from an empty pool or missing network in that temporary model.
+export function modelHelp(t,changes){
+ const route=changes.find(x=>x.adapter.validation==='gateway'&&t.findings?.some(f=>
+   f.code==='TRANSACTION'&&f.object==='net route '+x.object&&f.message?.startsWith('Load or create one directly connected self IP')));
+ if(route)return 'For gateway '+route.address+', add a VLAN and one Self IP on its subnet under Network. Use a different host address for the Self IP. If these objects already exist, load the configuration containing both and verify again.';
+ if(!t.change_report?.factors?.some(f=>f.code==='NO_BACKEND'))return '';
+ const created=new Set(changes.filter(x=>x.adapter.validation==='members').map(x=>x.object));
+ const pools=new Set();
+ for(const x of changes){
+   const field=x.adapter.validation;
+   const pool=field==='monitor'?x.object:['destination','pool'].includes(field)?x.value:null;
+   if(pool&&!created.has(pool))pools.add(pool);
+ }
+ if(!pools.size)return '';
+ return 'Studio assumed no members for '+[...pools].join(', ')+'. Load the current configuration with the pool and its enabled members, then verify again.'+
+   (changes.some(x=>x.adapter.validation==='destination'&&pools.has(x.value))?' For a new pool, add Create node and Create pool under Local Traffic before the virtual server.':'');
+}
+
 export function repository(raw){
  if(!raw)return null;
  const fail='Use a credential-free HTTPS repository URL without a query or fragment.';
@@ -852,7 +871,8 @@ export function changeWizard({$,el,work,verifier,download,api,livePlans}){
            report.append(title,el('p',rules.passed?
             'Studio checked '+changes.length+' command'+(changes.length===1?'':'s')+' and reversed the change in a temporary model.':
             'Studio could not verify the entire change and its reversal. Review the findings or supply a configuration with the required objects.'));
-           if(rules.blocked)report.append(el('p','The commands can be reversed in the model, but the modeled state is unsafe. Correct the risks below or load the target configuration to replace the assumptions.'));
+           if(rules.help)report.append(el('p',rules.help),btn('Use existing configuration',()=>{optional.open=true;planFile.focus()}));
+           else if(rules.blocked)report.append(el('p','The commands can be reversed in the model, but the modeled state is unsafe. Correct the risks below or load the target configuration to replace the assumptions.'));
            for(const f of rules.findings)report.append(el('p',f));
            report.append(el('p','Existing objects and their starting values are assumed. Device conflicts, live traffic and the actual rollback are unverified.'));
            const match=recordedBatch(batch);
@@ -902,7 +922,7 @@ export function changeWizard({$,el,work,verifier,download,api,livePlans}){
              if(!file){
                if(baseline||!dialog.open||step!==5)return;
                const t=result.tx;
-               rules={revision,original,separate:!!combinedConstraint(t),...ruleResult(t,changes.length)};
+               rules={revision,original,help:modelHelp(t,changes),separate:!!combinedConstraint(t),...ruleResult(t,changes.length)};
                draw();$('ruleReport')?.focus();return;
              }
              if(practice)result.sampleOnly=true;

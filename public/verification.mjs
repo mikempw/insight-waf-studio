@@ -2,8 +2,53 @@ import {pairedLtm,pairedCookie,pairedProtocol,pairedTransient,pairedOrder,paired
 import {example,recordedBatch,editorRows,profileRows,routeRows} from './recorded-batches.mjs';
 import {ruleBatch,ruleModel,ruleResult} from './change-wizard.mjs';
 import {generatedRecovery,boundRecovery,mergeRecovery,boundMergeRecovery,combinedConstraint,combinedAccessWarning,accessRecoveryAdvice,combinedMonitorWarning,monitorRecoveryAdvice} from './rollback-evidence.mjs';
-import {documentOf} from './document.mjs';
+import {documentOf,inspect as inspectPolicy} from './document.mjs';
 import {modeledBaseline} from './merge-generator.mjs';
+// Display only. The reverse check swaps the two documents. Leave both
+// worker reports and all approval, recovery and download decisions intact.
+export function policyReviewFindings(waf,recovery,original,draft){
+  const rows=[],seen=new Set(),checks=new Map();
+  for(const [report,reverse] of [[waf,false],[recovery,true]]){
+    for(const f of report?.findings||[]){
+      if(f.code!=='WAF_SCOPE'||f.level!=='REVIEW'||!['candidate','previous'].includes(f.source)){
+        rows.push(f);continue;
+      }
+      const proposed=(f.source==='candidate')!==reverse;
+      const policy=proposed?draft:original;
+      const url=/^\/policy\/urls\/(0|[1-9]\d*)$/.exec(f.object);
+      const fields=[],advice=[];
+      if(f.object==='/policy'&&policy){
+        if(Object.hasOwn(policy,'methods')){
+          fields.push('methods');
+          advice.push('Check the allowed HTTP methods against the application requirements.');
+        }
+        if(Object.hasOwn(policy,'json-profiles')){
+          fields.push('json-profiles');
+          advice.push('Review JSON profile names, parsing options and limits.');
+        }
+      }else if(url&&Object.hasOwn(policy?.urls?.[url[1]]??{},'urlContentProfiles')){
+        fields.push('urlContentProfiles');
+        advice.push('Check the header rule order and confirm each JSON rule points to the intended profile.');
+      }
+      if(!fields.length){rows.push(f);continue}
+      const label=(proposed?'Draft':'Original')+' · '+f.object;
+      if(seen.has(label))continue;
+      seen.add(label);
+      if(!checks.has(policy)){
+        try{checks.set(policy,inspectPolicy(policy))}
+        catch{checks.set(policy,[])}
+      }
+      const specific=checks.get(policy).filter(({path})=>url?
+        path[0]==='urls'&&path[1]===Number(url[1])&&path[2]==='urlContentProfiles':fields.includes(path[0]));
+      const hints=[...new Set(specific.map(row=>row.text))].slice(0,3);
+      rows.push({...f,scopeLabel:label,message:[
+        'The offline WAF check does not cover '+fields.join(' or ')+'.',
+        ...hints,...advice,'Keep these settings in the policy and verify them on a sandbox BIG-IP.'
+      ].join(' ')});
+    }
+  }
+  return rows;
+}
 // RC.88 recorded this capacity finding before structural inverse support.
 // Preserve the frozen comparison code and link only the paired example.
 // The edited draft keeps its own risk verdict, native status and rollback.
@@ -250,6 +295,28 @@ function asmProvisioning(tx,evidence,profile){
   const probe=exact?'The APM + LTM lab VE accepted this merge for validation. A separate TMSH list check for ASM policies on TMOS 17.5.1.6 build 0.0.25 reported an '+listResult[sharedNamespaces.get('asm policy')[1]]+'. ':'';
   return probe+'Confirm ASM provisioning on the intended target. Read back the policy and test WAF enforcement on a matching sandbox before deployment. Modeled removal alone cannot establish policy availability.';
 }
+// Applied trials of the RC.34 HTTP/cookie declaration disagreed with the
+// requested setting. Never normalize the bytes used for evidence matching.
+const detachedWaf='In a separate lab test, creating a detached policy produced disabled mode. Check the policy attachment separately and test allowed and violating requests to verify enforcement.';
+function wafReadbackHold(tx){
+  const proposal='7f79c00b46c9c71c5bda55c85d7c90b06652edced49b90aee77aa56f7631bcbb';
+  if(tx?.mode!=='merge'||tx.target_version!=='17.5.1.6'||tx.native_verified!==false||
+     tx.strict!==true||tx.change_report?.sha256?.proposal!==proposal)return null;
+  return {proposal,version:'17.5.1.6',build:'0.0.25',modules:'asm,ltm',source:'RECORDED_VE',
+    requested:'disabled',observed:'enabled',readings:4,targets:2,exportModeCompared:true,enforcementMode:'blocking',
+    blocked:true,deploymentEnabled:false,trafficVerified:false,
+    message:'Both ASM + LTM lab VEs on TMOS 17.5.1.6 build 0.0.25 accepted this merge requesting blocking-mode disabled. After application, both reported enabled in TMSH and enforcementMode set to blocking in the full JSON policy export. '+
+      'Keep the change blocked. On a matching sandbox, run tmsh list asm policy /Common/qa_guard blocking-mode and compare it with the exported policy. '+detachedWaf};
+}
+// An edited declaration can merit a warning even if only its whitespace
+// changed. It cannot inherit another proposal's recorded readback.
+function disabledWafDraft(tx,proposal){
+  if(tx?.mode!=='merge'||!tx.changes?.some(c=>c.object?.startsWith('asm policy ')&&c.fields?.includes('blocking-mode')))return false;
+  for(const [,body] of proposal.matchAll(/^[ \t]*asm[ \t]+policy[ \t]+[^\s{}]+[ \t]*\{([^{}]*)\}/gm)){
+    if(/(?:^|\s)blocking-mode[ \t]+disabled(?=\s|$)/.test(body.replace(/#[^\n]*/g,'')))return true;
+  }
+  return false;
+}
 // Keep the archived RC.30 forward decision and the present inverse replay
 // distinct. Neither can establish WAF enforcement on the target.
 function inactiveWafHistory(tx,evidence,draft){
@@ -267,7 +334,7 @@ function inactiveWafHistory(tx,evidence,draft){
      !record.proposalSha256||!record.baselineSha256||report.sha256?.proposal!==record.proposalSha256||
      report.sha256.baseline!==record.baselineSha256)return '';
   return 'The archived offline check left rollback under review. This run generated an inverse and restored the modeled baseline. The ASM policy is inactive, so deployment stays blocked.'+
-    (draft.proposal.includes(' blocking-mode disabled ')?' Activating the policy alone still leaves blocking disabled.':'')+
+    (disabledWafDraft(tx,draft.proposal)?' The draft requests blocking disabled. Confirm the effective mode after activation.':'')+
     (record.warnings.includes('ASM_LOG_REVIEW')?' Verify log delivery separately.':'')+
     ' This check did not test traffic or live rollback.';
 }
@@ -1175,15 +1242,19 @@ export function verification({$,work,api,secured,host,download,livePlans}){
     const aclHold=r.ltm?.record?.acl&&r.ltm.record.bucket!=='A';
     const stackHold=r.faststack&&(r.ltm?.record?.bucket!=='A'||r.ltm.record.trafficReview);
     const dependencyHold=r.traffic?.hold||r.availability?.hold||stackHold||aclHold||['CLEANUP_ONLY','RESTORED_ONLY','REJECTION_RISK'].includes(r.ltm?.forecast);
-    const blocked=dependencyHold||rejectedMerge||(!modelOnly&&r.recordedMerge?.blocked)||failed(tx)||failed(waf)||!rollback||decision==='BLOCK';
+    const readback=wafReadbackHold(tx);
+    if(readback)r.wafReadback=readback;
+    else if(disabledWafDraft(tx,draft.proposal))
+      r.wafModeCaution='This draft requests blocking-mode disabled. Merge acceptance alone cannot confirm the applied setting. Check TMSH and enforcementMode in the exported policy on a matching sandbox. '+detachedWaf;
+    const blocked=readback?.blocked||dependencyHold||rejectedMerge||(!modelOnly&&r.recordedMerge?.blocked)||failed(tx)||failed(waf)||!rollback||decision==='BLOCK';
     const constraint=separateRollback(tx,draft.proposal);
     if(constraint){r.combinedConstraint=constraint;item("Separate rollback required",constraint.message)}
     const uncertain=r.ltm&&(r.ltm.forecast!=='ACCEPTANCE_POSSIBLE'||r.ltm.record?.bucket==='?');
-    const review=r.httpReplay||r.availability||uncertain||modelOnly||constraint||(tx&&(tx.status!=='PASS'||decision!=='READY_FOR_REVIEW'))||(waf&&waf.status!=='PASS');
+    const review=r.wafModeCaution||r.httpReplay||r.availability||uncertain||modelOnly||constraint||(tx&&(tx.status!=='PASS'||decision!=='READY_FOR_REVIEW'))||(waf&&waf.status!=='PASS');
     mark('vState',blocked?'Change blocked':review?'Review needed':'Offline checks passed',blocked?'bad':review?'review':'good');
     const status=(id,x)=>{if(x)mark(id,x.status,x.status==='PASS'?'good':failed(x)?'bad':'review')};
     status('vTx',tx);status('vWaf',waf);
-    mark('vBack',rollback?(r.syntheticEdit?'Model only':'Verified'):'Blocked',rollback?(r.syntheticEdit?'review':'good'):'bad');
+    mark('vBack',rollback?(r.syntheticEdit||readback?'Model only':'Verified'):'Blocked',rollback?(r.syntheticEdit||readback?'review':'good'):'bad');
     if(r.syntheticEdit)item('Synthetic service',r.syntheticEdit);
     if(supplied)item('Supplied rollback',supplied.verified?'Verified against the synthetic configuration only.':
       'Blocked. The supplied rollback did not establish restoration of the starting configuration.');
@@ -1219,6 +1290,13 @@ export function verification({$,work,api,secured,host,download,livePlans}){
     if(rejectedMerge){
       mark('vTx','Rejection risk','bad');
       mark('vRisk','Blocked','bad');
+    }
+    if(readback){
+      mark('vRisk','WAF mode mismatch','bad');
+      item('WAF blocking mode differs on readback',readback.message);
+    }else if(r.wafModeCaution){
+      if(!blocked&&!constraint)mark('vRisk','Check WAF mode','review');
+      item('Confirm WAF blocking mode',r.wafModeCaution);
     }
     if(tx?.findings?.some(f=>['FILE_CONTENT','CHAIN_PAIR','SSL_FILE'].includes(f.code))&&
        tx.changes?.some(c=>c.object.startsWith('ltm profile client-ssl '))){
@@ -1371,9 +1449,10 @@ export function verification({$,work,api,secured,host,download,livePlans}){
       text('vCheckpoint',restored?'Original JSON passed the reverse policy check. Save it before changing an existing policy. This covers draft recovery only.':'The original policy requires review. Recovery is unverified.');
       $('vSavePolicy').disabled=!restored;
     }else text('vCheckpoint','No policy in this review.');
-    for(const f of [...(tx?.findings||[]),...(waf?.findings||[]),...(recovery?.findings||[])].slice(0,60)){
+    const policyFindings=waf?policyReviewFindings(waf,recovery,state().original.policy,state().doc.policy):[];
+    for(const f of [...(tx?.findings||[]),...policyFindings].slice(0,60)){
       const settingRollback=setting?.rollback&&f.source==='rollback'&&f.code==='ROLLBACK_REQUIRED';
-      item(f.code+(f.line?' · line '+f.line:''),settingRollback?'The original setting could not be restored in the model.':[f.message,f.remediation].filter(Boolean).join(' '));
+      item(f.code+(f.scopeLabel?' · '+f.scopeLabel:'')+(f.line?' · line '+f.line:''),settingRollback?'The original setting could not be restored in the model.':[f.message,f.remediation].filter(Boolean).join(' '));
     }
     item('Required rollback',[$('vReverse').textContent,$('vCheckpoint').textContent].join(' '));
     r.sendable=!!(!r.httpReplay&&!r.availability&&!r.faststack&&!merge&&!uncertain&&!constraint&&snapshot&&tx&&!blocked&&tx.status==='PASS'&&['READY_FOR_REVIEW','REVIEW'].includes(decision)&&(!waf||waf.status==='PASS'));

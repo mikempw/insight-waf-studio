@@ -11,23 +11,42 @@ import {once} from 'node:events';
 import {execFileSync} from 'node:child_process';
 import {join} from 'node:path';
 import {tmpdir} from 'node:os';
-import {mkdtempSync,readFileSync,rmSync,writeFileSync} from 'node:fs';
+import {existsSync,mkdtempSync,readFileSync,rmSync,writeFileSync} from 'node:fs';
 import {sha} from '../fleet.mjs';
 import {randomBytes,X509Certificate} from 'node:crypto';
 
 test('Studio login, trusted HTTPS device login, list, inline export, reconnect and forget',async t=>{
   const dir=mkdtempSync(join(tmpdir(),'studio-test-'));
+  const original=https.request,connect=tls.connect,origListen=http.Server.prototype.listen;
+  let appliance,server;
+  t.after(async()=>{
+    https.request=original;tls.connect=connect;
+    http.Server.prototype.listen=origListen;
+    try{
+      for(const listener of [server,appliance]){
+        if(listener?.listening)await new Promise((ok,fail)=>listener.close(err=>err?fail(err):ok()));
+      }
+      // Unix can unlink an open file. Check writer ownership explicitly on
+      // every platform, including after the deliberate audit failure below.
+      if(server){
+        const writer=new DatabaseSync(join(dir,'writer.sqlite'));
+        try{writer.exec('BEGIN EXCLUSIVE; ROLLBACK')}finally{writer.close()}
+      }
+    }finally{rmSync(dir,{recursive:true,force:true,maxRetries:3})}
+  });
+  const bundled=process.platform==='win32'&&process.env.ProgramFiles&&join(process.env.ProgramFiles,'Git','usr','bin','openssl.exe');
+  const openssl=bundled&&existsSync(bundled)?bundled:'openssl';
   const key=join(dir,'key.pem'),cert=join(dir,'cert.pem');
   const operator=randomBytes(24).toString('hex'),password=randomBytes(20).toString('hex');
   const deviceToken=randomBytes(24).toString('hex');
-  execFileSync('openssl',['req','-x509','-nodes','-newkey','rsa:2048','-days','1','-subj','/CN=lab.example.test',
+  execFileSync(openssl,['req','-x509','-nodes','-newkey','rsa:2048','-days','1','-subj','/CN=lab.example.test',
     '-addext','subjectAltName=DNS:lab.example.test','-keyout',key,'-out',cert],{stdio:'ignore'});
   const ca=readFileSync(cert,'utf8');
   const xml=readFileSync('samples/portal.xml','utf8');
   const declarative=readFileSync('samples/portal.json','utf8');
   let expired=false,pending=false,stops=0;
   const paths=[];
-  const appliance=https.createServer({cert:ca,key:readFileSync(key)},async (req,res)=>{
+  appliance=https.createServer({cert:ca,key:readFileSync(key)},async (req,res)=>{
     let data='';
     for await(const c of req)data+=c;
     const body=data?JSON.parse(data):{};
@@ -72,7 +91,6 @@ test('Studio login, trusted HTTPS device login, list, inline export, reconnect a
     reply(400,{});
   });
   appliance.listen(0,'127.0.0.1');await once(appliance,'listening');
-  const original=https.request,connect=tls.connect;
   tls.connect=(options,...args)=>{
     if(options.host==='192.0.2.8'&&options.rejectUnauthorized===false){
       assert.equal(options.port,443);
@@ -80,14 +98,6 @@ test('Studio login, trusted HTTPS device login, list, inline export, reconnect a
     }
     return connect(options,...args);
   };
-  const origListen=http.Server.prototype.listen;
-  let server;
-  t.after(()=>{
-    https.request=original;tls.connect=connect;
-    http.Server.prototype.listen=origListen;
-    server?.close();appliance.close();
-    rmSync(dir,{recursive:true,force:true});
-  });
   https.request=(opts,...rest)=>{
     if(opts instanceof URL){
       assert.equal(opts.hostname,'localhost');
@@ -214,8 +224,8 @@ test('Studio login, trusted HTTPS device login, list, inline export, reconnect a
   await api('bigip/connect',{...saved,token:deviceToken});
   // Even a new certificate signed by the old trusted key must fail before any HTTP.
   const replacement=join(dir,'new.pem'),csr=join(dir,'new.csr');
-  execFileSync('openssl',['req','-new','-key',key,'-subj','/CN=changed.test','-out',csr],{stdio:'ignore'});
-  execFileSync('openssl',['x509','-req','-in',csr,'-CA',cert,'-CAkey',key,'-set_serial','2','-days','1','-out',replacement],{stdio:'ignore'});
+  execFileSync(openssl,['req','-new','-key',key,'-subj','/CN=changed.test','-out',csr],{stdio:'ignore'});
+  execFileSync(openssl,['x509','-req','-in',csr,'-CA',cert,'-CAkey',key,'-set_serial','2','-days','1','-out',replacement],{stdio:'ignore'});
   appliance.setSecureContext({cert:readFileSync(replacement),key:readFileSync(key)});
   const count=paths.length;
   const rotated=await api('bigip/probe',saved);
@@ -231,7 +241,7 @@ test('Studio login, trusted HTTPS device login, list, inline export, reconnect a
   // Simulate an out-of-process audit edit during an active job.
   pending=true;
   const db=new DatabaseSync(join(dir,'audit.sqlite'));
-  db.exec("UPDATE events SET event='{}' WHERE seq=1");db.close();
+  try{db.exec("UPDATE events SET event='{}' WHERE seq=1")}finally{db.close()}
   assert.equal((await fetch(base+'/healthz')).status,503);
   assert.equal((await fetch(base+'/readyz')).status,200);
   await api('sandbox/guided-review',{},503);

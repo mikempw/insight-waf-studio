@@ -10,7 +10,10 @@ import {sha,verifyDirectory,writePrivate,syncDir} from '../lib/rc88-saved-config
 import {sandboxClosure} from '../scripts/rc94-audit.mjs';
 import {poolImplementation} from '../lib/rc94-admission.mjs';
 import {deploymentJournal} from '../lib/rc88-deployment-journal.mjs';
-import {connect,isolated,observe} from './rc94-isolated.mjs';
+import {connect,isolated,isolatedCopy,observe} from './rc94-isolated.mjs';
+import {explicitScope} from './attended-waf-explicit.mjs';
+import {matrixScope,matrixTrial} from './attended-matrix.mjs';
+import {wizardScope,wizardTrial} from './attended-wizard.mjs';
 import {qualifyLive} from './live-priority-ve.mjs';
 import {workflow} from './rc94-workflow.mjs';
 import {paired} from './rc51-pair.mjs';
@@ -20,7 +23,9 @@ const check=ok=>{if(!ok)throw Error('Attended exercise unconfirmed')};
 const root=userInfo().homedir+'/.local/state/insight-studio';
 export function trialCode(){
  return sha(JSON.stringify([recoveryCode(),poolImplementation(),...['rc94-attended.mjs','rc51-pair.mjs',
-  'live-priority-ve.mjs','../lib/verified-plan.mjs','../lib/plan-runtime.mjs','../lib/plan-journal.mjs','../lib/plan-mcp.mjs','../package-lock.json','../lib/studio-mcp.mjs','../lib/plan-tools.mjs','../lib/plan-guest.sh',
+  'attended-waf-recovery.mjs','attended-waf-copy.mjs','attended-waf-explicit.mjs','attended-waf-export.sh','attended-waf.mjs','attended-waf.sh','rc46-lab.sh','rc34-asm.mjs','rc30-asm-services.mjs',
+  'attended-matrix.mjs','ve-corpus.mjs','../offline/src/probe.sh','attended-wizard.mjs','attended-service-recovery.mjs','attended-self.mjs','attended-http.mjs','attended-idle.mjs','interface-recovery.mjs','wizard-ltm-qualification.mjs','wizard-profile-qualification.mjs','wizard-network-qualification.mjs',
+  'live-priority-ve.mjs','../lib/verified-plan.mjs','../lib/plan-runtime.mjs','../lib/plan-journal.mjs','../lib/plan-mcp.mjs','../package-lock.json','../lib/studio-mcp.mjs','../lib/plan-tools.mjs','../lib/plan-guest.sh','../lib/plan-times.sh','../lib/plan-profiles.sh','../lib/plan-defaults.sh','../lib/plan-domain.sh','../lib/plan-interface.sh','../lib/plan-media.sh','../lib/plan-monitor.sh',
   '../public/change-wizard.mjs','../public/rollback-evidence.mjs','../lib/live-qualification.mjs','../evidence/live-1.0.json','../lib/live-priority.mjs','../lib/live-guest.sh','../lib/live-guard.sh','../lib/live-verify.mjs',
   'plan-cleanup.mjs','rc94-isolated.mjs','rc94-workflow.mjs','rc94-guard.sh','rc50-channel.sh','rc50-journal.mjs','rc91-transaction-replay.mjs',
   '../offline/bin/linux-x86_64/bigip-offline','../scripts/rc94-audit.mjs']
@@ -85,12 +90,85 @@ export async function exercise(scope,host,sockets,anchor,step,side){
   record(action+'-result',result);
   return result;
  }
- check(scope==='workflow94'&&['clean','lost-ack','qualify','plans','cleanup-plans','inventory','service-plan'].includes(step));
+ if(scope==='wafcopy94'){
+  const {guard,wafScope}=await import('./attended-waf.mjs');
+  const {provision}=await import('./attended-waf-copy.mjs');
+  const ref=grant.references[index];
+  check(index===1&&step===(ref.modules==='apm,ltm'?'provision':'guard')&&
+   grant.wizardFixture===explicitScope&&grant.expires>Date.now()+660000&&
+   ref.disposableCopy===true&&grant.disposableCopies===true&&current());
+  record(step+'-copy-intent',{step,fixture:wafScope,explicitScope,side});
+  const result=await isolatedCopy(links[index],ref,step,(guest,client,confirm)=>{
+   const reserved=async()=>{check(current());await confirm();check(current());return true};
+   return step==='provision'?provision(guest,reserved,ref):guard(guest,client,reserved,ref);
+  });
+  check(current()&&result.productionApproved===false&&result.deploymentEnabled===false);
+  record(step+'-copy-result',result);
+  if(step==='provision'){
+   check(result.result==='REQUESTED'&&!result.provisioningVerified&&!result.rollbackVerified);
+   return {...result,result:'OBSERVED',status:'REQUESTED'};
+  }
+  check(result.result==='OBSERVED'&&result.cleanup===true);
+  return result;
+ }
+ if(scope==='waf94'){
+  const {guard,wafScope}=await import('./attended-waf.mjs');
+  check(index===0&&step===(grant.cleanup?'clean-guard':'guard')&&grant.wizardFixture===explicitScope&&grant.expires>Date.now()+660000);
+  if(grant.cleanup){
+   const {interrupted,recoverProfile}=await import('./attended-waf-recovery.mjs');
+   const dirty=interrupted(root,grant),ref=grant.references[0];
+   record('clean-guard-intent',{step,dirty,side});
+   const result=await isolated(links[index],index,ref,(guest,client,confirm)=>
+    recoverProfile(guest,async()=>{check(current());await confirm();check(current())},ref,dirty),dirty);
+   record('clean-guard-result',result);
+   return result;
+  }
+  const ref=grant.references[index];
+  check(current()&&ref.modules==='asm,ltm');
+  record('guard-intent',{step,fixture:wafScope,explicitScope,side});
+  const result=await isolated(links[index],index,ref,(guest,client,confirm)=>
+   guard(guest,client,async()=>{check(current());await confirm();check(current())},ref));
+  check(current()&&result.cleanup===true&&result.productionApproved===false);
+  record('guard-result',result);
+  return result;
+ }
+ const matrix=matrixScope(step);
+ if(matrix){
+  check(scope==='workflow94'&&index===0&&grant.wizardFixture===matrix&&grant.expires>Date.now()+1860000);
+  record(step+'-intent',{step,paired:true,validationOnly:true});
+  const result=await matrixTrial(step,links,grant,async()=>{check(current())});
+  check(current());
+  record(step+'-result',result);
+  return result;
+ }
+ const wizard=wizardScope(step);
+ if(wizard)check(grant.wizardFixture===wizard);
+ check(scope==='workflow94'&&(wizard||['clean','lost-ack','qualify','plans','cleanup-plans','cleanup-service','cleanup-interface','inventory','service-plan'].includes(step)));
  const ref=grant.references[index],key=step+side;
  const requestId='trial-'+intent.slice(0,24)+'-'+key;
  const epoch=sha(requestId+ref.boot);
  check(grant.expires>Date.now()+540000);
  record(key+'-intent',{requestId,epoch,step,side});
+ if(step==='cleanup-interface'){
+  check(grant.wizardFixture==='interface-recovery'&&grant.cleanup.side===side&&/^[a-f0-9]{64}$/.test(grant.cleanup.journal));
+  const {interfaceRecovery}=await import('./interface-recovery.mjs');
+  const file=root+'/trial-'+grant.cleanup.journal+'-wizard-interface'+side+'.sqlite';
+  const ok=await isolated(links[index],index,ref,(guest,client,confirm)=>
+   interfaceRecovery(guest,async()=>{check(current());await confirm()},ref,file),grant.cleanup.dirty);
+  check(ok&&current());
+  const result={result:'OBSERVED',cleanup:true,status:'CLEANUP_ONLY',productionApproved:false};
+  record(key+'-result',result);
+  return result;
+ }
+ if(step==='cleanup-service'){
+  check(grant.wizardFixture==='first-monitor-recovery'&&side==='1'&&grant.cleanup.side===side);
+  const {serviceRecovery}=await import('./attended-service-recovery.mjs');
+  const result=await isolated(links[index],index,ref,(guest,client,confirm)=>
+   serviceRecovery(guest,client,async()=>{check(current());await confirm()},grant,root),grant.cleanup.dirty);
+  check(current());
+  record(key+'-result',result);
+  return result;
+ }
  if(step==='cleanup-plans'){
   check(grant.wizardFixture==='studio_trial_node+studio_trial_pool'&&grant.cleanup.side===side);
   const {cleanupPlans}=await import('./plan-cleanup.mjs');
@@ -99,13 +177,48 @@ export async function exercise(scope,host,sockets,anchor,step,side){
   record(key+'-result',result);
   return result;
  }
- if(step==='qualify'||step==='plans'||step==='inventory'||step==='service-plan'){
+ if(wizard||step==='qualify'||step==='plans'||step==='inventory'||step==='service-plan'){
   if(step==='service-plan')check(grant.wizardFixture==='profile-review+studio_trial_node+studio_trial_pool+studio_trial_vip');
   if(step==='plans')check(grant.wizardFixture==='studio_trial_node+studio_trial_pool');
   let seq=0;
   const stage=name=>record(key+'-stage-'+(++seq),name);
-  const result=await isolated(links[index],index,ref,(guest,client,confirm)=>
-   qualifyLive(guest,client,async()=>{check(current());await confirm()},ref,prefix+key+'.sqlite',stage,step==='service-plan'?'service':step==='inventory'?'inventory':step==='plans'));
+  const result=await isolated(links[index],index,ref,async(guest,client,confirm)=>{
+   if(step==='wizard-interface'){
+    // The interface must start unused. The normal HTTP fixture owns 1.1.
+    const file=prefix+key+'.sqlite';
+    writeFileSync(file,'',{mode:0o600,flag:'wx',flush:true});
+    const phases=[];
+    const authorized=async()=>{check(current());await confirm()};
+    const baseline=()=>{
+     const seen=observe(links[index],index);
+     check(seen.running===ref.running&&seen.saved===ref.saved&&seen.boot===ref.boot&&seen.modules===ref.modules);
+    };
+    let r;
+    try{
+     r=await wizardTrial(step,guest,client,authorized,ref,file,stage,(phase,db)=>{
+      const running=phase==='after'?JSON.parse(db.prepare("SELECT plan FROM changes WHERE stage='DISPATCHING'").get().plan).changed.split(' ')[4]:ref.running;
+      const seen=observe(links[index],index,running);
+      check(seen.running===running&&seen.saved===ref.saved&&seen.boot===ref.boot&&seen.modules===ref.modules);
+      phases.push(phase);
+      return true;
+     });
+    }catch(error){
+     if(/^[A-Z_]{2,40}$/.test(error.message))stage('failure-'+error.message);
+     await authorized();
+     try{baseline()}catch{
+      const {interfaceRecovery}=await import('./interface-recovery.mjs');
+      check(await interfaceRecovery(guest,authorized,ref,file));
+      await authorized();
+      baseline();
+      stage('emergency-restoration');
+     }
+     throw error;
+    }
+    check(same(phases,['before','before','after','before']));
+    return {...r,managementChecks:phases,cleanup:true};
+   }
+   return qualifyLive(guest,client,async()=>{check(current());await confirm()},ref,prefix+key+'.sqlite',stage,wizard?step:step==='service-plan'?'service':step==='inventory'?'inventory':step==='plans');
+  });
   check(current());
   record(key+'-result',result);
   return {result:'OBSERVED',...result};
