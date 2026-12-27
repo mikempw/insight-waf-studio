@@ -19,3 +19,31 @@ test('appdata inspection is fixed and does not resize',()=>{
  assert.doesNotMatch(volumeScript,/modify|new-size|lvextend|resize2fs|reboot/);
  if(process.platform==='linux')assert.equal(spawnSync('bash',['-n'],{input:volumeScript}).status,0);
 });
+
+import {confirmLimits,measured,volumeReview} from '../scripts/rc93-volume-review.mjs';
+import limits from './rc93-ve-limits.json' with {type:'json'};
+test('paired MCPD outcomes and disk diagnostics match only this window and profile',()=>{
+ const r=measured();
+ assert.deepEqual(r.volumes.map(v=>v.wholeMiB),[63501,25115]);
+ assert.equal(confirmLimits(r,limits),28138);
+ for(const change of [
+  x=>x.diskLimitEvents.pop(), x=>x.diskLimitEvents.reverse(),
+  x=>x.diskLimitEvents[0][0]=r.started-1,x=>x.diskLimitEvents[1][1]++,
+  x=>x.diskLimitEvents[0][2]++,x=>x.code='01071009:3',x=>x.moduleProfile='asm,ltm'
+ ]){
+  const altered=structuredClone(limits);change(altered);
+  assert.throws(()=>confirmLimits(r,altered));
+ }
+ for(const mutation of [
+  x=>x.volumes.reverse(),x=>x.provisioned=true,x=>x.rollbackVerified=true,
+  x=>x.reports[1].rows[0][2]='VALIDATED_DISCARDED',x=>x.serviceRecoveryVerified=true
+ ]){
+  const altered=structuredClone(r);mutation(altered);
+  assert.throws(()=>confirmLimits(altered,limits));
+ }
+ const report=volumeReview();
+ assert.equal(report.shortfallMB,3023);
+ assert.equal(report.deploymentEnabled,false);
+ assert.deepEqual(report.proposed,{directory:'/appdata',targetKiB:33554432,growthMiB:7252,
+  remainingVgMiB:32904,rebootRequired:true,inPlaceShrink:false,restorePointRequired:true});
+});

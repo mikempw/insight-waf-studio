@@ -4,11 +4,11 @@ This build is for local configuration preparation and review on a trusted workst
 
 ## Start the offline editor
 
-Run `node Studio-Offline-RC93.mjs 8081` and open http://127.0.0.1:8081. Windows and WSL with Node 24.18.0 reproduced SHA-256 `77af83f46870dba2ef3d77ad0d890d7e1f5d0412cf735fb82a2a2d9326b6c9e2`. The generic build command below reproduces this file.
+Run `node Studio-Offline-RC93.mjs 8081` and open http://127.0.0.1:8081. Windows and WSL with Node 24.18.0 reproduced SHA-256 `d6896914897aa85b31bfe4d3b5fbc4d1fdd6ac843ad101758499010749f07854`. The generic build command below reproduces this file.
 
 Select **Offline validation** to see the paired MCPD results and the separate warning corrections. These are recorded observations. The standalone editor has no connection to the controller or to the appliances.
 
-Under **Change verification**, look for **Recorded module dry run** on exact held lab examples. A resource request can fail even when the file passed validation. The [paired capacity results](HANDOFF-RC92.md#mcpd-decisions) show the same three module combinations failed on the APM + LTM profile at 113 GiB, 114 GiB and on a temporary 124 GiB copy. The [SSL comparison](RC91-SANDBOX-RECOVERY.md#result-of-the-ssl-binding-check) explains how the appliance handled a protected key. Keep credentials out of the offline editor. Editing a proposal or importing a baseline removes these lab observations.
+Under **Change verification**, look for **Recorded module dry run** on exact held lab examples. A resource request can fail even when the file passed validation. The [application volume check](HANDOFF-RC93.md#why-the-previous-disk-expansion-had-no-effect) explains how to distinguish filesystem capacity from unused disk space. The [paired capacity results](HANDOFF-RC92.md#mcpd-decisions) show the same three module combinations failed on the APM + LTM profile at 113 GiB, 114 GiB and on a temporary 124 GiB copy. The [SSL comparison](RC91-SANDBOX-RECOVERY.md#result-of-the-ssl-binding-check) explains how the appliance handled a protected key. Keep credentials out of the offline editor. Editing a proposal or importing a baseline removes these lab observations.
 
 ## Check a proposed correction
 
