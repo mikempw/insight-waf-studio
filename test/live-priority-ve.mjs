@@ -63,6 +63,7 @@ export async function qualifyLive(guest,client,confirm,ref,path,stage,plans=fals
    child.stdin.end('CLOSE\n');
    assert.equal(await next(),'RESTORED');
    assert.equal((await closed)[0],0);
+   if(r.groups)for(const group of Object.values(r.groups))group.cleanup=true;
    return {...r,cleanup:true};
   }
   if(plans==='inventory'){

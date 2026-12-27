@@ -7,6 +7,7 @@ import {nativePath} from '../lib/plan-runtime.mjs';
 import {compileProposal,qualifyTransaction} from '../lib/verified-plan.mjs';
 import {readback} from '../lib/plan-mcp.mjs';
 import {serviceBatch,editBatch} from './wizard-ltm-qualification.mjs';
+import {priority} from './rc32-live.mjs';
 
 const skip=!existsSync(nativePath)&&'Requires the native review engine';
 const before=`ltm node Common/qa_backend_a {
@@ -26,6 +27,8 @@ ltm pool Common/qa_origin {
             priority-group 5
         }
     }
+    min-active-members 1
+    monitor Common/http
 }
 ltm virtual Common/qa_vip {
     destination Common/198.18.77.3:http
@@ -43,8 +46,8 @@ const created=before+`ltm node Common/studio_trial_node {
 }
 ltm pool Common/studio_trial_pool {
     members {
-        Common/studio_trial_node:18081 {
-            address 192.0.2.167
+        Common/qa_backend_a:pcsync-https {
+            address 198.18.78.4
         }
     }
     monitor none
@@ -67,6 +70,18 @@ const edited=created.replace('connection-limit 0','connection-limit 100')
  .replace('    pool Common/studio_trial_pool','    pool Common/qa_origin');
 const fields=compileProposal(editBatch);
 
+test('the monitored trial pool uses the priority service listener and keeps the new node separate',()=>{
+ const [node,pool]=compileProposal(serviceBatch);
+ const listener=pool.value+':'+pool.port;
+ assert.equal(listener,'/Common/qa_backend_a:8443');
+ assert.notEqual(node.object,pool.value);
+ assert.equal(fields[0].value,'/Common/tcp');
+ assert.ok(priority.includes('create ltm node '+pool.value+' address 198.18.78.4'));
+ assert.ok(priority.some(cmd=>cmd.startsWith('create ltm pool /Common/qa_origin ')&&cmd.includes(listener+' { priority-group 10 }')));
+ const wrong=before+created.slice(before.length).replace('Common/qa_backend_a:pcsync-https','Common/studio_trial_node:18081');
+ assert.throws(()=>readback([pool],wrong),/READBACK_VALUE/);
+});
+
 test('the six wizard operations touch only the new node, pool and virtual',()=>{
  const creates=compileProposal(serviceBatch);
  assert.deepEqual(creates.map(row=>row.task),['Create node','Create pool','Create virtual server']);
@@ -86,6 +101,7 @@ test('the six wizard operations touch only the new node, pool and virtual',()=>{
 });
 
 test('Rust and WASM restore the original edits before removing the service in dependency order',{skip},async()=>{
+ await assert.rejects(qualifyTransaction('sys global-settings { hostname sandbox.invalid }\n',serviceBatch),/RUST_UNRESOLVED/);
  const service=await qualifyTransaction(before,serviceBatch);
  assert.deepEqual(service.undo.split('\n'),[
   'delete ltm virtual /Common/studio_trial_vip',

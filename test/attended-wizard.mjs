@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import {callPlan} from '../lib/plan-mcp.mjs';
 import {hash} from '../lib/live-verify.mjs';
 import {compileProposal} from '../lib/verified-plan.mjs';
+import {selfFacts} from './attended-self.mjs';
 import {trialHttp} from './rc50-journal.mjs';
 import {serviceBatch,editBatch} from './wizard-ltm-qualification.mjs';
 import {networkBatches,interfaceBatch} from './wizard-network-qualification.mjs';
@@ -14,6 +15,7 @@ import {profileBatch,attachBatch} from './wizard-profile-qualification.mjs';
 const suites={
  'wizard-survey':[serviceBatch],
  'wizard-preflight':[],
+ 'wizard-dependencies':[profileBatch,...networkBatches],
  'wizard-service':[serviceBatch,editBatch,attachBatch],
  'wizard-ssl':[profileBatch],
  'wizard-network':networkBatches,
@@ -41,6 +43,16 @@ tmsh -q -c 'cd /; list net route-domain recursive;list ltm node recursive connec
 }
 export async function wizardTrial(step,guest,client,confirm,ref,path,stage,linkProbe){
  assert.ok(wizardScope(step));
+ if(step==='wizard-dependencies'){
+  await confirm();
+  selfFacts(guest,stage);
+  const groups={};
+  for(const group of ['ssl','network']){
+   stage(group);
+   groups[group]=await wizardTrial('wizard-'+group,guest,client,confirm,ref,path,stage);
+  }
+  return {status:'OBSERVED',productionApproved:false,groups};
+ }
  const retained=[],events=[],samples=[],proposals=[],tasks=[];
  const db=new DatabaseSync(path);
  const call=async(verb,args)=>{

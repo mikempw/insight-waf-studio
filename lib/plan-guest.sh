@@ -21,7 +21,7 @@ inventory(){
 other(){
  local result
  result=$(tmsh -q -c 'cd /; list recursive' |
- { if [[ $format = 2 ]]; then stable_virtual_time | studio_domain_listing "$1" "$keys"; else cat; fi; } | awk -v keys="$keys" '
+ { if [[ $format = 2 ]]; then studio_domain_listing "$1" "$keys" | stable_virtual_time; else cat; fi; } | awk -v keys="$keys" '
  BEGIN {n=split(keys,k,"|"); for(i=1;i<=n;i++) touched[k[i]]=1}
  /^[^[:space:]}]/ {
   key=$0
