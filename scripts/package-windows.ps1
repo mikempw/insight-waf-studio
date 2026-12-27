@@ -12,6 +12,8 @@ try {
   }
   & $node --input-type=module -e "import {planQualification} from './lib/plan-qualification.mjs';if(!planQualification())process.exit(1)"
   if ($LASTEXITCODE) { throw 'Check controller evidence and the native Windows verifier.' }
+  & $node --input-type=module -e "import {verifyBinary} from './delivery/binary.mjs';verifyBinary()"
+  if ($LASTEXITCODE) { throw 'Run node scripts/prepare-temporal.mjs first.' }
   $files = & $node scripts/operator-files.mjs
   if ($LASTEXITCODE -or $files.Count -lt 20) { throw 'Manifest unavailable.' }
   $temp = Join-Path $env:TEMP ('studio-package-' + [guid]::NewGuid().ToString('N'))
@@ -31,6 +33,8 @@ try {
   try {
     & npm.cmd ci --omit=dev --ignore-scripts --no-audit --no-fund
     if ($LASTEXITCODE) { throw 'Locked dependency installation failed.' }
+    & npm.cmd ci --prefix delivery --omit=dev --ignore-scripts --no-audit --no-fund
+    if ($LASTEXITCODE) { throw 'Locked Temporal dependency installation failed.' }
     & .\node.exe --input-type=module -e "import {planQualification} from './lib/plan-qualification.mjs';if(!planQualification())process.exit(1);await import('./scripts/studio-plans.mjs')"
     if ($LASTEXITCODE) { throw 'Packaged operator failed verification.' }
   } finally { Pop-Location }

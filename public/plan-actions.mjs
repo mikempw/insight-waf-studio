@@ -1,6 +1,8 @@
 // An authenticated administrator can enroll one target. Deployment requests
 // never carry SSH credentials, device addresses or a client-provided inverse.
 const reasons={
+ TEMPORAL_UNAVAILABLE:'Check the Temporal worker in Deployment status. No new write can start while it is unavailable.',
+ DELIVERY_UNCONFIRMED:'The workflow did not return a confirmed result. Inspect the controller journal and BIG-IP before taking further action.',
  ENGINE:'Use the tested operator package, paired evidence and executable Rust engine.',
  ENROLLMENT:'Check the public host key, service response hashes and local permissions. Studio cannot replace an existing enrollment.',
  UNCONFIRMED:'Check target.json, known_hosts, plan-service.json and the private journal on the operator.',
@@ -112,7 +114,22 @@ export function planActions(parent,api,change,current=()=>true,target=null){
   };
  }
  function show(r){
-  const {receipt,status}=r;
+  const {receipt,status,delivery}=r;
+  if(delivery){
+   const {mode,state,last}=delivery;
+   const ready=state==='READY';
+   add('h3','Temporal delivery');
+   add('p',(mode==='MTLS'?'Private service':'Bundled local service')+' · '+
+    (ready?'Worker ready':state==='STARTING'?'Starting worker…':'Worker unavailable'));
+   if(last){
+    const outcome={QUEUED:'Waiting for the worker',RUNNING:'In progress',NOT_SENT:'No confirmed write',
+     RETAINED:'Change retained',RESTORED:'Restoration verified',RECOVERED_FAILURE:'Failed change restored',
+     UNCONFIRMED:'Unconfirmed. Check the device and journal before retrying.'};
+    add('p','Last '+(last.op==='deploy'?'deployment':'rollback')+' · '+new Date(last.created).toLocaleString()+' · '+outcome[last.stage]);
+   }
+   if(!ready)add('p','Writes are paused. Check again after startup or restart the controller after restoring Temporal connectivity.');
+   action('Refresh delivery status','status',{});
+  }
   if(status==='SETUP'){setup();return}
   if(status==='AVAILABLE'){
    add('p','No pending deployment on '+r.management+'.');
@@ -135,10 +152,10 @@ export function planActions(parent,api,change,current=()=>true,target=null){
     add('p','Strict Rust and WebAssembly checks passed. MCPD validated the change and combined rollback. The service is healthy.');
     for(const risk of r.risks)add('p',risk.reason);
     add('p','Approval expires in five minutes. This changes the running configuration only. Confirm the target, maintenance window and '+(r.probeChanges?'expected service response change.':'expected service response.'));
-    action('Approve and deploy to '+r.management,'deploy',{receipt});
+    if(!delivery||delivery.state==='READY')action('Approve and deploy to '+r.management,'deploy',{receipt});
    }else if(status==='RETAINED'){
     add('p','Readback and service checks passed at deployment. The startup configuration is unchanged.');
-    action('Roll back on '+r.management,'rollback',{receipt});
+    if(!delivery||delivery.state==='READY')action('Roll back on '+r.management,'rollback',{receipt});
    }
   }else if(status==='RECOVERED_FAILURE')add('p','Studio restored the original state and confirmed service recovery after a failed '+(r.reason==='SERVICE'?'service':'readback')+' check.');
   else if(status!=='RESTORED')add('p','Inspect the device and the private deployment journal before another write.');

@@ -1,8 +1,11 @@
 // Include only release inputs. Never package a controller home, target or journal.
+import {binaryName} from '../delivery/binary.mjs';
 import {operatorAssets} from './rc88-offline-build.mjs';
 const files=`
 OPERATOR-1.0.md STUDIO-DEPLOYMENT.md APPLICATIONS.md MCP.md MCP-QUALIFICATION.md studio.mjs studio-mcp.mjs Dockerfile.controller
  lib/controller-store.mjs lib/plan-runtime.mjs evidence/portable-controller.json evidence/mcp-controller.json
+ delivery/package.json delivery/package-lock.json delivery/ledger.mjs delivery/workflows.cjs
+ delivery/sidecar.mjs delivery/binary.mjs delivery/controller.mjs delivery/service.mjs runtime/temporal/LICENSE
  package.json package-lock.json server.mjs access.mjs audit.mjs connections.mjs fleet.mjs
  inactive.mjs lab-client.mjs lab-mcp.mjs lab.mjs sandbox.mjs vulnerabilities.mjs
  revisions.mjs compatibility.mjs trusted.mjs replay/examples/live.config.json
@@ -17,6 +20,7 @@ OPERATOR-1.0.md STUDIO-DEPLOYMENT.md APPLICATIONS.md MCP.md MCP-QUALIFICATION.md
  lib/live-guest.sh lib/live-guard.sh lib/pool-priority-adapter.mjs lib/rc47-readiness.mjs
  offline/src/interactive.sh offline/src/probe.sh offline/src/transport-probe.sh
 `.trim().split(/\s+/);
+files.push(binaryName);
 if(process.platform==='win32'){
  files.push('offline/bin/windows-x86_64/studio-review.exe','Launch Studio.cmd');
 }else files.push('offline/bin/linux-x86_64/bigip-offline');

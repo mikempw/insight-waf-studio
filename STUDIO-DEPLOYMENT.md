@@ -5,7 +5,7 @@ Choose one controller for each target and keep its journal with it. Windows x64,
 ## Start Studio
 
 - **Windows** — Extract the entire Windows ZIP to a trusted local directory and open **Launch Studio.cmd**. The ZIP includes Node and the native verifier. Windows OpenSSH Client, Windows PowerShell and a private NTFS profile are required. Leave the console open while working. Use a standard account with an ASCII profile path.
-- **Linux** — Extract the Linux operator archive. As a non-root user with Node 24, OpenSSH and a private home directory, run `npm ci --omit=dev --ignore-scripts --no-audit --no-fund` in `Studio-Operator-1.0`, then `node studio.mjs`.
+- **Linux** — Extract the Linux operator archive. As a non-root user with Node 24, OpenSSH and a private home directory, run `node studio.mjs` in `Studio-Operator-1.0`. Both dependency trees are bundled.
 - **Docker on Linux** — From the clean extracted Linux operator directory, build and run the following commands with an existing SSH agent accessible to UID 1000. Use a dedicated persistent volume and keep its contents private. The controller binds only to loopback in the host network namespace. Ordinary port publishing cannot reach a container's loopback.
 
 ```sh

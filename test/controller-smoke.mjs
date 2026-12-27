@@ -26,7 +26,14 @@ try{
  }
  session=(await post('session')).session;
  assert.ok((await post('state')).livePlans);
- assert.equal((await post('deployment/status')).status,'SETUP');
+ let status=await post('deployment/status');
+ assert.equal(status.status,'SETUP');
+ for(let i=0;i<80&&status.delivery.state==='STARTING';i++){
+  await sleep(250);
+  status=await post('deployment/status');
+ }
+ assert.equal(status.delivery.mode,'LOCAL');
+ assert.equal(status.delivery.state,'READY');
  const data={user:'operator',management:'192.0.2.10',service:'192.0.2.20',before:'b'.repeat(64),after:'a'.repeat(64),
   hostKey:'ssh-ed25519 '+Buffer.concat([Buffer.from('0000000b','hex'),Buffer.from('ssh-ed25519'),
     Buffer.from('00000020','hex'),Buffer.alloc(32,9)]).toString('base64')};
@@ -37,6 +44,9 @@ try{
  await post('deployment/deploy',{receipt:'a'.repeat(64)},400);
  await post('deployment/rollback',{receipt:'a'.repeat(64)},400);
  await post('deployment/status',{approved:true},400);
+ const delivery=(await post('deployment/status')).delivery;
+ assert.equal(delivery.last.op,'rollback');
+ assert.equal(delivery.last.stage,'UNCONFIRMED');
  const require=createRequire(process.cwd()+'/studio.mjs');
  const {Client}=require('@modelcontextprotocol/sdk/client/index.js');
  const {StdioClientTransport}=require('@modelcontextprotocol/sdk/client/stdio.js');

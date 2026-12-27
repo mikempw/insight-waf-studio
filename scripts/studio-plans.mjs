@@ -1,5 +1,6 @@
 // Opt-in, server-side operator for a single enrolled standalone BIG-IP.
 // The browser never selects a transport, credentials, probe, or inverse.
+import {deliver,deliveryStatus} from '../delivery/controller.mjs';
 import {join} from 'node:path';
 import {enrollmentDir,present,initializeEnrollment,readEnrollment} from '../lib/controller-store.mjs';
 import {sshArguments} from '../lib/plan-runtime.mjs';
@@ -33,6 +34,14 @@ function sample(host,expected){
 }
 let busy=false;
 export async function runPlan(action,args,user,valid){
+ check(valid(),'SESSION');
+ const execute=()=>perform(action,args,user,valid);
+ if(action==='deploy'||action==='rollback')return deliver(action,args.receipt,execute);
+ const result=await execute();
+ if(action==='status'||action==='review')result.delivery=deliveryStatus();
+ return result;
+}
+async function perform(action,args,user,valid){
  check(!busy,'BUSY');
  busy=true;
  try{
