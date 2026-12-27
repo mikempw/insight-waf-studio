@@ -45,8 +45,8 @@ check(!env.MANAGEMENT_FILE||access.enterprise||env.TOKEN_FILE,'Restricted manage
 const dir=resolve(env.STUDIO_DATA||'./data');
 mkdirSync(dir,{recursive:true,mode:0o700});
 const audit=openAudit(dir,env);
-const rehearsalInbox=access.enterprise
-  ?createApprovalInbox({journal:openJournal(dir+'/rehearsals.sqlite')}):null;
+const rehearsalJournal=access.enterprise?openJournal(dir+'/rehearsals.sqlite'):null;
+const rehearsalInbox=rehearsalJournal?createApprovalInbox({journal:rehearsalJournal}):null;
 const revisions=allowUpdate?openRevisions(dir,env):null;
 const file=dir+'/studio.json';
 let db=existsSync(file)?JSON.parse(readFileSync(file,'utf8')):{versions:[],activity:[],simulated:{}};
@@ -62,11 +62,17 @@ function update(change) {
   const temp=file+'.'+randomUUID();
   let fd;
   try{
-    fd=openSync(dir,'r');
-    writeFileSync(temp,JSON.stringify(next),{flag:'wx',mode:0o600,flush:true});
+    // Windows denies FlushFileBuffers on a directory handle. Flush the
+    // staged file, then the installed file and verify its bytes on Windows.
+    // POSIX also persists the rename by syncing the parent directory.
+    const bytes=JSON.stringify(next);
+    if(process.platform!=='win32')fd=openSync(dir,'r');
+    writeFileSync(temp,bytes,{flag:'wx',mode:0o600,flush:true});
     renameSync(temp,file);
-    db=next;
+    if(process.platform==='win32')fd=openSync(file,'r+');
     fsyncSync(fd);
+    if(process.platform==='win32')check(readFileSync(fd,'utf8')===bytes,'Studio storage verification failed.');
+    db=next;
   }catch(e){
     storageFailed=true;
     rmSync(temp,{force:true});
@@ -436,6 +442,12 @@ const server=http.createServer(async(req,res)=>{
     send(200,output);
   }catch{
     send(503,{error:'Check authentication secrets and audit integrity. Verify any pending changes before retrying.'});
+  }
+});
+server.once('close',()=>{
+  for(const owner of sessions.keys())revoke(owner);
+  try{revisions?.close()}finally{
+    try{rehearsalJournal?.close()}finally{audit.close()}
   }
 });
 server.requestTimeout=15000;

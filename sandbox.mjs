@@ -65,7 +65,11 @@ function summary(s,live=false){
       expected==='allow'&&lane.decision==='allow'&&lane.receipt_count===1)&&
     Number.isInteger(lane.status)&&lane.status>=200&&lane.status<=599&&
     (lane.signals===undefined||Array.isArray(lane.signals)&&!lane.signals.length)));
-  const complete=!s.busy&&s.operation?.state==='complete'&&s.recovery_required===false&&restored&&
+  // The regular status endpoint sees guided sessions too. Never promote
+  // a controller verdict above the evidence for either lane or cleanup.
+  const complete=s.busy===false&&s.operation?.state==='complete'&&s.recovery_required===false&&restored&&
+    (!live||s.source_journal===false&&x?.state==='ready'&&!x.cancelled&&
+      (r.findings===undefined||Array.isArray(r.findings)&&r.findings.length===0))&&
     r?.production_applied===false&&x?.cleanup_verified===true&&x?.capture_gaps===0&&x.records>0&&
     Array.isArray(r.cases)&&r.cases.length===x.records&&r.cases.every(c=>verified(c?.lanes?.baseline,c?.expect)&&verified(c?.lanes?.candidate,c?.expect));
   const verdict=r?.verdict==='FAIL'?'FAIL':complete&&r.verdict==='PASS'?'PASS':'INCONCLUSIVE';
@@ -110,7 +114,11 @@ export function bridge(call,writes=false,host='sandbox',guided=false,provision=f
         inFlight=true;
         try{return await (op.startsWith('ve-')?setup:wizard).action(op,b,owner,valid,match)}finally{inFlight=false}
       }
-      if(op==='status')return {...summary(await call('/api/status')),host,writes};
+      if(op==='status'){
+        const status=await call('/api/status');
+        check(valid(),'Sign in again.');
+        return {...summary(status,restricted),host,writes};
+      }
       check(['review','test'].includes(op)&&!inFlight,'A review or test is already pending. Refresh the controller.');
       inFlight=true;
       try{
@@ -198,7 +206,7 @@ function guidedBridge(call,enabled,restricted){
           candidateHash:m.candidate_hash,originalHash:m.original,phase:['baseline','candidate','switching','restoring'].includes(x.phase)?x.phase:'',
           state:['proposed','setting_up','capturing','stopping','cleanup_required','ready','testing'].includes(x.state)?x.state:'unknown',
           captureLeft:x.capture_left,reported:Array.isArray(x.report?.cases),
-          issues:[...new Set((x.report?.findings||[]).map(f=>f.code).filter(k=>issues.has(k)))]};
+          issues:[...new Set((Array.isArray(x.report?.findings)?x.report.findings:[]).map(f=>f?.code).filter(k=>issues.has(k)))]};
       }
       if(op==='guided-emergency'||op==='guided-recover'){
         let payload;
