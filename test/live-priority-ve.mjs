@@ -7,6 +7,7 @@ import {readFileSync,writeFileSync} from 'node:fs';
 import {DatabaseSync} from 'node:sqlite';
 import assert from 'node:assert/strict';
 import {recoveryProgram} from './rc49-service.mjs';
+import {wizardScope,wizardTrial} from './attended-wizard.mjs';
 import {trialHttp} from './rc50-journal.mjs';
 import {callPlan} from '../lib/plan-mcp.mjs';
 import {change,hash} from '../lib/live-verify.mjs';
@@ -55,6 +56,14 @@ export async function qualifyLive(guest,client,confirm,ref,path,stage,plans=fals
     phases.push(result.status);
     return result;
    }finally{db.close()}
+  }
+  if(wizardScope(plans)){
+   const r=await wizardTrial(plans,guest,client,confirm,ref,path,stage);
+   stage('closing');
+   child.stdin.end('CLOSE\n');
+   assert.equal(await next(),'RESTORED');
+   assert.equal((await closed)[0],0);
+   return {...r,cleanup:true};
   }
   if(plans==='inventory'){
    // The supervisor has proved the fixture began with zero LTM or network

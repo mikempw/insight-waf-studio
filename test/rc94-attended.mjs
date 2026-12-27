@@ -11,6 +11,7 @@ import {sandboxClosure} from '../scripts/rc94-audit.mjs';
 import {poolImplementation} from '../lib/rc94-admission.mjs';
 import {deploymentJournal} from '../lib/rc88-deployment-journal.mjs';
 import {connect,isolated,observe} from './rc94-isolated.mjs';
+import {wizardScope} from './attended-wizard.mjs';
 import {qualifyLive} from './live-priority-ve.mjs';
 import {workflow} from './rc94-workflow.mjs';
 import {paired} from './rc51-pair.mjs';
@@ -20,6 +21,7 @@ const check=ok=>{if(!ok)throw Error('Attended exercise unconfirmed')};
 const root=userInfo().homedir+'/.local/state/insight-studio';
 export function trialCode(){
  return sha(JSON.stringify([recoveryCode(),poolImplementation(),...['rc94-attended.mjs','rc51-pair.mjs',
+  'attended-wizard.mjs','wizard-ltm-qualification.mjs','wizard-profile-qualification.mjs','wizard-network-qualification.mjs',
   'live-priority-ve.mjs','../lib/verified-plan.mjs','../lib/plan-runtime.mjs','../lib/plan-journal.mjs','../lib/plan-mcp.mjs','../package-lock.json','../lib/studio-mcp.mjs','../lib/plan-tools.mjs','../lib/plan-guest.sh',
   '../public/change-wizard.mjs','../public/rollback-evidence.mjs','../lib/live-qualification.mjs','../evidence/live-1.0.json','../lib/live-priority.mjs','../lib/live-guest.sh','../lib/live-guard.sh','../lib/live-verify.mjs',
   'plan-cleanup.mjs','rc94-isolated.mjs','rc94-workflow.mjs','rc94-guard.sh','rc50-channel.sh','rc50-journal.mjs','rc91-transaction-replay.mjs',
@@ -85,7 +87,9 @@ export async function exercise(scope,host,sockets,anchor,step,side){
   record(action+'-result',result);
   return result;
  }
- check(scope==='workflow94'&&['clean','lost-ack','qualify','plans','cleanup-plans','inventory','service-plan'].includes(step));
+ const wizard=wizardScope(step);
+ if(wizard)check(step==='wizard-survey'&&grant.wizardFixture===wizard);
+ check(scope==='workflow94'&&(wizard||['clean','lost-ack','qualify','plans','cleanup-plans','inventory','service-plan'].includes(step)));
  const ref=grant.references[index],key=step+side;
  const requestId='trial-'+intent.slice(0,24)+'-'+key;
  const epoch=sha(requestId+ref.boot);
@@ -99,13 +103,13 @@ export async function exercise(scope,host,sockets,anchor,step,side){
   record(key+'-result',result);
   return result;
  }
- if(step==='qualify'||step==='plans'||step==='inventory'||step==='service-plan'){
+ if(wizard||step==='qualify'||step==='plans'||step==='inventory'||step==='service-plan'){
   if(step==='service-plan')check(grant.wizardFixture==='profile-review+studio_trial_node+studio_trial_pool+studio_trial_vip');
   if(step==='plans')check(grant.wizardFixture==='studio_trial_node+studio_trial_pool');
   let seq=0;
   const stage=name=>record(key+'-stage-'+(++seq),name);
   const result=await isolated(links[index],index,ref,(guest,client,confirm)=>
-   qualifyLive(guest,client,async()=>{check(current());await confirm()},ref,prefix+key+'.sqlite',stage,step==='service-plan'?'service':step==='inventory'?'inventory':step==='plans'));
+   qualifyLive(guest,client,async()=>{check(current());await confirm()},ref,prefix+key+'.sqlite',stage,wizard?step:step==='service-plan'?'service':step==='inventory'?'inventory':step==='plans'));
   check(current());
   record(key+'-result',result);
   return {result:'OBSERVED',...result};
