@@ -1,0 +1,23 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {planBuild,pairedTransactions,planQualification} from '../lib/plan-qualification.mjs';
+import record from '../evidence/live-plans.json' with {type:'json'};
+
+test('both enrolled VE results and the tested build are required for the Studio adapter',()=>{
+ assert.equal(planBuild(),record.implementation);
+ assert.equal(planQualification(),process.platform==='linux'&&process.arch==='x64');
+ for(const service of [false,true]){
+  const pair=service?record.service:record.results;
+  assert.ok(pairedTransactions(pair,service));
+  assert.equal(pairedTransactions(pair,!service),false);
+  assert.equal(pairedTransactions([pair[0],pair[0]],service),false);
+  for(const mutate of [
+   row=>row.phases.pop(),row=>row.samples[0]='B'.repeat(16),row=>row.cleanup=false,
+   row=>row.replayRejected=false,row=>row.proposals.reverse(),row=>row.productionApproved=true
+  ]){
+   const copy=structuredClone(pair);
+   mutate(copy[1]);
+   assert.equal(pairedTransactions(copy,service),false);
+  }
+ }
+});

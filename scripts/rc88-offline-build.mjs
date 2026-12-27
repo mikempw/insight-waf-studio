@@ -129,6 +129,7 @@ const files=[
 'qualification-data.mjs',
 'verification.mjs',
 'rollback-evidence.mjs',
+'plan-actions.mjs',
 'change-wizard.mjs',
 'recorded-batches.mjs',
 'rc91-tmsh.mjs',
@@ -226,6 +227,7 @@ const files=[
 'reports.mjs'
 ];
 const sha=b=>createHash('sha256').update(b).digest('hex');
+export const operatorAssets=Object.freeze([...files]);
 export function offlineBundle(){
  const decode=data=>new TextDecoder('utf-8',{fatal:true}).decode(data).replaceAll('\r\n','\n');
  const source=f=>decode(readFileSync(new URL(f,import.meta.url)));

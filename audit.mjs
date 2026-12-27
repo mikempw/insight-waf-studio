@@ -8,6 +8,7 @@ const genesis='0'.repeat(64);
 const outcomes=['started','success','denied','failed','queued','blocked','partial'];
 const hex=x=>typeof x==='string'&&/^[a-f0-9]{64}$/.test(x);
 export function outcome(result){
+  if(result?.status==='RECOVERED_FAILURE')return 'failed';
   if(result?.queued===true)return 'queued';
   if(result?.assessment?.ok===false||result?.state==='blocked')return 'blocked';
   if(result?.results?.some(x=>x.status==='Check device'))return 'partial';

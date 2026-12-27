@@ -1,6 +1,10 @@
 # Insight BIG-IP Studio 1.0
 
-## Operating boundary
+## Changes after the 1.0.0 tag
+
+The connected operator now checks typed wizard transactions against the enrolled target. See [Studio deployment](STUDIO-DEPLOYMENT.md) for the setup, supported forms, evidence and limitations. The published tag and its original archive have not changed.
+
+## Original operating boundary
 
 Studio 1.0.0 ships the offline generator and validator, WAF builder and comparison tools, the connected Studio application and a separate Linux x86-64 operator. Use the [operator guide](OPERATOR-1.0.md) for enrollment, exact prerequisites, commands and recovery. The supported write is the running-only priority shift on the specific standalone HTTP service described there. This release does not support arbitrary production TMSH, HA writes or WAF policy deployment.
 

@@ -20,8 +20,9 @@ const check=ok=>{if(!ok)throw Error('Attended exercise unconfirmed')};
 const root=userInfo().homedir+'/.local/state/insight-studio';
 export function trialCode(){
  return sha(JSON.stringify([recoveryCode(),poolImplementation(),...['rc94-attended.mjs','rc51-pair.mjs',
-  'live-priority-ve.mjs','../lib/live-qualification.mjs','../evidence/live-1.0.json','../lib/live-priority.mjs','../lib/live-guest.sh','../lib/live-guard.sh','../lib/live-verify.mjs',
-  'rc94-workflow.mjs','rc94-guard.sh','rc50-channel.sh','rc50-journal.mjs','rc91-transaction-replay.mjs',
+  'live-priority-ve.mjs','../lib/verified-plan.mjs','../lib/plan-journal.mjs','../lib/plan-mcp.mjs','../lib/plan-guest.sh',
+  '../public/change-wizard.mjs','../public/rollback-evidence.mjs','../lib/live-qualification.mjs','../evidence/live-1.0.json','../lib/live-priority.mjs','../lib/live-guest.sh','../lib/live-guard.sh','../lib/live-verify.mjs',
+  'plan-cleanup.mjs','rc94-isolated.mjs','rc94-workflow.mjs','rc94-guard.sh','rc50-channel.sh','rc50-journal.mjs','rc91-transaction-replay.mjs',
   '../offline/bin/linux-x86_64/bigip-offline','../scripts/rc94-audit.mjs']
   .map(f=>sha(readFileSync(new URL(f,import.meta.url))))]));
 }
@@ -84,17 +85,27 @@ export async function exercise(scope,host,sockets,anchor,step,side){
   record(action+'-result',result);
   return result;
  }
- check(scope==='workflow94'&&['clean','lost-ack','qualify'].includes(step));
+ check(scope==='workflow94'&&['clean','lost-ack','qualify','plans','cleanup-plans','inventory','service-plan'].includes(step));
  const ref=grant.references[index],key=step+side;
  const requestId='trial-'+intent.slice(0,24)+'-'+key;
  const epoch=sha(requestId+ref.boot);
  check(grant.expires>Date.now()+540000);
  record(key+'-intent',{requestId,epoch,step,side});
- if(step==='qualify'){
+ if(step==='cleanup-plans'){
+  check(grant.wizardFixture==='studio_trial_node+studio_trial_pool'&&grant.cleanup.side===side);
+  const {cleanupPlans}=await import('./plan-cleanup.mjs');
+  const result=await isolated(links[index],index,ref,(guest,client,confirm)=>
+   cleanupPlans(guest,async()=>{check(current());await confirm()},grant,root,index),grant.cleanup.dirty);
+  record(key+'-result',result);
+  return result;
+ }
+ if(step==='qualify'||step==='plans'||step==='inventory'||step==='service-plan'){
+  if(step==='service-plan')check(grant.wizardFixture==='profile-review+studio_trial_node+studio_trial_pool+studio_trial_vip');
+  if(step==='plans')check(grant.wizardFixture==='studio_trial_node+studio_trial_pool');
   let seq=0;
   const stage=name=>record(key+'-stage-'+(++seq),name);
   const result=await isolated(links[index],index,ref,(guest,client,confirm)=>
-   qualifyLive(guest,client,async()=>{check(current());await confirm()},ref,prefix+key+'.sqlite',stage));
+   qualifyLive(guest,client,async()=>{check(current());await confirm()},ref,prefix+key+'.sqlite',stage,step==='service-plan'?'service':step==='inventory'?'inventory':step==='plans'));
   check(current());
   record(key+'-result',result);
   return {result:'OBSERVED',...result};

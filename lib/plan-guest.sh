@@ -1,0 +1,85 @@
+# The invoking MCP tool sets only typed plan arrays and fixed listing flags.
+exec 3<&0 </dev/null
+unset LC_ALL
+[[ $mode = PTY && $first == '17.5.1.6 0.0.25 '*' Standalone '* ]] || exit 80
+same(){ local now; now=$(snapshot) && [[ $now = "$1" ]]; }
+batch(){ local r; r=$(interactive_check "$@") && [[ $r = CLEAN ]]; }
+inventory(){
+ scoped_ltm || return 1
+ tmsh -q -c 'cd /; list net vlan recursive' || return 1
+ if [[ $network_plan = yes ]]; then
+  tmsh -q -c 'cd /; list net route-domain recursive; list net self recursive; list net route recursive' || return 1
+ fi
+ if [[ $profiles = yes ]]; then
+  tmsh -q -c 'cd /; list ltm profile client-ssl recursive; list ltm profile server-ssl recursive' || return 1
+ fi
+ return 0
+}
+# Bind all other objects even for creates with appliance-assigned defaults.
+other(){
+ tmsh -q -c 'cd /; list recursive' | awk -v keys="$keys" '
+ BEGIN {n=split(keys,k,"|"); for(i=1;i<=n;i++) touched[k[i]]=1}
+ /^[^[:space:]}]/ {
+  key=$0
+  sub(/ \{.*$/,"",key)
+  if(match(key,/ [a-zA-Z0-9_-][a-zA-Z0-9_.-]*\//)) key=substr(key,1,RSTART) "/" substr(key,RSTART+1)
+  skip=(key in touched)
+ }
+ !skip {print}
+ /^}/ {skip=0}' | digest
+}
+expected=$first
+guard_submission || exit 81
+rest=$(other) || exit 82
+echo "INFO $boot $rest"
+inventory | base64 -w0 || exit 83
+echo
+[[ $action != inspect ]] || { guard_submission && echo CLOSED; exit; }
+if [[ $action = rollback ]]; then
+ [[ $first = "$changed" && $rest = "$untouched" ]] && batch "${reverse[@]}" || exit 84
+else
+ [[ $first = "$original" && $rest = "$untouched" ]] &&
+ batch "${forward[@]}" && batch "${forward[@]}" "${reverse[@]}" || exit 85
+fi
+guard_submission || exit 86
+echo READY
+pending=no
+commit(){
+ local result
+ result=$(commit_plan "$@") && [[ $result = CLEAN ]]
+}
+restore(){
+ [[ $expected = "$changed" && $changed != "$original" ]] &&
+ guard_submission && [[ $(other) = "$untouched" ]] && batch "${reverse[@]}" || return 1
+ pending=no
+ commit "${reverse[@]}" && same "$original" || return 1
+ expected=$original
+ guard_submission
+}
+# A dropped controller channel rolls back only a known, stable post-image.
+cleanup(){
+ local rc=$?
+ if [[ $pending = yes ]];then restore || exit 97; fi
+ exit "$rc"
+}
+trap cleanup EXIT
+trap 'exit 96' HUP INT TERM
+read_verb(){ IFS= read -r -u 3 -t 110 verb; }
+read_verb && guard_submission || exit 87
+if [[ $action = review && $verb = CLOSE ]];then echo CLOSED; exit 0; fi
+if [[ $action = deploy && $verb = APPLY ]];then
+ commit "${forward[@]}" || exit 88
+ changed=$(snapshot) && [[ $changed != "$original" && $(other) = "$untouched" ]] || exit 89
+ expected=$changed
+ pending=yes
+ guard_submission || exit 90
+ echo "APPLIED $changed"
+ inventory | base64 -w0 || exit 91
+ echo
+ batch "${reverse[@]}" && guard_submission || exit 92
+ echo REVERSIBLE
+ read_verb && guard_submission || exit 93
+ if [[ $verb = RETAIN ]];then pending=no; echo RETAINED; exit 0; fi
+fi
+[[ $verb = RESTORE && ( $action = rollback || $pending = yes ) ]] && restore || exit 94
+echo RESTORED

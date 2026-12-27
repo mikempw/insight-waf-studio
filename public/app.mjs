@@ -77,7 +77,7 @@ async function api(path,obj={},operator=''){
 }
 async function refresh(){
   state=await api('state');
-  $('status').textContent=state.demo?'Signed in':'Review only';
+  $('status').textContent=state.livePlans?'Live operator':state.demo?'Signed in':'Review only';
   $('access').textContent='Sign out';
   const identity=state.identity;
   inbox.identify(identity);
@@ -384,8 +384,9 @@ const cves=cveReview({$,el,api,secured,download,work,role:()=>state?.identity?.r
   reviewDraft:()=>guide.reviewDraft()});
 const setup=firstRun({$,el,api,secured,download});
 const guide=wizard({$,el,api,revisions,signedIn:()=>!!session,updating:()=>state?.previewUpdate,creation:()=>state?.previewCreate,devices:browserDevices,work,traffic,live,show,secured,msg,invalidate,staging:()=>state?.demo,required:()=>state?.requireTest});
-const verifier=verification({$,work,download,api,secured,host:()=>state?.verifyHost});
-const changeFlow=changeWizard({$,el,work,verifier,download});
+const livePlans=()=>!offlineEdition&&!!session&&state?.livePlans===true;
+const verifier=verification({$,work,download,api,secured,livePlans,host:()=>state?.verifyHost});
+const changeFlow=changeWizard({$,el,work,verifier,download,api,livePlans});
 load(defaults());guide.start();
 if(session)refresh().catch(()=>signOut(true));
 

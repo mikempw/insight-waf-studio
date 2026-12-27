@@ -1,6 +1,6 @@
 # Insight BIG-IP Studio 1.0 · WSL
 
-Start with the [1.0 handoff](HANDOFF-1.0.md). The offline editor verifies modeled changes. A separate [Linux operator](OPERATOR-1.0.md) deploys the qualified standalone pool edit after a fresh target review. See the [RC.94 handoff](HANDOFF-RC94.md) for the paired sandbox checks.
+Start with the [1.0 handoff](HANDOFF-1.0.md). The offline editor verifies modeled changes. To review and deploy a supported transaction in the wizard, install the [connected operator](STUDIO-DEPLOYMENT.md). The original [fixed priority command](OPERATOR-1.0.md) is also available. See the [RC.94 handoff](HANDOFF-RC94.md) for the paired sandbox checks.
 
 [RC.91 release notes and handoff](HANDOFF-RC91.md) cover the connected and standalone builds. The [RC.91 MCPD rerun](test/rc91-ve-merge.json) matched the 95 RC.88 validation-only merges. Those archived workflows cannot deploy.
 

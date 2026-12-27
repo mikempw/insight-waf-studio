@@ -1,3 +1,4 @@
+import {planActions} from './plan-actions.mjs';
 import {declarationReview} from './declaration-review.mjs';
 import {recordedBatch,editorRows,profileRows,routeRows} from './recorded-batches.mjs';
 import {generatedRecovery,boundRecovery,combinedConstraint} from './rollback-evidence.mjs';
@@ -441,7 +442,7 @@ export function gitSettings(provider,url,branch,directory,approval,authenticatio
 }
 
 
-// These checks only control local simulation sign-off. Device execution is disabled.
+// Simulation sign-off never authorizes the separate live operator.
 function simulationReview(evidence,model,count){
  const {tx,waf,recovery,device}=evidence||{};
  const block=message=>({ready:false,message:'Approval blocked. '+message});
@@ -473,7 +474,7 @@ function simulationReview(evidence,model,count){
  return {ready:true,message:'MCPD validated the forward batch and a combined rehearsal with the inverse. Live restoration remains unproven. Deployment is disabled.'};
 }
 
-export function changeWizard({$,el,work,verifier,download}){
+export function changeWizard({$,el,work,verifier,download,api,livePlans}){
  const declarationDrafts=new Map();
  const dialog=$('changeFlow'),content=$('flowContent'),buttons=$('flowButtons');
  const stages=['Modules','Configure','Dry run','Targets','Repository','Verify','Rollback','Approval','Status'];
@@ -549,6 +550,7 @@ export function changeWizard({$,el,work,verifier,download}){
      const notice=el('p','Practice only. This example uses a sample node with a current connection limit of 20. Your BIG-IP configuration is not involved.');
      notice.className='practiceNotice';content.append(notice);
    }
+   if(step===0&&livePlans?.())planActions(content,api);
    const browse=()=>{simple=false;goal='';quick=[];go(0)};
    const advanced=()=>{
      edits=quick;quick=[];approved=null;delete drafts[goal];browse();
@@ -729,9 +731,10 @@ export function changeWizard({$,el,work,verifier,download}){
      const local=globalThis.document?.documentElement?.dataset?.edition==='offline';
      field('Strategy (planning only)',strategy,v=>{strategy=v;model=v===strategies[2]?'Offline then isolated VE':'Offline only';draw()},local?strategies.filter(v=>v!==strategies[2]):strategies);
      if(!local&&strategy!==strategies[2])field('Verification mode',model,v=>model=v,['Offline only','Offline then isolated VE']);
-     note(local?'All checks run locally. Target and rollout choices are saved as planning details only.':'Every executable change requires a verified rollback. The isolated VE checks supported LTM transactions only. Deployment is disabled in this release.');
+     note(local?'All checks run locally. Target and rollout choices are saved as planning details only.':'Every executable change requires a verified rollback. The isolated VE checks supported LTM transactions only. For live review, select Single device on an enrolled controller.');
      next('Choose targets');
    }else if(step===3){
+     if(strategy==='Single device'&&livePlans?.())note('For live review, enter the enrolled BIG-IP management address. Studio checks that it matches.');
      if(strategy==='HA group')note('Enter one HA group. Peers and active roles must be independently confirmed.');
      if(strategy==='Canary'||strategy==='Rolling fleet')note('List devices in order, separated by commas. The first device is checked before proceeding.');
      field('Planned device names or groups'+(strategies.indexOf(strategy)<3?' (optional)':''),targets,v=>targets=v,null,'lab-west, app-test');
@@ -790,6 +793,13 @@ export function changeWizard({$,el,work,verifier,download}){
        return button;
      }
      const constraint=combinedConstraint(tx);
+     const live=livePlans?.()&&!practice&&!constraint&&!plan.repository&&!holds.length&&
+      (simple||strategy==='Single device')&&!evidence?.waf;
+     const offerLive=()=>{
+       const currentRules=rules,screen=step;
+       planActions(content,api,batch,()=>dialog.open&&step===screen&&getEvidence()===evidence&&rules===currentRules&&livePlans(),
+         simple?null:plan.targets[0]);
+     };
      const {ready,message}=simulationReview(evidence,model,changes.length);
      if(constraint)note(constraint.message);
      if(!holds.length&&(step!==5||tx)&&(step!==8||!ready)){
@@ -861,6 +871,7 @@ export function changeWizard({$,el,work,verifier,download}){
            const assumptions=el('details');
            assumptions.append(el('summary','View assumed starting configuration'),el('pre',rules.original));
            report.append(assumptions);content.append(report);
+           if(live&&rules.passed&&!rules.separate)offerLive();
          }
          const optional=el('details');optional.open=!!baseline;
          optional.append(el('summary',baseline?'Checking your configuration':'Optional configuration file for rollback'));
@@ -959,13 +970,15 @@ export function changeWizard({$,el,work,verifier,download}){
          content.append(impact,saveProof(false));
          for(const finding of (tx.findings||[]).slice(0,4))note([finding.code,finding.message,finding.remediation].filter(Boolean).join(' '));
        }
+       if(live&&!ready&&generatedRecovery(tx)&&tx.change_report.decision==='REVIEW'&&offline)offerLive();
        if(ready)next('Approval');
        else next(simple?'Edit change':'Edit modules',()=>go(simple?1:0));
      }else if(step===7){
        if(plan.repository?.approval==='Two reviewers'){
          note('The exported plan requires two independent signed reviews in order. The first approval leaves the request pending. A rejection ends that receipt chain.');
        }
-       heading.textContent='Approve the simulation?';
+       heading.textContent=live?'Choose simulation or live review':'Approve the simulation?';
+       if(live&&ready)offerLive();
        note('This sign-off stays in this tab. It records your review of the simulated change and rollback. It does not deploy anything.');
        for(const x of changes){
          const row=el('div');row.className='planRow dependencyRow';
@@ -989,7 +1002,8 @@ export function changeWizard({$,el,work,verifier,download}){
        note('No deployment performed. You can keep the plan and its verified rollback for review.');
        content.append(saveProof(true),
          saveProof(false));
-       note('Deployment disabled. Verify the target state, live rollback and post-change readback before deploying. No post-change checks ran.');
+       if(livePlans?.())note('For live review, go back to Approval with a single-device plan. No device changes were made by this simulation.');
+       else note('Deployment disabled. Verify the target state, live rollback and post-change readback before deploying. No post-change checks ran.');
        const execute=btn('Execute changes',()=>{});execute.disabled=true;buttons.append(execute,btn('Finish',()=>dialog.close(),true));
      }
    }
