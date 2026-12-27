@@ -2,7 +2,7 @@
 // Keep all appliance text on the appliance and emit only enumerated labels.
 import {spawn} from 'node:child_process';
 import {once} from 'node:events';
-const fields=['cert','key','defaults-from','inherit-certkeychain','cert-key-chain','chain','passphrase','usage','app-service','options','ciphers','mode','renegotiation','proxy-ssl','cache-size','cipher-group','ssl-forward-proxy','proxy-ca-cert','proxy-ca-key','ca-file','cert-extension-includes','cert-lifespan','authentication','unclean-shutdown','sni-default','sni-require','session-ticket','cert-lookup-by-ipaddr-port','client-cert-ca','dynamic-record-sizing','ssl-sign-hash','alert-timeout','secure-renegotiation','server-name','session-ticket-timeout','cert-key-chain-default','bypass-on-client-cert-fail','allow-non-ssl'];
+const fields=['cert','key','defaults-from','inherit-ca-certkeychain','inherit-certkeychain','cert-key-chain','chain','passphrase','usage','app-service','options','ciphers','mode','renegotiation','proxy-ssl','cache-size','cipher-group','ssl-forward-proxy','proxy-ca-cert','proxy-ca-key','ca-file','cert-extension-includes','cert-lifespan','authentication','unclean-shutdown','sni-default','sni-require','session-ticket','cert-lookup-by-ipaddr-port','client-cert-ca','dynamic-record-sizing','ssl-sign-hash','alert-timeout','secure-renegotiation','server-name','session-ticket-timeout','cert-key-chain-default','bypass-on-client-cert-fail','allow-non-ssl'];
 export async function observeProfiles(guest){
  const child=spawn('/usr/bin/ssh',[...guest,'bash -s'],{stdio:['pipe','pipe','ignore'],timeout:65000});
  const closed=once(child,'close');

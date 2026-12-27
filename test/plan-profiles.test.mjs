@@ -107,6 +107,19 @@ test('mismatched identities, missing output, unsupported fields and ambiguous cr
  inventory(stock,{keys:'ltm profile client-ssl /Common/clientssl'},false);
  inventory(stock,{profile_refs:'../other'},false);
 });
+test('explicit certificate references differ from the inherited chain emitted by TMOS',shell,()=>{
+ const actual=cert.replace('    cert-key-chain {','    app-service none\n    cert Common/default.crt\n    cert-key-chain {')
+  .replace('    inherit-certkeychain false','    inherit-ca-certkeychain true\n    inherit-certkeychain false\n    key Common/default.key');
+ const inherited=cert.replace('studio_trial_cert','studio_trial_client')
+  .replace('    inherit-certkeychain false','    inherit-ca-certkeychain true\n    inherit-certkeychain true');
+ const raw=post.replace(cert,actual).replace(client,inherited);
+ const projected=inventory(raw,{action:'rollback'});
+ readback(profileRows,projected);
+ assert.equal(projected.match(/^    cert /gm)?.length,1);
+ assert.throws(()=>readback(profileRows,inventory(raw.replace('inherit-certkeychain false','inherit-certkeychain true'),{action:'rollback'})),/READBACK/);
+ for(const wrong of ['false','true\n    inherit-ca-certkeychain true','invalid'])
+  inventory(raw.replace('inherit-ca-certkeychain true','inherit-ca-certkeychain '+wrong),{action:'rollback'},false);
+});
 test('strict Rust and WASM agree after projecting transport profile defaults out of the wizard inventory',
  {skip:shell.skip||!existsSync(nativePath)},async()=>{
  const baseline='ltm node Common/qa_backend_a { address 198.18.78.4 }\n'+

@@ -41,7 +41,7 @@ scoped_profiles(){
    if(!include)next
    if(wanted[name]!=kind || ++seen[name]!=1 || (!post && name in create))fail()
    parent=(kind=="client-ssl"?"/Common/clientssl":"/Common/serverssl")
-   parents=cert=key=chain=pair=chaincert=chainkey=depth=inherit=0
+   parents=cert=key=chain=pair=chaincert=chainkey=depth=inherit=ca_inherit=0
    next
   }
   /^}$/{
@@ -52,7 +52,7 @@ scoped_profiles(){
    if(inherit=="false" && !cert && !chain)fail()
    print "ltm profile " kind " " name " {"
    print "    defaults-from " parent
-   if(cert || chain){
+   if(inherit!="true" && (cert || chain)){
     print "    cert /Common/default.crt"
     print "    key /Common/default.key"
    }
@@ -71,6 +71,7 @@ scoped_profiles(){
   !depth && $1=="defaults-from" && path($2)==parent && ++parents==1{next}
   !depth && $1=="app-service" && $2=="none"{next}
   kind!="client-ssl"{fail()}
+  !depth && $1=="inherit-ca-certkeychain" && $2=="true" && ++ca_inherit==1{next}
   !depth && $1=="inherit-certkeychain" && !inherit && ($2=="true" || $2=="false"){inherit=$2;next}
   !depth && $1=="cert-key-chain" && $2=="{" && ++chain==1{depth=1;next}
   $1=="cert" && path($2)=="/Common/default.crt" && (depth?++chaincert:++cert)==1{next}

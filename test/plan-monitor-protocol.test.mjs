@@ -33,11 +33,19 @@ const fixture=[read('plan-times'),read('plan-domain'),read('plan-monitor'),`
 set -o pipefail
 mode=PTY
 tick=0
-snapshot(){ if [[ -e committed ]];then echo "$post";else echo "$first";fi; }
+snapshot(){
+ if [[ -e drift ]];then echo "$drifted";elif [[ -e committed ]];then echo "$post";else echo "$first";fi
+}
 guard_submission(){ same "$expected"; }
 digest(){ sha256sum | cut -c1-64; }
 interactive_check(){
  [[ "$*" = "$apply" || "$*" = "$apply $inverse" || "$*" = "$inverse" ]] || return 1
+ if [[ -e committed && "$*" = "$inverse" ]];then
+   case "$fault" in
+     POST_INVERSE) return 1;;
+     POST_DRIFT) echo changed >drift;;
+   esac
+ fi
  echo CLEAN
 }
 commit_plan(){
@@ -58,7 +66,9 @@ tmsh(){
  [[ $# = 3 && $1 = -q && $2 = -c ]] || return 1
  case "$3" in
   'cd /; list recursive') scoped_defaults;;
-  'cd /; list net vlan recursive') return 0;;
+  # Fail after the entire expected pool has been printed. Plausible bytes
+  # cannot compensate for a failed read of the rest of the inventory.
+  'cd /; list net vlan recursive') [[ ! -e committed || $fault != INVENTORY_FAILED ]];;
   'cd /; list ltm pool recursive')
     if ((tick==0));then printf '%s' "$checking";else printf '%s' "$settled";fi;;
   *) return 1;;
@@ -69,14 +79,14 @@ sleep(){ [[ $1 = 2 ]] && ((++tick)); }
 echo "PTY $first"
 `].join('\n');
 
-function options(t,state='down',stuck='no'){
+function options(t,state='down',stuck='no',fault=''){
  const cwd=mkdtempSync(join(tmpdir(),'studio-monitor-'));
  t.after(()=>rmSync(cwd,{recursive:true,force:true}));
- return {cwd,encoding:'utf8',timeout:20000,windowsHide:true,env:{...process.env,first:original,post,boot,
+ return {cwd,encoding:'utf8',timeout:20000,windowsHide:true,env:{...process.env,first:original,post,boot,fault,drifted:snapshot('e'),
   backend,initial:listing(),checking:listing('checking'),settled:listing(state),stuck,apply:change,inverse:undo}};
 }
-function trial(t,verb,code,end,state,stuck){
- const opts=options(t,state,stuck);
+function trial(t,verb,code,end,state,stuck,fault){
+ const opts=options(t,state,stuck,fault);
  const script=fixture+`
 format=2
 action=deploy
@@ -112,6 +122,10 @@ test('synthetic RESTORE requires the original snapshot before acknowledging the 
 test('synthetic stable up samples permit the same guest to retain a reversible change',{skip},t=>{
  trial(t,'RETAIN\n',0,['REVERSIBLE','RETAINED'],'up');
 });
+test('synthetic incomplete post-inventory forbids RETAIN even with valid pool bytes and a healthy monitor',{skip},t=>{
+ trial(t,'RETAIN\n',94,['INVENTORY_FAILED'],'up','no','INVENTORY_FAILED');
+ trial(t,'RESTORE\n',0,['INVENTORY_FAILED','RESTORED'],'up','no','INVENTORY_FAILED');
+});
 
 // Redirect only this isolated controller import's transport. Keep the real
 // MCP requests, native/WASM review, generated arguments, guest and journal.
@@ -125,15 +139,23 @@ async function syntheticController(){
  try{return await import(url.href)}finally{hook.deregister()}
 }
 
-test('synthetic controller records a failed monitor as recovered only after restoration and the original service probe',
- {skip:skip||(!existsSync(nativePath)&&'Requires the native review engine')},async t=>{
- const {callPlan}=await syntheticController();
- for(const stuck of ['no','yes']){
-   const opts=options(t,'down',stuck);
+for(const [name,fault,stuck,probeFails,expected] of [
+ ['failed monitor','','no',false,'SERVICE'],
+ ['failed monitor and unconfirmed inverse','','yes',false,'RESTORING'],
+ ['failed inventory','INVENTORY_FAILED','no',false,'READBACK'],
+ ['failed inventory and unconfirmed inverse','INVENTORY_FAILED','yes',false,'RESTORING'],
+ ['failed inventory and original service still unhealthy','INVENTORY_FAILED','no',true,'RESTORING'],
+ ['inverse rejected after commit','POST_INVERSE','no',false,'DISPATCHING'],
+ ['state drift after inverse rehearsal','POST_DRIFT','no',false,'DISPATCHING']
+]){
+ test('synthetic controller recovery for '+name,
+  {skip:skip||(!existsSync(nativePath)&&'Requires the native review engine')},async t=>{
+   const {callPlan}=await syntheticController();
+   const opts=options(t,fault?'up':'down',stuck,fault);
    const db=new DatabaseSync(':memory:'),probes=[];
    t.after(()=>db.close());
    const host={db,actor:hash('operator'),target:hash('synthetic'),confirm(){},
-     probe(phase){probes.push(phase);return true},
+     probe(phase){probes.push(phase);return !probeFails||probes.length<3},
      guest(code){
        const start=code.lastIndexOf('\nformat=2\nprofile_refs=');
        assert.ok(start>0&&code.endsWith('\n(\n'+guest+'\n)'));
@@ -143,17 +165,24 @@ test('synthetic controller records a failed monitor as recovered only after rest
    const {receipt,undo:inverse}=await callPlan('review',{change},host);
    assert.equal(inverse,undo);
    const deploy=callPlan('deploy',{receipt},host);
-   if(stuck==='yes'){
-     await assert.rejects(deploy,/RESTORED/);
-     assert.equal((await callPlan('status',{},host)).status,'RESTORING');
-     assert.deepEqual(probes,['before','before']);
+   const stages=['REVIEWED','DISPATCHING'];
+   if(expected!=='DISPATCHING')stages.push('RESTORING');
+   if(expected==='DISPATCHING'||expected==='RESTORING'){
+     await assert.rejects(deploy,{message:expected==='DISPATCHING'?fault:probeFails?'SERVICE':'RESTORED'});
+     const current=await callPlan('status',{},host);
+     assert.equal(current.status,expected);
+     assert.equal(current.receipt,receipt);
    }else{
-     assert.deepEqual(await deploy,{status:'RECOVERED_FAILURE',reason:'SERVICE'});
+     assert.deepEqual(await deploy,{status:'RECOVERED_FAILURE',reason:expected});
      assert.equal((await callPlan('status',{},host)).status,'AVAILABLE');
-     assert.deepEqual(probes,['before','before','before']);
+     stages.push('RESTORED');
    }
-   const stages=db.prepare('SELECT stage FROM history WHERE id=? ORDER BY rowid').all(receipt);
-   assert.deepEqual(stages.map(r=>r.stage),['REVIEWED','DISPATCHING','RESTORING',...(stuck==='yes'?[]:['RESTORED'])]);
+   const inverseAllowed=expected!=='DISPATCHING';
+   assert.deepEqual(probes,Array(inverseAllowed&&stuck!=='yes'?3:2).fill('before'));
+   assert.equal(readFileSync(join(opts.cwd,'events'),'utf8'),change+'\n'+(inverseAllowed?undo+'\n':''));
+   const history=db.prepare('SELECT stage FROM history WHERE id=? ORDER BY rowid').all(receipt);
+   assert.deepEqual(history.map(r=>r.stage),stages);
    await assert.rejects(callPlan('deploy',{receipt},host),/CONSUMED/);
- }
-});
+   await assert.rejects(callPlan('rollback',{receipt},host),/CONSUMED/);
+ });
+}
