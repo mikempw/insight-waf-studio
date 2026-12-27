@@ -1,7 +1,7 @@
 // Include only release inputs. Never package a controller home, target or journal.
 import {operatorAssets} from './rc88-offline-build.mjs';
 const files=`
-OPERATOR-1.0.md STUDIO-DEPLOYMENT.md studio.mjs Dockerfile.controller
+OPERATOR-1.0.md STUDIO-DEPLOYMENT.md APPLICATIONS.md studio.mjs Dockerfile.controller
  lib/controller-store.mjs lib/plan-runtime.mjs evidence/portable-controller.json
  package.json package-lock.json server.mjs access.mjs audit.mjs connections.mjs fleet.mjs
  inactive.mjs lab-client.mjs lab-mcp.mjs lab.mjs sandbox.mjs vulnerabilities.mjs
