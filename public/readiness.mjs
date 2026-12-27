@@ -101,8 +101,8 @@ async function recoveryStatus(node){
   const {summary:r}=await response.json();
   if(!response.ok||r?.pending!==2||r.quarantined!==2||![0,1].includes(r.dispositions))throw Error();
   node.textContent='Checked '+new Date(r.at).toLocaleString()+'. The archive matches. '+
-   r.pending+' changes remain unresolved, including '+r.quarantined+' devices on hold. '+
-   (r.dispositions?'One record covers both incidents. ':'No incident decision is recorded. ')+
+   r.pending+' historical changes remain unresolved, with '+r.quarantined+' devices on hold for production. '+
+   (r.dispositions?'One record covers both incidents. ':'No historical recovery decision is recorded. ')+
    (r.busy?'The controller has a reservation. ':'')+
    (r.drafts===2&&Number.isSafeInteger(r.preparedAt)&&r.preparedAt>0&&r.preparedAt<=r.at?
     'Studio has two recovery drafts for future trials, prepared '+new Date(r.preparedAt).toLocaleString()+
@@ -130,7 +130,7 @@ async function checkAccess(button,node){
    'The offline engine verified the sample change and its inverse. It rejected the same inverse after a simulated priority change. '+
    (r.studioPairReservedAndReleased===true?'Studio verified the local trust policy and reserved both VEs for this check. ':'')+
    'Studio blocked a second controller session and released the lock. This does not lock other BIG-IP management paths. '+
-   'Both holds remain. No live rollback was attempted.';
+   'Both holds remain for production. This access check does not repeat the live sandbox trial.';
  }catch{
   node.textContent='Studio could not confirm both drafts and the controller lock. Check the local recovery service and retry. No device changes were requested.';
  }finally{button.disabled=false}
@@ -166,6 +166,13 @@ function render(dialog){
   recoveryStatus(state);
  }
  const results=element('section',null,'rr-results');
+ const service=element('section',null,'rr-paired');
+ service.setAttribute('aria-label','Committed sandbox recovery');
+ service.append(element('h3','Live rollback passed on both VEs · 27 December 2026 UTC'),
+  element('p','ASM + LTM and APM + LTM each committed one pool priority change. Studio raised member B from 5 to 15 and restored it to 5.'),
+  element('p','HTTP traffic followed A → B → A. Each phase ended with 16 consecutive responses from the expected member on each VE. Initial requests reached both members while the pool settled.'),
+  element('p','Studio removed the temporary service and verified both configurations against their pre-test state. This result covers one IPv4 HTTP service. Other changes still need their own rollback and traffic checks.'));
+ results.append(service);
  const v=pairedValidation;
  const count=n=>n.toLocaleString('en-US');
  const recent=element('section',null,'rr-paired');
@@ -185,11 +192,11 @@ function render(dialog){
  results.append(recent,element('h3','Earlier VE comparison baseline'),
   element('p','Recorded '+new Date(baselineObservedAt).toLocaleString()+'. Four paired inventory checks agreed. Studio can compare future observations with this baseline to detect drift.'),
   element('p','The new baseline contains comparison data only. It cannot restore device configuration, prove recovery of the earlier changes or release either quarantine.'),
-  element('h3','Isolated recovery checks'),
+  element('h3','Earlier isolated recovery checks'),
   element('p','24 December 2026 · Both backup copies booted and MCPD loaded their configurations. Both copies reported invalid licenses even though the readiness flag said yes.'),
-  element('p','The original VEs reported active module lists. Their license validity remains unconfirmed. The copies had no network connections. Traffic and committed rollback remain untested.'),
+  element('p','The original VEs reported active module lists. Their license validity remains unconfirmed. The copies had no network connections. Those isolated copies did not test traffic or committed rollback.'),
   element('h3','RC.88 sandbox checks'),
-  element('p','On '+new Date(rollbackRecheckAt).toLocaleString()+', MCPD accepted 40 service and inverse dry runs per VE plus eight settings checks across the pair. All four invalid controls were rejected. Studio discarded the transactions. Live rollback remains unverified.'),
+  element('p','On '+new Date(rollbackRecheckAt).toLocaleString()+', MCPD accepted 40 service and inverse dry runs per VE plus eight settings checks across the pair. All four invalid controls were rejected. Studio discarded the transactions. Live rollback remains unverified for those settings.'),
   element('p','Recorded '+new Date(veReviewsAt).toLocaleString()+'. MCPD accepted 95 merge dry runs across both VEs, covering the 73 reviews and 22 distinct alternatives. Some declarations were repeated on different profiles.'),
   element('p','Repeated '+new Date(veReviewRepeatAt).toLocaleString()+'. All 95 results matched the first run. Neither run committed changes or tested live rollback.'),
   element('p','The offline engines agreed on 1,066 VE cases. Both passed 993 and flagged 73 for review. Both blocked all 1,066 invalid rollback attempts.'),
@@ -239,12 +246,12 @@ function render(dialog){
    element('p','MCPD can accept an inactive WAF policy or risky monitor setting. Studio keeps those warnings. No change was committed or rolled back.'));
  }
  const incidents=element('details');
- incidents.append(element('summary','Why are both VEs quarantined?'),
+ incidents.append(element('summary','Why do the original incident records remain open?'),
   element('h4','VE 1 · ASM + LTM'),
   element('p','The controller stopped after commit. The supervisor observed service return to the original pool member. The journal had no pinned recovery signer or challenge, so it could not authenticate that recovery.'),
   element('h4','VE 2 · APM + LTM'),
   element('p','The restart check counted both pending incidents instead of checking the interrupted change. Cleanup restored the configuration before the service check ran. The temporary signing identities were lost. The restart check now uses the specific target and change.'),
-  element('p','The quarantine blocks writes on both devices because a change can affect a peer. Inspection and fixed validation-only checks remain available. A matching configuration today cannot establish past service continuity.'),
+  element('p','Studio requalified the isolated pool exercise on both VEs. The original records remain on hold because a successful test today cannot establish past service continuity.'),
   element('p','A single Studio operator can run sandbox qualification with the encrypted checkpoint. An external approval service is optional. Live changes still need a verified recovery plan and an exclusive management reservation.'));
  results.append(incidents);
  const profiles=element('div',null,'rr-profiles');
@@ -261,8 +268,8 @@ function render(dialog){
  });
  const evidence=element('ul',null,'rr-evidence');
  for(const [name,detail] of [
-  ['1. Recovery',s.quarantines+' quarantines and '+s.dispositions+' signed dispositions were recorded. Use Studio’s local operator workflow. A live recovery drill is outstanding.'],
-  ['2. Rollback',(run?run.cleanup:s.acceptedBatches)+' cleanup batches passed validation. Restoring an applied configuration and its traffic remains unproven.'],
+  ['1. Recovery',s.quarantines+' quarantines and '+s.dispositions+' signed dispositions were recorded in the original journal. RC.94 verified a new sandbox baseline on both VEs.'],
+  ['2. Rollback',(run?run.cleanup:s.acceptedBatches)+' cleanup batches passed validation. The separate committed test restored the pool and its traffic on both VEs.'],
   ['3. Failover',s.failedAttempts+' of '+s.attempts+' requests failed in RC.52. The first five requests failed. The heartbeat gap was 9.5 seconds and the timeout was 3.1 seconds. Both peers briefly reported active. Established connections were unverified.'],
   ['4. Modules',run?'The tests covered IPv4 and IPv6 HTTP and TLS services. These results do not qualify every object in the catalog.':'No current service run is attached.'],
   ['5. Access and Git','Session revocation and Git drift checks were exercised locally. Customer identity and hosted branch protections require separate tests.'],
