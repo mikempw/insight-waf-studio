@@ -1,4 +1,5 @@
 import {readiness} from './readiness.mjs';
+import {applications} from './applications.mjs';
 import {changeWizard} from './change-wizard.mjs';
 import {verification} from './verification.mjs';
 import {cveReview} from './cve.mjs';
@@ -106,7 +107,7 @@ function secured(fn){
 click('close',()=>{pending=null;$('token').value='';$('login').close()});
 $('login').oncancel=()=>{pending=null;$('token').value=''};
 function signOut(expired=false){
-  changeFlow.clear();verifier.clear();
+  appWorkspace.clear();changeFlow.clear();verifier.clear();
   delete document.body.dataset.role;$('status').title='';
   cves.clear();setup.clear();$('approvedHosts').replaceChildren();$('setupStart').hidden=false;
   inbox.clear();reporting.clear();$('openReports').hidden=true;
@@ -387,6 +388,7 @@ const guide=wizard({$,el,api,revisions,signedIn:()=>!!session,updating:()=>state
 const livePlans=()=>!offlineEdition&&!!session&&state?.livePlans===true;
 const verifier=verification({$,work,download,api,secured,livePlans,host:()=>state?.verifyHost});
 const changeFlow=changeWizard({$,el,work,verifier,download,api,livePlans});
+const appWorkspace=applications({$,el,download,verifier,api,livePlans,offlineEdition});
 load(defaults());guide.start();
 if(session)refresh().catch(()=>signOut(true));
 

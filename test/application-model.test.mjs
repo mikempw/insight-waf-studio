@@ -22,6 +22,17 @@ test('multiple backends and traffic tests reach the actual strict WASM rollback 
   assert.equal(plan.typed,false);
  }
 });
+test('custom health paths and shared pool impacts require review',async()=>{
+ const plan=applicationPlan({...shop(),monitor:'custom HTTP',healthPath:'/status'});
+ assert.match(plan.batch,/GET \/status HTTP/);
+ const result=await assess(plan,emptyBase,inspect);
+ assert.equal(result.ready,false);
+ assert.match(result.tx.flow.after.warnings[0],/application responds/);
+ assert.throws(()=>applicationPlan({...shop(),monitor:'custom HTTP',healthPath:'/a"\\n'}));
+ const app={...inventory(sampleConfig)[0],shared:2},d=draft(app);
+ d.members[0].address='192.0.2.33';
+ assert.equal((await assess(applicationPlan(d),sampleConfig,inspect)).ready,false);
+});
 test('import, compare and append a backend while restoring the original member list',async()=>{
  const [app]=inventory(sampleConfig);
  assert.equal(app.members.length,2);

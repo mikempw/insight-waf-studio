@@ -110,7 +110,7 @@ export function compareApps(before,after){
 export function draft(app=null){
  return {app,name:app?app.name.split('/').at(-1):'',owner:'',environment:'Development',visibility:'Internal',
   kind:app?'TCP':'HTTP',hostname:'',vip:app?.vip||'',port:app?.port||'80',members:[{address:'',port:app?.members[0]?.port||'80'}],
-  source:'192.0.2.100',uri:'/',monitor:'tcp',balance:'round-robin',tls:false,profile:'/Common/clientssl',
+  source:'192.0.2.100',sourcePort:'',method:'Route only',uri:'/',healthPath:'',monitor:'tcp',balance:'round-robin',tls:false,profile:'/Common/clientssl',
   waf:false,access:false,firewall:false,dos:false,wafName:'',accessName:'',firewallName:'',dosName:'',
   strategy:'Offline simulation',targets:'',useGit:false,provider:'GitHub',url:'',branch:'main',directory:'plans',
   approval:'One reviewer',authentication:'Credential helper'};
@@ -128,6 +128,9 @@ export function applicationPlan(d,through=4){
  need(address(d.vip),1,'vip','Enter a unicast virtual server IPv4 address.');
  need(port(d.port),1,'port','Choose a listening port from 1 to 65535.');
  need(address(d.source),1,'source','Enter a unicast IPv4 address for the test client.');
+ need(!d.sourcePort||port(d.sourcePort),1,'sourcePort','Choose a client port from 1 to 65535 or leave it blank.');
+ need(['Route only','GET','HEAD','POST','PUT','DELETE','PATCH'].includes(d.method),1,'method','Select a request method.');
+ need(d.monitor!=='custom HTTP'||/^\/[a-zA-Z0-9_./-]{0,160}$/.test(d.healthPath),1,'healthPath','Use a simple HTTP health path such as /health without parameters.');
  need(/^\/[^\s?#]{0,255}$/.test(d.uri),1,'uri','Enter a request path beginning with / and omit query strings.');
  need(d.members.length>=1&&d.members.length<=16,1,'members','Use one to sixteen new backends.');
  const seen=new Set([d.vip,...(existing?.members||[]).map(x=>x.address)]);
@@ -137,7 +140,7 @@ export function applicationPlan(d,through=4){
   need(port(p),1,'port'+i,'Choose a backend port from 1 to 65535.');
   seen.add(ip);
  });
- need(['tcp','http','https','none'].includes(d.monitor)&&['round-robin','least-connections-member'].includes(d.balance)&&['TCP','HTTP'].includes(d.kind),1,'monitor','Select a supported transport and pool configuration.');
+ need(['tcp','http','https','custom HTTP','none'].includes(d.monitor)&&['round-robin','least-connections-member'].includes(d.balance)&&['TCP','HTTP'].includes(d.kind),1,'monitor','Select a supported transport and pool configuration.');
  if(through===1)return;
  need(!d.tls||!existing&&validPath(d.profile),2,'profile','Choose an existing client SSL profile such as /Common/clientssl.');
  const intents=options.filter(([k])=>d[k]).map(([k,label,module])=>{
@@ -147,7 +150,7 @@ export function applicationPlan(d,through=4){
  });
  if(through===2)return;
  let delivery,git;
- const targets=d.targets.split(',').map(s=>s.trim()).filter(Boolean);
+ const targets=['Offline simulation','Configuration dry run','Trusted sandbox VE'].includes(d.strategy)?[]:d.targets.split(',').map(s=>s.trim()).filter(Boolean);
  try{
   delivery=rollout(d.strategy,targets);
   if(d.strategy==='Single device')ensure(address(targets[0]),'Enter the enrolled management IPv4 address.');
@@ -164,7 +167,11 @@ export function applicationPlan(d,through=4){
  const verb=existing?'modify':'create';
  let command=verb+' ltm pool '+pool+' members add { '+members.join(' ')+' }';
  if(!existing){
-  if(d.monitor!=='none')command+=' monitor /Common/'+d.monitor;
+  if(d.monitor==='custom HTTP'){
+   const monitor=object+'-health';
+   commands.push('create ltm monitor http '+monitor+' defaults-from /Common/http send "GET '+d.healthPath+' HTTP/1.0\\r\\n\\r\\n"');
+   command+=' monitor '+monitor;
+  }else if(d.monitor!=='none')command+=' monitor /Common/'+d.monitor;
   if(d.balance!=='round-robin')command+=' load-balancing-mode '+d.balance;
  }
  commands.push(command);
@@ -177,8 +184,8 @@ export function applicationPlan(d,through=4){
  const batch=commands.join('\n');
  let typed=false;
  try{typed=ruleBatch(batch).length===commands.length}catch{}
- const flow={source:d.source,destination:d.vip,port:Number(d.port),protocol:'tcp',...(d.kind==='HTTP'?{uri:d.uri,hostname:d.hostname}:{})};
- return {vs,pool,batch,flow,git,delivery,targets,typed,intents,modules:[...new Set(['LTM',...(d.tls?['SSL']:[]),...intents.map(x=>x.module)])]};
+ const flow={source:d.source,destination:d.vip,port:Number(d.port),protocol:'tcp',...(d.sourcePort?{source_port:Number(d.sourcePort)}:{}),...(d.kind==='HTTP'?{...(d.method==='Route only'?{}:{method:d.method}),uri:d.uri,hostname:d.hostname}:{})};
+ return {vs,pool,batch,flow,git,delivery,targets,typed,intents,shared:existing?.shared||0,modules:[...new Set(['LTM',...(d.tls?['SSL']:[]),...intents.map(x=>x.module)])]};
 }
 export async function assess(plan,baseline,inspect){
  const tx=await inspect(7,baseline,plan.batch,'17.5.1.6',JSON.stringify(plan.flow));
@@ -186,6 +193,6 @@ export async function assess(plan,baseline,inspect){
  const trace=tx.flow;
  const route=!!(trace?.after?.outcome==='POOL'&&trace.after.virtual===plan.vs&&trace.after.pool===plan.pool&&
   trace.rollback?.matches_modeled_path===true&&!trace.review);
- const ready=!!(route&&rollback&&!plan.intents.length&&tx.change_report?.decision==='READY_FOR_REVIEW'&&tx.staged_count===plan.batch.split('\n').length);
+ const ready=!!(route&&plan.shared<=1&&rollback&&!plan.intents.length&&tx.change_report?.decision==='READY_FOR_REVIEW'&&tx.staged_count===plan.batch.split('\n').length);
  return {tx,rollback,route,ready};
 }

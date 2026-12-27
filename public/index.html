@@ -4,6 +4,7 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Insight · BIG-IP Studio 1.0</title><link rel="stylesheet" href="/studio.css">
 <link rel="stylesheet" href="/readiness.css">
+<link rel="stylesheet" href="/applications.css">
 <script type="module" src="/app.mjs"></script>
 </head>
 <body class="guidedMode">
@@ -36,10 +37,13 @@
   <div id="welcome">
     <div class="launchPanel">
       <div class="launchCopy">
-        <small>CONFIGURATION WIZARD</small>
-        <h2>Configure a BIG-IP</h2>
-        <p>Choose a task and fill in the details. Studio builds the change plan and checks rollback against your configuration.</p>
-        <button id="configure" aria-haspopup="dialog"><span id="setupLabel">Start guided setup</span> <span aria-hidden="true">&#8594;</span></button>
+        <small>APPLICATION WORKSPACE</small>
+        <h2>What would you like to accomplish?</h2>
+        <p>Build an application or open a local BIG-IP configuration. Test the route and check rollback before submitting a change.</p>
+        <div class="appLaunch">
+          <button id="startApp" aria-haspopup="dialog">Publish an application →</button>
+          <button id="importApp" aria-haspopup="dialog">Import BIG-IP configuration</button>
+        </div>
       </div>
       <svg class="networkArt" viewBox="0 0 480 208" aria-hidden="true" fill="none">
         <defs>
@@ -66,11 +70,11 @@
         <path d="m220 50 8 8 14-16" stroke="white" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
       </svg>
     </div>
-    <div class="taskHeading"><h2>Common tasks</h2></div>
+    <div class="taskHeading"><h2>Common tasks</h2><button id="configure" aria-haspopup="dialog"><span id="setupLabel">Start guided setup</span> <span aria-hidden="true">&#8594;</span></button></div>
     <div class="pickGrid">
       <button id="newService" class="pick" aria-haspopup="dialog">
         <span class="pickIcon"><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="8" y="2" width="8" height="6" rx="1"/><path d="M12 8v4M5 16v-4h14v4"/><rect x="2" y="16" width="6" height="6" rx="1"/><rect x="16" y="16" width="6" height="6" rx="1"/></svg></span>
-        <span><b>Publish an application</b><span>Build a virtual server, pool and backend node in one step.</span></span>
+        <span><b>Modify an application</b><span>Choose a virtual server, inspect its pool and add backends.</span></span>
         <span class="pickArrow" aria-hidden="true">&#8594;</span>
       </button>
       <button id="newNetwork" class="pick" aria-haspopup="dialog">
@@ -89,6 +93,7 @@
         <span class="pickArrow" aria-hidden="true">&#8594;</span>
       </button>
     </div>
+    <div id="appLinks" class="appLinks"></div>
     <div class="taskHeading"><h2>WAF policies</h2><button id="chooseFile">Open a file <span aria-hidden="true">&#8599;</span></button></div>
     <div class="pickGrid policyTools">
       <button id="chooseNew" class="pick">
@@ -375,6 +380,7 @@
 <div class="tableScroll"><table><thead><tr><th>Event</th><th>Time</th><th>Account</th><th>Action</th><th>Outcome</th></tr></thead><tbody id="auditRows"></tbody></table></div>
 <div class="actions"><button id="auditBack">Newer</button><button id="auditNext">Older</button><span class="spacer"></span><button id="auditJson">Save page as JSON</button><button id="auditCsv">Save page as CSV</button></div>
 </dialog>
+<dialog id="applicationDialog" aria-labelledby="applicationTitle"></dialog>
 <dialog id="login"><h2>Sign in to Studio</h2><p id="loginHint">Enter the Studio operator token from your configured token file or the Studio logs. BIG-IP credentials belong on the device screen.</p><details id="labLogin"><summary>Where do I find my Studio token?</summary><p>For the default Docker setup, run this from your Studio folder and copy the most recent temporary token.</p><code>sudo docker compose logs --tail=20 studio</code><p>Keep this token private. A restart changes the temporary token.</p></details><label id="tokenPrompt"><span id="tokenLabel">Operator token</span><input type="password" id="token" autocomplete="off"></label><p id="authError"></p>
 <div class="actions"><button id="close">Cancel</button><button id="connect" class="primary">Sign in</button></div></dialog>
 <dialog id="readinessDialog" aria-label="Release readiness"></dialog>
