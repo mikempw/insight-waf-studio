@@ -11,6 +11,7 @@ import {sandboxClosure} from '../scripts/rc94-audit.mjs';
 import {poolImplementation} from '../lib/rc94-admission.mjs';
 import {deploymentJournal} from '../lib/rc88-deployment-journal.mjs';
 import {connect,isolated,observe} from './rc94-isolated.mjs';
+import {qualifyLive} from './live-priority-ve.mjs';
 import {workflow} from './rc94-workflow.mjs';
 import {paired} from './rc51-pair.mjs';
 import {recoveryCode} from './rc94-live.mjs';
@@ -19,6 +20,7 @@ const check=ok=>{if(!ok)throw Error('Attended exercise unconfirmed')};
 const root=userInfo().homedir+'/.local/state/insight-studio';
 export function trialCode(){
  return sha(JSON.stringify([recoveryCode(),poolImplementation(),...['rc94-attended.mjs','rc51-pair.mjs',
+  'live-priority-ve.mjs','../lib/live-priority.mjs','../lib/live-guest.sh','../lib/live-guard.sh','../lib/live-verify.mjs',
   'rc94-workflow.mjs','rc94-guard.sh','rc50-channel.sh','rc50-journal.mjs','rc91-transaction-replay.mjs',
   '../offline/bin/linux-x86_64/bigip-offline','../scripts/rc94-audit.mjs']
   .map(f=>sha(readFileSync(new URL(f,import.meta.url))))]));
@@ -82,12 +84,21 @@ export async function exercise(scope,host,sockets,anchor,step,side){
   record(action+'-result',result);
   return result;
  }
- check(scope==='workflow94'&&['clean','lost-ack'].includes(step));
+ check(scope==='workflow94'&&['clean','lost-ack','qualify'].includes(step));
  const ref=grant.references[index],key=step+side;
  const requestId='trial-'+intent.slice(0,24)+'-'+key;
  const epoch=sha(requestId+ref.boot);
  check(grant.expires>Date.now()+540000);
  record(key+'-intent',{requestId,epoch,step,side});
+ if(step==='qualify'){
+  let seq=0;
+  const stage=name=>record(key+'-stage-'+(++seq),name);
+  const result=await isolated(links[index],index,ref,(guest,client,confirm)=>
+   qualifyLive(guest,client,async()=>{check(current());await confirm()},ref,prefix+key+'.sqlite',stage));
+  check(current());
+  record(key+'-result',result);
+  return {result:'OBSERVED',...result};
+ }
  const dbs=[];
  try{
   function create(role){
