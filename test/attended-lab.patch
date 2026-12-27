@@ -1,0 +1,79 @@
+diff --git a/offline/Cargo.toml b/offline/Cargo.toml
+index cc01561..44d0146 100644
+--- a/offline/Cargo.toml
++++ b/offline/Cargo.toml
+@@ -5,4 +5,8 @@ edition = "2021"
+ publish = false
+
++[features]
++# Dedicated test builds only. The distributed verifier requires an identity file.
++attended-lab = []
++
+ [lib]
+ crate-type = ["cdylib", "rlib"]
+diff --git a/offline/src/device.rs b/offline/src/device.rs
+index 87185c8..6c81a23 100644
+--- a/offline/src/device.rs
++++ b/offline/src/device.rs
+@@ -20,4 +20,23 @@ fn numeric(s: &str) -> bool {
+             .all(|p| !p.is_empty() && p.bytes().all(|c| c.is_ascii_digit()))
+ }
++#[cfg(all(feature = "attended-lab", target_os = "linux"))]
++fn attended_socket(value: &str) -> Result<String, Value> {
++    use std::os::unix::fs::{FileTypeExt, MetadataExt};
++    let invalid = || trusted_error("Use an existing private lab connection.");
++    let path = Path::new(value);
++    let meta = path.symlink_metadata().map_err(|_| invalid())?;
++    let owner = std::fs::metadata("/proc/self").map_err(|_| invalid())?.uid();
++    if !meta.file_type().is_socket()
++        || owner == 0
++        || meta.uid() != owner
++        || meta.mode() & 0o077 != 0
++        || path.canonicalize().map_err(|_| invalid())? != path
++        || !value.bytes().all(|c| c.is_ascii_alphanumeric() || b"/._-".contains(&c))
++    {
++        return Err(invalid());
++    }
++    Ok(value.to_owned())
++}
++
+ pub struct Device {
+     target: String,
+@@ -49,5 +68,8 @@ impl Device {
+         };
+         let hosts = path(hosts)?;
++        #[cfg(not(all(feature = "attended-lab", target_os = "linux")))]
+         let identity = path(key)?;
++        #[cfg(all(feature = "attended-lab", target_os = "linux"))]
++        let identity = attended_socket(key)?;
+         let pins = read(&hosts)?;
+         if pins.trim().is_empty()
+@@ -75,4 +97,14 @@ impl Device {
+     fn ssh(&self, script: &str) -> Command {
+         let mut cmd = Command::new("/usr/bin/ssh");
++        // The attended build accepts only a private, already authenticated
++        // lab session. Disable fallback to another connection or identity.
++        #[cfg(all(feature = "attended-lab", target_os = "linux"))]
++        let script = {
++            cmd.args(["-S", &self.identity, "-oProxyCommand=false"]);
++            let (user, host) = self.target.split_once('@').unwrap();
++            format!(
++                "read -r _ _ local_ip _ <<< \"$SSH_CONNECTION\"; [[ $local_ip = '{host}' && $(id -un) = '{user}' ]] || exit 75\n{script}"
++            )
++        };
+         cmd.args([
+             "-F",
+@@ -92,7 +124,10 @@ impl Device {
+             "-oPreferredAuthentications=publickey",
+         ])
+-        .arg(format!("-oUserKnownHostsFile={}", self.hosts))
+-        .args(["-i", &self.identity, "--", &self.target])
+-        .arg(format!(
++        .arg(format!("-oUserKnownHostsFile={}", self.hosts));
++        #[cfg(not(all(feature = "attended-lab", target_os = "linux")))]
++        cmd.args(["-i", &self.identity, "--", &self.target]);
++        #[cfg(all(feature = "attended-lab", target_os = "linux"))]
++        cmd.args(["--", &self.target]);
++        cmd.arg(format!(
+             "/bin/bash -c '{}'",
+             script.replace('\'', "'\"'\"'")
