@@ -169,6 +169,15 @@ export function assessLocal({release,summary},reservation,now=Date.now(),sandbox
    'Verify recovery after a controller crash under the production execution path.');
   update('rollback','Both VEs committed and restored the fixed priority edit and served A, B and A again.',
    'Verify failure handling on the deployment adapter. Other operations require their own evidence.');
+  const {ha94,workflows94}=release.historical;
+  if(ha94&&workflows94){
+   const [planned,automatic]=ha94.slice(-2);
+   const observation=r=>r.newFailures+' of 120 new requests failed, established connection '+(r.established?'preserved':'interrupted');
+   update('continuity','With matching TMM counts, planned handoff had '+observation(planned)+
+    '. Automatic failover had '+observation(automatic)+'.','Require healthy mirror channels, a stable election and uninterrupted traffic before HA rollout.');
+   update('adapter','Both VEs completed the mandatory inverse and lost-acknowledgement exercises using the isolated transport.',
+    'Verify atomic state and writer checks with the production backend. No operation is certified for retention yet.');
+  }
   update('pending','Two historical records remain quarantined in the original journal.',
    'Keep the original evidence separate from the scoped sandbox closure.');
   if(!report.controller.dispositions)update('disposition','A scoped sandbox disposition exists. Historical recovery was not certified.',

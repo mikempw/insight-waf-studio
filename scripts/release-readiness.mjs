@@ -1,5 +1,6 @@
 import {veReleaseEvidence} from '../lib/ve-release-evidence.mjs';
 import {serviceQualification,inverseQualification,cleanupQualification} from '../lib/service-qualification.mjs';
+import {assessPairedRun,checkWorkflows} from '../lib/rc94-results.mjs';
 import {assessHaContinuity} from '../lib/ha-continuity.mjs';
 import {inspectJournal} from '../lib/journal-integrity.mjs';
 // Read-only diagnostic. A successful lab observation never grants deployment.
@@ -12,6 +13,8 @@ import {DatabaseSync} from 'node:sqlite';
 // Pin the historical inputs to the reviewed tree. These checks catch changed
 // fixtures, but do not authenticate an observer or replace independent review.
 const snapshots = {
+  'test/rc94-ve-handoffs.json':'28d8f6d5c8be281bdfbe3859155802e5efe23571ea998e5983df0c38c7289405',
+  'test/rc94-ve-workflows.json':'f885a198047bc6442a371c0887812452ca997900ef037a164c5929c69ee17ea8',
   'test/rc94-ve-committed.json':'a37fae8e197233c013c32ce8d7dbdb3b2125c9eef061177c9a99047b4685a17f',
   'test/rc91-ve-recheck.json': '715b4b7d2c8fb04360509c836080432b35ec160fd1e5b9c2dd60d0d219a99d91',
   'test/rc91-ve-reviews.json': 'c5fab93b2aabdf4bdc2e9cd451c8c3ad1578753fba9fec9d9d497a3890fb12a6',
@@ -91,7 +94,13 @@ for (const [source,sha256] of Object.entries(snapshots)) {
   try {
     const raw=readFileSync(new URL('../'+source,import.meta.url),'utf8').replaceAll('\r\n','\n');
     if (createHash('sha256').update(raw).digest('hex')!==sha256) throw Error();
-    if(source==='test/rc94-ve-committed.json'){
+    if(source==='test/rc94-ve-handoffs.json'){
+      const runs=JSON.parse(raw);
+      if(runs.map(r=>r.name).join(',')!=='planned,mirrored,automatic,aligned,takeover')throw Error();
+      report.historical.ha94=runs.map(r=>({name:r.name,...assessPairedRun(r)}));
+    }else if(source==='test/rc94-ve-workflows.json'){
+      report.historical.workflows94=checkWorkflows(JSON.parse(raw));
+    }else if(source==='test/rc94-ve-committed.json'){
       const {rows}=JSON.parse(raw);
       if(rows.length!==2||rows[0].finished>=rows[1].started||rows[1].finished>Date.now()||
        !rows.every((r,i)=>r.modules===['asm,ltm','apm,ltm'][i]&&r.version===report.scope.version&&
