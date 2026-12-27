@@ -23,6 +23,7 @@ export function script(site){
  assert.ok(Object.hasOwn(modules,site));
  return 'modules='+modules[site]+'\n'+setup()+'\n'+read('rc50-channel.sh');
 }
+export function trialHttp(args){return http(args,'st94','/')}
 function http(args,site,path){
  const input=`import http.client
 for _ in range(16):
