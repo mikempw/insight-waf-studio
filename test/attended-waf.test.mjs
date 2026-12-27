@@ -76,7 +76,7 @@ tmsh(){
    '-q load sys config verify merge file '*) [[ $fault != verify ]];;
    '-q load sys config merge file '*) echo load >>events;echo loaded >loaded;;
    '-q list asm policy /Common/qa_guard blocking-mode')
-    if [[ $fault = mode ]];then echo mismatch;else printf 'asm policy qa_guard {\\n    active\\n    blocking-mode %s\\n}\\n' "$mode";fi;;
+    if [[ $fault = mode ]];then echo mismatch;else printf 'asm policy qa_guard {  \\n    blocking-mode %s  \\n}\\n' "$mode";fi;;
    '-q -c list '*)
     echo "\${3#list } {"
     if [[ $3 = 'list ltm virtual /Common/qa_service' ]];then

@@ -69,19 +69,21 @@ owned(){
  }' | digest) && [[ $rest = "$running" ]]
 }
 mode_is(){
- tmsh -q list asm policy /Common/qa_guard blocking-mode |
-  awk -v want="$1" '
-   NR==1 && /^asm policy (\/?Common\/)?qa_guard \{$/ {next}
-   # The requested field can accompany implicit policy attributes.
-   NR>1 && !closed && /^[[:space:]]+blocking-mode[[:space:]]/ {
-    if(NF!=2 || $2!=want || ++found!=1)exit 1
-    next
-   }
-   NR>1 && !closed && /^[[:space:]]+active[[:space:]]*$/ {if(++active!=1)exit 1; next}
-   NR>1 && !closed && /^[[:space:]]+policy-type security$/ {if(++security!=1)exit 1; next}
-   NR>1 && !closed && $0=="}" {closed=1; next}
+ local actual
+ actual=$(tmsh -q list asm policy /Common/qa_guard blocking-mode) || return 1
+ # TMOS whitespace can differ from synthetic list output. Parse the
+ # complete response once, including the exact identity of the object.
+ awk -v want="$1" '
+   NR==1 && NF==4 && $1=="asm" && $2=="policy" &&
+    ($3=="qa_guard" || $3=="Common/qa_guard" || $3=="/Common/qa_guard") && $4=="{" {next}
+   NR==2 && NF==2 && $1=="blocking-mode" && $2==want {next}
+   NR==3 && NF==1 && $1=="}" {next}
    {exit 1}
-   END {if(!closed || found!=1)exit 1}'
+   END {if(NR!=3)exit 1}' <<< "$actual" || {
+    shape ASM <<< "$actual"
+    echo "SHAPE ASM expected $1"
+    return 1
+   }
 }
 # A failure can report syntax and the fixed fixture names only.
 shape(){
@@ -108,7 +110,7 @@ readback(){
     grep -Eq '^[[:space:]]+policy (/?Common/)?qa_guard$' <<< "$body" || { shape POLICY <<< "$body"; return 1; } ;;
   esac
  done
- mode_is "$1" || { tmsh -q list asm policy /Common/qa_guard blocking-mode | shape ASM; return 1; }
+ mode_is "$1" || return 1
  owned
 }
 restore(){
