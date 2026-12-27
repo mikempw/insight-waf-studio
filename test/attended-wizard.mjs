@@ -7,7 +7,6 @@ import assert from 'node:assert/strict';
 import {callPlan} from '../lib/plan-mcp.mjs';
 import {hash} from '../lib/live-verify.mjs';
 import {compileProposal} from '../lib/verified-plan.mjs';
-import {observeProfiles} from './attended-tls.mjs';
 import {selfFacts} from './attended-self.mjs';
 import {wizardHttp} from './attended-http.mjs';
 import {serviceBatch,editBatch} from './wizard-ltm-qualification.mjs';
@@ -86,13 +85,7 @@ export async function wizardTrial(step,guest,client,confirm,ref,path,stage,linkP
     tasks.push(...compileProposal(change).map(r=>r.task));
     const {status,receipt}=await call('review',{change});
     assert.equal(status,'REVIEWED');
-    let observed,committed;
-    if(step==='wizard-ssl'){
-     await confirm();
-     observed=observeProfiles(guest).catch(()=>['OBSERVATION_FAILED']);
-    }
-    try{committed=await call('deploy',{receipt})}
-    finally{if(observed)stage('profile-shape-'+(await observed).join('/'))}
+    const committed=await call('deploy',{receipt});
     if(committed.status==='RETAINED')retained.push(receipt);
     else{
      // Diagnostic only. The failure still stops the run.
