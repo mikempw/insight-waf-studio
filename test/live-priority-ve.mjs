@@ -1,6 +1,6 @@
 // The fixture supervisor is a separate SSH channel. It owns only temporary
 // lab objects. Each Studio operation starts a new guest shell and journal handle.
-import {spawn} from 'node:child_process';
+import {spawn,spawnSync} from 'node:child_process';
 import {once} from 'node:events';
 import {createInterface} from 'node:readline';
 import {readFileSync,writeFileSync} from 'node:fs';
@@ -55,6 +55,20 @@ export async function qualifyLive(guest,client,confirm,ref,path,stage,plans=fals
     phases.push(result.status);
     return result;
    }finally{db.close()}
+  }
+  if(plans==='inventory'){
+   // The supervisor has proved the fixture began with zero LTM or network
+   // objects. Keep its synthetic readback in the private lab workspace.
+   await confirm();
+   const listing=spawnSync('/usr/bin/ssh',[...guest,"tmsh -q -c 'cd /; list ltm node recursive; list ltm pool recursive; list ltm virtual recursive; list net vlan recursive'"],
+    {stdio:['ignore','pipe','ignore'],timeout:30000,maxBuffer:32768});
+   assert.equal(listing.status,0);
+   writeFileSync(path+'.fixture',listing.stdout,{flag:'wx',mode:0o600,flush:true});
+   stage('captured');
+   child.stdin.end('CLOSE\n');
+   assert.equal(await next(),'RESTORED');
+   assert.equal((await closed)[0],0);
+   return {cleanup:true,productionApproved:false,status:'CAPTURED'};
   }
   if(plans){
    const batch='create ltm node /Common/studio_trial_node address 192.0.2.167\ncreate ltm pool /Common/studio_trial_pool members add { /Common/studio_trial_node:18081 { } }';
