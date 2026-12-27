@@ -5,7 +5,7 @@ import {isDeepStrictEqual as same} from 'node:util';
 import {pairedTransport} from './rc88-singletons.mjs';
 import {resizeScript} from './rc91-resize-trace.mjs';
 import {diskListing} from './rc91-disk-readback.mjs';
-import {diskObservation,requireStable} from './rc91-local-admission.mjs';
+import {diskObservation,requireStable,stableInspection} from './rc91-local-admission.mjs';
 import {validatedProbe} from './rc91-transient-trial.mjs';
 import {repeatHeld,checkHeld} from './rc91-held-repeat.mjs';
 import {guardCopy} from './rc92-copy.mjs';
@@ -128,7 +128,9 @@ export function parseSSLPair(stdout,snapshot){
 }
 function measure(sample,layout,root,key,capture,copy=false){
  const {result,inputs,current}=sample;
- diskObservation(result);
+ if(copy){
+  check(copyObservation(result)===Boolean(sample.peerBeforeStatus));
+ }else diskObservation(result);
  check(result.purpose==='checkpoint-compare'&&result.checkpoint.capturedAt===originalCapture&&
    Date.now()-result.finished<10000&&inputs.length===2&&inputs[0][1].host!==inputs[1][1].host&&
    inputs.every(([,b],i)=>b.modules===result.profiles[i].modules));
@@ -206,7 +208,9 @@ const trialDisk={temporaryGiB:124,originalGiB:114,freeMiB:50396,originalUnwritte
 export async function copyPair(inspect,root,key,socket,anchor){
  const observe=()=>{
   const sample=inspect();
+  console.error('Checking copy geometry and encrypted reference');
   const ref=measure(sample,null,root,key,false,true);
+  console.error('Checking copy origin and inactive original disk');
   guardCopy(root,socket,anchor);
   return {sample,ref};
  };
@@ -224,8 +228,22 @@ export async function copyPair(inspect,root,key,socket,anchor){
   authorization:'STUDIO_OPERATOR',independentApprovalRequired:false,deviceWritesEnabled:false,
   provisioned:false,licenseVerified:false,reports,copy:{...trialDisk}});
 }
+export function copyObservation(result){
+ if(result.profiles[0].drift==='RAW_MATCH'){
+  diskObservation(result);
+  return false;
+ }
+ stableInspection(result);
+ check(result.checkpoint.comparison==='DRIFT'&&result.archiveStateMatched===null&&
+  same(result.profiles.map(p=>p.drift),['SOFTWARE_UPDATE_STATUS_ONLY','UNEXPLAINED_DRIFT'])&&
+  same(result.checkpoint.compared,[
+   {modules:'asm,ltm',runningMatched:false,readbackMatched:false},
+   {modules:'apm,ltm',runningMatched:false,readbackMatched:true}
+  ]));
+ return true;
+}
 export function verifyCopy(result){
- diskObservation(result);
+ copyObservation(result);
  check(result.purpose==='trial124'&&result.checkpoint.capturedAt===originalCapture&&
   result.maintenance===undefined&&same(result.copy,trialDisk));
  verifyProvisionReports(result,true);

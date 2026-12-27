@@ -150,5 +150,16 @@ function inspect(host,pins,sockets,anchor,args,parent,before,m,mode,localKey){
   result.checkpoint=checkpoint(parent,mode,localKey,current);
   result.purpose='checkpoint-'+mode;
  }
- return {result,inputs,current,checkpointDigest:mode==='compare'?sha(protectedFile(parent+'/'+checkpointFile,8192)):null};
+ // The full raw values above always drive checkpoint comparisons and
+ // stability. Only the copy diagnostic can compare the independently
+ // classified software-update status with its archived peer.
+ let peerBeforeStatus;
+ if(mode==='compare'&&a.drift[0]==='SOFTWARE_UPDATE_STATUS_ONLY'){
+  const {saved,drift,...listing}=profiles[0];
+  const fields=a.bindings[0].snapshot.split(' ');
+  fields[4]=targets[0].running;
+  peerBeforeStatus={identity:current.targets[0].identity,snapshot:sha(fields.join(' ')),
+   readback:sha(JSON.stringify([listing,'RAW_MATCH',a.resolvers[0]]))};
+ }
+ return {result,inputs,current,peerBeforeStatus,checkpointDigest:mode==='compare'?sha(protectedFile(parent+'/'+checkpointFile,8192)):null};
 }

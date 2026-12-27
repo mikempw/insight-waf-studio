@@ -10,7 +10,7 @@ const modules=['asm,ltm','apm,ltm'];
 const settings=['ntp','analytics','schedule','sslo'];
 const batches=settings.slice(0,3).flatMap(setting=>['forward','inverse','combined'].map(action=>setting+'/'+action));
 const scope='prior-settings-discard';
-function stableInspection(r){
+export function stableInspection(r){
  check(r.version==='17.5.1.6'&&r.build==='0.0.25'&&r.result==='OBSERVED'&&r.status==='HOLD'&&
   r.byteRestoreChecked===true&&r.scopedBaselineMatched===true&&r.validationOnly===true&&r.unchanged===true&&
   r.reentryAuthorized===false&&r.deploymentEnabled===false&&r.rollbackVerified===false&&
