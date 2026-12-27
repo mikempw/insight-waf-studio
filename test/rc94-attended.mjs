@@ -23,7 +23,7 @@ const root=userInfo().homedir+'/.local/state/insight-studio';
 export function trialCode(){
  return sha(JSON.stringify([recoveryCode(),poolImplementation(),...['rc94-attended.mjs','rc51-pair.mjs',
   'attended-matrix.mjs','ve-corpus.mjs','../offline/src/probe.sh','attended-wizard.mjs','attended-service-recovery.mjs','attended-self.mjs','attended-http.mjs','attended-idle.mjs','interface-recovery.mjs','wizard-ltm-qualification.mjs','wizard-profile-qualification.mjs','wizard-network-qualification.mjs',
-  'live-priority-ve.mjs','../lib/verified-plan.mjs','../lib/plan-runtime.mjs','../lib/plan-journal.mjs','../lib/plan-mcp.mjs','../package-lock.json','../lib/studio-mcp.mjs','../lib/plan-tools.mjs','../lib/plan-guest.sh','../lib/plan-times.sh','../lib/plan-profiles.sh','../lib/plan-defaults.sh','../lib/plan-domain.sh','../lib/plan-monitor.sh',
+  'live-priority-ve.mjs','../lib/verified-plan.mjs','../lib/plan-runtime.mjs','../lib/plan-journal.mjs','../lib/plan-mcp.mjs','../package-lock.json','../lib/studio-mcp.mjs','../lib/plan-tools.mjs','../lib/plan-guest.sh','../lib/plan-times.sh','../lib/plan-profiles.sh','../lib/plan-defaults.sh','../lib/plan-domain.sh','../lib/plan-interface.sh','../lib/plan-media.sh','../lib/plan-monitor.sh',
   '../public/change-wizard.mjs','../public/rollback-evidence.mjs','../lib/live-qualification.mjs','../evidence/live-1.0.json','../lib/live-priority.mjs','../lib/live-guest.sh','../lib/live-guard.sh','../lib/live-verify.mjs',
   'plan-cleanup.mjs','rc94-isolated.mjs','rc94-workflow.mjs','rc94-guard.sh','rc50-channel.sh','rc50-journal.mjs','rc91-transaction-replay.mjs',
   '../offline/bin/linux-x86_64/bigip-offline','../scripts/rc94-audit.mjs']
@@ -99,12 +99,23 @@ export async function exercise(scope,host,sockets,anchor,step,side){
  }
  const wizard=wizardScope(step);
  if(wizard)check(grant.wizardFixture===wizard);
- check(scope==='workflow94'&&(wizard||['clean','lost-ack','qualify','plans','cleanup-plans','cleanup-service','inventory','service-plan'].includes(step)));
+ check(scope==='workflow94'&&(wizard||['clean','lost-ack','qualify','plans','cleanup-plans','cleanup-service','cleanup-interface','inventory','service-plan'].includes(step)));
  const ref=grant.references[index],key=step+side;
  const requestId='trial-'+intent.slice(0,24)+'-'+key;
  const epoch=sha(requestId+ref.boot);
  check(grant.expires>Date.now()+540000);
  record(key+'-intent',{requestId,epoch,step,side});
+ if(step==='cleanup-interface'){
+  check(grant.wizardFixture==='interface-recovery'&&grant.cleanup.side===side&&/^[a-f0-9]{64}$/.test(grant.cleanup.journal));
+  const {interfaceRecovery}=await import('./interface-recovery.mjs');
+  const file=root+'/trial-'+grant.cleanup.journal+'-wizard-interface'+side+'.sqlite';
+  const ok=await isolated(links[index],index,ref,(guest,client,confirm)=>
+   interfaceRecovery(guest,async()=>{check(current());await confirm()},ref,file),grant.cleanup.dirty);
+  check(ok&&current());
+  const result={result:'OBSERVED',cleanup:true,status:'CLEANUP_ONLY',productionApproved:false};
+  record(key+'-result',result);
+  return result;
+ }
  if(step==='cleanup-service'){
   check(grant.wizardFixture==='first-monitor-recovery'&&side==='1'&&grant.cleanup.side===side);
   const {serviceRecovery}=await import('./attended-service-recovery.mjs');

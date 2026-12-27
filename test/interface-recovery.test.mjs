@@ -85,6 +85,7 @@ test('the sole removable delta is the fixed singleton VLAN, empty FDB and one RD
 // functions. Only the final, fixed decision block runs. No SSH binary runs.
 const simulation=`set -o pipefail
 ${domain}
+${['plan-interface','plan-media'].map(n=>readFileSync(new URL('../lib/'+n+'.sh',import.meta.url),'utf8').replaceAll('\r\n','\n')).join('\n')}
 mode=PTY
 boot=${ref.boot}
 digest(){ command sha256sum | cut -c1-64; }

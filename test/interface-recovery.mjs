@@ -65,7 +65,7 @@ export function recoveryScript(ref,row){
   check(snapshot.test(p.changed)&&p.changed!==p.original&&hex(p.after));
  // The empty baseline has no virtuals. Compare raw bytes everywhere.
  return ['set -o pipefail','boot=$(sha256sum /proc/sys/kernel/random/boot_id|cut -c1-64) || exit 70',
-  read('../lib/live-guard.sh'),read('../lib/plan-domain.sh'),read('../offline/src/probe.sh'),
+  read('../lib/live-guard.sh'),read('../lib/plan-domain.sh'),read('../lib/plan-interface.sh'),read('../lib/plan-media.sh'),read('../offline/src/probe.sh'),
   read('../offline/src/interactive.sh'),read('../offline/src/transport-probe.sh'),submitProgram(),
   '(',`original='${p.original}'
 expected=$first
@@ -91,13 +91,20 @@ if [[ $first != "$original" ]]; then
  [[ "$v $b $l $s" = '${p.original.split(' ').slice(0,4).join(' ')}' && $scoped = ${p.original.split(' ')[5]} &&
     $all != ${ref.running} && $net != ${p.original.split(' ')[6]} ]] || exit 83
  ${p.changed?`[[ $first = '${p.changed}' ]] && after=$(inventory_digest) && [[ $after = ${p.after} ]] || exit 84`:''}
- projected=$(tmsh -q -c 'cd /; list recursive' | studio_domain_listing changed "$keys" | ${projectInterface} | digest) || exit 85
+ if ! projected=$(tmsh -q -c 'cd /; list recursive' | studio_domain_listing changed "$keys" | ${projectInterface} | digest) || [[ $projected != ${ref.running} ]];then
+  interface_refs=/Common/studio_trial_interface,1.1
+  action=rollback
+  scoped_vlans >/dev/null || exit 85
+  projected=$(tmsh -q -c 'cd /; list recursive' | studio_domain_listing changed "$keys" |
+   studio_media_listing "$interface_refs" | studio_interface_listing "$interface_refs" 0 | ${projectInterface} | digest) || exit 85
+ fi
  [[ $projected = ${ref.running} ]] && guard_submission || exit 86
  result=$(interactive_check "$undo") && [[ $result = CLEAN ]] && guard_submission || exit 87
  echo READY
  IFS= read -r -u 3 -t 30 verb && [[ $verb = RESTORE ]] && guard_submission || exit 88
  result=$(commit_priority "$undo") && [[ $result = CLEAN ]] || exit 89
  expected=$original
+ for i in {1..15};do same "$original" && break;sleep 1;done
 fi
 guard_submission && base=$(inventory_digest) && [[ $base = ${p.baseline} ]] && guard_submission || exit 90
 echo CLEAN
@@ -138,7 +145,7 @@ export async function interfaceRecovery(guest,confirm,ref,path){
     check(status==='CLEAN'&&(await lines.next()).done&&(await closed)[0]===0);
     await authorize();
     return {clean:true};
-   }finally{child.stdin.end();await closed}
+   }finally{child.stdin.end();const [code]=await closed;if(code)console.error('Interface cleanup hold',code)}
   });
   check(result?.clean===true);
   return true;
