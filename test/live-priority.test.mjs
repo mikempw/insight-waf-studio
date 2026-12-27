@@ -66,6 +66,9 @@ test('enrollment refuses embedded credentials and checks the service address and
  const base='address 192.0.2.3\naddress 192.0.2.4';
  const vip='ltm virtual /Common/qa_vip {\n destination /Common/192.0.2.2:80\n pool /Common/qa_origin\n}';
  const pin=shape(base,vip,cfg.service);
+ const recreated=(date,n)=>vip+'\n    creation-time '+date+'\n    last-modified-time '+date+'\n    vs-index '+n;
+ assert.equal(shape(base,recreated('2026-12-27:12:00:00',2),cfg.service),
+  shape(base,recreated('2026-12-28:12:30:00',3),cfg.service));
  assert.throws(()=>shape(base,vip,cfg.management));
  assert.throws(()=>shape(base,vip.replace('qa_origin','other'),cfg.service));
  assert.notEqual(pin,shape(base+'\nmonitor none',vip,cfg.service));

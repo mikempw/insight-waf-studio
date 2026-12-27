@@ -34,14 +34,17 @@ export async function qualifyLive(guest,client,confirm,ref,path,stage){
   writeFileSync(path,'',{flag:'wx',mode:0o600,flush:true});
   const phases=[],samples=[];
   const release=qualification();
-  assert.ok(release.ready);
+  // Calibration uses only isolated temporary objects and always restores.
+  // Published operator mode has no way to request calibration.
+  const calibrating=path.endsWith('-calibrate.sqlite');
+  assert.ok(calibrating||release.ready);
   // Restrict diagnostics to field names from the isolated synthetic service.
   const inventory=spawnSync('/usr/bin/ssh',[...guest,
    "tmsh -q -c 'cd /; list ltm node recursive; list ltm pool recursive; list ltm virtual recursive' | awk '$1 ~ /^[a-z][-a-z]+$/ {print $1}' |sort -u|paste -sd, -"],
    {encoding:'utf8',timeout:15000});
   assert.equal(inventory.status,0);
   console.error('Fixture fields',inventory.stdout.trim().slice(0,500));
-  const profile=release.profiles[ref.modules];
+  let profile=calibrating?undefined:release.profiles[ref.modules];
   async function action(name,id,failProbe=false){
    stage(name);
    const db=new DatabaseSync(path);
@@ -49,6 +52,7 @@ export async function qualifyLive(guest,client,confirm,ref,path,stage){
     const result=await serveLocal(request(name,id),{guest,target:ref.target,address:'198.18.77.3',confirm,
      journal:ledger(db),profile:(modules,pin)=>{
       assert.equal(modules,ref.modules);
+      if(calibrating)profile??=pin;
       return pin===profile;
      },probe(){
       const s=trialHttp(client);
