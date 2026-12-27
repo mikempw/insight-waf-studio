@@ -153,15 +153,44 @@ export function assessEnterprise({release,summary,policy,endpoint,policyDirector
 
 // Local qualification uses the enrolled operator, never a remote signing
 // service. Keep the separately deployed broker diagnostic opt-in.
-export function assessLocal({release,summary},reservation,now=Date.now()){
+export function assessLocal({release,summary},reservation,now=Date.now(),sandbox=null){
  const report=assessCore({release,summary},now);
  assert.ok(['BUSY','UNAVAILABLE','VERIFIED_AND_RELEASED'].includes(reservation.localPolicy));
+ if(sandbox){
+  const run=release.historical.rc94;
+  assert.ok(run&&run.productionApproved===false&&run.committedRollbackVerified&&run.liveServiceRecoveryVerified);
+  assert.deepEqual(sandbox.profiles,run.profiles);
+  assert.ok(sandbox.scope===run.scope&&sandbox.closed>=Date.parse(run.recordedAt)&&sandbox.closed<=now&&
+   sandbox.activeSandboxHolds===0&&sandbox.committedRollbackVerified===true&&sandbox.liveServiceRecoveryVerified===true&&
+   sandbox.historicalRecoveryVerified===false&&sandbox.deploymentEnabled===false);
+  report.sandbox=sandbox;
+  const update=(id,observation,action)=>Object.assign(report.outstanding.find(item=>item.id===id),{observation,action});
+  update('recovery','The paired priority exercise passed. Two older interrupted changes remain unauthenticated.',
+   'Verify recovery after a controller crash under the production execution path.');
+  update('rollback','Both VEs committed and restored the fixed priority edit and served A, B and A again.',
+   'Verify failure handling on the deployment adapter. Other operations require their own evidence.');
+  const {ha94,workflows94}=release.historical;
+  if(ha94&&workflows94){
+   const [planned,automatic]=ha94.slice(-2);
+   const observation=r=>r.newFailures+' of 120 new requests failed and the established connection '+
+    (r.established?'survived':'dropped');
+   update('continuity','With matching TMM counts during planned handoff, '+observation(planned)+
+    '. During automatic takeover, '+observation(automatic)+'.','Require healthy mirror channels, a stable election and uninterrupted traffic before HA rollout.');
+   update('adapter','Both VEs completed the mandatory inverse and lost-acknowledgement exercises using the isolated transport.',
+    'Verify atomic state and writer checks with the production backend. No operation is certified for retention yet.');
+  }
+  update('pending','Two historical records remain quarantined in the original journal.',
+   'Keep the original evidence separate from the scoped sandbox closure.');
+  if(!report.controller.dispositions)update('disposition','A scoped sandbox disposition exists. Historical recovery was not certified.',
+   'Use the production admission policy for a new target and preserve prior incident history.');
+ }
  const blocker=report.controller.busy||reservation.localPolicy==='BUSY'?'CONTROLLER_HELD':
-  reservation.localPolicy==='UNAVAILABLE'?'STUDIO_PAIR_UNAVAILABLE':'COMMITTED_RECOVERY_UNVERIFIED';
+  reservation.localPolicy==='UNAVAILABLE'?'STUDIO_PAIR_UNAVAILABLE':sandbox?'PRODUCTION_ADMISSION_REQUIRED':'COMMITTED_RECOVERY_UNVERIFIED';
  return {...report,authorization:'STUDIO_OPERATOR',independentApprovalRequired:false,
   firstBlocker:blocker,firstAction:{
    CONTROLLER_HELD:remedies.controller,
    STUDIO_PAIR_UNAVAILABLE:'Check the original Studio enrollment, journal owner and protected pair drafts.',
+   PRODUCTION_ADMISSION_REQUIRED:'Check the production adapter, target, exact change and current authorization. The sandbox recovery exercise is complete.',
    COMMITTED_RECOVERY_UNVERIFIED:'Use the enrolled Studio operator for the checkpoint-bound sandbox checks. Before deployment verify an actual change, inverse and restored service.'
   }[blocker]};
 }
@@ -181,7 +210,12 @@ if(import.meta.main){
   stage='INCONSISTENT_OR_STALE_EVIDENCE';
   const {studioStatus}=await import('./rc91-studio-policy.mjs');
   const reservation=await studioStatus();
-  const report=enterprise?assessEnterprise({release,summary,...metadata}):assessLocal({release,summary},reservation);
+  let sandbox=null;
+  if(!enterprise&&reservation.localPolicy==='VERIFIED_AND_RELEASED'){
+   const {inspectStudioPair}=await import('./rc88-admission.mjs');
+   sandbox=(await inspectStudioPair()).sandbox??null;
+  }
+  const report=enterprise?assessEnterprise({release,summary,...metadata}):assessLocal({release,summary},reservation,Date.now(),sandbox);
   stage='PAIRED_FILE_EVIDENCE';
   const {recordedPairedSummary}=await import('./rc91-warning-recovery.mjs');
   report.recordedPairedFiles=recordedPairedSummary();

@@ -1,0 +1,142 @@
+[
+  {
+    "result": "OBSERVED",
+    "scenario": "clean",
+    "modules": "asm,ltm",
+    "version": "17.5.1.6",
+    "build": "0.0.25",
+    "offline": {
+      "rust": "PASS",
+      "wasm": "PASS",
+      "wrongInverse": "FAIL",
+      "decision": "REVIEW",
+      "reason": "PRIORITY_EDIT"
+    },
+    "status": "REHEARSED",
+    "journals": "RECOVERED",
+    "calls": [
+      "inspect",
+      "baseline",
+      "inspect",
+      "apply",
+      "inspect",
+      "changed",
+      "inspect",
+      "inverse",
+      "inspect",
+      "restored",
+      "inspect"
+    ],
+    "samples": {
+      "baseline": "AAAAAAAAAAAAAAAA",
+      "changed": "BBBBBBBBBBBBBBBB",
+      "restored": "AAAAAAAAAAAAAAAA"
+    },
+    "cleanup": true,
+    "productionApproved": false
+  },
+  {
+    "result": "OBSERVED",
+    "scenario": "clean",
+    "modules": "apm,ltm",
+    "version": "17.5.1.6",
+    "build": "0.0.25",
+    "offline": {
+      "rust": "PASS",
+      "wasm": "PASS",
+      "wrongInverse": "FAIL",
+      "decision": "REVIEW",
+      "reason": "PRIORITY_EDIT"
+    },
+    "status": "REHEARSED",
+    "journals": "RECOVERED",
+    "calls": [
+      "inspect",
+      "baseline",
+      "inspect",
+      "apply",
+      "inspect",
+      "changed",
+      "inspect",
+      "inverse",
+      "inspect",
+      "restored",
+      "inspect"
+    ],
+    "samples": {
+      "baseline": "AAAAAAAAAAAAAAAA",
+      "changed": "BBBBBBBBBBBBBBBB",
+      "restored": "AAAAAAAAAAAAAAAA"
+    },
+    "cleanup": true,
+    "productionApproved": false
+  },
+  {
+    "result": "OBSERVED",
+    "scenario": "lost-ack",
+    "modules": "asm,ltm",
+    "version": "17.5.1.6",
+    "build": "0.0.25",
+    "offline": {
+      "rust": "PASS",
+      "wasm": "PASS",
+      "wrongInverse": "FAIL",
+      "decision": "REVIEW",
+      "reason": "PRIORITY_EDIT"
+    },
+    "status": "RECOVERED_FAILURE",
+    "journals": "RECOVERED",
+    "calls": [
+      "inspect",
+      "baseline",
+      "inspect",
+      "apply",
+      "inspect",
+      "inspect",
+      "inverse",
+      "inspect",
+      "restored",
+      "inspect"
+    ],
+    "samples": {
+      "baseline": "AAAAAAAAAAAAAAAA",
+      "restored": "AAAAAAAAAAAAAAAA"
+    },
+    "cleanup": true,
+    "productionApproved": false
+  },
+  {
+    "result": "OBSERVED",
+    "scenario": "lost-ack",
+    "modules": "apm,ltm",
+    "version": "17.5.1.6",
+    "build": "0.0.25",
+    "offline": {
+      "rust": "PASS",
+      "wasm": "PASS",
+      "wrongInverse": "FAIL",
+      "decision": "REVIEW",
+      "reason": "PRIORITY_EDIT"
+    },
+    "status": "RECOVERED_FAILURE",
+    "journals": "RECOVERED",
+    "calls": [
+      "inspect",
+      "baseline",
+      "inspect",
+      "apply",
+      "inspect",
+      "inspect",
+      "inverse",
+      "inspect",
+      "restored",
+      "inspect"
+    ],
+    "samples": {
+      "baseline": "AAAAAAAAAAAAAAAA",
+      "restored": "AAAAAAAAAAAAAAAA"
+    },
+    "cleanup": true,
+    "productionApproved": false
+  }
+]

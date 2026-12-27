@@ -1,0 +1,136 @@
+// Attended sandbox only. One process owns both Studio locks for the
+// duration of each fixed MCP operation. No commands arrive over JSON-RPC.
+import {DatabaseSync} from 'node:sqlite';
+import {userInfo} from 'node:os';
+import {spawnSync} from 'node:child_process';
+import {readFileSync,lstatSync,writeFileSync} from 'node:fs';
+import {isDeepStrictEqual as same} from 'node:util';
+import {trialGrant} from '../lib/rc91-studio-policy.mjs';
+import {sha,verifyDirectory,writePrivate,syncDir} from '../lib/rc88-saved-config.mjs';
+import {sandboxClosure} from '../scripts/rc94-audit.mjs';
+import {poolImplementation} from '../lib/rc94-admission.mjs';
+import {deploymentJournal} from '../lib/rc88-deployment-journal.mjs';
+import {connect,isolated,observe} from './rc94-isolated.mjs';
+import {workflow} from './rc94-workflow.mjs';
+import {paired} from './rc51-pair.mjs';
+import {recoveryCode} from './rc94-live.mjs';
+
+const check=ok=>{if(!ok)throw Error('Attended exercise unconfirmed')};
+const root=userInfo().homedir+'/.local/state/insight-studio';
+export function trialCode(){
+ return sha(JSON.stringify([recoveryCode(),poolImplementation(),...['rc94-attended.mjs','rc51-pair.mjs',
+  'rc94-workflow.mjs','rc50-channel.sh','rc50-journal.mjs','rc91-transaction-replay.mjs',
+  '../offline/bin/linux-x86_64/bigip-offline','../scripts/rc94-audit.mjs']
+  .map(f=>sha(readFileSync(new URL(f,import.meta.url))))]));
+}
+function read(link,script){
+ const r=spawnSync('/usr/bin/ssh',[...link,'bash -s'],{input:'set -eo pipefail\n'+script+'\n',
+  encoding:'utf8',stdio:['pipe','pipe','ignore'],timeout:30000,maxBuffer:1024});
+ check(!r.error&&r.status===0);
+ return r.stdout.trim();
+}
+function checkCopy(link,r,i,network){
+ const {id,mac}=link.target;
+ check(Number.isSafeInteger(id)&&/^[0-9a-f:]{17}$/.test(mac));
+ const host=read(link.hypervisor,`cfg=$(qm config ${id} --current)
+echo "$cfg"|grep -Fxq "name: F5BIGIP${i+1}"
+echo "$cfg"|grep '^net0:'|grep -iq '${mac}'
+echo "$cfg"|sha256sum|cut -c1-64
+vol=$(pvesm path "$(echo "$cfg"|sed -n 's/^virtio0: \\([^,]*\\),.*/\\1/p')")
+[[ "$vol" == /dev/zvol/*/vm-${id}-disk-9496 ]]
+snap=$(zfs get -Hpo value origin "\${vol#/dev/zvol/}")
+[[ "$snap" == */vm-${id}-disk-0@studio94ha ]]
+test "$(zfs get -Hpo value written@studio94ha "\${snap%@*}")" = 0
+zfs get -Hpo value guid "$snap"|tr -d '\\n'|sha256sum|cut -c1-64
+${network?`for j in $(seq 1 ${i?2:4});do
+ test "$(basename "$(readlink /sys/class/net/tap${id}i$j/master)")" = st94ha$j
+done
+tc filter show dev tap${id}i0 egress|grep -q 'pref 30'`:''}`);
+ check(host===r.config+'\n'+r.point);
+ check(read(link.guest,`test "$(cat /sys/class/net/eth0/address)" = '${mac}'
+cat /proc/sys/kernel/random/boot_id|sha256sum|cut -c1-64`)===r.boot);
+}
+export async function exercise(scope,host,sockets,anchor,step,side){
+ const grant=trialGrant(scope);
+ check(grant.code===trialCode()&&sandboxClosure(grant.binding)?.activeSandboxHolds===0);
+ const links=[0,1].map(i=>connect(host,sockets,anchor,i));
+ check(['1','2'].includes(side));
+ const index=Number(side)-1;
+ const intent=sha(JSON.stringify(grant));
+ const prefix=root+'/trial-'+intent+'-';
+ verifyDirectory(root);
+ const record=(key,value)=>{
+  writePrivate(prefix+key+'.json',Buffer.from(JSON.stringify({at:Date.now(),value})));
+  syncDir(root);
+ };
+ const current=()=>same(grant,trialGrant(scope));
+ if(scope==='ha94'){
+  check(['ltm','interfaces','trust','group','bootstrap','sync','service','mirror','mirrored','match','priority','inverse','handoff','remove','inspect'].includes(step));
+  for(const [i,link] of links.entries()){
+   const r=grant.references[i];
+   checkCopy(link,r,i,step!=='ltm');
+   if(step==='ltm'&&i===index){
+    const {boot,saved,running}=observe(link,i);
+    check(boot===r.boot&&saved===r.saved&&running===r.running);
+   }
+  }
+  check(current());
+  const action=step+side+'-'+Date.now();
+  record(action,{scope,step,side});
+  const result=await paired(links[0].guest,links[1].guest,step,side,step==='trust'?'tty':undefined,true);
+  check(current());
+  record(action+'-result',result);
+  return result;
+ }
+ check(scope==='workflow94'&&['clean','lost-ack'].includes(step));
+ const ref=grant.references[index],key=step+side;
+ const requestId='trial-'+intent.slice(0,24)+'-'+key;
+ const epoch=sha(requestId+ref.boot);
+ check(grant.expires>Date.now()+540000);
+ record(key+'-intent',{requestId,epoch,step,side});
+ const dbs=[];
+ try{
+  function create(role){
+   const path=prefix+key+'-'+role+'.sqlite';
+   writeFileSync(path,Buffer.alloc(0),{flag:'wx',mode:0o600,flush:true});
+   const db=new DatabaseSync(path);
+   dbs.push(db);
+   const journal=deploymentJournal(db);
+   syncDir(root);
+   const {dev,ino}=lstatSync(path,{bigint:true});
+   return {journal,valid(){
+    const f=lstatSync(path,{bigint:true});
+    return f.dev===dev&&f.ino===ino&&f.isFile()&&f.nlink===1n&&(f.mode&0o777n)===0o600n;
+   }};
+  }
+  const a=create('controller'),b=create('service');
+  function authorize(plan,s,e,expires){
+   check(current()&&e===epoch&&plan.target===ref.target&&plan.requestId===requestId&&plan.adapter===grant.code);
+   let used=false,claimed=false;
+   const valid=(x,id,y)=>x===s&&id===requestId&&y===epoch&&Date.now()<expires&&a.valid()&&b.valid()&&current();
+   return {
+    checkOriginal:(target,x,y)=>target===ref.target&&valid(x,requestId,y),
+    consumeTrial(x,id,y){
+     check(!used&&valid(x,id,y)&&a.journal.status(s)==='RESERVED');
+     record(key+'-consume',{s,id,y});return used=true;
+    },
+    claimRehearsal(x,id,y,nonce){
+     check(used&&!claimed&&valid(x,id,y)&&a.journal.status(s)==='DISPATCHING'&&
+      b.journal.status(s)==='RESERVED'&&/^[a-f0-9]{64}$/.test(nonce));
+     record(key+'-dispatch',{s,id,y,nonce});return claimed=true;
+    }
+   };
+  }
+  let seq=0;
+  function stage(name){
+   check(/^[A-Za-z_]{1,32}$/.test(name));
+   record(key+'-stage-'+(++seq),name);
+  }
+  const result=await isolated(links[index],index,ref,(guest,client,confirm)=>
+   workflow({guest,client,ref,confirm,requestId,epoch,adapter:grant.code,journal:a.journal,
+    serviceJournal:b.journal,authorize,scenario:step,stage}));
+  check(current()&&a.valid()&&b.valid());
+  record(key+'-result',result);
+  return {result:'OBSERVED',...result};
+ }finally{for(const db of dbs)db.close()}
+}

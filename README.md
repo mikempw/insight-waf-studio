@@ -1,6 +1,6 @@
 # Insight BIG-IP Studio RC.94
 
-[RC.94 handoff](HANDOFF-RC94.md) includes the committed pool change, rollback and live HTTP recovery on both enrolled VEs. This candidate supports offline review. Production deployment remains disabled.
+[RC.94 handoff](HANDOFF-RC94.md) covers both enrolled VEs. [Deployment qualification](RC94-QUALIFICATION.md) documents the fixed pool edit, rollback, HA interruption measurements and production gate. This candidate supports offline review. No customer operation is certified for live deployment.
 
 Earlier builds and evidence
 

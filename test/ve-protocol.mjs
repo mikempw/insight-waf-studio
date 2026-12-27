@@ -111,6 +111,8 @@ const scopes=[
  ['review-rc58','review_rc58','Read-only comparison of two retired lab fixtures and archived incidents.','review58'],
  ['current-rc54','current_rc54','Validate and discard fixed LTM, analytics and SSLO batches on 17.5.1.6 build 0.0.25.','current54'],
  ['platform-rc52','platform_rc52','Fixed first-use exercise on an isolated snapshot-backed standalone VE.','platform52'],
+ ['copy-ha-rc94','copy_ha_rc94','Run the fixed paired LTM exercise on both enrolled disposable disks.','ha94'],
+ ['workflow-rc94','workflow_rc94','Exercise and restore a fixed standalone priority change using both MCP journals.','workflow94'],
  ['pair-rc51','pair_rc51','One fixed HA exercise on two exclusively reserved snapshot-backed VEs.','pair51'],
  ['journal-rc50','journal_rc50','Exercise the journaled fixed pool priority workflow on a snapshot-backed standalone VE.','journal50'],
  ['service-rc49','service_rc49','Rehearse a fixed HTTP service on a snapshot-backed isolated lab.','service49',false],
@@ -196,6 +198,11 @@ async function probe(){
  const args=['-T','-F','/dev/null','-oGlobalKnownHostsFile=/dev/null','-oStrictHostKeyChecking=yes','-oUpdateHostKeys=no',
   '-oUserKnownHostsFile='+pins,'-oNumberOfPasswordPrompts=1','-oPreferredAuthentications=keyboard-interactive',
   '--',account+'@'+host];
+ if(operation==='ha94'||operation==='workflow94'){
+   if(account!=='root'||!studioEnrolled()||process.argv.length!==12)throw Error();
+   const {exercise}=await import('./rc94-attended.mjs');
+   return exercise(operation,host,process.argv.slice(6,9),...process.argv.slice(9));
+ }
  if(operation==='recover94'){
    if(process.argv.length!==10||account!=='root'||!studioEnrolled())throw Error();
    const {rehearse}=await import('./rc94-live.mjs');
@@ -583,7 +590,9 @@ for await(const line of createInterface({input:process.stdin})){
        await (await import('./rc65-ceremony.mjs')).collectDisposition(probe,process.argv[9]):
        operation==='review65'||operation==='archive88'?await probe():runLabOperation(operation,probe);
      const storage=operation==='growcopy94'||operation==='groworiginal94';
-     const data=operation==='recover94'?
+     const data=['ha94','workflow94'].includes(operation)?
+      await (await import('../lib/rc91-studio-policy.mjs')).withTrialReservation(operation,probe,{host,pins}):
+      operation==='recover94'?
       await (await import('../lib/rc91-studio-policy.mjs')).withRecoveryReservation(probe,{host,pins}):
       storage?await (await import('../lib/rc91-studio-policy.mjs')).withStorageReservation(operation,probe,{host,pins}):
       await (studioEnrolled()?withStudioReservation(operation,perform,{host,pins}):

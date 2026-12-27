@@ -409,7 +409,11 @@ export function verification({$,work,api,secured,host,download}){
   const dialog=$('verifyDialog'),commands=$('vBatch');
   let staged=null,planView=false,labProfile=null,exportInputs=null,editSession=null;
   const merging=()=>!planView&&$('vFormat').value==='merge';
+  let headerlessFile=null;
+  const localTarget=()=>headerlessFile===base&&base&&!snapshot&&!editSession&&!merging()&&
+    $('vTargetRelease').value==='17.5.1.6'?'17.5.1.6':'';
   function format(){
+    $('vTargetChoice').hidden=!base||base!==headerlessFile||!!snapshot||!!editSession||merging();
     $('vFormatLabel').hidden=planView;
     $('vCommandsLabel').hidden=merging();
     $('vAclBuilder').hidden=planView||merging();
@@ -581,7 +585,7 @@ export function verification({$,work,api,secured,host,download}){
     $('vEdgeDrafts').inert=value;
     $('vAccessDrafts').inert=value;
     $('vRemedyDrafts').inert=value;
-    for(const id of ['vInspect','vUseLab','vLabProfile','vExample','vTryExample','vTryFix','vGenerate','vKind','vPrefix','vFirst','vSecond','vVip','vFile','vBatch','vMergeFile','vMerge','vFormat','vSample','vRecorded','vLtmTrial','vRun','vClear','verifyClose','vReturn'])$(id).disabled=value;
+    for(const id of ['vInspect','vUseLab','vLabProfile','vExample','vTryExample','vTryFix','vGenerate','vKind','vPrefix','vFirst','vSecond','vVip','vFile','vTargetRelease','vBatch','vMergeFile','vMerge','vFormat','vSample','vRecorded','vLtmTrial','vRun','vClear','verifyClose','vReturn'])$(id).disabled=value;
     $('vIP').disabled=value;format();
     enableSend();
   }
@@ -629,6 +633,8 @@ export function verification({$,work,api,secured,host,download}){
     pendingMerge('generator');
   };
   function reset(){
+    headerlessFile=null;
+    $('vTargetRelease').value='';
     pendingMerge(null);
     editSession=null;
     $('vFaststackUndo').value='';
@@ -1299,6 +1305,9 @@ export function verification({$,work,api,secured,host,download}){
     if(diagram)$('vItems').append(diagram.panel);
     if(tx){
       item('Dry run scope',(merge?'Configuration merge':'TMSH transaction')+' · '+(tx.target_version||tx.version||'Version unknown')+' · '+(snapshot?'Inspected VE baseline':'Local baseline')+'. Device deployment disabled.');
+      if(!merge&&localTarget())item('Selected TMOS version','You selected 17.5.1.6 for this local file. Studio has not checked the target device.');
+      if(!merge&&!tx.target_version&&tx.generated_rollback?.script?.includes('members replace-all-with'))
+        item('Rollback affects the full pool','Check every member before using this rollback. If your target is TMOS 17.5.1.6, select that version under Configuration and verify again.');
       if(merge&&(tx.changes||[]).some(c=>c.object?.startsWith('apm ')))
         item('Access verification scope','Configuration checks do not exercise authentication, session behavior or policy publication. Confirm access and denial paths on a provisioned sandbox.');
       item('Modeled object count',tx.baseline_objects+' before, '+(tx.result_objects??'unknown')+' after.');
@@ -1629,7 +1638,7 @@ export function verification({$,work,api,secured,host,download}){
       const stack=synthetic&&editSession.faststack;
       const undo=stack?draft.suppliedUndo:synthetic&&editSession.undo;
       const tx=undo?await inspect(8,originalBase,proposal,'17.5.1.6\n'+undo):
-        base?await inspect(7,originalBase,proposal,snapshot?.version):null;
+        base?await inspect(7,originalBase,proposal,snapshot?.version||localTarget()):null;
       let supplied,editPanel,transport,traffic,availability;
       const http=synthetic&&editSession.http;
       const scenario=synthetic&&editSession.traffic;
@@ -1856,6 +1865,7 @@ export function verification({$,work,api,secured,host,download}){
     }catch{if(token===generation)text('vInputError','Choose a nonempty UTF-8 configuration up to 32 MiB.')}
     finally{reading=false;lock(false)}
   };
+  $('vTargetRelease').onchange=()=>invalidate();
   $('vFile').onchange=async()=>{
     const f=$('vFile').files[0];if(!f)return;
     const previous=commands.value,mergeText=$('vMerge').value,kind=$('vFormat').value;reset();$('vMerge').value=mergeText;$('vFormat').value=kind;reading=true;lock(true);const token=generation;
@@ -1865,6 +1875,7 @@ export function verification({$,work,api,secured,host,download}){
       const inv=await inspect(0,raw,'');
       if(inv.status!=='LOADED'||!inv.baseline_objects)throw Error();
       if(token!==generation)return;
+      if(!inv.version&&!/TMSH-VERSION/i.test(raw))headerlessFile=raw;
       base=raw;commands.value=previous;text('vBaseline',f.name+' · '+inv.baseline_objects+' objects');invalidate();
     }catch{if(token===generation){commands.value=previous;text('vBaseline','Choose a readable UTF-8 configuration with objects, up to 32 MiB.')}}
     finally{reading=false;lock(false)}

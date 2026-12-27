@@ -219,6 +219,8 @@ function journalRecovery(reviews){
  actions.append(inspect);
  incidents.append(
   element('h3','Requalify the sandbox pair'),
+  element('p','27 December 2026 · The two enrolled VEs committed and reversed the test pool priority change. The scoped sandbox recovery passed. Two older incidents remain unresolved for production. See Release readiness for HA traffic results.'),
+  element('h4','Earlier checks'),
   element('p','26 December 2026 · One Studio operator ran nine validation-only transactions on each VE. MCPD accepted all 18. Both current checkpoints matched afterward. No transaction was committed. The older APM + LTM baseline still differs.'),
   element('p','One Studio operator can run the sandbox checks. Use --requalify with the enrolled pair and its encrypted checkpoint. The enterprise approval service is optional. A successful dry run covers only the tested commands.'),
   element('p','Studio keeps a separate recovery draft for each VE when you prepare the pair. Open Release readiness in the connected app to check for both drafts. A draft describes how to undo a future change. A recovery draft cannot prove an earlier rollback or block other management sessions.'),
