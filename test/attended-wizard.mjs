@@ -72,6 +72,7 @@ export async function wizardTrial(step,guest,client,confirm,ref,path,stage,linkP
     if(linkProbe)return linkProbe(phase,db);
     const sample=trialHttp(client);
     samples.push(sample);
+    stage('http-'+phase+'-'+sample);
     return sample==='A'.repeat(16);
    }});
   events.push(result.status);
@@ -93,7 +94,11 @@ export async function wizardTrial(step,guest,client,confirm,ref,path,stage,linkP
     try{committed=await call('deploy',{receipt})}
     finally{if(observed)stage('profile-shape-'+(await observed).join('/'))}
     if(committed.status==='RETAINED')retained.push(receipt);
-    else throw Error(committed.reason||'NOT_RETAINED');
+    else{
+     // Diagnostic only. The failure still stops the run.
+     if(!linkProbe)stage('http-final-'+trialHttp(client));
+     throw Error(committed.reason||'NOT_RETAINED');
+    }
     assert.ok((await call('status',{})).receipt===receipt);
     await assert.rejects(call('deploy',{receipt}),/CONSUMED/);
    }
