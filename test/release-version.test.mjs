@@ -7,7 +7,7 @@ import {offlineBundle} from '../scripts/rc88-offline-build.mjs';
 
 const read=file=>readFileSync(new URL('../'+file,import.meta.url),'utf8').replaceAll('\r\n','\n');
 const {version}=JSON.parse(read('package.json'));
-const label=version.split('-').at(-1).toUpperCase();
+const label=version.includes('-')?version.split('-').at(-1).toUpperCase():version.replace(/\.0$/,'');
 
 test('Node, Compose and Helm identify the same Studio build',()=>{
  const lock=JSON.parse(read('package-lock.json'));
@@ -32,7 +32,7 @@ test('current UI, handoff and standalone distribution match the candidate',()=>{
  const html=read('public/index.html');
  assert.ok(html.includes('<title>Insight · BIG-IP Studio '+label+'</title>'));
  assert.ok(html.includes('BIG-IP STUDIO &nbsp; / &nbsp; '+label+'</small>'));
- const id=label.replace('.','');
+ const id=label.startsWith('RC.')?label.replace('.',''):label;
  for(const file of ['README.md','WORKFLOW.md','START-HERE.md']){
   assert.ok(read(file).includes('(HANDOFF-'+id+'.md)'),file);
  }

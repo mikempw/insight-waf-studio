@@ -1,8 +1,8 @@
-# Insight BIG-IP Studio RC.94 · WSL lab
+# Insight BIG-IP Studio 1.0 · WSL
 
-[RC.94 handoff](HANDOFF-RC94.md) covers the paired sandbox checks. This candidate supports offline review. Production deployment remains disabled.
+Start with the [1.0 handoff](HANDOFF-1.0.md). The offline editor verifies modeled changes. A separate [Linux operator](OPERATOR-1.0.md) deploys the qualified standalone pool edit after a fresh target review. See the [RC.94 handoff](HANDOFF-RC94.md) for the paired sandbox checks.
 
-[RC.91 release notes and handoff](HANDOFF-RC91.md) cover the connected and standalone builds. The [RC.91 MCPD rerun](test/rc91-ve-merge.json) matched the 95 RC.88 validation-only merges. Live deployment remains disabled.
+[RC.91 release notes and handoff](HANDOFF-RC91.md) cover the connected and standalone builds. The [RC.91 MCPD rerun](test/rc91-ve-merge.json) matched the 95 RC.88 validation-only merges. Those archived workflows cannot deploy.
 
 [Standalone journal recovery](RC88-LOCAL-RECOVERY.md) runs locally on Linux or WSL. Open **Qualification > Journal recovery** for instructions. [Enterprise approvals](RC88-ADMIN.md) use a separate optional service. Existing incident locks remain in force.
 
