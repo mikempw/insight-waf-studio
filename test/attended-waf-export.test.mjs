@@ -23,11 +23,13 @@ function run({args=['enabled'],payload=blocking,fault='',status=0}={}){
   }
   writeFileSync(join(cwd,'tmsh'),`#!/bin/bash
 set -eu
-[[ $# = 7 && "$1 $2 $3 $4 $5 $6" = '-q save asm policy /Common/qa_guard json-file' ]]
+[[ $# = 8 && "$8" = overwrite && "$1 $2 $3 $4 $5 $6" = '-q save asm policy /Common/qa_guard json-file' ]]
 file=$7
 dir=$(dirname "$file")
-[[ "$dir" = "$PWD"/studio-guard-export.???????? && "$file" = "$dir/qa_guard.json" ]]
-[[ "$(stat -c %a "$dir")" = 700 && ! -e "$file" && ! -L "$file" ]]
+[[ "$dir" = "$PWD" && "$file" = "$dir"/studio-guard-????????????.json ]]
+[[ "$(stat -c %a "$dir")" = 700 && -f "$file" && ! -L "$file" ]]
+[[ "$(stat -c %a:%h:%s "$file")" = 600:1:0 ]]
+rm -- "$file"
 echo export >>called
 echo 'private appliance message'
 echo 'private appliance error' >&2
@@ -37,7 +39,8 @@ case "$fault" in
  failed) cat fixture >"$file";exit 1;;
  link) ln -s "$PWD/fixture" "$file";;
  hardlink) ln fixture "$file";;
- public) cat fixture >"$file";chmod 644 "$file";;
+ public) cat fixture >"$file";chmod 666 "$file";;
+ delegated) cat fixture >"$file";chmod 644 "$file";;
  fifo) mkfifo "$file";;
  readonly) cat fixture >"$file";chmod 400 "$file";;
  delegated-size) mv delegated "$file";;
@@ -64,6 +67,7 @@ esac
 test('the isolated guest helper checks only the fixed name and both modes without leaking policy contents',shell,()=>{
  run();
  run({payload:transparent,args:['disabled'],fault:'readonly'});
+ run({fault:'delegated'});
  run({args:['disabled'],status:44});
  run({payload:transparent,status:45});
 });

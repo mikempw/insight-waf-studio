@@ -11,26 +11,28 @@ check_export() (
  umask 077
  ulimit -c 0 || exit 41
  [[ $# = 1 && ( $1 = enabled || $1 = disabled ) ]] || exit 40
- local dir file rc marker
- dir=$(mktemp -d /var/tmp/studio-guard-export.XXXXXXXX) || exit 41
- [[ "$dir" =~ ^/var/tmp/studio-guard-export\.[a-zA-Z0-9]{8}$ ]] || exit 41
- file=$dir/qa_guard.json
+ # This build writes to /var/tmp by basename even with a directory.
+ # Pre-create a private file in the sticky spool. Never use a policy
+ # name as a filename, or export anything besides this synthetic fixture.
+ local file rc marker
+ case "$(stat -Lc %u:%a /var/tmp)" in 0:1777|"$EUID:700") :;; *) exit 41;; esac
+ file=$(mktemp /var/tmp/studio-guard-XXXXXXXXXXXX.json) || exit 41
+ [[ "$file" =~ ^/var/tmp/studio-guard-[a-zA-Z0-9]{12}\.json$ ]] || exit 41
  clear_export(){
   local status=$?
   trap - EXIT
   trap '' HUP INT TERM
-  rm -f -- "$file" && rmdir -- "$dir" || status=46
+  rm -f -- "$file" && [[ ! -e "$file" && ! -L "$file" ]] || status=46
   exit "$status"
  }
  trap clear_export EXIT
  trap 'exit 47' HUP INT TERM
- [[ -d "$dir" && ! -L "$dir" && "$(stat -c %u:%a "$dir")" = "$EUID:700" &&
-     ! -e "$file" && ! -L "$file" ]] || exit 41
+ [[ -f "$file" && ! -L "$file" && "$(stat -c %u:%a:%h:%s "$file")" = "$EUID:600:1:0" ]] || exit 41
  # Limit the writer and the parser separately. The reader enforces the
  # size again in case TMOS delegated the actual write to another process.
  rc=0
  local response
- response=$(ulimit -f 16384 && timeout -k 2 20 tmsh -q save asm policy /Common/qa_guard json-file "$file" </dev/null 2>&1) || rc=$?
+ response=$(ulimit -f 16384 && timeout -k 2 20 tmsh -q save asm policy /Common/qa_guard json-file "$file" overwrite </dev/null 2>&1) || rc=$?
  case "$rc" in 0) :;; 124|137) exit 48;; 153) exit 42;; *)
   if declare -F shape >/dev/null;then
    # Fixed vocabulary only, never include paths or the raw device response.
@@ -94,11 +96,15 @@ def inspect(path, want):
         sys.exit(49)
     require(stat.S_ISREG(meta.st_mode) and meta.st_nlink == 1, 50)
     require(meta.st_uid == os.geteuid(), 51)
-    require(stat.S_IMODE(meta.st_mode) in (0o400, 0o600), 52)
+    require(stat.S_IMODE(meta.st_mode) in (0o400, 0o600, 0o644), 52)
     require(0 < meta.st_size <= limit, 53)
     fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
     with os.fdopen(fd, 'rb') as stream:
         require(signature(os.fstat(fd)) == signature(meta), 54)
+        if stat.S_IMODE(meta.st_mode) == 0o644:
+            os.fchmod(fd, 0o600)
+            meta = os.fstat(fd)
+            require(stat.S_IMODE(meta.st_mode) == 0o600 and meta.st_nlink == 1, 52)
         data = stream.read(limit + 1)
         require(len(data) == meta.st_size and signature(os.fstat(fd)) == signature(meta), 54)
         require(signature(os.lstat(path)) == signature(meta), 54)
