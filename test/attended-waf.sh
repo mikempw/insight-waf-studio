@@ -182,6 +182,8 @@ for id in 32 44 create 32;do
   sleep 10
  fi
  readback "$mode" || exit 87
+ # Allow the ASM writer to complete before requesting a full JSON export.
+ sleep 8
  check_export "$mode" || { rc=$?; echo "SHAPE ASM EXPORT_$rc"; exit 93; }
  expected=$(snapshot) && unchanged_files && guard_submission || exit 88
  validation=$(interactive_check "${reverse[@]}") && [[ $validation = CLEAN ]] || exit 89

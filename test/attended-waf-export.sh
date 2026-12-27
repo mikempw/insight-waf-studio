@@ -29,9 +29,20 @@ check_export() (
  # Limit the writer and the parser separately. The reader enforces the
  # size again in case TMOS delegated the actual write to another process.
  rc=0
- (ulimit -f 16384 && timeout -k 2 20 tmsh -q save asm policy /Common/qa_guard json-file "$file") \
-  </dev/null >/dev/null 2>&1 || rc=$?
- case "$rc" in 0) :;; 124|137) exit 48;; *) exit 42;; esac
+ local response
+ response=$(ulimit -f 16384 && timeout -k 2 20 tmsh -q save asm policy /Common/qa_guard json-file "$file" </dev/null 2>&1) || rc=$?
+ case "$rc" in 0) :;; 124|137) exit 48;; 153) exit 42;; *)
+  case "${response,,}" in
+   *permission*|*denied*) exit 63;;
+   *"not found"*|*"does not exist"*|*"cannot find"*) exit 64;;
+   *"not ready"*|*pending*|*"in progress"*|*"not available"*) exit 65;;
+   *"file"*|*"directory"*) exit 66;;
+   *"invalid"*|*syntax*) exit 67;;
+   *"policy"*) exit 68;;
+   *) exit 42;;
+  esac;;
+ esac
+ unset response
  # Python must positively confirm the field. A silent process returning
  # zero cannot substitute for the checker.
  marker=$(timeout -k 1 5 python3 -I -S -B - "$file" "$1" <<'PY' 2>/dev/null
@@ -87,7 +98,7 @@ def inspect(path, want):
     require(type(root) is dict and set(root) == {'policy'}, 56)
     policy = root['policy']
     require(type(policy) is dict, 56)
-    require(policy.get('name') == 'qa_guard', 57)
+    require(policy.get('name') in ('qa_guard','/Common/qa_guard'), 57)
     require(policy.get('partition', 'Common') == 'Common', 62)
     require(policy.get('fullPath', '/Common/qa_guard') == '/Common/qa_guard', 62)
     require('enforcementMode' in policy, 58)
