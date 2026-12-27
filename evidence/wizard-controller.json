@@ -1,0 +1,504 @@
+{
+  "implementation": "800bb8f1990d31ad4697e68726cfd6cdcd5e550080d62a06d2aba0d18956c36d",
+  "previous": "ac8432fa55b097020a7559f7857f7622189cddf80e5a3e57e9bc797abf9ac5ad",
+  "service": [
+    {
+      "result": "OBSERVED",
+      "version": "17.5.1.6",
+      "build": "0.0.25",
+      "modules": "asm,ltm",
+      "proposals": [
+        "65827aa50c495e428d85b4d591dea2cfac8de5f6190ada50eb2540ae77a47d3d",
+        "05a028a9a4df3b293264383bc350d8549185a91bc20101a67f317c4ce5c8198b"
+      ],
+      "phases": [
+        "REVIEWED",
+        "REVIEWED",
+        "RETAINED",
+        "RETAINED",
+        "RESTORED"
+      ],
+      "samples": [
+        "AAAAAAAAAAAAAAAA",
+        "AAAAAAAAAAAAAAAA",
+        "AAAAAAAAAAAAAAAA",
+        "AAAAAAAAAAAAAAAA",
+        "AAAAAAAAAAAAAAAA"
+      ],
+      "replayRejected": true,
+      "cleanup": true,
+      "productionApproved": false,
+      "status": "OBSERVED"
+    },
+    {
+      "result": "OBSERVED",
+      "version": "17.5.1.6",
+      "build": "0.0.25",
+      "modules": "apm,ltm",
+      "proposals": [
+        "65827aa50c495e428d85b4d591dea2cfac8de5f6190ada50eb2540ae77a47d3d",
+        "05a028a9a4df3b293264383bc350d8549185a91bc20101a67f317c4ce5c8198b"
+      ],
+      "phases": [
+        "REVIEWED",
+        "REVIEWED",
+        "RETAINED",
+        "RETAINED",
+        "RESTORED"
+      ],
+      "samples": [
+        "AAAAAAAAAAAAAAAA",
+        "AAAAAAAAAAAAAAAA",
+        "AAAAAAAAAAAAAAAA",
+        "AAAAAAAAAAAAAAAA",
+        "AAAAAAAAAAAAAAAA"
+      ],
+      "replayRejected": true,
+      "cleanup": true,
+      "productionApproved": false,
+      "status": "OBSERVED"
+    }
+  ],
+  "results": [
+    {
+      "result": "OBSERVED",
+      "version": "17.5.1.6",
+      "build": "0.0.25",
+      "modules": "asm,ltm",
+      "proposals": [
+        "373aa1509689b1eeb3b3aab756bf31b67758c18ff5fdcc6831dbfc275f5c002c",
+        "25999b6cfaad98a22ef6d6c137b9011f8e11c23d4ca17831009cd83b6e7ddb47"
+      ],
+      "phases": [
+        "REVIEWED",
+        "RETAINED",
+        "RETAINED",
+        "RESTORED",
+        "REVIEWED",
+        "RECOVERED_FAILURE",
+        "REVIEWED",
+        "RETAINED",
+        "RETAINED",
+        "RESTORED"
+      ],
+      "samples": [
+        "AAAAAAAAAAAAAAAA",
+        "AAAAAAAAAAAAAAAA",
+        "AAAAAAAAAAAAAAAA",
+        "AAAAAAAAAAAAAAAA",
+        "AAAAAAAAAAAAAAAA",
+        "AAAAAAAAAAAAAAAA",
+        "AAAAAAAAAAAAAAAA",
+        "AAAAAAAAAAAAAAAA",
+        "AAAAAAAAAAAAAAAA",
+        "AAAAAAAAAAAAAAAA",
+        "BBBBBBBBBBBBBBBB",
+        "AAAAAAAAAAAAAAAA"
+      ],
+      "replayRejected": true,
+      "cleanup": true,
+      "productionApproved": false,
+      "status": "OBSERVED"
+    },
+    {
+      "result": "OBSERVED",
+      "version": "17.5.1.6",
+      "build": "0.0.25",
+      "modules": "apm,ltm",
+      "proposals": [
+        "373aa1509689b1eeb3b3aab756bf31b67758c18ff5fdcc6831dbfc275f5c002c",
+        "25999b6cfaad98a22ef6d6c137b9011f8e11c23d4ca17831009cd83b6e7ddb47"
+      ],
+      "phases": [
+        "REVIEWED",
+        "RETAINED",
+        "RETAINED",
+        "RESTORED",
+        "REVIEWED",
+        "RECOVERED_FAILURE",
+        "REVIEWED",
+        "RETAINED",
+        "RETAINED",
+        "RESTORED"
+      ],
+      "samples": [
+        "AAAAAAAAAAAAAAAA",
+        "AAAAAAAAAAAAAAAA",
+        "AAAAAAAAAAAAAAAA",
+        "AAAAAAAAAAAAAAAA",
+        "AAAAAAAAAAAAAAAA",
+        "AAAAAAAAAAAAAAAA",
+        "AAAAAAAAAAAAAAAA",
+        "AAAAAAAAAAAAAAAA",
+        "AAAAAAAAAAAAAAAA",
+        "AAAAAAAAAAAAAAAA",
+        "BBBBBBBBBBBBBBBB",
+        "AAAAAAAAAAAAAAAA"
+      ],
+      "replayRejected": true,
+      "cleanup": true,
+      "productionApproved": false,
+      "status": "OBSERVED"
+    }
+  ],
+  "wizard": {
+    "service": [
+      {
+        "result": "OBSERVED",
+        "version": "17.5.1.6",
+        "build": "0.0.25",
+        "modules": "asm,ltm",
+        "proposals": [
+          "17e88f88faead401eacc490243b7c2502c1b9bb3063dd3398a5b84a54ab54ce9",
+          "071df3f86c6379fc5c4bc1af39af0c099b3c56e313e505c0bfe9cdba2249f73c",
+          "a5753ac9ddd6e66bced7dae38fe7c4e0caeecb4dd081140a0b4161c8b28f7420"
+        ],
+        "tasks": [
+          "Create node",
+          "Create pool",
+          "Create virtual server",
+          "Pool monitor",
+          "Node connection limit",
+          "Virtual server pool",
+          "TLS profile"
+        ],
+        "events": [
+          "REVIEWED",
+          "RETAINED",
+          "RETAINED",
+          "REVIEWED",
+          "RETAINED",
+          "RETAINED",
+          "REVIEWED",
+          "RETAINED",
+          "RETAINED",
+          "RESTORED",
+          "RESTORED",
+          "RESTORED",
+          "AVAILABLE"
+        ],
+        "samples": [
+          "AAAAAAAAAAAAAAAA",
+          "AAAAAAAAAAAAAAAA",
+          "AAAAAAAAAAAAAAAA",
+          "AAAAAAAAAAAAAAAA",
+          "AAAAAAAAAAAAAAAA",
+          "AAAAAAAAAAAAAAAA",
+          "AAAAAAAAAAAAAAAA",
+          "AAAAAAAAAAAAAAAA",
+          "AAAAAAAAAAAAAAAA",
+          "AAAAAAAAAAAAAAAA",
+          "AAAAAAAAAAAAAAAA",
+          "AAAAAAAAAAAAAAAA"
+        ],
+        "replayRejected": true,
+        "productionApproved": false,
+        "status": "OBSERVED",
+        "idle": {
+          "productionApproved": false,
+          "status": "OBSERVED",
+          "modules": "asm,ltm",
+          "samples": [
+            "AAAAAAAAAAAAAAAA",
+            "AAAAAAAAAAAAAAAA",
+            "AAAAAAAAAAAAAAAA",
+            "AAAAAAAAAAAAAAAA",
+            "AAAAAAAAAAAAAAAA",
+            "AAAAAAAAAAAAAAAA",
+            "AAAAAAAAAAAAAAAA",
+            "AAAAAAAAAAAAAAAA"
+          ],
+          "intervals": [
+            15,
+            20,
+            25,
+            35
+          ],
+          "elapsedMs": [
+            15022,
+            20027,
+            25012,
+            35014
+          ]
+        },
+        "cleanup": true
+      },
+      {
+        "result": "OBSERVED",
+        "version": "17.5.1.6",
+        "build": "0.0.25",
+        "modules": "apm,ltm",
+        "proposals": [
+          "17e88f88faead401eacc490243b7c2502c1b9bb3063dd3398a5b84a54ab54ce9",
+          "071df3f86c6379fc5c4bc1af39af0c099b3c56e313e505c0bfe9cdba2249f73c",
+          "a5753ac9ddd6e66bced7dae38fe7c4e0caeecb4dd081140a0b4161c8b28f7420"
+        ],
+        "tasks": [
+          "Create node",
+          "Create pool",
+          "Create virtual server",
+          "Pool monitor",
+          "Node connection limit",
+          "Virtual server pool",
+          "TLS profile"
+        ],
+        "events": [
+          "REVIEWED",
+          "RETAINED",
+          "RETAINED",
+          "REVIEWED",
+          "RETAINED",
+          "RETAINED",
+          "REVIEWED",
+          "RETAINED",
+          "RETAINED",
+          "RESTORED",
+          "RESTORED",
+          "RESTORED",
+          "AVAILABLE"
+        ],
+        "samples": [
+          "AAAAAAAAAAAAAAAA",
+          "AAAAAAAAAAAAAAAA",
+          "AAAAAAAAAAAAAAAA",
+          "AAAAAAAAAAAAAAAA",
+          "AAAAAAAAAAAAAAAA",
+          "AAAAAAAAAAAAAAAA",
+          "AAAAAAAAAAAAAAAA",
+          "AAAAAAAAAAAAAAAA",
+          "AAAAAAAAAAAAAAAA",
+          "AAAAAAAAAAAAAAAA",
+          "AAAAAAAAAAAAAAAA",
+          "AAAAAAAAAAAAAAAA"
+        ],
+        "replayRejected": true,
+        "productionApproved": false,
+        "status": "OBSERVED",
+        "idle": {
+          "productionApproved": false,
+          "status": "OBSERVED",
+          "modules": "apm,ltm",
+          "samples": [
+            "AAAAAAAAAAAAAAAA",
+            "AAAAAAAAAAAAAAAA",
+            "AAAAAAAAAAAAAAAA",
+            "AAAAAAAAAAAAAAAA",
+            "AAAAAAAAAAAAAAAA",
+            "AAAAAAAAAAAAAAAA",
+            "AAAAAAAAAAAAAAAA",
+            "AAAAAAAAAAAAAAAA"
+          ],
+          "intervals": [
+            15,
+            20,
+            25,
+            35
+          ],
+          "elapsedMs": [
+            15022,
+            20026,
+            25031,
+            35011
+          ]
+        },
+        "cleanup": true
+      }
+    ],
+    "ssl": [
+      {
+        "result": "OBSERVED",
+        "version": "17.5.1.6",
+        "build": "0.0.25",
+        "modules": "asm,ltm",
+        "proposals": [
+          "2d8c914d027df39839b9184b27dca7181aef73243869fcc1e086dc533d01a766"
+        ],
+        "tasks": [
+          "Client SSL profile",
+          "Server SSL profile",
+          "Certificate reference",
+          "Create TLS virtual server"
+        ],
+        "events": [
+          "REVIEWED",
+          "RETAINED",
+          "RETAINED",
+          "RESTORED",
+          "AVAILABLE"
+        ],
+        "samples": [
+          "AAAAAAAAAAAAAAAA",
+          "AAAAAAAAAAAAAAAA",
+          "AAAAAAAAAAAAAAAA",
+          "AAAAAAAAAAAAAAAA"
+        ],
+        "replayRejected": true,
+        "productionApproved": false,
+        "status": "OBSERVED",
+        "cleanup": true
+      },
+      {
+        "result": "OBSERVED",
+        "version": "17.5.1.6",
+        "build": "0.0.25",
+        "modules": "apm,ltm",
+        "proposals": [
+          "2d8c914d027df39839b9184b27dca7181aef73243869fcc1e086dc533d01a766"
+        ],
+        "tasks": [
+          "Client SSL profile",
+          "Server SSL profile",
+          "Certificate reference",
+          "Create TLS virtual server"
+        ],
+        "events": [
+          "REVIEWED",
+          "RETAINED",
+          "RETAINED",
+          "RESTORED",
+          "AVAILABLE"
+        ],
+        "samples": [
+          "AAAAAAAAAAAAAAAA",
+          "AAAAAAAAAAAAAAAA",
+          "AAAAAAAAAAAAAAAA",
+          "AAAAAAAAAAAAAAAA"
+        ],
+        "replayRejected": true,
+        "productionApproved": false,
+        "status": "OBSERVED",
+        "cleanup": true
+      }
+    ],
+    "network": [
+      {
+        "result": "OBSERVED",
+        "version": "17.5.1.6",
+        "build": "0.0.25",
+        "modules": "asm,ltm",
+        "proposals": [
+          "a2940c0e0f96f6b73ef74ed83b595fa56bb7232013a218839fe5466c1e51a51b"
+        ],
+        "tasks": [
+          "VLAN",
+          "Create tagged VLAN",
+          "Self IP",
+          "Static route",
+          "Route domain"
+        ],
+        "events": [
+          "REVIEWED",
+          "RETAINED",
+          "RETAINED",
+          "RESTORED",
+          "AVAILABLE"
+        ],
+        "samples": [
+          "AAAAAAAAAAAAAAAA",
+          "AAAAAAAAAAAAAAAA",
+          "AAAAAAAAAAAAAAAA",
+          "AAAAAAAAAAAAAAAA"
+        ],
+        "replayRejected": true,
+        "productionApproved": false,
+        "status": "OBSERVED",
+        "cleanup": true
+      },
+      {
+        "result": "OBSERVED",
+        "version": "17.5.1.6",
+        "build": "0.0.25",
+        "modules": "apm,ltm",
+        "proposals": [
+          "a2940c0e0f96f6b73ef74ed83b595fa56bb7232013a218839fe5466c1e51a51b"
+        ],
+        "tasks": [
+          "VLAN",
+          "Create tagged VLAN",
+          "Self IP",
+          "Static route",
+          "Route domain"
+        ],
+        "events": [
+          "REVIEWED",
+          "RETAINED",
+          "RETAINED",
+          "RESTORED",
+          "AVAILABLE"
+        ],
+        "samples": [
+          "AAAAAAAAAAAAAAAA",
+          "AAAAAAAAAAAAAAAA",
+          "AAAAAAAAAAAAAAAA",
+          "AAAAAAAAAAAAAAAA"
+        ],
+        "replayRejected": true,
+        "productionApproved": false,
+        "status": "OBSERVED",
+        "cleanup": true
+      }
+    ],
+    "interface": [
+      {
+        "result": "OBSERVED",
+        "version": "17.5.1.6",
+        "build": "0.0.25",
+        "modules": "asm,ltm",
+        "proposals": [
+          "4cc9377b1aa098315cd383c6373923f3f3b1b694a44ec7c7f42fa1a49256cb8a"
+        ],
+        "tasks": [
+          "Interface"
+        ],
+        "events": [
+          "REVIEWED",
+          "RETAINED",
+          "RETAINED",
+          "RESTORED",
+          "AVAILABLE"
+        ],
+        "samples": [],
+        "replayRejected": true,
+        "productionApproved": false,
+        "status": "OBSERVED",
+        "managementChecks": [
+          "before",
+          "before",
+          "after",
+          "before"
+        ],
+        "cleanup": true
+      },
+      {
+        "result": "OBSERVED",
+        "version": "17.5.1.6",
+        "build": "0.0.25",
+        "modules": "apm,ltm",
+        "proposals": [
+          "4cc9377b1aa098315cd383c6373923f3f3b1b694a44ec7c7f42fa1a49256cb8a"
+        ],
+        "tasks": [
+          "Interface"
+        ],
+        "events": [
+          "REVIEWED",
+          "RETAINED",
+          "RETAINED",
+          "RESTORED",
+          "AVAILABLE"
+        ],
+        "samples": [],
+        "replayRejected": true,
+        "productionApproved": false,
+        "status": "OBSERVED",
+        "managementChecks": [
+          "before",
+          "before",
+          "after",
+          "before"
+        ],
+        "cleanup": true
+      }
+    ]
+  }
+}

@@ -35,3 +35,20 @@ The authenticated lab runner passes the existing enrolled inventory binding, ses
 Each successful run included twelve groups of sixteen HTTP requests against the independent lab service. Both runs returned the expected backend for every request. These requests check service continuity. They do not establish a TLS handshake, WAF enforcement or health for arbitrary customer applications.
 
 An earlier trial used a new member without a responding backend. The monitor went from checking to down after the operator retained the receipt. The controller refused a mismatched rollback. The attended cleanup compared the entire recorded post-image, allowing exactly that one observed monitor transition, confirmed both original HTTP backends and validated the fixed inverse batch. The original running and saved configurations matched after cleanup. That recovery counts only as incident cleanup. The replacement trial uses a reachable backend and waits for two matching healthy readings before retention. The ordinary operator still refuses unexplained drift.
+
+## Paired wizard coverage
+
+The qualification checkout at `72ebc8e` exercised each of the 17 typed wizard tasks on standalone TMOS 17.5.1.6 build 0.0.25. F5BIGIP1 had ASM and LTM provisioned. F5BIGIP2 had APM and LTM. These are fixed examples on two lab configurations. Module provisioning alone does not qualify a policy or guarantee compatibility on another device.
+
+| Workflow | Tasks | Receipts per VE | Acceptance checks |
+|---|---:|---:|---|
+| Service and edits | 7 | 3 | Commit, typed readback, status, replay refusal and reverse rollback |
+| Client and server TLS, certificate reference, TLS virtual | 4 | 1 | Exact parents, explicit certificate and key references, profile membership and context |
+| Network | 5 | 1 | VLAN MTU, assigned tag, self IP, route, route domain and automatic membership in domain 0 |
+| Port binding | 1 | 1 | Isolated interface 1.1, active speed, explicit tag mode, untagged membership, readiness and raw restoration |
+
+The three service-related groups each used an independent HTTP listener. Across both VEs, 640 requests accompanied changes and 256 requests bracketed idle periods of 15, 20, 25 and 35 seconds. All 896 returned the expected backend on that checkout. The unused-interface exercise required a clean target without a test listener. Its four checks per VE verified management reachability and device state. They do not measure packet forwarding through the new VLAN.
+
+Earlier TLS rehearsals exposed an unrecognized inherited CA setting, followed by intermittent first-request failures. One timeout occurred while waiting for the HTTP response before a commit. The controller refused to proceed or verified restoration. With the temporary schema observer removed, both paired reruns and the no-change idle controls passed. The underlying cause of the intermittent timeouts was not conclusively identified. Every probe has a 2.5 second total deadline and failed probes remain failures.
+
+The first port exercise revealed that a new assignment implicitly activates media and that a recursive listing abbreviates untagged membership. A subsequent attempt on the other VE required emergency rollback before the link settled. The final trial required explicit detailed membership, matching negotiated speed observations, normal receipt restoration and unchanged original running and saved configuration on each device. The helper for emergency cleanup cannot qualify an interrupted run.

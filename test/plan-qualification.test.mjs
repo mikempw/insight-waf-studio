@@ -3,12 +3,16 @@ import assert from 'node:assert/strict';
 import {planBuild,pairedTransactions,planQualification} from '../lib/plan-qualification.mjs';
 import {existsSync} from 'node:fs';
 import {nativePath} from '../lib/plan-runtime.mjs';
+import qualified from '../evidence/wizard-controller.json' with {type:'json'};
 import current from '../evidence/mcp-controller.json' with {type:'json'};
 import latest from '../evidence/portable-controller.json' with {type:'json'};
 import record from '../evidence/live-plans.json' with {type:'json'};
 
 test('both enrolled VE results and the tested build are required for the Studio adapter',()=>{
- assert.equal(planBuild(),current.implementation);
+ assert.equal(planBuild(),qualified.implementation);
+ assert.equal(qualified.previous,current.implementation);
+ assert.deepEqual(qualified.results,current.results);
+ assert.deepEqual(qualified.service,current.service);
  assert.equal(current.previous,latest.implementation);
  assert.deepEqual(current.service,latest.service);
  assert.deepEqual(current.results,record.results);

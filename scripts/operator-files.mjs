@@ -8,7 +8,7 @@ OPERATOR-1.0.md STUDIO-DEPLOYMENT.md APPLICATIONS.md MCP.md studio.mjs studio-mc
  revisions.mjs compatibility.mjs trusted.mjs replay/examples/live.config.json
  lib/approval-inbox.mjs lib/controller-summary.mjs lib/execution-journal.mjs lib/recovery-proof.mjs
  scripts/studio-plans.mjs lib/plan-journal.mjs lib/plan-mcp.mjs lib/studio-mcp.mjs lib/plan-tools.mjs lib/action-tools.mjs lib/plan-guest.sh lib/plan-times.sh lib/plan-profiles.sh lib/plan-defaults.sh lib/plan-domain.sh lib/plan-monitor.sh lib/plan-interface.sh lib/plan-media.sh lib/verified-plan.mjs
- lib/plan-qualification.mjs evidence/live-plans.json
+ lib/plan-qualification.mjs lib/wizard-evidence.mjs evidence/wizard-controller.json evidence/live-plans.json
  evidence/live-1.0.json
  scripts/studio-live.mjs
  lib/live-qualification.mjs lib/live-priority.mjs lib/live-verify.mjs

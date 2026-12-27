@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import qualified from '../evidence/wizard-controller.json' with {type:'json'};
 import {pairedWizard} from '../lib/wizard-evidence.mjs';
 import {compileProposal} from '../lib/verified-plan.mjs';
 import {hash} from '../lib/live-verify.mjs';
@@ -8,7 +9,8 @@ import {profileBatch,attachBatch} from './wizard-profile-qualification.mjs';
 import {networkBatches,interfaceBatch} from './wizard-network-qualification.mjs';
 
 const batches={service:[serviceBatch,editBatch,attachBatch],ssl:[profileBatch],network:networkBatches,interface:[interfaceBatch]};
-export function matchBatches(evidence){
+test('both recorded pairs use the fixed command and object lists',()=>matchBatches(qualified.wizard));
+function matchBatches(evidence){
  assert.ok(pairedWizard(evidence));
  for(const [group,lines] of Object.entries(batches)){
   const [row]=evidence[group];
