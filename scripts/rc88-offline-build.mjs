@@ -129,6 +129,7 @@ const files=[
 'qualification-data.mjs',
 'verification.mjs',
 'rollback-evidence.mjs',
+'plan-actions.mjs',
 'change-wizard.mjs',
 'recorded-batches.mjs',
 'rc91-tmsh.mjs',

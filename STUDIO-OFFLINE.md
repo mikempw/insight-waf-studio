@@ -4,7 +4,7 @@ This build is for local configuration preparation and review on a trusted workst
 
 ## Start the offline editor
 
-Run `node Studio-Offline-1.0.mjs 8081` and open http://127.0.0.1:8081. Windows and WSL with Node 24.18.0 reproduced SHA-256 `b15903a72c546210bd146d8cc14929b8b0b2dd557c984c1ba71d3079fdd8f4c0`. The generic build command below reproduces this file.
+Run `node Studio-Offline-1.0.mjs 8081` and open http://127.0.0.1:8081. Windows and WSL with Node 24.18.0 reproduced SHA-256 `c3ef1e9012c2ed09c140d62d36849c45a12afa1f927bde45360bfbd3de319fc8`. The generic build command below reproduces this file.
 
 Select **Offline validation** to see the paired MCPD results and the separate warning corrections. These are recorded observations. The standalone editor has no connection to the controller or to the appliances.
 

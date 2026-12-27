@@ -151,15 +151,15 @@ function render(dialog){
  const label=element('strong',document.documentElement.dataset.edition==='offline'?'Offline validation only':'Live deployment by operation');
  const offline=document.documentElement.dataset.edition==='offline';
  const summary=element('p',offline?'Plan and verify changes on this computer. The offline edition cannot contact a device.':
-  'Studio 1.0 supports one standalone LTM change through the local operator command. Your browser cannot write to a device. Each deployment requires fresh target verification and a tested inverse.');
+  'Sign in on an enrolled operator controller to check a wizard transaction against a standalone BIG-IP. Studio verifies the current configuration, MCPD response, service and rollback before live approval.');
  summary.id='readinessSummary';
  intro.append(label,summary);
  if(!offline){
-  intro.append(element('h3','Standalone LTM · Pool priority'),
+  intro.append(element('h3','Recorded standalone example · Pool priority'),
    element('p','TMOS 17.5.1.6 build 0.0.25 · ASM + LTM or APM + LTM. The tested service moves qa_backend_b on qa_origin from priority 5 to 15. Rollback restores 5.'),
    element('p','From the enrolled Linux controller, run the review command first. Check the target and traffic impact before approving.'),
    element('code','node scripts/studio-live.mjs review'),
-   element('p','Other configurations stay in review. Historical lab incidents and HA results below apply to their own tests. They cannot authorize this change.'));
+   element('p','The command shown here is for this example. For other supported plans, use Check on enrolled BIG-IP at Approval. Offline results alone cannot authorize deployment.'));
  }
  const local=document.documentElement.dataset.localSummary==='yes';
  if(local){

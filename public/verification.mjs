@@ -431,7 +431,8 @@ export async function reviewComparisons(baseline,proposal,labProfile,tx,evidence
   return diagram;
 }
 
-export function verification({$,work,api,secured,host,download}){
+import {planActions} from './plan-actions.mjs';
+export function verification({$,work,api,secured,host,download,livePlans}){
   const dialog=$('verifyDialog'),commands=$('vBatch');
   let staged=null,planView=false,labProfile=null,exportInputs=null,editSession=null;
   const merging=()=>!planView&&$('vFormat').value==='merge';
@@ -1331,8 +1332,12 @@ export function verification({$,work,api,secured,host,download}){
     if(diagram)$('vItems').append(diagram.panel);
     if(tx){
       item('Dry run scope',(merge?'Configuration merge':'TMSH transaction')+' · '+(tx.target_version||tx.version||'Version unknown')+' · '+(snapshot?'Inspected VE baseline':'Local baseline')+'. This check makes no changes.');
+      if(livePlans?.()&&!merge&&!waf&&!blocked&&!constraint&&generatedRecovery(tx)){
+        const token=generation,proposal=commands.value;
+        planActions($('vItems'),api,proposal.trim(),()=>dialog.open&&token===generation&&commands.value===proposal&&sameInputs(draft)&&livePlans());
+      }
       const priority='modify ltm pool /Common/qa_origin members modify { /Common/qa_backend_b:8443 { priority-group 15 } }';
-      if(document.documentElement?.dataset?.edition!=='offline'&&!merge&&!waf&&!blocked&&!uncertain&&
+      if(!livePlans?.()&&document.documentElement?.dataset?.edition!=='offline'&&!merge&&!waf&&!blocked&&!uncertain&&
           tx.status==='PASS'&&tx.rollback_gate?.verified&&commands.value.trim()===priority&&
           tx.generated_rollback?.script?.trim()===priority.replace('group 15','group 5'))
         item('Review on the operator controller','This edit moves traffic to B. Run node scripts/studio-live.mjs review on the enrolled controller. Studio checks the actual running state, service and inverse before allowing deployment. This file cannot authorize a change.');

@@ -28,8 +28,12 @@ export async function cleanupPlans(guest,confirm,grant,root,index){
   'keys='+quote('ltm node /Common/studio_trial_node|ltm pool /Common/studio_trial_pool'),
   'remove=('+[...p.undo.split('\n'),...controllerUndo].map(quote).join(' ')+')',
   '(',guestFile.split('expected=$first')[0],
-  'expected=$first',
-  '[[ $(awk \'{print $5}\' <<< "$first") = '+dirty+' && $(other) = '+p.untouched+' ]] || exit 81',
+  // The temporary backends are down outside isolation. Wait for both monitors
+  // to recover, then prove the sole delta from the dirty digest is their state.
+  'for i in {1..30};do [[ $(other) = '+p.untouched+' ]] && break; sleep 1;done',
+  'expected=$(snapshot) && [[ $(other) = '+p.untouched+' ]] || exit 81',
+  'down=$(tmsh -q -c "cd /; list recursive" | sed "/^ltm pool Common\\\\/qa_origin {/,/^}/s/state up/state down/" | digest) || exit 81',
+  '[[ "$down" = '+dirty+' ]] || exit 85',
   'guard_submission && batch "${remove[@]}" && guard_submission || exit 82',
   '[[ $(commit_priority "${remove[@]}") = CLEAN ]] || exit 83',
   'now=$(snapshot) && [[ $(awk \'{print $5}\' <<< "$now") = '+ref.running+' ]] || exit 84',
