@@ -64,7 +64,11 @@ restore(){
  [[ $expected = "$changed" && $changed != "$original" ]] &&
  guard_submission && untouched_after && batch "${reverse[@]}" || return 1
  pending=no
- commit "${reverse[@]}" && same "$original" || return 1
+ commit "${reverse[@]}" || return 1
+ if [[ $format = 2 && -n $monitor_keys$reverse_monitor_keys ]]; then
+  monitor_keys="$reverse_monitor_keys" wait_monitors "$original" || return 1
+ else same "$original" || return 1
+ fi
  expected=$original
  guard_submission
 }
@@ -81,6 +85,11 @@ read_verb && guard_submission || exit 87
 if [[ $action = review && $verb = CLOSE ]];then echo CLOSED; exit 0; fi
 if [[ $action = deploy && $verb = APPLY ]];then
  commit "${forward[@]}" || exit 88
+ # A monitor can report "checking" during its first interval. Do not
+ # retain that transient state. A settled failure still needs the exact
+ # changed snapshot, guarded inverse and controller restoration receipt.
+ readiness=REVERSIBLE
+ if [[ $format = 2 ]]; then wait_monitors || readiness=MONITOR_FAILED; fi
  changed=$(snapshot) && [[ $changed != "$original" ]] && untouched_after || exit 89
  expected=$changed
  pending=yes
@@ -89,9 +98,9 @@ if [[ $action = deploy && $verb = APPLY ]];then
  inventory | base64 -w0 || exit 91
  echo
  batch "${reverse[@]}" && guard_submission || exit 92
- echo REVERSIBLE
+ echo "$readiness"
  read_verb && guard_submission || exit 93
- if [[ $verb = RETAIN ]];then pending=no; echo RETAINED; exit 0; fi
+ if [[ $verb = RETAIN && $readiness = REVERSIBLE ]];then pending=no; echo RETAINED; exit 0; fi
 fi
 [[ $verb = RESTORE && ( $action = rollback || $pending = yes ) ]] && restore || exit 94
 echo RESTORED

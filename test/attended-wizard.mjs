@@ -1,5 +1,6 @@
 // Only these fixed proposals are available to the paired QA reservation.
 // Nothing from the network selects a command, probe result or inverse.
+import {readFileSync} from 'node:fs';
 import {DatabaseSync} from 'node:sqlite';
 import {spawnSync} from 'node:child_process';
 import assert from 'node:assert/strict';
@@ -52,6 +53,14 @@ export async function wizardTrial(step,guest,client,confirm,ref,path,stage,linkP
    groups[group]=await wizardTrial('wizard-'+group,guest,client,confirm,ref,path,stage);
   }
   return {status:'OBSERVED',productionApproved:false,groups};
+ }
+ if(step==='wizard-service'){
+  // Check the appliance's monitor query and timeout before committing.
+  await confirm();
+  const monitor=readFileSync(new URL('../lib/plan-monitor.sh',import.meta.url),'utf8').replaceAll('\r','');
+  const probe=spawnSync('/usr/bin/ssh',[...guest,'bash -s'],{input:monitor+'\nmonitor_keys=/Common/qa_origin wait_monitors </dev/null\n',stdio:['pipe','ignore','ignore'],timeout:55000});
+  if(probe.status!==0)throw Error('MONITOR_PROBE');
+  stage('monitor-ready');
  }
  const retained=[],events=[],samples=[],proposals=[],tasks=[];
  const db=new DatabaseSync(path);
