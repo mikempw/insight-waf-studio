@@ -1,0 +1,150 @@
+# Only the two pinned RC.46 declarations, on the isolated ASM + LTM VE.
+# This subshell inherits the controller's writer lock and fixed inverse.
+unset LC_ALL
+same(){ local now; now=$(snapshot) && [[ "$now" = "$1" ]]; }
+unchanged_files(){
+ local files
+ files=$(sha256sum /config/bigip.conf /config/bigip_base.conf | digest) &&
+  [[ $files = "$saved" ]] && check_lock
+}
+no_policies(){
+ local policies
+ policies=$(tmsh -q list asm policy) && [[ -z $policies ]]
+}
+baseline(){
+ expected=$first
+ unchanged_files && no_policies && guard_submission
+}
+approved(){
+ local verb
+ IFS= read -r -t 30 -u 3 verb && [[ "$verb" = "$1" ]]
+}
+first=$(snapshot) || exit 70
+[[ "$first" = "17.5.1.6 0.0.25 nominal Standalone $running "* ]] || exit 71
+levels=$(tmsh -q list sys provision level | awk '$1=="sys"{m=$3} $1=="level"&&$2!="none"{print m}' | sort | paste -sd,) || exit 72
+[[ "$levels" = asm,ltm ]] && baseline || exit 73
+empty=$(tmsh -q -c 'cd /; list net vlan recursive; list net self recursive; list ltm node recursive; list ltm pool recursive; list ltm virtual recursive; list ltm virtual-address recursive') &&
+ [[ -z $empty ]] || exit 74
+listing=$(tmsh -q -c 'cd /; list recursive') || exit 75
+[[ ! $listing =~ Common/(Drafts/)?qa_ && $listing != *ASM_qa_* ]] || exit 76
+unset listing
+reverse=()
+for obj in "${objects[@]}";do
+ tmsh -q -c "list ${obj% *}" >/dev/null || exit 77
+ reverse+=("delete $obj")
+done
+
+# Check the whole raw configuration outside the exact fixture. Only the
+# implicit virtual address and the ASM-generated profile can accompany it.
+owned(){
+ local rest
+ rest=$(tmsh -q -c 'cd /; list recursive' | awk '
+ BEGIN{
+  fixture["ltm virtual Common/qa_service"]=1
+  fixture["ltm policy Common/qa_enforce"]=1
+  fixture["asm policy Common/qa_guard"]=1
+  fixture["ltm pool Common/qa_pool"]=1
+  fixture["ltm profile server-ssl Common/qa_guard_tls"]=1
+  fixture["ltm node Common/qa_a"]=1
+  fixture["ltm node Common/qa_b"]=1
+  fixture["ltm virtual-address Common/198.51.100.91"]=0
+  fixture["security bot-defense asm-profile Common/ASM_qa_guard"]=0
+ }
+ /^[^[:space:]}]/ {
+  if(skip)exit 1
+  key=$0
+  sub(/ \{( \})?$/,"",key)
+  sub(/ \/Common\//," Common/",key)
+  if(key in fixture){
+   if(++seen[key]!=1)exit 1
+   skip=($0 !~ / \{ \}$/)
+   next
+  }
+ }
+ skip {if($0=="}")skip=0;next}
+ {print}
+ END{
+  if(skip)exit 1
+  for(key in fixture)if(fixture[key] && seen[key]!=1)exit 1
+ }' | digest) && [[ $rest = "$running" ]]
+}
+mode_is(){
+ tmsh -q list asm policy /Common/qa_guard blocking-mode |
+  awk -v want="$1" '
+   NR==1 && /^asm policy (\/?Common\/)?qa_guard \{$/ {next}
+   NR==2 && $0=="    blocking-mode " want {next}
+   NR==3 && $0=="}" {next}
+   {exit 1}
+   END {if(NR!=3)exit 1}'
+}
+readback(){
+ local obj body short
+ for obj in "${objects[@]}";do
+  body=$(tmsh -q -c "list $obj") || return 1
+  short=${obj##*/}
+  grep -Eq "^${obj% *} (/Common/|Common/)?$short [{]" <<< "$body" || return 1
+  case "$obj" in
+   'ltm virtual '*)
+    grep -Eq '^[[:space:]]+(/?Common/)?qa_enforce [\{]' <<< "$body" &&
+     grep -Eq '^[[:space:]]+(/?Common/)?websecurity [\{]' <<< "$body" || return 1 ;;
+   'ltm policy '*)
+    grep -Eq '^[[:space:]]+policy (/?Common/)?qa_guard$' <<< "$body" || return 1 ;;
+  esac
+ done
+ mode_is "$1" && owned
+}
+restore(){
+ # A failure during deletion is uncertain. Never replay the delete batch.
+ unchanged_files && owned || return 1
+ loaded=uncertain
+ cleanup || return 1
+ sleep 3
+ if ! baseline;then
+  sleep 3
+  if ! baseline;then
+   # Use the RC.46 parent lifecycle only if the exact generated profile
+   # explains all drift and no ASM policy remains. Never delete BOT directly.
+   unchanged_files && no_policies && reconcile_asm >/dev/null || return 1
+  fi
+ fi
+ baseline && sleep 2 && baseline || return 1
+ loaded=no
+}
+tmp=$(mktemp /var/tmp/studio-guard.XXXXXXXX) || exit 78
+loaded=no
+finish(){
+ local rc=$?
+ trap - EXIT
+ trap '' HUP INT TERM
+ if [[ $loaded = yes ]];then restore || rc=97;fi
+ if [[ $loaded != no ]] || ! baseline;then rc=98;fi
+ rm -f -- "$tmp" || rc=99
+ exit "$rc"
+}
+trap finish EXIT
+trap 'exit 96' HUP INT TERM
+for id in 32 44 32;do
+ (( SECONDS < 230 )) || exit 79
+ index=0;mode=enabled
+ if [[ $id = 44 ]];then index=1;mode=disabled;fi
+ printf '%s' "${blobs[index]}" | base64 -d >"$tmp" &&
+  [[ $(digest <"$tmp") = "${hashes[index]}" ]] || exit 80
+ baseline || exit 81
+ response=$(tmsh -q load sys config verify merge file "$tmp" 2>&1) || exit 82
+ [[ ! "${response,,}" =~ warning|error|invalid:|denied|fail: ]] && baseline || exit 83
+ echo "VERIFIED $id"
+ approved LOAD && baseline || exit 84
+ loaded=yes
+ response=$(tmsh -q load sys config merge file "$tmp" 2>&1) || exit 85
+ [[ ! "${response,,}" =~ warning|error|invalid:|denied|fail: ]] || exit 86
+ # Let the background publisher and unreachable fixture monitors settle.
+ sleep 4
+ readback "$mode" || exit 87
+ expected=$(snapshot) && unchanged_files && guard_submission || exit 88
+ validation=$(interactive_check "${reverse[@]}") && [[ $validation = CLEAN ]] || exit 89
+ guard_submission && readback "$mode" || exit 90
+ echo "READBACK $mode"
+ approved REMOVE && guard_submission && unchanged_files || exit 91
+ restore || exit 92
+ echo "RESTORED $id"
+done
