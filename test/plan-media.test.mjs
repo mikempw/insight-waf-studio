@@ -66,3 +66,23 @@ test('interface references must be unique absolute Common names paired with data
   '/Common/../name,1.1','/Common/name,1.1\n','/Common/bad\\name,1.1'])
   assert.notEqual(run(refs).status,0,refs);
 });
+
+test('two stable post-link observations are required before retaining a port', {skip},()=>{
+ for(const state of ['ok','absent','flap']){
+  const result=spawnSync(bash,['-c',`set -o pipefail
+${helper}
+stable_virtual_time(){ cat; }
+digest(){ sha256sum | cut -c1-64; }
+ticks=0
+sleep(){ ticks=$((ticks+1)); }
+tmsh(){
+ if [[ $state = absent || $ticks = 0 || $state = flap && $((ticks%2)) = 0 ]];then
+  printf '%s' "$inactive"
+ else
+  printf '%s' "$active"
+ fi
+}
+wait_interfaces && [[ $ticks = 2 ]]`],{encoding:'utf8',env:{...process.env,interface_refs:first,state,active:port('1.1',speed),inactive:port('1.1','')}});
+  assert.equal(result.status===0,state==='ok',result.stderr);
+ }
+});

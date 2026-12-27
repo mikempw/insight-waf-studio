@@ -43,3 +43,21 @@ studio_media_listing(){
   for(port in wanted)if(seen[port]!=1 || removed[port]!=1)exit 1
  }'
 }
+
+# A new untagged port can negotiate after commit. Do not use the instant
+# between activation and the speed appearing as a rollback reference.
+wait_interfaces(){
+ local deadline=$((SECONDS+30)) previous='' sample i
+ [[ -n ${interface_refs:-} ]] || return 1
+ for i in {1..12};do
+  if sample=$(set -o pipefail
+    tmsh -q -c 'cd /; list recursive' 2>/dev/null |
+    studio_media_listing "$interface_refs" | stable_virtual_time | digest
+   ) && [[ -n $sample ]];then
+   if [[ $previous = "$sample" ]] && ((SECONDS<deadline)); then return 0; fi
+   previous=$sample
+  else previous=''; fi
+  ((SECONDS<deadline)) && sleep 2 || return 1
+ done
+ return 1
+}

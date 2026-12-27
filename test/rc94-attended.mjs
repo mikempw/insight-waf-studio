@@ -159,6 +159,7 @@ export async function exercise(scope,host,sockets,anchor,step,side){
       return true;
      });
     }catch(error){
+     if(/^[A-Z_]{2,40}$/.test(error.message))stage('failure-'+error.message);
      await authorized();
      try{baseline()}catch{
       const {interfaceRecovery}=await import('./interface-recovery.mjs');

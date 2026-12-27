@@ -101,7 +101,10 @@ if [[ $action = deploy && $verb = APPLY ]];then
  # retain that transient state. A settled failure still needs the exact
  # changed snapshot, guarded inverse and controller restoration receipt.
  readiness=REVERSIBLE
- if [[ $format = 2 ]]; then wait_monitors || readiness=MONITOR_FAILED; fi
+ if [[ $format = 2 ]]; then
+  wait_monitors || readiness=MONITOR_FAILED
+  if [[ -n ${interface_refs:-} ]]; then wait_interfaces || readiness=INVENTORY_FAILED; fi
+ fi
  changed=$(snapshot) && [[ $changed != "$original" ]] && untouched_after || exit 89
  expected=$changed
  pending=yes
