@@ -20,7 +20,7 @@ const check=ok=>{if(!ok)throw Error('Attended exercise unconfirmed')};
 const root=userInfo().homedir+'/.local/state/insight-studio';
 export function trialCode(){
  return sha(JSON.stringify([recoveryCode(),poolImplementation(),...['rc94-attended.mjs','rc51-pair.mjs',
-  'live-priority-ve.mjs','../lib/verified-plan.mjs','../lib/plan-runtime.mjs','../lib/plan-journal.mjs','../lib/plan-mcp.mjs','../lib/plan-guest.sh',
+  'live-priority-ve.mjs','../lib/verified-plan.mjs','../lib/plan-runtime.mjs','../lib/plan-journal.mjs','../lib/plan-mcp.mjs','../package-lock.json','../lib/studio-mcp.mjs','../lib/plan-tools.mjs','../lib/plan-guest.sh',
   '../public/change-wizard.mjs','../public/rollback-evidence.mjs','../lib/live-qualification.mjs','../evidence/live-1.0.json','../lib/live-priority.mjs','../lib/live-guest.sh','../lib/live-guard.sh','../lib/live-verify.mjs',
   'plan-cleanup.mjs','rc94-isolated.mjs','rc94-workflow.mjs','rc94-guard.sh','rc50-channel.sh','rc50-journal.mjs','rc91-transaction-replay.mjs',
   '../offline/bin/linux-x86_64/bigip-offline','../scripts/rc94-audit.mjs']

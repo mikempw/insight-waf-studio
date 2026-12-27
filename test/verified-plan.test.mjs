@@ -7,7 +7,7 @@ const lacksEngine=!existsSync(nativePath);
 import {editorRows,profileRows,routeRows} from '../public/recorded-batches.mjs';
 import {ruleBatch,ruleModel,catalog,contract} from '../public/change-wizard.mjs';
 import {compileProposal,inverseLines,modelListing,qualifyTransaction} from '../lib/verified-plan.mjs';
-import {readback,planRequest,dispatchPlan} from '../lib/plan-mcp.mjs';
+import {readback,planRequest,callPlan} from '../lib/plan-mcp.mjs';
 import {planJournal} from '../lib/plan-journal.mjs';
 import {servicePolicy} from '../scripts/studio-plans.mjs';
 import {operation,allowed} from '../access.mjs';
@@ -106,9 +106,9 @@ test('malformed proposals, raw control commands and client assertions cannot rea
   for(const role of ['analyst','operator','auditor'])assert.equal(allowed(role,op),false);
   assert.throws(()=>planRequest(action,{approved:true,verified:true,receipt:'a'.repeat(64),change:node}));
  }
- for(const method of ['tools/call','deploy']){
-  await assert.rejects(dispatchPlan({jsonrpc:'2.0',id:1,method,params:{name:'studio_priority_deploy',arguments:{receipt:'a'.repeat(64)}}},
-   {confirm(){throw Error('unexpected transport')}}),/PROTOCOL|ACTION|TOOL/);
+ for(const action of ['tools/call','studio_priority_deploy','deploy']){
+  await assert.rejects(callPlan(action,{receipt:'a'.repeat(64),approved:true},
+   {confirm(){throw Error('unexpected transport')}}),/ACTION|RECEIPT/);
  }
  assert.throws(()=>servicePolicy('{"before":"ok","after":"ok"}'));
  assert.equal(outcome({status:'RECOVERED_FAILURE'}),'failed');

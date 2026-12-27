@@ -7,7 +7,7 @@ OPERATOR-1.0.md STUDIO-DEPLOYMENT.md APPLICATIONS.md studio.mjs Dockerfile.contr
  inactive.mjs lab-client.mjs lab-mcp.mjs lab.mjs sandbox.mjs vulnerabilities.mjs
  revisions.mjs compatibility.mjs trusted.mjs replay/examples/live.config.json
  lib/approval-inbox.mjs lib/controller-summary.mjs lib/execution-journal.mjs lib/recovery-proof.mjs
- scripts/studio-plans.mjs lib/plan-journal.mjs lib/plan-mcp.mjs lib/plan-guest.sh lib/verified-plan.mjs
+ scripts/studio-plans.mjs lib/plan-journal.mjs lib/plan-mcp.mjs lib/studio-mcp.mjs lib/plan-tools.mjs lib/plan-guest.sh lib/verified-plan.mjs
  lib/plan-qualification.mjs evidence/live-plans.json
  evidence/live-1.0.json
  scripts/studio-live.mjs
