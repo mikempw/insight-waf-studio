@@ -11,7 +11,7 @@ import {sandboxClosure} from '../scripts/rc94-audit.mjs';
 import {poolImplementation} from '../lib/rc94-admission.mjs';
 import {deploymentJournal} from '../lib/rc88-deployment-journal.mjs';
 import {connect,isolated,observe} from './rc94-isolated.mjs';
-import {wizardScope} from './attended-wizard.mjs';
+import {wizardScope,wizardTrial} from './attended-wizard.mjs';
 import {qualifyLive} from './live-priority-ve.mjs';
 import {workflow} from './rc94-workflow.mjs';
 import {paired} from './rc51-pair.mjs';
@@ -22,7 +22,7 @@ const root=userInfo().homedir+'/.local/state/insight-studio';
 export function trialCode(){
  return sha(JSON.stringify([recoveryCode(),poolImplementation(),...['rc94-attended.mjs','rc51-pair.mjs',
   'attended-wizard.mjs','wizard-ltm-qualification.mjs','wizard-profile-qualification.mjs','wizard-network-qualification.mjs',
-  'live-priority-ve.mjs','../lib/verified-plan.mjs','../lib/plan-runtime.mjs','../lib/plan-journal.mjs','../lib/plan-mcp.mjs','../package-lock.json','../lib/studio-mcp.mjs','../lib/plan-tools.mjs','../lib/plan-guest.sh',
+  'live-priority-ve.mjs','../lib/verified-plan.mjs','../lib/plan-runtime.mjs','../lib/plan-journal.mjs','../lib/plan-mcp.mjs','../package-lock.json','../lib/studio-mcp.mjs','../lib/plan-tools.mjs','../lib/plan-guest.sh','../lib/plan-times.sh','../lib/plan-profiles.sh','../lib/plan-defaults.sh','../lib/plan-domain.sh',
   '../public/change-wizard.mjs','../public/rollback-evidence.mjs','../lib/live-qualification.mjs','../evidence/live-1.0.json','../lib/live-priority.mjs','../lib/live-guest.sh','../lib/live-guard.sh','../lib/live-verify.mjs',
   'plan-cleanup.mjs','rc94-isolated.mjs','rc94-workflow.mjs','rc94-guard.sh','rc50-channel.sh','rc50-journal.mjs','rc91-transaction-replay.mjs',
   '../offline/bin/linux-x86_64/bigip-offline','../scripts/rc94-audit.mjs']
@@ -88,7 +88,7 @@ export async function exercise(scope,host,sockets,anchor,step,side){
   return result;
  }
  const wizard=wizardScope(step);
- if(wizard)check(step==='wizard-survey'&&grant.wizardFixture===wizard);
+ if(wizard)check(grant.wizardFixture===wizard);
  check(scope==='workflow94'&&(wizard||['clean','lost-ack','qualify','plans','cleanup-plans','inventory','service-plan'].includes(step)));
  const ref=grant.references[index],key=step+side;
  const requestId='trial-'+intent.slice(0,24)+'-'+key;
@@ -108,8 +108,24 @@ export async function exercise(scope,host,sockets,anchor,step,side){
   if(step==='plans')check(grant.wizardFixture==='studio_trial_node+studio_trial_pool');
   let seq=0;
   const stage=name=>record(key+'-stage-'+(++seq),name);
-  const result=await isolated(links[index],index,ref,(guest,client,confirm)=>
-   qualifyLive(guest,client,async()=>{check(current());await confirm()},ref,prefix+key+'.sqlite',stage,wizard?step:step==='service-plan'?'service':step==='inventory'?'inventory':step==='plans'));
+  const result=await isolated(links[index],index,ref,async(guest,client,confirm)=>{
+   if(step==='wizard-interface'){
+    // The interface must start unused. The normal HTTP fixture owns 1.1.
+    const file=prefix+key+'.sqlite';
+    writeFileSync(file,'',{mode:0o600,flag:'wx',flush:true});
+    const phases=[];
+    const r=await wizardTrial(step,guest,client,async()=>{check(current());await confirm()},ref,file,stage,(phase,db)=>{
+     const running=phase==='after'?JSON.parse(db.prepare("SELECT plan FROM changes WHERE stage='DISPATCHING'").get().plan).changed.split(' ')[4]:ref.running;
+     const seen=observe(links[index],index,running);
+     check(seen.running===running&&seen.saved===ref.saved&&seen.boot===ref.boot&&seen.modules===ref.modules);
+     phases.push(phase);
+     return true;
+    });
+    check(same(phases,['before','before','after','before']));
+    return {...r,managementChecks:phases,cleanup:true};
+   }
+   return qualifyLive(guest,client,async()=>{check(current());await confirm()},ref,prefix+key+'.sqlite',stage,wizard?step:step==='service-plan'?'service':step==='inventory'?'inventory':step==='plans');
+  });
   check(current());
   record(key+'-result',result);
   return {result:'OBSERVED',...result};

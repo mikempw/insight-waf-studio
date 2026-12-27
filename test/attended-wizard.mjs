@@ -13,6 +13,7 @@ import {profileBatch,attachBatch} from './wizard-profile-qualification.mjs';
 
 const suites={
  'wizard-survey':[serviceBatch],
+ 'wizard-preflight':[],
  'wizard-service':[serviceBatch,editBatch,attachBatch],
  'wizard-ssl':[profileBatch],
  'wizard-network':networkBatches,
@@ -68,6 +69,18 @@ export async function wizardTrial(step,guest,client,confirm,ref,path,stage,linkP
     assert.ok((await call('status',{})).receipt===receipt);
     await assert.rejects(call('deploy',{receipt}),/CONSUMED/);
    }
+   if(step==='wizard-preflight'){
+    const [mtu,automatic,self,route,domain]=networkBatches[0].split('\n');
+    const joins=(...args)=>args.join('\n');
+    for(const [name,change] of Object.entries({ssl:profileBatch,mtu,automatic,domain,self:joins(mtu,self),route:joins(mtu,self,route),
+     pair:joins(mtu,automatic),network:networkBatches[0],clientRoute:route.replace('192.0.2.130','198.18.77.2')})){
+     try{await call('review',{change});stage(name+'-reviewed')}
+     catch(e){
+      if(!/^(?:RUST_[A-Z_]+|ROLLBACK_BLOCK|MCPD_(?:FORWARD|INVERSE)_UNCONFIRMED|UNSUPPORTED_INVERSE)$/.test(e.message))throw e;
+      stage(name+'-'+e.message);
+     }
+    }
+   }
    if(step==='wizard-survey'){
     await confirm();
     facts(guest,stage);
@@ -84,6 +97,6 @@ export async function wizardTrial(step,guest,client,confirm,ref,path,stage,linkP
   }
   assert.equal((await call('status',{})).status,'AVAILABLE');
   return {version:'17.5.1.6',build:'0.0.25',modules:ref.modules,proposals,tasks,events,samples,
-   replayRejected:true,productionApproved:false,status:step==='wizard-survey'?'DIAGNOSTIC':'OBSERVED'};
+   replayRejected:true,productionApproved:false,status:['wizard-survey','wizard-preflight'].includes(step)?'DIAGNOSTIC':'OBSERVED'};
  }finally{db.close()}
 }
