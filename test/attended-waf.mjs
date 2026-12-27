@@ -61,6 +61,7 @@ function program({boot,running,saved}){
   'hashes=('+digests.join(' ')+')',
   'blobs=('+rows.map(r=>Buffer.from(r.text).toString('base64')).join(' ')+')',
   rc46.slice(start,end),"create='"+explicitCreate+"'","remove='"+explicitDelete+"'",
+  "declaration="+hash(rows[1].text.split('\n')[1]+'\n'),
   read('attended-waf-export.sh'),read('attended-waf.sh'),')'].join('\n');
 }
 export async function guard(guest,client,confirm,reference){

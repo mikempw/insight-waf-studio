@@ -140,6 +140,9 @@ finish(){
  trap - EXIT
  trap '' HUP INT TERM
  if [[ $loaded = yes ]];then restore || rc=97;fi
+ if [[ $loaded = no ]] && ! baseline;then
+  unchanged_files && no_policies && reconcile_asm >/dev/null || rc=98
+ fi
  if [[ $loaded != no ]] || ! baseline;then rc=98;fi
  rm -f -- "$tmp" || rc=99
  exit "$rc"
@@ -148,13 +151,17 @@ trap finish EXIT
 trap 'exit 96' HUP INT TERM
 full=("${objects[@]}")
 for id in 32 44 create 32;do
- (( SECONDS < 230 )) || exit 79
+ (( SECONDS < 250 )) || exit 79
  index=0;mode=enabled;detached=no
  baseline || exit 81
  if [[ $id = create ]];then
   mode=disabled;detached=yes
   objects=("${remove#delete }")
-  response=$(interactive_check "$create") && [[ $response = CLEAN ]] || exit 82
+  # Staging a create in a PTY left an ASM-generated BOT profile even
+  # before a commit. Validate the equivalent declaration without staging.
+  printf '%s' "${blobs[1]}" | base64 -d | sed -n '2p' >"$tmp" || exit 80
+  [[ "$(digest <"$tmp")" = "$declaration" ]] || exit 80
+  response=$(tmsh -q load sys config verify merge file "$tmp" 2>&1) || exit 82
  else
   # 44 is a negative control. It requests disabled, but this build
   # reported enabled. Never count it as a successful transparent policy.

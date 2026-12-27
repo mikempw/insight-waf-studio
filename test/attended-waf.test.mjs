@@ -46,6 +46,7 @@ const script=['set -o pipefail',
  'hashes=('+rows.map(r=>hash(r.text)).join(' ')+')',
  'blobs=('+rows.map(r=>Buffer.from(r.text).toString('base64')).join(' ')+')',
  `
+declaration=${hash(rows[1].text.split('\n')[1]+'\n')}
 create='${explicitCreate}'
 remove='${explicitDelete}'
 check_export(){ [[ $fault != wrong_export ]] || return 44; }
@@ -61,7 +62,7 @@ snapshot(){
  if [[ -e loaded || -e orphan ]];then d=changed;fi
  echo "17.5.1.6 0.0.25 nominal Standalone $d ltm network"
 }
-interactive_check(){ [[ ( $# = 7 || ( $# = 1 && ( $1 = "$create" || $1 = "$remove" ) ) ) && $fault != inverse ]] && echo CLEAN; }
+interactive_check(){ [[ ( $# = 7 || ( $# = 1 && ( $1 = "$remove" ) ) ) && $fault != inverse ]] && echo CLEAN; }
 mktemp(){ command mktemp local.XXXXXXXX; }
 sleep(){ :; }
 tmsh(){
