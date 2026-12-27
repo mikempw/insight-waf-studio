@@ -157,7 +157,7 @@ for(const [name,fault,stuck,probeFails,expected] of [
    const host={db,actor:hash('operator'),target:hash('synthetic'),confirm(){},
      probe(phase){probes.push(phase);return !probeFails||probes.length<3},
      guest(code){
-       const start=code.lastIndexOf('\nformat=2\nprofile_refs=');
+       const start=code.lastIndexOf('\nformat=2\n');
        assert.ok(start>0&&code.endsWith('\n(\n'+guest+'\n)'));
        writeFileSync(join(opts.cwd,'fixture.sh'),fixture+code.slice(start));
        return spawn(bash,['--noprofile','--norc','fixture.sh'],opts);

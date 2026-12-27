@@ -6,7 +6,9 @@ same(){ local now; now=$(snapshot) && [[ $now = "$1" ]]; }
 batch(){ local r; r=$(interactive_check "$@") && [[ $r = CLEAN ]]; }
 inventory(){
  if [[ $format = 2 ]]; then scoped_defaults || return 1; else scoped_ltm || return 1; fi
- tmsh -q -c 'cd /; list net vlan recursive' || return 1
+ if [[ $format = 2 && -n ${interface_refs:-} ]]; then scoped_vlans || return 1
+ else tmsh -q -c 'cd /; list net vlan recursive' || return 1
+ fi
  if [[ $network_plan = yes ]]; then
   tmsh -q -c 'cd /; list net route-domain recursive; list net self recursive; list net route recursive' || return 1
  fi
@@ -19,9 +21,10 @@ inventory(){
 }
 # Bind all other objects even for creates with appliance-assigned defaults.
 other(){
- local result
+ local result media=${2:-raw}
  result=$(tmsh -q -c 'cd /; list recursive' |
- { if [[ $format = 2 ]]; then studio_domain_listing "$1" "$keys" | stable_virtual_time; else cat; fi; } | awk -v keys="$keys" '
+ { if [[ $format = 2 ]]; then studio_domain_listing "$1" "$keys" | stable_virtual_time; else cat; fi; } |
+ { if [[ $media = active ]]; then studio_media_listing "$interface_refs"; else cat; fi; } | awk -v keys="$keys" '
  BEGIN {n=split(keys,k,"|"); for(i=1;i<=n;i++) touched[k[i]]=1}
  /^[^[:space:]}]/ {
   key=$0
@@ -35,13 +38,22 @@ other(){
 }
 untouched_after(){
  local value
- value=$(other changed) && [[ $value = "$untouched" ]]
+ value=$(other changed) || return 1
+ [[ $value = "$untouched" ]] && return 0
+ # A newly bound interface can acquire a negotiated speed. Accept the
+ # alternative only if every other byte matches the original projection.
+ [[ $format = 2 && -n ${interface_refs:-} ]] &&
+ value=$(other changed active) && [[ $value = "$untouched" ]]
 }
 expected=$first
 guard_submission || exit 81
 phase=original
 if [[ $action = rollback ]]; then phase=changed; fi
 rest=$(other "$phase") || exit 82
+if [[ $phase = changed && $rest != "$untouched" ]]; then
+ untouched_after || exit 82
+ rest=$untouched
+fi
 echo "INFO $boot $rest"
 inventory | base64 -w0 || exit 83
 echo
@@ -65,7 +77,7 @@ restore(){
  guard_submission && untouched_after && batch "${reverse[@]}" || return 1
  pending=no
  commit "${reverse[@]}" || return 1
- if [[ $format = 2 && -n $monitor_keys$reverse_monitor_keys ]]; then
+ if [[ $format = 2 && -n $monitor_keys$reverse_monitor_keys${interface_refs:-} ]]; then
   monitor_keys="$reverse_monitor_keys" wait_monitors "$original" || return 1
  else same "$original" || return 1
  fi
