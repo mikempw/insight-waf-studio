@@ -4,7 +4,7 @@ import {isIPv4} from 'node:net';
 import {spawnSync} from 'node:child_process';
 import {sha} from '../lib/rc88-saved-config.mjs';
 const check=x=>{if(!x)throw Error('Temporary disk provenance unconfirmed')};
-export function copyScript(id){
+export function copyScript(id,returned=false){
  check(Number.isSafeInteger(id)&&id>0);
  return 'id='+id+'\n'+`set -euo pipefail
 export LC_ALL=C
@@ -27,17 +27,22 @@ tmpvol="\${vol%/*}/$tmpdisk"
 tmpid="$pool:$tmpdisk"
 test "$(pvesm path "$tmpid")" = "/dev/zvol/$tmpvol"
 test "$disk" = "$src,iothread=1,size=114G"
-test "$(zfs get -Hpo value origin "$tmpvol")" = "$ref"
-test "$(blockdev --getsize64 "/dev/zvol/$tmpvol")" = 133143986176
 test "$(blockdev --getsize64 "$path")" = 122406567936
 test "$(zfs get -Hpo value volsize "$vol@$parent")" = 122406567936
+`+(returned?`echo "$cfg"|grep -Fxq "virtio0: $disk"
+test -z "$(echo "$cfg"|grep -E '^unused1:|disk-9292' || true)"
+test ! -e "/dev/zvol/$tmpvol"
+test "$(zfs list -r -H -t snapshot "$vol"|wc -l)" -eq 3
+echo RETURNED
+`:`test "$(zfs get -Hpo value origin "$tmpvol")" = "$ref"
+test "$(blockdev --getsize64 "/dev/zvol/$tmpvol")" = 133143986176
 echo "$cfg"|grep -Fxq "virtio0: $tmpid,iothread=1,size=124G"
 echo "$cfg"|grep -Fxq "unused1: $src"
 test "$(zfs get -Hpo value written@studio92trial124 "$vol")" = 0
 echo UNWRITTEN
-`;
+`);
 }
-export function guardCopy(root,socket,anchor){
+export function guardCopy(root,socket,anchor,returned=false){
  const manifest=readFileSync(root+'/rc57-incidents/expectations.json');
  check(sha(manifest)===anchor);
  const {targets,controller}=JSON.parse(manifest);
@@ -45,7 +50,7 @@ export function guardCopy(root,socket,anchor){
  const st=lstatSync(socket);
  check(st.isSocket()&&st.uid===process.getuid()&&(st.mode&0o077)===0);
  const run=spawnSync('/usr/bin/ssh',['-T','-F','/dev/null','-S',socket,'-oBatchMode=yes',
-  '-oProxyCommand=false','--','root@'+controller,'bash -s'],{input:copyScript(targets[1].id),
+  '-oProxyCommand=false','--','root@'+controller,'bash -s'],{input:copyScript(targets[1].id,returned),
   stdio:['pipe','pipe','ignore'],encoding:'utf8',timeout:20000,maxBuffer:4096});
- check(!run.error&&run.status===0&&run.stdout==='UNWRITTEN\n');
+ check(!run.error&&run.status===0&&run.stdout===(returned?'RETURNED\n':'UNWRITTEN\n'));
 }

@@ -13,7 +13,7 @@ const check=ok=>{if(!ok)throw Error('Recovery inspection incomplete')};
 
 if(import.meta.main)try{
  const args=process.argv.slice(2);
- const maintenance=new Map([['--copy-capacity','trial124-rc92'],['--postcapture','postcapture-rc91'],['--postcompare','postcompare-rc91'],['--postssl','postssl-rc91'],['--postheld','postheld-rc91'],['--postfixes','postfixes-rc91'],['--postcapacity','postcapacity-rc91'],['--postprovision','postprovision-rc91']]);
+ const maintenance=new Map([['--return-ssl','return114-rc92'],['--copy-capacity','trial124-rc92'],['--postcapture','postcapture-rc91'],['--postcompare','postcompare-rc91'],['--postssl','postssl-rc91'],['--postheld','postheld-rc91'],['--postfixes','postfixes-rc91'],['--postcapacity','postcapacity-rc91'],['--postprovision','postprovision-rc91']]);
  const scope=maintenance.get(args[0])??(args[0]==='--inspect-disk'?'diskread-rc91':args[0]==='--check-capacity'?'capacitycheck-rc91':args[0]==='--check-provision'?'provisioncheck-rc91':args[0]==='--read-reviews'?'reviewlist-rc91':args[0]==='--verify-recovery'?'diskcheck-rc91':args[0]==='--requalify'?'requalify-rc91':args[0]==='--capture'?'capture-rc91':args[0]==='--compare'?'compare-rc91':'recovery-rc91');
  const extra=scope==='diskcheck-rc91'||scope==='postcapture-rc91';
  if(scope!=='recovery-rc91')args.shift();
@@ -38,6 +38,10 @@ if(import.meta.main)try{
  if(['capacitycheck-rc91','provisioncheck-rc91'].includes(scope)){
   const {verifyProvisionResult}=await import('../test/rc91-provision-check.mjs');
   verifyProvisionResult(result,scope==='capacitycheck-rc91');
+ }
+ if(scope==='return114-rc92'){
+  const {verifyReturn}=await import('../test/rc91-maintenance.mjs');
+  verifyReturn(result);
  }
  if(scope==='trial124-rc92'){
   const {verifyCopy}=await import('../test/rc91-maintenance.mjs');

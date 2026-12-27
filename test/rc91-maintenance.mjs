@@ -126,9 +126,11 @@ export function parseSSLPair(stdout,snapshot){
   return s==='CLEAN'?'VALIDATED_DISCARDED':s;
  });
 }
-function measure(sample,layout,root,key,capture,copy=false){
+function measure(sample,layout,root,key,capture,diagnostic=null){
+ const copy=diagnostic==='trial124';
  const {result,inputs,current}=sample;
- if(copy){
+ if(diagnostic){
+  check(!capture&&(copy||diagnostic==='return114'));
   check(copyObservation(result)===Boolean(sample.peerBeforeStatus));
  }else diskObservation(result);
  check(result.purpose==='checkpoint-compare'&&result.checkpoint.capturedAt===originalCapture&&
@@ -142,7 +144,7 @@ function measure(sample,layout,root,key,capture,copy=false){
   values[0]===inputs[1][1].snapshot.split(' ')[4]&&new Set(values).size===5);
  const observed=values[3];
  if(capture)check(observed===layout);
- const ref=copy?checkCopyReference(root,key,sample,observed,values[4]):
+ const ref=diagnostic?checkCopyReference(root,key,sample,observed,values[4]):
   maintenanceReference(root,key,sample,observed,values[4],capture);
  check(current.finished===result.finished);
  return ref;
@@ -209,7 +211,7 @@ export async function copyPair(inspect,root,key,socket,anchor){
  const observe=()=>{
   const sample=inspect();
   console.error('Checking copy geometry and encrypted reference');
-  const ref=measure(sample,null,root,key,false,true);
+  const ref=measure(sample,null,root,key,false,'trial124');
   console.error('Checking copy origin and inactive original disk');
   guardCopy(root,socket,anchor);
   return {sample,ref};
@@ -247,5 +249,43 @@ export function verifyCopy(result){
  check(result.purpose==='trial124'&&result.checkpoint.capturedAt===originalCapture&&
   result.maintenance===undefined&&same(result.copy,trialDisk));
  verifyProvisionReports(result,true);
+ return result;
+}
+
+// A reboot can change a protected representation. Compare the encrypted
+// reference diagnostically, never as a raw match or a new checkpoint.
+export async function returnPair(inspect,root,key,socket,anchor){
+ const observe=()=>{
+  const sample=inspect();
+  const ref=measure(sample,null,root,key,false,'return114');
+  guardCopy(root,socket,anchor,true);
+  return {sample,ref};
+ };
+ const first=observe();
+ let last,bindings;
+ try{
+  const pair=first.sample.inputs[1],snapshot=pair[1].snapshot;
+  console.error('Validating returned SSL references');
+  bindings=parseSSLPair(run(pair,bindingScript(snapshot)),snapshot);
+ }finally{
+  last=observe();
+  requireStable(first.sample,last.sample);
+  check(first.ref.copyOnly===true&&same(first.ref,last.ref));
+ }
+ return verifyReturn({...last.sample.result,started:first.sample.result.started,purpose:'return114',
+  authorization:'STUDIO_OPERATOR',independentApprovalRequired:false,deviceWritesEnabled:false,
+  returned:{diskGiB:114,temporaryAttached:false,layoutMatched:true,metadataMatched:true,
+   maintenanceMatched:false,serviceVerified:false,bindings}});
+}
+export function verifyReturn(result){
+ copyObservation(result);
+ const {bindings}=result.returned;
+ check(result.purpose==='return114'&&result.checkpoint.capturedAt===originalCapture&&
+  result.authorization==='STUDIO_OPERATOR'&&result.independentApprovalRequired===false&&result.deviceWritesEnabled===false&&
+  result.maintenance===undefined&&result.copy===undefined&&result.reports===undefined&&
+  Array.isArray(bindings)&&bindings.length===2&&bindings.every(v=>typeof v==='string'&&
+   /^(VALIDATED_DISCARDED|INCONCLUSIVE|REJECTED 01[0-9a-fA-F]{6}:3)$/.test(v))&&
+  same(result.returned,{diskGiB:114,temporaryAttached:false,layoutMatched:true,metadataMatched:true,
+   maintenanceMatched:false,serviceVerified:false,bindings}));
  return result;
 }

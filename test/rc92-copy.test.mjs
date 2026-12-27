@@ -34,3 +34,18 @@ test('RC.92 paired copy checks retain the actual disposition of every fixed prov
   assert.throws(()=>verifyCopy(changed));
  }
 });
+
+test('returned disk observation cannot substitute for provisioning or rollback',async()=>{
+ const {copyScript}=await import('./rc92-copy.mjs');
+ const {verifyReturn}=await import('./rc91-maintenance.mjs');
+ const {request88}=await import('../scripts/rc88-recheck.mjs');
+ const {isInspection}=await import('./rc57-authority.mjs');
+ const cmd=copyScript(123,true);
+ assert.match(cmd,/echo RETURNED/);
+ assert.doesNotMatch(cmd,/echo UNWRITTEN|qm (set|shutdown)|zfs destroy/);
+ assert.ok(isInspection('return11492'));
+ const call=JSON.parse(request88('return114-rc92').trim().split('\n').at(-1));
+ assert.deepEqual(call.params,{name:'bigip_lab_return114_rc92',arguments:{}});
+ const sample=JSON.parse(readFileSync(new URL('rc92-ve-copy.json',import.meta.url)));
+ assert.throws(()=>verifyReturn(sample));
+});
