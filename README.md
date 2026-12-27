@@ -1,4 +1,8 @@
-# Insight BIG-IP Studio RC.91
+# Insight BIG-IP Studio RC.92
+
+[RC.92 handoff](HANDOFF-RC92.md) covers the paired sandbox checks. This candidate supports offline review. Production deployment remains disabled.
+
+Earlier builds and evidence
 
 [Download RC.91](https://github.com/mikempw/insight-waf-studio/releases/tag/v1.0.0-rc.91) for the offline editor or the local Docker evaluation. See [offline review progress](RC91-REVIEWS.md), [HTTP profile checks](RC91-HTTP-PROFILES.md), [cookie persistence](RC91-COOKIE.md), [source address persistence](RC91-SOURCE-MASK.md), [DNS site failover](RC91-FAILOVER.md), [HTTP method routing and WAF fallbacks](RC91-METHODS.md), [firewall ports and service paths](RC91-FIREPORTS.md), [node and member availability](RC91-AVAILABILITY.md), [LTM priority and recorded HTTP responses](RC91-PRIORITY-TRAFFIC.md), [destination address and port edits](RC91-DNAT.md), [IPv6 gateway checks](RC91-IPV6.md), [static routes and backend paths](RC91-GATEWAYS.md), [iRule pool selection](RC91-IRULES.md), [DNS, HTTPS and WAF together](RC91-DNS-WAF.md), [profile order and TLS settings](RC91-PROFILE-ORDER.md), [staged transport transactions](RC91-TRANSPORT-TRANSACTIONS.md), [FastL4, UDP and TLS](RC91-TRANSPORT-PROFILES.md), [HTTP/2 and connection reuse](RC91-HTTP2.md), [TLS profile selection](RC91-SNI.md), [pool limits and service recovery](RC91-LIMITS.md), [monitor settings](RC91-PROBES.md) and [pool monitor rollback](RC91-HEALTH.md) for the latest paired VE results and limits.
 
@@ -323,6 +327,10 @@ The Dockerfile builds the locked Rust project from source, then copies the relea
 ```sh
 (cd replay && cargo build --locked --release)
 export REPLAY_BIN="$PWD/replay/target/release/insight-replay"
+# Linux x86-64 or WSL, full Git history, Rust 1.92.0 and cached Cargo dependencies
+bash scripts/build-recorded-cli.sh
+cargo build --locked --offline --release --manifest-path offline/Cargo.toml --bin bigip-offline
+install -Dm755 "${CARGO_TARGET_DIR:-offline/target}/release/bigip-offline" offline/bin/linux-x86_64/bigip-offline
 node scripts/rc91-regression.mjs
 sh test/smoke.sh
 ```

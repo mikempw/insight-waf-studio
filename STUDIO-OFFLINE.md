@@ -1,14 +1,14 @@
-# Insight BIG-IP Studio Offline · RC.91
+# Insight BIG-IP Studio Offline · RC.92
 
 This build is for local configuration preparation and review on a trusted workstation. It has no HTTP API, device connector service, Git service, credential store or deployment endpoint. It serves only the bundled editor and verification assets over IPv4 loopback. It does not contact a BIG-IP, including during a dry run.
 
 ## Start the offline editor
 
-Run `node Studio-Offline-RC91-paired-b2d48ef.mjs 8081` and open http://127.0.0.1:8081. Windows and WSL with Node 24.18.0 reproduced SHA-256 `4c7d5c597557f8d8dd2ebd3a1c25071e122bb5489f870ef436e6ae3aeb7117c5`. The generic build command below produces the same file under the name `Studio-Offline-RC91.mjs`.
+Run `node Studio-Offline-RC92.mjs 8081` and open http://127.0.0.1:8081. Windows and WSL with Node 24.18.0 reproduced SHA-256 `4a2b470ec9599a2d31fd5e165838feae7afc82b244d503e3ee070519d1e9d2e6`. The generic build command below reproduces this file.
 
 Select **Offline validation** to see the paired MCPD results and the separate warning corrections. These are recorded observations. The standalone editor has no connection to the controller or to the appliances.
 
-Under **Change verification**, look for **Recorded module dry run** on exact held lab examples. A resource request can fail even when the file passed validation. The [paired capacity results](RC91-REVIEWS.md#resource-checks-at-114-gib) explain why three module combinations failed on the APM + LTM profile at both 113 and 114 GiB. The [SSL comparison](RC91-SANDBOX-RECOVERY.md#result-of-the-ssl-binding-check) explains how the appliance handled a protected key. Keep credentials out of the offline editor. Editing a proposal or importing a baseline removes these lab observations.
+Under **Change verification**, look for **Recorded module dry run** on exact held lab examples. A resource request can fail even when the file passed validation. The [paired capacity results](HANDOFF-RC92.md#mcpd-decisions) show the same three module combinations failed on the APM + LTM profile at 113 GiB, 114 GiB and on a temporary 124 GiB copy. The [SSL comparison](RC91-SANDBOX-RECOVERY.md#result-of-the-ssl-binding-check) explains how the appliance handled a protected key. Keep credentials out of the offline editor. Editing a proposal or importing a baseline removes these lab observations.
 
 ## Check a proposed correction
 
@@ -229,7 +229,7 @@ The [native evidence](RC88-NATIVE.md) compares 3,162 forward observations agains
 Run at the repository root with Node 24.18.0. Use a new output path. Store the artifact outside the repository. The builder checks an explicit asset list and normalizes line endings. The startup digest checks asset integrity. It does not authenticate the publisher.
 
 ~~~sh
-node scripts/rc88-offline-build.mjs ../Studio-Offline-RC91.mjs
+node scripts/rc88-offline-build.mjs ../Studio-Offline-RC92.mjs
 node --test test/rc88-offline-distribution.test.mjs test/rc88-unseen-offline.test.mjs
 ~~~
 
@@ -242,7 +242,7 @@ python test/rc78-walkthrough.py
 python test/rc88-waf-offline-browser.py
 ~~~
 
-Windows and WSL reproduced the same SHA-256 for this RC.91 build with the Rust and WebAssembly monitor check. It is distributed as `Studio-Offline-RC91-engine.mjs`. When using this filename, pass it to Node in place of `Studio-Offline-RC91.mjs`. The original release files retain their separate checksums.
+Windows and WSL reproduced the same SHA-256 for the earlier RC.91 build with the Rust and WebAssembly monitor check. It is distributed as `Studio-Offline-RC91-engine.mjs`. When using this filename, pass it to Node in place of `Studio-Offline-RC92.mjs`. The original release files retain their separate checksums.
 
 In **Change verification** choose **Qualification** then **Show VE reviews**. Open one of the LTM service cases and expand **Check an alternative TMSH batch**. The local worker generates the inverse for the fixed example only. Customizing a name or address hides the sample result. The built-in HTTPS monitor option changes health check behavior. Confirm that its settings fit the service.
 

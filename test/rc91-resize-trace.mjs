@@ -63,10 +63,11 @@ for h in (raw,full,partial,layout): print(h.hexdigest())
 export const projection=deviceProgram(currentDisk,oldDisk);
 export const restoredLayout=deviceProgram(oldDisk,oldDisk);
 export const restoredAt114=deviceProgram(oldDisk,currentDisk);
-export function resizeScript(){
+const trialProjection=deviceProgram({size:126976,free:50396},oldDisk);
+export function resizeScript(copy=false){
  return `set -eo pipefail
 export LC_ALL=C
-tmsh -q -c 'cd /; list recursive' </dev/null 2>/dev/null | /usr/bin/python -c '${projection}'
+tmsh -q -c 'cd /; list recursive' </dev/null 2>/dev/null | /usr/bin/python -c '${copy?trialProjection:projection}'
 `;
 }
 

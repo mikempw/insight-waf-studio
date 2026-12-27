@@ -5,10 +5,12 @@ import {isDeepStrictEqual as same} from 'node:util';
 import {pairedTransport} from './rc88-singletons.mjs';
 import {resizeScript} from './rc91-resize-trace.mjs';
 import {diskListing} from './rc91-disk-readback.mjs';
-import {diskObservation,requireStable} from './rc91-local-admission.mjs';
+import {diskObservation,requireStable,stableInspection} from './rc91-local-admission.mjs';
 import {validatedProbe} from './rc91-transient-trial.mjs';
 import {repeatHeld,checkHeld} from './rc91-held-repeat.mjs';
-import {maintenanceReference} from '../lib/rc91-maintenance.mjs';
+import {exactFields} from '../lib/incident-review.mjs';
+import {guardCopy} from './rc92-copy.mjs';
+import {maintenanceReference,checkCopyReference} from '../lib/rc91-maintenance.mjs';
 
 const originalCapture=1798295876219;
 const check=x=>{if(!x)throw Error('Maintenance observation incomplete')};
@@ -77,8 +79,8 @@ function run(pair,script){
  check(r.status===0&&!r.error);
  return r.stdout;
 }
-export function metadataScript(){
- return resizeScript()+`
+export function metadataScript(copy=false){
+ return resizeScript(copy)+`
 meta=$( ${inventory}
 ) || exit 79
 printf '%s\\n' "\${meta%%$'\\n'*}"
@@ -125,21 +127,26 @@ export function parseSSLPair(stdout,snapshot){
   return s==='CLEAN'?'VALIDATED_DISCARDED':s;
  });
 }
-function measure(sample,layout,root,key,capture){
+function measure(sample,layout,root,key,capture,diagnostic=null){
+ const copy=diagnostic==='trial124';
  const {result,inputs,current}=sample;
- diskObservation(result);
+ if(diagnostic){
+  check(!capture&&(copy||diagnostic==='return114'));
+  check(copyObservation(result)===Boolean(sample.peerBeforeStatus));
+ }else diskObservation(result);
  check(result.purpose==='checkpoint-compare'&&result.checkpoint.capturedAt===originalCapture&&
    Date.now()-result.finished<10000&&inputs.length===2&&inputs[0][1].host!==inputs[1][1].host&&
    inputs.every(([,b],i)=>b.modules===result.profiles[i].modules));
  const disks=inputs.map(pair=>diskListing(...pair));
  check(same(disks.map(d=>[d.sizeMiB,d.freeMiB,d.usedMiB,d.reservedMiB,d.configKiB]),
-  [[125952,12020,113712,0,2273280],[116736,40156,76360,0,6291456]]));
- const values=run(inputs[1],metadataScript()).split('\n');
+  [[125952,12020,113712,0,2273280],copy?[126976,50396,76360,0,6291456]:[116736,40156,76360,0,6291456]]));
+ const values=run(inputs[1],metadataScript(copy)).split('\n');
  check(values.length===6&&values.pop()===''&&values.every(s=>/^[0-9a-f]{64}$/.test(s))&&
   values[0]===inputs[1][1].snapshot.split(' ')[4]&&new Set(values).size===5);
  const observed=values[3];
  if(capture)check(observed===layout);
- const ref=maintenanceReference(root,key,sample,observed,values[4],capture);
+ const ref=diagnostic?checkCopyReference(root,key,sample,observed,values[4]):
+  maintenanceReference(root,key,sample,observed,values[4],capture);
  check(current.finished===result.finished);
  return ref;
 }
@@ -197,5 +204,98 @@ export function verifyMaintenance(result,mode){
  else check(result.reports===undefined);
  if(mode==='postheld'||mode==='postfixes')checkHeld(result.repeat,mode);
  else check(result.repeat===undefined);
+ return result;
+}
+
+const trialDisk={temporaryGiB:124,originalGiB:114,freeMiB:50396,originalUnwritten:true,maintenanceMatched:false};
+export async function copyPair(inspect,root,key,socket,anchor){
+ const observe=()=>{
+  const sample=inspect();
+  console.error('Checking copy geometry and encrypted reference');
+  const ref=measure(sample,null,root,key,false,'trial124');
+  console.error('Checking copy origin and inactive original disk');
+  guardCopy(root,socket,anchor);
+  return {sample,ref};
+ };
+ const first=observe();
+ let reports,last;
+ try{
+  console.error('Checking fixed provisioning combinations on the temporary copy and peer');
+  reports=await maintenanceRequests(first.sample.inputs,true);
+ }finally{
+  last=observe();
+  requireStable(first.sample,last.sample);
+  check(first.ref.copyOnly===true&&same(first.ref,last.ref));
+ }
+ return verifyCopy({...last.sample.result,started:first.sample.result.started,purpose:'trial124',
+  authorization:'STUDIO_OPERATOR',independentApprovalRequired:false,deviceWritesEnabled:false,
+  provisioned:false,licenseVerified:false,reports,copy:{...trialDisk}});
+}
+export function copyObservation(result){
+ if(result.profiles[0].drift==='RAW_MATCH'){
+  diskObservation(result);
+  return false;
+ }
+ stableInspection(result);
+ check(result.checkpoint.comparison==='DRIFT'&&result.archiveStateMatched===null&&
+  same(result.profiles.map(p=>p.drift),['SOFTWARE_UPDATE_STATUS_ONLY','UNEXPLAINED_DRIFT'])&&
+  same(result.checkpoint.compared,[
+   {modules:'asm,ltm',runningMatched:false,readbackMatched:false},
+   {modules:'apm,ltm',runningMatched:false,readbackMatched:true}
+  ]));
+ return true;
+}
+function diagnosticFields(result,fields){
+ check(exactFields(result,['result','purpose','status','validationOnly','unchanged','started','finished',
+  'historicalBaselineMatched','unresolvedDrift','version','build','profiles','byteRestoreChecked',
+  'archiveStateMatched','scopedBaselineMatched','quarantines','exclusiveWriterProven','rollbackVerified',
+  'serviceRecoveryVerified','reentryAuthorized','deploymentEnabled','checkpoint','authorization',
+  'independentApprovalRequired','deviceWritesEnabled',...fields]));
+ check(exactFields(result.checkpoint,['action','capturedAt','comparison','compared']));
+ copyObservation(result);
+}
+export function verifyCopy(result){
+ diagnosticFields(result,['provisioned','licenseVerified','reports','copy']);
+ check(result.purpose==='trial124'&&result.checkpoint.capturedAt===originalCapture&&
+  result.maintenance===undefined&&same(result.copy,trialDisk));
+ verifyProvisionReports(result,true);
+ return result;
+}
+
+// A reboot can change a protected representation. Compare the encrypted
+// reference diagnostically, never as a raw match or a new checkpoint.
+export async function returnPair(inspect,root,key,socket,anchor){
+ const observe=()=>{
+  const sample=inspect();
+  const ref=measure(sample,null,root,key,false,'return114');
+  guardCopy(root,socket,anchor,true);
+  return {sample,ref};
+ };
+ const first=observe();
+ let last,bindings;
+ try{
+  const pair=first.sample.inputs[1],snapshot=pair[1].snapshot;
+  console.error('Validating returned SSL references');
+  bindings=parseSSLPair(run(pair,bindingScript(snapshot)),snapshot);
+ }finally{
+  last=observe();
+  requireStable(first.sample,last.sample);
+  check(first.ref.copyOnly===true&&same(first.ref,last.ref));
+ }
+ return verifyReturn({...last.sample.result,started:first.sample.result.started,purpose:'return114',
+  authorization:'STUDIO_OPERATOR',independentApprovalRequired:false,deviceWritesEnabled:false,
+  returned:{diskGiB:114,temporaryAttached:false,layoutMatched:true,metadataMatched:true,
+   maintenanceMatched:false,serviceVerified:false,bindings}});
+}
+export function verifyReturn(result){
+ diagnosticFields(result,['returned']);
+ const {bindings}=result.returned;
+ check(result.purpose==='return114'&&result.checkpoint.capturedAt===originalCapture&&
+  result.authorization==='STUDIO_OPERATOR'&&result.independentApprovalRequired===false&&result.deviceWritesEnabled===false&&
+  result.maintenance===undefined&&result.copy===undefined&&result.reports===undefined&&
+  Array.isArray(bindings)&&bindings.length===2&&bindings.every(v=>typeof v==='string'&&
+   /^(VALIDATED_DISCARDED|INCONCLUSIVE|REJECTED 01[0-9a-fA-F]{6}:3)$/.test(v))&&
+  same(result.returned,{diskGiB:114,temporaryAttached:false,layoutMatched:true,metadataMatched:true,
+   maintenanceMatched:false,serviceVerified:false,bindings}));
  return result;
 }

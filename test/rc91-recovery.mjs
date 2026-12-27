@@ -50,7 +50,7 @@ export function stableDiagnostic(a,b,now){
   unresolvedDrift:a.drift.includes('UNEXPLAINED_DRIFT')};
 }
 export async function recoverPair(host,pins,sockets,anchor,args,receipt,mode='inspect'){
- const maintenance=['postcapture','postcompare','postssl','postcapacity','postprovision','postheld','postfixes'].includes(mode);
+ const maintenance=['return114','trial124','postcapture','postcompare','postssl','postcapacity','postprovision','postheld','postfixes'].includes(mode);
  check(maintenance||['inspect','capture','compare','requalify','diskcheck','diskread','capacitycheck','provisioncheck','reviewlist'].includes(mode));
  const before=original(),parent=userInfo().homedir+'/.local/state/insight-studio';
  const key=readBackupKey();
@@ -79,6 +79,14 @@ export async function recoverPair(host,pins,sockets,anchor,args,receipt,mode='in
   const sample=()=>inspect(host,pins,sockets,anchor,args,parent,before,m,trial?'compare':mode,localKey);
   if(!trial)return sample().result;
   if(maintenance){
+   if(mode==='return114'){
+    const {returnPair}=await import('./rc91-maintenance.mjs');
+    return returnPair(sample,parent,localKey,sockets[2],anchor);
+   }
+   if(mode==='trial124'){
+    const {copyPair}=await import('./rc91-maintenance.mjs');
+    return copyPair(sample,parent,localKey,sockets[2],anchor);
+   }
    const {maintenancePair}=await import('./rc91-maintenance.mjs');
    const layout=mode==='postcapture'?readDiskKey().toString('hex'):null;
    return maintenancePair(sample,parent,localKey,mode,layout);
@@ -146,5 +154,16 @@ function inspect(host,pins,sockets,anchor,args,parent,before,m,mode,localKey){
   result.checkpoint=checkpoint(parent,mode,localKey,current);
   result.purpose='checkpoint-'+mode;
  }
- return {result,inputs,current,checkpointDigest:mode==='compare'?sha(protectedFile(parent+'/'+checkpointFile,8192)):null};
+ // The full raw values above always drive checkpoint comparisons and
+ // stability. Only the copy diagnostic can compare the independently
+ // classified software-update status with its archived peer.
+ let peerBeforeStatus;
+ if(mode==='compare'&&a.drift[0]==='SOFTWARE_UPDATE_STATUS_ONLY'){
+  const {saved,drift,...listing}=profiles[0];
+  const fields=a.bindings[0].snapshot.split(' ');
+  fields[4]=targets[0].running;
+  peerBeforeStatus={identity:current.targets[0].identity,snapshot:sha(fields.join(' ')),
+   readback:sha(JSON.stringify([listing,'RAW_MATCH',a.resolvers[0]]))};
+ }
+ return {result,inputs,current,peerBeforeStatus,checkpointDigest:mode==='compare'?sha(protectedFile(parent+'/'+checkpointFile,8192)):null};
 }

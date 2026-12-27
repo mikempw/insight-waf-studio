@@ -1,0 +1,18 @@
+{
+  "purpose": "return114",
+  "started": 1798332725183,
+  "finished": 1798332894170,
+  "returned": {
+    "diskGiB": 114,
+    "temporaryAttached": false,
+    "layoutMatched": true,
+    "metadataMatched": true,
+    "maintenanceMatched": false,
+    "serviceVerified": false,
+    "bindings": [
+      "VALIDATED_DISCARDED",
+      "VALIDATED_DISCARDED"
+    ]
+  },
+  "sha256": "417acda8009765bc9bed402b1bfc8af4284550777566fa6b5b220e78d5509a70"
+}
