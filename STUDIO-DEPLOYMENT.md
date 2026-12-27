@@ -54,13 +54,13 @@ The browser session requests a local MCP tool through Studio's authenticated API
 
 - The first exercise creates a node and pool together, reads the retained state from a new journal handle, rejects receipt reuse and rolls back. It repeats the transaction with an injected service failure. An independent priority transaction moves the HTTP response from A to B and restores A.
 - The follow-up validates the TLS attachment and exact original profile list in discarded transactions. It then creates a node, pool and virtual server together and verifies readback and rollback. HTTP checks exercise the existing lab service. No backend response or TLS handshake on the new listener is claimed.
-- The [local tests](test/verified-plan.test.mjs) exercise all 17 modeled wizard task forms with populated synthetic baselines, the additional priority grammar, unsupported controls, and reverse-order receipt handling. These tests do not turn an untested object or feature into an appliance observation.
+- The [local tests in the source repository](https://github.com/mikempw/insight-waf-studio/blob/db5a5d28a02326ecd237d3daa0110ae4fc7dd21c/test/verified-plan.test.mjs) exercise all 17 modeled wizard task forms with populated synthetic baselines, the additional priority grammar, unsupported controls, and reverse-order receipt handling. These tests do not turn an untested object or feature into an appliance observation.
 
 After a partial or uncertain transaction, a failed restoration, or an unexpected state change, the operator leaves the target on hold. Check the enrolled controller's journal and compare the actual running configuration to the reviewed plan. Never clear a hold by deleting files. A maintenance window is required because an unrelated writer or a monitor state transition can invalidate a readback.
 
 ## Rebuild the packages
 
-For Linux, build the [pinned Rust CLI](README.md#build-and-verification), then run `bash scripts/package-operator.sh /path/to/new-operator.tar.gz` with Node 24.18.0 and GNU tar.
+Rebuild from a source checkout. For Linux, build the [pinned Rust CLI](https://github.com/mikempw/insight-waf-studio/blob/db5a5d28a02326ecd237d3daa0110ae4fc7dd21c/README.md#build-and-verification), then run `bash scripts/package-operator.sh /path/to/new-operator.tar.gz` with Node 24.18.0 and GNU tar.
 
 For Windows x64 use a clean LF checkout, MSVC, Rust 1.92.0, Node 24.18.0 x64 and its matching upstream LICENSE. Use a private build directory with Cargo and rustup homes under it. From the repository root set `$f` to that directory. The packager checks the hashes of the runtime, license, native verifier and paired evidence. Use a new ZIP filename.
 

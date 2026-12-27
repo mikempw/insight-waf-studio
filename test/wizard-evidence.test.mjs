@@ -45,3 +45,28 @@ test('synthetic paired wizard record requires both real profiles, full event cou
   assert.equal(pairedWizard(copy),false);
  }
 });
+
+import {pairedRuns,qualificationDigest} from '../lib/wizard-evidence.mjs';
+import {implementation} from '../lib/live-qualification.mjs';
+import {readFileSync} from 'node:fs';
+import priority from '../evidence/live-1.0.json' with {type:'json'};
+
+test('one adapter receipt binds both priority results and six consecutive paired exercises',()=>{
+ const bytes=readFileSync(new URL('../evidence/wizard-controller.json',import.meta.url),'utf8').replaceAll('\r\n','\n');
+ assert.equal(hash(bytes),qualificationDigest);
+ assert.equal(qualified.priorityImplementation,implementation());
+ assert.deepEqual(qualified.priority,priority);
+ assert.ok(pairedRuns(qualified.qualification));
+ for(const change of [
+  r=>r.runs.pop(),r=>r.runs.reverse(),r=>r.runs[0].started.pop(),
+  r=>r.runs[1].grantDigest=r.runs[0].grantDigest,
+  r=>r.runs[1].started[0]=r.runs[0].finished[1],
+  r=>r.runs[3].finished[1]=r.runs[3].started[1],
+  r=>r.runs[2].managementRestored=false,r=>r.runs[4].baselineMatched=false,
+  r=>r.trial='',r=>r.revision=''
+ ]){
+  const copy=structuredClone(qualified.qualification);
+  change(copy);
+  assert.equal(pairedRuns(copy),false);
+ }
+});

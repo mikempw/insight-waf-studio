@@ -73,3 +73,26 @@ Earlier attempts exposed a generated Bot Defense profile during the precheck for
 On this build a synthetic TMSH JSON export used the basename under /var/tmp despite the supplied subdirectory. The test now uses an exclusively created random filename, checks identity and mode on the guest, and removes it. The initial synthetic file was matched to its creation time and policy before removal. Neither guest retained a fixture export. The spool can briefly expose mode 0644, so this attended helper must never handle customer data. Subsequent synthetic tests strengthened timeout cleanup without changing the TMSH request.
 
 After the copy trial F5BIGIP2 booted its unchanged original disk with APM and LTM. Studio verified both saved configuration files, readiness, full configuration load, empty service scope, restored host layout and connectivity. The boot identity and recursive running digest changed across the restart. As in the earlier RC.94 restart, the exact cause of the running digest change is unknown. Repeated observations agreed before and after removal of the disposable disk and snapshot. Subsequent comparisons use that fresh baseline.
+
+## Paired validation on the original disks
+
+After returning F5BIGIP2 to its original profile, Studio ran the existing WAF, guard, DNS with WAF, firewall, attached firewall, access, sites, queries, failover and remaining firewall cases. The ten pairs contain 2,246 observations. The firewall projections repeat 117 inputs on each VE, leaving 1,006 distinct declarations per profile. Every repeated observation agreed. The offline forecast matched the appliance validation outcome in these suites. Strict verification requires additional evidence and leaves some accepted inputs in review.
+
+| Original profile | MCPD rejected, strict failed | MCPD accepted, strict passed | MCPD accepted, strict review |
+|---|---:|---:|---:|
+| ASM and LTM | 396 | 62 | 548 |
+| APM and LTM | 396 | 14 | 596 |
+
+These figures cover validation with `verify merge` on those two profiles. They do not demonstrate traffic handling, AFM enforcement, DNS resolution or rollback. The WAF mode mismatch above is one reason to require applied-state checks even after successful validation. No review counts as a successful strict verification.
+
+Run `node --test test/qualification-matrix.test.mjs` to compare the browser model with the recorded results. For native agreement, build the locked release binary in `offline/validation` and run `node scripts/qualification-matrix.mjs` from the repository root with the same Cargo target directory. The script compares input and result digests, order, profiles and unchanged-state flags before grouping repeats. Neither command contacts a device.
+
+## MCP failures and release scope
+
+The controller rejects malformed inventory records, trailing output after a successful acknowledgement, and response bodies missing the expected phase or receipt. Tests exercise duplicated initialization, invalid parameters, cancelled requests, closed sessions and requests following a refusal. The fault tests use local doubles. The paired trials exercise the same adapter with the attended lab transport. Replay and Guided controller operations have loopback test coverage only in this campaign.
+
+## Final adapter rerun
+
+The [combined receipt](evidence/wizard-controller.json) records the rerun on `db5a5d2` after the acknowledgement and protocol fixes. The attended lab exercised priority, interface, stacked service, TLS and network dependencies, service plan and combined transactions in sequence. Both VEs completed each exercise. Each of the twelve results matched its protected journal within the corresponding grant window. Management access returned and the 28 baseline fields across the two VEs matched after every pair.
+
+All 17 typed task forms matched the earlier wizard results, allowing for measured idle time. The priority and transaction exercises matched the expected retained state, rejected replay and inverse. The injected probe failures required a confirmed recovery. The release checks bind these observations to the implementation and executable digests. They issue no customer authorization. The observations apply to the tested standalone profiles, fixed examples and current running configuration only. Saving across restart, failover, fleet rollout and arbitrary policy publication are outside this release scope.
