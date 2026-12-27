@@ -21,7 +21,7 @@ const check=ok=>{if(!ok)throw Error('Attended exercise unconfirmed')};
 const root=userInfo().homedir+'/.local/state/insight-studio';
 export function trialCode(){
  return sha(JSON.stringify([recoveryCode(),poolImplementation(),...['rc94-attended.mjs','rc51-pair.mjs',
-  'attended-wizard.mjs','wizard-ltm-qualification.mjs','wizard-profile-qualification.mjs','wizard-network-qualification.mjs',
+  'attended-wizard.mjs','interface-recovery.mjs','wizard-ltm-qualification.mjs','wizard-profile-qualification.mjs','wizard-network-qualification.mjs',
   'live-priority-ve.mjs','../lib/verified-plan.mjs','../lib/plan-runtime.mjs','../lib/plan-journal.mjs','../lib/plan-mcp.mjs','../package-lock.json','../lib/studio-mcp.mjs','../lib/plan-tools.mjs','../lib/plan-guest.sh','../lib/plan-times.sh','../lib/plan-profiles.sh','../lib/plan-defaults.sh','../lib/plan-domain.sh',
   '../public/change-wizard.mjs','../public/rollback-evidence.mjs','../lib/live-qualification.mjs','../evidence/live-1.0.json','../lib/live-priority.mjs','../lib/live-guest.sh','../lib/live-guard.sh','../lib/live-verify.mjs',
   'plan-cleanup.mjs','rc94-isolated.mjs','rc94-workflow.mjs','rc94-guard.sh','rc50-channel.sh','rc50-journal.mjs','rc91-transaction-replay.mjs',
@@ -114,13 +114,31 @@ export async function exercise(scope,host,sockets,anchor,step,side){
     const file=prefix+key+'.sqlite';
     writeFileSync(file,'',{mode:0o600,flag:'wx',flush:true});
     const phases=[];
-    const r=await wizardTrial(step,guest,client,async()=>{check(current());await confirm()},ref,file,stage,(phase,db)=>{
-     const running=phase==='after'?JSON.parse(db.prepare("SELECT plan FROM changes WHERE stage='DISPATCHING'").get().plan).changed.split(' ')[4]:ref.running;
-     const seen=observe(links[index],index,running);
-     check(seen.running===running&&seen.saved===ref.saved&&seen.boot===ref.boot&&seen.modules===ref.modules);
-     phases.push(phase);
-     return true;
-    });
+    const authorized=async()=>{check(current());await confirm()};
+    const baseline=()=>{
+     const seen=observe(links[index],index);
+     check(seen.running===ref.running&&seen.saved===ref.saved&&seen.boot===ref.boot&&seen.modules===ref.modules);
+    };
+    let r;
+    try{
+     r=await wizardTrial(step,guest,client,authorized,ref,file,stage,(phase,db)=>{
+      const running=phase==='after'?JSON.parse(db.prepare("SELECT plan FROM changes WHERE stage='DISPATCHING'").get().plan).changed.split(' ')[4]:ref.running;
+      const seen=observe(links[index],index,running);
+      check(seen.running===running&&seen.saved===ref.saved&&seen.boot===ref.boot&&seen.modules===ref.modules);
+      phases.push(phase);
+      return true;
+     });
+    }catch(error){
+     await authorized();
+     try{baseline()}catch{
+      const {interfaceRecovery}=await import('./interface-recovery.mjs');
+      check(await interfaceRecovery(guest,authorized,ref,file));
+      await authorized();
+      baseline();
+      stage('emergency-restoration');
+     }
+     throw error;
+    }
     check(same(phases,['before','before','after','before']));
     return {...r,managementChecks:phases,cleanup:true};
    }
