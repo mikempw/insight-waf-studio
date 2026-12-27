@@ -43,7 +43,7 @@ cat /proc/sys/kernel/random/boot_id|sha256sum|cut -c1-64
 tmsh -q -c 'cd /;list net vlan recursive;list net self recursive;list ltm node recursive;list ltm pool recursive;list ltm virtual recursive;list ltm virtual-address recursive' </dev/null|wc -c
 tmsh -q list sys provision level </dev/null|awk '$1=="sys"{m=$3} $1=="level"&&$2!="none"{print m}'|sort|paste -sd,
 `;
- const r=spawnSync('/usr/bin/ssh',[...guest,'bash -s'],{input:command,encoding:'utf8',timeout:40000,maxBuffer:2048});
+ const r=spawnSync('/usr/bin/ssh',[...guest,'bash -s'],{input:command,stdio:['pipe','pipe','ignore'],encoding:'utf8',timeout:40000,maxBuffer:2048});
  check(!r.error&&r.status===0);
  const [conn,running,saved,boot,count,modules,...extra]=r.stdout.trimEnd().split('\n');
  const [src,port,dst,dport,...rest]=conn.split(' ');
