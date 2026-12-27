@@ -78,7 +78,7 @@ export const checks=[
  ['inventory','Controller journal','Run the release diagnostic on the trusted controller with the original journal. Check for interrupted work and active reservations.'],
  ['recovery','Incident recovery','Preserve both lost-key records. Run sandbox checks as the Studio operator and verify recovery after controller loss.'],
  ['rollback','Rollback','Prove that each operation restores configuration and service, including first use of Analytics and SSLO.'],
- ['continuity','High availability','Track new requests and established connections through peer loss and rejoin. Confirm that exactly one peer is active.'],
+ ['continuity','High availability','Check service recovery and peer roles. Verify session continuity when connection mirroring is enabled.'],
  ['adapter','MCP execution','Verify the production adapter and confirm that all other writers are excluded throughout execution and rollback.'],
  ['identities','Access and approvals','Test customer sign-in, role revocation, configured approval rules and audit history against the customer identity provider.'],
  ['git','Customer Git','Verify branch protections, reviewer requirements, drift detection and rollback references with the hosted provider.'],
@@ -175,10 +175,12 @@ function render(dialog){
  const ha=element('section',null,'rr-paired');
  ha.setAttribute('aria-label','HA service continuity');
  ha.append(element('h3','HA service recovered with interruptions'),
+  element('p','Without mirroring, clients may need to reconnect after failover. A brief timeout followed by recovery is a warning unless it exceeds the request budget.'),
   element('p','Both peers reported In Sync even when every mirror channel was closed. Matching the TMM counts on the temporary VEs opened all four primary channels.'),
-  element('p','Planned handoff preserved the established connection for 122 requests. One of 120 new requests failed.'),
-  element('p','Automatic takeover interrupted the established connection and 6 of 120 new requests failed. Both peers briefly reported active on rejoin.'),
-  element('p','All five exercises restored the original service and removed the test objects. HA deployment remains unavailable.'));
+  element('p','Warning · In the latest unmirrored handoff the existing connection failed and 1 of 120 new requests timed out. All 16 checks after handoff reached the correct backend.'),
+  element('p','Passed · Planned handoff with connected mirrors served 120 of 120 new requests and 122 of 122 on the established connection. The previous run had one transient failure.'),
+  element('p','Hold · Automatic takeover with connected mirrors timed out on 6 of 120 new requests. Established connections timed out at 1, 10 and 32 seconds. Both peers reported active in successive checks on rejoin.'),
+  element('p','All three repeat runs restored the service and removed the test objects. Wait for one active peer and a synchronized standby before making changes. HA deployment remains unavailable.'));
  results.append(service,ha);
  const v=pairedValidation;
  const count=n=>n.toLocaleString('en-US');

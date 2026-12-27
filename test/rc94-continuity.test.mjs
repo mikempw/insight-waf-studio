@@ -44,6 +44,31 @@ test('unmirrored handoff warns, misconfigured or failed mirroring blocks',()=>{
  assert.ok(runs.every(r=>!assessPairedRun(r).deploymentEnabled));
 });
 
+test('additional socket evidence can expose a loss and cannot erase a failed primary probe',()=>{
+ const aligned=runs[3];
+ for(const longConnection of [undefined,'survived 110 3','survived 115 1\\n','TimeoutError 115 0'])
+  assert.throws(()=>assessPairedRun({...aligned,longConnection}));
+ const lost=assessPairedRun({...aligned,longConnection:'ConnectionResetError 3 15'});
+ assert.equal(lost.status,'HOLD');
+ assert.ok(lost.problems.includes('DIAGNOSTIC_CONNECTION_LOST'));
+ const patient=assessPairedRun({...runs[4],patientConnection:'survived 115 15000'});
+ assert.ok(patient.problems.includes('CONNECTION_INTERRUPTED'));
+});
+
+test('the observer distinguishes transport gaps from unexpected HTTP content',()=>{
+ const run={...runs[0],faults:[['fresh','timeout',100],['existing','connection_error',110]]};
+ assert.equal(assessPairedRun(run).status,'WARNING');
+ for(const stream of [0,1]){
+  const bad=structuredClone(run);
+  bad.faults[stream][1]='unexpected_response';
+  assert.deepEqual(assessPairedRun(bad).problems,['UNEXPECTED_RESPONSE']);
+  bad.faults[stream][1]='unknown';
+  assert.throws(()=>assessPairedRun(bad));
+ }
+ for(const faults of [[],null,[...run.faults,...run.faults],[run.faults[0],run.faults[0]],
+  [['fresh','timeout',-1],run.faults[1]]])assert.throws(()=>assessPairedRun({...run,faults}));
+});
+
 test('explicit service requirements can tighten qualification and never excuse a wrong backend',()=>{
  const [plain,,,aligned]=runs;
  assert.ok(assessPairedRun(plain,{requireSessionContinuity:true}).problems.includes('MIRRORING_REQUIRED'));

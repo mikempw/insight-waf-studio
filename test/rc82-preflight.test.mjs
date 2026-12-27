@@ -196,7 +196,18 @@ test('local preflight distinguishes current sandbox evidence from production adm
   committedRollbackVerified:true,liveServiceRecoveryVerified:true};
  data.release.historical.rc94={...r,productionApproved:false,recordedAt:new Date(now-3000).toISOString()};
  const s={...r,closed:now-2000,activeSandboxHolds:0,historicalRecoveryVerified:false,deploymentEnabled:false};
+ const historical=data.release.historical;
+ historical.ha94=['planned','aligned','takeover'].map((name,i)=>({
+  name,status:i===2?'HOLD':'WARNING',established:i===1,newFailures:i===2?6:1,serviceRecovered:true,deploymentEnabled:false
+ }));
+ historical.workflows94={completed:4};
  const report=assessLocal(data,reservation,now,s);
+ const ha=report.outstanding.find(r=>r.id==='continuity');
+ assert.match(ha.observation,/without mirroring WARNING .*connected mirrors WARNING .*connected mirrors HOLD/);
+ assert.doesNotMatch(ha.action,/uninterrupted/);
+ historical.haRepeat94=historical.ha94.slice(0,2);
+ assert.throws(()=>assessLocal(data,reservation,now,s));
+ delete historical.haRepeat94;
  assert.equal(report.firstBlocker,'PRODUCTION_ADMISSION_REQUIRED');
  assert.equal(report.deploymentEnabled,false);
  assert.equal(report.sandbox,s);

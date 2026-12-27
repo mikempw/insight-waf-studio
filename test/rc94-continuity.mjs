@@ -42,4 +42,31 @@ print(''.join(new),''.join(keep),int(c.sock is sock))
 print(json.dumps(faults))`;
 
 
+// Additional independent socket for automatic takeover. A long timeout can
+// distinguish a client deadline from a confirmed reset. Never replace the
+// primary one-second observations or reconnect this socket.
+export const patientProgram=`import http.client,time
+c=http.client.HTTPConnection('198.18.77.3',80,timeout=32)
+sock=None
+count=0
+delay=0
+try:
+ for i in range(115):
+  if sock and c.sock is not sock: raise RuntimeError()
+  a=time.monotonic()
+  c.request('GET','/',headers={'Connection':'keep-alive'})
+  r=c.getresponse()
+  if r.status!=200 or r.read(8)!=b'B' or c.sock is None: raise RuntimeError()
+  if sock is None:
+   sock=c.sock
+   print("BOUND")
+  if c.sock is not sock: raise RuntimeError()
+  delay=max(delay,int(1000*(time.monotonic()-a)))
+  count+=1
+  time.sleep(0.2)
+ print('survived',count,delay)
+except Exception as err:
+ print(type(err).__name__,count,delay)
+finally:c.close()`;
+
 export {transition,assessPairedRun} from '../lib/rc94-results.mjs';
