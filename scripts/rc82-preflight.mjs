@@ -172,9 +172,10 @@ export function assessLocal({release,summary},reservation,now=Date.now(),sandbox
   const {ha94,workflows94}=release.historical;
   if(ha94&&workflows94){
    const [planned,automatic]=ha94.slice(-2);
-   const observation=r=>r.newFailures+' of 120 new requests failed, established connection '+(r.established?'preserved':'interrupted');
-   update('continuity','With matching TMM counts, planned handoff had '+observation(planned)+
-    '. Automatic failover had '+observation(automatic)+'.','Require healthy mirror channels, a stable election and uninterrupted traffic before HA rollout.');
+   const observation=r=>r.newFailures+' of 120 new requests failed and the established connection '+
+    (r.established?'survived':'dropped');
+   update('continuity','With matching TMM counts during planned handoff, '+observation(planned)+
+    '. During automatic takeover, '+observation(automatic)+'.','Require healthy mirror channels, a stable election and uninterrupted traffic before HA rollout.');
    update('adapter','Both VEs completed the mandatory inverse and lost-acknowledgement exercises using the isolated transport.',
     'Verify atomic state and writer checks with the production backend. No operation is certified for retention yet.');
   }
