@@ -44,7 +44,7 @@ with sync_playwright() as pw:
         page.keyboard.press("Enter")
         dialog = page.get_by_role("dialog", name="Release readiness")
         expect(dialog).to_be_visible()
-        expect(dialog).to_contain_text("Production deployment blocked")
+        expect(dialog).to_contain_text("Live deployment by operation")
         recovery = dialog.get_by_role("region", name="Committed sandbox recovery")
         expect(recovery).to_contain_text("Live rollback passed on both VEs")
         expect(recovery).to_contain_text("A → B → A")
@@ -128,7 +128,7 @@ with sync_playwright() as pw:
             expect(result).to_contain_text("Both holds remain")
             expect(result).to_contain_text("simulated priority change")
             assert dialog.evaluate("el => el.scrollWidth <= el.clientWidth")
-        expect(dialog).to_contain_text("Production deployment blocked")
+        expect(dialog).to_contain_text("Live deployment by operation")
         close.click()
     assert not failures, failures
     browser.close()

@@ -278,7 +278,7 @@ def exercise(browser, origin, width):
     expect(button).to_be_enabled()
     editor.fill(service)
     at('#vRun').click()
-    expect(items).to_contain_text('Local baseline. Device deployment disabled.')
+    expect(items).to_contain_text('Local baseline. This check makes no changes.')
     expect(items).not_to_contain_text('Recorded appliance result')
     expect(items).not_to_contain_text('Accepted by the lab VE')
     config.click()

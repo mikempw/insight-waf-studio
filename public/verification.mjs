@@ -1304,7 +1304,12 @@ export function verification({$,work,api,secured,host,download}){
     if(provisioning)item('Check ASM provisioning',provisioning);
     if(diagram)$('vItems').append(diagram.panel);
     if(tx){
-      item('Dry run scope',(merge?'Configuration merge':'TMSH transaction')+' · '+(tx.target_version||tx.version||'Version unknown')+' · '+(snapshot?'Inspected VE baseline':'Local baseline')+'. Device deployment disabled.');
+      item('Dry run scope',(merge?'Configuration merge':'TMSH transaction')+' · '+(tx.target_version||tx.version||'Version unknown')+' · '+(snapshot?'Inspected VE baseline':'Local baseline')+'. This check makes no changes.');
+      const priority='modify ltm pool /Common/qa_origin members modify { /Common/qa_backend_b:8443 { priority-group 15 } }';
+      if(document.documentElement.dataset.edition!=='offline'&&!merge&&!waf&&!blocked&&!uncertain&&
+          tx.status==='PASS'&&tx.rollback_gate?.verified&&commands.value.trim()===priority&&
+          tx.generated_rollback?.script?.trim()===priority.replace('group 15','group 5'))
+        item('Review on the operator controller','This edit moves traffic to B. Run node scripts/studio-live.mjs review on the enrolled controller. Studio checks the actual running state, service and inverse before allowing deployment. This file cannot authorize a change.');
       if(!merge&&localTarget())item('Selected TMOS version','You selected 17.5.1.6 for this local file. Studio has not checked the target device.');
       if(!merge&&!tx.target_version&&tx.generated_rollback?.script?.includes('members replace-all-with'))
         item('Rollback affects the full pool','Check every member before using this rollback. If your target is TMOS 17.5.1.6, select that version under Configuration and verify again.');
@@ -1428,7 +1433,8 @@ export function verification({$,work,api,secured,host,download}){
               component=await componentFor(proposal);
             }catch{/* The optional example cannot affect the original verdict. */}
           }
-          if(['ACCEPTANCE_POSSIBLE','UNKNOWN'].includes(prediction?.prediction)&&evidence?.comparison?.reason==='NO_MATCH'){
+          if(evidence?.comparison?.reason==='NO_MATCH'&&(['ACCEPTANCE_POSSIBLE','UNKNOWN'].includes(prediction?.prediction)||
+             (tx.status==='PASS'&&tx.change_report?.decision==='BLOCK'&&tx.change_report.factors.some(f=>f.code==='POOL_PRIORITY_CAPACITY')))){
             const {compareNames}=await import('./rc88-name-comparison.mjs');
             evidence.nameComparison=await compareNames(baseline,proposal,labProfile,tx);
           }

@@ -135,7 +135,7 @@ def exercise(browser, origin, width, *, ipv6=False):
         expect(review).to_be_visible()
         expect(editor).to_have_value(texts[name])
         expect(at('#vSend')).to_be_disabled()
-        expect(items).to_contain_text('Device deployment disabled.')
+        expect(items).to_contain_text('This check makes no changes.')
         if at('#vState').inner_text()=='Change blocked':
             expect(at('#vSaveUndo')).to_be_disabled()
             expect(at('#vDownloadConf')).to_be_disabled()
