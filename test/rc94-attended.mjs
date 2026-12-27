@@ -23,7 +23,7 @@ const check=ok=>{if(!ok)throw Error('Attended exercise unconfirmed')};
 const root=userInfo().homedir+'/.local/state/insight-studio';
 export function trialCode(){
  return sha(JSON.stringify([recoveryCode(),poolImplementation(),...['rc94-attended.mjs','rc51-pair.mjs',
-  'attended-waf-copy.mjs','attended-waf-explicit.mjs','attended-waf-export.sh','attended-waf.mjs','attended-waf.sh','rc46-lab.sh','rc34-asm.mjs','rc30-asm-services.mjs',
+  'attended-waf-recovery.mjs','attended-waf-copy.mjs','attended-waf-explicit.mjs','attended-waf-export.sh','attended-waf.mjs','attended-waf.sh','rc46-lab.sh','rc34-asm.mjs','rc30-asm-services.mjs',
   'attended-matrix.mjs','ve-corpus.mjs','../offline/src/probe.sh','attended-wizard.mjs','attended-service-recovery.mjs','attended-self.mjs','attended-http.mjs','attended-idle.mjs','interface-recovery.mjs','wizard-ltm-qualification.mjs','wizard-profile-qualification.mjs','wizard-network-qualification.mjs',
   'live-priority-ve.mjs','../lib/verified-plan.mjs','../lib/plan-runtime.mjs','../lib/plan-journal.mjs','../lib/plan-mcp.mjs','../package-lock.json','../lib/studio-mcp.mjs','../lib/plan-tools.mjs','../lib/plan-guest.sh','../lib/plan-times.sh','../lib/plan-profiles.sh','../lib/plan-defaults.sh','../lib/plan-domain.sh','../lib/plan-interface.sh','../lib/plan-media.sh','../lib/plan-monitor.sh',
   '../public/change-wizard.mjs','../public/rollback-evidence.mjs','../lib/live-qualification.mjs','../evidence/live-1.0.json','../lib/live-priority.mjs','../lib/live-guest.sh','../lib/live-guard.sh','../lib/live-verify.mjs',
@@ -113,7 +113,16 @@ export async function exercise(scope,host,sockets,anchor,step,side){
  }
  if(scope==='waf94'){
   const {guard,wafScope}=await import('./attended-waf.mjs');
-  check(index===0&&step==='guard'&&grant.wizardFixture===explicitScope&&grant.expires>Date.now()+660000);
+  check(index===0&&step===(grant.cleanup?'clean-guard':'guard')&&grant.wizardFixture===explicitScope&&grant.expires>Date.now()+660000);
+  if(grant.cleanup){
+   const {interrupted,recoverProfile}=await import('./attended-waf-recovery.mjs');
+   const dirty=interrupted(root,grant),ref=grant.references[0];
+   record('clean-guard-intent',{step,dirty,side});
+   const result=await isolated(links[index],index,ref,(guest,client,confirm)=>
+    recoverProfile(guest,async()=>{check(current());await confirm();check(current())},ref,dirty),dirty);
+   record('clean-guard-result',result);
+   return result;
+  }
   const ref=grant.references[index];
   check(current()&&ref.modules==='asm,ltm');
   record('guard-intent',{step,fixture:wafScope,explicitScope,side});
