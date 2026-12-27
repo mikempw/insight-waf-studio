@@ -19,6 +19,7 @@ const pins=new Map(Object.entries({
  'matrix-dnswaf':[96,'d5a75c96afc60ad4d585443bb7439b7d73b3decb39ed1cd84d47944bc5732686'],
  'matrix-firewall':[117,'6f3f9ade5a7302a45279bd326fab75117f3ece8219d53dfd438d87f22d4d4713'],
  'matrix-fwattached':[250,'88e2941288da6db75c136b3cfe64ba985d9e507dd1a8e3a9d3cb051bec95943f'],
+ 'matrix-fwother':[249,'88e2941288da6db75c136b3cfe64ba985d9e507dd1a8e3a9d3cb051bec95943f'],
  'matrix-access':[63,'06c4b198387e4cadb62ef079ca6e4bc2397138bf9f2ac94c04d425434d7e010f'],
  'matrix-sites':[66,'85a3e0457437abbe65a5960c3421b44d2fcc0ae03fd3a9de47ee7d5aff4fbc95'],
  'matrix-queries':[36,'d6580026870dd64b374054080f26c3a0a1344ffd75db46e88e71dc810f4bd45f'],
@@ -30,10 +31,11 @@ export function matrixScope(step){
 const read=file=>readFileSync(new URL(file,import.meta.url),'utf8').replaceAll('\r\n','\n');
 async function prepare(step){
  const [size,pin]=pins.get(step),part=step.slice(7);
- const raw=read(part==='fwattached'?'rc91-ve-firewall-repeat.json':'rc91-ve-matrix-'+part+'.json');
+ const firewall=part==='fwattached'||part==='fwother';
+ const raw=read(firewall?'rc91-ve-firewall-repeat.json':'rc91-ve-matrix-'+part+'.json');
  check(sha(raw)===pin);
  const data=JSON.parse(raw);
- const prior=part==='fwattached'?data.fwattached:data;
+ const prior=firewall?data[part]:data;
  check(prior.part===part&&prior.version==='17.5.1.6'&&prior.build==='0.0.25'&&prior.result==='OBSERVED'&&
   prior.validationOnly===true&&prior.unchanged===true&&prior.deploymentEnabled===false&&
   same(prior.profiles.map(p=>p.modules),profiles)&&prior.reports.length===2&&prior.reports.every(rows=>rows.length===size));

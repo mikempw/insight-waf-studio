@@ -56,9 +56,10 @@ export async function auditReceipts(parts,source,native=true){
  const report={strict,worker,native,validationOnly:true,deploymentEnabled:false,parts:{}};
  for(const forecast of results){
   const {part}=forecast;
-  const filename=part==='fwattached'?'rc91-ve-firewall-repeat':'rc91-ve-matrix-'+part;
+  const firewall=part==='fwattached'||part==='fwother';
+  const filename=firewall?'rc91-ve-firewall-repeat':'rc91-ve-matrix-'+part;
   const ref=JSON.parse(readFileSync(new URL('../test/'+filename+'.json',import.meta.url)));
-  report.parts[part]=checkPair(forecast,source(part),part==='fwattached'?ref.fwattached:ref);
+  report.parts[part]=checkPair(forecast,source(part),firewall?ref[part]:ref);
  }
  return report;
 }

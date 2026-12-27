@@ -1,0 +1,41 @@
+{
+  "result": "OBSERVED",
+  "status": "MATCH",
+  "version": "17.5.1.6",
+  "build": "0.0.25",
+  "mode": "verify-merge",
+  "part": "dnswaf",
+  "inputs": "b986abde6b7fec0be88de3fbdde25ede8e48b97fd21934851469e73bdc046d57",
+  "started": 1798409277873,
+  "finished": 1798409443349,
+  "profiles": [
+    "asm,ltm",
+    "apm,ltm"
+  ],
+  "validationOnly": true,
+  "unchanged": true,
+  "rollbackVerified": false,
+  "deploymentEnabled": false,
+  "summaries": [
+    {
+      "modules": "asm,ltm",
+      "counts": {
+        "ACCEPTED": 39,
+        "MCPD_REJECTED": 57
+      },
+      "observations": 96,
+      "digest": "4c7e37fdadc79dd66df80ea79d1745a4a9f34ecb37c6d5aaee7258253d1bc22f"
+    },
+    {
+      "modules": "apm,ltm",
+      "counts": {
+        "ACCEPTED": 39,
+        "MCPD_REJECTED": 57
+      },
+      "observations": 96,
+      "digest": "4c7e37fdadc79dd66df80ea79d1745a4a9f34ecb37c6d5aaee7258253d1bc22f"
+    }
+  ],
+  "mismatches": [],
+  "evidence": "940c04985b058507db4f15a47be8578a573002f65c7cbfea045f8951b3c6e37c"
+}

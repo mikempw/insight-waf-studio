@@ -1,0 +1,43 @@
+{
+  "result": "OBSERVED",
+  "status": "MATCH",
+  "version": "17.5.1.6",
+  "build": "0.0.25",
+  "mode": "verify-merge",
+  "part": "firewall",
+  "inputs": "0d38970472d5d44cab561710baec22740d2322e2aff82b291f70f38d5fcade81",
+  "started": 1798409490113,
+  "finished": 1798409684569,
+  "profiles": [
+    "asm,ltm",
+    "apm,ltm"
+  ],
+  "validationOnly": true,
+  "unchanged": true,
+  "rollbackVerified": false,
+  "deploymentEnabled": false,
+  "summaries": [
+    {
+      "modules": "asm,ltm",
+      "counts": {
+        "ACCEPTED": 64,
+        "MCPD_REJECTED": 14,
+        "SYNTAX_REJECTED": 39
+      },
+      "observations": 117,
+      "digest": "be3359f2f330274f361aecd291176b55c477beb9040e0a90b09432ba9a8f0aa8"
+    },
+    {
+      "modules": "apm,ltm",
+      "counts": {
+        "ACCEPTED": 64,
+        "MCPD_REJECTED": 14,
+        "SYNTAX_REJECTED": 39
+      },
+      "observations": 117,
+      "digest": "be3359f2f330274f361aecd291176b55c477beb9040e0a90b09432ba9a8f0aa8"
+    }
+  ],
+  "mismatches": [],
+  "evidence": "255c5d2fcbaa2d57dc2c9312bfd50f84fcefc85ae711dec88354c324cd4c5855"
+}
