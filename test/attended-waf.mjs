@@ -9,6 +9,7 @@ import {isDeepStrictEqual as same} from 'node:util';
 import {runInNewContext} from 'node:vm';
 import {hash} from '../lib/live-verify.mjs';
 import {nativePath,openGuest} from '../lib/plan-runtime.mjs';
+import {explicitGuardPreflight,explicitCreate,explicitDelete,explicitScope} from './attended-waf-explicit.mjs';
 import {asm34} from './rc34-asm.mjs';
 
 const read=file=>readFileSync(new URL(file,import.meta.url),'utf8').replaceAll('\r\n','\n');
@@ -18,13 +19,15 @@ const undo=['delete ltm virtual /Common/qa_service','delete ltm policy /Common/q
  'delete ltm profile server-ssl /Common/qa_guard_tls','delete ltm node /Common/qa_a','delete ltm node /Common/qa_b'];
 const rows=[0,12].map(i=>({id:'17.5.1.6/0.0.25/asm,ltm/'+asm34[i].sha256,text:asm34[i].text,undo,modules:'asm,ltm'}));
 export const wafScope='f08a9cd181ce5d2f41fc7fa13940f97bfc8b7ce0d957b0abc79081a01466672d';
-const ids=[32,44,32];
-const modes=['enabled','disabled','enabled'];
+const ids=[32,44,'create',32];
+const modes=['enabled','enabled','disabled','enabled'];
 const digests=rows.map(row=>hash(row.text));
 
 // Strict offline checks use a fresh standalone model. Device verification
 // and readback below are separate requirements for each replacement.
 export async function guardPreflight(){
+ await explicitGuardPreflight();
+ check(hash(JSON.stringify([wafScope,explicitCreate,explicitDelete,wafScope]))===explicitScope);
  check(hash(JSON.stringify(rows))===wafScope&&
   rows[0].text.replace('blocking-mode enabled','blocking-mode disabled')===rows[1].text);
  const ctx={TextEncoder,TextDecoder,atob,postMessage:tx=>ctx.tx=structuredClone(tx)};
@@ -57,7 +60,8 @@ function program({boot,running,saved}){
   'objects=('+undo.map(cmd=>"'"+cmd.slice(7)+"'").join(' ')+')',
   'hashes=('+digests.join(' ')+')',
   'blobs=('+rows.map(r=>Buffer.from(r.text).toString('base64')).join(' ')+')',
-  rc46.slice(start,end),read('attended-waf.sh'),')'].join('\n');
+  rc46.slice(start,end),"create='"+explicitCreate+"'","remove='"+explicitDelete+"'",
+  read('attended-waf-export.sh'),read('attended-waf.sh'),')'].join('\n');
 }
 export async function guard(guest,client,confirm,reference){
  check((reference.name==='F5BIGIP1'&&!Object.hasOwn(reference,'disposableCopy')||
@@ -75,7 +79,7 @@ export async function guard(guest,client,confirm,reference){
  const events=[];
  try{
    for(const [i,id] of ids.entries()){
-     for(const [want,answer] of [['VERIFIED '+id,'LOAD'],['READBACK '+modes[i],'REMOVE'],['RESTORED '+id,null]]){
+     for(const [want,answer] of [['VERIFIED '+id,'LOAD'],[id===44?'MISMATCH disabled enabled':'READBACK '+modes[i],'REMOVE'],['RESTORED '+id,null]]){
        let {done,value}=await lines.next();
        while(!done&&/^SHAPE (VIRTUAL|POLICY|ASM) [a-zA-Z0-9_ /{}-]{1,140}$/.test(value)){
          console.error(value);
@@ -96,5 +100,7 @@ export async function guard(guest,client,confirm,reference){
  }
  return {result:'OBSERVED',status:'OBSERVED',cleanup:true,productionApproved:false,deploymentEnabled:false,
   version:'17.5.1.6',build:'0.0.25',modules:reference.modules,scope:wafScope,fixtures:ids,
-  proposals:digests,blockingModes:modes,events,inPlaceEdit:false,policyContentVerified:false,trafficVerified:false};
+  proposals:digests,blockingModes:modes,events,inPlaceEdit:false,policyContentVerified:false,trafficVerified:false,
+  explicitScope,detachedCreate:hash(explicitCreate),detachedDelete:hash(explicitDelete),exportModeCompared:true,
+  rejectedForDeployment:{fixture:44,requested:'disabled',observed:'enabled'}};
 }

@@ -295,6 +295,18 @@ function asmProvisioning(tx,evidence,profile){
   const probe=exact?'The APM + LTM lab VE accepted this merge for validation. A separate TMSH list check for ASM policies on TMOS 17.5.1.6 build 0.0.25 reported an '+listResult[sharedNamespaces.get('asm policy')[1]]+'. ':'';
   return probe+'Confirm ASM provisioning on the intended target. Read back the policy and test WAF enforcement on a matching sandbox before deployment. Modeled removal alone cannot establish policy availability.';
 }
+// The RC.34 disabled HTTP/cookie declaration passed validation. A separate
+// applied trial disagreed with its requested setting. Keep that observation
+// distinct from the model and from other policies, including the enabled twin.
+function wafReadbackHold(tx){
+  const proposal='7f79c00b46c9c71c5bda55c85d7c90b06652edced49b90aee77aa56f7631bcbb';
+  if(tx?.mode!=='merge'||tx.target_version!=='17.5.1.6'||tx.native_verified!==false||
+     tx.strict!==true||tx.change_report?.sha256?.proposal!==proposal)return null;
+  return {proposal,version:'17.5.1.6',build:'0.0.25',modules:'asm,ltm',source:'RECORDED_VE',
+    requested:'disabled',observed:'enabled',readings:4,blocked:true,deploymentEnabled:false,
+    message:'An ASM + LTM lab VE on TMOS 17.5.1.6 build 0.0.25 accepted this merge with blocking-mode disabled. All four checks after applying it showed enabled. '+
+      'Keep the change blocked. On a matching sandbox, check the effective mode with tmsh list asm policy /Common/qa_guard blocking-mode and test both allowed and violating requests.'};
+}
 // Keep the archived RC.30 forward decision and the present inverse replay
 // distinct. Neither can establish WAF enforcement on the target.
 function inactiveWafHistory(tx,evidence,draft){
@@ -312,7 +324,7 @@ function inactiveWafHistory(tx,evidence,draft){
      !record.proposalSha256||!record.baselineSha256||report.sha256?.proposal!==record.proposalSha256||
      report.sha256.baseline!==record.baselineSha256)return '';
   return 'The archived offline check left rollback under review. This run generated an inverse and restored the modeled baseline. The ASM policy is inactive, so deployment stays blocked.'+
-    (draft.proposal.includes(' blocking-mode disabled ')?' Activating the policy alone still leaves blocking disabled.':'')+
+    (draft.proposal.includes(' blocking-mode disabled ')?' The draft requests blocking disabled. Confirm the effective mode after activation.':'')+
     (record.warnings.includes('ASM_LOG_REVIEW')?' Verify log delivery separately.':'')+
     ' This check did not test traffic or live rollback.';
 }
@@ -1220,7 +1232,9 @@ export function verification({$,work,api,secured,host,download,livePlans}){
     const aclHold=r.ltm?.record?.acl&&r.ltm.record.bucket!=='A';
     const stackHold=r.faststack&&(r.ltm?.record?.bucket!=='A'||r.ltm.record.trafficReview);
     const dependencyHold=r.traffic?.hold||r.availability?.hold||stackHold||aclHold||['CLEANUP_ONLY','RESTORED_ONLY','REJECTION_RISK'].includes(r.ltm?.forecast);
-    const blocked=dependencyHold||rejectedMerge||(!modelOnly&&r.recordedMerge?.blocked)||failed(tx)||failed(waf)||!rollback||decision==='BLOCK';
+    const readback=wafReadbackHold(tx);
+    if(readback)r.wafReadback=readback;
+    const blocked=readback?.blocked||dependencyHold||rejectedMerge||(!modelOnly&&r.recordedMerge?.blocked)||failed(tx)||failed(waf)||!rollback||decision==='BLOCK';
     const constraint=separateRollback(tx,draft.proposal);
     if(constraint){r.combinedConstraint=constraint;item("Separate rollback required",constraint.message)}
     const uncertain=r.ltm&&(r.ltm.forecast!=='ACCEPTANCE_POSSIBLE'||r.ltm.record?.bucket==='?');
@@ -1228,7 +1242,7 @@ export function verification({$,work,api,secured,host,download,livePlans}){
     mark('vState',blocked?'Change blocked':review?'Review needed':'Offline checks passed',blocked?'bad':review?'review':'good');
     const status=(id,x)=>{if(x)mark(id,x.status,x.status==='PASS'?'good':failed(x)?'bad':'review')};
     status('vTx',tx);status('vWaf',waf);
-    mark('vBack',rollback?(r.syntheticEdit?'Model only':'Verified'):'Blocked',rollback?(r.syntheticEdit?'review':'good'):'bad');
+    mark('vBack',rollback?(r.syntheticEdit||readback?'Model only':'Verified'):'Blocked',rollback?(r.syntheticEdit||readback?'review':'good'):'bad');
     if(r.syntheticEdit)item('Synthetic service',r.syntheticEdit);
     if(supplied)item('Supplied rollback',supplied.verified?'Verified against the synthetic configuration only.':
       'Blocked. The supplied rollback did not establish restoration of the starting configuration.');
@@ -1264,6 +1278,10 @@ export function verification({$,work,api,secured,host,download,livePlans}){
     if(rejectedMerge){
       mark('vTx','Rejection risk','bad');
       mark('vRisk','Blocked','bad');
+    }
+    if(readback){
+      mark('vRisk','WAF mode mismatch','bad');
+      item('WAF blocking mode differs on readback',readback.message);
     }
     if(tx?.findings?.some(f=>['FILE_CONTENT','CHAIN_PAIR','SSL_FILE'].includes(f.code))&&
        tx.changes?.some(c=>c.object.startsWith('ltm profile client-ssl '))){

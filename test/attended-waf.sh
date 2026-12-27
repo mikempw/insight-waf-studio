@@ -38,7 +38,7 @@ done
 # implicit virtual address and the ASM-generated profile can accompany it.
 owned(){
  local rest
- rest=$(tmsh -q -c 'cd /; list recursive' | awk '
+ rest=$(tmsh -q -c 'cd /; list recursive' | awk -v detached="$detached" '
  BEGIN{
   fixture["ltm virtual Common/qa_service"]=1
   fixture["ltm policy Common/qa_enforce"]=1
@@ -48,6 +48,9 @@ owned(){
   fixture["ltm node Common/qa_a"]=1
   fixture["ltm node Common/qa_b"]=1
   fixture["ltm virtual-address Common/198.51.100.91"]=0
+  if(detached=="yes"){
+   for(k in fixture)if(k!="asm policy Common/qa_guard")delete fixture[k]
+  }
   fixture["security bot-defense asm-profile Common/ASM_qa_guard"]=0
  }
  /^[^[:space:]}]/ {
@@ -143,34 +146,47 @@ finish(){
 }
 trap finish EXIT
 trap 'exit 96' HUP INT TERM
-for id in 32 44 32;do
+full=("${objects[@]}")
+for id in 32 44 create 32;do
  (( SECONDS < 230 )) || exit 79
- index=0;mode=enabled
- if [[ $id = 44 ]];then index=1;mode=disabled;fi
- printf '%s' "${blobs[index]}" | base64 -d >"$tmp" &&
-  [[ $(digest <"$tmp") = "${hashes[index]}" ]] || exit 80
+ index=0;mode=enabled;detached=no
  baseline || exit 81
- response=$(tmsh -q load sys config verify merge file "$tmp" 2>&1) || exit 82
+ if [[ $id = create ]];then
+  mode=disabled;detached=yes
+  objects=("${remove#delete }")
+  response=$(interactive_check "$create") && [[ $response = CLEAN ]] || exit 82
+ else
+  # 44 is a negative control. It requests disabled, but this build
+  # reported enabled. Never count it as a successful transparent policy.
+  [[ $id != 44 ]] || index=1
+  objects=("${full[@]}")
+  printf '%s' "${blobs[index]}" | base64 -d >"$tmp" &&
+   [[ $(digest <"$tmp") = "${hashes[index]}" ]] || exit 80
+  response=$(tmsh -q load sys config verify merge file "$tmp" 2>&1) || exit 82
+ fi
+ reverse=()
+ for obj in "${objects[@]}";do reverse+=("delete $obj");done
  [[ ! "${response,,}" =~ warning|error|invalid:|denied|fail: ]] && baseline || exit 83
  echo "VERIFIED $id"
  approved LOAD && baseline || exit 84
  loaded=yes
- response=$(tmsh -q load sys config merge file "$tmp" 2>&1) || exit 85
+ if [[ $id = create ]];then
+  response=$(tmsh -q -c "$create" 2>&1) || exit 85
+ else
+  response=$(tmsh -q load sys config merge file "$tmp" 2>&1) || exit 85
+ fi
  [[ ! "${response,,}" =~ warning|error|invalid:|denied|fail: ]] || exit 86
  # Let the background publisher and unreachable fixture monitors settle.
  sleep 4
  if [[ $id = 44 ]];then
-  # Capture two spaced observations without dispatching a second change.
-  for delay in 0 10 15; do
-   sleep "$delay"
-   tmsh -q list asm policy /Common/qa_guard blocking-mode | shape ASM
-  done
+  sleep 10
  fi
  readback "$mode" || exit 87
+ check_export "$mode" || { rc=$?; echo "SHAPE ASM EXPORT_$rc"; exit 93; }
  expected=$(snapshot) && unchanged_files && guard_submission || exit 88
  validation=$(interactive_check "${reverse[@]}") && [[ $validation = CLEAN ]] || exit 89
  guard_submission && readback "$mode" || exit 90
- echo "READBACK $mode"
+ if [[ $id = 44 ]];then echo "MISMATCH disabled enabled";else echo "READBACK $mode";fi
  approved REMOVE && guard_submission && unchanged_files || exit 91
  restore || exit 92
  echo "RESTORED $id"

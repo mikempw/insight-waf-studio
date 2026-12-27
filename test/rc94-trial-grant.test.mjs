@@ -12,7 +12,7 @@ for(const scope of ['ha94','workflow94','waf94','wafcopy94'])test('fixed attende
   service:'qa_origin/priority/5-15-5',deploymentEnabled:false,binding,references};
  if(scope==='waf94'||scope==='wafcopy94'){
   d.service='qa_guard/lifecycle/enabled-disabled-enabled';
-  d.wizardFixture='f08a9cd181ce5d2f41fc7fa13940f97bfc8b7ce0d957b0abc79081a01466672d';
+  d.wizardFixture='e33f5d9291aacc015a18df9fdca69dc47c4e1591b4c1803758c9a88209955f25';
  }
  if(scope==='wafcopy94'){
   d.disposableCopies=true;

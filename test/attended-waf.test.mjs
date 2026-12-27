@@ -9,6 +9,7 @@ import {tmpdir} from 'node:os';
 import {nativePath} from '../lib/plan-runtime.mjs';
 import {hash} from '../lib/live-verify.mjs';
 import {guard,guardPreflight,wafScope} from './attended-waf.mjs';
+import {explicitCreate,explicitDelete} from './attended-waf-explicit.mjs';
 import {fixtures} from './rc46-lab.mjs';
 
 const all=await fixtures(),rows=[all[32],all[44]];
@@ -45,6 +46,9 @@ const script=['set -o pipefail',
  'hashes=('+rows.map(r=>hash(r.text)).join(' ')+')',
  'blobs=('+rows.map(r=>Buffer.from(r.text).toString('base64')).join(' ')+')',
  `
+create='${explicitCreate}'
+remove='${explicitDelete}'
+check_export(){ [[ $fault != wrong_export ]] || return 44; }
 exec 3<<<"$answers"
 sha256sum(){ if [[ $# = 2 ]];then echo stable;else command sha256sum "$@";fi; }
 digest(){ sha256sum | awk '{print $1}'; }
@@ -57,7 +61,7 @@ snapshot(){
  if [[ -e loaded || -e orphan ]];then d=changed;fi
  echo "17.5.1.6 0.0.25 nominal Standalone $d ltm network"
 }
-interactive_check(){ [[ $# = 7 && $fault != inverse ]] && echo CLEAN; }
+interactive_check(){ [[ ( $# = 7 || ( $# = 1 && ( $1 = "$create" || $1 = "$remove" ) ) ) && $fault != inverse ]] && echo CLEAN; }
 mktemp(){ command mktemp local.XXXXXXXX; }
 sleep(){ :; }
 tmsh(){
@@ -68,12 +72,13 @@ tmsh(){
     echo initial
     if [[ -e loaded ]];then
      for k in "\${objects[@]}";do echo "$k {";echo '}';done
-     echo 'ltm virtual-address Common/198.51.100.91 { }'
+     [[ $detached = yes ]] || echo 'ltm virtual-address Common/198.51.100.91 { }'
      if [[ $fault = drift ]];then echo 'ltm node Common/foreign { }';fi
     fi
     if [[ -e orphan ]];then echo 'security bot-defense asm-profile Common/ASM_qa_guard {';echo '}';fi;;
    '-q -c cd /; list net vlan '*) ;;
    '-q load sys config verify merge file '*) [[ $fault != verify ]];;
+   '-q -c create asm policy '*) [[ $3 = "$create" ]] || return 1; echo load >>events;echo loaded >loaded;;
    '-q load sys config merge file '*) echo load >>events;echo loaded >loaded;;
    '-q list asm policy /Common/qa_guard blocking-mode')
     if [[ $fault = mode ]];then echo mismatch;else printf 'asm policy qa_guard {  \\n    blocking-mode %s  \\n}\\n' "$mode";fi;;
@@ -88,7 +93,7 @@ tmsh(){
     fi
     echo '}';;
    '-q -c delete '*)
-    [[ $3 = "$commands" ]] || return 1
+    [[ $3 = "$commands" || ( $detached = yes && $3 = "$remove; " ) ]] || return 1
     echo remove >>events
     [[ $fault != uncertain ]] || return 1
     rm loaded
@@ -101,7 +106,7 @@ tmsh(){
 }
 `,rc46.slice(rc46.indexOf('reconcile_asm(){'),rc46.indexOf('finish(){')),read('attended-waf.sh')].join('\n');
 
-function run(fault,answers='LOAD\nREMOVE\n'.repeat(3)){
+function run(fault,answers='LOAD\nREMOVE\n'.repeat(4)){
  const cwd=mkdtempSync(join(tmpdir(),'studio-guard-'));
  try{
   const r=spawnSync(bash,['--noprofile','--norc','-s'],{cwd,env:{...process.env,answers,fault,commands},
@@ -113,16 +118,17 @@ function run(fault,answers='LOAD\nREMOVE\n'.repeat(3)){
  }finally{rmSync(cwd,{recursive:true,force:true})}
 }
 
-test('synthetic replacement restores all three baselines including an owned generated BOT profile',{skip},()=>{
- const output=[32,44,32].map(id=>'VERIFIED '+id+'\nREADBACK '+(id===44?'disabled':'enabled')+'\nRESTORED '+id+'\n').join('');
+test('synthetic replacement restores all four baselines including an owned generated BOT profile',{skip},()=>{
+ const output=[32,44,'create',32].map(id=>'VERIFIED '+id+'\n'+(id===44?'MISMATCH disabled enabled':'READBACK '+(id==='create'?'disabled':'enabled'))+'\nRESTORED '+id+'\n').join('');
  for(const fault of ['clean','bot']){
-  const events=('load\nremove\n'+(fault==='bot'?'create\npublish\ndelete\n':'')).repeat(3);
+  const events=('load\nremove\n'+(fault==='bot'?'create\npublish\ndelete\n':'')).repeat(4);
   const r=run(fault);
   r.output=r.output.replace(/^SHAPE ASM [a-zA-Z0-9_ /{}-]{1,140}\n/gm,'');
   assert.deepEqual(r,{status:0,output,events,dirty:false});
  }
 });
 test('synthetic missing bindings, wrong policy, mode and inverse failures trigger cleanup without success',{skip},()=>{
+ assert.deepEqual(run('wrong_export'),{status:93,output:'VERIFIED 32\nSHAPE ASM EXPORT_44\n',events:'load\nremove\n',dirty:false});
  for(const fault of ['binding','websecurity','policy','mode','inverse']){
   const r=run(fault);
   r.output=r.output.replace(/^SHAPE (ASM|VIRTUAL|POLICY) [a-zA-Z0-9_ /{}-]{1,140}\n/gm,'');
