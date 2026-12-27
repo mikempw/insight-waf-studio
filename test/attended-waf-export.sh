@@ -1,12 +1,17 @@
 # Source in the isolated WAF fixture only. Inspect the single synthetic
 # policy on the guest. No JSON, device messages or directory names leave it.
-# Status 44 means unexpected blocking, 45 unexpected transparent.
+# 40 selector, 41 private directory, 42 save request, 43 interpreter,
+# 44 unexpected blocking, 45 unexpected transparent, 46 cleanup, 47 signal,
+# 48 save timeout, 49 no file, 50 type/link, 51 owner, 52 permissions,
+# 53 size, 54 I/O or drift, 55 JSON encoding/syntax, 56 policy wrapper,
+# 57 name, 58 missing mode, 59 unknown mode, 60 duplicate key,
+# 61 parser timeout, 62 wrong path or partition.
 check_export() (
  set +x
  umask 077
  ulimit -c 0 || exit 41
  [[ $# = 1 && ( $1 = enabled || $1 = disabled ) ]] || exit 40
- local dir file rc
+ local dir file rc marker
  dir=$(mktemp -d /var/tmp/studio-guard-export.XXXXXXXX) || exit 41
  [[ "$dir" =~ ^/var/tmp/studio-guard-export\.[a-zA-Z0-9]{8}$ ]] || exit 41
  file=$dir/qa_guard.json
@@ -23,24 +28,27 @@ check_export() (
      ! -e "$file" && ! -L "$file" ]] || exit 41
  # Limit the writer and the parser separately. The reader enforces the
  # size again in case TMOS delegated the actual write to another process.
- (ulimit -f 16384 && timeout -k 2 20 tmsh -q save asm policy /Common/qa_guard json-file "$file") \
-  </dev/null >/dev/null 2>&1 || exit 42
  rc=0
- timeout -k 1 5 python3 -I -S -B - "$file" "$1" <<'PY' >/dev/null 2>&1 || rc=$?
+ (ulimit -f 16384 && timeout -k 2 20 tmsh -q save asm policy /Common/qa_guard json-file "$file") \
+  </dev/null >/dev/null 2>&1 || rc=$?
+ case "$rc" in 0) :;; 124|137) exit 48;; *) exit 42;; esac
+ # Python must positively confirm the field. A silent process returning
+ # zero cannot substitute for the checker.
+ marker=$(timeout -k 1 5 python3 -I -S -B - "$file" "$1" <<'PY' 2>/dev/null
 import json
 import math
 import os
 import stat
 import sys
 
-def require(ok):
+def require(ok, status=55):
     if not ok:
-        raise ValueError()
+        sys.exit(status)
 
 def unique(pairs):
     result = {}
     for key, value in pairs:
-        require(key not in result)
+        require(key not in result, 60)
         result[key] = value
     return result
 
@@ -58,26 +66,33 @@ def signature(st):
 
 def inspect(path, want):
     limit = 16 * 1024 * 1024
-    meta = os.lstat(path)
-    require(stat.S_ISREG(meta.st_mode) and meta.st_nlink == 1 and meta.st_uid == os.geteuid())
-    require(stat.S_IMODE(meta.st_mode) in (0o400, 0o600) and 0 < meta.st_size <= limit)
+    try:
+        meta = os.lstat(path)
+    except FileNotFoundError:
+        sys.exit(49)
+    require(stat.S_ISREG(meta.st_mode) and meta.st_nlink == 1, 50)
+    require(meta.st_uid == os.geteuid(), 51)
+    require(stat.S_IMODE(meta.st_mode) in (0o400, 0o600), 52)
+    require(0 < meta.st_size <= limit, 53)
     fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
     with os.fdopen(fd, 'rb') as stream:
-        require(signature(os.fstat(fd)) == signature(meta))
+        require(signature(os.fstat(fd)) == signature(meta), 54)
         data = stream.read(limit + 1)
-        require(len(data) == meta.st_size and signature(os.fstat(fd)) == signature(meta))
-        require(signature(os.lstat(path)) == signature(meta))
+        require(len(data) == meta.st_size and signature(os.fstat(fd)) == signature(meta), 54)
+        require(signature(os.lstat(path)) == signature(meta), 54)
     root = json.loads(data.decode('utf-8'), object_pairs_hook=unique,
                       parse_constant=reject, parse_float=finite)
     # Reject escaped, unpaired surrogate code points even in nested values.
     json.dumps(root, ensure_ascii=False).encode('utf-8')
-    require(type(root) is dict and set(root) == {'policy'})
+    require(type(root) is dict and set(root) == {'policy'}, 56)
     policy = root['policy']
-    require(type(policy) is dict and policy.get('name') == 'qa_guard')
-    require(policy.get('partition', 'Common') == 'Common')
-    require(policy.get('fullPath', '/Common/qa_guard') == '/Common/qa_guard')
-    mode = policy.get('enforcementMode')
-    require(mode in ('blocking', 'transparent'))
+    require(type(policy) is dict, 56)
+    require(policy.get('name') == 'qa_guard', 57)
+    require(policy.get('partition', 'Common') == 'Common', 62)
+    require(policy.get('fullPath', '/Common/qa_guard') == '/Common/qa_guard', 62)
+    require('enforcementMode' in policy, 58)
+    mode = policy['enforcementMode']
+    require(mode in ('blocking', 'transparent'), 59)
     if want == 'disabled' and mode == 'blocking':
         return 44
     if want == 'enabled' and mode == 'transparent':
@@ -85,9 +100,22 @@ def inspect(path, want):
     return 0
 
 try:
-    sys.exit(inspect(sys.argv[1], sys.argv[2]))
+    status = inspect(sys.argv[1], sys.argv[2])
+    if status:
+        sys.exit(status)
+    print('CHECKED')
+except OSError:
+    sys.exit(54)
+except ValueError:
+    sys.exit(55)
 except Exception:
     sys.exit(43)
 PY
- case "$rc" in 0|44|45) exit "$rc";; *) exit 43;; esac
+ ) || rc=$?
+ case "$rc" in
+  0) [[ "$marker" = CHECKED ]] || exit 43;;
+  44|45|49|5[0-9]|60|62) exit "$rc";;
+  124|137) exit 61;;
+  *) exit 43;;
+ esac
 ) 2>/dev/null
