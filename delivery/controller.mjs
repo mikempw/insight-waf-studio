@@ -42,8 +42,9 @@ export async function startDelivery(){
  }catch{fail()}
  if(state!=='READY')console.error('Delivery unavailable. Check the packaged Temporal runtime, controller storage and configured service. Device writes are paused.');
 }
-export function deliveryStatus(){
- return {mode,state,last:service?.latest()??null};
+export async function deliveryStatus(){
+ const current=state==='READY'&&!await service.healthy()?'UNAVAILABLE':state;
+ return {mode,state:current,last:service?.latest()??null};
 }
 export function deliver(action,receipt,execute){
  if(state!=='READY'||!service)throw Error('TEMPORAL_UNAVAILABLE');

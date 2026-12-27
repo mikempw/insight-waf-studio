@@ -21,6 +21,7 @@ import {actions} from '../lib/action-tools.mjs';
 // Run as a preload in the disposable server and its lab child only.
 // This never patches the test runner, the installed app or a user's home.
 async function preload(home){
+ if(!(await import('node:worker_threads')).isMainThread)return;
  const {default:os}=await import('node:os');
  const {default:subprocess}=await import('node:child_process');
  const {default:http}=await import('node:http');
@@ -36,6 +37,16 @@ async function preload(home){
  const hash=s=>createHash('sha256').update(s).digest('hex');
  const identity={...os.userInfo(),homedir:home};
  os.userInfo=()=>identity;
+ if(process.env.STUDIO_LIVE_PLANS==='yes'){
+  syncBuiltinESMExports();
+  process.umask(0o077);
+  const {privatePaths,controllerDir}=await moduleAt('lib/controller-store.mjs');
+  assert.equal(controllerDir,join(home,'.insight-studio-controller'));
+  privatePaths(controllerDir,[],true);
+  const delivery=await moduleAt('delivery/controller.mjs');
+  await delivery.startDelivery();
+  assert.equal((await delivery.deliveryStatus()).state,'READY');
+ }
  const base='ltm node /Common/n { address 192.0.2.10 connection-limit 10 }';
  const change='modify ltm node /Common/n connection-limit 11';
  const inverse='modify ltm node /Common/n connection-limit 10';
@@ -254,14 +265,18 @@ test('MCP isolated enrollment, review, pinned commit, replay refusal, rollback a
  const {receipt,apply}=await prepare();
  await apply(deploy,{receipt:'f'.repeat(64)},true);
  assert.equal((await apply(deploy,{receipt})).status,'RETAINED');
- assert.equal((await operator(status)).receipt,receipt);
+ const retained=await operator(status);
+ assert.equal(retained.receipt,receipt);
+ assert.equal(retained.delivery.last.stage,'RETAINED');
  await apply(deploy,{receipt},true);
+ assert.equal((await operator(status)).delivery.last.stage,'NOT_SENT');
  assert.equal((await apply(rollback,{receipt})).status,'RESTORED');
  await apply(rollback,{receipt},true);
  const next=await prepare();
  writeFileSync(join(home,'failed-probe'),'');
  assert.match(await next.apply(deploy,{receipt:next.receipt},true),/RECOVERED_FAILURE/);
  assert.equal((await operator(status)).status,'AVAILABLE');
+ assert.equal((await operator(status)).delivery.last.stage,'RECOVERED_FAILURE');
  assert.deepEqual(outcomes(home,deploy),['success','failed','failed']);
  assert.deepEqual(outcomes(home,rollback),['success','failed']);
  const db=new DatabaseSync(join(home,'.insight-studio-live','live.sqlite'),{readOnly:true});

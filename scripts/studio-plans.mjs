@@ -38,7 +38,7 @@ export async function runPlan(action,args,user,valid){
  const execute=()=>perform(action,args,user,valid);
  if(action==='deploy'||action==='rollback')return deliver(action,args.receipt,execute);
  const result=await execute();
- if(action==='status'||action==='review')result.delivery=deliveryStatus();
+ if(action==='status'||action==='review')result.delivery=await deliveryStatus();
  return result;
 }
 async function perform(action,args,user,valid){

@@ -70,11 +70,25 @@ export async function startService({home,readStage,external,onFailure=()=>{}}){
   worker=await Worker.create({connection:native,identity:'studio',namespace,taskQueue:jobs.queue,
    workflowsPath:fileURLToPath(new URL('./workflows.cjs',import.meta.url)),maxCachedWorkflows:16,
    maxConcurrentActivityTaskExecutions:2,maxConcurrentWorkflowTaskExecutions:2,
-   activities:{dispatch:async()=>jobs.dispatch(current()),reconcile:async()=>jobs.reconcile(current())}});
+   activities:{
+    async dispatch(){
+     try{await jobs.dispatch(current())}catch{throw Error('DISPATCH_UNCONFIRMED')}
+    },
+    async reconcile(){
+     try{return jobs.reconcile(current())}catch{throw Error('JOURNAL_PENDING')}
+    }
+   }});
   running=worker.run();
   running.then(fail,fail);
+  async function healthy(){
+   if(failed||closing||worker.getState()!=='RUNNING')return false;
+   try{
+    await connection.withDeadline(Date.now()+3000,()=>connection.workflowService.getSystemInfo({}));
+    return !failed&&!closing;
+   }catch{return false}
+  }
   async function submit(action,receipt,execute){
-   if(failed||closing)throw Error('TEMPORAL_UNAVAILABLE');
+   if(!await healthy())throw Error('TEMPORAL_UNAVAILABLE');
    const request=jobs.open(action,receipt,execute);
    try{
     const handle=await bounded(client.workflow.start('studioDeliveryV1',{workflowId:request.id,taskQueue:jobs.queue,
@@ -86,6 +100,6 @@ export async function startService({home,readStage,external,onFailure=()=>{}}){
    }finally{jobs.release(request.id)}
   }
   await submit('check',null,async()=>({status:'CHECKED'}));
-  return {submit,close,latest:jobs.latest};
+  return {submit,close,healthy,latest:jobs.latest};
  }catch(error){await close();throw error}
 }

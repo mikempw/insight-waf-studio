@@ -46,6 +46,8 @@ The bridge signs in to 127.0.0.1, holds one Studio session, refuses redirects an
 
 ## Review, apply and restore
 
+The connected controller routes deployment and rollback through [Temporal delivery](STUDIO-DEPLOYMENT.md#temporal-delivery-in-studio). The status and review responses include the worker state and last local job outcome. The worker cannot create an approval. If delivery is unavailable, keep the receipt and inspect status before taking further action.
+
 1. Enroll a standalone target through Studio. Keep the existing controller home and journal.
 2. Enable `studio_plan_review,studio_plan_status`. Supply only `change` to review. Check the exact proposal, inverse and service expectations. A reviewed receipt is bound to the enrolled target, actor, state and proposal.
 3. To authorize a particular change, restart the client with its receipt pinned and enable `studio_plan_deploy,studio_plan_status,studio_plan_rollback`. Pass the matching `receipt` to deploy. Studio rechecks drift, rollback, service health and the journal. Never resubmit if the response is lost.
