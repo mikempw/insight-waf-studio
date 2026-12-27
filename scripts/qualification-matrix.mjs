@@ -31,6 +31,14 @@ export async function qualifyMatrix(native=true){
    cases.set(sha256,entry);
   }
  }
+ const outcomes=profiles.map((modules,i)=>{
+  const counts={};
+  for(const entry of cases.values()){
+   const [,outcome]=entry[i].status;
+   counts[outcome]=(counts[outcome]??0)+1;
+  }
+  return {modules,counts};
+ });
  const unique=profiles.map((modules,i)=>{
   const rows=[...cases.values()].map(row=>row[i]);
   const counts={};
@@ -44,7 +52,7 @@ export async function qualifyMatrix(native=true){
   return {modules,...counts};
  });
  return {strict,worker,native,mode:'verify-merge',deploymentEnabled:false,rollbackVerified:false,
-  checksPerVE:checks,distinctPerVE:cases.size,repeatsPerVE:checks-cases.size,unique,parts};
+  checksPerVE:checks,distinctPerVE:cases.size,repeatsPerVE:checks-cases.size,unique,outcomes,parts};
 }
 if(process.argv[1]&&pathToFileURL(process.argv[1]).href===import.meta.url)
  console.log(JSON.stringify(await qualifyMatrix(),null,2));

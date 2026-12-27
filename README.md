@@ -1,5 +1,7 @@
 # Insight BIG-IP Studio 1.0
 
+See [1.0 qualification results](MCP-QUALIFICATION.md) for the live tests on both VEs, simulated controller checks, WAF readback mismatch and remaining limits.
+
 Use [Studio MCP tools](MCP.md) for offline verification or scoped access to the connected controller, including review, deployment and rollback.
 
 Start with [the application workspace](APPLICATIONS.md) to publish a service, add backends, compare local configurations and check the proposed route and rollback in Guided, Technical or Expert view.

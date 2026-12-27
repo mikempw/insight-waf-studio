@@ -10,7 +10,7 @@ The web app supports optional trusted VE checks and customer Git workflows. Brow
 
 ## Fixed command scope
 
-Only one operation is qualified in 1.0. It changes the running priority of member B from 5 to 15. Use a maintenance window with no other writers. The change moves new requests from A to B. The inverse restores priority 5. It does not save to startup configuration, synchronize an HA group or promise preservation of existing sessions.
+The fixed Linux command supports one operation. See [paired controller results](MCP-QUALIFICATION.md) for the connected application’s wider scope. The fixed command changes the running priority of member B from 5 to 15. Use a maintenance window with no other writers. The change moves new requests from A to B. The inverse restores priority 5. It does not save to startup configuration, synchronize an HA group or promise preservation of existing sessions.
 
 ```text
 modify ltm pool /Common/qa_origin members modify { /Common/qa_backend_b:8443 { priority-group 15 } }

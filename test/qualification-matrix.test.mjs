@@ -15,6 +15,9 @@ test('paired VE validation keeps duplicated inputs and unresolved reviews out of
   {modules:'asm,ltm',rejectedFail:396,acceptedPass:62,acceptedReview:548},
   {modules:'apm,ltm',rejectedFail:396,acceptedPass:14,acceptedReview:596}
  ]);
+ assert.deepEqual(totals.outcomes,['asm,ltm','apm,ltm'].map(modules=>({
+  modules,counts:{ACCEPTED:610,MCPD_REJECTED:297,SYNTAX_REJECTED:96,INPUT_REJECTED:3}
+ })));
  for(const [index,row] of totals.unique.entries()){
   assert.equal(row.rejectedFail+row.acceptedPass+row.acceptedReview,totals.distinctPerVE);
   const parts=Object.values(totals.parts).map(pair=>pair[index]);

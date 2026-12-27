@@ -14,7 +14,7 @@ Studio registers 40 controller tools and one standalone offline tool. A tool can
 | Trusted VE inspect and compare | 2 | Same target, current export, real validate-only forward and inverse, unchanged snapshot |
 | Enrollment, status, review, deploy and rollback | 5 | Controller enrollment, authorized receipt, post-image and verified restoration on standalone VE |
 
-Run the populated tests on a built checkout with Node 24.
+Run all commands in this guide from a built source checkout with Node 24. The operator archives omit test programs.
 
 ```sh
 node --test --test-concurrency=1 test/mcp-*.test.mjs test/studio-mcp.test.mjs test/device-flow.test.mjs test/rc45-server.test.mjs
@@ -68,7 +68,7 @@ The [first VE](evidence/waf-lifecycle-first.json) and the [second VE on a tempor
 
 Each row had a separate inverse and return to the empty baseline. The engine and MCPD both accepted fixture 44 for validation. Applying and reading it revealed the mismatch. The exact proposal now carries a blocking warning. Edited declarations requesting disabled mode receive a caution. Creating a detached policy does not fix an attached service, prove in-place editing, or demonstrate traffic enforcement. The export checks cover identity and mode. A populated JSON import, publication and complete field comparison with live traffic remain outside the verified controller operations. Offline browser tests include a synthetic populated policy, seven weakened controls, and byte-for-byte JSON restoration.
 
-Earlier attempts exposed a generated Bot Defense profile during the precheck for standalone ASM creation. It was the sole delta from the protected baseline. An isolated recovery linked the interrupted intent and used the verified parent policy lifecycle to restore the exact configuration. The new test verifies the equivalent declaration without staging the create interactively. Product verification already restricts interactive staging to supported LTM commands.
+Earlier attempts exposed a generated Bot Defense profile during the precheck for standalone ASM creation. It was the sole delta from the protected baseline. An isolated recovery linked the interrupted intent and used the verified parent policy lifecycle to restore the exact configuration. The new test verifies the equivalent declaration without staging the create interactively. The connected plan adapter stages typed LTM and network operations. It does not stage this ASM policy creation.
 
 On this build a synthetic TMSH JSON export used the basename under /var/tmp despite the supplied subdirectory. The test now uses an exclusively created random filename, checks identity and mode on the guest, and removes it. The initial synthetic file was matched to its creation time and policy before removal. Neither guest retained a fixture export. The spool can briefly expose mode 0644, so this attended helper must never handle customer data. Subsequent synthetic tests strengthened timeout cleanup without changing the TMSH request.
 
@@ -76,9 +76,9 @@ After the copy trial F5BIGIP2 booted its unchanged original disk with APM and LT
 
 ## Paired validation on the original disks
 
-After returning F5BIGIP2 to its original profile, Studio ran the existing WAF, guard, DNS with WAF, firewall, attached firewall, access, sites, queries, failover and remaining firewall cases. The ten pairs contain 2,246 observations. The firewall projections repeat 117 inputs on each VE, leaving 1,006 distinct declarations per profile. Every repeated observation agreed. The offline forecast matched the appliance validation outcome in these suites. Strict verification requires additional evidence and leaves some accepted inputs in review.
+After returning F5BIGIP2 to its original profile, Studio ran the existing WAF, guard, DNS with WAF, firewall, attached firewall, access, sites, queries, failover and remaining firewall cases. The ten pairs contain 2,246 observations. The firewall projections repeat 117 inputs on each VE, leaving 1,006 distinct declarations per profile. Every repeated observation agreed. The forecast distinguished acceptance from rejection across these suites. Each VE recorded 297 MCPD rejections, 96 syntax rejections and three input rejections. These counts do not establish prediction of the rejection class or error code. Strict verification requires additional evidence and leaves some accepted inputs in review.
 
-| Original profile | MCPD rejected, strict failed | MCPD accepted, strict passed | MCPD accepted, strict review |
+| Original profile | VE rejected, strict failed | MCPD accepted, strict passed | MCPD accepted, strict review |
 |---|---:|---:|---:|
 | ASM and LTM | 396 | 62 | 548 |
 | APM and LTM | 396 | 14 | 596 |
@@ -89,10 +89,10 @@ Run `node --test test/qualification-matrix.test.mjs` to compare the browser mode
 
 ## MCP failures and release scope
 
-The controller rejects malformed inventory records, trailing output after a successful acknowledgement, and response bodies missing the expected phase or receipt. Tests exercise duplicated initialization, invalid parameters, cancelled requests, closed sessions and requests following a refusal. The fault tests use local doubles. The paired trials exercise the same adapter with the attended lab transport. Replay and Guided controller operations have loopback test coverage only in this campaign.
+The controller rejects malformed inventory records, trailing output after a successful acknowledgement, and response bodies missing the expected phase or receipt. Tests exercise duplicated initialization, invalid parameters, cancelled requests, closed sessions and requests following a refusal. The fault tests use local doubles. The paired wizard trials called the shared plan tools through the attended lab transport with test HTTP or management probes. Browser and stdio client tests ran separately. Replay and Guided controller operations have loopback test coverage only in this campaign.
 
 ## Final adapter rerun
 
 The [combined receipt](evidence/wizard-controller.json) records the rerun on `db5a5d2` after the acknowledgement and protocol fixes. The attended lab exercised priority, interface, stacked service, TLS and network dependencies, service plan and combined transactions in sequence. Both VEs completed each exercise. Each of the twelve results matched its protected journal within the corresponding grant window. Management access returned and the 28 baseline fields across the two VEs matched after every pair.
 
-All 17 typed task forms matched the earlier wizard results, allowing for measured idle time. The priority and transaction exercises matched the expected retained state, rejected replay and inverse. The injected probe failures required a confirmed recovery. The release checks bind these observations to the implementation and executable digests. They issue no customer authorization. The observations apply to the tested standalone profiles, fixed examples and current running configuration only. Saving across restart, failover, fleet rollout and arbitrary policy publication are outside this release scope.
+All 17 typed task forms matched the earlier wizard results, allowing for measured idle time. The priority and transaction exercises matched the expected retained state, rejected replay and inverse. The injected probe failures required a confirmed recovery. The release checks verify the combined receipt, pinned adapter inputs, controller files and executable digests. The attended operator compared the private journals and 28 fields during the campaign. The published receipt contains time pairs, grant digests and restoration flags. It cannot reproduce those private comparisons. They issue no customer authorization. The observations apply to the tested standalone profiles, fixed examples and current running configuration only. Saving across restart, failover, fleet rollout and arbitrary policy publication are outside this release scope.
