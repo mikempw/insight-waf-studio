@@ -156,10 +156,10 @@ async function holdPanel(tx,evidence,draft){
     context.id='vModuleCheck';
     line('strong','Recorded module dry run · '+names,context);
     if(decision==='01071008:3'){
-      line('strong','Resource check failed again at 114 GiB',context);
-      line('p','MCPD rejected this module combination (01071008:3) on the APM + LTM lab. At 113 GiB it needed 28,138 MB and had 25,115 MB for provisioning. At 114 GiB it still refused nominal and minimum settings, even with APM removed from the dry run.',context);
+      line('strong','Larger disks did not raise the provisioning limit',context);
+      line('p','MCPD rejected this combination (01071008:3) on the APM + LTM lab at 113 GiB, 114 GiB and on a temporary 124 GiB copy. It required 28,138 MB and allowed 25,115 MB.',context);
       const peer=group.split('+').filter(m=>m!=='asm').join(' + ').toUpperCase();
-      line('p','The provisioning limit was still 3,023 MB short after expansion. No module was enabled or disabled.',context);
+      line('p','The copy was still 3,023 MB short at nominal and minimum settings, even with APM removed from the dry run. No module was enabled or disabled.',context);
       line('strong','Compare the ASM + LTM lab',context);
       line('p','ASM was already provisioned there. MCPD accepted the '+peer+' resource request and Studio discarded it. Select the ASM + LTM lab baseline and verify again to compare the same proposal. Confirm licensing, object visibility and rollback before use.',context);
     }else{

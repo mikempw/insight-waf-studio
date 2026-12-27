@@ -37,6 +37,19 @@ test('maintenance references require the unchanged predecessor, both raw targets
   assert.deepEqual(probe(),{...ref,copyOnly:true});
   assert.throws(()=>compare(clone));
   assert.throws(()=>probe(next));
+  const update=structuredClone(clone);
+  update.result.profiles=[{drift:'SOFTWARE_UPDATE_STATUS_ONLY'}];
+  update.peerBeforeStatus=structuredClone(update.current.targets[0]);
+  Object.assign(update.current.targets[0],{snapshot:sha('status'),readback:sha('diagnosed')});
+  assert.deepEqual(probe(update),{...ref,copyOnly:true});
+  assert.throws(()=>compare(update));
+  for(const field of ['identity','snapshot','readback']){
+   const bad=structuredClone(update);
+   bad.peerBeforeStatus[field]=sha('unrelated');
+   assert.throws(()=>probe(bad));
+  }
+  update.result.profiles[0].drift='UNEXPLAINED_DRIFT';
+  assert.throws(()=>probe(update));
   assert.throws(()=>probe(clone,sha('other')));
   assert.throws(()=>probe(clone,layout,sha('other')));
   for(const i of [0,1])for(const k of ['identity','readback',...(i?[]:['snapshot'])]){
