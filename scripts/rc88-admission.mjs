@@ -62,9 +62,12 @@ export function diagnoseAdmission(readOriginal,openBroker,clock=Date.now){
 }
 
 export async function inspectStudioPair(){
- return withStudioReservation('local-check',()=>{
-  const {quarantined,dispositions,recovery}=original().summary;
-  return {...hold('COMMITTED_RECOVERY_UNVERIFIED'),quarantined,dispositions,missingPlans:recovery.missingPlans,
+ return withStudioReservation('local-check',async()=>{
+  const {binding,summary:{quarantined,dispositions,recovery}}=original();
+  const {sandboxClosure}=await import('./rc94-audit.mjs');
+  const sandbox=sandboxClosure(binding);
+  return {...hold(sandbox?'PRODUCTION_ADMISSION_REQUIRED':'COMMITTED_RECOVERY_UNVERIFIED'),
+   ...(sandbox?{sandbox}:{}),quarantined,dispositions,missingPlans:recovery.missingPlans,
    authorization:'STUDIO_OPERATOR',independentApprovalRequired:false,localLock:'SAMPLED_AND_RELEASED'};
  });
 }

@@ -45,6 +45,11 @@ with sync_playwright() as pw:
         dialog = page.get_by_role("dialog", name="Release readiness")
         expect(dialog).to_be_visible()
         expect(dialog).to_contain_text("Production deployment blocked")
+        recovery = dialog.get_by_role("region", name="Committed sandbox recovery")
+        expect(recovery).to_contain_text("Live rollback passed on both VEs")
+        expect(recovery).to_contain_text("A → B → A")
+        expect(recovery).to_contain_text("16 consecutive responses")
+        expect(recovery).to_contain_text("one IPv4 HTTP service")
         recent = dialog.get_by_role("region", name="Latest paired MCPD results")
         expect(recent).to_contain_text("3,998 responses matched")
         expect(recent.locator("strong")).to_have_text(["1,973", "19", "7"])
@@ -78,7 +83,7 @@ with sync_playwright() as pw:
         expect(dialog.get_by_role("button", name="Check recovery access")).to_have_count(0)
         expect(close).to_be_focused()
         page.keyboard.press("Tab")
-        quarantine = dialog.get_by_text("Why are both VEs quarantined?", exact=True)
+        quarantine = dialog.get_by_text("Why do the original incident records remain open?", exact=True)
         expect(quarantine).to_be_focused()
         page.keyboard.press("Enter")
         expect(dialog.get_by_text("The controller stopped after commit.", exact=False)).to_be_visible()
@@ -99,7 +104,7 @@ with sync_playwright() as pw:
         expect(opener).to_be_focused()
     page.evaluate("document.documentElement.dataset.localSummary='yes'")
     for count, expected in [
-        (0, "No incident decision is recorded"),
+        (0, "No historical recovery decision is recorded"),
         (1, "One record covers both incidents"),
         (2, "could not be checked")
     ]:

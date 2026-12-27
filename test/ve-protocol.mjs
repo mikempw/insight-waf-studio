@@ -65,6 +65,8 @@ const scopes=[
  ['growcopy-rc94','growcopy_rc94','Schedule the approved 32 GiB /appdata allocation on the guarded second VE copy.','growcopy94'],
  ['groworiginal-rc94','groworiginal_rc94','Schedule the approved allocation on the second original VE after a successful copy trial.','groworiginal94'],
  ['checkcopy-rc94','checkcopy_rc94','Measure the restarted copy and validate the fixed resource requests.','checkcopy94'],
+ ['recovery1-rc94','recovery1_rc94','Rehearse one committed priority change and its inverse on isolated F5BIGIP1.','recover94',0],
+ ['recovery2-rc94','recovery2_rc94','Rehearse one committed priority change and its inverse on isolated F5BIGIP2.','recover94',1],
  ['servicecheck-rc94','servicecheck_rc94','Validate and discard the fixed service and inverse on both enrolled VEs.','servicecheck94'],
  ['checkoriginal-rc94','checkoriginal_rc94','Measure the restarted original and validate the fixed resource requests.','checkoriginal94'],
  ['appdata-rc93','appdata_rc93','Inspect the paired /appdata filesystems and repeat the fixed validation-only resource checks.','appdata93'],
@@ -194,6 +196,11 @@ async function probe(){
  const args=['-T','-F','/dev/null','-oGlobalKnownHostsFile=/dev/null','-oStrictHostKeyChecking=yes','-oUpdateHostKeys=no',
   '-oUserKnownHostsFile='+pins,'-oNumberOfPasswordPrompts=1','-oPreferredAuthentications=keyboard-interactive',
   '--',account+'@'+host];
+ if(operation==='recover94'){
+   if(process.argv.length!==10||account!=='root'||!studioEnrolled())throw Error();
+   const {rehearse}=await import('./rc94-live.mjs');
+   return rehearse(host,process.argv.slice(6,9),process.argv[9],selection);
+ }
  if(operation==='archive88'){
    if(process.argv.length!==10||account!=='root')throw Error();
    const {archivePair}=await import('./rc88-archive.mjs');
@@ -576,7 +583,9 @@ for await(const line of createInterface({input:process.stdin})){
        await (await import('./rc65-ceremony.mjs')).collectDisposition(probe,process.argv[9]):
        operation==='review65'||operation==='archive88'?await probe():runLabOperation(operation,probe);
      const storage=operation==='growcopy94'||operation==='groworiginal94';
-     const data=storage?await (await import('../lib/rc91-studio-policy.mjs')).withStorageReservation(operation,probe,{host,pins}):
+     const data=operation==='recover94'?
+      await (await import('../lib/rc91-studio-policy.mjs')).withRecoveryReservation(probe,{host,pins}):
+      storage?await (await import('../lib/rc91-studio-policy.mjs')).withStorageReservation(operation,probe,{host,pins}):
       await (studioEnrolled()?withStudioReservation(operation,perform,{host,pins}):
        withControllerLock(controllerJournal(),perform));
      console.error(new Date().toISOString(),tool.name,data.result);

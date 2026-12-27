@@ -23,7 +23,7 @@ export function setup(){
 }
 export function program(){return setup()+'\n'+read('./rc49-service.sh')}
 const phases={BEFORE:'A',CHANGED:'B',REVERTED:'A'};
-function sample(args,phase,fault=false){
+function sample(args,phase,fault=false,rehearsal=false){
  const client=phase!=='BACKENDS';
  const want=fault&&phase==='CHANGED'?'X':client?phases[phase]:'AB';
  assert.ok(want);
@@ -55,7 +55,7 @@ else: raise SystemExit(1)
 `:`
 print("".join(get(ip,8443) for ip in ["198.18.78.4","198.18.78.5"]))
 `);
- const r=spawnSync('/usr/bin/ssh',[...args,'ip netns exec '+(client?'s49client':'s49backend')+' python3 -'],{input,encoding:'utf8',timeout:72000,maxBuffer:2048});
+ const r=spawnSync('/usr/bin/ssh',[...args,'ip netns exec '+(rehearsal?'st94':'s49')+(client?'client':'backend')+' python3 -'],{input,encoding:'utf8',timeout:72000,maxBuffer:2048});
  const samples=r.stdout?.trim().split('\n')??[];
  console.error(phase,r.status,samples.filter(s=>/^[ABX?]{2,8}$/.test(s)));
  assert.equal(r.status,0);
@@ -69,10 +69,29 @@ export function assertSamples(phase,samples){
  assert.ok(samples.every(s=>/^[ABX?]{8}$/.test(s)));
  assert.deepEqual(samples.slice(-2),[phases[phase].repeat(8),phases[phase].repeat(8)]);
 }
-export async function exercise(args,clientArgs,fault=false){
+export function exercise(args,clientArgs,fault=false){
+ return execute(args,clientArgs,fault,null);
+}
+export function recoveryProgram(modules,running){
+ assert.ok(['asm,ltm','apm,ltm'].includes(modules));
+ assert.match(running,/^[a-f0-9]{64}$/);
+ const source=program();
+ assert.equal(source.split('batch "${create[@]}" &&').length,2);
+ return 'modules='+modules+'\n'+source.replace('batch "${create[@]}" &&',
+  '[[ "$(awk \'{print $5}\' <<< "$first")" = '+running+' ]] || exit 82\n'+
+  'batch "${create[@]}" &&');
+}
+export async function exerciseRecovery(guest,client,admission){
+ assert.equal(typeof admission.confirm,'function');
+ return execute(guest,client,false,admission);
+}
+async function execute(args,clientArgs,fault,admission){
  assert.equal(typeof fault,'boolean');
- const origins=sample(clientArgs,'BACKENDS');
- const process=spawn('/usr/bin/ssh',[...args,'/bin/bash -c '+quote(program())],{stdio:['pipe','pipe','ignore'],timeout:420000});
+ const probe=(phase,fault=false)=>sample(clientArgs,phase,fault,!!admission);
+ const origins=probe('BACKENDS');
+ const body=admission?recoveryProgram(admission.modules,admission.running):program();
+ if(admission)await admission.confirm('START');
+ const process=spawn('/usr/bin/ssh',[...args,'/bin/bash -c '+quote(body)],{stdio:['pipe','pipe','ignore'],timeout:420000});
  const closed=once(process,'close');
  process.stdin.on('error',()=>{});
  const lines=createInterface({input:process.stdout,crlfDelay:Infinity});
@@ -91,8 +110,9 @@ export async function exercise(args,clientArgs,fault=false){
     restored=true;
    }else{
     assert.ok(!failure&&!restored&&Object.hasOwn(phases,line)&&line===Object.keys(phases)[phasesSeen.length]);
-    sample(clientArgs,'BACKENDS');
-    samples[line]=sample(clientArgs,line,fault);
+    probe('BACKENDS');
+    samples[line]=probe(line,fault);
+    if(admission)await admission.confirm(line);
     phasesSeen.push(line);
     process.stdin.write(line+(fault&&line==='CHANGED'?'-FAILED':'-OK')+'\n');
    }
@@ -104,5 +124,5 @@ export async function exercise(args,clientArgs,fault=false){
  assert.equal(status,0);
  assert.ok(restored&&profile&&recovered===fault);
  assert.deepEqual(phasesSeen,Object.keys(phases));
- return {result:'OBSERVED',rows:[{build:'17.5.1.6/0.0.25',modules:'asm,ltm',origins,samples,restored,outcome:fault?'RECOVERED_HTTP_503':'REHEARSED',productionApproved:false}]};
+ return {result:'OBSERVED',rows:[{build:'17.5.1.6/0.0.25',modules:admission?.modules??'asm,ltm',origins,samples,restored,outcome:fault?'RECOVERED_HTTP_503':'REHEARSED',productionApproved:false}]};
 }

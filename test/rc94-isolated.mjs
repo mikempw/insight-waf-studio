@@ -1,0 +1,92 @@
+// Only attended, enrolled transports are accepted. No network fallback.
+import {isIPv4} from 'node:net';
+import {userInfo} from 'node:os';
+import {readFileSync,lstatSync,realpathSync} from 'node:fs';
+import {spawn,spawnSync} from 'node:child_process';
+import {once} from 'node:events';
+import {createInterface} from 'node:readline';
+import {isDeepStrictEqual as same} from 'node:util';
+import {original} from '../lib/rc91-original-journal.mjs';
+import {sha,protectedFile} from '../lib/rc88-saved-config.mjs';
+
+const check=x=>{if(!x)throw Error('Recovery rehearsal unconfirmed')};
+const root=userInfo().homedir+'/.local/state/insight-studio';
+const helper=readFileSync(new URL('rc94-isolate.py',import.meta.url),'utf8').replaceAll('\r\n','\n');
+const quote=s=>"'"+s.replaceAll("'","'\\''")+"'";
+export function connect(host,sockets,anchor,index){
+ const {binding}=original();
+ check(binding.inventory===anchor&&[0,1].includes(index));
+ const bytes=protectedFile(root+'/rc57-incidents/expectations.json',65536);
+ check(sha(bytes)===anchor);
+ const {controller,targets}=JSON.parse(bytes);
+ check(new Set(sockets).size===3&&sockets.length===3&&host===targets[0].host);
+ const link=(n,address)=>{
+  const s=sockets[n],st=lstatSync(s);
+  check(isIPv4(address)&&realpathSync(s)===s&&st.isSocket()&&st.uid===process.getuid()&&(st.mode&0o077)===0);
+  return ['-T','-F','/dev/null','-S',s,'-oBatchMode=yes','-oProxyCommand=false','--','root@'+address];
+ };
+ const target=targets[index];
+ check(target.name==='F5BIGIP'+(index+1)&&/^[0-9a-f:]{17}$/.test(target.mac));
+ return {target,hypervisor:link(2,controller),guest:link(index,target.host)};
+}
+export function observe({guest,target},index){
+ const command=`set -eo pipefail
+export LC_ALL=C
+test "$(cat /sys/class/net/eth0/address)" = '${target.mac}'
+test "$(ss -tn state established |awk '$3 ~ /:22$/ {n++}END{print n+0}')" = 1
+echo "$SSH_CONNECTION"
+tmsh -q show sys ready </dev/null|awk '$1=="config"||$1=="license"||$1=="provision" {if($2=="yes")ok++} END {exit ok!=3}'
+tmsh -q show sys mcp-state </dev/null|grep -q full-config-load-succeed
+tmsh -q -c 'cd /; list recursive' </dev/null|sha256sum|cut -c1-64
+sha256sum /config/bigip.conf /config/bigip_base.conf|sha256sum|cut -c1-64
+cat /proc/sys/kernel/random/boot_id|sha256sum|cut -c1-64
+tmsh -q -c 'cd /;list net vlan recursive;list net self recursive;list ltm node recursive;list ltm pool recursive;list ltm virtual recursive;list ltm virtual-address recursive' </dev/null|wc -c
+tmsh -q list sys provision level </dev/null|awk '$1=="sys"{m=$3} $1=="level"&&$2!="none"{print m}'|sort|paste -sd,
+`;
+ const r=spawnSync('/usr/bin/ssh',[...guest,'bash -s'],{input:command,stdio:['pipe','pipe','ignore'],encoding:'utf8',timeout:40000,maxBuffer:2048});
+ check(!r.error&&r.status===0);
+ const [conn,running,saved,boot,count,modules,...extra]=r.stdout.trimEnd().split('\n');
+ const [src,port,dst,dport,...rest]=conn.split(' ');
+ check(extra.length===0&&rest.length===0&&isIPv4(src)&&/^\d+$/.test(port)&&dst===target.host&&dport==='22');
+ check(count==='0'&&modules===['asm,ltm','apm,ltm'][index]&&[running,saved,boot].every(s=>/^[a-f0-9]{64}$/.test(s)));
+ return {running,saved,boot,modules,src,port:Number(port),dst};
+}
+
+export async function isolated(link,index,reference,work){
+ const {guest,hypervisor,target:{id,mac}}=link;
+ const before=observe(link,index);
+ const {config,point,running,saved,boot}=reference;
+ check(same({running,saved,boot},{running:before.running,saved:before.saved,boot:before.boot}));
+ const {src,port,dst}=before;
+ const child=spawn('/usr/bin/ssh',[...hypervisor,'python3 -c '+quote(helper)],
+  {stdio:['pipe','pipe','pipe'],timeout:600000});
+ const closed=once(child,'close');
+ child.stdin.on('error',()=>{});
+ child.stderr.on('data',b=>{
+  for(const line of b.toString().split('\n')){
+   const m=/File "<string>", line (\d+)/.exec(line);
+   if(m)console.error('Isolation helper line',m[1]);
+  }
+ });
+ const stream=createInterface({input:child.stdout,crlfDelay:Infinity})[Symbol.asyncIterator]();
+ const expect=async word=>check((await stream.next()).value===word);
+ const confirm=async()=>{child.stdin.write('confirm\n');await expect('ISOLATED')};
+ child.stdin.write(JSON.stringify({id,mac,slot:index+1,config,point,src,port,dst})+'\n');
+ let result;
+ try{
+  await expect('ISOLATED');
+  check(same(before,observe(link,index)));
+  await confirm();
+  result=await work(guest,hypervisor,confirm);
+  await confirm();
+  check(same(before,observe(link,index)));
+ }finally{
+  child.stdin.end('release\n');
+  const final=await stream.next();
+  const [code]=await closed;
+  check(code===0&&final.value==='RESTORED');
+  console.error('Host connections restored');
+ }
+ check(same(before,observe(link,index)));
+ return result;
+}
