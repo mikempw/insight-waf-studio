@@ -75,7 +75,11 @@ export async function guard(guest,client,confirm,reference){
  try{
    for(const [i,id] of ids.entries()){
      for(const [want,answer] of [['VERIFIED '+id,'LOAD'],['READBACK '+modes[i],'REMOVE'],['RESTORED '+id,null]]){
-       const {done,value}=await lines.next();
+       let {done,value}=await lines.next();
+       while(!done&&/^SHAPE (VIRTUAL|POLICY|ASM) [a-zA-Z0-9_ /{}-]{1,140}$/.test(value)){
+         console.error(value);
+         ({done,value}=await lines.next());
+       }
        check(!done&&value===want,'WAF_'+want.split(' ')[0]+'_'+id);
        events.push(value);
        await confirm();

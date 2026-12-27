@@ -77,6 +77,17 @@ mode_is(){
    {exit 1}
    END {if(NR!=3)exit 1}'
 }
+# A failure can report syntax and the fixed fixture names only.
+shape(){
+ local kind=$1
+ awk -v kind="$kind" '
+ /qa_guard|qa_enforce|websecurity|blocking-mode|policy |^ +asm / {
+  s="SHAPE " kind
+  for(i=1;i<=NF;i++)
+   s=s" "($i~/^((\/?Common\/)?(qa_guard|qa_enforce|websecurity)|asm|ltm|policy|blocking-mode|enable|enabled|disabled|\{|\})$/?$i:"_")
+  print s
+ }'
+}
 readback(){
  local obj body short
  for obj in "${objects[@]}";do
@@ -85,13 +96,14 @@ readback(){
   grep -Eq "^${obj% *} (/Common/|Common/)?$short [{]" <<< "$body" || return 1
   case "$obj" in
    'ltm virtual '*)
-    grep -Eq '^[[:space:]]+(/?Common/)?qa_enforce [\{]' <<< "$body" &&
-     grep -Eq '^[[:space:]]+(/?Common/)?websecurity [\{]' <<< "$body" || return 1 ;;
+    grep -Eq '^[[:space:]]+(/?Common/)?qa_enforce [{]' <<< "$body" &&
+     grep -Eq '^[[:space:]]+(/?Common/)?websecurity [{]' <<< "$body" || { shape VIRTUAL <<< "$body"; return 1; } ;;
    'ltm policy '*)
-    grep -Eq '^[[:space:]]+policy (/?Common/)?qa_guard$' <<< "$body" || return 1 ;;
+    grep -Eq '^[[:space:]]+policy (/?Common/)?qa_guard$' <<< "$body" || { shape POLICY <<< "$body"; return 1; } ;;
   esac
  done
- mode_is "$1" && owned
+ mode_is "$1" || { tmsh -q list asm policy /Common/qa_guard blocking-mode | shape ASM; return 1; }
+ owned
 }
 restore(){
  # A failure during deletion is uncertain. Never replay the delete batch.
