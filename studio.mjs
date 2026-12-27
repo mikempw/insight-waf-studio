@@ -22,3 +22,12 @@ Object.assign(process.env,{
 });
 console.log('Sign in with the local Studio token from '+token);
 await import('./server.mjs');
+const {startDelivery,stopDelivery}=await import('./delivery/controller.mjs');
+const starting=startDelivery();
+async function stop(){
+ const timeout=setTimeout(()=>process.exit(1),30000);
+ try{await starting;await stopDelivery();clearTimeout(timeout);process.exit(0)}
+ catch{process.exit(1)}
+}
+process.once('SIGINT',stop);
+process.once('SIGTERM',stop);

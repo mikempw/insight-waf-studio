@@ -52,7 +52,16 @@ async function post(op,body){
 // another phase appear as an MCP success. Unknown fields stay private.
 function confirmPlan(op,args,result){
  const string=x=>typeof x==='string'&&x.trim().length>0;
- const only=(...fields)=>Object.keys(result).every(k=>['status','management','service','probeChanges',...fields].includes(k));
+ const delivery=Object.hasOwn(result,'delivery');
+ if(delivery){
+  const d=result.delivery,last=d?.last;
+  check(['deployment/status','deployment/review'].includes(op)&&d&&Object.keys(d).length===3&&
+   ['STARTING','READY','UNAVAILABLE'].includes(d.state)&&['LOCAL','MTLS'].includes(d.mode)&&
+   (last===null||last&&Object.keys(last).length===3&&['deploy','rollback'].includes(last.op)&&
+    ['QUEUED','RUNNING','RETAINED','RESTORED','RECOVERED_FAILURE','NOT_SENT','UNCONFIRMED'].includes(last.stage)&&
+    Number.isSafeInteger(last.created)));
+ }
+ const only=(...fields)=>Object.keys(result).every(k=>['status','management','service','probeChanges',...(delivery?['delivery']:[]),...fields].includes(k));
  const {status,receipt,change,undo,decision,risks}=result;
  const bound=typeof receipt==='string'&&/^[a-f0-9]{64}$/.test(receipt);
  const plan=bound&&string(change)&&string(undo);

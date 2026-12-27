@@ -71,6 +71,8 @@ Use Node 24, npm and a Rust toolchain with Cargo. From the repository root on Li
 
 ~~~bash
 npm ci --ignore-scripts
+npm ci --prefix delivery --ignore-scripts
+node scripts/prepare-temporal.mjs
 cargo build --release --locked --manifest-path offline/Cargo.toml --bin bigip-offline
 install -Dm755 offline/target/release/bigip-offline offline/bin/linux-x86_64/bigip-offline
 cargo build --release --locked --manifest-path replay/Cargo.toml

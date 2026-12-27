@@ -21,3 +21,5 @@
 !/offline/examples/tls/*.pem
 
 /offline/validation/target/
+
+/delivery/node_modules/

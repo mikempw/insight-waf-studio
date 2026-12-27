@@ -1,0 +1,48 @@
+// Requires the packaged CLI and installed delivery dependencies. No device.
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {fork} from 'node:child_process';
+import {once} from 'node:events';
+import {tmpdir} from 'node:os';
+import {join,resolve} from 'node:path';
+import {pathToFileURL} from 'node:url';
+import {readFileSync,mkdtempSync,appendFileSync,rmSync} from 'node:fs';
+import {setTimeout as sleep} from 'node:timers/promises';
+import {DatabaseSync} from 'node:sqlite';
+
+const receipt='a'.repeat(64);
+if(process.send&&process.argv[2]==='interrupted'){
+ const {startService}=await import(pathToFileURL(resolve('delivery/service.mjs')));
+ const home=process.argv[3],service=await startService({home,readStage:()=>null});
+ await service.submit('deploy',receipt,async()=>{
+  appendFileSync(join(home,'write-count'),'1');
+  process.send('sent');
+  await new Promise(()=>{});
+ });
+}else test('real Temporal service persists history, survives worker loss, and never repeats an uncertain write',
+ {timeout:90000},async()=>{
+  const {startService}=await import(pathToFileURL(resolve('delivery/service.mjs')));
+  const home=mkdtempSync(join(tmpdir(),'studio-temporal-'));
+  const child=fork(new URL(import.meta.url),['interrupted',home],{execArgv:[],windowsHide:true});
+  const closed=once(child,'exit');
+  try{
+   assert.equal(await Promise.race([once(child,'message').then(([v])=>v),closed.then(()=>false)]),'sent');
+  }finally{child.kill('SIGKILL');await closed}
+  await sleep(1800);
+  const service=await startService({home,readStage:id=>id===receipt?'DISPATCHING':null});
+  try{
+   assert.equal(service.latest().stage,'UNCONFIRMED');
+   assert.equal(readFileSync(join(home,'write-count'),'utf8'),'1');
+   assert.ok(readFileSync(join(home,'temporal.sqlite')).length>0);
+   const restored=await service.submit('rollback',receipt,()=>({status:'RESTORED',receipt}));
+   assert.equal(restored.status,'RESTORED');
+   const recovered=await service.submit('deploy',receipt,()=>({status:'RECOVERED_FAILURE',reason:'SERVICE'}));
+   assert.equal(recovered.status,'RECOVERED_FAILURE');
+   const db=new DatabaseSync(join(home,'deliveries.sqlite'),{readOnly:true});
+   try{
+    assert.deepEqual(db.prepare("SELECT stage FROM deliveries WHERE op!='check' ORDER BY rowid").all()
+     .map(r=>r.stage),['UNCONFIRMED','RESTORED','RECOVERED_FAILURE']);
+   }finally{db.close()}
+  }finally{await service.close()}
+  rmSync(home,{recursive:true,maxRetries:5});
+ });

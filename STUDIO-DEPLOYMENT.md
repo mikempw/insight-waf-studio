@@ -5,17 +5,46 @@ Choose one controller for each target and keep its journal with it. Windows x64,
 ## Start Studio
 
 - **Windows** — Extract the entire Windows ZIP to a trusted local directory and open **Launch Studio.cmd**. The ZIP includes Node and the native verifier. Windows OpenSSH Client, Windows PowerShell and a private NTFS profile are required. Leave the console open while working. Use a standard account with an ASCII profile path.
-- **Linux** — Extract the Linux operator archive. As a non-root user with Node 24, OpenSSH and a private home directory, run `npm ci --omit=dev --ignore-scripts --no-audit --no-fund` in `Studio-Operator-1.0`, then `node studio.mjs`.
+- **Linux** — Extract the Linux operator archive. As a non-root user with Node 24, OpenSSH and a private home directory, run `node studio.mjs` in `Studio-Operator-1.0`. Both dependency trees are bundled.
 - **Docker on Linux** — From the clean extracted Linux operator directory, build and run the following commands with an existing SSH agent accessible to UID 1000. Use a dedicated persistent volume and keep its contents private. The controller binds only to loopback in the host network namespace. Ordinary port publishing cannot reach a container's loopback.
 
 ```sh
 docker build -f Dockerfile.controller -t insight-studio-controller .
-docker run --name insight-controller --network host --cap-drop ALL \
+docker run --init --name insight-controller --network host --cap-drop ALL \
   --security-opt no-new-privileges -v studio-controller-home:/home/node \
   -e SSH_AUTH_SOCK=/run/agent -v "$SSH_AUTH_SOCK:/run/agent:ro" insight-studio-controller
 ```
 
 Open [Studio on this computer](http://127.0.0.1:8090/). Sign in with the local token stored in `.insight-studio-controller/operator.token` under your home directory. For Docker the home is `/home/node` inside the container. Read the file privately. Keep it out of logs and source control. Only an authenticated local administrator session can call the deployment tools. The local token is separate from BIG-IP authentication.
+
+## Temporal delivery in Studio
+
+Every connected 1.0 package includes the Temporal worker, SDK 1.28.0 and CLI 1.11.0. No second installer or cloud account is required. After signing in, open **Deployment status**, then **Check deployment status**. Look for **Temporal delivery** and **Worker ready**. Refresh after startup. The worker runs a real, device-free workflow on startup. Status also checks the service connection. This does not establish BIG-IP reachability.
+
+- **Windows** runs the packaged Windows service process under the signed-in account. Linux and Docker are unnecessary.
+- **Linux** runs its own Linux process and persistent store. Keep the controller running after closing the browser.
+- **Docker** runs the Linux controller and worker inside the same container. Use the persistent home volume shown above. Use `--init` to reap child processes. A disconnected evaluation container does not provide deployment.
+- **Standalone offline editor** remains independent. It neither starts Temporal nor submits device writes.
+
+### Selecting a service
+
+By default the controller launches a loopback-only, headless [Temporal CLI development service](https://docs.temporal.io/cli/command-reference/server) with SQLite. Use this local option on a trusted single-user workstation for evaluation and sandbox exercises. It has no server authentication or redundancy. Do not expose Temporal ports, share its database across controllers or rely on it for production availability.
+
+For a production-managed Temporal service, put `service.json`, `ca.pem`, `client.pem` and `client.key` in the controller's private `.insight-studio-controller/delivery` directory while Studio is stopped. The directory is created on first launch. Use owner-only access (0700 for the directory and 0600 for the files on Linux). Set the server address and a dedicated namespace in the JSON file.
+
+```json
+{"address":"temporal.example.invalid:7233","namespace":"studio"}
+```
+
+The certificate must identify the service and the client must have permission to run workflows in that namespace. Restart Studio and confirm **Private service** and **Worker ready**. An invalid service configuration blocks writes. Studio will not fall back to local execution. Preserve the original home, delivery database and enrollment across restarts. Never switch services with pending work. A production Temporal cluster and customer certificates are outside the installer.
+
+### Interrupted delivery
+
+Studio submits approved wizard deployments and explicit rollbacks as workflows. The worker uses a random job identifier. Only the original controller session can dispatch the reviewed MCP operation. The device guard and existing plan adapter retain responsibility for inverse validation, cleanup, readback and service probes. The original fixed Linux command, simulations, policy authoring, Git, enrollment, reviews and offline validation do not enter this queue.
+
+The write activity has one attempt. Its reconciliation activity can retry reads. A lost process discards unconsumed authorization. Studio compares interrupted operations with the local receipt journal after restart. It does not reconstruct a session, repeat the change or issue a new rollback from a stale approval. The deployment journal remains authoritative. An interrupted write with no confirmed outcome stays **Unconfirmed**. Check actual state and service health and preserve both journals before recovery. Successful rollback requires evidence of restoration. An unreachable appliance or damaged journal can require operator intervention.
+
+For a source build, use Node 24 and run `npm ci --prefix delivery --ignore-scripts` and `node scripts/prepare-temporal.mjs` before packaging. The preparation step checks the pinned archive and binary. The Linux packager uses the Git commit time for reproducible files. When building from an export without Git, set `SOURCE_DATE_EPOCH` to the source commit time in Unix seconds. Run `node --test test/delivery.test.mjs test/delivery-integration.mjs test/mcp-operator-actions.test.mjs` from a built checkout. The integration test interrupts a worker using a disposable local store and simulated device effects. Do not use a customer home for disposable enrollment tests.
 
 ## Enroll one standalone BIG-IP
 

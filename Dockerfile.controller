@@ -12,7 +12,11 @@ COPY --from=tools /ssh/lib/ /usr/lib/x86_64-linux-gnu/
 COPY --from=tools /ssh/doc/ /usr/share/doc/studio-ssh/
 COPY --from=tools /ssh/ssh /usr/bin/ssh
 COPY package.json package-lock.json ./
-RUN ssh -V && npm ci --omit=dev --ignore-scripts --no-audit --no-fund && npm cache clean --force
+COPY node_modules/ ./node_modules/
+RUN ssh -V
+COPY delivery/ ./delivery/
+COPY runtime/temporal/ ./runtime/temporal/
+RUN node --input-type=module -e "import {verifyBinary} from './delivery/binary.mjs';verifyBinary()"
 COPY *.mjs ./
 COPY scripts/ ./scripts/
 COPY lib/ ./lib/
