@@ -79,7 +79,8 @@ test('stdio forwards only allowed operations to a loopback controller and pins w
   assert.equal(req.headers['x-studio-session'],op==='session'?undefined:session);
   calls.push([op,JSON.parse(body)]);
   if(op==='deployment/review'){res.writeHead(400);return res.end('sensitive failure')}
-  res.end(JSON.stringify(op==='session'?{session}:{status:op==='deployment/deploy'?'RETAINED':'RESTORED'}));
+  res.end(JSON.stringify(op==='session'?{session}:op==='deployment/deploy'?
+   {status:'RETAINED',receipt,change:'proposal',undo:'inverse'}:{status:'RESTORED',receipt}));
  });
  await new Promise(r=>controller.listen(0,'127.0.0.1',r));
  t.after(()=>controller.close());

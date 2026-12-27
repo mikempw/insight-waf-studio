@@ -48,6 +48,34 @@ async function post(op,body){
  if(!res.ok){await res.body?.cancel();throw Error('CONTROLLER_REFUSED')}
  return res.json();
 }
+// Do not let a bare HTTP 200, a mismatched receipt, or a response for
+// another phase appear as an MCP success. Unknown fields stay private.
+function confirmPlan(op,args,result){
+ const string=x=>typeof x==='string'&&x.trim().length>0;
+ const only=(...fields)=>Object.keys(result).every(k=>['status','management','service','probeChanges',...fields].includes(k));
+ const {status,receipt,change,undo,decision,risks}=result;
+ const bound=typeof receipt==='string'&&/^[a-f0-9]{64}$/.test(receipt);
+ const plan=bound&&string(change)&&string(undo);
+ check(!Array.isArray(result)&&(!Object.hasOwn(result,'management')||string(result.management))&&
+  (!Object.hasOwn(result,'service')||string(result.service))&&
+  (!Object.hasOwn(result,'probeChanges')||typeof result.probeChanges==='boolean'));
+ switch(op){
+  case 'deployment/enroll':
+   return check(status==='ENROLLED'&&result.management===args.management&&only());
+  case 'deployment/status':
+   if(status==='SETUP'||status==='AVAILABLE')return check(only());
+   return check(['DISPATCHING','RETAINED','RESTORING'].includes(status)&&plan&&only('receipt','change','undo'));
+  case 'deployment/review':
+   return check(status==='REVIEWED'&&plan&&change===args.change&&['REVIEW','READY_FOR_REVIEW'].includes(decision)&&
+    Array.isArray(risks)&&risks.every(r=>r&&string(r.code)&&string(r.reason)&&Object.keys(r).length===2)&&
+    only('receipt','change','undo','risks','decision'));
+  case 'deployment/deploy':
+   return check(status==='RETAINED'&&plan&&receipt===args.receipt&&only('receipt','change','undo'));
+  case 'deployment/rollback':
+   return check(status==='RESTORED'&&bound&&receipt===args.receipt&&only('receipt'));
+  default:check(false);
+ }
+}
 async function run(name,args){
  if(name===offline.definition.name){
   if(!planQualification())throw Error('ENGINE');
@@ -65,8 +93,10 @@ async function run(name,args){
  if(result.status==='RECOVERED_FAILURE')throw Error('RECOVERED_FAILURE');
  if(result.status==='SETUP'&&op!=='deployment/status')throw Error('ENROLLMENT');
  if(['blocked','partial','failed'].includes(outcome(result)))throw Error('BLOCKED');
+ if(op.startsWith('deployment/'))confirmPlan(op,args,result);
  return result;
 }
+
 const server=toolServer('insight-studio',tools,(name,args)=>{
  check(!closing);
  return active=run(name,args);
