@@ -72,19 +72,25 @@ mode_is(){
  tmsh -q list asm policy /Common/qa_guard blocking-mode |
   awk -v want="$1" '
    NR==1 && /^asm policy (\/?Common\/)?qa_guard \{$/ {next}
-   NR==2 && $0=="    blocking-mode " want {next}
-   NR==3 && $0=="}" {next}
+   # The requested field can accompany implicit policy attributes.
+   NR>1 && !closed && /^[[:space:]]+blocking-mode[[:space:]]/ {
+    if(NF!=2 || $2!=want || ++found!=1)exit 1
+    next
+   }
+   NR>1 && !closed && /^[[:space:]]+active[[:space:]]*$/ {if(++active!=1)exit 1; next}
+   NR>1 && !closed && /^[[:space:]]+policy-type security$/ {if(++security!=1)exit 1; next}
+   NR>1 && !closed && $0=="}" {closed=1; next}
    {exit 1}
-   END {if(NR!=3)exit 1}'
+   END {if(!closed || found!=1)exit 1}'
 }
 # A failure can report syntax and the fixed fixture names only.
 shape(){
  local kind=$1
  awk -v kind="$kind" '
- /qa_guard|qa_enforce|websecurity|blocking-mode|policy |^ +asm / {
+ kind=="ASM" || /qa_guard|qa_enforce|websecurity|blocking-mode|policy |^ +asm / {
   s="SHAPE " kind
   for(i=1;i<=NF;i++)
-   s=s" "($i~/^((\/?Common\/)?(qa_guard|qa_enforce|websecurity)|asm|ltm|policy|blocking-mode|enable|enabled|disabled|\{|\})$/?$i:"_")
+   s=s" "($i~/^((\/?Common\/)?(qa_guard|qa_enforce|websecurity)|asm|ltm|policy|blocking-mode|enable|enabled|disabled|active|inactive|policy-type|security|encoding|utf-8|policy-builder|\{|\})$/?$i:"_")
   print s
  }'
 }
