@@ -85,7 +85,7 @@ export async function exercise(scope,host,sockets,anchor,step,side){
   record(action+'-result',result);
   return result;
  }
- check(scope==='workflow94'&&['clean','lost-ack','qualify','plans','cleanup-plans','inventory'].includes(step));
+ check(scope==='workflow94'&&['clean','lost-ack','qualify','plans','cleanup-plans','inventory','service-plan'].includes(step));
  const ref=grant.references[index],key=step+side;
  const requestId='trial-'+intent.slice(0,24)+'-'+key;
  const epoch=sha(requestId+ref.boot);
@@ -99,12 +99,13 @@ export async function exercise(scope,host,sockets,anchor,step,side){
   record(key+'-result',result);
   return result;
  }
- if(step==='qualify'||step==='plans'||step==='inventory'){
+ if(step==='qualify'||step==='plans'||step==='inventory'||step==='service-plan'){
+  if(step==='service-plan')check(grant.wizardFixture==='profile-review+studio_trial_node+studio_trial_pool+studio_trial_vip');
   if(step==='plans')check(grant.wizardFixture==='studio_trial_node+studio_trial_pool');
   let seq=0;
   const stage=name=>record(key+'-stage-'+(++seq),name);
   const result=await isolated(links[index],index,ref,(guest,client,confirm)=>
-   qualifyLive(guest,client,async()=>{check(current());await confirm()},ref,prefix+key+'.sqlite',stage,step==='inventory'?'inventory':step==='plans'));
+   qualifyLive(guest,client,async()=>{check(current());await confirm()},ref,prefix+key+'.sqlite',stage,step==='service-plan'?'service':step==='inventory'?'inventory':step==='plans'));
   check(current());
   record(key+'-result',result);
   return {result:'OBSERVED',...result};

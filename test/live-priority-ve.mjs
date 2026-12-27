@@ -72,7 +72,11 @@ export async function qualifyLive(guest,client,confirm,ref,path,stage,plans=fals
   }
   if(plans){
    const batch='create ltm node /Common/studio_trial_node address 192.0.2.167\ncreate ltm pool /Common/studio_trial_pool members add { /Common/studio_trial_node:18081 { } }';
-   for(const [index,proposal] of [batch,change].entries()){
+   const extended=plans==='service';
+   const listener=batch+'\ncreate ltm virtual /Common/studio_trial_vip destination /Common/198.18.77.6:18081 ip-protocol tcp pool /Common/studio_trial_pool profiles add { /Common/tcp { } }';
+   const tls='modify ltm virtual /Common/qa_vip profiles add { /Common/clientssl { context clientside } }';
+   const proposals=extended?[tls,listener]:[batch,change];
+   for(const [index,proposal] of proposals.entries()){
     async function tool(verb,args,fail=false){
      stage('plan-'+index+'-'+verb);
      const db=new DatabaseSync(path);
@@ -81,7 +85,7 @@ export async function qualifyLive(guest,client,confirm,ref,path,stage,plans=fals
        probe(phase){
         const s=trialHttp(client);
         samples.push(s);
-        return s===(index&&phase==='after'?'B':'A').repeat(16)&&!(fail&&phase==='after');
+        return s===(!extended&&index&&phase==='after'?'B':'A').repeat(16)&&!(fail&&phase==='after');
        }});
       phases.push(r.status);
       return r;
@@ -89,6 +93,9 @@ export async function qualifyLive(guest,client,confirm,ref,path,stage,plans=fals
     }
     const {receipt,status}=await tool('review',{change:proposal});
     assert.equal(status,'REVIEWED');
+    // The enrolled service speaks HTTP. Only validate its TLS conversion
+    // and exact profile list inverse, without changing the traffic path.
+    if(extended&&!index)continue;
     const commit=await tool('deploy',{receipt});
     stage(commit.status+'-'+(commit.reason||'OK'));
     assert.equal(commit.status,'RETAINED');
@@ -106,7 +113,7 @@ export async function qualifyLive(guest,client,confirm,ref,path,stage,plans=fals
    child.stdin.end('CLOSE\n');
    assert.equal(await next(),'RESTORED');
    assert.equal((await closed)[0],0);
-   return {version:'17.5.1.6',build:'0.0.25',modules:ref.modules,proposals:[hash(batch),hash(change)],
+   return {version:'17.5.1.6',build:'0.0.25',modules:ref.modules,proposals:proposals.map(hash),
     phases,samples,replayRejected:true,cleanup:true,productionApproved:false,status:'OBSERVED'};
   }
   const review=await action('review');

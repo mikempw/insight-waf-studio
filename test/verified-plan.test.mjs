@@ -1,7 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
-import {compileProposal,inverseLines,qualifyTransaction} from '../lib/verified-plan.mjs';
+import {editorRows,profileRows,routeRows} from '../public/recorded-batches.mjs';
+import {ruleBatch,ruleModel,catalog,contract} from '../public/change-wizard.mjs';
+import {compileProposal,inverseLines,modelListing,qualifyTransaction} from '../lib/verified-plan.mjs';
 import {readback,planRequest,dispatchPlan} from '../lib/plan-mcp.mjs';
 import {planJournal} from '../lib/plan-journal.mjs';
 import {servicePolicy} from '../scripts/studio-plans.mjs';
@@ -25,6 +27,53 @@ test('operator accepts real editor transactions without hardcoded service names 
  assert.throws(()=>inverseLines(rows,priority.replace('443','444')));
  assert.throws(()=>inverseLines(rows,priority.replace('16','65536')));
 });
+test('all modeled wizard task forms enter the same typed review boundary',()=>{
+ const modeled=catalog.flatMap(([module,,...tasks])=>tasks.filter(task=>contract(module,task).validation!=='intent only'));
+ const covered=new Set();
+ for(const r of [...editorRows,...profileRows,...routeRows].filter(x=>x.kind==='change')){
+  const [row]=compileProposal(r.commands.at(-1));
+  covered.add(row.task);
+ }
+ assert.deepEqual(covered,new Set(modeled));
+ assert.equal(covered.size,17);
+});
+test('each editor task has a populated strict rollback case, with fixed tags blocked separately',
+ {skip:process.platform!=='linux'||process.arch!=='x64'},async()=>{
+ const passed=new Set();
+ for(const r of [...editorRows,...profileRows,...routeRows].filter(x=>x.kind==='change')){
+  const cmd=r.commands.at(-1),task=compileProposal(cmd)[0].task;
+  let before=ruleModel(ruleBatch(cmd));
+  if(before.includes('{ monitor /Common/tcp }')){
+   before+='ltm node /Common/populated { address 192.0.2.240 }\n';
+   before=before.replaceAll('{ monitor /Common/tcp }','{ members { /Common/populated:80 { address 192.0.2.240 } } monitor /Common/tcp }');
+  }
+  if(task==='Static route')before+='net vlan /Common/transit { }\nnet self /Common/transit-ip { address 198.51.100.3/24 vlan /Common/transit allow-service none }\n';
+  if(task==='Create tagged VLAN'&&cmd.includes(' tag ')){
+   await assert.rejects(qualifyTransaction(before,cmd),/ROLLBACK_BLOCK/);
+   continue;
+  }
+  const result=await qualifyTransaction(before,cmd);
+  assert.ok(result.undo,task);
+  passed.add(task);
+ }
+ assert.equal(passed.size,17);
+});
+test('preserve nondefault VLAN attributes and identity while normalizing the VE defaults',()=>{
+ const text='net vlan Common/front {\n    dag-adjustment none\n    fwd-mode l3\n    if-index 123\n    tag 10\n}';
+ assert.equal(modelListing(text),'net vlan /Common/front {\n    tag 10\n}');
+ assert.match(modelListing(text.replace('none','other')),/dag-adjustment other/);
+ assert.match(modelListing(text.replace('l3','l2')),/fwd-mode l2/);
+ assert.match(modelListing(text.replace('vlan','route')),/if-index 123/);
+});
+test('the original ordered TLS profile list cannot inject additional commands or switch objects',()=>{
+ const rows=compileProposal('modify ltm virtual /Common/site profiles add { /Common/clientssl { context clientside } }');
+ const prefix='modify ltm virtual /Common/site profiles replace-all-with { ';
+ const script=prefix+'/Common/http { } /Common/tcp { context all } }';
+ assert.deepEqual(inverseLines(rows,script),[script]);
+ for(const bad of [script.replace('site','other'),script.replace('http','clientssl'),script.replace('http','tcp'),
+  script.replace('all }','all } ; quit'),script.replace('context all','untrusted literal'),script.replace('tcp','$(id)')])
+  assert.throws(()=>inverseLines(rows,bad));
+});
 test('strict generated and explicit inverse replay against native Rust and WebAssembly',
  {skip:process.platform!=='linux'||process.arch!=='x64'},async()=>{
  const tests=[
@@ -35,6 +84,9 @@ test('strict generated and explicit inverse replay against native Rust and WebAs
   [base+'ltm node /Common/backend { address 192.0.2.7 connection-limit 40 }','modify ltm node /Common/backend connection-limit 100','modify ltm node /Common/backend connection-limit 40']
  ];
  for(const [before,cmd,expected] of tests)assert.equal((await qualifyTransaction(before,cmd)).undo,expected);
+ const attach='modify ltm virtual /Common/site profiles add { /Common/clientssl { context clientside } }';
+ assert.equal((await qualifyTransaction(ruleModel(ruleBatch(attach)),attach)).undo,
+  'modify ltm virtual /Common/site profiles replace-all-with { /Common/tcp { } }');
  await assert.rejects(qualifyTransaction(base,'modify ltm node /Common/missing connection-limit 10'));
  await assert.rejects(qualifyTransaction(base,'create net vlan /Common/front tag 40'));
  await assert.rejects(qualifyTransaction(base+'ltm pool /Common/p { monitor /Common/http }','modify ltm pool /Common/p monitor /Common/tcp'),/RISK_BLOCK/);
