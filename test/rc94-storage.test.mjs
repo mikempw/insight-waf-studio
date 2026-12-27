@@ -51,6 +51,7 @@ const sequence=[
  ['grow-copy','1d69458b38a5f68e450584db29390b17346464e540244b0d7b36bfb026f9f68a'],
  ['check-copy','f6145949b4a2a18d63bb22e26e54ac801d844992a67c6264ef8b45e7fa03974d'],
  ['grow-original','0f98914e0ed3f7f5d0f9efa5da899b9cc42dffe04acb5ba01132cc12d78677e7'],
+ ['check-original','b4d3aa881c3d4e35025f71cd598c41a11cace51f91d2ba3b53c42ae8936b496a'],
 ];
 test('replay the storage receipts in order against the frozen paired requests',()=>{
  const {volumes,reports,provisioned,licenseVerified,...base}=measured();
