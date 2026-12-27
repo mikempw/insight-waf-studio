@@ -9,7 +9,7 @@ import {hash} from '../lib/live-verify.mjs';
 import {compileProposal} from '../lib/verified-plan.mjs';
 import {observeProfiles} from './attended-tls.mjs';
 import {selfFacts} from './attended-self.mjs';
-import {trialHttp} from './rc50-journal.mjs';
+import {wizardHttp} from './attended-http.mjs';
 import {serviceBatch,editBatch} from './wizard-ltm-qualification.mjs';
 import {networkBatches,interfaceBatch} from './wizard-network-qualification.mjs';
 import {profileBatch,attachBatch} from './wizard-profile-qualification.mjs';
@@ -70,7 +70,7 @@ export async function wizardTrial(step,guest,client,confirm,ref,path,stage,linkP
   const result=await callPlan(verb,args,{guest,db,confirm,target:ref.target,actor:hash('attended'),
    async probe(phase){
     if(linkProbe)return linkProbe(phase,db);
-    const sample=trialHttp(client);
+    const sample=wizardHttp(client,stage);
     samples.push(sample);
     stage('http-'+phase+'-'+sample);
     return sample==='A'.repeat(16);
@@ -96,7 +96,7 @@ export async function wizardTrial(step,guest,client,confirm,ref,path,stage,linkP
     if(committed.status==='RETAINED')retained.push(receipt);
     else{
      // Diagnostic only. The failure still stops the run.
-     if(!linkProbe)stage('http-final-'+trialHttp(client));
+     if(!linkProbe)stage('http-final-'+wizardHttp(client,stage));
      throw Error(committed.reason||'NOT_RETAINED');
     }
     assert.ok((await call('status',{})).receipt===receipt);
