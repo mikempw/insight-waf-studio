@@ -172,7 +172,14 @@ function render(dialog){
   element('p','ASM + LTM and APM + LTM each committed one pool priority change. Studio raised member B from 5 to 15 and restored it to 5.'),
   element('p','HTTP traffic followed A → B → A. Each phase ended with 16 consecutive responses from the expected member on each VE. Initial requests reached both members while the pool settled.'),
   element('p','Studio removed the temporary service and verified both configurations against their pre-test state. This result covers one IPv4 HTTP service. Other changes still need their own rollback and traffic checks.'));
- results.append(service);
+ const ha=element('section',null,'rr-paired');
+ ha.setAttribute('aria-label','HA service continuity');
+ ha.append(element('h3','HA service recovered with interruptions'),
+  element('p','Both peers reported In Sync even when every mirror channel was closed. Matching the TMM counts on the temporary VEs opened all four primary channels.'),
+  element('p','Planned handoff preserved the established connection for 122 requests. One of 120 new requests failed.'),
+  element('p','Automatic takeover interrupted the established connection and 6 of 120 new requests failed. Both peers briefly reported active on rejoin.'),
+  element('p','All five exercises restored the original service and removed the test objects. HA deployment remains unavailable.'));
+ results.append(service,ha);
  const v=pairedValidation;
  const count=n=>n.toLocaleString('en-US');
  const recent=element('section',null,'rr-paired');

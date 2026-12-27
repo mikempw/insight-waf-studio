@@ -31,8 +31,13 @@ tmsh -q show cm sync-status |grep -Eq '^Status +Standalone$'
 [ "$(tmsh -q list cm device one-line | wc -l)" = 1 ]
 [ -z "$(tmsh -q -c 'cd /;list ltm node recursive;list ltm pool recursive;list ltm virtual recursive;list net vlan recursive;list net self recursive')" ]
 `;
+// The sync state alone did not detect a dissimilar peer. The fixed copy
+// experiment requires both TMMs on each VE to have a primary mirror channel.
+export function requireMirrors(rows){
+ assert.deepEqual(rows,[['connected','connected'],['connected','connected']]);
+}
 export async function paired(a,b,action,which,secret,disposable=false){
- assert.ok((commands.includes(action)||(disposable===true&&['mirror','mirrored','match','restart'].includes(action)))&&['1','2'].includes(which));
+ assert.ok((commands.includes(action)||(disposable===true&&['mirror','mirrored','match'].includes(action)))&&['1','2'].includes(which));
  const i=Number(which),args=i===1?a:b;
  const hosts=[a,b].map(x=>x.at(-1).split('@').at(-1));
  assert.ok(hosts.every(isIPv4)&&hosts[0]!==hosts[1]);
@@ -116,7 +121,7 @@ tmsh -q show sys failover |awk '$1=="Failover"{print $2}'`);
  const roles=[status(a),status(b)];
  assert.deepEqual([...roles].sort(),['active','standby']);
  const inventory=`tmsh -q -c 'cd /; list ltm node recursive; list ltm pool recursive; list ltm virtual recursive; list ltm virtual-address recursive'`;
- if(action==='match'||action==='restart'){
+ if(action==='match'){
   assert.equal(i,1);
   for(const x of [a,b])assert.equal(ssh(x,inventory),'');
   const count=x=>ssh(x,`tmsh -q list sys db provision.tmmcountactual value |awk '$1=="value" {gsub(/"/,"",$2);print $2}'`);
@@ -124,8 +129,8 @@ tmsh -q show sys failover |awk '$1=="Failover"{print $2}'`);
   assert.equal(count(b),'2');
   for(const x of [a,b])ssh(x,`tmsh -q show sys ha-mirror|awk '$1=="traffic-group-1" {if($3!="closed"||$4!="closed")exit 1;n++}END{if(!n)exit 1}'`);
   ssh(a,`
-tmsh -q list sys db provision.tmmcount value |grep -Fq 'value "${action==='match'?0:2}"'
-${action==='match'?'tmsh -q modify sys db provision.tmmcount value 2 </dev/null':'bigstart restart tmm </dev/null'}`,180000);
+tmsh -q list sys db provision.tmmcount value |grep -Fq 'value "0"'
+tmsh -q modify sys db provision.tmmcount value 2 </dev/null`,180000);
   return {...result,requested:true};
  }
  if(action==='mirror'){
@@ -154,6 +159,9 @@ tmsh -q show sys failover|grep -q '^Failover active'
 test "$(${inventory}|sha256sum|cut -d' ' -f1)" = '${expected}'
 `;
  const before=ssh(args,inventory);
+ if(disposable===true&&(action==='mirrored'||(action==='handoff'&&/\n    mirror enabled\n/.test(before)))){
+  requireMirrors([a,b].map(x=>ssh(x,`tmsh -q show sys ha-mirror |awk '$1=="traffic-group-1"{print $3}'`).split('\n')));
+ }
  if(action==='service'||action==='mirrored'){
   assert.equal(before,'');
   const add=priority.slice(4).map(c=>c.replace('qa_client','qa_ha_client'));

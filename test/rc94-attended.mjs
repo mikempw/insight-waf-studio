@@ -65,7 +65,7 @@ export async function exercise(scope,host,sockets,anchor,step,side){
  };
  const current=()=>same(grant,trialGrant(scope));
  if(scope==='ha94'){
-  check(['ltm','interfaces','trust','group','bootstrap','sync','service','mirror','mirrored','match','restart','priority','inverse','handoff','remove','inspect'].includes(step));
+  check(['ltm','interfaces','trust','group','bootstrap','sync','service','mirror','mirrored','match','priority','inverse','handoff','remove','inspect'].includes(step));
   for(const [i,link] of links.entries()){
    const r=grant.references[i];
    checkCopy(link,r,i,step!=='ltm');

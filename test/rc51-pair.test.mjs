@@ -1,15 +1,24 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
-import {paired} from './rc51-pair.mjs';
+import {paired,requireMirrors} from './rc51-pair.mjs';
 import live from './rc51-live.json' with {type:'json'};
 
 test('HA tool rejects arbitrary operations, duplicate targets and invalid selectors before SSH',async()=>{
  const a=['root@192.0.2.1'],b=['root@192.0.2.2'];
  await assert.rejects(paired(a,b,'execute','1'));
- for(const step of ['mirror','mirrored','match','restart'])await assert.rejects(paired(a,b,step,'1'));
+ for(const step of ['mirror','mirrored','match'])await assert.rejects(paired(a,b,step,'1'));
  await assert.rejects(paired(a,a,'inspect','1'));
  await assert.rejects(paired(a,b,'service','0'));
+});
+
+test('matching sync state cannot compensate for a closed or mismatched mirror channel',()=>{
+ const ok=['connected','connected'];
+ requireMirrors([ok,ok]);
+ for(const bad of [[],['connected'],[...ok,...ok,...ok],['closed','connected'],['connected','unknown']]){
+  assert.throws(()=>requireMirrors([ok,bad]));
+  assert.throws(()=>requireMirrors([bad,ok]));
+ }
 });
 
 test('retained MCPD handoff restored both local inventories and client traffic',()=>{

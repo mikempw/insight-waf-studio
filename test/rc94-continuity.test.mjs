@@ -11,10 +11,14 @@ test('continuity requires every new request and an uninterrupted established soc
   assert.equal(transition(text).uninterrupted,false);
 });
 test('recorded service recovery does not certify HA deployment',()=>{
- assert.deepEqual(runs.map(r=>r.name),['planned','mirrored','automatic']);
- assert.deepEqual(runs.map(r=>assessPairedRun(r).newFailures),[1,1,6]);
- assert.deepEqual(runs.map(r=>assessPairedRun(r).established),[false,false,false]);
- assert.ok(assessPairedRun(runs[2]).problems.includes('ELECTION_UNSETTLED'));
+ assert.deepEqual(runs.map(r=>r.name),['planned','mirrored','automatic','aligned','takeover']);
+ assert.deepEqual(runs.map(r=>assessPairedRun(r).newFailures),[1,1,6,1,6]);
+ assert.deepEqual(runs.map(r=>assessPairedRun(r).established),[false,false,false,true,false]);
+ for(const i of [2,4])assert.ok(assessPairedRun(runs[i]).problems.includes('ELECTION_UNSETTLED'));
+ for(const i of [3,4]){
+  assert.throws(()=>assessPairedRun({...runs[i],connectedChannels:3}));
+  assert.throws(()=>assessPairedRun({...runs[i],tmmCount:6}));
+ }
  for(const r of runs){
   const result=assessPairedRun(r);
   assert.equal(result.serviceRecovered,true);
