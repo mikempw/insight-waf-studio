@@ -12,6 +12,7 @@ import {DatabaseSync} from 'node:sqlite';
 // Pin the historical inputs to the reviewed tree. These checks catch changed
 // fixtures, but do not authenticate an observer or replace independent review.
 const snapshots = {
+  'test/rc94-ve-committed.json':'a37fae8e197233c013c32ce8d7dbdb3b2125c9eef061177c9a99047b4685a17f',
   'test/rc91-ve-recheck.json': '715b4b7d2c8fb04360509c836080432b35ec160fd1e5b9c2dd60d0d219a99d91',
   'test/rc91-ve-reviews.json': 'c5fab93b2aabdf4bdc2e9cd451c8c3ad1578753fba9fec9d9d497a3890fb12a6',
   'test/rc91-ve-ltm.json': '12febd6abed7005470a2f35ec43f2ad11dbc40a1952d1c4758489af847060a42',
@@ -90,7 +91,17 @@ for (const [source,sha256] of Object.entries(snapshots)) {
   try {
     const raw=readFileSync(new URL('../'+source,import.meta.url),'utf8').replaceAll('\r\n','\n');
     if (createHash('sha256').update(raw).digest('hex')!==sha256) throw Error();
-    if(source==='test/rc91-ve-recheck.json'){
+    if(source==='test/rc94-ve-committed.json'){
+      const {rows}=JSON.parse(raw);
+      if(rows.length!==2||rows[0].finished>=rows[1].started||rows[1].finished>Date.now()||
+       !rows.every((r,i)=>r.modules===['asm,ltm','apm,ltm'][i]&&r.version===report.scope.version&&
+        r.build===report.scope.build&&r.outcome==='REHEARSED'&&r.rollbackVerified&&r.serviceRecoveryVerified&&
+        r.restored&&r.managementRestored&&!r.validationOnly&&!r.productionApproved&&!r.deploymentEnabled&&
+        ['BEFORE','CHANGED','REVERTED'].every((phase,j)=>r.samples[phase].slice(-2).join('')==='ABA'[j].repeat(16))))throw Error();
+      report.historical.rc94={scope:'qa_origin/priority/5-15-5',profiles:rows.map(r=>r.modules),
+       recordedAt:new Date(rows[1].finished).toISOString(),committedRollbackVerified:true,
+       liveServiceRecoveryVerified:true,productionApproved:false,validationOnly:false};
+    }else if(source==='test/rc91-ve-recheck.json'){
       report.historical.rc91recheck=JSON.parse(raw);
     }else if(source==='test/rc91-ve-reviews.json'){
       report.historical.rc91reviews=JSON.parse(raw);
@@ -207,7 +218,7 @@ if (args.length===2 && args[0]==='--journal') {
     report.journal=summary(args[1]);
     if (report.journal.controllerHeld) report.blockers.push({id:'controller',action:'Inspect the active or interrupted lab controller before retrying.'});
     if(report.journal.quarantined&&report.journal.dispositions===0){
-      report.blockers.push({id:'disposition',action:'Preserve the historical failures. Use the enrolled operator to qualify sandbox checks and verify live recovery before writes.'});
+      report.blockers.push({id:'disposition',action:'Preserve the historical failures. Check the separate scoped sandbox disposition on the enrolled controller.'});
     }else if(report.journal.dispositions){
       report.blockers.push({id:'archive',action:'Verify the existing disposition against retained evidence and obtain a fresh maintenance window. No write authority follows from a stored record.'});
     }

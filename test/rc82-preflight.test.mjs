@@ -189,3 +189,19 @@ test('controller preflight includes repeated and access observations and rejects
  evidence.splice(evidence.indexOf(ref),1);
  assert.throws(()=>assessEnterprise(data,now));
 });
+
+test('local preflight distinguishes current sandbox evidence from production admission',()=>{
+ const data=sample(),reservation={localPolicy:'VERIFIED_AND_RELEASED'};
+ const r={scope:'qa_origin/priority/5-15-5',profiles:['asm,ltm','apm,ltm'],
+  committedRollbackVerified:true,liveServiceRecoveryVerified:true};
+ data.release.historical.rc94={...r,productionApproved:false,recordedAt:new Date(now-3000).toISOString()};
+ const s={...r,closed:now-2000,activeSandboxHolds:0,historicalRecoveryVerified:false,deploymentEnabled:false};
+ const report=assessLocal(data,reservation,now,s);
+ assert.equal(report.firstBlocker,'PRODUCTION_ADMISSION_REQUIRED');
+ assert.equal(report.deploymentEnabled,false);
+ assert.equal(report.sandbox,s);
+ assert.equal(assessLocal(data,{localPolicy:'BUSY'},now,s).firstBlocker,'CONTROLLER_HELD');
+ for(const patch of [{closed:now+1},{closed:now-4000},{profiles:[]},{activeSandboxHolds:1},
+   {scope:'different'},{deploymentEnabled:true},{committedRollbackVerified:false}])
+  assert.throws(()=>assessLocal(data,reservation,now,{...s,...patch}));
+});
