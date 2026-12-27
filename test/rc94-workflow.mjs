@@ -32,10 +32,12 @@ export async function strictPair(base){
  };
  const forward=await verify();
  check(forward.status==='PASS'&&forward.rollback_gate.verified===true&&
-  forward.generated_rollback.script===undo+'\n'&&forward.change_report.decision==='READY_FOR_REVIEW');
+  forward.generated_rollback.script===undo+'\n'&&forward.change_report.decision==='REVIEW'&&
+  forward.change_report.coverage_gaps===0&&forward.change_report.finding_count===0&&
+  same(forward.change_report.factors.map(f=>f.code),['PRIORITY_EDIT']));
  const exact=await verify(undo),bad=await verify(undo.replace('group 5','group 10'));
  check(exact.status==='PASS'&&exact.manual_rollback.matches_baseline&&bad.status==='FAIL'&&!bad.rollback_gate.verified);
- return {rust:'PASS',wasm:'PASS',wrongInverse:'FAIL'};
+ return {rust:'PASS',wasm:'PASS',wrongInverse:'FAIL',decision:'REVIEW',reason:'PRIORITY_EDIT'};
 }
 
 export async function workflow({guest,client,ref,confirm,requestId,epoch,adapter,journal,serviceJournal,authorize,scenario}){

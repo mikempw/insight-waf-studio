@@ -69,3 +69,14 @@ test('the guest channel binds both digests and rechecks each reversible edit',as
   if(process.platform==='linux')assert.equal(spawnSync('/bin/bash',['-n'],{input:script}).status,0);
  }
 });
+
+test('native and WASM preserve the priority review and refuse an untested listener',
+ {skip:process.platform!=='linux'||process.arch!=='x64'},async()=>{
+ const {strictPair}=await import('./rc94-workflow.mjs');
+ const {priorityBaseline}=await import('../public/rc91-priority-vectors.mjs');
+ const {priority}=await import('./rc32-live.mjs');
+ const base=priorityBaseline(priority.map(line=>line.replace(/ tag 329[01] /,' ')));
+ const pool=base.split('\n').filter(line=>/^ltm (node|pool) /.test(line)).join('\n')+'\n';
+ assert.equal((await strictPair(pool)).reason,'PRIORITY_EDIT');
+ await assert.rejects(strictPair(base));
+});
