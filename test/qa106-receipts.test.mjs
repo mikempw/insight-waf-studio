@@ -30,3 +30,47 @@ function evidence(name,stage,digest){
 test('Studio 1.06 paired deployment record covers 42 distinct batches',()=>{
  assert.ok(validate106(evidence('deployments',1,'2a1af364dff3fcbb032a64455002344b822e2869756cc665f02a31391d9bda6a')));
 });
+
+function paired(rows){
+ const pairs=new Set(['linux','win32','docker'].flatMap(platform=>['asm,ltm','apm,ltm'].map(modules=>platform+'/'+modules)));
+ for(const row of rows)assert.ok(pairs.delete(row.platform+'/'+row.modules));
+ assert.equal(pairs.size,0);
+}
+function traffic(row,pattern){
+ assert.deepEqual(row.samples,[...pattern].map(c=>c.repeat(16)));
+}
+test('interrupted workers never replayed an unacknowledged device operation',()=>{
+ const rows=evidence('interruptions',2,'088807a6d9dd88528ce8a4a99b918f87039331581286117ac7aa6c4441280afc');
+ assert.equal(rows.length,18);
+ for(const scenario of ['before','commit','rollback']){
+  const group=rows.filter(row=>row.scenario===scenario);
+  paired(group);
+  for(const row of group){
+   const before=scenario==='before',rollback=scenario==='rollback';
+   assert.equal(row.wave,scenario);
+   assert.equal(row.restored,true);
+   assert.equal(row.temporalReconciled,true);
+   assert.equal(row.replayRejected,before?null:true);
+   assert.equal(row.automaticReplay,false);
+   assert.equal(row.delivery,before?'NOT_SENT':'UNCONFIRMED');
+   assert.equal(row.guestExit,before?null:rollback?0:93);
+   assert.deepEqual(row.verbs,['CLOSE','APPLY','RETAIN','RESTORE'].slice(0,before?1:rollback?4:2));
+   assert.deepEqual(row.actions,['inspect','review','inspect','deploy','rollback'].slice(0,before?2:rollback?5:4));
+   assert.deepEqual(row.history,['REVIEWED','DISPATCHING','RETAINED','RESTORING'].slice(0,before?1:rollback?4:2));
+   traffic(row,before?'AAA':'AABAA');
+  }
+ }
+});
+
+test('retained changes survive process loss before the activity acknowledgement',()=>{
+ const rows=evidence('retained',2,'f03d63c4b2119b9728c31fd8bcfd611949cd7fc623da974d80f111c2d962eeaf');
+ paired(rows);
+ for(const row of rows){
+  assert.equal(row.crashAfterRetention,true);
+  assert.equal(row.temporalReconciled,true);
+  assert.equal(row.replayRejected,true);
+  assert.deepEqual(row.actions,['inspect','review','inspect','deploy','rollback']);
+  assert.deepEqual(row.history,['REVIEWED','DISPATCHING','RETAINED','RESTORING','RESTORED']);
+  traffic(row,'AABBA');
+ }
+});
