@@ -37,6 +37,7 @@ if(process.send&&process.argv[2]==='interrupted'){
    assert.equal(service.latest().stage,'UNCONFIRMED');
    assert.equal(readFileSync(join(home,'write-count'),'utf8'),'1');
    assert.equal(await service.confirmRecovery(),'UNCONFIRMED');
+   privatePaths(home,['owner.sqlite','deliveries.sqlite','local-store.json']);
    assert.equal(readFileSync(join(home,'write-count'),'utf8'),'1');
    const restored=await service.submit('rollback',receipt,()=>({status:'RESTORED',receipt}));
    assert.equal(restored.status,'RESTORED');

@@ -21,7 +21,11 @@ function secureOptions(address,dir){
   clientCertPair:{crt:readFileSync(join(dir,'client.pem')),key:readFileSync(join(dir,'client.key'))}}};
 }
 export async function startService({home,readStage,external,onFailure=()=>{}}){
- const lease=new DatabaseSync(join(home,'owner.sqlite'));
+ privatePaths(home);
+ const lock=join(home,'owner.sqlite');
+ if(!present(lock))writePrivate(lock,'');
+ privatePaths(home,['owner.sqlite']);
+ const lease=new DatabaseSync(lock);
  let db,guardian,connection,native,worker,running,failed=false,closing=false;
  const fail=()=>{if(!closing&&!failed){failed=true;onFailure()}};
  async function close(){
@@ -44,7 +48,10 @@ export async function startService({home,readStage,external,onFailure=()=>{}}){
    privatePaths(home,['local-store.json','deliveries.sqlite']);
    if(!present(join(home,'postgres','identity')))throw Error('DELIVERY_STORAGE');
   }
-  db=new DatabaseSync(join(home,'deliveries.sqlite'));
+  const ledger=join(home,'deliveries.sqlite');
+  if(!present(ledger))writePrivate(ledger,'');
+  privatePaths(home,['deliveries.sqlite']);
+  db=new DatabaseSync(ledger);
   const jobs=deliveryLedger(db,readStage);
   db.exec(`CREATE TABLE IF NOT EXISTS unresolved_activity(id TEXT PRIMARY KEY) STRICT;
    INSERT OR IGNORE INTO unresolved_activity SELECT id FROM deliveries WHERE op!='check' AND stage='RUNNING';`);

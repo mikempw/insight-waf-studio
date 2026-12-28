@@ -7,6 +7,7 @@ import {readFileSync,writeFileSync} from 'node:fs';
 import {DatabaseSync} from 'node:sqlite';
 import assert from 'node:assert/strict';
 import {recoveryProgram} from './rc49-service.mjs';
+import {temporalTrial} from './temporal-attended.mjs';
 import {wizardScope,wizardTrial} from './attended-wizard.mjs';
 import {trialHttp} from './rc50-journal.mjs';
 import {callPlan} from '../lib/plan-mcp.mjs';
@@ -62,6 +63,15 @@ export async function qualifyLive(guest,client,confirm,ref,path,stage,plans=fals
     phases.push(result.status);
     return result;
    }finally{db.close()}
+  }
+  if(plans&&typeof plans==='object'){
+   const measured=await temporalTrial(plans,guest,client,confirm,ref,stage);
+   stage('closing');
+   child.stdin.end('CLOSE\n');
+   assert.equal(await next(),'RESTORED');
+   assert.equal((await closed)[0],0);
+   return {version:'17.5.1.6',build:'0.0.25',modules:ref.modules,...measured,
+    cleanup:true,productionApproved:false,status:'OBSERVED'};
   }
   if(wizardScope(plans)){
    const r=await wizardTrial(plans,guest,client,confirm,ref,path,stage);

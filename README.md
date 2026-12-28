@@ -1,6 +1,6 @@
 # Insight BIG-IP Studio 1.0
 
-[Temporal delivery](STUDIO-DEPLOYMENT.md#temporal-delivery-in-studio) is bundled with each connected Windows, Linux and Docker controller. Check its status in Studio. The local service is intended for sandbox use. The offline editor runs independently.
+[Temporal delivery](STUDIO-DEPLOYMENT.md#temporal-delivery-in-studio) is bundled with each connected Windows, Linux and Docker controller. Check its status in Studio. The bundled single-host service uses Temporal Server, mutual TLS and a private PostgreSQL cluster. Plan for downtime if the controller host fails. The offline editor runs independently.
 
 See [1.0 qualification results](MCP-QUALIFICATION.md) for the live tests on both VEs, simulated controller checks, WAF readback mismatch and remaining limits.
 

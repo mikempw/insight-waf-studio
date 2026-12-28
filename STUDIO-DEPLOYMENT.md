@@ -19,7 +19,7 @@ Open [Studio on this computer](http://127.0.0.1:8090/). Sign in with the local t
 
 ## Temporal delivery in Studio
 
-Every connected 1.0 package includes the Temporal worker, SDK 1.28.0 and CLI 1.11.0. No second installer or cloud account is required. After signing in, open **Deployment status**, then **Check deployment status**. Look for **Temporal delivery** and **Worker ready**. Refresh after startup. The worker runs a real, device-free workflow on startup. Status also checks the service connection. This does not establish BIG-IP reachability.
+Every connected 1.0 package includes the Temporal worker, SDK 1.28.0, Temporal Server 1.33.0, matching schema tool and PostgreSQL 17.12. No second installer or cloud account is required. After signing in, open **Deployment status**, then **Check deployment status**. Look for **Temporal delivery** and **Worker ready**. Refresh after startup. The worker runs a real, device-free workflow on startup. Status also checks the service connection. This does not establish BIG-IP reachability.
 
 - **Windows** runs the packaged Windows service process under the signed-in account. Linux and Docker are unnecessary.
 - **Linux** runs its own Linux process and persistent store. Keep the controller running after closing the browser.
@@ -28,7 +28,20 @@ Every connected 1.0 package includes the Temporal worker, SDK 1.28.0 and CLI 1.1
 
 ### Selecting a service
 
-By default the controller launches a loopback-only, headless [Temporal CLI development service](https://docs.temporal.io/cli/command-reference/server) with SQLite. Use this local option on a trusted single-user workstation for evaluation and sandbox exercises. It has no server authentication or redundancy. Do not expose Temporal ports, share its database across controllers or rely on it for production availability.
+The default service follows the [single-host Temporal deployment](https://docs.temporal.io/self-hosted-guide/small-deployment) pattern for a small workload that can tolerate downtime. Studio provides the operator interface. PostgreSQL runs in the controller's protected home with checksums, synchronous commits, full page writes and fsync. It uses SCRAM on loopback. Database traffic stays on the same host and does not use TLS. The Temporal server uses a separate database role. Frontend and internal gRPC connections require mutual TLS. No Temporal management UI or cloud account is needed.
+
+Allow time for startup after a restart. The controller checks the previous membership heartbeat, waits for stale membership to expire and starts a probe workflow. It checks interrupted activities against the durable workflow result and receipt history before accepting writes. The local database identity and queue are bound to this controller. Keep a single writer. Do not delete state to clear a recovery hold.
+
+This installation has one failure domain. Plan for service interruption during host maintenance or loss. Use an external service if availability across machines is required. Reserve enough storage for both databases, monitor disk capacity and the worker state, and test recovery from backups before relying on the host. The default namespace retains closed workflows for seven days. Studio's audit and receipt journals are separate.
+
+### Backup and upgrade
+
+1. Stop new approvals. Resolve outstanding operations and confirm the device state. Shut down Studio, wait for its database and Temporal processes to exit and take a protected, consistent backup of both `.insight-studio-controller` and `.insight-studio-live` if present. Keep the complete encrypted backup and any host identity material under customer control. Never commit these folders to Git.
+2. Restore both directories together with owner-only permissions, on the same OS and architecture. Keep the original host offline, start exactly one copy and check status and service state before making a new change. A partial store, mismatched schema or unresolved write needs investigation.
+3. The previous development CLI database `temporal.sqlite` is left untouched. Its history is not imported. Finish pending development workflows on the old installation first. Preserve the old package for recovery. Studio initializes only empty Temporal schemas. Plan schema and PostgreSQL major-version upgrades separately.
+4. Studio generates a private local trust set in `delivery/temporal` with five-year certificates. Schedule renewal before expiry. With the controller stopped and backed up, preserve that folder securely outside the active store and restart to generate a fresh local trust set. Do not move `delivery/postgres`, the journal, or the binding file during renewal.
+
+### Optional external service
 
 For a production-managed Temporal service, put `service.json`, `ca.pem`, `client.pem` and `client.key` in the controller's private `.insight-studio-controller/delivery` directory while Studio is stopped. The directory is created on first launch. Use owner-only access (0700 for the directory and 0600 for the files on Linux). Set the server address and a dedicated namespace in the JSON file.
 
@@ -36,7 +49,7 @@ For a production-managed Temporal service, put `service.json`, `ca.pem`, `client
 {"address":"temporal.example.invalid:7233","namespace":"studio"}
 ```
 
-The certificate must identify the service and the client must have permission to run workflows in that namespace. Restart Studio and confirm **Private service** and **Worker ready**. An invalid service configuration blocks writes. Studio will not fall back to local execution. Preserve the original home, delivery database and enrollment across restarts. Never switch services with pending work. A production Temporal cluster and customer certificates are outside the installer.
+The certificate must identify the service and the client must have permission to run workflows in that namespace. Restart Studio and confirm **Private service** and **Worker ready**. An invalid service configuration blocks writes. Studio will not fall back to local execution. Preserve the original home, delivery database and enrollment across restarts. Never switch services with pending work. External clusters and their customer-issued certificates remain customer-managed.
 
 ### Interrupted delivery
 
@@ -44,7 +57,7 @@ Studio submits approved wizard deployments and explicit rollbacks as workflows. 
 
 The write activity has one attempt. Its reconciliation activity can retry reads. A lost process discards unconsumed authorization. Studio compares interrupted operations with the local receipt journal after restart. It does not reconstruct a session, repeat the change or issue a new rollback from a stale approval. The deployment journal remains authoritative. An interrupted write with no confirmed outcome stays **Unconfirmed**. Check actual state and service health and preserve both journals before recovery. Successful rollback requires evidence of restoration. An unreachable appliance or damaged journal can require operator intervention.
 
-For a source build, use Node 24 and run `npm ci --prefix delivery --ignore-scripts` and `node scripts/prepare-temporal.mjs` before packaging. The preparation step checks the pinned archive and binary. The Linux packager uses the Git commit time for reproducible files. When building from an export without Git, set `SOURCE_DATE_EPOCH` to the source commit time in Unix seconds. Run `node --test test/delivery.test.mjs test/delivery-integration.mjs test/mcp-operator-actions.test.mjs` from a built checkout. The integration test interrupts a worker using a disposable local store and simulated device effects. Do not use a customer home for disposable enrollment tests.
+For a source build, use Node 24 and run `npm ci --prefix delivery --ignore-scripts` followed by `node scripts/prepare-temporal.mjs` and `node scripts/prepare-postgres.mjs` before packaging. The preparation step checks the pinned archive and binary. The Linux packager uses the Git commit time for reproducible files. When building from an export without Git, set `SOURCE_DATE_EPOCH` to the source commit time in Unix seconds. Run `node --test test/delivery.test.mjs test/delivery-integration.mjs test/mcp-operator-actions.test.mjs` from a built checkout. The integration test interrupts a worker using a disposable local store and simulated device effects. Do not use a customer home for disposable enrollment tests.
 
 ## Enroll one standalone BIG-IP
 
