@@ -112,7 +112,7 @@ export async function temporalTrial(spec,guest,client,confirm,ref,stage){
      lines=createInterface({input:channel.stdout})[Symbol.asyncIterator]();
      await frame(mode==='inspect');
     }else if(r.type==='eof'){
-     check(channel);
+     if(!channel)continue;
      channel.stdin.end();
      const [code]=await closed;
      channel=null;

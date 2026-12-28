@@ -43,6 +43,7 @@ input.on('line',text=>{
  const keys=Object.keys(value).sort().join(',');
  if(keys==='line'){
   check(channel&&typeof value.line==='string'&&value.line.length<=45000000&&!/[\r\n]/.test(value.line));
+  if(['CLOSED','RETAINED','RESTORED'].includes(value.line))channel.finished=true;
   channel.stdout.write(value.line+'\n');
  }else if(keys==='closed'){
   check(channel&&Number.isSafeInteger(value.closed));
@@ -106,7 +107,7 @@ async function run(){
   },end(){
    // Match SSH EOF when the installed adapter rejects a frame before
    // sending a verb. The supervisor must close the guest immediately.
-   if(channel===child)send({type:'eof'}).catch(fail);
+   if(channel===child&&!child.finished)send({type:'eof'}).catch(fail);
   }};
   send({type:'open',hash:hash(program)}).catch(fail);
   return child;
