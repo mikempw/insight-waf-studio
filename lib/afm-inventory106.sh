@@ -35,7 +35,8 @@ afm_inventory() (
   split(body,a," ")
   if(n==1){
    v=a[3]
-   if(!host(v) || body!="addresses { " v " }")fail()
+   if(!host(v) || body!="addresses { " v " { } }")fail()
+   body="addresses { " v " }"
   }else if(n==2){
    v=a[13]
    if(!path(v) || body!="rules { qa_allow { action accept ip-protocol tcp source { address-lists { " v " } } } }")fail()

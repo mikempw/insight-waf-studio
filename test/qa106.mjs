@@ -120,6 +120,20 @@ export async function exercise106(spec,guest,client,confirm,ref,stage,management
  });
  let current,opens,verbs,phases,channel,lines,closed,mode,readiness,complete=false;
  const send=value=>app.stdin.write(JSON.stringify(value)+'\n');
+ // Collect only the structure of a failed fixed lab object. Never
+ // forward the raw listing or use this diagnostic as a successful read.
+ function describeFailure({group,index}){
+  const query=({
+   firewall:['security firewall address-list qa_addr','security firewall rule-list qa_rules','security firewall policy qa_guard'],
+   global:['gtm datacenter studio_east','gtm pool a studio_dns_pool','gtm wideip a shop.example.invalid'],
+   reports:['ltm profile analytics qa_avr','security log profile qa_log']
+  })[group]?.[index];
+  if(!query)return;
+  const r=spawnSync('/usr/bin/ssh',[...guest,"unset LC_ALL; tmsh -q -c 'cd /Common; list "+query+"'"],
+   {encoding:'utf8',timeout:8000,maxBuffer:8192,stdio:['ignore','pipe','ignore']});
+  const allowed=new Set((query+' { } 0 1 addresses rules qa_allow qa_filter place-after last action accept ip-protocol tcp source address-lists rule-list qa_addr qa_rules 192.0.2.17 ip-protocol any log enabled disabled status description East fallback-ip load-balancing-mode 192.0.2.81 studio_dns_pool pools order defaults-from analytics qa').split(' '));
+  if(!r.error&&r.status===0)console.error('Qualification step projection',r.stdout.trim().split(/\\s+/).slice(0,64).map(x=>allowed.has(x)?x:'?').join(' '));
+ }
  async function frame(end){
   // Continuation frames start with APPLIED or a terminal line. Only the
   // initial frame carries the snapshot, boot identity and inventory.
@@ -162,6 +176,7 @@ export async function exercise106(spec,guest,client,confirm,ref,stage,management
      console.error('Qualification step fields',data.trim().split(/\s+/).slice(0,30).map(v=>tokens.has(v)?v:'value').join(' '));
     }
    }
+   if(mode==='deploy'&&line==='INVENTORY_FAILED')describeFailure(current.result);
    if(line.startsWith('APPLIED ')){
     check(mode==='deploy'&&!plan.changed&&snapshot.test(line.slice(8)));
     plan.changed=line.slice(8);
@@ -175,6 +190,7 @@ export async function exercise106(spec,guest,client,confirm,ref,stage,management
   const [code]=await closed;
   channel=null;
   send({closed:code});
+  if(code!==0)console.error('Qualification step guest exit',mode,code);
   check(end&&code===0);
   if(terminal==='RETAINED'){check(mode==='deploy');retained.push(current)}
   if(terminal==='RESTORED'&&mode==='rollback')check(retained.pop()?.plan===plan);
@@ -295,7 +311,7 @@ export async function exercise106(spec,guest,client,confirm,ref,stage,management
   check((await exit)[0]===0&&complete&&!retained.length);
   return records;
  }catch(error){
-  const at=error.stack?.match(/qa106\.mjs:(\d+):/);
+  const at=error.stack?.split('\n').find(s=>!s.includes('at check ')&&s.includes('qa106.mjs:'))?.match(/qa106\.mjs:(\d+):/);
   console.error('Qualification step',mode??'startup','at',at?.[1]??'caller');
   throw error;
  }finally{

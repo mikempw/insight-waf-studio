@@ -31,12 +31,24 @@ other(){
  fi
  result=$(tmsh -q -c 'cd /; list recursive' |
  { if [[ $format = 2 ]]; then studio_domain_listing "$1" "$keys" | stable_virtual_time; else cat; fi; } |
- { if [[ $media = active ]]; then studio_media_listing "$interface_refs"; else cat; fi; } | awk -v keys="$keys" -v kind="${extension_kind:-}" -v profile="$category" -v phase="$1" -v object="${extension_name:-}" '
+ { if [[ $media = active ]]; then studio_media_listing "$interface_refs"; else cat; fi; } | awk -v keys="$keys" -v address="${extension_address:-}" -v kind="${extension_kind:-}" -v profile="$category" -v phase="$1" -v object="${extension_name:-}" '
  BEGIN {n=split(keys,k,"|"); for(i=1;i<=n;i++) touched[k[i]]=1}
  /^[^[:space:]}]/ {
   key=$0
   sub(/ \{.*$/,"",key)
   if(match(key,/ [a-zA-Z0-9_-][a-zA-Z0-9_.-]*\//)) key=substr(key,1,RSTART) "/" substr(key,RSTART+1)
+  # A firewall address list is also visible in the network and shared
+  # namespaces. All three views must agree, with one empty host entry.
+  if (kind=="security firewall address-list" &&
+      (key=="net address-list " object || key=="security shared-objects address-list " object || key==kind " " object)) {
+   if (phase!="changed" || !length(address) || views[key]++ ||
+       $0!=substr(key,1,length(key)-length(object)) substr(object,2) " {" ||
+       getline<=0 || $0!="    addresses {" ||
+       getline<=0 || $0!="        " address " { }" ||
+       getline<=0 || $0!="    }" || getline<=0 || $0!="}")exit 1
+   view_count++
+   next
+  }
   # APM creates exactly two empty classification entries with this name.
   # Refuse a preexisting entry or an entry with any additional properties.
   if (kind=="sys url-db url-category" && (key=="ltm classification category " object || key=="ltm classification url-category " object)) {
@@ -86,6 +98,7 @@ other(){
  !skip {print}
  END {
   if(inside)exit 1
+  if(kind=="security firewall address-list" && phase=="changed" && view_count!=3)exit 1
   if(profile=="apm" && phase=="changed" && kind=="auth partition" && (citrix!=1 || hosted!=1))exit 1
   if(profile=="apm" && phase=="changed" && kind=="sys url-db url-category" && (generated["category"]!=1 || generated["url-category"]!=1))exit 1
  }

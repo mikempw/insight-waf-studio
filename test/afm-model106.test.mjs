@@ -94,6 +94,7 @@ test('the shell projection requires all reads, suppresses built-in contents and 
  const fixture=stack();
  const builtins=stock.replaceAll('/Common/','Common/').replaceAll('{ }','{\n    description sentinel-private\n}');
  const raw=entries.map(line=>line.replaceAll('/Common/','Common/').replace(' { ',' {\n    ').replace(/ }\n$/,'\n}\n'));
+ raw[0]=raw[0].replace('192.0.2.17 }','192.0.2.17 { } }');
  const records=[...raw,builtins];
  const script=[shell,
   'tmsh(){ case "$3" in',
@@ -127,4 +128,33 @@ test('the shell projection requires all reads, suppresses built-in contents and 
  assert.equal(result.status,0,result.stderr||result.error?.message);
  assert.equal(result.stdout.replaceAll('\r\n','\n'),expected.join(''));
  assert.doesNotMatch(result.stdout,/sentinel-private/);
+});
+
+test('AFM creation allows only the three exact one-host views with no other drift',{skip:!existsSync(bash)},()=>{
+ const read=name=>readFileSync(new URL('../'+name,import.meta.url),'utf8').replaceAll('\r\n','\n');
+ const guest=read('lib/plan-guest.sh');
+ const digest=read('offline/src/probe.sh').split('\n').find(s=>s.startsWith('digest()'));
+ const view=kind=>kind+' Common/qa_addr {\n    addresses {\n        192.0.2.17 { }\n    }\n}\n';
+ const [net,afm,shared]=['net address-list','security firewall address-list','security shared-objects address-list'].map(view);
+ const all=net+afm+shared;
+ const script=['set -o pipefail',digest,read('lib/plan-domain.sh'),read('lib/plan-times.sh'),
+  guest.slice(guest.indexOf('\nother(){'),guest.indexOf('\nexpected=$first')), `
+  tmsh(){ printf '%s' "$lines"; }
+  format=2
+  keys='security firewall address-list /Common/qa_addr'
+  extension_kind='security firewall address-list'
+  extension_name=/Common/qa_addr
+  extension_address=192.0.2.17
+  original='sys dns { }
+'
+  lines=$original
+  untouched=$(other original) || exit 1
+  lines="$original"'${all}'
+  untouched_after || exit 2
+  if other original >/dev/null;then exit 3;fi
+  `,...[net+afm,afm+shared,net+shared,all+net,all.replace('.17 ','.18 '),all.replace('{ }','{ description extra }'),
+   all.replace('net address-list Common','net address-list /Common'),all+'sys ntp { }\n'].map(value=>
+   'lines="$original"\''+value+"'; if untouched_after;then exit 4;fi")].join('\n');
+ const run=spawnSync(bash,['--noprofile','--norc','-s'],{input:script+'\n',encoding:'utf8',timeout:20000});
+ assert.equal(run.status,0,run.stderr||run.error?.message);
 });
