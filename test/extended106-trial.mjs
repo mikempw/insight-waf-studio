@@ -1,0 +1,93 @@
+// A bounded MCP lab survey. No arbitrary commands, selectors or writes.
+// STAGE is a TMSH refusal, never an acceptance or an MCPD rejection.
+import {readFileSync} from 'node:fs';
+import {once} from 'node:events';
+import {createInterface} from 'node:readline';
+import {hash} from '../lib/live-verify.mjs';
+import {openGuest} from '../lib/plan-runtime.mjs';
+import {validatedProbe} from './rc91-transient-trial.mjs';
+
+const create=(id,kind,name,body)=>[id,'create '+kind+' /Common/'+name+' '+body,'delete '+kind+' /Common/'+name];
+const fixtures=[
+ create('dns','ltm profile dns','studio_dns','defaults-from /Common/dns'),
+ create('irule','ltm rule','qa_rule','{ when HTTP_REQUEST { return } }'),
+ create('category','sys url-db url-category','qa_category','display-name qa'),
+ create('logging','security log profile','qa_log','description qa'),
+ create('dos','security dos profile','qa_dos','description qa'),
+ create('address-list','security firewall address-list','qa_addr','addresses add { 192.0.2.17 }'),
+ create('url-filter','apm url-filter','qa_filter','description qa'),
+ create('cache','ltm dns cache transparent','studio_cache','description Regional'),
+ create('resolver','ltm dns cache resolver','studio_resolver','description Regional'),
+ create('analytics','ltm profile analytics','qa_avr','defaults-from /Common/analytics'),
+ create('datacenter','gtm datacenter','studio_east','description East'),
+ create('gtm-pool','gtm pool a','studio_dns_pool','load-balancing-mode fallback-ip fallback-ip 192.0.2.81'),
+ create('fps','security anti-fraud profile','qa_fraud','description qa'),
+ create('lsn','ltm lsn-pool','qa_lsn','mode napt members add { 192.0.2.0/28 } translation-port-range 4000-5000 client-connection-limit 100'),
+ create('pem','pem policy','qa_subscriber','status enabled rules add { qa_gate { precedence 10 gate-status enabled } }'),
+ create('access-policy','apm policy access-policy','qa_access','type access-policy'),
+ create('access','apm profile access','qa_ap','log-settings add { /Common/default-log-setting }'),
+ create('chain','ltm profile client-ssl','studio_chain','defaults-from /Common/clientssl chain /Common/ca-bundle.crt'),
+ ['partition','create auth partition qa_studio','delete auth partition qa_studio'],
+ ['ntp','modify sys ntp servers replace-all-with { time.example.invalid }','modify sys ntp servers none'],
+ ['schedule','modify sys url-db download-schedule urldb status false','modify sys url-db download-schedule urldb status true'],
+ ['syslog','modify sys syslog remote-servers add { qa_studio { host 192.0.2.18 remote-port 514 } }','modify sys syslog remote-servers delete { qa_studio }'],
+ ['nameserver','modify sys dns name-servers add { 192.0.2.18 }','modify sys dns name-servers delete { 192.0.2.18 }'],
+ ['telemetry','modify analytics global-settings offbox-protocol tcp offbox-tcp-addresses replace-all-with { 192.0.2.18 } offbox-tcp-port 514','modify analytics global-settings offbox-protocol none offbox-tcp-addresses none offbox-tcp-port 0']
+];
+const check=x=>{if(!x)throw Error('SURVEY_INCOMPLETE')};
+export const surveyScope=()=>hash(JSON.stringify(fixtures));
+export function surveyProgram(ref){
+ check([ref.boot,ref.saved,ref.running].every(s=>/^[a-f0-9]{64}$/.test(s)));
+ const lock=readFileSync(new URL('../lib/live-guard.sh',import.meta.url),'utf8')
+  .replaceAll('\r\n','\n').replace(/commit_current\(\)\{[\s\S]*?\n\}\n/,'');
+ const commands=fixtures.map(([id,forward,inverse])=>{
+  check([forward,inverse].every(c=>/^(?:modify|create|delete) [a-zA-Z0-9_./:{} -]{1,500}$/.test(c)&&!c.includes(' ilx ')));
+  return "probe_pair "+id+" '"+forward+"' '"+inverse+"'";
+ });
+ const body=['set -o pipefail','boot='+ref.boot,lock,validatedProbe(),`
+exec 3<&0 </dev/null
+unset LC_ALL
+expected=$first
+same(){ local now; now=$(snapshot) && [[ "$now" = "$1" ]]; }
+unchanged(){
+ guard_submission && [[ $(sha256sum /config/bigip.conf /config/bigip_base.conf | digest) = ${ref.saved} ]]
+}
+[[ $mode = PTY && $first = '17.5.1.6 0.0.25 nominal Standalone ${ref.running} '* ]] && unchanged || exit 80
+discard(){
+ local result
+ result=$(interactive_check "$@") || [[ $result = STAGE ]] || exit 81
+ [[ $result = CLEAN || $result = STAGE || $result = INCONCLUSIVE || $result =~ ^REJECTED[[:space:]]01[[:xdigit:]]{6}:3$ ]] || exit 82
+ echo "$result"
+}
+probe_pair(){
+ local permit a b=SKIPPED
+ IFS= read -r -u 3 -t 45 permit && [[ $permit = "CHECK $1" ]] || exit 83
+ unchanged || exit 84
+ a=$(discard "$2") || exit 85
+ if [[ $a = CLEAN ]];then b=$(discard "$2" "$3") || exit 86;fi
+ unchanged || exit 87
+ echo "$1|$a|$b"
+}`,...commands,'unchanged && echo UNCHANGED'].join('\n');
+ check(!/submit cli transaction(?! validate-only)|commit_priority/.test(body));
+ return body;
+}
+export async function survey(guest,confirm,ref){
+ const child=openGuest(guest,surveyProgram(ref)),closed=once(child,'close');
+ const out=createInterface({input:child.stdout})[Symbol.asyncIterator]();
+ const next=async()=> (await out.next()).value;
+ const checks=[];
+ try{
+  check((await next())?.startsWith('PTY 17.5.1.6 0.0.25 nominal Standalone '+ref.running+' '));
+  for(const [id] of fixtures){
+   await confirm();
+   child.stdin.write('CHECK '+id+'\n');
+   const [name,forward,combined,...extras]=(await next()||'').split('|');
+   check(name===id&&!extras.length&&[forward,combined].every(x=>/^(CLEAN|STAGE|INCONCLUSIVE|SKIPPED|REJECTED 01[\da-f]{6}:3)$/i.test(x)));
+   checks.push({id,forward,combined});
+  }
+  child.stdin.end();
+  check(await next()==='UNCHANGED'&&(await out.next()).done&&(await closed)[0]===0);
+  return {result:'OBSERVED',status:'DISCARDED',version:'17.5.1.6',build:'0.0.25',modules:ref.modules,
+   validationOnly:true,productionApproved:false,cleanup:true,checks};
+ }finally{child.stdin.end();const [code]=await closed;if(code)console.error('Recovery exit',code)}
+}

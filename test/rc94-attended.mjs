@@ -30,7 +30,7 @@ export function trialCode(){
  return sha(JSON.stringify([recoveryCode(),poolImplementation(),...['rc94-attended.mjs','rc51-pair.mjs',
   'attended-waf-recovery.mjs','attended-waf-copy.mjs','attended-waf-explicit.mjs','attended-waf-export.sh','attended-waf.mjs','attended-waf.sh','rc46-lab.sh','rc34-asm.mjs','rc30-asm-services.mjs',
   'attended-matrix.mjs','ve-corpus.mjs','../offline/src/probe.sh','attended-wizard.mjs','attended-service-recovery.mjs','attended-self.mjs','attended-http.mjs','attended-idle.mjs','interface-recovery.mjs','wizard-ltm-qualification.mjs','wizard-profile-qualification.mjs','wizard-network-qualification.mjs',
-  'fixture106-recovery.mjs','cut106.mjs','cut106-child.mjs','cut106-container.mjs','qa106-fixtures.mjs',
+  'extended106-trial.mjs','fixture106-recovery.mjs','cut106.mjs','cut106-child.mjs','cut106-container.mjs','qa106-fixtures.mjs',
   'negative106.mjs','negative106-child.mjs','negative106-container.mjs','rc91-transient-trial.mjs',
   'drift106.mjs','drift106-child.mjs','drift106-container.mjs','ui106-child.mjs','ui106-browser.mjs','ui-live106.py',
   'qa106.mjs','qa106-child.mjs','qa106-container.mjs','scope106.mjs',
@@ -147,6 +147,16 @@ export async function exercise(scope,host,sockets,anchor,step,side){
    guard(guest,client,async()=>{check(current());await confirm();check(current())},ref));
   check(current()&&result.cleanup===true&&result.productionApproved===false);
   record('guard-result',result);
+  return result;
+ }
+ if(step==='extended-survey'){
+  const {surveyScope,survey}=await import('./extended106-trial.mjs');
+  check(scope==='workflow94'&&grant.wizardFixture===surveyScope()&&grant.expires>Date.now()+540000);
+  record(step+side+'-intent',{step,side,validationOnly:true});
+  const result=await isolated(links[index],index,grant.references[index],(guest,client,confirm)=>
+   survey(guest,async()=>{check(current());await confirm()},grant.references[index]));
+  check(current()&&result.cleanup===true);
+  record(step+side+'-result',result);
   return result;
  }
  const matrix=matrixScope(step);
