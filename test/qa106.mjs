@@ -106,7 +106,7 @@ export async function exercise106(spec,guest,client,confirm,ref,stage,management
  }
  const ui=wave==='browser';
  const port=19601+platforms.indexOf(platform)*2+Number(spec.side)-1;
- let browser,finished=false;
+ let browser,finished=false,recovering=false;
  const advance=()=>{
   check(!current&&!channel);
   current=schedule.shift();
@@ -127,6 +127,9 @@ export async function exercise106(spec,guest,client,confirm,ref,stage,management
    check(line.length<2048&&!complete);
    const r=JSON.parse(line);
    await confirm();
+   // After a failed service sample allow only the inverse's closing
+   // handshake and health check. Studio must be able to finish its journal.
+   if(recovering)check(['confirm','eof','probe'].includes(r.type));
    if(r.type==='confirm')send({ok:true});
    else if(!ui&&r.type==='ready')advance();
    else if(ui&&r.type==='browser'){
@@ -165,7 +168,10 @@ export async function exercise106(spec,guest,client,confirm,ref,stage,management
     if(channel&&mode==='deploy'&&verb==='RETAIN'&&r.verb==='RESTORE'){
      channel.stdin.write('RESTORE\n');
      await frame(true);
-     throw Error('QA_RECOVERED_FAILURE');
+     recovering=true;
+     phases=['before'];
+     stage('automatic-inverse-returned');
+     continue;
     }
     check(channel&&verb===r.verb&&n===({CLOSE:1,APPLY:2,RETAIN:3,RESTORE:3})[verb]);
     check(mode===({CLOSE:'review',APPLY:'deploy',RETAIN:'deploy',RESTORE:'rollback'})[verb]);
@@ -181,7 +187,9 @@ export async function exercise106(spec,guest,client,confirm,ref,stage,management
     const expected=(result.group==='priority'&&r.phase==='after'?'B':'A').repeat(16);
     const sample=management?management(r.phase==='after'?plan.changed.split(' ')[4]:ref.running):wizardHttp(client,stage);
     result.samples.push(sample);
-    send({passed:sample===(management?'MANAGEMENT':expected)});
+    const passed=sample===(management?'MANAGEMENT':expected);
+    send({passed});
+    if(recovering)stage(passed?'automatic-inverse-healthy':'automatic-inverse-unhealthy');
    }else if(!ui&&r.type==='done'){
     const {action,result}=current;
     check(!channel&&!opens.length&&!phases.length&&!verbs.length&&r.proposal===result.digest);
@@ -208,6 +216,7 @@ export async function exercise106(spec,guest,client,confirm,ref,stage,management
     app.stdin.end();
    }else check(false);
   }
+  if(recovering)throw Error('QA_RECOVERED_FAILURE');
   check((await exit)[0]===0&&complete&&!retained.length);
   return records;
  }catch(error){
