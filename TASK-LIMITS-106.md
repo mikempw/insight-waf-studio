@@ -60,7 +60,7 @@ The records cover TMOS 17.5.1.6 build 0.0.25. The [original profiles](HANDOFF-RC
 | vCMP | Guest | [Merge accepted a guest declaration](test/ve-verdicts.json), but [both VEs lacked vCMP allocation](RC29.md#inventory). Guest creation and removal require a compatible host. Outside scope. |
 | vCMP | Resource allocation | [First VE](test/rc29-inventory-asm.json) and [second VE](test/rc29-inventory-apm.json) reported `VE_NO_ALLOCATION`. Per-slot placement, capacity and resource reclamation require vCMP hardware. Outside scope. |
 | Shared security | Bot defense | [The parent-profile command](evidence/extended-106-corrections.json) returned MCPD `01020036:3` on ASM + LTM and failed at staging on APM + LTM. Resolve the parent, then test browser challenges, API exclusions and restoration. |
-| Analytics | Statistics | [Historical telemetry settings](public/task-evidence.mjs) concern export. Define counter scope and sample intervals, then reconcile the readings against known traffic and counter resets. |
+| Analytics | Statistics | Read-only. [Paired HTTP measurements](evidence/idle-106-http.json) reconciled 384 requests in 12 intervals. The local comparison checks supplied readings, including resets and failure limits. There is no deployment or inverse. |
 | Application services | Template | [Template creation](evidence/extended-106-corrections.json) was inconclusive on both VEs. The separate `template none` service failed combined validation with `01020036:3`. Pin the template and inputs, compare generated objects and verify ownership and removal. |
 
 ## Local comparisons from a source checkout

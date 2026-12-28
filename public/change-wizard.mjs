@@ -778,7 +778,11 @@ export function changeWizard({$,el,work,verifier,download,api,livePlans}){
      const waf=c.module==='asm'&&c.task==='WAF policy';
      if(c.module==='vcmp')note('vCMP requires compatible physical hardware. A Virtual Edition cannot host a guest or allocate hardware slots.');
      taskComparison({module:c.module,task:c.task,content,el,drafts:declarationDrafts,work,dialog,$,download});
-     if(waf){
+     const statistics=c.module==='analytics'&&c.task==='Statistics';
+     if(statistics){
+       // A counter interval has no device edit, inverse or approval.
+       next('Return to modules',()=>{current=null;go(0)});
+     }else if(waf){
        const name=work.state().doc?.policy?.name;
        note(name?'Active Studio draft · '+name:'Create a policy or open a declarative JSON file. Then return to Configure a BIG-IP.');
        const open=id=>{dialog.close();$(id).click()};
@@ -841,31 +845,33 @@ export function changeWizard({$,el,work,verifier,download,api,livePlans}){
        if(parent)valueInput.readOnly=true;
        if(spec?.[3]==='tag')tagChoice(valueInput);
      }
-     if(spec?.[3]==='gateway'){
-       field('IPv4 gateway',c.address||'',v=>c.address=v,null,'198.51.100.1');
-       note('Add a VLAN and a self IP on the gateway subnet to this plan, or load a baseline during verification. Reachability is not tested.');
+     if(!statistics){
+      if(spec?.[3]==='gateway'){
+        field('IPv4 gateway',c.address||'',v=>c.address=v,null,'198.51.100.1');
+        note('Add a VLAN and a self IP on the gateway subnet to this plan, or load a baseline during verification. Reachability is not tested.');
+      }
+      if(spec?.[3]==='domain-id')note('Create an empty route domain. Check the current inventory for ID conflicts.');
+      if(spec?.[3]==='self-ip'){
+        note('Create a self IP on a VLAN. Port lockdown is set to Allow None. No management services will be opened.');
+        field('Self IPv4 / prefix',c.address||'',v=>c.address=v,null,'192.0.2.1/24');
+      }
+      if(spec?.[3]==='destination'){
+        field('Destination IPv4',c.address||'',v=>c.address=v);
+        if(c.module==='ssl')field('Client SSL profile',c.profile||'',v=>c.profile=v,null,'/Common/clientssl');
+      }
+      if(['members','destination'].includes(spec?.[3]))field('Service port',c.port||'',v=>c.port=v);
+      declarationReview({content,module:c.module,task:c.task,el,verifier,drafts:declarationDrafts});
+      const choices=edits.filter((x,i)=>i!==c.index).map(x=>x.module+' / '+x.task+' / '+x.object);
+      if(c.requires&&!choices.includes(c.requires))choices.push(c.requires);
+      if(choices.length)field('Depends on',c.requires||'None',v=>c.requires=v==='None'?'':v,['None',...choices]);
+      next('Add to change plan',()=>{
+        assert(c.object&&c.value,'Complete the object and desired change.');
+        if(c.label==='Additional module')assert(/^[a-z][a-z0-9_-]{0,39}$/.test(c.module)&&c.module!=='other','Enter the module identifier.');
+        const {index,alternatives,...entry}=c;compileStep(entry);
+        if(index===undefined)edits.push(entry);else edits[index]=entry;
+        current=null;go(0);
+      });
      }
-     if(spec?.[3]==='domain-id')note('Create an empty route domain. Check the current inventory for ID conflicts.');
-     if(spec?.[3]==='self-ip'){
-       note('Create a self IP on a VLAN. Port lockdown is set to Allow None. No management services will be opened.');
-       field('Self IPv4 / prefix',c.address||'',v=>c.address=v,null,'192.0.2.1/24');
-     }
-     if(spec?.[3]==='destination'){
-       field('Destination IPv4',c.address||'',v=>c.address=v);
-       if(c.module==='ssl')field('Client SSL profile',c.profile||'',v=>c.profile=v,null,'/Common/clientssl');
-     }
-     if(['members','destination'].includes(spec?.[3]))field('Service port',c.port||'',v=>c.port=v);
-     declarationReview({content,module:c.module,task:c.task,el,verifier,drafts:declarationDrafts});
-     const choices=edits.filter((x,i)=>i!==c.index).map(x=>x.module+' / '+x.task+' / '+x.object);
-     if(c.requires&&!choices.includes(c.requires))choices.push(c.requires);
-     if(choices.length)field('Depends on',c.requires||'None',v=>c.requires=v==='None'?'':v,['None',...choices]);
-     next('Add to change plan',()=>{
-       assert(c.object&&c.value,'Complete the object and desired change.');
-       if(c.label==='Additional module')assert(/^[a-z][a-z0-9_-]{0,39}$/.test(c.module)&&c.module!=='other','Enter the module identifier.');
-       const {index,alternatives,...entry}=c;compileStep(entry);
-       if(index===undefined)edits.push(entry);else edits[index]=entry;
-       current=null;go(0);
-     });
    }else if(step===2){
      const local=globalThis.document?.documentElement?.dataset?.edition==='offline';
      field('Strategy (planning only)',strategy,v=>{strategy=v;model=v===strategies[2]?'Offline then isolated VE':'Offline only';draw()},local?strategies.filter(v=>v!==strategies[2]):strategies);

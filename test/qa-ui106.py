@@ -264,6 +264,13 @@ def walkthrough(args, token, additional):
                 continue
             elif module == "vcmp":
                 expect(flow).to_contain_text("requires compatible physical hardware")
+            elif (module, task) == ("analytics", "Statistics"):
+                expect(flow).to_contain_text("384 of 384 requests matched the TMM counters")
+                flow.get_by_text("Compare your counter readings", exact=True).click()
+                click(flow, "Compare settings")
+                expect(flow).to_contain_text("Readings match the supplied traffic limits")
+                expect(flow.get_by_role("button", name="Add to change plan", exact=True)).to_have_count(0)
+                shot("statistics")
             else:
                 flow.get_by_text("Compare settings and review recovery", exact=True).click()
                 click(flow, "Compare settings")

@@ -17,9 +17,20 @@ export function taskComparison({module,task,content,el,drafts,work,dialog,$,down
  if(module==='asm'&&work?.state){
   renderWafReview({content,el,work,dialog,task,download,...(task==='WAF policy'?{}:{$})});
  }
+ const statistics=module==='analytics'&&task==='Statistics';
+ if(statistics){
+  const summary=el('section');
+  summary.className='planVerify';
+  summary.append(el('h3','Recorded traffic on two BIG-IP VEs'),
+   el('p','TMOS 17.5.1.6 · 12 intervals · Windows, Linux and Docker'),
+   el('strong','384 of 384 requests matched the TMM counters'),
+   el('p','Each interval included 16 ordinary and 16 traced HTTP requests to the isolated test service. Both groups started after 25 idle seconds. TMM recorded 32 new requests and 32 client connections in each interval. The clients reported no failures.'),
+   el('p','Read-only comparison. No live connection, counter reset or rollback is required.'));
+  content.append(summary);
+ }
  const panel=el('details'),report=el('div');
  panel.className='planVerify';
- panel.append(el('summary','Compare settings and review recovery'));
+ panel.append(el('summary',statistics?'Compare your counter readings':'Compare settings and review recovery'));
  panel.append(el('p','Local example only. Replace the example with sanitized settings. Keep credentials and exports out. This comparison stays in this tab and cannot authorize deployment.'));
  const entry=el('label','Settings for comparison (JSON)'),input=el('textarea');
  const key='compare/'+module+'/'+task;
@@ -44,7 +55,7 @@ export function taskComparison({module,task,content,el,drafts,work,dialog,$,down
    let data;
    try{data=JSON.parse(input.value)}catch{throw Error('Check the JSON syntax against the example.')}
    const result=spec.review(data);
-   const heading=el('strong',result.status==='BLOCK'?'Resolve these issues':'Review required');
+   const heading=el('strong',result.status==='BLOCK'?'Resolve these issues':statistics?'Readings match the supplied traffic limits':'Review required');
    if(result.status==='BLOCK')heading.className='bad';
    report.append(heading);
    for(const [title,items] of [['Proposed changes',result.changes],['Blockers',result.blockers],['Warnings',result.warnings],['Recovery requirements',result.restore]]){
@@ -53,7 +64,7 @@ export function taskComparison({module,task,content,el,drafts,work,dialog,$,down
     for(const item of items)list.append(el('li',item));
     report.append(el('h4',title),list);
    }
-   report.append(el('p','MCPD acceptance and rollback remain unverified.'));
+   if(!statistics)report.append(el('p','MCPD acceptance and rollback remain unverified.'));
   }catch(e){
    const message=el('p',e.message);
    message.className='bad';
