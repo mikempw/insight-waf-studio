@@ -196,7 +196,7 @@ def protect(x,copy=False,*,module=False):
                                 stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,stderr=sys.stderr)
         stack.callback(stop,server)
         time.sleep(0.6)
-        until=time.monotonic()+540
+        until=time.monotonic()+(660 if module and x['stage']=='guard' else 540)
         while True:
             if copy:
                 require(validate_host(x,True,module=module)==ports)

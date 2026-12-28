@@ -63,7 +63,7 @@ test('paired controls preserve each independent failure and the single-probe def
 test('a stalled synthetic request reports numeric timings at every phase, with exactly one deadline per request',()=>{
  // Replace all connections and the clock before executing the exact client.
  // Neither platform needs access to sockets, namespaces or a real alarm.
- function run(timing,measure=false){
+ function run(timing,measure=false,partial=false){
   return runPython(String.raw`import http.client,signal,socket,struct,time
 socket.TCP_INFO=11
 signal.SIGALRM=1
@@ -91,6 +91,7 @@ class Transport:
   return data
 class Response:
  status=200
+ length=${partial?1:0}
  def read(self,size):
   global now
   assert size==8
@@ -111,8 +112,14 @@ class Connection:
   connections[-1].append('connect')
   step(n,1)
   self.sock=Transport()
- def request(self,method,path,headers):
-  assert (method,path)==('GET','/')
+ def putrequest(self,method,path,skip_accept_encoding):
+  assert (method,path,skip_accept_encoding)==('GET','/',True)
+  self.headers={}
+ def putheader(self,key,value):
+  assert key not in self.headers
+  self.headers[key]=value
+ def endheaders(self):
+  headers=self.headers
   expected={'Connection':'close'}
   if timing:expected.update({'X-Studio-Sample':str(n),'X-Studio-Start':str(int(begin*1000000))})
   assert headers==expected
@@ -132,6 +139,8 @@ for sample,events in enumerate(connections,1):
  assert events==['connect','request','response','response closed'][:sample]+['closed']
 `);
  }
+ const incomplete=run(false,false,true);
+ assert.equal(incomplete.stdout.split('\n').filter(s=>s.startsWith('CONTENT BODY ')).length,11);
  const normal=run(false),untraced=run(false,true),diagnostic=run(true);
  assert.equal(normal.stdout,diagnostic.stdout);
  assert.equal(normal.stderr,'');

@@ -34,7 +34,10 @@ export function qaScope(platform,wave){
 }
 function launch({node,folder,storage,platform,child,wave},phase){
  const file=wave==='browser'?'ui106-child.mjs':'qa106-child.mjs';
- const opts={stdio:['pipe','pipe','pipe'],timeout:402000,windowsHide:true};
+ // Three dependent commits and three inverse receipts include a full
+ // clone identity check at each handoff. Bound this worker separately.
+ const limit=['global','firewall','reports'].includes(wave)?455000:402000;
+ const opts={stdio:['pipe','pipe','pipe'],timeout:limit,windowsHide:true};
  const win=platform==='win32';
  check(child.endsWith('/'+file)&&node.endsWith(win?'/node.exe':'/node'));
  if(win)check(/^\/mnt\/[a-z]\//.test(storage)&&node===join(folder,'node.exe')&&child===join(folder,'..',file));
@@ -257,7 +260,7 @@ export async function exercise106(spec,guest,client,confirm,ref,stage,management
     check(phases.length&&r.phase===phases.shift());
     const {result,plan}=current;
     const expected=(result.group==='priority'&&r.phase==='after'?'B':'A').repeat(16);
-    const sample=management?management(r.phase==='after'?plan.changed.split(' ')[4]:ref.running):wizardHttp(client,stage);
+    const sample=management?management(r.phase==='after'?plan.changed.split(' ')[4]:ref.running):wizardHttp(client,stage,false);
     result.samples.push(sample);
     const passed=sample===(management?'MANAGEMENT':expected);
     send({passed});

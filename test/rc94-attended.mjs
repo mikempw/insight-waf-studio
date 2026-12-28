@@ -104,7 +104,7 @@ export async function exercise(scope,host,sockets,anchor,step,side){
   const ref=moduleWorkerTarget(grant,side,step);
   const spec=grant.moduleWorker;
   const {moduleExercise}=await import('./module106-exercise.mjs');
-  check(scope==='workflow94'&&current()&&grant.expires>Date.now()+660000);
+  check(scope==='workflow94'&&current()&&grant.expires>Date.now()+750000);
   const key=step+side;
   let seq=0;
   const stage=name=>record(key+'-stage-'+(++seq),name);

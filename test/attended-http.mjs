@@ -43,7 +43,11 @@ for index in range(16):
    transport=c.sock
   headers={'Connection':'close'}
   if timing: headers.update({'X-Studio-Sample':str(index+1),'X-Studio-Start':str(int(started*1000000))})
-  c.request('GET','/',headers=headers)
+  # Match the controller's GET. HTTPConnection.request silently adds
+  # Accept-Encoding: identity which can change origin and cache behavior.
+  c.putrequest('GET','/',skip_accept_encoding=True)
+  for key,value in headers.items(): c.putheader(key,value)
+  c.endheaders()
   phase='RESPONSE'
   if measure: sent=int((time.monotonic()-started)*1000000)
   response=c.getresponse()
@@ -51,7 +55,7 @@ for index in range(16):
   if measure: headersUs=int((time.monotonic()-started)*1000000)
   body=response.read(8)
   if response.status!=200: code='STATUS'
-  elif body not in (b'A',b'B') or not response.isclosed(): code='CONTENT'
+  elif body not in (b'A',b'B') or not response.isclosed() or response.length not in (None,0): code='CONTENT'
   else: code=body.decode()
  except TimeoutError: code='TIMEOUT'
  except ConnectionResetError: code='RESET'
