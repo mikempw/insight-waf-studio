@@ -67,7 +67,7 @@ test('only the paired reduced profile can be proposed on the disposable copies',
  assert.equal(reduced.scope,reducedScope());
  assert.equal(reduced.managementRestored&&reduced.baselineMatched,true);
  assert.deepEqual(reduced.results.map(r=>r.modules),originals);
- assert.equal(trialProfile,alternatives.noswg);
+ assert.equal(trialProfile,candidates.access);
  for(const [i,row] of reduced.results.entries()){
   assert.equal(row.status,'DISCARDED');
   assert.equal(row.validationOnly,true);
@@ -83,7 +83,9 @@ test('only the paired reduced profile can be proposed on the disposable copies',
   assert.doesNotMatch(script,/modify sys provision swg/);
   assert.throws(()=>combinedSurveyProgram(clone));
   const probe=combinedSurveyProgram({...clone,modules:trialProfile});
-  assert.equal(probe.match(/^probe_pair /gm).length,12);
+  assert.equal(probe.match(/^probe_pair /gm).length,4);
+  assert.doesNotMatch(probe,/cgnat|lsn-pool|anti-fraud|pem policy/);
+  assert.throws(()=>combinedSurveyProgram({...clone,modules:alternatives.noswg}));
   assert.doesNotMatch(probe,/submit cli transaction(?! validate-only)|\bcommit\w*\b/);
  }
 });
@@ -97,5 +99,36 @@ test('six proposals and duplicate controls stay outside the deployed evidence se
   assert.ok(['protection','carrier'].includes(row?.family),id);
   assert.ok(extendedUndo(row,remove));
   assert.throws(()=>requireExtendedQualification([row]),/EXTENDED_UNQUALIFIED/);
+ }
+});
+
+import blocked from '../evidence/license-107.json' with {type:'json'};
+import {hash} from '../lib/live-verify.mjs';
+import {dnsProgram,dnsScope} from './module106-survey.mjs';
+test('the unlicensed copy is a provisioning observation with no task verdicts',()=>{
+ const [,forward,reverse]=reducedVectors(originals[0]).find(([id])=>id==='noswg');
+ assert.equal(blocked.request.requested,alternatives.noswg);
+ assert.equal(blocked.request.forward,hash(forward.join('\n')));
+ assert.equal(blocked.request.inverse,hash(reverse.join('\n')));
+ assert.equal(blocked.prompt,'ModuleNotLicensed::Active');
+ assert.equal(blocked.verdict,'BLOCKED_BEFORE_VALIDATION');
+ assert.equal(blocked.objectVerdicts,0);
+ assert.equal(blocked.request.rollbackVerified,false);
+ assert.equal(blocked.request.productionApproved,false);
+ assert.ok(Object.values(blocked.restoration).every(v=>v===true));
+});
+test('the original DNS diagnostic requires empty namespaces and discarded transactions',()=>{
+ assert.equal(dnsScope(),'54c1c25b4d9a84718aca1b3d1a27f34c31812ab80634e1bfecb9de4c4cec0506');
+ const h='2'.repeat(64);
+ for(const modules of originals){
+  const ref={modules,running:h,saved:h,boot:h};
+  const script=dnsProgram(ref);
+  assert.equal(script.match(/^probe_pair /gm).length,12);
+  assert.match(script,/cache_inventory \|\| return 1/);
+  assert.match(script,/ModuleNotLicensed::Active/);
+  assert.match(script,/MODULE_NOT_LICENSED.*exit 95/);
+  assert.doesNotMatch(script,/submit cli transaction(?! validate-only)|\bcommit\w*\b|\b(?:save|load) sys config/);
+  assert.throws(()=>dnsProgram(ref,[]));
+  assert.throws(()=>dnsProgram({...ref,disposableCopy:true}));
  }
 });

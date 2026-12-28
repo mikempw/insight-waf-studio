@@ -24,7 +24,7 @@ const script=[source,
  'protection_inventory "$KIND" "$TARGET"'
 ].join('\n');
 const nominal=mods=>mods.split(',').map(m=>'sys provision '+m+' {\n    level nominal\n}\n').join('');
-const combined=['apm,asm,ltm,swg','apm,asm,cgnat,fps,ltm,pem'];
+const combined=['apm,asm,ltm,swg','apm,asm,ltm'];
 const filter=operations.find(op=>op.kind==='apm url-filter');
 const staged=stageVectors();
 for(const [id,measured,scope,setting] of [
@@ -85,7 +85,7 @@ for(const [id,measured,scope,setting] of [
    assert.throws(()=>protectionReadback(row,post,undo,before),/PROTECTION_DRIFT/);
   }
   assert.throws(()=>protectionReadback(row,levels+target+marker(true,'peer'),undo,before),/PROTECTION_DRIFT/);
-  for(const prefix of [nominal(measured==='apm,ltm'?'asm,ltm':'apm,ltm'),nominal('apm,asm,ltm'),nominal('ltm'),
+  for(const prefix of [nominal(measured==='apm,ltm'?'asm,ltm':'apm,ltm'),nominal('apm,asm,cgnat,fps,ltm,pem'),nominal('ltm'),
    nominal('apm,asm,ltm,swg,gtm'),nominal('apm,asm,cgnat,fps,ltm,swg'),levels+nominal('ltm'),
    levels.replace('nominal','minimum'),levels.replace('nominal','dedicated'),levels.replace('nominal','none')]){
    assert.throws(()=>protectionQualify([row],prefix+marker(false)));

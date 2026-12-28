@@ -32,7 +32,7 @@ def permitted_request(x,copy=False,*,module=False):
     require(x['src'] != x['dst'] and re.fullmatch('(?:[0-9a-f]{2}:){5}[0-9a-f]{2}',x['mac']))
     require(all(re.fullmatch('[a-f0-9]{64}',x[k]) for k in ['point','config']))
     if module:
-        require(x['modules'] in ('asm,ltm','apm,ltm','afm,asm,avr,gtm,ltm','apm,asm,cgnat,fps,ltm,pem'))
+        require(x['modules'] in ('asm,ltm','apm,ltm','afm,asm,avr,gtm,ltm','apm,asm,ltm'))
         require(x['target']==hashlib.sha256(x['dst'].encode()).hexdigest())
 
 def validate_host(x,copy=False,*,module=False):

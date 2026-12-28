@@ -8,6 +8,7 @@ import {extendedOperation} from '../public/extended-operations.mjs';
 import {hash} from '../lib/live-verify.mjs';
 import {openGuest} from '../lib/plan-runtime.mjs';
 import {capacityScope,provisioningVectors,originals,trialProfile,reducedVectors,reducedScope} from './profile107.mjs';
+import {cacheVectors,emptyCacheInventory} from './cache107.mjs';
 import {validatedProbe} from './rc91-transient-trial.mjs';
 
 const modules='afm,asm,avr,gtm,ltm';
@@ -75,15 +76,28 @@ const controls=combinedRows.flatMap(([id,forward,inverse])=>[
  [id,forward,inverse],[id+'-collision',[...forward,...forward],[...inverse,...inverse]]
 ]);
 export const combinedVectors=()=>structuredClone(controls);
-export const combinedSurveyScope=()=>hash(JSON.stringify([reducedScope(),trialProfile,controls]));
+const activeControls=controls.filter(([id])=>/^(filter|bot-strict)(-collision)?$/.test(id));
+export const activeVectors=()=>structuredClone(activeControls);
+export const combinedSurveyScope=()=>hash(JSON.stringify([capacityScope(),trialProfile,activeControls]));
 export function combinedSurveyProgram(ref){
  check(arguments.length===1&&ref?.disposableCopy===true&&ref.modules===trialProfile&&
   [ref.boot,ref.saved,ref.running,ref.point,ref.config,ref.target].every(hex));
- return program(ref,controls,false);
+ return program(ref,activeControls,false);
 }
 export function combinedSurvey(guest,confirm,ref){
  check(arguments.length===3&&typeof confirm==='function');
- return run(guest,confirm,ref,combinedSurveyProgram(ref),controls);
+ return run(guest,confirm,ref,combinedSurveyProgram(ref),activeControls);
+}
+// Preserve the pinned prompt matcher. A licensed session must still pass
+// the original exact check before opening even a validation transaction.
+function surveyProbe(){
+ const marker='{ echo INITIAL_PROMPT; exit 1; }';
+ const probe=validatedProbe();
+ check(probe.split(marker).length===2);
+ return probe.replace(marker,`{
+    if [[ "$prompt" = *"(ModuleNotLicensed::Active)"* ]];then echo MODULE_NOT_LICENSED;else echo INITIAL_PROMPT;fi
+    exit 1
+  }`);
 }
 function program(ref,fixtures,capacity){
  const lock=readFileSync(new URL('../lib/live-guard.sh',import.meta.url),'utf8')
@@ -95,7 +109,7 @@ function program(ref,fixtures,capacity){
   return 'probe_pair '+id+' '+forward.length+' '+args.map(cmd=>"'"+cmd+"'").join(' ');
  });
  const script=['set -o pipefail','boot='+ref.boot,'saved='+ref.saved,'running='+ref.running,
-  lock,validatedProbe(),String.raw`
+  lock,surveyProbe(),String.raw`
 exec 3<&0 </dev/null
 unset LC_ALL
 expected=$first
@@ -120,11 +134,9 @@ unchanged(){
  guard_submission && levels && actual=$(sha256sum /config/bigip.conf /config/bigip_base.conf | digest) &&
   [[ "$actual" = "$saved" ]]
 }
+[[ "$diagnostic" != MODULE_NOT_LICENSED ]] || exit 95
 [[ $mode = PTY ]] || exit 90
 [[ $first = "17.5.1.6 0.0.25 nominal Standalone $running "* ]] || exit 91
-guard_submission || exit 92
-levels || exit 93
-[[ $(sha256sum /config/bigip.conf /config/bigip_base.conf | digest) = "$saved" ]] || exit 94
 unchanged || exit 80
 discard(){
  local result
@@ -153,6 +165,24 @@ probe_pair(){
 export async function survey(guest,confirm,ref){
  check(arguments.length===3&&typeof confirm==='function');
  return run(guest,confirm,ref,surveyProgram(ref),fixtures);
+}
+// Empty inventory only. Neither retained-state probes nor caller-selected
+// commands can be supplied to this original-profile validation tool.
+export function dnsScope(){
+ check(arguments.length===0);
+ return hash(JSON.stringify(['dns-107',originals,emptyCacheInventory(),cacheVectors('empty')]));
+}
+export function dnsProgram(ref){
+ check(arguments.length===1&&originals.includes(ref?.modules)&&
+  !Object.hasOwn(ref,'disposableCopy')&&[ref.boot,ref.saved,ref.running].every(hex));
+ const script=program(ref,cacheVectors('empty'),false);
+ const guard='\nunchanged(){\n';
+ check(script.split(guard).length===2);
+ return script.replace(guard,'\n'+emptyCacheInventory()+guard+' cache_inventory || return 1\n');
+}
+export function dnsSurvey(guest,confirm,ref){
+ check(arguments.length===3&&typeof confirm==='function');
+ return run(guest,confirm,ref,dnsProgram(ref),cacheVectors('empty'));
 }
 export {capacityScope,reducedScope};
 export function reducedSurvey(guest,confirm,ref){
@@ -193,6 +223,10 @@ async function run(guest,confirm,ref,script,fixtures){
   if(!child.stdin.writableEnded)child.stdin.end();
   const [status]=await closed;
   console.error('Survey incomplete',phase,Number.isInteger(status)?status:'interrupted',checks.length);
+  if(status===95){
+   console.error('Survey blocked by module license warning before validation');
+   throw Error('MODULE_NOT_LICENSED');
+  }
   throw error;
  }finally{
   if(!child.stdin.writableEnded)child.stdin.end();

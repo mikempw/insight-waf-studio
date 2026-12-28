@@ -88,9 +88,9 @@ test('Bash syntax, split and combined argument boundaries, isolation and profile
  const body=script.slice(script.lastIndexOf('exec 3<&0 </dev/null')).split('\n').filter(line=>
   !line.startsWith('probe_pair ')||cases.some(([id])=>line.startsWith('probe_pair '+id+' '))).join('\n');
  assert.ok(body.startsWith('exec 3<&0 </dev/null'));
- function run({modules=ref.modules.split(','),level='nominal',saved=ref.saved,drift=0}={}){
+ function run({modules=ref.modules.split(','),level='nominal',saved=ref.saved,drift=0,diagnostic='CLEAN'}={}){
   const mock=[
-   'set -o pipefail','mode=PTY','first="'+first.slice(4)+'"','running='+ref.running,'saved='+ref.saved,
+   'set -o pipefail','mode=PTY','diagnostic='+diagnostic,'first="'+first.slice(4)+'"','running='+ref.running,'saved='+ref.saved,
    'tmsh(){ [[ "$*" = "-q list sys provision level" ]] || return 1;',
    ...modules.map(m=>"echo 'sys provision "+m+" {\n    level "+level+"\n}'"),
    "echo 'sys provision apm {\n    level none\n}'","}",
@@ -101,6 +101,9 @@ test('Bash syntax, split and combined argument boundaries, isolation and profile
   return spawnSync(bash,['--noprofile','--norc','-c',mock+'\n'+body],{
    encoding:'utf8',input:cases.map(([id])=>'CHECK '+id+'\n').join(''),timeout:12000});
  }
+ const blocked=run({diagnostic:'MODULE_NOT_LICENSED'});
+ assert.equal(blocked.status,95);
+ assert.equal(blocked.stderr+blocked.stdout,'');
  const result=run();
  assert.equal(result.status,0,result.stderr);
  assert.deepEqual(result.stderr.trim().split(/\r?\n/),cases.flatMap(([,f,r])=>[f.join('|'),[...f,...r].join('|')]));

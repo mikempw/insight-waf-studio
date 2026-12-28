@@ -48,6 +48,10 @@ export function cacheScope(state){
 
 // Each namespace read must succeed. A validator cache, a second object,
 // a different description or any unrecognized output prevents the trial.
+export function emptyCacheInventory(){
+ check(arguments.length===0);
+ return inventory('empty');
+}
 function inventory(state){
  const [id]=selected(state);
  const target=state==='empty'?'none':kind(id);

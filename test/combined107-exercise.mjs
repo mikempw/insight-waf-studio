@@ -11,7 +11,7 @@ import {trialProfile,originals} from './profile107.mjs';
 const check=ok=>{if(!ok)throw Error('COMBINED_SCOPE')};
 const digest=value=>typeof value==='string'&&/^[a-f0-9]{64}$/.test(value);
 export const combinedProfile=trialProfile;
-check(combinedProfile==='apm,asm,cgnat,fps,ltm,pem');
+check(combinedProfile==='apm,asm,ltm');
 const survey=combinedVectors();
 function group(...ids){
  return Object.freeze(ids.map(id=>{
@@ -26,13 +26,11 @@ function group(...ids){
   return row.command;
  }));
 }
-// Every proposal is committed and rolled back separately. In particular,
-// the two LSN proposals intentionally use the same pool name. A one-item
+// Each proposal has its own immediate rollback. A one-item
 // diagnostic wave needs a new grant and cannot complete a family wave.
 export const combinedGroups=Object.freeze({
- protection:group('filter','bot-strict'),carrier:group('lsn','napt','pem'),fraud:group('fraud'),
- 'only-filter':group('filter'),'only-bot-strict':group('bot-strict'),
- 'only-lsn':group('lsn'),'only-napt':group('napt'),'only-pem':group('pem')
+ protection:group('filter','bot-strict'),
+ 'only-filter':group('filter'),'only-bot-strict':group('bot-strict')
 });
 export const combinedWave=wave=>typeof wave==='string'&&Object.hasOwn(combinedGroups,wave);
 export function combinedBatchScope(platform,wave){

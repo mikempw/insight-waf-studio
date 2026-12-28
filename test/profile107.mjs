@@ -25,7 +25,10 @@ const reduced=Object.freeze({
  policy:'apm,asm,fps,ltm'
 });
 export const alternatives=reduced;
-export const trialProfile=alternatives.noswg;
+// The six-module trial passed capacity validation but hit a module
+// license warning on startup. Only the two detached protection forms
+// are candidates on the smaller, separately surveyed access profile.
+export const trialProfile=candidates.access;
 export function provisioningVectors(modules){
  if(arguments.length!==1)throw Error('PROFILE_107');
  return build(modules,profiles);

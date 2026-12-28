@@ -14,7 +14,7 @@ import {openGuest} from '../lib/plan-runtime.mjs';
 const read=name=>readFileSync(new URL('../'+name,import.meta.url),'utf8').replaceAll('\r\n','\n');
 const check=(ok,code='MODULE_COPY_SCOPE')=>{if(!ok)throw Error(code)};
 const hex=v=>typeof v==='string'&&/^[a-f0-9]{64}$/.test(v);
-import {trialProfile,reducedVectors} from './profile107.mjs';
+import {trialProfile,provisioningVectors} from './profile107.mjs';
 const requested='afm,asm,avr,gtm,ltm';
 const families='afm apm asm avr cgnat dos fps gtm ilx lc ltm pem sslo swg urldb'.split(' ');
 const consumed=new Set();
@@ -28,7 +28,7 @@ function scope(ref,combined=false){
  const current=ref.modules.split(',');
  const levels=families.map(m=>m+' '+(current.includes(m)?'nominal':'none')).join('\n');
  if(combined){
-  const [,forward,inverse]=reducedVectors(ref.modules).find(([id])=>id==='noswg');
+  const [,forward,inverse]=provisioningVectors(ref.modules).find(([id])=>id==='access');
   return {forward,inverse,levels};
  }
  const changes=ref.name==='F5BIGIP2'?['apm','asm','afm','avr','gtm']:['afm','avr','gtm'];

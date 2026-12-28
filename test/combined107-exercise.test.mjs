@@ -7,7 +7,7 @@ import {EventEmitter} from 'node:events';
 import {PassThrough,Writable} from 'node:stream';
 import {hash} from '../lib/live-verify.mjs';
 import {compileProposal,inverseLines} from '../lib/verified-plan.mjs';
-import {combinedVectors} from './module106-survey.mjs';
+import {activeVectors} from './module106-survey.mjs';
 import {alternatives,candidates,originals} from './profile107.mjs';
 import {qaScope as platformScope} from './qa106.mjs';
 import {campaignScope} from './rc94-attended.mjs';
@@ -17,8 +17,8 @@ import {combinedProfile,combinedWave,combinedGroups,combinedWorkerTarget,
 const address=side=>'192.0.2.'+side;
 const args=(side,socket)=>['-T','-F','/dev/null','-S',socket,'-oBatchMode=yes','-oProxyCommand=false','--','root@'+address(side)];
 const platforms=['win32','linux','docker'];
-const waves=['protection','carrier','fraud','only-filter','only-bot-strict','only-lsn','only-napt','only-pem'];
-function trial(side='1',platform='linux',wave='carrier'){
+const waves=['protection','only-filter','only-bot-strict'];
+function trial(side='1',platform='linux',wave='protection'){
  const references=originals.map((modules,i)=>({name:'F5BIGIP'+(i+1),modules,target:hash(address(i+1)),
   boot:hash('boot'+i),running:hash('running'+i),saved:hash('saved'+i),point:hash('point'+i),config:hash('config'+i)}));
  const ref={...references[Number(side)-1],modules:combinedProfile,disposableCopy:true,
@@ -34,25 +34,25 @@ function trial(side='1',platform='linux',wave='carrier'){
 const records=wave=>combinedGroups[wave].map((text,index)=>({group:wave,index,digest:hash(text),samples:Array(4).fill('A'.repeat(16)),
  history:['REVIEWED','DISPATCHING','RETAINED','RESTORING','RESTORED'],replayRejected:true}));
 
-test('only six reversible survey shapes are eligible, always as single proposals with no duplicate controls',()=>{
- assert.equal(combinedProfile,alternatives.noswg);
+test('only two reversible survey shapes are eligible, always as single proposals with no duplicate controls',()=>{
+ assert.equal(combinedProfile,candidates.access);
  assert.notEqual(combinedProfile,candidates.combined);
  assert.deepEqual(Object.keys(combinedGroups),waves);
- const commands=waves.slice(0,3).flatMap(w=>combinedGroups[w]);
- const positive=combinedVectors().filter(([id])=>!id.endsWith('-collision'));
- assert.deepEqual(positive.map(([id])=>id),['filter','bot-strict','lsn','napt','pem','fraud']);
+ const commands=waves.slice(0,1).flatMap(w=>combinedGroups[w]);
+ const positive=activeVectors().filter(([id])=>!id.endsWith('-collision'));
+ assert.deepEqual(positive.map(([id])=>id),['filter','bot-strict']);
  assert.deepEqual(commands,positive.map(row=>row[1][0]));
- assert.equal(new Set(commands).size,6);
+ assert.equal(new Set(commands).size,2);
  for(const [id,[command],[undo]] of positive){
   const rows=compileProposal(command);
   assert.equal(rows.length,1);
   assert.ok(rows[0].extension&&rows[0].create);
   assert.deepEqual(inverseLines(rows,undo),[undo]);
-  assert.deepEqual(combinedGroups[id==='fraud'?id:'only-'+id],[command]);
+  assert.deepEqual(combinedGroups['only-'+id],[command]);
  }
- assert.equal(positive[2][2][0],positive[3][2][0]);
- assert.throws(()=>compileProposal(combinedGroups.carrier.join('\n')));
- for(const wave of [null,[],['carrier'],'__proto__','global','only-fraud','filter-collision','reports','mixed'])
+ assert.notEqual(combinedProfile,alternatives.noswg);
+ assert.throws(()=>compileProposal(combinedGroups.protection.join('\n')));
+ for(const wave of ['carrier','fraud','only-pem','only-lsn','only-napt',null,[],['carrier'],'__proto__','global','only-fraud','filter-collision','reports','mixed'])
   assert.equal(combinedWave(wave),false);
 });
 
@@ -64,7 +64,7 @@ test('every platform, wave, slot, storage and original/copy identity remains bou
   assert.equal(combinedBatchScope(platform,wave),qa);
   assert.equal(platformScope(platform,wave),qa);
   assert.equal(campaignScope(platform,wave),null);
-  assert.equal(grant.wizardFixture,hash(JSON.stringify(['107/module-copy',side,step,ref,alternatives.noswg,
+  assert.equal(grant.wizardFixture,hash(JSON.stringify(['107/module-copy',side,step,ref,candidates.access,
    hash(JSON.stringify([qa,spec]))])));
   assert.equal(combinedWorkerTarget(grant,side,step),ref);
   scopes.add(grant.wizardFixture);
@@ -82,7 +82,7 @@ test('every platform, wave, slot, storage and original/copy identity remains bou
   }
   assert.throws(()=>combinedWorkerTarget(grant,side,'module-qa-'+platform));
  }
- assert.equal(scopes.size,48);
+ assert.equal(scopes.size,18);
 });
 
 let state;
@@ -170,5 +170,5 @@ test('no replay, partial history, changed scope, skipped health check or ambiguo
   assert.equal(state.runs,1);
   assert.deepEqual(state.writes,[]);
  }
- assert.throws(()=>combinedBatches('carrier',records('only-lsn')));
+ assert.throws(()=>combinedBatches('protection',records('only-filter')));
 }));
