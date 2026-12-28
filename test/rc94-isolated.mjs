@@ -4,6 +4,7 @@ import {userInfo} from 'node:os';
 import {readFileSync,lstatSync,realpathSync} from 'node:fs';
 import {spawn,spawnSync} from 'node:child_process';
 import {once} from 'node:events';
+import {setTimeout as delay} from 'node:timers/promises';
 import {createInterface} from 'node:readline';
 import {isDeepStrictEqual as same} from 'node:util';
 import {original} from '../lib/rc91-original-journal.mjs';
@@ -37,26 +38,41 @@ export function connect(host,sockets,anchor,index){
 export function observe(link,index,expectedFixture){
  return observeGuest(link,['asm,ltm','apm,ltm'][index],expectedFixture);
 }
-function observeGuest({guest,target},expectedModules,expectedFixture){
+// Only fixed labels can reach the log. Never forward remote text, enrollment,
+// observed addresses or digests, even when the guest returns malformed data.
+const readFailures=new Map([[61,'identity'],[62,'ssh-count'],[63,'readiness'],[64,'mcp-state'],
+ [65,'running-read'],[66,'saved-read'],[67,'boot-read'],[68,'scope-read'],[69,'modules-read'],[255,'ssh']]);
+function releaseFailure(label){
+ console.error('Qualification step released-baseline-failed-'+label);
+}
+function observeGuest({guest,target},expectedModules,expectedFixture,released=false){
+ const verify=(ok,label)=>{
+  if(!ok&&released)releaseFailure(label);
+  check(ok);
+ };
  const command=`set -eo pipefail
 export LC_ALL=C
-test "$(cat /sys/class/net/eth0/address)" = '${target.mac}'
-test "$(ss -tn state established |awk '$3 ~ /:22$/ {n++}END{print n+0}')" = 1
+test "$(cat /sys/class/net/eth0/address)" = '${target.mac}' || exit 61
+test "$(ss -tn state established |awk '$3 ~ /:22$/ {n++}END{print n+0}')" = 1 || exit 62
 echo "$SSH_CONNECTION"
-tmsh -q show sys ready </dev/null|awk '$1=="config"||$1=="license"||$1=="provision" {if($2=="yes")ok++} END {exit ok!=3}'
-tmsh -q show sys mcp-state </dev/null|grep -q full-config-load-succeed
-tmsh -q -c 'cd /; list recursive' </dev/null|sha256sum|cut -c1-64
-sha256sum /config/bigip.conf /config/bigip_base.conf|sha256sum|cut -c1-64
-cat /proc/sys/kernel/random/boot_id|sha256sum|cut -c1-64
-tmsh -q -c 'cd /;list net vlan recursive;list net self recursive;list ltm node recursive;list ltm pool recursive;list ltm virtual recursive;list ltm virtual-address recursive' </dev/null|wc -c
-tmsh -q list sys provision level </dev/null|awk '$1=="sys"{m=$3} $1=="level"&&$2!="none"{print m}'|sort|paste -sd,
+tmsh -q show sys ready </dev/null|awk '$1=="config"||$1=="license"||$1=="provision" {if($2=="yes")ok++} END {exit ok!=3}' || exit 63
+# Drain the producer under pipefail, even if the match is on the first line.
+tmsh -q show sys mcp-state </dev/null|grep full-config-load-succeed >/dev/null || exit 64
+tmsh -q -c 'cd /; list recursive' </dev/null|sha256sum|cut -c1-64 || exit 65
+sha256sum /config/bigip.conf /config/bigip_base.conf|sha256sum|cut -c1-64 || exit 66
+cat /proc/sys/kernel/random/boot_id|sha256sum|cut -c1-64 || exit 67
+tmsh -q -c 'cd /;list net vlan recursive;list net self recursive;list ltm node recursive;list ltm pool recursive;list ltm virtual recursive;list ltm virtual-address recursive' </dev/null|wc -c || exit 68
+tmsh -q list sys provision level </dev/null|awk '$1=="sys"{m=$3} $1=="level"&&$2!="none"{print m}'|sort|paste -sd, || exit 69
 `;
  const r=spawnSync('/usr/bin/ssh',[...guest,'bash -s'],{input:command,stdio:['pipe','pipe','ignore'],encoding:'utf8',timeout:40000,maxBuffer:2048});
- check(!r.error&&r.status===0);
+ verify(!r.error&&r.status===0,r.error?.code==='ETIMEDOUT'?'timeout':readFailures.get(r.status)??'transport');
+ verify(typeof r.stdout==='string','format');
  const [conn,running,saved,boot,count,modules,...extra]=r.stdout.trimEnd().split('\n');
  const [src,port,dst,dport,...rest]=conn.split(' ');
- check(extra.length===0&&rest.length===0&&isIPv4(src)&&/^\d+$/.test(port)&&dst===target.host&&dport==='22');
- check((count==='0'||(expectedFixture===running&&/^[1-9][0-9]*$/.test(count)))&&modules===expectedModules&&[running,saved,boot].every(s=>/^[a-f0-9]{64}$/.test(s)));
+ verify(extra.length===0&&rest.length===0&&isIPv4(src)&&/^\d+$/.test(port)&&dst===target.host&&dport==='22','connection');
+ verify(count==='0'||(expectedFixture===running&&/^[1-9][0-9]*$/.test(count)),'scope');
+ verify(modules===expectedModules,'modules');
+ verify([running,saved,boot].every(s=>/^[a-f0-9]{64}$/.test(s)),'format');
  return {running,saved,boot,modules,src,port:Number(port),dst};
 }
 
@@ -143,7 +159,15 @@ async function runIsolated(link,index,reference,work,fixture,stage,moduleCopy=fa
   check(code===0&&final.value==='RESTORED');
   console.error('Host connections restored');
  }
- if(stage!=='provision')check(same(restored,readGuest()));
+ if(moduleCopy&&stage==='guard'){
+  // RESTORED confirms host cleanup. Give the guest one fixed settling
+  // interval after bridge reattachment, then require one exact observation.
+  await delay(3000);
+  const final=observeGuest(link,reference.modules,undefined,true);
+  const matched=same(restored,final);
+  if(!matched)releaseFailure(['running','saved','boot'].find(k=>restored[k]!==final[k])??'connection');
+  check(matched);
+ }else if(stage!=='provision')check(same(restored,readGuest()));
  if(result?.wave)console.error('Qualification step released-baseline-confirmed');
  return result;
 }

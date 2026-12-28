@@ -19,13 +19,19 @@ const reference=(i,modules=profiles[i])=>({name:targets[i].name,target:sha(targe
 
 let state;
 function reset(i,modules=profiles[i],fault={}){
- state={i,modules,reads:0,commands:[],frames:[],...fault};
+ state={i,modules,reads:0,commands:[],frames:[],trace:[],...fault};
 }
-function observe(_,args){
+function observe(_,args,{input}){
  const {i,modules}=state,ref=reference(i);
  assert.equal(args.at(-2),'root@'+targets[i].host);
+ assert.match(input,/set -eo pipefail/);
+ assert.match(input,/show sys mcp-state .*\|grep full-config-load-succeed >\/dev\/null \|\| exit 64/);
+ state.trace.push('read');
  const data=['192.0.2.50 3048 '+targets[i].host+' 22',ref.running,ref.saved,ref.boot,'0',modules];
- if(++state.reads===state.at)data[state.field]=state.value;
+ if(++state.reads===state.at){
+  if(state.returned)return state.returned;
+  data[state.field]=state.value;
+ }
  return {status:0,stdout:data.join('\n')+'\n'};
 }
 function host(_,args){
@@ -39,16 +45,18 @@ function host(_,args){
   state.frames.push(line.startsWith('{')?JSON.parse(line):line);
   if(line==='release'){
    child.stdout.end(state.release??'RESTORED\n');
-   setImmediate(()=>child.emit('close',state.exit??0));
+   setImmediate(()=>{state.trace.push('closed');child.emit('close',state.exit??0)});
   }else child.stdout.write(state.frames.length===state.deny?'DENIED\n':'ISOLATED\n');
   done();
  }});
  return child;
 }
 const subject=new URL('rc94-isolated.mjs?module-tests',import.meta.url).href;
-globalThis.labIsolationMocks={spawn:host,spawnSync:observe,sha,protectedFile:()=>inventory};
+globalThis.labIsolationMocks={spawn:host,spawnSync:observe,sha,protectedFile:()=>inventory,
+ setTimeout:async ms=>state.trace.push(ms)};
 const mocks={
  'node:child_process':'export const {spawn,spawnSync}=globalThis.labIsolationMocks',
+ 'node:timers/promises':'export const {setTimeout}=globalThis.labIsolationMocks',
  'node:os':"export const userInfo=()=>({homedir:'/fixture'})",
  'node:fs':"export {readFileSync} from 'node:fs';export const realpathSync=x=>x,lstatSync=()=>({uid:101,mode:384,isSocket:()=>true})",
  '../lib/rc91-original-journal.mjs':'export const original=()=>({binding:{inventory:"'+anchor+'"}})',
@@ -100,6 +108,7 @@ for(const i of [0,1]){
    });
    assert.deepEqual(actual,result);
    assert.equal(state.reads,stage==='guard'?4:2);
+   assert.deepEqual(state.trace,stage==='guard'?['read','read','read','closed',3000,'read']:['read','read','closed']);
    assert.equal(state.commands.length,1);
    assert.match(state.commands[0],/ module-copy$/);
    assert.deepEqual(state.frames[0],{id:targets[i].id,mac:targets[i].mac,slot:i+1,
@@ -115,6 +124,38 @@ for(const i of [0,1]){
   }
  });
 }
+
+test('released module baseline logs only a bounded failure label and never retries or accepts a late clean read',async t=>{
+ const log=[];
+ t.mock.method(console,'error',(...args)=>log.push(args));
+ const failure=status=>({returned:{status,stdout:'private-output',stderr:'private-error'}});
+ for(const [label,fault] of [
+  ['identity',failure(61)],['ssh-count',failure(62)],['readiness',failure(63)],
+  ['mcp-state',failure(64)],['running-read',failure(65)],['saved-read',failure(66)],
+  ['boot-read',failure(67)],['scope-read',failure(68)],['modules-read',failure(69)],
+  ['ssh',failure(255)],['transport',failure(151)],
+  ['timeout',{returned:{error:{code:'ETIMEDOUT',message:'private-error'},status:null}}],
+  ['connection',{field:0,value:'192.0.2.50 3080 192.0.2.1 22'}],
+  ['connection',{field:0,value:'private-connection'}],
+  ['running',{field:1,value:sha('drift')}],['saved',{field:2,value:sha('other')}],
+  ['boot',{field:3,value:sha('restarted')}],['scope',{field:4,value:'123'}],
+  ['modules',{field:5,value:'private-module'}],['format',{field:2,value:'private-digest'}]
+ ]){
+  reset(0,profiles[2],{at:4,...fault});
+  log.length=0;
+  await assert.rejects(isolatedModule(link(0),0,reference(0,profiles[2]),'guard',()=>({wave:'reports'})),/unconfirmed/);
+  assert.deepEqual(state.trace,['read','read','read','closed',3000,'read']);
+  assert.deepEqual(log.map(args=>args.join(' ')),[
+   'Qualification step fixture-closed','Qualification step isolated-baseline-confirmed',
+   'Host connections restored','Qualification step released-baseline-failed-'+label
+  ]);
+ }
+ for(const fault of [{exit:1},{release:'UNCONFIRMED\n'},{at:3,field:2,value:sha('drift')}]){
+  reset(0,profiles[2],fault);
+  await assert.rejects(isolatedModule(link(0),0,reference(0,profiles[2]),'guard',()=>true),/unconfirmed/);
+  assert.deepEqual(state.trace,['read','read','read','closed']);
+ }
+});
 
 test('Module provision never confirms success, fails on lost isolation and always requests host release',async()=>{
  for(const bad of [{result:'OBSERVED'},...['productionApproved','deploymentEnabled','rollbackVerified',
