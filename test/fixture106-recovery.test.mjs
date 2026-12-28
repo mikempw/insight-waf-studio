@@ -124,3 +124,23 @@ if proof;then echo ${i}:yes;else echo ${i}:no;fi
  assert.deepEqual(shell(harness+checks+'\n').trim().split(/\r?\n/),
   cases.map(([,ok],i)=>i+':'+(ok?'yes':'no')));
 });
+
+test('only the exact NTP fixture and otherwise unchanged baseline allow the nine-command cleanup',{skip},()=>{
+ const current=running+'sys ntp { }\n';
+ const post=listing+'sys ntp {\n    servers { 198.18.78.4 }\n}\n';
+ for(const data of [post,post.replace('.78.4','.78.5'),post.replace('errors 3','errors 4'),listing]){
+  const program=cleanupProgram({...ref,running:hash(current)},{...cleanup,prior:hash(current),dirty:raw(data)},true);
+  shell(program,true);
+  assert.ok(program.includes(remove.replace('remove=(', "remove=('modify sys ntp servers none' ")));
+  const proof=program.slice(program.indexOf('\noriginal='+hash(current)),program.indexOf('\nfor i in {1..30};do proof'));
+  const result=shell(`set -o pipefail
+PATH=/usr/bin:/bin
+tmsh(){ printf '%s' '${data}'; }
+sha256sum(){ [[ "$*" = '/config/bigip.conf /config/bigip_base.conf' ]] && echo synthetic; }
+digest(){ command sha256sum | awk '{print $1}'; }
+${proof}
+if proof; then echo PASS; else echo BLOCK;fi
+`);
+  assert.equal(result.trim(),data===post?'PASS':'BLOCK');
+ }
+});

@@ -195,7 +195,7 @@ export async function exercise(scope,host,sockets,anchor,step,side){
   return result;
  }
  if(step==='cleanup-fixture'){
-  check(grant.wizardFixture==='qa106-scheduled-drift'&&side==='1'&&grant.cleanup.side===side);
+  check(['qa106-scheduled-drift','qa106-ntp-recovery'].includes(grant.wizardFixture)&&side==='1'&&grant.cleanup.side===side);
   const {cleanupFixture}=await import('./fixture106-recovery.mjs');
   const result=await isolated(links[index],index,ref,(guest,client,confirm)=>
    cleanupFixture(guest,client,async()=>{check(current());await confirm()},grant,root),grant.cleanup.dirty);
